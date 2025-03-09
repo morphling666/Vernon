@@ -3,6 +3,7 @@
 
 #include "bmesh.h"
 #include "geometry/primitive.h"
+#include "mesh_manager.h"
 #include "render/material/material.h"
 #include "utils/bvh.h"
 
@@ -30,40 +31,6 @@ struct MeshMaterialGroup : public MeshGroup {
     Render::MaterialCOW material;
 };
 
-struct IndexTriangle {
-    std::string triangleKey() const;
-    // ccw sequence
-    VertexId a, b, c;
-    Eigen::Vector3f normal;
-};
-
-struct IndexFace {
-    FaceId fid;
-    std::vector<IndexTriangle> triangles;
-    Eigen::Vector3f normal;
-};
-
-struct FaceVertexAttr {
-    // helper functions
-    size_t uvSlotNum() const { return uvs.size(); }
-    Eigen::VectorXf &uv(int slot_id) { return uvs[slot_id]; }
-    const Eigen::VectorXf &uv(int slot_id) const { return uvs[slot_id]; }
-
-    VertexId id;
-    // each face vertex can have multiple uvs
-    std::vector<Eigen::VectorXf> uvs;
-    // each face vertex can have one normal
-    std::optional<Eigen::Vector3f> normal;
-};
-
-struct IndexVertex {
-    VertexId vid;
-    /// adjacent face vertex attr, uv, normal, ... can be different in adjacent face
-    std::unordered_map<FaceId, FaceVertexAttr> adj_attr;
-    Eigen::Vector3f position;
-    std::optional<float> curvate;
-};
-
 struct MaterialChange {
     Render::MaterialCOW material;
 };
@@ -89,10 +56,18 @@ public:
     VertexId addVertex(Eigen::Vector3f position);
     /// \brief add vertex with id, if id already exists, will overwrite vertex data
     void addVertex(VertexId id, Eigen::Vector3f position);
+    /// \brief make manager to take memory
+    void addManager(SurfaceMeshManagerTrait *manager);
+    /// \brief remove manager to take memory
+    void removeManager(SurfaceMeshManagerTrait *manager);
+
+    std::unordered_set<FaceId> adjacentFaceIndice(VertexId id) const;
 
     /// \brief support n-polygon face with ccw sequence
-    FaceId addFace(const std::vector<FaceVertexAttr> &ccw_vertex_attr, const std::string &group_name = "");
-    void addFace(FaceId id, const std::vector<FaceVertexAttr> &ccw_vertex_attr, const std::string &group_name = "");
+    FaceId addFace(const std::vector<VertexId> &ccw_vids, std::unordered_map<VertexId, VertexAttr> attrs = {},
+                   const std::string &group_name = "");
+    void addFace(FaceId id, const std::vector<VertexId> &ccw_vids, std::unordered_map<VertexId, VertexAttr> attrs = {},
+                 const std::string &group_name = "");
     void removeFace(FaceId id);
 
     std::unordered_map<std::string, MeshMaterialGroup> &materialGroup() { return material_group; }
@@ -109,13 +84,12 @@ public:
 
     /// \brief infer face normal from vertex position if normal data is not available
     void inferNormalFromPosition(bool flatten = false);
+
     void updateNormalFromTransform(const Eigen::Matrix4f &trs);
 
     /// \brief build bvh if neccessary
     void buildBVH();
     void buildBounds();
-
-    bool isStaticMesh() const { return _static_mesh; }
 
     const BMesh &topology() const { return mesh_topo; }
     size_t vertexNum() const { return mesh_topo.vertexNum(); }
@@ -124,7 +98,13 @@ public:
 
     Eigen::Matrix4f model() const;
 
-    const IndexVertex &vertex(Geometry::VertexId vid) const;
+    /// \brief static mesh does not change topo or transform runtime
+    bool isStaticMesh() const;
+
+    Eigen::Vector3f vertex(VertexId vid) const;
+    const std::unordered_set<VertexId> &vertexIndice() const;
+    VertexAttr faceVertexAttr(FaceId fid, VertexId vid) const;
+    void updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid, const Eigen::VectorXf &data);
 
     const Eigen::Vector3f &center() const { return _center; }
 
@@ -134,7 +114,7 @@ public:
     const std::unordered_map<FaceId, IndexFace> &faces() const;
     // clear up mesh
     void clear();
-    ~SurfaceMesh();
+    ~SurfaceMesh() override;
 
 protected:
     /// \brief convert n-polygon to triangle faces
@@ -142,6 +122,7 @@ protected:
     void bindEvents();
 
     // transform model
+    void frameUpdate() override;
     void chasingFrame(const Utils::Frame3f &from_frame, const Utils::Frame3f &to_frame) override;
     void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) override;
     void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) override;
@@ -154,8 +135,6 @@ private:
     IDManager face_id_manager;
 
     Eigen::Vector3f _center{0, 0, 0};
-    // vertex data
-    std::unordered_map<VertexId, IndexVertex> index_vertices;
     // face data
     std::unordered_map<FaceId, IndexFace> index_faces;
     // [slot num, uvs]
@@ -164,8 +143,8 @@ private:
     BMesh mesh_topo;
     // bvh
     std::unique_ptr<Utils::BVHTree> bvh;
-    // static mesh have no skin data
-    bool _static_mesh{true};
+    // store face data, used in render to avoid too much dup data
+    SurfaceMeshProxy _proxy;
 };
 
 } // namespace Geometry

@@ -25,9 +25,12 @@ void Object::update() {
     emit(UpdateEvent{});
 }
 
-void ObjectGroup::packIntoGroup(const std::shared_ptr<Object> &obj) {
+void ObjectGroup::packIntoGroup(const std::shared_ptr<Object> &obj, bool transform_parent) {
     _objects.insert(obj);
     _bounds.Union(obj->bound());
+    if (transform_parent) {
+        obj->setTransformParent(this);
+    }
 
     connect<Object::UpdateEvent>(obj.get(), this, [this](const Object::UpdateEvent &event) {
         // recalculate bounds
@@ -41,6 +44,7 @@ void ObjectGroup::packIntoGroup(const std::shared_ptr<Object> &obj) {
 void ObjectGroup::unpackFromGroup(const std::shared_ptr<Object> &obj) {
     _objects.erase(obj);
     buildBounds();
+    obj->setTransformParent(nullptr);
     disconnect<Object::UpdateEvent>(obj.get(), this);
     // emit event
     emit(UpdateEvent{});
@@ -48,6 +52,7 @@ void ObjectGroup::unpackFromGroup(const std::shared_ptr<Object> &obj) {
 
 void ObjectGroup::unpack() {
     for (auto &obj : _objects) {
+        obj->setTransformParent(nullptr);
         disconnect<Object::UpdateEvent>(obj.get(), this);
     }
     _objects.clear();

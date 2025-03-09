@@ -4,18 +4,30 @@
 #include <iostream>
 namespace Vernon {
 
-#define _STR(x) #x
-#define STRINGIFY(x) _STR(x)
+py::module_ &PythonEnv::pyModule(const std::string &name) {
+    // if module not exist, import module first
+    if (!instance().modules.count(name)) {
+        instance().modules[name] = py::module::import(name.c_str());
+    }
+    return instance().modules[name];
+}
 
-// clang-format off
+PythonEnv::PythonEnv() {
+    py::initialize_interpreter();
+    // use venv packages
+    py::module sys = py::module::import("sys");
+    sys.attr("path").attr("append")(python_pkg_dir);
+}
 
-#ifndef PROJECT_DIR
-std::string vernon_base_dir = "";
-#else
-std::string vernon_base_dir = STRINGIFY(PROJECT_DIR/);
-#endif
+PythonEnv::~PythonEnv() {
+    instance().modules.clear();
+    py::finalize_interpreter();
+}
 
-// clang-format on
+PythonEnv &PythonEnv::instance() {
+    static PythonEnv py_env;
+    return py_env;
+}
 
 double VernonTimer::scene_current_time = 0.0;
 double VernonTimer::scene_startup_time = 0.0;

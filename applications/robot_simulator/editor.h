@@ -28,13 +28,11 @@ public:
     void fixedUpdate() override;
     void update() override;
     Scene *getScene() { return scene.get(); }
-    Render::ShadowMapPass *shadow_pass;
-    Render::ForwardPass *shading_pass;
 
 private:
     std::unique_ptr<Scene> scene;
-    // Render::ForwardShading *shading_pass;
-    // Render::CascadedShadowMapPass *shadow_pass;
+    Render::ShadowMapPass *shadow_pass{nullptr};
+    Render::ForwardPass *shading_pass{nullptr};
 };
 
 class SimulationSystem : public SystemBase {

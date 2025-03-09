@@ -34,8 +34,10 @@ public:
     template <typename GeometryT, typename... Args> GeometryT *addGeometry(Args &&...args) {
         int old_size = _geometries.size();
         auto geo = _geometries.addGeometry<GeometryT>(std::forward<Args>(args)...);
+        geo->setTransformParent(this);
         _center = _center * old_size + geo->center() / _geometries.size();
         _bounds.Union(geo->bound());
+        /// TODO: should consider geometries transform with model matrix without update true position
         // bind bounds, center update event
         connect<Geometry::VertexUpdate>(geo, this, [this](const Geometry::VertexUpdate &event) { update(); });
         connect<Geometry::TransformUpdate>(geo, this, [this](const Geometry::TransformUpdate &event) { update(); });
@@ -43,7 +45,10 @@ public:
     }
 
     template <typename ColliderT, typename... Args> ColliderT *addCollider(Args &&...args) {
-        return _colliders.addCollider<ColliderT>(std::forward<Args>(args)...);
+        auto cld = _colliders.addCollider<ColliderT>(std::forward<Args>(args)...);
+        cld->setTransformParent(this);
+        /// TODO: object may want to use colliders bound as object bound
+        return cld;
     }
     template <typename GeometryT> void removeGeometry(GeometryT *geometry) {
         int old_size = _geometries.size();
@@ -95,7 +100,7 @@ public:
 
     ObjectGroup(std::string name = "") : Geometry::Primitive(std::move(name)) {}
     const std::unordered_set<std::shared_ptr<Object>> &objects() const { return _objects; }
-    void packIntoGroup(const std::shared_ptr<Object> &obj);
+    void packIntoGroup(const std::shared_ptr<Object> &obj, bool transform_parent = true);
     void unpackFromGroup(const std::shared_ptr<Object> &obj);
     void unpack();
     std::vector<const Geometry::Colliders3f *> colliders() const;

@@ -180,7 +180,7 @@ void RigidBody::inferInertiaFromGeometry() {
             float mass_per_point = mass / mesh->vertexNum();
             Eigen::Vector3f center = mesh->center();
             for (auto &v : mesh->topology().vertices()) {
-                Eigen::Vector3f ri = mesh->vertex(v->vertex_id).position - center;
+                Eigen::Vector3f ri = mesh->vertex(v->vertex_id) - center;
                 inertia += mass_per_point * (ri.transpose() * ri * Eigen::Matrix3f::Identity() - ri * ri.transpose());
             }
         }

@@ -7,8 +7,6 @@
 
 namespace Vernon {
 
-enum VernonResult { VERNON_SUCCESS, VERNON_ERROR };
-
 #define TO_STRING(name) #name
 
 template <typename T> struct TypeInfo<Eigen::Vector<T, 2>> : reflection::TypeInfoBase<Eigen::Vector<T, 2>> {

@@ -31,21 +31,18 @@ void CylinderMesh::buildMesh() {
     addVertex(v_index++, Eigen::Vector3f(origin.x(), y_top, origin.z()));
     addVertex(v_index++, Eigen::Vector3f(origin.x(), y_bottom, origin.z()));
     for (int i = 0; i < longitude_level; ++i) {
-        std::vector<FaceVertexAttr> ids{FaceVertexAttr{2 * longitude_level}, FaceVertexAttr{i},
-                                        FaceVertexAttr{(i + 1) % longitude_level}};
+        std::vector<VertexId> ids{2 * longitude_level, i, (i + 1) % longitude_level};
         addFace(ids);
     }
     for (int i = 0; i < longitude_level; ++i) {
-        std::vector<FaceVertexAttr> ids{FaceVertexAttr{2 * longitude_level + 1},
-                                        FaceVertexAttr{longitude_level + (i + 1) % longitude_level},
-                                        FaceVertexAttr{longitude_level + i}};
+        std::vector<VertexId> ids{2 * longitude_level + 1, longitude_level + (i + 1) % longitude_level,
+                                  longitude_level + i};
         addFace(ids);
     }
     // middle quad
     for (int i = 0; i < longitude_level; ++i) {
-        std::vector<FaceVertexAttr> ids{FaceVertexAttr{(i + 1) % longitude_level}, FaceVertexAttr{i},
-                                        FaceVertexAttr{longitude_level + i},
-                                        FaceVertexAttr{longitude_level + (i + 1) % longitude_level}};
+        std::vector<VertexId> ids{(i + 1) % longitude_level, i, longitude_level + i,
+                                  longitude_level + (i + 1) % longitude_level};
         addFace(ids);
     }
 
