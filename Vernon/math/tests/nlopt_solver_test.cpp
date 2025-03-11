@@ -17,24 +17,21 @@
 using namespace Vernon;
 using namespace Vernon::Robotics;
 
-GTEST_TEST(NloptSolverTest, SetAlgorithm) {
-    Vernon::Symbolic::SymbolicEnv::initialize();
-    {
-        MathematicalProgram prog;
-        auto x = prog.NewContinuousVariables<2>();
-        prog.AddQuadraticCost(Eigen::Matrix2d::Identity(), Eigen::Vector2d::Ones(), x, true /*is_convex */);
-        prog.AddBoundingBoxConstraint(1, 2, x);
-        NloptSolver solver;
-        SolverOptions solver_options;
-        solver_options.SetOption(solver.id(), NloptSolver::AlgorithmName(), "LD_CCSAQ");
-        const auto result = solver.Solve(prog, Eigen::VectorXd::Ones(2), solver_options);
-        EXPECT_TRUE(result.is_success());
+TEST(NloptSolverTest, SetAlgorithm) {
+    MathematicalProgram prog;
+    auto x = prog.NewContinuousVariables<2>();
+    prog.AddQuadraticCost(Eigen::Matrix2d::Identity(), Eigen::Vector2d::Ones(), x, true /*is_convex */);
+    prog.AddBoundingBoxConstraint(1, 2, x);
+    NloptSolver solver;
+    SolverOptions solver_options;
+    solver_options.SetOption(solver.id(), NloptSolver::AlgorithmName(), "LD_CCSAQ");
+    const auto result = solver.Solve(prog, Eigen::VectorXd::Ones(2), solver_options);
+    EXPECT_EQ(result.GetSolution(x), Eigen::Vector2d::Ones());
+    EXPECT_TRUE(result.is_success());
 
-        // solver_options.SetOption(solver.id(), NloptSolver::AlgorithmName(), "FOO_BAR");
-        // EXPECT_DEATH_IF_SUPPORTED(solver.Solve(prog, Eigen::VectorXd::Ones(2), solver_options),
-        //                          "Unknown NLopt algorithm FOO_BAR");
-    }
-    Vernon::Symbolic::SymbolicEnv::finalize();
+    // solver_options.SetOption(solver.id(), NloptSolver::AlgorithmName(), "FOO_BAR");
+    // EXPECT_DEATH_IF_SUPPORTED(solver.Solve(prog, Eigen::VectorXd::Ones(2), solver_options),
+    //                          "Unknown NLopt algorithm FOO_BAR");
 }
 
 class GeneralConstraintTest : public testing::Test {

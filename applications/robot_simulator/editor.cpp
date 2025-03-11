@@ -120,10 +120,8 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     // rigidbody test
     // std::shared_ptr<Object> pen = std::make_shared<Object>("pen");
     // auto *capsule = pen->addGeometry<Geometry::CapsuleMesh>(0.2, 0.1);
-    // capsule->setTransformParent(pen.get());
     // auto *cld = pen->addCollider<Geometry::CapsuleCollider3f>(0.2, 0.1);
     // // auto *cld = pen->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(0.2, 0.1, 0.1));
-    // cld->setTransformParent(pen.get());
     // auto *rigid = pen->setPhysicsMaterial<PhysicsEngine::RigidBody>(pen.get());
     // rigid->setMass(10);
     // Eigen::Matrix3d inertia(Eigen::Matrix3d::Identity());

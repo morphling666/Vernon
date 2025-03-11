@@ -33,34 +33,22 @@ void SphereMesh::buildMesh() {
     int prev_start = -1;
     int start = 1;
     for (int i = 0; i < latitude_level; ++i) {
-        std::vector<FaceVertexAttr> vert(3);
-        vert[0].id = 0;
-        vert[1].id = start + i;
-        vert[2].id = start + ((i + 1) % latitude_level);
-        addFace(vert);
+        addFace({0, start + i, start + ((i + 1) % latitude_level)});
     }
     // middle quads
     for (int i = 1; i < longitude_level - 1; ++i) {
         prev_start = (i - 1) * latitude_level + 1;
         start = i * latitude_level + 1;
         for (int j = 0; j < latitude_level; ++j) {
-            std::vector<FaceVertexAttr> vert(4);
-            vert[0].id = prev_start + j;
-            vert[1].id = start + j;
-            vert[2].id = start + ((j + 1) % latitude_level);
-            vert[3].id = prev_start + ((j + 1) % latitude_level);
-            addFace(vert);
+            addFace({prev_start + j, start + j, start + ((j + 1) % latitude_level),
+                     prev_start + ((j + 1) % latitude_level)});
         }
     }
     // bottom triangles
     prev_start = (longitude_level - 2) * latitude_level + 1;
     start = (longitude_level - 1) * latitude_level + 1;
     for (int i = 0; i < latitude_level; ++i) {
-        std::vector<FaceVertexAttr> vert(3);
-        vert[0].id = prev_start + i;
-        vert[1].id = start;
-        vert[2].id = prev_start + ((i + 1) % latitude_level);
-        addFace(vert);
+        addFace({prev_start + i, start, prev_start + ((i + 1) % latitude_level)});
     }
 
     inferNormalFromPosition();

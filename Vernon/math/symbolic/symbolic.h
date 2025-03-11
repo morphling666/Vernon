@@ -20,7 +20,7 @@ using Vector4s = Vector4<Vernon::Symbolic::Symbol>;
 using VectorXe = VectorX<Vernon::Symbolic::Expression>;
 using VectorXs = VectorX<Vernon::Symbolic::Symbol>;
 
-typedef AngleAxis<Vernon::Symbolic::Expression> AngleAxise;
+using AngleAxise = AngleAxis<Vernon::Symbolic::Expression>;
 
 // permits to get the epsilon, dummy_precision, lowest, highest functions
 template <> struct NumTraits<Vernon::Symbolic::Expression> : GenericNumTraits<Vernon::Symbolic::Expression> {

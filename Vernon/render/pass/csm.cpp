@@ -153,18 +153,18 @@ void ShadowMapPass::updateLightVP() {
 
 void ShadowMapPass::renderShadowMap(MaterialRenderGroup &group) {
     // only need vertex position attr in position 0
-    std::unordered_map<int, int> tag_to_loc;
-    tag_to_loc[static_cast<int>(VertexAttrTag::Position)] = 0;
+    std::unordered_map<VertexAttrTag, int, VertexAttrTag::Hash> tag_to_loc;
+    tag_to_loc[VertexAttrTag{VertexAttrTag::Position}] = 0;
 
     Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
     shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
 
-    group.static_group.bindVertexAttrs(tag_to_loc);
-    group.static_group.drawCall(DrawMode::Triangles);
-    group.static_group.unbindVertexAttrs();
+    group.static_render_emmiter.bindVertexAttrs(tag_to_loc);
+    group.static_render_emmiter.drawCall(DrawMode::Triangles);
+    group.static_render_emmiter.unbindVertexAttrs();
     // dynamic group need different model matrix which have multiple draw calls
-    for (auto &dyn_group : group.dynamic_group) {
-        Eigen::Matrix4f model_mat = dyn_group.first->model();
+    for (auto &dyn_group : group.dynamic_render_emmiter) {
+        Eigen::Matrix4f model_mat = group.getTransform(dyn_group.first);
         shader.SetUniformLocation(model_mat.data(), MATRIX4x4, 1, "model");
 
         dyn_group.second.bindVertexAttrs(tag_to_loc);

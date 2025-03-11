@@ -67,7 +67,7 @@ template <typename T> struct IKResult {
 
 template <typename T> struct FKResult {
     // generalized acceleration
-    Eigen::VectorX<T> q_dot_dot;
+    Eigen::VectorX<T> gv_dot;
     Eigen::MatrixX<T> inertia_term;
     // Coriolis and centrifugal forces and gravity term
     Eigen::MatrixX<T> C_term;
