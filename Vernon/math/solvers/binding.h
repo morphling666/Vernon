@@ -25,6 +25,8 @@
  */
 template <typename C> class Binding {
 public:
+    Binding() {}
+
     Binding(const std::shared_ptr<C> &c, const Eigen::Ref<const VectorXDecisionVariable> &v) : evaluator_(c), vars_(v) {
         assert(c->num_vars() == v.rows() || c->num_vars() == Eigen::Dynamic);
     }

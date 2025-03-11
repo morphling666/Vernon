@@ -182,6 +182,7 @@ public:
                                                             const Eigen::VectorXd &delta_gv, double delta_t) const;
     void updateCurrentState() override;
     std::tuple<Eigen::MatrixXd, Eigen::MatrixXd> linearize();
+    MultiBodyAutoDiff *getMultibodyAutodiff() { return multibody_autodiff.get(); }
 
 protected:
     void recursiveResetFrame(Utils::Transform3f *obj);

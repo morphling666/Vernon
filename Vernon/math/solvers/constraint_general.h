@@ -48,12 +48,15 @@ public:
     /// @see DirectCollocation constructor for a description of the parameters.
     /// @throws std::exception if `system` is not supported by this direct
     /// collocation method.
-    DirectCollocationConstraint(Vernon::Robotics::Robot *robot, int num_states, int num_inputs);
+    DirectCollocationConstraint(
+        Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *body,
+        int num_states, int num_inputs);
 
     ~DirectCollocationConstraint() override = default;
 
     int num_states() const { return num_states_; }
     int num_inputs() const { return num_inputs_; }
+    void set_time_step(double time_step) { h = time_step; }
 
 protected:
     void DoEval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
@@ -64,21 +67,21 @@ protected:
     //            VectorX<symbolic::Expression>* y) const override;
 
 private:
-    void CalcDynamics_fk(const AutoDiffXd &h, const AutoDiffVecXd &state, const AutoDiffVecXd &input,
+    void CalcDynamics_fk(const double &h, const AutoDiffVecXd &state, const AutoDiffVecXd &input,
                          AutoDiffVecXd *xdot) const;
 
     Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *body_;
 
     const int num_states_{0};
     const int num_inputs_{0};
+    double h;
 };
 
 /// Returns a vector containing the elapsed time at each breakpoint.
 Eigen::VectorXd GetSampleTimes(const double &time_step, const int &N);
 
-PiecewisePolynomial<double> ReconstructInputTrajectory(const MathematicalProgramResult &result, const double &time_step,
-                                                       const int &N,
-                                                       const Eigen::Ref<const MatrixXDecisionVariable> &input);
+PiecewisePolynomial<double> ReconstructTrajectory(const MathematicalProgramResult &result, const double &time_step,
+                                                  const int &N, const Eigen::Ref<const MatrixXDecisionVariable> &input);
 
 // PiecewisePolynomial<double> ReconstructStateTrajectory(
 //    const MathematicalProgramResult& result, const double& time_step, const int& N, const Eigen::Ref<const
@@ -91,7 +94,6 @@ PiecewisePolynomial<double> ReconstructInputTrajectory(const MathematicalProgram
 /// expected by the constraint.
 
 Binding<Constraint> AddDirectCollocationConstraint(std::shared_ptr<DirectCollocationConstraint> constraint,
-                                                   const Eigen::Ref<const VectorXDecisionVariable> &time_step,
                                                    const Eigen::Ref<const VectorXDecisionVariable> &next_state,
                                                    const Eigen::Ref<const VectorXDecisionVariable> &state,
                                                    const Eigen::Ref<const VectorXDecisionVariable> &input,
