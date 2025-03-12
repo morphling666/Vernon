@@ -103,7 +103,6 @@ protected:
     std::unique_ptr<Trajectory<T>> DoClone() const;
 
     MatrixX<T> do_value(const T &t) const {
-        // unused(t);
         std::ostringstream oss;
         oss << " implemented incorrectly: it failed to override " << __func__;
         throw std::logic_error(oss.str());

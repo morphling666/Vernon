@@ -51,8 +51,6 @@ template <typename T> Eigen::MatrixX<T> Trajectory<T>::EvalDerivative(const T &t
 }
 
 template <typename T> Eigen::MatrixX<T> Trajectory<T>::DoEvalDerivative(const T &t, int derivative_order) const {
-    unused(t);
-    unused(derivative_order);
     if (has_derivative()) {
         throw std::logic_error("Trajectory classes that promise derivatives via do_has_derivative() "
                                "must implement DoEvalDerivative().");
@@ -68,7 +66,6 @@ template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::MakeDerivati
 }
 
 template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::DoMakeDerivative(int derivative_order) const {
-    unused(derivative_order);
     if (has_derivative()) {
         throw std::logic_error("Trajectory classes that promise derivatives via do_has_derivative() "
                                "must implement DoMakeDerivative().");
@@ -101,7 +98,5 @@ template <typename T> T Trajectory<T>::do_end_time() const {
     oss << " implemented incorrectly: it failed to override " << __func__;
     throw std::logic_error(oss.str());
 }
-
-template <typename... Args> void unused(const Args &...) {}
 
 template class Trajectory<double>;
