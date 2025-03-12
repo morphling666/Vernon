@@ -25,6 +25,7 @@
 #include <unsupported/Eigen/Polynomials>
 
 #include "math/symbolic/expression.h"
+#include "utils/common.hpp"
 
 /** A scalar multi-variate polynomial, modeled after the msspoly in spotless.
  *
@@ -170,7 +171,7 @@ public:
      * of powers of the variable - the [i]th element is the coefficient of the
      * variable raised to the ith power.
      *
-     * @throws std::runtime_error if this Polynomial is not univariate.
+     * @throws std::cerr if this Polynomial is not univariate.
      */
     Eigen::VectorX<T> GetCoefficients() const;
 
@@ -198,7 +199,7 @@ public:
         typedef typename std::remove_const_t<typename Product<T, U>::type> ProductType;
 
         if (!is_univariate_)
-            throw std::runtime_error("this method can only be used for univariate polynomials");
+            VERNON_PANIC("this method can only be used for univariate polynomials");
 
         assert(derivative_order >= 0);
         ProductType value = 0;
@@ -516,13 +517,13 @@ typename Polynomial<T>::VarType Polynomial<T>::VariableNameToId(std::string name
         multiplier *= kNumNameChars + 1;
     }
     if (name_part > kMaxNamePart) {
-        throw runtime_error("name " + name + " (" + std::to_string(name_part) + ") exceeds max allowed");
+        VERNON_PANIC("name " + name + " (" + std::to_string(name_part) + ") exceeds max allowed");
     }
     const VarType maxId = std::numeric_limits<VarType>::max() / 2 / kMaxNamePart;
     if (m > maxId)
-        throw runtime_error("name exceeds max ID");
+        VERNON_PANIC("name exceeds max ID");
     if (m < 1)
-        throw runtime_error("m must be >0");
+        VERNON_PANIC("m must be >0");
     return static_cast<VarType>(2) * (name_part + kMaxNamePart * (m - 1));
 }
 

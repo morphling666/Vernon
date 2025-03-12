@@ -1,5 +1,6 @@
 #include "linear_quadratic_regulator.h"
 #include "logger/logger.h"
+#include "utils/common.hpp"
 #include <iostream>
 #include <optional>
 
@@ -15,8 +16,8 @@ Eigen::MatrixXd ComputeKernel(const Eigen::Ref<const Eigen::MatrixXd> &F) {
     // = Q1*R, then take P=Q2ᵀ, where S is the permutation matrix.
     Eigen::ColPivHouseholderQR<Eigen::MatrixXd> qr_F(F.transpose());
     if (qr_F.info() != Eigen::Success) {
-        throw std::runtime_error("LinearQuadraticRegulator(): QR decomposition on F.transpose() "
-                                 "fails");
+        VERNON_PANIC("LinearQuadraticRegulator(): QR decomposition on F.transpose() "
+                     "fails");
     }
     const Eigen::MatrixXd F_Q = qr_F.matrixQ();
     const int n = F.cols();
@@ -69,7 +70,7 @@ void LinearQuadraticRegulator<T>::CalLinearQuadraticRegulator(const Eigen::Ref<c
 
     Eigen::LLT<Eigen::MatrixXd> R_cholesky(R);
     if (R_cholesky.info() != Eigen::Success)
-        throw std::runtime_error("R must be positive definite");
+        VERNON_PANIC("R must be positive definite");
     // The rows of P are the orthonormal basis for the null-space of F, namely PPᵀ
     // = I and PFᵀ = 0
     std::optional<Eigen::MatrixXd> P = std::nullopt;
@@ -468,7 +469,7 @@ void reorder_eigen(Eigen::Ref<Eigen::MatrixXd> S, Eigen::Ref<Eigen::MatrixXd> T,
             }
         }
         if (q >= n2)
-            throw std::runtime_error("fail to find enough stable eigenvalues");
+            VERNON_PANIC("fail to find enough stable eigenvalues");
         // Swap blocks pointed by p and q.
         if (p != q) {
             swap_block(S, T, Z, p, q, q_block_size);
@@ -477,7 +478,7 @@ void reorder_eigen(Eigen::Ref<Eigen::MatrixXd> S, Eigen::Ref<Eigen::MatrixXd> T,
         }
     }
     if (p < n && q >= n2)
-        throw std::runtime_error("fail to find enough stable eigenvalues");
+        VERNON_PANIC("fail to find enough stable eigenvalues");
 }
 
 template <typename T>
@@ -541,7 +542,7 @@ Eigen::MatrixXd LinearQuadraticRegulator<T>::ContinuousAlgebraicRiccatiEquation(
 
     Eigen::LLT<Eigen::MatrixXd> R_cholesky(R);
     if (R_cholesky.info() != Eigen::Success)
-        throw std::runtime_error("R must be positive definite");
+        VERNON_PANIC("R must be positive definite");
     return ContinuousAlgebraicRiccatiEquation(A, B, Q, R_cholesky);
 }
 
@@ -572,24 +573,13 @@ Eigen::MatrixXd LinearQuadraticRegulator<T>::ContinuousAlgebraicRiccatiEquation(
         // 0, contradicting to the requirement on H. This is a sufficient condition
         // for the system being stabilizable and detectable, and checking the
         // determinant is cheap.
-        throw std::runtime_error("ContinuousAlgebraicRiccatiEquation fails. The Hamiltonian is not "
-                                 "invertible. Either your (A, B) is not stabilizable, or (Q, A) is not "
-                                 "detectable.");
+        VERNON_PANIC("ContinuousAlgebraicRiccatiEquation fails. The Hamiltonian is not "
+                     "invertible. Either your (A, B) is not stabilizable, or (Q, A) is not "
+                     "detectable.");
     }
     // Now we actually check if the system is stabilizable and detectable.
     constexpr bool continuous_time = true;
     constexpr std::optional<double> threshold = std::nullopt;
-    // if (!systems::internal::IsStabilizable(A, B, continuous_time, threshold)) {
-    //     throw std::runtime_error(
-    //         "ContinuousAlgebraicRiccatiEquation fails. The system is not "
-    //         "stabilizable.");
-    // }
-    // if (!systems::internal::IsDetectable(A, /* C = */ Q, continuous_time,
-    //                                     threshold)) {
-    //     throw std::runtime_error(
-    //         "ContinuousAlgebraicRiccatiEquation fails. The system is not "
-    //         "detectable.");
-    // }
 
     Eigen::MatrixXd Z = H;
     Eigen::MatrixXd Z_old;
