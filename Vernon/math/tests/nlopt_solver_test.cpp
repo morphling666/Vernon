@@ -14,6 +14,7 @@
 #include "physics_engine/multibody.h"
 #include "robotics/robot.h"
 #include "robotics/urdf_loader.h"
+#include "tests/common.h"
 
 using namespace Vernon;
 using namespace Vernon::Robotics;
@@ -35,13 +36,7 @@ TEST(NloptSolverTest, SetAlgorithm) {
     //                          "Unknown NLopt algorithm FOO_BAR");
 }
 
-class GeneralConstraintTest : public testing::Test {
-protected:
-    // You can remove any or all of the following functions if their bodies would
-    // be empty.
-    GeneralConstraintTest() : app("Test", 1024, 1024) {}
-    Application app;
-};
+class GeneralConstraintTest : public AppTestEnvironment {};
 
 bool isLinear(const std::vector<Eigen::VectorXd> &x_traj_sample, double tolerance = 1e-4) {
     if (x_traj_sample.size() < 2)
