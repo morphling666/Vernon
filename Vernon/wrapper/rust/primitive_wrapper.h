@@ -4,9 +4,9 @@
 
 #include "common.h"
 
-namespace Vernon {
+namespace vernon {
 
-namespace Geometry {
+namespace geometry {
 class Primitive;
 }
 
@@ -22,7 +22,7 @@ public:
     void add_vertex(std::int32_t vid, const float *pos) const;
     void add_face(std::int32_t fid, rust::Slice<const std::int32_t> orient_vertex_seq) const;
     void finalize() const;
-    std::shared_ptr<Geometry::Primitive> get_primitive();
+    std::shared_ptr<geometry::Primitive> get_primitive();
 
 private:
     class PrimitiveWrapperImpl;
@@ -31,6 +31,6 @@ private:
 
 std::unique_ptr<PrimitiveWrapper> new_primitive(std::uint32_t ptype);
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

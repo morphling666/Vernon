@@ -1,7 +1,7 @@
 #include "utils/memento.h"
 #include <gtest/gtest.h>
 #include <iostream>
-using namespace Vernon;
+using namespace vernon;
 
 class Memento {
 public:

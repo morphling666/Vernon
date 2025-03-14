@@ -15,6 +15,8 @@
 #include "math/eigen_type.h"
 #include <Eigen/Core>
 
+namespace vernon {
+
 /**
  * A Trajectory represents a time-varying matrix, indexed by a single scalar
  * time.
@@ -122,5 +124,7 @@ protected:
 
     T do_end_time() const;
 };
+
+} // namespace vernon
 
 #endif // VERNON_TRAJECTORY_H

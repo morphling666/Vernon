@@ -1,7 +1,7 @@
 #include "skin.h"
 #include "logger/logger.h"
 
-namespace Vernon {
+namespace vernon {
 
 Joint::Joint() {
     parent = NULL;
@@ -154,4 +154,4 @@ Skeleton::~Skeleton() {
     deleteJoint(root);
 }
 
-} // namespace Vernon
+} // namespace vernon

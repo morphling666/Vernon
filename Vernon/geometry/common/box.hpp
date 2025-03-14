@@ -4,8 +4,8 @@
 #include "common.hpp"
 #include <iostream>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 template <typename T, int DIM> class Box {
 public:
@@ -22,7 +22,7 @@ public:
         }
         return 2 * area;
     }
-    bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = Utils::epsilon<T>()) const {
+    bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = utils::epsilon<T>()) const {
         Eigen::Vector<T, DIM> offset = point - _center;
         // R * coord + center = point
         Eigen::Vector<T, DIM> coord = _orient.transpose() * offset;
@@ -38,7 +38,7 @@ public:
         Eigen::Vector<T, DIM> offset = point - _center;
         // R * coord + center = point
         Eigen::Vector<T, DIM> coord = _orient.transpose() * offset;
-        T epi = Utils::epsilon<T>();
+        T epi = utils::epsilon<T>();
         if (offset.isZero(epi)) {
             // point is collide with center, select shortest direction
             T dist = _size(0);
@@ -129,6 +129,6 @@ using Box2d = Box2<double>;
 using Box3f = Box3<float>;
 using Box3d = Box3<double>;
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 #endif

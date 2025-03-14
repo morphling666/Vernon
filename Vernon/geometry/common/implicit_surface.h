@@ -3,8 +3,8 @@
 
 #include <Eigen/Eigen>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 class ImplicitSurface {
 public:
@@ -126,7 +126,7 @@ private:
     std::vector<Eigen::Vector3f> centers;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

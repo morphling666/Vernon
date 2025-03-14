@@ -2,7 +2,7 @@
 #include "object_wrapper.h"
 #include "scene/scene.h"
 
-namespace Vernon {
+namespace vernon {
 
 class SceneWrapper::SceneWrapperImpl {
 public:
@@ -19,4 +19,4 @@ size_t SceneWrapper::add_object(const std::unique_ptr<ObjectWrapper> &object) co
 
 std::unique_ptr<SceneWrapper> new_scene() { return std::make_unique<SceneWrapper>(); }
 
-} // namespace Vernon
+} // namespace vernon

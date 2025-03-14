@@ -30,7 +30,7 @@ void MaterialEditor::addCategory() {
     for (int i = 0; i < 5; ++i) {
         QTreeWidgetItem *tree_item = new QTreeWidgetItem(tree_widget);
         tree_item->setText(0, category_list[i]);
-        for (auto &ct : Vernon::MaterialNodeFactory::instance().getCategoryClass(category_list[i].toStdString())) {
+        for (auto &ct : vernon::MaterialNodeFactory::instance().getCategoryClass(category_list[i].toStdString())) {
             addChildNode(tree_item, QString(ct.first.data()));
         }
     }
@@ -47,7 +47,7 @@ void MaterialEditor::addChildNode(QTreeWidgetItem *parent, const QString &name) 
 
 void MaterialEditor::compileMaterial() {
     material_name = "customed_material";
-    std::shared_ptr<Vernon::Render::Material> material = ui->edit_panel->compile(material_name);
+    std::shared_ptr<vernon::render::Material> material = ui->edit_panel->compile(material_name);
     if (material)
         ui->dispaly_panel->setMaterial(material);
 }

@@ -15,9 +15,10 @@ using Eigen::Dynamic;
 using Eigen::Matrix;
 using std::accumulate;
 using std::pair;
-using std::runtime_error;
 using std::string;
 using std::vector;
+
+namespace vernon {
 
 constexpr char kNameChars[] = "@#_.abcdefghijklmnopqrstuvwxyz";
 const unsigned int kNumNameChars = sizeof(kNameChars) - 1;
@@ -200,9 +201,7 @@ template <typename T> const std::vector<typename Polynomial<T>::Monomial> &Polyn
 }
 
 template <typename T> Eigen::VectorX<T> Polynomial<T>::GetCoefficients() const {
-    if (!is_univariate_) {
-        throw runtime_error("GetCoefficients is only defined for univariate polynomials");
-    }
+    VERNON_EXPECT(is_univariate_, "GetCoefficients is only defined for univariate polynomials");
     Eigen::VectorX<T> result = Eigen::VectorX<T>::Zero(GetDegree() + 1);
     for (const auto &monomial : monomials_) {
         const int power = monomial.terms.empty() ? 0 : monomial.terms[0].power;
@@ -274,8 +273,7 @@ template <typename T> void Polynomial<T>::Subs(const VarType &orig, const VarTyp
 
 template <typename T> Polynomial<T> Polynomial<T>::Derivative(int derivative_order) const {
     assert(derivative_order >= 0);
-    if (!is_univariate_)
-        throw runtime_error("Derivative is only defined for univariate polynomials");
+    VERNON_EXPECT(is_univariate_, "Derivative is only defined for univariate polynomials");
     if (derivative_order == 0) {
         return *this;
     }
@@ -298,8 +296,7 @@ template <typename T> Polynomial<T> Polynomial<T>::Derivative(int derivative_ord
 }
 
 template <typename T> Polynomial<T> Polynomial<T>::Integral(const T &integration_constant) const {
-    if (!is_univariate_)
-        throw runtime_error("Integral is only defined for univariate polynomials");
+    VERNON_EXPECT(is_univariate_, "Integral is only defined for univariate polynomials");
     Polynomial<T> ret = *this;
 
     for (typename vector<Monomial>::iterator iter = ret.monomials_.begin(); iter != ret.monomials_.end(); iter++) {
@@ -313,8 +310,7 @@ template <typename T> Polynomial<T> Polynomial<T>::Integral(const T &integration
                     break;
                 }
             }
-            if (t.var < 1)
-                throw runtime_error("don't know the variable name");
+            VERNON_EXPECT(t.var >= 1, "Don't know the variable name");
             t.power = 1;
             iter->terms.push_back(t);
         } else {
@@ -466,8 +462,7 @@ template <typename T> const Polynomial<T> Polynomial<T>::operator/(const T &scal
 }
 
 template <typename T> typename Polynomial<T>::RootsType Polynomial<T>::Roots() const {
-    if (!is_univariate_)
-        throw runtime_error("Roots is only defined for univariate polynomials");
+    VERNON_EXPECT(is_univariate_, "Roots is only defined for univariate polynomials");
 
     // RootsType (std::complex<T>) does not currently work for AutoDiffXd nor for
     // Expression, which leaves only double.  We could, in principle, try to
@@ -493,7 +488,7 @@ template <typename T> typename Polynomial<T>::RootsType Polynomial<T>::Roots() c
         }
         }
     } else {
-        throw std::runtime_error("Polynomial<T>::Roots() is only supports T=double.");
+        VERNON_PANIC("Polynomial<T>::Roots() is only supports T=double.");
     }
 }
 
@@ -576,5 +571,7 @@ template <typename T> void Polynomial<T>::MakeMonomialsUnique(void) {
     }
 }
 
+} // namespace vernon
+
 // Explicit template instantiation for `double`
-template class Polynomial<double>;
+template class vernon::Polynomial<double>;

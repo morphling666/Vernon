@@ -5,8 +5,6 @@
 #ifndef VERNON_MP_CONTROLLER_H
 #define VERNON_MP_CONTROLLER_H
 
-#endif // VERNON_MP_CONTROLLER_H
-
 #pragma once
 
 #include "math/solvers/constraint_general.h"
@@ -15,13 +13,12 @@
 #include <Eigen/Dense>
 #include <memory>
 
-using namespace std;
+namespace vernon {
 
-class MP_Controller {
+class MPController {
 public:
-    MP_Controller() {}
-    MP_Controller(int dof, int N, double time_step,
-                  Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *body);
+    MPController() = default;
+    MPController(int dof, int N, double time_step, physics::MultiBodyAutoDiff *body);
     void initConstraints(const Eigen::VectorXd &start_state, const Eigen::VectorXd &target_state);
     bool solve();
     void updateStates(const Eigen::VectorXd &new_start, const Eigen::VectorXd &new_target);
@@ -34,7 +31,7 @@ public:
 private:
     int dof, N;
     double time_step;
-    Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *body;
+    physics::MultiBodyAutoDiff *body_;
     MathematicalProgram prog;
     MathematicalProgramResult result;
     Eigen::MatrixXd x_result, u_result;
@@ -45,3 +42,7 @@ private:
     NloptSolver solver;
     SolverOptions solver_options;
 };
+
+} // namespace vernon
+
+#endif // VERNON_MP_CONTROLLER_H

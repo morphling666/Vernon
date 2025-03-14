@@ -15,8 +15,10 @@
 #include "math/eigen_type.h"
 #include "math/symbolic/expression.h"
 
-using Expression = Vernon::Symbolic::Expression;
-using Symbol = Vernon::Symbolic::Symbol;
+namespace vernon {
+
+using Expression = symbolic::Expression;
+using Symbol = symbolic::Symbol;
 
 /** Given an expression `e`, extracts all variables inside `e`.
 
@@ -76,5 +78,7 @@ cancels.
 */
 int DecomposeAffineExpression(const Expression &e, const std::unordered_map<Symbol::Id, int> &map_var_to_index,
                               EigenPtr<Eigen::RowVectorXd> coeffs, double *constant_term);
+
+} // namespace vernon
 
 #endif // VERNON_DECOMPOSE_H

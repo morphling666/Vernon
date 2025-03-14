@@ -10,16 +10,16 @@
 #include <variant>
 #include <vector>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 template <typename T, int DIM> class AxisAlignedBound;
 template <typename T, int DIM> class SphereBound;
 
 /// \brief bound set for storing aabb, sbb,..., each type can only exist zero or one object in set
-template <typename T, int DIM> class BoundSet : public Utils::TypeSet<AxisAlignedBound<T, DIM>, SphereBound<T, DIM>> {
+template <typename T, int DIM> class BoundSet : public utils::TypeSet<AxisAlignedBound<T, DIM>, SphereBound<T, DIM>> {
 public:
-    using base_t = Utils::TypeSet<AxisAlignedBound<T, DIM>, SphereBound<T, DIM>>;
+    using base_t = utils::TypeSet<AxisAlignedBound<T, DIM>, SphereBound<T, DIM>>;
     void Union(const BoundSet &bound) {
         Union<AxisAlignedBound<T, DIM>>(bound.template get<AxisAlignedBound<T, DIM>>());
         Union<SphereBound<T, DIM>>(bound.template get<SphereBound<T, DIM>>());
@@ -348,7 +348,7 @@ using SphereBound2d = SphereBound2<double>;
 using SphereBound3f = SphereBound3<float>;
 using SphereBound3d = SphereBound3<double>;
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

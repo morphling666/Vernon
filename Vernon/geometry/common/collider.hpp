@@ -5,8 +5,8 @@
 
 #include <memory>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 template <typename T, int DIM> class BoxCollider;
 template <typename T, int DIM> class SphereCollider;
@@ -136,10 +136,10 @@ public:
 
 protected:
     std::unordered_map<void *, int> ptr_to_id;
-    Utils::TypeContainer<std::unique_ptr<ColliderTs>...> _container;
+    utils::TypeContainer<std::unique_ptr<ColliderTs>...> _container;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

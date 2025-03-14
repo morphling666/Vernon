@@ -2,13 +2,13 @@
 #include "geometry/plane.h"
 #include "utils/utils.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 
 Fluid::Fluid() : PhysicsMaterial(PhysicsMaterialType::Fluid), solver_type(SHALLOW_WAVE) {}
 
 void Fluid::prepare() {
-    // Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
+    // geometry::Plane *plane = dynamic_cast<geometry::Plane *>(obj);
     // plane->getVertices(particle);
     // init_particle = particle;
     // height.resize(plane->MLevel() + 1);
@@ -31,7 +31,7 @@ int tt = 0;
 
 void Fluid::reset() {
     // particle = init_particle;
-    // Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
+    // geometry::Plane *plane = dynamic_cast<geometry::Plane *>(obj);
     // plane->updateVertex(particle);
     // for (int i = 0; i <= plane->MLevel(); ++i) {
     //     for (int j = 0; j <= plane->NLevel(); ++j) {
@@ -55,7 +55,7 @@ void Fluid::update(float delta_t) {
 }
 
 void Fluid::PCGSolver(Eigen::MatrixXf &b, std::vector<std::vector<bool>> &tags) {
-    // Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
+    // geometry::Plane *plane = dynamic_cast<geometry::Plane *>(obj);
     // Eigen::MatrixXf A(plane->MLevel() + 1, plane->MLevel() + 1);
     // Eigen::MatrixXf v(plane->MLevel() + 1, plane->NLevel() + 1);
     // for (int i = 0; i <= plane->MLevel(); ++i) {
@@ -70,7 +70,7 @@ void Fluid::PCGSolver(Eigen::MatrixXf &b, std::vector<std::vector<bool>> &tags) 
     //             A(i, j) = 0.0f;
     //     }
     // }
-    // Utils::LinearEquationSolver(A, v, b);
+    // utils::LinearEquationSolver(A, v, b);
     // for (int i = 0; i <= plane->MLevel(); ++i) {
     //     for (int j = 0; j <= plane->NLevel(); ++j) {
     //         velocity[i][j] = v(i, j);
@@ -82,7 +82,7 @@ void Fluid::ShallowWaveSolver(float delta_t) {
     // float dampling = 0.996;
     // float rate = 0.005;
     // float gamma = 0.1;
-    // Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
+    // geometry::Plane *plane = dynamic_cast<geometry::Plane *>(obj);
     // // srand((unsigned)time(NULL));
     // std::vector<std::vector<bool>> tags(plane->MLevel() + 1, std::vector<bool>(plane->NLevel() + 1, false));
     // std::vector<std::vector<float>> low_height = height;
@@ -129,7 +129,7 @@ void Fluid::ShallowWaveSolver(float delta_t) {
 }
 
 void Fluid::postprocessStatus() {
-    // Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
+    // geometry::Plane *plane = dynamic_cast<geometry::Plane *>(obj);
     // for (int i = 0; i <= plane->MLevel(); ++i) {
     //     for (int j = 0; j <= plane->NLevel(); ++j) {
     //         particle[i * (plane->NLevel() + 1) + j].y() = new_height[i][j] - 1.0f;
@@ -138,5 +138,5 @@ void Fluid::postprocessStatus() {
     // plane->updateVertex(particle);
 }
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon

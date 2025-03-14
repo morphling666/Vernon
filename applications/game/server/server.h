@@ -4,7 +4,7 @@
 #include "arch/ui_system/application.h"
 #include "server_proxy.h"
 
-using namespace Vernon;
+using namespace vernon;
 
 class Server : public Application {
 public:

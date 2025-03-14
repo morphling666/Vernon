@@ -18,7 +18,7 @@
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
 
-namespace Vernon {
+namespace vernon {
 
 SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
     scene->initScene();
@@ -45,12 +45,12 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
     scene->activeCameraById(id);
     // setup render pass
     // std::array<std::string, 6> faces{
-    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posx.jpg",
-    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negx.jpg",
-    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posy.jpg",
-    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negy.jpg",
-    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posz.jpg",
-    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negz.jpg",
+    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posx.jpg",
+    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negx.jpg",
+    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posy.jpg",
+    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negy.jpg",
+    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posz.jpg",
+    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negz.jpg",
     // };
     std::array<std::string, 6> faces{
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
@@ -61,24 +61,24 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     };
     // cubemap
-    auto *cubemap_pass = scene->buildRenderPass<Render::CubeMapEnvironmentPass>(scene->renderContext(), faces);
-    // std::shared_ptr<Render::BloomPass> bloom_pass = render_graph.buildPass<Render::BloomPass>(2048, 2048, 2);
+    auto *cubemap_pass = scene->buildRenderPass<render::CubeMapEnvironmentPass>(scene->renderContext(), faces);
+    // std::shared_ptr<render::BloomPass> bloom_pass = render_graph.buildPass<render::BloomPass>(2048, 2048, 2);
     // forward pass, shadow pass + cubmap pass shading pass
-    // shading_pass = scene->buildRenderPass<Render::ForwardShading>(scene->renderContext(), scene->meshPass());
-    // shadow_pass = scene->buildRenderPass<Render::CascadedShadowMapPass>(scene->renderContext(), scene->meshPass(),
+    // shading_pass = scene->buildRenderPass<render::ForwardShading>(scene->renderContext(), scene->meshPass());
+    // shadow_pass = scene->buildRenderPass<render::CascadedShadowMapPass>(scene->renderContext(), scene->meshPass(),
     //                                                                     sun_light, 2048, 2048);
-    shadow_pass = scene->buildRenderPass<Render::ShadowMapPass>(scene->renderContext(), sun_light.get(),
+    shadow_pass = scene->buildRenderPass<render::ShadowMapPass>(scene->renderContext(), sun_light.get(),
                                                                 scene->meshManager(), 2048, 2048);
-    shading_pass = scene->buildRenderPass<Render::ForwardPass>(
+    shading_pass = scene->buildRenderPass<render::ForwardPass>(
         scene->renderContext(), scene->meshManager(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
-    // std::shared_ptr<Render::GeometryPass> gbuffer_pass =
-    //     render_graph.buildPass<Render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
-    // std::shared_ptr<Render::LightingPass> light_pass =
-    //     render_graph.buildPass<Render::LightingPass>(scene->renderContext(), gbuffer_pass, scene->framebuffer());
-    // std::shared_ptr<Render::SSAOPass> ao_pass = render_graph.buildPass<Render::SSAOPass>(gbuffer_pass);
+    // std::shared_ptr<render::GeometryPass> gbuffer_pass =
+    //     render_graph.buildPass<render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
+    // std::shared_ptr<render::LightingPass> light_pass =
+    //     render_graph.buildPass<render::LightingPass>(scene->renderContext(), gbuffer_pass, scene->framebuffer());
+    // std::shared_ptr<render::SSAOPass> ao_pass = render_graph.buildPass<render::SSAOPass>(gbuffer_pass);
     cubemap_pass->prolog = [this]() {
         // after shadow pass, bind default framebuffer for cubemap pass and shading pass
-        const Render::FrameBuffer &framebuffer = scene->framebuffer();
+        const render::FrameBuffer &framebuffer = scene->framebuffer();
         VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
         framebuffer.bind();
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -95,8 +95,8 @@ void SceneSystem::update() { scene->render(); }
 SimulationSystem::SimulationSystem(Scene *scene) : _scene(scene) {}
 
 void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
-    Robotics::URDFLoader loader(path);
-    std::shared_ptr<Robotics::Robot> robot = std::make_shared<Robotics::Robot>();
+    robotics::URDFLoader loader(path);
+    std::shared_ptr<robotics::Robot> robot = std::make_shared<robotics::Robot>();
     loader >> *robot;
     _robots[robot->name()] = robot.get();
 
@@ -119,10 +119,10 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     robot->setStateVector(configuration, gv);
     // rigidbody test
     // std::shared_ptr<Object> pen = std::make_shared<Object>("pen");
-    // auto *capsule = pen->addGeometry<Geometry::CapsuleMesh>(0.2, 0.1);
-    // auto *cld = pen->addCollider<Geometry::CapsuleCollider3f>(0.2, 0.1);
-    // // auto *cld = pen->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(0.2, 0.1, 0.1));
-    // auto *rigid = pen->setPhysicsMaterial<PhysicsEngine::RigidBody>(pen.get());
+    // auto *capsule = pen->addGeometry<geometry::CapsuleMesh>(0.2, 0.1);
+    // auto *cld = pen->addCollider<geometry::CapsuleCollider3f>(0.2, 0.1);
+    // // auto *cld = pen->addCollider<geometry::BoxCollider3f>(Eigen::Vector3f(0.2, 0.1, 0.1));
+    // auto *rigid = pen->setPhysicsMaterial<physics::RigidBody>(pen.get());
     // rigid->setMass(10);
     // Eigen::Matrix3d inertia(Eigen::Matrix3d::Identity());
     // inertia.diagonal() = Eigen::Vector3d(0.271442, 0.271442, 0.0615385);
@@ -133,18 +133,18 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     // q(1) = 0;
     // q(2) = 0.5;
     // q(3) = 0;
-    // rigid->updateConfiguration(PhysicsEngine::MotionVectord::Zero(), q);
+    // rigid->updateConfiguration(physics::MotionVectord::Zero(), q);
     // _scene->addObject(pen);
 
     // add plane as ground
     std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
-    auto *plane = ground->addGeometry<Geometry::PlaneMesh>(10, 10);
-    plane->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), Utils::Transform3f::ImplUpdate);
-    plane->translate(Eigen::Vector3f(0, 0, -0.2), Utils::Transform3f::FrameUpdate);
-    ground->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.2));
-    // auto *rigid_body = ground->setPhysicsMaterial<PhysicsEngine::RigidBody>(ground.get());
-    auto *particle = ground->setPhysicsMaterial<PhysicsEngine::Particle>(ground.get());
-    auto tile = Utils::makeCopyOnWrite<Render::BlinnPhongMaterial>();
+    auto *plane = ground->addGeometry<geometry::PlaneMesh>(10, 10);
+    plane->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), utils::Transform3f::ImplUpdate);
+    plane->translate(Eigen::Vector3f(0, 0, -0.2), utils::Transform3f::FrameUpdate);
+    ground->addCollider<geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.2));
+    // auto *rigid_body = ground->setPhysicsMaterial<physics::RigidBody>(ground.get());
+    auto *particle = ground->setPhysicsMaterial<physics::Particle>(ground.get());
+    auto tile = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
     tile.sharedWrite()->setDiffuseMap(vernon_base_dir + "assets/models/cube/checker.png");
     plane->applyMaterial(tile);
     // collidable but no update
@@ -154,7 +154,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
 
 void SimulationSystem::simulatorBegin() {
     if (!sim) {
-        sim = std::make_unique<PhysicsEngine::PhysicsSimulator>(tickInterval());
+        sim = std::make_unique<physics::PhysicsSimulator>(tickInterval());
         sim->bindScene(_scene);
         start = true;
     }
@@ -270,10 +270,10 @@ void RobotSim::sceneSetup() {
     // make scene system update after simulation system
     system_graph.addDependency(simulation_system, scene_system);
     // std::shared_ptr<Object> obj = std::make_shared<Object>("Basic");
-    // obj->addGeometry<Geometry::BoxMesh>();
-    // obj->addGeometry<Geometry::SphereSurfaceMesh>();
-    // obj->addGeometry<Geometry::CapsuleMesh>(0.2, 1.0);
-    // obj->addGeometry<Geometry::PlaneMesh>(1.0, 1.0, 4, 4);
+    // obj->addGeometry<geometry::BoxMesh>();
+    // obj->addGeometry<geometry::SphereSurfaceMesh>();
+    // obj->addGeometry<geometry::CapsuleMesh>(0.2, 1.0);
+    // obj->addGeometry<geometry::PlaneMesh>(1.0, 1.0, 4, 4);
     // scene->addObject(obj);
     // loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
@@ -317,7 +317,7 @@ void RobotSim::sceneSetup() {
         // painter.fillRectImage(rect, bloom_pass->bloomTexture());
         // painter.fillRectImage(rect, scene_system->shadow_pass->getShadowTexture(0));
         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
-        painter.fillRectText(text_rect, Utils::format("fps: {}", fps()));
+        painter.fillRectText(text_rect, utils::format("fps: {}", fps()));
     });
 }
 
@@ -348,23 +348,23 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
     switch (type) {
     case BasicObjectType::MeshPlane:
         object = std::make_shared<Object>();
-        object->addGeometry<Geometry::PlaneMesh>();
+        object->addGeometry<geometry::PlaneMesh>();
         break;
     case BasicObjectType::MeshSphere:
         object = std::make_shared<Object>();
-        object->addGeometry<Geometry::SphereMesh>();
+        object->addGeometry<geometry::SphereMesh>();
         break;
     // case BasicObjectType::MeshCone:
     //     object = std::make_shared<Object>();
-    //     object->addGeometry<Geometry::Cone>();
+    //     object->addGeometry<geometry::Cone>();
     //     break;
     case BasicObjectType::MeshCube:
         object = std::make_shared<Object>();
-        object->addGeometry<Geometry::BoxMesh>();
+        object->addGeometry<geometry::BoxMesh>();
         break;
     case BasicObjectType::MeshCylinder:
         object = std::make_shared<Object>();
-        object->addGeometry<Geometry::CylinderMesh>();
+        object->addGeometry<geometry::CylinderMesh>();
         break;
     default:
         break;
@@ -374,10 +374,10 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
     }
 }
 
-void RobotSim::recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skeleton, UIElementHandle parent_node,
+void RobotSim::recursiveBuildHierarchy(physics::kinematics::Skeleton &skeleton, UIElementHandle parent_node,
                                        const std::string &link) {
     // std::shared_ptr<TreeView> tree = getWindow<TreeView>(treeview_handle);
-    // Utils::DirectedGraph<std::string, std::string> &graph = skeleton.connectGraph();
+    // utils::DirectedGraph<std::string, std::string> &graph = skeleton.connectGraph();
     // UIElementHandle lk = tree->addTreeNode(parent_node, "Link: " + link);
     // tree->getTreeNode(lk)->on_click = [this, &skeleton, link]() {
     //     destroy(property_wd, false);
@@ -405,7 +405,7 @@ void RobotSim::recursiveBuildHierarchy(const Object *obj, const std::shared_ptr<
             std::shared_ptr<TreeNode> node = parent_node->addNode(c->name());
             recursiveBuildHierarchy(c, node);
         }
-        // else if (auto c = dynamic_cast<Geometry::PolygonMesh *>(child)) {
+        // else if (auto c = dynamic_cast<geometry::PolygonMesh *>(child)) {
         //     UIElementHandle handle = treeview->addTreeNode(parent_node, c->name());
         // }
     }
@@ -419,9 +419,9 @@ void RobotSim::updateHierarchy() {
         recursiveBuildHierarchy(obj.get(), node);
     }
     // for (auto &robot : robots) {
-    //     PhysicsEngine::Kinematics::Skeleton &skeleton =
-    //         World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
-    //     Utils::DirectedGraph<std::string, std::string> &graph = skeleton.connectGraph();
+    //     physics::kinematics::Skeleton &skeleton =
+    //         World::currentWorld()->manager()->getComponent<physics::kinematics::Skeleton>(robot);
+    //     utils::DirectedGraph<std::string, std::string> &graph = skeleton.connectGraph();
     //     UIElementHandle handle = tree->addTreeNode(treeview_handle, skeleton.name());
     //     tree->getTreeNode(handle)->on_click = [this, &skeleton]() {
     //         destroy(property_wd, false);
@@ -550,7 +550,7 @@ void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
     // Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
     // Eigen::Vector3f dir = (position - camera->position()).normalized();
 
-    // Geometry::Ray3f ray{camera->position(), dir};
+    // geometry::Ray3f ray{camera->position(), dir};
     // if (camera->type() == CameraType::ORTHOGRAPHIC_TYPE) {
     //     ray.position = position - camera->zFar() * camera->direction();
     //     ray.direction = camera->direction();
@@ -575,7 +575,7 @@ void RobotSim::addToSelectObject(const Eigen::Vector2f &screen_pos) {
     // Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
     // Eigen::Vector3f dir = (position - camera->position()).normalized();
 
-    // Geometry::Ray3f ray{camera->position(), dir};
+    // geometry::Ray3f ray{camera->position(), dir};
     // if (camera->type() == CameraType::ORTHOGRAPHIC_TYPE) {
     //     ray.position = position - camera->zFar() * camera->direction();
     //     ray.direction = camera->direction();
@@ -706,15 +706,15 @@ void RobotSim::openOptionMenu() {
     // menu = visual_window->addChildElement<PopupMenu>();
     // menu->addItem("Vertex Mode")
     //     ->addEventHandler<TriggerEvent>(
-    //         [this](const TriggerEvent &event) { Utils::println("vertex mode"); });
+    //         [this](const TriggerEvent &event) { utils::println("vertex mode"); });
     // menu->addItem("Edge Mode")->addEventHandler<TriggerEvent>([this](const TriggerEvent &event) {
-    //     Utils::println("edge mode");
+    //     utils::println("edge mode");
     // });
     // menu->addItem("Face Mode")->addEventHandler<TriggerEvent>([this](const TriggerEvent &event) {
-    //     Utils::println("face mode");
+    //     utils::println("face mode");
     // });
     // menu->addItem("Normal")->addEventHandler<TriggerEvent>(
-    //     [this](const TriggerEvent &event) { Utils::println("normal mode"); });
+    //     [this](const TriggerEvent &event) { utils::println("normal mode"); });
 }
 
 void RobotSim::closeOptionMenu() {
@@ -726,9 +726,9 @@ void RobotSim::simulatorBegin() { simulation_system->simulatorBegin(); }
 void RobotSim::simulatorEnd() { simulation_system->simulatorStop(); }
 
 void RobotSim::clearResource() {
-    // Vernon::Render::MaterialLibrary::instance().clearMaterialLibrary();
+    // vernon::render::MaterialLibrary::instance().clearMaterialLibrary();
 }
 
 RobotSim::~RobotSim() { clearResource(); }
 
-} // namespace Vernon
+} // namespace vernon

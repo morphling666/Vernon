@@ -4,11 +4,11 @@
 #include "geometry/common/frustum.hpp"
 #include "scene/object.h"
 
-namespace Vernon {
+namespace vernon {
 
 enum class CameraType { ORTHOGRAPHIC_TYPE, PERSPECTIVE_TYPE };
 
-using ViewField = Geometry::Frustum3f;
+using ViewField = geometry::Frustum3f;
 
 /// \brief Camera common methods and data
 class Camera : public Object {
@@ -116,6 +116,6 @@ private:
     float top_;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

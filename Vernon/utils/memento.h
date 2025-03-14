@@ -6,7 +6,7 @@
 #include <stack>
 #include <string>
 
-namespace Vernon {
+namespace vernon {
 
 struct Action {
     std::function<void()> undo_action;
@@ -71,6 +71,6 @@ protected:
     std::deque<Action> redo_queue;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

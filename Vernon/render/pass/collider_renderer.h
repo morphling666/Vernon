@@ -4,32 +4,32 @@
 #include "geometry/geometry.hpp"
 #include "render_group.h"
 
-namespace Vernon {
+namespace vernon {
 class Object;
 
-namespace Render {
+namespace render {
 
 class ColliderRenderPass : public RenderPass {
 public:
     ColliderRenderPass(Scene *scene = nullptr);
     void addObject(Object *obj);
     void removeObject(Object *obj);
-    void addCollider(Geometry::BoxCollider3f *box, const MaterialCOW &material);
-    void addCollider(Geometry::SphereCollider3f *sphere, const MaterialCOW &material);
-    void addCollider(Geometry::CapsuleCollider3f *capsule, const MaterialCOW &material);
-    void removeCollider(Geometry::BoxCollider3f *box);
-    void removeCollider(Geometry::SphereCollider3f *sphere);
-    void removeCollider(Geometry::CapsuleCollider3f *capsule);
+    void addCollider(geometry::BoxCollider3f *box, const MaterialCOW &material);
+    void addCollider(geometry::SphereCollider3f *sphere, const MaterialCOW &material);
+    void addCollider(geometry::CapsuleCollider3f *capsule, const MaterialCOW &material);
+    void removeCollider(geometry::BoxCollider3f *box);
+    void removeCollider(geometry::SphereCollider3f *sphere);
+    void removeCollider(geometry::CapsuleCollider3f *capsule);
     void render() override;
 
 private:
     void renderEdge(MaterialRenderGroup &group);
     RenderContext *context;
-    std::unordered_map<void *, std::unique_ptr<Geometry::SurfaceMesh>> proxy_mesh;
+    std::unordered_map<void *, std::unique_ptr<geometry::SurfaceMesh>> proxy_mesh;
     MeshManager manager;
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

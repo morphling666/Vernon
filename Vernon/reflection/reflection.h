@@ -7,7 +7,7 @@
 #include <string_view>
 #include <tuple>
 
-namespace Vernon {
+namespace vernon {
 
 struct Range {
     constexpr Range() : left(0.0), right(0.0) {}
@@ -30,29 +30,29 @@ namespace reflection {
 
 #define STR(s) #s
 
-#define ENABLE_ALL_REFLECTION(c) friend struct Vernon::TypeInfo<c>;
+#define ENABLE_ALL_REFLECTION(c) friend struct vernon::TypeInfo<c>;
 
-#define BASE_CLASS(c) Vernon::reflection::Base<c>
+#define BASE_CLASS(c) vernon::reflection::Base<c>
 
-#define VIRTUAL_BASE(c) Vernon::reflection::Base<c, true>
+#define VIRTUAL_BASE(c) vernon::reflection::Base<c, true>
 
-#define CLASS_REFLECTION(st) template <> struct Vernon::TypeInfo<st> : Vernon::reflection::TypeInfoBase < st
+#define CLASS_REFLECTION(st) template <> struct vernon::TypeInfo<st> : vernon::reflection::TypeInfoBase < st
 
 #define INHERIT(...) , __VA_ARGS__
 
 #define FIELD_BEGIN(st)                                                                                                \
     > {                                                                                                                \
         static constexpr std::string_view name = #st;                                                                  \
-        static constexpr Vernon::reflection::FieldList fields = {
+        static constexpr vernon::reflection::FieldList fields = {
 
 #define FIELD_BEGIN_AND_SET_NAME(st, cls_name)                                                                         \
     > {                                                                                                                \
         static constexpr std::string_view name = cls_name;                                                             \
-        static constexpr Vernon::reflection::FieldList fields = {
+        static constexpr vernon::reflection::FieldList fields = {
 
-#define PROPERTY(name, value) Vernon::reflection::Property(name, value)
+#define PROPERTY(name, value) vernon::reflection::Property(name, value)
 
-#define FIELD(x, c, ...) Vernon::reflection::Field{#x, &c::x, Vernon::reflection::PropertyList{__VA_ARGS__}},
+#define FIELD(x, c, ...) vernon::reflection::Field{#x, &c::x, vernon::reflection::PropertyList{__VA_ARGS__}},
 
 #define FIELD_END                                                                                                      \
     }                                                                                                                  \
@@ -60,7 +60,7 @@ namespace reflection {
 
 #define REGISTER_TO_FC(factory, category)                                                                              \
     struct RegisterHelper {                                                                                            \
-        RegisterHelper() { Vernon::factory::instance().registerClassToCategory(cname, name, construct); }              \
+        RegisterHelper() { vernon::factory::instance().registerClassToCategory(cname, name, construct); }              \
     };                                                                                                                 \
     static RegisterHelper type_register;                                                                               \
     static constexpr std::string_view fname = #factory;                                                                \
@@ -68,7 +68,7 @@ namespace reflection {
 
 #define REGISTER_TO_F(factory)                                                                                         \
     struct RegisterHelper {                                                                                            \
-        RegisterHelper() { Vernon::factory::instance().registerClass(name, construct); }                               \
+        RegisterHelper() { vernon::factory::instance().registerClass(name, construct); }                               \
     };                                                                                                                 \
     static RegisterHelper type_register;                                                                               \
     static constexpr std::string_view fname = #factory;
@@ -77,7 +77,7 @@ namespace reflection {
     }                                                                                                                  \
     ;
 
-#define CLASS_REGISTER(c) Vernon::TypeInfo<c>::RegisterHelper Vernon::TypeInfo<c>::type_register;
+#define CLASS_REGISTER(c) vernon::TypeInfo<c>::RegisterHelper vernon::TypeInfo<c>::type_register;
 
 template <typename L, typename Func, typename R> constexpr auto Acc(const L &, Func &&, R r, std::index_sequence<>) {
     return r;
@@ -295,5 +295,5 @@ template <typename T, typename... Bases> struct TypeInfoBase {
 };
 
 } // namespace reflection
-} // namespace Vernon
+} // namespace vernon
 #endif

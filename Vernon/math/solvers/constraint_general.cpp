@@ -4,8 +4,10 @@
 #include "constraint_general.h"
 #include "math/autodiff_gradient.h"
 
+namespace vernon {
+
 DirectCollocationConstraint::DirectCollocationConstraint(
-    Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *body, int num_states,
+    vernon::physics::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *body, int num_states,
     int num_inputs)
     : Constraint(num_states, (2 * num_states) + num_inputs, Eigen::VectorXd::Zero(num_states),
                  Eigen::VectorXd::Zero(num_states)),
@@ -137,3 +139,5 @@ Binding<Constraint> AddDirectCollocationConstraint(std::shared_ptr<DirectColloca
     assert(input.size() == constraint->num_inputs());
     return prog->AddConstraint(constraint, {next_state, state, input});
 }
+
+} // namespace vernon

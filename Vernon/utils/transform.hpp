@@ -5,8 +5,8 @@
 #include "tree_system.hpp"
 #include <Eigen/Eigen>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 /// \brief transform degree to rad
 template <typename T> T radians(T angle) { return angle * M_PI / 180; }
@@ -590,7 +590,7 @@ public:
 
 protected:
     virtual void frameUpdate() {}
-    virtual void chasingFrame(const Utils::Frame<T, DIM> &from_frame, const Utils::Frame<T, DIM> &to_frame) {}
+    virtual void chasingFrame(const utils::Frame<T, DIM> &from_frame, const utils::Frame<T, DIM> &to_frame) {}
     virtual void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Frame<T, DIM> &ref_frame) {}
     virtual void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor, const Frame<T, DIM> &ref_frame) {}
     virtual void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation, const Frame<T, DIM> &ref_frame) {}
@@ -640,7 +640,7 @@ using Transform2d = Transform2<double>;
 using Transform3f = Transform3<float>;
 using Transform3d = Transform3<double>;
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 
 #endif

@@ -3,9 +3,13 @@
 //
 
 #include "trajectory.h"
+#include "utils/common.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+
+namespace vernon {
 
 // template <typename T>
 // Trajectory<T>::~Trajectory() = default;
@@ -18,9 +22,7 @@ template <typename T> Eigen::MatrixX<T> Trajectory<T>::vector_values(const std::
 
 template <typename T>
 Eigen::MatrixX<T> Trajectory<T>::vector_values(const Eigen::Ref<const Eigen::VectorX<T>> &t) const {
-    if (cols() != 1 && rows() != 1) {
-        throw std::runtime_error("This method only supports vector-valued trajectories.");
-    }
+    VERNON_EXPECT((cols() == 1 || rows() == 1), "This method only supports vector-valued trajectories.");
     if (cols() == 1) {
         Eigen::MatrixX<T> values(rows(), t.size());
         for (int i = 0; i < static_cast<int>(t.size()); ++i) {
@@ -36,9 +38,7 @@ Eigen::MatrixX<T> Trajectory<T>::vector_values(const Eigen::Ref<const Eigen::Vec
 }
 
 template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::DoClone() const {
-    std::ostringstream oss;
-    oss << " implemented incorrectly: it failed to override " << __func__;
-    throw std::logic_error(oss.str());
+    VERNON_PANIC("Implemented incorrectly: it failed to override ");
 }
 
 template <typename T> bool Trajectory<T>::has_derivative() const { return do_has_derivative(); }
@@ -52,11 +52,11 @@ template <typename T> Eigen::MatrixX<T> Trajectory<T>::EvalDerivative(const T &t
 
 template <typename T> Eigen::MatrixX<T> Trajectory<T>::DoEvalDerivative(const T &t, int derivative_order) const {
     if (has_derivative()) {
-        throw std::logic_error("Trajectory classes that promise derivatives via do_has_derivative() "
-                               "must implement DoEvalDerivative().");
+        VERNON_PANIC("Trajectory classes that promise derivatives via do_has_derivative() "
+                     "must implement DoEvalDerivative().");
     } else {
-        throw std::logic_error("You asked for derivatives from a class that does not support "
-                               "derivatives.");
+        VERNON_PANIC("You asked for derivatives from a class that does not support "
+                     "derivatives.");
     }
 }
 
@@ -67,36 +67,30 @@ template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::MakeDerivati
 
 template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::DoMakeDerivative(int derivative_order) const {
     if (has_derivative()) {
-        throw std::logic_error("Trajectory classes that promise derivatives via do_has_derivative() "
-                               "must implement DoMakeDerivative().");
+        VERNON_PANIC("Trajectory classes that promise derivatives via do_has_derivative() "
+                     "must implement DoMakeDerivative().");
     } else {
-        throw std::logic_error("You asked for derivatives from a class that does not support "
-                               "derivatives.");
+        VERNON_PANIC("You asked for derivatives from a class that does not support "
+                     "derivatives.");
     }
 }
 
 template <typename T> Eigen::Index Trajectory<T>::do_rows() const {
-    std::ostringstream oss;
-    oss << " implemented incorrectly: it failed to override " << __func__;
-    throw std::logic_error(oss.str());
+    VERNON_PANIC("Implemented incorrectly: it failed to override ");
 }
 
 template <typename T> Eigen::Index Trajectory<T>::do_cols() const {
-    std::ostringstream oss;
-    oss << " implemented incorrectly: it failed to override " << __func__;
-    throw std::logic_error(oss.str());
+    VERNON_PANIC("Implemented incorrectly: it failed to override ");
 }
 
 template <typename T> T Trajectory<T>::do_start_time() const {
-    std::ostringstream oss;
-    oss << " implemented incorrectly: it failed to override " << __func__;
-    throw std::logic_error(oss.str());
+    VERNON_PANIC("Implemented incorrectly: it failed to override ");
 }
 
 template <typename T> T Trajectory<T>::do_end_time() const {
-    std::ostringstream oss;
-    oss << " implemented incorrectly: it failed to override " << __func__;
-    throw std::logic_error(oss.str());
+    VERNON_PANIC("Implemented incorrectly: it failed to override ");
 }
 
-template class Trajectory<double>;
+} // namespace vernon
+
+template class vernon::Trajectory<double>;

@@ -7,10 +7,10 @@
 
 #include "render/shader.h"
 
-namespace Vernon {
+namespace vernon {
 
 class Camera;
-namespace Geometry {
+namespace geometry {
 namespace Delaunay {
 
 template <typename T, int DIM> T orientND(const std::array<Eigen::Vector<T, DIM>, DIM + 1> &vertex) {
@@ -122,15 +122,15 @@ private:
     std::unordered_set<int> vertex_idx;
     std::unordered_set<int> segment_idx;
     std::unordered_set<int> tetrahedral_idx;
-    Render::Shader edge_shader;
-    Render::Shader face_shader;
+    render::Shader edge_shader;
+    render::Shader face_shader;
     std::vector<float> vertex_buffer;
     std::vector<int> edge_element_buffer;
     std::vector<int> face_element_buffer;
 };
 
 } // namespace Delaunay
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

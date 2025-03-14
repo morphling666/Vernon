@@ -9,8 +9,8 @@
 #include <typeindex>
 #include <unordered_map>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 class Module;
 
@@ -55,7 +55,7 @@ private:
     Module *_owner{nullptr};
 };
 
-class Module : public Utils::EventBundle {
+class Module : public utils::EventBundle {
 public:
     using Ports = std::list<Port>;
     template <typename... PortT> Module(PortT &&...port) { (addInPort(std::forward<PortT>(port)), ...); }
@@ -83,7 +83,7 @@ private:
     Ports _outputs;
 };
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 
 #endif

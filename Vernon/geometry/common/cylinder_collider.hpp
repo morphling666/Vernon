@@ -8,8 +8,8 @@
 #include <limits>
 #include <unordered_map>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 template <typename T> class CylinderCollider : public Cylinder<T>, public ShapeTrait3<T> {
 public:
@@ -53,13 +53,13 @@ public:
     CollisionResult3<T> collisionDetection(const CylinderCollider<T> &collider) const {
         CollisionResult3<T> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = Utils::epsilon<T>();
+        T epislon = utils::epsilon<T>();
         return result;
     }
     CollisionResult3<T> collisionDetection(const SphereCollider<T, 3> &collider) const {
         CollisionResult3<T> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = Utils::epsilon<T>();
+        T epislon = utils::epsilon<T>();
         return result;
     }
     CollisionResult3<T> collisionDetection(const BoxCollider<T, 3> &collider) const {
@@ -91,7 +91,7 @@ public:
     }
 
 protected:
-    void chasingFrame(const Utils::Frame3<T> &from_frame, const Utils::Frame3<T> &to_frame) override {
+    void chasingFrame(const utils::Frame3<T> &from_frame, const utils::Frame3<T> &to_frame) override {
         Eigen::Matrix4<T> model = to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
         Eigen::Vector4<T> start_homo(Eigen::Vector4<T>::Ones());
         start_homo.template segment<3>(0) = Cylinder<T>::startPoint();
@@ -112,13 +112,13 @@ protected:
 
         buildBounds();
     }
-    void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const Utils::Frame3<T> &ref_frame) override {
+    void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const utils::Frame3<T> &ref_frame) override {
         Eigen::Vector3<T> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
         Cylinder<T>::startPoint() += world_offset;
         Cylinder<T>::endPoint() += world_offset;
         buildBounds();
     }
-    void scaleInRefFrameImpl(const Eigen::Vector3<T> &scale_factor, const Utils::Frame3<T> &ref_frame) override {
+    void scaleInRefFrameImpl(const Eigen::Vector3<T> &scale_factor, const utils::Frame3<T> &ref_frame) override {
         // scale should be same, if not, it will never be capsule
         T factor = scale_factor.norm();
         Eigen::Vector3<T> local_start = factor * ref_frame.mapFromWorldToLocalPosition(Cylinder<T>::startPoint());
@@ -128,7 +128,7 @@ protected:
         Cylinder<T>::_radius *= factor;
         buildBounds();
     }
-    void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const Utils::Frame3<T> &ref_frame) override {
+    void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const utils::Frame3<T> &ref_frame) override {
         Eigen::Vector3<T> local_start = rotation * ref_frame.mapFromWorldToLocalPosition(Cylinder<T>::startPoint());
         Eigen::Vector3<T> local_end = rotation * ref_frame.mapFromWorldToLocalPosition(Cylinder<T>::endPoint());
         Cylinder<T>::startPoint() = ref_frame.mapFromLocalToWorldPosition(local_start);
@@ -136,7 +136,7 @@ protected:
         buildBounds();
     }
     void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4<T> &trans,
-                                            const Utils::Frame3<T> &ref_frame) override {
+                                            const utils::Frame3<T> &ref_frame) override {
         // no implement because maybe lead to no more capsule
     }
 };
@@ -144,7 +144,7 @@ protected:
 using CylinderColliderf = CylinderCollider<float>;
 using CylinderColliderd = CylinderCollider<double>;
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

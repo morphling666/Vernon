@@ -4,10 +4,10 @@
 #include <iostream>
 #include <optional>
 
-using namespace Vernon::PhysicsEngine;
+using namespace vernon::physics;
 
-namespace Vernon {
-namespace Robotics {
+namespace vernon {
+namespace robotics {
 // Compute the kernel of a matrix F, returns P such that the rows of P are the
 // basis for the null-space of F, namely PPᵀ = I and PFᵀ = 0
 // matrix factorization methods.
@@ -622,8 +622,8 @@ Eigen::MatrixXd LinearQuadraticRegulator<T>::ContinuousAlgebraicRiccatiEquation(
     return svd.solve(rhs);
 }
 
-template class AffineSystem<PhysicsEngine::MultiBody>;
-template class LinearQuadraticRegulator<PhysicsEngine::MultiBody>;
+template class AffineSystem<physics::MultiBody>;
+template class LinearQuadraticRegulator<physics::MultiBody>;
 
-} // namespace Robotics
-} // namespace Vernon
+} // namespace robotics
+} // namespace vernon

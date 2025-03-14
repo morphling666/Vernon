@@ -76,7 +76,7 @@ public:
 
 protected:
     std::unordered_map<std::string, std::shared_ptr<Phase>> phase_map;
-    Vernon::Utils::DirectedGraph<std::string> graph;
+    vernon::utils::DirectedGraph<std::string> graph;
 };
 struct GemmSize {
     int m;

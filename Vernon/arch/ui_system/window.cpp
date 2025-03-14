@@ -10,7 +10,7 @@
 #include <iostream>
 #include <sstream>
 #include <stdio.h>
-namespace Vernon {
+namespace vernon {
 
 Window::Window() : Window("") {}
 
@@ -41,7 +41,7 @@ void Window::begin() {
 void Window::updateElementPos() {
     global_pos.x() = ImGui::GetWindowPos().x;
     global_pos.y() = ImGui::GetWindowPos().y;
-    // Utils::println("global pos={}", global_pos);
+    // utils::println("global pos={}", global_pos);
     if (top_application) {
         if (UIElement *pelem = top_application->parent(_handle)) {
             local_pos = global_pos - pelem->globalPosition();
@@ -90,7 +90,7 @@ MainWindow::MainWindow(const std::string &name, int width, int height) : Window(
 #endif
     // get the actual opengl version
     info = OpenGLBackend::getOpenGLVersionInfo().value();
-    glsl_version = Utils::format("#version {}", info.glsl_version);
+    glsl_version = utils::format("#version {}", info.glsl_version);
     _context = std::make_shared<OpenGLContext>();
     OpenGLContext::makeContextCurrent(_context.get());
     initCallback();
@@ -177,7 +177,7 @@ void MainWindow::updateElementPos() {
         }
     }
     local_pos = global_pos;
-    // Utils::println("global pos={}", global_pos);
+    // utils::println("global pos={}", global_pos);
 }
 
 void MainWindow::updateElementSize() {
@@ -227,4 +227,4 @@ void SliderFloat::begin() {
     ImGui::SliderFloat(_name.c_str(), &_value, min_value, max_value);
 }
 
-} // namespace Vernon
+} // namespace vernon

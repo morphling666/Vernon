@@ -16,6 +16,8 @@
 
 #include "solver_id.h"
 
+namespace vernon {
+
 /** Stores options for multiple solvers. This interface does not do any
 verification of solver parameters. It does not even verify that the specified
 solver exists. Use this only when you have particular knowledge of what solver
@@ -109,5 +111,7 @@ private:
 // std::string to_string(const SolverOptions &);
 // std::string ToString(const SolverOptions::OptionValue &value);
 // std::ostream &operator<<(std::ostream &, const SolverOptions &);
+
+} // namespace vernon
 
 #endif // VERNON_SOLVER_OPTIONS_H

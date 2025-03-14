@@ -21,15 +21,7 @@
 #include "math/solvers/decompose.h"
 #include "math/symbolic/expression.h"
 
-/// The empty column vector (zero rows, one column), templated on scalar type.
-template <typename Scalar> using Vector0 = Eigen::Matrix<Scalar, 0, 1>;
-
-/// A column vector of size 1 (that is, a scalar), templated on scalar type.
-template <typename Scalar> using Vector1 = Eigen::Matrix<Scalar, 1, 1>;
-
-/// A column vector of size 1 of doubles.
-using Vector1d = Eigen::Matrix<double, 1, 1>;
-
+namespace vernon {
 /**
  * The resulting constraint may be a BoundingBoxConstraint, LinearConstraint,
  * LinearEqualityConstraint, or ExpressionConstraint, depending on the
@@ -37,16 +29,16 @@ using Vector1d = Eigen::Matrix<double, 1, 1>;
  * BoundingBoxConstraint or LinearEqualityConstraint) will be
  * constructed as a LinearEqualityConstraint.
  */
-[[nodiscard]] Binding<Constraint> ParseConstraint(const Eigen::Ref<const VectorX<Vernon::Symbolic::Expression>> &v,
+[[nodiscard]] Binding<Constraint> ParseConstraint(const Eigen::Ref<const VectorX<vernon::symbolic::Expression>> &v,
                                                   const Eigen::Ref<const Eigen::VectorXd> &lb,
                                                   const Eigen::Ref<const Eigen::VectorXd> &ub);
 
 /*
  * Assist MathematicalProgram::AddLinearConstraint(...).
  */
-[[nodiscard]] inline Binding<Constraint> ParseConstraint(const Vernon::Symbolic::Expression &e, const double lb,
+[[nodiscard]] inline Binding<Constraint> ParseConstraint(const vernon::symbolic::Expression &e, const double lb,
                                                          const double ub) {
-    return ParseConstraint(Vector1<Vernon::Symbolic::Expression>(e), Vector1<double>(lb), Vector1<double>(ub));
+    return ParseConstraint(Vector1<vernon::symbolic::Expression>(e), Vector1<double>(lb), Vector1<double>(ub));
 }
 
 /**
@@ -65,16 +57,18 @@ using Vector1d = Eigen::Matrix<double, 1, 1>;
  * Assist functionality for ParseLinearEqualityConstraint(...).
  */
 [[nodiscard]] Binding<LinearEqualityConstraint>
-DoParseLinearEqualityConstraint(const Eigen::Ref<const VectorX<Vernon::Symbolic::Expression>> &v,
+DoParseLinearEqualityConstraint(const Eigen::Ref<const VectorX<vernon::symbolic::Expression>> &v,
                                 const Eigen::Ref<const Eigen::VectorXd> &b);
 
 /*
  * Assist MathematicalProgram::AddLinearEqualityConstraint(...).
  */
 inline Binding<LinearEqualityConstraint>
-ParseLinearEqualityConstraint(const Eigen::Ref<const VectorX<Vernon::Symbolic::Expression>> &e,
+ParseLinearEqualityConstraint(const Eigen::Ref<const VectorX<vernon::symbolic::Expression>> &e,
                               const Eigen::Ref<const Eigen::VectorXd> &b) {
-    return DoParseLinearEqualityConstraint(VectorX<Vernon::Symbolic::Expression>(e), Eigen::VectorXd(b));
+    return DoParseLinearEqualityConstraint(VectorX<vernon::symbolic::Expression>(e), Eigen::VectorXd(b));
 }
+
+} // namespace vernon
 
 #endif // VERNON_CREATE_CONSTRAINT_H

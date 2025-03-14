@@ -3,6 +3,8 @@
 //
 #include "mathematical_program_result.h"
 
+namespace vernon {
+
 std::string to_string(SolutionResult solution_result) {
     switch (solution_result) {
     case SolutionResult::SolutionFound:
@@ -80,3 +82,5 @@ std::ostream &operator<<(std::ostream &os, SolutionResult solution_result) {
     os << to_string(solution_result);
     return os;
 }
+
+} // namespace vernon

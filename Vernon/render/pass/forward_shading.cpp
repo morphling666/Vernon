@@ -3,8 +3,8 @@
 #include "logger/logger.h"
 #include "scene/scene.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 ForwardShading::ForwardShading(RenderContext *ctx, const std::shared_ptr<SurfaceMeshPass> &mesh_pass)
     : RenderPass("Forward Shading"), _mesh_pass(mesh_pass), context(ctx) {}
@@ -13,11 +13,11 @@ void ForwardShading::render() { _mesh_pass->render(); }
 
 // surface mesh forward implement
 
-ForwardPass::ForwardPass(RenderContext *ctx, MeshManager *mesh_manager, const Utils::Port &light_mvp,
-                         const Utils::Port &shadow)
+ForwardPass::ForwardPass(RenderContext *ctx, MeshManager *mesh_manager, const utils::Port &light_mvp,
+                         const utils::Port &shadow)
     : RenderPass("Forward Pass", light_mvp, shadow), context(ctx), mesh_manager(mesh_manager),
       lightMVP(light_mvp.get<std::vector<Eigen::Matrix4f>>()),
-      shadow_map(shadow.get<std::vector<Render::Texture2D>>()) {}
+      shadow_map(shadow.get<std::vector<render::Texture2D>>()) {}
 
 void ForwardPass::render() {
     // render opaque first
@@ -51,10 +51,10 @@ void ForwardPass::sortTransparent() {
 void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const Eigen::Matrix4f &model) {
     shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
 
-    std::unordered_map<Geometry::VertexAttrTag, int, Geometry::VertexAttrTag::Hash> locations;
-    locations[Geometry::VertexAttrTag{Geometry::VertexAttrTag::Position}] = 0;
-    locations[Geometry::VertexAttrTag{Geometry::VertexAttrTag::Normal}] = 1;
-    locations[Geometry::VertexAttrTag{Geometry::VertexAttrTag::UV2}] = 2;
+    std::unordered_map<geometry::VertexAttrTag, int, geometry::VertexAttrTag::Hash> locations;
+    locations[geometry::VertexAttrTag{geometry::VertexAttrTag::Position}] = 0;
+    locations[geometry::VertexAttrTag{geometry::VertexAttrTag::Normal}] = 1;
+    locations[geometry::VertexAttrTag{geometry::VertexAttrTag::UV2}] = 2;
 
     emitter.bindVertexAttrs(locations);
     emitter.drawCall(DrawMode::Triangles);
@@ -82,8 +82,8 @@ void ForwardPass::renderFace(MaterialRenderGroup &group) {
         shader.SetUniformLocation(&shadow_map_slice, SCALAR_INT, 1, "cascaded_level");
         for (int slice_id = 0; slice_id < shadow_map_slice; ++slice_id) {
             int shadow_map_sampler = shader.allocateSamplerID();
-            shader.SetUniformLocation(&shadow_map_sampler, SAMPLER2D, 1, Utils::format("shadowMap[{}]", slice_id));
-            // Utils::println("shadow texture id={}", shadow_map->at(slice_id).textureId());
+            shader.SetUniformLocation(&shadow_map_sampler, SAMPLER2D, 1, utils::format("shadowMap[{}]", slice_id));
+            // utils::println("shadow texture id={}", shadow_map->at(slice_id).textureId());
             shadow_map->at(slice_id).bindTexture(GL_TEXTURE0 + shadow_map_sampler);
         }
     }
@@ -102,32 +102,32 @@ void ForwardPass::renderFace(MaterialRenderGroup &group) {
         if (i >= max_light_num)
             break;
         LightType light_type = light->type();
-        shader.SetUniformLocation(&light_type, SCALAR_INT, 1, Utils::format("lights[{}].type", i));
+        shader.SetUniformLocation(&light_type, SCALAR_INT, 1, utils::format("lights[{}].type", i));
         if (auto dl = std::dynamic_pointer_cast<DirectionalLight>(light)) {
             // shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
-            shader.SetUniformLocation(dl->direction().data(), VECTOR3, 1, Utils::format("lights[{}].direction", i));
-            shader.SetUniformLocation(dl->radiance().data(), VECTOR3, 1, Utils::format("lights[{}].radiance", i));
+            shader.SetUniformLocation(dl->direction().data(), VECTOR3, 1, utils::format("lights[{}].direction", i));
+            shader.SetUniformLocation(dl->radiance().data(), VECTOR3, 1, utils::format("lights[{}].radiance", i));
         } else if (auto sl = std::dynamic_pointer_cast<SpotLight>(light)) {
-            shader.SetUniformLocation(sl->position().data(), VECTOR3, 1, Utils::format("lights[{}].position", i));
-            shader.SetUniformLocation(sl->direction().data(), VECTOR3, 1, Utils::format("lights[{}].direction", i));
-            shader.SetUniformLocation(sl->intensity().data(), VECTOR3, 1, Utils::format("lights[{}].intensity", i));
-            shader.SetUniformLocation(&sl->inner(), SCALAR_FLOAT, 1, Utils::format("lights[{}].cutoff", i));
-            shader.SetUniformLocation(&sl->outer(), SCALAR_FLOAT, 1, Utils::format("lights[{}].outer_cutoff", i));
+            shader.SetUniformLocation(sl->position().data(), VECTOR3, 1, utils::format("lights[{}].position", i));
+            shader.SetUniformLocation(sl->direction().data(), VECTOR3, 1, utils::format("lights[{}].direction", i));
+            shader.SetUniformLocation(sl->intensity().data(), VECTOR3, 1, utils::format("lights[{}].intensity", i));
+            shader.SetUniformLocation(&sl->inner(), SCALAR_FLOAT, 1, utils::format("lights[{}].cutoff", i));
+            shader.SetUniformLocation(&sl->outer(), SCALAR_FLOAT, 1, utils::format("lights[{}].outer_cutoff", i));
             shader.SetUniformLocation(&sl->attenuation().constant, SCALAR_FLOAT, 1,
-                                      Utils::format("lights[{}].constant", i));
+                                      utils::format("lights[{}].constant", i));
             shader.SetUniformLocation(&sl->attenuation().linear, SCALAR_FLOAT, 1,
-                                      Utils::format("lights[{}].linear", i));
+                                      utils::format("lights[{}].linear", i));
             shader.SetUniformLocation(&sl->attenuation().quadratic, SCALAR_FLOAT, 1,
-                                      Utils::format("lights[{}].quadratic", i));
+                                      utils::format("lights[{}].quadratic", i));
         } else if (auto pl = std::dynamic_pointer_cast<PointLight>(light)) {
-            shader.SetUniformLocation(pl->position().data(), VECTOR3, 1, Utils::format("lights[{}].position", i));
-            shader.SetUniformLocation(pl->intensity().data(), VECTOR3, 1, Utils::format("lights[{}].intensity", i));
+            shader.SetUniformLocation(pl->position().data(), VECTOR3, 1, utils::format("lights[{}].position", i));
+            shader.SetUniformLocation(pl->intensity().data(), VECTOR3, 1, utils::format("lights[{}].intensity", i));
             shader.SetUniformLocation(&pl->attenuation().constant, SCALAR_FLOAT, 1,
-                                      Utils::format("lights[{}].constant", i));
+                                      utils::format("lights[{}].constant", i));
             shader.SetUniformLocation(&pl->attenuation().linear, SCALAR_FLOAT, 1,
-                                      Utils::format("lights[{}].linear", i));
+                                      utils::format("lights[{}].linear", i));
             shader.SetUniformLocation(&pl->attenuation().quadratic, SCALAR_FLOAT, 1,
-                                      Utils::format("lights[{}].quadratic", i));
+                                      utils::format("lights[{}].quadratic", i));
         }
         ++i;
     }
@@ -142,5 +142,5 @@ void ForwardPass::renderFace(MaterialRenderGroup &group) {
     shader.shaderRelease();
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

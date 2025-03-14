@@ -7,7 +7,7 @@
 #include <thread>
 #include <vector>
 
-namespace Vernon {
+namespace vernon {
 
 #define MAX_WORKERS_NUMBER 32
 
@@ -66,6 +66,6 @@ public:
     }
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif // THREADPOOL_H

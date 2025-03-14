@@ -15,6 +15,8 @@
 #include "math/solvers/solver_options.h"
 #include "math/symbolic/expression.h"
 
+namespace vernon {
+
 template <int...> struct NewVariableNames {};
 /**
  * The type of the names for the newly added variables.
@@ -22,9 +24,13 @@ template <int...> struct NewVariableNames {};
  * name is std::array<std::string, Size>. Otherwise the type is
  * std::vector<std::string>.
  */
-template <int Size> struct NewVariableNames<Size> { typedef std::array<std::string, Size> type; };
+template <int Size> struct NewVariableNames<Size> {
+    typedef std::array<std::string, Size> type;
+};
 
-template <> struct NewVariableNames<Eigen::Dynamic> { typedef std::vector<std::string> type; };
+template <> struct NewVariableNames<Eigen::Dynamic> {
+    typedef std::vector<std::string> type;
+};
 
 template <int Rows, int Cols>
 struct NewVariableNames<Rows, Cols> : public NewVariableNames<Eigen::Matrix<double, Rows, Cols>::SizeAtCompileTime> {};
@@ -87,7 +93,7 @@ public:
 
     virtual ~MathematicalProgram();
 
-    using VarType = Vernon::Symbolic::Symbol::Type;
+    using VarType = vernon::symbolic::Symbol::Type;
 
     /// The optimal cost is +∞ when the problem is globally infeasible.
     static constexpr double kGlobalInfeasibleCost = std::numeric_limits<double>::infinity();
@@ -266,7 +272,7 @@ public:
 
     /// Getter for the required capability on the solver, given the
     /// cost/constraint/variable types in the program.
-    const Vernon::ProgramAttributes &required_capabilities() const { return required_capabilities_; }
+    const vernon::ProgramAttributes &required_capabilities() const { return required_capabilities_; }
 
     /**
      * See @ref set_solver_option for more details.
@@ -444,7 +450,7 @@ public:
      * be created as a BoundingBoxConstraint or LinearEqualityConstraint) will be
      * constructed as a LinearEqualityConstraint.
      */
-    Binding<Constraint> AddConstraint(const Vernon::Symbolic::Expression &e, double lb, double ub);
+    Binding<Constraint> AddConstraint(const vernon::symbolic::Expression &e, double lb, double ub);
 
     /**
      * Adds constraints represented by symbolic expressions to the program. It
@@ -455,7 +461,7 @@ public:
      *    double lb, double ub)
      *
      */
-    Binding<Constraint> AddConstraint(const Eigen::Ref<const MatrixX<Vernon::Symbolic::Expression>> &v,
+    Binding<Constraint> AddConstraint(const Eigen::Ref<const MatrixX<vernon::symbolic::Expression>> &v,
                                       const Eigen::Ref<const Eigen::MatrixXd> &lb,
                                       const Eigen::Ref<const Eigen::MatrixXd> &ub);
 
@@ -799,14 +805,14 @@ public:
     // Eigen::VectorXd decision_variables_;
     // maps the ID of a symbolic variable to the index of the variable stored
     // in the optimization program.
-    std::unordered_map<Vernon::Symbolic::Symbol::Id, int> decision_variable_index_{};
+    std::unordered_map<vernon::symbolic::Symbol::Id, int> decision_variable_index_{};
     // std::vector<Binding<VisualizationCallback>> visualization_callbacks_;
 
     std::vector<Binding<BoundingBoxConstraint>> bbox_constraints_;
     std::vector<Binding<Constraint>> generic_constraints_;
     std::vector<Binding<LinearConstraint>> linear_constraints_;
     std::vector<Binding<LinearEqualityConstraint>> linear_equality_constraints_;
-    Vernon::ProgramAttributes required_capabilities_;
+    vernon::ProgramAttributes required_capabilities_;
 
     std::vector<Binding<Cost>> generic_costs_;
     std::vector<Binding<QuadraticCost>> quadratic_costs_;
@@ -818,5 +824,7 @@ public:
     // The actual per-solver customization options.
     SolverOptions solver_options_;
 };
+
+} // namespace vernon
 
 #endif // VERNON_MATHEMATICAL_PROGRAM_H

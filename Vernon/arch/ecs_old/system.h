@@ -1,7 +1,7 @@
 #pragma once
 #include "entity_manager.h"
-namespace Vernon {
-namespace ECS {
+namespace vernon {
+namespace ecs {
 
 class System {
 public:
@@ -12,5 +12,5 @@ protected:
     EntityManager *_manager;
 };
 
-} // namespace ECS
-} // namespace Vernon
+} // namespace ecs
+} // namespace vernon

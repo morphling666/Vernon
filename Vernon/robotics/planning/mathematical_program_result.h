@@ -22,6 +22,8 @@
 #include "math/symbolic/expression.h"
 #include "mathematical_program.h"
 
+namespace vernon {
+
 enum SolutionResult {
     /** Found the optimal solution. */
     SolutionFound = 0,
@@ -214,5 +216,7 @@ private:
     // Stores the dual variable solutions for each constraint.
     // std::unordered_map<Binding<Constraint>, Eigen::VectorXd> dual_solutions_{};
 };
+
+} // namespace vernon
 
 #endif // VERNON_MATHEMATICAL_PROGRAM_RESULT_H

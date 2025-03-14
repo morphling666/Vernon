@@ -6,8 +6,8 @@
 #include <Eigen/Eigen>
 #include <tuple>
 
-namespace Vernon {
-namespace Robotics {
+namespace vernon {
+namespace robotics {
 // namespace Controller {
 //
 // class ControllerBase {
@@ -115,7 +115,7 @@ private:
     AffineSystem<T> affine_system;
 };
 
-} // namespace Robotics
-} // namespace Vernon
+} // namespace robotics
+} // namespace vernon
 
 #endif

@@ -3,9 +3,9 @@
 
 #include "scene/object.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
-namespace Kinematics {
+namespace vernon {
+namespace physics {
+namespace kinematics {
 
 enum class JointType {
     FixedJoint,
@@ -151,8 +151,8 @@ protected:
     std::string _name;
 };
 
-} // namespace Kinematics
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace kinematics
+} // namespace physics
+} // namespace vernon
 
 #endif

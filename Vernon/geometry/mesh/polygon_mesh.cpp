@@ -9,8 +9,8 @@
 
 #include <fstream>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 PolygonMesh::PolygonMesh() : Primitive(), _transparency(0.0) {}
 
 PolygonMesh::PolygonMesh(const std::string &objFilePath) : Primitive(), _transparency(0.0) {
@@ -147,7 +147,7 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, RayIntersectionf &intersecti
             for (int i = 0; i < vertex_size; ++i) {
                 int v1 = faces_index[mesh_inter.face_id][i];
                 int v2 = faces_index[mesh_inter.face_id][(i + 1) % vertex_size];
-                float dist = Utils::pointDistanceToLineSegment(hit_pos, vertex_map.at(v1)->position,
+                float dist = utils::pointDistanceToLineSegment(hit_pos, vertex_map.at(v1)->position,
                                                                vertex_map.at(v2)->position);
                 if (dist < min_dist) {
                     min_dist = dist;
@@ -225,7 +225,7 @@ void PolygonMesh::saveToFile(const std::string &filename) {
     loader << *this;
 }
 
-void PolygonMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) {
+void PolygonMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) {
     Eigen::Vector3f world_offset = ref_frame.mapFromLocalToWorldVector(offset);
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         it->second->position += world_offset;
@@ -233,7 +233,7 @@ void PolygonMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const U
     meshUpdate();
 }
 
-void PolygonMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) {
+void PolygonMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const utils::Frame3f &ref_frame) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         Eigen::Vector3f local_pos =
             ref_frame.mapFromWorldToLocalPosition(it->second->position).cwiseProduct(scale_factor);
@@ -242,7 +242,7 @@ void PolygonMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const
     meshUpdate();
 }
 
-void PolygonMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) {
+void PolygonMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const utils::Frame3f &ref_frame) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(it->second->position);
         local_pos = rotation * local_pos;
@@ -251,7 +251,7 @@ void PolygonMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Ut
     meshUpdate();
 }
 
-void PolygonMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame3f &ref_frame) {
+void PolygonMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const utils::Frame3f &ref_frame) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(it->second->position);
         Eigen::Vector4f tmp_pos(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
@@ -262,24 +262,24 @@ void PolygonMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &tran
 }
 
 void PolygonMesh::paintColor(const Eigen::Vector3f &rgb) {
-    std::shared_ptr<Render::BlinnPhongMaterial> material = std::make_shared<Render::BlinnPhongMaterial>();
+    std::shared_ptr<render::BlinnPhongMaterial> material = std::make_shared<render::BlinnPhongMaterial>();
     material->setDiffuseColor(rgb);
     applyMaterial(material);
 }
 
-void PolygonMesh::applyMaterial(const std::shared_ptr<Render::Material> &material) {
+void PolygonMesh::applyMaterial(const std::shared_ptr<render::Material> &material) {
     for (auto it = material_group.begin(); it != material_group.end(); ++it) {
         it->second.material = material;
     }
 }
 
-void PolygonMesh::applyMaterial(const std::shared_ptr<Render::Material> &material, const std::string &mesh_group_name) {
+void PolygonMesh::applyMaterial(const std::shared_ptr<render::Material> &material, const std::string &mesh_group_name) {
     material_group[mesh_group_name].material = material;
 }
 
 void PolygonMesh::resetMaterial() {
     for (auto it = material_group.begin(); it != material_group.end(); ++it) {
-        // it->second.material = Render::MaterialLibrary::instance().getMaterial("DefaultBlinnPhongMaterial");
+        // it->second.material = render::MaterialLibrary::instance().getMaterial("DefaultBlinnPhongMaterial");
         it->second.material = assets_manager.getMaterialByName("DefaultBlinnPhongMaterial");
     }
 }
@@ -354,20 +354,20 @@ void PolygonMesh::buildHierachyBoundBox() {
     bvh.buildBVHTree(
         face_map.begin(), face_map.end(),
         [](auto it) {
-            Utils::BVHPrimitive prim;
+            utils::BVHPrimitive prim;
             HalfEdgeFace *face = it->second;
             prim.aabb = face->axisAlignBoundBox();
             prim.centroid = face->center;
-            prim.ray_intersection = [face](const Geometry::Ray3f &ray, Geometry::RayIntersectionf &intersection) {
+            prim.ray_intersection = [face](const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) {
                 face->rayIntersection(ray, intersection);
             };
-            prim.region_selection = [face](Geometry::Frustum3f &region, Geometry::ShapeRelationResult &relation,
-                                           std::function<bool(Geometry::ShapeRelation)> filter) {
+            prim.region_selection = [face](geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+                                           std::function<bool(geometry::ShapeRelation)> filter) {
                 face->regionSelection(region, relation, filter);
             };
             return prim;
         },
-        Utils::BVHTree::HLBVH);
+        utils::BVHTree::HLBVH);
 }
 
 void generateGrid(size_t x, size_t y, size_t z, float grid_len, Grid &grids) {
@@ -498,7 +498,7 @@ void PolygonMesh::reconstructMesh(const std::string &pointsCloudFilePath) {
         }
     }
     file.close();
-    Utils::KdTree kd_tree(points);
+    utils::KdTree kd_tree(points);
     AxisAlignedBound3f bb(points.begin(), points.end());
     Graph g;
     float eps = 0.05f;
@@ -666,13 +666,13 @@ void PolygonMesh::reconstructMesh(const std::string &pointsCloudFilePath) {
 void PolygonMesh::generateImplicitSurface(const AxisAlignedBound3f &region, int level,
                                           std::unique_ptr<ImplicitSurface> &surface) {
     std::unique_ptr<MarchingCubes> mc = std::make_unique<MarchingCubes>(region, level);
-    std::vector<Utils::OctreeNode *> nodeList = mc->octree->getLeefNode();
+    std::vector<utils::OctreeNode *> nodeList = mc->octree->getLeefNode();
     int vertex_idx = 0;
     int face_idx = 0;
     std::map<Eigen::Vector3f, int, Vector3fCmp> v_map;
 
     for (size_t i = 0; i < nodeList.size(); ++i) {
-        Utils::OctreeNode *node = nodeList.at(i);
+        utils::OctreeNode *node = nodeList.at(i);
         int cubeindex = 0;
         std::vector<Eigen::Vector3f> v(8, Eigen::Vector3f::Zero());
         v[0] = Eigen::Vector3f(node->x_range.first, node->y_range.first, node->z_range.first);
@@ -1331,7 +1331,7 @@ int PolygonMesh::allocateVertexID() {
     std::unordered_set<int> nums;
     for (auto &v : vertex_map)
         nums.insert(v.first);
-    return Utils::firstMissingNonNegative(nums);
+    return utils::firstMissingNonNegative(nums);
 }
 
 void PolygonMesh::addVertex(int idx, const Eigen::Vector3f &vert, const std::string &mesh_group_name) {
@@ -1561,7 +1561,7 @@ int PolygonMesh::allocateFaceID() {
     std::unordered_set<int> nums;
     for (auto &f : face_map)
         nums.insert(f.first);
-    return Utils::firstMissingNonNegative(nums);
+    return utils::firstMissingNonNegative(nums);
 }
 
 int PolygonMesh::addFace(int idx, const std::vector<int> &vert_idx, const std::string &mesh_group_name) {
@@ -2581,5 +2581,5 @@ void PolygonMesh::scalePoints(int width, int height) {
     }
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

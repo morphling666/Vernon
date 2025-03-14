@@ -5,8 +5,8 @@
 #include "tinyxml2.h"
 #include <string>
 
-namespace Vernon {
-namespace Robotics {
+namespace vernon {
+namespace robotics {
 
 class Robot;
 
@@ -16,7 +16,7 @@ class SDFLoader {
     void operator<<(Robot &obj);
 };
 
-} // namespace Robotics
-} // namespace Vernon
+} // namespace robotics
+} // namespace vernon
 
 #endif

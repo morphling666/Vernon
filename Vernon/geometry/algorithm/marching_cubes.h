@@ -4,8 +4,8 @@
 #include "utils/octree.h"
 #include <unordered_map>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 struct Vector3fCmp {
     bool operator()(const Eigen::Vector3f &v1, const Eigen::Vector3f &v2) const {
@@ -25,7 +25,7 @@ public:
     MarchingCubes(const AxisAlignedBound3f &box, int level);
     MarchingCubes(int level);
     ~MarchingCubes() { octree.reset(); }
-    std::unique_ptr<Utils::Octree> octree;
+    std::unique_ptr<utils::Octree> octree;
     std::unordered_map<int, std::pair<int, int>> edgeMap;
     int edgemap[256][12] = {
         {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},       {9, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -433,7 +433,7 @@ public:
                              {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}};
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif // MARCHING_CUBES_H

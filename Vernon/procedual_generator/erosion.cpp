@@ -1,8 +1,8 @@
 #include "erosion.h"
 
-namespace Vernon {
+namespace vernon {
 
-Erosion::Erosion(std::shared_ptr<Geometry::PolygonMesh> &m, std::vector<float> &h, std::vector<Eigen::Vector3f> &pos,
+Erosion::Erosion(std::shared_ptr<geometry::PolygonMesh> &m, std::vector<float> &h, std::vector<Eigen::Vector3f> &pos,
                  std::vector<float> &lift, int sim_step)
     : step(sim_step) {
     mesh = m;
@@ -35,7 +35,7 @@ void Erosion::run() {
             break;
         }
     }
-    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex = mesh->getVertices();
+    std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex = mesh->getVertices();
     for (auto it = vertex.begin(); it != vertex.end(); ++it) {
         // it->second->position = nodes_position[it->first];
         it->second->position.x() = nodes_position[it->first].x();
@@ -47,7 +47,7 @@ void Erosion::run() {
 
 void Erosion::thermalErosion(int node_index) {
     float talus_angle = 10.0;
-    std::vector<Geometry::HalfEdgeEdge *> adj_edges = mesh->getAdjacentEdge(node_index);
+    std::vector<geometry::HalfEdgeEdge *> adj_edges = mesh->getAdjacentEdge(node_index);
     int adj_edge_size = adj_edges.size();
     float ct = 0.1;
     for (int i = 0; i < adj_edge_size; ++i) {
@@ -66,7 +66,7 @@ void Erosion::hydraulicErosion(int node_index) {
     float Kd = 0.1;
     float Kc = 5.0;
     float Ks = 0.3;
-    std::vector<Geometry::HalfEdgeEdge *> adj_edges = mesh->getAdjacentEdge(node_index);
+    std::vector<geometry::HalfEdgeEdge *> adj_edges = mesh->getAdjacentEdge(node_index);
     int adj_edge_size = adj_edges.size();
     if (!adj_edge_size)
         return;
@@ -113,4 +113,4 @@ void Erosion::hydraulicErosion(int node_index) {
     }
 }
 
-} // namespace Vernon
+} // namespace vernon

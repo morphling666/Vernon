@@ -6,7 +6,7 @@
 #include <typeindex>
 #include <unordered_map>
 using namespace std;
-using namespace Vernon;
+using namespace vernon;
 
 class Base64Test : public testing::Test {
 protected:
@@ -14,7 +14,7 @@ protected:
     // be empty.
 
     Base64Test() {}
-    Utils::Base64 base64;
+    utils::Base64 base64;
 };
 
 TEST_F(Base64Test, EncodeAndDecode) {

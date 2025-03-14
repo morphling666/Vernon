@@ -1,7 +1,7 @@
 #include "job.h"
 #include "utils/utils.h"
 
-namespace Vernon {
+namespace vernon {
 
 void JobSystem::commitJob(JobHandle handle, Job *job) {
     job_dependency.addNode(handle);
@@ -29,9 +29,9 @@ void JobSystem::erase(JobHandle handle) {
 }
 
 JobHandle JobSystem::allocateHandle() {
-    JobHandle handle = Utils::firstMissingNonNegative(handles);
+    JobHandle handle = utils::firstMissingNonNegative(handles);
     handles.insert(handle);
     return handle;
 }
 
-} // namespace Vernon
+} // namespace vernon

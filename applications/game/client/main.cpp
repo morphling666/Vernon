@@ -1,7 +1,7 @@
 #include "client.h"
 
 int main(int argc, char *argv[]) {
-    Vernon::Client client("player1");
+    vernon::Client client("player1");
     client.run();
     return 0;
 }

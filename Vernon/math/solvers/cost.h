@@ -21,9 +21,9 @@
 #include "math/solvers/evaluator_base.h"
 #include "math/sparse_and_dense_matrix.h"
 
-/**
- * Provides an abstract base for all costs.
- */
+namespace vernon {
+
+/// \brief Provides an abstract base for all costs.
 class Cost : public EvaluatorBase {
 
 protected:
@@ -275,5 +275,7 @@ private:
  */
 std::shared_ptr<QuadraticCost> MakeQuadraticErrorCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                       const Eigen::Ref<const Eigen::VectorXd> &x_desired);
+
+} // namespace vernon
 
 #endif // VERNON_COST_H

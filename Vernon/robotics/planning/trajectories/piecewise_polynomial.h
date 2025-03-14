@@ -18,6 +18,8 @@
 #include "polynomial.h"
 #include "trajectory.h"
 
+namespace vernon {
+
 template <typename T> class PiecewisePolynomial final : public PiecewiseTrajectory<T> {
 public:
     /**
@@ -160,5 +162,7 @@ PiecewisePolynomial<T> PiecewisePolynomial<T>::FirstOrderHold(const std::vector<
     }
     return PiecewisePolynomial<T>(polys, breaks);
 }
+
+} // namespace vernon
 
 #endif // VERNON_PIECEWISE_POLYNOMIAL_H

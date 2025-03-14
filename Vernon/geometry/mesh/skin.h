@@ -3,7 +3,7 @@
 
 #include <Eigen/Eigen>
 
-namespace Vernon {
+namespace vernon {
 
 enum TransformType { Translation, Scale, Rotation };
 
@@ -60,6 +60,6 @@ public:
     Joint *root;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif // SKIN_H

@@ -1,8 +1,8 @@
 #include "gbuffer.h"
 #include "logger/logger.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 GBuffer::GBuffer() {}
 
@@ -111,5 +111,5 @@ void GBuffer::release() {
     activeTextureID.clear();
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

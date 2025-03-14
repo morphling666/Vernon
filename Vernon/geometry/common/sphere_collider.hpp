@@ -4,15 +4,15 @@
 #include "collider.hpp"
 #include "sphere.hpp"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 /// \brief oriented bounding box
 template <typename T, int DIM> class SphereCollider : public Sphere<T, DIM>, public ShapeTrait<T, DIM> {
 public:
     SphereCollider(T radius, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero())
         : Sphere<T, DIM>(radius, std::move(center)), ShapeTrait<T, DIM>() {
-        ShapeTrait<T, DIM>::_frame = Utils::Frame<T, DIM>(Sphere<T, DIM>::_center);
+        ShapeTrait<T, DIM>::_frame = utils::Frame<T, DIM>(Sphere<T, DIM>::_center);
         // setup frame which is align to box center and orient
         ShapeTrait<T, DIM>::setRelativeFrame(Sphere<T, DIM>::_center, Eigen::Matrix<T, DIM, DIM>::Identity());
         ShapeTrait<T, DIM>::rest_frame = ShapeTrait<T, DIM>::_frame;
@@ -26,7 +26,7 @@ public:
     CollisionResult<T, DIM> collisionDetection(const SphereCollider &collider) const {
         CollisionResult<T, DIM> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = Utils::epsilon<T>();
+        T epislon = utils::epsilon<T>();
 
         Eigen::Vector<T, DIM> world_center1 = Sphere<T, DIM>::center();
         Eigen::Vector<T, DIM> world_center2 = collider.center();
@@ -73,7 +73,7 @@ public:
     }
 
 protected:
-    void chasingFrame(const Utils::Frame<T, DIM> &from_frame, const Utils::Frame<T, DIM> &to_frame) override {
+    void chasingFrame(const utils::Frame<T, DIM> &from_frame, const utils::Frame<T, DIM> &to_frame) override {
         Eigen::Matrix<T, DIM + 1, DIM + 1> model =
             to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
         Eigen::Vector<T, DIM + 1> center_homo(Eigen::Vector<T, DIM + 1>::Ones());
@@ -91,13 +91,13 @@ protected:
         buildBounds();
     }
     // transform function
-    void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Utils::Frame<T, DIM> &ref_frame) override {
+    void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const utils::Frame<T, DIM> &ref_frame) override {
         Eigen::Vector<T, DIM> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
         Sphere<T, DIM>::_center += world_offset;
         buildBounds();
     }
     void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor,
-                             const Utils::Frame<T, DIM> &ref_frame) override {
+                             const utils::Frame<T, DIM> &ref_frame) override {
         // scale should be same, if not, it will never be capsule
         T factor = scale_factor.norm();
         Eigen::Vector<T, DIM> local_center = factor * ref_frame.mapFromWorldToLocalPosition(Sphere<T, DIM>::_center);
@@ -107,14 +107,14 @@ protected:
         buildBounds();
     }
     void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation,
-                              const Utils::Frame<T, DIM> &ref_frame) override {
+                              const utils::Frame<T, DIM> &ref_frame) override {
         Eigen::Vector<T, DIM> local_center = rotation * ref_frame.mapFromWorldToLocalPosition(Sphere<T, DIM>::_center);
 
         Sphere<T, DIM>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
         buildBounds();
     }
     void homogeneousTransformInRefFrameImpl(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,
-                                            const Utils::Frame<T, DIM> &ref_frame) override {
+                                            const utils::Frame<T, DIM> &ref_frame) override {
         // no implement because maybe lead to no more capsule
     }
 };
@@ -124,7 +124,7 @@ template <typename T> using SphereCollider3 = SphereCollider<T, 3>;
 using SphereCollider3f = SphereCollider3<float>;
 using SphereCollider3d = SphereCollider3<double>;
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

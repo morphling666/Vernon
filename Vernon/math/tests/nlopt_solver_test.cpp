@@ -6,7 +6,7 @@
 
 #include "math/solvers/constraint_general.h"
 #include "math/solvers/nlopt_solver.h"
-#include "robotics/controller/MP_controller.h"
+#include "robotics/controller/mp_controller.h"
 #include "robotics/planning/mathematical_program.h"
 
 #include "env.h"
@@ -15,8 +15,8 @@
 #include "robotics/urdf_loader.h"
 #include "tests/common.h"
 
-using namespace Vernon;
-using namespace Vernon::Robotics;
+using namespace vernon;
+using namespace vernon::robotics;
 
 TEST(NloptSolverTest, SetAlgorithm) {
     MathematicalProgram prog;
@@ -54,10 +54,10 @@ bool isLinear(const std::vector<Eigen::VectorXd> &x_traj_sample, double toleranc
 
 TEST_F(GeneralConstraintTest, FiveStep) {
 
-    Vernon::Robotics::URDFLoader loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
+    URDFLoader loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
     std::shared_ptr<Robot> robot = std::make_shared<Robot>();
     loader >> *robot;
-    auto multibody = static_cast<PhysicsEngine::MultiBody *>(robot->physicsMaterial());
+    auto multibody = static_cast<physics::MultiBody *>(robot->physicsMaterial());
     int dof = multibody->degreeOfFreedom();
 
     // set start state
@@ -74,14 +74,12 @@ TEST_F(GeneralConstraintTest, FiveStep) {
     float time_step = 20.0 / 1000;
 
     // try first 5 steps
-    auto mpc = std::make_unique<MP_Controller>(dof, N, time_step, multibody->getMultibodyAutodiff());
+    auto mpc = std::make_unique<MPController>(dof, N, time_step, multibody->getMultibodyAutodiff());
     mpc->initConstraints(startState, targetState);
     EXPECT_NO_THROW(mpc->solve());
     auto result = mpc->getResult();
     auto given_u = mpc->getSolutionU();
-    std::cout << "u" << given_u << endl;
     auto result_x = mpc->getSolutionX();
-    std::cout << "x" << result_x << endl;
     EXPECT_EQ(result_x.col(result_x.cols() - 1), targetState);
 
     // keep at the target state
@@ -94,10 +92,10 @@ TEST_F(GeneralConstraintTest, FiveStep) {
 
 TEST_F(GeneralConstraintTest, TrajTest) {
 
-    Vernon::Robotics::URDFLoader loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
+    URDFLoader loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
     std::shared_ptr<Robot> robot = std::make_shared<Robot>();
     loader >> *robot;
-    auto multibody = static_cast<PhysicsEngine::MultiBody *>(robot->physicsMaterial());
+    auto multibody = static_cast<physics::MultiBody *>(robot->physicsMaterial());
     int dof = multibody->degreeOfFreedom();
 
     // set start state
@@ -114,7 +112,7 @@ TEST_F(GeneralConstraintTest, TrajTest) {
     double end_time = 0.4;
     float time_step = (end_time - start_time) / (N - 1);
 
-    auto mpc = std::make_unique<MP_Controller>(dof, N, time_step, multibody->getMultibodyAutodiff());
+    auto mpc = std::make_unique<MPController>(dof, N, time_step, multibody->getMultibodyAutodiff());
     mpc->initConstraints(startState, targetState);
     mpc->solve();
     const auto result = mpc->getResult();

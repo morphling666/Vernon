@@ -7,26 +7,26 @@
 #include "utils/transform.hpp"
 #include <type_traits>
 
-namespace Vernon {
+namespace vernon {
 
-namespace Geometry {
+namespace geometry {
 
 // define event
 struct TransformUpdate {};
 
-template <typename T, int DIM> class ShapeTrait : public Utils::Transform<T, DIM> {
-    using TransformBase = Utils::Transform<T, DIM>;
+template <typename T, int DIM> class ShapeTrait : public utils::Transform<T, DIM> {
+    using TransformBase = utils::Transform<T, DIM>;
 
 public:
-    ShapeTrait(std::string name = "") : TransformBase(), _name(std::move(name)), coord_mode(Utils::WorldCoordinate) {
+    ShapeTrait(std::string name = "") : TransformBase(), _name(std::move(name)), coord_mode(utils::WorldCoordinate) {
         _bounds.template emplace<AxisAlignedBound<T, DIM>>();
         _bounds.template emplace<SphereBound<T, DIM>>();
     }
 
     const std::string &name() const { return _name; }
     std::string &name() { return _name; }
-    Utils::TransformCoordinate &coordMode() { return coord_mode; }
-    Utils::TransformCoordinate coordMode() const { return coord_mode; }
+    utils::TransformCoordinate &coordMode() { return coord_mode; }
+    utils::TransformCoordinate coordMode() const { return coord_mode; }
 
     AxisAlignedBound<T, DIM> &axisAlignBoundBox() { return *_bounds.template get<AxisAlignedBound<T, DIM>>(); }
     const AxisAlignedBound<T, DIM> &axisAlignBoundBox() const {
@@ -34,30 +34,30 @@ public:
     }
     const Bounds<T, DIM> &bound() const { return _bounds; }
 
-    Utils::Frame<T, DIM> worldFrame() const {
-        return Utils::Frame<T, DIM>(TransformBase::worldOrigin(), Eigen::Matrix<T, DIM, DIM>::Identity());
+    utils::Frame<T, DIM> worldFrame() const {
+        return utils::Frame<T, DIM>(TransformBase::worldOrigin(), Eigen::Matrix<T, DIM, DIM>::Identity());
     }
-    Utils::Frame<T, DIM> parentFrame() const {
+    utils::Frame<T, DIM> parentFrame() const {
         if (TransformBase::_parent) {
             return TransformBase::_parent->frame();
         }
         return worldFrame();
     }
-    const Utils::Frame<T, DIM> &localFrame() const { return TransformBase::_frame; }
+    const utils::Frame<T, DIM> &localFrame() const { return TransformBase::_frame; }
 
     virtual ~ShapeTrait() = default;
 
 protected:
     std::string _name;
     Bounds<T, DIM> _bounds;
-    Utils::TransformCoordinate coord_mode;
+    utils::TransformCoordinate coord_mode;
 };
 
 template <typename T> using ShapeTrait3 = ShapeTrait<T, 3>;
 using ShapeTrait3f = ShapeTrait3<float>;
 using ShapeTrait3d = ShapeTrait3<double>;
 
-class Primitive : public ShapeTrait3f, public Utils::EventBundle {
+class Primitive : public ShapeTrait3f, public utils::EventBundle {
 public:
     ENABLE_ALL_REFLECTION(Primitive)
     Primitive(std::string name = "");
@@ -86,8 +86,8 @@ struct PrimitiveRelationResult : public ShapeRelationResult {
 };
 
 template <typename... GeometryTs> class GeometryGroup {
-    using value_iter_t = typename Utils::TypeContainer<std::unique_ptr<GeometryTs>...>::iterator;
-    using const_value_iter_t = typename Utils::TypeContainer<std::unique_ptr<GeometryTs>...>::const_iterator;
+    using value_iter_t = typename utils::TypeContainer<std::unique_ptr<GeometryTs>...>::iterator;
+    using const_value_iter_t = typename utils::TypeContainer<std::unique_ptr<GeometryTs>...>::const_iterator;
 
 public:
     template <typename GeometryT, typename... Args> GeometryT *addGeometry(Args &&...args) {
@@ -133,22 +133,22 @@ public:
     // }
 private:
     std::unordered_map<void *, int> ptr_to_id;
-    Utils::TypeContainer<std::unique_ptr<GeometryTs>...> _container;
+    utils::TypeContainer<std::unique_ptr<GeometryTs>...> _container;
 };
 
-} // namespace Geometry
+} // namespace geometry
 
-CLASS_REFLECTION(Geometry::Primitive)
+CLASS_REFLECTION(geometry::Primitive)
 FIELD_BEGIN(Primitive)
-FIELD(_name, Geometry::Primitive, PROPERTY("Hint", "primitive name"), PROPERTY("Text", 100))
-FIELD(_frame, Geometry::Primitive, PROPERTY("Hint", "coordinator transform"))
-FIELD(coord_mode, Geometry::Primitive,
+FIELD(_name, geometry::Primitive, PROPERTY("Hint", "primitive name"), PROPERTY("Text", 100))
+FIELD(_frame, geometry::Primitive, PROPERTY("Hint", "coordinator transform"))
+FIELD(coord_mode, geometry::Primitive,
       PROPERTY("Selection Option",
                reflection::ElemList(STR(WorldCoordinate), STR(ParentCoordinate), STR(LocalCoordinate))),
       PROPERTY("Hint", "coordinator mode"))
 FIELD_END
 CLASS_REFLECTION_END
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

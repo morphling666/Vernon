@@ -3,6 +3,7 @@
 //
 #include "mathematical_program.h"
 #include "math/solvers/create_constraint.h"
+#include "utils/common.hpp"
 
 #include <cstddef>
 #include <limits>
@@ -15,6 +16,8 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
+namespace vernon {
 
 const double kInf = std::numeric_limits<double>::infinity();
 
@@ -37,11 +40,9 @@ template <typename T> VectorX<T> Flatten(const Eigen::Ref<const MatrixX<T>> &mat
 int MathematicalProgram::FindDecisionVariableIndex(const DecisionVariable &var) const {
     auto it = decision_variable_index_.find(var.get_id());
     if (it == decision_variable_index_.end()) {
-        ostringstream oss;
-        oss << var
-            << " is not a decision variable in the mathematical program, "
-               "when calling FindDecisionVariableIndex.\n";
-        throw runtime_error(oss.str());
+        VERNON_PANIC("{} is not a decision variable in the mathematical program, "
+                     "when calling FindDecisionVariableIndex.\n",
+                     var);
     }
     return it->second;
 }
@@ -50,9 +51,7 @@ void MathematicalProgram::CheckIsDecisionVariable(const VectorXDecisionVariable 
     for (int i = 0; i < vars.rows(); ++i) {
         for (int j = 0; j < vars.cols(); ++j) {
             if (decision_variable_index_.find(vars(i, j).get_id()) == decision_variable_index_.end()) {
-                std::stringstream error_message;
-                error_message << vars(i, j) << " is not a decision variable of the mathematical program.";
-                throw std::logic_error(error_message.str());
+                VERNON_PANIC("{} is not a decision variable of the mathematical program.", vars(i, j));
             }
         }
     }
@@ -93,18 +92,18 @@ Binding<Constraint> MathematicalProgram::AddConstraint(const Binding<Constraint>
         if (!CheckBinding(binding)) {
             return binding;
         }
-        required_capabilities_.insert(Vernon::ProgramAttribute::GenericConstraint);
+        required_capabilities_.insert(vernon::ProgramAttribute::GenericConstraint);
         generic_constraints_.push_back(binding);
         return generic_constraints_.back();
     }
 }
 
-Binding<Constraint> MathematicalProgram::AddConstraint(const Vernon::Symbolic::Expression &e, const double lb,
+Binding<Constraint> MathematicalProgram::AddConstraint(const vernon::symbolic::Expression &e, const double lb,
                                                        const double ub) {
     return AddConstraint(ParseConstraint(e, lb, ub));
 }
 
-Binding<Constraint> MathematicalProgram::AddConstraint(const Eigen::Ref<const MatrixX<Vernon::Symbolic::Expression>> &v,
+Binding<Constraint> MathematicalProgram::AddConstraint(const Eigen::Ref<const MatrixX<vernon::symbolic::Expression>> &v,
                                                        const Eigen::Ref<const Eigen::MatrixXd> &lb,
                                                        const Eigen::Ref<const Eigen::MatrixXd> &ub) {
     assert(v.rows() == lb.rows());
@@ -123,7 +122,7 @@ Binding<BoundingBoxConstraint> MathematicalProgram::AddConstraint(const Binding<
     // return binding;
     //}
     assert(binding.evaluator()->num_outputs() == static_cast<int>(binding.GetNumElements()));
-    required_capabilities_.insert(Vernon::ProgramAttribute::LinearConstraint);
+    required_capabilities_.insert(vernon::ProgramAttribute::LinearConstraint);
     bbox_constraints_.push_back(binding);
     return bbox_constraints_.back();
 }
@@ -136,7 +135,7 @@ MathematicalProgram::AddBoundingBoxConstraint(const Eigen::Ref<const Eigen::Matr
     assert(lb.rows() == vars.rows());
     assert(lb.cols() == ub.cols());
     assert(lb.cols() == vars.cols());
-    shared_ptr<BoundingBoxConstraint> constraint = make_shared<BoundingBoxConstraint>(Flatten(lb), Flatten(ub));
+    auto constraint = std::make_shared<BoundingBoxConstraint>(Flatten(lb), Flatten(ub));
     return AddConstraint(Binding<BoundingBoxConstraint>(constraint, Flatten(vars)));
 }
 
@@ -153,7 +152,7 @@ Binding<LinearConstraint> MathematicalProgram::AddConstraint(const Binding<Linea
         if (!CheckBinding(binding)) {
             return binding;
         }
-        required_capabilities_.insert(Vernon::ProgramAttribute::LinearConstraint);
+        required_capabilities_.insert(vernon::ProgramAttribute::LinearConstraint);
         linear_constraints_.push_back(binding);
         return linear_constraints_.back();
     }
@@ -163,7 +162,7 @@ Binding<LinearEqualityConstraint> MathematicalProgram::AddConstraint(const Bindi
     if (!CheckBinding(binding)) {
         return binding;
     }
-    required_capabilities_.insert(Vernon::ProgramAttribute::LinearEqualityConstraint);
+    required_capabilities_.insert(vernon::ProgramAttribute::LinearEqualityConstraint);
     linear_equality_constraints_.push_back(binding);
     return linear_equality_constraints_.back();
 }
@@ -172,7 +171,7 @@ Binding<LinearEqualityConstraint>
 MathematicalProgram::AddLinearEqualityConstraint(const Eigen::Ref<const Eigen::MatrixXd> &Aeq,
                                                  const Eigen::Ref<const Eigen::VectorXd> &beq,
                                                  const Eigen::Ref<const VectorXDecisionVariable> &vars) {
-    return AddConstraint(make_shared<LinearEqualityConstraint>(Aeq, beq), vars);
+    return AddConstraint(std::make_shared<LinearEqualityConstraint>(Aeq, beq), vars);
 }
 
 Binding<Cost> MathematicalProgram::AddCost(const Binding<Cost> &binding) {
@@ -186,7 +185,7 @@ Binding<Cost> MathematicalProgram::AddCost(const Binding<Cost> &binding) {
         //    return AddCost(BindingDynamicCast<L2NormCost>(binding));
     } else {
         assert(CheckBinding(binding));
-        required_capabilities_.insert(Vernon::ProgramAttribute::GenericCost);
+        required_capabilities_.insert(vernon::ProgramAttribute::GenericCost);
         generic_costs_.push_back(binding);
         return generic_costs_.back();
     }
@@ -194,7 +193,7 @@ Binding<Cost> MathematicalProgram::AddCost(const Binding<Cost> &binding) {
 
 Binding<LinearCost> MathematicalProgram::AddCost(const Binding<LinearCost> &binding) {
     assert(CheckBinding(binding));
-    required_capabilities_.insert(Vernon::ProgramAttribute::LinearCost);
+    required_capabilities_.insert(vernon::ProgramAttribute::LinearCost);
     linear_costs_.push_back(binding);
     return linear_costs_.back();
 }
@@ -205,12 +204,12 @@ Binding<LinearCost> MathematicalProgram::AddCost(const Binding<LinearCost> &bind
 
 Binding<LinearCost> MathematicalProgram::AddLinearCost(const Eigen::Ref<const Eigen::VectorXd> &a, double b,
                                                        const Eigen::Ref<const VectorXDecisionVariable> &vars) {
-    return AddCost(make_shared<LinearCost>(a, b), vars);
+    return AddCost(std::make_shared<LinearCost>(a, b), vars);
 }
 
 Binding<QuadraticCost> MathematicalProgram::AddCost(const Binding<QuadraticCost> &binding) {
     assert(CheckBinding(binding));
-    required_capabilities_.insert(Vernon::ProgramAttribute::QuadraticCost);
+    required_capabilities_.insert(vernon::ProgramAttribute::QuadraticCost);
     assert(binding.evaluator()->Q().rows() == static_cast<int>(binding.GetNumElements()) &&
            binding.evaluator()->b().rows() == static_cast<int>(binding.GetNumElements()));
     quadratic_costs_.push_back(binding);
@@ -233,7 +232,7 @@ Binding<QuadraticCost> MathematicalProgram::AddQuadraticCost(const Eigen::Ref<co
                                                              const Eigen::Ref<const Eigen::VectorXd> &b, double c,
                                                              const Eigen::Ref<const VectorXDecisionVariable> &vars,
                                                              std::optional<bool> is_convex) {
-    return AddCost(make_shared<QuadraticCost>(Q, b, c, is_convex), vars);
+    return AddCost(std::make_shared<QuadraticCost>(Q, b, c, is_convex), vars);
 }
 
 Binding<QuadraticCost> MathematicalProgram::AddQuadraticCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
@@ -259,3 +258,5 @@ void MathematicalProgram::AppendNanToEnd(int new_var_size, Eigen::VectorXd *v) {
     v->conservativeResize(v->rows() + new_var_size);
     v->tail(new_var_size).fill(std::numeric_limits<double>::quiet_NaN());
 }
+
+} // namespace vernon

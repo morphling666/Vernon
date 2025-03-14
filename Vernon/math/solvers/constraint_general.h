@@ -33,12 +33,13 @@
 #include "robotics/planning/trajectories/piecewise_polynomial.h"
 #include "robotics/robot.h"
 
-using Expression = Vernon::Symbolic::Expression;
-using Symbol = Vernon::Symbolic::Symbol;
+namespace vernon {
 
-/// Implements the direct collocation constraints for a first-order hold on
+using symbolic::Expression;
+using symbolic::Symbol;
+
+/// \brief Implements the direct collocation constraints for a first-order hold on
 /// the input and a cubic polynomial representation of the state trajectories.
-///
 /// Note that the DirectCollocation implementation allocates only ONE of
 /// these constraints, but binds that constraint multiple times (with
 /// different decision variables, along the trajectory).
@@ -49,8 +50,8 @@ public:
     /// @throws std::exception if `system` is not supported by this direct
     /// collocation method.
     DirectCollocationConstraint(
-        Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *body,
-        int num_states, int num_inputs);
+        vernon::physics::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *body, int num_states,
+        int num_inputs);
 
     ~DirectCollocationConstraint() override = default;
 
@@ -70,7 +71,7 @@ private:
     void CalcDynamics_fk(const double &h, const AutoDiffVecXd &state, const AutoDiffVecXd &input,
                          AutoDiffVecXd *xdot) const;
 
-    Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *body_;
+    vernon::physics::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *body_;
 
     const int num_states_{0};
     const int num_inputs_{0};
@@ -98,5 +99,7 @@ Binding<Constraint> AddDirectCollocationConstraint(std::shared_ptr<DirectColloca
                                                    const Eigen::Ref<const VectorXDecisionVariable> &state,
                                                    const Eigen::Ref<const VectorXDecisionVariable> &input,
                                                    MathematicalProgram *prog);
+
+} // namespace vernon
 
 #endif // VERNON_GENERAL_CONSTAINT_H

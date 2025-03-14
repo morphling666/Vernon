@@ -6,8 +6,8 @@
 #include <unordered_map>
 #include <vector>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 /// \brief generic object management
 template <typename T> class Container {
@@ -69,6 +69,6 @@ protected:
     IDManager manager;
 };
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 #endif

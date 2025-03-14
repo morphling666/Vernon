@@ -3,8 +3,8 @@
 
 #include "common.hpp"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 template <typename T, int DIM> class Capsule {
 public:
@@ -18,7 +18,7 @@ public:
     }
     Capsule(Eigen::Vector<T, DIM> start_point, Eigen::Vector<T, DIM> end_point, T radius)
         : middle_line(std::move(start_point), std::move(end_point)), _radius(radius) {}
-    bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = Utils::epsilon<T>()) const {
+    bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = utils::epsilon<T>()) const {
         Eigen::Vector<T, DIM> q = middle_line.closestPointOnSegment(point);
         return (point - q).norm() < (_radius + tolerance);
     }
@@ -27,7 +27,7 @@ public:
         Eigen::Vector<T, DIM> q = middle_line.closestPointOnSegment(point);
         Eigen::Vector<T, DIM> dir = point - q;
         Eigen::Vector<T, DIM> dir_norm = dir.normalized();
-        T epi = Utils::epsilon<T>();
+        T epi = utils::epsilon<T>();
         if (dir.isZero(epi)) {
             // collide with center, select any direction
             dir_norm.setZero();
@@ -41,7 +41,7 @@ public:
         Eigen::Vector<T, DIM> q = middle_line.closestPointOnSegment(point);
         Eigen::Vector<T, DIM> dir = point - q;
         Eigen::Vector<T, DIM> dir_norm = dir.normalized();
-        T epi = Utils::epsilon<T>();
+        T epi = utils::epsilon<T>();
         if (dir.norm() < (_radius + epi)) {
             // in volume, closest point is itself
             return ClosestPoint<T, DIM>{point, Eigen::Vector<T, DIM>::Zero()};
@@ -77,7 +77,7 @@ using Capsule2d = Capsule2<double>;
 using Capsule3f = Capsule3<float>;
 using Capsule3d = Capsule3<double>;
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

@@ -2,7 +2,7 @@
 using namespace Eigen;
 using namespace std;
 
-namespace Vernon {
+namespace vernon {
 
 ShadingStroke::ShadingStroke(Scene *sc) : Stroke(sc) {
     u_range.x() = std::numeric_limits<float>::max();
@@ -307,4 +307,4 @@ void ShadingStroke::strokeTerminate() {
 
 ShadingStroke::~ShadingStroke() { Stroke::~Stroke(); }
 
-} // namespace Vernon
+} // namespace vernon

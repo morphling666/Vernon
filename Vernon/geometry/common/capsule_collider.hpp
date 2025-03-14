@@ -8,8 +8,8 @@
 #include <limits>
 #include <unordered_map>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 template <typename T, int DIM> class CapsuleCollider : public Capsule<T, DIM>, public ShapeTrait<T, DIM> {
 public:
@@ -62,7 +62,7 @@ public:
     CollisionResult<T, DIM> collisionDetection(const CapsuleCollider &collider) const {
         CollisionResult<T, DIM> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = Utils::epsilon<T>();
+        T epislon = utils::epsilon<T>();
 
         const LineSegment<T, DIM> &line1 = Capsule<T, DIM>::middle_line;
         const LineSegment<T, DIM> &line2 = collider.middleLine();
@@ -122,7 +122,7 @@ public:
     CollisionResult<T, DIM> collisionDetection(const SphereCollider<T, DIM> &collider) const {
         CollisionResult<T, DIM> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = Utils::epsilon<T>();
+        T epislon = utils::epsilon<T>();
 
         const LineSegment<T, DIM> &line1 = Capsule<T, DIM>::middleLine();
         // return closest1, closest2
@@ -180,7 +180,7 @@ public:
         Eigen::Vector<T, DIM> dir = obb_point - segment_point;
         T radius = Capsule<T, DIM>::_radius;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = Utils::epsilon<T>();
+        T epislon = utils::epsilon<T>();
         Eigen::Vector<T, DIM> dir_norm = dir.normalized();
         T dist = dir.norm();
         if (dist > radius) {
@@ -233,7 +233,7 @@ public:
     }
 
 protected:
-    void chasingFrame(const Utils::Frame<T, DIM> &from_frame, const Utils::Frame<T, DIM> &to_frame) override {
+    void chasingFrame(const utils::Frame<T, DIM> &from_frame, const utils::Frame<T, DIM> &to_frame) override {
         Eigen::Matrix<T, DIM + 1, DIM + 1> model =
             to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
         Eigen::Vector<T, DIM + 1> start_homo(Eigen::Vector<T, DIM + 1>::Ones());
@@ -256,14 +256,14 @@ protected:
         buildBounds();
     }
     // transform function
-    void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Utils::Frame<T, DIM> &ref_frame) override {
+    void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const utils::Frame<T, DIM> &ref_frame) override {
         Eigen::Vector<T, DIM> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
         Capsule<T, DIM>::startPoint() += world_offset;
         Capsule<T, DIM>::endPoint() += world_offset;
         buildBounds();
     }
     void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor,
-                             const Utils::Frame<T, DIM> &ref_frame) override {
+                             const utils::Frame<T, DIM> &ref_frame) override {
         // scale should be same, if not, it will never be capsule
         T factor = scale_factor.norm();
         Eigen::Vector<T, DIM> local_start =
@@ -275,7 +275,7 @@ protected:
         buildBounds();
     }
     void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation,
-                              const Utils::Frame<T, DIM> &ref_frame) override {
+                              const utils::Frame<T, DIM> &ref_frame) override {
         Eigen::Vector<T, DIM> local_start =
             rotation * ref_frame.mapFromWorldToLocalPosition(Capsule<T, DIM>::startPoint());
         Eigen::Vector<T, DIM> local_end = rotation * ref_frame.mapFromWorldToLocalPosition(Capsule<T, DIM>::endPoint());
@@ -284,7 +284,7 @@ protected:
         buildBounds();
     }
     void homogeneousTransformInRefFrameImpl(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,
-                                            const Utils::Frame<T, DIM> &ref_frame) override {
+                                            const utils::Frame<T, DIM> &ref_frame) override {
         // no implement because maybe lead to no more capsule
     }
 };
@@ -314,7 +314,7 @@ template <typename T> using CapsuleCollider3 = CapsuleCollider<T, 3>;
 using CapsuleCollider3f = CapsuleCollider3<float>;
 using CapsuleCollider3d = CapsuleCollider3<double>;
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

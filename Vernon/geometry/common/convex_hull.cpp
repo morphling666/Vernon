@@ -1,7 +1,7 @@
 #include "convex_hull.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 RayIntersectionf ConvexHull::intersection(const Ray3f &ray) {
     RayIntersectionf inter;
@@ -9,5 +9,5 @@ RayIntersectionf ConvexHull::intersection(const Ray3f &ray) {
     return inter;
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

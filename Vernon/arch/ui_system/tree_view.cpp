@@ -3,7 +3,7 @@
 
 #include "imgui.h"
 
-namespace Vernon {
+namespace vernon {
 
 TreeNode::TreeNode(const std::string &name, bool open) : UIElement(), _name(name), is_open(open) {}
 
@@ -53,4 +53,4 @@ void TreeView::begin() { root_node->begin(); }
 
 void TreeView::clear() { root_node->clear(); }
 
-} // namespace Vernon
+} // namespace vernon

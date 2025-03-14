@@ -3,8 +3,8 @@
 
 #include "common.hpp"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 template <typename T, int DIM> class Sphere {
 public:
@@ -14,7 +14,7 @@ public:
     T surfaceArea() const { return (2 * std::pow(M_PI, DIM / 2) * std::pow(_radius, DIM - 1)) / std::tgamma(DIM / 2); }
     // V_n = (pi^(n/2) / gamma(n/2 + 1)) r ^n
     T volume() const { return std::pow(M_PI, DIM / 2) * std::pow(_radius, DIM) / std::tgamma(DIM / 2 + 1); }
-    bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = Utils::epsilon<T>()) const {
+    bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = utils::epsilon<T>()) const {
         return (point - _center).norm() < (_radius + tolerance);
     }
     /// \brief closest point on sphere relative to point
@@ -22,7 +22,7 @@ public:
         Eigen::Vector<T, DIM> q;
         Eigen::Vector<T, DIM> dir = point - _center;
         Eigen::Vector<T, DIM> dir_norm = dir.normalized();
-        T epi = Utils::epsilon<T>();
+        T epi = utils::epsilon<T>();
         if (dir.isZero(epi)) {
             // collide with center, select any direction
             dir_norm.setZero();
@@ -35,7 +35,7 @@ public:
     ClosestPoint<T, DIM> closestPointInVolume(const Eigen::Vector<T, DIM> &point) const {
         Eigen::Vector<T, DIM> q;
         Eigen::Vector<T, DIM> dir = point - _center;
-        T epi = Utils::epsilon<T>();
+        T epi = utils::epsilon<T>();
         if (dir.isZero(epi) || dir.norm() < (_radius + epi)) {
             // internal point
             return ClosestPoint<T, DIM>{point, Eigen::Vector<T, DIM>::Zero()};
@@ -60,7 +60,7 @@ using Sphere2d = Sphere2<double>;
 using Sphere3f = Sphere3<float>;
 using Sphere3d = Sphere3<double>;
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

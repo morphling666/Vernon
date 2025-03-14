@@ -1,8 +1,8 @@
 #include "framebuffer.h"
 #include "logger/logger.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 RenderBuffer::RenderBuffer() {}
 
@@ -10,19 +10,19 @@ RenderBuffer::RenderBuffer(const RenderBuffer &renderbuffer) { *this = renderbuf
 
 RenderBuffer &RenderBuffer::operator=(const RenderBuffer &renderbuffer) {
     if (renderbuffer_id.has_value())
-        Utils::DeviceResource<RenderBuffer>::instance().decreaseRef(renderbuffer_id.value());
+        utils::DeviceResource<RenderBuffer>::instance().decreaseRef(renderbuffer_id.value());
     _width = renderbuffer._width;
     _height = renderbuffer._height;
     _internalformat = renderbuffer._internalformat;
     renderbuffer_id = renderbuffer.renderbuffer_id;
     if (renderbuffer_id.has_value())
-        Utils::DeviceResource<RenderBuffer>::instance().increaseRef(renderbuffer_id.value());
+        utils::DeviceResource<RenderBuffer>::instance().increaseRef(renderbuffer_id.value());
     return *this;
 }
 
 void RenderBuffer::createRenderbuffer(int width, int height, GLenum internalformat) {
     if (renderbuffer_id.has_value())
-        Utils::DeviceResource<RenderBuffer>::instance().decreaseRef(renderbuffer_id.value());
+        utils::DeviceResource<RenderBuffer>::instance().decreaseRef(renderbuffer_id.value());
     _width = width;
     _height = height;
     _internalformat = internalformat;
@@ -31,7 +31,7 @@ void RenderBuffer::createRenderbuffer(int width, int height, GLenum internalform
     VernonOpenGLBackend.glBindRenderbuffer(GL_RENDERBUFFER, buffer_id);
     VernonOpenGLBackend.glRenderbufferStorage(GL_RENDERBUFFER, internalformat, width, height);
     renderbuffer_id = buffer_id;
-    Utils::DeviceResource<RenderBuffer>::instance().increaseRef(buffer_id);
+    utils::DeviceResource<RenderBuffer>::instance().increaseRef(buffer_id);
 }
 
 void RenderBuffer::releaseResource(GLuint renderbuffer_id) {
@@ -40,7 +40,7 @@ void RenderBuffer::releaseResource(GLuint renderbuffer_id) {
 
 RenderBuffer::~RenderBuffer() {
     if (renderbuffer_id.has_value())
-        Utils::DeviceResource<RenderBuffer>::instance().decreaseRef(renderbuffer_id.value());
+        utils::DeviceResource<RenderBuffer>::instance().decreaseRef(renderbuffer_id.value());
 }
 
 FrameBuffer::FrameBuffer(int width, int height) : _width(width), _height(height), _complete(false) {
@@ -77,9 +77,9 @@ FrameBuffer &FrameBuffer::attachRenderBuffer(GLenum internalformat, GLenum attac
 }
 
 FrameBuffer &FrameBuffer::build() {
-    Utils::println("color attach size={}", color_attachments.size());
+    utils::println("color attach size={}", color_attachments.size());
     for (auto &attach : color_attachments) {
-        Utils::println("color attach={}", attach);
+        utils::println("color attach={}", attach);
     }
     if (color_attachments.size() > 0)
         glDrawBuffers(color_attachments.size(), color_attachments.data());
@@ -90,7 +90,7 @@ FrameBuffer &FrameBuffer::build() {
     }
     _complete = true;
     VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    Utils::DeviceResource<FrameBuffer>::instance().increaseRef(framebuffer_id);
+    utils::DeviceResource<FrameBuffer>::instance().increaseRef(framebuffer_id);
     return *this;
 }
 
@@ -98,7 +98,7 @@ FrameBuffer::FrameBuffer(const FrameBuffer &framebuffer) : _complete(false) { *t
 
 FrameBuffer &FrameBuffer::operator=(const FrameBuffer &framebuffer) {
     if (_complete)
-        Utils::DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id);
+        utils::DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id);
     _width = framebuffer._width;
     _height = framebuffer._height;
     _complete = framebuffer._complete;
@@ -108,7 +108,7 @@ FrameBuffer &FrameBuffer::operator=(const FrameBuffer &framebuffer) {
     attachments = framebuffer.attachments;
     color_attachments = framebuffer.color_attachments;
     if (_complete)
-        Utils::DeviceResource<FrameBuffer>::instance().increaseRef(framebuffer_id);
+        utils::DeviceResource<FrameBuffer>::instance().increaseRef(framebuffer_id);
     return *this;
 }
 
@@ -120,7 +120,7 @@ void FrameBuffer::resize(int width, int height) {
     _height = height;
     // decrease old resource id
     if (_complete)
-        Utils::DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id);
+        utils::DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id);
 
     std::vector<GLenum> copy_attachments = attachments;
     attachments.clear();
@@ -154,7 +154,7 @@ void FrameBuffer::bindWithTexture(const Texture2D &texture, GLenum attachment) c
 
 void FrameBuffer::unbind() const { VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, 0); }
 
-FrameBuffer::~FrameBuffer() { Utils::DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id); }
+FrameBuffer::~FrameBuffer() { utils::DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id); }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

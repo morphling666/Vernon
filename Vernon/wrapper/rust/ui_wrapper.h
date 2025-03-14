@@ -6,7 +6,7 @@
 
 #include <memory>
 
-namespace Vernon {
+namespace vernon {
 
 class UIElementWrapper;
 struct App;
@@ -27,6 +27,6 @@ private:
 
 std::unique_ptr<ApplicationWrapper> new_application(rust::Str name);
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

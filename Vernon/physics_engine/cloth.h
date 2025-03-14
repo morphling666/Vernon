@@ -4,9 +4,9 @@
 #include "geometry/common.h"
 #include "physics_material.h"
 
-namespace Vernon {
+namespace vernon {
 
-namespace PhysicsEngine {
+namespace physics {
 
 enum SolverType { IMPLICIT, PBD };
 
@@ -28,14 +28,14 @@ protected:
     float _elasticity;
     float _mass;
     SolverType solver_type;
-    std::vector<Geometry::EdgePair> edges;
+    std::vector<geometry::EdgePair> edges;
     std::unordered_map<int, Eigen::Vector3f> points;
     std::unordered_map<int, Eigen::Vector3f> init_points;
     std::unordered_map<int, Eigen::Vector3f> velocity;
     std::unordered_set<int> fixed_points;
 };
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon
 
 #endif

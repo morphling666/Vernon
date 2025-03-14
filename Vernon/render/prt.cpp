@@ -1,8 +1,8 @@
 #include "scene/scene.h"
 #include <random>
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 PrecomputedRadianceTransfer::PrecomputedRadianceTransfer() {}
 
@@ -54,7 +54,7 @@ std::vector<float> &PrecomputedRadianceTransfer::PrecomputeCubemapSH(const int &
 }
 
 void PrecomputedRadianceTransfer::PrecomputeGlossyLightTransportSH(
-    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex, BRDF &brdf) {
+    std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex, BRDF &brdf) {
     const int sample_side = static_cast<int>(floor(sqrt(envSamples)));
     const int view_sample = static_cast<int>(floor(sqrt(viewSamples)));
     for (auto it = vertex.begin(); it != vertex.end(); ++it) {
@@ -91,7 +91,7 @@ void PrecomputedRadianceTransfer::PrecomputeGlossyLightTransportSH(
                         Eigen::Vector3d dir_d = sh.ToVector(phi, theta);
                         Eigen::Vector3f dir(dir_d.x(), dir_d.y(), dir_d.z());
                         dir = dir.normalized();
-                        Geometry::Ray3f ray{vertex[i]->position, dir};
+                        geometry::Ray3f ray{vertex[i]->position, dir};
                         Eigen::Vector3f middle = (out_dir + dir).normalized();
                         float specular = brdf.computeSpecular(vertex[i]->normal, middle, ray);
                         // evaluate the SH basis functions up to band O, scale
@@ -140,7 +140,7 @@ void PrecomputedRadianceTransfer::PrecomputeGlossyLightTransportSH(
 }
 
 std::unordered_map<int, std::vector<float>> &
-PrecomputedRadianceTransfer::evalLightTransport(std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex,
+PrecomputedRadianceTransfer::evalLightTransport(std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex,
                                                 Eigen::Vector3f &view) {
     for (auto it = vertex.begin(); it != vertex.end(); ++it) {
         int i = it->first;
@@ -167,7 +167,7 @@ PrecomputedRadianceTransfer::evalLightTransport(std::unordered_map<int, Geometry
 }
 
 std::unordered_map<int, std::vector<float>> &
-PrecomputedRadianceTransfer::PrecomputeLightTransportSH(std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex,
+PrecomputedRadianceTransfer::PrecomputeLightTransportSH(std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex,
                                                         BRDF &brdf) {
     const int sample_side = static_cast<int>(floor(sqrt(envSamples)));
     for (auto it = vertex.begin(); it != vertex.end(); ++it) {
@@ -192,7 +192,7 @@ PrecomputedRadianceTransfer::PrecomputeLightTransportSH(std::unordered_map<int, 
                 Eigen::Vector3d dir_d = sh.ToVector(phi, theta);
                 Eigen::Vector3f dir(dir_d.x(), dir_d.y(), dir_d.z());
                 dir = dir.normalized();
-                Geometry::Ray3f ray{vertex[i]->position, dir};
+                geometry::Ray3f ray{vertex[i]->position, dir};
                 float light_trans = brdf.computeDiffuse(vertex[i]->normal, ray);
                 light_trans /= M_PI;
                 // evaluate the SH basis functions up to band O, scale them by
@@ -219,5 +219,5 @@ PrecomputedRadianceTransfer::PrecomputeLightTransportSH(std::unordered_map<int, 
     return transport_coeff;
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

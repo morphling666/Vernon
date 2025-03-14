@@ -19,9 +19,10 @@
 #include "math/autodiff.h"
 #include "math/symbolic/expression.h"
 
-using Expression = Vernon::Symbolic::Expression;
-using Symbol = Vernon::Symbolic::Symbol;
-using namespace std;
+namespace vernon {
+
+using symbolic::Expression;
+using symbolic::Symbol;
 
 class EvaluatorBase {
 public:
@@ -148,5 +149,7 @@ private:
     std::string description_;
     bool is_thread_safe_{};
 };
+
+} // namespace vernon
 
 #endif // VERNON_EVALUATOR_BASE_H

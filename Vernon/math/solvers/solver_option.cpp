@@ -8,6 +8,8 @@
 #include <string>
 #include <utility>
 
+namespace vernon {
+
 // A shorthand for our member field type, for options typed as T's, as in
 // MapMap[SolverId][string] => T.
 template <typename T> using MapMap = std::unordered_map<SolverId, std::unordered_map<std::string, T>>;
@@ -116,3 +118,5 @@ void SolverOptions::CheckOptionKeysForSolver(const SolverId &solver_id,
 //    os << "}";
 //    return os;
 //}
+
+} // namespace vernon

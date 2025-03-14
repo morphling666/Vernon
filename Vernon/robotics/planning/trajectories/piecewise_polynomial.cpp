@@ -12,8 +12,9 @@ using Eigen::VectorXd;
 using std::abs;
 using std::clamp;
 using std::max;
-using std::runtime_error;
 using std::vector;
+
+namespace vernon {
 
 template <typename T>
 PiecewisePolynomial<T>::PiecewisePolynomial(const std::vector<PolynomialMatrix> &polynomials,
@@ -21,12 +22,14 @@ PiecewisePolynomial<T>::PiecewisePolynomial(const std::vector<PolynomialMatrix> 
     : PiecewiseTrajectory<T>(breaks), polynomials_(polynomials) {
     assert(breaks.size() == (polynomials.size() + 1));
     for (int i = 1; i < this->get_number_of_segments(); i++) {
-        if (polynomials[i].rows() != polynomials[0].rows())
-            throw std::runtime_error("The polynomial matrix for each segment must have the same number of "
-                                     "rows.");
-        if (polynomials[i].cols() != polynomials[0].cols())
-            throw std::runtime_error("The polynomial matrix for each segment must have the same number of "
-                                     "columns.");
+        if (polynomials[i].rows() != polynomials[0].rows()) {
+            VERNON_PANIC("The polynomial matrix for each segment must have the same number of "
+                         "rows.");
+        }
+        if (polynomials[i].cols() != polynomials[0].cols()) {
+            VERNON_PANIC("The polynomial matrix for each segment must have the same number of "
+                         "columns.");
+        }
     }
 }
 
@@ -88,20 +91,16 @@ T PiecewisePolynomial<T>::EvaluateSegmentAbsoluteTime(int segment_index, const T
 }
 
 template <typename T> Eigen::Index PiecewisePolynomial<T>::do_rows() const {
-    if (polynomials_.size() > 0) {
-        return polynomials_[0].rows();
-    } else {
-        throw std::runtime_error("PiecewisePolynomial has no segments. Number of rows is undefined.");
-    }
+    VERNON_EXPECT(polynomials_.size() > 0, "PiecewisePolynomial has no segments. Number of rows is undefined.");
+    return polynomials_[0].rows();
 }
 
 template <typename T> Eigen::Index PiecewisePolynomial<T>::do_cols() const {
-    if (polynomials_.size() > 0) {
-        return polynomials_[0].cols();
-    } else {
-        throw std::runtime_error("PiecewisePolynomial has no segments. Number of columns is undefined.");
-    }
+    VERNON_EXPECT(polynomials_.size() > 0, "PiecewisePolynomial has no segments. Number of columns is undefined.");
+    return polynomials_[0].cols();
 }
 
+} // namespace vernon
+
 // Explicit template instantiation for double
-template class PiecewisePolynomial<double>;
+template class vernon::PiecewisePolynomial<double>;

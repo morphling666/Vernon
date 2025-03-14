@@ -19,6 +19,8 @@
 
 #include "eigen_type.h"
 
+namespace vernon {
+
 /// A column vector templated on the number of rows.
 template <typename Scalar, int Rows> using Vector = Eigen::Matrix<Scalar, Rows, 1>;
 
@@ -129,5 +131,7 @@ AutoDiffMatrixType<Derived, nq> InitializeAutoDiff(const Eigen::MatrixBase<Deriv
     InitializeAutoDiff(value, num_derivatives.value_or(value.size()), deriv_num_start.value_or(0), &auto_diff_matrix);
     return auto_diff_matrix;
 }
+
+} // namespace vernon
 
 #endif // VERNON_AUTODIFF_H

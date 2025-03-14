@@ -1,17 +1,17 @@
 #include "utils/module.h"
 #include <gtest/gtest.h>
 
-using namespace Vernon;
+using namespace vernon;
 
-class UpdateModule : public Utils::Module {
+class UpdateModule : public utils::Module {
 public:
-    template <typename... PortT> UpdateModule(PortT &&...ports) : Utils::Module(std::forward<PortT>(ports)...) {}
+    template <typename... PortT> UpdateModule(PortT &&...ports) : utils::Module(std::forward<PortT>(ports)...) {}
     virtual void update() {}
 };
 class ModuleA : public UpdateModule {
 public:
-    ModuleA(int a) : _val(a) { addOutPort(Utils::Port("out_a", &_val, this)); }
-    const Utils::Port &valPort() const { return *outputs().begin(); }
+    ModuleA(int a) : _val(a) { addOutPort(utils::Port("out_a", &_val, this)); }
+    const utils::Port &valPort() const { return *outputs().begin(); }
     void update() override { _val += 1; }
     int value() const { return _val; }
 
@@ -21,10 +21,10 @@ private:
 
 class ModuleB : public UpdateModule {
 public:
-    ModuleB(int val, const Utils::Port &port) : UpdateModule(port), _val(*port.get<int>() + val) {
-        addOutPort(Utils::Port("out_b", &_val, this));
+    ModuleB(int val, const utils::Port &port) : UpdateModule(port), _val(*port.get<int>() + val) {
+        addOutPort(utils::Port("out_b", &_val, this));
     }
-    const Utils::Port &valPort() const { return *outputs().begin(); }
+    const utils::Port &valPort() const { return *outputs().begin(); }
     void update() override { _val += *(inputs().begin()->get<int>()); }
     int value() const { return _val; }
 

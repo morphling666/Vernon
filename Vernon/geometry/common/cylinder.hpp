@@ -3,8 +3,8 @@
 
 #include "common.hpp"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 /// \brief only have 3d version
 template <typename T> class Cylinder {
@@ -18,7 +18,7 @@ public:
     }
     Cylinder(Eigen::Vector3<T> start_point, Eigen::Vector3<T> end_point, T radius)
         : middle_line(std::move(start_point), std::move(end_point)), _radius(radius) {}
-    bool contain(const Eigen::Vector3<T> &point, T tolerance = Utils::epsilon<T>()) const {
+    bool contain(const Eigen::Vector3<T> &point, T tolerance = utils::epsilon<T>()) const {
         Eigen::Vector3<T> q1 = middle_line.closestPointOnSegment(point);
         Eigen::Vector3<T> q2 = middle_line.toLine().closestPointOnLine(point);
         // should between top and bottom
@@ -35,7 +35,7 @@ public:
     ClosestPoint<T, 3> closestPointOnSurface(const Eigen::Vector3<T> &point) const {
         Eigen::Vector3<T> q1 = middle_line.closestPointOnSegment(point);
         Eigen::Vector3<T> q2 = middle_line.toLine().closestPointOnLine(point);
-        T epi = Utils::epsilon<T>();
+        T epi = utils::epsilon<T>();
         Eigen::Vector3<T> dir = point - q2;
         T dist = dir.norm();
         Eigen::Vector3<T> dir_norm = dir.normalized();
@@ -92,7 +92,7 @@ public:
     T signedDistance(const Eigen::Vector3<T> &point) const {
         Eigen::Vector3<T> q1 = middle_line.closestPointOnSegment(point);
         Eigen::Vector3<T> q2 = middle_line.toLine().closestPointOnLine(point);
-        T epi = Utils::epsilon<T>();
+        T epi = utils::epsilon<T>();
         Eigen::Vector3<T> dir = point - q2;
         T dist = dir.norm();
         Eigen::Vector3<T> dir_norm = dir.normalized();
@@ -156,7 +156,7 @@ protected:
 using Cylinderf = Cylinder<float>;
 using Cylinderd = Cylinder<double>;
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

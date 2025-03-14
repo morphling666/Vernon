@@ -1,15 +1,16 @@
-#include "cache_model.h"
 #include "arch/ui_system/application.h"
+#include "cache_model.h"
 
-using namespace Vernon;
+using namespace vernon;
 
-class CacheVisualizer: public Application {
+class CacheVisualizer : public Application {
 public:
-    CacheVisualizer(Capacity capacity): Application("Cache Model", 1280, 980), cache_model(capacity, 1_MB) {
+    CacheVisualizer(Capacity capacity) : Application("Cache Model", 1280, 980), cache_model(capacity, 1_MB) {
         int dock_id = buildDockSpace();
         visual_window = std::make_shared<Window>("visual");
         buildWindow(visual_window, dock_id);
     }
+
 private:
     std::shared_ptr<Window> visual_window;
     CacheModel cache_model;
@@ -31,13 +32,13 @@ public:
         coord_b1 << 2, 2;
         TensorIndex coord_c1(2);
         coord_c1 << 1, 1;
-        Utils::println("1");
+        utils::println("1");
         _cache_model->load("A", _gemm1.tile_shape.at("A"), coord_a1);
-        Utils::println("2");
+        utils::println("2");
         _cache_model->load("B1", _gemm1.tile_shape.at("B1"), coord_b1);
-        Utils::println("3");
+        utils::println("3");
         _cache_model->store("C1", _gemm1.tile_shape.at("C1"), coord_c1);
-        Utils::println("4");
+        utils::println("4");
         TensorIndex coord_a2(2);
         coord_a2 << 2, 2;
         TensorIndex coord_b2(2);
@@ -80,7 +81,7 @@ void initProblem() {
     // gemm 2 tensors
     cache_model.allocate_tensor(B2_block, 0.5 * 4096 * 2048); // 4.2
     cache_model.allocate_tensor(C2_block, 0);                 // 8.3
-    Utils::print("import from interlayer cache\n");
+    utils::print("import from interlayer cache\n");
     // cache_model.cache_status();
     // gemm1 config
     LayerConfig gemm1;
@@ -106,12 +107,11 @@ void initProblem() {
     gemm2.tile_shape["B2"] << 64, 256;
     gemm2.tile_shape["C2"].resize(2);
     gemm2.tile_shape["C2"] << 256, 256;
-    Utils::print("kernel init\n");
+    utils::print("kernel init\n");
     Kernel kernel(&cache_model, gemm1, gemm2);
     // kernel.device_code();
     cache_model.cache_status();
 }
-
 
 void gemmKernel() {
     CacheModel cache_model(2_MB, 4_KB);
@@ -126,9 +126,9 @@ void gemmKernel() {
     TensorBlock B_block{"B", B, FP16};
     TensorBlock C_block{"C", C, FP16};
     cache_model.allocate_tensor(A_block, 0.8 * 2048 * 4096); // 6.7
-    cache_model.allocate_tensor(B_block, 4096 * 1024);      // 4
-    cache_model.allocate_tensor(C_block, 0);                // 4.2
-    Utils::println("import from interlayer cache");
+    cache_model.allocate_tensor(B_block, 4096 * 1024);       // 4
+    cache_model.allocate_tensor(C_block, 0);                 // 4.2
+    utils::println("import from interlayer cache");
     // cache_model.cache_status();
     // gemm1 config
     LayerConfig gemm1;
@@ -143,7 +143,7 @@ void gemmKernel() {
     gemm1.tile_shape["C"].resize(2);
     gemm1.tile_shape["C"] << 128, 256;
 
-    Utils::println("kernel init");
+    utils::println("kernel init");
     TensorIndex coord_a1(2);
     coord_a1 << 0, 0;
     TensorIndex coord_b1(2);
@@ -155,7 +155,7 @@ void gemmKernel() {
     int tile_n_num = C(1) / gemm1.tile_shape["C"](1);
 
     int kblock_num = A(1) / gemm1.tile_shape["A"](1);
-    Utils::println("tile_m_num={}, tile_n_num={}, kblock_num={}", tile_m_num, tile_n_num, kblock_num);
+    utils::println("tile_m_num={}, tile_n_num={}, kblock_num={}", tile_m_num, tile_n_num, kblock_num);
     for (int i = 0; i < tile_m_num; ++i) {
         for (int j = 0; j < tile_n_num; ++j) {
             TensorIndex coord_c(2);
@@ -173,7 +173,7 @@ void gemmKernel() {
             cache_model.store("C", gemm1.tile_shape.at("C"), coord_c);
         }
     }
-    
+
     cache_model.cache_status();
 }
 

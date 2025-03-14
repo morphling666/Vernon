@@ -13,6 +13,8 @@
 
 #include "nlopt_solver.h"
 
+namespace vernon {
+
 NloptSolver::NloptSolver() : SolverBase(id(), &is_available) {}
 
 NloptSolver::~NloptSolver() = default;
@@ -533,3 +535,5 @@ void NloptSolver::DoSolve(const MathematicalProgram &prog, const Eigen::VectorXd
 
     result->set_optimal_cost(minf);
 }
+
+} // namespace vernon

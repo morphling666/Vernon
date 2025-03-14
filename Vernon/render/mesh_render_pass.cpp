@@ -3,10 +3,10 @@
 #include "logger/logger.h"
 #include "scene/scene.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
-MeshRenderPass::MeshRenderPass(RenderContext *ctx, Geometry::PolygonMesh *mesh, int mode)
+MeshRenderPass::MeshRenderPass(RenderContext *ctx, geometry::PolygonMesh *mesh, int mode)
     : ObjectRenderPass(mesh->name() + " Pass"), mesh(mesh), context(ctx), render_mode(mode) {
     initShader();
     updateWholeMeshRenderInfo();
@@ -39,7 +39,7 @@ void MeshRenderPass::initShader() {
 }
 
 void MeshRenderPass::updateRenderInfo(int update_mode) {
-    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+    std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         if (update_mode & 0x1) {
@@ -70,9 +70,9 @@ void MeshRenderPass::updateRenderInfo(int update_mode) {
         // }
     }
     int unique_vertex_idx = 0;
-    std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
-    std::unordered_map<int, Geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
+    std::unordered_map<int, geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
     for (auto group = material_group.begin(); group != material_group.end(); ++group) {
         for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end();
              ++face_iter) {
@@ -114,7 +114,7 @@ void MeshRenderPass::updateRenderInfo(int update_mode) {
 void MeshRenderPass::updateWholeMeshRenderInfo() {
     size_t max_vertex_index = mesh->maxVertexIndex();
     render_buffer.resize(max_vertex_index * 16, 0.0f);
-    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+    std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         render_buffer[i * 16] = vertex_map[i]->position.x();
@@ -136,9 +136,9 @@ void MeshRenderPass::updateWholeMeshRenderInfo() {
     }
     flatten_render_buffer.clear();
     int unique_vertex_idx = 0;
-    std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
-    std::unordered_map<int, Geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
+    std::unordered_map<int, geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
     for (auto group = material_group.begin(); group != material_group.end(); ++group) {
         triangle_index_buffer[group->first].clear();
         triangle_index_flatten_buffer[group->first].clear();
@@ -221,7 +221,7 @@ void MeshRenderPass::updateWholeMeshRenderInfo() {
 }
 
 void MeshRenderPass::prepareRuntimeResource() {
-    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+    std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         // weight
@@ -324,7 +324,7 @@ void MeshRenderPass::renderFace(Scene *scene) {
     // return renderFlattenFace(scene);
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
-    std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
     int max_light_num = 4;
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         Shader &shader = mg->second.material->shader;
@@ -350,32 +350,32 @@ void MeshRenderPass::renderFace(Scene *scene) {
             if (i >= max_light_num)
                 break;
             LightType light_type = light->type();
-            shader.SetUniformLocation(&light_type, SCALAR_INT, 1, Utils::format("lights[{}].type", i));
+            shader.SetUniformLocation(&light_type, SCALAR_INT, 1, utils::format("lights[{}].type", i));
             if (auto dl = std::dynamic_pointer_cast<DirectionalLight>(light)) {
                 // shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
-                shader.SetUniformLocation(dl->direction().data(), VECTOR3, 1, Utils::format("lights[{}].direction", i));
-                shader.SetUniformLocation(dl->radiance().data(), VECTOR3, 1, Utils::format("lights[{}].radiance", i));
+                shader.SetUniformLocation(dl->direction().data(), VECTOR3, 1, utils::format("lights[{}].direction", i));
+                shader.SetUniformLocation(dl->radiance().data(), VECTOR3, 1, utils::format("lights[{}].radiance", i));
             } else if (auto sl = std::dynamic_pointer_cast<SpotLight>(light)) {
-                shader.SetUniformLocation(sl->position().data(), VECTOR3, 1, Utils::format("lights[{}].position", i));
-                shader.SetUniformLocation(sl->direction().data(), VECTOR3, 1, Utils::format("lights[{}].direction", i));
-                shader.SetUniformLocation(sl->intensity().data(), VECTOR3, 1, Utils::format("lights[{}].intensity", i));
-                shader.SetUniformLocation(&sl->inner(), SCALAR_FLOAT, 1, Utils::format("lights[{}].cutoff", i));
-                shader.SetUniformLocation(&sl->outer(), SCALAR_FLOAT, 1, Utils::format("lights[{}].outer_cutoff", i));
+                shader.SetUniformLocation(sl->position().data(), VECTOR3, 1, utils::format("lights[{}].position", i));
+                shader.SetUniformLocation(sl->direction().data(), VECTOR3, 1, utils::format("lights[{}].direction", i));
+                shader.SetUniformLocation(sl->intensity().data(), VECTOR3, 1, utils::format("lights[{}].intensity", i));
+                shader.SetUniformLocation(&sl->inner(), SCALAR_FLOAT, 1, utils::format("lights[{}].cutoff", i));
+                shader.SetUniformLocation(&sl->outer(), SCALAR_FLOAT, 1, utils::format("lights[{}].outer_cutoff", i));
                 shader.SetUniformLocation(&sl->attenuation().constant, SCALAR_FLOAT, 1,
-                                          Utils::format("lights[{}].constant", i));
+                                          utils::format("lights[{}].constant", i));
                 shader.SetUniformLocation(&sl->attenuation().linear, SCALAR_FLOAT, 1,
-                                          Utils::format("lights[{}].linear", i));
+                                          utils::format("lights[{}].linear", i));
                 shader.SetUniformLocation(&sl->attenuation().quadratic, SCALAR_FLOAT, 1,
-                                          Utils::format("lights[{}].quadratic", i));
+                                          utils::format("lights[{}].quadratic", i));
             } else if (auto pl = std::dynamic_pointer_cast<PointLight>(light)) {
-                shader.SetUniformLocation(pl->position().data(), VECTOR3, 1, Utils::format("lights[{}].position", i));
-                shader.SetUniformLocation(pl->intensity().data(), VECTOR3, 1, Utils::format("lights[{}].intensity", i));
+                shader.SetUniformLocation(pl->position().data(), VECTOR3, 1, utils::format("lights[{}].position", i));
+                shader.SetUniformLocation(pl->intensity().data(), VECTOR3, 1, utils::format("lights[{}].intensity", i));
                 shader.SetUniformLocation(&pl->attenuation().constant, SCALAR_FLOAT, 1,
-                                          Utils::format("lights[{}].constant", i));
+                                          utils::format("lights[{}].constant", i));
                 shader.SetUniformLocation(&pl->attenuation().linear, SCALAR_FLOAT, 1,
-                                          Utils::format("lights[{}].linear", i));
+                                          utils::format("lights[{}].linear", i));
                 shader.SetUniformLocation(&pl->attenuation().quadratic, SCALAR_FLOAT, 1,
-                                          Utils::format("lights[{}].quadratic", i));
+                                          utils::format("lights[{}].quadratic", i));
             }
             ++i;
         }
@@ -403,7 +403,7 @@ void MeshRenderPass::renderFlattenFace(Scene *scene) {
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
     for (auto &light : scene->getLights()) {
-        std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+        std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
         for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
             Shader &shader = mg->second.material->shader;
             shader.shaderBind();
@@ -476,7 +476,7 @@ void MeshRenderPass::renderEdge(Scene *scene) {
     VernonOpenGLBackend.glGenBuffers(1, &EBO);
     VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     std::vector<int> triangle_index;
-    std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
     for (auto comp = material_group.begin(); comp != material_group.end(); ++comp) {
         for (auto it = comp->second.face_index.begin(); it != comp->second.face_index.end(); ++it) {
@@ -512,7 +512,7 @@ void MeshRenderPass::renderVertex(Scene *scene) {
     VernonOpenGLBackend.glGenBuffers(1, &EBO);
     VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     std::vector<int> vertex_index;
-    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+    std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         vertex_index.emplace_back(it->first);
     }
@@ -539,7 +539,7 @@ void MeshRenderPass::renderNormal(Scene *scene) {
     VernonOpenGLBackend.glBindVertexArray(NVAO);
     VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, NVBO);
     std::vector<GLfloat> vertex_data;
-    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+    std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         vertex_data.emplace_back(it->second->position(0));
         vertex_data.emplace_back(it->second->position(1));
@@ -586,15 +586,15 @@ void MeshRenderPass::renderSilhouette(Scene *scene) {
 
 void MeshRenderPass::findSilhouette(Scene *scene) {
     silhouette.clear();
-    std::unordered_map<Geometry::DirectedEdge, Geometry::HalfEdgeEdge *, Geometry::DirectedEdge::Hash> &half_edge_map =
+    std::unordered_map<geometry::DirectedEdge, geometry::HalfEdgeEdge *, geometry::DirectedEdge::Hash> &half_edge_map =
         mesh->getHalfEdges();
-    std::unordered_map<uint64_t, Geometry::MeshEdge *> &undirected_edge_map = mesh->getUndirectedEdges();
+    std::unordered_map<uint64_t, geometry::MeshEdge *> &undirected_edge_map = mesh->getUndirectedEdges();
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     for (auto it = undirected_edge_map.begin(); it != undirected_edge_map.end(); ++it) {
-        std::pair<int, int> tmp_edge = Geometry::MeshEdge::getEdgeEndPoint(it->first);
-        Geometry::HalfEdgeEdge *edge = half_edge_map[Geometry::DirectedEdge(tmp_edge.first, tmp_edge.second)];
-        Geometry::HalfEdgeFace *face1 = edge->face;
-        Geometry::HalfEdgeFace *face2 = edge->pair->face;
+        std::pair<int, int> tmp_edge = geometry::MeshEdge::getEdgeEndPoint(it->first);
+        geometry::HalfEdgeEdge *edge = half_edge_map[geometry::DirectedEdge(tmp_edge.first, tmp_edge.second)];
+        geometry::HalfEdgeFace *face1 = edge->face;
+        geometry::HalfEdgeFace *face2 = edge->pair->face;
         float sillhouette_val = 1.0;
         if (face1) {
             sillhouette_val *= face1->normal.dot(camera->direction());
@@ -611,7 +611,7 @@ void MeshRenderPass::findSilhouette(Scene *scene) {
 
 void MeshRenderPass::renderShadow() {
     prepareRuntimeResource();
-    std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         GLuint EBO;
         VernonOpenGLBackend.glGenBuffers(1, &EBO);
@@ -628,7 +628,7 @@ void MeshRenderPass::renderShadow() {
 void MeshRenderPass::renderGbuffer() {
     Texture2D::bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadow_map);
     prepareRuntimeResource();
-    std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         mg->second.material->diffuseTexture.bindTexture(GL_TEXTURE1);
         mg->second.material->normalTexture.bindTexture(GL_TEXTURE2);
@@ -655,11 +655,11 @@ void MeshRenderPass::hightlightVertices(std::unordered_set<int> &v_id, const Eig
     }
     Eigen::Vector3f rgb = color;
     Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
-    vertex_hightlight_shader.SetUniformLocation((void *)camera->projection().data(), Render::MATRIX4x4, 1,
+    vertex_hightlight_shader.SetUniformLocation((void *)camera->projection().data(), render::MATRIX4x4, 1,
                                                 "projection");
-    vertex_hightlight_shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
-    vertex_hightlight_shader.SetUniformLocation((void *)camera->view().data(), Render::MATRIX4x4, 1, "view");
-    vertex_hightlight_shader.SetUniformLocation((void *)color.data(), Render::VECTOR3, 1, "color");
+    vertex_hightlight_shader.SetUniformLocation(model_mat.data(), render::MATRIX4x4, 1, "model");
+    vertex_hightlight_shader.SetUniformLocation((void *)camera->view().data(), render::MATRIX4x4, 1, "view");
+    vertex_hightlight_shader.SetUniformLocation((void *)color.data(), render::VECTOR3, 1, "color");
     prepareRuntimeResource();
 
     GLuint EBO;
@@ -681,16 +681,16 @@ void MeshRenderPass::hightlightEdges(std::unordered_set<uint64_t> &e_id, const E
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     std::vector<int> edge_id;
     for (auto &e : e_id) {
-        std::pair<int, int> id = Geometry::MeshEdge::getEdgeEndPoint(e);
+        std::pair<int, int> id = geometry::MeshEdge::getEdgeEndPoint(e);
         edge_id.emplace_back(id.first);
         edge_id.emplace_back(id.second);
     }
     Eigen::Vector3f rgb = color;
     Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
-    edge_hightlight_shader.SetUniformLocation((void *)camera->projection().data(), Render::MATRIX4x4, 1, "projection");
-    edge_hightlight_shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
-    edge_hightlight_shader.SetUniformLocation((void *)camera->view().data(), Render::MATRIX4x4, 1, "view");
-    edge_hightlight_shader.SetUniformLocation((void *)color.data(), Render::VECTOR3, 1, "color");
+    edge_hightlight_shader.SetUniformLocation((void *)camera->projection().data(), render::MATRIX4x4, 1, "projection");
+    edge_hightlight_shader.SetUniformLocation(model_mat.data(), render::MATRIX4x4, 1, "model");
+    edge_hightlight_shader.SetUniformLocation((void *)camera->view().data(), render::MATRIX4x4, 1, "view");
+    edge_hightlight_shader.SetUniformLocation((void *)color.data(), render::VECTOR3, 1, "color");
     prepareRuntimeResource();
     GLuint EBO;
     VernonOpenGLBackend.glGenBuffers(1, &EBO);
@@ -720,10 +720,10 @@ void MeshRenderPass::hightlightFaces(std::unordered_set<int> &f_id, const Eigen:
     }
     Eigen::Vector3f rgb = color;
     Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
-    face_hightlight_shader.SetUniformLocation((void *)camera->projection().data(), Render::MATRIX4x4, 1, "projection");
-    face_hightlight_shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
-    face_hightlight_shader.SetUniformLocation((void *)camera->view().data(), Render::MATRIX4x4, 1, "view");
-    face_hightlight_shader.SetUniformLocation((void *)color.data(), Render::VECTOR3, 1, "color");
+    face_hightlight_shader.SetUniformLocation((void *)camera->projection().data(), render::MATRIX4x4, 1, "projection");
+    face_hightlight_shader.SetUniformLocation(model_mat.data(), render::MATRIX4x4, 1, "model");
+    face_hightlight_shader.SetUniformLocation((void *)camera->view().data(), render::MATRIX4x4, 1, "view");
+    face_hightlight_shader.SetUniformLocation((void *)color.data(), render::VECTOR3, 1, "color");
     prepareRuntimeResource();
     GLuint EBO;
     VernonOpenGLBackend.glGenBuffers(1, &EBO);
@@ -738,7 +738,7 @@ void MeshRenderPass::hightlightFaces(std::unordered_set<int> &f_id, const Eigen:
     face_hightlight_shader.shaderRelease();
 }
 
-ScreenSpaceReflectionPass::ScreenSpaceReflectionPass(RenderContext *ctx, Geometry::PolygonMesh *mesh, GBuffer gbuffer_,
+ScreenSpaceReflectionPass::ScreenSpaceReflectionPass(RenderContext *ctx, geometry::PolygonMesh *mesh, GBuffer gbuffer_,
                                                      int mode)
     : MeshRenderPass(ctx, mesh, mode), gbuffer(gbuffer_) {
     std::string vert = vernon_base_dir + "shaders/ssr.vert";
@@ -793,7 +793,7 @@ void ScreenSpaceReflectionPass::renderFace(Scene *scene) {
         Texture2D::bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gbuffer.posTextureID);
 
         prepareRuntimeResource();
-        std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+        std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
         for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
             GLuint EBO;
             VernonOpenGLBackend.glGenBuffers(1, &EBO);
@@ -812,5 +812,5 @@ void ScreenSpaceReflectionPass::renderFace(Scene *scene) {
     }
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

@@ -4,7 +4,7 @@
 
 #include "common.h"
 
-namespace Vernon {
+namespace vernon {
 
 class CameraWrapper {
 public:
@@ -20,5 +20,5 @@ private:
 std::unique_ptr<CameraWrapper> new_camera(std::int32_t camera_type, const float *pos, const float *focus,
                                           const float *up_vec);
 
-} // namespace Vernon
+} // namespace vernon
 #endif

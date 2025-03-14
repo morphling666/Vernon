@@ -6,6 +6,8 @@
 #include <limits>
 #include <utility>
 
+namespace vernon {
+
 SolverBase::SolverBase(const SolverId &id, std::function<bool()> available)
     : solver_id_(id), default_available_(std::move(available)) {}
 
@@ -72,3 +74,5 @@ void SolverBase::DoSolve(const MathematicalProgram &, const Eigen::VectorXd &, c
                          MathematicalProgramResult *) const {
     throw std::logic_error(ShortName(*this) + " failed to override any DoSolve method");
 }
+
+} // namespace vernon

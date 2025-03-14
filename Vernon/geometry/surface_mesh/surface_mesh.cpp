@@ -4,12 +4,12 @@
 #include "utils/kdtree.h"
 #include "utils/parallel.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 MeshMaterialGroup::MeshMaterialGroup() {
     // default material
-    material = Utils::makeCopyOnWrite<Render::BlinnPhongMaterial>();
+    material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
 }
 //         |       shader 1 require        |
 //         |   shader 0 require   |
@@ -195,13 +195,13 @@ void SurfaceMesh::removeFace(FaceId id) {
     }
 }
 
-void SurfaceMesh::applyMaterial(const Render::MaterialCOW &material) {
+void SurfaceMesh::applyMaterial(const render::MaterialCOW &material) {
     for (auto &group : material_group) {
         applyMaterial(material, group.first);
     }
 }
 
-void SurfaceMesh::applyMaterial(const Render::MaterialCOW &material, const std::string &group_name) {
+void SurfaceMesh::applyMaterial(const render::MaterialCOW &material, const std::string &group_name) {
     material_group[group_name].material = material;
     /// TODO: emit material change event
     emit(MaterialChange{material});
@@ -211,11 +211,11 @@ void SurfaceMesh::buildBVH() {
     if (bvh)
         bvh->clear();
     else
-        bvh = std::make_unique<Utils::BVHTree>();
+        bvh = std::make_unique<utils::BVHTree>();
     bvh->buildBVHTree(
         index_faces.begin(), index_faces.end(),
         [this](auto it) {
-            Utils::BVHPrimitive prim;
+            utils::BVHPrimitive prim;
             IndexFace &face = it->second;
             prim.centroid.setZero();
             int vsize = 0;
@@ -226,16 +226,16 @@ void SurfaceMesh::buildBVH() {
                 vsize += 1;
             }
             prim.centroid /= vsize;
-            prim.ray_intersection = [face](const Geometry::Ray3f &ray, Geometry::RayIntersectionf &intersection) {
+            prim.ray_intersection = [face](const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) {
                 /// TODO: add ray intersection of face
             };
-            prim.region_selection = [face](Geometry::Frustum3f &region, Geometry::ShapeRelationResult &relation,
-                                           std::function<bool(Geometry::ShapeRelation)> filter) {
+            prim.region_selection = [face](geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+                                           std::function<bool(geometry::ShapeRelation)> filter) {
                 /// TODO: add region selection of face
             };
             return prim;
         },
-        Utils::BVHTree::HLBVH);
+        utils::BVHTree::HLBVH);
 }
 
 void SurfaceMesh::buildBounds() {
@@ -246,7 +246,7 @@ void SurfaceMesh::buildBounds() {
                                              [this](auto &it) { return vertex(*it); });
 }
 
-Eigen::Vector3f SurfaceMesh::vertex(Geometry::VertexId vid) const { return _proxy.vertex(vid); }
+Eigen::Vector3f SurfaceMesh::vertex(geometry::VertexId vid) const { return _proxy.vertex(vid); }
 
 const std::unordered_set<VertexId> &SurfaceMesh::vertexIndice() const { return vertex_id_manager.usedIds(); }
 
@@ -358,7 +358,7 @@ bool SurfaceMesh::isStaticMesh() const { return model().isIdentity(); }
 
 void SurfaceMesh::frameUpdate() { _proxy.updateTransform(model()); }
 
-void SurfaceMesh::chasingFrame(const Utils::Frame3f &from_frame, const Utils::Frame3f &to_frame) {
+void SurfaceMesh::chasingFrame(const utils::Frame3f &from_frame, const utils::Frame3f &to_frame) {
     Eigen::Matrix4f model = to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
     for (auto &vert : mesh_topo.vertices()) {
         auto pos = vertex(vert->vertex_id);
@@ -370,7 +370,7 @@ void SurfaceMesh::chasingFrame(const Utils::Frame3f &from_frame, const Utils::Fr
     emit(TransformUpdate{});
 }
 
-void SurfaceMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) {
+void SurfaceMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) {
     Eigen::Vector3f world_offset = ref_frame.mapFromLocalToWorldVector(offset);
     for (auto &vert : mesh_topo.vertices()) {
         // change position
@@ -384,7 +384,7 @@ void SurfaceMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const U
     emit(TransformUpdate{});
 }
 
-void SurfaceMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) {
+void SurfaceMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const utils::Frame3f &ref_frame) {
     for (auto &vert : mesh_topo.vertices()) {
         auto pos = vertex(vert->vertex_id);
         Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos).cwiseProduct(scale_factor);
@@ -406,7 +406,7 @@ void SurfaceMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const
     emit(TransformUpdate{});
 }
 
-void SurfaceMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) {
+void SurfaceMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const utils::Frame3f &ref_frame) {
     for (auto &vert : mesh_topo.vertices()) {
         // auto &pos = index_vertices[vert->vertex_id].position;
         // Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos);
@@ -430,7 +430,7 @@ void SurfaceMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Ut
     emit(TransformUpdate{});
 }
 
-void SurfaceMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame3f &ref_frame) {
+void SurfaceMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const utils::Frame3f &ref_frame) {
     for (auto &vert : mesh_topo.vertices()) {
         // auto &pos = index_vertices[vert->vertex_id].position;
         // Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos);
@@ -467,5 +467,5 @@ void SurfaceMesh::clear() {
 
 SurfaceMesh::~SurfaceMesh() { _proxy.destroy(); }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

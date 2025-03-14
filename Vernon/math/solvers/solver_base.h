@@ -18,7 +18,9 @@
 #include "solver_id.h"
 #include "solver_options.h"
 
-/** Abstract base class used by implementations of individual solvers. */
+namespace vernon {
+
+/// \brief Abstract base class used by implementations of individual solvers.
 class SolverBase {
 public:
     ~SolverBase();
@@ -72,5 +74,7 @@ private:
     SolverId solver_id_;
     std::function<bool()> default_available_;
 };
+
+} // namespace vernon
 
 #endif // VERNON_SOLVER_BASE_H

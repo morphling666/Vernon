@@ -3,6 +3,9 @@
 //
 
 #include "piecewise_trajectory.h"
+#include "utils/common.hpp"
+
+namespace vernon {
 
 template <typename T>
 PiecewiseTrajectory<T>::PiecewiseTrajectory(const std::vector<T> &breaks) : Trajectory<T>(), breaks_(breaks) {
@@ -64,10 +67,7 @@ template <typename T> const std::vector<T> &PiecewiseTrajectory<T>::get_segment_
 
 template <typename T> void PiecewiseTrajectory<T>::segment_number_range_check(int segment_number) const {
     if (segment_number < 0 || segment_number >= get_number_of_segments()) {
-        std::stringstream msg;
-        msg << "Segment number " << segment_number << " out of range [" << 0 << ", " << get_number_of_segments() << ")"
-            << std::endl;
-        throw std::runtime_error(msg.str().c_str());
+        VERNON_PANIC("Segment number {} out of range [0, {})", segment_number, get_number_of_segments());
     }
 }
 
@@ -75,4 +75,6 @@ template <typename T> T PiecewiseTrajectory<T>::do_start_time() const { return s
 
 template <typename T> T PiecewiseTrajectory<T>::do_end_time() const { return end_time(get_number_of_segments() - 1); }
 
-template class PiecewiseTrajectory<double>;
+} // namespace vernon
+
+template class vernon::PiecewiseTrajectory<double>;

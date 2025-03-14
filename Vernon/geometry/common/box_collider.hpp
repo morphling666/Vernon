@@ -4,8 +4,8 @@
 #include "box.hpp"
 #include "sphere_collider.hpp"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 /// \brief calculate n!
 template <size_t N> unsigned long factorial() {
@@ -88,7 +88,7 @@ public:
 
         T radius = collider.radius();
         T penetration = std::numeric_limits<T>::max();
-        T epislon = Utils::epsilon<T>();
+        T epislon = utils::epsilon<T>();
         Eigen::Vector<T, DIM> dir_norm = dir.normalized();
         T dist = dir.norm();
         if (dist > radius) {
@@ -155,7 +155,7 @@ protected:
     static bool testAxis(const Eigen::Vector<T, DIM> &axis, const BoxCollider &obb1, const BoxCollider &obb2,
                          T &penetration, Eigen::Vector<T, DIM> &contact_normal, CollisionResult<T, DIM> &result) {
         // std::cout << "test axis=" << axis << std::endl;
-        T epislon = Utils::epsilon<T>();
+        T epislon = utils::epsilon<T>();
         if (axis.isZero(epislon))
             return true; // Skip near-zero axis vectors
 
@@ -189,7 +189,7 @@ protected:
         }
         return true;
     }
-    void chasingFrame(const Utils::Frame<T, DIM> &from_frame, const Utils::Frame<T, DIM> &to_frame) override {
+    void chasingFrame(const utils::Frame<T, DIM> &from_frame, const utils::Frame<T, DIM> &to_frame) override {
         Eigen::Matrix<T, DIM + 1, DIM + 1> model =
             to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
         Eigen::Vector<T, DIM + 1> center_homo(Eigen::Vector<T, DIM + 1>::Ones());
@@ -210,13 +210,13 @@ protected:
         buildBounds();
     }
     // transform function
-    void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Utils::Frame<T, DIM> &ref_frame) override {
+    void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const utils::Frame<T, DIM> &ref_frame) override {
         Eigen::Vector<T, DIM> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
         Box<T, DIM>::_center += world_offset;
         buildBounds();
     }
     void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor,
-                             const Utils::Frame<T, DIM> &ref_frame) override {
+                             const utils::Frame<T, DIM> &ref_frame) override {
         Eigen::Vector<T, DIM> local_center =
             ref_frame.mapFromWorldToLocalPosition(Box<T, DIM>::_center).cwiseProduct(scale_factor);
 
@@ -225,7 +225,7 @@ protected:
         buildBounds();
     }
     void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation,
-                              const Utils::Frame<T, DIM> &ref_frame) override {
+                              const utils::Frame<T, DIM> &ref_frame) override {
         Eigen::Vector<T, DIM> local_center = rotation * ref_frame.mapFromWorldToLocalPosition(Box<T, DIM>::_center);
 
         Box<T, DIM>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
@@ -236,12 +236,12 @@ protected:
             Eigen::Vector<T, DIM> local_orient = rotation * ref_frame.mapFromWorldToLocalVector(Box<T, DIM>::orient(i));
             world_axis.col(i) = ref_frame.mapFromLocalToWorldVector(local_orient);
         }
-        Box<T, DIM>::_orient = Utils::GramSchmidtProcess<T, DIM>(world_axis);
+        Box<T, DIM>::_orient = utils::GramSchmidtProcess<T, DIM>(world_axis);
 
         buildBounds();
     }
     void homogeneousTransformInRefFrameImpl(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,
-                                            const Utils::Frame<T, DIM> &ref_frame) override {
+                                            const utils::Frame<T, DIM> &ref_frame) override {
         // no implement because maybe lead to no more capsule
     }
 };
@@ -261,7 +261,7 @@ template <typename T> using BoxCollider3 = BoxCollider<T, 3>;
 using BoxCollider3f = BoxCollider3<float>;
 using BoxCollider3d = BoxCollider3<double>;
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

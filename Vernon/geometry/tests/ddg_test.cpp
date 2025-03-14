@@ -2,7 +2,7 @@
 #include <gtest/gtest.h>
 #include <iostream>
 
-using namespace Vernon::Geometry;
+using namespace vernon::geometry;
 
 TEST(DDGTest, SimplicialComplex) {
     Simplex simplex(std::set<size_t>{0, 1, 2});

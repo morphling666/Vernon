@@ -1,7 +1,7 @@
 #include "basic_component.h"
 #include <QPainter>
 
-namespace Vernon {
+namespace vernon {
 
 VernonWidget::VernonWidget(QWidget *parent) : QWidget(parent) {
     mouse_press_handler = [&](QMouseEvent *event) { QWidget::mousePressEvent(event); };
@@ -351,4 +351,4 @@ void VernonLocker::paintEvent(QPaintEvent *event) {
     painter.drawText(text_rec, text());
 }
 
-} // namespace Vernon
+} // namespace vernon

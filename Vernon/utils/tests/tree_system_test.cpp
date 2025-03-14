@@ -3,9 +3,9 @@
 #include <queue>
 #include <string>
 
-using namespace Vernon;
+using namespace vernon;
 
-class TNode : public Utils::MultiwayTree<TNode> {
+class TNode : public utils::MultiwayTree<TNode> {
 public:
     TNode(int v = 0) : _v(v) {}
     TNode(const TNode &node) : _v(node._v) {}

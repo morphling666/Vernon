@@ -14,12 +14,12 @@
 #define ENABLE_VERTEX 0x00000010
 #define ENABLE_GEODESIC 0x00000020
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 class MeshRenderPass : public ObjectRenderPass {
 public:
-    MeshRenderPass(RenderContext *ctx, Geometry::PolygonMesh *mesh, int mode = ENABLE_FACE);
+    MeshRenderPass(RenderContext *ctx, geometry::PolygonMesh *mesh, int mode = ENABLE_FACE);
 
     void updateRenderInfo(int update_mode);
     void render() override;
@@ -55,7 +55,7 @@ protected:
     /// \brief find silhouette in mesh and write to silhouette buffer
     void findSilhouette(Scene *scene);
     void updateWholeMeshRenderInfo();
-    Geometry::PolygonMesh *mesh;
+    geometry::PolygonMesh *mesh;
     RenderContext *context;
     Shader vertex_hightlight_shader;
     Shader edge_hightlight_shader;
@@ -82,7 +82,7 @@ protected:
 
 class ScreenSpaceReflectionPass : public MeshRenderPass {
 public:
-    ScreenSpaceReflectionPass(RenderContext *ctx, Geometry::PolygonMesh *mesh, GBuffer gbuffer_,
+    ScreenSpaceReflectionPass(RenderContext *ctx, geometry::PolygonMesh *mesh, GBuffer gbuffer_,
                               int mode = ENABLE_FACE);
     void renderFace(Scene *scene) override;
 
@@ -92,6 +92,6 @@ protected:
     GBuffer gbuffer;
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 #endif

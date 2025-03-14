@@ -10,7 +10,7 @@
 
 #include "material_editor.h"
 
-using namespace Vernon;
+using namespace vernon;
 
 void DisplayRegion::mouseDoubleClickEvent(QMouseEvent *event) {
     owner->mouseDoubleClickEvent(event);
@@ -554,7 +554,7 @@ void EditorWidget::paintEvent(QPaintEvent *event) {
     }
 }
 
-int EditorWidget::allocateNodeID() { return Utils::firstMissingNonNegative(nodes_index); }
+int EditorWidget::allocateNodeID() { return utils::firstMissingNonNegative(nodes_index); }
 
 void EditorWidget::createNode(const QString &name, const QPoint &rel_pos) {
     int box_id = allocateNodeID();
@@ -678,13 +678,13 @@ void EditorWidget::updateConnection(Connector *src, Connector *dst) {
     std::cout << "update connection end" << std::endl;
 }
 
-std::shared_ptr<Render::Material> EditorWidget::compile(const std::string &mat_name) {
+std::shared_ptr<render::Material> EditorWidget::compile(const std::string &mat_name) {
     for (auto &node : nodes) {
         node.second->material_node->codeClear();
     }
     std::list<int> topo = material_graph.topologicalSort();
     std::string frag_shader;
-    std::shared_ptr<Render::Material> material = std::make_shared<Render::Material>();
+    std::shared_ptr<render::Material> material = std::make_shared<render::Material>();
     material->name() = mat_name;
     std::cout << "topological sort: ";
     for (auto &node_id : topo) {
@@ -756,7 +756,7 @@ std::shared_ptr<Render::Material> EditorWidget::compile(const std::string &mat_n
     // std::cout<<frag_shader<<std::endl;
     material->setShader(frag_shader);
     // MaterialFactory::registerMaterial(mat_name, material);
-    // Render::MaterialLibrary::instance().registerMaterial(mat_name, material);
+    // render::MaterialLibrary::instance().registerMaterial(mat_name, material);
     return material;
 }
 

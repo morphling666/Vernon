@@ -14,7 +14,7 @@
 class MainEditorViewer;
 class PrimitiveHierarchy;
 
-namespace Vernon {
+namespace vernon {
 
 class CoordinateComponentor;
 
@@ -104,7 +104,7 @@ public:
     void render();
     void resize(int w, int h);
     void switchEditMode(MainEditorState mode);
-    std::unordered_map<int, std::shared_ptr<Geometry::Object>> &getObjects() { return scene->getObjects(); }
+    std::unordered_map<int, std::shared_ptr<geometry::Object>> &getObjects() { return scene->getObjects(); }
     int checkObjectHit(const Eigen::Vector2f &screen_pos);
     std::pair<int, int> checkVertexHit(const Eigen::Vector2f &screen_pos);
     std::pair<int, uint64_t> checkEdgeHit(const Eigen::Vector2f &screen_pos);
@@ -117,7 +117,7 @@ public:
 
     void loadObject(const std::string &filename);
     void saveObject(const std::string &filename);
-    void createBasicObject(Geometry::BasicObjectType type);
+    void createBasicObject(geometry::BasicObjectType type);
     void setRenderMode(int mode);
     void setEditMode(MainEditorState state);
     void reconstructObject(const std::string &filename);
@@ -151,7 +151,7 @@ private:
     void editorConfigClear();
     void modelingModeConfig();
     void simulationModeConfig();
-    bool rayIntersection(const Geometry::Ray3f &ray);
+    bool rayIntersection(const geometry::Ray3f &ray);
     Eigen::Vector3f screenSpaceToGlobal(const Eigen::Vector3f &screen_pos);
     Eigen::Vector2f globalSpaceToScreen(const Eigen::Vector3f &position);
     bool tryToSelectObject(const Eigen::Vector2f &screen_pos, bool increment = false);
@@ -210,7 +210,7 @@ private:
     // MainEditorState cur_state;
     std::unique_ptr<Scene> scene;
     std::unique_ptr<CoordinateComponentor> coordinator;
-    std::unique_ptr<Geometry::PrimitiveGroup> tmp_primitive_group;
+    std::unique_ptr<geometry::PrimitiveGroup> tmp_primitive_group;
 
     std::unique_ptr<Stroke> active_stroke;
 
@@ -227,6 +227,6 @@ private:
     std::vector<std::pair<int, int>> multcut_path_vertex_info;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

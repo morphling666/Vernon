@@ -8,8 +8,8 @@
 using namespace std;
 using namespace Eigen;
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 DelaunayVoronoi2D::DelaunayVoronoi2D() {}
 DelaunayVoronoi2D::DelaunayVoronoi2D(std::vector<Vector3f> &points) { generateDefault(points); }
@@ -95,7 +95,7 @@ VoroTriangle *DelaunayVoronoi2D::generateDelaunay(int left, int right, std::vect
 
 VoroTriangle *DelaunayVoronoi2D::mergeDelaunay(VoroTriangle *left, VoroTriangle *right) { return nullptr; }
 
-void Voronoi::drawPoints(const Render::FrameBuffer &framebuffer, Render::Shader &shader) {
+void Voronoi::drawPoints(const render::FrameBuffer &framebuffer, render::Shader &shader) {
     size_t n = points_map.size();
     GLfloat *point = new GLfloat[3 * n];
     int i = 0;
@@ -124,7 +124,7 @@ void Voronoi::drawPoints(const Render::FrameBuffer &framebuffer, Render::Shader 
     delete[] point;
 }
 
-void Voronoi::draw(const Render::FrameBuffer &framebuffer, Render::Shader &shader) {
+void Voronoi::draw(const render::FrameBuffer &framebuffer, render::Shader &shader) {
     int width = framebuffer.width();
     int height = framebuffer.height();
     DelaunayMesh->scalePoints(width, height);
@@ -139,7 +139,7 @@ void Voronoi::setDisplay(bool is_displayed, int mode) {
     display_mode = is_displayed ? (display_mode | mode) : (~mode & display_mode);
 }
 
-void Voronoi::drawBeachLine(const Render::FrameBuffer &framebuffer, Render::Shader &shader) {
+void Voronoi::drawBeachLine(const render::FrameBuffer &framebuffer, render::Shader &shader) {
     size_t n = node_list.size();
     int width = framebuffer.width();
     int height = framebuffer.height();
@@ -588,7 +588,7 @@ void Voronoi::applyConstrainEdges(std::unordered_set<UndirectedEdge, UndirectedE
                 Vector3f v0 = DelaunayMesh->getVertices()[faces_index[i][0]]->position;
                 Vector3f v1 = DelaunayMesh->getVertices()[faces_index[i][j]]->position;
                 Vector3f v2 = DelaunayMesh->getVertices()[faces_index[i][j + 1]]->position;
-                if (Utils::lineSegmentIntersectWithTriangle2D(v0.head<2>(), v1.head<2>(), v2.head<2>(), v_u.head<2>(),
+                if (utils::lineSegmentIntersectWithTriangle2D(v0.head<2>(), v1.head<2>(), v2.head<2>(), v_u.head<2>(),
                                                               v_v.head<2>())) {
                     need_deleted_faces.insert(i);
                     break;
@@ -611,7 +611,7 @@ void Voronoi::applyConstrainEdges(std::unordered_set<UndirectedEdge, UndirectedE
     DelaunayMesh->meshFinalized();
 }
 
-void Voronoi::genRandomPoint(const Render::FrameBuffer &framebuffer, size_t number) {
+void Voronoi::genRandomPoint(const render::FrameBuffer &framebuffer, size_t number) {
     points_map.clear();
     int screenWidth = framebuffer.width();
     int screenHeight = framebuffer.height();
@@ -628,5 +628,5 @@ void Voronoi::genRandomPoint(const Render::FrameBuffer &framebuffer, size_t numb
     }
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

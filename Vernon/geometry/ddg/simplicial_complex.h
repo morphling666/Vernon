@@ -8,8 +8,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 using SimplexDegree = int;
 using SimplexIndex = size_t;
@@ -367,5 +367,5 @@ public:
 protected:
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

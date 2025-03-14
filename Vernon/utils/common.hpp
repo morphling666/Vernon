@@ -12,7 +12,7 @@
 
 using namespace std::chrono_literals;
 
-namespace Vernon {
+namespace vernon {
 
 using Duration = std::chrono::duration<double>;
 using TimePoint = std::chrono::time_point<std::chrono::high_resolution_clock>;
@@ -116,7 +116,7 @@ std::vector<ConstView<IteratableT>> split(const IteratableT &split_target, const
     return split_list;
 }
 
-namespace Utils {
+namespace utils {
 
 inline void format(std::ostream &os, const std::string &fmt) { os << fmt; }
 
@@ -159,15 +159,15 @@ template <typename... Args> void panic(const std::string &msg, Args &&...args) {
     std::abort();
 }
 
-} // namespace Utils
+} // namespace utils
 
-#define VERNON_PANIC(message, ...) Vernon::Utils::panic(message, __FILE__, __LINE__, __func__, ##__VA_ARGS__);
+#define VERNON_PANIC(message, ...) vernon::utils::panic(message, __FILE__, __LINE__, __func__, ##__VA_ARGS__);
 
 #define VERNON_EXPECT(cond, message, ...)                                                                              \
     do {                                                                                                               \
         if (!(cond)) {                                                                                                 \
             std::cerr << "Check failed: " << #cond << "\n";                                                            \
-            Vernon::Utils::panic(message, __FILE__, __LINE__, __func__, ##__VA_ARGS__);                                \
+            vernon::utils::panic(message, __FILE__, __LINE__, __func__, ##__VA_ARGS__);                                \
         }                                                                                                              \
     } while (0)
 
@@ -260,6 +260,6 @@ protected:
     std::variant<Ok<T>, Err<E>> result;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

@@ -4,8 +4,8 @@
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/opencv.hpp>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 Tensor::Tensor(const Eigen::VectorX<size_t> &size, size_t elem_bytes) : _elem_bytes(elem_bytes) {
     _total_bytes = elem_bytes;
@@ -118,5 +118,5 @@ void Image::writeImage(const std::string &path) const {
     cv::imwrite(path, img);
 }
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon

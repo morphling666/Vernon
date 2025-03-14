@@ -4,7 +4,7 @@
 
 #include "common.h"
 
-namespace Vernon {
+namespace vernon {
 
 // void glGenBuffers(GLsizei n, GLuint *buffers);
 
@@ -125,5 +125,5 @@ namespace Vernon {
 
 // void glDeleteShader(GLuint shader);
 
-} // namespace Vernon
+} // namespace vernon
 #endif

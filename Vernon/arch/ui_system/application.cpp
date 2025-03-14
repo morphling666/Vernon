@@ -18,7 +18,7 @@
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
 
-namespace Vernon {
+namespace vernon {
 
 Application::Application(const std::string name, int width, int height)
     : max_alloc_handle(0), mouse_cursor(40, 40), reload(true), _dpi(1, 1) {
@@ -209,4 +209,4 @@ void Application::destroy() {
     destroy(main_window->handle());
 }
 
-} // namespace Vernon
+} // namespace vernon

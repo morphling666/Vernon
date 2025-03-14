@@ -7,8 +7,8 @@
 #include <unordered_map>
 #include <vector>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 using MeshId = int;
 
@@ -277,7 +277,7 @@ private:
     SurfaceMeshManager default_manager;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

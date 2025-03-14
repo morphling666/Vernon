@@ -3,7 +3,7 @@
 #include "imgui.h"
 #include "logger/logger.h"
 
-namespace Vernon {
+namespace vernon {
 
 Button::Button() : UIElement(), _label("") {}
 
@@ -53,4 +53,4 @@ void Button::begin() {
     emit<PaintEvent>(PaintEvent{this});
 }
 
-} // namespace Vernon
+} // namespace vernon

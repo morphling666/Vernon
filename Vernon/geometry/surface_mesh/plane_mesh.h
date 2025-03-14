@@ -4,8 +4,8 @@
 #include "geometry/common/plane.hpp"
 #include "surface_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 class PlaneMesh : public SurfaceMesh {
 public:
     PlaneMesh(float m = 1.0f, float n = 1.0f, int m_level = 1, int n_level = 1);
@@ -18,7 +18,7 @@ protected:
     int _m_level;
     int _n_level;
 };
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

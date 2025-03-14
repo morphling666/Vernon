@@ -27,8 +27,8 @@
 #define TEX_COORD_UPDATE 4
 #define AMBIENT_UPDATE 8
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 enum SubdivisionType { LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION };
 
@@ -103,8 +103,8 @@ public:
     void faceTriangulation(int idx);
 
     void paintColor(const Eigen::Vector3f &rgb);
-    void applyMaterial(const std::shared_ptr<Render::Material> &material);
-    void applyMaterial(const std::shared_ptr<Render::Material> &material, const std::string &mesh_group_name);
+    void applyMaterial(const std::shared_ptr<render::Material> &material);
+    void applyMaterial(const std::shared_ptr<render::Material> &material, const std::string &mesh_group_name);
     void resetMaterial();
 
     void setTexCoord(int vert_id, Eigen::Vector2f &coord) { vertex_map[vert_id]->tex = coord; }
@@ -227,10 +227,10 @@ public:
 
 protected:
     // transform model
-    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) override;
-    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) override;
-    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) override;
-    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame3f &ref_frame) override;
+    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) override;
+    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const utils::Frame3f &ref_frame) override;
+    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const utils::Frame3f &ref_frame) override;
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const utils::Frame3f &ref_frame) override;
     /// \brief find all boundries in mesh and write to boundries
     void findBoundries();
 
@@ -251,14 +251,14 @@ protected:
 
     UVInfo uv_map;
 
-    Utils::BVHTree bvh;
+    utils::BVHTree bvh;
 
     float _transparency;
     int max_vert_idx = 0;
     int max_face_idx = 0;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif // POLYGON_MESH_H

@@ -4,8 +4,8 @@
 #include "geometry/common/box.hpp"
 #include "surface_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 enum class DataType { U8, U16, U32, U64, I8, I16, I32, I64, F32, F64 };
 
@@ -20,7 +20,7 @@ private:
     std::array<Eigen::Vector3f, 8> box_vertex;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

@@ -26,8 +26,10 @@
 #include "math/sparse_and_dense_matrix.h"
 #include "math/symbolic/expression.h"
 
-using Expression = Vernon::Symbolic::Expression;
-using Symbol = Vernon::Symbolic::Symbol;
+namespace vernon {
+
+using symbolic::Expression;
+using symbolic::Symbol;
 
 class Constraint : public EvaluatorBase {
 public:
@@ -270,5 +272,7 @@ private:
     // void DoEval(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
     //            VectorX<symbolic::Expression>* y) const override;
 };
+
+} // namespace vernon
 
 #endif // VERNON_CONTRAINT_H

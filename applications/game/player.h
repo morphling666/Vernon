@@ -17,7 +17,7 @@ public:
     void pickHero(HeroType type);
     bool pickSill(SkillType skill_type);
     int getSkillLevel(SkillType skill_type);
-    void tick(const Utils::Tick &t);
+    void tick(const utils::Tick &t);
 
 protected:
     int card_slot;

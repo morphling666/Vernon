@@ -4,8 +4,8 @@
 #include <any>
 #include <unordered_map>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 class DynmaicResource {
 public:
@@ -50,7 +50,7 @@ protected:
     std::unordered_map<uint32_t, int> resource_refcount;
 };
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 
 #endif

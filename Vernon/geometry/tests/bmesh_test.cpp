@@ -1,7 +1,7 @@
 #include "geometry/surface_mesh/bmesh.h"
 #include <gtest/gtest.h>
 
-using namespace Vernon::Geometry;
+using namespace vernon::geometry;
 
 ///     1   6
 ///    /|  /|

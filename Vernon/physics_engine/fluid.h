@@ -5,8 +5,8 @@
 #include "physics_material.h"
 #include "scene/object.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 
 enum FluidSolver { SHALLOW_WAVE, SPH };
 
@@ -35,7 +35,7 @@ protected:
     size_t N;
 };
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon
 
 #endif

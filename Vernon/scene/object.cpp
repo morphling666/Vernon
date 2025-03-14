@@ -1,20 +1,20 @@
 #include "object.h"
 #include "logger/logger.h"
 
-namespace Vernon {
+namespace vernon {
 
-void Object::rayIntersection(const Geometry::Ray3f &ray, Geometry::RayIntersectionf &intersection) const {
+void Object::rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const {
     _geometries.rayIntersection(ray, intersection);
 }
 
-void Object::regionSelection(Geometry::Frustum3f &region, Geometry::ShapeRelationResult &relation,
-                             std::function<bool(Geometry::ShapeRelation)> filter) const {
+void Object::regionSelection(geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+                             std::function<bool(geometry::ShapeRelation)> filter) const {
     _geometries.regionSelection(region, relation, filter);
 }
 
 void Object::update() {
     _center.setZero();
-    Geometry::Bounds3f bounds;
+    geometry::Bounds3f bounds;
     _geometries.visit([&bounds, this](auto &&geo) {
         bounds.Union(geo->bound());
         _center += geo->center();
@@ -60,8 +60,8 @@ void ObjectGroup::unpack() {
     emit(UpdateEvent{});
 }
 
-std::vector<const Geometry::Colliders3f *> ObjectGroup::colliders() const {
-    std::vector<const Geometry::Colliders3f *> clds;
+std::vector<const geometry::Colliders3f *> ObjectGroup::colliders() const {
+    std::vector<const geometry::Colliders3f *> clds;
     for (auto &obj : _objects) {
         if (obj->colliders().size())
             clds.emplace_back(&obj->colliders());
@@ -71,11 +71,11 @@ std::vector<const Geometry::Colliders3f *> ObjectGroup::colliders() const {
 
 void ObjectGroup::buildBounds() {
     // recalculate bounds
-    Geometry::Bounds3f bounds;
+    geometry::Bounds3f bounds;
     for (auto &obj : _objects) {
         bounds.Union(obj->bound());
     }
     _bounds = std::move(bounds);
 }
 
-} // namespace Vernon
+} // namespace vernon

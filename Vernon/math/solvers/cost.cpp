@@ -12,6 +12,8 @@ using Eigen::VectorXd;
 using std::make_shared;
 using std::shared_ptr;
 
+namespace vernon {
+
 LinearCost::~LinearCost() = default;
 
 void LinearCost::UpdateCoefficients(const Eigen::Ref<const Eigen::VectorXd> &new_a, double new_b) {
@@ -134,6 +136,8 @@ bool QuadraticCost::CheckHessianPsd() {
     ldlt_solver.compute(Q_);
     return ldlt_solver.isPositive();
 }
+
+} // namespace vernon
 
 // void L1NormCost::DoEval(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
 //                        VectorX<symbolic::Expression>* y) const {

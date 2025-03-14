@@ -9,8 +9,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 class EventBundle {
 public:
@@ -68,5 +68,5 @@ protected:
     std::queue<std::function<void()>> action_queue;
 };
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon

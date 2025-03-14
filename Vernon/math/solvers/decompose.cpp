@@ -13,6 +13,8 @@ using std::ostringstream;
 using std::runtime_error;
 using std::string;
 
+namespace vernon {
+
 std::pair<VectorX<Symbol>, std::unordered_map<size_t, int>> ExtractVariablesFromExpression(const Expression &e) {
     int var_count = 0;
     const std::vector<Symbol> var_set = e.free_symbols();
@@ -110,3 +112,5 @@ int DecomposeAffineExpression(const Expression &e, const std::unordered_map<Symb
 
     return num_variable;
 }
+
+} // namespace vernon

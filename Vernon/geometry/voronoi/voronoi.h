@@ -10,9 +10,9 @@
 #include <queue>
 #include <vector>
 
-namespace Vernon {
+namespace vernon {
 
-namespace Geometry {
+namespace geometry {
 
 #define DELAUNAY 1
 #define VORONOI 2
@@ -90,7 +90,7 @@ public:
         display_mode = 0;
     }
     void randomMovePoints();
-    void genRandomPoint(const Render::FrameBuffer &framebuffer, size_t number);
+    void genRandomPoint(const render::FrameBuffer &framebuffer, size_t number);
     void genDelaunay(std::unordered_map<int, Eigen::Vector3f> &points);
     void genDVPair();
     void genDVPair(std::vector<Eigen::Vector3f> &points);
@@ -100,10 +100,10 @@ public:
     std::shared_ptr<PolygonMesh> &getVoronoi() { return VoronoiMesh; }
     void improveMesh();
     void generate(float guideline);
-    void drawPoints(const Render::FrameBuffer &framebuffer, Render::Shader &shader);
+    void drawPoints(const render::FrameBuffer &framebuffer, render::Shader &shader);
     void setDisplay(bool is_displayed, int mode);
-    void draw(const Render::FrameBuffer &framebuffer, Render::Shader &shader);
-    void drawBeachLine(const Render::FrameBuffer &framebuffer, Render::Shader &shader);
+    void draw(const render::FrameBuffer &framebuffer, render::Shader &shader);
+    void drawBeachLine(const render::FrameBuffer &framebuffer, render::Shader &shader);
     // void getPoints(GLFWwindow *window, int button, int action, int mods);
     // void getBeachLine(GLFWwindow *window, double x, double y);
     ~Voronoi() {}
@@ -128,7 +128,7 @@ private:
     int display_mode;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

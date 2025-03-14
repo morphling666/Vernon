@@ -16,6 +16,8 @@
 #include "trajectory.h"
 #include <Eigen/Core>
 
+namespace vernon {
+
 /// Abstract class that implements the basic logic of maintaining consequent
 /// segments of time (delimited by `breaks`) to implement a trajectory that
 /// is represented by simpler logic in each segment or "piece".
@@ -69,5 +71,7 @@ private:
 
     std::vector<T> breaks_;
 };
+
+} // namespace vernon
 
 #endif // VERNON_PIECEWISE_TRAJECTORY_H

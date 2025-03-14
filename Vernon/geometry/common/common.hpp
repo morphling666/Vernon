@@ -4,8 +4,8 @@
 
 #include "utils/utils.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 /// \brief simplex, simplex-0 is point, simplex-1 is linesegemnt, simplex-2 is triangle,...
 template <typename T, int DEGREE, int DIM> class Simplex {
@@ -251,7 +251,7 @@ public:
 /// \param normal: normal should be normalized
 /// \return tagent and bitagent
 template <typename T> std::pair<Eigen::Vector3<T>, Eigen::Vector3<T>> getTBFromN(const Eigen::Vector3<T> &normal) {
-    T sign_z = Utils::sign(normal.z());
+    T sign_z = utils::sign(normal.z());
     if (std::abs(normal.z()) < 1e-8) {
         sign_z = 1.0;
     }
@@ -305,7 +305,7 @@ std::array<Eigen::Vector<T, DIM>, DIM - 1> getOrthogonalVectors(const Eigen::Vec
     return orthogonal_vectors;
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

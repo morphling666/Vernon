@@ -3,8 +3,8 @@
 #include "logger/logger.h"
 #include "scene/assets.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 CascadedShadowMapPass::CascadedShadowMapPass(RenderContext *ctx, const std::shared_ptr<SurfaceMeshPass> &pass,
                                              const std::shared_ptr<DirectionalLight> &light, int width, int height,
@@ -49,7 +49,7 @@ CascadedShadowMapPass::CascadedShadowMapPass(RenderContext *ctx, const std::shar
 }
 
 const Texture2D &CascadedShadowMapPass::getShadowTexture(int slice_id) const {
-    // Utils::println("shadow map id={}", shadow_texture[slice_id].textureId());
+    // utils::println("shadow map id={}", shadow_texture[slice_id].textureId());
     return shadow_texture[slice_id];
 }
 
@@ -61,7 +61,7 @@ void CascadedShadowMapPass::updateLightVP() {
     float dist = camera->zFar() - camera->zNear();
     float avg_dist = dist / cascaded_slice;
     cascaded_z_far[cascaded_slice - 1] = camera->zFar();
-    Geometry::AxisAlignedBound3f aabb = scene->getBoundBox();
+    geometry::AxisAlignedBound3f aabb = scene->getBoundBox();
     for (int i = 0; i < cascaded_slice; ++i) {
         cascaded_z_far[i] = camera->zNear() + avg_dist * (i + 1);
         ViewField field = camera->getViewFieldBetweenZ(cascaded_z_far[i] - avg_dist, cascaded_z_far[i]);
@@ -69,7 +69,7 @@ void CascadedShadowMapPass::updateLightVP() {
         // light_VP[i] = sun_light->calcLightVPMatrix(aabb, scene->width(), scene->height());
         light_VP[i] = sun_light->calcLightVPMatrix(aabb, resolution_width, resolution_height);
     }
-    // Utils::println("lightVP={}", light_VP[0]);
+    // utils::println("lightVP={}", light_VP[0]);
     mesh_pass->setShadowMap(shadow_texture);
     mesh_pass->setLightVP(light_VP);
 }
@@ -124,12 +124,12 @@ ShadowMapPass::ShadowMapPass(RenderContext *ctx, DirectionalLight *light, MeshMa
     shadow_texture[0] = _framebuffer.texture(GL_DEPTH_ATTACHMENT);
 
     // expose outports
-    addPort(Utils::Port("light mvp", &light_VP, this), outputs());
-    addPort(Utils::Port("shadow map", &shadow_texture, this), outputs());
+    addPort(utils::Port("light mvp", &light_VP, this), outputs());
+    addPort(utils::Port("shadow map", &shadow_texture, this), outputs());
 }
 
 const Texture2D &ShadowMapPass::getShadowTexture(int slice_id) const {
-    // Utils::println("shadow map id={}", shadow_texture[slice_id].textureId());
+    // utils::println("shadow map id={}", shadow_texture[slice_id].textureId());
     return shadow_texture[slice_id];
 }
 
@@ -141,7 +141,7 @@ void ShadowMapPass::updateLightVP() {
     float dist = camera->zFar() - camera->zNear();
     float avg_dist = dist / cascaded_slice;
     cascaded_z_far[cascaded_slice - 1] = camera->zFar();
-    Geometry::AxisAlignedBound3f aabb = scene->getBoundBox();
+    geometry::AxisAlignedBound3f aabb = scene->getBoundBox();
     for (int i = 0; i < cascaded_slice; ++i) {
         cascaded_z_far[i] = camera->zNear() + avg_dist * (i + 1);
         ViewField field = camera->getViewFieldBetweenZ(cascaded_z_far[i] - avg_dist, cascaded_z_far[i]);
@@ -196,5 +196,5 @@ void ShadowMapPass::render() {
     }
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

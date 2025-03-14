@@ -14,7 +14,7 @@
 
 #include "autodiff.h"
 
-// using AutoDiffScalarXd = Eigen::AutoDiffScalar<Eigen::VectorXd>;
+namespace vernon {
 
 /** Extracts the `derivatives()` portion from a matrix of AutoDiffScalar
 entries. (Each entry contains a value and derivatives.)
@@ -182,5 +182,7 @@ ExtractValue(const Eigen::MatrixBase<Derived> &auto_diff_matrix) {
     }
     return value;
 }
+
+} // namespace vernon
 
 #endif // VERNON_AUTODIFF_GRADIENT_H

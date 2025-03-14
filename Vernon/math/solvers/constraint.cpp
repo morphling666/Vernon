@@ -9,6 +9,8 @@
 #include <stdexcept>
 #include <unordered_map>
 
+namespace vernon {
+
 LinearConstraint::LinearConstraint(const Eigen::Ref<const Eigen::MatrixXd> &A,
                                    const Eigen::Ref<const Eigen::VectorXd> &lb,
                                    const Eigen::Ref<const Eigen::VectorXd> &ub)
@@ -132,3 +134,5 @@ void BoundingBoxConstraint::DoEval(const Eigen::Ref<const Eigen::VectorXd> &x, E
 void BoundingBoxConstraint::DoEval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const {
     DoEvalGeneric(x, y);
 }
+
+} // namespace vernon

@@ -1,7 +1,7 @@
 #include "box_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 BoxMesh::BoxMesh(Eigen::Vector3f width_height_depth, Eigen::Vector3f center, Eigen::Matrix3f orient)
     : SurfaceMesh(), _box(std::move(width_height_depth), std::move(center), std::move(orient)) {
@@ -48,5 +48,5 @@ void BoxMesh::buildMesh() {
     inferNormalFromPosition(true);
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

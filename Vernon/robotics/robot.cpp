@@ -1,16 +1,15 @@
-#include "controller/controller.h"
 #include "logger/logger.h"
 // #include "physics_engine/kinematics/joint.h"
 #include "robot.h"
 
-namespace Vernon {
-namespace Robotics {
+namespace vernon {
+namespace robotics {
 
 Robot::Robot(std::string name) : ObjectGroup(std::move(name)) {}
 
-void Robot::addLink(const std::shared_ptr<PhysicsEngine::Kinematics::Link> &link) { _skeleton.addLink(link); }
+void Robot::addLink(const std::shared_ptr<physics::kinematics::Link> &link) { _skeleton.addLink(link); }
 
-void Robot::addJoint(const std::shared_ptr<PhysicsEngine::Kinematics::Joint> &joint) { _skeleton.addJoint(joint); }
+void Robot::addJoint(const std::shared_ptr<physics::kinematics::Joint> &joint) { _skeleton.addJoint(joint); }
 
 void Robot::build() {
     _skeleton.finalize();
@@ -27,8 +26,8 @@ void Robot::build() {
     // set robot as base joint's(fixed/floating joint) parent
     _skeleton.getJoint(1)->setTransformParent(this);
 
-    Utils::println("robot={}, DoF={}", name(), degreeOfFreedom());
-    physics_material = std::make_unique<PhysicsEngine::MultiBody>(&_skeleton);
+    utils::println("robot={}, DoF={}", name(), degreeOfFreedom());
+    physics_material = std::make_unique<physics::MultiBody>(&_skeleton);
 
     Eigen::VectorXd gv(_skeleton.degreeOfFreedom());
     gv.setZero();
@@ -39,16 +38,12 @@ void Robot::build() {
 
 int Robot::configLength() const { return _skeleton.configLength(); }
 
-PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *Robot::build_skeleton() {
-    return new PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>(&_skeleton);
-}
-
 void Robot::setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv) {
     int dof = _skeleton.degreeOfFreedom();
-    if (auto multibody = dynamic_cast<PhysicsEngine::MultiBody *>(physicsMaterial())) {
+    if (auto multibody = dynamic_cast<physics::MultiBody *>(physicsMaterial())) {
         multibody->updateConfiguration(gv, configuration);
     }
 }
 
-} // namespace Robotics
-} // namespace Vernon
+} // namespace robotics
+} // namespace vernon

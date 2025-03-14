@@ -1,3 +1,3 @@
 #include "tetrahedral_mesh.h"
 
-namespace Vernon {} // namespace Vernon
+namespace vernon {} // namespace vernon

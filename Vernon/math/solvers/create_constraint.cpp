@@ -20,10 +20,12 @@ using std::shared_ptr;
 using std::unordered_map;
 using std::vector;
 
+namespace vernon {
+
 const double kInf = numeric_limits<double>::infinity();
 
 /** Todo incomplete parser mechanism */
-Binding<Constraint> ParseConstraint(const Eigen::Ref<const VectorX<Vernon::Symbolic::Expression>> &v,
+Binding<Constraint> ParseConstraint(const Eigen::Ref<const VectorX<symbolic::Expression>> &v,
                                     const Eigen::Ref<const Eigen::VectorXd> &lb,
                                     const Eigen::Ref<const Eigen::VectorXd> &ub) {
     assert(v.rows() == lb.rows() && v.rows() == ub.rows());
@@ -48,7 +50,7 @@ Binding<Constraint> ParseConstraint(const Eigen::Ref<const VectorX<Vernon::Symbo
     // Setup map_var_to_index and vars.
     // such that map_var_to_index[vars(i)] = i
     VectorXDecisionVariable vars;
-    unordered_map<Vernon::Symbolic::Symbol::Id, int> map_var_to_index;
+    unordered_map<symbolic::Symbol::Id, int> map_var_to_index;
     std::tie(vars, map_var_to_index) = ExtractVariablesFromExpression(v);
 
     // Construct A, new_lb, new_ub. map_var_to_index is used here.
@@ -112,11 +114,11 @@ Binding<Constraint> ParseConstraint(const Eigen::Ref<const VectorX<Vernon::Symbo
 }
 
 Binding<LinearEqualityConstraint>
-DoParseLinearEqualityConstraint(const Eigen::Ref<const VectorX<Vernon::Symbolic::Expression>> &v,
+DoParseLinearEqualityConstraint(const Eigen::Ref<const VectorX<symbolic::Expression>> &v,
                                 const Eigen::Ref<const Eigen::VectorXd> &b) {
     assert(v.rows() == b.rows());
-    VectorX<Vernon::Symbolic::Symbol> vars;
-    unordered_map<Vernon::Symbolic::Symbol::Id, int> map_var_to_index;
+    VectorX<symbolic::Symbol> vars;
+    unordered_map<symbolic::Symbol::Id, int> map_var_to_index;
     std::tie(vars, map_var_to_index) = ExtractVariablesFromExpression(v);
     Eigen::MatrixXd A = Eigen::MatrixXd::Zero(v.rows(), vars.rows());
     Eigen::VectorXd beq = Eigen::VectorXd::Zero(v.rows());
@@ -154,3 +156,5 @@ DoParseLinearEqualityConstraint(const Eigen::Ref<const VectorX<Vernon::Symbolic:
 //                                 upper_bound - constant_term, hessian_type),
 //                         vars_vec);
 //}
+
+} // namespace vernon

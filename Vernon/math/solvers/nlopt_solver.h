@@ -13,6 +13,8 @@
 #include "robotics/planning/mathematical_program_result.h"
 #include <Eigen/Eigen>
 
+namespace vernon {
+
 struct NloptSolverDetails {
     /// The return status of NLopt solver. Please refer to
     /// https://nlopt.readthedocs.io/en/latest/NLopt_Reference/#return-values.
@@ -38,5 +40,7 @@ private:
     void DoSolve(const MathematicalProgram &, const Eigen::VectorXd &, const SolverOptions *,
                  MathematicalProgramResult *) const;
 };
+
+} // namespace vernon
 
 #endif // VERNON_NLOPT_SOLVER_H

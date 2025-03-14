@@ -11,14 +11,14 @@
 #include <unordered_map>
 #include <vector>
 
-namespace Vernon {
+namespace vernon {
 
-namespace PhysicsEngine {
-namespace Kinematics {
+namespace physics {
+namespace kinematics {
 class Skeleton;
 }
-} // namespace PhysicsEngine
-namespace Robotics {
+} // namespace physics
+namespace robotics {
 
 class Robot;
 
@@ -164,7 +164,7 @@ protected:
     std::unordered_map<std::string, URDFTransmission> transmissions;
 };
 
-} // namespace Robotics
-} // namespace Vernon
+} // namespace robotics
+} // namespace vernon
 
 #endif

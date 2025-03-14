@@ -1,12 +1,12 @@
 #include "mesh_manager.h"
 #include "surface_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 std::string IndexTriangle::triangleKey() const {
     std::string key;
-    for (auto val : Utils::canonPermutation({a, b, c})) {
+    for (auto val : utils::canonPermutation({a, b, c})) {
         key += std::to_string(val) + "_";
     }
     return key;
@@ -430,10 +430,11 @@ void SurfaceMeshProxy::clear() {
 }
 
 void SurfaceMeshProxy::destroy() {
+    std::cout << "mesh dtor:" << _mesh->name() << std::endl;
     for (auto &manager : _managers) {
         manager->removeMesh(_mesh);
     }
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

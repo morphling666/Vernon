@@ -3,7 +3,7 @@
 
 #include <gtest/gtest.h>
 #include <iostream>
-using namespace Vernon;
+using namespace vernon;
 
 TEST(ImageTest, PixelSetRead) {
     size_t width = 100;
@@ -11,7 +11,7 @@ TEST(ImageTest, PixelSetRead) {
     Eigen::VectorX<size_t> size(2);
     size(0) = width;
     size(1) = height;
-    Utils::Image image(size, 4, Utils::ImageDataType::F32);
+    utils::Image image(size, 4, utils::ImageDataType::F32);
     for (size_t i = 0; i < width; ++i) {
         for (size_t j = 0; j < height; ++j) {
             Eigen::VectorXf p(4);
@@ -23,7 +23,7 @@ TEST(ImageTest, PixelSetRead) {
             index(0) = i;
             index(1) = j;
             image.setPixel(index, p);
-            // Utils::println("pixel={}", image.pixel(index));
+            // utils::println("pixel={}", image.pixel(index));
         }
     }
     std::list<int> list;
@@ -33,7 +33,7 @@ TEST(ImageTest, PixelSetRead) {
         pos_map[i] = pos;
     }
     for (auto it = pos_map.begin(); it != pos_map.end(); ++it) {
-        Utils::println("val={}", it->first);
-        Utils::println("iter val={}", *it->second);
+        utils::println("val={}", it->first);
+        utils::println("iter val={}", *it->second);
     }
 }

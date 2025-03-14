@@ -12,7 +12,9 @@
 
 #include "math/symbolic/expression.h"
 
-using DecisionVariable = Vernon::Symbolic::Symbol;
+namespace vernon {
+
+using DecisionVariable = symbolic::Symbol;
 
 template <int rows, int cols> using MatrixDecisionVariable = Eigen::Matrix<DecisionVariable, rows, cols>;
 template <int rows> using VectorDecisionVariable = MatrixDecisionVariable<rows, 1>;
@@ -26,5 +28,7 @@ using VariableRefList = std::list<Eigen::Ref<const VectorXDecisionVariable>>;
  * decision variables, returns this concatenated vector.
  */
 [[nodiscard]] VectorXDecisionVariable ConcatenateVariableRefList(const VariableRefList &var_list);
+
+} // namespace vernon
 
 #endif // VERNON_DECISION_VARIABLE_H

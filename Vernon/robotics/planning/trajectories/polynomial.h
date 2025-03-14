@@ -27,6 +27,8 @@
 #include "math/symbolic/expression.h"
 #include "utils/common.hpp"
 
+namespace vernon {
+
 /** A scalar multi-variate polynomial, modeled after the msspoly in spotless.
  *
  * Polynomial represents a list of additive Monomials, each one of which is a
@@ -527,9 +529,11 @@ typename Polynomial<T>::VarType Polynomial<T>::VariableNameToId(std::string name
     return static_cast<VarType>(2) * (name_part + kMaxNamePart * (m - 1));
 }
 
-typedef Polynomial<double> Polynomiald;
+using Polynomiald = Polynomial<double>;
 
 /// A column vector of polynomials; used in several optimization classes.
-typedef Eigen::Matrix<Polynomiald, Eigen::Dynamic, 1> VectorXPoly;
+using VectorXPoly = Eigen::Matrix<Polynomiald, Eigen::Dynamic, 1>;
+
+} // namespace vernon
 
 #endif // VERNON_POLYNOMIAL_H
