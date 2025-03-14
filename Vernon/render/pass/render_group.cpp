@@ -89,10 +89,8 @@ void MaterialRenderGroup::addGroup(Geometry::SurfaceMesh *mesh, const std::strin
 }
 
 void MaterialRenderGroup::removeGroup(Geometry::SurfaceMesh *mesh, const std::string &group_name) {
-    std::cout << "remove group" << std::endl;
     if (buffer_id_map[mesh].count(group_name)) {
         int buffer_id = buffer_id_map[mesh][group_name];
-        std::cout << "buffer id=" << buffer_id << std::endl;
         auto &group = mesh->materialGroup()[group_name];
         auto remove_buffer = [&](RenderCommandEmitter &emitter) {
             std::unordered_map<VertexId, VertexAttr> attrs;
@@ -103,16 +101,13 @@ void MaterialRenderGroup::removeGroup(Geometry::SurfaceMesh *mesh, const std::st
         };
         // if it isn't in dynamic group, it must in static group
         if (!dynamic_render_emmiter.count(buffer_id)) {
-            std::cout << "remove=" << buffer_id << std::endl;
             remove_buffer(static_render_emmiter);
-            std::cout << "remove end:" << buffer_id << std::endl;
         } else {
             remove_buffer(dynamic_render_emmiter[buffer_id]);
             dynamic_render_emmiter.erase(buffer_id);
         }
         buffer_id_map[mesh].erase(group_name);
         buffer_id_manager.deallocateID(buffer_id);
-        std::cout << "remove group end" << std::endl;
     }
 }
 

@@ -3,40 +3,44 @@
 #include <gtest/gtest.h>
 #include <iostream>
 
-struct A {
-    A() { a = 1; }
-    virtual void serialize(Vernon::BinarySerializer &s) { s << a; }
+using namespace Vernon;
+
+class BaseA {
+public:
+    virtual void serialize(BinarySerializer &s) { s << a; }
     virtual void serialize(nlohmann::json &val) { Vernon::serialize(val, "a", a); }
     virtual void deserialize(Vernon::BinaryDeserializer &s) { s >> a; }
     virtual void deserialize(nlohmann::json &val) { Vernon::deserialize(val, "a", a); }
     virtual void print() { std::cout << "a = " << a << std::endl; }
-    int a;
+
+protected:
+    int a{1};
 };
 
-struct B : public A {
-    B() : A() { b = 66; }
+struct DeriveB : public BaseA {
     void serialize(Vernon::BinarySerializer &s) override {
-        A::serialize(s);
+        BaseA::serialize(s);
         s << b;
     }
     void serialize(nlohmann::json &val) override {
-        A::serialize(val);
+        BaseA::serialize(val);
         Vernon::serialize(val, "b", b);
     }
     void deserialize(Vernon::BinaryDeserializer &s) override {
-        A::deserialize(s);
+        BaseA::deserialize(s);
         s >> b;
     }
     void deserialize(nlohmann::json &val) override {
-        A::deserialize(val);
+        BaseA::deserialize(val);
         Vernon::deserialize(val, "b", b);
     }
     void print() override {
-        A::print();
+        BaseA::print();
         std::cout << "b = " << b << std::endl;
     }
-    int a;
-    int b;
+
+private:
+    int b{66};
 };
 
 TEST(SerializeTest, SerializerAndDeserializer) {
@@ -59,23 +63,23 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     }
     // serialize pointer
     serializer.reset();
-    A *a = new A();
-    serializer << a;
+    auto a = std::make_unique<BaseA>();
+    serializer << a.get();
     std::cout << "binary size = " << serializer.str().size() << std::endl;
     // deserialize base class
     deserialier.reset(serializer.str());
-    A new_a;
+    BaseA new_a;
     deserialier >> new_a;
     new_a.print();
     // serialize derive class
     serializer.reset();
-    B b;
-    A &base_b = b;
+    DeriveB b;
+    BaseA &base_b = b;
     serializer << base_b;
     std::cout << "binary size = " << serializer.str().size() << std::endl;
     // deserialize derive class
     deserialier.reset(serializer.str());
-    B new_b;
+    DeriveB new_b;
     deserialier >> new_b;
     new_b.print();
     // serialize Eigen Matrix
@@ -149,13 +153,13 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     // serialize base class
     json_serializer.reset();
     json_serializer.transferToJson("A", *a);
-    A new_json_a;
+    BaseA new_json_a;
     json_deserializer.transferToObject("A", new_json_a);
     new_json_a.print();
     // deserialize derive class
     json_serializer.reset();
     json_serializer.transferToJson("B", base_b);
-    B new_json_b;
+    DeriveB new_json_b;
     json_deserializer.transferToObject("B", new_json_b);
     new_json_b.print();
 }
