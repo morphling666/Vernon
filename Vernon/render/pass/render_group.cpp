@@ -93,7 +93,6 @@ void MaterialRenderGroup::removeGroup(Geometry::SurfaceMesh *mesh, const std::st
         int buffer_id = buffer_id_map[mesh][group_name];
         auto &group = mesh->materialGroup()[group_name];
         auto remove_buffer = [&](RenderCommandEmitter &emitter) {
-            std::unordered_map<VertexId, VertexAttr> attrs;
             for (auto &fid : group.face_index) {
                 const IndexFace &face = mesh->face(fid);
                 emitter.attr_buffer.removeFace(face, buffer_id);
@@ -108,6 +107,10 @@ void MaterialRenderGroup::removeGroup(Geometry::SurfaceMesh *mesh, const std::st
         }
         buffer_id_map[mesh].erase(group_name);
         buffer_id_manager.deallocateID(buffer_id);
+        // if no group in mesh, erase mesh map
+        if (!buffer_id_map[mesh].size()) {
+            buffer_id_map.erase(mesh);
+        }
     }
 }
 
@@ -330,10 +333,7 @@ void SurfaceMeshMaterialBatcher::removeMesh(SurfaceMesh *mesh) {
         if (raw_mat->isTransparent()) {
             transparent_groups[id].removeGroup(mesh, group.first);
         } else {
-            std::cout << "batcher remove, id=" << id << std::endl;
-            std::cout << "exist=" << opaque_groups.count(id) << std::endl;
             opaque_groups[id].removeGroup(mesh, group.first);
-            std::cout << "end" << std::endl;
         }
     }
 }
