@@ -4,7 +4,7 @@
 #include "imgui_internal.h"
 #include "logger/logger.h"
 
-namespace Vernon {
+namespace vernon {
 
 Widget::Widget(const std::string &name) : UIElement(), _name(name) {}
 
@@ -27,9 +27,9 @@ void Widget::update() {
             if (io.KeysDown[i] && io.KeysData[i].DownDuration >= 0.0f) {
                 emit<KeyboardEvent>(
                     KeyboardEvent(static_cast<KeyboardModifier>(modifiers), static_cast<Key>(i), KeyPress));
-                // Utils::println("modifier={}, key {} is pressed", modifiers, i);
+                // utils::println("modifier={}, key {} is pressed", modifiers, i);
             } else if (!io.KeysDown[i] && io.KeysData[i].DownDurationPrev > 0.0f) {
-                // Utils::println("modifier={}, key {} is release", modifiers, i);
+                // utils::println("modifier={}, key {} is release", modifiers, i);
                 emit<KeyboardEvent>(
                     KeyboardEvent(static_cast<KeyboardModifier>(modifiers), static_cast<Key>(i), KeyRelease));
             }
@@ -43,20 +43,20 @@ void Widget::update() {
         if (io.MouseDown[0]) {
             if (io.MouseDownDuration[0] > 0.0f) {
                 if (mouse_delta.norm() > 1e-6) {
-                    // Utils::println("modifier={}, left mouse is move", modifiers);
+                    // utils::println("modifier={}, left mouse is move", modifiers);
                     has_mouse_event = true;
                     emit<MouseEvent>(
                         MouseEvent(static_cast<KeyboardModifier>(modifiers), LeftButton, MouseMove, local_mouse_pos));
                 }
             } else {
-                // Utils::println("modifier={}, left mouse is press", modifiers);
+                // utils::println("modifier={}, left mouse is press", modifiers);
                 has_mouse_event = true;
                 emit<MouseEvent>(
                     MouseEvent(static_cast<KeyboardModifier>(modifiers), LeftButton, MousePress, local_mouse_pos));
             }
         }
         if (io.MouseReleased[0]) {
-            // Utils::println("modifier={}, left mouse is release", modifiers);
+            // utils::println("modifier={}, left mouse is release", modifiers);
             has_mouse_event = true;
             emit<MouseEvent>(
                 MouseEvent(static_cast<KeyboardModifier>(modifiers), LeftButton, MouseRelease, local_mouse_pos));
@@ -65,27 +65,27 @@ void Widget::update() {
         if (io.MouseDown[1]) {
             if (io.MouseDownDuration[1] > 0.0f) {
                 if (mouse_delta.norm() > 1e-6) {
-                    // Utils::println("modifier={}, right mouse is move", modifiers);
+                    // utils::println("modifier={}, right mouse is move", modifiers);
                     has_mouse_event = true;
                     emit<MouseEvent>(
                         MouseEvent(static_cast<KeyboardModifier>(modifiers), RightButton, MouseMove, local_mouse_pos));
                 }
             } else {
-                // Utils::println("modifier={}, right mouse is press", modifiers);
+                // utils::println("modifier={}, right mouse is press", modifiers);
                 has_mouse_event = true;
                 emit<MouseEvent>(
                     MouseEvent(static_cast<KeyboardModifier>(modifiers), RightButton, MousePress, local_mouse_pos));
             }
         }
         if (io.MouseReleased[1]) {
-            // Utils::println("modifier={}, right mouse is release", modifiers);
+            // utils::println("modifier={}, right mouse is release", modifiers);
             has_mouse_event = true;
             emit<MouseEvent>(
                 MouseEvent(static_cast<KeyboardModifier>(modifiers), RightButton, MouseRelease, local_mouse_pos));
         }
         // mouse hover
         if (ImGui::IsWindowHovered() && !has_mouse_event) {
-            // Utils::println("modifier={}, mouse is hover", modifiers);
+            // utils::println("modifier={}, mouse is hover", modifiers);
             emit<MouseEvent>(
                 MouseEvent(static_cast<KeyboardModifier>(modifiers), NoButton, MouseMove, local_mouse_pos));
         }
@@ -119,4 +119,4 @@ void Widget::closeChildren() {
     style_sheet.visual.clear();
 }
 
-} // namespace Vernon
+} // namespace vernon

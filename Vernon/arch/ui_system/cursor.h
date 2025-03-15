@@ -4,7 +4,7 @@
 #include "render/texture.h"
 #include "ui_element.h"
 
-namespace Vernon {
+namespace vernon {
 
 class MouseCursor : public UIElement {
 public:
@@ -15,9 +15,9 @@ public:
     ~MouseCursor();
 
 protected:
-    Render::Texture2D _texture;
+    render::Texture2D _texture;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

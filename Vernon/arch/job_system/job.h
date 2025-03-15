@@ -4,7 +4,7 @@
 #include "utils/thread_pool.h"
 #include <unordered_set>
 
-namespace Vernon {
+namespace vernon {
 
 typedef int JobHandle;
 class Job;
@@ -26,7 +26,7 @@ protected:
     std::unordered_set<JobHandle> handles;
     std::unordered_map<JobHandle, std::future<bool>> futures;
     ThreadPool thread_pool;
-    Utils::DirectedGraph<JobHandle> job_dependency;
+    utils::DirectedGraph<JobHandle> job_dependency;
 };
 
 class Job {
@@ -50,6 +50,6 @@ protected:
     JobHandle handle;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

@@ -5,8 +5,8 @@
 #include <Eigen/Eigen>
 #include <random>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 struct SamplePoint {
     Eigen::Vector3f points;
@@ -96,7 +96,7 @@ public:
                                                               const Eigen::Vector2f &range_y, float r, int k = 30);
 };
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 
 #endif // SAMPLEALGORITHM_H

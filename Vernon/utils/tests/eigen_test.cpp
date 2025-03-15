@@ -128,14 +128,14 @@ TEST(EigenTest, AutoDiffExample) {
 
 TEST(EigenRefTest, RefBlock) {
     // A a(10);
-    // Vernon::Ok<A &> ok(a);
+    // vernon::Ok<A &> ok(a);
     // std::cout << "a=" << ok.value().value() << std::endl;
     // ok.value().value() = 5;
     // std::cout << "a=" << a.value() << std::endl;
     // B b(4);
     // b.value().unwrap().value() = 7;
     // b.print();
-    // Vernon::Ok<A> ok1(std::move(a));
+    // vernon::Ok<A> ok1(std::move(a));
     // std::cout << "a=" << ok1.value().value() << std::endl;
 
     // map test

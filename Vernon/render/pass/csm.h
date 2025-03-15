@@ -6,8 +6,8 @@
 #include "render/light/light.h"
 #include "render_group.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 class CascadedShadowMapPass : public RenderPass {
 public:
@@ -27,7 +27,7 @@ protected:
     int cascaded_slice;
     FrameBuffer _framebuffer;
     Shader shader;
-    std::vector<Render::Texture2D> shadow_texture;
+    std::vector<render::Texture2D> shadow_texture;
     std::vector<float> cascaded_z_far;
     std::vector<Eigen::Matrix4f> light_VP;
     RenderContext *context;
@@ -45,8 +45,8 @@ public:
     const Texture2D &getShadowTexture(int slice_id) const;
     DirectionalLight *light() const { return sun_light; }
     const Eigen::Matrix4f &lightVP(int slice_id) const { return light_VP[slice_id]; }
-    const Utils::Port &lightVPPort() const { return *outputs().begin(); }
-    const Utils::Port &shadowMapPort() const { return *std::next(outputs().begin(), 1); }
+    const utils::Port &lightVPPort() const { return *outputs().begin(); }
+    const utils::Port &shadowMapPort() const { return *std::next(outputs().begin(), 1); }
 
 protected:
     void updateLightVP();
@@ -57,7 +57,7 @@ protected:
     int cascaded_slice;
     FrameBuffer _framebuffer;
     Shader shader;
-    std::vector<Render::Texture2D> shadow_texture;
+    std::vector<render::Texture2D> shadow_texture;
     std::vector<float> cascaded_z_far;
     std::vector<Eigen::Matrix4f> light_VP;
     RenderContext *context;
@@ -66,7 +66,7 @@ protected:
     MeshManager *mesh_manager;
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

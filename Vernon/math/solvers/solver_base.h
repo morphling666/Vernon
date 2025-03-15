@@ -18,19 +18,21 @@
 #include "solver_id.h"
 #include "solver_options.h"
 
-/** Abstract base class used by implementations of individual solvers. */
+namespace vernon {
+
+/// \brief Abstract base class used by implementations of individual solvers.
 class SolverBase {
 public:
     ~SolverBase();
 
     /** Like SolverInterface::Solve(), but the result is a return value instead of
     an output argument. */
-    MathematicalProgramResult Solve(const MathematicalProgram &prog,
+    MathematicalProgramResult solve(const MathematicalProgram &prog,
                                     const std::optional<Eigen::VectorXd> &initial_guess = std::nullopt,
                                     const std::optional<SolverOptions> &solver_options = std::nullopt) const;
 
     // Implement the SolverInterface methods.
-    void Solve(const MathematicalProgram &, const std::optional<Eigen::VectorXd> &,
+    void solve(const MathematicalProgram &, const std::optional<Eigen::VectorXd> &,
                const std::optional<SolverOptions> &, MathematicalProgramResult *) const;
     bool available() const;
     SolverId solver_id() const { return solver_id_; }
@@ -65,12 +67,14 @@ protected:
     Solvers wrapped inside Drake should override DoSolve2(); solvers wrapped in
     downstream projects must override DoSolve() since this function is marked as
     internal use only. */
-    virtual void DoSolve(const MathematicalProgram &prog, const Eigen::VectorXd &initial_guess,
-                         const SolverOptions *options, MathematicalProgramResult *result) const;
+    virtual void solveImpl(const MathematicalProgram &prog, const Eigen::VectorXd &initial_guess,
+                           const SolverOptions *options, MathematicalProgramResult *result) const;
 
 private:
     SolverId solver_id_;
     std::function<bool()> default_available_;
 };
+
+} // namespace vernon
 
 #endif // VERNON_SOLVER_BASE_H

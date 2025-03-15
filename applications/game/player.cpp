@@ -27,4 +27,4 @@ void Player::roundEnd(bool is_fail, int hurt) {
 
 int Player::getSkillLevel(SkillType skill_type) { return _hero->getSkillLevel(skill_type); }
 
-void Player::tick(const Utils::Tick &t) {}
+void Player::tick(const utils::Tick &t) {}

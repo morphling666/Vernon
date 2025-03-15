@@ -1,12 +1,13 @@
 #include "linear_quadratic_regulator.h"
 #include "logger/logger.h"
+#include "utils/common.hpp"
 #include <iostream>
 #include <optional>
 
-using namespace Vernon::PhysicsEngine;
+using namespace vernon::physics;
 
-namespace Vernon {
-namespace Robotics {
+namespace vernon {
+namespace robotics {
 // Compute the kernel of a matrix F, returns P such that the rows of P are the
 // basis for the null-space of F, namely PPᵀ = I and PFᵀ = 0
 // matrix factorization methods.
@@ -15,8 +16,8 @@ Eigen::MatrixXd ComputeKernel(const Eigen::Ref<const Eigen::MatrixXd> &F) {
     // = Q1*R, then take P=Q2ᵀ, where S is the permutation matrix.
     Eigen::ColPivHouseholderQR<Eigen::MatrixXd> qr_F(F.transpose());
     if (qr_F.info() != Eigen::Success) {
-        throw std::runtime_error("LinearQuadraticRegulator(): QR decomposition on F.transpose() "
-                                 "fails");
+        VERNON_PANIC("LinearQuadraticRegulator(): QR decomposition on F.transpose() "
+                     "fails");
     }
     const Eigen::MatrixXd F_Q = qr_F.matrixQ();
     const int n = F.cols();
@@ -59,7 +60,7 @@ void LinearQuadraticRegulator<T>::setTargetPosition(const Eigen::VectorXd &input
 }
 
 template <typename T>
-void LinearQuadraticRegulator<T>::CalLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
+void LinearQuadraticRegulator<T>::calLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
                                                               const Eigen::Ref<const Eigen::MatrixXd> &B,
                                                               const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                               const Eigen::Ref<const Eigen::MatrixXd> &R,
@@ -69,7 +70,7 @@ void LinearQuadraticRegulator<T>::CalLinearQuadraticRegulator(const Eigen::Ref<c
 
     Eigen::LLT<Eigen::MatrixXd> R_cholesky(R);
     if (R_cholesky.info() != Eigen::Success)
-        throw std::runtime_error("R must be positive definite");
+        VERNON_PANIC("R must be positive definite");
     // The rows of P are the orthonormal basis for the null-space of F, namely PPᵀ
     // = I and PFᵀ = 0
     std::optional<Eigen::MatrixXd> P = std::nullopt;
@@ -94,10 +95,10 @@ void LinearQuadraticRegulator<T>::CalLinearQuadraticRegulator(const Eigen::Ref<c
         Eigen::MatrixXd A1 = A - B * R_cholesky.solve(N.transpose());
 
         if (F.rows() == 0) {
-            S = ContinuousAlgebraicRiccatiEquation(A1, B, Q1, R_cholesky);
+            S = continuousAlgebraicRiccatiEquation(A1, B, Q1, R_cholesky);
             K = R_cholesky.solve(B.transpose() * S + N.transpose());
         } else {
-            const Eigen::MatrixXd Sy = ContinuousAlgebraicRiccatiEquation((*P) * A1 * P->transpose(), (*P) * B,
+            const Eigen::MatrixXd Sy = continuousAlgebraicRiccatiEquation((*P) * A1 * P->transpose(), (*P) * B,
                                                                           (*P) * Q1 * P->transpose(), R_cholesky);
             S = P->transpose() * Sy * (*P);
             // We know N_y = P*N
@@ -109,10 +110,10 @@ void LinearQuadraticRegulator<T>::CalLinearQuadraticRegulator(const Eigen::Ref<c
         }
     } else {
         if (F.rows() == 0) {
-            S = ContinuousAlgebraicRiccatiEquation(A, B, Q, R_cholesky);
+            S = continuousAlgebraicRiccatiEquation(A, B, Q, R_cholesky);
         } else {
             S = P->transpose() *
-                ContinuousAlgebraicRiccatiEquation((*P) * A * P->transpose(), (*P) * B, (*P) * Q * P->transpose(),
+                continuousAlgebraicRiccatiEquation((*P) * A * P->transpose(), (*P) * B, (*P) * Q * P->transpose(),
                                                    R_cholesky) *
                 (*P);
         }
@@ -121,13 +122,13 @@ void LinearQuadraticRegulator<T>::CalLinearQuadraticRegulator(const Eigen::Ref<c
 }
 
 template <typename T>
-void LinearQuadraticRegulator<T>::CalDiscreteTimeLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
+void LinearQuadraticRegulator<T>::calDiscreteTimeLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
                                                                           const Eigen::Ref<const Eigen::MatrixXd> &B,
                                                                           const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                                           const Eigen::Ref<const Eigen::MatrixXd> &R) {
     Eigen::Index n = A.rows(), m = B.cols();
 
-    S = DiscreteAlgebraicRiccatiEquation(A, B, Q, R);
+    S = discreteAlgebraicRiccatiEquation(A, B, Q, R);
 
     Eigen::MatrixXd tmp = B.transpose() * S * B + R;
     K = tmp.llt().solve(B.transpose() * S * A);
@@ -135,7 +136,7 @@ void LinearQuadraticRegulator<T>::CalDiscreteTimeLinearQuadraticRegulator(const 
 
 template <typename T> void LinearQuadraticRegulator<T>::step() {
     int dof = orig_system->degreeOfFreedom();
-    Eigen::VectorXd LQR_force;
+    Eigen::VectorXd lqr_force;
     // Record the start time
     // auto start_time = std::chrono::high_resolution_clock::now();
     affine_system.linearize();
@@ -147,8 +148,8 @@ template <typename T> void LinearQuadraticRegulator<T>::step() {
 
     auto A = affine_system.getA();
     auto B = affine_system.getB();
-    this->CalLinearQuadraticRegulator(A, B, Q, R);
-    std::cout << "currentpos: " << orig_system->configurationState() << std::endl;
+    this->calLinearQuadraticRegulator(A, B, Q, R);
+
     Eigen::VectorXd current_x(target_position.size());
     current_x << orig_system->configurationState(), orig_system->generalizedVelocity();
     Eigen::VectorXd delta_x = current_x - target_position;
@@ -162,10 +163,10 @@ template <typename T> void LinearQuadraticRegulator<T>::step() {
             ->inverseKinematics(zero_q_dot_dot, target_position.segment(dof, dof), target_position.segment(0, dof))
             .tau;
 
-    LQR_force = uD - K * delta_x;
+    lqr_force = uD - K * delta_x;
 
-    // std::cout << "currentlqrforce: " << LQR_force << std::endl;
-    orig_system->generalizedForce() = LQR_force;
+    // std::cout << "currentlqrforce: " << lqr_force << std::endl;
+    orig_system->generalizedForce() = lqr_force;
 }
 
 /* helper functions */
@@ -468,7 +469,7 @@ void reorder_eigen(Eigen::Ref<Eigen::MatrixXd> S, Eigen::Ref<Eigen::MatrixXd> T,
             }
         }
         if (q >= n2)
-            throw std::runtime_error("fail to find enough stable eigenvalues");
+            VERNON_PANIC("fail to find enough stable eigenvalues");
         // Swap blocks pointed by p and q.
         if (p != q) {
             swap_block(S, T, Z, p, q, q_block_size);
@@ -477,11 +478,11 @@ void reorder_eigen(Eigen::Ref<Eigen::MatrixXd> S, Eigen::Ref<Eigen::MatrixXd> T,
         }
     }
     if (p < n && q >= n2)
-        throw std::runtime_error("fail to find enough stable eigenvalues");
+        VERNON_PANIC("fail to find enough stable eigenvalues");
 }
 
 template <typename T>
-Eigen::MatrixXd LinearQuadraticRegulator<T>::DiscreteAlgebraicRiccatiEquation(
+Eigen::MatrixXd LinearQuadraticRegulator<T>::discreteAlgebraicRiccatiEquation(
     const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::MatrixXd> &B,
     const Eigen::Ref<const Eigen::MatrixXd> &Q, const Eigen::Ref<const Eigen::MatrixXd> &R) {
     Eigen::Index n = B.rows();
@@ -525,31 +526,30 @@ Eigen::MatrixXd LinearQuadraticRegulator<T>::DiscreteAlgebraicRiccatiEquation(
 }
 
 template <typename T>
-Eigen::MatrixXd LinearQuadraticRegulator<T>::DiscreteAlgebraicRiccatiEquation(
+Eigen::MatrixXd LinearQuadraticRegulator<T>::discreteAlgebraicRiccatiEquation(
     const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::MatrixXd> &B,
     const Eigen::Ref<const Eigen::MatrixXd> &Q, const Eigen::Ref<const Eigen::MatrixXd> &R,
     const Eigen::Ref<const Eigen::MatrixXd> &N) {
     Eigen::MatrixXd A2 = A - B * R.llt().solve(N.transpose());
     Eigen::MatrixXd Q2 = Q - N * R.llt().solve(N.transpose());
-    return DiscreteAlgebraicRiccatiEquation(A2, B, Q2, R);
+    return discreteAlgebraicRiccatiEquation(A2, B, Q2, R);
 }
 
 template <typename T>
-Eigen::MatrixXd LinearQuadraticRegulator<T>::ContinuousAlgebraicRiccatiEquation(
+Eigen::MatrixXd LinearQuadraticRegulator<T>::continuousAlgebraicRiccatiEquation(
     const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::MatrixXd> &B,
     const Eigen::Ref<const Eigen::MatrixXd> &Q, const Eigen::Ref<const Eigen::MatrixXd> &R) {
 
     Eigen::LLT<Eigen::MatrixXd> R_cholesky(R);
-    if (R_cholesky.info() != Eigen::Success)
-        throw std::runtime_error("R must be positive definite");
-    return ContinuousAlgebraicRiccatiEquation(A, B, Q, R_cholesky);
+    VERNON_EXPECT(R_cholesky.info() == Eigen::Success, "R must be positive definite");
+    return continuousAlgebraicRiccatiEquation(A, B, Q, R_cholesky);
 }
 
 /// This is functionally the same as
 /// ContinuousAlgebraicRiccatiEquation(A, B, Q, R).
 /// The Cholesky decomposition of R is passed in instead of R.
 template <typename T>
-Eigen::MatrixXd LinearQuadraticRegulator<T>::ContinuousAlgebraicRiccatiEquation(
+Eigen::MatrixXd LinearQuadraticRegulator<T>::continuousAlgebraicRiccatiEquation(
     const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::MatrixXd> &B,
     const Eigen::Ref<const Eigen::MatrixXd> &Q, const Eigen::LLT<Eigen::MatrixXd> &R_cholesky) {
     const Eigen::Index n = B.rows();
@@ -572,24 +572,13 @@ Eigen::MatrixXd LinearQuadraticRegulator<T>::ContinuousAlgebraicRiccatiEquation(
         // 0, contradicting to the requirement on H. This is a sufficient condition
         // for the system being stabilizable and detectable, and checking the
         // determinant is cheap.
-        throw std::runtime_error("ContinuousAlgebraicRiccatiEquation fails. The Hamiltonian is not "
-                                 "invertible. Either your (A, B) is not stabilizable, or (Q, A) is not "
-                                 "detectable.");
+        VERNON_PANIC("ContinuousAlgebraicRiccatiEquation fails. The Hamiltonian is not "
+                     "invertible. Either your (A, B) is not stabilizable, or (Q, A) is not "
+                     "detectable.");
     }
     // Now we actually check if the system is stabilizable and detectable.
     constexpr bool continuous_time = true;
     constexpr std::optional<double> threshold = std::nullopt;
-    // if (!systems::internal::IsStabilizable(A, B, continuous_time, threshold)) {
-    //     throw std::runtime_error(
-    //         "ContinuousAlgebraicRiccatiEquation fails. The system is not "
-    //         "stabilizable.");
-    // }
-    // if (!systems::internal::IsDetectable(A, /* C = */ Q, continuous_time,
-    //                                     threshold)) {
-    //     throw std::runtime_error(
-    //         "ContinuousAlgebraicRiccatiEquation fails. The system is not "
-    //         "detectable.");
-    // }
 
     Eigen::MatrixXd Z = H;
     Eigen::MatrixXd Z_old;
@@ -632,8 +621,8 @@ Eigen::MatrixXd LinearQuadraticRegulator<T>::ContinuousAlgebraicRiccatiEquation(
     return svd.solve(rhs);
 }
 
-template class AffineSystem<PhysicsEngine::MultiBody>;
-template class LinearQuadraticRegulator<PhysicsEngine::MultiBody>;
+template class AffineSystem<physics::MultiBody>;
+template class LinearQuadraticRegulator<physics::MultiBody>;
 
-} // namespace Robotics
-} // namespace Vernon
+} // namespace robotics
+} // namespace vernon

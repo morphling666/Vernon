@@ -4,7 +4,7 @@
 #include "arch/ui_system/application.h"
 #include <gtest/gtest.h>
 
-namespace Vernon {
+namespace vernon {
 
 class AppTestEnvironment : public testing::Test {
 protected:
@@ -14,6 +14,6 @@ protected:
     Application test_app;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

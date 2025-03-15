@@ -1,6 +1,6 @@
 #include "noise.h"
 
-namespace Vernon {
+namespace vernon {
 // Author @patriciogv - 2015
 // http://patriciogonzalezvivo.com
 
@@ -47,4 +47,4 @@ float fractalNoise(const Eigen::Vector2f &xy, int octave, float amplitude, float
     return value;
 }
 
-} // namespace Vernon
+} // namespace vernon

@@ -8,7 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace Vernon {
+namespace vernon {
 
 struct EdgeNode {
     EdgeNode(int u, int v) {
@@ -60,7 +60,7 @@ public:
     std::unordered_map<int, std::unordered_map<int, EdgeNode *>> adjacent_table;
 };
 
-namespace Utils {
+namespace utils {
 
 template <typename NodeType> struct GraphNode {
     GraphNode() {}
@@ -454,8 +454,8 @@ public:
     }
 };
 
-} // namespace Utils
+} // namespace utils
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif // GRAPH_H

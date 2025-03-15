@@ -6,8 +6,8 @@
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/opencv.hpp>
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 Eigen::Vector3f PBRPrecompute::computeIntegrate(float o_dot_n, float roughness) {
     Eigen::Vector3f outgoing(sqrt(1.0 - o_dot_n * o_dot_n), 0.0, o_dot_n);
@@ -19,7 +19,7 @@ Eigen::Vector3f PBRPrecompute::computeIntegrate(float o_dot_n, float roughness) 
     Eigen::Vector3f v = outgoing.normalized();
     float v_dot_n = std::max(v.dot(n), 0.0f);
     if (0) {
-        std::vector<Utils::SamplePoint> samples = Utils::SampleAlgorithm::SampleHemisphereCos(sample_num);
+        std::vector<utils::SamplePoint> samples = utils::SampleAlgorithm::SampleHemisphereCos(sample_num);
         for (size_t i = 0; i < samples.size(); ++i) {
             Eigen::Vector3f dir = samples[i].points.normalized();
             Eigen::Vector3f h = (dir + v).normalized();
@@ -32,7 +32,7 @@ Eigen::Vector3f PBRPrecompute::computeIntegrate(float o_dot_n, float roughness) 
     } else {
         float alpha = roughness * roughness;
         for (int i = 0; i < sample_num; ++i) {
-            Eigen::Vector2f Xi = Utils::SampleAlgorithm::Hammersley(i, sample_num);
+            Eigen::Vector2f Xi = utils::SampleAlgorithm::Hammersley(i, sample_num);
             float phi = 2.0f * M_PI * Xi.x();
             float cosTheta = std::sqrt((1.0f - Xi.y()) / (1.0f + (alpha * alpha - 1.0f) * Xi.y()));
             float sinTheta = std::sqrt(1.0f - cosTheta * cosTheta);
@@ -41,7 +41,7 @@ Eigen::Vector3f PBRPrecompute::computeIntegrate(float o_dot_n, float roughness) 
 
             Eigen::Vector3f T;
             Eigen::Vector3f B;
-            Utils::SampleAlgorithm::LocalBasis(n, T, B);
+            utils::SampleAlgorithm::LocalBasis(n, T, B);
 
             h = (T * h.x() + B * h.y() + n * h.z()).normalized();
             Eigen::Vector3f dir = (2 * h.dot(v) * h - v).normalized();
@@ -99,7 +99,7 @@ Eigen::Vector3f PBRPrecompute::IntegrateEmu(Eigen::Vector3f &outgoing, float rou
     Eigen::Vector3f v = outgoing.normalized();
     float v_dot_n = o_dot_n;
     for (int i = 0; i < sample_count; i++) {
-        Eigen::Vector2f Xi = Utils::SampleAlgorithm::Hammersley(i, sample_count);
+        Eigen::Vector2f Xi = utils::SampleAlgorithm::Hammersley(i, sample_count);
         float phi = 2.0f * M_PI * Xi.x();
         float cosTheta = std::sqrt((1.0f - Xi.y()) / (1.0f + (alpha * alpha - 1.0f) * Xi.y()));
         float sinTheta = std::sqrt(1.0f - cosTheta * cosTheta);
@@ -108,7 +108,7 @@ Eigen::Vector3f PBRPrecompute::IntegrateEmu(Eigen::Vector3f &outgoing, float rou
 
         Eigen::Vector3f T;
         Eigen::Vector3f B;
-        Utils::SampleAlgorithm::LocalBasis(n, T, B);
+        utils::SampleAlgorithm::LocalBasis(n, T, B);
 
         h = (T * h.x() + B * h.y() + n * h.z()).normalized();
         Eigen::Vector3f l = (2 * h.dot(v) * h - v).normalized();
@@ -149,5 +149,5 @@ void PBRPrecompute::preComputeEnergyAverage(std::string &picture, int resolute) 
     cv::imwrite(picture, img);
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

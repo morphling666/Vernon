@@ -1,6 +1,6 @@
 #include "layout.h"
 
-namespace Vernon {
+namespace vernon {
 
 VerticalLayout::VerticalLayout() : Layout(), width_level(1) {}
 
@@ -25,4 +25,4 @@ void GridLayout::addElement(UIElementHandle handle, int width_index, int height_
     children.emplace_back(handle);
 }
 
-} // namespace Vernon
+} // namespace vernon

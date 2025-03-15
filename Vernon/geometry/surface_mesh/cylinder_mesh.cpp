@@ -1,7 +1,7 @@
 #include "cylinder_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 CylinderMesh::CylinderMesh(float length, float radius) : SurfaceMesh(), _cylinder(length, radius), longitude_level(8) {
     buildMesh();
@@ -49,5 +49,5 @@ void CylinderMesh::buildMesh() {
     inferNormalFromPosition();
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

@@ -3,40 +3,44 @@
 #include <gtest/gtest.h>
 #include <iostream>
 
-struct A {
-    A() { a = 1; }
-    virtual void serialize(Vernon::BinarySerializer &s) { s << a; }
-    virtual void serialize(nlohmann::json &val) { Vernon::serialize(val, "a", a); }
-    virtual void deserialize(Vernon::BinaryDeserializer &s) { s >> a; }
-    virtual void deserialize(nlohmann::json &val) { Vernon::deserialize(val, "a", a); }
+using namespace vernon;
+
+class BaseA {
+public:
+    virtual void serialize(BinarySerializer &s) { s << a; }
+    virtual void serialize(nlohmann::json &val) { vernon::serialize(val, "a", a); }
+    virtual void deserialize(vernon::BinaryDeserializer &s) { s >> a; }
+    virtual void deserialize(nlohmann::json &val) { vernon::deserialize(val, "a", a); }
     virtual void print() { std::cout << "a = " << a << std::endl; }
-    int a;
+
+protected:
+    int a{1};
 };
 
-struct B : public A {
-    B() : A() { b = 66; }
-    void serialize(Vernon::BinarySerializer &s) override {
-        A::serialize(s);
+struct DeriveB : public BaseA {
+    void serialize(vernon::BinarySerializer &s) override {
+        BaseA::serialize(s);
         s << b;
     }
     void serialize(nlohmann::json &val) override {
-        A::serialize(val);
-        Vernon::serialize(val, "b", b);
+        BaseA::serialize(val);
+        vernon::serialize(val, "b", b);
     }
-    void deserialize(Vernon::BinaryDeserializer &s) override {
-        A::deserialize(s);
+    void deserialize(vernon::BinaryDeserializer &s) override {
+        BaseA::deserialize(s);
         s >> b;
     }
     void deserialize(nlohmann::json &val) override {
-        A::deserialize(val);
-        Vernon::deserialize(val, "b", b);
+        BaseA::deserialize(val);
+        vernon::deserialize(val, "b", b);
     }
     void print() override {
-        A::print();
+        BaseA::print();
         std::cout << "b = " << b << std::endl;
     }
-    int a;
-    int b;
+
+private:
+    int b{66};
 };
 
 TEST(SerializeTest, SerializerAndDeserializer) {
@@ -45,11 +49,11 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     std::vector<std::vector<int>> vector_level_2(2);
     vector_level_2[0] = std::vector<int>{12, 3, 2};
     vector_level_2[1] = std::vector<int>{1, 3, 33, 22};
-    Vernon::BinarySerializer serializer;
+    vernon::BinarySerializer serializer;
     serializer << vector_level_2;
     std::cout << "binary size = " << serializer.str().size() << std::endl;
     // deserialize 2-level stl vector
-    Vernon::BinaryDeserializer deserialier(serializer.str());
+    vernon::BinaryDeserializer deserialier(serializer.str());
     std::vector<std::vector<int>> vector_level_2_new;
     deserialier >> vector_level_2_new;
     for (int i = 0; i < (int)vector_level_2_new.size(); ++i) {
@@ -59,23 +63,23 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     }
     // serialize pointer
     serializer.reset();
-    A *a = new A();
-    serializer << a;
+    auto a = std::make_unique<BaseA>();
+    serializer << a.get();
     std::cout << "binary size = " << serializer.str().size() << std::endl;
     // deserialize base class
     deserialier.reset(serializer.str());
-    A new_a;
+    BaseA new_a;
     deserialier >> new_a;
     new_a.print();
     // serialize derive class
     serializer.reset();
-    B b;
-    A &base_b = b;
+    DeriveB b;
+    BaseA &base_b = b;
     serializer << base_b;
     std::cout << "binary size = " << serializer.str().size() << std::endl;
     // deserialize derive class
     deserialier.reset(serializer.str());
-    B new_b;
+    DeriveB new_b;
     deserialier >> new_b;
     new_b.print();
     // serialize Eigen Matrix
@@ -110,14 +114,14 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     deserialier >> qua_new;
     std::cout << qua_new << std::endl;
     // 2. json serializer and deserializer test
-    Vernon::JsonSerializer json_serializer(Vernon::vernon_base_dir + "test_serial");
+    vernon::JsonSerializer json_serializer(vernon::vernon_base_dir + "test_serial");
     // serialize 3-level stl vector
     std::vector<std::vector<std::vector<int>>> vector_level_3(2);
     vector_level_3[0] = vector_level_2;
     vector_level_3[1] = vector_level_2;
     json_serializer.transferToJson("vector_level_3", vector_level_3);
     // deserialize 3-level stl vector
-    Vernon::JsonDeserializer json_deserializer(Vernon::vernon_base_dir + "test_serial");
+    vernon::JsonDeserializer json_deserializer(vernon::vernon_base_dir + "test_serial");
     std::vector<std::vector<std::vector<int>>> vector_level_3_new;
     json_deserializer.transferToObject("vector_level_3", vector_level_3_new);
     for (int i = 0; i < (int)vector_level_3_new.size(); ++i) {
@@ -149,13 +153,13 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     // serialize base class
     json_serializer.reset();
     json_serializer.transferToJson("A", *a);
-    A new_json_a;
+    BaseA new_json_a;
     json_deserializer.transferToObject("A", new_json_a);
     new_json_a.print();
     // deserialize derive class
     json_serializer.reset();
     json_serializer.transferToJson("B", base_b);
-    B new_json_b;
+    DeriveB new_json_b;
     json_deserializer.transferToObject("B", new_json_b);
     new_json_b.print();
 }

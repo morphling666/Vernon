@@ -6,18 +6,18 @@
 
 #include <string>
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 Shader::Shader(const Shader &shader) { *this = shader; }
 
 Shader &Shader::operator=(const Shader &shader) {
     if (shader_program_id.has_value())
-        Utils::DeviceResource<Shader>::instance().decreaseRef(shader_program_id.value());
+        utils::DeviceResource<Shader>::instance().decreaseRef(shader_program_id.value());
     shader_program_id = shader.shader_program_id;
     sampler_id = shader.sampler_id;
     if (shader_program_id.has_value())
-        Utils::DeviceResource<Shader>::instance().increaseRef(shader_program_id.value());
+        utils::DeviceResource<Shader>::instance().increaseRef(shader_program_id.value());
     return *this;
 }
 
@@ -42,7 +42,7 @@ void Shader::shaderInit(const std::string &vert, const std::string &frag) {
 #else
     if (shader_program_id.has_value()) {
         sampler_id.clear();
-        Utils::DeviceResource<Shader>::instance().decreaseRef(shader_program_id.value());
+        utils::DeviceResource<Shader>::instance().decreaseRef(shader_program_id.value());
     }
     std::string vertexCode;
     std::string fragmentCode;
@@ -107,7 +107,7 @@ void Shader::shaderInit(const std::string &vert, const std::string &frag) {
         std::cout << "ERROR::SHADER::PROGRAM::LINKING_FAILED\n" << infoLog << std::endl;
     }
     // checkCompileErrors(ID, "PROGRAM");
-    Utils::DeviceResource<Shader>::instance().increaseRef(shader_program_id.value());
+    utils::DeviceResource<Shader>::instance().increaseRef(shader_program_id.value());
     // delete the shaders as they're linked into our program now and no longer necessary
     VernonOpenGLBackend.glDeleteShader(vertex);
     VernonOpenGLBackend.glDeleteShader(fragment);
@@ -147,7 +147,7 @@ void Shader::shaderDelete() {
     shader.removeAllShaders();
 #else
     if (shader_program_id.has_value())
-        Utils::DeviceResource<Shader>::instance().decreaseRef(shader_program_id.value());
+        utils::DeviceResource<Shader>::instance().decreaseRef(shader_program_id.value());
 #endif
 }
 
@@ -176,7 +176,7 @@ void Shader::bindUniformBlock(const std::string &name) {
 }
 
 int Shader::allocateSamplerID() {
-    int id = Utils::firstMissingNonNegative(sampler_id);
+    int id = utils::firstMissingNonNegative(sampler_id);
     sampler_id.insert(id);
     return id;
 }
@@ -205,5 +205,5 @@ void ShaderLibrary::registerShader(const std::string &name, const Shader &shader
 
 Shader &ShaderLibrary::getShaderByName(const std::string &name) { return shaders[name]; }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

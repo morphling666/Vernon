@@ -3,7 +3,7 @@
 #include <ctime>
 #include <locale>
 
-namespace Vernon {
+namespace vernon {
 
 Logger::Logger(const std::string_view &name)
     : logger_name(name), level(LoggerLevel::Warning), message_format(MessageLog),
@@ -100,4 +100,4 @@ Logger::~Logger() {
         log_file.close();
 }
 
-} // namespace Vernon
+} // namespace vernon

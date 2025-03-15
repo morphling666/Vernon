@@ -2,8 +2,8 @@
 #define GEOMETRY_BASE_H
 #include <Eigen/Eigen>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 // compute tan(<abc)
 template <typename T> T cotangent(const Eigen::Vector3<T> &a, const Eigen::Vector3<T> &b, const Eigen::Vector3<T> &c) {
     Eigen::Vector3<T> e1 = a - b;
@@ -66,6 +66,6 @@ T inHyperSphereND(const std::array<Eigen::Vector<T, DIM>, DIM + 1> &vertex, cons
     return A.determinant();
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 #endif

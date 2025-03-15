@@ -11,7 +11,7 @@
 #include <string>
 #include <unordered_set>
 
-namespace Vernon {
+namespace vernon {
 
 enum class ProgramAttribute {
     GenericCost, ///< A generic cost, doesn't belong to any specific cost type
@@ -137,5 +137,6 @@ enum class ProgramType {
 std::string to_string(const ProgramType &);
 std::ostream &operator<<(std::ostream &, const ProgramType &);
 
-} // namespace Vernon
+} // namespace vernon
+
 #endif // VERNON_PROGRAM_ATTRIBUTE_H

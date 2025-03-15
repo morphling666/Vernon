@@ -3,8 +3,8 @@
 
 #include "deferred_shading.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 /// \brief screen-space ambient occlution
 class SSAOPass : public RenderPass {
@@ -30,7 +30,7 @@ protected:
     std::vector<float> ssao_noise;
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

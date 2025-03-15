@@ -4,19 +4,18 @@
 #include "arch/ecs/entity_manager.h"
 #include "arch/ui_system/application.h"
 #include "render/pass/forward_shading.h"
-#include "robotics/controller/controller.h"
 #include "robotics/controller/linear_quadratic_regulator.h"
 #include "scene/scene.h"
 #include "utils/tick.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 class PhysicsSimulator;
-namespace Kinematics {
+namespace kinematics {
 class Skeleton;
 }
-} // namespace PhysicsEngine
-namespace Robotics {
+} // namespace physics
+namespace robotics {
 class Robot;
 }
 enum RobotSimState { BaseState, InSimState };
@@ -31,15 +30,15 @@ public:
 
 private:
     std::unique_ptr<Scene> scene;
-    Render::ShadowMapPass *shadow_pass{nullptr};
-    Render::ForwardPass *shading_pass{nullptr};
+    render::ShadowMapPass *shadow_pass{nullptr};
+    render::ForwardPass *shading_pass{nullptr};
 };
 
 class SimulationSystem : public SystemBase {
 public:
     SimulationSystem(Scene *scene);
     void setScene(Scene *scene) { _scene = scene; }
-    const std::unordered_map<std::string, Robotics::Robot *> &robots() const { return _robots; }
+    const std::unordered_map<std::string, robotics::Robot *> &robots() const { return _robots; }
     void loadRobotDescriptionFile(const std::string &path);
     void simulatorBegin();
     void simulatorStop();
@@ -49,9 +48,9 @@ public:
 private:
     void controllerUpdate();
     bool start{false};
-    std::unique_ptr<PhysicsEngine::PhysicsSimulator> sim;
-    std::unordered_map<std::string, Robotics::Robot *> _robots;
-    std::unordered_map<std::string, std::shared_ptr<Robotics::LinearQuadraticRegulator<PhysicsEngine::MultiBody>>>
+    std::unique_ptr<physics::PhysicsSimulator> sim;
+    std::unordered_map<std::string, robotics::Robot *> _robots;
+    std::unordered_map<std::string, std::shared_ptr<robotics::LinearQuadraticRegulator<physics::MultiBody>>>
         _controller;
     Scene *_scene{nullptr};
 };
@@ -81,7 +80,7 @@ public:
     ~RobotSim();
 
 private:
-    void recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skeleton, UIElementHandle parent_node,
+    void recursiveBuildHierarchy(physics::kinematics::Skeleton &skeleton, UIElementHandle parent_node,
                                  const std::string &link);
     void recursiveBuildHierarchy(const Object *obj, const std::shared_ptr<TreeNode> &parent_node);
     void updateHierarchy();
@@ -118,6 +117,6 @@ private:
     std::unordered_set<Object *> selected_objects;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

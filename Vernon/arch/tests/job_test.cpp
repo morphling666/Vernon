@@ -1,6 +1,6 @@
 #include "arch/job_system/job.h"
 #include <gtest/gtest.h>
-class CalcJob : public Vernon::Job {
+class CalcJob : public vernon::Job {
 public:
     CalcJob(std::vector<int> &num) : number(num) {}
     void execute() override {
@@ -17,9 +17,9 @@ protected:
 TEST(JobTest, JobDependency) {
     // std::vector<int> num{1, 2, 3, 4, 5};
     // CalcJob *job = new CalcJob(num);
-    // Vernon::JobHandle handle = job->schedule();
+    // vernon::JobHandle handle = job->schedule();
     // CalcJob *other_job = new CalcJob(num);
-    // Vernon::JobHandle other_handle = other_job->schedule(handle);
+    // vernon::JobHandle other_handle = other_job->schedule(handle);
     // job->complete();
     // other_job->complete();
     // for (auto &n : num) {

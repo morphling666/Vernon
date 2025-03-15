@@ -7,8 +7,8 @@
 #include "utils/common.hpp"
 #include <iostream>
 
-namespace Vernon {
-namespace Robotics {
+namespace vernon {
+namespace robotics {
 
 URDFLoader::URDFLoader(std::filesystem::path file_path) : urdf_path(std::move(file_path)) { urdfParser(); }
 
@@ -46,31 +46,30 @@ void URDFLoader::urdfParser() {
 
 void URDFLoader::operator>>(Robot &robot) {
     robot.name() = robot_name;
-    std::unordered_map<std::string, Render::MaterialCOW> materials;
+    std::unordered_map<std::string, render::MaterialCOW> materials;
     for (auto it = links.begin(); it != links.end(); ++it) {
         std::cout << "name=" << it->first << std::endl;
-        std::shared_ptr<PhysicsEngine::Kinematics::Link> link =
-            std::make_shared<PhysicsEngine::Kinematics::Link>(it->first);
+        std::shared_ptr<physics::kinematics::Link> link = std::make_shared<physics::kinematics::Link>(it->first);
         link->setMass(it->second.inertial.mass);
         link->setInertia(it->second.inertial.inertia);
-        link->setRelativeFrame(it->second.inertial.origin.xyz, Utils::getRotation(it->second.inertial.origin.rpy));
+        link->setRelativeFrame(it->second.inertial.origin.xyz, utils::getRotation(it->second.inertial.origin.rpy));
 
         int index = 0;
         for (auto &visual : it->second.visual) {
             std::string &geo_type = visual.geometry.geo_type;
             std::string geo_name;
             if (!visual.name.has_value()) {
-                geo_name = Utils::format("{}_{}", link->name(), index);
+                geo_name = utils::format("{}_{}", link->name(), index);
             } else {
                 geo_name = visual.name.value();
             }
 
-            Render::MaterialCOW material;
+            render::MaterialCOW material;
             if (materials.count(visual.material.name)) {
                 material = materials[visual.material.name];
             } else {
-                material = Utils::makeCopyOnWrite<Render::BlinnPhongMaterial>();
-                Render::BlinnPhongMaterial *mat = dynamic_cast<Render::BlinnPhongMaterial *>(material.sharedWrite());
+                material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+                render::BlinnPhongMaterial *mat = dynamic_cast<render::BlinnPhongMaterial *>(material.sharedWrite());
                 mat->name() = visual.material.name;
                 if (visual.material.rgba.has_value()) {
                     Eigen::Vector4f rgba = visual.material.rgba.value();
@@ -85,21 +84,21 @@ void URDFLoader::operator>>(Robot &robot) {
 
             std::cout << "geo type=" << geo_type << std::endl;
             if (geo_type == "box") {
-                auto cube = link->addGeometry<Geometry::BoxMesh>(visual.geometry.box_size.value());
-                cube->setRelativeFrame(visual.origin.xyz, Utils::getRotation(visual.origin.rpy));
+                auto cube = link->addGeometry<geometry::BoxMesh>(visual.geometry.box_size.value());
+                cube->setRelativeFrame(visual.origin.xyz, utils::getRotation(visual.origin.rpy));
                 cube->name() = geo_name;
                 cube->applyMaterial(material);
             } else if (geo_type == "cylinder") {
                 Eigen::Vector2f size = visual.geometry.cylinder_size.value();
-                auto cylinder = link->addGeometry<Geometry::CylinderMesh>(size.x(), size.y());
-                cylinder->setRelativeFrame(visual.origin.xyz, Utils::getRotation(visual.origin.rpy));
+                auto cylinder = link->addGeometry<geometry::CylinderMesh>(size.x(), size.y());
+                cylinder->setRelativeFrame(visual.origin.xyz, utils::getRotation(visual.origin.rpy));
                 cylinder->name() = geo_name;
-                cylinder->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), Utils::Frame3f{},
-                                           Utils::Transform3f::ImplUpdate);
+                cylinder->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
+                                           utils::Transform3f::ImplUpdate);
                 cylinder->applyMaterial(material);
             } else if (geo_type == "sphere") {
-                auto sphere = link->addGeometry<Geometry::SphereMesh>(visual.geometry.sphere_radius.value());
-                sphere->setRelativeFrame(visual.origin.xyz, Utils::getRotation(visual.origin.rpy));
+                auto sphere = link->addGeometry<geometry::SphereMesh>(visual.geometry.sphere_radius.value());
+                sphere->setRelativeFrame(visual.origin.xyz, utils::getRotation(visual.origin.rpy));
                 sphere->name() = geo_name;
                 sphere->applyMaterial(material);
             } else if (geo_type == "mesh") {
@@ -110,20 +109,20 @@ void URDFLoader::operator>>(Robot &robot) {
                 }
                 ObjectLoader loader(path);
                 for (auto &mesh : loader >> *link) {
-                    mesh->scaleInRefFrame(visual.geometry.mesh_info.value().second, Utils::Frame3f{},
-                                          Utils::Transform3f::ImplUpdate);
-                    mesh->setRelativeFrame(visual.origin.xyz, Utils::getRotation(visual.origin.rpy));
+                    mesh->scaleInRefFrame(visual.geometry.mesh_info.value().second, utils::Frame3f{},
+                                          utils::Transform3f::ImplUpdate);
+                    mesh->setRelativeFrame(visual.origin.xyz, utils::getRotation(visual.origin.rpy));
                     mesh->name() = geo_name;
                     mesh->applyMaterial(material);
                 }
             } else if (geo_type == "capsule") {
                 /// TODO: use true capsule below, teperal use cylinder
                 Eigen::Vector2f size = visual.geometry.capsule_size.value();
-                auto capsule = link->addGeometry<Geometry::CapsuleMesh>(size.x(), size.y());
-                capsule->setRelativeFrame(visual.origin.xyz, Utils::getRotation(visual.origin.rpy));
+                auto capsule = link->addGeometry<geometry::CapsuleMesh>(size.x(), size.y());
+                capsule->setRelativeFrame(visual.origin.xyz, utils::getRotation(visual.origin.rpy));
                 capsule->name() = geo_name;
-                capsule->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), Utils::Frame3f{},
-                                          Utils::Transform3f::ImplUpdate);
+                capsule->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
+                                          utils::Transform3f::ImplUpdate);
                 capsule->applyMaterial(material);
             }
             index++;
@@ -134,29 +133,29 @@ void URDFLoader::operator>>(Robot &robot) {
             std::string &geo_type = collider.geometry.geo_type;
             std::string geo_name;
             if (!collider.name.has_value()) {
-                geo_name = Utils::format("{}_collider_{}", link->name(), index);
+                geo_name = utils::format("{}_collider_{}", link->name(), index);
             } else {
                 geo_name = collider.name.value();
             }
             std::cout << "collider name=" << geo_name << std::endl;
             std::cout << "geo type=" << geo_type << std::endl;
             if (geo_type == "box") {
-                auto box = link->addCollider<Geometry::BoxCollider3f>(collider.geometry.box_size.value());
-                box->setRelativeFrame(collider.origin.xyz, Utils::getRotation<float>(collider.origin.rpy));
+                auto box = link->addCollider<geometry::BoxCollider3f>(collider.geometry.box_size.value());
+                box->setRelativeFrame(collider.origin.xyz, utils::getRotation<float>(collider.origin.rpy));
                 box->name() = geo_name;
             } else if (geo_type == "cylinder") {
                 /// TODO: use true cylinder collider, use box collider as a hack now
                 Eigen::Vector2f size = collider.geometry.cylinder_size.value();
-                // auto cylinder = link->addCollider<Geometry::CylinderColliderf>(size.x(), size.y());
+                // auto cylinder = link->addCollider<geometry::CylinderColliderf>(size.x(), size.y());
                 auto cylinder =
-                    link->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f{2 * size.y(), 2 * size.y(), size.x()});
-                cylinder->setRelativeFrame(collider.origin.xyz, Utils::getRotation(collider.origin.rpy));
+                    link->addCollider<geometry::BoxCollider3f>(Eigen::Vector3f{2 * size.y(), 2 * size.y(), size.x()});
+                cylinder->setRelativeFrame(collider.origin.xyz, utils::getRotation(collider.origin.rpy));
                 cylinder->name() = geo_name;
-                // cylinder->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), Utils::Frame3f{},
-                //                            Utils::UpdateObject);
+                // cylinder->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
+                //                            utils::UpdateObject);
             } else if (geo_type == "sphere") {
-                auto sphere = link->addCollider<Geometry::SphereCollider3f>(collider.geometry.sphere_radius.value());
-                sphere->setRelativeFrame(collider.origin.xyz, Utils::getRotation<float>(collider.origin.rpy));
+                auto sphere = link->addCollider<geometry::SphereCollider3f>(collider.geometry.sphere_radius.value());
+                sphere->setRelativeFrame(collider.origin.xyz, utils::getRotation<float>(collider.origin.rpy));
                 sphere->name() = geo_name;
             } else if (geo_type == "mesh") {
                 /// TODO: (xinyuy) use convexhull which decompose mesh
@@ -166,32 +165,32 @@ void URDFLoader::operator>>(Robot &robot) {
                 //     path = urdf_path.substr(0, pos) + '/' + path;
                 // }
                 // std::cout << "path=" << path << std::endl;
-                // std::shared_ptr<Geometry::PolygonMesh> mesh = std::make_shared<Geometry::PolygonMesh>(path);
+                // std::shared_ptr<geometry::PolygonMesh> mesh = std::make_shared<geometry::PolygonMesh>(path);
                 // mesh->scale(collider.geometry.mesh_info.value().second);
-                // mesh->frame().setLocalCoordinate(collider.origin.xyz, Utils::getRotation(collider.origin.rpy));
+                // mesh->frame().setLocalCoordinate(collider.origin.xyz, utils::getRotation(collider.origin.rpy));
                 // mesh->name() = geo_name;
             } else if (geo_type == "capsule") {
                 Eigen::Vector2f size = collider.geometry.capsule_size.value();
                 /// TODO: support length, radius constructor
-                auto capsule = link->addCollider<Geometry::CapsuleCollider3f>(size.x(), size.y());
-                capsule->setRelativeFrame(collider.origin.xyz, Utils::getRotation(collider.origin.rpy));
+                auto capsule = link->addCollider<geometry::CapsuleCollider3f>(size.x(), size.y());
+                capsule->setRelativeFrame(collider.origin.xyz, utils::getRotation(collider.origin.rpy));
                 capsule->name() = geo_name;
-                capsule->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), Utils::Frame3f{},
-                                          Utils::Transform3f::ImplUpdate);
+                capsule->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
+                                          utils::Transform3f::ImplUpdate);
             }
             index++;
         }
         robot.addLink(link);
     }
     for (auto it = joints.begin(); it != joints.end(); ++it) {
-        std::shared_ptr<PhysicsEngine::Kinematics::Joint> joint;
+        std::shared_ptr<physics::kinematics::Joint> joint;
         if (it->second.type == "fixed") {
-            joint = std::make_shared<PhysicsEngine::Kinematics::FixedJoint>(it->first);
+            joint = std::make_shared<physics::kinematics::FixedJoint>(it->first);
         } else if (it->second.type == "continuous") {
-            auto cj = std::make_shared<PhysicsEngine::Kinematics::ContinousJoint>(it->first, it->second.axis.value());
+            auto cj = std::make_shared<physics::kinematics::ContinousJoint>(it->first, it->second.axis.value());
             joint = cj;
         } else if (it->second.type == "revolute") {
-            auto rj = std::make_shared<PhysicsEngine::Kinematics::RevolauteJoint>(it->first, it->second.axis.value());
+            auto rj = std::make_shared<physics::kinematics::RevolauteJoint>(it->first, it->second.axis.value());
             if (it->second.limit) {
                 rj->limit().lower = it->second.limit->lower;
                 rj->limit().upper = it->second.limit->upper;
@@ -203,7 +202,7 @@ void URDFLoader::operator>>(Robot &robot) {
             }
             joint = rj;
         } else if (it->second.type == "prismatic") {
-            auto pj = std::make_shared<PhysicsEngine::Kinematics::PrismaticJoint>(it->first, it->second.axis.value());
+            auto pj = std::make_shared<physics::kinematics::PrismaticJoint>(it->first, it->second.axis.value());
             if (it->second.limit) {
                 pj->limit().lower = it->second.limit->lower;
                 pj->limit().upper = it->second.limit->upper;
@@ -215,11 +214,11 @@ void URDFLoader::operator>>(Robot &robot) {
             }
             joint = pj;
         } else if (it->second.type == "floating") {
-            joint = std::make_shared<PhysicsEngine::Kinematics::FloatingJoint>(it->first);
+            joint = std::make_shared<physics::kinematics::FloatingJoint>(it->first);
         } else if (it->second.type == "planar") {
-            joint = std::make_shared<PhysicsEngine::Kinematics::PlanarJoint>(it->first, it->second.axis.value());
+            joint = std::make_shared<physics::kinematics::PlanarJoint>(it->first, it->second.axis.value());
         }
-        joint->setRelativeFrame(it->second.origin.xyz, Utils::getRotation(it->second.origin.rpy));
+        joint->setRelativeFrame(it->second.origin.xyz, utils::getRotation(it->second.origin.rpy));
         joint->setChildParentLink(it->second.child_name, it->second.parent_name);
         robot.addJoint(joint);
     }
@@ -527,7 +526,7 @@ std::optional<URDFJoint::Dynamics> URDFLoader::dynamicsParser(tinyxml2::XMLEleme
         dynamics.friction = std::stod(dynamics_elem->Attribute("friction"));
     }
 
-    Utils::println("damping={}, friction={}", dynamics.damping, dynamics.friction);
+    utils::println("damping={}, friction={}", dynamics.damping, dynamics.friction);
     return dynamics;
 }
 
@@ -547,7 +546,7 @@ std::optional<URDFJoint::Limit> URDFLoader::limitParser(tinyxml2::XMLElement *li
     if (limit_elem->Attribute("velocity")) {
         limit.velocity = std::stod(limit_elem->Attribute("velocity"));
     }
-    Utils::println("lower={}, upper={}, effort={}. velocity={}", limit.lower, limit.upper, limit.effort,
+    utils::println("lower={}, upper={}, effort={}. velocity={}", limit.lower, limit.upper, limit.effort,
                    limit.velocity);
     return limit;
 }
@@ -587,7 +586,7 @@ std::optional<URDFJoint::SafetyController> URDFLoader::safetyControllerParser(ti
     if (safety_elem->Attribute("k_velocity")) {
         safety_controller.k_velocity = std::stod(safety_elem->Attribute("k_velocity"));
     }
-    Utils::println("soft_lower_limit={}, soft_upper_limit={}, k_position={}. k_velocity={}",
+    utils::println("soft_lower_limit={}, soft_upper_limit={}, k_position={}. k_velocity={}",
                    safety_controller.soft_lower_limit, safety_controller.soft_upper_limit, safety_controller.k_position,
                    safety_controller.k_velocity);
     return safety_controller;
@@ -634,5 +633,5 @@ TransmissionActuator URDFLoader::actuatorParser(tinyxml2::XMLElement *actuator_e
     return actuator;
 }
 
-} // namespace Robotics
-} // namespace Vernon
+} // namespace robotics
+} // namespace vernon

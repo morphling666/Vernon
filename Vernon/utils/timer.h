@@ -4,8 +4,8 @@
 #include <functional>
 #include <thread>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 class Timer {
 public:
@@ -28,7 +28,7 @@ protected:
     int loop_count;
 };
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 
 #endif

@@ -20,7 +20,7 @@
 #include <iostream>
 #include <vector>
 
-namespace Vernon {
+namespace vernon {
 
 enum VernonWidgetType {
     Vernon_Widget,
@@ -254,5 +254,5 @@ void createWidgets(QWidget *parent, std::string_view &&vname, ObjType &&obj,
     }
 }
 
-} // namespace Vernon
+} // namespace vernon
 #endif

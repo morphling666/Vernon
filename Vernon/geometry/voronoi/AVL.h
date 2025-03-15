@@ -7,7 +7,7 @@
 #define LEFT_CHILD 0
 #define RIGHT_CHILD 1
 
-namespace Vernon {
+namespace vernon {
 
 struct Parabola {
     Parabola() {}
@@ -277,6 +277,6 @@ private:
     AVLNode *root;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

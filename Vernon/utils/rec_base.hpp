@@ -10,8 +10,8 @@
 #include <unordered_map>
 #include <vector>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 /// \brief only zero or one type(in Ts) should in typeset
 template <typename... Ts> class TypeSet {
@@ -220,6 +220,6 @@ public:
     }
 };
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 #endif

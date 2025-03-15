@@ -6,27 +6,27 @@
 
 namespace Eigen {
 
-using Matrix3e = Matrix3<Vernon::Symbolic::Expression>;
-using Matrix3s = Matrix3<Vernon::Symbolic::Symbol>;
-using Matrix4e = Matrix4<Vernon::Symbolic::Expression>;
-using Matrix4s = Matrix4<Vernon::Symbolic::Symbol>;
-using MatrixXe = MatrixX<Vernon::Symbolic::Expression>;
-using MatrixXs = MatrixX<Vernon::Symbolic::Symbol>;
+using Matrix3e = Matrix3<vernon::symbolic::Expression>;
+using Matrix3s = Matrix3<vernon::symbolic::Symbol>;
+using Matrix4e = Matrix4<vernon::symbolic::Expression>;
+using Matrix4s = Matrix4<vernon::symbolic::Symbol>;
+using MatrixXe = MatrixX<vernon::symbolic::Expression>;
+using MatrixXs = MatrixX<vernon::symbolic::Symbol>;
 
-using Vector3e = Vector3<Vernon::Symbolic::Expression>;
-using Vector3s = Vector3<Vernon::Symbolic::Symbol>;
-using Vector4e = Vector4<Vernon::Symbolic::Expression>;
-using Vector4s = Vector4<Vernon::Symbolic::Symbol>;
-using VectorXe = VectorX<Vernon::Symbolic::Expression>;
-using VectorXs = VectorX<Vernon::Symbolic::Symbol>;
+using Vector3e = Vector3<vernon::symbolic::Expression>;
+using Vector3s = Vector3<vernon::symbolic::Symbol>;
+using Vector4e = Vector4<vernon::symbolic::Expression>;
+using Vector4s = Vector4<vernon::symbolic::Symbol>;
+using VectorXe = VectorX<vernon::symbolic::Expression>;
+using VectorXs = VectorX<vernon::symbolic::Symbol>;
 
-using AngleAxise = AngleAxis<Vernon::Symbolic::Expression>;
+using AngleAxise = AngleAxis<vernon::symbolic::Expression>;
 
 // permits to get the epsilon, dummy_precision, lowest, highest functions
-template <> struct NumTraits<Vernon::Symbolic::Expression> : GenericNumTraits<Vernon::Symbolic::Expression> {
-    typedef Vernon::Symbolic::Expression Real;
-    typedef Vernon::Symbolic::Expression NonInteger;
-    typedef Vernon::Symbolic::Expression Nested;
+template <> struct NumTraits<vernon::symbolic::Expression> : GenericNumTraits<vernon::symbolic::Expression> {
+    typedef vernon::symbolic::Expression Real;
+    typedef vernon::symbolic::Expression NonInteger;
+    typedef vernon::symbolic::Expression Nested;
     static inline Real epsilon() { return 0; }
     static inline Real dummy_precision() { return 0; }
     static inline int digits10() { return 0; }
@@ -42,15 +42,15 @@ template <> struct NumTraits<Vernon::Symbolic::Expression> : GenericNumTraits<Ve
 };
 
 } // namespace Eigen
-namespace Vernon {
-namespace Symbolic {
+namespace vernon {
+namespace symbolic {
 
 Eigen::MatrixXs makeMatrixSymbol(const std::string &name, int row, int col);
 
 Eigen::VectorXs makeVectorSymbol(const std::string &name, int row);
 
-template <int Rows> Eigen::Vector<Vernon::Symbolic::Symbol, Rows> makeVectorSymbol(const std::string &name) {
-    Eigen::Vector<Vernon::Symbolic::Symbol, Rows> vector;
+template <int Rows> Eigen::Vector<vernon::symbolic::Symbol, Rows> makeVectorSymbol(const std::string &name) {
+    Eigen::Vector<vernon::symbolic::Symbol, Rows> vector;
     for (int i = 0; i < Rows; ++i) {
         vector(i) = Symbol(name + "_" + std::to_string(i));
     }
@@ -58,8 +58,8 @@ template <int Rows> Eigen::Vector<Vernon::Symbolic::Symbol, Rows> makeVectorSymb
 }
 
 template <int Rows, int Cols>
-Eigen::Matrix<Vernon::Symbolic::Symbol, Rows, Cols> makeMatrixSymbol(const std::string &name) {
-    Eigen::Matrix<Vernon::Symbolic::Symbol, Rows, Cols> matrix;
+Eigen::Matrix<vernon::symbolic::Symbol, Rows, Cols> makeMatrixSymbol(const std::string &name) {
+    Eigen::Matrix<vernon::symbolic::Symbol, Rows, Cols> matrix;
     for (int i = 0; i < Rows; ++i) {
         for (int j = 0; j < Cols; ++j) {
             matrix(i, j) = Symbol(name + "_" + std::to_string(i) + "_" + std::to_string(j));
@@ -85,9 +85,9 @@ Eigen::MatrixXe diff(const Eigen::VectorXe &expr, const Eigen::VectorXs &s);
 Eigen::MatrixXe simplify(const Eigen::MatrixXe &expr);
 
 template <int Rows, int Cols>
-Eigen::Matrix<Vernon::Symbolic::Expression, Rows, Cols>
-simplify(const Eigen::Matrix<Vernon::Symbolic::Expression, Rows, Cols> &expr) {
-    Eigen::Matrix<Vernon::Symbolic::Expression, Rows, Cols> e;
+Eigen::Matrix<vernon::symbolic::Expression, Rows, Cols>
+simplify(const Eigen::Matrix<vernon::symbolic::Expression, Rows, Cols> &expr) {
+    Eigen::Matrix<vernon::symbolic::Expression, Rows, Cols> e;
     for (int i = 0; i < Rows; ++i) {
         for (int j = 0; j < Cols; ++j) {
             e(i, j) = expr(i, j).simplify();
@@ -97,7 +97,7 @@ simplify(const Eigen::Matrix<Vernon::Symbolic::Expression, Rows, Cols> &expr) {
 }
 
 template <int Rows, int Cols>
-std::ostream &operator<<(std::ostream &o, const Eigen::Matrix<Vernon::Symbolic::Expression, Rows, Cols> &expr) {
+std::ostream &operator<<(std::ostream &o, const Eigen::Matrix<vernon::symbolic::Expression, Rows, Cols> &expr) {
     for (int i = 0; i < Rows; ++i) {
         o << "[ ";
         for (int j = 0; j < Cols; ++j) {
@@ -110,7 +110,7 @@ std::ostream &operator<<(std::ostream &o, const Eigen::Matrix<Vernon::Symbolic::
 
 std::ostream &operator<<(std::ostream &o, const Eigen::MatrixXe &expr);
 
-} // namespace Symbolic
-} // namespace Vernon
+} // namespace symbolic
+} // namespace vernon
 
 #endif

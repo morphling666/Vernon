@@ -4,7 +4,7 @@
 
 #include "common.h"
 
-namespace Vernon {
+namespace vernon {
 
 class ShaderWrapper {
 public:
@@ -19,5 +19,5 @@ private:
 
 std::unique_ptr<ShaderWrapper> new_shader(rust::Str vert, rust::Str frag);
 
-} // namespace Vernon
+} // namespace vernon
 #endif

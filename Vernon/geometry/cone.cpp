@@ -1,7 +1,7 @@
 #include "cone.h"
 #include "macro.h"
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 Cone::Cone() : PolygonMesh(), length(2.0), radius(1.0), latitude_level(1), longitude_level(8) {
     constructMesh(Eigen::Vector3f::Zero());
@@ -65,6 +65,6 @@ void Cone::constructMesh(const Eigen::Vector3f &origin) {
     meshFinalized();
 }
 
-} // namespace Geometry
+} // namespace geometry
 
-} // namespace Vernon
+} // namespace vernon

@@ -8,8 +8,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace Vernon {
-namespace ECS {
+namespace vernon {
+namespace ecs {
 
 extern uint32_t current_comp_id;
 extern std::unordered_map<std::type_index, uint32_t> component_type_id;
@@ -185,5 +185,5 @@ public:
     }
 };
 
-} // namespace ECS
-} // namespace Vernon
+} // namespace ecs
+} // namespace vernon

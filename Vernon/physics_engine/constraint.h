@@ -5,8 +5,8 @@
 #include <iostream>
 #include <variant>
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 
 /// \brief contact force is ortho to contact plane normal (\vec{n})
 /// when C_n(q) = n^T (C_a(q) - C_b(q)) = 0, contact force may exist
@@ -228,7 +228,7 @@ public:
     }
 };
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon
 
 #endif

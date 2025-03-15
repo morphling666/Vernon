@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 std::vector<std::string> splitString(const std::string &str_to_split, const std::string &split_str);
 
@@ -40,7 +40,7 @@ template <typename... Args> void println(const std::string &fmt, Args &&...args)
     format(std::cout, fmt + '\n', std::forward<Args>(args)...);
 }
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 
 #endif

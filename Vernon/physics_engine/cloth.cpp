@@ -2,13 +2,13 @@
 #include "logger/logger.h"
 #include "rigid_body.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 
 Cloth::Cloth() : PhysicsMaterial(PhysicsMaterialType::Cloth), _elasticity(24.f), _mass(0.1), solver_type(IMPLICIT) {}
 
 void Cloth::prepare() {
-    // Geometry::PolygonMesh *mesh = dynamic_cast<Geometry::PolygonMesh *>(obj);
+    // geometry::PolygonMesh *mesh = dynamic_cast<geometry::PolygonMesh *>(obj);
     // mesh->getVertices(points);
     init_points = points;
     // mesh->getNeighbourEdges(edges);
@@ -39,7 +39,7 @@ void Cloth::update(float delta_t) {
 
 // void Cloth::collide(const CollisionEvent &event, RigidBody &rigid_body) {
 //     float dampling = 0.5;
-//     // if (rigid->box_type == Utils::SPHERE_BOX) {
+//     // if (rigid->box_type == utils::SPHERE_BOX) {
 //     //     Eigen::Vector3f centroid = rigid_body->sbb.getCenter();
 //     //     float r = rigid_body->sbb.radius();
 //     //     for (auto it = points.begin(); it != points.end(); ++it) {
@@ -56,12 +56,12 @@ void Cloth::update(float delta_t) {
 // }
 
 void Cloth::postprocessStatus() {
-    // dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(points);
+    // dynamic_cast<geometry::PolygonMesh *>(obj)->updateVertex(points);
 }
 
 void Cloth::reset() {
     points = init_points;
-    // dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(init_points);
+    // dynamic_cast<geometry::PolygonMesh *>(obj)->updateVertex(init_points);
     for (auto it = points.begin(); it != points.end(); ++it) {
         int i = it->first;
         velocity[i].setZero();
@@ -164,5 +164,5 @@ void Cloth::PBDSolver(float delta_t) {
     }
 }
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon

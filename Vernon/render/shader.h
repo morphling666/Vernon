@@ -8,8 +8,8 @@
 #include <unordered_set>
 #include <vector>
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 enum UniformType { MATRIX4x4, MATRIX3x3, VECTOR4, VECTOR3, VECTOR2, SCALAR_FLOAT, SCALAR_INT, SAMPLER2D };
 
@@ -49,7 +49,7 @@ private:
     std::unordered_map<std::string, Shader> shaders;
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

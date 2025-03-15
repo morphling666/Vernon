@@ -2,8 +2,8 @@
 #include "geometry/mesh/polygon_mesh.h"
 // #include "geometry/surface_mesh/surface_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 HeatFlowMethod::HeatFlowMethod(PolygonMesh *mesh) : _mesh(mesh) {}
 
@@ -170,5 +170,5 @@ void HeatFlowMethod::geodesicDistance(int vertex_id) {
     }
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

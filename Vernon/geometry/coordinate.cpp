@@ -4,9 +4,9 @@
 using namespace std;
 using namespace Eigen;
 
-namespace Vernon {
+namespace vernon {
 
-namespace Geometry {
+namespace geometry {
 
 CoordinateTrait::CoordinateTrait() {
     coord_shader.shaderInit(vernon_base_dir + "shaders/coordinate.vert", vernon_base_dir + "shaders/coordinate.frag");
@@ -21,11 +21,11 @@ void CoordinateTrait::customedRenderFace(Scene *scene, PolygonMesh *mesh) {
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     const Eigen::Matrix4f &projection = camera->projection();
     Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
-    coord_shader.SetUniformLocation(projection.data(), Render::MATRIX4x4, 1, "projection");
-    coord_shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
-    coord_shader.SetUniformLocation(camera->view().data(), Render::MATRIX4x4, 1, "view");
+    coord_shader.SetUniformLocation(projection.data(), render::MATRIX4x4, 1, "projection");
+    coord_shader.SetUniformLocation(model_mat.data(), render::MATRIX4x4, 1, "model");
+    coord_shader.SetUniformLocation(camera->view().data(), render::MATRIX4x4, 1, "view");
 
-    coord_shader.SetUniformLocation(color.data(), Render::VECTOR3, 1, "color");
+    coord_shader.SetUniformLocation(color.data(), render::VECTOR3, 1, "color");
     // mesh->render_pass->prepareRuntimeResource();
 
     // for (auto mg = mesh->getMaterialGroup().begin(); mg != mesh->getMaterialGroup().end(); ++mg) {
@@ -144,7 +144,7 @@ CoordinateScaler::CoordinateScaler(const Eigen::Vector3f &size, const Eigen::Vec
     // render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
 }
 
-} // namespace Geometry
+} // namespace geometry
 
 CoordinateComponentor::CoordinateComponentor(Scene *sc)
     : cube_center(0.1, 0.1, 0.1), cube_x(0.4, 0.05, 0.05), cube_y(0.05, 0.4, 0.05), cube_z(0.05, 0.05, 0.4),
@@ -190,7 +190,7 @@ CoordinateComponentor::CoordinateComponentor(Scene *sc)
 }
 
 void CoordinateComponentor::resetCoordinate() {
-    Eigen::Matrix4f translate = Utils::translate<float, 3>(Eigen::Matrix4f::Identity(), -origin);
+    Eigen::Matrix4f translate = utils::translate<float, 3>(Eigen::Matrix4f::Identity(), -origin);
     Eigen::Matrix4f coord_rot = toRotationMatrix();
     Eigen::Matrix4f trans = coord_rot.transpose() * translate;
     origin.setZero();
@@ -209,13 +209,13 @@ void CoordinateComponentor::resetCoordinate() {
     rotate_z.homogeneousTransform(trans);
 }
 
-void CoordinateComponentor::setFrame(const Utils::Frame3f &frame, bool fixed) {
+void CoordinateComponentor::setFrame(const utils::Frame3f &frame, bool fixed) {
     ref_frame = frame;
     is_fixed = fixed;
     resetCoordinate();
-    coord_x = frame.worldAxis(Utils::AXIS_X);
-    coord_y = frame.worldAxis(Utils::AXIS_Y);
-    coord_z = frame.worldAxis(Utils::AXIS_Z);
+    coord_x = frame.worldAxis(utils::AXIS_X);
+    coord_y = frame.worldAxis(utils::AXIS_Y);
+    coord_z = frame.worldAxis(utils::AXIS_Z);
     Eigen::Matrix3f rot = frame.getWorldRotation();
     cube_center.rotate(rot);
     cube_x.rotate(rot);
@@ -237,8 +237,8 @@ void CoordinateComponentor::setFrame(const Utils::Frame3f &frame, bool fixed) {
     updateOrigin(frame.worldOrigin());
 }
 
-Utils::Frame3f CoordinateComponentor::getFrame() {
-    // return Utils::Transform(origin, coord_x, coord_y, coord_z);
+utils::Frame3f CoordinateComponentor::getFrame() {
+    // return utils::Transform(origin, coord_x, coord_y, coord_z);
     return ref_frame;
 }
 
@@ -328,9 +328,9 @@ Eigen::Matrix4f CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_
     rotate_z.translate(move_vector);
 
     Eigen::Matrix4f trans =
-        Utils::translate<float>(Eigen::Matrix4f::Identity(), getFrame().mapFromWorldToLocalVector(move_vector));
+        utils::translate<float>(Eigen::Matrix4f::Identity(), getFrame().mapFromWorldToLocalVector(move_vector));
     origin += move_vector;
-    // Eigen::Matrix4f trans = Utils::translate<float>(Eigen::Matrix4f::Identity(), move_vector);
+    // Eigen::Matrix4f trans = utils::translate<float>(Eigen::Matrix4f::Identity(), move_vector);
     return trans;
 }
 
@@ -388,7 +388,7 @@ Eigen::Matrix4f CoordinateComponentor::updateScale(const Eigen::Vector2f &screen
     default:
         break;
     }
-    Eigen::Matrix4f trans = Utils::scale<float>(Eigen::Matrix4f::Identity(), scale_vector);
+    Eigen::Matrix4f trans = utils::scale<float>(Eigen::Matrix4f::Identity(), scale_vector);
     return trans;
 }
 
@@ -436,8 +436,8 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
         break;
     }
     // update coordinates
-    Eigen::Matrix4f rot = Utils::rotate<float>(Eigen::Matrix4f::Identity(), theta_stride, axis);
-    Eigen::Matrix4f local_rot = Utils::rotate<float>(Eigen::Matrix4f::Identity(), theta_stride, local_axis);
+    Eigen::Matrix4f rot = utils::rotate<float>(Eigen::Matrix4f::Identity(), theta_stride, axis);
+    Eigen::Matrix4f local_rot = utils::rotate<float>(Eigen::Matrix4f::Identity(), theta_stride, local_axis);
     if (!is_fixed) {
         Eigen::Matrix3f rot_to_world = ref_frame.getWorldRotation();
         Eigen::Matrix4f rot_to_world44 = Eigen::Matrix4f::Identity();
@@ -456,7 +456,7 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
         coord.col(0) = coord_x;
         coord.col(1) = coord_y;
         coord.col(2) = coord_z;
-        coord = Utils::GramSchmidtProcess<float, 3>(coord);
+        coord = utils::GramSchmidtProcess<float, 3>(coord);
         coord_x = coord.col(0);
         coord_y = coord.col(1);
         coord_z = coord.col(2);
@@ -481,7 +481,7 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
 }
 
 Eigen::Matrix4f CoordinateComponentor::updatePosition(const Eigen::Vector2f &screen_offset) {
-    ref_frame = Utils::Frame3f(origin, {coord_x, coord_y, coord_z});
+    ref_frame = utils::Frame3f(origin, {coord_x, coord_y, coord_z});
     Eigen::Matrix4f trans = Eigen::Matrix4f::Identity();
     switch (mode) {
     case MOVE_MODE:
@@ -499,18 +499,18 @@ Eigen::Matrix4f CoordinateComponentor::updatePosition(const Eigen::Vector2f &scr
     return trans;
 }
 
-void CoordinateComponentor::updateActiveComponent(Geometry::Ray3f &ray) {
-    Geometry::RayIntersectionf intersect;
+void CoordinateComponentor::updateActiveComponent(geometry::Ray3f &ray) {
+    geometry::RayIntersectionf intersect;
     intersect.t = std::numeric_limits<float>::max();
     switch (mode) {
     case MOVE_MODE: {
-        Geometry::RayIntersectionf intersect_c;
+        geometry::RayIntersectionf intersect_c;
         cube_center.rayIntersection(ray, intersect_c);
-        Geometry::RayIntersectionf intersect_x;
+        geometry::RayIntersectionf intersect_x;
         move_x.rayIntersection(ray, intersect_x);
-        Geometry::RayIntersectionf intersect_y;
+        geometry::RayIntersectionf intersect_y;
         move_y.rayIntersection(ray, intersect_y);
-        Geometry::RayIntersectionf intersect_z;
+        geometry::RayIntersectionf intersect_z;
         move_z.rayIntersection(ray, intersect_z);
 
         intersect.is_hit = intersect_c.is_hit || intersect_x.is_hit || intersect_y.is_hit || intersect_z.is_hit;
@@ -533,15 +533,15 @@ void CoordinateComponentor::updateActiveComponent(Geometry::Ray3f &ray) {
         break;
     }
     case SCALE_MODE: {
-        Geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
+        geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
         cube_x.rayIntersection(ray, intersect_x);
         cube_y.rayIntersection(ray, intersect_y);
         cube_z.rayIntersection(ray, intersect_z);
 
-        Geometry::RayIntersectionf intersect_c;
+        geometry::RayIntersectionf intersect_c;
         cube_center.rayIntersection(ray, intersect_c);
 
-        Geometry::RayIntersectionf intersect_sx, intersect_sy, intersect_sz;
+        geometry::RayIntersectionf intersect_sx, intersect_sy, intersect_sz;
         scale_x.rayIntersection(ray, intersect_sx);
         scale_y.rayIntersection(ray, intersect_sy);
         scale_z.rayIntersection(ray, intersect_sz);
@@ -579,7 +579,7 @@ void CoordinateComponentor::updateActiveComponent(Geometry::Ray3f &ray) {
         break;
     }
     case ROTATE_MODE:
-        Geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
+        geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
         rotate_x.rayIntersection(ray, intersect_x);
         rotate_y.rayIntersection(ray, intersect_y);
         rotate_z.rayIntersection(ray, intersect_z);
@@ -603,14 +603,14 @@ void CoordinateComponentor::updateActiveComponent(Geometry::Ray3f &ray) {
         active_component = COMPONENT_NONE;
 }
 
-void CoordinateComponentor::highlightHitComponent(Geometry::Ray3f &ray) {
-    Geometry::RayIntersectionf intersect;
+void CoordinateComponentor::highlightHitComponent(geometry::Ray3f &ray) {
+    geometry::RayIntersectionf intersect;
     intersect.t = std::numeric_limits<float>::max();
     switch (mode) {
     case MOVE_MODE: {
-        Geometry::RayIntersectionf intersect_c;
+        geometry::RayIntersectionf intersect_c;
         cube_center.rayIntersection(ray, intersect_c);
-        Geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
+        geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
         move_x.rayIntersection(ray, intersect_x);
         move_y.rayIntersection(ray, intersect_y);
         move_z.rayIntersection(ray, intersect_z);
@@ -634,15 +634,15 @@ void CoordinateComponentor::highlightHitComponent(Geometry::Ray3f &ray) {
         break;
     }
     case SCALE_MODE: {
-        Geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
+        geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
         cube_x.rayIntersection(ray, intersect_x);
         cube_y.rayIntersection(ray, intersect_y);
         cube_z.rayIntersection(ray, intersect_z);
 
-        Geometry::RayIntersectionf intersect_c;
+        geometry::RayIntersectionf intersect_c;
         cube_center.rayIntersection(ray, intersect_c);
 
-        Geometry::RayIntersectionf intersect_sx, intersect_sy, intersect_sz;
+        geometry::RayIntersectionf intersect_sx, intersect_sy, intersect_sz;
         scale_x.rayIntersection(ray, intersect_sx);
         scale_y.rayIntersection(ray, intersect_sy);
         scale_z.rayIntersection(ray, intersect_sz);
@@ -680,7 +680,7 @@ void CoordinateComponentor::highlightHitComponent(Geometry::Ray3f &ray) {
         break;
     }
     case ROTATE_MODE:
-        Geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
+        geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
         rotate_x.rayIntersection(ray, intersect_x);
         rotate_y.rayIntersection(ray, intersect_y);
         rotate_z.rayIntersection(ray, intersect_z);
@@ -727,7 +727,7 @@ void CoordinateComponentor::render() {
     coord_scale_vec.y() = ratio;
     coord_scale_vec.z() = ratio;
     // transform convert to double
-    Utils::Frame3f tmp_frame(origin, {coord_x, coord_y, coord_z});
+    utils::Frame3f tmp_frame(origin, {coord_x, coord_y, coord_z});
     cube_center.scaleInRefFrame(coord_scale_vec, tmp_frame);
     move_x.scaleInRefFrame(coord_scale_vec, tmp_frame);
     move_y.scaleInRefFrame(coord_scale_vec, tmp_frame);
@@ -797,4 +797,4 @@ void CoordinateComponentor::render() {
     }
 }
 
-} // namespace Vernon
+} // namespace vernon

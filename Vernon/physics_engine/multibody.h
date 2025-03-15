@@ -12,8 +12,8 @@
 #include <typeindex>
 #include <unsupported/Eigen/AutoDiff>
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 
 /// \brief joint parameterize, vJ = S \dot{q} + sigma
 template <typename T> struct JointParam {
@@ -78,9 +78,9 @@ template <typename T> struct FKResult {
 /// also we can transform to G^T*M*G*v_dot + C = \tau + constraint_force
 template <typename T> class MultibodyMinimalCoordinates {
 public:
-    MultibodyMinimalCoordinates(Kinematics::Skeleton *skeleton = nullptr);
-    void setSkeleton(Kinematics::Skeleton *skeleton);
-    Kinematics::Skeleton *skeleton() { return _skeleton; }
+    MultibodyMinimalCoordinates(kinematics::Skeleton *skeleton = nullptr);
+    void setSkeleton(kinematics::Skeleton *skeleton);
+    kinematics::Skeleton *skeleton() { return _skeleton; }
     /// \brief inverse kinematics helper function
     /// \param gv_dot: generalized accelerate in local frame
     /// \param gv: generalized velocity in rest frame
@@ -112,9 +112,9 @@ protected:
     JointParam<T> calcJointParam(int joint_id, const Eigen::VectorX<T> &q, const Eigen::VectorX<T> &gv) const;
     SpatialMatrix<T> calcSpatialInertia(int joint_id, const Eigen::VectorX<T> &q) const;
 
-    Kinematics::Skeleton *_skeleton;
-    std::vector<Kinematics::Joint *> joints;
-    std::vector<Kinematics::Link *> links;
+    kinematics::Skeleton *_skeleton;
+    std::vector<kinematics::Joint *> joints;
+    std::vector<kinematics::Link *> links;
     // generalized_velocity/generalized_accelerate start index
     std::vector<int> joint_start_index;
     // configuration start index
@@ -171,7 +171,7 @@ using MultiBodyAutoDiff = MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eige
 
 class MultiBody : public MultibodyMinimalCoordinates<double>, public PhysicsMaterial {
 public:
-    MultiBody(Kinematics::Skeleton *skeleton = nullptr);
+    MultiBody(kinematics::Skeleton *skeleton = nullptr);
     int degreeOfFreedom() const { return _skeleton->degreeOfFreedom(); }
     void step(double delta_t) override;
     void reset() override;
@@ -182,9 +182,10 @@ public:
                                                             const Eigen::VectorXd &delta_gv, double delta_t) const;
     void updateCurrentState() override;
     std::tuple<Eigen::MatrixXd, Eigen::MatrixXd> linearize();
+    MultiBodyAutoDiff *getMultibodyAutodiff() { return multibody_autodiff.get(); }
 
 protected:
-    void recursiveResetFrame(Utils::Transform3f *obj);
+    void recursiveResetFrame(utils::Transform3f *obj);
     std::unique_ptr<MultiBodyAutoDiff> multibody_autodiff;
 };
 
@@ -196,10 +197,10 @@ using AutoDiffMotionVectord = MotionVector<Eigen::AutoDiffScalar<Eigen::VectorXd
 using AutoDiffForceVectord = ForceVector<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
 using AutoDiffSpatialMatrixd = SpatialMatrix<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon
 
-extern template class Vernon::PhysicsEngine::MultibodyMinimalCoordinates<double>;
-extern template class Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
-extern template class Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Vernon::Symbolic::Expression>;
+extern template class vernon::physics::MultibodyMinimalCoordinates<double>;
+extern template class vernon::physics::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
+extern template class vernon::physics::MultibodyMinimalCoordinates<vernon::symbolic::Expression>;
 #endif

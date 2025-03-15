@@ -1,7 +1,7 @@
 #include "camera_wrapper.h"
 #include "render/camera.h"
 
-namespace Vernon {
+namespace vernon {
 
 class CameraWrapper::CameraWrapperImpl {
 public:
@@ -44,4 +44,4 @@ std::unique_ptr<CameraWrapper> new_camera(std::int32_t camera_type, const float 
     return std::make_unique<CameraWrapper>(camera_type, pos, focus, up_vec);
 }
 
-} // namespace Vernon
+} // namespace vernon

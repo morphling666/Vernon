@@ -2,7 +2,7 @@
 #include "imgui.h"
 #include "logger/logger.h"
 
-namespace Vernon {
+namespace vernon {
 
 void MouseDragEvent::sendPayload(const std::string &name, void *data, size_t size) const {
     ImGui::SetDragDropPayload(name.c_str(), data, size);
@@ -97,6 +97,6 @@ void UIElement::close() {
     style_sheet.visual.clear();
 }
 
-UIElement::~UIElement() { Utils::println("element dtor: {}", _handle); }
+UIElement::~UIElement() { utils::println("element dtor: {}", _handle); }
 
-} // namespace Vernon
+} // namespace vernon

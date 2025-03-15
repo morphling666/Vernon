@@ -7,8 +7,8 @@
 #include <string>
 
 namespace py = pybind11;
-namespace Vernon {
-namespace ECS {
+namespace vernon {
+namespace ecs {
 class EntityManager;
 }
 
@@ -55,12 +55,12 @@ public:
     static void createWorld(const std::string &name);
     static void makeCurrentWorld(const std::string &name);
     static World *currentWorld();
-    ECS::EntityManager *manager();
+    ecs::EntityManager *manager();
     std::string name() const { return _name; }
 
 protected:
     World(const std::string &name);
-    std::unique_ptr<ECS::EntityManager> _manager;
+    std::unique_ptr<ecs::EntityManager> _manager;
     std::string _name;
 };
 
@@ -68,6 +68,6 @@ struct PropertyTag {
     static std::string property_tags[8];
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

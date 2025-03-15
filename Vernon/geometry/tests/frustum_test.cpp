@@ -2,7 +2,7 @@
 #include <gtest/gtest.h>
 #include <iostream>
 using namespace Eigen;
-using namespace Vernon::Geometry;
+using namespace vernon::geometry;
 
 TEST(FrustumTest, CheckRelation) {
     Frustum3f region;

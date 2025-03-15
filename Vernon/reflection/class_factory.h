@@ -4,7 +4,7 @@
 #include <iostream>
 #include <string>
 #include <unordered_map>
-namespace Vernon {
+namespace vernon {
 
 typedef void *(*ConstructFunc)();
 
@@ -52,6 +52,6 @@ public:
     std::unordered_map<std::string_view, std::unordered_map<std::string_view, ConstructFunc>> category_construct_map;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif // CLASS_FACTORY_H

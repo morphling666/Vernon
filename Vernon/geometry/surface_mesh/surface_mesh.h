@@ -15,24 +15,24 @@
 #include <unordered_set>
 #include <vector>
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 class RenderAttrBuffer;
 class MeshGroupBase;
 class MeshManager;
 
-} // namespace Render
-namespace Geometry {
+} // namespace render
+namespace geometry {
 
 struct MeshMaterialGroup : public MeshGroup {
     MeshMaterialGroup();
     // copy on write material
-    Render::MaterialCOW material;
+    render::MaterialCOW material;
 };
 
 struct MaterialChange {
-    Render::MaterialCOW material;
+    render::MaterialCOW material;
 };
 
 /// \ brief update vertex data or new vertex data
@@ -42,7 +42,7 @@ struct VertexUpdate {
 };
 
 class SurfaceMesh : public Primitive {
-    friend class Render::MeshManager;
+    friend class render::MeshManager;
 
 public:
     SurfaceMesh(std::string name = "");
@@ -74,9 +74,9 @@ public:
     const std::unordered_map<std::string, MeshMaterialGroup> &materialGroup() const { return material_group; }
 
     /// \brief add material
-    void applyMaterial(const Render::MaterialCOW &material);
+    void applyMaterial(const render::MaterialCOW &material);
 
-    void applyMaterial(const Render::MaterialCOW &material, const std::string &group_name);
+    void applyMaterial(const render::MaterialCOW &material, const std::string &group_name);
 
     void setSmoothLevel(int level, const std::string &mesh_group_name) {
         material_group[mesh_group_name].smooth_level = level;
@@ -106,7 +106,7 @@ public:
     VertexAttr faceVertexAttr(FaceId fid, VertexId vid) const;
     void updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid, const Eigen::VectorXf &data);
 
-    const Eigen::Vector3f &center() const { return _center; }
+    const Eigen::Vector3f &center() const { return center_; }
 
     /// \brief face triangles index of vertex attr
     const IndexFace &face(FaceId id) const;
@@ -123,18 +123,18 @@ protected:
 
     // transform model
     void frameUpdate() override;
-    void chasingFrame(const Utils::Frame3f &from_frame, const Utils::Frame3f &to_frame) override;
-    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) override;
-    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) override;
-    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) override;
-    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame3f &ref_frame) override;
+    void chasingFrame(const utils::Frame3f &from_frame, const utils::Frame3f &to_frame) override;
+    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) override;
+    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const utils::Frame3f &ref_frame) override;
+    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const utils::Frame3f &ref_frame) override;
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const utils::Frame3f &ref_frame) override;
 
 private:
     // id manager, data will be add to lod buffers
     IDManager vertex_id_manager;
     IDManager face_id_manager;
 
-    Eigen::Vector3f _center{0, 0, 0};
+    Eigen::Vector3f center_{0, 0, 0};
     // face data
     std::unordered_map<FaceId, IndexFace> index_faces;
     // [slot num, uvs]
@@ -142,12 +142,12 @@ private:
     // topo information
     BMesh mesh_topo;
     // bvh
-    std::unique_ptr<Utils::BVHTree> bvh;
+    std::unique_ptr<utils::BVHTree> bvh;
     // store face data, used in render to avoid too much dup data
-    SurfaceMeshProxy _proxy;
+    SurfaceMeshProxy proxy_;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

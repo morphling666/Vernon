@@ -3,8 +3,8 @@
 
 #include "geometry/common.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 class PolygonMesh;
 /// \brief siggraph paper: Efficient Bijective Parameterizations
@@ -28,7 +28,7 @@ private:
     PolygonMesh *_mesh;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

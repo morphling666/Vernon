@@ -64,7 +64,7 @@ struct BattleEvent {
     bool mana_full;
 };
 
-namespace Vernon {
+namespace vernon {
 
 inline std::string assets_base_dir = "/Users/yuanxinyu/Vernon/applications/game/assets/";
 
@@ -106,14 +106,14 @@ private:
     int cur_frame;
     FiniteStateMachine<BattleState> battle_fsm;
     std::queue<std::function<void()>> event_queue;
-    Utils::Tick prepare_tick;
+    utils::Tick prepare_tick;
     // bool prepare_start = false;
     EventHandler battle_manager;
 
     std::vector<SkillType> cur_cards;
     std::unordered_map<SkillType, std::shared_ptr<Button>> skill_cards;
-    Utils::LogicTick logic_battle_tick;
-    Utils::Tick battle_tick;
+    utils::LogicTick logic_battle_tick;
+    utils::Tick battle_tick;
     bool battle_end;
     float logic_frame_step;
     std::unordered_map<int, std::shared_ptr<Hero>> enermys;
@@ -127,5 +127,5 @@ private:
     std::unordered_map<SkillGenreType, UIElementHandle> genre_handle;
 };
 
-} // namespace Vernon
+} // namespace vernon
 #endif

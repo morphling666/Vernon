@@ -5,7 +5,7 @@
 #include "utils/graph.h"
 #include "utils/module.h"
 
-namespace Vernon {
+namespace vernon {
 
 enum class SystemExecTag { Start, Update, FixedUpdate };
 class SystemBase;
@@ -17,9 +17,9 @@ struct TickIntervalChange {
     SystemBase *system{nullptr};
 };
 
-class SystemBase : public Utils::Module {
+class SystemBase : public utils::Module {
 public:
-    template <typename... SystemT> SystemBase(SystemT &&...inputs) : Utils::Module(std::forward<SystemT>(inputs)...) {}
+    template <typename... SystemT> SystemBase(SystemT &&...inputs) : utils::Module(std::forward<SystemT>(inputs)...) {}
     /// \brief fixedupdate interval
     Duration tickInterval() const { return tick_interval; }
     /// \brief change fixedupdate interval
@@ -82,7 +82,7 @@ struct TickGroup {
     Duration last_time_budget{0ms};
 };
 
-class SystemGraph : public Utils::EventBundle {
+class SystemGraph : public utils::EventBundle {
 public:
     SystemGraph() : first_execute(true), need_sort(true) {}
     template <typename T, typename... Args> T *addSystem(Args &&...args) {
@@ -190,12 +190,12 @@ private:
     TimePoint cur_ts;
     TimePoint last_ts;
     std::unordered_map<double, TickGroup> tick_groups;
-    Utils::DirectedGraph<SystemBase *> graph;
+    utils::DirectedGraph<SystemBase *> graph;
     std::vector<std::unique_ptr<SystemBase>> systems;
     std::unordered_map<SystemBase *, size_t> ptr_to_pos;
     std::vector<SystemBase *> topo_sort;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

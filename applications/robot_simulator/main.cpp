@@ -32,8 +32,8 @@ void exampleWindow() {
 }
 
 int main() {
-    Vernon::World::createWorld("robot");
-    Vernon::RobotSim simulator;
+    vernon::World::createWorld("robot");
+    vernon::RobotSim simulator;
     simulator.run();
     return 0;
 }

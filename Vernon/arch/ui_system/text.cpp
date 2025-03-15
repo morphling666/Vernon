@@ -1,7 +1,7 @@
 #include "text.h"
 #include "imgui.h"
 #include "logger/logger.h"
-namespace Vernon {
+namespace vernon {
 
 Text::Text(const std::string &content) : UIElement(), _content(content) {}
 
@@ -24,4 +24,4 @@ void Text::begin() {
     // center); ImGui::SetWindowFontScale(1.0); std::cout<<"window:"<<_name<<",size="<<size<<std::endl;
 }
 
-} // namespace Vernon
+} // namespace vernon

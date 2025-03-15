@@ -2,8 +2,8 @@
 #include "logger/logger.h"
 #include "scene/scene.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 GeometryPass::GeometryPass(RenderContext *ctx, const std::shared_ptr<CascadedShadowMapPass> &shadow_pass,
                            const std::shared_ptr<SurfaceMeshPass> &mesh_pass)
@@ -122,10 +122,10 @@ void LightingPass::update() {
     light_render_group.resize(size);
     for (int i = 0; i < size; ++i) {
         if (auto sl = std::dynamic_pointer_cast<SpotLight>(derferred_lights[i])) {
-            Geometry::PolygonMesh *mesh = sl->attenuationGeometry();
+            geometry::PolygonMesh *mesh = sl->attenuationGeometry();
             light_render_group[i].addGroup(mesh, mesh->getMaterialGroup().begin()->second);
         } else if (auto pl = std::dynamic_pointer_cast<PointLight>(derferred_lights[i])) {
-            Geometry::PolygonMesh *mesh = pl->attenuationGeometry();
+            geometry::PolygonMesh *mesh = pl->attenuationGeometry();
             light_render_group[i].addGroup(mesh, mesh->getMaterialGroup().begin()->second);
         }
     }
@@ -290,5 +290,5 @@ void LightingPass::render() {
     default_fb.unbind();
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

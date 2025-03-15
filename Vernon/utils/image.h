@@ -4,8 +4,8 @@
 #include <Eigen/Eigen>
 #include <array>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 class Tensor {
 public:
@@ -46,7 +46,7 @@ protected:
     size_t _channel_num;
 };
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 
 #endif

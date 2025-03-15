@@ -1,7 +1,7 @@
 #include "brdf.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 MicrofacetBRDF::MicrofacetBRDF() {
     F0 = Eigen::Vector3f(0.04, 0.04, 0.04);
@@ -47,5 +47,5 @@ double MicrofacetBRDF::computeNormalDistribution(Eigen::Vector3f &n, Eigen::Vect
     return NDF->compute(n, h, roughness);
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

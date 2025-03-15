@@ -3,8 +3,8 @@
 #include "logger/logger.h"
 #include "scene/assets.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 BloomPass::BloomPass(RenderContext *ctx, int width, int height, int mip_level)
     : RenderPass("Bloom Pass"), _width(width), _height(height), context(ctx), karis_average_on_downsample(true),
@@ -44,7 +44,7 @@ BloomPass::BloomPass(RenderContext *ctx, int width, int height, int mip_level)
             mip.texture.createTexture(tex_image, params);
         }
 
-        Utils::println("Create bloom mip x={}, y={}", mip_int_size.x(), mip_int_size.y());
+        utils::println("Create bloom mip x={}, y={}", mip_int_size.x(), mip_int_size.y());
         mip_chain.emplace_back(mip);
     }
     _framebuffer.build();
@@ -84,7 +84,7 @@ void BloomPass::resize(int width, int height) {
             mip.texture.createTexture(tex_image, params);
         }
 
-        Utils::println("resize bloom mip x={}, y={}", mip_int_size.x(), mip_int_size.y());
+        utils::println("resize bloom mip x={}, y={}", mip_int_size.x(), mip_int_size.y());
         mip_chain[i] = mip;
     }
 }
@@ -204,5 +204,5 @@ const Texture2D &BloomPass::bloomMipTexture(int index) const {
     return mip_chain[(index > size - 1) ? size - 1 : (index < 0) ? 0 : index].texture;
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
