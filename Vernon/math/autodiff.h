@@ -137,32 +137,32 @@ AutoDiffMatrixType<Derived, nq> initializeAutoDiff(const Eigen::MatrixBase<Deriv
 namespace std {
 
 // 重载 sin 函数
-inline AutoDiffXd sin(const AutoDiffXd &x) {
-    AutoDiffXd result;
+inline vernon::AutoDiffXd sin(const vernon::AutoDiffXd &x) {
+    vernon::AutoDiffXd result;
     result.value() = std::sin(x.value());
     result.derivatives() = std::cos(x.value()) * x.derivatives();
     return result;
 }
 
 // 重载 cos 函数
-inline AutoDiffXd cos(const AutoDiffXd &x) {
-    AutoDiffXd result;
+inline vernon::AutoDiffXd cos(const vernon::AutoDiffXd &x) {
+    vernon::AutoDiffXd result;
     result.value() = std::cos(x.value());
     result.derivatives() = -std::sin(x.value()) * x.derivatives();
     return result;
 }
 
 // 重载 pow 函数（指数为普通数值）
-template <typename Exponent> inline AutoDiffXd pow(const AutoDiffXd &x, Exponent exponent) {
-    AutoDiffXd result;
+template <typename Exponent> inline vernon::AutoDiffXd pow(const vernon::AutoDiffXd &x, Exponent exponent) {
+    vernon::AutoDiffXd result;
     result.value() = std::pow(x.value(), exponent);
     result.derivatives() = exponent * std::pow(x.value(), exponent - 1) * x.derivatives();
     return result;
 }
 
 // 重载 pow 函数（指数为 AutoDiffScalar）
-inline AutoDiffXd pow(const AutoDiffXd &x, const AutoDiffXd &exponent) {
-    AutoDiffXd result;
+inline vernon::AutoDiffXd pow(const vernon::AutoDiffXd &x, const vernon::AutoDiffXd &exponent) {
+    vernon::AutoDiffXd result;
     result.value() = std::pow(x.value(), exponent.value());
     result.derivatives() = result.value() * (exponent.derivatives() * std::log(x.value()) +
                                              exponent.value() * x.derivatives() / x.value());
@@ -170,8 +170,8 @@ inline AutoDiffXd pow(const AutoDiffXd &x, const AutoDiffXd &exponent) {
 }
 
 // 重载 pow 函数（指数为 AutoDiffScalar）
-inline AutoDiffXd exp(const AutoDiffXd &x) {
-    AutoDiffXd result;
+inline vernon::AutoDiffXd exp(const vernon::AutoDiffXd &x) {
+    vernon::AutoDiffXd result;
     result.value() = std::exp(x.value());
     result.derivatives() = x.derivatives() * result.value();
     return result;

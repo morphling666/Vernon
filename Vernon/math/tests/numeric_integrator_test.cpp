@@ -2,7 +2,7 @@
 #include "math/integrator/numeric_integrator.hpp"
 #include <gtest/gtest.h>
 
-using namespace Vernon;
+using namespace vernon;
 
 struct DoublePendulumParam {
     double m1;

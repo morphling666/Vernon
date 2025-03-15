@@ -55,18 +55,6 @@ TEST(OptionTest, OptionCheck) {
     EXPECT_EQ(val, 10);
 }
 
-TEST(OptionTest, OptionCheck) {
-    A a;
-    EXPECT_EQ(a.value().has_value(), false);
-    Option<int> default_val = a.value().or_else([&]() { return 20; });
-    EXPECT_EQ(default_val.unwrap(), 20);
-    a.setValue(10);
-    Option<int> half_val = a.value().and_then<int>([&](int v) { return v / 2; });
-    int val = a.value().expect("no value in a");
-    EXPECT_EQ(half_val.value(), 5);
-    EXPECT_EQ(val, 10);
-}
-
 TEST(ResultTest, ResultCheck) {
     A a(10);
     EXPECT_EQ(a.divide(5).unwrap(), 2);
