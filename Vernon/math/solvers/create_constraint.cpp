@@ -25,7 +25,7 @@ namespace vernon {
 const double kInf = numeric_limits<double>::infinity();
 
 /** Todo incomplete parser mechanism */
-Binding<Constraint> ParseConstraint(const Eigen::Ref<const VectorX<symbolic::Expression>> &v,
+Binding<Constraint> parseConstraint(const Eigen::Ref<const VectorX<symbolic::Expression>> &v,
                                     const Eigen::Ref<const Eigen::VectorXd> &lb,
                                     const Eigen::Ref<const Eigen::VectorXd> &ub) {
     assert(v.rows() == lb.rows() && v.rows() == ub.rows());
@@ -44,14 +44,14 @@ Binding<Constraint> ParseConstraint(const Eigen::Ref<const VectorX<symbolic::Exp
     //}  // else, continue on to linear-specific version below.
 
     if ((ub - lb).isZero()) {
-        return ParseLinearEqualityConstraint(v, lb);
+        return parseLinearEqualityConstraint(v, lb);
     }
 
     // Setup map_var_to_index and vars.
     // such that map_var_to_index[vars(i)] = i
     VectorXDecisionVariable vars;
     unordered_map<symbolic::Symbol::Id, int> map_var_to_index;
-    std::tie(vars, map_var_to_index) = ExtractVariablesFromExpression(v);
+    std::tie(vars, map_var_to_index) = extractVariablesFromExpression(v);
 
     // Construct A, new_lb, new_ub. map_var_to_index is used here.
     Eigen::MatrixXd A{Eigen::MatrixXd::Zero(v.size(), vars.size())};
@@ -63,7 +63,7 @@ Binding<Constraint> ParseConstraint(const Eigen::Ref<const VectorX<symbolic::Exp
     Eigen::RowVectorXd Ai(A.cols());
     for (int i = 0; i < v.size(); ++i) {
         double constant_term = 0;
-        int num_vi_variables = DecomposeAffineExpression(v(i), map_var_to_index, &Ai, &constant_term);
+        int num_vi_variables = decomposeAffineExpression(v(i), map_var_to_index, &Ai, &constant_term);
         A.row(i) = Ai;
         if (num_vi_variables == 0 && !(lb(i) <= constant_term && constant_term <= ub(i))) {
             // Unsatisfiable constraint with no variables, such as 1 <= 0 <= 2
@@ -107,36 +107,36 @@ Binding<Constraint> ParseConstraint(const Eigen::Ref<const VectorX<symbolic::Exp
             assert(!std::isnan(new_lb(i)));
             assert(!std::isnan(new_ub(i)));
         }
-        return CreateBinding(make_shared<BoundingBoxConstraint>(new_lb, new_ub), bounding_box_x);
+        return createBinding(make_shared<BoundingBoxConstraint>(new_lb, new_ub), bounding_box_x);
     }
 
-    return CreateBinding(make_shared<LinearConstraint>(A, new_lb, new_ub), vars);
+    return createBinding(make_shared<LinearConstraint>(A, new_lb, new_ub), vars);
 }
 
 Binding<LinearEqualityConstraint>
-DoParseLinearEqualityConstraint(const Eigen::Ref<const VectorX<symbolic::Expression>> &v,
-                                const Eigen::Ref<const Eigen::VectorXd> &b) {
+parseLinearEqualityConstraintImpl(const Eigen::Ref<const VectorX<symbolic::Expression>> &v,
+                                  const Eigen::Ref<const Eigen::VectorXd> &b) {
     assert(v.rows() == b.rows());
     VectorX<symbolic::Symbol> vars;
     unordered_map<symbolic::Symbol::Id, int> map_var_to_index;
-    std::tie(vars, map_var_to_index) = ExtractVariablesFromExpression(v);
+    std::tie(vars, map_var_to_index) = extractVariablesFromExpression(v);
     Eigen::MatrixXd A = Eigen::MatrixXd::Zero(v.rows(), vars.rows());
     Eigen::VectorXd beq = Eigen::VectorXd::Zero(v.rows());
     Eigen::RowVectorXd Ai(A.cols());
     for (int i = 0; i < v.rows(); ++i) {
         double constant_term(0);
-        DecomposeAffineExpression(v(i), map_var_to_index, &Ai, &constant_term);
+        decomposeAffineExpression(v(i), map_var_to_index, &Ai, &constant_term);
         A.row(i) = Ai;
         beq(i) = b(i) - constant_term;
     }
-    return CreateBinding(make_shared<LinearEqualityConstraint>(A, beq), vars);
+    return createBinding(make_shared<LinearEqualityConstraint>(A, beq), vars);
 }
 
 // Binding<QuadraticConstraint> ParseQuadraticConstraint(
 //        const symbolic::Expression& e, double lower_bound, double upper_bound,
 //        std::optional<QuadraticConstraint::HessianType> hessian_type) {
 //    // First build an Eigen vector that contains all the bound variables.
-//    auto p = symbolic::ExtractVariablesFromExpression(e);
+//    auto p = symbolic::extractVariablesFromExpression(e);
 //    const auto& vars_vec = p.first;
 //    const auto& map_var_to_index = p.second;
 //

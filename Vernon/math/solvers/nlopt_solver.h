@@ -30,15 +30,15 @@ public:
     ~NloptSolver();
 
     /** The key name for the string-valued algorithm. */
-    static std::string AlgorithmName();
+    static std::string algorithmName();
 
     static SolverId id();
 
     static bool is_available();
 
 private:
-    void DoSolve(const MathematicalProgram &, const Eigen::VectorXd &, const SolverOptions *,
-                 MathematicalProgramResult *) const;
+    void solveImpl(const MathematicalProgram &, const Eigen::VectorXd &, const SolverOptions *,
+                   MathematicalProgramResult *) const;
 };
 
 } // namespace vernon

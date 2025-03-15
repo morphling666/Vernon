@@ -106,7 +106,7 @@ public:
     VertexAttr faceVertexAttr(FaceId fid, VertexId vid) const;
     void updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid, const Eigen::VectorXf &data);
 
-    const Eigen::Vector3f &center() const { return _center; }
+    const Eigen::Vector3f &center() const { return center_; }
 
     /// \brief face triangles index of vertex attr
     const IndexFace &face(FaceId id) const;
@@ -134,7 +134,7 @@ private:
     IDManager vertex_id_manager;
     IDManager face_id_manager;
 
-    Eigen::Vector3f _center{0, 0, 0};
+    Eigen::Vector3f center_{0, 0, 0};
     // face data
     std::unordered_map<FaceId, IndexFace> index_faces;
     // [slot num, uvs]
@@ -144,7 +144,7 @@ private:
     // bvh
     std::unique_ptr<utils::BVHTree> bvh;
     // store face data, used in render to avoid too much dup data
-    SurfaceMeshProxy _proxy;
+    SurfaceMeshProxy proxy_;
 };
 
 } // namespace geometry

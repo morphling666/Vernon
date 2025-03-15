@@ -96,13 +96,13 @@ public:
             return ((coefficient < other.coefficient) || ((coefficient == other.coefficient) && (terms < other.terms)));
         }
 
-        int GetDegree() const;
-        int GetDegreeOf(VarType var) const;
-        bool HasSameExponents(const Monomial &other) const;
-        bool HasVariable(const VarType &var) const;
+        int getDegree() const;
+        int getDegreeOf(VarType var) const;
+        bool hasSameExponents(const Monomial &other) const;
+        bool hasVariable(const VarType &var) const;
 
         /// Factors this by other; returns 0 iff other does not divide this.
-        Monomial Factor(const Monomial &divisor) const;
+        Monomial factor(const Monomial &divisor) const;
     };
 
     /// Construct the vacuous polynomial, "0".
@@ -152,22 +152,22 @@ public:
 
     /// Returns the number of unique Monomials (and thus the number of
     /// coefficients) in this Polynomial.
-    int GetNumberOfCoefficients() const;
+    int getNumberOfCoefficients() const;
 
     /** Returns the highest degree of any Monomial in this Polynomial.
      *
      * The degree of a multivariate Monomial is the product of the degrees of
      * each of its terms. */
-    int GetDegree() const;
+    int getDegree() const;
 
     /// Returns true iff this is a sum of terms of degree 1, plus a constant.
-    bool IsAffine() const;
+    bool isAffine() const;
 
     /// If the polynomial is "simple" -- e.g. just a single term with
     /// coefficient 1 -- then returns that variable; otherwise returns 0.
-    VarType GetSimpleVariable() const;
+    VarType getSimpleVariable() const;
 
-    const std::vector<Monomial> &GetMonomials() const;
+    const std::vector<Monomial> &getMonomials() const;
 
     /** Returns the vector of the coefficients of the polynomial in the order
      * of powers of the variable - the [i]th element is the coefficient of the
@@ -175,10 +175,10 @@ public:
      *
      * @throws std::cerr if this Polynomial is not univariate.
      */
-    Eigen::VectorX<T> GetCoefficients() const;
+    Eigen::VectorX<T> getCoefficients() const;
 
     /// Returns a set of all of the variables present in this Polynomial.
-    std::set<VarType> GetVariables() const;
+    std::set<VarType> getVariables() const;
 
     /** Evaluate a univariate Polynomial at a specific point.
      *
@@ -195,7 +195,7 @@ public:
      *
      * @pre derivative_order must be non-negative.
      */
-    template <typename U> typename Product<T, U>::type EvaluateUnivariate(const U &x, int derivative_order = 0) const {
+    template <typename U> typename Product<T, U>::type evaluateUnivariate(const U &x, int derivative_order = 0) const {
         // Note: have to remove_const because Product<AutoDiff, AutoDiff>::type and
         // even Product<double, AutoDiff>::type returns const AutoDiff.
         typedef typename std::remove_const_t<typename Product<T, U>::type> ProductType;
@@ -237,7 +237,7 @@ public:
      * CoefficientsType or RealScalar)
      */
     template <typename U>
-    typename Product<T, U>::type EvaluateMultivariate(const std::map<VarType, U> &var_values) const {
+    typename Product<T, U>::type evaluateMultivariate(const std::map<VarType, U> &var_values) const {
         using std::pow;
         typedef typename std::remove_const_t<typename Product<T, U>::type> ProductType;
         ProductType value = 0;
@@ -261,10 +261,10 @@ public:
      * Returns a Polynomial in which each variable in var_values has been
      * replaced with its value and constants appropriately combined.
      */
-    Polynomial EvaluatePartial(const std::map<VarType, T> &var_values) const;
+    Polynomial evaluatePartial(const std::map<VarType, T> &var_values) const;
 
     /// Replaces all instances of variable orig with replacement.
-    void Subs(const VarType &orig, const VarType &replacement);
+    void subs(const VarType &orig, const VarType &replacement);
 
     /// Replaces all instances of variable orig with replacement.
     // Polynomial Substitute(const VarType& orig,
@@ -279,7 +279,7 @@ public:
      * If derivative_order is given, takes the nth derivative of this
      * Polynomial.
      */
-    Polynomial Derivative(int derivative_order = 1) const;
+    Polynomial derivative(int derivative_order = 1) const;
 
     /** Takes the integral of this (univariate, non-constant) Polynomial.
      *
@@ -291,7 +291,7 @@ public:
      * If integration_constant is given, adds that constant as the constant
      * term (zeroth-order coefficient) of the resulting Polynomial.
      */
-    Polynomial Integral(const T &integration_constant = 0.0) const;
+    Polynomial integral(const T &integration_constant = 0.0) const;
 
     /** Returns true if this is a univariate polynomial */
     bool is_univariate() const;
@@ -370,7 +370,7 @@ public:
      * complex numbers whose components are of the RealScalar type.
      * @throws std::exception of this Polynomial is not univariate.
      */
-    RootsType Roots() const;
+    RootsType roots() const;
 
     //// TODO(jwnimmer-tri) Rewrite this as a fmt::formatter specialization.
     friend std::ostream &operator<<(std::ostream &os, const Monomial &m) {
@@ -414,11 +414,11 @@ public:
 
     //@{
     /** Variable name/ID conversion facility. */
-    static bool IsValidVariableName(const std::string name);
+    static bool isValidVariableName(const std::string name);
 
-    static VarType VariableNameToId(const std::string name, unsigned int m = 1);
+    static VarType variableNameToId(const std::string name, unsigned int m = 1);
 
-    static std::string IdToVariableName(const VarType id);
+    static std::string idToVariableName(const VarType id);
     //@}
 
     template <typename U> friend Polynomial<U> pow(const Polynomial<U> &p, typename Polynomial<U>::PowerType n);
@@ -438,7 +438,7 @@ private:
     bool is_univariate_;
 
     /// Sorts through Monomial list and merges any that have the same powers.
-    void MakeMonomialsUnique(void);
+    void makeMonomialsUnique(void);
 
     // Constants for name characters and lengths
     constexpr static char kNameChars[] = "@#_.abcdefghijklmnopqrstuvwxyz";
@@ -475,7 +475,7 @@ std::ostream &operator<<(std::ostream &os, const Eigen::Matrix<Polynomial<T>, Ro
     return os;
 }
 
-template <typename T> std::string Polynomial<T>::IdToVariableName(const VarType id) {
+template <typename T> std::string Polynomial<T>::idToVariableName(const VarType id) {
     VarType name_part = (id / 2) % kMaxNamePart; // id/2 to be compatible w/
                                                  // msspoly, even though I'm not
                                                  // doing the trig support here
@@ -497,7 +497,7 @@ template <typename T> std::string Polynomial<T>::IdToVariableName(const VarType 
     return std::string(name) + std::to_string((m + 1));
 }
 
-template <typename T> bool Polynomial<T>::IsValidVariableName(const std::string name) {
+template <typename T> bool Polynomial<T>::isValidVariableName(const std::string name) {
     size_t len = name.length();
     if (len < 1)
         return false;
@@ -508,7 +508,7 @@ template <typename T> bool Polynomial<T>::IsValidVariableName(const std::string 
 }
 
 template <typename T>
-typename Polynomial<T>::VarType Polynomial<T>::VariableNameToId(std::string name, const unsigned int m) {
+typename Polynomial<T>::VarType Polynomial<T>::variableNameToId(std::string name, const unsigned int m) {
     unsigned int multiplier = 1;
     VarType name_part = 0;
     for (int i = static_cast<int>(name.size()) - 1; i >= 0; i--) {

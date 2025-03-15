@@ -18,21 +18,21 @@ template <typename T, int DIM> class ShapeTrait : public utils::Transform<T, DIM
     using TransformBase = utils::Transform<T, DIM>;
 
 public:
-    ShapeTrait(std::string name = "") : TransformBase(), _name(std::move(name)), coord_mode(utils::WorldCoordinate) {
-        _bounds.template emplace<AxisAlignedBound<T, DIM>>();
-        _bounds.template emplace<SphereBound<T, DIM>>();
+    ShapeTrait(std::string name = "") : TransformBase(), name_(std::move(name)), coord_mode_(utils::WorldCoordinate) {
+        bounds_.template emplace<AxisAlignedBound<T, DIM>>();
+        bounds_.template emplace<SphereBound<T, DIM>>();
     }
 
-    const std::string &name() const { return _name; }
-    std::string &name() { return _name; }
-    utils::TransformCoordinate &coordMode() { return coord_mode; }
-    utils::TransformCoordinate coordMode() const { return coord_mode; }
+    [[nodiscard]] const std::string &name() const { return name_; }
+    std::string &name() { return name_; }
+    utils::TransformCoordinate &coordMode() { return coord_mode_; }
+    [[nodiscard]] utils::TransformCoordinate coordMode() const { return coord_mode_; }
 
-    AxisAlignedBound<T, DIM> &axisAlignBoundBox() { return *_bounds.template get<AxisAlignedBound<T, DIM>>(); }
+    AxisAlignedBound<T, DIM> &axisAlignBoundBox() { return *bounds_.template get<AxisAlignedBound<T, DIM>>(); }
     const AxisAlignedBound<T, DIM> &axisAlignBoundBox() const {
-        return *_bounds.template get<AxisAlignedBound<T, DIM>>();
+        return *bounds_.template get<AxisAlignedBound<T, DIM>>();
     }
-    const Bounds<T, DIM> &bound() const { return _bounds; }
+    const Bounds<T, DIM> &bound() const { return bounds_; }
 
     utils::Frame<T, DIM> worldFrame() const {
         return utils::Frame<T, DIM>(TransformBase::worldOrigin(), Eigen::Matrix<T, DIM, DIM>::Identity());
@@ -43,14 +43,12 @@ public:
         }
         return worldFrame();
     }
-    const utils::Frame<T, DIM> &localFrame() const { return TransformBase::_frame; }
-
-    virtual ~ShapeTrait() = default;
+    const utils::Frame<T, DIM> &localFrame() const { return TransformBase::frame_; }
 
 protected:
-    std::string _name;
-    Bounds<T, DIM> _bounds;
-    utils::TransformCoordinate coord_mode;
+    std::string name_;
+    Bounds<T, DIM> bounds_;
+    utils::TransformCoordinate coord_mode_;
 };
 
 template <typename T> using ShapeTrait3 = ShapeTrait<T, 3>;
@@ -140,9 +138,9 @@ private:
 
 CLASS_REFLECTION(geometry::Primitive)
 FIELD_BEGIN(Primitive)
-FIELD(_name, geometry::Primitive, PROPERTY("Hint", "primitive name"), PROPERTY("Text", 100))
-FIELD(_frame, geometry::Primitive, PROPERTY("Hint", "coordinator transform"))
-FIELD(coord_mode, geometry::Primitive,
+FIELD(name_, geometry::Primitive, PROPERTY("Hint", "primitive name"), PROPERTY("Text", 100))
+FIELD(frame_, geometry::Primitive, PROPERTY("Hint", "coordinator transform"))
+FIELD(coord_mode_, geometry::Primitive,
       PROPERTY("Selection Option",
                reflection::ElemList(STR(WorldCoordinate), STR(ParentCoordinate), STR(LocalCoordinate))),
       PROPERTY("Hint", "coordinator mode"))

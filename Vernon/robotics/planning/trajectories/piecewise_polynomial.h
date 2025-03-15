@@ -65,7 +65,7 @@ public:
      * @throws std::exception under the conditions specified under
      *         @ref coefficient_construction_methods.
      */
-    static PiecewisePolynomial<T> FirstOrderHold(const std::vector<T> &breaks,
+    static PiecewisePolynomial<T> firstOrderHold(const std::vector<T> &breaks,
                                                  const std::vector<Eigen::MatrixX<T>> &samples);
 
     /**
@@ -114,26 +114,26 @@ public:
 
 private:
     // Trajectory overrides.
-    std::unique_ptr<Trajectory<T>> DoClone() const;
+    std::unique_ptr<Trajectory<T>> cloneImpl() const;
 
     MatrixX<T> do_value(const T &t) const {
         const int derivative_order = 0;
-        return DoEvalDerivative(t, derivative_order);
+        return evalDerivativeImpl(t, derivative_order);
     }
     // Evaluates the %PiecwisePolynomial derivative at the given time @p t.
     // Returns the nth derivative, where `n` is the value of @p derivative_order.
     //
     // @warning This method comes with the same caveats as value(). See value()
     // @pre derivative_order must be non-negative.
-    MatrixX<T> DoEvalDerivative(const T &t, int derivative_order) const;
-    std::unique_ptr<Trajectory<T>> DoMakeDerivative(int derivative_order) const {
-        return derivative(derivative_order).Clone();
+    MatrixX<T> evalDerivativeImpl(const T &t, int derivative_order) const;
+    std::unique_ptr<Trajectory<T>> makeDerivativeImpl(int derivative_order) const {
+        return derivative(derivative_order).clone();
     }
     bool do_has_derivative() const { return true; }
     Eigen::Index do_rows() const;
     Eigen::Index do_cols() const;
 
-    T EvaluateSegmentAbsoluteTime(int segment_index, const T &t, Eigen::Index row, Eigen::Index col,
+    T evaluateSegmentAbsoluteTime(int segment_index, const T &t, Eigen::Index row, Eigen::Index col,
                                   int derivative_order = 0) const;
 
     // a PolynomialMatrix for each piece (segment).
@@ -142,7 +142,7 @@ private:
 
 // Makes a piecewise linear polynomial.
 template <typename T>
-PiecewisePolynomial<T> PiecewisePolynomial<T>::FirstOrderHold(const std::vector<T> &breaks,
+PiecewisePolynomial<T> PiecewisePolynomial<T>::firstOrderHold(const std::vector<T> &breaks,
                                                               const std::vector<Eigen::MatrixX<T>> &samples) {
 
     std::vector<PolynomialMatrix> polys;

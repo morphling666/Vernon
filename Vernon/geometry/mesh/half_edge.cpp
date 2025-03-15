@@ -13,8 +13,8 @@ HalfEdgeVertex::HalfEdgeVertex(int index, const Eigen::Vector3f &pos, PolygonMes
     isBoundary = false;
     tex.setZero();
     normal.setZero();
-    _frame.worldOrigin() = pos;
-    _name = utils::format("vertex_{}", index);
+    frame_.worldOrigin() = pos;
+    name_ = utils::format("vertex_{}", index);
 }
 
 void HalfEdgeVertex::translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) {
@@ -69,8 +69,8 @@ MeshEdge::MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2) : Primitive() {
     else
         edge_id = static_cast<uint64_t>(v) << 32 | static_cast<uint64_t>(u);
 
-    _frame.worldOrigin() = (e1->vertex->position + e2->vertex->position) / 2.0;
-    _name = utils::format("edge_{}_{}", u, v);
+    frame_.worldOrigin() = (e1->vertex->position + e2->vertex->position) / 2.0;
+    name_ = utils::format("edge_{}_{}", u, v);
 }
 
 void MeshEdge::translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) {
@@ -118,7 +118,7 @@ void MeshEdge::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, 
 std::vector<HalfEdgeVertex *> MeshEdge::getVertices() const { return positive_edge->getVertices(); }
 
 HalfEdgeFace::HalfEdgeFace(int index, HalfEdgeEdge *e) : Primitive(), edge(e), face_id(index) {
-    _name = utils::format("face_{}", index);
+    name_ = utils::format("face_{}", index);
 }
 
 std::vector<HalfEdgeVertex *> HalfEdgeFace::getVertices() const {

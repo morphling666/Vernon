@@ -51,10 +51,10 @@ void ForwardPass::sortTransparent() {
 void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const Eigen::Matrix4f &model) {
     shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
 
-    std::unordered_map<geometry::VertexAttrTag, int, geometry::VertexAttrTag::Hash> locations;
-    locations[geometry::VertexAttrTag{geometry::VertexAttrTag::Position}] = 0;
-    locations[geometry::VertexAttrTag{geometry::VertexAttrTag::Normal}] = 1;
-    locations[geometry::VertexAttrTag{geometry::VertexAttrTag::UV2}] = 2;
+    std::unordered_map<VertexAttrTag, int> locations;
+    locations[VertexAttrTag{VertexAttrTag::Position}] = 0;
+    locations[VertexAttrTag{VertexAttrTag::Normal}] = 1;
+    locations[VertexAttrTag{VertexAttrTag::UV2}] = 2;
 
     emitter.bindVertexAttrs(locations);
     emitter.drawCall(DrawMode::Triangles);

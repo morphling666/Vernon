@@ -934,7 +934,7 @@ void PolygonMesh::reset() {
 
 PolygonMesh::~PolygonMesh() {
     reset();
-    VLogging.getLogger("Geometry").VDebug("PolygonMesh {} deconstruction", _name);
+    VLogging.getLogger("Geometry").VDebug("PolygonMesh {} deconstruction", name_);
 }
 
 void PolygonMesh::deepCopyWithMesh(const PolygonMesh &mesh) {

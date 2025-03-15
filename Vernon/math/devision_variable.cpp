@@ -6,7 +6,7 @@
 
 namespace vernon {
 
-VectorXDecisionVariable ConcatenateVariableRefList(const VariableRefList &var_list) {
+VectorXDecisionVariable concatenateVariableRefList(const VariableRefList &var_list) {
     int dim = 0;
     for (const auto &var : var_list) {
         dim += var.size();

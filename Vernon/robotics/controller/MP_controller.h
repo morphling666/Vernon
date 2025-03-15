@@ -22,8 +22,8 @@ public:
     void initConstraints(const Eigen::VectorXd &start_state, const Eigen::VectorXd &target_state);
     bool solve();
     void updateStates(const Eigen::VectorXd &new_start, const Eigen::VectorXd &new_target);
-    PiecewisePolynomial<double> ReconstructStateTrajectory();
-    PiecewisePolynomial<double> ReconstructInputTrajectory();
+    PiecewisePolynomial<double> reconstructStateTrajectory();
+    PiecewisePolynomial<double> reconstructInputTrajectory();
     MathematicalProgramResult getResult() const { return result; }
     Eigen::MatrixXd getSolutionX() const { return x_result; }
     Eigen::MatrixXd getSolutionU() const { return u_result; }

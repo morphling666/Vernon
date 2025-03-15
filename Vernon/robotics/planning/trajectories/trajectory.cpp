@@ -14,7 +14,7 @@ namespace vernon {
 // template <typename T>
 // Trajectory<T>::~Trajectory() = default;
 
-template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::Clone() const { return DoClone(); }
+template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::clone() const { return cloneImpl(); }
 
 template <typename T> Eigen::MatrixX<T> Trajectory<T>::vector_values(const std::vector<T> &t) const {
     return vector_values(Eigen::Map<const Eigen::VectorX<T>>(t.data(), t.size()));
@@ -37,7 +37,7 @@ Eigen::MatrixX<T> Trajectory<T>::vector_values(const Eigen::Ref<const Eigen::Vec
     return values;
 }
 
-template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::DoClone() const {
+template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::cloneImpl() const {
     VERNON_PANIC("Implemented incorrectly: it failed to override ");
 }
 
@@ -45,30 +45,30 @@ template <typename T> bool Trajectory<T>::has_derivative() const { return do_has
 
 template <typename T> bool Trajectory<T>::do_has_derivative() const { return false; }
 
-template <typename T> Eigen::MatrixX<T> Trajectory<T>::EvalDerivative(const T &t, int derivative_order) const {
+template <typename T> Eigen::MatrixX<T> Trajectory<T>::evalDerivative(const T &t, int derivative_order) const {
     assert(derivative_order >= 0);
-    return DoEvalDerivative(t, derivative_order);
+    return evalDerivativeImpl(t, derivative_order);
 }
 
-template <typename T> Eigen::MatrixX<T> Trajectory<T>::DoEvalDerivative(const T &t, int derivative_order) const {
+template <typename T> Eigen::MatrixX<T> Trajectory<T>::evalDerivativeImpl(const T &t, int derivative_order) const {
     if (has_derivative()) {
         VERNON_PANIC("Trajectory classes that promise derivatives via do_has_derivative() "
-                     "must implement DoEvalDerivative().");
+                     "must implement evalDerivativeImpl().");
     } else {
         VERNON_PANIC("You asked for derivatives from a class that does not support "
                      "derivatives.");
     }
 }
 
-template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::MakeDerivative(int derivative_order) const {
+template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::makeDerivative(int derivative_order) const {
     assert(derivative_order >= 0);
-    return DoMakeDerivative(derivative_order);
+    return makeDerivativeImpl(derivative_order);
 }
 
-template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::DoMakeDerivative(int derivative_order) const {
+template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::makeDerivativeImpl(int derivative_order) const {
     if (has_derivative()) {
         VERNON_PANIC("Trajectory classes that promise derivatives via do_has_derivative() "
-                     "must implement DoMakeDerivative().");
+                     "must implement makeDerivativeImpl().");
     } else {
         VERNON_PANIC("You asked for derivatives from a class that does not support "
                      "derivatives.");

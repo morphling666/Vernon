@@ -30,7 +30,7 @@ public:
     /**
      * @return A deep copy of this Trajectory.
      */
-    std::unique_ptr<Trajectory<T>> Clone() const;
+    std::unique_ptr<Trajectory<T>> clone() const;
 
     /**
      * Evaluates the trajectory at the given time \p t.
@@ -73,7 +73,7 @@ public:
      *
      * @throws std::exception if derivative_order is negative.
      */
-    Eigen::MatrixX<T> EvalDerivative(const T &t, int derivative_order = 1) const;
+    Eigen::MatrixX<T> evalDerivative(const T &t, int derivative_order = 1) const;
 
     /**
      * Takes the derivative of this Trajectory.
@@ -82,7 +82,7 @@ public:
      * @return The nth derivative of this object.
      * @throws std::exception if derivative_order is negative.
      */
-    std::unique_ptr<Trajectory<T>> MakeDerivative(int derivative_order = 1) const;
+    std::unique_ptr<Trajectory<T>> makeDerivative(int derivative_order = 1) const;
 
     /**
      * @return The number of rows in the matrix returned by value().
@@ -102,7 +102,7 @@ protected:
     // Final subclasses are allowed to make copy/move/assign public.
     Trajectory() = default;
 
-    std::unique_ptr<Trajectory<T>> DoClone() const;
+    std::unique_ptr<Trajectory<T>> cloneImpl() const;
 
     MatrixX<T> do_value(const T &t) const {
         std::ostringstream oss;
@@ -112,9 +112,9 @@ protected:
 
     bool do_has_derivative() const;
 
-    Eigen::MatrixX<T> DoEvalDerivative(const T &t, int derivative_order) const;
+    Eigen::MatrixX<T> evalDerivativeImpl(const T &t, int derivative_order) const;
 
-    std::unique_ptr<Trajectory<T>> DoMakeDerivative(int derivative_order) const;
+    std::unique_ptr<Trajectory<T>> makeDerivativeImpl(int derivative_order) const;
 
     Eigen::Index do_rows() const;
 

@@ -43,7 +43,7 @@ entries. (Each entry contains a value and derivatives.)
     has a different, non-zero number of derivatives.*/
 template <typename Derived>
 Eigen::Matrix<typename Derived::Scalar::Scalar, Derived::SizeAtCompileTime, Eigen::Dynamic>
-ExtractGradient(const Eigen::MatrixBase<Derived> &auto_diff_matrix, std::optional<int> num_derivatives = {}) {
+extractGradient(const Eigen::MatrixBase<Derived> &auto_diff_matrix, std::optional<int> num_derivatives = {}) {
     // Entries in an AutoDiff matrix must all have the same number of derivatives,
     // or 0-length derivatives in which case they are interpreted as all-zero.
     int num_derivatives_from_matrix = 0;
@@ -96,7 +96,7 @@ matrix.
     needed to have the same dimensions as the value matrix. Must have the same
     storage order as `value`. */
 template <typename DerivedValue, typename DerivedGradient, typename DerivedAutoDiff>
-void InitializeAutoDiff(const Eigen::MatrixBase<DerivedValue> &value,
+void initializeAutoDiff(const Eigen::MatrixBase<DerivedValue> &value,
                         const Eigen::MatrixBase<DerivedGradient> &gradient,
                         Eigen::MatrixBase<DerivedAutoDiff> *auto_diff_matrix) {
     // Any fixed-size dimensions of the parameters must be consistent in
@@ -143,9 +143,9 @@ matrix.
     dimensions and storage order as the value matrix. */
 template <typename DerivedValue, typename DerivedGradient>
 AutoDiffMatrixType<DerivedValue, DerivedGradient::ColsAtCompileTime>
-InitializeAutoDiff(const Eigen::MatrixBase<DerivedValue> &value, const Eigen::MatrixBase<DerivedGradient> &gradient) {
+initializeAutoDiff(const Eigen::MatrixBase<DerivedValue> &value, const Eigen::MatrixBase<DerivedGradient> &gradient) {
     AutoDiffMatrixType<DerivedValue, DerivedGradient::ColsAtCompileTime> auto_diff_matrix(value.rows(), value.cols());
-    InitializeAutoDiff(value, gradient, &auto_diff_matrix);
+    initializeAutoDiff(value, gradient, &auto_diff_matrix);
     return auto_diff_matrix;
 }
 
@@ -173,7 +173,7 @@ zero. drake::ExtractDoubleOrThrow() has many specializations, including one for
 @see DiscardGradient(), drake::ExtractDoubleOrThrow() */
 template <typename Derived>
 MatrixLikewise<typename Derived::Scalar::Scalar, Derived>
-ExtractValue(const Eigen::MatrixBase<Derived> &auto_diff_matrix) {
+extractValue(const Eigen::MatrixBase<Derived> &auto_diff_matrix) {
     MatrixLikewise<typename Derived::Scalar::Scalar, Derived> value(auto_diff_matrix.rows(), auto_diff_matrix.cols());
     for (int i = 0; i < auto_diff_matrix.rows(); ++i) {
         for (int j = 0; j < auto_diff_matrix.cols(); ++j) {

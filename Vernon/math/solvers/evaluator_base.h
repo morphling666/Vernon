@@ -33,9 +33,9 @@ public:
      * @param[in] x A `num_vars` x 1 input vector.
      * @param[out] y A `num_outputs` x 1 output vector.
      */
-    void Eval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const {
+    void eval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const {
         assert(x.rows() == num_vars_ || num_vars_ == Eigen::Dynamic);
-        DoEval(x, y);
+        evalImpl(x, y);
         assert(y->rows() == num_outputs_);
     }
 
@@ -44,9 +44,9 @@ public:
      * @param[in] x A `num_vars` x 1 input vector.
      * @param[out] y A `num_outputs` x 1 output vector.
      */
-    void Eval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const {
+    void eval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const {
         assert(x.rows() == num_vars_ || num_vars_ == Eigen::Dynamic);
-        DoEval(x, y);
+        evalImpl(x, y);
         assert(y->rows() == num_outputs_);
     }
 
@@ -108,7 +108,7 @@ protected:
      * @pre x must be of size `num_vars` x 1.
      * @post y will be of size `num_outputs` x 1.
      */
-    virtual void DoEval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const = 0;
+    virtual void evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const = 0;
 
     /**
      * Implements expression evaluation for scalar type AutoDiffXd.
@@ -117,7 +117,7 @@ protected:
      * @pre x must be of size `num_vars` x 1.
      * @post y will be of size `num_outputs` x 1.
      */
-    virtual void DoEval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const = 0;
+    virtual void evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const = 0;
 
     /**
      * Implements expression evaluation for scalar type symbolic::Expression.
@@ -126,7 +126,7 @@ protected:
      * @pre x must be of size `num_vars` x 1.
      * @post y will be of size `num_outputs` x 1.
      */
-    // virtual void DoEval(const Eigen::Ref<const VectorX<Symbol>>& x,
+    // virtual void evalImpl(const Eigen::Ref<const VectorX<Symbol>>& x,
     //                    VectorX<Expression>* y) const = 0;
 
     // Setter for the number of outputs.

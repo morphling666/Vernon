@@ -44,7 +44,7 @@ namespace internal {
  * Return un-initialized new variable names.
  */
 template <int Size>
-typename std::enable_if_t<Size >= 0, typename NewVariableNames<Size>::type> CreateNewVariableNames(int) {
+typename std::enable_if_t<Size >= 0, typename NewVariableNames<Size>::type> createNewVariableNames(int) {
     typename NewVariableNames<Size>::type names;
     return names;
 }
@@ -53,7 +53,7 @@ typename std::enable_if_t<Size >= 0, typename NewVariableNames<Size>::type> Crea
  */
 template <int Size>
 typename std::enable_if_t<Size == Eigen::Dynamic, typename NewVariableNames<Size>::type>
-CreateNewVariableNames(int size) {
+createNewVariableNames(int size) {
     typename NewVariableNames<Eigen::Dynamic>::type names(size);
     return names;
 }
@@ -64,7 +64,7 @@ CreateNewVariableNames(int size) {
  * @param cols The number of columns in the new variables.
  * @pre The size of @p names is @p rows * @p cols.
  */
-template <typename Derived> void SetVariableNames(const std::string &name, int rows, int cols, Derived *names) {
+template <typename Derived> void setVariableNames(const std::string &name, int rows, int cols, Derived *names) {
     if (cols == 1) {
         for (int i = 0; i < rows; ++i) {
             (*names)[i] = name + "(" + std::to_string(i) + ")";
@@ -125,8 +125,8 @@ public:
      * The name of the variable is only used for the user in order to ease
      * readability.
      */
-    VectorXDecisionVariable NewContinuousVariables(int rows, const std::string &name = "x") {
-        return NewContinuousVariables<Eigen::Dynamic, 1>(rows, 1, name);
+    VectorXDecisionVariable newContinuousVariables(int rows, const std::string &name = "x") {
+        return newContinuousVariables<Eigen::Dynamic, 1>(rows, 1, name);
     }
 
     /**
@@ -161,13 +161,13 @@ public:
      * readability.
      */
     template <int Rows = Eigen::Dynamic, int Cols = Eigen::Dynamic>
-    MatrixDecisionVariable<Rows, Cols> NewContinuousVariables(int rows, int cols, const std::string &name = "X") {
+    MatrixDecisionVariable<Rows, Cols> newContinuousVariables(int rows, int cols, const std::string &name = "X") {
         rows = Rows == Eigen::Dynamic ? rows : Rows;
         cols = Cols == Eigen::Dynamic ? cols : Cols;
         auto names =
-            internal::CreateNewVariableNames<Eigen::Matrix<double, Rows, Cols>::SizeAtCompileTime>(rows * cols);
-        internal::SetVariableNames(name, rows, cols, &names);
-        return NewVariables<Rows, Cols>(VarType::Continuous, names, rows, cols);
+            internal::createNewVariableNames<Eigen::Matrix<double, Rows, Cols>::SizeAtCompileTime>(rows * cols);
+        internal::setVariableNames(name, rows, cols, &names);
+        return newVariables<Rows, Cols>(VarType::Continuous, names, rows, cols);
     }
 
     /**
@@ -196,8 +196,8 @@ public:
      * readability.
      */
     template <int Rows, int Cols = 1>
-    MatrixDecisionVariable<Rows, Cols> NewContinuousVariables(const std::string &name = "X") {
-        return NewContinuousVariables<Rows, Cols>(Rows, Cols, name);
+    MatrixDecisionVariable<Rows, Cols> newContinuousVariables(const std::string &name = "X") {
+        return newContinuousVariables<Rows, Cols>(Rows, Cols, name);
     }
 
     /*
@@ -205,16 +205,16 @@ public:
      */
     template <int Rows, int Cols>
     MatrixDecisionVariable<Rows, Cols>
-    NewVariables(VarType type, const typename NewVariableNames<Rows, Cols>::type &names, int rows, int cols) {
+    newVariables(VarType type, const typename NewVariableNames<Rows, Cols>::type &names, int rows, int cols) {
         MatrixDecisionVariable<Rows, Cols> decision_variable_matrix;
         decision_variable_matrix.resize(rows, cols);
-        NewVariables_impl(type, names, false, decision_variable_matrix);
+        newVariablesImpl(type, names, false, decision_variable_matrix);
         return decision_variable_matrix;
     }
 
     template <typename T>
-    void NewVariables_impl(VarType type, const T &names, bool is_symmetric,
-                           Eigen::Ref<MatrixXDecisionVariable> decision_variable_matrix) {
+    void newVariablesImpl(VarType type, const T &names, bool is_symmetric,
+                          Eigen::Ref<MatrixXDecisionVariable> decision_variable_matrix) {
         int rows = decision_variable_matrix.rows();
         int cols = decision_variable_matrix.cols();
         assert(!is_symmetric || rows == cols);
@@ -255,7 +255,7 @@ public:
                 }
             }
         }
-        AppendNanToEnd(num_new_vars, &x_initial_guess_);
+        appendNanToEnd(num_new_vars, &x_initial_guess_);
     }
 
     /** Getter for number of variables in the optimization program */
@@ -278,31 +278,31 @@ public:
      * See @ref set_solver_option for more details.
      * Set the double-valued options.
      */
-    void SetSolverOption(const SolverId &solver_id, const std::string &solver_option, double option_value) {
-        solver_options_.SetOption(solver_id, solver_option, option_value);
+    void setSolverOption(const SolverId &solver_id, const std::string &solver_option, double option_value) {
+        solver_options_.setOption(solver_id, solver_option, option_value);
     }
 
     /**
      * See @ref set_solver_option for more details.
      * Set the integer-valued options.
      */
-    void SetSolverOption(const SolverId &solver_id, const std::string &solver_option, int option_value) {
-        solver_options_.SetOption(solver_id, solver_option, option_value);
+    void setSolverOption(const SolverId &solver_id, const std::string &solver_option, int option_value) {
+        solver_options_.setOption(solver_id, solver_option, option_value);
     }
 
     /**
      * See @ref set_solver_option for more details.
      * Set the string-valued options.
      */
-    void SetSolverOption(const SolverId &solver_id, const std::string &solver_option, const std::string &option_value) {
-        solver_options_.SetOption(solver_id, solver_option, option_value);
+    void setSolverOption(const SolverId &solver_id, const std::string &solver_option, const std::string &option_value) {
+        solver_options_.setOption(solver_id, solver_option, option_value);
     }
 
     /**
      * Overwrite the stored solver options inside MathematicalProgram with the
      * provided solver options.
      */
-    void SetSolverOptions(const SolverOptions &solver_options) { solver_options_ = solver_options; }
+    void setSolverOptions(const SolverOptions &solver_options) { solver_options_ = solver_options; }
 
     /**
      * Returns the solver options stored inside MathematicalProgram.
@@ -328,10 +328,10 @@ public:
      * \endcode
      *
      */
-    Binding<BoundingBoxConstraint> AddBoundingBoxConstraint(const Eigen::Ref<const Eigen::VectorXd> &lb,
+    Binding<BoundingBoxConstraint> addBoundingBoxConstraint(const Eigen::Ref<const Eigen::VectorXd> &lb,
                                                             const Eigen::Ref<const Eigen::VectorXd> &ub,
                                                             const VariableRefList &vars) {
-        return AddBoundingBoxConstraint(lb, ub, ConcatenateVariableRefList(vars));
+        return addBoundingBoxConstraint(lb, ub, concatenateVariableRefList(vars));
     }
 
     /**
@@ -342,7 +342,7 @@ public:
      * @param vars Will imposes constraint lb(i, j) <= vars(i, j) <= ub(i, j).
      * @return The newly constructed BoundingBoxConstraint.
      */
-    Binding<BoundingBoxConstraint> AddBoundingBoxConstraint(const Eigen::Ref<const Eigen::MatrixXd> &lb,
+    Binding<BoundingBoxConstraint> addBoundingBoxConstraint(const Eigen::Ref<const Eigen::MatrixXd> &lb,
                                                             const Eigen::Ref<const Eigen::MatrixXd> &ub,
                                                             const Eigen::Ref<const MatrixXDecisionVariable> &vars);
 
@@ -352,9 +352,9 @@ public:
      * @param ub Upper bound.
      * @param var The decision variable.
      */
-    Binding<BoundingBoxConstraint> AddBoundingBoxConstraint(double lb, double ub, const Symbol &var) {
+    Binding<BoundingBoxConstraint> addBoundingBoxConstraint(double lb, double ub, const Symbol &var) {
         MatrixDecisionVariable<1, 1> var_matrix(var);
-        return AddBoundingBoxConstraint(Vector1d(lb), Vector1d(ub), var_matrix);
+        return addBoundingBoxConstraint(Vector1d(lb), Vector1d(ub), var_matrix);
     }
 
     /**
@@ -364,8 +364,8 @@ public:
      * @param vars The decision variables.
      *
      */
-    Binding<BoundingBoxConstraint> AddBoundingBoxConstraint(double lb, double ub, const VariableRefList &vars) {
-        return AddBoundingBoxConstraint(lb, ub, ConcatenateVariableRefList(vars));
+    Binding<BoundingBoxConstraint> addBoundingBoxConstraint(double lb, double ub, const VariableRefList &vars) {
+        return addBoundingBoxConstraint(lb, ub, concatenateVariableRefList(vars));
     }
 
     /**
@@ -380,9 +380,9 @@ public:
     template <typename Derived>
     typename std::enable_if_t<std::is_same_v<typename Derived::Scalar, Symbol> && Derived::ColsAtCompileTime == 1,
                               Binding<BoundingBoxConstraint>>
-    AddBoundingBoxConstraint(double lb, double ub, const Eigen::MatrixBase<Derived> &vars) {
+    addBoundingBoxConstraint(double lb, double ub, const Eigen::MatrixBase<Derived> &vars) {
         const int kSize = Derived::RowsAtCompileTime;
-        return AddBoundingBoxConstraint(Eigen::Matrix<double, kSize, 1>::Constant(vars.size(), lb),
+        return addBoundingBoxConstraint(Eigen::Matrix<double, kSize, 1>::Constant(vars.size(), lb),
                                         Eigen::Matrix<double, kSize, 1>::Constant(vars.size(), ub), vars);
     }
 
@@ -398,7 +398,7 @@ public:
     template <typename Derived>
     typename std::enable_if_t<std::is_same_v<typename Derived::Scalar, Symbol> && Derived::ColsAtCompileTime != 1,
                               Binding<BoundingBoxConstraint>>
-    AddBoundingBoxConstraint(double lb, double ub, const Eigen::MatrixBase<Derived> &vars) {
+    addBoundingBoxConstraint(double lb, double ub, const Eigen::MatrixBase<Derived> &vars) {
         const int kSize = Derived::RowsAtCompileTime != Eigen::Dynamic && Derived::ColsAtCompileTime != Eigen::Dynamic
                               ? Derived::RowsAtCompileTime * Derived::ColsAtCompileTime
                               : Eigen::Dynamic;
@@ -408,7 +408,7 @@ public:
                 flat_vars(j * vars.rows() + i) = vars(i, j);
             }
         }
-        return AddBoundingBoxConstraint(Eigen::Matrix<double, kSize, 1>::Constant(vars.size(), lb),
+        return addBoundingBoxConstraint(Eigen::Matrix<double, kSize, 1>::Constant(vars.size(), lb),
                                         Eigen::Matrix<double, kSize, 1>::Constant(vars.size(), ub), flat_vars);
     }
 
@@ -419,7 +419,7 @@ public:
      * @pre{@p var is a decision variable in the mathematical program, otherwise
      * this function throws a runtime error.}
      */
-    [[nodiscard]] int FindDecisionVariableIndex(const DecisionVariable &var) const;
+    [[nodiscard]] int findDecisionVariableIndex(const DecisionVariable &var) const;
 
     /**
      * Adds a generic constraint to the program. This should
@@ -431,7 +431,7 @@ public:
      * constraint is not added into the MathematicalProgram. We return @p binding
      * directly.
      */
-    Binding<Constraint> AddConstraint(const Binding<Constraint> &binding);
+    Binding<Constraint> addConstraint(const Binding<Constraint> &binding);
 
     /**
      * Adds one row of constraint lb <= e <= ub where @p e is a symbolic
@@ -450,36 +450,36 @@ public:
      * be created as a BoundingBoxConstraint or LinearEqualityConstraint) will be
      * constructed as a LinearEqualityConstraint.
      */
-    Binding<Constraint> AddConstraint(const vernon::symbolic::Expression &e, double lb, double ub);
+    Binding<Constraint> addConstraint(const vernon::symbolic::Expression &e, double lb, double ub);
 
     /**
      * Adds constraints represented by symbolic expressions to the program. It
      * throws if <tt>lb <= v <= ub</tt> includes trivial/unsatisfiable
      * constraints.
      *
-     * @overload Binding<Constraint> AddConstraint(const symbolic::Expression& e,
+     * @overload Binding<Constraint> addConstraint(const symbolic::Expression& e,
      *    double lb, double ub)
      *
      */
-    Binding<Constraint> AddConstraint(const Eigen::Ref<const MatrixX<vernon::symbolic::Expression>> &v,
+    Binding<Constraint> addConstraint(const Eigen::Ref<const MatrixX<vernon::symbolic::Expression>> &v,
                                       const Eigen::Ref<const Eigen::MatrixXd> &lb,
                                       const Eigen::Ref<const Eigen::MatrixXd> &ub);
 
-    Binding<BoundingBoxConstraint> AddConstraint(const Binding<BoundingBoxConstraint> &binding);
+    Binding<BoundingBoxConstraint> addConstraint(const Binding<BoundingBoxConstraint> &binding);
 
     /**
      * Adds linear constraints referencing potentially a subset
      * of the decision variables (defined in the vars parameter).
      *
      */
-    Binding<LinearConstraint> AddConstraint(const Binding<LinearConstraint> &binding);
+    Binding<LinearConstraint> addConstraint(const Binding<LinearConstraint> &binding);
 
     /**
      * Adds linear equality constraints referencing potentially a
      * subset of the decision variables.
      *
      */
-    Binding<LinearEqualityConstraint> AddConstraint(const Binding<LinearEqualityConstraint> &binding);
+    Binding<LinearEqualityConstraint> addConstraint(const Binding<LinearEqualityConstraint> &binding);
 
     /** AddLinearEqualityConstraint
      *
@@ -502,14 +502,14 @@ public:
      * @f[ x(2) +  x(5) = 3 @f]
      *
      */
-    Binding<LinearEqualityConstraint> AddLinearEqualityConstraint(const Eigen::Ref<const Eigen::MatrixXd> &Aeq,
+    Binding<LinearEqualityConstraint> addLinearEqualityConstraint(const Eigen::Ref<const Eigen::MatrixXd> &Aeq,
                                                                   const Eigen::Ref<const Eigen::VectorXd> &beq,
                                                                   const VariableRefList &vars) {
-        return AddLinearEqualityConstraint(Aeq, beq, ConcatenateVariableRefList(vars));
+        return addLinearEqualityConstraint(Aeq, beq, concatenateVariableRefList(vars));
     }
 
     Binding<LinearEqualityConstraint>
-    AddLinearEqualityConstraint(const Eigen::Ref<const Eigen::MatrixXd> &Aeq,
+    addLinearEqualityConstraint(const Eigen::Ref<const Eigen::MatrixXd> &Aeq,
                                 const Eigen::Ref<const Eigen::VectorXd> &beq,
                                 const Eigen::Ref<const VectorXDecisionVariable> &vars);
 
@@ -520,8 +520,8 @@ public:
      * expensive solver.
      *
      */
-    template <typename C> auto AddConstraint(std::shared_ptr<C> con, const VariableRefList &vars) {
-        return AddConstraint(con, ConcatenateVariableRefList(vars));
+    template <typename C> auto addConstraint(std::shared_ptr<C> con, const VariableRefList &vars) {
+        return addConstraint(con, concatenateVariableRefList(vars));
     }
 
     /**
@@ -531,8 +531,8 @@ public:
      * expensive solver.
      */
     template <typename C>
-    auto AddConstraint(std::shared_ptr<C> con, const Eigen::Ref<const VectorXDecisionVariable> &vars) {
-        return AddConstraint(CreateBinding(con, vars));
+    auto addConstraint(std::shared_ptr<C> con, const Eigen::Ref<const VectorXDecisionVariable> &vars) {
+        return addConstraint(createBinding(con, vars));
     }
 
     /**
@@ -564,7 +564,7 @@ public:
     /**
      * Adds a generic cost to the optimization program.
      */
-    Binding<Cost> AddCost(const Binding<Cost> &binding);
+    Binding<Cost> addCost(const Binding<Cost> &binding);
 
     /**
      * Adds a cost type to the optimization program.
@@ -572,10 +572,10 @@ public:
      * @param vars The decision variables on which the cost depend.
      */
     template <typename C>
-    auto AddCost(const std::shared_ptr<C> &obj, const Eigen::Ref<const VectorXDecisionVariable> &vars) {
+    auto addCost(const std::shared_ptr<C> &obj, const Eigen::Ref<const VectorXDecisionVariable> &vars) {
         // Redirect to the appropriate type
         // Use auto to enable the overloading method to upcast if needed
-        return AddCost(CreateBinding(obj, vars));
+        return addCost(createBinding(obj, vars));
     }
 
     /**
@@ -583,7 +583,7 @@ public:
      * Applied to a subset of the variables and pushes onto
      * the linear cost data structure.
      */
-    Binding<LinearCost> AddCost(const Binding<LinearCost> &binding);
+    Binding<LinearCost> addCost(const Binding<LinearCost> &binding);
 
     /**
      * Adds a linear cost term of the form a'*x + b.
@@ -600,9 +600,9 @@ public:
      * Applied to a subset of the variables and pushes onto
      * the linear cost data structure.
      */
-    Binding<LinearCost> AddLinearCost(const Eigen::Ref<const Eigen::VectorXd> &a, double b,
+    Binding<LinearCost> addLinearCost(const Eigen::Ref<const Eigen::VectorXd> &a, double b,
                                       const VariableRefList &vars) {
-        return AddLinearCost(a, b, ConcatenateVariableRefList((vars)));
+        return addLinearCost(a, b, concatenateVariableRefList((vars)));
     }
 
     /**
@@ -610,7 +610,7 @@ public:
      * Applied to a subset of the variables and pushes onto
      * the linear cost data structure.
      */
-    Binding<LinearCost> AddLinearCost(const Eigen::Ref<const Eigen::VectorXd> &a, double b,
+    Binding<LinearCost> addLinearCost(const Eigen::Ref<const Eigen::VectorXd> &a, double b,
                                       const Eigen::Ref<const VectorXDecisionVariable> &vars);
 
     /**
@@ -619,9 +619,9 @@ public:
      * the linear cost data structure.
      */
     template <typename VarType>
-    Binding<LinearCost> AddLinearCost(const Eigen::Ref<const Eigen::VectorXd> &a, const VarType &vars) {
+    Binding<LinearCost> addLinearCost(const Eigen::Ref<const Eigen::VectorXd> &a, const VarType &vars) {
         const double b = 0.;
-        return AddLinearCost(a, b, vars);
+        return addLinearCost(a, b, vars);
     }
 
     /**
@@ -629,7 +629,7 @@ public:
      * Applied to subset of the variables and pushes onto
      * the quadratic cost data structure.
      */
-    Binding<QuadraticCost> AddCost(const Binding<QuadraticCost> &binding);
+    Binding<QuadraticCost> addCost(const Binding<QuadraticCost> &binding);
 
     /**
      * Add a quadratic cost term of the form 0.5*x'*Q*x + b'*x + c.
@@ -654,10 +654,10 @@ public:
      * semidefinite or not). To improve the computation speed, the user can set
      * is_convex if the user knows whether the cost is convex or not.
      */
-    Binding<QuadraticCost> AddQuadraticCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
+    Binding<QuadraticCost> addQuadraticCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                             const Eigen::Ref<const Eigen::VectorXd> &b, const VariableRefList &vars,
                                             std::optional<bool> is_convex = std::nullopt) {
-        return AddQuadraticCost(Q, b, ConcatenateVariableRefList(vars), is_convex);
+        return addQuadraticCost(Q, b, concatenateVariableRefList(vars), is_convex);
     }
 
     /**
@@ -668,7 +668,7 @@ public:
      * convex quadratic cost or not. To improve the computation speed, the user
      * can set is_convex if the user knows whether the cost is convex or not.
      */
-    Binding<QuadraticCost> AddQuadraticCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
+    Binding<QuadraticCost> addQuadraticCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                             const Eigen::Ref<const Eigen::VectorXd> &b, double c,
                                             const Eigen::Ref<const VectorXDecisionVariable> &vars,
                                             std::optional<bool> is_convex = std::nullopt);
@@ -681,7 +681,7 @@ public:
      * convex quadratic cost or not. To improve the computation speed, the user
      * can set is_convex if the user knows whether the cost is convex or not.
      */
-    Binding<QuadraticCost> AddQuadraticCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
+    Binding<QuadraticCost> addQuadraticCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                             const Eigen::Ref<const Eigen::VectorXd> &b,
                                             const Eigen::Ref<const VectorXDecisionVariable> &vars,
                                             std::optional<bool> is_convex = std::nullopt);
@@ -689,16 +689,16 @@ public:
     /**
      * Adds a cost term of the form (x-x_desired)'*Q*(x-x_desired).
      */
-    Binding<QuadraticCost> AddQuadraticErrorCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
+    Binding<QuadraticCost> addQuadraticErrorCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                  const Eigen::Ref<const Eigen::VectorXd> &x_desired,
                                                  const VariableRefList &vars) {
-        return AddQuadraticErrorCost(Q, x_desired, ConcatenateVariableRefList(vars));
+        return addQuadraticErrorCost(Q, x_desired, concatenateVariableRefList(vars));
     }
 
     /**
      * Adds a cost term of the form (x-x_desired)'*Q*(x-x_desired).
      */
-    Binding<QuadraticCost> AddQuadraticErrorCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
+    Binding<QuadraticCost> addQuadraticErrorCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                  const Eigen::Ref<const Eigen::VectorXd> &x_desired,
                                                  const Eigen::Ref<const VectorXDecisionVariable> &vars);
 
@@ -707,7 +707,7 @@ public:
      * @returns Vector of all cost bindings.
      * @note The group ordering may change as more cost types are added.
      */
-    [[nodiscard]] std::vector<Binding<Cost>> GetAllCosts() const;
+    [[nodiscard]] std::vector<Binding<Cost>> getAllCosts() const;
 
     /** Getter for linear costs. */
     const std::vector<Binding<LinearCost>> &linear_costs() const { return linear_costs_; }
@@ -721,7 +721,7 @@ public:
      * @pre decision_variable is a registered decision variable in the program.
      * @throws std::exception if precondition is not satisfied.
      */
-    void SetInitialGuess(const Symbol &decision_variable, double variable_guess_value);
+    void setInitialGuess(const Symbol &decision_variable, double variable_guess_value);
 
     /**
      * Sets the initial guess for the decision variables stored in
@@ -729,13 +729,13 @@ public:
      * The guess is stored as part of this program.
      */
     template <typename DerivedA, typename DerivedB>
-    void SetInitialGuess(const Eigen::MatrixBase<DerivedA> &decision_variable_mat,
+    void setInitialGuess(const Eigen::MatrixBase<DerivedA> &decision_variable_mat,
                          const Eigen::MatrixBase<DerivedB> &x0) {
         assert(decision_variable_mat.rows() == x0.rows());
         assert(decision_variable_mat.cols() == x0.cols());
         for (int i = 0; i < decision_variable_mat.rows(); ++i) {
             for (int j = 0; j < decision_variable_mat.cols(); ++j) {
-                SetInitialGuess(decision_variable_mat(i, j), x0(i, j));
+                setInitialGuess(decision_variable_mat(i, j), x0(i, j));
             }
         }
     }
@@ -746,12 +746,12 @@ public:
      * that no guess is available.
      * @param x0 A vector of appropriate size (num_vars() x 1).
      */
-    template <typename Derived> void SetInitialGuessForAllVariables(const Eigen::MatrixBase<Derived> &x0) {
+    template <typename Derived> void setInitialGuessForAllVariables(const Eigen::MatrixBase<Derived> &x0) {
         assert(x0.rows() == num_vars() && x0.cols() == 1);
         x_initial_guess_ = x0;
     }
 
-    static void AppendNanToEnd(int new_var_size, Eigen::VectorXd *vector);
+    static void appendNanToEnd(int new_var_size, Eigen::VectorXd *vector);
 
     /*
      * Given a matrix of decision variables, checks if every entry in the
@@ -759,7 +759,7 @@ public:
      * error if any variable is not a decision variable in the program.
      * @param vars A vector of variables.
      */
-    void CheckIsDecisionVariable(const VectorXDecisionVariable &vars) const;
+    void checkIsDecisionVariable(const VectorXDecisionVariable &vars) const;
 
     /**
      * Evaluates the value of some binding, for some input value for all
@@ -772,7 +772,7 @@ public:
      */
     template <typename C, typename DerivedX>
     typename std::enable_if_t<is_eigen_vector<DerivedX>::value, VectorX<typename DerivedX::Scalar>>
-    EvalBinding(const Binding<C> &binding, const Eigen::MatrixBase<DerivedX> &prog_var_vals) const {
+    evalBinding(const Binding<C> &binding, const Eigen::MatrixBase<DerivedX> &prog_var_vals) const {
         using Scalar = typename DerivedX::Scalar;
         if (prog_var_vals.rows() != num_vars()) {
             std::ostringstream oss;
@@ -780,12 +780,12 @@ public:
                 << " rows, but it actually has " << prog_var_vals.rows() << " rows.\n";
             throw std::logic_error(oss.str());
         }
-        VectorX<Scalar> binding_x(binding.GetNumElements());
+        VectorX<Scalar> binding_x(binding.getNumElements());
         VectorX<Scalar> binding_y(binding.evaluator()->num_outputs());
-        for (int i = 0; i < static_cast<int>(binding.GetNumElements()); ++i) {
-            binding_x(i) = prog_var_vals(FindDecisionVariableIndex(binding.variables()(i)));
+        for (int i = 0; i < static_cast<int>(binding.getNumElements()); ++i) {
+            binding_x(i) = prog_var_vals(findDecisionVariableIndex(binding.variables()(i)));
         }
-        binding.evaluator()->Eval(binding_x, &binding_y);
+        binding.evaluator()->eval(binding_x, &binding_y);
         return binding_y;
     }
 
@@ -797,7 +797,7 @@ public:
      * @returns true if the binding is non-trivial (>= 1 output); when false,
      *   this program should avoid adding the binding to its internal state.
      */
-    template <typename C> [[nodiscard]] bool CheckBinding(const Binding<C> &binding) const;
+    template <typename C> [[nodiscard]] bool checkBinding(const Binding<C> &binding) const;
 
     // Use std::vector here instead of Eigen::VectorX because std::vector performs
     // much better when pushing new variables into the container.

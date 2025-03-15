@@ -13,7 +13,7 @@ class Robot : public ObjectGroup {
 public:
     Robot(std::string name = "");
 
-    int degreeOfFreedom() const { return _skeleton.degreeOfFreedom(); }
+    int degreeOfFreedom() const { return skeleton_.degreeOfFreedom(); }
     int configLength() const;
 
     void addLink(const std::shared_ptr<physics::kinematics::Link> &link);
@@ -23,7 +23,7 @@ public:
     void setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv);
 
 private:
-    physics::kinematics::Skeleton _skeleton;
+    physics::kinematics::Skeleton skeleton_;
 };
 
 } // namespace robotics

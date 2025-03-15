@@ -7,39 +7,39 @@ namespace robotics {
 
 Robot::Robot(std::string name) : ObjectGroup(std::move(name)) {}
 
-void Robot::addLink(const std::shared_ptr<physics::kinematics::Link> &link) { _skeleton.addLink(link); }
+void Robot::addLink(const std::shared_ptr<physics::kinematics::Link> &link) { skeleton_.addLink(link); }
 
-void Robot::addJoint(const std::shared_ptr<physics::kinematics::Joint> &joint) { _skeleton.addJoint(joint); }
+void Robot::addJoint(const std::shared_ptr<physics::kinematics::Joint> &joint) { skeleton_.addJoint(joint); }
 
 void Robot::build() {
-    _skeleton.finalize();
+    skeleton_.finalize();
     // after finalize, maybe some extra links (world link)/joints (floating-base joint) will be added
-    for (auto &link : _skeleton.getLinks()) {
+    for (auto &link : skeleton_.getLinks()) {
         packIntoGroup(link.second, false);
     }
 
-    for (auto &joint : _skeleton.getJoints()) {
+    for (auto &joint : skeleton_.getJoints()) {
         packIntoGroup(joint.second, false);
     }
     // set robot as world link's parent
-    _skeleton.getLink(0)->setTransformParent(this);
+    skeleton_.getLink(0)->setTransformParent(this);
     // set robot as base joint's(fixed/floating joint) parent
-    _skeleton.getJoint(1)->setTransformParent(this);
+    skeleton_.getJoint(1)->setTransformParent(this);
 
     utils::println("robot={}, DoF={}", name(), degreeOfFreedom());
-    physics_material = std::make_unique<physics::MultiBody>(&_skeleton);
+    physics_material = std::make_unique<physics::MultiBody>(&skeleton_);
 
-    Eigen::VectorXd gv(_skeleton.degreeOfFreedom());
+    Eigen::VectorXd gv(skeleton_.degreeOfFreedom());
     gv.setZero();
-    Eigen::VectorXd configuration(_skeleton.configLength());
+    Eigen::VectorXd configuration(skeleton_.configLength());
     configuration.setZero();
     setStateVector(configuration, gv);
 }
 
-int Robot::configLength() const { return _skeleton.configLength(); }
+int Robot::configLength() const { return skeleton_.configLength(); }
 
 void Robot::setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv) {
-    int dof = _skeleton.degreeOfFreedom();
+    int dof = skeleton_.degreeOfFreedom();
     if (auto multibody = dynamic_cast<physics::MultiBody *>(physicsMaterial())) {
         multibody->updateConfiguration(gv, configuration);
     }

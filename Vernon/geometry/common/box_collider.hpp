@@ -30,8 +30,8 @@ public:
                 Eigen::Matrix<T, DIM, DIM> orient = Eigen::Matrix<T, DIM, DIM>::Identity())
         : Box<T, DIM>(std::move(size), std::move(center), std::move(orient)), ShapeTrait<T, DIM>() {
         // setup frame which is align to box center and orient
-        ShapeTrait<T, DIM>::setRelativeFrame(Box<T, DIM>::_center, Box<T, DIM>::_orient);
-        ShapeTrait<T, DIM>::rest_frame = ShapeTrait<T, DIM>::_frame;
+        ShapeTrait<T, DIM>::setRelativeFrame(Box<T, DIM>::center_, Box<T, DIM>::orient_);
+        ShapeTrait<T, DIM>::rest_frame_ = ShapeTrait<T, DIM>::frame_;
         // build aabb and sbb
         buildBounds();
     }
@@ -125,22 +125,22 @@ public:
         AxisAlignedBound<T, DIM> aabb;
         size_t v_size = (1 << DIM);
         for (size_t i = 0; i < v_size; ++i) {
-            Eigen::Vector<T, DIM> p = Box<T, DIM>::_center;
+            Eigen::Vector<T, DIM> p = Box<T, DIM>::center_;
             for (int j = 0; j < DIM; ++j) {
                 if (i & (1 << j)) {
                     // if 1 bit, orient + direction
-                    p += Box<T, DIM>::orient(j) * Box<T, DIM>::_size(j);
+                    p += Box<T, DIM>::orient(j) * Box<T, DIM>::size_(j);
                 } else {
                     // if 0 bit, orient - direction
-                    p -= Box<T, DIM>::orient(j) * Box<T, DIM>::_size(j);
+                    p -= Box<T, DIM>::orient(j) * Box<T, DIM>::size_(j);
                 }
                 aabb.Union(p);
             }
         }
-        ShapeTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(aabb));
+        ShapeTrait<T, DIM>::bounds_.template emplace<AxisAlignedBound<T, DIM>>(std::move(aabb));
         // add sphere bound
-        ShapeTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Box<T, DIM>::_size.norm() / 2,
-                                                                          Box<T, DIM>::_center);
+        ShapeTrait<T, DIM>::bounds_.template emplace<SphereBound<T, DIM>>(Box<T, DIM>::size_.norm() / 2,
+                                                                          Box<T, DIM>::center_);
     }
 
 protected:
@@ -193,42 +193,42 @@ protected:
         Eigen::Matrix<T, DIM + 1, DIM + 1> model =
             to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
         Eigen::Vector<T, DIM + 1> center_homo(Eigen::Vector<T, DIM + 1>::Ones());
-        center_homo.template segment<DIM>(0) = Box<T, DIM>::_center;
+        center_homo.template segment<DIM>(0) = Box<T, DIM>::center_;
         Eigen::Vector<T, DIM> new_center = (model * center_homo).template head<DIM>();
 
         Eigen::Matrix<T, DIM, DIM> new_axis;
         for (int i = 0; i < DIM; ++i) {
             Eigen::Vector<T, DIM + 1> axis_homo(Eigen::Vector<T, DIM + 1>::Zero());
-            axis_homo.template segment<DIM>(0) = Box<T, DIM>::_orient.col(i) * Box<T, DIM>::_size(i);
+            axis_homo.template segment<DIM>(0) = Box<T, DIM>::orient_.col(i) * Box<T, DIM>::size_(i);
             new_axis.col(i) = (model * axis_homo).template head<DIM>();
         }
-        Box<T, DIM>::_center = new_center;
+        Box<T, DIM>::center_ = new_center;
         for (int i = 0; i < DIM; ++i) {
-            Box<T, DIM>::_size(i) = new_axis.col(i).norm();
-            Box<T, DIM>::_orient.col(i) = new_axis.col(i) / Box<T, DIM>::_size(i);
+            Box<T, DIM>::size_(i) = new_axis.col(i).norm();
+            Box<T, DIM>::orient_.col(i) = new_axis.col(i) / Box<T, DIM>::size_(i);
         }
         buildBounds();
     }
     // transform function
     void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const utils::Frame<T, DIM> &ref_frame) override {
         Eigen::Vector<T, DIM> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
-        Box<T, DIM>::_center += world_offset;
+        Box<T, DIM>::center_ += world_offset;
         buildBounds();
     }
     void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor,
                              const utils::Frame<T, DIM> &ref_frame) override {
         Eigen::Vector<T, DIM> local_center =
-            ref_frame.mapFromWorldToLocalPosition(Box<T, DIM>::_center).cwiseProduct(scale_factor);
+            ref_frame.mapFromWorldToLocalPosition(Box<T, DIM>::center_).cwiseProduct(scale_factor);
 
-        Box<T, DIM>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
-        Box<T, DIM>::_size = Box<T, DIM>::_size.cwiseProduct(scale_factor);
+        Box<T, DIM>::center_ = ref_frame.mapFromLocalToWorldPosition(local_center);
+        Box<T, DIM>::size_ = Box<T, DIM>::size_.cwiseProduct(scale_factor);
         buildBounds();
     }
     void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation,
                               const utils::Frame<T, DIM> &ref_frame) override {
-        Eigen::Vector<T, DIM> local_center = rotation * ref_frame.mapFromWorldToLocalPosition(Box<T, DIM>::_center);
+        Eigen::Vector<T, DIM> local_center = rotation * ref_frame.mapFromWorldToLocalPosition(Box<T, DIM>::center_);
 
-        Box<T, DIM>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
+        Box<T, DIM>::center_ = ref_frame.mapFromLocalToWorldPosition(local_center);
 
         // update world orient
         Eigen::Matrix<T, DIM, DIM> world_axis;
@@ -236,7 +236,7 @@ protected:
             Eigen::Vector<T, DIM> local_orient = rotation * ref_frame.mapFromWorldToLocalVector(Box<T, DIM>::orient(i));
             world_axis.col(i) = ref_frame.mapFromLocalToWorldVector(local_orient);
         }
-        Box<T, DIM>::_orient = utils::GramSchmidtProcess<T, DIM>(world_axis);
+        Box<T, DIM>::orient_ = utils::GramSchmidtProcess<T, DIM>(world_axis);
 
         buildBounds();
     }

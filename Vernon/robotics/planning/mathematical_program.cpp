@@ -37,7 +37,7 @@ template <typename T> VectorX<T> Flatten(const Eigen::Ref<const MatrixX<T>> &mat
     }
 }
 
-int MathematicalProgram::FindDecisionVariableIndex(const DecisionVariable &var) const {
+int MathematicalProgram::findDecisionVariableIndex(const DecisionVariable &var) const {
     auto it = decision_variable_index_.find(var.get_id());
     if (it == decision_variable_index_.end()) {
         VERNON_PANIC("{} is not a decision variable in the mathematical program, "
@@ -47,7 +47,7 @@ int MathematicalProgram::FindDecisionVariableIndex(const DecisionVariable &var) 
     return it->second;
 }
 
-void MathematicalProgram::CheckIsDecisionVariable(const VectorXDecisionVariable &vars) const {
+void MathematicalProgram::checkIsDecisionVariable(const VectorXDecisionVariable &vars) const {
     for (int i = 0; i < vars.rows(); ++i) {
         for (int j = 0; j < vars.cols(); ++j) {
             if (decision_variable_index_.find(vars(i, j).get_id()) == decision_variable_index_.end()) {
@@ -57,12 +57,12 @@ void MathematicalProgram::CheckIsDecisionVariable(const VectorXDecisionVariable 
     }
 }
 
-template <typename C> bool MathematicalProgram::CheckBinding(const Binding<C> &binding) const {
-    CheckIsDecisionVariable(binding.variables());
+template <typename C> bool MathematicalProgram::checkBinding(const Binding<C> &binding) const {
+    checkIsDecisionVariable(binding.variables());
     return (binding.evaluator()->num_outputs() > 0);
 }
 
-Binding<Constraint> MathematicalProgram::AddConstraint(const Binding<Constraint> &binding) {
+Binding<Constraint> MathematicalProgram::addConstraint(const Binding<Constraint> &binding) {
     // TODO: support more kinds of constraint.
     // Move kGenericConstraint, etc. to Constraint. Dispatch based on this
     // information. As it is, this causes extra work when we explicitly want a
@@ -76,59 +76,59 @@ Binding<Constraint> MathematicalProgram::AddConstraint(const Binding<Constraint>
     // from other classes will not be prematurely added to less specific (or
     // incorrect) container.
     // if (dynamic_cast<LinearMatrixInequalityConstraint*>(constraint)) {
-    //    return AddConstraint(BindingDynamicCast<LinearMatrixInequalityConstraint>(
+    //    return addConstraint(BindingDynamicCast<LinearMatrixInequalityConstraint>(
     //                    binding));
     //} else if (dynamic_cast<PositiveSemidefiniteConstraint*>(constraint)) {
-    //    return AddConstraint(BindingDynamicCast<PositiveSemidefiniteConstraint>(binding));
+    //    return addConstraint(BindingDynamicCast<PositiveSemidefiniteConstraint>(binding));
     //} else if (dynamic_cast<RotatedLorentzConeConstraint*>(constraint)) {
-    //    return AddConstraint(BindingDynamicCast<RotatedLorentzConeConstraint>(binding));
+    //    return addConstraint(BindingDynamicCast<RotatedLorentzConeConstraint>(binding));
     //} else if (dynamic_cast<LorentzConeConstraint*>(constraint)) {
-    //    return AddConstraint(BindingDynamicCast<LorentzConeConstraint>(binding));
+    //    return addConstraint(BindingDynamicCast<LorentzConeConstraint>(binding));
     //} else if (dynamic_cast<QuadraticConstraint*>(constraint)) {
-    //    return AddConstraint(BindingDynamicCast<QuadraticConstraint>(binding));
+    //    return addConstraint(BindingDynamicCast<QuadraticConstraint>(binding));
     if (dynamic_cast<LinearConstraint *>(constraint)) {
-        return AddConstraint(BindingDynamicCast<LinearConstraint>(binding));
+        return addConstraint(bindingDynamicCast<LinearConstraint>(binding));
     } else {
-        if (!CheckBinding(binding)) {
+        if (!checkBinding(binding)) {
             return binding;
         }
-        required_capabilities_.insert(vernon::ProgramAttribute::GenericConstraint);
+        required_capabilities_.insert(ProgramAttribute::GenericConstraint);
         generic_constraints_.push_back(binding);
         return generic_constraints_.back();
     }
 }
 
-Binding<Constraint> MathematicalProgram::AddConstraint(const vernon::symbolic::Expression &e, const double lb,
+Binding<Constraint> MathematicalProgram::addConstraint(const symbolic::Expression &e, const double lb,
                                                        const double ub) {
-    return AddConstraint(ParseConstraint(e, lb, ub));
+    return addConstraint(parseConstraint(e, lb, ub));
 }
 
-Binding<Constraint> MathematicalProgram::AddConstraint(const Eigen::Ref<const MatrixX<vernon::symbolic::Expression>> &v,
+Binding<Constraint> MathematicalProgram::addConstraint(const Eigen::Ref<const MatrixX<symbolic::Expression>> &v,
                                                        const Eigen::Ref<const Eigen::MatrixXd> &lb,
                                                        const Eigen::Ref<const Eigen::MatrixXd> &ub) {
     assert(v.rows() == lb.rows());
     assert(v.rows() == ub.rows());
     assert(v.cols() == lb.cols());
     assert(v.cols() == ub.cols());
-    return AddConstraint(ParseConstraint(Flatten(v), Flatten(lb), Flatten(ub)));
+    return addConstraint(parseConstraint(Flatten(v), Flatten(lb), Flatten(ub)));
 }
 
-// Binding<Constraint> MathematicalProgram::AddConstraint(const Formula& f) {
-//    return AddConstraint(internal::ParseConstraint(f));
+// Binding<Constraint> MathematicalProgram::addConstraint(const Formula& f) {
+//    return addConstraint(internal::ParseConstraint(f));
 //}
 
-Binding<BoundingBoxConstraint> MathematicalProgram::AddConstraint(const Binding<BoundingBoxConstraint> &binding) {
+Binding<BoundingBoxConstraint> MathematicalProgram::addConstraint(const Binding<BoundingBoxConstraint> &binding) {
     // if (!CheckBinding(binding)) {
     // return binding;
     //}
-    assert(binding.evaluator()->num_outputs() == static_cast<int>(binding.GetNumElements()));
-    required_capabilities_.insert(vernon::ProgramAttribute::LinearConstraint);
+    assert(binding.evaluator()->num_outputs() == static_cast<int>(binding.getNumElements()));
+    required_capabilities_.insert(ProgramAttribute::LinearConstraint);
     bbox_constraints_.push_back(binding);
     return bbox_constraints_.back();
 }
 
 Binding<BoundingBoxConstraint>
-MathematicalProgram::AddBoundingBoxConstraint(const Eigen::Ref<const Eigen::MatrixXd> &lb,
+MathematicalProgram::addBoundingBoxConstraint(const Eigen::Ref<const Eigen::MatrixXd> &lb,
                                               const Eigen::Ref<const Eigen::MatrixXd> &ub,
                                               const Eigen::Ref<const MatrixXDecisionVariable> &vars) {
     assert(lb.rows() == ub.rows());
@@ -136,64 +136,64 @@ MathematicalProgram::AddBoundingBoxConstraint(const Eigen::Ref<const Eigen::Matr
     assert(lb.cols() == ub.cols());
     assert(lb.cols() == vars.cols());
     auto constraint = std::make_shared<BoundingBoxConstraint>(Flatten(lb), Flatten(ub));
-    return AddConstraint(Binding<BoundingBoxConstraint>(constraint, Flatten(vars)));
+    return addConstraint(Binding<BoundingBoxConstraint>(constraint, Flatten(vars)));
 }
 
-Binding<LinearConstraint> MathematicalProgram::AddConstraint(const Binding<LinearConstraint> &binding) {
+Binding<LinearConstraint> MathematicalProgram::addConstraint(const Binding<LinearConstraint> &binding) {
     // Because the ParseConstraint methods can return instances of
     // LinearEqualityConstraint or BoundingBoxConstraint, do a dynamic check
     // here.
     LinearConstraint *constraint = binding.evaluator().get();
     if (dynamic_cast<BoundingBoxConstraint *>(constraint)) {
-        return AddConstraint(BindingDynamicCast<BoundingBoxConstraint>(binding));
+        return addConstraint(bindingDynamicCast<BoundingBoxConstraint>(binding));
     } else if (dynamic_cast<LinearEqualityConstraint *>(constraint)) {
-        return AddConstraint(BindingDynamicCast<LinearEqualityConstraint>(binding));
+        return addConstraint(bindingDynamicCast<LinearEqualityConstraint>(binding));
     } else {
-        if (!CheckBinding(binding)) {
+        if (!checkBinding(binding)) {
             return binding;
         }
-        required_capabilities_.insert(vernon::ProgramAttribute::LinearConstraint);
+        required_capabilities_.insert(ProgramAttribute::LinearConstraint);
         linear_constraints_.push_back(binding);
         return linear_constraints_.back();
     }
 }
 
-Binding<LinearEqualityConstraint> MathematicalProgram::AddConstraint(const Binding<LinearEqualityConstraint> &binding) {
-    if (!CheckBinding(binding)) {
+Binding<LinearEqualityConstraint> MathematicalProgram::addConstraint(const Binding<LinearEqualityConstraint> &binding) {
+    if (!checkBinding(binding)) {
         return binding;
     }
-    required_capabilities_.insert(vernon::ProgramAttribute::LinearEqualityConstraint);
+    required_capabilities_.insert(ProgramAttribute::LinearEqualityConstraint);
     linear_equality_constraints_.push_back(binding);
     return linear_equality_constraints_.back();
 }
 
 Binding<LinearEqualityConstraint>
-MathematicalProgram::AddLinearEqualityConstraint(const Eigen::Ref<const Eigen::MatrixXd> &Aeq,
+MathematicalProgram::addLinearEqualityConstraint(const Eigen::Ref<const Eigen::MatrixXd> &Aeq,
                                                  const Eigen::Ref<const Eigen::VectorXd> &beq,
                                                  const Eigen::Ref<const VectorXDecisionVariable> &vars) {
-    return AddConstraint(std::make_shared<LinearEqualityConstraint>(Aeq, beq), vars);
+    return addConstraint(std::make_shared<LinearEqualityConstraint>(Aeq, beq), vars);
 }
 
-Binding<Cost> MathematicalProgram::AddCost(const Binding<Cost> &binding) {
-    // See AddConstraint(const Binding<Constraint>&) for explanation
+Binding<Cost> MathematicalProgram::addCost(const Binding<Cost> &binding) {
+    // See addConstraint(const Binding<Constraint>&) for explanation
     Cost *cost = binding.evaluator().get();
     if (dynamic_cast<QuadraticCost *>(cost)) {
-        return AddCost(BindingDynamicCast<QuadraticCost>(binding));
+        return addCost(bindingDynamicCast<QuadraticCost>(binding));
     } else if (dynamic_cast<LinearCost *>(cost)) {
-        return AddCost(BindingDynamicCast<LinearCost>(binding));
+        return addCost(bindingDynamicCast<LinearCost>(binding));
         //} else if (dynamic_cast<L2NormCost*>(cost)) {
         //    return AddCost(BindingDynamicCast<L2NormCost>(binding));
     } else {
-        assert(CheckBinding(binding));
-        required_capabilities_.insert(vernon::ProgramAttribute::GenericCost);
+        assert(checkBinding(binding));
+        required_capabilities_.insert(ProgramAttribute::GenericCost);
         generic_costs_.push_back(binding);
         return generic_costs_.back();
     }
 }
 
-Binding<LinearCost> MathematicalProgram::AddCost(const Binding<LinearCost> &binding) {
-    assert(CheckBinding(binding));
-    required_capabilities_.insert(vernon::ProgramAttribute::LinearCost);
+Binding<LinearCost> MathematicalProgram::addCost(const Binding<LinearCost> &binding) {
+    assert(checkBinding(binding));
+    required_capabilities_.insert(ProgramAttribute::LinearCost);
     linear_costs_.push_back(binding);
     return linear_costs_.back();
 }
@@ -202,16 +202,16 @@ Binding<LinearCost> MathematicalProgram::AddCost(const Binding<LinearCost> &bind
 //    return AddCost(internal::ParseLinearCost(e));
 //}
 
-Binding<LinearCost> MathematicalProgram::AddLinearCost(const Eigen::Ref<const Eigen::VectorXd> &a, double b,
+Binding<LinearCost> MathematicalProgram::addLinearCost(const Eigen::Ref<const Eigen::VectorXd> &a, double b,
                                                        const Eigen::Ref<const VectorXDecisionVariable> &vars) {
-    return AddCost(std::make_shared<LinearCost>(a, b), vars);
+    return addCost(std::make_shared<LinearCost>(a, b), vars);
 }
 
-Binding<QuadraticCost> MathematicalProgram::AddCost(const Binding<QuadraticCost> &binding) {
-    assert(CheckBinding(binding));
-    required_capabilities_.insert(vernon::ProgramAttribute::QuadraticCost);
-    assert(binding.evaluator()->Q().rows() == static_cast<int>(binding.GetNumElements()) &&
-           binding.evaluator()->b().rows() == static_cast<int>(binding.GetNumElements()));
+Binding<QuadraticCost> MathematicalProgram::addCost(const Binding<QuadraticCost> &binding) {
+    assert(checkBinding(binding));
+    required_capabilities_.insert(ProgramAttribute::QuadraticCost);
+    assert(binding.evaluator()->Q().rows() == static_cast<int>(binding.getNumElements()) &&
+           binding.evaluator()->b().rows() == static_cast<int>(binding.getNumElements()));
     quadratic_costs_.push_back(binding);
     return quadratic_costs_.back();
 }
@@ -222,27 +222,27 @@ Binding<QuadraticCost> MathematicalProgram::AddCost(const Binding<QuadraticCost>
 //}
 
 Binding<QuadraticCost>
-MathematicalProgram::AddQuadraticErrorCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
+MathematicalProgram::addQuadraticErrorCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                            const Eigen::Ref<const Eigen::VectorXd> &x_desired,
                                            const Eigen::Ref<const VectorXDecisionVariable> &vars) {
-    return AddCost(MakeQuadraticErrorCost(Q, x_desired), vars);
+    return addCost(makeQuadraticErrorCost(Q, x_desired), vars);
 }
 
-Binding<QuadraticCost> MathematicalProgram::AddQuadraticCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
+Binding<QuadraticCost> MathematicalProgram::addQuadraticCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                              const Eigen::Ref<const Eigen::VectorXd> &b, double c,
                                                              const Eigen::Ref<const VectorXDecisionVariable> &vars,
                                                              std::optional<bool> is_convex) {
-    return AddCost(std::make_shared<QuadraticCost>(Q, b, c, is_convex), vars);
+    return addCost(std::make_shared<QuadraticCost>(Q, b, c, is_convex), vars);
 }
 
-Binding<QuadraticCost> MathematicalProgram::AddQuadraticCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
+Binding<QuadraticCost> MathematicalProgram::addQuadraticCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                              const Eigen::Ref<const Eigen::VectorXd> &b,
                                                              const Eigen::Ref<const VectorXDecisionVariable> &vars,
                                                              std::optional<bool> is_convex) {
-    return AddQuadraticCost(Q, b, 0., vars, is_convex);
+    return addQuadraticCost(Q, b, 0., vars, is_convex);
 }
 
-std::vector<Binding<Cost>> MathematicalProgram::GetAllCosts() const {
+std::vector<Binding<Cost>> MathematicalProgram::getAllCosts() const {
     auto costlist = generic_costs_;
     costlist.insert(costlist.end(), linear_costs_.begin(), linear_costs_.end());
     costlist.insert(costlist.end(), quadratic_costs_.begin(), quadratic_costs_.end());
@@ -250,11 +250,11 @@ std::vector<Binding<Cost>> MathematicalProgram::GetAllCosts() const {
     return costlist;
 }
 
-void MathematicalProgram::SetInitialGuess(const Symbol &decision_variable, double variable_guess_value) {
-    x_initial_guess_(FindDecisionVariableIndex(decision_variable)) = variable_guess_value;
+void MathematicalProgram::setInitialGuess(const Symbol &decision_variable, double variable_guess_value) {
+    x_initial_guess_(findDecisionVariableIndex(decision_variable)) = variable_guess_value;
 }
 
-void MathematicalProgram::AppendNanToEnd(int new_var_size, Eigen::VectorXd *v) {
+void MathematicalProgram::appendNanToEnd(int new_var_size, Eigen::VectorXd *v) {
     v->conservativeResize(v->rows() + new_var_size);
     v->tail(new_var_size).fill(std::numeric_limits<double>::quiet_NaN());
 }

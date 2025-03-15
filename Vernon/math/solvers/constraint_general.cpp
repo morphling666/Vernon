@@ -15,9 +15,9 @@ DirectCollocationConstraint::DirectCollocationConstraint(
     body_ = body;
 }
 
-void DirectCollocationConstraint::CalcDynamics_fk(const double &h, const AutoDiffVecXd &x_with_dvars,
-                                                  const AutoDiffVecXd &u_with_dvars,
-                                                  AutoDiffVecXd *xdot_with_dvars) const {
+void DirectCollocationConstraint::evalForwardKinematics(const double &h, const AutoDiffVecXd &x_with_dvars,
+                                                        const AutoDiffVecXd &u_with_dvars,
+                                                        AutoDiffVecXd *xdot_with_dvars) const {
     // input q[n], q_dot[n], u[n], get q_dot_dot[n+1]
     auto fk_result = body_->forwardKinematics(u_with_dvars, x_with_dvars.segment(num_states_ / 2, num_states_ / 2),
                                               x_with_dvars.segment(0, num_states_ / 2));
@@ -45,16 +45,16 @@ void DirectCollocationConstraint::CalcDynamics_fk(const double &h, const AutoDif
     // std::cout << "xdot_with_dvars: " << *xdot_with_dvars << std::endl;
 }
 
-void DirectCollocationConstraint::DoEval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const {
+void DirectCollocationConstraint::evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const {
     AutoDiffVecXd y_t;
-    Eval(x.cast<AutoDiffXd>(), &y_t);
-    *y = ExtractValue(y_t);
+    eval(x.cast<AutoDiffXd>(), &y_t);
+    *y = extractValue(y_t);
 }
 
 // The format of the input to the eval() function is the
 // tuple { time step, state 0, state 1, input 0},
 // which has a total length of 1 + 2*num_states + num_inputs.
-void DirectCollocationConstraint::DoEval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const {
+void DirectCollocationConstraint::evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const {
     assert(x.size() == (2 * num_states_) + num_inputs_);
 
     // Extract our input variables:
@@ -67,7 +67,7 @@ void DirectCollocationConstraint::DoEval(const Eigen::Ref<const AutoDiffVecXd> &
     const auto u0 = x.segment((2 * num_states_), num_inputs_);
 
     AutoDiffVecXd xdot0_1;
-    CalcDynamics_fk(h, x0, u0, &xdot0_1);
+    evalForwardKinematics(h, x0, u0, &xdot0_1);
     *y = x1 - xdot0_1;
 
     //// Cubic interpolation to get xcol and xdotcol.
@@ -78,7 +78,7 @@ void DirectCollocationConstraint::DoEval(const Eigen::Ref<const AutoDiffVecXd> &
     //*y = xdotcol - g;
 }
 
-Eigen::VectorXd GetSampleTimes(const double &time_step, const int &N) {
+Eigen::VectorXd getSampleTimes(const double &time_step, const int &N) {
     Eigen::VectorXd times(N);
     for (int i = 0; i < N; i++) {
         times[i] = i * time_step;
@@ -86,19 +86,19 @@ Eigen::VectorXd GetSampleTimes(const double &time_step, const int &N) {
     return times;
 }
 
-PiecewisePolynomial<double> ReconstructTrajectory(const MathematicalProgramResult &result, const double &time_step,
+PiecewisePolynomial<double> reconstructTrajectory(const MathematicalProgramResult &result, const double &time_step,
                                                   const int &N,
                                                   const Eigen::Ref<const MatrixXDecisionVariable> &input) {
 
-    Eigen::VectorXd times = GetSampleTimes(time_step, N);
+    Eigen::VectorXd times = getSampleTimes(time_step, N);
     std::vector<double> times_vec(N);
     std::vector<Eigen::MatrixXd> inputs(N);
-    Eigen::MatrixXd u = result.GetSolution(input);
+    Eigen::MatrixXd u = result.getSolution(input);
     for (int i = 0; i < N; i++) {
         times_vec[i] = times(i);
         inputs[i] = u.col(i);
     }
-    return PiecewisePolynomial<double>::FirstOrderHold(times_vec, inputs);
+    return PiecewisePolynomial<double>::firstOrderHold(times_vec, inputs);
 }
 
 // PiecewisePolynomial<double> ReconstructStateTrajectory(
@@ -129,7 +129,7 @@ PiecewisePolynomial<double> ReconstructTrajectory(const MathematicalProgramResul
 //                                                     derivatives);
 //}
 
-Binding<Constraint> AddDirectCollocationConstraint(std::shared_ptr<DirectCollocationConstraint> constraint,
+Binding<Constraint> addDirectCollocationConstraint(std::shared_ptr<DirectCollocationConstraint> constraint,
                                                    const Eigen::Ref<const VectorXDecisionVariable> &next_state,
                                                    const Eigen::Ref<const VectorXDecisionVariable> &state,
                                                    const Eigen::Ref<const VectorXDecisionVariable> &input,
@@ -137,7 +137,7 @@ Binding<Constraint> AddDirectCollocationConstraint(std::shared_ptr<DirectColloca
     assert(state.size() == constraint->num_states());
     assert(next_state.size() == constraint->num_states());
     assert(input.size() == constraint->num_inputs());
-    return prog->AddConstraint(constraint, {next_state, state, input});
+    return prog->addConstraint(constraint, {next_state, state, input});
 }
 
 } // namespace vernon

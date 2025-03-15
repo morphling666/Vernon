@@ -20,14 +20,14 @@ using namespace vernon::robotics;
 
 TEST(NloptSolverTest, SetAlgorithm) {
     MathematicalProgram prog;
-    auto x = prog.NewContinuousVariables<2>();
-    prog.AddQuadraticCost(Eigen::Matrix2d::Identity(), Eigen::Vector2d::Ones(), x, true /*is_convex */);
-    prog.AddBoundingBoxConstraint(1, 2, x);
+    auto x = prog.newContinuousVariables<2>();
+    prog.addQuadraticCost(Eigen::Matrix2d::Identity(), Eigen::Vector2d::Ones(), x, true /*is_convex */);
+    prog.addBoundingBoxConstraint(1, 2, x);
     NloptSolver solver;
     SolverOptions solver_options;
-    solver_options.SetOption(solver.id(), NloptSolver::AlgorithmName(), "LD_CCSAQ");
-    const auto result = solver.Solve(prog, Eigen::VectorXd::Ones(2), solver_options);
-    EXPECT_EQ(result.GetSolution(x), Eigen::Vector2d::Ones());
+    solver_options.setOption(solver.id(), NloptSolver::algorithmName(), "LD_CCSAQ");
+    const auto result = solver.solve(prog, Eigen::VectorXd::Ones(2), solver_options);
+    EXPECT_EQ(result.getSolution(x), Eigen::Vector2d::Ones());
     EXPECT_TRUE(result.is_success());
 
     // solver_options.SetOption(solver.id(), NloptSolver::AlgorithmName(), "FOO_BAR");
@@ -120,8 +120,8 @@ TEST_F(GeneralConstraintTest, TrajTest) {
 
     PiecewisePolynomial<double> x_trajectory;
     PiecewisePolynomial<double> u_trajectory;
-    x_trajectory = mpc->ReconstructStateTrajectory();
-    u_trajectory = mpc->ReconstructInputTrajectory();
+    x_trajectory = mpc->reconstructStateTrajectory();
+    u_trajectory = mpc->reconstructInputTrajectory();
 
     double sampled_time_step = time_step / 10;
     int enhanced_N = N * 10;

@@ -35,7 +35,7 @@ template <typename T> T PiecewiseTrajectory<T>::duration(int segment_number) con
     return end_time(segment_number) - start_time(segment_number);
 }
 
-template <typename T> int PiecewiseTrajectory<T>::GetSegmentIndexRecursive(const T &time, int start, int end) const {
+template <typename T> int PiecewiseTrajectory<T>::getSegmentIndexRecursive(const T &time, int start, int end) const {
     assert(end >= start);
     assert(end < static_cast<int>(breaks_.size()));
     assert(start >= 0);
@@ -48,9 +48,9 @@ template <typename T> int PiecewiseTrajectory<T>::GetSegmentIndexRecursive(const
         return start;
 
     if (time < breaks_[mid])
-        return GetSegmentIndexRecursive(time, start, mid);
+        return getSegmentIndexRecursive(time, start, mid);
     else if (time > breaks_[mid])
-        return GetSegmentIndexRecursive(time, mid, end);
+        return getSegmentIndexRecursive(time, mid, end);
     else
         return mid;
 }
@@ -60,7 +60,7 @@ template <typename T> int PiecewiseTrajectory<T>::get_segment_index(const T &t) 
         return 0;
     using std::clamp;
     const T time = clamp(t, start_time(), end_time());
-    return GetSegmentIndexRecursive(time, 0, static_cast<int>(breaks_.size() - 1));
+    return getSegmentIndexRecursive(time, 0, static_cast<int>(breaks_.size() - 1));
 }
 
 template <typename T> const std::vector<T> &PiecewiseTrajectory<T>::get_segment_times() const { return breaks_; }

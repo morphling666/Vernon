@@ -25,13 +25,13 @@ using Symbol = symbolic::Symbol;
 @param[in] e A symbolic expression. @retval pair pair.first is the variables in
 `e`. pair.second is the mapping from the variable ID to the index in
 pair.first, such that pair.second[pair.first(i).get_id()] = i */
-std::pair<VectorX<Symbol>, std::unordered_map<size_t, int>> ExtractVariablesFromExpression(const Expression &e);
+std::pair<VectorX<Symbol>, std::unordered_map<size_t, int>> extractVariablesFromExpression(const Expression &e);
 
 /**
- * Overloads ExtractVariablesFromExpression but with a vector of expressions.
+ * Overloads extractVariablesFromExpression but with a vector of expressions.
  */
 std::pair<VectorX<Symbol>, std::unordered_map<size_t, int>>
-ExtractVariablesFromExpression(const Eigen::Ref<const VectorX<Expression>> &expressions);
+extractVariablesFromExpression(const Eigen::Ref<const VectorX<Expression>> &expressions);
 
 /** Given a vector of affine expressions v, decompose it to \f$ v = A vars + b
 \f$
@@ -43,7 +43,7 @@ ExtractVariablesFromExpression(const Eigen::Ref<const VectorX<Expression>> &expr
 
 @throws std::exception if the input expressions are not affine.
 */
-void DecomposeAffineExpressions(const Eigen::Ref<const VectorX<Expression>> &v, Eigen::MatrixXd *A, Eigen::VectorXd *b,
+void decomposeAffineExpressions(const Eigen::Ref<const VectorX<Expression>> &v, Eigen::MatrixXd *A, Eigen::VectorXd *b,
                                 VectorX<Symbol> *vars);
 
 /** Decomposes an affine combination @p e = c0 + c1 * v1 + ... cn * vn into the
@@ -76,7 +76,7 @@ cancels.
 
 @throws std::exception if the input expression is not affine.
 */
-int DecomposeAffineExpression(const Expression &e, const std::unordered_map<Symbol::Id, int> &map_var_to_index,
+int decomposeAffineExpression(const Expression &e, const std::unordered_map<Symbol::Id, int> &map_var_to_index,
                               EigenPtr<Eigen::RowVectorXd> coeffs, double *constant_term);
 
 } // namespace vernon

@@ -33,7 +33,7 @@ public:
     /// \brief Concatenates each VectorDecisionVariable object in \param v into a single column vector,
     /// binds this column vector of decision variables with the constraint \param c.
     Binding(const std::shared_ptr<C> &c, const VariableRefList &v) : evaluator_(c) {
-        vars_ = ConcatenateVariableRefList(v);
+        vars_ = concatenateVariableRefList(v);
         assert(c->num_vars() == vars_.rows() || c->num_vars() == Eigen::Dynamic);
     }
 
@@ -47,7 +47,7 @@ public:
     [[nodiscard]] const VectorXDecisionVariable &variables() const { return vars_; }
 
     /// \brief Returns true if the given \param var is included in this Binding.
-    [[nodiscard]] bool ContainsVariable(const vernon::symbolic::Symbol &var) const {
+    [[nodiscard]] bool containsVariable(const vernon::symbolic::Symbol &var) const {
         for (int i = 0; i < vars_.rows(); ++i) {
             if (vars_(i).equal_to(var)) {
                 return true;
@@ -57,7 +57,7 @@ public:
     }
 
     /// \brief Returns the number of variables associated with this evaluator.
-    [[nodiscard]] size_t GetNumElements() const {
+    [[nodiscard]] size_t getNumElements() const {
         // TODO: assumes that no index appears more than once in the
         // view, which is nowhere asserted (but seems assumed elsewhere).
         return vars_.size();
@@ -97,11 +97,11 @@ private:
 /// \tparam C: Cost or Constraint type to be bound. note Since this forwards arguments,
 ///            this will not be usable with `std::intializer_list`.
 template <typename C, typename... Args>
-[[nodiscard]] Binding<C> CreateBinding(const std::shared_ptr<C> &c, Args &&...args) {
+[[nodiscard]] Binding<C> createBinding(const std::shared_ptr<C> &c, Args &&...args) {
     return Binding<C>(c, std::forward<Args>(args)...);
 }
 
-template <typename To, typename From> [[nodiscard]] Binding<To> BindingDynamicCast(const Binding<From> &binding) {
+template <typename To, typename From> [[nodiscard]] Binding<To> bindingDynamicCast(const Binding<From> &binding) {
     auto constraint = std::dynamic_pointer_cast<To>(binding.evaluator());
     assert(constraint != nullptr);
     return Binding<To>(constraint, binding.variables());

@@ -12,10 +12,10 @@ template <typename T, int DIM> class SphereCollider : public Sphere<T, DIM>, pub
 public:
     SphereCollider(T radius, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero())
         : Sphere<T, DIM>(radius, std::move(center)), ShapeTrait<T, DIM>() {
-        ShapeTrait<T, DIM>::_frame = utils::Frame<T, DIM>(Sphere<T, DIM>::_center);
+        ShapeTrait<T, DIM>::frame_ = utils::Frame<T, DIM>(Sphere<T, DIM>::center_);
         // setup frame which is align to box center and orient
-        ShapeTrait<T, DIM>::setRelativeFrame(Sphere<T, DIM>::_center, Eigen::Matrix<T, DIM, DIM>::Identity());
-        ShapeTrait<T, DIM>::rest_frame = ShapeTrait<T, DIM>::_frame;
+        ShapeTrait<T, DIM>::setRelativeFrame(Sphere<T, DIM>::center_, Eigen::Matrix<T, DIM, DIM>::Identity());
+        ShapeTrait<T, DIM>::rest_frame_ = ShapeTrait<T, DIM>::frame_;
         buildBounds();
     }
     SphereCollider getTransformedCollider() const {
@@ -64,12 +64,12 @@ public:
 
     void buildBounds() {
         // add aabb bound
-        Eigen::Vector<T, DIM> min_v = Sphere<T, DIM>::_center - Sphere<T, DIM>::_radius * Eigen::Vector<T, DIM>::Ones();
-        Eigen::Vector<T, DIM> max_v = Sphere<T, DIM>::_center + Sphere<T, DIM>::_radius * Eigen::Vector<T, DIM>::Ones();
-        ShapeTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
+        Eigen::Vector<T, DIM> min_v = Sphere<T, DIM>::center_ - Sphere<T, DIM>::radius_ * Eigen::Vector<T, DIM>::Ones();
+        Eigen::Vector<T, DIM> max_v = Sphere<T, DIM>::center_ + Sphere<T, DIM>::radius_ * Eigen::Vector<T, DIM>::Ones();
+        ShapeTrait<T, DIM>::bounds_.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
         // add sphere bound
-        ShapeTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Sphere<T, DIM>::_radius,
-                                                                          Sphere<T, DIM>::_center);
+        ShapeTrait<T, DIM>::bounds_.template emplace<SphereBound<T, DIM>>(Sphere<T, DIM>::radius_,
+                                                                          Sphere<T, DIM>::center_);
     }
 
 protected:
@@ -77,40 +77,40 @@ protected:
         Eigen::Matrix<T, DIM + 1, DIM + 1> model =
             to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
         Eigen::Vector<T, DIM + 1> center_homo(Eigen::Vector<T, DIM + 1>::Ones());
-        center_homo.template segment<DIM>(0) = Sphere<T, DIM>::_center;
+        center_homo.template segment<DIM>(0) = Sphere<T, DIM>::center_;
         Eigen::Vector<T, DIM> new_center = (model * center_homo).template head<DIM>();
 
         Eigen::Vector<T, DIM + 1> radius_vec(Eigen::Vector<T, DIM + 1>::Zero());
-        radius_vec(0) = Sphere<T, DIM>::_radius;
+        radius_vec(0) = Sphere<T, DIM>::radius_;
         Eigen::Vector<T, DIM> new_radius_vec = (model * radius_vec).template head<DIM>();
 
         // update new param
-        Sphere<T, DIM>::_center = new_center;
-        Sphere<T, DIM>::_radius = new_radius_vec.norm();
+        Sphere<T, DIM>::center_ = new_center;
+        Sphere<T, DIM>::radius_ = new_radius_vec.norm();
 
         buildBounds();
     }
     // transform function
     void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const utils::Frame<T, DIM> &ref_frame) override {
         Eigen::Vector<T, DIM> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
-        Sphere<T, DIM>::_center += world_offset;
+        Sphere<T, DIM>::center_ += world_offset;
         buildBounds();
     }
     void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor,
                              const utils::Frame<T, DIM> &ref_frame) override {
         // scale should be same, if not, it will never be capsule
         T factor = scale_factor.norm();
-        Eigen::Vector<T, DIM> local_center = factor * ref_frame.mapFromWorldToLocalPosition(Sphere<T, DIM>::_center);
+        Eigen::Vector<T, DIM> local_center = factor * ref_frame.mapFromWorldToLocalPosition(Sphere<T, DIM>::center_);
 
-        Sphere<T, DIM>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
-        Sphere<T, DIM>::_radius *= factor;
+        Sphere<T, DIM>::center_ = ref_frame.mapFromLocalToWorldPosition(local_center);
+        Sphere<T, DIM>::radius_ *= factor;
         buildBounds();
     }
     void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation,
                               const utils::Frame<T, DIM> &ref_frame) override {
-        Eigen::Vector<T, DIM> local_center = rotation * ref_frame.mapFromWorldToLocalPosition(Sphere<T, DIM>::_center);
+        Eigen::Vector<T, DIM> local_center = rotation * ref_frame.mapFromWorldToLocalPosition(Sphere<T, DIM>::center_);
 
-        Sphere<T, DIM>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
+        Sphere<T, DIM>::center_ = ref_frame.mapFromLocalToWorldPosition(local_center);
         buildBounds();
     }
     void homogeneousTransformInRefFrameImpl(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,

@@ -67,7 +67,7 @@ protected:
     std::vector<T> &get_mutable_breaks() { return breaks_; }
 
 private:
-    int GetSegmentIndexRecursive(const T &time, int start, int end) const;
+    int getSegmentIndexRecursive(const T &time, int start, int end) const;
 
     std::vector<T> breaks_;
 };

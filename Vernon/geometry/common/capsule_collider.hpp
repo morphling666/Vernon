@@ -29,7 +29,7 @@ public:
         }
         // setup frame which is align to box center and orient
         ShapeTrait<T, DIM>::setRelativeFrame(std::move(center), std::move(orient));
-        ShapeTrait<T, DIM>::rest_frame = ShapeTrait<T, DIM>::_frame;
+        ShapeTrait<T, DIM>::rest_frame_ = ShapeTrait<T, DIM>::frame_;
 
         buildBounds();
     }
@@ -50,7 +50,7 @@ public:
         }
         // setup frame which is align to box center and orient
         ShapeTrait<T, DIM>::setRelativeFrame(std::move(center), std::move(orient));
-        ShapeTrait<T, DIM>::rest_frame = ShapeTrait<T, DIM>::_frame;
+        ShapeTrait<T, DIM>::rest_frame_ = ShapeTrait<T, DIM>::frame_;
 
         buildBounds();
     }
@@ -64,7 +64,7 @@ public:
         T penetration = std::numeric_limits<T>::max();
         T epislon = utils::epsilon<T>();
 
-        const LineSegment<T, DIM> &line1 = Capsule<T, DIM>::middle_line;
+        const LineSegment<T, DIM> &line1 = Capsule<T, DIM>::middle_line_;
         const LineSegment<T, DIM> &line2 = collider.middleLine();
         // return closest1, closest2
         LineSegment<T, DIM> ps = line1.closestPointsBetweenSegments(line2);
@@ -74,12 +74,12 @@ public:
         // Calculate the vector between closest points and distance
         Eigen::Vector<T, DIM> diff = closest2 - closest1;
         // std::cout<<"c1="<<closest1<<",c2="<<closest2<<std::endl;
-        T radius1 = Capsule<T, DIM>::_radius;
+        T radius1 = Capsule<T, DIM>::radius_;
         T radius2 = collider.radius();
         T distance = diff.norm();
         Eigen::Vector<T, DIM> diff_norm = diff.normalized();
         // Check if there is a collision
-        T total_radius = Capsule<T, DIM>::_radius + collider.radius();
+        T total_radius = Capsule<T, DIM>::radius_ + collider.radius();
         if (distance < total_radius) {
             // collision
             Contact<T, DIM> ct;
@@ -131,7 +131,7 @@ public:
         // Calculate the vector between closest points and distance
         Eigen::Vector<T, DIM> diff = closest2 - closest1;
         // std::cout<<"c1="<<closest1<<",c2="<<closest2<<std::endl;
-        T radius1 = Capsule<T, DIM>::_radius;
+        T radius1 = Capsule<T, DIM>::radius_;
         T radius2 = collider.radius();
         T distance = diff.norm();
         Eigen::Vector<T, DIM> diff_norm = diff.normalized();
@@ -178,7 +178,7 @@ public:
         Eigen::Vector<T, DIM> obb_point = collider.closestPointInVolume(segment_point).point;
 
         Eigen::Vector<T, DIM> dir = obb_point - segment_point;
-        T radius = Capsule<T, DIM>::_radius;
+        T radius = Capsule<T, DIM>::radius_;
         T penetration = std::numeric_limits<T>::max();
         T epislon = utils::epsilon<T>();
         Eigen::Vector<T, DIM> dir_norm = dir.normalized();
@@ -219,17 +219,17 @@ public:
             axis(i) = 1;
             T dist = dir.dot(axis);
             if (dist > 0) {
-                max_v(i) = (Capsule<T, DIM>::startPoint() + axis * (dir.dot(axis) + Capsule<T, DIM>::_radius))(i);
-                min_v(i) = (Capsule<T, DIM>::startPoint() - axis * Capsule<T, DIM>::_radius)(i);
+                max_v(i) = (Capsule<T, DIM>::startPoint() + axis * (dir.dot(axis) + Capsule<T, DIM>::radius_))(i);
+                min_v(i) = (Capsule<T, DIM>::startPoint() - axis * Capsule<T, DIM>::radius_)(i);
             } else {
-                max_v(i) = (Capsule<T, DIM>::startPoint() + axis * Capsule<T, DIM>::_radius)(i);
-                min_v(i) = (Capsule<T, DIM>::startPoint() - axis * (-dist + Capsule<T, DIM>::_radius))(i);
+                max_v(i) = (Capsule<T, DIM>::startPoint() + axis * Capsule<T, DIM>::radius_)(i);
+                min_v(i) = (Capsule<T, DIM>::startPoint() - axis * (-dist + Capsule<T, DIM>::radius_))(i);
             }
         }
-        ShapeTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
+        ShapeTrait<T, DIM>::bounds_.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
         // add sphere bound
         Eigen::Vector<T, DIM> center = Capsule<T, DIM>::center();
-        ShapeTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Capsule<T, DIM>::_radius, std::move(center));
+        ShapeTrait<T, DIM>::bounds_.template emplace<SphereBound<T, DIM>>(Capsule<T, DIM>::radius_, std::move(center));
     }
 
 protected:
@@ -245,13 +245,13 @@ protected:
         Eigen::Vector<T, DIM> new_end = (model * end_homo).template head<DIM>();
 
         Eigen::Vector<T, DIM + 1> radius_vec(Eigen::Vector<T, DIM + 1>::Zero());
-        radius_vec(0) = Capsule<T, DIM>::_radius;
+        radius_vec(0) = Capsule<T, DIM>::radius_;
         Eigen::Vector<T, DIM> new_radius_vec = (model * radius_vec).template head<DIM>();
 
         // update new param
-        Capsule<T, DIM>::middle_line.vertex(0) = new_start;
-        Capsule<T, DIM>::middle_line.vertex(1) = new_end;
-        Capsule<T, DIM>::_radius = new_radius_vec.norm();
+        Capsule<T, DIM>::middle_line_.vertex(0) = new_start;
+        Capsule<T, DIM>::middle_line_.vertex(1) = new_end;
+        Capsule<T, DIM>::radius_ = new_radius_vec.norm();
 
         buildBounds();
     }
@@ -271,7 +271,7 @@ protected:
         Eigen::Vector<T, DIM> local_end = factor * ref_frame.mapFromWorldToLocalPosition(Capsule<T, DIM>::endPoint());
         Capsule<T, DIM>::startPoint() = ref_frame.mapFromLocalToWorldPosition(local_start);
         Capsule<T, DIM>::endPoint() = ref_frame.mapFromLocalToWorldPosition(local_end);
-        Capsule<T, DIM>::_radius *= factor;
+        Capsule<T, DIM>::radius_ *= factor;
         buildBounds();
     }
     void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation,

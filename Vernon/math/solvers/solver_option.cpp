@@ -15,19 +15,19 @@ namespace vernon {
 template <typename T> using MapMap = std::unordered_map<SolverId, std::unordered_map<std::string, T>>;
 
 /** Sets a solver option (supports double, int, or string). */
-void SolverOptions::SetOption(const SolverId &solver_id, const std::string &solver_option, OptionValue option_value) {
+void SolverOptions::setOption(const SolverId &solver_id, const std::string &solver_option, OptionValue option_value) {
     solver_options_[solver_id][solver_option] = std::move(option_value);
 }
 
 /** Retrieves all options for a given solver. */
 const std::unordered_map<std::string, SolverOptions::OptionValue> &
-SolverOptions::GetOptions(const SolverId &solver_id) const {
+SolverOptions::getOptions(const SolverId &solver_id) const {
     static const std::unordered_map<std::string, SolverOptions::OptionValue> empty_map;
     auto it = solver_options_.find(solver_id);
     return (it != solver_options_.end()) ? it->second : empty_map;
 }
 
-std::unordered_set<SolverId> SolverOptions::GetSolverIds() const {
+std::unordered_set<SolverId> SolverOptions::getSolverIds() const {
     std::unordered_set<SolverId> result;
     for (const auto &pair : solver_options_) {
         result.insert(pair.first);
@@ -39,7 +39,7 @@ bool SolverOptions::operator==(const SolverOptions &other) const { return solver
 
 bool SolverOptions::operator!=(const SolverOptions &other) const { return !(*this == other); }
 
-template <typename T> void MergeHelper(const MapMap<T> &other, MapMap<T> *self) {
+template <typename T> void mergeHelper(const MapMap<T> &other, MapMap<T> *self) {
     for (const auto &other_id_keyvals : other) {
         const SolverId &id = other_id_keyvals.first;
         std::unordered_map<std::string, T> &self_keyvals = (*self)[id];
@@ -50,13 +50,13 @@ template <typename T> void MergeHelper(const MapMap<T> &other, MapMap<T> *self) 
     }
 }
 
-void SolverOptions::Merge(const SolverOptions &other) { MergeHelper(other.solver_options_, &solver_options_); }
+void SolverOptions::merge(const SolverOptions &other) { mergeHelper(other.solver_options_, &solver_options_); }
 
 namespace {
 // Check if all the keys in key_value pair key_vals is a subset of
 // allowable_keys, and throw an invalid argument if not.
 template <typename T>
-void CheckOptionKeysForSolverHelper(const std::unordered_map<std::string, T> &key_vals,
+void checkOptionKeysForSolverHelper(const std::unordered_map<std::string, T> &key_vals,
                                     const std::unordered_set<std::string> &allowable_keys,
                                     const std::string &solver_name) {
     for (const auto &key_val : key_vals) {
@@ -68,9 +68,9 @@ void CheckOptionKeysForSolverHelper(const std::unordered_map<std::string, T> &ke
 }
 } // namespace
 
-void SolverOptions::CheckOptionKeysForSolver(const SolverId &solver_id,
+void SolverOptions::checkOptionKeysForSolver(const SolverId &solver_id,
                                              const std::unordered_set<std::string> &keys) const {
-    CheckOptionKeysForSolverHelper(GetOptions(solver_id), keys, solver_id.name());
+    checkOptionKeysForSolverHelper(getOptions(solver_id), keys, solver_id.name());
 }
 
 // std::string to_string(const SolverOptions &x) {

@@ -49,9 +49,7 @@ public:
     /// @see DirectCollocation constructor for a description of the parameters.
     /// @throws std::exception if `system` is not supported by this direct
     /// collocation method.
-    DirectCollocationConstraint(
-        vernon::physics::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *body, int num_states,
-        int num_inputs);
+    DirectCollocationConstraint(physics::MultiBodyAutoDiff *body, int num_states, int num_inputs);
 
     ~DirectCollocationConstraint() override = default;
 
@@ -60,18 +58,18 @@ public:
     void set_time_step(double time_step) { h = time_step; }
 
 protected:
-    void DoEval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
+    void evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
 
-    void DoEval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
+    void evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
 
-    // void DoEval(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
+    // void evalImpl(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
     //            VectorX<symbolic::Expression>* y) const override;
 
 private:
-    void CalcDynamics_fk(const double &h, const AutoDiffVecXd &state, const AutoDiffVecXd &input,
-                         AutoDiffVecXd *xdot) const;
+    void evalForwardKinematics(const double &h, const AutoDiffVecXd &state, const AutoDiffVecXd &input,
+                               AutoDiffVecXd *xdot) const;
 
-    vernon::physics::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *body_;
+    physics::MultiBodyAutoDiff *body_;
 
     const int num_states_{0};
     const int num_inputs_{0};
@@ -79,9 +77,9 @@ private:
 };
 
 /// Returns a vector containing the elapsed time at each breakpoint.
-Eigen::VectorXd GetSampleTimes(const double &time_step, const int &N);
+Eigen::VectorXd getSampleTimes(const double &time_step, const int &N);
 
-PiecewisePolynomial<double> ReconstructTrajectory(const MathematicalProgramResult &result, const double &time_step,
+PiecewisePolynomial<double> reconstructTrajectory(const MathematicalProgramResult &result, const double &time_step,
                                                   const int &N, const Eigen::Ref<const MatrixXDecisionVariable> &input);
 
 // PiecewisePolynomial<double> ReconstructStateTrajectory(
@@ -89,12 +87,12 @@ PiecewisePolynomial<double> ReconstructTrajectory(const MathematicalProgramResul
 //    MatrixXDecisionVariable>& state);
 
 // Note: The order of arguments is a compromise between GSG and the desire to
-// match the AddConstraint interfaces in MathematicalProgram.
+// match the addConstraint interfaces in MathematicalProgram.
 /// Helper method to add a DirectCollocationConstraint to the @p prog,
 /// ensuring that the order of variables in the binding matches the order
 /// expected by the constraint.
 
-Binding<Constraint> AddDirectCollocationConstraint(std::shared_ptr<DirectCollocationConstraint> constraint,
+Binding<Constraint> addDirectCollocationConstraint(std::shared_ptr<DirectCollocationConstraint> constraint,
                                                    const Eigen::Ref<const VectorXDecisionVariable> &next_state,
                                                    const Eigen::Ref<const VectorXDecisionVariable> &state,
                                                    const Eigen::Ref<const VectorXDecisionVariable> &input,

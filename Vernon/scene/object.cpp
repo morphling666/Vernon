@@ -20,14 +20,14 @@ void Object::update() {
         _center += geo->center();
     });
     _center /= _geometries.size();
-    _bounds = std::move(bounds);
+    bounds_ = std::move(bounds);
     // emit event
     emit(UpdateEvent{});
 }
 
 void ObjectGroup::packIntoGroup(const std::shared_ptr<Object> &obj, bool transform_parent) {
     _objects.insert(obj);
-    _bounds.Union(obj->bound());
+    bounds_.Union(obj->bound());
     if (transform_parent) {
         obj->setTransformParent(this);
     }
@@ -75,7 +75,7 @@ void ObjectGroup::buildBounds() {
     for (auto &obj : _objects) {
         bounds.Union(obj->bound());
     }
-    _bounds = std::move(bounds);
+    bounds_ = std::move(bounds);
 }
 
 } // namespace vernon

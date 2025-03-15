@@ -84,16 +84,16 @@ public:
     void update_constant_term(double new_b);
 
 protected:
-    void DoEval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
+    void evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
 
-    void DoEval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
+    void evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
 
-    // void DoEval(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
+    // void evalImpl(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
     //            VectorX<symbolic::Expression>* y) const override;
 
 private:
     template <typename DerivedX, typename U>
-    void DoEvalGeneric(const Eigen::MatrixBase<DerivedX> &x, VectorX<U> *y) const;
+    void evalGeneric(const Eigen::MatrixBase<DerivedX> &x, VectorX<U> *y) const;
 
     Eigen::VectorXd a_;
     double b_{};
@@ -131,11 +131,11 @@ public:
                             const Eigen::Ref<const Eigen::VectorXd> &new_b);
 
 protected:
-    void DoEval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
+    void evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
 
-    void DoEval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
+    void evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
 
-    // void DoEval(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
+    // void evalImpl(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
     //            VectorX<symbolic::Expression>* y) const override;
 
 private:
@@ -174,7 +174,7 @@ public:
         if (is_hessian_psd.has_value()) {
             is_convex_ = is_hessian_psd.value();
         } else {
-            is_convex_ = CheckHessianPsd();
+            is_convex_ = checkHessianPsd();
         }
     }
 
@@ -223,7 +223,7 @@ public:
         if (is_hessian_psd.has_value()) {
             is_convex_ = is_hessian_psd.value();
         } else {
-            is_convex_ = CheckHessianPsd();
+            is_convex_ = checkHessianPsd();
         }
     }
 
@@ -253,16 +253,16 @@ public:
 
 private:
     template <typename DerivedX, typename U>
-    void DoEvalGeneric(const Eigen::MatrixBase<DerivedX> &x, VectorX<U> *y) const;
+    void evalGeneric(const Eigen::MatrixBase<DerivedX> &x, VectorX<U> *y) const;
 
-    void DoEval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
+    void evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
 
-    void DoEval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
+    void evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
 
     // void DoEval(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
     //            VectorX<symbolic::Expression>* y) const override;
 
-    bool CheckHessianPsd();
+    bool checkHessianPsd();
 
     Eigen::MatrixXd Q_;
     Eigen::VectorXd b_;
@@ -273,7 +273,7 @@ private:
 /**
  * Creates a cost term of the form (x-x_desired)'*Q*(x-x_desired).
  */
-std::shared_ptr<QuadraticCost> MakeQuadraticErrorCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
+std::shared_ptr<QuadraticCost> makeQuadraticErrorCost(const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                       const Eigen::Ref<const Eigen::VectorXd> &x_desired);
 
 } // namespace vernon

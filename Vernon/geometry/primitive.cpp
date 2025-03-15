@@ -11,17 +11,17 @@ Primitive::Primitive(Primitive &&primitive) noexcept { *this = std::move(primiti
 
 Primitive &Primitive::operator=(const Primitive &primitive) noexcept {
     utils::Transform3f::operator=(primitive);
-    _name = primitive._name;
-    _bounds = primitive._bounds;
-    coord_mode = primitive.coord_mode;
+    name_ = primitive.name_;
+    bounds_ = primitive.bounds_;
+    coord_mode_ = primitive.coord_mode_;
     return *this;
 }
 
 Primitive &Primitive::operator=(Primitive &&primitive) noexcept {
     utils::Transform3f::operator=(std::move(primitive));
-    _name = std::move(primitive._name);
-    _bounds = std::move(primitive._bounds);
-    coord_mode = primitive.coord_mode;
+    name_ = std::move(primitive.name_);
+    bounds_ = std::move(primitive.bounds_);
+    coord_mode_ = primitive.coord_mode_;
     return *this;
 }
 

@@ -29,16 +29,16 @@ namespace vernon {
  * BoundingBoxConstraint or LinearEqualityConstraint) will be
  * constructed as a LinearEqualityConstraint.
  */
-[[nodiscard]] Binding<Constraint> ParseConstraint(const Eigen::Ref<const VectorX<vernon::symbolic::Expression>> &v,
+[[nodiscard]] Binding<Constraint> parseConstraint(const Eigen::Ref<const VectorX<symbolic::Expression>> &v,
                                                   const Eigen::Ref<const Eigen::VectorXd> &lb,
                                                   const Eigen::Ref<const Eigen::VectorXd> &ub);
 
 /*
  * Assist MathematicalProgram::AddLinearConstraint(...).
  */
-[[nodiscard]] inline Binding<Constraint> ParseConstraint(const vernon::symbolic::Expression &e, const double lb,
+[[nodiscard]] inline Binding<Constraint> parseConstraint(const symbolic::Expression &e, const double lb,
                                                          const double ub) {
-    return ParseConstraint(Vector1<vernon::symbolic::Expression>(e), Vector1<double>(lb), Vector1<double>(ub));
+    return parseConstraint(Vector1<symbolic::Expression>(e), Vector1<double>(lb), Vector1<double>(ub));
 }
 
 /**
@@ -57,16 +57,16 @@ namespace vernon {
  * Assist functionality for ParseLinearEqualityConstraint(...).
  */
 [[nodiscard]] Binding<LinearEqualityConstraint>
-DoParseLinearEqualityConstraint(const Eigen::Ref<const VectorX<vernon::symbolic::Expression>> &v,
-                                const Eigen::Ref<const Eigen::VectorXd> &b);
+parseLinearEqualityConstraintImpl(const Eigen::Ref<const VectorX<symbolic::Expression>> &v,
+                                  const Eigen::Ref<const Eigen::VectorXd> &b);
 
 /*
  * Assist MathematicalProgram::AddLinearEqualityConstraint(...).
  */
 inline Binding<LinearEqualityConstraint>
-ParseLinearEqualityConstraint(const Eigen::Ref<const VectorX<vernon::symbolic::Expression>> &e,
+parseLinearEqualityConstraint(const Eigen::Ref<const VectorX<symbolic::Expression>> &e,
                               const Eigen::Ref<const Eigen::VectorXd> &b) {
-    return DoParseLinearEqualityConstraint(VectorX<vernon::symbolic::Expression>(e), Eigen::VectorXd(b));
+    return parseLinearEqualityConstraintImpl(VectorX<symbolic::Expression>(e), Eigen::VectorXd(b));
 }
 
 } // namespace vernon

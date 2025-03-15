@@ -43,14 +43,14 @@ template <typename T, int DIM, bool IsConst> class ColliderRefBase {
 
 public:
     ColliderRefBase() = default;
-    ColliderRefBase(const ColliderPointer &collider) : collider_ref(collider) {}
-    ColliderRefBase(const ColliderRefBase<T, DIM, false> &non_const_ref) : collider_ref(non_const_ref.collider_ref) {}
+    ColliderRefBase(const ColliderPointer &collider) : collider_ref_(collider) {}
+    ColliderRefBase(const ColliderRefBase<T, DIM, false> &non_const_ref) : collider_ref_(non_const_ref.collider_ref_) {}
     ColliderRefBase &operator=(const ColliderPointer &collider) {
-        collider_ref = collider;
+        collider_ref_ = collider;
         return *this;
     }
     ColliderRefBase &operator=(const ColliderRefBase<T, DIM, false> &non_const_ref) {
-        collider_ref = non_const_ref.collider_ref;
+        collider_ref_ = non_const_ref.collider_ref_;
         return *this;
     }
     CollisionResult<T, DIM> collisionDetection(const ColliderRefBase &cld_ref) const {
@@ -59,13 +59,13 @@ public:
                 auto transformed_cld1 = cld1->getTransformedCollider();
                 return std::visit(
                     [&](auto &&cld2) { return transformed_cld1.collisionDetection(cld2->getTransformedCollider()); },
-                    cld_ref.collider_ref);
+                    cld_ref.collider_ref_);
             },
-            collider_ref);
+            collider_ref_);
     }
 
 private:
-    ColliderPointer collider_ref;
+    ColliderPointer collider_ref_;
 };
 
 template <typename T, int DIM> using ColliderRef = ColliderRefBase<T, DIM, false>;
@@ -86,17 +86,17 @@ template <typename T, int DIM, typename... ColliderTs> class ColliderGroup {
 public:
     template <typename ColliderT, typename... Args> ColliderT *addCollider(Args &&...args) {
         static_assert(is_any_same_v<ColliderT, ColliderTs...>, "collider type should in types");
-        auto id = _container.template insert<std::unique_ptr<ColliderT>>(
+        auto id = container_.template insert<std::unique_ptr<ColliderT>>(
             std::make_unique<ColliderT>(std::forward<Args>(args)...));
-        ColliderT *cld = _container.template get<std::unique_ptr<ColliderT>>(id).get();
-        ptr_to_id[cld] = id;
+        ColliderT *cld = container_.template get<std::unique_ptr<ColliderT>>(id).get();
+        ptr_to_id_[cld] = id;
         return cld;
     }
     template <typename ColliderT> void removeCollider(ColliderT *cld) {
         static_assert(is_any_same_v<ColliderT, ColliderTs...>, "collider type should in types");
-        auto it = ptr_to_id.find(cld);
-        if (it != ptr_to_id.end()) {
-            _container.erase(it->second);
+        auto it = ptr_to_id_.find(cld);
+        if (it != ptr_to_id_.end()) {
+            container_.erase(it->second);
             /// TODO: update bounds here
         }
     }
@@ -105,11 +105,11 @@ public:
     collisionDetection(const ColliderGroup &group) const {
         std::vector<std::pair<ColliderPair<T, DIM>, CollisionResult<T, DIM>>> results;
         // clang format off
-        for (auto &cld1 : _container) {
+        for (auto &cld1 : container_) {
             std::visit(
                 [&](auto &&arg1) {
                     auto transformed_collider = arg1->getTransformedCollider();
-                    for (auto &cld2 : group._container) {
+                    for (auto &cld2 : group.container_) {
                         std::visit(
                             [&](auto &&arg2) {
                                 ColliderPair<T, DIM> cld_pair;
@@ -127,16 +127,16 @@ public:
         return results;
     }
     template <typename Func> void visit(Func &&func) {
-        for (auto &cld : _container) {
+        for (auto &cld : container_) {
             std::visit([&](auto &&arg) { std::forward<Func>(func)(arg.get()); }, cld);
         }
     }
-    size_t size() const { return _container.size(); }
-    bool empty() const { return !_container.size(); }
+    size_t size() const { return container_.size(); }
+    bool empty() const { return !container_.size(); }
 
-protected:
-    std::unordered_map<void *, int> ptr_to_id;
-    utils::TypeContainer<std::unique_ptr<ColliderTs>...> _container;
+private:
+    std::unordered_map<void *, int> ptr_to_id_;
+    utils::TypeContainer<std::unique_ptr<ColliderTs>...> container_;
 };
 
 } // namespace geometry

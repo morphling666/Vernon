@@ -13,11 +13,11 @@ SolverBase::SolverBase(const SolverId &id, std::function<bool()> available)
 
 SolverBase::~SolverBase() = default;
 
-MathematicalProgramResult SolverBase::Solve(const MathematicalProgram &prog,
+MathematicalProgramResult SolverBase::solve(const MathematicalProgram &prog,
                                             const std::optional<Eigen::VectorXd> &initial_guess,
                                             const std::optional<SolverOptions> &solver_options) const {
     MathematicalProgramResult result;
-    this->Solve(prog, initial_guess, solver_options, &result);
+    this->solve(prog, initial_guess, solver_options, &result);
     return result;
 }
 
@@ -35,7 +35,7 @@ std::string ShortName(const SolverBase &solver) {
     }
 }
 
-void SolverBase::Solve(const MathematicalProgram &prog, const std::optional<Eigen::VectorXd> &initial_guess,
+void SolverBase::solve(const MathematicalProgram &prog, const std::optional<Eigen::VectorXd> &initial_guess,
                        const std::optional<SolverOptions> &solver_options, MathematicalProgramResult *result) const {
     *result = {};
     if (!available()) {
@@ -52,11 +52,11 @@ void SolverBase::Solve(const MathematicalProgram &prog, const std::optional<Eige
                                     ", got " + std::to_string(x_init.rows()) + ".");
     }
     if (!solver_options) {
-        DoSolve(prog, x_init, &prog.solver_options(), result);
+        solveImpl(prog, x_init, &prog.solver_options(), result);
     } else {
         SolverOptions merged_options = *solver_options;
-        merged_options.Merge(prog.solver_options());
-        DoSolve(prog, x_init, &merged_options, result);
+        merged_options.merge(prog.solver_options());
+        solveImpl(prog, x_init, &merged_options, result);
     }
 }
 
@@ -70,8 +70,8 @@ bool SolverBase::available() const { return default_available_(); }
 //    DoSolve2(prog, initial_guess, &mutable_copy, result);
 //}
 
-void SolverBase::DoSolve(const MathematicalProgram &, const Eigen::VectorXd &, const SolverOptions *,
-                         MathematicalProgramResult *) const {
+void SolverBase::solveImpl(const MathematicalProgram &, const Eigen::VectorXd &, const SolverOptions *,
+                           MathematicalProgramResult *) const {
     throw std::logic_error(ShortName(*this) + " failed to override any DoSolve method");
 }
 

@@ -29,7 +29,7 @@ enum class DrawMode {
 
 struct RenderCommandEmitter {
     /// \brief bind attrs slots to locations, {tag, location}
-    void bindVertexAttrs(const std::unordered_map<VertexAttrTag, int, VertexAttrTag::Hash> &locations);
+    void bindVertexAttrs(const std::unordered_map<VertexAttrTag, int> &locations);
 
     void drawCall(DrawMode mode);
     void unbindVertexAttrs();

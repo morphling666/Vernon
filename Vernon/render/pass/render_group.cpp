@@ -19,8 +19,7 @@ GLenum gl_modes[] = {GL_POINTS,
                      GL_TRIANGLES_ADJACENCY,
                      GL_PATCHES};
 
-void RenderCommandEmitter::bindVertexAttrs(
-    const std::unordered_map<VertexAttrTag, int, VertexAttrTag::Hash> &locations) {
+void RenderCommandEmitter::bindVertexAttrs(const std::unordered_map<VertexAttrTag, int> &locations) {
     if (!attr_buffer.size() || !locations.size()) {
         // if no data or no binding, direct return
         return;

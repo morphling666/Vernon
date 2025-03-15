@@ -153,7 +153,7 @@ void ShadowMapPass::updateLightVP() {
 
 void ShadowMapPass::renderShadowMap(MaterialRenderGroup &group) {
     // only need vertex position attr in position 0
-    std::unordered_map<VertexAttrTag, int, VertexAttrTag::Hash> tag_to_loc;
+    std::unordered_map<VertexAttrTag, int> tag_to_loc;
     tag_to_loc[VertexAttrTag{VertexAttrTag::Position}] = 0;
 
     Eigen::Matrix4f model = Eigen::Matrix4f::Identity();

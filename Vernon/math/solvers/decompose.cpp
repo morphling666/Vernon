@@ -15,7 +15,7 @@ using std::string;
 
 namespace vernon {
 
-std::pair<VectorX<Symbol>, std::unordered_map<size_t, int>> ExtractVariablesFromExpression(const Expression &e) {
+std::pair<VectorX<Symbol>, std::unordered_map<size_t, int>> extractVariablesFromExpression(const Expression &e) {
     int var_count = 0;
     const std::vector<Symbol> var_set = e.free_symbols();
     VectorX<Symbol> vars(var_set.size());
@@ -29,7 +29,7 @@ std::pair<VectorX<Symbol>, std::unordered_map<size_t, int>> ExtractVariablesFrom
 }
 
 std::pair<VectorX<Symbol>, std::unordered_map<Symbol::Id, int>>
-ExtractVariablesFromExpression(const Eigen::Ref<const VectorX<Expression>> &expressions) {
+extractVariablesFromExpression(const Eigen::Ref<const VectorX<Expression>> &expressions) {
     std::vector<Symbol> var_vec;
     std::unordered_map<Symbol::Id, int> map_var_to_index{};
     for (int i = 0; i < expressions.rows(); ++i) {
@@ -44,11 +44,11 @@ ExtractVariablesFromExpression(const Eigen::Ref<const VectorX<Expression>> &expr
     return make_pair(std::move(vars), std::move(map_var_to_index));
 }
 
-void DecomposeAffineExpressions(const Eigen::Ref<const VectorX<Expression>> &v, Eigen::MatrixXd *A, Eigen::VectorXd *b,
+void decomposeAffineExpressions(const Eigen::Ref<const VectorX<Expression>> &v, Eigen::MatrixXd *A, Eigen::VectorXd *b,
                                 VectorX<Symbol> *vars) {
     // 0. Setup map_var_to_index and var_vec.
     std::unordered_map<Symbol::Id, int> map_var_to_index;
-    std::tie(*vars, map_var_to_index) = ExtractVariablesFromExpression(v);
+    std::tie(*vars, map_var_to_index) = extractVariablesFromExpression(v);
 
     // 1. Construct decompose v as
     // v = A * vars + b
@@ -57,12 +57,12 @@ void DecomposeAffineExpressions(const Eigen::Ref<const VectorX<Expression>> &v, 
     Eigen::RowVectorXd Ai(A->cols());
     for (int i{0}; i < v.size(); ++i) {
         const Expression &e_i{v(i)};
-        DecomposeAffineExpression(e_i, map_var_to_index, &Ai, b->data() + i);
+        decomposeAffineExpression(e_i, map_var_to_index, &Ai, b->data() + i);
         A->row(i) = Ai;
     }
 }
 
-int DecomposeAffineExpression(const Expression &e, const std::unordered_map<Symbol::Id, int> &map_var_to_index,
+int decomposeAffineExpression(const Expression &e, const std::unordered_map<Symbol::Id, int> &map_var_to_index,
                               EigenPtr<Eigen::RowVectorXd> coeffs, double *constant_term) {
     // assert(coeffs->cols() == static_cast<int>(map_var_to_index.size()));
     coeffs->setZero();

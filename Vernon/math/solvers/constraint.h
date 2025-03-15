@@ -172,11 +172,11 @@ public:
     using Constraint::UpdateUpperBound;
 
 protected:
-    void DoEval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
+    void evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
 
-    void DoEval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
+    void evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
 
-    // void DoEval(const Eigen::Ref<const VectorX<Symbol>>& x,
+    // void evalImpl(const Eigen::Ref<const VectorX<Symbol>>& x,
     //            VectorX<Expression>* y) const override;
 
     // std::ostream& DoDisplay(std::ostream&,
@@ -188,7 +188,7 @@ protected:
 
 private:
     template <typename DerivedX, typename ScalarY>
-    void DoEvalGeneric(const Eigen::MatrixBase<DerivedX> &x, Eigen::VectorX<ScalarY> *y) const;
+    void evalGeneric(const Eigen::MatrixBase<DerivedX> &x, Eigen::VectorX<ScalarY> *y) const;
 };
 
 /**
@@ -263,13 +263,13 @@ public:
 
 private:
     template <typename DerivedX, typename ScalarY>
-    void DoEvalGeneric(const Eigen::MatrixBase<DerivedX> &x, Eigen::VectorX<ScalarY> *y) const;
+    void evalGeneric(const Eigen::MatrixBase<DerivedX> &x, Eigen::VectorX<ScalarY> *y) const;
 
-    void DoEval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
+    void evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
 
-    void DoEval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
+    void evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
 
-    // void DoEval(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
+    // void evalImpl(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
     //            VectorX<symbolic::Expression>* y) const override;
 };
 

@@ -53,7 +53,7 @@ public:
     Eigen::Vector3f getPosition() const {
         Eigen::Vector4f pos4{Eigen::Vector4f::Ones()};
         pos4.segment<3>(0) = position;
-        return (getWorldTransform() * utils::Transform3f(rest_frame).getWorldTransform().inverse() * pos4).head<3>();
+        return (getWorldTransform() * utils::Transform3f(rest_frame_).getWorldTransform().inverse() * pos4).head<3>();
     }
 
 protected:

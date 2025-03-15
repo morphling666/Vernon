@@ -11,50 +11,50 @@ template <typename T, int DIM> class Box {
 public:
     Box(Eigen::Vector<T, DIM> size, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero(),
         Eigen::Matrix<T, DIM, DIM> orient = Eigen::Matrix<T, DIM, DIM>::Identity())
-        : _center(std::move(center)), _size(std::move(size)), _orient(std::move(orient)) {}
+        : center_(std::move(center)), size_(std::move(size)), orient_(std::move(orient)) {}
     // e = n * 2 ^(n-1)
     constexpr size_t edgeNum() const { return DIM * (1 << (DIM - 1)); }
     // S_n = 2 * l1 * l2 * ... * ln * (1/l1 + 1/l2 + ... + 1/ln)
     T surfaceArea() const {
         T area = 1;
         for (int i = 0; i < DIM; ++i) {
-            area += _size.prod() / _size(i);
+            area += size_.prod() / size_(i);
         }
         return 2 * area;
     }
     bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = utils::epsilon<T>()) const {
-        Eigen::Vector<T, DIM> offset = point - _center;
+        Eigen::Vector<T, DIM> offset = point - center_;
         // R * coord + center = point
-        Eigen::Vector<T, DIM> coord = _orient.transpose() * offset;
+        Eigen::Vector<T, DIM> coord = orient_.transpose() * offset;
         for (int i = 0; i < DIM; ++i) {
-            if (std::abs(coord(i)) > (_size(i) / 2 + tolerance))
+            if (std::abs(coord(i)) > (size_(i) / 2 + tolerance))
                 return false;
         }
         return true;
     }
     // V_n = l1 * l2 * ... * ln
-    T volume() const { return _size.prod(); }
+    T volume() const { return size_.prod(); }
     ClosestPoint<T, DIM> closestPointOnSurface(const Eigen::Vector<T, DIM> &point) const {
-        Eigen::Vector<T, DIM> offset = point - _center;
+        Eigen::Vector<T, DIM> offset = point - center_;
         // R * coord + center = point
-        Eigen::Vector<T, DIM> coord = _orient.transpose() * offset;
+        Eigen::Vector<T, DIM> coord = orient_.transpose() * offset;
         T epi = utils::epsilon<T>();
         if (offset.isZero(epi)) {
             // point is collide with center, select shortest direction
-            T dist = _size(0);
+            T dist = size_(0);
             int idx = 0;
             for (int i = 1; i < DIM; ++i) {
-                if (_size(i) > dist) {
+                if (size_(i) > dist) {
                     idx = i;
-                    dist = _size(i);
+                    dist = size_(i);
                 }
             }
-            return ClosestPoint<T, DIM>{_center + _orient.col(idx) * dist / 2, _orient.col(idx)};
+            return ClosestPoint<T, DIM>{center_ + orient_.col(idx) * dist / 2, orient_.col(idx)};
         }
         Eigen::Vector<T, DIM> quatra;
         Eigen::Vector<T, DIM> multiplier;
         Eigen::Vector<T, DIM> dist;
-        Eigen::Vector<T, DIM> half_extents = _size / 2;
+        Eigen::Vector<T, DIM> half_extents = size_ / 2;
         int idx = -1;
         T internal_min_dist = std::numeric_limits<T>::max();
         bool is_contain = true;
@@ -80,20 +80,20 @@ public:
         }
         if (is_contain) {
             // internal point must project on one surface
-            Eigen::Vector<T, DIM> direction = _orient.col(idx) * quatra(idx);
+            Eigen::Vector<T, DIM> direction = orient_.col(idx) * quatra(idx);
             return ClosestPoint<T, DIM>{point + direction * internal_min_dist, direction.normalized()};
         }
         // external point
-        Eigen::Vector<T, DIM> direction = _orient * multiplier.cwiseProduct(half_extents);
-        return ClosestPoint<T, DIM>{_center + direction, direction.normalized()};
+        Eigen::Vector<T, DIM> direction = orient_ * multiplier.cwiseProduct(half_extents);
+        return ClosestPoint<T, DIM>{center_ + direction, direction.normalized()};
     }
     /// \brief closest point on(in) box relative to point, external point will map to box surface,
     /// internal point's closest point is itself
     ClosestPoint<T, DIM> closestPointInVolume(const Eigen::Vector<T, DIM> &point) const {
-        Eigen::Vector<T, DIM> d = point - _center;
+        Eigen::Vector<T, DIM> d = point - center_;
         // Start result at center of box; make steps from there
-        Eigen::Vector<T, DIM> q = _center;
-        Eigen::Vector<T, DIM> half_extent = _size / 2;
+        Eigen::Vector<T, DIM> q = center_;
+        Eigen::Vector<T, DIM> half_extent = size_ / 2;
         // For each OBB axis...
         for (int i = 0; i < DIM; i++) {
             // ...project d onto that axis to get the distance
@@ -109,17 +109,17 @@ public:
         }
         return ClosestPoint<T, DIM>{q, (q - point).normalized()};
     }
-    const auto orient(int i) const { return _orient.col(i); }
-    const Eigen::Vector<T, DIM> &center() const { return _center; }
-    const Eigen::Vector<T, DIM> &size() const { return _size; }
-    const Eigen::Matrix<T, DIM, DIM> &orient() const { return _orient; }
+    const auto orient(int i) const { return orient_.col(i); }
+    const Eigen::Vector<T, DIM> &center() const { return center_; }
+    const Eigen::Vector<T, DIM> &size() const { return size_; }
+    const Eigen::Matrix<T, DIM, DIM> &orient() const { return orient_; }
 
 protected:
-    Eigen::Vector<T, DIM> _center;
+    Eigen::Vector<T, DIM> center_;
     // width, height, depth, ...
-    Eigen::Vector<T, DIM> _size;
+    Eigen::Vector<T, DIM> size_;
     // R
-    Eigen::Matrix<T, DIM, DIM> _orient;
+    Eigen::Matrix<T, DIM, DIM> orient_;
 };
 
 template <typename T> using Box2 = Box<T, 2>;

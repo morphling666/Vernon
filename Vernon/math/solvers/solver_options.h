@@ -75,17 +75,17 @@ public:
     using OptionValue = std::variant<double, int, std::string>;
 
     /** Sets a solver option (with any of the three types: double, int, string) for a specific solver. */
-    void SetOption(const SolverId &solver_id, const std::string &solver_option, OptionValue option_value);
+    void setOption(const SolverId &solver_id, const std::string &solver_option, OptionValue option_value);
 
-    const std::unordered_map<std::string, SolverOptions::OptionValue> &GetOptions(const SolverId &solver_id) const;
+    const std::unordered_map<std::string, SolverOptions::OptionValue> &getOptions(const SolverId &solver_id) const;
 
     /**  Merges the other solver options into this. If `other` and `this` option
     both define the same option for the same solver, we ignore then one from
     `other` and keep the one from `this`. */
-    void Merge(const SolverOptions &other);
+    void merge(const SolverOptions &other);
 
     /** Returns the IDs that have any option set. */
-    std::unordered_set<SolverId> GetSolverIds() const;
+    std::unordered_set<SolverId> getSolverIds() const;
 
     /** Returns true if `this` and `other` have exactly the same solvers, with
     exactly the same keys and values for the options for each solver. */
@@ -101,7 +101,7 @@ public:
       `str_keys`.
       @param keys The set of allowable keys for options.
       @throws std::exception if the solver contains un-allowed options. */
-    void CheckOptionKeysForSolver(const SolverId &solver_id, const std::unordered_set<std::string> &keys) const;
+    void checkOptionKeysForSolver(const SolverId &solver_id, const std::unordered_set<std::string> &keys) const;
 
 private:
     /** Unified storage for all solver options. */

@@ -36,7 +36,7 @@ public:
         auto geo = _geometries.addGeometry<GeometryT>(std::forward<Args>(args)...);
         geo->setTransformParent(this);
         _center = _center * old_size + geo->center() / _geometries.size();
-        _bounds.Union(geo->bound());
+        bounds_.Union(geo->bound());
         /// TODO: should consider geometries transform with model matrix without update true position
         // bind bounds, center update event
         connect<geometry::VertexUpdate>(geo, this, [this](const geometry::VertexUpdate &event) { update(); });
@@ -121,7 +121,7 @@ protected:
 
 CLASS_REFLECTION(Object)
 FIELD_BEGIN(Object)
-FIELD(_name, Object, PROPERTY("Hint", "Name"))
+FIELD(name_, Object, PROPERTY("Hint", "Name"))
 // FIELD(_collidable, Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
 // FIELD(_freeze, Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
 FIELD_END CLASS_REFLECTION_END

@@ -126,15 +126,20 @@ struct VertexRelationResult : public PrimitiveRelationResult {
 
 } // namespace geometry
 
-CLASS_REFLECTION(geometry::HalfEdgeFace)
-INHERIT(BASE_CLASS(geometry::Primitive))
+// clang-format off
+CLASS_REFLECTION(geometry::HalfEdgeFace) INHERIT(BASE_CLASS(geometry::Primitive))
 FIELD_BEGIN(geometry::HalfEdgeFace)
 FIELD(normal, geometry::HalfEdgeFace, PROPERTY("Hint", "Face normal"), PROPERTY("Vectorf", 3))
-FIELD_END CLASS_REFLECTION_END
+FIELD_END
+CLASS_REFLECTION_END
 
 CLASS_REFLECTION(geometry::HalfEdgeVertex) INHERIT(BASE_CLASS(geometry::Primitive))
-    FIELD_BEGIN(geometry::HalfEdgeVertex) FIELD(position, geometry::HalfEdgeVertex, PROPERTY("Hint", "Vertex Position"),
-                                                PROPERTY("Vectorf", 3)) FIELD_END CLASS_REFLECTION_END
+FIELD_BEGIN(geometry::HalfEdgeVertex)
+FIELD(position, geometry::HalfEdgeVertex, PROPERTY("Hint", "Vertex Position"), PROPERTY("Vectorf", 3))
+FIELD_END
+CLASS_REFLECTION_END
+
+// clang-format on
 
 } // namespace vernon
 

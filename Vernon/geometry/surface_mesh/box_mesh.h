@@ -16,8 +16,8 @@ public:
 
 private:
     void buildMesh();
-    Box3f _box;
-    std::array<Eigen::Vector3f, 8> box_vertex;
+    Box3f box_;
+    std::array<Eigen::Vector3f, 8> box_vertex_;
 };
 
 } // namespace geometry

@@ -48,7 +48,7 @@ PiecewisePolynomial<T>::PiecewisePolynomial(const std::vector<Polynomial<T>> &po
 // template <typename T>
 // PiecewisePolynomial<T>::~PiecewisePolynomial() = default;
 
-template <typename T> std::unique_ptr<Trajectory<T>> PiecewisePolynomial<T>::DoClone() const {
+template <typename T> std::unique_ptr<Trajectory<T>> PiecewisePolynomial<T>::cloneImpl() const {
     return std::make_unique<PiecewisePolynomial<T>>(*this);
 }
 
@@ -62,7 +62,7 @@ template <typename T> PiecewisePolynomial<T> PiecewisePolynomial<T>::derivative(
         PolynomialMatrix &matrix = *it;
         for (Eigen::Index row = 0; row < rows(); row++) {
             for (Eigen::Index col = 0; col < cols(); col++) {
-                matrix(row, col) = matrix(row, col).Derivative(derivative_order);
+                matrix(row, col) = matrix(row, col).derivative(derivative_order);
             }
         }
     }
@@ -70,23 +70,23 @@ template <typename T> PiecewisePolynomial<T> PiecewisePolynomial<T>::derivative(
 }
 
 template <typename T>
-Eigen::MatrixX<T> PiecewisePolynomial<T>::DoEvalDerivative(const T &t, int derivative_order) const {
+Eigen::MatrixX<T> PiecewisePolynomial<T>::evalDerivativeImpl(const T &t, int derivative_order) const {
     const int segment_index = this->get_segment_index(t);
     const T time = clamp(t, this->start_time(), this->end_time());
     Eigen::Matrix<T, PolynomialMatrix::RowsAtCompileTime, PolynomialMatrix::ColsAtCompileTime> ret(rows(), cols());
     for (Eigen::Index row = 0; row < rows(); row++) {
         for (Eigen::Index col = 0; col < cols(); col++) {
-            ret(row, col) = EvaluateSegmentAbsoluteTime(segment_index, time, row, col, derivative_order);
+            ret(row, col) = evaluateSegmentAbsoluteTime(segment_index, time, row, col, derivative_order);
         }
     }
     return ret;
 }
 
 template <typename T>
-T PiecewisePolynomial<T>::EvaluateSegmentAbsoluteTime(int segment_index, const T &t, Eigen::Index row, Eigen::Index col,
+T PiecewisePolynomial<T>::evaluateSegmentAbsoluteTime(int segment_index, const T &t, Eigen::Index row, Eigen::Index col,
                                                       int derivative_order) const {
     // assert(static_cast<int>(polynomials_.size()) > segment_index);
-    return polynomials_[segment_index](row, col).EvaluateUnivariate(t - this->start_time(segment_index),
+    return polynomials_[segment_index](row, col).evaluateUnivariate(t - this->start_time(segment_index),
                                                                     derivative_order);
 }
 

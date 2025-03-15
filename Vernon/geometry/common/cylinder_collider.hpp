@@ -11,6 +11,7 @@
 namespace vernon {
 namespace geometry {
 
+/// TODO: not functional ready
 template <typename T> class CylinderCollider : public Cylinder<T>, public ShapeTrait3<T> {
 public:
     CylinderCollider(T length, T radius) : Cylinder<T>(length, radius), ShapeTrait3<T>() {
@@ -24,7 +25,7 @@ public:
         orient.col(1) = b.normalized();
         orient.col(2) = n;
         ShapeTrait3<T>::setRelativeFrame(std::move(center), std::move(orient));
-        ShapeTrait3<T>::rest_frame = ShapeTrait3<T>::_frame;
+        ShapeTrait3<T>::rest_frame_ = ShapeTrait3<T>::frame_;
 
         buildBounds();
     }
@@ -40,7 +41,7 @@ public:
         orient.col(1) = b.normalized();
         orient.col(2) = n;
         ShapeTrait3<T>::setRelativeFrame(std::move(center), std::move(orient));
-        ShapeTrait3<T>::rest_frame = ShapeTrait3<T>::_frame;
+        ShapeTrait3<T>::rest_frame_ = ShapeTrait3<T>::frame_;
 
         buildBounds();
     }
@@ -77,17 +78,17 @@ public:
             axis(i) = 1;
             T dist = dir.dot(axis);
             if (dist > 0) {
-                max_v(i) = (Cylinder<T>::startPoint() + axis * (dir.dot(axis) + Cylinder<T>::_radius))(i);
-                min_v(i) = (Cylinder<T>::startPoint() - axis * Cylinder<T>::_radius)(i);
+                max_v(i) = (Cylinder<T>::startPoint() + axis * (dir.dot(axis) + Cylinder<T>::radius_))(i);
+                min_v(i) = (Cylinder<T>::startPoint() - axis * Cylinder<T>::radius_)(i);
             } else {
-                max_v(i) = (Cylinder<T>::startPoint() + axis * Cylinder<T>::_radius)(i);
-                min_v(i) = (Cylinder<T>::startPoint() - axis * (-dist + Cylinder<T>::_radius))(i);
+                max_v(i) = (Cylinder<T>::startPoint() + axis * Cylinder<T>::radius_)(i);
+                min_v(i) = (Cylinder<T>::startPoint() - axis * (-dist + Cylinder<T>::radius_))(i);
             }
         }
-        ShapeTrait3<T>::_bounds.template emplace<AxisAlignedBound<T, 3>>(std::move(min_v), std::move(max_v));
+        ShapeTrait3<T>::bounds_.template emplace<AxisAlignedBound<T, 3>>(std::move(min_v), std::move(max_v));
         // add sphere bound
         Eigen::Vector3<T> center = Cylinder<T>::center();
-        ShapeTrait3<T>::_bounds.template emplace<SphereBound<T, 3>>(Cylinder<T>::_radius, std::move(center));
+        ShapeTrait3<T>::bounds_.template emplace<SphereBound<T, 3>>(Cylinder<T>::radius_, std::move(center));
     }
 
 protected:
@@ -102,13 +103,13 @@ protected:
         Eigen::Vector3<T> new_end = (model * end_homo).template head<3>();
 
         Eigen::Vector4<T> radius_vec(Eigen::Vector4<T>::Zero());
-        radius_vec(0) = Cylinder<T>::_radius;
+        radius_vec(0) = Cylinder<T>::radius_;
         Eigen::Vector3<T> new_radius_vec = (model * radius_vec).template head<3>();
 
         // update new param
         Cylinder<T>::middle_line.vertex(0) = new_start;
         Cylinder<T>::middle_line.vertex(1) = new_end;
-        Cylinder<T>::_radius = new_radius_vec.norm();
+        Cylinder<T>::radius_ = new_radius_vec.norm();
 
         buildBounds();
     }
@@ -125,7 +126,7 @@ protected:
         Eigen::Vector3<T> local_end = factor * ref_frame.mapFromWorldToLocalPosition(Cylinder<T>::endPoint());
         Cylinder<T>::startPoint() = ref_frame.mapFromLocalToWorldPosition(local_start);
         Cylinder<T>::endPoint() = ref_frame.mapFromLocalToWorldPosition(local_end);
-        Cylinder<T>::_radius *= factor;
+        Cylinder<T>::radius_ *= factor;
         buildBounds();
     }
     void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const utils::Frame3<T> &ref_frame) override {

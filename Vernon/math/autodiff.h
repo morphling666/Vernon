@@ -72,7 +72,7 @@ storage order of the two must match.
 
 @exclude_from_pydrake_mkdoc{Not bound in pydrake.} */
 template <typename Derived, typename DerivedAutoDiff>
-void InitializeAutoDiff(const Eigen::MatrixBase<Derived> &value, std::optional<int> num_derivatives,
+void initializeAutoDiff(const Eigen::MatrixBase<Derived> &value, std::optional<int> num_derivatives,
                         std::optional<int> deriv_num_start, Eigen::MatrixBase<DerivedAutoDiff> *auto_diff_matrix) {
     // Any fixed-size dimension of auto_diff_matrix must match the
     // corresponding fixed-size dimension of value. Any dynamic-size
@@ -99,8 +99,8 @@ void InitializeAutoDiff(const Eigen::MatrixBase<Derived> &value, std::optional<i
 /** Alternate signature provides default values for the number of derivatives
 (dynamic, determined at run time) and the starting index (0). */
 template <typename Derived, typename DerivedAutoDiff>
-void InitializeAutoDiff(const Eigen::MatrixBase<Derived> &value, Eigen::MatrixBase<DerivedAutoDiff> *auto_diff_matrix) {
-    InitializeAutoDiff(value, {}, {}, auto_diff_matrix);
+void initializeAutoDiff(const Eigen::MatrixBase<Derived> &value, Eigen::MatrixBase<DerivedAutoDiff> *auto_diff_matrix) {
+    initializeAutoDiff(value, {}, {}, auto_diff_matrix);
 }
 
 /** Initializes a single AutoDiff matrix given the corresponding value matrix.
@@ -124,11 +124,11 @@ that the derivative numbers count up using the _storage order_ of `value(i)`.
     @default 0
 @retval auto_diff_matrix The result as described above. */
 template <int nq = Eigen::Dynamic, typename Derived>
-AutoDiffMatrixType<Derived, nq> InitializeAutoDiff(const Eigen::MatrixBase<Derived> &value,
+AutoDiffMatrixType<Derived, nq> initializeAutoDiff(const Eigen::MatrixBase<Derived> &value,
                                                    std::optional<int> num_derivatives = {},
                                                    std::optional<int> deriv_num_start = {}) {
     AutoDiffMatrixType<Derived, nq> auto_diff_matrix(value.rows(), value.cols());
-    InitializeAutoDiff(value, num_derivatives.value_or(value.size()), deriv_num_start.value_or(0), &auto_diff_matrix);
+    initializeAutoDiff(value, num_derivatives.value_or(value.size()), deriv_num_start.value_or(0), &auto_diff_matrix);
     return auto_diff_matrix;
 }
 

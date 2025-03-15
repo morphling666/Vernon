@@ -19,9 +19,9 @@ MeshMaterialGroup::MeshMaterialGroup() {
 // bind buffer data:
 // prepass -> LOD0 mesh 0, LOD1 mesh 1, LOD1 mesh2
 
-SurfaceMesh::SurfaceMesh(std::string name) : Primitive(std::move(name)), _proxy(this) { bindEvents(); }
+SurfaceMesh::SurfaceMesh(std::string name) : Primitive(std::move(name)), proxy_(this) { bindEvents(); }
 
-SurfaceMesh::SurfaceMesh(const SurfaceMesh &mesh) : _proxy(this) {
+SurfaceMesh::SurfaceMesh(const SurfaceMesh &mesh) : proxy_(this) {
     *this = mesh;
     bindEvents();
 }
@@ -47,7 +47,7 @@ SurfaceMesh &SurfaceMesh::operator=(const SurfaceMesh &mesh) {
                 for (size_t i = 0; i < face_circle.size(); ++i) {
                     VertexId vid = face_circle[i]->v->vertex_id;
                     ccw_vids.emplace_back(vid);
-                    attrs[vid] = mesh._proxy.faceVertexAttr(face_id, vid);
+                    attrs[vid] = mesh.proxy_.faceVertexAttr(face_id, vid);
                 }
             }
             addFace(face_id, ccw_vids, attrs, group.first);
@@ -56,7 +56,7 @@ SurfaceMesh &SurfaceMesh::operator=(const SurfaceMesh &mesh) {
     return *this;
 }
 
-SurfaceMesh::SurfaceMesh(SurfaceMesh &&mesh) noexcept : _proxy(this) {
+SurfaceMesh::SurfaceMesh(SurfaceMesh &&mesh) noexcept : proxy_(this) {
     *this = std::move(mesh);
     bindEvents();
 }
@@ -67,7 +67,7 @@ SurfaceMesh &SurfaceMesh::operator=(SurfaceMesh &&mesh) noexcept {
     vertex_id_manager = std::move(mesh.vertex_id_manager);
     face_id_manager = std::move(mesh.face_id_manager);
 
-    _center = std::move(mesh._center);
+    center_ = std::move(mesh.center_);
 
     index_faces = std::move(mesh.index_faces);
 
@@ -77,7 +77,7 @@ SurfaceMesh &SurfaceMesh::operator=(SurfaceMesh &&mesh) noexcept {
 
     bvh = std::move(mesh.bvh);
 
-    _proxy = std::move(mesh._proxy);
+    proxy_ = std::move(mesh.proxy_);
 
     return *this;
 }
@@ -92,9 +92,9 @@ void SurfaceMesh::addVertex(VertexId id, Eigen::Vector3f position) {
     size_t vertex_num = vertexNum();
     if (vertex_id_manager.usedIds().count(id)) {
         // update center
-        _center = (_center * vertex_num - vertex(id) + position) / vertex_num;
+        center_ = (center_ * vertex_num - vertex(id) + position) / vertex_num;
         // already exist, update position
-        _proxy.addVertex(id, position);
+        proxy_.addVertex(id, position);
         // rebuild bounds
         buildBounds();
         // update vertex event
@@ -103,21 +103,21 @@ void SurfaceMesh::addVertex(VertexId id, Eigen::Vector3f position) {
         vertex_id_manager.allocateID(id);
         mesh_topo.addVertex(id);
         // update center
-        _center = (_center * vertex_num + position) / (vertex_num + 1);
-        _proxy.addVertex(id, position);
+        center_ = (center_ * vertex_num + position) / (vertex_num + 1);
+        proxy_.addVertex(id, position);
         // update bounds
-        _bounds.get<AxisAlignedBound3f>()->Union(position);
-        _bounds.get<SphereBound3f>()->Union(position);
+        bounds_.get<AxisAlignedBound3f>()->Union(position);
+        bounds_.get<SphereBound3f>()->Union(position);
         // add vertex event;
         emit(VertexUpdate{id, true});
     }
 }
 
-void SurfaceMesh::addManager(SurfaceMeshManagerTrait *manager) { _proxy.addManager(manager); }
+void SurfaceMesh::addManager(SurfaceMeshManagerTrait *manager) { proxy_.addManager(manager); }
 
-void SurfaceMesh::removeManager(SurfaceMeshManagerTrait *manager) { _proxy.removeManager(manager); }
+void SurfaceMesh::removeManager(SurfaceMeshManagerTrait *manager) { proxy_.removeManager(manager); }
 
-std::unordered_set<FaceId> SurfaceMesh::adjacentFaceIndice(VertexId id) const { return _proxy.adjacentFaceIndice(id); }
+std::unordered_set<FaceId> SurfaceMesh::adjacentFaceIndice(VertexId id) const { return proxy_.adjacentFaceIndice(id); }
 
 FaceId SurfaceMesh::addFace(const std::vector<VertexId> &ccw_vids, std::unordered_map<VertexId, VertexAttr> attrs,
                             const std::string &group_name) {
@@ -175,7 +175,7 @@ void SurfaceMesh::addFace(FaceId id, const std::vector<VertexId> &ccw_vids,
             attr.second.setAttr(uv2_tag, Eigen::Vector2f::Zero());
         }
     }
-    _proxy.addFace(index_faces[id], attrs);
+    proxy_.addFace(index_faces[id], attrs);
 }
 
 void SurfaceMesh::removeFace(FaceId id) {
@@ -183,13 +183,13 @@ void SurfaceMesh::removeFace(FaceId id) {
     if (result.is_ok()) {
         face_id_manager.deallocateID(id);
         // erase face vertex attr
-        _proxy.removeFace(index_faces[id]);
+        proxy_.removeFace(index_faces[id]);
 
         // if vertex is deleted, erase vertex
         for (auto &vid : result.unwrap()) {
             vertex_id_manager.deallocateID(vid);
             // index_vertices.erase(vid);
-            _proxy.removeVertex(vid);
+            proxy_.removeVertex(vid);
         }
         index_faces.erase(id);
     }
@@ -240,21 +240,21 @@ void SurfaceMesh::buildBVH() {
 
 void SurfaceMesh::buildBounds() {
     // build bounds with iterator
-    _bounds.get<AxisAlignedBound3f>()->buildBound(vertexIndice().begin(), vertexIndice().end(),
+    bounds_.get<AxisAlignedBound3f>()->buildBound(vertexIndice().begin(), vertexIndice().end(),
                                                   [this](auto &it) { return vertex(*it); });
-    _bounds.get<SphereBound3f>()->buildBound(vertexIndice().begin(), vertexIndice().end(),
+    bounds_.get<SphereBound3f>()->buildBound(vertexIndice().begin(), vertexIndice().end(),
                                              [this](auto &it) { return vertex(*it); });
 }
 
-Eigen::Vector3f SurfaceMesh::vertex(geometry::VertexId vid) const { return _proxy.vertex(vid); }
+Eigen::Vector3f SurfaceMesh::vertex(geometry::VertexId vid) const { return proxy_.vertex(vid); }
 
 const std::unordered_set<VertexId> &SurfaceMesh::vertexIndice() const { return vertex_id_manager.usedIds(); }
 
-VertexAttr SurfaceMesh::faceVertexAttr(FaceId fid, VertexId vid) const { return _proxy.faceVertexAttr(fid, vid); }
+VertexAttr SurfaceMesh::faceVertexAttr(FaceId fid, VertexId vid) const { return proxy_.faceVertexAttr(fid, vid); }
 
 void SurfaceMesh::updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid,
                                        const Eigen::VectorXf &data) {
-    _proxy.updateFaceVertexAttr(tag, fid, vid, data);
+    proxy_.updateFaceVertexAttr(tag, fid, vid, data);
 }
 
 void SurfaceMesh::triangulate(FaceId id) {
@@ -297,7 +297,7 @@ void SurfaceMesh::inferNormalFromPosition(bool flatten) {
             // flatten normal
             if (flatten) {
                 // flatten mode directly use face normal
-                _proxy.updateFaceVertexAttr(normal_tag, fid, vid, index_faces[fid].normal);
+                proxy_.updateFaceVertexAttr(normal_tag, fid, vid, index_faces[fid].normal);
             }
             normal += index_faces[fid].normal;
             ++adj_face_num;
@@ -307,7 +307,7 @@ void SurfaceMesh::inferNormalFromPosition(bool flatten) {
         if (!flatten) {
             // use average normal of adjacent faces
             for (auto &fid : adj_faces) {
-                _proxy.updateFaceVertexAttr(normal_tag, fid, vid, normal);
+                proxy_.updateFaceVertexAttr(normal_tag, fid, vid, normal);
             }
         }
     }
@@ -319,11 +319,11 @@ void SurfaceMesh::bindEvents() {
         // update bounds
         buildBounds();
         // update center
-        _center.setZero();
+        center_.setZero();
         for (auto &vert : mesh_topo.vertices()) {
-            _center += vertex(vert->vertex_id);
+            center_ += vertex(vert->vertex_id);
         }
-        _center /= vertexNum();
+        center_ /= vertexNum();
         // update bvh, but it's too heavy, disable now
     });
 }
@@ -339,24 +339,24 @@ void SurfaceMesh::updateNormalFromTransform(const Eigen::Matrix4f &trs) {
         auto adj_faces = adjacentFaceIndice(vid);
         VertexAttrTag normal_tag{VertexAttrTag::Normal};
         for (auto &fid : adj_faces) {
-            if (!_proxy.hasAttr(normal_tag)) {
+            if (!proxy_.hasAttr(normal_tag)) {
                 // if no normal data, calculate normal from position
                 inferNormalFromPosition();
                 return;
             }
-            Eigen::Vector3f normal = _proxy.faceVertexAttr(normal_tag, fid, vid);
-            _proxy.updateFaceVertexAttr(normal_tag, fid, vid, (normal_transform * normal).normalized());
+            Eigen::Vector3f normal = proxy_.faceVertexAttr(normal_tag, fid, vid);
+            proxy_.updateFaceVertexAttr(normal_tag, fid, vid, (normal_transform * normal).normalized());
         }
     }
 }
 
 Eigen::Matrix4f SurfaceMesh::model() const {
-    return _frame.getWorldTransform() * rest_frame.getWorldTransform().inverse();
+    return frame_.getWorldTransform() * rest_frame_.getWorldTransform().inverse();
 }
 
 bool SurfaceMesh::isStaticMesh() const { return model().isIdentity(); }
 
-void SurfaceMesh::frameUpdate() { _proxy.updateTransform(model()); }
+void SurfaceMesh::frameUpdate() { proxy_.updateTransform(model()); }
 
 void SurfaceMesh::chasingFrame(const utils::Frame3f &from_frame, const utils::Frame3f &to_frame) {
     Eigen::Matrix4f model = to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
@@ -462,10 +462,10 @@ void SurfaceMesh::clear() {
     face_id_manager.clear();
     index_faces.clear();
     material_group.clear();
-    _proxy.clear();
+    proxy_.clear();
 }
 
-SurfaceMesh::~SurfaceMesh() { _proxy.destroy(); }
+SurfaceMesh::~SurfaceMesh() { proxy_.destroy(); }
 
 } // namespace geometry
 } // namespace vernon
