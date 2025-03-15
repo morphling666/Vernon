@@ -22,6 +22,8 @@
 #include "math/symbolic/expression.h"
 #include "mathematical_program.h"
 
+namespace vernon {
+
 enum SolutionResult {
     /** Found the optimal solution. */
     SolutionFound = 0,
@@ -64,7 +66,7 @@ std::ostream &operator<<(std::ostream &os, SolutionResult solution_result);
  * @pre All the mapped value in variable_index is in the range [0,
  * variable_values.rows())
  */
-double GetVariableValue(const Symbol &var, const std::optional<std::unordered_map<Symbol::Id, int>> &variable_index,
+double getVariableValue(const Symbol &var, const std::optional<std::unordered_map<Symbol::Id, int>> &variable_index,
                         const Eigen::Ref<const Eigen::VectorXd> &variable_values);
 
 /**
@@ -148,7 +150,7 @@ public:
      * the MathematicalProgram that generated this %MathematicalProgramResult.
      * @pre The user must have called set_decision_variable_index() function.
      */
-    template <typename Evaluator> Eigen::VectorXd EvalBinding(const Binding<Evaluator> &binding) const {
+    template <typename Evaluator> Eigen::VectorXd evalBinding(const Binding<Evaluator> &binding) const {
         assert(decision_variable_index_.has_value());
         Eigen::VectorXd binding_x(binding.GetNumElements());
         for (int i = 0; i < binding_x.rows(); ++i) {
@@ -162,7 +164,7 @@ public:
     /**
      * Gets the solution of all decision variables.
      */
-    [[nodiscard]] const Eigen::VectorXd &GetSolution() const { return x_val_; }
+    [[nodiscard]] const Eigen::VectorXd &getSolution() const { return x_val_; }
 
     /**
      * Gets the solution of a single decision variable.
@@ -172,7 +174,7 @@ public:
      * decision_variable_index, as the input argument of
      * set_decision_variable_index().
      */
-    [[nodiscard]] double GetSolution(const Symbol &var) const;
+    [[nodiscard]] double getSolution(const Symbol &var) const;
 
     // template <typename Derived>
     //[[nodiscard]] typename std::enable_if_t<
@@ -188,11 +190,11 @@ public:
     //    return value;
     //}
 
-    Eigen::MatrixXd GetSolution(const Eigen::Ref<const MatrixXDecisionVariable> &m) const {
+    Eigen::MatrixXd getSolution(const Eigen::Ref<const MatrixXDecisionVariable> &m) const {
         Eigen::MatrixXd value(m.rows(), m.cols());
         for (int i = 0; i < m.rows(); ++i) {
             for (int j = 0; j < m.cols(); ++j) {
-                value(i, j) = GetSolution(m(i, j));
+                value(i, j) = getSolution(m(i, j));
             }
         }
         return value;
@@ -214,5 +216,7 @@ private:
     // Stores the dual variable solutions for each constraint.
     // std::unordered_map<Binding<Constraint>, Eigen::VectorXd> dual_solutions_{};
 };
+
+} // namespace vernon
 
 #endif // VERNON_MATHEMATICAL_PROGRAM_RESULT_H

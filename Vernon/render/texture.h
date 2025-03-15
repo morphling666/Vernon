@@ -11,8 +11,8 @@
 #include <unordered_map>
 #include <vector>
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 enum ImageType { IMAGE_RAW, IMAGE_JPEG, IMAGE_PNG };
 
@@ -269,13 +269,13 @@ public:
         param_list = params;
         createTexture(data, data_bytes, flip);
     }
-    Utils::Image readToImage(int mip_level = 0) const {
+    utils::Image readToImage(int mip_level = 0) const {
         Eigen::Vector<size_t, DIM> mip_size;
         for (int i = 0; i < DIM; ++i) {
             // each mip level is equal to right shift
             mip_size(i) = (tex_image.size[i] >> mip_level);
         }
-        Utils::Image image(mip_size, tex_image.channelNum(), tex_image.elementBytes());
+        utils::Image image(mip_size, tex_image.channelNum(), tex_image.elementBytes());
         if (_valid) {
             VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
             glGetTexImage(texture_target, mip_level, tex_image.format, tex_image.type, image.data());
@@ -283,7 +283,7 @@ public:
         return image;
     }
     Eigen::VectorXf sample(const Eigen::Vector<float, DIM> &uv, int mip_level = 0) const {
-        Utils::Image image = readToImage(mip_level);
+        utils::Image image = readToImage(mip_level);
         Eigen::VectorXf color;
         // use (1 << DIM) pixel avg data
         Eigen::Vector<size_t, DIM> int_v[2];
@@ -381,7 +381,7 @@ private:
     std::array<GLenum, 6> data_type;
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

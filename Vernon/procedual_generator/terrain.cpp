@@ -2,15 +2,15 @@
 #include "scene/scene.h"
 #include "utils/sample_algorithm.h"
 
-using namespace Vernon::Geometry;
+using namespace vernon::geometry;
 
-namespace Vernon {
+namespace vernon {
 
 Terrain::Terrain(int width_, int height_, int depth_) : Object(), terrain(nullptr) {
     width = width_;
     height = height_;
     depth = depth_;
-    voro = std::make_unique<Geometry::Voronoi>();
+    voro = std::make_unique<geometry::Voronoi>();
 
     river_shader.shaderInit(vernon_base_dir + "shaders/terrain/river.vert",
                             vernon_base_dir + "shaders/terrain/river.frag");
@@ -21,7 +21,7 @@ Terrain::Terrain(int width_, int height_, int depth_) : Object(), terrain(nullpt
 void Terrain::diamondSquareMethod(size_t sz, std::vector<float> &heights) {
     size_t width = (1 << static_cast<size_t>(ceil(log2(sz))));
 
-    terrain = addGeometry<Geometry::Plane>();
+    terrain = addGeometry<geometry::Plane>();
     std::vector<std::vector<float>> height_map(width + 1, std::vector<float>(width + 1, 0.0f));
     height_map[0][0] = heights[0];
     height_map[0][width] = heights[1];
@@ -45,7 +45,7 @@ void Terrain::squarePhase(std::vector<std::vector<float>> &height_map, int iter)
 void Terrain::perlinNoiseMathod(size_t sz) {
     size_t width = (1 << static_cast<size_t>(ceil(log2(sz))));
     std::vector<std::vector<float>> height_map(width + 1, std::vector<float>(width + 1, 0.0f));
-    Utils::Perlin noise;
+    utils::Perlin noise;
     double x_offset = 0.0;
     for (size_t i = 0; i < width + 1; ++i) {
         double y_offset = 0.0;
@@ -56,7 +56,7 @@ void Terrain::perlinNoiseMathod(size_t sz) {
         }
         x_offset += 0.1;
     }
-    terrain = addGeometry<Geometry::Plane>(width, width, width, width, height_map);
+    terrain = addGeometry<geometry::Plane>(width, width, width, width, height_map);
 }
 
 bool Terrain::isInRange(Eigen::Vector3f &pos) {
@@ -150,7 +150,7 @@ void Terrain::generate() {
     voro->genDVPair(nodes_position);
     std::unique_ptr<Graph> graph = voro->getDelaunay()->mapToGraph();
     int rou = 1;
-    std::unordered_map<DirectedEdge, Geometry::HalfEdgeEdge *, DirectedEdge::Hash> &edge_map =
+    std::unordered_map<DirectedEdge, geometry::HalfEdgeEdge *, DirectedEdge::Hash> &edge_map =
         voro->getDelaunay()->getHalfEdges();
     for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
         int u = it->first.u;
@@ -227,7 +227,7 @@ void Terrain::generate() {
                     double x4 = voro->getVoronoi()->getVertices()[river_node_it->v]->position.x();
                     double y4 = voro->getVoronoi()->getVertices()[river_node_it->v]->position.y();
                     double x, y;
-                    if (Utils::lineSegmentIntersect2D(x1, y1, x2, y2, x3, y3, x4, y4, &x, &y)) {
+                    if (utils::lineSegmentIntersect2D(x1, y1, x2, y2, x3, y3, x4, y4, &x, &y)) {
                         river_graph->deleteEdge(river_node_it->u, river_node_it->v);
                         river_graph->deleteEdge(river_node_it->v, river_node_it->u);
                     }
@@ -356,7 +356,7 @@ void Terrain::generate() {
         river_graph->deleteEdge(it->v, it->u);
     }
     // subdivision whole plane to satisfy mesh distance lambda
-    samples = Utils::SampleAlgorithm::PoissonDiskSampling2D(Eigen::Vector2f(-width, width),
+    samples = utils::SampleAlgorithm::PoissonDiskSampling2D(Eigen::Vector2f(-width, width),
                                                             Eigen::Vector2f(-height, height), lambda);
     int sample_size = samples.size();
     for (int i = 0; i < sample_size; ++i) {
@@ -403,7 +403,7 @@ void Terrain::generate() {
     voro->genDVPair(nodes_position);
     voro->applyConstrainEdges(constrained_edges);
 
-    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex = voro->getDelaunay()->getVertices();
+    std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex = voro->getDelaunay()->getVertices();
     for (auto it = vertex.begin(); it != vertex.end(); ++it) {
         it->second->tex.x() = (it->second->position.x() + width) / (2.0 * width);
         it->second->tex.y() = (it->second->position.y() + height) / (2.0 * height);
@@ -436,12 +436,12 @@ void Terrain::generate() {
     Erosion erosion(voro->getDelaunay(), height_map, nodes_position, uplifted, 20000);
     erosion.run();
 
-    std::shared_ptr<Render::PBRMaterial> material = std::make_shared<Render::PBRMaterial>(0.9, 0.1);
+    std::shared_ptr<render::PBRMaterial> material = std::make_shared<render::PBRMaterial>(0.9, 0.1);
     material->setAlbedoMap(vernon_base_dir + "models/cave/siEoZ_2K_Albedo.jpg");
     material->setNormalMap(vernon_base_dir + "models/cave/siEoZ_2K_Normal_LOD0.jpg");
     voro->getDelaunay()->applyMaterial(material);
     // terrain = voro->getDelaunay();
-    terrain = addGeometry<Geometry::PolygonMesh>(*voro->getDelaunay());
+    terrain = addGeometry<geometry::PolygonMesh>(*voro->getDelaunay());
     //    for(auto it = vertex.begin(); it != vertex.end(); ++it) {
     //        int i = it->first;
     //        if (render_buffer.size() / 3 <= i)
@@ -480,4 +480,4 @@ void Terrain::generate() {
     //    }
 }
 
-} // namespace Vernon
+} // namespace vernon

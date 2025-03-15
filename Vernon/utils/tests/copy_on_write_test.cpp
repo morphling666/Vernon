@@ -1,6 +1,6 @@
 #include "utils/copy_on_write.hpp"
 #include <gtest/gtest.h>
-using namespace Vernon::Utils;
+using namespace vernon::utils;
 
 class AA {
 public:

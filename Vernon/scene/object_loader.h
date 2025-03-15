@@ -5,9 +5,9 @@
 #include "render/material/material.h"
 #include <filesystem>
 
-namespace Vernon {
+namespace vernon {
 
-namespace Render {
+namespace render {
 
 /// \brief .mtl file loader, include blinnphong and pbr material
 class MaterialLoader {
@@ -20,22 +20,22 @@ private:
     std::unordered_map<std::string, MaterialCOW> mtls;
 };
 
-} // namespace Render
+} // namespace render
 
 /// \brief .obj file loader, include point, line, curve, surface and surface mesh
 class ObjectLoader {
 public:
     ObjectLoader(std::filesystem::path file_path);
     /// \brief load obj file
-    std::vector<Geometry::SurfaceMesh *> operator>>(Object &object);
+    std::vector<geometry::SurfaceMesh *> operator>>(Object &object);
     /// \brief save obj file
     void operator<<(Object &object);
 
 private:
-    std::vector<Geometry::SurfaceMesh *> parser(Object &object);
+    std::vector<geometry::SurfaceMesh *> parser(Object &object);
     std::filesystem::path _path;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

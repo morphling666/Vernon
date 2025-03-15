@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 using namespace std;
-using namespace Vernon;
+using namespace vernon;
 
 class Point {
 public:

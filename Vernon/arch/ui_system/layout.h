@@ -3,7 +3,7 @@
 
 #include "ui_element.h"
 
-namespace Vernon {
+namespace vernon {
 
 class Layout : public UIElement {
 public:
@@ -45,6 +45,6 @@ protected:
     int height_level;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

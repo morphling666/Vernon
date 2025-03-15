@@ -12,6 +12,8 @@
 #include <Eigen/Core>
 #include <Eigen/SparseCore>
 
+namespace vernon {
+
 class SparseAndDenseMatrix {
 public:
     // Delete these constructors for thread safety.
@@ -45,5 +47,7 @@ private:
     Eigen::MatrixXd dense_;
     mutable std::mutex mutex_;
 };
+
+} // namespace vernon
 
 #endif // VERNON_SPARSE_AND_DENSE_MATRIX_H

@@ -1,7 +1,7 @@
 #include "scene/gltf.h"
 #include <gtest/gtest.h>
 using namespace std;
-using namespace Vernon;
+using namespace vernon;
 
 TEST(GLTFTest, GLTFLoad) {
     GLTF gltf;

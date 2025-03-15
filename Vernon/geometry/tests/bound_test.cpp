@@ -1,7 +1,7 @@
 #include "geometry/common/bound.hpp"
 #include <gtest/gtest.h>
 
-using namespace Vernon::Geometry;
+using namespace vernon::geometry;
 
 TEST(BoundTest, AxisAlignedBound) {
     // 1. test ray intersection

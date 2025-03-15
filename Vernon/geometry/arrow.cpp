@@ -1,7 +1,7 @@
 #include "arrow.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 Arrow::Arrow()
     : _cylinder_length(0.6), _cylinder_radius(0.01), _cone_length(0.2), _cone_radius(0.04), latitude_level(1),
@@ -159,5 +159,5 @@ void DoubleArrow::constructMesh() {
     meshFinalized();
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

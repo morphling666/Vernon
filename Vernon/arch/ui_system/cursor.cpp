@@ -2,7 +2,7 @@
 #include "imgui.h"
 #include "logger/logger.h"
 
-namespace Vernon {
+namespace vernon {
 
 MouseCursor::MouseCursor(float width, float height) : UIElement() { resize(width, height); }
 
@@ -13,7 +13,7 @@ void MouseCursor::resize(float width, float height) {
 
 void MouseCursor::loadImage(const std::string &img_path) {
     _texture.createTexture(img_path);
-    Utils::println("cursor texture id={}", _texture.textureId());
+    utils::println("cursor texture id={}", _texture.textureId());
 }
 
 void MouseCursor::begin() {
@@ -28,4 +28,4 @@ void MouseCursor::begin() {
 
 MouseCursor::~MouseCursor() {}
 
-} // namespace Vernon
+} // namespace vernon

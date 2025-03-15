@@ -1,7 +1,7 @@
 #include "env.h"
 #include "scene/object_loader.h"
 #include "tests/common.h"
-using namespace Vernon;
+using namespace vernon;
 
 class ObjectLoaderTest : public AppTestEnvironment {};
 
@@ -13,7 +13,7 @@ TEST_F(ObjectLoaderTest, LoadMesh) {
     obj_loader >> *object;
     EXPECT_EQ(object->geometries().size(), 2);
     object->geometries().visit([](auto &&arg) {
-        if (auto mesh = dynamic_cast<Geometry::SurfaceMesh *>(arg)) {
+        if (auto mesh = dynamic_cast<geometry::SurfaceMesh *>(arg)) {
             std::cout << "vertex size=" << mesh->vertexNum() << std::endl;
             std::cout << "edge size=" << mesh->edgeNum() << std::endl;
             std::cout << "face size=" << mesh->faceNum() << std::endl;

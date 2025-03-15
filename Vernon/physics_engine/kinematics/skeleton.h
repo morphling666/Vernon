@@ -4,9 +4,9 @@
 #include "joint.h"
 #include "link.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
-namespace Kinematics {
+namespace vernon {
+namespace physics {
+namespace kinematics {
 
 class Skeleton {
 public:
@@ -22,9 +22,9 @@ public:
     std::unordered_map<std::string, std::shared_ptr<Link>> &getLinks() { return links; }
     std::shared_ptr<Joint> &getJoint(int joint_id) { return joints[joint_index[joint_id]]; }
     std::shared_ptr<Link> &getLink(int link_id) { return links[link_index[link_id]]; }
-    // Utils::TransformTree<float> &transformTree() { return transform_tree; }
-    // Utils::DirectedGraph<std::string> &jointLinkGraph() { return joint_link_graph; }
-    Utils::DirectedGraph<std::string, std::string> &connectGraph() { return connect_graph; }
+    // utils::TransformTree<float> &transformTree() { return transform_tree; }
+    // utils::DirectedGraph<std::string> &jointLinkGraph() { return joint_link_graph; }
+    utils::DirectedGraph<std::string, std::string> &connectGraph() { return connect_graph; }
     // 1 to NJ
     std::unordered_map<int, std::string> joint_index;
     // 0 to NB
@@ -48,7 +48,7 @@ protected:
     std::unordered_map<std::string, std::shared_ptr<Link>> links;
     std::unordered_map<std::string, std::shared_ptr<Actuator>> actuators;
 
-    Utils::DirectedGraph<std::string, std::string> connect_graph;
+    utils::DirectedGraph<std::string, std::string> connect_graph;
     std::unordered_set<std::string> chord_joints;
     // v(i) links starting at link i
     // std::unordered_map<int, std::vector<int>> path_links;
@@ -56,8 +56,8 @@ protected:
     int config_length{0};
 };
 
-} // namespace Kinematics
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace kinematics
+} // namespace physics
+} // namespace vernon
 
 #endif

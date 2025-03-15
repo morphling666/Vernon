@@ -3,7 +3,7 @@
 
 #include "ui_element.h"
 
-namespace Vernon {
+namespace vernon {
 
 class TreeNode : public UIElement {
 public:
@@ -35,6 +35,6 @@ protected:
     std::shared_ptr<TreeNode> root_node;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

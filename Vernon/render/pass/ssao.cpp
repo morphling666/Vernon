@@ -5,8 +5,8 @@
 
 #include <random>
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 SSAOPass::SSAOPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpass)
     : RenderPass("SSAO Pass"), geometry_pass(gpass), context(ctx), ssao_sample_num(64), noise_sample_num(16) {
@@ -40,7 +40,7 @@ SSAOPass::SSAOPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpas
         float scale = float(i) / ssao_sample_num;
 
         // scale samples s.t. they're more aligned to center of kernel
-        scale = Utils::lerp(0.1f, 1.0f, scale * scale);
+        scale = utils::lerp(0.1f, 1.0f, scale * scale);
         sample *= scale;
         ssao_kernel.push_back(sample);
     }
@@ -85,7 +85,7 @@ void SSAOPass::render() {
     ssao_shader.shaderBind();
     // Send kernel + rotation
     for (unsigned int i = 0; i < 64; ++i) {
-        ssao_shader.SetUniformLocation(ssao_kernel[i].data(), VECTOR3, 1, Utils::format("samples[{}]", i));
+        ssao_shader.SetUniformLocation(ssao_kernel[i].data(), VECTOR3, 1, utils::format("samples[{}]", i));
     }
     ssao_shader.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
     ssao_shader.SetUniformLocation(camera->view().data(), MATRIX4x4, 1, "view");
@@ -134,5 +134,5 @@ void SSAOPass::render() {
     // light_shader.shaderRelease();
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

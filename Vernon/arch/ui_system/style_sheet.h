@@ -11,7 +11,7 @@
 #include <variant>
 #include <vector>
 
-namespace Vernon {
+namespace vernon {
 
 // User-defined literal for percentages
 inline constexpr double operator"" _px(long double value) { return value; }
@@ -27,7 +27,7 @@ struct Rectangle {
     Rectangle(const Eigen::Vector2f &v_min = Eigen::Vector2f(0_pct, 0_pct),
               const Eigen::Vector2f &v_max = Eigen::Vector2f(100_pct, 100_pct), float round = 0.f)
         : aabb(v_min, v_max), uv_min(Eigen::Vector2f(0, 0)), uv_max(Eigen::Vector2f(1, 1)), rounding(round) {}
-    Geometry::AxisAlignedBound2f aabb;
+    geometry::AxisAlignedBound2f aabb;
     float rounding;
     Eigen::Vector2f uv_min;
     Eigen::Vector2f uv_max;
@@ -58,14 +58,14 @@ public:
     void stop() {}
 
 protected:
-    std::queue<Render::Texture2D> frame_texture;
+    std::queue<render::Texture2D> frame_texture;
 };
 
 struct Uri {
     std::string path;
 };
 
-using Image = std::variant<Uri, Render::Texture2D>;
+using Image = std::variant<Uri, render::Texture2D>;
 struct PlainText {
     std::string content;
 };
@@ -77,7 +77,7 @@ public:
     Painter(UIElement *elem);
     void fillRectColor(const Rectangle &rect, const Color4 &color) const;
     void fillRectMultiColor(const Rectangle &rect, const MultiColor &multicolor) const;
-    void fillRectImage(const Rectangle &rect, const Render::Texture2D &image) const;
+    void fillRectImage(const Rectangle &rect, const render::Texture2D &image) const;
     void fillRectText(const Rectangle &rect, const std::string &text) const;
 
 protected:
@@ -90,7 +90,7 @@ using VisualEffectCallback = std::function<void(const Painter &painter)>;
 struct VisualEffectLayer {
     template <typename T>
     VisualEffectLayer(const T &layer, const Rectangle &rect = Rectangle()) : visual(layer), region(rect) {}
-    std::variant<Color4, MultiColor, Render::Texture2D, PlainText, VisualEffectCallback> visual;
+    std::variant<Color4, MultiColor, render::Texture2D, PlainText, VisualEffectCallback> visual;
     Rectangle region;
 };
 
@@ -151,6 +151,6 @@ struct StyleSheet {
     bool visible;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

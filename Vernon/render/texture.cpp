@@ -1,8 +1,8 @@
 #include "texture.h"
 #include "logger/logger.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 void VirtualTexture::increaseTextureRef(GLuint texture_id) {
     if (texture_page_table.find(texture_id) == texture_page_table.end())
@@ -13,7 +13,7 @@ void VirtualTexture::increaseTextureRef(GLuint texture_id) {
 void VirtualTexture::decreaseTextureRef(GLuint texture_id) {
     if (texture_page_table.find(texture_id) != texture_page_table.end()) {
         --texture_page_table[texture_id];
-        // Utils::println("decrease texture {}, ref={}", texture_id, texture_page_table[texture_id]);
+        // utils::println("decrease texture {}, ref={}", texture_id, texture_page_table[texture_id]);
         if (!texture_page_table[texture_id]) {
             deallocateTexture(texture_id);
             texture_page_table.erase(texture_id);
@@ -22,20 +22,20 @@ void VirtualTexture::decreaseTextureRef(GLuint texture_id) {
 }
 
 VirtualTexture::~VirtualTexture() {
-    Utils::println("virtual texture deconstruct");
+    utils::println("virtual texture deconstruct");
     deallocateAllTexture();
 }
 
 void VirtualTexture::deallocateAllTexture() {
     for (auto it = texture_page_table.begin(); it != texture_page_table.end(); ++it) {
-        Utils::println("texture ref = {}, delete texture {}", it->second, it->first);
+        utils::println("texture ref = {}, delete texture {}", it->second, it->first);
         deallocateTexture(it->first);
     }
 }
 
 void VirtualTexture::deallocateTexture(GLuint texture_id) {
     VernonOpenGLBackend.glDeleteTextures(1, &texture_id);
-    Utils::println("texture {} release", texture_id);
+    utils::println("texture {} release", texture_id);
 }
 
 TextureCubeMap::TextureCubeMap() {
@@ -71,7 +71,7 @@ void TextureCubeMap::createTexture(const std::array<std::string, 6> &cube_map) {
     releaseTexture();
     create_texture(cube_map);
     _valid = true;
-    Utils::println("cube map id = {}", texture_id);
+    utils::println("cube map id = {}", texture_id);
     VirtualTexture::instance().increaseTextureRef(texture_id);
 }
 
@@ -101,5 +101,5 @@ void TextureCubeMap::loadCubeMapPixels(const std::array<std::string, 6> &cube_ma
     // cout<<pixels.size()<<endl;
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

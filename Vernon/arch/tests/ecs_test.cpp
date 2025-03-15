@@ -2,7 +2,7 @@
 #include <gtest/gtest.h>
 #include <iostream>
 
-using namespace Vernon::ECS;
+using namespace vernon::ecs;
 
 class A {
 public:

@@ -1,10 +1,10 @@
 #include "render_group.h"
 #include "logger/logger.h"
 #include "scene/scene.h"
-using namespace Vernon::Geometry;
+using namespace vernon::geometry;
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 GLenum gl_modes[] = {GL_POINTS,
                      GL_LINE_STRIP,
@@ -19,8 +19,7 @@ GLenum gl_modes[] = {GL_POINTS,
                      GL_TRIANGLES_ADJACENCY,
                      GL_PATCHES};
 
-void RenderCommandEmitter::bindVertexAttrs(
-    const std::unordered_map<VertexAttrTag, int, VertexAttrTag::Hash> &locations) {
+void RenderCommandEmitter::bindVertexAttrs(const std::unordered_map<VertexAttrTag, int> &locations) {
     if (!attr_buffer.size() || !locations.size()) {
         // if no data or no binding, direct return
         return;
@@ -64,7 +63,7 @@ void RenderCommandEmitter::unbindVertexAttrs() {
     }
 }
 
-void MaterialRenderGroup::addGroup(Geometry::SurfaceMesh *mesh, const std::string &group_name, bool force_dyn) {
+void MaterialRenderGroup::addGroup(geometry::SurfaceMesh *mesh, const std::string &group_name, bool force_dyn) {
     if (!buffer_id_map[mesh].count(group_name)) {
         int buffer_id = buffer_id_manager.allocateID();
         buffer_id_map[mesh][group_name] = buffer_id;
@@ -88,14 +87,11 @@ void MaterialRenderGroup::addGroup(Geometry::SurfaceMesh *mesh, const std::strin
     }
 }
 
-void MaterialRenderGroup::removeGroup(Geometry::SurfaceMesh *mesh, const std::string &group_name) {
-    std::cout << "remove group" << std::endl;
+void MaterialRenderGroup::removeGroup(geometry::SurfaceMesh *mesh, const std::string &group_name) {
     if (buffer_id_map[mesh].count(group_name)) {
         int buffer_id = buffer_id_map[mesh][group_name];
-        std::cout << "buffer id=" << buffer_id << std::endl;
         auto &group = mesh->materialGroup()[group_name];
         auto remove_buffer = [&](RenderCommandEmitter &emitter) {
-            std::unordered_map<VertexId, VertexAttr> attrs;
             for (auto &fid : group.face_index) {
                 const IndexFace &face = mesh->face(fid);
                 emitter.attr_buffer.removeFace(face, buffer_id);
@@ -103,20 +99,21 @@ void MaterialRenderGroup::removeGroup(Geometry::SurfaceMesh *mesh, const std::st
         };
         // if it isn't in dynamic group, it must in static group
         if (!dynamic_render_emmiter.count(buffer_id)) {
-            std::cout << "remove=" << buffer_id << std::endl;
             remove_buffer(static_render_emmiter);
-            std::cout << "remove end:" << buffer_id << std::endl;
         } else {
             remove_buffer(dynamic_render_emmiter[buffer_id]);
             dynamic_render_emmiter.erase(buffer_id);
         }
         buffer_id_map[mesh].erase(group_name);
         buffer_id_manager.deallocateID(buffer_id);
-        std::cout << "remove group end" << std::endl;
+        // if no group in mesh, erase mesh map
+        if (!buffer_id_map[mesh].size()) {
+            buffer_id_map.erase(mesh);
+        }
     }
 }
 
-void MaterialRenderGroup::addVertex(Geometry::SurfaceMesh *mesh, Geometry::VertexId vid,
+void MaterialRenderGroup::addVertex(geometry::SurfaceMesh *mesh, geometry::VertexId vid,
                                     const Eigen::Vector3f &position, const std::string &group_name) {
     if (buffer_id_map[mesh].count(group_name)) {
         int buffer_id = buffer_id_map[mesh][group_name];
@@ -133,8 +130,8 @@ void MaterialRenderGroup::addVertex(Geometry::SurfaceMesh *mesh, Geometry::Verte
     }
 }
 
-void MaterialRenderGroup::addFace(Geometry::SurfaceMesh *mesh, const Geometry::IndexFace &face,
-                                  const std::unordered_map<Geometry::VertexId, Geometry::VertexAttr> &attrs,
+void MaterialRenderGroup::addFace(geometry::SurfaceMesh *mesh, const geometry::IndexFace &face,
+                                  const std::unordered_map<geometry::VertexId, geometry::VertexAttr> &attrs,
                                   const std::string &group_name) {
     if (buffer_id_map[mesh].count(group_name)) {
         int buffer_id = buffer_id_map[mesh][group_name];
@@ -149,7 +146,7 @@ void MaterialRenderGroup::addFace(Geometry::SurfaceMesh *mesh, const Geometry::I
     }
 }
 
-void MaterialRenderGroup::removeFace(Geometry::SurfaceMesh *mesh, const Geometry::IndexFace &face,
+void MaterialRenderGroup::removeFace(geometry::SurfaceMesh *mesh, const geometry::IndexFace &face,
                                      const std::string &group_name) {
     if (buffer_id_map[mesh].count(group_name)) {
         int buffer_id = buffer_id_map[mesh][group_name];
@@ -164,7 +161,7 @@ void MaterialRenderGroup::removeFace(Geometry::SurfaceMesh *mesh, const Geometry
     }
 }
 
-void MaterialRenderGroup::updateTransform(Geometry::SurfaceMesh *mesh, const Eigen::Matrix4f &model,
+void MaterialRenderGroup::updateTransform(geometry::SurfaceMesh *mesh, const Eigen::Matrix4f &model,
                                           const std::string &group_name) {
     if (buffer_id_map[mesh].count(group_name)) {
         int buffer_id = buffer_id_map[mesh][group_name];
@@ -177,8 +174,8 @@ void MaterialRenderGroup::updateTransform(Geometry::SurfaceMesh *mesh, const Eig
     }
 }
 
-void MaterialRenderGroup::updateFaceVertexAttr(const Geometry::SurfaceMesh *mesh, const VertexAttrTag &tag,
-                                               Geometry::FaceId fid, Geometry::VertexId vid,
+void MaterialRenderGroup::updateFaceVertexAttr(const geometry::SurfaceMesh *mesh, const VertexAttrTag &tag,
+                                               geometry::FaceId fid, geometry::VertexId vid,
                                                const Eigen::VectorXf &data, const std::string &group_name) {
     if (buffer_id_map.at(mesh).count(group_name)) {
         int buffer_id = buffer_id_map[mesh][group_name];
@@ -194,7 +191,7 @@ void MaterialRenderGroup::updateFaceVertexAttr(const Geometry::SurfaceMesh *mesh
     }
 }
 
-void MaterialRenderGroup::clear(Geometry::SurfaceMesh *mesh) {
+void MaterialRenderGroup::clear(geometry::SurfaceMesh *mesh) {
     for (auto &buffers : buffer_id_map[mesh]) {
         int buffer_id = buffers.second;
         if (!dynamic_render_emmiter.count(buffer_id)) {
@@ -220,7 +217,7 @@ Eigen::Matrix4f MaterialRenderGroup::getTransform(int buffer_id) const {
 
 MaterialRenderGroup::~MaterialRenderGroup() {
     for (auto &buffer : buffer_id_map) {
-        const_cast<Geometry::SurfaceMesh *>(buffer.first)->removeManager(batcher);
+        const_cast<geometry::SurfaceMesh *>(buffer.first)->removeManager(batcher);
     }
 }
 
@@ -316,7 +313,7 @@ void SurfaceMeshMaterialBatcher::removeFace(SurfaceMesh *mesh, const IndexFace &
     }
 }
 
-void SurfaceMeshMaterialBatcher::updateTransform(Geometry::SurfaceMesh *mesh, const Eigen::Matrix4f &model) {
+void SurfaceMeshMaterialBatcher::updateTransform(geometry::SurfaceMesh *mesh, const Eigen::Matrix4f &model) {
     for (auto &group : mesh->materialGroup()) {
         const Material *raw_mat = group.second.material.read();
         auto id = group.second.material.id().value();
@@ -335,16 +332,13 @@ void SurfaceMeshMaterialBatcher::removeMesh(SurfaceMesh *mesh) {
         if (raw_mat->isTransparent()) {
             transparent_groups[id].removeGroup(mesh, group.first);
         } else {
-            std::cout << "batcher remove, id=" << id << std::endl;
-            std::cout << "exist=" << opaque_groups.count(id) << std::endl;
             opaque_groups[id].removeGroup(mesh, group.first);
-            std::cout << "end" << std::endl;
         }
     }
 }
 
-void SurfaceMeshMaterialBatcher::updateFaceVertexAttr(Geometry::SurfaceMesh *mesh, const VertexAttrTag &tag,
-                                                      Geometry::FaceId fid, Geometry::VertexId vid,
+void SurfaceMeshMaterialBatcher::updateFaceVertexAttr(geometry::SurfaceMesh *mesh, const VertexAttrTag &tag,
+                                                      geometry::FaceId fid, geometry::VertexId vid,
                                                       const Eigen::VectorXf &data) {
     for (auto &group : mesh->materialGroup()) {
         const Material *raw_mat = group.second.material.read();
@@ -371,7 +365,7 @@ void SurfaceMeshMaterialBatcher::clear(SurfaceMesh *mesh) {
 
 void MeshManager::addObject(Object *obj) {
     obj->geometries().visit([this](auto &&geo) {
-        if (auto mesh = dynamic_cast<Geometry::SurfaceMesh *>(geo)) {
+        if (auto mesh = dynamic_cast<geometry::SurfaceMesh *>(geo)) {
             addSurfaceMesh(mesh);
         }
     });
@@ -379,21 +373,21 @@ void MeshManager::addObject(Object *obj) {
 
 void MeshManager::removeObject(Object *obj) {
     obj->geometries().visit([this](auto &&geo) {
-        if (auto mesh = dynamic_cast<Geometry::SurfaceMesh *>(geo)) {
+        if (auto mesh = dynamic_cast<geometry::SurfaceMesh *>(geo)) {
             removeSurfaceMesh(mesh);
         }
     });
 }
 
-void MeshManager::addSurfaceMesh(Geometry::SurfaceMesh *mesh) {
+void MeshManager::addSurfaceMesh(geometry::SurfaceMesh *mesh) {
     mesh->addManager(&batcher);
     meshes.insert(mesh);
 }
 
-void MeshManager::removeSurfaceMesh(Geometry::SurfaceMesh *mesh) {
+void MeshManager::removeSurfaceMesh(geometry::SurfaceMesh *mesh) {
     batcher.removeMesh(mesh);
     meshes.erase(mesh);
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

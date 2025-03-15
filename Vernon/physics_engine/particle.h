@@ -6,10 +6,10 @@
 #include "physics_material.h"
 #include <unsupported/Eigen/AutoDiff>
 
-namespace Vernon {
+namespace vernon {
 
 class Object;
-namespace PhysicsEngine {
+namespace physics {
 
 template <typename T> class ParticleBase {
 public:
@@ -45,10 +45,10 @@ public:
     void updateConfiguration(const Eigen::Vector3d &v, const Eigen::Vector3d &q);
 };
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon
 
-extern template class Vernon::PhysicsEngine::ParticleBase<double>;
-extern template class Vernon::PhysicsEngine::ParticleBase<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
+extern template class vernon::physics::ParticleBase<double>;
+extern template class vernon::physics::ParticleBase<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
 
 #endif

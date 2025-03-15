@@ -1,8 +1,8 @@
 #include "common.h"
 #include "scene/assets.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 NormalCoord NormalCoord::rotationToNormal(NormalCoord &coord, Eigen::Vector3f &target_normal) {
     NormalCoord res;
@@ -17,7 +17,7 @@ NormalCoord NormalCoord::rotationToNormal(NormalCoord &coord, Eigen::Vector3f &t
     // A(2, 1) = -A(1, 2);
     // A(2, 0) = -A(0, 2);
     // Eigen::Matrix3f rotation = Eigen::Matrix3f::Identity() + A * sin_theta + A * A * (1 - cos_theta);
-    res.e1 = Utils::rotateWithAxis(coord.e1, axis, sin_theta, cos_theta).normalized();
+    res.e1 = utils::rotateWithAxis(coord.e1, axis, sin_theta, cos_theta).normalized();
     // res.e1 = (rotation * coord.e1).normalized();
     res.n = target_normal.normalized();
     res.e2 = res.n.cross(res.e1);
@@ -54,5 +54,5 @@ MaterialGroup &MaterialGroup::operator=(MaterialGroup &&mg) {
     return *this;
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

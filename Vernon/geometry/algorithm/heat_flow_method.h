@@ -3,8 +3,8 @@
 
 #include <unordered_map>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 class PolygonMesh;
 // class SurfaceMesh;
@@ -29,6 +29,6 @@ private:
     PolygonMesh *_mesh;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 #endif

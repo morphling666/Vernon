@@ -5,8 +5,8 @@
 #include "utils/common.hpp"
 #include "utils/graph.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 /// \brief reference to blender bmesh https://developer.blender.org/docs/features/objects/mesh/bmesh/
 
@@ -38,7 +38,7 @@ struct BMeshVertex {
 
     VertexId vertex_id;
     // disk circle
-    Utils::DirectedGraph<BMeshVertex *> disk_link;
+    utils::DirectedGraph<BMeshVertex *> disk_link;
 
 private:
     bool recursiveVisit(BMeshVertex *v, std::unordered_set<BMeshVertex *> &visited) const {
@@ -610,7 +610,7 @@ private:
     std::unordered_map<UndirectedEdge, std::unique_ptr<BMeshEdge>, UndirectedEdge::Hash> _edge_data;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

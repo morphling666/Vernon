@@ -6,7 +6,7 @@
 #include <filesystem>
 #include <iostream>
 
-namespace Vernon {
+namespace vernon {
 
 FileDialog::FileDialog(const std::string &name) : _name(name), current_dir(vernon_base_dir + "robotics/models") {}
 
@@ -49,4 +49,4 @@ void FileDialog::begin() {
     }
 }
 
-} // namespace Vernon
+} // namespace vernon

@@ -3,8 +3,8 @@
 #include "polygon_mesh.h"
 #include "render/material/material.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 MtlLoader::MtlLoader(const std::string &dir, const std::string &name) : mtl_dir(dir), mtl_filename(name) {}
 
@@ -87,9 +87,9 @@ void MtlLoader::operator>>(std::unordered_map<std::string, std::shared_ptr<Blinn
 
 void MtlLoader::operator<<(std::unordered_map<std::string, std::shared_ptr<BlinnPhongMaterial>> &mtl) {}
 
-} // namespace Render
+} // namespace render
 
-namespace Geometry {
+namespace geometry {
 
 ObjLoader::ObjLoader(const std::string &filename_) : filename(filename_) {}
 
@@ -108,7 +108,7 @@ void ObjLoader::operator>>(PolygonMesh &obj) {
     MaterialGroup current_mesh_group;
     int vertex_id = 0;
     int face_id = 0;
-    std::unordered_map<std::string, std::shared_ptr<Render::BlinnPhongMaterial>> materials;
+    std::unordered_map<std::string, std::shared_ptr<render::BlinnPhongMaterial>> materials;
     while (getline(file, line)) {
         std::string value;
         std::stringstream ss(line);
@@ -193,7 +193,7 @@ void ObjLoader::operator>>(PolygonMesh &obj) {
                 if (pos != std::string::npos) {
                     mtl_dir += filename.substr(0, pos + 1);
                 }
-                Render::MtlLoader mtl_loader(mtl_dir, value);
+                render::MtlLoader mtl_loader(mtl_dir, value);
                 mtl_loader >> materials;
             } else if (value == "o") {
                 ss >> value;
@@ -237,5 +237,5 @@ void ObjLoader::operator<<(PolygonMesh &obj) {
     obj_file.close();
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

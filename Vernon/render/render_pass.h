@@ -10,12 +10,12 @@
 #include <Eigen/Eigen>
 #include <any>
 
-namespace Vernon {
+namespace vernon {
 
 class Scene;
 class Camera;
 
-namespace Render {
+namespace render {
 
 struct Sampler2D {
     Sampler2D() { sampler = -1; }
@@ -54,10 +54,10 @@ struct RenderContext {
     Camera *camera;
 };
 
-class RenderPass : public Utils::Module {
+class RenderPass : public utils::Module {
 public:
     template <typename... InputT>
-    RenderPass(std::string name, const InputT &...inputs) : Utils::Module(inputs...), _name(std::move(name)) {
+    RenderPass(std::string name, const InputT &...inputs) : utils::Module(inputs...), _name(std::move(name)) {
         prolog = []() {};
         epilog = []() {};
     }
@@ -134,15 +134,15 @@ public:
     std::function<void()> render_func;
 };
 
-} // namespace Render
+} // namespace render
 
-CLASS_REFLECTION(Render::Sampler2D)
+CLASS_REFLECTION(render::Sampler2D)
 FIELD_BEGIN(Sampler2D)
-FIELD(tex_name, Render::Sampler2D, PROPERTY("Img Panel", "IMG (*.jpg *.jpeg *.png)"), PROPERTY("Hint", "texture path"))
+FIELD(tex_name, render::Sampler2D, PROPERTY("Img Panel", "IMG (*.jpg *.jpeg *.png)"), PROPERTY("Hint", "texture path"))
 FIELD_END
 REGISTER_TO_F(ClassFactory)
 CLASS_REFLECTION_END
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

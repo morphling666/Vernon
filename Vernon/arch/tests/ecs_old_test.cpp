@@ -2,7 +2,7 @@
 #include <gtest/gtest.h>
 #include <iostream>
 
-struct A : public Vernon::ECS::Component {
+struct A : public vernon::ecs::Component {
     A() {
         a = 5;
         k = new int(2);
@@ -30,7 +30,7 @@ struct A : public Vernon::ECS::Component {
     int a = 0;
     int *k = NULL;
 };
-struct B : public Vernon::ECS::Component {
+struct B : public vernon::ecs::Component {
     B() { std::cout << "ctor B" << std::endl; }
     friend std::ostream &operator<<(std::ostream &o, const B &obj) {
         o << "B: " << obj.b;
@@ -39,7 +39,7 @@ struct B : public Vernon::ECS::Component {
     ~B() { std::cout << "dtor B" << std::endl; }
     int b = 0;
 };
-struct C : public Vernon::ECS::Component {
+struct C : public vernon::ecs::Component {
     C() { std::cout << "ctor C" << std::endl; }
     friend std::ostream &operator<<(std::ostream &o, const C &obj) {
         o << "C: " << obj.c;
@@ -49,8 +49,8 @@ struct C : public Vernon::ECS::Component {
     int c = 0;
 };
 
-using ArcheTypeOne = Vernon::ECS::ArcheType<A, B>;
-using ArcheTypeTwo = Vernon::ECS::ArcheType<B, C>;
+using ArcheTypeOne = vernon::ecs::ArcheType<A, B>;
+using ArcheTypeTwo = vernon::ecs::ArcheType<B, C>;
 
 class MyClass {
 public:
@@ -63,9 +63,9 @@ private:
 };
 
 void traverseTest() {
-    Vernon::ECS::EntityManager manager;
-    std::vector<Vernon::ECS::Entity> entities = manager.createEntity<ArcheTypeOne>(10);
-    manager.forEach(entities.begin(), entities.end(), [&manager](Vernon::ECS::Entity entity) {
+    vernon::ecs::EntityManager manager;
+    std::vector<vernon::ecs::Entity> entities = manager.createEntity<ArcheTypeOne>(10);
+    manager.forEach(entities.begin(), entities.end(), [&manager](vernon::ecs::Entity entity) {
         manager.getComponent<A>(entity).a = 2 * entity;
         manager.getComponent<B>(entity).b = 3 * entity;
     });
@@ -79,21 +79,21 @@ void traverseTest() {
     for (auto &entity : entities) {
         std::cout << "A=" << manager.getComponent<A>(entity) << ", B=" << manager.getComponent<B>(entity) << std::endl;
     }
-    manager.hasAnyComponent<B, C>(entities.begin(), entities.end(), [&manager](Vernon::ECS::Entity entity) {
+    manager.hasAnyComponent<B, C>(entities.begin(), entities.end(), [&manager](vernon::ecs::Entity entity) {
         manager.getComponent<A>(entity).a = 3 * entity;
         manager.getComponent<B>(entity).b = 4 * entity;
     });
     for (auto &entity : entities) {
         std::cout << "A=" << manager.getComponent<A>(entity) << ", B=" << manager.getComponent<B>(entity) << std::endl;
     }
-    manager.hasNoneComponent<C, MyClass>(entities.begin(), entities.end(), [&manager](Vernon::ECS::Entity entity) {
+    manager.hasNoneComponent<C, MyClass>(entities.begin(), entities.end(), [&manager](vernon::ecs::Entity entity) {
         manager.getComponent<A>(entity).a = 4 * entity;
         manager.getComponent<B>(entity).b = 5 * entity;
     });
     for (auto &entity : entities) {
         std::cout << "A=" << manager.getComponent<A>(entity) << ", B=" << manager.getComponent<B>(entity) << std::endl;
     }
-    manager.hasNoneComponent<A, B>(entities.begin(), entities.end(), [&manager](Vernon::ECS::Entity entity) {
+    manager.hasNoneComponent<A, B>(entities.begin(), entities.end(), [&manager](vernon::ecs::Entity entity) {
         manager.getComponent<A>(entity).a = 10 * entity;
         manager.getComponent<B>(entity).b = 12 * entity;
     });
@@ -103,10 +103,10 @@ void traverseTest() {
 }
 
 void basicTest() {
-    Vernon::ECS::EntityManager manager;
+    vernon::ecs::EntityManager manager;
     std::cout << "create entity" << std::endl;
-    Vernon::ECS::Entity p1 = manager.createEntity<ArcheTypeOne>();
-    Vernon::ECS::Entity p2 = manager.createEntity<ArcheTypeTwo>();
+    vernon::ecs::Entity p1 = manager.createEntity<ArcheTypeOne>();
+    vernon::ecs::Entity p2 = manager.createEntity<ArcheTypeTwo>();
     std::cout << "component test" << std::endl;
     manager.getComponent<A>(p1).a = 1;
     manager.getComponent<B>(p1).b = 2;

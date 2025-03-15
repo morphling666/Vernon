@@ -2,11 +2,11 @@
 #include "scene/assets.h"
 #include <memory>
 
-namespace Vernon {
+namespace vernon {
 
-CLASS_REGISTER(Render::Sampler2D)
+CLASS_REGISTER(render::Sampler2D)
 
-namespace Render {
+namespace render {
 
 Sampler2D::Sampler2D(const std::string &path) {
     tex_name = path;
@@ -207,5 +207,5 @@ void CubeMapEnvironmentPass::render() {
 
 void CustomedRenderPass::render() { render_func(); }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

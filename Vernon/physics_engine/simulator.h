@@ -4,14 +4,14 @@
 #include "scene/collision_system.h"
 #include "utils/common.hpp"
 
-namespace Vernon {
+namespace vernon {
 
-namespace PhysicsEngine {
+namespace physics {
 
 struct ContactParam {
     Object *obj_a{nullptr};
     Object *obj_b{nullptr};
-    Geometry::ColliderPair3f collider_pair;
+    geometry::ColliderPair3f collider_pair;
     Eigen::Vector3d normal;
     Eigen::Vector3d tangent;
     Eigen::Vector3d bitangent;
@@ -19,7 +19,7 @@ struct ContactParam {
 
 struct LimitParam {
     Object *link{nullptr};
-    Kinematics::JointLimit limit;
+    kinematics::JointLimit limit;
 };
 
 struct PhysicsObject {
@@ -55,11 +55,11 @@ struct ConstraintSystem {
     int dof{0};
     int config_length{0};
     // rigid/multibody/particles
-    std::unordered_map<Geometry::Primitive *, PhysicsObject> objects;
+    std::unordered_map<geometry::Primitive *, PhysicsObject> objects;
     // state range of generalized velocity
-    std::unordered_map<Geometry::Primitive *, StateRange> state_ranges;
+    std::unordered_map<geometry::Primitive *, StateRange> state_ranges;
     // state range of q
-    std::unordered_map<Geometry::Primitive *, StateRange> config_state_ranges;
+    std::unordered_map<geometry::Primitive *, StateRange> config_state_ranges;
 
     std::unordered_map<Object *, Eigen::MatrixXd> Jacobi;
 
@@ -83,19 +83,19 @@ struct ConstraintSystem {
 /// \brief objects with constraints between each other should put into a Simulation Cluster
 class SimulationCluster {
 public:
-    void addObject(Geometry::Primitive *prim, const PhysicsObject &object);
+    void addObject(geometry::Primitive *prim, const PhysicsObject &object);
     void addCollision(const ObjectCollision &collision);
-    bool exist(Geometry::Primitive *prim) const;
+    bool exist(geometry::Primitive *prim) const;
     void step(double delta_t);
 
 private:
     // rigid/multibody/particles
     ConstraintSystem system;
     // materials which can not be sim together (cloth, elastic, fluid)
-    std::unordered_map<Geometry::Primitive *, PhysicsObject> objects;
+    std::unordered_map<geometry::Primitive *, PhysicsObject> objects;
 };
 
-class PhysicsSimulator : public Utils::EventBundle {
+class PhysicsSimulator : public utils::EventBundle {
 public:
     PhysicsSimulator(Duration time_step = 20ms) : _time_step(time_step) {}
     void bindScene(Scene *scene);
@@ -108,13 +108,13 @@ public:
 
 protected:
     std::vector<SimulationCluster> clusters;
-    std::unordered_map<Geometry::Primitive *, PhysicsObject> phyx_object_map;
+    std::unordered_map<geometry::Primitive *, PhysicsObject> phyx_object_map;
     CollisionSystem collision_system;
 
     Duration _time_step;
 };
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon
 
 #endif

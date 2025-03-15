@@ -2,8 +2,8 @@
 #include <gtest/gtest.h>
 
 TEST(QuickHullTest, AlgorithmValidate) {
-    // Vernon::Geometry::PolygonMesh mesh("../../models/bunny.obj");
-    // Vernon::Geometry::QuickHull quick_hull(&mesh);
-    // Vernon::Geometry::PolygonMesh *convex = quick_hull.generate();
+    // vernon::geometry::PolygonMesh mesh("../../models/bunny.obj");
+    // vernon::geometry::QuickHull quick_hull(&mesh);
+    // vernon::geometry::PolygonMesh *convex = quick_hull.generate();
     // delete convex;
 }

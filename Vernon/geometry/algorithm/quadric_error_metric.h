@@ -3,8 +3,8 @@
 
 #include "geometry/common.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 struct HalfEdgeEdge;
 class PolygonMesh;
@@ -49,7 +49,7 @@ private:
     PolygonMesh *_mesh;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

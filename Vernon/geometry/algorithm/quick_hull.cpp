@@ -1,7 +1,7 @@
 #include "quick_hull.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 std::unordered_set<UndirectedEdge, UndirectedEdge::Hash>
 findBoundry(std::unordered_map<int, std::vector<int>> &convex_faces, const std::unordered_set<int> &face_index) {
@@ -197,5 +197,5 @@ PolygonMesh *QuickHull::generate() {
     return convex;
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

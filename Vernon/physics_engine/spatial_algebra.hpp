@@ -4,8 +4,8 @@
 #include "utils/transform.hpp"
 #include "utils/utils.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 
 // reference: rigidbody dynamics algorithm.
 
@@ -24,9 +24,9 @@ using SpatialMatrixd = SpatialMatrix<double>;
 template <typename T> SpatialMatrix<T> spatialCross(const SpatialVector<T> &v) {
     SpatialMatrix<T> tmp;
     tmp.setZero();
-    Eigen::Matrix3<T> wx = Utils::euclideanCross<T>(v.block(0, 0, 3, 1));
+    Eigen::Matrix3<T> wx = utils::euclideanCross<T>(v.block(0, 0, 3, 1));
     tmp.block(0, 0, 3, 3) = wx;
-    tmp.block(3, 0, 3, 3) = Utils::euclideanCross<T>(v.block(3, 0, 3, 1));
+    tmp.block(3, 0, 3, 3) = utils::euclideanCross<T>(v.block(3, 0, 3, 1));
     tmp.block(3, 3, 3, 3) = wx;
     return tmp;
 }
@@ -35,9 +35,9 @@ template <typename T> SpatialMatrix<T> spatialCross(const SpatialVector<T> &v) {
 template <typename T> SpatialMatrix<T> spatialCrossStar(const SpatialVector<T> &v) {
     SpatialMatrix<T> tmp;
     tmp.setZero();
-    Eigen::Matrix3<T> wx = Utils::euclideanCross<T>(v.block(0, 0, 3, 1));
+    Eigen::Matrix3<T> wx = utils::euclideanCross<T>(v.block(0, 0, 3, 1));
     tmp.block(0, 0, 3, 3) = wx;
-    tmp.block(0, 3, 3, 3) = Utils::euclideanCross<T>(v.block(3, 0, 3, 1));
+    tmp.block(0, 3, 3, 3) = utils::euclideanCross<T>(v.block(3, 0, 3, 1));
     tmp.block(3, 3, 3, 3) = wx;
     return tmp;
 }
@@ -45,7 +45,7 @@ template <typename T> SpatialMatrix<T> spatialCrossStar(const SpatialVector<T> &
 /// \brief spatial inertia of O which has a offset c with center of mass
 template <typename T> SpatialMatrix<T> spatialInertia(const Eigen::Matrix3<T> &Ic, const Eigen::Vector3<T> &c, T mass) {
     SpatialMatrix<T> tmp;
-    Eigen::Matrix3<T> cx = Utils::euclideanCross(c);
+    Eigen::Matrix3<T> cx = utils::euclideanCross(c);
     tmp.block(0, 0, 3, 3) = Ic - mass * cx * cx;
     tmp.block(0, 3, 3, 3) = mass * cx;
     tmp.block(3, 0, 3, 3) = -mass * cx;
@@ -74,7 +74,7 @@ template <typename T> SpatialMatrix<T> spatialTransformReverse(const SpatialMatr
 }
 
 template <typename T> struct SpatialTransform {
-    SpatialTransform(const Utils::Frame3<T> &A, const Utils::Frame3<T> &B) {
+    SpatialTransform(const utils::Frame3<T> &A, const utils::Frame3<T> &B) {
         // r: origin of B in coordinate A
         r = A.mapFromWorldToLocalPosition(B.worldOrigin());
         E = B.getWorldRotation().transpose() * A.getWorldRotation();
@@ -84,7 +84,7 @@ template <typename T> struct SpatialTransform {
         SpatialMatrix<T> X_A_to_B;
         X_A_to_B.setZero();
         X_A_to_B.block(0, 0, 3, 3) = E;
-        X_A_to_B.block(3, 0, 3, 3) = -E * Utils::euclideanCross(r);
+        X_A_to_B.block(3, 0, 3, 3) = -E * utils::euclideanCross(r);
         X_A_to_B.block(3, 3, 3, 3) = E;
         return X_A_to_B;
     }
@@ -93,7 +93,7 @@ template <typename T> struct SpatialTransform {
         SpatialMatrix<T> X_B_to_A;
         X_B_to_A.setZero();
         X_B_to_A.block(0, 0, 3, 3) = E.transpose();
-        X_B_to_A.block(3, 0, 3, 3) = Utils::euclideanCross(r) * E.transpose();
+        X_B_to_A.block(3, 0, 3, 3) = utils::euclideanCross(r) * E.transpose();
         X_B_to_A.block(3, 3, 3, 3) = E.transpose();
         return X_B_to_A;
     }
@@ -102,7 +102,7 @@ template <typename T> struct SpatialTransform {
         SpatialMatrix<T> X_A_to_B_star;
         X_A_to_B_star.setZero();
         X_A_to_B_star.block(0, 0, 3, 3) = E;
-        X_A_to_B_star.block(0, 3, 3, 3) = -E * Utils::euclideanCross(r);
+        X_A_to_B_star.block(0, 3, 3, 3) = -E * utils::euclideanCross(r);
         X_A_to_B_star.block(3, 3, 3, 3) = E;
         return X_A_to_B_star;
     }
@@ -111,7 +111,7 @@ template <typename T> struct SpatialTransform {
         SpatialMatrix<T> X_B_to_A_star;
         X_B_to_A_star.setZero();
         X_B_to_A_star.block(0, 0, 3, 3) = E.transpose();
-        X_B_to_A_star.block(0, 3, 3, 3) = Utils::euclideanCross(r) * E.transpose();
+        X_B_to_A_star.block(0, 3, 3, 3) = utils::euclideanCross(r) * E.transpose();
         X_B_to_A_star.block(3, 3, 3, 3) = E.transpose();
         return X_B_to_A_star;
     }
@@ -123,7 +123,7 @@ private:
     Eigen::Matrix3<T> E;
 };
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon
 
 #endif

@@ -1,7 +1,7 @@
 #include "collision_system.h"
 #include "scene.h"
 
-namespace Vernon {
+namespace vernon {
 
 void CollisionSystem::bindScene(Scene *scene) {
     for (auto &group : scene->getObjectGroups()) {
@@ -88,7 +88,7 @@ std::vector<ObjectCollision> CollisionSystem::narrowPhase(const std::vector<Pote
     std::vector<ObjectCollision> results;
     for (auto &ab : potential_pairs) {
         // collision from A to B
-        // Utils::println("potential pair=({}, {})", ab.first->name(), ab.second->name());
+        // utils::println("potential pair=({}, {})", ab.first->name(), ab.second->name());
         for (auto &left : objects[ab.first]) {
             for (auto &right : objects[ab.second]) {
                 ObjectCollision collision;
@@ -110,4 +110,4 @@ std::vector<ObjectCollision> CollisionSystem::narrowPhase(const std::vector<Pote
     return results;
 }
 
-} // namespace Vernon
+} // namespace vernon

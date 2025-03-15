@@ -4,7 +4,7 @@ import sys
 import subprocess
 import glob
 
-clang_format = 'clang-format'
+clang_format = 'clang-format-11'
 
 vernon_root = os.path.dirname(os.path.abspath(__file__)) + "/../"
 def main() :

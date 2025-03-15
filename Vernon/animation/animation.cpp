@@ -4,7 +4,7 @@
 #include <iostream>
 using namespace Eigen;
 
-namespace Vernon {
+namespace vernon {
 
 SkinAnimation::SkinAnimation() : SystemBase() {}
 
@@ -40,9 +40,9 @@ Eigen::Matrix4f interpolationTransform(InterpolationType i_type, TransformType t
         } else {
             Vector3f res = prev_trans + interpolationValue * (next_trans - prev_trans);
             if (t_type == TransformType::Scale) {
-                transform = Utils::scale<float, 3>(transform, Eigen::Vector3f(res.x(), res.y(), res.z()));
+                transform = utils::scale<float, 3>(transform, Eigen::Vector3f(res.x(), res.y(), res.z()));
             } else {
-                transform = Utils::translate<float, 3>(transform, Eigen::Vector3f(res.x(), res.y(), res.z()));
+                transform = utils::translate<float, 3>(transform, Eigen::Vector3f(res.x(), res.y(), res.z()));
             }
         }
         break;
@@ -108,4 +108,4 @@ SkinAnimation::~SkinAnimation() {
         it->reset();
 }
 
-} // namespace Vernon
+} // namespace vernon

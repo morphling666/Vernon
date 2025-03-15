@@ -3,8 +3,8 @@
 
 #include "polygon_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 class TriangleMesh : public PolygonMesh {
 public:
     TriangleMesh();
@@ -13,6 +13,6 @@ public:
     ~TriangleMesh();
     // void localSubdivision(std::unordered_set<int> &face_index, std::unordered_map<int, bool> &boundry_vertex);
 };
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 #endif // TRIANGLE_MESH_H

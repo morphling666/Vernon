@@ -4,8 +4,8 @@
 #include "csm.h"
 #include "mesh_pass.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 /// \brief forward shading, shadow_pass + shading_pass
 class ForwardShading : public RenderPass {
@@ -21,8 +21,8 @@ protected:
 class ForwardPass : public RenderPass {
 public:
     // light mvp and shadow map as inputs
-    ForwardPass(RenderContext *ctx, MeshManager *mesh_manager, const Utils::Port &light_mvp = Utils::Port(),
-                const Utils::Port &shadow_map = Utils::Port());
+    ForwardPass(RenderContext *ctx, MeshManager *mesh_manager, const utils::Port &light_mvp = utils::Port(),
+                const utils::Port &shadow_map = utils::Port());
     void render() override;
 
 protected:
@@ -32,13 +32,13 @@ protected:
     RenderContext *context;
     MeshManager *mesh_manager;
     // render opaque faces groups first, then transparent faces groups
-    std::map<float, Render::MaterialId> sorted_transparent_groups;
+    std::map<float, render::MaterialId> sorted_transparent_groups;
 
     const std::vector<Eigen::Matrix4f> *lightMVP;
-    const std::vector<Render::Texture2D> *shadow_map;
+    const std::vector<render::Texture2D> *shadow_map;
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

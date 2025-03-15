@@ -1,9 +1,9 @@
 #include "IBL.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 IBLPass::IBLPass() : RenderPass("IBL Pass") {}
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

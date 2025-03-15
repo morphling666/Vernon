@@ -1,7 +1,7 @@
 #include "divide_tree.h"
 
-namespace Vernon {
+namespace vernon {
 
 DivideTree::DivideTree() {}
 
-} // namespace Vernon
+} // namespace vernon

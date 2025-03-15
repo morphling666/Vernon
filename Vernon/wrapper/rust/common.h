@@ -7,7 +7,7 @@
 #include <memory>
 #include <string>
 
-namespace Vernon {
+namespace vernon {
 
 inline std::string rustStr2stdString(const rust::Str &str) { return std::string(str.begin(), str.end()); }
 
@@ -36,6 +36,6 @@ private:
     std::function<void()> dtor;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

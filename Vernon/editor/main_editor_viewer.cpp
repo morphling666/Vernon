@@ -4,7 +4,7 @@
 #include <QThread>
 #include <QTimer>
 #include <chrono>
-using namespace Vernon;
+using namespace vernon;
 
 RenderThread::RenderThread(MainEditorViewer *w) : QThread(), widget(w) {
     is_run = true;
@@ -37,7 +37,7 @@ RenderThread::~RenderThread() { quit(); }
 
 MainEditorViewer::MainEditorViewer(MainEditorProxy &proxy_, QWidget *parent)
     : QOpenGLWidget(parent), proxy(proxy_), menu(this) {
-    // scene = make_unique<Vernon::Scene>(width(), height());
+    // scene = make_unique<vernon::Scene>(width(), height());
     // scene->setCurrentWindow(this);
     setFocusPolicy(Qt::StrongFocus);
 
@@ -179,13 +179,13 @@ void MainEditorViewer::keyPressEvent(QKeyEvent *event) {
     //    if (event->modifiers() == Qt::ControlModifier) {
     //        switch (key) {
     //        case Qt::Key_Z:
-    //            Vernon::VERNON_LOG(Vernon::INFO) << "ctl-z press" << endl;
+    //            vernon::VERNON_LOG(vernon::INFO) << "ctl-z press" << endl;
     //            break;
     //        case Qt::Key_C:
-    //            Vernon::VERNON_LOG(Vernon::INFO) << "ctl-c press" << endl;
+    //            vernon::VERNON_LOG(vernon::INFO) << "ctl-c press" << endl;
     //            break;
     //        case Qt::Key_V:
-    //            Vernon::VERNON_LOG(Vernon::INFO) << "ctl-v press" << endl;
+    //            vernon::VERNON_LOG(vernon::INFO) << "ctl-v press" << endl;
     //            break;
     //        case Qt::Key_G:
     //            cout << "ctl-g press" << endl;
@@ -195,7 +195,7 @@ void MainEditorViewer::keyPressEvent(QKeyEvent *event) {
     //            scene->unpackSelectedGroup();
     //            break;
     //        default:
-    //            Vernon::VERNON_LOG(Vernon::INFO) << "unsupported ctl cmd" << endl;
+    //            vernon::VERNON_LOG(vernon::INFO) << "unsupported ctl cmd" << endl;
     //        }
     //    } else if (event->modifiers() == Qt::AltModifier) {
     //        switch (key) {
@@ -272,15 +272,15 @@ void MainEditorViewer::keyPressEvent(QKeyEvent *event) {
     //        break;
     //    }
     //    case Qt::Key_R: {
-    //        scene->switchCoordinateComponent(Vernon::ROTATE_MODE);
+    //        scene->switchCoordinateComponent(vernon::ROTATE_MODE);
     //        break;
     //    }
     //    case Qt::Key_T: {
-    //        scene->switchCoordinateComponent(Vernon::MOVE_MODE);
+    //        scene->switchCoordinateComponent(vernon::MOVE_MODE);
     //        break;
     //    }
     //    case Qt::Key_F: {
-    //        scene->switchCoordinateComponent(Vernon::SCALE_MODE);
+    //        scene->switchCoordinateComponent(vernon::SCALE_MODE);
     //        break;
     //    }
     //    case Qt::Key_B: {
@@ -297,7 +297,7 @@ void MainEditorViewer::keyPressEvent(QKeyEvent *event) {
     //        break;
     //    }
     //    default:
-    //        Vernon::VERNON_LOG(Vernon::INFO) << "unknown key = 0x" << hex << key << endl;
+    //        vernon::VERNON_LOG(vernon::INFO) << "unknown key = 0x" << hex << key << endl;
     //    }
     repaint();
 }
@@ -379,21 +379,21 @@ void MainEditorViewer::wheelEvent(QWheelEvent *event) {
 }
 
 void MainEditorViewer::generate_sphere() {
-    proxy.createBasicObject(Vernon::Geometry::MeshSphere);
+    proxy.createBasicObject(vernon::geometry::MeshSphere);
     repaint();
 }
 
 void MainEditorViewer::generate_cube() {
-    proxy.createBasicObject(Vernon::Geometry::MeshCube);
+    proxy.createBasicObject(vernon::geometry::MeshCube);
     repaint();
 }
 
 void MainEditorViewer::generate_plane() {
-    proxy.createBasicObject(Vernon::Geometry::MeshPlane);
+    proxy.createBasicObject(vernon::geometry::MeshPlane);
     repaint();
 }
 
-void MainEditorViewer::active_stroke(Vernon::StrokeType type) {
+void MainEditorViewer::active_stroke(vernon::StrokeType type) {
     proxy.activeStroke(type);
     repaint();
 }

@@ -4,24 +4,24 @@
 
 #include "utils/utils.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 /// \brief simplex, simplex-0 is point, simplex-1 is linesegemnt, simplex-2 is triangle,...
 template <typename T, int DEGREE, int DIM> class Simplex {
 public:
-    Simplex() : _degree(DEGREE), _dim(DIM) { _data.setZero(); }
+    Simplex() : degree_(DEGREE), dim_(DIM) { data_.setZero(); }
     void resize(int degree, int dim) {
-        _degree = degree;
-        _data.resize(dim, degree + 1);
+        degree_ = degree;
+        data_.resize(dim, degree + 1);
     }
-    auto vertex(int i) { return _data.col(i); }
-    const auto vertex(int i) const { return _data.col(i); }
+    auto vertex(int i) { return data_.col(i); }
+    const auto vertex(int i) const { return data_.col(i); }
 
 protected:
-    int _degree;
-    int _dim;
-    Eigen::Matrix<T, DIM, DEGREE + 1> _data;
+    int degree_;
+    int dim_;
+    Eigen::Matrix<T, DIM, DEGREE + 1> data_;
 };
 
 template <typename T> using SimplexX = Simplex<T, Eigen::Dynamic, Eigen::Dynamic>;
@@ -35,16 +35,16 @@ template <typename T, int DIM> struct ClosestPoint {
 template <typename T, int DIM> class Ray {
 public:
     Ray(Eigen::Vector<T, DIM> position, const Eigen::Vector<T, DIM> &direction)
-        : _position(std::move(position)), _direction(direction.normalized()) {}
-    Eigen::Vector<T, DIM> getHitPos(T t) const { return _position + t * _direction; }
-    Eigen::Vector<T, DIM> &position() { return _position; }
-    const Eigen::Vector<T, DIM> &position() const { return _position; }
-    void setDirection(const Eigen::Vector<T, DIM> &direction) { _direction = direction.normalized(); }
-    const Eigen::Vector<T, DIM> &direction() const { return _direction; }
+        : position_(std::move(position)), direction_(direction.normalized()) {}
+    Eigen::Vector<T, DIM> getHitPos(T t) const { return position_ + t * direction_; }
+    Eigen::Vector<T, DIM> &position() { return position_; }
+    const Eigen::Vector<T, DIM> &position() const { return position_; }
+    void setDirection(const Eigen::Vector<T, DIM> &direction) { direction_ = direction.normalized(); }
+    const Eigen::Vector<T, DIM> &direction() const { return direction_; }
 
-protected:
-    Eigen::Vector<T, DIM> _position;
-    Eigen::Vector<T, DIM> _direction;
+private:
+    Eigen::Vector<T, DIM> position_;
+    Eigen::Vector<T, DIM> direction_;
 };
 
 template <typename T> using Ray2 = Ray<T, 2>;
@@ -80,31 +80,30 @@ struct ShapeRelationResult {
 template <typename T, int DIM> class Line {
 public:
     Line(const Eigen::Vector<T, DIM> &direction, Eigen::Vector<T, DIM> point)
-        : _direction(direction.normalized()), _point(std::move(point)) {}
+        : direction_(direction.normalized()), point_(std::move(point)) {}
     /// \brief get the closest point on line to point
     /// the point on line is a, and target point is b,
     /// ab = b - a
     /// t = direction.dot(ab)
     /// q = a + t * direction
     Eigen::Vector<T, DIM> closestPointOnLine(const Eigen::Vector<T, DIM> &point) const {
-        Eigen::Vector<T, DIM> ab = point - _point;
-        T dist = ab.dot(_direction);
-        return _point + dist * _direction;
+        Eigen::Vector<T, DIM> ab = point - point_;
+        T dist = ab.dot(direction_);
+        return point_ + dist * direction_;
     }
-    const Eigen::Vector<T, DIM> &direction() const { return _direction; }
-    Eigen::Vector<T, DIM> &direction() { return _direction; }
+    const Eigen::Vector<T, DIM> &direction() const { return direction_; }
 
 private:
-    Eigen::Vector<T, DIM> _direction;
-    Eigen::Vector<T, DIM> _point;
+    Eigen::Vector<T, DIM> direction_;
+    Eigen::Vector<T, DIM> point_;
 };
 
 /// \brief line segment with endpoint
 template <typename T, int DIM> class LineSegment : public Simplex<T, 1, DIM> {
 public:
     LineSegment(Eigen::Vector<T, DIM> a, Eigen::Vector<T, DIM> b) : Simplex<T, 1, DIM>() {
-        Simplex<T, 1, DIM>::_data.col(0) = std::move(a);
-        Simplex<T, 1, DIM>::_data.col(1) = std::move(b);
+        Simplex<T, 1, DIM>::data_.col(0) = std::move(a);
+        Simplex<T, 1, DIM>::data_.col(1) = std::move(b);
     }
     T length() const { return (Simplex<T, 1, DIM>::vertex(0) - Simplex<T, 1, DIM>::vertex(1)).norm(); }
     /// \brief get the closest point on segment to point
@@ -212,9 +211,9 @@ public:
         // make sure non-degenerate
         assert(std::abs(ab.dot(ac)) > 1e-6);
         if constexpr (DIM == 3) {
-            _normal = ab.cross(ac).normalized();
+            normal_ = ab.cross(ac).normalized();
         } else if constexpr (DIM > 3) {
-            // mat * _normal = 0
+            // mat * normal_ = 0
             Eigen::Matrix<T, 2, DIM> mat;
             mat.row(0) = ab.transpose();
             mat.row(1) = ac.transpose();
@@ -223,27 +222,27 @@ public:
             Eigen::JacobiSVD<Eigen::MatrixX<T>> svd(mat, Eigen::ComputeFullV);
 
             // Extract the null space basis vectors
-            _normal = svd.matrixV().rightCols(DIM - 2);
+            normal_ = svd.matrixV().rightCols(DIM - 2);
         }
 
         Simplex<T, 2, DIM>::_data.col(0) = std::move(a);
         Simplex<T, 2, DIM>::_data.col(1) = std::move(b);
         Simplex<T, 2, DIM>::_data.col(2) = std::move(c);
     }
-    const Eigen::Matrix<T, DIM, DIM - 2> &normal() const { return _normal; }
+    const Eigen::Matrix<T, DIM, DIM - 2> &normal() const { return normal_; }
 
-protected:
-    Eigen::Matrix<T, DIM, DIM - 2> _normal;
+private:
+    Eigen::Matrix<T, DIM, DIM - 2> normal_;
 };
 
 template <typename T, int DIM> class Tetrahedron : public Simplex<T, 3, DIM> {
 public:
     Tetrahedron(Eigen::Vector<T, DIM> a, Eigen::Vector<T, DIM> b, Eigen::Vector<T, DIM> c, Eigen::Vector<T, DIM> d)
         : Simplex<T, 3, DIM>() {
-        Simplex<T, 3, DIM>::_data.col(0) = std::move(a);
-        Simplex<T, 3, DIM>::_data.col(1) = std::move(b);
-        Simplex<T, 3, DIM>::_data.col(2) = std::move(c);
-        Simplex<T, 3, DIM>::_data.col(3) = std::move(d);
+        Simplex<T, 3, DIM>::data_.col(0) = std::move(a);
+        Simplex<T, 3, DIM>::data_.col(1) = std::move(b);
+        Simplex<T, 3, DIM>::data_.col(2) = std::move(c);
+        Simplex<T, 3, DIM>::data_.col(3) = std::move(d);
     }
 };
 
@@ -251,7 +250,7 @@ public:
 /// \param normal: normal should be normalized
 /// \return tagent and bitagent
 template <typename T> std::pair<Eigen::Vector3<T>, Eigen::Vector3<T>> getTBFromN(const Eigen::Vector3<T> &normal) {
-    T sign_z = Utils::sign(normal.z());
+    T sign_z = utils::sign(normal.z());
     if (std::abs(normal.z()) < 1e-8) {
         sign_z = 1.0;
     }
@@ -305,7 +304,7 @@ std::array<Eigen::Vector<T, DIM>, DIM - 1> getOrthogonalVectors(const Eigen::Vec
     return orthogonal_vectors;
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

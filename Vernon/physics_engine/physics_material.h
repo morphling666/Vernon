@@ -6,8 +6,8 @@
 #include <optional>
 #include <unordered_map>
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 
 // standard acceleration of gravity on earth
 inline constexpr double gravity_acc = 9.80665;
@@ -32,7 +32,7 @@ protected:
     PhysicsMaterialType _type;
 };
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon
 
 #endif

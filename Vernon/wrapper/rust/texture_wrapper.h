@@ -4,7 +4,7 @@
 
 #include "common.h"
 
-namespace Vernon {
+namespace vernon {
 
 class UIElement;
 
@@ -30,5 +30,5 @@ private:
 
 std::unique_ptr<TextureWrapper> new_texture();
 
-} // namespace Vernon
+} // namespace vernon
 #endif

@@ -5,8 +5,8 @@
 
 #include <Eigen/Eigen>
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 struct NormalDistributionFunction {
     virtual double compute(Eigen::Vector3f &n, Eigen::Vector3f &h, double rough) = 0;
@@ -38,7 +38,7 @@ protected:
 
 class DisneyBRDF {};
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

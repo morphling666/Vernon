@@ -3,8 +3,8 @@
 #include "scene/object.h"
 #include "utils/utils.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 
 template <typename T> RigidBodyBase<T>::RigidBodyBase(Object *object) : _object(object) {
     _inertia.setIdentity();
@@ -50,7 +50,7 @@ template <typename T> SpatialMatrix<T> RigidBodyBase<T>::calcInertiaTerm(const E
 template <typename T> void RigidBodyBase<T>::addForce(const Eigen::Vector3<T> &f, const Eigen::Vector3<T> &position) {
     Eigen::Vector3<T> r = position - _object->center().cast<T>();
     // toque = r x f
-    Eigen::Vector3<T> torque = Utils::euclideanCross<T>(r) * f;
+    Eigen::Vector3<T> torque = utils::euclideanCross<T>(r) * f;
     generalized_force.template segment<3>(0) += torque;
     generalized_force.template segment<3>(3) += f;
 }
@@ -79,7 +79,7 @@ template <typename T> void RigidBodyBase<T>::updateCurrentStateImpl() {
     inertia_term.block(0, 0, 3, 3) = R * _inertia.block(0, 0, 3, 3) * R.transpose();
     // C = [w x I w, 0] - [0, gravity]
     // C = [w x I w, -gravity]
-    C_term.segment(0, 3) = Utils::euclideanCross<T>(v.segment(0, 3)) * inertia_term.block(0, 0, 3, 3) * v.segment(0, 3);
+    C_term.segment(0, 3) = utils::euclideanCross<T>(v.segment(0, 3)) * inertia_term.block(0, 0, 3, 3) * v.segment(0, 3);
     C_term.segment(3, 3) = -gravity * mass();
 }
 
@@ -121,7 +121,7 @@ void RigidBody::reset() {
     _object->geometries().visit([](auto &&geo) { geo->frame() = geo->restFrame(); });
     _object->colliders().visit([](auto &&cld) { cld->frame() = cld->restFrame(); });
     // recompute relative frame
-    _object->updateSelfAndSubTreeFrame(Utils::FrameUpdateRule::KeepWorldFrame);
+    _object->updateSelfAndSubTreeFrame(utils::FrameUpdateRule::KeepWorldFrame);
 }
 
 std::pair<MotionVectord, Eigen::Vector<double, 7>> RigidBody::integration(const MotionVectord &delta_v,
@@ -168,7 +168,7 @@ void RigidBody::updateConfiguration(const MotionVectord &v, const Eigen::Vector<
     transform.block(0, 0, 3, 3) = orient.toRotationMatrix().cast<float>();
     transform.block(0, 3, 3, 1) = q.segment<3>(4).cast<float>();
     // only transform frame and subtree
-    _object->homogeneousTransform(transform, Utils::Transform3f::FrameUpdate | Utils::Transform3f::SubTreeUpdate);
+    _object->homogeneousTransform(transform, utils::Transform3f::FrameUpdate | utils::Transform3f::SubTreeUpdate);
 }
 
 void RigidBody::inferInertiaFromGeometry() {
@@ -176,7 +176,7 @@ void RigidBody::inferInertiaFromGeometry() {
     Eigen::Matrix3f inertia(Eigen::Matrix3f::Zero());
     double mass = _inertia(3, 3);
     _object->geometries().visit([this, &inertia, mass](auto &&geo) {
-        if (auto mesh = dynamic_cast<Geometry::SurfaceMesh *>(geo)) {
+        if (auto mesh = dynamic_cast<geometry::SurfaceMesh *>(geo)) {
             float mass_per_point = mass / mesh->vertexNum();
             Eigen::Vector3f center = mesh->center();
             for (auto &v : mesh->topology().vertices()) {
@@ -188,8 +188,8 @@ void RigidBody::inferInertiaFromGeometry() {
     _inertia.block(0, 0, 3, 3) = inertia.cast<double>();
 }
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon
 
-template class Vernon::PhysicsEngine::RigidBodyBase<double>;
-template class Vernon::PhysicsEngine::RigidBodyBase<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
+template class vernon::physics::RigidBodyBase<double>;
+template class vernon::physics::RigidBodyBase<Eigen::AutoDiffScalar<Eigen::VectorXd>>;

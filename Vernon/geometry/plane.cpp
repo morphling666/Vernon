@@ -1,8 +1,8 @@
 #include "plane.h"
 #include "render/material/material.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 Plane::Plane() : M_level(2), N_level(2), M(1.0), N(1.0) {
     height_map.resize(M_level + 1, std::vector<float>(N_level + 1, 0.0f));
@@ -16,7 +16,7 @@ Plane::Plane(const std::string &filename, int m_level, int n_level) : M_level(m_
     N = aspect;
     height_map.resize(M_level + 1, std::vector<float>(N_level + 1, 0.0f));
     constructPlane();
-    std::shared_ptr<Render::BlinnPhongMaterial> material = std::make_shared<Render::BlinnPhongMaterial>();
+    std::shared_ptr<render::BlinnPhongMaterial> material = std::make_shared<render::BlinnPhongMaterial>();
     material->setDiffuseMap(filename);
     applyMaterial(material);
 }
@@ -72,5 +72,5 @@ void Plane::resize(float m, float n) {
     N = n;
     constructPlane();
 }
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

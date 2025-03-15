@@ -6,11 +6,11 @@
 
 #include <unsupported/Eigen/AutoDiff>
 
-namespace Vernon {
+namespace vernon {
 
 class Object;
 
-namespace PhysicsEngine {
+namespace physics {
 
 template <typename T> class RigidBodyBase {
 public:
@@ -75,10 +75,10 @@ public:
     void inferInertiaFromGeometry();
 };
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon
 
-extern template class Vernon::PhysicsEngine::RigidBodyBase<double>;
-extern template class Vernon::PhysicsEngine::RigidBodyBase<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
+extern template class vernon::physics::RigidBodyBase<double>;
+extern template class vernon::physics::RigidBodyBase<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
 
 #endif

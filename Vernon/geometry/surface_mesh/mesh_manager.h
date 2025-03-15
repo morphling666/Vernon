@@ -7,8 +7,42 @@
 #include <unordered_map>
 #include <vector>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon::geometry {
+struct VertexAttrTag {
+    /// \brief attr lower 16 bit is attribute id, upper 16 bit is element num, for example, position/normal has 3
+    /// element(3d vector)
+    enum Kind : uint32_t {
+        Position = 3 << 16 | 0,
+        Normal = 3 << 16 | 1,
+        /*1d uv*/ UV1 = 1 << 16 | 2,
+        /*2d uv*/ UV2 = 2 << 16 | 3,
+        /*3d uv*/ UV3 = 3 << 16 | 4,
+        Curvate = 1 << 16 | 5
+    };
+    bool operator==(const VertexAttrTag &tag) const { return (kind == tag.kind) && (slot_id == tag.slot_id); }
+    int elemNum() const { return kind >> 16; }
+    int attrId() const { return kind & 0x0000ffff; }
+
+    Kind kind{Position};
+    // allow one kind attr have multiple slots, uvs may need
+    int slot_id{0};
+};
+
+} // namespace vernon::geometry
+
+namespace std {
+template <> struct hash<vernon::geometry::VertexAttrTag> {
+    std::size_t operator()(const vernon::geometry::VertexAttrTag &tag) const noexcept {
+        size_t seed = 0;
+        vernon::hashCombine(seed, std::hash<int>()(tag.kind));
+        vernon::hashCombine(seed, std::hash<int>()(tag.slot_id));
+        return seed;
+    }
+};
+} // namespace std
+
+namespace vernon {
+namespace geometry {
 
 using MeshId = int;
 
@@ -34,37 +68,10 @@ struct IndexFace {
     Eigen::Vector3f normal;
 };
 
-struct VertexAttrTag {
-    /// \brief attr lower 16 bit is attribute id, upper 16 bit is element num, for example, position/normal has 3
-    /// element(3d vector)
-    enum Kind : uint32_t {
-        Position = 3 << 16 | 0,
-        Normal = 3 << 16 | 1,
-        /*1d uv*/ UV1 = 1 << 16 | 2,
-        /*2d uv*/ UV2 = 2 << 16 | 3,
-        /*3d uv*/ UV3 = 3 << 16 | 4,
-        Curvate = 1 << 16 | 5
-    };
-    bool operator==(const VertexAttrTag &tag) const { return (kind == tag.kind) && (slot_id == tag.slot_id); }
-    int elemNum() const { return kind >> 16; }
-    int attrId() const { return kind & 0x0000ffff; }
-    struct Hash {
-        size_t operator()(const VertexAttrTag &tag) const {
-            size_t seed = 0;
-            hashCombine(seed, std::hash<int>()(tag.kind));
-            hashCombine(seed, std::hash<int>()(tag.slot_id));
-            return seed;
-        }
-    };
-    Kind kind{Position};
-    // allow one kind attr have multiple slots, uvs may need
-    int slot_id{0};
-};
-
 class VertexAttr {
 public:
-    using Iterator = std::unordered_map<VertexAttrTag, Eigen::VectorXf, VertexAttrTag::Hash>::iterator;
-    using ConstIterator = std::unordered_map<VertexAttrTag, Eigen::VectorXf, VertexAttrTag::Hash>::const_iterator;
+    using Iterator = std::unordered_map<VertexAttrTag, Eigen::VectorXf>::iterator;
+    using ConstIterator = std::unordered_map<VertexAttrTag, Eigen::VectorXf>::const_iterator;
     void setAttr(const VertexAttrTag &tag, Eigen::VectorXf data);
     void removeAttr(const VertexAttrTag &tag);
 
@@ -80,7 +87,7 @@ public:
     ConstIterator cend() const;
 
 private:
-    std::unordered_map<VertexAttrTag, Eigen::VectorXf, VertexAttrTag::Hash> _attrs;
+    std::unordered_map<VertexAttrTag, Eigen::VectorXf> attrs_;
 };
 
 class VertexAttrBuffer {
@@ -92,14 +99,16 @@ public:
     Eigen::Map<const Eigen::VectorXf> at(size_t index) const;
     /// \brief erase data and swap with tail element
     void erase(size_t index);
+    void swap(size_t a, size_t b);
+    void pop_back(size_t num = 1);
     const std::vector<float> &attr() const;
     int elemNum() const;
     size_t size() const;
     void clear();
 
 private:
-    std::vector<float> _attr;
-    int _elem_num;
+    std::vector<float> attr_;
+    int elem_num_;
 };
 
 /// \brief surface mesh face buffer only
@@ -122,9 +131,7 @@ public:
                               BufferId bid = -1);
     std::unordered_set<FaceId> adjacentFaceIndice(VertexId vid, BufferId bid = -1) const;
     const std::vector<int> &indexBuffer() const { return index_buffer; }
-    const std::unordered_map<VertexAttrTag, VertexAttrBuffer, VertexAttrTag::Hash> &attributeBuffer() const {
-        return triangle_attr_buffer;
-    }
+    const std::unordered_map<VertexAttrTag, VertexAttrBuffer> &attributeBuffer() const { return triangle_attr_buffer; }
     bool hasAttr(const VertexAttrTag &tag) const;
     size_t size() const;
     void clear(BufferId id);
@@ -140,7 +147,7 @@ private:
         VertexId vid;
     };
     // 1~n: store triangle attr
-    std::unordered_map<VertexAttrTag, VertexAttrBuffer, VertexAttrTag::Hash> triangle_attr_buffer;
+    std::unordered_map<VertexAttrTag, VertexAttrBuffer> triangle_attr_buffer;
     std::unordered_map<
         BufferId, std::unordered_map<VertexId, std::unordered_map<FaceId, std::unordered_map<TriangleKey, size_t>>>>
         attr_offset;
@@ -272,12 +279,12 @@ public:
     void clear();
 
 private:
-    SurfaceMesh *_mesh{nullptr};
-    std::unordered_set<SurfaceMeshManagerTrait *> _managers;
-    SurfaceMeshManager default_manager;
+    SurfaceMesh *mesh_{nullptr};
+    std::unordered_set<SurfaceMeshManagerTrait *> managers_;
+    SurfaceMeshManager default_manager_;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

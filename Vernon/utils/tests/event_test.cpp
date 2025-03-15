@@ -1,12 +1,12 @@
 #include "utils/event.h"
 #include <gtest/gtest.h>
-using namespace Vernon;
+using namespace vernon;
 
 struct Event1 {
     int val;
 };
 
-class Object1 : public Utils::EventBundle {
+class Object1 : public utils::EventBundle {
 public:
     Object1(int v = 0) : v1(v) {}
     Object1(const Object1 &obj) : v1(obj.v1) {}
@@ -29,7 +29,7 @@ struct Event2 {
     float val;
 };
 
-class Object2 : public Utils::EventBundle {
+class Object2 : public utils::EventBundle {
 public:
     Object2(float v = 0.f) : v2(v) {}
     Object2(const Object2 &obj) : v2(obj.v2) {}
@@ -92,7 +92,7 @@ TEST(EventTest, Communication) {
     obj2.emit(Event2{2.5});
     EXPECT_FLOAT_EQ(obj2.value(), 2.5);
 
-    Utils::EventBundle::connect<Event1>(&obj1, &obj2, [&](const Event1 &event) { obj2.value() += event.val; });
+    utils::EventBundle::connect<Event1>(&obj1, &obj2, [&](const Event1 &event) { obj2.value() += event.val; });
     obj1.emit(Event1{3});
     EXPECT_EQ(obj1.value(), 4);
     EXPECT_FLOAT_EQ(obj2.value(), 5.5);
@@ -112,8 +112,8 @@ TEST(EventTest, Communication) {
     DeriveObject1 dv2 = std::move(dv1);
     std::cout << "dv2= " << dv2.ptrVal() << std::endl;
 
-    TypeSwitch<Utils::EventBundle>(&obj1_copy)
+    TypeSwitch<utils::EventBundle>(&obj1_copy)
         .Case<Object1>([](Object1 *obj) { std::cout << "obj1" << std::endl; })
         .Case<Object2>([](Object2 *obj) { std::cout << "obj2" << std::endl; })
-        .Default([](Utils::EventBundle *event) { std::cout << "default" << std::endl; });
+        .Default([](utils::EventBundle *event) { std::cout << "default" << std::endl; });
 }

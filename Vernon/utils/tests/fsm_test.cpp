@@ -2,7 +2,7 @@
 #include <gtest/gtest.h>
 #include <iostream>
 #include <string>
-using namespace Vernon;
+using namespace vernon;
 
 enum TestState { State0, State1, State2 };
 

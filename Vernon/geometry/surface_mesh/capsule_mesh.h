@@ -4,8 +4,8 @@
 #include "geometry/common/capsule.hpp"
 #include "surface_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 class CapsuleMesh : public SurfaceMesh {
 public:
@@ -19,7 +19,7 @@ private:
     int longitude_level;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

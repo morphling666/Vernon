@@ -91,11 +91,11 @@ bool Server::gameStart() {
     //     if (in_game) {
     //         default_render();
     //         // render scene
-    //         Vernon::Camera *default_camera = scene->getCamera("Default Viewer");
+    //         vernon::Camera *default_camera = scene->getCamera("Default Viewer");
 
     //         int width = window->getViewPort().frame_size.x();
     //         int height = window->getViewPort().frame_size.y();
-    //         dynamic_cast<Vernon::PerspectiveCamera *>(default_camera)->setPerspective(45.0f, width, height, z_near,
+    //         dynamic_cast<vernon::PerspectiveCamera *>(default_camera)->setPerspective(45.0f, width, height, z_near,
     //         z_far); scene->render();
     //     }
     // };

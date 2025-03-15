@@ -1,6 +1,6 @@
 #include "utils/rec_base.hpp"
 #include <gtest/gtest.h>
-using namespace Vernon;
+using namespace vernon;
 
 class A {
 public:
@@ -29,8 +29,8 @@ protected:
 class B {
 public:
     B(int val) : a(val) {}
-    Result<const A &, std::string> value() const { return Vernon::Ok<const A &>(a); }
-    Result<A &, std::string> value() { return Vernon::Ok<A &>(a); }
+    Result<const A &, std::string> value() const { return vernon::Ok<const A &>(a); }
+    Result<A &, std::string> value() { return vernon::Ok<A &>(a); }
     void print() const { std::cout << "a=" << a.value() << std::endl; }
 
 protected:
@@ -38,7 +38,7 @@ protected:
 };
 
 TEST(RecBaseTest, TypeContainer) {
-    Utils::TypeContainer<A, B, int> container;
+    utils::TypeContainer<A, B, int> container;
     auto id1 = container.insert<A>(2);
     auto id3 = container.insert<B>(4);
     auto id2 = container.insert<int>(1);
@@ -67,7 +67,7 @@ TEST(RecBaseTest, TypeContainer) {
 }
 
 TEST(RecBaseTest, TypeSet) {
-    Utils::TypeSet<A, int, float> set;
+    utils::TypeSet<A, int, float> set;
     set.emplace<A>(1);
     set.emplace<float>(3.0);
     std::cout << "get A: " << set.get<A>()->value() << std::endl;

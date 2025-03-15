@@ -5,9 +5,9 @@
 #include <string>
 #include <unordered_map>
 
-namespace Vernon {
+namespace vernon {
 
-namespace Render {
+namespace render {
 
 class BlinnPhongMaterial;
 
@@ -22,9 +22,9 @@ private:
     std::string mtl_filename;
 };
 
-} // namespace Render
+} // namespace render
 
-namespace Geometry {
+namespace geometry {
 
 class PolygonMesh;
 
@@ -38,7 +38,7 @@ private:
     std::string filename;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

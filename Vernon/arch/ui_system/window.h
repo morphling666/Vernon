@@ -8,7 +8,7 @@
 struct GLFWwindow;
 struct ImGuiDockNode;
 
-namespace Vernon {
+namespace vernon {
 
 class OpenGLContext;
 
@@ -97,6 +97,6 @@ protected:
     float _value;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

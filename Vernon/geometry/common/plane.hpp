@@ -3,8 +3,8 @@
 
 #include "bound.hpp"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 /// \brief all points X on the plane satify n.dot(X) = d
 template <typename T, int DIM> struct HyperPlane {
     /// \brief assume the closest point is q, we must have q = p - t * n with a t, insert q into the plane
@@ -67,7 +67,7 @@ template <typename T> using PlaneSurface3 = PlaneSurface<T, 3>;
 using PlaneSurface3f = PlaneSurface3<float>;
 using PlaneSurface3d = PlaneSurface3<double>;
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

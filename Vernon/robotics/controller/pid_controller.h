@@ -3,8 +3,7 @@
 
 #include <Eigen/Eigen>
 
-namespace Vernon {
-namespace Controller {
+namespace vernon {
 
 class PidController {
 public:
@@ -37,7 +36,6 @@ private:
     Eigen::VectorXd *beta;
 };
 
-} // namespace Controller
-} // namespace Vernon
+} // namespace vernon
 
 #endif

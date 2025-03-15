@@ -1,6 +1,6 @@
 #include "material_node.h"
 
-namespace Vernon {
+namespace vernon {
 
 CLASS_REGISTER(BlinnPhongMaterialNode)
 CLASS_REGISTER(PBRMaterialNode)
@@ -34,7 +34,7 @@ std::string &MaterialNode::codeGenerate() {
                 uniform_param_list[input.first] = std::string("uniform float " + prefix + input.first);
             } else if (node_inputs[input.first].type() == typeid(int)) {
                 uniform_param_list[input.first] = std::string("uniform int " + prefix + input.first);
-            } else if (node_inputs[input.first].type() == typeid(Render::Sampler2D)) {
+            } else if (node_inputs[input.first].type() == typeid(render::Sampler2D)) {
                 uniform_param_list[input.first] = std::string("uniform sampler2D " + prefix + input.first);
             } else if (node_inputs[input.first].type() == typeid(Eigen::Vector2f)) {
                 uniform_param_list[input.first] = std::string("uniform vec2 " + prefix + input.first);
@@ -281,4 +281,4 @@ std::string &PBRMaterialNode::codeGenerate() {
     return function_code;
 }
 
-} // namespace Vernon
+} // namespace vernon

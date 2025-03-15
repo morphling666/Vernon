@@ -2,7 +2,7 @@
 #include <gtest/gtest.h>
 #include <iostream>
 
-using namespace Vernon::Geometry;
+using namespace vernon::geometry;
 
 class DummyObject {
 public:
@@ -16,7 +16,7 @@ private:
 
 TEST(SpatialHashingTest, BroadPhaseDetection) {
     std::vector<DummyObject> objects;
-    Vernon::SpatialHashing3f<DummyObject> hashing;
+    vernon::SpatialHashing3f<DummyObject> hashing;
     hashing.buildSptialHashing(objects.begin(), objects.end(), [](auto &obj) { return &obj; });
     hashing.broadPhaseCollisionDetection();
 }

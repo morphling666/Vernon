@@ -3,7 +3,7 @@
 #include <gtest/gtest.h>
 #include <iostream>
 
-using namespace Vernon::Geometry;
+using namespace vernon::geometry;
 
 void boxColliderCollisionCases() {
     // collision cases

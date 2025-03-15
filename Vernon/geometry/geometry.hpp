@@ -14,8 +14,8 @@
 #include "surface_mesh/sphere_mesh.h"
 #include "surface_mesh/surface_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 // TODO: CylinderCollider, ConvexhullCollider need to be added
 template <typename T>
@@ -33,7 +33,7 @@ using Colliders2d = Colliders2<double>;
 using Geometries = GeometryGroup<Curve, PolygonMesh, Cube, Plane, SurfaceMesh, PlaneMesh, BoxMesh, SphereMesh,
                                  CylinderMesh, CapsuleMesh>;
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif
