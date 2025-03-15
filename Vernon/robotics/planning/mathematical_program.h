@@ -24,13 +24,9 @@ template <int...> struct NewVariableNames {};
  * name is std::array<std::string, Size>. Otherwise the type is
  * std::vector<std::string>.
  */
-template <int Size> struct NewVariableNames<Size> {
-    typedef std::array<std::string, Size> type;
-};
+template <int Size> struct NewVariableNames<Size> { typedef std::array<std::string, Size> type; };
 
-template <> struct NewVariableNames<Eigen::Dynamic> {
-    typedef std::vector<std::string> type;
-};
+template <> struct NewVariableNames<Eigen::Dynamic> { typedef std::vector<std::string> type; };
 
 template <int Rows, int Cols>
 struct NewVariableNames<Rows, Cols> : public NewVariableNames<Eigen::Matrix<double, Rows, Cols>::SizeAtCompileTime> {};
