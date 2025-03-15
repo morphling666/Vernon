@@ -3,8 +3,8 @@
 using namespace std;
 using namespace Eigen;
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 MatrixXf pinv(MatrixXf &A) {
     /*
@@ -138,5 +138,5 @@ std::vector<int> canonPermutation(std::vector<int> v) {
     return min_v;
 }
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon

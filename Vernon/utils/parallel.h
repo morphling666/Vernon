@@ -5,7 +5,7 @@
 #include <mutex>
 #include <thread>
 
-namespace Vernon {
+namespace vernon {
 
 namespace Parallel {
 
@@ -32,6 +32,6 @@ void parallelFor(int begin, int end, std::function<void(int)> &&iter_func);
 
 } // namespace Parallel
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

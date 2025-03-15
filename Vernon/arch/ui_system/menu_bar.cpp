@@ -2,7 +2,7 @@
 #include "device_input.h"
 #include "imgui.h"
 
-namespace Vernon {
+namespace vernon {
 
 MenuItem::MenuItem(const std::string &name, const std::string &short_cut, bool selected, bool enable)
     : UIElement(), _name(name), short_cut(short_cut), _selected(selected), _enable(enable) {}
@@ -48,4 +48,4 @@ void MenuBar::begin() {
     }
 }
 
-} // namespace Vernon
+} // namespace vernon

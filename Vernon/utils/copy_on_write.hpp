@@ -8,8 +8,8 @@
 #include <optional>
 #include <variant>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 namespace {
 
@@ -229,7 +229,7 @@ private:
     }
 };
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 
 #endif

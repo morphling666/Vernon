@@ -1,7 +1,7 @@
 #include "component.h"
 
-namespace Vernon {
-namespace ECS {
+namespace vernon {
+namespace ecs {
 
 // uint32_t current_comp_id = 0;
 // std::unordered_map<std::type_index, uint32_t> component_type_id;
@@ -15,5 +15,5 @@ ArhceTypeID allocateArcheID(const std::unordered_set<ComponentID> &comp_set) {
     return arche_type_to_id[comp_set];
 }
 
-} // namespace ECS
-} // namespace Vernon
+} // namespace ecs
+} // namespace vernon

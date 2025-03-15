@@ -2,7 +2,7 @@
 #include "arch/ecs/entity_manager.h"
 #include <chrono>
 #include <iostream>
-namespace Vernon {
+namespace vernon {
 
 py::module_ &PythonEnv::pyModule(const std::string &name) {
     // if module not exist, import module first
@@ -71,8 +71,8 @@ void World::makeCurrentWorld(const std::string &name) {
 
 World *World::currentWorld() { return world_map[current_world_name].get(); }
 
-World::World(const std::string &name) : _name(name) { _manager = std::make_unique<ECS::EntityManager>(); }
+World::World(const std::string &name) : _name(name) { _manager = std::make_unique<ecs::EntityManager>(); }
 
-ECS::EntityManager *World::manager() { return _manager.get(); }
+ecs::EntityManager *World::manager() { return _manager.get(); }
 
-} // namespace Vernon
+} // namespace vernon

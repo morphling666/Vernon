@@ -1,12 +1,12 @@
 #include "assets.h"
 
-namespace Vernon {
+namespace vernon {
 
 void AssetsManager::init() {
     // init shaderlib first
-    shader_lib = std::make_unique<Render::ShaderLibrary>();
+    shader_lib = std::make_unique<render::ShaderLibrary>();
     // material lib depends on shader lib
-    material_lib = std::make_unique<Render::MaterialLibrary>();
+    material_lib = std::make_unique<render::MaterialLibrary>();
 }
 
 void AssetsManager::destroy() {
@@ -16,4 +16,4 @@ void AssetsManager::destroy() {
 
 AssetsManager::AssetsManager() {}
 
-} // namespace Vernon
+} // namespace vernon

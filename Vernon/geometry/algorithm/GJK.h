@@ -5,8 +5,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 struct ConvexPoints {
     int supportVertexIndex(const Eigen::Vector3d &v) {
@@ -169,6 +169,6 @@ private:
     ConvexPoints shape_b;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 #endif

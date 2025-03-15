@@ -1,9 +1,9 @@
 #include "quad_tree.h"
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 QuadTree::QuadTree() {}
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon

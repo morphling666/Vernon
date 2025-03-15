@@ -1,15 +1,15 @@
 #ifndef QUAD_TREE_H
 #define QUAD_TREE_H
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 class QuadTree {
 public:
     QuadTree();
 };
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 
 #endif // QUAD_TREE_H

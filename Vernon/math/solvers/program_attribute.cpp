@@ -8,7 +8,7 @@
 #include <sstream>
 #include <vector>
 
-namespace Vernon {
+namespace vernon {
 
 bool AreRequiredAttributesSupported(const ProgramAttributes &required, const ProgramAttributes &supported,
                                     std::string *unsupported_message) {
@@ -166,4 +166,4 @@ std::ostream &operator<<(std::ostream &os, const ProgramType &program_type) {
     os << to_string(program_type);
     return os;
 }
-} // namespace Vernon
+} // namespace vernon

@@ -1,8 +1,8 @@
 #include "physics_engine/rigid_body.h"
 #include "scene/object.h"
 #include <gtest/gtest.h>
-using namespace Vernon;
-using namespace Vernon::PhysicsEngine;
+using namespace vernon;
+using namespace vernon::physics;
 
 TEST(RigidBodyTest, FixedBase) {
     auto ball = std::make_unique<Object>("ball");

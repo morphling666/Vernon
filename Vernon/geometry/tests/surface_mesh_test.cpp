@@ -1,9 +1,9 @@
 #include "geometry/surface_mesh/surface_mesh.h"
 #include "tests/common.h"
 
-using namespace Vernon::Geometry;
+using namespace vernon::geometry;
 
-class SurfaceMeshTest : public Vernon::AppTestEnvironment {};
+class SurfaceMeshTest : public vernon::AppTestEnvironment {};
 
 void meshCheck(const SurfaceMesh &mesh, const std::vector<Eigen::Vector3f> &vertices) {
     EXPECT_EQ(mesh.vertexNum(), 8);

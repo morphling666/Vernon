@@ -1,6 +1,6 @@
 #include "serialization.h"
 
-namespace Vernon {
+namespace vernon {
 
 BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(char)
 BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(unsigned char)
@@ -31,4 +31,4 @@ template <> void deserialize(BinaryDeserializer &s, std::string &obj) {
     s.str() = s.str().substr(size);
 }
 
-} // namespace Vernon
+} // namespace vernon

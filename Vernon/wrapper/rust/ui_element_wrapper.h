@@ -5,7 +5,7 @@
 #include "rust/cxx.h"
 #include <memory>
 
-namespace Vernon {
+namespace vernon {
 
 struct SharedMouseEvent;
 struct SharedKeyBoardEvent;
@@ -37,6 +37,6 @@ private:
 
 std::unique_ptr<UIElementWrapper> new_element();
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

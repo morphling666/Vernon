@@ -1,10 +1,10 @@
 #include "marching_cubes.h"
-//#include <iostream>
+// #include <iostream>
 using namespace std;
 using namespace Eigen;
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 MarchingCubes::MarchingCubes() {
     edgeMap[1] = {0, 1};
@@ -19,7 +19,7 @@ MarchingCubes::MarchingCubes() {
     edgeMap[10] = {1, 5};
     edgeMap[11] = {3, 7};
     edgeMap[12] = {2, 6};
-    octree = make_unique<Utils::Octree>(0);
+    octree = make_unique<utils::Octree>(0);
 }
 
 MarchingCubes::MarchingCubes(const AxisAlignedBound3f &box, int level) {
@@ -35,7 +35,7 @@ MarchingCubes::MarchingCubes(const AxisAlignedBound3f &box, int level) {
     edgeMap[10] = {1, 5};
     edgeMap[11] = {3, 7};
     edgeMap[12] = {2, 6};
-    octree = make_unique<Utils::Octree>(box, level);
+    octree = make_unique<utils::Octree>(box, level);
 }
 
 MarchingCubes::MarchingCubes(int level) {
@@ -51,8 +51,8 @@ MarchingCubes::MarchingCubes(int level) {
     edgeMap[10] = {1, 5};
     edgeMap[11] = {3, 7};
     edgeMap[12] = {2, 6};
-    octree = make_unique<Utils::Octree>(level);
+    octree = make_unique<utils::Octree>(level);
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

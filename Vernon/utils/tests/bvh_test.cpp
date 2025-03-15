@@ -2,7 +2,7 @@
 #include "utils/bvh.h"
 #include <gtest/gtest.h>
 #include <random>
-using namespace Vernon;
+using namespace vernon;
 
 // struct VertexTest {
 //     VertexTest(const Eigen::Vector3f &pos) : position(pos) {
@@ -33,18 +33,18 @@ struct VertexTest {
     Eigen::Vector3f centroid;
 };
 
-using VertexTestArche = ECS::ArcheType<VertexTest, Geometry::AxisAlignedBound3f, Geometry::RayIntersectFunction>;
+using VertexTestArche = ecs::ArcheType<VertexTest, geometry::AxisAlignedBound3f, geometry::RayIntersectFunction>;
 class TestSytem {
 public:
-    TestSytem(ECS::EntityManager *manager) : _manager(manager) {}
-    void initEntity(ECS::Entity vertex, const Eigen::Vector3f &pos) {
+    TestSytem(ecs::EntityManager *manager) : _manager(manager) {}
+    void initEntity(ecs::Entity vertex, const Eigen::Vector3f &pos) {
         _manager->getComponent<VertexTest>(vertex).position = pos;
         _manager->getComponent<VertexTest>(vertex).centroid = pos;
         Eigen::Vector3f min_v = pos - Eigen::Vector3f(0.1, 0.1, 0.1);
         Eigen::Vector3f max_v = pos + Eigen::Vector3f(0.1, 0.1, 0.1);
-        _manager->getComponent<Geometry::AxisAlignedBound3f>(vertex).buildBound(min_v, max_v);
-        _manager->getComponent<Geometry::RayIntersectFunction>(vertex) =
-            [this, vertex](const Geometry::Ray3f &ray, Geometry::RayIntersectionf &inter) {
+        _manager->getComponent<geometry::AxisAlignedBound3f>(vertex).buildBound(min_v, max_v);
+        _manager->getComponent<geometry::RayIntersectFunction>(vertex) =
+            [this, vertex](const geometry::Ray3f &ray, geometry::RayIntersectionf &inter) {
                 // std::cout <<"inter vertex="<<vertex<<std::endl;
                 Eigen::Vector3f &position = _manager->getComponent<VertexTest>(vertex).position;
                 Eigen::Vector3f restrict_dir = position - ray.position();
@@ -59,7 +59,7 @@ public:
     }
 
 protected:
-    ECS::EntityManager *_manager;
+    ecs::EntityManager *_manager;
 };
 
 class BVHTest : public testing::Test {
@@ -71,7 +71,7 @@ protected:
 
     // Class members declared here can be used by all tests in the test suite
     // for Foo.
-    ECS::EntityManager manager;
+    ecs::EntityManager manager;
 };
 
 TEST_F(BVHTest, BVHEcs) {
@@ -80,7 +80,7 @@ TEST_F(BVHTest, BVHEcs) {
     std::random_device r;
     std::default_random_engine e{r()};
     std::uniform_real_distribution<float> u(-100.0f, 100.0f);
-    std::vector<ECS::Entity> primitives = manager.createEntity<VertexTestArche>(test_num + 1);
+    std::vector<ecs::Entity> primitives = manager.createEntity<VertexTestArche>(test_num + 1);
     std::cout << "start vertex init" << std::endl;
     for (int i = 0; i < test_num; ++i) {
         Eigen::Vector3f test_p;
@@ -91,20 +91,20 @@ TEST_F(BVHTest, BVHEcs) {
     }
     system.initEntity(primitives[test_num], Eigen::Vector3f(3, 3, 3));
     std::cout << "generate vertex end" << std::endl;
-    Utils::BVHTree bvh(
+    utils::BVHTree bvh(
         primitives.begin(), primitives.end(),
         [this](auto it) {
-            Utils::BVHPrimitive prim;
+            utils::BVHPrimitive prim;
             prim.centroid = manager.getComponent<VertexTest>(*it).centroid;
-            prim.aabb = manager.getComponent<Geometry::AxisAlignedBound3f>(*it);
-            prim.ray_intersection = manager.getComponent<Geometry::RayIntersectFunction>(*it);
+            prim.aabb = manager.getComponent<geometry::AxisAlignedBound3f>(*it);
+            prim.ray_intersection = manager.getComponent<geometry::RayIntersectFunction>(*it);
             return prim;
         },
-        Utils::BVHTree::HLBVH);
+        utils::BVHTree::HLBVH);
     // BVHTree bvh(primitives.begin(), primitives.end());
     std::cout << "build bvh end" << std::endl;
-    Geometry::RayIntersectionf intersect;
-    bvh.rayIntersect(Geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
+    geometry::RayIntersectionf intersect;
+    bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
     std::cout << "inter=" << intersect.is_hit << ",t=" << intersect.t << std::endl;
     EXPECT_EQ(intersect.is_hit, true);
 }
@@ -126,20 +126,20 @@ TEST_F(BVHTest, BVHEcs) {
 //     VertexTest *vertex = new VertexTest(Eigen::Vector3f(3, 3, 3));
 //     primitives.emplace_back(vertex);
 //     std::cout << "generate vertex end" << std::endl;
-//     Utils::BVHTree bvh(
+//     utils::BVHTree bvh(
 //         primitives.begin(), primitives.end(),
 //         [this](auto it) {
-//             Utils::BVHPrimitive prim;
+//             utils::BVHPrimitive prim;
 //             prim.centroid = it.centroid;
-//             prim.aabb = &(manager.getComponent<Geometry::BoundBox3f>(*it));
-//             prim.ray_intersection = manager.getComponent<Geometry::RayIntersectFunction>(*it);
+//             prim.aabb = &(manager.getComponent<geometry::BoundBox3f>(*it));
+//             prim.ray_intersection = manager.getComponent<geometry::RayIntersectFunction>(*it);
 //             return prim;
 //         },
-//         Utils::BVHTree::HLBVH);
+//         utils::BVHTree::HLBVH);
 //     // BVHTree bvh(primitives.begin(), primitives.end());
 //     std::cout << "build bvh end" << std::endl;
-//     Geometry::Intersection intersect;
-//     bvh.rayIntersect(Geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
+//     geometry::Intersection intersect;
+//     bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
 //     std::cerr << "inter=" << intersect.is_hit << ",t=" << intersect.t << std::endl;
 //     int size = primitives.size();
 //     for (int i = 0; i < size; ++i)

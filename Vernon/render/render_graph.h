@@ -6,8 +6,8 @@
 #include "render_pass.h"
 #include "utils/graph.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 class RenderGraph {
 public:
@@ -32,11 +32,11 @@ public:
 protected:
     std::vector<std::unique_ptr<RenderPass>> render_passes;
     std::unordered_map<RenderPass *, size_t> pass_offset;
-    Utils::DirectedGraph<RenderPass *> render_graph;
+    utils::DirectedGraph<RenderPass *> render_graph;
     std::vector<RenderPass *> render_sequence;
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

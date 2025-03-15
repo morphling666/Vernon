@@ -20,6 +20,8 @@
 
 static_assert(EIGEN_VERSION_AT_LEAST(3, 3, 5), "Eigen >= v3.3.5.");
 
+namespace vernon {
+
 /// The empty column vector (zero rows, one column), templated on scalar type.
 template <typename Scalar> using Vector0 = Eigen::Matrix<Scalar, 0, 1>;
 
@@ -306,4 +308,7 @@ private:
 
     bool is_valid() const { return m_.has_value(); }
 };
+
+} // namespace vernon
+
 #endif // VERNON_EIGEN_TYPE_H

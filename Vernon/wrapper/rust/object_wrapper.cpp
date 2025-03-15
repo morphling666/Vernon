@@ -2,16 +2,16 @@
 #include "primitive_wrapper.h"
 #include "scene/object.h"
 
-namespace Vernon {
+namespace vernon {
 
 class ObjectWrapper::ObjectWrapperImpl {
 public:
     ObjectWrapperImpl() {}
-    std::shared_ptr<Geometry::Object> object;
+    std::shared_ptr<geometry::Object> object;
 };
 
 ObjectWrapper::ObjectWrapper(const std::string &name) : _impl(std::make_shared<ObjectWrapperImpl>()) {
-    _impl->object = std::make_shared<Geometry::Object>(name);
+    _impl->object = std::make_shared<geometry::Object>(name);
 }
 
 void ObjectWrapper::add_primitive(const std::unique_ptr<PrimitiveWrapper> &primitive) const {
@@ -20,10 +20,10 @@ void ObjectWrapper::add_primitive(const std::unique_ptr<PrimitiveWrapper> &primi
 
 void ObjectWrapper::build() const {}
 
-std::shared_ptr<Geometry::Object> ObjectWrapper::get_object() { return _impl->object; }
+std::shared_ptr<geometry::Object> ObjectWrapper::get_object() { return _impl->object; }
 
 std::unique_ptr<ObjectWrapper> new_object(rust::Str name) {
     return std::make_unique<ObjectWrapper>(rustStr2stdString(name));
 }
 
-} // namespace Vernon
+} // namespace vernon

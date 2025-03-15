@@ -28,7 +28,7 @@
 #endif
 #include <optional>
 #include <unordered_map>
-namespace Vernon {
+namespace vernon {
 
 #ifdef USE_QT_BACKEDN
 #if defined(VERNON_OPENGL_ES3)
@@ -381,8 +381,8 @@ private:
     OpenGLFunction *gl_func;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
-#define VernonOpenGLBackend Vernon::OpenGLBackend::instance()
+#define VernonOpenGLBackend vernon::OpenGLBackend::instance()
 
 #endif

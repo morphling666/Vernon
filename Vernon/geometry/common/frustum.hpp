@@ -3,8 +3,8 @@
 
 #include "plane.hpp"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 template <typename T> struct Frustum3 {
     ShapeRelation checkRelation(const AxisAlignedBound3<T> &box) {
@@ -73,6 +73,6 @@ using Frustum3d = Frustum3<double>;
 using RegionSelectFunction =
     std::function<void(Frustum3f &, ShapeRelationResult &, std::function<bool(ShapeRelation)>)>;
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 #endif

@@ -2,7 +2,7 @@
 #include "utils/transform.hpp"
 #include "utils/utils.h"
 
-namespace Vernon {
+namespace vernon {
 
 void Camera::updateRotateMatrix() {
     // rotation.setIdentity();
@@ -21,7 +21,7 @@ void Camera::updateRotateMatrix() {
 }
 
 void Camera::updateTranslationMatrix() {
-    translation = Utils::translate<float, 3>(Eigen::Matrix4f::Identity(), -_position);
+    translation = utils::translate<float, 3>(Eigen::Matrix4f::Identity(), -_position);
 }
 
 void Camera::updateView() {
@@ -41,7 +41,7 @@ void Camera::rotateView(const Eigen::Vector2f &screen_offset) {
     float radius = (_focus - _position).norm();
     Eigen::Vector3f pos_offset = radius * (-screen_offset.x() * _u + screen_offset.y() * _v);
     Eigen::Vector3f axis = _u;
-    up = Utils::rotateWithAxis(up, axis, std::sin(screen_offset.y()), std::cos(screen_offset.y()));
+    up = utils::rotateWithAxis(up, axis, std::sin(screen_offset.y()), std::cos(screen_offset.y()));
     Eigen::Vector3f pos_after_move = _position + pos_offset;
     _direction = (_focus - pos_after_move).normalized();
     _position = _focus - _direction * radius;
@@ -165,14 +165,14 @@ void OrthographicCamera::setOrth(float left, float right, float bottom, float to
     top_ = top;
     z_near = near;
     z_far = far;
-    _projection = Utils::ortho(left, right, bottom, top, near, far);
+    _projection = utils::ortho(left, right, bottom, top, near, far);
     updateViewField();
-    // view_field.left_plane = Geometry::PlaneSurface();
-    // view_field.right_plane = Geometry::PlaneSurface();
-    // view_field.bottom_plane = Geometry::PlaneSurface();
-    // view_field.top_plane = Geometry::PlaneSurface();
-    // view_field.near_plane = Geometry::PlaneSurface();
-    // view_field.far_plane = Geometry::PlaneSurface();
+    // view_field.left_plane = geometry::PlaneSurface();
+    // view_field.right_plane = geometry::PlaneSurface();
+    // view_field.bottom_plane = geometry::PlaneSurface();
+    // view_field.top_plane = geometry::PlaneSurface();
+    // view_field.near_plane = geometry::PlaneSurface();
+    // view_field.far_plane = geometry::PlaneSurface();
 }
 
 void OrthographicCamera::setScaleFactor(float scale) {
@@ -180,7 +180,7 @@ void OrthographicCamera::setScaleFactor(float scale) {
     right_ /= scale;
     bottom_ /= scale;
     top_ /= scale;
-    _projection = Utils::ortho(left_, right_, bottom_, top_, z_near, z_far);
+    _projection = utils::ortho(left_, right_, bottom_, top_, z_near, z_far);
 }
 
 void OrthographicCamera::scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) {
@@ -194,7 +194,7 @@ void OrthographicCamera::scaleViewRegion(const Eigen::Vector3f &left_bottom, con
     left_ = -right_;
     top_ = right_ / ratio;
     bottom_ = -top_;
-    _projection = Utils::ortho(left_, right_, bottom_, top_, z_near, z_far);
+    _projection = utils::ortho(left_, right_, bottom_, top_, z_near, z_far);
 }
 
 ViewField OrthographicCamera::getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) {
@@ -274,14 +274,14 @@ void PerspectiveCamera::setPerspective(float angle, float width, float height, f
     height_ = height;
     z_near = near;
     z_far = far;
-    _projection = Utils::perspective(Utils::radians(angle), aspect, near, far);
+    _projection = utils::perspective(utils::radians(angle), aspect, near, far);
     updateViewField();
-    // view_field.left_plane = Geometry::PlaneSurface();
-    // view_field.right_plane = Geometry::PlaneSurface();
-    // view_field.bottom_plane = Geometry::PlaneSurface();
-    // view_field.top_plane = Geometry::PlaneSurface();
-    // view_field.near_plane = Geometry::PlaneSurface();
-    // view_field.far_plane = Geometry::PlaneSurface();
+    // view_field.left_plane = geometry::PlaneSurface();
+    // view_field.right_plane = geometry::PlaneSurface();
+    // view_field.bottom_plane = geometry::PlaneSurface();
+    // view_field.top_plane = geometry::PlaneSurface();
+    // view_field.near_plane = geometry::PlaneSurface();
+    // view_field.far_plane = geometry::PlaneSurface();
 }
 
 ViewField PerspectiveCamera::getViewFieldBetweenZ(float near_z, float far_z) {
@@ -343,7 +343,7 @@ void PerspectiveCamera::scaleViewRegion(const Eigen::Vector3f &left_bottom, cons
     // left_ = -right_;
     // top_ = right_ / ratio;
     // bottom_ = -top_;
-    // projection = Utils::ortho(left_, right_, bottom_, top_, z_near, z_far);
+    // projection = utils::ortho(left_, right_, bottom_, top_, z_near, z_far);
 }
 
 ViewField PerspectiveCamera::getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) {
@@ -380,7 +380,7 @@ void PerspectiveCamera::setScaleFactor(float scale) {
         fov = 1.0f;
     if (fov >= 45.0f)
         fov = 45.0f;
-    _projection = Utils::perspective(Utils::radians(fov), aspect, z_near, z_far);
+    _projection = utils::perspective(utils::radians(fov), aspect, z_near, z_far);
     // left_ /= scale;
     // right_ /= scale;
     // bottom_ /= scale;
@@ -394,4 +394,4 @@ void PerspectiveCamera::setScaleFactor(float scale) {
     // projection = glm::frustum(left_, right_, bottom_, top_, z_near, z_far);
 }
 
-} // namespace Vernon
+} // namespace vernon

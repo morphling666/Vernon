@@ -1,7 +1,7 @@
 #include "symbolic.h"
 
-namespace Vernon {
-namespace Symbolic {
+namespace vernon {
+namespace symbolic {
 
 Eigen::MatrixXs makeMatrixSymbol(const std::string &name, int row, int col) {
     Eigen::MatrixXs matrix(row, col);
@@ -58,5 +58,5 @@ std::ostream &operator<<(std::ostream &o, const Eigen::MatrixXe &expr) {
     return o;
 }
 
-} // namespace Symbolic
-} // namespace Vernon
+} // namespace symbolic
+} // namespace vernon

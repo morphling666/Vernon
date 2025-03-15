@@ -3,8 +3,8 @@
 
 #include "mesh_pass.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 /// \brief image-based-lighting, environment map as ambient lighting
 class IBLPass : public RenderPass {
@@ -16,7 +16,7 @@ protected:
     int resolution_height;
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

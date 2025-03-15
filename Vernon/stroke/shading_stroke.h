@@ -3,7 +3,7 @@
 
 #include "stroke.h"
 
-namespace Vernon {
+namespace vernon {
 
 class ShadingStroke : public Stroke {
 public:
@@ -29,6 +29,6 @@ protected:
     Eigen::Vector2f v_range;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

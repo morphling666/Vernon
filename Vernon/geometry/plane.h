@@ -3,8 +3,8 @@
 
 #include "mesh/polygon_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 class Plane : public PolygonMesh {
 public:
     Plane();
@@ -24,7 +24,7 @@ protected:
     float N;
     std::vector<std::vector<float>> height_map;
 };
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

@@ -5,8 +5,8 @@
 #include "skin.h"
 #include <Eigen/Eigen>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 struct HalfEdgeVertex;
 struct HalfEdgeFace;
@@ -40,10 +40,10 @@ struct MeshEdge : public Primitive {
     uint64_t edge_id;
 
 protected:
-    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) override;
-    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) override;
-    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) override;
-    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame3f &ref_frame) override;
+    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) override;
+    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const utils::Frame3f &ref_frame) override;
+    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const utils::Frame3f &ref_frame) override;
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const utils::Frame3f &ref_frame) override;
 };
 
 class PolygonMesh;
@@ -62,10 +62,10 @@ struct HalfEdgeFace : public Primitive {
                          std::function<bool(ShapeRelation)> filter) const override;
 
 protected:
-    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) override;
-    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) override;
-    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) override;
-    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame3f &ref_frame) override;
+    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) override;
+    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const utils::Frame3f &ref_frame) override;
+    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const utils::Frame3f &ref_frame) override;
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const utils::Frame3f &ref_frame) override;
 };
 
 struct HalfEdgeVertex : public Primitive {
@@ -83,10 +83,10 @@ struct HalfEdgeVertex : public Primitive {
     bool isBoundary;
 
 protected:
-    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) override;
-    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) override;
-    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) override;
-    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame3f &ref_frame) override;
+    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) override;
+    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const utils::Frame3f &ref_frame) override;
+    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const utils::Frame3f &ref_frame) override;
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const utils::Frame3f &ref_frame) override;
 };
 
 /// intersection detail in vertex, edge and face
@@ -124,19 +124,23 @@ struct VertexRelationResult : public PrimitiveRelationResult {
     std::vector<int> vertex_id;
 };
 
-} // namespace Geometry
+} // namespace geometry
 
-CLASS_REFLECTION(Geometry::HalfEdgeFace)
-INHERIT(BASE_CLASS(Geometry::Primitive))
-FIELD_BEGIN(Geometry::HalfEdgeFace)
-FIELD(normal, Geometry::HalfEdgeFace, PROPERTY("Hint", "Face normal"), PROPERTY("Vectorf", 3))
-FIELD_END CLASS_REFLECTION_END
+// clang-format off
+CLASS_REFLECTION(geometry::HalfEdgeFace) INHERIT(BASE_CLASS(geometry::Primitive))
+FIELD_BEGIN(geometry::HalfEdgeFace)
+FIELD(normal, geometry::HalfEdgeFace, PROPERTY("Hint", "Face normal"), PROPERTY("Vectorf", 3))
+FIELD_END
+CLASS_REFLECTION_END
 
-    CLASS_REFLECTION(Geometry::HalfEdgeVertex) INHERIT(BASE_CLASS(Geometry::Primitive))
-        FIELD_BEGIN(Geometry::HalfEdgeVertex)
-            FIELD(position, Geometry::HalfEdgeVertex, PROPERTY("Hint", "Vertex Position"),
-                  PROPERTY("Vectorf", 3)) FIELD_END CLASS_REFLECTION_END
+CLASS_REFLECTION(geometry::HalfEdgeVertex) INHERIT(BASE_CLASS(geometry::Primitive))
+FIELD_BEGIN(geometry::HalfEdgeVertex)
+FIELD(position, geometry::HalfEdgeVertex, PROPERTY("Hint", "Vertex Position"), PROPERTY("Vectorf", 3))
+FIELD_END
+CLASS_REFLECTION_END
 
-} // namespace Vernon
+// clang-format on
+
+} // namespace vernon
 
 #endif

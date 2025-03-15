@@ -4,7 +4,7 @@
 
 #include "common.h"
 
-namespace Vernon {
+namespace vernon {
 
 class ObjectWrapper;
 class SceneWrapper {
@@ -19,5 +19,5 @@ private:
 
 std::unique_ptr<SceneWrapper> new_scene();
 
-} // namespace Vernon
+} // namespace vernon
 #endif

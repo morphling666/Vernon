@@ -1,7 +1,7 @@
 #include "opengl_wrapper.h"
 #include "backends/OpenGL/opengl_impl.h"
 
-namespace Vernon {
+namespace vernon {
 
 void glGenBuffers(GLsizei n, GLuint *buffers) { return ::glGenBuffers(n, buffers); }
 
@@ -112,4 +112,4 @@ void glGetProgramInfoLog(GLuint program, GLsizei bufSize, GLsizei *length, GLcha
 }
 void glDeleteShader(GLuint shader) { return ::glDeleteShader(shader); }
 
-} // namespace Vernon
+} // namespace vernon

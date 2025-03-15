@@ -4,7 +4,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
-using namespace Vernon;
+using namespace vernon;
 
 enum DataType { FP16, FP32 };
 
@@ -224,7 +224,7 @@ public:
             cache_block.time_stamp += 1;
         }
         _cur_bytes += read_miss;
-        Utils::println("read miss={}, read_hit={}", read_miss, read_hit);
+        utils::println("read miss={}, read_hit={}", read_miss, read_hit);
     }
     void load(const std::string &tensor_name, const TensorShape &tile_size, const TensorIndex &coord) {
         // update grid, lru and dirty blocks
@@ -256,7 +256,7 @@ public:
             cache_block.time_stamp += 1;
         }
         _cur_bytes += read_miss;
-        Utils::println("read miss={}, read_hit={}", read_miss, read_hit);
+        utils::println("read miss={}, read_hit={}", read_miss, read_hit);
 
         size_t tile_bytes = tile_size.prod() * format_bytes(tensor_map[tensor_name].data_type);
         if (_monitor) {
@@ -308,7 +308,7 @@ public:
             cache_block.time_stamp += 1;
         }
 
-        Utils::println("write miss={}, write hit={}", write_miss, write_hit);
+        utils::println("write miss={}, write hit={}", write_miss, write_hit);
         size_t tile_bytes = tile_size.prod() * format_bytes(tensor_map[tensor_name].data_type);
 
         _dirty_bytes += tile_bytes;
@@ -340,14 +340,14 @@ public:
 
     void cache_status() {
         for (auto &layer_tensor : tensor_in_cache) {
-            Utils::println("tensor name={}", layer_tensor.first);
+            utils::println("tensor name={}", layer_tensor.first);
             for (auto &tensor : layer_tensor.second) {
-                Utils::println("cache weight={}, dirty weight={}, ts={}", tensor.weight, tensor.dirty_weight,
+                utils::println("cache weight={}, dirty weight={}, ts={}", tensor.weight, tensor.dirty_weight,
                                tensor.time_stamp);
-                Utils::println("cache shape={}", tensor.shape);
-                Utils::println("cache coord={}", tensor.coord);
+                utils::println("cache shape={}", tensor.shape);
+                utils::println("cache coord={}", tensor.coord);
             }
-            Utils::println("======================");
+            utils::println("======================");
         }
     }
     void print_lru_list();
@@ -393,7 +393,7 @@ protected:
                 cache_block.dirty_weight = 0;
                 _dirty_bytes -= cache_block.dirty_weight * bytes;
                 _cur_bytes -= bytes;
-                // Utils::println("1 cur_bytes={}, weight={}", _cur_bytes, cache_block.weight);
+                // utils::println("1 cur_bytes={}, weight={}", _cur_bytes, cache_block.weight);
             } else {
                 double evict_bytes = _cur_bytes - _capacity;
                 cache_block.weight = (bytes - evict_bytes) / cache_block.tensor_bytes();
@@ -401,7 +401,7 @@ protected:
                 cache_block.dirty_weight =
                     (block_dirty_bytes - cache_block.dirty_weight * evict_bytes) / cache_block.tensor_bytes();
                 _cur_bytes = _capacity;
-                // Utils::println("2 cur_bytes={}, weight={}", _cur_bytes, cache_block.weight);
+                // utils::println("2 cur_bytes={}, weight={}", _cur_bytes, cache_block.weight);
             }
         }
     }

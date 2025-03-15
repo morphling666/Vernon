@@ -11,15 +11,15 @@
 #include <unordered_set>
 #include <vector>
 
-namespace Vernon {
+namespace vernon {
 
-namespace Render {
+namespace render {
 class Material;
 class RenderGroup;
 
-} // namespace Render
+} // namespace render
 
-namespace Geometry {
+namespace geometry {
 
 struct UVInfo {
     std::vector<Eigen::Vector3f> position;
@@ -143,8 +143,8 @@ struct MaterialGroup : public MeshGroup {
     MaterialGroup(MaterialGroup &&mg);
     MaterialGroup &operator=(const MaterialGroup &mg);
     MaterialGroup &operator=(MaterialGroup &&mg);
-    std::shared_ptr<Render::Material> material;
-    Render::RenderGroup *render_group;
+    std::shared_ptr<render::Material> material;
+    render::RenderGroup *render_group;
 };
 
 struct Boundry {
@@ -152,7 +152,7 @@ struct Boundry {
     float length = 0.0f;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

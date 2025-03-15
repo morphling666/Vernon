@@ -4,8 +4,8 @@
 #include <iostream>
 
 TEST(GJKTest, ConvexHullCollsion) {
-    // Vernon::Geometry::ConvexHull a;
-    // Vernon::Geometry::ConvexHull b;
+    // vernon::geometry::ConvexHull a;
+    // vernon::geometry::ConvexHull b;
     // // 3D case
     // a.points.emplace_back(Eigen::Vector3f(0, 0, 0));
     // a.points.emplace_back(Eigen::Vector3f(2, 0, 0));
@@ -24,8 +24,8 @@ TEST(GJKTest, ConvexHullCollsion) {
     // b.points.emplace_back(Eigen::Vector3f(2.5, 1, 0));
     // b.points.emplace_back(Eigen::Vector3f(1.5, 0, 0));
     // b.points.emplace_back(Eigen::Vector3f(2.5, 0, 0));
-    // Vernon::Geometry::GJK gjk(a, b);
-    // Vernon::Geometry::CollsionResult res = gjk.convexDistance();
+    // vernon::geometry::GJK gjk(a, b);
+    // vernon::geometry::CollsionResult res = gjk.convexDistance();
     // std::cout << "collide=" << res.collide << std::endl;
     // std::cout << "dist=" << res.distance << std::endl;
     // std::cout << "witness a=" << res.witness_a << std::endl;

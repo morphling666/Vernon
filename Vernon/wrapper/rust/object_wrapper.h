@@ -4,11 +4,11 @@
 
 #include "common.h"
 
-namespace Vernon {
+namespace vernon {
 
 class PrimitiveWrapper;
 
-namespace Geometry {
+namespace geometry {
 class Object;
 }
 
@@ -17,7 +17,7 @@ public:
     ObjectWrapper(const std::string &name);
     void add_primitive(const std::unique_ptr<PrimitiveWrapper> &primitive) const;
     void build() const;
-    std::shared_ptr<Geometry::Object> get_object();
+    std::shared_ptr<geometry::Object> get_object();
 
 private:
     class ObjectWrapperImpl;
@@ -26,6 +26,6 @@ private:
 
 std::unique_ptr<ObjectWrapper> new_object(rust::Str name);
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

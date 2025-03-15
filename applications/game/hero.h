@@ -5,7 +5,7 @@
 #include <string>
 #include <typeindex>
 
-using namespace Vernon;
+using namespace vernon;
 
 class EventHandler {
 public:
@@ -38,7 +38,7 @@ protected:
         target_handler;
 };
 
-class Actor : public Geometry::Object, public EventHandler {
+class Actor : public geometry::Object, public EventHandler {
 public:
     Actor(const std::string &name) : Object(name) {}
     virtual void tick() {}

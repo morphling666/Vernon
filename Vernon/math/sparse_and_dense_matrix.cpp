@@ -6,6 +6,8 @@
 
 #include <utility>
 
+namespace vernon {
+
 SparseAndDenseMatrix::SparseAndDenseMatrix(const Eigen::SparseMatrix<double> &sparse) : sparse_(sparse), dense_(0, 0) {}
 
 SparseAndDenseMatrix::SparseAndDenseMatrix(Eigen::MatrixXd dense)
@@ -48,3 +50,5 @@ bool SparseAndDenseMatrix::IsFinite() const {
 }
 
 bool SparseAndDenseMatrix::is_dense_constructed() const { return dense_.size() != 0; }
+
+} // namespace vernon

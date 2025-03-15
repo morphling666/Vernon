@@ -1,10 +1,10 @@
 // #include "geometry/surface_mesh/surface_mesh.h"
 #include "render/pass/render_group.h"
 #include "tests/common.h"
-using namespace Vernon;
-using namespace Vernon::Geometry;
+using namespace vernon;
+using namespace vernon::geometry;
 
-class MeshManagerTest : public Vernon::AppTestEnvironment {};
+class MeshManagerTest : public vernon::AppTestEnvironment {};
 
 void meshCheck(const SurfaceMesh &mesh, const std::vector<Eigen::Vector3f> &vertices) {
     EXPECT_EQ(mesh.vertexNum(), 8);
@@ -64,7 +64,7 @@ TEST_F(MeshManagerTest, MeshManagerAttrCheck) {
     // back face
     mesh.addFace({1, 0, 4, 7});
 
-    Render::MeshManager manager;
+    render::MeshManager manager;
     manager.addSurfaceMesh(&mesh);
     // generate normal attr
     mesh.inferNormalFromPosition(true);

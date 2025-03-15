@@ -7,7 +7,7 @@
 #include <functional>
 #include <unordered_map>
 
-namespace Vernon {
+namespace vernon {
 
 template <typename StateType> struct Transition {
     Transition() {}
@@ -87,6 +87,6 @@ protected:
     TransitionTableStorage<StateType> storage;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

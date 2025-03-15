@@ -13,6 +13,8 @@
 
 #include "nlopt_solver.h"
 
+namespace vernon {
+
 NloptSolver::NloptSolver() : SolverBase(id(), &is_available) {}
 
 NloptSolver::~NloptSolver() = default;
@@ -24,7 +26,7 @@ SolverId NloptSolver::id() {
 
 bool NloptSolver::is_available() { return true; }
 
-std::string NloptSolver::AlgorithmName() { return "algorithm"; }
+std::string NloptSolver::algorithmName() { return "algorithm"; }
 
 struct KnownOptions {
     std::string algorithm{"LD_SLSQP"};
@@ -98,11 +100,11 @@ AutoDiffVecXd MakeInputAutoDiffVec(const MathematicalProgram &prog, const Eigen:
                                    const VectorXDecisionVariable &vars) {
     const int num_vars = vars.rows();
 
-    auto tx = InitializeAutoDiff(xvec);
+    auto tx = initializeAutoDiff(xvec);
     AutoDiffVecXd this_x(num_vars);
 
     for (int i = 0; i < num_vars; ++i) {
-        this_x(i) = tx(prog.FindDecisionVariableIndex(vars(i)));
+        this_x(i) = tx(prog.findDecisionVariableIndex(vars(i)));
     }
 
     return this_x;
@@ -122,7 +124,7 @@ double EvaluateCosts(const std::vector<double> &x, std::vector<double> &grad, vo
 
     // prog->EvalVisualizationCallbacks(xvec);
 
-    auto tx = InitializeAutoDiff(xvec);
+    auto tx = initializeAutoDiff(xvec);
     AutoDiffVecXd ty(1);
     AutoDiffVecXd this_x;
 
@@ -130,20 +132,20 @@ double EvaluateCosts(const std::vector<double> &x, std::vector<double> &grad, vo
         grad.assign(grad.size(), 0);
     }
 
-    for (auto const &binding : prog->GetAllCosts()) {
-        int num_vars = binding.GetNumElements();
+    for (auto const &binding : prog->getAllCosts()) {
+        int num_vars = binding.getNumElements();
         this_x.resize(num_vars);
         for (int i = 0; i < num_vars; ++i) {
-            this_x(i) = tx(prog->FindDecisionVariableIndex(binding.variables()(i)));
+            this_x(i) = tx(prog->findDecisionVariableIndex(binding.variables()(i)));
         }
 
-        binding.evaluator()->Eval(this_x, &ty);
+        binding.evaluator()->eval(this_x, &ty);
 
         cost += ty(0).value();
         if (!grad.empty()) {
             if (ty(0).derivatives().size() > 0) {
                 for (int j = 0; j < num_vars; ++j) {
-                    const size_t vj_index = prog->FindDecisionVariableIndex(binding.variables()(j));
+                    const size_t vj_index = prog->findDecisionVariableIndex(binding.variables()(j));
                     grad[vj_index] += ty(0).derivatives()(vj_index);
                 }
             }
@@ -213,7 +215,7 @@ void EvaluateVectorConstraint(unsigned m, double *result, unsigned n, const doub
 
     AutoDiffVecXd ty(num_constraints);
     AutoDiffVecXd this_x = MakeInputAutoDiffVec(*(wrapped->prog), xvec, *(wrapped->vars));
-    c->Eval(this_x, &ty);
+    c->eval(this_x, &ty);
 
     const Eigen::VectorXd &lower_bound = c->lower_bound();
     const Eigen::VectorXd &upper_bound = c->upper_bound();
@@ -242,7 +244,7 @@ void EvaluateVectorConstraint(unsigned m, double *result, unsigned n, const doub
         const int num_v_variable = wrapped->vars->rows();
         std::vector<size_t> v_index(num_v_variable);
         for (int i = 0; i < num_v_variable; ++i) {
-            v_index[i] = wrapped->prog->FindDecisionVariableIndex((*wrapped->vars)(i));
+            v_index[i] = wrapped->prog->findDecisionVariableIndex((*wrapped->vars)(i));
         }
         for (int i = 0; i < num_constraints; i++) {
             if (wrapped->active_constraints.find(i) == wrapped->active_constraints.end()) {
@@ -272,7 +274,7 @@ bool IsVectorOfConstraintsSatisfiedAtSolution(const MathematicalProgram &prog, c
                                               const Eigen::Ref<const Eigen::VectorXd> &decision_variable_values,
                                               double tol) {
     for (const auto &binding : bindings) {
-        const Eigen::VectorXd constraint_val = prog.EvalBinding(binding, decision_variable_values);
+        const Eigen::VectorXd constraint_val = prog.evalBinding(binding, decision_variable_values);
         const int num_constraint = constraint_val.rows();
         if (((constraint_val - binding.evaluator()->lower_bound()).array() <
              -Eigen::ArrayXd::Constant(num_constraint, tol))
@@ -350,7 +352,7 @@ KnownOptions ParseOptions(const SolverOptions *options) {
     KnownOptions parsed_options;
 
     // Retrieve all options for NloptSolver
-    const auto &options_map = options->GetOptions(NloptSolver::id());
+    const auto &options_map = options->getOptions(NloptSolver::id());
 
     auto set_if_present = [&](const std::string &key, auto &target) {
         auto it = options_map.find(key);
@@ -371,8 +373,8 @@ KnownOptions ParseOptions(const SolverOptions *options) {
     return parsed_options;
 }
 
-void NloptSolver::DoSolve(const MathematicalProgram &prog, const Eigen::VectorXd &initial_guess,
-                          const SolverOptions *options, MathematicalProgramResult *result) const {
+void NloptSolver::solveImpl(const MathematicalProgram &prog, const Eigen::VectorXd &initial_guess,
+                            const SolverOptions *options, MathematicalProgramResult *result) const {
     // if (!prog.GetVariableScaling().empty()) {
     //    static const logging::Warn log_once(
     //            "NloptSolver doesn't support the feature of variable scaling.");
@@ -402,8 +404,8 @@ void NloptSolver::DoSolve(const MathematicalProgram &prog, const Eigen::VectorXd
         const auto &lower_bound = c->lower_bound();
         const auto &upper_bound = c->upper_bound();
 
-        for (int k = 0; k < static_cast<int>(binding.GetNumElements()); ++k) {
-            const size_t idx = prog.FindDecisionVariableIndex(binding.variables()(k));
+        for (int k = 0; k < static_cast<int>(binding.getNumElements()); ++k) {
+            const size_t idx = prog.findDecisionVariableIndex(binding.variables()(k));
             xlow[idx] = std::max(lower_bound(k), xlow[idx]);
             xupp[idx] = std::min(upper_bound(k), xupp[idx]);
             if (x[idx] < xlow[idx]) {
@@ -533,3 +535,5 @@ void NloptSolver::DoSolve(const MathematicalProgram &prog, const Eigen::VectorXd
 
     result->set_optimal_cost(minf);
 }
+
+} // namespace vernon

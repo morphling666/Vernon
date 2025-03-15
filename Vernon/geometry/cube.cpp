@@ -2,8 +2,8 @@
 #include <iostream>
 using namespace std;
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 Cube::Cube() : PolygonMesh(), width(1.0), height(1.0), depth(1.0) {
     for (int i = 0; i < 8; ++i)
@@ -149,5 +149,5 @@ void Cube::triangleMesh() {
 
 Cube::~Cube() {}
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

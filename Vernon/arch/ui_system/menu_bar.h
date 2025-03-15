@@ -3,7 +3,7 @@
 
 #include "ui_element.h"
 
-namespace Vernon {
+namespace vernon {
 
 class MenuItem : public UIElement {
 public:
@@ -52,6 +52,6 @@ protected:
     std::vector<std::shared_ptr<Menu>> menus;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

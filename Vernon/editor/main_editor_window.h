@@ -22,11 +22,11 @@ class MainEditorWindow : public QMainWindow {
 public:
     explicit MainEditorWindow(QWidget *parent = nullptr);
     void resizeEvent(QResizeEvent *event) override;
-    void addChildNode(QTreeWidgetItem *parent, Vernon::Geometry::Primitive *prim);
+    void addChildNode(QTreeWidgetItem *parent, vernon::geometry::Primitive *prim);
     void clearHierarchy();
     void updateHierarchy();
     ~MainEditorWindow();
-    Vernon::MainEditorProxy proxy;
+    vernon::MainEditorProxy proxy;
     MaterialEditor *material_editor = nullptr;
     QFileSystemModel *dir_model;
 

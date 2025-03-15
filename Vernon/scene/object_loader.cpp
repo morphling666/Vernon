@@ -2,10 +2,10 @@
 #include "geometry/surface_mesh/surface_mesh.h"
 #include "logger/logger.h"
 // #include <fstream>
-using namespace Vernon::Geometry;
+using namespace vernon::geometry;
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 MaterialLoader::MaterialLoader(const std::filesystem::path &mtl_path) { parser(mtl_path); }
 
@@ -25,7 +25,7 @@ void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
             if (value == "newmtl") {
                 ss >> value;
                 std::cout << "newmtl:" << value << std::endl;
-                mtls[value] = Utils::makeCopyOnWrite<BlinnPhongMaterial>();
+                mtls[value] = utils::makeCopyOnWrite<BlinnPhongMaterial>();
                 mtls[value].sharedWrite()->name() = value;
                 cur_mtl_name = value;
             } else if (value == "Ns") {
@@ -112,18 +112,18 @@ void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
     mtl_stream.close();
 }
 
-} // namespace Render
+} // namespace render
 
 ObjectLoader::ObjectLoader(std::filesystem::path file_path) : _path(std::move(file_path)) {}
 
-std::vector<Geometry::SurfaceMesh *> ObjectLoader::operator>>(Object &object) { return parser(object); }
+std::vector<geometry::SurfaceMesh *> ObjectLoader::operator>>(Object &object) { return parser(object); }
 
 void ObjectLoader::operator<<(Object &object) {
     /// TODO: write to obj file
 }
 
-std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
-    std::vector<Geometry::SurfaceMesh *> meshes;
+std::vector<geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
+    std::vector<geometry::SurfaceMesh *> meshes;
     std::ifstream file(_path);
     if (!file.is_open()) {
         VLogging.getLogger("Geometry").VWarning("object file {} open failed", _path);
@@ -139,10 +139,10 @@ std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
     std::vector<Eigen::Vector3f> vn_data;
     std::vector<Eigen::VectorXf> vt_data;
 
-    Render::MaterialCOW cur_material;
-    std::unordered_map<std::string, Render::MaterialCOW> materials;
+    render::MaterialCOW cur_material;
+    std::unordered_map<std::string, render::MaterialCOW> materials;
 
-    Geometry::SurfaceMesh *cur_mesh = nullptr;
+    geometry::SurfaceMesh *cur_mesh = nullptr;
     while (getline(file, line)) {
         std::string value;
         std::stringstream ss(line);
@@ -175,7 +175,7 @@ std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
                 vt_data.emplace_back(tex_coord.segment(0, i));
             } else if (value == "f") {
                 if (!cur_mesh) {
-                    cur_mesh = object.addGeometry<Geometry::SurfaceMesh>(cur_object_name);
+                    cur_mesh = object.addGeometry<geometry::SurfaceMesh>(cur_object_name);
                     meshes.emplace_back(cur_mesh);
                     // set material
                     if (cur_material)
@@ -183,8 +183,8 @@ std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
                     // set smooth level
                     cur_mesh->setSmoothLevel(smooth_level, cur_group_name);
                 }
-                std::vector<Geometry::VertexId> vertex_indice;
-                std::unordered_map<Geometry::VertexId, Geometry::VertexAttr> vertex_attrs;
+                std::vector<geometry::VertexId> vertex_indice;
+                std::unordered_map<geometry::VertexId, geometry::VertexAttr> vertex_attrs;
                 while (ss >> value) {
                     // extract v/vt/vn data
                     auto v_vt_vn_idx = split<std::string>(value, "/");
@@ -214,7 +214,7 @@ std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
                     }
                     vertex_indice.emplace_back(v_idx);
                 }
-                Geometry::FaceId fid = cur_mesh->addFace(vertex_indice, vertex_attrs, cur_group_name);
+                geometry::FaceId fid = cur_mesh->addFace(vertex_indice, vertex_attrs, cur_group_name);
             } else if (value == "#") {
                 // comment
                 continue;
@@ -236,7 +236,7 @@ std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
                 if (_path.has_parent_path()) {
                     mtl_path = _path.parent_path().append(value);
                 }
-                Render::MaterialLoader mtl_loader(mtl_path);
+                render::MaterialLoader mtl_loader(mtl_path);
                 materials = mtl_loader.materials();
             } else if (value == "o") {
                 // object start
@@ -249,7 +249,7 @@ std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
                 // reset smooth level
                 smooth_level = 0;
                 // reset material
-                cur_material = Render::MaterialCOW();
+                cur_material = render::MaterialCOW();
             } else if (value == "g") {
                 // group start
                 ss >> value;
@@ -265,4 +265,4 @@ std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
     return meshes;
 }
 
-} // namespace Vernon
+} // namespace vernon

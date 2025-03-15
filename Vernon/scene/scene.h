@@ -12,7 +12,7 @@
 
 #include "reflection/serialization.h"
 
-namespace Vernon {
+namespace vernon {
 
 enum objectType { POLY_MESH, POINTS_CLOUD, CURVE };
 enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
@@ -23,7 +23,7 @@ using ObjectGroupId = size_t;
 using LightId = size_t;
 using CameraId = size_t;
 
-class Scene : public Utils::EventBundle {
+class Scene : public utils::EventBundle {
 public:
     // event list
     struct AddObject {
@@ -37,7 +37,7 @@ public:
     const std::string &name() const { return _name; }
     int width() const;
     int height() const;
-    const Render::FrameBuffer &framebuffer() const { return _framebuffer; }
+    const render::FrameBuffer &framebuffer() const { return _framebuffer; }
     void resize(int width, int height);
     // save scene
     void serialize(BinarySerializer &s);
@@ -63,21 +63,21 @@ public:
     /// \brief get all the object groups in the scene
     const std::vector<std::shared_ptr<ObjectGroup>> &getObjectGroups() const;
 
-    Render::RenderContext *renderContext() { return &render_context; }
+    render::RenderContext *renderContext() { return &render_context; }
 
     int loadObject(const std::string &objPath, objectType type = POLY_MESH);
     // void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
     // void animationStart() { animation_init = true; }
     // void animationPlay(float ts);
 
-    Geometry::AxisAlignedBound3f getBoundBox() const;
+    geometry::AxisAlignedBound3f getBoundBox() const;
     // light related functions
     /// \brief add light to scene, if name is not set, name will be set to Light {id}
     /// \param light: light to add which can be directinal, point, spot light
     /// \return allocated light id
     LightId addLight(const std::shared_ptr<Light> &light);
     std::shared_ptr<Light> &getLight(LightId id) { return lights.getItem(id); }
-    Utils::Container<std::shared_ptr<Light>> &getLights() { return lights; }
+    utils::Container<std::shared_ptr<Light>> &getLights() { return lights; }
     void removeLightById(LightId id);
     void removeLightByName(const std::string &name);
     void removeAllLight() {
@@ -91,7 +91,7 @@ public:
     /// \return allocated camera id
     CameraId addCamera(const std::shared_ptr<Camera> &camera);
     std::shared_ptr<Camera> &getCamera(CameraId id) { return cameras.getItem(id); }
-    Utils::Container<std::shared_ptr<Camera>> &getCameras() { return cameras; }
+    utils::Container<std::shared_ptr<Camera>> &getCameras() { return cameras; }
     /// \brief active camera for rendering which used id
     void activeCameraById(CameraId id);
     /// \brief active camera for rendering which used name
@@ -125,24 +125,24 @@ public:
     std::vector<float> &getLightCoeff() { return light_coeff; }
     /// \brief generate LOD for current scene
     void genLOD(int level);
-    template <typename IntersectionType> void rayIntersect(const Geometry::Ray3f &ray, IntersectionType &intersection) {
-        static_assert(std::is_base_of_v<Geometry::RayIntersectionf, IntersectionType>,
+    template <typename IntersectionType> void rayIntersect(const geometry::Ray3f &ray, IntersectionType &intersection) {
+        static_assert(std::is_base_of_v<geometry::RayIntersectionf, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
         bvh.rayIntersect(ray, intersection);
     }
     template <typename RelationType>
-    void regionSelect(Geometry::Frustum3f &region, Geometry::ShapeRelationResult &relations,
-                      std::function<bool(Geometry::ShapeRelation)> filter) {
-        static_assert(std::is_base_of_v<Geometry::ShapeRelationResult, RelationType>,
+    void regionSelect(geometry::Frustum3f &region, geometry::ShapeRelationResult &relations,
+                      std::function<bool(geometry::ShapeRelation)> filter) {
+        static_assert(std::is_base_of_v<geometry::ShapeRelationResult, RelationType>,
                       "RelationType should be derived from SurfaceRelation");
         bvh.regionSelect(region, relations, filter);
     }
-    void faceCulling(const Geometry::Frustum3f &region);
+    void faceCulling(const geometry::Frustum3f &region);
 
     /// \brief rebuild bvh when object update
     void bvhRebuild();
 
-    void getRegionSelectFaces(const Geometry::Frustum3f &region,
+    void getRegionSelectFaces(const geometry::Frustum3f &region,
                               std::unordered_map<int, std::unordered_set<int>> &faces);
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
 
@@ -153,12 +153,12 @@ public:
         return render_graph.buildPass<RenderPassType>(std::forward<Args>(args)...);
     }
     /// \brief build dependency of render pass to determine sequence
-    void addDependency(Render::RenderPass *depender, Render::RenderPass *dependee) {
+    void addDependency(render::RenderPass *depender, render::RenderPass *dependee) {
         render_graph.addDependency(depender, dependee);
     }
     /// \brief scene will store the surfacemesh pass
-    std::shared_ptr<Render::SurfaceMeshPass> meshPass() const { return mesh_pass; }
-    Render::MeshManager *meshManager() { return mesh_manager.get(); }
+    std::shared_ptr<render::SurfaceMeshPass> meshPass() const { return mesh_pass; }
+    render::MeshManager *meshManager() { return mesh_manager.get(); }
     ~Scene();
     // std::unique_ptr<SkinAnimation> animation;
 
@@ -172,11 +172,11 @@ private:
     };
     std::string _name;
 
-    Render::FrameBuffer _framebuffer;
-    Render::RenderGraph render_graph;
-    Render::RenderContext render_context;
-    std::shared_ptr<Render::SurfaceMeshPass> mesh_pass;
-    std::unique_ptr<Render::MeshManager> mesh_manager;
+    render::FrameBuffer _framebuffer;
+    render::RenderGraph render_graph;
+    render::RenderContext render_context;
+    std::shared_ptr<render::SurfaceMeshPass> mesh_pass;
+    std::unique_ptr<render::MeshManager> mesh_manager;
     // objects
     std::vector<std::shared_ptr<Object>> _objects;
     std::unordered_map<const Object *, Index> object_to_index;
@@ -188,22 +188,22 @@ private:
     IDManager object_group_id_manager;
 
     // tetra
-    std::unique_ptr<Geometry::Delaunay::Delaunay3D> tetra;
+    std::unique_ptr<geometry::Delaunay::Delaunay3D> tetra;
     // <id, camera>
-    Utils::Container<std::shared_ptr<Camera>> cameras;
+    utils::Container<std::shared_ptr<Camera>> cameras;
     // <name, id>
     std::unordered_map<std::string, CameraId> camera_name_to_id;
 
     std::shared_ptr<Camera> active_camera;
     // <id, light>
-    Utils::Container<std::shared_ptr<Light>> lights;
+    utils::Container<std::shared_ptr<Light>> lights;
     // std::unordered_map<int, std::unique_ptr<Light>> lights;
     // <name, id>
     std::unordered_map<std::string, LightId> light_name_to_id;
 
     // bool animation_init = false;
 
-    Utils::BVHTree bvh;
+    utils::BVHTree bvh;
 
     std::vector<float> light_coeff;
     std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
@@ -212,11 +212,11 @@ private:
 
 struct BRDF {
     void setScene(Scene *s);
-    float computeDiffuse(Eigen::Vector3f &normal, Geometry::Ray3f &ray);
-    float computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, Geometry::Ray3f &ray);
+    float computeDiffuse(Eigen::Vector3f &normal, geometry::Ray3f &ray);
+    float computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, geometry::Ray3f &ray);
     Scene *scene;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

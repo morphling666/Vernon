@@ -6,7 +6,7 @@
 #include <memory>
 #include <unordered_map>
 
-namespace Vernon {
+namespace vernon {
 
 enum class InterpolationType { Linear, Step, CubicSpline };
 
@@ -35,6 +35,6 @@ public:
     std::vector<std::unordered_map<int, Joint *>> joints;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

@@ -2,8 +2,8 @@
 #include "geometry/mesh/polygon_mesh.h"
 // #include "geometry/surface_mesh/surface_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 UVGen::UVGen(PolygonMesh *mesh) : _mesh(mesh) {}
 
@@ -118,8 +118,8 @@ void UVGen::updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::VectorXf &
         Eigen::Vector3f U3 = uv_mapping->getVertices()[faces_index[it->first][2]]->position;
         // symmetric Dirichlet energy
         // (1 + sigma1^-2 + sigma2-2)(sigma1^2 + sigma2^2)
-        float orig_area = Utils::triangleArea<3>(p1, p2, p3);
-        float param_area = Utils::triangleArea<3>(U1, U2, U3);
+        float orig_area = utils::triangleArea<3>(p1, p2, p3);
+        float param_area = utils::triangleArea<3>(U1, U2, U3);
 
         float detP = 2.0 * orig_area;
         float dotP = (p3 - p1).dot(p2 - p1);
@@ -759,8 +759,8 @@ void UVGen::firstOrderSolver(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient
                 // cout<<"mat="<<mat<<endl;
                 // symmetric Dirichlet energy
                 // (1 + sigma1^-2 + sigma2-2)(sigma1^2 + sigma2^2)
-                float orig_area = Utils::triangleArea<3>(p1, p2, p3);
-                float param_area = Utils::triangleArea<3>(U1, U2, U3);
+                float orig_area = utils::triangleArea<3>(p1, p2, p3);
+                float param_area = utils::triangleArea<3>(U1, U2, U3);
                 float term1 = 1.0 + pow(orig_area, 2.0) / pow(param_area, 2.0);
                 float term2 = ((u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() +
                                (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) /
@@ -917,8 +917,8 @@ void UVGen::secondOrderSolver(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradien
                 // cout<<"mat="<<mat<<endl;
                 // symmetric Dirichlet energy
                 // (1 + sigma1^-2 + sigma2-2)(sigma1^2 + sigma2^2)
-                float orig_area = Utils::triangleArea<3>(p1, p2, p3);
-                float param_area = Utils::triangleArea<3>(U1, U2, U3);
+                float orig_area = utils::triangleArea<3>(p1, p2, p3);
+                float param_area = utils::triangleArea<3>(U1, U2, U3);
                 float term1 = 1.0 + pow(orig_area, 2.0) / pow(param_area, 2.0);
                 float term2 = ((u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() +
                                (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) /
@@ -959,5 +959,5 @@ void UVGen::secondOrderSolver(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradien
     }
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

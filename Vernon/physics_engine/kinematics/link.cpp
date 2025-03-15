@@ -2,9 +2,9 @@
 #include "geometry/common/convex_hull.h"
 #include "physics_engine/rigid_body.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
-namespace Kinematics {
+namespace vernon {
+namespace physics {
+namespace kinematics {
 
 Link::Link(std::string name) : Object(std::move(name)) { physics_material = std::make_unique<RigidBody>(); }
 
@@ -18,6 +18,6 @@ void Link::setInertia(Eigen::Matrix3d inertia) {
     dynamic_cast<RigidBody *>(physics_material.get())->setInertia(std::move(inertia));
 }
 
-} // namespace Kinematics
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace kinematics
+} // namespace physics
+} // namespace vernon

@@ -4,9 +4,9 @@
 #include "geometry/mesh/polygon_mesh.h"
 #include "scene/object.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
-namespace Kinematics {
+namespace vernon {
+namespace physics {
+namespace kinematics {
 
 class Link : public Object {
 public:
@@ -26,8 +26,8 @@ public:
     int link_id;
 };
 
-} // namespace Kinematics
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace kinematics
+} // namespace physics
+} // namespace vernon
 
 #endif

@@ -9,7 +9,7 @@
 
 MainEditorWindow::MainEditorWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainEditorWindow) {
     ui->setupUi(this);
-    setWindowIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/vernon_ico.png").c_str()));
+    setWindowIcon(QIcon((vernon::vernon_base_dir + "assets/icons/vernon_ico.png").c_str()));
     setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
     setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
 
@@ -36,12 +36,12 @@ void MainEditorWindow::setupToolBars() {
 
     open_tool = new QToolButton;
     open_tool->setText("Open");
-    open_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/folder.png").c_str()));
+    open_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/folder.png").c_str()));
     open_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     save_tool = new QToolButton;
     save_tool->setText("Save");
-    save_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/floppy-disk.png").c_str()));
+    save_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/floppy-disk.png").c_str()));
     save_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     ui->setting_bar->addWidget(mode_box);
@@ -53,31 +53,31 @@ void MainEditorWindow::setupToolBars() {
 
     cube_tool = new QToolButton;
     cube_tool->setText("Cube");
-    cube_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/cube.png").c_str()));
+    cube_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/cube.png").c_str()));
     cube_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
     sphere_tool = new QToolButton;
     sphere_tool->setText("Sphere");
-    sphere_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/sphere.png").c_str()));
+    sphere_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/sphere.png").c_str()));
     sphere_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
     plane_tool = new QToolButton;
     plane_tool->setText("Plane");
-    plane_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/grid.png").c_str()));
+    plane_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/grid.png").c_str()));
     plane_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
     curve_tool = new QToolButton;
     curve_tool->setText("Curve");
-    curve_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/curve.png").c_str()));
+    curve_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/curve.png").c_str()));
     curve_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
     multicut_tool = new QToolButton;
     multicut_tool->setText("MultiCut");
-    multicut_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/knife.png").c_str()));
+    multicut_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/knife.png").c_str()));
     multicut_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
     meshcut_tool = new QToolButton;
     meshcut_tool->setText("MeshCut");
-    meshcut_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/cut.png").c_str()));
+    meshcut_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/cut.png").c_str()));
     meshcut_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
     mirror_tool = new QToolButton;
     mirror_tool->setText("Mirror");
-    mirror_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/mirror.png").c_str()));
+    mirror_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/mirror.png").c_str()));
     mirror_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
     mode_bar->addWidget(cube_tool);
     mode_bar->addWidget(sphere_tool);
@@ -97,43 +97,43 @@ void MainEditorWindow::setupCentralWidget() {
     select_tool = new QToolButton(ui->centralwidget);
     select_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     select_tool->setText("Select");
-    select_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/cursor.png").c_str()));
+    select_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/cursor.png").c_str()));
     select_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     engrave_tool = new QToolButton(ui->centralwidget);
     engrave_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     engrave_tool->setText("Engrave");
-    engrave_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/artist.png").c_str()));
+    engrave_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/artist.png").c_str()));
     engrave_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     relief_tool = new QToolButton(ui->centralwidget);
     relief_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     relief_tool->setText("Relief");
-    relief_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/artist.png").c_str()));
+    relief_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/artist.png").c_str()));
     relief_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     creave_tool = new QToolButton(ui->centralwidget);
     creave_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     creave_tool->setText("Creave");
-    creave_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/artist.png").c_str()));
+    creave_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/artist.png").c_str()));
     creave_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     shading_tool = new QToolButton(ui->centralwidget);
     shading_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     shading_tool->setText("Shading");
-    shading_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/artist.png").c_str()));
+    shading_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/artist.png").c_str()));
     shading_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     extrusion_tool = new QToolButton(ui->centralwidget);
     extrusion_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     extrusion_tool->setText("Extrusion");
-    extrusion_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/artist.png").c_str()));
+    extrusion_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/artist.png").c_str()));
     extrusion_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     move_tool = new QToolButton(ui->centralwidget);
     move_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     move_tool->setText("Move");
-    move_tool->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/artist.png").c_str()));
+    move_tool->setIcon(QIcon((vernon::vernon_base_dir + "assets/icons/artist.png").c_str()));
     move_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     QGridLayout *grid_layout = new QGridLayout;
@@ -181,9 +181,9 @@ void MainEditorWindow::setupAssetsWidget() {
     ui->assets_contents->layout()->setSpacing(0);
     ui->assets_contents->layout()->setContentsMargins(0, 0, 0, 0);
     dir_model = new QFileSystemModel(ui->assets_contents);
-    dir_model->setRootPath(Vernon::vernon_base_dir.c_str());
+    dir_model->setRootPath(vernon::vernon_base_dir.c_str());
     ui->fileView->setModel(dir_model);
-    ui->fileView->setRootIndex(dir_model->index((Vernon::vernon_base_dir + "models").c_str()));
+    ui->fileView->setRootIndex(dir_model->index((vernon::vernon_base_dir + "models").c_str()));
 }
 
 void MainEditorWindow::setupPropertyWidget() {
@@ -229,7 +229,7 @@ void MainEditorWindow::resizeEvent(QResizeEvent *event) {
     update();
 }
 
-void MainEditorWindow::addChildNode(QTreeWidgetItem *parent, Vernon::Geometry::Primitive *prim) {
+void MainEditorWindow::addChildNode(QTreeWidgetItem *parent, vernon::geometry::Primitive *prim) {
     // if (!prim->children.size())
     //     return;
     // for (auto &child : prim->children) {
@@ -245,7 +245,7 @@ void MainEditorWindow::clearHierarchy() { hierarchy->clear(); }
 void MainEditorWindow::updateHierarchy() {
     clearHierarchy();
 
-    std::unordered_map<int, std::shared_ptr<Vernon::Geometry::Object>> &objs = proxy.getObjects();
+    std::unordered_map<int, std::shared_ptr<vernon::geometry::Object>> &objs = proxy.getObjects();
     for (auto &obj : objs) {
         QTreeWidgetItem *tree_item = new QTreeWidgetItem(hierarchy);
         tree_item->setText(0, QString(obj.second->name().data()));
@@ -341,13 +341,13 @@ void MainEditorWindow::set_level_of_detail() {
 }
 
 void MainEditorWindow::createSphere() {
-    proxy.createBasicObject(Vernon::Geometry::MeshSphere);
+    proxy.createBasicObject(vernon::geometry::MeshSphere);
     updateHierarchy();
     perspective_widget->display_window->repaint();
 }
 
 void MainEditorWindow::createCube() {
-    proxy.createBasicObject(Vernon::Geometry::MeshCube);
+    proxy.createBasicObject(vernon::geometry::MeshCube);
     updateHierarchy();
     perspective_widget->display_window->repaint();
 }
@@ -355,7 +355,7 @@ void MainEditorWindow::createCube() {
 void MainEditorWindow::createCurve() {}
 
 void MainEditorWindow::createPlane() {
-    proxy.createBasicObject(Vernon::Geometry::MeshPlane);
+    proxy.createBasicObject(vernon::geometry::MeshPlane);
     updateHierarchy();
     perspective_widget->display_window->repaint();
 }
@@ -416,9 +416,9 @@ void MainEditorWindow::createMaterial() {
 
 void MainEditorWindow::switchFunctionMode() {
     QString mode_str = mode_box->currentText();
-    std::unordered_map<QString, Vernon::EditorFunctionMode> function_mode;
-    function_mode["modeling"] = Vernon::ModelingMode;
-    function_mode["simulation"] = Vernon::SimulationMode;
+    std::unordered_map<QString, vernon::EditorFunctionMode> function_mode;
+    function_mode["modeling"] = vernon::ModelingMode;
+    function_mode["simulation"] = vernon::SimulationMode;
     if (function_mode.count(mode_str)) {
         std::cout << "mode_str=" << mode_str.toStdString() << std::endl;
         proxy.switchEditorFunction(function_mode[mode_str]);
@@ -426,18 +426,18 @@ void MainEditorWindow::switchFunctionMode() {
     perspective_widget->display_window->repaint();
 }
 
-void MainEditorWindow::active_view_stroke() { proxy.activeStroke(Vernon::VIEW_STROKE); }
+void MainEditorWindow::active_view_stroke() { proxy.activeStroke(vernon::VIEW_STROKE); }
 
-void MainEditorWindow::active_engrave_stroke() { proxy.activeStroke(Vernon::ENGRAVE_STROKE); }
+void MainEditorWindow::active_engrave_stroke() { proxy.activeStroke(vernon::ENGRAVE_STROKE); }
 
-void MainEditorWindow::active_relief_stroke() { proxy.activeStroke(Vernon::RELIEF_STROKE); }
+void MainEditorWindow::active_relief_stroke() { proxy.activeStroke(vernon::RELIEF_STROKE); }
 
-void MainEditorWindow::active_creave_stroke() { proxy.activeStroke(Vernon::CREASE_STROKE); }
+void MainEditorWindow::active_creave_stroke() { proxy.activeStroke(vernon::CREASE_STROKE); }
 
-void MainEditorWindow::active_shading_stroke() { proxy.activeStroke(Vernon::SHADING_STROKE); }
+void MainEditorWindow::active_shading_stroke() { proxy.activeStroke(vernon::SHADING_STROKE); }
 
-void MainEditorWindow::active_extrusion_stroke() { proxy.activeStroke(Vernon::EXTRUSION_STROKE); }
+void MainEditorWindow::active_extrusion_stroke() { proxy.activeStroke(vernon::EXTRUSION_STROKE); }
 
-void MainEditorWindow::active_move_stroke() { proxy.activeStroke(Vernon::MOVE_STROKE); }
+void MainEditorWindow::active_move_stroke() { proxy.activeStroke(vernon::MOVE_STROKE); }
 
 MainEditorWindow::~MainEditorWindow() { delete ui; }

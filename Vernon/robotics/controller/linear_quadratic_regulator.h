@@ -6,8 +6,8 @@
 #include <Eigen/Eigen>
 #include <tuple>
 
-namespace Vernon {
-namespace Robotics {
+namespace vernon {
+namespace robotics {
 // namespace Controller {
 //
 // class ControllerBase {
@@ -60,13 +60,13 @@ public:
     /// @returns A structure that contains the optimal feedback gain K and the
     /// quadratic cost term S. The optimal feedback control is u = -Kx;
     LinearQuadraticRegulator(T *affine_system) : affine_system(affine_system) {}
-    void CalLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
+    void calLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
                                      const Eigen::Ref<const Eigen::MatrixXd> &B,
                                      const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                      const Eigen::Ref<const Eigen::MatrixXd> &R,
                                      const Eigen::Ref<const Eigen::MatrixXd> &N = Eigen::Matrix<double, 0, 0>::Zero(),
                                      const Eigen::Ref<const Eigen::MatrixXd> &F = Eigen::Matrix<double, 0, 0>::Zero());
-    void CalDiscreteTimeLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
+    void calDiscreteTimeLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
                                                  const Eigen::Ref<const Eigen::MatrixXd> &B,
                                                  const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                  const Eigen::Ref<const Eigen::MatrixXd> &R);
@@ -81,17 +81,17 @@ public:
     void setTargetPosition(const Eigen::VectorXd &targetPosition = Eigen::VectorXd::Zero(0));
 
 private:
-    Eigen::MatrixXd DiscreteAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
+    Eigen::MatrixXd discreteAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
                                                      const Eigen::Ref<const Eigen::MatrixXd> &B,
                                                      const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                      const Eigen::Ref<const Eigen::MatrixXd> &R);
-    Eigen::MatrixXd DiscreteAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
+    Eigen::MatrixXd discreteAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
                                                      const Eigen::Ref<const Eigen::MatrixXd> &B,
                                                      const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                      const Eigen::Ref<const Eigen::MatrixXd> &R,
                                                      const Eigen::Ref<const Eigen::MatrixXd> &N);
 
-    Eigen::MatrixXd ContinuousAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
+    Eigen::MatrixXd continuousAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
                                                        const Eigen::Ref<const Eigen::MatrixXd> &B,
                                                        const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                        const Eigen::Ref<const Eigen::MatrixXd> &R);
@@ -99,7 +99,7 @@ private:
     /// This is functionally the same as
     /// ContinuousAlgebraicRiccatiEquation(A, B, Q, R).
     /// The Cholesky decomposition of R is passed in instead of R.
-    Eigen::MatrixXd ContinuousAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
+    Eigen::MatrixXd continuousAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
                                                        const Eigen::Ref<const Eigen::MatrixXd> &B,
                                                        const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                        const Eigen::LLT<Eigen::MatrixXd> &R_cholesky);
@@ -115,7 +115,7 @@ private:
     AffineSystem<T> affine_system;
 };
 
-} // namespace Robotics
-} // namespace Vernon
+} // namespace robotics
+} // namespace vernon
 
 #endif

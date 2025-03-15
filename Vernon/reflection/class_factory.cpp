@@ -1,7 +1,7 @@
 #include "class_factory.h"
 #include "logger/logger.h"
 
-namespace Vernon {
+namespace vernon {
 
 void MaterialNodeFactory::registerClass(const std::string_view &cls_name, ConstructFunc func) {
     VLogging.getLogger("MatertialNodeFactory").VDebug("material node register class={}", cls_name);
@@ -35,4 +35,4 @@ void ClassFactory::registerClassToCategory(const std::string_view &category_name
     category_construct_map[category_name][cls_name] = func;
 }
 
-} // namespace Vernon
+} // namespace vernon

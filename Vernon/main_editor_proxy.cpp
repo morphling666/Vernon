@@ -12,7 +12,7 @@
 #include <QGridLayout>
 #include <QPainter>
 
-namespace Vernon {
+namespace vernon {
 
 MainEditorProxy::MainEditorProxy()
     : FiniteStateMachine<MainEditorState>(ObjectEditMode), is_inited(false), current_editor_mode(ModelingMode),
@@ -835,66 +835,66 @@ void MainEditorProxy::registerEditorModeConfig() {
 }
 
 void MainEditorProxy::modelingModeConfig() {
-    Render::RenderPassHandle shadow_pass =
-        scene->render_graph.buildPass<Render::CascadedShadowMapPass>("shadow_pass", 2048, 2048, 1);
+    render::RenderPassHandle shadow_pass =
+        scene->render_graph.buildPass<render::CascadedShadowMapPass>("shadow_pass", 2048, 2048, 1);
     // GBufferPass *gbuffer_pass = scene->render_graph.buildPass<GBufferPass, GLuint, Scene
     // *>(shadow_pass->getShadowTexture(0), scene.get());
-    Render::RenderPassHandle background_pass =
-        scene->render_graph.buildPass<Render::EnvironmentPass>("scene_background_pass");
-    Render::RenderPassHandle customed_pass =
-        scene->render_graph.buildPass<Render::CustomedRenderPass>("model_editor_pass");
-    scene->render_graph.getPass<Render::CustomedRenderPass>(customed_pass)->render_func = [this](Scene *scene) {
+    render::RenderPassHandle background_pass =
+        scene->render_graph.buildPass<render::EnvironmentPass>("scene_background_pass");
+    render::RenderPassHandle customed_pass =
+        scene->render_graph.buildPass<render::CustomedRenderPass>("model_editor_pass");
+    scene->render_graph.getPass<render::CustomedRenderPass>(customed_pass)->render_func = [this](Scene *scene) {
         for (auto &obj_id : selected_obj_group) {
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->renderSilhouette(scene);
         }
         for (auto &v_group : selected_vertex_group) {
             int obj_id = v_group.first;
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 1.0f, 0.0f), scene);
         }
         for (auto &e_group : selected_edge_group) {
             int obj_id = e_group.first;
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->hightlightEdges(e_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene);
         }
         for (auto &f_group : selected_face_group) {
             int obj_id = f_group.first;
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->hightlightFaces(f_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene);
         }
         for (auto &v_group : highlight_vertex_group) {
             int obj_id = v_group.first;
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene);
         }
         for (auto &e_group : highlight_edge_group) {
             int obj_id = e_group.first;
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->hightlightEdges(e_group.second, Eigen::Vector3f(1.0, 0.0, 0.0), scene);
         }
         for (auto &f_group : highlight_face_group) {
             int obj_id = f_group.first;
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->hightlightFaces(f_group.second, Eigen::Vector3f(1.0, 0.0, 0.0), scene);
         }
     };
-    Render::RenderPassHandle forward_pass =
-        scene->render_graph.buildPass<Render::ForwardRenderPass, const std::string_view &>("forward_pass");
+    render::RenderPassHandle forward_pass =
+        scene->render_graph.buildPass<render::ForwardRenderPass, const std::string_view &>("forward_pass");
     scene->render_graph.addDependency(shadow_pass, background_pass);
     scene->render_graph.addDependency(background_pass, customed_pass);
     scene->render_graph.addDependency(customed_pass, forward_pass);
@@ -1034,68 +1034,68 @@ void MainEditorProxy::simulationModeConfig() {
     //     "models/cubemap/CornellBox/negz.jpg",
     // };
 
-    Render::RenderPassHandle shadow_pass =
-        scene->render_graph.buildPass<Render::CascadedShadowMapPass>("shadow_pass", 2048, 2048, 1);
+    render::RenderPassHandle shadow_pass =
+        scene->render_graph.buildPass<render::CascadedShadowMapPass>("shadow_pass", 2048, 2048, 1);
     // GBufferPass *gbuffer_pass = scene->render_graph.buildPass<GBufferPass, GLuint, Scene
     // *>(shadow_pass->getShadowTexture(0), scene.get());
-    Render::RenderPassHandle customed_pass =
-        scene->render_graph.buildPass<Render::CustomedRenderPass>("model_editor_pass");
-    scene->render_graph.getPass<Render::CustomedRenderPass>(customed_pass)->render_func = [this](Scene *scene) {
+    render::RenderPassHandle customed_pass =
+        scene->render_graph.buildPass<render::CustomedRenderPass>("model_editor_pass");
+    scene->render_graph.getPass<render::CustomedRenderPass>(customed_pass)->render_func = [this](Scene *scene) {
         for (auto &obj_id : selected_obj_group) {
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->renderSilhouette(scene);
         }
         for (auto &v_group : selected_vertex_group) {
             int obj_id = v_group.first;
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 1.0f, 0.0f), scene);
         }
         for (auto &e_group : selected_edge_group) {
             int obj_id = e_group.first;
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->hightlightEdges(e_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene);
         }
         for (auto &f_group : selected_face_group) {
             int obj_id = f_group.first;
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->hightlightFaces(f_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene);
         }
         for (auto &v_group : highlight_vertex_group) {
             int obj_id = v_group.first;
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene);
         }
         for (auto &e_group : highlight_edge_group) {
             int obj_id = e_group.first;
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->hightlightEdges(e_group.second, Eigen::Vector3f(1.0, 0.0, 0.0), scene);
         }
         for (auto &f_group : highlight_face_group) {
             int obj_id = f_group.first;
-            std::shared_ptr<Geometry::PolygonMesh> mesh =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+            std::shared_ptr<geometry::PolygonMesh> mesh =
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
             if (mesh)
                 mesh->hightlightFaces(f_group.second, Eigen::Vector3f(1.0, 0.0, 0.0), scene);
         }
     };
-    Render::RenderPassHandle cubemap_pass =
-        scene->render_graph.buildPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
-    Render::RenderPassHandle forward_pass = scene->render_graph.buildPass<Render::ForwardRenderPass>("forward_pass");
-    // Render::RenderPassHandle post_pass =
-    //     scene->render_graph.buildPass<Render::CustomedRenderPass>("post_pass");
-    // scene->render_graph.getPass<Render::CustomedRenderPass>(customed_pass)->render_func = [this]() {
+    render::RenderPassHandle cubemap_pass =
+        scene->render_graph.buildPass<render::CubeMapEnvironmentPass>("cubemap_pass", faces);
+    render::RenderPassHandle forward_pass = scene->render_graph.buildPass<render::ForwardRenderPass>("forward_pass");
+    // render::RenderPassHandle post_pass =
+    //     scene->render_graph.buildPass<render::CustomedRenderPass>("post_pass");
+    // scene->render_graph.getPass<render::CustomedRenderPass>(customed_pass)->render_func = [this]() {
     // }
     scene->render_graph.addDependency(shadow_pass, customed_pass);
     scene->render_graph.addDependency(customed_pass, cubemap_pass);
@@ -1213,7 +1213,7 @@ bool MainEditorProxy::tryToSelectObject(const Eigen::Vector2f &screen_pos, bool 
     int obj_id = checkObjectHit(screen_pos);
     if (obj_id == -1)
         return false;
-    Geometry::PolygonMesh *obj = std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id]).get();
+    geometry::PolygonMesh *obj = std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObjects()[obj_id]).get();
     updatePropertyWidget(*obj);
     int group_id = scene->getGroupID(obj_id);
     if (group_id == -1)
@@ -1233,8 +1233,8 @@ bool MainEditorProxy::tryToSelectVertex(const Eigen::Vector2f &screen_pos, bool 
     std::cout << "o_id=" << v_id.first << ",v_id=" << v_id.second << std::endl;
     if (v_id.first == -1)
         return false;
-    Geometry::HalfEdgeVertex *vertex =
-        std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[v_id.first])->getVertices()[v_id.second];
+    geometry::HalfEdgeVertex *vertex =
+        std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObjects()[v_id.first])->getVertices()[v_id.second];
     updatePropertyWidget(*vertex);
     selected_vertex_group[v_id.first].insert(v_id.second);
     return true;
@@ -1247,7 +1247,7 @@ bool MainEditorProxy::tryToSelectEdge(const Eigen::Vector2f &screen_pos, bool in
     std::pair<int, uint64_t> e_id = checkEdgeHit(screen_pos);
     if (e_id.first == -1)
         return false;
-    Geometry::MeshEdge *edge = std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(e_id.first)->shape())
+    geometry::MeshEdge *edge = std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(e_id.first)->shape())
                                    ->getUndirectedEdges()[e_id.second];
     updatePropertyWidget(*edge);
     selected_edge_group[e_id.first].insert(e_id.second);
@@ -1261,8 +1261,8 @@ bool MainEditorProxy::tryToSelectFace(const Eigen::Vector2f &screen_pos, bool in
     std::pair<int, int> f_id = checkFaceHit(screen_pos);
     if (f_id.first == -1)
         return false;
-    Geometry::HalfEdgeFace *face =
-        std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[f_id.first])->getFaces()[f_id.second];
+    geometry::HalfEdgeFace *face =
+        std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObjects()[f_id.first])->getFaces()[f_id.second];
     updatePropertyWidget(*face);
     selected_face_group[f_id.first].insert(f_id.second);
     return true;
@@ -1279,7 +1279,7 @@ bool MainEditorProxy::translateSelectObjectOnView(const Eigen::Vector2f &screen_
     cur_cursor_win.x() = cur_cursor_pos.x() / (window->width() >> 1);
     cur_cursor_win.y() = -cur_cursor_pos.y() / (window->height() >> 1);
     for (auto &obj_id : selected_obj_group) {
-        std::shared_ptr<Geometry::Object> &obj = scene->getObject(obj_id);
+        std::shared_ptr<geometry::Object> &obj = scene->getObject(obj_id);
         Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(obj->shape()->centroid());
         Eigen::Vector3f prev =
             camera->NDCSpaceToWorldSpace(Eigen::Vector3f(prev_cursor_win(0), prev_cursor_win(1), ndc_pos.z()));
@@ -1291,17 +1291,17 @@ bool MainEditorProxy::translateSelectObjectOnView(const Eigen::Vector2f &screen_
     // test collision
     if (scene->getObjects().size() > 1) {
         int i = 0;
-        Geometry::PolygonMesh *poly[2];
+        geometry::PolygonMesh *poly[2];
         for (auto &obj : scene->getObjects()) {
-            poly[i++] = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second).get();
+            poly[i++] = std::dynamic_pointer_cast<geometry::PolygonMesh>(obj.second).get();
         }
-        std::unordered_map<int, Geometry::HalfEdgeVertex *> &a = poly[0]->getVertices();
-        std::unordered_map<int, Geometry::HalfEdgeVertex *> &b = poly[1]->getVertices();
-        Geometry::GJK gjk(a.begin(), a.end(), b.begin(), b.end(), [](auto vert) {
+        std::unordered_map<int, geometry::HalfEdgeVertex *> &a = poly[0]->getVertices();
+        std::unordered_map<int, geometry::HalfEdgeVertex *> &b = poly[1]->getVertices();
+        geometry::GJK gjk(a.begin(), a.end(), b.begin(), b.end(), [](auto vert) {
             Eigen::Vector3f &pos = vert->second->position;
             return Eigen::Vector3d(pos.x(), pos.y(), pos.z());
         });
-        Geometry::CollsionResult result = gjk.convexDistance();
+        geometry::CollsionResult result = gjk.convexDistance();
         std::stringstream ss1;
         text_on_window.clear();
         std::string true_str("true");
@@ -1344,9 +1344,9 @@ bool MainEditorProxy::deleteSelectedVertex() {
     for (auto &vertex_group : selected_vertex_group) {
         int obj_id = vertex_group.first;
         for (auto &v_id : vertex_group.second) {
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id))->deleteVertex(v_id);
+            std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id))->deleteVertex(v_id);
         }
-        std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id))->meshFinalized();
+        std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id))->meshFinalized();
     }
     selected_vertex_group.clear();
     return true;
@@ -1356,9 +1356,9 @@ bool MainEditorProxy::deleteSelectedEdge() {
     for (auto &edge_group : selected_edge_group) {
         int obj_id = edge_group.first;
         for (auto &e_id : edge_group.second) {
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id))->deleteEdge(e_id);
+            std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id))->deleteEdge(e_id);
         }
-        std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id))->meshFinalized();
+        std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id))->meshFinalized();
     }
     selected_edge_group.clear();
     return true;
@@ -1378,9 +1378,9 @@ bool MainEditorProxy::deleteSelectedFace() {
     for (auto &face_group : selected_face_group) {
         int obj_id = face_group.first;
         for (auto &f_id : face_group.second) {
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id))->deleteFace(f_id);
+            std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id))->deleteFace(f_id);
         }
-        std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id))->meshFinalized();
+        std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id))->meshFinalized();
     }
     selected_face_group.clear();
     return true;
@@ -1395,13 +1395,13 @@ bool MainEditorProxy::processMultiCut(const Eigen::Vector2f &screen_pos) {
     Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
     Eigen::Vector3f dir = (position - camera->position).normalized();
 
-    Geometry::Ray3f ray(camera->position, dir);
+    geometry::Ray3f ray(camera->position, dir);
     if (camera->type == ORTHOGRAPHIC_TYPE) {
         ray.position = position - camera->z_far * camera->direction;
         ray.direction = camera->direction;
     }
     bool clear_info = false;
-    Geometry::MeshVertexIntersection vertex_inter;
+    geometry::MeshVertexIntersection vertex_inter;
     scene->rayIntersect(ray, vertex_inter);
     if (vertex_inter.is_hit) {
         std::cout << "hit vertex: " << vertex_inter.vertex_id << std::endl;
@@ -1412,14 +1412,14 @@ bool MainEditorProxy::processMultiCut(const Eigen::Vector2f &screen_pos) {
         multcut_path_vertex_info.emplace_back(std::pair<int, int>(0, vertex_inter.vertex_id));
         if (clear_info) {
             int u = multcut_path_vertex_info[multcut_path_vertex_info.size() - 2].second;
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id))
+            std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id))
                 ->addEdge(u, vertex_inter.vertex_id);
             multcut_path_vertex_info.clear();
             multcut_path_vertex_info.emplace_back(std::pair<int, int>(0, vertex_inter.vertex_id));
         }
         return true;
     }
-    Geometry::MeshEdgeIntersection edge_inter;
+    geometry::MeshEdgeIntersection edge_inter;
     scene->rayIntersect(ray, edge_inter);
     if (edge_inter.is_hit) {
         std::cout << "hit edge: " << edge_inter.edge_id << std::endl;
@@ -1428,29 +1428,29 @@ bool MainEditorProxy::processMultiCut(const Eigen::Vector2f &screen_pos) {
         if (multcut_path_vertex_info.size())
             clear_info = true;
         Eigen::Vector3f hit_pos = ray.getHitPos(edge_inter.t);
-        int v_id = std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id))
+        int v_id = std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id))
                        ->addVertexOnEdge(edge_inter.edge_id, hit_pos);
         multcut_path_vertex_info.emplace_back(std::pair<int, int>(1, v_id));
         if (clear_info) {
             int u = multcut_path_vertex_info[multcut_path_vertex_info.size() - 2].second;
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id))->addEdge(u, v_id);
+            std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id))->addEdge(u, v_id);
             multcut_path_vertex_info.clear();
             multcut_path_vertex_info.emplace_back(std::pair<int, int>(1, v_id));
         }
         return true;
     }
-    Geometry::MeshFaceIntersection face_inter;
+    geometry::MeshFaceIntersection face_inter;
     scene->rayIntersect(ray, face_inter);
     if (face_inter.is_hit && multcut_path_vertex_info.size()) {
         std::cout << "hit face: " << face_inter.face_id << std::endl;
         int obj_id = scene->getObjectID(face_inter.name);
         highlight_face_group[obj_id].insert(face_inter.face_id);
         Eigen::Vector3f hit_pos = ray.getHitPos(face_inter.t);
-        int v_id = std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id))
+        int v_id = std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id))
                        ->addVertexOnFace(face_inter.face_id, hit_pos);
         multcut_path_vertex_info.emplace_back(std::pair<int, int>(2, v_id));
         int u = multcut_path_vertex_info[multcut_path_vertex_info.size() - 2].second;
-        std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id))
+        std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id))
             ->addEdge(u, v_id, face_inter.face_id);
     }
     return true;
@@ -1465,8 +1465,8 @@ void MainEditorProxy::startMeshCut() {}
 
 void MainEditorProxy::mirror() {
     for (auto &obj_id : selected_obj_group) {
-        std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-            ->mirrorOnPlane(Geometry::PlaneSurface(Eigen::Vector3f::Zero(), Eigen::Vector3f(1.0, 0.0, 0.0)));
+        std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObjects()[obj_id])
+            ->mirrorOnPlane(geometry::PlaneSurface(Eigen::Vector3f::Zero(), Eigen::Vector3f(1.0, 0.0, 0.0)));
     }
     scene->bvhRebuild();
 }
@@ -1476,16 +1476,16 @@ void MainEditorProxy::updateObject(const Eigen::Matrix4f &trans) {
     for (auto &obj_id : selected_obj_group) {
         int group_id = scene->getGroupID(obj_id);
         if (group_id == -1) {
-            std::shared_ptr<Geometry::Primitive> prim = scene->getObject(obj_id)->shape();
+            std::shared_ptr<geometry::Primitive> prim = scene->getObject(obj_id)->shape();
             prim->transform.homogeneousTransformWithRefCoord(trans, coordinator->getTransform());
 
             VLogging.getLogger("MainEditor")
                 .VWarning("after transform origin={},axis_x={},axis_y={},axis_z={}", prim->transform.origin(),
-                          prim->transform.axis(Utils::AXIS_X), prim->transform.axis(Utils::AXIS_Y),
-                          prim->transform.axis(Utils::AXIS_Z));
+                          prim->transform.axis(utils::AXIS_X), prim->transform.axis(utils::AXIS_Y),
+                          prim->transform.axis(utils::AXIS_Z));
         } else {
-            std::shared_ptr<Geometry::PrimitiveGroup> group =
-                std::dynamic_pointer_cast<Geometry::PrimitiveGroup>(scene->getObjectGroup()[group_id]->shape());
+            std::shared_ptr<geometry::PrimitiveGroup> group =
+                std::dynamic_pointer_cast<geometry::PrimitiveGroup>(scene->getObjectGroup()[group_id]->shape());
             group->transform.homogeneousTransformWithRefCoord(trans, coordinator->getTransform());
         }
     }
@@ -1497,7 +1497,7 @@ void MainEditorProxy::updateVertex(const Eigen::Matrix4f &trans) {
     for (auto &vertex_group : selected_vertex_group) {
         int obj_id = vertex_group.first;
         for (auto &v_id : vertex_group.second) {
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+            std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObjects()[obj_id])
                 ->getVertices()[v_id]
                 ->transform.homogeneousTransformWithRefCoord(trans, coordinator->getTransform());
         }
@@ -1510,7 +1510,7 @@ void MainEditorProxy::updateEdge(const Eigen::Matrix4f &trans) {
     for (auto &edge_group : selected_edge_group) {
         int obj_id = edge_group.first;
         for (auto &e_id : edge_group.second) {
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape())
+            std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape())
                 ->getUndirectedEdges()[e_id]
                 ->transform.homogeneousTransformWithRefCoord(trans, coordinator->getTransform());
         }
@@ -1523,7 +1523,7 @@ void MainEditorProxy::updateFace(const Eigen::Matrix4f &trans) {
     for (auto &face_group : selected_face_group) {
         int obj_id = face_group.first;
         for (auto &f_id : face_group.second) {
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+            std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObjects()[obj_id])
                 ->getFaces()[f_id]
                 ->transform.homogeneousTransformWithRefCoord(trans, coordinator->getTransform());
         }
@@ -1540,12 +1540,12 @@ int MainEditorProxy::checkObjectHit(const Eigen::Vector2f &screen_pos) {
     Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
     Eigen::Vector3f dir = (position - camera->position).normalized();
 
-    Geometry::Ray3f ray(camera->position, dir);
+    geometry::Ray3f ray(camera->position, dir);
     if (camera->type == ORTHOGRAPHIC_TYPE) {
         ray.position = position - camera->z_far * camera->direction;
         ray.direction = camera->direction;
     }
-    Geometry::ObjectIntersection inter;
+    geometry::ObjectIntersection inter;
     scene->rayIntersect(ray, inter);
     VLogging.getLogger("ModelEditor").VDebug("hit object: is_hit = {}, t = {}", inter.is_hit, inter.t);
     if (!inter.is_hit)
@@ -1562,12 +1562,12 @@ std::pair<int, int> MainEditorProxy::checkVertexHit(const Eigen::Vector2f &scree
     Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
     Eigen::Vector3f dir = (position - camera->position).normalized();
 
-    Geometry::Ray3f ray(camera->position, dir);
+    geometry::Ray3f ray(camera->position, dir);
     if (camera->type == ORTHOGRAPHIC_TYPE) {
         ray.position = position - camera->z_far * camera->direction;
         ray.direction = camera->direction;
     }
-    Geometry::MeshVertexIntersection inter;
+    geometry::MeshVertexIntersection inter;
     scene->rayIntersect(ray, inter);
     VLogging.getLogger("ModelEditor").VDebug("hit vertex: is_hit = {}, id = {}", inter.is_hit, inter.vertex_id);
     if (!inter.is_hit)
@@ -1584,12 +1584,12 @@ std::pair<int, uint64_t> MainEditorProxy::checkEdgeHit(const Eigen::Vector2f &sc
     Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
     Eigen::Vector3f dir = (position - camera->position).normalized();
 
-    Geometry::Ray3f ray(camera->position, dir);
+    geometry::Ray3f ray(camera->position, dir);
     if (camera->type == ORTHOGRAPHIC_TYPE) {
         ray.position = position - camera->z_far * camera->direction;
         ray.direction = camera->direction;
     }
-    Geometry::MeshEdgeIntersection inter;
+    geometry::MeshEdgeIntersection inter;
     scene->rayIntersect(ray, inter);
     VLogging.getLogger("ModelEditor").VDebug("hit edge: is_hit = {}, id = {}", inter.is_hit, inter.edge_id);
     if (!inter.is_hit)
@@ -1606,12 +1606,12 @@ std::pair<int, int> MainEditorProxy::checkFaceHit(const Eigen::Vector2f &screen_
     Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
     Eigen::Vector3f dir = (position - camera->position).normalized();
 
-    Geometry::Ray3f ray(camera->position, dir);
+    geometry::Ray3f ray(camera->position, dir);
     if (camera->type == ORTHOGRAPHIC_TYPE) {
         ray.position = position - camera->z_far * camera->direction;
         ray.direction = camera->direction;
     }
-    Geometry::MeshFaceIntersection inter;
+    geometry::MeshFaceIntersection inter;
     scene->rayIntersect(ray, inter);
     VLogging.getLogger("ModelEditor").VDebug("hit face: is_hit = {}, id = {}", inter.is_hit, inter.face_id);
     if (!inter.is_hit)
@@ -1628,7 +1628,7 @@ void MainEditorProxy::checkCoordinatorHit(const Eigen::Vector2f &screen_pos) {
     Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
     Eigen::Vector3f dir = (position - camera->position).normalized();
 
-    Geometry::Ray3f ray(camera->position, dir);
+    geometry::Ray3f ray(camera->position, dir);
     if (camera->type == ORTHOGRAPHIC_TYPE) {
         ray.position = position - camera->z_far * camera->direction;
         ray.direction = camera->direction;
@@ -1640,25 +1640,25 @@ void MainEditorProxy::loadObject(const std::string &filename) { scene->loadObjec
 
 void MainEditorProxy::saveObject(const std::string &filename) {
     for (auto &obj_id : selected_obj_group) {
-        std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])->saveToFile(filename);
+        std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObjects()[obj_id])->saveToFile(filename);
     }
 }
 
-void MainEditorProxy::createBasicObject(Geometry::BasicObjectType type) {
+void MainEditorProxy::createBasicObject(geometry::BasicObjectType type) {
     switch (type) {
-    case Geometry::MeshPlane: {
-        std::shared_ptr<Geometry::Plane> plane = std::make_shared<Geometry::Plane>();
-        scene->addObject(std::make_shared<Geometry::Object>(plane));
+    case geometry::MeshPlane: {
+        std::shared_ptr<geometry::Plane> plane = std::make_shared<geometry::Plane>();
+        scene->addObject(std::make_shared<geometry::Object>(plane));
         break;
     }
-    case Geometry::MeshCube: {
-        std::shared_ptr<Geometry::Cube> cube = std::make_shared<Geometry::Cube>();
-        scene->addObject(std::make_shared<Geometry::Object>(cube));
+    case geometry::MeshCube: {
+        std::shared_ptr<geometry::Cube> cube = std::make_shared<geometry::Cube>();
+        scene->addObject(std::make_shared<geometry::Object>(cube));
         break;
     }
-    case Geometry::MeshSphere: {
-        std::shared_ptr<Geometry::Sphere> sphere = std::make_shared<Geometry::Sphere>();
-        scene->addObject(std::make_shared<Geometry::Object>(sphere));
+    case geometry::MeshSphere: {
+        std::shared_ptr<geometry::Sphere> sphere = std::make_shared<geometry::Sphere>();
+        scene->addObject(std::make_shared<geometry::Object>(sphere));
         break;
     }
     default:
@@ -1668,7 +1668,7 @@ void MainEditorProxy::createBasicObject(Geometry::BasicObjectType type) {
 }
 
 void MainEditorProxy::setRenderMode(int mode) {
-    scene->render_graph.getPass<Render::ForwardRenderPass>("forward_pass")->setRenderMode(scene.get(), mode);
+    scene->render_graph.getPass<render::ForwardRenderPass>("forward_pass")->setRenderMode(scene.get(), mode);
 }
 
 void MainEditorProxy::reconstructObject(const std::string &filename) { scene->loadObject(filename, POINTS_CLOUD); }
@@ -1683,7 +1683,7 @@ void MainEditorProxy::loadGLTF(const std::string &filename) {
 void MainEditorProxy::importImagePlane(const std::string &filename) {
     Camera *camera = scene->getCamera();
     if (camera->type == ORTHOGRAPHIC_TYPE) {
-        std::shared_ptr<Geometry::Plane> img_plane = std::make_shared<Geometry::Plane>(filename);
+        std::shared_ptr<geometry::Plane> img_plane = std::make_shared<geometry::Plane>(filename);
         Eigen::Vector3f place_pos = 200 * camera->direction;
         Eigen::Vector3f target_normal = -camera->direction;
         float cos_theta = target_normal.dot(Eigen::Vector3f(0.0, 1.0, 0.0));
@@ -1708,7 +1708,7 @@ void MainEditorProxy::importImagePlane(const std::string &filename) {
             img_plane->rotate(PI, Eigen::Vector3f(1.0, 0.0, 0.0));
         }
         img_plane->translate(place_pos);
-        scene->addObject(std::make_shared<Geometry::Object>(img_plane));
+        scene->addObject(std::make_shared<geometry::Object>(img_plane));
     }
 }
 
@@ -1716,8 +1716,8 @@ void MainEditorProxy::setRenderOption(bool enable_GI) { scene->setRenderOption(e
 
 void MainEditorProxy::smooth(int level, bool is_global_smooth) {
     for (auto &obj_id : selected_obj_group) {
-        std::shared_ptr<Geometry::PolygonMesh> mesh =
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
+        std::shared_ptr<geometry::PolygonMesh> mesh =
+            std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id)->shape());
         if (mesh)
             mesh->smooth(level, is_global_smooth);
     }
@@ -1734,18 +1734,18 @@ void MainEditorProxy::resetPhysicalTrait() {}
 void MainEditorProxy::updateSceneHierarchy() {
     for (auto &obj : scene->getObjects()) {
         std::cout << "obj name=" << obj.second->name() << std::endl;
-        std::shared_ptr<Geometry::Primitive> prim = obj.second->shape();
-        std::shared_ptr<Geometry::PolygonMesh> mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(prim);
+        std::shared_ptr<geometry::Primitive> prim = obj.second->shape();
+        std::shared_ptr<geometry::PolygonMesh> mesh = std::dynamic_pointer_cast<geometry::PolygonMesh>(prim);
         if (mesh) {
-            std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertices = mesh->getVertices();
+            std::unordered_map<int, geometry::HalfEdgeVertex *> &vertices = mesh->getVertices();
             for (auto &vertex : vertices) {
                 std::cout << "vertex name=" << vertex.second->name() << std::endl;
             }
-            std::unordered_map<uint64_t, Geometry::MeshEdge *> &edges = mesh->getUndirectedEdges();
+            std::unordered_map<uint64_t, geometry::MeshEdge *> &edges = mesh->getUndirectedEdges();
             for (auto &edge : edges) {
                 std::cout << "edge name=" << edge.second->name() << std::endl;
             }
-            std::unordered_map<int, Geometry::HalfEdgeFace *> &faces = mesh->getFaces();
+            std::unordered_map<int, geometry::HalfEdgeFace *> &faces = mesh->getFaces();
             for (auto &face : faces) {
                 std::cout << "face name=" << face.second->name() << std::endl;
             }
@@ -1780,7 +1780,7 @@ void MainEditorProxy::initScene() {
         return;
     scene->initScene();
     // initilized default materials
-    Render::MaterialLibrary::instance().initMaterialLibrary();
+    render::MaterialLibrary::instance().initMaterialLibrary();
     editor_mode_config[current_editor_mode]();
     VernonTimer::sceneStartup();
     is_inited = true;
@@ -1853,8 +1853,8 @@ void MainEditorProxy::render() {
 
 void MainEditorProxy::subdivision(int level) {
     for (auto &obj_id : selected_obj_group) {
-        std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-            ->subdivision(Geometry::CATNULLCLARK_SUBDIVISION, level);
+        std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObjects()[obj_id])
+            ->subdivision(geometry::CATNULLCLARK_SUBDIVISION, level);
     }
 }
 
@@ -1901,7 +1901,7 @@ bool MainEditorProxy::setupObjectCoordinate(CoordinateMode mode) {
         for (auto &obj_id : selected_obj_group) {
             group_ids.insert(scene->getGroupID(obj_id));
         }
-        std::pair<Utils::Transformf, bool> transform;
+        std::pair<utils::Transformf, bool> transform;
         // select a group
         if (group_ids.size() == 1 && *(group_ids.begin()) != -1) {
             int group_id = *(group_ids.begin());
@@ -1910,7 +1910,7 @@ bool MainEditorProxy::setupObjectCoordinate(CoordinateMode mode) {
             int obj_id = *selected_obj_group.begin();
             transform = scene->getObjectTransform(obj_id);
         } else { // select mixed items, maybe objects or groups or both
-            tmp_primitive_group.reset(new Geometry::PrimitiveGroup());
+            tmp_primitive_group.reset(new geometry::PrimitiveGroup());
             for (auto &obj_id : selected_obj_group) {
                 tmp_primitive_group->packIntoGroup(scene->getObject(obj_id)->shape());
             }
@@ -1924,15 +1924,15 @@ bool MainEditorProxy::setupObjectCoordinate(CoordinateMode mode) {
     return false;
 }
 
-std::pair<Utils::Transformf, bool> getPrimitiveTransform(Geometry::Primitive *prim, Scene *scene) {
+std::pair<utils::Transformf, bool> getPrimitiveTransform(geometry::Primitive *prim, Scene *scene) {
     switch (prim->coordMode()) {
-    case Utils::WorldCoordinate:
+    case utils::WorldCoordinate:
         return {prim->worldTransform(), true};
-    case Utils::CameraCoordinate:
-        return {Utils::Transform(scene->getCamera()->position, scene->getCamera()->u, scene->getCamera()->v,
+    case utils::CameraCoordinate:
+        return {utils::Transform(scene->getCamera()->position, scene->getCamera()->u, scene->getCamera()->v,
                                  scene->getCamera()->direction),
                 true};
-    case Utils::LocalCoordinate:
+    case utils::LocalCoordinate:
         return {prim->localTransform(), false};
     default:
         break;
@@ -1944,23 +1944,23 @@ bool MainEditorProxy::setupVertexCoordinate(CoordinateMode mode) {
     if (selected_vertex_group.size()) {
         int size = 0;
         Eigen::Vector3f centroid(Eigen::Vector3f::Zero());
-        std::pair<Utils::Transformf, bool> transform;
+        std::pair<utils::Transformf, bool> transform;
         if (selected_vertex_group.size() == 1 && selected_vertex_group.begin()->second.size() == 1) {
             // select one vertex on one object
             int obj_id = selected_vertex_group.begin()->first;
             int v_id = *(selected_vertex_group.begin()->second.begin());
             transform = getPrimitiveTransform(
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])->getVertices()[v_id],
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObjects()[obj_id])->getVertices()[v_id],
                 scene.get());
         } else {
             // select multiple object or multiple vertices
-            tmp_primitive_group.reset(new Geometry::PrimitiveGroup());
+            tmp_primitive_group.reset(new geometry::PrimitiveGroup());
             for (auto &vertex_group : selected_vertex_group) {
                 int obj_id = vertex_group.first;
-                std::shared_ptr<Geometry::PolygonMesh> mesh =
-                    std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id));
+                std::shared_ptr<geometry::PolygonMesh> mesh =
+                    std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id));
                 for (auto &v_id : vertex_group.second) {
-                    std::shared_ptr<Geometry::HalfEdgeVertex> p(mesh->getVertices()[v_id]);
+                    std::shared_ptr<geometry::HalfEdgeVertex> p(mesh->getVertices()[v_id]);
                     tmp_primitive_group->packIntoGroup(p);
                 }
             }
@@ -1980,24 +1980,24 @@ bool MainEditorProxy::setupEdgeCoordinate(CoordinateMode mode) {
     if (selected_edge_group.size()) {
         int size = 0;
         Eigen::Vector3f centroid(Eigen::Vector3f::Zero());
-        std::pair<Utils::Transformf, bool> transform;
+        std::pair<utils::Transformf, bool> transform;
         if (selected_edge_group.size() == 1 && selected_edge_group.begin()->second.size() == 1) {
             // select one edge on one object
             int obj_id = selected_edge_group.begin()->first;
             uint64_t e_id = *(selected_edge_group.begin()->second.begin());
             transform =
-                getPrimitiveTransform(std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                getPrimitiveTransform(std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObjects()[obj_id])
                                           ->getUndirectedEdges()[e_id],
                                       scene.get());
         } else {
             // select multiple object or multiple edges
-            tmp_primitive_group.reset(new Geometry::PrimitiveGroup());
+            tmp_primitive_group.reset(new geometry::PrimitiveGroup());
             for (auto &edge_group : selected_edge_group) {
                 int obj_id = edge_group.first;
-                std::shared_ptr<Geometry::PolygonMesh> mesh =
-                    std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id));
+                std::shared_ptr<geometry::PolygonMesh> mesh =
+                    std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id));
                 for (auto &e_id : edge_group.second) {
-                    std::shared_ptr<Geometry::MeshEdge> p(mesh->getUndirectedEdges()[e_id]);
+                    std::shared_ptr<geometry::MeshEdge> p(mesh->getUndirectedEdges()[e_id]);
                     tmp_primitive_group->packIntoGroup(p);
                 }
             }
@@ -2017,23 +2017,23 @@ bool MainEditorProxy::setupFaceCoordinate(CoordinateMode mode) {
     if (selected_face_group.size()) {
         int size = 0;
         Eigen::Vector3f centroid(Eigen::Vector3f::Zero());
-        std::pair<Utils::Transformf, bool> transform;
+        std::pair<utils::Transformf, bool> transform;
         if (selected_face_group.size() == 1 && selected_face_group.begin()->second.size() == 1) {
             // select one face on one object
             int obj_id = selected_face_group.begin()->first;
             int f_id = *(selected_face_group.begin()->second.begin());
             transform = getPrimitiveTransform(
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])->getFaces()[f_id],
+                std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObjects()[obj_id])->getFaces()[f_id],
                 scene.get());
         } else {
             // select multiple object or multiple faces
-            tmp_primitive_group.reset(new Geometry::PrimitiveGroup());
+            tmp_primitive_group.reset(new geometry::PrimitiveGroup());
             for (auto &face_group : selected_face_group) {
                 int obj_id = face_group.first;
-                std::shared_ptr<Geometry::PolygonMesh> mesh =
-                    std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id));
+                std::shared_ptr<geometry::PolygonMesh> mesh =
+                    std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(obj_id));
                 for (auto &f_id : face_group.second) {
-                    std::shared_ptr<Geometry::HalfEdgeFace> p(mesh->getFaces()[f_id]);
+                    std::shared_ptr<geometry::HalfEdgeFace> p(mesh->getFaces()[f_id]);
                     tmp_primitive_group->packIntoGroup(p);
                 }
             }
@@ -2200,7 +2200,7 @@ bool MainEditorProxy::coordinateHighlight(const Eigen::Vector2f &screen_pos) {
     Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
     Eigen::Vector3f dir = (position - camera->position).normalized();
 
-    Geometry::Ray3f ray(camera->position, dir);
+    geometry::Ray3f ray(camera->position, dir);
     if (camera->type == ORTHOGRAPHIC_TYPE) {
         ray.position = position - camera->z_far * camera->direction;
         ray.direction = camera->direction;
@@ -2213,18 +2213,18 @@ void MainEditorProxy::setEditMode(MainEditorState state) {
     cur_state = state;
     switch (state) {
     case ObjectEditMode:
-        scene->render_graph.getPass<Render::ForwardRenderPass>("forward_pass")->setRenderMode(scene.get(), ENABLE_FACE);
+        scene->render_graph.getPass<render::ForwardRenderPass>("forward_pass")->setRenderMode(scene.get(), ENABLE_FACE);
         break;
     case VertexEditMode:
-        scene->render_graph.getPass<Render::ForwardRenderPass>("forward_pass")
+        scene->render_graph.getPass<render::ForwardRenderPass>("forward_pass")
             ->setRenderMode(scene.get(), ENABLE_VERTEX | ENABLE_EDGE | ENABLE_FACE);
         break;
     case EdgeEditMode:
-        scene->render_graph.getPass<Render::ForwardRenderPass>("forward_pass")
+        scene->render_graph.getPass<render::ForwardRenderPass>("forward_pass")
             ->setRenderMode(scene.get(), ENABLE_EDGE | ENABLE_FACE);
         break;
     case FaceEditMode:
-        scene->render_graph.getPass<Render::ForwardRenderPass>("forward_pass")
+        scene->render_graph.getPass<render::ForwardRenderPass>("forward_pass")
             ->setRenderMode(scene.get(), ENABLE_EDGE | ENABLE_FACE);
         break;
     default:
@@ -2293,11 +2293,11 @@ bool MainEditorProxy::checkSelectedFaceRegion(const Eigen::Vector2f &start_pos, 
     float min_y = start_ndc_pos.y() < end_ndc_pos.y() ? start_ndc_pos.y() : end_ndc_pos.y();
     float max_y = start_ndc_pos.y() > end_ndc_pos.y() ? start_ndc_pos.y() : end_ndc_pos.y();
 
-    Geometry::ViewField region =
+    geometry::ViewField region =
         scene->getCamera()->getSelectedRegion(Eigen::Vector3f(min_x, min_y, 1.0), Eigen::Vector3f(max_x, max_y, 1.0));
-    Geometry::SurfaceFaceRelation relations;
-    std::function<bool(Geometry::SurfaceRelationType)> filter = [](Geometry::SurfaceRelationType rel) {
-        if (rel == Geometry::BELOW)
+    geometry::SurfaceFaceRelation relations;
+    std::function<bool(geometry::SurfaceRelationType)> filter = [](geometry::SurfaceRelationType rel) {
+        if (rel == geometry::BELOW)
             return true;
         return false;
     };
@@ -2325,11 +2325,11 @@ bool MainEditorProxy::checkSelectedEdgeRegion(const Eigen::Vector2f &start_pos, 
     float min_y = start_ndc_pos.y() < end_ndc_pos.y() ? start_ndc_pos.y() : end_ndc_pos.y();
     float max_y = start_ndc_pos.y() > end_ndc_pos.y() ? start_ndc_pos.y() : end_ndc_pos.y();
 
-    Geometry::ViewField region =
+    geometry::ViewField region =
         scene->getCamera()->getSelectedRegion(Eigen::Vector3f(min_x, min_y, 1.0), Eigen::Vector3f(max_x, max_y, 1.0));
-    Geometry::SurfaceEdgeRelation relations;
-    std::function<bool(Geometry::SurfaceRelationType)> filter = [](Geometry::SurfaceRelationType rel) {
-        if (rel == Geometry::BELOW)
+    geometry::SurfaceEdgeRelation relations;
+    std::function<bool(geometry::SurfaceRelationType)> filter = [](geometry::SurfaceRelationType rel) {
+        if (rel == geometry::BELOW)
             return true;
         return false;
     };
@@ -2357,11 +2357,11 @@ bool MainEditorProxy::checkSelectedVertexRegion(const Eigen::Vector2f &start_pos
     float min_y = start_ndc_pos.y() < end_ndc_pos.y() ? start_ndc_pos.y() : end_ndc_pos.y();
     float max_y = start_ndc_pos.y() > end_ndc_pos.y() ? start_ndc_pos.y() : end_ndc_pos.y();
 
-    Geometry::ViewField region =
+    geometry::ViewField region =
         scene->getCamera()->getSelectedRegion(Eigen::Vector3f(min_x, min_y, 1.0), Eigen::Vector3f(max_x, max_y, 1.0));
-    Geometry::SurfaceVertexRelation relations;
-    std::function<bool(Geometry::SurfaceRelationType)> filter = [](Geometry::SurfaceRelationType rel) {
-        if (rel == Geometry::BELOW)
+    geometry::SurfaceVertexRelation relations;
+    std::function<bool(geometry::SurfaceRelationType)> filter = [](geometry::SurfaceRelationType rel) {
+        if (rel == geometry::BELOW)
             return true;
         return false;
     };
@@ -2386,17 +2386,17 @@ void MainEditorProxy::rollBack() {
 
 bool MainEditorProxy::robotSim() {
     // test convex
-    // std::shared_ptr<Geometry::PolygonMesh> bunny =
-    //     std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "models/bunny.obj");
-    std::shared_ptr<Geometry::PolygonMesh> bunny =
-        std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "robotics/models/littledog/meshes/body.obj");
-    Geometry::QuickHull algo(bunny.get());
-    std::shared_ptr<Geometry::PolygonMesh> mesh(algo.generate());
-    // scene->AddObject(std::make_shared<Geometry::Sphere>());
-    // scene->addObject(std::make_shared<Geometry::Cube>());
+    // std::shared_ptr<geometry::PolygonMesh> bunny =
+    //     std::make_shared<geometry::PolygonMesh>(vernon_base_dir + "models/bunny.obj");
+    std::shared_ptr<geometry::PolygonMesh> bunny =
+        std::make_shared<geometry::PolygonMesh>(vernon_base_dir + "robotics/models/littledog/meshes/body.obj");
+    geometry::QuickHull algo(bunny.get());
+    std::shared_ptr<geometry::PolygonMesh> mesh(algo.generate());
+    // scene->AddObject(std::make_shared<geometry::Sphere>());
+    // scene->addObject(std::make_shared<geometry::Cube>());
     // scene->addObject(mesh);
 
-    // PhysicsEngine::PhysicsSimulator sim;
+    // physics::PhysicsSimulator sim;
     // sim.setScene(scene.get());
     // float _time_step = 20.0f;
     // float ts = 0;
@@ -2416,6 +2416,6 @@ bool MainEditorProxy::robotSim() {
     return true;
 }
 
-MainEditorProxy::~MainEditorProxy() { Render::MaterialLibrary::instance().clearMaterialLibrary(); }
+MainEditorProxy::~MainEditorProxy() { render::MaterialLibrary::instance().clearMaterialLibrary(); }
 
-} // namespace Vernon
+} // namespace vernon

@@ -5,8 +5,8 @@
 #include "env.h"
 #include <atomic>
 #include <ostream>
-namespace Vernon {
-namespace Symbolic {
+namespace vernon {
+namespace symbolic {
 
 using PyEnv = PythonEnv;
 
@@ -345,40 +345,40 @@ Expression operator^(T val, const Expression &e) {
     return PyEnv::pyModule("sympy").attr("Pow")(val, e);
 }
 
-Vernon::Symbolic::Expression pow(const Vernon::Symbolic::Expression &base, const Vernon::Symbolic::Expression &power);
-Vernon::Symbolic::Expression log(const Vernon::Symbolic::Expression &anti);
-Vernon::Symbolic::Expression sin(const Vernon::Symbolic::Expression &e);
-Vernon::Symbolic::Expression cos(const Vernon::Symbolic::Expression &e);
-Vernon::Symbolic::Expression sinh(const Vernon::Symbolic::Expression &e);
-Vernon::Symbolic::Expression cosh(const Vernon::Symbolic::Expression &e);
-Vernon::Symbolic::Expression exp(const Vernon::Symbolic::Expression &e);
-Vernon::Symbolic::Expression sqrt(const Vernon::Symbolic::Expression &e);
+vernon::symbolic::Expression pow(const vernon::symbolic::Expression &base, const vernon::symbolic::Expression &power);
+vernon::symbolic::Expression log(const vernon::symbolic::Expression &anti);
+vernon::symbolic::Expression sin(const vernon::symbolic::Expression &e);
+vernon::symbolic::Expression cos(const vernon::symbolic::Expression &e);
+vernon::symbolic::Expression sinh(const vernon::symbolic::Expression &e);
+vernon::symbolic::Expression cosh(const vernon::symbolic::Expression &e);
+vernon::symbolic::Expression exp(const vernon::symbolic::Expression &e);
+vernon::symbolic::Expression sqrt(const vernon::symbolic::Expression &e);
 
-} // namespace Symbolic
-} // namespace Vernon
+} // namespace symbolic
+} // namespace vernon
 
 namespace std {
 
-Vernon::Symbolic::Expression pow(const Vernon::Symbolic::Expression &e, const Vernon::Symbolic::Expression &power);
-Vernon::Symbolic::Expression log(const Vernon::Symbolic::Expression &anti);
+vernon::symbolic::Expression pow(const vernon::symbolic::Expression &e, const vernon::symbolic::Expression &power);
+vernon::symbolic::Expression log(const vernon::symbolic::Expression &anti);
 
-// Vernon::Symbolic::Expression sin(const Vernon::Symbolic::Symbol &s);
-Vernon::Symbolic::Expression sin(const Vernon::Symbolic::Expression &e);
+// vernon::symbolic::Expression sin(const vernon::symbolic::Symbol &s);
+vernon::symbolic::Expression sin(const vernon::symbolic::Expression &e);
 
-// Vernon::Symbolic::Expression cos(const Vernon::Symbolic::Symbol &s);
-Vernon::Symbolic::Expression cos(const Vernon::Symbolic::Expression &e);
+// vernon::symbolic::Expression cos(const vernon::symbolic::Symbol &s);
+vernon::symbolic::Expression cos(const vernon::symbolic::Expression &e);
 
-// Vernon::Symbolic::Expression sinh(const Vernon::Symbolic::Symbol &s);
-Vernon::Symbolic::Expression sinh(const Vernon::Symbolic::Expression &e);
+// vernon::symbolic::Expression sinh(const vernon::symbolic::Symbol &s);
+vernon::symbolic::Expression sinh(const vernon::symbolic::Expression &e);
 
-// Vernon::Symbolic::Expression cosh(const Vernon::Symbolic::Symbol &s);
-Vernon::Symbolic::Expression cosh(const Vernon::Symbolic::Expression &e);
+// vernon::symbolic::Expression cosh(const vernon::symbolic::Symbol &s);
+vernon::symbolic::Expression cosh(const vernon::symbolic::Expression &e);
 
-// Vernon::Symbolic::Expression exp(const Vernon::Symbolic::Symbol &s);
-Vernon::Symbolic::Expression exp(const Vernon::Symbolic::Expression &e);
+// vernon::symbolic::Expression exp(const vernon::symbolic::Symbol &s);
+vernon::symbolic::Expression exp(const vernon::symbolic::Expression &e);
 
-// Vernon::Symbolic::Expression sqrt(const Vernon::Symbolic::Symbol &s);
-Vernon::Symbolic::Expression sqrt(const Vernon::Symbolic::Expression &e);
+// vernon::symbolic::Expression sqrt(const vernon::symbolic::Symbol &s);
+vernon::symbolic::Expression sqrt(const vernon::symbolic::Expression &e);
 
 } // namespace std
 

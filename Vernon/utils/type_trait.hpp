@@ -4,7 +4,7 @@
 #include <tuple>
 #include <type_traits>
 
-namespace Vernon {
+namespace vernon {
 
 // Helper template to check if T is one of Ts
 template <typename T, typename... Ts> struct is_any_same;
@@ -24,6 +24,6 @@ template <typename T, typename... Ts> constexpr bool is_any_same_v = is_any_same
 
 template <typename... Ts> struct TypeCatagory { using type = std::tuple<Ts...>; };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

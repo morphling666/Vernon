@@ -13,7 +13,7 @@
 
 #include "render/material/material.h"
 
-namespace Vernon {
+namespace vernon {
 
 class MaterialNode {
 public:
@@ -69,29 +69,29 @@ public:
         return true;
     }
     std::string &getFunctionCode() { return function_code; }
-    virtual void dumpUniformParameters(std::vector<Render::UniformAttribute> &attrs) {
+    virtual void dumpUniformParameters(std::vector<render::UniformAttribute> &attrs) {
         std::string prefix = node_name + std::to_string(node_id) + "_";
         for (auto &param : uniform_param_list) {
-            Render::UniformAttribute attr;
+            render::UniformAttribute attr;
             attr.name = prefix + param.first;
             attr.count = 1;
             attr.value = node_inputs[param.first];
             if (node_inputs[param.first].type() == typeid(float)) {
-                attr.type = Render::SCALAR_FLOAT;
+                attr.type = render::SCALAR_FLOAT;
             } else if (node_inputs[param.first].type() == typeid(int)) {
-                attr.type = Render::SCALAR_INT;
-            } else if (node_inputs[param.first].type() == typeid(Render::Sampler2D)) {
-                attr.type = Render::SAMPLER2D;
+                attr.type = render::SCALAR_INT;
+            } else if (node_inputs[param.first].type() == typeid(render::Sampler2D)) {
+                attr.type = render::SAMPLER2D;
             } else if (node_inputs[param.first].type() == typeid(Eigen::Vector2f)) {
-                attr.type = Render::VECTOR2;
+                attr.type = render::VECTOR2;
             } else if (node_inputs[param.first].type() == typeid(Eigen::Vector3f)) {
-                attr.type = Render::VECTOR3;
+                attr.type = render::VECTOR3;
             } else if (node_inputs[param.first].type() == typeid(Eigen::Vector4f)) {
-                attr.type = Render::VECTOR4;
+                attr.type = render::VECTOR4;
             } else if (node_inputs[param.first].type() == typeid(Eigen::Matrix3f)) {
-                attr.type = Render::MATRIX3x3;
+                attr.type = render::MATRIX3x3;
             } else if (node_inputs[param.first].type() == typeid(Eigen::Matrix4f)) {
-                attr.type = Render::MATRIX4x4;
+                attr.type = render::MATRIX4x4;
             }
             attrs.emplace_back(attr);
         }
@@ -156,8 +156,8 @@ public:
         insertInput<Eigen::Vector3f>("normal", Eigen::Vector3f(0.5, 0.5, 0.5));
         insertInput<Eigen::Vector3f>("occlusion_color", Eigen::Vector3f::Zero());
         insertOutput<Eigen::Vector3f>("RGB", Eigen::Vector3f::Zero());
-        Render::BlinnPhongMaterial material;
-        TypeInfo<Render::BlinnPhongMaterial>::forEachVar(material, [&](auto field, auto &&var) {
+        render::BlinnPhongMaterial material;
+        TypeInfo<render::BlinnPhongMaterial>::forEachVar(material, [&](auto field, auto &&var) {
             std::string name(field.name.data());
             insertInput(name, var);
             field.property_list.forEach([&](auto property) {
@@ -197,8 +197,8 @@ public:
         insertInput<Eigen::Vector3f>("emissive_color", Eigen::Vector3f::Zero());
         insertInput<Eigen::Vector3f>("occlusion_color", Eigen::Vector3f::Zero());
         insertOutput<Eigen::Vector3f>("RGB", Eigen::Vector3f::Zero());
-        Render::PBRMaterial material;
-        TypeInfo<Render::PBRMaterial>::forEachVar(material, [&](auto field, auto &&var) {
+        render::PBRMaterial material;
+        TypeInfo<render::PBRMaterial>::forEachVar(material, [&](auto field, auto &&var) {
             std::string name(field.name.data());
             insertInput(name, var);
             field.property_list.forEach([&](auto property) {
@@ -379,7 +379,7 @@ class TextureSamplerNode : public MaterialNode {
 public:
     TextureSamplerNode() {
         insertInput<Eigen::Vector2f>("UVs", Eigen::Vector2f::Zero());
-        insertInput<Render::Sampler2D>("Sampler", Render::Sampler2D());
+        insertInput<render::Sampler2D>("Sampler", render::Sampler2D());
         insertOutput<Eigen::Vector3f>("RGB", Eigen::Vector3f::Zero());
         node_outputs_expand["RGB"].emplace_back(std::pair("R", 0.0f));
         node_outputs_expand["RGB"].emplace_back(std::pair("G", 0.0f));
@@ -387,8 +387,8 @@ public:
         node_outputs_expand["RGB"].emplace_back(std::pair("A", 0.0f));
         node_outputs_expand["RGB"].emplace_back(
             std::pair<std::string, Eigen::Vector4f>("RGBA", Eigen::Vector4f::Zero()));
-        Render::Sampler2D sampler;
-        TypeInfo<Render::Sampler2D>::forEachVar(sampler, [&](auto field, auto &&var) {
+        render::Sampler2D sampler;
+        TypeInfo<render::Sampler2D>::forEachVar(sampler, [&](auto field, auto &&var) {
             std::string name = "Sampler";
             field.property_list.forEach([&](auto property) {
                 std::string property_name(property.name.data());
@@ -400,7 +400,7 @@ public:
     void _setInput(const std::string &name, std::any &&value) override {
         std::cout << "Sampler node set input=" << value.type().name() << std::endl;
         if (value.type() == typeid(std::string) && name == "Sampler") {
-            setInput<Render::Sampler2D>("Sampler", Render::Sampler2D(std::any_cast<std::string>(value)));
+            setInput<render::Sampler2D>("Sampler", render::Sampler2D(std::any_cast<std::string>(value)));
         } else {
             std::cout << "sampler type name=" << value.type().name() << std::endl;
         }
@@ -430,7 +430,7 @@ public:
                     uniform_param_list[input.first] = std::string("uniform float " + prefix + input.first);
                 } else if (node_inputs[input.first].type() == typeid(int)) {
                     uniform_param_list[input.first] = std::string("uniform int " + prefix + input.first);
-                } else if (node_inputs[input.first].type() == typeid(Render::Sampler2D)) {
+                } else if (node_inputs[input.first].type() == typeid(render::Sampler2D)) {
                     uniform_param_list[input.first] = std::string("uniform sampler2D " + prefix + input.first);
                 } else if (node_inputs[input.first].type() == typeid(Eigen::Vector2f)) {
                     uniform_param_list[input.first] = std::string("uniform vec2 " + prefix + input.first);
@@ -495,12 +495,12 @@ public:
 class GlobalTimeNode : public MaterialNode {
 public:
     GlobalTimeNode() { insertOutput<float>("out", 0.0); }
-    void dumpUniformParameters(std::vector<Render::UniformAttribute> &attrs) override {
-        Render::UniformAttribute attr;
+    void dumpUniformParameters(std::vector<render::UniformAttribute> &attrs) override {
+        render::UniformAttribute attr;
         attr.name = "time_ms";
         attr.count = 1;
         attr.value = 0.0;
-        attr.type = Render::SCALAR_FLOAT;
+        attr.type = render::SCALAR_FLOAT;
         attrs.emplace_back(attr);
     }
     std::string &codeGenerate() override {
@@ -816,6 +816,6 @@ FIELD_END
 REGISTER_TO_FC(MaterialNodeFactory, "Utils")
 CLASS_REFLECTION_END
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif // MATERIALNODE_H

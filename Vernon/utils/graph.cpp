@@ -5,7 +5,7 @@
 using namespace std;
 using namespace Eigen;
 
-namespace Vernon {
+namespace vernon {
 
 Graph::Graph() {}
 
@@ -277,4 +277,4 @@ Graph::~Graph() {
         deleteEdge(edge.first, edge.second);
 }
 
-} // namespace Vernon
+} // namespace vernon

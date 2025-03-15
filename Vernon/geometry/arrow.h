@@ -3,8 +3,8 @@
 
 #include "mesh/polygon_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 class Arrow : public PolygonMesh {
 public:
@@ -36,7 +36,7 @@ protected:
     int longitude_level;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

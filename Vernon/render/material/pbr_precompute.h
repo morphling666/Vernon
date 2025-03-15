@@ -4,8 +4,8 @@
 #include <Eigen/Eigen>
 #include <string>
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 class PBRPrecompute {
 public:
@@ -18,7 +18,7 @@ private:
     static Eigen::Vector3f IntegrateEmu(Eigen::Vector3f &outgoing, float roughness, float o_dot_n, Eigen::Vector3f &Ei);
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif // PBRPRECOMPUTE_H

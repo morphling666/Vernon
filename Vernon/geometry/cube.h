@@ -3,8 +3,8 @@
 
 #include "mesh/polygon_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 class Cube : public PolygonMesh {
 public:
     Cube();
@@ -25,7 +25,7 @@ protected:
     };
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

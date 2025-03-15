@@ -3,7 +3,7 @@
 
 #include "shading_stroke.h"
 
-namespace Vernon {
+namespace vernon {
 class EngraveStroke : public ShadingStroke {
 public:
     EngraveStroke(Scene *sc);
@@ -11,5 +11,5 @@ public:
     void strokeTerminate() override;
 };
 
-} // namespace Vernon
+} // namespace vernon
 #endif

@@ -4,7 +4,7 @@
 using namespace std;
 using namespace Eigen;
 
-namespace Vernon {
+namespace vernon {
 
 AVLNode *AVL::insertNode(Parabola &v) {
     if (!root) {
@@ -420,4 +420,4 @@ vector<AVLNode *> &AVL::updateBeachLine(float BeachLine) {
     return *node_list;
 }
 
-} // namespace Vernon
+} // namespace vernon

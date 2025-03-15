@@ -5,10 +5,10 @@
 #include "mesh/polygon_mesh.h"
 #include "render/shader.h"
 
-namespace Vernon {
+namespace vernon {
 
 class Scene;
-namespace Geometry {
+namespace geometry {
 
 struct CoordinateTrait {
 public:
@@ -18,7 +18,7 @@ public:
 protected:
     void customedRenderFace(Scene *scene, PolygonMesh *mesh);
     Eigen::Vector3f color;
-    Render::Shader coord_shader;
+    render::Shader coord_shader;
 };
 class CoordinateMover : public PolygonMesh, public CoordinateTrait {
 public:
@@ -37,7 +37,7 @@ public:
     CoordinateScaler(const Eigen::Vector3f &size, const Eigen::Vector3f &origin = Eigen::Vector3f::Zero());
 };
 
-} // namespace Geometry
+} // namespace geometry
 
 enum CoordinateActiveComponent { COMPONENT_NONE, COMPONENT_X, COMPONENT_Y, COMPONENT_Z, COMPONENT_CENTER };
 
@@ -45,12 +45,12 @@ enum CoordinateMode { MOVE_MODE, SCALE_MODE, ROTATE_MODE };
 class CoordinateComponentor {
 public:
     CoordinateComponentor(Scene *sc = nullptr);
-    void setFrame(const Utils::Frame3f &frame, bool fixed);
-    Utils::Frame3f getFrame();
+    void setFrame(const utils::Frame3f &frame, bool fixed);
+    utils::Frame3f getFrame();
     void updateOrigin(const Eigen::Vector3f &o);
     void addToScene(Scene *sc);
     void render();
-    void highlightHitComponent(Geometry::Ray3f &ray);
+    void highlightHitComponent(geometry::Ray3f &ray);
     void resetStatus();
     // reset to origin = (0,0,0), coord_x=(1,0,0), coord_y=(0,1,0), coord_z=(0,0,1)
     void resetCoordinate();
@@ -68,26 +68,26 @@ public:
     Eigen::Matrix4f updateScale(const Eigen::Vector2f &screen_offset);
     Eigen::Matrix4f updateRotate(const Eigen::Vector2f &screen_offset);
     Eigen::Matrix4f updatePosition(const Eigen::Vector2f &screen_offset);
-    void updateActiveComponent(Geometry::Ray3f &ray);
-    Geometry::CoordinateScaler cube_center;
+    void updateActiveComponent(geometry::Ray3f &ray);
+    geometry::CoordinateScaler cube_center;
     // scale_coord object
-    Geometry::CoordinateScaler cube_x;
-    Geometry::CoordinateScaler cube_y;
-    Geometry::CoordinateScaler cube_z;
-    Geometry::CoordinateScaler scale_x;
-    Geometry::CoordinateScaler scale_y;
-    Geometry::CoordinateScaler scale_z;
+    geometry::CoordinateScaler cube_x;
+    geometry::CoordinateScaler cube_y;
+    geometry::CoordinateScaler cube_z;
+    geometry::CoordinateScaler scale_x;
+    geometry::CoordinateScaler scale_y;
+    geometry::CoordinateScaler scale_z;
     // move_coord object
-    Geometry::CoordinateMover move_x;
-    Geometry::CoordinateMover move_y;
-    Geometry::CoordinateMover move_z;
+    geometry::CoordinateMover move_x;
+    geometry::CoordinateMover move_y;
+    geometry::CoordinateMover move_z;
     // rotate_coord object
-    Geometry::CoordinateRotator rotate_x;
-    Geometry::CoordinateRotator rotate_y;
-    Geometry::CoordinateRotator rotate_z;
+    geometry::CoordinateRotator rotate_x;
+    geometry::CoordinateRotator rotate_y;
+    geometry::CoordinateRotator rotate_z;
     CoordinateMode mode;
     // world coordinate
-    Utils::Frame3f ref_frame;
+    utils::Frame3f ref_frame;
     Eigen::Vector3f origin;
     Eigen::Vector3f coord_x;
     Eigen::Vector3f coord_y;
@@ -101,6 +101,6 @@ public:
     Eigen::Vector3f coord_scale_vec;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

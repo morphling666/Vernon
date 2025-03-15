@@ -5,27 +5,27 @@
 // #include "arch/ecs/system.h"
 #include "physics_engine/multibody.h"
 
-namespace Vernon {
-namespace Robotics {
+namespace vernon {
+namespace robotics {
 
 /// \brief robot
 class Robot : public ObjectGroup {
 public:
     Robot(std::string name = "");
 
-    int degreeOfFreedom() const { return _skeleton.degreeOfFreedom(); }
+    int degreeOfFreedom() const { return skeleton_.degreeOfFreedom(); }
     int configLength() const;
 
-    void addLink(const std::shared_ptr<PhysicsEngine::Kinematics::Link> &link);
-    void addJoint(const std::shared_ptr<PhysicsEngine::Kinematics::Joint> &joint);
+    void addLink(const std::shared_ptr<physics::kinematics::Link> &link);
+    void addJoint(const std::shared_ptr<physics::kinematics::Joint> &joint);
     void build();
     /// \brief state vector x which composed with q(configuration) and v(generalized velocity)
     void setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv);
 
 private:
-    PhysicsEngine::Kinematics::Skeleton _skeleton;
+    physics::kinematics::Skeleton skeleton_;
 };
 
-} // namespace Robotics
-} // namespace Vernon
+} // namespace robotics
+} // namespace vernon
 #endif

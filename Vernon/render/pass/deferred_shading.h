@@ -4,8 +4,8 @@
 #include "csm.h"
 #include "mesh_pass.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 // Deferred Shading: GeometryPass->LightingPass->TransparentPass
 
@@ -67,7 +67,7 @@ protected:
 //     Shader shader;
 // };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

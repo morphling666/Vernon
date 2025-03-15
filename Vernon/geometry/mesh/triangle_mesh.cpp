@@ -1,7 +1,7 @@
 #include "triangle_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 TriangleMesh::TriangleMesh() {}
 
 void TriangleMesh::loopSubdivision() {
@@ -102,5 +102,5 @@ void TriangleMesh::subdivision(SubdivisionType type, int level) {
 }
 
 TriangleMesh::~TriangleMesh() {}
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

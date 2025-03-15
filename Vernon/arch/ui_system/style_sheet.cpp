@@ -3,7 +3,7 @@
 #include "logger/logger.h"
 #include "ui_element.h"
 
-namespace Vernon {
+namespace vernon {
 
 template <typename T> ImVec2 EigenVector2ToImVec2(const Eigen::Vector2<T> &v) { return ImVec2(v.x(), v.y()); }
 
@@ -12,15 +12,15 @@ template <typename T> Eigen::Vector2<T> ImVec2ToEigenVector2(const ImVec2 &v) { 
 ImU32 Color4ToImU32(const Color4 &color) { return IM_COL32(color.x(), color.y(), color.z(), color.w()); }
 
 int VisualEffect::addImage(const Image &image, const Rectangle &rect, int z_index) {
-    Render::Texture2D texture;
-    if (std::holds_alternative<Render::Texture2D>(image)) {
-        assert(std::get<Render::Texture2D>(image).valid());
-        texture = std::get<Render::Texture2D>(image);
+    render::Texture2D texture;
+    if (std::holds_alternative<render::Texture2D>(image)) {
+        assert(std::get<render::Texture2D>(image).valid());
+        texture = std::get<render::Texture2D>(image);
     } else if (std::holds_alternative<Uri>(image)) {
         assert(!texture.valid());
         texture.createTexture(std::get<Uri>(image).path);
     } else {
-        Utils::println("unkonw image");
+        utils::println("unkonw image");
         return -1;
     }
     return addVisualEffectLayer(texture, rect, z_index);
@@ -42,8 +42,8 @@ void VisualEffect::paint(const Painter &painter) {
                 painter.fillRectColor(layers[index].region, std::get<Color4>(layers[index].visual));
             } else if (std::holds_alternative<MultiColor>(layers[index].visual)) {
                 painter.fillRectMultiColor(layers[index].region, std::get<MultiColor>(layers[index].visual));
-            } else if (std::holds_alternative<Render::Texture2D>(layers[index].visual)) {
-                painter.fillRectImage(layers[index].region, std::get<Render::Texture2D>(layers[index].visual));
+            } else if (std::holds_alternative<render::Texture2D>(layers[index].visual)) {
+                painter.fillRectImage(layers[index].region, std::get<render::Texture2D>(layers[index].visual));
             } else if (std::holds_alternative<PlainText>(layers[index].visual)) {
                 painter.fillRectText(layers[index].region, std::get<PlainText>(layers[index].visual).content);
             } else if (std::holds_alternative<VisualEffectCallback>(layers[index].visual)) {
@@ -115,7 +115,7 @@ void Painter::fillRectMultiColor(const Rectangle &rect, const MultiColor &multic
         Color4ToImU32(multicolor.bot_left));
 }
 
-void Painter::fillRectImage(const Rectangle &rect, const Render::Texture2D &image) const {
+void Painter::fillRectImage(const Rectangle &rect, const render::Texture2D &image) const {
     assert(image.valid());
     Rectangle global_rect = calcGlobalRectSize(rect);
     ImGui::GetWindowDrawList()->AddImage(
@@ -142,4 +142,4 @@ void Painter::fillRectText(const Rectangle &rect, const std::string &text) const
     // ImGui::PopFont();
 }
 
-} // namespace Vernon
+} // namespace vernon

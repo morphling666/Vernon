@@ -5,8 +5,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 /// \brief multiway tree, use-define class and inherit it
 /// example: class TNode: public MultiwayTree {};
@@ -61,7 +61,7 @@ protected:
     std::unordered_map<DataType *, size_t> offset_map;
 };
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 
 #endif

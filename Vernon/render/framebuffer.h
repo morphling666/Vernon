@@ -5,8 +5,8 @@
 #include "utils/resource.h"
 #include <optional>
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 class RenderBuffer {
 public:
@@ -60,7 +60,7 @@ protected:
     std::unordered_map<GLenum, RenderBuffer> attach_renderbuffer;
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

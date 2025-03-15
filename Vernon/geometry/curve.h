@@ -6,8 +6,8 @@
 #include <Eigen/Eigen>
 #include <vector>
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 enum class CurveFitMode {
     PolynomialMode,
@@ -60,7 +60,7 @@ private:
     int sample_size;
     std::vector<Eigen::Vector3f> interpolation_points;
 };
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

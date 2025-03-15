@@ -1,36 +1,36 @@
 #include "box_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 BoxMesh::BoxMesh(Eigen::Vector3f width_height_depth, Eigen::Vector3f center, Eigen::Matrix3f orient)
-    : SurfaceMesh(), _box(std::move(width_height_depth), std::move(center), std::move(orient)) {
-    auto &origin = _box.center();
-    auto &size = _box.size();
-    box_vertex[0] = _box.orient() * Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() - size.y() / 2.0,
-                                                    origin.z() - size.z() / 2.0);
-    box_vertex[1] = _box.orient() * Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() - size.y() / 2.0,
-                                                    origin.z() + size.z() / 2.0);
-    box_vertex[2] =
-        _box.orient() * _box.orient() *
+    : SurfaceMesh(), box_(std::move(width_height_depth), std::move(center), std::move(orient)) {
+    auto &origin = box_.center();
+    auto &size = box_.size();
+    box_vertex_[0] = box_.orient() * Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() - size.y() / 2.0,
+                                                     origin.z() - size.z() / 2.0);
+    box_vertex_[1] = box_.orient() * Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() - size.y() / 2.0,
+                                                     origin.z() + size.z() / 2.0);
+    box_vertex_[2] =
+        box_.orient() * box_.orient() *
         Eigen::Vector3f(origin.x() + size.x() / 2.0, origin.y() - size.y() / 2.0, origin.z() + size.z() / 2.0);
-    box_vertex[3] = _box.orient() * Eigen::Vector3f(origin.x() + size.x() / 2.0, origin.y() - size.y() / 2.0,
-                                                    origin.z() - size.z() / 2.0);
+    box_vertex_[3] = box_.orient() * Eigen::Vector3f(origin.x() + size.x() / 2.0, origin.y() - size.y() / 2.0,
+                                                     origin.z() - size.z() / 2.0);
 
-    box_vertex[4] = _box.orient() * Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() + size.y() / 2.0,
-                                                    origin.z() - size.z() / 2.0);
-    box_vertex[5] = _box.orient() * Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() + size.y() / 2.0,
-                                                    origin.z() + size.z() / 2.0);
-    box_vertex[6] = _box.orient() * Eigen::Vector3f(origin.x() + size.x() / 2.0, origin.y() + size.y() / 2.0,
-                                                    origin.z() + size.z() / 2.0);
-    box_vertex[7] = _box.orient() * Eigen::Vector3f(origin.x() + size.x() / 2.0, origin.y() + size.y() / 2.0,
-                                                    origin.z() - size.z() / 2.0);
+    box_vertex_[4] = box_.orient() * Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() + size.y() / 2.0,
+                                                     origin.z() - size.z() / 2.0);
+    box_vertex_[5] = box_.orient() * Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() + size.y() / 2.0,
+                                                     origin.z() + size.z() / 2.0);
+    box_vertex_[6] = box_.orient() * Eigen::Vector3f(origin.x() + size.x() / 2.0, origin.y() + size.y() / 2.0,
+                                                     origin.z() + size.z() / 2.0);
+    box_vertex_[7] = box_.orient() * Eigen::Vector3f(origin.x() + size.x() / 2.0, origin.y() + size.y() / 2.0,
+                                                     origin.z() - size.z() / 2.0);
     buildMesh();
 }
 
 void BoxMesh::buildMesh() {
     for (int i = 0; i < 8; ++i)
-        addVertex(i, box_vertex[i]);
+        addVertex(i, box_vertex_[i]);
 
     // bottom
     addFace({3, 2, 1, 0});
@@ -48,5 +48,5 @@ void BoxMesh::buildMesh() {
     inferNormalFromPosition(true);
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
