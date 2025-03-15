@@ -150,7 +150,6 @@ void SurfaceMeshFaceBuffer::addFace(const IndexFace &face, const std::unordered_
 void SurfaceMeshFaceBuffer::removeFace(const IndexFace &face, BufferId bid) {
     for (auto &tri : face.triangles) {
         TriangleKey tri_key = tri.triangleKey();
-        // std::array<VertexId, 3> vids{tri.a, tri.b, tri.c};
         int size = triangle_attr_buffer.begin()->second.size();
         const auto &last_a = offset_info[size - 3];
         const auto &last_b = offset_info[size - 2];
@@ -188,22 +187,6 @@ void SurfaceMeshFaceBuffer::removeFace(const IndexFace &face, BufferId bid) {
         index_buffer.pop_back();
         index_buffer.pop_back();
         index_buffer.pop_back();
-
-        // for (auto &vid : vids) {
-        //     int offset = attr_offset[bid][vid][face.fid][tri_key];
-        //     auto last_info = offset_info[size - 1];
-        //     for (auto &attr : triangle_attr_buffer) {
-        //         attr.second.erase(offset);
-        //     }
-        //     if (offset != size - 1) {
-        //         // buffer will swap with last element
-        //         offset_info[offset] = last_info;
-        //         attr_offset[bid][last_info.vid][last_info.fid][last_info.tri] = offset;
-        //         std::swap(index_buffer[offset], index_buffer[size - 1]);
-        //     }
-        //     index_buffer.pop_back();
-        //     attr_offset[bid][vid][face.fid].erase(tri_key);
-        // }
     }
 }
 
