@@ -151,9 +151,9 @@ void SurfaceMeshFaceBuffer::removeFace(const IndexFace &face, BufferId bid) {
     for (auto &tri : face.triangles) {
         TriangleKey tri_key = tri.triangleKey();
         int size = triangle_attr_buffer.begin()->second.size();
-        const auto &last_a = offset_info[size - 3];
-        const auto &last_b = offset_info[size - 2];
-        const auto &last_c = offset_info[size - 1];
+        OffsetTriangleInfo last_a = offset_info[size - 3];
+        OffsetTriangleInfo last_b = offset_info[size - 2];
+        OffsetTriangleInfo last_c = offset_info[size - 1];
         int offset_a = attr_offset[bid][tri.a][face.fid][tri_key];
         int offset_b = attr_offset[bid][tri.b][face.fid][tri_key];
         int offset_c = attr_offset[bid][tri.c][face.fid][tri_key];
@@ -170,13 +170,14 @@ void SurfaceMeshFaceBuffer::removeFace(const IndexFace &face, BufferId bid) {
             attr.second.pop_back(3);
         }
 
+        offset_info.erase(size - 3);
+        offset_info.erase(size - 2);
+        offset_info.erase(size - 1);
+
         if (offset_a < size - 3) {
             offset_info[offset_a] = last_a;
             offset_info[offset_b] = last_b;
             offset_info[offset_c] = last_c;
-            offset_info.erase(size - 3);
-            offset_info.erase(size - 2);
-            offset_info.erase(size - 1);
         }
 
         attr_offset[bid][tri.a][face.fid].erase(tri_key);
