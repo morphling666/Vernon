@@ -389,7 +389,7 @@ public:
                 os << '*';
             else
                 print_star = true;
-            os << IdToVariableName(iter->var);
+            os << idToVariableName(iter->var);
             if (iter->power != 1) {
                 os << "^" << iter->power;
             }
