@@ -103,6 +103,7 @@ add_subdirectory(Vernon/arch)
 add_subdirectory(Vernon/math)
 add_subdirectory(Vernon/wrapper)
 add_subdirectory(Vernon/external)
+add_subdirectory(Vernon/editor)
 
 file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
     Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
@@ -112,7 +113,7 @@ if (WIN32)
     # generate_export_header(VCore)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
-    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE})
+    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
     target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
     )
 
@@ -125,7 +126,7 @@ if (WIN32)
     #   VS_PLATFORM_TOOLSET_HOST_ARCHITECTURE x64
     # )
 elseif(APPLE)
-    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE})
+    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
     target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
@@ -168,7 +169,8 @@ add_subdirectory(Vernon/robotics/tests)
 add_subdirectory(Vernon/arch/tests)
 add_subdirectory(Vernon/scene/tests)
 add_subdirectory(Vernon/math/tests)
+add_subdirectory(Vernon/editor/tests)
 
 # create tests target for Makefile
-add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests RenderUnitTests
+add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests RenderUnitTests EditorModuleUnitTests
     LoggerUnitTests ArchUnitTests GeometryUnitTests PhysicsUnitTests RoboticsUnitTests SceneUnitTests MathUnitTests)

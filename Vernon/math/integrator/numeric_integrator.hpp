@@ -6,7 +6,7 @@
 #include <functional>
 #include <iostream>
 
-namespace Vernon {
+namespace vernon {
 
 inline double lineSearch(const Eigen::VectorXd &z, const Eigen::VectorXd &delta_z,
                          std::function<double(const Eigen::VectorXd &)> merit_fx, int max_iters = 10) {
@@ -172,6 +172,6 @@ public:
     }
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

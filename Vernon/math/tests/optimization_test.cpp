@@ -3,7 +3,7 @@
 #include "math/symbolic/symbolic.h"
 #include <gtest/gtest.h>
 #include <random>
-using namespace Vernon;
+using namespace vernon;
 
 template <typename T> T cost(const Eigen::VectorX<T> &x) {
     Eigen::Matrix2<T> Q;
@@ -47,10 +47,10 @@ template <typename T> T lagrangian(const Eigen::VectorX<T> &z) {
 }
 
 Eigen::MatrixXe dLDz(int var_size) {
-    auto symbol_z = Symbolic::makeVectorSymbol("z", var_size);
+    auto symbol_z = symbolic::makeVectorSymbol("z", var_size);
     Eigen::VectorXe L(1);
-    L(0) = lagrangian<Symbolic::Expression>(symbol_z.cast<Symbolic::Expression>());
-    return Symbolic::diff(L, symbol_z);
+    L(0) = lagrangian<symbolic::Expression>(symbol_z.cast<symbolic::Expression>());
+    return symbolic::diff(L, symbol_z);
 }
 
 template <typename T> Eigen::VectorX<T> kktCondition(const Eigen::VectorX<T> &z) {
