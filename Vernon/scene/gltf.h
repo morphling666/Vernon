@@ -9,7 +9,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
-namespace Vernon {
+namespace vernon {
 
 struct GLTFScene {
     std::string name;
@@ -100,7 +100,7 @@ struct GLTFTexture {
 
 struct GLTFImage {
     int bufferView{-1};
-    Render::ImageType mimeType;
+    render::ImageType mimeType;
     std::string name;
     std::string uri;
 };
@@ -126,7 +126,7 @@ struct GLTFBufferView {
 };
 
 struct GLTFSampler {
-    std::vector<Render::GLTextureParameter> texParams;
+    std::vector<render::GLTextureParameter> texParams;
 };
 
 struct GLTFSkin {
@@ -182,21 +182,21 @@ public:
     void recursiveGLTFNodeHandle(Scene *scene, GLTFNode &nodes, Eigen::Matrix4f &parent_trans);
     void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index, GLTFNode &node,
                                 Eigen::Matrix4f &parent_trans);
-    void fillPositionData(int pos_idx, Geometry::PolygonMesh *mesh, int primitive_id);
-    void fillFaceIndex(int indices_idx, Geometry::PolygonMesh *mesh, int primitive_id);
-    void fillJointData(std::vector<int> &joint_idx, int skin_idx, Geometry::PolygonMesh *mesh);
-    void fillTexCoordData(std::vector<int> &tex_idx, Geometry::PolygonMesh *mesh);
-    void fillNormalData(int norm_idx, Geometry::PolygonMesh *mesh);
-    void fillWeightData(std::vector<int> &weight_idx, Geometry::PolygonMesh *mesh);
+    void fillPositionData(int pos_idx, geometry::PolygonMesh *mesh, int primitive_id);
+    void fillFaceIndex(int indices_idx, geometry::PolygonMesh *mesh, int primitive_id);
+    void fillJointData(std::vector<int> &joint_idx, int skin_idx, geometry::PolygonMesh *mesh);
+    void fillTexCoordData(std::vector<int> &tex_idx, geometry::PolygonMesh *mesh);
+    void fillNormalData(int norm_idx, geometry::PolygonMesh *mesh);
+    void fillWeightData(std::vector<int> &weight_idx, geometry::PolygonMesh *mesh);
     void fillSkinData(int skin_idx);
     void fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame);
     void fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame);
-    Render::Texture2D texture;
+    render::Texture2D texture;
     GLTFHeader header;
     std::vector<GLTFScene> gltfScene;
     std::vector<GLTFNode> gltfNode;
     std::vector<GLTFMaterial> gltfMaterial;
-    std::unordered_map<int, Render::MaterialId> materialIndexToId;
+    std::unordered_map<int, render::MaterialId> materialIndexToId;
     std::vector<GLTFMesh> gltfMesh;
     std::vector<GLTFAccessor> gltfAccessor;
     std::vector<GLTFTexture> gltfTexture;
@@ -215,6 +215,6 @@ public:
     std::string version;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

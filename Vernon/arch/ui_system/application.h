@@ -10,7 +10,7 @@
 
 #include <thread>
 #include <unordered_set>
-namespace Vernon {
+namespace vernon {
 
 struct IniConfig {
     std::string ini_path;
@@ -105,7 +105,7 @@ private:
         }
     }
 
-    // Utils::TreeSystem<UIElement> tree_system;
+    // utils::TreeSystem<UIElement> tree_system;
     UIElementHandle max_alloc_handle;
     // children window of one window
     std::unordered_map<UIElementHandle, std::list<UIElementHandle>> children_element;
@@ -125,6 +125,6 @@ private:
     long long _fps;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

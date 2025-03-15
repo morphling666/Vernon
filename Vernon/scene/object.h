@@ -4,7 +4,7 @@
 #include "geometry/geometry.hpp"
 #include "physics_engine/physics_material.h"
 
-namespace Vernon {
+namespace vernon {
 
 enum class BasicObjectType { MeshPlane, MeshCube, MeshSphere, MeshCylinder, MeshCone };
 
@@ -23,24 +23,24 @@ class Rotator;
 //     std::vector<std::string> obj_name;
 // };
 
-class Object : public Geometry::Primitive {
+class Object : public geometry::Primitive {
 public:
     // declare events
     struct UpdateEvent {};
 
     ENABLE_ALL_REFLECTION(Object)
-    Object(std::string name = "") : Geometry::Primitive(std::move(name)) {}
+    Object(std::string name = "") : geometry::Primitive(std::move(name)) {}
 
     template <typename GeometryT, typename... Args> GeometryT *addGeometry(Args &&...args) {
         int old_size = _geometries.size();
         auto geo = _geometries.addGeometry<GeometryT>(std::forward<Args>(args)...);
         geo->setTransformParent(this);
         _center = _center * old_size + geo->center() / _geometries.size();
-        _bounds.Union(geo->bound());
+        bounds_.Union(geo->bound());
         /// TODO: should consider geometries transform with model matrix without update true position
         // bind bounds, center update event
-        connect<Geometry::VertexUpdate>(geo, this, [this](const Geometry::VertexUpdate &event) { update(); });
-        connect<Geometry::TransformUpdate>(geo, this, [this](const Geometry::TransformUpdate &event) { update(); });
+        connect<geometry::VertexUpdate>(geo, this, [this](const geometry::VertexUpdate &event) { update(); });
+        connect<geometry::TransformUpdate>(geo, this, [this](const geometry::TransformUpdate &event) { update(); });
         return geo;
     }
 
@@ -59,22 +59,22 @@ public:
     }
     template <typename ColliderT> void removeCollider(ColliderT *cld) { _colliders.removeCollider(cld); }
 
-    Geometry::Geometries &geometries() { return _geometries; }
-    Geometry::Colliders3f &colliders() { return _colliders; }
+    geometry::Geometries &geometries() { return _geometries; }
+    geometry::Colliders3f &colliders() { return _colliders; }
     const Eigen::Vector3f &center() const { return _center; }
 
-    const Geometry::Geometries &geometries() const { return _geometries; }
-    const Geometry::Colliders3f &colliders() const { return _colliders; }
+    const geometry::Geometries &geometries() const { return _geometries; }
+    const geometry::Colliders3f &colliders() const { return _colliders; }
 
-    void rayIntersection(const Geometry::Ray3f &ray, Geometry::RayIntersectionf &intersection) const override;
-    void regionSelection(Geometry::Frustum3f &region, Geometry::ShapeRelationResult &relation,
-                         std::function<bool(Geometry::ShapeRelation)> filter) const override;
+    void rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const override;
+    void regionSelection(geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+                         std::function<bool(geometry::ShapeRelation)> filter) const override;
 
     template <typename PM, typename... Args> PM *setPhysicsMaterial(Args &&...args) {
         physics_material = std::make_unique<PM>(std::forward<Args>(args)...);
         return dynamic_cast<PM *>(physics_material.get());
     }
-    PhysicsEngine::PhysicsMaterial *physicsMaterial() { return physics_material.get(); }
+    physics::PhysicsMaterial *physicsMaterial() { return physics_material.get(); }
     bool collidable() const { return _colliders.size() && _collidable; }
     bool freeze() const { return _freeze; }
 
@@ -86,25 +86,25 @@ protected:
     void update();
 
     Eigen::Vector3f _center;
-    Geometry::Geometries _geometries;
-    Geometry::Colliders3f _colliders;
-    std::unique_ptr<PhysicsEngine::PhysicsMaterial> physics_material;
+    geometry::Geometries _geometries;
+    geometry::Colliders3f _colliders;
+    std::unique_ptr<physics::PhysicsMaterial> physics_material;
     bool _collidable{true};
     bool _freeze{false};
 };
 
-class ObjectGroup : public Geometry::Primitive {
+class ObjectGroup : public geometry::Primitive {
 public:
     // declare events
     struct UpdateEvent {};
 
-    ObjectGroup(std::string name = "") : Geometry::Primitive(std::move(name)) {}
+    ObjectGroup(std::string name = "") : geometry::Primitive(std::move(name)) {}
     const std::unordered_set<std::shared_ptr<Object>> &objects() const { return _objects; }
     void packIntoGroup(const std::shared_ptr<Object> &obj, bool transform_parent = true);
     void unpackFromGroup(const std::shared_ptr<Object> &obj);
     void unpack();
-    std::vector<const Geometry::Colliders3f *> colliders() const;
-    PhysicsEngine::PhysicsMaterial *physicsMaterial() { return physics_material.get(); }
+    std::vector<const geometry::Colliders3f *> colliders() const;
+    physics::PhysicsMaterial *physicsMaterial() { return physics_material.get(); }
     bool collidable() const { return colliders().size() && _collidable; }
     bool freeze() const { return _freeze; }
 
@@ -114,19 +114,19 @@ public:
 protected:
     void buildBounds();
     std::unordered_set<std::shared_ptr<Object>> _objects;
-    std::unique_ptr<PhysicsEngine::PhysicsMaterial> physics_material;
+    std::unique_ptr<physics::PhysicsMaterial> physics_material;
     bool _collidable{true};
     bool _freeze{false};
 };
 
 CLASS_REFLECTION(Object)
 FIELD_BEGIN(Object)
-FIELD(_name, Object, PROPERTY("Hint", "Name"))
+FIELD(name_, Object, PROPERTY("Hint", "Name"))
 // FIELD(_collidable, Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
 // FIELD(_freeze, Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
 FIELD_END CLASS_REFLECTION_END
 
-// FIELD(transparency, Geometry::Object, PROPERTY("Hint", "Transparency"), PROPERTY("Horizontal Slider", Range(0, 255)))
+// FIELD(transparency, geometry::Object, PROPERTY("Hint", "Transparency"), PROPERTY("Horizontal Slider", Range(0, 255)))
 
-} // namespace Vernon
+} // namespace vernon
 #endif

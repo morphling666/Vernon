@@ -1,8 +1,8 @@
 #include "particle.h"
 #include "scene/object.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 
 // v0, a0, f0
 template <typename T> ParticleBase<T>::ParticleBase(Object *object) : _object(object) {}
@@ -41,7 +41,7 @@ void Particle::reset() {
     _object->geometries().visit([](auto &&geo) { geo->frame() = geo->restFrame(); });
     _object->colliders().visit([](auto &&cld) { cld->frame() = cld->restFrame(); });
     // recompute relative frame
-    _object->updateSelfAndSubTreeFrame(Utils::FrameUpdateRule::KeepWorldFrame);
+    _object->updateSelfAndSubTreeFrame(utils::FrameUpdateRule::KeepWorldFrame);
 }
 
 void Particle::updateConfiguration(const Eigen::Vector3d &v, const Eigen::Vector3d &q) {
@@ -49,11 +49,11 @@ void Particle::updateConfiguration(const Eigen::Vector3d &v, const Eigen::Vector
     _position = q;
     reset();
     // only transform frame and subtree
-    _object->translate(q.cast<float>(), Utils::Transform3f::FrameUpdate | Utils::Transform3f::SubTreeUpdate);
+    _object->translate(q.cast<float>(), utils::Transform3f::FrameUpdate | utils::Transform3f::SubTreeUpdate);
 }
 
-template class Vernon::PhysicsEngine::ParticleBase<double>;
-template class Vernon::PhysicsEngine::ParticleBase<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
+template class vernon::physics::ParticleBase<double>;
+template class vernon::physics::ParticleBase<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon

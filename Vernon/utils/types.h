@@ -5,7 +5,7 @@
 #include <Eigen/Eigen>
 #include <memory>
 
-namespace Vernon {
+namespace vernon {
 
 #define TO_STRING(name) #name
 
@@ -86,6 +86,6 @@ using VernonQuaternion = Eigen::Quaternionf;
 
 #endif
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

@@ -1,7 +1,7 @@
 #include "capsule_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 CapsuleMesh::CapsuleMesh(float length, float radius)
     : _capsule(length, radius), latitude_level(4), longitude_level(16) {
@@ -106,5 +106,5 @@ void CapsuleMesh::buildMesh() {
     inferNormalFromPosition();
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

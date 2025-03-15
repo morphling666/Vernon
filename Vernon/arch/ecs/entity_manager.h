@@ -7,8 +7,8 @@
 #include <typeindex>
 #include <unordered_map>
 
-namespace Vernon {
-namespace ECS {
+namespace vernon {
+namespace ecs {
 
 class EntityManager {
 public:
@@ -281,5 +281,5 @@ private:
     std::optional<EntityID> id;
 };
 
-} // namespace ECS
-} // namespace Vernon
+} // namespace ecs
+} // namespace vernon

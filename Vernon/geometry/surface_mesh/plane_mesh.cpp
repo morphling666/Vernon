@@ -1,7 +1,7 @@
 #include "plane_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 PlaneMesh::PlaneMesh(float m, float n, int m_level, int n_level)
     : SurfaceMesh(), _plane{Eigen::Vector3f{0, 1, 0}, 0}, _m(m), _n(n), _m_level(m_level), _n_level(n_level) {
@@ -48,5 +48,5 @@ void PlaneMesh::buildMesh() {
     inferNormalFromPosition();
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

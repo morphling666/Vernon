@@ -2,8 +2,8 @@
 
 #include <fstream>
 
-namespace Vernon {
-namespace Symbolic {
+namespace vernon {
+namespace symbolic {
 
 class Latex {
 public:
@@ -33,5 +33,5 @@ private:
     std::ofstream stream;
 };
 
-} // namespace Symbolic
-} // namespace Vernon
+} // namespace symbolic
+} // namespace vernon

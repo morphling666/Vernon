@@ -5,7 +5,7 @@
 #include <iostream>
 #include <unordered_map>
 using namespace std;
-using namespace Vernon;
+using namespace vernon;
 
 class A {
 public:
@@ -22,7 +22,7 @@ protected:
     // be empty.
 
     ContainerTest() {}
-    Utils::Container<std::shared_ptr<A>> container;
+    utils::Container<std::shared_ptr<A>> container;
 };
 
 TEST_F(ContainerTest, AddDeleteObject) {
@@ -38,7 +38,7 @@ TEST_F(ContainerTest, AddDeleteObject) {
     std::shared_ptr<A> item = container.getItem(new_id);
     EXPECT_EQ(item->val(), -10);
     std::cout << "new id=" << new_id << std::endl;
-    Utils::DynmaicResource resource;
+    utils::DynmaicResource resource;
     resource.addResource<A *>("A*", item.get());
     resource.addResource("shared_ptr<A>", item);
     A *obj1 = resource.getResource<A *>("A*");

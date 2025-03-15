@@ -7,7 +7,7 @@
 #include <functional>
 #include <unordered_map>
 
-namespace Vernon {
+namespace vernon {
 
 enum KeyboardModifier {
     NoModifier,
@@ -324,6 +324,6 @@ extern std::unordered_map<int, MouseButton> glfw_button_map;
 extern std::unordered_map<int, DeviceAction> glfw_action_map;
 extern std::unordered_map<int, Key> glfw_key_map;
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

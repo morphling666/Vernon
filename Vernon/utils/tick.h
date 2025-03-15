@@ -6,8 +6,8 @@
 #include <thread>
 using namespace std::chrono_literals;
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 class Tick {
 public:
@@ -80,7 +80,7 @@ protected:
     bool force_stop;
 };
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 
 #endif

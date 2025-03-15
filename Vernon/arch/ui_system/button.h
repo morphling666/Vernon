@@ -3,7 +3,7 @@
 
 #include "ui_element.h"
 
-namespace Vernon {
+namespace vernon {
 
 class Button : public UIElement {
 public:
@@ -17,6 +17,6 @@ protected:
     std::string _label;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

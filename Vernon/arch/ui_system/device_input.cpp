@@ -2,7 +2,7 @@
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
 
-namespace Vernon {
+namespace vernon {
 
 std::unordered_map<int, KeyboardModifier> glfw_modifier_map = {
     {GLFW_MOD_SHIFT, ShiftModifier}, {GLFW_MOD_CONTROL, ControlModifier},    {GLFW_MOD_ALT, AltModifier},
@@ -39,4 +39,4 @@ std::unordered_map<int, Key> glfw_key_map = {{GLFW_KEY_UNKNOWN, Key_None}, {GLFW
                                              {GLFW_KEY_X, Key_X},          {GLFW_KEY_Y, Key_Y},
                                              {GLFW_KEY_Z, Key_Z}};
 
-} // namespace Vernon
+} // namespace vernon

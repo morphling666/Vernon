@@ -5,8 +5,8 @@
 #include "physics_material.h"
 #include "scene/object.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 
 // reference: Water Wave Packets, siggraph17
 
@@ -82,7 +82,7 @@ protected:
     std::unordered_set<int> packet_id_usage;
 };
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon
 
 #endif

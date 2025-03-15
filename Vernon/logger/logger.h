@@ -9,7 +9,7 @@
 #include <optional>
 #include <unordered_map>
 
-namespace Vernon {
+namespace vernon {
 
 enum class LoggerLevel { Debug, Info, Warning, Error, Fatal };
 enum class LoggerStreamType { StandardOut, StandardErr, UserFile };
@@ -78,7 +78,7 @@ private:
             getStream() << "function: " << function << ", line: " << line << ", ";
         }
         if (message_format & MessageLog) {
-            Utils::format(getStream(), message, args...);
+            utils::format(getStream(), message, args...);
             getStream() << std::endl;
         }
     }
@@ -109,7 +109,7 @@ private:
     std::unordered_map<std::string_view, std::unique_ptr<Logger>> loggers;
 };
 
-#define VLogging Vernon::Logging::instance()
+#define VLogging vernon::Logging::instance()
 
 #define VDebug(message, ...) debug(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
 #define VInfo(message, ...) info(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
@@ -117,6 +117,6 @@ private:
 #define VError(message, ...) error(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
 #define VFatal(message, ...) fatal(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

@@ -9,6 +9,8 @@
 #include <stdexcept>
 #include <unordered_map>
 
+namespace vernon {
+
 LinearConstraint::LinearConstraint(const Eigen::Ref<const Eigen::MatrixXd> &A,
                                    const Eigen::Ref<const Eigen::VectorXd> &lb,
                                    const Eigen::Ref<const Eigen::VectorXd> &ub)
@@ -90,21 +92,21 @@ void LinearConstraint::UpdateCoefficients(const Eigen::SparseMatrix<double> &new
 //}
 
 template <typename DerivedX, typename ScalarY>
-void LinearConstraint::DoEvalGeneric(const Eigen::MatrixBase<DerivedX> &x, VectorX<ScalarY> *y) const {
+void LinearConstraint::evalGeneric(const Eigen::MatrixBase<DerivedX> &x, VectorX<ScalarY> *y) const {
     y->resize(num_constraints());
     (*y) = A_.get_as_sparse() * x.template cast<ScalarY>();
 }
 
-void LinearConstraint::DoEval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const {
-    DoEvalGeneric(x, y);
+void LinearConstraint::evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const {
+    evalGeneric(x, y);
 }
 
-void LinearConstraint::DoEval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const { DoEvalGeneric(x, y); }
+void LinearConstraint::evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const { evalGeneric(x, y); }
 
 // void LinearConstraint::DoEval(
 //        const Eigen::Ref<const VectorX<Symbol>>& x,
 //        VectorX<Expression>* y) const {
-//    DoEvalGeneric(x, y);
+//    evalGeneric(x, y);
 //}
 
 Eigen::SparseMatrix<double> ConstructSparseIdentity(int rows) {
@@ -120,15 +122,17 @@ BoundingBoxConstraint::BoundingBoxConstraint(const Eigen::Ref<const Eigen::Vecto
     : LinearConstraint(ConstructSparseIdentity(lb.rows()), lb, ub) {}
 
 template <typename DerivedX, typename ScalarY>
-void BoundingBoxConstraint::DoEvalGeneric(const Eigen::MatrixBase<DerivedX> &x, VectorX<ScalarY> *y) const {
+void BoundingBoxConstraint::evalGeneric(const Eigen::MatrixBase<DerivedX> &x, VectorX<ScalarY> *y) const {
     y->resize(num_constraints());
     (*y) = x.template cast<ScalarY>();
 }
 
-void BoundingBoxConstraint::DoEval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const {
-    DoEvalGeneric(x, y);
+void BoundingBoxConstraint::evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const {
+    evalGeneric(x, y);
 }
 
-void BoundingBoxConstraint::DoEval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const {
-    DoEvalGeneric(x, y);
+void BoundingBoxConstraint::evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const {
+    evalGeneric(x, y);
 }
+
+} // namespace vernon

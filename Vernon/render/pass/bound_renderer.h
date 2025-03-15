@@ -4,9 +4,9 @@
 #include "geometry/geometry.hpp"
 #include "render_group.h"
 
-namespace Vernon {
+namespace vernon {
 class Object;
-namespace Render {
+namespace render {
 
 class BoundRenderPass : public RenderPass {
 public:
@@ -14,17 +14,17 @@ public:
     BoundRenderPass(Scene *scene = nullptr);
     void addObject(Object *obj);
     void removeObject(Object *obj);
-    void addBound(Geometry::AxisAlignedBound3f *aabb, const MaterialCOW &material);
-    void addBound(Geometry::SphereBound3f *sphere, const MaterialCOW &material);
-    void removeBound(Geometry::AxisAlignedBound3f *aabb);
-    void removeBound(Geometry::SphereBound3f *sphere);
+    void addBound(geometry::AxisAlignedBound3f *aabb, const MaterialCOW &material);
+    void addBound(geometry::SphereBound3f *sphere, const MaterialCOW &material);
+    void removeBound(geometry::AxisAlignedBound3f *aabb);
+    void removeBound(geometry::SphereBound3f *sphere);
 
 protected:
-    std::unordered_map<void *, std::unique_ptr<Geometry::SurfaceMesh>> proxy_mesh;
+    std::unordered_map<void *, std::unique_ptr<geometry::SurfaceMesh>> proxy_mesh;
     MeshManager manager;
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

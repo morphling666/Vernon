@@ -1,7 +1,7 @@
 #include "perlin.h"
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 
 Perlin::Perlin(int r) {
     p = new int[512];
@@ -72,5 +72,5 @@ double Perlin::OctavePerlin(double x, double y, double z, int octaves, double pe
     return total / maxValue;
 }
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon

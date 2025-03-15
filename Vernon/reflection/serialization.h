@@ -15,9 +15,9 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
-//#include "reflection.h"
+// #include "reflection.h"
 
-namespace Vernon {
+namespace vernon {
 
 class BinarySerializer;
 class BinaryDeserializer;
@@ -654,6 +654,6 @@ private:
     nlohmann::json root;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

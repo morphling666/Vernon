@@ -3,7 +3,7 @@
 
 #include "utils/graph.h"
 
-namespace Vernon {
+namespace vernon {
 
 class DivideTree : public Graph {
 public:
@@ -12,5 +12,5 @@ public:
     std::vector<Eigen::Vector3f> nodes_position;
 };
 
-} // namespace Vernon
+} // namespace vernon
 #endif // DIVIDETREE_H

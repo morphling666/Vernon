@@ -8,7 +8,7 @@
 
 class MainEditorWidget : public QWidget {
 public:
-    explicit MainEditorWidget(Vernon::MainEditorProxy &proxy_, QWidget *parent = nullptr);
+    explicit MainEditorWidget(vernon::MainEditorProxy &proxy_, QWidget *parent = nullptr);
     ~MainEditorWidget();
 
     MainEditorViewer *display_window;

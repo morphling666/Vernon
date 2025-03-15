@@ -2,8 +2,8 @@
 #include "geometry/plane.h"
 #include "utils/utils.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 
 WaveRectangle::WaveRectangle() {}
 
@@ -12,7 +12,7 @@ WaveRectangle::WaveRectangle(const Eigen::Vector3f &bottom_left_, const Eigen::V
     bottom_left = bottom_left_;
     top_right = top_right_;
     Eigen::Vector3f cross_dir = top_right_ - bottom_left_;
-    Eigen::Vector3f width_dir = Utils::projection(ref_dir, cross_dir);
+    Eigen::Vector3f width_dir = utils::projection(ref_dir, cross_dir);
     height_dir = cross_dir - width_dir;
     height = height_dir.norm();
     width = width_dir.norm();
@@ -151,7 +151,7 @@ void WavePacket::updatePacket(float delta_t, float new_height, int N, WavePacket
 Liquid::Liquid() : PhysicsMaterial(PhysicsMaterialType::Fluid) {}
 
 void Liquid::prepare() {
-    // Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
+    // geometry::Plane *plane = dynamic_cast<geometry::Plane *>(obj);
     // plane->getVertices(particle);
     init_particle = particle;
     int id = allocatePacketID();
@@ -167,7 +167,7 @@ void Liquid::reset() {
     particle = init_particle;
     packet_id_usage.clear();
     packets.clear();
-    // dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(particle);
+    // dynamic_cast<geometry::PolygonMesh *>(obj)->updateVertex(particle);
 }
 
 float Liquid::evalPhi(float u, float v) {
@@ -264,9 +264,9 @@ void Liquid::update(float delta_t) {
 }
 
 void Liquid::postprocessStatus() {
-    // Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
+    // geometry::Plane *plane = dynamic_cast<geometry::Plane *>(obj);
     // plane->updateVertex(particle);
 }
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon

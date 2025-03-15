@@ -21,7 +21,7 @@ int main(int argc, char *argv[]) {
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QApplication a(argc, argv);
     // dark style sheet
-    QString dir(Vernon::vernon_base_dir.c_str());
+    QString dir(vernon::vernon_base_dir.c_str());
     QFile style_sheet(dir + "assets/theme/dark/darkstyle.qss");
     // light style sheet
     // QFile style_sheet("./theme/light/lightstyle.qss");

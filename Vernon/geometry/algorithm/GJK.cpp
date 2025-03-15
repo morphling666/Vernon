@@ -1,8 +1,8 @@
 #include "GJK.h"
 #include "base.h"
 #include "geometry/common.h"
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 Eigen::Vector3d GJK::minDistanceOfOrigin(std::unordered_map<int, Eigen::Vector3d> &V,
                                          std::unordered_map<int, double> &lambda) {
@@ -355,5 +355,5 @@ CollsionResult GJK::minPenetrationDepth(const std::unordered_map<int, double> &l
     return result;
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

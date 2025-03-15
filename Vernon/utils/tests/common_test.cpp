@@ -2,7 +2,7 @@
 #include <gtest/gtest.h>
 #include <iostream>
 #include <typeindex>
-using namespace Vernon;
+using namespace vernon;
 
 template <typename T> using BorrowMut = std::reference_wrapper<T>;
 template <typename T> using Borrow = std::reference_wrapper<const T>;
@@ -39,8 +39,20 @@ TEST(StringUtilsTest, FormatAndPrint) {
     std::vector<ConstView<std::string>> res = split<std::string>(str, "jj");
     for (int i = 0; i < res.size(); ++i)
         std::cout << i << ", " << res[i].toValue() << std::endl;
-    std::cout << Utils::format("{},{},{}", 0, 2, 3) << std::endl;
-    Utils::print("{}{}{}{}\n", 3, 4, A());
+    std::cout << utils::format("{},{},{}", 0, 2, 3) << std::endl;
+    utils::print("{}{}{}{}\n", 3, 4, A());
+}
+
+TEST(OptionTest, OptionCheck) {
+    A a;
+    EXPECT_EQ(a.value().has_value(), false);
+    Option<int> default_val = a.value().or_else([&]() { return 20; });
+    EXPECT_EQ(default_val.unwrap(), 20);
+    a.setValue(10);
+    Option<int> half_val = a.value().and_then<int>([&](int v) { return v / 2; });
+    int val = a.value().expect("no value in a");
+    EXPECT_EQ(half_val.value(), 5);
+    EXPECT_EQ(val, 10);
 }
 
 TEST(OptionTest, OptionCheck) {

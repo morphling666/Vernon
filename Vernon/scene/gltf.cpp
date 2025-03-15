@@ -6,7 +6,7 @@
 using namespace std;
 using namespace Eigen;
 
-namespace Vernon {
+namespace vernon {
 
 constexpr int max_attr_num = 4;
 
@@ -33,7 +33,7 @@ void GLTF::parserBinaryFormat(const std::filesystem::path &filename, fstream &gl
             jsonParser(filename, root);
         } else if (chunk_header[1] == GLTF_CHUNK_BIN_TYPE) {
             unique_ptr<vector<uint8_t>> bin_data(new vector<uint8_t>(content, content + chunkLength));
-            Utils::println("bin buffer size={}", gltfBufferData.size());
+            utils::println("bin buffer size={}", gltfBufferData.size());
             gltfBufferData[0] = std::move(bin_data);
         }
         chunk_pos += chunkLength;
@@ -326,9 +326,9 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
         if (images[i].contains("mimeType")) {
             std::string mt = images[i]["mimeType"];
             if (mt == "image/png")
-                gi.mimeType = Render::IMAGE_PNG;
+                gi.mimeType = render::IMAGE_PNG;
             else if (mt == "image/jpeg")
-                gi.mimeType = Render::IMAGE_JPEG;
+                gi.mimeType = render::IMAGE_JPEG;
         }
         if (images[i].contains("uri")) {
             std::string image_path = file_path.string() + images[i]["uri"].get<std::string>();
@@ -466,7 +466,7 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
     for (int i = 0; i < samplers_size; ++i) {
         GLTFSampler gs;
         if (samples[i].contains("magFilter")) {
-            Render::GLTextureParameter tex_param;
+            render::GLTextureParameter tex_param;
             tex_param.parameter_name = GL_TEXTURE_MAG_FILTER;
             int value = samples[i]["magFilter"];
             if (value == 9728)
@@ -476,7 +476,7 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
             gs.texParams.emplace_back(tex_param);
         }
         if (samples[i].contains("minFilter")) {
-            Render::GLTextureParameter tex_param;
+            render::GLTextureParameter tex_param;
             tex_param.parameter_name = GL_TEXTURE_MIN_FILTER;
             int value = samples[i]["minFilter"];
             if (value == 9728)
@@ -571,7 +571,7 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
         }
     }
     int buffers_size = buffers.size();
-    Utils::Base64 decoder;
+    utils::Base64 decoder;
     cout << "buffer begin" << endl;
     for (int i = 0; i < buffers_size; ++i) {
         unique_ptr<vector<uint8_t>> buffer_data(new vector<uint8_t>());
@@ -637,7 +637,7 @@ void GLTF::loadGLTF(const std::filesystem::path &filename) {
     gltf.close();
 }
 
-void GLTF::fillPositionData(int pos_idx, Geometry::PolygonMesh *mesh, int primitive_id) {
+void GLTF::fillPositionData(int pos_idx, geometry::PolygonMesh *mesh, int primitive_id) {
     int pos_buffer_view = gltfAccessor[pos_idx].bufferView;
     int pos_buffer = gltfBufferView[pos_buffer_view].buffer;
     int pos_byte_stride = gltfBufferView[pos_buffer_view].byteStride;
@@ -661,7 +661,7 @@ void GLTF::fillPositionData(int pos_idx, Geometry::PolygonMesh *mesh, int primit
     cout << "total vert=" << vert_idx << endl;
 }
 
-void GLTF::fillFaceIndex(int indices_idx, Geometry::PolygonMesh *mesh, int primitive_id) {
+void GLTF::fillFaceIndex(int indices_idx, geometry::PolygonMesh *mesh, int primitive_id) {
     int indices_buffer_view = gltfAccessor[indices_idx].bufferView;
     int indices_buffer = gltfBufferView[indices_buffer_view].buffer;
     int indices_byte_stride = gltfBufferView[indices_buffer_view].byteStride;
@@ -715,7 +715,7 @@ void GLTF::fillFaceIndex(int indices_idx, Geometry::PolygonMesh *mesh, int primi
     }
 }
 
-void GLTF::fillTexCoordData(vector<int> &tex_indices, Geometry::PolygonMesh *mesh) {
+void GLTF::fillTexCoordData(vector<int> &tex_indices, geometry::PolygonMesh *mesh) {
     if (!tex_indices.size())
         return;
     for (auto &tex_idx : tex_indices) {
@@ -739,7 +739,7 @@ void GLTF::fillTexCoordData(vector<int> &tex_indices, Geometry::PolygonMesh *mes
     }
 }
 
-void GLTF::fillNormalData(int norm_idx, Geometry::PolygonMesh *mesh) {
+void GLTF::fillNormalData(int norm_idx, geometry::PolygonMesh *mesh) {
     if (norm_idx == -1)
         return;
     int norm_buffer_view = gltfAccessor[norm_idx].bufferView;
@@ -761,7 +761,7 @@ void GLTF::fillNormalData(int norm_idx, Geometry::PolygonMesh *mesh) {
     }
 }
 
-void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx, Geometry::PolygonMesh *mesh) {
+void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx, geometry::PolygonMesh *mesh) {
     if (!joint_indices.size())
         return;
     for (auto &joint_idx : joint_indices) {
@@ -818,7 +818,7 @@ void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx, Geometry::Pol
     }
 }
 
-void GLTF::fillWeightData(vector<int> &weight_indices, Geometry::PolygonMesh *mesh) {
+void GLTF::fillWeightData(vector<int> &weight_indices, geometry::PolygonMesh *mesh) {
     if (!weight_indices.size())
         return;
     for (auto &weight_idx : weight_indices) {
@@ -963,9 +963,9 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f
     // cout<<"rot="<<rot<<endl;
     Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
     // scale = glm::scale(scale, glm::vec3(node.scale.x(), node.scale.y(), node.scale.z()));
-    Eigen::Matrix4f scale = Utils::scale<float, 3>(Eigen::Matrix4f::Identity(),
+    Eigen::Matrix4f scale = utils::scale<float, 3>(Eigen::Matrix4f::Identity(),
                                                    Eigen::Vector3f(node.scale.x(), node.scale.y(), node.scale.z()));
-    Eigen::Matrix4f translation = Utils::translate<float, 3>(
+    Eigen::Matrix4f translation = utils::translate<float, 3>(
         Eigen::Matrix4f::Identity(), Eigen::Vector3f(node.translation.x(), node.translation.y(), node.translation.z()));
     // cout<<"trans="<<node.translation<<endl;
     for (int i = 0; i < 3; ++i) {
@@ -983,9 +983,9 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f
     transform = parent_trans * transform * translation * rotation * scale;
     if (!node_size) {
         if (node.mesh_index != -1) {
-            // std::shared_ptr<Geometry::PolygonMesh> obj = std::make_shared<Geometry::PolygonMesh>();
+            // std::shared_ptr<geometry::PolygonMesh> obj = std::make_shared<geometry::PolygonMesh>();
             std::shared_ptr<Object> obj = std::make_shared<Object>();
-            Geometry::PolygonMesh *mesh = obj->addGeometry<Geometry::PolygonMesh>();
+            geometry::PolygonMesh *mesh = obj->addGeometry<geometry::PolygonMesh>();
             int mesh_idx = node.mesh_index;
             int skin_idx = node.skin;
             fillSkinData(skin_idx);
@@ -1018,14 +1018,14 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f
                     std::string mesh_group_name = "MeshGroup" + std::to_string(k);
                     if (materialIndexToId.count(material_idx)) {
                         // material already exist
-                        Render::MaterialId id = materialIndexToId[material_idx];
+                        render::MaterialId id = materialIndexToId[material_idx];
                         mesh->applyMaterial(assets_manager.getMaterialById(id), mesh_group_name);
                     } else {
                         int norm_tex_id = gltfMaterial[material_idx].normalTexture.index;
                         int base_color_id = gltfMaterial[material_idx].pbrMetallicRoughness.baseColorTexture.index;
                         int emissive_tex_id = gltfMaterial[material_idx].emissiveTexture.index;
                         int occlusion_tex_id = gltfMaterial[material_idx].occlusionTexture.index;
-                        shared_ptr<Render::PBRMaterial> pbr_material = make_shared<Render::PBRMaterial>(
+                        shared_ptr<render::PBRMaterial> pbr_material = make_shared<render::PBRMaterial>(
                             gltfMaterial[material_idx].pbrMetallicRoughness.roughnessFactor,
                             gltfMaterial[material_idx].pbrMetallicRoughness.metallicFactor);
                         pbr_material->name() = gltfMaterial[material_idx].name;
@@ -1145,8 +1145,8 @@ void GLTF::recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index
     Eigen::Matrix4f scale = Eigen::Matrix4f::Identity();
     Eigen::Matrix4f translation = Eigen::Matrix4f::Identity();
     Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
-    scale = Utils::scale<float, 3>(scale, Eigen::Vector3f(node.scale.x(), node.scale.y(), node.scale.z()));
-    translation = Utils::translate<float, 3>(
+    scale = utils::scale<float, 3>(scale, Eigen::Vector3f(node.scale.x(), node.scale.y(), node.scale.z()));
+    translation = utils::translate<float, 3>(
         translation, Eigen::Vector3f(node.translation.x(), node.translation.y(), node.translation.z()));
     // cout<<"trans="<<node.translation<<endl;
     for (int i = 0; i < 3; ++i) {
@@ -1269,4 +1269,4 @@ void GLTF::addToScene(Scene *scene) {
     // sc->AddObject();
 }
 
-} // namespace Vernon
+} // namespace vernon

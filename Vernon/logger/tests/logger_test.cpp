@@ -2,7 +2,7 @@
 #include <gtest/gtest.h>
 
 using namespace std;
-using namespace Vernon;
+using namespace vernon;
 
 TEST(LoggerTest, LevelAndFormat) {
     std::string str("ssss");

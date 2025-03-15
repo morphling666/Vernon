@@ -2,11 +2,11 @@
 #include "logger/logger.h"
 #include "scene/object.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 
 PhysicsMaterial::PhysicsMaterial(PhysicsMaterialType type) : _type(type) {}
 PhysicsMaterialType PhysicsMaterial::type() const { return _type; }
 
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon

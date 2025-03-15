@@ -5,8 +5,8 @@
 #include "physics_material.h"
 #include "scene/object.h"
 
-namespace Vernon {
-namespace PhysicsEngine {
+namespace vernon {
+namespace physics {
 
 enum FEMBasicElement { TRIANGULAR, QUADRILATERAL, TETRAHEDRAL };
 
@@ -35,7 +35,7 @@ protected:
     std::unordered_map<int, Eigen::Vector3f> particle;
     std::unordered_map<int, Eigen::Vector3f> init_particle;
 };
-} // namespace PhysicsEngine
-} // namespace Vernon
+} // namespace physics
+} // namespace vernon
 
 #endif

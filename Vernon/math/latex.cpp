@@ -1,7 +1,7 @@
 #include "latex.h"
 
-namespace Vernon {
-namespace Symbolic {
+namespace vernon {
+namespace symbolic {
 
 Latex::Latex(const std::string &filename) : stream(filename) {}
 
@@ -49,5 +49,5 @@ Latex::~Latex() {
         stream.close();
 }
 
-} // namespace Symbolic
-} // namespace Vernon
+} // namespace symbolic
+} // namespace vernon

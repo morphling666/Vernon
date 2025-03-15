@@ -11,11 +11,11 @@
 #include <ostream>
 #include <string>
 
-/** Identifies a SolverInterface implementation.
+namespace vernon {
 
-A moved-from instance is guaranteed to be empty and will not compare equal to
-any non-empty ID. */
-
+/// \brief Identifies a SolverInterface implementation.
+/// A moved-from instance is guaranteed to be empty and will not compare equal to
+/// any non-empty ID.
 class SolverId {
 public:
     // Constructor and Destructor
@@ -51,10 +51,12 @@ private:
     friend struct std::hash<SolverId>;
 };
 
+} // namespace vernon
+
 // Hash specialization for `SolverId`
 namespace std {
-template <> struct hash<SolverId> {
-    std::size_t operator()(const SolverId &solver) const noexcept { return std::hash<int>()(solver.id_); }
+template <> struct hash<vernon::SolverId> {
+    std::size_t operator()(const vernon::SolverId &solver) const noexcept { return std::hash<int>()(solver.id_); }
 };
 } // namespace std
 

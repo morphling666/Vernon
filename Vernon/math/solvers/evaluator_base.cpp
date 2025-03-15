@@ -5,9 +5,8 @@
 
 #include <set>
 
-using Eigen::MatrixXd;
-using Eigen::VectorXd;
-using std::make_shared;
-using std::shared_ptr;
+namespace vernon {
 
 EvaluatorBase::~EvaluatorBase() = default;
+
+}

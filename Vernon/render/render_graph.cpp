@@ -1,8 +1,8 @@
 #include "render_graph.h"
 #include "logger/logger.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 RenderGraph::RenderGraph() {}
 
@@ -45,5 +45,5 @@ void RenderGraph::render() {
 
 RenderGraph::~RenderGraph() { clear(); }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

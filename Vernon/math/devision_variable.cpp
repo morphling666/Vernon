@@ -4,7 +4,9 @@
 
 #include "decision_variable.h"
 
-VectorXDecisionVariable ConcatenateVariableRefList(const VariableRefList &var_list) {
+namespace vernon {
+
+VectorXDecisionVariable concatenateVariableRefList(const VariableRefList &var_list) {
     int dim = 0;
     for (const auto &var : var_list) {
         dim += var.size();
@@ -17,3 +19,5 @@ VectorXDecisionVariable ConcatenateVariableRefList(const VariableRefList &var_li
     }
     return stacked_var;
 }
+
+} // namespace vernon

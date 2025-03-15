@@ -12,7 +12,7 @@
 
 #endif
 
-namespace Vernon {
+namespace vernon {
 
 #ifdef USE_QT_BACKEDN
 
@@ -20,6 +20,6 @@ typedef QOpenGLWidget VisualWindow;
 
 #endif
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

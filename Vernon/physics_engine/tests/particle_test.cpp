@@ -1,8 +1,8 @@
 #include "physics_engine/particle.h"
 #include "scene/object.h"
 #include <gtest/gtest.h>
-using namespace Vernon;
-using namespace Vernon::PhysicsEngine;
+using namespace vernon;
+using namespace vernon::physics;
 
 TEST(ParticleTest, FixedBase) {
     auto ball = std::make_unique<Object>("ball");

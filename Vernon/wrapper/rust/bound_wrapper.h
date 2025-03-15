@@ -4,7 +4,7 @@
 
 #include "common.h"
 
-namespace Vernon {
+namespace vernon {
 
 class UIElement;
 
@@ -21,5 +21,5 @@ private:
 
 std::unique_ptr<BoundWrapper> new_bound();
 
-} // namespace Vernon
+} // namespace vernon
 #endif

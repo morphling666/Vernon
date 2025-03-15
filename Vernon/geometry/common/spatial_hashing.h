@@ -8,7 +8,7 @@
 
 // #include "boundbox.h"
 
-namespace Vernon {
+namespace vernon {
 
 template <int DIM> struct GridIndexHash {
     std::size_t operator()(const Eigen::Vector<int, DIM> &v) const {
@@ -52,7 +52,7 @@ public:
     using PotentialPair = std::pair<InternalT *, InternalT *>;
     struct InternalObject {
         InternalT *obj;
-        Geometry::SphereBound<T, DIM> sphere;
+        geometry::SphereBound<T, DIM> sphere;
     };
     struct GroupInfo {
         int start;
@@ -66,9 +66,9 @@ public:
         int idx = 0;
         for (auto it = begin; it != end; ++it, ++idx) {
             InternalT *obj = std::forward<GetFunc>(get_func)(*it);
-            const Geometry::SphereBound<T, DIM> *bound = obj->bound().template get<Geometry::SphereBound<T, DIM>>();
+            const geometry::SphereBound<T, DIM> *bound = obj->bound().template get<geometry::SphereBound<T, DIM>>();
             if (bound) {
-                const Geometry::SphereBound<T, DIM> &sbb = *bound;
+                const geometry::SphereBound<T, DIM> &sbb = *bound;
                 objects[obj].clear();
                 // objects.emplace_back(InternalObject{obj, sbb});
                 // object_offset[obj] = idx;
@@ -88,10 +88,10 @@ public:
     }
     /// \brief add individual object to add spatial hashing
     void addObject(InternalT *obj) {
-        const Geometry::SphereBound<T, DIM> *bound = obj->bound().template get<Geometry::SphereBound<T, DIM>>();
+        const geometry::SphereBound<T, DIM> *bound = obj->bound().template get<geometry::SphereBound<T, DIM>>();
         if (bound) {
             objects[obj].clear();
-            const Geometry::SphereBound<T, DIM> &sbb = *bound;
+            const geometry::SphereBound<T, DIM> &sbb = *bound;
 
             if (sbb.radius() > max_radius) {
                 max_radius = sbb.radius();
@@ -111,7 +111,7 @@ public:
     }
     void updateObject(InternalT *obj) {
         if (objects.count(obj)) {
-            const Geometry::SphereBound<T, DIM> *bound = obj->bound().template get<Geometry::SphereBound<T, DIM>>();
+            const geometry::SphereBound<T, DIM> *bound = obj->bound().template get<geometry::SphereBound<T, DIM>>();
             if (bound) {
                 removeObject(obj);
                 addObject(obj);
@@ -181,7 +181,7 @@ public:
 private:
     void updateGridArray(InternalT *obj) {
         // ObjectHashing<T, DIM> &object = objects[idx];
-        const Geometry::SphereBound<T, DIM> &sbb = getSphereBound(obj);
+        const geometry::SphereBound<T, DIM> &sbb = getSphereBound(obj);
         GridIndex<DIM> grid_idx;
         for (int i = 0; i < DIM; ++i) {
             grid_idx(i) = int(sbb.center()(i) / grid_size(i));
@@ -195,8 +195,8 @@ private:
         GridIndex<DIM> grid = GridIndex<DIM>::Zero();
         addNeighbourGrid(grid_idx, sbb, grid, obj, 0);
     }
-    const Geometry::SphereBound<T, DIM> &getSphereBound(InternalT *obj) const {
-        return *obj->bound().template get<Geometry::SphereBound<T, DIM>>();
+    const geometry::SphereBound<T, DIM> &getSphereBound(InternalT *obj) const {
+        return *obj->bound().template get<geometry::SphereBound<T, DIM>>();
     }
 
     // void prepareDetectionGroup() {
@@ -230,16 +230,16 @@ private:
     //         }
     //     }
     // }
-    Geometry::AxisAlignedBound<T, DIM> getBoundBox(const GridIndex<DIM> &grid_idx) {
+    geometry::AxisAlignedBound<T, DIM> getBoundBox(const GridIndex<DIM> &grid_idx) {
         Eigen::Vector<T, DIM> min_vertex;
         Eigen::Vector<T, DIM> max_vertex;
         for (int i = 0; i < DIM; ++i) {
             min_vertex(i) = grid_idx(i) * grid_size(i);
             max_vertex(i) = (grid_idx(i) + 1) * grid_size(i);
         }
-        return Geometry::AxisAlignedBound<T, DIM>(min_vertex, max_vertex);
+        return geometry::AxisAlignedBound<T, DIM>(min_vertex, max_vertex);
     }
-    void addNeighbourGrid(const GridIndex<DIM> &grid_idx, const Geometry::SphereBound<T, DIM> &sbb,
+    void addNeighbourGrid(const GridIndex<DIM> &grid_idx, const geometry::SphereBound<T, DIM> &sbb,
                           GridIndex<DIM> &grid, InternalT *obj, int dim) {
         if (dim == DIM)
             return;
@@ -247,7 +247,7 @@ private:
             grid(dim) = grid_idx(dim) + i;
             addNeighbourGrid(grid_idx, sbb, grid, obj, dim + 1);
             if ((dim == DIM - 1) && grid != grid_idx) {
-                Geometry::AxisAlignedBound<T, DIM> aabb = getBoundBox(grid);
+                geometry::AxisAlignedBound<T, DIM> aabb = getBoundBox(grid);
                 if (aabb.boundIntersection(sbb)) {
                     // grid_map[grid].insert({obj, CellType::PCell});
                     // objects[obj][grid] = CellType::PCell;
@@ -288,6 +288,6 @@ template <typename InternalT> using SpatialHashing3d = SpatialHashing3<double, I
 template <typename InternalT> using SpatialHashing2f = SpatialHashing2<float, InternalT>;
 template <typename InternalT> using SpatialHashing2d = SpatialHashing2<double, InternalT>;
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

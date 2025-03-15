@@ -1,8 +1,8 @@
 #include "env.h"
 #include "robotics/urdf_loader.h"
 #include <gtest/gtest.h>
-using namespace Vernon;
-using namespace Vernon::Robotics;
+using namespace vernon;
+using namespace vernon::robotics;
 
 TEST(URDFTest, URDFLoader) {
     // test urdf files

@@ -4,8 +4,8 @@
 #include "render/framebuffer.h"
 #include "render/render_pass.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 // bloom stuff
 struct BloomMip {
@@ -41,7 +41,7 @@ protected:
     Shader upsample_shader;
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

@@ -6,8 +6,8 @@
 #include <typeindex>
 #include <unordered_map>
 
-namespace Vernon {
-namespace ECS {
+namespace vernon {
+namespace ecs {
 
 class EntityManager {
 public:
@@ -218,5 +218,5 @@ protected:
     Entity current_idx;
 };
 
-} // namespace ECS
-} // namespace Vernon
+} // namespace ecs
+} // namespace vernon

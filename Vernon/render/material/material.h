@@ -10,8 +10,8 @@
 
 #include <optional>
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 enum MaterialType { GENERIC_MATERIAL, BLINPHONG_MATERIAL, PBR_MATERIAL };
 
@@ -149,7 +149,7 @@ public:
 
 using MaterialId = size_t;
 // copy on write on material (polymorphsim version)
-using MaterialCOW = Utils::CopyOnWrite<Material>;
+using MaterialCOW = utils::CopyOnWrite<Material>;
 
 class MaterialLibrary {
 public:
@@ -192,41 +192,41 @@ public:
     ~MaterialLibrary();
 
 private:
-    Utils::Container<std::shared_ptr<Material>> materials;
+    utils::Container<std::shared_ptr<Material>> materials;
     std::unordered_map<std::string, MaterialId> name_to_id;
     // std::unordered_map<MaterialId, MaterialCOW> materials;
 };
 
-} // namespace Render
-CLASS_REFLECTION(Render::BlinnPhongMaterial)
-FIELD_BEGIN(Render::BlinnPhongMaterial)
-FIELD(diffuse_color, Render::BlinnPhongMaterial, PROPERTY("Hint", "diffuse color"))
-FIELD(specular_color, Render::BlinnPhongMaterial, PROPERTY("Hint", "specular color"))
-FIELD(ambient_color, Render::BlinnPhongMaterial, PROPERTY("Hint", "ambient color"))
-FIELD(emissive_color, Render::BlinnPhongMaterial, PROPERTY("Hint", "emissive color"))
-FIELD(Ni, Render::BlinnPhongMaterial, PROPERTY("Range Value", Range(0.001, 10.0)), PROPERTY("Hint", "optical density"))
-FIELD(shininess, Render::BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1000.0)),
+} // namespace render
+CLASS_REFLECTION(render::BlinnPhongMaterial)
+FIELD_BEGIN(render::BlinnPhongMaterial)
+FIELD(diffuse_color, render::BlinnPhongMaterial, PROPERTY("Hint", "diffuse color"))
+FIELD(specular_color, render::BlinnPhongMaterial, PROPERTY("Hint", "specular color"))
+FIELD(ambient_color, render::BlinnPhongMaterial, PROPERTY("Hint", "ambient color"))
+FIELD(emissive_color, render::BlinnPhongMaterial, PROPERTY("Hint", "emissive color"))
+FIELD(Ni, render::BlinnPhongMaterial, PROPERTY("Range Value", Range(0.001, 10.0)), PROPERTY("Hint", "optical density"))
+FIELD(shininess, render::BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1000.0)),
       PROPERTY("Hint", "focus of specular"))
-FIELD(d, Render::BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1.0)), PROPERTY("Hint", "dissolve factor"))
-FIELD(illum, Render::BlinnPhongMaterial, PROPERTY("List value", Range(0.0, 1.0)), PROPERTY("Hint", "illum model"))
-FIELD(base_color_factor, Render::BlinnPhongMaterial, PROPERTY("Hint", "base color factor"))
-FIELD(emissive_factor, Render::BlinnPhongMaterial, PROPERTY("Hint", "emissive factor"))
-FIELD(strength, Render::BlinnPhongMaterial, PROPERTY("Hint", "strength"))
+FIELD(d, render::BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1.0)), PROPERTY("Hint", "dissolve factor"))
+FIELD(illum, render::BlinnPhongMaterial, PROPERTY("List value", Range(0.0, 1.0)), PROPERTY("Hint", "illum model"))
+FIELD(base_color_factor, render::BlinnPhongMaterial, PROPERTY("Hint", "base color factor"))
+FIELD(emissive_factor, render::BlinnPhongMaterial, PROPERTY("Hint", "emissive factor"))
+FIELD(strength, render::BlinnPhongMaterial, PROPERTY("Hint", "strength"))
 FIELD_END
 REGISTER_TO_F(ClassFactory)
 CLASS_REFLECTION_END
 
-CLASS_REFLECTION(Render::PBRMaterial)
-FIELD_BEGIN(Render::PBRMaterial)
-FIELD(roughness, Render::PBRMaterial, PROPERTY("Hint", "rouphness"))
-FIELD(metallic, Render::PBRMaterial, PROPERTY("Hint", "metallic"))
-FIELD(base_color_factor, Render::PBRMaterial, PROPERTY("Hint", "base color factor"))
-FIELD(emissive_factor, Render::PBRMaterial, PROPERTY("Hint", "emissive factor"))
-FIELD(strength, Render::PBRMaterial, PROPERTY("Hint", "strength"))
+CLASS_REFLECTION(render::PBRMaterial)
+FIELD_BEGIN(render::PBRMaterial)
+FIELD(roughness, render::PBRMaterial, PROPERTY("Hint", "rouphness"))
+FIELD(metallic, render::PBRMaterial, PROPERTY("Hint", "metallic"))
+FIELD(base_color_factor, render::PBRMaterial, PROPERTY("Hint", "base color factor"))
+FIELD(emissive_factor, render::PBRMaterial, PROPERTY("Hint", "emissive factor"))
+FIELD(strength, render::PBRMaterial, PROPERTY("Hint", "strength"))
 FIELD_END
 REGISTER_TO_F(ClassFactory)
 CLASS_REFLECTION_END
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

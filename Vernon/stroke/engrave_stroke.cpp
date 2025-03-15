@@ -2,7 +2,7 @@
 using namespace Eigen;
 using namespace std;
 
-namespace Vernon {
+namespace vernon {
 
 EngraveStroke::EngraveStroke(Scene *sc) : ShadingStroke(sc) {}
 
@@ -64,4 +64,4 @@ void EngraveStroke::strokeTerminate() {
         mesh.reset();
 }
 
-} // namespace Vernon
+} // namespace vernon

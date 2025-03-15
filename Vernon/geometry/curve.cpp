@@ -2,8 +2,8 @@
 #include <iostream>
 using namespace std;
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 Curve::Curve() : Primitive() {}
 
 Curve::Curve(std::vector<Eigen::Vector2f> &points) : Primitive() {
@@ -38,8 +38,8 @@ std::vector<Eigen::Vector3f> &Curve::cubicSpineFit() {
 void Curve::renderCurve() { draw(interpolation_points.size(), InterpolationPoint, GL_LINE_STRIP); }
 
 void Curve::draw(int idx, vector<GLfloat> &point, int mode) {
-    //顶点数组对象：Vertex Array Object，VAO
-    //顶点缓冲对象：Vertex Buffer Object，VBO
+    // 顶点数组对象：Vertex Array Object，VAO
+    // 顶点缓冲对象：Vertex Buffer Object，VBO
     for (int i = 0; i < idx; ++i) {
         point[3 * i] = point[3 * i] / 700;
         point[3 * i + 1] = point[3 * i + 1] / 600;
@@ -542,5 +542,5 @@ void Curve::InterpolationSubvision(int n, float alpha, int level) {
         }
     }
 }
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

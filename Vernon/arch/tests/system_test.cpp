@@ -4,7 +4,7 @@
 #include <gtest/gtest.h>
 #include <iostream>
 #include <memory>
-using namespace Vernon;
+using namespace vernon;
 
 class A {
 public:

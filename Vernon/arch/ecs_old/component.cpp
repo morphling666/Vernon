@@ -1,7 +1,7 @@
 #include "component.h"
 
-namespace Vernon {
-namespace ECS {
+namespace vernon {
+namespace ecs {
 
 uint32_t current_comp_id = 0;
 std::unordered_map<std::type_index, uint32_t> component_type_id;
@@ -37,5 +37,5 @@ void ArcheTypeBase::removeEntity(Entity entity, bool call_dtor) {
     }
 }
 
-} // namespace ECS
-} // namespace Vernon
+} // namespace ecs
+} // namespace vernon

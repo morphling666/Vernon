@@ -3,12 +3,12 @@
 #include "scene/assets.h"
 #include <fstream>
 
-namespace Vernon {
+namespace vernon {
 
-CLASS_REGISTER(Render::BlinnPhongMaterial)
-CLASS_REGISTER(Render::PBRMaterial)
+CLASS_REGISTER(render::BlinnPhongMaterial)
+CLASS_REGISTER(render::PBRMaterial)
 
-namespace Render {
+namespace render {
 
 Material::Material() {
     type = GENERIC_MATERIAL;
@@ -293,7 +293,7 @@ void PBRMaterial::loadUniformData() {
 MaterialId MaterialLibrary::registerMaterial(const std::shared_ptr<Material> &material) {
     MaterialId id = materials.addItem(material);
     if (!material->name().size())
-        material->name() = Utils::format("Material {}", id);
+        material->name() = utils::format("Material {}", id);
     name_to_id[material->name()] = id;
     return id;
 }
@@ -349,5 +349,5 @@ void MaterialLibrary::clear() {
     name_to_id.clear();
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

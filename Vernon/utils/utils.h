@@ -6,8 +6,8 @@
 #include <opencv2/opencv.hpp>
 #include <unordered_set>
 
-namespace Vernon {
-namespace Utils {
+namespace vernon {
+namespace utils {
 /// \brief get the pesedu inverse matrix
 /// \param A: m x n dimesion matrix
 /// \return pesedu inverse matrix of A
@@ -149,7 +149,7 @@ template <typename T> Eigen::Matrix3<T> euclideanCross(const Eigen::Vector3<T> &
     return res;
 }
 
-} // namespace Utils
-} // namespace Vernon
+} // namespace utils
+} // namespace vernon
 
 #endif

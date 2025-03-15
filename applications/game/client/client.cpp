@@ -11,21 +11,21 @@
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/opencv.hpp>
 
-namespace Vernon {
+namespace vernon {
 
 // void scene_test() {
 // test code to display video
 // std::string video_path =
 // "/Users/yuanxinyu/Computer_Graphics/GAMES202/homework5/examples/pink-room/reference/pinkroom-result.mp4";
 // std::shared_ptr<cv::VideoCapture> capure = std::make_shared<cv::VideoCapture>(video_path);
-// std::shared_ptr<Render::Texture2D> tex = std::make_shared<Render::Texture2D>();
+// std::shared_ptr<render::Texture2D> tex = std::make_shared<render::Texture2D>();
 // pick_win->addEventHandler<PaintEvent>([pick_win, tex, capure, video_path, this](const PaintEvent &event) {
 //     cv::Mat frame;
 //     if (capure->read(frame)) {
 //         tex->createTexture(frame);
 //         double frame_count = capure->get(cv::CAP_PROP_FRAME_COUNT);
 //         double duration = capure->get(cv::CAP_PROP_POS_MSEC);
-//         Utils::println("frame count={}, duration={}", frame_count, duration);
+//         utils::println("frame count={}, duration={}", frame_count, duration);
 //         Painter painter;
 //         painter.fillRectImage(Rectangle(pick_win->globalPosition(), pick_win->globalPosition() +
 //         pick_win->size()), *tex);
@@ -43,17 +43,17 @@ namespace Vernon {
 //     VernonOpenGLBackend.glEnable(GL_CULL_FACE);
 //     VernonOpenGLBackend.glClearColor(0.3, 0.3, 0.3, 1.0);
 //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-//     Vernon::Camera *default_camera = scene->getCamera("Default Viewer");
+//     vernon::Camera *default_camera = scene->getCamera("Default Viewer");
 //     float z_near = 0.1f;
 //     float z_far = 1000.0f;
-//     // Utils::print("width={}, height={}\n", width, height);
-//     dynamic_cast<Vernon::PerspectiveCamera *>(default_camera)->setPerspective(45.0f, width(), height(), z_near,
+//     // utils::print("width={}, height={}\n", width, height);
+//     dynamic_cast<vernon::PerspectiveCamera *>(default_camera)->setPerspective(45.0f, width(), height(), z_near,
 //     z_far); scene->render();
 // };
 // window = pick_win.get();
 // getWindow<Window>(hero_pick_window)->setWindowFlag(ImGuiWindowFlags_NoScrollbar);
 // init material lib
-// Vernon::Render::MaterialLibrary::instance().initMaterialLibrary();
+// vernon::render::MaterialLibrary::instance().initMaterialLibrary();
 // sceneSetup();
 // }
 
@@ -72,7 +72,7 @@ Client::Client(const std::string &name)
     // header display round and round time remaining
     win_visual.addImage(Uri{assets_base_dir + "header.png"},
                         Rectangle(Eigen::Vector2f(40_pct, 0_pct), Eigen::Vector2f(60_pct, 8_pct)));
-    header_hint = Utils::format("Round {} {} Pick Hero", round, timestamp);
+    header_hint = utils::format("Round {} {} Pick Hero", round, timestamp);
     win_visual.addVisualCallback([this](const Painter &painter) {
         Rectangle header_rect(Eigen::Vector2f(45_pct, 2_pct), Eigen::Vector2f(55_pct, 6_pct));
         painter.fillRectText(header_rect, header_hint);
@@ -104,12 +104,12 @@ Client::Client(const std::string &name)
     genre_img_path[SkillGenreType::ARCANE] = assets_base_dir + "genre/big_style.png";
     genre_img_path[SkillGenreType::PENETRATE] = assets_base_dir + "genre/hurt_style.png";
     // avart image
-    Render::Texture2D texture;
+    render::Texture2D texture;
     texture.createTexture(assets_base_dir + "avatar_frame.png");
     // genius image
-    Render::Texture2D genius_texture;
+    render::Texture2D genius_texture;
     genius_texture.createTexture(assets_base_dir + "genius.png");
-    Utils::println("create genius texture={}", genius_texture.textureId());
+    utils::println("create genius texture={}", genius_texture.textureId());
     int i = 0;
     for (auto it = heros.begin(); it != heros.end(); ++it, ++i) {
         HeroType type = it->first;
@@ -124,7 +124,7 @@ Client::Client(const std::string &name)
             if (event.buttons() == LeftButton && event.action() == MousePress) {
                 fsm.step(PickHeroEvent{_name, type});
                 // hero_btn->styleSheet().visible = false;
-                // Utils::println("btn {} click", heros.at(type)->name());
+                // utils::println("btn {} click", heros.at(type)->name());
             } else if (event.action() == MouseMove) {
                 // hero_btn->styleSheet().scale = ScaleFactor(1.1, 1.1);
             }
@@ -155,8 +155,8 @@ Client::Client(const std::string &name)
     // random_btn->addColor(Color(102, 255, 102, 255));
     // random_btn->addText("Random", Eigen::Vector2f(0.1, 0.25), Eigen::Vector2f(0.8, 0.8));
     // pick_win->connect<ResizeEvent>(refresh_btn.get(),
-    //                                [](const ResizeEvent &event) { Utils::println("refresh resize"); });
-    // pick_win->connect<ResizeEvent>(random_btn.get(), [](const ResizeEvent &event) { Utils::println("random resize");
+    //                                [](const ResizeEvent &event) { utils::println("refresh resize"); });
+    // pick_win->connect<ResizeEvent>(random_btn.get(), [](const ResizeEvent &event) { utils::println("random resize");
     // });
     game_window->buildChildElement(refresh_btn);
     game_window->buildChildElement(random_btn);
@@ -188,7 +188,7 @@ Client::Client(const std::string &name)
                        return false;
                    },
                    [this]() {
-                       Utils::println("tick end");
+                       utils::println("tick end");
                        fsm.step(PrepareEndEvent{});
                    });
            })
@@ -196,7 +196,7 @@ Client::Client(const std::string &name)
             PrepareState, [] {},
             [this](const PrepareEndEvent &event) {
                 enermys[round] = HeroLibrary::instance().createHero(PUDGE);
-                Utils::println("round:{}", round);
+                utils::println("round:{}", round);
                 return FightState;
             },
             [this]() { battle(); })
@@ -219,50 +219,50 @@ void Client::sceneSetup() {
     float z_near = 0.1f;
     float z_far = 1000.0f;
     // default camera
-    auto default_camera = std::make_shared<Vernon::PerspectiveCamera>(
+    auto default_camera = std::make_shared<vernon::PerspectiveCamera>(
         Eigen::Vector3f(0.0f, 2.0f, 10.0f), Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 1, 0));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
     CameraId id = scene->addCamera(default_camera);
     scene->activeCameraById(id);
     // setup render pass
     std::array<std::string, 6> faces{
-        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posx.jpg",
-        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negx.jpg",
-        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posy.jpg",
-        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negy.jpg",
-        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posz.jpg",
-        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negz.jpg",
+        vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posx.jpg",
+        vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negx.jpg",
+        vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posy.jpg",
+        vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negy.jpg",
+        vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posz.jpg",
+        vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negz.jpg",
     };
     // std::array<std::string, 6> faces{
-    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
-    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/left.jpg",
-    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/top.jpg",
-    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/bottom.jpg",
-    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
-    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
+    //     vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
+    //     vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/left.jpg",
+    //     vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/top.jpg",
+    //     vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/bottom.jpg",
+    //     vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
+    //     vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     // };
-    // Render::RenderPassHandle shadow_pass =
-    //     scene->render_graph.buildPass<Render::CascadedShadowMapPass>("shadow_pass", 2048, 2048, 1);
-    Render::RenderPassHandle cubemap_pass =
-        scene->render_graph.buildPass<Vernon::Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
-    Render::RenderPassHandle forward_pass =
-        scene->render_graph.buildPass<Vernon::Render::ForwardRenderPass>("forward_pass");
+    // render::RenderPassHandle shadow_pass =
+    //     scene->render_graph.buildPass<render::CascadedShadowMapPass>("shadow_pass", 2048, 2048, 1);
+    render::RenderPassHandle cubemap_pass =
+        scene->render_graph.buildPass<vernon::render::CubeMapEnvironmentPass>("cubemap_pass", faces);
+    render::RenderPassHandle forward_pass =
+        scene->render_graph.buildPass<vernon::render::ForwardRenderPass>("forward_pass");
     // scene->render_graph.addDependency(shadow_pass, forward_pass);
     scene->render_graph.addDependency(cubemap_pass, forward_pass);
     scene->render_graph.finalize();
 
-    // std::shared_ptr<Geometry::Arrow> arrow = std::make_shared<Geometry::Arrow>();
-    // scene->addObject(std::make_shared<Geometry::Object>(arrow));
-    // scene->addObject(std::make_shared<Geometry::Object>(std::make_shared<Geometry::PolygonMesh>(vernon_base_dir +
+    // std::shared_ptr<geometry::Arrow> arrow = std::make_shared<geometry::Arrow>();
+    // scene->addObject(std::make_shared<geometry::Object>(arrow));
+    // scene->addObject(std::make_shared<geometry::Object>(std::make_shared<geometry::PolygonMesh>(vernon_base_dir +
     // "assets/models/floor/floor.obj")));
-    scene->addObject(std::make_shared<Geometry::Object>(
-        std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/mary/Marry.obj")));
+    scene->addObject(std::make_shared<geometry::Object>(
+        std::make_shared<geometry::PolygonMesh>(vernon_base_dir + "assets/models/mary/Marry.obj")));
     // load gltf scene
     // GLTF gltf;
     // std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";
     // gltf.loadGLTF(scene_path);
     // gltf.addToScene(scene.get());
-    // std::shared_ptr<Geometry::DoubleArrow> double_arrow = std::make_shared<Geometry::DoubleArrow>();
+    // std::shared_ptr<geometry::DoubleArrow> double_arrow = std::make_shared<geometry::DoubleArrow>();
     // double_arrow->paintColor(Eigen::Vector3f(1,0,0));
     // scene->AddObject(double_arrow);
     addPresentSystem([this]() { scene->render(); });
@@ -341,7 +341,7 @@ void Client::battleInit() {
     prepare_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
         if (event.buttons() == LeftButton && event.action() == MousePress) {
             _player->prepare() = true;
-            Utils::println("prepared");
+            utils::println("prepared");
             // TODO: change prepare btn image
             // prepare_btn->setImage(0, assets_base_dir + "prepare.png");
         }
@@ -352,7 +352,7 @@ void Client::battleInit() {
             // button click handle
             // hero_btn->styleSheet().scale = ScaleFactor(1, 1);
             if (event.buttons() == LeftButton && event.action() == MousePress) {
-                Utils::println("shop btn click");
+                utils::println("shop btn click");
                 refresh_btn->styleSheet().visible = !refresh_btn->styleSheet().visible;
                 random_btn->styleSheet().visible = !random_btn->styleSheet().visible;
                 lock_btn->styleSheet().visible = !lock_btn->styleSheet().visible;
@@ -386,7 +386,7 @@ void Client::battleInit() {
     game_window->styleSheet().visual.addText(
         PlainText{"Lv 1"}, Rectangle(Eigen::Vector2f(96_pct, 6_pct), Eigen::Vector2f(98.6_pct, 9_pct)));
     int card_num = cur_cards.size();
-    Utils::println("card num={}", card_num);
+    utils::println("card num={}", card_num);
     for (int i = 0; i < cur_cards.size(); ++i) {
         SkillType card_type = cur_cards[i];
         std::shared_ptr<Button> card = std::make_shared<Button>("card");
@@ -415,7 +415,7 @@ BattleResult calcResults(const std::chrono::duration<double> &ts, const std::sha
     BattleResult result;
     result.player_hp = (1.0 - (ts / 30s)) * role1->property().health_point;
     result.other_hp = (1.0 - (ts / 20s)) * role2->property().health_point;
-    Utils::println("player hp={}, other hp={}", result.player_hp, result.other_hp);
+    utils::println("player hp={}, other hp={}", result.player_hp, result.other_hp);
     if (result.player_hp <= 0) {
         result.winnder = 0;
     } else if (result.other_hp <= 0) {
@@ -439,7 +439,7 @@ void Client::battle() {
     // },[this]() {
     // });
     // BattleResult result;
-    // Utils::LogicTick tick(50s);
+    // utils::LogicTick tick(50s);
     // int iter = 0;
     // battle_manager.addEventHandler<TickUpdate>([this](const TickUpdate &event) {
     //     auto prev_elapse = event.elapsed - event.step;
@@ -516,19 +516,19 @@ void Client::battle() {
             Rectangle(Eigen::Vector2f(42_pct, 49_pct), Eigen::Vector2f(42_pct + ratio1 * 7_pct, 51_pct)),
             Color4(255, 0, 0, 255));
         painter.fillRectText(Rectangle(Eigen::Vector2f(42_pct, 49_pct), Eigen::Vector2f(49_pct, 51_pct)),
-                             Utils::format("{} / {}", frame.results.player_hp, 1000));
+                             utils::format("{} / {}", frame.results.player_hp, 1000));
         // draw enermy healthbar
         float ratio2 = (float)frame.results.other_hp / 1000;
         painter.fillRectColor(
             Rectangle(Eigen::Vector2f(51_pct, 49_pct), Eigen::Vector2f(51_pct + ratio2 * 7_pct, 51_pct)),
             Color4(255, 0, 0, 255));
         painter.fillRectText(Rectangle(Eigen::Vector2f(51_pct, 49_pct), Eigen::Vector2f(58_pct, 51_pct)),
-                             Utils::format("{} / {}", frame.results.other_hp, 1000));
+                             utils::format("{} / {}", frame.results.other_hp, 1000));
     });
-    Utils::println("tick start");
+    utils::println("tick start");
     battle_tick.start([]() { return false; },
                       [this]() {
-                          Utils::println("tick end");
+                          utils::println("tick end");
                           fsm.step(FightEndEvent{});
                       });
 }
@@ -561,12 +561,12 @@ void Client::roundBegin() {
             int remain = 50 - prepare_tick.elapsed().count();
             if (remain < 0)
                 remain = 0;
-            header_hint = Utils::format("Round {} {} Prepare", round, remain);
+            header_hint = utils::format("Round {} {} Prepare", round, remain);
         } else if (fsm.currentState() == FightState) {
             int remain = 50 - battle_tick.elapsed().count();
             if (remain < 0)
                 remain = 0;
-            header_hint = Utils::format("Round {} {} Fight", round, remain);
+            header_hint = utils::format("Round {} {} Fight", round, remain);
         }
         Rectangle header_rect(Eigen::Vector2f(45_pct, 2_pct), Eigen::Vector2f(55_pct, 6_pct));
         painter.fillRectText(header_rect, header_hint);
@@ -602,8 +602,8 @@ bool Client::gameEnd() {
     return true;
 }
 
-void Client::clearResource() { Vernon::Render::MaterialLibrary::instance().clear(); }
+void Client::clearResource() { vernon::render::MaterialLibrary::instance().clear(); }
 
 Client::~Client() { clearResource(); }
 
-} // namespace Vernon
+} // namespace vernon

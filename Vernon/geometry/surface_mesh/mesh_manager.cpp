@@ -1,51 +1,51 @@
 #include "mesh_manager.h"
 #include "surface_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 std::string IndexTriangle::triangleKey() const {
     std::string key;
-    for (auto val : Utils::canonPermutation({a, b, c})) {
+    for (auto val : utils::canonPermutation({a, b, c})) {
         key += std::to_string(val) + "_";
     }
     return key;
 }
 
-void VertexAttr::setAttr(const VertexAttrTag &tag, Eigen::VectorXf data) { _attrs[tag] = std::move(data); }
+void VertexAttr::setAttr(const VertexAttrTag &tag, Eigen::VectorXf data) { attrs_[tag] = std::move(data); }
 
-void VertexAttr::removeAttr(const VertexAttrTag &tag) { _attrs.erase(tag); }
+void VertexAttr::removeAttr(const VertexAttrTag &tag) { attrs_.erase(tag); }
 
-bool VertexAttr::hasAttr(const VertexAttrTag &tag) const { return _attrs.count(tag); }
+bool VertexAttr::hasAttr(const VertexAttrTag &tag) const { return attrs_.count(tag); }
 
-const Eigen::VectorXf &VertexAttr::getAttr(const VertexAttrTag &tag) const { return _attrs.at(tag); }
+const Eigen::VectorXf &VertexAttr::getAttr(const VertexAttrTag &tag) const { return attrs_.at(tag); }
 
-VertexAttr::Iterator VertexAttr::begin() { return _attrs.begin(); }
+VertexAttr::Iterator VertexAttr::begin() { return attrs_.begin(); }
 
-VertexAttr::Iterator VertexAttr::end() { return _attrs.end(); }
+VertexAttr::Iterator VertexAttr::end() { return attrs_.end(); }
 
-VertexAttr::ConstIterator VertexAttr::begin() const { return _attrs.begin(); }
+VertexAttr::ConstIterator VertexAttr::begin() const { return attrs_.begin(); }
 
-VertexAttr::ConstIterator VertexAttr::end() const { return _attrs.end(); }
+VertexAttr::ConstIterator VertexAttr::end() const { return attrs_.end(); }
 
-VertexAttr::ConstIterator VertexAttr::cbegin() const { return _attrs.cbegin(); }
+VertexAttr::ConstIterator VertexAttr::cbegin() const { return attrs_.cbegin(); }
 
-VertexAttr::ConstIterator VertexAttr::cend() const { return _attrs.cend(); }
+VertexAttr::ConstIterator VertexAttr::cend() const { return attrs_.cend(); }
 
-VertexAttrBuffer::VertexAttrBuffer(int elem_num) : _elem_num(elem_num) {}
+VertexAttrBuffer::VertexAttrBuffer(int elem_num) : elem_num_(elem_num) {}
 
 void VertexAttrBuffer::append(const Eigen::VectorXf &data) {
-    VERNON_EXPECT(data.size() == _elem_num, "Attr data size not equal to elem num");
-    for (int i = 0; i < _elem_num; ++i)
-        _attr.emplace_back(data(i));
+    VERNON_EXPECT(data.size() == elem_num_, "Attr data size not equal to elem num");
+    for (int i = 0; i < elem_num_; ++i)
+        attr_.emplace_back(data(i));
 }
 
 Eigen::Map<Eigen::VectorXf> VertexAttrBuffer::operator[](size_t index) {
-    return Eigen::Map<Eigen::VectorXf>(_attr.data() + index * _elem_num, _elem_num);
+    return Eigen::Map<Eigen::VectorXf>(attr_.data() + index * elem_num_, elem_num_);
 }
 
 Eigen::Map<const Eigen::VectorXf> VertexAttrBuffer::at(size_t index) const {
-    return Eigen::Map<const Eigen::VectorXf>(_attr.data() + index * _elem_num, _elem_num);
+    return Eigen::Map<const Eigen::VectorXf>(attr_.data() + index * elem_num_, elem_num_);
 }
 
 void VertexAttrBuffer::erase(size_t index) {
@@ -53,20 +53,34 @@ void VertexAttrBuffer::erase(size_t index) {
         return;
     if (index != size() - 1) {
         size_t last_idx = size() - 1;
-        for (int i = 0; i < _elem_num; ++i) {
-            std::swap(_attr[index * _elem_num + i], _attr[last_idx * _elem_num + i]);
+        for (int i = 0; i < elem_num_; ++i) {
+            std::swap(attr_[index * elem_num_ + i], attr_[last_idx * elem_num_ + i]);
         }
     }
-    _attr.resize(_attr.size() - _elem_num);
+    attr_.resize(attr_.size() - elem_num_);
 }
 
-const std::vector<float> &VertexAttrBuffer::attr() const { return _attr; }
+void VertexAttrBuffer::swap(size_t a, size_t b) {
+    if (a != b) {
+        for (int i = 0; i < elem_num_; ++i) {
+            std::swap(attr_[a * elem_num_ + i], attr_[b * elem_num_ + i]);
+        }
+    }
+}
 
-int VertexAttrBuffer::elemNum() const { return _elem_num; }
+void VertexAttrBuffer::pop_back(size_t num) {
+    if (num > 0) {
+        attr_.resize(attr_.size() - num * elem_num_);
+    }
+}
 
-size_t VertexAttrBuffer::size() const { return _attr.size() / _elem_num; }
+const std::vector<float> &VertexAttrBuffer::attr() const { return attr_; }
 
-void VertexAttrBuffer::clear() { _attr.clear(); }
+int VertexAttrBuffer::elemNum() const { return elem_num_; }
+
+size_t VertexAttrBuffer::size() const { return attr_.size() / elem_num_; }
+
+void VertexAttrBuffer::clear() { attr_.clear(); }
 
 // SurfaceMeshFaceBuffer implement
 
@@ -134,23 +148,45 @@ void SurfaceMeshFaceBuffer::addFace(const IndexFace &face, const std::unordered_
 }
 
 void SurfaceMeshFaceBuffer::removeFace(const IndexFace &face, BufferId bid) {
-    auto adj_vids = face.vertexIndice();
     for (auto &tri : face.triangles) {
         TriangleKey tri_key = tri.triangleKey();
-        std::array<VertexId, 3> vids{tri.a, tri.b, tri.c};
-        for (auto &vid : vids) {
-            int offset = attr_offset[bid][vid][face.fid][tri_key];
-            int size = triangle_attr_buffer.begin()->second.size();
-            auto last_info = offset_info[size - 1];
-            for (auto &attr : triangle_attr_buffer) {
-                attr.second.erase(offset);
+        int size = triangle_attr_buffer.begin()->second.size();
+        OffsetTriangleInfo last_a = offset_info[size - 3];
+        OffsetTriangleInfo last_b = offset_info[size - 2];
+        OffsetTriangleInfo last_c = offset_info[size - 1];
+        int offset_a = attr_offset[bid][tri.a][face.fid][tri_key];
+        int offset_b = attr_offset[bid][tri.b][face.fid][tri_key];
+        int offset_c = attr_offset[bid][tri.c][face.fid][tri_key];
+
+        for (auto &attr : triangle_attr_buffer) {
+            if (offset_a < size - 3) {
+                // {0,1,2},{3,4,5}
+                assert(offset_a <= size - 6);
+                // swap triangle data
+                attr.second.swap(offset_a, size - 3);
+                attr.second.swap(offset_b, size - 2);
+                attr.second.swap(offset_c, size - 1);
             }
-            if (offset != size - 1) {
-                // buffer will swap with last element
-                offset_info[offset] = last_info;
-                std::swap(index_buffer[offset], index_buffer[size - 1]);
-            }
+            attr.second.pop_back(3);
         }
+
+        offset_info.erase(size - 3);
+        offset_info.erase(size - 2);
+        offset_info.erase(size - 1);
+
+        if (offset_a < size - 3) {
+            offset_info[offset_a] = last_a;
+            offset_info[offset_b] = last_b;
+            offset_info[offset_c] = last_c;
+        }
+
+        attr_offset[bid][tri.a][face.fid].erase(tri_key);
+        attr_offset[bid][tri.b][face.fid].erase(tri_key);
+        attr_offset[bid][tri.c][face.fid].erase(tri_key);
+
+        index_buffer.pop_back();
+        index_buffer.pop_back();
+        index_buffer.pop_back();
     }
 }
 
@@ -344,96 +380,97 @@ void SurfaceMeshManager::clear(SurfaceMesh *mesh) { mesh_data_buffer.clear(); }
 
 // surface mesh proxy implement
 
-SurfaceMeshProxy::SurfaceMeshProxy(SurfaceMesh *mesh) : _mesh(mesh) { _managers.insert(&default_manager); }
+SurfaceMeshProxy::SurfaceMeshProxy(SurfaceMesh *mesh) : mesh_(mesh) { managers_.insert(&default_manager_); }
 
 SurfaceMeshProxy::SurfaceMeshProxy(SurfaceMeshProxy &&proxy) noexcept { *this = std::move(proxy); }
 
 SurfaceMeshProxy &SurfaceMeshProxy::operator=(SurfaceMeshProxy &&proxy) noexcept {
-    default_manager = std::move(proxy.default_manager);
-    for (auto &manager : _managers) {
-        manager->substitute(_mesh, proxy._mesh);
+    default_manager_ = std::move(proxy.default_manager_);
+    for (auto &manager : managers_) {
+        manager->substitute(mesh_, proxy.mesh_);
     }
     return *this;
 }
 
 void SurfaceMeshProxy::addManager(SurfaceMeshManagerTrait *manager) {
-    if (!_managers.count(manager)) {
-        manager->addMesh(_mesh);
-        _managers.insert(manager);
+    if (!managers_.count(manager)) {
+        manager->addMesh(mesh_);
+        managers_.insert(manager);
     }
 }
 
 void SurfaceMeshProxy::removeManager(SurfaceMeshManagerTrait *manager) {
-    if (manager != &default_manager) {
-        _managers.erase(manager);
+    if (manager != &default_manager_) {
+        managers_.erase(manager);
     }
 }
 
 void SurfaceMeshProxy::addVertex(VertexId vid, const Eigen::Vector3f &position) {
-    for (auto &manager : _managers) {
-        manager->addVertex(_mesh, vid, position);
+    for (auto &manager : managers_) {
+        manager->addVertex(mesh_, vid, position);
     }
 }
 
 void SurfaceMeshProxy::removeVertex(VertexId vid) {
-    for (auto &manager : _managers) {
+    /// TODO: remove vertex should impl
+    for (auto &manager : managers_) {
         // manager->removeVertex(_mesh, vid);
     }
 }
 
 void SurfaceMeshProxy::addFace(const IndexFace &face, const std::unordered_map<VertexId, VertexAttr> &attrs,
                                const std::string &group_name) {
-    for (auto &manager : _managers) {
-        manager->addFace(_mesh, face, attrs, group_name);
+    for (auto &manager : managers_) {
+        manager->addFace(mesh_, face, attrs, group_name);
     }
 }
 
 void SurfaceMeshProxy::removeFace(const IndexFace &face) {
-    for (auto &manager : _managers) {
-        manager->removeFace(_mesh, face);
+    for (auto &manager : managers_) {
+        manager->removeFace(mesh_, face);
     }
 }
 
 void SurfaceMeshProxy::updateTransform(const Eigen::Matrix4f &model) {
-    for (auto &manager : _managers) {
-        manager->updateTransform(_mesh, model);
+    for (auto &manager : managers_) {
+        manager->updateTransform(mesh_, model);
     }
 }
 
-Eigen::Vector3f SurfaceMeshProxy::vertex(VertexId vid) const { return default_manager.vertex(_mesh, vid); }
+Eigen::Vector3f SurfaceMeshProxy::vertex(VertexId vid) const { return default_manager_.vertex(mesh_, vid); }
 
 VertexAttr SurfaceMeshProxy::faceVertexAttr(FaceId fid, VertexId vid) const {
-    return default_manager.faceVertexAttr(_mesh, fid, vid);
+    return default_manager_.faceVertexAttr(mesh_, fid, vid);
 }
 
 Eigen::VectorXf SurfaceMeshProxy::faceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid) const {
-    return default_manager.faceVertexAttr(_mesh, tag, fid, vid);
+    return default_manager_.faceVertexAttr(mesh_, tag, fid, vid);
 }
 
 void SurfaceMeshProxy::updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid,
                                             const Eigen::VectorXf &data) {
-    for (auto &manager : _managers) {
-        manager->updateFaceVertexAttr(_mesh, tag, fid, vid, data);
+    for (auto &manager : managers_) {
+        manager->updateFaceVertexAttr(mesh_, tag, fid, vid, data);
     }
 }
 
 std::unordered_set<FaceId> SurfaceMeshProxy::adjacentFaceIndice(VertexId vid) const {
-    return default_manager.adjacentFaceIndice(_mesh, vid);
+    return default_manager_.adjacentFaceIndice(mesh_, vid);
 }
 
-bool SurfaceMeshProxy::hasAttr(const VertexAttrTag &tag) const { return default_manager.hasAttr(_mesh, tag); }
+bool SurfaceMeshProxy::hasAttr(const VertexAttrTag &tag) const { return default_manager_.hasAttr(mesh_, tag); }
 
 void SurfaceMeshProxy::clear() {
-    for (auto &manager : _managers) {
-        manager->clear(_mesh);
+    for (auto &manager : managers_) {
+        manager->clear(mesh_);
     }
 }
 
 void SurfaceMeshProxy::destroy() {
-    for (auto &manager : _managers) {
-        manager->removeMesh(_mesh);
+    for (auto &manager : managers_) {
+        manager->removeMesh(mesh_);
     }
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

@@ -1,8 +1,8 @@
 #include "sphere_mesh.h"
 #include "macro.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 SphereMesh::SphereMesh(float radius, Eigen::Vector3f center)
     : SurfaceMesh(), _sphere(radius, std::move(center)), latitude_level(24), longitude_level(12) {
@@ -54,5 +54,5 @@ void SphereMesh::buildMesh() {
     inferNormalFromPosition();
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

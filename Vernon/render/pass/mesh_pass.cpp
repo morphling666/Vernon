@@ -3,11 +3,11 @@
 #include "logger/logger.h"
 #include "scene/assets.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 void RenderGroup::prepareRuntimeResource() {
-    // std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+    // std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
     // for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
     //     int i = it->first;
     //     // weight
@@ -70,15 +70,15 @@ void RenderGroup::releaseRuntimeResource() {
     VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
 }
 
-void RenderGroup::addGroup(Geometry::PolygonMesh *mesh, const Geometry::MaterialGroup &mg) {
+void RenderGroup::addGroup(geometry::PolygonMesh *mesh, const geometry::MaterialGroup &mg) {
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
-    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
-    std::unordered_map<int, Geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
+    std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+    std::unordered_map<int, geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
     material = mg.material;
     // {vertex_id, unique_vertex_id}
     // std::unordered_map<int, size_t> vertex_id_to_unique_id;
     for (auto vert_iter = mg.vertex_index.begin(); vert_iter != mg.vertex_index.end(); ++vert_iter) {
-        Geometry::HalfEdgeVertex *vertex = vertex_map[*vert_iter];
+        geometry::HalfEdgeVertex *vertex = vertex_map[*vert_iter];
         // position
         render_buffer.emplace_back(vertex->position.x());
         render_buffer.emplace_back(vertex->position.y());
@@ -123,12 +123,12 @@ void RenderGroup::addGroup(Geometry::PolygonMesh *mesh, const Geometry::Material
     }
 }
 
-void RenderGroup::updateGroup(Geometry::PolygonMesh *mesh, const Geometry::MaterialGroup &mg, int mask) {
-    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+void RenderGroup::updateGroup(geometry::PolygonMesh *mesh, const geometry::MaterialGroup &mg, int mask) {
+    std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
     // {vertex_id, unique_vertex_id}
     size_t elem_per_vertex = 16;
     for (auto vert_iter = mg.vertex_index.begin(); vert_iter != mg.vertex_index.end(); ++vert_iter) {
-        Geometry::HalfEdgeVertex *vertex = vertex_map[*vert_iter];
+        geometry::HalfEdgeVertex *vertex = vertex_map[*vert_iter];
         size_t buffer_vid = vertex_id_to_unique_id[mesh][vertex->vertex_id];
         size_t offset = buffer_vid * elem_per_vertex;
         // position
@@ -165,7 +165,7 @@ void RenderGroup::updateGroup(Geometry::PolygonMesh *mesh, const Geometry::Mater
     }
 }
 
-void RenderGroup::removeGroup(Geometry::PolygonMesh *mesh, const Geometry::MaterialGroup &mg) {}
+void RenderGroup::removeGroup(geometry::PolygonMesh *mesh, const geometry::MaterialGroup &mg) {}
 
 void RenderGroup::render(RenderContext *context) {
     Scene *scene = context->scene;
@@ -183,8 +183,8 @@ void RenderGroup::render(RenderContext *context) {
     shader.SetUniformLocation(&shadow_map_slice, SCALAR_INT, 1, "cascaded_level");
     for (int slice_id = 0; slice_id < shadow_map_slice; ++slice_id) {
         int shadow_map_sampler = shader.allocateSamplerID();
-        shader.SetUniformLocation(&shadow_map_sampler, SAMPLER2D, 1, Utils::format("shadowMap[{}]", slice_id));
-        // Utils::println("shadow texture id={}", shadow_map[slice_id].textureId());
+        shader.SetUniformLocation(&shadow_map_sampler, SAMPLER2D, 1, utils::format("shadowMap[{}]", slice_id));
+        // utils::println("shadow texture id={}", shadow_map[slice_id].textureId());
         shadow_map[slice_id].bindTexture(GL_TEXTURE0 + shadow_map_sampler);
     }
     int i = 0;
@@ -202,32 +202,32 @@ void RenderGroup::render(RenderContext *context) {
         if (i >= max_light_num)
             break;
         LightType light_type = light->type();
-        shader.SetUniformLocation(&light_type, SCALAR_INT, 1, Utils::format("lights[{}].type", i));
+        shader.SetUniformLocation(&light_type, SCALAR_INT, 1, utils::format("lights[{}].type", i));
         if (auto dl = std::dynamic_pointer_cast<DirectionalLight>(light)) {
             // shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
-            shader.SetUniformLocation(dl->direction().data(), VECTOR3, 1, Utils::format("lights[{}].direction", i));
-            shader.SetUniformLocation(dl->radiance().data(), VECTOR3, 1, Utils::format("lights[{}].radiance", i));
+            shader.SetUniformLocation(dl->direction().data(), VECTOR3, 1, utils::format("lights[{}].direction", i));
+            shader.SetUniformLocation(dl->radiance().data(), VECTOR3, 1, utils::format("lights[{}].radiance", i));
         } else if (auto sl = std::dynamic_pointer_cast<SpotLight>(light)) {
-            shader.SetUniformLocation(sl->position().data(), VECTOR3, 1, Utils::format("lights[{}].position", i));
-            shader.SetUniformLocation(sl->direction().data(), VECTOR3, 1, Utils::format("lights[{}].direction", i));
-            shader.SetUniformLocation(sl->intensity().data(), VECTOR3, 1, Utils::format("lights[{}].intensity", i));
-            shader.SetUniformLocation(&sl->inner(), SCALAR_FLOAT, 1, Utils::format("lights[{}].cutoff", i));
-            shader.SetUniformLocation(&sl->outer(), SCALAR_FLOAT, 1, Utils::format("lights[{}].outer_cutoff", i));
+            shader.SetUniformLocation(sl->position().data(), VECTOR3, 1, utils::format("lights[{}].position", i));
+            shader.SetUniformLocation(sl->direction().data(), VECTOR3, 1, utils::format("lights[{}].direction", i));
+            shader.SetUniformLocation(sl->intensity().data(), VECTOR3, 1, utils::format("lights[{}].intensity", i));
+            shader.SetUniformLocation(&sl->inner(), SCALAR_FLOAT, 1, utils::format("lights[{}].cutoff", i));
+            shader.SetUniformLocation(&sl->outer(), SCALAR_FLOAT, 1, utils::format("lights[{}].outer_cutoff", i));
             shader.SetUniformLocation(&sl->attenuation().constant, SCALAR_FLOAT, 1,
-                                      Utils::format("lights[{}].constant", i));
+                                      utils::format("lights[{}].constant", i));
             shader.SetUniformLocation(&sl->attenuation().linear, SCALAR_FLOAT, 1,
-                                      Utils::format("lights[{}].linear", i));
+                                      utils::format("lights[{}].linear", i));
             shader.SetUniformLocation(&sl->attenuation().quadratic, SCALAR_FLOAT, 1,
-                                      Utils::format("lights[{}].quadratic", i));
+                                      utils::format("lights[{}].quadratic", i));
         } else if (auto pl = std::dynamic_pointer_cast<PointLight>(light)) {
-            shader.SetUniformLocation(pl->position().data(), VECTOR3, 1, Utils::format("lights[{}].position", i));
-            shader.SetUniformLocation(pl->intensity().data(), VECTOR3, 1, Utils::format("lights[{}].intensity", i));
+            shader.SetUniformLocation(pl->position().data(), VECTOR3, 1, utils::format("lights[{}].position", i));
+            shader.SetUniformLocation(pl->intensity().data(), VECTOR3, 1, utils::format("lights[{}].intensity", i));
             shader.SetUniformLocation(&pl->attenuation().constant, SCALAR_FLOAT, 1,
-                                      Utils::format("lights[{}].constant", i));
+                                      utils::format("lights[{}].constant", i));
             shader.SetUniformLocation(&pl->attenuation().linear, SCALAR_FLOAT, 1,
-                                      Utils::format("lights[{}].linear", i));
+                                      utils::format("lights[{}].linear", i));
             shader.SetUniformLocation(&pl->attenuation().quadratic, SCALAR_FLOAT, 1,
-                                      Utils::format("lights[{}].quadratic", i));
+                                      utils::format("lights[{}].quadratic", i));
         }
         ++i;
     }
@@ -289,11 +289,11 @@ void SurfaceMeshPass::update() {
     sorted_transparent_groups.clear();
     for (auto &obj : scene->getObjects()) {
         for (auto &child : obj->children()) {
-            if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
+            if (auto mesh = dynamic_cast<geometry::PolygonMesh *>(child)) {
                 auto mg = mesh->getMaterialGroup();
                 Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->center());
                 for (auto it = mg.begin(); it != mg.end(); ++it) {
-                    std::optional<Render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
+                    std::optional<render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
                     if (!id.has_value()) {
                         id = assets_manager.registerMaterial(it->second.material);
                     }
@@ -319,11 +319,11 @@ void SurfaceMeshPass::transparentGroupsUpdate() {
     sorted_transparent_groups.clear();
     for (auto &obj : scene->getObjects()) {
         for (auto &child : obj->children()) {
-            if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
+            if (auto mesh = dynamic_cast<geometry::PolygonMesh *>(child)) {
                 auto mg = mesh->getMaterialGroup();
                 Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->center());
                 for (auto it = mg.begin(); it != mg.end(); ++it) {
-                    std::optional<Render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
+                    std::optional<render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
                     // material id must be generated when adding object
                     assert(id.has_value());
                     if (mesh->isTransparent()) {
@@ -340,13 +340,13 @@ void SurfaceMeshPass::transparentGroupsUpdate() {
 void SurfaceMeshPass::addObject(Object *object) {
     // only add polygonmesh
     object->geometries().visit([this](auto &&geo) {
-        if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(geo)) {
+        if (auto mesh = dynamic_cast<geometry::PolygonMesh *>(geo)) {
             addSurfaceMesh(mesh);
         }
     });
     // for (auto &geo : object->geometries()) {
-    //     if (std::holds_alternative<Geometry::PolygonMesh>(geo.second)) {
-    //         addSurfaceMesh(&std::get<Geometry::PolygonMesh>(geo.second));
+    //     if (std::holds_alternative<geometry::PolygonMesh>(geo.second)) {
+    //         addSurfaceMesh(&std::get<geometry::PolygonMesh>(geo.second));
     //     }
     // }
 }
@@ -354,13 +354,13 @@ void SurfaceMeshPass::addObject(Object *object) {
 void SurfaceMeshPass::updateObject(Object *object) {
     // only remove polygonmesh
     object->geometries().visit([this](auto &&geo) {
-        if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(geo)) {
+        if (auto mesh = dynamic_cast<geometry::PolygonMesh *>(geo)) {
             addSurfaceMesh(mesh);
         }
     });
     // for (auto &geo : object->geometries()) {
-    //     if (std::holds_alternative<Geometry::PolygonMesh>(geo.second)) {
-    //         addSurfaceMesh(&std::get<Geometry::PolygonMesh>(geo.second));
+    //     if (std::holds_alternative<geometry::PolygonMesh>(geo.second)) {
+    //         addSurfaceMesh(&std::get<geometry::PolygonMesh>(geo.second));
     //     }
     // }
 }
@@ -368,18 +368,18 @@ void SurfaceMeshPass::updateObject(Object *object) {
 void SurfaceMeshPass::removeObject(Object *object) {
     // only remove polygonmesh
     object->geometries().visit([this](auto &&geo) {
-        if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(geo)) {
+        if (auto mesh = dynamic_cast<geometry::PolygonMesh *>(geo)) {
             addSurfaceMesh(mesh);
         }
     });
 }
 
-void SurfaceMeshPass::addSurfaceMesh(Geometry::PolygonMesh *mesh) {
+void SurfaceMeshPass::addSurfaceMesh(geometry::PolygonMesh *mesh) {
     bool transparent = mesh->isTransparent();
     transparent_group[mesh] = transparent;
     auto &mg = mesh->getMaterialGroup();
     for (auto it = mg.begin(); it != mg.end(); ++it) {
-        std::optional<Render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
+        std::optional<render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
         if (!id.has_value()) {
             id = assets_manager.registerMaterial(it->second.material);
         }
@@ -395,12 +395,12 @@ void SurfaceMeshPass::addSurfaceMesh(Geometry::PolygonMesh *mesh) {
     }
 }
 
-void SurfaceMeshPass::updateSurfaceMesh(Geometry::PolygonMesh *mesh) {
+void SurfaceMeshPass::updateSurfaceMesh(geometry::PolygonMesh *mesh) {
     if (transparent_group.count(mesh)) {
         bool transparent = transparent_group[mesh];
         auto mg = mesh->getMaterialGroup();
         for (auto it = mg.begin(); it != mg.end(); ++it) {
-            std::optional<Render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
+            std::optional<render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
             if (!id.has_value()) {
                 id = assets_manager.registerMaterial(it->second.material);
             }
@@ -417,12 +417,12 @@ void SurfaceMeshPass::updateSurfaceMesh(Geometry::PolygonMesh *mesh) {
     }
 }
 
-void SurfaceMeshPass::removeSurfaceMesh(Geometry::PolygonMesh *mesh) {
+void SurfaceMeshPass::removeSurfaceMesh(geometry::PolygonMesh *mesh) {
     if (transparent_group.count(mesh)) {
         bool transparent = transparent_group[mesh];
         auto mg = mesh->getMaterialGroup();
         for (auto it = mg.begin(); it != mg.end(); ++it) {
-            std::optional<Render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
+            std::optional<render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
             if (!id.has_value()) {
                 id = assets_manager.registerMaterial(it->second.material);
             }
@@ -458,5 +458,5 @@ void SurfaceMeshPass::renderShadowMap() {
     }
 }
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon

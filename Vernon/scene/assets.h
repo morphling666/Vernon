@@ -3,7 +3,7 @@
 
 #include "scene.h"
 
-namespace Vernon {
+namespace vernon {
 
 /// \brief manager assets such as materials, shaders, textures
 class AssetsManager {
@@ -14,34 +14,34 @@ public:
     /// \brief destroy libraries after ogl context destroy
     void destroy();
     // material methods
-    Render::MaterialId registerMaterial(const std::shared_ptr<Render::Material> &material) {
+    render::MaterialId registerMaterial(const std::shared_ptr<render::Material> &material) {
         return material_lib->registerMaterial(material);
     }
-    std::optional<Render::MaterialId> getMaterialId(const std::shared_ptr<Render::Material> &material) const {
+    std::optional<render::MaterialId> getMaterialId(const std::shared_ptr<render::Material> &material) const {
         return material_lib->getMaterialId(material);
     }
-    std::shared_ptr<Render::Material> getMaterialById(Render::MaterialId id) {
+    std::shared_ptr<render::Material> getMaterialById(render::MaterialId id) {
         return material_lib->getMaterialById(id);
     }
-    std::shared_ptr<Render::Material> getMaterialByName(const std::string &name) {
+    std::shared_ptr<render::Material> getMaterialByName(const std::string &name) {
         return material_lib->getMaterialByName(name);
     }
     // shader methods
-    Render::Shader &getShaderByName(const std::string &name) { return shader_lib->getShaderByName(name); }
-    void registerShader(const std::string &name, const Render::Shader &shader) {
+    render::Shader &getShaderByName(const std::string &name) { return shader_lib->getShaderByName(name); }
+    void registerShader(const std::string &name, const render::Shader &shader) {
         shader_lib->registerShader(name, shader);
     }
     bool hasShader(const std::string &name) const { return shader_lib->hasShader(name); }
 
 private:
-    std::unique_ptr<Render::MaterialLibrary> material_lib;
-    std::unique_ptr<Render::ShaderLibrary> shader_lib;
-    // Geometry::ObjectLibrary object_lib;
-    // Geometry::SceneLibrary scene_lib;
+    std::unique_ptr<render::MaterialLibrary> material_lib;
+    std::unique_ptr<render::ShaderLibrary> shader_lib;
+    // geometry::ObjectLibrary object_lib;
+    // geometry::SceneLibrary scene_lib;
 };
 
 inline AssetsManager assets_manager;
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

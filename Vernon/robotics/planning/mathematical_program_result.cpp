@@ -3,6 +3,8 @@
 //
 #include "mathematical_program_result.h"
 
+namespace vernon {
+
 std::string to_string(SolutionResult solution_result) {
     switch (solution_result) {
     case SolutionResult::SolutionFound:
@@ -59,7 +61,7 @@ void MathematicalProgramResult::set_x_val(const Eigen::VectorXd &x_val) {
     x_val_ = x_val;
 }
 
-double GetVariableValue(const Symbol &var, const std::optional<std::unordered_map<Symbol::Id, int>> &variable_index,
+double getVariableValue(const Symbol &var, const std::optional<std::unordered_map<Symbol::Id, int>> &variable_index,
                         const Eigen::Ref<const Eigen::VectorXd> &variable_values) {
     assert(variable_index.has_value());
     assert(variable_values.rows() == static_cast<int>(variable_index->size()));
@@ -72,11 +74,13 @@ double GetVariableValue(const Symbol &var, const std::optional<std::unordered_ma
     return variable_values(it->second);
 }
 
-double MathematicalProgramResult::GetSolution(const Symbol &var) const {
-    return GetVariableValue(var, decision_variable_index_, x_val_);
+double MathematicalProgramResult::getSolution(const Symbol &var) const {
+    return getVariableValue(var, decision_variable_index_, x_val_);
 }
 
 std::ostream &operator<<(std::ostream &os, SolutionResult solution_result) {
     os << to_string(solution_result);
     return os;
 }
+
+} // namespace vernon

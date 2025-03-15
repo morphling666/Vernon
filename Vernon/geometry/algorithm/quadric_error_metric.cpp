@@ -2,8 +2,8 @@
 #include "geometry/mesh/polygon_mesh.h"
 // #include "geometry/surface_mesh/surface_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 QuadricErrorMetric::QuadricErrorMetric(PolygonMesh *mesh) : _mesh(mesh) {
     // calculate qem error metric
@@ -124,5 +124,5 @@ void QuadricErrorMetric::deleteQuadricError(int idx, const std::vector<HalfEdgeE
     }
 }
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon

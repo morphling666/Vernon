@@ -13,6 +13,8 @@
 #include "robotics/planning/mathematical_program_result.h"
 #include <Eigen/Eigen>
 
+namespace vernon {
+
 struct NloptSolverDetails {
     /// The return status of NLopt solver. Please refer to
     /// https://nlopt.readthedocs.io/en/latest/NLopt_Reference/#return-values.
@@ -28,15 +30,17 @@ public:
     ~NloptSolver();
 
     /** The key name for the string-valued algorithm. */
-    static std::string AlgorithmName();
+    static std::string algorithmName();
 
     static SolverId id();
 
     static bool is_available();
 
 private:
-    void DoSolve(const MathematicalProgram &, const Eigen::VectorXd &, const SolverOptions *,
-                 MathematicalProgramResult *) const;
+    void solveImpl(const MathematicalProgram &, const Eigen::VectorXd &, const SolverOptions *,
+                   MathematicalProgramResult *) const;
 };
+
+} // namespace vernon
 
 #endif // VERNON_NLOPT_SOLVER_H

@@ -10,7 +10,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace Vernon {
+namespace vernon {
 
 // Toy implementation of an in-memory blobstore.
 //
@@ -51,4 +51,4 @@ void ApplicationWrapper::run() const { _impl->app.run(); }
 std::unique_ptr<ApplicationWrapper> new_application(rust::Str name) {
     return std::make_unique<ApplicationWrapper>(rustStr2stdString(name));
 }
-} // namespace Vernon
+} // namespace vernon

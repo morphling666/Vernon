@@ -13,7 +13,7 @@
 #include <any>
 #include <stack>
 
-namespace Vernon {
+namespace vernon {
 
 template <typename ReflectableType>
 void createWidget(ReflectableType &&obj, QWidget *widget, QGridLayout *layout, int &row,
@@ -22,24 +22,24 @@ void createWidget(ReflectableType &&obj, QWidget *widget, QGridLayout *layout, i
 }
 
 // void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr) override;
-void createWidget(Geometry::Primitive &primitive, QWidget *widget, QGridLayout *layout, int &row,
+void createWidget(geometry::Primitive &primitive, QWidget *widget, QGridLayout *layout, int &row,
                   VernonLocker *locker = nullptr);
 
-void createWidget(Geometry::Object &object, QWidget *widget, QGridLayout *layout, int &row,
+void createWidget(geometry::Object &object, QWidget *widget, QGridLayout *layout, int &row,
                   VernonLocker *locker = nullptr);
 
-void createWidget(Geometry::HalfEdgeVertex &vertex, QWidget *widget, QGridLayout *layout, int &row,
+void createWidget(geometry::HalfEdgeVertex &vertex, QWidget *widget, QGridLayout *layout, int &row,
                   VernonLocker *locker = nullptr);
 
-void createWidget(Geometry::MeshEdge &edge, QWidget *widget, QGridLayout *layout, int &row,
+void createWidget(geometry::MeshEdge &edge, QWidget *widget, QGridLayout *layout, int &row,
                   VernonLocker *locker = nullptr);
 
-void createWidget(Geometry::HalfEdgeFace &face, QWidget *widget, QGridLayout *layout, int &row,
+void createWidget(geometry::HalfEdgeFace &face, QWidget *widget, QGridLayout *layout, int &row,
                   VernonLocker *locker = nullptr);
 
-void createWidget(Geometry::PolygonMesh &mesh, QWidget *widget, QGridLayout *layout, int &row,
+void createWidget(geometry::PolygonMesh &mesh, QWidget *widget, QGridLayout *layout, int &row,
                   VernonLocker *locker = nullptr);
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

@@ -12,7 +12,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace Vernon {
+namespace vernon {
 
 class Application;
 typedef int UIElementHandle;
@@ -40,7 +40,7 @@ struct MouseEvent;
 struct KeyboardEvent;
 struct WheelEvent;
 
-class UIElement : public Utils::EventBundle {
+class UIElement : public utils::EventBundle {
 public:
     UIElement();
     int width() const;
@@ -80,9 +80,9 @@ protected:
     Eigen::Vector2f local_pos;
 };
 
-// class UIElementNew: protected SystemBase, protected Utils::Transform2f {
+// class UIElementNew: protected SystemBase, protected utils::Transform2f {
 // public:
-//     UIElementNew(): SystemBase(), Utils::Transform2f(), _size(0, 0) {}
+//     UIElementNew(): SystemBase(), utils::Transform2f(), _size(0, 0) {}
 //     int width() const;
 //     int height() const;
 //     UIElementNew *parent() {
@@ -108,15 +108,15 @@ protected:
 //             children_elem.emplace_back(std::move(children_to_add.front()));
 //             children_to_add.pop();
 //             _inputs.emplace_back(children_elem.back().get());
-//             Utils::Transform2f::addChild(ptr);
+//             utils::Transform2f::addChild(ptr);
 //         });
 //         return ptr;
 //     }
 //     void closeChild(UIElementNew *elem) {
 //         SystemBase::pushAction([elem, this]() {
-//             auto it = Utils::Transform2f::offset_map.find(elem);
-//             if (it != Utils::Transform2f::offset_map.end()) {
-//                 Utils::Transform2f::removeChild(elem);
+//             auto it = utils::Transform2f::offset_map.find(elem);
+//             if (it != utils::Transform2f::offset_map.end()) {
+//                 utils::Transform2f::removeChild(elem);
 //                 size_t offset = it->second;
 //                 if (offset != children_elem.size() - 1) {
 //                     std::swap(children_elem[offset], children_elem.back());
@@ -144,6 +144,6 @@ protected:
 //     std::queue<std::unique_ptr<UIElementNew>> children_to_add;
 // };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace Vernon {
+namespace vernon {
 
 class FileDialog : public UIElement {
 public:
@@ -25,6 +25,6 @@ protected:
     std::string selected_path;
 };
 
-} // namespace Vernon
+} // namespace vernon
 
 #endif

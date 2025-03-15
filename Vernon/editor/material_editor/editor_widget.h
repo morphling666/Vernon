@@ -79,7 +79,7 @@ protected:
 
 class MaterialNodeWidget : public QGroupBox {
 public:
-    explicit MaterialNodeWidget(const QString &tile, Vernon::MaterialNode *node, QWidget *parent = nullptr);
+    explicit MaterialNodeWidget(const QString &tile, vernon::MaterialNode *node, QWidget *parent = nullptr);
     void initConnectorResponseHandle();
     void paintConnector();
     void addInputConnector(const std::string &cname, bool expand);
@@ -91,7 +91,7 @@ public:
     void paintEvent(QPaintEvent *event) override;
     ~MaterialNodeWidget();
     std::string name;
-    Vernon::MaterialNode *material_node;
+    vernon::MaterialNode *material_node;
     std::unordered_map<std::string, Connector *> input_connectors;
     std::unordered_map<std::string, Connector *> output_connectors;
 
@@ -122,7 +122,7 @@ public:
     void deleteNode(const QString &name);
     bool searchConnectorHitPos(const QPoint &pos, Connector *&ret);
     void updateConnection(Connector *src, Connector *dst);
-    std::shared_ptr<Vernon::Render::Material> compile(const std::string &mat_name);
+    std::shared_ptr<vernon::render::Material> compile(const std::string &mat_name);
     ~EditorWidget();
 
     QMenu menu;
@@ -138,7 +138,7 @@ protected:
     std::unordered_map<std::string, int> name_to_index;
     std::unordered_map<int, MaterialNodeWidget *> nodes;
     std::unordered_set<int> nodes_index;
-    Vernon::Graph material_graph;
+    vernon::Graph material_graph;
     bool is_moving;
     QPoint scale_factor;
     //    QPoint mouse_start_point;

@@ -5,8 +5,8 @@
 #include "geometry/primitive.h"
 #include "utils/utils.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 struct Vertex {
     Eigen::Vector3f pos;
     int idx;
@@ -65,7 +65,7 @@ struct OrientFacet {
         pair = nullptr;
         unique_facet = nullptr;
         normal = (v->pos - u->pos).cross(w->pos - u->pos).normalized();
-        std::vector<int> canon_perm = Utils::canonPermutation(std::vector<int>{u->idx, v->idx, w->idx});
+        std::vector<int> canon_perm = utils::canonPermutation(std::vector<int>{u->idx, v->idx, w->idx});
         for (auto val : canon_perm) {
             signature += std::to_string(val) + "_";
         }
@@ -121,7 +121,7 @@ class TetrahedralMesh : public PolyhedralMesh {
 public:
     TetrahedralMesh() : PolyhedralMesh() {}
 };
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

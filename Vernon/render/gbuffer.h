@@ -3,8 +3,8 @@
 
 #include "render/texture.h"
 
-namespace Vernon {
-namespace Render {
+namespace vernon {
+namespace render {
 
 #define DIFFUSE_TEXTURE 0x00001
 #define DEPTH_TEXTURE 0x00010
@@ -33,7 +33,7 @@ public:
     std::vector<GLuint> frameBuffers;
 };
 
-} // namespace Render
-} // namespace Vernon
+} // namespace render
+} // namespace vernon
 
 #endif

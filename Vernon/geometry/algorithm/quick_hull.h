@@ -4,8 +4,8 @@
 #include "geometry/algorithm/base.h"
 #include "geometry/mesh/polygon_mesh.h"
 
-namespace Vernon {
-namespace Geometry {
+namespace vernon {
+namespace geometry {
 
 // reference https://www.cise.ufl.edu/~ungor/courses/fall06/papers/QuickHull.pdf
 
@@ -37,7 +37,7 @@ private:
     std::unordered_map<int, Eigen::Vector3d> vertices;
 };
 
-} // namespace Geometry
-} // namespace Vernon
+} // namespace geometry
+} // namespace vernon
 
 #endif

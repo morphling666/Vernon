@@ -6,7 +6,7 @@
 #include "geometry/sphere.h"
 #include "ui_material_editor.h"
 #include <chrono>
-using namespace Vernon;
+using namespace vernon;
 
 void MaterialWidget::initializeGL() {
 
@@ -36,22 +36,22 @@ void MaterialWidget::initializeGL() {
         scene->addCamera(std::move(default_camera), "Default Viewer");
 
         scene->setActiveCamera("Default Viewer");
-        Render::RenderPassHandle forward_pass =
-            scene->render_graph.buildPass<Render::ForwardRenderPass, const std::string_view &>("forward_pass");
+        render::RenderPassHandle forward_pass =
+            scene->render_graph.buildPass<render::ForwardRenderPass, const std::string_view &>("forward_pass");
         scene->render_graph.finalize();
         // shared_ptr<PolygonMesh> sphere = make_shared<PolygonMesh>("models/sphere/sphere.obj");
-        std::shared_ptr<Geometry::PolygonMesh> sphere =
-            std::make_shared<Geometry::PolygonMesh>("models/capsule/capsule.obj");
+        std::shared_ptr<geometry::PolygonMesh> sphere =
+            std::make_shared<geometry::PolygonMesh>("models/capsule/capsule.obj");
         sphere->moveCentroid(Eigen::Vector3f(0, 0, 0));
         sphere->scaleFromCentroid(Eigen::Vector3f(0.4, 0.4, 0.4));
         // shared_ptr<Sphere> sphere = make_shared<Sphere>(Eigen::Vector3f::Zero(), 0.4);
 
-        scene->addObject(std::make_shared<Geometry::Object>(sphere));
+        scene->addObject(std::make_shared<geometry::Object>(sphere));
     }
 }
 
-void MaterialWidget::setMaterial(const std::shared_ptr<Render::Material> &material) {
-    std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(0))->applyMaterial(material);
+void MaterialWidget::setMaterial(const std::shared_ptr<render::Material> &material) {
+    std::dynamic_pointer_cast<geometry::PolygonMesh>(scene->getObject(0))->applyMaterial(material);
     repaint();
 }
 
