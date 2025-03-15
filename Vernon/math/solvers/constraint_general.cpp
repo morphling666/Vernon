@@ -6,9 +6,8 @@
 
 namespace vernon {
 
-DirectCollocationConstraint::DirectCollocationConstraint(
-    vernon::physics::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *body, int num_states,
-    int num_inputs)
+DirectCollocationConstraint::DirectCollocationConstraint(physics::MultiBodyAutoDiff *body, int num_states,
+                                                         int num_inputs)
     : Constraint(num_states, (2 * num_states) + num_inputs, Eigen::VectorXd::Zero(num_states),
                  Eigen::VectorXd::Zero(num_states)),
       num_states_(num_states), num_inputs_(num_inputs) {
