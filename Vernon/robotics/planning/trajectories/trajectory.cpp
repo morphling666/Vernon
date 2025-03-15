@@ -39,6 +39,7 @@ Eigen::MatrixX<T> Trajectory<T>::vector_values(const Eigen::Ref<const Eigen::Vec
 
 template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::cloneImpl() const {
     VERNON_PANIC("Implemented incorrectly: it failed to override ");
+    return std::unique_ptr<Trajectory<T>>();
 }
 
 template <typename T> bool Trajectory<T>::has_derivative() const { return do_has_derivative(); }
@@ -58,6 +59,7 @@ template <typename T> Eigen::MatrixX<T> Trajectory<T>::evalDerivativeImpl(const 
         VERNON_PANIC("You asked for derivatives from a class that does not support "
                      "derivatives.");
     }
+    return Eigen::MatrixX<T>();
 }
 
 template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::makeDerivative(int derivative_order) const {
@@ -73,22 +75,27 @@ template <typename T> std::unique_ptr<Trajectory<T>> Trajectory<T>::makeDerivati
         VERNON_PANIC("You asked for derivatives from a class that does not support "
                      "derivatives.");
     }
+    return std::unique_ptr<Trajectory<T>>();
 }
 
 template <typename T> Eigen::Index Trajectory<T>::do_rows() const {
     VERNON_PANIC("Implemented incorrectly: it failed to override ");
+    return 0;
 }
 
 template <typename T> Eigen::Index Trajectory<T>::do_cols() const {
     VERNON_PANIC("Implemented incorrectly: it failed to override ");
+    return 0;
 }
 
 template <typename T> T Trajectory<T>::do_start_time() const {
     VERNON_PANIC("Implemented incorrectly: it failed to override ");
+    return 0;
 }
 
 template <typename T> T Trajectory<T>::do_end_time() const {
     VERNON_PANIC("Implemented incorrectly: it failed to override ");
+    return 0;
 }
 
 } // namespace vernon

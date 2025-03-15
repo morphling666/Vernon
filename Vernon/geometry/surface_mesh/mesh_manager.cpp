@@ -170,14 +170,13 @@ void SurfaceMeshFaceBuffer::removeFace(const IndexFace &face, BufferId bid) {
             attr.second.pop_back(3);
         }
 
-        offset_info.erase(size - 3);
-        offset_info.erase(size - 2);
-        offset_info.erase(size - 1);
-
         if (offset_a < size - 3) {
             offset_info[offset_a] = last_a;
             offset_info[offset_b] = last_b;
             offset_info[offset_c] = last_c;
+            offset_info.erase(size - 3);
+            offset_info.erase(size - 2);
+            offset_info.erase(size - 1);
         }
 
         attr_offset[bid][tri.a][face.fid].erase(tri_key);
