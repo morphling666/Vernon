@@ -19,7 +19,6 @@
 #include "binding.h"
 #include "constraint.h"
 #include "math/solvers/decompose.h"
-#include "math/symbolic/expression.h"
 
 namespace vernon {
 /**

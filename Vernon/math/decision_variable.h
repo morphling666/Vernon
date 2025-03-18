@@ -10,7 +10,7 @@
 #include <Eigen/Core>
 #include <list>
 
-#include "math/symbolic/expression.h"
+#include "math/symbolic/symbolic.h"
 
 namespace vernon {
 

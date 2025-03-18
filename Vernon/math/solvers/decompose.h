@@ -13,7 +13,7 @@
 #include <utility>
 
 #include "math/eigen_type.h"
-#include "math/symbolic/expression.h"
+#include "math/symbolic/symbolic.h"
 
 namespace vernon {
 
@@ -24,13 +24,13 @@ using Symbol = symbolic::Symbol;
 
 @param[in] e A symbolic expression. @retval pair pair.first is the variables in
 `e`. pair.second is the mapping from the variable ID to the index in
-pair.first, such that pair.second[pair.first(i).get_id()] = i */
-std::pair<VectorX<Symbol>, std::unordered_map<size_t, int>> extractVariablesFromExpression(const Expression &e);
+pair.first, such that pair.second[pair.first(i).getId()] = i */
+std::pair<VectorX<Symbol>, std::unordered_map<Symbol::Id, int>> extractVariablesFromExpression(const Expression &e);
 
 /**
  * Overloads extractVariablesFromExpression but with a vector of expressions.
  */
-std::pair<VectorX<Symbol>, std::unordered_map<size_t, int>>
+std::pair<VectorX<Symbol>, std::unordered_map<Symbol::Id, int>>
 extractVariablesFromExpression(const Eigen::Ref<const VectorX<Expression>> &expressions);
 
 /** Given a vector of affine expressions v, decompose it to \f$ v = A vars + b

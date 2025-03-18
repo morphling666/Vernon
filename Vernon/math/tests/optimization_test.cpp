@@ -6,9 +6,9 @@
 using namespace vernon;
 
 template <typename T> T cost(const Eigen::VectorX<T> &x) {
-    Eigen::Matrix2<T> Q;
+    Eigen::Matrix2d Q;
     Q << 1.65539, 2.89376, 2.89376, 6.51521;
-    Eigen::Vector2<T> q(2, -3);
+    Eigen::Vector2d q(2, -3);
     // quadratic cost f(x) = 0.5*x^T*Q*x + q^T*x + e^{-1.3*x(0) + 0.3*x(1)^2}
     return x.dot(Q * x) * 0.5 + q.dot(x) + std::exp(x(0) * -1.3 + std::pow(x(1), 2) * 0.3);
 }
@@ -49,7 +49,7 @@ template <typename T> T lagrangian(const Eigen::VectorX<T> &z) {
 Eigen::MatrixXe dLDz(int var_size) {
     auto symbol_z = symbolic::makeVectorSymbol("z", var_size);
     Eigen::VectorXe L(1);
-    L(0) = lagrangian<symbolic::Expression>(symbol_z.cast<symbolic::Expression>());
+    L(0) = lagrangian<symbolic::Expression>(symbol_z);
     return symbolic::diff(L, symbol_z);
 }
 

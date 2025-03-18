@@ -24,9 +24,13 @@ template <int...> struct NewVariableNames {};
  * name is std::array<std::string, Size>. Otherwise the type is
  * std::vector<std::string>.
  */
-template <int Size> struct NewVariableNames<Size> { typedef std::array<std::string, Size> type; };
+template <int Size> struct NewVariableNames<Size> {
+    typedef std::array<std::string, Size> type;
+};
 
-template <> struct NewVariableNames<Eigen::Dynamic> { typedef std::vector<std::string> type; };
+template <> struct NewVariableNames<Eigen::Dynamic> {
+    typedef std::vector<std::string> type;
+};
 
 template <int Rows, int Cols>
 struct NewVariableNames<Rows, Cols> : public NewVariableNames<Eigen::Matrix<double, Rows, Cols>::SizeAtCompileTime> {};
@@ -226,7 +230,7 @@ public:
         for (int i = 0; i < num_new_vars; ++i) {
             decision_variables_.emplace_back(names[i], type);
             const int new_var_index = decision_variables_.size() - 1;
-            decision_variable_index_.insert(std::make_pair(decision_variables_[new_var_index].get_id(), new_var_index));
+            decision_variable_index_.insert(std::make_pair(decision_variables_[new_var_index].getId(), new_var_index));
             decision_variable_matrix(row_index, col_index) = decision_variables_[new_var_index];
             // If the matrix is not symmetric, then store the variable in column
             // major.

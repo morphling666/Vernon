@@ -4,80 +4,92 @@
 namespace vernon {
 namespace symbolic {
 
-Expression Symbol::coeff(const Expression &e) const {
-    if (e == *this)
-        return 1;
-    return 0;
+Expression::Expression(const Symbol &s) : expression_(s.expression_) {}
+
+std::vector<Symbol> Expression::freeSymbols() const {
+    std::vector<Symbol> symbols;
+    py::set sym_set = expression_.attr("free_symbols").cast<py::set>();
+    for (const auto &symbol : sym_set) {
+        // for (py::handle symbol : sym_set) {
+        Symbol::Id sym_id = symbol.attr("name").cast<std::string>();
+        auto [name, type] = Symbol::parseFromId(sym_id);
+        symbols.emplace_back(name, type);
+    }
+    return symbols;
 }
 
-Expression Symbol::diff(const Symbol &s, int times) const {
-    return PyEnv::pyModule("sympy").attr("diff")(sym, s.sym, times);
+int Expression::totalDegree() const {
+    if (!is_polynomial()) {
+        // invalid degree if not polynomial
+        return -1;
+    }
+    if (*this == Expression(1)) {
+        return 0;
+    }
+    return expression_.attr("as_poly")().attr("total_degree")().cast<int>();
 }
 
-Expression Symbol::simplify() const { return PyEnv::pyModule("sympy").attr("simplify")(sym); }
-
-Expression Symbol::operator+(const Symbol &s) const { return sym + s.sym; }
-
-Expression Symbol::operator-(const Symbol &s) const { return sym - s.sym; }
-
-Expression Symbol::operator*(const Symbol &s) const { return sym * s.sym; }
-
-Expression Symbol::operator/(const Symbol &s) const { return sym / s.sym; }
-
-Expression Symbol::operator^(const Symbol &s) const { return PyEnv::pyModule("sympy").attr("Pow")(sym, s.sym); }
-
-Expression Symbol::operator+(const Expression &e) const { return sym + e.expression; }
-
-Expression Symbol::operator-(const Expression &e) const { return sym - e.expression; }
-
-Expression Symbol::operator*(const Expression &e) const { return sym * e.expression; }
-
-Expression Symbol::operator/(const Expression &e) const { return sym / e.expression; }
-
-Expression Symbol::operator^(const Expression &e) const {
-    return PyEnv::pyModule("sympy").attr("Pow")(sym, e.expression);
+Expression Expression::diff(const Symbol &s, int times) const {
+    return PyEnv::pyModule("sympy").attr("diff")(expression_, s.expression_, times);
 }
 
-Expression Expression::operator-() const { return -expression; }
-
-Expression &Expression::operator=(const Expression &e) {
-    expression = e.expression;
-    return *this;
+Expression Expression::integrate(const Symbol &s, int times) const {
+    return PyEnv::pyModule("sympy").attr("integrate")(expression_, s.expression_);
 }
 
-Expression Expression::operator+(const Expression &e) const { return expression + e.expression; }
+std::vector<std::pair<Expression, double>> Expression::getCoefficientsDict() const {
+    py::dict py_dict = expression_.attr("as_coefficients_dict")();
+    std::vector<std::pair<Expression, double>> cpp_map;
 
-Expression Expression::operator-(const Expression &e) const { return expression - e.expression; }
-
-Expression Expression::operator*(const Expression &e) const { return expression * e.expression; }
-
-Expression Expression::operator/(const Expression &e) const { return expression / e.expression; }
-
-Expression Expression::operator^(const Expression &e) const {
-    return PyEnv::pyModule("sympy").attr("Pow")(expression, e.expression);
+    // 遍历 Python 字典的键值对
+    for (auto item : py_dict) {
+        // 处理键：将 Python 对象转换为字符串
+        py::handle key = item.first;
+        // 处理值：将系数转换为 double
+        py::handle value = item.second;
+        double coeff = value.cast<double>();
+        // std::cout << "expr=" << Expression(key.cast<py::object>()) << std::endl;
+        // 存入 C++ map
+        cpp_map.emplace_back(Expression(key.cast<py::object>()), coeff);
+    }
+    return cpp_map;
 }
+
+Expression Expression::operator-() const { return -expression_; }
+
+Expression Expression::operator+(const Expression &e) const { return expression_ + e.expression_; }
+
+Expression Expression::operator-(const Expression &e) const { return expression_ - e.expression_; }
+
+Expression Expression::operator*(const Expression &e) const { return expression_ * e.expression_; }
+
+Expression Expression::operator/(const Expression &e) const { return expression_ / e.expression_; }
+
+Expression Expression::operator^(const Expression &e) const { return pow(e); }
 
 Expression &Expression::operator+=(const Expression &e) {
-    expression = expression + e.expression;
+    expression_ = expression_ + e.expression_;
     return *this;
 }
 
 Expression &Expression::operator-=(const Expression &e) {
-    expression = expression - e.expression;
+    expression_ = expression_ - e.expression_;
     return *this;
 }
 
 Expression &Expression::operator*=(const Expression &e) {
-    expression = expression * e.expression;
+    expression_ = expression_ * e.expression_;
     return *this;
 }
 
 Expression &Expression::operator/=(const Expression &e) {
-    expression = expression / e.expression;
+    expression_ = expression_ / e.expression_;
     return *this;
 }
 
-bool Expression::operator==(const Expression &e) const { return expression.attr("equals")(e.expression).cast<bool>(); }
+bool Expression::operator==(const Expression &e) const {
+    return expression_.attr("equals")(e.expression_).cast<bool>();
+}
 
 bool Expression::operator!=(const Expression &e) const { return !(*this == e); }
 
@@ -89,70 +101,47 @@ bool Expression::operator>=(const Expression &e) const { return true; }
 
 bool Expression::operator<=(const Expression &e) const { return true; }
 
-Expression &Expression::operator=(const Symbol &s) {
-    expression = s.sym;
-    return *this;
-}
-Expression Expression::operator+(const Symbol &s) const { return expression + s.sym; }
-
-Expression Expression::operator-(const Symbol &s) const { return expression - s.sym; }
-
-Expression Expression::operator*(const Symbol &s) const { return expression * s.sym; }
-
-Expression Expression::operator/(const Symbol &s) const {
-    return expression / s.sym;
-    ;
+Expression Expression::pow(const vernon::symbolic::Expression &power) const {
+    return PyEnv::pyModule("sympy").attr("Pow")(expression_, power.expression_);
 }
 
-Expression Expression::operator^(const Symbol &s) const {
-    return PyEnv::pyModule("sympy").attr("Pow")(expression, s.sym);
-}
+Expression Expression::exp() const { return PyEnv::pyModule("sympy").attr("exp")(expression_); }
 
-Expression &Expression::operator+=(const Symbol &s) {
-    expression = expression + s.sym;
-    return *this;
-}
+Expression Expression::log() const { return PyEnv::pyModule("sympy").attr("log")(expression_); }
 
-Expression &Expression::operator-=(const Symbol &s) {
-    expression = expression - s.sym;
-    return *this;
-}
+Expression Expression::sin() const { return PyEnv::pyModule("sympy").attr("sin")(expression_); }
 
-Expression &Expression::operator*=(const Symbol &s) {
-    expression = expression * s.sym;
-    return *this;
-}
+Expression Expression::cos() const { return PyEnv::pyModule("sympy").attr("cos")(expression_); }
 
-Expression &Expression::operator/=(const Symbol &s) {
-    expression = expression / s.sym;
-    return *this;
-}
+Expression Expression::sinh() const { return PyEnv::pyModule("sympy").attr("sinh")(expression_); }
+
+Expression Expression::cosh() const { return PyEnv::pyModule("sympy").attr("log")(expression_); }
+
+Expression Expression::sqrt() const { return PyEnv::pyModule("sympy").attr("sqrt")(expression_); }
 
 vernon::symbolic::Expression pow(const vernon::symbolic::Expression &base, const vernon::symbolic::Expression &power) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("Pow")(base.expression, power.expression);
+    return base.pow(power);
 }
 
-vernon::symbolic::Expression log(const vernon::symbolic::Expression &anti) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("log")(anti.expression);
-}
+vernon::symbolic::Expression log(const vernon::symbolic::Expression &anti) { return anti.log(); }
 
-vernon::symbolic::Expression sin(const vernon::symbolic::Expression &e) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("sin")(e.expression);
-}
-vernon::symbolic::Expression cos(const vernon::symbolic::Expression &e) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("cos")(e.expression);
-}
-vernon::symbolic::Expression sinh(const vernon::symbolic::Expression &e) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("sinh")(e.expression);
-}
-vernon::symbolic::Expression cosh(const vernon::symbolic::Expression &e) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("cosh")(e.expression);
-}
-vernon::symbolic::Expression exp(const vernon::symbolic::Expression &e) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("exp")(e.expression);
-}
-vernon::symbolic::Expression sqrt(const vernon::symbolic::Expression &e) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("sqrt")(e.expression);
+vernon::symbolic::Expression sin(const vernon::symbolic::Expression &e) { return e.sin(); }
+
+vernon::symbolic::Expression cos(const vernon::symbolic::Expression &e) { return e.cos(); }
+
+vernon::symbolic::Expression sinh(const vernon::symbolic::Expression &e) { return e.sinh(); }
+
+vernon::symbolic::Expression cosh(const vernon::symbolic::Expression &e) { return e.cosh(); }
+
+vernon::symbolic::Expression exp(const vernon::symbolic::Expression &e) { return e.exp(); }
+
+vernon::symbolic::Expression sqrt(const vernon::symbolic::Expression &e) { return e.sqrt(); }
+
+std::tuple<std::string, Symbol::Type> Symbol::parseFromId(const Symbol::Id &sym_id) {
+    auto pos = sym_id.find_last_of("_");
+    std::string name = sym_id.substr(0, pos);
+    Symbol::Type type = stringToEnum(sym_id.substr(pos + 1)).unwrap();
+    return {name, type};
 }
 
 } // namespace symbolic
@@ -160,29 +149,21 @@ vernon::symbolic::Expression sqrt(const vernon::symbolic::Expression &e) {
 
 namespace std {
 vernon::symbolic::Expression pow(const vernon::symbolic::Expression &base, const vernon::symbolic::Expression &power) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("Pow")(base.expression, power.expression);
+    return base.pow(power);
 }
 
-vernon::symbolic::Expression log(const vernon::symbolic::Expression &anti) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("log")(anti.expression);
-}
+vernon::symbolic::Expression log(const vernon::symbolic::Expression &anti) { return anti.log(); }
 
-vernon::symbolic::Expression sin(const vernon::symbolic::Expression &e) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("sin")(e.expression);
-}
-vernon::symbolic::Expression cos(const vernon::symbolic::Expression &e) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("cos")(e.expression);
-}
-vernon::symbolic::Expression sinh(const vernon::symbolic::Expression &e) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("sinh")(e.expression);
-}
-vernon::symbolic::Expression cosh(const vernon::symbolic::Expression &e) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("cosh")(e.expression);
-}
-vernon::symbolic::Expression exp(const vernon::symbolic::Expression &e) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("exp")(e.expression);
-}
-vernon::symbolic::Expression sqrt(const vernon::symbolic::Expression &e) {
-    return vernon::symbolic::PyEnv::pyModule("sympy").attr("sqrt")(e.expression);
-}
+vernon::symbolic::Expression sin(const vernon::symbolic::Expression &e) { return e.sin(); }
+
+vernon::symbolic::Expression cos(const vernon::symbolic::Expression &e) { return e.cos(); }
+
+vernon::symbolic::Expression sinh(const vernon::symbolic::Expression &e) { return e.sinh(); }
+
+vernon::symbolic::Expression cosh(const vernon::symbolic::Expression &e) { return e.cosh(); }
+
+vernon::symbolic::Expression exp(const vernon::symbolic::Expression &e) { return e.exp(); }
+
+vernon::symbolic::Expression sqrt(const vernon::symbolic::Expression &e) { return e.sqrt(); }
+
 } // namespace std

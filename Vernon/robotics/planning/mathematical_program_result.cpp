@@ -65,7 +65,7 @@ double getVariableValue(const Symbol &var, const std::optional<std::unordered_ma
                         const Eigen::Ref<const Eigen::VectorXd> &variable_values) {
     assert(variable_index.has_value());
     assert(variable_values.rows() == static_cast<int>(variable_index->size()));
-    auto it = variable_index->find(var.get_id());
+    auto it = variable_index->find(var.getId());
     if (it == variable_index->end()) {
         std::ostringstream error_message;
         error_message << "GetVariableValue: " << var.name() << " is not captured by the variable_index map.";

@@ -30,7 +30,7 @@ std::string NloptSolver::algorithmName() { return "algorithm"; }
 
 struct KnownOptions {
     std::string algorithm{"LD_SLSQP"};
-    double constraint_tol{1e-6};
+    double constraint_tol{1e-8};
     double xtol_rel{1e-6};
     double xtol_abs{1e-6};
     int max_eval{1000};
@@ -85,7 +85,7 @@ nlopt::algorithm ParseNloptAlgorithm(const std::string &algorithm_string) {
     }
 
     // Construct and throw the error message
-    throw std::logic_error("Unknown NLopt algorithm " + algorithm_string + "; valid choices are: " + known_list);
+    VERNON_PANIC("Unknown NLopt algorithm {}; valid choices are: {}", algorithm_string, known_list);
 }
 
 Eigen::VectorXd MakeEigenVector(const std::vector<double> &x) {
