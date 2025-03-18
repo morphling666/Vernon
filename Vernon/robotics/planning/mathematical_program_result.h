@@ -154,7 +154,7 @@ public:
         assert(decision_variable_index_.has_value());
         Eigen::VectorXd binding_x(binding.GetNumElements());
         for (int i = 0; i < binding_x.rows(); ++i) {
-            binding_x(i) = x_val_(decision_variable_index_->at(binding.variables()(i).get_id()));
+            binding_x(i) = x_val_(decision_variable_index_->at(binding.variables()(i).getId()));
         }
         Eigen::VectorXd binding_y(binding.evaluator()->num_outputs());
         binding.evaluator()->Eval(binding_x, &binding_y);
