@@ -8,12 +8,11 @@
 
 namespace vernon {
 namespace robotics {
-// namespace Controller {
-//
-// class ControllerBase {
-// public:
-//    ControllerBase() {}
-//};
+
+/// \brief descretize x_dot=Ac*x+Bc*u
+/// \return Ad and Bd which satisfy x[n+1]=Ad*x[n]+Bd*u[n]
+std::pair<Eigen::MatrixXd, Eigen::MatrixXd> zeroOrderHold(const Eigen::MatrixXd &Ac, const Eigen::MatrixXd &Bc,
+                                                          double dt);
 
 template <typename T> class AffineSystem {
 public:
