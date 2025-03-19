@@ -1,8 +1,8 @@
 #include "macro.h"
 #include "math/integrator/numeric_integrator.hpp"
 #include "math/symbolic/symbolic.h"
+#include "utils/utils.h"
 #include <gtest/gtest.h>
-#include <random>
 using namespace vernon;
 
 template <typename T> T cost(const Eigen::VectorX<T> &x) {
@@ -129,29 +129,13 @@ TEST(OptimizationTest, CheckNewton) {
     EXPECT_LT(fx(Z).norm(), 1e-10);
 }
 
-Eigen::VectorXd randn(int n) {
-    // Mersenne Twister
-    std::random_device rd;
-    std::mt19937 gen(rd());
-
-    // normal distribution (\mu = 0，\delta = 1)
-    std::normal_distribution<double> dist(0.0, 1.0);
-
-    Eigen::VectorXd result(n);
-    for (int i = 0; i < n; ++i) {
-        result(i) = (dist(gen));
-    }
-
-    return result;
-}
-
 TEST(OptimizationTest, EqualityConstraint) {
     // min_x f(x)
     // st c(x) = 0
     // L(x, lambda) = f(x) + lambda^T*c(x)
     // dL/dx = df/dx + (dc/dx)^T*lambda = 0
     // c(x) = 0
-    Eigen::Vector3d z = randn(3);
+    Eigen::Vector3d z = utils::randn<double>(3);
     Eigen::MatrixXd J_fn = fullNewtonKKTJacobian(z);
     Eigen::MatrixXd J_gn = guassNewtonKKTJacobian(z);
 

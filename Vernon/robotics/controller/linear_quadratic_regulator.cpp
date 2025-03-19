@@ -3,11 +3,48 @@
 #include "utils/common.hpp"
 #include <iostream>
 #include <optional>
+#include <unsupported/Eigen/MatrixFunctions>
 
 using namespace vernon::physics;
 
 namespace vernon {
 namespace robotics {
+
+std::pair<Eigen::MatrixXd, Eigen::MatrixXd> zeroOrderHold(const Eigen::MatrixXd &Ac, const Eigen::MatrixXd &Bc,
+                                                          double dt) {
+    int x_size = Ac.cols();
+    int u_size = Bc.cols();
+    // x_dot = Ac*x + Bc*u
+    // assume u is hold with u[n] in time [T, T+dt]
+    // x_dot = Ac*x + Bc*u[n]
+    // u_dot = 0
+    // [x_dot] = [Ac  Bc][ x  ]
+    // [  0  ]   [0   0 ][u[n]]
+    // X_dot = A*X
+    // X = C*e^{A*t},  C is constant
+    // because of X(t) = X_T, t = T
+    // X_T = [x[n]]
+    //       [u[n]]
+    // X(t) = e^{A*(t-T)}*X_T
+    // X(t+dt) = e^{A*dt}*X_T
+    // [x[n+1]] = e^{A*dt} * [x[n]]
+    // [u[n+1]]              [u[n]]
+    // [x[n+1]] = [ Ad   Bd ][x[n]]
+    // [u[n+1]]   [ 0    I  ][u[n]]
+    // x[n+1] = Ad*x[n] + Bd*u[n]
+    Eigen::MatrixXd A = Eigen::MatrixXd::Zero(x_size + u_size, x_size + u_size);
+    A.block(0, 0, x_size, x_size) = Ac;
+    A.block(0, x_size, x_size, u_size) = Bc;
+    // eigen function
+    Eigen::MatrixXd eAt = (A * dt).exp();
+    // 2nd-order tayler
+    // Eigen::MatrixXd I = Eigen::MatrixXd::Identity(x_size + u_size, x_size + u_size);
+    // Eigen::MatrixXd eAt = I + A * dt + A * A * dt * dt / 2;
+    // 3rd-order tayler
+    // Eigen::MatrixXd eAt = I + A * dt + A * A * dt * dt / 2 + A * A * A * dt * dt * dt / 6;
+    return {eAt.block(0, 0, x_size, x_size), eAt.block(0, x_size, x_size, u_size)};
+}
+
 // Compute the kernel of a matrix F, returns P such that the rows of P are the
 // basis for the null-space of F, namely PPᵀ = I and PFᵀ = 0
 // matrix factorization methods.

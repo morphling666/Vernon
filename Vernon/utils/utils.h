@@ -4,8 +4,8 @@
 #include <Eigen/Eigen>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/opencv.hpp>
+#include <random>
 #include <unordered_set>
-
 namespace vernon {
 namespace utils {
 /// \brief get the pesedu inverse matrix
@@ -63,6 +63,25 @@ template <typename T> constexpr T epsilon() {
         return static_cast<T>(1e-10);
     }
     return static_cast<T>(0);
+}
+
+/// \brief get random value from a normal dsitribution
+template <typename T> Eigen::MatrixX<T> randn(int m, int n = 1) {
+    // Mersenne Twister
+    std::random_device rd;
+    std::mt19937 gen(rd());
+
+    // normal distribution (\mu = 0，\delta = 1)
+    std::normal_distribution<T> dist(0.0, 1.0);
+
+    Eigen::MatrixX<T> result(m, n);
+    for (int i = 0; i < m; ++i) {
+        for (int j = 0; j < n; ++j) {
+            result(i, j) = (dist(gen));
+        }
+    }
+
+    return result;
 }
 
 /// \brief get the vector rotated along axis with theta in right-hand coord
