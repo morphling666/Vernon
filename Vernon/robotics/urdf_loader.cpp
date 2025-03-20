@@ -222,6 +222,11 @@ void URDFLoader::operator>>(Robot &robot) {
         joint->setChildParentLink(it->second.child_name, it->second.parent_name);
         robot.addJoint(joint);
     }
+    // transmission
+    // for (auto &transmission : transmissions) {
+    //     std::shared_ptr<physics::kinematics::Actuator> actuator;
+    //     robot.addActuator(actuator);
+    // }
     robot.build();
 }
 

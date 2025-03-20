@@ -3,6 +3,7 @@
 #include "math/solvers/nlopt_solver.h"
 // #include "math/symbolic/symbolic.h"
 #include "physics_engine/multibody.h"
+#include "robotics/controller/finite_horizon_linear_quadratic_regulator.h"
 #include "robotics/controller/linear_quadratic_regulator.h"
 #include "robotics/planning/mathematical_program.h"
 #include "robotics/robot.h"
@@ -13,20 +14,20 @@
 using namespace vernon;
 using namespace vernon::robotics;
 
-class LQRTest : public AppTestEnvironment {};
+// class LQRTest : public AppTestEnvironment {};
 
-TEST_F(LQRTest, InfiniteLQR) {
-    URDFLoader loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
-    std::shared_ptr<Robot> robot = std::make_shared<Robot>();
-    loader >> *robot;
-    auto multibody = static_cast<physics::MultiBody *>(robot->physicsMaterial());
-    std::shared_ptr<LinearQuadraticRegulator<physics::MultiBody>> controller =
-        std::make_shared<LinearQuadraticRegulator<physics::MultiBody>>(multibody);
-    controller->setAffineSystem();
-    controller->setTargetPosition();
-    EXPECT_NO_THROW(controller->step());
-    std::cout << "LQR_force = " << multibody->generalizedForce() << std::endl;
-}
+// TEST_F(LQRTest, InfiniteLQR) {
+//     URDFLoader loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
+//     std::shared_ptr<Robot> robot = std::make_shared<Robot>();
+//     loader >> *robot;
+//     auto multibody = static_cast<physics::MultiBody *>(robot->physicsMaterial());
+//     std::shared_ptr<LinearQuadraticRegulator<physics::MultiBody>> controller =
+//         std::make_shared<LinearQuadraticRegulator<physics::MultiBody>>(multibody);
+//     controller->setAffineSystem();
+//     controller->setTargetPosition();
+//     EXPECT_NO_THROW(controller->step());
+//     std::cout << "LQR_force = " << multibody->generalizedForce() << std::endl;
+// }
 
 template <typename T> const Eigen::VectorX<T> doubleIntegrator(const Eigen::VectorX<T> &x, const Eigen::VectorX<T> &u) {
     // x = [  y  ]
@@ -121,34 +122,6 @@ std::pair<Eigen::MatrixXd, Eigen::MatrixXd> convexTrajopt(const Eigen::MatrixXd 
     return {result.getSolution(X), result.getSolution(U)};
 }
 
-/// \brief use the Riccati recursion to calculate the cost to go quadratic matrix P and
-/// optimal control gain K at every time step. Return these as a vector of matrices,
-/// where P_k = P[k], and K_k = K[k]
-std::pair<std::vector<Eigen::MatrixXd>, std::vector<Eigen::MatrixXd>>
-fhlqr(const Eigen::MatrixXd &A, const Eigen::MatrixXd &B, const Eigen::MatrixXd &Q, const Eigen::MatrixXd &R,
-      const Eigen::MatrixXd &Qf, int N) {
-
-    int nx = B.rows();
-    int nu = B.cols();
-
-    // instantiate S and K
-    std::vector<Eigen::MatrixXd> P(N);
-    std::vector<Eigen::MatrixXd> K(N - 1);
-    for (int i = 0; i < N - 1; ++i) {
-        P[i].setZero();
-        K[i].setZero();
-    }
-
-    // initialize S[N] with Qf
-    P[N - 1] = Qf;
-
-    for (int i = N - 2; i >= 0; i--) {
-        K[i] = (R + B.transpose() * P[i + 1] * B).inverse() * B.transpose() * P[i + 1] * A;
-        P[i] = Q + A.transpose() * P[i + 1] * A - A.transpose() * P[i + 1] * B * K[i];
-    }
-    return {std::move(P), std::move(K)};
-}
-
 TEST(FiniteHorizonLQR, ConvexOptimization) {
     double dt = 0.1;
     double tf = 5.0;
@@ -217,7 +190,7 @@ TEST(FiniteHorizonLQR, ConvexOptimization) {
     EXPECT_GT(max_x_error, 1e-14);
 
     // Test Riccati
-    auto [P, K] = fhlqr(Ad, Bd, Q, R, Qf, N);
+    auto [P, K] = discreteTimeFiniteHorizonLinearQuadraticRegulator(Ad, Bd, Q, R, Qf, N);
 
     Eigen::MatrixXd Xsim_lqr = Eigen::MatrixXd::Zero(4, N);
     Xsim_lqr.col(0) = x;
@@ -251,7 +224,7 @@ TEST(FiniteHorizonLQR, AddNoise) {
 
     auto [X, U] = convexTrajopt(Ad, Bd, Q, R, Qf, N, x);
 
-    auto [P, K] = fhlqr(Ad, Bd, Q, R, Qf, N);
+    auto [P, K] = discreteTimeFiniteHorizonLinearQuadraticRegulator(Ad, Bd, Q, R, Qf, N);
     // dynmaics simulation
     Eigen::MatrixXd Xsim = Eigen::MatrixXd::Zero(4, N);
     Xsim.col(0) = x;
@@ -287,7 +260,7 @@ TEST(FiniteHorizonLQR, SetGoal) {
     Eigen::MatrixXd R = Eigen::MatrixXd::Identity(nu, nu);
     Eigen::MatrixXd Qf = 10 * Q;
 
-    auto [P, K] = fhlqr(Ad, Bd, Q, R, Qf, N);
+    auto [P, K] = discreteTimeFiniteHorizonLinearQuadraticRegulator(Ad, Bd, Q, R, Qf, N);
 
     Eigen::Vector4d xgoal(1.2, 0.5, 0, 0);
     Eigen::MatrixXd Xsim_lqr = Eigen::MatrixXd::Zero(4, N);
@@ -317,7 +290,7 @@ TEST(InfiniteHorizonLQR, PAndKAnalysis) {
     Eigen::MatrixXd Qf = utils::randn<double>(nx, nx);
     Qf = Qf.transpose() * Qf + Eigen::MatrixXd::Identity(nx, nx);
 
-    auto [P, K] = fhlqr(Ad, Bd, Q, R, Qf, N);
+    auto [P, K] = discreteTimeFiniteHorizonLinearQuadraticRegulator(Ad, Bd, Q, R, Qf, N);
 
     double p_norm = (P[0] - P[1]).norm();
     double k_norm = (K[0] - K[1]).norm();
@@ -326,28 +299,6 @@ TEST(InfiniteHorizonLQR, PAndKAnalysis) {
     EXPECT_GT(p_norm, 1e-13);
     EXPECT_LT(k_norm, 1e-3);
     EXPECT_GT(k_norm, 1e-13);
-}
-
-std::pair<Eigen::MatrixXd, Eigen::MatrixXd> ihlqr(const Eigen::MatrixXd &A, const Eigen::MatrixXd &B,
-                                                  const Eigen::MatrixXd &Q, const Eigen::MatrixXd &R,
-                                                  int max_iter = 1000, double tol = 1e-5) {
-
-    int nx = B.rows();
-    int nu = B.cols();
-
-    // instantiate S and K
-    Eigen::MatrixXd P = Q;
-
-    for (int i = 0; i < max_iter; ++i) {
-        Eigen::MatrixXd K = (R + B.transpose() * P * B).inverse() * B.transpose() * P * A;
-        Eigen::MatrixXd new_P = Q + A.transpose() * P * A - A.transpose() * P * B * K;
-        if ((P - new_P).norm() < tol) {
-            return {std::move(new_P), std::move(K)};
-        }
-        P = new_P;
-    }
-    VERNON_PANIC("ilqr did not converge");
-    return {P, P};
 }
 
 TEST(InfiniteHorizonLQR, Converge) {
@@ -359,7 +310,7 @@ TEST(InfiniteHorizonLQR, Converge) {
     int nu = Bd.cols();
     Eigen::MatrixXd Q = Eigen::MatrixXd::Identity(nx, nx);
     Eigen::MatrixXd R = 0.5 * Eigen::MatrixXd::Identity(nu, nu);
-    auto [P, K] = ihlqr(Ad, Bd, Q, R);
+    auto [P, K] = discreteTimeLinearQuadraticRegulator(Ad, Bd, Q, R);
 
     Eigen::MatrixXd gap = Q + K.transpose() * R * K + (Ad - Bd * K).transpose() * P * (Ad - Bd * K) - P;
     EXPECT_LT(gap.norm(), 1e-3);

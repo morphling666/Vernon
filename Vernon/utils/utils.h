@@ -19,19 +19,6 @@ Eigen::MatrixXf pinv(Eigen::MatrixXf &A);
 /// \param b: result matrix
 void LinearEquationSolver(Eigen::MatrixXf &A, Eigen::MatrixXf &X, Eigen::MatrixXf &b);
 
-/// \brief sign function, if x == 0, equal 0, if x > 0, equal 1, if x < 0, equal -1.
-/// \param x: input
-/// \return result of sign on x
-template <typename T> T sign(T x) {
-    T epi = 1e-8;
-    if (std::abs(x) < epi)
-        return 0.0;
-    else if (x > epi)
-        return 1.0;
-    else
-        return -1.0;
-}
-
 /// \brief dowmsamoling helper function
 /// \param data: full data to be down sampled
 /// \param freq: tsampling frequency
@@ -63,6 +50,16 @@ template <typename T> constexpr T epsilon() {
         return static_cast<T>(1e-10);
     }
     return static_cast<T>(0);
+}
+
+/// \brief sign function, if x == 0, equal 0, if x > 0, equal 1, if x < 0, equal -1.
+/// \param x: input
+/// \return result of sign on x
+template <typename T> T sign(T x, T epi = epsilon<T>()) {
+    if (std::abs(x) <= epi) {
+        return T(0);
+    }
+    return (x > epi) ? T(1) : T(-1);
 }
 
 /// \brief get random value from a normal dsitribution
