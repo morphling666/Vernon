@@ -394,68 +394,8 @@ FKResult<T> MultibodyMinimalCoordinates<T>::forwardKinematics(const Eigen::Vecto
     return fk_result;
 }
 
-std::tuple<Eigen::MatrixXd, Eigen::MatrixXd> MultiBody::linearize() {
-    auto skeleton = multibody_autodiff->skeleton();
-    int DoF = skeleton->degreeOfFreedom();
-    int config_len = skeleton->configLength();
-    AutoDiffVectord q(config_len);
-    AutoDiffVectord gv(DoF);
-    AutoDiffVectord u(DoF);
-    for (int i = 0; i < config_len; ++i) {
-        q(i).value() = configurationState()(i);
-        q(i).derivatives().resize(config_len + 2 * DoF);
-        q(i).derivatives().setZero();
-        q(i).derivatives()(i) = 1;
-    }
-    for (int i = 0; i < DoF; ++i) {
-        gv(i).value() = generalizedVelocity()(i);
-        gv(i).derivatives().resize(config_len + 2 * DoF);
-        gv(i).derivatives().setZero();
-        gv(i).derivatives()(i + config_len) = 1;
-
-        u(i).value() = generalizedForce()(i);
-        u(i).derivatives().resize(config_len + 2 * DoF);
-        u(i).derivatives().setZero();
-        u(i).derivatives()(i + config_len + DoF) = 1;
-    }
-    auto fk_result = multibody_autodiff->forwardKinematics(u, gv, q);
-    AutoDiffVectord gv_dot = std::move(fk_result.gv_dot);
-
-    // A for linearize, x_dot = Ax + Bu
-    Eigen::MatrixXd A;
-    // B for linearize
-    Eigen::MatrixXd B;
-    // x = [q, gv]
-    // x_dot = f(x, u) = [q_dot = G*gv, gv_dot]
-    // df / dx
-    // Eigen::MatrixXd A(config_len + DoF, config_len + DoF);
-    // df / du
-    // Eigen::MatrixXd B(config_len + DoF, DoF);
-    A.resize(config_len + DoF, config_len + DoF);
-    // df / du
-    B.resize(config_len + DoF, DoF);
-    // d{q_dot} / dq = 0
-    A.block(0, 0, config_len, config_len).setZero();
-    // d{q_dot} / d{gv} = G
-    /// TODO: support floating base
-    A.block(0, config_len, config_len, DoF).setIdentity();
-    // d{q_dot} / du = 0
-    B.block(0, 0, config_len, DoF).setZero();
-    for (int i = 0; i < DoF; ++i) {
-        // utils::println("autodiff q_dot_dot {}, {}", i, q_dot_dot(i).value());
-        A.block(i + config_len, 0, 1, config_len + DoF) =
-            gv_dot(i).derivatives().segment(0, config_len + DoF).transpose();
-        B.block(i + config_len, 0, 1, DoF) = gv_dot(i).derivatives().segment(config_len + DoF, DoF).transpose();
-        // q_dot_dot(i).derivatives();
-    }
-    // utils::println("A = {}", A);
-    // utils::println("B = {}", B);
-    return std::make_tuple(A, B);
-}
-
 MultiBody::MultiBody(kinematics::Skeleton *skeleton)
-    : MultibodyMinimalCoordinates<double>(skeleton), PhysicsMaterial(PhysicsMaterialType::MultiBody),
-      multibody_autodiff(std::make_unique<MultiBodyAutoDiff>(skeleton)) {}
+    : MultibodyMinimalCoordinates<double>(skeleton), PhysicsMaterial(PhysicsMaterialType::MultiBody) {}
 
 void MultiBody::reset() {
     // recursive reset frame to rest frame
