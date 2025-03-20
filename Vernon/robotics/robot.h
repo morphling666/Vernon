@@ -18,6 +18,7 @@ public:
 
     void addLink(const std::shared_ptr<physics::kinematics::Link> &link);
     void addJoint(const std::shared_ptr<physics::kinematics::Joint> &joint);
+    void addActuator(const std::shared_ptr<physics::kinematics::Actuator> &actuator);
     void build();
     /// \brief state vector x which composed with q(configuration) and v(generalized velocity)
     void setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv);

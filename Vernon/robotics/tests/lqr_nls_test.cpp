@@ -57,32 +57,10 @@ Eigen::VectorXd dynamics(const CartpoleParam &params, const Eigen::VectorXd &x, 
 
     Eigen::VectorXd qdd = -H.inverse() * (C * qd + G - B * u(0));
 
-    Eigen::MatrixXd x_dot(4);
+    Eigen::VectorXd x_dot(4);
     x_dot.segment(0, 2) = qd;
     x_dot.segment(2, 2) = qdd;
     return x_dot;
-}
-
-std::pair<Eigen::MatrixXd, Eigen::MatrixXd> ihlqr(const Eigen::MatrixXd &A, const Eigen::MatrixXd &B,
-                                                  const Eigen::MatrixXd &Q, const Eigen::MatrixXd &R,
-                                                  int max_iter = 1000, double tol = 1e-5) {
-
-    int nx = B.rows();
-    int nu = B.cols();
-
-    // instantiate S and K
-    Eigen::MatrixXd P = Q;
-
-    for (int i = 0; i < max_iter; ++i) {
-        Eigen::MatrixXd K = (R + B.transpose() * P * B).inverse() * B.transpose() * P * A;
-        Eigen::MatrixXd new_P = Q + A.transpose() * P * A - A.transpose() * P * B * K;
-        if ((P - new_P).norm() < tol) {
-            return {std::move(new_P), std::move(K)};
-        }
-        P = new_P;
-    }
-    VERNON_PANIC("ilqr did not converge");
-    return {P, P};
 }
 
 TEST(LQRForNonlinearSystemTest, Equilibrium) {

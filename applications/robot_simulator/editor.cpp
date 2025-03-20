@@ -169,11 +169,11 @@ void SimulationSystem::fixedUpdate() {
 }
 
 void SimulationSystem::controllerUpdate() {
-    // todo: select different controller update here
-    for (const auto &[key, value] : _controller) {
-        assert(value);
-        value->step();
-    }
+    /// TODO: select different controller update here
+    // for (const auto &[key, value] : _controller) {
+    //     assert(value);
+    //     value->step();
+    // }
 }
 
 void SimulationSystem::update() {}

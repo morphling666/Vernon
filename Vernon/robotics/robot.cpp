@@ -11,20 +11,24 @@ void Robot::addLink(const std::shared_ptr<physics::kinematics::Link> &link) { sk
 
 void Robot::addJoint(const std::shared_ptr<physics::kinematics::Joint> &joint) { skeleton_.addJoint(joint); }
 
+void Robot::addActuator(const std::shared_ptr<physics::kinematics::Actuator> &actuator) {
+    skeleton_.addActuator(actuator);
+}
+
 void Robot::build() {
     skeleton_.finalize();
     // after finalize, maybe some extra links (world link)/joints (floating-base joint) will be added
-    for (auto &link : skeleton_.getLinks()) {
+    for (auto &link : skeleton_.links()) {
         packIntoGroup(link.second, false);
     }
 
-    for (auto &joint : skeleton_.getJoints()) {
+    for (auto &joint : skeleton_.joints()) {
         packIntoGroup(joint.second, false);
     }
     // set robot as world link's parent
-    skeleton_.getLink(0)->setTransformParent(this);
+    skeleton_.getLinkById(0)->setTransformParent(this);
     // set robot as base joint's(fixed/floating joint) parent
-    skeleton_.getJoint(1)->setTransformParent(this);
+    skeleton_.getJointById(1)->setTransformParent(this);
 
     utils::println("robot={}, DoF={}", name(), degreeOfFreedom());
     physics_material = std::make_unique<physics::MultiBody>(&skeleton_);
