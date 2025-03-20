@@ -22,9 +22,20 @@ public:
     void build();
     /// \brief state vector x which composed with q(configuration) and v(generalized velocity)
     void setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv);
+    /// \brief joint space force u
+    void setInputForce(const Eigen::VectorXd &input);
+    [[nodiscard]] Eigen::VectorXd getStateVector() const;
+    /// \brief linearize on given state and input
+    /// \return A matrix (\partial{f}/\partial{X}) and B matrix(\partial{f}/\partial{u})
+    [[nodiscard]] std::pair<Eigen::MatrixXd, Eigen::MatrixXd> linearize(const Eigen::VectorXd &state,
+                                                                        const Eigen::VectorXd &input) const;
+
+    [[nodiscard]] physics::MultiBodyAutoDiff *getModel() const;
 
 private:
     physics::kinematics::Skeleton skeleton_;
+    std::unique_ptr<physics::MultiBodyAutoDiff> model_;
+    Eigen::MatrixXd input_matrix_;
 };
 
 } // namespace robotics
