@@ -47,30 +47,13 @@ template <typename T> const Eigen::VectorX<T> doubleIntegrator(const Eigen::Vect
 // descretized A and B
 std::pair<Eigen::MatrixXd, Eigen::MatrixXd> doubleIntegratprAB(const Eigen::VectorXd &x, const Eigen::VectorXd &u,
                                                                double dt) {
-    int x_size = x.size();
-    int u_size = u.size();
-    AutoDiffVecXd autodiff_x(x_size);
-    AutoDiffVecXd autodiff_u(u_size);
-    for (int i = 0; i < x_size; ++i) {
-        autodiff_x(i).value() = x(i);
-        autodiff_x(i).derivatives() = Eigen::VectorXd::Zero(x_size + u_size);
-        autodiff_x(i).derivatives()(i) = 1;
-    }
-    for (int i = 0; i < u_size; ++i) {
-        autodiff_u(i).value() = x(i);
-        autodiff_u(i).derivatives() = Eigen::VectorXd::Zero(x_size + u_size);
-        autodiff_u(i).derivatives()(i + x_size) = 1;
-    }
-    AutoDiffVecXd x_dot = doubleIntegrator<AutoDiffXd>(autodiff_x, autodiff_u);
-    // linearize continuous ode
-    Eigen::MatrixXd Ac(x_size, x_size);
-    Eigen::MatrixXd Bc(x_size, u_size);
-    for (int i = 0; i < x_size; ++i) {
-        Ac.row(i) = x_dot(i).derivatives().segment(0, x_size).transpose();
-        Bc.row(i) = x_dot(i).derivatives().segment(x_size, u_size).transpose();
-    }
+    auto jacobi = ForwardDiff::jacobian(
+        [](const AutoDiffVecXd &autodiff_x, const AutoDiffVecXd &autodiff_u) {
+            return doubleIntegrator<AutoDiffXd>(autodiff_x, autodiff_u);
+        },
+        x, u);
     // ZOH
-    return zeroOrderHold(Ac, Bc, dt);
+    return zeroOrderHold(jacobi[0], jacobi[1], dt);
 }
 
 TEST(FiniteHorizonLQR, DiscreteTimeDynamics) {

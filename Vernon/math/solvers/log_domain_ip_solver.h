@@ -5,63 +5,6 @@
 
 namespace vernon {
 
-class AutoDiff {
-public:
-    static double jacobian(std::function<AutoDiffXd(const AutoDiffXd &)> f, double param) {
-        AutoDiffXd auto_diff_scalar;
-        auto_diff_scalar.value() = param;
-        auto_diff_scalar.derivatives() = Eigen::VectorXd::Ones(1);
-
-        AutoDiffXd result = f(auto_diff_scalar);
-        // R -> R, Jacobian's dimension should be R
-        return result.derivatives()(0);
-    }
-    static Eigen::VectorXd jacobian(std::function<AutoDiffVecXd(const AutoDiffXd &)> f, double param) {
-        AutoDiffXd auto_diff_scalar;
-        auto_diff_scalar.value() = param;
-        auto_diff_scalar.derivatives() = Eigen::VectorXd::Ones(1);
-
-        AutoDiffVecXd result = f(auto_diff_scalar);
-        // R -> R^m, Jacobian's dimension should be R^m
-        int m = result.size();
-        Eigen::VectorXd jacobi(m);
-        for (int i = 0; i < m; ++i) {
-            jacobi(i) = result(i).derivatives()(0);
-        }
-        return jacobi;
-    }
-    static Eigen::MatrixXd jacobian(std::function<AutoDiffVecXd(const AutoDiffVecXd &)> f,
-                                    const Eigen::VectorXd &param) {
-        int size = param.size();
-        AutoDiffVecXd stacked_vec(size);
-        for (int i = 0; i < size; ++i) {
-            stacked_vec(i).value() = param(i);
-            stacked_vec(i).derivatives() = Eigen::VectorXd::Zero(size);
-            stacked_vec(i).derivatives()(i) = 1;
-        }
-        AutoDiffVecXd result = f(stacked_vec);
-        // R^n -> R^m, Jacobian's dimension should be R^{mxn}
-        Eigen::MatrixXd jacobi(result.size(), size);
-        for (int i = 0; i < result.size(); ++i) {
-            jacobi.row(i) = result(i).derivatives().transpose();
-        }
-        return jacobi;
-    }
-    static Eigen::RowVectorXd jacobian(std::function<AutoDiffXd(const AutoDiffVecXd &)> f,
-                                       const Eigen::VectorXd &param) {
-        int size = param.size();
-        AutoDiffVecXd stacked_vec(size);
-        for (int i = 0; i < size; ++i) {
-            stacked_vec(i).value() = param(i);
-            stacked_vec(i).derivatives() = Eigen::VectorXd::Zero(size);
-            stacked_vec(i).derivatives()(i) = 1;
-        }
-        AutoDiffXd result = f(stacked_vec);
-        // R^n -> R, Jacobian's dimension should be R^{1xn}
-        return result.derivatives().transpose();
-    }
-};
-
 // min_x f(x) = x^T*Q*x + q^T*x
 // s.t.  Ax - b = 0
 //       Gx - h >= 0
