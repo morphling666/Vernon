@@ -1,12 +1,12 @@
 #include "env.h"
 #include "math/integrator/numeric_integrator.hpp"
 #include "math/solvers/nlopt_solver.h"
-// #include "math/symbolic/symbolic.h""
+#include "robotics/controller/finite_horizon_linear_quadratic_regulator.h"
+#include "robotics/controller/linear_quadratic_regulator.h"
 #include "robotics/planning/mathematical_program.h"
 #include "utils/transform.hpp"
 #include "utils/utils.h"
 #include <gtest/gtest.h>
-#include <unsupported/Eigen/MatrixFunctions>
 
 using namespace vernon;
 
@@ -27,7 +27,8 @@ struct CartpoleParam {
 /// controller for a estimated `params_est`, and simulate with
 /// `params_real`.
 
-Eigen::VectorXd dynamics(const CartpoleParam &params, const Eigen::VectorXd &x, const Eigen::VectorXd &u) {
+template <typename T>
+Eigen::VectorX<T> dynamics(const CartpoleParam &params, const Eigen::VectorX<T> &x, const Eigen::VectorX<T> &u) {
     // cartpole ODE, parametrized by params.
 
     // cartpole physical parameters
@@ -37,39 +38,37 @@ Eigen::VectorXd dynamics(const CartpoleParam &params, const Eigen::VectorXd &x, 
 
     double g = 9.81;
 
-    Eigen::VectorXd q = x.segment(0, 2);
-    Eigen::VectorXd qd = x.segment(2, 2);
+    Eigen::VectorX<T> x_dot(4);
 
-    double s = std::sin(q(1));
-    double c = std::cos(q(1));
+    Eigen::VectorX<T> q = x.segment(0, 2);
+    Eigen::VectorX<T> qd = x.segment(2, 2);
 
-    Eigen::MatrixXd H(2, 2);
+    x_dot.segment(0, 2) = qd;
+
+    T s = std::sin(q(1));
+    T c = std::cos(q(1));
+
+    Eigen::MatrixX<T> H(2, 2);
     H << mc + mp, mp * l * c, mp * l * c, mp * l * l;
 
-    Eigen::MatrixXd C(2, 2);
+    Eigen::MatrixX<T> C(2, 2);
     C << 0, -mp * qd(1) * l * s, 0, 0;
 
-    Eigen::VectorXd G(2);
+    Eigen::VectorX<T> G(2);
     G << 0, mp * g * l * s;
 
     Eigen::VectorXd B(2);
     B << 1, 0;
-
-    Eigen::VectorXd qdd = -H.inverse() * (C * qd + G - B * u(0));
-
-    Eigen::VectorXd x_dot(4);
-    x_dot.segment(0, 2) = qd;
-    x_dot.segment(2, 2) = qdd;
+    // qdd
+    x_dot.segment(2, 2) = -H.inverse() * (C * qd + G - B * u(0));
     return x_dot;
 }
 
 TEST(LQRForNonlinearSystemTest, Equilibrium) {
     int nx = 4;
     int nu = 1;
-
     Eigen::Vector4d xgoal(0, M_PI, 0, 0);
-    Eigen::Vector<double, 1> ugoal(0);
-
+    Eigen::VectorXd ugoal = Eigen::VectorXd::Zero(nu);
     // initial condition (slightly off of our linearization point)
     Eigen::Vector4d x0 = xgoal + Eigen::Vector4d(1.5, utils::radians(-20.0), 0.3, 0);
 
@@ -90,5 +89,18 @@ TEST(LQRForNonlinearSystemTest, Equilibrium) {
 
     Eigen::MatrixXd R = 0.1 * Eigen::MatrixXd::Identity(nu, nu);
 
-    Eigen::MatrixXd Kinf = Eigen::MatrixXd::Zero(nu, nx);
+    auto jacobi = ForwardDiff::jacobian(
+        [&param_est](const AutoDiffVecXd &x, const AutoDiffVecXd &u) { return dynamics(param_est, x, u); }, xgoal,
+        ugoal);
+    auto [Ad, Bd] = robotics::zeroOrderHold(jacobi[0], jacobi[1], dt);
+    auto result = robotics::discreteTimeLinearQuadraticRegulator(Ad, Bd, Q, R);
+    Eigen::MatrixXd Kinf = result.K;
+
+    for (int i = 0; i < N - 1; ++i) {
+        Eigen::VectorXd u = -Kinf * (X.col(i) - xgoal) + ugoal;
+        X.col(i + 1) = NumericIntegrator::fourthOrderRungeKutta(
+            [&param_real, &u](const Eigen::VectorXd &x) { return dynamics(param_real, x, u); }, X.col(i), dt);
+    }
+    // test if reach the xgoal
+    EXPECT_LT((X.col(N - 1) - xgoal).norm(), 0.1);
 }

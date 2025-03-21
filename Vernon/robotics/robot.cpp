@@ -1,6 +1,6 @@
-#include "logger/logger.h"
-// #include "physics_engine/kinematics/joint.h"
 #include "robot.h"
+#include "logger/logger.h"
+#include "math/autodiff.h"
 
 using namespace vernon::physics;
 
@@ -76,64 +76,22 @@ Eigen::VectorXd Robot::getStateVector() const {
 
 /// \brief linearize on given state and input
 /// \return A matrix (\partial{f}/\partial{X}) and B matrix(\partial{f}/\partial{u})
-std::pair<Eigen::MatrixXd, Eigen::MatrixXd> Robot::linearize(const Eigen::VectorXd &state,
-                                                             const Eigen::VectorXd &input) const {
-    int dof = skeleton_.degreeOfFreedom();
-    int config_len = skeleton_.configLength();
-    AutoDiffVectord q(config_len);
-    AutoDiffVectord gv(dof);
-    /// TODO: consider the actuator number
-    AutoDiffVectord u(dof);
-    for (int i = 0; i < config_len; ++i) {
-        q(i).value() = state(i);
-        q(i).derivatives().resize(config_len + 2 * dof);
-        q(i).derivatives().setZero();
-        q(i).derivatives()(i) = 1;
-    }
-    for (int i = 0; i < dof; ++i) {
-        gv(i).value() = state(i + config_len);
-        gv(i).derivatives().resize(config_len + 2 * dof);
-        gv(i).derivatives().setZero();
-        gv(i).derivatives()(i + config_len) = 1;
-
-        u(i).value() = input(i);
-        u(i).derivatives().resize(config_len + 2 * dof);
-        u(i).derivatives().setZero();
-        u(i).derivatives()(i + config_len + dof) = 1;
-    }
-    auto fk_result = model_->forwardKinematics(input_matrix_ * u, gv, q);
-    AutoDiffVectord gv_dot = std::move(fk_result.gv_dot);
-
-    // A for linearize, x_dot = Ax + Bu
-    Eigen::MatrixXd A;
-    // B for linearize
-    Eigen::MatrixXd B;
-    // x = [q, gv]
-    // x_dot = f(x, u) = [q_dot = G*gv, gv_dot]
-    // df / dx
-    // Eigen::MatrixXd A(config_len + dof, config_len + dof);
-    // df / du
-    // Eigen::MatrixXd B(config_len + dof, dof);
-    A.resize(config_len + dof, config_len + dof);
-    // df / du
-    B.resize(config_len + dof, dof);
-    // d{q_dot} / dq = 0
-    A.block(0, 0, config_len, config_len).setZero();
-    // d{q_dot} / d{gv} = G
-    /// TODO: support floating base
-    A.block(0, config_len, config_len, dof).setIdentity();
-    // d{q_dot} / du = 0
-    B.block(0, 0, config_len, dof).setZero();
-    for (int i = 0; i < dof; ++i) {
-        // utils::println("autodiff q_dot_dot {}, {}", i, q_dot_dot(i).value());
-        A.block(i + config_len, 0, 1, config_len + dof) =
-            gv_dot(i).derivatives().segment(0, config_len + dof).transpose();
-        B.block(i + config_len, 0, 1, dof) = gv_dot(i).derivatives().segment(config_len + dof, dof).transpose();
-        // q_dot_dot(i).derivatives();
-    }
-    // utils::println("A = {}", A);
-    // utils::println("B = {}", B);
-    return std::make_tuple(A, B);
+std::array<Eigen::MatrixXd, 2> Robot::linearize(const Eigen::VectorXd &state, const Eigen::VectorXd &input) const {
+    return ForwardDiff::jacobian(
+        [this](const AutoDiffVectord &state, const AutoDiffVectord &u) {
+            int dof = skeleton_.degreeOfFreedom();
+            int config_len = skeleton_.configLength();
+            // note: composed with [gv, gv_dot] instead of [q_dot, gv_dot]
+            AutoDiffVectord result(dof + dof);
+            result.segment(0, dof) = state.segment(config_len, dof);
+            /// TODO: consider the actuator number
+            result.segment(dof, dof) =
+                model_
+                    ->forwardKinematics(input_matrix_ * u, state.segment(config_len, dof), state.segment(0, config_len))
+                    .gv_dot;
+            return result;
+        },
+        state, input);
 }
 
 physics::MultiBodyAutoDiff *Robot::getModel() const { return model_.get(); }

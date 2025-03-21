@@ -27,8 +27,8 @@ public:
     [[nodiscard]] Eigen::VectorXd getStateVector() const;
     /// \brief linearize on given state and input
     /// \return A matrix (\partial{f}/\partial{X}) and B matrix(\partial{f}/\partial{u})
-    [[nodiscard]] std::pair<Eigen::MatrixXd, Eigen::MatrixXd> linearize(const Eigen::VectorXd &state,
-                                                                        const Eigen::VectorXd &input) const;
+    [[nodiscard]] std::array<Eigen::MatrixXd, 2> linearize(const Eigen::VectorXd &state,
+                                                           const Eigen::VectorXd &input) const;
 
     [[nodiscard]] physics::MultiBodyAutoDiff *getModel() const;
 
