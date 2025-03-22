@@ -30,7 +30,7 @@ std::string NloptSolver::algorithmName() { return "algorithm"; }
 
 struct KnownOptions {
     std::string algorithm{"LD_SLSQP"};
-    double constraint_tol{1e-8};
+    double constraint_tol{1e-6};
     double xtol_rel{1e-6};
     double xtol_abs{1e-6};
     int max_eval{1000};

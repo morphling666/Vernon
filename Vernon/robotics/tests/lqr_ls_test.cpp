@@ -1,3 +1,5 @@
+// LQR linear system test
+
 #include "env.h"
 #include "math/integrator/numeric_integrator.hpp"
 #include "math/solvers/nlopt_solver.h"
@@ -13,21 +15,6 @@
 
 using namespace vernon;
 using namespace vernon::robotics;
-
-// class LQRTest : public AppTestEnvironment {};
-
-// TEST_F(LQRTest, InfiniteLQR) {
-//     URDFLoader loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
-//     std::shared_ptr<Robot> robot = std::make_shared<Robot>();
-//     loader >> *robot;
-//     auto multibody = static_cast<physics::MultiBody *>(robot->physicsMaterial());
-//     std::shared_ptr<LinearQuadraticRegulator<physics::MultiBody>> controller =
-//         std::make_shared<LinearQuadraticRegulator<physics::MultiBody>>(multibody);
-//     controller->setAffineSystem();
-//     controller->setTargetPosition();
-//     EXPECT_NO_THROW(controller->step());
-//     std::cout << "LQR_force = " << multibody->generalizedForce() << std::endl;
-// }
 
 template <typename T> const Eigen::VectorX<T> doubleIntegrator(const Eigen::VectorX<T> &x, const Eigen::VectorX<T> &u) {
     // x = [  y  ]
