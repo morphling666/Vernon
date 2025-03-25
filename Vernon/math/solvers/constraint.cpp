@@ -32,10 +32,9 @@ LinearConstraint::~LinearConstraint() = default;
 
 void Constraint::check(int num_constraints) const {
     if (lower_bound_.size() != num_constraints || upper_bound_.size() != num_constraints) {
-        throw std::invalid_argument("Constraint " + this->get_description() +
-                                    " expects lower and upper bounds of size " + std::to_string(num_constraints) +
-                                    ", got lower bound of size " + std::to_string(lower_bound_.size()) +
-                                    " and upper bound of size " + std::to_string(upper_bound_.size()) + ".");
+        VERNON_PANIC("Constraint {} expects lower and upper bounds of size {}, got lower bound of size {} and upper "
+                     "bound of size {}.",
+                     this->description(), num_constraints, lower_bound_.size(), upper_bound_.size());
     }
 }
 

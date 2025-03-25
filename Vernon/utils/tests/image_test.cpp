@@ -1,8 +1,8 @@
-#include "utils/common.hpp"
+#include "utils/format.hpp"
 #include "utils/image.h"
 
 #include <gtest/gtest.h>
-#include <iostream>
+
 using namespace vernon;
 
 TEST(ImageTest, PixelSetRead) {
@@ -23,7 +23,6 @@ TEST(ImageTest, PixelSetRead) {
             index(0) = i;
             index(1) = j;
             image.setPixel(index, p);
-            // utils::println("pixel={}", image.pixel(index));
         }
     }
     std::list<int> list;

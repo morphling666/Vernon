@@ -1,4 +1,5 @@
 #include "utils/rec_base.hpp"
+#include "utils/result.hpp"
 #include <gtest/gtest.h>
 using namespace vernon;
 

@@ -88,6 +88,16 @@ if (WIN32)
     find_package(GLEW REQUIRED)
 
 elseif(APPLE)
+    # use pkg-config to find ipopt
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(IPOPT REQUIRED ipopt)
+
+    # check ipopt existance
+    if(NOT IPOPT_FOUND)
+        message(FATAL_ERROR "Ipopt not found via pkg-config")
+    endif()
+
+    include_directories(${IPOPT_INCLUDE_DIRS})
 
     find_library(OpenGLLIB OpenGL)
     find_library(CocoaLIB Cocoa)
@@ -126,10 +136,18 @@ if (WIN32)
     #   VS_PLATFORM_TOOLSET_HOST_ARCHITECTURE x64
     # )
 elseif(APPLE)
+    # link_directories(${IPOPT_LIBRARIES})
     add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 ${OpenCV_LIBS}
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt ${IPOPT_LIBRARIES} tinyxml2 ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
+    target_link_options(VCore PUBLIC
+        -L${IPOPT_LIBRARY_DIRS}
+        -Wl,-rpath,${IPOPT_LIBRARY_DIRS}
+    )
+
+    message("ipopt libs=${IPOPT_LIBRARIES}")
+    message("ipopt libs path=${IPOPT_LIBRARY_DIRS}")
 
     message(STATUS "${eigen_SOURCE_DIR}")
     message(STATUS "${glfw_SOURCE_DIR}")

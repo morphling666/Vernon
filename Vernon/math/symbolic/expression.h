@@ -3,7 +3,7 @@
 #define EXPRESSION_H
 
 #include "env.h"
-#include "utils/common.hpp"
+#include "utils/option.hpp"
 #include <atomic>
 #include <ostream>
 namespace vernon {
