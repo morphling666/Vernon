@@ -3,7 +3,7 @@
 //
 
 #include "piecewise_trajectory.h"
-#include "utils/common.hpp"
+#include "utils/format.hpp"
 
 namespace vernon {
 

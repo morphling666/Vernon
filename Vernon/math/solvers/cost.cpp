@@ -78,7 +78,7 @@ void L1NormCost::evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecX
 
 QuadraticCost::~QuadraticCost() = default;
 
-void QuadraticCost::UpdateHessianEntry(int i, int j, double val, std::optional<bool> is_hessian_psd) {
+void QuadraticCost::updateHessianEntry(int i, int j, double val, std::optional<bool> is_hessian_psd) {
     assert(i >= 0 && i < Q_.rows());
     assert(j >= 0 && j < Q_.rows());
     Q_(i, j) = val;
@@ -90,12 +90,12 @@ void QuadraticCost::UpdateHessianEntry(int i, int j, double val, std::optional<b
     }
 }
 
-void QuadraticCost::update_linear_coefficient_entry(int i, double val) {
+void QuadraticCost::updateLinearCoefficientEntry(int i, double val) {
     assert(i >= 0 && i < b_.rows());
     b_(i) = val;
 }
 
-void QuadraticCost::update_constant_term(double new_c) { c_ = new_c; }
+void QuadraticCost::updateConstantTerm(double new_c) { c_ = new_c; }
 
 template <typename DerivedX, typename U>
 void QuadraticCost::evalGeneric(const Eigen::MatrixBase<DerivedX> &x, VectorX<U> *y) const {

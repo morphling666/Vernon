@@ -9,7 +9,6 @@
 
 #include <map>
 #include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,54 +27,41 @@ class EvaluatorBase {
 public:
     virtual ~EvaluatorBase();
 
-    /**
-     * Evaluates the expression.
-     * @param[in] x A `num_vars` x 1 input vector.
-     * @param[out] y A `num_outputs` x 1 output vector.
-     */
+    /// \brief Evaluates the expression.
+    /// \param x: A `num_vars` x 1 input vector.
+    /// \param y: A `num_outputs` x 1 output vector.
     void eval(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const {
         assert(x.rows() == num_vars_ || num_vars_ == Eigen::Dynamic);
         evalImpl(x, y);
         assert(y->rows() == num_outputs_);
     }
 
-    /**
-     * Evaluates the expression.
-     * @param[in] x A `num_vars` x 1 input vector.
-     * @param[out] y A `num_outputs` x 1 output vector.
-     */
+    /// \brief Evaluates the expression with autodiff.
+    /// \param x: A `num_vars` x 1 input vector.
+    /// \param y: A `num_outputs` x 1 output vector.
     void eval(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const {
         assert(x.rows() == num_vars_ || num_vars_ == Eigen::Dynamic);
         evalImpl(x, y);
         assert(y->rows() == num_outputs_);
     }
 
-    /**
-     * Evaluates the expression.
-     * @param[in] x A `num_vars` x 1 input vector.
-     * @param[out] y A `num_outputs` x 1 output vector.
-     */
-    // void Eval(const Eigen::Ref<const VectorX<Symbol>>& x,
+    /// \brief Evaluates the expression with symbolic.
+    /// \param x: A `num_vars` x 1 input vector.
+    /// \param y: A `num_outputs` x 1 output vector.
+    // void eval(const Eigen::Ref<const VectorX<Symbol>>& x,
     //          VectorX<Expression>* y) const {
     //    assert(x.rows() == num_vars_ || num_vars_ == Eigen::Dynamic);
     //    DoEval(x, y);
     //    assert(y->rows() == num_outputs_);
     //}
 
-    /**
-     * Set a human-friendly description for the evaluator.
-     */
-    void set_description(const std::string &description) { description_ = description; }
+    /// \brief mutable description for the evaluator.
+    std::string &description() { return description_; }
 
-    /**
-     * Getter for a human-friendly description for the evaluator.
-     */
-    const std::string &get_description() const { return description_; }
+    /// \brief immutable description for the evaluator.
+    const std::string &description() const { return description_; }
 
-    /**
-     * Getter for the number of variables, namely the number of rows in x, as
-     * used in Eval(x, y).
-     */
+    /// \brief Getter for the number of variables, namely the number of rows in x, as used in eval(x, y).
     int num_vars() const { return num_vars_; }
 
     /**
@@ -98,8 +84,8 @@ protected:
      * @param description A human-friendly description.
      * @see Eval(...)
      */
-    EvaluatorBase(int num_outputs, int num_vars, const std::string &description = "")
-        : num_vars_(num_vars), num_outputs_(num_outputs), description_(description), is_thread_safe_(false) {}
+    EvaluatorBase(int num_outputs, int num_vars, std::string description = "")
+        : num_vars_(num_vars), num_outputs_(num_outputs), description_(std::move(description)) {}
 
     /**
      * Implements expression evaluation for scalar type double.
@@ -147,7 +133,9 @@ private:
     int num_vars_{};
     int num_outputs_{};
     std::string description_;
-    bool is_thread_safe_{};
+    bool is_thread_safe_{false};
+    // mark the non-zero position in gradient
+    Option<std::vector<std::pair<int, int>>> gradient_sparsity_pattern_;
 };
 
 } // namespace vernon

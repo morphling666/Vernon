@@ -1,5 +1,5 @@
 #include "log_domain_ip_solver.h"
-#include "utils/common.hpp"
+#include "utils/format.hpp"
 
 namespace vernon {
 

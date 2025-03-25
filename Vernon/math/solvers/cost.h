@@ -32,7 +32,7 @@ protected:
      * @param num_vars Number of input variables.
      * @param description Human-friendly description.
      */
-    explicit Cost(int num_vars, const std::string &description = "") : EvaluatorBase(1, num_vars, description) {}
+    explicit Cost(int num_vars, std::string description = "") : EvaluatorBase(1, num_vars, std::move(description)) {}
 };
 
 /**
@@ -143,27 +143,19 @@ private:
     Eigen::VectorXd b_;
 };
 
-/**
- * Implements a cost of the form @f[ .5 x'Qx + b'x + c @f].
- *
- * @ingroup solver_evaluators
- */
+/// \brief A cost of the form f(x) = 0.5x'Qx + b'x + c
 class QuadraticCost : public Cost {
 public:
-    // DRAKE_NO_COPY_NO_MOVE_NO_ASSIGN(QuadraticCost);
-
-    /**
-     * Constructs a cost of the form @f[ .5 x'Qx + b'x + c @f].
-     * @param Q Quadratic term.
-     * @param b Linear term.
-     * @param c (optional) Constant term.
-     * @param is_hessian_psd (optional) Indicates if the Hessian matrix Q is
-     * positive semidefinite (psd) or not. If set to true, then the user
-     * guarantees that Q is psd; if set to false, then the user guarantees that Q
-     * is not psd. If set to std::nullopt, then the constructor will check if Q is
-     * psd or not. The default is std::nullopt. To speed up the constructor, set
-     * is_hessian_psd to either true or false.
-     */
+    /// \brief Constructs a cost of the form f(x) = 0.5x'Qx + b'x + c.
+    /// \param Q: Quadratic term.
+    /// \param b: Linear term.
+    /// \param c: (optional) Constant term.
+    /// \param is_hessian_psd (optional) Indicates if the Hessian matrix Q is
+    /// positive semidefinite (psd) or not. If set to true, then the user
+    /// guarantees that Q is psd; if set to false, then the user guarantees that Q
+    /// is not psd. If set to std::nullopt, then the constructor will check if Q is
+    /// psd or not. The default is std::nullopt. To speed up the constructor, set
+    /// is_hessian_psd to either true or false.
     template <typename DerivedQ, typename Derivedb>
     QuadraticCost(const Eigen::MatrixBase<DerivedQ> &Q, const Eigen::MatrixBase<Derivedb> &b, double c = 0.,
                   std::optional<bool> is_hessian_psd = std::nullopt)
@@ -187,27 +179,23 @@ public:
 
     double c() const { return c_; }
 
-    /**
-     * Returns true if this cost is convex. A quadratic cost if convex if and only
-     * if its Hessian matrix Q is positive semidefinite.
-     */
-    bool is_convex() const { return is_convex_; }
+    /// \brief Returns true if this cost is convex. A quadratic cost if convex if and only
+    /// if its Hessian matrix Q is positive semidefinite.
+    bool isConvex() const { return is_convex_; }
 
-    /**
-     * Updates the quadratic and linear term of the constraint. The new
-     * matrices need to have the same dimension as before.
-     * @param new_Q New quadratic term.
-     * @param new_b New linear term.
-     * @param new_c (optional) New constant term.
-     * @param is_hessian_psd (optional) Indicates if the Hessian matrix Q is
-     * positive semidefinite (psd) or not. If set to true, then the user
-     * guarantees that Q is psd; if set to false, then the user guarantees that Q
-     * is not psd. If set to std::nullopt, then this function will check if Q is
-     * psd or not. The default is std::nullopt. To speed up the computation, set
-     * is_hessian_psd to either true or false.
-     */
+    /// \brief Updates the quadratic and linear term of the constraint. The new
+    /// matrices need to have the same dimension as before.
+    /// \param new_Q: New quadratic term.
+    /// \param new_b: New linear term.
+    /// \param new_c (optional) New constant term.
+    /// \param is_hessian_psd (optional) Indicates if the Hessian matrix Q is
+    /// positive semidefinite (psd) or not. If set to true, then the user
+    /// guarantees that Q is psd; if set to false, then the user guarantees that Q
+    /// is not psd. If set to std::nullopt, then this function will check if Q is
+    /// psd or not. The default is std::nullopt. To speed up the computation, set
+    /// is_hessian_psd to either true or false.
     template <typename DerivedQ, typename DerivedB>
-    void UpdateCoefficients(const Eigen::MatrixBase<DerivedQ> &new_Q, const Eigen::MatrixBase<DerivedB> &new_b,
+    void updateCoefficients(const Eigen::MatrixBase<DerivedQ> &new_Q, const Eigen::MatrixBase<DerivedB> &new_b,
                             double new_c = 0., std::optional<bool> is_hessian_psd = std::nullopt) {
         if (new_Q.rows() != new_Q.cols() || new_Q.rows() != new_b.rows() || new_b.cols() != 1) {
             throw std::runtime_error("New constraints have invalid dimensions");
@@ -227,29 +215,20 @@ public:
         }
     }
 
-    /**
-     * Updates both Q(i, j) and Q(j, i) to val
-     * @param is_hessian_psd If this is `nullopt`, the new Hessian is
-     * checked (possibly expensively) for PSD-ness.  If this is
-     * set true/false, the cost's convexity is updated to that
-     * value without checking (it is the user's responsibility to make sure the
-     * flag is set correctly).
-     * @note If you have multiple entries in the Hessian matrix to update, and you
-     * don't specify is_hessian_psd, then it is much faster to call
-     * UpdateCoefficients(new_A, new_b) where new_A contains all the updated
-     * entries.
-     */
-    void UpdateHessianEntry(int i, int j, double val, std::optional<bool> is_hessian_psd = std::nullopt);
+    /// \brief Updates both Q(i, j) and Q(j, i) to val
+    /// \param is_hessian_psd: If this is `nullopt`, the new Hessian is checked (possibly expensively) for PSD-ness.  If
+    /// this is set true/false, the cost's convexity is updated to that value without checking (it is the user's
+    /// responsibility to make sure the flag is set correctly).
+    /// \note If you have multiple entries in the Hessian matrix
+    /// to update, and you don't specify is_hessian_psd, then it is much faster to call updateCoefficients(new_A, new_b)
+    /// where new_A contains all the updated entries.
+    void updateHessianEntry(int i, int j, double val, std::optional<bool> is_hessian_psd = std::nullopt);
 
-    /**
-     * Updates b(i)=val.
-     */
-    void update_linear_coefficient_entry(int i, double val);
+    /// \brief Updates b(i)=val.
+    void updateLinearCoefficientEntry(int i, double val);
 
-    /**
-     * Updates the constant term to `new_c`.
-     */
-    void update_constant_term(double new_c);
+    /// \brief Updates the constant term to `new_c`.
+    void updateConstantTerm(double new_c);
 
 private:
     template <typename DerivedX, typename U>

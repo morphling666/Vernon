@@ -3,7 +3,7 @@
 //
 
 #include "trajectory.h"
-#include "utils/common.hpp"
+#include "utils/format.hpp"
 
 #include <algorithm>
 #include <cmath>

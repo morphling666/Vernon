@@ -1,4 +1,6 @@
 #include "utils/common.hpp"
+#include "utils/option.hpp"
+#include "utils/result.hpp"
 #include <gtest/gtest.h>
 #include <iostream>
 #include <typeindex>
