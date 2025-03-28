@@ -53,12 +53,14 @@ include(cmake/IncludeEigen.cmake)
 include(cmake/IncludeGLFW.cmake)
 include(cmake/IncludeGTest.cmake)
 include(cmake/IncludeTinyxml2.cmake)
+include(cmake/IncludeOsqp.cmake)
 include(cmake/VcpkgEnv.cmake)
 
 include_eigen()
 include_glfw()
 include_gtest()
 include_tinyxml2()
+include_osqp()
 
 # Find the prebuilt packages
 find_package(OpenCV REQUIRED)
@@ -124,7 +126,7 @@ if (WIN32)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
     add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 osqp ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
     )
 
     message("${OPENGL_LIBRARIES}")
@@ -138,7 +140,7 @@ if (WIN32)
 elseif(APPLE)
     # link_directories(${IPOPT_LIBRARIES})
     add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt ${IPOPT_LIBRARIES} tinyxml2 ${OpenCV_LIBS}
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt ${IPOPT_LIBRARIES} tinyxml2 osqp ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
     target_link_options(VCore PUBLIC

@@ -6,65 +6,12 @@
 #include "robotics/controller/finite_horizon_linear_quadratic_regulator.h"
 #include "robotics/controller/linear_quadratic_regulator.h"
 #include "robotics/planning/mathematical_program.h"
+#include "test_dynamics.h"
 #include "utils/transform.hpp"
 #include "utils/utils.h"
 #include <gtest/gtest.h>
 
 using namespace vernon;
-
-struct CartpoleParam {
-    double mc;
-    double mp;
-    double l;
-};
-
-/// \brief continuous time dynamics for a cartpole, the state is
-/// x = [p, θ, ṗ, θ̇]
-/// where p is the horizontal position, and θ is the angle
-/// where θ = 0 has the pole hanging down, and θ = 180 is up.
-
-/// The cartpole is parametrized by a cart mass `mc`, pole
-/// mass `mp`, and pole length `l`. These parameters are loaded
-/// into a `params::NamedTuple`. We are going to design the
-/// controller for a estimated `params_est`, and simulate with
-/// `params_real`.
-
-template <typename T>
-Eigen::VectorX<T> dynamics(const CartpoleParam &params, const Eigen::VectorX<T> &x, const Eigen::VectorX<T> &u) {
-    // cartpole ODE, parametrized by params.
-
-    // cartpole physical parameters
-    double mc = params.mc;
-    double mp = params.mp;
-    double l = params.l;
-
-    double g = 9.81;
-
-    Eigen::VectorX<T> x_dot(4);
-
-    Eigen::VectorX<T> q = x.segment(0, 2);
-    Eigen::VectorX<T> qd = x.segment(2, 2);
-
-    x_dot.segment(0, 2) = qd;
-
-    T s = std::sin(q(1));
-    T c = std::cos(q(1));
-
-    Eigen::MatrixX<T> H(2, 2);
-    H << mc + mp, mp * l * c, mp * l * c, mp * l * l;
-
-    Eigen::MatrixX<T> C(2, 2);
-    C << 0, -mp * qd(1) * l * s, 0, 0;
-
-    Eigen::VectorX<T> G(2);
-    G << 0, mp * g * l * s;
-
-    Eigen::VectorXd B(2);
-    B << 1, 0;
-    // qdd
-    x_dot.segment(2, 2) = -H.inverse() * (C * qd + G - B * u(0));
-    return x_dot;
-}
 
 TEST(LQRForNonlinearSystemTest, Equilibrium) {
     int nx = 4;

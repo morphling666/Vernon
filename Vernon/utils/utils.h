@@ -62,6 +62,14 @@ template <typename T> T sign(T x, T epi = epsilon<T>()) {
     return (x > epi) ? T(1) : T(-1);
 }
 
+/// \brief check if x is equal to constant within tolerance
+template <typename T> bool isConstant(T x, T constant, T tol = epsilon<T>()) {
+    return (x >= constant - tol && x <= constant + tol);
+}
+
+/// \brief check if x is equal to zero within tolerance
+template <typename T> bool isZero(T x, T tol = epsilon<T>()) { return isConstant<T>(x, 0, tol); }
+
 /// \brief get random value from a normal dsitribution
 template <typename T> Eigen::MatrixX<T> randn(int m, int n = 1) {
     // Mersenne Twister
@@ -163,6 +171,43 @@ template <typename T> Eigen::Matrix3<T> euclideanCross(const Eigen::Vector3<T> &
     Eigen::Matrix3<T> res;
     res << 0, -r[2], r[1], r[2], 0, -r[0], -r[1], r[0], 0;
     return res;
+}
+
+/// \brief given A is [l,p], B is [m, n], kron(A, B) is [..., a_{ij}*B, ...] which is a [lm, pn] size matrix
+template <typename DerivedA, typename DerivedB>
+Eigen::Matrix<typename DerivedA::Scalar, DerivedA::RowsAtCompileTime * DerivedB::RowsAtCompileTime,
+              DerivedA::ColsAtCompileTime * DerivedB::ColsAtCompileTime>
+kroneckerProduct(const Eigen::MatrixBase<DerivedA> &A, const Eigen::MatrixBase<DerivedB> &B) {
+    Eigen::Matrix<typename DerivedA::Scalar, DerivedA::RowsAtCompileTime * DerivedB::RowsAtCompileTime,
+                  DerivedA::ColsAtCompileTime * DerivedB::ColsAtCompileTime>
+        C;
+    C.resize(A.rows() * B.rows(), A.cols() * B.cols());
+
+    for (int i = 0; i < A.rows(); ++i) {
+        for (int j = 0; j < A.cols(); ++j) {
+            C.block(i * B.rows(), j * B.cols(), B.rows(), B.cols()) = A(i, j) * B;
+        }
+    }
+    return C;
+}
+
+/// \brief vectorize
+/// 'vec trick': vec(ABC) = kron(C^T, A) vec(B)
+///              vec(AB) = kron(B^T, I) vec(A) = kron(I, A) vec(B)
+/// \note: useful if you want to diff a matrix, dA/dx = d(vec(A))/dx
+/// f(x + delta_x) = f(x) + df/dx delta_x + 0.5 kron(delta_x^T,I) d(vec(df/dx))/dx (delta_x)
+/// d(A^T B)/dx = kron(B^T, I) T dA/dx, T is commutator matrix
+///  T vec(A) = vec(A^T)
+template <typename Derived>
+Eigen::Vector<typename Derived::Scalar, Derived::RowsAtCompileTime * Derived::ColsAtCompileTime>
+vectorization(const Eigen::MatrixBase<Derived> &A) {
+    Eigen::Vector<typename Derived::Scalar, Derived::RowsAtCompileTime * Derived::ColsAtCompileTime> vec_A;
+    vec_A.resize(A.rows() * A.cols());
+
+    for (int i = 0; i < A.cols(); ++i) {
+        vec_A.segment(i * A.rows(), A.rows()) = A.col(i);
+    }
+    return vec_A;
 }
 
 } // namespace utils

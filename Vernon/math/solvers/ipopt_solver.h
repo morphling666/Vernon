@@ -29,7 +29,7 @@ public:
     ~IpoptSolver();
 
     /** The key name for the string-valued algorithm. */
-    static std::string algorithmName();
+    static SolverOptions defaultOptions();
 
     static SolverId id();
 
