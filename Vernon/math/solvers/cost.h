@@ -27,11 +27,9 @@ namespace vernon {
 class Cost : public EvaluatorBase {
 
 protected:
-    /**
-     * Constructs a cost evaluator.
-     * @param num_vars Number of input variables.
-     * @param description Human-friendly description.
-     */
+    /// \brief Constructs a cost evaluator.
+    /// \param num_vars: Number of input variables.
+    /// \param description: Human-friendly description.
     explicit Cost(int num_vars, std::string description = "") : EvaluatorBase(1, num_vars, std::move(description)) {}
 };
 
@@ -40,14 +38,14 @@ protected:
  */
 class LinearCost : public Cost {
 public:
-    /**
-     * Construct a linear cost of the form @f[ a'x + b @f].
-     * @param a Linear term.
-     * @param b (optional) Constant term.
-     */
-    // NOLINTNEXTLINE(runtime/explicit) This conversion is desirable.
+    /// \brief Construct a linear cost of the form f(x) = a'x + b.
+    /// \param a: Linear term.
+    /// \param b (optional) Constant term.
     LinearCost(const Eigen::Ref<const Eigen::VectorXd> &a, double b = 0.) : Cost(a.rows()), a_(a), b_(b) {
         set_is_thread_safe(true);
+
+        buildGradientNonZeroPattern();
+        buildHessianNonZeroPattern();
     }
 
     ~LinearCost() override;
@@ -62,26 +60,24 @@ public:
 
     double b() const { return b_; }
 
-    /**
-     * Updates the coefficients of the cost.
-     * Note that the number of variables (size of a) cannot change.
-     * @param new_a New linear term.
-     * @param new_b (optional) New constant term.
-     */
-    void UpdateCoefficients(const Eigen::Ref<const Eigen::VectorXd> &new_a, double new_b = 0.);
+    /// \brief Updates the coefficients of the cost.
+    /// Note that the number of variables (size of a) cannot change.
+    /// \param new_a: New linear term.
+    /// \param new_b: (optional) New constant term.
+    void updateCoefficients(const Eigen::Ref<const Eigen::VectorXd> &new_a, double new_b = 0.);
 
-    /**
-     * Updates one entry in the coefficient of the cost.
-     * a[i] = val.
-     * @param i The index of the coefficient to be updated.
-     * @param val The value of that updated entry.
-     */
-    void update_coefficient_entry(int i, double val);
+    /// \brief Updates one entry in the coefficient of the cost.
+    /// a[i] = val.
+    /// \param i The index of the coefficient to be updated.
+    /// \param val The value of that updated entry.
+    void updateCoefficientEntry(int i, double val);
 
-    /**
-     * Updates the constant term in the cost to `new_b`.
-     */
-    void update_constant_term(double new_b);
+    /// \brief Updates the constant term in the cost to `new_b`.
+    void updateConstantTerm(double new_b);
+
+    Eigen::MatrixXd evalGradient(const Eigen::Ref<const Eigen::VectorXd> &x) const override;
+
+    Option<std::vector<Eigen::MatrixXd>> evalHessian(const Eigen::Ref<const Eigen::VectorXd> &x) const override;
 
 protected:
     void evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
@@ -90,6 +86,8 @@ protected:
 
     // void evalImpl(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
     //            VectorX<symbolic::Expression>* y) const override;
+    void buildGradientNonZeroPattern() override;
+    void buildHessianNonZeroPattern() override;
 
 private:
     template <typename DerivedX, typename U>
@@ -99,20 +97,13 @@ private:
     double b_{};
 };
 
-/**
- * Implements a cost of the form ‖Ax + b‖₁. Note that this cost is
- * non-differentiable when any element of Ax + b equals zero.
- *
- * @ingroup solver_evaluators
- */
+/// \brief Implements a cost of the form ‖Ax + b‖₁. Note that this cost is
+/// non-differentiable when any element of Ax + b equals zero.
 class L1NormCost : public Cost {
 public:
-    /**
-     * Construct a cost of the form ‖Ax + b‖₁.
-     * @param A Linear term.
-     * @param b Constant term.
-     * @throws std::exception if the size of A and b don't match.
-     */
+    /// \brief Construct a cost of the form ‖Ax + b‖₁.
+    /// \param A Linear term.
+    /// \param b Constant term.
     L1NormCost(const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::VectorXd> &b);
 
     ~L1NormCost() override;
@@ -121,13 +112,11 @@ public:
 
     const Eigen::VectorXd &b() const { return b_; }
 
-    /**
-     * Updates the coefficients of the cost.
-     * Note that the number of variables (columns of A) cannot change.
-     * @param new_A New linear term.
-     * @param new_b New constant term.
-     */
-    void UpdateCoefficients(const Eigen::Ref<const Eigen::MatrixXd> &new_A,
+    /// \brief Updates the coefficients of the cost.
+    /// Note that the number of variables (columns of A) cannot change.
+    /// \param new_A: New linear term.
+    /// \param new_b: New constant term.
+    void updateCoefficients(const Eigen::Ref<const Eigen::MatrixXd> &new_A,
                             const Eigen::Ref<const Eigen::VectorXd> &new_b);
 
 protected:
@@ -140,6 +129,50 @@ protected:
 
 private:
     Eigen::MatrixXd A_;
+    Eigen::VectorXd b_;
+};
+
+/// \brief Implements a cost of the form ‖Ax + b‖₂.
+class L2NormCost : public Cost {
+public:
+    /// \brief Construct a cost of the form ‖Ax + b‖₂.
+    /// \param A: Linear term.
+    /// \param b: Constant term.
+    /// TODO: Add an option to select an implementation that smooths the
+    /// gradient discontinuity at the origin.
+    L2NormCost(const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::VectorXd> &b);
+
+    /// \brief Overloads constructor with a sparse A matrix.
+    L2NormCost(const Eigen::SparseMatrix<double> &A, const Eigen::Ref<const Eigen::VectorXd> &b);
+
+    ~L2NormCost() override;
+
+    const Eigen::SparseMatrix<double> &get_sparse_A() const { return A_.get_as_sparse(); }
+
+    const Eigen::MatrixXd &GetDenseA() const { return A_.GetAsDense(); }
+
+    const Eigen::VectorXd &b() const { return b_; }
+
+    /// \brief Updates the coefficients of the cost.
+    /// Note that the number of variables (columns of A) cannot change.
+    /// \param new_A: New linear term.
+    /// \param new_b: New constant term.
+    void updateCoefficients(const Eigen::Ref<const Eigen::MatrixXd> &new_A,
+                            const Eigen::Ref<const Eigen::VectorXd> &new_b);
+
+    /// \brief Overloads UpdateCoefficients but with a sparse A matrix.
+    void updateCoefficients(const Eigen::SparseMatrix<double> &new_A, const Eigen::Ref<const Eigen::VectorXd> &new_b);
+
+protected:
+    void evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
+
+    void evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
+
+    //  void evalImpl(const Eigen::Ref<const VectorX<symbolic::Symbol>>& x,
+    //              VectorX<symbolic::Expression>* y) const override;
+
+private:
+    SparseAndDenseMatrix A_;
     Eigen::VectorXd b_;
 };
 
@@ -168,6 +201,8 @@ public:
         } else {
             is_convex_ = checkHessianPsd();
         }
+
+        buildHessianNonZeroPattern();
     }
 
     ~QuadraticCost() override;
@@ -213,6 +248,8 @@ public:
         } else {
             is_convex_ = checkHessianPsd();
         }
+
+        buildHessianNonZeroPattern();
     }
 
     /// \brief Updates both Q(i, j) and Q(j, i) to val
@@ -230,7 +267,11 @@ public:
     /// \brief Updates the constant term to `new_c`.
     void updateConstantTerm(double new_c);
 
-private:
+    Eigen::MatrixXd evalGradient(const Eigen::Ref<const Eigen::VectorXd> &x) const override;
+
+    Option<std::vector<Eigen::MatrixXd>> evalHessian(const Eigen::Ref<const Eigen::VectorXd> &x) const override;
+
+protected:
     template <typename DerivedX, typename U>
     void evalGeneric(const Eigen::MatrixBase<DerivedX> &x, VectorX<U> *y) const;
 
@@ -240,7 +281,9 @@ private:
 
     // void DoEval(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
     //            VectorX<symbolic::Expression>* y) const override;
+    void buildHessianNonZeroPattern() override;
 
+private:
     bool checkHessianPsd();
 
     Eigen::MatrixXd Q_;

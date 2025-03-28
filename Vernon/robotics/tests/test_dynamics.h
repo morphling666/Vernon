@@ -1,0 +1,145 @@
+#ifndef TEST_DYNAMICS_H
+#define TEST_DYNAMICS_H
+
+#include "utils/utils.h"
+
+using namespace vernon;
+
+struct CartpoleParam {
+    double mc;
+    double mp;
+    double l;
+};
+
+/// \brief continuous time dynamics for a cartpole, the state is
+/// x = [p, θ, ṗ, θ̇]
+/// where p is the horizontal position, and θ is the angle
+/// where θ = 0 has the pole hanging down, and θ = 180 is up.
+
+/// The cartpole is parametrized by a cart mass `mc`, pole
+/// mass `mp`, and pole length `l`. These parameters are loaded
+/// into a `params::NamedTuple`. We are going to design the
+/// controller for a estimated `params_est`, and simulate with
+/// `params_real`.
+
+template <typename T>
+Eigen::VectorX<T> dynamics(const CartpoleParam &params, const Eigen::VectorX<T> &x, const Eigen::VectorX<T> &u) {
+    // cartpole ODE, parametrized by params.
+
+    // cartpole physical parameters
+    double mc = params.mc;
+    double mp = params.mp;
+    double l = params.l;
+
+    double g = 9.81;
+
+    Eigen::VectorX<T> x_dot(4);
+
+    Eigen::VectorX<T> q = x.segment(0, 2);
+    Eigen::VectorX<T> qd = x.segment(2, 2);
+
+    x_dot.segment(0, 2) = qd;
+
+    T s = std::sin(q(1));
+    T c = std::cos(q(1));
+
+    Eigen::MatrixX<T> H(2, 2);
+    H << mc + mp, mp * l * c, mp * l * c, mp * l * l;
+
+    Eigen::MatrixX<T> C(2, 2);
+    C << 0, -mp * qd(1) * l * s, 0, 0;
+
+    Eigen::VectorX<T> G(2);
+    G << 0, mp * g * l * s;
+
+    Eigen::VectorXd B(2);
+    B << 1, 0;
+    // qdd
+    x_dot.segment(2, 2) = -H.inverse() * (C * qd + G - B * u(0));
+    return x_dot;
+}
+
+// 生成修正罗德里格斯参数（MRP）对应的方向余弦矩阵
+inline Eigen::Matrix3d dcmFromMrp(const Eigen::Vector3d &p) {
+    double p1 = p(0);
+    double p2 = p(1);
+    double p3 = p(2);
+    double den = pow(p.squaredNorm() + 1, 2);
+    double a = 4 * p.squaredNorm() - 4;
+
+    Eigen::Matrix3d DCM;
+    DCM << (-(8 * (p2 * p2 + p3 * p3) / den - 1) * den), 8 * p1 * p2 + p3 * a, 8 * p1 * p3 - p2 * a,
+        8 * p1 * p2 - p3 * a, (-(8 * (p1 * p1 + p3 * p3) / den - 1) * den), 8 * p2 * p3 + p1 * a, 8 * p1 * p3 + p2 * a,
+        8 * p2 * p3 - p1 * a, (-(8 * (p1 * p1 + p2 * p2) / den - 1) * den);
+
+    return DCM / den;
+}
+
+struct QuadrotorParam {
+    double mass;
+    Eigen::Matrix3d J;
+    Eigen::Vector3d gravity;
+    double L;
+    double kf;
+    double km;
+};
+
+// 四旋翼动力学模型
+inline Eigen::VectorXd quadrotorDynamics(const QuadrotorParam &model, const Eigen::VectorXd &x,
+                                         const Eigen::VectorXd &u) {
+
+    Eigen::Vector3d r = x.segment(0, 3); // 世界坐标系位置
+    Eigen::Vector3d v = x.segment(3, 3); // 世界坐标系速度
+    Eigen::Vector3d p = x.segment(6, 3); // 姿态（MRP）
+    Eigen::Vector3d w = x.segment(9, 3); // 角速度
+
+    Eigen::Matrix3d Q = dcmFromMrp(p);
+
+    // 模型参数
+    double mass = model.mass;
+    const Eigen::Matrix3d &J = model.J;
+    const Eigen::Vector3d &gravity = model.gravity;
+    double L = model.L;
+    double kf = model.kf;
+    double km = model.km;
+
+    // 电机输入
+    double w1 = u(0);
+    double w2 = u(1);
+    double w3 = u(2);
+    double w4 = u(3);
+
+    // 计算力和力矩
+    double F1 = std::max(0.0, kf * w1);
+    double F2 = std::max(0.0, kf * w2);
+    double F3 = std::max(0.0, kf * w3);
+    double F4 = std::max(0.0, kf * w4);
+    Eigen::Vector3d F_body(0.0, 0.0, F1 + F2 + F3 + F4);
+
+    double M1 = km * w1;
+    double M2 = km * w2;
+    double M3 = km * w3;
+    double M4 = km * w4;
+    Eigen::Vector3d tau_body(L * (F2 - F4), L * (F3 - F1), M1 - M2 + M3 - M4);
+
+    // 动力学方程
+    Eigen::Vector3d f_world = mass * gravity + Q * F_body;
+    Eigen::Vector3d v_dot = f_world / mass;
+
+    // MRP导数计算
+    Eigen::Matrix3d I = Eigen::Matrix3d::Identity();
+    Eigen::Matrix3d skew_p = vernon::utils::euclideanCross<double>(p);
+    double p_sq = p.squaredNorm();
+    Eigen::Matrix3d p_dot_mat = (1 + p_sq) / 4 * (I + 2 * (skew_p * skew_p + skew_p) / (1 + p_sq));
+    Eigen::Vector3d p_dot = p_dot_mat * w;
+
+    // 角加速度计算
+    Eigen::Vector3d w_dot = J.inverse() * (tau_body - w.cross(J * w));
+
+    // 组合状态导数
+    Eigen::VectorXd xdot(12);
+    xdot << v, v_dot, p_dot, w_dot;
+    return xdot;
+}
+
+#endif
