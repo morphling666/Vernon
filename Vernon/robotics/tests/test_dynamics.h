@@ -1,6 +1,7 @@
 #ifndef TEST_DYNAMICS_H
 #define TEST_DYNAMICS_H
 
+#include "math/autodiff.h"
 #include "utils/utils.h"
 
 using namespace vernon;
@@ -60,14 +61,14 @@ Eigen::VectorX<T> dynamics(const CartpoleParam &params, const Eigen::VectorX<T> 
 }
 
 // 生成修正罗德里格斯参数（MRP）对应的方向余弦矩阵
-inline Eigen::Matrix3d dcmFromMrp(const Eigen::Vector3d &p) {
-    double p1 = p(0);
-    double p2 = p(1);
-    double p3 = p(2);
-    double den = pow(p.squaredNorm() + 1, 2);
-    double a = 4 * p.squaredNorm() - 4;
+template <typename T> Eigen::Matrix3<T> dcmFromMrp(const Eigen::Vector3<T> &p) {
+    T p1 = p(0);
+    T p2 = p(1);
+    T p3 = p(2);
+    T den = std::pow(p.squaredNorm() + 1, 2);
+    T a = 4 * p.squaredNorm() - 4;
 
-    Eigen::Matrix3d DCM;
+    Eigen::Matrix3<T> DCM;
     DCM << (-(8 * (p2 * p2 + p3 * p3) / den - 1) * den), 8 * p1 * p2 + p3 * a, 8 * p1 * p3 - p2 * a,
         8 * p1 * p2 - p3 * a, (-(8 * (p1 * p1 + p3 * p3) / den - 1) * den), 8 * p2 * p3 + p1 * a, 8 * p1 * p3 + p2 * a,
         8 * p2 * p3 - p1 * a, (-(8 * (p1 * p1 + p2 * p2) / den - 1) * den);
@@ -85,15 +86,16 @@ struct QuadrotorParam {
 };
 
 // 四旋翼动力学模型
-inline Eigen::VectorXd quadrotorDynamics(const QuadrotorParam &model, const Eigen::VectorXd &x,
-                                         const Eigen::VectorXd &u) {
+template <typename T>
+Eigen::VectorX<T> quadrotorDynamics(const QuadrotorParam &model, const Eigen::VectorX<T> &x,
+                                    const Eigen::VectorX<T> &u) {
 
-    Eigen::Vector3d r = x.segment(0, 3); // 世界坐标系位置
-    Eigen::Vector3d v = x.segment(3, 3); // 世界坐标系速度
-    Eigen::Vector3d p = x.segment(6, 3); // 姿态（MRP）
-    Eigen::Vector3d w = x.segment(9, 3); // 角速度
+    Eigen::Vector3<T> r = x.segment(0, 3); // 世界坐标系位置
+    Eigen::Vector3<T> v = x.segment(3, 3); // 世界坐标系速度
+    Eigen::Vector3<T> p = x.segment(6, 3); // 姿态（MRP）
+    Eigen::Vector3<T> w = x.segment(9, 3); // 角速度
 
-    Eigen::Matrix3d Q = dcmFromMrp(p);
+    Eigen::Matrix3<T> Q = dcmFromMrp(p);
 
     // 模型参数
     double mass = model.mass;
@@ -104,40 +106,41 @@ inline Eigen::VectorXd quadrotorDynamics(const QuadrotorParam &model, const Eige
     double km = model.km;
 
     // 电机输入
-    double w1 = u(0);
-    double w2 = u(1);
-    double w3 = u(2);
-    double w4 = u(3);
+    T w1 = u(0);
+    T w2 = u(1);
+    T w3 = u(2);
+    T w4 = u(3);
 
     // 计算力和力矩
-    double F1 = std::max(0.0, kf * w1);
-    double F2 = std::max(0.0, kf * w2);
-    double F3 = std::max(0.0, kf * w3);
-    double F4 = std::max(0.0, kf * w4);
-    Eigen::Vector3d F_body(0.0, 0.0, F1 + F2 + F3 + F4);
+    T F1 = std::max(0.0, kf * w1);
+    T F2 = std::max(0.0, kf * w2);
+    T F3 = std::max(0.0, kf * w3);
+    T F4 = std::max(0.0, kf * w4);
 
-    double M1 = km * w1;
-    double M2 = km * w2;
-    double M3 = km * w3;
-    double M4 = km * w4;
-    Eigen::Vector3d tau_body(L * (F2 - F4), L * (F3 - F1), M1 - M2 + M3 - M4);
+    Eigen::Vector3<T> F_body(0.0, 0.0, F1 + F2 + F3 + F4);
+
+    T M1 = km * w1;
+    T M2 = km * w2;
+    T M3 = km * w3;
+    T M4 = km * w4;
+    Eigen::Vector3<T> tau_body(L * (F2 - F4), L * (F3 - F1), M1 - M2 + M3 - M4);
 
     // 动力学方程
-    Eigen::Vector3d f_world = mass * gravity + Q * F_body;
-    Eigen::Vector3d v_dot = f_world / mass;
+    Eigen::Vector3<T> f_world = mass * gravity + Q * F_body;
+    Eigen::Vector3<T> v_dot = f_world / mass;
 
     // MRP导数计算
     Eigen::Matrix3d I = Eigen::Matrix3d::Identity();
-    Eigen::Matrix3d skew_p = vernon::utils::euclideanCross<double>(p);
-    double p_sq = p.squaredNorm();
-    Eigen::Matrix3d p_dot_mat = (1 + p_sq) / 4 * (I + 2 * (skew_p * skew_p + skew_p) / (1 + p_sq));
-    Eigen::Vector3d p_dot = p_dot_mat * w;
+    Eigen::Matrix3<T> skew_p = vernon::utils::euclideanCross<T>(p);
+    T p_sq = p.squaredNorm();
+    Eigen::Matrix3<T> p_dot_mat = (1 + p_sq) / 4 * (I + 2 * (skew_p * skew_p + skew_p) / (1 + p_sq));
+    Eigen::Vector3<T> p_dot = p_dot_mat * w;
 
     // 角加速度计算
-    Eigen::Vector3d w_dot = J.inverse() * (tau_body - w.cross(J * w));
+    Eigen::Vector3<T> w_dot = J.inverse() * (tau_body - w.cross(J * w));
 
     // 组合状态导数
-    Eigen::VectorXd xdot(12);
+    Eigen::VectorX<T> xdot(12);
     xdot << v, v_dot, p_dot, w_dot;
     return xdot;
 }

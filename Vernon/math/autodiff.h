@@ -233,6 +233,26 @@ inline vernon::AutoDiffXd exp(const vernon::AutoDiffXd &x) {
     return result;
 }
 
+// 重载 min 函数（指数为 AutoDiffScalar）
+inline vernon::AutoDiffXd min(const vernon::AutoDiffXd &a, const vernon::AutoDiffXd &b) {
+    if (a.value() < b.value()) {
+        return a;
+    } else if (b.value() < a.value()) {
+        return b;
+    }
+    return b;
+}
+
+// 重载 max 函数（指数为 AutoDiffScalar）
+inline vernon::AutoDiffXd max(const vernon::AutoDiffXd &a, const vernon::AutoDiffXd &b) {
+    if (a.value() > b.value()) {
+        return a;
+    } else if (b.value() > a.value()) {
+        return b;
+    }
+    return b;
+}
+
 } // namespace std
 
 #endif // VERNON_AUTODIFF_H
