@@ -7,3 +7,6 @@ clang
 torch
 torchvision
 torchaudio
+ray[rllib]
+gymnasium[mujoco]
+mujoco
