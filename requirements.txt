@@ -1,6 +1,9 @@
 pybind11
 sympy
-numpy
+numpy==1.26.4
 pandas
 pyyaml
 clang
+torch
+torchvision
+torchaudio
