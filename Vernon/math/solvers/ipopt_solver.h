@@ -11,8 +11,6 @@
 #include "robotics/planning/mathematical_program.h"
 #include "robotics/planning/mathematical_program_result.h"
 #include <Eigen/Eigen>
-#include <coin-or/IpIpoptApplication.hpp>
-#include <coin-or/IpSolveStatistics.hpp>
 
 namespace vernon {
 
