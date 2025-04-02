@@ -406,6 +406,33 @@ void MultiBody::reset() {
     base_joint->updateSelfAndSubTreeFrame(utils::FrameUpdateRule::KeepWorldFrame);
 }
 
+double MultiBody::mass() const {
+    double m = 0;
+    for (auto &link : _skeleton->links()) {
+        m += link.second->mass();
+    }
+    return m;
+}
+
+Eigen::Matrix3d MultiBody::inertia() const {
+    Eigen::Matrix3d I(Eigen::Matrix3d::Zero());
+    Eigen::Vector3d com = centerOfMass();
+    for (auto &link : _skeleton->links()) {
+        double m = link.second->mass();
+        Eigen::Vector3d d = link.second->frame().worldOrigin().cast<double>() - com;
+        I += link.second->inertia() + m * (d.dot(d) * Eigen::Matrix3d::Identity() - d * d.transpose());
+    }
+    return I;
+}
+
+Eigen::Vector3d MultiBody::centerOfMass() const {
+    Eigen::Vector3d com(0, 0, 0);
+    for (auto &link : _skeleton->links()) {
+        com += link.second->mass() * link.second->frame().worldOrigin().cast<double>();
+    }
+    return com / mass();
+}
+
 void MultiBody::recursiveResetFrame(utils::Transform3f *obj) {
     obj->frame() = obj->restFrame();
     for (auto &child : obj->children()) {

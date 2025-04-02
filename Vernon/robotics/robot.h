@@ -32,6 +32,10 @@ public:
 
     [[nodiscard]] physics::MultiBodyAutoDiff *getModel() const;
 
+    double mass() const;
+    Eigen::Matrix3d inertia() const;
+    Eigen::Vector3d centerOfMass() const;
+
 private:
     physics::kinematics::Skeleton skeleton_;
     std::unique_ptr<physics::MultiBodyAutoDiff> model_;

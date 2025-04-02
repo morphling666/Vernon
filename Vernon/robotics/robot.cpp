@@ -96,5 +96,20 @@ std::array<Eigen::MatrixXd, 2> Robot::linearize(const Eigen::VectorXd &state, co
 
 physics::MultiBodyAutoDiff *Robot::getModel() const { return model_.get(); }
 
+double Robot::mass() const {
+    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_material.get());
+    return multibody->mass();
+}
+
+Eigen::Matrix3d Robot::inertia() const {
+    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_material.get());
+    return multibody->inertia();
+}
+
+Eigen::Vector3d Robot::centerOfMass() const {
+    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_material.get());
+    return multibody->centerOfMass();
+}
+
 } // namespace robotics
 } // namespace vernon
