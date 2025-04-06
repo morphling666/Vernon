@@ -96,6 +96,12 @@ std::array<Eigen::MatrixXd, 2> Robot::linearize(const Eigen::VectorXd &state, co
 
 physics::MultiBodyAutoDiff *Robot::getModel() const { return model_.get(); }
 
+const physics::kinematics::Joint *Robot::getJoint(const std::string &name) const {
+    return skeleton_.getJointByName(name);
+}
+
+const physics::kinematics::Link *Robot::getLink(const std::string &name) const { return skeleton_.getLinkByName(name); }
+
 double Robot::mass() const {
     const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_material.get());
     return multibody->mass();

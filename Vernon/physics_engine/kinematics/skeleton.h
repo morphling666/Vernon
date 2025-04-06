@@ -30,6 +30,12 @@ public:
     Link *getLinkByName(const std::string &name);
     Link *getLinkById(int id);
 
+    [[nodiscard]] const Joint *getJointByName(const std::string &name) const;
+    [[nodiscard]] const Joint *getJointById(int id) const;
+    /// \brief get link, if not exist \return will be null
+    [[nodiscard]] const Link *getLinkByName(const std::string &name) const;
+    [[nodiscard]] const Link *getLinkById(int id) const;
+
     utils::DirectedGraph<std::string, std::string> &connectGraph() { return connect_graph_; }
     // 1 to NJ
     std::unordered_map<int, std::string> joint_index;
