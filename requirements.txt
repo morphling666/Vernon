@@ -1,6 +1,6 @@
 pybind11
 sympy
-numpy==1.26.4
+numpy<2
 pandas
 pyyaml
 clang

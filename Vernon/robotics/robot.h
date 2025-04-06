@@ -32,6 +32,9 @@ public:
 
     [[nodiscard]] physics::MultiBodyAutoDiff *getModel() const;
 
+    [[nodiscard]] const physics::kinematics::Joint *getJoint(const std::string &name) const;
+    [[nodiscard]] const physics::kinematics::Link *getLink(const std::string &name) const;
+
     double mass() const;
     Eigen::Matrix3d inertia() const;
     Eigen::Vector3d centerOfMass() const;

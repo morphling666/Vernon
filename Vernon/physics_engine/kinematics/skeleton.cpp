@@ -73,6 +73,38 @@ Link *Skeleton::getLinkById(int id) {
     return nullptr;
 }
 
+const Joint *Skeleton::getJointByName(const std::string &name) const {
+    auto iter = joints_.find(name);
+    if (iter != joints_.end()) {
+        return iter->second.get();
+    }
+    return nullptr;
+}
+
+const Joint *Skeleton::getJointById(int id) const {
+    auto iter = joint_index.find(id);
+    if (iter != joint_index.end()) {
+        return joints_.at(joint_index.at(id)).get();
+    }
+    return nullptr;
+}
+
+const Link *Skeleton::getLinkByName(const std::string &name) const {
+    auto iter = links_.find(name);
+    if (iter != links_.end()) {
+        return iter->second.get();
+    }
+    return nullptr;
+}
+
+const Link *Skeleton::getLinkById(int id) const {
+    auto iter = link_index.find(id);
+    if (iter != link_index.end()) {
+        return links_.at(link_index.at(id)).get();
+    }
+    return nullptr;
+}
+
 void Skeleton::numbering() {
     int link_idx = 0;
     connect_graph_.DFS("world", [&](utils::GraphNode<std::string> *node) {
