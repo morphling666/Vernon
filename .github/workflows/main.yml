@@ -86,7 +86,7 @@ jobs:
         run: |
           cd build
           make tests  # Build tests target
-          ctest -E "SurfaceMeshTest|MeshManagerTest|LQRTest|ObjectLoaderTest|GeneralConstraintTest" # exclude graphics test on server
+          ctest -E "SurfaceMeshTest|MeshManagerTest|ObjectLoaderTest|GeneralConstraintTest|EditorModuleTest" # exclude graphics test on server
 
   # windows build will cost a lot of time, disable in current stage
   # build-windows:
