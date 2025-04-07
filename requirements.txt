@@ -6,9 +6,9 @@ pandas
 pyyaml
 clang
 # TODO: enable DL&RL deps
-torch
-torchvision
-torchaudio
-ray[rllib]
-gymnasium[mujoco]
-mujoco
+# torch
+# torchvision
+# torchaudio
+# ray[rllib]
+# gymnasium[mujoco]
+# mujoco
