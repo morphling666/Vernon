@@ -47,16 +47,5 @@ Eigen::MatrixXe simplify(const Eigen::MatrixXe &expr) {
     return e;
 }
 
-std::ostream &operator<<(std::ostream &o, const Eigen::MatrixXe &expr) {
-    for (int i = 0; i < expr.rows(); ++i) {
-        o << "[ ";
-        for (int j = 0; j < expr.cols(); ++j) {
-            o << expr(i, j) << " ";
-        }
-        o << "]\n";
-    }
-    return o;
-}
-
 } // namespace symbolic
 } // namespace vernon

@@ -2,12 +2,11 @@
 // Created by teh on 11/8/2024.
 //
 #include "create_constraint.h"
-
+#include "math/decision_variable.h"
 #include <algorithm>
 #include <cmath>
+#include <iostream>
 #include <sstream>
-
-#include "math/decision_variable.h"
 
 using std::find;
 using std::isfinite;
@@ -89,8 +88,8 @@ Binding<Constraint> parseConstraint(const Eigen::Ref<const VectorX<symbolic::Exp
         for (int i = 0; i < v.size(); ++i) {
             // v(i) is in the form of c * x
             double x_coeff = 0;
-            for (const auto &x : v(i).free_symbols()) {
-                const double coeff = A(i, map_var_to_index[x.get_id()]);
+            for (const auto &x : v(i).freeSymbols()) {
+                const double coeff = A(i, map_var_to_index[x.getId()]);
                 if (coeff != 0) {
                     x_coeff += coeff;
                     bounding_box_x(i) = x;

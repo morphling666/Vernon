@@ -1,5 +1,5 @@
-#ifndef LINEAR_QUADRATIC_REGULATOR_H
-#define LINEAR_QUADRATIC_REGULATOR_H
+#ifndef VERNON_LINEAR_QUADRATIC_REGULATOR_H
+#define VERNON_LINEAR_QUADRATIC_REGULATOR_H
 
 #include "physics_engine/multibody.h"
 #include <Eigen/Dense>
@@ -8,12 +8,35 @@
 
 namespace vernon {
 namespace robotics {
-// namespace Controller {
-//
-// class ControllerBase {
-// public:
-//    ControllerBase() {}
-//};
+
+/// \brief descretize x_dot=Ac*x+Bc*u
+/// \return Ad and Bd which satisfy x[n+1]=Ad*x[n]+Bd*u[n]
+std::pair<Eigen::MatrixXd, Eigen::MatrixXd> zeroOrderHold(const Eigen::MatrixXd &Ac, const Eigen::MatrixXd &Bc,
+                                                          double dt);
+
+Eigen::MatrixXd discreteAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
+                                                 const Eigen::Ref<const Eigen::MatrixXd> &B,
+                                                 const Eigen::Ref<const Eigen::MatrixXd> &Q,
+                                                 const Eigen::Ref<const Eigen::MatrixXd> &R);
+
+Eigen::MatrixXd discreteAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
+                                                 const Eigen::Ref<const Eigen::MatrixXd> &B,
+                                                 const Eigen::Ref<const Eigen::MatrixXd> &Q,
+                                                 const Eigen::Ref<const Eigen::MatrixXd> &R,
+                                                 const Eigen::Ref<const Eigen::MatrixXd> &N);
+
+Eigen::MatrixXd continuousAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
+                                                   const Eigen::Ref<const Eigen::MatrixXd> &B,
+                                                   const Eigen::Ref<const Eigen::MatrixXd> &Q,
+                                                   const Eigen::Ref<const Eigen::MatrixXd> &R);
+
+/// \brief This is functionally the same as
+/// ContinuousAlgebraicRiccatiEquation(A, B, Q, R).
+/// The Cholesky decomposition of R is passed in instead of R.
+Eigen::MatrixXd continuousAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
+                                                   const Eigen::Ref<const Eigen::MatrixXd> &B,
+                                                   const Eigen::Ref<const Eigen::MatrixXd> &Q,
+                                                   const Eigen::LLT<Eigen::MatrixXd> &R_cholesky);
 
 template <typename T> class AffineSystem {
 public:
@@ -37,83 +60,82 @@ private:
     Eigen::MatrixXd _B;
 };
 
-/// Computes the optimal feedback controller, u=-Kx, and the optimal
+struct LinearQuadraticRegulatorResult {
+    Eigen::MatrixXd S;
+    Eigen::MatrixXd K;
+};
+
+/// \brief Computes the optimal feedback controller, u=-Kx, and the optimal
 /// cost-to-go J = x'Sx for the problem:
 ///
 ///   @f[ \min_u \int_0^\infty x'Qx + u'Ru + 2x'Nu dt @f]
 ///   @f[ \dot{x} = Ax + Bu @f]
 ///   @f[ Fx = 0 @f]
 ///
-template <typename T> class LinearQuadraticRegulator {
-public:
-    /// @param A The state-space dynamics matrix of size num_states x num_states.
-    /// @param B The state-space input matrix of size num_states x num_inputs.
-    /// @param Q A symmetric positive semi-definite cost matrix of size num_states x
-    /// num_states.
-    /// @param R A symmetric positive definite cost matrix of size num_inputs x
-    /// num_inputs.
-    /// @param N A cost matrix of size num_states x num_inputs. If N.rows() == 0, N
-    /// will be treated as a num_states x num_inputs zero matrix.
-    /// @param F A constraint matrix of size num_constraints x num_states. rank(F)
-    /// must be < num_states. If F.rows() == 0, F will be treated as a 0 x
-    /// num_states zero matrix.
-    /// @returns A structure that contains the optimal feedback gain K and the
-    /// quadratic cost term S. The optimal feedback control is u = -Kx;
-    LinearQuadraticRegulator(T *affine_system) : affine_system(affine_system) {}
-    void calLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
-                                     const Eigen::Ref<const Eigen::MatrixXd> &B,
-                                     const Eigen::Ref<const Eigen::MatrixXd> &Q,
-                                     const Eigen::Ref<const Eigen::MatrixXd> &R,
-                                     const Eigen::Ref<const Eigen::MatrixXd> &N = Eigen::Matrix<double, 0, 0>::Zero(),
-                                     const Eigen::Ref<const Eigen::MatrixXd> &F = Eigen::Matrix<double, 0, 0>::Zero());
-    void calDiscreteTimeLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
-                                                 const Eigen::Ref<const Eigen::MatrixXd> &B,
-                                                 const Eigen::Ref<const Eigen::MatrixXd> &Q,
-                                                 const Eigen::Ref<const Eigen::MatrixXd> &R);
-    void step();
 
-    Eigen::MatrixXd getK() const { return K; }
-    Eigen::MatrixXd getS() const { return S; }
+/// \param A The state-space dynamics matrix of size num_states x num_states.
+/// \param B The state-space input matrix of size num_states x num_inputs.
+/// \param Q A symmetric positive semi-definite cost matrix of size num_states x
+/// num_states.
+/// \param R A symmetric positive definite cost matrix of size num_inputs x
+/// num_inputs.
+/// \param N A cost matrix of size num_states x num_inputs. If N.rows() == 0, N
+/// will be treated as a num_states x num_inputs zero matrix.
+/// \param F A constraint matrix of size num_constraints x num_states. rank(F)
+/// must be < num_states. If F.rows() == 0, F will be treated as a 0 x
+/// num_states zero matrix.
+/// \return A structure that contains the optimal feedback gain K and the
+/// quadratic cost term S. The optimal feedback control is u = -Kx;
+/// panic if R is not positive definite or if [Q N; N' R] is
+/// not positive semi-definite.
+LinearQuadraticRegulatorResult
+linearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::MatrixXd> &B,
+                         const Eigen::Ref<const Eigen::MatrixXd> &Q, const Eigen::Ref<const Eigen::MatrixXd> &R,
+                         const Eigen::Ref<const Eigen::MatrixXd> &N = Eigen::Matrix<double, 0, 0>::Zero(),
+                         const Eigen::Ref<const Eigen::MatrixXd> &F = Eigen::Matrix<double, 0, 0>::Zero());
 
-    void setAffineSystem(const Eigen::Ref<const Eigen::MatrixXd> &Q_f = Eigen::Matrix<double, 0, 0>::Zero(),
-                         const Eigen::Ref<const Eigen::MatrixXd> &R_f = Eigen::Matrix<double, 0, 0>::Zero());
+/// \brief Computes the optimal feedback controller, u=-Kx, and the optimal
+/// cost-to-go J = x'Sx for the problem:
+///
+///   @f[ x[n+1] = Ax[n] + Bu[n] @f]
+///   @f[ \min_u \sum_0^\infty x'Qx + u'Ru + 2x'Nu @f]
+///
+/// \param A The state-space dynamics matrix of size num_states x num_states.
+/// \param B The state-space input matrix of size num_states x num_inputs.
+/// \param Q A symmetric positive semi-definite cost matrix of size num_states x
+/// num_states.
+/// \param R A symmetric positive definite cost matrix of size num_inputs x
+/// num_inputs.
+/// \param N A cost matrix of size num_states x num_inputs. If N.rows() == 0, N
+/// will be treated as a num_states x num_inputs zero matrix.
+/// \return A structure that contains the optimal feedback gain K and the
+/// quadratic cost term S. The optimal feedback control is u = -Kx;
+///
+/// panic if R is not positive definite or if [Q N; N' R] is
+/// not positive semi-definite.
+LinearQuadraticRegulatorResult discreteTimeLinearQuadraticRegulator(
+    const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::MatrixXd> &B,
+    const Eigen::Ref<const Eigen::MatrixXd> &Q, const Eigen::Ref<const Eigen::MatrixXd> &R,
+    const Eigen::Ref<const Eigen::MatrixXd> &N = Eigen::Matrix<double, 0, 0>::Zero());
+// void step();
 
-    void setTargetPosition(const Eigen::VectorXd &targetPosition = Eigen::VectorXd::Zero(0));
+// Eigen::MatrixXd getK() const { return K; }
+// Eigen::MatrixXd getS() const { return S; }
 
-private:
-    Eigen::MatrixXd discreteAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
-                                                     const Eigen::Ref<const Eigen::MatrixXd> &B,
-                                                     const Eigen::Ref<const Eigen::MatrixXd> &Q,
-                                                     const Eigen::Ref<const Eigen::MatrixXd> &R);
-    Eigen::MatrixXd discreteAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
-                                                     const Eigen::Ref<const Eigen::MatrixXd> &B,
-                                                     const Eigen::Ref<const Eigen::MatrixXd> &Q,
-                                                     const Eigen::Ref<const Eigen::MatrixXd> &R,
-                                                     const Eigen::Ref<const Eigen::MatrixXd> &N);
+// void setAffineSystem(const Eigen::Ref<const Eigen::MatrixXd> &Q_f = Eigen::Matrix<double, 0, 0>::Zero(),
+//                      const Eigen::Ref<const Eigen::MatrixXd> &R_f = Eigen::Matrix<double, 0, 0>::Zero());
 
-    Eigen::MatrixXd continuousAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
-                                                       const Eigen::Ref<const Eigen::MatrixXd> &B,
-                                                       const Eigen::Ref<const Eigen::MatrixXd> &Q,
-                                                       const Eigen::Ref<const Eigen::MatrixXd> &R);
+// void setTargetPosition(const Eigen::VectorXd &targetPosition = Eigen::VectorXd::Zero(0));
+// Eigen::MatrixXd Q;
+// Eigen::MatrixXd R;
 
-    /// This is functionally the same as
-    /// ContinuousAlgebraicRiccatiEquation(A, B, Q, R).
-    /// The Cholesky decomposition of R is passed in instead of R.
-    Eigen::MatrixXd continuousAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
-                                                       const Eigen::Ref<const Eigen::MatrixXd> &B,
-                                                       const Eigen::Ref<const Eigen::MatrixXd> &Q,
-                                                       const Eigen::LLT<Eigen::MatrixXd> &R_cholesky);
-    Eigen::MatrixXd Q;
-    Eigen::MatrixXd R;
+// Eigen::MatrixXd K;
+// Eigen::MatrixXd S;
 
-    Eigen::MatrixXd K;
-    Eigen::MatrixXd S;
+// Eigen::VectorXd target_position;
 
-    Eigen::VectorXd target_position;
-
-    T *orig_system;
-    AffineSystem<T> affine_system;
-};
+// T *orig_system;
+// AffineSystem<T> affine_system;
 
 } // namespace robotics
 } // namespace vernon

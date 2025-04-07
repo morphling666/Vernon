@@ -27,12 +27,10 @@ namespace vernon {
 class Cost : public EvaluatorBase {
 
 protected:
-    /**
-     * Constructs a cost evaluator.
-     * @param num_vars Number of input variables.
-     * @param description Human-friendly description.
-     */
-    explicit Cost(int num_vars, const std::string &description = "") : EvaluatorBase(1, num_vars, description) {}
+    /// \brief Constructs a cost evaluator.
+    /// \param num_vars: Number of input variables.
+    /// \param description: Human-friendly description.
+    explicit Cost(int num_vars, std::string description = "") : EvaluatorBase(1, num_vars, std::move(description)) {}
 };
 
 /**
@@ -40,14 +38,14 @@ protected:
  */
 class LinearCost : public Cost {
 public:
-    /**
-     * Construct a linear cost of the form @f[ a'x + b @f].
-     * @param a Linear term.
-     * @param b (optional) Constant term.
-     */
-    // NOLINTNEXTLINE(runtime/explicit) This conversion is desirable.
+    /// \brief Construct a linear cost of the form f(x) = a'x + b.
+    /// \param a: Linear term.
+    /// \param b (optional) Constant term.
     LinearCost(const Eigen::Ref<const Eigen::VectorXd> &a, double b = 0.) : Cost(a.rows()), a_(a), b_(b) {
         set_is_thread_safe(true);
+
+        buildGradientNonZeroPattern();
+        buildHessianNonZeroPattern();
     }
 
     ~LinearCost() override;
@@ -62,26 +60,24 @@ public:
 
     double b() const { return b_; }
 
-    /**
-     * Updates the coefficients of the cost.
-     * Note that the number of variables (size of a) cannot change.
-     * @param new_a New linear term.
-     * @param new_b (optional) New constant term.
-     */
-    void UpdateCoefficients(const Eigen::Ref<const Eigen::VectorXd> &new_a, double new_b = 0.);
+    /// \brief Updates the coefficients of the cost.
+    /// Note that the number of variables (size of a) cannot change.
+    /// \param new_a: New linear term.
+    /// \param new_b: (optional) New constant term.
+    void updateCoefficients(const Eigen::Ref<const Eigen::VectorXd> &new_a, double new_b = 0.);
 
-    /**
-     * Updates one entry in the coefficient of the cost.
-     * a[i] = val.
-     * @param i The index of the coefficient to be updated.
-     * @param val The value of that updated entry.
-     */
-    void update_coefficient_entry(int i, double val);
+    /// \brief Updates one entry in the coefficient of the cost.
+    /// a[i] = val.
+    /// \param i The index of the coefficient to be updated.
+    /// \param val The value of that updated entry.
+    void updateCoefficientEntry(int i, double val);
 
-    /**
-     * Updates the constant term in the cost to `new_b`.
-     */
-    void update_constant_term(double new_b);
+    /// \brief Updates the constant term in the cost to `new_b`.
+    void updateConstantTerm(double new_b);
+
+    Eigen::MatrixXd evalGradient(const Eigen::Ref<const Eigen::VectorXd> &x) const override;
+
+    Option<std::vector<Eigen::MatrixXd>> evalHessian(const Eigen::Ref<const Eigen::VectorXd> &x) const override;
 
 protected:
     void evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
@@ -90,6 +86,8 @@ protected:
 
     // void evalImpl(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
     //            VectorX<symbolic::Expression>* y) const override;
+    void buildGradientNonZeroPattern() override;
+    void buildHessianNonZeroPattern() override;
 
 private:
     template <typename DerivedX, typename U>
@@ -99,20 +97,13 @@ private:
     double b_{};
 };
 
-/**
- * Implements a cost of the form ‖Ax + b‖₁. Note that this cost is
- * non-differentiable when any element of Ax + b equals zero.
- *
- * @ingroup solver_evaluators
- */
+/// \brief Implements a cost of the form ‖Ax + b‖₁. Note that this cost is
+/// non-differentiable when any element of Ax + b equals zero.
 class L1NormCost : public Cost {
 public:
-    /**
-     * Construct a cost of the form ‖Ax + b‖₁.
-     * @param A Linear term.
-     * @param b Constant term.
-     * @throws std::exception if the size of A and b don't match.
-     */
+    /// \brief Construct a cost of the form ‖Ax + b‖₁.
+    /// \param A Linear term.
+    /// \param b Constant term.
     L1NormCost(const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::VectorXd> &b);
 
     ~L1NormCost() override;
@@ -121,13 +112,11 @@ public:
 
     const Eigen::VectorXd &b() const { return b_; }
 
-    /**
-     * Updates the coefficients of the cost.
-     * Note that the number of variables (columns of A) cannot change.
-     * @param new_A New linear term.
-     * @param new_b New constant term.
-     */
-    void UpdateCoefficients(const Eigen::Ref<const Eigen::MatrixXd> &new_A,
+    /// \brief Updates the coefficients of the cost.
+    /// Note that the number of variables (columns of A) cannot change.
+    /// \param new_A: New linear term.
+    /// \param new_b: New constant term.
+    void updateCoefficients(const Eigen::Ref<const Eigen::MatrixXd> &new_A,
                             const Eigen::Ref<const Eigen::VectorXd> &new_b);
 
 protected:
@@ -143,27 +132,63 @@ private:
     Eigen::VectorXd b_;
 };
 
-/**
- * Implements a cost of the form @f[ .5 x'Qx + b'x + c @f].
- *
- * @ingroup solver_evaluators
- */
+/// \brief Implements a cost of the form ‖Ax + b‖₂.
+class L2NormCost : public Cost {
+public:
+    /// \brief Construct a cost of the form ‖Ax + b‖₂.
+    /// \param A: Linear term.
+    /// \param b: Constant term.
+    /// TODO: Add an option to select an implementation that smooths the
+    /// gradient discontinuity at the origin.
+    L2NormCost(const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::VectorXd> &b);
+
+    /// \brief Overloads constructor with a sparse A matrix.
+    L2NormCost(const Eigen::SparseMatrix<double> &A, const Eigen::Ref<const Eigen::VectorXd> &b);
+
+    ~L2NormCost() override;
+
+    const Eigen::SparseMatrix<double> &get_sparse_A() const { return A_.get_as_sparse(); }
+
+    const Eigen::MatrixXd &GetDenseA() const { return A_.GetAsDense(); }
+
+    const Eigen::VectorXd &b() const { return b_; }
+
+    /// \brief Updates the coefficients of the cost.
+    /// Note that the number of variables (columns of A) cannot change.
+    /// \param new_A: New linear term.
+    /// \param new_b: New constant term.
+    void updateCoefficients(const Eigen::Ref<const Eigen::MatrixXd> &new_A,
+                            const Eigen::Ref<const Eigen::VectorXd> &new_b);
+
+    /// \brief Overloads UpdateCoefficients but with a sparse A matrix.
+    void updateCoefficients(const Eigen::SparseMatrix<double> &new_A, const Eigen::Ref<const Eigen::VectorXd> &new_b);
+
+protected:
+    void evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
+
+    void evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
+
+    //  void evalImpl(const Eigen::Ref<const VectorX<symbolic::Symbol>>& x,
+    //              VectorX<symbolic::Expression>* y) const override;
+
+private:
+    SparseAndDenseMatrix A_;
+    Eigen::VectorXd b_;
+};
+
+/// \brief A cost of the form f(x) = 0.5x'Qx + b'x + c
 class QuadraticCost : public Cost {
 public:
-    // DRAKE_NO_COPY_NO_MOVE_NO_ASSIGN(QuadraticCost);
-
-    /**
-     * Constructs a cost of the form @f[ .5 x'Qx + b'x + c @f].
-     * @param Q Quadratic term.
-     * @param b Linear term.
-     * @param c (optional) Constant term.
-     * @param is_hessian_psd (optional) Indicates if the Hessian matrix Q is
-     * positive semidefinite (psd) or not. If set to true, then the user
-     * guarantees that Q is psd; if set to false, then the user guarantees that Q
-     * is not psd. If set to std::nullopt, then the constructor will check if Q is
-     * psd or not. The default is std::nullopt. To speed up the constructor, set
-     * is_hessian_psd to either true or false.
-     */
+    /// \brief Constructs a cost of the form f(x) = 0.5x'Qx + b'x + c.
+    /// \param Q: Quadratic term.
+    /// \param b: Linear term.
+    /// \param c: (optional) Constant term.
+    /// \param is_hessian_psd (optional) Indicates if the Hessian matrix Q is
+    /// positive semidefinite (psd) or not. If set to true, then the user
+    /// guarantees that Q is psd; if set to false, then the user guarantees that Q
+    /// is not psd. If set to std::nullopt, then the constructor will check if Q is
+    /// psd or not. The default is std::nullopt. To speed up the constructor, set
+    /// is_hessian_psd to either true or false.
     template <typename DerivedQ, typename Derivedb>
     QuadraticCost(const Eigen::MatrixBase<DerivedQ> &Q, const Eigen::MatrixBase<Derivedb> &b, double c = 0.,
                   std::optional<bool> is_hessian_psd = std::nullopt)
@@ -176,6 +201,8 @@ public:
         } else {
             is_convex_ = checkHessianPsd();
         }
+
+        buildHessianNonZeroPattern();
     }
 
     ~QuadraticCost() override;
@@ -187,27 +214,23 @@ public:
 
     double c() const { return c_; }
 
-    /**
-     * Returns true if this cost is convex. A quadratic cost if convex if and only
-     * if its Hessian matrix Q is positive semidefinite.
-     */
-    bool is_convex() const { return is_convex_; }
+    /// \brief Returns true if this cost is convex. A quadratic cost if convex if and only
+    /// if its Hessian matrix Q is positive semidefinite.
+    bool isConvex() const { return is_convex_; }
 
-    /**
-     * Updates the quadratic and linear term of the constraint. The new
-     * matrices need to have the same dimension as before.
-     * @param new_Q New quadratic term.
-     * @param new_b New linear term.
-     * @param new_c (optional) New constant term.
-     * @param is_hessian_psd (optional) Indicates if the Hessian matrix Q is
-     * positive semidefinite (psd) or not. If set to true, then the user
-     * guarantees that Q is psd; if set to false, then the user guarantees that Q
-     * is not psd. If set to std::nullopt, then this function will check if Q is
-     * psd or not. The default is std::nullopt. To speed up the computation, set
-     * is_hessian_psd to either true or false.
-     */
+    /// \brief Updates the quadratic and linear term of the constraint. The new
+    /// matrices need to have the same dimension as before.
+    /// \param new_Q: New quadratic term.
+    /// \param new_b: New linear term.
+    /// \param new_c (optional) New constant term.
+    /// \param is_hessian_psd (optional) Indicates if the Hessian matrix Q is
+    /// positive semidefinite (psd) or not. If set to true, then the user
+    /// guarantees that Q is psd; if set to false, then the user guarantees that Q
+    /// is not psd. If set to std::nullopt, then this function will check if Q is
+    /// psd or not. The default is std::nullopt. To speed up the computation, set
+    /// is_hessian_psd to either true or false.
     template <typename DerivedQ, typename DerivedB>
-    void UpdateCoefficients(const Eigen::MatrixBase<DerivedQ> &new_Q, const Eigen::MatrixBase<DerivedB> &new_b,
+    void updateCoefficients(const Eigen::MatrixBase<DerivedQ> &new_Q, const Eigen::MatrixBase<DerivedB> &new_b,
                             double new_c = 0., std::optional<bool> is_hessian_psd = std::nullopt) {
         if (new_Q.rows() != new_Q.cols() || new_Q.rows() != new_b.rows() || new_b.cols() != 1) {
             throw std::runtime_error("New constraints have invalid dimensions");
@@ -225,33 +248,30 @@ public:
         } else {
             is_convex_ = checkHessianPsd();
         }
+
+        buildHessianNonZeroPattern();
     }
 
-    /**
-     * Updates both Q(i, j) and Q(j, i) to val
-     * @param is_hessian_psd If this is `nullopt`, the new Hessian is
-     * checked (possibly expensively) for PSD-ness.  If this is
-     * set true/false, the cost's convexity is updated to that
-     * value without checking (it is the user's responsibility to make sure the
-     * flag is set correctly).
-     * @note If you have multiple entries in the Hessian matrix to update, and you
-     * don't specify is_hessian_psd, then it is much faster to call
-     * UpdateCoefficients(new_A, new_b) where new_A contains all the updated
-     * entries.
-     */
-    void UpdateHessianEntry(int i, int j, double val, std::optional<bool> is_hessian_psd = std::nullopt);
+    /// \brief Updates both Q(i, j) and Q(j, i) to val
+    /// \param is_hessian_psd: If this is `nullopt`, the new Hessian is checked (possibly expensively) for PSD-ness.  If
+    /// this is set true/false, the cost's convexity is updated to that value without checking (it is the user's
+    /// responsibility to make sure the flag is set correctly).
+    /// \note If you have multiple entries in the Hessian matrix
+    /// to update, and you don't specify is_hessian_psd, then it is much faster to call updateCoefficients(new_A, new_b)
+    /// where new_A contains all the updated entries.
+    void updateHessianEntry(int i, int j, double val, std::optional<bool> is_hessian_psd = std::nullopt);
 
-    /**
-     * Updates b(i)=val.
-     */
-    void update_linear_coefficient_entry(int i, double val);
+    /// \brief Updates b(i)=val.
+    void updateLinearCoefficientEntry(int i, double val);
 
-    /**
-     * Updates the constant term to `new_c`.
-     */
-    void update_constant_term(double new_c);
+    /// \brief Updates the constant term to `new_c`.
+    void updateConstantTerm(double new_c);
 
-private:
+    Eigen::MatrixXd evalGradient(const Eigen::Ref<const Eigen::VectorXd> &x) const override;
+
+    Option<std::vector<Eigen::MatrixXd>> evalHessian(const Eigen::Ref<const Eigen::VectorXd> &x) const override;
+
+protected:
     template <typename DerivedX, typename U>
     void evalGeneric(const Eigen::MatrixBase<DerivedX> &x, VectorX<U> *y) const;
 
@@ -261,7 +281,9 @@ private:
 
     // void DoEval(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
     //            VectorX<symbolic::Expression>* y) const override;
+    void buildHessianNonZeroPattern() override;
 
+private:
     bool checkHessianPsd();
 
     Eigen::MatrixXd Q_;

@@ -2,6 +2,7 @@
 // Created by teh on 11/2/2024.
 //
 #include "constraint.h"
+#include "utils/utils.h"
 
 #include <cmath>
 #include <limits>
@@ -18,6 +19,9 @@ LinearConstraint::LinearConstraint(const Eigen::Ref<const Eigen::MatrixXd> &A,
     set_is_thread_safe(true);
     assert(A.rows() == lb.rows());
     assert(A.array().allFinite());
+    // set sparsity hint
+    buildGradientNonZeroPattern();
+    buildHessianNonZeroPattern();
 }
 
 LinearConstraint::LinearConstraint(const Eigen::SparseMatrix<double> &A, const Eigen::Ref<const Eigen::VectorXd> &lb,
@@ -26,16 +30,18 @@ LinearConstraint::LinearConstraint(const Eigen::SparseMatrix<double> &A, const E
     set_is_thread_safe(true);
     assert(A.rows() == lb.rows());
     assert(A_.IsFinite());
+    // set sparsity hint
+    buildGradientNonZeroPattern();
+    buildHessianNonZeroPattern();
 }
 
 LinearConstraint::~LinearConstraint() = default;
 
 void Constraint::check(int num_constraints) const {
     if (lower_bound_.size() != num_constraints || upper_bound_.size() != num_constraints) {
-        throw std::invalid_argument("Constraint " + this->get_description() +
-                                    " expects lower and upper bounds of size " + std::to_string(num_constraints) +
-                                    ", got lower bound of size " + std::to_string(lower_bound_.size()) +
-                                    " and upper bound of size " + std::to_string(upper_bound_.size()) + ".");
+        VERNON_PANIC("Constraint {} expects lower and upper bounds of size {}, got lower bound of size {} and upper "
+                     "bound of size {}.",
+                     this->description(), num_constraints, lower_bound_.size(), upper_bound_.size());
     }
 }
 
@@ -51,9 +57,11 @@ void LinearConstraint::UpdateCoefficients(const Eigen::Ref<const Eigen::MatrixXd
     }
 
     A_ = new_A;
-    // DRAKE_THROW_UNLESS(A_.IsFinite());
+
     set_num_outputs(A_.get_as_sparse().rows());
     set_bounds(new_lb, new_ub);
+    // set sparsity hint
+    buildGradientNonZeroPattern();
 }
 
 void LinearConstraint::UpdateCoefficients(const Eigen::SparseMatrix<double> &new_A,
@@ -69,6 +77,8 @@ void LinearConstraint::UpdateCoefficients(const Eigen::SparseMatrix<double> &new
     A_ = new_A;
     set_num_outputs(A_.get_as_sparse().rows());
     set_bounds(new_lb, new_ub);
+
+    buildGradientNonZeroPattern();
 }
 
 // void LinearConstraint::RemoveTinyCoefficient(double tol) {
@@ -91,6 +101,14 @@ void LinearConstraint::UpdateCoefficients(const Eigen::SparseMatrix<double> &new
 //    UpdateCoefficients(new_A, lower_bound(), upper_bound());
 //}
 
+Eigen::MatrixXd LinearConstraint::evalGradient(const Eigen::Ref<const Eigen::VectorXd> &x) const {
+    return A_.GetAsDense();
+}
+
+Option<std::vector<Eigen::MatrixXd>> LinearConstraint::evalHessian(const Eigen::Ref<const Eigen::VectorXd> &x) const {
+    return std::vector<Eigen::MatrixXd>(num_constraints(), Eigen::MatrixXd::Zero(x.size(), x.size()));
+}
+
 template <typename DerivedX, typename ScalarY>
 void LinearConstraint::evalGeneric(const Eigen::MatrixBase<DerivedX> &x, VectorX<ScalarY> *y) const {
     y->resize(num_constraints());
@@ -103,11 +121,28 @@ void LinearConstraint::evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eige
 
 void LinearConstraint::evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const { evalGeneric(x, y); }
 
-// void LinearConstraint::DoEval(
+// void LinearConstraint::evalImpl(
 //        const Eigen::Ref<const VectorX<Symbol>>& x,
 //        VectorX<Expression>* y) const {
 //    evalGeneric(x, y);
 //}
+
+void LinearConstraint::buildGradientNonZeroPattern() {
+    std::vector<std::pair<int, int>> pattern;
+    auto dense_A = A_.GetAsDense();
+    for (int i = 0; i < dense_A.rows(); ++i) {
+        for (int j = 0; j < dense_A.cols(); ++j) {
+            if (!utils::isZero(dense_A(i, j))) {
+                pattern.emplace_back(i, j);
+            }
+        }
+    }
+    setGradientNonZeroPattern(std::move(pattern));
+}
+
+void LinearConstraint::buildHessianNonZeroPattern() {
+    setHessianNonZeroPattern(std::vector<std::tuple<int, int, int>>{});
+}
 
 Eigen::SparseMatrix<double> ConstructSparseIdentity(int rows) {
     Eigen::SparseMatrix<double> mat(rows, rows);

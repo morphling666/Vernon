@@ -28,7 +28,10 @@ template <typename T> void MultibodyMinimalCoordinates<T>::setSkeleton(kinematic
     generalized_accelerate.setZero();
     generalized_force.setZero();
 
-    int link_num = _skeleton->getLinks().size();
+    auto &links = _skeleton->links();
+    auto &joints = _skeleton->joints();
+
+    int link_num = links.size();
     // external_force.resize(link_num);
     spatial_velocity.resize(link_num);
     spatial_accelerate.resize(link_num);
@@ -40,8 +43,7 @@ template <typename T> void MultibodyMinimalCoordinates<T>::setSkeleton(kinematic
     XT.resize(link_num);
     rest_origin.resize(link_num);
     rest_orient.resize(link_num);
-    auto &links = _skeleton->getLinks();
-    auto &joints = _skeleton->getJoints();
+
     for (int i = 0; i < link_num; ++i) {
         std::string &link_name = _skeleton->link_index[i];
         std::string &joint_name = _skeleton->joint_index[i];
@@ -58,7 +60,7 @@ template <typename T> void MultibodyMinimalCoordinates<T>::setSkeleton(kinematic
             int parent_idx = _skeleton->parent_link[i];
             utils::Frame3f parent_frame;
             if (parent_idx) {
-                parent_frame = _skeleton->getJoint(parent_idx)->restFrame();
+                parent_frame = _skeleton->getJointById(parent_idx)->restFrame();
             }
             const utils::Frame3f &joint_frame = joints[joint_name]->restFrame();
             SpatialTransform<float> helper(parent_frame, joint_frame);
@@ -83,19 +85,19 @@ template <typename T> void MultibodyMinimalCoordinates<T>::setSkeleton(kinematic
     for (int i = 1; i <= joints.size(); ++i) {
         joint_start_index[i] = idx;
         joint_config_start_index[i] = config_idx;
-        utils::println("joint name={}, id={}, dof={}", _skeleton->getJoint(i)->name(), i,
-                       _skeleton->getJoint(i)->degreeOfFreedom());
+        utils::println("joint name={}, id={}, dof={}", _skeleton->getJointById(i)->name(), i,
+                       _skeleton->getJointById(i)->degreeOfFreedom());
         // joint dof
-        idx += _skeleton->getJoint(i)->degreeOfFreedom();
+        idx += _skeleton->getJointById(i)->degreeOfFreedom();
         // joint config
-        config_idx += _skeleton->getJoint(i)->configLength();
+        config_idx += _skeleton->getJointById(i)->configLength();
     }
 }
 
 template <typename T>
 JointParam<T> MultibodyMinimalCoordinates<T>::calcJointParam(int joint_id, const Eigen::VectorX<T> &q,
                                                              const Eigen::VectorX<T> &gv) const {
-    kinematics::Joint *joint = _skeleton->getJoint(joint_id).get();
+    kinematics::Joint *joint = _skeleton->getJointById(joint_id);
     int start_idx = joint_start_index[joint_id];
     int config_idx = joint_config_start_index[joint_id];
     int dof = joint->degreeOfFreedom();
@@ -188,7 +190,7 @@ template <typename T> const Eigen::MatrixX<T> &MultibodyMinimalCoordinates<T>::j
 
 template <typename T> void MultibodyMinimalCoordinates<T>::updateCurrentStateImpl() {
     int DoF = _skeleton->degreeOfFreedom();
-    int link_num = _skeleton->getLinks().size();
+    int link_num = _skeleton->links().size();
     const Eigen::VectorX<T> &q = configuration;
     const Eigen::VectorX<T> &gv = generalized_velocity;
 
@@ -205,7 +207,7 @@ template <typename T> void MultibodyMinimalCoordinates<T>::updateCurrentStateImp
 
 template <typename T>
 SpatialMatrix<T> MultibodyMinimalCoordinates<T>::calcSpatialInertia(int joint_id, const Eigen::VectorX<T> &q) const {
-    kinematics::Joint *joint = _skeleton->getJoint(joint_id).get();
+    kinematics::Joint *joint = _skeleton->getJointById(joint_id);
     int dof = joint->degreeOfFreedom();
     SpatialMatrix<T> inertia = spatial_inertia[joint_id];
     if (auto fj = dynamic_cast<kinematics::FloatingJoint *>(joint)) {
@@ -222,7 +224,10 @@ IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const Eigen::Vecto
                                                               const Eigen::VectorX<T> &gv,
                                                               const Eigen::VectorX<T> &q) const {
     int DoF = _skeleton->degreeOfFreedom();
-    int link_num = _skeleton->getLinks().size();
+
+    auto &links = _skeleton->links();
+    auto &joints = _skeleton->joints();
+    int link_num = links.size();
     // for (int i = 0; i < link_num; ++i) {
     //     fx[i].setZero();
     // }
@@ -236,8 +241,6 @@ IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const Eigen::Vecto
     a[0].setZero();
     a[0].template segment<3>(3) = -g;
 
-    auto &links = _skeleton->getLinks();
-    auto &joints = _skeleton->getJoints();
     for (int i = 1; i < link_num; ++i) {
         std::string &link_name = _skeleton->link_index[i];
         std::string &joint_name = _skeleton->joint_index[i];
@@ -288,7 +291,7 @@ IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const Eigen::Vecto
         //     X[i][0] * spatialCross(v[i]) * param.Si;
         while (parent_idx) {
             start_idx = joint_start_index[parent_idx];
-            int parent_dof = _skeleton->getJoint(parent_idx)->degreeOfFreedom();
+            int parent_dof = _skeleton->getJointById(parent_idx)->degreeOfFreedom();
             ik_result.X[parent_idx][i] = ik_result.X[0][i] * ik_result.X[parent_idx][0];
             // utils::println("{} to {}, X={}", parent_idx, i, ik_result.X[parent_idx][i]);
             ik_result.Jacobi[i].block(0, start_idx, 6, parent_dof) =
@@ -343,8 +346,8 @@ MultibodyMinimalCoordinates<T>::calcInertiaTerm(const std::vector<std::vector<Sp
     int DoF = _skeleton->degreeOfFreedom();
     Eigen::MatrixX<T> H(DoF, DoF);
     H.setZero();
-    auto &links = _skeleton->getLinks();
-    auto &joints = _skeleton->getJoints();
+    auto &links = _skeleton->links();
+    auto &joints = _skeleton->joints();
     int link_num = links.size();
     std::vector<SpatialMatrix<T>> Ic(link_num);
     for (int i = 1; i < link_num; ++i) {
@@ -360,7 +363,7 @@ MultibodyMinimalCoordinates<T>::calcInertiaTerm(const std::vector<std::vector<Sp
         const JointParam<T> &param = joint_param.at(i);
         Eigen::MatrixX<T> F = Ic[i] * param.S;
         int start_idx = joint_start_index[i];
-        int dof = _skeleton->getJoint(i)->degreeOfFreedom();
+        int dof = _skeleton->getJointById(i)->degreeOfFreedom();
         H.block(start_idx, start_idx, dof, dof) = param.S.transpose() * F;
         int j = i;
         parent_idx = _skeleton->parent_link[j];
@@ -368,7 +371,7 @@ MultibodyMinimalCoordinates<T>::calcInertiaTerm(const std::vector<std::vector<Sp
             F = spatialTransformStar<T>(transform[j][parent_idx]) * F;
             j = parent_idx;
             int j_start_idx = joint_start_index[j];
-            int j_dof = _skeleton->getJoint(j)->degreeOfFreedom();
+            int j_dof = _skeleton->getJointById(j)->degreeOfFreedom();
             H.block(start_idx, j_start_idx, dof, j_dof) = F.transpose() * joint_param.at(j).S;
             H.block(j_start_idx, start_idx, j_dof, dof) = H.block(start_idx, j_start_idx, dof, j_dof).transpose();
             parent_idx = _skeleton->parent_link[j];
@@ -391,76 +394,43 @@ FKResult<T> MultibodyMinimalCoordinates<T>::forwardKinematics(const Eigen::Vecto
     return fk_result;
 }
 
-std::tuple<Eigen::MatrixXd, Eigen::MatrixXd> MultiBody::linearize() {
-    auto skeleton = multibody_autodiff->skeleton();
-    int DoF = skeleton->degreeOfFreedom();
-    int config_len = skeleton->configLength();
-    AutoDiffVectord q(config_len);
-    AutoDiffVectord gv(DoF);
-    AutoDiffVectord u(DoF);
-    for (int i = 0; i < config_len; ++i) {
-        q(i).value() = configurationState()(i);
-        q(i).derivatives().resize(config_len + 2 * DoF);
-        q(i).derivatives().setZero();
-        q(i).derivatives()(i) = 1;
-    }
-    for (int i = 0; i < DoF; ++i) {
-        gv(i).value() = generalizedVelocity()(i);
-        gv(i).derivatives().resize(config_len + 2 * DoF);
-        gv(i).derivatives().setZero();
-        gv(i).derivatives()(i + config_len) = 1;
-
-        u(i).value() = generalizedForce()(i);
-        u(i).derivatives().resize(config_len + 2 * DoF);
-        u(i).derivatives().setZero();
-        u(i).derivatives()(i + config_len + DoF) = 1;
-    }
-    auto fk_result = multibody_autodiff->forwardKinematics(u, gv, q);
-    AutoDiffVectord gv_dot = std::move(fk_result.gv_dot);
-
-    // A for linearize, x_dot = Ax + Bu
-    Eigen::MatrixXd A;
-    // B for linearize
-    Eigen::MatrixXd B;
-    // x = [q, gv]
-    // x_dot = f(x, u) = [q_dot = G*gv, gv_dot]
-    // df / dx
-    // Eigen::MatrixXd A(config_len + DoF, config_len + DoF);
-    // df / du
-    // Eigen::MatrixXd B(config_len + DoF, DoF);
-    A.resize(config_len + DoF, config_len + DoF);
-    // df / du
-    B.resize(config_len + DoF, DoF);
-    // d{q_dot} / dq = 0
-    A.block(0, 0, config_len, config_len).setZero();
-    // d{q_dot} / d{gv} = G
-    /// TODO: support floating base
-    A.block(0, config_len, config_len, DoF).setIdentity();
-    // d{q_dot} / du = 0
-    B.block(0, 0, config_len, DoF).setZero();
-    for (int i = 0; i < DoF; ++i) {
-        // utils::println("autodiff q_dot_dot {}, {}", i, q_dot_dot(i).value());
-        A.block(i + config_len, 0, 1, config_len + DoF) =
-            gv_dot(i).derivatives().segment(0, config_len + DoF).transpose();
-        B.block(i + config_len, 0, 1, DoF) = gv_dot(i).derivatives().segment(config_len + DoF, DoF).transpose();
-        // q_dot_dot(i).derivatives();
-    }
-    // utils::println("A = {}", A);
-    // utils::println("B = {}", B);
-    return std::make_tuple(A, B);
-}
-
 MultiBody::MultiBody(kinematics::Skeleton *skeleton)
-    : MultibodyMinimalCoordinates<double>(skeleton), PhysicsMaterial(PhysicsMaterialType::MultiBody),
-      multibody_autodiff(std::make_unique<MultiBodyAutoDiff>(skeleton)) {}
+    : MultibodyMinimalCoordinates<double>(skeleton), PhysicsMaterial(PhysicsMaterialType::MultiBody) {}
 
 void MultiBody::reset() {
     // recursive reset frame to rest frame
-    auto base_link = _skeleton->getLink(0);
+    kinematics::Link *base_link = _skeleton->getLinkById(0);
     base_link->frame() = base_link->restFrame();
-    auto base_joint = _skeleton->getJoint(1);
-    recursiveResetFrame(base_joint.get());
+    kinematics::Joint *base_joint = _skeleton->getJointById(1);
+    recursiveResetFrame(base_joint);
     base_joint->updateSelfAndSubTreeFrame(utils::FrameUpdateRule::KeepWorldFrame);
+}
+
+double MultiBody::mass() const {
+    double m = 0;
+    for (auto &link : _skeleton->links()) {
+        m += link.second->mass();
+    }
+    return m;
+}
+
+Eigen::Matrix3d MultiBody::inertia() const {
+    Eigen::Matrix3d I(Eigen::Matrix3d::Zero());
+    Eigen::Vector3d com = centerOfMass();
+    for (auto &link : _skeleton->links()) {
+        double m = link.second->mass();
+        Eigen::Vector3d d = link.second->frame().worldOrigin().cast<double>() - com;
+        I += link.second->inertia() + m * (d.dot(d) * Eigen::Matrix3d::Identity() - d * d.transpose());
+    }
+    return I;
+}
+
+Eigen::Vector3d MultiBody::centerOfMass() const {
+    Eigen::Vector3d com(0, 0, 0);
+    for (auto &link : _skeleton->links()) {
+        com += link.second->mass() * link.second->frame().worldOrigin().cast<double>();
+    }
+    return com / mass();
 }
 
 void MultiBody::recursiveResetFrame(utils::Transform3f *obj) {
@@ -476,7 +446,7 @@ void MultiBody::updateConfiguration(const Eigen::VectorXd &gv, const Eigen::Vect
     // reset to rest frame
     reset();
     // update frame only
-    for (auto it = _skeleton->getJoints().begin(); it != _skeleton->getJoints().end(); ++it) {
+    for (auto it = _skeleton->joints().begin(); it != _skeleton->joints().end(); ++it) {
         int j_id = it->second->joint_id;
         int start_idx = joint_start_index[j_id];
         int config_idx = joint_config_start_index[j_id];
@@ -504,7 +474,7 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> MultiBody::integration(const Eigen::
                                                                    double delta_t) const {
     Eigen::VectorXd next_configuration = q;
     Eigen::VectorXd next_gv = gv;
-    for (auto it = _skeleton->getJoints().begin(); it != _skeleton->getJoints().end(); ++it) {
+    for (auto it = _skeleton->joints().begin(); it != _skeleton->joints().end(); ++it) {
         int j_id = it->second->joint_id;
         int start_idx = joint_start_index[j_id];
         int config_idx = joint_config_start_index[j_id];

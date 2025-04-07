@@ -30,15 +30,124 @@ template <> struct NumTraits<vernon::symbolic::Expression> : GenericNumTraits<ve
     static inline Real epsilon() { return 0; }
     static inline Real dummy_precision() { return 0; }
     static inline int digits10() { return 0; }
+    static inline Real highest() { return Real(std::numeric_limits<double>::max()); }
+    static inline Real lowest() { return Real(std::numeric_limits<double>::lowest()); }
     enum {
         IsComplex = 0,
         IsInteger = 0,
         IsSigned = 1,
-        RequireInitialization = 1,
+        RequireInitialization = 0,
         ReadCost = 1,
         AddCost = 3,
         MulCost = 3
     };
+};
+
+template <> struct ScalarBinaryOpTraits<vernon::symbolic::Expression, double> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <> struct ScalarBinaryOpTraits<double, vernon::symbolic::Expression> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <>
+struct ScalarBinaryOpTraits<vernon::symbolic::Expression, double,
+                            internal::scalar_conj_product_op<vernon::symbolic::Expression, double>> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <>
+struct ScalarBinaryOpTraits<double, vernon::symbolic::Expression,
+                            internal::scalar_conj_product_op<double, vernon::symbolic::Expression>> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <> struct ScalarBinaryOpTraits<vernon::symbolic::Symbol, double> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <> struct ScalarBinaryOpTraits<double, vernon::symbolic::Symbol> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <>
+struct ScalarBinaryOpTraits<vernon::symbolic::Symbol, double,
+                            internal::scalar_conj_product_op<vernon::symbolic::Symbol, double>> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <>
+struct ScalarBinaryOpTraits<double, vernon::symbolic::Symbol,
+                            internal::scalar_conj_product_op<double, vernon::symbolic::Symbol>> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <>
+struct ScalarBinaryOpTraits<vernon::symbolic::Symbol, double,
+                            internal::scalar_difference_op<vernon::symbolic::Symbol, double>> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <>
+struct ScalarBinaryOpTraits<double, vernon::symbolic::Symbol,
+                            internal::scalar_difference_op<double, vernon::symbolic::Symbol>> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <> struct ScalarBinaryOpTraits<vernon::symbolic::Symbol, vernon::symbolic::Expression> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <> struct ScalarBinaryOpTraits<vernon::symbolic::Expression, vernon::symbolic::Symbol> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <>
+struct ScalarBinaryOpTraits<vernon::symbolic::Symbol, vernon::symbolic::Expression,
+                            internal::scalar_conj_product_op<vernon::symbolic::Symbol, vernon::symbolic::Expression>> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <>
+struct ScalarBinaryOpTraits<vernon::symbolic::Expression, vernon::symbolic::Symbol,
+                            internal::scalar_conj_product_op<vernon::symbolic::Expression, vernon::symbolic::Symbol>> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <>
+struct ScalarBinaryOpTraits<vernon::symbolic::Symbol, vernon::symbolic::Expression,
+                            internal::scalar_difference_op<vernon::symbolic::Symbol, vernon::symbolic::Expression>> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <>
+struct ScalarBinaryOpTraits<vernon::symbolic::Expression, vernon::symbolic::Symbol,
+                            internal::scalar_difference_op<vernon::symbolic::Expression, vernon::symbolic::Symbol>> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
+};
+
+template <>
+struct ScalarBinaryOpTraits<vernon::symbolic::Expression, vernon::symbolic::Symbol,
+                            internal::assign_op<vernon::symbolic::Expression, vernon::symbolic::Symbol>> {
+    // 定义运算后的返回类型（根据你的需求选择）
+    typedef vernon::symbolic::Expression ReturnType;
 };
 
 } // namespace Eigen
@@ -49,17 +158,16 @@ Eigen::MatrixXs makeMatrixSymbol(const std::string &name, int row, int col);
 
 Eigen::VectorXs makeVectorSymbol(const std::string &name, int row);
 
-template <int Rows> Eigen::Vector<vernon::symbolic::Symbol, Rows> makeVectorSymbol(const std::string &name) {
-    Eigen::Vector<vernon::symbolic::Symbol, Rows> vector;
+template <int Rows> Eigen::Vector<Symbol, Rows> makeVectorSymbol(const std::string &name) {
+    Eigen::Vector<Symbol, Rows> vector;
     for (int i = 0; i < Rows; ++i) {
         vector(i) = Symbol(name + "_" + std::to_string(i));
     }
     return vector;
 }
 
-template <int Rows, int Cols>
-Eigen::Matrix<vernon::symbolic::Symbol, Rows, Cols> makeMatrixSymbol(const std::string &name) {
-    Eigen::Matrix<vernon::symbolic::Symbol, Rows, Cols> matrix;
+template <int Rows, int Cols> Eigen::Matrix<Symbol, Rows, Cols> makeMatrixSymbol(const std::string &name) {
+    Eigen::Matrix<Symbol, Rows, Cols> matrix;
     for (int i = 0; i < Rows; ++i) {
         for (int j = 0; j < Cols; ++j) {
             matrix(i, j) = Symbol(name + "_" + std::to_string(i) + "_" + std::to_string(j));
@@ -85,9 +193,8 @@ Eigen::MatrixXe diff(const Eigen::VectorXe &expr, const Eigen::VectorXs &s);
 Eigen::MatrixXe simplify(const Eigen::MatrixXe &expr);
 
 template <int Rows, int Cols>
-Eigen::Matrix<vernon::symbolic::Expression, Rows, Cols>
-simplify(const Eigen::Matrix<vernon::symbolic::Expression, Rows, Cols> &expr) {
-    Eigen::Matrix<vernon::symbolic::Expression, Rows, Cols> e;
+Eigen::Matrix<Expression, Rows, Cols> simplify(const Eigen::Matrix<Expression, Rows, Cols> &expr) {
+    Eigen::Matrix<Expression, Rows, Cols> e;
     for (int i = 0; i < Rows; ++i) {
         for (int j = 0; j < Cols; ++j) {
             e(i, j) = expr(i, j).simplify();
@@ -97,10 +204,10 @@ simplify(const Eigen::Matrix<vernon::symbolic::Expression, Rows, Cols> &expr) {
 }
 
 template <int Rows, int Cols>
-std::ostream &operator<<(std::ostream &o, const Eigen::Matrix<vernon::symbolic::Expression, Rows, Cols> &expr) {
-    for (int i = 0; i < Rows; ++i) {
+std::ostream &operator<<(std::ostream &o, const Eigen::Matrix<Expression, Rows, Cols> &expr) {
+    for (int i = 0; i < expr.rows(); ++i) {
         o << "[ ";
-        for (int j = 0; j < Cols; ++j) {
+        for (int j = 0; j < expr.cols(); ++j) {
             o << expr(i, j) << " ";
         }
         o << "]\n";
@@ -108,7 +215,16 @@ std::ostream &operator<<(std::ostream &o, const Eigen::Matrix<vernon::symbolic::
     return o;
 }
 
-std::ostream &operator<<(std::ostream &o, const Eigen::MatrixXe &expr);
+template <int Rows, int Cols> std::ostream &operator<<(std::ostream &o, const Eigen::Matrix<Symbol, Rows, Cols> &syms) {
+    for (int i = 0; i < syms.rows(); ++i) {
+        o << "[ ";
+        for (int j = 0; j < syms.cols(); ++j) {
+            o << syms(i, j) << " ";
+        }
+        o << "]\n";
+    }
+    return o;
+}
 
 } // namespace symbolic
 } // namespace vernon

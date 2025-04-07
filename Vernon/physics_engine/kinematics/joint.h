@@ -143,14 +143,6 @@ public:
     SphericalJoint(const std::string &name) : Joint(name, JointType::SphericalJoint, 3, 4) {}
 };
 
-class Actuator {
-public:
-    Actuator(std::string name) {}
-
-protected:
-    std::string _name;
-};
-
 } // namespace kinematics
 } // namespace physics
 } // namespace vernon

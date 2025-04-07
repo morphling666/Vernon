@@ -167,6 +167,10 @@ public:
      */
     // void RemoveTinyCoefficient(double tol);
 
+    Eigen::MatrixXd evalGradient(const Eigen::Ref<const Eigen::VectorXd> &x) const override;
+
+    Option<std::vector<Eigen::MatrixXd>> evalHessian(const Eigen::Ref<const Eigen::VectorXd> &x) const override;
+
     using Constraint::set_bounds;
     using Constraint::UpdateLowerBound;
     using Constraint::UpdateUpperBound;
@@ -178,7 +182,8 @@ protected:
 
     // void evalImpl(const Eigen::Ref<const VectorX<Symbol>>& x,
     //            VectorX<Expression>* y) const override;
-
+    void buildGradientNonZeroPattern() override;
+    void buildHessianNonZeroPattern() override;
     // std::ostream& DoDisplay(std::ostream&,
     //                        const VectorX<Symbol>&) const override;
 
