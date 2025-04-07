@@ -2,8 +2,8 @@
 #define VERNON_MESH_TOPO_H
 
 #include "geometry/common.h"
-#include "utils/common.hpp"
 #include "utils/graph.h"
+#include "utils/result.hpp"
 
 namespace vernon {
 namespace geometry {

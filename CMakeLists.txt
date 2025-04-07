@@ -53,12 +53,14 @@ include(cmake/IncludeEigen.cmake)
 include(cmake/IncludeGLFW.cmake)
 include(cmake/IncludeGTest.cmake)
 include(cmake/IncludeTinyxml2.cmake)
+include(cmake/IncludeOsqp.cmake)
 include(cmake/VcpkgEnv.cmake)
 
 include_eigen()
 include_glfw()
 include_gtest()
 include_tinyxml2()
+include_osqp()
 
 # Find the prebuilt packages
 find_package(OpenCV REQUIRED)
@@ -88,7 +90,7 @@ if (WIN32)
     find_package(GLEW REQUIRED)
 
 elseif(APPLE)
-
+    # find libs for macos
     find_library(OpenGLLIB OpenGL)
     find_library(CocoaLIB Cocoa)
     find_library(IOKitLIB IOKit)
@@ -103,6 +105,7 @@ add_subdirectory(Vernon/arch)
 add_subdirectory(Vernon/math)
 add_subdirectory(Vernon/wrapper)
 add_subdirectory(Vernon/external)
+add_subdirectory(Vernon/editor)
 
 file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
     Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
@@ -112,8 +115,8 @@ if (WIN32)
     # generate_export_header(VCore)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
-    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
+    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 osqp ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
     )
 
     message("${OPENGL_LIBRARIES}")
@@ -125,8 +128,9 @@ if (WIN32)
     #   VS_PLATFORM_TOOLSET_HOST_ARCHITECTURE x64
     # )
 elseif(APPLE)
-    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 ${OpenCV_LIBS}
+    # link_directories(${IPOPT_LIBRARIES})
+    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 osqp ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
 
@@ -168,7 +172,8 @@ add_subdirectory(Vernon/robotics/tests)
 add_subdirectory(Vernon/arch/tests)
 add_subdirectory(Vernon/scene/tests)
 add_subdirectory(Vernon/math/tests)
+add_subdirectory(Vernon/editor/tests)
 
 # create tests target for Makefile
-add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests RenderUnitTests
+add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests RenderUnitTests EditorModuleUnitTests
     LoggerUnitTests ArchUnitTests GeometryUnitTests PhysicsUnitTests RoboticsUnitTests SceneUnitTests MathUnitTests)

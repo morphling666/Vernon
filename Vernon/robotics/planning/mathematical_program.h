@@ -226,7 +226,7 @@ public:
         for (int i = 0; i < num_new_vars; ++i) {
             decision_variables_.emplace_back(names[i], type);
             const int new_var_index = decision_variables_.size() - 1;
-            decision_variable_index_.insert(std::make_pair(decision_variables_[new_var_index].get_id(), new_var_index));
+            decision_variable_index_.insert(std::make_pair(decision_variables_[new_var_index].getId(), new_var_index));
             decision_variable_matrix(row_index, col_index) = decision_variables_[new_var_index];
             // If the matrix is not symmetric, then store the variable in column
             // major.
@@ -795,10 +795,14 @@ public:
      */
     template <typename C> [[nodiscard]] bool checkBinding(const Binding<C> &binding) const;
 
+    /// \brief check if math program has hessian information
+    /// TODO: current implement will only use guass newton, funtuer can optional enable full newton
+    bool supportHessian() const { return support_guass_newton_; }
+
+private:
     // Use std::vector here instead of Eigen::VectorX because std::vector performs
     // much better when pushing new variables into the container.
     std::vector<DecisionVariable> decision_variables_;
-    // Eigen::VectorXd decision_variables_;
     // maps the ID of a symbolic variable to the index of the variable stored
     // in the optimization program.
     std::unordered_map<vernon::symbolic::Symbol::Id, int> decision_variable_index_{};
@@ -819,6 +823,10 @@ public:
 
     // The actual per-solver customization options.
     SolverOptions solver_options_;
+
+    // hint of weather solvers can take hessian infomation or not
+    bool support_full_newton_{true};
+    bool support_guass_newton_{true};
 };
 
 } // namespace vernon

@@ -50,8 +50,8 @@ private:
     bool start{false};
     std::unique_ptr<physics::PhysicsSimulator> sim;
     std::unordered_map<std::string, robotics::Robot *> _robots;
-    std::unordered_map<std::string, std::shared_ptr<robotics::LinearQuadraticRegulator<physics::MultiBody>>>
-        _controller;
+    // std::unordered_map<std::string, std::shared_ptr<robotics::LinearQuadraticRegulator<physics::MultiBody>>>
+    //     _controller;
     Scene *_scene{nullptr};
 };
 

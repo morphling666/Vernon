@@ -57,8 +57,7 @@ TEST_F(GeneralConstraintTest, FiveStep) {
     URDFLoader loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
     std::shared_ptr<Robot> robot = std::make_shared<Robot>();
     loader >> *robot;
-    auto multibody = static_cast<physics::MultiBody *>(robot->physicsMaterial());
-    int dof = multibody->degreeOfFreedom();
+    int dof = robot->degreeOfFreedom();
 
     // set start state
     Eigen::VectorXd startState(2 * dof);
@@ -74,7 +73,7 @@ TEST_F(GeneralConstraintTest, FiveStep) {
     float time_step = 20.0 / 1000;
 
     // try first 5 steps
-    auto mpc = std::make_unique<MPController>(dof, N, time_step, multibody->getMultibodyAutodiff());
+    auto mpc = std::make_unique<MPController>(dof, N, time_step, robot->getModel());
     mpc->initConstraints(startState, targetState);
     EXPECT_NO_THROW(mpc->solve());
     auto result = mpc->getResult();
@@ -95,8 +94,7 @@ TEST_F(GeneralConstraintTest, TrajTest) {
     URDFLoader loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
     std::shared_ptr<Robot> robot = std::make_shared<Robot>();
     loader >> *robot;
-    auto multibody = static_cast<physics::MultiBody *>(robot->physicsMaterial());
-    int dof = multibody->degreeOfFreedom();
+    int dof = robot->degreeOfFreedom();
 
     // set start state
     Eigen::VectorXd startState(2 * dof);
@@ -112,7 +110,7 @@ TEST_F(GeneralConstraintTest, TrajTest) {
     double end_time = 0.4;
     float time_step = (end_time - start_time) / (N - 1);
 
-    auto mpc = std::make_unique<MPController>(dof, N, time_step, multibody->getMultibodyAutodiff());
+    auto mpc = std::make_unique<MPController>(dof, N, time_step, robot->getModel());
     mpc->initConstraints(startState, targetState);
     mpc->solve();
     const auto result = mpc->getResult();

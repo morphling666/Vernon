@@ -40,17 +40,15 @@ void SolverBase::solve(const MathematicalProgram &prog, const std::optional<Eige
     *result = {};
     if (!available()) {
         const std::string name = ShortName(*this);
-        throw std::invalid_argument(name + " cannot Solve because " + name + "::available() is false, i.e., " + name +
-                                    " has not been compiled as part of this binary. " + "Refer to the " + name +
-                                    " class overview documentation for how to compile it.");
+        VERNON_PANIC("{} cannot Solve because {}::available() is false.", name, name);
+        return;
     }
     result->set_solver_id(solver_id());
     result->set_decision_variable_index(prog.decision_variable_index());
     const Eigen::VectorXd &x_init = initial_guess ? *initial_guess : prog.initial_guess();
-    if (x_init.rows() != prog.num_vars()) {
-        throw std::invalid_argument("Solve expects initial guess of size " + std::to_string(prog.num_vars()) +
-                                    ", got " + std::to_string(x_init.rows()) + ".");
-    }
+
+    VERNON_EXPECT(x_init.rows() == prog.num_vars(), "Solve expects initial guess of size {}, got {}.", prog.num_vars(),
+                  x_init.rows());
     if (!solver_options) {
         solveImpl(prog, x_init, &prog.solver_options(), result);
     } else {
@@ -72,7 +70,7 @@ bool SolverBase::available() const { return default_available_(); }
 
 void SolverBase::solveImpl(const MathematicalProgram &, const Eigen::VectorXd &, const SolverOptions *,
                            MathematicalProgramResult *) const {
-    throw std::logic_error(ShortName(*this) + " failed to override any DoSolve method");
+    VERNON_PANIC("{} failed to override any solveImpl method", ShortName(*this));
 }
 
 } // namespace vernon

@@ -1,7 +1,7 @@
 #ifndef LOGGER_H
 #define LOGGER_H
 
-#include "utils/common.hpp"
+#include "utils/format.hpp"
 
 #include <fstream>
 #include <iostream>
@@ -111,11 +111,11 @@ private:
 
 #define VLogging vernon::Logging::instance()
 
-#define VDebug(message, ...) debug(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
-#define VInfo(message, ...) info(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
-#define VWarning(message, ...) warning(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
-#define VError(message, ...) error(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
-#define VFatal(message, ...) fatal(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#define VDebug(message, ...) debug(message, __FILE__, __func__, __LINE__, ##__VA_ARGS__)
+#define VInfo(message, ...) info(message, __FILE__, __func__, __LINE__, ##__VA_ARGS__)
+#define VWarning(message, ...) warning(message, __FILE__, __func__, __LINE__, ##__VA_ARGS__)
+#define VError(message, ...) error(message, __FILE__, __func__, __LINE__, ##__VA_ARGS__)
+#define VFatal(message, ...) fatal(message, __FILE__, __func__, __LINE__, ##__VA_ARGS__)
 
 } // namespace vernon
 

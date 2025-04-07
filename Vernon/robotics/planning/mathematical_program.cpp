@@ -3,7 +3,6 @@
 //
 #include "mathematical_program.h"
 #include "math/solvers/create_constraint.h"
-#include "utils/common.hpp"
 
 #include <cstddef>
 #include <limits>
@@ -38,7 +37,7 @@ template <typename T> VectorX<T> Flatten(const Eigen::Ref<const MatrixX<T>> &mat
 }
 
 int MathematicalProgram::findDecisionVariableIndex(const DecisionVariable &var) const {
-    auto it = decision_variable_index_.find(var.get_id());
+    auto it = decision_variable_index_.find(var.getId());
     if (it == decision_variable_index_.end()) {
         VERNON_PANIC("{} is not a decision variable in the mathematical program, "
                      "when calling FindDecisionVariableIndex.\n",
@@ -50,7 +49,7 @@ int MathematicalProgram::findDecisionVariableIndex(const DecisionVariable &var) 
 void MathematicalProgram::checkIsDecisionVariable(const VectorXDecisionVariable &vars) const {
     for (int i = 0; i < vars.rows(); ++i) {
         for (int j = 0; j < vars.cols(); ++j) {
-            if (decision_variable_index_.find(vars(i, j).get_id()) == decision_variable_index_.end()) {
+            if (decision_variable_index_.find(vars(i, j).getId()) == decision_variable_index_.end()) {
                 VERNON_PANIC("{} is not a decision variable of the mathematical program.", vars(i, j));
             }
         }
@@ -72,6 +71,10 @@ Binding<Constraint> MathematicalProgram::addConstraint(const Binding<Constraint>
     // constraint. Determine correct container. As last resort, add to generic
     // constraints.
     Constraint *constraint = binding.evaluator().get();
+    if (!constraint->supportHessian()) {
+        support_full_newton_ = false;
+        support_guass_newton_ = false;
+    }
     // Check constraints types in reverse order, such that classes that inherit
     // from other classes will not be prematurely added to less specific (or
     // incorrect) container.
@@ -175,16 +178,22 @@ MathematicalProgram::addLinearEqualityConstraint(const Eigen::Ref<const Eigen::M
 }
 
 Binding<Cost> MathematicalProgram::addCost(const Binding<Cost> &binding) {
-    // See addConstraint(const Binding<Constraint>&) for explanation
+    /// TODO: add more cost type here
     Cost *cost = binding.evaluator().get();
     if (dynamic_cast<QuadraticCost *>(cost)) {
         return addCost(bindingDynamicCast<QuadraticCost>(binding));
     } else if (dynamic_cast<LinearCost *>(cost)) {
         return addCost(bindingDynamicCast<LinearCost>(binding));
-        //} else if (dynamic_cast<L2NormCost*>(cost)) {
-        //    return AddCost(BindingDynamicCast<L2NormCost>(binding));
+    } else if (dynamic_cast<L1NormCost *>(cost)) {
+        return addCost(bindingDynamicCast<L1NormCost>(binding));
+    } else if (dynamic_cast<L2NormCost *>(cost)) {
+        return addCost(bindingDynamicCast<L2NormCost>(binding));
     } else {
         assert(checkBinding(binding));
+        if (!cost->supportHessian()) {
+            support_full_newton_ = false;
+            support_guass_newton_ = false;
+        }
         required_capabilities_.insert(ProgramAttribute::GenericCost);
         generic_costs_.push_back(binding);
         return generic_costs_.back();

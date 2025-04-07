@@ -132,6 +132,127 @@ AutoDiffMatrixType<Derived, nq> initializeAutoDiff(const Eigen::MatrixBase<Deriv
     return auto_diff_matrix;
 }
 
+// helper function: convert std::array to std::tuple
+template <typename T, size_t... I>
+auto array_to_tuple_impl(const std::array<T, sizeof...(I)> &arr, std::index_sequence<I...>) {
+    return std::make_tuple(arr[I]...);
+}
+
+template <size_t N, typename T> auto array_to_tuple(const std::array<T, N> &arr) {
+    return array_to_tuple_impl(arr, std::make_index_sequence<N>{});
+}
+
+/// \brief helper class to calculate jacobian
+class ForwardDiff {
+public:
+    /// \brief at least has one input
+    template <typename Func, typename... Args>
+    static std::array<Eigen::MatrixXd, sizeof...(Args)> jacobian(Func &&f, const Args &...inputs) {
+        constexpr int inputs_num = sizeof...(Args);
+        std::array<Eigen::MatrixXd, inputs_num> jacobians;
+        if constexpr (!inputs_num) {
+            return jacobians;
+        }
+        int total_var_num = 0;
+        int index = 0;
+        std::array<int, inputs_num> offsets;
+        std::array<int, inputs_num> input_size;
+        auto fetch_info = [&total_var_num, &offsets, &input_size, &index](const Eigen::VectorXd &input) {
+            offsets[index] = total_var_num;
+            input_size[index] = input.size();
+            total_var_num += input.size();
+            ++index;
+        };
+        (fetch_info(inputs), ...);
+        index = 0;
+        std::array<AutoDiffVecXd, inputs_num> autodiff_inputs;
+        auto autodiff_init = [&total_var_num, &autodiff_inputs, &offsets, &index](const Eigen::VectorXd &input) {
+            autodiff_inputs[index].resize(input.size());
+            for (int i = 0; i < input.size(); ++i) {
+                autodiff_inputs[index](i).value() = input(i);
+                autodiff_inputs[index](i).derivatives() = Eigen::VectorXd::Zero(total_var_num);
+                autodiff_inputs[index](i).derivatives()(i + offsets[index]) = 1;
+            }
+            ++index;
+        };
+        (autodiff_init(inputs), ...);
+        AutoDiffVecXd result = std::apply(f, array_to_tuple(autodiff_inputs));
+        for (int i = 0; i < inputs_num; ++i) {
+            int size = input_size[i];
+            jacobians[i].resize(result.size(), size);
+            for (int j = 0; j < result.size(); ++j) {
+                jacobians[i].row(j) = result(j).derivatives().segment(offsets[i], size).transpose();
+            }
+        }
+        return jacobians;
+    }
+};
+
 } // namespace vernon
+
+namespace std {
+
+// 重载 sin 函数
+inline vernon::AutoDiffXd sin(const vernon::AutoDiffXd &x) {
+    vernon::AutoDiffXd result;
+    result.value() = std::sin(x.value());
+    result.derivatives() = std::cos(x.value()) * x.derivatives();
+    return result;
+}
+
+// 重载 cos 函数
+inline vernon::AutoDiffXd cos(const vernon::AutoDiffXd &x) {
+    vernon::AutoDiffXd result;
+    result.value() = std::cos(x.value());
+    result.derivatives() = -std::sin(x.value()) * x.derivatives();
+    return result;
+}
+
+// 重载 pow 函数（指数为普通数值）
+template <typename Exponent> inline vernon::AutoDiffXd pow(const vernon::AutoDiffXd &x, Exponent exponent) {
+    vernon::AutoDiffXd result;
+    result.value() = std::pow(x.value(), exponent);
+    result.derivatives() = exponent * std::pow(x.value(), exponent - 1) * x.derivatives();
+    return result;
+}
+
+// 重载 pow 函数（指数为 AutoDiffScalar）
+inline vernon::AutoDiffXd pow(const vernon::AutoDiffXd &x, const vernon::AutoDiffXd &exponent) {
+    vernon::AutoDiffXd result;
+    result.value() = std::pow(x.value(), exponent.value());
+    result.derivatives() = result.value() * (exponent.derivatives() * std::log(x.value()) +
+                                             exponent.value() * x.derivatives() / x.value());
+    return result;
+}
+
+// 重载 pow 函数（指数为 AutoDiffScalar）
+inline vernon::AutoDiffXd exp(const vernon::AutoDiffXd &x) {
+    vernon::AutoDiffXd result;
+    result.value() = std::exp(x.value());
+    result.derivatives() = x.derivatives() * result.value();
+    return result;
+}
+
+// 重载 min 函数（指数为 AutoDiffScalar）
+inline vernon::AutoDiffXd min(const vernon::AutoDiffXd &a, const vernon::AutoDiffXd &b) {
+    if (a.value() < b.value()) {
+        return a;
+    } else if (b.value() < a.value()) {
+        return b;
+    }
+    return b;
+}
+
+// 重载 max 函数（指数为 AutoDiffScalar）
+inline vernon::AutoDiffXd max(const vernon::AutoDiffXd &a, const vernon::AutoDiffXd &b) {
+    if (a.value() > b.value()) {
+        return a;
+    } else if (b.value() > a.value()) {
+        return b;
+    }
+    return b;
+}
+
+} // namespace std
 
 #endif // VERNON_AUTODIFF_H

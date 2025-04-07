@@ -1,6 +1,14 @@
 pybind11
 sympy
+# numpy==1.26.4
 numpy
 pandas
 pyyaml
 clang
+# TODO: enable DL&RL deps
+# torch
+# torchvision
+# torchaudio
+# ray[rllib]
+# gymnasium[mujoco]
+# mujoco

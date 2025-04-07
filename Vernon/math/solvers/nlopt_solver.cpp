@@ -85,7 +85,8 @@ nlopt::algorithm ParseNloptAlgorithm(const std::string &algorithm_string) {
     }
 
     // Construct and throw the error message
-    throw std::logic_error("Unknown NLopt algorithm " + algorithm_string + "; valid choices are: " + known_list);
+    VERNON_PANIC("Unknown NLopt algorithm {}; valid choices are: {}", algorithm_string, known_list);
+    return nlopt::algorithm::NUM_ALGORITHMS;
 }
 
 Eigen::VectorXd MakeEigenVector(const std::vector<double> &x) {
@@ -461,6 +462,7 @@ void NloptSolver::solveImpl(const MathematicalProgram &prog, const Eigen::Vector
     const double kUnboundedTol = -1E30;
     try {
         const nlopt::result nlopt_result = opt.optimize(x, minf);
+        std::cout << "nlopt_result=" << nlopt_result << std::endl;
         // solver_details.status = nlopt_result;
         if (nlopt_result == nlopt::SUCCESS || nlopt_result == nlopt::STOPVAL_REACHED ||
             nlopt_result == nlopt::XTOL_REACHED || nlopt_result == nlopt::FTOL_REACHED ||

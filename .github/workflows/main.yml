@@ -56,8 +56,8 @@ jobs:
 
       - name: Set up environment
         run: |
-          brew update
-          # brew install cmake opencv nlohmann-json # Install necessary packages using Homebrew
+          # brew update
+          # brew upgrade
           # Set up the PATH
           # export PATH="/opt/homebrew/opt/node@20/bin:$PATH"
           # export LDFLAGS="-L/opt/homebrew/opt/node@20/lib"
@@ -66,6 +66,9 @@ jobs:
           # Check paths
           # echo $PATH
           # xcode-select --install || true  # Ensure Xcode command line tools are installed
+          # sudo xcodebuild -license accept
+          # brew install meson pkg-config
+          # pip install meson-python wheel
 
       - name: Create build directory
         run: |
@@ -83,7 +86,7 @@ jobs:
         run: |
           cd build
           make tests  # Build tests target
-          ctest -E "SurfaceMeshTest|MeshManagerTest|LQRTest|ObjectLoaderTest|GeneralConstraintTest" # exclude graphics test on server
+          ctest -E "SurfaceMeshTest|MeshManagerTest|ObjectLoaderTest|AddNoise|GeneralConstraintTest|EditorModuleTest" # exclude graphics test on server
 
   # windows build will cost a lot of time, disable in current stage
   # build-windows:
