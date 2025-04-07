@@ -43,7 +43,7 @@ else()
     )
     execute_process(
         COMMAND "${VENV_DIR}/bin/python" -m pip install --upgrade pip
-        COMMAND "${VENV_DIR}/bin/python" -m pip install -r "${CMAKE_SOURCE_DIR}/requirements.txt"
+        COMMAND "${VENV_DIR}/bin/python" -m pip install --only-binary=:all: -r "${CMAKE_SOURCE_DIR}/requirements.txt"
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     )
 endif()

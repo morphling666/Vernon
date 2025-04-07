@@ -65,10 +65,10 @@ jobs:
 
           # Check paths
           # echo $PATH
-          xcode-select --install || true  # Ensure Xcode command line tools are installed
-          sudo xcodebuild -license accept
-          brew install meson pkg-config
-          pip install meson-python wheel
+          # xcode-select --install || true  # Ensure Xcode command line tools are installed
+          # sudo xcodebuild -license accept
+          # brew install meson pkg-config
+          # pip install meson-python wheel
 
       - name: Create build directory
         run: |
