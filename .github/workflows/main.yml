@@ -56,8 +56,8 @@ jobs:
 
       - name: Set up environment
         run: |
-          brew update
-          brew upgrade
+          # brew update
+          # brew upgrade
           # Set up the PATH
           # export PATH="/opt/homebrew/opt/node@20/bin:$PATH"
           # export LDFLAGS="-L/opt/homebrew/opt/node@20/lib"
@@ -66,7 +66,7 @@ jobs:
           # Check paths
           # echo $PATH
           xcode-select --install || true  # Ensure Xcode command line tools are installed
-          xcodebuild -license accept
+          sudo xcodebuild -license accept
           brew install meson pkg-config
           pip install meson-python wheel
 
