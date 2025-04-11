@@ -1,0 +1,97 @@
+#ifndef LITTLE_DOG_H
+#define LITTLE_DOG_H
+#include "controller.h"
+#include "foot_swing_traj.h"
+#include "gait.h"
+#include "robotics/robot.h"
+#include <bitset>
+using namespace vernon;
+
+inline constexpr int foot_num = 4;
+class LittleDog;
+
+struct EstimatedState {
+    Eigen::VectorXd configuration;
+    Eigen::VectorXd generalized_velocity;
+    Eigen::Matrix3d rBody;
+    Eigen::Vector3d vWorld;
+    Eigen::Vector3d position;
+    // roll,pitch,yaw
+    Eigen::Vector3d rpy;
+};
+
+enum class GaitKind { Standing, Walking, GaitNum };
+
+class Locomotion {
+public:
+    Locomotion(double dt, int iterations_per_mpc);
+    void step(const EstimatedState &seResult);
+
+private:
+    void setupParam(const EstimatedState &state);
+    void solveConvexMpc(const EstimatedState &state);
+    void setupMpc(int horizon, double dt);
+    double dt_;
+    double mpc_time_;
+    int iterations_per_mpc_;
+    int horizon_length_;
+    bool first_run_{true};
+    bool omni_mode_{false};
+    std::array<OffsetDurationGait, static_cast<int>(GaitKind::GaitNum)> gaits_;
+    GaitKind current_gait_{GaitKind::Standing};
+    // [pos, rpy]
+    Eigen::Vector<double, 6> stand_traj_{Eigen::Vector<double, 6>::Zero()};
+    // [x, y, yaw]
+    Eigen::Vector3d world_position_desired_{Eigen::Vector3d::Zero()};
+
+    double yaw_turn_rate_{0};
+    Eigen::Vector3d rpy_des_{Eigen::Vector3d::Zero()};
+    Eigen::Vector2d vel_xy_des_{Eigen::Vector2d::Zero()};
+
+    Eigen::Vector3d rpy_comp_{Eigen::Vector3d::Zero()};
+    Eigen::Vector3d rpy_int_{Eigen::Vector3d::Zero()};
+
+    Eigen::Vector3d body_desire_pos_;
+    Eigen::Vector3d body_desire_vel_;
+    Eigen::Vector3d body_desire_acc_;
+    Eigen::MatrixXd trajectory_;
+    int iteration_counter_{0};
+
+    std::array<Eigen::Vector3d, foot_num> pFoot_des;
+    std::array<Eigen::Vector3d, foot_num> vFoot_des;
+    std::array<Eigen::Vector3d, foot_num> aFoot_des;
+
+    std::array<Eigen::Vector3d, foot_num> pFoot;
+
+    std::array<Eigen::Vector3d, foot_num> f_ff;
+    // swing time per foot
+    Eigen::Vector4d swingTimes;
+
+    LittleDog *quadruped_{nullptr};
+    double body_height_;
+    std::bitset<foot_num> first_swing_;
+    std::array<FootSwingTrajectory<double>, foot_num> foot_swing_trajectories_;
+    // disable with whole body control
+    bool use_wbc_{false};
+};
+
+enum class FootId { FrontLeft, FrontRight, BackLeft, BackRight };
+
+/// \brief little dog, foot id 0~3 will be FL,FR, BL, BR
+class LittleDog : public robotics::Robot {
+public:
+    LittleDog();
+    /// \brief hip location
+    Eigen::Vector3d getHipLocation(FootId foot_id) const;
+    Eigen::Vector3d getContact(FootId foot_id) const;
+    Eigen::Vector3d bodyHeight() const;
+
+    LegController &legController() { return controller_; }
+
+private:
+    EstimatedState estimateCurrentState();
+    Locomotion locomotion_;
+    LegController controller_;
+};
+
+#endif
