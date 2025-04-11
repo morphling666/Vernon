@@ -719,10 +719,10 @@ void PhysicsSimulator::bindScene(Scene *scene) {
 void PhysicsSimulator::addObject(Object *obj) {
     // have physics material and not in any obj_group
     if (obj->physicsMaterial()) {
-        if (collision_system.addObject(obj)) {
+        if (collision_system_.addObject(obj)) {
             std::unordered_set<Object *> sub_objs;
             sub_objs.insert(obj);
-            phyx_object_map[obj] = PhysicsObject{obj->physicsMaterial(), std::move(sub_objs), obj->freeze()};
+            phyx_object_map_[obj] = PhysicsObject{obj->physicsMaterial(), std::move(sub_objs), obj->freeze()};
         }
     }
 }
@@ -730,15 +730,15 @@ void PhysicsSimulator::addObject(Object *obj) {
 void PhysicsSimulator::addObjectGroup(ObjectGroup *obj_group) {
     // have physics material and don't repeat add
     if (obj_group->physicsMaterial()) {
-        if (collision_system.addObjectGroup(obj_group)) {
-            phyx_object_map[obj_group].freeze = obj_group->freeze();
+        if (collision_system_.addObjectGroup(obj_group)) {
+            phyx_object_map_[obj_group].freeze = obj_group->freeze();
             std::unordered_set<Object *> sub_objs;
             for (auto &obj : obj_group->objects()) {
                 if (obj->physicsMaterial()) {
                     sub_objs.insert(obj.get());
                 }
             }
-            phyx_object_map[obj_group] =
+            phyx_object_map_[obj_group] =
                 PhysicsObject{obj_group->physicsMaterial(), std::move(sub_objs), obj_group->freeze()};
         }
     }
@@ -754,17 +754,19 @@ void PhysicsSimulator::unbindScene(Scene *scene) {
     // });
 }
 
-void PhysicsSimulator::collisionDetection() {
-    clusters.clear();
+std::vector<ObjectCollision> PhysicsSimulator::collisionDetection() { return collision_system_.collisionDetection(); }
+
+void PhysicsSimulator::clustersGenerate(const std::vector<ObjectCollision> &collisions) {
+    clusters_.clear();
     std::unordered_set<geometry::Primitive *> already_in_clusters;
-    for (auto &collision : collision_system.collisionDetection()) {
+    for (auto &collision : collisions) {
         // have collision
         if (collision.results.size()) {
             bool find_cluster = false;
-            for (auto &cluster : clusters) {
+            for (auto &cluster : clusters_) {
                 if (cluster.exist(collision.obj_a) || cluster.exist(collision.obj_b)) {
-                    cluster.addObject(collision.obj_a, phyx_object_map[collision.obj_a]);
-                    cluster.addObject(collision.obj_b, phyx_object_map[collision.obj_b]);
+                    cluster.addObject(collision.obj_a, phyx_object_map_[collision.obj_a]);
+                    cluster.addObject(collision.obj_b, phyx_object_map_[collision.obj_b]);
                     cluster.addCollision(collision);
                     already_in_clusters.insert(collision.obj_a);
                     already_in_clusters.insert(collision.obj_b);
@@ -774,9 +776,9 @@ void PhysicsSimulator::collisionDetection() {
             }
             if (!find_cluster) {
                 // create new cluster
-                auto &cluster = clusters.emplace_back();
-                cluster.addObject(collision.obj_a, phyx_object_map[collision.obj_a]);
-                cluster.addObject(collision.obj_b, phyx_object_map[collision.obj_b]);
+                auto &cluster = clusters_.emplace_back();
+                cluster.addObject(collision.obj_a, phyx_object_map_[collision.obj_a]);
+                cluster.addObject(collision.obj_b, phyx_object_map_[collision.obj_b]);
                 cluster.addCollision(collision);
                 already_in_clusters.insert(collision.obj_a);
                 already_in_clusters.insert(collision.obj_b);
@@ -784,24 +786,24 @@ void PhysicsSimulator::collisionDetection() {
         }
     }
     // add remain object to clusters
-    for (auto &obj : phyx_object_map) {
+    for (auto &obj : phyx_object_map_) {
         if (!already_in_clusters.count(obj.first)) {
-            auto &cluster = clusters.emplace_back();
+            auto &cluster = clusters_.emplace_back();
             cluster.addObject(obj.first, obj.second);
         }
     }
 }
 
-void PhysicsSimulator::update() {
+void PhysicsSimulator::update(const std::vector<ObjectCollision> &collisions) {
     auto t1 = std::chrono::high_resolution_clock::now();
-    collisionDetection();
+    clustersGenerate(collisions);
     // parallel here
     // Parallel::parallelFor(0, clusters.size(), [this](size_t i) {
     //     clusters[i].step(_time_step / 1000.0);
     // });
-    utils::println("cluster num={}", clusters.size());
-    for (auto &cluster : clusters) {
-        cluster.step(_time_step / 1000ms);
+    utils::println("cluster num={}", clusters_.size());
+    for (auto &cluster : clusters_) {
+        cluster.step(time_step_ / 1000ms);
     }
     auto t2 = std::chrono::high_resolution_clock::now();
     utils::println("step time={}", (t2 - t1).count());
