@@ -31,6 +31,16 @@ OSQPSolverInternal::Result OSQPSolverInternal::solve() {
         C = constraint_->C;
         lb = constraint_->lb;
         ub = constraint_->lb;
+        for (int i = 0; i < lb.size(); ++i) {
+            if (lb(i) == -std::numeric_limits<double>::infinity()) {
+                lb(i) = -OSQP_INFTY;
+            }
+        }
+        for (int i = 0; i < ub.size(); ++i) {
+            if (ub(i) == -std::numeric_limits<double>::infinity()) {
+                ub(i) = -OSQP_INFTY;
+            }
+        }
     }
 
     Eigen::SparseMatrix<double> A_sparse = constraint_->C.sparseView();
