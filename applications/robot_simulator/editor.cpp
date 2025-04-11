@@ -164,7 +164,9 @@ void SimulationSystem::simulatorStop() { start = false; }
 
 void SimulationSystem::fixedUpdate() {
     if (sim && start) {
-        sim->update();
+        auto collisions = sim->collisionDetection();
+        // add robot controller here
+        sim->update(collisions);
     }
 }
 
