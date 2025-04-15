@@ -1,9 +1,9 @@
 #pragma once
-#ifndef ROBOT_H
-#define ROBOT_H
+#ifndef VERNON_ROBOT_H
+#define VERNON_ROBOT_H
 
-// #include "arch/ecs/system.h"
 #include "physics_engine/multibody.h"
+#include "scene/collision_system.h"
 
 namespace vernon {
 namespace robotics {
@@ -34,6 +34,8 @@ public:
 
     [[nodiscard]] const physics::kinematics::Joint *getJoint(const std::string &name) const;
     [[nodiscard]] const physics::kinematics::Link *getLink(const std::string &name) const;
+
+    virtual void update(const std::vector<ObjectCollision> &collisions) {}
 
     double mass() const;
     Eigen::Matrix3d inertia() const;

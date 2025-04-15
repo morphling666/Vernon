@@ -48,7 +48,7 @@ private:
     int swing_;
     int iteration_;
     int iterations_;
-    double phase_;
+    double phase_{0};
 };
 
 #endif

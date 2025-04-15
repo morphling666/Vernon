@@ -24,12 +24,12 @@ enum class GaitKind { Standing, Walking, GaitNum };
 
 class Locomotion {
 public:
-    Locomotion(double dt, int iterations_per_mpc);
-    void step(const EstimatedState &seResult);
+    Locomotion(LittleDog *quadruped, double dt, int iterations_per_mpc);
+    void step(const std::bitset<foot_num> &cld_info);
 
 private:
     void setupParam(const EstimatedState &state);
-    void solveConvexMpc(const EstimatedState &state);
+    void solveConvexMpc(const EstimatedState &state, const std::bitset<foot_num> &cld_info);
     void setupMpc(int horizon, double dt);
     double dt_;
     double mpc_time_;
@@ -86,12 +86,23 @@ public:
     Eigen::Vector3d getContact(FootId foot_id) const;
     Eigen::Vector3d bodyHeight() const;
 
+    Eigen::MatrixXd footJacobian(FootId foot_id) const;
+    void setFootGeneralizedForce(FootId foot_id, const Eigen::Vector3d &force);
+
+    void update(const std::vector<ObjectCollision> &collisions) override;
+
+    const std::array<Eigen::Vector3d, foot_num> &footPosition() const;
+    EstimatedState estimateCurrentState();
+
     LegController &legController() { return controller_; }
 
 private:
-    EstimatedState estimateCurrentState();
+    [[nodiscard]] Option<FootId> getFootId(const std::string &foot_name) const;
+
     Locomotion locomotion_;
     LegController controller_;
+    // toe position of each leg
+    std::array<Eigen::Vector3d, foot_num> foot_pos_;
 };
 
 #endif

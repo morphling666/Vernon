@@ -1,6 +1,6 @@
 #pragma once
-#ifndef SDF_LOADER_H
-#define SDF_LOADER_H
+#ifndef VERNON_SDF_LOADER_H
+#define VERNON_SDF_LOADER_H
 
 #include "tinyxml2.h"
 #include <string>

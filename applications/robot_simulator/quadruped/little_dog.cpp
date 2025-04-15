@@ -4,14 +4,13 @@
 #include "robotics/urdf_loader.h"
 using namespace vernon;
 
-Locomotion::Locomotion(double dt, int iterations_per_mpc)
+Locomotion::Locomotion(LittleDog *quadruped, double dt, int iterations_per_mpc)
     : dt_(dt), mpc_time_(iterations_per_mpc * dt), iterations_per_mpc_(iterations_per_mpc),
       horizon_length_(10), gaits_{OffsetDurationGait{horizon_length_, Eigen::Vector4i::Zero(),
                                                      Eigen::Vector4i(10, 10, 10, 10), "Standing"},
                                   OffsetDurationGait{horizon_length_, Eigen::Vector4i(0, 3, 5, 8),
-                                                     Eigen::Vector4i(5, 5, 5, 5), "Walking"}} {
-
-    trajectory_.resize(12, 36);
+                                                     Eigen::Vector4i(5, 5, 5, 5), "Walking"}},
+      quadruped_(quadruped) {
     // setup_problem(mpc_time_, horizon_length_, 0.4, 120);
 
     for (int i = 0; i < foot_num; ++i) {
@@ -29,16 +28,28 @@ void Locomotion::setupMpc(int horizon, double dt) {
     // calculate Q and R size
 }
 
-void Locomotion::solveConvexMpc(const EstimatedState &state) {
+void Locomotion::solveConvexMpc(const EstimatedState &state, const std::bitset<foot_num> &cld_info) {
     // iterationsBetweenMPC = 30;
     if ((iteration_counter_ % iterations_per_mpc_) == 0) {
+
+        int N = horizon_length_;
+        int nx = 13;
+        int nu = 0;
+        for (int i = 0; i < foot_num; ++i) {
+            if (cld_info[i]) {
+                nu += 3;
+            }
+        }
+        utils::println("nx={}, nu={}", nx, nu);
+
+        trajectory_ = Eigen::MatrixXd::Zero(nx, 36);
 
         const Eigen::VectorXd &pos = state.position;
 
         Eigen::Vector3d v_des_robot(vel_xy_des_.x(), vel_xy_des_.y(), 0);
         Eigen::Vector3d v_des_world = omni_mode_ ? v_des_robot : state.rBody.transpose() * v_des_robot;
 
-        Eigen::VectorXd traj_initial(12);
+        Eigen::VectorXd traj_initial(nx);
         if (current_gait_ == GaitKind::Standing) {
 
             traj_initial << rpy_des_.x(), // roll
@@ -52,9 +63,10 @@ void Locomotion::solveConvexMpc(const EstimatedState &state) {
                 0,                        // w_z
                 0,                        // v_x
                 0,                        // v_y
-                0;                        // v_z
+                0,                        // v_z
+                physics::gravity_acc;     // g
 
-            for (int i = 0; i < horizon_length_; i++) {
+            for (int i = 0; i < 36; i++) {
                 trajectory_.col(i) = traj_initial;
             }
         } else {
@@ -86,9 +98,10 @@ void Locomotion::solveConvexMpc(const EstimatedState &state) {
                 yaw_turn_rate_,           // w_z
                 v_des_world[0],           // v_x
                 v_des_world[1],           // v_y
-                0;                        // v_z
+                0,                        // v_z
+                physics::gravity_acc;     // g
 
-            for (int i = 0; i < horizon_length_; i++) {
+            for (int i = 0; i < 36; i++) {
                 trajectory_.col(i) = traj_initial;
 
                 if (i == 0) // start at current position  TODO consider not doing this
@@ -106,46 +119,38 @@ void Locomotion::solveConvexMpc(const EstimatedState &state) {
                 }
             }
         }
-        // Timer solveTimer;
-
-        // if (_parameters->cmpc_use_sparse > 0.5) {
-        //     solveSparseMPC(mpcTable, data);
-        // } else {
-        //     solveDenseMPC(mpcTable, data);
-        // }
 
         // get A and B
         double phi = 0;
-        Eigen::Matrix3d inverse_I;
-        double mass = 0;
-        std::vector<Eigen::Vector3d> r_pos;
-        Eigen::MatrixXd Ac = Eigen::MatrixXd::Zero(13, 13);
+        Eigen::Matrix3d inverse_I = quadruped_->inertia().inverse();
+        double mass = quadruped_->mass();
+
+        Eigen::MatrixXd Ac = Eigen::MatrixXd::Zero(nx, nx);
         Eigen::Matrix3d Rz;
         Rz << std::cos(phi), std::sin(phi), 0, -std::sin(phi), std::cos(phi), 0, 0, 0, 1;
         Ac.block(0, 6, 3, 3) = Rz;
         Ac.block(3, 9, 3, 3).setIdentity();
-        Ac(11, 12) = 1.0;
-        Eigen::MatrixXd Bc = Eigen::MatrixXd::Zero(13, 12);
-        // I w_dot = sum_i{r_i x f_i}
-        Bc.block(6, 0, 3, 3) = inverse_I * utils::euclideanCross(r_pos[0]);
-        Bc.block(6, 3, 3, 3) = inverse_I * utils::euclideanCross(r_pos[1]);
-        Bc.block(6, 6, 3, 3) = inverse_I * utils::euclideanCross(r_pos[2]);
-        Bc.block(6, 9, 3, 3) = inverse_I * utils::euclideanCross(r_pos[3]);
-        // sum_i{f_i} + mg = m * a
-        Bc.block(9, 0, 3, 3) = Eigen::Matrix3d::Identity() / mass;
-        Bc.block(9, 3, 3, 3) = Eigen::Matrix3d::Identity() / mass;
-        Bc.block(9, 6, 3, 3) = Eigen::Matrix3d::Identity() / mass;
-        Bc.block(9, 9, 3, 3) = Eigen::Matrix3d::Identity() / mass;
+        // gravity direction is (0, 0, -1)
+        Ac(11, 12) = -1;
+        Eigen::MatrixXd Bc = Eigen::MatrixXd::Zero(nx, nu);
+        Eigen::Vector3d com = quadruped_->centerOfMass();
+        int f_idx = 0;
+        for (int i = 0; i < foot_num; ++i) {
+            if (cld_info[i]) {
+                // I w_dot = sum_i{r_i x f_i}
+                Bc.block(6, f_idx, 3, 3) = inverse_I * utils::euclideanCross<double>(pFoot[i] - com);
+                // sum_i{f_i} + mg = m * a
+                Bc.block(9, f_idx, 3, 3) = Eigen::Matrix3d::Identity() / mass;
+                f_idx += 3;
+            }
+        }
         // discretize
         auto [Ad, Bd] = robotics::zeroOrderHold(Ac, Bc, mpc_time_);
-        int N = horizon_length_;
-        int nx = 13;
-        int nu = 12;
-        int nz = nx + nu;
+
         double alpha = 0.1;
-        double mu = 0.4;
+        double mu = 0.5;
         double f_max = 100;
-        double f_min = -100;
+        double f_min = 0.1;
         const Eigen::MatrixXd &xref = trajectory_;
         // constraints:
         //  [theta]        [theta]        [f1]
@@ -159,8 +164,8 @@ void Locomotion::solveConvexMpc(const EstimatedState &state) {
         // -u *f(2)<= f(1) <= u*f(2)
 
         // x[i+1] = Ad*x[i] + Bd*u[i]
-        std::vector<Eigen::MatrixXd> Ad_list;
-        std::vector<Eigen::MatrixXd> Bd_list;
+        std::vector<Eigen::MatrixXd> Ad_list(N, Ad);
+        std::vector<Eigen::MatrixXd> Bd_list(N, Bd);
         Eigen::MatrixXd A_qp = Eigen::MatrixXd::Zero(nx * N, nx);
         Eigen::MatrixXd B_qp = Eigen::MatrixXd::Zero(nx * N, nu * N);
         // I, Ad, Ad*Ad,... , Ad^{n-1}
@@ -196,44 +201,97 @@ void Locomotion::solveConvexMpc(const EstimatedState &state) {
         // y = X_ref
         // g = B_qp^T*L*(A_qp*x[0]-y)
         Eigen::VectorXd y = utils::vectorization(xref.block(0, 1, nx, N));
-        Eigen::MatrixXd H = 2 * (B_qp.transpose() * L_diag * B_qp + K_diag);
-        Eigen::VectorXd g = 2 * B_qp.transpose() * L_diag * (A_qp * xref.col(0) - y);
-        int reaction_force_constraint_num = nu * N * 2;
-        Eigen::VectorXd ub = Eigen::VectorXd::Zero(reaction_force_constraint_num);
-        Eigen::VectorXd lb = Eigen::VectorXd::Zero(reaction_force_constraint_num);
-        Eigen::MatrixXd C = Eigen::MatrixXd::Zero(reaction_force_constraint_num, nu * N);
+
+        Eigen::MatrixXd H = (B_qp.transpose() * L_diag * B_qp + K_diag);
+        Eigen::VectorXd g = B_qp.transpose() * L_diag * (A_qp * xref.col(0) - y);
+        // dynamic constraint + force constraint
+        int force_constraint_per_horizon = 5 * nu / 3;
+        int constraint_num = nx * N + force_constraint_per_horizon * N;
+        // int constraint_num = force_constraint_per_horizon * N;
+        Eigen::VectorXd ub = Eigen::VectorXd::Zero(constraint_num);
+        Eigen::VectorXd lb = Eigen::VectorXd::Zero(constraint_num);
+        Eigen::MatrixXd C = Eigen::MatrixXd::Zero(constraint_num, nu * N);
+        // dynamic constraint: A_pq*x0 + B_qp*U = xref[1:N]
+        C.block(0, 0, nx * N, nu * N) = B_qp;
+        lb.segment(0, nx * N) = y - A_qp * xref.col(0);
+        ub.segment(0, nx * N) = y - A_qp * xref.col(0);
+        // force constraint:
         // f_min <= f_z <= f_max
         // -u *f_z<= f_x <= u*f_z
         // -u *f_z<= f_y <= u*f_z
-        // [-INF]    [1 0 -mu][f_x]    [  0  ]
-        // [-INF] <= [0 1 -mu][f_y] <= [  0  ]
-        // [-INF]    [0 0  1 ][f_z]    [f_max]
-        // [  0  ]    [1 0 mu][f_x]    [INF]
-        // [  0  ] <= [0 1 mu][f_y] <= [INF]
-        // [f_min]    [0 0  1][f_z]    [INF]
-        Eigen::Matrix3d cm1 = Eigen::Matrix3d::Identity();
-        cm1(0, 2) = -mu;
-        cm1(1, 2) = -mu;
-        Eigen::Matrix3d cm2 = Eigen::Matrix3d::Identity();
-        cm2(0, 2) = mu;
-        cm2(1, 2) = mu;
-        for (int i = 0; i < N; ++i) {
-            C.block(i * 3, i * 3, 3, 3) = cm1;
-            C.block(i * 3 * 2, i * 3, 3, 3) = cm2;
-            lb.segment(i * 3, 3) = Eigen::Vector3d::Constant(-std::numeric_limits<double>::infinity());
-            lb.segment(i * 3 * 2, 3) = Eigen::Vector3d(0, 0, f_min);
-            ub.segment(i * 3, 3) = Eigen::Vector3d::Constant(std::numeric_limits<double>::infinity());
-            ub.segment(i * 3 * 2, 3) = Eigen::Vector3d(0, 0, f_max);
+        // num: 5 * nu / 3 * N
+        //  -INF <= f_x - u * f_z <= 0
+        //  -INF <= f_y - u * f_z <= 0
+        // f_min <=      f_z      <= f_max
+        //    0  <= f_x + u * f_z <= INF
+        //    0  <= f_y + u * f_z <= INF
+        // to matrix:
+        // [-INF ] <= [1  0  -u] [f_x] <= [  0  ]
+        // [-INF ] <= [0  1  -u] [f_y] <= [  0  ]
+        // [f_min] <= [0  0   1] [f_z] <= [f_max]
+        // [  0  ] <= [1  0   u]       <= [ INF ]
+        // [  0  ] <= [0  1   u]       <= [ INF ]
+
+        Eigen::MatrixXd one_force_matrix = Eigen::MatrixXd::Zero(5, 3);
+        one_force_matrix(0, 0) = 1;
+        one_force_matrix(0, 2) = -mu;
+        one_force_matrix(1, 1) = 1;
+        one_force_matrix(1, 2) = -mu;
+        one_force_matrix(2, 2) = 1;
+        one_force_matrix(3, 0) = 1;
+        one_force_matrix(3, 2) = mu;
+        one_force_matrix(4, 1) = 1;
+        one_force_matrix(4, 2) = mu;
+        Eigen::MatrixXd force_c_matrix = Eigen::MatrixXd::Zero(force_constraint_per_horizon, nu);
+        Eigen::VectorXd force_lb = Eigen::VectorXd::Zero(force_constraint_per_horizon);
+        Eigen::VectorXd force_ub = Eigen::VectorXd::Zero(force_constraint_per_horizon);
+        Eigen::Vector<double, 5> lb_val;
+        lb_val << -2 * mu * f_max, -2 * mu * f_max, f_min, 0, 0;
+        Eigen::Vector<double, 5> ub_val;
+        ub_val << 0, 0, f_max, 2 * mu * f_max, 2 * mu * f_max;
+        for (int i = 0; i < nu / 3; ++i) {
+            force_c_matrix.block(i * 5, i * 3, 5, 3) = one_force_matrix;
+            force_lb.segment(i * 5, 5) = lb_val;
+            force_ub.segment(i * 5, 5) = ub_val;
         }
+
+        for (int i = 0; i < N; ++i) {
+            C.block(nx * N + i * force_constraint_per_horizon, i * nu, force_constraint_per_horizon, nu) =
+                force_c_matrix;
+            lb.segment(nx * N + i * force_constraint_per_horizon, force_constraint_per_horizon) = force_lb;
+            ub.segment(nx * N + i * force_constraint_per_horizon, force_constraint_per_horizon) = force_ub;
+        }
+
         // solve
         OSQPSolverInternal solver(std::move(H), std::move(g),
                                   OSQPSolverInternal::Constraint{std::move(C), std::move(ub), std::move(lb)});
         auto result = solver.solve();
+
+        f_idx = 0;
+        Eigen::MatrixXd U = Eigen::MatrixXd::Zero(nu, N);
+        for (int i = 0; i < foot_num; ++i) {
+            if (cld_info[i]) {
+                quadruped_->setFootGeneralizedForce(static_cast<FootId>(i), result.x.segment(f_idx, 3));
+                f_idx += 3;
+            }
+        }
+        // for (int i = 0; i < N; ++i) {
+        //     U.col(i) = result.x.segment(nu * i, nu);
+        // }
+        // // validate dynamics
+        // Eigen::MatrixXd Xsim = Eigen::MatrixXd::Zero(nx, N + 1);
+        // Xsim.col(0) = traj_initial;
+        // utils::println("traj_initial={}", traj_initial);
+        // for (int i = 0; i < N; ++i) {
+        //     Xsim.col(i + 1) = Ad * Xsim.col(i) + Bd * U.col(i);
+        //     utils::println("i={}, x={}", i + 1, Xsim.col(i + 1));
+        //     VERNON_EXPECT(Xsim.col(i + 1) == xref.col(i + 1), "not satisfy dynamics");
+        // }
     }
 }
 
 void Locomotion::setupParam(const EstimatedState &state) {
-    body_height_ = quadruped_->bodyHeight().z();
+    body_height_ = quadruped_->centerOfMass().z();
 
     double x_vel_cmd;
     double y_vel_cmd;
@@ -256,7 +314,8 @@ void Locomotion::setupParam(const EstimatedState &state) {
     rpy_des_(2) = state.rpy(2) + dt_ * yaw_turn_rate_;
 }
 
-void Locomotion::step(const EstimatedState &seResult) {
+void Locomotion::step(const std::bitset<foot_num> &cld_info) {
+    auto seResult = quadruped_->estimateCurrentState();
 
     setupParam(seResult);
     // Check if transition to standing
@@ -266,7 +325,7 @@ void Locomotion::step(const EstimatedState &seResult) {
         stand_traj_(0) = seResult.position[0];
         stand_traj_(1) = seResult.position[1];
         // body height
-        stand_traj_(2) = 0.21;
+        stand_traj_(2) = body_height_;
         // roll,pitch,yaw
         stand_traj_(3) = 0;
         stand_traj_(4) = 0;
@@ -298,10 +357,16 @@ void Locomotion::step(const EstimatedState &seResult) {
     /// TODO: add pronking
     // rpy_comp_[0] = v_robot[1] * rpy_int_[0] * (cmd_gait != 8); // turn off for pronking
 
+    // for (int i = 0; i < foot_num; i++) {
+    //     pFoot[i] = seResult.position +
+    //                seResult.rBody.transpose() *
+    //                    (quadruped_->getHipLocation(static_cast<FootId>(i)) +
+    //                    quadruped_->legController().position(i));
+    // }
+
+    // direct use quadruped result
     for (int i = 0; i < foot_num; i++) {
-        pFoot[i] = seResult.position +
-                   seResult.rBody.transpose() *
-                       (quadruped_->getHipLocation(static_cast<FootId>(i)) + quadruped_->legController().position(i));
+        pFoot[i] = quadruped_->footPosition()[i];
     }
 
     if (current_gait_ != GaitKind::Standing) {
@@ -341,101 +406,81 @@ void Locomotion::step(const EstimatedState &seResult) {
     Eigen::Vector4d contactStates = gait.getContactState();
     Eigen::Vector4d swingStates = gait.getSwingState();
 
-    solveConvexMpc(seResult);
-
+    solveConvexMpc(seResult, cld_info);
     ++iteration_counter_;
     Eigen::Vector4d se_contactState(0, 0, 0, 0);
     // M*v_dot + C = M(Kp*(q-q)+Kd*(v-v)) + C
     // v_w = J*v, J \in [3x3] v \in [3x1]
-    for (int foot = 0; foot < foot_num; foot++) {
-        double contactState = contactStates[foot];
-        double swingState = swingStates[foot];
-        if (swingState > 0) // foot is in swing
-        {
-            if (first_swing_[foot]) {
-                first_swing_[foot] = false;
-                foot_swing_trajectories_[foot].setInitialPosition(pFoot[foot]);
-            }
-            foot_swing_trajectories_[foot].computeSwingTrajectoryBezier(swingState, swingTimes[foot]);
+    // for (int foot = 0; foot < foot_num; foot++) {
+    //     double contactState = contactStates[foot];
+    //     double swingState = swingStates[foot];
+    //     if (swingState > 0) // foot is in swing
+    //     {
+    //         if (first_swing_[foot]) {
+    //             first_swing_[foot] = false;
+    //             foot_swing_trajectories_[foot].setInitialPosition(pFoot[foot]);
+    //         }
+    //         foot_swing_trajectories_[foot].computeSwingTrajectoryBezier(swingState, swingTimes[foot]);
 
-            Eigen::Vector3d pDesFootWorld = foot_swing_trajectories_[foot].getPosition();
-            Eigen::Vector3d vDesFootWorld = foot_swing_trajectories_[foot].getVelocity();
-            Eigen::Vector3d pDesLeg = seResult.rBody * (pDesFootWorld - seResult.position) -
-                                      quadruped_->getHipLocation(static_cast<FootId>(foot));
-            Eigen::Vector3d vDesLeg = seResult.rBody * (vDesFootWorld - seResult.vWorld);
+    //         Eigen::Vector3d pDesFootWorld = foot_swing_trajectories_[foot].getPosition();
+    //         Eigen::Vector3d vDesFootWorld = foot_swing_trajectories_[foot].getVelocity();
+    //         Eigen::Vector3d pDesLeg = seResult.rBody * (pDesFootWorld - seResult.position) -
+    //                                   quadruped_->getHipLocation(static_cast<FootId>(foot));
+    //         Eigen::Vector3d vDesLeg = seResult.rBody * (vDesFootWorld - seResult.vWorld);
 
-            // Update for WBC
-            // pFoot_des[foot] = pDesFootWorld;
-            // vFoot_des[foot] = vDesFootWorld;
-            // aFoot_des[foot] = foot_swing_trajectories_[foot].getAcceleration();
+    //         // Update for WBC
+    //         // pFoot_des[foot] = pDesFootWorld;
+    //         // vFoot_des[foot] = vDesFootWorld;
+    //         // aFoot_des[foot] = foot_swing_trajectories_[foot].getAcceleration();
 
-            if (!use_wbc_) {
-                // Update leg control command regardless of the usage of WBIC
-                ControlCommand cmd;
-                cmd.pDes = pDesLeg;
-                cmd.vDes = vDesLeg;
-                cmd.kpCartesian = Kp;
-                cmd.kdCartesian = Kd;
-                quadruped_->legController().setCommand(foot, std::move(cmd));
-                // data._legController->commands[foot].pDes = pDesLeg;
-                // data._legController->commands[foot].vDes = vDesLeg;
-                // data._legController->commands[foot].kpCartesian = Kp;
-                // data._legController->commands[foot].kdCartesian = Kd;
-            }
-        } else // foot is in stance
-        {
-            first_swing_[foot] = true;
+    //         if (!use_wbc_) {
+    //             // Update leg control command regardless of the usage of WBIC
+    //             ControlCommand cmd;
+    //             cmd.pDes = pDesLeg;
+    //             cmd.vDes = vDesLeg;
+    //             cmd.kpCartesian = Kp;
+    //             cmd.kdCartesian = Kd;
+    //             quadruped_->legController().setCommand(foot, std::move(cmd));
+    //         }
+    //     } else // foot is in stance
+    //     {
+    //         first_swing_[foot] = true;
 
-            Eigen::Vector3d pDesFootWorld = foot_swing_trajectories_[foot].getPosition();
-            Eigen::Vector3d vDesFootWorld = foot_swing_trajectories_[foot].getVelocity();
-            Eigen::Vector3d pDesLeg = seResult.rBody * (pDesFootWorld - seResult.position) -
-                                      quadruped_->getHipLocation(static_cast<FootId>(foot));
-            Eigen::Vector3d vDesLeg = seResult.rBody * (vDesFootWorld - seResult.vWorld);
-            // cout << "Foot " << foot << " relative velocity desired: " << vDesLeg.transpose() << "\n";
+    //         Eigen::Vector3d pDesFootWorld = foot_swing_trajectories_[foot].getPosition();
+    //         Eigen::Vector3d vDesFootWorld = foot_swing_trajectories_[foot].getVelocity();
+    //         Eigen::Vector3d pDesLeg = seResult.rBody * (pDesFootWorld - seResult.position) -
+    //                                   quadruped_->getHipLocation(static_cast<FootId>(foot));
+    //         Eigen::Vector3d vDesLeg = seResult.rBody * (vDesFootWorld - seResult.vWorld);
+    //         // cout << "Foot " << foot << " relative velocity desired: " << vDesLeg.transpose() << "\n";
 
-            if (!use_wbc_) {
-                ControlCommand cmd;
-                cmd.pDes = pDesLeg;
-                cmd.vDes = vDesLeg;
-                cmd.kpCartesian = Kp_stance;
-                cmd.kdCartesian = Kd_stance;
-                cmd.forceFeedForward = f_ff[foot];
-                cmd.kdJoint = Eigen::Matrix3d::Identity() * 0.2;
+    //         if (!use_wbc_) {
+    //             ControlCommand cmd;
+    //             cmd.pDes = pDesLeg;
+    //             cmd.vDes = vDesLeg;
+    //             cmd.kpCartesian = Kp_stance;
+    //             cmd.kdCartesian = Kd_stance;
+    //             cmd.forceFeedForward = f_ff[foot];
+    //             cmd.kdJoint = Eigen::Matrix3d::Identity() * 0.2;
 
-                quadruped_->legController().setCommand(foot, std::move(cmd));
-                // data._legController->commands[foot].pDes = pDesLeg;
-                // data._legController->commands[foot].vDes = vDesLeg;
-                // data._legController->commands[foot].kpCartesian = Kp_stance;
-                // data._legController->commands[foot].kdCartesian = Kd_stance;
+    //             quadruped_->legController().setCommand(foot, std::move(cmd));
+    //         } else { // Stance foot damping
+    //             ControlCommand cmd;
+    //             cmd.pDes = pDesLeg;
+    //             cmd.vDes = vDesLeg;
+    //             cmd.kpCartesian = 0. * Kp_stance;
+    //             cmd.kdCartesian = Kd_stance;
+    //             quadruped_->legController().setCommand(foot, std::move(cmd));
+    //         }
+    //         //            cout << "Foot " << foot << " force: " << f_ff[foot].transpose() << "\n";
+    //         se_contactState[foot] = contactState;
 
-                // data._legController->commands[foot].forceFeedForward = f_ff[foot];
-                // data._legController->commands[foot].kdJoint = Mat3<float>::Identity() * 0.2;
-
-                //      footSwingTrajectories[foot]->updateFF(hw_i->leg_controller->leg_datas[foot].q,
-                //                                          hw_i->leg_controller->leg_datas[foot].qd, 0); todo removed
-                // hw_i->leg_controller->leg_commands[foot].tau_ff += 0*footSwingController[foot]->getTauFF();
-            } else { // Stance foot damping
-                ControlCommand cmd;
-                cmd.pDes = pDesLeg;
-                cmd.vDes = vDesLeg;
-                cmd.kpCartesian = 0. * Kp_stance;
-                cmd.kdCartesian = Kd_stance;
-                quadruped_->legController().setCommand(foot, std::move(cmd));
-                // data._legController->commands[foot].pDes = pDesLeg;
-                // data._legController->commands[foot].vDes = vDesLeg;
-                // data._legController->commands[foot].kpCartesian = 0. * Kp_stance;
-                // data._legController->commands[foot].kdCartesian = Kd_stance;
-            }
-            //            cout << "Foot " << foot << " force: " << f_ff[foot].transpose() << "\n";
-            se_contactState[foot] = contactState;
-
-            // Update for WBC
-            // Fr_des[foot] = -f_ff[foot];
-        }
-    }
+    //         // Update for WBC
+    //         // Fr_des[foot] = -f_ff[foot];
+    //     }
+    // }
 }
 
-LittleDog::LittleDog() : locomotion_(0.002, 27 / 2) {
+LittleDog::LittleDog() : locomotion_(this, 0.02, 1) {
     robotics::URDFLoader loader(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
     loader >> *this;
 }
@@ -457,8 +502,133 @@ Eigen::Vector3d LittleDog::getHipLocation(FootId foot_id) const {
         joint = getJoint("back_left_hip");
         break;
     }
-    VERNON_EXPECT(!joint, "foot id should be in range of 0 ~ 3.");
+    VERNON_EXPECT(joint != nullptr, "foot id should be in range of 0 ~ 3.");
     return joint->frame().worldOrigin().cast<double>();
+}
+
+Option<FootId> LittleDog::getFootId(const std::string &foot_name) const {
+    if (foot_name == "front_left_lower_leg") {
+        return FootId::FrontLeft;
+    } else if (foot_name == "front_right_lower_leg") {
+        return FootId::FrontRight;
+    } else if (foot_name == "back_left_lower_leg") {
+        return FootId::BackLeft;
+    } else if (foot_name == "back_right_lower_leg") {
+        return FootId::BackRight;
+    }
+    return std::nullopt;
+}
+
+const std::array<Eigen::Vector3d, foot_num> &LittleDog::footPosition() const { return foot_pos_; }
+
+void LittleDog::update(const std::vector<ObjectCollision> &collisions) {
+    bool no_collision = true;
+    std::bitset<foot_num> cld_info;
+
+    for (auto &collision : collisions) {
+        utils::println("obj a={}, obj b={}", collision.sub_obj_a->name(), collision.sub_obj_b->name());
+        if (auto fid = getFootId(collision.sub_obj_a->name())) {
+            for (auto &result : collision.results) {
+                if (result.second.collision()) {
+                    foot_pos_.at(static_cast<int>(fid.value())) = result.second.witness_a.cast<double>();
+                }
+            }
+            cld_info[static_cast<int>(fid.value())] = true;
+            no_collision = false;
+        } else if (auto fid = getFootId(collision.sub_obj_b->name())) {
+            for (auto &result : collision.results) {
+                if (result.second.collision()) {
+                    foot_pos_.at(static_cast<int>(fid.value())) = result.second.witness_b.cast<double>();
+                }
+            }
+            cld_info[static_cast<int>(fid.value())] = true;
+            no_collision = false;
+        }
+    }
+
+    auto *mutibody = static_cast<physics::MultiBody *>(physics_material.get());
+    if (!no_collision) {
+        locomotion_.step(cld_info);
+    } else {
+        mutibody->generalizedForce().setZero();
+    }
+    utils::println("gf = {}", mutibody->generalizedForce());
+}
+
+Eigen::MatrixXd LittleDog::footJacobian(FootId foot_id) const {
+    const auto *mutibody = static_cast<const physics::MultiBody *>(physics_material.get());
+    Eigen::MatrixXd J;
+    switch (foot_id) {
+    case FootId::FrontLeft:
+        J = mutibody->jacobian(getLink("front_left_lower_leg")->link_id);
+        break;
+    case FootId::FrontRight:
+        J = mutibody->jacobian(getLink("front_right_lower_leg")->link_id);
+        break;
+    case FootId::BackLeft:
+        J = mutibody->jacobian(getLink("back_left_lower_leg")->link_id);
+        break;
+    case FootId::BackRight:
+        J = mutibody->jacobian(getLink("back_right_lower_leg")->link_id);
+        break;
+    default:
+        break;
+    }
+    return J;
+}
+
+void LittleDog::setFootGeneralizedForce(FootId foot_id, const Eigen::Vector3d &force) {
+    auto *mutibody = static_cast<physics::MultiBody *>(physics_material.get());
+    int id = static_cast<int>(foot_id);
+    Eigen::MatrixXd J;
+    switch (foot_id) {
+    case FootId::FrontLeft: {
+        auto fl_knee = getJoint("front_left_knee");
+        Eigen::Vector3d r_i = fl_knee->frame().mapFromWorldToLocalPosition(foot_pos_[id].cast<float>()).cast<double>();
+        Eigen::Vector<double, 6> F;
+        F.segment(3, 3) = fl_knee->frame().mapFromWorldToLocalVector(force.cast<float>()).cast<double>();
+        F.segment(0, 3) = utils::euclideanCross(r_i) * F.segment(3, 3);
+        J = mutibody->jacobian(getLink("front_left_lower_leg")->link_id);
+        // utils::println("front left lower tau={}", J.transpose() * F);
+        mutibody->generalizedForce().segment(6, 3) = -(J.transpose() * F).segment(6, 3);
+        break;
+    }
+    case FootId::FrontRight: {
+        auto fr_knee = getJoint("front_right_knee");
+        Eigen::Vector3d r_i = fr_knee->frame().mapFromWorldToLocalPosition(foot_pos_[id].cast<float>()).cast<double>();
+        Eigen::Vector<double, 6> F;
+        F.segment(3, 3) = fr_knee->frame().mapFromWorldToLocalVector(force.cast<float>()).cast<double>();
+        F.segment(0, 3) = utils::euclideanCross(r_i) * F.segment(3, 3);
+        J = mutibody->jacobian(getLink("front_right_lower_leg")->link_id);
+        // utils::println("front right lower tau={}", J.transpose() * F);
+        mutibody->generalizedForce().segment(15, 3) = -(J.transpose() * F).segment(15, 3);
+        break;
+    }
+    case FootId::BackLeft: {
+        auto bl_knee = getJoint("back_left_knee");
+        Eigen::Vector3d r_i = bl_knee->frame().mapFromWorldToLocalPosition(foot_pos_[id].cast<float>()).cast<double>();
+        Eigen::Vector<double, 6> F;
+        F.segment(3, 3) = bl_knee->frame().mapFromWorldToLocalVector(force.cast<float>()).cast<double>();
+        F.segment(0, 3) = utils::euclideanCross(r_i) * F.segment(3, 3);
+        J = mutibody->jacobian(getLink("back_left_lower_leg")->link_id);
+        // utils::println("back left lower tau={}", J.transpose() * F);
+        mutibody->generalizedForce().segment(9, 3) = -(J.transpose() * F).segment(9, 3);
+        break;
+    }
+    case FootId::BackRight: {
+        auto br_knee = getJoint("back_right_knee");
+        Eigen::Vector3d r_i = br_knee->frame().mapFromWorldToLocalPosition(foot_pos_[id].cast<float>()).cast<double>();
+        Eigen::Vector<double, 6> F;
+        F.segment(3, 3) = br_knee->frame().mapFromWorldToLocalVector(force.cast<float>()).cast<double>();
+        F.segment(0, 3) = utils::euclideanCross(r_i) * F.segment(3, 3);
+        J = mutibody->jacobian(getLink("back_right_lower_leg")->link_id);
+        // utils::println("back right lower tau={}", J.transpose() * F);
+        mutibody->generalizedForce().segment(12, 3) = -(J.transpose() * F).segment(12, 3);
+        break;
+    }
+    default:
+        break;
+    }
 }
 
 Eigen::Vector3d LittleDog::bodyHeight() const { return getLink("body")->frame().worldOrigin().cast<double>(); }
@@ -467,5 +637,9 @@ EstimatedState LittleDog::estimateCurrentState() {
     Eigen::VectorXd x = getStateVector();
     int dof = degreeOfFreedom();
     int config_len = configLength();
-    return EstimatedState{x.segment(0, config_len), x.segment(config_len, dof)};
+    Eigen::Matrix3d rbody = getLink("body")->frame().worldAxis().cast<double>();
+    Eigen::Vector3d com = centerOfMass();
+    Eigen::Vector3d rpy(0, 0, 0);
+    return EstimatedState{
+        x.segment(0, config_len), x.segment(config_len, dof), std::move(rbody), com, com, std::move(rpy)};
 }
