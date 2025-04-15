@@ -175,13 +175,19 @@ template <typename T> Eigen::Matrix3<T> euclideanCross(const Eigen::Vector3<T> &
 
 /// \brief given A is [l,p], B is [m, n], kron(A, B) is [..., a_{ij}*B, ...] which is a [lm, pn] size matrix
 template <typename DerivedA, typename DerivedB>
-Eigen::Matrix<typename DerivedA::Scalar, DerivedA::RowsAtCompileTime * DerivedB::RowsAtCompileTime,
-              DerivedA::ColsAtCompileTime * DerivedB::ColsAtCompileTime>
+std::conditional_t<DerivedA::RowsAtCompileTime == -1 || DerivedA::ColsAtCompileTime == -1 ||
+                       DerivedB::RowsAtCompileTime == -1 || DerivedB::ColsAtCompileTime == -1,
+                   Eigen::Matrix<typename DerivedA::Scalar, Eigen::Dynamic, Eigen::Dynamic>,
+                   Eigen::Matrix<typename DerivedA::Scalar, DerivedA::RowsAtCompileTime * DerivedB::RowsAtCompileTime,
+                                 DerivedA::ColsAtCompileTime * DerivedB::ColsAtCompileTime>>
 kroneckerProduct(const Eigen::MatrixBase<DerivedA> &A, const Eigen::MatrixBase<DerivedB> &B) {
-    Eigen::Matrix<typename DerivedA::Scalar, DerivedA::RowsAtCompileTime * DerivedB::RowsAtCompileTime,
-                  DerivedA::ColsAtCompileTime * DerivedB::ColsAtCompileTime>
-        C;
-    C.resize(A.rows() * B.rows(), A.cols() * B.cols());
+    std::conditional_t<
+        DerivedA::RowsAtCompileTime == -1 || DerivedA::ColsAtCompileTime == -1 || DerivedB::RowsAtCompileTime == -1 ||
+            DerivedB::ColsAtCompileTime == -1,
+        Eigen::Matrix<typename DerivedA::Scalar, Eigen::Dynamic, Eigen::Dynamic>,
+        Eigen::Matrix<typename DerivedA::Scalar, DerivedA::RowsAtCompileTime * DerivedB::RowsAtCompileTime,
+                      DerivedA::ColsAtCompileTime *DerivedB::ColsAtCompileTime>>
+        C = Eigen::MatrixX<typename DerivedA::Scalar>::Zero(A.rows() * B.rows(), A.cols() * B.cols());
 
     for (int i = 0; i < A.rows(); ++i) {
         for (int j = 0; j < A.cols(); ++j) {
@@ -199,10 +205,14 @@ kroneckerProduct(const Eigen::MatrixBase<DerivedA> &A, const Eigen::MatrixBase<D
 /// d(A^T B)/dx = kron(B^T, I) T dA/dx, T is commutator matrix
 ///  T vec(A) = vec(A^T)
 template <typename Derived>
-Eigen::Vector<typename Derived::Scalar, Derived::RowsAtCompileTime * Derived::ColsAtCompileTime>
+std::conditional_t<Derived::RowsAtCompileTime == -1 || Derived::ColsAtCompileTime == -1,
+                   Eigen::Vector<typename Derived::Scalar, Eigen::Dynamic>,
+                   Eigen::Vector<typename Derived::Scalar, Derived::RowsAtCompileTime * Derived::ColsAtCompileTime>>
 vectorization(const Eigen::MatrixBase<Derived> &A) {
-    Eigen::Vector<typename Derived::Scalar, Derived::RowsAtCompileTime * Derived::ColsAtCompileTime> vec_A;
-    vec_A.resize(A.rows() * A.cols());
+    std::conditional_t<Derived::RowsAtCompileTime == -1 || Derived::ColsAtCompileTime == -1,
+                       Eigen::Vector<typename Derived::Scalar, Eigen::Dynamic>,
+                       Eigen::Vector<typename Derived::Scalar, Derived::RowsAtCompileTime *Derived::ColsAtCompileTime>>
+        vec_A = Eigen::VectorX<typename Derived::Scalar>::Zero(A.rows() * A.cols());
 
     for (int i = 0; i < A.cols(); ++i) {
         vec_A.segment(i * A.rows(), A.rows()) = A.col(i);

@@ -12,6 +12,7 @@
 #include "render/pass/bloom.h"
 #include "render/pass/deferred_shading.h"
 // #include "render/pass/forward_shading.h"
+#include "quadruped/little_dog.h"
 #include "render/pass/ssao.h"
 #include "scene/gltf.h"
 
@@ -92,15 +93,15 @@ void SceneSystem::fixedUpdate() {}
 
 void SceneSystem::update() { scene->render(); }
 
-SimulationSystem::SimulationSystem(Scene *scene) : _scene(scene) {}
+SimulationSystem::SimulationSystem(Scene *scene) : scene_(scene) {}
 
 void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     robotics::URDFLoader loader(path);
     std::shared_ptr<robotics::Robot> robot = std::make_shared<robotics::Robot>();
     loader >> *robot;
-    _robots[robot->name()] = robot.get();
+    robots_[robot->name()] = robot.get();
 
-    _scene->addObjectGroup(robot);
+    scene_->addObjectGroup(robot);
 
     Eigen::VectorXd gv(robot->degreeOfFreedom());
     gv.setZero();
@@ -149,33 +150,30 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     plane->applyMaterial(tile);
     // collidable but no update
     ground->freeze() = true;
-    _scene->addObject(ground);
+    scene_->addObject(ground);
 }
+
+void SimulationSystem::addRobot(robotics::Robot *robot) { robots_[robot->name()] = robot; }
 
 void SimulationSystem::simulatorBegin() {
-    if (!sim) {
-        sim = std::make_unique<physics::PhysicsSimulator>(tickInterval());
-        sim->bindScene(_scene);
-        start = true;
+    if (!sim_) {
+        sim_ = std::make_unique<physics::PhysicsSimulator>(tickInterval());
+        sim_->bindScene(scene_);
+        start_ = true;
     }
 }
 
-void SimulationSystem::simulatorStop() { start = false; }
+void SimulationSystem::simulatorStop() { start_ = false; }
 
 void SimulationSystem::fixedUpdate() {
-    if (sim && start) {
-        auto collisions = sim->collisionDetection();
+    if (sim_ && start_) {
+        auto collisions = sim_->collisionDetection();
         // add robot controller here
-        sim->update(collisions);
+        for (auto &robot : robots_) {
+            robot.second->update(collisions);
+        }
+        sim_->update(collisions);
     }
-}
-
-void SimulationSystem::controllerUpdate() {
-    /// TODO: select different controller update here
-    // for (const auto &[key, value] : _controller) {
-    //     assert(value);
-    //     value->step();
-    // }
 }
 
 void SimulationSystem::update() {}
@@ -324,8 +322,9 @@ void RobotSim::sceneSetup() {
 }
 
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
-    simulation_system->loadRobotDescriptionFile(path);
-    updateHierarchy();
+    // simulation_system->loadRobotDescriptionFile(path);
+    // updateHierarchy();
+    loadProject();
 }
 
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {
@@ -343,6 +342,27 @@ void RobotSim::loadObjectFile(const std::string &path) {
     std::shared_ptr<Object> object = std::make_shared<Object>();
     loader >> *object;
     scene->addObject(object);
+}
+
+void RobotSim::loadProject() {
+    auto little_dog = std::make_shared<LittleDog>();
+    scene->addObjectGroup(little_dog);
+    // add plane as ground
+    std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
+    auto *plane = ground->addGeometry<geometry::PlaneMesh>(10, 10);
+    plane->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), utils::Transform3f::ImplUpdate);
+    plane->translate(Eigen::Vector3f(0, 0, -0.2), utils::Transform3f::FrameUpdate);
+    ground->addCollider<geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.2));
+    // auto *rigid_body = ground->setPhysicsMaterial<physics::RigidBody>(ground.get());
+    auto *particle = ground->setPhysicsMaterial<physics::Particle>(ground.get());
+    auto tile = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+    tile.sharedWrite()->setDiffuseMap(vernon_base_dir + "assets/models/cube/checker.png");
+    plane->applyMaterial(tile);
+    // collidable but no update
+    ground->freeze() = true;
+    scene->addObject(ground);
+    simulation_system->addRobot(little_dog.get());
+    updateHierarchy();
 }
 
 void RobotSim::createBasicGeometry(BasicObjectType type) {

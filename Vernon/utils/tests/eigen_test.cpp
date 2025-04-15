@@ -1,3 +1,4 @@
+#include "utils/utils.h"
 #include <Eigen/Eigen>
 #include <gtest/gtest.h>
 #include <iostream>
@@ -150,4 +151,23 @@ TEST(EigenRefTest, RefBlock) {
     for (int i = 0; i < v_data2.size(); ++i) {
         std::cout << "v=" << v_data2[i] << std::endl;
     }
+}
+
+TEST(EigenTest, KroneckerProduct) {
+    Eigen::Matrix2d A = Eigen::Matrix2d::Identity();
+    Eigen::Matrix4d B = Eigen::Matrix4d::Ones();
+    auto C = vernon::utils::kroneckerProduct(A, B);
+
+    Eigen::MatrixXd A_dyn = Eigen::MatrixXd::Identity(2, 2);
+    Eigen::MatrixXd B_dyn = Eigen::MatrixXd::Ones(4, 4);
+    auto C_dyn = vernon::utils::kroneckerProduct(A, B);
+    EXPECT_EQ(C, C_dyn);
+}
+
+TEST(EigenTest, Vectorization) {
+    Eigen::Matrix2d A = Eigen::Matrix2d::Identity();
+    auto vec_A = vernon::utils::vectorization(A);
+    Eigen::MatrixXd A_dyn = Eigen::MatrixXd::Identity(2, 2);
+    auto vec_A_dyn = vernon::utils::vectorization(A_dyn);
+    EXPECT_EQ(vec_A, vec_A_dyn);
 }

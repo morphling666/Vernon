@@ -1,6 +1,6 @@
 #pragma once
-#ifndef URDF_LOADER_H
-#define URDF_LOADER_H
+#ifndef VERNON_URDF_LOADER_H
+#define VERNON_URDF_LOADER_H
 
 #include "tinyxml2.h"
 

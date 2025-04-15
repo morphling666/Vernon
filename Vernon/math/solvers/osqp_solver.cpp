@@ -16,34 +16,53 @@ void OSQPSolverInternal::setConstraint(Constraint constraint) { constraint_ = st
 OSQPSolverInternal::Result OSQPSolverInternal::solve() {
     // 变量维度
     int n = Q_.rows();                                           // 变量数
-    int m = constraint_.has_value() ? constraint_->C.rows() : 0; // 约束数
+    int m = constraint_.has_value() ? constraint_->C.rows() : n; // 约束数
 
     // 目标函数矩阵 P (半正定)
-    Eigen::SparseMatrix<double> P_sparse = Q_.sparseView();
+    Eigen::SparseMatrix<double> P_sparse = Q_.triangularView<Eigen::Upper>().toDenseMatrix().sparseView();
     P_sparse.makeCompressed(); // 压缩存储格式
+    // Eigen::SparseMatrix<double> P_sparse(Q_.rows(), Q_.cols());
+    // P_sparse.reserve(Q_.triangularView<Eigen::Upper>().nonZeros()); // 预分配内存
+
+    // // 遍历上三角部分并填充稀疏矩阵
+    // for (int col = 0; col < Q_.cols(); ++col) {
+    //     for (int row = 0; row <= col; ++row) {
+    //         double val = Q_(row, col);
+    //         if (val != 0) {
+    //             P_sparse.insert(row, col) = val;
+    //         }
+    //     }
+    // }
+    // P_sparse.makeCompressed();
 
     // 构造约束矩阵A = C的稀疏形式
-    Eigen::MatrixXd C(0, n);
-    Eigen::MatrixXd lb;
-    Eigen::MatrixXd ub;
+    Eigen::MatrixXd C;
+    Eigen::VectorXd lb;
+    Eigen::VectorXd ub;
 
     if (constraint_.has_value()) {
         C = constraint_->C;
         lb = constraint_->lb;
-        ub = constraint_->lb;
+        ub = constraint_->ub;
         for (int i = 0; i < lb.size(); ++i) {
             if (lb(i) == -std::numeric_limits<double>::infinity()) {
                 lb(i) = -OSQP_INFTY;
             }
         }
         for (int i = 0; i < ub.size(); ++i) {
-            if (ub(i) == -std::numeric_limits<double>::infinity()) {
-                ub(i) = -OSQP_INFTY;
+            if (ub(i) == std::numeric_limits<double>::infinity()) {
+                ub(i) = OSQP_INFTY;
             }
         }
+        // utils::println("lb=\n{}", lb);
+        // utils::println("ub=\n{}", ub);
+    } else {
+        C = Eigen::MatrixXd::Identity(n, n);
+        lb = Eigen::VectorXd::Constant(n, -OSQP_INFTY);
+        ub = Eigen::VectorXd::Constant(n, OSQP_INFTY);
     }
 
-    Eigen::SparseMatrix<double> A_sparse = constraint_->C.sparseView();
+    Eigen::SparseMatrix<double> A_sparse = C.sparseView();
     A_sparse.makeCompressed();
 
     // ============================== 转换为 OSQP 输入格式 ==============================
