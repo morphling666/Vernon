@@ -3,6 +3,7 @@
 #include "robotics/controller/linear_quadratic_regulator.h"
 #include "robotics/urdf_loader.h"
 using namespace vernon;
+using namespace vernon::physics;
 
 Locomotion::Locomotion(LittleDog *quadruped, double dt, int iterations_per_mpc)
     : dt_(dt), mpc_time_(iterations_per_mpc * dt), iterations_per_mpc_(iterations_per_mpc),
@@ -51,7 +52,6 @@ void Locomotion::solveConvexMpc(const EstimatedState &state, const std::bitset<f
 
         Eigen::VectorXd traj_initial(nx);
         if (current_gait_ == GaitKind::Standing) {
-
             traj_initial << rpy_des_.x(), // roll
                 rpy_des_.y(),             // pitch
                 stand_traj_[5],           // yaw
@@ -266,14 +266,18 @@ void Locomotion::solveConvexMpc(const EstimatedState &state, const std::bitset<f
         OSQPSolverInternal solver(std::move(H), std::move(g),
                                   OSQPSolverInternal::Constraint{std::move(C), std::move(ub), std::move(lb)});
         auto result = solver.solve();
-
-        f_idx = 0;
-        Eigen::MatrixXd U = Eigen::MatrixXd::Zero(nu, N);
-        for (int i = 0; i < foot_num; ++i) {
-            if (cld_info[i]) {
-                quadruped_->setFootGeneralizedForce(static_cast<FootId>(i), result.x.segment(f_idx, 3));
-                f_idx += 3;
+        // solve success, set force
+        if (result.x.size()) {
+            f_idx = 0;
+            Eigen::MatrixXd U = Eigen::MatrixXd::Zero(nu, N);
+            std::unordered_map<int, Eigen::Vector3d> force_map;
+            for (int i = 0; i < foot_num; ++i) {
+                if (cld_info[i]) {
+                    force_map[i] = result.x.segment(f_idx, 3);
+                    f_idx += 3;
+                }
             }
+            quadruped_->setFootGeneralizedForce(force_map);
         }
         // for (int i = 0; i < N; ++i) {
         //     U.col(i) = result.x.segment(nu * i, nu);
@@ -292,6 +296,7 @@ void Locomotion::solveConvexMpc(const EstimatedState &state, const std::bitset<f
 
 void Locomotion::setupParam(const EstimatedState &state) {
     body_height_ = quadruped_->centerOfMass().z();
+    // body_height_ = quadruped_->bodyHeight().z();
 
     double x_vel_cmd;
     double y_vel_cmd;
@@ -522,7 +527,7 @@ Option<FootId> LittleDog::getFootId(const std::string &foot_name) const {
 const std::array<Eigen::Vector3d, foot_num> &LittleDog::footPosition() const { return foot_pos_; }
 
 void LittleDog::update(const std::vector<ObjectCollision> &collisions) {
-    bool no_collision = true;
+    int collision_num = 0;
     std::bitset<foot_num> cld_info;
 
     for (auto &collision : collisions) {
@@ -531,10 +536,12 @@ void LittleDog::update(const std::vector<ObjectCollision> &collisions) {
             for (auto &result : collision.results) {
                 if (result.second.collision()) {
                     foot_pos_.at(static_cast<int>(fid.value())) = result.second.witness_a.cast<double>();
+                    utils::println("fid={}, foot pos={}", static_cast<int>(fid.value()),
+                                   foot_pos_.at(static_cast<int>(fid.value())));
                 }
             }
             cld_info[static_cast<int>(fid.value())] = true;
-            no_collision = false;
+            collision_num += 1;
         } else if (auto fid = getFootId(collision.sub_obj_b->name())) {
             for (auto &result : collision.results) {
                 if (result.second.collision()) {
@@ -542,12 +549,13 @@ void LittleDog::update(const std::vector<ObjectCollision> &collisions) {
                 }
             }
             cld_info[static_cast<int>(fid.value())] = true;
-            no_collision = false;
+            collision_num += 1;
         }
     }
 
     auto *mutibody = static_cast<physics::MultiBody *>(physics_material.get());
-    if (!no_collision) {
+    mutibody->generalizedForce().setZero();
+    if (collision_num > 0) {
         locomotion_.step(cld_info);
     } else {
         mutibody->generalizedForce().setZero();
@@ -577,58 +585,130 @@ Eigen::MatrixXd LittleDog::footJacobian(FootId foot_id) const {
     return J;
 }
 
-void LittleDog::setFootGeneralizedForce(FootId foot_id, const Eigen::Vector3d &force) {
+void LittleDog::setFootGeneralizedForce(const std::unordered_map<int, Eigen::Vector3d> &force_map) {
     auto *mutibody = static_cast<physics::MultiBody *>(physics_material.get());
-    int id = static_cast<int>(foot_id);
-    Eigen::MatrixXd J;
-    switch (foot_id) {
-    case FootId::FrontLeft: {
-        auto fl_knee = getJoint("front_left_knee");
-        Eigen::Vector3d r_i = fl_knee->frame().mapFromWorldToLocalPosition(foot_pos_[id].cast<float>()).cast<double>();
-        Eigen::Vector<double, 6> F;
-        F.segment(3, 3) = fl_knee->frame().mapFromWorldToLocalVector(force.cast<float>()).cast<double>();
-        F.segment(0, 3) = utils::euclideanCross(r_i) * F.segment(3, 3);
-        J = mutibody->jacobian(getLink("front_left_lower_leg")->link_id);
-        // utils::println("front left lower tau={}", J.transpose() * F);
-        mutibody->generalizedForce().segment(6, 3) = -(J.transpose() * F).segment(6, 3);
-        break;
+    Eigen::VectorXd tau = Eigen::VectorXd::Zero(mutibody->degreeOfFreedom());
+    for (auto &id_force : force_map) {
+        int id = id_force.first;
+        FootId foot_id = static_cast<FootId>(id);
+        const Eigen::Vector3d &force = id_force.second;
+        const kinematics::RevolauteJoint *knee_joint = nullptr;
+        const kinematics::RevolauteJoint *hip_pitch_joint = nullptr;
+        const kinematics::RevolauteJoint *hip_roll_joint = nullptr;
+        switch (foot_id) {
+        case FootId::FrontLeft: {
+            knee_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_left_knee"));
+            hip_pitch_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_left_hip_pitch"));
+            hip_roll_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_left_hip_roll"));
+            break;
+        }
+        case FootId::FrontRight: {
+            knee_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_right_knee"));
+            hip_pitch_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_right_hip_pitch"));
+            hip_roll_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_right_hip_roll"));
+            break;
+        }
+        case FootId::BackLeft: {
+            knee_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_left_knee"));
+            hip_pitch_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_left_hip_pitch"));
+            hip_roll_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_left_hip_roll"));
+            break;
+        }
+        case FootId::BackRight: {
+            knee_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_right_knee"));
+            hip_pitch_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_right_hip_pitch"));
+            hip_roll_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_right_hip_roll"));
+            break;
+        }
+        default:
+            break;
+        }
+        // knee foot force
+        Eigen::Vector3d r_i =
+            knee_joint->frame().mapFromWorldToLocalPosition(foot_pos_[id].cast<float>()).cast<double>();
+        Eigen::Vector<double, 6> knee_foot_force;
+        knee_foot_force.segment(3, 3) =
+            knee_joint->frame().mapFromWorldToLocalVector(force.cast<float>()).cast<double>();
+        knee_foot_force.segment(0, 3) = utils::euclideanCross(r_i) * knee_foot_force.segment(3, 3);
+        // knee gravity
+        // const auto *knee_link = mutibody->skeleton()->getLinkById(knee_joint->joint_id);
+        // utils::println("knee_link={}", knee_link->name());
+        // Eigen::Vector3d knee_r =
+        //     knee_joint->frame().mapFromWorldToLocalPosition(knee_link->frame().worldOrigin()).cast<double>();
+        // Eigen::Vector3f knee_g3(0, 0, -gravity_acc * knee_link->mass());
+        // Eigen::Vector<double, 6> knee_gravity;
+        // knee_gravity.segment(3, 3) = knee_joint->frame().mapFromWorldToLocalVector(knee_g3).cast<double>();
+        // knee_gravity.segment(0, 3) = utils::euclideanCross(knee_r) * knee_gravity.segment(3, 3);
+
+        // knee_gravity.setZero();
+
+        // Eigen::Vector<double, 6> knee_force = -(knee_gravity + knee_foot_force);
+        // Eigen::MatrixXd knee_S = Eigen::MatrixXd::Zero(6, 1);
+        // knee_S.block(0, 0, 3, 1) = knee_joint->axis().cast<double>();
+        // // joint space force, -F is to balence reaction force
+        // Eigen::VectorXd knee_tau = knee_S.transpose() * knee_force;
+
+        // // hip pitch gravity
+        // const auto *hip_pitch_link = mutibody->skeleton()->getLinkById(hip_pitch_joint->joint_id);
+        // utils::println("hip_pitch_link={}", hip_pitch_link->name());
+        // Eigen::Vector3d hip_pitch_r =
+        //     hip_pitch_joint->frame().mapFromWorldToLocalPosition(hip_pitch_link->frame().worldOrigin()).cast<double>();
+        // Eigen::Vector3f hip_pitch_g3(0, 0, -gravity_acc * hip_pitch_link->mass());
+        // Eigen::Vector<double, 6> hip_pitch_gravity;
+        // hip_pitch_gravity.segment(3, 3) =
+        // hip_pitch_joint->frame().mapFromWorldToLocalVector(hip_pitch_g3).cast<double>(); hip_pitch_gravity.segment(0,
+        // 3) = utils::euclideanCross(hip_pitch_r) * hip_pitch_gravity.segment(3, 3);
+
+        // hip_pitch_gravity.setZero();
+
+        // Eigen::Vector<double, 6> hip_pitch_force =
+        //     spatialTransformStar<double>(mutibody->spatialTransform(knee_joint->joint_id, hip_pitch_joint->joint_id))
+        //     *
+        //         knee_force -
+        //     hip_pitch_gravity;
+        // Eigen::MatrixXd hip_pitch_S = Eigen::MatrixXd::Zero(6, 1);
+        // hip_pitch_S.block(0, 0, 3, 1) = hip_pitch_joint->axis().cast<double>();
+        // // joint space force, -F is to balence reaction force
+        // Eigen::VectorXd hip_pitch_tau = hip_pitch_S.transpose() * hip_pitch_force;
+
+        // // hip roll gravity
+        // const auto *hip_roll_link = mutibody->skeleton()->getLinkById(hip_roll_joint->joint_id);
+        // utils::println("hip_roll_link={}", hip_roll_link->name());
+        // Eigen::Vector3d hip_roll_r =
+        //     hip_roll_joint->frame().mapFromWorldToLocalPosition(hip_roll_link->frame().worldOrigin()).cast<double>();
+        // Eigen::Vector3f hip_roll_g3(0, 0, -gravity_acc * hip_roll_link->mass());
+        // Eigen::Vector<double, 6> hip_roll_gravity;
+        // hip_roll_gravity.segment(3, 3) =
+        // hip_roll_joint->frame().mapFromWorldToLocalVector(hip_roll_g3).cast<double>(); hip_roll_gravity.segment(0, 3)
+        // = utils::euclideanCross(hip_roll_r) * hip_roll_gravity.segment(3, 3);
+
+        // hip_roll_gravity.setZero();
+
+        // Eigen::Vector<double, 6> hip_roll_force =
+        //     spatialTransformStar<double>(mutibody->spatialTransform(hip_pitch_joint->joint_id,
+        //     hip_roll_joint->joint_id))
+        //     *
+        //         hip_pitch_force -
+        //     hip_roll_gravity;
+        // Eigen::MatrixXd hip_roll_S = Eigen::MatrixXd::Zero(6, 1);
+        // hip_roll_S.block(0, 0, 3, 1) = hip_roll_joint->axis().cast<double>();
+        // // joint space force, -F is to balence reaction force
+        // Eigen::VectorXd hip_roll_tau = hip_roll_S.transpose() * hip_roll_force;
+
+        // mutibody->setJointGeneralizedForce(knee_joint->joint_id, knee_tau);
+        // mutibody->setJointGeneralizedForce(hip_pitch_joint->joint_id, hip_pitch_tau);
+        // mutibody->setJointGeneralizedForce(hip_roll_joint->joint_id, hip_roll_tau);
+        // utils::println("foot id={}", id);
+        // utils::println("knee_tau={}", knee_tau);
+        // utils::println("hip_pitch_tau={}", hip_pitch_tau);
+        // utils::println("hip_roll_tau={}", hip_roll_tau);
+
+        const Eigen::MatrixXd &J = mutibody->jacobian(knee_joint->joint_id);
+        tau += (J.transpose() * knee_foot_force);
     }
-    case FootId::FrontRight: {
-        auto fr_knee = getJoint("front_right_knee");
-        Eigen::Vector3d r_i = fr_knee->frame().mapFromWorldToLocalPosition(foot_pos_[id].cast<float>()).cast<double>();
-        Eigen::Vector<double, 6> F;
-        F.segment(3, 3) = fr_knee->frame().mapFromWorldToLocalVector(force.cast<float>()).cast<double>();
-        F.segment(0, 3) = utils::euclideanCross(r_i) * F.segment(3, 3);
-        J = mutibody->jacobian(getLink("front_right_lower_leg")->link_id);
-        // utils::println("front right lower tau={}", J.transpose() * F);
-        mutibody->generalizedForce().segment(15, 3) = -(J.transpose() * F).segment(15, 3);
-        break;
-    }
-    case FootId::BackLeft: {
-        auto bl_knee = getJoint("back_left_knee");
-        Eigen::Vector3d r_i = bl_knee->frame().mapFromWorldToLocalPosition(foot_pos_[id].cast<float>()).cast<double>();
-        Eigen::Vector<double, 6> F;
-        F.segment(3, 3) = bl_knee->frame().mapFromWorldToLocalVector(force.cast<float>()).cast<double>();
-        F.segment(0, 3) = utils::euclideanCross(r_i) * F.segment(3, 3);
-        J = mutibody->jacobian(getLink("back_left_lower_leg")->link_id);
-        // utils::println("back left lower tau={}", J.transpose() * F);
-        mutibody->generalizedForce().segment(9, 3) = -(J.transpose() * F).segment(9, 3);
-        break;
-    }
-    case FootId::BackRight: {
-        auto br_knee = getJoint("back_right_knee");
-        Eigen::Vector3d r_i = br_knee->frame().mapFromWorldToLocalPosition(foot_pos_[id].cast<float>()).cast<double>();
-        Eigen::Vector<double, 6> F;
-        F.segment(3, 3) = br_knee->frame().mapFromWorldToLocalVector(force.cast<float>()).cast<double>();
-        F.segment(0, 3) = utils::euclideanCross(r_i) * F.segment(3, 3);
-        J = mutibody->jacobian(getLink("back_right_lower_leg")->link_id);
-        // utils::println("back right lower tau={}", J.transpose() * F);
-        mutibody->generalizedForce().segment(12, 3) = -(J.transpose() * F).segment(12, 3);
-        break;
-    }
-    default:
-        break;
-    }
+    mutibody->generalizedForce() = -tau;
+    mutibody->generalizedForce().segment(0, 6).setZero();
+    // utils::println("J^T*f={}", tau);
 }
 
 Eigen::Vector3d LittleDog::bodyHeight() const { return getLink("body")->frame().worldOrigin().cast<double>(); }

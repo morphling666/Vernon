@@ -180,12 +180,22 @@ template <typename T> MultibodyMinimalCoordinates<T>::MultibodyMinimalCoordinate
     setSkeleton(skeleton);
 }
 
+template <typename T>
+void MultibodyMinimalCoordinates<T>::setJointGeneralizedForce(int jid, const Eigen::VectorX<T> &j_tau) {
+    generalized_force.segment(joint_start_index[jid], _skeleton->getJointById(jid)->degreeOfFreedom()) = j_tau;
+}
+
 template <typename T> const MotionVector<T> &MultibodyMinimalCoordinates<T>::spatialVelocity(int link_id) const {
     return spatial_velocity[link_id];
 }
 
 template <typename T> const Eigen::MatrixX<T> &MultibodyMinimalCoordinates<T>::jacobian(int link_id) const {
     return Jacobi[link_id];
+}
+
+template <typename T>
+const SpatialMatrix<T> &MultibodyMinimalCoordinates<T>::spatialTransform(int from_id, int to_id) const {
+    return X[from_id][to_id];
 }
 
 template <typename T> void MultibodyMinimalCoordinates<T>::updateCurrentStateImpl() {

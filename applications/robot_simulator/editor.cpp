@@ -351,8 +351,8 @@ void RobotSim::loadProject() {
     std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
     auto *plane = ground->addGeometry<geometry::PlaneMesh>(10, 10);
     plane->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), utils::Transform3f::ImplUpdate);
-    plane->translate(Eigen::Vector3f(0, 0, -0.2), utils::Transform3f::FrameUpdate);
-    ground->addCollider<geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.2));
+    plane->translate(Eigen::Vector3f(0, 0, -0.18), utils::Transform3f::FrameUpdate);
+    ground->addCollider<geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.18));
     // auto *rigid_body = ground->setPhysicsMaterial<physics::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsMaterial<physics::Particle>(ground.get());
     auto tile = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();

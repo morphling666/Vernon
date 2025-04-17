@@ -87,7 +87,7 @@ public:
     Eigen::Vector3d bodyHeight() const;
 
     Eigen::MatrixXd footJacobian(FootId foot_id) const;
-    void setFootGeneralizedForce(FootId foot_id, const Eigen::Vector3d &force);
+    void setFootGeneralizedForce(const std::unordered_map<int, Eigen::Vector3d> &force_map);
 
     void update(const std::vector<ObjectCollision> &collisions) override;
 

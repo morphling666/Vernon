@@ -55,6 +55,7 @@ void Robot::setStateVector(const Eigen::VectorXd &configuration, const Eigen::Ve
     int dof = skeleton_.degreeOfFreedom();
     if (auto *multibody = dynamic_cast<physics::MultiBody *>(physicsMaterial())) {
         multibody->updateConfiguration(gv, configuration);
+        multibody->updateCurrentState();
     }
 }
 
