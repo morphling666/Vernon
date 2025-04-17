@@ -96,12 +96,15 @@ public:
     Eigen::MatrixX<T> calcInertiaTerm(const std::vector<std::vector<SpatialMatrix<T>>> &transform,
                                       const std::vector<JointParam<T>> &joint_param, const Eigen::VectorX<T> &q) const;
 
+    void setJointGeneralizedForce(int jid, const Eigen::VectorX<T> &j_tau);
+    Eigen::VectorX<T> &generalizedForce() { return generalized_force; }
+
     const Eigen::VectorX<T> &configurationState() const { return configuration; }
     const Eigen::VectorX<T> &generalizedVelocity() const { return generalized_velocity; }
-    Eigen::VectorX<T> &generalizedForce() { return generalized_force; }
 
     const MotionVector<T> &spatialVelocity(int link_id) const;
     const Eigen::MatrixX<T> &jacobian(int link_id) const;
+    const SpatialMatrix<T> &spatialTransform(int from_id, int to_id) const;
     const Eigen::MatrixX<T> &inertiaTerm() const { return inertia_term; }
     const Eigen::VectorX<T> &CTerm() const { return C_term; }
 
@@ -113,8 +116,8 @@ protected:
     SpatialMatrix<T> calcSpatialInertia(int joint_id, const Eigen::VectorX<T> &q) const;
 
     kinematics::Skeleton *_skeleton;
-    std::vector<kinematics::Joint *> joints;
-    std::vector<kinematics::Link *> links;
+    // std::vector<kinematics::Joint *> joints;
+    // std::vector<kinematics::Link *> links;
     // generalized_velocity/generalized_accelerate start index
     std::vector<int> joint_start_index;
     // configuration start index
