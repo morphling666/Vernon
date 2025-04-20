@@ -198,6 +198,12 @@ const SpatialMatrix<T> &MultibodyMinimalCoordinates<T>::spatialTransform(int fro
     return X[from_id][to_id];
 }
 
+template <typename T>
+std::pair<int, int> MultibodyMinimalCoordinates<T>::stateOffset(const std::string &joint_name) const {
+    const auto *joint = _skeleton->getJointByName(joint_name);
+    return {joint_config_start_index[joint->joint_id], joint_start_index[joint->joint_id]};
+}
+
 template <typename T> void MultibodyMinimalCoordinates<T>::updateCurrentStateImpl() {
     int DoF = _skeleton->degreeOfFreedom();
     int link_num = _skeleton->links().size();
@@ -430,7 +436,9 @@ Eigen::Matrix3d MultiBody::inertia() const {
     for (auto &link : _skeleton->links()) {
         double m = link.second->mass();
         Eigen::Vector3d d = link.second->frame().worldOrigin().cast<double>() - com;
-        I += link.second->inertia() + m * (d.dot(d) * Eigen::Matrix3d::Identity() - d * d.transpose());
+        Eigen::Matrix3d orient = link.second->frame().worldAxis().cast<double>();
+        I += orient * link.second->inertia() * orient.transpose() +
+             m * (d.dot(d) * Eigen::Matrix3d::Identity() - d * d.transpose());
     }
     return I;
 }

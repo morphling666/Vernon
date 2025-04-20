@@ -177,3 +177,14 @@ TEST(TransformTest, JointLinkTransform) {
     std::cout << "point1 pos=" << p1.getPosition() << std::endl;
     std::cout << "point2 pos=" << p2.getPosition() << std::endl;
 }
+
+TEST(TransformTest, QuaternionToRpy) {
+    // 示例四元数（假设已归一化）
+    Eigen::Quaterniond quaternion(0.983, 0.034, 0.096, 0.146); // w, x, y, z
+
+    // 计算欧拉角
+    Eigen::Vector3d eulerAngles = vernon::utils::getEulerFromQuaternion(quaternion);
+    auto gap = quaternion.toRotationMatrix() -
+               vernon::utils::getRotationFromEuler<double>(eulerAngles[0], eulerAngles[1], eulerAngles[2]);
+    EXPECT_TRUE(gap.norm() < 0.1);
+}
