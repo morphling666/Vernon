@@ -49,7 +49,7 @@ void Locomotion::solveConvexMpc(const EstimatedState &state, const std::bitset<f
 
         Eigen::Vector3d v_des_robot(vel_xy_des_.x(), vel_xy_des_.y(), 0);
         Eigen::Vector3d v_des_world = omni_mode_ ? v_des_robot : state.rBody.transpose() * v_des_robot;
-
+        utils::println("body height={}", body_height_);
         Eigen::VectorXd traj_initial(nx);
         if (current_gait_ == GaitKind::Standing) {
             traj_initial << rpy_des_.x(), // roll
@@ -124,6 +124,7 @@ void Locomotion::solveConvexMpc(const EstimatedState &state, const std::bitset<f
         double phi = 0;
         Eigen::Matrix3d inverse_I = quadruped_->inertia().inverse();
         double mass = quadruped_->mass();
+        utils::println("inertia={}", quadruped_->inertia());
 
         Eigen::MatrixXd Ac = Eigen::MatrixXd::Zero(nx, nx);
         Eigen::Matrix3d Rz;
@@ -488,6 +489,28 @@ void Locomotion::step(const std::bitset<foot_num> &cld_info) {
 LittleDog::LittleDog() : locomotion_(this, 0.02, 1) {
     robotics::URDFLoader loader(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
     loader >> *this;
+    Eigen::VectorXd config = Eigen::VectorXd::Zero(configLength());
+    config(0) = 1;
+    auto *mutibody = static_cast<physics::MultiBody *>(physics_material.get());
+    std::pair<int, int> offset;
+    offset = mutibody->stateOffset("front_left_knee");
+    config(offset.first) = M_PI / 3;
+    offset = mutibody->stateOffset("front_left_hip_pitch");
+    config(offset.first) = -M_PI / 6;
+    offset = mutibody->stateOffset("front_right_knee");
+    config(offset.first) = M_PI / 3;
+    offset = mutibody->stateOffset("front_right_hip_pitch");
+    config(offset.first) = -M_PI / 6;
+
+    offset = mutibody->stateOffset("back_left_knee");
+    config(offset.first) = -M_PI / 3;
+    offset = mutibody->stateOffset("back_left_hip_pitch");
+    config(offset.first) = M_PI / 6;
+    offset = mutibody->stateOffset("back_right_knee");
+    config(offset.first) = -M_PI / 3;
+    offset = mutibody->stateOffset("back_right_hip_pitch");
+    config(offset.first) = M_PI / 6;
+    setStateVector(config, Eigen::VectorXd::Zero(degreeOfFreedom()));
 }
 
 Eigen::Vector3d LittleDog::getHipLocation(FootId foot_id) const {
@@ -554,6 +577,7 @@ void LittleDog::update(const std::vector<ObjectCollision> &collisions) {
     }
 
     auto *mutibody = static_cast<physics::MultiBody *>(physics_material.get());
+
     mutibody->generalizedForce().setZero();
     if (collision_num > 0) {
         locomotion_.step(cld_info);
@@ -561,28 +585,6 @@ void LittleDog::update(const std::vector<ObjectCollision> &collisions) {
         mutibody->generalizedForce().setZero();
     }
     utils::println("gf = {}", mutibody->generalizedForce());
-}
-
-Eigen::MatrixXd LittleDog::footJacobian(FootId foot_id) const {
-    const auto *mutibody = static_cast<const physics::MultiBody *>(physics_material.get());
-    Eigen::MatrixXd J;
-    switch (foot_id) {
-    case FootId::FrontLeft:
-        J = mutibody->jacobian(getLink("front_left_lower_leg")->link_id);
-        break;
-    case FootId::FrontRight:
-        J = mutibody->jacobian(getLink("front_right_lower_leg")->link_id);
-        break;
-    case FootId::BackLeft:
-        J = mutibody->jacobian(getLink("back_left_lower_leg")->link_id);
-        break;
-    case FootId::BackRight:
-        J = mutibody->jacobian(getLink("back_right_lower_leg")->link_id);
-        break;
-    default:
-        break;
-    }
-    return J;
 }
 
 void LittleDog::setFootGeneralizedForce(const std::unordered_map<int, Eigen::Vector3d> &force_map) {
@@ -706,9 +708,10 @@ void LittleDog::setFootGeneralizedForce(const std::unordered_map<int, Eigen::Vec
         const Eigen::MatrixXd &J = mutibody->jacobian(knee_joint->joint_id);
         tau += (J.transpose() * knee_foot_force);
     }
-    mutibody->generalizedForce() = -tau;
-    mutibody->generalizedForce().segment(0, 6).setZero();
-    // utils::println("J^T*f={}", tau);
+    mutibody->generalizedForce() = mutibody->CTerm() - tau;
+    // mutibody->generalizedForce().segment(0, 6).setZero();
+    // mutibody->generalizedForce() = mutibody->CTerm();
+    // utils::println("Cterm={}", mutibody->CTerm());
 }
 
 Eigen::Vector3d LittleDog::bodyHeight() const { return getLink("body")->frame().worldOrigin().cast<double>(); }
@@ -719,7 +722,7 @@ EstimatedState LittleDog::estimateCurrentState() {
     int config_len = configLength();
     Eigen::Matrix3d rbody = getLink("body")->frame().worldAxis().cast<double>();
     Eigen::Vector3d com = centerOfMass();
-    Eigen::Vector3d rpy(0, 0, 0);
+    Eigen::Vector3d rpy = rbody.eulerAngles(0, 1, 2);
     return EstimatedState{
         x.segment(0, config_len), x.segment(config_len, dof), std::move(rbody), com, com, std::move(rpy)};
 }

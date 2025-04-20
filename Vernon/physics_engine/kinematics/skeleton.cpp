@@ -151,6 +151,8 @@ void Skeleton::finalize() {
     // fixed link as base, always number 0
     if (links_.find("world") == links_.end()) {
         links_["world"] = std::make_shared<Link>("world");
+        links_["world"]->setMass(0);
+        links_["world"]->setInertia(Eigen::Matrix3d::Zero());
     }
 
     std::string base_link = "world";

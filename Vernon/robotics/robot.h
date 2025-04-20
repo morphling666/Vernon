@@ -20,8 +20,10 @@ public:
     void addJoint(const std::shared_ptr<physics::kinematics::Joint> &joint);
     void addActuator(const std::shared_ptr<physics::kinematics::Actuator> &actuator);
     void build();
+
     /// \brief state vector x which composed with q(configuration) and v(generalized velocity)
     void setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv);
+
     /// \brief joint space force u
     void setInputForce(const Eigen::VectorXd &input);
     [[nodiscard]] Eigen::VectorXd getStateVector() const;

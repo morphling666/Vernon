@@ -87,6 +87,10 @@ public:
     /// \param q: configuration in rest frame
     IKResult<T> inverseKinematics(const Eigen::VectorX<T> &gv_dot, const Eigen::VectorX<T> &gv,
                                   const Eigen::VectorX<T> &q) const;
+    /// \brief get state offset
+    /// \param joint_name: joint name
+    /// \return config offset and generalized velocity offset
+    [[nodiscard]] std::pair<int, int> stateOffset(const std::string &joint_name) const;
     /// \brief forward kinematics helper function
     /// \param tau: generalized force in local frame
     /// \param gv: generalized velocity in rest frame
@@ -101,6 +105,7 @@ public:
 
     const Eigen::VectorX<T> &configurationState() const { return configuration; }
     const Eigen::VectorX<T> &generalizedVelocity() const { return generalized_velocity; }
+    const Eigen::VectorX<T> &generalizedAcceleration() const { return generalized_accelerate; }
 
     const MotionVector<T> &spatialVelocity(int link_id) const;
     const Eigen::MatrixX<T> &jacobian(int link_id) const;
