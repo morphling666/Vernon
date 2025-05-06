@@ -2,6 +2,113 @@
 
 namespace vernon::geometry {
 
+// bmesh vertex
+bool BMeshVertex::isAdjacentManifold() const {
+    // no adjacent vertex which is manifold
+    if (!disk_link.size())
+        return false;
+
+    for (auto &node : disk_link.nodes()) {
+        std::unordered_set<BMeshVertex *> visited;
+        BMeshVertex *adj_v = node.first;
+        visited.insert(adj_v);
+        bool res = recursiveVisit(adj_v, visited);
+        if (!res)
+            return false;
+        // if exist one node can access all node with succ(), it is manifold
+        if (visited.size() == disk_link.size())
+            return true;
+    }
+    return false;
+}
+
+bool BMeshVertex::recursiveVisit(BMeshVertex *v, std::unordered_set<BMeshVertex *> &visited) const {
+    auto succ_nodes = disk_link.succ(v);
+    if (!succ_nodes.size())
+        return true;
+    else if (succ_nodes.size() == 1) {
+        BMeshVertex *adj_v = succ_nodes.begin()->first;
+        if (visited.count(adj_v)) {
+            // loop found
+            return true;
+        }
+        visited.insert(adj_v);
+        return recursiveVisit(adj_v, visited);
+    }
+    // have multiple succ node, must not be manifold
+    return false;
+}
+
+// bmesh edge
+UndirectedEdge BMeshEdge::edgeIndex() const { return UndirectedEdge{v1->vertex_id, v2->vertex_id}; }
+
+// bmesh partial edge
+DirectedEdge BMeshPartialEdge::edgeIndex() const {
+    BMeshVertex *bv = (e->v1 == v) ? e->v2 : e->v1;
+    return DirectedEdge{v->vertex_id, bv->vertex_id};
+}
+
+int BMeshPartialEdge::radialSize() const {
+    const BMeshPartialEdge *tmp = this;
+    int loop_size = 0;
+    do {
+        tmp = tmp->radial_next;
+        ++loop_size;
+    } while (tmp != this);
+    return loop_size;
+}
+
+std::vector<BMeshPartialEdge *> BMeshPartialEdge::radialCircle() {
+    std::vector<BMeshPartialEdge *> circle;
+    BMeshPartialEdge *tmp = this;
+    do {
+        circle.emplace_back(tmp);
+        tmp = tmp->radial_next;
+    } while (tmp != this);
+    return circle;
+}
+
+int BMeshPartialEdge::faceSize() const {
+    const BMeshPartialEdge *tmp = this;
+    int loop_size = 0;
+    do {
+        tmp = tmp->next;
+        ++loop_size;
+    } while (tmp != this);
+    return loop_size;
+}
+
+std::vector<BMeshPartialEdge *> BMeshPartialEdge::faceCircle() {
+    std::vector<BMeshPartialEdge *> circle;
+    BMeshPartialEdge *tmp = this;
+    do {
+        circle.emplace_back(tmp);
+        tmp = tmp->next;
+    } while (tmp != this);
+    return circle;
+}
+
+bool BMeshPartialEdge::existInFaceCircle(const BMeshPartialEdge *pe) const {
+    const BMeshPartialEdge *tmp = this;
+    do {
+        if (pe == tmp) {
+            return true;
+        }
+        tmp = tmp->next;
+    } while (tmp != this);
+    return false;
+}
+
+void BMeshPartialEdge::appendToRadialCircle(BMeshPartialEdge *new_edge) {
+    // append after radial_prev
+    BMeshPartialEdge *prev = radial_prev;
+    prev->radial_next = new_edge;
+    new_edge->radial_prev = prev;
+
+    radial_prev = new_edge;
+    new_edge->radial_next = this;
+}
+
 BMesh::BMesh(const BMesh &mesh) { *this = mesh; }
 
 BMesh::BMesh(BMesh &&mesh) noexcept { *this = std::move(mesh); }
@@ -332,6 +439,8 @@ bool BMesh::isManifold() const {
 
 const std::vector<std::unique_ptr<BMeshVertex>> &BMesh::vertices() const { return vertex_data_; }
 
+const std::unordered_map<UndirectedEdge, std::unique_ptr<BMeshEdge>> &BMesh::edges() const { return edge_data_; }
+
 const BMeshVertex *BMesh::vertex(VertexId id) const {
     if (vid_to_offset_.count(id)) {
         return vertex_data_.at(vid_to_offset_.at(id)).get();
@@ -375,11 +484,20 @@ const BMeshFace *BMesh::face(FaceId id) const {
     return nullptr;
 }
 
-std::unordered_map<VertexId, size_t> BMesh::flattenVertexIndex() const { return {}; }
+std::unordered_map<VertexId, size_t> BMesh::flattenVertexIndex() const { return vid_to_offset_; }
 
-std::unordered_map<UndirectedEdge, size_t> BMesh::flattenEdgeIndex() const { return {}; }
+std::unordered_map<DirectedEdge, size_t> BMesh::flattenEdgeIndex() const {
+    std::unordered_map<DirectedEdge, size_t> edge_to_index;
+    size_t eid = 0;
+    for (const auto &edge : edge_data_) {
+        // assume this as positive direction
+        DirectedEdge de{edge.first.u, edge.first.v};
+        edge_to_index[de] = eid++;
+    }
+    return edge_to_index;
+}
 
-std::unordered_map<FaceId, size_t> BMesh::flattenFaceIndex() const { return {}; }
+std::unordered_map<FaceId, size_t> BMesh::flattenFaceIndex() const { return fid_to_offset_; }
 
 size_t BMesh::vertexNum() const { return vertex_data_.size(); }
 

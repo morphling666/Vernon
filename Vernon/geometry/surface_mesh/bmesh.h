@@ -17,50 +17,19 @@ struct BMeshFace;
 
 struct BMeshVertex {
     BMeshVertex(VertexId vid) : vertex_id(vid) {}
-    bool isAdjacentManifold() const {
-        // no adjacent vertex which is manifold
-        if (!disk_link.size())
-            return false;
-
-        for (auto &node : disk_link.nodes()) {
-            std::unordered_set<BMeshVertex *> visited;
-            BMeshVertex *adj_v = node.first;
-            visited.insert(adj_v);
-            bool res = recursiveVisit(adj_v, visited);
-            if (!res)
-                return false;
-            // if exist one node can access all node with succ(), it is manifold
-            if (visited.size() == disk_link.size())
-                return true;
-        }
-        return false;
-    }
+    /// \brief check vertex adjacent region
+    [[nodiscard]] bool isAdjacentManifold() const;
 
     VertexId vertex_id;
     // disk circle
     utils::DirectedGraph<BMeshVertex *> disk_link;
 
 private:
-    bool recursiveVisit(BMeshVertex *v, std::unordered_set<BMeshVertex *> &visited) const {
-        auto succ_nodes = disk_link.succ(v);
-        if (!succ_nodes.size())
-            return true;
-        else if (succ_nodes.size() == 1) {
-            BMeshVertex *adj_v = succ_nodes.begin()->first;
-            if (visited.count(adj_v)) {
-                // loop found
-                return true;
-            }
-            visited.insert(adj_v);
-            return recursiveVisit(adj_v, visited);
-        }
-        // have multiple succ node, must not be manifold
-        return false;
-    }
+    bool recursiveVisit(BMeshVertex *v, std::unordered_set<BMeshVertex *> &visited) const;
 };
 
 struct BMeshEdge {
-    UndirectedEdge edgeIndex() const { return UndirectedEdge{v1->vertex_id, v2->vertex_id}; }
+    [[nodiscard]] UndirectedEdge edgeIndex() const;
     BMeshVertex *v1;
     BMeshVertex *v2;
     BMeshPartialEdge *pe;
@@ -68,70 +37,20 @@ struct BMeshEdge {
 
 /// \brief extension to halfedge, support radial circle info instead of edge pair
 struct BMeshPartialEdge {
-    DirectedEdge edgeIndex() const {
-        // std::cout << "v="<<v <<",e="<<e<<",f=" << f << std::endl;
-        BMeshVertex *bv = (e->v1 == v) ? e->v2 : e->v1;
-        // std::cout << "vid="<<v->vertex_id << std::endl;
-        // std::cout << "bv="<<bv<<",id="<<bv->vertex_id << std::endl;
-        return DirectedEdge{v->vertex_id, bv->vertex_id};
-    }
-    /// \brief radial circle edge number, must be larger and equal than 1
-    int radialSize() const {
-        const BMeshPartialEdge *tmp = this;
-        int loop_size = 0;
-        do {
-            tmp = tmp->radial_next;
-            ++loop_size;
-        } while (tmp != this);
-        return loop_size;
-    }
-    std::vector<BMeshPartialEdge *> radialCircle() {
-        std::vector<BMeshPartialEdge *> circle;
-        BMeshPartialEdge *tmp = this;
-        do {
-            circle.emplace_back(tmp);
-            tmp = tmp->radial_next;
-        } while (tmp != this);
-        return circle;
-    }
-    int faceSize() const {
-        const BMeshPartialEdge *tmp = this;
-        int loop_size = 0;
-        do {
-            tmp = tmp->next;
-            ++loop_size;
-        } while (tmp != this);
-        return loop_size;
-    }
-    std::vector<BMeshPartialEdge *> faceCircle() {
-        std::vector<BMeshPartialEdge *> circle;
-        BMeshPartialEdge *tmp = this;
-        do {
-            circle.emplace_back(tmp);
-            // std::cout << "face=" << tmp << std::endl;
-            tmp = tmp->next;
-        } while (tmp != this);
-        return circle;
-    }
-    bool existInFaceCircle(BMeshPartialEdge *pe) const {
-        const BMeshPartialEdge *tmp = this;
-        do {
-            if (pe == tmp) {
-                return true;
-            }
-            tmp = tmp->next;
-        } while (tmp != this);
-        return false;
-    }
-    void appendToRadialCircle(BMeshPartialEdge *new_edge) {
-        // append after radial_prev
-        BMeshPartialEdge *prev = radial_prev;
-        prev->radial_next = new_edge;
-        new_edge->radial_prev = prev;
+    std::vector<BMeshPartialEdge *> radialCircle();
 
-        radial_prev = new_edge;
-        new_edge->radial_next = this;
-    }
+    std::vector<BMeshPartialEdge *> faceCircle();
+
+    [[nodiscard]] DirectedEdge edgeIndex() const;
+    /// \brief radial circle edge number, must be larger and equal than 1
+    [[nodiscard]] int radialSize() const;
+
+    [[nodiscard]] int faceSize() const;
+
+    [[nodiscard]] bool existInFaceCircle(const BMeshPartialEdge *pe) const;
+
+    void appendToRadialCircle(BMeshPartialEdge *new_edge);
+
     BMeshVertex *v;
     BMeshEdge *e;
     BMeshFace *f;
@@ -190,6 +109,8 @@ public:
 
     [[nodiscard]] const std::vector<std::unique_ptr<BMeshVertex>> &vertices() const;
 
+    [[nodiscard]] const std::unordered_map<UndirectedEdge, std::unique_ptr<BMeshEdge>> &edges() const;
+
     [[nodiscard]] const BMeshVertex *vertex(VertexId id) const;
 
     [[nodiscard]] const BMeshPartialEdge *partialEdge(VertexId a, VertexId b, FaceId fid) const;
@@ -203,8 +124,8 @@ public:
     /// \brief make vertex id to 0,1,2,3,...
     [[nodiscard]] std::unordered_map<VertexId, size_t> flattenVertexIndex() const;
 
-    /// \brief make edge id to 0,1,2,3,...
-    [[nodiscard]] std::unordered_map<UndirectedEdge, size_t> flattenEdgeIndex() const;
+    /// \brief make edge id to 0,1,2,3,..., assume key as positive direction
+    [[nodiscard]] std::unordered_map<DirectedEdge, size_t> flattenEdgeIndex() const;
 
     /// \brief make face id to 0,1,2,3,...
     [[nodiscard]] std::unordered_map<FaceId, size_t> flattenFaceIndex() const;
