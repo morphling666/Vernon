@@ -33,9 +33,10 @@ void URDFLoader::urdfParser() {
             } else if (in_type == "transmission") {
                 URDFTransmission transmission = transmissionParser(inertial_elem);
                 transmissions[transmission.name] = transmission;
-            } else if (in_type == "frame")
-                frameParser(inertial_elem);
-            else if (in_type == "material") {
+            } else if (in_type == "frame") {
+                URDFFrame frame = frameParser(inertial_elem);
+                frames[frame.name] = frame;
+            } else if (in_type == "material") {
                 URDFMaterial material = materialParser(inertial_elem);
                 materials[material.name] = material;
             }
@@ -228,6 +229,10 @@ void URDFLoader::operator>>(Robot &robot) {
     //     std::shared_ptr<physics::kinematics::Actuator> actuator;
     //     robot.addActuator(actuator);
     // }
+    // frame
+    for (auto &frame : frames) {
+        robot.addReferenceFrame(ReferenceFrame{frame.first, frame.second.link, frame.second.xyz});
+    }
     robot.build();
 }
 
@@ -306,9 +311,25 @@ URDFTransmission URDFLoader::transmissionParser(tinyxml2::XMLElement *transmissi
     return transmission;
 }
 
-void URDFLoader::frameParser(tinyxml2::XMLElement *frame_elem) {
+URDFFrame URDFLoader::frameParser(tinyxml2::XMLElement *frame_elem) {
+    URDFFrame frame;
     if (!frame_elem)
-        return;
+        return frame;
+    if (frame_elem->Attribute("name")) {
+        std::string name(frame_elem->Attribute("name"));
+        frame.name = name;
+    }
+    if (frame_elem->Attribute("link")) {
+        std::string link(frame_elem->Attribute("link"));
+        frame.link = link;
+    }
+    if (frame_elem->Attribute("xyz")) {
+        std::string xyz_str(frame_elem->Attribute("xyz"));
+        std::vector<ConstView<std::string>> xyz_list = split<std::string>(xyz_str, " ");
+        frame.xyz = Eigen::Vector3d(std::stod(xyz_list[0].toValue()), std::stod(xyz_list[1].toValue()),
+                                    std::stod(xyz_list[2].toValue()));
+    }
+    return frame;
 }
 
 URDFVisual URDFLoader::visualParser(tinyxml2::XMLElement *visual_elem) {

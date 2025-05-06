@@ -303,7 +303,7 @@ CollsionResult GJK::minPenetrationDepth(const std::unordered_map<int, double> &l
         if (!simplex_vertex.count(expand_idx)) {
             simplex_vertex[expand_idx] = shape_a.points[witness.first] - shape_b.points[witness.second];
             // simplex add face
-            std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> edges;
+            std::unordered_set<UndirectedEdge> edges;
             for (auto it = simplexes.begin(); it != simplexes.end();) {
                 auto s = *it;
                 // visible to expand vertex

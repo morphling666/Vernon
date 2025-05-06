@@ -123,6 +123,12 @@ struct URDFTransmission {
     double mechanical_reduction;
 };
 
+struct URDFFrame {
+    std::string name;
+    std::string link;
+    Eigen::Vector3d xyz;
+};
+
 class URDFLoader {
 public:
     URDFLoader(std::filesystem::path file_path);
@@ -133,7 +139,7 @@ protected:
     URDFLink linkParser(tinyxml2::XMLElement *link_elem);
     URDFJoint jointParser(tinyxml2::XMLElement *joint_elem);
     URDFTransmission transmissionParser(tinyxml2::XMLElement *transmission_elem);
-    void frameParser(tinyxml2::XMLElement *frame_elem);
+    URDFFrame frameParser(tinyxml2::XMLElement *frame_elem);
 
     URDFVisual visualParser(tinyxml2::XMLElement *visual_elem);
     URDFCollision collisionParser(tinyxml2::XMLElement *collision_elem);
@@ -162,6 +168,7 @@ protected:
     std::unordered_map<std::string, URDFLink> links;
     std::unordered_map<std::string, URDFJoint> joints;
     std::unordered_map<std::string, URDFTransmission> transmissions;
+    std::unordered_map<std::string, URDFFrame> frames;
 };
 
 } // namespace robotics

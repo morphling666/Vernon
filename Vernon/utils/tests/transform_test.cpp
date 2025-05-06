@@ -29,6 +29,7 @@ TEST(TransformTest, TransformUtils) {
     EXPECT_EQ(t, Eigen::Vector3f(1.0, 2.0, 1.5));
     EXPECT_EQ(r, rot3);
     EXPECT_EQ(s, Eigen::Vector3f(1.0, 2.0, 1.5));
+    utils::polarDecompose<float, 3>(test_transform.block(0, 0, 3, 3));
 }
 
 TEST(TransformTest, Transform2D) {

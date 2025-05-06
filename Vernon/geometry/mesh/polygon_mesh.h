@@ -191,7 +191,7 @@ public:
     size_t maxVertexIndex() { return max_vert_idx; }
     // fetch mesh primitives
     std::unordered_map<int, HalfEdgeVertex *> &getVertices();
-    std::unordered_map<DirectedEdge, HalfEdgeEdge *, DirectedEdge::Hash> &getHalfEdges();
+    std::unordered_map<DirectedEdge, HalfEdgeEdge *> &getHalfEdges();
     std::unordered_map<uint64_t, MeshEdge *> &getUndirectedEdges();
     std::unordered_map<int, HalfEdgeFace *> &getFaces();
     void getVertices(std::unordered_map<int, Eigen::Vector3f> &vertices);
@@ -241,7 +241,7 @@ protected:
     std::unordered_map<int, HalfEdgeVertex *> vertex_map;
     std::unordered_map<int, HalfEdgeFace *> face_map;
 
-    std::unordered_map<DirectedEdge, HalfEdgeEdge *, DirectedEdge::Hash> half_edge_map;
+    std::unordered_map<DirectedEdge, HalfEdgeEdge *> half_edge_map;
     std::unordered_map<uint64_t, MeshEdge *> undirected_edge_map;
     // mesh may have several boundries
     std::vector<Boundry> boundries;

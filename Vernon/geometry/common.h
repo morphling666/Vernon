@@ -43,13 +43,6 @@ struct UndirectedEdge : public EdgePair {
     UndirectedEdge(VertexId v1, VertexId v2) : EdgePair(v1, v2) {}
     bool operator==(const UndirectedEdge &ep) const { return (u == ep.u && v == ep.v) || (u == ep.v && v == ep.u); }
     bool operator!=(const UndirectedEdge &ep) const { return !(*this == ep); }
-    struct Hash {
-        size_t operator()(const UndirectedEdge &ue) const {
-            VertexId v = ue.u > ue.v ? ue.v : ue.u;
-            VertexId u = ue.u > ue.v ? ue.u : ue.v;
-            return static_cast<size_t>(u) << 32 | static_cast<size_t>(v);
-        }
-    };
 };
 
 struct DirectedEdge : public EdgePair {
@@ -57,11 +50,6 @@ struct DirectedEdge : public EdgePair {
     DirectedEdge(VertexId v1, VertexId v2) : EdgePair(v1, v2) {}
     bool operator==(const DirectedEdge &ep) const { return (u == ep.u && v == ep.v); }
     bool operator!=(const DirectedEdge &ep) const { return !(*this == ep); }
-    struct Hash {
-        size_t operator()(const DirectedEdge &de) const {
-            return static_cast<size_t>(de.u) << 32 | static_cast<size_t>(de.v);
-        }
-    };
 };
 
 struct Grid {
@@ -154,5 +142,22 @@ struct Boundry {
 
 } // namespace geometry
 } // namespace vernon
+
+namespace std {
+template <> struct hash<vernon::geometry::UndirectedEdge> {
+    std::size_t operator()(const vernon::geometry::UndirectedEdge &ue) const noexcept {
+        vernon::geometry::VertexId v = ue.u > ue.v ? ue.v : ue.u;
+        vernon::geometry::VertexId u = ue.u > ue.v ? ue.u : ue.v;
+        return static_cast<size_t>(u) << 32 | static_cast<size_t>(v);
+    }
+};
+
+template <> struct hash<vernon::geometry::DirectedEdge> {
+    std::size_t operator()(const vernon::geometry::DirectedEdge &de) const noexcept {
+        return static_cast<size_t>(de.u) << 32 | static_cast<size_t>(de.v);
+    }
+};
+
+} // namespace std
 
 #endif

@@ -22,14 +22,22 @@ struct EstimatedState {
 
 enum class GaitKind { Standing, Walking, GaitNum };
 
+struct MotionInputCommand {
+    GaitKind kind{GaitKind::Standing};
+    double yaw_turn_rate{0};
+    double x_vel_cmd{0};
+    double y_vel_cmd{0};
+};
+
 class Locomotion {
 public:
     Locomotion(LittleDog *quadruped, double dt, int iterations_per_mpc);
-    void step(const std::bitset<foot_num> &cld_info);
+    /// \brief if collision info is not match with gait info, skip this step and return false
+    bool step(const MotionInputCommand &command, const std::bitset<foot_num> &cld_info);
 
 private:
-    void setupParam(const EstimatedState &state);
-    void solveConvexMpc(const EstimatedState &state, const std::bitset<foot_num> &cld_info);
+    void setupParam(const EstimatedState &state, const MotionInputCommand &command);
+    void solveConvexMpc(const EstimatedState &state, const Eigen::Vector4d &contact_states);
     void setupMpc(int horizon, double dt);
     double dt_;
     double mpc_time_;
@@ -90,14 +98,17 @@ public:
 
     void update(const std::vector<ObjectCollision> &collisions) override;
 
-    const std::array<Eigen::Vector3d, foot_num> &footPosition() const;
-    EstimatedState estimateCurrentState();
+    [[nodiscard]] const std::array<Eigen::Vector3d, foot_num> &footPosition() const;
+    [[nodiscard]] EstimatedState estimateCurrentState() const;
+    /// \brief get foot toe position
+    [[nodiscard]] Eigen::Vector3d getFootToePosition(FootId id) const;
 
     LegController &legController() { return controller_; }
 
 private:
     [[nodiscard]] Option<FootId> getFootId(const std::string &foot_name) const;
 
+    Eigen::VectorXd init_config_;
     Locomotion locomotion_;
     LegController controller_;
     // toe position of each leg

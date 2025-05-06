@@ -8,6 +8,12 @@
 namespace vernon {
 namespace robotics {
 
+struct ReferenceFrame {
+    std::string name;
+    std::string link;
+    Eigen::Vector3d xyz;
+};
+
 /// \brief robot
 class Robot : public ObjectGroup {
 public:
@@ -19,6 +25,7 @@ public:
     void addLink(const std::shared_ptr<physics::kinematics::Link> &link);
     void addJoint(const std::shared_ptr<physics::kinematics::Joint> &joint);
     void addActuator(const std::shared_ptr<physics::kinematics::Actuator> &actuator);
+    void addReferenceFrame(const ReferenceFrame &ref_frame);
     void build();
 
     /// \brief state vector x which composed with q(configuration) and v(generalized velocity)
@@ -27,6 +34,8 @@ public:
     /// \brief joint space force u
     void setInputForce(const Eigen::VectorXd &input);
     [[nodiscard]] Eigen::VectorXd getStateVector() const;
+    /// \brief get reference frame
+    [[nodiscard]] const ReferenceFrame &getReferenceFrame(const std::string &name) const;
     /// \brief linearize on given state and input
     /// \return A matrix (\partial{f}/\partial{X}) and B matrix(\partial{f}/\partial{u})
     [[nodiscard]] std::array<Eigen::MatrixXd, 2> linearize(const Eigen::VectorXd &state,
@@ -47,6 +56,7 @@ private:
     physics::kinematics::Skeleton skeleton_;
     std::unique_ptr<physics::MultiBodyAutoDiff> model_;
     Eigen::MatrixXd input_matrix_;
+    std::unordered_map<std::string, ReferenceFrame> ref_frames_;
 };
 
 } // namespace robotics
