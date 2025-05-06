@@ -51,6 +51,44 @@ Eigen::Matrix<T, DIM + 1, DIM + 1> scale(const Eigen::Matrix<T, DIM + 1, DIM + 1
     return prev_scale * sc;
 }
 
+// Rotation-Variant SVD and Polar Decomposition, reference:
+// https://graphics.pixar.com/library/DynamicDeformablesSiggraph2020/paper.pdf
+template <typename T, int DIM>
+std::tuple<Eigen::Matrix<T, DIM, DIM>, Eigen::Matrix<T, DIM, DIM>> polarDecompose(const Eigen::Matrix<T, DIM, DIM> &F) {
+    // SVD decomposition: F = U * Σ * V^T
+    Eigen::JacobiSVD<Eigen::Matrix<T, DIM, DIM>> svd(F, Eigen::ComputeFullU | Eigen::ComputeFullV);
+    Eigen::Matrix<T, DIM, DIM> U = svd.matrixU();
+    Eigen::Matrix<T, DIM, DIM> V = svd.matrixV();
+    Eigen::Matrix<T, DIM, DIM> sigma = svd.singularValues().asDiagonal();
+
+    // R = U * V^T
+    Eigen::Matrix<T, DIM, DIM> R = U * V.transpose();
+
+    // S = V * Σ * V^T
+    Eigen::Matrix<T, DIM, DIM> S = V * sigma * V.transpose();
+
+    // refelction matrix L = [1 0     0     ]
+    //                       [0 1     0     ]
+    //                       [0 0 det(U*V^T)]
+    auto rows = F.rows();
+    auto cols = F.cols();
+    Eigen::Matrix<T, DIM, DIM> L = Eigen::MatrixX<T>::Identity(rows, cols);
+    L(rows - 1, cols - 1) = (U * V.transpose()).determinant();
+    // Computing the rotation variant of Σ:
+    sigma = sigma * L;
+    // We need to check whether the reflection is lurking in either Uˆ or Vˆ , and only apply L to that one:
+    T det_U = U.determinant();
+    T det_V = V.determinant();
+    if (det_U < 0 && det_V > 0) {
+        U = U * L;
+    }
+    if (det_U > 0 && det_V < 0) {
+        V = V * L;
+    }
+    // rotation-variant polar decomposition
+    return {U * V.transpose(), (V * sigma * V.transpose())};
+}
+
 /// \brief Function to decompose a (DIM + 1) x (DIM + 1) homogeneous transform matrix
 /// into Translation (T), Rotation (R), and Scale (S)
 template <typename T, int DIM>

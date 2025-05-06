@@ -17,6 +17,10 @@ void Robot::addActuator(const std::shared_ptr<physics::kinematics::Actuator> &ac
     skeleton_.addActuator(actuator);
 }
 
+void Robot::addReferenceFrame(const ReferenceFrame &ref_frame) { ref_frames_[ref_frame.name] = ref_frame; }
+
+const ReferenceFrame &Robot::getReferenceFrame(const std::string &name) const { return ref_frames_.at(name); }
+
 void Robot::build() {
     skeleton_.finalize();
     // after finalize, maybe some extra links (world link)/joints (floating-base joint) will be added

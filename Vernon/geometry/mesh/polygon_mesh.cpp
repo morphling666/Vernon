@@ -85,9 +85,7 @@ Eigen::Vector3f ComputeNormal(Eigen::Vector3f &p, const std::vector<HalfEdgeEdge
 
 std::unordered_map<int, HalfEdgeVertex *> &PolygonMesh::getVertices() { return vertex_map; }
 
-std::unordered_map<DirectedEdge, HalfEdgeEdge *, DirectedEdge::Hash> &PolygonMesh::getHalfEdges() {
-    return half_edge_map;
-}
+std::unordered_map<DirectedEdge, HalfEdgeEdge *> &PolygonMesh::getHalfEdges() { return half_edge_map; }
 
 std::unordered_map<uint64_t, MeshEdge *> &PolygonMesh::getUndirectedEdges() { return undirected_edge_map; }
 
@@ -958,8 +956,8 @@ void PolygonMesh::deepCopyWithMesh(const PolygonMesh &mesh) {
 void PolygonMesh::CatmullClarkSubdivision() {
     std::unordered_map<int, Eigen::Vector3f> face_point;
     std::unordered_map<int, int> face_point_index;
-    std::unordered_map<DirectedEdge, Eigen::Vector3f, DirectedEdge::Hash> edge_point;
-    std::unordered_map<DirectedEdge, int, DirectedEdge::Hash> edge_point_index;
+    std::unordered_map<DirectedEdge, Eigen::Vector3f> edge_point;
+    std::unordered_map<DirectedEdge, int> edge_point_index;
     std::unordered_map<int, Eigen::Vector3f> new_vertex_point;
     // cout<<"face point"<<endl;
     for (auto it = face_map.begin(); it != face_map.end(); ++it) {
@@ -1107,11 +1105,11 @@ void PolygonMesh::subdivision(SubdivisionType type, int level) {
 void PolygonMesh::localSubdivision(std::unordered_set<int> &face_index, std::unordered_map<int, bool> &boundry_vertex) {
     if (!face_index.size())
         return;
-    std::unordered_map<DirectedEdge, Eigen::Vector3f, DirectedEdge::Hash> edge_point;
-    std::unordered_map<DirectedEdge, int, DirectedEdge::Hash> edge_point_index;
+    std::unordered_map<DirectedEdge, Eigen::Vector3f> edge_point;
+    std::unordered_map<DirectedEdge, int> edge_point_index;
     std::unordered_map<int, Eigen::Vector3f> new_vertex_point;
 
-    std::unordered_map<DirectedEdge, HalfEdgeEdge *, DirectedEdge::Hash> local_edge_map;
+    std::unordered_map<DirectedEdge, HalfEdgeEdge *> local_edge_map;
     std::unordered_set<int> involved_vertex;
     for (auto it = face_index.begin(); it != face_index.end(); ++it) {
         HalfEdgeEdge *edge = face_map[*it]->edge;
@@ -1578,7 +1576,7 @@ int PolygonMesh::addFace(int idx, const std::vector<int> &vert_idx, const std::s
     std::unordered_map<int, HalfEdgeEdge *> vert_to_neg_edge;
     std::unordered_map<int, HalfEdgeEdge *> vert_to_pos_edge;
     std::unordered_map<int, int> vert_to_trait;
-    std::unordered_map<DirectedEdge, int, DirectedEdge::Hash> edge_to_trait;
+    std::unordered_map<DirectedEdge, int> edge_to_trait;
     int size = vert_idx.size();
     // check whether new face has edge in prev mesh
     for (int i = 0; i < size; ++i) {
@@ -2272,7 +2270,7 @@ std::vector<HalfEdgeVertex *> PolygonMesh::getMeshBoundry(int index) {
 }
 
 void PolygonMesh::getNeighbourEdges(std::vector<UndirectedEdge> &edge_pair) {
-    std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> edge_set;
+    std::unordered_set<UndirectedEdge> edge_set;
     for (auto &edge : half_edge_map) {
         if (!edge.second->isBoundary && !edge.second->pair->isBoundary) {
             int u = edge.second->next->vertex->vertex_id;
