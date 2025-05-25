@@ -97,21 +97,23 @@ private:
 
 class PhysicsSimulator : public utils::EventBundle {
 public:
-    PhysicsSimulator(Duration time_step = 20ms) : _time_step(time_step) {}
+    PhysicsSimulator(Duration time_step = 20ms) : time_step_(time_step) {}
     void bindScene(Scene *scene);
     void unbindScene(Scene *scene);
     void addObject(Object *obj);
     void addObjectGroup(ObjectGroup *obj_group);
 
-    void update();
-    void collisionDetection();
+    void update(const std::vector<ObjectCollision> &collisions);
+    std::vector<ObjectCollision> collisionDetection();
 
-protected:
-    std::vector<SimulationCluster> clusters;
-    std::unordered_map<geometry::Primitive *, PhysicsObject> phyx_object_map;
-    CollisionSystem collision_system;
+private:
+    void clustersGenerate(const std::vector<ObjectCollision> &collisions);
 
-    Duration _time_step;
+    std::vector<SimulationCluster> clusters_;
+    std::unordered_map<geometry::Primitive *, PhysicsObject> phyx_object_map_;
+    CollisionSystem collision_system_;
+
+    Duration time_step_;
 };
 
 } // namespace physics

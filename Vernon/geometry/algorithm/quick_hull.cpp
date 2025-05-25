@@ -3,9 +3,9 @@
 namespace vernon {
 namespace geometry {
 
-std::unordered_set<UndirectedEdge, UndirectedEdge::Hash>
-findBoundry(std::unordered_map<int, std::vector<int>> &convex_faces, const std::unordered_set<int> &face_index) {
-    std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> edges;
+std::unordered_set<UndirectedEdge> findBoundry(std::unordered_map<int, std::vector<int>> &convex_faces,
+                                               const std::unordered_set<int> &face_index) {
+    std::unordered_set<UndirectedEdge> edges;
     for (auto &f : face_index) {
         std::vector<int> &face_idx = convex_faces[f];
         UndirectedEdge e1(face_idx[0], face_idx[1]);
@@ -150,8 +150,7 @@ PolygonMesh *QuickHull::generate() {
                 if (aboveFace(v_id, face.second))
                     visible_set.insert(face.first);
             }
-            std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> horizon_ridge =
-                findBoundry(convex_faces, visible_set);
+            std::unordered_set<UndirectedEdge> horizon_ridge = findBoundry(convex_faces, visible_set);
             unassigned_points.clear();
             for (auto f_it = visible_set.begin(); f_it != visible_set.end(); ++f_it) {
                 convex_faces.erase(*f_it);

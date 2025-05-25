@@ -565,14 +565,14 @@ void Voronoi::reTriangularize(std::vector<int> &index) {
     }
 }
 
-void Voronoi::applyConstrainEdges(std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> &constrains_edges) {
+void Voronoi::applyConstrainEdges(std::unordered_set<UndirectedEdge> &constrains_edges) {
     vector<vector<int>> &faces_index = DelaunayMesh->getFaceIndex();
     int size = faces_index.size();
     int i = 0;
     for (auto it = constrains_edges.begin(); it != constrains_edges.end(); ++it) {
         int u = it->u;
         int v = it->v;
-        std::unordered_map<DirectedEdge, HalfEdgeEdge *, DirectedEdge::Hash> &edges = DelaunayMesh->getHalfEdges();
+        std::unordered_map<DirectedEdge, HalfEdgeEdge *> &edges = DelaunayMesh->getHalfEdges();
         if (edges.find(DirectedEdge(u, v)) != edges.end() || edges.find(DirectedEdge(v, u)) != edges.end()) {
             continue;
         }

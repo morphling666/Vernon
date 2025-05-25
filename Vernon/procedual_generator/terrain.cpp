@@ -150,8 +150,7 @@ void Terrain::generate() {
     voro->genDVPair(nodes_position);
     std::unique_ptr<Graph> graph = voro->getDelaunay()->mapToGraph();
     int rou = 1;
-    std::unordered_map<DirectedEdge, geometry::HalfEdgeEdge *, DirectedEdge::Hash> &edge_map =
-        voro->getDelaunay()->getHalfEdges();
+    std::unordered_map<DirectedEdge, geometry::HalfEdgeEdge *> &edge_map = voro->getDelaunay()->getHalfEdges();
     for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
         int u = it->first.u;
         int v = it->first.v;
@@ -163,8 +162,8 @@ void Terrain::generate() {
     int node_idx = graph->adjacent_table.begin()->first;
     ridge_graph = graph->MST(node_idx);
 
-    std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> edge_pair;
-    std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> new_edge;
+    std::unordered_set<UndirectedEdge> edge_pair;
+    std::unordered_set<UndirectedEdge> new_edge;
     for (auto it = ridge_graph->adjacent_table.begin(); it != ridge_graph->adjacent_table.end(); ++it) {
         int u = it->first;
         for (auto iter = ridge_graph->adjacent_table[u].begin(); iter != ridge_graph->adjacent_table[u].end(); ++iter) {
@@ -197,7 +196,7 @@ void Terrain::generate() {
     voro->genDVPair(nodes_position);
 
     river_graph = voro->getVoronoi()->mapToGraph();
-    std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> river_edge_pair;
+    std::unordered_set<UndirectedEdge> river_edge_pair;
     for (auto it = river_graph->adjacent_table.begin(); it != river_graph->adjacent_table.end(); ++it) {
         int u = it->first;
         for (auto iter = it->second.begin(); iter != it->second.end(); ++iter) {
@@ -269,7 +268,7 @@ void Terrain::generate() {
     voro->genDVPair(nodes_position);
 
     // make sure ridge node satisfy mesh distance lambda
-    std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> constrained_edges;
+    std::unordered_set<UndirectedEdge> constrained_edges;
     edge_pair.clear();
     new_edge.clear();
     for (auto it = ridge_graph->adjacent_table.begin(); it != ridge_graph->adjacent_table.end(); ++it) {

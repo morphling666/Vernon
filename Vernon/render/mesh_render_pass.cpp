@@ -586,8 +586,7 @@ void MeshRenderPass::renderSilhouette(Scene *scene) {
 
 void MeshRenderPass::findSilhouette(Scene *scene) {
     silhouette.clear();
-    std::unordered_map<geometry::DirectedEdge, geometry::HalfEdgeEdge *, geometry::DirectedEdge::Hash> &half_edge_map =
-        mesh->getHalfEdges();
+    std::unordered_map<geometry::DirectedEdge, geometry::HalfEdgeEdge *> &half_edge_map = mesh->getHalfEdges();
     std::unordered_map<uint64_t, geometry::MeshEdge *> &undirected_edge_map = mesh->getUndirectedEdges();
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     for (auto it = undirected_edge_map.begin(); it != undirected_edge_map.end(); ++it) {
