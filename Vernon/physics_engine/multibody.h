@@ -87,6 +87,10 @@ public:
     /// \param q: configuration in rest frame
     IKResult<T> inverseKinematics(const Eigen::VectorX<T> &gv_dot, const Eigen::VectorX<T> &gv,
                                   const Eigen::VectorX<T> &q) const;
+    /// \brief get state offset
+    /// \param joint_name: joint name
+    /// \return config offset and generalized velocity offset
+    [[nodiscard]] std::pair<int, int> stateOffset(const std::string &joint_name) const;
     /// \brief forward kinematics helper function
     /// \param tau: generalized force in local frame
     /// \param gv: generalized velocity in rest frame
@@ -96,12 +100,16 @@ public:
     Eigen::MatrixX<T> calcInertiaTerm(const std::vector<std::vector<SpatialMatrix<T>>> &transform,
                                       const std::vector<JointParam<T>> &joint_param, const Eigen::VectorX<T> &q) const;
 
+    void setJointGeneralizedForce(int jid, const Eigen::VectorX<T> &j_tau);
+    Eigen::VectorX<T> &generalizedForce() { return generalized_force; }
+
     const Eigen::VectorX<T> &configurationState() const { return configuration; }
     const Eigen::VectorX<T> &generalizedVelocity() const { return generalized_velocity; }
-    Eigen::VectorX<T> &generalizedForce() { return generalized_force; }
+    const Eigen::VectorX<T> &generalizedAcceleration() const { return generalized_accelerate; }
 
     const MotionVector<T> &spatialVelocity(int link_id) const;
     const Eigen::MatrixX<T> &jacobian(int link_id) const;
+    const SpatialMatrix<T> &spatialTransform(int from_id, int to_id) const;
     const Eigen::MatrixX<T> &inertiaTerm() const { return inertia_term; }
     const Eigen::VectorX<T> &CTerm() const { return C_term; }
 
@@ -113,8 +121,8 @@ protected:
     SpatialMatrix<T> calcSpatialInertia(int joint_id, const Eigen::VectorX<T> &q) const;
 
     kinematics::Skeleton *_skeleton;
-    std::vector<kinematics::Joint *> joints;
-    std::vector<kinematics::Link *> links;
+    // std::vector<kinematics::Joint *> joints;
+    // std::vector<kinematics::Link *> links;
     // generalized_velocity/generalized_accelerate start index
     std::vector<int> joint_start_index;
     // configuration start index

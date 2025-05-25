@@ -180,12 +180,28 @@ template <typename T> MultibodyMinimalCoordinates<T>::MultibodyMinimalCoordinate
     setSkeleton(skeleton);
 }
 
+template <typename T>
+void MultibodyMinimalCoordinates<T>::setJointGeneralizedForce(int jid, const Eigen::VectorX<T> &j_tau) {
+    generalized_force.segment(joint_start_index[jid], _skeleton->getJointById(jid)->degreeOfFreedom()) = j_tau;
+}
+
 template <typename T> const MotionVector<T> &MultibodyMinimalCoordinates<T>::spatialVelocity(int link_id) const {
     return spatial_velocity[link_id];
 }
 
 template <typename T> const Eigen::MatrixX<T> &MultibodyMinimalCoordinates<T>::jacobian(int link_id) const {
     return Jacobi[link_id];
+}
+
+template <typename T>
+const SpatialMatrix<T> &MultibodyMinimalCoordinates<T>::spatialTransform(int from_id, int to_id) const {
+    return X[from_id][to_id];
+}
+
+template <typename T>
+std::pair<int, int> MultibodyMinimalCoordinates<T>::stateOffset(const std::string &joint_name) const {
+    const auto *joint = _skeleton->getJointByName(joint_name);
+    return {joint_config_start_index[joint->joint_id], joint_start_index[joint->joint_id]};
 }
 
 template <typename T> void MultibodyMinimalCoordinates<T>::updateCurrentStateImpl() {
@@ -420,7 +436,9 @@ Eigen::Matrix3d MultiBody::inertia() const {
     for (auto &link : _skeleton->links()) {
         double m = link.second->mass();
         Eigen::Vector3d d = link.second->frame().worldOrigin().cast<double>() - com;
-        I += link.second->inertia() + m * (d.dot(d) * Eigen::Matrix3d::Identity() - d * d.transpose());
+        Eigen::Matrix3d orient = link.second->frame().worldAxis().cast<double>();
+        I += orient * link.second->inertia() * orient.transpose() +
+             m * (d.dot(d) * Eigen::Matrix3d::Identity() - d * d.transpose());
     }
     return I;
 }

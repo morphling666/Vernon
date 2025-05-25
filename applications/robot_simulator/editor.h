@@ -1,12 +1,9 @@
 #ifndef EDITOR_H
 #define EDITOR_H
 
-#include "arch/ecs/entity_manager.h"
 #include "arch/ui_system/application.h"
 #include "render/pass/forward_shading.h"
-#include "robotics/controller/linear_quadratic_regulator.h"
 #include "scene/scene.h"
-#include "utils/tick.h"
 
 namespace vernon {
 namespace physics {
@@ -37,22 +34,22 @@ private:
 class SimulationSystem : public SystemBase {
 public:
     SimulationSystem(Scene *scene);
-    void setScene(Scene *scene) { _scene = scene; }
-    const std::unordered_map<std::string, robotics::Robot *> &robots() const { return _robots; }
+    void setScene(Scene *scene) { scene_ = scene; }
+    const std::unordered_map<std::string, robotics::Robot *> &robots() const { return robots_; }
     void loadRobotDescriptionFile(const std::string &path);
+    void addRobot(robotics::Robot *robot);
     void simulatorBegin();
     void simulatorStop();
     void fixedUpdate() override;
     void update() override;
 
 private:
-    void controllerUpdate();
-    bool start{false};
-    std::unique_ptr<physics::PhysicsSimulator> sim;
-    std::unordered_map<std::string, robotics::Robot *> _robots;
+    bool start_{false};
+    std::unique_ptr<physics::PhysicsSimulator> sim_;
+    std::unordered_map<std::string, robotics::Robot *> robots_;
     // std::unordered_map<std::string, std::shared_ptr<robotics::LinearQuadraticRegulator<physics::MultiBody>>>
     //     _controller;
-    Scene *_scene{nullptr};
+    Scene *scene_{nullptr};
 };
 
 class RobotSim : public Application {
@@ -71,6 +68,11 @@ public:
     /// \brief load .obj file to scene
     /// \param path: file path to load
     void loadObjectFile(const std::string &path);
+
+    /// \brief load project file to scene
+    /// \param path: file path to load
+    /// TODO: add vernon specific project description file, now we default use little dog
+    void loadProject();
 
     /// \brief load basic geometry(Plane, Sphere, Cube, Cone, Cylinder, Curve, Arrow and DoubleArrow) to scene
     /// \param type: basic enum object type

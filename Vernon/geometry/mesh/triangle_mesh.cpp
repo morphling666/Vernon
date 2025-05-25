@@ -7,8 +7,8 @@ TriangleMesh::TriangleMesh() {}
 void TriangleMesh::loopSubdivision() {
     // if(non_triangle_face_index.size())
     //    CatmullClarkSubdivision();
-    std::unordered_map<DirectedEdge, Eigen::Vector3f, DirectedEdge::Hash> edge_point;
-    std::unordered_map<DirectedEdge, int, DirectedEdge::Hash> edge_point_index;
+    std::unordered_map<DirectedEdge, Eigen::Vector3f> edge_point;
+    std::unordered_map<DirectedEdge, int> edge_point_index;
     std::unordered_map<int, Eigen::Vector3f> new_vertex_point;
     // cout<<"face point"<<endl;
     for (auto it = half_edge_map.begin(); it != half_edge_map.end(); ++it) {
