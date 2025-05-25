@@ -35,7 +35,7 @@ private:
     Eigen::SparseMatrix<double> h0_;
     // hodge star  of 1-form
     Eigen::SparseMatrix<double> h1_;
-    // hodge star  of 1-form
+    // hodge star  of 2-form
     Eigen::SparseMatrix<double> h2_;
 };
 
