@@ -5,6 +5,7 @@ numpy
 pandas
 pyyaml
 clang
+pyserial==3.5
 # TODO: enable DL&RL deps
 # torch
 # torchvision
