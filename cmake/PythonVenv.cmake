@@ -3,7 +3,7 @@ set(MYPYTHON "" CACHE PATH "Path to Python executable")
 
 # if user does not use MYPYTHON，defualt use python3
 if(NOT MYPYTHON)
-    find_program(DEFAULT_PYTHON python3)
+    find_program(DEFAULT_PYTHON python)
     if(DEFAULT_PYTHON)
         set(MYPYTHON ${DEFAULT_PYTHON})
     else()
@@ -26,7 +26,7 @@ execute_process(
 # Command to install packages in the virtual environment
 if (WIN32)
     execute_process(
-        COMMAND "${VENV_DIR}/Scripts/python.exe" -c "import site; print(site.getsitepackages()[0])"
+        COMMAND "${VENV_DIR}/Scripts/python.exe" -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
         OUTPUT_VARIABLE PYTHON_SITE_PACKAGES
         OUTPUT_STRIP_TRAILING_WHITESPACE
     )
