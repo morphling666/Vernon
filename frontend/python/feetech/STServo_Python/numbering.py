@@ -64,8 +64,7 @@ def main():
             if action_result == COMM_SUCCESS:
                 print("ID change committed to EEPROM. Power cycle safe!")
                 print(
-                    f"Successfully changed ID from {args.old_id} to {args.id}."
-                )
+                    f"Successfully changed ID from {args.old_id} to {args.id}.")
                 # Optionally lock EEPROM again
                 packetHandler.LockEprom(args.id)
             else:

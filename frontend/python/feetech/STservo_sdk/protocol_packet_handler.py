@@ -136,8 +136,7 @@ class protocol_packet_handler(object):
         txpacket[PKT_HEADER1] = 0xFF
 
         # add a checksum to the packet
-        for idx in range(2,
-                         total_packet_length - 1):  # except header, checksum
+        for idx in range(2, total_packet_length - 1):  # except header, checksum
             checksum += txpacket[idx]
 
         txpacket[total_packet_length - 1] = ~checksum & 0xFF
@@ -171,9 +170,9 @@ class protocol_packet_handler(object):
                         break
 
                 if idx == 0:  # found at the beginning of the packet
-                    if (rxpacket[PKT_ID]
-                            > 0xFD) or (rxpacket[PKT_LENGTH] > RXPACKET_MAX_LEN
-                                        ) or (rxpacket[PKT_ERROR] > 0x7F):
+                    if (rxpacket[PKT_ID] > 0xFD) or (
+                            rxpacket[PKT_LENGTH]
+                            > RXPACKET_MAX_LEN) or (rxpacket[PKT_ERROR] > 0x7F):
                         # unavailable ID or unavailable Length or unavailable Error
                         # remove the first byte in the packet
                         del rxpacket[0]

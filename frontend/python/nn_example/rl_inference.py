@@ -47,7 +47,7 @@ while not done:
     # 使用新API生成动作
     obs_tensor = torch.tensor(obs, dtype=torch.float32).unsqueeze(0)
     action_dist_inputs = module.forward_inference({'obs': obs_tensor
-                                                   })['action_dist_inputs']
+                                                  })['action_dist_inputs']
     # 从 action_dist_inputs 中提取均值（前8个元素）
     mean_action = action_dist_inputs[0][:8]  # 假设第一个维度是批次，取前8个作为均值
 
