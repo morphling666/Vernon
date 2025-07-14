@@ -6,11 +6,9 @@ using namespace vernon;
 using namespace vernon::physics;
 
 Locomotion::Locomotion(LittleDog *quadruped, double dt, int iterations_per_mpc)
-    : dt_(dt), mpc_time_(iterations_per_mpc * dt), iterations_per_mpc_(iterations_per_mpc),
-      horizon_length_(10), gaits_{OffsetDurationGait{horizon_length_, Eigen::Vector4i::Zero(),
-                                                     Eigen::Vector4i(10, 10, 10, 10), "Standing"},
-                                  OffsetDurationGait{horizon_length_, Eigen::Vector4i(0, 3, 5, 8),
-                                                     Eigen::Vector4i(5, 5, 5, 5), "Walking"}},
+    : dt_(dt), mpc_time_(iterations_per_mpc * dt), iterations_per_mpc_(iterations_per_mpc), horizon_length_(10),
+      gaits_{OffsetDurationGait{horizon_length_, Eigen::Vector4i::Zero(), Eigen::Vector4i(10, 10, 10, 10), "Standing"},
+             OffsetDurationGait{horizon_length_, Eigen::Vector4i(0, 3, 5, 8), Eigen::Vector4i(5, 5, 5, 5), "Walking"}},
       quadruped_(quadruped) {
     // setup_problem(mpc_time_, horizon_length_, 0.4, 120);
 
