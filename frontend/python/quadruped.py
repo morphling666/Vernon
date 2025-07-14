@@ -34,10 +34,10 @@
 # # 初始化关节状态
 # for joint_id in range(num_joints):
 #     p.resetJointState(robot_id, joint_id, targetValue=0.0, targetVelocity=0.0)
-    
+
 # def auto_detect_leg_links(robot_id):
 #     leg_links = {}
-    
+
 #     # 遍历所有关节（每个关节对应一个子连杆）
 #     num_joints = p.getNumJoints(robot_id)
 #     for joint_id in range(num_joints):
@@ -50,7 +50,7 @@
 #         # 检查连杆名称是否包含关键词
 #         if link_name in leg_keywords:
 #             leg_links[link_name] = link_id
-    
+
 #     return leg_links
 
 # leg_links = auto_detect_leg_links(robot_id)
@@ -62,7 +62,7 @@
 #     total_mass = 0.0
 #     com = np.zeros(3)
 #     inertia = np.zeros((3, 3))
-    
+
 #     # ------------------------------
 #     # 第一步：计算整体质心
 #     # ------------------------------
@@ -70,7 +70,7 @@
 #     for link_id in range(-1, num_joints):  # -1为基座
 #         dynamics_info = p.getDynamicsInfo(robot_id, link_id)
 #         mass = dynamics_info[0]
-        
+
 #         if link_id == -1:
 #             # 基座的全局位置
 #             base_position, _ = p.getBasePositionAndOrientation(robot_id)
@@ -80,7 +80,7 @@
 #             link_state = p.getLinkState(robot_id, link_id, computeLinkVelocity=0, computeForwardKinematics=1)
 #             world_com = np.array(link_state[0])  # 连杆质心在全局坐标系中的位置
 #             com += mass * world_com
-        
+
 #         total_mass += mass
 
 #     # 计算整体质心
@@ -133,7 +133,7 @@
 # # ------------------------------
 # while True:
 #     start_time = time.time()
-    
+
 #     # ------------------------------
 #     # 2. 获取系统属性
 #     # ------------------------------
@@ -213,7 +213,7 @@
 #                     "force": collision_force,
 #                     "jacobian": np.array(jacobian)
 #                 })
-        
+
 #         leg_data[leg_name] = {
 #             "collisions": collision_data,
 #         }
@@ -228,19 +228,19 @@
 #     """
 #     desired_forces = {}  # 根据COM偏移计算需要的力
 #     joint_torques = np.zeros(p.getNumJoints(robot_id))
-    
+
 #     # for leg_name, data in leg_data.items():
 #     #     if data["collisions"]:
 #     #         # 示例：简单阻抗控制
 #     #         kp = 100.0  # 刚度系数
 #     #         com_error = com - desired_com_position
 #     #         force = kp * com_error
-            
+
 #     #         # 通过雅可比矩阵转换到关节空间
 #     #         J = data["jacobian"][:3, :]  # 线性部分
 #     #         torque = J.T @ force
 #     #         joint_torques += torque
-    
+
 #     # 应用关节控制
 #     for joint_id in range(p.getNumJoints(robot_id)):
 #         p.setJointMotorControl2(
@@ -249,12 +249,12 @@
 #             p.TORQUE_CONTROL,
 #             force=joint_torques[joint_id]
 #         )
-    
+
 #     # ------------------------------
 #     # 步进仿真
 #     # ------------------------------
 #     p.stepSimulation()
-    
+
 #     # 控制循环频率
 #     elapsed = time.time() - start_time
 #     if elapsed < sim_step:
@@ -276,7 +276,9 @@ p.setPhysicsEngineParameter(deterministicOverlappingPairs=1)
 # 加载地面和机器人
 p.setGravity(0, 0, -9.8)
 plane_id = p.loadURDF("plane.urdf")
-robot_id = p.loadURDF("laikago/laikago.urdf", [0, 0, 0.5], p.getQuaternionFromEuler([0, 0, 0]), flags=p.URDF_USE_INERTIA_FROM_FILE)
+robot_id = p.loadURDF("laikago/laikago.urdf", [0, 0, 0.5],
+                      p.getQuaternionFromEuler([0, 0, 0]),
+                      flags=p.URDF_USE_INERTIA_FROM_FILE)
 
 # 初始化关节状态
 num_joints = p.getNumJoints(robot_id)
@@ -288,13 +290,19 @@ base_position, base_orientation = p.getBasePositionAndOrientation(robot_id)
 base_linear_velocity, base_angular_velocity = p.getBaseVelocity(robot_id)
 base_orientation_euler = p.getEulerFromQuaternion(base_orientation)
 
-joint_positions = [p.getJointState(robot_id, joint_id)[0] for joint_id in range(num_joints)]
-joint_velocities = [p.getJointState(robot_id, joint_id)[1] for joint_id in range(num_joints)]
+joint_positions = [
+    p.getJointState(robot_id, joint_id)[0] for joint_id in range(num_joints)
+]
+joint_velocities = [
+    p.getJointState(robot_id, joint_id)[1] for joint_id in range(num_joints)
+]
 joint_accelerations = [0.0] * num_joints
 
 # 构造完整状态向量
-full_positions = list(base_position) + list(base_orientation_euler) + joint_positions
-full_velocities = list(base_linear_velocity) + list(base_angular_velocity) + joint_velocities
+full_positions = list(base_position) + list(
+    base_orientation_euler) + joint_positions
+full_velocities = list(base_linear_velocity) + list(
+    base_angular_velocity) + joint_velocities
 full_accelerations = [0.0] * len(full_positions)
 
 # 调试输入
@@ -304,7 +312,8 @@ print(f"Full Accelerations: {full_accelerations}")
 
 # 调用逆动力学
 try:
-    Cterm = p.calculateInverseDynamics(robot_id, joint_positions, joint_velocities, joint_accelerations)
+    Cterm = p.calculateInverseDynamics(robot_id, joint_positions,
+                                       joint_velocities, joint_accelerations)
     print("逆动力学计算成功！")
     print("关节力矩:", Cterm)
 except Exception as e:
