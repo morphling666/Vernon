@@ -12,7 +12,7 @@ num_epochs = 5
 # 数据预处理
 transform = transforms.Compose([
     transforms.ToTensor(),  # 将图像转换为张量
-    transforms.Normalize((0.5, ), (0.5, ))
+    transforms.Normalize((0.5,), (0.5,))
 ])  # 归一化到 [-1, 1]
 
 # 加载MNIST数据集
