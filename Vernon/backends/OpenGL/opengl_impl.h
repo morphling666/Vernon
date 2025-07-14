@@ -204,8 +204,7 @@ class OpenGLBackend {
 public:
     static std::optional<OpenGLVersionInfo> getOpenGLVersionInfo() {
         std::unordered_map<int, int> glsl_version_map = {
-            {200, 110}, {210, 120}, {300, 130}, {310, 140}, {320, 150}
-            // From 330 gl version is equal to glsl version
+            {200, 110}, {210, 120}, {300, 130}, {310, 140}, {320, 150} // From 330 gl version is equal to glsl version
         };
         GLint major = 0;
         GLint minor = 0;

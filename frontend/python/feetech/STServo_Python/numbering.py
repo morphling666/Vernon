@@ -18,11 +18,24 @@ DEVICENAME = 'COM5'  # Change as needed
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Set the ID of a STServo motor.')
-    parser.add_argument('--id', type=int, required=True, help='New ID to assign to the servo')
-    parser.add_argument('--old-id', type=int, default=OLD_ID, help='Current ID of the servo (default: 1)')
-    parser.add_argument('--baudrate', type=int, default=BAUDRATE, help='Baudrate (default: 1000000)')
-    parser.add_argument('--device', type=str, default=DEVICENAME, help='Device name (default: COM5)')
+    parser = argparse.ArgumentParser(
+        description='Set the ID of a STServo motor.')
+    parser.add_argument('--id',
+                        type=int,
+                        required=True,
+                        help='New ID to assign to the servo')
+    parser.add_argument('--old-id',
+                        type=int,
+                        default=OLD_ID,
+                        help='Current ID of the servo (default: 1)')
+    parser.add_argument('--baudrate',
+                        type=int,
+                        default=BAUDRATE,
+                        help='Baudrate (default: 1000000)')
+    parser.add_argument('--device',
+                        type=str,
+                        default=DEVICENAME,
+                        help='Device name (default: COM5)')
     args = parser.parse_args()
 
     portHandler = PortHandler(args.device)
@@ -43,13 +56,16 @@ def main():
     if unlock_result == COMM_SUCCESS and unlock_error == 0:
         print("EEPROM unlocked.")
         # Now queue the ID change
-        result, error = packetHandler.regWriteTxRx(args.old_id, STS_ID, 1, [args.id])
+        result, error = packetHandler.regWriteTxRx(args.old_id, STS_ID, 1,
+                                                   [args.id])
         if result == COMM_SUCCESS and error == 0:
             print("ID change queued, sending ACTION to commit...")
             action_result = packetHandler.RegAction()
             if action_result == COMM_SUCCESS:
                 print("ID change committed to EEPROM. Power cycle safe!")
-                print(f"Successfully changed ID from {args.old_id} to {args.id}.")
+                print(
+                    f"Successfully changed ID from {args.old_id} to {args.id}."
+                )
                 # Optionally lock EEPROM again
                 packetHandler.LockEprom(args.id)
             else:
@@ -60,6 +76,7 @@ def main():
         print("Failed to unlock EEPROM.")
 
     portHandler.closePort()
+
 
 if __name__ == '__main__':
     main()

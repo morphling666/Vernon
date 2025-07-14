@@ -12,12 +12,14 @@ import os
 
 if os.name == 'nt':
     import msvcrt
+
     def getch():
         return msvcrt.getch().decode()
 else:
     import sys, tty, termios
     fd = sys.stdin.fileno()
     old_settings = termios.tcgetattr(fd)
+
     def getch():
         try:
             tty.setraw(sys.stdin.fileno())
@@ -26,14 +28,15 @@ else:
             termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
         return ch
 
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from STservo_sdk import *                   # Uses STServo SDK library
+from STservo_sdk import *  # Uses STServo SDK library
 
 # Default setting
-STS_ID                  = 1                 # STServo ID : 1
-BAUDRATE                = 1000000           # STServo default baudrate : 1000000
-DEVICENAME              = 'COM5'    # Check which port is being used on your controller
-                                            # ex) Windows: "COM1"   Linux: "/dev/ttyUSB0" Mac: "/dev/tty.usbserial-*"
+STS_ID = 1  # STServo ID : 1
+BAUDRATE = 1000000  # STServo default baudrate : 1000000
+DEVICENAME = 'COM5'  # Check which port is being used on your controller
+# ex) Windows: "COM1"   Linux: "/dev/ttyUSB0" Mac: "/dev/tty.usbserial-*"
 
 # Initialize PortHandler instance
 # Set the port path
@@ -52,7 +55,6 @@ else:
     getch()
     quit()
 
-
 # Set port baudrate
 if portHandler.setBaudRate(BAUDRATE):
     print("Succeeded to change the baudrate")
@@ -68,7 +70,8 @@ sts_model_number, sts_comm_result, sts_error = packetHandler.ping(STS_ID)
 if sts_comm_result != COMM_SUCCESS:
     print("%s" % packetHandler.getTxRxResult(sts_comm_result))
 else:
-    print("[ID:%03d] ping Succeeded. STServo model number : %d" % (STS_ID, sts_model_number))
+    print("[ID:%03d] ping Succeeded. STServo model number : %d" %
+          (STS_ID, sts_model_number))
 if sts_error != 0:
     print("%s" % packetHandler.getRxPacketError(sts_error))
 

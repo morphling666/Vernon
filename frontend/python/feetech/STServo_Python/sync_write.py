@@ -12,12 +12,14 @@ import os
 
 if os.name == 'nt':
     import msvcrt
+
     def getch():
         return msvcrt.getch().decode()
 else:
     import sys, tty, termios
     fd = sys.stdin.fileno()
     old_settings = termios.tcgetattr(fd)
+
     def getch():
         try:
             tty.setraw(sys.stdin.fileno())
@@ -26,18 +28,19 @@ else:
             termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
         return ch
 
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from STservo_sdk import *                      # Uses STServo SDK library
+from STservo_sdk import *  # Uses STServo SDK library
 
 # Default setting
-BAUDRATE                    = 1000000           # STServo default baudrate : 1000000
-DEVICENAME                  = 'COM5'    # Check which port is being used on your controller
-                                                # ex) Windows: "COM1"   Linux: "/dev/ttyUSB0" Mac: "/dev/tty.usbserial-*"
+BAUDRATE = 1000000  # STServo default baudrate : 1000000
+DEVICENAME = 'COM5'  # Check which port is being used on your controller
+# ex) Windows: "COM1"   Linux: "/dev/ttyUSB0" Mac: "/dev/tty.usbserial-*"
 
-STS_MINIMUM_POSITION_VALUE  = 0                 # STServo will rotate between this value
-STS_MAXIMUM_POSITION_VALUE  = 4095
-STS_MOVING_SPEED            = 2400              # STServo moving speed
-STS_MOVING_ACC              = 50                # STServo moving acc
+STS_MINIMUM_POSITION_VALUE = 0  # STServo will rotate between this value
+STS_MAXIMUM_POSITION_VALUE = 4095
+STS_MOVING_SPEED = 2400  # STServo moving speed
+STS_MOVING_ACC = 50  # STServo moving acc
 
 PI = 3.141592653589793
 FULL_ROTATION_VALUE = 4095
@@ -48,8 +51,8 @@ position_value = int((ANGLE_RAD / (2 * PI)) * FULL_ROTATION_VALUE)
 
 index = 0
 # sts_goal_position = [STS_MINIMUM_POSITION_VALUE, STS_MAXIMUM_POSITION_VALUE]         # Goal position
-sts_goal_position = [STS_MINIMUM_POSITION_VALUE, position_value]         # Goal position
-
+sts_goal_position = [STS_MINIMUM_POSITION_VALUE,
+                     position_value]  # Goal position
 
 # Initialize PortHandler instance
 # Set the port path
@@ -69,7 +72,6 @@ else:
     getch()
     quit()
 
-
 # Set port baudrate
 if portHandler.setBaudRate(BAUDRATE):
     print("Succeeded to change the baudrate")
@@ -86,7 +88,8 @@ while 1:
 
     for sts_id in range(1, 11):
         # Add STServo#1~10 goal position\moving speed\moving accc value to the Syncwrite parameter storage
-        sts_addparam_result = packetHandler.SyncWritePosEx(sts_id, sts_goal_position[index], STS_MOVING_SPEED, STS_MOVING_ACC)
+        sts_addparam_result = packetHandler.SyncWritePosEx(
+            sts_id, sts_goal_position[index], STS_MOVING_SPEED, STS_MOVING_ACC)
         if sts_addparam_result != True:
             print("[ID:%03d] groupSyncWrite addparam failed" % sts_id)
 

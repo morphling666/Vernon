@@ -12,13 +12,15 @@ import os
 
 if os.name == 'nt':
     import msvcrt
+
     def getch():
         return msvcrt.getch().decode()
-        
+
 else:
     import sys, tty, termios
     fd = sys.stdin.fileno()
     old_settings = termios.tcgetattr(fd)
+
     def getch():
         try:
             tty.setraw(sys.stdin.fileno())
@@ -27,20 +29,22 @@ else:
             termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
         return ch
 
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from STservo_sdk import *                 # Uses STServo SDK library
+from STservo_sdk import *  # Uses STServo SDK library
 
 # Default setting
-BAUDRATE                    = 1000000           # STServo default baudrate : 1000000
-DEVICENAME                  = 'COM11'    # Check which port is being used on your controller
-                                                # ex) Windows: "COM1"   Linux: "/dev/ttyUSB0" Mac: "/dev/tty.usbserial-*"
-STS_MINIMUM_POSITION_VALUE  = 0           # STServo will rotate between this value
-STS_MAXIMUM_POSITION_VALUE  = 4095
-STS_MOVING_SPEED            = 2400        # STServo moving speed
-STS_MOVING_ACC              = 50          # STServo moving acc
+BAUDRATE = 1000000  # STServo default baudrate : 1000000
+DEVICENAME = 'COM11'  # Check which port is being used on your controller
+# ex) Windows: "COM1"   Linux: "/dev/ttyUSB0" Mac: "/dev/tty.usbserial-*"
+STS_MINIMUM_POSITION_VALUE = 0  # STServo will rotate between this value
+STS_MAXIMUM_POSITION_VALUE = 4095
+STS_MOVING_SPEED = 2400  # STServo moving speed
+STS_MOVING_ACC = 50  # STServo moving acc
 
 index = 0
-sts_goal_position = [STS_MINIMUM_POSITION_VALUE, STS_MAXIMUM_POSITION_VALUE]         # Goal position
+sts_goal_position = [STS_MINIMUM_POSITION_VALUE,
+                     STS_MAXIMUM_POSITION_VALUE]  # Goal position
 
 # Initialize PortHandler instance
 # Set the port path
@@ -50,7 +54,7 @@ portHandler = PortHandler(DEVICENAME)
 # Initialize PacketHandler instance
 # Get methods and members of Protocol
 packetHandler = sts(portHandler)
-    
+
 # Open port
 if portHandler.openPort():
     print("Succeeded to open the port")
@@ -76,7 +80,8 @@ while 1:
 
     # Write STServo goal position/moving speed/moving acc
     for sts_id in range(1, 11):
-        sts_comm_result, sts_error = packetHandler.RegWritePosEx(sts_id, sts_goal_position[index], STS_MOVING_SPEED, STS_MOVING_ACC)
+        sts_comm_result, sts_error = packetHandler.RegWritePosEx(
+            sts_id, sts_goal_position[index], STS_MOVING_SPEED, STS_MOVING_ACC)
         if sts_comm_result != COMM_SUCCESS:
             print("%s" % packetHandler.getTxRxResult(sts_comm_result))
         if sts_error != 0:

@@ -4,8 +4,10 @@ sympy
 numpy
 pandas
 pyyaml
-clang
+clang==20.1.5
 pyserial==3.5
+clang-format==20.1.8
+yapf==0.43.0
 # TODO: enable DL&RL deps
 # torch
 # torchvision
