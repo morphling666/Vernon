@@ -4,34 +4,33 @@ import sys
 import subprocess
 import glob
 
-clang_format = 'clang-format-11'
-
-vernon_root = os.path.dirname(os.path.abspath(__file__)) + "/../"
-def main() :
-    # Get the directory of the current script
-    filePath = os.path.dirname(os.path.abspath(__file__))
-
-    # Construct the path to the YAML file using forward slashes
-    yamlPath = os.path.join(filePath, 'source_file.yaml').replace('\\', '/')
-
-    # Open and load the YAML file
-    with open(yamlPath, 'r') as f:
+def format_cpp_files(yaml_path, clang_format_bin='clang-format'):
+    # Load C++ file list from YAML
+    with open(yaml_path, 'r') as f:
         file_list = yaml.load(f, Loader=yaml.FullLoader)
-    #print(f "file_list={file_list}")
-    for file_name in file_list :
-        source_path = file_name
-        command =[clang_format, source_path]
-        command.extend(['-style', 'FILE'])
-        command.extend(['-i'])
-        print("cmd:", command)
-        p = subprocess.Popen(command,
-                            stdout = subprocess.PIPE,
-                            stderr = None,
-                            stdin = subprocess.PIPE,
-                            universal_newlines = True) 
-        stdout, _ = p.communicate() 
-        if p.returncode != 0 : 
+    for file_name in file_list:
+        command = [clang_format_bin, '-style', 'file', '-i', file_name]
+        print("Formatting C++:", ' '.join(command))
+        p = subprocess.Popen(command)
+        p.wait()
+        if p.returncode != 0:
+            print(f"Error formatting {file_name}")
             sys.exit(p.returncode)
+
+def format_python_files(py_root, yapf_bin='yapf'):
+    # Recursively find all .py files under py_root
+    for root, _, files in os.walk(py_root):
+        for file in files:
+            if file.endswith('.py'):
+                file_path = os.path.join(root, file)
+                command = [yapf_bin, '-i', file_path]
+                print("Formatting Python:", ' '.join(command))
+                p = subprocess.Popen(command)
+                p.wait()
+                if p.returncode != 0:
+                    print(f"Error formatting {file_path}")
+                    sys.exit(p.returncode)
+
 
 def dump_files_to_yaml():
     vernon_root = os.path.dirname(os.path.abspath(__file__)) + "/../"
@@ -65,6 +64,31 @@ def dump_files_to_yaml():
     yaml_file = open(os.path.join(vernon_root + 'scripts/source_file.yaml'), 'w')
     yaml.safe_dump(path_list_modified, yaml_file, indent = 4)
 
-if __name__ == "__main__" : 
+def find_tool(tool_name):
+    # Get the directory of the current Python executable
+    py_dir = os.path.dirname(sys.executable)
+    # On Windows, tools are in Scripts; on Unix, in bin
+    candidates = [
+        os.path.join(py_dir, tool_name + ('.exe' if os.name == 'nt' else '')),
+        os.path.join(py_dir, 'Scripts', tool_name + ('.exe' if os.name == 'nt' else '')),
+        os.path.join(py_dir, 'bin', tool_name)
+    ]
+    for path in candidates:
+        if os.path.isfile(path):
+            return path
+    raise FileNotFoundError(f"{tool_name} not found in Python environment. Please install it with pip.")
+
+if __name__ == "__main__":
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    yaml_path = os.path.join(script_dir, 'source_file.yaml')
+    python_root = os.path.abspath(os.path.join(script_dir, '..', 'frontend', 'python'))
+
+    # Use the pip-installed binaries (should be in PATH)
+    clang_format_bin = find_tool('clang-format')
+    yapf_bin = find_tool('yapf')
+
     dump_files_to_yaml()
-    main()
+    # Format C++ files
+    format_cpp_files(yaml_path, clang_format_bin)
+    # Format Python files
+    format_python_files(python_root, yapf_bin)

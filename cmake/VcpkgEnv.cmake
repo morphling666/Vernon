@@ -9,7 +9,7 @@ if (WIN32)
         RESULT_VARIABLE VCPKG_INSTALL_RESULT
     )
     execute_process(
-        COMMAND "${VCPKG_DIR}/vcpkg" install opencv4 nlohmann-json glew nlopt
+        COMMAND "${VCPKG_DIR}/vcpkg" install opencv4 nlohmann-json glew nlopt assimp
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         RESULT_VARIABLE VCPKG_INSTALL_RESULT
     )
@@ -20,7 +20,7 @@ else()
         RESULT_VARIABLE VCPKG_INSTALL_RESULT
     )
     execute_process(
-        COMMAND "${VCPKG_DIR}/vcpkg" install opencv4 nlohmann-json nlopt
+        COMMAND "${VCPKG_DIR}/vcpkg" install opencv4 nlohmann-json nlopt assimp
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         RESULT_VARIABLE VCPKG_INSTALL_RESULT
     )
@@ -51,6 +51,10 @@ set(CMAKE_TOOLCHAIN_FILE "${VCPKG_DIR}/scripts/buildsystems/vcpkg.cmake" CACHE S
 
 if (WIN32)
     set(CMAKE_PREFIX_PATH "${VCPKG_DIR}/installed/${ARCHITECTURE}-windows")
+    # make assimp to find stb
+    list(APPEND CMAKE_MODULE_PATH "${VCPKG_DIR}/installed/${ARCHITECTURE}-windows/share/stb")
 elseif(APPLE)
     set(CMAKE_PREFIX_PATH "${VCPKG_DIR}/installed/${ARCHITECTURE}-osx")
+    # make assimp to find stb
+    list(APPEND CMAKE_MODULE_PATH "${VCPKG_DIR}/installed/${ARCHITECTURE}-osx/share/stb")
 endif()

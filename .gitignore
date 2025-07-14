@@ -11,6 +11,7 @@ Makefile
 *.vscode
 .qtc_clangd
 .cache
+__pycache__
 *build
 debug
 release
