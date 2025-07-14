@@ -12,12 +12,14 @@ import os
 
 if os.name == 'nt':
     import msvcrt
+
     def getch():
         return msvcrt.getch().decode()
 else:
     import sys, tty, termios
     fd = sys.stdin.fileno()
     old_settings = termios.tcgetattr(fd)
+
     def getch():
         try:
             tty.setraw(sys.stdin.fileno())
@@ -26,13 +28,14 @@ else:
             termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
         return ch
 
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from STservo_sdk import *                       # Uses STServo SDK library
+from STservo_sdk import *  # Uses STServo SDK library
 
 # Default setting
-BAUDRATE                    = 1000000           # SCServo default baudrate : 1000000
-DEVICENAME                  = 'COM5'    # Check which port is being used on your controller
-                                                # ex) Windows: "COM1"   Linux: "/dev/ttyUSB0" Mac: "/dev/tty.usbserial-*"
+BAUDRATE = 1000000  # SCServo default baudrate : 1000000
+DEVICENAME = 'COM5'  # Check which port is being used on your controller
+# ex) Windows: "COM1"   Linux: "/dev/ttyUSB0" Mac: "/dev/tty.usbserial-*"
 
 # Initialize PortHandler instance
 # Set the port path
@@ -51,7 +54,6 @@ else:
     print("Press any key to terminate...")
     getch()
     quit()
-
 
 # Set port baudrate
 if portHandler.setBaudRate(BAUDRATE):
@@ -81,12 +83,17 @@ while 1:
 
     for sts_id in range(1, 11):
         # Check if groupsyncread data of STServo#1~10 is available
-        sts_data_result, sts_error = groupSyncRead.isAvailable(scs_id, STS_PRESENT_POSITION_L, 4)
+        sts_data_result, sts_error = groupSyncRead.isAvailable(
+            scs_id, STS_PRESENT_POSITION_L, 4)
         if sts_data_result == True:
             # Get STServo#scs_id present position value
-            sts_present_position = groupSyncRead.getData(sts_id, STS_PRESENT_POSITION_L, 2)
-            sts_present_speed = groupSyncRead.getData(sts_id, STS_PRESENT_SPEED_L, 2)
-            print("[ID:%03d] PresPos:%d PresSpd:%d" % (sts_id, sts_present_position, packetHandler.sts_tohost(sts_present_speed, 15)))
+            sts_present_position = groupSyncRead.getData(
+                sts_id, STS_PRESENT_POSITION_L, 2)
+            sts_present_speed = groupSyncRead.getData(sts_id,
+                                                      STS_PRESENT_SPEED_L, 2)
+            print("[ID:%03d] PresPos:%d PresSpd:%d" %
+                  (sts_id, sts_present_position,
+                   packetHandler.sts_tohost(sts_present_speed, 15)))
         else:
             print("[ID:%03d] groupSyncRead getdata failed" % sts_id)
             continue

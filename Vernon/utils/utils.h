@@ -186,7 +186,7 @@ kroneckerProduct(const Eigen::MatrixBase<DerivedA> &A, const Eigen::MatrixBase<D
             DerivedB::ColsAtCompileTime == -1,
         Eigen::Matrix<typename DerivedA::Scalar, Eigen::Dynamic, Eigen::Dynamic>,
         Eigen::Matrix<typename DerivedA::Scalar, DerivedA::RowsAtCompileTime * DerivedB::RowsAtCompileTime,
-                      DerivedA::ColsAtCompileTime *DerivedB::ColsAtCompileTime>>
+                      DerivedA::ColsAtCompileTime * DerivedB::ColsAtCompileTime>>
         C = Eigen::MatrixX<typename DerivedA::Scalar>::Zero(A.rows() * B.rows(), A.cols() * B.cols());
 
     for (int i = 0; i < A.rows(); ++i) {
@@ -211,7 +211,7 @@ std::conditional_t<Derived::RowsAtCompileTime == -1 || Derived::ColsAtCompileTim
 vectorization(const Eigen::MatrixBase<Derived> &A) {
     std::conditional_t<Derived::RowsAtCompileTime == -1 || Derived::ColsAtCompileTime == -1,
                        Eigen::Vector<typename Derived::Scalar, Eigen::Dynamic>,
-                       Eigen::Vector<typename Derived::Scalar, Derived::RowsAtCompileTime *Derived::ColsAtCompileTime>>
+                       Eigen::Vector<typename Derived::Scalar, Derived::RowsAtCompileTime * Derived::ColsAtCompileTime>>
         vec_A = Eigen::VectorX<typename Derived::Scalar>::Zero(A.rows() * A.cols());
 
     for (int i = 0; i < A.cols(); ++i) {

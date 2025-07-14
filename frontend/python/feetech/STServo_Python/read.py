@@ -12,13 +12,15 @@ import os
 
 if os.name == 'nt':
     import msvcrt
+
     def getch():
         return msvcrt.getch().decode()
-        
+
 else:
     import sys, tty, termios
     fd = sys.stdin.fileno()
     old_settings = termios.tcgetattr(fd)
+
     def getch():
         try:
             tty.setraw(sys.stdin.fileno())
@@ -27,14 +29,15 @@ else:
             termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
         return ch
 
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from STservo_sdk import *                      # Uses STServo SDK library
+from STservo_sdk import *  # Uses STServo SDK library
 
 # Default setting
-STS_ID                      = 7                 # STServo ID : 1
-BAUDRATE                    = 1000000           # STServo default baudrate : 1000000
-DEVICENAME                  = 'COM5'    # Check which port is being used on your controller
-                                                # ex) Windows: "COM1"   Linux: "/dev/ttyUSB0" Mac: "/dev/tty.usbserial-*"
+STS_ID = 7  # STServo ID : 1
+BAUDRATE = 1000000  # STServo default baudrate : 1000000
+DEVICENAME = 'COM5'  # Check which port is being used on your controller
+# ex) Windows: "COM1"   Linux: "/dev/ttyUSB0" Mac: "/dev/tty.usbserial-*"
 
 # Initialize PortHandler instance
 # Set the port path
@@ -44,7 +47,7 @@ portHandler = PortHandler(DEVICENAME)
 # Initialize PacketHandler instance
 # Get methods and members of Protocol
 packetHandler = sts(portHandler)
-    
+
 # Open port
 if portHandler.openPort():
     print("Succeeded to open the port")
@@ -68,11 +71,13 @@ while 1:
     if getch() == chr(0x1b):
         break
     # Read STServo present position
-    sts_present_position, sts_present_speed, sts_comm_result, sts_error = packetHandler.ReadPosSpeed(STS_ID)
+    sts_present_position, sts_present_speed, sts_comm_result, sts_error = packetHandler.ReadPosSpeed(
+        STS_ID)
     if sts_comm_result != COMM_SUCCESS:
         print(packetHandler.getTxRxResult(sts_comm_result))
     else:
-        print("[ID:%03d] PresPos:%d PresSpd:%d" % (STS_ID, sts_present_position, sts_present_speed))
+        print("[ID:%03d] PresPos:%d PresSpd:%d" %
+              (STS_ID, sts_present_position, sts_present_speed))
     if sts_error != 0:
         print(packetHandler.getRxPacketError(sts_error))
 

@@ -57,39 +57,66 @@ STS_MOVING = 66
 STS_PRESENT_CURRENT_L = 69
 STS_PRESENT_CURRENT_H = 70
 
+
 class sts(protocol_packet_handler):
+
     def __init__(self, portHandler):
         protocol_packet_handler.__init__(self, portHandler, 0)
         self.groupSyncWrite = GroupSyncWrite(self, STS_ACC, 7)
 
     def WritePosEx(self, sts_id, position, speed, acc):
-        txpacket = [acc, self.sts_lobyte(position), self.sts_hibyte(position), 0, 0, self.sts_lobyte(speed), self.sts_hibyte(speed)]
+        txpacket = [
+            acc,
+            self.sts_lobyte(position),
+            self.sts_hibyte(position), 0, 0,
+            self.sts_lobyte(speed),
+            self.sts_hibyte(speed)
+        ]
         return self.writeTxRx(sts_id, STS_ACC, len(txpacket), txpacket)
 
     def ReadPos(self, sts_id):
-        sts_present_position, sts_comm_result, sts_error = self.read2ByteTxRx(sts_id, STS_PRESENT_POSITION_L)
-        return self.sts_tohost(sts_present_position, 15), sts_comm_result, sts_error
+        sts_present_position, sts_comm_result, sts_error = self.read2ByteTxRx(
+            sts_id, STS_PRESENT_POSITION_L)
+        return self.sts_tohost(sts_present_position,
+                               15), sts_comm_result, sts_error
 
     def ReadSpeed(self, sts_id):
-        sts_present_speed, sts_comm_result, sts_error = self.read2ByteTxRx(sts_id, STS_PRESENT_SPEED_L)
-        return self.sts_tohost(sts_present_speed, 15), sts_comm_result, sts_error
+        sts_present_speed, sts_comm_result, sts_error = self.read2ByteTxRx(
+            sts_id, STS_PRESENT_SPEED_L)
+        return self.sts_tohost(sts_present_speed,
+                               15), sts_comm_result, sts_error
 
     def ReadPosSpeed(self, sts_id):
-        sts_present_position_speed, sts_comm_result, sts_error = self.read4ByteTxRx(sts_id, STS_PRESENT_POSITION_L)
+        sts_present_position_speed, sts_comm_result, sts_error = self.read4ByteTxRx(
+            sts_id, STS_PRESENT_POSITION_L)
         sts_present_position = self.sts_loword(sts_present_position_speed)
         sts_present_speed = self.sts_hiword(sts_present_position_speed)
-        return self.sts_tohost(sts_present_position, 15), self.sts_tohost(sts_present_speed, 15), sts_comm_result, sts_error
+        return self.sts_tohost(sts_present_position, 15), self.sts_tohost(
+            sts_present_speed, 15), sts_comm_result, sts_error
 
     def ReadMoving(self, sts_id):
-        moving, sts_comm_result, sts_error = self.read1ByteTxRx(sts_id, STS_MOVING)
+        moving, sts_comm_result, sts_error = self.read1ByteTxRx(
+            sts_id, STS_MOVING)
         return moving, sts_comm_result, sts_error
 
     def SyncWritePosEx(self, sts_id, position, speed, acc):
-        txpacket = [acc, self.sts_lobyte(position), self.sts_hibyte(position), 0, 0, self.sts_lobyte(speed), self.sts_hibyte(speed)]
+        txpacket = [
+            acc,
+            self.sts_lobyte(position),
+            self.sts_hibyte(position), 0, 0,
+            self.sts_lobyte(speed),
+            self.sts_hibyte(speed)
+        ]
         return self.groupSyncWrite.addParam(sts_id, txpacket)
 
     def RegWritePosEx(self, sts_id, position, speed, acc):
-        txpacket = [acc, self.sts_lobyte(position), self.sts_hibyte(position), 0, 0, self.sts_lobyte(speed), self.sts_hibyte(speed)]
+        txpacket = [
+            acc,
+            self.sts_lobyte(position),
+            self.sts_hibyte(position), 0, 0,
+            self.sts_lobyte(speed),
+            self.sts_hibyte(speed)
+        ]
         return self.regWriteTxRx(sts_id, STS_ACC, len(txpacket), txpacket)
 
     def RegAction(self):
@@ -100,7 +127,11 @@ class sts(protocol_packet_handler):
 
     def WriteSpec(self, sts_id, speed, acc):
         speed = self.sts_toscs(speed, 15)
-        txpacket = [acc, 0, 0, 0, 0, self.sts_lobyte(speed), self.sts_hibyte(speed)]
+        txpacket = [
+            acc, 0, 0, 0, 0,
+            self.sts_lobyte(speed),
+            self.sts_hibyte(speed)
+        ]
         return self.writeTxRx(sts_id, STS_ACC, len(txpacket), txpacket)
 
     def LockEprom(self, sts_id):
@@ -108,4 +139,3 @@ class sts(protocol_packet_handler):
 
     def unLockEprom(self, sts_id):
         return self.write1ByteTxRx(sts_id, STS_LOCK, 0)
-
