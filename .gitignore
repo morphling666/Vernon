@@ -5,6 +5,9 @@ external/install
 Makefile
 *.o
 *.app
+*.a
+*.so
+*.dylib
 .qmake*
 *.pro.user
 *log
