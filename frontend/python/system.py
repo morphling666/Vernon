@@ -4,14 +4,13 @@ import libvcore
 class System:
 
     def __init__(self):
-        self.num = 0
+        self.tick_interval = 20
 
     def update(self):
-        print(f"python update")
+        pass
 
     def fixed_update(self):
-        self.num += 1
-        print(f"python fixed update {self.num}")
+        pass
 
 
 class SystemGraph:
@@ -20,7 +19,7 @@ class SystemGraph:
         self.impl = libvcore.PySystemGraph()
         self._systems = {}
 
-    def addSystem(self, system: System) -> int:
+    def addSystem(self, system) -> int:
         handle = self.impl.addSystem([])
         self._systems[handle] = system
         self.impl.setUpdateCallback(handle, system.update)
@@ -32,11 +31,3 @@ class SystemGraph:
 
     def run(self):
         self.impl.run()
-
-
-system = System()
-graph = SystemGraph()
-id = graph.addSystem(system=system)
-print(f"system id={id}")
-for i in range(0, 100000):
-    graph.run()
