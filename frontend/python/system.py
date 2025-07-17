@@ -1,4 +1,7 @@
-import libvcore
+import sys
+import os
+
+from lib_loader import libvcore
 
 
 class System:

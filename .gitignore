@@ -8,6 +8,8 @@ Makefile
 *.a
 *.so
 *.dylib
+*.pyd
+*.pdb
 .qmake*
 *.pro.user
 *log
