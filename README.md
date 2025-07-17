@@ -14,41 +14,33 @@ Below is some examples of current functionality like generating UV, modeling Pik
 <img src="./Vernon/assets/screenshot/game.png" width="300">
 
 ## Windows Build
-### Install the tools
-first make sure you have install some version of Visual Studio. Use vcpkg to install package
+If you are using msvc, you can use the following cmd to build.
+build library only, note: msbuild should eat ```--config Release/Debug```. 
 ```
-$ git clone https://github.com/microsoft/vcpkg.git
-$ .\vcpkg\bootstrap-vcpkg.bat
-$ .\vcpkg\vcpkg install eigen3 opencv4 glew glfw3 gtest
-```
-cmake:
-```
-$ mkdir build && cd build
+$ mkdir cmake_build && cd cmake_build
 $ cmake ..
-$ cmake --build . --target veditor -- -j4
+$ cmake --build . --target lib --config Release -- /m
 ```
-if you have installed visual studio. you can directly try:
+build robot simulator
 ```
-$ ./setup.bat build
+$ cmake --build . --target veditor --config Release -- /m
 ```
-## MACOS Build
-### Install the tools
-first make sure you have install qt6 opensource version.
+build tests
 ```
-$ brew install cmake opencv nlohmann-json
+$ cmake --build . --target tests --config Release -- /m
 ```
-
-you can use cmake to build system:
+## MACOS/Linux Build
+Simply use cmake and make, build lib only
 ```
-$ mkdir build && cd build
+$ mkdir cmake_build && cd cmake_build
 $ cmake ..
-$ make -j4
+$ make lib -j4
 ```
-if you want to run editor, you can use cutomized target
+build robot simulator
 ```
 $ make veditor -j4
 ```
-or build tests and run tests with ctest
+build tests
 ```
 $ make tests -j4
 $ ctest

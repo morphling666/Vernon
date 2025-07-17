@@ -1,4 +1,4 @@
-import libvcore
+from lib_loader import libvcore
 
 
 class Environment:
