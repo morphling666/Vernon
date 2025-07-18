@@ -1,4 +1,5 @@
-#include "src/py_application.h"
+#include "src/py_gui.h"
+#include "src/py_robot.h"
 #include "src/py_system.h"
 #include <pybind11/functional.h>
 #include <pybind11/pybind11.h>
@@ -9,8 +10,12 @@ namespace py = pybind11;
 using namespace vernon;
 
 PYBIND11_MODULE(libvcore, m) {
-    py::class_<PyApplication>(m, "PyApplication").def(py::init<std::string, int, int>());
-
+    py::class_<PyRobot>(m, "PyRobot").def(py::init<>()).def("importFromURDF", &PyRobot::importFromURDF);
+    py::class_<PyGUI>(m, "PyGUI")
+        .def(py::init<int, int>())
+        .def("shouldClose", &PyGUI::shouldClose)
+        .def("update", &PyGUI::update)
+        .def("postUpdate", &PyGUI::postUpdate);
     py::class_<PySystemGraph>(m, "PySystemGraph")
         .def(py::init<>())
         .def("addSystem", &PySystemGraph::addSystem, py::arg("deps"))

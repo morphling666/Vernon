@@ -6,6 +6,25 @@ import uvicorn
 from system import System
 from application import Application
 
+
+class RobotExecutor(System):
+
+    def __init__(self, robot, observer, constroller):
+        super().__init__()
+        self._robot = robot
+        self._observer = observer
+        self._controller = constroller
+
+    def fixed_update(self):
+        status = self._observer.get_status()
+        cmd = self._controller.step(status)
+        self._robot.set_cmd(cmd)
+
+    def update(self):
+        status = self._observer.get_status()
+        # do something
+
+
 # 全局命令队列
 cmd_queue = Queue()
 
@@ -65,15 +84,11 @@ class RioluServer(Application):
     def __init__(self, name) -> None:
         super().__init__()
         self.name = name
-        self.web_sys = WebSystem()
-        self.sys_graph.addSystem(system=self.web_sys)
+        # self.web_sys = WebSystem()
+        # self.sys_graph.addSystem(system=self.web_sys)
 
     def is_terminate(self):
         return self.web_sys.is_closed()
 
-    def add_robot(self, robot):
-        pass
-
-
-server = RioluServer("riolu server")
-server.run()
+    def add_robot_executor(self, executor):
+        self.sys_graph.addSystem(system=executor)
