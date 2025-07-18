@@ -116,21 +116,23 @@ if (WIN32)
     # generate_export_header(VCore)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
-    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
+    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE} ${WRAPPER_SOURCE})
     target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt assimp::assimp tinyxml2 osqp ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
     )
 
     message("${OPENGL_LIBRARIES}")
     message("${GLEW_LIBRARIES}")
-    # set_target_properties(VCore PROPERTIES WIN32_EXECUTABLE TRUE)
-    # set_target_properties(VCore PROPERTIES
-    #   MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
-    #   WIN64 ON
-    #   VS_PLATFORM_TOOLSET_HOST_ARCHITECTURE x64
-    # )
+    pybind11_add_module(libvcore ${PYBIND_SOURCE})
+    target_link_libraries(libvcore PRIVATE VCore)
+    set_target_properties(libvcore PROPERTIES
+        LIBRARY_OUTPUT_DIRECTORY_DEBUG         ${CMAKE_CURRENT_LIST_DIR}/frontend/python
+        LIBRARY_OUTPUT_DIRECTORY_RELEASE       ${CMAKE_CURRENT_LIST_DIR}/frontend/python
+        LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO ${CMAKE_CURRENT_LIST_DIR}/frontend/python
+        LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL    ${CMAKE_CURRENT_LIST_DIR}/frontend/python
+    )
 elseif(APPLE)
     # link_directories(${IPOPT_LIBRARIES})
-    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
+    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE} ${WRAPPER_SOURCE})
     target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt assimp::assimp tinyxml2 osqp ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
@@ -147,6 +149,9 @@ elseif(APPLE)
         MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
         MACOSX_BUNDLE TRUE
     )
+    pybind11_add_module(libvcore ${PYBIND_SOURCE})
+    target_link_libraries(libvcore PRIVATE VCore)
+    set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python)
 endif()
 
 add_subdirectory(applications/robot_simulator)
@@ -154,7 +159,7 @@ add_subdirectory(applications/robot_simulator)
 # add_subdirectory(applications/cache_model)
 
 # create target for Makefile, eg. make lib, make game and etc.
-add_custom_target(lib DEPENDS VCore)
+add_custom_target(lib DEPENDS libvcore)
 add_custom_target(veditor DEPENDS lib Editor)
 # add_custom_target(vgame DEPENDS lib Game)
 # add_custom_target(cache_model DEPENDS CacheModel)

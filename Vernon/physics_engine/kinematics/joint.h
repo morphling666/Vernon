@@ -7,7 +7,7 @@ namespace vernon {
 namespace physics {
 namespace kinematics {
 
-enum class JointType {
+enum class JointType : std::uint8_t {
     FixedJoint,
     ContinousJoint,
     RevolauteJoint,
@@ -18,8 +18,6 @@ enum class JointType {
     SphericalJoint,
     FloatingJoint
 };
-
-class VernonLink;
 
 class Joint : public Object {
 public:
