@@ -1,9 +1,8 @@
 class Observer:
 
-    def __init__(self, name, env, manager) -> None:
+    def __init__(self, name, robot) -> None:
         self._name = name
-        self._env = env
-        self._manager = manager
+        self._robot = robot
 
     def get_status(self):
-        return self._manager.get_status()
+        return self._robot.get_status()

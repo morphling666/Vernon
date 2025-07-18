@@ -10,15 +10,18 @@
 namespace vernon {
 namespace robotics {
 
-URDFLoader::URDFLoader(std::filesystem::path file_path) : urdf_path(std::move(file_path)) { urdfParser(); }
+URDFLoader::URDFLoader(std::filesystem::path file_path, RobotBaseType flag)
+    : path_(std::move(file_path)), base_type_(flag) {
+    urdfParser();
+}
 
 void URDFLoader::urdfParser() {
     tinyxml2::XMLDocument doc;
-    doc.LoadFile(urdf_path.string().c_str());
+    doc.LoadFile(path_.string().c_str());
     tinyxml2::XMLElement *root_elem = doc.RootElement();
     if (root_elem) {
-        robot_name = root_elem->Attribute("name");
-        std::cout << "robot name=" << robot_name << std::endl;
+        name_ = root_elem->Attribute("name");
+        std::cout << "robot name=" << name_ << std::endl;
         // parser robot
         tinyxml2::XMLNode *inertial_node = root_elem->FirstChild();
         while (inertial_node) {
@@ -26,19 +29,19 @@ void URDFLoader::urdfParser() {
             tinyxml2::XMLElement *inertial_elem = inertial_node->ToElement();
             if (in_type == "link") {
                 URDFLink link = linkParser(inertial_elem);
-                links[link.name] = link;
+                links_[link.name] = link;
             } else if (in_type == "joint") {
                 URDFJoint joint = jointParser(inertial_elem);
-                joints[joint.name] = joint;
+                joints_[joint.name] = joint;
             } else if (in_type == "transmission") {
                 URDFTransmission transmission = transmissionParser(inertial_elem);
-                transmissions[transmission.name] = transmission;
+                transmissions_[transmission.name] = transmission;
             } else if (in_type == "frame") {
                 URDFFrame frame = frameParser(inertial_elem);
-                frames[frame.name] = frame;
+                frames_[frame.name] = frame;
             } else if (in_type == "material") {
                 URDFMaterial material = materialParser(inertial_elem);
-                materials[material.name] = material;
+                materials_[material.name] = material;
             }
             inertial_node = inertial_node->NextSibling();
         }
@@ -46,9 +49,9 @@ void URDFLoader::urdfParser() {
 }
 
 void URDFLoader::operator>>(Robot &robot) {
-    robot.name() = robot_name;
+    robot.name() = name_;
     std::unordered_map<std::string, render::MaterialCOW> materials;
-    for (auto it = links.begin(); it != links.end(); ++it) {
+    for (auto it = links_.begin(); it != links_.end(); ++it) {
         std::cout << "name=" << it->first << std::endl;
         std::shared_ptr<physics::kinematics::Link> link = std::make_shared<physics::kinematics::Link>(it->first);
         link->setMass(it->second.inertial.mass);
@@ -106,8 +109,8 @@ void URDFLoader::operator>>(Robot &robot) {
             } else if (geo_type == "mesh") {
                 int pos;
                 std::filesystem::path path = visual.geometry.mesh_info.value().first;
-                if (urdf_path.has_parent_path()) {
-                    path = urdf_path.parent_path().append(path.string());
+                if (path_.has_parent_path()) {
+                    path = path_.parent_path().append(path.string());
                 }
                 ObjectLoader loader(path);
                 for (auto &mesh : loader >> *link) {
@@ -184,7 +187,7 @@ void URDFLoader::operator>>(Robot &robot) {
         }
         robot.addLink(link);
     }
-    for (auto it = joints.begin(); it != joints.end(); ++it) {
+    for (auto it = joints_.begin(); it != joints_.end(); ++it) {
         std::shared_ptr<physics::kinematics::Joint> joint;
         if (it->second.type == "fixed") {
             joint = std::make_shared<physics::kinematics::FixedJoint>(it->first);
@@ -225,12 +228,12 @@ void URDFLoader::operator>>(Robot &robot) {
         robot.addJoint(joint);
     }
     // transmission
-    // for (auto &transmission : transmissions) {
+    // for (auto &transmission : transmissions_) {
     //     std::shared_ptr<physics::kinematics::Actuator> actuator;
     //     robot.addActuator(actuator);
     // }
     // frame
-    for (auto &frame : frames) {
+    for (auto &frame : frames_) {
         robot.addReferenceFrame(ReferenceFrame{frame.first, frame.second.link, frame.second.xyz});
     }
     robot.build();
@@ -474,8 +477,8 @@ URDFMaterial URDFLoader::materialParser(tinyxml2::XMLElement *material_elem) {
     if (material_elem->Attribute("name")) {
         material.name = std::string(material_elem->Attribute("name"));
         std::cout << "material name=" << material.name << std::endl;
-        if (materials.find(material.name) != materials.end())
-            return materials[material.name];
+        if (materials_.find(material.name) != materials_.end())
+            return materials_[material.name];
     }
     material.rgba = colorParser(material_elem->FirstChildElement("color"));
     material.texture_path = textureParser(material_elem->FirstChildElement("texture"));

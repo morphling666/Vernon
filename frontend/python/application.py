@@ -16,7 +16,7 @@ class GUI:
         self.impl.postUpdate()
 
     def is_closed(self):
-        return self.impl.isClosed()
+        return self.impl.shouldClose()
 
 
 class Application:
@@ -25,7 +25,7 @@ class Application:
         self.sys_graph = SystemGraph()
         self._ui = None
 
-    def add_ui(self, width, height) -> GUI:
+    def add_ui(self, width=1280, height=720) -> GUI:
         self._ui = GUI(width, height)
         return self._ui
 
