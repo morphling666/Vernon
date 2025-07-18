@@ -3,7 +3,8 @@ from actuator import Actuator, ActuatorManager
 from device.feetech.STservo_sdk import *
 
 FULL_ROTATION_VALUE = 4095
-STS_MOVING_ACC = 50
+STS_MOVING_SPEED = 2400  # STServo moving speed
+STS_MOVING_ACC = 50  # STServo moving acc
 
 
 # ST serise motor
