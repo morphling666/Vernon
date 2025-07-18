@@ -138,9 +138,6 @@ class Riolu(PhysRobot):
 # Default settings
 BAUDRATE = 1000000
 DEVICENAME = 'COM5'  # Change as needed
-FULL_ROTATION_VALUE = 4095
-STS_MOVING_SPEED = 2400  # STServo moving speed
-STS_MOVING_ACC = 50  # STServo moving acc
 
 
 def main():
