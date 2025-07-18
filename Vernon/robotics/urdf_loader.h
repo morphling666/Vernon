@@ -129,12 +129,14 @@ struct URDFFrame {
     Eigen::Vector3d xyz;
 };
 
+enum class RobotBaseType : std::uint8_t { FixedBase, FloatingBase };
+
 class URDFLoader {
 public:
-    URDFLoader(std::filesystem::path file_path);
+    URDFLoader(std::filesystem::path file_path, RobotBaseType flag = RobotBaseType::FixedBase);
     void operator>>(Robot &robot);
 
-protected:
+private:
     void urdfParser();
     URDFLink linkParser(tinyxml2::XMLElement *link_elem);
     URDFJoint jointParser(tinyxml2::XMLElement *joint_elem);
@@ -162,13 +164,14 @@ protected:
     TransmissionJoint transmissionJointParser(tinyxml2::XMLElement *joint_elem);
     TransmissionActuator actuatorParser(tinyxml2::XMLElement *actuator_elem);
     // std::string urdf_path;
-    std::filesystem::path urdf_path;
-    std::string robot_name;
-    std::unordered_map<std::string, URDFMaterial> materials;
-    std::unordered_map<std::string, URDFLink> links;
-    std::unordered_map<std::string, URDFJoint> joints;
-    std::unordered_map<std::string, URDFTransmission> transmissions;
-    std::unordered_map<std::string, URDFFrame> frames;
+    std::filesystem::path path_;
+    RobotBaseType base_type_;
+    std::string name_;
+    std::unordered_map<std::string, URDFMaterial> materials_;
+    std::unordered_map<std::string, URDFLink> links_;
+    std::unordered_map<std::string, URDFJoint> joints_;
+    std::unordered_map<std::string, URDFTransmission> transmissions_;
+    std::unordered_map<std::string, URDFFrame> frames_;
 };
 
 } // namespace robotics

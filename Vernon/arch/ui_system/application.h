@@ -1,21 +1,9 @@
 #ifndef VERNON_APPLICATION_H
 #define VERNON_APPLICATION_H
 
-#include "button.h"
-#include "cursor.h"
-#include "menu_bar.h"
-#include "text.h"
-#include "tree_view.h"
-#include "window.h"
+#include "gui.h"
 
-#include <thread>
-#include <unordered_set>
 namespace vernon {
-
-struct IniConfig {
-    std::string ini_path;
-    float save_rate = -1;
-};
 
 class Application {
 public:
