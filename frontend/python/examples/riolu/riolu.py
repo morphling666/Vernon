@@ -129,8 +129,10 @@ class Riolu(PhysRobot):
     def _generate_joint_motor_mapping(self):
         status_mapping = {}
         motor_status = self._manager.get_status()
+        print(f"init state:")
         for id in motor_status.keys():
             pos, vel = motor_status[id]
+            print(f"motor {id}, pos={pos}, vel={vel}")
             status_mapping[id] = (0, pos)
         return status_mapping
 
