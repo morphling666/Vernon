@@ -57,10 +57,23 @@ class FeetechSTServo(Actuator):
 
 class FeetechSTServoManager(ActuatorManager):
 
-    def __init__(self, device):
-        port_handler = PortHandler(device)
+    def __init__(self, device, baudrate):
+        self._port_handler = PortHandler(device)
         # TODO: support other series(SCSCL/STS)
-        self._packet_handler = sts(port_handler)
+        self._packet_handler = sts(self._port_handler)
+        # Open port
+        if self._port_handler.openPort():
+            print("Succeeded to open the port")
+        else:
+            print("Failed to open the port")
+            quit()
+
+        # Set port baudrate
+        if self._port_handler.setBaudRate(baudrate):
+            print("Succeeded to change the baudrate")
+        else:
+            print("Failed to change the baudrate")
+            quit()
         self._motors = {}
 
     def add_motor(self, motor_id: int) -> FeetechSTServo:
@@ -123,3 +136,12 @@ class FeetechSTServoManager(ActuatorManager):
 
         # Clear syncwrite parameter storage
         self._packet_handler.groupSyncWrite.clearParam()
+
+    def __del__(self):
+        # Destructor: close the port when the object is destroyed
+        if hasattr(self, '_port_handler'):
+            try:
+                self._port_handler.closePort()
+                print("Port closed in destructor.")
+            except Exception as e:
+                print(f"Error closing port in destructor: {e}")
