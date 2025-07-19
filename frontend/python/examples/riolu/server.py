@@ -16,12 +16,13 @@ class RobotExecutor(System):
         self._controller = constroller
 
     def fixed_update(self):
-        status = self._observer.get_status()
-        cmd = self._controller.step(status)
-        self._robot.set_cmd(cmd)
+        pass
+        # status = self._observer.get_status()
+        # cmd = self._controller.step(status)
+        # self._robot.set_cmd(cmd)
 
     def update(self):
-        status = self._observer.get_status()
+        status = self._robot.get_status()
         # do something
         print(f"update")
         for id in status.keys():
