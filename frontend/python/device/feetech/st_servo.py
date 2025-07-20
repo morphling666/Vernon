@@ -98,7 +98,7 @@ class FeetechSTServoManager(ActuatorManager):
         for sts_id in self._motors.keys():
             # Check if groupsyncread data of STServo#1~10 is available
             sts_data_result, sts_error = groupSyncRead.isAvailable(
-                scs_id, STS_PRESENT_POSITION_L, 4)
+                sts_id, STS_PRESENT_POSITION_L, 4)
             if sts_data_result == True:
                 # Get STServo#scs_id present position value
                 sts_present_position = groupSyncRead.getData(
