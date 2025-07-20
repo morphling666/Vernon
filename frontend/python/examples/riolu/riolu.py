@@ -161,9 +161,10 @@ def main():
     controller = Controller("RL-controller", manager)
     observer = Observer("observer", riolu)
 
-    motion_data = torch.load(
-        "C:/Users/12825/Vernon/frontend/python/examples/riolu/assets/motion_data_walk_synthetic.pt",
-        map_location='cpu')
+    motion_data = torch.load(os.path.abspath(
+        os.path.join(os.path.dirname(__file__),
+                     'assets/motion_data_walk_synthetic.pt')),
+                             map_location='cpu')
     print(f"shape={motion_data.shape}")
     for j in range(0, motion_data.shape[1]):
         print(f"motion seq={motion_data[0, j, 16:24]}")
