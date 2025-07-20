@@ -12,7 +12,7 @@ yapf==0.43.0
 fastapi
 uvicorn
 # TODO: enable DL&RL deps
-# torch
+torch==2.7.1
 # torchvision
 # torchaudio
 # ray[rllib]

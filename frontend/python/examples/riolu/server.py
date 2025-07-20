@@ -16,13 +16,18 @@ class RobotExecutor(System):
         self._controller = constroller
 
     def fixed_update(self):
-        status = self._observer.get_status()
-        cmd = self._controller.step(status)
-        self._robot.set_cmd(cmd)
+        pass
+        # status = self._observer.get_status()
+        # cmd = self._controller.step(status)
+        # self._robot.set_cmd(cmd)
 
     def update(self):
-        status = self._observer.get_status()
+        status = self._robot.get_status()
         # do something
+        print(f"update")
+        for id in status.keys():
+            pos, vel = status[id]
+            print(f"motor: {id}, pos={pos}, vel={vel}")
 
 
 # 全局命令队列
@@ -84,8 +89,8 @@ class RioluServer(Application):
     def __init__(self, name) -> None:
         super().__init__()
         self.name = name
-        # self.web_sys = WebSystem()
-        # self.sys_graph.addSystem(system=self.web_sys)
+        self.web_sys = WebSystem()
+        self.sys_graph.addSystem(system=self.web_sys)
 
     def is_terminate(self):
         return self.web_sys.is_closed()
