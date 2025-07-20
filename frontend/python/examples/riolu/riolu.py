@@ -1,6 +1,7 @@
 import sys
 import os
 import argparse
+import torch
 
 from examples.riolu.server import RobotExecutor, RioluServer
 from device.feetech.st_servo import FeetechSTServoManager
@@ -14,9 +15,9 @@ class Riolu(PhysRobot):
 
     def __init__(self, motor_manager) -> None:
         # TODO: key should be changed to RevoluteJoint
+        self._manager = motor_manager
         config = RobotConfig(self._joint_map())
         super().__init__(config)
-        self._manager = motor_manager
         # {motor id, {joint_angle, motor angle}}
         self._init_status_mapping = self._generate_joint_motor_mapping()
 
@@ -129,8 +130,10 @@ class Riolu(PhysRobot):
     def _generate_joint_motor_mapping(self):
         status_mapping = {}
         motor_status = self._manager.get_status()
+        print(f"init state:")
         for id in motor_status.keys():
             pos, vel = motor_status[id]
+            print(f"motor {id}, pos={pos}, vel={vel}")
             status_mapping[id] = (0, pos)
         return status_mapping
 
@@ -152,15 +155,22 @@ def main():
                         help='Device name (default: COM5)')
     args = parser.parse_args()
 
-    manager = FeetechSTServoManager(args.device)
+    manager = FeetechSTServoManager(args.device, args.baudrate)
 
     riolu = Riolu(manager)
     controller = Controller("RL-controller", manager)
     observer = Observer("observer", riolu)
 
-    server = RioluServer("riolu server")
-    server.add_robot_executor(RobotExecutor(riolu, observer, controller))
-    server.run()
+    motion_data = torch.load(os.path.abspath(
+        os.path.join(os.path.dirname(__file__),
+                     'assets/motion_data_walk_synthetic.pt')),
+                             map_location='cpu')
+    print(f"shape={motion_data.shape}")
+    for j in range(0, motion_data.shape[1]):
+        print(f"motion seq={motion_data[0, j, 16:24]}")
+    # server = RioluServer("riolu server")
+    # server.add_robot_executor(RobotExecutor(riolu, observer, controller))
+    # server.run()
 
 
 if __name__ == '__main__':
