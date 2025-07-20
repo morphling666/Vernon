@@ -58,7 +58,7 @@ out vec4 FragColor;
 #define PCF_NUM_SAMPLES NUM_SAMPLES
 #define NUM_RINGS 10
 
-#define EPS 1e-3
+#define EPS 1e-6
 #define PI 3.141592653589793
 #define PI2 6.283185307179586
 #define INV_PI 0.31830988618
@@ -268,7 +268,7 @@ vec3 calcLightShading(Light light, vec3 pos_normal, vec3 view_dir, vec3 ka, vec3
     vec3 middle = normalize(view_dir + light_dir_norm);
     // vec3 La = outLa;
     vec3 La = 0.1 * ka * color;
-    vec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), 0), shininess);
+    vec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), EPS), shininess);
     return La + Ld + Ls;
 }
 
