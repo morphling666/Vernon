@@ -1,37 +1,59 @@
 #ifndef VERNON_GEOMETRY_H
 #define VERNON_GEOMETRY_H
 
-#include "common/capsule_collider.hpp"
-// #include "common/cylinder_collider.hpp"
-
-#include "cube.h"
 #include "curve.h"
-#include "plane.h"
-#include "surface_mesh/box_mesh.h"
-#include "surface_mesh/capsule_mesh.h"
-#include "surface_mesh/cylinder_mesh.h"
-#include "surface_mesh/plane_mesh.h"
-#include "surface_mesh/sphere_mesh.h"
 #include "surface_mesh/surface_mesh.h"
 
 namespace vernon {
 namespace geometry {
 
-// TODO: CylinderCollider, ConvexhullCollider need to be added
-template <typename T>
-using Colliders3 = ColliderGroup<T, 3, BoxCollider<T, 3>, SphereCollider<T, 3>, CapsuleCollider<T, 3>>;
+/// \brief Mesh component
+template <typename... GeoTs> class GeometryGroup {
+    using value_iter_t = typename utils::TypeContainer<std::unique_ptr<GeoTs>...>::iterator;
+    using const_value_iter_t = typename utils::TypeContainer<std::unique_ptr<GeoTs>...>::const_iterator;
 
-template <typename T>
-using Colliders2 = ColliderGroup<T, 2, BoxCollider<T, 2>, SphereCollider<T, 2>, CapsuleCollider<T, 2>>;
+public:
+    template <typename GeoTy, typename... Args> GeoTy *addGeometry(Args &&...args) {
+        static_assert(is_any_same_v<GeoTy, GeoTs...>, "geometry type should in types");
+        auto id =
+            container_.template insert<std::unique_ptr<GeoTy>>(std::make_unique<GeoTy>(std::forward<Args>(args)...));
+        GeoTy *geo = container_.template get<std::unique_ptr<GeoTy>>(id).get();
+        ptr_to_id_[geo] = id;
+        return geo;
+    }
+    template <typename GeoTy> void removeGeometry(GeoTy *geo) {
+        static_assert(is_any_same_v<GeoTy, GeoTs...>, "geometry type should in types");
+        auto it = ptr_to_id_.find(geo);
+        if (it != ptr_to_id_.end()) {
+            container_.erase(it->second);
+        }
+    }
+    template <typename Func> void visit(Func &&func) {
+        for (auto &comp : container_) {
+            std::visit([&](auto &&arg) { std::forward<Func>(func)(arg.get()); }, comp);
+        }
+    }
+    bool empty() const { return !container_.size(); }
+    size_t size() const { return container_.size(); }
 
-using Colliders3f = Colliders3<float>;
-using Colliders3d = Colliders3<double>;
+private:
+    std::unordered_map<void *, int> ptr_to_id_;
+    utils::TypeContainer<std::unique_ptr<GeoTs>...> container_;
+};
 
-using Colliders2f = Colliders2<float>;
-using Colliders2d = Colliders2<double>;
+using Geometries = GeometryGroup<Curve, NonDeformableMesh, DeformableMesh, EditableMesh>;
 
-using Geometries = GeometryGroup<Curve, PolygonMesh, Cube, Plane, SurfaceMesh, PlaneMesh, BoxMesh, SphereMesh,
-                                 CylinderMesh, CapsuleMesh>;
+class GeometryLibrary {
+public:
+    template <typename GeoTy, typename... Args> GeoTy *create(Args &&...args) {
+        auto geo = geometries_.addGeometry<GeoTy>(std::forward<Args>(args)...);
+        return geo;
+    }
+    template <typename GeoTy> void remove(GeoTy *geometry) { geometries_.removeGeometry(geometry); }
+
+private:
+    Geometries geometries_;
+};
 
 } // namespace geometry
 } // namespace vernon

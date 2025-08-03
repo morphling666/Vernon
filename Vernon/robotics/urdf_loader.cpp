@@ -1,9 +1,11 @@
 #include "urdf_loader.h"
-// #include "geometry/cube.h"
-// #include "geometry/cylinder.h"
-// #include "geometry/sphere.h"
+#include "geometry/surface_mesh/box_mesh.h"
+#include "geometry/surface_mesh/capsule_mesh.h"
+#include "geometry/surface_mesh/cylinder_mesh.h"
+#include "geometry/surface_mesh/sphere_mesh.h"
 #include "robot.h"
-#include "scene/object_loader.h"
+#include "scene/importer.h"
+// #include "scene/object_loader.h"
 #include "utils/common.hpp"
 #include <iostream>
 
@@ -53,7 +55,7 @@ void URDFLoader::operator>>(Robot &robot) {
     std::unordered_map<std::string, render::MaterialCOW> materials;
     for (auto it = links_.begin(); it != links_.end(); ++it) {
         std::cout << "name=" << it->first << std::endl;
-        std::shared_ptr<physics::kinematics::Link> link = std::make_shared<physics::kinematics::Link>(it->first);
+        auto link = std::make_shared<physics::kinematics::Link>(it->first);
         link->setMass(it->second.inertial.mass);
         link->setInertia(it->second.inertial.inertia);
         link->setRelativeFrame(it->second.inertial.origin.xyz,
@@ -74,7 +76,7 @@ void URDFLoader::operator>>(Robot &robot) {
                 material = materials[visual.material.name];
             } else {
                 material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-                render::BlinnPhongMaterial *mat = dynamic_cast<render::BlinnPhongMaterial *>(material.sharedWrite());
+                auto *mat = dynamic_cast<render::BlinnPhongMaterial *>(material.sharedWrite());
                 mat->name() = visual.material.name;
                 if (visual.material.rgba.has_value()) {
                     Eigen::Vector4f rgba = visual.material.rgba.value();
@@ -89,46 +91,67 @@ void URDFLoader::operator>>(Robot &robot) {
 
             std::cout << "geo type=" << geo_type << std::endl;
             if (geo_type == "box") {
-                auto cube = link->addGeometry<geometry::BoxMesh>(visual.geometry.box_size.value());
-                cube->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
-                cube->name() = geo_name;
-                cube->applyMaterial(material);
+                BoxMeshCreator creator(visual.geometry.box_size.value());
+                auto *comp = link->addGeometryComponent<DeformableMeshComponent>(std::move(geo_name));
+                auto box = std::make_shared<geometry::DeformableMesh>();
+                creator.build(box.get());
+                comp->setMesh(box);
+                comp->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
+                comp->setMaterial(material);
             } else if (geo_type == "cylinder") {
                 Eigen::Vector2f size = visual.geometry.cylinder_size.value();
-                auto cylinder = link->addGeometry<geometry::CylinderMesh>(size.x(), size.y());
-                cylinder->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
-                cylinder->name() = geo_name;
-                cylinder->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
-                                           utils::Transform3f::ImplUpdate);
-                cylinder->applyMaterial(material);
+                CylinderMeshCreator creator(size.x(), size.y());
+                auto *comp = link->addGeometryComponent<DeformableMeshComponent>(std::move(geo_name));
+                auto cylinder = std::make_shared<geometry::DeformableMesh>();
+                creator.build(cylinder.get());
+                comp->setMesh(cylinder);
+                comp->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
+                comp->rotateInRefFrame(M_PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
+                                       utils::Transform3f::ImplUpdate);
+                comp->setMaterial(material);
             } else if (geo_type == "sphere") {
-                auto sphere = link->addGeometry<geometry::SphereMesh>(visual.geometry.sphere_radius.value());
-                sphere->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
-                sphere->name() = geo_name;
-                sphere->applyMaterial(material);
+                SphereMeshCreator creator(visual.geometry.sphere_radius.value());
+                auto *comp = link->addGeometryComponent<DeformableMeshComponent>(std::move(geo_name));
+                auto sphere = std::make_shared<geometry::DeformableMesh>();
+                creator.build(sphere.get());
+                comp->setMesh(sphere);
+                comp->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
+                comp->setMaterial(material);
             } else if (geo_type == "mesh") {
                 int pos;
                 std::filesystem::path path = visual.geometry.mesh_info.value().first;
                 if (path_.has_parent_path()) {
                     path = path_.parent_path().append(path.string());
                 }
-                ObjectLoader loader(path);
-                for (auto &mesh : loader >> *link) {
-                    mesh->scaleInRefFrame(visual.geometry.mesh_info.value().second, utils::Frame3f{},
+                Importer importer(path);
+                std::vector<std::shared_ptr<Object>> objects(1, link);
+                importer >> objects;
+                link->geometries().visit([&visual, &geo_name, &material](auto &&comp) {
+                    comp->scaleInRefFrame(visual.geometry.mesh_info.value().second, utils::Frame3f{},
                                           utils::Transform3f::ImplUpdate);
-                    mesh->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
-                    mesh->name() = geo_name;
-                    mesh->applyMaterial(material);
-                }
+                    comp->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
+                    comp->name() = geo_name;
+                    comp->setMaterial(material);
+                });
+                // ObjectLoader loader(path);
+                // for (auto &comp : loader >> *link) {
+                //     comp->scaleInRefFrame(visual.geometry.mesh_info.value().second, utils::Frame3f{},
+                //                           utils::Transform3f::ImplUpdate);
+                //     comp->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
+                //     comp->name() = geo_name;
+                //     comp->setMaterial(material);
+                // }
             } else if (geo_type == "capsule") {
-                /// TODO: use true capsule below, teperal use cylinder
                 Eigen::Vector2f size = visual.geometry.capsule_size.value();
-                auto capsule = link->addGeometry<geometry::CapsuleMesh>(size.x(), size.y());
-                capsule->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
-                capsule->name() = geo_name;
-                capsule->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
-                                          utils::Transform3f::ImplUpdate);
-                capsule->applyMaterial(material);
+                CapsuleMeshCreator creator(size.x(), size.y());
+                auto *comp = link->addGeometryComponent<DeformableMeshComponent>(std::move(geo_name));
+                auto capsule = std::make_shared<geometry::DeformableMesh>();
+                creator.build(capsule.get());
+                comp->setMesh(capsule);
+                comp->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
+                comp->rotateInRefFrame(M_PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
+                                       utils::Transform3f::ImplUpdate);
+                comp->setMaterial(material);
             }
             index++;
         }
@@ -145,23 +168,30 @@ void URDFLoader::operator>>(Robot &robot) {
             std::cout << "collider name=" << geo_name << std::endl;
             std::cout << "geo type=" << geo_type << std::endl;
             if (geo_type == "box") {
-                auto box = link->addCollider<geometry::BoxCollider3f>(collider.geometry.box_size.value());
-                box->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler<float>(collider.origin.rpy));
-                box->name() = geo_name;
+                auto box = std::make_shared<BoxCollider3f>(collider.geometry.box_size.value());
+                auto *comp = link->addColliderComponent<BoxColliderComponent<float, 3>>(std::move(geo_name));
+                comp->setCollider(box);
+                comp->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler<float>(collider.origin.rpy));
             } else if (geo_type == "cylinder") {
-                /// TODO: use true cylinder collider, use box collider as a hack now
+                /// TODO: use true cylinder collider, temporarily use capsule as a hack
                 Eigen::Vector2f size = collider.geometry.cylinder_size.value();
-                // auto cylinder = link->addCollider<geometry::CylinderColliderf>(size.x(), size.y());
-                auto cylinder =
-                    link->addCollider<geometry::BoxCollider3f>(Eigen::Vector3f{2 * size.y(), 2 * size.y(), size.x()});
-                cylinder->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler(collider.origin.rpy));
-                cylinder->name() = geo_name;
-                // cylinder->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
-                //                            utils::UpdateObject);
+                // // auto cylinder = link->addCollider<geometry::CylinderColliderf>(size.x(), size.y());
+                // auto cylinder = link->addColliderComponent<geometry::BoxCollider3f>(
+                //     Eigen::Vector3f{2 * size.y(), 2 * size.y(), size.x()});
+                // cylinder->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler(collider.origin.rpy));
+                // cylinder->name() = geo_name;
+                auto cylinder = std::make_shared<CapsuleCollider3f>(size.x(), size.y());
+                auto *comp = link->addColliderComponent<CapsuleColliderComponent<float, 3>>(std::move(geo_name));
+                comp->setCollider(cylinder);
+                comp->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler(collider.origin.rpy));
+                comp->rotateInRefFrame(M_PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
+                                       utils::Transform3f::ImplUpdate);
+
             } else if (geo_type == "sphere") {
-                auto sphere = link->addCollider<geometry::SphereCollider3f>(collider.geometry.sphere_radius.value());
-                sphere->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler<float>(collider.origin.rpy));
-                sphere->name() = geo_name;
+                auto sphere = std::make_shared<SphereCollider3f>(collider.geometry.sphere_radius.value());
+                auto *comp = link->addColliderComponent<SphereColliderComponent<float, 3>>(std::move(geo_name));
+                comp->setCollider(sphere);
+                comp->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler<float>(collider.origin.rpy));
             } else if (geo_type == "mesh") {
                 /// TODO: (xinyuy) use convexhull which decompose mesh
                 // int pos;
@@ -177,11 +207,12 @@ void URDFLoader::operator>>(Robot &robot) {
             } else if (geo_type == "capsule") {
                 Eigen::Vector2f size = collider.geometry.capsule_size.value();
                 /// TODO: support length, radius constructor
-                auto capsule = link->addCollider<geometry::CapsuleCollider3f>(size.x(), size.y());
-                capsule->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler(collider.origin.rpy));
-                capsule->name() = geo_name;
-                capsule->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
-                                          utils::Transform3f::ImplUpdate);
+                auto capsule = std::make_shared<CapsuleCollider3f>(size.x(), size.y());
+                auto *comp = link->addColliderComponent<CapsuleColliderComponent<float, 3>>(std::move(geo_name));
+                comp->setCollider(capsule);
+                comp->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler(collider.origin.rpy));
+                comp->rotateInRefFrame(M_PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
+                                       utils::Transform3f::ImplUpdate);
             }
             index++;
         }

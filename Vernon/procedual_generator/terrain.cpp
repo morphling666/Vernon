@@ -21,7 +21,7 @@ Terrain::Terrain(int width_, int height_, int depth_) : Object(), terrain(nullpt
 void Terrain::diamondSquareMethod(size_t sz, std::vector<float> &heights) {
     size_t width = (1 << static_cast<size_t>(ceil(log2(sz))));
 
-    terrain = addGeometry<geometry::Plane>();
+    // terrain = addGeometry<geometry::Plane>();
     std::vector<std::vector<float>> height_map(width + 1, std::vector<float>(width + 1, 0.0f));
     height_map[0][0] = heights[0];
     height_map[0][width] = heights[1];
@@ -56,7 +56,7 @@ void Terrain::perlinNoiseMathod(size_t sz) {
         }
         x_offset += 0.1;
     }
-    terrain = addGeometry<geometry::Plane>(width, width, width, width, height_map);
+    // terrain = addGeometry<geometry::Plane>(width, width, width, width, height_map);
 }
 
 bool Terrain::isInRange(Eigen::Vector3f &pos) {
@@ -438,9 +438,9 @@ void Terrain::generate() {
     std::shared_ptr<render::PBRMaterial> material = std::make_shared<render::PBRMaterial>(0.9, 0.1);
     material->setAlbedoMap(vernon_base_dir + "models/cave/siEoZ_2K_Albedo.jpg");
     material->setNormalMap(vernon_base_dir + "models/cave/siEoZ_2K_Normal_LOD0.jpg");
-    voro->getDelaunay()->applyMaterial(material);
+    // voro->getDelaunay()->applyMaterial(material);
     // terrain = voro->getDelaunay();
-    terrain = addGeometry<geometry::PolygonMesh>(*voro->getDelaunay());
+    // terrain = addGeometry<geometry::PolygonMesh>(*voro->getDelaunay());
     //    for(auto it = vertex.begin(); it != vertex.end(); ++it) {
     //        int i = it->first;
     //        if (render_buffer.size() / 3 <= i)

@@ -5,7 +5,7 @@ namespace geometry {
 
 RayIntersectionf ConvexHull::intersection(const Ray3f &ray) {
     RayIntersectionf inter;
-    mesh->rayIntersection(ray, inter);
+    // mesh->rayIntersection(ray, inter);
     return inter;
 }
 

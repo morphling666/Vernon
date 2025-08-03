@@ -1,5 +1,5 @@
 #include "uv_gen.h"
-#include "geometry/mesh/polygon_mesh.h"
+#include "geometry/volume_mesh/polygon_mesh.h"
 // #include "geometry/surface_mesh/surface_mesh.h"
 
 namespace vernon {
@@ -49,8 +49,8 @@ void UVGen::generate() {
         boundryLen += len;
         length.emplace_back(boundryLen);
     }
-    float radius = boundryLen / (2 * PI);
-    float scale_value = 2 * PI / boundryLen;
+    float radius = boundryLen / (2 * M_PI);
+    float scale_value = 2 * M_PI / boundryLen;
     int k = length.size();
 
     for (int i = 0; i < k; ++i) {

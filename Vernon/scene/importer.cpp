@@ -1,5 +1,6 @@
 #include "importer.h"
-#include "render/material/material.h"
+#include "gltf.h"
+#include "object_loader.h"
 #include "scene/object.h"
 #include "utils/option.hpp"
 
@@ -11,30 +12,56 @@
 using namespace vernon::geometry;
 namespace vernon {
 
-Result<bool, std::string> Importer::load(std::filesystem::path path, Flag flags) {
-    Assimp::Importer importer;
+Importer::Importer(std::filesystem::path path, MeshKind kind, MeshFileFormat format, Flag flags)
+    : kind_(kind), format_(format), flags_(flags), path_(std::move(path)) {}
 
-    // 通用后处理标志
-    unsigned int internal_flags = aiProcess_GenNormals | aiProcess_JoinIdenticalVertices;
-    if (flags & Triangulate) {
-        internal_flags |= aiProcess_Triangulate;
+Result<bool, std::string> Importer::operator>>(std::vector<std::shared_ptr<Object>> &objects) {
+    if (format_ == MeshFileFormat::AUTO) {
+        if (path_.extension() == ".obj") {
+            format_ = MeshFileFormat::OBJ;
+        } else if (path_.extension() == ".gltf" || path_.extension() == ".glb") {
+            format_ = MeshFileFormat::GLTF;
+        }
+        std::cout << "extension=" << path_.extension() << std::endl;
     }
-    if (flags & FlipUV) {
-        internal_flags |= aiProcess_FlipUVs;
-    }
+    if (format_ == MeshFileFormat::OBJ) {
+        ObjectLoader loader(path_);
+        if (!objects.size()) {
+            objects.emplace_back(std::make_shared<Object>());
+        }
+        loader >> *objects[0];
+    } else if (format_ == MeshFileFormat::GLTF) {
+        GLTF gltf;
+        /// TODO: load gltf, current gltf still work on old polygon mesh
+    } else {
+        // others use assimp
+        Assimp::Importer importer;
 
-    // 加载模型（自动适配格式）
-    const aiScene *scene = importer.ReadFile(path, internal_flags);
-    if (!scene || !scene->mRootNode) {
-        return Err<std::string>(importer.GetErrorString());
+        // 通用后处理标志
+        unsigned int internal_flags = aiProcess_GenNormals | aiProcess_JoinIdenticalVertices;
+        if (flags_ & Triangulate) {
+            internal_flags |= aiProcess_Triangulate;
+        }
+        if (flags_ & FlipUV) {
+            internal_flags |= aiProcess_FlipUVs;
+        }
+
+        // 加载模型（自动适配格式）
+        const aiScene *scene = importer.ReadFile(path_, internal_flags);
+        if (!scene || !scene->mRootNode) {
+            return Err<std::string>(importer.GetErrorString());
+        }
+        // processNode(scene->mRootNode, scene);
+        // skip root node in assimp
+        /// FIXME: root node may have transform may not be identical
+        aiNode *root_node = scene->mRootNode;
+        for (unsigned int i = 0; i < root_node->mNumChildren; i++) {
+            processNode(objects, root_node->mChildren[i], scene);
+        }
     }
-    path_ = std::move(path);
-    processNode(scene->mRootNode, scene);
 
     return Ok(true);
 }
-
-const std::vector<std::shared_ptr<Object>> &Importer::objects() const { return objects_; }
 
 Option<utils::CopyOnWrite<render::PBRMaterial>> getPBRMaterial(const std::filesystem::path &base_path,
                                                                const aiMaterial *ai_mat) {
@@ -124,22 +151,22 @@ utils::CopyOnWrite<render::BlinnPhongMaterial> fallbackBlinnPhongMaterial(const 
     return blinnphong;
 }
 
-void assignMaterial(const std::filesystem::path &path, const aiMesh *ai_mesh, geometry::SurfaceMesh *smesh,
+template <typename MeshTy>
+void assignMaterial(const std::filesystem::path &path, const aiMesh *ai_mesh, SurfaceMeshComponent<MeshTy> *mesh_comp,
                     const aiScene *ai_scene) {
     int mat_idx = ai_mesh->mMaterialIndex;
     const aiMaterial *ai_mat = ai_scene->mMaterials[mat_idx];
     auto pbr = getPBRMaterial(path, ai_mat);
     if (!pbr.has_value()) {
         auto blinnphong = fallbackBlinnPhongMaterial(path, ai_mat);
-        smesh->applyMaterial(blinnphong);
+        mesh_comp->setMaterial(blinnphong);
     } else {
-        smesh->applyMaterial(pbr.value());
+        mesh_comp->setMaterial(pbr.value());
     }
 }
 
-void buildSurfaceMesh(const aiMesh *ai_mesh, geometry::SurfaceMesh *smesh) {
-    // position data
-    std::unordered_map<VertexId, Eigen::Vector3f> v_data;
+void buildSurfaceMesh(const aiMesh *ai_mesh, geometry::NonDeformableMesh *smesh) {
+    geometry::SurfaceMeshDescriptor *desc = smesh->getDescriptor();
     // normal data
     std::unordered_map<VertexId, Eigen::Vector3f> vn_data;
     // tangent data
@@ -148,8 +175,7 @@ void buildSurfaceMesh(const aiMesh *ai_mesh, geometry::SurfaceMesh *smesh) {
     // std::unordered_map<VertexId, Eigen::Vector3f> vbt_data;
     for (unsigned int v = 0; v < ai_mesh->mNumVertices; v++) {
         const aiVector3D &vtx = ai_mesh->mVertices[v];
-        v_data[v] = 0.001 * Eigen::Vector3f(vtx.x, vtx.y, vtx.z);
-        smesh->addVertex(v, v_data[v]);
+        desc->addVertex(v, Eigen::Vector3f(vtx.x, vtx.y, vtx.z));
         if (ai_mesh->HasNormals()) {
             const aiVector3D &n = ai_mesh->mNormals[v];
             vn_data[v] = Eigen::Vector3f(n.x, n.y, n.z);
@@ -168,7 +194,6 @@ void buildSurfaceMesh(const aiMesh *ai_mesh, geometry::SurfaceMesh *smesh) {
         std::vector<int> face_indices;
         face_indices.reserve(3);
         std::unordered_map<VertexId, VertexAttr> attrs;
-        std::vector<Eigen::Vector3f> tri_points;
         for (unsigned int j = 0; j < face.mNumIndices; j++) {
             int vid = face.mIndices[j];
             for (int i = 0; i < AI_MAX_NUMBER_OF_TEXTURECOORDS; ++i) {
@@ -181,52 +206,72 @@ void buildSurfaceMesh(const aiMesh *ai_mesh, geometry::SurfaceMesh *smesh) {
                     }
                     int uv_id = (VertexAttrTag::UV1 & 0x0000ffff) + dim - 1;
                     auto kind = static_cast<VertexAttrTag::Kind>((dim << 16) | uv_id);
-                    std::cout << "dim=" << dim << ",uv=" << uv << std::endl;
                     attrs[vid].setAttr(VertexAttrTag{kind, i}, uv);
                 }
-                attrs[vid].setAttr(VertexAttrTag{VertexAttrTag::Position}, v_data[vid]);
+                attrs[vid].setAttr(VertexAttrTag{VertexAttrTag::Position}, smesh->vertex(vid));
                 attrs[vid].setAttr(VertexAttrTag{VertexAttrTag::Normal}, vn_data[vid]);
                 /// TODO: add color/tangent/bitangent attr
             }
-            tri_points.push_back(v_data[vid]);
+
             face_indices.push_back(vid);
         }
-        Eigen::Vector3f face_normal = (tri_points[1] - tri_points[0]).cross(tri_points[2] - tri_points[0]).normalized();
-        Eigen::Vector3f vertex_normal = vn_data[face_indices[0]].normalized();
-        float dot = face_normal.dot(vertex_normal);
-        if (dot < 0) {
-            // 需要反转顶点顺序
-            std::reverse(face_indices.begin(), face_indices.end());
-        }
-        smesh->addFace(f, face_indices, attrs);
+
+        desc->addFace(f, face_indices, attrs);
     }
+    smesh->commitDescriptor();
+    // build mesh which remove useless data
+    smesh->build();
 }
 
-void Importer::processNode(const aiNode *node, const aiScene *scene, Object *parent_obj) {
+void Importer::processNode(std::vector<std::shared_ptr<Object>> &objects, const aiNode *node, const aiScene *scene,
+                           Object *parent_obj) {
     // 处理当前节点的所有 mesh
-    auto obj = objects_.emplace_back(std::make_shared<Object>(node->mName.C_Str()));
+    if (objects.size() == obj_num_) {
+        objects.emplace_back(std::make_shared<Object>(node->mName.C_Str()));
+    }
+    auto obj = objects[obj_num_++];
     utils::println("process object name={}", obj->name());
     for (unsigned int i = 0; i < node->mNumMeshes; i++) {
         unsigned int meshIdx = node->mMeshes[i];
         const aiMesh *ai_mesh = scene->mMeshes[meshIdx];
+        utils::println("process mesh name={}", ai_mesh->mName.C_Str());
         // 创建 SurfaceMesh，添加顶点和面
-        auto *smesh = obj->addGeometry<geometry::SurfaceMesh>(ai_mesh->mName.C_Str());
-        utils::println("process mesh name={}", smesh->name());
-        buildSurfaceMesh(ai_mesh, smesh);
-        assignMaterial(path_, ai_mesh, smesh, scene);
+        if (kind_ == NonDeformableKind) {
+            auto *mesh_comp = obj->addGeometryComponent<NonDeformableMeshComponent>(ai_mesh->mName.C_Str());
+            auto smesh = std::make_shared<geometry::NonDeformableMesh>();
+            mesh_comp->setMesh(smesh);
+            buildSurfaceMesh(ai_mesh, smesh.get());
+            assignMaterial(path_, ai_mesh, mesh_comp, scene);
+        } else if (kind_ == DeformableKind) {
+            auto *mesh_comp = obj->addGeometryComponent<DeformableMeshComponent>(ai_mesh->mName.C_Str());
+            auto smesh = std::make_shared<geometry::DeformableMesh>();
+            mesh_comp->setMesh(smesh);
+            buildSurfaceMesh(ai_mesh, smesh.get());
+            assignMaterial(path_, ai_mesh, mesh_comp, scene);
+        } else if (kind_ == EditableKind) {
+            auto *mesh_comp = obj->addGeometryComponent<EditableMeshComponent>(ai_mesh->mName.C_Str());
+            auto smesh = std::make_shared<geometry::EditableMesh>();
+            mesh_comp->setMesh(smesh);
+            buildSurfaceMesh(ai_mesh, smesh.get());
+            assignMaterial(path_, ai_mesh, mesh_comp, scene);
+        }
     }
+    // set transform
+    const aiMatrix4x4 ai_transform = node->mTransformation;
+    Eigen::Matrix4f transform;
+    transform << ai_transform.a1, ai_transform.a2, ai_transform.a3, ai_transform.a4, ai_transform.b1, ai_transform.b2,
+        ai_transform.b3, ai_transform.b4, ai_transform.c1, ai_transform.c2, ai_transform.c3, ai_transform.c4,
+        ai_transform.d1, ai_transform.d2, ai_transform.d3, ai_transform.d4;
+
+    auto [t, r, s] = utils::decomposeTransform<float, 3>(transform);
+    /// FIXME: assume frame have no scale
+    obj->setRelativeFrame(t, r);
     if (parent_obj != nullptr) {
-        // const aiMatrix4x4 ai_transform = node->mTransformation;
-        // Eigen::Matrix4f transform;
-        // transform << ai_transform.a1, ai_transform.a2, ai_transform.a3, ai_transform.a4, ai_transform.b1,
-        //     ai_transform.b2, ai_transform.b3, ai_transform.b4, ai_transform.c1, ai_transform.c2, ai_transform.c3,
-        //     ai_transform.c4, ai_transform.d1, ai_transform.d2, ai_transform.d3, ai_transform.d4;
-        // auto [t, r, s] = utils::decomposeTransform<float, 3>(transform);
         obj->setTransformParent(parent_obj);
     }
     // 递归处理子节点
     for (unsigned int i = 0; i < node->mNumChildren; i++) {
-        processNode(node->mChildren[i], scene, obj.get());
+        processNode(objects, node->mChildren[i], scene, obj.get());
     }
 }
 

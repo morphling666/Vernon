@@ -1,16 +1,20 @@
 #include "editor.h"
 #include "arch/ui_system/dialog.h"
-#include "physics_engine/particle.h"
-#include "physics_engine/rigid_body.h"
-#include "robotics/robot.h"
-#include "robotics/urdf_loader.h"
-#include "scene/object_loader.h"
-
+#include "geometry/surface_mesh/box_mesh.h"
+#include "geometry/surface_mesh/cylinder_mesh.h"
+#include "geometry/surface_mesh/plane_mesh.h"
+#include "geometry/surface_mesh/sphere_mesh.h"
 #include "imgui.h"
 #include "logger/logger.h"
+#include "physics_engine/particle.h"
+#include "physics_engine/rigid_body.h"
 #include "physics_engine/simulator.h"
 #include "render/pass/bloom.h"
 #include "render/pass/deferred_shading.h"
+#include "robotics/robot.h"
+#include "robotics/urdf_loader.h"
+#include "scene/importer.h"
+#include "scene/object_loader.h"
 // #include "render/pass/forward_shading.h"
 #include "quadruped/little_dog.h"
 #include "render/pass/ssao.h"
@@ -35,7 +39,7 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
     // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
 
     float z_near = 0.1f;
-    float z_far = 100.0f;
+    float z_far = 1000.0f;
     // default camera
     // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
     //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
@@ -69,9 +73,10 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
     // shadow_pass = scene->buildRenderPass<render::CascadedShadowMapPass>(scene->renderContext(), scene->meshPass(),
     //                                                                     sun_light, 2048, 2048);
     shadow_pass = scene->buildRenderPass<render::ShadowMapPass>(scene->renderContext(), sun_light.get(),
-                                                                scene->meshManager(), 2048, 2048);
+                                                                scene->getMeshPass(), 2048, 2048);
     shading_pass = scene->buildRenderPass<render::ForwardPass>(
-        scene->renderContext(), scene->meshManager(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
+        scene->renderContext(), scene->getMeshPass(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
+    // shading_pass = scene->buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
     // std::shared_ptr<render::GeometryPass> gbuffer_pass =
     //     render_graph.buildPass<render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
     // std::shared_ptr<render::LightingPass> light_pass =
@@ -101,7 +106,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     loader >> *robot;
     robots_[robot->name()] = robot.get();
 
-    scene_->addObjectGroup(robot);
+    scene_->addObject(robot);
 
     Eigen::VectorXd gv(robot->degreeOfFreedom());
     gv.setZero();
@@ -139,15 +144,22 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
 
     // add plane as ground
     std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
-    auto *plane = ground->addGeometry<geometry::PlaneMesh>(10, 10);
-    plane->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), utils::Transform3f::ImplUpdate);
-    plane->translate(Eigen::Vector3f(0, 0, -0.2), utils::Transform3f::FrameUpdate);
-    ground->addCollider<geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.2));
+    auto plane = std::make_shared<DeformableMesh>();
+    PlaneMeshCreator plane_creator(10, 10);
+    plane_creator.build(plane.get());
+
+    auto *plane_comp = ground->addGeometryComponent<DeformableMeshComponent>();
+    plane_comp->setMesh(plane);
+    plane_comp->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), utils::Transform3f::ImplUpdate);
+    plane_comp->translate(Eigen::Vector3f(0, 0, -0.2), utils::Transform3f::FrameUpdate);
+    auto cld = std::make_shared<BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.2));
+    auto *cld_comp = ground->addColliderComponent<BoxColliderComponent<float, 3>>();
+    cld_comp->setCollider(cld);
     // auto *rigid_body = ground->setPhysicsMaterial<physics::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsMaterial<physics::Particle>(ground.get());
     auto tile = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
     tile.sharedWrite()->setDiffuseMap(vernon_base_dir + "assets/models/cube/checker.png");
-    plane->applyMaterial(tile);
+    plane_comp->setMaterial(tile);
     // collidable but no update
     ground->freeze() = true;
     scene_->addObject(ground);
@@ -229,7 +241,10 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
     std::shared_ptr<FileDialog> file_browser = std::make_shared<FileDialog>("Browser");
     asset_wd->buildChildElement(file_browser);
     file_browser->setSuffix(".obj;.gltf;.urdf;.sdf");
-    file_browser->select_file_handler = [this](const std::string &path) { loadRobotDescriptionFile(path); };
+    file_browser->select_file_handler = [this](const std::string &path) {
+        // loadRobotDescriptionFile(path);
+        loadRobotDescriptionFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/riolu_merge.urdf");
+    };
 
     // property window
     std::shared_ptr<Window> property_wd = std::make_shared<Window>("Property");
@@ -283,6 +298,17 @@ void RobotSim::sceneSetup() {
     // loadObjectFile(vernon_base_dir + "assets/models/David328.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/Cat_head.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/Nefertiti_face.obj");
+    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_hip_pitch_1.stl");
+    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_hip_roll_1.stl");
+    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_thigh_1.stl");
+    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_calf_1.stl");
+    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_ankle_1.stl");
+    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/base_link.stl");
+    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_hip_pitch_1.stl");
+    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_hip_roll_1.stl");
+    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_thigh_1.stl");
+    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_calf_1.stl");
+    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_ankle_1.stl");
 
     // setup window handler
     visual_window->addMouseEventHandler([this](const MouseEvent &event) { fsm.step<MouseEvent>(event); });
@@ -322,9 +348,9 @@ void RobotSim::sceneSetup() {
 }
 
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
-    // simulation_system->loadRobotDescriptionFile(path);
-    // updateHierarchy();
-    loadProject();
+    simulation_system->loadRobotDescriptionFile(path);
+    updateHierarchy();
+    // loadProject();
 }
 
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {
@@ -338,60 +364,90 @@ void RobotSim::loadSceneDescriptionFile(const std::string &path) {
 }
 
 void RobotSim::loadObjectFile(const std::string &path) {
-    ObjectLoader loader(path);
-    std::shared_ptr<Object> object = std::make_shared<Object>();
-    loader >> *object;
-    scene->addObject(object);
+    // ObjectLoader loader(path);
+    // std::shared_ptr<Object> object = std::make_shared<Object>();
+    // loader >> *object;
+    // scene->addObject(object);
+    Importer importer(path);
+    std::vector<std::shared_ptr<Object>> objects;
+    importer >> objects;
+    for (auto &obj : objects) {
+        scene->addObject(obj);
+    }
 }
 
 void RobotSim::loadProject() {
     auto little_dog = std::make_shared<LittleDog>();
-    scene->addObjectGroup(little_dog);
+    scene->addObject(little_dog);
     // add plane as ground
     std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
-    auto *plane = ground->addGeometry<geometry::PlaneMesh>(10, 10);
-    plane->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), utils::Transform3f::ImplUpdate);
-    plane->translate(Eigen::Vector3f(0, 0, -0.146), utils::Transform3f::FrameUpdate);
-    ground->addCollider<geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.146));
+    auto plane = std::make_shared<DeformableMesh>();
+    PlaneMeshCreator plane_creator(10, 10);
+    plane_creator.build(plane.get());
+
+    auto *plane_comp = ground->addGeometryComponent<DeformableMeshComponent>();
+    plane_comp->setMesh(plane);
+    plane_comp->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), utils::Transform3f::ImplUpdate);
+    plane_comp->translate(Eigen::Vector3f(0, 0, -0.146), utils::Transform3f::FrameUpdate);
+    auto cld = std::make_shared<BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.146));
+    auto *cld_comp = ground->addColliderComponent<BoxColliderComponent<float, 3>>();
+    cld_comp->setCollider(cld);
     // auto *rigid_body = ground->setPhysicsMaterial<physics::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsMaterial<physics::Particle>(ground.get());
     auto tile = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
     tile.sharedWrite()->setDiffuseMap(vernon_base_dir + "assets/models/cube/checker.png");
-    plane->applyMaterial(tile);
-    // collidable but no update
+    plane_comp->setMaterial(tile);
+    // // collidable but no update
     ground->freeze() = true;
+
     scene->addObject(ground);
     simulation_system->addRobot(little_dog.get());
     updateHierarchy();
 }
 
 void RobotSim::createBasicGeometry(BasicObjectType type) {
-    std::shared_ptr<Object> object;
+    std::shared_ptr<Object> object = std::make_shared<Object>();
     switch (type) {
-    case BasicObjectType::MeshPlane:
-        object = std::make_shared<Object>();
-        object->addGeometry<geometry::PlaneMesh>();
+    case BasicObjectType::MeshPlane: {
+        PlaneMeshCreator creator;
+        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
+        auto plane = std::make_shared<DeformableMesh>();
+        creator.build(plane.get());
+        comp->setMesh(plane);
         break;
-    case BasicObjectType::MeshSphere:
-        object = std::make_shared<Object>();
-        object->addGeometry<geometry::SphereMesh>();
+    }
+    case BasicObjectType::MeshSphere: {
+        SphereMeshCreator creator;
+        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
+        auto sphere = std::make_shared<DeformableMesh>();
+        creator.build(sphere.get());
+        comp->setMesh(sphere);
         break;
+    }
     // case BasicObjectType::MeshCone:
     //     object = std::make_shared<Object>();
     //     object->addGeometry<geometry::Cone>();
     //     break;
-    case BasicObjectType::MeshCube:
-        object = std::make_shared<Object>();
-        object->addGeometry<geometry::BoxMesh>();
+    case BasicObjectType::MeshCube: {
+        BoxMeshCreator creator;
+        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
+        auto box = std::make_shared<DeformableMesh>();
+        creator.build(box.get());
+        comp->setMesh(box);
         break;
-    case BasicObjectType::MeshCylinder:
-        object = std::make_shared<Object>();
-        object->addGeometry<geometry::CylinderMesh>();
+    }
+    case BasicObjectType::MeshCylinder: {
+        CylinderMeshCreator creator;
+        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
+        auto cylinder = std::make_shared<DeformableMesh>();
+        creator.build(cylinder.get());
+        comp->setMesh(cylinder);
         break;
+    }
     default:
         break;
     }
-    if (object) {
+    if (object->geometries().size()) {
         scene->addObject(object);
     }
 }

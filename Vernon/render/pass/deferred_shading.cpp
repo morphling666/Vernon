@@ -83,11 +83,12 @@ void GeometryPass::render() {
 
         material->normalTexture.bindTexture(GL_TEXTURE0 + normal_sampler);
         // prepare VAO, VBO, EBO
-        group.second.prepareRuntimeResource();
-        // draw
-        VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, group.second.triangle_index_buffer.size(), GL_UNSIGNED_INT, 0);
-        // delete VAO, VBO, EBO
-        group.second.releaseRuntimeResource();
+        // group.second.prepareRuntimeResource();
+        // // draw
+        // VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, group.second.triangle_index_buffer.size(), GL_UNSIGNED_INT,
+        // 0);
+        // // delete VAO, VBO, EBO
+        // group.second.releaseRuntimeResource();
 
         shader.shaderRelease();
     }
@@ -119,14 +120,14 @@ void LightingPass::update() {
         }
     }
     int size = derferred_lights.size();
-    light_render_group.resize(size);
+    // light_render_group.resize(size);
     for (int i = 0; i < size; ++i) {
         if (auto sl = std::dynamic_pointer_cast<SpotLight>(derferred_lights[i])) {
             geometry::PolygonMesh *mesh = sl->attenuationGeometry();
-            light_render_group[i].addGroup(mesh, mesh->getMaterialGroup().begin()->second);
+            // light_render_group[i].addGroup(mesh, mesh->getMaterialGroup().begin()->second);
         } else if (auto pl = std::dynamic_pointer_cast<PointLight>(derferred_lights[i])) {
             geometry::PolygonMesh *mesh = pl->attenuationGeometry();
-            light_render_group[i].addGroup(mesh, mesh->getMaterialGroup().begin()->second);
+            // light_render_group[i].addGroup(mesh, mesh->getMaterialGroup().begin()->second);
         }
     }
 }
@@ -187,10 +188,10 @@ void LightingPass::derferredLightShading(int light_index) {
     // if we don't cull front face, when camera in light attenua, we can't see anything
     glCullFace(GL_FRONT);
 
-    light_render_group[light_index].prepareRuntimeResource();
-    VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, light_render_group[light_index].triangle_index_buffer.size(),
-                                       GL_UNSIGNED_INT, 0);
-    light_render_group[light_index].releaseRuntimeResource();
+    // light_render_group[light_index].prepareRuntimeResource();
+    // VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, light_render_group[light_index].triangle_index_buffer.size(),
+    //                                    GL_UNSIGNED_INT, 0);
+    // light_render_group[light_index].releaseRuntimeResource();
 
     glCullFace(GL_BACK);
 
@@ -272,10 +273,10 @@ void LightingPass::render() {
         // see https://ogldev.org/www/tutorial37/tutorial37.html for update stencil buffer
         glStencilOpSeparate(GL_BACK, GL_KEEP, GL_INCR_WRAP, GL_KEEP);
         glStencilOpSeparate(GL_FRONT, GL_KEEP, GL_DECR_WRAP, GL_KEEP);
-        light_render_group[i].prepareRuntimeResource();
-        VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, light_render_group[i].triangle_index_buffer.size(),
-                                           GL_UNSIGNED_INT, 0);
-        light_render_group[i].releaseRuntimeResource();
+        // light_render_group[i].prepareRuntimeResource();
+        // VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, light_render_group[i].triangle_index_buffer.size(),
+        //                                    GL_UNSIGNED_INT, 0);
+        // light_render_group[i].releaseRuntimeResource();
         stencil_shader.shaderRelease();
         // spot/spot light shading pass
         derferredLightShading(i);
