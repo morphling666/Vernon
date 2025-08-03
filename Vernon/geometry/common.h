@@ -12,13 +12,6 @@
 #include <vector>
 
 namespace vernon {
-
-namespace render {
-class Material;
-class RenderGroup;
-
-} // namespace render
-
 namespace geometry {
 
 struct UVInfo {
@@ -115,24 +108,12 @@ struct ExponentialMap {
     Eigen::Vector2f uv;
 };
 
-class PolygonMesh;
-
 struct MeshGroup {
     std::unordered_set<FaceId> face_index;
     std::unordered_set<VertexId> vertex_index;
 
     int subdivision_level = 0;
     int smooth_level = 0;
-};
-
-struct MaterialGroup : public MeshGroup {
-    MaterialGroup();
-    MaterialGroup(const MaterialGroup &mg);
-    MaterialGroup(MaterialGroup &&mg);
-    MaterialGroup &operator=(const MaterialGroup &mg);
-    MaterialGroup &operator=(MaterialGroup &&mg);
-    std::shared_ptr<render::Material> material;
-    render::RenderGroup *render_group;
 };
 
 struct Boundry {

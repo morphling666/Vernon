@@ -1,7 +1,7 @@
 #include "bloom.h"
 #include "env.h"
 #include "logger/logger.h"
-#include "scene/assets.h"
+#include "scene/scene.h"
 
 namespace vernon {
 namespace render {

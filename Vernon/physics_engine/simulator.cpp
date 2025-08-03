@@ -640,7 +640,7 @@ void ConstraintSystem::step(double delta_t) {
     }
 }
 
-void SimulationCluster::addObject(geometry::Primitive *prim, const PhysicsObject &object) {
+void SimulationCluster::addObject(Primitive3f *prim, const PhysicsObject &object) {
     // make sure no duplicate
     if (exist(prim))
         return;
@@ -691,9 +691,7 @@ void SimulationCluster::addCollision(const ObjectCollision &collision) {
     system.collision_pairs.emplace_back(collision);
 }
 
-bool SimulationCluster::exist(geometry::Primitive *prim) const {
-    return system.objects.count(prim) || objects.count(prim);
-}
+bool SimulationCluster::exist(Primitive3f *prim) const { return system.objects.count(prim) || objects.count(prim); }
 
 void SimulationCluster::step(double delta_t) {
     // update current state
@@ -707,9 +705,6 @@ void SimulationCluster::step(double delta_t) {
 }
 
 void PhysicsSimulator::bindScene(Scene *scene) {
-    for (auto &group : scene->getObjectGroups()) {
-        addObjectGroup(group.get());
-    }
     for (auto &object : scene->getObjects()) {
         addObject(object.get());
     }
@@ -727,22 +722,22 @@ void PhysicsSimulator::addObject(Object *obj) {
     }
 }
 
-void PhysicsSimulator::addObjectGroup(ObjectGroup *obj_group) {
-    // have physics material and don't repeat add
-    if (obj_group->physicsMaterial()) {
-        if (collision_system_.addObjectGroup(obj_group)) {
-            phyx_object_map_[obj_group].freeze = obj_group->freeze();
-            std::unordered_set<Object *> sub_objs;
-            for (auto &obj : obj_group->objects()) {
-                if (obj->physicsMaterial()) {
-                    sub_objs.insert(obj.get());
-                }
-            }
-            phyx_object_map_[obj_group] =
-                PhysicsObject{obj_group->physicsMaterial(), std::move(sub_objs), obj_group->freeze()};
-        }
-    }
-}
+// void PhysicsSimulator::addObjectGroup(ObjectGroup *obj_group) {
+//     // have physics material and don't repeat add
+//     if (obj_group->physicsMaterial()) {
+//         if (collision_system_.addObjectGroup(obj_group)) {
+//             phyx_object_map_[obj_group].freeze = obj_group->freeze();
+//             std::unordered_set<Object *> sub_objs;
+//             for (auto &obj : obj_group->objects()) {
+//                 if (obj->physicsMaterial()) {
+//                     sub_objs.insert(obj.get());
+//                 }
+//             }
+//             phyx_object_map_[obj_group] =
+//                 PhysicsObject{obj_group->physicsMaterial(), std::move(sub_objs), obj_group->freeze()};
+//         }
+//     }
+// }
 
 void PhysicsSimulator::unbindScene(Scene *scene) {
     // for (auto &object: scene->getObjects()) {
@@ -758,7 +753,7 @@ std::vector<ObjectCollision> PhysicsSimulator::collisionDetection() { return col
 
 void PhysicsSimulator::clustersGenerate(const std::vector<ObjectCollision> &collisions) {
     clusters_.clear();
-    std::unordered_set<geometry::Primitive *> already_in_clusters;
+    std::unordered_set<Primitive3f *> already_in_clusters;
     for (auto &collision : collisions) {
         // have collision
         if (collision.results.size()) {

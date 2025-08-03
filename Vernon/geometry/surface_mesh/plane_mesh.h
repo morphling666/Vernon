@@ -6,18 +6,20 @@
 
 namespace vernon {
 namespace geometry {
-class PlaneMesh : public SurfaceMesh {
+
+class PlaneMeshCreator : public SurfaceMeshCreator {
 public:
-    PlaneMesh(float m = 1.0f, float n = 1.0f, int m_level = 1, int n_level = 1);
+    PlaneMeshCreator(float m = 1.0f, float n = 1.0f, int m_level = 1, int n_level = 1);
 
 protected:
-    void buildMesh();
-    HyperPlane<float, 3> _plane;
-    float _m;
-    float _n;
-    int _m_level;
-    int _n_level;
+    void buildMeshDesc(SurfaceMeshDescriptor *desc) override;
+    HyperPlane<float, 3> plane_;
+    float m_;
+    float n_;
+    int m_level_;
+    int n_level_;
 };
+
 } // namespace geometry
 } // namespace vernon
 

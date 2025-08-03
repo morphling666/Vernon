@@ -74,9 +74,7 @@ Application::Application(const std::string name, int width, int height)
     // ImFont* font = io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\ArialUni.ttf", 18.0f, nullptr,
     // io.Fonts->GetGlyphRangesJapanese());
     // IM_ASSERT(font != nullptr);
-    // Setup Platform/Renderer backends
-    // ImGui_ImplGlfw_InitForOpenGL(main_window->window(), true);
-    // ImGui_ImplOpenGL3_Init(main_window->glslVersion().c_str());
+    // Setup Fonts
     assets_manager.init();
 }
 

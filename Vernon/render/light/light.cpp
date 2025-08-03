@@ -30,7 +30,7 @@ void PointLight::generateAttenuationGeometry(float limit_intensity) {
         (2 * attenuation_param.quadratic);
     utils::println("light max={}", lightMax);
     utils::println("position={}, radius={}", _position, radius);
-    mesh = addGeometry<geometry::SphereMesh>(radius, _position);
+    // mesh = addGeometry<geometry::SphereMesh>(radius, _position);
 }
 
 Eigen::Matrix4f PointLight::calcLightVPMatrix(const geometry::Frustum3f &field, int width, int height) {

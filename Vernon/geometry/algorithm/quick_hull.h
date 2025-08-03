@@ -2,7 +2,7 @@
 #define QUICK_HULL_H
 
 #include "geometry/algorithm/base.h"
-#include "geometry/mesh/polygon_mesh.h"
+#include "geometry/volume_mesh/polygon_mesh.h"
 
 namespace vernon {
 namespace geometry {

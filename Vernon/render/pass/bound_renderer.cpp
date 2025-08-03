@@ -4,14 +4,7 @@
 namespace vernon {
 namespace render {
 
-BoundRenderPass::BoundRenderPass(Scene *scene) : RenderPass("Bound Pass") {
-    if (scene) {
-        utils::EventBundle::connect<Scene::AddObject>(scene, this,
-                                                      [this](const Scene::AddObject &event) { addObject(event.obj); });
-        utils::EventBundle::connect<Scene::RemoveObject>(
-            scene, this, [this](const Scene::RemoveObject &event) { removeObject(event.obj); });
-    }
-}
+BoundRenderPass::BoundRenderPass(Scene *scene) : RenderPass("Bound Pass") {}
 
 void BoundRenderPass::addObject(Object *obj) {}
 

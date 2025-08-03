@@ -2,7 +2,7 @@
 #define VORONOI_H
 
 #include "AVL.h"
-#include "geometry/mesh/polygon_mesh.h"
+#include "geometry/volume_mesh/polygon_mesh.h"
 #include "render/framebuffer.h"
 #include "render/shader.h"
 

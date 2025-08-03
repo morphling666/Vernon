@@ -2,8 +2,9 @@
 #define COORDINATE_H
 
 #include "cube.h"
-#include "mesh/polygon_mesh.h"
 #include "render/shader.h"
+#include "utils/transform.hpp"
+#include "volume_mesh/polygon_mesh.h"
 
 namespace vernon {
 

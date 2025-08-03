@@ -1,10 +1,9 @@
-#ifndef VERNON_SURFACE_MESH_H
-#define VERNON_SURFACE_MESH_H
+#ifndef VERNON_GEOMETRY_SURFACE_MESH_H
+#define VERNON_GEOMETRY_SURFACE_MESH_H
 
 #include "bmesh.h"
-#include "geometry/primitive.h"
+#include "geometry/shape.hpp"
 #include "mesh_manager.h"
-#include "render/material/material.h"
 #include "utils/bvh.h"
 
 #include <map>
@@ -15,25 +14,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace vernon {
-namespace render {
-
-class RenderAttrBuffer;
-class MeshGroupBase;
-class MeshManager;
-
-} // namespace render
-namespace geometry {
-
-struct MeshMaterialGroup : public MeshGroup {
-    MeshMaterialGroup();
-    // copy on write material
-    render::MaterialCOW material;
-};
-
-struct MaterialChange {
-    render::MaterialCOW material;
-};
+namespace vernon::geometry {
 
 /// \ brief update vertex data or new vertex data
 struct VertexUpdate {
@@ -41,113 +22,157 @@ struct VertexUpdate {
     bool is_new;
 };
 
-class SurfaceMesh : public Primitive {
-    friend class render::MeshManager;
+struct FaceData {
+    std::vector<VertexId> outer_loop;
+    std::unordered_map<VertexId, VertexAttr> face_attrs;
+    std::string group_name;
+    // optional: face can support holes
+    std::vector<std::vector<VertexId>> holes;
+};
 
+class SurfaceMeshDescriptor {
 public:
-    SurfaceMesh(std::string name = "");
+    SurfaceMeshDescriptor(SurfaceMeshProxy *proxy) : proxy_(proxy) {}
+    SurfaceMeshDescriptor(const SurfaceMeshDescriptor &desc);
+    SurfaceMeshDescriptor(SurfaceMeshDescriptor &&desc) noexcept;
+    SurfaceMeshDescriptor &operator=(const SurfaceMeshDescriptor &desc);
+    SurfaceMeshDescriptor &operator=(SurfaceMeshDescriptor &&desc) noexcept;
 
-    SurfaceMesh(const SurfaceMesh &mesh);
-    SurfaceMesh &operator=(const SurfaceMesh &mesh);
-    // move constructor/assignable
-    SurfaceMesh(SurfaceMesh &&mesh) noexcept;
-    SurfaceMesh &operator=(SurfaceMesh &&mesh) noexcept;
+    size_t vertexNum() const { return topo_.vertexNum(); }
+    size_t edgeNum() const { return topo_.edgeNum(); }
+    size_t faceNum() const { return topo_.faceNum(); }
 
-    VertexId addVertex(Eigen::Vector3f position);
+    /// \brief add vertex
+    VertexId addVertex(const Eigen::Vector3f &position);
     /// \brief add vertex with id, if id already exists, will overwrite vertex data
-    void addVertex(VertexId id, Eigen::Vector3f position);
-    /// \brief make manager to take memory
-    void addManager(SurfaceMeshManagerTrait *manager);
-    /// \brief remove manager to take memory
-    void removeManager(SurfaceMeshManagerTrait *manager);
+    void addVertex(VertexId id, const Eigen::Vector3f &position);
 
     std::unordered_set<FaceId> adjacentFaceIndice(VertexId id) const;
 
     /// \brief support n-polygon face with ccw sequence
-    FaceId addFace(const std::vector<VertexId> &ccw_vids, std::unordered_map<VertexId, VertexAttr> attrs = {},
+    FaceId addFace(const std::vector<VertexId> &ccw_vids, const std::unordered_map<VertexId, VertexAttr> &attrs = {},
                    const std::string &group_name = "");
-    void addFace(FaceId id, const std::vector<VertexId> &ccw_vids, std::unordered_map<VertexId, VertexAttr> attrs = {},
-                 const std::string &group_name = "");
+    void addFace(FaceId id, const std::vector<VertexId> &ccw_vids,
+                 const std::unordered_map<VertexId, VertexAttr> &attrs = {}, const std::string &group_name = "");
     void removeFace(FaceId id);
+    void clear();
 
-    std::unordered_map<std::string, MeshMaterialGroup> &materialGroup() { return material_group; }
-    const std::unordered_map<std::string, MeshMaterialGroup> &materialGroup() const { return material_group; }
+private:
+    /// \brief convert n-polygon to triangle faces
+    void triangulate(FaceId id, const std::vector<std::vector<VertexId>> &boundries);
+    BMesh topo_;
+    SurfaceMeshProxy *proxy_{nullptr};
+};
 
-    /// \brief add material
-    void applyMaterial(const render::MaterialCOW &material);
+class SurfaceMesh : public ShapeTrait3f {
+public:
+    Eigen::Vector3f vertex(VertexId vid) const;
 
-    void applyMaterial(const render::MaterialCOW &material, const std::string &group_name);
+    const std::unordered_map<std::string, MeshGroup> &meshGroups() const { return proxy_.meshGroups(); }
 
-    void setSmoothLevel(int level, const std::string &mesh_group_name) {
-        material_group[mesh_group_name].smooth_level = level;
+    const std::unordered_set<VertexId> &vertexIndice() const { return proxy_.vertexIndice(); }
+    /// \brief face triangles index of vertex attr
+    const std::unordered_set<FaceId> &faceIndice() const { return proxy_.faceIndice(); }
+
+    const IndexFace &indexFace(FaceId fid) const { return proxy_.indexFace(fid); }
+
+    void setDataManager(const std::shared_ptr<SurfaceMeshManagerTrait> &manager, const std::string &group_name = "") {
+        proxy_.setManager(manager, group_name);
     }
 
-    /// \brief infer face normal from vertex position if normal data is not available
-    void inferNormalFromPosition(bool flatten = false);
+    /// \brief expose descriptor to be editored, return nullptr when cooked
+    const SurfaceMeshDescriptor *getDescriptor() const;
 
-    void updateNormalFromTransform(const Eigen::Matrix4f &trs);
-
-    /// \brief build bvh if neccessary
-    void buildBVH();
-    void buildBounds();
-
-    const BMesh &topology() const { return mesh_topo; }
-    size_t vertexNum() const { return mesh_topo.vertexNum(); }
-    size_t edgeNum() const { return mesh_topo.edgeNum(); }
-    size_t faceNum() const { return mesh_topo.faceNum(); }
-
-    Eigen::Matrix4f model() const;
-
-    /// \brief static mesh does not change topo or transform runtime
-    bool isStaticMesh() const;
-
-    Eigen::Vector3f vertex(VertexId vid) const;
-    const std::unordered_set<VertexId> &vertexIndice() const;
     VertexAttr faceVertexAttr(FaceId fid, VertexId vid) const;
-    void updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid, const Eigen::VectorXf &data);
+    std::unordered_map<VertexId, VertexAttr> faceVertexAttr(FaceId fid) const;
 
     const Eigen::Vector3f &center() const { return center_; }
 
-    /// \brief face triangles index of vertex attr
-    const IndexFace &face(FaceId id) const;
+    const geometry::SurfaceMeshAttrBuffer &attributeBuffer(const std::string &group_name = "") const;
 
-    const std::unordered_map<FaceId, IndexFace> &faces() const;
-    // clear up mesh
-    void clear();
-    ~SurfaceMesh() override;
+    void buildBounds();
 
 protected:
-    /// \brief convert n-polygon to triangle faces
-    void triangulate(FaceId id);
+    SurfaceMesh(std::string name = "");
+    SurfaceMesh(const SurfaceMesh &mesh);
+    SurfaceMesh(SurfaceMesh &&mesh) noexcept;
+    SurfaceMesh &operator=(const SurfaceMesh &mesh);
+    SurfaceMesh &operator=(SurfaceMesh &&mesh) noexcept;
+    /// \brief infer vertices normals
+    Eigen::Vector3f calcNormal(VertexId vid) const;
+    std::unordered_map<VertexId, Eigen::Vector3f> calcNormals() const;
+
+    // clear up mesh
+    void clear();
+
     void bindEvents();
 
-    // transform model
-    void frameUpdate() override;
-    void chasingFrame(const utils::Frame3f &from_frame, const utils::Frame3f &to_frame) override;
-    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) override;
-    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const utils::Frame3f &ref_frame) override;
-    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const utils::Frame3f &ref_frame) override;
-    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const utils::Frame3f &ref_frame) override;
-
-private:
-    // id manager, data will be add to lod buffers
-    IDManager vertex_id_manager;
-    IDManager face_id_manager;
-
     Eigen::Vector3f center_{0, 0, 0};
-    // face data
-    std::unordered_map<FaceId, IndexFace> index_faces;
-    // [slot num, uvs]
-    std::unordered_map<std::string, MeshMaterialGroup> material_group;
-    // topo information
-    BMesh mesh_topo;
-    // bvh
-    std::unique_ptr<utils::BVHTree> bvh;
-    // store face data, used in render to avoid too much dup data
+
     SurfaceMeshProxy proxy_;
+    // data cache, when face is added into manager, the correspond data can be removed
+    std::unique_ptr<SurfaceMeshDescriptor> desc_;
 };
 
-} // namespace geometry
-} // namespace vernon
+/// \brief Surface mesh which cannot change attributes runtime
+class NonDeformableMesh : public SurfaceMesh {
+public:
+    NonDeformableMesh(std::string name = "");
+    NonDeformableMesh(const NonDeformableMesh &mesh) noexcept;
+    NonDeformableMesh(NonDeformableMesh &&mesh) noexcept;
+    NonDeformableMesh &operator=(const NonDeformableMesh &mesh) noexcept;
+    NonDeformableMesh &operator=(NonDeformableMesh &&mesh) noexcept;
+
+    /// \brief mutable descriptor
+    SurfaceMeshDescriptor *getDescriptor();
+    /// \brief commit the changes of descriptor
+    void commitDescriptor();
+    /// \brief cook mesh, descriptor cannot been modified
+    virtual void build();
+};
+
+/// \brief Surface mesh which can change attribute data and skinned data, but cannot modify mesh topo
+class DeformableMesh : public NonDeformableMesh {
+public:
+    using NonDeformableMesh::NonDeformableMesh;
+    void updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid, const Eigen::VectorXf &data);
+    void updatePosition(VertexId vid, const Eigen::Vector3f &pos);
+    void updateNormalFromTransform(const Eigen::Matrix4f &trs);
+};
+
+/// \brief Surface mesh which support runtime topology modification
+class EditableMesh : public DeformableMesh {
+public:
+    using DeformableMesh::DeformableMesh;
+
+    /// \brief add vertex
+    VertexId addVertex(const Eigen::Vector3f &position);
+    /// \brief add vertex with id, if id already exists, will overwrite vertex data
+    void addVertex(VertexId id, const Eigen::Vector3f &position);
+
+    /// \brief support n-polygon face with ccw sequence
+    FaceId addFace(const std::vector<VertexId> &ccw_vids, const std::unordered_map<VertexId, VertexAttr> &attrs = {},
+                   const std::string &group_name = "");
+    void addFace(FaceId id, const std::vector<VertexId> &ccw_vids,
+                 const std::unordered_map<VertexId, VertexAttr> &attrs = {}, const std::string &group_name = "");
+    void removeFace(FaceId id);
+    /// \brief Editable mesh won't remove topology information
+    void build() override {}
+};
+
+class SurfaceMeshCreator {
+public:
+    template <typename MeshTy> void build(MeshTy *mesh) {
+        buildMeshDesc(mesh->getDescriptor());
+        mesh->commitDescriptor();
+        mesh->build();
+    }
+    virtual ~SurfaceMeshCreator() = default;
+
+private:
+    virtual void buildMeshDesc(SurfaceMeshDescriptor *desc) {}
+};
+
+} // namespace vernon::geometry
 
 #endif

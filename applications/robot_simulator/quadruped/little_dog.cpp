@@ -541,7 +541,7 @@ LittleDog::LittleDog() : locomotion_(this, 0.02, 1) {
     init_config_ = Eigen::VectorXd::Zero(configLength());
     Eigen::VectorXd &config = init_config_;
     config(0) = 1;
-    auto *mutibody = static_cast<physics::MultiBody *>(physics_material.get());
+    auto *mutibody = static_cast<physics::MultiBody *>(physics_material_.get());
     std::pair<int, int> offset;
     offset = mutibody->stateOffset("front_left_knee");
     config(offset.first) = M_PI / 3;
@@ -667,7 +667,7 @@ void LittleDog::update(const std::vector<ObjectCollision> &collisions) {
         foot_pos_[i] = getFootToePosition(static_cast<FootId>(i));
     }
 
-    auto *mutibody = static_cast<physics::MultiBody *>(physics_material.get());
+    auto *mutibody = static_cast<physics::MultiBody *>(physics_material_.get());
 
     mutibody->updateCurrentState();
 
@@ -682,7 +682,7 @@ void LittleDog::update(const std::vector<ObjectCollision> &collisions) {
 }
 
 void LittleDog::setFootGeneralizedForce(const std::unordered_map<int, Eigen::Vector3d> &force_map) {
-    auto *mutibody = static_cast<physics::MultiBody *>(physics_material.get());
+    auto *mutibody = static_cast<physics::MultiBody *>(physics_material_.get());
     int dof = mutibody->degreeOfFreedom();
     int config_len = configLength();
     Eigen::VectorXd reaction_generalized_force = Eigen::VectorXd::Zero(dof);

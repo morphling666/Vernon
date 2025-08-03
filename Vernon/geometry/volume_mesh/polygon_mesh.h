@@ -32,7 +32,7 @@ namespace geometry {
 
 enum SubdivisionType { LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION };
 
-class PolygonMesh : public Primitive {
+class PolygonMesh : public ShapeTrait3f {
 public:
     PolygonMesh();
     PolygonMesh(const std::string &objFilePath);
@@ -102,27 +102,16 @@ public:
     void meshFinalized();
     void faceTriangulation(int idx);
 
-    void paintColor(const Eigen::Vector3f &rgb);
-    void applyMaterial(const std::shared_ptr<render::Material> &material);
-    void applyMaterial(const std::shared_ptr<render::Material> &material, const std::string &mesh_group_name);
-    void resetMaterial();
-
     void setTexCoord(int vert_id, Eigen::Vector2f &coord) { vertex_map[vert_id]->tex = coord; }
     void setNormal(int vert_id, Eigen::Vector3f &normal) { vertex_map[vert_id]->normal = normal; }
     void setSmoothLevel(int level, const std::string &mesh_group_name) {
-        material_group[mesh_group_name].smooth_level = level;
+        mesh_groups[mesh_group_name].smooth_level = level;
     }
-    void setMaterialGroup(const std::string &name, MaterialGroup &group) { material_group[name] = group; }
-    void setTransformOrigin(const Eigen::Vector3f &origin) {
-        // frame().origin() = origin;
-        // frame().localOrigin() = origin;
-        worldOrigin() = origin;
-        relativeOrigin() = origin;
-    }
+
     // calculate intersection between mesh and ray
-    void rayIntersection(const Ray3f &ray, RayIntersectionf &intersection) const override;
-    void regionSelection(Frustum3f &region, ShapeRelationResult &relation,
-                         std::function<bool(ShapeRelation)> filter) const override;
+    // void rayIntersection(const Ray3f &ray, RayIntersectionf &intersection) const override;
+    // void regionSelection(Frustum3f &region, ShapeRelationResult &relation,
+    //                      std::function<bool(ShapeRelation)> filter) const override;
     // return the clockwise boundry of mesh
     std::vector<HalfEdgeVertex *> getMeshBoundry(int index);
 
@@ -197,7 +186,6 @@ public:
     void getVertices(std::unordered_map<int, Eigen::Vector3f> &vertices);
     std::vector<std::vector<int>> &getFaceIndex() { return faces_index; }
     std::vector<int> &getFaceVertices(int i) { return faces_index[i]; }
-    std::unordered_map<std::string, MaterialGroup> &getMaterialGroup() { return material_group; }
     /// \brief get the vertex index surrounding with edge <u, v>
     /// \param one endpoint of edge
     /// \param another endpoint of edge
@@ -226,11 +214,6 @@ public:
     ~PolygonMesh();
 
 protected:
-    // transform model
-    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) override;
-    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const utils::Frame3f &ref_frame) override;
-    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const utils::Frame3f &ref_frame) override;
-    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const utils::Frame3f &ref_frame) override;
     /// \brief find all boundries in mesh and write to boundries
     void findBoundries();
 
@@ -247,7 +230,8 @@ protected:
     std::vector<Boundry> boundries;
     // store each faces' vertex id
     std::vector<std::vector<int>> faces_index;
-    std::unordered_map<std::string, MaterialGroup> material_group;
+
+    std::unordered_map<std::string, MeshGroup> mesh_groups;
 
     UVInfo uv_map;
 
