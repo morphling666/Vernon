@@ -23,15 +23,17 @@ void Widget::update() {
         modifiers |= io.KeyAlt ? AltModifier : NoModifier;
         modifiers |= io.KeySuper ? SuperModifier : NoModifier;
         // keyboard press release
-        for (int i = ImGuiKey_Tab; i < ImGuiKey_GamepadStart; i++) {
-            if (io.KeysDown[i] && io.KeysData[i].DownDuration >= 0.0f) {
+        for (int key = ImGuiKey_Tab; key < ImGuiKey_COUNT; ++key) {
+            ImGuiKeyData *key_data = ImGui::GetKeyData((ImGuiKey)key);
+            if (!key_data)
+                continue;
+
+            if (key_data->Down && key_data->DownDuration >= 0.0f) {
                 emit<KeyboardEvent>(
-                    KeyboardEvent(static_cast<KeyboardModifier>(modifiers), static_cast<Key>(i), KeyPress));
-                // utils::println("modifier={}, key {} is pressed", modifiers, i);
-            } else if (!io.KeysDown[i] && io.KeysData[i].DownDurationPrev > 0.0f) {
-                // utils::println("modifier={}, key {} is release", modifiers, i);
+                    KeyboardEvent(static_cast<KeyboardModifier>(modifiers), static_cast<Key>(key), KeyPress));
+            } else if (!key_data->Down && key_data->DownDurationPrev > 0.0f) {
                 emit<KeyboardEvent>(
-                    KeyboardEvent(static_cast<KeyboardModifier>(modifiers), static_cast<Key>(i), KeyRelease));
+                    KeyboardEvent(static_cast<KeyboardModifier>(modifiers), static_cast<Key>(key), KeyRelease));
             }
         }
         // mouse event

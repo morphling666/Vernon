@@ -20,7 +20,7 @@ void MouseCursor::begin() {
     if (_texture.valid()) {
         ImGui::SetMouseCursor(ImGuiMouseCursor_None);
         ImVec2 pos = ImGui::GetMousePos();
-        ImGui::GetForegroundDrawList()->AddImage(reinterpret_cast<ImTextureID>(_texture.textureId()),
+        ImGui::GetForegroundDrawList()->AddImage(_texture.textureId(),
                                                  ImVec2(pos.x - _size.x() / 2, pos.y - _size.y() / 2),
                                                  ImVec2(pos.x + _size.x() / 2, pos.y + _size.y() / 2));
     }
