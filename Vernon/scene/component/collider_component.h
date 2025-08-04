@@ -17,14 +17,26 @@ public:
     ColliderComponent(ColliderComponent &&comp) noexcept { *this = std::move(comp); }
     ColliderComponent &operator=(const ColliderComponent &comp) {
         Primitive<T, DIM>::operator=(comp);
-        collider_ = std::make_shared<CldTy>(*comp.collider_);
-        physics_material_param_ = std::make_shared<physics::PhysicsMaterialParam>(*comp.physics_material_param_);
+        if (!comp.collider_) {
+            collider_ = nullptr;
+        } else {
+            collider_ = std::make_shared<CldTy>(*comp.collider_);
+        }
+        if (!comp.physics_material_param_) {
+            physics_material_param_ = nullptr;
+        } else {
+            physics_material_param_ = std::make_shared<physics::PhysicsMaterialParam>(*comp.physics_material_param_);
+        }
         return *this;
     }
     ColliderComponent &operator=(ColliderComponent &&comp) noexcept {
         Primitive<T, DIM>::operator=(std::move(comp));
-        collider_ = std::move(comp.collider_);
-        physics_material_param_ = std::move(comp.physics_material_param_);
+        if (comp.collider_) {
+            collider_ = std::move(comp.collider_);
+        }
+        if (comp.physics_material_param_) {
+            physics_material_param_ = std::move(comp.physics_material_param_);
+        }
         return *this;
     }
     void setCollider(const std::shared_ptr<CldTy> &collider) { collider_ = collider; }
@@ -54,11 +66,8 @@ public:
         return new_aabb;
     }
 
-    CldTy getTransformedCollider() const {
-        ColliderComponent<T, DIM, CldTy> comp_copy = *this;
-        comp_copy.setRestFrame(comp_copy.frame(), true);
-        return *comp_copy.getCollider();
-    }
+    virtual CldTy getTransformedCollider() const = 0;
+
     std::shared_ptr<physics::PhysicsMaterialParam> &getPhysicsMaterialParam() { return physics_material_param_; }
 
     template <typename RightCldTy>

@@ -19,7 +19,7 @@ bool CollisionSystem::addObject(Object *object) {
     // promise no dup objects and object must be collidable
     if (object->collidable() && !objects_.count(object)) {
         /// TODO: use dummpy bound as sbb
-        spatial_hashing_.addObject(object, []() { return SphereBound3f(); });
+        spatial_hashing_.addObject(object);
         objects_[object].insert(object);
         return true;
     }

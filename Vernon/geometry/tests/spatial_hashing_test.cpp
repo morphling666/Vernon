@@ -9,6 +9,7 @@ public:
     DummyObject() {}
     DummyObject(const Eigen::Vector3f &center, float radius) { bounds.emplace<SphereBound3f>(radius, center); }
     const Bounds3f &bound() const { return bounds; }
+    SphereBound3f getSphereBound() const { return *bounds.get<SphereBound3f>(); }
 
 private:
     Bounds3f bounds;
@@ -17,10 +18,6 @@ private:
 TEST(SpatialHashingTest, BroadPhaseDetection) {
     std::vector<DummyObject> objects;
     vernon::SpatialHashing3f<DummyObject> hashing;
-    hashing.buildSptialHashing(objects.begin(), objects.end(),
-                               [](auto &obj) -> std::pair<DummyObject *, std::function<SphereBound3f()>> {
-                                   auto get_sbb = [&obj]() { return *(obj.bound().template get<SphereBound3f>()); };
-                                   return {&obj, get_sbb};
-                               });
+    hashing.buildSptialHashing(objects.begin(), objects.end(), [](auto &obj) { return &obj; });
     hashing.broadPhaseCollisionDetection();
 }
