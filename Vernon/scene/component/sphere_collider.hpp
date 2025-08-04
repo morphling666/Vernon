@@ -12,6 +12,11 @@ class SphereColliderComponent : public ColliderComponent<T, DIM, SphereCollider<
 
 public:
     using BaseComp::BaseComp;
+    SphereCollider<T, DIM> getTransformedCollider() const override {
+        SphereColliderComponent comp_copy = *this;
+        comp_copy.setRestFrame(comp_copy.frame(), true);
+        return *comp_copy.getCollider();
+    }
 
 protected:
     void chasingFrame(const utils::Frame<T, DIM> &from_frame, const utils::Frame<T, DIM> &to_frame) override {

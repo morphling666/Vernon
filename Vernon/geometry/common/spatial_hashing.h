@@ -62,10 +62,9 @@ public:
     void buildSptialHashing(IteratorType begin, IteratorType end, GetFunc &&get_func) {
         int idx = 0;
         for (auto it = begin; it != end; ++it, ++idx) {
-            auto [obj, callback] = std::forward<GetFunc>(get_func)(*it);
-            geometry::SphereBound<T, DIM> sbb = callback();
+            auto obj = std::forward<GetFunc>(get_func)(*it);
+            geometry::SphereBound<T, DIM> sbb = obj->getSphereBound();
             objects_[obj].clear();
-            fetch_sbb_callback_[obj] = std::move(callback);
             // object_offset[obj] = idx;
             max_radius_ = max_radius_ > sbb.radius() ? max_radius_ : sbb.radius();
         }
@@ -78,11 +77,9 @@ public:
         // prepareDetectionGroup();
     }
     /// \brief add individual object to add spatial hashing
-    void addObject(InternalT *obj, std::function<geometry::SphereBound<T, DIM>()> callback) {
+    void addObject(InternalT *obj) {
         objects_[obj].clear();
-        geometry::SphereBound<T, DIM> sbb = callback();
-
-        fetch_sbb_callback_[obj] = std::move(callback);
+        geometry::SphereBound<T, DIM> sbb = obj->getSphereBound();
 
         if (sbb.radius() > max_radius_) {
             max_radius_ = sbb.radius();
@@ -112,7 +109,6 @@ public:
                 p_cells_[grid].erase(obj);
             }
             objects_.erase(obj);
-            fetch_sbb_callback_.erase(obj);
         }
     }
     std::vector<PotentialPair> broadPhaseCollisionDetection() {
@@ -182,7 +178,7 @@ private:
         GridIndex<DIM> grid = GridIndex<DIM>::Zero();
         addNeighbourGrid(grid_idx, sbb, grid, obj, 0);
     }
-    geometry::SphereBound<T, DIM> getSphereBound(InternalT *obj) const { return fetch_sbb_callback_.at(obj)(); }
+    geometry::SphereBound<T, DIM> getSphereBound(InternalT *obj) const { return obj->getSphereBound(); }
 
     // void prepareDetectionGroup() {
     //     // sort array
@@ -247,8 +243,6 @@ private:
     T max_radius_{0};
     T epi_{1e-6};
     Grid<T, DIM> grid_size_{};
-
-    std::unordered_map<InternalT *, std::function<geometry::SphereBound<T, DIM>()>> fetch_sbb_callback_;
 
     std::unordered_map<InternalT *, std::unordered_set<GridIndex<DIM>, GridIndexHash<DIM>>> objects_;
     // h cells in array

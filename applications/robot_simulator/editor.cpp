@@ -1,6 +1,7 @@
 #include "editor.h"
 #include "arch/ui_system/dialog.h"
 #include "geometry/surface_mesh/box_mesh.h"
+#include "geometry/surface_mesh/capsule_mesh.h"
 #include "geometry/surface_mesh/cylinder_mesh.h"
 #include "geometry/surface_mesh/plane_mesh.h"
 #include "geometry/surface_mesh/sphere_mesh.h"
@@ -125,9 +126,15 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     robot->setStateVector(configuration, gv);
     // rigidbody test
     // std::shared_ptr<Object> pen = std::make_shared<Object>("pen");
-    // auto *capsule = pen->addGeometry<geometry::CapsuleMesh>(0.2, 0.1);
-    // auto *cld = pen->addCollider<geometry::CapsuleCollider3f>(0.2, 0.1);
-    // // auto *cld = pen->addCollider<geometry::BoxCollider3f>(Eigen::Vector3f(0.2, 0.1, 0.1));
+    // auto *pen_geo_comp = pen->addGeometryComponent<DeformableMeshComponent>();
+    // auto capsule_geo = std::make_shared<geometry::DeformableMesh>();
+    // CapsuleMeshCreator creator(0.2, 0.1);
+    // creator.build(capsule_geo.get());
+    // pen_geo_comp->setMesh(capsule_geo);
+    // pen_geo_comp->setMaterial(utils::makeCopyOnWrite<render::BlinnPhongMaterial>());
+    // auto *pen_cld_comp = pen->addColliderComponent<CapsuleColliderComponent<float, 3>>();
+    // auto capsule_cld = std::make_shared<geometry::CapsuleCollider3f>(0.2, 0.1);
+    // pen_cld_comp->setCollider(capsule_cld);
     // auto *rigid = pen->setPhysicsMaterial<physics::RigidBody>(pen.get());
     // rigid->setMass(10);
     // Eigen::Matrix3d inertia(Eigen::Matrix3d::Identity());
@@ -140,7 +147,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     // q(2) = 0.5;
     // q(3) = 0;
     // rigid->updateConfiguration(physics::MotionVectord::Zero(), q);
-    // _scene->addObject(pen);
+    // scene_->addObject(pen);
 
     // add plane as ground
     std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
@@ -242,8 +249,8 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
     asset_wd->buildChildElement(file_browser);
     file_browser->setSuffix(".obj;.gltf;.urdf;.sdf");
     file_browser->select_file_handler = [this](const std::string &path) {
-        // loadRobotDescriptionFile(path);
-        loadRobotDescriptionFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/riolu_merge.urdf");
+        loadRobotDescriptionFile(path);
+        // loadRobotDescriptionFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/riolu_merge.urdf");
     };
 
     // property window
@@ -348,9 +355,9 @@ void RobotSim::sceneSetup() {
 }
 
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
-    simulation_system->loadRobotDescriptionFile(path);
-    updateHierarchy();
-    // loadProject();
+    // simulation_system->loadRobotDescriptionFile(path);
+    // updateHierarchy();
+    loadProject();
 }
 
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {

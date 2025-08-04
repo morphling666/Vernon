@@ -14,6 +14,11 @@ class CapsuleColliderComponent : public ColliderComponent<T, DIM, CapsuleCollide
 
 public:
     using BaseComp::BaseComp;
+    CapsuleCollider<T, DIM> getTransformedCollider() const override {
+        CapsuleColliderComponent comp_copy = *this;
+        comp_copy.setRestFrame(comp_copy.frame(), true);
+        return *comp_copy.getCollider();
+    }
 
 protected:
     void chasingFrame(const utils::Frame<T, DIM> &from_frame, const utils::Frame<T, DIM> &to_frame) override {

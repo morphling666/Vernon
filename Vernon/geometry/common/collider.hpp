@@ -2,7 +2,6 @@
 #define VERNON_COLLIDER_H
 
 #include "geometry/shape.hpp"
-
 #include <memory>
 
 namespace vernon {

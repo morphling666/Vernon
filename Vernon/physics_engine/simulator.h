@@ -101,11 +101,13 @@ public:
     void bindScene(Scene *scene);
     void unbindScene(Scene *scene);
     void addObject(Object *obj);
+    void removeObject(Object *obj);
 
     void update(const std::vector<ObjectCollision> &collisions);
     std::vector<ObjectCollision> collisionDetection();
 
 private:
+    Object *findMasterObject(Object *sub_obj);
     void clustersGenerate(const std::vector<ObjectCollision> &collisions);
 
     std::vector<SimulationCluster> clusters_;
