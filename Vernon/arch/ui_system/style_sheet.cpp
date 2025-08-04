@@ -118,10 +118,10 @@ void Painter::fillRectMultiColor(const Rectangle &rect, const MultiColor &multic
 void Painter::fillRectImage(const Rectangle &rect, const render::Texture2D &image) const {
     assert(image.valid());
     Rectangle global_rect = calcGlobalRectSize(rect);
-    ImGui::GetWindowDrawList()->AddImage(
-        reinterpret_cast<ImTextureID>(image.textureId()), EigenVector2ToImVec2(global_rect.aabb.minVertex()),
-        EigenVector2ToImVec2(global_rect.aabb.maxVertex()), EigenVector2ToImVec2(global_rect.uv_min),
-        EigenVector2ToImVec2(global_rect.uv_max));
+    ImGui::GetWindowDrawList()->AddImage(image.textureId(), EigenVector2ToImVec2(global_rect.aabb.minVertex()),
+                                         EigenVector2ToImVec2(global_rect.aabb.maxVertex()),
+                                         EigenVector2ToImVec2(global_rect.uv_min),
+                                         EigenVector2ToImVec2(global_rect.uv_max));
     // ImGui::GetWindowDrawList()->AddImageRounded(reinterpret_cast<ImTextureID>(image.textureId()),
     //             EigenVector2ToImVec2(global_rect.aabb.minVertex()),
     //             EigenVector2ToImVec2(global_rect.aabb.maxVertex()), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(0, 0, 0, 0),
