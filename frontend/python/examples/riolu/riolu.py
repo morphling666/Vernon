@@ -1,15 +1,15 @@
 import sys
 import os
 import argparse
-import torch
+import math
 import json
 
 from examples.riolu.server import RobotExecutor, RioluServer
-from device.feetech.st_servo import FeetechSTServoManager, STS_MOVING_SPEED
-from observer import Observer
-from examples.riolu.wbc import WholeBodyController
-from robot import PhysRobot, RobotConfig
-from joint import RevoluteJoint, deg_to_radian
+from device.feetech.st_servo import FeetechSTServo, FeetechSTServoManager, STS_MOVING_SPEED
+from engine.observer import Observer
+from examples.riolu.wbc import WholeBodyController, RLWholeBodyController, Config
+from engine.robot import PhysRobot, RobotConfig
+from engine.joint import RevoluteJoint, deg_to_radian, radian_to_deg
 
 project_path = os.path.abspath(os.path.dirname(__file__))
 
@@ -19,6 +19,7 @@ class Riolu(PhysRobot):
     def __init__(self, motor_manager, calibrate=False) -> None:
         # TODO: key should be changed to RevoluteJoint
         self._manager = motor_manager
+        self._motor_multiplier = {}
         config = RobotConfig(self._joint_map())
         super().__init__(config)
 
@@ -26,6 +27,23 @@ class Riolu(PhysRobot):
         self._init_status_mapping = {}
         # {motor id, {joint_angle, motor angle}}
         self.reset()
+        # import time
+        # cmd = {}
+        # for i in range(1, 11):
+        #     cmd[i] = 0
+        # cmd[1] = math.pi / 12
+        # cmd[6] = math.pi / 12
+        # ts_begin = time.time()
+        #self.set_cmd(cmd)
+        # while 1:
+        #     cur_states = self.get_status()
+        #     for i in cur_states.keys():
+        #         pos, vel = cur_states[i]
+        #         print(f"motor id={i}, deg={radian_to_deg(pos)}")
+        #     if abs(cur_states[5][0] - cmd[5]) < 0.01:
+        #         ts_end = time.time()
+        #         print(f"gap={ts_end-ts_begin:.3f}")
+        #         break
 
     def _joint_map(self):
         joint_map = {}
@@ -38,6 +56,7 @@ class Riolu(PhysRobot):
                                        upper_limit=deg_to_radian(15))
         left_hip_pitch.actuator = self._manager.add_motor(left_hip_pitch.id)
         joint_map[left_hip_pitch.id] = left_hip_pitch
+        self._motor_multiplier[left_hip_pitch.id] = 1
         # left_hip_roll
         left_hip_roll = RevoluteJoint(name="left_hip_roll",
                                       child="left_hip_roll",
@@ -47,6 +66,7 @@ class Riolu(PhysRobot):
                                       upper_limit=deg_to_radian(15))
         left_hip_roll.actuator = self._manager.add_motor(left_hip_roll.id)
         joint_map[left_hip_roll.id] = left_hip_roll
+        self._motor_multiplier[left_hip_roll.id] = -1
         # left_hip_yaw
         left_hip_yaw = RevoluteJoint(name="left_hip_yaw",
                                      child="left_thigh",
@@ -56,6 +76,7 @@ class Riolu(PhysRobot):
                                      upper_limit=deg_to_radian(30))
         left_hip_yaw.actuator = self._manager.add_motor(left_hip_yaw.id)
         joint_map[left_hip_yaw.id] = left_hip_yaw
+        self._motor_multiplier[left_hip_yaw.id] = 1
         # left_knee
         left_knee = RevoluteJoint(name="left_knee",
                                   child="left_calf",
@@ -65,6 +86,7 @@ class Riolu(PhysRobot):
                                   upper_limit=deg_to_radian(60))
         left_knee.actuator = self._manager.add_motor(left_knee.id)
         joint_map[left_knee.id] = left_knee
+        self._motor_multiplier[left_knee.id] = -1
         # left_ankle
         left_ankle = RevoluteJoint(name="left_ankle",
                                    child="left_ankle",
@@ -74,6 +96,7 @@ class Riolu(PhysRobot):
                                    upper_limit=deg_to_radian(60))
         left_ankle.actuator = self._manager.add_motor(left_ankle.id)
         joint_map[left_ankle.id] = left_ankle
+        self._motor_multiplier[left_ankle.id] = -1
         # right_hip_pitch
         right_hip_pitch = RevoluteJoint(name="right_hip_pitch",
                                         child="right_hip_pitch",
@@ -83,6 +106,7 @@ class Riolu(PhysRobot):
                                         upper_limit=deg_to_radian(15))
         right_hip_pitch.actuator = self._manager.add_motor(right_hip_pitch.id)
         joint_map[right_hip_pitch.id] = right_hip_pitch
+        self._motor_multiplier[right_hip_pitch.id] = 1
         # right_hip_roll
         right_hip_roll = RevoluteJoint(name="right_hip_roll",
                                        child="right_hip_roll",
@@ -92,6 +116,7 @@ class Riolu(PhysRobot):
                                        upper_limit=deg_to_radian(15))
         right_hip_roll.actuator = self._manager.add_motor(right_hip_roll.id)
         joint_map[right_hip_roll.id] = right_hip_roll
+        self._motor_multiplier[right_hip_roll.id] = 1
         # right_hip_yaw
         right_hip_yaw = RevoluteJoint(name="right_hip_yaw",
                                       child="right_thigh",
@@ -101,6 +126,7 @@ class Riolu(PhysRobot):
                                       upper_limit=deg_to_radian(30))
         right_hip_yaw.actuator = self._manager.add_motor(right_hip_yaw.id)
         joint_map[right_hip_yaw.id] = right_hip_yaw
+        self._motor_multiplier[right_hip_yaw.id] = 1
         # right_knee
         right_knee = RevoluteJoint(name="right_knee",
                                    child="right_calf",
@@ -110,6 +136,7 @@ class Riolu(PhysRobot):
                                    upper_limit=deg_to_radian(60))
         right_knee.actuator = self._manager.add_motor(right_knee.id)
         joint_map[right_knee.id] = right_knee
+        self._motor_multiplier[right_knee.id] = 1
         # right_ankle
         right_ankle = RevoluteJoint(name="right_ankle",
                                     child="right_ankle",
@@ -119,6 +146,7 @@ class Riolu(PhysRobot):
                                     upper_limit=deg_to_radian(60))
         right_ankle.actuator = self._manager.add_motor(right_ankle.id)
         joint_map[right_ankle.id] = right_ankle
+        self._motor_multiplier[right_ankle.id] = 1
 
         return joint_map
 
@@ -128,8 +156,9 @@ class Riolu(PhysRobot):
         for id in motor_status.keys():
             motor_pos, motor_vel = motor_status[id]
             init_pos, init_motor_pos = self._init_status_mapping[id]
-            joint_status[id] = (motor_pos - init_motor_pos + init_pos,
-                                motor_vel)
+            joint_status[id] = (
+                (motor_pos - init_motor_pos) * self._motor_multiplier[id] +
+                init_pos, motor_vel * self._motor_multiplier[id])
 
         return joint_status
 
@@ -161,7 +190,7 @@ class Riolu(PhysRobot):
                 id = int(id_str)
                 pos, vel = values
                 print(f"motor {id}, pos={pos}, vel={vel}")
-                motor_cmd[id] = (pos, STS_MOVING_SPEED)
+                motor_cmd[id] = (pos, 240)
                 self._init_status_mapping[id] = (0, pos)
             self._manager.set_cmd(motor_cmd)
 
@@ -173,8 +202,9 @@ class Riolu(PhysRobot):
             clamped_pos = max(joint.lower_limit, min(cmd[id],
                                                      joint.upper_limit))
             print(f"motor {id}, clamp pos={clamped_pos}")
-            valid_cmd[id] = ((clamped_pos - init_pos) + init_motor_pos,
-                             STS_MOVING_SPEED)
+            valid_cmd[id] = (
+                (clamped_pos - init_pos) * self._motor_multiplier[id] +
+                init_motor_pos, 500)
 
         self._manager.set_cmd(valid_cmd)
 
@@ -208,9 +238,13 @@ def main():
     if args.reset:
         return
 
-    controller = WholeBodyController(
-        "RL-controller", riolu,
-        os.path.join(project_path, 'assets/motion_data_walk_synthetic.pt'))
+    # controller = WholeBodyController(
+    #     "RL-controller", riolu,
+    #     os.path.join(project_path,
+    #                  'assets/motion_data_walk_synthetic_knee_driven.pt'))
+    controller = RLWholeBodyController(
+        "RL-controller", riolu, project_path,
+        Config(os.path.join(project_path, 'assets/riolu.yaml')))
     observer = Observer("observer", riolu)
 
     server = RioluServer("riolu server",

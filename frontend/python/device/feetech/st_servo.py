@@ -4,7 +4,12 @@ from device.feetech.STservo_sdk import *
 
 FULL_ROTATION_VALUE = 4095
 STS_MOVING_SPEED = 2400  # STServo moving speed
-STS_MOVING_ACC = 50  # STServo moving acc
+STS_MOVING_ACC = 200  # STServo moving acc
+
+# Speed conversion constants
+# Assuming the raw speed value represents RPM (Revolutions Per Minute)
+# You may need to adjust this based on your specific servo model documentation
+RPM_TO_RAD_PER_SEC = 2 * math.pi / 60  # Convert RPM to radian per second
 
 
 # ST serise motor
@@ -53,6 +58,63 @@ class FeetechSTServo(Actuator):
     @staticmethod
     def deg_to_pos(deg):
         return int((deg / 360) * FULL_ROTATION_VALUE)
+
+    @staticmethod
+    def speed_to_rad_per_sec(raw_speed):
+        """
+        Convert raw speed value to radian per second.
+        
+        Args:
+            raw_speed: Raw speed value from servo (after sts_tohost conversion)
+            
+        Returns:
+            float: Speed in radian per second
+        """
+        # Convert raw speed to RPM, then to radian per second
+        rpm = raw_speed  # Assuming raw_speed is already in RPM
+        return rpm * RPM_TO_RAD_PER_SEC
+
+    @staticmethod
+    def rad_per_sec_to_speed(rad_per_sec):
+        """
+        Convert radian per second to raw speed value for servo commands.
+        
+        Args:
+            rad_per_sec: Speed in radian per second
+            
+        Returns:
+            int: Raw speed value for servo commands
+        """
+        # Convert radian per second to RPM
+        rpm = rad_per_sec / RPM_TO_RAD_PER_SEC
+        return int(rpm)
+
+    @staticmethod
+    def speed_to_rpm(raw_speed):
+        """
+        Convert raw speed value to RPM.
+        
+        Args:
+            raw_speed: Raw speed value from servo (after sts_tohost conversion)
+            
+        Returns:
+            float: Speed in RPM
+        """
+        return raw_speed  # Assuming raw_speed is already in RPM
+
+    @staticmethod
+    def speed_to_deg_per_sec(raw_speed):
+        """
+        Convert raw speed value to degrees per second.
+        
+        Args:
+            raw_speed: Raw speed value from servo (after sts_tohost conversion)
+            
+        Returns:
+            float: Speed in degrees per second
+        """
+        rpm = raw_speed
+        return rpm * 360 / 60  # Convert RPM to degrees per second
 
 
 class FeetechSTServoManager(ActuatorManager):
@@ -105,11 +167,16 @@ class FeetechSTServoManager(ActuatorManager):
                     sts_id, STS_PRESENT_POSITION_L, 2)
                 sts_present_speed = groupSyncRead.getData(
                     sts_id, STS_PRESENT_SPEED_L, 2)
+                # Convert raw speed to signed value first, then to radian per second
+                raw_speed = self._packet_handler.sts_tohost(
+                    sts_present_speed, 15)
+                speed_rad_per_sec = FeetechSTServo.speed_to_rad_per_sec(
+                    raw_speed)
                 status[sts_id] = FeetechSTServo.pos_to_radian(
-                    sts_present_position), sts_present_speed
-                print("[ID:%03d] PresPos:%d PresSpd:%d" %
-                      (sts_id, sts_present_position,
-                       self._packet_handler.sts_tohost(sts_present_speed, 15)))
+                    sts_present_position), speed_rad_per_sec
+                print("[ID:%03d] PresPos:%d PresSpd:%d (%.2f rad/s)" %
+                      (sts_id, sts_present_position, raw_speed,
+                       speed_rad_per_sec))
             else:
                 print("[ID:%03d] groupSyncRead getdata failed" % sts_id)
                 continue
@@ -124,8 +191,8 @@ class FeetechSTServoManager(ActuatorManager):
             angle, angle_vel = cmd_dict[sts_id]
             # Add STServo#1~10 goal position\moving speed\moving accc value to the Syncwrite parameter storage
             sts_addparam_result = self._packet_handler.SyncWritePosEx(
-                sts_id, FeetechSTServo.radian_to_pos(angle), angle_vel,
-                STS_MOVING_ACC)
+                sts_id, FeetechSTServo.radian_to_pos(angle),
+                FeetechSTServo.rad_per_sec_to_speed(angle_vel), STS_MOVING_ACC)
             if sts_addparam_result != True:
                 print("[ID:%03d] groupSyncWrite addparam failed" % sts_id)
 
