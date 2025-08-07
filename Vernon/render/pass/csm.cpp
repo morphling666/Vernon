@@ -2,6 +2,7 @@
 #include "env.h"
 #include "logger/logger.h"
 #include "scene/assets.h"
+#include "scene/scene.h"
 
 namespace vernon {
 namespace render {
@@ -69,9 +70,9 @@ void CascadedShadowMapPass::updateLightVP() {
         // light_VP[i] = sun_light->calcLightVPMatrix(aabb, scene->width(), scene->height());
         light_VP[i] = sun_light->calcLightVPMatrix(aabb, resolution_width, resolution_height);
     }
-    // utils::println("lightVP={}", light_VP[0]);
-    mesh_pass->setShadowMap(shadow_texture);
-    mesh_pass->setLightVP(light_VP);
+
+    // mesh_pass->setShadowMap(shadow_texture);
+    // mesh_pass->setLightVP(light_VP);
 }
 
 void CascadedShadowMapPass::render() {
@@ -85,7 +86,7 @@ void CascadedShadowMapPass::render() {
         Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
         shader.SetUniformLocation(light_VP[i].data(), MATRIX4x4, 1, "lightMVP");
         shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
-        mesh_pass->renderShadowMap();
+        // mesh_pass->renderShadowMap();
 
         shader.shaderRelease();
         // restore framebuffer
@@ -93,8 +94,8 @@ void CascadedShadowMapPass::render() {
     }
 }
 
-ShadowMapPass::ShadowMapPass(RenderContext *ctx, DirectionalLight *light, MeshManager *manager, int width, int height,
-                             int slice)
+ShadowMapPass::ShadowMapPass(RenderContext *ctx, DirectionalLight *light, SurfaceMeshPass *manager, int width,
+                             int height, int slice)
     : RenderPass("CSM Pass"), resolution_width(width), resolution_height(height), cascaded_slice(slice),
       _framebuffer(width, height), shadow_texture(cascaded_slice), cascaded_z_far(cascaded_slice),
       light_VP(cascaded_slice), context(ctx), mesh_manager(manager) {
@@ -159,17 +160,20 @@ void ShadowMapPass::renderShadowMap(MaterialRenderGroup &group) {
     Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
     shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
 
-    group.static_render_emmiter.bindVertexAttrs(tag_to_loc);
-    group.static_render_emmiter.drawCall(DrawMode::Triangles);
-    group.static_render_emmiter.unbindVertexAttrs();
+    if (!group.nondeformable_emitter.empty()) {
+        group.nondeformable_emitter.bindVertexAttrs(tag_to_loc);
+        group.nondeformable_emitter.drawCall(DrawMode::Triangles);
+        group.nondeformable_emitter.unbindVertexAttrs();
+    }
     // dynamic group need different model matrix which have multiple draw calls
-    for (auto &dyn_group : group.dynamic_render_emmiter) {
-        Eigen::Matrix4f model_mat = group.getTransform(dyn_group.first);
+    for (auto &dyn_group : group.deformable_emitter) {
+        Eigen::Matrix4f model_mat = dyn_group.first->model();
         shader.SetUniformLocation(model_mat.data(), MATRIX4x4, 1, "model");
-
-        dyn_group.second.bindVertexAttrs(tag_to_loc);
-        dyn_group.second.drawCall(DrawMode::Triangles);
-        dyn_group.second.unbindVertexAttrs();
+        for (auto &emitter : dyn_group.second) {
+            emitter.second.bindVertexAttrs(tag_to_loc);
+            emitter.second.drawCall(DrawMode::Triangles);
+            emitter.second.unbindVertexAttrs();
+        }
     }
 }
 

@@ -14,9 +14,9 @@ void Button::pushStyleSheet() {
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.f, 0.f, 0.f, 0.f));
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.f, 0.f, 0.f, 0.f));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.f, 0.f, 0.f, 0.f));
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, style_sheet.rounding);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, style_sheet.border_width);
-    ImGui::SetCursorPos(ImVec2(local_pos.x(), local_pos.y()));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, style_sheet_.rounding);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, style_sheet_.border_width);
+    ImGui::SetCursorPos(ImVec2(local_pos_.x(), local_pos_.y()));
 }
 
 void Button::popStyleSheet() {
@@ -26,7 +26,7 @@ void Button::popStyleSheet() {
 
 void Button::begin() {
     // emit events and trigger handler
-    if (ImGui::Button(_label.c_str(), ImVec2(_size.x(), _size.y()))) {
+    if (ImGui::Button(_label.c_str(), ImVec2(size_.x(), size_.y()))) {
         emit<MouseEvent>(MouseEvent(NoModifier, LeftButton, MousePress,
                                     Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)));
     }
@@ -41,7 +41,7 @@ void Button::begin() {
     // handle drag event
     if (ImGui::BeginDragDropSource()) {
         emit<MouseDragEvent>(MouseDragEvent{});
-        ImGui::Text("button %d", _handle);
+        ImGui::Text("button %d", handle_);
         ImGui::EndDragDropSource();
     }
     // handle drop event

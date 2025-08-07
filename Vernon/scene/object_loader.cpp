@@ -1,4 +1,5 @@
 #include "object_loader.h"
+#include "assets.h"
 #include "geometry/surface_mesh/surface_mesh.h"
 #include "logger/logger.h"
 // #include <fstream>
@@ -116,14 +117,14 @@ void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
 
 ObjectLoader::ObjectLoader(std::filesystem::path file_path) : _path(std::move(file_path)) {}
 
-std::vector<geometry::SurfaceMesh *> ObjectLoader::operator>>(Object &object) { return parser(object); }
+std::vector<DeformableMeshComponent *> ObjectLoader::operator>>(Object &object) { return parser(object); }
 
 void ObjectLoader::operator<<(Object &object) {
     /// TODO: write to obj file
 }
 
-std::vector<geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
-    std::vector<geometry::SurfaceMesh *> meshes;
+std::vector<DeformableMeshComponent *> ObjectLoader::parser(Object &object) {
+    std::vector<DeformableMeshComponent *> meshes;
     std::ifstream file(_path);
     if (!file.is_open()) {
         VLogging.getLogger("Geometry").VWarning("object file {} open failed", _path);
@@ -142,7 +143,8 @@ std::vector<geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
     render::MaterialCOW cur_material;
     std::unordered_map<std::string, render::MaterialCOW> materials;
 
-    geometry::SurfaceMesh *cur_mesh = nullptr;
+    std::shared_ptr<DeformableMesh> cur_mesh;
+    DeformableMeshComponent *cur_mesh_comp = nullptr;
     while (getline(file, line)) {
         std::string value;
         std::stringstream ss(line);
@@ -174,15 +176,19 @@ std::vector<geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
                 // support 1D, 2D, 3D coord
                 vt_data.emplace_back(tex_coord.segment(0, i));
             } else if (value == "f") {
-                if (!cur_mesh) {
-                    cur_mesh = object.addGeometry<geometry::SurfaceMesh>(cur_object_name);
-                    meshes.emplace_back(cur_mesh);
+                if (!cur_mesh_comp) {
+                    cur_mesh_comp = object.addGeometryComponent<DeformableMeshComponent>(cur_object_name);
+                    cur_mesh = std::make_shared<DeformableMesh>();
+                    cur_mesh_comp->setMesh(cur_mesh);
+                    meshes.emplace_back(cur_mesh_comp);
                     // set material
-                    if (cur_material)
-                        cur_mesh->applyMaterial(cur_material, cur_group_name);
+                    if (cur_material) {
+                        cur_mesh_comp->setMaterial(cur_material, cur_group_name);
+                    }
                     // set smooth level
-                    cur_mesh->setSmoothLevel(smooth_level, cur_group_name);
+                    cur_mesh_comp->setSmoothLevel(smooth_level, cur_group_name);
                 }
+                auto *desc = cur_mesh->getDescriptor();
                 std::vector<geometry::VertexId> vertex_indice;
                 std::unordered_map<geometry::VertexId, geometry::VertexAttr> vertex_attrs;
                 while (ss >> value) {
@@ -193,7 +199,7 @@ std::vector<geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
                     item_idx[0] = stoi(v_vt_vn_idx[0].toValue());
                     int v_idx = item_idx[0] - 1;
                     // add vertex when add face, vertex id will not be duplicated add
-                    cur_mesh->addVertex(v_idx, v_data[v_idx].head<3>());
+                    desc->addVertex(v_idx, v_data[v_idx].head<3>());
 
                     vertex_attrs[v_idx].setAttr(VertexAttrTag{VertexAttrTag::Position}, v_data[v_idx].head<3>());
 
@@ -214,7 +220,7 @@ std::vector<geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
                     }
                     vertex_indice.emplace_back(v_idx);
                 }
-                geometry::FaceId fid = cur_mesh->addFace(vertex_indice, vertex_attrs, cur_group_name);
+                geometry::FaceId fid = desc->addFace(vertex_indice, vertex_attrs, cur_group_name);
             } else if (value == "#") {
                 // comment
                 continue;
@@ -245,7 +251,12 @@ std::vector<geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
                 cur_object_name = value;
                 std::cout << "cur_object_name=" << cur_object_name << std::endl;
                 // reset geometry
+                if (cur_mesh) {
+                    cur_mesh->commitDescriptor();
+                    cur_mesh->build();
+                }
                 cur_mesh = nullptr;
+                cur_mesh_comp = nullptr;
                 // reset smooth level
                 smooth_level = 0;
                 // reset material
@@ -260,7 +271,10 @@ std::vector<geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
             }
         }
     }
-
+    if (cur_mesh) {
+        cur_mesh->commitDescriptor();
+        cur_mesh->build();
+    }
     file.close();
     return meshes;
 }

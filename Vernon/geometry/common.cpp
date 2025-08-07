@@ -1,5 +1,5 @@
 #include "common.h"
-#include "scene/assets.h"
+#include "utils/utils.h"
 
 namespace vernon {
 namespace geometry {
@@ -26,32 +26,6 @@ NormalCoord NormalCoord::rotationToNormal(NormalCoord &coord, Eigen::Vector3f &t
     // printf("coord dot=%f\n", coord.e1.dot(coord.n));
     // printf("theta=%f, theta2=%f, dot=%f\n",cos_theta, cos_theta_check, orth_check);
     return res;
-}
-
-MaterialGroup::MaterialGroup() : render_group(nullptr) {
-    material = assets_manager.getMaterialByName("DefaultBlinnPhongMaterial");
-}
-
-MaterialGroup::MaterialGroup(const MaterialGroup &mg) { *this = mg; }
-
-MaterialGroup::MaterialGroup(MaterialGroup &&mg) { *this = mg; }
-
-MaterialGroup &MaterialGroup::operator=(const MaterialGroup &mg) {
-    face_index = mg.face_index;
-    vertex_index = mg.vertex_index;
-    material = mg.material;
-    subdivision_level = mg.subdivision_level;
-    smooth_level = mg.smooth_level;
-    return *this;
-}
-
-MaterialGroup &MaterialGroup::operator=(MaterialGroup &&mg) {
-    face_index = std::move(mg.face_index);
-    vertex_index = std::move(mg.vertex_index);
-    material = mg.material;
-    subdivision_level = mg.subdivision_level;
-    smooth_level = mg.smooth_level;
-    return *this;
 }
 
 } // namespace geometry

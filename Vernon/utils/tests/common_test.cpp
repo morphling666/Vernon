@@ -39,8 +39,17 @@ public:
 TEST(StringUtilsTest, FormatAndPrint) {
     std::string str = "  kk   jj  s  w  ";
     std::vector<ConstView<std::string>> res = split<std::string>(str, "jj");
-    for (int i = 0; i < res.size(); ++i)
-        std::cout << i << ", " << res[i].toValue() << std::endl;
+    EXPECT_EQ(res.size(), 2);
+    EXPECT_EQ(res[0].toValue(), "  kk   ");
+    EXPECT_EQ(res[1].toValue(), "  s  w  ");
+
+    std::string number = "  0.1   0.2  0.3  ";
+    std::vector<ConstView<std::string>> pos = split<std::string>(number, " ");
+    EXPECT_EQ(pos.size(), 3);
+    EXPECT_EQ(pos[0].toValue(), "0.1");
+    EXPECT_EQ(pos[1].toValue(), "0.2");
+    EXPECT_EQ(pos[2].toValue(), "0.3");
+
     std::cout << utils::format("{},{},{}", 0, 2, 3) << std::endl;
     utils::print("{}{}{}{}\n", 3, 4, A());
 }

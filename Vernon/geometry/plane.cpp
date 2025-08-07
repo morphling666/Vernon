@@ -16,9 +16,9 @@ Plane::Plane(const std::string &filename, int m_level, int n_level) : M_level(m_
     N = aspect;
     height_map.resize(M_level + 1, std::vector<float>(N_level + 1, 0.0f));
     constructPlane();
-    std::shared_ptr<render::BlinnPhongMaterial> material = std::make_shared<render::BlinnPhongMaterial>();
-    material->setDiffuseMap(filename);
-    applyMaterial(material);
+    // std::shared_ptr<render::BlinnPhongMaterial> material = std::make_shared<render::BlinnPhongMaterial>();
+    // material->setDiffuseMap(filename);
+    // applyMaterial(material);
 }
 
 Plane::Plane(float m, float n, int m_level, int n_level, const std::vector<std::vector<float>> &heights)

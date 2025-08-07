@@ -2,7 +2,7 @@
 #define STROKE_H
 
 #include "geometry/curve.h"
-#include "geometry/mesh/polygon_mesh.h"
+#include "geometry/volume_mesh/polygon_mesh.h"
 #include "render/shader.h"
 #include "render/texture.h"
 

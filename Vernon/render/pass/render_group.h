@@ -1,7 +1,7 @@
 #ifndef VERNON_MESH_RENDERER_H
 #define VERNON_MESH_RENDERER_H
 
-#include "geometry/surface_mesh/surface_mesh.h"
+#include "scene/component/mesh_component.h"
 
 using vernon::geometry::VertexAttrTag;
 
@@ -33,52 +33,21 @@ struct RenderCommandEmitter {
 
     void drawCall(DrawMode mode);
     void unbindVertexAttrs();
+    bool empty() const;
 
-    geometry::SurfaceMeshFaceBuffer attr_buffer;
+    const geometry::SurfaceMeshAttrBuffer *attr_buffer{nullptr};
     GLuint VAO;
     GLuint EBO;
     std::vector<GLuint> VBOs;
 };
 
-class SurfaceMeshMaterialBatcher;
-
-/// \brief static group's have the same transform, dynamic group can have different transform
-struct MaterialRenderGroup {
-    void addGroup(geometry::SurfaceMesh *mesh, const std::string &group_name, bool force_dyn = false);
-    void removeGroup(geometry::SurfaceMesh *mesh, const std::string &group_name);
-    void addVertex(geometry::SurfaceMesh *mesh, geometry::VertexId vid, const Eigen::Vector3f &position,
-                   const std::string &group_name);
-    void addFace(geometry::SurfaceMesh *mesh, const geometry::IndexFace &face,
-                 const std::unordered_map<geometry::VertexId, geometry::VertexAttr> &attrs,
-                 const std::string &group_name);
-    void removeFace(geometry::SurfaceMesh *mesh, const geometry::IndexFace &face, const std::string &group_name);
-    void updateTransform(geometry::SurfaceMesh *mesh, const Eigen::Matrix4f &model, const std::string &group_name);
-    void updateFaceVertexAttr(const geometry::SurfaceMesh *mesh, const VertexAttrTag &tag, geometry::FaceId fid,
-                              geometry::VertexId vid, const Eigen::VectorXf &data, const std::string &group_name);
-    Eigen::Matrix4f getTransform(int buffer_id) const;
-    void clear(geometry::SurfaceMesh *mesh);
-    ~MaterialRenderGroup();
-    float transparency{0};
-    Material *material{nullptr};
-    SurfaceMeshMaterialBatcher *batcher{nullptr};
-    IDManager buffer_id_manager;
-    std::unordered_map<const geometry::SurfaceMesh *, std::unordered_map<std::string, int>> buffer_id_map;
-    // idenity transformed mesh
-    // geometry::SurfaceMeshFaceBuffer static_mesh_buffer;
-    RenderCommandEmitter static_render_emmiter;
-    // transformed mesh, mesh whose topo can be modfied runtime
-    // std::unordered_map<int, geometry::SurfaceMeshFaceBuffer> dynamic_mesh_buffer;
-    std::unordered_map<int, RenderCommandEmitter> dynamic_render_emmiter;
-};
-
-class SurfaceMeshMaterialBatcher : public geometry::SurfaceMeshManagerTrait {
+class NonDeformableMeshBatcher : public geometry::SurfaceMeshManagerTrait {
 public:
-    /// \brief allocate id for mesh and fill buffer
-    void addMesh(geometry::SurfaceMesh *mesh) override;
-    /// \brief remove mesh and clear buffer
-    void removeMesh(geometry::SurfaceMesh *mesh) override;
-    /// \brief if existing, update position, otherwise, change static mesh to dynamic mesh and add face
+    /// \brief if existing, update position, otherwise, record in positions
     void addVertex(geometry::SurfaceMesh *mesh, geometry::VertexId vid, const Eigen::Vector3f &position) override;
+
+    void removeVertex(geometry::SurfaceMesh *mesh, geometry::VertexId vid) override;
+
     /// \brief add face
     void addFace(geometry::SurfaceMesh *mesh, const geometry::IndexFace &face,
                  const std::unordered_map<geometry::VertexId, geometry::VertexAttr> &attrs = {},
@@ -86,41 +55,120 @@ public:
     /// \brief remove face
     void removeFace(geometry::SurfaceMesh *mesh, const geometry::IndexFace &face) override;
 
-    void updateTransform(geometry::SurfaceMesh *mesh, const Eigen::Matrix4f &model) override;
-    /// \brief substitute 'old_mesh' with 'new_mesh'
+    /// \brief remove 'from' mesh but make memory owned by 'to' mesh
     void substitute(geometry::SurfaceMesh *old_mesh, geometry::SurfaceMesh *new_mesh) override;
-    /// \brief update face vertex attr
+
     void updateFaceVertexAttr(geometry::SurfaceMesh *mesh, const VertexAttrTag &tag, geometry::FaceId fid,
                               geometry::VertexId vid, const Eigen::VectorXf &data) override;
-
-    /// \brief clear mesh data but not equal to remove mesh
+    void updateFaceVertexAttr(geometry::SurfaceMesh *mesh, geometry::FaceId fid,
+                              const std::unordered_map<geometry::VertexId, geometry::VertexAttr> &attrs) override;
     void clear(geometry::SurfaceMesh *mesh) override;
+    /// \brief get vertex position
+    Eigen::Vector3f vertex(const geometry::SurfaceMesh *mesh, geometry::VertexId vid) const override;
+    /// \brief get face vertex attr
+    std::unordered_map<geometry::VertexId, geometry::VertexAttr> faceVertexAttr(const geometry::SurfaceMesh *mesh,
+                                                                                geometry::FaceId fid) const override;
 
-    std::unordered_map<render::MaterialId, MaterialRenderGroup> &opaqueGroups() { return opaque_groups; }
-    std::unordered_map<render::MaterialId, MaterialRenderGroup> &transparentGroups() { return transparent_groups; }
+    geometry::VertexAttr faceVertexAttr(const geometry::SurfaceMesh *mesh, geometry::FaceId fid,
+                                        geometry::VertexId vid) const override;
+    /// \brief get face vertex specific attr
+    Eigen::VectorXf faceVertexAttr(const geometry::SurfaceMesh *mesh, const VertexAttrTag &tag, geometry::FaceId fid,
+                                   geometry::VertexId vid) const;
 
 private:
-    std::unordered_map<render::MaterialId, MaterialRenderGroup> opaque_groups;
-    std::unordered_map<render::MaterialId, MaterialRenderGroup> transparent_groups;
+    geometry::BufferId getBufferId(const geometry::SurfaceMesh *mesh, geometry::FaceId fid) const;
+    IDManager buffer_id_manager_;
+    std::unordered_map<const geometry::SurfaceMesh *, std::unordered_map<std::string, int>> buffer_id_map_;
 };
 
-class MeshManager : public utils::EventBundle {
+/// \brief static group's have the same transform, dynamic group can have different transform
+struct MaterialRenderGroup {
+    MaterialRenderGroup();
+    void setMaterial(Material *mat, float transp = 0);
+    void addGroup(geometry::SurfaceMesh *mesh, const std::string &group_name);
+    void removeGroup(geometry::SurfaceMesh *mesh, const std::string &group_name);
+
+    template <typename MeshTy> void addGroup(SurfaceMeshComponent<MeshTy> *comp, const std::string &group_name) {
+        auto mesh = comp->getMesh();
+        components.insert(comp);
+        if constexpr (std::is_same_v<MeshTy, geometry::NonDeformableMesh>) {
+            // static batcher
+            mesh->setDataManager(batcher, group_name);
+
+            const auto &group = mesh->meshGroups().at(group_name);
+            for (const auto &fid : group.face_index) {
+                const auto &face = mesh->indexFace(fid);
+                batcher->addFace(mesh.get(), face, mesh->faceVertexAttr(fid), group_name);
+            }
+            nondeformable_emitter.attr_buffer = &batcher->attributeBuffer();
+        } else {
+            deformable_emitter[comp][group_name].attr_buffer = &mesh->attributeBuffer(group_name);
+        }
+    }
+    template <typename MeshTy> void removeGroup(SurfaceMeshComponent<MeshTy> *comp, const std::string &group_name) {
+        auto mesh = comp->getMesh();
+        if constexpr (std::is_same_v<MeshTy, geometry::NonDeformableMesh>) {
+            // static batcher
+            const auto &group = mesh->meshGroups().at(group_name);
+            for (const auto &fid : group.face_index) {
+                const auto &face = mesh->indexFace(fid);
+                batcher->removeFace(mesh.get(), face);
+            }
+        } else {
+            deformable_emitter[comp].erase(group_name);
+        }
+        components.erase(comp);
+    }
+
+    ~MaterialRenderGroup();
+
+    float transparency{0};
+    Material *material{nullptr};
+    std::shared_ptr<NonDeformableMeshBatcher> batcher;
+    std::unordered_set<const Primitive3f *> components;
+    // idenity transformed mesh
+    RenderCommandEmitter nondeformable_emitter;
+    std::unordered_map<const Primitive3f *, std::unordered_map<std::string, RenderCommandEmitter>> deformable_emitter;
+};
+
+class SurfaceMeshPass : public utils::EventBundle {
 public:
-    MeshManager() = default;
+    SurfaceMeshPass();
     void addObject(Object *obj);
     void removeObject(Object *obj);
-    void addSurfaceMesh(geometry::SurfaceMesh *mesh);
-    void removeSurfaceMesh(geometry::SurfaceMesh *mesh);
-
-    std::unordered_map<render::MaterialId, MaterialRenderGroup> &opaqueGroups() { return batcher.opaqueGroups(); }
-    std::unordered_map<render::MaterialId, MaterialRenderGroup> &transparentGroups() {
-        return batcher.transparentGroups();
+    /// \brief add surface mesh component to material group
+    template <typename MeshTy> void addSurfaceMeshComponent(SurfaceMeshComponent<MeshTy> *comp) {
+        for (auto &mat : comp->materials()) {
+            const auto *mat_ptr = mat.second.read();
+            auto id = mat.second.id().value();
+            if (mat_ptr->isTransparent()) {
+                /// TODO: get transparency
+                transparent_groups_[id].setMaterial(const_cast<Material *>(mat_ptr), 1.0);
+                transparent_groups_[id].addGroup(comp, mat.first);
+            } else {
+                opaque_groups_[id].setMaterial(const_cast<Material *>(mat_ptr));
+                opaque_groups_[id].addGroup(comp, mat.first);
+            }
+        }
     }
-    const std::unordered_set<geometry::SurfaceMesh *> &getMeshes() const { return meshes; }
+    template <typename MeshTy> void removeSurfaceMeshComponent(SurfaceMeshComponent<MeshTy> *comp) {
+        for (auto &mat : comp->materials()) {
+            const auto *mat_ptr = mat.second.read();
+            auto id = mat.second.id().value();
+            if (mat_ptr->isTransparent()) {
+                transparent_groups_[id].removeGroup(comp, mat.first);
+            } else {
+                opaque_groups_[id].removeGroup(comp, mat.first);
+            }
+        }
+    }
+
+    std::unordered_map<render::MaterialId, MaterialRenderGroup> &opaqueGroups() { return opaque_groups_; }
+    std::unordered_map<render::MaterialId, MaterialRenderGroup> &transparentGroups() { return transparent_groups_; }
 
 private:
-    std::unordered_set<geometry::SurfaceMesh *> meshes;
-    SurfaceMeshMaterialBatcher batcher;
+    std::unordered_map<render::MaterialId, MaterialRenderGroup> opaque_groups_;
+    std::unordered_map<render::MaterialId, MaterialRenderGroup> transparent_groups_;
 };
 
 } // namespace render

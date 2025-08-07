@@ -985,7 +985,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f
         if (node.mesh_index != -1) {
             // std::shared_ptr<geometry::PolygonMesh> obj = std::make_shared<geometry::PolygonMesh>();
             std::shared_ptr<Object> obj = std::make_shared<Object>();
-            geometry::PolygonMesh *mesh = obj->addGeometry<geometry::PolygonMesh>();
+            geometry::PolygonMesh *mesh; // = obj->addGeometry<geometry::PolygonMesh>();
             int mesh_idx = node.mesh_index;
             int skin_idx = node.skin;
             fillSkinData(skin_idx);
@@ -1019,7 +1019,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f
                     if (materialIndexToId.count(material_idx)) {
                         // material already exist
                         render::MaterialId id = materialIndexToId[material_idx];
-                        mesh->applyMaterial(assets_manager.getMaterialById(id), mesh_group_name);
+                        // mesh->applyMaterial(assets_manager.getMaterialById(id), mesh_group_name);
                     } else {
                         int norm_tex_id = gltfMaterial[material_idx].normalTexture.index;
                         int base_color_id = gltfMaterial[material_idx].pbrMetallicRoughness.baseColorTexture.index;
@@ -1116,7 +1116,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f
                             }
                         }
                         materialIndexToId[material_idx] = assets_manager.registerMaterial(pbr_material);
-                        mesh->applyMaterial(pbr_material, mesh_group_name);
+                        // mesh->applyMaterial(pbr_material, mesh_group_name);
                     }
                 }
             }

@@ -1,7 +1,7 @@
 #ifndef ARROW_H
 #define ARROW_H
 
-#include "mesh/polygon_mesh.h"
+#include "volume_mesh/polygon_mesh.h"
 
 namespace vernon {
 namespace geometry {

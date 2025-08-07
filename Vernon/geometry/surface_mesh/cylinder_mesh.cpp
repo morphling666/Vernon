@@ -3,50 +3,46 @@
 namespace vernon {
 namespace geometry {
 
-CylinderMesh::CylinderMesh(float length, float radius) : SurfaceMesh(), _cylinder(length, radius), longitude_level(8) {
-    buildMesh();
-}
+CylinderMeshCreator::CylinderMeshCreator(float length, float radius) : cylinder_(length, radius), longitude_level_(8) {}
 
-void CylinderMesh::buildMesh() {
-    auto length = _cylinder.length();
-    auto radius = _cylinder.radius();
-    auto origin = _cylinder.center();
+void CylinderMeshCreator::buildMeshDesc(SurfaceMeshDescriptor *desc) {
+    auto length = cylinder_.length();
+    auto radius = cylinder_.radius();
+    auto origin = cylinder_.center();
     // top circle
     int v_index = 0;
     int f_index = 0;
     float y_top = origin.y() + length / 2.0;
-    for (int i = 0; i < longitude_level; ++i) {
-        float x = radius * std::cos(i * 2 * M_PI / longitude_level);
-        float z = -radius * std::sin(i * 2 * M_PI / longitude_level);
-        addVertex(v_index++, Eigen::Vector3f(origin.x() + x, y_top, origin.z() + z));
+    for (int i = 0; i < longitude_level_; ++i) {
+        float x = radius * std::cos(i * 2 * M_PI / longitude_level_);
+        float z = -radius * std::sin(i * 2 * M_PI / longitude_level_);
+        desc->addVertex(v_index++, Eigen::Vector3f(origin.x() + x, y_top, origin.z() + z));
     }
 
     // bottom circle
     float y_bottom = origin.y() - length / 2.0;
-    for (int i = 0; i < longitude_level; ++i) {
-        float x = radius * std::cos(i * 2 * M_PI / longitude_level);
-        float z = -radius * std::sin(i * 2 * M_PI / longitude_level);
-        addVertex(v_index++, Eigen::Vector3f(origin.x() + x, y_bottom, origin.z() + z));
+    for (int i = 0; i < longitude_level_; ++i) {
+        float x = radius * std::cos(i * 2 * M_PI / longitude_level_);
+        float z = -radius * std::sin(i * 2 * M_PI / longitude_level_);
+        desc->addVertex(v_index++, Eigen::Vector3f(origin.x() + x, y_bottom, origin.z() + z));
     }
-    addVertex(v_index++, Eigen::Vector3f(origin.x(), y_top, origin.z()));
-    addVertex(v_index++, Eigen::Vector3f(origin.x(), y_bottom, origin.z()));
-    for (int i = 0; i < longitude_level; ++i) {
-        std::vector<VertexId> ids{2 * longitude_level, i, (i + 1) % longitude_level};
-        addFace(ids);
+    desc->addVertex(v_index++, Eigen::Vector3f(origin.x(), y_top, origin.z()));
+    desc->addVertex(v_index++, Eigen::Vector3f(origin.x(), y_bottom, origin.z()));
+    for (int i = 0; i < longitude_level_; ++i) {
+        std::vector<VertexId> ids{2 * longitude_level_, i, (i + 1) % longitude_level_};
+        desc->addFace(ids);
     }
-    for (int i = 0; i < longitude_level; ++i) {
-        std::vector<VertexId> ids{2 * longitude_level + 1, longitude_level + (i + 1) % longitude_level,
-                                  longitude_level + i};
-        addFace(ids);
+    for (int i = 0; i < longitude_level_; ++i) {
+        std::vector<VertexId> ids{2 * longitude_level_ + 1, longitude_level_ + (i + 1) % longitude_level_,
+                                  longitude_level_ + i};
+        desc->addFace(ids);
     }
     // middle quad
-    for (int i = 0; i < longitude_level; ++i) {
-        std::vector<VertexId> ids{(i + 1) % longitude_level, i, longitude_level + i,
-                                  longitude_level + (i + 1) % longitude_level};
-        addFace(ids);
+    for (int i = 0; i < longitude_level_; ++i) {
+        std::vector<VertexId> ids{(i + 1) % longitude_level_, i, longitude_level_ + i,
+                                  longitude_level_ + (i + 1) % longitude_level_};
+        desc->addFace(ids);
     }
-
-    inferNormalFromPosition();
 }
 
 } // namespace geometry

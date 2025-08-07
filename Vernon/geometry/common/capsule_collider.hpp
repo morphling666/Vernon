@@ -28,8 +28,8 @@ public:
             }
         }
         // setup frame which is align to box center and orient
-        ShapeTrait<T, DIM>::setRelativeFrame(std::move(center), std::move(orient));
-        ShapeTrait<T, DIM>::rest_frame_ = ShapeTrait<T, DIM>::frame_;
+        // ShapeTrait<T, DIM>::setRelativeFrame(std::move(center), std::move(orient));
+        // ShapeTrait<T, DIM>::rest_frame_ = ShapeTrait<T, DIM>::frame_;
 
         buildBounds();
     }
@@ -49,15 +49,10 @@ public:
             }
         }
         // setup frame which is align to box center and orient
-        ShapeTrait<T, DIM>::setRelativeFrame(std::move(center), std::move(orient));
-        ShapeTrait<T, DIM>::rest_frame_ = ShapeTrait<T, DIM>::frame_;
+        // ShapeTrait<T, DIM>::setRelativeFrame(std::move(center), std::move(orient));
+        // ShapeTrait<T, DIM>::rest_frame_ = ShapeTrait<T, DIM>::frame_;
 
         buildBounds();
-    }
-    CapsuleCollider getTransformedCollider() const {
-        CapsuleCollider capsule = *this;
-        capsule.setRestFrame(capsule.frame(), true);
-        return capsule;
     }
     CollisionResult<T, DIM> collisionDetection(const CapsuleCollider &collider) const {
         CollisionResult<T, DIM> result;
@@ -230,62 +225,6 @@ public:
         // add sphere bound
         Eigen::Vector<T, DIM> center = Capsule<T, DIM>::center();
         ShapeTrait<T, DIM>::bounds_.template emplace<SphereBound<T, DIM>>(Capsule<T, DIM>::radius_, std::move(center));
-    }
-
-protected:
-    void chasingFrame(const utils::Frame<T, DIM> &from_frame, const utils::Frame<T, DIM> &to_frame) override {
-        Eigen::Matrix<T, DIM + 1, DIM + 1> model =
-            to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
-        Eigen::Vector<T, DIM + 1> start_homo(Eigen::Vector<T, DIM + 1>::Ones());
-        start_homo.template segment<DIM>(0) = Capsule<T, DIM>::startPoint();
-        Eigen::Vector<T, DIM> new_start = (model * start_homo).template head<DIM>();
-
-        Eigen::Vector<T, DIM + 1> end_homo(Eigen::Vector<T, DIM + 1>::Ones());
-        end_homo.template segment<DIM>(0) = Capsule<T, DIM>::endPoint();
-        Eigen::Vector<T, DIM> new_end = (model * end_homo).template head<DIM>();
-
-        Eigen::Vector<T, DIM + 1> radius_vec(Eigen::Vector<T, DIM + 1>::Zero());
-        radius_vec(0) = Capsule<T, DIM>::radius_;
-        Eigen::Vector<T, DIM> new_radius_vec = (model * radius_vec).template head<DIM>();
-
-        // update new param
-        Capsule<T, DIM>::middle_line_.vertex(0) = new_start;
-        Capsule<T, DIM>::middle_line_.vertex(1) = new_end;
-        Capsule<T, DIM>::radius_ = new_radius_vec.norm();
-
-        buildBounds();
-    }
-    // transform function
-    void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const utils::Frame<T, DIM> &ref_frame) override {
-        Eigen::Vector<T, DIM> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
-        Capsule<T, DIM>::startPoint() += world_offset;
-        Capsule<T, DIM>::endPoint() += world_offset;
-        buildBounds();
-    }
-    void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor,
-                             const utils::Frame<T, DIM> &ref_frame) override {
-        // scale should be same, if not, it will never be capsule
-        T factor = scale_factor.norm();
-        Eigen::Vector<T, DIM> local_start =
-            factor * ref_frame.mapFromWorldToLocalPosition(Capsule<T, DIM>::startPoint());
-        Eigen::Vector<T, DIM> local_end = factor * ref_frame.mapFromWorldToLocalPosition(Capsule<T, DIM>::endPoint());
-        Capsule<T, DIM>::startPoint() = ref_frame.mapFromLocalToWorldPosition(local_start);
-        Capsule<T, DIM>::endPoint() = ref_frame.mapFromLocalToWorldPosition(local_end);
-        Capsule<T, DIM>::radius_ *= factor;
-        buildBounds();
-    }
-    void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation,
-                              const utils::Frame<T, DIM> &ref_frame) override {
-        Eigen::Vector<T, DIM> local_start =
-            rotation * ref_frame.mapFromWorldToLocalPosition(Capsule<T, DIM>::startPoint());
-        Eigen::Vector<T, DIM> local_end = rotation * ref_frame.mapFromWorldToLocalPosition(Capsule<T, DIM>::endPoint());
-        Capsule<T, DIM>::startPoint() = ref_frame.mapFromLocalToWorldPosition(local_start);
-        Capsule<T, DIM>::endPoint() = ref_frame.mapFromLocalToWorldPosition(local_end);
-        buildBounds();
-    }
-    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,
-                                            const utils::Frame<T, DIM> &ref_frame) override {
-        // no implement because maybe lead to no more capsule
     }
 };
 

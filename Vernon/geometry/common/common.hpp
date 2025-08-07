@@ -10,7 +10,7 @@ namespace geometry {
 /// \brief simplex, simplex-0 is point, simplex-1 is linesegemnt, simplex-2 is triangle,...
 template <typename T, int DEGREE, int DIM> class Simplex {
 public:
-    Simplex() : degree_(DEGREE), dim_(DIM) { data_.setZero(); }
+    Simplex() = default;
     void resize(int degree, int dim) {
         degree_ = degree;
         data_.resize(dim, degree + 1);
@@ -19,9 +19,9 @@ public:
     const auto vertex(int i) const { return data_.col(i); }
 
 protected:
-    int degree_;
-    int dim_;
-    Eigen::Matrix<T, DIM, DEGREE + 1> data_;
+    int degree_{DEGREE};
+    int dim_{DIM};
+    Eigen::Matrix<T, DIM, DEGREE + 1> data_{Eigen::Matrix<T, DIM, DEGREE + 1>::Zero()};
 };
 
 template <typename T> using SimplexX = Simplex<T, Eigen::Dynamic, Eigen::Dynamic>;
@@ -225,15 +225,32 @@ public:
             normal_ = svd.matrixV().rightCols(DIM - 2);
         }
 
-        Simplex<T, 2, DIM>::_data.col(0) = std::move(a);
-        Simplex<T, 2, DIM>::_data.col(1) = std::move(b);
-        Simplex<T, 2, DIM>::_data.col(2) = std::move(c);
+        Simplex<T, 2, DIM>::data_.col(0) = std::move(a);
+        Simplex<T, 2, DIM>::data_.col(1) = std::move(b);
+        Simplex<T, 2, DIM>::data_.col(2) = std::move(c);
     }
     const Eigen::Matrix<T, DIM, DIM - 2> &normal() const { return normal_; }
+    T area() const {
+        Eigen::Vector<T, DIM> u = Simplex<T, 2, DIM>::data_.col(1) - Simplex<T, 2, DIM>::data_.col(0);
+        Eigen::Vector<T, DIM> v = Simplex<T, 2, DIM>::data_.col(2) - Simplex<T, 2, DIM>::data_.col(0);
+        Eigen::Matrix<T, 2, 2> G;
+        G(0, 0) = u.dot(u);
+        G(0, 1) = u.dot(v);
+        G(1, 0) = v.dot(u);
+        G(1, 1) = v.dot(v);
+        return 0.5 * std::sqrt(G.determinant());
+    }
 
 private:
     Eigen::Matrix<T, DIM, DIM - 2> normal_;
 };
+
+template <typename T> using Triangle2 = Triangle<T, 2>;
+template <typename T> using Triangle3 = Triangle<T, 3>;
+using Triangle2f = Triangle2<float>;
+using Triangle2d = Triangle2<double>;
+using Triangle3f = Triangle3<float>;
+using Triangle3d = Triangle3<double>;
 
 template <typename T, int DIM> class Tetrahedron : public Simplex<T, 3, DIM> {
 public:

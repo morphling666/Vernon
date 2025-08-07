@@ -1,5 +1,5 @@
 #include "quadric_error_metric.h"
-#include "geometry/mesh/polygon_mesh.h"
+#include "geometry/volume_mesh/polygon_mesh.h"
 // #include "geometry/surface_mesh/surface_mesh.h"
 
 namespace vernon {

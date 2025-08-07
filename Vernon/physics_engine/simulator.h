@@ -11,7 +11,7 @@ namespace physics {
 struct ContactParam {
     Object *obj_a{nullptr};
     Object *obj_b{nullptr};
-    geometry::ColliderPair3f collider_pair;
+    ColliderPair3f collider_pair;
     Eigen::Vector3d normal;
     Eigen::Vector3d tangent;
     Eigen::Vector3d bitangent;
@@ -55,11 +55,11 @@ struct ConstraintSystem {
     int dof{0};
     int config_length{0};
     // rigid/multibody/particles
-    std::unordered_map<geometry::Primitive *, PhysicsObject> objects;
+    std::unordered_map<Primitive3f *, PhysicsObject> objects;
     // state range of generalized velocity
-    std::unordered_map<geometry::Primitive *, StateRange> state_ranges;
+    std::unordered_map<Primitive3f *, StateRange> state_ranges;
     // state range of q
-    std::unordered_map<geometry::Primitive *, StateRange> config_state_ranges;
+    std::unordered_map<Primitive3f *, StateRange> config_state_ranges;
 
     std::unordered_map<Object *, Eigen::MatrixXd> Jacobi;
 
@@ -83,16 +83,16 @@ struct ConstraintSystem {
 /// \brief objects with constraints between each other should put into a Simulation Cluster
 class SimulationCluster {
 public:
-    void addObject(geometry::Primitive *prim, const PhysicsObject &object);
+    void addObject(Primitive3f *prim, const PhysicsObject &object);
     void addCollision(const ObjectCollision &collision);
-    bool exist(geometry::Primitive *prim) const;
+    bool exist(Primitive3f *prim) const;
     void step(double delta_t);
 
 private:
     // rigid/multibody/particles
     ConstraintSystem system;
     // materials which can not be sim together (cloth, elastic, fluid)
-    std::unordered_map<geometry::Primitive *, PhysicsObject> objects;
+    std::unordered_map<Primitive3f *, PhysicsObject> objects;
 };
 
 class PhysicsSimulator : public utils::EventBundle {
@@ -101,16 +101,17 @@ public:
     void bindScene(Scene *scene);
     void unbindScene(Scene *scene);
     void addObject(Object *obj);
-    void addObjectGroup(ObjectGroup *obj_group);
+    void removeObject(Object *obj);
 
     void update(const std::vector<ObjectCollision> &collisions);
     std::vector<ObjectCollision> collisionDetection();
 
 private:
+    Object *findMasterObject(Object *sub_obj);
     void clustersGenerate(const std::vector<ObjectCollision> &collisions);
 
     std::vector<SimulationCluster> clusters_;
-    std::unordered_map<geometry::Primitive *, PhysicsObject> phyx_object_map_;
+    std::unordered_map<Primitive3f *, PhysicsObject> phyx_object_map_;
     CollisionSystem collision_system_;
 
     Duration time_step_;

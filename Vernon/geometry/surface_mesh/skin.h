@@ -1,5 +1,5 @@
-#ifndef SKIN_H
-#define SKIN_H
+#ifndef VERNON_SKIN_H
+#define VERNON_SKIN_H
 
 #include <Eigen/Eigen>
 

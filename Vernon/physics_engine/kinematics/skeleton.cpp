@@ -224,17 +224,18 @@ void Skeleton::finalize() {
                                             link->worldAxis(utils::AXIS_Y), link->worldAxis(utils::AXIS_Z));
         link->geometries().visit([](auto &&geo) {
             geo->setRestFrame(geo->frame(), true);
-            VLogging.getLogger("link").VWarning("geometry name={} origin={},axis_x={},axis_y={},axis_z={}", geo->name(),
-                                                geo->worldOrigin(), geo->worldAxis(utils::AXIS_X),
-                                                geo->worldAxis(utils::AXIS_Y), geo->worldAxis(utils::AXIS_Z));
-            VLogging.getLogger("link").VWarning("world rotation={}, center={}", geo->frame().getWorldRotation(),
-                                                geo->center());
+            VLogging.getLogger("link").VWarning(
+                "geometry name={} origin={},axis_x={},axis_y={},axis_z={}", geo->getMesh()->name(), geo->worldOrigin(),
+                geo->worldAxis(utils::AXIS_X), geo->worldAxis(utils::AXIS_Y), geo->worldAxis(utils::AXIS_Z));
+            // VLogging.getLogger("link").VWarning("world rotation={}, center={}", geo->frame().getWorldRotation(),
+            //                                     geo->center());
         });
         link->colliders().visit([](auto &&cld) {
             cld->setRestFrame(cld->frame(), true);
-            VLogging.getLogger("link").VWarning("collider name={} origin={},axis_x={},axis_y={},axis_z={}", cld->name(),
-                                                cld->worldOrigin(), cld->worldAxis(utils::AXIS_X),
-                                                cld->worldAxis(utils::AXIS_Y), cld->worldAxis(utils::AXIS_Z));
+            VLogging.getLogger("link").VWarning("collider name={} origin={},axis_x={},axis_y={},axis_z={}",
+                                                cld->getCollider()->name(), cld->worldOrigin(),
+                                                cld->worldAxis(utils::AXIS_X), cld->worldAxis(utils::AXIS_Y),
+                                                cld->worldAxis(utils::AXIS_Z));
         });
     }
     for (auto it = joints_.begin(); it != joints_.end(); ++it) {
