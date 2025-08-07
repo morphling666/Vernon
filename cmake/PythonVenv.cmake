@@ -35,6 +35,10 @@ if (WIN32)
         COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install -r "${CMAKE_SOURCE_DIR}/requirements.txt"
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     )
+    execute_process(
+        COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install -e "${CMAKE_SOURCE_DIR}/frontend/python"
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    )
 else()
     execute_process(
         COMMAND "${VENV_DIR}/bin/python" -c "import site; print(site.getsitepackages()[0])"
@@ -44,6 +48,10 @@ else()
     execute_process(
         COMMAND "${VENV_DIR}/bin/python" -m pip install --upgrade pip
         COMMAND "${VENV_DIR}/bin/python" -m pip install -r "${CMAKE_SOURCE_DIR}/requirements.txt"
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    )
+    execute_process(
+        COMMAND "${VENV_DIR}/bin/python" -m pip install -e "${CMAKE_SOURCE_DIR}/frontend/python"
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     )
 endif()

@@ -24,6 +24,7 @@ release
 *xcode*
 *.plist
 *.lock
+*.egg-info
 .vs
 applications/robot_simulator/imgui.ini
 scripts/source_file.yaml

@@ -1,7 +1,7 @@
 import sys
 import os
 
-from lib_loader import libvcore
+from engine.lib_loader import libvcore
 
 
 class System:
@@ -31,6 +31,11 @@ class SystemGraph:
 
     def removeSystem(self, id):
         self.impl.removeSystem(id)
+
+    def reloadSystem(self, id, system):
+        self._systems[id] = system
+        self.impl.setUpdateCallback(id, system.update)
+        self.impl.setFixedUpdateCallback(id, system.fixed_update)
 
     def run(self):
         self.impl.run()

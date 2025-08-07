@@ -14,7 +14,7 @@ namespace vernon {
 
 Window::Window() : Window("") {}
 
-Window::Window(const std::string &name) : Widget(name), _flags(0), hide_tabbar(false) {}
+Window::Window(std::string name) : Widget(std::move(name)), _flags(0), hide_tabbar(false) {}
 
 void Window::popStyleSheet() {}
 
@@ -26,43 +26,43 @@ void Window::pushStyleSheet() {
         return;
     }
     UIElement::pushStyleSheet();
-    if (style_sheet.position.has_value())
-        ImGui::SetNextWindowPos(ImVec2(global_pos.x(), global_pos.y()));
-    if (style_sheet.size.has_value())
-        ImGui::SetNextWindowSize(ImVec2(_size.x(), _size.y()));
+    if (style_sheet_.position.has_value())
+        ImGui::SetNextWindowPos(ImVec2(global_pos_.x(), global_pos_.y()));
+    if (style_sheet_.size.has_value())
+        ImGui::SetNextWindowSize(ImVec2(size_.x(), size_.y()));
 }
 
 void Window::begin() {
-    ImGui::Begin(_name.c_str(), NULL, _flags);
+    ImGui::Begin(name_.c_str(), NULL, _flags);
     dock_config.is_docking = ImGui::IsWindowDocked();
     update();
 }
 
 void Window::updateElementPos() {
-    global_pos.x() = ImGui::GetWindowPos().x;
-    global_pos.y() = ImGui::GetWindowPos().y;
+    global_pos_.x() = ImGui::GetWindowPos().x;
+    global_pos_.y() = ImGui::GetWindowPos().y;
     // utils::println("global pos={}", global_pos);
-    if (top_application) {
-        if (UIElement *pelem = top_application->parent(_handle)) {
-            local_pos = global_pos - pelem->globalPosition();
+    if (gui_) {
+        if (UIElement *pelem = gui_->parent(handle_)) {
+            local_pos_ = global_pos_ - pelem->globalPosition();
             return;
         }
     }
-    local_pos = global_pos;
+    local_pos_ = global_pos_;
 }
 
 void Window::updateElementSize() {
-    Eigen::Vector2f old_size = _size;
-    _size.x() = ImGui::GetWindowWidth();
-    _size.y() = ImGui::GetWindowHeight();
-    if ((old_size - _size).norm() > 1e-2) {
-        emit<ResizeEvent>(ResizeEvent{old_size, _size});
+    Eigen::Vector2f old_size = size_;
+    size_.x() = ImGui::GetWindowWidth();
+    size_.y() = ImGui::GetWindowHeight();
+    if ((old_size - size_).norm() > 1e-2) {
+        emit<ResizeEvent>(ResizeEvent{old_size, size_});
     }
 }
 
 void Window::end() { ImGui::End(); }
 
-MainWindow::MainWindow(const std::string &name, int width, int height) : Window(name) {
+MainWindow::MainWindow(std::string name, int width, int height) : Window(std::move(name)) {
     if (!glfwInit())
         return;
     // before create window, we cannot safely get version, at least 3.3 as window hint
@@ -75,10 +75,10 @@ MainWindow::MainWindow(const std::string &name, int width, int height) : Window(
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE); // Required on Mac
 #endif
     // Create window with graphics context
-    _window = glfwCreateWindow(width, height, name.c_str(), nullptr, nullptr);
-    if (_window == nullptr)
+    window_ = glfwCreateWindow(width, height, name_.c_str(), nullptr, nullptr);
+    if (window_ == nullptr)
         return;
-    glfwMakeContextCurrent(_window);
+    glfwMakeContextCurrent(window_);
     glfwSwapInterval(0); // Enable vsync
 #if defined(WIN32)
     GLenum err = glewInit();
@@ -90,16 +90,16 @@ MainWindow::MainWindow(const std::string &name, int width, int height) : Window(
 #endif
     // get the actual opengl version
     info = OpenGLBackend::getOpenGLVersionInfo().value();
-    glsl_version = utils::format("#version {}", info.glsl_version);
-    _context = std::make_shared<OpenGLContext>();
-    OpenGLContext::makeContextCurrent(_context.get());
+    glsl_version_ = utils::format("#version {}", info.glsl_version);
+    context_ = std::make_shared<OpenGLContext>();
+    OpenGLContext::makeContextCurrent(context_.get());
     initCallback();
     begin();
 }
 
 void MainWindow::initCallback() {
-    glfwSetWindowUserPointer(_window, this);
-    glfwSetMouseButtonCallback(_window, [](GLFWwindow *window, int button, int action, int mods) {
+    glfwSetWindowUserPointer(window_, this);
+    glfwSetMouseButtonCallback(window_, [](GLFWwindow *window, int button, int action, int mods) {
         MainWindow *gl_win = (MainWindow *)glfwGetWindowUserPointer(window);
         ImGuiIO &io = ImGui::GetIO();
         // io.AddMouseButtonEvent(button, action == GLFW_PRESS);
@@ -111,7 +111,7 @@ void MainWindow::initCallback() {
                                               Eigen::Vector2f(x, y)));
         }
     });
-    glfwSetKeyCallback(_window, [](GLFWwindow *window, int key, int scancode, int action, int mods) {
+    glfwSetKeyCallback(window_, [](GLFWwindow *window, int key, int scancode, int action, int mods) {
         MainWindow *gl_win = (MainWindow *)glfwGetWindowUserPointer(window);
         ImGuiIO &io = ImGui::GetIO();
         // io.AddKeyEvent(ImGuiKey_A, action == GLFW_PRESS);
@@ -119,7 +119,7 @@ void MainWindow::initCallback() {
         if (gl_win->key_callback && !io.WantCaptureKeyboard)
             gl_win->key_callback(KeyboardEvent(glfw_modifier_map[mods], glfw_key_map[key], glfw_action_map[action]));
     });
-    glfwSetCursorPosCallback(_window, [](GLFWwindow *window, double xpos, double ypos) {
+    glfwSetCursorPosCallback(window_, [](GLFWwindow *window, double xpos, double ypos) {
         MainWindow *gl_win = (MainWindow *)glfwGetWindowUserPointer(window);
         ImGuiIO &io = ImGui::GetIO();
         bool imgui_want_control = io.WantCaptureKeyboard || io.WantCaptureMouse;
@@ -156,35 +156,35 @@ void MainWindow::initCallback() {
             }
         }
     });
-    glfwSetScrollCallback(_window, [](GLFWwindow *window, double xoffset, double yoffset) {
+    glfwSetScrollCallback(window_, [](GLFWwindow *window, double xoffset, double yoffset) {
         MainWindow *gl_win = (MainWindow *)glfwGetWindowUserPointer(window);
         if (gl_win->scroll_callback)
             gl_win->scroll_callback(WheelEvent(Eigen::Vector2f(xoffset, yoffset)));
     });
 }
 
-bool MainWindow::shouldClose() { return glfwWindowShouldClose(_window); }
+bool MainWindow::shouldClose() const { return glfwWindowShouldClose(window_); }
 
 void MainWindow::updateElementPos() {
     int xpos, ypos;
-    glfwGetWindowPos(_window, &xpos, &ypos);
-    global_pos.x() = xpos;
-    global_pos.y() = ypos;
-    if (top_application) {
-        if (UIElement *pelem = top_application->parent(_handle)) {
-            local_pos = global_pos - pelem->globalPosition();
+    glfwGetWindowPos(window_, &xpos, &ypos);
+    global_pos_.x() = xpos;
+    global_pos_.y() = ypos;
+    if (gui_) {
+        if (UIElement *pelem = gui_->parent(handle_)) {
+            local_pos_ = global_pos_ - pelem->globalPosition();
             return;
         }
     }
-    local_pos = global_pos;
+    local_pos_ = global_pos_;
     // utils::println("global pos={}", global_pos);
 }
 
 void MainWindow::updateElementSize() {
     int width, height;
-    glfwGetWindowSize(_window, &width, &height);
-    _size.x() = width;
-    _size.y() = height;
+    glfwGetWindowSize(window_, &width, &height);
+    size_.x() = width;
+    size_.y() = height;
 }
 
 void MainWindow::begin() {
@@ -193,7 +193,7 @@ void MainWindow::begin() {
 }
 
 void MainWindow::destroy() {
-    glfwDestroyWindow(_window);
+    glfwDestroyWindow(window_);
     glfwTerminate();
 }
 
@@ -207,14 +207,14 @@ void DockSpace::begin() {
 }
 
 void DockSpace::updateElementPos() {
-    UIElement *parent = top_application->parent(_handle);
-    global_pos = parent->globalPosition();
-    local_pos = parent->localPosition();
+    UIElement *parent = gui_->parent(handle_);
+    global_pos_ = parent->globalPosition();
+    local_pos_ = parent->localPosition();
 }
 
 void DockSpace::updateElementSize() {
-    UIElement *parent = top_application->parent(_handle);
-    _size = parent->size();
+    UIElement *parent = gui_->parent(handle_);
+    size_ = parent->size();
 }
 
 ImGuiDockNode *DockSpace::getCentralNode() { return ImGui::DockBuilderGetCentralNode(dock_id); }

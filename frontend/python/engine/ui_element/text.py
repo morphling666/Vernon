@@ -1,0 +1,14 @@
+from engine.ui_element.ui_element import UIElement
+from engine.application import GUI
+
+
+@GUI.register
+class Text(UIElement):
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+    @staticmethod
+    def build_element(gui, elem, **kwargs):
+        elem._handle = gui.impl.buildText("text")
+        return elem

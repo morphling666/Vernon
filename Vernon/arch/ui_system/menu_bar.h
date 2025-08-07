@@ -7,49 +7,50 @@ namespace vernon {
 
 class MenuItem : public UIElement {
 public:
-    MenuItem(const std::string &name, const std::string &short_cut = "", bool selected = false, bool enable = true);
+    MenuItem(std::string name, std::string short_cut = "", bool selected = false, bool enable = true);
     void begin() override;
 
 protected:
-    std::string _name;
-    std::string short_cut;
-    bool _selected;
-    bool _enable;
+    std::string name_;
+    std::string short_cut_;
+    bool selected_{false};
+    bool enable_{true};
 };
 
 class PopupMenu : public UIElement {
 public:
     PopupMenu();
-    template <typename... Args> std::shared_ptr<MenuItem> addItem(Args &&...args) {
-        items.emplace_back(std::make_shared<MenuItem>(std::forward<Args>(args)...));
-        return items.back();
+    template <typename... Args> MenuItem *addItem(Args &&...args) {
+        auto &item = items_.emplace_back(std::make_unique<MenuItem>(std::forward<Args>(args)...));
+        return item.get();
     }
     void begin() override;
 
 protected:
-    std::vector<std::shared_ptr<MenuItem>> items;
+    std::vector<std::unique_ptr<MenuItem>> items_;
 };
 
 class Menu : public PopupMenu {
 public:
-    Menu(const std::string &name);
+    Menu(std::string name);
     void begin() override;
 
 protected:
-    std::string _name;
+    std::string name_;
 };
 
 class MenuBar : public UIElement {
 public:
     MenuBar();
-    template <typename... Args> std::shared_ptr<Menu> addMenu(Args &&...args) {
-        menus.emplace_back(std::make_shared<Menu>(std::forward<Args>(args)...));
-        return menus.back();
+    template <typename... Args> Menu *addMenu(Args &&...args) {
+        auto &menu = menus_.emplace_back(std::make_unique<Menu>(std::forward<Args>(args)...));
+        return menu.get();
     }
     void begin() override;
 
 protected:
-    std::vector<std::shared_ptr<Menu>> menus;
+    // menus are managed by menu bar
+    std::vector<std::unique_ptr<Menu>> menus_;
 };
 
 } // namespace vernon
