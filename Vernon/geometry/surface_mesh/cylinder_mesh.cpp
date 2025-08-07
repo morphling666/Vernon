@@ -1,4 +1,5 @@
 #include "cylinder_mesh.h"
+#include "macro.h"
 
 namespace vernon {
 namespace geometry {
