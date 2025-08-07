@@ -21,7 +21,7 @@ PYBIND11_MODULE(libvcore, m) {
         .def("postUpdate", &PyGUI::postUpdate);
     py::class_<PySystemGraph>(m, "PySystemGraph")
         .def(py::init<>())
-        .def("addSystem", &PySystemGraph::addSystem, py::arg("deps"))
+        .def("addSystem", &PySystemGraph::addSystem)
         .def("setUpdateCallback", &PySystemGraph::setUpdateCallback, py::arg("system"), py::arg("callback"))
         .def("setFixedUpdateCallback", &PySystemGraph::setFixedUpdateCallback, py::arg("system"), py::arg("callback"))
         .def("removeSystem", &PySystemGraph::removeSystem, py::arg("system"))

@@ -13,7 +13,7 @@ class PySystem;
 class PySystemGraph {
 public:
     PySystemGraph() = default;
-    PySystemHandle addSystem(const py::list &deps);
+    PySystemHandle addSystem(const py::list &deps, float tick);
     void setUpdateCallback(PySystemHandle system, py::function callback);
     void setFixedUpdateCallback(PySystemHandle system, py::function callback);
     void removeSystem(PySystemHandle system);
