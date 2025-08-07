@@ -7,15 +7,15 @@
 namespace vernon {
 namespace geometry {
 
-class CylinderMesh : public SurfaceMesh {
+class CylinderMeshCreator : public SurfaceMeshCreator {
 public:
-    CylinderMesh(float length = 1.0f, float radius = 0.2f);
+    CylinderMeshCreator(float length = 1.0f, float radius = 0.2f);
 
 private:
-    void buildMesh();
-    Cylinderf _cylinder;
+    void buildMeshDesc(SurfaceMeshDescriptor *desc) override;
+    Cylinderf cylinder_;
     // int latitude_level;
-    int longitude_level;
+    int longitude_level_;
 };
 
 } // namespace geometry

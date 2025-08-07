@@ -1,8 +1,8 @@
-#ifndef ANIMATION_H
-#define ANIMATION_H
+#ifndef VERNON_ANIMATION_H
+#define VERNON_ANIMATION_H
 
 #include "arch/ecs/system.h"
-#include "geometry/mesh/skin.h"
+#include "geometry/surface_mesh/skin.h"
 #include <memory>
 #include <unordered_map>
 

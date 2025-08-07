@@ -1,7 +1,7 @@
 #ifndef EROSION_H
 #define EROSION_H
 
-#include "geometry/mesh/polygon_mesh.h"
+#include "geometry/volume_mesh/polygon_mesh.h"
 
 namespace vernon {
 

@@ -15,7 +15,7 @@ struct ReferenceFrame {
 };
 
 /// \brief robot
-class Robot : public ObjectGroup {
+class Robot : public Object {
 public:
     Robot(std::string name = "");
 

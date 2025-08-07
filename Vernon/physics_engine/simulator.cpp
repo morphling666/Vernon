@@ -640,7 +640,7 @@ void ConstraintSystem::step(double delta_t) {
     }
 }
 
-void SimulationCluster::addObject(geometry::Primitive *prim, const PhysicsObject &object) {
+void SimulationCluster::addObject(Primitive3f *prim, const PhysicsObject &object) {
     // make sure no duplicate
     if (exist(prim))
         return;
@@ -691,9 +691,7 @@ void SimulationCluster::addCollision(const ObjectCollision &collision) {
     system.collision_pairs.emplace_back(collision);
 }
 
-bool SimulationCluster::exist(geometry::Primitive *prim) const {
-    return system.objects.count(prim) || objects.count(prim);
-}
+bool SimulationCluster::exist(Primitive3f *prim) const { return system.objects.count(prim) || objects.count(prim); }
 
 void SimulationCluster::step(double delta_t) {
     // update current state
@@ -707,69 +705,80 @@ void SimulationCluster::step(double delta_t) {
 }
 
 void PhysicsSimulator::bindScene(Scene *scene) {
-    for (auto &group : scene->getObjectGroups()) {
-        addObjectGroup(group.get());
-    }
     for (auto &object : scene->getObjects()) {
         addObject(object.get());
     }
     /// TODO: monitor scene add/remove object
 }
 
-void PhysicsSimulator::addObject(Object *obj) {
-    // have physics material and not in any obj_group
-    if (obj->physicsMaterial()) {
-        if (collision_system_.addObject(obj)) {
-            std::unordered_set<Object *> sub_objs;
-            sub_objs.insert(obj);
-            phyx_object_map_[obj] = PhysicsObject{obj->physicsMaterial(), std::move(sub_objs), obj->freeze()};
+void getSubObjects(std::unordered_set<Object *> &sub_objs, Object *parent_obj) {
+    if (!parent_obj->objects().size()) {
+        // only insert child node
+        if (parent_obj->physicsMaterial()) {
+            sub_objs.insert(parent_obj);
         }
+    }
+    for (auto &obj : parent_obj->objects()) {
+        getSubObjects(sub_objs, obj);
     }
 }
 
-void PhysicsSimulator::addObjectGroup(ObjectGroup *obj_group) {
-    // have physics material and don't repeat add
-    if (obj_group->physicsMaterial()) {
-        if (collision_system_.addObjectGroup(obj_group)) {
-            phyx_object_map_[obj_group].freeze = obj_group->freeze();
-            std::unordered_set<Object *> sub_objs;
-            for (auto &obj : obj_group->objects()) {
-                if (obj->physicsMaterial()) {
-                    sub_objs.insert(obj.get());
-                }
-            }
-            phyx_object_map_[obj_group] =
-                PhysicsObject{obj_group->physicsMaterial(), std::move(sub_objs), obj_group->freeze()};
+void PhysicsSimulator::addObject(Object *obj) {
+    // have physics material and not in any obj_group
+    if (obj->physicsMaterial()) {
+        std::unordered_set<Object *> sub_objs;
+        getSubObjects(sub_objs, obj);
+        for (auto &sub_obj : sub_objs) {
+            collision_system_.addObject(sub_obj);
         }
+        phyx_object_map_[obj] = PhysicsObject{obj->physicsMaterial(), std::move(sub_objs), obj->freeze()};
     }
 }
 
 void PhysicsSimulator::unbindScene(Scene *scene) {
-    // for (auto &object: scene->getObjects()) {
-    //     removeObject(object.get());
-    // }
-    // TODO: connect scene RemoveObjectEvent to remove object to simulator
-    // connect<RemoveObjectEvent>(scene, this, [](const RemoveObjectEvent &event) {
-    //     removeObject(event.objects);
-    // });
+    for (auto &object : scene->getObjects()) {
+        removeObject(object.get());
+    }
+    /// TODO: connect scene RemoveObjectEvent to remove object to simulator
+}
+
+void PhysicsSimulator::removeObject(Object *obj) {
+    auto iter = phyx_object_map_.find(obj);
+    if (iter != phyx_object_map_.end()) {
+        auto &sub_objs = iter->second.objects;
+        for (auto &sub_obj : sub_objs) {
+            collision_system_.removeObject(sub_obj);
+        }
+    }
+}
+
+Object *PhysicsSimulator::findMasterObject(Object *sub_obj) {
+    for (auto &phyx_obj : phyx_object_map_) {
+        if (phyx_obj.second.objects.count(sub_obj)) {
+            return dynamic_cast<Object *>(phyx_obj.first);
+        }
+    }
+    return nullptr;
 }
 
 std::vector<ObjectCollision> PhysicsSimulator::collisionDetection() { return collision_system_.collisionDetection(); }
 
 void PhysicsSimulator::clustersGenerate(const std::vector<ObjectCollision> &collisions) {
     clusters_.clear();
-    std::unordered_set<geometry::Primitive *> already_in_clusters;
+    std::unordered_set<Primitive3f *> already_in_clusters;
     for (auto &collision : collisions) {
         // have collision
         if (collision.results.size()) {
             bool find_cluster = false;
+            Object *obj_a = findMasterObject(dynamic_cast<Object *>(collision.obj_a));
+            Object *obj_b = findMasterObject(dynamic_cast<Object *>(collision.obj_b));
             for (auto &cluster : clusters_) {
-                if (cluster.exist(collision.obj_a) || cluster.exist(collision.obj_b)) {
-                    cluster.addObject(collision.obj_a, phyx_object_map_[collision.obj_a]);
-                    cluster.addObject(collision.obj_b, phyx_object_map_[collision.obj_b]);
+                if (cluster.exist(obj_a) || cluster.exist(obj_b)) {
+                    cluster.addObject(obj_a, phyx_object_map_[obj_a]);
+                    cluster.addObject(obj_b, phyx_object_map_[obj_b]);
                     cluster.addCollision(collision);
-                    already_in_clusters.insert(collision.obj_a);
-                    already_in_clusters.insert(collision.obj_b);
+                    already_in_clusters.insert(obj_a);
+                    already_in_clusters.insert(obj_b);
                     find_cluster = true;
                     break;
                 }
@@ -777,11 +786,11 @@ void PhysicsSimulator::clustersGenerate(const std::vector<ObjectCollision> &coll
             if (!find_cluster) {
                 // create new cluster
                 auto &cluster = clusters_.emplace_back();
-                cluster.addObject(collision.obj_a, phyx_object_map_[collision.obj_a]);
-                cluster.addObject(collision.obj_b, phyx_object_map_[collision.obj_b]);
+                cluster.addObject(obj_a, phyx_object_map_[obj_a]);
+                cluster.addObject(obj_b, phyx_object_map_[obj_b]);
                 cluster.addCollision(collision);
-                already_in_clusters.insert(collision.obj_a);
-                already_in_clusters.insert(collision.obj_b);
+                already_in_clusters.insert(obj_a);
+                already_in_clusters.insert(obj_b);
             }
         }
     }

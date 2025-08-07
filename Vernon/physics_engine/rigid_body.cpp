@@ -176,13 +176,13 @@ void RigidBody::inferInertiaFromGeometry() {
     Eigen::Matrix3f inertia(Eigen::Matrix3f::Zero());
     double mass = _inertia(3, 3);
     _object->geometries().visit([this, &inertia, mass](auto &&geo) {
-        if (auto mesh = dynamic_cast<geometry::SurfaceMesh *>(geo)) {
-            float mass_per_point = mass / mesh->vertexNum();
-            Eigen::Vector3f center = mesh->center();
-            for (auto &v : mesh->topology().vertices()) {
-                Eigen::Vector3f ri = mesh->vertex(v->vertex_id) - center;
-                inertia += mass_per_point * (ri.transpose() * ri * Eigen::Matrix3f::Identity() - ri * ri.transpose());
-            }
+        auto mesh = geo->getMesh();
+        const auto &vertex_indice = mesh->vertexIndice();
+        float mass_per_point = mass / vertex_indice.size();
+        Eigen::Vector3f center = mesh->center();
+        for (const auto &vid : vertex_indice) {
+            Eigen::Vector3f ri = mesh->vertex(vid) - center;
+            inertia += mass_per_point * (ri.transpose() * ri * Eigen::Matrix3f::Identity() - ri * ri.transpose());
         }
     });
     _inertia.block(0, 0, 3, 3) = inertia.cast<double>();

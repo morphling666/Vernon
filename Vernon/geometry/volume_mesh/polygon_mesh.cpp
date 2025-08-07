@@ -2,27 +2,26 @@
 #include "geometry/algorithm/marching_cubes.h"
 #include "logger/logger.h"
 #include "macro.h"
-#include "mesh_loader.h"
 // #include "render/mesh_render_pass.h"
-#include "scene/assets.h"
+// #include "scene/assets.h"
 #include "utils/kdtree.h"
 
 #include <fstream>
 
 namespace vernon {
 namespace geometry {
-PolygonMesh::PolygonMesh() : Primitive(), _transparency(0.0) {}
+PolygonMesh::PolygonMesh() : ShapeTrait3f(), _transparency(0.0) {}
 
-PolygonMesh::PolygonMesh(const std::string &objFilePath) : Primitive(), _transparency(0.0) {
-    ObjLoader obj_loader(objFilePath);
-    obj_loader >> *this;
+PolygonMesh::PolygonMesh(const std::string &objFilePath) : ShapeTrait3f(), _transparency(0.0) {
+    // ObjLoader obj_loader(objFilePath);
+    // obj_loader >> *this;
 }
 
 PolygonMesh::PolygonMesh(const PolygonMesh &pm) { *this = pm; }
 
 PolygonMesh &PolygonMesh::operator=(const PolygonMesh &pm) {
     deepCopyWithMesh(pm);
-    material_group = pm.material_group;
+    mesh_groups = pm.mesh_groups;
     uv_map = pm.uv_map;
 
     _transparency = pm._transparency;
@@ -48,12 +47,12 @@ PolygonMesh &PolygonMesh::operator=(PolygonMesh &&pm) {
         undirected_edge_map[uni_edge.first] = uni_edge.second;
     }
     pm.undirected_edge_map.clear();
-    material_group = std::move(pm.material_group);
+    mesh_groups = std::move(pm.mesh_groups);
     uv_map = pm.uv_map;
 
     boundries = std::move(pm.boundries);
     faces_index = std::move(pm.faces_index);
-    material_group = std::move(pm.material_group);
+    mesh_groups = std::move(pm.mesh_groups);
     uv_map = std::move(pm.uv_map);
 
     bvh = std::move(pm.bvh);
@@ -120,166 +119,107 @@ float voronoiAreaCompute(const std::vector<HalfEdgeEdge *> &edge_set, Eigen::Vec
     return A_mixed;
 }
 
-void PolygonMesh::rayIntersection(const Ray3f &ray, RayIntersectionf &intersection) const {
-    FaceRayIntersection mesh_inter;
-    bvh.rayIntersect(ray, mesh_inter);
-    /// TODO: better way to record intersection, now we force remove const
-    mesh_inter.primitive = const_cast<PolygonMesh *>(this);
-    if (auto p_res = dynamic_cast<PrimitiveRayIntersection *>(&intersection)) {
-        // primitve intersection
-        p_res->t = mesh_inter.t;
-        p_res->is_hit = mesh_inter.is_hit;
-        p_res->primitive = mesh_inter.primitive;
-    } else if (auto f_res = dynamic_cast<FaceRayIntersection *>(&intersection)) {
-        *p_res = mesh_inter;
-    } else if (auto e_res = dynamic_cast<EdgeRayIntersection *>(&intersection)) {
-        e_res->is_hit = false;
-        e_res->t = 0;
-        e_res->primitive = nullptr;
-        e_res->edge_id = 0;
-        if (mesh_inter.is_hit) {
-            Eigen::Vector3f hit_pos = ray.position() + mesh_inter.t * ray.direction();
-            float min_dist = std::numeric_limits<float>::max();
-            std::pair<int, int> id{-1, -1};
-            int vertex_size = faces_index[mesh_inter.face_id].size();
-            for (int i = 0; i < vertex_size; ++i) {
-                int v1 = faces_index[mesh_inter.face_id][i];
-                int v2 = faces_index[mesh_inter.face_id][(i + 1) % vertex_size];
-                float dist = utils::pointDistanceToLineSegment(hit_pos, vertex_map.at(v1)->position,
-                                                               vertex_map.at(v2)->position);
-                if (dist < min_dist) {
-                    min_dist = dist;
-                    id = std::pair<int, int>(v1, v2);
-                }
-            }
-            // std::cout<<"neareast edge u="<<id.first<<",v="<<id.second<<std::endl;
-            if (min_dist < 0.01f) {
-                e_res->is_hit = true;
-                e_res->t = mesh_inter.t;
-                e_res->primitive = mesh_inter.primitive;
-                e_res->edge_id = MeshEdge::getEdgeId(id.first, id.second);
-            }
-        }
-    } else if (auto v_res = dynamic_cast<VertexRayIntersection *>(&intersection)) {
-        v_res->is_hit = false;
-        v_res->t = 0;
-        v_res->primitive = nullptr;
-        v_res->vertex_id = -1;
-        if (mesh_inter.is_hit) {
-            Eigen::Vector3f hit_pos = ray.position() + mesh_inter.t * ray.direction();
-            float min_dist = std::numeric_limits<float>::max();
-            int id = -1;
-            for (auto &v_id : faces_index[mesh_inter.face_id]) {
-                float dist = (vertex_map.at(v_id)->position - hit_pos).norm();
-                if (dist < min_dist) {
-                    min_dist = dist;
-                    id = v_id;
-                }
-            }
-            // std::cout<<"neareast vertex="<<id<<std::endl;
-            if (min_dist < 0.01f) {
-                v_res->is_hit = true;
-                v_res->t = mesh_inter.t;
-                v_res->primitive = mesh_inter.primitive;
-                v_res->vertex_id = id;
-            }
-        }
-    } else {
-        intersection.t = mesh_inter.t;
-        intersection.is_hit = mesh_inter.is_hit;
-    }
-}
+// void PolygonMesh::rayIntersection(const Ray3f &ray, RayIntersectionf &intersection) const {
+//     FaceRayIntersection mesh_inter;
+//     bvh.rayIntersect(ray, mesh_inter);
+//     /// TODO: better way to record intersection, now we force remove const
+//     mesh_inter.primitive = const_cast<PolygonMesh *>(this);
+//     if (auto p_res = dynamic_cast<PrimitiveRayIntersection *>(&intersection)) {
+//         // primitve intersection
+//         p_res->t = mesh_inter.t;
+//         p_res->is_hit = mesh_inter.is_hit;
+//         p_res->primitive = mesh_inter.primitive;
+//     } else if (auto f_res = dynamic_cast<FaceRayIntersection *>(&intersection)) {
+//         *p_res = mesh_inter;
+//     } else if (auto e_res = dynamic_cast<EdgeRayIntersection *>(&intersection)) {
+//         e_res->is_hit = false;
+//         e_res->t = 0;
+//         e_res->primitive = nullptr;
+//         e_res->edge_id = 0;
+//         if (mesh_inter.is_hit) {
+//             Eigen::Vector3f hit_pos = ray.position() + mesh_inter.t * ray.direction();
+//             float min_dist = std::numeric_limits<float>::max();
+//             std::pair<int, int> id{-1, -1};
+//             int vertex_size = faces_index[mesh_inter.face_id].size();
+//             for (int i = 0; i < vertex_size; ++i) {
+//                 int v1 = faces_index[mesh_inter.face_id][i];
+//                 int v2 = faces_index[mesh_inter.face_id][(i + 1) % vertex_size];
+//                 float dist = utils::pointDistanceToLineSegment(hit_pos, vertex_map.at(v1)->position,
+//                                                                vertex_map.at(v2)->position);
+//                 if (dist < min_dist) {
+//                     min_dist = dist;
+//                     id = std::pair<int, int>(v1, v2);
+//                 }
+//             }
+//             // std::cout<<"neareast edge u="<<id.first<<",v="<<id.second<<std::endl;
+//             if (min_dist < 0.01f) {
+//                 e_res->is_hit = true;
+//                 e_res->t = mesh_inter.t;
+//                 e_res->primitive = mesh_inter.primitive;
+//                 e_res->edge_id = MeshEdge::getEdgeId(id.first, id.second);
+//             }
+//         }
+//     } else if (auto v_res = dynamic_cast<VertexRayIntersection *>(&intersection)) {
+//         v_res->is_hit = false;
+//         v_res->t = 0;
+//         v_res->primitive = nullptr;
+//         v_res->vertex_id = -1;
+//         if (mesh_inter.is_hit) {
+//             Eigen::Vector3f hit_pos = ray.position() + mesh_inter.t * ray.direction();
+//             float min_dist = std::numeric_limits<float>::max();
+//             int id = -1;
+//             for (auto &v_id : faces_index[mesh_inter.face_id]) {
+//                 float dist = (vertex_map.at(v_id)->position - hit_pos).norm();
+//                 if (dist < min_dist) {
+//                     min_dist = dist;
+//                     id = v_id;
+//                 }
+//             }
+//             // std::cout<<"neareast vertex="<<id<<std::endl;
+//             if (min_dist < 0.01f) {
+//                 v_res->is_hit = true;
+//                 v_res->t = mesh_inter.t;
+//                 v_res->primitive = mesh_inter.primitive;
+//                 v_res->vertex_id = id;
+//             }
+//         }
+//     } else {
+//         intersection.t = mesh_inter.t;
+//         intersection.is_hit = mesh_inter.is_hit;
+//     }
+// }
 
-void PolygonMesh::regionSelection(Frustum3f &region, ShapeRelationResult &relation,
-                                  std::function<bool(ShapeRelation)> filter) const {
-    bvh.regionSelect(region, relation, filter);
-    /// TODO: better way to record intersection, now we force remove const
-    PolygonMesh *this_mesh = const_cast<PolygonMesh *>(this);
-    if (auto p_res = dynamic_cast<PrimitiveRelationResult *>(&relation)) {
-        int primitive_size = p_res->primitives.size();
-        int size = p_res->relation.size() - primitive_size;
-        for (int i = 0; i < size; ++i)
-            p_res->primitives.emplace_back(this_mesh);
-    } else if (auto f_res = dynamic_cast<FaceRelationResult *>(&relation)) {
-        int primitive_size = f_res->primitives.size();
-        int size = f_res->relation.size() - primitive_size;
-        for (int i = 0; i < size; ++i)
-            f_res->primitives.emplace_back(this_mesh);
-    } else if (auto e_res = dynamic_cast<EdgeRelationResult *>(&relation)) {
-        int primitive_size = e_res->primitives.size();
-        int size = e_res->relation.size() - primitive_size;
-        for (int i = 0; i < size; ++i)
-            e_res->primitives.emplace_back(this_mesh);
-    } else if (auto v_res = dynamic_cast<VertexRelationResult *>(&relation)) {
-        int primitive_size = v_res->primitives.size();
-        int size = v_res->relation.size() - primitive_size;
-        for (int i = 0; i < size; ++i)
-            v_res->primitives.emplace_back(this_mesh);
-    }
-}
+// void PolygonMesh::regionSelection(Frustum3f &region, ShapeRelationResult &relation,
+//                                   std::function<bool(ShapeRelation)> filter) const {
+//     bvh.regionSelect(region, relation, filter);
+//     /// TODO: better way to record intersection, now we force remove const
+//     PolygonMesh *this_mesh = const_cast<PolygonMesh *>(this);
+//     if (auto p_res = dynamic_cast<PrimitiveRelationResult *>(&relation)) {
+//         int primitive_size = p_res->primitives.size();
+//         int size = p_res->relation.size() - primitive_size;
+//         for (int i = 0; i < size; ++i)
+//             p_res->primitives.emplace_back(this_mesh);
+//     } else if (auto f_res = dynamic_cast<FaceRelationResult *>(&relation)) {
+//         int primitive_size = f_res->primitives.size();
+//         int size = f_res->relation.size() - primitive_size;
+//         for (int i = 0; i < size; ++i)
+//             f_res->primitives.emplace_back(this_mesh);
+//     } else if (auto e_res = dynamic_cast<EdgeRelationResult *>(&relation)) {
+//         int primitive_size = e_res->primitives.size();
+//         int size = e_res->relation.size() - primitive_size;
+//         for (int i = 0; i < size; ++i)
+//             e_res->primitives.emplace_back(this_mesh);
+//     } else if (auto v_res = dynamic_cast<VertexRelationResult *>(&relation)) {
+//         int primitive_size = v_res->primitives.size();
+//         int size = v_res->relation.size() - primitive_size;
+//         for (int i = 0; i < size; ++i)
+//             v_res->primitives.emplace_back(this_mesh);
+//     }
+// }
 
 void PolygonMesh::saveToFile(const std::string &filename) {
-    ObjLoader loader(filename);
-    loader << *this;
-}
-
-void PolygonMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) {
-    Eigen::Vector3f world_offset = ref_frame.mapFromLocalToWorldVector(offset);
-    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        it->second->position += world_offset;
-    }
-    meshUpdate();
-}
-
-void PolygonMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const utils::Frame3f &ref_frame) {
-    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        Eigen::Vector3f local_pos =
-            ref_frame.mapFromWorldToLocalPosition(it->second->position).cwiseProduct(scale_factor);
-        it->second->position = ref_frame.mapFromLocalToWorldPosition(local_pos);
-    }
-    meshUpdate();
-}
-
-void PolygonMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const utils::Frame3f &ref_frame) {
-    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(it->second->position);
-        local_pos = rotation * local_pos;
-        it->second->position = ref_frame.mapFromLocalToWorldPosition(local_pos);
-    }
-    meshUpdate();
-}
-
-void PolygonMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const utils::Frame3f &ref_frame) {
-    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(it->second->position);
-        Eigen::Vector4f tmp_pos(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
-        tmp_pos = trans * tmp_pos;
-        it->second->position = ref_frame.mapFromLocalToWorldPosition(tmp_pos.head<3>());
-    }
-    meshUpdate();
-}
-
-void PolygonMesh::paintColor(const Eigen::Vector3f &rgb) {
-    std::shared_ptr<render::BlinnPhongMaterial> material = std::make_shared<render::BlinnPhongMaterial>();
-    material->setDiffuseColor(rgb);
-    applyMaterial(material);
-}
-
-void PolygonMesh::applyMaterial(const std::shared_ptr<render::Material> &material) {
-    for (auto it = material_group.begin(); it != material_group.end(); ++it) {
-        it->second.material = material;
-    }
-}
-
-void PolygonMesh::applyMaterial(const std::shared_ptr<render::Material> &material, const std::string &mesh_group_name) {
-    material_group[mesh_group_name].material = material;
-}
-
-void PolygonMesh::resetMaterial() {
-    for (auto it = material_group.begin(); it != material_group.end(); ++it) {
-        // it->second.material = render::MaterialLibrary::instance().getMaterial("DefaultBlinnPhongMaterial");
-        it->second.material = assets_manager.getMaterialByName("DefaultBlinnPhongMaterial");
-    }
+    // ObjLoader loader(filename);
+    // loader << *this;
 }
 
 std::vector<int> PolygonMesh::getAdjacentVertexOfEdge(int u, int v) {
@@ -356,13 +296,13 @@ void PolygonMesh::buildHierachyBoundBox() {
             HalfEdgeFace *face = it->second;
             prim.aabb = face->axisAlignBoundBox();
             prim.centroid = face->center;
-            prim.ray_intersection = [face](const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) {
-                face->rayIntersection(ray, intersection);
-            };
-            prim.region_selection = [face](geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                                           std::function<bool(geometry::ShapeRelation)> filter) {
-                face->regionSelection(region, relation, filter);
-            };
+            // prim.ray_intersection = [face](const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) {
+            //     face->rayIntersection(ray, intersection);
+            // };
+            // prim.region_selection = [face](geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+            //                                std::function<bool(geometry::ShapeRelation)> filter) {
+            //     face->regionSelection(region, relation, filter);
+            // };
             return prim;
         },
         utils::BVHTree::HLBVH);
@@ -1283,7 +1223,6 @@ void PolygonMesh::meshFinalized() {
         it->second->isBoundary = (adj_edges.size() != adj_faces.size() || !adj_edges.size() || !adj_faces.size());
     }
     _center /= vertex_map.size();
-    worldOrigin() = _center;
 
     buildHierachyBoundBox();
     findBoundries();
@@ -1296,11 +1235,11 @@ void PolygonMesh::faceTriangulation(int idx) {
 
 void PolygonMesh::updateRenderBuffer(int update_mode) {
     // update render group
-    for (auto it = material_group.begin(); it != material_group.end(); ++it) {
-        if (it->second.render_group) {
-            it->second.render_group->updateGroup(this, it->second, update_mode);
-        }
-    }
+    // for (auto it = material_group.begin(); it != material_group.end(); ++it) {
+    //     if (it->second.render_group) {
+    //         it->second.render_group->updateGroup(this, it->second, update_mode);
+    //     }
+    // }
 }
 
 void PolygonMesh::meshUpdate() {
@@ -1342,7 +1281,7 @@ void PolygonMesh::addVertex(int idx, const Eigen::Vector3f &vert, const std::str
     vertex_map[idx] = vertex;
     if (idx > max_vert_idx - 1)
         max_vert_idx = idx + 1;
-    material_group[mesh_group_name].vertex_index.insert(idx);
+    mesh_groups[mesh_group_name].vertex_index.insert(idx);
     // vertex_index_usage.insert(idx);
 }
 
@@ -1696,7 +1635,7 @@ int PolygonMesh::addFace(int idx, const std::vector<int> &vert_idx, const std::s
     face->normal = e1.cross(e2).normalized();
     faces_index[idx] = vert_idx;
     max_face_idx = faces_index.size();
-    material_group[mesh_group_name].face_index.insert(idx);
+    mesh_groups[mesh_group_name].face_index.insert(idx);
     // face_index_usage.insert(idx);
     return 0;
 }
@@ -1925,7 +1864,7 @@ void PolygonMesh::deleteFace(int idx) {
     delete face_map[idx];
     face_map.erase(idx);
     faces_index[idx].clear();
-    for (auto it = material_group.begin(); it != material_group.end(); ++it) {
+    for (auto it = mesh_groups.begin(); it != mesh_groups.end(); ++it) {
         if (it->second.face_index.find(idx) != it->second.face_index.end())
             it->second.face_index.erase(idx);
     }
@@ -1961,7 +1900,7 @@ void PolygonMesh::deleteEdge(uint64 idx) {
             delete face_map[face_id];
             face_map.erase(face_id);
             faces_index[face_id].clear();
-            for (auto it = material_group.begin(); it != material_group.end(); ++it) {
+            for (auto it = mesh_groups.begin(); it != mesh_groups.end(); ++it) {
                 if (it->second.face_index.find(face_id) != it->second.face_index.end())
                     it->second.face_index.erase(face_id);
             }
@@ -2069,7 +2008,7 @@ void PolygonMesh::deleteVertex(int idx) {
                 delete face_map[face_id];
                 face_map.erase(face_id);
                 faces_index[face_id].clear();
-                for (auto it = material_group.begin(); it != material_group.end(); ++it) {
+                for (auto it = mesh_groups.begin(); it != mesh_groups.end(); ++it) {
                     if (it->second.face_index.find(face_id) != it->second.face_index.end())
                         it->second.face_index.erase(face_id);
                 }

@@ -6,14 +6,9 @@
 namespace vernon {
 namespace render {
 
-ForwardShading::ForwardShading(RenderContext *ctx, const std::shared_ptr<SurfaceMeshPass> &mesh_pass)
-    : RenderPass("Forward Shading"), _mesh_pass(mesh_pass), context(ctx) {}
-
-void ForwardShading::render() { _mesh_pass->render(); }
-
 // surface mesh forward implement
 
-ForwardPass::ForwardPass(RenderContext *ctx, MeshManager *mesh_manager, const utils::Port &light_mvp,
+ForwardPass::ForwardPass(RenderContext *ctx, SurfaceMeshPass *mesh_manager, const utils::Port &light_mvp,
                          const utils::Port &shadow)
     : RenderPass("Forward Pass", light_mvp, shadow), context(ctx), mesh_manager(mesh_manager),
       lightMVP(light_mvp.get<std::vector<Eigen::Matrix4f>>()),
@@ -33,22 +28,18 @@ void ForwardPass::render() {
 
 void ForwardPass::sortTransparent() {
     auto &camera = context->scene->getActiveCamera();
-    for (auto &mesh : mesh_manager->getMeshes()) {
-        auto &mg = mesh->materialGroup();
-        Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->center());
-        for (auto it = mg.begin(); it != mg.end(); ++it) {
-            const Material *raw_mat = it->second.material.read();
-            auto id = it->second.material.id().value();
-            if (raw_mat->isTransparent()) {
-                /// deeper object render first, ndc space 1.0 is most far away from camera, -1.0 is most near
-                /// from camera
-                sorted_transparent_groups.insert({1.0 - ndc_pos.z(), id});
-            }
+    for (auto &group : mesh_manager->transparentGroups()) {
+        for (const auto &comp : group.second.components) {
+            Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(comp->center());
+            sorted_transparent_groups.insert({1.0 - ndc_pos.z(), group.first});
         }
     }
 }
 
 void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const Eigen::Matrix4f &model) {
+    if (emitter.empty()) {
+        return;
+    }
     shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
 
     std::unordered_map<VertexAttrTag, int> locations;
@@ -134,9 +125,13 @@ void ForwardPass::renderFace(MaterialRenderGroup &group) {
 
     material->loadUniformData();
     // render static group
-    renderMaterialFace(shader, group.static_render_emmiter, Eigen::Matrix4f::Identity());
-    for (auto &dyn_group : group.dynamic_render_emmiter) {
-        renderMaterialFace(shader, dyn_group.second, group.getTransform(dyn_group.first));
+    renderMaterialFace(shader, group.nondeformable_emitter, Eigen::Matrix4f::Identity());
+    for (auto &dyn_group : group.deformable_emitter) {
+        /// TODO: get transform from surface mesh component
+        Eigen::Matrix4f transform = dyn_group.first->model();
+        for (auto &emitter : dyn_group.second) {
+            renderMaterialFace(shader, emitter.second, transform);
+        }
     }
 
     shader.shaderRelease();

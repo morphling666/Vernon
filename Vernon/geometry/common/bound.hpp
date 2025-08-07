@@ -42,8 +42,9 @@ public:
 
 protected:
     template <typename BoundT> void Union(const BoundT *bound) {
-        if (bound)
+        if (bound) {
             Union(*bound);
+        }
     }
 };
 

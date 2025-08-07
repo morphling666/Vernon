@@ -2,7 +2,7 @@
 #ifndef MESH_RENDER_H
 #define MESH_RENDER_H
 
-#include "geometry/mesh/polygon_mesh.h"
+#include "geometry/volume_mesh/polygon_mesh.h"
 #include "render_pass.h"
 
 #include <functional>

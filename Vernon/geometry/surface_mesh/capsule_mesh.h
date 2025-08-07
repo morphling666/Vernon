@@ -7,16 +7,16 @@
 namespace vernon {
 namespace geometry {
 
-class CapsuleMesh : public SurfaceMesh {
+class CapsuleMeshCreator : public SurfaceMeshCreator {
 public:
-    CapsuleMesh(float length, float radius);
-    CapsuleMesh(Eigen::Vector3f start, Eigen::Vector3f end, float radius);
+    CapsuleMeshCreator(float length, float radius);
+    CapsuleMeshCreator(Eigen::Vector3f start, Eigen::Vector3f end, float radius);
 
 private:
-    void buildMesh();
-    Capsule3f _capsule;
-    int latitude_level;
-    int longitude_level;
+    void buildMeshDesc(SurfaceMeshDescriptor *desc) override;
+    Capsule3f capsule_;
+    int latitude_level_;
+    int longitude_level_;
 };
 
 } // namespace geometry

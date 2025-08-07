@@ -20,11 +20,10 @@ struct DockConfig {
 class Window : public Widget {
 public:
     Window();
-    Window(const std::string &name);
+    Window(std::string name);
     int &flags() { return _flags; }
     const int &flags() const { return _flags; }
     bool &hideTabBar() { return hide_tabbar; }
-    const std::string &name() const { return _name; }
     DockConfig &dockConfig() { return dock_config; }
     void pushStyleSheet() override;
     void popStyleSheet() override;
@@ -47,9 +46,9 @@ struct ViewPort {
 
 class MainWindow : public Window {
 public:
-    MainWindow(const std::string &name, int width, int height);
-    GLFWwindow *window() { return _window; }
-    std::string glslVersion() const { return glsl_version; }
+    MainWindow(std::string name, int width, int height);
+    GLFWwindow *window() const { return window_; }
+    std::string glslVersion() const { return glsl_version_; }
     void initCallback();
     void updateElementPos() override;
     void updateElementSize() override;
@@ -57,7 +56,7 @@ public:
     void begin() override;
     void end() override {}
     void destroy() override;
-    bool shouldClose();
+    bool shouldClose() const;
 
     // int key, int scancode, int action, int mode
     std::function<void(const KeyboardEvent &)> key_callback;
@@ -67,9 +66,9 @@ public:
     std::function<void(const WheelEvent &)> scroll_callback;
 
 protected:
-    std::shared_ptr<OpenGLContext> _context;
-    GLFWwindow *_window;
-    std::string glsl_version;
+    std::shared_ptr<OpenGLContext> context_;
+    GLFWwindow *window_{nullptr};
+    std::string glsl_version_;
 };
 
 class DockSpace : public UIElement {
