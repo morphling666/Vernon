@@ -47,7 +47,7 @@ Result<bool, std::string> Importer::operator>>(std::vector<std::shared_ptr<Objec
         }
 
         // 加载模型（自动适配格式）
-        const aiScene *scene = importer.ReadFile(path_, internal_flags);
+        const aiScene *scene = importer.ReadFile(path_.string().c_str(), internal_flags);
         if (!scene || !scene->mRootNode) {
             return Err<std::string>(importer.GetErrorString());
         }
