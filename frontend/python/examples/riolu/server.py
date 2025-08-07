@@ -2,6 +2,7 @@ import threading
 from queue import Queue
 from fastapi import FastAPI, Request
 import uvicorn
+import time
 
 from engine.system import System
 from engine.application import Application
@@ -10,16 +11,19 @@ from engine.application import Application
 class RobotExecutor(System):
 
     def __init__(self, robot, observer, constroller):
-        super().__init__()
+        super().__init__(0.02)
         self._robot = robot
         self._observer = observer
         self._controller = constroller
+        self._last_ts = None  # Add this line to store the last timestamp
 
     def fixed_update(self):
-        # status = self._observer.get_status()
-        # cmd = self._controller.step(status)
-        # self._robot.set_cmd(cmd)
-        cmd = self._controller.step()
+        # current_ts = time.time()
+        # if self._last_ts is not None:
+        #     gap_ms = (current_ts - self._last_ts) * 1000
+        #     print(f"Time gap since last fixed_update: {gap_ms:.3f} ms")
+        # self._last_ts = current_ts
+        cmd = self._controller.step(self._robot.get_status())
         self._robot.set_cmd(cmd)
 
     def update(self):
@@ -60,6 +64,14 @@ class WebSystem(System):
         self._web_thread = threading.Thread(target=start_web_server,
                                             daemon=True)
         self._web_thread.start()
+        self._last_ts = None  # Add this line to store the last timestamp
+
+    def fixed_update(self):
+        current_ts = time.time()
+        if self._last_ts is not None:
+            gap_ms = (current_ts - self._last_ts) * 1000
+            print(f"Web Time gap since last fixed_update: {gap_ms:.3f} ms")
+        self._last_ts = current_ts
 
     def update(self):
         # recieve cmd here

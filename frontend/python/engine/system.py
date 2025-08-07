@@ -6,8 +6,8 @@ from engine.lib_loader import libvcore
 
 class System:
 
-    def __init__(self):
-        self.tick_interval = 20
+    def __init__(self, tick=0.02):
+        self.tick_interval = tick
 
     def update(self):
         pass
@@ -23,7 +23,7 @@ class SystemGraph:
         self._systems = {}
 
     def addSystem(self, system) -> int:
-        handle = self.impl.addSystem([])
+        handle = self.impl.addSystem([], system.tick_interval)
         self._systems[handle] = system
         self.impl.setUpdateCallback(handle, system.update)
         self.impl.setFixedUpdateCallback(handle, system.fixed_update)

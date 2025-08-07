@@ -4,7 +4,7 @@ namespace vernon {
 
 class PySystem : public SystemBase {
 public:
-    PySystem() = default;
+    PySystem(Duration tick = 20ms) : SystemBase() { tick_interval = tick; }
     void setUpdateCallback(py::function callback) { update_callback_ = std::move(callback); }
     void setFixedUpdateCallback(py::function callback) { fixed_update_callback_ = std::move(callback); }
     void update() override { update_callback_(); }
@@ -15,8 +15,8 @@ private:
     py::function fixed_update_callback_;
 };
 
-PySystemHandle PySystemGraph::addSystem(const py::list &deps) {
-    systems_[cur_id_] = sys_graph_.addSystem<PySystem>();
+PySystemHandle PySystemGraph::addSystem(const py::list &deps, float tick) {
+    systems_[cur_id_] = sys_graph_.addSystem<PySystem>(Duration(tick));
     return cur_id_++;
 }
 

@@ -12,6 +12,7 @@ yapf==0.43.0
 fastapi
 uvicorn
 watchdog
+requests
 # TODO: enable DL&RL deps
 torch==2.7.1
 # torchvision
