@@ -21,7 +21,7 @@ public:
 
 protected:
     std::unordered_map<void *, std::unique_ptr<geometry::SurfaceMesh>> proxy_mesh;
-    MeshManager manager;
+    // MeshManager manager;
 };
 
 } // namespace render

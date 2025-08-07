@@ -1,4 +1,4 @@
-from lib_loader import libvcore
+from engine.lib_loader import libvcore
 
 
 class Environment:

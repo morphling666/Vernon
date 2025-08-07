@@ -1,8 +1,8 @@
 import sys
 import os
 import argparse
-from lib_loader import libvcore
-from joint import BaseJointType
+from engine.lib_loader import libvcore
+from engine.joint import BaseJointType
 
 
 class RobotConfig:

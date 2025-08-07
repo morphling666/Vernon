@@ -1,7 +1,7 @@
 #ifndef IBL_PASS_H
 #define IBL_PASS_H
 
-#include "mesh_pass.h"
+#include "render/render_pass.h"
 
 namespace vernon {
 namespace render {

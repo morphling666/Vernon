@@ -36,8 +36,6 @@ inline float RBFfunction(RBFMethod mode, float r) {
     return res;
 }
 
-#define PI 3.1415926
-
 class RBFSurface : public ImplicitSurface {
 public:
     RBFSurface(RBFMethod m, Eigen::VectorXf &l, std::vector<Eigen::Vector3f> &x, std::vector<Eigen::Vector3f> &n) {

@@ -31,13 +31,12 @@ float BRDF::computeDiffuse(Eigen::Vector3f &normal, geometry::Ray3f &ray) {
     return diffuse;
 }
 
-Scene::Scene(const std::string &name) : _name(name) {
+Scene::Scene(const std::string &name) : name_(name) {
     if (!name.length())
-        _name = "Scene";
+        name_ = "Scene";
     active_camera = nullptr;
-    render_context.scene = this;
-    mesh_pass = std::make_shared<render::SurfaceMeshPass>(&render_context);
-    mesh_manager = std::make_unique<render::MeshManager>();
+    render_context_.scene = this;
+    mesh_pass_ = std::make_shared<render::SurfaceMeshPass>();
     // use HDR, so use GL_RGBA16F and GL_FLOAT
     render::GLTexImage2D tex_image;
     tex_image.internalformat = GL_RGBA16F;
@@ -46,23 +45,23 @@ Scene::Scene(const std::string &name) : _name(name) {
     // tex_image.internalformat = GL_RGBA;
     // tex_image.format = GL_RGBA;
     // tex_image.type = GL_UNSIGNED_BYTE;
-    tex_image.size = {_framebuffer.width(), _framebuffer.height()};
+    tex_image.size = {framebuffer_.width(), framebuffer_.height()};
     // build pattern to intialize framebuffer
     std::vector<render::GLTextureParameter> params = {{GL_TEXTURE_MIN_FILTER, GL_LINEAR},
                                                       {GL_TEXTURE_MAG_FILTER, GL_LINEAR},
                                                       {GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
                                                       {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE}};
 
-    _framebuffer.attachTexture(tex_image, params, GL_COLOR_ATTACHMENT0)
+    framebuffer_.attachTexture(tex_image, params, GL_COLOR_ATTACHMENT0)
         .attachRenderBuffer(GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL_ATTACHMENT)
         .build();
 }
 
-int Scene::width() const { return _framebuffer.width(); }
+int Scene::width() const { return framebuffer_.width(); }
 
-int Scene::height() const { return _framebuffer.height(); }
+int Scene::height() const { return framebuffer_.height(); }
 
-void Scene::resize(int width, int height) { _framebuffer.resize(width, height); }
+void Scene::resize(int width, int height) { framebuffer_.resize(width, height); }
 
 void Scene::serialize(BinarySerializer &s) {
     // s << objects << object_to_index << current_object_ids;
@@ -70,29 +69,30 @@ void Scene::serialize(BinarySerializer &s) {
 }
 
 void Scene::deserialize(BinaryDeserializer &s) {
-    s >> _name;
+    s >> name_;
     s >> camera_name_to_id;
     // s >> lights;
     s >> light_name_to_id;
 }
 
-geometry::AxisAlignedBound3f Scene::getBoundBox() const { return bvh.getRootBoundBox(); }
+geometry::AxisAlignedBound3f Scene::getBoundBox() const { return bvh_.getRootBoundBox(); }
 
 void Scene::bvhRebuild() {
-    bvh.clear();
-    bvh.buildBVHTree(
-        _objects.begin(), _objects.end(),
+    bvh_.clear();
+    /// FIXME: Build bvh of scene
+    bvh_.buildBVHTree(
+        flatten_components_.begin(), flatten_components_.end(),
         [](auto it) {
             utils::BVHPrimitive prim;
-            std::shared_ptr<Object> &obj = *it;
-            prim.aabb = obj->axisAlignBoundBox();
-            prim.centroid = obj->center();
-            prim.ray_intersection = [obj](const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) {
-                obj->rayIntersection(ray, intersection);
+            Primitive3f *comp = it->first;
+            prim.aabb = comp->getAxisAlignedBound();
+            prim.centroid = comp->center();
+            prim.ray_intersection = [comp](const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) {
+                comp->rayIntersection(ray, intersection);
             };
-            prim.region_selection = [obj](geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                                          std::function<bool(geometry::ShapeRelation)> filter) {
-                obj->regionSelection(region, relation, filter);
+            prim.region_selection = [comp](geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+                                           std::function<bool(geometry::ShapeRelation)> filter) {
+                comp->regionSelection(region, relation, filter);
             };
             return prim;
         },
@@ -102,11 +102,13 @@ void Scene::bvhRebuild() {
 void Scene::autoTune() {
     bvhRebuild();
     // auto-tune camera when scene change
-    geometry::AxisAlignedBound3f aabb_orig = bvh.getRootBoundBox();
+    geometry::AxisAlignedBound3f aabb_orig = bvh_.getRootBoundBox();
     geometry::AxisAlignedBound3f default_box(Eigen::Vector3f(-2.0, -2.0, -2.0), Eigen::Vector3f(2.0, 2.0, 2.0));
     aabb_orig.Union(default_box);
-    for (auto &camera : cameras)
+    utils::println("aabb min={}, max={}", aabb_orig.minVertex(), aabb_orig.maxVertex());
+    for (auto &camera : cameras) {
         camera->scaleViewRegion(aabb_orig.minVertex(), aabb_orig.maxVertex());
+    }
     // prt
     /* if (obj->trait != VOXEL_MESH) {
         unordered_map<int, HalfEdgeVertex *> &vertex = dynamic_pointer_cast<PolygonMesh>(obj)->getVertices();
@@ -121,31 +123,32 @@ void Scene::autoTune() {
 }
 
 void Scene::addObject(const std::shared_ptr<Object> &obj, bool auto_tune) {
-    if (object_to_index.count(obj.get())) {
+    if (object_to_index_.count(obj.get())) {
         // promise no duplicate
         return;
     }
-    ObjectId id = object_id_manager.allocateID();
-    object_to_index[obj.get()] = Index{_objects.size(), id};
-    _objects.emplace_back(obj);
+    ObjectId id = object_id_manager_.allocateID();
+    object_to_index_[obj.get()] = Index{objects_.size(), id};
+    objects_.emplace_back(obj);
     // if object has no name, use default name
     if (!obj->name().size())
         obj->name() = utils::format("Object {}", id);
-    // obj_name_to_index[obj->name()] = index;
-    utils::println("object id={}", id);
 
-    mesh_pass->addObject(obj.get());
-    mesh_manager->addObject(obj.get());
+    utils::println("object id={}", id);
+    addFlattenComponents(obj.get());
+
+    mesh_pass_->addObject(obj.get());
     // scene update handler
-    if (auto_tune)
+    if (auto_tune) {
         autoTune();
+    }
     // broadcast event
     emit(AddObject{obj.get()});
 }
 
 std::optional<ObjectId> Scene::getObjectId(const Object *object) const {
-    if (object_to_index.count(object)) {
-        return object_to_index.at(object).id;
+    if (object_to_index_.count(object)) {
+        return object_to_index_.at(object).id;
     }
     return std::nullopt;
 }
@@ -154,81 +157,52 @@ void Scene::removeObject(Object *object, bool auto_tune) {
     // broadcast event
     emit(RemoveObject{object});
     // release resource
-    auto &index = object_to_index[object];
-    if (index.offset != _objects.size()) {
+    auto &index = object_to_index_[object];
+    if (index.offset != objects_.size()) {
         // swap with last object
-        object_to_index[_objects.back().get()].offset = index.offset;
-        std::swap(_objects[index.offset], _objects.back());
+        object_to_index_[objects_.back().get()].offset = index.offset;
+        std::swap(objects_[index.offset], objects_.back());
     }
-    // remove object from mesh manager
-    mesh_manager->removeObject(object);
 
-    object_to_index.erase(object);
-    _objects.pop_back();
-    object_id_manager.deallocateID(index.id);
+    removeFlattenComponents(object);
+    mesh_pass_->removeObject(object);
+
+    object_to_index_.erase(object);
+    objects_.pop_back();
+    object_id_manager_.deallocateID(index.id);
     // scene update handler
-    if (auto_tune)
+    if (auto_tune) {
         autoTune();
+    }
 }
 
-const std::vector<std::shared_ptr<Object>> &Scene::getObjects() const { return _objects; }
+const std::vector<std::shared_ptr<Object>> &Scene::getObjects() const { return objects_; }
 
 std::vector<std::shared_ptr<Object>> Scene::getRootObjects() const {
     std::vector<std::shared_ptr<Object>> roots;
-    for (auto &obj : _objects) {
-        if (!obj->parent())
+    for (auto &obj : objects_) {
+        if (!obj->parent()) {
             roots.emplace_back(obj);
+        }
     }
     return roots;
 }
 
-void Scene::addObjectGroup(const std::shared_ptr<ObjectGroup> &object_group) {
-    if (object_group_to_index.count(object_group.get())) {
-        // promise no duplicate
-        return;
+void Scene::addFlattenComponents(Object *obj) {
+    obj->geometries().visit([&](auto &&comp) { flatten_components_[comp] = obj; });
+    // recursive build
+    for (auto *sub_obj : obj->objects()) {
+        addFlattenComponents(sub_obj);
     }
-    ObjectGroupId id = object_group_id_manager.allocateID();
-    object_group_to_index[object_group.get()] = Index{_object_groups.size(), id};
-    _object_groups.emplace_back(object_group);
-    // if object has no name, use default name
-    if (!object_group->name().size())
-        object_group->name() = utils::format("Object Group {}", id);
-    // add objects into scene
-    for (auto &obj : object_group->objects()) {
-        addObject(obj, false);
-    }
-
-    autoTune();
 }
 
-void Scene::removeObjectGroup(ObjectGroup *object_group) {
-    auto &index = object_group_to_index[object_group];
-    if (index.offset != _object_groups.size()) {
-        // swap with last object
-        object_group_to_index[_object_groups.back().get()].offset = index.offset;
-        std::swap(_object_groups[index.offset], _object_groups.back());
+void Scene::removeFlattenComponents(Object *obj) {
+    obj->geometries().visit([&](auto &&comp) { flatten_components_.erase(comp); });
+    // recursive build
+    for (auto *sub_obj : obj->objects()) {
+        removeFlattenComponents(sub_obj);
     }
-    // remove objects from scene
-    for (auto &obj : object_group->objects()) {
-        removeObject(obj.get(), false);
-    }
-    object_group_to_index.erase(object_group);
-    _object_groups.pop_back();
-    object_group_id_manager.deallocateID(index.id);
-
-    autoTune();
 }
-
-ObjectGroup *Scene::packToGroup(const std::vector<std::shared_ptr<Object>> &objects, std::string group_name) {
-    std::shared_ptr<ObjectGroup> group = std::make_shared<ObjectGroup>(std::move(group_name));
-    for (auto &obj : objects) {
-        group->packIntoGroup(obj);
-    }
-    addObjectGroup(group);
-    return group.get();
-}
-
-const std::vector<std::shared_ptr<ObjectGroup>> &Scene::getObjectGroups() const { return _object_groups; }
 
 int Scene::loadObject(const std::string &objPath, objectType type) {
     std::ifstream file(objPath);
@@ -237,15 +211,15 @@ int Scene::loadObject(const std::string &objPath, objectType type) {
         return -1;
     }
     file.close();
-    if (type == POLY_MESH) {
-        std::shared_ptr<Object> obj = std::make_shared<Object>();
-        obj->addGeometry<geometry::PolygonMesh>(objPath);
-        addObject(obj);
-    } else if (type == POINTS_CLOUD) {
-        std::shared_ptr<Object> obj = std::make_shared<Object>();
-        obj->addGeometry<geometry::PolygonMesh>()->reconstructMesh(objPath);
-        addObject(obj);
-    }
+    // if (type == POLY_MESH) {
+    //     std::shared_ptr<Object> obj = std::make_shared<Object>();
+    //     obj->addGeometryComponent<DeformableMeshComponent>(objPath);
+    //     addObject(obj);
+    // } else if (type == POINTS_CLOUD) {
+    //     std::shared_ptr<Object> obj = std::make_shared<Object>();
+    //     obj->addGeometryComponent<DeformableMeshComponent>()->reconstructMesh(objPath);
+    //     addObject(obj);
+    // }
     return 0;
 }
 
@@ -341,8 +315,8 @@ void Scene::genLOD(int level) {}
 
 void Scene::render() {
     // render_graph.update();
-    VernonOpenGLBackend.glViewport(0, 0, _framebuffer.width(), _framebuffer.height());
-    _framebuffer.bind();
+    VernonOpenGLBackend.glViewport(0, 0, framebuffer_.width(), framebuffer_.height());
+    framebuffer_.bind();
     VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
     // VernonOpenGLBackend.glEnable(GL_CULL_FACE);
     VernonOpenGLBackend.glEnable(GL_BLEND);
@@ -350,12 +324,12 @@ void Scene::render() {
     VernonOpenGLBackend.glClearColor(0.f, 0.f, 0.f, 1.0f);
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     // faceCulling(active_camera->getViewField());
-    render_graph.render();
+    render_graph_.render();
     if (tetra) {
         std::cout << "render tetra" << std::endl;
         tetra->render(active_camera.get());
     }
-    _framebuffer.unbind();
+    framebuffer_.unbind();
     // World::currentWorld()->manager()->getComponent<physics::kinematics::Skeleton>(robot_entity).render(this);
     // int width = 2 * current_window->width();
     // int height = 2 * current_window->height();
@@ -378,24 +352,13 @@ void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels)
 // }
 
 void Scene::faceCulling(const geometry::Frustum3f &region) {
-    // utils::println("near plane={}", region.near_plane);
-    // utils::println("far plane={}", region.far_plane);
-    // utils::println("left plane={}", region.left_plane);
-    // utils::println("right plane={}", region.right_plane);
-    // utils::println("top plane={}", region.top_plane);
-    // utils::println("bottom plane={}", region.bottom_plane);
-    geometry::Frustum3f rg = region;
-    geometry::FaceRelationResult relations;
-    std::function<bool(geometry::ShapeRelation)> filter = [](geometry::ShapeRelation rel) {
-        return (rel == geometry::ShapeRelation::Contain || rel == geometry::ShapeRelation::Intersect);
-    };
-    bvh.regionSelect(rg, relations, filter);
-    // utils::println("object size={}", relations.obj_name.size());
-    // int face_size = relations.face_id.size();
-    // for (int i = 0; i < face_size; ++i) {
-    //     culling_faces[relations.names[i]].insert(relations.face_id[i]);
-    //     VLogging.getLogger("ModelEditor").VDebug("selected face id={}", relations.face_id[i]);
-    // }
+    /// TODO: only cull on mesh level, not face level because of overhead in non-compute shader device
+    // geometry::Frustum3f rg = region;
+    // geometry::FaceRelationResult relations;
+    // std::function<bool(geometry::ShapeRelation)> filter = [](geometry::ShapeRelation rel) {
+    //     return (rel == geometry::ShapeRelation::Contain || rel == geometry::ShapeRelation::Intersect);
+    // };
+    // bvh_.regionSelect(rg, relations, filter);
 }
 
 Scene::~Scene() {}

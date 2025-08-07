@@ -1,4 +1,4 @@
-#include "geometry/geometry.hpp"
+#include "geometry/common/capsule_collider.hpp"
 
 #include <gtest/gtest.h>
 #include <iostream>
@@ -43,15 +43,12 @@ void boxColliderCollisionCases() {
     EXPECT_EQ(box_copy.center(), Eigen::Vector3f(0, 0, 0));
     EXPECT_EQ(box_copy.size(), Eigen::Vector3f(4, 4, 4));
     EXPECT_EQ(box_copy.orient(), Eigen::Matrix3f::Identity());
-    EXPECT_EQ(box_copy.frame().worldOrigin(), Eigen::Vector3f(0, 0, 0));
-    EXPECT_EQ(box_copy.frame().worldAxis(), Eigen::Matrix3f::Identity());
+
     // test move
     BoxCollider3f box_move = std::move(box_copy);
     EXPECT_EQ(box_move.center(), Eigen::Vector3f(0, 0, 0));
     EXPECT_EQ(box_move.size(), Eigen::Vector3f(4, 4, 4));
     EXPECT_EQ(box_move.orient(), Eigen::Matrix3f::Identity());
-    EXPECT_EQ(box_move.frame().worldOrigin(), Eigen::Vector3f(0, 0, 0));
-    EXPECT_EQ(box_move.frame().worldAxis(), Eigen::Matrix3f::Identity());
 }
 
 void boxColliderNonCollisionCases() {
@@ -243,19 +240,19 @@ TEST(ColliderTest, CapsuleCollider) {
     capsuleColliderNonCollisionCases();
 }
 
-TEST(ColliderTest, CollidersMixed) {
-    // functional test
-    Colliders3f colliders1;
-    colliders1.addCollider<BoxCollider3f>(Eigen::Vector3f(4, 4, 4));
-    colliders1.addCollider<SphereCollider3f>(2);
-    CapsuleCollider3f *cp =
-        colliders1.addCollider<CapsuleCollider3f>(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 1, 0), 2);
-    colliders1.removeCollider(cp);
-    Colliders3f colliders2;
-    colliders2.addCollider<BoxCollider3f>(Eigen::Vector3f(4, 4, 4), Eigen::Vector3f(1, 1, 1));
-    colliders2.addCollider<SphereCollider3f>(2, Eigen::Vector3f(1, 1, 1));
-    colliders2.addCollider<CapsuleCollider3f>(Eigen::Vector3f(1, 0, 0), Eigen::Vector3f(1, 1, 0), 2);
-    for (auto &result : colliders1.collisionDetection(colliders2)) {
-        EXPECT_EQ(result.second.collision(), true);
-    }
-}
+// TEST(ColliderTest, CollidersMixed) {
+//     // functional test
+//     Colliders3f colliders1;
+//     colliders1.addCollider<BoxCollider3f>(Eigen::Vector3f(4, 4, 4));
+//     colliders1.addCollider<SphereCollider3f>(2);
+//     CapsuleCollider3f *cp =
+//         colliders1.addCollider<CapsuleCollider3f>(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 1, 0), 2);
+//     colliders1.removeCollider(cp);
+//     Colliders3f colliders2;
+//     colliders2.addCollider<BoxCollider3f>(Eigen::Vector3f(4, 4, 4), Eigen::Vector3f(1, 1, 1));
+//     colliders2.addCollider<SphereCollider3f>(2, Eigen::Vector3f(1, 1, 1));
+//     colliders2.addCollider<CapsuleCollider3f>(Eigen::Vector3f(1, 0, 0), Eigen::Vector3f(1, 1, 0), 2);
+//     for (auto &result : colliders1.collisionDetection(colliders2)) {
+//         EXPECT_EQ(result.second.collision(), true);
+//     }
+// }

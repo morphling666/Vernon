@@ -11,6 +11,7 @@ clang-format==20.1.8
 yapf==0.43.0
 fastapi
 uvicorn
+watchdog
 # TODO: enable DL&RL deps
 torch==2.7.1
 # torchvision

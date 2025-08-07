@@ -32,6 +32,13 @@ protected:
     PhysicsMaterialType _type;
 };
 
+/// \brief physics param
+struct PhysicsMaterialParam {
+    // mu
+    double friction_factor;
+    // Voxel mesh which will have density,and elastic param
+};
+
 } // namespace physics
 } // namespace vernon
 

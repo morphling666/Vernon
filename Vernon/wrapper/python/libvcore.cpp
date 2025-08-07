@@ -13,6 +13,9 @@ PYBIND11_MODULE(libvcore, m) {
     py::class_<PyRobot>(m, "PyRobot").def(py::init<>()).def("importFromURDF", &PyRobot::importFromURDF);
     py::class_<PyGUI>(m, "PyGUI")
         .def(py::init<int, int>())
+        .def("buildWindow", &PyGUI::buildWindow)
+        .def("buildText", &PyGUI::buildText)
+        .def("addChild", &PyGUI::addChild)
         .def("shouldClose", &PyGUI::shouldClose)
         .def("update", &PyGUI::update)
         .def("postUpdate", &PyGUI::postUpdate);

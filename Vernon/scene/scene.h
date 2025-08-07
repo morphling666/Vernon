@@ -1,14 +1,13 @@
-#ifndef SCENE_H
-#define SCENE_H
+#ifndef VERNON_SCENE_H
+#define VERNON_SCENE_H
 
-// #include "animation/animation.h"
 #include "geometry/voronoi/delaunay3D.h"
 #include "procedual_generator/terrain.h"
 #include "render/camera.h"
 #include "render/light/light.h"
-#include "render/pass/mesh_pass.h"
+#include "render/pass/render_group.h"
+#include "render/render_graph.h"
 #include "utils/container.h"
-// #include "stroke/stroke.h"
 
 #include "reflection/serialization.h"
 
@@ -34,10 +33,10 @@ public:
     };
 
     Scene(const std::string &name = "");
-    const std::string &name() const { return _name; }
+    const std::string &name() const { return name_; }
     int width() const;
     int height() const;
-    const render::FrameBuffer &framebuffer() const { return _framebuffer; }
+    const render::FrameBuffer &framebuffer() const { return framebuffer_; }
     void resize(int width, int height);
     // save scene
     void serialize(BinarySerializer &s);
@@ -54,16 +53,7 @@ public:
     /// \brief get root objects which do not have parent in the scene
     std::vector<std::shared_ptr<Object>> getRootObjects() const;
 
-    /// \brief add object group which will be auto managed and rendered
-    void addObjectGroup(const std::shared_ptr<ObjectGroup> &object_group);
-    /// \brief remove object group
-    void removeObjectGroup(ObjectGroup *object_group);
-    /// \brief pack objects into an existed group
-    ObjectGroup *packToGroup(const std::vector<std::shared_ptr<Object>> &objects, std::string group_name = "");
-    /// \brief get all the object groups in the scene
-    const std::vector<std::shared_ptr<ObjectGroup>> &getObjectGroups() const;
-
-    render::RenderContext *renderContext() { return &render_context; }
+    render::RenderContext *renderContext() { return &render_context_; }
 
     int loadObject(const std::string &objPath, objectType type = POLY_MESH);
     // void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
@@ -128,14 +118,14 @@ public:
     template <typename IntersectionType> void rayIntersect(const geometry::Ray3f &ray, IntersectionType &intersection) {
         static_assert(std::is_base_of_v<geometry::RayIntersectionf, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
-        bvh.rayIntersect(ray, intersection);
+        bvh_.rayIntersect(ray, intersection);
     }
     template <typename RelationType>
     void regionSelect(geometry::Frustum3f &region, geometry::ShapeRelationResult &relations,
                       std::function<bool(geometry::ShapeRelation)> filter) {
         static_assert(std::is_base_of_v<geometry::ShapeRelationResult, RelationType>,
                       "RelationType should be derived from SurfaceRelation");
-        bvh.regionSelect(region, relations, filter);
+        bvh_.regionSelect(region, relations, filter);
     }
     void faceCulling(const geometry::Frustum3f &region);
 
@@ -150,15 +140,13 @@ public:
 
     /// \brief build render pass into render graph
     template <typename RenderPassType, typename... Args> RenderPassType *buildRenderPass(Args &&...args) {
-        return render_graph.buildPass<RenderPassType>(std::forward<Args>(args)...);
+        return render_graph_.buildPass<RenderPassType>(std::forward<Args>(args)...);
     }
     /// \brief build dependency of render pass to determine sequence
     void addDependency(render::RenderPass *depender, render::RenderPass *dependee) {
-        render_graph.addDependency(depender, dependee);
+        render_graph_.addDependency(depender, dependee);
     }
-    /// \brief scene will store the surfacemesh pass
-    std::shared_ptr<render::SurfaceMeshPass> meshPass() const { return mesh_pass; }
-    render::MeshManager *meshManager() { return mesh_manager.get(); }
+    render::SurfaceMeshPass *getMeshPass() { return mesh_pass_.get(); }
     ~Scene();
     // std::unique_ptr<SkinAnimation> animation;
 
@@ -166,26 +154,25 @@ private:
     /// \brief rebuild bvh and adjust camera parameter
     void autoTune();
 
+    void addFlattenComponents(Object *obj);
+    void removeFlattenComponents(Object *obj);
+
     struct Index {
         size_t offset;
         size_t id;
     };
-    std::string _name;
+    std::string name_;
 
-    render::FrameBuffer _framebuffer;
-    render::RenderGraph render_graph;
-    render::RenderContext render_context;
-    std::shared_ptr<render::SurfaceMeshPass> mesh_pass;
-    std::unique_ptr<render::MeshManager> mesh_manager;
+    render::FrameBuffer framebuffer_;
+    render::RenderGraph render_graph_;
+    render::RenderContext render_context_;
+    std::shared_ptr<render::SurfaceMeshPass> mesh_pass_;
     // objects
-    std::vector<std::shared_ptr<Object>> _objects;
-    std::unordered_map<const Object *, Index> object_to_index;
-    IDManager object_id_manager;
-
-    // objects group
-    std::vector<std::shared_ptr<ObjectGroup>> _object_groups;
-    std::unordered_map<const ObjectGroup *, Index> object_group_to_index;
-    IDManager object_group_id_manager;
+    std::vector<std::shared_ptr<Object>> objects_;
+    std::unordered_map<const Object *, Index> object_to_index_;
+    // flatten recursive objects
+    std::unordered_map<Primitive3f *, Object *> flatten_components_;
+    IDManager object_id_manager_;
 
     // tetra
     std::unique_ptr<geometry::Delaunay::Delaunay3D> tetra;
@@ -201,9 +188,7 @@ private:
     // <name, id>
     std::unordered_map<std::string, LightId> light_name_to_id;
 
-    // bool animation_init = false;
-
-    utils::BVHTree bvh;
+    utils::BVHTree bvh_;
 
     std::vector<float> light_coeff;
     std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;

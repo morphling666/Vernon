@@ -15,66 +15,77 @@ void *MouseDropEvent::recievePayload(const std::string &name) const {
     return nullptr;
 }
 
-UIElement::UIElement() : top_application(nullptr), _handle(-1), _size(0, 0), global_pos(0, 0), local_pos(0, 0) {
-    addEventHandler<PaintEvent>([this](const PaintEvent &event) { style_sheet.visual.paint(Painter(event.element)); });
+UIElement::UIElement() : size_(0, 0), global_pos_(0, 0), local_pos_(0, 0) {
+    addEventHandler<PaintEvent>([this](const PaintEvent &event) { style_sheet_.visual.paint(Painter(event.element)); });
 }
 
-int UIElement::width() const { return (int)_size.x(); }
+int UIElement::width() const { return (int)size_.x(); }
 
-int UIElement::height() const { return (int)_size.y(); }
+int UIElement::height() const { return (int)size_.y(); }
 
 void UIElement::pushStyleSheet() {
-    UIElement *pelem = top_application->parent(_handle);
-    local_pos.x() = ImGui::GetCursorPos().x;
-    local_pos.y() = ImGui::GetCursorPos().y;
-    switch (style_sheet.size_policy) {
+    UIElement *pelem = gui_->parent(handle_);
+    // UIElement *pelem = top_application->parent(_handle);
+    local_pos_.x() = ImGui::GetCursorPos().x;
+    local_pos_.y() = ImGui::GetCursorPos().y;
+    // no parent, skip directly
+    if (!pelem) {
+        return;
+    }
+    switch (style_sheet_.size_policy) {
     case SizePolicy::Relative:
         // position and size should be 0~1 which represents percentage of parent window
-        if (style_sheet.position.has_value()) {
-            local_pos = style_sheet.position.value().cwiseProduct(pelem->size());
-            global_pos = pelem->globalPosition() + local_pos;
+        if (style_sheet_.position.has_value()) {
+            local_pos_ = style_sheet_.position.value().cwiseProduct(pelem->size());
+            global_pos_ = pelem->globalPosition() + local_pos_;
         }
-        if (style_sheet.size.has_value()) {
-            _size = style_sheet.size.value().cwiseProduct(pelem->size());
+        if (style_sheet_.size.has_value()) {
+            size_ = style_sheet_.size.value().cwiseProduct(pelem->size());
         }
         break;
     case SizePolicy::Fixed:
         // position and size should be true width and height
-        if (style_sheet.position.has_value()) {
-            local_pos = style_sheet.position.value();
-            global_pos = pelem->globalPosition() + local_pos;
+        if (style_sheet_.position.has_value()) {
+            local_pos_ = style_sheet_.position.value();
+            global_pos_ = pelem->globalPosition() + local_pos_;
         }
-        if (style_sheet.size.has_value()) {
-            _size = style_sheet.size.value();
+        if (style_sheet_.size.has_value()) {
+            size_ = style_sheet_.size.value();
         }
         break;
     case SizePolicy::Expand:
-        local_pos.setZero();
-        global_pos = pelem->globalPosition();
-        _size = pelem->size();
+        local_pos_.setZero();
+        global_pos_ = pelem->globalPosition();
+        size_ = pelem->size();
     default:
         break;
     }
 }
 
+void UIElement::addChild(UIElement *child) {
+    if (gui_) {
+        gui_->addChild(this, child);
+    }
+}
+
 void UIElement::updateElementPos() {
-    global_pos.x() = ImGui::GetItemRectMin().x;
-    global_pos.y() = ImGui::GetItemRectMin().y;
-    if (top_application) {
-        if (UIElement *pelem = top_application->parent(_handle)) {
-            local_pos = global_pos - pelem->globalPosition();
+    global_pos_.x() = ImGui::GetItemRectMin().x;
+    global_pos_.y() = ImGui::GetItemRectMin().y;
+    if (gui_) {
+        if (UIElement *pelem = gui_->parent(handle_)) {
+            local_pos_ = global_pos_ - pelem->globalPosition();
             return;
         }
     }
-    local_pos = global_pos;
+    local_pos_ = global_pos_;
 }
 
 void UIElement::updateElementSize() {
-    Eigen::Vector2f old_size = _size;
-    _size.x() = ImGui::GetItemRectSize().x;
-    _size.y() = ImGui::GetItemRectSize().y;
-    if ((old_size - _size).norm() > 1e-2) {
-        emit<ResizeEvent>(ResizeEvent{old_size, _size});
+    Eigen::Vector2f old_size = size_;
+    size_.x() = ImGui::GetItemRectSize().x;
+    size_.y() = ImGui::GetItemRectSize().y;
+    if ((old_size - size_).norm() > 1e-2) {
+        emit<ResizeEvent>(ResizeEvent{old_size, size_});
     }
 }
 
@@ -91,12 +102,12 @@ void UIElement::addWheelEventHandler(std::function<void(const WheelEvent &)> han
 }
 
 void UIElement::close() {
-    if (top_application) {
-        top_application->push_closed_element(_handle);
+    if (gui_) {
+        gui_->pushClosedElement(handle_);
     }
-    style_sheet.visual.clear();
+    style_sheet_.visual.clear();
 }
 
-UIElement::~UIElement() { utils::println("element dtor: {}", _handle); }
+UIElement::~UIElement() { utils::println("element dtor: {}", handle_); }
 
 } // namespace vernon
