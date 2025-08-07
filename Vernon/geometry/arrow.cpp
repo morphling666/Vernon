@@ -1,4 +1,5 @@
 #include "arrow.h"
+#include "macro.h"
 
 namespace vernon {
 namespace geometry {
