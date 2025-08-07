@@ -14,7 +14,7 @@
 
 namespace vernon {
 
-class Application;
+class GUI;
 typedef int UIElementHandle;
 
 struct MouseDragEvent {
@@ -46,15 +46,16 @@ public:
     int width() const;
     int height() const;
 
-    UIElementHandle &handle() { return _handle; }
-    const UIElementHandle &handle() const { return _handle; }
-    const Eigen::Vector2f &globalPosition() const { return global_pos; }
-    const Eigen::Vector2f &localPosition() const { return local_pos; }
-    const Eigen::Vector2f &size() const { return _size; }
-    void setTopApplication(Application *app) { top_application = app; }
-    Application *topApplication() { return top_application; }
+    UIElementHandle &handle() { return handle_; }
+    const UIElementHandle &handle() const { return handle_; }
+    const Eigen::Vector2f &globalPosition() const { return global_pos_; }
+    const Eigen::Vector2f &localPosition() const { return local_pos_; }
+    const Eigen::Vector2f &size() const { return size_; }
+
+    void attachGUI(GUI *gui) { gui_ = gui; }
+    void addChild(UIElement *child);
     /// style sheet
-    StyleSheet &styleSheet() { return style_sheet; }
+    StyleSheet &styleSheet() { return style_sheet_; }
 
     void addMouseEventHandler(std::function<void(const MouseEvent &)> handler);
     void addKeyboardEventHandler(std::function<void(const KeyboardEvent &)> handler);
@@ -71,13 +72,13 @@ public:
     virtual ~UIElement();
 
 protected:
-    Application *top_application;
-    UIElementHandle _handle;
-    StyleSheet style_sheet;
+    GUI *gui_{nullptr};
+    UIElementHandle handle_{-1};
+    StyleSheet style_sheet_;
 
-    Eigen::Vector2f _size;
-    Eigen::Vector2f global_pos;
-    Eigen::Vector2f local_pos;
+    Eigen::Vector2f size_;
+    Eigen::Vector2f global_pos_;
+    Eigen::Vector2f local_pos_;
 };
 
 // class UIElementNew: protected SystemBase, protected utils::Transform2f {

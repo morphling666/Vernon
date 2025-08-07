@@ -19,7 +19,22 @@
 
 namespace vernon {
 
-PyGUI::PyGUI(int width, int height) : gui_("GUI", width, height) {}
+PyGUI::PyGUI(int width, int height) : gui_("GUI", width, height) {
+    // auto enable docking
+    gui_.buildElement<DockSpace>();
+}
+
+UIElementHandle PyGUI::buildWindow(std::string name) {
+    Window *window = gui_.buildElement<Window>(std::move(name));
+    return window->handle();
+}
+
+UIElementHandle PyGUI::buildText(std::string content) {
+    Text *text = gui_.buildElement<Text>(content);
+    return text->handle();
+}
+
+void PyGUI::addChild(UIElementHandle parent, UIElementHandle child) { gui_.buildDependency(child, parent); }
 
 bool PyGUI::shouldClose() const { return gui_.shouldClose(); }
 

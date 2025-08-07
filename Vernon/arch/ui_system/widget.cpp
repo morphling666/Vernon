@@ -6,9 +6,9 @@
 
 namespace vernon {
 
-Widget::Widget(const std::string &name) : UIElement(), _name(name) {}
+Widget::Widget(std::string name) : UIElement(), name_(std::move(name)) {}
 
-void Widget::begin() { ImGui::BeginChild(_name.c_str(), ImVec2(0, 0), 1); }
+void Widget::begin() { ImGui::BeginChild(name_.c_str(), ImVec2(0, 0), 1); }
 
 void Widget::update() {
     updateElementPos();
@@ -23,7 +23,7 @@ void Widget::update() {
         modifiers |= io.KeyAlt ? AltModifier : NoModifier;
         modifiers |= io.KeySuper ? SuperModifier : NoModifier;
         // keyboard press release
-        for (int key = ImGuiKey_Tab; key < ImGuiKey_COUNT; ++key) {
+        for (int key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_NamedKey_END; ++key) {
             ImGuiKeyData *key_data = ImGui::GetKeyData((ImGuiKey)key);
             if (!key_data)
                 continue;
@@ -38,7 +38,7 @@ void Widget::update() {
         }
         // mouse event
         Eigen::Vector2f global_mouse_pos(io.MousePos.x, io.MousePos.y);
-        Eigen::Vector2f local_mouse_pos = global_mouse_pos - global_pos;
+        Eigen::Vector2f local_mouse_pos = global_mouse_pos - global_pos_;
         Eigen::Vector2f mouse_delta(io.MouseDelta.x, io.MouseDelta.y);
         bool has_mouse_event = false;
         // left mouse
@@ -99,8 +99,8 @@ void Widget::update() {
         }
     }
     if (ImGui::BeginDragDropTargetCustom(
-            ImRect(global_pos.x(), global_pos.y(), global_pos.x() + _size.x(), global_pos.y() + _size.y()),
-            ImGui::GetID(_name.c_str()))) {
+            ImRect(global_pos_.x(), global_pos_.y(), global_pos_.x() + size_.x(), global_pos_.y() + size_.y()),
+            ImGui::GetID(name_.c_str()))) {
         emit<MouseDropEvent>(MouseDropEvent{});
         ImGui::EndDragDropTarget();
     }
@@ -109,16 +109,18 @@ void Widget::update() {
 
 void Widget::end() { ImGui::EndChild(); }
 
-UIElementHandle Widget::buildChildElement(const std::shared_ptr<UIElement> &element) {
-    return top_application->buildElement(element, _handle);
+void Widget::addChild(UIElement *elem) {
+    if (gui_) {
+        gui_->buildDependency(elem->handle(), handle_);
+    }
 }
 
 void Widget::closeChildren() {
-    if (top_application) {
-        for (auto &child : top_application->chilren(_handle))
-            top_application->push_closed_element(child->handle());
+    if (gui_) {
+        for (auto &child : gui_->chilren(handle_))
+            gui_->pushClosedElement(child->handle());
     }
-    style_sheet.visual.clear();
+    style_sheet_.visual.clear();
 }
 
 } // namespace vernon

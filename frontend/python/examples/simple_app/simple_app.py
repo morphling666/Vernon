@@ -1,33 +1,28 @@
-from system import System
-from application import Application
-
-
-class SimpleSystem(System):
-
-    def __init__(self):
-        super().__init__()
-        self._num = 0
-
-    def update(self):
-        self._num += 1
-
-    def fixed_update(self):
-        print(f"python fixed update, num={self._num}")
+from engine.application import Application
+from engine.ui_element.window import Window
+from engine.ui_element.text import Text
+from simple_system import SimpleSystem
+from engine.hot_reload import HotReload
+import time
 
 
 class SimpleApp(Application):
 
     def __init__(self):
         super().__init__()
-        self._count = 0
-        system = SimpleSystem()
-        id = self.sys_graph.addSystem(system=system)
+        self.system = SimpleSystem()
+        id = self.add_system(system=self.system)
         print(f"system id={id}")
+        self.add_ui()
 
-    def is_terminate(self):
-        self._count += 1
-        return self._count > 100000
+    def create_ui(self):
+        window = self._ui.Window()
+        print(f"window id={window._handle}")
+        text = self._ui.Text()
+        print(f"text id={text._handle}")
+        window.add_child(text)
 
 
-app = SimpleApp()
-app.run()
+with SimpleApp() as app:
+    app.run()
+    # app.loop()
