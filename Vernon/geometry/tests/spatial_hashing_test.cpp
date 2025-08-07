@@ -9,6 +9,7 @@ public:
     DummyObject() {}
     DummyObject(const Eigen::Vector3f &center, float radius) { bounds.emplace<SphereBound3f>(radius, center); }
     const Bounds3f &bound() const { return bounds; }
+    SphereBound3f getSphereBound() const { return *bounds.get<SphereBound3f>(); }
 
 private:
     Bounds3f bounds;

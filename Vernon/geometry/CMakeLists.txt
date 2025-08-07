@@ -9,7 +9,7 @@ set(CMAKE_AUTORCC OFF)
 file(GLOB BASE_SOURCE *.cpp)
 file(GLOB ALGORITHM_SOURCE algorithm/*.cpp)
 file(GLOB COMMON_SOURCE common/*.cpp)
-file(GLOB MESH_SOURCE mesh/*.cpp)
+file(GLOB MESH_SOURCE volume_mesh/*.cpp)
 file(GLOB SURFACE_MESH_SOURCE surface_mesh/*.cpp)
 file(GLOB VORONOI_SOURCE voronoi/*.cpp)
 

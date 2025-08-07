@@ -107,7 +107,9 @@ std::vector<ConstView<IteratableT>> split(const IteratableT &split_target, const
     Iterator new_pos;
     while ((new_pos = std::search(begin_iter, split_target.end(), ref_value.begin(), ref_value.end())) !=
            split_target.end()) {
-        split_list.emplace_back(ConstView<IteratableT>(begin_iter, new_pos));
+        if (begin_iter != new_pos) {
+            split_list.emplace_back(ConstView<IteratableT>(begin_iter, new_pos));
+        }
         begin_iter = new_pos + ref_value.size(); // Move past the last found position
     }
 

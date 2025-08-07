@@ -7,7 +7,7 @@ Text::Text(const std::string &content) : UIElement(), _content(content) {}
 
 void Text::pushStyleSheet() {
     UIElement::pushStyleSheet();
-    ImGui::SetCursorPos(ImVec2(local_pos.x(), local_pos.y()));
+    ImGui::SetCursorPos(ImVec2(local_pos_.x(), local_pos_.y()));
 }
 
 void Text::begin() {

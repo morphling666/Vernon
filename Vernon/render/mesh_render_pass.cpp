@@ -70,7 +70,7 @@ void MeshRenderPass::updateRenderInfo(int update_mode) {
         // }
     }
     int unique_vertex_idx = 0;
-    std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, geometry::MeshGroup> material_group; // = mesh->getMaterialGroup();
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
     std::unordered_map<int, geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
     for (auto group = material_group.begin(); group != material_group.end(); ++group) {
@@ -136,7 +136,7 @@ void MeshRenderPass::updateWholeMeshRenderInfo() {
     }
     flatten_render_buffer.clear();
     int unique_vertex_idx = 0;
-    std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, geometry::MeshGroup> material_group; // = mesh->getMaterialGroup();
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
     std::unordered_map<int, geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
     for (auto group = material_group.begin(); group != material_group.end(); ++group) {
@@ -324,10 +324,10 @@ void MeshRenderPass::renderFace(Scene *scene) {
     // return renderFlattenFace(scene);
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
-    std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, geometry::MeshGroup> material_group; // = mesh->getMaterialGroup();
     int max_light_num = 4;
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
-        Shader &shader = mg->second.material->shader;
+        Shader shader; // = mg->second.material->shader;
         shader.shaderBind();
         shader.SetUniformLocation(&mesh->transparency(), SCALAR_FLOAT, 1, "transparency");
         shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
@@ -382,7 +382,7 @@ void MeshRenderPass::renderFace(Scene *scene) {
 
         prepareRuntimeResource();
         // shader.SetUniformLocation(&mg->second.material->type, SCALAR_INT, 1, "material_type");
-        mg->second.material->loadUniformData();
+        // mg->second.material->loadUniformData();
 
         GLuint EBO;
         VernonOpenGLBackend.glGenBuffers(1, &EBO);
@@ -403,9 +403,9 @@ void MeshRenderPass::renderFlattenFace(Scene *scene) {
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
     for (auto &light : scene->getLights()) {
-        std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+        std::unordered_map<std::string, geometry::MeshGroup> material_group; // = mesh->getMaterialGroup();
         for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
-            Shader &shader = mg->second.material->shader;
+            Shader shader; // = mg->second.material->shader;
             shader.shaderBind();
             shader.SetUniformLocation(&mesh->transparency(), SCALAR_FLOAT, 1, "transparency");
             shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
@@ -443,8 +443,8 @@ void MeshRenderPass::renderFlattenFace(Scene *scene) {
             LightType light_type = light->type();
             shader.SetUniformLocation(&light_type, SCALAR_INT, 1, "lightType");
             prepareFlattenRuntimeResource();
-            shader.SetUniformLocation(&mg->second.material->type, SCALAR_INT, 1, "material_type");
-            mg->second.material->loadUniformData();
+            // shader.SetUniformLocation(&mg->second.material->type, SCALAR_INT, 1, "material_type");
+            // mg->second.material->loadUniformData();
 
             GLuint EBO;
             VernonOpenGLBackend.glGenBuffers(1, &EBO);
@@ -476,7 +476,7 @@ void MeshRenderPass::renderEdge(Scene *scene) {
     VernonOpenGLBackend.glGenBuffers(1, &EBO);
     VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     std::vector<int> triangle_index;
-    std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, geometry::MeshGroup> material_group; // = mesh->getMaterialGroup();
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
     for (auto comp = material_group.begin(); comp != material_group.end(); ++comp) {
         for (auto it = comp->second.face_index.begin(); it != comp->second.face_index.end(); ++it) {
@@ -610,7 +610,7 @@ void MeshRenderPass::findSilhouette(Scene *scene) {
 
 void MeshRenderPass::renderShadow() {
     prepareRuntimeResource();
-    std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, geometry::MeshGroup> material_group; // = mesh->getMaterialGroup();
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         GLuint EBO;
         VernonOpenGLBackend.glGenBuffers(1, &EBO);
@@ -627,10 +627,10 @@ void MeshRenderPass::renderShadow() {
 void MeshRenderPass::renderGbuffer() {
     Texture2D::bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadow_map);
     prepareRuntimeResource();
-    std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, geometry::MeshGroup> material_group; // = mesh->getMaterialGroup();
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
-        mg->second.material->diffuseTexture.bindTexture(GL_TEXTURE1);
-        mg->second.material->normalTexture.bindTexture(GL_TEXTURE2);
+        // mg->second.material->diffuseTexture.bindTexture(GL_TEXTURE1);
+        // mg->second.material->normalTexture.bindTexture(GL_TEXTURE2);
         GLuint EBO;
         VernonOpenGLBackend.glGenBuffers(1, &EBO);
         VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
@@ -792,7 +792,7 @@ void ScreenSpaceReflectionPass::renderFace(Scene *scene) {
         Texture2D::bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gbuffer.posTextureID);
 
         prepareRuntimeResource();
-        std::unordered_map<std::string, geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
+        std::unordered_map<std::string, geometry::MeshGroup> material_group; // = mesh->getMaterialGroup();
         for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
             GLuint EBO;
             VernonOpenGLBackend.glGenBuffers(1, &EBO);

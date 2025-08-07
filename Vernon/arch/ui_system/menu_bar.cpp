@@ -4,11 +4,12 @@
 
 namespace vernon {
 
-MenuItem::MenuItem(const std::string &name, const std::string &short_cut, bool selected, bool enable)
-    : UIElement(), _name(name), short_cut(short_cut), _selected(selected), _enable(enable) {}
+MenuItem::MenuItem(std::string name, std::string short_cut, bool selected, bool enable)
+    : UIElement(), name_(std::move(name)), short_cut_(std::move(short_cut)), selected_(selected), enable_(enable) {}
 
 void MenuItem::begin() {
-    if (ImGui::MenuItem(_name.c_str(), short_cut.c_str(), _selected, _enable)) {
+    // only display item when parent open
+    if (ImGui::MenuItem(name_.c_str(), short_cut_.c_str(), selected_, enable_)) {
         // save urdf file
         emit<TriggerEvent>(TriggerEvent());
     }
@@ -19,18 +20,18 @@ PopupMenu::PopupMenu() : UIElement() {}
 void PopupMenu::begin() {
     // <-- This is using IsItemHovered()
     if (ImGui::BeginPopupContextWindow()) {
-        for (auto &item : items) {
+        for (auto &item : items_) {
             item->begin();
         }
         ImGui::EndPopup();
     }
 }
 
-Menu::Menu(const std::string &name) : PopupMenu(), _name(name) {}
+Menu::Menu(std::string name) : PopupMenu(), name_(std::move(name)) {}
 
 void Menu::begin() {
-    if (ImGui::BeginMenu(_name.c_str())) {
-        for (auto &item : items) {
+    if (ImGui::BeginMenu(name_.c_str())) {
+        for (auto &item : items_) {
             item->begin();
         }
         ImGui::EndMenu();
@@ -41,7 +42,7 @@ MenuBar::MenuBar() : UIElement() {}
 
 void MenuBar::begin() {
     if (ImGui::BeginMenuBar()) {
-        for (auto &menu : menus) {
+        for (auto &menu : menus_) {
             menu->begin();
         }
         ImGui::EndMenuBar();

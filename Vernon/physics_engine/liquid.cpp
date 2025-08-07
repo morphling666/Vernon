@@ -32,9 +32,9 @@ WavePacket::WavePacket(const WaveRectangle &rec, const Eigen::Vector3f &v1, cons
     wave_length = 3.0 * lambda();
 }
 
-float WavePacket::lambda() { return 2.0 * PI / wavenumber; }
+float WavePacket::lambda() { return 2.0 * M_PI / wavenumber; }
 
-float WavePacket::steepness(float h) { return h * wavenumber / (2.0 * PI); }
+float WavePacket::steepness(float h) { return h * wavenumber / (2.0 * M_PI); }
 
 float WavePacket::vertexDistance() { return (p1 - p2).norm(); }
 
@@ -173,7 +173,7 @@ void Liquid::reset() {
 float Liquid::evalPhi(float u, float v) {
     u = u > 1.0 ? 1.0 : u;
     v = v > 1.0 ? 1.0 : v;
-    return (1.0 - std::cos(2.0 * PI * u)) * (1.0 - std::cos(2.0 * PI * v)) / 4.0;
+    return (1.0 - std::cos(2.0 * M_PI * u)) * (1.0 - std::cos(2.0 * M_PI * v)) / 4.0;
 }
 
 float Liquid::evalPhi(Eigen::Vector3f &x) {
@@ -204,7 +204,7 @@ void Liquid::subdividePacket(float delta_t) {
         if (packets[i].amplitude < 1e-6)
             packets_to_erase.emplace_back(i);
         if (packets[i].vertexDistance() > 3.0 * packets[i].lambda() ||
-            packets[i].groupVelocityAngle() > PI / 5.0) { // dist > 3 * lambda or angle > 18
+            packets[i].groupVelocityAngle() > M_PI / 5.0) { // dist > 3 * lambda or angle > 18
             std::pair<WavePacket, WavePacket> sub_wave = packets[i].geometricSubdivision();
             packets_to_subdivide.emplace_back(sub_wave.first);
             packets_to_subdivide.emplace_back(sub_wave.second);
@@ -231,7 +231,7 @@ void Liquid::emitWavePacket(int num, float v, float delta_t) {
     srand((unsigned)time(NULL));
     float gravity = 9.8;
     for (int i = 0; i < num; ++i) {
-        float theta = 2 * PI * (rand() % 40) / 180.0;
+        float theta = 2 * M_PI * (rand() % 40) / 180.0;
         float k = gravity / (v * v * std::pow(std::cos(theta), 2.0));
         int id = allocatePacketID();
         float left = prev_x + v * delta_t;

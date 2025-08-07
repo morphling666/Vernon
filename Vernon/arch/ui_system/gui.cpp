@@ -20,12 +20,11 @@
 
 namespace vernon {
 
-GUI::GUI(std::string name, int width, int height)
-    : max_alloc_handle(0), mouse_cursor(40, 40), reload(true), dpi_(1, 1) {
-    // root window
-    main_window = std::make_shared<MainWindow>(name, width, height);
-    element_map[-1] = main_window;
-    // main_window->setTopApplication(this);
+GUI::GUI(std::string name, int width, int height) {
+    // root window which handle is -1, default as parent of all elements
+    element_map_[-1] = std::make_unique<MainWindow>(std::move(name), width, height);
+    MainWindow *main_window = static_cast<MainWindow *>(element_map_[-1].get());
+    main_window->attachGUI(this);
     // Setup Dear ImGui context
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -75,7 +74,14 @@ GUI::GUI(std::string name, int width, int height)
     // io.Fonts->GetGlyphRangesJapanese());
     // IM_ASSERT(font != nullptr);
     assets_manager.init();
+
+    // build cursor here
+    buildElement<MouseCursor>(40, 40);
 }
+
+MouseCursor &GUI::getCursor() { return *(static_cast<MouseCursor *>(element_map_[0].get())); }
+
+const MainWindow &GUI::mainWindow() const { return *static_cast<const MainWindow *>(element_map_.at(-1).get()); }
 
 void GUI::setupIniConfig(const IniConfig &ini_config) {
     ini_config_ = ini_config;
@@ -85,13 +91,11 @@ void GUI::setupIniConfig(const IniConfig &ini_config) {
         io.IniSavingRate = ini_config_.save_rate;
 }
 
-int GUI::width() const { return main_window->width(); }
+int GUI::width() const { return mainWindow().width(); }
 
-int GUI::height() const { return main_window->height(); }
+int GUI::height() const { return mainWindow().height(); }
 
-void GUI::addUILoader(std::function<void()> ui_loader) { ui_elem_loader = ui_loader; }
-
-bool GUI::shouldClose() const { return main_window->shouldClose(); }
+bool GUI::shouldClose() const { return mainWindow().shouldClose(); }
 
 void GUI::update() {
     // Poll and handle events (inputs, window resize, etc.)
@@ -107,20 +111,14 @@ void GUI::update() {
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
-    // for runtime reload ui
-    if (reload && ui_elem_loader) {
-        main_window->closeChildren();
-        ui_elem_loader();
-        reload = false;
-    }
+
     // each loop check closed element
-    for (auto &handle : closed_elem) {
+    for (auto &handle : closed_elem_) {
         destroy(handle);
     }
-    closed_elem.clear();
+    closed_elem_.clear();
     // start update ui elements
-    mouse_cursor.begin();
-    update(main_window->handle());
+    update(mainWindow().handle());
 
     ImGui::Render();
 
@@ -148,52 +146,59 @@ void GUI::postUpdate() {
         ImGui::RenderPlatformWindowsDefault();
         glfwMakeContextCurrent(backup_current_context);
     }
-    glfwSwapBuffers(main_window->window());
+    glfwSwapBuffers(mainWindow().window());
 }
 
 void GUI::run() {
-    while (!main_window->shouldClose()) {
+    while (!mainWindow().shouldClose()) {
         update();
-        system_graph.execute();
+        // system_graph.execute();
         postUpdate();
     }
 }
 
 void GUI::update(UIElementHandle cur_handle) {
-    if (element_map[cur_handle]->styleSheet().visible) {
-        element_map[cur_handle]->pushStyleSheet();
-        element_map[cur_handle]->begin();
+    if (element_map_[cur_handle]->styleSheet().visible) {
+        element_map_[cur_handle]->pushStyleSheet();
+        element_map_[cur_handle]->begin();
         // element_map_immutable[cur_handle]->processEvent();
-        if (children_element.count(cur_handle)) {
-            for (auto &handle : children_element[cur_handle]) {
+        if (children_map_.count(cur_handle)) {
+            for (auto &handle : children_map_[cur_handle]) {
                 update(handle);
             }
         }
-        element_map[cur_handle]->end();
-        element_map[cur_handle]->popStyleSheet();
+        element_map_[cur_handle]->end();
+        element_map_[cur_handle]->popStyleSheet();
+    }
+}
+
+void GUI::pushClosedElement(UIElementHandle handle) {
+    if (handle != -1) {
+        // only close central managed elements
+        closed_elem_.push_back(handle);
     }
 }
 
 void GUI::destroy(UIElementHandle cur_handle) {
-    if (children_element.count(cur_handle)) {
-        std::list<UIElementHandle> children = children_element[cur_handle];
+    if (children_map_.count(cur_handle)) {
+        std::list<UIElementHandle> children = children_map_[cur_handle];
         for (auto &handle : children) {
             destroy(handle);
         }
         // children_element[cur_handle].clear();
-        children_element.erase(cur_handle);
+        children_map_.erase(cur_handle);
     }
-    element_map[cur_handle]->destroy();
-    element_map.erase(cur_handle);
-    if (parent_element.count(cur_handle)) {
-        UIElementHandle hd = parent_element[cur_handle];
-        for (auto it = children_element[hd].begin(); it != children_element[hd].end(); ++it) {
+    element_map_[cur_handle]->destroy();
+    element_map_.erase(cur_handle);
+    if (parent_map_.count(cur_handle)) {
+        UIElementHandle hd = parent_map_[cur_handle];
+        for (auto it = children_map_[hd].begin(); it != children_map_[hd].end(); ++it) {
             if (*it == cur_handle) {
-                children_element[hd].erase(it);
+                children_map_[hd].erase(it);
                 break;
             }
         }
-        parent_element.erase(cur_handle);
+        parent_map_.erase(cur_handle);
     }
 }
 
@@ -204,7 +209,7 @@ void GUI::destroy() {
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
-    destroy(main_window->handle());
+    destroy(mainWindow().handle());
 }
 
 } // namespace vernon

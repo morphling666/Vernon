@@ -7,15 +7,15 @@
 namespace vernon {
 namespace geometry {
 
-class SphereMesh : public SurfaceMesh {
+class SphereMeshCreator : public SurfaceMeshCreator {
 public:
-    SphereMesh(float radius = 0.5f, Eigen::Vector3f center = Eigen::Vector3f::Zero());
+    SphereMeshCreator(float radius = 0.5f, Eigen::Vector3f center = Eigen::Vector3f::Zero());
 
 private:
-    void buildMesh();
-    Sphere3f _sphere;
-    int latitude_level;
-    int longitude_level;
+    void buildMeshDesc(SurfaceMeshDescriptor *desc) override;
+    Sphere3f sphere_;
+    int latitude_level_;
+    int longitude_level_;
 };
 
 } // namespace geometry

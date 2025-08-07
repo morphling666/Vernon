@@ -1,7 +1,7 @@
 #ifndef CUBE_H
 #define CUBE_H
 
-#include "mesh/polygon_mesh.h"
+#include "volume_mesh/polygon_mesh.h"
 
 namespace vernon {
 namespace geometry {

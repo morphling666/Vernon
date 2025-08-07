@@ -4,14 +4,14 @@ namespace vernon {
 
 void AssetsManager::init() {
     // init shaderlib first
-    shader_lib = std::make_unique<render::ShaderLibrary>();
+    shader_lib_ = std::make_unique<render::ShaderLibrary>();
     // material lib depends on shader lib
-    material_lib = std::make_unique<render::MaterialLibrary>();
+    material_lib_ = std::make_unique<render::MaterialLibrary>();
 }
 
 void AssetsManager::destroy() {
-    shader_lib.reset();
-    material_lib.reset();
+    shader_lib_.reset();
+    material_lib_.reset();
 }
 
 AssetsManager::AssetsManager() {}

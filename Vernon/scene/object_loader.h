@@ -27,12 +27,12 @@ class ObjectLoader {
 public:
     ObjectLoader(std::filesystem::path file_path);
     /// \brief load obj file
-    std::vector<geometry::SurfaceMesh *> operator>>(Object &object);
+    std::vector<DeformableMeshComponent *> operator>>(Object &object);
     /// \brief save obj file
     void operator<<(Object &object);
 
 private:
-    std::vector<geometry::SurfaceMesh *> parser(Object &object);
+    std::vector<DeformableMeshComponent *> parser(Object &object);
     std::filesystem::path _path;
 };
 

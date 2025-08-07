@@ -28,32 +28,63 @@ public:
     friend class TreeNode;
     friend class MenuBar;
     GUI(std::string name, int width, int height);
-    void addUILoader(std::function<void()> ui_loader);
-    void reloadToggle() { reload = ~reload; }
+    DELETE_ALL(GUI)
+
     /// \brief specific the .ini file path and saving rate, ensure call this function before void run().
     void setupIniConfig(const IniConfig &ini_config);
     /// \brief if window_handle equal to -1, it build dock space on main glfw window
-    UIElementHandle buildDockSpace(UIElementHandle window_handle = -1) {
-        return buildElement(std::make_shared<DockSpace>());
+    DockSpace *buildDockSpace(UIElementHandle window_handle = -1) { return buildElement<DockSpace>(); }
+
+    MouseCursor &getCursor();
+
+    const MainWindow &mainWindow() const;
+
+    /// \brief centralized call to build ui elements
+    template <typename T, typename... Args> T *buildElement(Args &&...args) {
+        UIElementHandle handle = max_alloc_handle_++;
+        element_map_[handle] = std::make_unique<T>(std::forward<Args>(args)...);
+        element_map_[handle]->handle() = handle;
+        // default dependency
+        buildDependency(handle, -1);
+        element_map_[handle]->attachGUI(this);
+        return static_cast<T *>(element_map_[handle].get());
     }
-    /// \brief if dock_id equal to -1, that means window will not dock
-    UIElementHandle buildWindow(const std::shared_ptr<Window> &window, UIElementHandle dock_id = -1) {
-        return buildElement(window, dock_id);
+    void removeElement(UIElement *elem) {
+        if (elem->handle() == -1) {
+            // do nothing if wild element
+            return;
+        }
+        destroy(elem->handle());
     }
-    template <typename T> std::shared_ptr<T> getElement(UIElementHandle handle) {
-        if (element_map.count(handle))
-            return std::dynamic_pointer_cast<T>(element_map[handle]);
-        return nullptr;
+    void addChild(UIElement *parent, UIElement *child) { buildDependency(child->handle(), parent->handle()); }
+
+    void buildDependency(UIElementHandle handle, UIElementHandle parent_handle) {
+        if (element_map_.count(handle) && element_map_.count(parent_handle)) {
+            int old_parent = parent_map_[handle];
+            // no need to add dependency
+            if (old_parent == parent_handle)
+                return;
+            std::list<UIElementHandle> &chld = children_map_[old_parent];
+            for (auto it = chld.begin(); it != chld.end(); ++it) {
+                if (*it == handle) {
+                    it = chld.erase(it);
+                    break;
+                }
+            }
+            children_map_[parent_handle].emplace_back(handle);
+            parent_map_[handle] = parent_handle;
+        }
     }
+
     UIElement *parent(UIElementHandle handle) {
-        if (!parent_element.count(handle))
+        if (!parent_map_.count(handle))
             return nullptr;
-        return element_map[parent_element[handle]].get();
+        return element_map_[parent_map_[handle]].get();
     }
     std::vector<UIElement *> chilren(UIElementHandle handle) {
         std::vector<UIElement *> child;
-        for (auto &node : children_element[handle]) {
-            child.emplace_back(element_map[node].get());
+        for (auto &node : children_map_[handle]) {
+            child.emplace_back(element_map_[node].get());
         }
         return child;
     }
@@ -70,58 +101,29 @@ public:
     void update();
     void postUpdate();
 
-    virtual ~GUI();
-
-    MouseCursor mouse_cursor;
-    SystemGraph system_graph;
+    ~GUI();
 
 private:
-    void push_closed_element(UIElementHandle handle) { closed_elem.push_back(handle); }
-    UIElementHandle buildElement(const std::shared_ptr<UIElement> &element, UIElementHandle parent_handle = -1) {
-        UIElementHandle handle = max_alloc_handle++;
-        element_map[handle] = element;
-        // element_map[handle]->setTopApplication(this);
-        element_map[handle]->handle() = handle;
+    void pushClosedElement(UIElementHandle handle);
 
-        children_element[parent_handle].emplace_back(handle);
-        parent_element[handle] = parent_handle;
-        return handle;
-    }
-    void buildDependency(UIElementHandle handle, UIElementHandle parent_handle) {
-        if (element_map.count(handle) && element_map.count(parent_handle)) {
-            int old_parent = parent_element[handle];
-            // no need to add dependency
-            if (old_parent == parent_handle)
-                return;
-            std::list<UIElementHandle> &chld = children_element[old_parent];
-            for (auto it = chld.begin(); it != chld.end(); ++it) {
-                if (*it == handle) {
-                    it = chld.erase(it);
-                    break;
-                }
-            }
-            children_element[parent_handle].emplace_back(handle);
-            parent_element[handle] = parent_handle;
-        }
-    }
+    UIElementHandle max_alloc_handle_{0};
 
-    UIElementHandle max_alloc_handle;
+    std::unordered_map<UIElementHandle, std::unique_ptr<UIElement>> element_map_;
+
     // children window of one window
-    std::unordered_map<UIElementHandle, std::list<UIElementHandle>> children_element;
-    // parent window of one window
-    std::unordered_map<UIElementHandle, UIElementHandle> parent_element;
-    std::unordered_map<UIElementHandle, std::shared_ptr<UIElement>> element_map;
+    std::unordered_map<UIElementHandle, std::list<UIElementHandle>> children_map_;
 
-    std::shared_ptr<MainWindow> main_window;
+    // parent window of one window
+    std::unordered_map<UIElementHandle, UIElementHandle> parent_map_;
+
     // closed element vector
-    std::vector<UIElementHandle> closed_elem;
-    std::function<void()> ui_elem_loader;
-    std::atomic<bool> reload;
-    Eigen::Vector2f dpi_;
+    std::vector<UIElementHandle> closed_elem_;
+
+    Eigen::Vector2f dpi_{Eigen::Vector2f::Ones()};
     IniConfig ini_config_;
     std::chrono::time_point<std::chrono::high_resolution_clock> prev_timestamp;
     std::optional<std::chrono::time_point<std::chrono::high_resolution_clock>> cur_timestamp;
-    long long fps_;
+    long long fps_{0};
 };
 
 } // namespace vernon

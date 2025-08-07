@@ -25,8 +25,8 @@ void TreeNode::begin() {
     ImGui::SetNextItemOpen(is_open);
     is_open = ImGui::TreeNode(_name.c_str());
     if (ImGui::BeginDragDropSource()) {
-        ImGui::SetDragDropPayload("NODE", &_handle, sizeof(int));
-        ImGui::Text("node=%d", _handle);
+        ImGui::SetDragDropPayload("NODE", &handle_, sizeof(int));
+        ImGui::Text("node=%d", handle_);
         ImGui::EndDragDropSource();
     }
     if (is_open) {

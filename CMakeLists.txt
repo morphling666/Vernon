@@ -125,10 +125,10 @@ if (WIN32)
     pybind11_add_module(libvcore ${PYBIND_SOURCE})
     target_link_libraries(libvcore PRIVATE VCore)
     set_target_properties(libvcore PROPERTIES
-        LIBRARY_OUTPUT_DIRECTORY_DEBUG         ${CMAKE_CURRENT_LIST_DIR}/frontend/python
-        LIBRARY_OUTPUT_DIRECTORY_RELEASE       ${CMAKE_CURRENT_LIST_DIR}/frontend/python
-        LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO ${CMAKE_CURRENT_LIST_DIR}/frontend/python
-        LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL    ${CMAKE_CURRENT_LIST_DIR}/frontend/python
+        LIBRARY_OUTPUT_DIRECTORY_DEBUG         ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+        LIBRARY_OUTPUT_DIRECTORY_RELEASE       ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+        LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+        LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL    ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
     )
 elseif(APPLE)
     # link_directories(${IPOPT_LIBRARIES})
@@ -151,7 +151,7 @@ elseif(APPLE)
     )
     pybind11_add_module(libvcore ${PYBIND_SOURCE})
     target_link_libraries(libvcore PRIVATE VCore)
-    set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python)
+    set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
 endif()
 
 add_subdirectory(applications/robot_simulator)

@@ -2,7 +2,7 @@
 #define DEFERRED_SHADING_H
 
 #include "csm.h"
-#include "mesh_pass.h"
+#include "render_group.h"
 
 namespace vernon {
 namespace render {
@@ -45,9 +45,8 @@ protected:
     void directionalLightShading(const std::shared_ptr<DirectionalLight> &light);
     std::shared_ptr<GeometryPass> geometry_pass;
     const FrameBuffer &shading_framebuffer;
-    // RenderGroup light_render_group;
     std::vector<std::shared_ptr<Light>> derferred_lights;
-    std::vector<RenderGroup> light_render_group;
+    // std::vector<RenderGroup> light_render_group;
     std::vector<std::shared_ptr<DirectionalLight>> dir_lights;
     Shader stencil_shader;
     Shader shader;

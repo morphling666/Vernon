@@ -2,8 +2,8 @@
 #define DELAUNAY_3D_H
 
 #include "env.h"
-#include "geometry/mesh/polygon_mesh.h"
-#include "geometry/mesh/tetrahedral_mesh.h"
+#include "geometry/volume_mesh/polygon_mesh.h"
+#include "geometry/volume_mesh/tetrahedral_mesh.h"
 
 #include "render/shader.h"
 
@@ -117,8 +117,8 @@ private:
     std::unordered_map<int, bool> vertex_acute;
     std::unordered_map<int, int> original_acute_vertex;
     std::unordered_set<std::string> constrain_sig;
-    std::shared_ptr<TetrahedralMesh> delaunay_mesh;
-    std::shared_ptr<TetrahedralMesh> voronoi_mesh;
+    // std::shared_ptr<TetrahedralMesh> delaunay_mesh;
+    // std::shared_ptr<TetrahedralMesh> voronoi_mesh;
     std::unordered_set<int> vertex_idx;
     std::unordered_set<int> segment_idx;
     std::unordered_set<int> tetrahedral_idx;

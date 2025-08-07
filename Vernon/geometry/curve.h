@@ -2,7 +2,7 @@
 #define CURVE_H
 
 #include "backends/OpenGL/opengl_impl.h"
-#include "primitive.h"
+#include "shape.hpp"
 #include <Eigen/Eigen>
 #include <vector>
 
@@ -25,7 +25,7 @@ enum class CurveFitMethod { CubicSpline };
 
 enum class ChaikinPower { SquareChaikin, CubicChaikin };
 
-class Curve : public Primitive {
+class Curve : public ShapeTrait3f {
 public:
     Curve();
     Curve(std::vector<Eigen::Vector2f> &points);

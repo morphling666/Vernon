@@ -1,7 +1,7 @@
 #ifndef CSM_RENDER_PASS
 #define CSM_RENDER_PASS
 
-#include "mesh_pass.h"
+// #include "mesh_pass.h"
 #include "render/framebuffer.h"
 #include "render/light/light.h"
 #include "render_group.h"
@@ -38,7 +38,7 @@ protected:
 
 class ShadowMapPass : public RenderPass {
 public:
-    ShadowMapPass(RenderContext *ctx, DirectionalLight *light, MeshManager *manager, int width, int height,
+    ShadowMapPass(RenderContext *ctx, DirectionalLight *light, SurfaceMeshPass *manager, int width, int height,
                   int slice = 1);
     void render() override;
 
@@ -63,7 +63,7 @@ protected:
     RenderContext *context;
     // avoid too much light, just assume sun light
     DirectionalLight *sun_light;
-    MeshManager *mesh_manager;
+    SurfaceMeshPass *mesh_manager;
 };
 
 } // namespace render
