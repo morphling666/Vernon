@@ -2,8 +2,6 @@ from engine.application import Application
 from engine.ui_element.window import Window
 from engine.ui_element.text import Text
 from simple_system import SimpleSystem
-from engine.hot_reload import HotReload
-import time
 
 
 class SimpleApp(Application):
@@ -25,4 +23,3 @@ class SimpleApp(Application):
 
 with SimpleApp() as app:
     app.run()
-    # app.loop()
