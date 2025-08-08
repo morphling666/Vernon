@@ -4,8 +4,8 @@
 #include "utils/result.hpp"
 #include <filesystem>
 
-class aiNode;
-class aiScene;
+struct aiNode;
+struct aiScene;
 namespace vernon {
 
 class Object;
