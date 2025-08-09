@@ -10,5 +10,5 @@ class Text(UIElement):
 
     @staticmethod
     def build_element(gui, elem, **kwargs):
-        elem._handle = gui.impl.buildText("text")
+        elem._handle = gui._impl.buildText("text")
         return elem

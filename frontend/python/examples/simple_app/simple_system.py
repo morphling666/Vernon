@@ -1,5 +1,4 @@
 from engine.system import System
-from engine.ui_element.ui_element import ui_attr, create_ui
 from engine.hot_reload import HotReload
 from engine.serializer import Serializer
 
@@ -18,10 +17,6 @@ class SimpleObjectEditor:
     def __init__(self, obj):
         self._obj = obj
 
-    def createGUI(self, gui):
-        elem = create_ui(gui, self._obj)
-        return elem
-
 
 @HotReload.register
 class SimpleSystem(System):
@@ -36,6 +31,4 @@ class SimpleSystem(System):
         self._num += 1
 
     def fixed_update(self):
-        a = 1
         print(f"python fixed update, num={self._num}")
-        #print(f"reload")

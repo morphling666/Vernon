@@ -2,7 +2,7 @@ import sys
 import os
 import argparse
 from engine.lib_loader import libvcore
-from engine.joint import BaseJointType
+from engine.robotics.joint import BaseJointType
 
 
 class RobotConfig:
@@ -16,10 +16,10 @@ class SimRobot:
 
     def __init__(self):
         # digit twin
-        self.impl = libvcore.PyRobot()
+        self._impl = libvcore.PyRobot()
 
     def import_from_urdf(self, path, flag=BaseJointType.FixedBase):
-        self.impl.importFromURDF(path, int(flag))
+        self._impl.importFromURDF(path, flag.value)
 
     def set_cmd(self, cmd):
         pass

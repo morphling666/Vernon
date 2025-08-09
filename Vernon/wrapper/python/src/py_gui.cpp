@@ -42,4 +42,6 @@ void PyGUI::update() { gui_.update(); }
 
 void PyGUI::postUpdate() { gui_.postUpdate(); }
 
+GUI &PyGUI::getGUI() { return gui_; }
+
 } // namespace vernon
