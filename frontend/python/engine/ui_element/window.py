@@ -10,6 +10,6 @@ class Window(UIElement):
 
     @staticmethod
     def build_element(gui, elem, **kwargs):
-        elem._handle = gui.impl.buildWindow("window")
+        elem._handle = gui._impl.buildWindow("window")
         elem._gui = gui
         return elem

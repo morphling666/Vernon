@@ -10,19 +10,19 @@ class GUI:
     def __init__(self, width, height):
         self.width = width
         self.height = height
-        self.impl = libvcore.PyGUI(width, height)
+        self._impl = libvcore.PyGUI(width, height)
 
     def add_child(self, parent, child):
-        self.impl.addChild(parent._handle, child._handle)
+        self._impl.addChild(parent._handle, child._handle)
 
     def update(self):
-        self.impl.update()
+        self._impl.update()
 
     def post_update(self):
-        self.impl.postUpdate()
+        self._impl.postUpdate()
 
     def is_closed(self):
-        return self.impl.shouldClose()
+        return self._impl.shouldClose()
 
     @classmethod
     def register(cls, elem_cls):

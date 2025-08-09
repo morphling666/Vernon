@@ -14,6 +14,7 @@ public:
     bool shouldClose() const;
     void update();
     void postUpdate();
+    GUI &getGUI();
 
 private:
     GUI gui_;

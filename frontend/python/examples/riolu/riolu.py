@@ -6,10 +6,10 @@ import json
 
 from examples.riolu.server import RobotExecutor, RioluServer
 from device.feetech.st_servo import FeetechSTServo, FeetechSTServoManager, STS_MOVING_SPEED
-from engine.observer import Observer
+from engine.robotics.observer import Observer
 from examples.riolu.wbc import WholeBodyController, RLWholeBodyController, Config
-from engine.robot import PhysRobot, RobotConfig
-from engine.joint import RevoluteJoint, deg_to_radian, radian_to_deg
+from engine.robotics.robot import PhysRobot, RobotConfig
+from engine.robotics.joint import RevoluteJoint, deg_to_radian, radian_to_deg
 
 project_path = os.path.abspath(os.path.dirname(__file__))
 
