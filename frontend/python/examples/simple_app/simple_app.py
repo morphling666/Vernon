@@ -8,8 +8,11 @@ from engine.ui_element.window import Window
 from engine.lib_loader import libvcore
 import os
 
-urdf_path = os.path.join(os.path.abspath(os.path.dirname(__file__)),
-                         "../riolu/assets/urdf/riolu_merge.urdf")
+riolu_urdf_path = os.path.join(os.path.abspath(os.path.dirname(__file__)),
+                               "../riolu/assets/urdf/riolu_merge.urdf")
+little_dog_urdf_path = os.path.join(
+    os.path.abspath(os.path.dirname(__file__)),
+    "../../../../Vernon/robotics/models/littledog/LittleDog.urdf")
 
 
 class SimpleApp(Application):
@@ -17,9 +20,7 @@ class SimpleApp(Application):
     def __init__(self):
         super().__init__()
         self.add_ui()
-        self.robot = SimpleRobot(
-            "/Users/yuanxinyu/Vernon/Vernon/robotics/models/littledog/LittleDog.urdf"
-        )
+        self.robot = SimpleRobot(little_dog_urdf_path)
         self.system = SimpleSystem(robot=self.robot)
         id = self.add_system(system=self.system)
         print(f"system id={id}")

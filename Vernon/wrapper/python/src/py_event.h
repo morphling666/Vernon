@@ -2,6 +2,7 @@
 #define VERNON_PYTHON_EVENT_H
 
 #include "env.h"
+#include <queue>
 
 namespace vernon {
 
