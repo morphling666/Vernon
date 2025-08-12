@@ -10,7 +10,7 @@ class GUI:
         self._impl = libvcore.PyGUI()
 
     def add_child(self, parent, child):
-        self._impl.addChild(parent._handle, child._handle)
+        self._impl.addChild(parent.handle(), child.handle())
 
     def load_style_sheet(self, elem, path):
         '''local css for each elem'''

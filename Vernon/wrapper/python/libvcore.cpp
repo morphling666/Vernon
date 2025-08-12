@@ -21,18 +21,23 @@ PYBIND11_MODULE(libvcore, m) {
         .def("render", &vn::PyScene::render);
     py::class_<vn::PyGUI>(m, "PyGUI")
         .def(py::init<>())
-        .def("buildWindow", &vn::PyGUI::buildWindow)
-        .def("buildText", &vn::PyGUI::buildText)
-        .def("buildWidget", &vn::PyGUI::buildWidget)
         .def("addChild", &vn::PyGUI::addChild)
         .def("shouldClose", &vn::PyGUI::shouldClose)
         .def("update", &vn::PyGUI::update)
         .def("postUpdate", &vn::PyGUI::postUpdate);
     py::class_<vn::PyText>(m, "PyText")
-        .def(py::init<vn::UIElementHandle, vn::PyGUI *>())
+        .def(py::init<std::string, vn::PyGUI *>())
+        .def("handle", &vn::PyText::handle)
         .def("setContent", &vn::PyText::setContent);
-    py::class_<vn::PyWindow>(m, "PyWindow").def(py::init<vn::UIElementHandle, vn::PyGUI *>());
-    py::class_<vn::PyWidget>(m, "PyWidget").def(py::init<vn::UIElementHandle, vn::PyGUI *>());
+    py::class_<vn::PyButton>(m, "PyButton")
+        .def(py::init<std::string, vn::PyGUI *>())
+        .def("handle", &vn::PyButton::handle);
+    py::class_<vn::PyWindow>(m, "PyWindow")
+        .def(py::init<std::string, vn::PyGUI *>())
+        .def("handle", &vn::PyWindow::handle);
+    py::class_<vn::PyWidget>(m, "PyWidget")
+        .def(py::init<std::string, vn::PyGUI *>())
+        .def("handle", &vn::PyWidget::handle);
     py::class_<vn::PyApplication>(m, "PyApplication")
         .def(py::init<>())
         .def("addGUI", &vn::PyApplication::addGUI)

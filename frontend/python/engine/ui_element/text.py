@@ -12,8 +12,7 @@ class Text(UIElement):
 
     @staticmethod
     def build_element(gui, elem, **kwargs):
-        elem._handle = gui._impl.buildText(elem._content)
-        elem._impl = libvcore.PyText(elem._handle, gui._impl)
+        elem._impl = libvcore.PyText(elem._content, gui._impl)
         elem._gui = gui
         return elem
 

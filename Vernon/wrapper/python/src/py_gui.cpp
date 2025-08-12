@@ -19,21 +19,6 @@
 
 namespace vernon {
 
-UIElementHandle PyGUI::buildWindow(std::string name) {
-    auto *window = gui_->buildElement<Window>(std::move(name));
-    return window->handle();
-}
-
-UIElementHandle PyGUI::buildWidget(std::string name) {
-    auto *widget = gui_->buildElement<Widget>(std::move(name));
-    return widget->handle();
-}
-
-UIElementHandle PyGUI::buildText(std::string content) {
-    Text *text = gui_->buildElement<Text>(content);
-    return text->handle();
-}
-
 void PyGUI::addChild(UIElementHandle parent, UIElementHandle child) { gui_->buildDependency(child, parent); }
 
 bool PyGUI::shouldClose() const { return gui_->shouldClose(); }

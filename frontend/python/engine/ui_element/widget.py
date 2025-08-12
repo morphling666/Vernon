@@ -12,7 +12,6 @@ class Widget(UIElement):
 
     @staticmethod
     def build_element(gui, elem, **kwargs):
-        elem._handle = gui._impl.buildWidget(elem._name)
-        elem._impl = libvcore.PyWidget(elem._handle, gui._impl)
+        elem._impl = libvcore.PyWidget(elem._name, gui._impl)
         elem._gui = gui
         return elem
