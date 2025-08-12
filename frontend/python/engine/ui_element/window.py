@@ -12,7 +12,6 @@ class Window(UIElement):
 
     @staticmethod
     def build_element(gui, elem, **kwargs):
-        elem._handle = gui._impl.buildWindow(elem._name)
-        elem._impl = libvcore.PyWindow(elem._handle, gui._impl)
+        elem._impl = libvcore.PyWindow(elem._name, gui._impl)
         elem._gui = gui
         return elem
