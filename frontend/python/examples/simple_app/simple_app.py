@@ -45,7 +45,7 @@ class SimplePlugin:
         def handle_event(event: TestEvent):
             print(f"event value={event.value}")
 
-        window.subscribe_other(self.system, TestEvent, handle_event)
+        window.subscribe(TestEvent, handle_event, self.system)
 
         Inspector.create_ui(self.system._robot, gui, window)
 
