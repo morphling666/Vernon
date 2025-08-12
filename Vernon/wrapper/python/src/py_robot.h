@@ -1,18 +1,14 @@
-#ifndef VERNON_PYTHON_APPLICATION_H
-#define VERNON_PYTHON_APPLICATION_H
+#ifndef VERNON_PYTHON_ROBOT_H
+#define VERNON_PYTHON_ROBOT_H
 
-#include "env.h"
-#include "robotics/robot.h"
+#include "py_object.h"
 
 namespace vernon {
 
-class PyRobot {
+class PyRobot : public PyObject {
 public:
     PyRobot();
     void importFromURDF(const std::string &path, int flags = 0);
-
-private:
-    robotics::Robot robot_;
 };
 
 } // namespace vernon

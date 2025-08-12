@@ -107,8 +107,8 @@ void MainWindow::initCallback() {
         if (gl_win->mouse_callback && !io.WantCaptureMouse) {
             double x, y;
             glfwGetCursorPos(window, &x, &y);
-            gl_win->mouse_callback(MouseEvent(glfw_modifier_map[mods], glfw_button_map[button], glfw_action_map[action],
-                                              Eigen::Vector2f(x, y)));
+            gl_win->mouse_callback(MouseEvent{glfw_modifier_map[mods], glfw_button_map[button], glfw_action_map[action],
+                                              Eigen::Vector2f(x, y)});
         }
     });
     glfwSetKeyCallback(window_, [](GLFWwindow *window, int key, int scancode, int action, int mods) {
@@ -117,7 +117,7 @@ void MainWindow::initCallback() {
         // io.AddKeyEvent(ImGuiKey_A, action == GLFW_PRESS);
         // std::cout << "imgui want capture key:" << io.WantCaptureKeyboard << std::endl;
         if (gl_win->key_callback && !io.WantCaptureKeyboard)
-            gl_win->key_callback(KeyboardEvent(glfw_modifier_map[mods], glfw_key_map[key], glfw_action_map[action]));
+            gl_win->key_callback(KeyboardEvent{glfw_modifier_map[mods], glfw_key_map[key], glfw_action_map[action]});
     });
     glfwSetCursorPosCallback(window_, [](GLFWwindow *window, double xpos, double ypos) {
         MainWindow *gl_win = (MainWindow *)glfwGetWindowUserPointer(window);
@@ -146,20 +146,20 @@ void MainWindow::initCallback() {
             Eigen::Vector2f pos(xpos, ypos);
             if (mouse_left_status == GLFW_PRESS) {
                 // left mouse move
-                gl_win->mouse_callback(MouseEvent(glfw_modifier_map[modifiers], LeftButton, MouseMove, pos));
+                gl_win->mouse_callback(MouseEvent{glfw_modifier_map[modifiers], LeftButton, MouseMove, pos});
             } else if (mouse_right_status == GLFW_PRESS) {
                 // right mouse move
-                gl_win->mouse_callback(MouseEvent(glfw_modifier_map[modifiers], RightButton, MouseMove, pos));
+                gl_win->mouse_callback(MouseEvent{glfw_modifier_map[modifiers], RightButton, MouseMove, pos});
             } else {
                 // no button move
-                gl_win->mouse_callback(MouseEvent(glfw_modifier_map[modifiers], NoButton, MouseMove, pos));
+                gl_win->mouse_callback(MouseEvent{glfw_modifier_map[modifiers], NoButton, MouseMove, pos});
             }
         }
     });
     glfwSetScrollCallback(window_, [](GLFWwindow *window, double xoffset, double yoffset) {
         MainWindow *gl_win = (MainWindow *)glfwGetWindowUserPointer(window);
         if (gl_win->scroll_callback)
-            gl_win->scroll_callback(WheelEvent(Eigen::Vector2f(xoffset, yoffset)));
+            gl_win->scroll_callback(WheelEvent{Eigen::Vector2f(xoffset, yoffset)});
     });
 }
 
