@@ -1,6 +1,6 @@
 import torch
 import math
-from engine.controller import Controller
+from engine.robotics.controller import Controller
 import numpy as np
 import yaml
 

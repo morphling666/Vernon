@@ -56,7 +56,7 @@ set(CMAKE_TOOLCHAIN_FILE "${VCPKG_DIR}/scripts/buildsystems/vcpkg.cmake" CACHE S
 if (WIN32)
     set(CMAKE_PREFIX_PATH "${VCPKG_DIR}/installed/${ARCHITECTURE}-windows")
     # make assimp to find stb
-    list(APPEND CMAKE_MODULE_PATH "${VCPKG_DIR}/installed/${ARCHITECTURE}-windows/share/stb")
+    # list(APPEND CMAKE_MODULE_PATH "${VCPKG_DIR}/installed/${ARCHITECTURE}-windows/share/stb")
 elseif(APPLE)
     set(CMAKE_PREFIX_PATH "${VCPKG_DIR}/installed/${ARCHITECTURE}-osx")
     # make assimp to find stb

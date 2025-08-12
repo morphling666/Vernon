@@ -1,41 +1,41 @@
 from engine.system import System
-from engine.ui_element.ui_element import ui_attr, create_ui
+from engine.robotics.robot import SimRobot
 from engine.hot_reload import HotReload
-from engine.serializer import Serializer
+from engine.serializer import Serializer, ParamField
 
 
-class SimpleObject:
+class TestEvent:
 
-    def __init__(self, name):
-        self._name = name
-
-    def name(self):
-        return self._name
+    def __init__(self, value):
+        self.value = value
 
 
-class SimpleObjectEditor:
-
-    def __init__(self, obj):
-        self._obj = obj
-
-    def createGUI(self, gui):
-        elem = create_ui(gui, self._obj)
-        return elem
+class Skeleton:
+    dof = ParamField(default=12, ui="Text")
 
 
-@HotReload.register
+class SimpleRobot(SimRobot):
+    path = ParamField(default="", ui="Text")
+    skeleton = ParamField(default=Skeleton(), ui="Widget")
+
+    def __init__(self, path):
+        super().__init__("Simple Robot")
+        self.path = path
+        self.import_from_urdf(path=path)
+
+
+# @HotReload.register
 class SimpleSystem(System):
 
-    def __init__(self):
+    def __init__(self, robot):
         super().__init__()
         self._num = 0
-        # self._obj = SimpleObject("simple_obj")
-        # print(f"system name={self._obj.name()}")
+        self._robot = robot
+        self._name = self._robot.name
 
     def update(self):
         self._num += 1
 
     def fixed_update(self):
-        a = 1
-        print(f"python fixed update, num={self._num}")
-        #print(f"reload")
+        self.publish(TestEvent(self._num))
+        self._robot.name = f"{self._name}_{self._num}"

@@ -13,9 +13,8 @@ class Game(Application):
 
     def is_terminate(self):
         self._count += 1
-        return False
-        # return self._count > 100000
+        return self._count > 100000
 
 
-app = Game()
-app.run()
+with Game() as app:
+    app.run()

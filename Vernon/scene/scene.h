@@ -32,7 +32,7 @@ public:
         Object *obj{nullptr};
     };
 
-    Scene(const std::string &name = "");
+    Scene(std::string name = "");
     const std::string &name() const { return name_; }
     int width() const;
     int height() const;

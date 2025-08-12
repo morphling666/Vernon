@@ -256,59 +256,27 @@ enum DeviceAction : uint32_t {
 };
 
 struct MouseEvent {
-public:
-    MouseEvent(KeyboardModifier modifiers, MouseButton buttons, DeviceAction action,
-               const Eigen::Vector2f &pos = Eigen::Vector2f::Zero())
-        : _modifiers(modifiers), _buttons(buttons), _action(action), _position(pos) {
-        // encoding = (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action) << 32 |
-        //            static_cast<uint64_t>(buttons);
-    }
-    const KeyboardModifier &modifiers() const { return _modifiers; }
-    const MouseButton &buttons() const { return _buttons; }
-    const DeviceAction &action() const { return _action; }
-    const Eigen::Vector2f &position() const { return _position; }
-    KeyboardModifier &modifiers() { return _modifiers; }
-    MouseButton &buttons() { return _buttons; }
-    DeviceAction &action() { return _action; }
-    Eigen::Vector2f &position() { return _position; }
-
-private:
-    KeyboardModifier _modifiers;
-    MouseButton _buttons;
-    DeviceAction _action;
-    Eigen::Vector2f _position;
+    float x() const { return position.x(); }
+    float y() const { return position.y(); }
+    KeyboardModifier modifiers;
+    MouseButton buttons;
+    DeviceAction action;
+    Eigen::Vector2f position;
 };
 
 struct KeyboardEvent {
-public:
-    KeyboardEvent(KeyboardModifier modifiers, Key key, DeviceAction action)
-        : _modifiers(modifiers), _key(key), _action(action) {
-        // encoding =
-        //     (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action) << 32 |
-        //     static_cast<uint64_t>(key);
-    }
-    KeyboardModifier modifiers() const { return _modifiers; }
-    Key key() const { return _key; }
-    DeviceAction action() const { return _action; }
-
-private:
-    KeyboardModifier _modifiers;
-    Key _key;
-    DeviceAction _action;
+    KeyboardModifier modifiers;
+    Key key;
+    DeviceAction action;
 };
 
 struct WheelEvent {
-    WheelEvent(const Eigen::Vector2f &offset = Eigen::Vector2f::Zero()) : _offset(offset) {
-        // encoding = static_cast<uint64_t>(WheelMove) << 32;
-    }
-    Eigen::Vector2f offset() const { return _offset; }
-
-private:
-    Eigen::Vector2f _offset;
+    float x() const { return offset.x(); }
+    float y() const { return offset.y(); }
+    Eigen::Vector2f offset;
 };
 
 struct TriggerEvent {
-    TriggerEvent() : trigger(true) {}
     bool trigger;
 };
 
