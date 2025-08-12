@@ -76,6 +76,14 @@ public:
         }
     }
 
+    UIElement *getElement(UIElementHandle handle) {
+        auto iter = element_map_.find(handle);
+        if (iter != element_map_.end()) {
+            return iter->second.get();
+        }
+        return nullptr;
+    }
+
     UIElement *parent(UIElementHandle handle) {
         if (!parent_map_.count(handle))
             return nullptr;
