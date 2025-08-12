@@ -31,9 +31,10 @@ float BRDF::computeDiffuse(Eigen::Vector3f &normal, geometry::Ray3f &ray) {
     return diffuse;
 }
 
-Scene::Scene(const std::string &name) : name_(name) {
-    if (!name.length())
+Scene::Scene(std::string name) : name_(std::move(name)) {
+    if (!name_.length()) {
         name_ = "Scene";
+    }
     active_camera = nullptr;
     render_context_.scene = this;
     mesh_pass_ = std::make_shared<render::SurfaceMeshPass>();

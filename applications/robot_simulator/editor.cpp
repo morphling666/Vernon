@@ -207,14 +207,14 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm_(BaseState) {
         // handle mouse event in base state
         return mouseEventHandler(event);
     }).transition<WheelEvent>(BaseState, [this](const WheelEvent &event) {
-        cameraViewScale(event.offset());
+        cameraViewScale(event.offset);
         return BaseState;
     }).transition<KeyboardEvent>(BaseState, [this](const KeyboardEvent &event) {
         // handle keyboard event in base state
         return keyboardEventHandler(event);
     }).transition<KeyboardEvent>(InSimState, [this](const KeyboardEvent &event) {
-        if (event.action() == KeyPress) {
-            switch (event.key()) {
+        if (event.action == KeyPress) {
+            switch (event.key) {
             case Key_U:
                 simulatorEnd();
                 return BaseState;
@@ -501,62 +501,62 @@ void RobotSim::updateHierarchy() {
 }
 
 RobotSimState RobotSim::mouseEventHandler(const MouseEvent &event) {
-    if (event.buttons() == LeftButton) {
-        if (event.modifiers() == ControlModifier) {
-            if (event.action() == MousePress) {
-                cur_cursor_pos = event.position();
+    if (event.buttons == LeftButton) {
+        if (event.modifiers == ControlModifier) {
+            if (event.action == MousePress) {
+                cur_cursor_pos = event.position;
                 return BaseState;
-            } else if (event.action() == MouseMove) {
-                cameraFocusMove(event.position());
+            } else if (event.action == MouseMove) {
+                cameraFocusMove(event.position);
                 return BaseState;
-            } else if (event.action() == MouseRelease) {
-                cur_cursor_pos = event.position();
+            } else if (event.action == MouseRelease) {
+                cur_cursor_pos = event.position;
                 return BaseState;
             }
-        } else if (event.modifiers() == ShiftModifier) {
-            if (event.action() == MousePress) {
-                cur_cursor_pos = event.position();
-                addToSelectObject(event.position());
+        } else if (event.modifiers == ShiftModifier) {
+            if (event.action == MousePress) {
+                cur_cursor_pos = event.position;
+                addToSelectObject(event.position);
                 return BaseState;
-            } else if (event.action() == MouseMove) {
-                cur_cursor_pos = event.position();
+            } else if (event.action == MouseMove) {
+                cur_cursor_pos = event.position;
                 return BaseState;
-            } else if (event.action() == MouseRelease) {
-                cur_cursor_pos = event.position();
+            } else if (event.action == MouseRelease) {
+                cur_cursor_pos = event.position;
                 return BaseState;
             }
         } else {
             // select object
-            if (event.action() == MousePress) {
-                cur_cursor_pos = event.position();
+            if (event.action == MousePress) {
+                cur_cursor_pos = event.position;
                 return BaseState;
-            } else if (event.action() == MouseMove) {
+            } else if (event.action == MouseMove) {
                 // nothing
-                selectObject(event.position());
+                selectObject(event.position);
                 return BaseState;
-            } else if (event.action() == MouseRelease) {
-                cur_cursor_pos = event.position();
+            } else if (event.action == MouseRelease) {
+                cur_cursor_pos = event.position;
                 return BaseState;
             }
         }
-    } else if (event.buttons() == RightButton) {
-        if (event.modifiers() == ControlModifier) {
+    } else if (event.buttons == RightButton) {
+        if (event.modifiers == ControlModifier) {
             // nothing
-        } else if (event.modifiers() == NoModifier) {
-            if (event.action() == MousePress) {
-                cur_cursor_pos = event.position();
+        } else if (event.modifiers == NoModifier) {
+            if (event.action == MousePress) {
+                cur_cursor_pos = event.position;
                 return BaseState;
-            } else if (event.action() == MouseMove) {
-                cameraRotateByFocus(event.position());
+            } else if (event.action == MouseMove) {
+                cameraRotateByFocus(event.position);
                 return BaseState;
-            } else if (event.action() == MouseRelease) {
-                cur_cursor_pos = event.position();
+            } else if (event.action == MouseRelease) {
+                cur_cursor_pos = event.position;
                 return BaseState;
             }
         }
     } else {
         // No Button
-        if (event.modifiers() == NoModifier) {
+        if (event.modifiers == NoModifier) {
             return BaseState;
         }
     }
@@ -564,8 +564,8 @@ RobotSimState RobotSim::mouseEventHandler(const MouseEvent &event) {
 }
 
 RobotSimState RobotSim::keyboardEventHandler(const KeyboardEvent &event) {
-    if (event.action() == KeyPress) {
-        switch (event.key()) {
+    if (event.action == KeyPress) {
+        switch (event.key) {
         case Key_W:
             cameraPositionMove(FORWARD);
             break;
@@ -595,8 +595,8 @@ RobotSimState RobotSim::keyboardEventHandler(const KeyboardEvent &event) {
             // event.key());
             break;
         }
-    } else if (event.action() == KeyRelease) {
-        switch (event.key()) {
+    } else if (event.action == KeyRelease) {
+        switch (event.key) {
         case Key_Space:
             closeOptionMenu();
             break;

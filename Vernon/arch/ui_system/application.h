@@ -24,7 +24,7 @@ public:
 
     void removeSystem(SystemBase *system);
 
-    void addDependency(SystemBase *depender, SystemBase *depende);
+    void addDependency(SystemBase *depender, SystemBase *dependee);
 
     void run();
 
