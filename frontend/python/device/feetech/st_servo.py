@@ -1,5 +1,6 @@
 import math
-from actuator import Actuator, ActuatorManager
+from engine.robotics.actuator import Actuator, ActuatorManager
+from engine.serializer import ParamField
 from device.feetech.STservo_sdk import *
 
 FULL_ROTATION_VALUE = 4095
@@ -14,34 +15,17 @@ RPM_TO_RAD_PER_SEC = 2 * math.pi / 60  # Convert RPM to radian per second
 
 # ST serise motor
 class FeetechSTServo(Actuator):
+    motor_id = ParamField(default=1, require=True, ui="Text")
+    current_pos = ParamField(default=0, require=True, ui="Text")
+    current_speed = ParamField(default=0, require=True, ui="Text")
 
-    def __init__(self, packet_handler, motor_id: int) -> None:
-        self.control_modes = 0
-        self._packet_handler = packet_handler
-        self._id = motor_id
+    def __init__(self, motor_id: int) -> None:
+        self.motor_id = motor_id
         self.current_pos = 0
         self.current_speed = 0
-        self.acc = 50
 
-    def get_status(self):
-        sts_present_position, sts_present_speed, sts_comm_result, sts_error = self._packet_handler.ReadPosSpeed(
-            self._id)
-        if sts_comm_result != COMM_SUCCESS:
-            print(self._packet_handler.getTxRxResult(sts_comm_result))
-        else:
-            print("[ID:%03d] PresPos:%d PresSpd:%d" %
-                  (STS_ID, sts_present_position, sts_present_speed))
-        if sts_error != 0:
-            print(self._packet_handler.getRxPacketError(sts_error))
-        return self.current_pos, self.current_speed
-
-    def set_cmd(self, pos, speed):
-        sts_comm_result, sts_error = self._packet_handler.WritePosEx(
-            self._id, pos, speed, self.acc)
-        if sts_comm_result != COMM_SUCCESS:
-            print("%s" % self._packet_handler.getTxRxResult(sts_comm_result))
-        if sts_error != 0:
-            print("%s" % self._packet_handler.getRxPacketError(sts_error))
+    def update_state(self, motor_states):
+        self.current_pos, self.current_speed = motor_states[self.motor_id]
 
     @staticmethod
     def pos_to_radian(pos):
@@ -139,11 +123,11 @@ class FeetechSTServoManager(ActuatorManager):
         self._motors = {}
 
     def add_motor(self, motor_id: int) -> FeetechSTServo:
-        self._motors[motor_id] = FeetechSTServo(self._packet_handler, motor_id)
+        self._motors[motor_id] = FeetechSTServo(motor_id)
         return self._motors[motor_id]
 
-    def get_status(self):
-        status = {}
+    def get_states(self):
+        states = {}
         groupSyncRead = GroupSyncRead(self._packet_handler,
                                       STS_PRESENT_POSITION_L, 4)
 
@@ -172,7 +156,7 @@ class FeetechSTServoManager(ActuatorManager):
                     sts_present_speed, 15)
                 speed_rad_per_sec = FeetechSTServo.speed_to_rad_per_sec(
                     raw_speed)
-                status[sts_id] = FeetechSTServo.pos_to_radian(
+                states[sts_id] = FeetechSTServo.pos_to_radian(
                     sts_present_position), speed_rad_per_sec
                 print("[ID:%03d] PresPos:%d PresSpd:%d (%.2f rad/s)" %
                       (sts_id, sts_present_position, raw_speed,
@@ -184,7 +168,7 @@ class FeetechSTServoManager(ActuatorManager):
                 print("%s" % self._packet_handler.getRxPacketError(sts_error))
         groupSyncRead.clearParam()
 
-        return status
+        return states
 
     def set_cmd(self, cmd_dict: dict):
         for sts_id in self._motors.keys():

@@ -31,7 +31,7 @@ if (WIN32)
         OUTPUT_STRIP_TRAILING_WHITESPACE
     )
     execute_process(
-        # COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install --upgrade pip
+        COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install --upgrade pip setuptools wheel
         COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install -r "${CMAKE_SOURCE_DIR}/requirements.txt"
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     )
@@ -46,7 +46,7 @@ else()
         OUTPUT_STRIP_TRAILING_WHITESPACE
     )
     execute_process(
-        COMMAND "${VENV_DIR}/bin/python" -m pip install --upgrade pip
+        COMMAND "${VENV_DIR}/bin/python" -m pip install --upgrade pip setuptools wheel
         COMMAND "${VENV_DIR}/bin/python" -m pip install -r "${CMAKE_SOURCE_DIR}/requirements.txt"
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     )

@@ -1,9 +1,10 @@
 from engine.application import Application
-from engine.robotics.robot import SimRobot
 from engine.scene.scene import SceneSystem
-from engine.ui_element.window import Window
+from engine.serializer import Inspector
+from simple_system import SimpleSystem, SimpleRobot
 from engine.ui_element.text import Text
-from simple_system import SimpleSystem
+from engine.ui_element.widget import Widget
+from engine.ui_element.window import Window
 import os
 
 urdf_path = os.path.join(os.path.abspath(os.path.dirname(__file__)),
@@ -18,18 +19,24 @@ class SimpleApp(Application):
         id = self.add_system(system=self.system)
         print(f"system id={id}")
         self.add_ui()
-        self.robot = SimRobot()
-        self.robot.import_from_urdf(urdf_path)
+        self.robot = SimpleRobot(
+            "/Users/yuanxinyu/Vernon/Vernon/robotics/models/littledog/LittleDog.urdf"
+        )
         self.scene_system = SceneSystem(self._ui)
         self.scene_system.add_object(self.robot)
-        id = self.add_system(system=self.scene_system)
+        self.add_system(self.scene_system, id)
+        self.add_plugin(SimplePlugin(self.robot))
 
-    def create_ui(self):
-        window = self._ui.Window()
-        print(f"window id={window._handle}")
-        text = self._ui.Text()
-        print(f"text id={text._handle}")
-        window.add_child(text)
+
+class SimplePlugin:
+
+    def __init__(self, robot):
+        self._robot = robot
+
+    def create_ui(self, gui):
+        window = gui.Window(name="Robot Viewer")
+        print(f"plugin create ui")
+        Inspector.create_ui(self._robot, gui, window)
 
 
 with SimpleApp() as app:
