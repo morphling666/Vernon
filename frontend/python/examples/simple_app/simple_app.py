@@ -1,10 +1,11 @@
 from engine.application import Application
 from engine.scene.scene import SceneSystem
 from engine.serializer import Inspector
-from simple_system import SimpleSystem, SimpleRobot
+from simple_system import SimpleSystem, SimpleRobot, TestEvent
 from engine.ui_element.text import Text
 from engine.ui_element.widget import Widget
 from engine.ui_element.window import Window
+from engine.lib_loader import libvcore
 import os
 
 urdf_path = os.path.join(os.path.abspath(os.path.dirname(__file__)),
@@ -25,18 +26,28 @@ class SimpleApp(Application):
         self.scene_system = SceneSystem(self._ui)
         self.scene_system.add_object(self.robot)
         self.add_system(self.scene_system, id)
-        self.add_plugin(SimplePlugin(self.robot))
+        self.add_plugin(SimplePlugin(self.system))
 
 
 class SimplePlugin:
 
-    def __init__(self, robot):
-        self._robot = robot
+    def __init__(self, system):
+        self.system = system
 
     def create_ui(self, gui):
         window = gui.Window(name="Robot Viewer")
-        print(f"plugin create ui")
-        Inspector.create_ui(self._robot, gui, window)
+
+        def mouse_track(event: libvcore.MouseEvent):
+            print(f"x={event.x()}, y={event.y()}")
+
+        window.set_mouse_event_handler(mouse_track)
+
+        def handle_event(event: TestEvent):
+            print(f"event value={event.value}")
+
+        window.subscribe_other(self.system, TestEvent, handle_event)
+
+        Inspector.create_ui(self.system._robot, gui, window)
 
 
 with SimpleApp() as app:

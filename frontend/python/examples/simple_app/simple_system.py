@@ -4,6 +4,12 @@ from engine.hot_reload import HotReload
 from engine.serializer import Serializer, ParamField
 
 
+class TestEvent:
+
+    def __init__(self, value):
+        self.value = value
+
+
 class Skeleton:
     dof = ParamField(default=12, ui="Text")
 
@@ -31,4 +37,5 @@ class SimpleSystem(System):
         self._num += 1
 
     def fixed_update(self):
+        self.publish(TestEvent(self._num))
         self._robot.name = f"{self._name}_{self._num}"

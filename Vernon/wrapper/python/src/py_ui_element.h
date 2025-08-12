@@ -5,41 +5,36 @@
 
 namespace vernon {
 
-class PyText {
+class PyUIElement {
+public:
+    void setMouseEventHandler(py::function callback);
+    void setKeyboardEventHandler(py::function callback);
+    void setWheelEventHandler(py::function callback);
+    UIElementHandle handle() const;
+
+protected:
+    UIElement *element_{nullptr};
+};
+
+class PyText : public PyUIElement {
 public:
     PyText(std::string content, PyGUI *py_gui);
     void setContent(std::string content);
-    UIElementHandle handle() const;
-
-private:
-    Text *text_{nullptr};
 };
 
-class PyButton {
+class PyButton : public PyUIElement {
 public:
     PyButton(std::string name, PyGUI *py_gui);
-    UIElementHandle handle() const;
-
-private:
-    Button *button_{nullptr};
 };
 
-class PyWidget {
+class PyWidget : public PyUIElement {
 public:
     PyWidget(std::string name, PyGUI *py_gui);
-    UIElementHandle handle() const;
-
-private:
-    Widget *widget_{nullptr};
 };
 
-class PyWindow {
+class PyWindow : public PyUIElement {
 public:
     PyWindow(std::string name, PyGUI *py_gui);
-    UIElementHandle handle() const;
-
-private:
-    Window *window_{nullptr};
 };
 
 } // namespace vernon
