@@ -1,5 +1,4 @@
 from engine.lib_loader import libvcore
-from engine.system import SystemGraph
 from engine.hot_reload import HotReload
 from engine.serializer import Serializer
 
@@ -7,22 +6,28 @@ from engine.serializer import Serializer
 class GUI:
     _ui_lib = set()
 
-    def __init__(self, width, height):
-        self.width = width
-        self.height = height
-        self.impl = libvcore.PyGUI(width, height)
+    def __init__(self):
+        self._impl = libvcore.PyGUI()
 
     def add_child(self, parent, child):
-        self.impl.addChild(parent._handle, child._handle)
+        self._impl.addChild(parent.handle(), child.handle())
+
+    def load_style_sheet(self, elem, path):
+        '''local css for each elem'''
+        self._impl.loadStyleSheet(elem._handle, path)
+
+    def load_style_sheet(self, path):
+        '''global css'''
+        self._impl.loadStyleSheet(path)
 
     def update(self):
-        self.impl.update()
+        self._impl.update()
 
     def post_update(self):
-        self.impl.postUpdate()
+        self._impl.postUpdate()
 
     def is_closed(self):
-        return self.impl.shouldClose()
+        return self._impl.shouldClose()
 
     @classmethod
     def register(cls, elem_cls):
@@ -44,12 +49,14 @@ class GUI:
 class Application:
 
     def __init__(self):
-        self.sys_graph = SystemGraph()
-        self.hot_reload_sys = {}
+        self._systems = {}
+        self._plugin = []
         self._ui = None
+        self._impl = libvcore.PyApplication()
 
     def add_ui(self, width=1280, height=720) -> GUI:
-        self._ui = GUI(width, height)
+        self._ui = GUI()
+        self._impl.addGUI("gui", width, height, self._ui._impl)
         return self._ui
 
     def is_terminate(self) -> bool:
@@ -57,20 +64,28 @@ class Application:
             return self._ui.is_closed()
         return False
 
-    def create_ui(self):
-        pass
+    def add_plugin(self, plugin):
+        if self._ui is None:
+            self.add_ui()
+        self._plugin.append(plugin)
 
-    def add_system(self, system):
-        handle = self.sys_graph.addSystem(system)
-        if hasattr(system, "_unique_uuid"):
-            self.hot_reload_sys[handle] = system
+    def add_system(self, system, *args):
+        deps = []
+        for arg in args:
+            deps.append(arg)
+        handle = self._impl.addSystem(deps, system.tick_interval)
+        self._systems[handle] = system
+        self._impl.setUpdateCallback(handle, system.update)
+        self._impl.setFixedUpdateCallback(handle, system.fixed_update)
         return handle
 
     def remove_system(self, handle):
-        self.sys_graph.removeSystem(handle)
+        self._impl.removeSystem(handle)
 
     def reload_system(self, handle, system):
-        self.sys_graph.reloadSystem(handle, system)
+        self._systems[handle] = system
+        self._impl.setUpdateCallback(id, system.update)
+        self._impl.setFixedUpdateCallback(id, system.fixed_update)
 
     def hot_reload(self):
         if not HotReload._reloading:
@@ -81,20 +96,13 @@ class Application:
 
     def run(self):
         # create ui before loop
-        self.create_ui()
-        while not self.is_terminate():
-            self.hot_reload()
-            # ui update
-            if self._ui is not None:
-                self._ui.update()
-            self.sys_graph.run()
-            # ui post_update
-            if self._ui is not None:
-                self._ui.post_update()
+        for plugin in self._plugin:
+            plugin.create_ui(self._ui)
+        self._impl.run()
 
     def shutdown(self):
-        self.sys_graph = None
         self._ui = None
+        self._impl = None
         print("app shutdown")
 
     def __enter__(self):

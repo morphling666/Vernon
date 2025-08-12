@@ -19,27 +19,69 @@
 
 namespace vernon {
 
-PyGUI::PyGUI(int width, int height) : gui_("GUI", width, height) {
-    // auto enable docking
-    gui_.buildElement<DockSpace>();
+void PyGUI::addChild(UIElementHandle parent, UIElementHandle child) { gui_->buildDependency(child, parent); }
+
+bool PyGUI::shouldClose() const { return gui_->shouldClose(); }
+
+void PyGUI::update() { gui_->update(); }
+
+void PyGUI::postUpdate() { gui_->postUpdate(); }
+
+void PyGUI::setGUI(GUI *gui) { gui_ = gui; }
+
+GUI &PyGUI::getGUI() { return *gui_; }
+
+class PySystem : public SystemBase {
+public:
+    PySystem(Duration tick = 20ms) { tick_interval = tick; }
+    void setUpdateCallback(py::function callback) { update_callback_ = std::move(callback); }
+    void setFixedUpdateCallback(py::function callback) { fixed_update_callback_ = std::move(callback); }
+    void update() override { update_callback_(); }
+    void fixedUpdate() override { fixed_update_callback_(); }
+
+private:
+    py::function update_callback_;
+    py::function fixed_update_callback_;
+};
+
+void PyApplication::addGUI(std::string name, int width, int height, PyGUI *gui_wrapper) {
+    GUI &gui = app_.addGUI(std::move(name), width, height);
+    // enable docking
+    gui.buildElement<DockSpace>();
+    gui_wrapper->setGUI(&gui);
 }
 
-UIElementHandle PyGUI::buildWindow(std::string name) {
-    Window *window = gui_.buildElement<Window>(std::move(name));
-    return window->handle();
+PySystemHandle PyApplication::addSystem(const py::list &deps, float tick) {
+    systems_[cur_system_id_] = app_.addSystem<PySystem>(Duration(tick));
+    for (const auto &handle : deps) {
+        int id = handle.cast<int>();
+        app_.addDependency(systems_[id], systems_[cur_system_id_]);
+    }
+    return cur_system_id_++;
 }
 
-UIElementHandle PyGUI::buildText(std::string content) {
-    Text *text = gui_.buildElement<Text>(content);
-    return text->handle();
+void PyApplication::setUpdateCallback(PySystemHandle system, py::function callback) {
+    auto iter = systems_.find(system);
+    if (iter != systems_.end()) {
+        iter->second->setUpdateCallback(std::move(callback));
+    }
 }
 
-void PyGUI::addChild(UIElementHandle parent, UIElementHandle child) { gui_.buildDependency(child, parent); }
+void PyApplication::setFixedUpdateCallback(PySystemHandle system, py::function callback) {
+    auto iter = systems_.find(system);
+    if (iter != systems_.end()) {
+        iter->second->setFixedUpdateCallback(std::move(callback));
+    }
+}
 
-bool PyGUI::shouldClose() const { return gui_.shouldClose(); }
+void PyApplication::removeSystem(PySystemHandle system) {
+    auto iter = systems_.find(system);
+    if (iter != systems_.end()) {
+        app_.removeSystem(iter->second);
+        systems_.erase(system);
+    }
+}
 
-void PyGUI::update() { gui_.update(); }
-
-void PyGUI::postUpdate() { gui_.postUpdate(); }
+void PyApplication::run() { app_.run(); }
 
 } // namespace vernon

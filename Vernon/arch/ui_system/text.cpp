@@ -24,4 +24,18 @@ void Text::begin() {
     // center); ImGui::SetWindowFontScale(1.0); std::cout<<"window:"<<_name<<",size="<<size<<std::endl;
 }
 
+InputText::InputText(std::string label) : label_(std::move(label)) {}
+
+void InputText::pushStyleSheet() {
+    UIElement::pushStyleSheet();
+    ImGui::SetCursorPos(ImVec2(local_pos_.x(), local_pos_.y()));
+}
+
+void InputText::begin() {
+    static char content[] = "hello text";
+    ImGui::InputText(label_.c_str(), content, IM_ARRAYSIZE(content));
+    updateElementPos();
+    updateElementSize();
+}
+
 } // namespace vernon

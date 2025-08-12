@@ -2,7 +2,8 @@ import sys
 import os
 import argparse
 from engine.lib_loader import libvcore
-from engine.joint import BaseJointType
+from engine.robotics.joint import BaseJointType
+from engine.serializer import ParamField
 
 
 class RobotConfig:
@@ -13,30 +14,31 @@ class RobotConfig:
 
 
 class SimRobot:
+    name = ParamField(default="", require=True, ui="Text")
 
-    def __init__(self):
+    def __init__(self, name):
         # digit twin
-        self.impl = libvcore.PyRobot()
+        self.name = name
+        self._impl = libvcore.PyRobot()
 
     def import_from_urdf(self, path, flag=BaseJointType.FixedBase):
-        self.impl.importFromURDF(path, int(flag))
+        self._impl.importFromURDF(path, flag.value)
 
     def set_cmd(self, cmd):
         pass
 
 
 class PhysRobot:
+    name = ParamField(default="", require=True, ui="Text")
+    motor_manager = ParamField(default=None, require=True, ui="Widget")
+    joints_map = ParamField(default={}, require=True, ui="Dict")
 
-    def __init__(self, config: RobotConfig) -> None:
-        self.config = config
+    def __init__(self, **kwargs) -> None:
+        self.motor_manager = kwargs.get("motor_manager", None)
+        self.joints_map = kwargs.get("joints_map", {})
 
     def import_from_simulation(self, sim_robot):
         pass
-
-    def calibrate(self):
-        joint_map = self.config.joint_map
-        for name in joint_map.keys():
-            joint_map[name].actuator.get_status()
 
     def set_cmd(self, cmd):
         joint_map = self.config.joint_map

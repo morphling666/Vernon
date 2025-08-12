@@ -1,13 +1,15 @@
 #include "py_robot.h"
+#include "robotics/robot.h"
 #include "robotics/urdf_loader.h"
 
 namespace vernon {
 
-PyRobot::PyRobot() {}
+PyRobot::PyRobot() : PyObject("") { object_ = std::make_shared<robotics::Robot>(); }
 
 void PyRobot::importFromURDF(const std::string &path, int flag) {
     robotics::URDFLoader loader(path, static_cast<robotics::RobotBaseType>(flag));
-    loader >> robot_;
+    auto *robot = static_cast<robotics::Robot *>(object_.get());
+    loader >> *robot;
 }
 
 } // namespace vernon
