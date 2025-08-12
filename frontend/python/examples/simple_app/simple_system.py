@@ -18,15 +18,17 @@ class SimpleRobot(SimRobot):
         self.import_from_urdf(path=path)
 
 
-@HotReload.register
+# @HotReload.register
 class SimpleSystem(System):
 
-    def __init__(self):
+    def __init__(self, robot):
         super().__init__()
         self._num = 0
+        self._robot = robot
+        self._name = self._robot.name
 
     def update(self):
         self._num += 1
 
-    # def fixed_update(self):
-    #     print(f"python fixed update, num={self._num}")
+    def fixed_update(self):
+        self._robot.name = f"{self._name}_{self._num}"

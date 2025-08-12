@@ -2,6 +2,7 @@ class UIElement:
 
     def __init__(self, **kwargs):
         self._handle = -1
+        self._impl = None
         self._gui = None
 
     def load_style_sheet(self, path):

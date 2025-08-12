@@ -1,6 +1,7 @@
 #include "src/py_gui.h"
 #include "src/py_robot.h"
 #include "src/py_scene.h"
+#include "src/py_ui_element.h"
 #include <pybind11/functional.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/pytypes.h>
@@ -27,6 +28,11 @@ PYBIND11_MODULE(libvcore, m) {
         .def("shouldClose", &vn::PyGUI::shouldClose)
         .def("update", &vn::PyGUI::update)
         .def("postUpdate", &vn::PyGUI::postUpdate);
+    py::class_<vn::PyText>(m, "PyText")
+        .def(py::init<vn::UIElementHandle, vn::PyGUI *>())
+        .def("setContent", &vn::PyText::setContent);
+    py::class_<vn::PyWindow>(m, "PyWindow").def(py::init<vn::UIElementHandle, vn::PyGUI *>());
+    py::class_<vn::PyWidget>(m, "PyWidget").def(py::init<vn::UIElementHandle, vn::PyGUI *>());
     py::class_<vn::PyApplication>(m, "PyApplication")
         .def(py::init<>())
         .def("addGUI", &vn::PyApplication::addGUI)

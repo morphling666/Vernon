@@ -56,6 +56,8 @@ class ParamField:
 
     def __set__(self, obj, value):
         obj.__dict__[self._name] = value
+        if hasattr(self, "on_change"):
+            getattr(self, "on_change")(obj, value)
 
     def parse_kwargs(self, **kwargs):
         for key in kwargs.keys():
@@ -71,7 +73,6 @@ class Inspector:
             # some member maybe None
             return
         for cls in reversed(obj.__class__.__mro__):
-            print(f"cls name={cls.__name__}")
             for attr_name, attr_value in cls.__dict__.items():
                 if isinstance(attr_value, ParamField):
                     val = getattr(obj, attr_name)
@@ -85,6 +86,17 @@ class Inspector:
                         Inspector.create_ui(val, gui, widget)
                     elif attr_value.ui == "Text":
                         text = gui.Text(content=f"{attr_name}: {val}")
+                        updating = False
+
+                        def on_param_change(o, v):
+                            nonlocal updating
+                            if updating:
+                                return
+                            updating = True
+                            text.set_content(v)
+                            updating = False
+
+                        setattr(attr_value, "on_change", on_param_change)
                         parent_elem.add_child(text)
                     elif attr_value.ui == "Dict":
                         widget = gui.Widget(name=attr_name)

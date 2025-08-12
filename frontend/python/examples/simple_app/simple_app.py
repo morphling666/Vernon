@@ -15,13 +15,13 @@ class SimpleApp(Application):
 
     def __init__(self):
         super().__init__()
-        self.system = SimpleSystem()
-        id = self.add_system(system=self.system)
-        print(f"system id={id}")
         self.add_ui()
         self.robot = SimpleRobot(
             "/Users/yuanxinyu/Vernon/Vernon/robotics/models/littledog/LittleDog.urdf"
         )
+        self.system = SimpleSystem(robot=self.robot)
+        id = self.add_system(system=self.system)
+        print(f"system id={id}")
         self.scene_system = SceneSystem(self._ui)
         self.scene_system.add_object(self.robot)
         self.add_system(self.scene_system, id)
