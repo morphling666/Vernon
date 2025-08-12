@@ -10,10 +10,10 @@ class EventBundle:
         event_name = event.__class__.__name__
         self._event_bus.publish(event_name, event)
 
-    def subscribe_other(self, obj, event_type: type, callback):
+    def subscribe(self, event_type: type, callback, obj=None):
+        '''if obj is None, subscribe selves' event'''
         event_name = event_type.__name__
-        obj._event_bus.subscribe(event_name, callback, self._event_bus)
-
-    def subscribe(self, event_type: type, callback):
-        event_name = event_type.__name__
-        self._event_bus.subscribe(event_name, callback, self._event_bus)
+        if obj is not None:
+            obj._event_bus.subscribe(event_name, callback, self._event_bus)
+        else:
+            self._event_bus.subscribe(event_name, callback, self._event_bus)
