@@ -1,7 +1,6 @@
 #include "src/py_gui.h"
 #include "src/py_robot.h"
 #include "src/py_scene.h"
-#include "src/py_system.h"
 #include <pybind11/functional.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/pytypes.h>
@@ -20,19 +19,21 @@ PYBIND11_MODULE(libvcore, m) {
         .def("addObject", &vn::PyScene::addObject)
         .def("render", &vn::PyScene::render);
     py::class_<vn::PyGUI>(m, "PyGUI")
-        .def(py::init<int, int>())
+        .def(py::init<>())
         .def("buildWindow", &vn::PyGUI::buildWindow)
         .def("buildText", &vn::PyGUI::buildText)
+        .def("buildWidget", &vn::PyGUI::buildWidget)
         .def("addChild", &vn::PyGUI::addChild)
         .def("shouldClose", &vn::PyGUI::shouldClose)
         .def("update", &vn::PyGUI::update)
         .def("postUpdate", &vn::PyGUI::postUpdate);
-    py::class_<vn::PySystemGraph>(m, "PySystemGraph")
+    py::class_<vn::PyApplication>(m, "PyApplication")
         .def(py::init<>())
-        .def("addSystem", &vn::PySystemGraph::addSystem)
-        .def("setUpdateCallback", &vn::PySystemGraph::setUpdateCallback, py::arg("system"), py::arg("callback"))
-        .def("setFixedUpdateCallback", &vn::PySystemGraph::setFixedUpdateCallback, py::arg("system"),
+        .def("addGUI", &vn::PyApplication::addGUI)
+        .def("addSystem", &vn::PyApplication::addSystem)
+        .def("setUpdateCallback", &vn::PyApplication::setUpdateCallback, py::arg("system"), py::arg("callback"))
+        .def("setFixedUpdateCallback", &vn::PyApplication::setFixedUpdateCallback, py::arg("system"),
              py::arg("callback"))
-        .def("removeSystem", &vn::PySystemGraph::removeSystem, py::arg("system"))
-        .def("run", &vn::PySystemGraph::run);
+        .def("removeSystem", &vn::PyApplication::removeSystem, py::arg("system"))
+        .def("run", &vn::PyApplication::run);
 }

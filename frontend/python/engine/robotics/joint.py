@@ -1,6 +1,6 @@
 import math
-from dataclasses import dataclass
 from enum import Enum
+from engine.serializer import ParamField
 
 
 class JointKind(Enum):
@@ -16,15 +16,21 @@ class BaseJointType(Enum):
     FloatingBase = 1
 
 
-@dataclass
 class Joint:
-    name: str = ""
-    kind: JointKind = JointKind.Fixed
-    dof: int = 0
-    child_link: str = ""
-    parent_link: str = ""
-    id: int = -1
-    actuator = None
+    name = ParamField(default="", ui="Text")
+    kind = ParamField(default=JointKind.Fixed, require=True, ui="Text")
+    child_link = ParamField(default="", require=True, ui="Text")
+    parent_link = ParamField(default="", require=True, ui="Text")
+    dof = ParamField(default=0, require=True, ui="Text")
+    actuator = ParamField(default=None, require=False, ui="Widget")
+
+    def __init__(self, name, kind, child_link, parent_link, dof, actuator):
+        self.name = name
+        self.kind = kind
+        self.child_link = child_link
+        self.parent_link = parent_link
+        self.dof = dof
+        self.actuator = actuator
 
 
 def deg_to_radian(deg):
@@ -37,38 +43,43 @@ def radian_to_deg(radian):
 
 class ContinuousJoint(Joint):
 
-    def __init__(self, name, child, parent, id):
+    def __init__(self, name, child, parent, actuator=None):
         super().__init__(name=name,
                          kind=JointKind.Continuous,
                          child_link=child,
                          parent_link=parent,
                          dof=1,
-                         id=id)
+                         actuator=actuator)
         self.reset_value = 0
 
 
 class PrismaticJoint(Joint):
 
-    def __init__(self, name, child, parent, id):
+    def __init__(self, name, child, parent, actuator=None):
         super().__init__(name=name,
                          kind=JointKind.Prismatic,
                          child_link=child,
                          parent_link=parent,
                          dof=1,
-                         id=id)
+                         actuator=actuator)
         self.reset_value = 0
 
 
 class RevoluteJoint(ContinuousJoint):
+    lower_limit = ParamField(default=float('-inf'), require=False, ui="Text")
+    upper_limit = ParamField(default=float('inf'), require=False, ui="Text")
 
     def __init__(self,
                  name,
                  child,
                  parent,
-                 id,
                  lower_limit=float('-inf'),
-                 upper_limit=float('inf')):
-        super().__init__(name, child, parent, id)
-        self.kind = JointKind.Revolute
+                 upper_limit=float('inf'),
+                 actuator=None):
+        super().__init__(name=name,
+                         child_link=child,
+                         parent_link=parent,
+                         actuator=actuator)
+        self.kind = JointKind.Continuous
         self.upper_limit = upper_limit
         self.lower_limit = lower_limit

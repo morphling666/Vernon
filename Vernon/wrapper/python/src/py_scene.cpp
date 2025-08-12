@@ -44,33 +44,34 @@ void PyScene::setupScene() {
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     };
     // cubemap
-    // auto *cubemap_pass = scene_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), faces);
+    auto *cubemap_pass = scene_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), faces);
     auto *shadow_pass = scene_.buildRenderPass<render::ShadowMapPass>(scene_.renderContext(), sun_light.get(),
                                                                       scene_.getMeshPass(), 2048, 2048);
     auto *shading_pass = scene_.buildRenderPass<render::ForwardPass>(
         scene_.renderContext(), scene_.getMeshPass(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
 
-    // cubemap_pass->prolog = [this]() {
-    //     // after shadow pass, bind default framebuffer for cubemap pass and shading pass
-    //     const render::FrameBuffer &framebuffer = scene_.framebuffer();
-    //     VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
-    //     framebuffer.bind();
-    //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    // };
-    shadow_pass->epilog = [this]() {
+    cubemap_pass->prolog = [this]() {
         // after shadow pass, bind default framebuffer for cubemap pass and shading pass
         const render::FrameBuffer &framebuffer = scene_.framebuffer();
         VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
         framebuffer.bind();
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     };
-    // scene_.addDependency(shadow_pass, cubemap_pass);
-    // scene_.addDependency(cubemap_pass, shading_pass);
-    scene_.addDependency(shadow_pass, shading_pass);
+    // shadow_pass->epilog = [this]() {
+    //     // after shadow pass, bind default framebuffer for cubemap pass and shading pass
+    //     const render::FrameBuffer &framebuffer = scene_.framebuffer();
+    //     VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
+    //     framebuffer.bind();
+    //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    // };
+    scene_.addDependency(shadow_pass, cubemap_pass);
+    scene_.addDependency(cubemap_pass, shading_pass);
+    // scene_.addDependency(shadow_pass, shading_pass);
 }
 
 void PyScene::setupUI(GUI &gui) {
     Window *window = gui.buildElement<Window>("Visualizer");
+    window->hideTabBar() = true;
     // setup window handler
     window->addMouseEventHandler([this](const MouseEvent &event) { std::cout << "mouse event" << std::endl; });
     window->addKeyboardEventHandler([this](const KeyboardEvent &event) { std::cout << "keyboard event" << std::endl; });

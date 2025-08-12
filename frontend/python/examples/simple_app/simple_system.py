@@ -1,21 +1,21 @@
 from engine.system import System
+from engine.robotics.robot import SimRobot
 from engine.hot_reload import HotReload
-from engine.serializer import Serializer
+from engine.serializer import Serializer, ParamField
 
 
-class SimpleObject:
-
-    def __init__(self, name):
-        self._name = name
-
-    def name(self):
-        return self._name
+class Skeleton:
+    dof = ParamField(default=12, ui="Text")
 
 
-class SimpleObjectEditor:
+class SimpleRobot(SimRobot):
+    path = ParamField(default="", ui="Text")
+    skeleton = ParamField(default=Skeleton(), ui="Widget")
 
-    def __init__(self, obj):
-        self._obj = obj
+    def __init__(self, path):
+        super().__init__("Simple Robot")
+        self.path = path
+        self.import_from_urdf(path=path)
 
 
 @HotReload.register
@@ -24,11 +24,9 @@ class SimpleSystem(System):
     def __init__(self):
         super().__init__()
         self._num = 0
-        # self._obj = SimpleObject("simple_obj")
-        # print(f"system name={self._obj.name()}")
 
     def update(self):
         self._num += 1
 
-    def fixed_update(self):
-        print(f"python fixed update, num={self._num}")
+    # def fixed_update(self):
+    #     print(f"python fixed update, num={self._num}")
