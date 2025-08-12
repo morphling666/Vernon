@@ -8,7 +8,10 @@ namespace vernon {
 
 Widget::Widget(std::string name) : UIElement(), name_(std::move(name)) {}
 
-void Widget::begin() { ImGui::BeginChild(name_.c_str(), ImVec2(0, 0), 1); }
+void Widget::begin() {
+    ImGui::BeginChild(name_.c_str(), ImVec2(0, 0), 1);
+    ImGui::Text("%s", name_.c_str());
+}
 
 void Widget::update() {
     updateElementPos();
@@ -30,10 +33,10 @@ void Widget::update() {
 
             if (key_data->Down && key_data->DownDuration >= 0.0f) {
                 emit<KeyboardEvent>(
-                    KeyboardEvent(static_cast<KeyboardModifier>(modifiers), static_cast<Key>(key), KeyPress));
+                    KeyboardEvent{static_cast<KeyboardModifier>(modifiers), static_cast<Key>(key), KeyPress});
             } else if (!key_data->Down && key_data->DownDurationPrev > 0.0f) {
                 emit<KeyboardEvent>(
-                    KeyboardEvent(static_cast<KeyboardModifier>(modifiers), static_cast<Key>(key), KeyRelease));
+                    KeyboardEvent{static_cast<KeyboardModifier>(modifiers), static_cast<Key>(key), KeyRelease});
             }
         }
         // mouse event
@@ -48,20 +51,20 @@ void Widget::update() {
                     // utils::println("modifier={}, left mouse is move", modifiers);
                     has_mouse_event = true;
                     emit<MouseEvent>(
-                        MouseEvent(static_cast<KeyboardModifier>(modifiers), LeftButton, MouseMove, local_mouse_pos));
+                        MouseEvent{static_cast<KeyboardModifier>(modifiers), LeftButton, MouseMove, local_mouse_pos});
                 }
             } else {
                 // utils::println("modifier={}, left mouse is press", modifiers);
                 has_mouse_event = true;
                 emit<MouseEvent>(
-                    MouseEvent(static_cast<KeyboardModifier>(modifiers), LeftButton, MousePress, local_mouse_pos));
+                    MouseEvent{static_cast<KeyboardModifier>(modifiers), LeftButton, MousePress, local_mouse_pos});
             }
         }
         if (io.MouseReleased[0]) {
             // utils::println("modifier={}, left mouse is release", modifiers);
             has_mouse_event = true;
             emit<MouseEvent>(
-                MouseEvent(static_cast<KeyboardModifier>(modifiers), LeftButton, MouseRelease, local_mouse_pos));
+                MouseEvent{static_cast<KeyboardModifier>(modifiers), LeftButton, MouseRelease, local_mouse_pos});
         }
         // right mouse
         if (io.MouseDown[1]) {
@@ -70,32 +73,32 @@ void Widget::update() {
                     // utils::println("modifier={}, right mouse is move", modifiers);
                     has_mouse_event = true;
                     emit<MouseEvent>(
-                        MouseEvent(static_cast<KeyboardModifier>(modifiers), RightButton, MouseMove, local_mouse_pos));
+                        MouseEvent{static_cast<KeyboardModifier>(modifiers), RightButton, MouseMove, local_mouse_pos});
                 }
             } else {
                 // utils::println("modifier={}, right mouse is press", modifiers);
                 has_mouse_event = true;
                 emit<MouseEvent>(
-                    MouseEvent(static_cast<KeyboardModifier>(modifiers), RightButton, MousePress, local_mouse_pos));
+                    MouseEvent{static_cast<KeyboardModifier>(modifiers), RightButton, MousePress, local_mouse_pos});
             }
         }
         if (io.MouseReleased[1]) {
             // utils::println("modifier={}, right mouse is release", modifiers);
             has_mouse_event = true;
             emit<MouseEvent>(
-                MouseEvent(static_cast<KeyboardModifier>(modifiers), RightButton, MouseRelease, local_mouse_pos));
+                MouseEvent{static_cast<KeyboardModifier>(modifiers), RightButton, MouseRelease, local_mouse_pos});
         }
         // mouse hover
         if (ImGui::IsWindowHovered() && !has_mouse_event) {
             // utils::println("modifier={}, mouse is hover", modifiers);
             emit<MouseEvent>(
-                MouseEvent(static_cast<KeyboardModifier>(modifiers), NoButton, MouseMove, local_mouse_pos));
+                MouseEvent{static_cast<KeyboardModifier>(modifiers), NoButton, MouseMove, local_mouse_pos});
         }
         // wheel event
         float horizental = io.MouseWheelH;
         float vertical = io.MouseWheel;
         if (horizental != 0.0 || vertical != 0.0) {
-            emit<WheelEvent>(WheelEvent(Eigen::Vector2f(horizental, vertical)));
+            emit<WheelEvent>(WheelEvent{Eigen::Vector2f(horizental, vertical)});
         }
     }
     if (ImGui::BeginDragDropTargetCustom(

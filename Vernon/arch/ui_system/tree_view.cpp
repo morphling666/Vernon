@@ -31,12 +31,12 @@ void TreeNode::begin() {
     }
     if (is_open) {
         if (ImGui::IsItemClicked()) {
-            emit<MouseEvent>(MouseEvent(NoModifier, LeftButton, MousePress,
-                                        Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)));
+            emit<MouseEvent>(MouseEvent{NoModifier, LeftButton, MousePress,
+                                        Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)});
         }
         if (ImGui::IsItemHovered()) {
-            emit<MouseEvent>(MouseEvent(NoModifier, NoButton, MouseMove,
-                                        Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)));
+            emit<MouseEvent>(MouseEvent{NoModifier, NoButton, MouseMove,
+                                        Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)});
         }
         for (auto &node : nodes) {
             node->begin();
