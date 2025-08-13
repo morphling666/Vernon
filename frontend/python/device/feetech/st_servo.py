@@ -102,6 +102,9 @@ class FeetechSTServo(Actuator):
 
 
 class FeetechSTServoManager(ActuatorManager):
+    # TODO: change to dropdown when support
+    device = ParamField(default=None, require=True, ui="Text")
+    baudrate = ParamField(default=0, require=True, ui="Text")
 
     def __init__(self, device, baudrate):
         self._port_handler = PortHandler(device)
@@ -120,6 +123,8 @@ class FeetechSTServoManager(ActuatorManager):
         else:
             print("Failed to change the baudrate")
             quit()
+        self.device = device
+        self.baudrate = baudrate
         self._motors = {}
 
     def add_motor(self, motor_id: int) -> FeetechSTServo:
