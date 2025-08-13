@@ -40,19 +40,3 @@ class PhysRobot:
 
     def import_from_simulation(self, sim_robot):
         pass
-
-    def set_cmd(self, cmd):
-        joint_map = self.config.joint_map
-        for name in joint_map.keys():
-            joint_map[name].actuator.set_cmd(cmd.pos, cmd.speed)
-
-    def get_status(self):
-        joint_map = self.config.joint_map
-        for name in joint_map.keys():
-            joint_map[name].actuator.get_status()
-
-    def reset(self):
-        joint_map = self.config.joint_map
-        for name in joint_map.keys():
-            joint_map[name].actuator.set_cmd(joint_map[name].pos,
-                                             joint_map[name].speed)
