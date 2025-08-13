@@ -109,17 +109,20 @@ class RLWholeBodyController(Controller):
         self._robot = robot
 
         self.config = config
+        print(
+            f"project_path={project_path}, policy_path={self.config.policy_path}"
+        )
         self.policy = torch.jit.load(
             os.path.join(project_path, self.config.policy_path)).eval()
 
-        action_data = torch.load(project_path + "/assets/all_actions_data.pt",
-                                 map_location='cpu')
-        obs_data = torch.load(project_path + "/assets/all_obs_data.pt",
-                              map_location='cpu')
-        for j in range(0, action_data.shape[0]):
-            print(f"action_data={action_data[j][0]}")
-        for j in range(0, obs_data.shape[0]):
-            print(f"obs_data={obs_data[j]}")
+        # action_data = torch.load(project_path + "/assets/all_actions_data.pt",
+        #                          map_location='cpu')
+        # obs_data = torch.load(project_path + "/assets/all_obs_data.pt",
+        #                       map_location='cpu')
+        # for j in range(0, action_data.shape[0]):
+        #     print(f"action_data={action_data[j][0]}")
+        # for j in range(0, obs_data.shape[0]):
+        #     print(f"obs_data={obs_data[j]}")
         # cmd = {}
         # for i in range(len(self.config.joint2motor_idx)):
         #     pos = self.config.default_joint_pos[i]
