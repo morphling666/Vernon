@@ -33,9 +33,10 @@ class PhysRobot:
     motor_manager = ParamField(default=None, require=True, ui="Widget")
     joints_map = ParamField(default={}, require=True, ui="Dict")
 
-    def __init__(self, **kwargs) -> None:
-        self.motor_manager = kwargs.get("motor_manager", None)
-        self.joints_map = kwargs.get("joints_map", {})
+    def __init__(self, name, motor_manager, joints_map):
+        self.name = name
+        self.motor_manager = motor_manager
+        self.joints_map = joints_map
 
     def import_from_simulation(self, sim_robot):
         pass

@@ -16,13 +16,17 @@ project_path = os.path.abspath(os.path.dirname(__file__))
 
 
 class Riolu(PhysRobot):
-    calibrate = ParamField(default=False, ui="radio")
-    config_file = ParamField(default="assets/riolu.json", ui="file")
+    # TODO: set to radio when support
+    calibrate = ParamField(default=False, ui="Text")
+    # TODO: set to dialog when support
+    config_file = ParamField(default="assets/riolu.json", ui="Text")
 
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, name, motor_manager, calibarte=False):
         # TODO: key should be changed to RevoluteJoint
-        super().__init__(**kwargs)
-        self.calibrate = kwargs.get("calibarte", False)
+        joints_map = self.generate_joint_map()
+
+        super().__init__(name, motor_manager, joints_map)
+        self.calibrate = calibarte
 
         self._motor_multiplier = {}
         self._init_status_mapping = {}
