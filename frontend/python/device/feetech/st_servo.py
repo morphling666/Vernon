@@ -5,7 +5,7 @@ from device.feetech.STservo_sdk import *
 
 FULL_ROTATION_VALUE = 4095
 STS_MOVING_SPEED = 2400  # STServo moving speed
-STS_MOVING_ACC = 200  # STServo moving acc
+STS_MOVING_ACC = 50  # STServo moving acc
 
 # Speed conversion constants
 # Assuming the raw speed value represents RPM (Revolutions Per Minute)
@@ -24,8 +24,9 @@ class FeetechSTServo(Actuator):
         self.current_pos = 0
         self.current_speed = 0
 
-    def update_state(self, motor_states):
-        self.current_pos, self.current_speed = motor_states[self.motor_id]
+    def update_state(self, motor_pos, motor_speed):
+        self.current_pos = motor_pos
+        self.current_speed = motor_speed
 
     @staticmethod
     def pos_to_radian(pos):
@@ -102,6 +103,9 @@ class FeetechSTServo(Actuator):
 
 
 class FeetechSTServoManager(ActuatorManager):
+    # TODO: change to dropdown when support
+    device = ParamField(default=None, require=True, ui="Text")
+    baudrate = ParamField(default=0, require=True, ui="Text")
 
     def __init__(self, device, baudrate):
         self._port_handler = PortHandler(device)
@@ -120,6 +124,8 @@ class FeetechSTServoManager(ActuatorManager):
         else:
             print("Failed to change the baudrate")
             quit()
+        self.device = device
+        self.baudrate = baudrate
         self._motors = {}
 
     def add_motor(self, motor_id: int) -> FeetechSTServo:
@@ -154,13 +160,10 @@ class FeetechSTServoManager(ActuatorManager):
                 # Convert raw speed to signed value first, then to radian per second
                 raw_speed = self._packet_handler.sts_tohost(
                     sts_present_speed, 15)
-                speed_rad_per_sec = FeetechSTServo.speed_to_rad_per_sec(
-                    raw_speed)
-                states[sts_id] = FeetechSTServo.pos_to_radian(
-                    sts_present_position), speed_rad_per_sec
-                print("[ID:%03d] PresPos:%d PresSpd:%d (%.2f rad/s)" %
-                      (sts_id, sts_present_position, raw_speed,
-                       speed_rad_per_sec))
+
+                states[sts_id] = sts_present_position, raw_speed
+                print("[ID:%03d] PresPos:%d PresSpd:%d" %
+                      (sts_id, sts_present_position, raw_speed))
             else:
                 print("[ID:%03d] groupSyncRead getdata failed" % sts_id)
                 continue
@@ -172,11 +175,11 @@ class FeetechSTServoManager(ActuatorManager):
 
     def set_cmd(self, cmd_dict: dict):
         for sts_id in self._motors.keys():
-            angle, angle_vel = cmd_dict[sts_id]
+            motor_pos, motor_vel = cmd_dict[sts_id]
+            self._motors[sts_id].update_state(motor_pos, motor_vel)
             # Add STServo#1~10 goal position\moving speed\moving accc value to the Syncwrite parameter storage
             sts_addparam_result = self._packet_handler.SyncWritePosEx(
-                sts_id, FeetechSTServo.radian_to_pos(angle),
-                FeetechSTServo.rad_per_sec_to_speed(angle_vel), STS_MOVING_ACC)
+                sts_id, motor_pos, motor_vel, STS_MOVING_ACC)
             if sts_addparam_result != True:
                 print("[ID:%03d] groupSyncWrite addparam failed" % sts_id)
 
