@@ -54,7 +54,7 @@ include(cmake/IncludeGLFW.cmake)
 include(cmake/IncludeGTest.cmake)
 include(cmake/IncludeTinyxml2.cmake)
 include(cmake/IncludeOsqp.cmake)
-include(cmake/VcpkgEnv.cmake)
+include(cmake/ConanEnv.cmake)
 
 include_eigen()
 include_glfw()
@@ -68,7 +68,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(NLopt CONFIG REQUIRED)
 find_package(assimp CONFIG REQUIRED)
 find_package(pybind11 REQUIRED)
-# find_package(GTest CONFIG REQUIRED)
+find_package(symengine CONFIG REQUIRED)
 # find_package(glfw3 CONFIG REQUIRED)
 # find_package(Eigen3 REQUIRED)
 
@@ -82,6 +82,16 @@ include_directories(${eigen_SOURCE_DIR})
 include_directories(${glfw_SOURCE_DIR}/include)
 include_directories(${tinyxml2_SOURCE_DIR})
 include_directories(${OpenCV_INCLUDE_DIRS})
+
+# Detect if the current build is desktop (macOS, Windows, Linux)
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" OR CMAKE_SYSTEM_NAME STREQUAL "Windows" OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(IS_DESKTOP TRUE)
+else()
+    set(IS_DESKTOP FALSE)
+endif()
+
+# Optionally, print for debug
+message(STATUS "IS_DESKTOP = ${IS_DESKTOP}")
 
 if (WIN32)
     # MSVC build need bigobj
@@ -116,24 +126,26 @@ if (WIN32)
     # generate_export_header(VCore)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
-    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE} ${WRAPPER_SOURCE})
+    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
     target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt assimp::assimp tinyxml2 osqp ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
     )
 
     message("${OPENGL_LIBRARIES}")
     message("${GLEW_LIBRARIES}")
-    pybind11_add_module(libvcore ${PYBIND_SOURCE})
-    target_link_libraries(libvcore PRIVATE VCore)
-    set_target_properties(libvcore PROPERTIES
-        LIBRARY_OUTPUT_DIRECTORY_DEBUG         ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-        LIBRARY_OUTPUT_DIRECTORY_RELEASE       ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-        LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-        LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL    ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-    )
+    if (IS_DESKTOP)
+        pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
+        target_link_libraries(libvcore PRIVATE VCore)
+        set_target_properties(libvcore PROPERTIES
+            LIBRARY_OUTPUT_DIRECTORY_DEBUG         ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+            LIBRARY_OUTPUT_DIRECTORY_RELEASE       ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+            LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+            LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL    ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+        )
+    endif()
 elseif(APPLE)
     # link_directories(${IPOPT_LIBRARIES})
-    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE} ${WRAPPER_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt assimp::assimp tinyxml2 osqp ${OpenCV_LIBS}
+    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt assimp::assimp symengine tinyxml2 osqp ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
 
@@ -149,9 +161,11 @@ elseif(APPLE)
         MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
         MACOSX_BUNDLE TRUE
     )
-    pybind11_add_module(libvcore ${PYBIND_SOURCE})
-    target_link_libraries(libvcore PRIVATE VCore)
-    set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
+    if (IS_DESKTOP)
+        pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
+        target_link_libraries(libvcore PRIVATE VCore)
+        set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
+    endif()
 endif()
 
 add_subdirectory(applications/robot_simulator)
@@ -159,7 +173,14 @@ add_subdirectory(applications/robot_simulator)
 # add_subdirectory(applications/cache_model)
 
 # create target for Makefile, eg. make lib, make game and etc.
-add_custom_target(lib DEPENDS libvcore)
+if (IS_DESKTOP)
+    # desktop using pybind
+    add_custom_target(lib DEPENDS libvcore)
+else()
+    # mobile,wasm should not use pybind
+    add_custom_target(lib DEPENDS VCore)
+endif()
+
 add_custom_target(veditor DEPENDS lib Editor)
 # add_custom_target(vgame DEPENDS lib Game)
 # add_custom_target(cache_model DEPENDS CacheModel)

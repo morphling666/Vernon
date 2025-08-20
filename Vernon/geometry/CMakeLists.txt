@@ -1,10 +1,6 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.11)
 
 project(geometry)
-
-set(CMAKE_AUTOUIC OFF)
-set(CMAKE_AUTOMOC OFF)
-set(CMAKE_AUTORCC OFF)
 
 file(GLOB BASE_SOURCE *.cpp)
 file(GLOB ALGORITHM_SOURCE algorithm/*.cpp)

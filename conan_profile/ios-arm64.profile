@@ -1,0 +1,12 @@
+# ios-arm64.profile
+[settings]
+os=iOS
+arch=armv8
+build_type=Release
+os.version=16.0
+compiler=apple-clang
+compiler.version=17.0
+compiler.libcxx=libc++
+compiler.cppstd=17
+os.sdk=iphoneos
+os.sdk_version=18.5

@@ -6,7 +6,7 @@ set(
 
 set(
     GTEST_REVISION
-    "v1.14.0"
+    "v1.17.0"
     CACHE STRING "GTest Dependency Revision"
 )
 
