@@ -1,7 +1,7 @@
 #ifndef VERNON_PYTHON_EVENT_H
 #define VERNON_PYTHON_EVENT_H
 
-#include "env.h"
+#include "py_env.h"
 #include <queue>
 
 namespace vernon {
