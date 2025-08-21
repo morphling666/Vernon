@@ -5,7 +5,8 @@
 #include "render/framebuffer.h"
 #include "widget.h"
 
-struct GLFWwindow;
+struct SDL_Window;
+struct SDL_GLContextState;
 struct ImGuiDockNode;
 
 namespace vernon {
@@ -47,27 +48,21 @@ struct ViewPort {
 class MainWindow : public Window {
 public:
     MainWindow(std::string name, int width, int height);
-    GLFWwindow *window() const { return window_; }
+    SDL_Window *window() const { return window_; }
+    SDL_GLContextState *glContext() const { return gl_context_; }
     std::string glslVersion() const { return glsl_version_; }
-    void initCallback();
+
     void updateElementPos() override;
     void updateElementSize() override;
 
     void begin() override;
     void end() override {}
     void destroy() override;
-    bool shouldClose() const;
-
-    // int key, int scancode, int action, int mode
-    std::function<void(const KeyboardEvent &)> key_callback;
-    // int button, int action, int mods
-    std::function<void(const MouseEvent &)> mouse_callback;
-    // double xoffset, double yoffset
-    std::function<void(const WheelEvent &)> scroll_callback;
 
 protected:
     std::shared_ptr<OpenGLContext> context_;
-    GLFWwindow *window_{nullptr};
+    SDL_Window *window_{nullptr};
+    SDL_GLContextState *gl_context_{nullptr};
     std::string glsl_version_;
 };
 

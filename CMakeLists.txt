@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.11)
 
-project(Vernon VERSION 0.1 LANGUAGES CXX)
+project(Vernon VERSION 0.1 LANGUAGES C CXX)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
@@ -50,14 +50,12 @@ include(cmake/GitHook.cmake)
 set(BUILD_TESTING OFF CACHE BOOL "Disable testing for external library" FORCE)
 
 include(cmake/IncludeEigen.cmake)
-include(cmake/IncludeGLFW.cmake)
 include(cmake/IncludeGTest.cmake)
 include(cmake/IncludeTinyxml2.cmake)
 include(cmake/IncludeOsqp.cmake)
 include(cmake/ConanEnv.cmake)
 
 include_eigen()
-include_glfw()
 include_gtest()
 include_tinyxml2()
 include_osqp()
@@ -69,13 +67,15 @@ find_package(NLopt CONFIG REQUIRED)
 find_package(assimp CONFIG REQUIRED)
 find_package(pybind11 REQUIRED)
 find_package(symengine CONFIG REQUIRED)
-# find_package(glfw3 CONFIG REQUIRED)
-# find_package(Eigen3 REQUIRED)
+find_package(SDL3 REQUIRED)
+find_package(lua REQUIRED)
+find_package(sol2 REQUIRED)
 
 # internal include
 include_directories(Vernon)
 include_directories(Vernon/external/imgui)
 include_directories(Vernon/external/imgui/backends)
+include_directories(Vernon/backends/OpenGL/glad/include)
 
 # external include
 include_directories(${eigen_SOURCE_DIR})
@@ -119,7 +119,8 @@ add_subdirectory(Vernon/external)
 add_subdirectory(Vernon/editor)
 
 file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
-    Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
+    Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp
+    Vernon/backends/OpenGL/glad/src/*.c)
 
 if (WIN32)
     # include(GenerateExportHeader)
@@ -127,7 +128,7 @@ if (WIN32)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
     add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json NLopt::nlopt assimp::assimp tinyxml2 osqp ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json NLopt::nlopt assimp::assimp symengine SDL3::SDL3 lua::lua sol2::sol2 tinyxml2 osqp ${OpenCV_LIBS} ${OPENGL_LIBRARIES}
     )
 
     message("${OPENGL_LIBRARIES}")
@@ -145,8 +146,8 @@ if (WIN32)
 elseif(APPLE)
     # link_directories(${IPOPT_LIBRARIES})
     add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json NLopt::nlopt assimp::assimp symengine tinyxml2 osqp ${OpenCV_LIBS}
-                ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json NLopt::nlopt assimp::assimp symengine SDL3::SDL3 lua::lua sol2::sol2 tinyxml2 osqp ${OpenCV_LIBS}
+                ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB}
     )
 
     message(STATUS "${eigen_SOURCE_DIR}")
