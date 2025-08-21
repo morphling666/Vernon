@@ -21,11 +21,11 @@ else()
         message(FATAL_ERROR "BUILD_TARGET='${BUILD_TARGET}' but profile file not found: ${PROFILE_FILE}")
     endif()
     # TODO: support sdk more general which maybe iphoneos, iphonesimulator
-    # execute_process(
-    #     COMMAND xcrun --sdk iphones --show-sdk-path
-    #     OUTPUT_VARIABLE CMAKE_OSX_SYSROOT
-    #     OUTPUT_STRIP_TRAILING_WHITESPACE
-    # )
+    execute_process(
+        COMMAND xcrun --sdk iphones --show-sdk-path
+        OUTPUT_VARIABLE CMAKE_OSX_SYSROOT
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
 endif()
 
 # install release version

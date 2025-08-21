@@ -1,8 +1,8 @@
 #include "application.h"
 #include "backends/OpenGL/opengl_impl.h"
 #include "imgui.h"
-#include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
+#include "imgui_impl_sdl3.h"
 #include "imgui_internal.h"
 #include "logger/logger.h"
 
@@ -63,111 +63,83 @@ void Window::updateElementSize() {
 void Window::end() { ImGui::End(); }
 
 MainWindow::MainWindow(std::string name, int width, int height) : Window(std::move(name)) {
-    if (!glfwInit())
-        return;
-    // before create window, we cannot safely get version, at least 3.3 as window hint
-    OpenGLVersionInfo info{330, 330, 3, 3};
-
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, info.major);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, info.minor);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-#if defined(__APPLE__)
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE); // Required on Mac
-#endif
-    // Create window with graphics context
-    window_ = glfwCreateWindow(width, height, name_.c_str(), nullptr, nullptr);
-    if (window_ == nullptr)
-        return;
-    glfwMakeContextCurrent(window_);
-    glfwSwapInterval(0); // Enable vsync
-#if defined(WIN32)
-    GLenum err = glewInit();
-    if (GLEW_OK != err) {
-        std::cerr << "Error: " << glewGetErrorString(err) << std::endl;
-        glfwTerminate();
+    // Setup SDL
+    // [If using SDL_MAIN_USE_CALLBACKS: all code below until the main loop starts would likely be your SDL_AppInit()
+    // function]
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
+        printf("Error: SDL_Init(): %s\n", SDL_GetError());
         return;
     }
+
+    // before create window, we cannot safely get version, at least 3.3 as window hint
+    OpenGLVersionInfo info{330, 330, 3, 3};
+    // Decide GL+GLSL versions
+#if defined(IMGUI_IMPL_OPENGL_ES2)
+    // GL ES 2.0 + GLSL 100 (WebGL 1.0)
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#elif defined(IMGUI_IMPL_OPENGL_ES3)
+    // GL ES 3.0 + GLSL 300 es (WebGL 2.0)
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#elif defined(__APPLE__)
+    // GL 3.3 Core + GLSL 330
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG); // Always required on Mac
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, info.major);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, info.minor);
+#else
+    // GL 3.3 Core + GLSL 330
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, info.major);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, info.minor);
 #endif
+
+    // Create window with graphics context
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+    float main_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+    SDL_WindowFlags window_flags =
+        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    window_ = SDL_CreateWindow(name_.c_str(), (int)(width * main_scale), (int)(height * main_scale), window_flags);
+    if (window_ == nullptr) {
+        VERNON_PANIC("Error: SDL_CreateWindow(): {}", SDL_GetError());
+        return;
+    }
+    gl_context_ = SDL_GL_CreateContext(window_);
+    if (gl_context_ == nullptr) {
+        VERNON_PANIC("Error: SDL_GL_CreateContext(): {}", SDL_GetError());
+        return;
+    }
+
+    // Load GL function pointers
+    if (!gladLoadGL(SDL_GL_GetProcAddress)) {
+        VERNON_PANIC("Failed to init GLAD");
+        return;
+    }
+
+    SDL_GL_MakeCurrent(window_, gl_context_);
+    SDL_GL_SetSwapInterval(0); // Enable vsync
+    SDL_SetWindowPosition(window_, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    SDL_ShowWindow(window_);
+
     // get the actual opengl version
     info = OpenGLBackend::getOpenGLVersionInfo().value();
     glsl_version_ = utils::format("#version {}", info.glsl_version);
     context_ = std::make_shared<OpenGLContext>();
     OpenGLContext::makeContextCurrent(context_.get());
-    initCallback();
     begin();
 }
 
-void MainWindow::initCallback() {
-    glfwSetWindowUserPointer(window_, this);
-    glfwSetMouseButtonCallback(window_, [](GLFWwindow *window, int button, int action, int mods) {
-        MainWindow *gl_win = (MainWindow *)glfwGetWindowUserPointer(window);
-        ImGuiIO &io = ImGui::GetIO();
-        // io.AddMouseButtonEvent(button, action == GLFW_PRESS);
-        // std::cout << "imgui want capture mouse:" << io.WantCaptureMouse << std::endl;
-        if (gl_win->mouse_callback && !io.WantCaptureMouse) {
-            double x, y;
-            glfwGetCursorPos(window, &x, &y);
-            gl_win->mouse_callback(MouseEvent{glfw_modifier_map[mods], glfw_button_map[button], glfw_action_map[action],
-                                              Eigen::Vector2f(x, y)});
-        }
-    });
-    glfwSetKeyCallback(window_, [](GLFWwindow *window, int key, int scancode, int action, int mods) {
-        MainWindow *gl_win = (MainWindow *)glfwGetWindowUserPointer(window);
-        ImGuiIO &io = ImGui::GetIO();
-        // io.AddKeyEvent(ImGuiKey_A, action == GLFW_PRESS);
-        // std::cout << "imgui want capture key:" << io.WantCaptureKeyboard << std::endl;
-        if (gl_win->key_callback && !io.WantCaptureKeyboard)
-            gl_win->key_callback(KeyboardEvent{glfw_modifier_map[mods], glfw_key_map[key], glfw_action_map[action]});
-    });
-    glfwSetCursorPosCallback(window_, [](GLFWwindow *window, double xpos, double ypos) {
-        MainWindow *gl_win = (MainWindow *)glfwGetWindowUserPointer(window);
-        ImGuiIO &io = ImGui::GetIO();
-        bool imgui_want_control = io.WantCaptureKeyboard || io.WantCaptureMouse;
-        if (gl_win->mouse_callback && !imgui_want_control) {
-            int mouse_left_status = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT);
-            int mouse_right_status = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT);
-            int shift_modifier = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT);
-            int alt_modfier = glfwGetKey(window, GLFW_KEY_LEFT_ALT);
-            int control_modfier = glfwGetKey(window, GLFW_KEY_LEFT_CONTROL);
-            int super_modfier = glfwGetKey(window, GLFW_KEY_LEFT_SUPER);
-            int modifiers = 0;
-            if (shift_modifier == GLFW_PRESS) {
-                modifiers |= GLFW_MOD_SHIFT;
-            }
-            if (alt_modfier == GLFW_PRESS) {
-                modifiers |= GLFW_MOD_ALT;
-            }
-            if (control_modfier == GLFW_PRESS) {
-                modifiers |= GLFW_MOD_CONTROL;
-            }
-            if (super_modfier == GLFW_PRESS) {
-                modifiers |= GLFW_MOD_SUPER;
-            }
-            Eigen::Vector2f pos(xpos, ypos);
-            if (mouse_left_status == GLFW_PRESS) {
-                // left mouse move
-                gl_win->mouse_callback(MouseEvent{glfw_modifier_map[modifiers], LeftButton, MouseMove, pos});
-            } else if (mouse_right_status == GLFW_PRESS) {
-                // right mouse move
-                gl_win->mouse_callback(MouseEvent{glfw_modifier_map[modifiers], RightButton, MouseMove, pos});
-            } else {
-                // no button move
-                gl_win->mouse_callback(MouseEvent{glfw_modifier_map[modifiers], NoButton, MouseMove, pos});
-            }
-        }
-    });
-    glfwSetScrollCallback(window_, [](GLFWwindow *window, double xoffset, double yoffset) {
-        MainWindow *gl_win = (MainWindow *)glfwGetWindowUserPointer(window);
-        if (gl_win->scroll_callback)
-            gl_win->scroll_callback(WheelEvent{Eigen::Vector2f(xoffset, yoffset)});
-    });
-}
-
-bool MainWindow::shouldClose() const { return glfwWindowShouldClose(window_); }
-
 void MainWindow::updateElementPos() {
     int xpos, ypos;
-    glfwGetWindowPos(window_, &xpos, &ypos);
+    SDL_GetWindowPosition(window_, &xpos, &ypos);
     global_pos_.x() = xpos;
     global_pos_.y() = ypos;
     if (gui_) {
@@ -182,7 +154,9 @@ void MainWindow::updateElementPos() {
 
 void MainWindow::updateElementSize() {
     int width, height;
-    glfwGetWindowSize(window_, &width, &height);
+    SDL_GetWindowSize(window_, &width, &height);
+    // pixel size
+    // SDL_GetWindowSizeInPixels(window_, &width, &height);
     size_.x() = width;
     size_.y() = height;
 }
@@ -193,8 +167,9 @@ void MainWindow::begin() {
 }
 
 void MainWindow::destroy() {
-    glfwDestroyWindow(window_);
-    glfwTerminate();
+    SDL_GL_DestroyContext(gl_context_);
+    SDL_DestroyWindow(window_);
+    SDL_Quit();
 }
 
 DockSpace::DockSpace() : UIElement() {}
