@@ -15,6 +15,8 @@ class VernonConan(ConanFile):
         "nlopt/2.10.0",
         "assimp/5.4.3",
         "symengine/0.14.0",
+        "lua/5.4.6",
+        "sol2/3.5.0",
     )
     # Generators
     generators = "CMakeDeps", "CMakeToolchain"
