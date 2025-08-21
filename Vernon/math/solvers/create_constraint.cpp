@@ -67,7 +67,7 @@ Binding<Constraint> parseConstraint(const Eigen::Ref<const VectorX<symbolic::Exp
         if (num_vi_variables == 0 && !(lb(i) <= constant_term && constant_term <= ub(i))) {
             // Unsatisfiable constraint with no variables, such as 1 <= 0 <= 2
             std::ostringstream oss;
-            oss << "Constraint " << lb(i) << " <= " << v(i).to_string() << " <= " << ub(i)
+            oss << "Constraint " << lb(i) << " <= " << v(i) << " <= " << ub(i)
                 << " is unsatisfiable but called with ParseConstraint.";
             throw std::runtime_error(oss.str());
 

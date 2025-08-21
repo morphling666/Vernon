@@ -176,8 +176,6 @@ template <int Rows, int Cols> Eigen::Matrix<Symbol, Rows, Cols> makeMatrixSymbol
     return matrix;
 }
 
-void addDepend(Eigen::VectorXs &syms, const Symbol &s);
-
 template <typename T> Eigen::MatrixXe diff(const Eigen::MatrixX<T> &sym, const Symbol &s) {
     Eigen::MatrixXe e(sym.rows(), sym.cols());
     for (int i = 0; i < sym.rows(); ++i) {

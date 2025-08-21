@@ -31,12 +31,6 @@ Eigen::MatrixXe diff(const Eigen::VectorXe &expr, const Eigen::VectorXs &s) {
     return e;
 }
 
-void addDepend(Eigen::VectorXs &syms, const Symbol &s) {
-    for (int i = 0; i < syms.rows(); ++i) {
-        syms(i).addDepend(s);
-    }
-}
-
 Eigen::MatrixXe simplify(const Eigen::MatrixXe &expr) {
     Eigen::MatrixXe e(expr.rows(), expr.cols());
     for (int i = 0; i < expr.rows(); ++i) {
