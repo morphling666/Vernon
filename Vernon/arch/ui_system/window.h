@@ -2,7 +2,6 @@
 #define VERNON_WINDOW_H
 
 #include "device_input.h"
-#include "render/framebuffer.h"
 #include "widget.h"
 
 struct SDL_Window;

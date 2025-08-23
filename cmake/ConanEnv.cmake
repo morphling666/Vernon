@@ -21,11 +21,22 @@ else()
         message(FATAL_ERROR "BUILD_TARGET='${BUILD_TARGET}' but profile file not found: ${PROFILE_FILE}")
     endif()
     # TODO: support sdk more general which maybe iphoneos, iphonesimulator
-    execute_process(
-        COMMAND xcrun --sdk iphones --show-sdk-path
-        OUTPUT_VARIABLE CMAKE_OSX_SYSROOT
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-    )
+    # set(CMAKE_SYSTEM_NAME iOS)
+	execute_process(
+	    COMMAND xcrun --sdk iphonesimulator --show-sdk-path
+	    OUTPUT_VARIABLE CMAKE_OSX_SYSROOT
+	    OUTPUT_STRIP_TRAILING_WHITESPACE
+	)
+    set(CMAKE_SYSTEM_NAME iOS)
+    # set(CMAKE_OSX_ARCHITECTURES x86_64;arm64)
+    set(CMAKE_OSX_ARCHITECTURES x86_64)
+    # Make sure CMake knows where to look for frameworks
+    set(CMAKE_FIND_ROOT_PATH ${CMAKE_OSX_SYSROOT})
+    set(CMAKE_FRAMEWORK_PATH ${CMAKE_OSX_SYSROOT}/System/Library/Frameworks)
+    # Disable Eigen linking tests
+    set(EIGEN_NO_AUTOMATIC_TESTS TRUE CACHE INTERNAL "")
+    set(EIGEN_TESTS OFF CACHE INTERNAL "")
+    set(EIGEN_USE_SYSTEM_MATH TRUE CACHE INTERNAL "")
 endif()
 
 # install release version
@@ -43,32 +54,23 @@ if(_conan_result)
 endif()
 # install release version
 execute_process(
-    COMMAND "${VENV_DIR}/bin/conan" install
-            ${CMAKE_SOURCE_DIR}
-            --output-folder=${CMAKE_BINARY_DIR}
-            --build=missing
-            --profile:host=${CONAN_PROFILE}
-            -s build_type=Debug
-    RESULT_VARIABLE _conan_result
+   COMMAND "${VENV_DIR}/bin/conan" install
+           ${CMAKE_SOURCE_DIR}
+           --output-folder=${CMAKE_BINARY_DIR}
+           --build=missing
+           --profile:host=${CONAN_PROFILE}
+           -s build_type=Debug
+   RESULT_VARIABLE _conan_result
 )
 if(_conan_result)
-    message(FATAL_ERROR "Conan install failed for Debug (exit code: ${_conan_result})")
+   message(FATAL_ERROR "Conan install failed for Debug (exit code: ${_conan_result})")
 endif()
 
 set(CMAKE_TOOLCHAIN_FILE "${CMAKE_BINARY_DIR}/build/${CONAN_BUILD_TYPE}/generators/conan_toolchain.cmake")
 
 # Ensure CMake can find Conan-generated packages
-set(CMAKE_PREFIX_PATH "${CMAKE_BINARY_DIR}/build/${CONAN_BUILD_TYPE}/generators")
+list(APPEND CMAKE_PREFIX_PATH "${CMAKE_BINARY_DIR}/build/${CONAN_BUILD_TYPE}/generators")
 
-# Add this at the end of your top-level CMakeLists.txt
-#if(APPLE)
-#    execute_process(
-#        COMMAND xcrun --show-sdk-path
-#        OUTPUT_VARIABLE CMAKE_OSX_SYSROOT
-#        OUTPUT_STRIP_TRAILING_WHITESPACE
-#    )
-#    message(STATUS "Detected sysroot: ${CMAKE_OSX_SYSROOT}")
-#endif()
 message(STATUS "Detected sysroot: ${CMAKE_OSX_SYSROOT}")
 
 message(STATUS "Conan packages loaded successfully")

@@ -56,9 +56,11 @@ include(cmake/IncludeOsqp.cmake)
 include(cmake/ConanEnv.cmake)
 
 include_eigen()
-include_gtest()
 include_tinyxml2()
 include_osqp()
+
+message(STATUS "toolchain file: ${CMAKE_TOOLCHAIN_FILE}")
+message(STATUS "prefix path: ${CMAKE_PREFIX_PATH}")
 
 # Find the prebuilt packages
 find_package(OpenCV REQUIRED)
@@ -75,7 +77,6 @@ find_package(sol2 REQUIRED)
 include_directories(Vernon)
 include_directories(Vernon/external/imgui)
 include_directories(Vernon/external/imgui/backends)
-include_directories(Vernon/backends/OpenGL/glad/include)
 
 # external include
 include_directories(${eigen_SOURCE_DIR})
@@ -101,11 +102,21 @@ if (WIN32)
     find_package(GLEW REQUIRED)
 
 elseif(APPLE)
-    # find libs for macos
-    find_library(OpenGLLIB OpenGL)
-    find_library(CocoaLIB Cocoa)
-    find_library(IOKitLIB IOKit)
-    find_library(CoreVideoLIB CoreVideo)
+    if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        # iOS / iOS simulator
+        find_library(OpenGLES_LIB OpenGLES)
+        # UIKit is used instead of Cocoa
+        find_library(UIKit_LIB UIKit)
+        find_library(QuartzCore_LIB QuartzCore)
+        # CoreGraphics / CoreFoundation are often needed too
+        find_library(CoreGraphics_LIB CoreGraphics)
+        find_library(CoreFoundation_LIB CoreFoundation)
+    else()
+        find_library(OpenGLLIB OpenGL)
+        find_library(CocoaLIB Cocoa)
+        find_library(IOKitLIB IOKit)
+        find_library(CoreVideoLIB CoreVideo)
+    endif()
 endif()
 
 add_subdirectory(Vernon/geometry)
@@ -118,9 +129,17 @@ add_subdirectory(Vernon/wrapper)
 add_subdirectory(Vernon/external)
 add_subdirectory(Vernon/editor)
 
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    include_directories(Vernon/backends/OpenGL/gles3/include)
+    file(GLOB GL_SOURCES Vernon/backends/OpenGL/gles3/src/*.c)
+else()
+    include_directories(Vernon/backends/OpenGL/gl3/include)
+    file(GLOB GL_SOURCES Vernon/backends/OpenGL/gl3/src/*.c)
+endif()
+
 file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
     Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp
-    Vernon/backends/OpenGL/glad/src/*.c)
+    ${GL_SOURCES})
 
 if (WIN32)
     # include(GenerateExportHeader)
@@ -146,9 +165,36 @@ if (WIN32)
 elseif(APPLE)
     # link_directories(${IPOPT_LIBRARIES})
     add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json NLopt::nlopt assimp::assimp symengine SDL3::SDL3 lua::lua sol2::sol2 tinyxml2 osqp ${OpenCV_LIBS}
-                ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB}
-    )
+    if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json NLopt::nlopt assimp::assimp symengine SDL3::SDL3 lua::lua sol2::sol2 tinyxml2 osqp ${OpenCV_LIBS}
+                      ${OpenGLES_LIB} ${UIKit_LIB} ${QuartzCore_LIB} ${CoreGraphics_LIB} ${CoreFoundation_LIB}
+        )
+        message("OpenGLES_LIB=${OpenGLES_LIB}")
+        message("UIKit_LIB=${UIKit_LIB}")
+        message("QuartzCore_LIB=${QuartzCore_LIB}")
+        message("CoreGraphics_LIB=${CoreGraphics_LIB}")
+        message("CoreFoundation_LIB=${CoreFoundation_LIB}")
+		target_compile_definitions(VCore PRIVATE SDL_MAIN_HANDLED IMGUI_IMPL_OPENGL_ES3)
+        set_target_properties(VCore PROPERTIES
+            FRAMEWORK TRUE
+            MACOSX_FRAMEWORK_IDENTIFIER personal.VCore
+        )
+        install(TARGETS VCore
+            FRAMEWORK
+            FRAMEWORK DESTINATION ${CMAKE_INSTALL_PREFIX}/Frameworks
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
+        )
+    else()
+        target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json NLopt::nlopt assimp::assimp symengine SDL3::SDL3 lua::lua sol2::sol2 tinyxml2 osqp ${OpenCV_LIBS}
+                    ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB}
+        )
+        set_target_properties(VCore PROPERTIES
+            MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
+            MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+            MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+            MACOSX_BUNDLE TRUE
+        )
+    endif()
 
     message(STATUS "${eigen_SOURCE_DIR}")
     message(STATUS "${glfw_SOURCE_DIR}")
@@ -156,12 +202,6 @@ elseif(APPLE)
     message(STATUS "${googletest_SOURCE_DIR}")
     message(STATUS "${OpenCV_INCLUDE_DIRS}")
 
-    set_target_properties(VCore PROPERTIES
-        MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
-        MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
-        MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
-        MACOSX_BUNDLE TRUE
-    )
     if (IS_DESKTOP)
         pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
         target_link_libraries(libvcore PRIVATE VCore)
@@ -185,6 +225,7 @@ endif()
 add_custom_target(veditor DEPENDS lib Editor)
 # add_custom_target(vgame DEPENDS lib Game)
 # add_custom_target(cache_model DEPENDS CacheModel)
+include_gtest()
 
 enable_testing()
 

@@ -71,8 +71,6 @@ MainWindow::MainWindow(std::string name, int width, int height) : Window(std::mo
         return;
     }
 
-    // before create window, we cannot safely get version, at least 3.3 as window hint
-    OpenGLVersionInfo info{330, 330, 3, 3};
     // Decide GL+GLSL versions
 #if defined(IMGUI_IMPL_OPENGL_ES2)
     // GL ES 2.0 + GLSL 100 (WebGL 1.0)
@@ -81,12 +79,16 @@ MainWindow::MainWindow(std::string name, int width, int height) : Window(std::mo
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
 #elif defined(IMGUI_IMPL_OPENGL_ES3)
+    // before create window, we cannot safely get version, at least 3.3 as window hint
+    OpenGLVersionInfo info{320, 320, 3, 2};
     // GL ES 3.0 + GLSL 300 es (WebGL 2.0)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, info.major);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, info.major);
 #elif defined(__APPLE__)
+    // before create window, we cannot safely get version, at least 3.3 as window hint
+    OpenGLVersionInfo info{330, 330, 3, 3};
     // GL 3.3 Core + GLSL 330
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG); // Always required on Mac
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
@@ -118,11 +120,18 @@ MainWindow::MainWindow(std::string name, int width, int height) : Window(std::mo
         return;
     }
 
+#if defined(IMGUI_IMPL_OPENGL_ES2) || defined(IMGUI_IMPL_OPENGL_ES3)
+    if (!gladLoadGLES2(SDL_GL_GetProcAddress)) {
+        VERNON_PANIC("Failed to init GLAD");
+        return;
+    }
+#else
     // Load GL function pointers
     if (!gladLoadGL(SDL_GL_GetProcAddress)) {
         VERNON_PANIC("Failed to init GLAD");
         return;
     }
+#endif
 
     SDL_GL_MakeCurrent(window_, gl_context_);
     SDL_GL_SetSwapInterval(0); // Enable vsync
