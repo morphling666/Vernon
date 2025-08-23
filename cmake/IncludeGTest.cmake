@@ -21,6 +21,7 @@ macro(include_gtest)
         GIT_REPOSITORY ${GTEST_REPOSITORY}
         GIT_TAG        ${GTEST_REVISION}  # Specify a version or tag
     )
+    set(BUILD_GMOCK OFF CACHE BOOL "Skip static library for iOS" FORCE)
     FetchContent_MakeAvailable(googletest)
     # FetchContent_GetProperties(googletest)
     # if(NOT googletest_POPULATED)

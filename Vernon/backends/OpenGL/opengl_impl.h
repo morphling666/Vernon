@@ -1,15 +1,17 @@
 #ifndef VERNON_OPENGL_IMPL_H
 #define VERNON_OPENGL_IMPL_H
 
-#if defined(IMGUI_IMPL_OPENGL_ES2)
-#include <GLES2/gl2.h>
+#if defined(IMGUI_IMPL_OPENGL_ES3)
+#include "glad/gles2.h"
+// FIXME: only hack for compile
+#define GL_TEXTURE_1D GL_TEXTURE_2D
+#define GL_BGR GL_RGB
+#define GL_BGRA GL_RGBA
+#else
+#include "glad/gl.h"
 #endif
 
-#include "glad/gl.h"
 #include <SDL3/SDL.h>
-#if defined(IMGUI_IMPL_OPENGL_ES2)
-#include <SDL3/SDL_opengles2.h>
-#endif
 
 #ifdef __EMSCRIPTEN__
 #include "examples/libs/emscripten/emscripten_mainloop_stub.h"
@@ -73,7 +75,7 @@ public:
     inline void glBindTexture(GLenum target, GLuint texture) { return ::glBindTexture(target, texture); }
     inline void glTexImage1D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLint border,
                              GLenum format, GLenum type, const GLvoid *pixels) {
-#if defined(VERNON_OPENGL_ES3)
+#if defined(IMGUI_IMPL_OPENGL_ES3)
         return ::glTexImage2D(target, level, internalformat, width, 1, border, format, type, pixels);
 #else
         return ::glTexImage1D(target, level, internalformat, width, border, format, type, pixels);

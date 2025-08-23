@@ -169,7 +169,9 @@ void CubeMapEnvironmentPass::setCubeMap(const std::array<std::string, 6> &paths)
 
 void CubeMapEnvironmentPass::render() {
     Scene *scene = context->scene;
+#ifndef IMGUI_IMPL_OPENGL_ES3
     VernonOpenGLBackend.glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+#endif
     GLuint skyboxVAO, skyboxVBO;
     VernonOpenGLBackend.glGenVertexArrays(1, &skyboxVAO);
     VernonOpenGLBackend.glGenBuffers(1, &skyboxVBO);
