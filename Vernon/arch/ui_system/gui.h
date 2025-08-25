@@ -106,6 +106,7 @@ public:
     void destroy();
 
     bool shouldClose() const;
+    bool processEvent(SDL_Event *event);
     void update();
     void postUpdate();
 
