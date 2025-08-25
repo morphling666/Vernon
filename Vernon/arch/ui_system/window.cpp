@@ -80,14 +80,15 @@ MainWindow::MainWindow(std::string name, int width, int height) : Window(std::mo
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
 #elif defined(IMGUI_IMPL_OPENGL_ES3)
     // before create window, we cannot safely get version, at least 3.3 as window hint
-    OpenGLVersionInfo info{320, 320, 3, 2};
-    // GL ES 3.0 + GLSL 300 es (WebGL 2.0)
+    OpenGLVersionInfo info{300, 300, 3, 0};
+    const char *glsl_version = "#version 300 es";
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, info.major);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, info.major);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
 #elif defined(__APPLE__)
     // before create window, we cannot safely get version, at least 3.3 as window hint
+    std::cout << "use 330" << std::endl;
     OpenGLVersionInfo info{330, 330, 3, 3};
     // GL 3.3 Core + GLSL 330
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG); // Always required on Mac
@@ -127,10 +128,10 @@ MainWindow::MainWindow(std::string name, int width, int height) : Window(std::mo
     }
 #else
     // Load GL function pointers
-    if (!gladLoadGL(SDL_GL_GetProcAddress)) {
-        VERNON_PANIC("Failed to init GLAD");
-        return;
-    }
+    // if (!gladLoadGL(SDL_GL_GetProcAddress)) {
+    //     VERNON_PANIC("Failed to init GLAD");
+    //     return;
+    // }
 #endif
 
     SDL_GL_MakeCurrent(window_, gl_context_);
@@ -140,7 +141,8 @@ MainWindow::MainWindow(std::string name, int width, int height) : Window(std::mo
 
     // get the actual opengl version
     info = OpenGLBackend::getOpenGLVersionInfo().value();
-    glsl_version_ = utils::format("#version {}", info.glsl_version);
+    glsl_version_ = "#version 300 es";
+    // glsl_version_ = utils::format("#version {}", info.glsl_version);
     context_ = std::make_shared<OpenGLContext>();
     OpenGLContext::makeContextCurrent(context_.get());
     begin();

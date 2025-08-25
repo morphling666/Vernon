@@ -38,17 +38,21 @@ bool Application::shouldClose() const {
     return false;
 }
 
+void Application::update() {
+    if (gui_) {
+        gui_->update();
+    }
+
+    system_graph_.execute();
+
+    if (gui_) {
+        gui_->postUpdate();
+    }
+}
+
 void Application::run() {
     while (!shouldClose()) {
-        if (gui_) {
-            gui_->update();
-        }
-
-        system_graph_.execute();
-
-        if (gui_) {
-            gui_->postUpdate();
-        }
+        update();
     }
 }
 

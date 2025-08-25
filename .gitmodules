@@ -3,3 +3,8 @@
 	url = https://github.com/ocornut/imgui.git
 	branch = docking
 
+[submodule "third_party/SDL"]
+	path = third_party/SDL
+	url = https://github.com/libsdl-org/SDL.git
+	branch = release-3.2.20
+

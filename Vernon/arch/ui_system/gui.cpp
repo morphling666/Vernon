@@ -97,6 +97,25 @@ int GUI::height() const { return mainWindow().height(); }
 
 bool GUI::shouldClose() const { return done_; }
 
+bool GUI::processEvent(SDL_Event *event) {
+    // Poll and handle events (inputs, window resize, etc.)
+    // You can read the io.WantCaptureMouse, io.WantCaptureKeyboard flags to tell if dear imgui wants to use your
+    // inputs.
+    // - When io.WantCaptureMouse is true, do not dispatch mouse input data to your main application, or clear/overwrite
+    // your copy of the mouse data.
+    // - When io.WantCaptureKeyboard is true, do not dispatch keyboard input data to your main application, or
+    // clear/overwrite your copy of the keyboard data. Generally you may always pass all inputs to dear imgui, and hide
+    // them from your application based on those two flags. [If using SDL_MAIN_USE_CALLBACKS: call
+    // ImGui_ImplSDL3_ProcessEvent() from your SDL_AppEvent() function]
+    ImGui_ImplSDL3_ProcessEvent(event);
+    if (event->type == SDL_EVENT_QUIT)
+        done_ = true;
+    if (event->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
+        event->window.windowID == SDL_GetWindowID(mainWindow().window()))
+        done_ = true;
+    return done_;
+}
+
 void GUI::update() {
     // Poll and handle events (inputs, window resize, etc.)
     // You can read the io.WantCaptureMouse, io.WantCaptureKeyboard flags to tell if dear imgui wants to use your
@@ -109,12 +128,7 @@ void GUI::update() {
     // ImGui_ImplSDL3_ProcessEvent() from your SDL_AppEvent() function]
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-        ImGui_ImplSDL3_ProcessEvent(&event);
-        if (event.type == SDL_EVENT_QUIT)
-            done_ = true;
-        if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
-            event.window.windowID == SDL_GetWindowID(mainWindow().window()))
-            done_ = true;
+        processEvent(&event);
     }
 
     // [If using SDL_MAIN_USE_CALLBACKS: all code below would likely be your SDL_AppIterate() function]

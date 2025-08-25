@@ -45,3 +45,11 @@ build tests
 $ make tests -j4
 $ ctest
 ```
+
+## IOS Build
+Simply use cmake and make, build lib only, make sure you have installed sdk
+```
+$ mkdir ios_build && cd ios_build
+$ cmake -DBUILD_TARGET=ios-arm64 -G Xcode ..
+$ cmake --build . --config Release --target lib
+```

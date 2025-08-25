@@ -69,9 +69,28 @@ find_package(NLopt CONFIG REQUIRED)
 find_package(assimp CONFIG REQUIRED)
 find_package(pybind11 REQUIRED)
 find_package(symengine CONFIG REQUIRED)
-find_package(SDL3 REQUIRED)
 find_package(lua REQUIRED)
 find_package(sol2 REQUIRED)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # Add SDL.xcodeproj as subproject
+    include(ExternalProject)
+
+    ExternalProject_Add(SDLFramework
+        SOURCE_DIR ${CMAKE_SOURCE_DIR}/third_party/SDL/Xcode/SDL
+        CONFIGURE_COMMAND ""
+        BUILD_COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> xcodebuild -project SDL.xcodeproj -scheme SDL3 -sdk iphonesimulator -configuration ${CMAKE_BUILD_TYPE} CONFIGURATION_BUILD_DIR=${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator
+        INSTALL_COMMAND ""
+        BUILD_BYPRODUCTS ${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator/SDL3.framework
+    )  
+    
+    # Set SDL3 framework path for VCore
+    set(SDL3_FRAMEWORK_PATH ${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator)
+    message(STATUS "SDL3 Framework Path: ${SDL3_FRAMEWORK_PATH}")
+else()
+    # use conan's version
+    find_package(SDL3 REQUIRED)
+endif()
 
 # internal include
 include_directories(Vernon)
@@ -80,7 +99,6 @@ include_directories(Vernon/external/imgui/backends)
 
 # external include
 include_directories(${eigen_SOURCE_DIR})
-include_directories(${glfw_SOURCE_DIR}/include)
 include_directories(${tinyxml2_SOURCE_DIR})
 include_directories(${OpenCV_INCLUDE_DIRS})
 
@@ -166,15 +184,33 @@ elseif(APPLE)
     # link_directories(${IPOPT_LIBRARIES})
     add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
     if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-        target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json NLopt::nlopt assimp::assimp symengine SDL3::SDL3 lua::lua sol2::sol2 tinyxml2 osqp ${OpenCV_LIBS}
-                      ${OpenGLES_LIB} ${UIKit_LIB} ${QuartzCore_LIB} ${CoreGraphics_LIB} ${CoreFoundation_LIB}
+        target_link_libraries(VCore PUBLIC
+            nlohmann_json::nlohmann_json
+            NLopt::nlopt
+            assimp::assimp
+            symengine 
+            lua::lua
+            sol2::sol2
+            tinyxml2
+            osqp
+            ${OpenCV_LIBS}
+            "-F${SDL3_FRAMEWORK_PATH}"
+            "-framework SDL3"
+            ${OpenGLES_LIB}
+            ${UIKit_LIB}
+            ${QuartzCore_LIB}
+            ${CoreGraphics_LIB}
+            ${CoreFoundation_LIB}
         )
         message("OpenGLES_LIB=${OpenGLES_LIB}")
         message("UIKit_LIB=${UIKit_LIB}")
         message("QuartzCore_LIB=${QuartzCore_LIB}")
         message("CoreGraphics_LIB=${CoreGraphics_LIB}")
         message("CoreFoundation_LIB=${CoreFoundation_LIB}")
-		target_compile_definitions(VCore PRIVATE SDL_MAIN_HANDLED IMGUI_IMPL_OPENGL_ES3)
+        add_dependencies(VCore SDLFramework)
+		target_compile_definitions(VCore PRIVATE IMGUI_IMPL_OPENGL_ES3)
+		# SDL_MAIN_HANDLED
+        target_include_directories(VCore PUBLIC ${CMAKE_SOURCE_DIR}/third_party/SDL/include)
         set_target_properties(VCore PROPERTIES
             FRAMEWORK TRUE
             MACOSX_FRAMEWORK_IDENTIFIER personal.VCore
@@ -185,8 +221,21 @@ elseif(APPLE)
             ARCHIVE DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
         )
     else()
-        target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json NLopt::nlopt assimp::assimp symengine SDL3::SDL3 lua::lua sol2::sol2 tinyxml2 osqp ${OpenCV_LIBS}
-                    ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB}
+        target_link_libraries(VCore PUBLIC
+            nlohmann_json::nlohmann_json
+            NLopt::nlopt
+            assimp::assimp
+            symengine
+            SDL3::SDL3
+            lua::lua
+            sol2::sol2
+            tinyxml2
+            osqp
+            ${OpenCV_LIBS}
+            ${OpenGLLIB}
+            ${CocoaLIB}
+            ${IOKitLIB}
+            ${CoreVideoLIB}
         )
         set_target_properties(VCore PROPERTIES
             MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
