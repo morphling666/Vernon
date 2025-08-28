@@ -47,6 +47,7 @@ execute_process(
             --build=missing
             --profile:host=${CONAN_PROFILE}
             -s build_type=Release
+			-c tools.cmake.cmaketoolchain:user_presets=
     RESULT_VARIABLE _conan_result
 )
 if(_conan_result)
@@ -60,6 +61,7 @@ execute_process(
            --build=missing
            --profile:host=${CONAN_PROFILE}
            -s build_type=Debug
+		   -c tools.cmake.cmaketoolchain:user_presets=
    RESULT_VARIABLE _conan_result
 )
 if(_conan_result)
