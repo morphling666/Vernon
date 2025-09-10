@@ -1,6 +1,6 @@
 set(
     QSQP_REPOSITORY
-    "git@github.com:osqp/osqp.git"
+    "https://github.com:osqp/osqp.git"
     CACHE STRING "Osqp to fetch"
 )
 
