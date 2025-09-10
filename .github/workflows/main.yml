@@ -106,7 +106,8 @@ jobs:
       - name: Set up Visual Studio Build Tools
         uses: microsoft/setup-msbuild@v1.1
         with:
-         vs-version: '19.0'  # Specify the version of Visual Studio
+            vs-version: 'latest'
+            msbuild-architecture: 'x64'
 
       - name: Create build directory
         run: |
