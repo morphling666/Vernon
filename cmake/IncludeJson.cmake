@@ -1,6 +1,6 @@
 set(
     JSON_REPOSITORY
-    "https://github.com:nlohmann/json.git"
+    "https://github.com/nlohmann/json.git"
     CACHE STRING "Json to fetch"
 )
 

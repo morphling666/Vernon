@@ -1,6 +1,6 @@
 set(
     GLEW_REPOSITORY
-    "https://github.com:nigels-com/glew.git"
+    "https://github.com/nigels-com/glew.git"
     CACHE STRING "GLEW to fetch"
 )
 

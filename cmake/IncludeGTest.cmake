@@ -1,6 +1,6 @@
 set(
     GTEST_REPOSITORY
-    "https://github.com:google/googletest.git"
+    "https://github.com/google/googletest.git"
     CACHE STRING "GTest to fetch"
 )
 
