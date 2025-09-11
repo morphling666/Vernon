@@ -1,6 +1,6 @@
 set(
     GLFW_REPOSITORY
-    "git@github.com:glfw/glfw.git"
+    "https://github.com/glfw/glfw.git"
     CACHE STRING "GLFW to fetch"
 )
 
