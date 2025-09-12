@@ -1,6 +1,6 @@
 set(
     TINYXML2_REPOSITORY
-    "git@github.com:leethomason/tinyxml2.git"
+    "https://github.com/leethomason/tinyxml2.git"
     CACHE STRING "Tinyxml2 to fetch"
 )
 
