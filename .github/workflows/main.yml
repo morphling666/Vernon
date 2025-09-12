@@ -109,10 +109,10 @@ jobs:
             vs-version: 'latest'
             msbuild-architecture: 'x64'
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3.11
         uses: actions/setup-python@v4
         with:
-          python-version: '3.12'  # <-- Specify the version you want
+          python-version: '3.11.9'  # <-- Specify the version you want
 
       - name: Upgrade pip
         run: python -m pip install --upgrade pip
