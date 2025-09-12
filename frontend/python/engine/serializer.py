@@ -84,6 +84,7 @@ class Inspector:
                         widget = gui.Widget(name=attr_name)
                         parent_elem.add_child(widget)
                         Inspector.create_ui(val, gui, widget)
+                        print(f"(Nested Object) end")
                     elif attr_value.ui == "Text":
                         text = gui.Text(content=f"{attr_name}: {val}")
                         updating = False
@@ -93,13 +94,15 @@ class Inspector:
                             if updating:
                                 return
                             updating = True
-                            text.set_content(v)
+                            text.set_content(str(v))
                             updating = False
 
                         setattr(attr_value, "on_change", on_param_change)
                         parent_elem.add_child(text)
                     elif attr_value.ui == "Dict":
-                        widget = gui.Widget(name=attr_name)
-                        parent_elem.add_child(widget)
-                        for key in attr_value.keys():
-                            Inspector.create_ui(attr_value[key], gui, widget)
+                        print(f"{attr_name} (Dict Object):")
+                        for key in val.keys():
+                            widget = gui.Widget(name=f"{attr_name}:{key}")
+                            parent_elem.add_child(widget)
+                            Inspector.create_ui(val[key], gui, widget)
+                        print(f"(Dict Object) end")

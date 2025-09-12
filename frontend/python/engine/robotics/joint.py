@@ -77,8 +77,8 @@ class RevoluteJoint(ContinuousJoint):
                  upper_limit=float('inf'),
                  actuator=None):
         super().__init__(name=name,
-                         child_link=child,
-                         parent_link=parent,
+                         child=child,
+                         parent=parent,
                          actuator=actuator)
         self.kind = JointKind.Continuous
         self.upper_limit = upper_limit

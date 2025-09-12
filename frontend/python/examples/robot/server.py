@@ -18,17 +18,18 @@ class RobotExecutor(System):
         self._last_ts = None  # Add this line to store the last timestamp
 
     def fixed_update(self):
-        # current_ts = time.time()
-        # if self._last_ts is not None:
-        #     gap_ms = (current_ts - self._last_ts) * 1000
-        #     print(f"Time gap since last fixed_update: {gap_ms:.3f} ms")
-        # self._last_ts = current_ts
-        cmd = self._controller.step(self._robot.get_status())
-        self._robot.set_cmd(cmd)
+        current_ts = time.time()
+        if self._last_ts is not None:
+            gap_ms = (current_ts - self._last_ts) * 1000
+            print(f"Time gap since last fixed_update: {gap_ms:.3f} ms")
+        self._last_ts = current_ts
+        if not self._robot.calibrate:
+            cmd = self._controller.step(self._robot.get_states())
+            self._robot.set_cmd(cmd)
 
     def update(self):
-        if self._robot.is_calibrate():
-            self._robot.record_state(self._robot._manager.get_status())
+        if self._robot.calibrate:
+            self._robot.record_states()
         # do something
         # print(f"update")
         # status = self._robot.get_status()
@@ -66,12 +67,12 @@ class WebSystem(System):
         self._web_thread.start()
         self._last_ts = None  # Add this line to store the last timestamp
 
-    def fixed_update(self):
-        current_ts = time.time()
-        if self._last_ts is not None:
-            gap_ms = (current_ts - self._last_ts) * 1000
-            print(f"Web Time gap since last fixed_update: {gap_ms:.3f} ms")
-        self._last_ts = current_ts
+    # def fixed_update(self):
+    #     current_ts = time.time()
+    #     if self._last_ts is not None:
+    #         gap_ms = (current_ts - self._last_ts) * 1000
+    #         print(f"Web Time gap since last fixed_update: {gap_ms:.3f} ms")
+    #     self._last_ts = current_ts
 
     def update(self):
         # recieve cmd here
@@ -105,8 +106,8 @@ class RioluServer(Application):
         super().__init__()
         self.name = name
         self.web_sys = WebSystem()
-        self.sys_graph.addSystem(system=self.web_sys)
-        self.sys_graph.addSystem(system=executor)
+        self.add_system(system=self.web_sys)
+        self.add_system(system=executor)
 
     def is_terminate(self):
         return self.web_sys.is_closed()
