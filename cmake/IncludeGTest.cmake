@@ -1,6 +1,6 @@
 set(
     GTEST_REPOSITORY
-    "git@github.com:google/googletest.git"
+    "https://github.com/google/googletest.git"
     CACHE STRING "GTest to fetch"
 )
 
@@ -15,6 +15,9 @@ macro(include_gtest)
     include(FetchContent)
 
     message(STATUS "Fetching GoogleTest at revision ${GTEST_REVISION}")
+    if (MSVC)
+        set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+    endif()
     # Download and configure GoogleTest
     FetchContent_Declare(
         googletest
