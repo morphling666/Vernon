@@ -32,7 +32,18 @@ if (WIN32)
     )
     execute_process(
         COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install --upgrade pip setuptools wheel
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    )
+    execute_process(
         COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install -r "${CMAKE_SOURCE_DIR}/requirements.txt"
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    )
+    execute_process(
+        COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cu128
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    )
+    execute_process(
+        COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install isaaclab[isaacsim,all]==2.2.0 --extra-index-url https://pypi.nvidia.com
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     )
     execute_process(
