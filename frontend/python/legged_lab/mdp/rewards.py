@@ -24,7 +24,7 @@ def track_lin_vel_xy_yaw_frame_exp(
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")
 ) -> torch.Tensor:
     asset: Articulation = env.scene[asset_cfg.name]
-    vel_yaw = math_utils.quat_rotate_inverse(
+    vel_yaw = math_utils.quat_apply_inverse(
         math_utils.yaw_quat(asset.data.root_quat_w),
         asset.data.root_lin_vel_w[:, :3])
     lin_vel_error = torch.sum(
@@ -48,7 +48,7 @@ def track_lin_vel_xy_body_frame_exp(
     vel_body = asset.data.root_lin_vel_b[:, :2]  # xy components in body frame
     # Command is typically in world frame, convert to body frame for comparison
     command_world = env.command_generator.command[:, :2]
-    command_body = math_utils.quat_rotate_inverse(
+    command_body = math_utils.quat_apply_inverse(
         asset.data.root_quat_w,
         torch.cat([command_world,
                    torch.zeros_like(command_world[:, :1])],
@@ -252,7 +252,7 @@ def body_orientation_l2(
     env: BaseEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")
 ) -> torch.Tensor:
     asset: Articulation = env.scene[asset_cfg.name]
-    body_orientation = math_utils.quat_rotate_inverse(
+    body_orientation = math_utils.quat_apply_inverse(
         asset.data.body_quat_w[:, asset_cfg.body_ids[0], :],
         asset.data.GRAVITY_VEC_W)
     return torch.sum(torch.square(body_orientation[:, :2]), dim=1)
