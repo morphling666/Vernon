@@ -11,6 +11,7 @@ from legged_lab.envs.riolu_humanoid_light.riolu_humanoid_light_phase_config impo
 from legged_lab.envs.riolu_humanoid_metal_foot.riolu_humanoid_metal_foot_config import RioluHumanoidMetalFootFlatEnvCfg, RioluHumanoidMetalFootRoughEnvCfg, RioluHumanoidMetalFootFlatAgentCfg, RioluHumanoidMetalFootRoughAgentCfg
 from legged_lab.envs.riolu_humanoid_v1.riolu_humanoid_v1_config import RioluHumanoidV1FlatEnvCfg, RioluHumanoidV1RoughEnvCfg, RioluHumanoidV1FlatAgentCfg, RioluHumanoidV1RoughAgentCfg
 from legged_lab.envs.riolu_humanoid_v1.riolu_humanoid_v1_light_config import RioluHumanoidV1LightFlatEnvCfg, RioluHumanoidV1LightRoughEnvCfg, RioluHumanoidV1LightFlatAgentCfg, RioluHumanoidV1LightRoughAgentCfg
+from legged_lab.envs.mudkip.mudkip_config import MudkipFlatEnvCfg, MudkipRoughEnvCfg, MudkipFlatAgentCfg, MudkipRoughAgentCfg
 from legged_lab.utils.task_registry import task_registry
 
 task_registry.register("h1_flat", BaseEnv, H1FlatEnvCfg(), H1FlatAgentCfg())
@@ -62,3 +63,7 @@ task_registry.register("riolu_humanoid_v1_light_flat", BaseEnv,
 task_registry.register("riolu_humanoid_v1_light_rough", BaseEnv,
                        RioluHumanoidV1LightRoughEnvCfg(),
                        RioluHumanoidV1LightRoughAgentCfg())
+task_registry.register("mudkip_flat", BaseEnv, MudkipFlatEnvCfg(),
+                       MudkipFlatAgentCfg())
+task_registry.register("mudkip_rough", BaseEnv, MudkipRoughEnvCfg(),
+                       MudkipRoughAgentCfg())
