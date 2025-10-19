@@ -137,15 +137,7 @@ class FeetechSTServoManager(ActuatorManager):
         self._motors[id] = FeetechSTServo(id, reverse)
         return self._motors[id]
 
-    def get_joint_states(self):
-        joint_states = {}
-        motor_states = self.get_motor_states()
-        for joint_id in self.joint2motor_idx.keys():
-            motor_id = self.joint2motor_idx[joint_id]
-
-        return joint_states()
-
-    def get_motor_states(self):
+    def get_states(self):
         states = {}
         groupSyncRead = GroupSyncRead(self._packet_handler,
                                       STS_PRESENT_POSITION_L, 4)
@@ -186,7 +178,7 @@ class FeetechSTServoManager(ActuatorManager):
 
         return states
 
-    def set_motor_cmd(self, cmd_dict: dict):
+    def set_cmd(self, cmd_dict: dict):
         """Set motor level cmd"""
         for sts_id in self._motors.keys():
             motor_pos, motor_vel = cmd_dict[sts_id]

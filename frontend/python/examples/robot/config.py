@@ -13,7 +13,8 @@ class Config:
             self.motor_port = config["motor_port"]
             self.motor_baudrate = config["motor_baudrate"]
             self.control_dt = config["control_dt"]
-
+            self.reset_states = config[
+                "reset_states"] if "reset_states" in config else None
             # self.msg_type = config["msg_type"]
             # self.imu_type = config["imu_type"]
 
@@ -24,7 +25,7 @@ class Config:
             # self.lowcmd_topic = config["lowcmd_topic"]
             # self.lowstate_topic = config["lowstate_topic"]
 
-            self.policy_path = os.join(file_path, config["policy_path"])
+            self.policy_path = os.path.join(file_path, config["policy_path"])
 
             self.joint2motor_idx = config["joint2motor_idx"]
             # self.kps = config["kps"]

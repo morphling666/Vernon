@@ -1,6 +1,6 @@
 import serial
 
-from frontend.python.device.hiwonder.imu_usb.imu_usb import IMU
+from device.hiwonder.imu_usb.imu_usb import IMU
 
 
 class PoseManager:
