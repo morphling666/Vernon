@@ -100,7 +100,7 @@ class WebSystem(System):
         return self._terminate
 
 
-class RioluServer(Application):
+class RobotServer(Application):
 
     def __init__(self, name, executor) -> None:
         super().__init__()

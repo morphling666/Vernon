@@ -28,7 +28,7 @@ class MudkipRewardCfg(RewardCfg):
                                      "sensor_cfg":
                                          SceneEntityCfg(
                                              "contact_sensor",
-                                             body_names="(?!.*FOOT.*).*"),
+                                             body_names="(?!.*calf.*).*"),
                                      "threshold":
                                          1.0
                                  })
@@ -37,7 +37,7 @@ class MudkipRewardCfg(RewardCfg):
                   params={
                       "sensor_cfg":
                           SceneEntityCfg("contact_sensor",
-                                         body_names=".*FOOT.*"),
+                                         body_names=".*calf.*"),
                       "threshold":
                           1.0
                   })
@@ -48,7 +48,7 @@ class MudkipRewardCfg(RewardCfg):
                             params={
                                 "sensor_cfg":
                                     SceneEntityCfg("contact_sensor",
-                                                   body_names=".*FOOT.*"),
+                                                   body_names=".*calf.*"),
                                 "threshold":
                                     0.4
                             })
@@ -57,16 +57,16 @@ class MudkipRewardCfg(RewardCfg):
                          params={
                              "sensor_cfg":
                                  SceneEntityCfg("contact_sensor",
-                                                body_names=".*FOOT.*"),
+                                                body_names=".*calf.*"),
                              "asset_cfg":
-                                 SceneEntityCfg("robot", body_names=".*FOOT.*")
+                                 SceneEntityCfg("robot", body_names=".*calf.*")
                          })
     feet_force = RewTerm(func=mdp.body_force,
                          weight=-3e-3,
                          params={
                              "sensor_cfg":
                                  SceneEntityCfg("contact_sensor",
-                                                body_names=".*FOOT.*"),
+                                                body_names=".*calf.*"),
                              "threshold":
                                  400,
                              "max_reward":
@@ -77,7 +77,7 @@ class MudkipRewardCfg(RewardCfg):
                            params={
                                "sensor_cfg":
                                    SceneEntityCfg("contact_sensor",
-                                                  body_names=".*FOOT.*")
+                                                  body_names=".*calf.*")
                            })
     dof_pos_limits = RewTerm(func=mdp.joint_pos_limits, weight=-2.0)
 
@@ -94,10 +94,12 @@ class MudkipFlatEnvCfg(BaseEnvCfg):
         self.scene.terrain_type = "generator"
         self.scene.terrain_generator = GRAVEL_TERRAINS_CFG
         self.robot.terminate_contacts_body_names = [".*base_link.*"]
-        self.robot.feet_body_names = [".*FOOT.*"]
+        self.robot.feet_body_names = [".*calf.*"]
         self.domain_rand.events.add_base_mass.params["asset_cfg"].body_names = [
             ".*base_link.*"
         ]
+        self.domain_rand.events.add_base_mass.params[
+            "mass_distribution_params"] = (-0.1, 0.1)
 
 
 @configclass
