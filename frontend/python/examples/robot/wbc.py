@@ -8,49 +8,28 @@ class WholeBodyController(Controller):
 
     def __init__(self, name, robot, motion_path) -> None:
         super().__init__(name)
-        self._motion_data = torch.load(motion_path, map_location='cpu')
+        self.policy_data = torch.load(
+            motion_path,
+            map_location='cpu',
+            weights_only=False,
+        )
+        self._actions = torch.FloatTensor(self.policy_data['actions'])
         self._step = 0
         self._traj_id = 0
         self._robot = robot
-        print(f"shape={self._motion_data.shape}")
-        for j in range(0, self._motion_data.shape[1]):
-            print(f"motion seq={self._motion_data[0, j, 16:24]}")
+        print(f"shape={self._actions.shape}")
+        for i in range(0, self._actions.shape[0]):
+            print(f"step: {i}, action seq={self._actions[i]}")
 
     def step(self, states):
-        left_thigh_phase = 1 if (self._step // 8) % 2 == 0 else -1
-        right_thigh_phase = -1 if (self._step // 8) % 2 == 0 else 1
-        ankle_phase = 0 if (self._step // 8) % 2 == 0 else 1
         robot_state = {}
-        robot_state[1] = 0
-        robot_state[2] = left_thigh_phase * math.pi / 24
-        robot_state[3] = 0
-        robot_state[4] = 0
-        robot_state[5] = 0  #ankle_phase * math.pi / 24
-        #right foot
-        robot_state[6] = 0
-        robot_state[7] = right_thigh_phase * math.pi / 24
-        robot_state[8] = 0
-        robot_state[9] = 0
-        robot_state[10] = 0  #ankle_phase * math.pi / 24
+        for i in range(self._actions.shape[1]):
+            robot_state[i + 1] = self._actions[self._step][i]
         self._step = self._step + 1
-        # states = self._motion_data[self._traj_id, self._step, 16:24]
-        # robot_state = {}
-        # #left foot
-        # robot_state[1] = states[0]
-        # robot_state[2] = states[1]
-        # robot_state[3] = 0
-        # robot_state[4] = -states[2]
-        # robot_state[5] = states[3]
-        # #right foot
-        # robot_state[6] = states[4]
-        # robot_state[7] = states[5]
-        # robot_state[8] = 0
-        # robot_state[9] = -states[6]
-        # robot_state[10] = states[7]
+        if self._step >= 1000:
+            for i in range(self._actions.shape[1]):
+                robot_state[i + 1] = 0
 
-        # self._step = self._step + 1
-        # if self._step >= self._motion_data.shape[1]:
-        #     self._step = self._motion_data.shape[1] - 1
         return robot_state
 
 

@@ -87,52 +87,52 @@ kps:
 lowcmd_topic: rt/lowcmd
 lowstate_topic: rt/lowstate
 motor_baudrate: 1000000
-motor_port: COM5
+motor_port: COM3
 msg_type: hg
 num_actions: 10
 num_obs: 39
 policy_path: assets/policy.pt
 reset_states:
   1: !!python/tuple
-  - 1959
+  - 1950
   - 0
   2: !!python/tuple
-  - 1520
+  - 1526
   - 0
   3: !!python/tuple
-  - 2024
+  - 2026
   - 0
   4: !!python/tuple
-  - 1445
+  - 1447
   - 0
   5: !!python/tuple
-  - 1909
+  - 1870
   - 0
   6: !!python/tuple
-  - 2038
+  - 2041
   - 0
   7: !!python/tuple
-  - 217
+  - 224
   - 0
   8: !!python/tuple
-  - 1315
+  - 1316
   - 0
   9: !!python/tuple
-  - 2006
+  - 2009
   - 0
   10: !!python/tuple
-  - 371
+  - 373
   - 0
   11: !!python/tuple
-  - 2100
+  - 2063
   - 0
   12: !!python/tuple
-  - 2023
+  - 2029
   - 0
   13: !!python/tuple
-  - 1582
+  - 1584
   - 0
   14: !!python/tuple
-  - 1989
+  - 1993
   - 0
 robot_desciptor_path: assets/mudkip.urdf

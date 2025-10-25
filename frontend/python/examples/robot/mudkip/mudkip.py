@@ -17,6 +17,8 @@ from engine.robotics.joint import RevoluteJoint, deg_to_radian, radian_to_deg
 from engine.serializer import ParamField
 import numpy as np
 
+from examples.robot.traj_gen import TrajectoryGenerator
+
 project_path = os.path.abspath(os.path.dirname(__file__))
 
 
@@ -26,34 +28,29 @@ class Mudkip(Robot):
         # TODO: key should be changed to RevoluteJoint
         super().__init__(articulation)
         self.init_states = {}
-        # {motor id, {joint_angle, motor angle}}
+        self.config = config
         self.reset(config.reset_states)
-
-        # if test_motor:
-        #     import time
-        #     cmd = {}
-        #     cmd_target = {}
-        #     for i in range(1, 11):
-        #         cmd[i] = 0
-        #         cmd_target[i] = 0
-
-        #     cmd[4] = math.pi / 2
-        #     cmd[9] = math.pi / 2
-        #     cmd_target[4] = math.pi / 6
-        #     cmd_target[9] = math.pi / 6
-        #     ts_begin = time.time()
-        #     self.set_cmd(cmd)
-        #     while 1:
-        #         cur_states = self.get_states()
-        #         for i in cur_states.keys():
-        #             pos, vel = cur_states[i]
-        #             print(f"motor id={i}, deg={radian_to_deg(pos)}")
-        #         if (cur_states[4][0] >= cmd_target[4]) or (cur_states[9][0]
-        #                                                    >= cmd_target[9]):
-        #             ts_end = time.time()
-        #             print(f"gap={ts_end-ts_begin:.3f}")
-        #             self.set_cmd(cmd_target)
-        #             break
+        test_motor = False
+        if test_motor:
+            import time
+            cmd = {}
+            cmd_target = {}
+            for i in range(4):
+                cmd[3 * i + 1] = 0
+                cmd[3 * i + 2] = -math.pi / 12
+                cmd[3 * i + 3] = math.pi / 12
+            cmd[13] = 0
+            cmd[14] = 0
+            ts_begin = time.time()
+            # self.set_joint_cmd(cmd)
+            cmd[2] = -math.pi / 3
+            cmd[12] = -math.pi / 3
+            self.set_joint_cmd(cmd)
+            while 1:
+                cur_states = self.get_joint_states()
+                for i in cur_states.keys():
+                    pos, vel = cur_states[i]
+                    print(f"test motor id={i}, pos={pos}, vel={vel}")
 
     def reset(self, reset_states=None):
         if reset_states is None:
@@ -165,7 +162,7 @@ class MudkipArticulation(ArticulationPhyxBody):
         self._motor_multiplier[7] = -1
         # left_front_hip_pitch
         self.add_joint(
-            7,
+            8,
             RevoluteJoint(name="left_front_hip_pitch",
                           child="left_front_thigh",
                           parent="left_front_hip",
@@ -242,8 +239,8 @@ class MudkipArticulation(ArticulationPhyxBody):
                           child="head",
                           parent="base_link",
                           actuator=self._actuator_manager.add_motor(14),
-                          lower_limit=deg_to_radian(-10),
-                          upper_limit=deg_to_radian(10)))
+                          lower_limit=deg_to_radian(-5),
+                          upper_limit=deg_to_radian(20)))
 
         self._motor_multiplier[14] = 1
 
@@ -273,6 +270,12 @@ class MudkipArticulation(ArticulationPhyxBody):
 
         return motor_cmd
 
+    def map_actuator_to_joint_forces(self, actuator_forces):
+        forces = {}
+        for id, tau in actuator_forces.items():
+            forces[id] = tau * self._motor_multiplier[id]
+        return forces
+
 
 def calibrate_motor_states(robot, path):
     """
@@ -285,8 +288,8 @@ def calibrate_motor_states(robot, path):
     import yaml
     # Read the existing YAML file
     with open(path, 'r') as f:
-        config_data = yaml.safe_load(f)
-    loop = 1000
+        config_data = yaml.load(f, Loader=yaml.FullLoader)
+    loop = 10000
     while loop > 0:
         # Get current actuator states from the robot
         actuator_states = robot.get_actuator_states()
@@ -328,6 +331,10 @@ def main():
                         type=bool,
                         default=False,
                         help='Reset robot')
+    parser.add_argument('--traj_gen',
+                        type=int,
+                        default=0,
+                        help='Generate robot trajectory')
     args = parser.parse_args()
 
     config_path = os.path.join(project_path, 'assets/mudkip.yaml')
@@ -342,31 +349,34 @@ def main():
                                       actuator_manager=FeetechSTServoManager(
                                           config.motor_port,
                                           config.motor_baudrate))
-    mudkip = Mudkip(articulation, config)
     # calibrate motor states
     if args.calibrate:
         calibrate_motor_states(articulation,
                                os.path.join(project_path, "assets/mudkip.yaml"))
 
         return
+    mudkip = Mudkip(articulation, config)
     # no need to run server, we just want to reset
     if args.reset or args.test_motor:
         return
 
-    # controller = WholeBodyController(
-    #     "RL-controller", riolu,
-    #     os.path.join(project_path,
-    #                  'assets/motion_data_walk_synthetic_knee_driven.pt'))
-    # controller = RLWholeBodyController("RL-controller", mudkip, config)
-    # observer = Observer("observer", mudkip)
+    server = RobotServer("Mudkip server")
+    if args.traj_gen > 0:
+        generator = TrajectoryGenerator(mudkip, "traj.npz", args.traj_gen)
+        server.add_system(system=generator)
+    else:
+        controller = WholeBodyController(
+            "RL-controller", mudkip,
+            os.path.join(project_path, 'assets/policy.pt'))
+        # controller = RLWholeBodyController("RL-controller", mudkip, config)
+        # observer = Observer("observer", mudkip)
 
-    # server = RobotServer("Mudkip server",
-    #                      RobotExecutor(mudkip, observer, controller))
+        server.add_executor(RobotExecutor(mudkip, controller))
     # # enable gui
     # if args.enable_gui:
     #     server.add_plugin(RobotPlugin(robot=mudkip))
 
-    # server.run()
+    server.run()
 
 
 if __name__ == '__main__':

@@ -60,7 +60,9 @@ class FeetechSTServo(Actuator):
         """
         # Convert raw speed to RPM, then to radian per second
         rpm = raw_speed  # Assuming raw_speed is already in RPM
-        return rpm * RPM_TO_RAD_PER_SEC
+        step_per_second = raw_speed
+        return (2 * math.pi) * step_per_second / FULL_ROTATION_VALUE
+        # return rpm * RPM_TO_RAD_PER_SEC
 
     @staticmethod
     def rad_per_sec_to_speed(rad_per_sec):
@@ -129,9 +131,9 @@ class FeetechSTServoManager(ActuatorManager):
             quit()
         self.device = device
         self.baudrate = baudrate
-        self.joint2motor_idx = {}
+        # 8kg.cm/A
+        self.Kt = 0.08
         self._motors = {}
-        self._init_states = {}
 
     def add_motor(self, id: int, reverse: bool = False) -> FeetechSTServo:
         self._motors[id] = FeetechSTServo(id, reverse)
@@ -177,6 +179,45 @@ class FeetechSTServoManager(ActuatorManager):
         groupSyncRead.clearParam()
 
         return states
+
+    def get_forces(self):
+        forces = {}
+        groupSyncRead = GroupSyncRead(self._packet_handler,
+                                      STS_PRESENT_CURRENT_L, 2)
+
+        for sts_id in self._motors.keys():
+            # Add parameter storage for STServo#1~10 present position value
+            sts_addparam_result = groupSyncRead.addParam(sts_id)
+            if sts_addparam_result != True:
+                print("[ID:%03d] groupSyncRead addparam failed" % sts_id)
+
+        sts_comm_result = groupSyncRead.txRxPacket()
+        if sts_comm_result != COMM_SUCCESS:
+            print("%s" % self._packet_handler.getTxRxResult(sts_comm_result))
+        # 6.5mA
+        current_unit = 0.0065
+        gear_ratio = 345
+        for sts_id in self._motors.keys():
+            # Check if groupsyncread data of STServo#1~10 is available
+            sts_data_result, sts_error = groupSyncRead.isAvailable(
+                sts_id, STS_PRESENT_CURRENT_L, 2)
+            if sts_data_result == True:
+                # Get STServo#scs_id present position value
+                sts_present_current = groupSyncRead.getData(
+                    sts_id, STS_PRESENT_CURRENT_L, 2)
+
+                forces[
+                    sts_id] = sts_present_current * current_unit * gear_ratio * self.Kt
+                print("[ID:%03d] PresCurrent:%d PreForce: %f" %
+                      (sts_id, sts_present_current, forces[sts_id]))
+            else:
+                print("[ID:%03d] groupSyncRead getdata failed" % sts_id)
+                continue
+            if sts_error != 0:
+                print("%s" % self._packet_handler.getRxPacketError(sts_error))
+        groupSyncRead.clearParam()
+
+        return forces
 
     def set_cmd(self, cmd_dict: dict):
         """Set motor level cmd"""
