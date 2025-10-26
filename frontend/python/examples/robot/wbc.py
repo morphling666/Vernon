@@ -15,7 +15,7 @@ class WholeBodyController(Controller):
         )
         self._actions = torch.FloatTensor(self.policy_data['actions'])
         self._step = 0
-        self._traj_id = 0
+        self._max_iter = self._actions.shape[0]
         self._robot = robot
         print(f"shape={self._actions.shape}")
         for i in range(0, self._actions.shape[0]):
@@ -23,12 +23,13 @@ class WholeBodyController(Controller):
 
     def step(self, states):
         robot_state = {}
+        if self._step >= self._max_iter:
+            for i in range(self._actions.shape[1]):
+                robot_state[i + 1] = 0
+            return robot_state
         for i in range(self._actions.shape[1]):
             robot_state[i + 1] = self._actions[self._step][i]
         self._step = self._step + 1
-        if self._step >= 1000:
-            for i in range(self._actions.shape[1]):
-                robot_state[i + 1] = 0
 
         return robot_state
 
