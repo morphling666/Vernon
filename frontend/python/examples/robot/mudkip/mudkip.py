@@ -88,8 +88,8 @@ class MudkipArticulation(ArticulationPhyxBody):
                           child="right_front_hip",
                           parent="base_link",
                           actuator=self._actuator_manager.add_motor(1, True),
-                          lower_limit=deg_to_radian(5),
-                          upper_limit=deg_to_radian(-80)))
+                          lower_limit=deg_to_radian(-80),
+                          upper_limit=deg_to_radian(5)))
         self._motor_multiplier[1] = -1
         # right_front_hip_pitch
         self.add_joint(
