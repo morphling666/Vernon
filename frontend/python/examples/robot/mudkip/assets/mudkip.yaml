@@ -52,16 +52,20 @@ imu_baudrate: 9600
 imu_port: COM4
 imu_type: pelvis
 joint2motor_idx:
-- 1
-- 6
-- 2
-- 7
-- 3
-- 8
-- 4
-- 9
-- 5
 - 10
+- 7
+- 14
+- 4
+- 1
+- 13
+- 11
+- 8
+- 5
+- 2
+- 12
+- 9
+- 6
+- 3
 kds:
 - 2
 - 2
@@ -89,9 +93,9 @@ lowstate_topic: rt/lowstate
 motor_baudrate: 1000000
 motor_port: COM3
 msg_type: hg
-num_actions: 10
-num_obs: 39
-policy_path: assets/policy.pt
+num_actions: 14
+num_obs: 51
+policy_path: policy.pt
 reset_states:
   1: !!python/tuple
   - 1950

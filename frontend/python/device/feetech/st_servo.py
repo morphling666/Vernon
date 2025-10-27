@@ -5,6 +5,7 @@ from engine.serializer import ParamField
 from device.feetech.STservo_sdk import *
 
 FULL_ROTATION_VALUE = 4095
+MAX_TARGET_POS = 32766
 STS_MOVING_SPEED = 2400  # STServo moving speed
 STS_MOVING_ACC = 50  # STServo moving acc
 
@@ -223,6 +224,7 @@ class FeetechSTServoManager(ActuatorManager):
         """Set motor level cmd"""
         for sts_id in self._motors.keys():
             motor_pos, motor_vel = cmd_dict[sts_id]
+            motor_pos = max(-MAX_TARGET_POS, min(motor_pos, MAX_TARGET_POS))
             self._motors[sts_id].update_state(motor_pos, motor_vel)
             # Add STServo#1~10 goal position\moving speed\moving accc value to the Syncwrite parameter storage
             sts_addparam_result = self._packet_handler.SyncWritePosEx(

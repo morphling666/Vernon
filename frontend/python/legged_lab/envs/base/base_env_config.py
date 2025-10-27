@@ -128,6 +128,18 @@ class BaseEnvCfg:
                     "x": (-1.0, 1.0),
                     "y": (-1.0, 1.0)
                 }},
+            ),
+            randomize_com=EventTerm(
+                func=mdp.randomize_rigid_body_com,
+                mode="startup",
+                params={
+                    "asset_cfg": SceneEntityCfg("robot", body_names=".*"),
+                    "com_range": {
+                        "x": (-0.02, 0.02),  # ±5cm in x direction
+                        "y": (-0.02, 0.02),  # ±5cm in y direction  
+                        "z": (-0.02, 0.02),  # ±2cm in z direction
+                    },
+                },
             )),
         action_delay=ActionDelayCfg(enable=False,
                                     params={

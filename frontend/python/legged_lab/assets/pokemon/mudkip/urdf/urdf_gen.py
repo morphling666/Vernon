@@ -146,7 +146,7 @@ def get_foot_joints():
         knee["child"] = calf_name
         knee["axis"] = [0, 1, 0]
         knee["limit"] = {}
-        knee["limit"]["lower"] = deg_to_radian(-20)
+        knee["limit"]["lower"] = deg_to_radian(-90)
         knee["limit"]["upper"] = deg_to_radian(90)
         knee["limit"]["effort"] = 200
         knee["limit"]["velocity"] = 100
@@ -160,7 +160,7 @@ def get_foot_joints():
         hip_pitch["child"] = thigh_name
         hip_pitch["axis"] = [0, 1, 0]
         hip_pitch["limit"] = {}
-        hip_pitch["limit"]["lower"] = deg_to_radian(-20)
+        hip_pitch["limit"]["lower"] = deg_to_radian(-90)
         hip_pitch["limit"]["upper"] = deg_to_radian(90)
         hip_pitch["limit"]["effort"] = 200
         hip_pitch["limit"]["velocity"] = 100
@@ -174,11 +174,11 @@ def get_foot_joints():
         hip_roll["axis"] = [1, 0, 0]
         hip_roll["limit"] = {}
         if "right" in hip_roll_name:
-            hip_roll["limit"]["lower"] = deg_to_radian(-60)
-            hip_roll["limit"]["upper"] = deg_to_radian(0)
+            hip_roll["limit"]["lower"] = deg_to_radian(-80)
+            hip_roll["limit"]["upper"] = deg_to_radian(5)
         elif "left" in hip_roll_name:
-            hip_roll["limit"]["lower"] = deg_to_radian(0)
-            hip_roll["limit"]["upper"] = deg_to_radian(60)
+            hip_roll["limit"]["lower"] = deg_to_radian(-5)
+            hip_roll["limit"]["upper"] = deg_to_radian(80)
         hip_roll["limit"]["effort"] = 200
         hip_roll["limit"]["velocity"] = 100
         feet.append(knee)
@@ -211,8 +211,8 @@ def get_joints():
     neck["child"] = "head"
     neck["axis"] = [0, 1, 0]
     neck["limit"] = {}
-    neck["limit"]["lower"] = deg_to_radian(-10)
-    neck["limit"]["upper"] = deg_to_radian(10)
+    neck["limit"]["lower"] = deg_to_radian(-5)
+    neck["limit"]["upper"] = deg_to_radian(20)
     neck["limit"]["effort"] = 200
     neck["limit"]["velocity"] = 100
 

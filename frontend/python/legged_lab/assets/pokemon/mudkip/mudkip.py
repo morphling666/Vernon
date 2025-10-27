@@ -6,6 +6,7 @@ import isaaclab.sim as sim_utils
 from isaaclab.actuators import ImplicitActuatorCfg
 from isaaclab.assets.articulation import ArticulationCfg
 from legged_lab import LEGGED_LAB_ROOT_DIR
+import math
 
 print(
     f"path = {LEGGED_LAB_ROOT_DIR}/legged_lab/assets/pokemon/mudkip/urdf/mudkip.usd"
@@ -33,22 +34,22 @@ MUDKIP_CFG = ArticulationCfg(
         pos=(0.0, 0.0, 0.0),
         joint_pos={
             # Leg joints based on mudkip.urdf joint names
-            # Left front leg joints
-            "left_front_hip_pitch": 0.0,
-            "left_front_hip_roll": 0.0,
-            "left_front_knee": 0.0,
-            # Left back leg joints
-            "left_back_hip_pitch": 0.0,
-            "left_back_hip_roll": 0.0,
-            "left_back_knee": 0.0,
             # Right front leg joints
-            "right_front_hip_pitch": 0.0,
             "right_front_hip_roll": 0.0,
-            "right_front_knee": 0.0,
+            "right_front_hip_pitch": -math.pi / 18,
+            "right_front_knee": math.pi / 18,
             # Right back leg joints
-            "right_back_hip_pitch": 0.0,
             "right_back_hip_roll": 0.0,
-            "right_back_knee": 0.0,
+            "right_back_hip_pitch": -math.pi / 18,
+            "right_back_knee": math.pi / 18,
+            # Left front leg joints
+            "left_front_hip_roll": 0.0,
+            "left_front_hip_pitch": -math.pi / 18,
+            "left_front_knee": math.pi / 18,
+            # Left back leg joints
+            "left_back_hip_roll": 0.0,
+            "left_back_hip_pitch": -math.pi / 18,
+            "left_back_knee": math.pi / 18,
             # other joints
             "tail_bone": 0.0,
             "neck": 0.0,
