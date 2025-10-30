@@ -116,6 +116,16 @@ jobs:
             vs-version: 'latest'
             msbuild-architecture: 'x64'
 
+      - name: Install uv
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy Bypass -Scope Process
+          irm https://astral.sh/uv/install.ps1 | iex
+
+      - name: Add uv to PATH
+        shell: pwsh
+        run: $env:Path = "C:\Users\runneradmin\.local\bin;$env:Path"
+
       # - name: Set up Python 3.11
       #   uses: actions/setup-python@v4
       #   with:
