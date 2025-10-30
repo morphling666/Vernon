@@ -11,8 +11,14 @@ if(NOT UV_EXECUTABLE)
             RESULT_VARIABLE UV_INSTALL_RESULT
         )
     elseif(WIN32)
+        # if your windows not import module, use this instead
+        # execute_process(
+        #     COMMAND powershell -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Microsoft.PowerShell.Security; irm https://astral.sh/uv/install.ps1 | iex"
+        #     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        #     RESULT_VARIABLE UV_INSTALL_RESULT
+        # )
         execute_process(
-            COMMAND powershell -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Microsoft.PowerShell.Security; irm https://astral.sh/uv/install.ps1 | iex"
+            COMMAND powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
             RESULT_VARIABLE UV_INSTALL_RESULT
         )
