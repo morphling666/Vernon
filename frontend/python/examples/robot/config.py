@@ -24,8 +24,8 @@ class Config:
 
             # self.lowcmd_topic = config["lowcmd_topic"]
             # self.lowstate_topic = config["lowstate_topic"]
-
-            self.policy_path = os.path.join(file_path, config["policy_path"])
+            self.policy_path = os.path.join(os.path.dirname(file_path),
+                                            config["policy_path"])
 
             self.joint2motor_idx = config["joint2motor_idx"]
             # self.kps = config["kps"]
@@ -36,12 +36,12 @@ class Config:
             # if "torso_idx" in config:
             #     self.torso_idx = config["torso_idx"]
 
-            # self.ang_vel_scale = config["ang_vel_scale"]
-            # self.dof_pos_scale = config["dof_pos_scale"]
-            # self.dof_vel_scale = config["dof_vel_scale"]
-            # self.action_scale = config["action_scale"]
-            # self.command_scale = np.array(config["command_scale"],
-            #                               dtype=np.float32)
+            self.ang_vel_scale = config["ang_vel_scale"]
+            self.dof_pos_scale = config["dof_pos_scale"]
+            self.dof_vel_scale = config["dof_vel_scale"]
+            self.action_scale = config["action_scale"]
+            self.command_scale = np.array(config["command_scale"],
+                                          dtype=np.float32)
 
             self.num_actions = config["num_actions"]
             self.num_obs = config["num_obs"]

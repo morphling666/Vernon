@@ -258,11 +258,14 @@ class MudkipArticulation(ArticulationPhyxBody):
 
     def map_joint_to_actuator(self, joint_cmd):
         motor_cmd = {}
+        cur_states = self.get_joint_states()
         for id, target_pos in joint_cmd.items():
             init_motor_pos, init_joint_pos = self._init_motor_joint_states[id]
             joint = self._joints[id]
-            target_pos = max(joint.lower_limit,
-                             min(target_pos, joint.upper_limit))
+            cur_pos, cur_vel = cur_states[id]
+            if cur_pos < joint.lower_limit or cur_pos > joint.upper_limit:
+                target_pos = max(joint.lower_limit,
+                                 min(target_pos, joint.upper_limit))
             print(f"motor {id}, target_pos={target_pos}")
             target_motor_pos = init_motor_pos + FeetechSTServo.radian_to_pos(
                 (target_pos - init_joint_pos) * self._motor_multiplier[id])
@@ -365,10 +368,10 @@ def main():
         generator = TrajectoryGenerator(mudkip, "traj.npz", args.traj_gen)
         server.add_system(system=generator)
     else:
-        controller = WholeBodyController(
-            "RL-controller", mudkip,
-            os.path.join(project_path, 'assets/policy.pt'))
-        # controller = RLWholeBodyController("RL-controller", mudkip, config)
+        # controller = WholeBodyController(
+        #     "RL-controller", mudkip,
+        #     os.path.join(project_path, 'assets/policy.pt'))
+        controller = RLWholeBodyController("RL-controller", mudkip, config)
         # observer = Observer("observer", mudkip)
 
         server.add_executor(RobotExecutor(mudkip, controller))

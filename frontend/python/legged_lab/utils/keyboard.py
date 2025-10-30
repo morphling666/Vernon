@@ -91,9 +91,9 @@ class Keyboard(DeviceBase):
                     self.env.command_generator.command[:,
                                                        1] = self.lateral_speed
                 elif event.input.name == "Q":
-                    self.env.command_generator.command[:, 3] = -self.turn_speed
+                    self.env.command_generator.command[:, 2] = -self.turn_speed
                 elif event.input.name == "E":
-                    self.env.command_generator.command[:, 3] = self.turn_speed
+                    self.env.command_generator.command[:, 2] = self.turn_speed
         elif event.type == carb.input.KeyboardEventType.KEY_RELEASE:
             if event.input.name in self._INPUT_KEY_MAPPING:
                 if event.input.name == "W" or event.input.name == "S":
@@ -101,7 +101,7 @@ class Keyboard(DeviceBase):
                 elif event.input.name == "A" or event.input.name == "D":
                     self.env.command_generator.command[:, 1] = 0.0
                 elif event.input.name == "Q" or event.input.name == "E":
-                    self.env.command_generator.command[:, 3] = 0.0
+                    self.env.command_generator.command[:, 2] = 0.0
 
         # since no error, we are fine :)
         return True

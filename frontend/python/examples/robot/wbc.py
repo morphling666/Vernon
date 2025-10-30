@@ -15,7 +15,7 @@ class WholeBodyController(Controller):
         )
         self._actions = torch.FloatTensor(self.policy_data['actions'])
         self._step = 0
-        self._traj_id = 0
+        self._max_iter = self._actions.shape[0]
         self._robot = robot
         print(f"shape={self._actions.shape}")
         for i in range(0, self._actions.shape[0]):
@@ -23,12 +23,13 @@ class WholeBodyController(Controller):
 
     def step(self, states):
         robot_state = {}
+        if self._step >= self._max_iter:
+            for i in range(self._actions.shape[1]):
+                robot_state[i + 1] = 0
+            return robot_state
         for i in range(self._actions.shape[1]):
             robot_state[i + 1] = self._actions[self._step][i]
         self._step = self._step + 1
-        if self._step >= 1000:
-            for i in range(self._actions.shape[1]):
-                robot_state[i + 1] = 0
 
         return robot_state
 
@@ -91,6 +92,7 @@ class RLWholeBodyController(Controller):
         self.first_run = True
 
     def step(self, states):
+        # return states
         for i in range(len(self.config.joint2motor_idx)):
             pos, vel = states[self.config.joint2motor_idx[i]]
             self.joint_pos[i] = pos
@@ -128,7 +130,7 @@ class RLWholeBodyController(Controller):
         #     -self.remote_controller.rx
         # ],
         #                    dtype=np.float32)
-        command = np.array([0, 0, 0], dtype=np.float32)
+        command = np.array([0.5, 0, 0], dtype=np.float32)
         # command *= self.config.command_scale
         command = np.clip(command, self.clip_min_command, self.clip_max_command)
 
@@ -152,12 +154,12 @@ class RLWholeBodyController(Controller):
         self.action = self.policy(torch.from_numpy(obs).clip(-100, 100)).clip(
             -100, 100).detach().numpy().squeeze()
 
-        # target_dof_pos = self.config.default_joint_pos + self.action * self.config.action_scale
+        target_dof_pos = self.config.default_joint_pos + self.action * self.config.action_scale
         cmd = {}
         for i in range(len(self.config.joint2motor_idx)):
-            cmd[self.config.joint2motor_idx[i]] = self.action[i] * 0.25
+            cmd[self.config.joint2motor_idx[i]] = target_dof_pos[i]
             print(
-                f"motor={self.config.joint2motor_idx[i]}, action={self.action[i]}"
+                f"motor={self.config.joint2motor_idx[i]}, action={target_dof_pos[i]}"
             )
 
         return cmd
