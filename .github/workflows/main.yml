@@ -12,33 +12,40 @@ on:
 
 jobs:
   # linux adaption has not prepare
-  # build-linux:
-  #   runs-on: ubuntu-latest  # Linux build
+  build-linux:
+    runs-on: ubuntu-latest  # Linux build
 
-  #   steps:
-  #     - name: Check out code
-  #       uses: actions/checkout@v2
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v2
+        with:
+          submodules: true  # This option ensures submodules are cloned
+
+      - name: Setup SSH Agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
       
-  #     - name: Set up environment
-  #       run: |
-  #         sudo apt-get update
-  #         sudo apt-get install -y cmake g++  # Install necessary packages
+      # - name: Set up environment
+      #   run: |
+      #     sudo apt-get update
+      #     sudo apt-get install -y cmake g++  # Install necessary packages
       
-  #     - name: Create build directory
-  #       run: |
-  #         mkdir build
-  #         cd build
-  #         cmake ..  # Configure the project
+      - name: Create build directory
+        run: |
+          mkdir build
+          cd build
+          cmake ..  # Configure the project
       
-  #     - name: Build project
-  #       run: |
-  #         cd build
-  #         make veditor  # Build the specific target
+      - name: Build project
+        run: |
+          cd build
+          make veditor  # Build the specific target
       
-  #     - name: Run tests
-  #       run: |
-  #         cd build
-  #         make tests  # Execute your test target
+      # - name: Run tests
+      #   run: |
+      #     cd build
+      #     make tests  # Execute your test target
 
   build-macos:
     runs-on: macos-latest  # macOS build

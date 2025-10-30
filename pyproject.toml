@@ -1,0 +1,51 @@
+[project]
+name = "vernon"
+version = "0.1.0"
+description = "Powerful 3D simulator"
+authors = ["Xinyu Yuan"]
+requires-python = ">=3.11.9,<3.12"
+
+dependencies = [
+    "pybind11>=3.0.0",
+    "sympy>=1.14.0",
+    "numpy>=1.26,<2.0",
+    "pandas>=2.3.1",
+    "pyyaml>=6.0.2",
+    "nanobind>=2.7.0",
+    "clang>=20.1.5",
+    "pyserial>=3.5",
+    "clang-format==20.1.8",
+    "yapf==0.43.0",
+    "fastapi>=0.116.1",
+    "uvicorn>=0.35.0",
+    "watchdog>=6.0.0",
+    "requests>=2.28.1",
+    "openai>=1.99.6",
+    "playsound==1.2.2",
+    "vosk>=0.3.45",
+    "sounddevice>=0.5.2",
+    "pydub>=0.25.1",
+    "pyttsx3>=2.99",
+    "rsl-rl-lib>=2.3.0",
+
+    "torch>=2.7.0 ; sys_platform != 'darwin'",
+    "torchvision>=0.22.0 ; sys_platform != 'darwin'",
+]
+
+[tool.uv]
+python-preference = "managed"
+
+[[tool.uv.index]]
+name = "pytorch"
+url = "https://download.pytorch.org/whl/cu128"
+
+[[tool.uv.index]]
+name = "nvidia"
+url = "https://pypi.nvidia.com"
+
+# Optional future deps (commented)
+# "isaaclab[isaacsim,all]==2.2.0 ; platform_system != 'Darwin'"
+# "torchaudio"
+# "ray[rllib]"
+# "gymnasium[mujoco]"
+# "mujoco"

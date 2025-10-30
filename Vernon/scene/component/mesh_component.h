@@ -18,7 +18,7 @@ public:
         Primitive3f::operator=(comp);
         mesh_ = std::make_shared<MeshTy>(*comp.mesh_);
         for (auto &mat : materials_) {
-            materials_[mat.first] = utils::makeCopyOnWrite<render::Material>(*comp.materials_[mat.first]);
+            materials_[mat.first] = utils::makeCopyOnWrite<render::Material>(*comp.materials_.at(mat.first));
         }
         return *this;
     }

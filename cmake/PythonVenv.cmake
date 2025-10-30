@@ -1,73 +1,87 @@
-# Define MYPYTHON variable
-set(MYPYTHON "" CACHE PATH "Path to Python executable")
+# Detect uv
+find_program(UV_EXECUTABLE uv)
 
-# if user does not use MYPYTHON，defualt use python3
-if(NOT MYPYTHON)
-    find_program(DEFAULT_PYTHON python)
-    if(DEFAULT_PYTHON)
-        set(MYPYTHON ${DEFAULT_PYTHON})
+if(NOT UV_EXECUTABLE)
+    message(STATUS "uv not found, installing...")
+
+    if(APPLE OR UNIX)
+        execute_process(
+            COMMAND /bin/sh -c "curl -LsSf https://astral.sh/uv/install.sh | sh"
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+            RESULT_VARIABLE UV_INSTALL_RESULT
+        )
+    elseif(WIN32)
+        execute_process(
+            COMMAND powershell -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Microsoft.PowerShell.Security; irm https://astral.sh/uv/install.ps1 | iex"
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+            RESULT_VARIABLE UV_INSTALL_RESULT
+        )
     else()
-        message(FATAL_ERROR "Python3 not found. Please specify MYPYTHON.")
+        message(FATAL_ERROR "Unsupported OS: cannot install uv")
+    endif()
+
+    if(NOT UV_INSTALL_RESULT EQUAL 0)
+        message(FATAL_ERROR "Failed to install uv automatically, please install it manually: https://github.com/astral-sh/uv")
+    endif()
+
+    # Re-detect uv after install
+    find_program(UV_EXECUTABLE uv)
+
+    if(NOT UV_EXECUTABLE)
+        message(FATAL_ERROR "uv installation completed but uv still not found. You may need to restart terminal or adjust PATH.")
     endif()
 endif()
 
-# print Python path which is in use
-message(STATUS "Using Python: ${MYPYTHON}")
+message(STATUS "Using uv: ${UV_EXECUTABLE}")
 
-# Define the virtual environment name and path
-set(VENV_DIR "${CMAKE_SOURCE_DIR}/venv" CACHE STRING "Setup Venv dir")
+# Venv directory
+set(VENV_DIR "${CMAKE_SOURCE_DIR}/.venv" CACHE STRING "Virtual env location")
 
-# Command to create the virtual environment
 execute_process(
-    COMMAND ${MYPYTHON} -m venv "${VENV_DIR}"
+    COMMAND ${UV_EXECUTABLE} venv
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 )
 
-# Command to install packages in the virtual environment
-if (WIN32)
+# Pick Python path inside venv
+if(WIN32)
+    set(PYTHON_BIN "${VENV_DIR}/Scripts/python.exe")
+else()
+    set(PYTHON_BIN "${VENV_DIR}/bin/python")
+endif()
+
+# Create or update venv based on pyproject.toml Python version
+execute_process(
+    COMMAND ${UV_EXECUTABLE} sync
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+)
+
+# (optional) also install project in editable mode
+execute_process(
+    COMMAND ${UV_EXECUTABLE} pip install -e "${CMAKE_SOURCE_DIR}/frontend/python"
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+)
+
+# Get site-packages path
+if(WIN32)
     execute_process(
-        COMMAND "${VENV_DIR}/Scripts/python.exe" -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
+        COMMAND ${PYTHON_BIN} -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
         OUTPUT_VARIABLE PYTHON_SITE_PACKAGES
         OUTPUT_STRIP_TRAILING_WHITESPACE
-    )
-    execute_process(
-        COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install --upgrade pip setuptools wheel
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    )
-    execute_process(
-        COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install -r "${CMAKE_SOURCE_DIR}/requirements.txt"
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    )
-    execute_process(
-        COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cu128
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    )
-    execute_process(
-        COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install isaaclab[isaacsim,all]==2.2.0 --extra-index-url https://pypi.nvidia.com
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    )
-    execute_process(
-        COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install -e "${CMAKE_SOURCE_DIR}/frontend/python"
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     )
 else()
     execute_process(
-        COMMAND "${VENV_DIR}/bin/python" -c "import site; print(site.getsitepackages()[0])"
+        COMMAND ${PYTHON_BIN} -c "import site; print(site.getsitepackages()[0])"
         OUTPUT_VARIABLE PYTHON_SITE_PACKAGES
         OUTPUT_STRIP_TRAILING_WHITESPACE
     )
-    execute_process(
-        COMMAND "${VENV_DIR}/bin/python" -m pip install --upgrade pip setuptools wheel
-        COMMAND "${VENV_DIR}/bin/python" -m pip install -r "${CMAKE_SOURCE_DIR}/requirements.txt"
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    )
-    execute_process(
-        COMMAND "${VENV_DIR}/bin/python" -m pip install -e "${CMAKE_SOURCE_DIR}/frontend/python"
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    )
 endif()
 
+message(STATUS "Using PYTHON_SITE_PACKAGES: ${PYTHON_SITE_PACKAGES}")
 add_compile_definitions(PYTHON_PACKAGE_DIR=${PYTHON_SITE_PACKAGES})
 set(pybind11_DIR "${PYTHON_SITE_PACKAGES}/pybind11/share/cmake/pybind11")
-# Ensure that the packages installation runs after the virtual environment is created
-# add_dependencies(InstallPackages "${VENV_DIR}/bin/python")
+# Force Python to use venv's Python
+set(Python3_EXECUTABLE ${PYTHON_BIN} CACHE STRING "Python executable" FORCE)
+set(Python_EXECUTABLE ${PYTHON_BIN} CACHE STRING "Python executable" FORCE)
+
+# Set Python version policy explicitly (use FindPython)
+set(PYBIND11_FINDPYTHON ON)

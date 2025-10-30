@@ -36,7 +36,11 @@ namespace reflection {
 
 #define VIRTUAL_BASE(c) vernon::reflection::Base<c, true>
 
+#if defined(__linux__)
+#define CLASS_REFLECTION(st) template <> struct TypeInfo<st> : vernon::reflection::TypeInfoBase < st
+#else
 #define CLASS_REFLECTION(st) template <> struct vernon::TypeInfo<st> : vernon::reflection::TypeInfoBase < st
+#endif
 
 #define INHERIT(...) , __VA_ARGS__
 

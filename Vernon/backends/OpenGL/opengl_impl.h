@@ -23,6 +23,9 @@
 #if defined(WIN32)
 #include <GL/glew.h>
 #endif
+#if defined(__linux__)
+#include <glad/gl.h>
+#endif
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
 #endif
