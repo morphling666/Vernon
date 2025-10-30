@@ -26,10 +26,10 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
       
-      # - name: Set up environment
-      #   run: |
-      #     sudo apt-get update
-      #     sudo apt-get install -y cmake g++  # Install necessary packages
+      - name: Set up environment
+        run: |
+          sudo apt-get update
+          sudo apt install -y autotools-dev autoconf automake libtool pkg-config libxkbcommon-dev
       
       - name: Create build directory
         run: |
@@ -115,6 +115,13 @@ jobs:
         with:
             vs-version: 'latest'
             msbuild-architecture: 'x64'
+
+      - name: Install uv
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy Bypass -Scope Process
+          irm https://astral.sh/uv/install.ps1 | iex
+          uv --version
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v4
