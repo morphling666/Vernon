@@ -50,3 +50,7 @@ Please confirm you are using high performance NVIDIA GPU
 ```
 $ cmake  -DENABLE_ISAACLAB=ON ..
 ```
+Activate your python venv first and verify isaac lab installed with:
+```
+$ isaacsim
+```
