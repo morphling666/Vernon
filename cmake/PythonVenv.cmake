@@ -11,16 +11,7 @@ if(NOT UV_EXECUTABLE)
             RESULT_VARIABLE UV_INSTALL_RESULT
         )
     elseif(WIN32)
-        execute_process(
-            COMMAND powershell -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Microsoft.PowerShell.Security; irm https://astral.sh/uv/install.ps1 | iex"
-            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-            RESULT_VARIABLE UV_INSTALL_RESULT
-        )
-        # execute_process(
-        #     COMMAND powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-        #     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-        #     RESULT_VARIABLE UV_INSTALL_RESULT
-        # )
+        message(FATAL_ERROR "Please install uv manually on windows: powershell -ExecutionPolicy ByPass -c \"irm https://astral.sh/uv/install.ps1 | iex\"")
     else()
         message(FATAL_ERROR "Unsupported OS: cannot install uv")
     endif()
@@ -54,11 +45,18 @@ else()
     set(PYTHON_BIN "${VENV_DIR}/bin/python")
 endif()
 
-# Create or update venv based on pyproject.toml Python version
-execute_process(
-    COMMAND ${UV_EXECUTABLE} sync
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-)
+if(ENABLE_ISAACLAB)
+    # Create or update venv based on pyproject.toml Python version
+    execute_process(
+        COMMAND ${UV_EXECUTABLE} sync --extra isaaclab
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    )
+else()
+    execute_process(
+        COMMAND ${UV_EXECUTABLE} sync
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    )
+endif()
 
 # (optional) also install project in editable mode
 execute_process(

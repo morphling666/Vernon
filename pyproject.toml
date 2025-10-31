@@ -2,12 +2,14 @@
 name = "vernon"
 version = "0.1.0"
 description = "Powerful 3D simulator"
-authors = ["Xinyu Yuan"]
 requires-python = ">=3.11.9,<3.12"
+authors = [
+    { name = "Xinyu Yuan", email = "1282503538@qq.com" }
+]
 
 dependencies = [
     "pybind11>=3.0.0",
-    "sympy>=1.14.0",
+    "sympy>=1.13.3",
     "numpy>=1.26,<2.0",
     "pandas>=2.3.1",
     "pyyaml>=6.0.2",
@@ -16,9 +18,9 @@ dependencies = [
     "pyserial>=3.5",
     "clang-format==20.1.8",
     "yapf==0.43.0",
-    "fastapi>=0.116.1",
-    "uvicorn>=0.35.0",
-    "watchdog>=6.0.0",
+    "fastapi>=0.115.7",
+    "uvicorn>=0.29.0",
+    "watchdog>=4.0.0",
     "requests>=2.28.1",
     "conan>=2.22.0",
     "openai>=1.99.6",
@@ -28,20 +30,27 @@ dependencies = [
     "pyttsx3>=2.99",
     "rsl-rl-lib>=2.3.0; sys_platform != 'darwin'",
     "vosk>=0.3.45; sys_platform != 'darwin'",
-    "torch>=2.7.0 ; sys_platform != 'darwin'",
-    "torchvision>=0.22.0 ; sys_platform != 'darwin'",
+    "torch==2.7.0; sys_platform != 'darwin'",
+    "torchvision==0.22.0; sys_platform != 'darwin'"
 ]
 
 [tool.uv]
 python-preference = "managed"
 
-[[tool.uv.index]]
-name = "pytorch"
-url = "https://download.pytorch.org/whl/cu128"
+[project.optional-dependencies]  
+isaaclab = [
+    "isaaclab[isaacsim,all]==2.2.0; sys_platform != 'darwin'"
+]
 
 [[tool.uv.index]]
-name = "nvidia"
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
+name = "pypi-nvidia"
 url = "https://pypi.nvidia.com"
+explicit = true
 
 # Optional future deps (commented)
 # "isaaclab[isaacsim,all]==2.2.0 ; platform_system != 'Darwin'"

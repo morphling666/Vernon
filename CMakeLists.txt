@@ -25,6 +25,7 @@ else()
     message(STATUS "CCACHE: OFF")
 endif()
 
+option(ENABLE_ISAACLAB "Enable Isaac Lab integration" OFF)
 option(VERNON_ENABLE_WARNING_AS_ERROR "Wether to enable warning-as-error detection for Vernon" OFF)
 
 if(VERNON_ENABLE_WARNING_AS_ERROR)
