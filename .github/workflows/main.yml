@@ -29,7 +29,10 @@ jobs:
       - name: Set up environment
         run: |
           sudo apt-get update
-          sudo apt install -y build-essential autoconf automake libtool pkg-config libltdl-dev libxkbcommon-dev
+          sudo apt install -y build-essential autoconf automake libtool \
+            pkg-config libltdl-dev libxkbcommon-dev bison libgl1-mesa-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libxft-dev libxext-dev
       
       - name: Create build directory
         run: |

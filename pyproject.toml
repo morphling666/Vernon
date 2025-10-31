@@ -25,7 +25,7 @@ dependencies = [
     "sounddevice>=0.5.2",
     "pydub>=0.25.1",
     "pyttsx3>=2.99",
-    "rsl-rl-lib>=2.3.0",
+    "rsl-rl-lib>=2.3.0; sys_platform != 'darwin'",
     "vosk>=0.3.45; sys_platform != 'darwin'",
     "torch>=2.7.0 ; sys_platform != 'darwin'",
     "torchvision>=0.22.0 ; sys_platform != 'darwin'",
