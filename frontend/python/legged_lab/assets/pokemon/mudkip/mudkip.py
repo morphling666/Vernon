@@ -6,11 +6,15 @@ import isaaclab.sim as sim_utils
 from isaaclab.actuators import ImplicitActuatorCfg
 from isaaclab.assets.articulation import ArticulationCfg
 from legged_lab import LEGGED_LAB_ROOT_DIR
+import math
 
+print(
+    f"path = {LEGGED_LAB_ROOT_DIR}/legged_lab/assets/pokemon/mudkip/urdf/mudkip.usd"
+)
 MUDKIP_CFG = ArticulationCfg(
     spawn=sim_utils.UsdFileCfg(
         usd_path=
-        f"{LEGGED_LAB_ROOT_DIR}/assets/pokemon/mudkip/mudkip.usd",  # <-- update path if different
+        f"{LEGGED_LAB_ROOT_DIR}/legged_lab/assets/pokemon/mudkip/urdf/mudkip.usd",  # <-- update path if different
         activate_contact_sensors=True,
         rigid_props=sim_utils.RigidBodyPropertiesCfg(
             disable_gravity=False,
@@ -27,25 +31,25 @@ MUDKIP_CFG = ArticulationCfg(
             solver_velocity_iteration_count=4),
     ),
     init_state=ArticulationCfg.InitialStateCfg(
-        pos=(0.0, 0.0, 0.253),
+        pos=(0.0, 0.0, 0.0),
         joint_pos={
             # Leg joints based on mudkip.urdf joint names
-            # Left front leg joints
-            "left_front_hip_pitch": 0.0,
-            "left_front_hip_roll": 0.0,
-            "left_front_knee": 0.0,
-            # Left back leg joints
-            "left_back_hip_pitch": 0.0,
-            "left_back_hip_roll": 0.0,
-            "left_back_knee": 0.0,
             # Right front leg joints
-            "right_front_hip_pitch": 0.0,
             "right_front_hip_roll": 0.0,
-            "right_front_knee": 0.0,
+            "right_front_hip_pitch": -math.pi / 18,
+            "right_front_knee": math.pi / 18,
             # Right back leg joints
-            "right_back_hip_pitch": 0.0,
             "right_back_hip_roll": 0.0,
-            "right_back_knee": 0.0,
+            "right_back_hip_pitch": -math.pi / 18,
+            "right_back_knee": math.pi / 18,
+            # Left front leg joints
+            "left_front_hip_roll": 0.0,
+            "left_front_hip_pitch": -math.pi / 18,
+            "left_front_knee": math.pi / 18,
+            # Left back leg joints
+            "left_back_hip_roll": 0.0,
+            "left_back_hip_pitch": -math.pi / 18,
+            "left_back_knee": math.pi / 18,
             # other joints
             "tail_bone": 0.0,
             "neck": 0.0,
@@ -59,7 +63,7 @@ MUDKIP_CFG = ArticulationCfg(
                 joint_names_expr=[".*hip_pitch"],
                 effort_limit_sim=1.9,  # Increased from 120.0 for much more power
                 velocity_limit_sim=
-                20.0,  # Increased from 25.0 for faster movement
+                25.0,  # Increased from 25.0 for faster movement
                 stiffness=13.37,  # Increased from 1.0 for proper control
                 damping=0.56,  # Increased from 1.0 for stability
                 armature=0.027,
@@ -69,7 +73,7 @@ MUDKIP_CFG = ArticulationCfg(
                 joint_names_expr=[".*hip_roll"],
                 effort_limit_sim=1.9,  # Increased from 120.0 for much more power
                 velocity_limit_sim=
-                20.0,  # Increased from 25.0 for faster movement
+                25.0,  # Increased from 25.0 for faster movement
                 stiffness=13.37,  # Increased from 1.0 for proper control
                 damping=0.56,  # Increased from 1.0 for stability
                 armature=0.027,
@@ -80,7 +84,7 @@ MUDKIP_CFG = ArticulationCfg(
                 effort_limit_sim=
                 1.9,  # Increased from 120.0 for much more power (knee needs most power)
                 velocity_limit_sim=
-                20.0,  # Increased from 25.0 for faster movement
+                25.0,  # Increased from 25.0 for faster movement
                 stiffness=13.37,  # Increased from 1.0 for proper control
                 damping=0.56,  # Increased from 1.0 for stability
                 armature=0.027,
@@ -90,7 +94,7 @@ MUDKIP_CFG = ArticulationCfg(
                 joint_names_expr=[".*tail_bone"],
                 effort_limit_sim=1.9,  # Increased from 100.0 for much more power
                 velocity_limit_sim=
-                20.0,  # Increased from 25.0 for faster movement
+                25.0,  # Increased from 25.0 for faster movement
                 stiffness=13.37,  # Increased from 1.0 for proper control
                 damping=0.56,  # Increased from 1.0 for stability
                 armature=0.027,
@@ -100,7 +104,7 @@ MUDKIP_CFG = ArticulationCfg(
                 joint_names_expr=[".*neck"],
                 effort_limit_sim=1.9,  # Increased from 100.0 for much more power
                 velocity_limit_sim=
-                20.0,  # Increased from 25.0 for faster movement
+                25.0,  # Increased from 25.0 for faster movement
                 stiffness=13.37,  # Increased from 1.0 for proper control
                 damping=0.56,  # Increased from 1.0 for stability
                 armature=0.027,

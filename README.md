@@ -45,3 +45,12 @@ build tests
 $ make tests -j4
 $ ctest
 ```
+## Isaac Lab Eanble
+Please confirm you are using high performance NVIDIA GPU
+```
+$ cmake  -DENABLE_ISAACLAB=ON ..
+```
+Activate your python venv first and verify isaac lab installed with:
+```
+$ isaacsim
+```

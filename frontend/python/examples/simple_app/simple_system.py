@@ -1,5 +1,5 @@
 from engine.system import System
-from engine.robotics.robot import SimRobot
+from engine.robotics.robot import Robot, ArticulationSimBody
 from engine.hot_reload import HotReload
 from engine.serializer import Serializer, ParamField
 
@@ -14,12 +14,12 @@ class Skeleton:
     dof = ParamField(default=12, ui="Text")
 
 
-class SimpleRobot(SimRobot):
+class SimpleRobot(Robot):
     path = ParamField(default="", ui="Text")
     skeleton = ParamField(default=Skeleton(), ui="Widget")
 
     def __init__(self, path):
-        super().__init__("Simple Robot")
+        super().__init__(ArticulationSimBody("Simple Robot"))
         self.path = path
         self.import_from_urdf(path=path)
 

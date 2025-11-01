@@ -1,42 +1,121 @@
+from shlex import join
 import sys
 import os
 import argparse
 from engine.lib_loader import libvcore
 from engine.robotics.joint import BaseJointType
 from engine.serializer import ParamField
+from engine.robotics.actuator import ActuatorManager
 
 
-class RobotConfig:
-
-    def __init__(self, joint_map: dict, link_map: dict = None):
-        self.joint_map = joint_map
-        self.link_map = link_map
-
-
-class SimRobot:
+class ArticulationSimBody:
     name = ParamField(default="", require=True, ui="Text")
 
     def __init__(self, name):
-        # digit twin
         self.name = name
         self._impl = libvcore.PyRobot()
 
     def import_from_urdf(self, path, flag=BaseJointType.FixedBase):
         self._impl.importFromURDF(path, flag.value)
 
-    def set_cmd(self, cmd):
-        pass
+    @property
+    def nq(self):
+        # configuration num
+        self._impl.configuration_num()
+
+    @property
+    def nv(self):
+        # configuration num
+        self._impl.degreeOfFreedom()
+
+    @property
+    def dof(self):
+        self._impl.degreeOfFreedom()
 
 
-class PhysRobot:
+class ArticulationPhyxBody:
     name = ParamField(default="", require=True, ui="Text")
-    motor_manager = ParamField(default=None, require=True, ui="Widget")
-    joints_map = ParamField(default={}, require=True, ui="Dict")
 
-    def __init__(self, name, motor_manager, joints_map):
+    def __init__(self,
+                 name,
+                 actuator_manager: ActuatorManager = None,
+                 pose_manager=None,
+                 sensor_manager=None):
         self.name = name
-        self.motor_manager = motor_manager
-        self.joints_map = joints_map
+        self._actuator_manager = actuator_manager
+        self._pose_manager = pose_manager
+        self._sensor_manager = sensor_manager
+        self._joints = {}
 
-    def import_from_simulation(self, sim_robot):
+    def import_from_urdf(self, path, flag=BaseJointType.FixedBase):
+        impl = libvcore.PyRobot()
+        impl.importFromURDF(path, flag.value)
+        # TODO: extract sensor, actuator, pose information
+
+    def add_actuator_manager(self, manager: ActuatorManager):
+        self._actuator_manager = manager
+
+    def add_pos_manager(self, manager):
+        self._pose_manager = manager
+
+    def add_joint(self, id, joint):
+        self._joints[id] = joint
+
+    def get_joint_states(self):
+        actuator_states = self.get_actuator_states()
+        return self.map_actuator_to_joint(actuator_states)
+
+    def get_joint_forces(self):
+        return self.map_actuator_to_joint_forces(
+            self._actuator_manager.get_forces())
+
+    def get_actuator_states(self):
+        return self._actuator_manager.get_states()
+
+    def set_joint_cmd(self, joint_cmd):
+        self._actuator_manager.set_cmd(self.map_joint_to_actuator(joint_cmd))
+
+    def set_actuator_cmd(self, actuator_cmd):
+        return self._actuator_manager.set_cmd(actuator_cmd)
+
+    # must define in subclass
+    def map_actuator_to_joint(self, actuator_states):
         pass
+
+    def map_actuator_to_joint_forces(self, actuator_forces):
+        pass
+
+    def map_joint_to_actuator(self, joint_states):
+        pass
+
+
+class Robot:
+    articulation = ParamField(default="", require=True, ui="Widget")
+
+    def __init__(self, articulation):
+        self.articulation = articulation
+        self._impl = self.articulation._impl if hasattr(self.articulation,
+                                                        "_impl") else None
+
+    def import_from_urdf(self, path, flag=BaseJointType.FixedBase):
+        self.articulation.import_from_urdf(path, flag)
+
+    def get_joint_states(self):
+        return self.articulation.get_joint_states()
+
+    def get_joint_forces(self):
+        return self.articulation.get_joint_forces()
+
+    def set_joint_cmd(self, joint_cmd):
+        self.articulation.set_joint_cmd(joint_cmd)
+
+    def set_actuator_cmd(self, actuator_cmd):
+        self.articulation.set_actuator_cmd(actuator_cmd)
+
+    @property
+    def name(self):
+        return self.articulation.name
+
+    @name.setter
+    def name(self, value):
+        self.articulation.name = value

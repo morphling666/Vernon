@@ -1,0 +1,511 @@
+from engine.robotics.joint import deg_to_radian
+import numpy as np
+import xml.etree.ElementTree as ET
+import xml.dom.minidom
+
+joints_origin = {}
+joints_origin["right_front_knee"] = np.array([0.055, -0.08, -0.115])
+joints_origin["right_front_hip_pitch"] = np.array([0.055, -0.08, -0.06])
+joints_origin["right_front_hip_roll"] = np.array([0.055, -0.06, -0.006])
+
+joints_origin["right_back_knee"] = np.array([-0.085, -0.078, -0.115])
+joints_origin["right_back_hip_pitch"] = np.array([-0.085, -0.078, -0.065])
+joints_origin["right_back_hip_roll"] = np.array([-0.085, -0.058, -0.012])
+
+joints_origin["left_front_knee"] = np.array([0.055, 0.08, -0.115])
+joints_origin["left_front_hip_pitch"] = np.array([0.055, 0.08, -0.06])
+joints_origin["left_front_hip_roll"] = np.array([0.055, 0.06, -0.006])
+
+joints_origin["left_back_knee"] = np.array([-0.085, 0.078, -0.115])
+joints_origin["left_back_hip_pitch"] = np.array([-0.085, 0.078, -0.065])
+joints_origin["left_back_hip_roll"] = np.array([-0.085, 0.058, -0.012])
+
+joints_origin["tail_bone"] = np.array([-0.125, 0.0, -0.04])
+joints_origin["neck"] = np.array([0.04, 0.0, 0.05])
+
+links_info = {}
+links_info["com"] = {}
+links_info["mass"] = {}
+links_info["inertia"] = {}
+links_info["com"]["right_front_calf"] = np.array([0.054739, -0.08, -0.133057])
+# scale value: 16.5g
+links_info["mass"]["right_front_calf"] = 0.0165
+# ixx, iyy, izz, ixy, ixz, iyz
+links_info["inertia"]["right_front_calf"] = np.array(
+    [13750.088, 9621.908, 15296.799, 0.042, -101.48, -0.202]) * 1e-9
+
+links_info["com"]["right_front_thigh"] = np.array([0.054273, -0.08, -0.074019])
+# scale value: 86.5g
+links_info["mass"]["right_front_thigh"] = 0.0865
+links_info["inertia"]["right_front_thigh"] = np.array(
+    [28929.027, 16029.292, 33181.8, 0.803, -316.024, 26.645]) * 1e-9
+
+links_info["com"]["right_front_hip"] = np.array(
+    [0.055317, -0.081332, -0.010622])
+# scale value: 100.4g
+links_info["mass"]["right_front_hip"] = 0.1004
+links_info["inertia"]["right_front_hip"] = np.array(
+    [48654.912, 67778.976, 76748.462, -149.224, -1024.364, 2931.817]) * 1e-9
+
+links_info["com"]["right_back_calf"] = np.array([-86.284, -78, -132.385]) * 1e-3
+# scale value: 16.0g
+links_info["mass"]["right_back_calf"] = 0.016
+# ixx, iyy, izz, ixy, ixz, iyz
+links_info["inertia"]["right_back_calf"] = np.array(
+    [12704.681, 8782.965, 13847.386, 2.269, -170.113, 1.863]) * 1e-9
+
+links_info["com"]["right_back_thigh"] = np.array([-85.964, -78.027, -74.737
+                                                 ]) * 1e-3
+# scale value: 78.7g
+links_info["mass"]["right_back_thigh"] = 0.0787
+links_info["inertia"]["right_back_thigh"] = np.array(
+    [23627.521, 11516.736, 26519.816, 3.505, -363.655, 34.956]) * 1e-9
+
+links_info["com"]["right_back_hip"] = np.array([-85.225, -81.361, -19.371
+                                               ]) * 1e-3
+# scale value: 93.6g
+links_info["mass"]["right_back_hip"] = 0.0936
+links_info["inertia"]["right_back_hip"] = np.array(
+    [29500.357, 37871.418, 46407.283, 176.741, -408.8, 2892.311]) * 1e-9
+
+links_info["com"]["left_front_calf"] = np.array([0.054739, 0.08, -0.133057])
+# scale value: 16.5g
+links_info["mass"]["left_front_calf"] = 0.0165
+# ixx, iyy, izz, ixy, ixz, iyz
+links_info["inertia"]["left_front_calf"] = np.array(
+    [13750.088, 9621.908, 15296.799, -0.059, -101.631, -0.233]) * 1e-9
+
+links_info["com"]["left_front_thigh"] = np.array([0.054273, 0.08, -0.074019])
+# scale value: 86.5g
+links_info["mass"]["left_front_thigh"] = 0.0865
+links_info["inertia"]["left_front_thigh"] = np.array(
+    [28924.456, 16028.006, 33177.348, -0.224, -316.243, -26.723]) * 1e-9
+
+links_info["com"]["left_front_hip"] = np.array([0.055317, 0.081332, -0.010622])
+# scale value: 100.4g
+links_info["mass"]["left_front_hip"] = 0.1004
+links_info["inertia"]["left_front_hip"] = np.array(
+    [48670.814, 67804.798, 76765.67, 151.379, -1023.049, -2932.159]) * 1e-9
+
+links_info["com"]["left_back_calf"] = np.array([-86.284, 78, -132.385]) * 1e-3
+# scale value: 16.0g
+links_info["mass"]["left_back_calf"] = 0.016
+# ixx, iyy, izz, ixy, ixz, iyz
+links_info["inertia"]["left_back_calf"] = np.array(
+    [12702.007, 8781.486, 13843.826, -2.179, -170.192, -2.758]) * 1e-9
+
+links_info["com"]["left_back_thigh"] = np.array([-85.964, 78.027, -74.737
+                                                ]) * 1e-3
+# scale value: 78.7g
+links_info["mass"]["left_back_thigh"] = 0.0787
+links_info["inertia"]["left_back_thigh"] = np.array(
+    [23629.02, 11517.28, 26521.651, -0.842, -363.619, -34.291]) * 1e-9
+
+links_info["com"]["left_back_hip"] = np.array([-85.225, 81.361, -19.371]) * 1e-3
+# scale value: 93.6g
+links_info["mass"]["left_back_hip"] = 0.0936
+links_info["inertia"]["left_back_hip"] = np.array(
+    [29503.96, 37872.719, 46411.647, -177.411, -408.907, -2891.994]) * 1e-9
+
+links_info["com"]["tail"] = np.array([-213.022, 0, -5.371]) * 1e-3
+# scale value: 113.2g
+links_info["mass"]["tail"] = 0.1132
+links_info["inertia"]["tail"] = np.array(
+    [904000, 1573000, 695400, -0.266, 378400, 0.731]) * 1e-9
+
+links_info["com"]["base_link"] = np.array([-5.97, 0.001, -33.20]) * 1e-3
+# scale value: 682.6g
+links_info["mass"]["base_link"] = 0.6826
+links_info["inertia"]["base_link"] = np.array(
+    [2054000, 6342000, 5573000, -83.144, -462900, -145.313]) * 1e-9
+
+links_info["com"]["head"] = np.array([56.172, 0.007, 158.761]) * 1e-3
+# scale value: 545.0g
+links_info["mass"]["head"] = 0.545
+links_info["inertia"]["head"] = np.array(
+    [11340000, 6250000, 9335000, 1676.333, -760000, 1676.333]) * 1e-9
+
+
+def get_foot_joints():
+    feet = []
+    prefix = ["right_front", "right_back", "left_front", "left_back"]
+    for i in range(4):
+        knee_name = prefix[i] + "_knee"
+        calf_name = prefix[i] + "_calf"
+        thigh_name = prefix[i] + "_thigh"
+        hip_name = prefix[i] + "_hip"
+        hip_pitch_name = prefix[i] + "_hip_pitch"
+        hip_roll_name = prefix[i] + "_hip_roll"
+
+        knee = {}
+        knee["name"] = knee_name
+        knee["type"] = "revolute"
+        knee[
+            "origin"] = joints_origin[knee_name] - joints_origin[hip_pitch_name]
+        knee["parent"] = thigh_name
+        knee["child"] = calf_name
+        knee["axis"] = [0, 1, 0]
+        knee["limit"] = {}
+        knee["limit"]["lower"] = deg_to_radian(-90)
+        knee["limit"]["upper"] = deg_to_radian(90)
+        knee["limit"]["effort"] = 200
+        knee["limit"]["velocity"] = 100
+
+        hip_pitch = {}
+        hip_pitch["name"] = hip_pitch_name
+        hip_pitch["type"] = "revolute"
+        hip_pitch["origin"] = joints_origin[hip_pitch_name] - joints_origin[
+            hip_roll_name]
+        hip_pitch["parent"] = hip_name
+        hip_pitch["child"] = thigh_name
+        hip_pitch["axis"] = [0, 1, 0]
+        hip_pitch["limit"] = {}
+        hip_pitch["limit"]["lower"] = deg_to_radian(-90)
+        hip_pitch["limit"]["upper"] = deg_to_radian(90)
+        hip_pitch["limit"]["effort"] = 200
+        hip_pitch["limit"]["velocity"] = 100
+
+        hip_roll = {}
+        hip_roll["name"] = hip_roll_name
+        hip_roll["type"] = "revolute"
+        hip_roll["origin"] = joints_origin[hip_roll_name]
+        hip_roll["parent"] = "base_link"
+        hip_roll["child"] = hip_name
+        hip_roll["axis"] = [1, 0, 0]
+        hip_roll["limit"] = {}
+        if "right" in hip_roll_name:
+            hip_roll["limit"]["lower"] = deg_to_radian(-80)
+            hip_roll["limit"]["upper"] = deg_to_radian(5)
+        elif "left" in hip_roll_name:
+            hip_roll["limit"]["lower"] = deg_to_radian(-5)
+            hip_roll["limit"]["upper"] = deg_to_radian(80)
+        hip_roll["limit"]["effort"] = 200
+        hip_roll["limit"]["velocity"] = 100
+        feet.append(knee)
+        feet.append(hip_pitch)
+        feet.append(hip_roll)
+    return feet
+
+
+def get_joints():
+    joints = []
+    joints += get_foot_joints()
+    tail_bone = {}
+    tail_bone["name"] = "tail_bone"
+    tail_bone["type"] = "revolute"
+    tail_bone["origin"] = joints_origin["tail_bone"]
+    tail_bone["parent"] = "base_link"
+    tail_bone["child"] = "tail"
+    tail_bone["axis"] = [0, 0, 1]
+    tail_bone["limit"] = {}
+    tail_bone["limit"]["lower"] = deg_to_radian(-30)
+    tail_bone["limit"]["upper"] = deg_to_radian(30)
+    tail_bone["limit"]["effort"] = 200
+    tail_bone["limit"]["velocity"] = 100
+
+    neck = {}
+    neck["name"] = "neck"
+    neck["type"] = "revolute"
+    neck["origin"] = joints_origin["neck"]
+    neck["parent"] = "base_link"
+    neck["child"] = "head"
+    neck["axis"] = [0, 1, 0]
+    neck["limit"] = {}
+    neck["limit"]["lower"] = deg_to_radian(-5)
+    neck["limit"]["upper"] = deg_to_radian(20)
+    neck["limit"]["effort"] = 200
+    neck["limit"]["velocity"] = 100
+
+    joints.append(tail_bone)
+    joints.append(neck)
+
+    return joints
+
+
+def get_foot_links():
+    feet = []
+    prefix = ["right_front", "right_back", "left_front", "left_back"]
+    for i in range(4):
+        calf_name = prefix[i] + "_calf"
+        thigh_name = prefix[i] + "_thigh"
+        hip_name = prefix[i] + "_hip"
+        calf = {}
+        calf["name"] = calf_name
+        calf["inertial"] = {}
+        calf["inertial"]["origin"] = links_info["com"][
+            calf_name] - joints_origin[prefix[i] + "_knee"]
+        calf["inertial"]["mass"] = links_info["mass"][calf_name]
+        calf["inertial"]["inertia"] = {}
+        calf["inertial"]["inertia"]["ixx"] = links_info["inertia"][calf_name][0]
+        calf["inertial"]["inertia"]["iyy"] = links_info["inertia"][calf_name][1]
+        calf["inertial"]["inertia"]["izz"] = links_info["inertia"][calf_name][2]
+        calf["inertial"]["inertia"]["ixy"] = links_info["inertia"][calf_name][3]
+        calf["inertial"]["inertia"]["ixz"] = links_info["inertia"][calf_name][4]
+        calf["inertial"]["inertia"]["iyz"] = links_info["inertia"][calf_name][5]
+        calf["visual"] = {}
+        calf["visual"]["origin"] = np.array(
+            [0, 0, 0]) - joints_origin[prefix[i] + "_knee"]
+        calf["visual"]["geometry"] = {}
+        calf["visual"]["geometry"]["type"] = "mesh"
+        calf["visual"]["geometry"]["filename"] = "meshes/" + calf_name + ".stl"
+
+        calf["collision"] = {}
+        calf["collision"]["origin"] = np.array(
+            [0, 0, 0]) - joints_origin[prefix[i] + "_knee"]
+        calf["collision"]["geometry"] = {}
+        calf["collision"]["geometry"]["type"] = "mesh"
+        calf["collision"]["geometry"][
+            "filename"] = "meshes/" + calf_name + ".stl"
+
+        thigh = {}
+        thigh["name"] = thigh_name
+        thigh["inertial"] = {}
+        thigh["inertial"]["origin"] = links_info["com"][
+            thigh_name] - joints_origin[prefix[i] + "_hip_pitch"]
+        thigh["inertial"]["mass"] = links_info["mass"][thigh_name]
+        thigh["inertial"]["inertia"] = {}
+        thigh["inertial"]["inertia"]["ixx"] = links_info["inertia"][thigh_name][
+            0]
+        thigh["inertial"]["inertia"]["iyy"] = links_info["inertia"][thigh_name][
+            1]
+        thigh["inertial"]["inertia"]["izz"] = links_info["inertia"][thigh_name][
+            2]
+        thigh["inertial"]["inertia"]["ixy"] = links_info["inertia"][thigh_name][
+            3]
+        thigh["inertial"]["inertia"]["ixz"] = links_info["inertia"][thigh_name][
+            4]
+        thigh["inertial"]["inertia"]["iyz"] = links_info["inertia"][thigh_name][
+            5]
+        thigh["visual"] = {}
+        thigh["visual"]["origin"] = np.array(
+            [0, 0, 0]) - joints_origin[prefix[i] + "_hip_pitch"]
+        thigh["visual"]["geometry"] = {}
+        thigh["visual"]["geometry"]["type"] = "mesh"
+        thigh["visual"]["geometry"][
+            "filename"] = "meshes/" + thigh_name + ".stl"
+
+        thigh["collision"] = {}
+        thigh["collision"]["origin"] = np.array(
+            [0, 0, 0]) - joints_origin[prefix[i] + "_hip_pitch"]
+        thigh["collision"]["geometry"] = {}
+        thigh["collision"]["geometry"]["type"] = "mesh"
+        thigh["collision"]["geometry"][
+            "filename"] = "meshes/" + thigh_name + ".stl"
+
+        hip = {}
+        hip["name"] = hip_name
+        hip["inertial"] = {}
+        hip["inertial"]["origin"] = links_info["com"][hip_name] - joints_origin[
+            prefix[i] + "_hip_roll"]
+        hip["inertial"]["mass"] = links_info["mass"][hip_name]
+        hip["inertial"]["inertia"] = {}
+        hip["inertial"]["inertia"]["ixx"] = links_info["inertia"][hip_name][0]
+        hip["inertial"]["inertia"]["iyy"] = links_info["inertia"][hip_name][1]
+        hip["inertial"]["inertia"]["izz"] = links_info["inertia"][hip_name][2]
+        hip["inertial"]["inertia"]["ixy"] = links_info["inertia"][hip_name][3]
+        hip["inertial"]["inertia"]["ixz"] = links_info["inertia"][hip_name][4]
+        hip["inertial"]["inertia"]["iyz"] = links_info["inertia"][hip_name][5]
+        hip["visual"] = {}
+        hip["visual"]["origin"] = np.array(
+            [0, 0, 0]) - joints_origin[prefix[i] + "_hip_roll"]
+        hip["visual"]["geometry"] = {}
+        hip["visual"]["geometry"]["type"] = "mesh"
+        hip["visual"]["geometry"]["filename"] = "meshes/" + hip_name + ".stl"
+
+        hip["collision"] = {}
+        hip["collision"]["origin"] = np.array(
+            [0, 0, 0]) - joints_origin[prefix[i] + "_hip_roll"]
+        hip["collision"]["geometry"] = {}
+        hip["collision"]["geometry"]["type"] = "mesh"
+        hip["collision"]["geometry"]["filename"] = "meshes/" + hip_name + ".stl"
+
+        feet.append(calf)
+        feet.append(thigh)
+        feet.append(hip)
+    return feet
+
+
+def get_links():
+    links = []
+    links += get_foot_links()
+    tail_name = "tail"
+    tail = {}
+    tail["name"] = tail_name
+    tail["inertial"] = {}
+    tail["inertial"][
+        "origin"] = links_info["com"][tail_name] - joints_origin["tail_bone"]
+    tail["inertial"]["mass"] = links_info["mass"][tail_name]
+    tail["inertial"]["inertia"] = {}
+    tail["inertial"]["inertia"]["ixx"] = links_info["inertia"][tail_name][0]
+    tail["inertial"]["inertia"]["iyy"] = links_info["inertia"][tail_name][1]
+    tail["inertial"]["inertia"]["izz"] = links_info["inertia"][tail_name][2]
+    tail["inertial"]["inertia"]["ixy"] = links_info["inertia"][tail_name][3]
+    tail["inertial"]["inertia"]["ixz"] = links_info["inertia"][tail_name][4]
+    tail["inertial"]["inertia"]["iyz"] = links_info["inertia"][tail_name][5]
+    tail["visual"] = {}
+    tail["visual"]["origin"] = np.array([0, 0, 0]) - joints_origin["tail_bone"]
+    tail["visual"]["geometry"] = {}
+    tail["visual"]["geometry"]["type"] = "mesh"
+    tail["visual"]["geometry"]["filename"] = "meshes/" + tail_name + ".stl"
+
+    tail["collision"] = {}
+    tail["collision"]["origin"] = np.array([0, 0, 0
+                                           ]) - joints_origin["tail_bone"]
+    tail["collision"]["geometry"] = {}
+    tail["collision"]["geometry"]["type"] = "mesh"
+    tail["collision"]["geometry"]["filename"] = "meshes/" + tail_name + ".stl"
+
+    body_name = "base_link"
+    body = {}
+    body["name"] = body_name
+    body["inertial"] = {}
+    body["inertial"]["origin"] = links_info["com"][body_name]
+    body["inertial"]["mass"] = links_info["mass"][body_name]
+    body["inertial"]["inertia"] = {}
+    body["inertial"]["inertia"]["ixx"] = links_info["inertia"][body_name][0]
+    body["inertial"]["inertia"]["iyy"] = links_info["inertia"][body_name][1]
+    body["inertial"]["inertia"]["izz"] = links_info["inertia"][body_name][2]
+    body["inertial"]["inertia"]["ixy"] = links_info["inertia"][body_name][3]
+    body["inertial"]["inertia"]["ixz"] = links_info["inertia"][body_name][4]
+    body["inertial"]["inertia"]["iyz"] = links_info["inertia"][body_name][5]
+    body["visual"] = {}
+    body["visual"]["origin"] = [0, 0, 0]
+    body["visual"]["geometry"] = {}
+    body["visual"]["geometry"]["type"] = "mesh"
+    body["visual"]["geometry"]["filename"] = "meshes/" + body_name + ".stl"
+
+    body["collision"] = {}
+    body["collision"]["origin"] = [0, 0, 0]
+    body["collision"]["geometry"] = {}
+    body["collision"]["geometry"]["type"] = "mesh"
+    body["collision"]["geometry"]["filename"] = "meshes/" + body_name + ".stl"
+
+    head_name = "head"
+    head = {}
+    head["name"] = head_name
+    head["inertial"] = {}
+    head["inertial"][
+        "origin"] = links_info["com"][head_name] - joints_origin["neck"]
+    head["inertial"]["mass"] = links_info["mass"][head_name]
+    head["inertial"]["inertia"] = {}
+    head["inertial"]["inertia"]["ixx"] = links_info["inertia"][head_name][0]
+    head["inertial"]["inertia"]["iyy"] = links_info["inertia"][head_name][1]
+    head["inertial"]["inertia"]["izz"] = links_info["inertia"][head_name][2]
+    head["inertial"]["inertia"]["ixy"] = links_info["inertia"][head_name][3]
+    head["inertial"]["inertia"]["ixz"] = links_info["inertia"][head_name][4]
+    head["inertial"]["inertia"]["iyz"] = links_info["inertia"][head_name][5]
+    head["visual"] = {}
+    head["visual"]["origin"] = np.array([0, 0, 0]) - joints_origin["neck"]
+    head["visual"]["geometry"] = {}
+    head["visual"]["geometry"]["type"] = "mesh"
+    head["visual"]["geometry"]["filename"] = "meshes/" + head_name + ".stl"
+
+    head["collision"] = {}
+    head["collision"]["origin"] = np.array([0, 0, 0]) - joints_origin["neck"]
+    head["collision"]["geometry"] = {}
+    head["collision"]["geometry"]["type"] = "mesh"
+    head["collision"]["geometry"]["filename"] = "meshes/" + head_name + ".stl"
+
+    links.append(tail)
+    links.append(head)
+    links.append(body)
+    return links
+
+
+def create_urdf(links, joints, robot_name="my_robot"):
+    robot = ET.Element("robot", name=robot_name)
+
+    # Add links
+    for link in links:
+        link_elem = ET.SubElement(robot, "link", name=link["name"])
+        # Inertial
+        if "inertial" in link:
+            inertial = ET.SubElement(link_elem, "inertial")
+            origin = ET.SubElement(
+                inertial,
+                "origin",
+                xyz="{} {} {}".format(*link["inertial"]["origin"]),
+                rpy="0 0 0")
+            mass = ET.SubElement(inertial,
+                                 "mass",
+                                 value=str(link["inertial"]["mass"]))
+            inertia = ET.SubElement(inertial,
+                                    "inertia",
+                                    ixx=str(link["inertial"]["inertia"]["ixx"]),
+                                    iyy=str(link["inertial"]["inertia"]["iyy"]),
+                                    izz=str(link["inertial"]["inertia"]["izz"]),
+                                    ixy="0",
+                                    ixz="0",
+                                    iyz="0")
+        # Visual
+        if "visual" in link:
+            visual = ET.SubElement(link_elem, "visual")
+            origin = ET.SubElement(
+                visual,
+                "origin",
+                xyz="{} {} {}".format(*link["visual"]["origin"]),
+                rpy="0 0 0")
+            geometry = ET.SubElement(visual, "geometry")
+            if link["visual"]["geometry"]["type"] == "box":
+                size = " ".join(map(str, link["visual"]["geometry"]["size"]))
+                ET.SubElement(geometry, "box", size=size)
+            elif link["visual"]["geometry"]["type"] == "mesh":
+                filename = link["visual"]["geometry"]["filename"]
+                scale = "0.001 0.001 0.001"
+                ET.SubElement(geometry, "mesh", filename=filename, scale=scale)
+        # Collision
+        if "collision" in link:
+            collision = ET.SubElement(link_elem, "collision")
+            origin = ET.SubElement(
+                collision,
+                "origin",
+                xyz="{} {} {}".format(*link["collision"]["origin"]),
+                rpy="0 0 0")
+            geometry = ET.SubElement(collision, "geometry")
+            if link["collision"]["geometry"]["type"] == "box":
+                size = " ".join(map(str, link["collision"]["geometry"]["size"]))
+                ET.SubElement(geometry, "box", size=size)
+            elif link["collision"]["geometry"]["type"] == "mesh":
+                filename = link["collision"]["geometry"]["filename"]
+                scale = "0.001 0.001 0.001"
+                ET.SubElement(geometry, "mesh", filename=filename, scale=scale)
+
+    # Add joints
+    for joint in joints:
+        joint_elem = ET.SubElement(robot,
+                                   "joint",
+                                   name=joint["name"],
+                                   type=joint["type"])
+        ET.SubElement(joint_elem, "parent", link=joint["parent"])
+        ET.SubElement(joint_elem, "child", link=joint["child"])
+        ET.SubElement(joint_elem,
+                      "origin",
+                      xyz="{} {} {}".format(*joint["origin"]),
+                      rpy="0 0 0")
+        ET.SubElement(joint_elem, "axis", xyz="{} {} {}".format(*joint["axis"]))
+        if "limit" in joint:
+            ET.SubElement(joint_elem,
+                          "limit",
+                          lower=str(joint["limit"]["lower"]),
+                          upper=str(joint["limit"]["upper"]),
+                          effort=str(joint["limit"]["effort"]),
+                          velocity=str(joint["limit"]["velocity"]))
+
+    return ET.ElementTree(robot)
+
+
+def write_urdf(links, joints, filename, robot_name="my_robot"):
+    tree = create_urdf(links, joints, robot_name)
+    xml_str = ET.tostring(tree.getroot(), encoding="utf-8")
+    parsed = xml.dom.minidom.parseString(xml_str)
+    with open(filename, "w", encoding="utf-8") as f:
+        f.write(parsed.toprettyxml(indent="  "))
+
+
+def urdf_gen():
+    robot_name = "mudkip"
+    write_urdf(get_links(), get_joints(), f"{robot_name}.urdf", robot_name)
+
+
+if __name__ == "__main__":
+    urdf_gen()

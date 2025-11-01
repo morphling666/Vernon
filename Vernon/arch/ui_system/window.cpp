@@ -63,8 +63,10 @@ void Window::updateElementSize() {
 void Window::end() { ImGui::End(); }
 
 MainWindow::MainWindow(std::string name, int width, int height) : Window(std::move(name)) {
-    if (!glfwInit())
+    if (!glfwInit()) {
+        VERNON_PANIC("Failed to initialize glfw!");
         return;
+    }
     // before create window, we cannot safely get version, at least 3.3 as window hint
     OpenGLVersionInfo info{330, 330, 3, 3};
 
@@ -76,15 +78,28 @@ MainWindow::MainWindow(std::string name, int width, int height) : Window(std::mo
 #endif
     // Create window with graphics context
     window_ = glfwCreateWindow(width, height, name_.c_str(), nullptr, nullptr);
-    if (window_ == nullptr)
+    if (window_ == nullptr) {
+        const char *desc;
+        int code = glfwGetError(&desc);
+        VERNON_PANIC("GLFW error {}: {}!", code, (desc ? desc : "unknown"));
         return;
+    }
     glfwMakeContextCurrent(window_);
     glfwSwapInterval(0); // Enable vsync
 #if defined(WIN32)
     GLenum err = glewInit();
     if (GLEW_OK != err) {
-        std::cerr << "Error: " << glewGetErrorString(err) << std::endl;
         glfwTerminate();
+        VERNON_PANIC("Failed to initialize GLEW, Error: {}!", glewGetErrorString(err));
+        return;
+    }
+#endif
+
+#if defined(__linux__)
+    // Load OpenGL functions using GLAD
+    if (!gladLoadGL(glfwGetProcAddress)) {
+        glfwTerminate();
+        VERNON_PANIC("Failed to initialize GLAD!")
         return;
     }
 #endif

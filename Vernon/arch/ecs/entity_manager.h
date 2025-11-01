@@ -15,7 +15,7 @@ public:
     EntityManager() : next_id(0) {}
     // builder pattern to initialize entity
     template <typename AType> EntityID createEntity() {
-        ArhceTypeID archetype_id = AType::archeTypeID();
+        ArcheTypeID archetype_id = AType::archeTypeID();
         EntityID id = next_id;
         if (!arche_id_to_arche.count(archetype_id)) {
             arche_id_to_arche[archetype_id] = std::make_shared<AType>();
@@ -26,17 +26,17 @@ public:
         return id;
     }
     template <typename T, typename... Args> void initComponent(EntityID id, Args &&...args) {
-        ArhceTypeID archetype_id = entity_to_arche_id.at(id);
+        ArcheTypeID archetype_id = entity_to_arche_id.at(id);
         arche_id_to_arche[archetype_id]->initComponent<T, Args...>(id, std::forward<Args>(args)...);
     }
     void buildEntity(EntityID id) {
-        ArhceTypeID archetype_id = entity_to_arche_id.at(id);
+        ArcheTypeID archetype_id = entity_to_arche_id.at(id);
         entity_refcounter[id] = 1;
         arche_id_to_arche[archetype_id]->addEntity(id, component_refcount);
     }
     // builder pattern to initialize entity
     EntityID cloneFromEntity(EntityID id) {
-        ArhceTypeID archetype_id = entity_to_arche_id.at(id);
+        ArcheTypeID archetype_id = entity_to_arche_id.at(id);
         EntityID new_id = next_id;
         entity_to_arche_id[new_id] = archetype_id;
         auto archetype = arche_id_to_arche[archetype_id];
@@ -50,29 +50,29 @@ public:
         return new_id;
     }
     template <typename T> bool hasComponent(EntityID id) const {
-        ArhceTypeID archetype_id = entity_to_arche_id.at(id);
+        ArcheTypeID archetype_id = entity_to_arche_id.at(id);
         return arche_id_to_arche.at(archetype_id)->hasComponent<T>();
     }
     template <typename T> const T &getComponent(EntityID id) const {
-        ArhceTypeID archetype_id = entity_to_arche_id.at(id);
+        ArcheTypeID archetype_id = entity_to_arche_id.at(id);
         return arche_id_to_arche.at(archetype_id)->getComponent<T>(id);
     }
     template <typename T> T &getComponent(EntityID id) {
-        ArhceTypeID archetype_id = entity_to_arche_id.at(id);
+        ArcheTypeID archetype_id = entity_to_arche_id.at(id);
         return arche_id_to_arche.at(archetype_id)->getComponent<T>(id);
     }
     template <typename T, typename... Args> void setComponent(EntityID id, Args &&...args) {
-        ArhceTypeID archetype_id = entity_to_arche_id.at(id);
+        ArcheTypeID archetype_id = entity_to_arche_id.at(id);
         return arche_id_to_arche.at(archetype_id)->setComponent<T>(id, std::forward<Args>(args)...);
     }
     // create new entity id, release previous one
     template <typename T, typename... Args> void addComponent(EntityID id, Args &&...args) {
-        ArhceTypeID archetype_id = entity_to_arche_id.at(id);
+        ArcheTypeID archetype_id = entity_to_arche_id.at(id);
         auto archetype = arche_id_to_arche.at(archetype_id);
         std::unordered_set<ComponentID> new_comp_set = archetype->component_set;
         ComponentID hash = getComponentID<T>();
         new_comp_set.insert(hash);
-        ArhceTypeID new_archetype_id = allocateArcheID(new_comp_set);
+        ArcheTypeID new_archetype_id = allocateArcheID(new_comp_set);
         if (arche_id_to_arche.count(new_archetype_id)) {
             // archetype already exist
             auto new_arche = arche_id_to_arche[new_archetype_id];
@@ -113,12 +113,12 @@ public:
         // decreaseReference(id);
     }
     template <typename T> void removeComponent(EntityID id) {
-        ArhceTypeID archetype_id = entity_to_arche_id.at(id);
+        ArcheTypeID archetype_id = entity_to_arche_id.at(id);
         auto archetype = arche_id_to_arche.at(archetype_id);
         std::unordered_set<ComponentID> new_comp_set = archetype->component_set;
         ComponentID hash = getComponentID<T>();
         new_comp_set.erase(hash);
-        ArhceTypeID new_archetype_id = allocateArcheID(new_comp_set);
+        ArcheTypeID new_archetype_id = allocateArcheID(new_comp_set);
         if (arche_id_to_arche.count(new_archetype_id)) {
             // archetype already exist
             auto new_arche = arche_id_to_arche[new_archetype_id];
@@ -154,7 +154,7 @@ public:
         // decreaseReference(id);
     }
     void decreaseReference(EntityID id) {
-        ArhceTypeID archetype_id = entity_to_arche_id.at(id);
+        ArcheTypeID archetype_id = entity_to_arche_id.at(id);
         arche_id_to_arche.at(archetype_id)->decreaseReference(id, component_refcount);
         entity_refcounter[id] -= 1;
         if (!entity_refcounter[id]) {
@@ -164,7 +164,7 @@ public:
         }
     }
     void increaseReference(EntityID id) {
-        ArhceTypeID archetype_id = entity_to_arche_id.at(id);
+        ArcheTypeID archetype_id = entity_to_arche_id.at(id);
         entity_refcounter[id] += 1;
         arche_id_to_arche.at(archetype_id)->increaseReference(id, component_refcount);
     }
@@ -176,8 +176,8 @@ public:
     }
 
 protected:
-    std::unordered_map<EntityID, ArhceTypeID> entity_to_arche_id;
-    std::unordered_map<ArhceTypeID, std::shared_ptr<ArcheTypeBase>> arche_id_to_arche;
+    std::unordered_map<EntityID, ArcheTypeID> entity_to_arche_id;
+    std::unordered_map<ArcheTypeID, std::shared_ptr<ArcheTypeBase>> arche_id_to_arche;
     std::unordered_map<EntityID, std::unordered_map<ComponentID, int>> component_refcount;
     // std::unordered_map<ComponentID, int> component_refcount;
     std::unordered_map<EntityID, int> entity_refcounter;
