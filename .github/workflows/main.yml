@@ -13,7 +13,7 @@ on:
 jobs:
   # linux build could fail because it may run out of device memory of ci runner 
   build-linux:
-    runs-on: ubuntu-22.04  # Linux build
+    runs-on: ubuntu-latest  # Linux build
 
     steps:
       - name: Check out code
@@ -33,7 +33,12 @@ jobs:
             pkg-config libltdl-dev libxkbcommon-dev bison libgl1-mesa-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
             libxtst-dev libxft-dev libxext-dev libva-dev libva-dev libvdpau-dev
-      
+          sudo swapoff -a
+          sudo fallocate -l 16G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+
       - name: Create build directory
         run: |
           mkdir build
