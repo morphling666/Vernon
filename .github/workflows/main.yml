@@ -11,9 +11,9 @@ on:
       - master # trigger when merging into master
 
 jobs:
-  # linux adaption has not prepare
+  # linux build could fail because it may run out of device memory of ci runner 
   build-linux:
-    runs-on: ubuntu-latest  # Linux build
+    runs-on: ubuntu-22.04  # Linux build
 
     steps:
       - name: Check out code
@@ -68,17 +68,7 @@ jobs:
         run: |
           brew update
           brew upgrade
-          # Set up the PATH
-          # export PATH="/opt/homebrew/opt/node@20/bin:$PATH"
-          # export LDFLAGS="-L/opt/homebrew/opt/node@20/lib"
-          # export CPPFLAGS="-I/opt/homebrew/opt/node@20/include"
-
-          # Check paths
-          # echo $PATH
-          # xcode-select --install || true  # Ensure Xcode command line tools are installed
-          # sudo xcodebuild -license accept
-          # brew install meson pkg-config
-          # pip install meson-python wheel
+          brew install cmake pkg-config openblas
 
       - name: Create build directory
         run: |
