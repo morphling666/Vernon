@@ -25,8 +25,8 @@ void PointLight::generateAttenuationGeometry(float limit_intensity) {
     float lightMax = _intensity.maxCoeff();
     float radius =
         (-attenuation_param.linear +
-         std::sqrtf(attenuation_param.linear * attenuation_param.linear -
-                    4 * attenuation_param.quadratic * (attenuation_param.constant - lightMax / limit_intensity))) /
+         std::sqrt(attenuation_param.linear * attenuation_param.linear -
+                   4 * attenuation_param.quadratic * (attenuation_param.constant - lightMax / limit_intensity))) /
         (2 * attenuation_param.quadratic);
     utils::println("light max={}", lightMax);
     utils::println("position={}, radius={}", _position, radius);

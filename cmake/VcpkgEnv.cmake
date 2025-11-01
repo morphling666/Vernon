@@ -61,4 +61,7 @@ elseif(APPLE)
     set(CMAKE_PREFIX_PATH "${VCPKG_DIR}/installed/${ARCHITECTURE}-osx")
     # make assimp to find stb
     list(APPEND CMAKE_MODULE_PATH "${VCPKG_DIR}/installed/${ARCHITECTURE}-osx/share/stb")
+elseif(UNIX)
+    set(CMAKE_PREFIX_PATH "${VCPKG_DIR}/installed/${ARCHITECTURE}-linux")
+    list(APPEND CMAKE_MODULE_PATH "${VCPKG_DIR}/installed/${ARCHITECTURE}-linux/share/stb")
 endif()

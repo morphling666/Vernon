@@ -4,16 +4,14 @@ import argparse
 import math
 import json
 
-from examples.robot.server import RobotExecutor, RioluServer
+from examples.robot.server import RobotExecutor, RobotServer
+from examples.robot.plugin import RobotPlugin
 from device.feetech.st_servo import FeetechSTServo, FeetechSTServoManager, STS_MOVING_SPEED
 from engine.robotics.observer import Observer
 from examples.robot.wbc import WholeBodyController, RLWholeBodyController, Config
 from engine.robotics.robot import PhysRobot, RobotConfig
 from engine.robotics.joint import RevoluteJoint, deg_to_radian, radian_to_deg
-from engine.serializer import ParamField, Inspector
-from engine.ui_element.window import Window
-from engine.ui_element.text import Text
-from engine.ui_element.widget import Widget
+from engine.serializer import ParamField
 
 project_path = os.path.abspath(os.path.dirname(__file__))
 
@@ -230,16 +228,6 @@ class Riolu(PhysRobot):
         self.motor_manager.set_cmd(motor_cmd)
 
 
-class RobotPlugin:
-
-    def __init__(self, robot):
-        self._robot = robot
-
-    def create_ui(self, gui):
-        window = gui.Window(name="Robot")
-        Inspector.create_ui(self._robot, gui, window)
-
-
 # Default settings
 BAUDRATE = 1000000
 DEVICENAME = 'COM5'  # Change as needed
@@ -285,7 +273,7 @@ def main():
         Config(os.path.join(project_path, 'assets/riolu.yaml')))
     observer = Observer("observer", riolu)
 
-    server = RioluServer("riolu server",
+    server = RobotServer("riolu server",
                          RobotExecutor(riolu, observer, controller))
 
     server.add_plugin(RobotPlugin(robot=riolu))

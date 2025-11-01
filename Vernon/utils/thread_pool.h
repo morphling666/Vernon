@@ -2,6 +2,7 @@
 #define THREADPOOL_H
 
 #include <atomic>
+#include <functional>
 #include <future>
 #include <queue>
 #include <thread>

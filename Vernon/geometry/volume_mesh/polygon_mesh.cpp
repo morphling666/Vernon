@@ -2396,7 +2396,7 @@ void PolygonMesh::GaussBonnetCompute() {
                 Eigen::Vector3f right_vec = edge_set.at(k)->next->vertex->position - vertex_map[i]->position;
                 // Vector3f PQ = edge_set->at(k)->vertex->position -
                 // vertex_map[i]->position;
-                float theta = std::acosf(left_vec.dot(right_vec) / (left_vec.norm() * right_vec.norm()));
+                float theta = std::acos(left_vec.dot(right_vec) / (left_vec.norm() * right_vec.norm()));
                 sum += theta;
             }
             vertex_map[i]->curvate = (2 * M_PI - sum) / voronoi_area;

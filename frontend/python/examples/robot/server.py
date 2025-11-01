@@ -10,11 +10,11 @@ from engine.application import Application
 
 class RobotExecutor(System):
 
-    def __init__(self, robot, observer, constroller):
+    def __init__(self, robot, controller, observer=None):
         super().__init__(0.02)
         self._robot = robot
         self._observer = observer
-        self._controller = constroller
+        self._controller = controller
         self._last_ts = None  # Add this line to store the last timestamp
 
     def fixed_update(self):
@@ -22,20 +22,12 @@ class RobotExecutor(System):
         if self._last_ts is not None:
             gap_ms = (current_ts - self._last_ts) * 1000
             print(f"Time gap since last fixed_update: {gap_ms:.3f} ms")
-        self._last_ts = current_ts
-        if not self._robot.calibrate:
-            cmd = self._controller.step(self._robot.get_states())
-            self._robot.set_cmd(cmd)
 
-    def update(self):
-        if self._robot.calibrate:
-            self._robot.record_states()
-        # do something
-        # print(f"update")
-        # status = self._robot.get_status()
-        # for id in status.keys():
-        #     pos, vel = status[id]
-        #     print(f"motor: {id}, pos={pos}, vel={vel}")
+        cmd = self._controller.step(self._robot.get_joint_states())
+        self._robot.set_joint_cmd(cmd)
+
+    # def update(self):
+    #     pass
 
 
 # 全局命令队列
@@ -100,13 +92,15 @@ class WebSystem(System):
         return self._terminate
 
 
-class RioluServer(Application):
+class RobotServer(Application):
 
-    def __init__(self, name, executor) -> None:
+    def __init__(self, name) -> None:
         super().__init__()
         self.name = name
         self.web_sys = WebSystem()
         self.add_system(system=self.web_sys)
+
+    def add_executor(self, executor):
         self.add_system(system=executor)
 
     def is_terminate(self):

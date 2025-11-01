@@ -2,118 +2,48 @@ import torch
 import math
 from engine.robotics.controller import Controller
 import numpy as np
-import yaml
 
 
 class WholeBodyController(Controller):
 
     def __init__(self, name, robot, motion_path) -> None:
         super().__init__(name)
-        self._motion_data = torch.load(motion_path, map_location='cpu')
+        self.policy_data = torch.load(
+            motion_path,
+            map_location='cpu',
+            weights_only=False,
+        )
+        self._actions = torch.FloatTensor(self.policy_data['actions'])
         self._step = 0
-        self._traj_id = 0
+        self._max_iter = self._actions.shape[0]
         self._robot = robot
-        print(f"shape={self._motion_data.shape}")
-        for j in range(0, self._motion_data.shape[1]):
-            print(f"motion seq={self._motion_data[0, j, 16:24]}")
+        print(f"shape={self._actions.shape}")
+        for i in range(0, self._actions.shape[0]):
+            print(f"step: {i}, action seq={self._actions[i]}")
 
     def step(self, states):
-        left_thigh_phase = 1 if (self._step // 8) % 2 == 0 else -1
-        right_thigh_phase = -1 if (self._step // 8) % 2 == 0 else 1
-        ankle_phase = 0 if (self._step // 8) % 2 == 0 else 1
         robot_state = {}
-        robot_state[1] = 0
-        robot_state[2] = left_thigh_phase * math.pi / 24
-        robot_state[3] = 0
-        robot_state[4] = 0
-        robot_state[5] = 0  #ankle_phase * math.pi / 24
-        #right foot
-        robot_state[6] = 0
-        robot_state[7] = right_thigh_phase * math.pi / 24
-        robot_state[8] = 0
-        robot_state[9] = 0
-        robot_state[10] = 0  #ankle_phase * math.pi / 24
+        if self._step >= self._max_iter:
+            for i in range(self._actions.shape[1]):
+                robot_state[i + 1] = 0
+            return robot_state
+        for i in range(self._actions.shape[1]):
+            robot_state[i + 1] = self._actions[self._step][i]
         self._step = self._step + 1
-        # states = self._motion_data[self._traj_id, self._step, 16:24]
-        # robot_state = {}
-        # #left foot
-        # robot_state[1] = states[0]
-        # robot_state[2] = states[1]
-        # robot_state[3] = 0
-        # robot_state[4] = -states[2]
-        # robot_state[5] = states[3]
-        # #right foot
-        # robot_state[6] = states[4]
-        # robot_state[7] = states[5]
-        # robot_state[8] = 0
-        # robot_state[9] = -states[6]
-        # robot_state[10] = states[7]
 
-        # self._step = self._step + 1
-        # if self._step >= self._motion_data.shape[1]:
-        #     self._step = self._motion_data.shape[1] - 1
         return robot_state
-
-
-class Config:
-
-    def __init__(self, file_path) -> None:
-        with open(file_path) as f:
-            config = yaml.load(f, Loader=yaml.FullLoader)
-
-            # self.control_dt = config["control_dt"]
-
-            # self.msg_type = config["msg_type"]
-            # self.imu_type = config["imu_type"]
-
-            # self.weak_motor = []
-            # if "weak_motor" in config:
-            #     self.weak_motor = config["weak_motor"]
-
-            # self.lowcmd_topic = config["lowcmd_topic"]
-            # self.lowstate_topic = config["lowstate_topic"]
-
-            self.policy_path = config["policy_path"]
-
-            self.joint2motor_idx = config["joint2motor_idx"]
-            # self.kps = config["kps"]
-            # self.kds = config["kds"]
-            self.default_joint_pos = np.array(config["default_joint_pos"],
-                                              dtype=np.float32)
-
-            # if "torso_idx" in config:
-            #     self.torso_idx = config["torso_idx"]
-
-            # self.ang_vel_scale = config["ang_vel_scale"]
-            # self.dof_pos_scale = config["dof_pos_scale"]
-            # self.dof_vel_scale = config["dof_vel_scale"]
-            # self.action_scale = config["action_scale"]
-            # self.command_scale = np.array(config["command_scale"],
-            #                               dtype=np.float32)
-
-            self.num_actions = config["num_actions"]
-            self.num_obs = config["num_obs"]
-
-            self.history_length = config["history_length"]
-            self.command_range = config["command_range"]
-
-
-import os
 
 
 class RLWholeBodyController(Controller):
 
-    def __init__(self, name, robot, project_path, config) -> None:
+    def __init__(self, name, robot, config) -> None:
         super().__init__(name)
 
         self._robot = robot
 
         self.config = config
-        print(
-            f"project_path={project_path}, policy_path={self.config.policy_path}"
-        )
-        self.policy = torch.jit.load(
-            os.path.join(project_path, self.config.policy_path)).eval()
+        print(f"policy_path={self.config.policy_path}")
+        self.policy = torch.jit.load(self.config.policy_path).eval()
 
         # action_data = torch.load(project_path + "/assets/all_actions_data.pt",
         #                          map_location='cpu')
@@ -162,6 +92,7 @@ class RLWholeBodyController(Controller):
         self.first_run = True
 
     def step(self, states):
+        # return states
         for i in range(len(self.config.joint2motor_idx)):
             pos, vel = states[self.config.joint2motor_idx[i]]
             self.joint_pos[i] = pos
@@ -199,7 +130,7 @@ class RLWholeBodyController(Controller):
         #     -self.remote_controller.rx
         # ],
         #                    dtype=np.float32)
-        command = np.array([0, 0, 0], dtype=np.float32)
+        command = np.array([0.5, 0, 0], dtype=np.float32)
         # command *= self.config.command_scale
         command = np.clip(command, self.clip_min_command, self.clip_max_command)
 
@@ -223,12 +154,12 @@ class RLWholeBodyController(Controller):
         self.action = self.policy(torch.from_numpy(obs).clip(-100, 100)).clip(
             -100, 100).detach().numpy().squeeze()
 
-        # target_dof_pos = self.config.default_joint_pos + self.action * self.config.action_scale
+        target_dof_pos = self.config.default_joint_pos + self.action * self.config.action_scale
         cmd = {}
         for i in range(len(self.config.joint2motor_idx)):
-            cmd[self.config.joint2motor_idx[i]] = self.action[i] * 0.25
+            cmd[self.config.joint2motor_idx[i]] = target_dof_pos[i]
             print(
-                f"motor={self.config.joint2motor_idx[i]}, action={self.action[i]}"
+                f"motor={self.config.joint2motor_idx[i]}, action={target_dof_pos[i]}"
             )
 
         return cmd

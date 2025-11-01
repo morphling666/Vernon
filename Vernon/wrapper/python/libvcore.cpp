@@ -247,9 +247,8 @@ PYBIND11_MODULE(libvcore, m) {
         .def(py::init<>())
         .def("addGUI", &vn::PyApplication::addGUI)
         .def("addSystem", &vn::PyApplication::addSystem)
-        .def("setUpdateCallback", &vn::PyApplication::setUpdateCallback, py::arg("system"), py::arg("callback"))
-        .def("setFixedUpdateCallback", &vn::PyApplication::setFixedUpdateCallback, py::arg("system"),
-             py::arg("callback"))
-        .def("removeSystem", &vn::PyApplication::removeSystem, py::arg("system"))
+        .def("setUpdateCallback", &vn::PyApplication::setUpdateCallback)
+        .def("setFixedUpdateCallback", &vn::PyApplication::setFixedUpdateCallback)
+        .def("removeSystem", &vn::PyApplication::removeSystem)
         .def("run", &vn::PyApplication::run);
 }

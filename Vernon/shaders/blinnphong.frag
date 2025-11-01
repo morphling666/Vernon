@@ -176,7 +176,7 @@ float findBlocker(vec3 progCoord, vec3 pos_normal) {
     if(blockers > 0)
         return depth / blockers;
     else
-        return -1;
+        return -1.0;
 }
 
 float PCF(vec3 progCoord, float filter_size, vec3 pos_normal) {
