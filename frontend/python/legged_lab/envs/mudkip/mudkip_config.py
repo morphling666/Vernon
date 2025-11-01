@@ -43,15 +43,15 @@ class MudkipRewardCfg(RewardCfg):
                   })
     flat_orientation_l2 = RewTerm(func=mdp.flat_orientation_l2, weight=-1.0)
     termination_penalty = RewTerm(func=mdp.is_terminated, weight=-200.0)
-    feet_air_time = RewTerm(func=mdp.feet_air_time_positive_biped,
-                            weight=0.5,
-                            params={
-                                "sensor_cfg":
-                                    SceneEntityCfg("contact_sensor",
-                                                   body_names=".*calf.*"),
-                                "threshold":
-                                    0.4
-                            })
+    # feet_air_time = RewTerm(func=mdp.feet_air_time_positive_biped,
+    #                         weight=0.5,
+    #                         params={
+    #                             "sensor_cfg":
+    #                                 SceneEntityCfg("contact_sensor",
+    #                                                body_names=".*calf.*"),
+    #                             "threshold":
+    #                                 0.4
+    #                         })
     feet_slide = RewTerm(func=mdp.feet_slide,
                          weight=-0.25,
                          params={

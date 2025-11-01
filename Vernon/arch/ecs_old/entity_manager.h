@@ -13,7 +13,7 @@ class EntityManager {
 public:
     EntityManager() : current_idx(0) {}
     template <typename AType> Entity createEntity() {
-        ArhceTypeID arche_id = AType::archeTypeID();
+        ArcheTypeID arche_id = AType::archeTypeID();
         if (arche_id_to_arche.find(arche_id) == arche_id_to_arche.end()) {
             arche_id_to_arche[arche_id] = std::make_shared<AType>();
         }
@@ -24,7 +24,7 @@ public:
     }
     // batch create
     template <typename AType> std::vector<Entity> createEntity(size_t num) {
-        ArhceTypeID arche_id = AType::archeTypeID();
+        ArcheTypeID arche_id = AType::archeTypeID();
         if (arche_id_to_arche.find(arche_id) == arche_id_to_arche.end()) {
             arche_id_to_arche[arche_id] = std::make_shared<AType>();
         }
@@ -38,7 +38,7 @@ public:
         return entity_vec;
     }
     template <typename T> void addComponent(Entity entity) {
-        ArhceTypeID arche_id = entity_to_arche_id[entity];
+        ArcheTypeID arche_id = entity_to_arche_id[entity];
         if (arche_id_to_arche[arche_id]->hasComponent<T>())
             return;
         std::unordered_set<ComponentID> comp_set = arche_id_to_arche[entity]->component_set;
@@ -46,7 +46,7 @@ public:
         comp_set.insert(comp_id);
         std::shared_ptr<ArcheTypeBase> &prev_arche = arche_id_to_arche[entity];
         int prev_offset = prev_arche->chunk_offset[entity];
-        ArhceTypeID new_arche_id = 0;
+        ArcheTypeID new_arche_id = 0;
         if (arche_type_to_id.find(comp_set) != arche_type_to_id.end()) {
             // find arche type
             new_arche_id = arche_type_to_id[comp_set];
@@ -94,11 +94,11 @@ public:
         }
     }
     template <typename T> T &getComponent(Entity entity) {
-        ArhceTypeID arche_id = entity_to_arche_id[entity];
+        ArcheTypeID arche_id = entity_to_arche_id[entity];
         return arche_id_to_arche[arche_id]->getComponent<T>(entity);
     }
     template <typename T> void removeComponent(Entity entity) {
-        ArhceTypeID arche_id = entity_to_arche_id[entity];
+        ArcheTypeID arche_id = entity_to_arche_id[entity];
         std::unordered_set<ComponentID> comp_set = arche_id_to_arche[arche_id]->component_set;
         ComponentID comp_id = getComponentID<T>();
         // component T is not in entity's compoent set
@@ -107,7 +107,7 @@ public:
         comp_set.erase(comp_id);
         std::shared_ptr<ArcheTypeBase> prev_arche = arche_id_to_arche[arche_id];
         int prev_offset = prev_arche->chunk_offset[entity];
-        ArhceTypeID new_arche_id = 0;
+        ArcheTypeID new_arche_id = 0;
         if (arche_type_to_id.find(comp_set) != arche_type_to_id.end()) {
             // find arche type
             new_arche_id = arche_type_to_id[comp_set];
@@ -153,7 +153,7 @@ public:
     }
     template <typename T> bool hasComponent(Entity entity) {
         if (entity_to_arche_id.count(entity)) {
-            ArhceTypeID arche_id = entity_to_arche_id[entity];
+            ArcheTypeID arche_id = entity_to_arche_id[entity];
             return arche_id_to_arche[arche_id]->hasComponent<T>();
         }
         return false;
@@ -173,7 +173,7 @@ public:
     template <typename... Args, typename IterType, typename Func>
     void hasAllComponent(IterType begin, IterType end, Func &&func) {
         auto filter = [this](Entity entity) -> bool {
-            ArhceTypeID arche_id = entity_to_arche_id[entity];
+            ArcheTypeID arche_id = entity_to_arche_id[entity];
             return (arche_id_to_arche[arche_id]->hasComponent<Args>() && ...);
         };
         for (auto it = begin; it != end; ++it) {
@@ -186,7 +186,7 @@ public:
     template <typename... Args, typename IterType, typename Func>
     void hasAnyComponent(IterType begin, IterType end, Func &&func) {
         auto filter = [this](Entity entity) -> bool {
-            ArhceTypeID arche_id = entity_to_arche_id[entity];
+            ArcheTypeID arche_id = entity_to_arche_id[entity];
             return (arche_id_to_arche[arche_id]->hasComponent<Args>() || ...);
         };
         forEach(begin, end, std::forward<Func>(func), filter);
@@ -194,7 +194,7 @@ public:
     template <typename... Args, typename IterType, typename Func>
     void hasNoneComponent(IterType begin, IterType end, Func &&func) {
         auto filter = [this](Entity entity) -> bool {
-            ArhceTypeID arche_id = entity_to_arche_id[entity];
+            ArcheTypeID arche_id = entity_to_arche_id[entity];
             return !(arche_id_to_arche[arche_id]->hasComponent<Args>() || ...);
         };
         forEach(begin, end, std::forward<Func>(func), filter);
@@ -202,7 +202,7 @@ public:
 
     inline Entity getEntityID() { return current_idx++; }
     void deleteEntity(Entity entity) {
-        ArhceTypeID arche_id = entity_to_arche_id[entity];
+        ArcheTypeID arche_id = entity_to_arche_id[entity];
         arche_id_to_arche[arche_id]->removeEntity(entity);
         entity_to_arche_id.erase(entity);
     }
@@ -213,8 +213,8 @@ public:
     }
 
 protected:
-    std::unordered_map<Entity, ArhceTypeID> entity_to_arche_id;
-    std::unordered_map<ArhceTypeID, std::shared_ptr<ArcheTypeBase>> arche_id_to_arche;
+    std::unordered_map<Entity, ArcheTypeID> entity_to_arche_id;
+    std::unordered_map<ArcheTypeID, std::shared_ptr<ArcheTypeBase>> arche_id_to_arche;
     Entity current_idx;
 };
 
