@@ -4,6 +4,7 @@
 #include "src/py_robot.h"
 #include "src/py_scene.h"
 #include "src/py_ui_element.h"
+#include <pybind11/eigen.h>
 #include <pybind11/functional.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/pytypes.h>
@@ -221,7 +222,8 @@ PYBIND11_MODULE(libvcore, m) {
     py::class_<vn::PyObject>(m, "PyObject").def(py::init<std::string>());
     py::class_<vn::PyRobot, vn::PyObject>(m, "PyRobot")
         .def(py::init<>())
-        .def("importFromURDF", &vn::PyRobot::importFromURDF);
+        .def("importFromURDF", &vn::PyRobot::importFromURDF)
+        .def("computeJointTorqueRegressor", &vn::PyRobot::computeJointTorqueRegressor);
     py::class_<vn::PyScene>(m, "PyScene")
         .def(py::init<std::string, vn::PyGUI *>())
         .def("addObject", &vn::PyScene::addObject)

@@ -1,6 +1,8 @@
 #include "robot.h"
+#include "Eigen/src/Core/Matrix.h"
 #include "logger/logger.h"
 #include "math/autodiff.h"
+#include "utils/format.hpp"
 
 using namespace vernon::physics;
 
@@ -106,6 +108,53 @@ const physics::kinematics::Joint *Robot::getJoint(const std::string &name) const
 }
 
 const physics::kinematics::Link *Robot::getLink(const std::string &name) const { return skeleton_.getLinkByName(name); }
+
+Eigen::MatrixXd Robot::computeJointTorqueRegressor(const Eigen::VectorXd &q, const Eigen::VectorXd &v,
+                                                   const Eigen::VectorXd &v_dot) {
+    int link_num = skeleton_.links().size();
+    int dof = degreeOfFreedom();
+    constexpr int param_num = 10;
+    // [m, m*c_x, m*c_y, m*c_z, I_xx, I_yy, I_zz, I_xy, I_xz, I_yz]
+    int total_param_num = (link_num - 1) * param_num;
+    Eigen::VectorXd theta = Eigen::VectorXd::Ones(total_param_num);
+    for (int i = 1; i < link_num; ++i) {
+        int base_idx = (i - 1) * param_num;
+        theta.segment<3>(base_idx + 7) = Eigen::Vector3d::Zero();
+    }
+    // M(q) + C(q, v) = tau = Y(q, v, v_dot) * theta
+    auto result = ForwardDiff::jacobian(
+        [this, link_num, &q, &v, &v_dot](const AutoDiffVectord &param) {
+            std::vector<SpatialMatrix<AutoDiffXd>> sp_inertia(link_num);
+            for (int i = 1; i < link_num; ++i) {
+                Eigen::Matrix3<AutoDiffXd> inertia;
+                int base_idx = (i - 1) * param_num;
+                inertia(0, 0) = param(base_idx + 4);
+                inertia(0, 1) = param(base_idx + 7);
+                inertia(0, 2) = param(base_idx + 8);
+                inertia(1, 0) = inertia(0, 1);
+                inertia(1, 1) = param(base_idx + 5);
+                inertia(1, 2) = param(base_idx + 9);
+                inertia(2, 0) = inertia(0, 2);
+                inertia(2, 1) = inertia(1, 2);
+                inertia(2, 2) = param(base_idx + 6);
+                // I - m*[c]*[c] = param[4: 10]
+                Eigen::Matrix3<AutoDiffXd> hx = utils::euclideanCross<AutoDiffXd>(param.segment<3>(base_idx + 1));
+                sp_inertia[i].block(0, 0, 3, 3) = inertia;
+                sp_inertia[i].block(0, 3, 3, 3) = hx;
+                sp_inertia[i].block(3, 0, 3, 3) = -hx;
+                sp_inertia[i].block(3, 3, 3, 3) = param(base_idx) * Eigen::Matrix3<AutoDiffXd>::Identity();
+            }
+            auto ik_result = model_->inverseKinematics(sp_inertia, v_dot, v, q);
+            return ik_result.tau;
+        },
+        theta);
+    // utils::println("link num={}", link_num);
+    // utils::println("q={}", q);
+    // utils::println("v={}", v);
+    // utils::println("vdot={}", v_dot);
+    // utils::println("Y={}", result[0]);
+    return result[0];
+}
 
 double Robot::mass() const {
     const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_material_.get());

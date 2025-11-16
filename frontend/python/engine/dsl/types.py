@@ -4,6 +4,16 @@ import typing
 from typing import Callable
 
 
+def get_unique_type(cls):
+    # If it's a builtin, use its name directly
+    if cls.__module__ == "builtins":
+        return cls.__name__  # int, float, etc.
+
+    # Otherwise, prepend module
+    module = cls.__module__.replace('.', '_')
+    return f"{module}_{cls.__name__}"
+
+
 # ---------- Types & fields ----------
 def is_numeric(dtype):
     return np.issubdtype(np.dtype(dtype), np.number)
@@ -185,9 +195,18 @@ def array(n, dtype=float):
 
         def __new__(cls, *args):
             if is_numeric(dtype):
-                return np.array(args, dtype=dtype)
+                obj = np.array(args, dtype=dtype).view(cls)
             else:
-                return np.array(args, dtype=object)
+                obj = np.array(args, dtype=object).view(cls)
+            return obj
+
+        @staticmethod
+        def size():
+            return n
+
+        @staticmethod
+        def data_type():
+            return dtype
 
         @staticmethod
         def type_name(name):
@@ -286,6 +305,14 @@ def cross(a, b):
 
 def mod(x1, x2):
     return np.mod(x1, x2)
+
+
+def sign(x):
+    return np.sign(x)
+
+
+def clamp(x, lower_bound, upper_bound):
+    return np.max(lower_bound, np.min(upper_bound, x))
 
 
 def texture(sampler, coord):
