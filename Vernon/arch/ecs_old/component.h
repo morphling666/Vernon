@@ -15,7 +15,7 @@ extern uint32_t current_comp_id;
 extern std::unordered_map<std::type_index, uint32_t> component_type_id;
 
 using ComponentID = uint32_t;
-using ArhceTypeID = uint32_t;
+using ArcheTypeID = uint32_t;
 using Entity = uint64_t;
 
 class Component {
@@ -30,7 +30,7 @@ template <typename T> inline ComponentID getComponentID() {
     return component_type_id[std::type_index(typeid(T))];
 }
 
-ArhceTypeID allocateArcheID(const std::unordered_set<ComponentID> &comp_set);
+ArcheTypeID allocateArcheID(const std::unordered_set<ComponentID> &comp_set);
 
 struct Chunk {
     Chunk() : elem_size(0) {
@@ -91,8 +91,8 @@ template <typename T> struct SetHash {
     // }
 };
 
-extern ArhceTypeID arche_type_id;
-extern std::unordered_map<std::unordered_set<ComponentID>, ArhceTypeID, SetHash<uint32_t>> arche_type_to_id;
+extern ArcheTypeID arche_type_id;
+extern std::unordered_map<std::unordered_set<ComponentID>, ArcheTypeID, SetHash<uint32_t>> arche_type_to_id;
 
 class ArcheTypeBase {
 public:
@@ -145,7 +145,7 @@ public:
             }
         }
     }
-    ArhceTypeID arche_id;
+    ArcheTypeID arche_id;
     std::unordered_set<Entity> entity_set;
     std::unordered_set<ComponentID> component_set;
     std::unordered_map<ComponentID, std::function<void *(void *)>> ctors;
@@ -174,7 +174,7 @@ public:
         chunk[hash].setElementSize(sizeof(T));
         component_set.insert(hash);
     }
-    static ArhceTypeID archeTypeID() {
+    static ArcheTypeID archeTypeID() {
         std::unordered_set<ComponentID> comp_set;
         (collectComponent<Args>(comp_set), ...);
         return allocateArcheID(comp_set);

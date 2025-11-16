@@ -1,9 +1,11 @@
 import math
+from shlex import join
 from engine.robotics.actuator import Actuator, ActuatorManager
 from engine.serializer import ParamField
 from device.feetech.STservo_sdk import *
 
 FULL_ROTATION_VALUE = 4095
+MAX_TARGET_POS = 32766
 STS_MOVING_SPEED = 2400  # STServo moving speed
 STS_MOVING_ACC = 50  # STServo moving acc
 
@@ -19,8 +21,10 @@ class FeetechSTServo(Actuator):
     current_pos = ParamField(default=0, require=True, ui="Text")
     current_speed = ParamField(default=0, require=True, ui="Text")
 
-    def __init__(self, motor_id: int) -> None:
+    def __init__(self, motor_id: int, reverse=False) -> None:
         self.motor_id = motor_id
+        # motor axis if align with joint axis, multiplier equals to 1, otherwise -1
+        self.multiplier = -1 if reverse else 1
         self.current_pos = 0
         self.current_speed = 0
 
@@ -57,7 +61,9 @@ class FeetechSTServo(Actuator):
         """
         # Convert raw speed to RPM, then to radian per second
         rpm = raw_speed  # Assuming raw_speed is already in RPM
-        return rpm * RPM_TO_RAD_PER_SEC
+        step_per_second = raw_speed
+        return (2 * math.pi) * step_per_second / FULL_ROTATION_VALUE
+        # return rpm * RPM_TO_RAD_PER_SEC
 
     @staticmethod
     def rad_per_sec_to_speed(rad_per_sec):
@@ -126,11 +132,13 @@ class FeetechSTServoManager(ActuatorManager):
             quit()
         self.device = device
         self.baudrate = baudrate
+        # 8kg.cm/A
+        self.Kt = 0.08
         self._motors = {}
 
-    def add_motor(self, motor_id: int) -> FeetechSTServo:
-        self._motors[motor_id] = FeetechSTServo(motor_id)
-        return self._motors[motor_id]
+    def add_motor(self, id: int, reverse: bool = False) -> FeetechSTServo:
+        self._motors[id] = FeetechSTServo(id, reverse)
+        return self._motors[id]
 
     def get_states(self):
         states = {}
@@ -173,9 +181,50 @@ class FeetechSTServoManager(ActuatorManager):
 
         return states
 
+    def get_forces(self):
+        forces = {}
+        groupSyncRead = GroupSyncRead(self._packet_handler,
+                                      STS_PRESENT_CURRENT_L, 2)
+
+        for sts_id in self._motors.keys():
+            # Add parameter storage for STServo#1~10 present position value
+            sts_addparam_result = groupSyncRead.addParam(sts_id)
+            if sts_addparam_result != True:
+                print("[ID:%03d] groupSyncRead addparam failed" % sts_id)
+
+        sts_comm_result = groupSyncRead.txRxPacket()
+        if sts_comm_result != COMM_SUCCESS:
+            print("%s" % self._packet_handler.getTxRxResult(sts_comm_result))
+        # 6.5mA
+        current_unit = 0.0065
+        gear_ratio = 345
+        for sts_id in self._motors.keys():
+            # Check if groupsyncread data of STServo#1~10 is available
+            sts_data_result, sts_error = groupSyncRead.isAvailable(
+                sts_id, STS_PRESENT_CURRENT_L, 2)
+            if sts_data_result == True:
+                # Get STServo#scs_id present position value
+                sts_present_current = groupSyncRead.getData(
+                    sts_id, STS_PRESENT_CURRENT_L, 2)
+
+                forces[
+                    sts_id] = sts_present_current * current_unit * gear_ratio * self.Kt
+                print("[ID:%03d] PresCurrent:%d PreForce: %f" %
+                      (sts_id, sts_present_current, forces[sts_id]))
+            else:
+                print("[ID:%03d] groupSyncRead getdata failed" % sts_id)
+                continue
+            if sts_error != 0:
+                print("%s" % self._packet_handler.getRxPacketError(sts_error))
+        groupSyncRead.clearParam()
+
+        return forces
+
     def set_cmd(self, cmd_dict: dict):
+        """Set motor level cmd"""
         for sts_id in self._motors.keys():
             motor_pos, motor_vel = cmd_dict[sts_id]
+            motor_pos = max(-MAX_TARGET_POS, min(motor_pos, MAX_TARGET_POS))
             self._motors[sts_id].update_state(motor_pos, motor_vel)
             # Add STServo#1~10 goal position\moving speed\moving accc value to the Syncwrite parameter storage
             sts_addparam_result = self._packet_handler.SyncWritePosEx(

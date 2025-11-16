@@ -14,5 +14,8 @@ class ActuatorManager:
         self.control_modes = 0
         pass
 
-    def get_status(self):
+    def get_states(self):
+        pass
+
+    def set_cmd(self, cmd):
         pass

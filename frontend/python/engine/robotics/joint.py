@@ -1,6 +1,7 @@
 import math
 from enum import Enum
 from engine.serializer import ParamField
+import numpy as np
 
 
 class JointKind(Enum):
@@ -42,27 +43,39 @@ def radian_to_deg(radian):
 
 
 class ContinuousJoint(Joint):
+    axis = ParamField(default=np.array([1, 0, 0]), ui="Text")
 
-    def __init__(self, name, child, parent, actuator=None):
+    def __init__(self,
+                 name,
+                 child,
+                 parent,
+                 axis=np.array([1, 0, 0]),
+                 actuator=None):
         super().__init__(name=name,
                          kind=JointKind.Continuous,
                          child_link=child,
                          parent_link=parent,
                          dof=1,
                          actuator=actuator)
-        self.reset_value = 0
+        self.axis = axis
 
 
 class PrismaticJoint(Joint):
+    direction = ParamField(default=np.array([1, 0, 0]), ui="Text")
 
-    def __init__(self, name, child, parent, actuator=None):
+    def __init__(self,
+                 name,
+                 child,
+                 parent,
+                 direction=np.array([1, 0, 0]),
+                 actuator=None):
         super().__init__(name=name,
                          kind=JointKind.Prismatic,
                          child_link=child,
                          parent_link=parent,
                          dof=1,
                          actuator=actuator)
-        self.reset_value = 0
+        self.direction = direction
 
 
 class RevoluteJoint(ContinuousJoint):
@@ -73,12 +86,14 @@ class RevoluteJoint(ContinuousJoint):
                  name,
                  child,
                  parent,
+                 axis=np.array([1, 0, 0]),
                  lower_limit=float('-inf'),
                  upper_limit=float('inf'),
                  actuator=None):
         super().__init__(name=name,
                          child=child,
                          parent=parent,
+                         axis=axis,
                          actuator=actuator)
         self.kind = JointKind.Continuous
         self.upper_limit = upper_limit

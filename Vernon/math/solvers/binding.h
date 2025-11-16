@@ -49,7 +49,7 @@ public:
     /// \brief Returns true if the given \param var is included in this Binding.
     [[nodiscard]] bool containsVariable(const vernon::symbolic::Symbol &var) const {
         for (int i = 0; i < vars_.rows(); ++i) {
-            if (vars_(i).equal_to(var)) {
+            if (vars_(i).equalTo(var)) {
                 return true;
             }
         }
@@ -79,7 +79,7 @@ public:
             return false;
         }
         for (int i = 0; i < vars_.rows(); ++i) {
-            if (!vars_(i).equal_to(other.vars_(i))) {
+            if (!vars_(i).equalTo(other.vars_(i))) {
                 return false;
             }
         }
