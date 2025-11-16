@@ -84,8 +84,8 @@ class Application:
 
     def reload_system(self, handle, system):
         self._systems[handle] = system
-        self._impl.setUpdateCallback(id, system.update)
-        self._impl.setFixedUpdateCallback(id, system.fixed_update)
+        self._impl.setUpdateCallback(handle, system.update)
+        self._impl.setFixedUpdateCallback(handle, system.fixed_update)
 
     def hot_reload(self):
         if not HotReload._reloading:

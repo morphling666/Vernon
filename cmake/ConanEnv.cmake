@@ -11,7 +11,13 @@ message(STATUS "Running Conan install (build_type=${CONAN_BUILD_TYPE})")
 # === Autodetect profile ===
 if(NOT DEFINED BUILD_TARGET)
     message(STATUS "No BUILD_TARGET specified, using Conan autodetect profile")
-	set(CONAN_PROFILE "default")
+    execute_process(
+	    COMMAND "${VENV_DIR}/bin/conan profile detect"
+	    OUTPUT_VARIABLE PROFILE_FILE
+	    OUTPUT_STRIP_TRAILING_WHITESPACE
+	)
+    message(STATUS "Using profile ${PROFILE_FILE}")
+    set(CONAN_PROFILE "default")
 else()
     set(PROFILE_FILE "${CMAKE_SOURCE_DIR}/conan_profile/${BUILD_TARGET}.profile")
     if(EXISTS "${PROFILE_FILE}")
@@ -76,5 +82,3 @@ list(APPEND CMAKE_PREFIX_PATH "${CMAKE_BINARY_DIR}/build/${CONAN_BUILD_TYPE}/gen
 message(STATUS "Detected sysroot: ${CMAKE_OSX_SYSROOT}")
 
 message(STATUS "Conan packages loaded successfully")
-
-

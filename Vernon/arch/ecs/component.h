@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <iostream>
 #include <string>
@@ -14,7 +15,7 @@ inline uint32_t current_comp_id;
 inline std::unordered_map<std::type_index, uint32_t> component_type_id;
 
 using ComponentID = uint32_t;
-using ArhceTypeID = uint32_t;
+using ArcheTypeID = uint32_t;
 using EntityID = uint64_t;
 
 template <typename T> inline ComponentID getComponentID() {
@@ -23,7 +24,7 @@ template <typename T> inline ComponentID getComponentID() {
     return component_type_id[std::type_index(typeid(T))];
 }
 
-ArhceTypeID allocateArcheID(const std::unordered_set<ComponentID> &comp_set);
+ArcheTypeID allocateArcheID(const std::unordered_set<ComponentID> &comp_set);
 
 // struct Chunk {
 //     Chunk() : elem_size(0) {
@@ -84,8 +85,8 @@ template <typename T> struct SetHash {
     // }
 };
 
-inline ArhceTypeID arche_type_id;
-inline std::unordered_map<std::unordered_set<ComponentID>, ArhceTypeID, SetHash<uint32_t>> arche_type_to_id;
+inline ArcheTypeID arche_type_id;
+inline std::unordered_map<std::unordered_set<ComponentID>, ArcheTypeID, SetHash<uint32_t>> arche_type_to_id;
 
 class ArcheTypeBase {
 public:
@@ -175,7 +176,7 @@ public:
         }
     }
     virtual ~ArcheTypeBase() {}
-    ArhceTypeID arche_id;
+    ArcheTypeID arche_id;
     std::unordered_set<EntityID> entity_set;
     std::unordered_map<EntityID, std::unordered_map<ComponentID, void *>> component_addr;
     std::unordered_set<ComponentID> component_set;
@@ -205,7 +206,7 @@ public:
         // chunk[hash].setElementSize(sizeof(T));
         component_set.insert(hash);
     }
-    static ArhceTypeID archeTypeID() {
+    static ArcheTypeID archeTypeID() {
         std::unordered_set<ComponentID> comp_set;
         (collectComponent<Args>(comp_set), ...);
         return allocateArcheID(comp_set);

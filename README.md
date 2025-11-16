@@ -52,4 +52,12 @@ Simply use cmake and make, build lib only, make sure you have installed sdk
 $ mkdir ios_build && cd ios_build
 $ cmake -DBUILD_TARGET=ios-arm64 -G Xcode ..
 $ cmake --build . --config Release --target lib
+## Isaac Lab Eanble
+Please confirm you are using high performance NVIDIA GPU
+```
+$ cmake  -DENABLE_ISAACLAB=ON ..
+```
+Activate your python venv first and verify isaac lab installed with:
+```
+$ isaacsim
 ```

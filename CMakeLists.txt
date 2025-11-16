@@ -7,6 +7,7 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # Use CCACHE for Vernon building
 set(VERNON_BUILD_USE_CCACHE OFF CACHE BOOL "Use CCache for Vernon building")
@@ -24,6 +25,7 @@ else()
     message(STATUS "CCACHE: OFF")
 endif()
 
+option(ENABLE_ISAACLAB "Enable Isaac Lab integration" OFF)
 option(VERNON_ENABLE_WARNING_AS_ERROR "Wether to enable warning-as-error detection for Vernon" OFF)
 
 if(VERNON_ENABLE_WARNING_AS_ERROR)
@@ -96,6 +98,7 @@ endif()
 include_directories(Vernon)
 include_directories(Vernon/external/imgui)
 include_directories(Vernon/external/imgui/backends)
+include_directories(Vernon/backends/OpenGL/glad/gl/include)
 
 # external include
 include_directories(${eigen_SOURCE_DIR})
@@ -130,11 +133,14 @@ elseif(APPLE)
         find_library(CoreGraphics_LIB CoreGraphics)
         find_library(CoreFoundation_LIB CoreFoundation)
     else()
+        # find libs for macos
         find_library(OpenGLLIB OpenGL)
         find_library(CocoaLIB Cocoa)
         find_library(IOKitLIB IOKit)
         find_library(CoreVideoLIB CoreVideo)
     endif()
+elseif(UNIX)
+    find_package(OpenGL REQUIRED)
 endif()
 
 add_subdirectory(Vernon/geometry)
@@ -160,8 +166,8 @@ file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp
     ${GL_SOURCES})
 
 if (WIN32)
-    # include(GenerateExportHeader)
-    # generate_export_header(VCore)
+    file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
+        Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
     add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
@@ -256,6 +262,16 @@ elseif(APPLE)
         target_link_libraries(libvcore PRIVATE VCore)
         set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
     endif()
+elseif(UNIX)
+    file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
+        Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp Vernon/backends/OpenGL/glad/gl/src/gl.c)
+
+    include_directories(${OPENGL_INCLUDE_DIR})
+    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt assimp::assimp tinyxml2 osqp ${OpenCV_LIBS} glfw ${OPENGL_LIBRARIES})
+    pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
+    target_link_libraries(libvcore PUBLIC VCore)
+    set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
 endif()
 
 add_subdirectory(applications/robot_simulator)
