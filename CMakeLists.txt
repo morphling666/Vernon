@@ -98,7 +98,6 @@ endif()
 include_directories(Vernon)
 include_directories(Vernon/external/imgui)
 include_directories(Vernon/external/imgui/backends)
-include_directories(Vernon/backends/OpenGL/glad/gl/include)
 
 # external include
 include_directories(${eigen_SOURCE_DIR})
@@ -118,9 +117,8 @@ message(STATUS "IS_DESKTOP = ${IS_DESKTOP}")
 if (WIN32)
     # MSVC build need bigobj
     string(APPEND CMAKE_CXX_FLAGS " /bigobj")
-    # windows need OpenGL and GLEW
+    # windows need OpenGL
     find_package(OpenGL REQUIRED)
-    find_package(GLEW REQUIRED)
 
 elseif(APPLE)
     if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
@@ -153,12 +151,12 @@ add_subdirectory(Vernon/wrapper)
 add_subdirectory(Vernon/external)
 add_subdirectory(Vernon/editor)
 
-if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    include_directories(Vernon/backends/OpenGL/gles3/include)
-    file(GLOB GL_SOURCES Vernon/backends/OpenGL/gles3/src/*.c)
-else()
+if(IS_DESKTOP)
     include_directories(Vernon/backends/OpenGL/gl3/include)
     file(GLOB GL_SOURCES Vernon/backends/OpenGL/gl3/src/*.c)
+else()
+    include_directories(Vernon/backends/OpenGL/gles3/include)
+    file(GLOB GL_SOURCES Vernon/backends/OpenGL/gles3/src/*.c)
 endif()
 
 file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
@@ -166,16 +164,14 @@ file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp
     ${GL_SOURCES})
 
 if (WIN32)
-    file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
-        Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
     add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
     target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json NLopt::nlopt assimp::assimp symengine SDL3::SDL3 lua::lua sol2::sol2 tinyxml2 osqp ${OpenCV_LIBS} ${OPENGL_LIBRARIES}
     )
 
-    message("${OPENGL_LIBRARIES}")
-    message("${GLEW_LIBRARIES}")
+    message(OPENGL_LIBRARIES="${OPENGL_LIBRARIES}")
+
     if (IS_DESKTOP)
         pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
         target_link_libraries(libvcore PRIVATE VCore)

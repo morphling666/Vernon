@@ -3,6 +3,7 @@
 #define VERNON_MATH_EXPRESSION_H
 
 #include "utils/option.hpp"
+#include <array>
 #include <symengine/basic.h>
 #include <symengine/eval.h>
 #include <symengine/expression.h>

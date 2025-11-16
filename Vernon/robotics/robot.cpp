@@ -123,7 +123,7 @@ Eigen::MatrixXd Robot::computeJointTorqueRegressor(const Eigen::VectorXd &q, con
     }
     // M(q) + C(q, v) = tau = Y(q, v, v_dot) * theta
     auto result = ForwardDiff::jacobian(
-        [this, link_num, &q, &v, &v_dot](const AutoDiffVectord &param) {
+        [this, param_num, link_num, &q, &v, &v_dot](const AutoDiffVectord &param) {
             std::vector<SpatialMatrix<AutoDiffXd>> sp_inertia(link_num);
             for (int i = 1; i < link_num; ++i) {
                 Eigen::Matrix3<AutoDiffXd> inertia;

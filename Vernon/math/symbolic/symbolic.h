@@ -1,5 +1,5 @@
-#ifndef SYMBOLIC_H
-#define SYMBOLIC_H
+#ifndef VERNON_MATH_SYMBOLIC_H
+#define VERNON_MATH_SYMBOLIC_H
 
 #include "expression.h"
 #include <Eigen/Eigen>

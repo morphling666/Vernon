@@ -9,7 +9,6 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
-#include <stdio.h>
 namespace vernon {
 
 Window::Window() : Window("") {}
@@ -67,7 +66,7 @@ MainWindow::MainWindow(std::string name, int width, int height) : Window(std::mo
     // [If using SDL_MAIN_USE_CALLBACKS: all code below until the main loop starts would likely be your SDL_AppInit()
     // function]
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
-        printf("Error: SDL_Init(): %s\n", SDL_GetError());
+        VERNON_PANIC("Error: SDL_Init(): {}", SDL_GetError());
         return;
     }
 

@@ -8,16 +8,50 @@ endif()
 
 message(STATUS "Running Conan install (build_type=${CONAN_BUILD_TYPE})")
 
+# Pick conan path inside venv
+if(WIN32)
+    set(CONAN_BIN "${VENV_DIR}/Scripts/conan.exe")
+else()
+    set(CONAN_BIN "${VENV_DIR}/bin/conan")
+endif()
+
 # === Autodetect profile ===
 if(NOT DEFINED BUILD_TARGET)
     message(STATUS "No BUILD_TARGET specified, using Conan autodetect profile")
+    # Detect profile (creates default profile)
     execute_process(
-	    COMMAND "${VENV_DIR}/bin/conan profile detect"
-	    OUTPUT_VARIABLE PROFILE_FILE
-	    OUTPUT_STRIP_TRAILING_WHITESPACE
-	)
-    message(STATUS "Using profile ${PROFILE_FILE}")
+        COMMAND ${CONAN_BIN} profile detect
+    )
+
+    # Cross-platform HOME detection
+    set(_home "$ENV{HOME}")
+    if(WIN32 AND (NOT _home OR _home STREQUAL ""))
+        set(_home "$ENV{USERPROFILE}")
+    endif()
+
+    set(CONAN_PROFILE_PATH "${_home}/.conan2/profiles/default")
+
+    message(STATUS "Patching Conan profile at: ${CONAN_PROFILE_PATH}")
+
+    # Read file content
+    file(READ "${CONAN_PROFILE_PATH}" PROFILE_TEXT)
+
+    # Replace or append cppstd setting
+    if(PROFILE_TEXT MATCHES "compiler.cppstd")
+        # Replace old setting
+        string(REGEX REPLACE "compiler.cppstd=[0-9]+" "compiler.cppstd=20"
+            PROFILE_TEXT "${PROFILE_TEXT}")
+    else()
+        # Append if missing
+        set(PROFILE_TEXT "${PROFILE_TEXT}\ncompiler.cppstd=20\n")
+    endif()
+
+    # Write back
+    file(WRITE "${CONAN_PROFILE_PATH}" "${PROFILE_TEXT}")
+
+    # Use default profile
     set(CONAN_PROFILE "default")
+    message(STATUS "Using Conan profile: ${CONAN_PROFILE}")
 else()
     set(PROFILE_FILE "${CMAKE_SOURCE_DIR}/conan_profile/${BUILD_TARGET}.profile")
     if(EXISTS "${PROFILE_FILE}")
@@ -47,7 +81,7 @@ endif()
 
 # install release version
 execute_process(
-    COMMAND "${VENV_DIR}/bin/conan" install
+    COMMAND "${CONAN_BIN}" install
             ${CMAKE_SOURCE_DIR}
             --output-folder=${CMAKE_BINARY_DIR}
             --build=missing
@@ -61,7 +95,7 @@ if(_conan_result)
 endif()
 # install release version
 execute_process(
-   COMMAND "${VENV_DIR}/bin/conan" install
+   COMMAND "${CONAN_BIN}" install
            ${CMAKE_SOURCE_DIR}
            --output-folder=${CMAKE_BINARY_DIR}
            --build=missing
@@ -74,11 +108,22 @@ if(_conan_result)
    message(FATAL_ERROR "Conan install failed for Debug (exit code: ${_conan_result})")
 endif()
 
-set(CMAKE_TOOLCHAIN_FILE "${CMAKE_BINARY_DIR}/build/${CONAN_BUILD_TYPE}/generators/conan_toolchain.cmake")
+# Is this a multi-config generator?
+get_property(isMultiConfig GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+
+if(isMultiConfig)
+    # MSVC, VS, Ninja Multi-Config => no config-specific folders
+    set(CONAN_GENERATORS_DIR "${CMAKE_BINARY_DIR}/build/generators")
+else()
+    # Makefiles, Ninja single-config => config-specific folders
+    set(CONAN_GENERATORS_DIR "${CMAKE_BINARY_DIR}/build/${CONAN_BUILD_TYPE}/generators")
+endif()
+
+set(CMAKE_TOOLCHAIN_FILE "${CONAN_GENERATORS_DIR}/conan_toolchain.cmake")
 
 # Ensure CMake can find Conan-generated packages
-list(APPEND CMAKE_PREFIX_PATH "${CMAKE_BINARY_DIR}/build/${CONAN_BUILD_TYPE}/generators")
+list(APPEND CMAKE_PREFIX_PATH "${CONAN_GENERATORS_DIR}")
 
-message(STATUS "Detected sysroot: ${CMAKE_OSX_SYSROOT}")
+message(STATUS "CMake prefix path: ${CMAKE_PREFIX_PATH}")
 
 message(STATUS "Conan packages loaded successfully")
