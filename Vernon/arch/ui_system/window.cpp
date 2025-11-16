@@ -141,6 +141,7 @@ MainWindow::MainWindow(std::string name, int width, int height) : Window(std::mo
     info = OpenGLBackend::getOpenGLVersionInfo().value();
 #if defined(IMGUI_IMPL_OPENGL_ES2) || defined(IMGUI_IMPL_OPENGL_ES3)
     glsl_version_ = "#version 300 es";
+    // glsl_version_ = utils::format("#version {} es", info.glsl_version);
 #else
     glsl_version_ = utils::format("#version {}", info.glsl_version);
 #endif

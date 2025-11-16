@@ -462,7 +462,7 @@ void ConstraintSystem::findConstraints() {
                 auto *link = skeleton->getLinkById(jid);
                 const StateRange &config_state_range = config_state_ranges[link];
                 auto *joint = skeleton->getJointById(jid);
-                if (auto rj = dynamic_cast<kinematics::RevolauteJoint *>(joint)) {
+                if (auto rj = dynamic_cast<kinematics::RevoluteJoint *>(joint)) {
                     if (rj->limit().hasLowerUpperLimit()) {
                         kinematics::JointLimit &limit = rj->limit();
                         double radian = configuration(config_state_range.start);

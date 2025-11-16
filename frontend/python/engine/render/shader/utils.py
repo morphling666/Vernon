@@ -1,6 +1,6 @@
 from abc import abstractmethod
 from enum import Enum
-import engine.types as vn
+import engine.dsl.types as vn
 
 EPS = 1e-6
 PI2 = vn.pi * vn.pi
@@ -121,11 +121,11 @@ def rand_1to1(x: float) -> float:
 
 def rand_2to1(uv: vn.vec2) -> float:
     # 0 - 1
-    a: float = 12.9898
-    b: float = 78.233
-    c: float = 43758.5453
-    dt: float = vn.dot(uv, vn.vec2(a, b))
-    sn: float = vn.mod(dt, vn.pi)
+    a = 12.9898
+    b = 78.233
+    c = 43758.5453
+    dt = vn.dot(uv, vn.vec2(a, b))
+    sn = vn.mod(dt, vn.pi)
     return vn.fract(vn.sin(sn) * c)
 
 
@@ -140,7 +140,7 @@ def unpack(rgba_depth: vn.vec4) -> float:
 
 # NUM_RINGS NUM_SAMPLES
 def poisson_disk_samples(random_seed: vn.vec2, rings_num: int, sample_num: int):
-    poisson_disk = [vn.vec2(0, 0)] * sample_num
+    poisson_disk = [vn.vec2(0.0)] * sample_num
     angle_step = PI2 * float(rings_num) / float(sample_num)
     inv_num_samples = 1.0 / float(sample_num)
     angle = rand_2to1(random_seed) * PI2
@@ -157,8 +157,7 @@ def poisson_disk_samples(random_seed: vn.vec2, rings_num: int, sample_num: int):
 
 
 def uniform_disk_samples(random_seed: vn.vec2, sample_num: int):
-    uniform_disk = [vn.vec2(0, 0)] * sample_num
-
+    uniform_disk = [vn.vec2(0.0)]
     rand_num = rand_2to1(random_seed)
     sample_x = rand_1to1(rand_num)
     sample_y = rand_1to1(sample_x)

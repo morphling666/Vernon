@@ -12,4 +12,11 @@ void PyRobot::importFromURDF(const std::string &path, int flag) {
     loader >> *robot;
 }
 
+Eigen::MatrixXd PyRobot::computeJointTorqueRegressor(const Eigen::Ref<const Eigen::VectorXd> &q,
+                                                     const Eigen::Ref<const Eigen::VectorXd> &v,
+                                                     const Eigen::Ref<const Eigen::VectorXd> &vdot) {
+    auto *robot = static_cast<robotics::Robot *>(object_.get());
+    return robot->computeJointTorqueRegressor(q, v, vdot);
+}
+
 } // namespace vernon

@@ -103,7 +103,7 @@ JointParam<T> MultibodyMinimalCoordinates<T>::calcJointParam(int joint_id, const
     int dof = joint->degreeOfFreedom();
     JointParam<T> param(dof);
     if (auto jo = dynamic_cast<kinematics::ContinousJoint *>(joint)) {
-        Eigen::Vector3d axis = jo->axis().cast<double>();
+        Eigen::Vector3<T> axis = jo->axis().cast<T>();
         param.S.block(0, 0, 3, 1) = axis;
         // Eigen::Matrix3<T> E = Eigen::AngleAxis<T>(q(start_idx), axis).toRotationMatrix().transpose();
         // param.XJ.block(0, 0, 3, 3) = E;
@@ -116,8 +116,8 @@ JointParam<T> MultibodyMinimalCoordinates<T>::calcJointParam(int joint_id, const
         param.XJ.block(3, 0, 3, 3) = -RT * utils::euclideanCross(rest_origin[joint_id]);
 
         param.vJ = param.S * gv(start_idx);
-    } else if (auto jo = dynamic_cast<kinematics::RevolauteJoint *>(joint)) {
-        Eigen::Vector3d axis = jo->axis().cast<double>();
+    } else if (auto jo = dynamic_cast<kinematics::RevoluteJoint *>(joint)) {
+        Eigen::Vector3<T> axis = jo->axis().cast<T>();
         param.S.block(0, 0, 3, 1) = axis;
         // Eigen::Matrix3<T> E = Eigen::AngleAxis<T>(q(start_idx), axis).toRotationMatrix().transpose();
         // param.XJ.block(0, 0, 3, 3) = E;
@@ -130,7 +130,7 @@ JointParam<T> MultibodyMinimalCoordinates<T>::calcJointParam(int joint_id, const
         param.XJ.block(3, 0, 3, 3) = -RT * utils::euclideanCross(rest_origin[joint_id]);
         param.vJ = param.S * gv(start_idx);
     } else if (auto jo = dynamic_cast<kinematics::PrismaticJoint *>(joint)) {
-        Eigen::Vector3d axis = jo->axis().cast<double>();
+        Eigen::Vector3<T> axis = jo->axis().cast<T>();
         param.S.block(3, 0, 3, 1) = axis;
         param.XJ.setIdentity();
         Eigen::Vector3<T> offset = q(config_idx) * axis;
@@ -222,23 +222,11 @@ template <typename T> void MultibodyMinimalCoordinates<T>::updateCurrentStateImp
 }
 
 template <typename T>
-SpatialMatrix<T> MultibodyMinimalCoordinates<T>::calcSpatialInertia(int joint_id, const Eigen::VectorX<T> &q) const {
-    kinematics::Joint *joint = _skeleton->getJointById(joint_id);
-    int dof = joint->degreeOfFreedom();
-    SpatialMatrix<T> inertia = spatial_inertia[joint_id];
-    if (auto fj = dynamic_cast<kinematics::FloatingJoint *>(joint)) {
-        int config_idx = joint_config_start_index[joint_id];
-        Eigen::Quaternion<T> orient(q(config_idx), q(config_idx + 1), q(config_idx + 2), q(config_idx + 3));
-        Eigen::Matrix3<T> R = orient.toRotationMatrix();
-        inertia.block(0, 0, 3, 3) = R * inertia.block(0, 0, 3, 3) * R.transpose();
-    }
-    return inertia;
-}
-
-template <typename T>
-IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const Eigen::VectorX<T> &gv_dot,
+IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const std::vector<SpatialMatrix<T>> &sp_inertia,
+                                                              const Eigen::VectorX<T> &gv_dot,
                                                               const Eigen::VectorX<T> &gv,
                                                               const Eigen::VectorX<T> &q) const {
+
     int DoF = _skeleton->degreeOfFreedom();
 
     auto &links = _skeleton->links();
@@ -252,7 +240,7 @@ IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const Eigen::Vecto
     std::vector<MotionVector<T>> a(link_num);
     std::vector<ForceVector<T>> f(link_num);
 
-    Eigen::Vector3d g(0, 0, -gravity_acc);
+    Eigen::Vector3<T> g(0, 0, -gravity_acc);
     v[0].setZero();
     a[0].setZero();
     a[0].template segment<3>(3) = -g;
@@ -319,7 +307,6 @@ IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const Eigen::Vecto
             parent_idx = _skeleton->parent_link[parent_idx];
         }
         // f = Ia + v x^* I v
-        SpatialMatrix<T> sp_inertia = calcSpatialInertia(i, q);
         // [wx vx][I 0][w]=[wxI vxm][w]=[wxIw]
         // [0  wx][0 m][v] [0   wxm][v] [wxmv]
         // [wx  vx][I - mcxcx  mcx][w]=[wxI-mwxcxcx-mvxcx  mwxcx+mvx][w]=[wxIw-mwxcxcxw-mvxcxw+mwxcxv]
@@ -334,7 +321,7 @@ IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const Eigen::Vecto
         //     Eigen::Matrix3<T> m = sp_inertia.block(3, 3, 3, 3);
         //     f_net.segment(3, 3) = m * a[i].segment(3, 3);
         // }
-        ForceVector<T> f_net = spatial_inertia[i] * a[i] + spatialCrossStar<T>(v[i]) * spatial_inertia[i] * v[i];
+        ForceVector<T> f_net = sp_inertia[i] * a[i] + spatialCrossStar<T>(v[i]) * sp_inertia[i] * v[i];
         f[i] = f_net;
     }
 
@@ -352,6 +339,13 @@ IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const Eigen::Vecto
         }
     }
     return ik_result;
+}
+
+template <typename T>
+IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const Eigen::VectorX<T> &gv_dot,
+                                                              const Eigen::VectorX<T> &gv,
+                                                              const Eigen::VectorX<T> &q) const {
+    return inverseKinematics(spatial_inertia, gv_dot, gv, q);
 }
 
 template <typename T>
@@ -468,7 +462,7 @@ void MultiBody::updateConfiguration(const Eigen::VectorXd &gv, const Eigen::Vect
         int j_id = it->second->joint_id;
         int start_idx = joint_start_index[j_id];
         int config_idx = joint_config_start_index[j_id];
-        if (auto joint = std::dynamic_pointer_cast<physics::kinematics::RevolauteJoint>(it->second)) {
+        if (auto joint = std::dynamic_pointer_cast<physics::kinematics::RevoluteJoint>(it->second)) {
             joint->rotate(q(config_idx), joint->axis());
         } else if (auto joint = std::dynamic_pointer_cast<physics::kinematics::ContinousJoint>(it->second)) {
             joint->rotate(q(config_idx), joint->axis());

@@ -87,6 +87,8 @@ public:
     /// \param q: configuration in rest frame
     IKResult<T> inverseKinematics(const Eigen::VectorX<T> &gv_dot, const Eigen::VectorX<T> &gv,
                                   const Eigen::VectorX<T> &q) const;
+    IKResult<T> inverseKinematics(const std::vector<SpatialMatrix<T>> &sp_inertia, const Eigen::VectorX<T> &gv_dot,
+                                  const Eigen::VectorX<T> &gv, const Eigen::VectorX<T> &q) const;
     /// \brief get state offset
     /// \param joint_name: joint name
     /// \return config offset and generalized velocity offset
@@ -118,7 +120,6 @@ protected:
     void updateCurrentStateImpl();
     /// \brief calculate joint traits according to joint type and given states
     JointParam<T> calcJointParam(int joint_id, const Eigen::VectorX<T> &q, const Eigen::VectorX<T> &gv) const;
-    SpatialMatrix<T> calcSpatialInertia(int joint_id, const Eigen::VectorX<T> &q) const;
 
     kinematics::Skeleton *_skeleton;
     // std::vector<kinematics::Joint *> joints;

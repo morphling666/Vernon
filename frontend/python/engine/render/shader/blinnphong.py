@@ -1,7 +1,7 @@
 from engine.serializer import ParamField
-from engine.render.shader.utils import Light, PCF, apply_tangent_normal_map, calc_prog_coord, DIRECTIONAL_LIGHT, POINT_LIGHT, SPOT_LIGHT
-import engine.types as vn
-from engine.dsl import Shader, GeneratorFactory
+from engine.render.shader.utils import Light, PCF, apply_tangent_normal_map, uniform_disk_samples, calc_prog_coord, DIRECTIONAL_LIGHT, POINT_LIGHT, SPOT_LIGHT
+import engine.dsl.types as vn
+from engine.render.shader.library import ShaderLibrary
 
 MAX_LIGHTS_NUM = 4
 MAX_SHADOW_MAP = 4
@@ -155,6 +155,7 @@ class MeshShader:
         self.v_shadow_coord = shadow_coord
 
 
+@ShaderLibrary.register
 class BlinnPhongShader(MeshShader):
 
     # fragment shader uniform
@@ -197,15 +198,8 @@ class BlinnPhongShader(MeshShader):
     def fragment_shader(self):
         real_normal = apply_tangent_normal_map(self.normal_map,
                                                self.v_tex_coord, self.v_normal)
-
+        uniform_disk_samples(vn.vec2(1.0, 0.0), 4)
         self.frag_color = vn.vec4(1.0, 0.0, 0.0, 1.0)
 
     def local_func(self, normal: vn.vec3):
         return self.shininess * (self.v_pos + normal)
-
-
-if __name__ == "__main__":
-    GeneratorFactory.emit_code(BlinnPhongShader, "gles")
-    # for stage, code in glsl.items():
-    #     print(f"// --- {stage} ---")
-    #     print(code)

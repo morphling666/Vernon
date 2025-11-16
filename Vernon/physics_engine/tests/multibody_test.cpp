@@ -18,9 +18,9 @@ TEST(MultiBodyTest, FixedBase) {
     link2->setMass(1.0);
     link2->setRelativeFrame(Eigen::Vector3f(0, 0, -1));
 
-    auto joint1 = std::make_shared<kinematics::RevolauteJoint>("joint1", Eigen::Vector3f(0, 1, 0));
+    auto joint1 = std::make_shared<kinematics::RevoluteJoint>("joint1", Eigen::Vector3f(0, 1, 0));
     joint1->setChildParentLink("link1", "world");
-    auto joint2 = std::make_shared<kinematics::RevolauteJoint>("joint2", Eigen::Vector3f(1, 0, 0));
+    auto joint2 = std::make_shared<kinematics::RevoluteJoint>("joint2", Eigen::Vector3f(1, 0, 0));
     joint2->setRelativeFrame(Eigen::Vector3f(0, 0, -1));
     joint2->setChildParentLink("link2", "link1");
     skeleton.addLink(world);
@@ -61,9 +61,9 @@ TEST(MultiBodyTest, FloatingBase) {
     link2->setMass(1.0);
     link2->setRelativeFrame(Eigen::Vector3f(0, 0, -1));
 
-    auto joint1 = std::make_shared<kinematics::RevolauteJoint>("joint1", Eigen::Vector3f(0, 1, 0));
+    auto joint1 = std::make_shared<kinematics::RevoluteJoint>("joint1", Eigen::Vector3f(0, 1, 0));
     joint1->setChildParentLink("link1", "body");
-    auto joint2 = std::make_shared<kinematics::RevolauteJoint>("joint2", Eigen::Vector3f(1, 0, 0));
+    auto joint2 = std::make_shared<kinematics::RevoluteJoint>("joint2", Eigen::Vector3f(1, 0, 0));
     joint2->setRelativeFrame(Eigen::Vector3f(0, 0, -1));
     joint2->setChildParentLink("link2", "link1");
     skeleton.addLink(body);
