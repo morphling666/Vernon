@@ -1,3 +1,4 @@
+from typing_extensions import override
 from conan import ConanFile
 from conan.tools.cmake import cmake_layout
 
@@ -14,7 +15,7 @@ class VernonConan(ConanFile):
         if self.settings.os == "Macos":
             self.requires("libjpeg/9f")
         elif self.settings.os == "Linux":
-            self.requires("pulseaudio/17.0")
+            self.requires("pulseaudio/17.0", override=True)
         self.requires("nlohmann_json/3.12.0")
         self.requires("nlopt/2.10.0")
         self.requires("assimp/5.4.3")

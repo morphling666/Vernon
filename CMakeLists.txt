@@ -262,7 +262,7 @@ elseif(UNIX)
 
     include_directories(${OPENGL_INCLUDE_DIR})
     add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt assimp::assimp tinyxml2 osqp ${OpenCV_LIBS} glfw ${OPENGL_LIBRARIES})
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json NLopt::nlopt assimp::assimp symengine SDL3::SDL3 lua::lua sol2::sol2 tinyxml2 osqp ${OpenCV_LIBS} ${OPENGL_LIBRARIES})
     pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
     target_link_libraries(libvcore PUBLIC VCore)
     set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
