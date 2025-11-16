@@ -21,9 +21,6 @@
 #include "render/pass/ssao.h"
 #include "scene/gltf.h"
 
-#define GLFW_INCLUDE_GLCOREARB
-#include <GLFW/glfw3.h> // Will drag system OpenGL headers
-
 namespace vernon {
 
 SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
