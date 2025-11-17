@@ -1,7 +1,7 @@
 #pragma once
 #ifndef VERNON_GEOMETRY_COMMON_COMMON_HPP
 #define VERNON_GEOMETRY_COMMON_COMMON_HPP
-
+#include "utils/format.hpp"
 #include "utils/utils.h"
 
 namespace vernon {
@@ -209,7 +209,7 @@ public:
         Eigen::Vector<T, DIM> ab = b - a;
         Eigen::Vector<T, DIM> ac = c - a;
         // make sure non-degenerate
-        assert(std::abs(ab.dot(ac)) > 1e-6);
+        VERNON_EXPECT(ab.norm() > 1e-6 && ac.norm() > 1e-6, "One of triangle edges is zero");
         if constexpr (DIM == 3) {
             normal_ = ab.cross(ac).normalized();
         } else if constexpr (DIM > 3) {
