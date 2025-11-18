@@ -1,3 +1,4 @@
+#include "math/symbolic/expression.h"
 #include "math/symbolic/symbolic.h"
 
 #include <Eigen/Eigen>
@@ -7,10 +8,11 @@
 
 using namespace std;
 using namespace vernon;
+using SymType = symbolic::Symbol::Type;
 
 TEST(SymbolicTest, Simplify) {
-    symbolic::Symbol a("a");
-    symbolic::Symbol b("b");
+    symbolic::Symbol a("a", SymType::Continuous);
+    symbolic::Symbol b("b", SymType::Continuous);
     // symbolic::Enviroment env;
     // env.assign(a, 2.5);
     // env.assign(b, 1.2);
@@ -25,8 +27,8 @@ TEST(SymbolicTest, Simplify) {
 }
 
 TEST(SymbolicTest, Differentiate) {
-    symbolic::Symbol a("a");
-    symbolic::Symbol b("b");
+    symbolic::Symbol a("a", SymType::Continuous);
+    symbolic::Symbol b("b", SymType::Continuous);
     // symbolic::Enviroment env;
     // env.assign(a, 2.5);
     // env.assign(b, 1.2);
@@ -53,7 +55,7 @@ TEST(SymbolicTest, Differentiate) {
 }
 
 TEST(SymbolicTest, Integrate) {
-    symbolic::Symbol a("a");
+    symbolic::Symbol a("a", SymType::Continuous);
     // symbolic::Enviroment env;
     // env.assign(a, 2.5);
     symbolic::Expression poly = std::pow(a, 3);
@@ -84,8 +86,8 @@ TEST(SymbolicTest, MatrixSymbol) {
 }
 
 TEST(SymbolicTest, Coeff) {
-    symbolic::Symbol a("a");
-    symbolic::Symbol b("b");
+    symbolic::Symbol a("a", SymType::Continuous);
+    symbolic::Symbol b("b", SymType::Continuous);
     // symbolic::Enviroment env;
     // env.assign(a, 2.5);
     // env.assign(b, 1.2);

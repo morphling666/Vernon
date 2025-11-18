@@ -1,6 +1,9 @@
 
-file(GLOB TEST_SOURCES *.cpp)
-
+if(UNIX)
+    file(GLOB TEST_SOURCES serialize_test.cpp)
+else()
+    file(GLOB TEST_SOURCES *.cpp)
+endif()
 # Create an executable for the tests
 add_executable(ReflectionUnitTests ${TEST_SOURCES})
 

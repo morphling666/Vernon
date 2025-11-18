@@ -18,6 +18,18 @@ public:
     auto vertex(int i) { return data_.col(i); }
     const auto vertex(int i) const { return data_.col(i); }
 
+    static bool isDegenerate(const Eigen::Matrix<T, DIM, DEGREE + 1> &vertices) {
+        static_assert(DEGREE >= 1, "Simplex degree must be at least 1");
+        Eigen::Matrix<T, DIM, DEGREE> edges;
+        for (int i = 0; i < DEGREE; ++i) {
+            edges.col(i) = vertices.col(i + 1) - vertices.col(0);
+        }
+        Eigen::Matrix<T, DEGREE, DEGREE> gram = edges.transpose() * edges;
+        Eigen::FullPivLU<Eigen::Matrix<T, DEGREE, DEGREE>> lu(gram);
+
+        return lu.rank() < DEGREE;
+    }
+
 protected:
     int degree_{DEGREE};
     int dim_{DIM};
@@ -208,8 +220,7 @@ public:
         static_assert(DIM >= 2, "Triangle vertex dimension should not less than 2");
         Eigen::Vector<T, DIM> ab = b - a;
         Eigen::Vector<T, DIM> ac = c - a;
-        // make sure non-degenerate
-        VERNON_EXPECT(ab.norm() > 1e-6 && ac.norm() > 1e-6, "One of triangle edges is zero");
+
         if constexpr (DIM == 3) {
             normal_ = ab.cross(ac).normalized();
         } else if constexpr (DIM > 3) {
