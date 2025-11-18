@@ -1,6 +1,8 @@
+#include "geometry/common/common.hpp"
 #include "geometry/common/plane.hpp"
 #include <gtest/gtest.h>
 #include <iostream>
+using namespace vernon;
 
 TEST(ShapeTest, Plane) {
     // plane equation f = ax+by+cz-d
@@ -15,4 +17,14 @@ TEST(ShapeTest, Plane) {
     // [sum{y_i*(x_i-sum{x_i}/n)} sum{y_i*(y_i-sum{y_i}/n)} sum{y_i*(z_i-sum{z_i}/n)}] [b] = [0]
     // [sum{z_i*(x_i-sum{x_i}/n)} sum{z_i*(y_i-sum{y_i}/n)} sum{z_i*(z_i-sum{z_i}/n)}] [c]   [0]
     int a = 3;
+}
+
+TEST(ShapeTest, Simplex) {
+    Eigen::Matrix3f vertices;
+    vertices.col(0) = Eigen::Vector3f(0, 0, 0);
+    vertices.col(1) = Eigen::Vector3f(0, 0, 0.00001);
+    vertices.col(2) = Eigen::Vector3f(0, 0, 0.00002);
+    EXPECT_EQ((geometry::Simplex<float, 2, 3>::isDegenerate(vertices)), true);
+    vertices.col(2) = Eigen::Vector3f(0, 0.00001, 0);
+    EXPECT_EQ((geometry::Simplex<float, 2, 3>::isDegenerate(vertices)), false);
 }

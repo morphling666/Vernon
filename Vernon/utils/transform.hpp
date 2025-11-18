@@ -190,9 +190,11 @@ template <typename T> Eigen::Matrix3<T> getRotationFromEuler(const Eigen::Vector
 
 template <typename T> Eigen::Vector3<T> getEulerFromQuaternion(const Eigen::Quaternion<T> &quaternion) {
     Eigen::Matrix3<T> rotation = quaternion.toRotationMatrix();
-
-    // [roll, pitch, yaw]
-    return rotation.eulerAngles(0, 1, 2); // XYY
+    // Eigen::Matrix3::eulerAngles returns angles in the order of the provided axis sequence.
+    // Our convention is roll (X) -> pitch (Y) -> yaw (Z), i.e. R = Rz(yaw) * Ry(pitch) * Rx(roll).
+    // Therefore we extract the ZYX sequence and remap it back to RPY.
+    Eigen::Vector3<T> zyx = rotation.eulerAngles(2, 1, 0);
+    return Eigen::Vector3<T>(zyx[2], zyx[1], zyx[0]);
 }
 
 enum TransformCoordinate { WorldCoordinate, CameraCoordinate, ParentCoordinate, LocalCoordinate };

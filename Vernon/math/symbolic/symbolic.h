@@ -161,7 +161,7 @@ Eigen::VectorXs makeVectorSymbol(const std::string &name, int row);
 template <int Rows> Eigen::Vector<Symbol, Rows> makeVectorSymbol(const std::string &name) {
     Eigen::Vector<Symbol, Rows> vector;
     for (int i = 0; i < Rows; ++i) {
-        vector(i) = Symbol(name + "_" + std::to_string(i));
+        vector(i) = Symbol(name + "_" + std::to_string(i), Symbol::Type::Continuous);
     }
     return vector;
 }
@@ -170,7 +170,7 @@ template <int Rows, int Cols> Eigen::Matrix<Symbol, Rows, Cols> makeMatrixSymbol
     Eigen::Matrix<Symbol, Rows, Cols> matrix;
     for (int i = 0; i < Rows; ++i) {
         for (int j = 0; j < Cols; ++j) {
-            matrix(i, j) = Symbol(name + "_" + std::to_string(i) + "_" + std::to_string(j));
+            matrix(i, j) = Symbol(name + "_" + std::to_string(i) + "_" + std::to_string(j), Symbol::Type::Continuous);
         }
     }
     return matrix;
