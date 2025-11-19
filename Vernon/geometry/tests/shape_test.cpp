@@ -1,22 +1,44 @@
 #include "geometry/common/common.hpp"
 #include "geometry/common/plane.hpp"
 #include <gtest/gtest.h>
-#include <iostream>
+
 using namespace vernon;
 
 TEST(ShapeTest, Plane) {
-    // plane equation f = ax+by+cz-d
-    // fit plane
-    // J = min{sum{(a*x_i+b*y_i+c*z_i-d)^2}}
-    // L = sum{(a*x_i+b*y_i+c*z_i-d)^2}
-    // dJ/da = sum{x_i(a*x_i+b*y_i+c*z_i-d)} = 0
-    // dJ/db = sum{y_i(a*x_i+b*y_i+c*z_i-d)} = 0
-    // dJ/dc = sum{z_i(a*x_i+b*y_i+c*z_i-d)} = 0
-    // dJ/dd = a*sum{x_i}+b*sum{y_i}+c*sum{z_i}-n*d = 0 => d=a*sum{x_i}+b*sum{y_i}+c*sum{z_i}/n
-    // [sum{x_i*(x_i-sum{x_i}/n)} sum{x_i*(y_i-sum{y_i}/n)} sum{x_i*(z_i-sum{z_i}/n)}] [a]   [0]
-    // [sum{y_i*(x_i-sum{x_i}/n)} sum{y_i*(y_i-sum{y_i}/n)} sum{y_i*(z_i-sum{z_i}/n)}] [b] = [0]
-    // [sum{z_i*(x_i-sum{x_i}/n)} sum{z_i*(y_i-sum{y_i}/n)} sum{z_i*(z_i-sum{z_i}/n)}] [c]   [0]
-    int a = 3;
+    // 1. Test sign distance
+    geometry::PlaneSurface3f plane(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1));
+    float distance = plane.signedDistance(Eigen::Vector3f(1, 1, 1));
+    EXPECT_FLOAT_EQ(distance, std::sqrt(3));
+    // 2. Test closest point
+    Eigen::Vector3f point = plane.closestPointOnPlane(Eigen::Vector3f(2, 3, 4));
+    Eigen::Vector3f expect_point = Eigen::Vector3f(2, 3, 4) - plane.signedDistance(Eigen::Vector3f(2, 3, 4)) *
+                                                                  Eigen::Vector3f(1, 1, 1).normalized();
+    EXPECT_LT((point - expect_point).norm(), 1e-12);
+    // 3. Test relation with AABB
+    geometry::AxisAlignedBound3f aabb1(Eigen::Vector3f(-0.1, -0.1, -0.1), Eigen::Vector3f(1, 1, 1));
+    geometry::ShapeRelation relation1 = plane.checkRelation(aabb1);
+    EXPECT_EQ(static_cast<int>(relation1), static_cast<int>(geometry::ShapeRelation::Intersect));
+
+    geometry::AxisAlignedBound3f aabb2(Eigen::Vector3f(0.1, 0.1, 0.1), Eigen::Vector3f(1, 1, 1));
+    geometry::ShapeRelation relation2 = plane.checkRelation(aabb2);
+    EXPECT_EQ(static_cast<int>(relation2), static_cast<int>(geometry::ShapeRelation::Disjoint));
+
+    geometry::AxisAlignedBound3f aabb3(Eigen::Vector3f(-1, -1, -1), Eigen::Vector3f(-0.1, -0.1, -0.1));
+    geometry::ShapeRelation relation3 = plane.checkRelation(aabb3);
+    EXPECT_EQ(static_cast<int>(relation3), static_cast<int>(geometry::ShapeRelation::Contain));
+    // boundry case
+    geometry::AxisAlignedBound3f aabb4(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1));
+    geometry::ShapeRelation relation4 = plane.checkRelation(aabb4);
+    EXPECT_EQ(static_cast<int>(relation4), static_cast<int>(geometry::ShapeRelation::Disjoint));
+    // 4. Test relation with point
+    geometry::ShapeRelation relation5 = plane.checkRelation(Eigen::Vector3f(1, 1, 1));
+    EXPECT_EQ(static_cast<int>(relation5), static_cast<int>(geometry::ShapeRelation::Disjoint));
+
+    geometry::ShapeRelation relation6 = plane.checkRelation(Eigen::Vector3f(-1, -1, -1));
+    EXPECT_EQ(static_cast<int>(relation6), static_cast<int>(geometry::ShapeRelation::Contain));
+    // boundry case
+    geometry::ShapeRelation relation7 = plane.checkRelation(Eigen::Vector3f(0, 0, 0));
+    EXPECT_EQ(static_cast<int>(relation7), static_cast<int>(geometry::ShapeRelation::Intersect));
 }
 
 TEST(ShapeTest, Simplex) {
