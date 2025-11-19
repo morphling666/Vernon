@@ -9,5 +9,12 @@ RayIntersectionf ConvexHull::intersection(const Ray3f &ray) {
     return inter;
 }
 
+ConvexHull::ConvexHull(const ConvexHull &convex_hull) { *this = convex_hull; }
+
+ConvexHull &ConvexHull::operator=(const ConvexHull &convex_hull) {
+    mesh_ = convex_hull.mesh_;
+    return *this;
+}
+
 } // namespace geometry
 } // namespace vernon
