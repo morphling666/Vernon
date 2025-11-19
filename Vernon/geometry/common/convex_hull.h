@@ -6,14 +6,13 @@
 namespace vernon {
 namespace geometry {
 
+/// TODO: fix collider implementation
 class ConvexHull {
 public:
-    ConvexHull() {}
-    ConvexHull(const ConvexHull &convex_hull) { *this = convex_hull; }
-    ConvexHull &operator=(const ConvexHull &convex_hull) {
-        mesh = std::make_unique<geometry::PolygonMesh>(*convex_hull.mesh);
-        return *this;
-    }
+    ConvexHull() = default;
+    ConvexHull(const ConvexHull &convex_hull);
+    ConvexHull &operator=(const ConvexHull &convex_hull);
+
     template <typename IteratorType, typename GetFunc>
     ConvexHull(IteratorType begin, IteratorType end, GetFunc &&func) {
         buildConvexHull(begin, end, std::forward<GetFunc>(func));
@@ -21,13 +20,13 @@ public:
     template <typename IteratorType, typename GetFunc>
     void buildConvexHull(IteratorType begin, IteratorType end, GetFunc &&func) {
         geometry::QuickHull quick_hull(begin, end, std::forward<GetFunc>(func));
-        mesh = std::unique_ptr<geometry::PolygonMesh>(quick_hull.generate());
+        quick_hull >> mesh_;
     }
     RayIntersectionf intersection(const Ray3f &ray);
-    const geometry::PolygonMesh &convexHull() const { return *mesh; }
+    const geometry::NonDeformableMesh &convexHull() const { return mesh_; }
 
-protected:
-    std::unique_ptr<geometry::PolygonMesh> mesh;
+private:
+    geometry::NonDeformableMesh mesh_;
 };
 
 } // namespace geometry
