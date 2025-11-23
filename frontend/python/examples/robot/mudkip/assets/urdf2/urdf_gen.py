@@ -1,8 +1,12 @@
 from engine.robotics.joint import deg_to_radian
+import argparse
 import numpy as np
 import xml.etree.ElementTree as ET
 import xml.dom.minidom
 
+########################################
+####         joints info            ####
+########################################
 joints_origin = {}
 joints_origin["right_front_knee"] = np.array([0.055, -0.08, -0.084])
 joints_origin["right_front_hip_pitch"] = np.array([0.055, -0.08, -0.02])
@@ -23,6 +27,15 @@ joints_origin["left_back_hip_roll"] = np.array([-0.08, 0.018, -0.026])
 joints_origin["tail_bone"] = np.array([-0.145, 0.0, -0.045])
 joints_origin["neck"] = np.array([0.04, 0.0, 0.05])
 
+# dummy data for toe joints
+joints_origin["right_front_toe"] = np.array([0.055, -0.08, -0.144])
+joints_origin["right_back_toe"] = np.array([-0.08, -0.078, -0.144])
+joints_origin["left_front_toe"] = np.array([0.055, 0.08, -0.144])
+joints_origin["left_back_toe"] = np.array([-0.08, 0.078, -0.144])
+
+########################################
+####         links info            ####
+########################################
 links_info = {}
 links_info["com"] = {}
 links_info["mass"] = {}
@@ -129,8 +142,29 @@ links_info["mass"]["head"] = 0.545
 links_info["inertia"]["head"] = np.array(
     [11340000, 6250000, 9335000, 1676.333, -760000, 1676.333]) * 1e-9
 
+# dummy data for toe links
+links_info["com"]["right_front_toe"] = np.array([0.055, -0.08, -0.144])
+links_info["mass"]["right_front_toe"] = 0.001
+links_info["inertia"]["right_front_toe"] = np.array([1000, 1000, 1000, 0, 0, 0
+                                                    ]) * 1e-9
 
-def get_foot_joints():
+links_info["com"]["right_back_toe"] = np.array([-0.08, -0.078, -0.144])
+links_info["mass"]["right_back_toe"] = 0.001
+links_info["inertia"]["right_back_toe"] = np.array([1000, 1000, 1000, 0, 0, 0
+                                                   ]) * 1e-9
+
+links_info["com"]["left_front_toe"] = np.array([0.055, 0.08, -0.144])
+links_info["mass"]["left_front_toe"] = 0.001
+links_info["inertia"]["left_front_toe"] = np.array([1000, 1000, 1000, 0, 0, 0
+                                                   ]) * 1e-9
+
+links_info["com"]["left_back_toe"] = np.array([-0.08, 0.078, -0.144])
+links_info["mass"]["left_back_toe"] = 0.001
+links_info["inertia"]["left_back_toe"] = np.array([1000, 1000, 1000, 0, 0, 0
+                                                  ]) * 1e-9
+
+
+def get_foot_joints(enable_toe: bool = False):
     feet = []
     prefix = ["right_front", "right_back", "left_front", "left_back"]
     for i in range(4):
@@ -188,12 +222,23 @@ def get_foot_joints():
         feet.append(knee)
         feet.append(hip_pitch)
         feet.append(hip_roll)
+        # enable when doing motion retarget
+        if enable_toe:
+            toe_name = prefix[i] + "_toe"
+            toe = {}
+            toe["name"] = toe_name
+            toe["type"] = "fixed"
+            toe["origin"] = joints_origin[toe_name] - joints_origin[knee_name]
+            toe["parent"] = calf_name
+            toe["child"] = toe_name
+            feet.append(toe)
+
     return feet
 
 
-def get_joints(remove_head_tail: bool = False):
+def get_joints(remove_head_tail: bool = False, enable_toe: bool = False):
     joints = []
-    joints += get_foot_joints()
+    joints += get_foot_joints(enable_toe)
     tail_bone = {}
     tail_bone["name"] = "tail_bone"
     tail_bone["type"] = "revolute"
@@ -227,7 +272,7 @@ def get_joints(remove_head_tail: bool = False):
     return joints
 
 
-def get_foot_links():
+def get_foot_links(enable_toe: bool = False):
     feet = []
     prefix = ["right_front", "right_back", "left_front", "left_back"]
     for i in range(4):
@@ -327,12 +372,46 @@ def get_foot_links():
         feet.append(calf)
         feet.append(thigh)
         feet.append(hip)
+        # enable toe when doing motion retargeting
+        if enable_toe:
+            toe_name = prefix[i] + "_toe"
+            toe = {}
+            toe["name"] = toe_name
+            toe["inertial"] = {}
+            toe["inertial"]["origin"] = links_info["com"][
+                toe_name] - joints_origin[prefix[i] + "_toe"]
+            toe["inertial"]["mass"] = links_info["mass"][toe_name]
+            toe["inertial"]["inertia"] = {}
+            toe["inertial"]["inertia"]["ixx"] = links_info["inertia"][toe_name][
+                0]
+            toe["inertial"]["inertia"]["iyy"] = links_info["inertia"][toe_name][
+                1]
+            toe["inertial"]["inertia"]["izz"] = links_info["inertia"][toe_name][
+                2]
+            toe["inertial"]["inertia"]["ixy"] = links_info["inertia"][toe_name][
+                3]
+            toe["inertial"]["inertia"]["ixz"] = links_info["inertia"][toe_name][
+                4]
+            toe["inertial"]["inertia"]["iyz"] = links_info["inertia"][toe_name][
+                5]
+            toe["visual"] = {}
+            toe["visual"]["origin"] = toe["inertial"]["origin"]
+            toe["visual"]["geometry"] = {}
+            toe["visual"]["geometry"]["type"] = "sphere"
+            toe["visual"]["geometry"]["radius"] = 0.02
+
+            toe["collision"] = {}
+            toe["collision"]["origin"] = toe["inertial"]["origin"]
+            toe["collision"]["geometry"] = {}
+            toe["collision"]["geometry"]["type"] = "sphere"
+            toe["collision"]["geometry"]["radius"] = 0.02
+            feet.append(toe)
     return feet
 
 
-def get_links(remove_head_tail: bool = False):
+def get_links(remove_head_tail: bool = False, enable_toe: bool = False):
     links = []
-    links += get_foot_links()
+    links += get_foot_links(enable_toe)
     tail_name = "tail"
     tail = {}
     tail["name"] = tail_name
@@ -456,6 +535,9 @@ def create_urdf(links, joints, robot_name="my_robot"):
             if link["visual"]["geometry"]["type"] == "box":
                 size = " ".join(map(str, link["visual"]["geometry"]["size"]))
                 ET.SubElement(geometry, "box", size=size)
+            elif link["visual"]["geometry"]["type"] == "sphere":
+                radius = str(link["visual"]["geometry"]["radius"])
+                ET.SubElement(geometry, "sphere", radius=radius)
             elif link["visual"]["geometry"]["type"] == "mesh":
                 filename = link["visual"]["geometry"]["filename"]
                 scale = "0.001 0.001 0.001"
@@ -472,6 +554,9 @@ def create_urdf(links, joints, robot_name="my_robot"):
             if link["collision"]["geometry"]["type"] == "box":
                 size = " ".join(map(str, link["collision"]["geometry"]["size"]))
                 ET.SubElement(geometry, "box", size=size)
+            elif link["collision"]["geometry"]["type"] == "sphere":
+                radius = str(link["collision"]["geometry"]["radius"])
+                ET.SubElement(geometry, "sphere", radius=radius)
             elif link["collision"]["geometry"]["type"] == "mesh":
                 filename = link["collision"]["geometry"]["filename"]
                 scale = "0.001 0.001 0.001"
@@ -489,7 +574,10 @@ def create_urdf(links, joints, robot_name="my_robot"):
                       "origin",
                       xyz="{} {} {}".format(*joint["origin"]),
                       rpy="0 0 0")
-        ET.SubElement(joint_elem, "axis", xyz="{} {} {}".format(*joint["axis"]))
+        if "axis" in joint:
+            ET.SubElement(joint_elem,
+                          "axis",
+                          xyz="{} {} {}".format(*joint["axis"]))
         if "limit" in joint:
             ET.SubElement(joint_elem,
                           "limit",
@@ -509,11 +597,22 @@ def write_urdf(links, joints, filename, robot_name="my_robot"):
         f.write(parsed.toprettyxml(indent="  "))
 
 
-def urdf_gen(remove_head_tail: bool = False):
+def urdf_gen(args):
     robot_name = "mudkip"
-    write_urdf(get_links(remove_head_tail), get_joints(remove_head_tail),
+    write_urdf(get_links(args.remove_head_tail, args.enable_toe),
+               get_joints(args.remove_head_tail, args.enable_toe),
                f"{robot_name}.urdf", robot_name)
 
 
 if __name__ == "__main__":
-    urdf_gen(True)
+    parser = argparse.ArgumentParser(description='Mudkip URDF generator.')
+    parser.add_argument('--remove_head_tail',
+                        type=bool,
+                        default=False,
+                        help='Remove head and tail links and joints')
+    parser.add_argument('--enable_toe',
+                        type=bool,
+                        default=False,
+                        help='Add Toe links and joints')
+    args = parser.parse_args()
+    urdf_gen(args)
