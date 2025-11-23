@@ -22,8 +22,8 @@ import pybullet
 import pybullet_data as pd
 from engine.motion.motion_imitation.utilities import motion_util
 
-# import retarget_config_a1 as config
-import retarget_config_laikago as config
+import retarget_config_mudkip as config
+# import retarget_config_laikago as config
 # import retarget_config_vision60 as config
 import os
 
