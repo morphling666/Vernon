@@ -286,23 +286,24 @@ Expression sqrt(const Expression &e) { return SymEngine::sqrt(e.get_basic()); }
 
 } // namespace vernon::symbolic
 
-namespace std {
-vernon::symbolic::Expression pow(const vernon::symbolic::Expression &base, const vernon::symbolic::Expression &power) {
-    return vernon::symbolic::pow(base, power);
-}
+// namespace std {
+// vernon::symbolic::Expression pow(const vernon::symbolic::Expression &base, const vernon::symbolic::Expression &power)
+// {
+//     return vernon::symbolic::pow(base, power);
+// }
 
-vernon::symbolic::Expression log(const vernon::symbolic::Expression &anti) { return vernon::symbolic::log(anti); }
+// vernon::symbolic::Expression log(const vernon::symbolic::Expression &anti) { return vernon::symbolic::log(anti); }
 
-vernon::symbolic::Expression sin(const vernon::symbolic::Expression &e) { return vernon::symbolic::sin(e); }
+// vernon::symbolic::Expression sin(const vernon::symbolic::Expression &e) { return vernon::symbolic::sin(e); }
 
-vernon::symbolic::Expression cos(const vernon::symbolic::Expression &e) { return vernon::symbolic::cos(e); }
+// vernon::symbolic::Expression cos(const vernon::symbolic::Expression &e) { return vernon::symbolic::cos(e); }
 
-vernon::symbolic::Expression sinh(const vernon::symbolic::Expression &e) { return vernon::symbolic::sinh(e); }
+// vernon::symbolic::Expression sinh(const vernon::symbolic::Expression &e) { return vernon::symbolic::sinh(e); }
 
-vernon::symbolic::Expression cosh(const vernon::symbolic::Expression &e) { return vernon::symbolic::cosh(e); }
+// vernon::symbolic::Expression cosh(const vernon::symbolic::Expression &e) { return vernon::symbolic::cosh(e); }
 
-vernon::symbolic::Expression exp(const vernon::symbolic::Expression &e) { return vernon::symbolic::exp(e); }
+// vernon::symbolic::Expression exp(const vernon::symbolic::Expression &e) { return vernon::symbolic::exp(e); }
 
-vernon::symbolic::Expression sqrt(const vernon::symbolic::Expression &e) { return vernon::symbolic::sqrt(e); }
+// vernon::symbolic::Expression sqrt(const vernon::symbolic::Expression &e) { return vernon::symbolic::sqrt(e); }
 
-} // namespace std
+// } // namespace std
