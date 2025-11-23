@@ -1,14 +1,18 @@
 #ifndef VERNON_UTILS_COMMON_H
 #define VERNON_UTILS_COMMON_H
 
+#include <Eigen/Eigen>
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <functional>
 #include <iostream>
 #include <optional>
 #include <sstream>
 #include <unordered_set>
+#include <utility>
 #include <variant>
+#include <vector>
 
 using namespace std::chrono_literals;
 
@@ -119,5 +123,29 @@ std::vector<ConstView<IteratableT>> split(const IteratableT &split_target, const
 }
 
 } // namespace vernon
+
+namespace std {
+template <typename T1, typename T2> struct hash<std::pair<T1, T2>> {
+    std::size_t operator()(const std::pair<T1, T2> &val) const noexcept {
+        size_t seed = 0;
+        vernon::hashCombine<T1>(seed, val.first);
+        vernon::hashCombine<T2>(seed, val.second);
+        return seed;
+    }
+};
+
+template <typename T, int Rows, int Cols> struct hash<Eigen::Matrix<T, Rows, Cols>> {
+    std::size_t operator()(const Eigen::Matrix<T, Rows, Cols> &val) const noexcept {
+        size_t seed = 0;
+        for (int i = 0; i < val.rows(); ++i) {
+            for (int j = 0; j < val.cols(); ++j) {
+                vernon::hashCombine<T>(seed, val(i, j));
+            }
+        }
+        return seed;
+    }
+};
+
+} // namespace std
 
 #endif
