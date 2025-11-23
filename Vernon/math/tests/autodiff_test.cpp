@@ -6,7 +6,6 @@
 #include <gtest/gtest.h>
 #include <iostream>
 
-using namespace std;
 using namespace vernon;
 using SymType = symbolic::Symbol::Type;
 
@@ -27,20 +26,23 @@ TEST(SymbolicTest, Simplify) {
 }
 
 TEST(SymbolicTest, Differentiate) {
+    using std::pow;
+    using std::sin;
+
     symbolic::Symbol a("a", SymType::Continuous);
     symbolic::Symbol b("b", SymType::Continuous);
     // symbolic::Enviroment env;
     // env.assign(a, 2.5);
     // env.assign(b, 1.2);
     // symbolic::Expression expr = a * 2.0 + a * 3.2 * a + 3.1 + a * 9.8;
-    symbolic::Expression expr = std::sin(a * 2.0 + 3.2 + a + 3.1);
+    symbolic::Expression expr = sin(a * 2.0 + 3.2 + a + 3.1);
     // symbolic::Expression expr = std::exp(symbolic::Symbol("e"));
     symbolic::Expression power = a;
     symbolic::Expression simplify = expr.simplify();
     std::cout << "expr simpilfy=" << simplify << std::endl;
     // std::cout << "expr val=" << simplify.eval(env) << std::endl;
 
-    symbolic::Expression final = std::pow(simplify, power);
+    symbolic::Expression final = pow(simplify, power);
     std::cout << "expr str=" << final << std::endl;
     // std::cout << "expr val=" << final.eval(env) << std::endl;
 
@@ -55,10 +57,12 @@ TEST(SymbolicTest, Differentiate) {
 }
 
 TEST(SymbolicTest, Integrate) {
+    using std::pow;
+
     symbolic::Symbol a("a", SymType::Continuous);
     // symbolic::Enviroment env;
     // env.assign(a, 2.5);
-    symbolic::Expression poly = std::pow(a, 3);
+    symbolic::Expression poly = pow(a, 3);
     std::cout << "poly str=" << poly << std::endl;
     // std::cout << "poly val=" << poly.eval(env) << std::endl;
     symbolic::Expression integ = poly.integrate(a);
