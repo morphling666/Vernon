@@ -10,6 +10,7 @@ namespace geometry {
 template <typename T, int DIM> class BoxCollider;
 template <typename T, int DIM> class SphereCollider;
 template <typename T, int DIM> class CapsuleCollider;
+template <typename T, int DIM> class ConvexHullCollider;
 
 template <typename T, int DIM> struct Contact {
     Eigen::Vector<T, DIM> contact_point;

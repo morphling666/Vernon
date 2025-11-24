@@ -41,6 +41,7 @@ public:
     size_t vertexNum() const { return topo_.vertexNum(); }
     size_t edgeNum() const { return topo_.edgeNum(); }
     size_t faceNum() const { return topo_.faceNum(); }
+    const BMesh &topo() const { return topo_; }
 
     /// \brief add vertex
     VertexId addVertex(const Eigen::Vector3f &position);

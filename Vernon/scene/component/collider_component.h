@@ -83,14 +83,15 @@ private:
 template <typename T, int DIM> class BoxColliderComponent;
 template <typename T, int DIM> class SphereColliderComponent;
 template <typename T, int DIM> class CapsuleColliderComponent;
+template <typename T, int DIM> class ConvexHullColliderComponent;
 
 template <typename T, int DIM, bool IsConst> class ColliderRefBase {
-    using ColliderPointer =
-        std::conditional_t<IsConst,
-                           std::variant<BoxColliderComponent<T, DIM> *, SphereColliderComponent<T, DIM> *,
-                                        CapsuleColliderComponent<T, DIM> *>,
-                           std::variant<const BoxColliderComponent<T, DIM> *, const SphereColliderComponent<T, DIM> *,
-                                        const CapsuleColliderComponent<T, DIM> *>>;
+    using ColliderPointer = std::conditional_t<
+        IsConst,
+        std::variant<BoxColliderComponent<T, DIM> *, SphereColliderComponent<T, DIM> *,
+                     CapsuleColliderComponent<T, DIM> *, ConvexHullColliderComponent<T, DIM> *>,
+        std::variant<const BoxColliderComponent<T, DIM> *, const SphereColliderComponent<T, DIM> *,
+                     const CapsuleColliderComponent<T, DIM> *, const ConvexHullColliderComponent<T, DIM> *>>;
 
 public:
     ColliderRefBase() = default;

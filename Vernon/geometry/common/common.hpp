@@ -1,11 +1,11 @@
 #pragma once
 #ifndef VERNON_GEOMETRY_COMMON_COMMON_HPP
 #define VERNON_GEOMETRY_COMMON_COMMON_HPP
-#include "utils/format.hpp"
+#include "utils/common.hpp"
+#include "utils/option.hpp"
 #include "utils/utils.h"
 
-namespace vernon {
-namespace geometry {
+namespace vernon::geometry {
 
 /// \brief simplex, simplex-0 is point, simplex-1 is linesegemnt, simplex-2 is triangle,...
 template <typename T, int DEGREE, int DIM> class Simplex {
@@ -274,6 +274,25 @@ public:
     }
 };
 
+template <int DIM> struct SupportVertex {
+    bool operator==(const SupportVertex &v) const noexcept {
+        if (vertex_id && v.vertex_id) {
+            // mesh vertex id
+            return vertex_id.unwrap() == v.vertex_id.unwrap();
+        } else if (!vertex_id && !v.vertex_id) {
+            // analytic shape
+            return pos.isApprox(v.pos);
+        }
+        return false;
+    }
+    // h(v) = min {x.dot(v), x \in convex }
+    double result{0};
+    // The solution of h(v)
+    Eigen::Vector<double, DIM> pos{Eigen::Vector<double, DIM>::Zero()};
+    // If not analytic shape(box/sphere/capsule and etc), it has vertex id
+    Option<int> vertex_id;
+};
+
 /// \brief get tagent and bitagent from normal
 /// \param normal: normal should be normalized
 /// \return tagent and bitagent
@@ -332,7 +351,22 @@ std::array<Eigen::Vector<T, DIM>, DIM - 1> getOrthogonalVectors(const Eigen::Vec
     return orthogonal_vectors;
 }
 
-} // namespace geometry
-} // namespace vernon
+} // namespace vernon::geometry
+
+namespace std {
+
+template <int DIM> struct hash<vernon::geometry::SupportVertex<DIM>> {
+    std::size_t operator()(const vernon::geometry::SupportVertex<DIM> &v) const noexcept {
+        size_t seed = 0;
+        if (v.vertex_id) {
+            vernon::hashCombine(seed, v.vertex_id.unwrap());
+        } else {
+            vernon::hashCombine(seed, v.pos);
+        }
+        return seed;
+    }
+};
+
+} // namespace std
 
 #endif
