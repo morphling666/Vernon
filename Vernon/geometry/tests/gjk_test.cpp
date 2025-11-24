@@ -1,6 +1,4 @@
-#include "geometry/algorithm/GJK.h"
-#include "geometry/algorithm/convex_collision.h"
-#include "geometry/common/convex_hull.h"
+#include "geometry/algorithm/convex_collision.hpp"
 #include <gtest/gtest.h>
 #include <iostream>
 #include <vector>
@@ -34,7 +32,7 @@ TEST(GJKTest, ConvexHullCollsion2d) {
         [&convex_a](const Eigen::Vector2d &v) { return supportFunction(convex_a, v); },
         [&convex_b](const Eigen::Vector2d &v) { return supportFunction(convex_b, v); });
 
-    auto result = convex_collision.gjk();
+    auto result = convex_collision.distance();
     std::cout << "2d collide=" << result.collide << std::endl;
 }
 
@@ -55,32 +53,6 @@ TEST(GJKTest, ConvexHullCollsion3d) {
         [&convex_a](const Eigen::Vector3d &v) { return supportFunction(convex_a, v); },
         [&convex_b](const Eigen::Vector3d &v) { return supportFunction(convex_b, v); });
 
-    auto result = convex_collision.gjk();
+    auto result = convex_collision.distance();
     std::cout << "3d collide=" << result.collide << std::endl;
-    // std::cout << "dist=" << result.distance << std::endl;
-    // std::cout << "witness a=" << result.info_a.witness_pos << std::endl;
-    // std::cout << "witness b=" << result.info_b.witness_pos << std::endl;
-    // Degenerated 3D case (2D)
-    // a.points.emplace_back(Eigen::Vector3f(0, 1, 0));
-    // a.points.emplace_back(Eigen::Vector3f(1, 0, 0));
-    // a.points.emplace_back(Eigen::Vector3f(0, 0, 0));
-
-    // b.points.emplace_back(Eigen::Vector3f(2.5, 1, 0));
-    // b.points.emplace_back(Eigen::Vector3f(1.5, 0, 0));
-    // b.points.emplace_back(Eigen::Vector3f(2.5, 0, 0));
-    // vernon::geometry::GJK gjk(a, b);
-    // vernon::geometry::CollsionResult res = gjk.convexDistance();
-    // std::cout << "collide=" << res.collide << std::endl;
-    // std::cout << "dist=" << res.distance << std::endl;
-    // std::cout << "witness a=" << res.witness_a << std::endl;
-    // std::cout << "witness b=" << res.witness_b << std::endl;
-    // std::vector<int> A{1, 2, 3, 4};
-    // std::vector<std::vector<int>> all_sets = gjk.subsets(A);
-    // for (auto &set : all_sets) {
-    //     std::cout << "set: {";
-    //     for (auto &e : set) {
-    //         std::cout << " " << e;
-    //     }
-    //     std::cout << " }" << std::endl;
-    // }
 }

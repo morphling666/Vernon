@@ -116,6 +116,7 @@ public:
         return result;
     }
     CollisionResult<T, DIM> collisionDetection(const CapsuleCollider<T, DIM> &collider) const;
+    CollisionResult<T, DIM> collisionDetection(const ConvexHullCollider<T, DIM> &collider) const;
     void buildBounds() {
         // add aabb boud
         AxisAlignedBound<T, DIM> aabb;

@@ -1,7 +1,7 @@
 #ifndef OBJECT_HEADER
 #define OBJECT_HEADER
 
-#include "component/capsule_collider.hpp"
+#include "component/collider_group.hpp"
 #include "component/mesh_component.h"
 #include "physics_engine/physics_material.h"
 
