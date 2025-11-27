@@ -37,10 +37,14 @@ class VernonConan(ConanFile):
             self.options["opencv"].with_ffmpeg = False
             self.options["opencv"].with_vtk = False
 
+            if self.settings.arch not in ["x86", "x86_64"]:
+                # Disable SIMD on jetson nano-like device
+                self.options["openjdh"].with_simd = False
+
             self.conf_info.define("tools.build:jobs", "2")
 
     def requirements(self):
-        print(f"os setting={self.settings.os}")
+        print(f"os setting={self.settings.os}, arch={self.settings.arch}")
         self.requires("opencv/4.12.0")
         if self.settings.os == "Macos":
             self.requires("libjpeg/9f")
