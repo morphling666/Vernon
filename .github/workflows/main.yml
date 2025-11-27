@@ -53,10 +53,10 @@ jobs:
           cd build
           make veditor  # Build the specific target
       
-      # - name: Run tests
-      #   run: |
-      #     cd build
-      #     make tests  # Execute your test target
+      - name: Run tests
+        run: |
+          cd build
+          make tests  # Execute your test target
 
   build-macos:
     runs-on: macos-latest  # macOS build
@@ -147,7 +147,7 @@ jobs:
           cmake --build . --config Release --target veditor -- /m  # Build Editor
       
       # tests on windows have problem, disable in current stage
-      # - name: Run tests
-      #   run: |
-      #     cd build
-      #     ctest  # Execute your test target
+      - name: Run tests
+        run: |
+          cd build
+          cmake --build . --config Release --target tests
