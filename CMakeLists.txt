@@ -96,6 +96,7 @@ endif()
 
 # internal include
 include_directories(Vernon)
+include_directories(Vernon/external/v-hacd/include)
 include_directories(Vernon/external/imgui)
 include_directories(Vernon/external/imgui/backends)
 
