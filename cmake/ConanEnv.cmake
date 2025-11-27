@@ -36,14 +36,25 @@ if(NOT DEFINED BUILD_TARGET)
     # Read file content
     file(READ "${CONAN_PROFILE_PATH}" PROFILE_TEXT)
 
-    # Replace or append cppstd setting
-    if(PROFILE_TEXT MATCHES "compiler.cppstd")
-        # Replace old setting
-        string(REGEX REPLACE "compiler.cppstd=[0-9]+" "compiler.cppstd=20"
-            PROFILE_TEXT "${PROFILE_TEXT}")
+    # Determine desired cppstd depending on OS
+    if(WIN32)
+        set(CPPSTD_VALUE "20")
     else()
-        # Append if missing
-        set(PROFILE_TEXT "${PROFILE_TEXT}\ncompiler.cppstd=20\n")
+        # Use GNU variant on Linux/macOS
+        set(CPPSTD_VALUE "gnu17")
+    endif()
+
+    # Replace or append cppstd setting in profile
+    if(PROFILE_TEXT MATCHES "compiler.cppstd")
+        # Correct regex to replace only the cppstd line
+        string(REGEX REPLACE
+            "compiler.cppstd=*[0-9]+"
+            "compiler.cppstd=${CPPSTD_VALUE}"
+            PROFILE_TEXT
+            "${PROFILE_TEXT}"
+        )
+    else()
+        set(PROFILE_TEXT "${PROFILE_TEXT}\ncompiler.cppstd=${CPPSTD_VALUE}\n")
     endif()
 
     # Write back
