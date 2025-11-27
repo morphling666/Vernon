@@ -39,7 +39,7 @@ class VernonConan(ConanFile):
 
             if self.settings.arch not in ["x86", "x86_64"]:
                 # Disable SIMD on jetson nano-like device
-                self.options["openjph"].with_simd = False
+                self.options["openjph"].disable_simd = True
 
             self.conf_info.define("tools.build:jobs", "2")
 
