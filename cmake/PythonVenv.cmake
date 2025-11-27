@@ -45,17 +45,24 @@ else()
     set(PYTHON_BIN "${VENV_DIR}/bin/python")
 endif()
 
-if(ENABLE_ISAACLAB)
-    # Create or update venv based on pyproject.toml Python version
-    execute_process(
-        COMMAND ${UV_EXECUTABLE} sync --extra isaaclab
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    )
-else()
+if(EMBEDED_DEVICE)
     execute_process(
         COMMAND ${UV_EXECUTABLE} sync
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     )
+else()
+    if(ENABLE_ISAACLAB)
+        # Create or update venv based on pyproject.toml Python version
+        execute_process(
+            COMMAND ${UV_EXECUTABLE} sync --extra desktop,isaaclab
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        )
+    else()
+        execute_process(
+            COMMAND ${UV_EXECUTABLE} sync --extra desktop
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        )
+    endif()
 endif()
 
 # (optional) also install project in editable mode
