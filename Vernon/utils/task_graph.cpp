@@ -7,8 +7,8 @@ TaskGraph::TaskGraph(size_t thread_num) {
         thread_num = 1;
     }
     // create workers
-    workers_.reserve(thread_num);
-    for (size_t i = 0; i < thread_num; ++i) {
+    workers_.reserve(thread_num + 1);
+    for (size_t i = 0; i < thread_num + 1; ++i) {
         workers_.emplace_back(std::make_unique<Worker>());
         workers_[i]->index = i;
         workers_[i]->owner = this;
@@ -61,6 +61,7 @@ void TaskGraph::completeAll() {
     while (outstanding_num_.load(std::memory_order_acquire) > 0) {
         runWorker(0);
     }
+    tasks_.clear();
 }
 bool TaskGraph::isComplete(TaskHandle handle) const {
     const Task &task = *tasks_.at(handle);
@@ -83,18 +84,15 @@ void TaskGraph::shutdown() {
             th.join();
         }
     }
-    threads_.clear();
 }
 
 // scheduling utilities
 size_t TaskGraph::randomWorkerIndex() {
     size_t n = workers_.size();
-    if (n == 1) {
-        return 0;
-    }
     std::uniform_int_distribution<size_t> dist(1, n - 1);
     return dist(rng_);
 }
+
 void TaskGraph::schedule(const Task &task) {
     size_t id = 0;
     if (task.exec_kind == ExecThreadKind::WorkerThread) {

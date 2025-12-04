@@ -91,6 +91,7 @@ public:
         }
         return TaskRef<RetType>(handle, std::move(future));
     }
+    size_t workerNum() const { return workers_.size(); }
     // blocking and wait task end
     void complete(TaskHandle handle);
 

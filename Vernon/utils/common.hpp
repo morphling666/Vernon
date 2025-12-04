@@ -122,6 +122,14 @@ std::vector<ConstView<IteratableT>> split(const IteratableT &split_target, const
     return split_list;
 }
 
+template <typename T> class Singleton {
+public:
+    static T &instance() {
+        static T obj;
+        return obj;
+    }
+};
+
 } // namespace vernon
 
 namespace std {
