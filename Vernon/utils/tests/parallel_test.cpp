@@ -1,60 +1,45 @@
 #include "utils/parallel.h"
-#include "utils/task_graph.h"
-#include <cmath>
-#include <cstdint>
-#include <cstdio>
-#include <future>
 #include <gtest/gtest.h>
 #include <iostream>
+#include <unordered_map>
+#include <unordered_set>
 
-using namespace std;
-using namespace vernon;
-int g = 0;
-std::mutex m;
+using namespace vernon::utils;
 
-int test_func(int i) {
-    std::lock_guard<std::mutex> test_lock(m);
-    std::cout << "input=" << i << std::endl;
-    return i + (++g);
-}
+TEST(ParallelTest, ParallelFor) {
+    int num = 111111;
+    std::unordered_set<int> data_set;
+    std::unordered_map<int, int> data_map;
+    std::vector<int> vector_array(num);
+    for (int i = 0; i < num; ++i) {
+        data_set.insert(i);
+        data_map[i] = i + 2;
+    }
+    parallelFor(data_set.begin(), data_set.end(),
+                [&vector_array, &data_map](const int &val) { vector_array[val] = val; });
 
-template <typename F, typename... Args>
-auto parallelForEach(F &&f, Args &&...args) -> std::future<decltype(f(args...))> {
-    return std::async(f, args...);
-}
-
-TEST(ParallelTest, ParallelBasic) {
-    int concurrency = std::thread::hardware_concurrency();
-    std::cout << "core num=" << concurrency << std::endl;
-    std::future<int> f1 = parallelForEach(test_func, 20);
-    std::future<int> f2 = parallelForEach(test_func, 10);
-    int res1 = f1.get();
-    int res2 = f2.get();
-    std::cout << "f1 result=" << res1 << std::endl;
-    std::cout << "f2 result=" << res2 << std::endl;
-    EXPECT_EQ(g, 2);
-    const int elem_size = 100000;
-    std::vector<int> nums(elem_size, 0);
-    vernon::Parallel::parallelFor(0, elem_size, [&nums](int i) { nums[i] = i; });
-    // #pragma omp parallel for
-    //     for (int i = 0; i < elem_size; ++i) {
-    //         nums[i] = i;
-    //         std::cout << "thread id=" << omp_get_thread_num() << ",total thread=" << omp_get_num_threads() <<
-    //         std::endl;
-    //     }
-    for (size_t i = 0; i < nums.size(); ++i) {
-        EXPECT_EQ(nums[i], i);
+    for (int i = 0; i < vector_array.size(); ++i) {
+        EXPECT_EQ(vector_array[i], i);
+    }
+    parallelFor(data_map.begin(), data_map.end(),
+                [&vector_array](const auto &val) { vector_array[val.first] = val.second; });
+    for (int i = 0; i < vector_array.size(); ++i) {
+        EXPECT_EQ(vector_array[i], i + 2);
+    }
+    parallelFor(vector_array.begin(), vector_array.end(), [](int &val) { val = val + 1; });
+    for (int i = 0; i < vector_array.size(); ++i) {
+        EXPECT_EQ(vector_array[i], i + 3);
     }
 }
 
 TEST(ParallelTest, TaskGraphWithoutDep) {
-    utils::TaskGraph pool;
+    TaskGraph pool;
 
     std::atomic<int> counter = 0;
     int tasks = 2000;
 
     for (int i = 0; i < tasks; ++i) {
-        auto tref = pool.createTask(utils::ExecThreadKind::WorkerThread, {}, [i, &counter]() {
+        auto tref = pool.createTask(ExecThreadKind::WorkerThread, {}, [i, &counter]() {
             // simulate short workload
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
             counter.fetch_add(1, std::memory_order_relaxed);
@@ -68,20 +53,20 @@ TEST(ParallelTest, TaskGraphWithoutDep) {
 }
 
 TEST(ParallelTest, TaskGraphWithDep) {
-    utils::TaskGraph exec(4);
-    auto tA = exec.createTask(utils::ExecThreadKind::WorkerThread, []() {
+    TaskGraph exec(4);
+    auto tA = exec.createTask(ExecThreadKind::WorkerThread, []() {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         std::cout << "A done on worker\n";
     });
 
-    auto tC = exec.createTask(utils::ExecThreadKind::WorkerThread,
+    auto tC = exec.createTask(ExecThreadKind::WorkerThread,
                               []() {
                                   std::this_thread::sleep_for(std::chrono::milliseconds(60));
                                   std::cout << "C done on worker\n";
                               },
                               {tA});
 
-    auto tB = exec.createTask(utils::ExecThreadKind::MainThread,
+    auto tB = exec.createTask(ExecThreadKind::MainThread,
                               []() { std::cout << "B running on main thread (after A and C)\n"; }, {tA, tC});
     // Alternatively block for all to finish:
     exec.complete(tB);

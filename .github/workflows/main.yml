@@ -14,6 +14,7 @@ jobs:
   # linux build could fail because it may run out of device memory of ci runner 
   build-linux:
     runs-on: ubuntu-latest  # Linux build
+    continue-on-error: true # Linux runner often run out of disk
 
     steps:
       - name: Check out code
