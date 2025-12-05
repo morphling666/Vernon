@@ -1,5 +1,4 @@
 #include "scene/scene.h"
-#include "backends/OpenGL/opengl_window.h"
 #include "logger/logger.h"
 #include "render/pass/render_group.h"
 

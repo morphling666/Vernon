@@ -39,25 +39,33 @@ public:
 
     ShapeRelation checkRelation(const AxisAlignedBound<T, DIM> &box) {
         const Eigen::Vector<T, DIM> &center = box.center();
+        // Calculate half-extents (distance from center to max vertex)
         Eigen::Vector<T, DIM> extents = box.maxVertex() - box.center();
+        // Calculate projection radius: sum of extents projected onto plane normal
+        // This gives the maximum distance from center to any box vertex along the normal
         T r = 0;
         for (int i = 0; i < DIM; ++i) {
             r += extents(i) * std::abs(HyperPlane<T, DIM>::normal(i));
         }
 
         T dist = HyperPlane<T, DIM>::signedDistance(center);
-        if (std::abs(dist) <= r)
+        // If |dist| <= r, the box intersects the plane
+        if (std::abs(dist) <= r) {
             return ShapeRelation::Intersect;
-        else if (dist > r)
+        } else if (dist > r) {
+            // If dist > r, box is entirely on positive side (Disjoint from plane's perspective)
             return ShapeRelation::Disjoint;
+        }
+        // If dist < -r, box is entirely on negative side (Contain - plane contains box on negative side)
         return ShapeRelation::Contain;
     }
     ShapeRelation checkRelation(const Eigen::Vector<T, DIM> &position) {
         T dist = HyperPlane<T, DIM>::signedDistance(position);
-        if (dist < 0)
+        if (dist < 0) {
             return ShapeRelation::Contain;
-        else if (dist > 0)
+        } else if (dist > 0) {
             return ShapeRelation::Disjoint;
+        }
         return ShapeRelation::Intersect;
     }
 };

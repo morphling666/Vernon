@@ -1,11 +1,11 @@
 #pragma once
 #ifndef VERNON_GEOMETRY_COMMON_COMMON_HPP
 #define VERNON_GEOMETRY_COMMON_COMMON_HPP
-
+#include "utils/common.hpp"
+#include "utils/option.hpp"
 #include "utils/utils.h"
 
-namespace vernon {
-namespace geometry {
+namespace vernon::geometry {
 
 /// \brief simplex, simplex-0 is point, simplex-1 is linesegemnt, simplex-2 is triangle,...
 template <typename T, int DEGREE, int DIM> class Simplex {
@@ -17,6 +17,18 @@ public:
     }
     auto vertex(int i) { return data_.col(i); }
     const auto vertex(int i) const { return data_.col(i); }
+
+    static bool isDegenerate(const Eigen::Matrix<T, DIM, DEGREE + 1> &vertices) {
+        static_assert(DEGREE >= 1, "Simplex degree must be at least 1");
+        Eigen::Matrix<T, DIM, DEGREE> edges;
+        for (int i = 0; i < DEGREE; ++i) {
+            edges.col(i) = vertices.col(i + 1) - vertices.col(0);
+        }
+        Eigen::Matrix<T, DEGREE, DEGREE> gram = edges.transpose() * edges;
+        Eigen::FullPivLU<Eigen::Matrix<T, DEGREE, DEGREE>> lu(gram);
+
+        return lu.rank() < DEGREE;
+    }
 
 protected:
     int degree_{DEGREE};
@@ -208,8 +220,7 @@ public:
         static_assert(DIM >= 2, "Triangle vertex dimension should not less than 2");
         Eigen::Vector<T, DIM> ab = b - a;
         Eigen::Vector<T, DIM> ac = c - a;
-        // make sure non-degenerate
-        assert(std::abs(ab.dot(ac)) > 1e-6);
+
         if constexpr (DIM == 3) {
             normal_ = ab.cross(ac).normalized();
         } else if constexpr (DIM > 3) {
@@ -261,6 +272,25 @@ public:
         Simplex<T, 3, DIM>::data_.col(2) = std::move(c);
         Simplex<T, 3, DIM>::data_.col(3) = std::move(d);
     }
+};
+
+template <int DIM> struct SupportVertex {
+    bool operator==(const SupportVertex &v) const noexcept {
+        if (vertex_id && v.vertex_id) {
+            // mesh vertex id
+            return vertex_id.unwrap() == v.vertex_id.unwrap();
+        } else if (!vertex_id && !v.vertex_id) {
+            // analytic shape
+            return pos.isApprox(v.pos);
+        }
+        return false;
+    }
+    // h(v) = min {x.dot(v), x \in convex }
+    double result{0};
+    // The solution of h(v)
+    Eigen::Vector<double, DIM> pos{Eigen::Vector<double, DIM>::Zero()};
+    // If not analytic shape(box/sphere/capsule and etc), it has vertex id
+    Option<int> vertex_id;
 };
 
 /// \brief get tagent and bitagent from normal
@@ -321,7 +351,22 @@ std::array<Eigen::Vector<T, DIM>, DIM - 1> getOrthogonalVectors(const Eigen::Vec
     return orthogonal_vectors;
 }
 
-} // namespace geometry
-} // namespace vernon
+} // namespace vernon::geometry
+
+namespace std {
+
+template <int DIM> struct hash<vernon::geometry::SupportVertex<DIM>> {
+    std::size_t operator()(const vernon::geometry::SupportVertex<DIM> &v) const noexcept {
+        size_t seed = 0;
+        if (v.vertex_id) {
+            vernon::hashCombine(seed, v.vertex_id.unwrap());
+        } else {
+            vernon::hashCombine(seed, v.pos);
+        }
+        return seed;
+    }
+};
+
+} // namespace std
 
 #endif

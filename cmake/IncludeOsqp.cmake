@@ -21,6 +21,9 @@ macro(include_osqp)
         GIT_REPOSITORY ${QSQP_REPOSITORY}
         GIT_TAG        ${QSQP_REVISION}  # Specify a version or tag
     )
+    set(OSQP_ENABLE_INTERRUPT OFF CACHE INTERNAL "Disable OSQP interrupt support for iOS")
+    # set(OSQP_BUILD_SHARED_LIB OFF CACHE BOOL "Build shared library" FORCE)
+    # set(OSQP_BUILD_STATIC_LIB ON CACHE BOOL "Skip static library for iOS" FORCE)
     FetchContent_MakeAvailable(osqp)
     # FetchContent_GetProperties(osqp)
     # if(NOT osqp_POPULATED)

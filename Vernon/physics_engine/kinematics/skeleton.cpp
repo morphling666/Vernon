@@ -1,6 +1,8 @@
 #include "skeleton.h"
 #include "geometry/algorithm/quick_hull.h"
 #include "logger/logger.h"
+#include "scene/component/mesh_component.h"
+#include <memory>
 
 namespace vernon {
 namespace physics {
@@ -16,12 +18,12 @@ void Skeleton::addLink(const std::shared_ptr<Link> &link) {
         // Optional: generate a convex collider
         int index = 0;
         link->geometries().visit([&](auto &&geo) {
-            if (auto mesh = dynamic_cast<geometry::PolygonMesh *>(geo)) {
-                // geometry::QuickHull quick_hull(mesh);
-                // std::shared_ptr<geometry::PolygonMesh> poly(quick_hull.generate());
-                // poly->name() = utils::format("{}_collider_{}", link->name(), index);
-                // poly->frame() = geo->frame();
-                // link->addCollider(poly);
+            if (auto *comp = dynamic_cast<DeformableMeshComponent *>(geo)) {
+                // geometry::QuickHull quick_hull(*comp->getMesh());
+                // auto convex = std::make_shared<geometry::DeformableMesh>();
+                // quick_hull >> *convex;
+                // convex->name() = utils::format("{}_collider_{}", link->name(), index);
+                // link->addColliderComponent<ConvexHull>(convex_hull);
                 ++index;
             }
         });

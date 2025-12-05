@@ -1,127 +1,59 @@
 #pragma once
-#ifndef EXPRESSION_H
-#define EXPRESSION_H
+#ifndef VERNON_MATH_EXPRESSION_H
+#define VERNON_MATH_EXPRESSION_H
 
-#include "env.h"
 #include "utils/option.hpp"
-#include <atomic>
-#include <ostream>
-namespace vernon {
-namespace symbolic {
+#include <array>
+#include <symengine/basic.h>
+#include <symengine/eval.h>
+#include <symengine/expression.h>
+#include <symengine/functions.h>
+#include <symengine/matrix.h>
+#include <symengine/monomials.h>
+#include <symengine/solve.h>
+#include <symengine/symbol.h>
 
-using PyEnv = PythonEnv;
+namespace vernon::symbolic {
 
 class Symbol;
 
-class Expression {
+class Expression : public SymEngine::Expression {
 public:
     friend class Symbol;
-    using Scalar = Expression;
-    Expression() = default;
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>> Expression(T val);
-    Expression(py::object e) : expression_(std::move(e)) {}
-
-    Expression(const Symbol &s);
-
-    Expression(const Expression &e) : expression_(e.expression_) {}
+    using SymEngine::Expression::Expression;
+    Expression(const SymEngine::Expression &e) : SymEngine::Expression(e) {}
+    Expression(SymEngine::Expression &&e) noexcept : SymEngine::Expression(std::move(e)) {}
+    Expression &operator=(const SymEngine::Expression &e) {
+        SymEngine::Expression::operator=(e);
+        return *this;
+    }
+    Expression &operator=(SymEngine::Expression &&e) noexcept {
+        SymEngine::Expression::operator=(std::move(e));
+        return *this;
+    }
 
     // Access symbols
     std::vector<Symbol> freeSymbols() const;
-
-    bool is_polynomial() const {
-        // Call the is_polynomial attribute from SymPy, which returns a True or false
-        return expression_.attr("is_polynomial")().cast<bool>();
-    }
-    /// \brief if poly
+    /// \brief polynomial
+    bool isPolynomial() const;
+    /// \brief return degree if mononomial else return -1
     int totalDegree() const;
+    /// \brief coefficient and expression
     std::vector<std::pair<Expression, double>> getCoefficientsDict() const;
 
-    Expression coeff(const Expression &e) const { return expression_.attr("coeff")(e.expression_); }
-    Expression substitute(const Expression &a, const Expression &b) const {
-        return expression_.attr("subs")(a.expression_, b.expression_);
-    }
+    Expression coeff(const Expression &pattern) const;
+    Expression substitute(const Expression &a, const Expression &b) const;
     /// \brief differentiate on symbol \param s with \param times order
     Expression diff(const Symbol &s, int times = 1) const;
     /// \brief integrate on symbol \param s
     Expression integrate(const Symbol &s, int times = 1) const;
-    Expression simplify() const { return PyEnv::pyModule("sympy").attr("simplify")(expression_); }
-    std::string to_string() const { return py::str(expression_); }
-    std::string toLatex() const {
-        std::string res = py::str(PyEnv::pyModule("sympy").attr("latex")(expression_));
-        return res;
-    }
-    friend std::ostream &operator<<(std::ostream &output, const Expression &e) {
-        output << e.to_string();
-        return output;
-    }
-    // expression
-    Expression operator-() const;
-    Expression operator+(const Expression &e) const;
-    Expression operator-(const Expression &e) const;
-    Expression operator*(const Expression &e) const;
-    Expression operator/(const Expression &e) const;
-    Expression operator^(const Expression &e) const;
-    Expression &operator+=(const Expression &e);
-    Expression &operator-=(const Expression &e);
-    Expression &operator*=(const Expression &e);
-    Expression &operator/=(const Expression &e);
-    // template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>>
-    // bool operator==(T val) const;
-    bool operator==(const Expression &e) const;
-    bool operator!=(const Expression &e) const;
-    bool operator>(const Expression &e) const;
-    bool operator<(const Expression &e) const;
-    bool operator>=(const Expression &e) const;
-    bool operator<=(const Expression &e) const;
-
-    // numeric value
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>> Expression &operator=(T val);
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>> Expression operator+(T val) const;
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>> Expression operator-(T val) const;
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>> Expression operator*(T val) const;
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>> Expression operator/(T val) const;
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>> Expression operator^(T val) const;
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>> Expression &operator+=(T val);
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>> Expression &operator-=(T val);
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>> Expression &operator*=(T val);
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>> Expression &operator/=(T val);
-
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>>
-    friend Expression operator+(T val, const Expression &e) {
-        return PyEnv::pyModule("sympy").attr("Float")(val) + e.expression_;
-    }
-
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>>
-    friend Expression operator-(T val, const Expression &e) {
-        return PyEnv::pyModule("sympy").attr("Float")(val) - e.expression_;
-    }
-
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>>
-    friend Expression operator*(T val, const Expression &e) {
-        return PyEnv::pyModule("sympy").attr("Float")(val) * e.expression_;
-    }
-
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>>
-    friend Expression operator/(T val, const Expression &e) {
-        return PyEnv::pyModule("sympy").attr("Float")(val) / e.expression_;
-    }
-
-    template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>, T>>
-    friend Expression operator^(T val, const Expression &e) {
-        return PyEnv::pyModule("sympy").attr("Pow")(val, e.expression_);
-    }
-    // std functions helper
-    Expression pow(const vernon::symbolic::Expression &power) const;
-    Expression exp() const;
-    Expression log() const;
-    Expression sin() const;
-    Expression cos() const;
-    Expression sinh() const;
-    Expression cosh() const;
-    Expression sqrt() const;
+    Expression simplify() const;
+    std::string toLatex() const;
 
 private:
-    py::object expression_;
+    // Recursively collect all symbols in an expression
+    void collectSymbols(const SymEngine::RCP<const SymEngine::Basic> &b,
+                        std::set<SymEngine::RCP<const SymEngine::Symbol>, SymEngine::RCPBasicKeyLess> &symbols) const;
 };
 
 class Symbol : public Expression {
@@ -141,21 +73,10 @@ public:
         ///< exponential distribution with λ=1.
     };
     using Expression::Expression;
-    Symbol(const Expression &expr) : Expression(expr) {}
-    Symbol(std::string name, Type type = Type::Continuous) : sym_name_(std::move(name)), type_(type) {
-        // make unique_name
-        unique_name_ = utils::format("{}_{}", sym_name_, enumToString(type_).unwrap());
-        expression_ = PyEnv::pyModule("sympy").attr("Symbol")(unique_name_);
-    }
+    // Symbol(const Expression &expr) : Expression(expr) {}
+    Symbol(std::string name, Type type = Type::Continuous);
 
-    Symbol(std::string name, const Symbol &depend, Type type = Type::Continuous)
-        : sym_name_(std::move(name)), type_(type) {
-        // make unqiue name
-        unique_name_ = utils::format("{}_{}", sym_name_, enumToString(type_).unwrap());
-        expression_ = PyEnv::pyModule("sympy").attr("Function")(unique_name_)(depend.expression_);
-    }
-
-    [[nodiscard]] Id getId() const { return unique_name_; }
+    [[nodiscard]] Id getId() const;
 
     static std::tuple<std::string, Type> parseFromId(const Symbol::Id &sym_id);
 
@@ -165,10 +86,6 @@ public:
     [[nodiscard]] bool equalTo(const Symbol &v) const { return getId() == v.getId(); }
 
     const std::string &name() const { return sym_name_; }
-    /// \brief add dependent symbol
-    void addDepend(const Symbol &s) {
-        expression_ = PyEnv::pyModule("sympy").attr("Function")(unique_name_)(s.expression_);
-    }
 
 private:
     static constexpr Option<std::string_view> enumToString(Type type) {
@@ -190,95 +107,24 @@ private:
         "continuous", "integer", "binary", "boolean", "random_uniform", "random_gaussian", "random_Exponential"};
     std::string sym_name_;
     Type type_{Type::Continuous};
-    // compose sym_name and type
-    std::string unique_name_;
 };
 
-template <typename T, typename> Expression::Expression(T val) {
-    expression_ = PyEnv::pyModule("sympy").attr("Float")(val);
-}
+Expression pow(const Expression &base, const Expression &power);
 
-template <typename T, typename> Expression &Expression::operator=(T val) {
-    expression_ = PyEnv::pyModule("sympy").attr("Float")(val);
-    return *this;
-}
+Expression log(const Expression &anti);
 
-template <typename T, typename> Expression Expression::operator+(T val) const {
-    return expression_ + PyEnv::pyModule("sympy").attr("Float")(val);
-}
+Expression sin(const Expression &e);
 
-template <typename T, typename> Expression Expression::operator-(T val) const {
-    return expression_ - PyEnv::pyModule("sympy").attr("Float")(val);
-}
+Expression cos(const Expression &e);
 
-template <typename T, typename> Expression Expression::operator*(T val) const {
-    return expression_ * PyEnv::pyModule("sympy").attr("Float")(val);
-}
+Expression sinh(const Expression &e);
 
-template <typename T, typename> Expression Expression::operator/(T val) const {
-    return expression_ / PyEnv::pyModule("sympy").attr("Float")(val);
-}
+Expression cosh(const Expression &e);
 
-template <typename T, typename> Expression Expression::operator^(T val) const {
-    return PyEnv::pyModule("sympy").attr("Pow")(expression_, val);
-}
+Expression exp(const Expression &e);
 
-template <typename T, typename> Expression &Expression::operator+=(T val) {
-    expression_ = expression_ + PyEnv::pyModule("sympy").attr("Float")(val);
-    return *this;
-}
+Expression sqrt(const Expression &e);
 
-template <typename T, typename> Expression &Expression::operator-=(T val) {
-    expression_ = expression_ - PyEnv::pyModule("sympy").attr("Float")(val);
-    return *this;
-}
-
-template <typename T, typename> Expression &Expression::operator*=(T val) {
-    expression_ = expression_ * PyEnv::pyModule("sympy").attr("Float")(val);
-    return *this;
-}
-
-template <typename T, typename> Expression &Expression::operator/=(T val) {
-    expression_ = expression_ / PyEnv::pyModule("sympy").attr("Float")(val);
-    return *this;
-}
-
-vernon::symbolic::Expression pow(const vernon::symbolic::Expression &base, const vernon::symbolic::Expression &power);
-
-vernon::symbolic::Expression log(const vernon::symbolic::Expression &anti);
-
-vernon::symbolic::Expression sin(const vernon::symbolic::Expression &e);
-
-vernon::symbolic::Expression cos(const vernon::symbolic::Expression &e);
-
-vernon::symbolic::Expression sinh(const vernon::symbolic::Expression &e);
-
-vernon::symbolic::Expression cosh(const vernon::symbolic::Expression &e);
-
-vernon::symbolic::Expression exp(const vernon::symbolic::Expression &e);
-
-vernon::symbolic::Expression sqrt(const vernon::symbolic::Expression &e);
-
-} // namespace symbolic
-} // namespace vernon
-
-namespace std {
-
-vernon::symbolic::Expression pow(const vernon::symbolic::Expression &e, const vernon::symbolic::Expression &power);
-vernon::symbolic::Expression log(const vernon::symbolic::Expression &anti);
-
-vernon::symbolic::Expression sin(const vernon::symbolic::Expression &e);
-
-vernon::symbolic::Expression cos(const vernon::symbolic::Expression &e);
-
-vernon::symbolic::Expression sinh(const vernon::symbolic::Expression &e);
-
-vernon::symbolic::Expression cosh(const vernon::symbolic::Expression &e);
-
-vernon::symbolic::Expression exp(const vernon::symbolic::Expression &e);
-
-vernon::symbolic::Expression sqrt(const vernon::symbolic::Expression &e);
-
-} // namespace std
+} // namespace vernon::symbolic
 
 #endif

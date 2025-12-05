@@ -220,6 +220,49 @@ vectorization(const Eigen::MatrixBase<Derived> &A) {
     return vec_A;
 }
 
+template <typename InputIt> auto subsets(InputIt first, InputIt last, bool include_empty = true) {
+    using T = typename std::iterator_traits<InputIt>::value_type;
+
+    // Copy input to a vector (we need contiguous indexing for bitmask)
+    std::vector<T> items(first, last);
+    size_t n = items.size();
+    size_t total = 1ULL << n;
+
+    std::vector<std::unordered_set<T>> result;
+    result.reserve(total);
+
+    for (size_t mask = 0; mask < total; ++mask) {
+
+        if (!include_empty && mask == 0) {
+            continue;
+        }
+
+        std::unordered_set<T> subset;
+        subset.reserve(n);
+
+        for (size_t i = 0; i < n; ++i) {
+            if (mask & (1ULL << i)) {
+                subset.insert(items[i]);
+            }
+        }
+
+        result.push_back(std::move(subset));
+    }
+
+    return result;
+}
+
+template <typename T>
+std::unordered_set<T> setSubtract(const std::unordered_set<T> &a, const std::unordered_set<T> &b) {
+    std::unordered_set<T> res = a;
+    for (auto iter = b.begin(); iter != b.end(); ++iter) {
+        if (res.find(*iter) != res.end()) {
+            res.erase(*iter);
+        }
+    }
+    return res;
+}
+
 } // namespace utils
 } // namespace vernon
 

@@ -44,7 +44,11 @@ public:
     }
     /// \brief point to center distance, less than radius is internal sphere, larger than radius is extenal sphere
     T signedDistance(const Eigen::Vector<T, DIM> &point) const { return (point - center_).norm() - radius_; }
-
+    /// \brief hx(dir) = max {x.dot(dir), x \in X}
+    SupportVertex<DIM> getSupportVertex(const Eigen::Vector<T, DIM> &dir) const {
+        Eigen::Vector<T, DIM> pos = center_ + (dir.normalized() * radius_);
+        return SupportVertex<DIM>{pos.dot(dir), pos.template cast<double>()};
+    }
     T radius() const { return radius_; }
     const Eigen::Vector<T, DIM> &center() const { return center_; }
 

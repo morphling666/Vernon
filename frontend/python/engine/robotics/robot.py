@@ -2,6 +2,7 @@ from shlex import join
 import sys
 import os
 import argparse
+import numpy as np
 from engine.lib_loader import libvcore
 from engine.robotics.joint import BaseJointType
 from engine.serializer import ParamField
@@ -31,6 +32,12 @@ class ArticulationSimBody:
     @property
     def dof(self):
         self._impl.degreeOfFreedom()
+
+    def compute_joint_torque_regressor(self, q, v, vdot):
+        return self._impl.computeJointTorqueRegressor(
+            np.asfortranarray(q, dtype=np.float64),
+            np.asfortranarray(v, dtype=np.float64),
+            np.asfortranarray(vdot, dtype=np.float64))
 
 
 class ArticulationPhyxBody:

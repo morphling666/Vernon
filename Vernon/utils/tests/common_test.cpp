@@ -1,9 +1,10 @@
 #include "utils/common.hpp"
 #include "utils/option.hpp"
 #include "utils/result.hpp"
+#include "utils/utils.h"
 #include <gtest/gtest.h>
 #include <iostream>
-#include <typeindex>
+
 using namespace vernon;
 
 template <typename T> using BorrowMut = std::reference_wrapper<T>;
@@ -70,4 +71,14 @@ TEST(ResultTest, ResultCheck) {
     A a(10);
     EXPECT_EQ(a.divide(5).unwrap(), 2);
     EXPECT_EQ(a.divide(0).is_err(), true);
+}
+
+TEST(CommonTest, Subsets) {
+    std::vector<int> items = {1, 2, 3, 4, 5};
+
+    auto all = utils::subsets(items.begin(), items.end(), false); // false = skip empty subset
+    int elem_size = items.size();
+    EXPECT_EQ(all.size(), (1UL << elem_size) - 1);
+    all = utils::subsets(items.begin(), items.end());
+    EXPECT_EQ(all.size(), (1UL << elem_size));
 }

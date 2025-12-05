@@ -3,8 +3,8 @@
 	url = https://github.com/ocornut/imgui.git
 	branch = docking
 
-[submodule "vcpkg"]
-	path = vcpkg
-	url = https://github.com/microsoft/vcpkg.git
-	branch = master
+[submodule "third_party/SDL"]
+	path = third_party/SDL
+	url = https://github.com/libsdl-org/SDL.git
+	branch = release-3.2.20
 
