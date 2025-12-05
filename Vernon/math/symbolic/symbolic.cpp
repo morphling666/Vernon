@@ -1,4 +1,5 @@
 #include "symbolic.h"
+#include "utils/format.hpp"
 
 namespace vernon {
 namespace symbolic {
@@ -7,7 +8,8 @@ Eigen::MatrixXs makeMatrixSymbol(const std::string &name, int row, int col) {
     Eigen::MatrixXs matrix(row, col);
     for (int i = 0; i < row; ++i) {
         for (int j = 0; j < col; ++j) {
-            matrix(i, j) = Symbol(name + "_" + std::to_string(i) + "_" + std::to_string(j));
+            // matrix(i, j) = Symbol(name + "_" + std::to_string(i) + "_" + std::to_string(j));
+            matrix(i, j) = Symbol(utils::format("{}_{}_{}", name, i, j), Symbol::Type::Continuous);
         }
     }
     return matrix;
@@ -16,7 +18,8 @@ Eigen::MatrixXs makeMatrixSymbol(const std::string &name, int row, int col) {
 Eigen::VectorXs makeVectorSymbol(const std::string &name, int row) {
     Eigen::VectorXs vector(row);
     for (int i = 0; i < row; ++i) {
-        vector(i) = Symbol(name + "_" + std::to_string(i));
+        // vector(i) = Symbol(name + "_" + std::to_string(i));
+        vector(i) = Symbol(utils::format("{}_{}", name, i), Symbol::Type::Continuous);
     }
     return vector;
 }
@@ -29,12 +32,6 @@ Eigen::MatrixXe diff(const Eigen::VectorXe &expr, const Eigen::VectorXs &s) {
         }
     }
     return e;
-}
-
-void addDepend(Eigen::VectorXs &syms, const Symbol &s) {
-    for (int i = 0; i < syms.rows(); ++i) {
-        syms(i).addDepend(s);
-    }
 }
 
 Eigen::MatrixXe simplify(const Eigen::MatrixXe &expr) {

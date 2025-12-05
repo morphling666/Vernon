@@ -1,52 +1,26 @@
 #ifndef VERNON_OPENGL_IMPL_H
 #define VERNON_OPENGL_IMPL_H
 
-// #define USE_QT_BACKEDN
-#ifdef USE_QT_BACKEDN
-
-#include <QOpenGLFunctions>
-#if defined(VERNON_OPENGL_ES3)
-#include <QOpenGLExtraFunctions>
+#if defined(IMGUI_IMPL_OPENGL_ES3)
+#include "glad/gles2.h"
+// FIXME: only hack for compile
+#define GL_TEXTURE_1D GL_TEXTURE_2D
+#define GL_BGR GL_RGB
+#define GL_BGRA GL_RGBA
 #else
-#include <QOpenGLFunctions_3_3_Core>
-#endif
-#include <QOpenGLShader>
-#include <QOpenGLShaderProgram>
-#include <QOpenGLVersionFunctionsFactory>
-#include <QOpenGLWidget>
-#else
-#define GL_SILENCE_DEPRECATION
-#if defined(IMGUI_IMPL_OPENGL_ES2)
-#include <GLES2/gl2.h>
+#include "glad/gl.h"
 #endif
 
-#if defined(WIN32)
-#include <GL/glew.h>
+#include <SDL3/SDL.h>
+
+#ifdef __EMSCRIPTEN__
+#include "examples/libs/emscripten/emscripten_mainloop_stub.h"
 #endif
-#if defined(__linux__)
-#include <glad/gl.h>
-#endif
-#define GLFW_INCLUDE_GLCOREARB
-#include <GLFW/glfw3.h> // Will drag system OpenGL headers
-#endif
+
 #include <optional>
 #include <unordered_map>
 namespace vernon {
 
-#ifdef USE_QT_BACKEDN
-#if defined(VERNON_OPENGL_ES3)
-typedef QOpenGLExtraFunctions VernonOpenGLFunction;
-#else
-typedef QOpenGLFunctions_3_3_Core OpenGLFunction;
-#endif
-
-typedef QOpenGLContext OpenGLContext;
-typedef QOpenGLShaderProgram OpenGLShaderProgram;
-typedef QOpenGLWidget VisualWindow;
-
-#else
-// class MainWindow;
-// typedef MainWindow VisualWindow;
 class OpenGLFunction {
 public:
     OpenGLFunction() {}
@@ -101,7 +75,7 @@ public:
     inline void glBindTexture(GLenum target, GLuint texture) { return ::glBindTexture(target, texture); }
     inline void glTexImage1D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLint border,
                              GLenum format, GLenum type, const GLvoid *pixels) {
-#if defined(VERNON_OPENGL_ES3)
+#if defined(IMGUI_IMPL_OPENGL_ES3)
         return ::glTexImage2D(target, level, internalformat, width, 1, border, format, type, pixels);
 #else
         return ::glTexImage1D(target, level, internalformat, width, border, format, type, pixels);
@@ -193,8 +167,6 @@ public:
 protected:
     OpenGLFunction func;
 };
-
-#endif
 
 struct OpenGLVersionInfo {
     int gl_version;
@@ -364,17 +336,8 @@ public:
     }
     inline void glDeleteShader(GLuint shader) { return gl_func->glDeleteShader(shader); }
     inline void updateContext() {
-#ifdef USE_QT_BACKEDN
-        ctx = OpenGLContext::currentContext();
-#if defined(VERNON_OPENGL_ES3)
-        gl_func = ctx->extraFunctions();
-#else
-        gl_func = QOpenGLVersionFunctionsFactory::get<OpenGLFunction>(ctx);
-#endif
-#else
         ctx = OpenGLContext::currentContext();
         gl_func = ctx->glFunction();
-#endif
     }
 
 private:

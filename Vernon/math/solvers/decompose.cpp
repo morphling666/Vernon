@@ -69,8 +69,7 @@ int decomposeAffineExpression(const Expression &e, const std::unordered_map<Symb
     *constant_term = 0;
     int num_variable = 0;
     // make sure polynomial expression
-    VERNON_EXPECT(e.is_polynomial(), "Expression {} is not a polynomial.", e);
-
+    VERNON_EXPECT(e.isPolynomial(), "Expression {} is not a polynomial.", e);
     // Get the terms and coefficients as a dictionary
     for (const auto &term : e.getCoefficientsDict()) {
         const Expression &monomial = term.first; // term[0] is the monomial

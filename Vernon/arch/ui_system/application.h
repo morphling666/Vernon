@@ -26,6 +26,8 @@ public:
 
     void addDependency(SystemBase *depender, SystemBase *dependee);
 
+    void update();
+
     void run();
 
     virtual ~Application();

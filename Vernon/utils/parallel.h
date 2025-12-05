@@ -1,37 +1,69 @@
-#ifndef PARALLEL_H
-#define PARALLEL_H
+#ifndef VERNON_PARALLEL_H
+#define VERNON_PARALLEL_H
 
-#include <functional>
-#include <mutex>
-#include <thread>
+#include "common.hpp"
+#include "task_graph.h"
+#include "type_trait.hpp"
 
-namespace vernon {
+namespace vernon::utils {
+class TaskGraphManager : public Singleton<TaskGraph> {
+public:
+    // Create a task. The executor owns task lifetime via shared_ptr returned to caller.
+    static TaskHandle createTask(ExecThreadKind exec_kind, TaskGraph::TaskFunc f,
+                                 const std::vector<TaskHandle> &parents = {});
 
-namespace Parallel {
+    template <typename F, typename... Args>
+    static auto createTask(ExecThreadKind exec_kind, const std::vector<TaskHandle> &parents, F &&f, Args &&...args) {
 
-extern std::vector<std::thread> loop_threads;
-
-struct ParallelFor {
-    ParallelFor(int begin_, int end_, int stride_, std::function<void(int)> &&func_)
-        : func(func_), begin_index(begin_), end_index(end_), stride(stride_) {}
-    bool finished() {
-        if (begin_index >= end_index)
-            return true;
-        return false;
+        return instance().createTask(exec_kind, parents, std::forward<F>(f), std::forward<Args>(args)...);
     }
-    std::function<void(int)> func;
-    std::mutex lock;
-    int begin_index;
-    int end_index;
-    int stride;
+    static size_t workerNum();
+    // blocking and wait task end
+    static void complete(TaskHandle handle);
+
+    static void completeAll();
+
+    static bool isComplete(TaskHandle handle);
+
+    // Shutdown pool and join threads
+    static void shutdown();
 };
 
-inline int getCoreNum() { return std::thread::hardware_concurrency(); }
+template <typename IterTy, typename F>
+std::enable_if_t<!is_random_access_iter<IterTy>, void> parallelFor(IterTy begin, IterTy end, F func) {
+    size_t worker_num = TaskGraphManager::workerNum();
+    for (auto iter = begin; iter != end; ++iter) {
+        TaskGraphManager::createTask(ExecThreadKind::WorkerThread, [iter, func]() { func(*iter); });
+    }
+    TaskGraphManager::completeAll();
+}
 
-void parallelFor(int begin, int end, std::function<void(int)> &&iter_func);
+template <typename IterTy, typename F>
+std::enable_if_t<is_random_access_iter<IterTy>, void> parallelFor(IterTy begin, IterTy end, F func) {
+    size_t worker_num = TaskGraphManager::workerNum();
+    size_t size = end - begin;
+    size_t avg = size / worker_num;
+    size_t rem = size % worker_num;
+    IterTy base_iter = begin;
+    for (int i = 0; i < worker_num; ++i) {
+        ExecThreadKind exec_kind = i == 0 ? ExecThreadKind::MainThread : ExecThreadKind::WorkerThread;
+        size_t stride = avg;
+        if (rem > 0) {
+            stride += 1;
+            --rem;
+        }
+        TaskGraphManager::createTask(exec_kind, [base_iter, stride, func]() {
+            for (auto it = base_iter; it != base_iter + stride; ++it) {
+                func(*it);
+            }
+        });
+        base_iter += stride;
+    }
+    TaskGraphManager::completeAll();
+}
 
-} // namespace Parallel
+void parallelIndexFor(int begin, int end, std::function<void(int)> func);
 
-} // namespace vernon
+} // namespace vernon::utils
 
 #endif

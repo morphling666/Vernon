@@ -204,6 +204,8 @@ public:
         return result;
     }
 
+    CollisionResult<T, DIM> collisionDetection(const ConvexHullCollider<T, DIM> &collider) const;
+
     void buildBounds() {
         // add aabb bound
         Eigen::Vector<T, DIM> min_v;

@@ -226,7 +226,7 @@ void URDFLoader::operator>>(Robot &robot) {
             auto cj = std::make_shared<physics::kinematics::ContinousJoint>(it->first, it->second.axis.value());
             joint = cj;
         } else if (it->second.type == "revolute") {
-            auto rj = std::make_shared<physics::kinematics::RevolauteJoint>(it->first, it->second.axis.value());
+            auto rj = std::make_shared<physics::kinematics::RevoluteJoint>(it->first, it->second.axis.value());
             if (it->second.limit) {
                 rj->limit().lower = it->second.limit->lower;
                 rj->limit().upper = it->second.limit->upper;

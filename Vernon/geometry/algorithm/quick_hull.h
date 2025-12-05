@@ -1,8 +1,7 @@
 #ifndef QUICK_HULL_H
 #define QUICK_HULL_H
 
-#include "geometry/algorithm/base.h"
-#include "geometry/volume_mesh/polygon_mesh.h"
+#include "geometry/surface_mesh/surface_mesh.h"
 
 namespace vernon {
 namespace geometry {
@@ -11,14 +10,7 @@ namespace geometry {
 
 class QuickHull {
 public:
-    QuickHull(PolygonMesh *mesh) {
-        std::unordered_map<int, HalfEdgeVertex *> &vert = mesh->getVertices();
-        for (auto it = vert.begin(); it != vert.end(); ++it) {
-            Eigen::Vector3f &pos = it->second->position;
-            vertices[it->first] = Eigen::Vector3d(pos.x(), pos.y(), pos.z());
-            unassigned_points.insert(it->first);
-        }
-    }
+    QuickHull(const SurfaceMesh &mesh);
     template <typename IteratorType>
     QuickHull(IteratorType begin, IteratorType end, const std::function<Eigen::Vector3d(IteratorType)> &func) {
         int i = 0;
@@ -27,9 +19,15 @@ public:
             unassigned_points.insert(i);
         }
     }
-    PolygonMesh *generate();
+
+    template <typename MeshTy> void operator>>(MeshTy &convex) {
+        generate(convex.getDescriptor());
+        convex.commitDescriptor();
+        convex.build();
+    }
 
 private:
+    void generate(SurfaceMeshDescriptor *desc);
     bool aboveFace(int v_id, const std::vector<int> &face);
     int furthestPoint(std::unordered_map<int, std::vector<int>> &convex_faces, int face_id);
     std::unordered_set<int> unassigned_points;

@@ -3,9 +3,7 @@ name = "vernon"
 version = "0.1.0"
 description = "Powerful 3D simulator"
 requires-python = ">=3.11.9,<3.12"
-authors = [
-    { name = "Xinyu Yuan", email = "1282503538@qq.com" }
-]
+authors = [{ name = "Xinyu Yuan", email = "1282503538@qq.com" }]
 
 dependencies = [
     "pybind11>=3.0.0",
@@ -23,24 +21,25 @@ dependencies = [
     "watchdog>=4.0.0",
     "requests>=2.28.1",
     "conan>=2.22.0",
-    "openai>=1.99.6",
-    "playsound==1.2.2",
-    "sounddevice>=0.5.2",
-    "pydub>=0.25.1",
-    "pyttsx3>=2.99",
-	"cvxpy>=1.6.4; sys_platform != 'darwin'",
-    "rsl-rl-lib>=2.3.0; sys_platform != 'darwin'",
-    "vosk>=0.3.45; sys_platform != 'darwin'",
-    "torch==2.7.0; sys_platform != 'darwin'",
-    "torchvision==0.22.0; sys_platform != 'darwin'"
 ]
 
 [tool.uv]
 python-preference = "managed"
 
-[project.optional-dependencies]  
-isaaclab = [
-    "isaaclab[isaacsim,all]==2.2.0; sys_platform != 'darwin'"
+[project.optional-dependencies]
+isaaclab = ["isaaclab[isaacsim,all]==2.2.0; sys_platform != 'darwin'"]
+desktop = [
+    "openai>=1.99.6",
+    "playsound==1.2.2",
+    "sounddevice>=0.5.2",
+    "pydub>=0.25.1",
+    "pyttsx3>=2.99",
+    "pybullet>=3.2.7; sys_platform != 'darwin'",
+    "cvxpy>=1.6.4; sys_platform != 'darwin'",
+    "rsl-rl-lib>=2.3.0; sys_platform != 'darwin'",
+    "vosk>=0.3.45; sys_platform != 'darwin'",
+    "torch==2.7.0; sys_platform != 'darwin'",
+    "torchvision==0.22.0; sys_platform != 'darwin'",
 ]
 
 [[tool.uv.index]]

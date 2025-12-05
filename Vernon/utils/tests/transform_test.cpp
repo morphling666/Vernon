@@ -184,8 +184,8 @@ TEST(TransformTest, QuaternionToRpy) {
     Eigen::Quaterniond quaternion(0.983, 0.034, 0.096, 0.146); // w, x, y, z
 
     // 计算欧拉角
-    Eigen::Vector3d eulerAngles = vernon::utils::getEulerFromQuaternion(quaternion);
-    auto gap = quaternion.toRotationMatrix() -
-               vernon::utils::getRotationFromEuler<double>(eulerAngles[0], eulerAngles[1], eulerAngles[2]);
-    EXPECT_TRUE(gap.norm() < 0.1);
+    Eigen::Vector3d euler_angles = utils::getEulerFromQuaternion(quaternion);
+    Eigen::Matrix3d gap = quaternion.toRotationMatrix() -
+                          utils::getRotationFromEuler<double>(euler_angles[0], euler_angles[1], euler_angles[2]);
+    EXPECT_TRUE(gap.norm() < 1e-3);
 }

@@ -11,8 +11,6 @@
 namespace vernon {
 namespace utils {
 
-namespace {
-
 /// \brief class for copy on write code use, protect by anomious namespace, user should not direct use
 template <typename DataT> class CopyOnWriteBase {
 public:
@@ -52,8 +50,6 @@ protected:
     size_t *counter;
     DataT *_data;
 };
-
-} // namespace
 
 template <typename T> class CopyOnWrite : public CopyOnWriteBase<T> {
     template <typename DeriveT> friend class CopyOnWrite;

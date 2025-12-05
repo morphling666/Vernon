@@ -53,6 +53,15 @@ public:
         Eigen::Vector<T, DIM> q = middle_line_.closestPointOnSegment(point);
         return (point - q).norm() - radius_;
     }
+    /// \brief hx(dir) = max {x.dot(dir), x \in X}
+    SupportVertex<DIM> getSupportVertex(const Eigen::Vector<T, DIM> &dir) const {
+        Eigen::Vector<T, DIM> dir_norm = dir.normalized();
+        Eigen::Vector<T, DIM> C =
+            (dir_norm.dot(middle_line_.vertex(1) - middle_line_.vertex(0)) > 0 ? middle_line_.vertex(1)
+                                                                               : middle_line_.vertex(0));
+        Eigen::Vector<T, DIM> pos = C + radius_ * dir_norm;
+        return SupportVertex<DIM>{pos.dot(dir), pos.template cast<double>()};
+    }
     Eigen::Vector<T, DIM> direction() const { return middle_line_.vertex(1) - middle_line_.vertex(0); }
     Eigen::Vector<T, DIM> center() const { return (middle_line_.vertex(0) + middle_line_.vertex(1)) / 2; }
     const auto startPoint() const { return middle_line_.vertex(0); }

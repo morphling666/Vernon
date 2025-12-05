@@ -14,6 +14,7 @@ jobs:
   # linux build could fail because it may run out of device memory of ci runner 
   build-linux:
     runs-on: ubuntu-latest  # Linux build
+    continue-on-error: true # Linux runner often run out of disk
 
     steps:
       - name: Check out code
@@ -32,12 +33,15 @@ jobs:
           sudo apt install -y build-essential autoconf automake libtool \
             pkg-config libltdl-dev libxkbcommon-dev bison libgl1-mesa-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
-            libxtst-dev libxft-dev libxext-dev libva-dev libva-dev libvdpau-dev
-          sudo swapoff -a
-          sudo fallocate -l 16G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+            libxtst-dev libxft-dev libxext-dev libva-dev libva-dev libvdpau-dev \
+            libudev-dev libx11-dev libx11-xcb-dev libfontenc-dev libice-dev libsm-dev \
+            libxau-dev libxaw7-dev libxcomposite-dev libxdamage-dev libxkbfile-dev \
+            libxmu-dev libxmuu-dev libxpm-dev libxres-dev libxss-dev libxt-dev \
+            libxv-dev libxxf86vm-dev libxcb-glx0-dev libxcb-render0-dev libxcb-render-util0-dev \
+            libxcb-xkb-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-keysyms1-dev \
+            libxcb-randr0-dev libxcb-shape0-dev libxcb-sync-dev libxcb-xfixes0-dev \
+            libxcb-xinerama0-dev libxcb-dri3-dev libxcb-cursor-dev libxcb-dri2-0-dev \
+            libxcb-present-dev libxcb-composite0-dev libxcb-ewmh-dev libxcb-res0-dev libxcb-util0-dev
 
       - name: Create build directory
         run: |
@@ -50,10 +54,10 @@ jobs:
           cd build
           make veditor  # Build the specific target
       
-      # - name: Run tests
-      #   run: |
-      #     cd build
-      #     make tests  # Execute your test target
+      - name: Run tests
+        run: |
+          cd build
+          make tests  # Execute your test target
 
   build-macos:
     runs-on: macos-latest  # macOS build
@@ -144,7 +148,7 @@ jobs:
           cmake --build . --config Release --target veditor -- /m  # Build Editor
       
       # tests on windows have problem, disable in current stage
-      # - name: Run tests
-      #   run: |
-      #     cd build
-      #     ctest  # Execute your test target
+      - name: Run tests
+        run: |
+          cd build
+          cmake --build . --config Release --target tests

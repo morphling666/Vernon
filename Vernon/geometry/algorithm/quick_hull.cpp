@@ -1,4 +1,5 @@
 #include "quick_hull.h"
+#include "geometry/algorithm/base.h"
 
 namespace vernon {
 namespace geometry {
@@ -30,22 +31,11 @@ std::unordered_set<UndirectedEdge> findBoundry(std::unordered_map<int, std::vect
     return edges;
 }
 
-std::vector<HalfEdgeEdge *> findBoundry(PolygonMesh *convex, const std::unordered_set<int> &face_index) {
-    std::vector<HalfEdgeEdge *> boundry;
-    for (auto &f : face_index) {
-        for (auto &edge : convex->getFaces()[f]->getEdges()) {
-            // if (edge->pair->face == nullptr) {
-            //     boundry.emplace_back(edge->pair);
-            //     std::cout<<"oppo no face"<<std::endl;
-            // } else if (!face_index.count(edge->pair->face->face_id)) {
-            //     boundry.emplace_back(edge->pair);
-            // }
-            if (edge->pair->face && !face_index.count(edge->pair->face->face_id)) {
-                boundry.emplace_back(edge->pair);
-            }
-        }
+QuickHull::QuickHull(const SurfaceMesh &mesh) {
+    for (const auto &vid : mesh.vertexIndice()) {
+        vertices[vid] = mesh.vertex(vid).cast<double>();
+        unassigned_points.insert(vid);
     }
-    return boundry;
 }
 
 bool QuickHull::aboveFace(int v_id, const std::vector<int> &face) {
@@ -74,8 +64,7 @@ int QuickHull::furthestPoint(std::unordered_map<int, std::vector<int>> &convex_f
     return id;
 }
 
-PolygonMesh *QuickHull::generate() {
-    PolygonMesh *convex = new PolygonMesh();
+void QuickHull::generate(SurfaceMeshDescriptor *desc) {
     std::vector<Eigen::Vector3d> tetra;
     std::vector<int> index;
     std::unordered_map<int, std::vector<int>> convex_faces;
@@ -186,14 +175,12 @@ PolygonMesh *QuickHull::generate() {
                                              convex_vertex[face_idx[1]].z());
         Eigen::Vector3f v3 = Eigen::Vector3f(convex_vertex[face_idx[2]].x(), convex_vertex[face_idx[2]].y(),
                                              convex_vertex[face_idx[2]].z());
-        convex->addVertex(face_idx[0], v1);
-        convex->addVertex(face_idx[1], v2);
-        convex->addVertex(face_idx[2], v3);
+        desc->addVertex(face_idx[0], v1);
+        desc->addVertex(face_idx[1], v2);
+        desc->addVertex(face_idx[2], v3);
 
-        convex->addFace(it->first, it->second);
+        desc->addFace(it->first, it->second);
     }
-    convex->meshFinalized();
-    return convex;
 }
 
 } // namespace geometry

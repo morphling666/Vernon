@@ -109,6 +109,24 @@ public:
         }
         return ClosestPoint<T, DIM>{q, (q - point).normalized()};
     }
+    /// \brief hx(dir) = max {x.dot(dir), x \in X}
+    SupportVertex<DIM> getSupportVertex(const Eigen::Vector<T, DIM> &dir) const {
+        // half sizes
+        Eigen::Vector<T, DIM> half = size_ * (T)0.5;
+
+        // direction in local space
+        Eigen::Matrix<T, DIM, DIM> R = orient_; // columns = local basis
+        Eigen::Vector<T, DIM> d_local = R.transpose() * dir;
+
+        // compute extreme vertex in local space
+        Eigen::Vector<T, DIM> p_local;
+        for (int i = 0; i < DIM; ++i)
+            p_local[i] = (d_local[i] >= 0 ? half[i] : -half[i]);
+
+        // convert back to world space
+        Eigen::Vector<T, DIM> pos = center_ + R * p_local;
+        return SupportVertex<DIM>{pos.dot(dir), pos.template cast<double>()};
+    }
     const auto orient(int i) const { return orient_.col(i); }
     const Eigen::Vector<T, DIM> &center() const { return center_; }
     const Eigen::Vector<T, DIM> &size() const { return size_; }

@@ -10,7 +10,7 @@ namespace kinematics {
 enum class JointType : std::uint8_t {
     FixedJoint,
     ContinousJoint,
-    RevolauteJoint,
+    RevoluteJoint,
     PrismaticJoint,
     PlanarJoint,
     CylindricalJoint,
@@ -103,7 +103,7 @@ protected:
 };
 
 /// \brief a hinge joint that rotates along the axis and has a limited range specified by the upper and lower limits.
-class RevolauteJoint : public ContinousJoint {
+class RevoluteJoint : public ContinousJoint {
 public:
     struct Limit {
         double lower = 0;
@@ -111,8 +111,8 @@ public:
         double effort;
         double velocity;
     };
-    RevolauteJoint(std::string name, Eigen::Vector3f axis) : ContinousJoint(std::move(name), std::move(axis)) {
-        jtype = JointType::RevolauteJoint;
+    RevoluteJoint(std::string name, Eigen::Vector3f axis) : ContinousJoint(std::move(name), std::move(axis)) {
+        jtype = JointType::RevoluteJoint;
     }
     // immutable param get
     double friction() const { return _friction; }

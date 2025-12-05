@@ -1,5 +1,4 @@
 #include "link.h"
-#include "geometry/common/convex_hull.h"
 #include "physics_engine/rigid_body.h"
 
 namespace vernon {

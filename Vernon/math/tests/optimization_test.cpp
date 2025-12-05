@@ -4,13 +4,18 @@
 #include "utils/utils.h"
 #include <gtest/gtest.h>
 using namespace vernon;
+using std::cos;
+using std::exp;
+using std::pow;
+using std::sin;
 
 template <typename T> T cost(const Eigen::VectorX<T> &x) {
+
     Eigen::Matrix2d Q;
     Q << 1.65539, 2.89376, 2.89376, 6.51521;
     Eigen::Vector2d q(2, -3);
     // quadratic cost f(x) = 0.5*x^T*Q*x + q^T*x + e^{-1.3*x(0) + 0.3*x(1)^2}
-    return x.dot(Q * x) * 0.5 + q.dot(x) + std::exp(x(0) * -1.3 + std::pow(x(1), 2) * 0.3);
+    return x.dot(Q * x) * 0.5 + q.dot(x) + exp(x(0) * -1.3 + pow(x(1), 2) * 0.3);
 }
 
 /// \brief dcost/dx
@@ -19,7 +24,7 @@ template <typename T> Eigen::VectorX<T> costDynamics(const Eigen::VectorX<T> &x)
     Q << 1.65539, 2.89376, 2.89376, 6.51521;
     Eigen::Vector2<T> q(2, -3);
     // df(x)/dx = Q*x + q + exp_term * ([0; 0.6]*x + [-1.3; 0])
-    T exp_term = std::exp(x(0) * -1.3 + std::pow(x(1), 2) * 0.3);
+    T exp_term = exp(x(0) * -1.3 + pow(x(1), 2) * 0.3);
     Eigen::Vector2<T> coeff(-1.3, 0.6 * x(1));
     return Q * x + q + exp_term * coeff;
 }
@@ -61,7 +66,7 @@ template <typename T> Eigen::VectorX<T> kktCondition(const Eigen::VectorX<T> &z)
     Eigen::VectorX<T> x = z.segment(0, size - 1);
     Eigen::VectorX<T> stationary_and_primal(size);
     stationary_and_primal.segment(0, size - 1) = costDynamics<T>(x) + z(size - 1) * constraintDynamics<T>(x);
-    stationary_and_primal(size - 1) = constraint(x);
+    stationary_and_primal(size - 1) = constraint<T>(x);
     return stationary_and_primal;
 }
 
@@ -110,15 +115,15 @@ Eigen::MatrixXd guassNewtonKKTJacobian(const Eigen::VectorXd &z) {
 TEST(OptimizationTest, CheckNewton) {
     auto fx = [](const Eigen::VectorXd &x) {
         Eigen::VectorXd result(x.size());
-        result(0) = std::sin(x(0));
-        result(1) = std::cos(x(1));
+        result(0) = sin(x(0));
+        result(1) = cos(x(1));
         return result;
     };
     auto dfdx = [](const Eigen::VectorXd &x) {
         Eigen::MatrixXd result(x.size(), x.size());
         result.setZero();
-        result(0, 0) = std::cos(x(0));
-        result(1, 1) = -std::sin(x(1));
+        result(0, 0) = cos(x(0));
+        result(1, 1) = -sin(x(1));
         return result;
     };
     Eigen::Vector2d z0(-1.742410372590328, 1.4020334125022704);

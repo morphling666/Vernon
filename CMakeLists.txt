@@ -52,17 +52,17 @@ include(cmake/GitHook.cmake)
 set(BUILD_TESTING OFF CACHE BOOL "Disable testing for external library" FORCE)
 
 include(cmake/IncludeEigen.cmake)
-include(cmake/IncludeGLFW.cmake)
 include(cmake/IncludeGTest.cmake)
 include(cmake/IncludeTinyxml2.cmake)
 include(cmake/IncludeOsqp.cmake)
-include(cmake/VcpkgEnv.cmake)
+include(cmake/ConanEnv.cmake)
 
 include_eigen()
-include_glfw()
-include_gtest()
 include_tinyxml2()
 include_osqp()
+
+message(STATUS "toolchain file: ${CMAKE_TOOLCHAIN_FILE}")
+message(STATUS "prefix path: ${CMAKE_PREFIX_PATH}")
 
 # Find the prebuilt packages
 find_package(OpenCV REQUIRED)
@@ -70,36 +70,76 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(NLopt CONFIG REQUIRED)
 find_package(assimp CONFIG REQUIRED)
 find_package(pybind11 REQUIRED)
-# find_package(GTest CONFIG REQUIRED)
-# find_package(glfw3 CONFIG REQUIRED)
-# find_package(Eigen3 REQUIRED)
+find_package(symengine CONFIG REQUIRED)
+find_package(lua REQUIRED)
+find_package(sol2 REQUIRED)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # Add SDL.xcodeproj as subproject
+    include(ExternalProject)
+
+    ExternalProject_Add(SDLFramework
+        SOURCE_DIR ${CMAKE_SOURCE_DIR}/third_party/SDL/Xcode/SDL
+        CONFIGURE_COMMAND ""
+        BUILD_COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> xcodebuild -project SDL.xcodeproj -scheme SDL3 -sdk iphonesimulator -configuration ${CMAKE_BUILD_TYPE} CONFIGURATION_BUILD_DIR=${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator
+        INSTALL_COMMAND ""
+        BUILD_BYPRODUCTS ${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator/SDL3.framework
+    )  
+    
+    # Set SDL3 framework path for VCore
+    set(SDL3_FRAMEWORK_PATH ${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator)
+    message(STATUS "SDL3 Framework Path: ${SDL3_FRAMEWORK_PATH}")
+else()
+    # use conan's version
+    find_package(SDL3 REQUIRED)
+endif()
 
 # internal include
 include_directories(Vernon)
+include_directories(Vernon/external/v-hacd/include)
 include_directories(Vernon/external/imgui)
 include_directories(Vernon/external/imgui/backends)
-include_directories(Vernon/backends/OpenGL/glad/gl/include)
 
 # external include
 include_directories(${eigen_SOURCE_DIR})
-include_directories(${glfw_SOURCE_DIR}/include)
 include_directories(${tinyxml2_SOURCE_DIR})
 include_directories(${OpenCV_INCLUDE_DIRS})
+
+# Detect if the current build is desktop (macOS, Windows, Linux)
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" OR CMAKE_SYSTEM_NAME STREQUAL "Windows" OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(IS_DESKTOP TRUE)
+else()
+    set(IS_DESKTOP FALSE)
+endif()
+
+# Optionally, print for debug
+message(STATUS "IS_DESKTOP = ${IS_DESKTOP}")
 
 if (WIN32)
     # MSVC build need bigobj
     string(APPEND CMAKE_CXX_FLAGS " /bigobj")
-    # windows need OpenGL and GLEW
+    # windows need OpenGL
     find_package(OpenGL REQUIRED)
-    find_package(GLEW REQUIRED)
 
 elseif(APPLE)
-    # find libs for macos
-    find_library(OpenGLLIB OpenGL)
-    find_library(CocoaLIB Cocoa)
-    find_library(IOKitLIB IOKit)
-    find_library(CoreVideoLIB CoreVideo)
+    if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        # iOS / iOS simulator
+        find_library(OpenGLES_LIB OpenGLES)
+        # UIKit is used instead of Cocoa
+        find_library(UIKit_LIB UIKit)
+        find_library(QuartzCore_LIB QuartzCore)
+        # CoreGraphics / CoreFoundation are often needed too
+        find_library(CoreGraphics_LIB CoreGraphics)
+        find_library(CoreFoundation_LIB CoreFoundation)
+    else()
+        # find libs for macos
+        find_library(OpenGLLIB OpenGL)
+        find_library(CocoaLIB Cocoa)
+        find_library(IOKitLIB IOKit)
+        find_library(CoreVideoLIB CoreVideo)
+    endif()
 elseif(UNIX)
+    # string(APPEND CMAKE_CXX_FLAGS " -fsanitize=address")
     find_package(OpenGL REQUIRED)
 endif()
 
@@ -113,32 +153,101 @@ add_subdirectory(Vernon/wrapper)
 add_subdirectory(Vernon/external)
 add_subdirectory(Vernon/editor)
 
+if(IS_DESKTOP)
+    include_directories(Vernon/backends/OpenGL/gl3/include)
+    file(GLOB GL_SOURCES Vernon/backends/OpenGL/gl3/src/*.c)
+else()
+    include_directories(Vernon/backends/OpenGL/gles3/include)
+    file(GLOB GL_SOURCES Vernon/backends/OpenGL/gles3/src/*.c)
+endif()
+
+file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
+    Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp
+    ${GL_SOURCES})
+
 if (WIN32)
-    file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
-        Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
     add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt assimp::assimp tinyxml2 osqp ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json NLopt::nlopt assimp::assimp symengine SDL3::SDL3 lua::lua sol2::sol2 tinyxml2 osqp ${OpenCV_LIBS} ${OPENGL_LIBRARIES}
     )
 
-    message("${OPENGL_LIBRARIES}")
-    message("${GLEW_LIBRARIES}")
-    pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
-    target_link_libraries(libvcore PRIVATE VCore)
-    set_target_properties(libvcore PROPERTIES
-        LIBRARY_OUTPUT_DIRECTORY_DEBUG         ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-        LIBRARY_OUTPUT_DIRECTORY_RELEASE       ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-        LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-        LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL    ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-    )
+    message(OPENGL_LIBRARIES="${OPENGL_LIBRARIES}")
+
+    if (IS_DESKTOP)
+        pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
+        target_link_libraries(libvcore PRIVATE VCore)
+        set_target_properties(libvcore PROPERTIES
+            LIBRARY_OUTPUT_DIRECTORY_DEBUG         ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+            LIBRARY_OUTPUT_DIRECTORY_RELEASE       ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+            LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+            LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL    ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+        )
+    endif()
 elseif(APPLE)
-    file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
-        Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
+    # link_directories(${IPOPT_LIBRARIES})
     add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt assimp::assimp tinyxml2 osqp ${OpenCV_LIBS}
-                ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
-    )
+    if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        target_link_libraries(VCore PUBLIC
+            nlohmann_json::nlohmann_json
+            NLopt::nlopt
+            assimp::assimp
+            symengine 
+            lua::lua
+            sol2::sol2
+            tinyxml2
+            osqp
+            ${OpenCV_LIBS}
+            "-F${SDL3_FRAMEWORK_PATH}"
+            "-framework SDL3"
+            ${OpenGLES_LIB}
+            ${UIKit_LIB}
+            ${QuartzCore_LIB}
+            ${CoreGraphics_LIB}
+            ${CoreFoundation_LIB}
+        )
+        message("OpenGLES_LIB=${OpenGLES_LIB}")
+        message("UIKit_LIB=${UIKit_LIB}")
+        message("QuartzCore_LIB=${QuartzCore_LIB}")
+        message("CoreGraphics_LIB=${CoreGraphics_LIB}")
+        message("CoreFoundation_LIB=${CoreFoundation_LIB}")
+        add_dependencies(VCore SDLFramework)
+		target_compile_definitions(VCore PRIVATE IMGUI_IMPL_OPENGL_ES3)
+		# SDL_MAIN_HANDLED
+        target_include_directories(VCore PUBLIC ${CMAKE_SOURCE_DIR}/third_party/SDL/include)
+        set_target_properties(VCore PROPERTIES
+            FRAMEWORK TRUE
+            MACOSX_FRAMEWORK_IDENTIFIER personal.VCore
+        )
+        install(TARGETS VCore
+            FRAMEWORK
+            FRAMEWORK DESTINATION ${CMAKE_INSTALL_PREFIX}/Frameworks
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
+        )
+    else()
+        target_link_libraries(VCore PUBLIC
+            nlohmann_json::nlohmann_json
+            NLopt::nlopt
+            assimp::assimp
+            symengine
+            SDL3::SDL3
+            lua::lua
+            sol2::sol2
+            tinyxml2
+            osqp
+            ${OpenCV_LIBS}
+            ${OpenGLLIB}
+            ${CocoaLIB}
+            ${IOKitLIB}
+            ${CoreVideoLIB}
+        )
+        set_target_properties(VCore PROPERTIES
+            MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
+            MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+            MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+            MACOSX_BUNDLE TRUE
+        )
+    endif()
 
     message(STATUS "${eigen_SOURCE_DIR}")
     message(STATUS "${glfw_SOURCE_DIR}")
@@ -146,22 +255,28 @@ elseif(APPLE)
     message(STATUS "${googletest_SOURCE_DIR}")
     message(STATUS "${OpenCV_INCLUDE_DIRS}")
 
-    set_target_properties(VCore PROPERTIES
-        MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
-        MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
-        MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
-        MACOSX_BUNDLE TRUE
-    )
-    pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
-    target_link_libraries(libvcore PRIVATE VCore)
-    set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
+    if (IS_DESKTOP)
+        pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
+        target_link_libraries(libvcore PRIVATE VCore)
+        set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
+    endif()
 elseif(UNIX)
-    file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
-        Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp Vernon/backends/OpenGL/glad/gl/src/gl.c)
 
-    include_directories(${OPENGL_INCLUDE_DIR})
     add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt assimp::assimp tinyxml2 osqp ${OpenCV_LIBS} glfw ${OPENGL_LIBRARIES})
+    target_link_libraries(VCore PUBLIC
+        nlohmann_json::nlohmann_json
+        NLopt::nlopt
+        assimp::assimp
+        symengine
+        SDL3::SDL3
+        lua::lua
+        sol2::sol2
+        tinyxml2
+        osqp
+        ${OpenCV_LIBS}
+        ${OPENGL_LIBRARIES}
+    )
+    message(STATUS OPENGL_LIBRARIES="${OPENGL_LIBRARIES}")
     pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
     target_link_libraries(libvcore PUBLIC VCore)
     set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
@@ -172,10 +287,18 @@ add_subdirectory(applications/robot_simulator)
 # add_subdirectory(applications/cache_model)
 
 # create target for Makefile, eg. make lib, make game and etc.
-add_custom_target(lib DEPENDS libvcore)
+if (IS_DESKTOP)
+    # desktop using pybind
+    add_custom_target(lib DEPENDS libvcore)
+else()
+    # mobile,wasm should not use pybind
+    add_custom_target(lib DEPENDS VCore)
+endif()
+
 add_custom_target(veditor DEPENDS lib Editor)
 # add_custom_target(vgame DEPENDS lib Game)
 # add_custom_target(cache_model DEPENDS CacheModel)
+include_gtest()
 
 enable_testing()
 

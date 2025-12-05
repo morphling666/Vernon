@@ -1,4 +1,5 @@
 #include "little_dog.h"
+#include "env.h"
 #include "math/solvers/osqp_solver.h"
 #include "robotics/controller/linear_quadratic_regulator.h"
 #include "robotics/urdf_loader.h"
@@ -585,37 +586,37 @@ Eigen::Vector3d LittleDog::getHipLocation(FootId foot_id) const {
 }
 
 Eigen::Vector3d LittleDog::getFootToePosition(FootId id) const {
-    const kinematics::RevolauteJoint *knee_joint = nullptr;
-    const kinematics::RevolauteJoint *hip_pitch_joint = nullptr;
-    const kinematics::RevolauteJoint *hip_roll_joint = nullptr;
+    const kinematics::RevoluteJoint *knee_joint = nullptr;
+    const kinematics::RevoluteJoint *hip_pitch_joint = nullptr;
+    const kinematics::RevoluteJoint *hip_roll_joint = nullptr;
     robotics::ReferenceFrame ref_frame;
     switch (id) {
     case FootId::FrontLeft: {
         ref_frame = getReferenceFrame("front_left_foot_center");
-        knee_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_left_knee"));
-        // hip_pitch_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_left_hip_pitch"));
-        // hip_roll_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_left_hip_roll"));
+        knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_left_knee"));
+        // hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_left_hip_pitch"));
+        // hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_left_hip_roll"));
         break;
     }
     case FootId::FrontRight: {
         ref_frame = getReferenceFrame("front_right_foot_center");
-        knee_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_right_knee"));
-        // hip_pitch_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_right_hip_pitch"));
-        // hip_roll_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_right_hip_roll"));
+        knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_right_knee"));
+        // hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_right_hip_pitch"));
+        // hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_right_hip_roll"));
         break;
     }
     case FootId::BackLeft: {
         ref_frame = getReferenceFrame("back_left_foot_center");
-        knee_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_left_knee"));
-        // hip_pitch_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_left_hip_pitch"));
-        // hip_roll_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_left_hip_roll"));
+        knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_left_knee"));
+        // hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_left_hip_pitch"));
+        // hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_left_hip_roll"));
         break;
     }
     case FootId::BackRight: {
         ref_frame = getReferenceFrame("back_right_foot_center");
-        knee_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_right_knee"));
-        // hip_pitch_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_right_hip_pitch"));
-        // hip_roll_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_right_hip_roll"));
+        knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_right_knee"));
+        // hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_right_hip_pitch"));
+        // hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_right_hip_roll"));
         break;
     }
     default:
@@ -691,32 +692,32 @@ void LittleDog::setFootGeneralizedForce(const std::unordered_map<int, Eigen::Vec
         int id = id_force.first;
         FootId foot_id = static_cast<FootId>(id);
         const Eigen::Vector3d &force = id_force.second;
-        const kinematics::RevolauteJoint *knee_joint = nullptr;
-        const kinematics::RevolauteJoint *hip_pitch_joint = nullptr;
-        const kinematics::RevolauteJoint *hip_roll_joint = nullptr;
+        const kinematics::RevoluteJoint *knee_joint = nullptr;
+        const kinematics::RevoluteJoint *hip_pitch_joint = nullptr;
+        const kinematics::RevoluteJoint *hip_roll_joint = nullptr;
         switch (foot_id) {
         case FootId::FrontLeft: {
-            knee_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_left_knee"));
-            hip_pitch_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_left_hip_pitch"));
-            hip_roll_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_left_hip_roll"));
+            knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_left_knee"));
+            hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_left_hip_pitch"));
+            hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_left_hip_roll"));
             break;
         }
         case FootId::FrontRight: {
-            knee_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_right_knee"));
-            hip_pitch_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_right_hip_pitch"));
-            hip_roll_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("front_right_hip_roll"));
+            knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_right_knee"));
+            hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_right_hip_pitch"));
+            hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_right_hip_roll"));
             break;
         }
         case FootId::BackLeft: {
-            knee_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_left_knee"));
-            hip_pitch_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_left_hip_pitch"));
-            hip_roll_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_left_hip_roll"));
+            knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_left_knee"));
+            hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_left_hip_pitch"));
+            hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_left_hip_roll"));
             break;
         }
         case FootId::BackRight: {
-            knee_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_right_knee"));
-            hip_pitch_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_right_hip_pitch"));
-            hip_roll_joint = dynamic_cast<const kinematics::RevolauteJoint *>(getJoint("back_right_hip_roll"));
+            knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_right_knee"));
+            hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_right_hip_pitch"));
+            hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_right_hip_roll"));
             break;
         }
         default:

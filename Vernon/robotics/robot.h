@@ -45,6 +45,13 @@ public:
 
     [[nodiscard]] const physics::kinematics::Joint *getJoint(const std::string &name) const;
     [[nodiscard]] const physics::kinematics::Link *getLink(const std::string &name) const;
+    /// \brief compute joint torque regressor (Y regressor)
+    /// \param q: configuration
+    /// \param v: velocity
+    /// \param v_dot: acceleration
+    /// \return joint torque regressor
+    Eigen::MatrixXd computeJointTorqueRegressor(const Eigen::VectorXd &q, const Eigen::VectorXd &v,
+                                                const Eigen::VectorXd &v_dot);
 
     virtual void update(const std::vector<ObjectCollision> &collisions) {}
 

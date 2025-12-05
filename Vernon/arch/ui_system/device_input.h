@@ -287,11 +287,6 @@ struct CommandEvent {
     uint32_t cmd_id;
 };
 
-extern std::unordered_map<int, KeyboardModifier> glfw_modifier_map;
-extern std::unordered_map<int, MouseButton> glfw_button_map;
-extern std::unordered_map<int, DeviceAction> glfw_action_map;
-extern std::unordered_map<int, Key> glfw_key_map;
-
 } // namespace vernon
 
 #endif

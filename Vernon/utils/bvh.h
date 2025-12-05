@@ -343,7 +343,7 @@ public:
         //     mortons[i].EncodeMorton3(offset * morton_scale);
         //     mortons[i].prim = primitives[i];
         // }
-        Parallel::parallelFor(0, prim_size, [&](int i) {
+        utils::parallelIndexFor(0, prim_size, [&](int i) {
             float morton_scale = 1024;
             Eigen::Vector3f offset = res.normalization(primitives[i].centroid);
             mortons[i].EncodeMorton3(offset * morton_scale);
@@ -373,7 +373,7 @@ public:
         //                                         treelet.primitive_size, nodes_created, first_prim_offset);
         //     atomic_nodes += nodes_created;
         // }
-        Parallel::parallelFor(0, treelets.size(), [&](int i) {
+        utils::parallelIndexFor(0, treelets.size(), [&](int i) {
             BVHTreelet &treelet = treelets[i];
             int nodes_created = 0;
             // total 30 bits, we use higher 12 bits for one cluster, subdivide from bit 28 to bit 0

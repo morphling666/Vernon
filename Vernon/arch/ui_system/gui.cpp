@@ -1,8 +1,8 @@
 #include "gui.h"
 #include "env.h"
 #include "imgui.h"
-#include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
+#include "imgui_impl_sdl3.h"
 #include "imgui_internal.h"
 #include "logger/logger.h"
 #include "scene/assets.h"
@@ -10,13 +10,6 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
-#include <stdio.h>
-#define GL_SILENCE_DEPRECATION
-#if defined(IMGUI_IMPL_OPENGL_ES2)
-#include <GLES2/gl2.h>
-#endif
-#define GLFW_INCLUDE_GLCOREARB
-#include <GLFW/glfw3.h> // Will drag system OpenGL headers
 
 namespace vernon {
 
@@ -44,7 +37,7 @@ GUI::GUI(std::string name, int width, int height) {
         style.Colors[ImGuiCol_WindowBg].w = 1.0f;
     }
     // Setup Platform/Renderer backends
-    ImGui_ImplGlfw_InitForOpenGL(main_window->window(), true);
+    ImGui_ImplSDL3_InitForOpenGL(main_window->window(), main_window->glContext());
     ImGui_ImplOpenGL3_Init(main_window->glslVersion().c_str());
     // Load Fonts
     // - If no fonts are loaded, dear imgui will use the default font. You can also load multiple fonts and use
@@ -77,6 +70,12 @@ GUI::GUI(std::string name, int width, int height) {
 
     // build cursor here
     buildElement<MouseCursor>(40, 40);
+
+#ifdef __EMSCRIPTEN__
+    // For an Emscripten build we are disabling file-system access, so let's not attempt to do a fopen() of the
+    // imgui.ini file. You may manually call LoadIniSettingsFromMemory() to load settings from your own storage.
+    io.IniFilename = nullptr;
+#endif
 }
 
 MouseCursor &GUI::getCursor() { return *(static_cast<MouseCursor *>(element_map_[0].get())); }
@@ -95,21 +94,51 @@ int GUI::width() const { return mainWindow().width(); }
 
 int GUI::height() const { return mainWindow().height(); }
 
-bool GUI::shouldClose() const { return mainWindow().shouldClose(); }
+bool GUI::shouldClose() const { return done_; }
+
+bool GUI::processEvent(SDL_Event *event) {
+    // Poll and handle events (inputs, window resize, etc.)
+    // You can read the io.WantCaptureMouse, io.WantCaptureKeyboard flags to tell if dear imgui wants to use your
+    // inputs.
+    // - When io.WantCaptureMouse is true, do not dispatch mouse input data to your main application, or clear/overwrite
+    // your copy of the mouse data.
+    // - When io.WantCaptureKeyboard is true, do not dispatch keyboard input data to your main application, or
+    // clear/overwrite your copy of the keyboard data. Generally you may always pass all inputs to dear imgui, and hide
+    // them from your application based on those two flags. [If using SDL_MAIN_USE_CALLBACKS: call
+    // ImGui_ImplSDL3_ProcessEvent() from your SDL_AppEvent() function]
+    ImGui_ImplSDL3_ProcessEvent(event);
+    if (event->type == SDL_EVENT_QUIT)
+        done_ = true;
+    if (event->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
+        event->window.windowID == SDL_GetWindowID(mainWindow().window()))
+        done_ = true;
+    return done_;
+}
 
 void GUI::update() {
     // Poll and handle events (inputs, window resize, etc.)
     // You can read the io.WantCaptureMouse, io.WantCaptureKeyboard flags to tell if dear imgui wants to use your
     // inputs.
-    // - When io.WantCaptureMouse is true, do not dispatch mouse input data to your main application, or
-    // clear/overwrite your copy of the mouse data.
+    // - When io.WantCaptureMouse is true, do not dispatch mouse input data to your main application, or clear/overwrite
+    // your copy of the mouse data.
     // - When io.WantCaptureKeyboard is true, do not dispatch keyboard input data to your main application, or
-    // clear/overwrite your copy of the keyboard data. Generally you may always pass all inputs to dear imgui, and
-    // hide them from your application based on those two flags.
-    glfwPollEvents();
+    // clear/overwrite your copy of the keyboard data. Generally you may always pass all inputs to dear imgui, and hide
+    // them from your application based on those two flags. [If using SDL_MAIN_USE_CALLBACKS: call
+    // ImGui_ImplSDL3_ProcessEvent() from your SDL_AppEvent() function]
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        processEvent(&event);
+    }
+
+    // [If using SDL_MAIN_USE_CALLBACKS: all code below would likely be your SDL_AppIterate() function]
+    if (SDL_GetWindowFlags(mainWindow().window()) & SDL_WINDOW_MINIMIZED) {
+        SDL_Delay(10);
+        return;
+    }
+
     // Start the Dear ImGui frame
     ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplGlfw_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
 
     // each loop check closed element
@@ -140,21 +169,19 @@ void GUI::postUpdate() {
     ImGuiIO &io = ImGui::GetIO();
     dpi_.x() = io.DisplayFramebufferScale.x;
     dpi_.y() = io.DisplayFramebufferScale.y;
+    // Update and Render additional Platform Windows
+    // (Platform functions may change the current OpenGL context, so we save/restore it to make it easier to paste this
+    // code elsewhere.
+    //  For this specific demo app we could also call SDL_GL_MakeCurrent(window, gl_context) directly)
     if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
-        GLFWwindow *backup_current_context = glfwGetCurrentContext();
+        SDL_Window *backup_current_window = SDL_GL_GetCurrentWindow();
+        SDL_GLContext backup_current_context = SDL_GL_GetCurrentContext();
         ImGui::UpdatePlatformWindows();
         ImGui::RenderPlatformWindowsDefault();
-        glfwMakeContextCurrent(backup_current_context);
+        SDL_GL_MakeCurrent(backup_current_window, backup_current_context);
     }
-    glfwSwapBuffers(mainWindow().window());
-}
 
-void GUI::run() {
-    while (!mainWindow().shouldClose()) {
-        update();
-        // system_graph.execute();
-        postUpdate();
-    }
+    SDL_GL_SwapWindow(mainWindow().window());
 }
 
 void GUI::update(UIElementHandle cur_handle) {
@@ -206,8 +233,10 @@ GUI::~GUI() { destroy(); }
 
 void GUI::destroy() {
     assets_manager.destroy();
+    // Cleanup
+    // [If using SDL_MAIN_USE_CALLBACKS: all code below would likely be your SDL_AppQuit() function]
     ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplGlfw_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
     destroy(mainWindow().handle());
 }

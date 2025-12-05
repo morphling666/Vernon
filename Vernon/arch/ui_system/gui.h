@@ -100,12 +100,13 @@ public:
     int width() const;
     int height() const;
     auto fps() const { return fps_; }
-    void run();
+
     void destroy(UIElementHandle cur_handle);
     void update(UIElementHandle cur_handle);
     void destroy();
 
     bool shouldClose() const;
+    bool processEvent(SDL_Event *event);
     void update();
     void postUpdate();
 
@@ -132,6 +133,7 @@ private:
     std::chrono::time_point<std::chrono::high_resolution_clock> prev_timestamp;
     std::optional<std::chrono::time_point<std::chrono::high_resolution_clock>> cur_timestamp;
     long long fps_{0};
+    bool done_{false};
 };
 
 } // namespace vernon

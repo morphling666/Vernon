@@ -4,31 +4,6 @@
 #include <iostream>
 namespace vernon {
 
-py::module_ &PythonEnv::pyModule(const std::string &name) {
-    // if module not exist, import module first
-    if (!instance().modules.count(name)) {
-        instance().modules[name] = py::module::import(name.c_str());
-    }
-    return instance().modules[name];
-}
-
-PythonEnv::PythonEnv() {
-    py::initialize_interpreter();
-    // use venv packages
-    py::module sys = py::module::import("sys");
-    sys.attr("path").attr("append")(python_pkg_dir);
-}
-
-PythonEnv::~PythonEnv() {
-    instance().modules.clear();
-    py::finalize_interpreter();
-}
-
-PythonEnv &PythonEnv::instance() {
-    static PythonEnv py_env;
-    return py_env;
-}
-
 double VernonTimer::scene_current_time = 0.0;
 double VernonTimer::scene_startup_time = 0.0;
 
