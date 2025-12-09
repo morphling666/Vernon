@@ -82,9 +82,9 @@ void Scene::bvhRebuild() {
     /// FIXME: Build bvh of scene
     bvh_.buildBVHTree(
         flatten_components_.begin(), flatten_components_.end(),
-        [](auto it) {
+        [](auto iter) {
             utils::BVHPrimitive prim;
-            Primitive3f *comp = it->first;
+            Primitive3f *comp = iter->first;
             prim.aabb = comp->getAxisAlignedBound();
             prim.centroid = comp->center();
             prim.ray_intersection = [comp](const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) {
@@ -202,25 +202,6 @@ void Scene::removeFlattenComponents(Object *obj) {
     for (auto *sub_obj : obj->objects()) {
         removeFlattenComponents(sub_obj);
     }
-}
-
-int Scene::loadObject(const std::string &objPath, objectType type) {
-    std::ifstream file(objPath);
-    if (!file.is_open()) {
-        VLogging.getLogger("Scene").VWarning("object file {} open failed", objPath);
-        return -1;
-    }
-    file.close();
-    // if (type == POLY_MESH) {
-    //     std::shared_ptr<Object> obj = std::make_shared<Object>();
-    //     obj->addGeometryComponent<DeformableMeshComponent>(objPath);
-    //     addObject(obj);
-    // } else if (type == POINTS_CLOUD) {
-    //     std::shared_ptr<Object> obj = std::make_shared<Object>();
-    //     obj->addGeometryComponent<DeformableMeshComponent>()->reconstructMesh(objPath);
-    //     addObject(obj);
-    // }
-    return 0;
 }
 
 void tetrahedronTest(std::unique_ptr<geometry::Delaunay::Delaunay3D> &tetra) {

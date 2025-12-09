@@ -144,7 +144,7 @@ public:
     }
 
     /// \brief normalize a point relative to aabb, min_v will be 0-vector, max_v will be 1-vector
-    Eigen::Vector<T, DIM> normalization(const Eigen::Vector<T, DIM> &point) {
+    Eigen::Vector<T, DIM> normalization(const Eigen::Vector<T, DIM> &point) const {
         Eigen::Vector<T, DIM> offset = point - min_vertex;
         T epsilon = 1e-8;
         for (int i = 0; i < DIM; ++i) {

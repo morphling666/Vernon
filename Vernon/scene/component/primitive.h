@@ -11,6 +11,7 @@ template <typename T, int DIM> class Primitive : public utils::Transform<T, DIM>
     using TransformBase = utils::Transform<T, DIM>;
 
 public:
+    class TransformUpdate {};
     Primitive(const std::string name = "") : name_(std::move(name)) {}
     // define copy and move because evenbundle delete all
     Primitive(const Primitive &primitive) noexcept { *this = primitive; }
@@ -45,6 +46,10 @@ public:
 
     Eigen::Matrix<T, DIM + 1, DIM + 1> model() const {
         return TransformBase::frame_.getWorldTransform() * TransformBase::rest_frame_.getWorldTransform().inverse();
+    }
+    void frameUpdate() override {
+        // emit transform update
+        emit(TransformUpdate{});
     }
 
     virtual Eigen::Vector<T, DIM> center() const { return Eigen::Vector<T, DIM>::Zero(); }

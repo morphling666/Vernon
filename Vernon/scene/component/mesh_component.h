@@ -9,8 +9,6 @@ namespace vernon {
 /// \brief mesh component include geometry and material
 template <typename MeshTy> class SurfaceMeshComponent : public Primitive3f {
 public:
-    class TransformUpdate {};
-
     SurfaceMeshComponent(std::string name = "") : Primitive3f(std::move(name)) {}
     SurfaceMeshComponent(const SurfaceMeshComponent &comp) { *this = comp; }
     SurfaceMeshComponent(SurfaceMeshComponent &&comp) noexcept { *this = std::move(comp); }
@@ -64,10 +62,12 @@ public:
 
     void rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const override {
         /// TODO: add implementation for rayIntersection (see PolygonMesh as reference)
+        // mesh_->rayIntersection(transformed_ray, intersection);
     }
     void regionSelection(geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
                          std::function<bool(geometry::ShapeRelation)> filter) const override {
         /// TODO: add implementation for regionSelection (see PolygonMesh as reference)
+        // mesh_->regionSelection(transformed_region, relation, filter);
     }
     /// \brief build bvh if neccessary
     void buildBVH() {
