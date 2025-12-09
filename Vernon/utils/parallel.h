@@ -32,10 +32,13 @@ public:
 template <typename IterTy, typename F>
 std::enable_if_t<!is_random_access_iter<IterTy>, void> parallelFor(IterTy begin, IterTy end, F func) {
     size_t worker_num = TaskGraphManager::workerNum();
+    std::vector<TaskHandle> handles;
     for (auto iter = begin; iter != end; ++iter) {
-        TaskGraphManager::createTask(ExecThreadKind::WorkerThread, [iter, func]() { func(*iter); });
+        handles.push_back(TaskGraphManager::createTask(ExecThreadKind::WorkerThread, [iter, func]() { func(*iter); }));
     }
-    TaskGraphManager::completeAll();
+    for (const auto &handle : handles) {
+        TaskGraphManager::complete(handle);
+    }
 }
 
 template <typename IterTy, typename F>
@@ -45,21 +48,24 @@ std::enable_if_t<is_random_access_iter<IterTy>, void> parallelFor(IterTy begin, 
     size_t avg = size / worker_num;
     size_t rem = size % worker_num;
     IterTy base_iter = begin;
+    std::vector<TaskHandle> handles;
     for (int i = 0; i < worker_num; ++i) {
-        ExecThreadKind exec_kind = i == 0 ? ExecThreadKind::MainThread : ExecThreadKind::WorkerThread;
+        ExecThreadKind exec_kind = ExecThreadKind::WorkerThread;
         size_t stride = avg;
         if (rem > 0) {
             stride += 1;
             --rem;
         }
-        TaskGraphManager::createTask(exec_kind, [base_iter, stride, func]() {
+        handles.push_back(TaskGraphManager::createTask(exec_kind, [base_iter, stride, func]() {
             for (auto it = base_iter; it != base_iter + stride; ++it) {
                 func(*it);
             }
-        });
+        }));
         base_iter += stride;
     }
-    TaskGraphManager::completeAll();
+    for (const auto &handle : handles) {
+        TaskGraphManager::complete(handle);
+    }
 }
 
 void parallelIndexFor(int begin, int end, std::function<void(int)> func);
