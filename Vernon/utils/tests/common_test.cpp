@@ -82,3 +82,12 @@ TEST(CommonTest, Subsets) {
     all = utils::subsets(items.begin(), items.end());
     EXPECT_EQ(all.size(), (1UL << elem_size));
 }
+
+TEST(UUIDTest, V4Generator) {
+    int num = 1000000;
+    std::unordered_set<std::string> uuids;
+    for (int i = 0; i < num; ++i) {
+        uuids.insert(generateUUIDv4());
+    }
+    EXPECT_EQ(uuids.size(), num);
+}

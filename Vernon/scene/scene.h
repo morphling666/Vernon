@@ -1,27 +1,31 @@
 #ifndef VERNON_SCENE_H
 #define VERNON_SCENE_H
 
+#include "geometry/common/common.hpp"
 #include "geometry/voronoi/delaunay3D.h"
 #include "procedual_generator/terrain.h"
 #include "render/camera.h"
 #include "render/light/light.h"
 #include "render/pass/render_group.h"
 #include "render/render_graph.h"
+#include "utils/bvh.h"
+// #include "utils/bvh.hpp"
 #include "utils/container.h"
 
 #include "reflection/serialization.h"
 
 namespace vernon {
 
-enum objectType { POLY_MESH, POINTS_CLOUD, CURVE };
 enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
-enum RenderView { EDIT_VIEW, GAME_VIEW };
 
 using ObjectId = size_t;
 using ObjectGroupId = size_t;
 using LightId = size_t;
 using CameraId = size_t;
 
+struct ObjectIntersection : public RayIntersectionf {
+    // utils::BVHPrimHandle handle{nullptr};
+};
 class Scene : public utils::EventBundle {
 public:
     // event list
@@ -54,8 +58,6 @@ public:
     std::vector<std::shared_ptr<Object>> getRootObjects() const;
 
     render::RenderContext *renderContext() { return &render_context_; }
-
-    int loadObject(const std::string &objPath, objectType type = POLY_MESH);
     // void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
     // void animationStart() { animation_init = true; }
     // void animationPlay(float ts);

@@ -1,5 +1,5 @@
 #include "arch/ecs_old/entity_manager.h"
-#include "utils/bvh.h"
+#include "utils/bvh.hpp"
 #include <gtest/gtest.h>
 #include <random>
 using namespace vernon;
@@ -93,11 +93,12 @@ TEST_F(BVHTest, BVHEcs) {
     std::cout << "generate vertex end" << std::endl;
     utils::BVHTree bvh(
         primitives.begin(), primitives.end(),
-        [this](auto it) {
+        [this](auto iter) {
             utils::BVHPrimitive prim;
-            prim.centroid = manager.getComponent<VertexTest>(*it).centroid;
-            prim.aabb = manager.getComponent<geometry::AxisAlignedBound3f>(*it);
-            prim.ray_intersection = manager.getComponent<geometry::RayIntersectFunction>(*it);
+            prim.handle = &(*iter);
+            prim.centroid = manager.getComponent<VertexTest>(*iter).centroid;
+            prim.aabb = manager.getComponent<geometry::AxisAlignedBound3f>(*iter);
+            prim.ray_intersection = manager.getComponent<geometry::RayIntersectFunction>(*iter);
             return prim;
         },
         utils::BVHTree::HLBVH);
