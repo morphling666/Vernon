@@ -133,13 +133,17 @@ public:
         max_prim_size_ = tree.max_prim_size_;
         split_method_ = tree.split_method_;
         primitives_ = tree.primitives_;
+        action_queue_ = tree.action_queue_;
         buildBVHTree();
         return *this;
     }
     BVHTree &operator=(BVHTree &&tree) noexcept {
+        deleteNode(root_);
         max_prim_size_ = tree.max_prim_size_;
         split_method_ = tree.split_method_;
         root_ = tree.root_;
+        action_queue_ = std::move(tree.action_queue_);
+        leaf_map_ = std::move(tree.leaf_map_);
         // make moved tree do not delete node when dtor
         tree.root_ = nullptr;
         return *this;
@@ -157,8 +161,128 @@ public:
     bool empty() const { return root_ == nullptr; }
     /// \brief refit bvh when some node update(translate/rotate/scale or deform) O(logn)
     void refitOne(const BVHPrimitive &prim) {
-        tryRebuild([this, prim]() { refitOne(prim); });
+        tryRebuild([this, prim]() { refitImpl(prim); });
+        // when new_bvh is sustitute origin one, wait lock
         std::lock_guard<std::mutex> lk(tree_mutex_);
+        refitImpl(prim);
+    }
+    /// \brief rebuild bvh
+    void rebuild() {
+        deleteNode(root_);
+        buildBVHTree();
+    }
+    /// \brief insert primitve runtime, incrementally update bvh
+    void insert(const BVHPrimitive &prim) {
+        tryRebuild([this, prim]() { insertImpl(prim); });
+        std::lock_guard<std::mutex> lk(tree_mutex_);
+        insertImpl(prim);
+    }
+    /// \brief erase primitve runtime, incrementally update bvh
+    void erase(BVHPrimHandle handle) {
+        tryRebuild([this, handle]() { eraseImpl(handle); });
+        std::lock_guard<std::mutex> lk(tree_mutex_);
+        eraseImpl(handle);
+    }
+    /// \brief rayInersection to get object/face/edge/vertex level information
+    template <typename IntersectionType>
+    void rayIntersect(const geometry::Ray3f &ray, IntersectionType &intersection) const {
+        static_assert(std::is_base_of_v<geometry::RayIntersectionf, IntersectionType>,
+                      "IntersectionType should be derived from Intersection");
+        rayIntersection(root_, ray, intersection);
+    }
+    /// \brief regionSelect to get object/face/edge/vertex level information
+    template <typename RelationType>
+    void regionSelect(geometry::Frustum3f &region, RelationType &relations,
+                      std::function<bool(geometry::ShapeRelation)> filter) const {
+        regionSelection(root_, region, relations, filter);
+    }
+    void traverse(BVHNode *node, const std::function<void(const BVHNode &)> &callback = nullptr) {
+        if (node == nullptr) {
+            return;
+        }
+        if (callback) {
+            callback(*node);
+        }
+        traverse(node->left, callback);
+        traverse(node->right, callback);
+    }
+    void printTree() {
+        traverse(root_, [](const BVHNode &node) {
+            std::cout << "node type=" << static_cast<int>(node.node_type) << "node aabb=" << node.box.minVertex()
+                      << ", " << node.box.maxVertex() << std::endl;
+        });
+    }
+    /// \brief cleanup tree
+    void clear() {
+        std::cout << "clear get lock" << std::endl;
+        if (handle != -1) {
+            TaskGraphManager::complete(handle);
+        }
+        std::lock_guard<std::mutex> lk(tree_mutex_);
+        deleteNode(root_);
+        root_ = nullptr;
+    }
+    ~BVHTree() { clear(); }
+
+private:
+    void buildBVHTree() {
+        int prim_size = primitives_.size();
+        std::vector<BVHPrimitive> ordered_prim(prim_size);
+        if (split_method_ == MIDDLE) {
+            int ordered_prim_offset = 0;
+            root_ = recursiveBuildBVHTree(0, prim_size, ordered_prim, ordered_prim_offset);
+        } else {
+            std::cout << "build HLBVH: prim size=" << prim_size << std::endl;
+            root_ = buildHLBVHTree(ordered_prim);
+        }
+        primitives_ = std::move(ordered_prim);
+        // std::swap(primitives_, ordered_prim);
+        /*nodes.resize(total_nodes, LinearBVHNode());
+        int offset = 0;
+        flattenBVHTree(root, offset);*/
+    }
+    /// \brief rebuild bvh tree when rebuild condition match
+    void tryRebuild(std::function<void()> action) {
+        if (!in_rebuild_.load(std::memory_order_acquire)) {
+            if (triggerRebuild()) {
+                in_rebuild_.store(true, std::memory_order_release);
+                action_queue_.push(std::move(action));
+                std::cout << "first push action" << std::endl;
+                std::vector<BVHPrimitive> prim_snapshot = primitives_;
+                handle = TaskGraphManager::createTask(
+                    ExecThreadKind::WorkerThread, [this, prim_snapshot = std::move(prim_snapshot)]() {
+                        std::cout << "start rebuild" << std::endl;
+                        BVHTree new_bvh(
+                            prim_snapshot.begin(), prim_snapshot.end(), [](auto iter) { return *iter; }, split_method_);
+                        // prevent
+                        std::cout << "try get lock" << std::endl;
+                        std::lock_guard<std::mutex> lk(tree_mutex_);
+                        deleteNode(root_);
+                        max_prim_size_ = new_bvh.max_prim_size_;
+                        split_method_ = new_bvh.split_method_;
+                        root_ = new_bvh.root_;
+                        leaf_map_ = std::move(new_bvh.leaf_map_);
+                        // make moved tree do not delete node when dtor
+                        new_bvh.root_ = nullptr;
+
+                        std::cout << "substitute end" << std::endl;
+                        while (!action_queue_.empty()) {
+                            // catchup
+                            action_queue_.front()();
+                            action_queue_.pop();
+                        }
+                        dirty_count_ = 0;
+                        in_rebuild_.store(false, std::memory_order_release);
+                        std::cout << "replay finish" << std::endl;
+                    });
+            }
+        } else {
+            // in rebuild push action to queue
+            std::cout << "in rebuild push action" << std::endl;
+            action_queue_.push(std::move(action));
+        }
+    }
+    void refitImpl(const BVHPrimitive &prim) {
         if (leaf_map_.count(prim.handle)) {
             // not trigger, directly refit
             BVHNode *node = leaf_map_[prim.handle];
@@ -185,23 +309,12 @@ public:
             ++dirty_count_;
         }
     }
-    /// \brief rebuild bvh
-    void rebuild() {
-        deleteNode(root_);
-        buildBVHTree();
-    }
-    /// \brief insert primitve runtime, incrementally update bvh
-    void insert(const BVHPrimitive &prim) {
-        tryRebuild([this, prim]() { insert(prim); });
-        std::lock_guard<std::mutex> lk(tree_mutex_);
+    void insertImpl(const BVHPrimitive &prim) {
         primitives_.emplace_back(prim);
         recursiveInsert(root_, prim);
         ++dirty_count_;
     }
-    /// \brief erase primitve runtime, incrementally update bvh
-    void erase(BVHPrimHandle handle) {
-        tryRebuild([this, handle]() { erase(handle); });
-        std::lock_guard<std::mutex> lk(tree_mutex_);
+    void eraseImpl(BVHPrimHandle handle) {
         if (leaf_map_.count(handle)) {
             // find prim
             BVHNode *node = leaf_map_[handle];
@@ -249,81 +362,6 @@ public:
                 delete node;
             }
             ++dirty_count_;
-        }
-    }
-    /// \brief rayInersection to get object/face/edge/vertex level information
-    template <typename IntersectionType>
-    void rayIntersect(const geometry::Ray3f &ray, IntersectionType &intersection) const {
-        static_assert(std::is_base_of_v<geometry::RayIntersectionf, IntersectionType>,
-                      "IntersectionType should be derived from Intersection");
-        rayIntersection(root_, ray, intersection);
-    }
-    /// \brief regionSelect to get object/face/edge/vertex level information
-    template <typename RelationType>
-    void regionSelect(geometry::Frustum3f &region, RelationType &relations,
-                      std::function<bool(geometry::ShapeRelation)> filter) const {
-        regionSelection(root_, region, relations, filter);
-    }
-    void traverse(BVHNode *node, const std::function<void(const BVHNode &)> &callback = nullptr) {
-        if (node == nullptr) {
-            return;
-        }
-        if (callback) {
-            callback(*node);
-        }
-        traverse(node->left, callback);
-        traverse(node->right, callback);
-    }
-    void printTree() {
-        traverse(root_, [](const BVHNode &node) {
-            std::cout << "node type=" << static_cast<int>(node.node_type) << "node aabb=" << node.box.minVertex()
-                      << ", " << node.box.maxVertex() << std::endl;
-        });
-    }
-    /// \brief cleanup tree
-    void clear() {
-        deleteNode(root_);
-        root_ = nullptr;
-    }
-    ~BVHTree() { clear(); }
-
-private:
-    void buildBVHTree() {
-        int prim_size = primitives_.size();
-        std::vector<BVHPrimitive> ordered_prim(prim_size);
-        if (split_method_ == MIDDLE) {
-            int ordered_prim_offset = 0;
-            root_ = recursiveBuildBVHTree(0, prim_size, ordered_prim, ordered_prim_offset);
-        } else {
-            root_ = buildHLBVHTree(ordered_prim);
-        }
-        primitives_ = std::move(ordered_prim);
-        // std::swap(primitives_, ordered_prim);
-        /*nodes.resize(total_nodes, LinearBVHNode());
-        int offset = 0;
-        flattenBVHTree(root, offset);*/
-    }
-    /// \brief rebuild bvh tree when rebuild condition match
-    void tryRebuild(std::function<void()> action) {
-        if (in_rebuild_.load(std::memory_order_acquire)) {
-            if (triggerRebuild()) {
-                in_rebuild_.store(true, std::memory_order_release);
-                action_queue_.push(std::move(action));
-                TaskGraphManager::createTask(ExecThreadKind::WorkerThread, [this]() {
-                    BVHTree new_bvh(
-                        primitives_.begin(), primitives_.end(), [](auto iter) { return *iter; }, split_method_);
-                    {
-                        std::lock_guard<std::mutex> lk(tree_mutex_);
-                        *this = std::move(new_bvh);
-                    }
-                    while (!action_queue_.empty()) {
-                        // catchup
-                        action_queue_.front()();
-                        action_queue_.pop();
-                    }
-                    in_rebuild_.store(false, std::memory_order_release);
-                });
-            }
         }
     }
     /// \brief helper function for insert
@@ -435,6 +473,7 @@ private:
             int j = 0;
             for (int i = start; i < end; ++i) {
                 ordered_prim[first_prim_offset + j] = primitives_[i];
+                leaf_map_[primitives_[i].handle] = node;
                 ++j;
             }
             node->initLeaf(first_prim_offset, prim_size, std::move(bound));
@@ -648,6 +687,7 @@ private:
             for (int i = 0; i < primitive_size; ++i) {
                 ordered_prims[first_prim_offset + i] = *mortons[i].prim;
                 box.Union(mortons[i].prim->aabb);
+                leaf_map_[mortons[i].prim->handle] = node;
             }
             node->initLeaf(first_prim_offset, primitive_size, std::move(box));
             return node;
@@ -785,6 +825,7 @@ private:
     // default policy to regenerate bvh: dirty_count exceed threshold
     int dirty_count_{0};
     int dirty_threshold_{10};
+    TaskHandle handle{-1};
 };
 
 } // namespace vernon::utils
