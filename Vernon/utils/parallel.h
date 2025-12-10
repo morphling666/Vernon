@@ -56,11 +56,13 @@ std::enable_if_t<is_random_access_iter<IterTy>, void> parallelFor(IterTy begin, 
             stride += 1;
             --rem;
         }
-        handles.push_back(TaskGraphManager::createTask(exec_kind, [base_iter, stride, func]() {
-            for (auto it = base_iter; it != base_iter + stride; ++it) {
-                func(*it);
-            }
-        }));
+        if (stride > 0) {
+            handles.push_back(TaskGraphManager::createTask(exec_kind, [base_iter, stride, func]() {
+                for (auto it = base_iter; it != base_iter + stride; ++it) {
+                    func(*it);
+                }
+            }));
+        }
         base_iter += stride;
     }
     for (const auto &handle : handles) {

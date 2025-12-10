@@ -64,6 +64,7 @@ struct BVHNode {
         left = l;
         right = r;
         primitive_size = 0;
+        box = geometry::AxisAlignedBound3f();
         if (l != nullptr) {
             left->parent = this;
             box.Union(l->box);
@@ -130,6 +131,9 @@ public:
     BVHTree(const BVHTree &tree) { *this = tree; }
     BVHTree(BVHTree &&tree) noexcept { *this = std::move(tree); }
     BVHTree &operator=(const BVHTree &tree) {
+        // wait rebuild finish first
+        waitRebuild();
+        tree.waitRebuild();
         max_prim_size_ = tree.max_prim_size_;
         split_method_ = tree.split_method_;
         primitives_ = tree.primitives_;
@@ -138,12 +142,17 @@ public:
         return *this;
     }
     BVHTree &operator=(BVHTree &&tree) noexcept {
+        // wait rebuild finish first
+        waitRebuild();
+        tree.waitRebuild();
         deleteNode(root_);
         max_prim_size_ = tree.max_prim_size_;
         split_method_ = tree.split_method_;
         root_ = tree.root_;
         action_queue_ = std::move(tree.action_queue_);
         leaf_map_ = std::move(tree.leaf_map_);
+        primitives_ = std::move(tree.primitives_);
+        total_nodes_ = tree.total_nodes_;
         // make moved tree do not delete node when dtor
         tree.root_ = nullptr;
         return *this;
@@ -214,10 +223,7 @@ public:
     }
     /// \brief cleanup tree
     void clear() {
-        std::cout << "clear get lock" << std::endl;
-        if (handle != -1) {
-            TaskGraphManager::complete(handle);
-        }
+        waitRebuild();
         std::lock_guard<std::mutex> lk(tree_mutex_);
         deleteNode(root_);
         root_ = nullptr;
@@ -225,6 +231,11 @@ public:
     ~BVHTree() { clear(); }
 
 private:
+    void waitRebuild() const {
+        if (handle != -1) {
+            TaskGraphManager::complete(handle);
+        }
+    }
     void buildBVHTree() {
         int prim_size = primitives_.size();
         std::vector<BVHPrimitive> ordered_prim(prim_size);
@@ -232,7 +243,6 @@ private:
             int ordered_prim_offset = 0;
             root_ = recursiveBuildBVHTree(0, prim_size, ordered_prim, ordered_prim_offset);
         } else {
-            std::cout << "build HLBVH: prim size=" << prim_size << std::endl;
             root_ = buildHLBVHTree(ordered_prim);
         }
         primitives_ = std::move(ordered_prim);
@@ -247,25 +257,23 @@ private:
             if (triggerRebuild()) {
                 in_rebuild_.store(true, std::memory_order_release);
                 action_queue_.push(std::move(action));
-                std::cout << "first push action" << std::endl;
                 std::vector<BVHPrimitive> prim_snapshot = primitives_;
                 handle = TaskGraphManager::createTask(
                     ExecThreadKind::WorkerThread, [this, prim_snapshot = std::move(prim_snapshot)]() {
-                        std::cout << "start rebuild" << std::endl;
                         BVHTree new_bvh(
                             prim_snapshot.begin(), prim_snapshot.end(), [](auto iter) { return *iter; }, split_method_);
                         // prevent
-                        std::cout << "try get lock" << std::endl;
                         std::lock_guard<std::mutex> lk(tree_mutex_);
                         deleteNode(root_);
                         max_prim_size_ = new_bvh.max_prim_size_;
                         split_method_ = new_bvh.split_method_;
                         root_ = new_bvh.root_;
                         leaf_map_ = std::move(new_bvh.leaf_map_);
+                        total_nodes_ = new_bvh.total_nodes_;
+                        primitives_ = std::move(new_bvh.primitives_);
                         // make moved tree do not delete node when dtor
                         new_bvh.root_ = nullptr;
-
-                        std::cout << "substitute end" << std::endl;
+                        // catchup actions
                         while (!action_queue_.empty()) {
                             // catchup
                             action_queue_.front()();
@@ -273,12 +281,10 @@ private:
                         }
                         dirty_count_ = 0;
                         in_rebuild_.store(false, std::memory_order_release);
-                        std::cout << "replay finish" << std::endl;
                     });
             }
         } else {
             // in rebuild push action to queue
-            std::cout << "in rebuild push action" << std::endl;
             action_queue_.push(std::move(action));
         }
     }
@@ -286,19 +292,23 @@ private:
         if (leaf_map_.count(prim.handle)) {
             // not trigger, directly refit
             BVHNode *node = leaf_map_[prim.handle];
-            size_t idx = 0;
+            size_t index = 0;
+            geometry::AxisAlignedBound3f aabb;
             for (size_t i = 0; i < node->primitive_size; ++i) {
-                idx = i + node->first_primitive_offset;
+                size_t idx = i + node->first_primitive_offset;
                 if (primitives_[idx].handle == prim.handle) {
-                    break;
+                    index = idx;
+                } else {
+                    aabb.Union(primitives_[idx].aabb);
                 }
             }
             // replace primitive
-            primitives_[idx] = prim;
+            primitives_[index] = prim;
             // bottom-up update tree
-            node->box.Union(prim.aabb);
+            node->box = std::move(aabb);
             while (node->parent != nullptr) {
                 node = node->parent;
+                node->box = geometry::AxisAlignedBound3f();
                 if (node->left != nullptr) {
                     node->box.Union(node->left->box);
                 }
@@ -310,9 +320,12 @@ private:
         }
     }
     void insertImpl(const BVHPrimitive &prim) {
-        primitives_.emplace_back(prim);
-        recursiveInsert(root_, prim);
-        ++dirty_count_;
+        // avoid insert same primitive
+        if (!leaf_map_.count(prim.handle)) {
+            primitives_.emplace_back(prim);
+            recursiveInsert(root_, prim);
+            ++dirty_count_;
+        }
     }
     void eraseImpl(BVHPrimHandle handle) {
         if (leaf_map_.count(handle)) {
@@ -361,6 +374,7 @@ private:
             for (auto *node : nodes_to_erase) {
                 delete node;
             }
+            leaf_map_.erase(handle);
             ++dirty_count_;
         }
     }
@@ -378,7 +392,19 @@ private:
             // always create new leaf node when incrmental insert, so that won't break primitives seuqnece
             BVHNode *new_leaf = new BVHNode();
             new_leaf->initLeaf(primitives_.size() - 1, 1, prim.aabb);
-            node->initInterior(0, new_leaf, node->right);
+            // leaf node will be interior node
+            if (node->node_type == BVHNodeType::LeafNode) {
+                // create a new right leaf node
+                BVHNode *new_right_leaf = new BVHNode();
+                for (size_t i = 0; i < node->primitive_size; ++i) {
+                    size_t idx = i + node->first_primitive_offset;
+                    leaf_map_[primitives_[idx].handle] = new_right_leaf;
+                }
+                new_right_leaf->initLeaf(node->first_primitive_offset, node->primitive_size, node->box);
+                node->initInterior(0, new_leaf, new_right_leaf);
+            } else {
+                node->initInterior(0, new_leaf, node->right);
+            }
             leaf_map_[prim.handle] = new_leaf;
             ++total_nodes_;
             return;
@@ -392,6 +418,7 @@ private:
             // always create new leaf node when incrmental insert, so that won't break primitives seuqnece
             BVHNode *new_leaf = new BVHNode();
             new_leaf->initLeaf(primitives_.size() - 1, 1, prim.aabb);
+            // must be interior node
             node->initInterior(0, node->left, new_leaf);
             leaf_map_[prim.handle] = new_leaf;
             ++total_nodes_;
@@ -403,6 +430,8 @@ private:
             // prefer left node when left_cost == right_cost
             recursiveInsert(node->left, prim);
         }
+        // update box and primitive info
+        node->initInterior(node->split_axis, node->left, node->right);
     }
     size_t livePrimitiveNum(BVHNode *node) const {
         size_t num = 0;
@@ -644,6 +673,12 @@ private:
         }
         std::vector<MortonCode> mortons(prim_size);
         // multi-thread calculate morton code
+        // for (int i = 0; i < prim_size; ++i) {
+        //     float morton_scale = 1024;
+        //     Eigen::Vector3f offset = res.normalization(primitives_[i].centroid);
+        //     mortons[i].encodeMorton3(offset * morton_scale);
+        //     mortons[i].prim = &primitives_[i];
+        // }
         utils::parallelIndexFor(0, prim_size, [&](int i) {
             float morton_scale = 1024;
             Eigen::Vector3f offset = res.normalization(primitives_[i].centroid);
@@ -666,6 +701,14 @@ private:
         std::atomic<int> atomic_nodes(0);
         std::atomic<int> first_prim_offset(0);
         // multi-thread build treelet
+        // for (int i = 0; i < treelets.size(); ++i) {
+        //     BVHTreelet &treelet = treelets[i];
+        //     int nodes_created = 0;
+        //     // total 30 bits, we use higher 12 bits for one cluster, subdivide from bit 28 to bit 0
+        //     treelet.nodes = emitHLBVHTreeNodes(29 - 12, &mortons[treelet.start_index], ordered_prim,
+        //                                        treelet.primitive_size, nodes_created, first_prim_offset);
+        //     atomic_nodes += nodes_created;
+        // }
         utils::parallelIndexFor(0, treelets.size(), [&](int i) {
             BVHTreelet &treelet = treelets[i];
             int nodes_created = 0;
@@ -684,11 +727,13 @@ private:
             BVHNode *node = new BVHNode();
             geometry::AxisAlignedBound3f box;
             int first_prim_offset = ordered_prim_offset.fetch_add(primitive_size);
+            std::unique_lock<std::mutex> lk(leaf_mutex_);
             for (int i = 0; i < primitive_size; ++i) {
                 ordered_prims[first_prim_offset + i] = *mortons[i].prim;
                 box.Union(mortons[i].prim->aabb);
                 leaf_map_[mortons[i].prim->handle] = node;
             }
+            lk.unlock();
             node->initLeaf(first_prim_offset, primitive_size, std::move(box));
             return node;
         }
@@ -814,6 +859,7 @@ private:
 
     BVHSplitMethod split_method_{MIDDLE};
     std::vector<BVHPrimitive> primitives_;
+    std::mutex leaf_mutex_;
     std::unordered_map<BVHPrimHandle, BVHNode *> leaf_map_;
     BVHNode *root_{nullptr};
     int max_prim_size_{1};

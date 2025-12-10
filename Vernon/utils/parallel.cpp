@@ -35,11 +35,13 @@ void parallelIndexFor(int begin, int end, std::function<void(int)> func) {
             stride += 1;
             --rem;
         }
-        handles.push_back(TaskGraphManager::createTask(exec_kind, [base_idx, stride, func]() {
-            for (int idx = base_idx; idx != base_idx + stride; ++idx) {
-                func(idx);
-            }
-        }));
+        if (stride > 0) {
+            handles.push_back(TaskGraphManager::createTask(exec_kind, [base_idx, stride, func]() {
+                for (int idx = base_idx; idx != base_idx + stride; ++idx) {
+                    func(idx);
+                }
+            }));
+        }
         base_idx += stride;
     }
     for (auto &handle : handles) {
