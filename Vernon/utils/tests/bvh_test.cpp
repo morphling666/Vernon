@@ -48,7 +48,7 @@ TEST(BVHTest, BVHEcs) {
     std::default_random_engine e{r()};
     std::uniform_real_distribution<float> u(-100.0f, 100.0f);
     std::vector<ecs::Entity> primitives = manager.createEntity<VertexTestArche>(test_num + 1);
-    std::cout << "start vertex init" << std::endl;
+
     for (int i = 0; i < test_num; ++i) {
         Eigen::Vector3f test_p;
         test_p.x() = u(e);
@@ -57,7 +57,7 @@ TEST(BVHTest, BVHEcs) {
         system.initEntity(primitives[i], test_p);
     }
     system.initEntity(primitives[test_num], Eigen::Vector3f(3, 3, 3));
-    std::cout << "generate vertex end" << std::endl;
+
     utils::BVHTree bvh(
         primitives.begin(), primitives.end(),
         [&manager](auto iter) {
@@ -69,12 +69,12 @@ TEST(BVHTest, BVHEcs) {
             return prim;
         },
         utils::BVHTree::HLBVH);
-    // BVHTree bvh(primitives.begin(), primitives.end());
-    std::cout << "build bvh end" << std::endl;
+
     geometry::RayIntersectionf intersect;
     bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
-    std::cout << "inter=" << intersect.is_hit << ",t=" << intersect.t << std::endl;
+    // std::cout << "inter=" << intersect.is_hit << ",t=" << intersect.t << std::endl;
     EXPECT_EQ(intersect.is_hit, true);
+    EXPECT_LT(intersect.t, 5.197);
 }
 
 struct SimpleShape {
@@ -99,11 +99,12 @@ struct SimpleShape {
 };
 
 TEST(BVHTest, BVHRebuild) {
-    const int test_num = 12;
+    const int test_num = 10000;
     std::random_device r;
     std::default_random_engine e{r()};
     std::uniform_real_distribution<float> u(-100.0f, 100.0f);
     std::vector<SimpleShape> primitives;
+    primitives.reserve(test_num * 2 + 1);
     for (int i = 0; i < test_num; ++i) {
         Eigen::Vector3f test_p;
         test_p.x() = u(e);
@@ -112,7 +113,7 @@ TEST(BVHTest, BVHRebuild) {
         primitives.emplace_back(test_p);
     }
     primitives.emplace_back(Eigen::Vector3f(3, 3, 3));
-    std::cout << "generate vertex end" << std::endl;
+
     utils::BVHTree bvh(
         primitives.begin(), primitives.end(),
         [this](auto iter) {
@@ -125,25 +126,51 @@ TEST(BVHTest, BVHRebuild) {
             };
             return prim;
         },
-        utils::BVHTree::HLBVH);
+        utils::BVHTree::HLBVH, 3);
 
-    std::cout << "refit bvh end" << std::endl;
     for (int i = 0; i < test_num; ++i) {
         utils::BVHPrimitive prim;
         SimpleShape &shape = primitives[i];
         prim.handle = &shape;
-        prim.centroid = shape.center;
-        prim.aabb = shape.aabb;
+        SimpleShape new_shape(Eigen::Vector3f(u(e), u(e), u(e)));
+        prim.centroid = new_shape.center;
+        prim.aabb = new_shape.aabb;
         prim.ray_intersection = [i, &primitives](const geometry::Ray3f &ray, geometry::RayIntersectionf &inter) {
             primitives[i].rayIntersect(ray, inter);
         };
         bvh.refitOne(prim);
         geometry::RayIntersectionf intersect;
         bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
-        std::cerr << "inter=" << intersect.is_hit << ",t=" << intersect.t << std::endl;
+        // printf("inter=%d, t=%f\n", intersect.is_hit, intersect.t);
+        EXPECT_EQ(intersect.is_hit, true);
+        EXPECT_LT(intersect.t, 5.197);
     }
-
-    // geometry::RayIntersectionf intersect;
-    // bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
-    // std::cerr << "inter=" << intersect.is_hit << ",t=" << intersect.t << std::endl;
+    for (int i = 0; i < test_num; ++i) {
+        utils::BVHPrimitive prim;
+        SimpleShape &shape = primitives[i];
+        bvh.erase(&shape);
+        geometry::RayIntersectionf intersect;
+        bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
+        // printf("inter=%d, t=%f\n", intersect.is_hit, intersect.t);
+        EXPECT_EQ(intersect.is_hit, true);
+        EXPECT_LT(intersect.t, 5.197);
+    }
+    for (int i = 0; i < test_num; ++i) {
+        utils::BVHPrimitive prim;
+        primitives.emplace_back(Eigen::Vector3f(u(e), u(e), u(e)));
+        SimpleShape &shape = primitives.back();
+        prim.handle = &shape;
+        prim.centroid = shape.center;
+        prim.aabb = shape.aabb;
+        prim.ray_intersection = [i, test_num, &primitives](const geometry::Ray3f &ray,
+                                                           geometry::RayIntersectionf &inter) {
+            primitives[i + 1 + test_num].rayIntersect(ray, inter);
+        };
+        bvh.insert(prim);
+        geometry::RayIntersectionf intersect;
+        bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
+        // printf("inter=%d, t=%f\n", intersect.is_hit, intersect.t);
+        EXPECT_EQ(intersect.is_hit, true);
+        EXPECT_LT(intersect.t, 5.197);
+    }
 }
