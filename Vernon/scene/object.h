@@ -68,9 +68,9 @@ public:
     const ColliderComponents3f &colliders() const { return colliders_; }
     const std::unordered_set<Object *> &objects() const { return objects_; }
 
-    void rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const override;
-    void regionSelection(geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                         std::function<bool(geometry::ShapeRelation)> filter) const override;
+    void rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const;
+    void regionSelection(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+                         std::function<bool(geometry::ShapeRelation)> filter) const;
 
     template <typename PM, typename... Args> PM *setPhysicsMaterial(Args &&...args) {
         physics_material_ = std::make_unique<PM>(std::forward<Args>(args)...);

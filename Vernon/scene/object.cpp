@@ -7,7 +7,7 @@ void Object::rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersecti
     geometries_.rayIntersection(ray, intersection);
 }
 
-void Object::regionSelection(geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+void Object::regionSelection(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
                              std::function<bool(geometry::ShapeRelation)> filter) const {
     geometries_.regionSelection(region, relation, filter);
 }

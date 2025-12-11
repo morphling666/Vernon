@@ -4,7 +4,7 @@
 #include "bmesh.h"
 #include "geometry/shape.hpp"
 #include "mesh_manager.h"
-#include "utils/bvh.h"
+#include "utils/bvh.hpp"
 
 #include <map>
 #include <memory>
@@ -16,10 +16,20 @@
 
 namespace vernon::geometry {
 
-/// \ brief update vertex data or new vertex data
-struct VertexUpdate {
-    VertexId id;
-    bool is_new;
+// vertex, edge, face intersetion info
+struct VertexRayIntersection : public RayIntersectionf {
+    VertexId id{-1};
+    SurfaceMesh *mesh{nullptr};
+};
+
+struct EdgeRayIntersection : public RayIntersectionf {
+    UndirectedEdge edge;
+    SurfaceMesh *mesh{nullptr};
+};
+
+struct FaceRayIntersection : public RayIntersectionf {
+    FaceId id{-1};
+    SurfaceMesh *mesh{nullptr};
 };
 
 struct FaceData {
@@ -89,9 +99,16 @@ public:
 
     const Eigen::Vector3f &center() const { return center_; }
 
-    const geometry::SurfaceMeshAttrBuffer &attributeBuffer(const std::string &group_name = "") const;
+    const SurfaceMeshAttrBuffer &attributeBuffer(const std::string &group_name = "") const;
 
     void buildBounds();
+    /// \brief build bvh if neccessary
+    void buildBVH();
+
+    void rayIntersection(const Ray3f &ray, RayIntersectionf &intersection) const;
+
+    void regionSelection(const Frustum3f &region, ShapeRelationResult &relation,
+                         std::function<bool(ShapeRelation)> filter) const;
 
 protected:
     SurfaceMesh(std::string name = "");
@@ -103,6 +120,8 @@ protected:
     Eigen::Vector3f calcNormal(VertexId vid) const;
     std::unordered_map<VertexId, Eigen::Vector3f> calcNormals() const;
 
+    void faceRayIntersection(FaceId fid, const Ray3f &ray, RayIntersectionf &intersection) const;
+
     // clear up mesh
     void clear();
 
@@ -111,6 +130,8 @@ protected:
     Eigen::Vector3f center_{0, 0, 0};
 
     SurfaceMeshProxy proxy_;
+
+    utils::BVHTree bvh_;
     // data cache, when face is added into manager, the correspond data can be removed
     std::unique_ptr<SurfaceMeshDescriptor> desc_;
 };

@@ -7,7 +7,7 @@ namespace vernon {
 namespace geometry {
 
 template <typename T> struct Frustum3 {
-    ShapeRelation checkRelation(const AxisAlignedBound3<T> &box) {
+    ShapeRelation checkRelation(const AxisAlignedBound3<T> &box) const {
         if (near_plane.checkRelation(box) == ShapeRelation::Disjoint ||
             far_plane.checkRelation(box) == ShapeRelation::Disjoint ||
             left_plane.checkRelation(box) == ShapeRelation::Disjoint ||
@@ -25,7 +25,7 @@ template <typename T> struct Frustum3 {
 
         return ShapeRelation::Intersect;
     }
-    ShapeRelation checkRelation(const Eigen::Vector3f &position) {
+    ShapeRelation checkRelation(const Eigen::Vector3f &position) const {
         if (near_plane.checkRelation(position) == ShapeRelation::Disjoint ||
             far_plane.checkRelation(position) == ShapeRelation::Disjoint ||
             left_plane.checkRelation(position) == ShapeRelation::Disjoint ||
@@ -71,7 +71,7 @@ using Frustum3f = Frustum3<float>;
 using Frustum3d = Frustum3<double>;
 
 using RegionSelectFunction =
-    std::function<void(Frustum3f &, ShapeRelationResult &, std::function<bool(ShapeRelation)>)>;
+    std::function<void(const Frustum3f &, ShapeRelationResult &, std::function<bool(ShapeRelation)>)>;
 
 } // namespace geometry
 } // namespace vernon

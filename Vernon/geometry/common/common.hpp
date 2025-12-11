@@ -67,6 +67,9 @@ using Ray3f = Ray3<float>;
 using Ray3d = Ray3<double>;
 
 template <typename T> struct RayIntersection {
+    // for polymorphsim
+    RayIntersection(bool hit = false, T dist = 0) : is_hit(hit), t(dist) {}
+    virtual ~RayIntersection() = default;
     bool is_hit{false};
     T t{0};
 };

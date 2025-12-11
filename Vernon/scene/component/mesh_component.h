@@ -60,43 +60,17 @@ public:
         return new_aabb;
     }
 
-    void rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const override {
+    void rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const {
         /// TODO: add implementation for rayIntersection (see PolygonMesh as reference)
-        // mesh_->rayIntersection(transformed_ray, intersection);
+        mesh_->rayIntersection(geometry::Ray3f(frame_.mapFromWorldToLocalPosition(ray.position()),
+                                               frame_.mapFromWorldToLocalVector(ray.direction())),
+                               intersection);
     }
-    void regionSelection(geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                         std::function<bool(geometry::ShapeRelation)> filter) const override {
+    void regionSelection(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+                         std::function<bool(geometry::ShapeRelation)> filter) const {
         /// TODO: add implementation for regionSelection (see PolygonMesh as reference)
-        // mesh_->regionSelection(transformed_region, relation, filter);
-    }
-    /// \brief build bvh if neccessary
-    void buildBVH() {
-        bvh_.clear();
-        bvh_.buildBVHTree(
-            mesh_->faceIndice().begin(), mesh_->faceIndice().end(),
-            [this](auto it) {
-                geometry::FaceId fid = *it;
-                utils::BVHPrimitive prim;
-                const auto &face = mesh_->indexFace(fid);
-                prim.centroid.setZero();
-                int vsize = 0;
-                for (const auto &vid : face.vertexIndice()) {
-                    Eigen::Vector3f position = mesh_->vertex(vid);
-                    prim.aabb.Union(position);
-                    prim.centroid += position;
-                    vsize += 1;
-                }
-                prim.centroid /= vsize;
-                prim.ray_intersection = [face](const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) {
-                    /// TODO: add ray intersection of face
-                };
-                prim.region_selection = [face](geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                                               std::function<bool(geometry::ShapeRelation)> filter) {
-                    /// TODO: add region selection of face
-                };
-                return prim;
-            },
-            utils::BVHTree::HLBVH);
+        geometry::Frustum3f transformed_region = region;
+        mesh_->regionSelection(transformed_region, relation, filter);
     }
 
 protected:
@@ -116,6 +90,8 @@ protected:
             }
             updateNormalFromTransform(model);
             mesh_->buildBounds();
+            mesh_->buildBVH();
+            emit(TransformUpdate{});
         }
     }
     void translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) override {
@@ -127,6 +103,8 @@ protected:
                 mesh_->updatePosition(vid, frame_.mapFromWorldToLocalPosition(pos + world_offset));
             }
             mesh_->buildBounds();
+            mesh_->buildBVH();
+            emit(TransformUpdate{});
         }
     }
     void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const utils::Frame3f &ref_frame) override {
@@ -145,6 +123,8 @@ protected:
             updateNormalFromTransform(model);
 
             mesh_->buildBounds();
+            mesh_->buildBVH();
+            emit(TransformUpdate{});
         }
     }
     void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const utils::Frame3f &ref_frame) override {
@@ -161,6 +141,8 @@ protected:
             updateNormalFromTransform(model);
 
             mesh_->buildBounds();
+            mesh_->buildBVH();
+            emit(TransformUpdate{});
         }
     }
     void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const utils::Frame3f &ref_frame) override {
@@ -176,13 +158,14 @@ protected:
             updateNormalFromTransform(trans);
 
             mesh_->buildBounds();
+            mesh_->buildBVH();
+            emit(TransformUpdate{});
         }
     }
 
 private:
     std::shared_ptr<MeshTy> mesh_;
     std::unordered_map<std::string, utils::CopyOnWrite<render::Material>> materials_;
-    utils::BVHTree bvh_;
 };
 
 using NonDeformableMeshComponent = SurfaceMeshComponent<geometry::NonDeformableMesh>;

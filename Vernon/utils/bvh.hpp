@@ -166,19 +166,30 @@ public:
         }
         return root_->box;
     }
+    template <typename Iterator, typename GetBVHPrimitiveFunc>
+    void buildBVHTree(Iterator begin, Iterator end, GetBVHPrimitiveFunc &&get_bvh_primitive,
+                      BVHSplitMethod method = MIDDLE, int max_prim_size = 1) {
+        clear();
+        max_prim_size_ = max_prim_size;
+        split_method_ = method;
+        // "build BVHPrimtive from Iterator"
+        for (auto it = begin; it != end; ++it) {
+            BVHPrimitive prim = std::forward<GetBVHPrimitiveFunc>(get_bvh_primitive)(it);
+            if (prim.handle != nullptr) {
+                // skip invalid node
+                primitives_.emplace_back(std::move(prim));
+            }
+        }
+        buildBVHTree();
+    }
     /// \brief check bvh if it is been built
     bool empty() const { return root_ == nullptr; }
     /// \brief refit bvh when some node update(translate/rotate/scale or deform) O(logn)
     void refitOne(const BVHPrimitive &prim) {
-        tryRebuild([this, prim]() { refitImpl(prim); });
+        // tryRebuild([this, prim]() { refitImpl(prim); });
         // when new_bvh is sustitute origin one, wait lock
         std::lock_guard<std::mutex> lk(tree_mutex_);
         refitImpl(prim);
-    }
-    /// \brief rebuild bvh
-    void rebuild() {
-        deleteNode(root_);
-        buildBVHTree();
     }
     /// \brief insert primitve runtime, incrementally update bvh
     void insert(const BVHPrimitive &prim) {
@@ -201,7 +212,7 @@ public:
     }
     /// \brief regionSelect to get object/face/edge/vertex level information
     template <typename RelationType>
-    void regionSelect(geometry::Frustum3f &region, RelationType &relations,
+    void regionSelect(const geometry::Frustum3f &region, RelationType &relations,
                       std::function<bool(geometry::ShapeRelation)> filter) const {
         regionSelection(root_, region, relations, filter);
     }
@@ -225,6 +236,10 @@ public:
     void clear() {
         waitRebuild();
         std::lock_guard<std::mutex> lk(tree_mutex_);
+        dirty_count_ = 0;
+        primitives_.clear();
+        leaf_map_.clear();
+        total_nodes_ = 0;
         deleteNode(root_);
         root_ = nullptr;
     }
@@ -232,8 +247,8 @@ public:
 
 private:
     void waitRebuild() const {
-        if (handle != -1) {
-            TaskGraphManager::complete(handle);
+        if (handle_ != -1) {
+            TaskGraphManager::complete(handle_);
         }
     }
     void buildBVHTree() {
@@ -258,7 +273,7 @@ private:
                 in_rebuild_.store(true, std::memory_order_release);
                 action_queue_.push(std::move(action));
                 std::vector<BVHPrimitive> prim_snapshot = primitives_;
-                handle = TaskGraphManager::createTask(
+                handle_ = TaskGraphManager::createTask(
                     ExecThreadKind::WorkerThread, [this, prim_snapshot = std::move(prim_snapshot)]() {
                         BVHTree new_bvh(
                             prim_snapshot.begin(), prim_snapshot.end(), [](auto iter) { return *iter; }, split_method_);
@@ -826,7 +841,7 @@ private:
     }
 
     template <typename RelationType>
-    void regionSelection(BVHNode *node, geometry::Frustum3f &region, RelationType &relations,
+    void regionSelection(BVHNode *node, const geometry::Frustum3f &region, RelationType &relations,
                          std::function<bool(geometry::ShapeRelation)> filter) const {
         if (node == nullptr) {
             return;
@@ -871,7 +886,7 @@ private:
     // default policy to regenerate bvh: dirty_count exceed threshold
     int dirty_count_{0};
     int dirty_threshold_{10};
-    TaskHandle handle{-1};
+    TaskHandle handle_{-1};
 };
 
 } // namespace vernon::utils
