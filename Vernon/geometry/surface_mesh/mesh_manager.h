@@ -86,6 +86,8 @@ struct IndexFace {
     }
     FaceId fid;
     std::vector<IndexTriangle> triangles;
+    // 0 is always outer boundry, remains are holes
+    std::vector<std::vector<VertexId>> boundries;
 };
 
 class VertexAttr {

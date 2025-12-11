@@ -526,10 +526,11 @@ RobotSimState RobotSim::mouseEventHandler(const MouseEvent &event) {
             // select object
             if (event.action == MousePress) {
                 cur_cursor_pos = event.position;
+                selectObject(event.position);
                 return BaseState;
             } else if (event.action == MouseMove) {
                 // nothing
-                selectObject(event.position);
+                cur_cursor_pos = event.position;
                 return BaseState;
             } else if (event.action == MouseRelease) {
                 cur_cursor_pos = event.position;
@@ -605,28 +606,34 @@ RobotSimState RobotSim::keyboardEventHandler(const KeyboardEvent &event) {
 }
 
 void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
-    // auto &camera = scene->getActiveCamera();
-    // Eigen::Vector3f ndc_pos;
-    // ndc_pos.x() = (screen_pos.x() - (visual_window->width() >> 1)) / (visual_window->width() >> 1);
-    // ndc_pos.y() = -(screen_pos.y() - (visual_window->height() >> 1)) / (visual_window->height() >> 1);
-    // ndc_pos.z() = 1.0f;
-    // Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
-    // Eigen::Vector3f dir = (position - camera->position()).normalized();
-
-    // geometry::Ray3f ray{camera->position(), dir};
-    // if (camera->type() == CameraType::ORTHOGRAPHIC_TYPE) {
-    //     ray.position = position - camera->zFar() * camera->direction();
-    //     ray.direction = camera->direction();
-    // }
-
-    // ObjectIntersection intersection;
-    // scene->rayIntersect(ray, intersection);
-    // // clear selected group
-    // selected_objects.clear();
-    // if (intersection.is_hit) {
-    //     // add to selected group
-    //     selected_objects.insert(intersection.object);
-    // }
+    auto &camera = scene_->getActiveCamera();
+    std::cout << "screen_pos=" << screen_pos << std::endl;
+    Eigen::Vector3f ndc_pos;
+    ndc_pos.x() = (screen_pos.x() - (visual_window_->width() >> 1)) / (visual_window_->width() >> 1);
+    ndc_pos.y() = -(screen_pos.y() - (visual_window_->height() >> 1)) / (visual_window_->height() >> 1);
+    ndc_pos.z() = 1.0f;
+    Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
+    Eigen::Vector3f dir = (position - camera->position()).normalized();
+    std::cout << "visual width=" << visual_window_->width() << std::endl;
+    std::cout << "visual height=" << visual_window_->height() << std::endl;
+    std::cout << "ndc_pos=" << ndc_pos << std::endl;
+    geometry::Ray3f ray(camera->position(), dir);
+    if (camera->type() == CameraType::ORTHOGRAPHIC_TYPE) {
+        ray.position() = position - camera->zFar() * camera->direction();
+        ray.setDirection(camera->direction());
+    }
+    std::cout << "ray position=" << ray.position() << std::endl;
+    std::cout << "ray dir=" << ray.direction() << std::endl;
+    ObjectIntersection intersection;
+    scene_->rayIntersect(ray, intersection);
+    // clear selected group
+    selected_objects.clear();
+    if (intersection.is_hit) {
+        // add to selected group
+        std::cout << "hit object" << std::endl;
+        // std::cout<<"hit prim:"<<intersection.primitive->name()<<std::endl;
+        // selected_objects.insert(intersection.object);
+    }
 }
 
 void RobotSim::addToSelectObject(const Eigen::Vector2f &screen_pos) {

@@ -58,10 +58,6 @@ public:
         return geometry::AxisAlignedBound<T, DIM>();
     }
 
-    virtual void rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const {}
-    virtual void regionSelection(geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                                 std::function<bool(geometry::ShapeRelation)> filter) const {}
-
     virtual ~Primitive() = default;
 
 private:
@@ -103,7 +99,7 @@ public:
             std::visit([&](auto &&arg) { arg->rayIntersection(ray, intersection); }, comp);
         }
     }
-    void regionSelection(geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+    void regionSelection(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
                          std::function<bool(geometry::ShapeRelation)> filter) const {
         for (auto &comp : container_) {
             std::visit([&](auto &&arg) { arg->regionSelection(region, relation, filter); }, comp);

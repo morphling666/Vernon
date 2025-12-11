@@ -77,24 +77,41 @@ void Scene::deserialize(BinaryDeserializer &s) {
 
 geometry::AxisAlignedBound3f Scene::getBoundBox() const { return bvh_.getRootBoundBox(); }
 
+utils::BVHPrimitive getBVHPrimitive(Primitive3f *comp) {
+    utils::BVHPrimitive prim;
+    prim.handle = comp;
+    prim.aabb = comp->getAxisAlignedBound();
+    prim.centroid = comp->center();
+    prim.ray_intersection = [comp](const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) {
+        if (auto *mcomp = dynamic_cast<NonDeformableMeshComponent *>(comp)) {
+            mcomp->rayIntersection(ray, intersection);
+        } else if (auto *mcomp = dynamic_cast<DeformableMeshComponent *>(comp)) {
+            mcomp->rayIntersection(ray, intersection);
+        } else if (auto *mcomp = dynamic_cast<EditableMeshComponent *>(comp)) {
+            mcomp->rayIntersection(ray, intersection);
+        }
+    };
+    prim.region_selection = [comp](const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+                                   std::function<bool(geometry::ShapeRelation)> filter) {
+        if (auto *mcomp = dynamic_cast<NonDeformableMeshComponent *>(comp)) {
+            mcomp->regionSelection(region, relation, std::move(filter));
+        } else if (auto *mcomp = dynamic_cast<DeformableMeshComponent *>(comp)) {
+            mcomp->regionSelection(region, relation, std::move(filter));
+        } else if (auto *mcomp = dynamic_cast<EditableMeshComponent *>(comp)) {
+            mcomp->regionSelection(region, relation, std::move(filter));
+        }
+    };
+    return prim;
+}
+
 void Scene::bvhRebuild() {
-    bvh_.clear();
-    /// FIXME: Build bvh of scene
+    // Build bvh of scene
     bvh_.buildBVHTree(
         flatten_components_.begin(), flatten_components_.end(),
         [](auto iter) {
             utils::BVHPrimitive prim;
             Primitive3f *comp = iter->first;
-            prim.aabb = comp->getAxisAlignedBound();
-            prim.centroid = comp->center();
-            prim.ray_intersection = [comp](const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) {
-                comp->rayIntersection(ray, intersection);
-            };
-            prim.region_selection = [comp](geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                                           std::function<bool(geometry::ShapeRelation)> filter) {
-                comp->regionSelection(region, relation, filter);
-            };
-            return prim;
+            return getBVHPrimitive(comp);
         },
         utils::BVHTree::HLBVH);
 }
@@ -189,7 +206,13 @@ std::vector<std::shared_ptr<Object>> Scene::getRootObjects() const {
 }
 
 void Scene::addFlattenComponents(Object *obj) {
-    obj->geometries().visit([&](auto &&comp) { flatten_components_[comp] = obj; });
+    obj->geometries().visit([&](auto &&comp) {
+        flatten_components_[comp] = obj;
+        // refit when transform happen
+        utils::EventBundle::connect<Primitive3f::TransformUpdate>(
+            comp, this,
+            [this, comp](const Primitive3f::TransformUpdate &event) { bvh_.refitOne(getBVHPrimitive(comp)); });
+    });
     // recursive build
     for (auto *sub_obj : obj->objects()) {
         addFlattenComponents(sub_obj);
@@ -197,7 +220,10 @@ void Scene::addFlattenComponents(Object *obj) {
 }
 
 void Scene::removeFlattenComponents(Object *obj) {
-    obj->geometries().visit([&](auto &&comp) { flatten_components_.erase(comp); });
+    obj->geometries().visit([&](auto &&comp) {
+        utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(comp, this);
+        flatten_components_.erase(comp);
+    });
     // recursive build
     for (auto *sub_obj : obj->objects()) {
         removeFlattenComponents(sub_obj);

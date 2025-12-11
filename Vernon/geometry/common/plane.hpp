@@ -37,7 +37,7 @@ public:
         HyperPlane<T, DIM>::distance = HyperPlane<T, DIM>::normal.dot(point);
     }
 
-    ShapeRelation checkRelation(const AxisAlignedBound<T, DIM> &box) {
+    ShapeRelation checkRelation(const AxisAlignedBound<T, DIM> &box) const {
         const Eigen::Vector<T, DIM> &center = box.center();
         // Calculate half-extents (distance from center to max vertex)
         Eigen::Vector<T, DIM> extents = box.maxVertex() - box.center();
@@ -59,7 +59,7 @@ public:
         // If dist < -r, box is entirely on negative side (Contain - plane contains box on negative side)
         return ShapeRelation::Contain;
     }
-    ShapeRelation checkRelation(const Eigen::Vector<T, DIM> &position) {
+    ShapeRelation checkRelation(const Eigen::Vector<T, DIM> &position) const {
         T dist = HyperPlane<T, DIM>::signedDistance(position);
         if (dist < 0) {
             return ShapeRelation::Contain;

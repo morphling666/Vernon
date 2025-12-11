@@ -492,7 +492,7 @@ public:
         rayIntersection(root, ray, intersection);
     }
     template <typename RelationType>
-    void regionSelection(BVHNode *node, geometry::Frustum3f &region, RelationType &relations,
+    void regionSelection(BVHNode *node, const geometry::Frustum3f &region, RelationType &relations,
                          std::function<bool(geometry::ShapeRelation)> filter) const {
         if (!node)
             return;
@@ -510,7 +510,7 @@ public:
         regionSelection(node->right, region, relations, filter);
     }
     template <typename RelationType>
-    void regionSelect(geometry::Frustum3f &region, RelationType &relations,
+    void regionSelect(const geometry::Frustum3f &region, RelationType &relations,
                       std::function<bool(geometry::ShapeRelation)> filter) const {
         regionSelection(root, region, relations, filter);
     }

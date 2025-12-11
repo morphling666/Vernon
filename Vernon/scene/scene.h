@@ -8,8 +8,6 @@
 #include "render/light/light.h"
 #include "render/pass/render_group.h"
 #include "render/render_graph.h"
-#include "utils/bvh.h"
-// #include "utils/bvh.hpp"
 #include "utils/container.h"
 
 #include "reflection/serialization.h"
@@ -123,7 +121,7 @@ public:
         bvh_.rayIntersect(ray, intersection);
     }
     template <typename RelationType>
-    void regionSelect(geometry::Frustum3f &region, geometry::ShapeRelationResult &relations,
+    void regionSelect(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relations,
                       std::function<bool(geometry::ShapeRelation)> filter) {
         static_assert(std::is_base_of_v<geometry::ShapeRelationResult, RelationType>,
                       "RelationType should be derived from SurfaceRelation");
