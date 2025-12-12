@@ -87,7 +87,10 @@ public:
             }
         }
         if (lanuchable) {
-            schedule(*tasks_[handle]);
+            std::unique_lock<std::mutex> lk(task_mutex_);
+            Task &task = *tasks_[handle];
+            lk.unlock();
+            schedule(task);
         }
         return TaskRef<RetType>(handle, std::move(future));
     }
@@ -132,7 +135,7 @@ private:
     void schedule(const Task &task);
 
     // Execute a task (caller must hold no locks)
-    void runTask(TaskHandle &handle);
+    void runTask(TaskHandle handle);
 
     bool runWorker(size_t idx);
 
