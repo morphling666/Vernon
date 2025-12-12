@@ -405,11 +405,6 @@ const std::unordered_set<VertexId> &SurfaceMeshProxy::vertexIndice() const { ret
 
 const std::unordered_set<FaceId> &SurfaceMeshProxy::faceIndice() const { return face_id_manager_.usedIds(); }
 
-void SurfaceMeshProxy::setManager(const std::shared_ptr<SurfaceMeshManagerTrait> &manager,
-                                  const std::string &group_name) {
-    data_manager_[group_name] = manager;
-}
-
 VertexId SurfaceMeshProxy::addVertex(const Eigen::Vector3f &position) {
     VertexId vid = vertex_id_manager_.allocateID();
     addVertex(vid, position);

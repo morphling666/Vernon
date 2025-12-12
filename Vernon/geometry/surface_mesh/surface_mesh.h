@@ -87,10 +87,6 @@ public:
 
     const IndexFace &indexFace(FaceId fid) const { return proxy_.indexFace(fid); }
 
-    void setDataManager(const std::shared_ptr<SurfaceMeshManagerTrait> &manager, const std::string &group_name = "") {
-        proxy_.setManager(manager, group_name);
-    }
-
     /// \brief expose descriptor to be editored, return nullptr when cooked
     const SurfaceMeshDescriptor *getDescriptor() const;
 
@@ -136,7 +132,7 @@ protected:
     std::unique_ptr<SurfaceMeshDescriptor> desc_;
 };
 
-/// \brief Surface mesh which cannot change attributes runtime
+/// \brief Surface mesh which can only translate/rotate/scale
 class NonDeformableMesh : public SurfaceMesh {
 public:
     NonDeformableMesh(std::string name = "");

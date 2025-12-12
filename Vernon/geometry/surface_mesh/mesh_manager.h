@@ -259,8 +259,6 @@ public:
     const std::unordered_set<VertexId> &vertexIndice() const;
     const std::unordered_set<FaceId> &faceIndice() const;
 
-    void setManager(const std::shared_ptr<SurfaceMeshManagerTrait> &manager, const std::string &group_name = "");
-
     VertexId addVertex(const Eigen::Vector3f &position);
     void addVertex(VertexId vid, const Eigen::Vector3f &position);
     /// \brief update face normal and vertex normal according to transform matrxi
