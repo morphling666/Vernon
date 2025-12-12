@@ -169,9 +169,8 @@ void ShadowMapPass::renderShadowMap(MaterialRenderGroup &group) {
         /// TODO: support instance rendering
         shader.SetUniformLocation(transforms[0].data(), MATRIX4x4, 1, "model");
         for (auto &emitter : instance.second) {
-            emitter.second.bindVertexAttrs(tag_to_loc);
+            emitter.second.bindVertexAttrs(shader.getProgramID(), tag_to_loc);
             emitter.second.drawCall(DrawMode::Triangles);
-            emitter.second.unbindVertexAttrs();
         }
     }
 }
