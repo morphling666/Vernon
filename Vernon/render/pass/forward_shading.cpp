@@ -49,9 +49,8 @@ void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitt
     locations[VertexAttrTag{VertexAttrTag::Normal}] = 1;
     locations[VertexAttrTag{VertexAttrTag::UV2}] = 2;
 
-    emitter.bindVertexAttrs(locations);
+    emitter.bindVertexAttrs(shader.getProgramID(), locations);
     emitter.drawCall(DrawMode::Triangles);
-    emitter.unbindVertexAttrs();
 }
 
 void ForwardPass::renderFace(MaterialRenderGroup &group) {

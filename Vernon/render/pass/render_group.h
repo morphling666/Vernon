@@ -29,16 +29,23 @@ enum class DrawMode {
 
 struct RenderCommandEmitter {
     /// \brief bind attrs slots to locations, {tag, location}
-    void bindVertexAttrs(const std::unordered_map<VertexAttrTag, int> &locations);
+    void bindVertexAttrs(GLuint prog_id, const std::unordered_map<VertexAttrTag, int> &locations);
+    void setAttrBuffer(const geometry::SurfaceMeshAttrBuffer *attrs);
 
     void drawCall(DrawMode mode);
-    void unbindVertexAttrs();
+
     bool empty() const;
+    void clear();
+    ~RenderCommandEmitter();
 
     const geometry::SurfaceMeshAttrBuffer *attr_buffer{nullptr};
-    GLuint VAO;
+
     GLuint EBO;
+    std::vector<GLuint> VAOs;
+    // shader_id, offset
+    std::unordered_map<GLuint, size_t> VAO_index;
     std::vector<GLuint> VBOs;
+    std::unordered_map<VertexAttrTag, size_t> VBO_index;
 };
 
 /// \brief static group's have the same transform, dynamic group can have different transform
@@ -52,7 +59,12 @@ struct MaterialRenderGroup {
         auto mesh = comp->getMesh();
         instance_map[mesh.get()].insert(comp);
         components.insert(comp);
-        cmd_emitter[mesh.get()][group_name].attr_buffer = &mesh->attributeBuffer(group_name);
+        if (!cmd_emitter.count(mesh.get())) {
+            if (!cmd_emitter[mesh.get()].count(group_name)) {
+                // avoid dup set attr buffer
+                cmd_emitter[mesh.get()][group_name].setAttrBuffer(&mesh->attributeBuffer(group_name));
+            }
+        }
     }
     template <typename MeshTy> void removeGroup(SurfaceMeshComponent<MeshTy> *comp, const std::string &group_name) {
         auto mesh = comp->getMesh();
