@@ -15,9 +15,7 @@ TEST(ParallelTest, ParallelFor) {
         data_set.insert(i);
         data_map[i] = i + 2;
     }
-    parallelFor(data_set.begin(), data_set.end(),
-                [&vector_array, &data_map](const int &val) { vector_array[val] = val; });
-
+    parallelFor(data_set.begin(), data_set.end(), [&vector_array](const int &val) { vector_array[val] = val; });
     for (int i = 0; i < vector_array.size(); ++i) {
         EXPECT_EQ(vector_array[i], i);
     }
