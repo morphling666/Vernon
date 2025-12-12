@@ -160,16 +160,15 @@ void ShadowMapPass::renderShadowMap(MaterialRenderGroup &group) {
     Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
     shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
 
-    if (!group.nondeformable_emitter.empty()) {
-        group.nondeformable_emitter.bindVertexAttrs(tag_to_loc);
-        group.nondeformable_emitter.drawCall(DrawMode::Triangles);
-        group.nondeformable_emitter.unbindVertexAttrs();
-    }
     // dynamic group need different model matrix which have multiple draw calls
-    for (auto &dyn_group : group.deformable_emitter) {
-        Eigen::Matrix4f model_mat = dyn_group.first->model();
-        shader.SetUniformLocation(model_mat.data(), MATRIX4x4, 1, "model");
-        for (auto &emitter : dyn_group.second) {
+    for (auto &instance : group.cmd_emitter) {
+        std::vector<Eigen::Matrix4f> transforms;
+        for (const auto &comp : group.instance_map[instance.first]) {
+            transforms.emplace_back(comp->model());
+        }
+        /// TODO: support instance rendering
+        shader.SetUniformLocation(transforms[0].data(), MATRIX4x4, 1, "model");
+        for (auto &emitter : instance.second) {
             emitter.second.bindVertexAttrs(tag_to_loc);
             emitter.second.drawCall(DrawMode::Triangles);
             emitter.second.unbindVertexAttrs();

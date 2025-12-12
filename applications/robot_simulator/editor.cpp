@@ -637,26 +637,26 @@ void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
 }
 
 void RobotSim::addToSelectObject(const Eigen::Vector2f &screen_pos) {
-    // auto &camera = scene->getActiveCamera();
-    // Eigen::Vector3f ndc_pos;
-    // ndc_pos.x() = (screen_pos.x() - (visual_window->width() >> 1)) / (visual_window->width() >> 1);
-    // ndc_pos.y() = -(screen_pos.y() - (visual_window->height() >> 1)) / (visual_window->height() >> 1);
-    // ndc_pos.z() = 1.0f;
-    // Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
-    // Eigen::Vector3f dir = (position - camera->position()).normalized();
+    auto &camera = scene_->getActiveCamera();
+    Eigen::Vector3f ndc_pos;
+    ndc_pos.x() = (screen_pos.x() - (visual_window_->width() >> 1)) / (visual_window_->width() >> 1);
+    ndc_pos.y() = -(screen_pos.y() - (visual_window_->height() >> 1)) / (visual_window_->height() >> 1);
+    ndc_pos.z() = 1.0f;
+    Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
+    Eigen::Vector3f dir = (position - camera->position()).normalized();
 
-    // geometry::Ray3f ray{camera->position(), dir};
-    // if (camera->type() == CameraType::ORTHOGRAPHIC_TYPE) {
-    //     ray.position = position - camera->zFar() * camera->direction();
-    //     ray.direction = camera->direction();
-    // }
+    geometry::Ray3f ray{camera->position(), dir};
+    if (camera->type() == CameraType::ORTHOGRAPHIC_TYPE) {
+        ray.position() = position - camera->zFar() * camera->direction();
+        ray.setDirection(camera->direction());
+    }
 
-    // ObjectIntersection intersection;
-    // scene->rayIntersect(ray, intersection);
-    // if (intersection.is_hit) {
-    //     // append to selected group
-    //     selected_objects.insert(intersection.object);
-    // }
+    ObjectIntersection intersection;
+    scene_->rayIntersect(ray, intersection);
+    if (intersection.is_hit) {
+        // append to selected group
+        // selected_objects.insert(intersection.object);
+    }
 }
 
 void RobotSim::cameraPositionMove(Direction dir) {

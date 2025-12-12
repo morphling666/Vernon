@@ -36,11 +36,13 @@ void ForwardPass::sortTransparent() {
     }
 }
 
-void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const Eigen::Matrix4f &model) {
+void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter,
+                                     const std::vector<Eigen::Matrix4f> &transforms) {
     if (emitter.empty()) {
         return;
     }
-    shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
+    /// TODO: use instance if transform num > 1
+    shader.SetUniformLocation(transforms[0].data(), MATRIX4x4, 1, "model");
 
     std::unordered_map<VertexAttrTag, int> locations;
     locations[VertexAttrTag{VertexAttrTag::Position}] = 0;
@@ -125,12 +127,14 @@ void ForwardPass::renderFace(MaterialRenderGroup &group) {
 
     material->loadUniformData();
     // render static group
-    renderMaterialFace(shader, group.nondeformable_emitter, Eigen::Matrix4f::Identity());
-    for (auto &dyn_group : group.deformable_emitter) {
+    for (auto &instance : group.cmd_emitter) {
         /// TODO: get transform from surface mesh component
-        Eigen::Matrix4f transform = dyn_group.first->model();
-        for (auto &emitter : dyn_group.second) {
-            renderMaterialFace(shader, emitter.second, transform);
+        std::vector<Eigen::Matrix4f> transforms;
+        for (const auto &comp : group.instance_map[instance.first]) {
+            transforms.emplace_back(comp->model());
+        }
+        for (auto &emitter : instance.second) {
+            renderMaterialFace(shader, emitter.second, transforms);
         }
     }
 
