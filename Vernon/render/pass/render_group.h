@@ -2,6 +2,7 @@
 #define VERNON_MESH_RENDERER_H
 
 #include "scene/component/mesh_component.h"
+#include <type_traits>
 
 using vernon::geometry::VertexAttrTag;
 
@@ -27,10 +28,19 @@ enum class DrawMode {
     Patches
 };
 
+struct BufferObjectItem {
+    // reserves 0 as “no buffer bound”
+    GLuint id{0};
+    // 1. vertex buffer object: GL_ARRAY_BUFFER, 2. element buffer object: GL_ELEMENT_ARRAY_BUFFER
+    GLenum target{GL_ARRAY_BUFFER};
+    size_t size_bytes{0}; // capacity in bytes
+};
+
 struct RenderCommandEmitter {
     /// \brief bind attrs slots to locations, {tag, location}
     void bindVertexAttrs(GLuint prog_id, const std::unordered_map<VertexAttrTag, int> &locations);
-    void setAttrBuffer(const geometry::SurfaceMeshAttrBuffer *attrs);
+    void setAttrBuffer(const geometry::SurfaceMeshAttrBuffer *attrs, bool dynamic = false);
+    void updateAttrData(const std::unordered_set<VertexAttrTag> &tags);
 
     void drawCall(DrawMode mode);
 
@@ -39,17 +49,17 @@ struct RenderCommandEmitter {
     ~RenderCommandEmitter();
 
     const geometry::SurfaceMeshAttrBuffer *attr_buffer{nullptr};
-
-    GLuint EBO;
-    std::vector<GLuint> VAOs;
     // shader_id, offset
-    std::unordered_map<GLuint, size_t> VAO_index;
-    std::vector<GLuint> VBOs;
-    std::unordered_map<VertexAttrTag, size_t> VBO_index;
+    std::unordered_map<GLuint, size_t> vao_map;
+    BufferObjectItem ebo;
+    std::unordered_map<VertexAttrTag, BufferObjectItem> vbos;
+    size_t current_index_count{0};
+    bool is_dynamic{false};
 };
 
 /// \brief static group's have the same transform, dynamic group can have different transform
-struct MaterialRenderGroup {
+class MaterialRenderGroup : public utils::EventBundle {
+public:
     MaterialRenderGroup() = default;
     void setMaterial(Material *mat, float transp = 0);
     void addGroup(geometry::SurfaceMesh *mesh, const std::string &group_name);
@@ -57,20 +67,12 @@ struct MaterialRenderGroup {
 
     template <typename MeshTy> void addGroup(SurfaceMeshComponent<MeshTy> *comp, const std::string &group_name) {
         auto mesh = comp->getMesh();
-        instance_map[mesh.get()].insert(comp);
-        components.insert(comp);
-        if (!cmd_emitter.count(mesh.get())) {
-            if (!cmd_emitter[mesh.get()].count(group_name)) {
-                // avoid dup set attr buffer
-                cmd_emitter[mesh.get()][group_name].setAttrBuffer(&mesh->attributeBuffer(group_name));
-            }
-        }
+        constexpr bool is_dynamic = !std::is_same_v<MeshTy, geometry::NonDeformableMesh>;
+        addGroup(comp, mesh.get(), is_dynamic, group_name);
     }
     template <typename MeshTy> void removeGroup(SurfaceMeshComponent<MeshTy> *comp, const std::string &group_name) {
         auto mesh = comp->getMesh();
-        instance_map[mesh.get()].erase(comp);
-        cmd_emitter[mesh.get()].erase(group_name);
-        components.erase(comp);
+        removeGroup(comp, mesh.get(), group_name);
     }
 
     ~MaterialRenderGroup() = default;
@@ -81,6 +83,10 @@ struct MaterialRenderGroup {
     std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<const Primitive3f *>> instance_map;
     std::unordered_map<const geometry::SurfaceMesh *, std::unordered_map<std::string, RenderCommandEmitter>>
         cmd_emitter;
+
+private:
+    void addGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic, const std::string &group_name);
+    void removeGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh, const std::string &group_name);
 };
 
 class SurfaceMeshPass : public utils::EventBundle {
@@ -102,6 +108,7 @@ public:
                 opaque_groups_[id].addGroup(comp, mat.first);
             }
         }
+        /// TODO: add material change handler
     }
     template <typename MeshTy> void removeSurfaceMeshComponent(SurfaceMeshComponent<MeshTy> *comp) {
         for (auto &mat : comp->materials()) {
