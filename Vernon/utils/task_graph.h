@@ -13,6 +13,7 @@
 #include <mutex>
 #include <random>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 namespace vernon::utils {
@@ -50,7 +51,6 @@ public:
         ExecThreadKind exec_kind = ExecThreadKind::WorkerThread;
         TaskFunc func{nullptr};
         std::atomic<int> remaining_deps{0};
-        std::atomic<bool> compeleted{false};
         std::vector<TaskHandle> children;
     };
     DELETE_ALL(TaskGraph)
@@ -62,8 +62,7 @@ public:
     template <typename F, typename... Args>
     auto createTask(ExecThreadKind exec_kind, const std::vector<TaskHandle> &parents, F &&f, Args &&...args) {
 
-        TaskHandle handle = -1;
-        outstanding_num_.fetch_add(1, std::memory_order_acq_rel);
+        TaskHandle handle = cur_handle_.fetch_add(1, std::memory_order_acq_rel);
         using RetType = decltype(f(args...));
         auto pkg_task =
             std::make_shared<std::packaged_task<RetType()>>(std::bind(std::forward<F>(f), std::forward<Args>(args)...));
@@ -72,13 +71,13 @@ public:
         {
 
             std::lock_guard<std::mutex> lk(task_mutex_);
-            handle = tasks_.size();
-            const auto &task = tasks_.emplace_back(std::make_unique<Task>());
+            tasks_[handle] = std::make_unique<Task>();
+            Task *task = tasks_[handle].get();
             task->handle = handle;
             task->exec_kind = exec_kind;
             task->func = [pkg_task]() { (*pkg_task)(); };
             for (const auto &dep : parents) {
-                if (!tasks_[dep]->compeleted) {
+                if (tasks_.count(dep)) {
                     // when parent task is not complete
                     tasks_[dep]->children.emplace_back(handle);
                     task->remaining_deps.fetch_add(1, std::memory_order_acq_rel);
@@ -100,7 +99,7 @@ public:
 
     void completeAll();
 
-    bool isComplete(TaskHandle handle) const;
+    bool isComplete(TaskHandle handle);
 
     // Shutdown pool and join threads
     void shutdown();
@@ -125,8 +124,9 @@ private:
     std::mt19937_64 rng_{std::random_device{}()};
 
     // Outstanding tasks counter and wait support
-    std::atomic<int> outstanding_num_{0};
-    std::vector<std::unique_ptr<Task>> tasks_;
+    std::atomic<int> cur_handle_{0};
+    // std::vector<std::unique_ptr<Task>> tasks_;
+    std::unordered_map<TaskHandle, std::unique_ptr<Task>> tasks_;
     std::mutex task_mutex_;
 
     // scheduling utilities
