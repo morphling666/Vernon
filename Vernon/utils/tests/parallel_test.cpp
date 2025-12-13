@@ -34,12 +34,12 @@ TEST(ParallelTest, TaskGraphWithoutDep) {
     TaskGraph pool;
 
     std::atomic<int> counter = 0;
-    int tasks = 2000;
+    int tasks = 200000;
 
     for (int i = 0; i < tasks; ++i) {
         auto tref = pool.createTask(ExecThreadKind::WorkerThread, {}, [i, &counter]() {
             // simulate short workload
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            // std::this_thread::sleep_for(std::chrono::milliseconds(1));
             counter.fetch_add(1, std::memory_order_relaxed);
             return counter.load(std::memory_order_acquire);
         });
