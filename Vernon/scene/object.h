@@ -4,6 +4,7 @@
 #include "component/collider_group.hpp"
 #include "component/mesh_component.h"
 #include "physics_engine/physics_material.h"
+#include "scene/component/primitive.h"
 
 namespace vernon {
 
@@ -12,17 +13,6 @@ enum class BasicObjectType { MeshPlane, MeshCube, MeshSphere, MeshCylinder, Mesh
 class Coordinator;
 class Cube;
 class Rotator;
-
-// struct ObjectIntersection : public Intersection {
-//     ObjectIntersection() : Intersection() { type = OBJECT_INTERSECTION; }
-//     ObjectIntersection(bool hit_, float step) : Intersection(hit_, step) { type = OBJECT_INTERSECTION; }
-//     std::string obj_name;
-// };
-
-// struct SurfaceObjectRelation : public SurfaceRelation {
-//     SurfaceObjectRelation() : SurfaceRelation() { type = OBJECT_RELATION; }
-//     std::vector<std::string> obj_name;
-// };
 
 class Object : public Primitive3f {
 public:
@@ -93,6 +83,10 @@ protected:
     std::unique_ptr<physics::PhysicsMaterial> physics_material_;
     bool collidable_{true};
     bool freeze_{false};
+};
+
+struct ObjRayIntersection : public MeshCompRayIntersection {
+    Object *obj{nullptr};
 };
 
 } // namespace vernon

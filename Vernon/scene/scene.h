@@ -8,6 +8,7 @@
 #include "render/light/light.h"
 #include "render/pass/render_group.h"
 #include "render/render_graph.h"
+#include "scene/object.h"
 #include "utils/container.h"
 
 #include "reflection/serialization.h"
@@ -21,9 +22,6 @@ using ObjectGroupId = size_t;
 using LightId = size_t;
 using CameraId = size_t;
 
-struct ObjectIntersection : public RayIntersectionf {
-    // utils::BVHPrimHandle handle{nullptr};
-};
 class Scene : public utils::EventBundle {
 public:
     // event list
@@ -119,6 +117,11 @@ public:
         static_assert(std::is_base_of_v<geometry::RayIntersectionf, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
         bvh_.rayIntersect(ray, intersection);
+        if constexpr (std::is_base_of_v<ObjRayIntersection, IntersectionType>) {
+            if (intersection.is_hit) {
+                intersection.obj = flatten_components_[intersection.comp];
+            }
+        }
     }
     template <typename RelationType>
     void regionSelect(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relations,

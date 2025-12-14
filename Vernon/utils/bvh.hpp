@@ -813,7 +813,7 @@ private:
         if (node->node_type == BVHNodeType::LeafNode) {
             // printf("primitive size=%d\n", node->primitive_size);
             for (size_t i = 0; i < node->primitive_size; ++i) {
-                IntersectionType tmp_inter;
+                IntersectionType tmp_inter = intersection;
                 primitives_[node->first_primitive_offset + i].ray_intersection(ray, tmp_inter);
                 if (tmp_inter.is_hit) {
                     if (!intersection.is_hit) {
@@ -825,9 +825,9 @@ private:
             }
             return;
         }
-        IntersectionType left_intersection;
+        IntersectionType left_intersection = intersection;
         rayIntersection(node->left, ray, left_intersection);
-        IntersectionType right_intersection;
+        IntersectionType right_intersection = intersection;
         rayIntersection(node->right, ray, right_intersection);
         if (!left_intersection.is_hit) {
             intersection = right_intersection;

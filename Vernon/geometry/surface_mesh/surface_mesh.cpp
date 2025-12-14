@@ -259,7 +259,8 @@ bool rayTriangle(const Eigen::Vector3d &orig, const Eigen::Vector3d &dir, const 
 }
 
 void SurfaceMesh::faceRayIntersection(FaceId fid, const Ray3f &ray, RayIntersectionf &intersection) const {
-    FaceRayIntersection best;
+    GeoRayIntersection best;
+    best.info = GeoRayIntersection::FaceInfo;
     best.t = std::numeric_limits<float>::max();
     const IndexFace &face = indexFace(fid);
     for (const auto &tri : face.triangles) {
@@ -278,11 +279,11 @@ void SurfaceMesh::faceRayIntersection(FaceId fid, const Ray3f &ray, RayIntersect
         if (t < best.t) {
             best.is_hit = true;
             best.t = t;
-            best.id = fid;
+            best.setFaceInfo(fid);
             best.mesh = const_cast<SurfaceMesh *>(this);
         }
     }
-    static_cast<FaceRayIntersection &>(intersection) = best;
+    static_cast<GeoRayIntersection &>(intersection) = best;
 }
 
 void SurfaceMesh::buildBVH() {
@@ -317,66 +318,74 @@ void SurfaceMesh::buildBVH() {
 
 void SurfaceMesh::rayIntersection(const Ray3f &ray, RayIntersectionf &intersection) const {
     /// TODO: add impl
-    FaceRayIntersection face_inter;
-    bvh_.rayIntersect<FaceRayIntersection>(ray, face_inter);
+    GeoRayIntersection face_inter;
+    face_inter.info = GeoRayIntersection::FaceInfo;
+    bvh_.rayIntersect<GeoRayIntersection>(ray, face_inter);
     intersection.is_hit = face_inter.is_hit;
     intersection.t = face_inter.t;
-    // std::cout << "hit=" << face_inter.is_hit << std::endl;
-    // std::cout << "t=" << face_inter.t << std::endl;
-    // std::cout << "fid=" << face_inter.id << std::endl;
-    if (auto *inter = dynamic_cast<FaceRayIntersection *>(&intersection)) {
-        inter->id = face_inter.id;
+    if (intersection.is_hit) {
+        std::cout << "mesh=" << face_inter.mesh << std::endl;
+        std::cout << "t=" << face_inter.t << std::endl;
+        std::cout << "fid=" << face_inter.getFaceInfo().unwrap() << std::endl;
+    }
+    auto *inter = dynamic_cast<GeoRayIntersection *>(&intersection);
+    if (face_inter.is_hit && inter != nullptr) {
         inter->mesh = face_inter.mesh;
-    } else if (auto *inter = dynamic_cast<EdgeRayIntersection *>(&intersection)) {
-        inter->is_hit = false;
-        inter->t = 0;
-        inter->edge = UndirectedEdge{-1, -1};
-        if (face_inter.is_hit) {
-            Eigen::Vector3f hit_pos = ray.position() + face_inter.t * ray.direction();
-            float min_dist = std::numeric_limits<float>::max();
-            std::pair<int, int> id{-1, -1};
-            const IndexFace &face = indexFace(face_inter.id);
-            for (const auto &boundry : face.boundries) {
-                int vertex_size = boundry.size();
-                for (int i = 0; i < vertex_size; ++i) {
-                    int v1 = boundry[i];
-                    int v2 = boundry[(i + 1) % vertex_size];
-                    float dist = utils::pointDistanceToLineSegment(hit_pos, vertex(v1), vertex(v2));
-                    if (dist < min_dist) {
-                        min_dist = dist;
-                        id = std::pair<int, int>(v1, v2);
+        if (inter->info == GeoRayIntersection::FaceInfo) {
+            inter->setFaceInfo(face_inter.getFaceInfo().unwrap());
+            std::cout << "hit face id=" << inter->getFaceInfo().unwrap() << std::endl;
+        } else if (inter->info == GeoRayIntersection::EdgeInfo) {
+            inter->is_hit = false;
+            inter->t = 0;
+            inter->mesh = nullptr;
+            if (face_inter.is_hit) {
+                Eigen::Vector3f hit_pos = ray.position() + face_inter.t * ray.direction();
+                float min_dist = std::numeric_limits<float>::max();
+                std::pair<int, int> id{-1, -1};
+                const IndexFace &face = indexFace(face_inter.getFaceInfo().unwrap());
+                for (const auto &boundry : face.boundries) {
+                    int vertex_size = boundry.size();
+                    for (int i = 0; i < vertex_size; ++i) {
+                        int v1 = boundry[i];
+                        int v2 = boundry[(i + 1) % vertex_size];
+                        float dist = utils::pointDistanceToLineSegment(hit_pos, vertex(v1), vertex(v2));
+                        if (dist < min_dist) {
+                            min_dist = dist;
+                            id = std::pair<int, int>(v1, v2);
+                        }
                     }
                 }
-            }
-            // std::cout<<"neareast edge u="<<id.first<<",v="<<id.second<<std::endl;
-            if (min_dist < 0.01f) {
-                inter->is_hit = true;
-                inter->t = face_inter.t;
-                inter->mesh = face_inter.mesh;
-                inter->edge = UndirectedEdge{id.first, id.second};
-            }
-        }
-    } else if (auto *inter = dynamic_cast<VertexRayIntersection *>(&intersection)) {
-        inter->is_hit = false;
-        inter->t = 0;
-        inter->id = -1;
-        if (face_inter.is_hit) {
-            Eigen::Vector3f hit_pos = ray.position() + face_inter.t * ray.direction();
-            float min_dist = std::numeric_limits<float>::max();
-            VertexId id = -1;
-            for (const auto &vid : indexFace(face_inter.id).vertexIndice()) {
-                float dist = (vertex(vid) - hit_pos).norm();
-                if (dist < min_dist) {
-                    min_dist = dist;
-                    id = vid;
+                // std::cout<<"neareast edge u="<<id.first<<",v="<<id.second<<std::endl;
+                if (min_dist < 0.01f) {
+                    inter->is_hit = true;
+                    inter->t = face_inter.t;
+                    inter->mesh = face_inter.mesh;
+                    inter->setEdgeInfo(id.first, id.second);
                 }
             }
-            // std::cout<<"neareast vertex="<<id<<std::endl;
-            if (min_dist < 0.01f) {
-                inter->is_hit = true;
-                inter->t = face_inter.t;
-                inter->mesh = face_inter.mesh;
-                inter->id = id;
+        } else if (inter->info == GeoRayIntersection::VertexInfo) {
+            inter->is_hit = false;
+            inter->t = 0;
+            inter->mesh = nullptr;
+            if (face_inter.is_hit) {
+                Eigen::Vector3f hit_pos = ray.position() + face_inter.t * ray.direction();
+                float min_dist = std::numeric_limits<float>::max();
+                VertexId id = -1;
+                const IndexFace &face = indexFace(face_inter.getFaceInfo().unwrap());
+                for (const auto &vid : face.vertexIndice()) {
+                    float dist = (vertex(vid) - hit_pos).norm();
+                    if (dist < min_dist) {
+                        min_dist = dist;
+                        id = vid;
+                    }
+                }
+                // std::cout<<"neareast vertex="<<id<<std::endl;
+                if (min_dist < 0.01f) {
+                    inter->is_hit = true;
+                    inter->t = face_inter.t;
+                    inter->mesh = face_inter.mesh;
+                    inter->setVertexInfo(id);
+                }
             }
         }
     }

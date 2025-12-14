@@ -611,16 +611,13 @@ RobotSimState RobotSim::keyboardEventHandler(const KeyboardEvent &event) {
 
 void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
     auto &camera = scene_->getActiveCamera();
-    std::cout << "screen_pos=" << screen_pos << std::endl;
     Eigen::Vector3f ndc_pos;
     ndc_pos.x() = (screen_pos.x() - (visual_window_->width() >> 1)) / (visual_window_->width() >> 1);
     ndc_pos.y() = -(screen_pos.y() - (visual_window_->height() >> 1)) / (visual_window_->height() >> 1);
     ndc_pos.z() = 1.0f;
     Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
     Eigen::Vector3f dir = (position - camera->position()).normalized();
-    std::cout << "visual width=" << visual_window_->width() << std::endl;
-    std::cout << "visual height=" << visual_window_->height() << std::endl;
-    std::cout << "ndc_pos=" << ndc_pos << std::endl;
+
     geometry::Ray3f ray(camera->position(), dir);
     if (dynamic_cast<OrthographicCamera *>(camera.get())) {
         ray.position() = position - camera->zFar() * camera->direction();
@@ -628,15 +625,17 @@ void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
     }
     std::cout << "ray position=" << ray.position() << std::endl;
     std::cout << "ray dir=" << ray.direction() << std::endl;
-    ObjectIntersection intersection;
+    ObjRayIntersection intersection;
+    intersection.info = ObjRayIntersection::FaceInfo;
     scene_->rayIntersect(ray, intersection);
     // clear selected group
     selected_objects.clear();
     if (intersection.is_hit) {
         // add to selected group
-        std::cout << "hit object" << std::endl;
-        // std::cout<<"hit prim:"<<intersection.primitive->name()<<std::endl;
-        // selected_objects.insert(intersection.object);
+        std::cout << "hit comp:" << intersection.comp->name() << std::endl;
+        std::cout << "hit prim:" << intersection.obj->name() << std::endl;
+        std::cout << "hit face:" << intersection.getFaceInfo().unwrap() << std::endl;
+        selected_objects.insert(intersection.obj);
     }
 }
 
@@ -655,11 +654,11 @@ void RobotSim::addToSelectObject(const Eigen::Vector2f &screen_pos) {
         ray.setDirection(camera->direction());
     }
 
-    ObjectIntersection intersection;
+    ObjRayIntersection intersection;
     scene_->rayIntersect(ray, intersection);
     if (intersection.is_hit) {
         // append to selected group
-        // selected_objects.insert(intersection.object);
+        selected_objects.insert(intersection.obj);
     }
 }
 
