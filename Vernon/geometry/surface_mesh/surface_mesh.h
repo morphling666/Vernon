@@ -137,6 +137,8 @@ public:
     /// \brief build bvh if neccessary
     void buildBVH();
 
+    void buildCenter();
+
     void rayIntersection(const Ray3f &ray, RayIntersectionf &intersection) const;
 
     void regionSelection(const Frustum3f &region, ShapeRelationResult &relation,

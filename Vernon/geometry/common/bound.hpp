@@ -154,6 +154,51 @@ public:
         return offset;
     }
     bool inBound(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const { return Box<T, DIM>::contain(point); }
+    /// \brief corners of n-d aabb
+    std::array<Eigen::Vector<T, DIM>, 1 << DIM> getCorners() const {
+        std::array<Eigen::Vector<T, DIM>, 1 << DIM> corners;
+        for (int i = 0; i < (1 << DIM); ++i) {
+
+            for (int dim = 0; dim < DIM; ++dim) {
+                // 检查第dim位是0还是1
+                if ((i >> dim) & 1) {
+                    corners[i](dim) = max_vertex(dim); // 位为1，取最大值
+                } else {
+                    corners[i](dim) = min_vertex(dim); // 位为0，取最小值
+                }
+            }
+        }
+        return corners;
+    }
+    AxisAlignedBound getTransformed(const Eigen::Matrix<T, DIM + 1, DIM + 1> &transform) const {
+        std::array<Eigen::Vector<T, DIM>, 1 << DIM> corners = getCorners();
+        Eigen::Vector<T, DIM> min_v;
+        Eigen::Vector<T, DIM> max_v;
+        for (int i = 0; i < DIM; ++i) {
+            min_v[i] = std::numeric_limits<T>::max();
+            max_v[i] = std::numeric_limits<T>::lowest();
+        }
+
+        // 变换每个角点
+        for (const auto &corner : corners) {
+            // 转换为齐次坐标
+            Eigen::Vector<T, DIM + 1> homo_corner = Eigen::Vector<T, DIM + 1>::Ones();
+            homo_corner.template segment<DIM>(0) = corner;
+
+            // 应用变换
+            Eigen::Vector<T, DIM + 1> trans_homo_corner = transform * homo_corner;
+
+            // 转换为非齐次坐标并更新边界
+            Eigen::Vector<T, DIM> transformed_corner;
+            for (int i = 0; i < DIM; ++i) {
+                transformed_corner[i] = trans_homo_corner[i];
+                min_v[i] = std::min(min_v[i], transformed_corner[i]);
+                max_v[i] = std::max(max_v[i], transformed_corner[i]);
+            }
+        }
+
+        return AxisAlignedBound(min_v, max_v);
+    }
     RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
         T lowt = 0;
         T t;

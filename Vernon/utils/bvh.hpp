@@ -216,16 +216,9 @@ public:
                       std::function<bool(geometry::ShapeRelation)> filter) const {
         regionSelection(root_, region, relations, filter);
     }
-    void traverse(BVHNode *node, const std::function<void(const BVHNode &)> &callback = nullptr) {
-        if (node == nullptr) {
-            return;
-        }
-        if (callback) {
-            callback(*node);
-        }
-        traverse(node->left, callback);
-        traverse(node->right, callback);
-    }
+    /// \brief traverse tree node and provide customized callback
+    void traverse(const std::function<void(const BVHNode &)> &callback) const { traverse(root_, callback); }
+    /// \brief print tree for debug info
     void printTree() {
         traverse(root_, [](const BVHNode &node) {
             std::cout << "node type=" << static_cast<int>(node.node_type) << "node aabb=" << node.box.minVertex()
@@ -859,6 +852,16 @@ private:
         }
         regionSelection(node->left, region, relations, filter);
         regionSelection(node->right, region, relations, filter);
+    }
+    void traverse(BVHNode *node, const std::function<void(const BVHNode &)> &callback = nullptr) const {
+        if (node == nullptr) {
+            return;
+        }
+        if (callback) {
+            callback(*node);
+        }
+        traverse(node->left, callback);
+        traverse(node->right, callback);
     }
 
     void deleteNode(BVHNode *node) {

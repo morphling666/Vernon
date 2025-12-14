@@ -39,7 +39,7 @@ struct BufferObjectItem {
 struct RenderCommandEmitter {
     /// \brief bind attrs slots to locations, {tag, location}
     void bindVertexAttrs(GLuint prog_id, const std::unordered_map<VertexAttrTag, int> &locations);
-    void setAttrBuffer(const geometry::SurfaceMeshAttrBuffer *attrs, bool dynamic = false);
+    void setAttrBuffer(const geometry::PrimitiveAttrBuffer *attrs, bool dynamic = false);
     void updateAttrData(const std::unordered_set<VertexAttrTag> &tags);
 
     void drawCall(DrawMode mode);
@@ -48,7 +48,7 @@ struct RenderCommandEmitter {
     void clear();
     ~RenderCommandEmitter();
 
-    const geometry::SurfaceMeshAttrBuffer *attr_buffer{nullptr};
+    const geometry::PrimitiveAttrBuffer *attr_buffer{nullptr};
     // shader_id, offset
     std::unordered_map<GLuint, size_t> vao_map;
     BufferObjectItem ebo;

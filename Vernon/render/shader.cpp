@@ -184,6 +184,16 @@ int Shader::allocateSamplerID() {
 Shader::~Shader() { shaderDelete(); }
 
 ShaderLibrary::ShaderLibrary() {
+    Shader default_vertex;
+    default_vertex.shaderInit(vernon_base_dir + "shaders/default_vertex.vert",
+                              vernon_base_dir + "shaders/default_vertex.frag");
+    shaders["DefaultVertex"] = default_vertex;
+
+    Shader default_edge;
+    default_edge.shaderInit(vernon_base_dir + "shaders/default_edge.vert",
+                            vernon_base_dir + "shaders/default_edge.frag");
+    shaders["DefaultEdge"] = default_edge;
+
     Shader blinn_phong;
     blinn_phong.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
     shaders["BlinnPhong"] = blinn_phong;

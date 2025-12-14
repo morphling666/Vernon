@@ -57,19 +57,19 @@ public:
     geometry::AxisAlignedBound3f getAxisAlignedBound() const override {
         // transform vertex and recompute bound
         auto *aabb = mesh_->bound().template get<geometry::AxisAlignedBound3f>();
-        Eigen::Vector3f new_max_vert = frame_.mapFromLocalToWorldPosition(aabb->minVertex());
-        Eigen::Vector3f new_min_vert = frame_.mapFromLocalToWorldPosition(aabb->maxVertex());
-        geometry::AxisAlignedBound3f new_aabb;
-        new_aabb.Union(new_min_vert);
-        new_aabb.Union(new_max_vert);
-        return new_aabb;
+        return aabb->getTransformed(model());
     }
 
     void rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const {
         /// TODO: add implementation for rayIntersection (see PolygonMesh as reference)
-        mesh_->rayIntersection(geometry::Ray3f(frame_.mapFromWorldToLocalPosition(ray.position()),
-                                               frame_.mapFromWorldToLocalVector(ray.direction())),
-                               intersection);
+        Eigen::Matrix4f inv_trans = model().inverse();
+        Eigen::Vector4f homo_pos = Eigen::Vector4f::Ones();
+        Eigen::Vector4f homo_dir = Eigen::Vector4f::Zero();
+        homo_pos.segment<3>(0) = ray.position();
+        homo_dir.segment<3>(0) = ray.direction();
+        geometry::Ray3f inv_ray((inv_trans * homo_pos).segment<3>(0), (inv_trans * homo_dir).segment<3>(0));
+
+        mesh_->rayIntersection(inv_ray, intersection);
         if (auto *inter = dynamic_cast<MeshCompRayIntersection *>(&intersection)) {
             inter->comp = inter->is_hit ? const_cast<SurfaceMeshComponent *>(this) : nullptr;
         }
@@ -97,6 +97,7 @@ protected:
                 mesh_->updatePosition(vid, frame_.mapFromWorldToLocalPosition((model * tmp_pos).head<3>()));
             }
             updateNormalFromTransform(model);
+            mesh_->buildCenter();
             mesh_->buildBounds();
             mesh_->buildBVH();
             emit(TransformUpdate{});
@@ -110,6 +111,7 @@ protected:
                 auto pos = frame_.mapFromLocalToWorldPosition(mesh_->vertex(vid));
                 mesh_->updatePosition(vid, frame_.mapFromWorldToLocalPosition(pos + world_offset));
             }
+            mesh_->buildCenter();
             mesh_->buildBounds();
             mesh_->buildBVH();
             emit(TransformUpdate{});
@@ -130,6 +132,7 @@ protected:
             model(2, 2) = model(2, 2) * scale_factor(2);
             updateNormalFromTransform(model);
 
+            mesh_->buildCenter();
             mesh_->buildBounds();
             mesh_->buildBVH();
             emit(TransformUpdate{});
@@ -148,6 +151,7 @@ protected:
             model.block<3, 3>(0, 0) = rotation;
             updateNormalFromTransform(model);
 
+            mesh_->buildCenter();
             mesh_->buildBounds();
             mesh_->buildBVH();
             emit(TransformUpdate{});
@@ -165,6 +169,7 @@ protected:
             }
             updateNormalFromTransform(trans);
 
+            mesh_->buildCenter();
             mesh_->buildBounds();
             mesh_->buildBVH();
             emit(TransformUpdate{});
