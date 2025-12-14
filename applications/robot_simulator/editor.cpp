@@ -11,17 +11,14 @@
 #include "physics_engine/particle.h"
 #include "physics_engine/rigid_body.h"
 #include "physics_engine/simulator.h"
-#include "render/camera.h"
+#include "quadruped/little_dog.h"
 #include "render/pass/bloom.h"
 #include "render/pass/deferred_shading.h"
+#include "render/pass/ssao.h"
 #include "robotics/robot.h"
 #include "robotics/urdf_loader.h"
-#include "scene/importer.h"
-#include "scene/object_loader.h"
-// #include "render/pass/forward_shading.h"
-#include "quadruped/little_dog.h"
-#include "render/pass/ssao.h"
 #include "scene/gltf.h"
+#include "scene/importer.h"
 
 namespace vernon {
 
