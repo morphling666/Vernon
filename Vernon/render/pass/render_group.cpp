@@ -131,7 +131,7 @@ void RenderCommandEmitter::bindVertexAttrs(GLuint prog_id, const std::unordered_
     vao_map[prog_id] = vao;
 }
 
-void RenderCommandEmitter::setAttrBuffer(const geometry::SurfaceMeshAttrBuffer *attrs, bool dynamic) {
+void RenderCommandEmitter::setAttrBuffer(const geometry::PrimitiveAttrBuffer *attrs, bool dynamic) {
     attr_buffer = attrs;
     is_dynamic = dynamic;
 

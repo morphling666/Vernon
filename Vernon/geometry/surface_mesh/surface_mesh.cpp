@@ -181,6 +181,15 @@ void SurfaceMeshDescriptor::triangulate(FaceId id, const std::vector<std::vector
     }
 }
 
+void SurfaceMesh::buildCenter() {
+    /// TODO: remove to other function
+    center_.setZero();
+    for (const auto &vid : vertexIndice()) {
+        center_ += vertex(vid);
+    }
+    center_ /= vertexIndice().size();
+}
+
 void SurfaceMesh::buildBounds() {
     // build bounds with iterator
     bounds_.get<AxisAlignedBound3f>()->buildBound(vertexIndice().begin(), vertexIndice().end(),
@@ -435,12 +444,12 @@ void NonDeformableMesh::commitDescriptor() {
         }
         proxy_.updateFaceVertexAttr(fid, std::move(attrs));
     }
+    buildBVH();
 }
 
 void NonDeformableMesh::build() {
     // cannot been modfied after build
     desc_.reset();
-    buildBVH();
 }
 
 void DeformableMesh::updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid,

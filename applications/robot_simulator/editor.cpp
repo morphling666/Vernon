@@ -13,6 +13,7 @@
 #include "physics_engine/simulator.h"
 #include "quadruped/little_dog.h"
 #include "render/pass/bloom.h"
+#include "render/pass/bound_renderer.h"
 #include "render/pass/deferred_shading.h"
 #include "render/pass/ssao.h"
 #include "robotics/robot.h"
@@ -78,12 +79,13 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
                                                                 scene->getMeshPass(), 2048, 2048);
     shading_pass = scene->buildRenderPass<render::ForwardPass>(
         scene->renderContext(), scene->getMeshPass(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
-    // shading_pass = scene->buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
-    // std::shared_ptr<render::GeometryPass> gbuffer_pass =
-    //     render_graph.buildPass<render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
-    // std::shared_ptr<render::LightingPass> light_pass =
-    //     render_graph.buildPass<render::LightingPass>(scene->renderContext(), gbuffer_pass, scene->framebuffer());
-    // std::shared_ptr<render::SSAOPass> ao_pass = render_graph.buildPass<render::SSAOPass>(gbuffer_pass);
+    auto *bvh_pass = scene->buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
+    //  shading_pass = scene->buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
+    //  std::shared_ptr<render::GeometryPass> gbuffer_pass =
+    //      render_graph.buildPass<render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
+    //  std::shared_ptr<render::LightingPass> light_pass =
+    //      render_graph.buildPass<render::LightingPass>(scene->renderContext(), gbuffer_pass, scene->framebuffer());
+    //  std::shared_ptr<render::SSAOPass> ao_pass = render_graph.buildPass<render::SSAOPass>(gbuffer_pass);
     cubemap_pass->prolog = [this]() {
         // after shadow pass, bind default framebuffer for cubemap pass and shading pass
         const render::FrameBuffer &framebuffer = scene->framebuffer();
@@ -91,9 +93,12 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
         framebuffer.bind();
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     };
+
     scene->addDependency(shadow_pass, cubemap_pass);
     // scene->addDependency(cubemap_pass, shading_pass);
     scene->addDependency(cubemap_pass, shading_pass);
+
+    scene->addDependency(shading_pass, bvh_pass);
 }
 
 void SceneSystem::fixedUpdate() {}

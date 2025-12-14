@@ -137,8 +137,22 @@ class SurfaceMesh;
 using BufferId = int;
 using TriangleKey = std::string;
 
+class PrimitiveAttrBuffer {
+public:
+    const std::vector<int> &indexBuffer() const { return index_buffer_; }
+    const std::unordered_map<VertexAttrTag, VertexAttrBuffer> &attributeBuffer() const { return attr_buffer_; }
+    bool hasAttr(const VertexAttrTag &tag) const;
+    size_t size() const;
+    virtual void clear();
+    virtual ~PrimitiveAttrBuffer() = default;
+
+protected:
+    std::unordered_map<VertexAttrTag, VertexAttrBuffer> attr_buffer_;
+    std::vector<int> index_buffer_;
+};
+
 /// \brief surface mesh face buffer only
-class SurfaceMeshAttrBuffer {
+class SurfaceMeshAttrBuffer : public PrimitiveAttrBuffer {
 public:
     Eigen::Vector3f vertex(VertexId vid, BufferId bid = -1) const;
     /// \brief modify vertex position in multiple faces
@@ -156,13 +170,10 @@ public:
     void updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid, const Eigen::VectorXf &data,
                               BufferId bid = -1);
     std::unordered_set<FaceId> adjacentFaceIndice(VertexId vid, BufferId bid = -1) const;
-    const std::vector<int> &indexBuffer() const { return index_buffer_; }
-    const std::unordered_map<VertexAttrTag, VertexAttrBuffer> &attributeBuffer() const { return triangle_attr_buffer_; }
-    bool hasAttr(const VertexAttrTag &tag) const;
-    size_t size() const;
+
     void clear(BufferId id);
     /// \brief cleanup mesh data
-    void clear();
+    void clear() override;
 
 private:
     struct OffsetTriangleInfo {
@@ -171,13 +182,11 @@ private:
         TriangleKey tri;
         VertexId vid;
     };
-    // 1~n: store triangle attr
-    std::unordered_map<VertexAttrTag, VertexAttrBuffer> triangle_attr_buffer_;
+
     std::unordered_map<
         BufferId, std::unordered_map<VertexId, std::unordered_map<FaceId, std::unordered_map<TriangleKey, size_t>>>>
         attr_offset_;
     std::unordered_map<size_t, OffsetTriangleInfo> offset_info_;
-    std::vector<int> index_buffer_;
 };
 
 class SurfaceMeshManagerTrait {

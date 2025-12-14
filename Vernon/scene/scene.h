@@ -54,6 +54,8 @@ public:
     std::vector<std::shared_ptr<Object>> getRootObjects() const;
 
     render::RenderContext *renderContext() { return &render_context_; }
+
+    const utils::BVHTree &bvh() const { return bvh_; }
     // void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
     // void animationStart() { animation_init = true; }
     // void animationPlay(float ts);
