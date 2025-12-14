@@ -1,4 +1,5 @@
 #include "py_scene.h"
+#include "render/camera.h"
 #include "render/pass/csm.h"
 #include "render/pass/forward_shading.h"
 
@@ -21,9 +22,14 @@ void PyScene::setupScene() {
     float z_near = 0.1f;
     float z_far = 1000.0f;
     // default camera
-    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 0.0f),
-                                                              Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 0, 1));
-    default_camera->setPerspective(45.0, scene_.width(), scene_.height(), z_near, z_far);
+    PerspCameraParam param;
+    param.eye = Eigen::Vector3f(0.0f, -2.0f, 0.0f);
+    param.focus = Eigen::Vector3f(0, 0, 0);
+    param.width = scene_.width();
+    param.height = scene_.height();
+    param.z_near = z_near;
+    param.z_far = z_far;
+    auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
     CameraId id = scene_.addCamera(default_camera);
     scene_.activeCameraById(id);
     // setup render pass
@@ -81,7 +87,7 @@ void PyScene::setupUI(GUI &gui) {
         float width = event.new_size.x();
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene_.getActiveCamera());
-        camera->setPerspective(45, width, height, camera->zNear(), camera->zFar());
+        camera->setPerspective(M_PI / 4, width, height, camera->zNear(), camera->zFar());
         Eigen::Vector2f resolution = event.new_size.cwiseProduct(gui.dpi());
         scene_.resize(resolution.x(), resolution.y());
         // gbuffer_pass->resize(resolution.x(), resolution.y());

@@ -1,5 +1,6 @@
 #include "editor.h"
 #include "arch/ui_system/dialog.h"
+#include "camera_control.h"
 #include "geometry/surface_mesh/box_mesh.h"
 #include "geometry/surface_mesh/capsule_mesh.h"
 #include "geometry/surface_mesh/cylinder_mesh.h"
@@ -10,6 +11,7 @@
 #include "physics_engine/particle.h"
 #include "physics_engine/rigid_body.h"
 #include "physics_engine/simulator.h"
+#include "render/camera.h"
 #include "render/pass/bloom.h"
 #include "render/pass/deferred_shading.h"
 #include "robotics/robot.h"
@@ -41,9 +43,14 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
     // default camera
     // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
     //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
-    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 0.0f),
-                                                              Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 0, 1));
-    default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
+    PerspCameraParam param;
+    param.eye = Eigen::Vector3f(0.0f, -2.0f, 0.0f);
+    param.focus = Eigen::Vector3f(0, 0, 0);
+    param.width = scene->width();
+    param.height = scene->height();
+    param.z_near = z_near;
+    param.z_far = z_far;
+    auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
     CameraId id = scene->addCamera(default_camera);
     scene->activeCameraById(id);
     // setup render pass
@@ -321,7 +328,7 @@ void RobotSim::sceneSetup() {
         float width = event.new_size.x();
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene_->getActiveCamera());
-        camera->setPerspective(45, width, height, camera->zNear(), camera->zFar());
+        camera->setPerspective(M_PI / 4, width, height, camera->zNear(), camera->zFar());
         Eigen::Vector2f resolution = event.new_size.cwiseProduct(getGUI()->dpi());
         scene_->resize(resolution.x(), resolution.y());
         // gbuffer_pass->resize(resolution.x(), resolution.y());
@@ -618,7 +625,7 @@ void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
     std::cout << "visual height=" << visual_window_->height() << std::endl;
     std::cout << "ndc_pos=" << ndc_pos << std::endl;
     geometry::Ray3f ray(camera->position(), dir);
-    if (camera->type() == CameraType::ORTHOGRAPHIC_TYPE) {
+    if (dynamic_cast<OrthographicCamera *>(camera.get())) {
         ray.position() = position - camera->zFar() * camera->direction();
         ray.setDirection(camera->direction());
     }
@@ -646,7 +653,7 @@ void RobotSim::addToSelectObject(const Eigen::Vector2f &screen_pos) {
     Eigen::Vector3f dir = (position - camera->position()).normalized();
 
     geometry::Ray3f ray{camera->position(), dir};
-    if (camera->type() == CameraType::ORTHOGRAPHIC_TYPE) {
+    if (dynamic_cast<OrthographicCamera *>(camera.get())) {
         ray.position() = position - camera->zFar() * camera->direction();
         ray.setDirection(camera->direction());
     }
@@ -683,7 +690,7 @@ void RobotSim::cameraPositionMove(Direction dir) {
         move_vec = -move_rate * camera->v();
         break;
     }
-    camera->translate(move_vec);
+    camera->translateInRefFrame(move_vec);
     // light_transport_coeff.clear();
     // for (auto &obj : objects) {
     //     vector<Vector3f> normals;
@@ -705,20 +712,8 @@ void RobotSim::cameraFocusMove(const Eigen::Vector2f &screen_pos) {
         if (move.norm() < 1e-6)
             return;
 
-        Eigen::Vector3f focus_ndc = camera->worldSpaceToNDCSpace(camera->focus());
-        Eigen::Vector3f prev_ndc_pos;
-        prev_ndc_pos.x() = (prev_cursor_pos.x() - (visual_window_->width() >> 1)) / (visual_window_->width() >> 1);
-        prev_ndc_pos.y() = -(prev_cursor_pos.y() - (visual_window_->height() >> 1)) / (visual_window_->height() >> 1);
-        prev_ndc_pos.z() = focus_ndc.z();
-        Eigen::Vector3f cur_ndc_pos;
-        cur_ndc_pos.x() = (cur_cursor_pos.x() - (visual_window_->width() >> 1)) / (visual_window_->width() >> 1);
-        cur_ndc_pos.y() = -(cur_cursor_pos.y() - (visual_window_->height() >> 1)) / (visual_window_->height() >> 1);
-        cur_ndc_pos.z() = focus_ndc.z();
-        // prev current offset as focus offset
-        Eigen::Vector3f focus_offset =
-            camera->NDCSpaceToWorldSpace(cur_ndc_pos) - camera->NDCSpaceToWorldSpace(prev_ndc_pos);
-
-        camera->rotateFocusByPosition(focus_offset);
+        FPSCameraControl fps_control(visual_window_->width(), visual_window_->height());
+        fps_control.moveCamera(camera.get(), prev_cursor_pos, screen_pos);
     }
 }
 
@@ -726,18 +721,19 @@ void RobotSim::cameraViewScale(const Eigen::Vector2f &delta) {
     std::shared_ptr<Camera> actived_camera = scene_->getActiveCamera();
     if (auto camera = std::dynamic_pointer_cast<OrthographicCamera>(actived_camera)) {
         float scale_factor = 1.0;
-        scale_factor = 1.0 + delta.y() / 1000.0;
-        if (scale_factor <= 0.1)
-            scale_factor = 0.1;
-        camera->setScaleFactor(scale_factor);
+        scale_factor = std::max(0.1, 1.0 + delta.y() / visual_window_->height());
+        float left = camera->left() * scale_factor;
+        float right = camera->right() * scale_factor;
+        float bottom = camera->bottom() * scale_factor;
+        float top = camera->top() * scale_factor;
+        camera->setOrth(left, right, bottom, top, camera->zNear(), camera->zFar());
     } else if (auto camera =
                    std::dynamic_pointer_cast<PerspectiveCamera>(actived_camera)) { // move on xOy plane of camera
         float scale_factor = 5.0;
         float dist = scale_factor * delta.y() / visual_window_->height();
-        float focus_dist = (camera->focus() - camera->position()).norm();
         // should not move to focus
-        if (dist < focus_dist) {
-            camera->translatePosition(dist * camera->direction());
+        if (dist < camera->focusDist()) {
+            camera->translateInRefFrame(dist * camera->direction());
         }
     }
 }
@@ -752,19 +748,8 @@ void RobotSim::cameraRotateByFocus(const Eigen::Vector2f &screen_pos) {
         if (move.norm() < 1e-6)
             return;
 
-        Eigen::Vector3f focus_ndc = camera->worldSpaceToNDCSpace(camera->focus());
-        Eigen::Vector3f prev_ndc_pos;
-        prev_ndc_pos.x() = (prev_cursor_pos.x() - (visual_window_->width() >> 1)) / (visual_window_->width() >> 1);
-        prev_ndc_pos.y() = -(prev_cursor_pos.y() - (visual_window_->height() >> 1)) / (visual_window_->height() >> 1);
-        prev_ndc_pos.z() = focus_ndc.z();
-        Eigen::Vector3f cur_ndc_pos;
-        cur_ndc_pos.x() = (cur_cursor_pos.x() - (visual_window_->width() >> 1)) / (visual_window_->width() >> 1);
-        cur_ndc_pos.y() = -(cur_cursor_pos.y() - (visual_window_->height() >> 1)) / (visual_window_->height() >> 1);
-        cur_ndc_pos.z() = focus_ndc.z();
-        // prev current offset as focus offset
-        Eigen::Vector3f world_offset =
-            camera->NDCSpaceToWorldSpace(cur_ndc_pos) - camera->NDCSpaceToWorldSpace(prev_ndc_pos);
-        camera->rotatePositionByFocus(world_offset);
+        ArcballCameraControl arcball(visual_window_->width(), visual_window_->height());
+        arcball.moveCamera(camera.get(), prev_cursor_pos, screen_pos);
     }
 }
 
