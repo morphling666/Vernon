@@ -122,7 +122,6 @@ ViewField OrthographicCamera::getSelectedRegion(const Eigen::Vector3f &left_bott
 }
 
 ViewField OrthographicCamera::getViewFieldBetweenZ(float near_z, float far_z) {
-    // std::cout << "orth get view field" << std::endl;
     ViewField region;
     Eigen::Vector3f dir = -frame_.worldAxis(2);
     Eigen::Vector3f u = -frame_.worldAxis(0);
@@ -174,14 +173,9 @@ void PerspectiveCamera::setPerspective(float angle, float width, float height, f
     z_far_ = far;
     projection_ = utils::perspective(angle, aspect, near, far);
     updateViewField();
-    std::cout << "width=" << width_ << std::endl;
-    std::cout << "height=" << height_ << std::endl;
-    std::cout << "z_near=" << z_near_ << std::endl;
-    std::cout << "z_far=" << z_far_ << std::endl;
 }
 
 ViewField PerspectiveCamera::getViewFieldBetweenZ(float near_z, float far_z) {
-    // std::cout << "persp get view field" << std::endl;
     ViewField region;
     float half_h = far_z * std::tan(fov_ * 0.5);
     float aspect = width_ / height_;
