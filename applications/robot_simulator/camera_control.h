@@ -72,16 +72,32 @@ public:
 
         float dot = prev.dot(curr);
         if (axis.squaredNorm() > 1e-8f) {
-            axis.normalize();
             dot = std::clamp(dot, -1.0f, 1.0f);
             float angle = std::acos(dot);
+            axis.normalize();
+
             utils::Frame3f ref_frame = camera->frame();
-            ref_frame.worldOrigin() = Eigen::Vector3f(0, 0, 0); // camera->focus();
+            ref_frame.worldOrigin() = camera->focus();
             camera->rotateInRefFrame(Eigen::AngleAxisf(angle, axis).toRotationMatrix(), ref_frame);
             Eigen::Vector3f u = camera->u();
             u.z() = 0;
             camera->setU(u.normalized());
         }
+        // Eigen::Vector2f delta = cur_xy - prev_xy;
+        // float dx = 2.0f * delta.x() / width_;
+        // float dy = 2.0f * delta.y() / height_;
+
+        // // 水平旋转（绕世界Y轴）
+        // float horizontal_angle = -dx * M_PI;
+        // Eigen::Quaternionf horiz_rot(Eigen::AngleAxisf(horizontal_angle, camera->v()));
+
+        // // 垂直旋转（绕相机右向量）
+        // float vertical_angle = dy * M_PI;
+        // Eigen::Quaternionf vert_rot(Eigen::AngleAxisf(vertical_angle, camera->u()));
+        // utils::Frame3f ref_frame = camera->frame();
+        // ref_frame.worldOrigin() = camera->focus();
+        // camera->rotateInRefFrame((vert_rot * horiz_rot).toRotationMatrix(), ref_frame);
+        // camera->rotate((vert_rot * horiz_rot).toRotationMatrix());
     }
 };
 

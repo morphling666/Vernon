@@ -6,6 +6,11 @@
 #include "render/material/material.h"
 
 namespace vernon {
+
+struct MeshCompRayIntersection : public geometry::GeoRayIntersection {
+    Primitive3f *comp{nullptr};
+};
+
 /// \brief mesh component include geometry and material
 template <typename MeshTy> class SurfaceMeshComponent : public Primitive3f {
 public:
@@ -65,6 +70,9 @@ public:
         mesh_->rayIntersection(geometry::Ray3f(frame_.mapFromWorldToLocalPosition(ray.position()),
                                                frame_.mapFromWorldToLocalVector(ray.direction())),
                                intersection);
+        if (auto *inter = dynamic_cast<MeshCompRayIntersection *>(&intersection)) {
+            inter->comp = inter->is_hit ? const_cast<SurfaceMeshComponent *>(this) : nullptr;
+        }
     }
     void regionSelection(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
                          std::function<bool(geometry::ShapeRelation)> filter) const {

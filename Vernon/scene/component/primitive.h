@@ -1,6 +1,7 @@
 #ifndef VERNON_SCENE_PRIMITIVE_H
 #define VERNON_SCENE_PRIMITIVE_H
 
+#include "geometry/common/common.hpp"
 #include "geometry/common/frustum.hpp"
 #include "utils/event.h"
 #include "utils/transform.hpp"

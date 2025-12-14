@@ -17,19 +17,55 @@
 namespace vernon::geometry {
 
 // vertex, edge, face intersetion info
-struct VertexRayIntersection : public RayIntersectionf {
-    VertexId id{-1};
+struct GeoRayIntersection : public RayIntersectionf {
+    enum ElementInfo { NoneInfo, VertexInfo, EdgeInfo, FaceInfo };
+    Option<VertexId> getVertexInfo() const {
+        if (info == VertexInfo) {
+            return id1_;
+        }
+        return std::nullopt;
+    }
+    Option<UndirectedEdge> getEdgeInfo() const {
+        if (info == EdgeInfo) {
+            return UndirectedEdge{id1_, id2_};
+        }
+        return std::nullopt;
+    }
+    Option<FaceId> getFaceInfo() const {
+        if (info == FaceInfo) {
+            return id1_;
+        }
+        return std::nullopt;
+    }
+    bool setVertexInfo(VertexId id) {
+        if (info == VertexInfo) {
+            id1_ = id;
+            return true;
+        }
+        return false;
+    }
+    bool setEdgeInfo(VertexId v1, VertexId v2) {
+        if (info == EdgeInfo) {
+            id1_ = v1;
+            id2_ = v2;
+            return true;
+        }
+        return false;
+    }
+    bool setFaceInfo(FaceId id) {
+        if (info == FaceInfo) {
+            id1_ = id;
+            return true;
+        }
+        return false;
+    }
+    ElementInfo info{NoneInfo};
     SurfaceMesh *mesh{nullptr};
-};
 
-struct EdgeRayIntersection : public RayIntersectionf {
-    UndirectedEdge edge;
-    SurfaceMesh *mesh{nullptr};
-};
-
-struct FaceRayIntersection : public RayIntersectionf {
-    FaceId id{-1};
-    SurfaceMesh *mesh{nullptr};
+private:
+    // if vertex/face, id1 is vertex id/face id, if edge, id1 and id2 are edge's vertices id
+    int id1_{-1};
+    int id2_{-1};
 };
 
 struct FaceData {
