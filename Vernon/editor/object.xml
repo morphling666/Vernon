@@ -1,0 +1,22 @@
+<gui version="0.1">
+
+<module name="Transform">
+    <translate type="vec3"/>
+    <rotate type="vec3"/>
+    <scale type="vec3"/>
+    <test_btn type="button"/>
+</module>
+
+<module name="Prmitive3f" extends="Transform">
+    <name type="text"/>
+</module>
+
+<module name="Object" extends="Prmitive3f">
+    <specular type="slider" min="0" max="1"/>
+</module>
+
+<module name="Link" extends="Object">
+    <sub_module name="RigidState" ref="physics.xml"/>
+</module>
+
+</gui>

@@ -13,11 +13,6 @@ UIElement *createUIModuleImpl(Object *obj, UIElement *parent) {
     return widget.get();
 }
 
-UIElement *createUIModuleImpl(ObjectGroup *group, UIElement *parent) {
-    auto widget = std::make_shared<Widget>("Group");
-    return widget.get();
-}
-
 } // namespace vernon
 
 #endif
