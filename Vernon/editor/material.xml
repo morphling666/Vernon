@@ -1,0 +1,21 @@
+<gui version="0.1">
+
+<module name="Material">
+    <transparent type="slider" min="0" max="1"/>
+</module>
+
+<module name="BlinnPhongMaterial" extends "Material">
+    <Ni type="float" default="0"/>
+    <shininess type="float" default="0"/>
+    <diffusion type="texture2d" default="0 0 0"/>
+    <specular type="texture2d" default="0 0 0"/>
+</module>
+
+<module name="PBRMaterial" extends "Material">
+    <roughness type="float"/>
+    <metalic type="float"/>
+    <albedo type="texture2d" default="0 0 0"/>
+    <specular type="texture2d" default="0 0 0"/>
+</module>
+
+<gui version="0.1">
