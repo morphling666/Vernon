@@ -4,26 +4,29 @@
     <translate type="vec3"/>
     <rotate type="vec3"/>
     <scale type="vec3"/>
-    <test_btn type="button"/>
 </module>
 
 <module name="Prmitive3f" extends="Transform">
     <name type="text"/>
 </module>
 
+<module name="Mesh" extends="Prmitive3f">
+    <materials type="dict" name="Material" ref="material.xml"/>
+</module>
+
 <module name="Object" extends="Prmitive3f">
-    <specular type="slider" min="0" max="1"/>
+    <geometry type="list" name="Mesh"/>
 </module>
 
 <module name="Link" extends="Object">
-    <sub_module name="RigidState" ref="physics.xml"/>
+    <rigid_state type="module" name="RigidState" ref="physics.xml"/>
 </module>
 
 <module name="ContinousJoint" extends="Object">
     <axis type="vec3"/>
 </module>
 
-<module name="ResoluteJoint" extends="ContinousJoint">
+<module name="RevoluteJoint" extends="ContinousJoint">
     <lower_limit type="float"/>
     <upper_limit type="float"/>
 </module>
