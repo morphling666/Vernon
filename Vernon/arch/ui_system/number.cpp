@@ -1,0 +1,110 @@
+#include "number.h"
+#include "imgui.h"
+
+namespace vernon {
+
+template <int DIM>
+NumberElement<DIM>::NumberElement(std::string label, Eigen::Vector<float, DIM> value)
+    : UIElement(), label_(std::move(label)), value_(std::move(value)) {}
+
+template <int DIM> const std::string &NumberElement<DIM>::label() const { return label_; }
+
+template <int DIM> void NumberElement<DIM>::setLabel(std::string label) { label_ = std::move(label); }
+
+template <int DIM> const Eigen::Vector<float, DIM> &NumberElement<DIM>::value() const { return value_; }
+
+template <int DIM> void NumberElement<DIM>::setValue(Eigen::Vector<float, DIM> value) { value_ = std::move(value); }
+
+template <int DIM> void NumberElement<DIM>::pushStyleSheet() {
+    UIElement::pushStyleSheet();
+    ImGui::SetCursorPos(ImVec2(local_pos_.x(), local_pos_.y()));
+}
+
+template <int DIM>
+InputFloat<DIM>::InputFloat(std::string label, Eigen::Vector<float, DIM> value)
+    : NumberElement<DIM>(std::move(label), std::move(value)) {}
+
+template <int DIM> void InputFloat<DIM>::begin() {
+    if constexpr (DIM == 1) {
+        ImGui::InputFloat(BaseTy::label_.c_str(), BaseTy::value_.data());
+    } else if constexpr (DIM == 2) {
+        ImGui::InputFloat2(BaseTy::label_.c_str(), BaseTy::value_.data());
+    } else if constexpr (DIM == 3) {
+        ImGui::InputFloat3(BaseTy::label_.c_str(), BaseTy::value_.data());
+    } else if constexpr (DIM == 4) {
+        ImGui::InputFloat4(BaseTy::label_.c_str(), BaseTy::value_.data());
+    }
+}
+
+template <int DIM>
+DragFloat<DIM>::DragFloat(std::string label, Eigen::Vector<float, DIM> value)
+    : NumberElement<DIM>(std::move(label), std::move(value)) {}
+
+template <int DIM> void DragFloat<DIM>::begin() {
+    if constexpr (DIM == 1) {
+        ImGui::DragFloat(BaseTy::label_.c_str(), BaseTy::value_.data());
+    } else if constexpr (DIM == 2) {
+        ImGui::DragFloat2(BaseTy::label_.c_str(), BaseTy::value_.data());
+    } else if constexpr (DIM == 3) {
+        ImGui::DragFloat3(BaseTy::label_.c_str(), BaseTy::value_.data());
+    } else if constexpr (DIM == 4) {
+        ImGui::DragFloat4(BaseTy::label_.c_str(), BaseTy::value_.data());
+    }
+}
+
+template <int DIM>
+ColorEdit<DIM>::ColorEdit(std::string label, Eigen::Vector<float, DIM> value)
+    : NumberElement<DIM>(std::move(label), std::move(value)) {}
+
+template <int DIM> void ColorEdit<DIM>::begin() {
+    if constexpr (DIM == 2) {
+        Eigen::Vector3f ext_color(0, 0, 0);
+        ext_color.segment<2>(0) = BaseTy::value_;
+        ImGui::ColorEdit3(BaseTy::label_.c_str(), ext_color.data());
+    } else if constexpr (DIM == 3) {
+        ImGui::ColorEdit3(BaseTy::label_.c_str(), BaseTy::value_.data());
+    } else if constexpr (DIM == 4) {
+        ImGui::ColorEdit4(BaseTy::label_.c_str(), BaseTy::value_.data());
+    }
+}
+
+template <int DIM>
+ColorPicker<DIM>::ColorPicker(std::string label, Eigen::Vector<float, DIM> value)
+    : NumberElement<DIM>(std::move(label), std::move(value)) {}
+
+template <int DIM> void ColorPicker<DIM>::begin() {
+    if constexpr (DIM == 2) {
+        Eigen::Vector3f ext_color(0, 0, 0);
+        ext_color.segment<2>(0) = BaseTy::value_;
+        ImGui::ColorPicker3(BaseTy::label_.c_str(), ext_color.data());
+    } else if constexpr (DIM == 3) {
+        ImGui::ColorPicker3(BaseTy::label_.c_str(), BaseTy::value_.data());
+    } else if constexpr (DIM == 4) {
+        ImGui::ColorPicker4(BaseTy::label_.c_str(), BaseTy::value_.data());
+    }
+}
+
+} // namespace vernon
+
+template class vernon::NumberElement<1>;
+template class vernon::NumberElement<2>;
+template class vernon::NumberElement<3>;
+template class vernon::NumberElement<4>;
+
+template class vernon::InputFloat<1>;
+template class vernon::InputFloat<2>;
+template class vernon::InputFloat<3>;
+template class vernon::InputFloat<4>;
+
+template class vernon::DragFloat<1>;
+template class vernon::DragFloat<2>;
+template class vernon::DragFloat<3>;
+template class vernon::DragFloat<4>;
+
+template class vernon::ColorEdit<2>;
+template class vernon::ColorEdit<3>;
+template class vernon::ColorEdit<4>;
+
+template class vernon::ColorPicker<2>;
+template class vernon::ColorPicker<3>;
+template class vernon::ColorPicker<4>;

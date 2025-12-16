@@ -14,22 +14,22 @@ void AssetsManager::init() {
     // material lib depends on shader lib
     material_lib_ = std::make_unique<render::MaterialLibrary>();
 
-    sol::state lua;
-    lua.open_libraries(sol::lib::base);
+    // sol::state lua;
+    // lua.open_libraries(sol::lib::base);
 
-    // Bind C++ function to Lua
-    lua.set_function("cpp_print", cpp_print);
+    // // Bind C++ function to Lua
+    // lua.set_function("cpp_print", cpp_print);
 
-    // Load Lua file
-    lua.script_file(vernon_base_dir + "../frontend/lua/editor.lua");
+    // // Load Lua file
+    // lua.script_file(vernon_base_dir + "../frontend/lua/editor.lua");
 
-    // Call Lua entry point
-    sol::function entry = lua["entryPoint"];
-    if (entry.valid()) {
-        entry("Hello from C++ via Sol2");
-    } else {
-        std::cerr << "entryPoint not found in Lua script\n";
-    }
+    // // Call Lua entry point
+    // sol::function entry = lua["entryPoint"];
+    // if (entry.valid()) {
+    //     entry("Hello from C++ via Sol2");
+    // } else {
+    //     std::cerr << "entryPoint not found in Lua script\n";
+    // }
 }
 
 void AssetsManager::destroy() {
