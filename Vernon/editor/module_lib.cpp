@@ -46,8 +46,9 @@ void ModuleLib::parse(const std::string &file) {
             modules_[mod_name] = std::make_unique<Module>();
             Module *module = modules_[mod_name].get();
             if (const auto *ext = module_elem->Attribute("extends")) {
-                std::vector<ConstView<std::string>> ext_list = split<std::string>(ext, ",");
-                for (auto &view : ext_list) {
+                std::string ext_str(ext);
+                std::vector<ConstView<std::string>> ext_list = split<std::string>(ext_str, ",");
+                for (const auto &view : ext_list) {
                     module->extends.emplace_back(view.toValue());
                     std::cout << "has ext=" << module->extends.back() << std::endl;
                 }
