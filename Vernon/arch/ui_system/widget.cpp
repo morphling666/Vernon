@@ -126,4 +126,19 @@ void Widget::closeChildren() {
     style_sheet_.visual.clear();
 }
 
+CollapsingHeader::CollapsingHeader(std::string name) : name_(std::move(name)) {}
+
+void CollapsingHeader::addChild(UIElement *elem) {
+    if (gui_) {
+        gui_->buildDependency(elem->handle(), handle_);
+    }
+}
+
+void CollapsingHeader::begin() { is_open_ = ImGui::CollapsingHeader(name_.c_str()); }
+
+void CollapsingHeader::update() {
+    updateElementPos();
+    updateElementSize();
+}
+
 } // namespace vernon

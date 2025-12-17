@@ -66,6 +66,7 @@ void MaterialInspector::fillColor3(void *obj, GUI &gui, UIElement *elem, const F
 
 void MaterialInspector::fillColor4(void *obj, GUI &gui, UIElement *elem, const Field &field) {
     auto *material = static_cast<render::Material *>(obj);
+    // std::cout << "material tyoe id=" << typeid(*material).name() << std::endl;
     if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
         if (field.name == "diffusion") {
             auto *input = static_cast<ColorEdit4 *>(elem);
@@ -91,22 +92,40 @@ void MaterialInspector::fillColor4(void *obj, GUI &gui, UIElement *elem, const F
 
 void MeshInspector::fillDict(void *obj, GUI &gui, UIElement *elem, const Field &field) {
     auto *prim = static_cast<Primitive3f *>(obj);
-    if (field.name == "Material") {
-        MaterialInspector insp("Material");
+    // std::cout << "mesh tyoe id=" << typeid(*prim).name() << std::endl;
+    if (field.name == "materials") {
         if (auto *mesh = dynamic_cast<NonDeformableMeshComponent *>(prim)) {
             for (const auto &mat : mesh->materials()) {
                 auto *material = const_cast<render::Material *>(mat.second.read());
-                insp.createUIElement(material, gui, elem);
+                if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
+                    MaterialInspector insp("BlinnPhongMaterial");
+                    insp.createUIElement(material, gui, elem);
+                } else if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {
+                    MaterialInspector insp("PBRMaterial");
+                    insp.createUIElement(material, gui, elem);
+                }
             }
         } else if (auto *mesh = dynamic_cast<DeformableMeshComponent *>(prim)) {
             for (const auto &mat : mesh->materials()) {
                 auto *material = const_cast<render::Material *>(mat.second.read());
-                insp.createUIElement(material, gui, elem);
+                if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
+                    MaterialInspector insp("BlinnPhongMaterial");
+                    insp.createUIElement(material, gui, elem);
+                } else if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {
+                    MaterialInspector insp("PBRMaterial");
+                    insp.createUIElement(material, gui, elem);
+                }
             }
         } else if (auto *mesh = dynamic_cast<EditableMeshComponent *>(prim)) {
             for (const auto &mat : mesh->materials()) {
                 auto *material = const_cast<render::Material *>(mat.second.read());
-                insp.createUIElement(material, gui, elem);
+                if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
+                    MaterialInspector insp("BlinnPhongMaterial");
+                    insp.createUIElement(material, gui, elem);
+                } else if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {
+                    MaterialInspector insp("PBRMaterial");
+                    insp.createUIElement(material, gui, elem);
+                }
             }
         }
     }
@@ -114,7 +133,7 @@ void MeshInspector::fillDict(void *obj, GUI &gui, UIElement *elem, const Field &
 
 void ObjectInspector::fillList(void *obj, GUI &gui, UIElement *elem, const Field &field) {
     auto *object = static_cast<Object *>(obj);
-    if (field.name == "Mesh") {
+    if (field.name == "geometry") {
         MeshInspector insp("Mesh");
         object->geometries().visit([this, &insp, &gui, elem](auto &&comp) {
             // create mesh component

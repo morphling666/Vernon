@@ -103,7 +103,7 @@ void InspectorTrait::createUIElement(void *obj, GUI &gui, UIElement *parent) {
         return;
     }
     // create widget
-    auto *wd = gui.buildElement<Widget>(name_);
+    auto *wd = gui.buildElement<CollapsingHeader>(name_);
     parent->addChild(wd);
     createUIElement(obj, gui, lib.getModule(name_), wd);
 }
@@ -160,7 +160,7 @@ void InspectorTrait::createUIElement(void *obj, GUI &gui, Module &module, UIElem
         } else if (field.second.type == "module") {
             // create widget
             field_name = field.first;
-            auto *wd = gui.buildElement<Widget>(field_name);
+            auto *wd = gui.buildElement<CollapsingHeader>(field_name);
             parent->addChild(wd);
             field_elems_[field_name] = wd;
             const auto &sub_mod = field.second.attrs["name"];
@@ -223,13 +223,13 @@ UIElement *InspectorTrait::createColor4(void *obj, GUI &gui, const Field &field)
 }
 
 UIElement *InspectorTrait::createList(void *obj, GUI &gui, const Field &field) {
-    auto *wd = gui.buildElement<Widget>(field.name);
+    auto *wd = gui.buildElement<CollapsingHeader>(field.name);
     fillList(obj, gui, wd, field);
     return wd;
 }
 
 UIElement *InspectorTrait::createDict(void *obj, GUI &gui, const Field &field) {
-    auto *wd = gui.buildElement<Widget>(field.name);
+    auto *wd = gui.buildElement<CollapsingHeader>(field.name);
     fillDict(obj, gui, wd, field);
     return wd;
 }
