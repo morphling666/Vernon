@@ -40,5 +40,5 @@ TEST_F(EditorModuleTest, AutoGen) {
         obj_insp.createUIElement(obj.get(), *gui, wd);
     }
 
-    // test_app.run();
+    test_app.run();
 }
