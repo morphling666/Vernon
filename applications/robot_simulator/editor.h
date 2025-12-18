@@ -2,6 +2,7 @@
 #define EDITOR_H
 
 #include "arch/ui_system/application.h"
+#include "editor/module_lib.h"
 #include "render/pass/forward_shading.h"
 #include "scene/scene.h"
 
@@ -82,6 +83,7 @@ public:
     ~RobotSim();
 
 private:
+    void createTreeNode(Window *parent, Primitive3f *prim);
     void recursiveBuildHierarchy(const Primitive3f *obj, TreeNode *parent_node);
     void updateHierarchy();
     /// \brief base state handler
@@ -111,6 +113,8 @@ private:
     SceneSystem *scene_system_;
     SimulationSystem *simulation_system_;
     Scene *scene_;
+
+    Inspector inspector_;
 
     Eigen::Vector2f prev_cursor_pos;
     Eigen::Vector2f cur_cursor_pos;
