@@ -82,8 +82,6 @@ public:
     ~RobotSim();
 
 private:
-    void recursiveBuildHierarchy(physics::kinematics::Skeleton &skeleton, UIElementHandle parent_node,
-                                 const std::string &link);
     void recursiveBuildHierarchy(const Primitive3f *obj, TreeNode *parent_node);
     void updateHierarchy();
     /// \brief base state handler
@@ -103,6 +101,7 @@ private:
     void simulatorEnd();
 
     Window *visual_window_{nullptr};
+    Window *property_window_{nullptr};
     PopupMenu *menu_{nullptr};
     // scene hierarchy tree
     TreeNode *heirarchy_root_{nullptr};

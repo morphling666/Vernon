@@ -5,6 +5,7 @@
 #include "tinyxml2.h"
 #include "utils/common.hpp"
 #include <any>
+#include <functional>
 #include <memory>
 #include <string>
 #include <typeindex>
@@ -14,7 +15,24 @@
 
 namespace vernon {
 
-enum class FieldUIType { Text, Float, Vec2, Vec3, Vec4, Color2, Color3, Color4, Module, List, Dict, Tree, Graph };
+enum class FieldUIType {
+    Text,
+    Float,
+    Vec2,
+    Vec3,
+    Vec4,
+    Mat2,
+    Mat3,
+    Mat4,
+    Color2,
+    Color3,
+    Color4,
+    Module,
+    List,
+    Dict,
+    Tree,
+    Graph
+};
 
 struct Field {
     std::string name;
@@ -22,6 +40,9 @@ struct Field {
     FieldUIType ui_type;
     // attrs
     std::unordered_map<std::string, std::string> attrs;
+    /// TODO: auto-gen reflection code
+    std::function<void(void *, UIElement *)> setter;
+    std::function<void(void *, UIElement *)> getter;
 };
 
 struct Module {
@@ -110,15 +131,10 @@ protected:
 class Inspector : public utils::EventBundle {
 public:
     Inspector();
-
-    template <typename T> void setField(void *obj, const std::string &field, T value) {
-        //
-        if (field_elems_.count(field)) {
-
-            emit(PropertyChangedEvent{obj, field_elems_[field], Field{field, FieldUIType::Text}, std::move(value)});
-        }
+    ///\brief set field from code ang let ui update
+    template <typename T> void setField(void *obj, UIElement *elem, const Field &field, T value) {
+        // emit field
     }
-
     template <typename T> UIElement *createUIElement(T *obj, GUI &gui) {
         field_elems_.clear();
         ModuleLib &lib = ModuleLib::instance();
@@ -139,7 +155,7 @@ protected:
 
     void createUIElement(void *obj, GUI &gui, InspectorAdaptor *adaptor, const Module &module, UIElement *parent);
 
-    std::unordered_map<std::string, UIElement *> field_elems_;
+    std::unordered_map<void *, std::unordered_map<std::string, UIElement *>> field_elems_;
 };
 
 } // namespace vernon

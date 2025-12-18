@@ -1,7 +1,8 @@
 #include "robot.h"
+#include "arch/ui_system/gui.h"
 #include "arch/ui_system/number.h"
 #include "arch/ui_system/text.h"
-#include "arch/ui_system/widget.h"
+#include "arch/ui_system/tree_view.h"
 #include "editor/module_lib.h"
 #include "physics_engine/kinematics/joint.h"
 #include "physics_engine/kinematics/link.h"
@@ -41,6 +42,10 @@ void PrimitiveAdaptor::fillText(void *obj, GUI &gui, UIElement *elem, const Fiel
 
 void MaterialAdaptor::fillFloat(void *obj, GUI &gui, UIElement *elem, const Field &field) {
     auto *material = static_cast<render::Material *>(obj);
+    if (field.name == "transparent") {
+        auto *input = static_cast<InputFloat1 *>(elem);
+        input->setValue(Eigen::Vector<float, 1>(0));
+    }
     if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
         if (field.name == "ni") {
             auto *input = static_cast<InputFloat1 *>(elem);
@@ -98,29 +103,23 @@ void MeshAdaptor::fillDict(void *obj, GUI &gui, UIElement *elem, const Field &fi
         if (auto *mesh = dynamic_cast<NonDeformableMeshComponent *>(prim)) {
             for (const auto &mat : mesh->materials()) {
                 auto *material = const_cast<render::Material *>(mat.second.read());
-                if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
-                    insp.createUIElement(material, gui, elem);
-                } else if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {
-                    insp.createUIElement(material, gui, elem);
-                }
+                auto *node = gui.buildElement<TreeNode>(mat.first, TreeNode::DefaultOpen | TreeNode::Framed);
+                elem->addChild(node);
+                insp.createUIElement(material, gui, node);
             }
         } else if (auto *mesh = dynamic_cast<DeformableMeshComponent *>(prim)) {
             for (const auto &mat : mesh->materials()) {
                 auto *material = const_cast<render::Material *>(mat.second.read());
-                if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
-                    insp.createUIElement(material, gui, elem);
-                } else if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {
-                    insp.createUIElement(material, gui, elem);
-                }
+                auto *node = gui.buildElement<TreeNode>(mat.first, TreeNode::DefaultOpen | TreeNode::Framed);
+                elem->addChild(node);
+                insp.createUIElement(material, gui, node);
             }
         } else if (auto *mesh = dynamic_cast<EditableMeshComponent *>(prim)) {
             for (const auto &mat : mesh->materials()) {
                 auto *material = const_cast<render::Material *>(mat.second.read());
-                if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
-                    insp.createUIElement(material, gui, elem);
-                } else if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {
-                    insp.createUIElement(material, gui, elem);
-                }
+                auto *node = gui.buildElement<TreeNode>(mat.first, TreeNode::DefaultOpen | TreeNode::Framed);
+                elem->addChild(node);
+                insp.createUIElement(material, gui, node);
             }
         }
     }
@@ -132,7 +131,9 @@ void ObjectAdaptor::fillList(void *obj, GUI &gui, UIElement *elem, const Field &
         Inspector insp;
         object->geometries().visit([this, &insp, &gui, elem](auto &&comp) {
             // create mesh component
-            insp.createUIElement(comp, gui, elem);
+            auto *node = gui.buildElement<TreeNode>(comp->name(), TreeNode::DefaultOpen | TreeNode::Framed);
+            elem->addChild(node);
+            insp.createUIElement(comp, gui, node);
         });
     }
 }

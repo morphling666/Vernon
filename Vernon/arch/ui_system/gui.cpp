@@ -1,4 +1,5 @@
 #include "gui.h"
+#include "editor/module_lib.h"
 #include "env.h"
 #include "imgui.h"
 #include "imgui_impl_opengl3.h"
@@ -67,6 +68,8 @@ GUI::GUI(std::string name, int width, int height) {
     // io.Fonts->GetGlyphRangesJapanese());
     // IM_ASSERT(font != nullptr);
     assets_manager.init();
+    // load builtin module
+    ModuleLib::instance().loadBuiltin();
 
     // build cursor here
     buildElement<MouseCursor>(40, 40);

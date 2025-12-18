@@ -1,7 +1,7 @@
 <gui version="0.1">
 
 <module name="Material">
-    <transparent type="slider" min="0" max="1"/>
+    <transparent type="float"/>
 </module>
 
 <module name="BlinnPhongMaterial" extends="Material">

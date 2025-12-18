@@ -2,6 +2,8 @@
 #include "arch/ui_system/dialog.h"
 #include "arch/ui_system/tree_view.h"
 #include "camera_control.h"
+#include "editor/module_lib.h"
+#include "editor/node/robot.h"
 #include "geometry/surface_mesh/box_mesh.h"
 #include "geometry/surface_mesh/capsule_mesh.h"
 #include "geometry/surface_mesh/cylinder_mesh.h"
@@ -208,6 +210,8 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm_(BaseState) {
     // imgui ini config setup
     GUI &gui = *getGUI();
     gui.setupIniConfig(IniConfig{vernon_base_dir + "../applications/robot_simulator/imgui.ini"});
+    // bind little dog
+    ModuleLib::instance().bindAdaptor<LittleDog, ObjectAdaptor>("Object");
     // fsm setup
     // clang-format off
     fsm_.transition<MouseEvent>(BaseState, [this](const MouseEvent &event) {
@@ -260,7 +264,7 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm_(BaseState) {
     };
 
     // property window
-    Window *property_window = gui.buildElement<Window>("Property");
+    property_window_ = gui.buildElement<Window>("Property");
 
     // toolbar window
     Window *toolbar_window = gui.buildElement<Window>("ToolBar");
@@ -464,29 +468,12 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
     }
 }
 
-void RobotSim::recursiveBuildHierarchy(physics::kinematics::Skeleton &skeleton, UIElementHandle parent_node,
-                                       const std::string &link) {
-    // std::shared_ptr<TreeView> tree = getWindow<TreeView>(treeview_handle);
-    // utils::DirectedGraph<std::string, std::string> &graph = skeleton.connectGraph();
-    // UIElementHandle lk = tree->addTreeNode(parent_node, "Link: " + link);
-    // tree->getTreeNode(lk)->on_click = [this, &skeleton, link]() {
-    //     destroy(property_wd, false);
-    //     buildWindow<Text>(property_wd, "Link Name: " + link);
-    //     float mass = skeleton.getLinks()[link]->mass();
-    //     buildWindow<SliderFloat>(property_wd, "Link Mass ", mass, 0.0f, 10.f);
-    //     // buildWindow<Text>(property_wd, "Link Mass: " + std::to_string(skeleton.getLinks()[link]->mass()));
-    // };
-    // for (auto &node : graph.succ(link)) {
-    //     std::string &joint_name = graph.edge(link, node.first)->attr;
-    //     UIElementHandle handle = tree->addTreeNode(parent_node, "Joint:" + joint_name);
-    //     tree->getTreeNode(handle)->on_click = [this, &skeleton, joint_name]() {
-    //         destroy(property_wd, false);
-    //         buildWindow<Text>(property_wd, "Joint Name: " + joint_name);
-    //         buildWindow<Text>(property_wd,
-    //                           "Joint DOF: " + std::to_string(skeleton.getJoints()[joint_name]->degreeOfFreedom()));
-    //     };
-    //     recursiveBuildHierarchy(skeleton, handle, node.first);
-    // }
+void createTreeNode(GUI &gui, Window *parent, Primitive3f *prim) {
+    parent->closeChildren();
+    auto *property = gui.buildElement<TreeNode>(prim->name(), TreeNode::DefaultOpen | TreeNode::Framed);
+    parent->addChild(property);
+    Inspector insp;
+    insp.createUIElement(prim, gui, property);
 }
 
 void RobotSim::recursiveBuildHierarchy(const Primitive3f *obj, TreeNode *parent_node) {
@@ -494,6 +481,13 @@ void RobotSim::recursiveBuildHierarchy(const Primitive3f *obj, TreeNode *parent_
         if (const auto *prim = dynamic_cast<const Primitive3f *>(child)) {
             auto *node = getGUI()->buildElement<TreeNode>(prim->name());
             parent_node->addChild(node);
+            auto *raw_prim = const_cast<Primitive3f *>(prim);
+            // setup handler
+            node->addEventHandler<MouseEvent>([raw_prim, this](const MouseEvent &event) {
+                if (event.buttons == LeftButton) {
+                    createTreeNode(*getGUI(), property_window_, raw_prim);
+                }
+            });
             recursiveBuildHierarchy(prim, node);
         }
     }
@@ -504,6 +498,13 @@ void RobotSim::updateHierarchy() {
     heirarchy_root_->closeChildren();
     for (const auto &obj : scene_->getObjects()) {
         auto *node = getGUI()->buildElement<TreeNode>(obj->name());
+        Object *raw_obj = obj.get();
+        // setup handler
+        node->addEventHandler<MouseEvent>([raw_obj, this](const MouseEvent &event) {
+            if (event.buttons == LeftButton) {
+                createTreeNode(*getGUI(), property_window_, raw_obj);
+            }
+        });
         heirarchy_root_->addChild(node);
         recursiveBuildHierarchy(obj.get(), node);
     }
@@ -644,6 +645,9 @@ void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
         std::cout << "hit prim:" << intersection.obj->name() << std::endl;
         std::cout << "hit face:" << intersection.getFaceInfo().unwrap() << std::endl;
         selected_objects.insert(intersection.obj);
+        // create panel
+        GUI &gui = *getGUI();
+        createTreeNode(gui, property_window_, intersection.obj);
     }
 }
 

@@ -8,6 +8,10 @@
 #include "env.h"
 #include "physics_engine/kinematics/joint.h"
 #include "physics_engine/kinematics/link.h"
+#include "render/material/material.h"
+#include "robotics/robot.h"
+#include "scene/component/box_collider.hpp"
+#include "scene/component/mesh_component.h"
 #include <memory>
 #include <unordered_map>
 
@@ -15,18 +19,39 @@ using namespace tinyxml2;
 namespace vernon {
 
 const std::unordered_map<std::string, FieldUIType> ui_type_map = {
-    {"text", FieldUIType::Text},     {"vec2", FieldUIType::Vec2},     {"vec3", FieldUIType::Vec3},
-    {"vec4", FieldUIType::Vec4},     {"color2", FieldUIType::Color2}, {"color3", FieldUIType::Color3},
-    {"color4", FieldUIType::Color4}, {"module", FieldUIType::Module}, {"list", FieldUIType::List},
-    {"dict", FieldUIType::Dict},     {"tree", FieldUIType::Tree},     {"graph", FieldUIType::Graph}};
+    {"text", FieldUIType::Text},     {"float", FieldUIType::Float},   {"vec2", FieldUIType::Vec2},
+    {"vec3", FieldUIType::Vec3},     {"vec4", FieldUIType::Vec4},     {"mat2", FieldUIType::Mat2},
+    {"mat3", FieldUIType::Mat3},     {"mat4", FieldUIType::Mat4},     {"color2", FieldUIType::Color2},
+    {"color3", FieldUIType::Color3}, {"color4", FieldUIType::Color4}, {"module", FieldUIType::Module},
+    {"list", FieldUIType::List},     {"dict", FieldUIType::Dict},     {"tree", FieldUIType::Tree},
+    {"graph", FieldUIType::Graph}};
 
 void ModuleLib::loadBuiltin() {
     addFile({vernon_base_dir + "editor/object.xml"});
     addFile({vernon_base_dir + "editor/material.xml"});
     // bind
+    bindAdaptor<utils::Transform3f, TransformAdaptor>("Transform");
+    bindAdaptor<Primitive3f, PrimitiveAdaptor>("Prmitive3f");
+
+    bindAdaptor<NonDeformableMeshComponent, MeshAdaptor>("Mesh");
+    bindAdaptor<DeformableMeshComponent, MeshAdaptor>("Mesh");
+    bindAdaptor<EditableMeshComponent, MeshAdaptor>("Mesh");
+
+    bindAdaptor<Object, ObjectAdaptor>("Object");
     bindAdaptor<physics::kinematics::Link, LinkAdaptor>("Link");
     bindAdaptor<physics::kinematics::ContinousJoint, ContinousJointAdaptor>("ContinousJoint");
     bindAdaptor<physics::kinematics::RevoluteJoint, RevoluteJointAdaptor>("RevoluteJoint");
+    bindAdaptor<physics::kinematics::FloatingJoint, ObjectAdaptor>("Object");
+
+    bindAdaptor<robotics::Robot, ObjectAdaptor>("Object");
+
+    bindAdaptor<render::Material, MaterialAdaptor>("Material");
+    bindAdaptor<render::BlinnPhongMaterial, MaterialAdaptor>("BlinnPhongMaterial");
+    bindAdaptor<render::PBRMaterial, MaterialAdaptor>("PBRMaterial");
+
+    bindAdaptor<BoxColliderComponent<float, 3>, PrimitiveAdaptor>("Prmitive3f");
+    bindAdaptor<SphereColliderComponent<float, 3>, PrimitiveAdaptor>("Prmitive3f");
+    bindAdaptor<CapsuleColliderComponent<float, 3>, PrimitiveAdaptor>("Prmitive3f");
 }
 
 void ModuleLib::addFiles(const std::vector<std::string> &files) {
@@ -163,13 +188,13 @@ UIElement *InspectorAdaptor::createColor4(void *obj, GUI &gui, const Field &fiel
 }
 
 UIElement *InspectorAdaptor::createList(void *obj, GUI &gui, const Field &field) {
-    auto *wd = gui.buildElement<TreeNode>(field.name);
+    auto *wd = gui.buildElement<TreeNode>(field.name, TreeNode::DefaultOpen | TreeNode::Framed);
     fillList(obj, gui, wd, field);
     return wd;
 }
 
 UIElement *InspectorAdaptor::createDict(void *obj, GUI &gui, const Field &field) {
-    auto *wd = gui.buildElement<TreeNode>(field.name);
+    auto *wd = gui.buildElement<TreeNode>(field.name, TreeNode::DefaultOpen | TreeNode::Framed);
     fillDict(obj, gui, wd, field);
     return wd;
 }
@@ -178,9 +203,7 @@ Inspector::Inspector() {}
 
 UIElement *Inspector::createUIElement(void *obj, GUI &gui, InspectorAdaptor *adaptor, const Module &module) {
     ModuleLib &lib = ModuleLib::instance();
-    auto *node = gui.buildElement<TreeNode>(module.name);
-    // addEventHandler<PropertyChangedEvent>([this](const PropertyChangedEvent &event) { postEditChangeProperty(event);
-    // });
+    auto *node = gui.buildElement<TreeNode>(module.name, TreeNode::DefaultOpen | TreeNode::Framed);
     createUIElement(obj, gui, adaptor, module, node);
     return node;
 }
@@ -238,16 +261,16 @@ void Inspector::createUIElement(void *obj, GUI &gui, InspectorAdaptor *adaptor, 
         } else if (field.second.ui_type == FieldUIType::Module) {
             // create widget
             field_name = field.first;
-            auto *node = gui.buildElement<TreeNode>(field_name);
+            auto *node = gui.buildElement<TreeNode>(field_name, TreeNode::DefaultOpen | TreeNode::Framed);
             parent->addChild(node);
-            field_elems_[field_name] = node;
+            field_elems_[obj][field_name] = node;
             const auto &sub_mod = field.second.attrs.at("name");
             createUIElement(obj, gui, adaptor, lib.getModule(sub_mod), node);
         }
 
         if (elem != nullptr) {
             parent->addChild(elem);
-            field_elems_[field_name] = elem;
+            field_elems_[obj][field_name] = elem;
         }
     }
 }
