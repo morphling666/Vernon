@@ -7,32 +7,15 @@ namespace vernon {
 
 class TreeNode : public UIElement {
 public:
-    TreeNode(const std::string &name, bool open = true);
-    template <typename... Args> std::shared_ptr<TreeNode> addNode(Args &&...args) {
-        nodes.emplace_back(std::make_shared<TreeNode>(std::forward<Args>(args)...));
-        return nodes.back();
-    }
-    std::string &name() { return _name; }
-    void toggle() { is_open = ~is_open; }
-    void begin() override;
-    void clear();
+    TreeNode(std::string name, bool open = true);
 
-protected:
-    std::string _name;
-    bool is_open;
-    std::vector<std::shared_ptr<TreeNode>> nodes;
-};
+    const std::string &name() const { return name_; }
+    bool begin() override;
+    void end() override;
 
-class TreeView : public UIElement {
-public:
-    TreeView(const std::string &name);
-    std::shared_ptr<TreeNode> root() const { return root_node; }
-    void begin() override;
-    void clear();
-
-protected:
-    std::string _name;
-    std::shared_ptr<TreeNode> root_node;
+private:
+    std::string name_;
+    bool is_open_;
 };
 
 } // namespace vernon

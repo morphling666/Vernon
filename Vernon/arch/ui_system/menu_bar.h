@@ -8,7 +8,7 @@ namespace vernon {
 class MenuItem : public UIElement {
 public:
     MenuItem(std::string name, std::string short_cut = "", bool selected = false, bool enable = true);
-    void begin() override;
+    bool begin() override;
 
 protected:
     std::string name_;
@@ -24,7 +24,7 @@ public:
         auto &item = items_.emplace_back(std::make_unique<MenuItem>(std::forward<Args>(args)...));
         return item.get();
     }
-    void begin() override;
+    bool begin() override;
 
 protected:
     std::vector<std::unique_ptr<MenuItem>> items_;
@@ -33,7 +33,7 @@ protected:
 class Menu : public PopupMenu {
 public:
     Menu(std::string name);
-    void begin() override;
+    bool begin() override;
 
 protected:
     std::string name_;
@@ -46,7 +46,7 @@ public:
         auto &menu = menus_.emplace_back(std::make_unique<Menu>(std::forward<Args>(args)...));
         return menu.get();
     }
-    void begin() override;
+    bool begin() override;
 
 protected:
     // menus are managed by menu bar

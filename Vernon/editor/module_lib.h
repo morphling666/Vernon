@@ -5,21 +5,27 @@
 #include "tinyxml2.h"
 #include "utils/common.hpp"
 #include <any>
+#include <memory>
 #include <string>
+#include <typeindex>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
 namespace vernon {
 
+enum class FieldUIType { Text, Float, Vec2, Vec3, Vec4, Color2, Color3, Color4, Module, List, Dict, Tree, Graph };
+
 struct Field {
     std::string name;
-    std::string type;
+    // data type
+    FieldUIType ui_type;
+    // attrs
     std::unordered_map<std::string, std::string> attrs;
 };
 
 struct Module {
-    // std::string name;
+    std::string name;
     std::vector<std::string> extends;
     std::unordered_map<std::string, Field> fields;
 };
@@ -31,11 +37,23 @@ struct PropertyChangedEvent {
     std::any new_val;
 };
 
+class InspectorAdaptor;
+
 class ModuleLib : public Singleton<ModuleLib> {
 public:
+    void loadBuiltin();
     void addFiles(const std::vector<std::string> &files);
     void addFile(const std::string &file);
     Module &getModule(const std::string &name);
+    template <typename T, typename AdaptorTy> void bindAdaptor(const std::string &mod) {
+        typeid_map_[std::type_index(typeid(T))] = mod;
+        adaptors_[mod] = std::make_unique<AdaptorTy>();
+    }
+    const std::string &getVType(const std::type_index &index) const { return typeid_map_.at(index); }
+    InspectorAdaptor *getAdaptor(const std::type_index &index) {
+        const std::string &mod = typeid_map_.at(index);
+        return adaptors_[mod].get();
+    }
 
 private:
     void parse(const std::string &file);
@@ -45,29 +63,19 @@ private:
     void parseModule(tinyxml2::XMLElement *pelem, Module *pmod);
 
     std::unordered_set<std::string> files_;
+    std::unordered_map<std::type_index, std::string> typeid_map_;
+    std::unordered_map<std::string, std::unique_ptr<InspectorAdaptor>> adaptors_;
     std::unordered_map<std::string, std::unique_ptr<Module>> modules_;
 };
 
-class InspectorTrait : public utils::EventBundle {
+class InspectorAdaptor : public utils::EventBundle {
 public:
-    InspectorTrait(const std::string &module);
+    InspectorAdaptor();
 
     /// \brief modify property from code-level by call setProperty
     virtual void updateProperty(const PropertyChangedEvent &event) {}
     /// \brief modify from ui-level, and ui use event to notify
     virtual void postEditChangeProperty(const PropertyChangedEvent &event) {}
-    template <typename T> void setField(void *obj, const std::string &field, T value) {
-        //
-        if (field_elems_.count(field)) {
-
-            emit(PropertyChangedEvent{obj, field_elems_[field], Field{field, "text"}, std::move(value)});
-        }
-    }
-    void createUIElement(void *obj, GUI &gui, UIElement *parent = nullptr);
-
-protected:
-    void bindModule(const std::string &module) { name_ = module; }
-    virtual void createUIElement(void *obj, GUI &gui, Module &module, UIElement *parent);
 
     UIElement *createText(void *obj, GUI &gui, const Field &field);
 
@@ -83,6 +91,7 @@ protected:
     UIElement *createList(void *obj, GUI &gui, const Field &field);
     UIElement *createDict(void *obj, GUI &gui, const Field &field);
 
+protected:
     virtual void fillText(void *obj, GUI &gui, UIElement *elem, const Field &field) {}
 
     virtual void fillFloat(void *obj, GUI &gui, UIElement *elem, const Field &field) {}
@@ -96,8 +105,40 @@ protected:
 
     virtual void fillList(void *obj, GUI &gui, UIElement *elem, const Field &field) {}
     virtual void fillDict(void *obj, GUI &gui, UIElement *elem, const Field &field) {}
+};
 
-    std::string name_;
+class Inspector : public utils::EventBundle {
+public:
+    Inspector();
+
+    template <typename T> void setField(void *obj, const std::string &field, T value) {
+        //
+        if (field_elems_.count(field)) {
+
+            emit(PropertyChangedEvent{obj, field_elems_[field], Field{field, FieldUIType::Text}, std::move(value)});
+        }
+    }
+
+    template <typename T> UIElement *createUIElement(T *obj, GUI &gui) {
+        field_elems_.clear();
+        ModuleLib &lib = ModuleLib::instance();
+        const auto &vtype = lib.getVType(std::type_index(typeid(*obj)));
+        InspectorAdaptor *adaptor = lib.getAdaptor(std::type_index(typeid(*obj)));
+        return createUIElement(obj, gui, adaptor, lib.getModule(vtype));
+    }
+    template <typename T> void createUIElement(T *obj, GUI &gui, UIElement *parent) {
+        field_elems_.clear();
+        ModuleLib &lib = ModuleLib::instance();
+        const auto &vtype = lib.getVType(std::type_index(typeid(*obj)));
+        InspectorAdaptor *adaptor = lib.getAdaptor(std::type_index(typeid(*obj)));
+        createUIElement(obj, gui, adaptor, lib.getModule(vtype), parent);
+    }
+
+protected:
+    UIElement *createUIElement(void *obj, GUI &gui, InspectorAdaptor *adaptor, const Module &module);
+
+    void createUIElement(void *obj, GUI &gui, InspectorAdaptor *adaptor, const Module &module, UIElement *parent);
+
     std::unordered_map<std::string, UIElement *> field_elems_;
 };
 

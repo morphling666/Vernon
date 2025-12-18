@@ -5,9 +5,7 @@
 
 namespace vernon {
 
-Button::Button() : UIElement(), _label("") {}
-
-Button::Button(const std::string &label) : UIElement(), _label(label) {}
+Button::Button(std::string label) : label_(std::move(label)) {}
 
 void Button::pushStyleSheet() {
     UIElement::pushStyleSheet();
@@ -24,9 +22,9 @@ void Button::popStyleSheet() {
     ImGui::PopStyleColor(3);
 }
 
-void Button::begin() {
+bool Button::begin() {
     // emit events and trigger handler
-    if (ImGui::Button(_label.c_str(), ImVec2(size_.x(), size_.y()))) {
+    if (ImGui::Button(label_.c_str(), ImVec2(size_.x(), size_.y()))) {
         emit<MouseEvent>(MouseEvent{NoModifier, LeftButton, MousePress,
                                     Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)});
     }
@@ -51,6 +49,8 @@ void Button::begin() {
     }
     // handle paint event
     emit<PaintEvent>(PaintEvent{this});
+
+    return true;
 }
 
 } // namespace vernon

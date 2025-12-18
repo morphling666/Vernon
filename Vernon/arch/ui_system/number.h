@@ -30,7 +30,7 @@ template <int DIM> class InputFloat : public NumberElement<DIM> {
 
 public:
     InputFloat(std::string label, Eigen::Vector<float, DIM> value = Eigen::Vector<float, DIM>::Zero());
-    void begin() override;
+    bool begin() override;
 };
 
 template <int DIM> class DragFloat : public NumberElement<DIM> {
@@ -40,7 +40,7 @@ template <int DIM> class DragFloat : public NumberElement<DIM> {
 public:
     DragFloat(std::string label, Eigen::Vector<float, DIM> value = Eigen::Vector<float, DIM>::Zero());
 
-    void begin() override;
+    bool begin() override;
 };
 
 template <int DIM> class ColorEdit : public NumberElement<DIM> {
@@ -50,7 +50,7 @@ template <int DIM> class ColorEdit : public NumberElement<DIM> {
 public:
     ColorEdit(std::string label, Eigen::Vector<float, DIM> value = Eigen::Vector<float, DIM>::Zero());
 
-    void begin() override;
+    bool begin() override;
 };
 
 template <int DIM> class ColorPicker : public NumberElement<DIM> {
@@ -60,7 +60,7 @@ template <int DIM> class ColorPicker : public NumberElement<DIM> {
 public:
     ColorPicker(std::string label, Eigen::Vector<float, DIM> value = Eigen::Vector<float, DIM>::Zero());
 
-    void begin() override;
+    bool begin() override;
 };
 
 using InputFloat1 = InputFloat<1>;

@@ -7,21 +7,21 @@ namespace vernon {
 
 class Text : public UIElement {
 public:
-    Text(const std::string &content);
-    void setContent(std::string content) { _content = std::move(content); }
-    const std::string &content() const { return _content; }
+    Text(std::string content);
+    void setContent(std::string content) { content_ = std::move(content); }
+    const std::string &content() const { return content_; }
     void pushStyleSheet() override;
-    void begin() override;
+    bool begin() override;
 
-protected:
-    std::string _content;
+private:
+    std::string content_;
 };
 
 class InputText : public UIElement {
 public:
     InputText(std::string label = "");
     void pushStyleSheet() override;
-    void begin() override;
+    bool begin() override;
 
 private:
     std::string label_;

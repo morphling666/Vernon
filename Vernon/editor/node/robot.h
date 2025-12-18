@@ -5,33 +5,33 @@
 
 namespace vernon {
 
-class TransformInspector : public InspectorTrait {
+class TransformAdaptor : public InspectorAdaptor {
 public:
-    using InspectorTrait::InspectorTrait;
+    using InspectorAdaptor::InspectorAdaptor;
 
 protected:
     void fillVec3(void *obj, GUI &gui, UIElement *elem, const Field &field) override;
 };
 
-class PrimitiveInspector : public TransformInspector {
+class PrimitiveAdaptor : public TransformAdaptor {
 public:
-    using TransformInspector::TransformInspector;
+    using TransformAdaptor::TransformAdaptor;
 
 protected:
     void fillText(void *obj, GUI &gui, UIElement *elem, const Field &field) override;
 };
 
-class ObjectInspector : public PrimitiveInspector {
+class ObjectAdaptor : public PrimitiveAdaptor {
 public:
-    using PrimitiveInspector::PrimitiveInspector;
+    using PrimitiveAdaptor::PrimitiveAdaptor;
 
 protected:
     void fillList(void *obj, GUI &gui, UIElement *elem, const Field &field) override;
 };
 
-class MaterialInspector : public InspectorTrait {
+class MaterialAdaptor : public InspectorAdaptor {
 public:
-    using InspectorTrait::InspectorTrait;
+    using InspectorAdaptor::InspectorAdaptor;
 
 protected:
     void fillFloat(void *obj, GUI &gui, UIElement *elem, const Field &field) override;
@@ -40,17 +40,17 @@ protected:
     void fillColor4(void *obj, GUI &gui, UIElement *elem, const Field &field) override;
 };
 
-class MeshInspector : public PrimitiveInspector {
+class MeshAdaptor : public PrimitiveAdaptor {
 public:
-    using PrimitiveInspector::PrimitiveInspector;
+    using PrimitiveAdaptor::PrimitiveAdaptor;
 
 protected:
     void fillDict(void *obj, GUI &gui, UIElement *elem, const Field &field) override;
 };
 
-class LinkInspector : public ObjectInspector {
+class LinkAdaptor : public ObjectAdaptor {
 public:
-    using ObjectInspector::ObjectInspector;
+    using ObjectAdaptor::ObjectAdaptor;
 
     void postEditChangeProperty(const PropertyChangedEvent &event) override;
 
@@ -58,24 +58,24 @@ protected:
     void fillFloat(void *obj, GUI &gui, UIElement *elem, const Field &field) override;
 };
 
-class JointInspector : public ObjectInspector {
+class JointAdaptor : public ObjectAdaptor {
 public:
-    using ObjectInspector::ObjectInspector;
+    using ObjectAdaptor::ObjectAdaptor;
 
     void postEditChangeProperty(const PropertyChangedEvent &event) override;
 };
 
-class ContinousJointInspector : public JointInspector {
+class ContinousJointAdaptor : public JointAdaptor {
 public:
-    using JointInspector::JointInspector;
+    using JointAdaptor::JointAdaptor;
 
 protected:
     void fillVec3(void *obj, GUI &gui, UIElement *elem, const Field &field) override;
 };
 
-class RevoluteJointInspector : public ContinousJointInspector {
+class RevoluteJointAdaptor : public ContinousJointAdaptor {
 public:
-    using ContinousJointInspector::ContinousJointInspector;
+    using ContinousJointAdaptor::ContinousJointAdaptor;
 
 protected:
     void fillFloat(void *obj, GUI &gui, UIElement *elem, const Field &field) override;

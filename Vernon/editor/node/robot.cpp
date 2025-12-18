@@ -15,7 +15,7 @@ using namespace vernon::physics;
 
 namespace vernon {
 
-void TransformInspector::fillVec3(void *obj, GUI &gui, UIElement *elem, const Field &field) {
+void TransformAdaptor::fillVec3(void *obj, GUI &gui, UIElement *elem, const Field &field) {
     auto *transform = static_cast<utils::Transform3f *>(obj);
     if (field.name == "translate") {
         auto *input = static_cast<InputFloat3 *>(elem);
@@ -31,7 +31,7 @@ void TransformInspector::fillVec3(void *obj, GUI &gui, UIElement *elem, const Fi
     }
 }
 
-void PrimitiveInspector::fillText(void *obj, GUI &gui, UIElement *elem, const Field &field) {
+void PrimitiveAdaptor::fillText(void *obj, GUI &gui, UIElement *elem, const Field &field) {
     auto *primitive = static_cast<Primitive3f *>(obj);
     if (field.name == "name") {
         auto *text = static_cast<Text *>(elem);
@@ -39,7 +39,7 @@ void PrimitiveInspector::fillText(void *obj, GUI &gui, UIElement *elem, const Fi
     }
 }
 
-void MaterialInspector::fillFloat(void *obj, GUI &gui, UIElement *elem, const Field &field) {
+void MaterialAdaptor::fillFloat(void *obj, GUI &gui, UIElement *elem, const Field &field) {
     auto *material = static_cast<render::Material *>(obj);
     if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
         if (field.name == "ni") {
@@ -52,7 +52,7 @@ void MaterialInspector::fillFloat(void *obj, GUI &gui, UIElement *elem, const Fi
     }
 }
 
-void MaterialInspector::fillColor2(void *obj, GUI &gui, UIElement *elem, const Field &field) {
+void MaterialAdaptor::fillColor2(void *obj, GUI &gui, UIElement *elem, const Field &field) {
     auto *material = static_cast<render::Material *>(obj);
     if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {
         if (field.name == "roughness_metalic") {
@@ -62,9 +62,9 @@ void MaterialInspector::fillColor2(void *obj, GUI &gui, UIElement *elem, const F
     }
 }
 
-void MaterialInspector::fillColor3(void *obj, GUI &gui, UIElement *elem, const Field &field) {}
+void MaterialAdaptor::fillColor3(void *obj, GUI &gui, UIElement *elem, const Field &field) {}
 
-void MaterialInspector::fillColor4(void *obj, GUI &gui, UIElement *elem, const Field &field) {
+void MaterialAdaptor::fillColor4(void *obj, GUI &gui, UIElement *elem, const Field &field) {
     auto *material = static_cast<render::Material *>(obj);
     // std::cout << "material tyoe id=" << typeid(*material).name() << std::endl;
     if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
@@ -90,18 +90,17 @@ void MaterialInspector::fillColor4(void *obj, GUI &gui, UIElement *elem, const F
     }
 }
 
-void MeshInspector::fillDict(void *obj, GUI &gui, UIElement *elem, const Field &field) {
+void MeshAdaptor::fillDict(void *obj, GUI &gui, UIElement *elem, const Field &field) {
     auto *prim = static_cast<Primitive3f *>(obj);
     // std::cout << "mesh tyoe id=" << typeid(*prim).name() << std::endl;
     if (field.name == "materials") {
+        Inspector insp;
         if (auto *mesh = dynamic_cast<NonDeformableMeshComponent *>(prim)) {
             for (const auto &mat : mesh->materials()) {
                 auto *material = const_cast<render::Material *>(mat.second.read());
                 if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
-                    MaterialInspector insp("BlinnPhongMaterial");
                     insp.createUIElement(material, gui, elem);
                 } else if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {
-                    MaterialInspector insp("PBRMaterial");
                     insp.createUIElement(material, gui, elem);
                 }
             }
@@ -109,10 +108,8 @@ void MeshInspector::fillDict(void *obj, GUI &gui, UIElement *elem, const Field &
             for (const auto &mat : mesh->materials()) {
                 auto *material = const_cast<render::Material *>(mat.second.read());
                 if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
-                    MaterialInspector insp("BlinnPhongMaterial");
                     insp.createUIElement(material, gui, elem);
                 } else if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {
-                    MaterialInspector insp("PBRMaterial");
                     insp.createUIElement(material, gui, elem);
                 }
             }
@@ -120,10 +117,8 @@ void MeshInspector::fillDict(void *obj, GUI &gui, UIElement *elem, const Field &
             for (const auto &mat : mesh->materials()) {
                 auto *material = const_cast<render::Material *>(mat.second.read());
                 if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
-                    MaterialInspector insp("BlinnPhongMaterial");
                     insp.createUIElement(material, gui, elem);
                 } else if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {
-                    MaterialInspector insp("PBRMaterial");
                     insp.createUIElement(material, gui, elem);
                 }
             }
@@ -131,10 +126,10 @@ void MeshInspector::fillDict(void *obj, GUI &gui, UIElement *elem, const Field &
     }
 }
 
-void ObjectInspector::fillList(void *obj, GUI &gui, UIElement *elem, const Field &field) {
+void ObjectAdaptor::fillList(void *obj, GUI &gui, UIElement *elem, const Field &field) {
     auto *object = static_cast<Object *>(obj);
     if (field.name == "geometry") {
-        MeshInspector insp("Mesh");
+        Inspector insp;
         object->geometries().visit([this, &insp, &gui, elem](auto &&comp) {
             // create mesh component
             insp.createUIElement(comp, gui, elem);
@@ -142,7 +137,7 @@ void ObjectInspector::fillList(void *obj, GUI &gui, UIElement *elem, const Field
     }
 }
 
-void LinkInspector::fillFloat(void *obj, GUI &gui, UIElement *elem, const Field &field) {
+void LinkAdaptor::fillFloat(void *obj, GUI &gui, UIElement *elem, const Field &field) {
     auto *link = static_cast<kinematics::Link *>(obj);
     if (field.name == "mass") {
         auto *input = static_cast<InputFloat1 *>(elem);
@@ -150,7 +145,7 @@ void LinkInspector::fillFloat(void *obj, GUI &gui, UIElement *elem, const Field 
     }
 }
 
-void LinkInspector::postEditChangeProperty(const PropertyChangedEvent &event) {
+void LinkAdaptor::postEditChangeProperty(const PropertyChangedEvent &event) {
     auto *link = static_cast<kinematics::Link *>(event.obj);
     if (event.field.name == "name") {
         auto *text = static_cast<Text *>(event.ui_elem);
@@ -160,7 +155,7 @@ void LinkInspector::postEditChangeProperty(const PropertyChangedEvent &event) {
     }
 }
 
-void JointInspector::postEditChangeProperty(const PropertyChangedEvent &event) {
+void JointAdaptor::postEditChangeProperty(const PropertyChangedEvent &event) {
     auto *joint = static_cast<kinematics::Joint *>(event.obj);
     if (event.field.name == "name") {
         auto *text = static_cast<Text *>(event.ui_elem);
@@ -168,8 +163,8 @@ void JointInspector::postEditChangeProperty(const PropertyChangedEvent &event) {
     }
 }
 
-void ContinousJointInspector::fillVec3(void *obj, GUI &gui, UIElement *elem, const Field &field) {
-    JointInspector::fillVec3(obj, gui, elem, field);
+void ContinousJointAdaptor::fillVec3(void *obj, GUI &gui, UIElement *elem, const Field &field) {
+    JointAdaptor::fillVec3(obj, gui, elem, field);
     auto *joint = static_cast<kinematics::ContinousJoint *>(obj);
     if (field.name == "axis") {
         auto *input = static_cast<InputFloat3 *>(elem);
@@ -177,8 +172,8 @@ void ContinousJointInspector::fillVec3(void *obj, GUI &gui, UIElement *elem, con
     }
 }
 
-void RevoluteJointInspector::fillFloat(void *obj, GUI &gui, UIElement *elem, const Field &field) {
-    JointInspector::fillFloat(obj, gui, elem, field);
+void RevoluteJointAdaptor::fillFloat(void *obj, GUI &gui, UIElement *elem, const Field &field) {
+    JointAdaptor::fillFloat(obj, gui, elem, field);
     auto *joint = static_cast<kinematics::RevoluteJoint *>(obj);
     if (field.name == "lower_limit") {
         auto *input = static_cast<InputFloat1 *>(elem);

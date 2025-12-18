@@ -31,10 +31,11 @@ void Window::pushStyleSheet() {
         ImGui::SetNextWindowSize(ImVec2(size_.x(), size_.y()));
 }
 
-void Window::begin() {
+bool Window::begin() {
     ImGui::Begin(name_.c_str(), NULL, _flags);
     dock_config.is_docking = ImGui::IsWindowDocked();
     update();
+    return true;
 }
 
 void Window::updateElementPos() {
@@ -173,9 +174,10 @@ void MainWindow::updateElementSize() {
     size_.y() = height;
 }
 
-void MainWindow::begin() {
+bool MainWindow::begin() {
     updateElementPos();
     updateElementSize();
+    return true;
 }
 
 void MainWindow::destroy() {
@@ -186,11 +188,12 @@ void MainWindow::destroy() {
 
 DockSpace::DockSpace() : UIElement() {}
 
-void DockSpace::begin() {
+bool DockSpace::begin() {
     dock_id = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
     // ImGui::DockSpace(ImGui::GetID("Test"), ImVec2(0, 0), ImGuiDockNodeFlags_PassthruCentralNode);
     updateElementPos();
     updateElementSize();
+    return true;
 }
 
 void DockSpace::updateElementPos() {
@@ -205,13 +208,5 @@ void DockSpace::updateElementSize() {
 }
 
 ImGuiDockNode *DockSpace::getCentralNode() { return ImGui::DockBuilderGetCentralNode(dock_id); }
-
-SliderFloat::SliderFloat(const std::string &name, float val, float v_min, float v_max)
-    : UIElement(), _name(name), min_value(v_min), max_value(v_max), _value(val) {}
-
-void SliderFloat::begin() {
-    // ImGui::InputFloat(_name.c_str(), &_value, min_value, max_value);
-    ImGui::SliderFloat(_name.c_str(), &_value, min_value, max_value);
-}
 
 } // namespace vernon
