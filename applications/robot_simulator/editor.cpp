@@ -1,5 +1,6 @@
 #include "editor.h"
 #include "arch/ui_system/dialog.h"
+#include "arch/ui_system/menu_bar.h"
 #include "arch/ui_system/tree_view.h"
 #include "camera_control.h"
 #include "editor/module_lib.h"
@@ -258,10 +259,12 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm_(BaseState) {
     asset_window->addChild(file_browser);
 
     file_browser->setSuffix(".obj;.gltf;.urdf;.sdf");
-    file_browser->select_file_handler = [this](const std::string &path) {
-        loadRobotDescriptionFile(path);
-        // loadRobotDescriptionFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/riolu_merge.urdf");
-    };
+    file_browser->select_file_handler = [this](const std::string &path) { loadRobotDescriptionFile(path); };
+
+    // auto *file_dialog_ex =
+    //     gui.buildElement<FileDialogEx>("Browser", ".obj;.gltf;.urdf;.sdf", vernon_base_dir + "robotics/models");
+    // file_dialog_ex->select_file_handler = [this](const std::string &path) { loadRobotDescriptionFile(path); };
+    // asset_window->addChild(file_dialog_ex);
 
     // property window
     property_window_ = gui.buildElement<Window>("Property");
@@ -271,16 +274,24 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm_(BaseState) {
 
     toolbar_window->hideTabBar() = true;
 
-    MenuBar *menu_bar = gui.buildElement<MenuBar>();
-    Menu *file_menu = menu_bar->addMenu("File");
-    file_menu->addItem("Open", "Ctrl+0");
-    file_menu->addItem("Save", "Ctrl+S");
-    file_menu->addItem("Save as");
+    // setup menubar
+    auto *menu_bar = gui.buildElement<MenuBar>();
+    menu_bar->addChild(menu_bar);
 
-    Menu *edit_menu = menu_bar->addMenu("Edit");
-    Menu *view_menu = menu_bar->addMenu("View");
-    Menu *help_menu = menu_bar->addMenu("Help");
-    help_menu->addItem("Version");
+    auto *file_menu = gui.buildElement<Menu>("File");
+    file_menu->addChild(gui.buildElement<MenuItem>("Open", "Ctrl+0"));
+    file_menu->addChild(gui.buildElement<MenuItem>("Save", "Ctrl+S"));
+    file_menu->addChild(gui.buildElement<MenuItem>("Save as"));
+
+    menu_bar->addChild(file_menu);
+
+    menu_bar->addChild(gui.buildElement<Menu>("Edit"));
+    menu_bar->addChild(gui.buildElement<Menu>("View"));
+
+    auto *help_menu = gui.buildElement<Menu>("Help");
+    menu_bar->addChild(help_menu);
+
+    help_menu->addChild(gui.buildElement<MenuItem>("Version"));
 
     toolbar_window->addChild(menu_bar);
 
@@ -670,6 +681,8 @@ void RobotSim::addToSelectObject(const Eigen::Vector2f &screen_pos) {
     if (intersection.is_hit) {
         // append to selected group
         selected_objects.insert(intersection.obj);
+        // only show the last hit node
+        createTreeNode(property_window_, intersection.obj);
     }
 }
 
