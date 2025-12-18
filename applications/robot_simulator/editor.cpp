@@ -5,8 +5,10 @@
 #include "camera_control.h"
 #include "editor/module_lib.h"
 #include "editor/node/robot.h"
+#include "geometry/surface_mesh/arrow_mesh.h"
 #include "geometry/surface_mesh/box_mesh.h"
 #include "geometry/surface_mesh/capsule_mesh.h"
+#include "geometry/surface_mesh/cone_mesh.h"
 #include "geometry/surface_mesh/cylinder_mesh.h"
 #include "geometry/surface_mesh/plane_mesh.h"
 #include "geometry/surface_mesh/sphere_mesh.h"
@@ -83,7 +85,7 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
                                                                 scene->getMeshPass(), 2048, 2048);
     shading_pass = scene->buildRenderPass<render::ForwardPass>(
         scene->renderContext(), scene->getMeshPass(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
-    auto *bvh_pass = scene->buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
+    // auto *bvh_pass = scene->buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
     //  shading_pass = scene->buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
     //  std::shared_ptr<render::GeometryPass> gbuffer_pass =
     //      render_graph.buildPass<render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
@@ -102,7 +104,7 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
     // scene->addDependency(cubemap_pass, shading_pass);
     scene->addDependency(cubemap_pass, shading_pass);
 
-    scene->addDependency(shading_pass, bvh_pass);
+    // scene->addDependency(shading_pass, bvh_pass);
 }
 
 void SceneSystem::fixedUpdate() {}
@@ -441,6 +443,8 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         auto plane = std::make_shared<DeformableMesh>();
         creator.build(plane.get());
         comp->setMesh(plane);
+        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+        comp->setMaterial(basic);
         break;
     }
     case BasicObjectType::MeshSphere: {
@@ -449,18 +453,28 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         auto sphere = std::make_shared<DeformableMesh>();
         creator.build(sphere.get());
         comp->setMesh(sphere);
+        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+        comp->setMaterial(basic);
         break;
     }
-    // case BasicObjectType::MeshCone:
-    //     object = std::make_shared<Object>();
-    //     object->addGeometry<geometry::Cone>();
-    //     break;
+    case BasicObjectType::MeshCone: {
+        ConeMeshCreator creator(0.2);
+        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
+        auto cone = std::make_shared<DeformableMesh>();
+        creator.build(cone.get());
+        comp->setMesh(cone);
+        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+        comp->setMaterial(basic);
+        break;
+    }
     case BasicObjectType::MeshCube: {
         BoxMeshCreator creator;
         auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
         auto box = std::make_shared<DeformableMesh>();
         creator.build(box.get());
         comp->setMesh(box);
+        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+        comp->setMaterial(basic);
         break;
     }
     case BasicObjectType::MeshCylinder: {
@@ -469,6 +483,38 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         auto cylinder = std::make_shared<DeformableMesh>();
         creator.build(cylinder.get());
         comp->setMesh(cylinder);
+        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+        comp->setMaterial(basic);
+        break;
+    }
+    case BasicObjectType::MeshCapsule: {
+        CapsuleMeshCreator creator(1.0, 0.2);
+        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
+        auto capsule = std::make_shared<DeformableMesh>();
+        creator.build(capsule.get());
+        comp->setMesh(capsule);
+        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+        comp->setMaterial(basic);
+        break;
+    }
+    case BasicObjectType::MeshArrow: {
+        ArrowMeshCreator creator;
+        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
+        auto arrow = std::make_shared<DeformableMesh>();
+        creator.build(arrow.get());
+        comp->setMesh(arrow);
+        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+        comp->setMaterial(basic);
+        break;
+    }
+    case BasicObjectType::MeshDoubleArrow: {
+        DoubleArrowMeshCreator creator;
+        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
+        auto double_arrow = std::make_shared<DeformableMesh>();
+        creator.build(double_arrow.get());
+        comp->setMesh(double_arrow);
+        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+        comp->setMaterial(basic);
         break;
     }
     default:
@@ -476,6 +522,7 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
     }
     if (object->geometries().size()) {
         scene_->addObject(object);
+        updateHierarchy();
     }
 }
 

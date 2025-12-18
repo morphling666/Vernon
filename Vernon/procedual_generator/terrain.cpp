@@ -1,4 +1,3 @@
-#include "geometry/plane.h"
 #include "scene/scene.h"
 #include "utils/sample_algorithm.h"
 
