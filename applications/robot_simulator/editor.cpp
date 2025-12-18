@@ -468,12 +468,12 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
     }
 }
 
-void createTreeNode(GUI &gui, Window *parent, Primitive3f *prim) {
+void RobotSim::createTreeNode(Window *parent, Primitive3f *prim) {
+    GUI &gui = *getGUI();
     parent->closeChildren();
     auto *property = gui.buildElement<TreeNode>(prim->name(), TreeNode::DefaultOpen | TreeNode::Framed);
     parent->addChild(property);
-    Inspector insp;
-    insp.createUIElement(prim, gui, property);
+    inspector_.createUIElement(prim, gui, property);
 }
 
 void RobotSim::recursiveBuildHierarchy(const Primitive3f *obj, TreeNode *parent_node) {
@@ -485,7 +485,7 @@ void RobotSim::recursiveBuildHierarchy(const Primitive3f *obj, TreeNode *parent_
             // setup handler
             node->addEventHandler<MouseEvent>([raw_prim, this](const MouseEvent &event) {
                 if (event.buttons == LeftButton) {
-                    createTreeNode(*getGUI(), property_window_, raw_prim);
+                    createTreeNode(property_window_, raw_prim);
                 }
             });
             recursiveBuildHierarchy(prim, node);
@@ -502,7 +502,7 @@ void RobotSim::updateHierarchy() {
         // setup handler
         node->addEventHandler<MouseEvent>([raw_obj, this](const MouseEvent &event) {
             if (event.buttons == LeftButton) {
-                createTreeNode(*getGUI(), property_window_, raw_obj);
+                createTreeNode(property_window_, raw_obj);
             }
         });
         heirarchy_root_->addChild(node);
@@ -646,8 +646,7 @@ void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
         std::cout << "hit face:" << intersection.getFaceInfo().unwrap() << std::endl;
         selected_objects.insert(intersection.obj);
         // create panel
-        GUI &gui = *getGUI();
-        createTreeNode(gui, property_window_, intersection.obj);
+        createTreeNode(property_window_, intersection.obj);
     }
 }
 
