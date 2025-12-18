@@ -6,40 +6,41 @@
 
 namespace vernon {
 
-FileDialog::FileDialog(const std::string &name) : _name(name), current_dir(vernon_base_dir + "robotics/models") {}
+FileDialog::FileDialog(std::string name) : name_(std::move(name)), current_dir_(vernon_base_dir + "robotics/models") {}
 
 void FileDialog::setSuffix(const std::string &suffix) {
     for (auto &str : split<std::string>(suffix, ";")) {
-        suffixes.emplace_back(str.toValue());
+        suffixes_.emplace_back(str.toValue());
     }
 }
 
 bool FileDialog::begin() {
     if (ImGui::Button("previous level")) {
-        if (parent_path.count(current_dir)) {
-            current_dir = parent_path[current_dir];
+        if (parent_path_.count(current_dir_)) {
+            current_dir_ = parent_path_[current_dir_];
         } else {
-            current_dir = std::filesystem::path(current_dir).parent_path();
+            current_dir_ = std::filesystem::path(current_dir_).parent_path();
         }
     }
-    for (auto &path : std::filesystem::directory_iterator(current_dir)) {
+
+    for (auto &path : std::filesystem::directory_iterator(current_dir_)) {
         std::string sub_path = path.path().string();
-        child_path[current_dir].insert(sub_path);
-        parent_path[sub_path] = current_dir;
+        child_path_[current_dir_].insert(sub_path);
+        parent_path_[sub_path] = current_dir_;
         if (path.is_directory()) {
             if (ImGui::Button(path.path().filename().string().c_str())) {
                 // dir
-                current_dir = sub_path;
+                current_dir_ = sub_path;
             }
         } else if (path.path().has_extension()) {
             // match file suffix
-            for (auto &suffix : suffixes) {
+            for (auto &suffix : suffixes_) {
                 if (path.path().extension() == suffix) {
                     if (ImGui::Button(path.path().filename().string().c_str())) {
                         // matched file
-                        selected_path = sub_path;
+                        selected_path_ = sub_path;
                         if (select_file_handler) {
-                            select_file_handler(selected_path);
+                            select_file_handler(selected_path_);
                         }
                     }
                 }
