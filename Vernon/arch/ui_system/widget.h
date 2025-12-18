@@ -9,11 +9,9 @@ class Widget : public UIElement {
 public:
     Widget(std::string name);
     const std::string &name() const { return name_; }
-    void addChild(UIElement *elem);
-    void begin() override;
+    bool begin() override;
     void update();
     void end() override;
-    void closeChildren();
 
 protected:
     std::string name_;
@@ -23,8 +21,7 @@ class CollapsingHeader : public UIElement {
 public:
     CollapsingHeader(std::string name);
     const std::string &name() const { return name_; }
-    void addChild(UIElement *elem);
-    void begin() override;
+    bool begin() override;
     void update();
 
 private:

@@ -4,7 +4,7 @@
 
 namespace vernon {
 
-MouseCursor::MouseCursor(float width, float height) : UIElement() { resize(width, height); }
+MouseCursor::MouseCursor(float width, float height) { resize(width, height); }
 
 void MouseCursor::resize(float width, float height) {
     size_.x() = width;
@@ -12,18 +12,19 @@ void MouseCursor::resize(float width, float height) {
 }
 
 void MouseCursor::loadImage(const std::string &img_path) {
-    _texture.createTexture(img_path);
-    utils::println("cursor texture id={}", _texture.textureId());
+    texture_.createTexture(img_path);
+    utils::println("cursor texture id={}", texture_.textureId());
 }
 
-void MouseCursor::begin() {
-    if (_texture.valid()) {
+bool MouseCursor::begin() {
+    if (texture_.valid()) {
         ImGui::SetMouseCursor(ImGuiMouseCursor_None);
         ImVec2 pos = ImGui::GetMousePos();
-        ImGui::GetForegroundDrawList()->AddImage(_texture.textureId(),
+        ImGui::GetForegroundDrawList()->AddImage(texture_.textureId(),
                                                  ImVec2(pos.x - size_.x() / 2, pos.y - size_.y() / 2),
                                                  ImVec2(pos.x + size_.x() / 2, pos.y + size_.y() / 2));
     }
+    return true;
 }
 
 MouseCursor::~MouseCursor() {}

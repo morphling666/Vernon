@@ -11,11 +11,11 @@ public:
     MouseCursor(float width, float height);
     void loadImage(const std::string &img_path);
     void resize(float width, float height);
-    void begin() override;
+    bool begin() override;
     ~MouseCursor();
 
-protected:
-    render::Texture2D _texture;
+private:
+    render::Texture2D texture_;
 };
 
 } // namespace vernon

@@ -1,5 +1,6 @@
 #include "editor.h"
 #include "arch/ui_system/dialog.h"
+#include "arch/ui_system/tree_view.h"
 #include "camera_control.h"
 #include "geometry/surface_mesh/box_mesh.h"
 #include "geometry/surface_mesh/capsule_mesh.h"
@@ -243,8 +244,8 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm_(BaseState) {
     Window *hierarchy_window_ = gui.buildElement<Window>("Scene Hierarchy");
     hierarchy_window_->flags() = ImGuiWindowFlags_NoScrollbar;
     // scene hierarchy
-    treeview_ = gui.buildElement<TreeView>("Transform Tree");
-    hierarchy_window_->addChild(treeview_);
+    heirarchy_root_ = gui.buildElement<TreeNode>("Transform Tree");
+    hierarchy_window_->addChild(heirarchy_root_);
 
     // assets window
     Window *asset_window = gui.buildElement<Window>("Assets");
@@ -392,16 +393,16 @@ void RobotSim::loadProject() {
     scene_->addObject(little_dog);
     // add plane as ground
     std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
-    auto plane = std::make_shared<DeformableMesh>();
+    auto plane = std::make_shared<DeformableMesh>("plane");
     PlaneMeshCreator plane_creator(10, 10);
     plane_creator.build(plane.get());
 
-    auto *plane_comp = ground->addGeometryComponent<DeformableMeshComponent>();
+    auto *plane_comp = ground->addGeometryComponent<DeformableMeshComponent>("plane_component");
     plane_comp->setMesh(plane);
     plane_comp->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), utils::Transform3f::ImplUpdate);
     plane_comp->translate(Eigen::Vector3f(0, 0, -0.146), utils::Transform3f::FrameUpdate);
     auto cld = std::make_shared<BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.146));
-    auto *cld_comp = ground->addColliderComponent<BoxColliderComponent<float, 3>>();
+    auto *cld_comp = ground->addColliderComponent<BoxColliderComponent<float, 3>>("box_collider");
     cld_comp->setCollider(cld);
     // auto *rigid_body = ground->setPhysicsMaterial<physics::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsMaterial<physics::Particle>(ground.get());
@@ -488,20 +489,22 @@ void RobotSim::recursiveBuildHierarchy(physics::kinematics::Skeleton &skeleton, 
     // }
 }
 
-void RobotSim::recursiveBuildHierarchy(const Primitive3f *obj, const std::shared_ptr<TreeNode> &parent_node) {
-    for (auto &child : obj->children()) {
-        if (auto c = dynamic_cast<Primitive3f *>(child)) {
-            std::shared_ptr<TreeNode> node = parent_node->addNode(c->name());
-            recursiveBuildHierarchy(c, node);
+void RobotSim::recursiveBuildHierarchy(const Primitive3f *obj, TreeNode *parent_node) {
+    for (const auto &child : obj->children()) {
+        if (const auto *prim = dynamic_cast<const Primitive3f *>(child)) {
+            auto *node = getGUI()->buildElement<TreeNode>(prim->name());
+            parent_node->addChild(node);
+            recursiveBuildHierarchy(prim, node);
         }
     }
 }
 
 void RobotSim::updateHierarchy() {
     // clear chidlren nodes
-    treeview_->clear();
-    for (auto &obj : scene_->getObjects()) {
-        std::shared_ptr<TreeNode> node = treeview_->root()->addNode(obj->name());
+    heirarchy_root_->closeChildren();
+    for (const auto &obj : scene_->getObjects()) {
+        auto *node = getGUI()->buildElement<TreeNode>(obj->name());
+        heirarchy_root_->addChild(node);
         recursiveBuildHierarchy(obj.get(), node);
     }
 }

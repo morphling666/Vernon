@@ -101,6 +101,14 @@ void UIElement::addWheelEventHandler(std::function<void(const WheelEvent &)> han
     addEventHandler<WheelEvent>(handler);
 }
 
+void UIElement::closeChildren() {
+    if (gui_) {
+        for (auto &child : gui_->chilren(handle_))
+            gui_->pushClosedElement(child->handle());
+    }
+    style_sheet_.visual.clear();
+}
+
 void UIElement::close() {
     if (gui_) {
         gui_->pushClosedElement(handle_);

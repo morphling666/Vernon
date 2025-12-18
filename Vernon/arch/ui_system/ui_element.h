@@ -61,9 +61,11 @@ public:
     void addKeyboardEventHandler(std::function<void(const KeyboardEvent &)> handler);
     void addWheelEventHandler(std::function<void(const WheelEvent &)> handler);
 
+    void closeChildren();
+
     virtual void pushStyleSheet();
     virtual void popStyleSheet() {}
-    virtual void begin() {}
+    virtual bool begin() { return true; }
     virtual void updateElementPos();
     virtual void updateElementSize();
     virtual void end() {}

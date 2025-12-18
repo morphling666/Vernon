@@ -5,31 +5,19 @@
 
 namespace vernon {
 
-TreeNode::TreeNode(const std::string &name, bool open) : UIElement(), _name(name), is_open(open) {}
+TreeNode::TreeNode(std::string name, bool open) : name_(std::move(name)), is_open_(open) {}
 
-void tree_node_draw(const char *label) {
-    ImVec2 pmin = ImGui::GetItemRectMin();
-    ImVec2 psize = ImGui::GetItemRectSize();
-    ImGui::SameLine();
-    ImVec2 cursorPos = ImGui::GetCursorScreenPos();
-    // ImGui::TextUnformatted(label);
-    // ImGui::SetCursorScreenPos(cursorPos);
-    ImGui::GetWindowDrawList()->AddImage((void *)1, ImVec2(cursorPos.x, cursorPos.y),
-                                         ImVec2(cursorPos.x + psize.y, cursorPos.y + psize.y));
-    ImGui::SameLine();
-    ImGui::SetCursorScreenPos(ImVec2(cursorPos.x + psize.y * 1.2, cursorPos.y));
-    ImGui::TextUnformatted("aa");
-}
-
-void TreeNode::begin() {
-    ImGui::SetNextItemOpen(is_open);
-    is_open = ImGui::TreeNode(_name.c_str());
+bool TreeNode::begin() {
+    // ImGuiTreeNodeFlags flags =
+    //     ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_SpanAvailWidth;
+    ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen;
+    is_open_ = ImGui::TreeNodeEx(name_.c_str(), flags);
     if (ImGui::BeginDragDropSource()) {
         ImGui::SetDragDropPayload("NODE", &handle_, sizeof(int));
         ImGui::Text("node=%d", handle_);
         ImGui::EndDragDropSource();
     }
-    if (is_open) {
+    if (is_open_) {
         if (ImGui::IsItemClicked()) {
             emit<MouseEvent>(MouseEvent{NoModifier, LeftButton, MousePress,
                                         Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)});
@@ -38,19 +26,10 @@ void TreeNode::begin() {
             emit<MouseEvent>(MouseEvent{NoModifier, NoButton, MouseMove,
                                         Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)});
         }
-        for (auto &node : nodes) {
-            node->begin();
-        }
-        ImGui::TreePop();
     }
+    return is_open_;
 }
 
-void TreeNode::clear() { nodes.clear(); }
-
-TreeView::TreeView(const std::string &name) : UIElement(), _name(name), root_node(std::make_shared<TreeNode>(_name)) {}
-
-void TreeView::begin() { root_node->begin(); }
-
-void TreeView::clear() { root_node->clear(); }
+void TreeNode::end() { ImGui::TreePop(); }
 
 } // namespace vernon

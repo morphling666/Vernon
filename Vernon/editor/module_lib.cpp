@@ -1,12 +1,33 @@
 #include "module_lib.h"
 #include "arch/ui_system/gui.h"
 #include "arch/ui_system/number.h"
+#include "arch/ui_system/tree_view.h"
 #include "arch/ui_system/ui_element.h"
 #include "arch/ui_system/widget.h"
+#include "editor/node/robot.h"
 #include "env.h"
+#include "physics_engine/kinematics/joint.h"
+#include "physics_engine/kinematics/link.h"
+#include <memory>
+#include <unordered_map>
 
 using namespace tinyxml2;
 namespace vernon {
+
+const std::unordered_map<std::string, FieldUIType> ui_type_map = {
+    {"text", FieldUIType::Text},     {"vec2", FieldUIType::Vec2},     {"vec3", FieldUIType::Vec3},
+    {"vec4", FieldUIType::Vec4},     {"color2", FieldUIType::Color2}, {"color3", FieldUIType::Color3},
+    {"color4", FieldUIType::Color4}, {"module", FieldUIType::Module}, {"list", FieldUIType::List},
+    {"dict", FieldUIType::Dict},     {"tree", FieldUIType::Tree},     {"graph", FieldUIType::Graph}};
+
+void ModuleLib::loadBuiltin() {
+    addFile({vernon_base_dir + "editor/object.xml"});
+    addFile({vernon_base_dir + "editor/material.xml"});
+    // bind
+    bindAdaptor<physics::kinematics::Link, LinkAdaptor>("Link");
+    bindAdaptor<physics::kinematics::ContinousJoint, ContinousJointAdaptor>("ContinousJoint");
+    bindAdaptor<physics::kinematics::RevoluteJoint, RevoluteJointAdaptor>("RevoluteJoint");
+}
 
 void ModuleLib::addFiles(const std::vector<std::string> &files) {
     for (const auto &file : files) {
@@ -45,6 +66,7 @@ void ModuleLib::parse(const std::string &file) {
             std::cout << "mod_name=" << mod_name << std::endl;
             modules_[mod_name] = std::make_unique<Module>();
             Module *module = modules_[mod_name].get();
+            module->name = mod_name;
             if (const auto *ext = module_elem->Attribute("extends")) {
                 std::string ext_str(ext);
                 std::vector<ConstView<std::string>> ext_list = split<std::string>(ext_str, ",");
@@ -65,7 +87,7 @@ void ModuleLib::traverseAttributes(XMLElement *elem, Field &field) {
         std::string name(attr->Name());
         std::string value(attr->Value());
         if (name == "type") {
-            field.type = value;
+            field.ui_type = ui_type_map.at(value);
         } else {
             field.attrs[name] = value;
             if (name == "ref") {
@@ -90,82 +112,137 @@ void ModuleLib::parseModule(XMLElement *pelem, Module *pmod) {
     }
 }
 
-InspectorTrait::InspectorTrait(const std::string &module) {
-    bindModule(module);
-    addEventHandler<PropertyChangedEvent>([this](const PropertyChangedEvent &event) { postEditChangeProperty(event); });
+InspectorAdaptor::InspectorAdaptor() {}
+
+UIElement *InspectorAdaptor::createText(void *obj, GUI &gui, const Field &field) {
+    auto *text = gui.buildElement<Text>(field.name);
+    fillText(obj, gui, text, field);
+    return text;
 }
 
-void InspectorTrait::createUIElement(void *obj, GUI &gui, UIElement *parent) {
-    field_elems_.clear();
+UIElement *InspectorAdaptor::createFloat(void *obj, GUI &gui, const Field &field) {
+    auto *fval = gui.buildElement<InputFloat1>(field.name);
+    fillFloat(obj, gui, fval, field);
+    return fval;
+}
+
+UIElement *InspectorAdaptor::createVec2(void *obj, GUI &gui, const Field &field) {
+    auto *vec2 = gui.buildElement<InputFloat2>(field.name);
+    fillVec2(obj, gui, vec2, field);
+    return vec2;
+}
+
+UIElement *InspectorAdaptor::createVec3(void *obj, GUI &gui, const Field &field) {
+    auto *vec3 = gui.buildElement<InputFloat3>(field.name);
+    fillVec3(obj, gui, vec3, field);
+    return vec3;
+}
+
+UIElement *InspectorAdaptor::createVec4(void *obj, GUI &gui, const Field &field) {
+    auto *vec4 = gui.buildElement<InputFloat4>(field.name);
+    fillVec4(obj, gui, vec4, field);
+    return vec4;
+}
+
+UIElement *InspectorAdaptor::createColor2(void *obj, GUI &gui, const Field &field) {
+    auto *color2 = gui.buildElement<ColorEdit2>(field.name);
+    fillColor2(obj, gui, color2, field);
+    return color2;
+}
+
+UIElement *InspectorAdaptor::createColor3(void *obj, GUI &gui, const Field &field) {
+    auto *color3 = gui.buildElement<ColorEdit3>(field.name);
+    fillColor3(obj, gui, color3, field);
+    return color3;
+}
+
+UIElement *InspectorAdaptor::createColor4(void *obj, GUI &gui, const Field &field) {
+    auto *color4 = gui.buildElement<ColorEdit4>(field.name);
+    fillColor4(obj, gui, color4, field);
+    return color4;
+}
+
+UIElement *InspectorAdaptor::createList(void *obj, GUI &gui, const Field &field) {
+    auto *wd = gui.buildElement<TreeNode>(field.name);
+    fillList(obj, gui, wd, field);
+    return wd;
+}
+
+UIElement *InspectorAdaptor::createDict(void *obj, GUI &gui, const Field &field) {
+    auto *wd = gui.buildElement<TreeNode>(field.name);
+    fillDict(obj, gui, wd, field);
+    return wd;
+}
+
+Inspector::Inspector() {}
+
+UIElement *Inspector::createUIElement(void *obj, GUI &gui, InspectorAdaptor *adaptor, const Module &module) {
     ModuleLib &lib = ModuleLib::instance();
-    if (parent == nullptr) {
-        auto *wd = gui.buildElement<Window>(name_);
-        createUIElement(obj, gui, lib.getModule(name_), wd);
-        return;
-    }
-    // create widget
-    auto *wd = gui.buildElement<CollapsingHeader>(name_);
-    parent->addChild(wd);
-    createUIElement(obj, gui, lib.getModule(name_), wd);
+    auto *node = gui.buildElement<TreeNode>(module.name);
+    // addEventHandler<PropertyChangedEvent>([this](const PropertyChangedEvent &event) { postEditChangeProperty(event);
+    // });
+    createUIElement(obj, gui, adaptor, module, node);
+    return node;
 }
 
-void InspectorTrait::createUIElement(void *obj, GUI &gui, Module &module, UIElement *parent) {
+void Inspector::createUIElement(void *obj, GUI &gui, InspectorAdaptor *adaptor, const Module &module,
+                                UIElement *parent) {
     // general create ui function, allow to override
     ModuleLib &lib = ModuleLib::instance();
     for (const auto &mod : module.extends) {
-        createUIElement(obj, gui, lib.getModule(mod), parent);
+        createUIElement(obj, gui, adaptor, lib.getModule(mod), parent);
     }
-    for (auto &field : module.fields) {
+    for (const auto &field : module.fields) {
         UIElement *elem = nullptr;
         std::string field_name;
-        if (field.second.type == "text") {
+        if (field.second.ui_type == FieldUIType::Text) {
             // create text
             field_name = field.first;
-            elem = createText(obj, gui, Field{field.first, field.second.type, field.second.attrs});
-        } else if (field.second.type == "float") {
+            elem = adaptor->createText(obj, gui, field.second);
+        } else if (field.second.ui_type == FieldUIType::Float) {
             // create float
             field_name = field.first;
-            elem = createFloat(obj, gui, Field{field.first, field.second.type, field.second.attrs});
-        } else if (field.second.type == "vec2") {
+            elem = adaptor->createFloat(obj, gui, field.second);
+        } else if (field.second.ui_type == FieldUIType::Vec2) {
             // create vec2
             field_name = field.first;
-            elem = createVec2(obj, gui, Field{field.first, field.second.type, field.second.attrs});
-        } else if (field.second.type == "vec3") {
+            elem = adaptor->createVec2(obj, gui, field.second);
+        } else if (field.second.ui_type == FieldUIType::Vec3) {
             // create vec3
             field_name = field.first;
-            elem = createVec3(obj, gui, Field{field.first, field.second.type, field.second.attrs});
-        } else if (field.second.type == "vec4") {
+            elem = adaptor->createVec3(obj, gui, field.second);
+        } else if (field.second.ui_type == FieldUIType::Vec4) {
             // create vec4
             field_name = field.first;
-            elem = createVec4(obj, gui, Field{field.first, field.second.type, field.second.attrs});
-        } else if (field.second.type == "color2") {
+            elem = adaptor->createVec4(obj, gui, field.second);
+        } else if (field.second.ui_type == FieldUIType::Color2) {
             // create color2
             field_name = field.first;
-            elem = createColor2(obj, gui, Field{field.first, field.second.type, field.second.attrs});
-        } else if (field.second.type == "color3") {
+            elem = adaptor->createColor2(obj, gui, field.second);
+        } else if (field.second.ui_type == FieldUIType::Color3) {
             // create color3
             field_name = field.first;
-            elem = createColor3(obj, gui, Field{field.first, field.second.type, field.second.attrs});
-        } else if (field.second.type == "color4") {
+            elem = adaptor->createColor3(obj, gui, field.second);
+        } else if (field.second.ui_type == FieldUIType::Color4) {
             // create color4
             field_name = field.first;
-            elem = createColor4(obj, gui, Field{field.first, field.second.type, field.second.attrs});
-        } else if (field.second.type == "list") {
+            elem = adaptor->createColor4(obj, gui, field.second);
+        } else if (field.second.ui_type == FieldUIType::List) {
             // create color4
             field_name = field.first;
-            elem = createList(obj, gui, Field{field.first, field.second.type, field.second.attrs});
-        } else if (field.second.type == "dict") {
+            elem = adaptor->createList(obj, gui, field.second);
+        } else if (field.second.ui_type == FieldUIType::Dict) {
             // create color4
             field_name = field.first;
-            elem = createDict(obj, gui, Field{field.first, field.second.type, field.second.attrs});
-        } else if (field.second.type == "module") {
+            elem = adaptor->createDict(obj, gui, field.second);
+        } else if (field.second.ui_type == FieldUIType::Module) {
             // create widget
             field_name = field.first;
-            auto *wd = gui.buildElement<CollapsingHeader>(field_name);
-            parent->addChild(wd);
-            field_elems_[field_name] = wd;
-            const auto &sub_mod = field.second.attrs["name"];
-            createUIElement(obj, gui, lib.getModule(sub_mod), wd);
+            auto *node = gui.buildElement<TreeNode>(field_name);
+            parent->addChild(node);
+            field_elems_[field_name] = node;
+            const auto &sub_mod = field.second.attrs.at("name");
+            createUIElement(obj, gui, adaptor, lib.getModule(sub_mod), node);
         }
 
         if (elem != nullptr) {
@@ -173,66 +250,6 @@ void InspectorTrait::createUIElement(void *obj, GUI &gui, Module &module, UIElem
             field_elems_[field_name] = elem;
         }
     }
-}
-
-UIElement *InspectorTrait::createText(void *obj, GUI &gui, const Field &field) {
-    auto *text = gui.buildElement<Text>(field.name);
-    fillText(obj, gui, text, field);
-    return text;
-}
-
-UIElement *InspectorTrait::createFloat(void *obj, GUI &gui, const Field &field) {
-    auto *fval = gui.buildElement<InputFloat1>(field.name);
-    fillFloat(obj, gui, fval, field);
-    return fval;
-}
-
-UIElement *InspectorTrait::createVec2(void *obj, GUI &gui, const Field &field) {
-    auto *vec2 = gui.buildElement<InputFloat2>(field.name);
-    fillVec2(obj, gui, vec2, field);
-    return vec2;
-}
-
-UIElement *InspectorTrait::createVec3(void *obj, GUI &gui, const Field &field) {
-    auto *vec3 = gui.buildElement<InputFloat3>(field.name);
-    fillVec3(obj, gui, vec3, field);
-    return vec3;
-}
-
-UIElement *InspectorTrait::createVec4(void *obj, GUI &gui, const Field &field) {
-    auto *vec4 = gui.buildElement<InputFloat4>(field.name);
-    fillVec4(obj, gui, vec4, field);
-    return vec4;
-}
-
-UIElement *InspectorTrait::createColor2(void *obj, GUI &gui, const Field &field) {
-    auto *color2 = gui.buildElement<ColorEdit2>(field.name);
-    fillColor2(obj, gui, color2, field);
-    return color2;
-}
-
-UIElement *InspectorTrait::createColor3(void *obj, GUI &gui, const Field &field) {
-    auto *color3 = gui.buildElement<ColorEdit3>(field.name);
-    fillColor3(obj, gui, color3, field);
-    return color3;
-}
-
-UIElement *InspectorTrait::createColor4(void *obj, GUI &gui, const Field &field) {
-    auto *color4 = gui.buildElement<ColorEdit4>(field.name);
-    fillColor4(obj, gui, color4, field);
-    return color4;
-}
-
-UIElement *InspectorTrait::createList(void *obj, GUI &gui, const Field &field) {
-    auto *wd = gui.buildElement<CollapsingHeader>(field.name);
-    fillList(obj, gui, wd, field);
-    return wd;
-}
-
-UIElement *InspectorTrait::createDict(void *obj, GUI &gui, const Field &field) {
-    auto *wd = gui.buildElement<CollapsingHeader>(field.name);
-    fillDict(obj, gui, wd, field);
-    return wd;
 }
 
 } // namespace vernon

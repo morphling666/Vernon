@@ -187,14 +187,15 @@ void GUI::postUpdate() {
 void GUI::update(UIElementHandle cur_handle) {
     if (element_map_[cur_handle]->styleSheet().visible) {
         element_map_[cur_handle]->pushStyleSheet();
-        element_map_[cur_handle]->begin();
-        // element_map_immutable[cur_handle]->processEvent();
-        if (children_map_.count(cur_handle)) {
-            for (auto &handle : children_map_[cur_handle]) {
-                update(handle);
+        if (element_map_[cur_handle]->begin()) {
+            auto iter = children_map_.find(cur_handle);
+            if (iter != children_map_.end()) {
+                for (const auto &handle : iter->second) {
+                    update(handle);
+                }
             }
+            element_map_[cur_handle]->end();
         }
-        element_map_[cur_handle]->end();
         element_map_[cur_handle]->popStyleSheet();
     }
 }

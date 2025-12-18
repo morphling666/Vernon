@@ -84,7 +84,7 @@ public:
 private:
     void recursiveBuildHierarchy(physics::kinematics::Skeleton &skeleton, UIElementHandle parent_node,
                                  const std::string &link);
-    void recursiveBuildHierarchy(const Primitive3f *obj, const std::shared_ptr<TreeNode> &parent_node);
+    void recursiveBuildHierarchy(const Primitive3f *obj, TreeNode *parent_node);
     void updateHierarchy();
     /// \brief base state handler
     RobotSimState mouseEventHandler(const MouseEvent &event);
@@ -105,7 +105,7 @@ private:
     Window *visual_window_{nullptr};
     PopupMenu *menu_{nullptr};
     // scene hierarchy tree
-    TreeView *treeview_{nullptr};
+    TreeNode *heirarchy_root_{nullptr};
 
     FiniteStateMachine<RobotSimState> fsm_;
 

@@ -24,7 +24,7 @@ template <int DIM>
 InputFloat<DIM>::InputFloat(std::string label, Eigen::Vector<float, DIM> value)
     : NumberElement<DIM>(std::move(label), std::move(value)) {}
 
-template <int DIM> void InputFloat<DIM>::begin() {
+template <int DIM> bool InputFloat<DIM>::begin() {
     if constexpr (DIM == 1) {
         ImGui::InputFloat(BaseTy::label_.c_str(), BaseTy::value_.data());
     } else if constexpr (DIM == 2) {
@@ -34,13 +34,14 @@ template <int DIM> void InputFloat<DIM>::begin() {
     } else if constexpr (DIM == 4) {
         ImGui::InputFloat4(BaseTy::label_.c_str(), BaseTy::value_.data());
     }
+    return true;
 }
 
 template <int DIM>
 DragFloat<DIM>::DragFloat(std::string label, Eigen::Vector<float, DIM> value)
     : NumberElement<DIM>(std::move(label), std::move(value)) {}
 
-template <int DIM> void DragFloat<DIM>::begin() {
+template <int DIM> bool DragFloat<DIM>::begin() {
     if constexpr (DIM == 1) {
         ImGui::DragFloat(BaseTy::label_.c_str(), BaseTy::value_.data());
     } else if constexpr (DIM == 2) {
@@ -50,13 +51,14 @@ template <int DIM> void DragFloat<DIM>::begin() {
     } else if constexpr (DIM == 4) {
         ImGui::DragFloat4(BaseTy::label_.c_str(), BaseTy::value_.data());
     }
+    return true;
 }
 
 template <int DIM>
 ColorEdit<DIM>::ColorEdit(std::string label, Eigen::Vector<float, DIM> value)
     : NumberElement<DIM>(std::move(label), std::move(value)) {}
 
-template <int DIM> void ColorEdit<DIM>::begin() {
+template <int DIM> bool ColorEdit<DIM>::begin() {
     if constexpr (DIM == 2) {
         Eigen::Vector3f ext_color(0, 0, 0);
         ext_color.segment<2>(0) = BaseTy::value_;
@@ -66,13 +68,14 @@ template <int DIM> void ColorEdit<DIM>::begin() {
     } else if constexpr (DIM == 4) {
         ImGui::ColorEdit4(BaseTy::label_.c_str(), BaseTy::value_.data());
     }
+    return true;
 }
 
 template <int DIM>
 ColorPicker<DIM>::ColorPicker(std::string label, Eigen::Vector<float, DIM> value)
     : NumberElement<DIM>(std::move(label), std::move(value)) {}
 
-template <int DIM> void ColorPicker<DIM>::begin() {
+template <int DIM> bool ColorPicker<DIM>::begin() {
     if constexpr (DIM == 2) {
         Eigen::Vector3f ext_color(0, 0, 0);
         ext_color.segment<2>(0) = BaseTy::value_;
@@ -82,6 +85,7 @@ template <int DIM> void ColorPicker<DIM>::begin() {
     } else if constexpr (DIM == 4) {
         ImGui::ColorPicker4(BaseTy::label_.c_str(), BaseTy::value_.data());
     }
+    return true;
 }
 
 } // namespace vernon

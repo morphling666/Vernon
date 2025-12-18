@@ -16,7 +16,7 @@ void FileDialog::setSuffix(const std::string &suffix) {
     }
 }
 
-void FileDialog::begin() {
+bool FileDialog::begin() {
     if (ImGui::Button("previous level")) {
         if (parent_path.count(current_dir)) {
             current_dir = parent_path[current_dir];
@@ -47,6 +47,7 @@ void FileDialog::begin() {
         }
         // ImGui::SameLine();
     }
+    return true;
 }
 
 } // namespace vernon

@@ -27,7 +27,7 @@ public:
     DockConfig &dockConfig() { return dock_config; }
     void pushStyleSheet() override;
     void popStyleSheet() override;
-    void begin() override;
+    bool begin() override;
     void updateElementPos() override;
     void updateElementSize() override;
     void end() override;
@@ -54,7 +54,7 @@ public:
     void updateElementPos() override;
     void updateElementSize() override;
 
-    void begin() override;
+    bool begin() override;
     void end() override {}
     void destroy() override;
 
@@ -68,26 +68,13 @@ protected:
 class DockSpace : public UIElement {
 public:
     DockSpace();
-    void begin() override;
+    bool begin() override;
     void updateElementPos() override;
     void updateElementSize() override;
     ImGuiDockNode *getCentralNode();
 
 protected:
     unsigned int dock_id;
-};
-
-class SliderFloat : public UIElement {
-public:
-    SliderFloat(const std::string &name, float val, float v_min, float v_max);
-    void begin() override;
-    float value() { return _value; }
-
-protected:
-    std::string _name;
-    float min_value;
-    float max_value;
-    float _value;
 };
 
 } // namespace vernon
