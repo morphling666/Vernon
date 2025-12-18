@@ -19,21 +19,20 @@ protected:
 
 class PopupMenu : public UIElement {
 public:
-    PopupMenu();
-    template <typename... Args> MenuItem *addItem(Args &&...args) {
-        auto &item = items_.emplace_back(std::make_unique<MenuItem>(std::forward<Args>(args)...));
-        return item.get();
-    }
+    PopupMenu() = default;
+
     bool begin() override;
+    void end() override;
 
 protected:
-    std::vector<std::unique_ptr<MenuItem>> items_;
+    bool is_open_{false};
 };
 
 class Menu : public PopupMenu {
 public:
     Menu(std::string name);
     bool begin() override;
+    void end() override;
 
 protected:
     std::string name_;
@@ -41,16 +40,12 @@ protected:
 
 class MenuBar : public UIElement {
 public:
-    MenuBar();
-    template <typename... Args> Menu *addMenu(Args &&...args) {
-        auto &menu = menus_.emplace_back(std::make_unique<Menu>(std::forward<Args>(args)...));
-        return menu.get();
-    }
+    MenuBar() = default;
     bool begin() override;
+    void end() override;
 
-protected:
-    // menus are managed by menu bar
-    std::vector<std::unique_ptr<Menu>> menus_;
+private:
+    bool is_open_{false};
 };
 
 } // namespace vernon

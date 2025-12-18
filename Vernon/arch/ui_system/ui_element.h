@@ -52,7 +52,7 @@ public:
     const Eigen::Vector2f &localPosition() const { return local_pos_; }
     const Eigen::Vector2f &size() const { return size_; }
 
-    void attachGUI(GUI *gui) { gui_ = gui; }
+    virtual void attachGUI(GUI *gui) { gui_ = gui; }
     void addChild(UIElement *child);
     /// style sheet
     StyleSheet &styleSheet() { return style_sheet_; }
