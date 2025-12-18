@@ -8,7 +8,16 @@
 
 namespace vernon {
 
-enum class BasicObjectType { MeshPlane, MeshCube, MeshSphere, MeshCylinder, MeshCone };
+enum class BasicObjectType {
+    MeshPlane,
+    MeshCube,
+    MeshSphere,
+    MeshCylinder,
+    MeshCapsule,
+    MeshCone,
+    MeshArrow,
+    MeshDoubleArrow
+};
 
 class Coordinator;
 class Cube;
