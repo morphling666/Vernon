@@ -20,6 +20,8 @@ public:
 protected:
     NumberElement(std::string label, Eigen::Vector<float, DIM> value = Eigen::Vector<float, DIM>::Zero());
 
+    void publishEvents(bool is_update);
+
     std::string label_;
     Eigen::Vector<float, DIM> value_;
 };

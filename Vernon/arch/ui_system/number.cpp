@@ -20,20 +20,38 @@ template <int DIM> void NumberElement<DIM>::pushStyleSheet() {
     ImGui::SetCursorPos(ImVec2(local_pos_.x(), local_pos_.y()));
 }
 
+template <int DIM> void NumberElement<DIM>::publishEvents(bool is_update) {
+    // emit events
+    if (ImGui::IsItemActivated()) {
+        // begin
+    }
+
+    if (is_update) {
+        // live update
+    }
+
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        // commit for undo
+    }
+}
+
 template <int DIM>
 InputFloat<DIM>::InputFloat(std::string label, Eigen::Vector<float, DIM> value)
     : NumberElement<DIM>(std::move(label), std::move(value)) {}
 
 template <int DIM> bool InputFloat<DIM>::begin() {
+    bool is_update = false;
     if constexpr (DIM == 1) {
-        ImGui::InputFloat(BaseTy::label_.c_str(), BaseTy::value_.data());
+        is_update = ImGui::InputFloat(BaseTy::label_.c_str(), BaseTy::value_.data());
     } else if constexpr (DIM == 2) {
-        ImGui::InputFloat2(BaseTy::label_.c_str(), BaseTy::value_.data());
+        is_update = ImGui::InputFloat2(BaseTy::label_.c_str(), BaseTy::value_.data());
     } else if constexpr (DIM == 3) {
-        ImGui::InputFloat3(BaseTy::label_.c_str(), BaseTy::value_.data());
+        is_update = ImGui::InputFloat3(BaseTy::label_.c_str(), BaseTy::value_.data());
     } else if constexpr (DIM == 4) {
-        ImGui::InputFloat4(BaseTy::label_.c_str(), BaseTy::value_.data());
+        is_update = ImGui::InputFloat4(BaseTy::label_.c_str(), BaseTy::value_.data());
     }
+    // emit events
+    BaseTy::publishEvents(is_update);
     return true;
 }
 
@@ -42,15 +60,17 @@ DragFloat<DIM>::DragFloat(std::string label, Eigen::Vector<float, DIM> value)
     : NumberElement<DIM>(std::move(label), std::move(value)) {}
 
 template <int DIM> bool DragFloat<DIM>::begin() {
+    bool is_update = false;
     if constexpr (DIM == 1) {
-        ImGui::DragFloat(BaseTy::label_.c_str(), BaseTy::value_.data());
+        is_update = ImGui::DragFloat(BaseTy::label_.c_str(), BaseTy::value_.data());
     } else if constexpr (DIM == 2) {
-        ImGui::DragFloat2(BaseTy::label_.c_str(), BaseTy::value_.data());
+        is_update = ImGui::DragFloat2(BaseTy::label_.c_str(), BaseTy::value_.data());
     } else if constexpr (DIM == 3) {
-        ImGui::DragFloat3(BaseTy::label_.c_str(), BaseTy::value_.data());
+        is_update = ImGui::DragFloat3(BaseTy::label_.c_str(), BaseTy::value_.data());
     } else if constexpr (DIM == 4) {
-        ImGui::DragFloat4(BaseTy::label_.c_str(), BaseTy::value_.data());
+        is_update = ImGui::DragFloat4(BaseTy::label_.c_str(), BaseTy::value_.data());
     }
+    BaseTy::publishEvents(is_update);
     return true;
 }
 
@@ -59,15 +79,17 @@ ColorEdit<DIM>::ColorEdit(std::string label, Eigen::Vector<float, DIM> value)
     : NumberElement<DIM>(std::move(label), std::move(value)) {}
 
 template <int DIM> bool ColorEdit<DIM>::begin() {
+    bool is_update = false;
     if constexpr (DIM == 2) {
         Eigen::Vector3f ext_color(0, 0, 0);
         ext_color.segment<2>(0) = BaseTy::value_;
-        ImGui::ColorEdit3(BaseTy::label_.c_str(), ext_color.data());
+        is_update = ImGui::ColorEdit3(BaseTy::label_.c_str(), ext_color.data());
     } else if constexpr (DIM == 3) {
-        ImGui::ColorEdit3(BaseTy::label_.c_str(), BaseTy::value_.data());
+        is_update = ImGui::ColorEdit3(BaseTy::label_.c_str(), BaseTy::value_.data());
     } else if constexpr (DIM == 4) {
-        ImGui::ColorEdit4(BaseTy::label_.c_str(), BaseTy::value_.data());
+        is_update = ImGui::ColorEdit4(BaseTy::label_.c_str(), BaseTy::value_.data());
     }
+    BaseTy::publishEvents(is_update);
     return true;
 }
 
@@ -76,15 +98,17 @@ ColorPicker<DIM>::ColorPicker(std::string label, Eigen::Vector<float, DIM> value
     : NumberElement<DIM>(std::move(label), std::move(value)) {}
 
 template <int DIM> bool ColorPicker<DIM>::begin() {
+    bool is_update = false;
     if constexpr (DIM == 2) {
         Eigen::Vector3f ext_color(0, 0, 0);
         ext_color.segment<2>(0) = BaseTy::value_;
-        ImGui::ColorPicker3(BaseTy::label_.c_str(), ext_color.data());
+        is_update = ImGui::ColorPicker3(BaseTy::label_.c_str(), ext_color.data());
     } else if constexpr (DIM == 3) {
-        ImGui::ColorPicker3(BaseTy::label_.c_str(), BaseTy::value_.data());
+        is_update = ImGui::ColorPicker3(BaseTy::label_.c_str(), BaseTy::value_.data());
     } else if constexpr (DIM == 4) {
-        ImGui::ColorPicker4(BaseTy::label_.c_str(), BaseTy::value_.data());
+        is_update = ImGui::ColorPicker4(BaseTy::label_.c_str(), BaseTy::value_.data());
     }
+    BaseTy::publishEvents(is_update);
     return true;
 }
 

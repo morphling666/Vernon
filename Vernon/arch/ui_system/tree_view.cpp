@@ -5,19 +5,20 @@
 
 namespace vernon {
 
-TreeNode::TreeNode(std::string name, bool open) : name_(std::move(name)), is_open_(open) {}
+TreeNode::TreeNode(std::string name, Flags flags) : name_(std::move(name)), flags_(flags) {
+    if (!name_.size()) {
+        name_ = "##";
+    }
+}
 
 bool TreeNode::begin() {
-    // ImGuiTreeNodeFlags flags =
-    //     ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_SpanAvailWidth;
-    ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen;
-    is_open_ = ImGui::TreeNodeEx(name_.c_str(), flags);
+    bool is_open = ImGui::TreeNodeEx(name_.c_str(), flags_);
     if (ImGui::BeginDragDropSource()) {
         ImGui::SetDragDropPayload("NODE", &handle_, sizeof(int));
         ImGui::Text("node=%d", handle_);
         ImGui::EndDragDropSource();
     }
-    if (is_open_) {
+    if (is_open) {
         if (ImGui::IsItemClicked()) {
             emit<MouseEvent>(MouseEvent{NoModifier, LeftButton, MousePress,
                                         Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)});
@@ -27,7 +28,7 @@ bool TreeNode::begin() {
                                         Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)});
         }
     }
-    return is_open_;
+    return is_open;
 }
 
 void TreeNode::end() { ImGui::TreePop(); }
