@@ -91,7 +91,7 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
     // auto *bvh_pass = scene->buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
     // auto *coord_pass =
     //     scene->buildRenderPass<render::CoordinatorRenderPass>(scene->renderContext(), scene->getCoordinator());
-    auto *outline_pass = scene->buildRenderPass<render::OutlinePass>(scene->renderContext(), scene->getMeshPass());
+    // auto *outline_pass = scene->buildRenderPass<render::OutlinePass>(scene->renderContext(), scene->getMeshPass());
     //  shading_pass = scene->buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
     //  std::shared_ptr<render::GeometryPass> gbuffer_pass =
     //      render_graph.buildPass<render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
@@ -110,7 +110,8 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
     // scene->addDependency(cubemap_pass, shading_pass);
     scene->addDependency(cubemap_pass, shading_pass);
     // scene->addDependency(shading_pass, bvh_pass);
-    scene->addDependency(shading_pass, outline_pass);
+    // scene->addDependency(shading_pass, outline_pass);
+    // scene->addDependency(shading_pass, coord_pass);
 }
 
 void SceneSystem::fixedUpdate() {}
@@ -451,8 +452,21 @@ void RobotSim::sceneSetup() {
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     // simulation_system->loadRobotDescriptionFile(path);
     // updateHierarchy();
-    loadProject();
-    // createBasicGeometry(BasicObjectType::MeshTorus);
+    // loadProject();
+    SphereMeshCreator creator(0.2);
+    auto mesh = std::make_shared<NonDeformableMesh>("Sphere instance");
+    auto material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+    creator.build(mesh.get());
+    for (int i = 0; i < 20; ++i) {
+        for (int j = 0; j < 20; ++j) {
+            auto obj = std::make_shared<Object>(utils::format("Object {}{}", i, j));
+            auto *comp = obj->addGeometryComponent<NonDeformableMeshComponent>(utils::format("Sphere {}{}", i, j));
+            comp->setMesh(mesh);
+            comp->translate(Eigen::Vector3f(-10 + i, 10 + j, 0));
+            comp->setMaterial(material);
+            scene_->addObject(obj);
+        }
+    }
 }
 
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {

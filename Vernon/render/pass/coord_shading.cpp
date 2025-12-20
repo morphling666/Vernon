@@ -40,20 +40,18 @@ void CoordinatorRenderPass::renderFace(MaterialRenderGroup &group) {
 
     const auto &visible_comps = coord_->visibleComponents();
     // render static group
-    for (auto &instance : group.cmd_emitter) {
+    for (auto &instance : group.instance_map) {
         /// TODO: get transform from surface mesh component
         std::vector<Eigen::Matrix4f> transforms;
         for (const auto &comp : group.instance_map[instance.first]) {
             const auto *mesh = static_cast<const NonDeformableMeshComponent *>(comp);
             if (visible_comps.count(mesh)) {
                 transforms.emplace_back(comp->model());
-            } else {
-                break;
             }
         }
         if (transforms.size()) {
-            for (auto &emitter : instance.second) {
-                renderMaterialFace(shader, emitter.second, transforms);
+            for (const auto &group_name : group.mesh_groups[instance.first]) {
+                renderMaterialFace(shader, mesh_pass_.getEmitter(instance.first, group_name), transforms);
             }
         }
     }
@@ -67,14 +65,15 @@ void CoordinatorRenderPass::renderMaterialFace(Shader &shader, RenderCommandEmit
         return;
     }
     /// TODO: use instance if transform num > 1
-    shader.SetUniformLocation(transforms[0].data(), MATRIX4x4, 1, "model");
+    // shader.SetUniformLocation(transforms[0].data(), MATRIX4x4, 1, "model");
+    emitter.updateInstanceData(shader.getProgramID(), transforms);
 
     std::unordered_map<VertexAttrTag, int> locations;
     locations[VertexAttrTag{VertexAttrTag::Position}] = 0;
     // locations[VertexAttrTag{VertexAttrTag::Normal}] = 1;
 
     emitter.bindVertexAttrs(shader.getProgramID(), locations);
-    emitter.drawCall(DrawMode::Triangles);
+    emitter.drawCall(DrawMode::Triangles, transforms.size());
 }
 
 } // namespace vernon::render

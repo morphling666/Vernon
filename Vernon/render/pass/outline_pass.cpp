@@ -65,25 +65,26 @@ void OutlinePass::render() {
 void OutlinePass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter,
                                      const std::vector<Eigen::Matrix4f> &transforms) {
     /// TODO: use instance if transform num > 1
-    shader.SetUniformLocation(transforms[0].data(), MATRIX4x4, 1, "model");
+    // shader.SetUniformLocation(transforms[0].data(), MATRIX4x4, 1, "model");
+    emitter.updateInstanceData(shader.getProgramID(), transforms);
 
     std::unordered_map<VertexAttrTag, int> locations;
     locations[VertexAttrTag{VertexAttrTag::Position}] = 0;
     locations[VertexAttrTag{VertexAttrTag::Normal}] = 1;
 
     emitter.bindVertexAttrs(shader.getProgramID(), locations);
-    emitter.drawCall(DrawMode::Triangles);
+    emitter.drawCall(DrawMode::Triangles, transforms.size());
 }
 
 void OutlinePass::renderFace(MaterialRenderGroup &group) {
-    for (auto &instance : group.cmd_emitter) {
+    for (auto &instance : group.instance_map) {
         /// TODO: get transform from surface mesh component
         std::vector<Eigen::Matrix4f> transforms;
         for (const auto &comp : group.instance_map[instance.first]) {
             transforms.emplace_back(comp->model());
         }
-        for (auto &emitter : instance.second) {
-            renderMaterialFace(shader_, emitter.second, transforms);
+        for (const auto &group_name : group.mesh_groups[instance.first]) {
+            renderMaterialFace(shader_, mesh_pass_->getEmitter(instance.first, group_name), transforms);
         }
     }
 }

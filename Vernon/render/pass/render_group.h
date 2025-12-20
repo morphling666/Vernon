@@ -39,21 +39,29 @@ struct BufferObjectItem {
 struct RenderCommandEmitter {
     /// \brief bind attrs slots to locations, {tag, location}
     void bindVertexAttrs(GLuint prog_id, const std::unordered_map<VertexAttrTag, int> &locations);
+    /// \brief create or update
+    void updateInstanceData(GLuint prog_id, const std::vector<Eigen::Matrix4f> &transforms);
+
     void setAttrBuffer(const geometry::PrimitiveAttrBuffer *attrs, bool dynamic = false);
     void updateAttrData(const std::unordered_set<VertexAttrTag> &tags);
 
-    void drawCall(DrawMode mode);
+    void drawCall(DrawMode mode, int instance_count = 1);
 
     bool empty() const;
     void clear();
+
     ~RenderCommandEmitter();
 
     const geometry::PrimitiveAttrBuffer *attr_buffer{nullptr};
     // shader_id, offset
     std::unordered_map<GLuint, size_t> vao_map;
+    // index buffer
     BufferObjectItem ebo;
+    // attribute buffer
     std::unordered_map<VertexAttrTag, BufferObjectItem> vbos;
-    size_t current_index_count{0};
+    // instance buffer per shader
+    std::unordered_map<GLuint, BufferObjectItem> instance_vbo;
+
     bool is_dynamic{false};
 };
 
@@ -62,8 +70,6 @@ class MaterialRenderGroup : public utils::EventBundle {
 public:
     MaterialRenderGroup() = default;
     void setMaterial(Material *mat, float transp = 0);
-    void addGroup(geometry::SurfaceMesh *mesh, const std::string &group_name);
-    void removeGroup(geometry::SurfaceMesh *mesh, const std::string &group_name);
 
     template <typename MeshTy> void addGroup(SurfaceMeshComponent<MeshTy> *comp, const std::string &group_name) {
         auto mesh = comp->getMesh();
@@ -75,14 +81,16 @@ public:
         removeGroup(comp, mesh.get(), group_name);
     }
 
+    const std::unordered_set<const Primitive3f *> &getInstance(const geometry::SurfaceMesh *mesh) const;
+
+    const std::unordered_set<std::string> &getMeshGroups(const geometry::SurfaceMesh *mesh) const;
+
     ~MaterialRenderGroup() = default;
 
     float transparency{0};
     Material *material{nullptr};
-    std::unordered_set<const Primitive3f *> components;
     std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<const Primitive3f *>> instance_map;
-    std::unordered_map<const geometry::SurfaceMesh *, std::unordered_map<std::string, RenderCommandEmitter>>
-        cmd_emitter;
+    std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<std::string>> mesh_groups;
 
 private:
     void addGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic, const std::string &group_name);
@@ -96,38 +104,61 @@ public:
     void removeObject(Object *obj);
     /// \brief add surface mesh component to material group
     template <typename MeshTy> void addSurfaceMeshComponent(SurfaceMeshComponent<MeshTy> *comp) {
+        auto mesh = comp->getMesh();
+        constexpr bool is_dynamic = !std::is_same_v<MeshTy, geometry::NonDeformableMesh>;
         for (auto &mat : comp->materials()) {
             const auto *mat_ptr = mat.second.read();
             auto id = mat.second.id().value();
+            const auto &group_name = mat.first;
+            // setup command emitter when met new mesh
+            promoteRenderCommandEmitter(comp, mesh.get(), is_dynamic, group_name);
             if (mat_ptr->isTransparent()) {
                 /// TODO: get transparency
                 transparent_groups_[id].setMaterial(const_cast<Material *>(mat_ptr), 1.0);
-                transparent_groups_[id].addGroup(comp, mat.first);
+                transparent_groups_[id].addGroup(comp, group_name);
             } else {
                 opaque_groups_[id].setMaterial(const_cast<Material *>(mat_ptr));
-                opaque_groups_[id].addGroup(comp, mat.first);
+                opaque_groups_[id].addGroup(comp, group_name);
             }
         }
         /// TODO: add material change handler
     }
     template <typename MeshTy> void removeSurfaceMeshComponent(SurfaceMeshComponent<MeshTy> *comp) {
+        auto mesh = comp->getMesh();
         for (auto &mat : comp->materials()) {
             const auto *mat_ptr = mat.second.read();
             auto id = mat.second.id().value();
+            const auto &group_name = mat.first;
             if (mat_ptr->isTransparent()) {
-                transparent_groups_[id].removeGroup(comp, mat.first);
+                transparent_groups_[id].removeGroup(comp, group_name);
+                if (transparent_groups_[id].getInstance(mesh.get()).size() == 0) {
+                    cmd_emitter_.erase(mesh.get());
+                }
             } else {
-                opaque_groups_[id].removeGroup(comp, mat.first);
+                opaque_groups_[id].removeGroup(comp, group_name);
+                if (opaque_groups_[id].getInstance(mesh.get()).size() == 0) {
+                    cmd_emitter_.erase(mesh.get());
+                }
             }
+            demoteRenderCommandEmitter(comp, mesh.get(), group_name);
         }
     }
 
     std::unordered_map<render::MaterialId, MaterialRenderGroup> &opaqueGroups() { return opaque_groups_; }
     std::unordered_map<render::MaterialId, MaterialRenderGroup> &transparentGroups() { return transparent_groups_; }
 
+    RenderCommandEmitter &getEmitter(const geometry::SurfaceMesh *mesh, const std::string &group_name);
+
 private:
+    void promoteRenderCommandEmitter(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic,
+                                     const std::string &group_name);
+    void demoteRenderCommandEmitter(Primitive3f *comp, const geometry::SurfaceMesh *mesh,
+                                    const std::string &group_name);
+
     std::unordered_map<render::MaterialId, MaterialRenderGroup> opaque_groups_;
     std::unordered_map<render::MaterialId, MaterialRenderGroup> transparent_groups_;
+    std::unordered_map<const geometry::SurfaceMesh *, std::unordered_map<std::string, RenderCommandEmitter>>
+        cmd_emitter_;
 };
 
 } // namespace render
