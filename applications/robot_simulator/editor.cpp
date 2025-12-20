@@ -12,6 +12,7 @@
 #include "geometry/surface_mesh/cylinder_mesh.h"
 #include "geometry/surface_mesh/plane_mesh.h"
 #include "geometry/surface_mesh/sphere_mesh.h"
+#include "geometry/surface_mesh/torus_mesh.h"
 #include "imgui.h"
 #include "logger/logger.h"
 #include "physics_engine/particle.h"
@@ -20,7 +21,9 @@
 #include "quadruped/little_dog.h"
 #include "render/pass/bloom.h"
 #include "render/pass/bound_renderer.h"
+#include "render/pass/coord_shading.h"
 #include "render/pass/deferred_shading.h"
+#include "render/pass/outline_pass.h"
 #include "render/pass/ssao.h"
 #include "robotics/robot.h"
 #include "robotics/urdf_loader.h"
@@ -86,6 +89,9 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
     shading_pass = scene->buildRenderPass<render::ForwardPass>(
         scene->renderContext(), scene->getMeshPass(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
     // auto *bvh_pass = scene->buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
+    // auto *coord_pass =
+    //     scene->buildRenderPass<render::CoordinatorRenderPass>(scene->renderContext(), scene->getCoordinator());
+    auto *outline_pass = scene->buildRenderPass<render::OutlinePass>(scene->renderContext(), scene->getMeshPass());
     //  shading_pass = scene->buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
     //  std::shared_ptr<render::GeometryPass> gbuffer_pass =
     //      render_graph.buildPass<render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
@@ -103,8 +109,8 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
     scene->addDependency(shadow_pass, cubemap_pass);
     // scene->addDependency(cubemap_pass, shading_pass);
     scene->addDependency(cubemap_pass, shading_pass);
-
     // scene->addDependency(shading_pass, bvh_pass);
+    scene->addDependency(shading_pass, outline_pass);
 }
 
 void SceneSystem::fixedUpdate() {}
@@ -295,6 +301,72 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm_(BaseState) {
 
     help_menu->addChild(gui.buildElement<MenuItem>("Version"));
 
+    auto *box_btn = gui.buildElement<Button>("Cube");
+    box_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+        if (event.buttons == LeftButton) {
+            createBasicGeometry(BasicObjectType::MeshCube);
+        }
+    });
+    auto *sphere_btn = gui.buildElement<Button>("Sphere");
+    sphere_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+        if (event.buttons == LeftButton) {
+            createBasicGeometry(BasicObjectType::MeshSphere);
+        }
+    });
+    auto *plane_btn = gui.buildElement<Button>("Plane");
+    plane_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+        if (event.buttons == LeftButton) {
+            createBasicGeometry(BasicObjectType::MeshPlane);
+        }
+    });
+    auto *cylinder_btn = gui.buildElement<Button>("Cylinder");
+    cylinder_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+        if (event.buttons == LeftButton) {
+            createBasicGeometry(BasicObjectType::MeshCylinder);
+        }
+    });
+
+    auto *capsule_btn = gui.buildElement<Button>("Capsule");
+    capsule_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+        if (event.buttons == LeftButton) {
+            createBasicGeometry(BasicObjectType::MeshCapsule);
+        }
+    });
+
+    auto *cone_btn = gui.buildElement<Button>("Cone");
+    cone_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+        if (event.buttons == LeftButton) {
+            createBasicGeometry(BasicObjectType::MeshCone);
+        }
+    });
+    auto *arrow_btn = gui.buildElement<Button>("Arrow");
+    arrow_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+        if (event.buttons == LeftButton) {
+            createBasicGeometry(BasicObjectType::MeshArrow);
+        }
+    });
+    auto *double_arrow_btn = gui.buildElement<Button>("DoubleArrow");
+    double_arrow_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+        if (event.buttons == LeftButton) {
+            createBasicGeometry(BasicObjectType::MeshDoubleArrow);
+        }
+    });
+    auto *torus_btn = gui.buildElement<Button>("Torus");
+    torus_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+        if (event.buttons == LeftButton) {
+            createBasicGeometry(BasicObjectType::MeshTorus);
+        }
+    });
+    toolbar_window->addChild(box_btn);
+    toolbar_window->addChild(sphere_btn);
+    toolbar_window->addChild(plane_btn);
+    toolbar_window->addChild(cylinder_btn);
+    toolbar_window->addChild(capsule_btn);
+    toolbar_window->addChild(cone_btn);
+    toolbar_window->addChild(arrow_btn);
+    toolbar_window->addChild(double_arrow_btn);
+    toolbar_window->addChild(torus_btn);
+
     toolbar_window->addChild(menu_bar);
 
     toolbar_window->flags() = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar;
@@ -380,6 +452,7 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     // simulation_system->loadRobotDescriptionFile(path);
     // updateHierarchy();
     loadProject();
+    // createBasicGeometry(BasicObjectType::MeshTorus);
 }
 
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {
@@ -513,6 +586,16 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         auto double_arrow = std::make_shared<DeformableMesh>();
         creator.build(double_arrow.get());
         comp->setMesh(double_arrow);
+        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+        comp->setMaterial(basic);
+        break;
+    }
+    case BasicObjectType::MeshTorus: {
+        TorusMeshCreator creator;
+        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
+        auto torus = std::make_shared<DeformableMesh>();
+        creator.build(torus.get());
+        comp->setMesh(torus);
         auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
         comp->setMaterial(basic);
         break;

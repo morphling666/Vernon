@@ -8,7 +8,7 @@
 #include "render/light/light.h"
 #include "render/pass/render_group.h"
 #include "render/render_graph.h"
-#include "scene/object.h"
+#include "scene/coordinator.h"
 #include "utils/container.h"
 
 #include "reflection/serialization.h"
@@ -18,7 +18,6 @@ namespace vernon {
 enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
 
 using ObjectId = size_t;
-using ObjectGroupId = size_t;
 using LightId = size_t;
 using CameraId = size_t;
 
@@ -152,6 +151,8 @@ public:
         render_graph_.addDependency(depender, dependee);
     }
     render::SurfaceMeshPass *getMeshPass() { return mesh_pass_.get(); }
+
+    Coordinator *getCoordinator() { return &coordinator_; }
     ~Scene();
     // std::unique_ptr<SkinAnimation> animation;
 
@@ -172,6 +173,7 @@ private:
     render::RenderGraph render_graph_;
     render::RenderContext render_context_;
     std::shared_ptr<render::SurfaceMeshPass> mesh_pass_;
+    Coordinator coordinator_;
     // objects
     std::vector<std::shared_ptr<Object>> objects_;
     std::unordered_map<const Object *, Index> object_to_index_;

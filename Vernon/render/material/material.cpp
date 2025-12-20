@@ -126,14 +126,11 @@ void Material::loadUniformData() {
 
 Material::~Material() {}
 
-ColorMaterial::ColorMaterial() {
-    shader.shaderInit(vernon_base_dir + "shaders/customed_material.vert",
-                      vernon_base_dir + "shaders/customed_material.frag");
-}
+ColorMaterial::ColorMaterial() { shader = assets_manager.getShaderByName("DefaultEdge"); }
 
 void ColorMaterial::setColor(const Eigen::Vector4f &rgba) { _color = rgba; }
 
-void ColorMaterial::loadUniformData() { shader.SetUniformLocation(_color.data(), VECTOR4, 1, "color"); }
+void ColorMaterial::loadUniformData() { shader.SetUniformLocation(_color.data(), VECTOR3, 1, "color"); }
 
 BlinnPhongMaterial::BlinnPhongMaterial() {
     type = BLINPHONG_MATERIAL;
