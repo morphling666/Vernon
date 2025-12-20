@@ -19,7 +19,7 @@ bool FileDialog::begin() {
         if (parent_path_.count(current_dir_)) {
             current_dir_ = parent_path_[current_dir_];
         } else {
-            current_dir_ = std::filesystem::path(current_dir_).parent_path();
+            current_dir_ = std::filesystem::path(current_dir_).parent_path().filename().string();
         }
     }
 
@@ -99,7 +99,7 @@ void FileDialogEx::createFileNodes(UIElement *dialog) {
                             // matched file
                             selected_path_ = path;
                             if (select_file_handler) {
-                                select_file_handler(selected_path_);
+                                select_file_handler(selected_path_.filename().string());
                             }
                         }
                     });
