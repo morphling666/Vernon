@@ -63,17 +63,19 @@ void BVHRenderPass::updateBVH() {
 void BVHRenderPass::render() {
     updateBVH();
     std::shared_ptr<Camera> camera = ctx_->scene->getActiveCamera();
-    Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
+
     Eigen::Vector3f color(0.0f, 0.8f, 1.0f);
     // draw
     shader_.shaderBind();
     std::unordered_map<VertexAttrTag, int> locations;
     shader_.SetUniformLocation(camera->view().data(), UniformType::MATRIX4x4, 1, "view");
     shader_.SetUniformLocation(camera->projection().data(), UniformType::MATRIX4x4, 1, "projection");
-    shader_.SetUniformLocation(model.data(), UniformType::MATRIX4x4, 1, "model");
+
     shader_.SetUniformLocation(color.data(), UniformType::VECTOR3, 1, "color");
 
     locations[VertexAttrTag{VertexAttrTag::Position}] = 0;
+    std::vector<Eigen::Matrix4f> transform{Eigen::Matrix4f::Identity()};
+    emitter_.updateInstanceData(shader_.getProgramID(), transform);
     emitter_.bindVertexAttrs(shader_.getProgramID(), locations);
     emitter_.drawCall(DrawMode::Lines);
     shader_.shaderRelease();

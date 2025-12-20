@@ -20,17 +20,18 @@ void ForwardPass::render() {
         // std::cout << "material:"<<group.second.material->name()<<std::endl;
         renderFace(group.second);
     }
-    // render transparent object from back to front
+    // render transparent object from back to front, use instance=1 when rendering transparent objects
     for (auto &sorted : sorted_transparent_groups) {
         renderFace(mesh_manager->transparentGroups().at(sorted.second));
     }
 }
 
+/// TODO: fix sort logic
 void ForwardPass::sortTransparent() {
     auto &camera = context->scene->getActiveCamera();
     for (auto &group : mesh_manager->transparentGroups()) {
-        for (const auto &comp : group.second.components) {
-            Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(comp->center());
+        for (const auto &comp : group.second.instance_map) {
+            Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(comp.first->center());
             sorted_transparent_groups.insert({1.0 - ndc_pos.z(), group.first});
         }
     }
@@ -42,7 +43,8 @@ void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitt
         return;
     }
     /// TODO: use instance if transform num > 1
-    shader.SetUniformLocation(transforms[0].data(), MATRIX4x4, 1, "model");
+    // shader.SetUniformLocation(transforms[0].data(), MATRIX4x4, 1, "model");
+    emitter.updateInstanceData(shader.getProgramID(), transforms);
 
     std::unordered_map<VertexAttrTag, int> locations;
     locations[VertexAttrTag{VertexAttrTag::Position}] = 0;
@@ -50,7 +52,7 @@ void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitt
     locations[VertexAttrTag{VertexAttrTag::UV2}] = 2;
 
     emitter.bindVertexAttrs(shader.getProgramID(), locations);
-    emitter.drawCall(DrawMode::Triangles);
+    emitter.drawCall(DrawMode::Triangles, transforms.size());
 }
 
 void ForwardPass::renderFace(MaterialRenderGroup &group) {
@@ -126,14 +128,14 @@ void ForwardPass::renderFace(MaterialRenderGroup &group) {
 
     material->loadUniformData();
     // render static group
-    for (auto &instance : group.cmd_emitter) {
-        /// TODO: get transform from surface mesh component
+    for (auto &instance : group.instance_map) {
+        /// TODO: handle transparent group, only use instance=1
         std::vector<Eigen::Matrix4f> transforms;
         for (const auto &comp : group.instance_map[instance.first]) {
             transforms.emplace_back(comp->model());
         }
-        for (auto &emitter : instance.second) {
-            renderMaterialFace(shader, emitter.second, transforms);
+        for (const auto &group_name : group.mesh_groups[instance.first]) {
+            renderMaterialFace(shader, mesh_manager->getEmitter(instance.first, group_name), transforms);
         }
     }
 
