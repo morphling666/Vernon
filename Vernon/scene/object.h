@@ -16,12 +16,9 @@ enum class BasicObjectType {
     MeshCapsule,
     MeshCone,
     MeshArrow,
-    MeshDoubleArrow
+    MeshDoubleArrow,
+    MeshTorus
 };
-
-class Coordinator;
-class Cube;
-class Rotator;
 
 class Object : public Primitive3f {
 public:
