@@ -1,18 +1,32 @@
 #ifndef VERNON_TYPES_H
 #define VERNON_TYPES_H
 
+#include <cstddef>
 #include <cstdint>
 
 namespace vernon {
 
-#define TO_STRING(name) #name
+using u8 = uint8_t;
+using u16 = uint16_t;
+using u32 = uint32_t;
+using u64 = uint64_t;
+using usize = size_t;
+
+using i8 = int8_t;
+using i16 = int16_t;
+using i32 = int32_t;
+using i64 = int64_t;
+using isize = std::ptrdiff_t;
+
+using f32 = float;
+using f64 = double;
 
 /// \brief align rust-type
 /// +----+------+------+
 /// |1bit| 4bit | 3bit |
 /// +----+------+------+
 /// sign  bytes   type
-enum class DataType : uint8_t {
+enum class DataType : u8 {
     // unsign type
     U8 = 1 << 3 | 0,
     U16 = 2 << 3 | 1,
@@ -32,13 +46,13 @@ enum class DataType : uint8_t {
     F64 = 1 << 7 | 8 << 3 | 6,
 };
 
-inline DataType getDataType(bool sign, int bytes, int ty) {
-    return static_cast<DataType>(static_cast<int>(sign) << 7 | bytes << 3 | ty);
+inline DataType getDataType(bool sign, i32 bytes, i32 ty) {
+    return static_cast<DataType>(static_cast<i32>(sign) << 7 | bytes << 3 | ty);
 }
 
-inline bool getSign(DataType dtype) { return (static_cast<uint8_t>(dtype) >> 7); }
+inline bool getSign(DataType dtype) { return (static_cast<u8>(dtype) >> 7); }
 
-inline int getBytes(DataType dtype) { return (static_cast<uint8_t>(dtype) >> 3) & static_cast<uint8_t>(0x0f); }
+inline i32 getBytes(DataType dtype) { return (static_cast<u8>(dtype) >> 3) & static_cast<u8>(0x0f); }
 
 } // namespace vernon
 
