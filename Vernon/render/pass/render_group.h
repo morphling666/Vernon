@@ -1,6 +1,7 @@
 #ifndef VERNON_MESH_RENDERER_H
 #define VERNON_MESH_RENDERER_H
 
+#include "geometry/surface_mesh/mesh_manager.h"
 #include "scene/component/mesh_component.h"
 #include <type_traits>
 
@@ -36,6 +37,30 @@ struct BufferObjectItem {
     size_t size_bytes{0}; // capacity in bytes
 };
 
+struct VertexAttribute {
+    size_t offset{0};
+    VertexAttrTag tag;
+};
+
+struct AttributeLayout {
+    size_t attributeBytes() const { return stride * size; }
+
+    size_t stride;
+    // can get elem num/data type
+    DataType dtype;
+    size_t size;
+    std::vector<VertexAttribute> vertex_attrs;
+};
+
+struct AttributeStream {
+
+    AttributeLayout layout;
+    // data base ptr
+    void *base_ptr{nullptr};
+    // 0 is vertex, 1 is instance
+    int divisor{0};
+};
+
 struct RenderCommandEmitter {
     /// \brief bind attrs slots to locations, {tag, location}
     void bindVertexAttrs(GLuint prog_id, const std::unordered_map<VertexAttrTag, int> &locations);
@@ -44,6 +69,17 @@ struct RenderCommandEmitter {
 
     void setAttrBuffer(const geometry::PrimitiveAttrBuffer *attrs, bool dynamic = false);
     void updateAttrData(const std::unordered_set<VertexAttrTag> &tags);
+
+    /// \brief add stream
+    void addSharedAttrStream(const AttributeStream &stream, bool dynamic = false);
+
+    /// \brief add stream
+    void addAttrStream(const AttributeStream &stream, GLuint prog_id, bool dynamic = false);
+
+    /// \brief create and bind VAO on stream, auto calc localtion in sequence
+    void bindSharedVertexAttr(const std::vector<VertexAttrTag> &attr_tags);
+
+    void bindVertexAttr(const std::vector<VertexAttrTag> &attr_tags, GLuint prog_id);
 
     void drawCall(DrawMode mode, int instance_count = 1);
 

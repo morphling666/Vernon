@@ -3,32 +3,72 @@
 
 #include "geometry/common.h"
 #include "utils/common.hpp"
+#include "utils/option.hpp"
+#include "utils/types.h"
 #include <Eigen/Eigen>
 #include <unordered_map>
 #include <vector>
 
 namespace vernon::geometry {
-struct VertexAttrTag {
-    /// \brief attr lower 16 bit is attribute id, upper 16 bit is element num, for example, position/normal has 3
-    /// element(3d vector)
-    enum Kind : uint32_t {
-        Position = 3 << 16 | 0,
-        Normal = 3 << 16 | 1,
-        Tangent = 3 << 16 | 2,
-        BiTangent = 3 << 16 | 3,
-        Color = 4 << 16 | 4,
-        /*1d uv*/ UV1 = 1 << 16 | 5,
-        /*2d uv*/ UV2 = 2 << 16 | 6,
-        /*3d uv*/ UV3 = 3 << 16 | 7,
-        Curvate = 1 << 16 | 8
-    };
-    bool operator==(const VertexAttrTag &tag) const { return (kind == tag.kind) && (slot_id == tag.slot_id); }
-    int elemNum() const { return kind >> 16; }
-    int attrId() const { return kind & 0x0000ffff; }
 
-    Kind kind{Position};
+struct VertexAttrTag {
+    /// \brief attr encoding
+    /// +--------+--------+--------+--------+
+    /// |  8bit  |  8bit  |  8bit  |  8bit  |
+    /// +--------+--------+--------+--------+
+    ///  shape0    shape1   dtype   tagtype
+    enum Kind : uint32_t {
+        // 3x1 float
+        Position = 3 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 0,
+        // 3x1 float
+        Normal = 3 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 1,
+        // 3x1 float
+        Tangent = 3 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 2,
+        // 3x1 float
+        BiTangent = 3 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 3,
+        // 4x1 float
+        Color = 4 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 4,
+        // 1x1 float
+        /*1d uv*/ UV1 = 1 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 5,
+        // 2x1 float
+        /*2d uv*/ UV2 = 2 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 6,
+        // 3x1 float
+        /*3d uv*/ UV3 = 3 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 7,
+        // 1x1 float
+        Curvate = 1 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 8,
+        // 4x4 float
+        Transform = 4 << 24 | 4 << 16 | static_cast<int>(DataType::F32) << 8 | 9,
+        // customzed type use tagtype=10
+    };
+    VertexAttrTag() = default;
+    VertexAttrTag(Kind kind, int slot_id = 0);
+    VertexAttrTag(std::string attr_key, DataType dtype, uint8_t shape0, uint8_t shape1 = 1, int slot_id = 0);
+
+    bool operator==(const VertexAttrTag &tag) const;
+
+    DataType getDataType() const;
+
+    int elemNum() const;
+
+    std::pair<int, int> getShape() const;
+
+    uint32_t kind() const;
+
+    int slotId() const;
+
+    const Option<std::string> &attrKey() const;
+
+private:
+    int getShape0() const;
+    int getShape1() const;
+
+    uint32_t getCustomzedKind(DataType dtype, uint8_t shape0, uint8_t shape1) const;
+
+    uint32_t kind_{Position};
     // allow one kind attr have multiple slots, uvs may need
-    int slot_id{0};
+    int slot_id_{0};
+    // when user need customed Attr, set and attr key as identidier
+    Option<std::string> attr_key_;
 };
 
 } // namespace vernon::geometry
@@ -37,15 +77,17 @@ namespace std {
 template <> struct hash<vernon::geometry::VertexAttrTag> {
     std::size_t operator()(const vernon::geometry::VertexAttrTag &tag) const noexcept {
         size_t seed = 0;
-        vernon::hashCombine(seed, std::hash<int>()(tag.kind));
-        vernon::hashCombine(seed, std::hash<int>()(tag.slot_id));
+        vernon::hashCombine(seed, std::hash<uint32_t>()(tag.kind()));
+        vernon::hashCombine(seed, std::hash<int>()(tag.slotId()));
+        if (tag.attrKey().has_value()) {
+            vernon::hashCombine(seed, std::hash<std::string>()(tag.attrKey().value()));
+        }
         return seed;
     }
 };
 } // namespace std
 
-namespace vernon {
-namespace geometry {
+namespace vernon::geometry {
 
 using MeshId = int;
 
@@ -313,7 +355,6 @@ private:
     SurfaceMesh *mesh_{nullptr};
 };
 
-} // namespace geometry
-} // namespace vernon
+} // namespace vernon::geometry
 
 #endif

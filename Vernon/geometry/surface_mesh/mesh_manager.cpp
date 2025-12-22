@@ -1,8 +1,43 @@
 #include "mesh_manager.h"
 #include "surface_mesh.h"
 
-namespace vernon {
-namespace geometry {
+namespace vernon::geometry {
+
+VertexAttrTag::VertexAttrTag(Kind kind, int slot_id) : kind_(kind), slot_id_(slot_id) {}
+
+VertexAttrTag::VertexAttrTag(std::string attr_key, DataType dtype, uint8_t shape0, uint8_t shape1, int slot_id)
+    : kind_(getCustomzedKind(dtype, shape0, shape1)), slot_id_(slot_id), attr_key_(std::move(attr_key)) {}
+
+bool VertexAttrTag::operator==(const VertexAttrTag &tag) const {
+    bool cond = (kind_ == tag.kind_) && (slot_id_ == tag.slot_id_);
+    if (cond) {
+        // customzed type
+        if (attr_key_.has_value()) {
+            return attr_key_.value() == tag.attr_key_.value();
+        }
+    }
+    return false;
+}
+
+DataType VertexAttrTag::getDataType() const { return static_cast<DataType>((kind_ >> 8) & 0x000000ff); }
+
+int VertexAttrTag::elemNum() const { return getShape0() * getShape1(); }
+
+std::pair<int, int> VertexAttrTag::getShape() const { return {getShape0(), getShape1()}; }
+
+uint32_t VertexAttrTag::kind() const { return kind_; }
+
+int VertexAttrTag::slotId() const { return slot_id_; }
+
+const Option<std::string> &VertexAttrTag::attrKey() const { return attr_key_; }
+
+int VertexAttrTag::getShape0() const { return kind_ >> 24; }
+
+int VertexAttrTag::getShape1() const { return (kind_ >> 16) & 0x000000ff; }
+
+uint32_t VertexAttrTag::getCustomzedKind(DataType dtype, uint8_t shape0, uint8_t shape1) const {
+    return static_cast<int>(shape0) << 24 | static_cast<int>(shape1) << 16 | static_cast<int>(dtype) << 8 | 10;
+}
 
 std::string IndexTriangle::triangleKey() const {
     std::string key;
@@ -560,5 +595,4 @@ void SurfaceMeshProxy::clear() {
     mesh_groups_.clear();
 }
 
-} // namespace geometry
-} // namespace vernon
+} // namespace vernon::geometry
