@@ -3,6 +3,7 @@
 
 #include "geometry/surface_mesh/mesh_manager.h"
 #include "scene/component/mesh_component.h"
+#include "utils/types.h"
 #include <type_traits>
 
 using vernon::geometry::VertexAttrTag;
@@ -37,28 +38,45 @@ struct BufferObjectItem {
     size_t size_bytes{0}; // capacity in bytes
 };
 
+struct ShaderInput {
+    VertexAttrTag key;
+    i32 location{0};
+    i32 count{1};
+};
 struct VertexAttribute {
-    size_t offset{0};
     VertexAttrTag tag;
+    i32 offset{0};
+    i32 elem_num{0};
+    DataType dtype{DataType::F32};
 };
 
 struct AttributeLayout {
-    size_t attributeBytes() const { return stride * size; }
-
-    size_t stride;
-    // can get elem num/data type
-    DataType dtype;
-    size_t size;
-    std::vector<VertexAttribute> vertex_attrs;
+    usize attributeBytes() const { return stride * count; }
+    u32 stride{0};
+    u32 count{0};
+    std::unordered_map<VertexAttrTag, VertexAttribute> vertex_attrs;
 };
 
 struct AttributeStream {
 
     AttributeLayout layout;
     // data base ptr
-    void *base_ptr{nullptr};
+    const void *base_ptr{nullptr};
     // 0 is vertex, 1 is instance
     int divisor{0};
+    // buffer will be runtime updated
+    bool dynamic{false};
+};
+
+struct IndexBuffer {
+    void *base_ptr{nullptr};
+    u32 index_count{0};
+    bool dynamic{false};
+};
+
+struct AttrStreamHandle {
+    u32 index{0};
+    u32 version{0};
 };
 
 struct RenderCommandEmitter {
@@ -70,16 +88,18 @@ struct RenderCommandEmitter {
     void setAttrBuffer(const geometry::PrimitiveAttrBuffer *attrs, bool dynamic = false);
     void updateAttrData(const std::unordered_set<VertexAttrTag> &tags);
 
+    bool valid(const AttrStreamHandle &h) const {
+        return h.index < streams_.size() && streams_[h.index].alive && streams_[h.index].version == h.version;
+    }
     /// \brief add stream
-    void addSharedAttrStream(const AttributeStream &stream, bool dynamic = false);
+    AttrStreamHandle registerAttrStream(const AttributeStream &stream);
 
-    /// \brief add stream
-    void addAttrStream(const AttributeStream &stream, GLuint prog_id, bool dynamic = false);
+    void releaseAttrStream(const AttrStreamHandle &h);
+
+    void setIndexBuffer(const IndexBuffer &index_buffer);
 
     /// \brief create and bind VAO on stream, auto calc localtion in sequence
-    void bindSharedVertexAttr(const std::vector<VertexAttrTag> &attr_tags);
-
-    void bindVertexAttr(const std::vector<VertexAttrTag> &attr_tags, GLuint prog_id);
+    void bindVertexAttr(GLuint prog_id, const std::vector<ShaderInput> &inputs);
 
     void drawCall(DrawMode mode, int instance_count = 1);
 
@@ -87,18 +107,31 @@ struct RenderCommandEmitter {
     void clear();
 
     ~RenderCommandEmitter();
-
     const geometry::PrimitiveAttrBuffer *attr_buffer{nullptr};
     // shader_id, offset
     std::unordered_map<GLuint, size_t> vao_map;
-    // index buffer
-    BufferObjectItem ebo;
     // attribute buffer
     std::unordered_map<VertexAttrTag, BufferObjectItem> vbos;
     // instance buffer per shader
     std::unordered_map<GLuint, BufferObjectItem> instance_vbo;
 
     bool is_dynamic{false};
+
+private:
+    struct StreamRecord {
+        AttributeStream stream;
+        BufferObjectItem bo;
+        u32 version{0};
+        bool alive{false};
+    };
+    // vbos
+    std::vector<StreamRecord> streams_;
+    // index buffer
+    BufferObjectItem ebo;
+    std::unordered_map<VertexAttrTag, AttrStreamHandle> attr_to_stream_;
+    std::unordered_map<GLuint, GLuint> vaos_;
+    std::vector<u32> free_list_;
+    std::vector<u32> alive_list_;
 };
 
 /// \brief static group's have the same transform, dynamic group can have different transform
@@ -117,7 +150,7 @@ public:
         removeGroup(comp, mesh.get(), group_name);
     }
 
-    const std::unordered_set<const Primitive3f *> &getInstance(const geometry::SurfaceMesh *mesh) const;
+    usize getInstanceNum(const geometry::SurfaceMesh *mesh) const;
 
     const std::unordered_set<std::string> &getMeshGroups(const geometry::SurfaceMesh *mesh) const;
 
@@ -125,7 +158,11 @@ public:
 
     float transparency{0};
     Material *material{nullptr};
-    std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<const Primitive3f *>> instance_map;
+    // {mesh, [transform data]}
+    std::unordered_map<const geometry::SurfaceMesh *, std::vector<Eigen::Matrix4f>> instance_transform;
+    // {mesh, {comp, transform offset}}
+    std::unordered_map<const geometry::SurfaceMesh *, std::unordered_map<const Primitive3f *, usize>> instance_map;
+    // {mesh, {group_names}}
     std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<std::string>> mesh_groups;
 
 private:
@@ -172,7 +209,7 @@ public:
                 }
             } else {
                 opaque_groups_[id].removeGroup(comp, group_name);
-                if (opaque_groups_[id].getInstance(mesh.get()).size() == 0) {
+                if (opaque_groups_[id].getInstanceNum(mesh.get()) == 0) {
                     cmd_emitter_.erase(mesh.get());
                 }
             }

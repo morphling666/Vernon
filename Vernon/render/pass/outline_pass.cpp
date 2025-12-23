@@ -80,9 +80,6 @@ void OutlinePass::renderFace(MaterialRenderGroup &group) {
     for (auto &instance : group.instance_map) {
         /// TODO: get transform from surface mesh component
         std::vector<Eigen::Matrix4f> transforms;
-        for (const auto &comp : group.instance_map[instance.first]) {
-            transforms.emplace_back(comp->model());
-        }
         for (const auto &group_name : group.mesh_groups[instance.first]) {
             renderMaterialFace(shader_, mesh_pass_->getEmitter(instance.first, group_name), transforms);
         }
