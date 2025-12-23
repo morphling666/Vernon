@@ -76,8 +76,8 @@ void ColliderRenderPass::renderEdge(MaterialRenderGroup &group) {
     Scene *scene = context->scene;
     auto &camera = scene->getActiveCamera();
 
-    Material *material = group.material;
-    Shader &shader = group.material->shader;
+    Material *material = group.getMateral();
+    Shader &shader = material->shader;
     shader.shaderBind();
     material->loadUniformData();
     /// TODO: add render edge code

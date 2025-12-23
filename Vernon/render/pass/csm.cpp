@@ -158,18 +158,11 @@ void ShadowMapPass::renderShadowMap(MaterialRenderGroup &group) {
     tag_to_loc[VertexAttrTag{VertexAttrTag::Position}] = 0;
 
     // dynamic group need different model matrix which have multiple draw calls
-    for (auto &instance : group.instance_map) {
-        std::vector<Eigen::Matrix4f> transforms;
-        for (const auto &comp : group.instance_map[instance.first]) {
-            transforms.emplace_back(comp->model());
-        }
-        /// TODO: support instance rendering
-        // shader.SetUniformLocation(transforms[0].data(), MATRIX4x4, 1, "model");
-        for (const auto &group_name : group.mesh_groups[instance.first]) {
-            auto &emitter = mesh_manager->getEmitter(instance.first, group_name);
-            emitter.updateInstanceData(shader.getProgramID(), transforms);
+    for (const auto &[mesh, gnames] : group.getInstanceMap()) {
+        for (const auto &gname : gnames) {
+            auto &emitter = mesh_manager->getEmitter(mesh, gname);
             emitter.bindVertexAttrs(shader.getProgramID(), tag_to_loc);
-            emitter.drawCall(DrawMode::Triangles, transforms.size());
+            emitter.drawCall(DrawMode::Triangles);
         }
     }
 }

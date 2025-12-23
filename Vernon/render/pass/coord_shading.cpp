@@ -28,7 +28,7 @@ void CoordinatorRenderPass::renderFace(MaterialRenderGroup &group) {
     new_frame.localScale() = Eigen::Vector3f::Constant(factor);
     coord_->alignFrame(new_frame);
 
-    Material *material = group.material;
+    Material *material = group.getMateral();
 
     Shader &shader = material->shader;
     shader.shaderBind();
@@ -40,21 +40,21 @@ void CoordinatorRenderPass::renderFace(MaterialRenderGroup &group) {
 
     const auto &visible_comps = coord_->visibleComponents();
     // render static group
-    for (auto &instance : group.instance_map) {
-        /// TODO: get transform from surface mesh component
-        std::vector<Eigen::Matrix4f> transforms;
-        for (const auto &comp : group.instance_map[instance.first]) {
-            const auto *mesh = static_cast<const NonDeformableMeshComponent *>(comp);
-            if (visible_comps.count(mesh)) {
-                transforms.emplace_back(comp->model());
-            }
-        }
-        if (transforms.size()) {
-            for (const auto &group_name : group.mesh_groups[instance.first]) {
-                renderMaterialFace(shader, mesh_pass_.getEmitter(instance.first, group_name), transforms);
-            }
-        }
-    }
+    // for (auto &instance : group.instance_map) {
+    //     /// TODO: get transform from surface mesh component
+    //     std::vector<Eigen::Matrix4f> transforms;
+    //     for (const auto &comp : group.instance_map[instance.first]) {
+    //         const auto *mesh = static_cast<const NonDeformableMeshComponent *>(comp);
+    //         if (visible_comps.count(mesh)) {
+    //             transforms.emplace_back(comp->model());
+    //         }
+    //     }
+    //     if (transforms.size()) {
+    //         for (const auto &group_name : group.mesh_groups[instance.first]) {
+    //             renderMaterialFace(shader, mesh_pass_.getEmitter(instance.first, group_name), transforms);
+    //         }
+    //     }
+    // }
 
     shader.shaderRelease();
 }

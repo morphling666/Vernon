@@ -78,7 +78,7 @@ void GeometryPass::render() {
     shader.SetUniformLocation(&normal_sampler, SAMPLER2D, 1, "Nt");
     for (auto &group : mesh_pass->opaqueGroups()) {
         // setup material related texture
-        auto material = group.second.material;
+        auto *material = group.second.getMateral();
         material->diffuseTexture.bindTexture(GL_TEXTURE0 + albedo_sampler);
 
         material->normalTexture.bindTexture(GL_TEXTURE0 + normal_sampler);
