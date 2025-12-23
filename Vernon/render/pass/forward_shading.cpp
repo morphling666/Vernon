@@ -29,12 +29,12 @@ void ForwardPass::render() {
 /// TODO: fix sort logic
 void ForwardPass::sortTransparent() {
     auto &camera = context->scene->getActiveCamera();
-    for (auto &group : mesh_manager->transparentGroups()) {
-        for (const auto &comp : group.second.instance_map) {
-            Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(comp.first->center());
-            sorted_transparent_groups.insert({1.0 - ndc_pos.z(), group.first});
-        }
-    }
+    // for (auto &group : mesh_manager->transparentGroups()) {
+    //     for (const auto &comp : group.second.instance_map) {
+    //         Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(comp.first->center());
+    //         sorted_transparent_groups.insert({1.0 - ndc_pos.z(), group.first});
+    //     }
+    // }
 }
 
 void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter,
@@ -59,13 +59,13 @@ void ForwardPass::renderFace(MaterialRenderGroup &group) {
     Scene *scene = context->scene;
     auto &camera = scene->getActiveCamera();
 
-    Material *material = group.material;
+    Material *material = group.getMateral();
 
     Shader &shader = material->shader;
     shader.shaderBind();
     // setup light camera
 
-    shader.SetUniformLocation(&group.transparency, SCALAR_FLOAT, 1, "transparency");
+    shader.SetUniformLocation(&group.getTransparent(), SCALAR_FLOAT, 1, "transparency");
 
     if (lightMVP) {
         shader.SetUniformLocation(lightMVP->at(0).data(), MATRIX4x4, 1, "lightMVP");
@@ -128,14 +128,20 @@ void ForwardPass::renderFace(MaterialRenderGroup &group) {
 
     material->loadUniformData();
     // render static group
-    for (auto &instance : group.instance_map) {
-        /// TODO: handle transparent group, only use instance=1
-        std::vector<Eigen::Matrix4f> transforms;
-        for (const auto &comp : group.instance_map[instance.first]) {
-            transforms.emplace_back(comp->model());
-        }
-        for (const auto &group_name : group.mesh_groups[instance.first]) {
-            renderMaterialFace(shader, mesh_manager->getEmitter(instance.first, group_name), transforms);
+    // for (auto &instance : group.instance_map) {
+    //     /// TODO: handle transparent group, only use instance=1
+    //     std::vector<Eigen::Matrix4f> transforms;
+    //     for (const auto &comp : group.instance_map[instance.first]) {
+    //         transforms.emplace_back(comp->model());
+    //     }
+    //     for (const auto &group_name : group.mesh_groups[instance.first]) {
+    //         renderMaterialFace(shader, mesh_manager->getEmitter(instance.first, group_name), transforms);
+    //     }
+    // }
+    for (const auto &[mesh, gnames] : group.getInstanceMap()) {
+        for (const auto &gname : gnames) {
+            auto &emitter = mesh_manager->getEmitter(mesh, gname);
+            renderMaterialFace(shader, emitter, {});
         }
     }
 

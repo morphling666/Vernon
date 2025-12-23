@@ -77,13 +77,13 @@ void OutlinePass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitt
 }
 
 void OutlinePass::renderFace(MaterialRenderGroup &group) {
-    for (auto &instance : group.instance_map) {
-        /// TODO: get transform from surface mesh component
-        std::vector<Eigen::Matrix4f> transforms;
-        for (const auto &group_name : group.mesh_groups[instance.first]) {
-            renderMaterialFace(shader_, mesh_pass_->getEmitter(instance.first, group_name), transforms);
-        }
-    }
+    // for (auto &instance : group.instance_map) {
+    //     /// TODO: get transform from surface mesh component
+    //     std::vector<Eigen::Matrix4f> transforms;
+    //     for (const auto &group_name : group.mesh_groups[instance.first]) {
+    //         renderMaterialFace(shader_, mesh_pass_->getEmitter(instance.first, group_name), transforms);
+    //     }
+    // }
 }
 
 } // namespace vernon::render

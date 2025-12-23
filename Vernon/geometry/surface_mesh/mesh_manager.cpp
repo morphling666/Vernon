@@ -3,9 +3,9 @@
 
 namespace vernon::geometry {
 
-VertexAttrTag::VertexAttrTag(Kind kind, int slot_id) : kind_(kind), slot_id_(slot_id) {}
+VertexAttrTag::VertexAttrTag(Kind kind, u32 slot_id) : kind_(kind), slot_id_(slot_id) {}
 
-VertexAttrTag::VertexAttrTag(std::string attr_key, DataType dtype, uint8_t shape0, uint8_t shape1, int slot_id)
+VertexAttrTag::VertexAttrTag(std::string attr_key, DataType dtype, u8 shape0, u8 shape1, u32 slot_id)
     : kind_(getCustomzedKind(dtype, shape0, shape1)), slot_id_(slot_id), attr_key_(std::move(attr_key)) {}
 
 bool VertexAttrTag::operator==(const VertexAttrTag &tag) const {
@@ -21,22 +21,22 @@ bool VertexAttrTag::operator==(const VertexAttrTag &tag) const {
 
 DataType VertexAttrTag::getDataType() const { return static_cast<DataType>((kind_ >> 8) & 0x000000ff); }
 
-int VertexAttrTag::elemNum() const { return getShape0() * getShape1(); }
+u32 VertexAttrTag::elemNum() const { return getShape0() * getShape1(); }
 
-std::pair<int, int> VertexAttrTag::getShape() const { return {getShape0(), getShape1()}; }
+std::pair<u32, u32> VertexAttrTag::getShape() const { return {getShape0(), getShape1()}; }
 
-uint32_t VertexAttrTag::kind() const { return kind_; }
+u32 VertexAttrTag::kind() const { return kind_; }
 
-int VertexAttrTag::slotId() const { return slot_id_; }
+u32 VertexAttrTag::slotId() const { return slot_id_; }
 
 const Option<std::string> &VertexAttrTag::attrKey() const { return attr_key_; }
 
-int VertexAttrTag::getShape0() const { return kind_ >> 24; }
+u32 VertexAttrTag::getShape0() const { return kind_ >> 24; }
 
-int VertexAttrTag::getShape1() const { return (kind_ >> 16) & 0x000000ff; }
+u32 VertexAttrTag::getShape1() const { return (kind_ >> 16) & 0x000000ff; }
 
-uint32_t VertexAttrTag::getCustomzedKind(DataType dtype, uint8_t shape0, uint8_t shape1) const {
-    return static_cast<int>(shape0) << 24 | static_cast<int>(shape1) << 16 | static_cast<int>(dtype) << 8 | 10;
+u32 VertexAttrTag::getCustomzedKind(DataType dtype, u8 shape0, u8 shape1) const {
+    return static_cast<u32>(shape0) << 24 | static_cast<u32>(shape1) << 16 | static_cast<u32>(dtype) << 8 | 10;
 }
 
 std::string IndexTriangle::triangleKey() const {
@@ -67,30 +67,31 @@ VertexAttr::ConstIterator VertexAttr::cbegin() const { return attrs_.cbegin(); }
 
 VertexAttr::ConstIterator VertexAttr::cend() const { return attrs_.cend(); }
 
-VertexAttrBuffer::VertexAttrBuffer(int elem_num) : elem_num_(elem_num) {}
+VertexAttrBuffer::VertexAttrBuffer(i32 elem_num) : elem_num_(elem_num) {}
 
 void VertexAttrBuffer::append(const Eigen::VectorXf &data) {
     if (elem_num_ == -1) {
         elem_num_ = data.size();
     }
     VERNON_EXPECT(data.size() == elem_num_, "Attr data size not equal to elem num");
-    for (int i = 0; i < elem_num_; ++i)
+    for (i32 i = 0; i < elem_num_; ++i) {
         attr_.emplace_back(data(i));
+    }
 }
 
-Eigen::Map<Eigen::VectorXf> VertexAttrBuffer::operator[](size_t index) {
+Eigen::Map<Eigen::VectorXf> VertexAttrBuffer::operator[](usize index) {
     return Eigen::Map<Eigen::VectorXf>(attr_.data() + index * elem_num_, elem_num_);
 }
 
-Eigen::Map<const Eigen::VectorXf> VertexAttrBuffer::at(size_t index) const {
+Eigen::Map<const Eigen::VectorXf> VertexAttrBuffer::at(usize index) const {
     return Eigen::Map<const Eigen::VectorXf>(attr_.data() + index * elem_num_, elem_num_);
 }
 
-void VertexAttrBuffer::erase(size_t index) {
+void VertexAttrBuffer::erase(usize index) {
     if (!size())
         return;
     if (index != size() - 1) {
-        size_t last_idx = size() - 1;
+        usize last_idx = size() - 1;
         for (int i = 0; i < elem_num_; ++i) {
             std::swap(attr_[index * elem_num_ + i], attr_[last_idx * elem_num_ + i]);
         }
@@ -98,7 +99,7 @@ void VertexAttrBuffer::erase(size_t index) {
     attr_.resize(attr_.size() - elem_num_);
 }
 
-void VertexAttrBuffer::swap(size_t a, size_t b) {
+void VertexAttrBuffer::swap(usize a, usize b) {
     if (a != b) {
         for (int i = 0; i < elem_num_; ++i) {
             std::swap(attr_[a * elem_num_ + i], attr_[b * elem_num_ + i]);
@@ -106,26 +107,26 @@ void VertexAttrBuffer::swap(size_t a, size_t b) {
     }
 }
 
-void VertexAttrBuffer::pop_back(size_t num) {
+void VertexAttrBuffer::pop_back(usize num) {
     if (num > 0) {
         attr_.resize(attr_.size() - num * elem_num_);
     }
 }
 
-const std::vector<float> &VertexAttrBuffer::attr() const { return attr_; }
+const std::vector<f32> &VertexAttrBuffer::attr() const { return attr_; }
 
-int VertexAttrBuffer::elemNum() const { return elem_num_; }
+i32 VertexAttrBuffer::elemNum() const { return elem_num_; }
 
-size_t VertexAttrBuffer::size() const { return attr_.size() / elem_num_; }
+usize VertexAttrBuffer::size() const { return attr_.size() / elem_num_; }
 
 void VertexAttrBuffer::clear() { attr_.clear(); }
 
 bool PrimitiveAttrBuffer::hasAttr(const VertexAttrTag &tag) const { return attr_buffer_.count(tag); }
 
-size_t PrimitiveAttrBuffer::size() const {
-    size_t buffer_len = 0;
-    int i = 0;
-    for (auto &attr_buffer : attr_buffer_) {
+usize PrimitiveAttrBuffer::size() const {
+    usize buffer_len = 0;
+    i32 i = 0;
+    for (const auto &attr_buffer : attr_buffer_) {
         if (i > 0) {
             VERNON_EXPECT(buffer_len == attr_buffer.second.size(), "Each Attr should have same length");
         }
@@ -141,10 +142,10 @@ void PrimitiveAttrBuffer::clear() {
 }
 
 // SurfaceMeshFaceBuffer implement
-Eigen::Vector3f SurfaceMeshAttrBuffer::vertex(VertexId vid, BufferId bid) const {
-    if (attr_offset_.at(bid).count(vid)) {
+Eigen::Vector3f SurfaceMeshAttrBuffer::vertex(VertexId vid) const {
+    if (attr_offset_.count(vid)) {
         VertexAttrTag tag{VertexAttrTag::Position};
-        for (auto &tri_attr : attr_offset_.at(bid).at(vid)) {
+        for (auto &tri_attr : attr_offset_.at(vid)) {
             for (auto &tri_offset : tri_attr.second) {
                 return attr_buffer_.at(tag).at(tri_offset.second);
             }
@@ -153,10 +154,10 @@ Eigen::Vector3f SurfaceMeshAttrBuffer::vertex(VertexId vid, BufferId bid) const 
     return Eigen::Vector3f::Constant(std::numeric_limits<float>::quiet_NaN());
 }
 
-void SurfaceMeshAttrBuffer::addVertex(VertexId vid, const Eigen::Vector3f &position, BufferId bid) {
-    if (attr_offset_[bid].count(vid)) {
+void SurfaceMeshAttrBuffer::addVertex(VertexId vid, const Eigen::Vector3f &position) {
+    if (attr_offset_.count(vid)) {
         VertexAttrTag tag{VertexAttrTag::Position};
-        for (auto &tri_attr : attr_offset_[bid][vid]) {
+        for (auto &tri_attr : attr_offset_[vid]) {
             for (auto &tri_offset : tri_attr.second) {
                 attr_buffer_[tag][tri_offset.second] = position;
             }
@@ -164,9 +165,9 @@ void SurfaceMeshAttrBuffer::addVertex(VertexId vid, const Eigen::Vector3f &posit
     }
 }
 
-void SurfaceMeshAttrBuffer::removeVertex(VertexId vid, BufferId bid) {
-    if (attr_offset_[bid].count(vid)) {
-        for (auto &tri_attr : attr_offset_[bid][vid]) {
+void SurfaceMeshAttrBuffer::removeVertex(VertexId vid) {
+    if (attr_offset_.count(vid)) {
+        for (auto &tri_attr : attr_offset_[vid]) {
             for (auto &tri_offset : tri_attr.second) {
                 for (auto &attr : attr_buffer_) {
                     attr.second.erase(tri_offset.second);
@@ -176,16 +177,15 @@ void SurfaceMeshAttrBuffer::removeVertex(VertexId vid, BufferId bid) {
     }
 }
 
-void SurfaceMeshAttrBuffer::addFace(const IndexFace &face, const std::unordered_map<VertexId, VertexAttr> &attrs,
-                                    BufferId bid) {
+void SurfaceMeshAttrBuffer::addFace(const IndexFace &face, const std::unordered_map<VertexId, VertexAttr> &attrs) {
     FaceId fid = face.fid;
     for (const auto &tri : face.triangles) {
         bool new_face = true;
         TriangleKey tri_key = tri.triangleKey();
         std::array<VertexId, 3> vids{tri.a, tri.b, tri.c};
         for (auto &vid : vids) {
-            if (attr_offset_[bid][vid][fid].count(tri_key)) {
-                size_t offset = attr_offset_[bid][vid][fid][tri_key];
+            if (attr_offset_[vid][fid].count(tri_key)) {
+                size_t offset = attr_offset_[vid][fid][tri_key];
                 for (auto &attr : attrs.at(vid)) {
                     attr_buffer_[attr.first][offset] = attr.second;
                 }
@@ -195,8 +195,8 @@ void SurfaceMeshAttrBuffer::addFace(const IndexFace &face, const std::unordered_
                 if (attr_buffer_.size()) {
                     offset = attr_buffer_.begin()->second.size();
                 }
-                attr_offset_[bid][vid][fid][tri_key] = offset;
-                offset_info_[offset] = OffsetTriangleInfo{bid, fid, tri_key, vid};
+                attr_offset_[vid][fid][tri_key] = offset;
+                offset_info_[offset] = OffsetTriangleInfo{fid, tri_key, vid};
 
                 for (auto &attr : attrs.at(vid)) {
                     if (!attr_buffer_.count(attr.first)) {
@@ -207,9 +207,9 @@ void SurfaceMeshAttrBuffer::addFace(const IndexFace &face, const std::unordered_
             }
         }
         if (new_face) {
-            int a_offset = attr_offset_[bid][tri.a][fid][tri_key];
-            int b_offset = attr_offset_[bid][tri.b][fid][tri_key];
-            int c_offset = attr_offset_[bid][tri.c][fid][tri_key];
+            usize a_offset = attr_offset_[tri.a][fid][tri_key];
+            usize b_offset = attr_offset_[tri.b][fid][tri_key];
+            usize c_offset = attr_offset_[tri.c][fid][tri_key];
             index_buffer_.emplace_back(a_offset);
             index_buffer_.emplace_back(b_offset);
             index_buffer_.emplace_back(c_offset);
@@ -217,16 +217,16 @@ void SurfaceMeshAttrBuffer::addFace(const IndexFace &face, const std::unordered_
     }
 }
 
-void SurfaceMeshAttrBuffer::removeFace(const IndexFace &face, BufferId bid) {
+void SurfaceMeshAttrBuffer::removeFace(const IndexFace &face) {
     for (const auto &tri : face.triangles) {
         TriangleKey tri_key = tri.triangleKey();
-        int size = attr_buffer_.begin()->second.size();
+        usize size = attr_buffer_.begin()->second.size();
         OffsetTriangleInfo last_a = offset_info_[size - 3];
         OffsetTriangleInfo last_b = offset_info_[size - 2];
         OffsetTriangleInfo last_c = offset_info_[size - 1];
-        int offset_a = attr_offset_[bid][tri.a][face.fid][tri_key];
-        int offset_b = attr_offset_[bid][tri.b][face.fid][tri_key];
-        int offset_c = attr_offset_[bid][tri.c][face.fid][tri_key];
+        usize offset_a = attr_offset_[tri.a][face.fid][tri_key];
+        usize offset_b = attr_offset_[tri.b][face.fid][tri_key];
+        usize offset_c = attr_offset_[tri.c][face.fid][tri_key];
 
         for (auto &attr : attr_buffer_) {
             if (offset_a < size - 3) {
@@ -250,9 +250,9 @@ void SurfaceMeshAttrBuffer::removeFace(const IndexFace &face, BufferId bid) {
             offset_info_[offset_c] = last_c;
         }
 
-        attr_offset_[bid][tri.a][face.fid].erase(tri_key);
-        attr_offset_[bid][tri.b][face.fid].erase(tri_key);
-        attr_offset_[bid][tri.c][face.fid].erase(tri_key);
+        attr_offset_[tri.a][face.fid].erase(tri_key);
+        attr_offset_[tri.b][face.fid].erase(tri_key);
+        attr_offset_[tri.c][face.fid].erase(tri_key);
 
         index_buffer_.pop_back();
         index_buffer_.pop_back();
@@ -260,23 +260,22 @@ void SurfaceMeshAttrBuffer::removeFace(const IndexFace &face, BufferId bid) {
     }
 }
 
-VertexAttr SurfaceMeshAttrBuffer::faceVertexAttr(FaceId fid, VertexId vid, BufferId bid) const {
+VertexAttr SurfaceMeshAttrBuffer::faceVertexAttr(FaceId fid, VertexId vid) const {
     VertexAttr attr;
-    size_t offset = attr_offset_.at(bid).at(vid).at(fid).begin()->second;
-    for (auto &tri_attr : attr_buffer_) {
+    size_t offset = attr_offset_.at(vid).at(fid).begin()->second;
+    for (const auto &tri_attr : attr_buffer_) {
         attr.setAttr(tri_attr.first, tri_attr.second.at(offset));
     }
     return attr;
 }
 
-Eigen::VectorXf SurfaceMeshAttrBuffer::faceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid,
-                                                      BufferId bid) const {
-    size_t offset = attr_offset_.at(bid).at(vid).at(fid).begin()->second;
+Eigen::VectorXf SurfaceMeshAttrBuffer::faceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid) const {
+    size_t offset = attr_offset_.at(vid).at(fid).begin()->second;
     return attr_buffer_.at(tag).at(offset);
 }
 
 void SurfaceMeshAttrBuffer::updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid,
-                                                 const Eigen::VectorXf &data, BufferId bid) {
+                                                 const Eigen::VectorXf &data) {
     auto buffer_len = size();
     if (!attr_buffer_.count(tag)) {
         attr_buffer_[tag] = VertexAttrBuffer(tag.elemNum());
@@ -287,22 +286,17 @@ void SurfaceMeshAttrBuffer::updateFaceVertexAttr(const VertexAttrTag &tag, FaceI
         }
     }
     // update all triangles in face
-    for (auto &tri_offset : attr_offset_[bid][vid][fid]) {
+    for (auto &tri_offset : attr_offset_[vid][fid]) {
         attr_buffer_[tag][tri_offset.second] = data;
     }
 }
 
-std::unordered_set<FaceId> SurfaceMeshAttrBuffer::adjacentFaceIndice(VertexId vid, BufferId bid) const {
+std::unordered_set<FaceId> SurfaceMeshAttrBuffer::adjacentFaceIndice(VertexId vid) const {
     std::unordered_set<FaceId> face_indice;
-    for (auto &foffset : attr_offset_.at(bid).at(vid)) {
+    for (const auto &foffset : attr_offset_.at(vid)) {
         face_indice.insert(foffset.first);
     }
     return face_indice;
-}
-
-void SurfaceMeshAttrBuffer::clear(BufferId id) {
-    /// TODO: clear specific buffer
-    attr_offset_.clear();
 }
 
 void SurfaceMeshAttrBuffer::clear() {
