@@ -22,7 +22,7 @@ GLenum gl_modes[] = {GL_POINTS,
                      GL_PATCHES};
 
 // orphan + map + memcpy + unmap (fast path for GL3.3)
-void orphanAndUpload(GLuint buffer, size_t bytes, const void *src) {
+void orphanAndUpload(GLuint buffer, usize bytes, const void *src) {
     glBindBuffer(GL_ARRAY_BUFFER, buffer);
     // orphan old storage
     glBufferData(GL_ARRAY_BUFFER, bytes, nullptr, GL_DYNAMIC_DRAW);
@@ -39,7 +39,7 @@ void orphanAndUpload(GLuint buffer, size_t bytes, const void *src) {
 }
 
 // initBufferObject: create or resize VBO and upload initial content
-void initBufferObject(BufferObjectItem &bo, size_t bytes, const void *src, bool dynamic) {
+void initBufferObject(BufferObjectItem &bo, usize bytes, const void *src, bool dynamic) {
     if (bo.id == 0) {
         glGenBuffers(1, &bo.id);
         glBindBuffer(bo.target, bo.id);
@@ -143,7 +143,6 @@ void RenderCommandEmitter::bindVertexAttrs(GLuint prog_id, const std::unordered_
             glEnableVertexAttribArray(loc);
 
             glVertexAttribPointer(loc, 4, GL_FLOAT, GL_FALSE, sizeof(Eigen::Matrix4f), (void *)(sizeof(float) * 4 * i));
-
             // THIS makes it per-instance
             glVertexAttribDivisor(loc, 1);
         }
@@ -183,6 +182,15 @@ void RenderCommandEmitter::drawCall(DrawMode mode, int instance_count) {
 
 void RenderCommandEmitter::clear() {
     // delete old buffer when attr buffer update
+    // Best practice: unbind before deleting to avoid any potential issues
+    // Unbind EBO first (EBO binding is stored in VAO state)
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    // Unbind any bound VAO
+    glBindVertexArray(0);
+    // Unbind array buffer
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+    // Delete VAOs first
     for (auto &vao : vao_map) {
         if (vao.second) {
             GLuint tmp = vao.second;
@@ -191,6 +199,7 @@ void RenderCommandEmitter::clear() {
     }
     vao_map.clear();
 
+    // Delete VBOs (attribute buffers)
     for (auto &vbo : vbos) {
         if (vbo.second.id) {
             glDeleteBuffers(1, &vbo.second.id);
@@ -198,6 +207,7 @@ void RenderCommandEmitter::clear() {
     }
     vbos.clear();
 
+    // Delete instance VBOs
     for (auto &vbo : instance_vbo) {
         if (vbo.second.id) {
             glDeleteBuffers(1, &vbo.second.id);
@@ -205,11 +215,90 @@ void RenderCommandEmitter::clear() {
     }
     instance_vbo.clear();
 
+    // Delete EBO last
     if (ebo.id) {
         glDeleteBuffers(1, &ebo.id);
         ebo.id = 0;
     }
     attr_buffer = nullptr;
+}
+
+AttrStreamHandle RenderCommandEmitter::registerAttrStream(const AttributeStream &stream) {
+    u32 index = 0;
+    if (!free_list_.empty()) {
+        index = free_list_.back();
+        free_list_.pop_back();
+    } else {
+        index = streams_.size();
+        streams_.emplace_back();
+    }
+    auto &slot = streams_[index];
+    slot.stream = stream;
+    slot.alive = true;
+    // create attribute buffer
+    initBufferObject(slot.bo, stream.layout.attributeBytes(), stream.base_ptr, stream.dynamic);
+
+    return {index, slot.version};
+}
+
+void RenderCommandEmitter::releaseAttrStream(const AttrStreamHandle &h) {
+    if (!valid(h)) {
+        return;
+    }
+    // reuse slot and update version
+    auto &slot = streams_[h.index];
+    slot.alive = false;
+    slot.version++; // invalidate old handles
+    free_list_.push_back(h.index);
+    // delete buffer
+    glDeleteBuffers(1, &slot.bo.id);
+
+    // remove attribute mappings
+    // for (auto &[attr, handle] : attr_to_stream_) {
+    //     if (handle.index == h.index)
+    //         erase(attr);
+    // }
+}
+
+void RenderCommandEmitter::setIndexBuffer(const IndexBuffer &index_buffer) {
+    // index buffer
+    usize idx_bytes = index_buffer.index_count * sizeof(u32);
+    ebo.target = GL_ELEMENT_ARRAY_BUFFER;
+    initBufferObject(ebo, idx_bytes, index_buffer.base_ptr, index_buffer.dynamic);
+}
+
+void RenderCommandEmitter::bindVertexAttr(GLuint prog_id, const std::vector<ShaderInput> &inputs) {
+    // find cache first
+    auto iter = vao_map.find(prog_id);
+    if (iter != vao_map.end()) {
+        glBindVertexArray(iter->second);
+        return;
+    }
+    // create VAO for this program
+    GLuint vao = 0;
+    glGenVertexArrays(1, &vao);
+    glBindVertexArray(vao);
+    // bind element buffer
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo.id);
+
+    for (const auto &input : inputs) {
+        const auto &handle = attr_to_stream_[input.key];
+        auto &slot = streams_[handle.index];
+        glBindBuffer(GL_ARRAY_BUFFER, slot.bo.id);
+        i32 loc = input.location;
+        auto &vattr = slot.stream.layout.vertex_attrs[input.key];
+        // 4x4 should use 4 location
+        // normal case is 1x1,2x1,3x1,4x1, only loop once
+        for (int i = 0; i < input.count; ++i) {
+            glEnableVertexAttribArray(loc);
+            glVertexAttribPointer(loc, vattr.elem_num, GL_FLOAT, GL_FALSE, slot.stream.layout.stride,
+                                  (void *)vattr.offset);
+
+            glVertexAttribDivisor(loc, slot.stream.divisor);
+        }
+    }
+
+    vaos_[prog_id] = vao;
 }
 
 RenderCommandEmitter::~RenderCommandEmitter() { clear(); }
@@ -225,15 +314,11 @@ void MaterialRenderGroup::addGroup(Primitive3f *comp, const geometry::SurfaceMes
                                    const std::string &group_name) {
 
     mesh_groups[mesh].insert(group_name);
-    instance_map[mesh].insert(comp);
 
-    // when mesh change, reset command buffer
-    utils::EventBundle::connect<Primitive3f::TransformUpdate>(
-        comp, this, [this, mesh, is_dynamic, group_name](const Primitive3f::TransformUpdate &event) {
-            /// TODO: setAttrBuffer if DeformableMesh/EditableMesh update attr or EditableMesh update topo
-            // if update attr use 'updateAttrData', if update topo use 'setAttrBuffer'
-            // cmd_emitter[mesh][group_name].setAttrBuffer(&mesh->attributeBuffer(group_name), is_dynamic);
-        });
+    if (!instance_map[mesh].count(comp)) {
+        instance_map[mesh][comp] = instance_transform[mesh].size();
+        instance_transform[mesh].emplace_back(comp->model());
+    }
 }
 
 void MaterialRenderGroup::removeGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh,
@@ -243,9 +328,8 @@ void MaterialRenderGroup::removeGroup(Primitive3f *comp, const geometry::Surface
     utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(comp, this);
 }
 
-const std::unordered_set<const Primitive3f *> &
-MaterialRenderGroup::getInstance(const geometry::SurfaceMesh *mesh) const {
-    return instance_map.at(mesh);
+usize MaterialRenderGroup::getInstanceNum(const geometry::SurfaceMesh *mesh) const {
+    return instance_map.at(mesh).size();
 }
 
 const std::unordered_set<std::string> &MaterialRenderGroup::getMeshGroups(const geometry::SurfaceMesh *mesh) const {
@@ -268,18 +352,50 @@ void SurfaceMeshPass::removeObject(Object *obj) {
 
 void SurfaceMeshPass::promoteRenderCommandEmitter(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic,
                                                   const std::string &group_name) {
-    if (!cmd_emitter_.count(mesh)) {
-        cmd_emitter_[mesh][group_name].setAttrBuffer(&mesh->attributeBuffer(group_name), is_dynamic);
-    } else if (!cmd_emitter_[mesh].count(group_name)) {
-        cmd_emitter_[mesh][group_name].setAttrBuffer(&mesh->attributeBuffer(group_name), is_dynamic);
+
+    if (!cmd_emitter_.count(mesh) || !cmd_emitter_[mesh].count(group_name)) {
+        const auto &buffer = mesh->attributeBuffer(group_name);
+        // register vertex streams
+        for (const auto &[tag, buf] : buffer.attributeBuffer()) {
+            AttributeStream stream;
+            stream.base_ptr = buf.attr().data();
+            stream.dynamic = is_dynamic;
+            DataType dtype = tag.getDataType();
+            stream.layout.stride = buf.elemNum() * getBytes(dtype);
+            stream.layout.count = buf.size();
+            VertexAttribute vattr{tag, 0, buf.elemNum(), dtype};
+            stream.layout.vertex_attrs[tag] = std::move(vattr);
+            cmd_emitter_[mesh][group_name].registerAttrStream(stream);
+        }
+        if (is_dynamic) {
+            // deformable/editable mesh may change vertex data runtime
+            // when mesh change, update/reset stream
+            utils::EventBundle::connect<Primitive3f::TransformUpdate>(
+                comp, this, [this, mesh, is_dynamic, group_name](const Primitive3f::TransformUpdate &event) {
+                    /// TODO: setAttrBuffer if DeformableMesh/EditableMesh update attr or EditableMesh update topo
+                    // if update attr use 'updateAttrData', if update topo use 'setAttrBuffer'
+                    // cmd_emitter[mesh][group_name].setAttrBuffer(&mesh->attributeBuffer(group_name), is_dynamic);
+                });
+        }
+        // register instance streams
+        std::vector<const Primitive3f *> instances;
+        std::vector<Eigen::Matrix4f> transforms;
+        VertexAttrTag tag(VertexAttrTag::Transform);
+        VertexAttribute vattr{tag, 0, tag.elemNum(), tag.getDataType()};
+        AttributeLayout layout;
+        layout.stride = sizeof(Eigen::Matrix4f);
+        layout.count = instances.size();
+        layout.vertex_attrs[tag] = std::move(vattr);
+        AttributeStream stream{std::move(layout), transforms.data(), 1, true};
+
+        cmd_emitter_[mesh][group_name].registerAttrStream(stream);
+        utils::EventBundle::connect<Primitive3f::TransformUpdate>(
+            comp, this, [this, mesh, group_name](const Primitive3f::TransformUpdate &event) {
+                /// TODO: setAttrBuffer if DeformableMesh/EditableMesh update attr or EditableMesh update topo
+                // if update attr use 'updateAttrData', if update topo use 'setAttrBuffer'
+                // cmd_emitter[mesh][group_name].setAttrBuffer(&mesh->attributeBuffer(group_name), is_dynamic);
+            });
     }
-    // when mesh change, reset command buffer
-    utils::EventBundle::connect<Primitive3f::TransformUpdate>(
-        comp, this, [this, mesh, is_dynamic, group_name](const Primitive3f::TransformUpdate &event) {
-            /// TODO: setAttrBuffer if DeformableMesh/EditableMesh update attr or EditableMesh update topo
-            // if update attr use 'updateAttrData', if update topo use 'setAttrBuffer'
-            // cmd_emitter[mesh][group_name].setAttrBuffer(&mesh->attributeBuffer(group_name), is_dynamic);
-        });
 }
 
 void SurfaceMeshPass::demoteRenderCommandEmitter(Primitive3f *comp, const geometry::SurfaceMesh *mesh,
