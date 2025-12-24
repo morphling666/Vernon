@@ -2,33 +2,7 @@
 #include "logger/logger.h"
 #include "render/pass/render_group.h"
 
-#include <fstream>
-
 namespace vernon {
-
-void BRDF::setScene(Scene *s) { scene = s; }
-
-float BRDF::computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, geometry::Ray3f &ray) {
-    float specular = pow(middle.dot(normal), 10.0);
-    if (specular < 0.0)
-        return 0.0;
-    geometry::RayIntersectionf sect;
-    scene->rayIntersect(ray, sect);
-    if (sect.is_hit)
-        return 0.0;
-    return specular;
-}
-
-float BRDF::computeDiffuse(Eigen::Vector3f &normal, geometry::Ray3f &ray) {
-    float diffuse = ray.direction().dot(normal);
-    if (diffuse < 0.0)
-        return 0.0;
-    //    Intersection sect = scene->rayIntersect(ray);
-    //    if(sect.is_hit) {
-    //        return 0.0f;
-    //    }
-    return diffuse;
-}
 
 Scene::Scene(std::string name) : name_(std::move(name)) {
     if (!name_.length()) {
@@ -208,10 +182,15 @@ std::vector<std::shared_ptr<Object>> Scene::getRootObjects() const {
 void Scene::addFlattenComponents(Object *obj) {
     obj->geometries().visit([&](auto &&comp) {
         flatten_components_[comp] = obj;
+        // add to spatial hashing
+        spatial_hashing_.addObject(comp);
         // refit when transform happen
         utils::EventBundle::connect<Primitive3f::TransformUpdate>(
-            comp, this,
-            [this, comp](const Primitive3f::TransformUpdate &event) { bvh_.refitOne(getBVHPrimitive(comp)); });
+            comp, this, [this, comp](const Primitive3f::TransformUpdate &event) {
+                // refit bvh and spatial hashing
+                bvh_.refitOne(getBVHPrimitive(comp));
+                spatial_hashing_.updateObject(comp);
+            });
     });
     // recursive build
     for (auto *sub_obj : obj->objects()) {
@@ -222,6 +201,8 @@ void Scene::addFlattenComponents(Object *obj) {
 void Scene::removeFlattenComponents(Object *obj) {
     obj->geometries().visit([&](auto &&comp) {
         utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(comp, this);
+        // remove from spatial hashing
+        spatial_hashing_.removeObject(comp);
         flatten_components_.erase(comp);
     });
     // recursive build
@@ -357,16 +338,6 @@ void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels)
 //     if (animation)
 //         animation->update(ts);
 // }
-
-void Scene::faceCulling(const geometry::Frustum3f &region) {
-    /// TODO: only cull on mesh level, not face level because of overhead in non-compute shader device
-    // geometry::Frustum3f rg = region;
-    // geometry::FaceRelationResult relations;
-    // std::function<bool(geometry::ShapeRelation)> filter = [](geometry::ShapeRelation rel) {
-    //     return (rel == geometry::ShapeRelation::Contain || rel == geometry::ShapeRelation::Intersect);
-    // };
-    // bvh_.regionSelect(rg, relations, filter);
-}
 
 Scene::~Scene() {}
 
