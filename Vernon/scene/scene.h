@@ -2,6 +2,7 @@
 #define VERNON_SCENE_H
 
 #include "geometry/common/common.hpp"
+#include "geometry/common/spatial_hashing.h"
 #include "geometry/voronoi/delaunay3D.h"
 #include "procedual_generator/terrain.h"
 #include "render/camera.h"
@@ -55,6 +56,7 @@ public:
     render::RenderContext *renderContext() { return &render_context_; }
 
     const utils::BVHTree &bvh() const { return bvh_; }
+    const SpatialHashing3f<Primitive3f> &spatialHashing() const { return spatial_hashing_; }
     // void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
     // void animationStart() { animation_init = true; }
     // void animationPlay(float ts);
@@ -108,10 +110,7 @@ public:
     }
 
     Eigen::Vector3f getCurrentCursorPos() { return Eigen::Vector3f::Zero(); }
-    std::unordered_map<int, std::vector<float>> &getLightTransportCoeff(Object *obj) {
-        return light_transport_coeff[obj];
-    }
-    std::vector<float> &getLightCoeff() { return light_coeff; }
+
     /// \brief generate LOD for current scene
     void genLOD(int level);
     template <typename IntersectionType> void rayIntersect(const geometry::Ray3f &ray, IntersectionType &intersection) {
@@ -131,16 +130,11 @@ public:
                       "RelationType should be derived from SurfaceRelation");
         bvh_.regionSelect(region, relations, filter);
     }
-    void faceCulling(const geometry::Frustum3f &region);
 
     /// \brief rebuild bvh when object update
     void bvhRebuild();
 
-    void getRegionSelectFaces(const geometry::Frustum3f &region,
-                              std::unordered_map<int, std::unordered_set<int>> &faces);
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
-
-    const std::unordered_map<std::string, std::unordered_set<int>> &queryCullingFaces() const { return culling_faces; }
 
     /// \brief build render pass into render graph
     template <typename RenderPassType, typename... Args> RenderPassType *buildRenderPass(Args &&...args) {
@@ -194,19 +188,9 @@ private:
     // std::unordered_map<int, std::unique_ptr<Light>> lights;
     // <name, id>
     std::unordered_map<std::string, LightId> light_name_to_id;
-
+    // scene query strcuture
     utils::BVHTree bvh_;
-
-    std::vector<float> light_coeff;
-    std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
-    std::unordered_map<std::string, std::unordered_set<int>> culling_faces;
-};
-
-struct BRDF {
-    void setScene(Scene *s);
-    float computeDiffuse(Eigen::Vector3f &normal, geometry::Ray3f &ray);
-    float computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, geometry::Ray3f &ray);
-    Scene *scene;
+    SpatialHashing3f<Primitive3f> spatial_hashing_;
 };
 
 } // namespace vernon

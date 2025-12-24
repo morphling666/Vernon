@@ -6,11 +6,9 @@
 #include <Eigen/Eigen>
 #include <unordered_map>
 
-namespace vernon {
+namespace vernon::render {
 
 struct BRDF;
-
-namespace render {
 
 const int kHardCodedOrderLimit = 4;
 const int kCacheSize = 16;
@@ -380,8 +378,8 @@ public:
     std::vector<float> &PrecomputeCubemapSH(const int &width, const int &height, std::vector<Eigen::Vector3f> &pixels);
 
     std::unordered_map<int, std::vector<float>> &
-    PrecomputeLightTransportSH(std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex, BRDF &brdf);
-    void PrecomputeGlossyLightTransportSH(std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex, BRDF &brdf);
+    PrecomputeLightTransportSH(std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex, BRDF *brdf);
+    void PrecomputeGlossyLightTransportSH(std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex, BRDF *brdf);
     std::unordered_map<int, std::vector<float>> &
     evalLightTransport(std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex, Eigen::Vector3f &view);
     float CalcPreArea(const float &x, const float &y) { return std::atan2(x * y, std::sqrt(x * x + y * y + 1.0)); }
@@ -425,7 +423,6 @@ public:
     int viewSamples = 64;
 };
 
-} // namespace render
-} // namespace vernon
+} // namespace vernon::render
 
 #endif
