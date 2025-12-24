@@ -43,7 +43,11 @@ public:
     void setSmoothLevel(int smooth_level, const std::string &group_name) {
         /// TODO: set smooth level
     }
+
+    MeshTy *getMesh() { return mesh_.get(); }
+
     const MeshTy *getMesh() const { return mesh_.get(); }
+
     const std::unordered_map<std::string, utils::CopyOnWrite<render::Material>> &materials() const {
         return materials_;
     }
