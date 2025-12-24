@@ -343,6 +343,10 @@ RenderCommandEmitter::~RenderCommandEmitter() { clear(); }
 
 bool RenderCommandEmitter::empty() const { return !attr_buffer || !attr_buffer->size(); }
 
+// shader0: draw comp0-mesh0,comp1-mesh1,comp2-mesh0, instance=2
+// shader1: draw comp0-mesh0,comp1-mesh1, instance=1
+// mesh vertex attr is shader unrelated, but instance attr is shader related
+
 MaterialRenderGroup::MaterialRenderGroup(Material *mat, float transp) : material_(mat), transparency_(transp) {}
 
 void MaterialRenderGroup::setMaterial(Material *mat, float transp) {
@@ -440,7 +444,7 @@ void SurfaceMeshPass::promoteRenderCommandEmitter(Primitive3f *comp, const geome
             // deformable/editable mesh may change vertex data runtime
             // when mesh change, update/reset stream
             utils::EventBundle::connect<Primitive3f::TransformUpdate>(
-                comp, this, [this, mesh, is_dynamic](const Primitive3f::TransformUpdate &event) {
+                comp, this, [this, mesh](const Primitive3f::TransformUpdate &event) {
                     /// TODO: updateAttrStream if DeformableMesh/EditableMesh update attr or EditableMesh update topo
                     for (const auto &group : mesh->meshGroups()) {
                         RenderCommandEmitter &emitter = cmd_emitter_[mesh][group.first];

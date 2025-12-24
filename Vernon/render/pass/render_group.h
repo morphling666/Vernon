@@ -146,13 +146,13 @@ public:
     void setMaterial(Material *mat, float transp = 0);
 
     template <typename MeshTy> void addGroup(SurfaceMeshComponent<MeshTy> *comp, const std::string &group_name) {
-        auto mesh = comp->getMesh();
+        const auto *mesh = comp->getMesh();
         constexpr bool is_dynamic = !std::is_same_v<MeshTy, geometry::NonDeformableMesh>;
-        addGroup(comp, mesh.get(), is_dynamic, group_name);
+        addGroup(comp, mesh, is_dynamic, group_name);
     }
     template <typename MeshTy> void removeGroup(SurfaceMeshComponent<MeshTy> *comp, const std::string &group_name) {
-        auto mesh = comp->getMesh();
-        removeGroup(comp, mesh.get(), group_name);
+        const auto *mesh = comp->getMesh();
+        removeGroup(comp, mesh, group_name);
     }
 
     Material *getMateral() { return material_; }
@@ -181,7 +181,7 @@ private:
     Material *material_{nullptr};
     // {mesh, [instance data]}
     std::unordered_map<const geometry::SurfaceMesh *, InstanceInfo> instance_map_;
-    // {mesh, {group_names}}
+
     std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<std::string>> mesh_groups_;
 };
 
@@ -192,7 +192,7 @@ public:
     void removeObject(Object *obj);
     /// \brief add surface mesh component to material group
     template <typename MeshTy> void addSurfaceMeshComponent(SurfaceMeshComponent<MeshTy> *comp) {
-        auto mesh = comp->getMesh();
+        const auto *mesh = comp->getMesh();
         constexpr bool is_dynamic = !std::is_same_v<MeshTy, geometry::NonDeformableMesh>;
         for (auto &mat : comp->materials()) {
             const auto *mat_ptr = mat.second.read();
@@ -209,12 +209,12 @@ public:
             }
             mat_group->addGroup(comp, group_name);
             // setup command emitter when met new mesh
-            promoteRenderCommandEmitter(comp, mesh.get(), *mat_group, is_dynamic, group_name);
+            promoteRenderCommandEmitter(comp, mesh, *mat_group, is_dynamic, group_name);
         }
         /// TODO: add material change handler
     }
     template <typename MeshTy> void removeSurfaceMeshComponent(SurfaceMeshComponent<MeshTy> *comp) {
-        auto mesh = comp->getMesh();
+        const auto *mesh = comp->getMesh();
         for (auto &mat : comp->materials()) {
             const auto *mat_ptr = mat.second.read();
             auto id = mat.second.id().value();
@@ -226,10 +226,10 @@ public:
                 mat_group = &opaque_groups_[id];
             }
             mat_group->removeGroup(comp, group_name);
-            if (mat_group->getInstanceNum(mesh.get()) == 0) {
-                cmd_emitter_.erase(mesh.get());
+            if (mat_group->getInstanceNum(mesh) == 0) {
+                cmd_emitter_.erase(mesh);
             }
-            demoteRenderCommandEmitter(comp, mesh.get(), *mat_group, group_name);
+            demoteRenderCommandEmitter(comp, mesh, *mat_group, group_name);
         }
     }
 
