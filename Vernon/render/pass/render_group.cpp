@@ -235,6 +235,35 @@ Option<AttrStreamHandle> RenderCommandEmitter::getHandle(const VertexAttrTag &ta
     return std::nullopt;
 }
 
+void RenderCommandEmitter::registerAttrBuffer(const geometry::PrimitiveAttrBuffer &attrs, bool dynamic) {
+    // register vertex streams
+    for (const auto &[tag, buf] : attrs.attributeBuffer()) {
+        AttributeStream stream;
+        stream.base_ptr = buf.attr().data();
+        stream.dynamic = is_dynamic;
+        DataType dtype = tag.getDataType();
+        stream.layout.stride = buf.elemNum() * getBytes(dtype);
+        stream.layout.count = buf.size();
+        VertexAttribute vattr{tag, 0, tag.elemNum(), dtype};
+        stream.layout.vertex_attrs[tag] = std::move(vattr);
+        registerAttrStream(stream);
+    }
+    // register index buffer
+    const auto &idx_buf = attrs.indexBuffer();
+    IndexBuffer index_buffer{idx_buf.data(), idx_buf.size()};
+    setIndexBuffer(index_buffer);
+}
+
+void RenderCommandEmitter::releaseAttrBuffer(const geometry::PrimitiveAttrBuffer &attrs) {
+    for (const auto &[tag, buf] : attrs.attributeBuffer()) {
+        const auto &handle = attr_to_stream_[tag];
+        releaseAttrStream(handle);
+    }
+
+    // delete index buffer
+    glDeleteBuffers(1, &ebo.id);
+}
+
 AttrStreamHandle RenderCommandEmitter::registerAttrStream(const AttributeStream &stream) {
     u32 index = 0;
     if (!free_list_.empty()) {
@@ -261,15 +290,8 @@ bool RenderCommandEmitter::updateAttrStream(const VertexAttrTag &tag, const Attr
     auto handle = getHandle(tag);
     if (handle.has_value()) {
         auto &slot = streams_[handle.value().index];
-        if (stream.base_ptr != slot.stream.base_ptr) {
-            // already different memory data, release origin data and create new
-            releaseAttrStream(handle.value());
-            registerAttrStream(stream);
-        } else {
-            // same memory, update vbo
-            slot.stream = stream;
-            initBufferObject(slot.bo, stream.layout.attributeBytes(), stream.base_ptr, stream.dynamic);
-        }
+        slot.stream = stream;
+        initBufferObject(slot.bo, stream.layout.attributeBytes(), stream.base_ptr, stream.dynamic);
         return true;
     }
     return false;
@@ -358,53 +380,26 @@ void MaterialRenderGroup::addGroup(Primitive3f *comp, const geometry::SurfaceMes
                                    const std::string &group_name) {
 
     mesh_groups_[mesh].insert(group_name);
-    auto &instance = instance_map_[mesh];
-    // update instance data
-    if (!instance.comp_to_index.count(comp)) {
-        usize idx = instance.transform.size();
-        instance.comp_to_index[comp] = idx;
-        instance.index_to_comp[idx] = comp;
-        instance.transform.emplace_back(comp->model());
-    }
+    instance_map_[mesh].insert(comp);
 }
 
 void MaterialRenderGroup::removeGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh,
                                       const std::string &group_name) {
     mesh_groups_[mesh].erase(group_name);
-    auto &instance = instance_map_[mesh];
-    auto it = instance.comp_to_index.find(comp);
-    if (it != instance.comp_to_index.end()) {
-        // swap and pop
-        usize idx = it->second;
-        usize last_idx = instance.transform.size() - 1;
-        if (idx != last_idx) {
-            const Primitive3f *last_comp = instance.index_to_comp[last_idx];
-            std::swap(instance.transform[idx], instance.transform[last_idx]);
-            instance.comp_to_index[last_comp] = idx;
-            instance.index_to_comp.erase(last_idx);
-        }
-        instance.comp_to_index.erase(comp);
-        instance.transform.pop_back();
-        // disconnect event
-        utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(comp, this);
-    }
+    instance_map_[mesh].erase(comp);
 }
 
 usize MaterialRenderGroup::getInstanceNum(const geometry::SurfaceMesh *mesh) const {
-    return instance_map_.at(mesh).comp_to_index.size();
-}
-
-const std::vector<Eigen::Matrix4f> &MaterialRenderGroup::getTransform(const geometry::SurfaceMesh *mesh) const {
-    return instance_map_.at(mesh).transform;
+    return instance_map_.at(mesh).size();
 }
 
 const std::unordered_set<std::string> &MaterialRenderGroup::getMeshGroups(const geometry::SurfaceMesh *mesh) const {
     return mesh_groups_.at(mesh);
 }
 
-const std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<std::string>> &
-MaterialRenderGroup::getInstanceMap() const {
-    return mesh_groups_;
+const std::unordered_set<const Primitive3f *> &
+MaterialRenderGroup::getInstanceMap(const geometry::SurfaceMesh *mesh) const {
+    return instance_map_.at(mesh);
 }
 
 void SurfaceMeshPass::addObject(Object *obj) {
@@ -421,71 +416,48 @@ void SurfaceMeshPass::removeObject(Object *obj) {
     }
 }
 
-void SurfaceMeshPass::promoteRenderCommandEmitter(Primitive3f *comp, const geometry::SurfaceMesh *mesh,
-                                                  const MaterialRenderGroup &mat_group, bool is_dynamic,
+void SurfaceMeshPass::promoteRenderCommandEmitter(const geometry::SurfaceMesh *mesh, bool is_dynamic,
                                                   const std::string &group_name) {
 
     if (!cmd_emitter_.count(mesh) || !cmd_emitter_[mesh].count(group_name)) {
-        const auto &buffer = mesh->attributeBuffer(group_name);
+        // register vertex attrs
         RenderCommandEmitter &emitter = cmd_emitter_[mesh][group_name];
-        // register vertex streams
-        for (const auto &[tag, buf] : buffer.attributeBuffer()) {
-            AttributeStream stream;
-            stream.base_ptr = buf.attr().data();
-            stream.dynamic = is_dynamic;
-            DataType dtype = tag.getDataType();
-            stream.layout.stride = buf.elemNum() * getBytes(dtype);
-            stream.layout.count = buf.size();
-            VertexAttribute vattr{tag, 0, tag.elemNum(), dtype};
-            stream.layout.vertex_attrs[tag] = std::move(vattr);
-            emitter.registerAttrStream(stream);
-        }
-        if (is_dynamic) {
-            // deformable/editable mesh may change vertex data runtime
-            // when mesh change, update/reset stream
-            utils::EventBundle::connect<Primitive3f::TransformUpdate>(
-                comp, this, [this, mesh](const Primitive3f::TransformUpdate &event) {
-                    /// TODO: updateAttrStream if DeformableMesh/EditableMesh update attr or EditableMesh update topo
-                    for (const auto &group : mesh->meshGroups()) {
-                        RenderCommandEmitter &emitter = cmd_emitter_[mesh][group.first];
-                        // emitter.updateAttrStream(tag, stream);
-                    }
-                });
-        }
-        // register instance streams
-        const auto &transforms = mat_group.getTransform(mesh);
-        VertexAttrTag tag(VertexAttrTag::Transform);
-        VertexAttribute vattr{tag, 0, tag.elemNum(), tag.getDataType()};
-        AttributeLayout layout;
-        layout.stride = sizeof(Eigen::Matrix4f);
-        layout.count = transforms.size();
-        layout.vertex_attrs[tag] = std::move(vattr);
-        AttributeStream stream{std::move(layout), transforms.data(), 1, true};
-
-        if (!emitter.updateAttrStream(tag, stream)) {
-            // register stream when stream not exist
-            emitter.registerAttrStream(stream);
-        }
-        utils::EventBundle::connect<Primitive3f::TransformUpdate>(
-            comp, this, [this, tag, stream, mesh](const Primitive3f::TransformUpdate &event) {
-                /// TODO: only need to change the data of transformed comp
-                for (const auto &group : mesh->meshGroups()) {
-                    RenderCommandEmitter &emitter = cmd_emitter_[mesh][group.first];
-                    emitter.updateAttrStream(tag, stream);
-                }
-            });
+        emitter.registerAttrBuffer(mesh->attributeBuffer(group_name));
     }
 }
 
-void SurfaceMeshPass::demoteRenderCommandEmitter(Primitive3f *comp, const geometry::SurfaceMesh *mesh,
-                                                 const MaterialRenderGroup &mat_group, const std::string &group_name) {
+void SurfaceMeshPass::demoteRenderCommandEmitter(const geometry::SurfaceMesh *mesh, const std::string &group_name) {
 
-    // when mesh change, reset command buffer
-    utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(comp, this);
+    if (cmd_emitter_.count(mesh) && cmd_emitter_.at(mesh).count(group_name)) {
+        // register vertex attrs
+        RenderCommandEmitter &emitter = cmd_emitter_[mesh][group_name];
+        emitter.releaseAttrBuffer(mesh->attributeBuffer(group_name));
+        cmd_emitter_.erase(mesh);
+    }
 }
 
 RenderCommandEmitter &SurfaceMeshPass::getEmitter(const geometry::SurfaceMesh *mesh, const std::string &group_name) {
     return cmd_emitter_[mesh][group_name];
+}
+
+void SurfaceMeshPass::bindEvents(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic) {
+    if (is_dynamic) {
+        // deformable/editable mesh may change vertex data runtime
+        // when mesh change, update/reset stream
+        utils::EventBundle::connect<Primitive3f::TransformUpdate>(
+            comp, this, [this, mesh](const Primitive3f::TransformUpdate &event) {
+                /// TODO: updateAttrStream if DeformableMesh/EditableMesh update attr or EditableMesh update topo
+                for (const auto &group : mesh->meshGroups()) {
+                    RenderCommandEmitter &emitter = cmd_emitter_[mesh][group.first];
+                    // emitter.updateAttrStream(tag, stream);
+                }
+            });
+    }
+    /// TODO: add material/mesh change handler (component may set new material and mesh)
+}
+
+void SurfaceMeshPass::unbindEvents(Primitive3f *comp) {
+    utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(comp, this);
 }
 
 } // namespace render

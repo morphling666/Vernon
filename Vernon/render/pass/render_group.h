@@ -70,8 +70,8 @@ struct AttributeStream {
 };
 
 struct IndexBuffer {
-    void *base_ptr{nullptr};
-    u32 index_count{0};
+    const void *base_ptr{nullptr};
+    usize index_count{0};
     bool dynamic{false};
 };
 
@@ -93,6 +93,12 @@ struct RenderCommandEmitter {
         return h.index < streams_.size() && streams_[h.index].alive && streams_[h.index].version == h.version;
     }
     Option<AttrStreamHandle> getHandle(const VertexAttrTag &tag) const;
+
+    /// \brief helper function to register multiple streams
+    void registerAttrBuffer(const geometry::PrimitiveAttrBuffer &attrs, bool dynamic = false);
+    /// \brief helper function to register multiple streams
+    void releaseAttrBuffer(const geometry::PrimitiveAttrBuffer &attrs);
+
     /// \brief add stream
     AttrStreamHandle registerAttrStream(const AttributeStream &stream);
     /// \brief update stream, return false when tag not exist
@@ -161,26 +167,18 @@ public:
 
     usize getInstanceNum(const geometry::SurfaceMesh *mesh) const;
 
-    const std::vector<Eigen::Matrix4f> &getTransform(const geometry::SurfaceMesh *mesh) const;
-
     const std::unordered_set<std::string> &getMeshGroups(const geometry::SurfaceMesh *mesh) const;
 
-    const std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<std::string>> &getInstanceMap() const;
+    const std::unordered_set<const Primitive3f *> &getInstanceMap(const geometry::SurfaceMesh *mesh) const;
 
 private:
     void addGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic, const std::string &group_name);
     void removeGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh, const std::string &group_name);
-    /// \brief instance info
-    struct InstanceInfo {
-        std::vector<Eigen::Matrix4f> transform;
-        std::unordered_map<const Primitive3f *, usize> comp_to_index;
-        std::unordered_map<usize, const Primitive3f *> index_to_comp;
-    };
 
     f32 transparency_{0};
     Material *material_{nullptr};
     // {mesh, [instance data]}
-    std::unordered_map<const geometry::SurfaceMesh *, InstanceInfo> instance_map_;
+    std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<const Primitive3f *>> instance_map_;
 
     std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<std::string>> mesh_groups_;
 };
@@ -209,9 +207,9 @@ public:
             }
             mat_group->addGroup(comp, group_name);
             // setup command emitter when met new mesh
-            promoteRenderCommandEmitter(comp, mesh, *mat_group, is_dynamic, group_name);
+            promoteRenderCommandEmitter(mesh, is_dynamic, group_name);
         }
-        /// TODO: add material change handler
+        bindEvents(comp, mesh, is_dynamic);
     }
     template <typename MeshTy> void removeSurfaceMeshComponent(SurfaceMeshComponent<MeshTy> *comp) {
         const auto *mesh = comp->getMesh();
@@ -226,11 +224,12 @@ public:
                 mat_group = &opaque_groups_[id];
             }
             mat_group->removeGroup(comp, group_name);
+            // when instance num reduce to zero release attr buffer
             if (mat_group->getInstanceNum(mesh) == 0) {
-                cmd_emitter_.erase(mesh);
+                demoteRenderCommandEmitter(mesh, group_name);
             }
-            demoteRenderCommandEmitter(comp, mesh, *mat_group, group_name);
         }
+        unbindEvents(comp);
     }
 
     std::unordered_map<render::MaterialId, MaterialRenderGroup> &opaqueGroups() { return opaque_groups_; }
@@ -239,11 +238,10 @@ public:
     RenderCommandEmitter &getEmitter(const geometry::SurfaceMesh *mesh, const std::string &group_name);
 
 private:
-    void promoteRenderCommandEmitter(Primitive3f *comp, const geometry::SurfaceMesh *mesh,
-                                     const MaterialRenderGroup &mat_group, bool is_dynamic,
-                                     const std::string &group_name);
-    void demoteRenderCommandEmitter(Primitive3f *comp, const geometry::SurfaceMesh *mesh,
-                                    const MaterialRenderGroup &mat_group, const std::string &group_name);
+    void promoteRenderCommandEmitter(const geometry::SurfaceMesh *mesh, bool is_dynamic, const std::string &group_name);
+    void demoteRenderCommandEmitter(const geometry::SurfaceMesh *mesh, const std::string &group_name);
+    void bindEvents(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic);
+    void unbindEvents(Primitive3f *comp);
 
     std::unordered_map<render::MaterialId, MaterialRenderGroup> opaque_groups_;
     std::unordered_map<render::MaterialId, MaterialRenderGroup> transparent_groups_;
