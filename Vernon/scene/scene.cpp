@@ -79,6 +79,7 @@ utils::BVHPrimitive getBVHPrimitive(Primitive3f *comp) {
 }
 
 void Scene::bvhRebuild() {
+    int max_prim_size = std::min<int>(128, std::max<int>(1, flatten_components_.size() / 10));
     // Build bvh of scene
     bvh_.buildBVHTree(
         flatten_components_.begin(), flatten_components_.end(),
@@ -87,7 +88,7 @@ void Scene::bvhRebuild() {
             Primitive3f *comp = iter->first;
             return getBVHPrimitive(comp);
         },
-        utils::BVHTree::HLBVH);
+        utils::BVHTree::HLBVH, max_prim_size);
 }
 
 void Scene::autoTune() {

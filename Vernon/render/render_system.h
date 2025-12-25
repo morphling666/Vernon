@@ -2,14 +2,20 @@
 #define VERNON_RENDER_SYSTEM_H
 
 #include "arch/ecs/system.h"
-#include "pass/render_group.h"
 #include "render_graph.h"
+#include "scene/component/primitive.h"
+#include "scene/scene.h"
+#include "utils/types.h"
+#include <unordered_map>
+#include <vector>
 
-namespace vernon {
+namespace vernon::render {
 
-class Scene;
-
-namespace render {
+struct InstanceData {
+    std::unordered_map<render::MaterialId, std::vector<Eigen::Matrix4f>> transform;
+    std::unordered_map<render::MaterialId, std::vector<Primitive3f *>> instance;
+    usize version{0};
+};
 
 class RenderSystem : SystemBase {
 public:
@@ -25,8 +31,10 @@ public:
     }
 
 private:
-    /// \brief culling on bound-level
-    void broadCulling(const geometry::Frustum3f &region);
+    /// \brief collect instance and bind stream
+    void prolog();
+
+    void collectInstanceData(const Primitive3f *comp);
 
     Scene *scene_;
 
@@ -34,10 +42,9 @@ private:
 
     RenderGraph render_graph_;
 
-    std::vector<Primitive3f *> visible_comps_;
+    InstanceData instance_data_;
 };
 
-} // namespace render
-} // namespace vernon
+} // namespace vernon::render
 
 #endif

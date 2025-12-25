@@ -22,6 +22,17 @@ using ObjectId = size_t;
 using LightId = size_t;
 using CameraId = size_t;
 
+/// \brief chunk-level info
+struct ComponentChunk {
+    AxisAlignedBound3f aabb;
+    std::vector<Primitive3f *> components_;
+};
+
+struct ComponentChunks {
+    std::vector<ComponentChunk> chunks_;
+    usize version{0};
+};
+
 class Scene : public utils::EventBundle {
 public:
     // event list
@@ -146,6 +157,8 @@ public:
     }
     render::SurfaceMeshPass *getMeshPass() { return mesh_pass_.get(); }
 
+    const ComponentChunks &getVisibleChunks() const { return visible_chunks_; }
+
     Coordinator *getCoordinator() { return &coordinator_; }
     ~Scene();
     // std::unique_ptr<SkinAnimation> animation;
@@ -191,6 +204,8 @@ private:
     // scene query strcuture
     utils::BVHTree bvh_;
     SpatialHashing3f<Primitive3f> spatial_hashing_;
+    // update only when camera/object update
+    ComponentChunks visible_chunks_;
 };
 
 } // namespace vernon
