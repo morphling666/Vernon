@@ -413,12 +413,13 @@ void MaterialRenderGroup::setMaterial(Material *mat, float transp) {
 void MaterialRenderGroup::addGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic,
                                    const std::string &group_name, const StreamBuffers &buffers,
                                    const IndexBufferObject &index_buffer) {
-
-    auto &emitter = cmd_emitter_[mesh][group_name];
-    for (const auto &buffer : buffers) {
-        emitter.addStreamBuffer(buffer.second);
+    if (!cmd_emitter_.count(mesh) || !cmd_emitter_[mesh].count(group_name)) {
+        auto &emitter = cmd_emitter_[mesh][group_name];
+        for (const auto &buffer : buffers) {
+            emitter.addStreamBuffer(buffer.second);
+        }
+        emitter.setIndexBuffer(index_buffer);
     }
-    emitter.setIndexBuffer(index_buffer);
     instance_map_[mesh].insert(comp);
 }
 

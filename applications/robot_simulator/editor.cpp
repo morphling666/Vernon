@@ -452,12 +452,12 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     auto mesh = std::make_shared<NonDeformableMesh>("Sphere instance");
     auto material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
     creator.build(mesh.get());
-    for (int i = 0; i < 20; ++i) {
-        for (int j = 0; j < 20; ++j) {
+    for (int i = 0; i < 100; ++i) {
+        for (int j = 0; j < 100; ++j) {
             auto obj = std::make_shared<Object>(utils::format("Object {}{}", i, j));
             auto *comp = obj->addGeometryComponent<NonDeformableMeshComponent>(utils::format("Sphere {}{}", i, j));
             comp->setMesh(mesh);
-            comp->translate(Eigen::Vector3f(-10 + i, 10 + j, 0));
+            comp->translate(Eigen::Vector3f(-50 + i, 50 + j, 0));
             comp->setMaterial(material);
             scene_.addObject(obj);
         }
