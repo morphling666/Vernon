@@ -4,6 +4,7 @@
 #include "arch/ui_system/application.h"
 #include "editor/module_lib.h"
 #include "render/pass/forward_shading.h"
+#include "render/render_system.h"
 #include "scene/scene.h"
 
 namespace vernon {
@@ -19,17 +20,13 @@ class Robot;
 enum RobotSimState { BaseState, InSimState };
 
 class SimulationSystem;
-class SceneSystem : public SystemBase {
+class EditorRenderSystem : public render::RenderSystem {
 public:
-    SceneSystem();
-    void fixedUpdate() override;
-    void update() override;
-    Scene *getScene() { return scene.get(); }
+    EditorRenderSystem(Scene *scene, DirectionalLight *sun_light);
 
 private:
-    std::unique_ptr<Scene> scene;
-    render::ShadowMapPass *shadow_pass{nullptr};
-    render::ForwardPass *shading_pass{nullptr};
+    render::ShadowMapPass *shadow_pass_{nullptr};
+    render::ForwardPass *shading_pass_{nullptr};
 };
 
 class SimulationSystem : public SystemBase {
@@ -110,9 +107,10 @@ private:
 
     FiniteStateMachine<RobotSimState> fsm_;
 
-    SceneSystem *scene_system_;
+    EditorRenderSystem *render_system_;
     SimulationSystem *simulation_system_;
-    Scene *scene_;
+
+    Scene scene_;
 
     Inspector inspector_;
 

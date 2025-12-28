@@ -154,15 +154,17 @@ void ShadowMapPass::updateLightVP() {
 
 void ShadowMapPass::renderShadowMap(MaterialRenderGroup &group) {
     // only need vertex position attr in position 0
-    std::unordered_map<VertexAttrTag, int> tag_to_loc;
-    tag_to_loc[VertexAttrTag{VertexAttrTag::Position}] = 0;
-
+    std::vector<ShaderInput> inputs(2);
+    inputs[0] = ShaderInput{VertexAttrTag(VertexAttrTag::Position), 0, 1};
     // dynamic group need different model matrix which have multiple draw calls
-    for (const auto &[mesh, gnames] : group.getInstanceMap()) {
-        for (const auto &gname : gnames) {
-            auto &emitter = mesh_manager->getEmitter(mesh, gname);
-            emitter.bindVertexAttrs(shader.getProgramID(), tag_to_loc);
-            emitter.drawCall(DrawMode::Triangles);
+    for (const auto &[mesh, ids] : group.getVisibleInstance()) {
+        usize instance_count = group.getVisibleInstanceNum(mesh);
+        for (auto &[gname, emitter] : group.getEmitter(mesh)) {
+            for (const auto &id : ids) {
+                inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 2, 1};
+                emitter.bindVertexAttrs(shader.getProgramID(), inputs);
+                emitter.drawCall(DrawMode::Triangles, instance_count);
+            }
         }
     }
 }

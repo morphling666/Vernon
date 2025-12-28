@@ -62,28 +62,25 @@ void OutlinePass::render() {
     glDepthMask(GL_TRUE);
 }
 
-void OutlinePass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter,
-                                     const std::vector<Eigen::Matrix4f> &transforms) {
-    /// TODO: use instance if transform num > 1
-    // shader.SetUniformLocation(transforms[0].data(), MATRIX4x4, 1, "model");
-    emitter.updateInstanceData(shader.getProgramID(), transforms);
-
-    std::unordered_map<VertexAttrTag, int> locations;
-    locations[VertexAttrTag{VertexAttrTag::Position}] = 0;
-    locations[VertexAttrTag{VertexAttrTag::Normal}] = 1;
-
-    emitter.bindVertexAttrs(shader.getProgramID(), locations);
-    emitter.drawCall(DrawMode::Triangles, transforms.size());
+void OutlinePass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<u32> &ids,
+                                     usize instance_count) {
+    std::vector<ShaderInput> inputs(2);
+    inputs[0] = ShaderInput{VertexAttrTag(VertexAttrTag::Position), 0, 1};
+    for (const auto &id : ids) {
+        inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 2, 1};
+        emitter.bindVertexAttrs(shader.getProgramID(), inputs);
+        emitter.drawCall(DrawMode::Triangles, instance_count);
+    }
 }
 
 void OutlinePass::renderFace(MaterialRenderGroup &group) {
-    // for (auto &instance : group.instance_map) {
-    //     /// TODO: get transform from surface mesh component
-    //     std::vector<Eigen::Matrix4f> transforms;
-    //     for (const auto &group_name : group.mesh_groups[instance.first]) {
-    //         renderMaterialFace(shader_, mesh_pass_->getEmitter(instance.first, group_name), transforms);
-    //     }
-    // }
+    // render static group
+    for (const auto &[mesh, ids] : group.getVisibleInstance()) {
+        usize instance_count = group.getVisibleInstanceNum(mesh);
+        for (auto &[gname, emitter] : group.getEmitter(mesh)) {
+            renderMaterialFace(shader_, emitter, ids, instance_count);
+        }
+    }
 }
 
 } // namespace vernon::render

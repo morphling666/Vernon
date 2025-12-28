@@ -39,41 +39,34 @@ void CoordinatorRenderPass::renderFace(MaterialRenderGroup &group) {
     material->loadUniformData();
 
     const auto &visible_comps = coord_->visibleComponents();
+    mesh_pass_.clearVisibleData();
+    for (const auto &comp : visible_comps) {
+        mesh_pass_.addVisibleComponent(comp);
+    }
+    mesh_pass_.buildVisibleData();
     // render static group
-    // for (auto &instance : group.instance_map) {
-    //     /// TODO: get transform from surface mesh component
-    //     std::vector<Eigen::Matrix4f> transforms;
-    //     for (const auto &comp : group.instance_map[instance.first]) {
-    //         const auto *mesh = static_cast<const NonDeformableMeshComponent *>(comp);
-    //         if (visible_comps.count(mesh)) {
-    //             transforms.emplace_back(comp->model());
-    //         }
-    //     }
-    //     if (transforms.size()) {
-    //         for (const auto &group_name : group.mesh_groups[instance.first]) {
-    //             renderMaterialFace(shader, mesh_pass_.getEmitter(instance.first, group_name), transforms);
-    //         }
-    //     }
-    // }
+    for (const auto &[mesh, ids] : group.getVisibleInstance()) {
+        usize instance_count = group.getVisibleInstanceNum(mesh);
+        for (auto &[gname, emitter] : group.getEmitter(mesh)) {
+            renderMaterialFace(shader, emitter, ids, instance_count);
+        }
+    }
 
     shader.shaderRelease();
 }
 
 void CoordinatorRenderPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter,
-                                               const std::vector<Eigen::Matrix4f> &transforms) {
+                                               const std::vector<u32> &ids, usize instance_count) {
     if (emitter.empty()) {
         return;
     }
-    /// TODO: use instance if transform num > 1
-    // shader.SetUniformLocation(transforms[0].data(), MATRIX4x4, 1, "model");
-    emitter.updateInstanceData(shader.getProgramID(), transforms);
-
-    std::unordered_map<VertexAttrTag, int> locations;
-    locations[VertexAttrTag{VertexAttrTag::Position}] = 0;
-    // locations[VertexAttrTag{VertexAttrTag::Normal}] = 1;
-
-    emitter.bindVertexAttrs(shader.getProgramID(), locations);
-    emitter.drawCall(DrawMode::Triangles, transforms.size());
+    std::vector<ShaderInput> inputs(2);
+    inputs[0] = ShaderInput{VertexAttrTag(VertexAttrTag::Position), 0, 1};
+    for (const auto &id : ids) {
+        inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 2, 1};
+        emitter.bindVertexAttrs(shader.getProgramID(), inputs);
+        emitter.drawCall(DrawMode::Triangles, instance_count);
+    }
 }
 
 } // namespace vernon::render

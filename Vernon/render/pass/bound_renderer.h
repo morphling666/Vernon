@@ -40,6 +40,7 @@ public:
 private:
     Shader shader_;
     LineDrawList lines_;
+    Eigen::Matrix4f transform_{Eigen::Matrix4f::Identity()};
     RenderCommandEmitter emitter_;
     RenderContext *ctx_{nullptr};
     const utils::BVHTree *tree_{nullptr};

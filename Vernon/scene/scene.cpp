@@ -119,6 +119,10 @@ void Scene::addObject(const std::shared_ptr<Object> &obj, bool auto_tune) {
         // promise no duplicate
         return;
     }
+    /// TODO: add complete logic to visible, current only use one chunk
+    if (!visible_chunks_.chunks_.size()) {
+        visible_chunks_.chunks_.emplace_back();
+    }
     ObjectId id = object_id_manager_.allocateID();
     object_to_index_[obj.get()] = Index{objects_.size(), id};
     objects_.emplace_back(obj);
@@ -134,6 +138,9 @@ void Scene::addObject(const std::shared_ptr<Object> &obj, bool auto_tune) {
     if (auto_tune) {
         autoTune();
     }
+    // update aabb and version
+    visible_chunks_.chunks_.back().aabb = getBoundBox();
+    ++visible_chunks_.version;
     // broadcast event
     emit(AddObject{obj.get()});
 }
@@ -166,6 +173,9 @@ void Scene::removeObject(Object *object, bool auto_tune) {
     if (auto_tune) {
         autoTune();
     }
+    // update aabb and version
+    visible_chunks_.chunks_.back().aabb = getBoundBox();
+    ++visible_chunks_.version;
 }
 
 const std::vector<std::shared_ptr<Object>> &Scene::getObjects() const { return objects_; }
@@ -185,6 +195,9 @@ void Scene::addFlattenComponents(Object *obj) {
         flatten_components_[comp] = obj;
         // add to spatial hashing
         spatial_hashing_.addObject(comp);
+        // add to visible chunk
+        ComponentChunk &chunk = visible_chunks_.chunks_.back();
+        chunk.components_.insert(comp);
         // refit when transform happen
         utils::EventBundle::connect<Primitive3f::TransformUpdate>(
             comp, this, [this, comp](const Primitive3f::TransformUpdate &event) {
@@ -205,6 +218,8 @@ void Scene::removeFlattenComponents(Object *obj) {
         // remove from spatial hashing
         spatial_hashing_.removeObject(comp);
         flatten_components_.erase(comp);
+        ComponentChunk &chunk = visible_chunks_.chunks_.back();
+        chunk.components_.erase(comp);
     });
     // recursive build
     for (auto *sub_obj : obj->objects()) {

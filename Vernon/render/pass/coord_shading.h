@@ -15,8 +15,8 @@ public:
 
 private:
     void renderFace(MaterialRenderGroup &group);
-    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter,
-                            const std::vector<Eigen::Matrix4f> &transforms);
+    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<u32> &ids,
+                            usize instance_count);
     RenderContext *ctx_;
     Coordinator *coord_;
     SurfaceMeshPass mesh_pass_;

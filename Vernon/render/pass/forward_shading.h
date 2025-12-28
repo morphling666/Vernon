@@ -17,8 +17,8 @@ public:
 protected:
     void sortTransparent();
     void renderFace(MaterialRenderGroup &group);
-    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter,
-                            const std::vector<Eigen::Matrix4f> &transforms);
+    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<u32> &ids,
+                            usize instance_count);
     RenderContext *context;
     SurfaceMeshPass *mesh_manager;
     // render opaque faces groups first, then transparent faces groups
