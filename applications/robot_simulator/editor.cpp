@@ -61,7 +61,7 @@ EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light
         buildRenderPass<render::ShadowMapPass>(scene->renderContext(), sun_light, scene->getMeshPass(), 2048, 2048);
     shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass(),
                                                          shadow_pass_->lightVPPort(), shadow_pass_->shadowMapPort());
-    auto *bvh_pass = buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
+    // auto *bvh_pass = buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
     // auto *coord_pass =
     //     scene->buildRenderPass<render::CoordinatorRenderPass>(scene->renderContext(), scene->getCoordinator());
     // auto *outline_pass = scene->buildRenderPass<render::OutlinePass>(scene->renderContext(), scene->getMeshPass());
@@ -79,12 +79,12 @@ EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     };
 
-    scene->addDependency(shadow_pass_, cubemap_pass);
-    // scene->addDependency(cubemap_pass, shading_pass);
-    scene->addDependency(cubemap_pass, shading_pass_);
-    scene->addDependency(shading_pass_, bvh_pass);
-    // scene->addDependency(shading_pass, outline_pass);
-    // scene->addDependency(shading_pass, coord_pass);
+    addDependency(shadow_pass_, cubemap_pass);
+    // addDependency(cubemap_pass, shading_pass);
+    addDependency(cubemap_pass, shading_pass_);
+    // addDependency(shading_pass_, bvh_pass);
+    // addDependency(shading_pass, outline_pass);
+    // addDependency(shading_pass, coord_pass);
 }
 
 SimulationSystem::SimulationSystem(Scene *scene) : scene_(scene) {}
@@ -185,7 +185,7 @@ void SimulationSystem::fixedUpdate() {
 
 void SimulationSystem::update() {}
 
-RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm_(BaseState) {
+RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm_(BaseState), scene_("Scene") {
     // imgui ini config setup
     GUI &gui = *getGUI();
     gui.setupIniConfig(IniConfig{vernon_base_dir + "../applications/robot_simulator/imgui.ini"});
@@ -447,21 +447,21 @@ void RobotSim::sceneSetup() {
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     // simulation_system->loadRobotDescriptionFile(path);
     // updateHierarchy();
-    loadProject();
-    // SphereMeshCreator creator(0.2);
-    // auto mesh = std::make_shared<NonDeformableMesh>("Sphere instance");
-    // auto material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-    // creator.build(mesh.get());
-    // for (int i = 0; i < 20; ++i) {
-    //     for (int j = 0; j < 20; ++j) {
-    //         auto obj = std::make_shared<Object>(utils::format("Object {}{}", i, j));
-    //         auto *comp = obj->addGeometryComponent<NonDeformableMeshComponent>(utils::format("Sphere {}{}", i, j));
-    //         comp->setMesh(mesh);
-    //         comp->translate(Eigen::Vector3f(-10 + i, 10 + j, 0));
-    //         comp->setMaterial(material);
-    //         scene_->addObject(obj);
-    //     }
-    // }
+    // loadProject();
+    SphereMeshCreator creator(0.2);
+    auto mesh = std::make_shared<NonDeformableMesh>("Sphere instance");
+    auto material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+    creator.build(mesh.get());
+    for (int i = 0; i < 20; ++i) {
+        for (int j = 0; j < 20; ++j) {
+            auto obj = std::make_shared<Object>(utils::format("Object {}{}", i, j));
+            auto *comp = obj->addGeometryComponent<NonDeformableMeshComponent>(utils::format("Sphere {}{}", i, j));
+            comp->setMesh(mesh);
+            comp->translate(Eigen::Vector3f(-10 + i, 10 + j, 0));
+            comp->setMaterial(material);
+            scene_.addObject(obj);
+        }
+    }
 }
 
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {

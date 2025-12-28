@@ -28,9 +28,12 @@ void RenderSystem::prolog() {
         for (const auto &chunk : visible_chunks.chunks_) {
             for (const auto &comp : chunk.components_) {
                 mesh_pass_->addVisibleComponent(comp);
+                std::cout << "visible comp=" << comp->name() << std::endl;
             }
         }
+        std::cout << "build data" << std::endl;
         mesh_pass_->buildVisibleData();
+        std::cout << "build data end" << std::endl;
     }
 }
 

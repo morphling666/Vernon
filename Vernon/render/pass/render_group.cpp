@@ -66,13 +66,17 @@ bool GPUBufferObject::valid() const { return id_ != 0; }
 
 void GPUBufferObject::bind() const {
     if (valid()) {
+        std::cout << "bind vbo=" << id_ << std::endl;
         glBindBuffer(gl_buffer_target[static_cast<u32>(target_)], id_);
     }
 }
 
 void GPUBufferObject::unbind() const { glBindBuffer(gl_buffer_target[static_cast<u32>(target_)], 0); }
 
-void GPUBufferObject::releaseResource(u32 id) { glDeleteBuffers(1, &id); }
+void GPUBufferObject::releaseResource(u32 id) {
+    std::cout << "delete vbo=" << id << std::endl;
+    glDeleteBuffers(1, &id);
+}
 
 GPUBufferObject::~GPUBufferObject() { releaseBuffer(); }
 
@@ -93,6 +97,8 @@ void GPUBufferObject::initBufferObject(GLenum target, usize bytes, const void *s
         buffer_bytes_ = bytes;
         // unbind array buffer (keep element buffer bound on VAO creation later)
         glBindBuffer(target, 0);
+        // increase ref count when create
+        BaseType::instance().increaseRef(id_);
         return;
     }
     // if capacity changed, reallocate (rare); else just upload content
@@ -127,6 +133,8 @@ void GPUBufferObject::orphanAndUpload(usize bytes, const void *src) {
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
+u32 GPUBufferObject::getBufferId() const { return id_; }
+
 StreamBufferObject::StreamBufferObject() : GPUBufferObject(GPUBufferTarget::StreamBuffer) {}
 
 StreamBufferObject::StreamBufferObject(const StreamBufferObject &buffer)
@@ -141,17 +149,23 @@ StreamBufferObject::StreamBufferObject(StreamBufferObject &&buffer) noexcept
 
 StreamBufferObject &StreamBufferObject::operator=(const StreamBufferObject &buffer) {
     GPUBufferObject::operator=(buffer);
+    stream_ = buffer.stream_;
     return *this;
 }
 
 StreamBufferObject &StreamBufferObject::operator=(StreamBufferObject &&buffer) noexcept {
     GPUBufferObject::operator=(std::move(buffer));
+    stream_ = std::move(buffer.stream_);
     return *this;
 }
 
 const AttributeStream &StreamBufferObject::streamBuffer() const { return stream_; }
 
-void StreamBufferObject::createStreamBuffer(const AttributeStream &stream) {}
+void StreamBufferObject::createStreamBuffer(const AttributeStream &stream) {
+    stream_ = stream;
+    initBufferObject(GL_ARRAY_BUFFER, stream.layout.attributeBytes(), stream.base_ptr, stream.dynamic);
+    std::cout << "create stream id=" << getBufferId() << ",bytes=" << stream.layout.attributeBytes() << std::endl;
+}
 
 void StreamBufferObject::updateStreamBuffer() {}
 
@@ -170,17 +184,26 @@ IndexBufferObject::IndexBufferObject(IndexBufferObject &&buffer) noexcept
 
 IndexBufferObject &IndexBufferObject::operator=(const IndexBufferObject &buffer) {
     GPUBufferObject::operator=(buffer);
+    index_buffer_ = buffer.index_buffer_;
     return *this;
 }
 
 IndexBufferObject &IndexBufferObject::operator=(IndexBufferObject &&buffer) noexcept {
     GPUBufferObject::operator=(std::move(buffer));
+    index_buffer_ = buffer.index_buffer_;
     return *this;
 }
 
 const IndexBuffer &IndexBufferObject::indexBuffer() const { return index_buffer_; }
 
-void IndexBufferObject::createIndexBuffer(const IndexBuffer &index_buffer) {}
+void IndexBufferObject::createIndexBuffer(const IndexBuffer &index_buffer) {
+    index_buffer_ = index_buffer;
+    initBufferObject(GL_ELEMENT_ARRAY_BUFFER, index_buffer.index_count * sizeof(unsigned int), index_buffer.base_ptr,
+                     index_buffer.dynamic);
+    std::cout << "index buffer length=" << index_buffer.index_count << ", elem bytes=" << sizeof(unsigned int)
+              << std::endl;
+    std::cout << "index buffer id=" << getBufferId() << std::endl;
+}
 
 void IndexBufferObject::updateIndexBuffer() {}
 
@@ -224,6 +247,8 @@ void GPUVertexArrayObject::createArray(const IndexBufferObject &ebo, const std::
     glGenVertexArrays(1, &id_);
 
     glBindVertexArray(id_);
+
+    std::cout << "create vao id=" << id_ << std::endl;
     // bind element buffer
     ebo.bind();
     // declare layout in vbo
@@ -235,18 +260,27 @@ void GPUVertexArrayObject::createArray(const IndexBufferObject &ebo, const std::
         vbo.bind();
         i32 loc = input.location;
         u32 offset = stream.layout.attr_offset.at(input.key);
+        std::cout << "loc =" << loc << std::endl;
         // 4x4 should use 4 location
         // normal case is 1x1,2x1,3x1,4x1, only loop once
         auto dtype = input.key.getDataType();
-        u32 line_per_bytes = input.key.elemNum() * getBytes(dtype);
+        u32 line_per_bytes = input.key.elemNum() * getBytes(dtype) / input.count;
+        std::cout << "offset =" << offset << std::endl;
+        std::cout << "elem num =" << input.key.elemNum() << std::endl;
+        std::cout << "dtype bytes =" << getBytes(dtype) << std::endl;
+        std::cout << "input count =" << input.count << std::endl;
+        std::cout << "stream stride =" << stream.layout.stride << std::endl;
+        std::cout << "line_per_bytes =" << line_per_bytes << std::endl;
         for (int i = 0; i < input.count; ++i) {
-            glEnableVertexAttribArray(loc);
-            glVertexAttribPointer(loc, input.key.elemNum(), GL_FLOAT, GL_FALSE, stream.layout.stride,
+            glEnableVertexAttribArray(loc + i);
+            glVertexAttribPointer(loc + i, input.key.elemNum() / input.count, GL_FLOAT, GL_FALSE, stream.layout.stride,
                                   reinterpret_cast<void *>(offset + i * line_per_bytes));
-
-            glVertexAttribDivisor(loc, stream.divisor);
+            std::cout << "divisor =" << stream.divisor << std::endl;
+            glVertexAttribDivisor(loc + i, stream.divisor);
         }
     }
+    // increase recount
+    BaseType::instance().increaseRef(id_);
 }
 
 bool GPUVertexArrayObject::valid() const { return id_ != 0; }
@@ -259,7 +293,10 @@ void GPUVertexArrayObject::bind() const {
 
 void GPUVertexArrayObject::unbind() const { glBindVertexArray(0); }
 
-void GPUVertexArrayObject::releaseResource(u32 id) { glDeleteVertexArrays(1, &id); }
+void GPUVertexArrayObject::releaseResource(u32 id) {
+    std::cout << "vao delete=" << id << std::endl;
+    glDeleteVertexArrays(1, &id);
+}
 
 GPUVertexArrayObject::~GPUVertexArrayObject() { releaseBuffer(); }
 
@@ -273,6 +310,7 @@ void GPUVertexArrayObject::releaseBuffer() {
 
 void RenderCommandEmitter::drawCall(DrawMode mode, int instance_count) {
     const auto &buffer = ebo_.indexBuffer();
+    // std::cout << "draw count=" << buffer.index_count << ",instance count=" << instance_count << std::endl;
     glDrawElementsInstanced(gl_modes[static_cast<int>(mode)], buffer.index_count, GL_UNSIGNED_INT, 0, instance_count);
     // glDrawElements(gl_modes[static_cast<int>(mode)], index_buffer.size(), GL_UNSIGNED_INT, 0);
 }
@@ -288,6 +326,7 @@ AttrStreamHandle RenderCommandEmitter::addStreamBuffer(const StreamBufferObject 
     }
     auto &slot = streams_[index];
     slot.buffer = buffer;
+    std::cout << "add stream, index=" << index << std::endl;
     slot.alive = true;
     // create attr map
     AttrStreamHandle handle{index, slot.version};
@@ -372,12 +411,14 @@ void MaterialRenderGroup::setMaterial(Material *mat, float transp) {
 }
 
 void MaterialRenderGroup::addGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic,
-                                   const std::string &group_name, const StreamBuffers &buffers) {
+                                   const std::string &group_name, const StreamBuffers &buffers,
+                                   const IndexBufferObject &index_buffer) {
 
     auto &emitter = cmd_emitter_[mesh][group_name];
     for (const auto &buffer : buffers) {
         emitter.addStreamBuffer(buffer.second);
     }
+    emitter.setIndexBuffer(index_buffer);
     instance_map_[mesh].insert(comp);
 }
 
@@ -426,6 +467,7 @@ void MaterialRenderGroup::buildVisibleData() {
             instance_bo.createStreamBuffer(stream);
             instance_batch_.ids[mesh].emplace_back(0);
             for (auto &emitter : cmd_emitter_[mesh]) {
+                std::cout << "mesh add instance vbo:" << mesh << std::endl;
                 emitter.second.addStreamBuffer(instance_bo);
             }
         }
@@ -497,6 +539,10 @@ void SurfaceMeshPass::createStreamBuffers(const geometry::SurfaceMesh *mesh, boo
             // create stream buffer
             streams[tag].createStreamBuffer(stream);
         }
+        // create index buffer
+        const auto &index_buffer = mesh->attributeBuffer(group_name).indexBuffer();
+        IndexBuffer buf{index_buffer.data(), index_buffer.size(), is_dynamic};
+        mesh_index_buffer_[mesh][group_name].createIndexBuffer(buf);
     }
 }
 
@@ -508,7 +554,9 @@ void SurfaceMeshPass::releaseStreamBuffers(const geometry::SurfaceMesh *mesh, co
         for (auto &[tag, stream] : streams) {
             stream.releaseStreamBuffer();
         }
+        mesh_index_buffer_[mesh][group_name].releaseIndexBuffer();
         mesh_streams_[mesh].erase(group_name);
+        mesh_index_buffer_[mesh].erase(group_name);
     }
 }
 
