@@ -10,20 +10,20 @@ using namespace vernon::geometry;
 namespace vernon {
 namespace render {
 
-GLenum gl_modes[] = {GL_POINTS,
-                     GL_LINE_STRIP,
-                     GL_LINE_LOOP,
-                     GL_LINES,
-                     GL_LINE_STRIP_ADJACENCY,
-                     GL_LINES_ADJACENCY,
-                     GL_TRIANGLE_STRIP,
-                     GL_TRIANGLE_FAN,
-                     GL_TRIANGLES,
-                     GL_TRIANGLE_STRIP_ADJACENCY,
-                     GL_TRIANGLES_ADJACENCY,
-                     GL_PATCHES};
+const GLenum gl_modes[] = {GL_POINTS,
+                           GL_LINE_STRIP,
+                           GL_LINE_LOOP,
+                           GL_LINES,
+                           GL_LINE_STRIP_ADJACENCY,
+                           GL_LINES_ADJACENCY,
+                           GL_TRIANGLE_STRIP,
+                           GL_TRIANGLE_FAN,
+                           GL_TRIANGLES,
+                           GL_TRIANGLE_STRIP_ADJACENCY,
+                           GL_TRIANGLES_ADJACENCY,
+                           GL_PATCHES};
 
-GLenum gl_buffer_target[] = {GL_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER};
+const GLenum gl_buffer_target[] = {GL_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER};
 
 GPUBufferObject::GPUBufferObject(GPUBufferTarget target) : target_(target) {}
 
@@ -238,10 +238,11 @@ void GPUVertexArrayObject::createArray(const IndexBufferObject &ebo, const std::
         // 4x4 should use 4 location
         // normal case is 1x1,2x1,3x1,4x1, only loop once
         auto dtype = input.key.getDataType();
-        getBytes(dtype);
+        u32 line_per_bytes = input.key.elemNum() * getBytes(dtype);
         for (int i = 0; i < input.count; ++i) {
             glEnableVertexAttribArray(loc);
-            glVertexAttribPointer(loc, input.key.elemNum(), GL_FLOAT, GL_FALSE, stream.layout.stride, (void *)offset);
+            glVertexAttribPointer(loc, input.key.elemNum(), GL_FLOAT, GL_FALSE, stream.layout.stride,
+                                  reinterpret_cast<void *>(offset + i * line_per_bytes));
 
             glVertexAttribDivisor(loc, stream.divisor);
         }

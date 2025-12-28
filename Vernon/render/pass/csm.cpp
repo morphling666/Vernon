@@ -161,7 +161,7 @@ void ShadowMapPass::renderShadowMap(MaterialRenderGroup &group) {
         usize instance_count = group.getVisibleInstanceNum(mesh);
         for (auto &[gname, emitter] : group.getEmitter(mesh)) {
             for (const auto &id : ids) {
-                inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 2, 1};
+                inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 1, 4};
                 emitter.bindVertexAttrs(shader.getProgramID(), inputs);
                 emitter.drawCall(DrawMode::Triangles, instance_count);
             }
