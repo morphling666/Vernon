@@ -15,6 +15,7 @@ bool VertexAttrTag::operator==(const VertexAttrTag &tag) const {
         if (attr_key_.has_value()) {
             return attr_key_.value() == tag.attr_key_.value();
         }
+        return true;
     }
     return false;
 }

@@ -58,6 +58,8 @@ protected:
     // orphan + map + memcpy + unmap (fast path for GL3.3)
     void orphanAndUpload(usize bytes, const void *src);
 
+    u32 getBufferId() const;
+
 private:
     u32 id_{0};
     usize buffer_bytes_{0};
@@ -216,10 +218,11 @@ public:
     void setMaterial(Material *mat, float transp = 0);
 
     template <typename MeshTy>
-    void addGroup(SurfaceMeshComponent<MeshTy> *comp, const std::string &group_name, const StreamBuffers &buffers) {
+    void addGroup(SurfaceMeshComponent<MeshTy> *comp, const std::string &group_name, const StreamBuffers &buffers,
+                  const IndexBufferObject &index_buffer) {
         const auto *mesh = comp->getMesh();
         constexpr bool is_dynamic = !std::is_same_v<MeshTy, geometry::NonDeformableMesh>;
-        addGroup(comp, mesh, is_dynamic, group_name, buffers);
+        addGroup(comp, mesh, is_dynamic, group_name, buffers, index_buffer);
     }
     template <typename MeshTy> void removeGroup(SurfaceMeshComponent<MeshTy> *comp, const std::string &group_name) {
         const auto *mesh = comp->getMesh();
@@ -246,7 +249,7 @@ public:
 
 private:
     void addGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic, const std::string &group_name,
-                  const StreamBuffers &buffers);
+                  const StreamBuffers &buffers, const IndexBufferObject &index_buffer);
     void removeGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh, const std::string &group_name);
 
     f32 transparency_{0};
@@ -294,7 +297,8 @@ public:
                 mat_group = &opaque_groups_[id];
                 mat_group->setMaterial(const_cast<Material *>(mat_ptr));
             }
-            mat_group->addGroup(comp, group_name, mesh_streams_[mesh][group_name]);
+            mat_group->addGroup(comp, group_name, mesh_streams_[mesh][group_name],
+                                mesh_index_buffer_[mesh][group_name]);
         }
         bindEvents(comp, mesh, is_dynamic);
     }
@@ -328,6 +332,8 @@ private:
     std::unordered_map<render::MaterialId, MaterialRenderGroup> opaque_groups_;
     std::unordered_map<render::MaterialId, MaterialRenderGroup> transparent_groups_;
     std::unordered_map<const geometry::SurfaceMesh *, std::unordered_map<std::string, StreamBuffers>> mesh_streams_;
+    std::unordered_map<const geometry::SurfaceMesh *, std::unordered_map<std::string, IndexBufferObject>>
+        mesh_index_buffer_;
 };
 
 } // namespace render
