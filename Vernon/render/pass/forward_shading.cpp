@@ -47,7 +47,7 @@ void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitt
     inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Normal), 1, 1};
     inputs[2] = ShaderInput{VertexAttrTag(VertexAttrTag::UV2), 2, 1};
     for (const auto &id : ids) {
-        inputs[3] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 2, 1};
+        inputs[3] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 3, 4};
         emitter.bindVertexAttrs(shader.getProgramID(), inputs);
         emitter.drawCall(DrawMode::Triangles, instance_count);
     }
