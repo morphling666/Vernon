@@ -3,7 +3,7 @@
 #include "geometry/surface_mesh/mesh_manager.h"
 #include "logger/logger.h"
 #include "scene/scene.h"
-#include <vector>
+#include "utils/utils.h"
 
 using namespace vernon::geometry;
 
@@ -23,9 +23,96 @@ GLenum gl_modes[] = {GL_POINTS,
                      GL_TRIANGLES_ADJACENCY,
                      GL_PATCHES};
 
+GLenum gl_buffer_target[] = {GL_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER};
+
+GPUBufferObject::GPUBufferObject(GPUBufferTarget target) : target_(target) {}
+
+GPUBufferObject::GPUBufferObject(const GPUBufferObject &buffer) : target_(buffer.target_) { *this = buffer; }
+
+GPUBufferObject::GPUBufferObject(GPUBufferObject &&buffer) noexcept : target_(buffer.target_) {
+    *this = std::move(buffer);
+}
+
+GPUBufferObject &GPUBufferObject::operator=(const GPUBufferObject &buffer) {
+    if (valid()) {
+        // release ref of current id
+        BaseType::instance().decreaseRef(id_);
+    }
+    id_ = buffer.id_;
+    buffer_bytes_ = buffer.buffer_bytes_;
+    target_ = buffer.target_;
+    if (valid()) {
+        // only when buffer id is valid, increase count
+        BaseType::instance().increaseRef(id_);
+    }
+    return *this;
+}
+
+GPUBufferObject &GPUBufferObject::operator=(GPUBufferObject &&buffer) noexcept {
+    if (valid()) {
+        // release ref of current id
+        BaseType::instance().decreaseRef(id_);
+    }
+    // move won't increase ref count
+    id_ = buffer.id_;
+    buffer_bytes_ = buffer.buffer_bytes_;
+    target_ = buffer.target_;
+    // make buffer id invalid
+    buffer.id_ = 0;
+    return *this;
+}
+
+bool GPUBufferObject::valid() const { return id_ != 0; }
+
+void GPUBufferObject::bind() const {
+    if (valid()) {
+        glBindBuffer(gl_buffer_target[static_cast<u32>(target_)], id_);
+    }
+}
+
+void GPUBufferObject::unbind() const { glBindBuffer(gl_buffer_target[static_cast<u32>(target_)], 0); }
+
+void GPUBufferObject::releaseResource(u32 id) { glDeleteBuffers(1, &id); }
+
+GPUBufferObject::~GPUBufferObject() { releaseBuffer(); }
+
+void GPUBufferObject::releaseBuffer() {
+    if (valid()) {
+        // decrease ref count
+        BaseType::instance().decreaseRef(id_);
+        id_ = 0;
+    }
+}
+
+void GPUBufferObject::initBufferObject(GLenum target, usize bytes, const void *src, bool dynamic) {
+    if (!valid()) {
+        glGenBuffers(1, &id_);
+        glBindBuffer(target, id_);
+        // allocate storage now; for dynamic: GL_DYNAMIC_DRAW
+        glBufferData(target, bytes, src, dynamic ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
+        buffer_bytes_ = bytes;
+        // unbind array buffer (keep element buffer bound on VAO creation later)
+        glBindBuffer(target, 0);
+        return;
+    }
+    // if capacity changed, reallocate (rare); else just upload content
+    if (bytes != buffer_bytes_) {
+        glBindBuffer(target, id_);
+        glBufferData(target, bytes, src, dynamic ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW); // reallocate
+        buffer_bytes_ = bytes;
+        glBindBuffer(target, 0);
+    } else {
+        // optional: same size: initial upload using glBufferSubData
+        // glBindBuffer(target, id_);
+        // glBufferSubData(target, 0, bytes, src);
+        // glBindBuffer(target, 0);
+        orphanAndUpload(bytes, src);
+    }
+}
+
 // orphan + map + memcpy + unmap (fast path for GL3.3)
-void orphanAndUpload(GLuint buffer, usize bytes, const void *src) {
-    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+void GPUBufferObject::orphanAndUpload(usize bytes, const void *src) {
+    glBindBuffer(GL_ARRAY_BUFFER, id_);
     // orphan old storage
     glBufferData(GL_ARRAY_BUFFER, bytes, nullptr, GL_DYNAMIC_DRAW);
     // map the buffer for writing
@@ -40,231 +127,156 @@ void orphanAndUpload(GLuint buffer, usize bytes, const void *src) {
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
-// initBufferObject: create or resize VBO and upload initial content
-void initBufferObject(BufferObjectItem &bo, usize bytes, const void *src, bool dynamic) {
-    if (bo.id == 0) {
-        glGenBuffers(1, &bo.id);
-        glBindBuffer(bo.target, bo.id);
-        // allocate storage now; for dynamic: GL_DYNAMIC_DRAW
-        glBufferData(bo.target, bytes, src, dynamic ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
-        bo.size_bytes = bytes;
-        // unbind array buffer (keep element buffer bound on VAO creation later)
-        glBindBuffer(bo.target, 0);
-        return;
-    }
-    // if capacity changed, reallocate (rare); else just upload content
-    if (bytes != bo.size_bytes) {
-        glBindBuffer(bo.target, bo.id);
-        glBufferData(bo.target, bytes, src, dynamic ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW); // reallocate
-        bo.size_bytes = bytes;
-        glBindBuffer(bo.target, 0);
-    } else {
-        // same size: initial upload using glBufferSubData
-        // glBindBuffer(bo.target, bo.id);
-        // glBufferSubData(bo.target, 0, bytes, src);
-        // glBindBuffer(bo.target, 0);
-        orphanAndUpload(bo.id, bytes, src);
-    }
+StreamBufferObject::StreamBufferObject() : GPUBufferObject(GPUBufferTarget::StreamBuffer) {}
+
+StreamBufferObject::StreamBufferObject(const StreamBufferObject &buffer)
+    : GPUBufferObject(GPUBufferTarget::StreamBuffer) {
+    *this = buffer;
 }
 
-// updateAttrData: fast per-frame update for dynamic meshes (positions/normals changed)
-void RenderCommandEmitter::updateAttrData(const std::unordered_set<VertexAttrTag> &tags) {
-
-    // update each attribute VBO using orphan+map (fast GL3.3)
-    for (const auto &tag : tags) {
-        const VertexAttrBuffer &arr = attr_buffer->attributeBuffer().at(tag);
-        size_t bytes = arr.size() * arr.elemNum() * sizeof(float);
-
-        auto it = vbos.find(tag);
-        if (it == vbos.end()) {
-            // attribute was not present before -> create it
-            initBufferObject(vbos[tag], bytes, arr.attr().data(), /*dynamic=*/true);
-        } else {
-            // orphan+upload
-            orphanAndUpload(it->second.id, bytes, arr.attr().data());
-        }
-    }
+StreamBufferObject::StreamBufferObject(StreamBufferObject &&buffer) noexcept
+    : GPUBufferObject(GPUBufferTarget::StreamBuffer) {
+    *this = std::move(buffer);
 }
 
-void RenderCommandEmitter::updateInstanceData(GLuint prog_id, const std::vector<Eigen::Matrix4f> &transforms) {
-    // Create VBO if have no vbo or buffer size changed, otherwise update data only
-    initBufferObject(instance_vbo[prog_id], transforms.size() * sizeof(Eigen::Matrix4f), transforms.data(), true);
+StreamBufferObject &StreamBufferObject::operator=(const StreamBufferObject &buffer) {
+    GPUBufferObject::operator=(buffer);
+    return *this;
 }
 
-void RenderCommandEmitter::bindVertexAttrs(GLuint prog_id, const std::unordered_map<VertexAttrTag, int> &locations) {
-    if (empty()) {
-        // if no data or no binding, direct return
-        return;
-    }
-    auto iter = vao_map.find(prog_id);
-    if (iter != vao_map.end()) {
-        glBindVertexArray(iter->second);
-        return;
-    }
+StreamBufferObject &StreamBufferObject::operator=(StreamBufferObject &&buffer) noexcept {
+    GPUBufferObject::operator=(std::move(buffer));
+    return *this;
+}
 
-    // create VAO for this program
-    GLuint vao = 0;
-    glGenVertexArrays(1, &vao);
-    glBindVertexArray(vao);
+const AttributeStream &StreamBufferObject::streamBuffer() const { return stream_; }
 
+void StreamBufferObject::createStreamBuffer(const AttributeStream &stream) {}
+
+void StreamBufferObject::updateStreamBuffer() {}
+
+void StreamBufferObject::releaseStreamBuffer() { releaseBuffer(); }
+
+IndexBufferObject::IndexBufferObject() : GPUBufferObject(GPUBufferTarget::IndexBuffer) {}
+
+IndexBufferObject::IndexBufferObject(const IndexBufferObject &buffer) : GPUBufferObject(GPUBufferTarget::IndexBuffer) {
+    *this = buffer;
+}
+
+IndexBufferObject::IndexBufferObject(IndexBufferObject &&buffer) noexcept
+    : GPUBufferObject(GPUBufferTarget::IndexBuffer) {
+    *this = std::move(buffer);
+}
+
+IndexBufferObject &IndexBufferObject::operator=(const IndexBufferObject &buffer) {
+    GPUBufferObject::operator=(buffer);
+    return *this;
+}
+
+IndexBufferObject &IndexBufferObject::operator=(IndexBufferObject &&buffer) noexcept {
+    GPUBufferObject::operator=(std::move(buffer));
+    return *this;
+}
+
+const IndexBuffer &IndexBufferObject::indexBuffer() const { return index_buffer_; }
+
+void IndexBufferObject::createIndexBuffer(const IndexBuffer &index_buffer) {}
+
+void IndexBufferObject::updateIndexBuffer() {}
+
+void IndexBufferObject::releaseIndexBuffer() { releaseBuffer(); }
+
+GPUVertexArrayObject::GPUVertexArrayObject(const GPUVertexArrayObject &array) { *this = array; }
+
+GPUVertexArrayObject::GPUVertexArrayObject(GPUVertexArrayObject &&array) noexcept { *this = std::move(array); }
+
+GPUVertexArrayObject &GPUVertexArrayObject::operator=(const GPUVertexArrayObject &array) {
+    if (valid()) {
+        // release ref of current id
+        BaseType::instance().decreaseRef(id_);
+    }
+    id_ = array.id_;
+    if (valid()) {
+        // only when buffer id is valid, increase count
+        BaseType::instance().increaseRef(id_);
+    }
+    return *this;
+}
+
+GPUVertexArrayObject &GPUVertexArrayObject::operator=(GPUVertexArrayObject &&array) noexcept {
+    if (valid()) {
+        // release ref of current id
+        BaseType::instance().decreaseRef(id_);
+    }
+    // move won't increase ref count
+    id_ = array.id_;
+    // make buffer id invalid
+    array.id_ = 0;
+    return *this;
+}
+
+void GPUVertexArrayObject::createArray(const IndexBufferObject &ebo, const std::vector<ShaderInput> &inputs,
+                                       const std::unordered_map<VertexAttrTag, StreamBufferObject> &vbos) {
+
+    // release old vao first
+    releaseBuffer();
+    // create new vao
+    glGenVertexArrays(1, &id_);
+
+    glBindVertexArray(id_);
     // bind element buffer
-    if (ebo.id != 0) {
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo.id);
-    }
-
-    // bind each attribute VBO to attrib location
-    int max_loc = -1;
-    for (const auto &kv : locations) {
-        const VertexAttrTag &tag = kv.first;
-        int loc = kv.second;
-
-        max_loc = loc > max_loc ? loc : max_loc;
-
-        auto v_it = vbos.find(tag);
-        if (v_it == vbos.end()) {
-            continue; // attribute missing
-        }
-
-        GLuint vbo = v_it->second.id;
-        const VertexAttrBuffer &arr = attr_buffer->attributeBuffer().at(tag);
-
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-
-        // stride = elemNum * sizeof(float), offset = 0 (non-interleaved)
-        glEnableVertexAttribArray(loc);
-        glVertexAttribPointer(loc, arr.elemNum(), GL_FLOAT, GL_FALSE, arr.elemNum() * sizeof(float), (void *)0);
-    }
-
-    if (instance_vbo.count(prog_id)) {
-        max_loc += 1;
-        glBindBuffer(GL_ARRAY_BUFFER, instance_vbo[prog_id].id);
-
-        // mat4 occupies 4 locations
-        for (int i = 0; i < 4; i++) {
-            int loc = max_loc + i;
+    ebo.bind();
+    // declare layout in vbo
+    for (const auto &input : inputs) {
+        // const auto &handle = attr_to_stream_[input.key];
+        // auto &slot = streams_[handle.index];
+        const auto &vbo = vbos.at(input.key);
+        const auto &stream = vbo.streamBuffer();
+        vbo.bind();
+        i32 loc = input.location;
+        u32 offset = stream.layout.attr_offset.at(input.key);
+        // 4x4 should use 4 location
+        // normal case is 1x1,2x1,3x1,4x1, only loop once
+        auto dtype = input.key.getDataType();
+        getBytes(dtype);
+        for (int i = 0; i < input.count; ++i) {
             glEnableVertexAttribArray(loc);
+            glVertexAttribPointer(loc, input.key.elemNum(), GL_FLOAT, GL_FALSE, stream.layout.stride, (void *)offset);
 
-            glVertexAttribPointer(loc, 4, GL_FLOAT, GL_FALSE, sizeof(Eigen::Matrix4f), (void *)(sizeof(float) * 4 * i));
-            // THIS makes it per-instance
-            glVertexAttribDivisor(loc, 1);
+            glVertexAttribDivisor(loc, stream.divisor);
         }
     }
-
-    // unbind array buffer and bind VAO
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glBindVertexArray(vao);
-
-    vao_map[prog_id] = vao;
 }
 
-void RenderCommandEmitter::setAttrBuffer(const geometry::PrimitiveAttrBuffer *attrs, bool dynamic) {
-    attr_buffer = attrs;
-    is_dynamic = dynamic;
+bool GPUVertexArrayObject::valid() const { return id_ != 0; }
 
-    // create VBOs for each attribute
-    for (const auto &kv : attrs->attributeBuffer()) {
-        const VertexAttrTag &tag = kv.first;
-        const VertexAttrBuffer &buffer = kv.second;
-        size_t bytes = buffer.size() * buffer.elemNum() * sizeof(float);
-        initBufferObject(vbos[tag], bytes, buffer.attr().data(), dynamic);
+void GPUVertexArrayObject::bind() const {
+    if (valid()) {
+        glBindVertexArray(id_);
     }
+}
 
-    // index buffer
-    const auto &idx = attrs->indexBuffer();
-    size_t idx_bytes = idx.size() * sizeof(uint32_t);
-    ebo.target = GL_ELEMENT_ARRAY_BUFFER;
-    initBufferObject(ebo, idx_bytes, idx.data(), dynamic);
+void GPUVertexArrayObject::unbind() const { glBindVertexArray(0); }
+
+void GPUVertexArrayObject::releaseResource(u32 id) { glDeleteVertexArrays(1, &id); }
+
+GPUVertexArrayObject::~GPUVertexArrayObject() { releaseBuffer(); }
+
+void GPUVertexArrayObject::releaseBuffer() {
+    if (valid()) {
+        // decrease ref count
+        BaseType::instance().decreaseRef(id_);
+        id_ = 0;
+    }
 }
 
 void RenderCommandEmitter::drawCall(DrawMode mode, int instance_count) {
-    const auto &index_buffer = attr_buffer->indexBuffer();
-    glDrawElementsInstanced(gl_modes[static_cast<int>(mode)], index_buffer.size(), GL_UNSIGNED_INT, 0, instance_count);
+    const auto &buffer = ebo_.indexBuffer();
+    glDrawElementsInstanced(gl_modes[static_cast<int>(mode)], buffer.index_count, GL_UNSIGNED_INT, 0, instance_count);
     // glDrawElements(gl_modes[static_cast<int>(mode)], index_buffer.size(), GL_UNSIGNED_INT, 0);
 }
 
-void RenderCommandEmitter::clear() {
-    // delete old buffer when attr buffer update
-    // Best practice: unbind before deleting to avoid any potential issues
-    // Unbind EBO first (EBO binding is stored in VAO state)
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-    // Unbind any bound VAO
-    glBindVertexArray(0);
-    // Unbind array buffer
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-
-    // Delete VAOs first
-    for (auto &vao : vao_map) {
-        if (vao.second) {
-            GLuint tmp = vao.second;
-            glDeleteVertexArrays(1, &tmp);
-        }
-    }
-    vao_map.clear();
-
-    // Delete VBOs (attribute buffers)
-    for (auto &vbo : vbos) {
-        if (vbo.second.id) {
-            glDeleteBuffers(1, &vbo.second.id);
-        }
-    }
-    vbos.clear();
-
-    // Delete instance VBOs
-    for (auto &vbo : instance_vbo) {
-        if (vbo.second.id) {
-            glDeleteBuffers(1, &vbo.second.id);
-        }
-    }
-    instance_vbo.clear();
-
-    // Delete EBO last
-    if (ebo.id) {
-        glDeleteBuffers(1, &ebo.id);
-        ebo.id = 0;
-    }
-    attr_buffer = nullptr;
-}
-
-Option<AttrStreamHandle> RenderCommandEmitter::getHandle(const VertexAttrTag &tag) const {
-    auto it = attr_to_stream_.find(tag);
-    if (it != attr_to_stream_.end()) {
-        if (valid(it->second)) {
-            return it->second;
-        }
-    }
-    return std::nullopt;
-}
-
-void RenderCommandEmitter::registerAttrBuffer(const geometry::PrimitiveAttrBuffer &attrs, bool dynamic) {
-    // register vertex streams
-    for (const auto &[tag, buf] : attrs.attributeBuffer()) {
-        AttributeStream stream;
-        stream.base_ptr = buf.attr().data();
-        stream.dynamic = is_dynamic;
-        DataType dtype = tag.getDataType();
-        stream.layout.stride = buf.elemNum() * getBytes(dtype);
-        stream.layout.count = buf.size();
-        VertexAttribute vattr{tag, 0, tag.elemNum(), dtype};
-        stream.layout.vertex_attrs[tag] = std::move(vattr);
-        registerAttrStream(stream);
-    }
-    // register index buffer
-    const auto &idx_buf = attrs.indexBuffer();
-    IndexBuffer index_buffer{idx_buf.data(), idx_buf.size()};
-    setIndexBuffer(index_buffer);
-}
-
-void RenderCommandEmitter::releaseAttrBuffer(const geometry::PrimitiveAttrBuffer &attrs) {
-    for (const auto &[tag, buf] : attrs.attributeBuffer()) {
-        const auto &handle = attr_to_stream_[tag];
-        releaseAttrStream(handle);
-    }
-
-    // delete index buffer
-    glDeleteBuffers(1, &ebo.id);
-}
-
-AttrStreamHandle RenderCommandEmitter::registerAttrStream(const AttributeStream &stream) {
+AttrStreamHandle RenderCommandEmitter::addStreamBuffer(const StreamBufferObject &buffer) {
     u32 index = 0;
     if (!free_list_.empty()) {
         index = free_list_.back();
@@ -274,30 +286,18 @@ AttrStreamHandle RenderCommandEmitter::registerAttrStream(const AttributeStream 
         streams_.emplace_back();
     }
     auto &slot = streams_[index];
-    slot.stream = stream;
+    slot.buffer = buffer;
     slot.alive = true;
     // create attr map
     AttrStreamHandle handle{index, slot.version};
-    for (const auto &vattr : stream.layout.vertex_attrs) {
+    for (const auto &vattr : buffer.streamBuffer().layout.attr_offset) {
         attr_to_stream_[vattr.first] = handle;
     }
-    // create attribute buffer
-    initBufferObject(slot.bo, stream.layout.attributeBytes(), stream.base_ptr, stream.dynamic);
+
     return handle;
 }
 
-bool RenderCommandEmitter::updateAttrStream(const VertexAttrTag &tag, const AttributeStream &stream) {
-    auto handle = getHandle(tag);
-    if (handle.has_value()) {
-        auto &slot = streams_[handle.value().index];
-        slot.stream = stream;
-        initBufferObject(slot.bo, stream.layout.attributeBytes(), stream.base_ptr, stream.dynamic);
-        return true;
-    }
-    return false;
-}
-
-void RenderCommandEmitter::releaseAttrStream(const AttrStreamHandle &h) {
+void RenderCommandEmitter::removeStreamBuffer(const AttrStreamHandle &h) {
     if (!valid(h)) {
         return;
     }
@@ -307,63 +307,57 @@ void RenderCommandEmitter::releaseAttrStream(const AttrStreamHandle &h) {
     slot.version++; // invalidate old handles
     free_list_.push_back(h.index);
     // delete buffer
-    glDeleteBuffers(1, &slot.bo.id);
+    slot.buffer.releaseStreamBuffer();
 
     // remove attribute mappings
-    VertexAttrTag tag;
+    std::vector<VertexAttrTag> tags;
     for (auto &[attr, handle] : attr_to_stream_) {
         if (handle.index == h.index) {
-            tag = attr;
-            break;
+            tags.emplace_back(attr);
         }
     }
-    attr_to_stream_.erase(tag);
+    for (const auto &tag : tags) {
+        attr_to_stream_.erase(tag);
+    }
 }
 
-void RenderCommandEmitter::setIndexBuffer(const IndexBuffer &index_buffer) {
-    // index buffer
-    usize idx_bytes = index_buffer.index_count * sizeof(u32);
-    ebo.target = GL_ELEMENT_ARRAY_BUFFER;
-    initBufferObject(ebo, idx_bytes, index_buffer.base_ptr, index_buffer.dynamic);
+bool RenderCommandEmitter::valid(const AttrStreamHandle &h) const {
+    return h.index < streams_.size() && streams_[h.index].alive && h.version == streams_[h.index].version;
 }
 
-void RenderCommandEmitter::bindVertexAttr(GLuint prog_id, const std::vector<ShaderInput> &inputs) {
+void RenderCommandEmitter::setIndexBuffer(const IndexBufferObject &buffer) { ebo_ = buffer; }
+
+void RenderCommandEmitter::bindVertexAttrs(u32 prog_id, const std::vector<ShaderInput> &inputs) {
     // find cache first
-    auto iter = vao_map.find(prog_id);
-    if (iter != vao_map.end()) {
-        glBindVertexArray(iter->second);
+    auto iter = vaos_.find(prog_id);
+    if (iter != vaos_.end()) {
+        iter->second.bind();
         return;
     }
     // create VAO for this program
-    GLuint vao = 0;
-    glGenVertexArrays(1, &vao);
-    glBindVertexArray(vao);
-    // bind element buffer
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo.id);
+    GPUVertexArrayObject &vao = vaos_[prog_id];
 
+    std::unordered_map<VertexAttrTag, StreamBufferObject> vbos;
     for (const auto &input : inputs) {
         const auto &handle = attr_to_stream_[input.key];
         auto &slot = streams_[handle.index];
-        glBindBuffer(GL_ARRAY_BUFFER, slot.bo.id);
-        i32 loc = input.location;
-        auto &vattr = slot.stream.layout.vertex_attrs[input.key];
-        // 4x4 should use 4 location
-        // normal case is 1x1,2x1,3x1,4x1, only loop once
-        for (int i = 0; i < input.count; ++i) {
-            glEnableVertexAttribArray(loc);
-            glVertexAttribPointer(loc, vattr.elem_num, GL_FLOAT, GL_FALSE, slot.stream.layout.stride,
-                                  (void *)vattr.offset);
-
-            glVertexAttribDivisor(loc, slot.stream.divisor);
-        }
+        vbos[input.key] = slot.buffer;
     }
 
-    vaos_[prog_id] = vao;
+    vao.createArray(ebo_, inputs, vbos);
 }
 
 RenderCommandEmitter::~RenderCommandEmitter() { clear(); }
 
-bool RenderCommandEmitter::empty() const { return !attr_buffer || !attr_buffer->size(); }
+bool RenderCommandEmitter::empty() const { return false; }
+
+void RenderCommandEmitter::clear() {
+    streams_.clear();
+    attr_to_stream_.clear();
+    vaos_.clear();
+    free_list_.clear();
+    ebo_.releaseIndexBuffer();
+}
 
 // shader0: draw comp0-mesh0,comp1-mesh1,comp2-mesh0, instance=2
 // shader1: draw comp0-mesh0,comp1-mesh1, instance=1
@@ -377,29 +371,98 @@ void MaterialRenderGroup::setMaterial(Material *mat, float transp) {
 }
 
 void MaterialRenderGroup::addGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic,
-                                   const std::string &group_name) {
+                                   const std::string &group_name, const StreamBuffers &buffers) {
 
-    mesh_groups_[mesh].insert(group_name);
+    auto &emitter = cmd_emitter_[mesh][group_name];
+    for (const auto &buffer : buffers) {
+        emitter.addStreamBuffer(buffer.second);
+    }
     instance_map_[mesh].insert(comp);
 }
 
 void MaterialRenderGroup::removeGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh,
                                       const std::string &group_name) {
-    mesh_groups_[mesh].erase(group_name);
+    cmd_emitter_[mesh].erase(group_name);
     instance_map_[mesh].erase(comp);
+}
+
+void MaterialRenderGroup::addVisibleGroup(const Primitive3f *comp, const geometry::SurfaceMesh *mesh,
+                                          const std::string &group_name) {
+    instance_batch_.instance[mesh].emplace_back(comp);
+    instance_batch_.transform[mesh].emplace_back(comp->model());
+}
+
+void MaterialRenderGroup::buildVisibleData() {
+    if (transparency_ > utils::epsilon<float>()) {
+        // transparent group only use instance_count=1
+        for (const auto &[mesh, comps] : instance_batch_.instance) {
+            for (usize i = 0; i < comps.size(); ++i) {
+                const auto &transform = instance_batch_.transform[mesh][i];
+                // make id as slot id
+                VertexAttrTag tag(VertexAttrTag::Transform, i);
+                AttributeLayout layout{sizeof(Eigen::Matrix4f), static_cast<u32>(transform.size()), {}};
+                layout.attr_offset[tag] = 0;
+                AttributeStream stream{layout, transform.data(), 1, true};
+                StreamBufferObject instance_bo;
+                instance_bo.createStreamBuffer(stream);
+                instance_batch_.ids[mesh].emplace_back(i);
+
+                for (auto &emitter : cmd_emitter_[mesh]) {
+                    emitter.second.addStreamBuffer(instance_bo);
+                }
+            }
+        }
+    } else {
+        // opaque
+        for (const auto &[mesh, comps] : instance_batch_.instance) {
+            const auto &transform = instance_batch_.transform[mesh];
+            // make id as slot id
+            VertexAttrTag tag(VertexAttrTag::Transform);
+            AttributeLayout layout{sizeof(Eigen::Matrix4f), static_cast<u32>(transform.size()), {}};
+            layout.attr_offset[tag] = 0;
+            AttributeStream stream{layout, transform.data(), 1, true};
+            StreamBufferObject instance_bo;
+            instance_bo.createStreamBuffer(stream);
+            instance_batch_.ids[mesh].emplace_back(0);
+            for (auto &emitter : cmd_emitter_[mesh]) {
+                emitter.second.addStreamBuffer(instance_bo);
+            }
+        }
+    }
+}
+
+void MaterialRenderGroup::clearVisibleData() {
+    instance_batch_.instance.clear();
+    instance_batch_.ids.clear();
+    instance_batch_.transform.clear();
 }
 
 usize MaterialRenderGroup::getInstanceNum(const geometry::SurfaceMesh *mesh) const {
     return instance_map_.at(mesh).size();
 }
 
-const std::unordered_set<std::string> &MaterialRenderGroup::getMeshGroups(const geometry::SurfaceMesh *mesh) const {
-    return mesh_groups_.at(mesh);
+MaterialId MaterialRenderGroup::getMaterialId() const { return reinterpret_cast<MaterialId>(material_); }
+
+const std::unordered_map<const geometry::SurfaceMesh *, std::vector<u32>> &
+MaterialRenderGroup::getVisibleInstance() const {
+    return instance_batch_.ids;
 }
 
-const std::unordered_set<const Primitive3f *> &
-MaterialRenderGroup::getInstanceMap(const geometry::SurfaceMesh *mesh) const {
-    return instance_map_.at(mesh);
+usize MaterialRenderGroup::getVisibleInstanceNum(const geometry::SurfaceMesh *mesh) const {
+    if (!instance_batch_.ids.count(mesh)) {
+        // no instance now
+        return 0;
+    }
+    if (instance_batch_.ids.at(mesh).size() == 1) {
+        return instance_batch_.instance.at(mesh).size();
+    }
+    // transparent group use instance 1
+    return 1;
+}
+
+std::unordered_map<std::string, RenderCommandEmitter> &
+MaterialRenderGroup::getEmitter(const geometry::SurfaceMesh *mesh) {
+    return cmd_emitter_[mesh];
 }
 
 void SurfaceMeshPass::addObject(Object *obj) {
@@ -416,28 +479,36 @@ void SurfaceMeshPass::removeObject(Object *obj) {
     }
 }
 
-void SurfaceMeshPass::promoteRenderCommandEmitter(const geometry::SurfaceMesh *mesh, bool is_dynamic,
-                                                  const std::string &group_name) {
+void SurfaceMeshPass::createStreamBuffers(const geometry::SurfaceMesh *mesh, bool is_dynamic,
+                                          const std::string &group_name) {
 
-    if (!cmd_emitter_.count(mesh) || !cmd_emitter_[mesh].count(group_name)) {
+    if (!mesh_streams_.count(mesh) || !mesh_streams_[mesh].count(group_name)) {
         // register vertex attrs
-        RenderCommandEmitter &emitter = cmd_emitter_[mesh][group_name];
-        emitter.registerAttrBuffer(mesh->attributeBuffer(group_name));
+        auto &streams = mesh_streams_[mesh][group_name];
+        for (const auto &[tag, buf] : mesh->attributeBuffer(group_name).attributeBuffer()) {
+            AttributeStream stream;
+            stream.base_ptr = buf.attr().data();
+            stream.dynamic = is_dynamic;
+            // setup layout
+            stream.layout.stride = buf.elemNum() * getBytes(tag.getDataType());
+            stream.layout.count = buf.size();
+            stream.layout.attr_offset[tag] = 0;
+            // create stream buffer
+            streams[tag].createStreamBuffer(stream);
+        }
     }
 }
 
-void SurfaceMeshPass::demoteRenderCommandEmitter(const geometry::SurfaceMesh *mesh, const std::string &group_name) {
+void SurfaceMeshPass::releaseStreamBuffers(const geometry::SurfaceMesh *mesh, const std::string &group_name) {
 
-    if (cmd_emitter_.count(mesh) && cmd_emitter_.at(mesh).count(group_name)) {
+    if (mesh_streams_.count(mesh) && mesh_streams_.at(mesh).count(group_name)) {
         // register vertex attrs
-        RenderCommandEmitter &emitter = cmd_emitter_[mesh][group_name];
-        emitter.releaseAttrBuffer(mesh->attributeBuffer(group_name));
-        cmd_emitter_.erase(mesh);
+        auto &streams = mesh_streams_[mesh][group_name];
+        for (auto &[tag, stream] : streams) {
+            stream.releaseStreamBuffer();
+        }
+        mesh_streams_[mesh].erase(group_name);
     }
-}
-
-RenderCommandEmitter &SurfaceMeshPass::getEmitter(const geometry::SurfaceMesh *mesh, const std::string &group_name) {
-    return cmd_emitter_[mesh][group_name];
 }
 
 void SurfaceMeshPass::bindEvents(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic) {
@@ -448,7 +519,7 @@ void SurfaceMeshPass::bindEvents(Primitive3f *comp, const geometry::SurfaceMesh 
             comp, this, [this, mesh](const Primitive3f::TransformUpdate &event) {
                 /// TODO: updateAttrStream if DeformableMesh/EditableMesh update attr or EditableMesh update topo
                 for (const auto &group : mesh->meshGroups()) {
-                    RenderCommandEmitter &emitter = cmd_emitter_[mesh][group.first];
+                    auto &streams = mesh_streams_[mesh][group.first];
                     // emitter.updateAttrStream(tag, stream);
                 }
             });
@@ -458,6 +529,77 @@ void SurfaceMeshPass::bindEvents(Primitive3f *comp, const geometry::SurfaceMesh 
 
 void SurfaceMeshPass::unbindEvents(Primitive3f *comp) {
     utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(comp, this);
+}
+
+void SurfaceMeshPass::addVisibleComponent(const Primitive3f *comp) {
+    const SurfaceMesh *mesh = nullptr;
+    if (const auto *mesh_comp = dynamic_cast<const NonDeformableMeshComponent *>(comp)) {
+        mesh = mesh_comp->getMesh();
+        for (const auto &mat : mesh_comp->materials()) {
+            const auto *mat_ptr = mat.second.read();
+            auto id = mat.second.id().value();
+            const auto &group_name = mat.first;
+
+            MaterialRenderGroup *mat_group = nullptr;
+            if (mat_ptr->isTransparent()) {
+                /// TODO: get transparency
+                mat_group = &transparent_groups_[id];
+            } else {
+                mat_group = &opaque_groups_[id];
+            }
+            mat_group->addVisibleGroup(comp, mesh, group_name);
+        }
+    } else if (const auto *mesh_comp = dynamic_cast<const DeformableMeshComponent *>(comp)) {
+        mesh = mesh_comp->getMesh();
+        for (const auto &mat : mesh_comp->materials()) {
+            const auto *mat_ptr = mat.second.read();
+            auto id = mat.second.id().value();
+            const auto &group_name = mat.first;
+
+            MaterialRenderGroup *mat_group = nullptr;
+            if (mat_ptr->isTransparent()) {
+                /// TODO: get transparency
+                mat_group = &transparent_groups_[id];
+            } else {
+                mat_group = &opaque_groups_[id];
+            }
+            mat_group->addVisibleGroup(comp, mesh, group_name);
+        }
+    } else if (const auto *mesh_comp = dynamic_cast<const EditableMeshComponent *>(comp)) {
+        mesh = mesh_comp->getMesh();
+        for (const auto &mat : mesh_comp->materials()) {
+            const auto *mat_ptr = mat.second.read();
+            auto id = mat.second.id().value();
+            const auto &group_name = mat.first;
+
+            MaterialRenderGroup *mat_group = nullptr;
+            if (mat_ptr->isTransparent()) {
+                /// TODO: get transparency
+                mat_group = &transparent_groups_[id];
+            } else {
+                mat_group = &opaque_groups_[id];
+            }
+            mat_group->addVisibleGroup(comp, mesh, group_name);
+        }
+    }
+}
+
+void SurfaceMeshPass::buildVisibleData() {
+    for (auto &[id, group] : opaque_groups_) {
+        group.buildVisibleData();
+    }
+    for (auto &[id, group] : transparent_groups_) {
+        group.buildVisibleData();
+    }
+}
+
+void SurfaceMeshPass::clearVisibleData() {
+    for (auto &[id, group] : opaque_groups_) {
+        group.clearVisibleData();
+    }
+    for (auto &[id, group] : transparent_groups_) {
+        group.clearVisibleData();
+    }
 }
 
 } // namespace render

@@ -22,8 +22,8 @@ public:
 
 private:
     void renderFace(MaterialRenderGroup &group);
-    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter,
-                            const std::vector<Eigen::Matrix4f> &transforms);
+    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<u32> &ids,
+                            usize instance_count);
 
     RenderContext *ctx_;
     Eigen::Vector3f color_;

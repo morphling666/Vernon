@@ -3,23 +3,15 @@
 
 #include "arch/ecs/system.h"
 #include "render_graph.h"
-#include "scene/component/primitive.h"
 #include "scene/scene.h"
 #include "utils/types.h"
-#include <unordered_map>
-#include <vector>
 
 namespace vernon::render {
 
-struct InstanceData {
-    std::unordered_map<render::MaterialId, std::vector<Eigen::Matrix4f>> transform;
-    std::unordered_map<render::MaterialId, std::vector<Primitive3f *>> instance;
-    usize version{0};
-};
-
-class RenderSystem : SystemBase {
+class RenderSystem : public SystemBase {
 public:
     RenderSystem(Scene *scene);
+
     void update() override;
     /// \brief build render pass into render graph
     template <typename RenderPassType, typename... Args> RenderPassType *buildRenderPass(Args &&...args) {
@@ -34,15 +26,13 @@ private:
     /// \brief collect instance and bind stream
     void prolog();
 
-    void collectInstanceData(const Primitive3f *comp);
-
     Scene *scene_;
 
     SurfaceMeshPass *mesh_pass_;
 
     RenderGraph render_graph_;
 
-    InstanceData instance_data_;
+    u32 last_visible_version_{0};
 };
 
 } // namespace vernon::render

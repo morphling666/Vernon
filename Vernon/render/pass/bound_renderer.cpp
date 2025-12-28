@@ -1,4 +1,5 @@
 #include "bound_renderer.h"
+#include "render/pass/render_group.h"
 #include "scene/assets.h"
 #include "scene/scene.h"
 
@@ -57,7 +58,38 @@ void BVHRenderPass::updateBVH() {
         // lines_.addAABB(node.box);
     });
     emitter_.clear();
-    emitter_.setAttrBuffer(&lines_);
+    for (const auto &[tag, buf] : lines_.attributeBuffer()) {
+        AttributeStream stream;
+        stream.base_ptr = buf.attr().data();
+        stream.dynamic = false;
+        // setup layout
+        stream.layout.stride = buf.elemNum() * getBytes(tag.getDataType());
+        stream.layout.count = buf.size();
+        stream.layout.attr_offset[tag] = 0;
+        // create stream buffer
+        StreamBufferObject vbo;
+        vbo.createStreamBuffer(stream);
+        emitter_.addStreamBuffer(vbo);
+    }
+    // transform buffer
+    VertexAttrTag tag = VertexAttrTag(VertexAttrTag::Transform);
+    AttributeStream stream;
+    stream.base_ptr = transform_.data();
+    stream.dynamic = false;
+    // setup layout
+    stream.layout.stride = sizeof(Eigen::Matrix4f);
+    stream.layout.count = 1;
+    stream.layout.attr_offset[tag] = 0;
+    stream.divisor = 1;
+    // create stream buffer
+    StreamBufferObject instance_vbo;
+    instance_vbo.createStreamBuffer(stream);
+    emitter_.addStreamBuffer(instance_vbo);
+    // instance buffer
+    IndexBufferObject ebo;
+    const auto &index_buffer = lines_.indexBuffer();
+    ebo.createIndexBuffer(IndexBuffer{index_buffer.data(), index_buffer.size(), false});
+    emitter_.setIndexBuffer(ebo);
 }
 
 void BVHRenderPass::render() {
@@ -65,6 +97,7 @@ void BVHRenderPass::render() {
     std::shared_ptr<Camera> camera = ctx_->scene->getActiveCamera();
 
     Eigen::Vector3f color(0.0f, 0.8f, 1.0f);
+    glDepthMask(GL_FALSE);
     // draw
     shader_.shaderBind();
     std::unordered_map<VertexAttrTag, int> locations;
@@ -73,12 +106,14 @@ void BVHRenderPass::render() {
 
     shader_.SetUniformLocation(color.data(), UniformType::VECTOR3, 1, "color");
 
-    locations[VertexAttrTag{VertexAttrTag::Position}] = 0;
-    std::vector<Eigen::Matrix4f> transform{Eigen::Matrix4f::Identity()};
-    emitter_.updateInstanceData(shader_.getProgramID(), transform);
-    emitter_.bindVertexAttrs(shader_.getProgramID(), locations);
+    std::vector<ShaderInput> inputs(2);
+    inputs[0] = ShaderInput{VertexAttrTag(VertexAttrTag::Position), 0, 1};
+    inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform), 0, 4};
+    emitter_.bindVertexAttrs(shader_.getProgramID(), inputs);
     emitter_.drawCall(DrawMode::Lines);
     shader_.shaderRelease();
+
+    glDepthMask(GL_TRUE);
 }
 
 } // namespace vernon::render

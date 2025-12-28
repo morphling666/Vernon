@@ -25,7 +25,7 @@ using CameraId = size_t;
 /// \brief chunk-level info
 struct ComponentChunk {
     AxisAlignedBound3f aabb;
-    std::vector<Primitive3f *> components_;
+    std::unordered_set<Primitive3f *> components_;
 };
 
 struct ComponentChunks {

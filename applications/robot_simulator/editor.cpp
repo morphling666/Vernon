@@ -32,34 +32,7 @@
 
 namespace vernon {
 
-SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
-    scene->initScene();
-
-    std::shared_ptr<DirectionalLight> sun_light =
-        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, 1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
-    scene->addLight(sun_light);
-    // scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
-    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(10, 10, 10), Eigen::Vector3f(2, 2, 2)));
-    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(-10, 10, 10), Eigen::Vector3f(2, 2, 2)));
-    // scene->addLight(std::make_shared<SpotLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(0, -1, -1),
-    //                                             Eigen::Vector3f(100, 100, 100), PI / 6, PI / 3));
-    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
-
-    float z_near = 0.1f;
-    float z_far = 1000.0f;
-    // default camera
-    // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
-    //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
-    PerspCameraParam param;
-    param.eye = Eigen::Vector3f(0.0f, -2.0f, 0.0f);
-    param.focus = Eigen::Vector3f(0, 0, 0);
-    param.width = scene->width();
-    param.height = scene->height();
-    param.z_near = z_near;
-    param.z_far = z_far;
-    auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
-    CameraId id = scene->addCamera(default_camera);
-    scene->activeCameraById(id);
+EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light) : render::RenderSystem(scene) {
     // setup render pass
     // std::array<std::string, 6> faces{
     //     vernon::vernon_base_dir + "models/cubemap/Skybox/posx.jpg",
@@ -78,17 +51,17 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     };
     // cubemap
-    auto *cubemap_pass = scene->buildRenderPass<render::CubeMapEnvironmentPass>(scene->renderContext(), faces);
+    auto *cubemap_pass = buildRenderPass<render::CubeMapEnvironmentPass>(scene->renderContext(), faces);
     // std::shared_ptr<render::BloomPass> bloom_pass = render_graph.buildPass<render::BloomPass>(2048, 2048, 2);
     // forward pass, shadow pass + cubmap pass shading pass
     // shading_pass = scene->buildRenderPass<render::ForwardShading>(scene->renderContext(), scene->meshPass());
     // shadow_pass = scene->buildRenderPass<render::CascadedShadowMapPass>(scene->renderContext(), scene->meshPass(),
     //                                                                     sun_light, 2048, 2048);
-    shadow_pass = scene->buildRenderPass<render::ShadowMapPass>(scene->renderContext(), sun_light.get(),
-                                                                scene->getMeshPass(), 2048, 2048);
-    shading_pass = scene->buildRenderPass<render::ForwardPass>(
-        scene->renderContext(), scene->getMeshPass(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
-    // auto *bvh_pass = scene->buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
+    shadow_pass_ =
+        buildRenderPass<render::ShadowMapPass>(scene->renderContext(), sun_light, scene->getMeshPass(), 2048, 2048);
+    shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass(),
+                                                         shadow_pass_->lightVPPort(), shadow_pass_->shadowMapPort());
+    auto *bvh_pass = buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
     // auto *coord_pass =
     //     scene->buildRenderPass<render::CoordinatorRenderPass>(scene->renderContext(), scene->getCoordinator());
     // auto *outline_pass = scene->buildRenderPass<render::OutlinePass>(scene->renderContext(), scene->getMeshPass());
@@ -98,7 +71,7 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
     //  std::shared_ptr<render::LightingPass> light_pass =
     //      render_graph.buildPass<render::LightingPass>(scene->renderContext(), gbuffer_pass, scene->framebuffer());
     //  std::shared_ptr<render::SSAOPass> ao_pass = render_graph.buildPass<render::SSAOPass>(gbuffer_pass);
-    cubemap_pass->prolog = [this]() {
+    cubemap_pass->prolog = [this, scene]() {
         // after shadow pass, bind default framebuffer for cubemap pass and shading pass
         const render::FrameBuffer &framebuffer = scene->framebuffer();
         VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
@@ -106,17 +79,13 @@ SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     };
 
-    scene->addDependency(shadow_pass, cubemap_pass);
+    scene->addDependency(shadow_pass_, cubemap_pass);
     // scene->addDependency(cubemap_pass, shading_pass);
-    scene->addDependency(cubemap_pass, shading_pass);
-    // scene->addDependency(shading_pass, bvh_pass);
+    scene->addDependency(cubemap_pass, shading_pass_);
+    scene->addDependency(shading_pass_, bvh_pass);
     // scene->addDependency(shading_pass, outline_pass);
     // scene->addDependency(shading_pass, coord_pass);
 }
-
-void SceneSystem::fixedUpdate() {}
-
-void SceneSystem::update() { scene->render(); }
 
 SimulationSystem::SimulationSystem(Scene *scene) : scene_(scene) {}
 
@@ -380,13 +349,39 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm_(BaseState) {
 }
 
 void RobotSim::sceneSetup() {
+    scene_.initScene();
+
+    std::shared_ptr<DirectionalLight> sun_light =
+        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, 1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
+    scene_.addLight(sun_light);
+    // scene_.addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
+    // scene_.addLight(std::make_shared<PointLight>(Eigen::Vector3f(10, 10, 10), Eigen::Vector3f(2, 2, 2)));
+    // scene_.addLight(std::make_shared<PointLight>(Eigen::Vector3f(-10, 10, 10), Eigen::Vector3f(2, 2, 2)));
+    // scene_.addLight(std::make_shared<SpotLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(0, -1, -1),
+    //                                             Eigen::Vector3f(100, 100, 100), PI / 6, PI / 3));
+    // scene_.addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
+
+    float z_near = 0.1f;
+    float z_far = 1000.0f;
+    // default camera
+    // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
+    //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
+    PerspCameraParam param;
+    param.eye = Eigen::Vector3f(0.0f, -2.0f, 0.0f);
+    param.focus = Eigen::Vector3f(0, 0, 0);
+    param.width = scene_.width();
+    param.height = scene_.height();
+    param.z_near = z_near;
+    param.z_far = z_far;
+    auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
+    CameraId id = scene_.addCamera(default_camera);
+    scene_.activeCameraById(id);
+
     // build system graph
-    scene_system_ = addSystem<SceneSystem>();
-    scene_ = scene_system_->getScene();
-    simulation_system_ = addSystem<SimulationSystem>(scene_);
+    render_system_ = addSystem<EditorRenderSystem>(&scene_, sun_light.get());
+    simulation_system_ = addSystem<SimulationSystem>(&scene_);
     // make scene system update after simulation system
-    addDependency(simulation_system_, scene_system_);
-    // std::shared_ptr<Object> obj = std::make_shared<Object>("Basic");
+    addDependency(simulation_system_, render_system_);
     // obj->addGeometry<geometry::BoxMesh>();
     // obj->addGeometry<geometry::SphereSurfaceMesh>();
     // obj->addGeometry<geometry::CapsuleMesh>(0.2, 1.0);
@@ -420,10 +415,10 @@ void RobotSim::sceneSetup() {
     visual_window_->addEventHandler<ResizeEvent>([this](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
-        auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene_->getActiveCamera());
+        auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene_.getActiveCamera());
         camera->setPerspective(M_PI / 4, width, height, camera->zNear(), camera->zFar());
         Eigen::Vector2f resolution = event.new_size.cwiseProduct(getGUI()->dpi());
-        scene_->resize(resolution.x(), resolution.y());
+        scene_.resize(resolution.x(), resolution.y());
         // gbuffer_pass->resize(resolution.x(), resolution.y());
         // ao_pass->resize(resolution.x(), resolution.y());
     });
@@ -434,7 +429,7 @@ void RobotSim::sceneSetup() {
         Rectangle rect;
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene_->framebuffer().texture(GL_COLOR_ATTACHMENT0));
+        painter.fillRectImage(rect, scene_.framebuffer().texture(GL_COLOR_ATTACHMENT0));
         // painter.fillRectImage(rect, ao_pass->ssaoTexture());
         // painter.fillRectImage(rect, ao_pass->ssaoBlurTexture());
         // painter.fillRectImage(rect, gbuffer_pass->normalTexture());
@@ -452,21 +447,21 @@ void RobotSim::sceneSetup() {
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     // simulation_system->loadRobotDescriptionFile(path);
     // updateHierarchy();
-    // loadProject();
-    SphereMeshCreator creator(0.2);
-    auto mesh = std::make_shared<NonDeformableMesh>("Sphere instance");
-    auto material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-    creator.build(mesh.get());
-    for (int i = 0; i < 20; ++i) {
-        for (int j = 0; j < 20; ++j) {
-            auto obj = std::make_shared<Object>(utils::format("Object {}{}", i, j));
-            auto *comp = obj->addGeometryComponent<NonDeformableMeshComponent>(utils::format("Sphere {}{}", i, j));
-            comp->setMesh(mesh);
-            comp->translate(Eigen::Vector3f(-10 + i, 10 + j, 0));
-            comp->setMaterial(material);
-            scene_->addObject(obj);
-        }
-    }
+    loadProject();
+    // SphereMeshCreator creator(0.2);
+    // auto mesh = std::make_shared<NonDeformableMesh>("Sphere instance");
+    // auto material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+    // creator.build(mesh.get());
+    // for (int i = 0; i < 20; ++i) {
+    //     for (int j = 0; j < 20; ++j) {
+    //         auto obj = std::make_shared<Object>(utils::format("Object {}{}", i, j));
+    //         auto *comp = obj->addGeometryComponent<NonDeformableMeshComponent>(utils::format("Sphere {}{}", i, j));
+    //         comp->setMesh(mesh);
+    //         comp->translate(Eigen::Vector3f(-10 + i, 10 + j, 0));
+    //         comp->setMaterial(material);
+    //         scene_->addObject(obj);
+    //     }
+    // }
 }
 
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {
@@ -476,7 +471,7 @@ void RobotSim::loadSceneDescriptionFile(const std::string &path) {
     // std::string scene_path = vernon_base_dir + "assets/models/black_dragon_gltf/scene.gltf";
     // std::string scene_path = vernon_base_dir + "assets/models/skull_salazar_downloadable/scene.gltf";
     gltf.loadGLTF(scene_path);
-    gltf.addToScene(scene_);
+    gltf.addToScene(&scene_);
 }
 
 void RobotSim::loadObjectFile(const std::string &path) {
@@ -488,13 +483,13 @@ void RobotSim::loadObjectFile(const std::string &path) {
     std::vector<std::shared_ptr<Object>> objects;
     importer >> objects;
     for (auto &obj : objects) {
-        scene_->addObject(obj);
+        scene_.addObject(obj);
     }
 }
 
 void RobotSim::loadProject() {
     auto little_dog = std::make_shared<LittleDog>();
-    scene_->addObject(little_dog);
+    scene_.addObject(little_dog);
     // add plane as ground
     std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
     auto plane = std::make_shared<DeformableMesh>("plane");
@@ -516,7 +511,7 @@ void RobotSim::loadProject() {
     // // collidable but no update
     ground->freeze() = true;
 
-    scene_->addObject(ground);
+    scene_.addObject(ground);
     simulation_system_->addRobot(little_dog.get());
     updateHierarchy();
 }
@@ -618,7 +613,7 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         break;
     }
     if (object->geometries().size()) {
-        scene_->addObject(object);
+        scene_.addObject(object);
         updateHierarchy();
     }
 }
@@ -651,7 +646,7 @@ void RobotSim::recursiveBuildHierarchy(const Primitive3f *obj, TreeNode *parent_
 void RobotSim::updateHierarchy() {
     // clear chidlren nodes
     heirarchy_root_->closeChildren();
-    for (const auto &obj : scene_->getObjects()) {
+    for (const auto &obj : scene_.getObjects()) {
         auto *node = getGUI()->buildElement<TreeNode>(obj->name());
         Object *raw_obj = obj.get();
         // setup handler
@@ -774,7 +769,7 @@ RobotSimState RobotSim::keyboardEventHandler(const KeyboardEvent &event) {
 }
 
 void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
-    auto &camera = scene_->getActiveCamera();
+    auto &camera = scene_.getActiveCamera();
     Eigen::Vector3f ndc_pos;
     ndc_pos.x() = (screen_pos.x() - (visual_window_->width() >> 1)) / (visual_window_->width() >> 1);
     ndc_pos.y() = -(screen_pos.y() - (visual_window_->height() >> 1)) / (visual_window_->height() >> 1);
@@ -791,7 +786,7 @@ void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
     std::cout << "ray dir=" << ray.direction() << std::endl;
     ObjRayIntersection intersection;
     intersection.info = ObjRayIntersection::FaceInfo;
-    scene_->rayIntersect(ray, intersection);
+    scene_.rayIntersect(ray, intersection);
     // clear selected group
     selected_objects.clear();
     if (intersection.is_hit) {
@@ -806,7 +801,7 @@ void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
 }
 
 void RobotSim::addToSelectObject(const Eigen::Vector2f &screen_pos) {
-    auto &camera = scene_->getActiveCamera();
+    auto &camera = scene_.getActiveCamera();
     Eigen::Vector3f ndc_pos;
     ndc_pos.x() = (screen_pos.x() - (visual_window_->width() >> 1)) / (visual_window_->width() >> 1);
     ndc_pos.y() = -(screen_pos.y() - (visual_window_->height() >> 1)) / (visual_window_->height() >> 1);
@@ -821,7 +816,7 @@ void RobotSim::addToSelectObject(const Eigen::Vector2f &screen_pos) {
     }
 
     ObjRayIntersection intersection;
-    scene_->rayIntersect(ray, intersection);
+    scene_.rayIntersect(ray, intersection);
     if (intersection.is_hit) {
         // append to selected group
         selected_objects.insert(intersection.obj);
@@ -831,7 +826,7 @@ void RobotSim::addToSelectObject(const Eigen::Vector2f &screen_pos) {
 }
 
 void RobotSim::cameraPositionMove(Direction dir) {
-    std::shared_ptr<Camera> camera = scene_->getActiveCamera();
+    std::shared_ptr<Camera> camera = scene_.getActiveCamera();
     float move_rate = 0.01;
     Eigen::Vector3f move_vec(0.0, 0.0, 0.0);
     switch (dir) {
@@ -867,7 +862,7 @@ void RobotSim::cameraPositionMove(Direction dir) {
 }
 
 void RobotSim::cameraFocusMove(const Eigen::Vector2f &screen_pos) {
-    std::shared_ptr<Camera> actived_camera = scene_->getActiveCamera();
+    std::shared_ptr<Camera> actived_camera = scene_.getActiveCamera();
     prev_cursor_pos = cur_cursor_pos;
     cur_cursor_pos = screen_pos;
     if (auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(actived_camera)) {
@@ -882,7 +877,7 @@ void RobotSim::cameraFocusMove(const Eigen::Vector2f &screen_pos) {
 }
 
 void RobotSim::cameraViewScale(const Eigen::Vector2f &delta) {
-    std::shared_ptr<Camera> actived_camera = scene_->getActiveCamera();
+    std::shared_ptr<Camera> actived_camera = scene_.getActiveCamera();
     if (auto camera = std::dynamic_pointer_cast<OrthographicCamera>(actived_camera)) {
         float scale_factor = 1.0;
         scale_factor = std::max(0.1, 1.0 + delta.y() / visual_window_->height());
@@ -903,7 +898,7 @@ void RobotSim::cameraViewScale(const Eigen::Vector2f &delta) {
 }
 
 void RobotSim::cameraRotateByFocus(const Eigen::Vector2f &screen_pos) {
-    std::shared_ptr<Camera> actived_camera = scene_->getActiveCamera();
+    std::shared_ptr<Camera> actived_camera = scene_.getActiveCamera();
     prev_cursor_pos = cur_cursor_pos;
     cur_cursor_pos = screen_pos;
     if (auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(actived_camera)) {

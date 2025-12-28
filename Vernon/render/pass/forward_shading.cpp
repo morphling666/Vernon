@@ -37,22 +37,20 @@ void ForwardPass::sortTransparent() {
     // }
 }
 
-void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter,
-                                     const std::vector<Eigen::Matrix4f> &transforms) {
+void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<u32> &ids,
+                                     usize instance_count) {
     if (emitter.empty()) {
         return;
     }
-    /// TODO: use instance if transform num > 1
-    // shader.SetUniformLocation(transforms[0].data(), MATRIX4x4, 1, "model");
-    emitter.updateInstanceData(shader.getProgramID(), transforms);
-
-    std::unordered_map<VertexAttrTag, int> locations;
-    locations[VertexAttrTag{VertexAttrTag::Position}] = 0;
-    locations[VertexAttrTag{VertexAttrTag::Normal}] = 1;
-    locations[VertexAttrTag{VertexAttrTag::UV2}] = 2;
-
-    emitter.bindVertexAttrs(shader.getProgramID(), locations);
-    emitter.drawCall(DrawMode::Triangles, transforms.size());
+    std::vector<ShaderInput> inputs(4);
+    inputs[0] = ShaderInput{VertexAttrTag(VertexAttrTag::Position), 0, 1};
+    inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Normal), 1, 1};
+    inputs[2] = ShaderInput{VertexAttrTag(VertexAttrTag::UV2), 2, 1};
+    for (const auto &id : ids) {
+        inputs[3] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 2, 1};
+        emitter.bindVertexAttrs(shader.getProgramID(), inputs);
+        emitter.drawCall(DrawMode::Triangles, instance_count);
+    }
 }
 
 void ForwardPass::renderFace(MaterialRenderGroup &group) {
@@ -128,20 +126,10 @@ void ForwardPass::renderFace(MaterialRenderGroup &group) {
 
     material->loadUniformData();
     // render static group
-    // for (auto &instance : group.instance_map) {
-    //     /// TODO: handle transparent group, only use instance=1
-    //     std::vector<Eigen::Matrix4f> transforms;
-    //     for (const auto &comp : group.instance_map[instance.first]) {
-    //         transforms.emplace_back(comp->model());
-    //     }
-    //     for (const auto &group_name : group.mesh_groups[instance.first]) {
-    //         renderMaterialFace(shader, mesh_manager->getEmitter(instance.first, group_name), transforms);
-    //     }
-    // }
-    for (const auto &[mesh, gnames] : group.getInstanceMap()) {
-        for (const auto &gname : gnames) {
-            auto &emitter = mesh_manager->getEmitter(mesh, gname);
-            renderMaterialFace(shader, emitter, {});
+    for (const auto &[mesh, ids] : group.getVisibleInstance()) {
+        usize instance_count = group.getVisibleInstanceNum(mesh);
+        for (auto &[gname, emitter] : group.getEmitter(mesh)) {
+            renderMaterialFace(shader, emitter, ids, instance_count);
         }
     }
 
