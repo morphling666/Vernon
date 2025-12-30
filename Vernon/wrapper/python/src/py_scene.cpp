@@ -4,13 +4,13 @@
 #include "render/pass/forward_shading.h"
 
 namespace vernon {
-PyScene::PyScene(std::string name, PyGUI *py_gui) : scene_(std::move(name)) {
+PyScene::PyScene(std::string name, PyGUI *py_gui) : scene_(std::move(name)), render_sys_(&scene_) {
     setupScene();
     setupUI(py_gui->getGUI());
 }
 
 void PyScene::addObject(vernon::PyObject *obj) { scene_.addObject(obj->getObject()); }
-void PyScene::render() { scene_.render(); }
+void PyScene::render() { render_sys_.update(); }
 
 void PyScene::setupScene() {
     scene_.initScene();
@@ -50,10 +50,10 @@ void PyScene::setupScene() {
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     };
     // cubemap
-    auto *cubemap_pass = scene_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), faces);
-    auto *shadow_pass = scene_.buildRenderPass<render::ShadowMapPass>(scene_.renderContext(), sun_light.get(),
-                                                                      scene_.getMeshPass(), 2048, 2048);
-    auto *shading_pass = scene_.buildRenderPass<render::ForwardPass>(
+    auto *cubemap_pass = render_sys_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), faces);
+    auto *shadow_pass = render_sys_.buildRenderPass<render::ShadowMapPass>(scene_.renderContext(), sun_light.get(),
+                                                                           scene_.getMeshPass(), 2048, 2048);
+    auto *shading_pass = render_sys_.buildRenderPass<render::ForwardPass>(
         scene_.renderContext(), scene_.getMeshPass(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
 
     cubemap_pass->prolog = [this]() {
@@ -70,9 +70,9 @@ void PyScene::setupScene() {
     //     framebuffer.bind();
     //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     // };
-    scene_.addDependency(shadow_pass, cubemap_pass);
-    scene_.addDependency(cubemap_pass, shading_pass);
-    // scene_.addDependency(shadow_pass, shading_pass);
+    render_sys_.addDependency(shadow_pass, cubemap_pass);
+    render_sys_.addDependency(cubemap_pass, shading_pass);
+    // render_sys_.addDependency(shadow_pass, shading_pass);
 }
 
 void PyScene::setupUI(GUI &gui) {

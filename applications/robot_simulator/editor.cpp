@@ -62,9 +62,9 @@ EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light
     shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass(),
                                                          shadow_pass_->lightVPPort(), shadow_pass_->shadowMapPort());
     // auto *bvh_pass = buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
-    // auto *coord_pass =
-    //     scene->buildRenderPass<render::CoordinatorRenderPass>(scene->renderContext(), scene->getCoordinator());
-    // auto *outline_pass = scene->buildRenderPass<render::OutlinePass>(scene->renderContext(), scene->getMeshPass());
+    // auto *coord_pass = buildRenderPass<render::CoordinatorRenderPass>(scene->renderContext(),
+    // scene->getCoordinator()); auto *outline_pass = buildRenderPass<render::OutlinePass>(scene->renderContext(),
+    // scene->getMeshPass());
     //  shading_pass = scene->buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
     //  std::shared_ptr<render::GeometryPass> gbuffer_pass =
     //      render_graph.buildPass<render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
@@ -83,8 +83,8 @@ EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light
     // addDependency(cubemap_pass, shading_pass);
     addDependency(cubemap_pass, shading_pass_);
     // addDependency(shading_pass_, bvh_pass);
-    // addDependency(shading_pass, outline_pass);
-    // addDependency(shading_pass, coord_pass);
+    // addDependency(shading_pass_, outline_pass);
+    // addDependency(shading_pass_, coord_pass);
 }
 
 SimulationSystem::SimulationSystem(Scene *scene) : scene_(scene) {}
@@ -173,6 +173,44 @@ void SimulationSystem::simulatorBegin() {
 void SimulationSystem::simulatorStop() { start_ = false; }
 
 void SimulationSystem::fixedUpdate() {
+    // for (auto &[name, robot] : robots_) {
+    //     Eigen::VectorXd config = Eigen::VectorXd::Zero(robot->configLength());
+    //     config(0) = 1;
+    //     auto *multibody = static_cast<physics::MultiBody *>(robot->physicsMaterial());
+
+    //     auto rand = [](float amp) { return amp * (2.0f * float(std::rand()) / RAND_MAX - 1.0f); };
+
+    //     // amplitudes (keep small to avoid exploding visuals)
+    //     const float hip_amp = M_PI / 18;  // ~10°
+    //     const float knee_amp = M_PI / 12; // ~15°
+
+    //     // neutral pose
+    //     const float hip_base = -M_PI / 6;
+    //     const float knee_base = M_PI / 3;
+
+    //     auto set_joint = [&](const char *name, float value) {
+    //         auto off = multibody->stateOffset(name);
+    //         config(off.first) = value;
+    //     };
+
+    //     // front left
+    //     set_joint("front_left_hip_pitch", hip_base + rand(hip_amp));
+    //     set_joint("front_left_knee", knee_base + rand(knee_amp));
+
+    //     // front right
+    //     set_joint("front_right_hip_pitch", hip_base + rand(hip_amp));
+    //     set_joint("front_right_knee", knee_base + rand(knee_amp));
+
+    //     // back left
+    //     set_joint("back_left_hip_pitch", -hip_base + rand(hip_amp));
+    //     set_joint("back_left_knee", -knee_base + rand(knee_amp));
+
+    //     // back right
+    //     set_joint("back_right_hip_pitch", -hip_base + rand(hip_amp));
+    //     set_joint("back_right_knee", -knee_base + rand(knee_amp));
+
+    //     robot->setStateVector(config, Eigen::VectorXd::Zero(robot->degreeOfFreedom()));
+    // }
     if (sim_ && start_) {
         auto collisions = sim_->collisionDetection();
         // add robot controller here
@@ -447,21 +485,22 @@ void RobotSim::sceneSetup() {
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     // simulation_system->loadRobotDescriptionFile(path);
     // updateHierarchy();
-    // loadProject();
-    SphereMeshCreator creator(0.2);
-    auto mesh = std::make_shared<NonDeformableMesh>("Sphere instance");
-    auto material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-    creator.build(mesh.get());
-    for (int i = 0; i < 100; ++i) {
-        for (int j = 0; j < 100; ++j) {
-            auto obj = std::make_shared<Object>(utils::format("Object {}{}", i, j));
-            auto *comp = obj->addGeometryComponent<NonDeformableMeshComponent>(utils::format("Sphere {}{}", i, j));
-            comp->setMesh(mesh);
-            comp->translate(Eigen::Vector3f(-50 + i, 50 + j, 0));
-            comp->setMaterial(material);
-            scene_.addObject(obj);
-        }
-    }
+    loadProject();
+    // SphereMeshCreator creator(0.2);
+    // auto mesh = std::make_shared<NonDeformableMesh>("Sphere instance");
+    // auto material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
+    // creator.build(mesh.get());
+    // int grid_size = 20;
+    // for (int i = 0; i < grid_size; ++i) {
+    //     for (int j = 0; j < grid_size; ++j) {
+    //         auto obj = std::make_shared<Object>(utils::format("Object {}{}", i, j));
+    //         auto *comp = obj->addGeometryComponent<NonDeformableMeshComponent>(utils::format("Sphere {}{}", i, j));
+    //         comp->setMesh(mesh);
+    //         comp->translate(Eigen::Vector3f(-grid_size / 2 + i, grid_size / 2 + j, 0));
+    //         comp->setMaterial(material);
+    //         scene_.addObject(obj);
+    //     }
+    // }
 }
 
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {

@@ -37,8 +37,8 @@ void ForwardPass::sortTransparent() {
     // }
 }
 
-void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<u32> &ids,
-                                     usize instance_count) {
+void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter,
+                                     const std::vector<StreamBufferObject> &bos, usize instance_count) {
     if (emitter.empty()) {
         return;
     }
@@ -46,7 +46,7 @@ void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitt
     inputs[0] = ShaderInput{VertexAttrTag(VertexAttrTag::Position), 0, 1};
     inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Normal), 1, 1};
     inputs[2] = ShaderInput{VertexAttrTag(VertexAttrTag::UV2), 2, 1};
-    for (const auto &id : ids) {
+    for (u32 id = 0; id < bos.size(); id++) {
         inputs[3] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 3, 4};
         emitter.bindVertexAttrs(shader.getProgramID(), inputs);
         emitter.drawCall(DrawMode::Triangles, instance_count);
@@ -126,10 +126,10 @@ void ForwardPass::renderFace(MaterialRenderGroup &group) {
 
     material->loadUniformData();
     // render static group
-    for (const auto &[mesh, ids] : group.getVisibleInstance()) {
-        usize instance_count = group.getVisibleInstanceNum(mesh);
+    for (const auto &[mesh, bos] : group.getInstanceBatch()) {
+        usize instance_count = group.getInstanceBatchNum(mesh);
         for (auto &[gname, emitter] : group.getEmitter(mesh)) {
-            renderMaterialFace(shader, emitter, ids, instance_count);
+            renderMaterialFace(shader, emitter, bos, instance_count);
         }
     }
 

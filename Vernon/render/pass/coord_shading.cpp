@@ -9,7 +9,16 @@ CoordinatorRenderPass::CoordinatorRenderPass(RenderContext *context, Coordinator
 }
 
 void CoordinatorRenderPass::render() {
-
+    // mode change,only render visible one
+    if (mode_ != coord_->getMode()) {
+        const auto &visible_comps = coord_->visibleComponents();
+        mesh_pass_.clearInstanceData();
+        for (const auto &comp : visible_comps) {
+            mesh_pass_.addInstanceComponent(comp);
+        }
+        mesh_pass_.buildInstanceData();
+        // mode_ = coord_->getMode();
+    }
     for (auto &group : mesh_pass_.opaqueGroups()) {
         renderFace(group.second);
     }
@@ -38,17 +47,11 @@ void CoordinatorRenderPass::renderFace(MaterialRenderGroup &group) {
 
     material->loadUniformData();
 
-    const auto &visible_comps = coord_->visibleComponents();
-    mesh_pass_.clearVisibleData();
-    for (const auto &comp : visible_comps) {
-        mesh_pass_.addVisibleComponent(comp);
-    }
-    mesh_pass_.buildVisibleData();
     // render static group
-    for (const auto &[mesh, ids] : group.getVisibleInstance()) {
-        usize instance_count = group.getVisibleInstanceNum(mesh);
+    for (const auto &[mesh, bos] : group.getInstanceBatch()) {
+        usize instance_count = group.getInstanceBatchNum(mesh);
         for (auto &[gname, emitter] : group.getEmitter(mesh)) {
-            renderMaterialFace(shader, emitter, ids, instance_count);
+            renderMaterialFace(shader, emitter, bos, instance_count);
         }
     }
 
@@ -56,14 +59,14 @@ void CoordinatorRenderPass::renderFace(MaterialRenderGroup &group) {
 }
 
 void CoordinatorRenderPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter,
-                                               const std::vector<u32> &ids, usize instance_count) {
+                                               const std::vector<StreamBufferObject> &bos, usize instance_count) {
     if (emitter.empty()) {
         return;
     }
     std::vector<ShaderInput> inputs(2);
     inputs[0] = ShaderInput{VertexAttrTag(VertexAttrTag::Position), 0, 1};
-    for (const auto &id : ids) {
-        inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 2, 1};
+    for (u32 id = 0; id < bos.size(); id++) {
+        inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 1, 4};
         emitter.bindVertexAttrs(shader.getProgramID(), inputs);
         emitter.drawCall(DrawMode::Triangles, instance_count);
     }

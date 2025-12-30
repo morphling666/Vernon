@@ -204,8 +204,9 @@ void buildSurfaceMesh(const aiMesh *ai_mesh, geometry::NonDeformableMesh *smesh)
                     for (u32 d = 0; d < dim; ++d) {
                         uv(d) = tex_coord[d];
                     }
-                    u32 uv_id = (VertexAttrTag::UV1 & 0x0000ffff) + dim - 1;
-                    auto kind = static_cast<VertexAttrTag::Kind>((dim << 16) | uv_id);
+                    u32 uv_id = (VertexAttrTag::UV1 & 0x000000ff) + dim - 1;
+                    auto kind = static_cast<VertexAttrTag::Kind>(dim << 24 | 1 << 16 |
+                                                                 static_cast<int>(DataType::F32) << 8 | uv_id);
                     attrs[vid].setAttr(VertexAttrTag{kind, i}, uv);
                 }
                 attrs[vid].setAttr(VertexAttrTag{VertexAttrTag::Position}, smesh->vertex(vid));

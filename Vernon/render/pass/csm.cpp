@@ -157,10 +157,10 @@ void ShadowMapPass::renderShadowMap(MaterialRenderGroup &group) {
     std::vector<ShaderInput> inputs(2);
     inputs[0] = ShaderInput{VertexAttrTag(VertexAttrTag::Position), 0, 1};
     // dynamic group need different model matrix which have multiple draw calls
-    for (const auto &[mesh, ids] : group.getVisibleInstance()) {
-        usize instance_count = group.getVisibleInstanceNum(mesh);
+    for (const auto &[mesh, bos] : group.getInstanceBatch()) {
+        usize instance_count = group.getInstanceBatchNum(mesh);
         for (auto &[gname, emitter] : group.getEmitter(mesh)) {
-            for (const auto &id : ids) {
+            for (u32 id = 0; id < bos.size(); id++) {
                 inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 1, 4};
                 emitter.bindVertexAttrs(shader.getProgramID(), inputs);
                 emitter.drawCall(DrawMode::Triangles, instance_count);

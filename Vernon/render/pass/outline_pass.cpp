@@ -62,12 +62,13 @@ void OutlinePass::render() {
     glDepthMask(GL_TRUE);
 }
 
-void OutlinePass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<u32> &ids,
-                                     usize instance_count) {
-    std::vector<ShaderInput> inputs(2);
+void OutlinePass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter,
+                                     const std::vector<StreamBufferObject> &bos, usize instance_count) {
+    std::vector<ShaderInput> inputs(3);
     inputs[0] = ShaderInput{VertexAttrTag(VertexAttrTag::Position), 0, 1};
-    for (const auto &id : ids) {
-        inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 2, 1};
+    inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Normal), 1, 1};
+    for (u32 id = 0; id < bos.size(); id++) {
+        inputs[2] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 2, 4};
         emitter.bindVertexAttrs(shader.getProgramID(), inputs);
         emitter.drawCall(DrawMode::Triangles, instance_count);
     }
@@ -75,10 +76,10 @@ void OutlinePass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitt
 
 void OutlinePass::renderFace(MaterialRenderGroup &group) {
     // render static group
-    for (const auto &[mesh, ids] : group.getVisibleInstance()) {
-        usize instance_count = group.getVisibleInstanceNum(mesh);
+    for (const auto &[mesh, bos] : group.getInstanceBatch()) {
+        usize instance_count = group.getInstanceBatchNum(mesh);
         for (auto &[gname, emitter] : group.getEmitter(mesh)) {
-            renderMaterialFace(shader_, emitter, ids, instance_count);
+            renderMaterialFace(shader_, emitter, bos, instance_count);
         }
     }
 }
