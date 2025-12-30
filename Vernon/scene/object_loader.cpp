@@ -209,8 +209,9 @@ std::vector<DeformableMeshComponent *> ObjectLoader::parser(Object &object) {
                             // uv attr
                             int vt_idx = item_idx[i] - 1;
                             int uv_dim = vt_data[vt_idx].size();
-                            int uv_id = (VertexAttrTag::UV1 & 0x0000ffff) + uv_dim - 1;
-                            auto kind = static_cast<VertexAttrTag::Kind>((uv_dim << 16) | uv_id);
+                            u32 uv_id = (VertexAttrTag::UV1 & 0x000000ff) + uv_dim - 1;
+                            auto kind = static_cast<VertexAttrTag::Kind>(uv_dim << 24 | 1 << 16 |
+                                                                         static_cast<int>(DataType::F32) << 8 | uv_id);
                             vertex_attrs[v_idx].setAttr(VertexAttrTag{kind}, vt_data[vt_idx]);
                         } else if (i == 2) {
                             // normal attr

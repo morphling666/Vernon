@@ -22,7 +22,7 @@ public:
 
 private:
     void renderFace(MaterialRenderGroup &group);
-    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<u32> &ids,
+    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<StreamBufferObject> &bos,
                             usize instance_count);
 
     RenderContext *ctx_;

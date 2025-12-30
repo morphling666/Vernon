@@ -58,20 +58,13 @@ void BVHRenderPass::updateBVH() {
         // lines_.addAABB(node.box);
     });
     emitter_.clear();
-    for (const auto &[tag, buf] : lines_.attributeBuffer()) {
-        AttributeStream stream;
-        stream.base_ptr = buf.attr().data();
-        stream.dynamic = false;
-        // setup layout
-        stream.layout.stride = buf.elemNum() * getBytes(tag.getDataType());
-        stream.layout.count = buf.size();
-        stream.layout.attr_offset[tag] = 0;
-        // create stream buffer
-        StreamBufferObject vbo;
-        vbo.createStreamBuffer(stream);
-        emitter_.addStreamBuffer(vbo);
+    PrimitiveDrawBuffer draw_buffer;
+    draw_buffer.createBuffers(lines_);
+    for (const auto &[tag, buf] : draw_buffer.getStreamBuffers()) {
+        emitter_.addStreamBuffer(buf);
     }
-    // transform buffer
+    emitter_.setIndexBuffer(draw_buffer.getIndexBuffer());
+    // instance transform buffer
     VertexAttrTag tag = VertexAttrTag(VertexAttrTag::Transform);
     AttributeStream stream;
     stream.base_ptr = transform_.data();
@@ -85,11 +78,6 @@ void BVHRenderPass::updateBVH() {
     StreamBufferObject instance_vbo;
     instance_vbo.createStreamBuffer(stream);
     emitter_.addStreamBuffer(instance_vbo);
-    // instance buffer
-    IndexBufferObject ebo;
-    const auto &index_buffer = lines_.indexBuffer();
-    ebo.createIndexBuffer(IndexBuffer{index_buffer.data(), index_buffer.size(), false});
-    emitter_.setIndexBuffer(ebo);
 }
 
 void BVHRenderPass::render() {

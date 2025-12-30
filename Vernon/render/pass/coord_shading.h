@@ -15,11 +15,12 @@ public:
 
 private:
     void renderFace(MaterialRenderGroup &group);
-    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<u32> &ids,
+    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<StreamBufferObject> &bos,
                             usize instance_count);
     RenderContext *ctx_;
     Coordinator *coord_;
     SurfaceMeshPass mesh_pass_;
+    CoordinateMode mode_{CoordinateMode::NoneMode};
 };
 
 } // namespace vernon::render

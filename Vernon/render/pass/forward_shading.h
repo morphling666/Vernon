@@ -17,7 +17,7 @@ public:
 protected:
     void sortTransparent();
     void renderFace(MaterialRenderGroup &group);
-    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<u32> &ids,
+    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<StreamBufferObject> &bos,
                             usize instance_count);
     RenderContext *context;
     SurfaceMeshPass *mesh_manager;

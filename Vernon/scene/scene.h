@@ -109,7 +109,6 @@ public:
         active_camera = nullptr;
     }
 
-    void render();
     /// \brief setup scene resources
     void initScene();
 
@@ -147,14 +146,6 @@ public:
 
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
 
-    /// \brief build render pass into render graph
-    template <typename RenderPassType, typename... Args> RenderPassType *buildRenderPass(Args &&...args) {
-        return render_graph_.buildPass<RenderPassType>(std::forward<Args>(args)...);
-    }
-    /// \brief build dependency of render pass to determine sequence
-    void addDependency(render::RenderPass *depender, render::RenderPass *dependee) {
-        render_graph_.addDependency(depender, dependee);
-    }
     render::SurfaceMeshPass *getMeshPass() { return mesh_pass_.get(); }
 
     const ComponentChunks &getVisibleChunks() const { return visible_chunks_; }
@@ -177,7 +168,6 @@ private:
     std::string name_;
 
     render::FrameBuffer framebuffer_;
-    render::RenderGraph render_graph_;
     render::RenderContext render_context_;
     std::shared_ptr<render::SurfaceMeshPass> mesh_pass_;
     Coordinator coordinator_;

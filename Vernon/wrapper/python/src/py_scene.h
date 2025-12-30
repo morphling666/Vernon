@@ -3,6 +3,7 @@
 
 #include "py_gui.h"
 #include "py_object.h"
+#include "render/render_system.h"
 #include "scene/scene.h"
 
 namespace vernon {
@@ -17,6 +18,7 @@ private:
     void setupScene();
     void setupUI(GUI &gui);
     Scene scene_;
+    render::RenderSystem render_sys_;
 };
 
 } // namespace vernon

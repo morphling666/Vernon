@@ -317,33 +317,6 @@ void Scene::removeCamerByName(const std::string &name) { removeCamerById(camera_
 
 void Scene::genLOD(int level) {}
 
-void Scene::render() {
-    // render_graph.update();
-    VernonOpenGLBackend.glViewport(0, 0, framebuffer_.width(), framebuffer_.height());
-    framebuffer_.bind();
-    VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
-    // VernonOpenGLBackend.glEnable(GL_CULL_FACE);
-    VernonOpenGLBackend.glEnable(GL_BLEND);
-    VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    VernonOpenGLBackend.glClearColor(0.f, 0.f, 0.f, 1.0f);
-    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    // faceCulling(active_camera->getViewField());
-    render_graph_.render();
-    if (tetra) {
-        std::cout << "render tetra" << std::endl;
-        tetra->render(active_camera.get());
-    }
-    framebuffer_.unbind();
-    // World::currentWorld()->manager()->getComponent<physics::kinematics::Skeleton>(robot_entity).render(this);
-    // int width = 2 * current_window->width();
-    // int height = 2 * current_window->height();
-    // void *pixels = malloc(width * height * 4);
-    // glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
-    // dumpScreenPixels(width, height, GL_BGRA, pixels);
-    // free(pixels);
-    // ++render_num;
-}
-
 int render_num = 0;
 
 void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels) {
