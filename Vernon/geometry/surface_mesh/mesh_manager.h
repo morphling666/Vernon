@@ -34,10 +34,14 @@ struct VertexAttrTag {
         /*2d uv*/ UV2 = 2 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 6,
         // 3x1 float
         /*3d uv*/ UV3 = 3 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 7,
+        // 4x1 uint
+        JointIndex = 4 << 24 | 1 << 16 | static_cast<int>(DataType::I32) << 8 | 8,
+        // 4x1 float
+        JointWeight = 4 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 9,
         // 1x1 float
-        Curvate = 1 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 8,
+        Curvate = 1 << 24 | 1 << 16 | static_cast<int>(DataType::F32) << 8 | 10,
         // 4x4 float
-        Transform = 4 << 24 | 4 << 16 | static_cast<int>(DataType::F32) << 8 | 9,
+        Transform = 4 << 24 | 4 << 16 | static_cast<int>(DataType::F32) << 8 | 11,
         // customzed type use tagtype=10
     };
     VertexAttrTag() = default;
