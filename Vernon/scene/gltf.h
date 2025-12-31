@@ -182,12 +182,14 @@ public:
     void recursiveGLTFNodeHandle(Scene *scene, GLTFNode &nodes, Eigen::Matrix4f &parent_trans);
     void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index, GLTFNode &node,
                                 Eigen::Matrix4f &parent_trans);
-    void fillPositionData(int pos_idx, geometry::PolygonMesh *mesh, int primitive_id);
-    void fillFaceIndex(int indices_idx, geometry::PolygonMesh *mesh, int primitive_id);
-    void fillJointData(std::vector<int> &joint_idx, int skin_idx, geometry::PolygonMesh *mesh);
-    void fillTexCoordData(std::vector<int> &tex_idx, geometry::PolygonMesh *mesh);
-    void fillNormalData(int norm_idx, geometry::PolygonMesh *mesh);
-    void fillWeightData(std::vector<int> &weight_idx, geometry::PolygonMesh *mesh);
+    void fillPositionData(int pos_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr, int primitive_id);
+    void fillFaceIndex(int indices_idx, geometry::DeformableMesh *mesh,
+                       const std::unordered_map<VertexId, VertexAttr> &vertex_attr, int primitive_id);
+    void fillJointData(std::vector<int> &joint_idx, int skin_idx,
+                       std::unordered_map<VertexId, VertexAttr> &vertex_attr);
+    void fillTexCoordData(std::vector<int> &tex_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr);
+    void fillNormalData(int norm_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr);
+    void fillWeightData(std::vector<int> &weight_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr);
     void fillSkinData(int skin_idx);
     void fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame);
     void fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame);

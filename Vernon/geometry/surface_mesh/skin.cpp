@@ -154,4 +154,26 @@ Skeleton::~Skeleton() {
     deleteJoint(root);
 }
 
+SkinJoint::SkinJoint(i32 id, const Eigen::Matrix4f &inv_bind_pos)
+    : id_(id), bind_pos_mat_(inv_bind_pos.inverse()), inv_bind_pos_mat_(inv_bind_pos) {}
+
+Eigen::Matrix4f SkinJoint::trs() const { return translation_ * rotation_ * scale_; }
+
+const Eigen::Matrix4f &SkinJoint::getJointMatrix() const { return joint_mat_; }
+
+SkinSkeleton::SkinSkeleton() {
+    joints_.emplace_back(std::make_unique<SkinJoint>());
+    idx_offset_map_[-1] = 0;
+}
+
+SkinJoint *SkinSkeleton::getJoint(i32 id) {
+    auto iter = idx_offset_map_.find(id);
+    if (iter != idx_offset_map_.end()) {
+        return joints_[idx_offset_map_[id]].get();
+    }
+    return nullptr;
+}
+
+SkinJoint *SkinSkeleton::root() { return joints_[0].get(); }
+
 } // namespace vernon
