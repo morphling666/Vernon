@@ -440,7 +440,7 @@ void NonDeformableMesh::commitDescriptor() {
         auto smooth_normal_tag = VertexAttrTag{VertexAttrTag::Normal};
         for (auto &attr : attrs) {
             // modify smooth tag only, need not to update other tag
-            attr.second.setAttr(smooth_normal_tag, normals[attr.first]);
+            attr.second.setAttr<f32>(smooth_normal_tag, normals[attr.first]);
         }
         proxy_.updateFaceVertexAttr(fid, std::move(attrs));
     }
@@ -452,9 +452,8 @@ void NonDeformableMesh::build() {
     desc_.reset();
 }
 
-void DeformableMesh::updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid,
-                                          const Eigen::VectorXf &data) {
-    proxy_.updateFaceVertexAttr(tag, fid, vid, data);
+void DeformableMesh::updateFaceVertexAttr(FaceId fid, VertexId vid, const VertexAttr &attr) {
+    proxy_.updateFaceVertexAttr(fid, vid, attr);
 }
 
 void DeformableMesh::updatePosition(VertexId vid, const Eigen::Vector3f &pos) { proxy_.addVertex(vid, pos); }

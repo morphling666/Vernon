@@ -1,8 +1,8 @@
 #include "gltf.h"
 #include "logger/logger.h"
+#include "render/material/material.h"
 #include "scene/assets.h"
 #include "utils/base64.h"
-#include "utils/copy_on_write.hpp"
 
 using namespace std;
 using namespace Eigen;
@@ -332,7 +332,7 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
                 gi.mimeType = render::IMAGE_JPEG;
         }
         if (images[i].contains("uri")) {
-            std::string image_path = file_path.string() + images[i]["uri"].get<std::string>();
+            std::string image_path = file_path.string() + "/" + images[i]["uri"].get<std::string>();
             gi.uri = image_path;
         }
         gltfImage.emplace_back(gi);
@@ -582,10 +582,10 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
         if (buffers[i].contains("uri")) {
             std::string raw_data = buffers[i]["uri"];
             if (raw_data.find(".bin") != string::npos) {
-                string bin_file = file_path.string() + raw_data;
+                string bin_file = file_path.string() + "/" + raw_data;
                 ifstream bin(bin_file, ios::in | ios::binary);
                 if (!bin.is_open()) {
-                    VLogging.getLogger("GLTF").VError("bin file open failed!");
+                    VLogging.getLogger("GLTF").VError("bin file {} open failed!", bin_file);
                     return;
                 }
                 char ch;
@@ -654,7 +654,7 @@ void GLTF::fillPositionData(int pos_idx, std::unordered_map<VertexId, VertexAttr
     for (int l = 0; l < gltfAccessor[pos_idx].count; ++l) {
         assert(gltfAccessor[pos_idx].type == VEC3);
         Vector3f position(pos_data[0], pos_data[1], pos_data[2]);
-        vertex_attr[vert_idx++].setAttr(VertexAttrTag(VertexAttrTag::Position), position);
+        vertex_attr[vert_idx++].setAttr<f32>(VertexAttrTag(VertexAttrTag::Position), position);
         pos_data += stride;
     }
     cout << "total vert=" << vert_idx << endl;
@@ -668,6 +668,10 @@ void GLTF::fillFaceIndex(int indices_idx, geometry::DeformableMesh *mesh,
     size_t indices_offset = gltfAccessor[indices_idx].byteOffset + gltfBufferView[indices_buffer_view].byteOffset;
     std::string mesh_group_name = "MeshGroup" + std::to_string(primitive_id);
     auto *desc = mesh->getDescriptor();
+    // add vertex first
+    for (const auto &attr : vertex_attr) {
+        desc->addVertex(attr.first, attr.second.getAttr<f32>(VertexAttrTag(VertexAttrTag::Position)));
+    }
     cout << "face stride=" << indices_byte_stride << ",acc off=" << gltfAccessor[indices_idx].byteOffset << endl;
     int stride = 3;
     if (gltfAccessor[indices_idx].componentType == UNSIGNED_SHORT) {
@@ -717,8 +721,6 @@ void GLTF::fillFaceIndex(int indices_idx, geometry::DeformableMesh *mesh,
 }
 
 void GLTF::fillTexCoordData(vector<int> &tex_indices, std::unordered_map<VertexId, VertexAttr> &vertex_attr) {
-    if (!tex_indices.size())
-        return;
     for (auto &tex_idx : tex_indices) {
         int tex_buffer_view = gltfAccessor[tex_idx].bufferView;
         int tex_buffer = gltfBufferView[tex_buffer_view].buffer;
@@ -733,7 +735,7 @@ void GLTF::fillTexCoordData(vector<int> &tex_indices, std::unordered_map<VertexI
         for (int l = 0; l < gltfAccessor[tex_idx].count; ++l) {
             if (gltfAccessor[tex_idx].type == VEC2) {
                 Vector2f tex(tex_data[0], tex_data[1]);
-                vertex_attr[vert_idx++].setAttr(VertexAttrTag(VertexAttrTag::UV2), tex);
+                vertex_attr[vert_idx++].setAttr<f32>(VertexAttrTag(VertexAttrTag::UV2), tex);
                 tex_data += stride;
             }
         }
@@ -755,8 +757,8 @@ void GLTF::fillNormalData(int norm_idx, std::unordered_map<VertexId, VertexAttr>
         stride = norm_byte_stride / sizeof(float);
     for (int l = 0; l < gltfAccessor[norm_idx].count; ++l) {
         if (gltfAccessor[norm_idx].type == VEC3) {
-            vertex_attr[vert_idx++].setAttr(VertexAttrTag(VertexAttrTag::Normal),
-                                            Vector3f(norm_data[0], norm_data[1], norm_data[2]));
+            vertex_attr[vert_idx++].setAttr<f32>(VertexAttrTag(VertexAttrTag::Normal),
+                                                 Vector3f(norm_data[0], norm_data[1], norm_data[2]));
             norm_data += stride;
         }
     }
@@ -764,8 +766,6 @@ void GLTF::fillNormalData(int norm_idx, std::unordered_map<VertexId, VertexAttr>
 
 void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx,
                          std::unordered_map<VertexId, VertexAttr> &vertex_attr) {
-    if (!joint_indices.size())
-        return;
     for (auto &joint_idx : joint_indices) {
         int joint_buffer_view = gltfAccessor[joint_idx].bufferView;
         int joint_buffer = gltfBufferView[joint_buffer_view].buffer;
@@ -776,25 +776,26 @@ void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx,
                 reinterpret_cast<unsigned short *>(gltfBufferData[joint_buffer]->data() + joint_offset);
             int vert_idx = 0;
             for (int l = 0; l < gltfAccessor[joint_idx].count; ++l) {
-                vector<int> joint;
+                // vector<int> joint;
+                Eigen::Vector4i joint(-1, -1, -1, -1);
                 int stride = 0;
                 if (gltfAccessor[joint_idx].type == SCALAR) {
-                    joint.emplace_back(joint_data[0]);
+                    joint(0) = joint_data[0];
                     stride = 1;
                 } else if (gltfAccessor[joint_idx].type == VEC2) {
-                    joint.emplace_back(joint_data[0]);
-                    joint.emplace_back(joint_data[1]);
+                    joint(0) = joint_data[0];
+                    joint(1) = joint_data[1];
                     stride = 2;
                 } else if (gltfAccessor[joint_idx].type == VEC3) {
-                    joint.emplace_back(joint_data[0]);
-                    joint.emplace_back(joint_data[1]);
-                    joint.emplace_back(joint_data[2]);
+                    joint(0) = joint_data[0];
+                    joint(1) = joint_data[1];
+                    joint(2) = joint_data[2];
                     stride = 3;
                 } else if (gltfAccessor[joint_idx].type == VEC4) {
-                    joint.emplace_back(joint_data[0]);
-                    joint.emplace_back(joint_data[1]);
-                    joint.emplace_back(joint_data[2]);
-                    joint.emplace_back(joint_data[3]);
+                    joint(0) = joint_data[0];
+                    joint(1) = joint_data[1];
+                    joint(2) = joint_data[2];
+                    joint(3) = joint_data[3];
                     stride = 4;
                 } else {
                     cout << "unexpcted type" << endl;
@@ -812,7 +813,7 @@ void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx,
                     mesh_joint.emplace_back(tmp);
                 }
                 // cout<<"gltf vert="<<vert_idx<<endl;
-                // vertex_attr[vert_idx++].setAttr(VertexAttrTag(VertexAttrTag::JointIndex), joint);
+                vertex_attr[vert_idx++].setAttr<i32>(VertexAttrTag(VertexAttrTag::JointIndex), joint);
                 // mesh->setVertexJoint(vert_idx++, mesh_joint);
             }
         } else {
@@ -833,25 +834,26 @@ void GLTF::fillWeightData(vector<int> &weight_indices, std::unordered_map<Vertex
             float *weight_data = reinterpret_cast<float *>(gltfBufferData[weight_buffer]->data() + weight_offset);
             int vert_idx = 0;
             for (int l = 0; l < gltfAccessor[weight_idx].count; ++l) {
-                vector<float> weights;
+                // vector<float> weights;
+                Eigen::Vector4f weights(0, 0, 0, 0);
                 int stride = 0;
                 if (gltfAccessor[weight_idx].type == SCALAR) {
-                    weights.emplace_back(weight_data[0]);
+                    weights(0) = weight_data[0];
                     stride = 1;
                 } else if (gltfAccessor[weight_idx].type == VEC2) {
-                    weights.emplace_back(weight_data[0]);
-                    weights.emplace_back(weight_data[1]);
+                    weights(0) = weight_data[0];
+                    weights(1) = weight_data[1];
                     stride = 2;
                 } else if (gltfAccessor[weight_idx].type == VEC3) {
-                    weights.emplace_back(weight_data[0]);
-                    weights.emplace_back(weight_data[1]);
-                    weights.emplace_back(weight_data[2]);
+                    weights(0) = weight_data[0];
+                    weights(1) = weight_data[1];
+                    weights(2) = weight_data[2];
                     stride = 3;
                 } else if (gltfAccessor[weight_idx].type == VEC4) {
-                    weights.emplace_back(weight_data[0]);
-                    weights.emplace_back(weight_data[1]);
-                    weights.emplace_back(weight_data[2]);
-                    weights.emplace_back(weight_data[3]);
+                    weights(0) = weight_data[0];
+                    weights(1) = weight_data[1];
+                    weights(2) = weight_data[2];
+                    weights(3) = weight_data[3];
                     stride = 4;
                 } else {
                     cout << "unexpcted type" << endl;
@@ -859,7 +861,7 @@ void GLTF::fillWeightData(vector<int> &weight_indices, std::unordered_map<Vertex
                 if (weight_stride != -1)
                     stride = weight_stride / sizeof(float);
                 weight_data += stride;
-                // vertex_attr[vert_idx++].setAttr(VertexAttrTag(VertexAttrTag::JointWeight), weights);
+                vertex_attr[vert_idx++].setAttr<f32>(VertexAttrTag(VertexAttrTag::JointWeight), weights);
                 // mesh->setVertexWeight(vert_idx++, weights);
             }
         } else {
@@ -992,7 +994,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f
                 int material_idx = gltfMesh[mesh_idx].primitives[k].material;
 
                 auto mesh = std::make_shared<DeformableMesh>();
-                auto *mesh_comp = obj->addGeometryComponent<DeformableMeshComponent>();
+                auto *mesh_comp = obj->addGeometryComponent<DeformableMeshComponent>(gltfMesh[mesh_idx].name);
                 mesh_comp->setMesh(mesh);
 
                 std::unordered_map<VertexId, VertexAttr> vertex_attrs;

@@ -191,7 +191,7 @@ public:
 class DeformableMesh : public NonDeformableMesh {
 public:
     using NonDeformableMesh::NonDeformableMesh;
-    void updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid, const Eigen::VectorXf &data);
+    void updateFaceVertexAttr(FaceId fid, VertexId vid, const VertexAttr &attr);
     void updatePosition(VertexId vid, const Eigen::Vector3f &pos);
     void updateNormalFromTransform(const Eigen::Matrix4f &trs);
 };

@@ -1,6 +1,7 @@
 #ifndef VERNON_TYPES_H
 #define VERNON_TYPES_H
 
+#include "type_trait.hpp"
 #include <cstddef>
 #include <cstdint>
 
@@ -20,6 +21,13 @@ using isize = std::ptrdiff_t;
 
 using f32 = float;
 using f64 = double;
+
+// Helper template to check if T is builtin type
+template <typename T>
+using is_builtin_type = is_any_same<T, u8, u16, u32, u64, usize, i8, i16, i32, i64, isize, f32, f64>;
+
+// Helper function to simplify usage
+template <typename T> constexpr bool is_builtin_type_v = is_builtin_type<T>::value;
 
 /// \brief align rust-type
 /// +----+------+------+
@@ -46,9 +54,51 @@ enum class DataType : u8 {
     F64 = 1 << 7 | 8 << 3 | 6,
 };
 
-inline DataType getDataType(bool sign, i32 bytes, i32 ty) {
-    return static_cast<DataType>(static_cast<i32>(sign) << 7 | bytes << 3 | ty);
-}
+template <typename T> struct data_type {
+    static_assert(is_builtin_type_v<T>, "unsupported builtin type");
+};
+
+template <> struct data_type<u8> {
+    static constexpr DataType value = DataType::U8;
+};
+template <> struct data_type<u16> {
+    static constexpr DataType value = DataType::U16;
+};
+template <> struct data_type<u32> {
+    static constexpr DataType value = DataType::U32;
+};
+template <> struct data_type<u64> {
+    static constexpr DataType value = DataType::U64;
+};
+template <> struct data_type<usize> {
+    static constexpr DataType value = DataType::USize;
+};
+
+template <> struct data_type<i8> {
+    static constexpr DataType value = DataType::I8;
+};
+template <> struct data_type<i16> {
+    static constexpr DataType value = DataType::I16;
+};
+template <> struct data_type<i32> {
+    static constexpr DataType value = DataType::I32;
+};
+template <> struct data_type<i64> {
+    static constexpr DataType value = DataType::I64;
+};
+template <> struct data_type<isize> {
+    static constexpr DataType value = DataType::ISize;
+};
+
+template <> struct data_type<f32> {
+    static constexpr DataType value = DataType::F32;
+};
+template <> struct data_type<f64> {
+    static constexpr DataType value = DataType::F64;
+};
+
+/// \brief enum of builtin type
+template <typename T> inline constexpr DataType data_type_v = data_type<T>::value;
 
 inline bool getSign(DataType dtype) { return (static_cast<u8>(dtype) >> 7); }
 

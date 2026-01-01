@@ -6,7 +6,7 @@
 
 namespace vernon {
 
-FileDialog::FileDialog(std::string name) : name_(std::move(name)), current_dir_(vernon_base_dir + "robotics/models") {}
+FileDialog::FileDialog(std::string name) : name_(std::move(name)), current_dir_(vernon_base_dir) {}
 
 void FileDialog::setSuffix(const std::string &suffix) {
     for (auto &str : split<std::string>(suffix, ";")) {

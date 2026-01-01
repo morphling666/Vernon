@@ -1,6 +1,7 @@
 #include "geometry/surface_mesh/surface_mesh.h"
 #include "tests/common.h"
 
+using namespace vernon;
 using namespace vernon::geometry;
 
 // class SurfaceMeshTest : public vernon::AppTestEnvironment {};
@@ -29,8 +30,8 @@ void meshCheck(const SurfaceMesh &mesh, const std::vector<Eigen::Vector3f> &vert
         auto const &index_face = mesh.indexFace(fid);
         for (const auto &vid : index_face.vertexIndice()) {
             VertexAttr attr = mesh.faceVertexAttr(fid, vid);
-            const auto &normal = attr.getAttr(normal_tag);
-            const auto &position = attr.getAttr(position_tag);
+            const auto &normal = attr.getAttr<f32>(normal_tag);
+            const auto &position = attr.getAttr<f32>(position_tag);
             EXPECT_EQ(normal, index_face.normal());
             EXPECT_EQ(position, vertices[vid]);
         }

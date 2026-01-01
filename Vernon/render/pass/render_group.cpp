@@ -553,7 +553,7 @@ void PrimitiveDrawBuffer::createBuffers(const geometry::PrimitiveAttrBuffer &att
     clear();
     for (const auto &[tag, buf] : attr_buffer.attributeBuffer()) {
         AttributeStream stream;
-        stream.base_ptr = buf.attr().data();
+        stream.base_ptr = buf.data();
         stream.dynamic = is_dynamic;
         // setup layout
         stream.layout.stride = buf.elemNum() * getBytes(tag.getDataType());

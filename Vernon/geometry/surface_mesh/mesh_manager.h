@@ -136,14 +136,30 @@ struct IndexFace {
 
 class VertexAttr {
 public:
-    using Iterator = std::unordered_map<VertexAttrTag, Eigen::VectorXf>::iterator;
-    using ConstIterator = std::unordered_map<VertexAttrTag, Eigen::VectorXf>::const_iterator;
-    void setAttr(const VertexAttrTag &tag, Eigen::VectorXf data);
+    using Iterator = std::unordered_map<VertexAttrTag, std::vector<u8>>::iterator;
+    using ConstIterator = std::unordered_map<VertexAttrTag, std::vector<u8>>::const_iterator;
+    template <typename T> void setAttr(const VertexAttrTag &tag, const Eigen::MatrixX<T> &data) {
+        u32 elem_num = tag.elemNum();
+        if (data.size() == elem_num) {
+            setAttr(tag, data.data());
+        }
+    }
+    void setAttr(const VertexAttrTag &tag, const void *data);
+
     void removeAttr(const VertexAttrTag &tag);
 
     bool hasAttr(const VertexAttrTag &tag) const;
 
-    const Eigen::VectorXf &getAttr(const VertexAttrTag &tag) const;
+    template <typename T> Eigen::Map<const Eigen::MatrixX<T>> getAttr(const VertexAttrTag &tag) const {
+        const auto &raw_data = attrs_.at(tag);
+        usize elem_bytes = getBytes(tag.getDataType());
+        u32 elem_num = tag.elemNum();
+        usize len = elem_num * elem_bytes;
+        auto shape = tag.getShape();
+        return Eigen::Map<const Eigen::MatrixX<T>>(reinterpret_cast<const T *>(raw_data.data()), shape.first,
+                                                   shape.second);
+    }
+    const void *getAttrPtr(const VertexAttrTag &tag) const;
 
     Iterator begin();
     Iterator end();
@@ -153,28 +169,44 @@ public:
     ConstIterator cend() const;
 
 private:
-    std::unordered_map<VertexAttrTag, Eigen::VectorXf> attrs_;
+    std::unordered_map<VertexAttrTag, std::vector<u8>> attrs_;
 };
 
 class VertexAttrBuffer {
 public:
-    VertexAttrBuffer(i32 elem_num = -1);
-    void append(const Eigen::VectorXf &data);
+    VertexAttrBuffer(VertexAttrTag tag = VertexAttrTag(VertexAttrTag::Position)) : tag_(std::move(tag)) {}
+    template <typename T> void append(const Eigen::MatrixX<T> &data) {
+        // data_type_v<T> == tag_.getDataType()
+        if (data.size() == elemNum()) {
+            append(data.data());
+        }
+    }
+    /// \brief won't check if out-of-bound
+    void append(const void *ptr);
 
-    Eigen::Map<Eigen::VectorXf> operator[](usize index);
-    Eigen::Map<const Eigen::VectorXf> at(usize index) const;
+    void setAttr(usize index, const void *ptr);
+
+    template <typename T> void setAttr(usize index, const Eigen::MatrixX<T> &data) { setAttr(index, data.data()); }
+    template <typename T> Eigen::Map<const Eigen::MatrixX<T>> getAttr(usize index) const {
+        auto shape = tag_.getShape();
+        return Eigen::Map<const Eigen::MatrixX<T>>(reinterpret_cast<const T *>(getAttrPtr(index)), shape.first,
+                                                   shape.second);
+    }
+    const void *getAttrPtr(usize index) const;
+
     /// \brief erase data and swap with tail element
     void erase(usize index);
     void swap(usize a, usize b);
+
     void pop_back(usize num = 1);
-    const std::vector<f32> &attr() const;
-    i32 elemNum() const;
+    const u8 *data() const;
+    u32 elemNum() const;
     usize size() const;
     void clear();
 
 private:
-    std::vector<f32> attr_;
-    i32 elem_num_;
+    VertexAttrTag tag_;
+    std::vector<u8> raw_data_;
 };
 
 class SurfaceMesh;
@@ -207,8 +239,12 @@ public:
     void removeFace(const IndexFace &face);
 
     VertexAttr faceVertexAttr(FaceId fid, VertexId vid) const;
-    Eigen::VectorXf faceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid) const;
-    void updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid, const Eigen::VectorXf &data);
+
+    template <typename T> Eigen::MatrixX<T> faceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid) const {
+        size_t offset = attr_offset_.at(vid).at(fid).begin()->second;
+        return attr_buffer_.at(tag).getAttr<T>(offset);
+    }
+    void updateFaceVertexAttr(FaceId fid, VertexId vid, const VertexAttr &attr);
     std::unordered_set<FaceId> adjacentFaceIndice(VertexId vid) const;
 
     /// \brief cleanup mesh data
@@ -245,8 +281,7 @@ public:
     virtual std::unordered_map<VertexId, VertexAttr> faceVertexAttr(const SurfaceMesh *mesh, FaceId fid) const = 0;
     virtual VertexAttr faceVertexAttr(const SurfaceMesh *mesh, FaceId fid, VertexId vid) const = 0;
     /// \brief update attributes
-    virtual void updateFaceVertexAttr(SurfaceMesh *mesh, const VertexAttrTag &tag, FaceId fid, VertexId vid,
-                                      const Eigen::VectorXf &data) = 0;
+    virtual void updateFaceVertexAttr(SurfaceMesh *mesh, FaceId fid, VertexId vid, const VertexAttr &attr) = 0;
     virtual void updateFaceVertexAttr(SurfaceMesh *mesh, FaceId fid,
                                       const std::unordered_map<VertexId, VertexAttr> &attrs) = 0;
     /// \brief clear mesh data but not equal to remove mesh
@@ -275,8 +310,7 @@ public:
     /// \brief remove 'from' mesh but make memory owned by 'to' mesh
     void substitute(SurfaceMesh *old_mesh, SurfaceMesh *new_mesh) override;
 
-    void updateFaceVertexAttr(SurfaceMesh *mesh, const VertexAttrTag &tag, FaceId fid, VertexId vid,
-                              const Eigen::VectorXf &data) override;
+    void updateFaceVertexAttr(SurfaceMesh *mesh, FaceId fid, VertexId vid, const VertexAttr &attr) override;
     void updateFaceVertexAttr(SurfaceMesh *mesh, FaceId fid,
                               const std::unordered_map<VertexId, VertexAttr> &attrs) override;
     void clear(SurfaceMesh *mesh) override;
@@ -287,7 +321,11 @@ public:
 
     VertexAttr faceVertexAttr(const SurfaceMesh *mesh, FaceId fid, VertexId vid) const override;
     /// \brief get face vertex specific attr
-    Eigen::VectorXf faceVertexAttr(const SurfaceMesh *mesh, const VertexAttrTag &tag, FaceId fid, VertexId vid) const;
+    template <typename T>
+    Eigen::MatrixX<T> faceVertexAttr(const SurfaceMesh *mesh, const VertexAttrTag &tag, FaceId fid,
+                                     VertexId vid) const {
+        return mesh_data_buffer_.faceVertexAttr<T>(tag, fid, vid);
+    }
     // std::unordered_set<FaceId> adjacentFaceIndice(const SurfaceMesh *mesh, VertexId vid) const;
     bool hasAttr(const SurfaceMesh *mesh, const VertexAttrTag &tag) const;
 };
@@ -323,7 +361,7 @@ public:
     std::unordered_map<VertexId, VertexAttr> faceVertexAttr(FaceId fid) const;
 
     void updateFaceVertexAttr(FaceId fid, const std::unordered_map<VertexId, VertexAttr> &attrs);
-    void updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid, const Eigen::VectorXf &data);
+    void updateFaceVertexAttr(FaceId fid, VertexId vid, const VertexAttr &attr);
 
     void addFace(const IndexFace &index_face, const std::unordered_map<VertexId, VertexAttr> &attrs,
                  const std::string &group_name = "");

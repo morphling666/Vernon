@@ -48,79 +48,106 @@ std::string IndexTriangle::triangleKey() const {
     return key;
 }
 
-void VertexAttr::setAttr(const VertexAttrTag &tag, Eigen::VectorXf data) { attrs_[tag] = std::move(data); }
+void VertexAttr::setAttr(const VertexAttrTag &tag, const void *data) {
+    u32 elem_num = tag.elemNum();
+    usize elem_bytes = getBytes(tag.getDataType());
+    usize len = elem_num * elem_bytes;
+    attrs_[tag].resize(elem_num * elem_bytes);
+    std::memcpy(attrs_[tag].data(), data, len);
+}
+
+const void *VertexAttr::getAttrPtr(const VertexAttrTag &tag) const {
+    const auto &raw_data = attrs_.at(tag);
+    return raw_data.data();
+}
 
 void VertexAttr::removeAttr(const VertexAttrTag &tag) { attrs_.erase(tag); }
 
-bool VertexAttr::hasAttr(const VertexAttrTag &tag) const { return attrs_.count(tag); }
-
-const Eigen::VectorXf &VertexAttr::getAttr(const VertexAttrTag &tag) const { return attrs_.at(tag); }
+bool VertexAttr::hasAttr(const VertexAttrTag &tag) const { return attrs_.find(tag) != attrs_.end(); }
 
 VertexAttr::Iterator VertexAttr::begin() { return attrs_.begin(); }
 
 VertexAttr::Iterator VertexAttr::end() { return attrs_.end(); }
 
-VertexAttr::ConstIterator VertexAttr::begin() const { return attrs_.begin(); }
+VertexAttr::ConstIterator VertexAttr::begin() const { return cbegin(); }
 
-VertexAttr::ConstIterator VertexAttr::end() const { return attrs_.end(); }
+VertexAttr::ConstIterator VertexAttr::end() const { return cend(); }
 
 VertexAttr::ConstIterator VertexAttr::cbegin() const { return attrs_.cbegin(); }
 
 VertexAttr::ConstIterator VertexAttr::cend() const { return attrs_.cend(); }
 
-VertexAttrBuffer::VertexAttrBuffer(i32 elem_num) : elem_num_(elem_num) {}
+// VertexAttrBuffer impl
 
-void VertexAttrBuffer::append(const Eigen::VectorXf &data) {
-    if (elem_num_ == -1) {
-        elem_num_ = data.size();
-    }
-    VERNON_EXPECT(data.size() == elem_num_, "Attr data size not equal to elem num");
-    for (i32 i = 0; i < elem_num_; ++i) {
-        attr_.emplace_back(data(i));
-    }
+void VertexAttrBuffer::append(const void *ptr) {
+    // data_type_v<T> == tag_.getDataType()
+    u32 elem_num = elemNum();
+    u32 elem_bytes = getBytes(tag_.getDataType());
+    usize len = elem_num * elem_bytes;
+    usize old_size = raw_data_.size();
+    raw_data_.resize(raw_data_.size() + len);
+    std::memcpy(raw_data_.data() + old_size, ptr, len);
 }
 
-Eigen::Map<Eigen::VectorXf> VertexAttrBuffer::operator[](usize index) {
-    return Eigen::Map<Eigen::VectorXf>(attr_.data() + index * elem_num_, elem_num_);
+void VertexAttrBuffer::setAttr(usize index, const void *ptr) {
+    u32 elem_num = elemNum();
+    u32 elem_bytes = getBytes(tag_.getDataType());
+    usize len = elem_num * elem_bytes;
+    usize start = index * len;
+    std::memcpy(raw_data_.data() + start, ptr, len);
 }
 
-Eigen::Map<const Eigen::VectorXf> VertexAttrBuffer::at(usize index) const {
-    return Eigen::Map<const Eigen::VectorXf>(attr_.data() + index * elem_num_, elem_num_);
+const void *VertexAttrBuffer::getAttrPtr(usize index) const {
+    u32 elem_num = elemNum();
+    usize len = elem_num * getBytes(tag_.getDataType());
+    usize start = index * len;
+    return (raw_data_.data() + start);
 }
 
+/// \brief erase data and swap with tail element
 void VertexAttrBuffer::erase(usize index) {
-    if (!size())
+    usize cur_size = size();
+    if (index >= cur_size) {
         return;
-    if (index != size() - 1) {
-        usize last_idx = size() - 1;
-        for (int i = 0; i < elem_num_; ++i) {
-            std::swap(attr_[index * elem_num_ + i], attr_[last_idx * elem_num_ + i]);
-        }
     }
-    attr_.resize(attr_.size() - elem_num_);
+    u32 elem_num = elemNum();
+    u32 elem_bytes = getBytes(tag_.getDataType());
+    usize len = elem_num * elem_bytes;
+    if (index != cur_size - 1) {
+        usize last_idx = cur_size - 1;
+        swap(index, last_idx);
+    }
+    raw_data_.resize(raw_data_.size() - len);
 }
 
 void VertexAttrBuffer::swap(usize a, usize b) {
-    if (a != b) {
-        for (int i = 0; i < elem_num_; ++i) {
-            std::swap(attr_[a * elem_num_ + i], attr_[b * elem_num_ + i]);
-        }
+    usize cur_size = size();
+    if (a >= cur_size || b >= cur_size || a == b) {
+        return;
+    }
+    u32 elem_num = elemNum();
+    u32 elem_bytes = getBytes(tag_.getDataType());
+    usize len = elem_num * elem_bytes;
+    for (u32 i = 0; i < len; ++i) {
+        std::swap(raw_data_[a * len + i], raw_data_[b * len + i]);
     }
 }
 
 void VertexAttrBuffer::pop_back(usize num) {
-    if (num > 0) {
-        attr_.resize(attr_.size() - num * elem_num_);
+    usize pop_bytes = num * elemNum() * getBytes(tag_.getDataType());
+    if (raw_data_.size() > pop_bytes) {
+        raw_data_.resize(raw_data_.size() - pop_bytes);
+    } else {
+        raw_data_.clear();
     }
 }
+const u8 *VertexAttrBuffer::data() const { return raw_data_.data(); }
 
-const std::vector<f32> &VertexAttrBuffer::attr() const { return attr_; }
+u32 VertexAttrBuffer::elemNum() const { return tag_.elemNum(); }
 
-i32 VertexAttrBuffer::elemNum() const { return elem_num_; }
+usize VertexAttrBuffer::size() const { return raw_data_.size() / (elemNum() * getBytes(tag_.getDataType())); }
 
-usize VertexAttrBuffer::size() const { return attr_.size() / elem_num_; }
-
-void VertexAttrBuffer::clear() { attr_.clear(); }
+void VertexAttrBuffer::clear() { raw_data_.clear(); }
 
 bool PrimitiveAttrBuffer::hasAttr(const VertexAttrTag &tag) const { return attr_buffer_.count(tag); }
 
@@ -148,7 +175,7 @@ Eigen::Vector3f SurfaceMeshAttrBuffer::vertex(VertexId vid) const {
         VertexAttrTag tag{VertexAttrTag::Position};
         for (auto &tri_attr : attr_offset_.at(vid)) {
             for (auto &tri_offset : tri_attr.second) {
-                return attr_buffer_.at(tag).at(tri_offset.second);
+                return attr_buffer_.at(tag).getAttr<f32>(tri_offset.second);
             }
         }
     }
@@ -160,7 +187,7 @@ void SurfaceMeshAttrBuffer::addVertex(VertexId vid, const Eigen::Vector3f &posit
         VertexAttrTag tag{VertexAttrTag::Position};
         for (auto &tri_attr : attr_offset_[vid]) {
             for (auto &tri_offset : tri_attr.second) {
-                attr_buffer_[tag][tri_offset.second] = position;
+                attr_buffer_[tag].setAttr<f32>(tri_offset.second, position);
             }
         }
     }
@@ -188,7 +215,7 @@ void SurfaceMeshAttrBuffer::addFace(const IndexFace &face, const std::unordered_
             if (attr_offset_[vid][fid].count(tri_key)) {
                 size_t offset = attr_offset_[vid][fid][tri_key];
                 for (auto &attr : attrs.at(vid)) {
-                    attr_buffer_[attr.first][offset] = attr.second;
+                    attr_buffer_[attr.first].setAttr(offset, attr.second.data());
                 }
                 new_face = false;
             } else {
@@ -201,9 +228,9 @@ void SurfaceMeshAttrBuffer::addFace(const IndexFace &face, const std::unordered_
 
                 for (auto &attr : attrs.at(vid)) {
                     if (!attr_buffer_.count(attr.first)) {
-                        attr_buffer_[attr.first] = VertexAttrBuffer(attr.first.elemNum());
+                        attr_buffer_[attr.first] = VertexAttrBuffer(attr.first);
                     }
-                    attr_buffer_[attr.first].append(attr.second);
+                    attr_buffer_[attr.first].append(attr.second.data());
                 }
             }
         }
@@ -265,30 +292,27 @@ VertexAttr SurfaceMeshAttrBuffer::faceVertexAttr(FaceId fid, VertexId vid) const
     VertexAttr attr;
     size_t offset = attr_offset_.at(vid).at(fid).begin()->second;
     for (const auto &tri_attr : attr_buffer_) {
-        attr.setAttr(tri_attr.first, tri_attr.second.at(offset));
+        attr.setAttr(tri_attr.first, tri_attr.second.getAttrPtr(offset));
     }
     return attr;
 }
 
-Eigen::VectorXf SurfaceMeshAttrBuffer::faceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid) const {
-    size_t offset = attr_offset_.at(vid).at(fid).begin()->second;
-    return attr_buffer_.at(tag).at(offset);
-}
-
-void SurfaceMeshAttrBuffer::updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid,
-                                                 const Eigen::VectorXf &data) {
+void SurfaceMeshAttrBuffer::updateFaceVertexAttr(FaceId fid, VertexId vid, const VertexAttr &attr) {
     auto buffer_len = size();
-    if (!attr_buffer_.count(tag)) {
-        attr_buffer_[tag] = VertexAttrBuffer(tag.elemNum());
-        for (int i = 0; i < buffer_len; ++i) {
-            Eigen::VectorXf dummy_data =
-                Eigen::VectorXf::Constant(tag.elemNum(), std::numeric_limits<float>::quiet_NaN());
-            attr_buffer_[tag].append(dummy_data);
+    for (const auto &[tag, vattr] : attr) {
+        if (!attr_buffer_.count(tag)) {
+            attr_buffer_[tag] = VertexAttrBuffer(tag);
+            for (int i = 0; i < buffer_len; ++i) {
+                Eigen::VectorXf dummy_data =
+                    Eigen::VectorXf::Constant(tag.elemNum(), std::numeric_limits<float>::quiet_NaN());
+                attr_buffer_[tag].append(dummy_data.data());
+            }
         }
-    }
-    // update all triangles in face
-    for (auto &tri_offset : attr_offset_[vid][fid]) {
-        attr_buffer_[tag][tri_offset.second] = data;
+        // update all triangles in face
+        for (auto &tri_offset : attr_offset_[vid][fid]) {
+            attr_buffer_[tag].setAttr(tri_offset.second, attr.getAttrPtr(tag));
+            // attr_buffer_[tag][tri_offset.second] = data;
+        }
     }
 }
 
@@ -345,22 +369,17 @@ VertexAttr SurfaceMeshManager::faceVertexAttr(const SurfaceMesh *mesh, FaceId fi
     return mesh_data_buffer_.faceVertexAttr(fid, vid);
 }
 
-Eigen::VectorXf SurfaceMeshManager::faceVertexAttr(const SurfaceMesh *mesh, const VertexAttrTag &tag, FaceId fid,
-                                                   VertexId vid) const {
-    return mesh_data_buffer_.faceVertexAttr(tag, fid, vid);
-}
-
-void SurfaceMeshManager::updateFaceVertexAttr(SurfaceMesh *mesh, const VertexAttrTag &tag, FaceId fid, VertexId vid,
-                                              const Eigen::VectorXf &data) {
-    mesh_data_buffer_.updateFaceVertexAttr(tag, fid, vid, data);
+void SurfaceMeshManager::updateFaceVertexAttr(SurfaceMesh *mesh, FaceId fid, VertexId vid, const VertexAttr &attr) {
+    mesh_data_buffer_.updateFaceVertexAttr(fid, vid, attr);
 }
 
 void SurfaceMeshManager::updateFaceVertexAttr(SurfaceMesh *mesh, FaceId fid,
                                               const std::unordered_map<VertexId, VertexAttr> &attrs) {
     for (const auto &[vid, attr] : attrs) {
-        for (const auto &at : attr) {
-            updateFaceVertexAttr(mesh, at.first, fid, vid, at.second);
-        }
+        updateFaceVertexAttr(mesh, fid, vid, attr);
+        // for (const auto &at : attr) {
+        //     updateFaceVertexAttr(mesh, at.first, fid, vid, at.second);
+        // }
     }
 }
 
@@ -387,10 +406,9 @@ void SurfaceMeshProxy::updateFaceVertexAttr(FaceId fid, const std::unordered_map
     data_manager_[gname]->updateFaceVertexAttr(mesh_, fid, attrs);
 }
 
-void SurfaceMeshProxy::updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid,
-                                            const Eigen::VectorXf &data) {
+void SurfaceMeshProxy::updateFaceVertexAttr(FaceId fid, VertexId vid, const VertexAttr &attr) {
     auto gname = getGroupName(fid);
-    data_manager_[gname]->updateFaceVertexAttr(mesh_, tag, fid, vid, data);
+    data_manager_[gname]->updateFaceVertexAttr(mesh_, fid, vid, attr);
 }
 
 SurfaceMeshProxy::SurfaceMeshProxy(SurfaceMesh *mesh) : mesh_(mesh) {}
@@ -472,10 +490,12 @@ void SurfaceMeshProxy::updateNormalFromTransform(const Eigen::Matrix4f &trs) {
         auto flatten_normal_tag = VertexAttrTag{VertexAttrTag::Normal, 1};
         for (auto &attr : attrs) {
             VertexId vid = attr.first;
-            Eigen::Vector3f smooth_normal = (normal_transform * attrs[vid].getAttr(smooth_normal_tag)).normalized();
-            attrs[vid].setAttr(smooth_normal_tag, smooth_normal);
-            Eigen::Vector3f flatten_normal = (normal_transform * attrs[vid].getAttr(flatten_normal_tag)).normalized();
-            attrs[vid].setAttr(flatten_normal_tag, flatten_normal);
+            Eigen::Vector3f smooth_normal =
+                (normal_transform * attrs[vid].getAttr<f32>(smooth_normal_tag)).normalized();
+            attrs[vid].setAttr<f32>(smooth_normal_tag, smooth_normal);
+            Eigen::Vector3f flatten_normal =
+                (normal_transform * attrs[vid].getAttr<f32>(flatten_normal_tag)).normalized();
+            attrs[vid].setAttr<f32>(flatten_normal_tag, flatten_normal);
         }
         data_manager_[gname]->updateFaceVertexAttr(mesh_, fid, attrs);
     }
@@ -520,36 +540,40 @@ void SurfaceMeshProxy::addFace(const IndexFace &index_face, const std::unordered
     for (const auto &vid : index_face.vertexIndice()) {
         mesh_groups_[group_name].vertex_index.insert(vid);
     }
-    std::unordered_map<VertexId, VertexAttr> required_attrs = attrs;
+
     auto pos_tag = VertexAttrTag{VertexAttrTag::Position};
     auto smooth_normal_tag = VertexAttrTag{VertexAttrTag::Normal};
     auto flatten_normal_tag = VertexAttrTag{VertexAttrTag::Normal, 1};
     auto color_tag = VertexAttrTag{VertexAttrTag::Color};
     auto uv2_tag = VertexAttrTag{VertexAttrTag::UV2};
-    auto face_nromal = index_face.normal();
+    auto face_normal = index_face.normal();
+
+    std::unordered_map<VertexId, VertexAttr> required_attrs;
     for (const auto &vid : index_face.vertexIndice()) {
-        if (!required_attrs.count(vid)) {
+        if (!attrs.count(vid)) {
             required_attrs.insert(std::pair<VertexId, VertexAttr>{vid, VertexAttr()});
+        } else {
+            required_attrs[vid] = attrs.at(vid);
         }
         VertexAttr &attr = required_attrs[vid];
         if (!attr.hasAttr(pos_tag)) {
-            attr.setAttr(pos_tag, vertex(vid));
+            attr.setAttr<f32>(pos_tag, vertex(vid));
         }
         if (!attr.hasAttr(smooth_normal_tag)) {
             // when add face, smooth normal also use flatten one
-            attr.setAttr(smooth_normal_tag, face_nromal);
+            attr.setAttr<f32>(smooth_normal_tag, face_normal);
         }
         if (!attr.hasAttr(flatten_normal_tag)) {
-            attr.setAttr(flatten_normal_tag, face_nromal);
+            attr.setAttr<f32>(flatten_normal_tag, face_normal);
         }
         if (!attr.hasAttr(color_tag)) {
             // default color
             Eigen::Vector4f default_color(0.6, 0.6, 0.6, 1.0);
-            attr.setAttr(color_tag, default_color);
+            attr.setAttr<f32>(color_tag, default_color);
         }
         if (!attr.hasAttr(uv2_tag)) {
             // use (0,0) as default
-            attr.setAttr(uv2_tag, Eigen::Vector2f::Zero());
+            attr.setAttr<f32>(uv2_tag, Eigen::Vector2f::Zero());
         }
     }
     data_manager_[group_name]->addFace(mesh_, index_face, required_attrs, group_name);
@@ -574,7 +598,7 @@ const geometry::SurfaceMeshAttrBuffer &SurfaceMeshProxy::attributeBuffer(const s
 }
 
 std::string SurfaceMeshProxy::getGroupName(FaceId fid) const {
-    for (auto &[name, group] : mesh_groups_) {
+    for (const auto &[name, group] : mesh_groups_) {
         if (group.face_index.count(fid)) {
             return name;
         }

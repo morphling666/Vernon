@@ -11,7 +11,7 @@ void DrawList::addPrimitive(std::vector<Eigen::Vector3f> pos) {
     VertexAttrTag tag{VertexAttrTag::Position};
     int cur_size = attr_buffer_[tag].size();
     for (int i = 0; i < pos.size(); ++i) {
-        attr_buffer_[tag].append(pos[i]);
+        attr_buffer_[tag].append<f32>(pos[i]);
         index_buffer_.emplace_back(cur_size + i);
     }
 }
