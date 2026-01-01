@@ -274,8 +274,17 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm_(BaseState), scene_
     FileDialog *file_browser = gui.buildElement<FileDialog>("Browser");
     asset_window->addChild(file_browser);
 
-    file_browser->setSuffix(".obj;.gltf;.urdf;.sdf");
-    file_browser->select_file_handler = [this](const std::string &path) { loadRobotDescriptionFile(path); };
+    file_browser->setSuffix(".obj;.stl;.gltf;.urdf;.sdf");
+    file_browser->select_file_handler = [this](const std::string &path) {
+        if (path.find(".gltf") != std::string::npos) {
+            loadSceneDescriptionFile(path);
+        } else if (path.find(".urdf") != std::string::npos) {
+            loadRobotDescriptionFile(path);
+        } else {
+            loadObjectFile(path);
+        }
+        updateHierarchy();
+    };
 
     // auto *file_dialog_ex =
     //     gui.buildElement<FileDialogEx>("Browser", ".obj;.gltf;.urdf;.sdf", vernon_base_dir + "robotics/models");
@@ -405,13 +414,16 @@ void RobotSim::sceneSetup() {
     // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
     //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
     PerspCameraParam param;
-    param.eye = Eigen::Vector3f(0.0f, -2.0f, 0.0f);
-    param.focus = Eigen::Vector3f(0, 0, 0);
+    // param.eye = Eigen::Vector3f(0.0f, -2.0f, 0.0f);
+    // param.focus = Eigen::Vector3f(0, 0, 0);
+    param.eye = Eigen::Vector3f(0.0f, 2.0, 6.0);
+    param.focus = Eigen::Vector3f(0, 1.0, 0);
     param.width = scene_.width();
     param.height = scene_.height();
     param.z_near = z_near;
     param.z_far = z_far;
-    auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
+    // auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
+    auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 1, 0));
     CameraId id = scene_.addCamera(default_camera);
     scene_.activeCameraById(id);
 
@@ -506,10 +518,10 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {
     // load gltf scene
     GLTF gltf;
-    std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";
+    // std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";
     // std::string scene_path = vernon_base_dir + "assets/models/black_dragon_gltf/scene.gltf";
     // std::string scene_path = vernon_base_dir + "assets/models/skull_salazar_downloadable/scene.gltf";
-    gltf.loadGLTF(scene_path);
+    gltf.loadGLTF(path);
     gltf.addToScene(&scene_);
 }
 
@@ -552,7 +564,6 @@ void RobotSim::loadProject() {
 
     scene_.addObject(ground);
     simulation_system_->addRobot(little_dog.get());
-    updateHierarchy();
 }
 
 void RobotSim::createBasicGeometry(BasicObjectType type) {

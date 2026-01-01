@@ -207,10 +207,10 @@ void buildSurfaceMesh(const aiMesh *ai_mesh, geometry::NonDeformableMesh *smesh)
                     u32 uv_id = (VertexAttrTag::UV1 & 0x000000ff) + dim - 1;
                     auto kind = static_cast<VertexAttrTag::Kind>(dim << 24 | 1 << 16 |
                                                                  static_cast<int>(DataType::F32) << 8 | uv_id);
-                    attrs[vid].setAttr(VertexAttrTag{kind, i}, uv);
+                    attrs[vid].setAttr<f32>(VertexAttrTag{kind, i}, uv);
                 }
-                attrs[vid].setAttr(VertexAttrTag{VertexAttrTag::Position}, smesh->vertex(vid));
-                attrs[vid].setAttr(VertexAttrTag{VertexAttrTag::Normal}, vn_data[vid]);
+                attrs[vid].setAttr<f32>(VertexAttrTag{VertexAttrTag::Position}, smesh->vertex(vid));
+                attrs[vid].setAttr<f32>(VertexAttrTag{VertexAttrTag::Normal}, vn_data[vid]);
                 /// TODO: add color/tangent/bitangent attr
             }
 
