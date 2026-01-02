@@ -53,7 +53,12 @@ public:
             float angle = std::acos(dot);
             camera->rotate(Eigen::AngleAxisf(angle, axis).toRotationMatrix());
             Eigen::Vector3f u = camera->u();
-            u.z() = 0;
+            Eigen::Vector3f dir = camera->direction();
+            const Eigen::Vector3f &init_up = camera->initUp();
+            // always project to plane whose normal is init_up
+            u = u - u.dot(init_up) * init_up;
+            Eigen::Vector3f v = dir.cross(u).normalized();
+            u = v.cross(dir);
             camera->setU(u.normalized());
         }
     }
@@ -80,24 +85,14 @@ public:
             ref_frame.worldOrigin() = camera->focus();
             camera->rotateInRefFrame(Eigen::AngleAxisf(angle, axis).toRotationMatrix(), ref_frame);
             Eigen::Vector3f u = camera->u();
-            u.z() = 0;
+            Eigen::Vector3f dir = camera->direction();
+            const Eigen::Vector3f &init_up = camera->initUp();
+            // always project to plane whose normal is init_up
+            u = u - u.dot(init_up) * init_up;
+            Eigen::Vector3f v = dir.cross(u).normalized();
+            u = v.cross(dir);
             camera->setU(u.normalized());
         }
-        // Eigen::Vector2f delta = cur_xy - prev_xy;
-        // float dx = 2.0f * delta.x() / width_;
-        // float dy = 2.0f * delta.y() / height_;
-
-        // // 水平旋转（绕世界Y轴）
-        // float horizontal_angle = -dx * M_PI;
-        // Eigen::Quaternionf horiz_rot(Eigen::AngleAxisf(horizontal_angle, camera->v()));
-
-        // // 垂直旋转（绕相机右向量）
-        // float vertical_angle = dy * M_PI;
-        // Eigen::Quaternionf vert_rot(Eigen::AngleAxisf(vertical_angle, camera->u()));
-        // utils::Frame3f ref_frame = camera->frame();
-        // ref_frame.worldOrigin() = camera->focus();
-        // camera->rotateInRefFrame((vert_rot * horiz_rot).toRotationMatrix(), ref_frame);
-        // camera->rotate((vert_rot * horiz_rot).toRotationMatrix());
     }
 };
 
