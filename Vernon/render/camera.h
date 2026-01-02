@@ -40,6 +40,7 @@ public:
     const Eigen::Matrix4f &projection() { return projection_; }
     const Eigen::Vector3f &position() const;
     Eigen::Vector3f focus() const;
+    const Eigen::Vector3f &initUp() const;
     float focusDist() const;
 
     Eigen::Vector3f direction() const;
@@ -66,6 +67,7 @@ protected:
     Eigen::Matrix4f view_{Eigen::Matrix4f::Identity()};
     Eigen::Matrix4f projection_{Eigen::Matrix4f::Identity()};
     ViewField view_field_;
+    Eigen::Vector3f init_up_;
     float focus_dist_;
 
     float z_near_;

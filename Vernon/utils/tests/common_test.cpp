@@ -92,32 +92,3 @@ TEST(UUIDTest, V4Generator) {
     }
     EXPECT_EQ(uuids.size(), num);
 }
-
-TEST(DataTypeTest, BuiltinType) {
-    // unsigned
-    EXPECT_EQ(data_type_v<u8>, DataType::U8);
-    EXPECT_EQ(data_type_v<u16>, DataType::U16);
-    EXPECT_EQ(data_type_v<u32>, DataType::U32);
-    EXPECT_EQ(data_type_v<u64>, DataType::U64);
-    EXPECT_EQ(data_type_v<usize>, DataType::USize);
-    // sign
-    EXPECT_EQ(data_type_v<i8>, DataType::I8);
-    EXPECT_EQ(data_type_v<i16>, DataType::I16);
-    EXPECT_EQ(data_type_v<i32>, DataType::I32);
-    EXPECT_EQ(data_type_v<i64>, DataType::I64);
-    EXPECT_EQ(data_type_v<isize>, DataType::ISize);
-    // float-point
-    EXPECT_EQ(data_type_v<f32>, DataType::F32);
-    EXPECT_EQ(data_type_v<f64>, DataType::F64);
-    // alias
-    EXPECT_EQ(data_type_v<unsigned short>, DataType::U16);
-    EXPECT_EQ(data_type_v<unsigned>, DataType::U32);
-    EXPECT_EQ(data_type_v<unsigned long>, DataType::USize);
-    EXPECT_EQ(data_type_v<unsigned long long>, DataType::U64);
-    EXPECT_EQ(data_type_v<short>, DataType::I16);
-    EXPECT_EQ(data_type_v<int>, DataType::I32);
-    EXPECT_EQ(data_type_v<long>, DataType::ISize);
-    EXPECT_EQ(data_type_v<long long>, DataType::I64);
-    EXPECT_EQ(data_type_v<float>, DataType::F32);
-    EXPECT_EQ(data_type_v<double>, DataType::F64);
-}

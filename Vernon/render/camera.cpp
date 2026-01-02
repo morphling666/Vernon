@@ -14,10 +14,11 @@ Eigen::Vector3f Camera::worldSpaceToNDCSpace(const Eigen::Vector3f &world_pos) c
 }
 
 Camera::Camera(const CameraParam &param, const Eigen::Vector3f &up)
-    : focus_dist_((param.focus - param.eye).norm()), z_near_(param.z_near), z_far_(param.z_far) {
-    Eigen::Vector3f up_norm = up.normalized();
+    : init_up_(up.normalized()), focus_dist_((param.focus - param.eye).norm()), z_near_(param.z_near),
+      z_far_(param.z_far) {
+
     Eigen::Vector3f dir = (param.focus - param.eye).normalized();
-    Eigen::Vector3f u = up_norm.cross(dir).normalized();
+    Eigen::Vector3f u = init_up_.cross(dir).normalized();
     Eigen::Vector3f v = dir.cross(u).normalized();
     frame_ = utils::Frame3f(param.eye, {-u, v, -dir});
     updateViewMatrix();
@@ -27,6 +28,8 @@ void Camera::frameUpdate() {
     updateViewMatrix();
     updateViewField();
 }
+
+const Eigen::Vector3f &Camera::initUp() const { return init_up_; }
 
 const Eigen::Vector3f &Camera::position() const { return frame_.worldOrigin(); }
 
@@ -42,8 +45,7 @@ Eigen::Vector3f Camera::v() const { return frame_.worldAxis(1); }
 
 void Camera::setU(const Eigen::Vector3f &u_axis) {
     Eigen::Vector3f v_axis = direction().cross(u_axis).normalized();
-    Eigen::Vector3f u_axis_fixed = v_axis.cross(direction()).normalized();
-    frame_ = utils::Frame3f(position(), {-u_axis_fixed, v_axis, frame_.worldAxis(2)});
+    frame_ = utils::Frame3f(position(), {-u_axis, v_axis, frame_.worldAxis(2)});
     updateViewMatrix();
     updateViewField();
 }
