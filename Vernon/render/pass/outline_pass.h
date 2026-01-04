@@ -3,7 +3,7 @@
 
 #include "render/render_pass.h"
 #include "render_group.h"
-#include <unordered_set>
+#include <unordered_map>
 
 namespace vernon::render {
 
@@ -27,7 +27,7 @@ private:
 
     RenderContext *ctx_;
     Eigen::Vector3f color_;
-    std::unordered_set<Object *> objects_;
+    std::unordered_map<const Primitive3f *, const geometry::SurfaceMesh *> comps_;
     SurfaceMeshPass *mesh_pass_;
     Shader shader_;
 };

@@ -252,8 +252,12 @@ public:
     MaterialId getMaterialId() const;
 
     const f32 &getTransparent() const { return transparency_; }
-    /// \brief get total instance num
-    usize getInstanceNum(const geometry::SurfaceMesh *mesh) const;
+    /// \brief get total components num
+    usize getComponentsNum(const geometry::SurfaceMesh *mesh) const;
+
+    const std::unordered_set<const Primitive3f *> &getComponents(const geometry::SurfaceMesh *mesh) const;
+    const std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<const Primitive3f *>> &
+    getComponents() const;
     /// \brief get instance draw batch num
     usize getInstanceBatchNum(const geometry::SurfaceMesh *mesh) const;
 
@@ -269,7 +273,7 @@ private:
     f32 transparency_{0};
     Material *material_{nullptr};
     // {mesh, [instance data]}
-    std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<const Primitive3f *>> instance_map_;
+    std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<const Primitive3f *>> comps_map_;
 
     std::unordered_map<const geometry::SurfaceMesh *, std::unordered_map<std::string, RenderCommandEmitter>>
         cmd_emitter_;
@@ -329,7 +333,7 @@ public:
             }
             mat_group->removeGroup(comp, group_name);
             // when instance num reduce to zero release attr buffer
-            if (mat_group->getInstanceNum(mesh) == 0) {
+            if (mat_group->getComponentsNum(mesh) == 0) {
                 releaseStreamBuffers(mesh, group_name);
             }
         }

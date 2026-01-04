@@ -433,13 +433,13 @@ void MaterialRenderGroup::addGroup(Primitive3f *comp, const geometry::SurfaceMes
         }
         emitter.setIndexBuffer(buffer.getIndexBuffer());
     }
-    instance_map_[mesh].insert(comp);
+    comps_map_[mesh].insert(comp);
 }
 
 void MaterialRenderGroup::removeGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh,
                                       const std::string &group_name) {
     cmd_emitter_[mesh].erase(group_name);
-    instance_map_[mesh].erase(comp);
+    comps_map_[mesh].erase(comp);
 }
 
 void MaterialRenderGroup::addInstanceGroup(const Primitive3f *comp, const geometry::SurfaceMesh *mesh,
@@ -521,8 +521,18 @@ void MaterialRenderGroup::clearInstanceData() {
     instance_batch_.transform.clear();
 }
 
-usize MaterialRenderGroup::getInstanceNum(const geometry::SurfaceMesh *mesh) const {
-    return instance_map_.at(mesh).size();
+usize MaterialRenderGroup::getComponentsNum(const geometry::SurfaceMesh *mesh) const {
+    return comps_map_.at(mesh).size();
+}
+
+const std::unordered_set<const Primitive3f *> &
+MaterialRenderGroup::getComponents(const geometry::SurfaceMesh *mesh) const {
+    return comps_map_.at(mesh);
+}
+
+const std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<const Primitive3f *>> &
+MaterialRenderGroup::getComponents() const {
+    return comps_map_;
 }
 
 MaterialId MaterialRenderGroup::getMaterialId() const { return reinterpret_cast<MaterialId>(material_); }
