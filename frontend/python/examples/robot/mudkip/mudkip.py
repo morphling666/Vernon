@@ -10,7 +10,7 @@ from device.feetech.st_servo import FeetechSTServo, FeetechSTServoManager, STS_M
 from device.hiwonder.imu_usb.imu_usb import IMU
 from device.hiwonder.pose import PoseManager
 from engine.robotics.observer import Observer
-from examples.robot.wbc import WholeBodyController, RLWholeBodyController
+from examples.robot.wbc import RLWholeBodyController
 from examples.robot.config import Config
 from engine.robotics.robot import Robot, ArticulationPhyxBody
 from engine.robotics.joint import RevoluteJoint, deg_to_radian, radian_to_deg

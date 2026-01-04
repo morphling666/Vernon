@@ -1,37 +1,37 @@
-import torch
+# import torch
 import math
 from engine.robotics.controller import Controller
 import numpy as np
+import onnxruntime as ort
 
+# class WholeBodyController(Controller):
 
-class WholeBodyController(Controller):
+#     def __init__(self, name, robot, motion_path) -> None:
+#         super().__init__(name)
+#         self.policy_data = torch.load(
+#             motion_path,
+#             map_location='cpu',
+#             weights_only=False,
+#         )
+#         self._actions = torch.FloatTensor(self.policy_data['actions'])
+#         self._step = 0
+#         self._max_iter = self._actions.shape[0]
+#         self._robot = robot
+#         print(f"shape={self._actions.shape}")
+#         for i in range(0, self._actions.shape[0]):
+#             print(f"step: {i}, action seq={self._actions[i]}")
 
-    def __init__(self, name, robot, motion_path) -> None:
-        super().__init__(name)
-        self.policy_data = torch.load(
-            motion_path,
-            map_location='cpu',
-            weights_only=False,
-        )
-        self._actions = torch.FloatTensor(self.policy_data['actions'])
-        self._step = 0
-        self._max_iter = self._actions.shape[0]
-        self._robot = robot
-        print(f"shape={self._actions.shape}")
-        for i in range(0, self._actions.shape[0]):
-            print(f"step: {i}, action seq={self._actions[i]}")
+#     def step(self, states):
+#         robot_state = {}
+#         if self._step >= self._max_iter:
+#             for i in range(self._actions.shape[1]):
+#                 robot_state[i + 1] = 0
+#             return robot_state
+#         for i in range(self._actions.shape[1]):
+#             robot_state[i + 1] = self._actions[self._step][i]
+#         self._step = self._step + 1
 
-    def step(self, states):
-        robot_state = {}
-        if self._step >= self._max_iter:
-            for i in range(self._actions.shape[1]):
-                robot_state[i + 1] = 0
-            return robot_state
-        for i in range(self._actions.shape[1]):
-            robot_state[i + 1] = self._actions[self._step][i]
-        self._step = self._step + 1
-
-        return robot_state
+#         return robot_state
 
 
 class RLWholeBodyController(Controller):
@@ -43,7 +43,7 @@ class RLWholeBodyController(Controller):
 
         self.config = config
         print(f"policy_path={self.config.policy_path}")
-        self.policy = torch.jit.load(self.config.policy_path).eval()
+        # self.policy = torch.jit.load(self.config.policy_path).eval()
 
         # action_data = torch.load(project_path + "/assets/all_actions_data.pt",
         #                          map_location='cpu')
@@ -58,6 +58,15 @@ class RLWholeBodyController(Controller):
         #     pos = self.config.default_joint_pos[i]
         #     cmd[self.config.joint2motor_idx[i]] = pos
         # self._robot.set_cmd(cmd)
+        # -----------------------------
+        # ONNX Runtime session
+        # -----------------------------
+        self.session = ort.InferenceSession(
+            self.config.policy_path,
+            providers=["CPUExecutionProvider"],
+        )
+        self.input_name = self.session.get_inputs()[0].name
+        self.output_name = self.session.get_outputs()[0].name
 
         self.joint_pos = np.zeros(self.config.num_actions, dtype=np.float32)
         self.joint_vel = np.zeros(self.config.num_actions, dtype=np.float32)
@@ -84,10 +93,19 @@ class RLWholeBodyController(Controller):
             dtype=np.float32,
         )
 
+        # for _ in range(50):
+        #     with torch.inference_mode():
+        #         obs = self.current_obs_history.reshape(1, -1).astype(np.float32)
+        #         self.policy(torch.from_numpy(obs))
+        # -----------------------------
+        # Warm-up (important for RNN / history-based policies)
+        # -----------------------------
         for _ in range(50):
-            with torch.inference_mode():
-                obs = self.current_obs_history.reshape(1, -1).astype(np.float32)
-                self.policy(torch.from_numpy(obs))
+            obs = self.current_obs_history.reshape(1, -1).astype(np.float32)
+            self.session.run(
+                [self.output_name],
+                {self.input_name: obs},
+            )
 
         self.first_run = True
 
@@ -151,8 +169,16 @@ class RLWholeBodyController(Controller):
                 axis=0)
 
         obs = self.current_obs_history.reshape(1, -1).astype(np.float32)
-        self.action = self.policy(torch.from_numpy(obs).clip(-100, 100)).clip(
-            -100, 100).detach().numpy().squeeze()
+        # self.action = self.policy(torch.from_numpy(obs).clip(-100, 100)).clip(
+        #     -100, 100).detach().numpy().squeeze()
+        # -----------------------------
+        # ONNX inference
+        # -----------------------------
+        action = self.session.run(
+            [self.output_name],
+            {self.input_name: obs},
+        )[0]
+        self.action = np.clip(action, -100.0, 100.0).squeeze()
 
         target_dof_pos = self.config.default_joint_pos + self.action * self.config.action_scale
         cmd = {}

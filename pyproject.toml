@@ -16,6 +16,7 @@ dependencies = [
     "pyserial>=3.5",
     "clang-format==20.1.8",
     "yapf==0.43.0",
+    "onnxruntime==1.23.2",
     "fastapi>=0.115.7",
     "uvicorn>=0.29.0",
     "watchdog>=4.0.0",

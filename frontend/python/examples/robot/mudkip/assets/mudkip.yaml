@@ -72,11 +72,11 @@ kps:
 lowcmd_topic: rt/lowcmd
 lowstate_topic: rt/lowstate
 motor_baudrate: 1000000
-motor_port: COM3
+motor_port: COM5
 msg_type: hg
 num_actions: 12
 num_obs: 45
-policy_path: policy.pt
+policy_path: policy.onnx
 reset_states:
   1: !!python/tuple
   - 1520
