@@ -25,6 +25,7 @@ void RenderSystem::prolog() {
     if (visible_chunks.version != last_visible_version_) {
         // visible changed, update data
         last_visible_version_ = visible_chunks.version;
+        mesh_pass_->clearInstanceData();
         for (const auto &chunk : visible_chunks.chunks_) {
             for (const auto &comp : chunk.components_) {
                 mesh_pass_->addInstanceComponent(comp);

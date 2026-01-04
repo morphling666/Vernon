@@ -272,6 +272,9 @@ std::vector<DeformableMeshComponent *> ObjectLoader::parser(Object &object) {
             }
         }
     }
+    if (!cur_material && cur_mesh_comp) {
+        cur_mesh_comp->setMaterial(utils::makeCopyOnWrite<render::BlinnPhongMaterial>());
+    }
     if (cur_mesh) {
         cur_mesh->commitDescriptor();
         cur_mesh->build();

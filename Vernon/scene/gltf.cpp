@@ -50,11 +50,8 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
     const nlohmann::json &nodes = root["nodes"];
     const nlohmann::json &materials = root["materials"];
     const nlohmann::json &meshes = root["meshes"];
-    const nlohmann::json &textures = root["textures"];
-    const nlohmann::json &images = root["images"];
     const nlohmann::json &accessors = root["accessors"];
     const nlohmann::json &bufferViews = root["bufferViews"];
-    const nlohmann::json &samples = root["samplers"];
     const nlohmann::json &buffers = root["buffers"];
 
     if (asset.contains("generator")) {
@@ -294,48 +291,56 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
         }
         gltfMesh.emplace_back(gm);
     }
-    cout << "texture begin " << endl;
-    int textures_size = textures.size();
-    for (int i = 0; i < textures_size; ++i) {
-        GLTFTexture gt;
-        if (textures[i].contains("sampler")) {
-            // cout<<textures[i]["sampler"].asString()<<endl;
-            gt.sampler = textures[i]["sampler"];
+    // check textures exist
+    if (root.contains("textures")) {
+        const nlohmann::json &textures = root["textures"];
+        u32 textures_size = textures.size();
+        cout << "texture begin, size= " << textures_size << endl;
+        for (u32 i = 0; i < textures_size; ++i) {
+            GLTFTexture gt;
+            if (textures[i].contains("sampler")) {
+                // cout << textures[i]["sampler"].get<int>() << endl;
+                gt.sampler = textures[i]["sampler"];
+            }
+            if (textures[i].contains("source")) {
+                // cout << textures[i]["source"].get<int>() << endl;
+                gt.source = textures[i]["source"];
+            }
+            gltfTexture.emplace_back(gt);
         }
-        if (textures[i].contains("source")) {
-            // cout<<textures[i]["source"].asString()<<endl;
-            gt.source = textures[i]["source"];
-        }
-        gltfTexture.emplace_back(gt);
     }
-    int images_size = images.size();
+
     std::filesystem::path file_path;
     if (filename.has_parent_path()) {
         file_path = filename.parent_path();
     }
-    cout << "image begin" << endl;
-    for (int i = 0; i < images_size; ++i) {
-        GLTFImage gi;
-        if (images[i].contains("name")) {
-            // cout<<images[i]["name"].asString()<<endl;
-            gi.name = images[i]["name"];
+    if (root.contains("images")) {
+        cout << "image begin" << endl;
+        const nlohmann::json &images = root["images"];
+        int images_size = images.size();
+        for (int i = 0; i < images_size; ++i) {
+            GLTFImage gi;
+            if (images[i].contains("name")) {
+                // cout<<images[i]["name"].asString()<<endl;
+                gi.name = images[i]["name"];
+            }
+            if (images[i].contains("bufferView")) {
+                // cout<<images[i]["bufferView"].asString()<<endl;
+                gi.bufferView = images[i]["bufferView"];
+            }
+            if (images[i].contains("mimeType")) {
+                std::string mt = images[i]["mimeType"];
+                if (mt == "image/png")
+                    gi.mimeType = render::IMAGE_PNG;
+                else if (mt == "image/jpeg")
+                    gi.mimeType = render::IMAGE_JPEG;
+            }
+            if (images[i].contains("uri")) {
+                std::string image_path = file_path.string() + "/" + images[i]["uri"].get<std::string>();
+                gi.uri = image_path;
+            }
+            gltfImage.emplace_back(gi);
         }
-        if (images[i].contains("bufferView")) {
-            // cout<<images[i]["bufferView"].asString()<<endl;
-            gi.bufferView = images[i]["bufferView"];
-        }
-        if (images[i].contains("mimeType")) {
-            std::string mt = images[i]["mimeType"];
-            if (mt == "image/png")
-                gi.mimeType = render::IMAGE_PNG;
-            else if (mt == "image/jpeg")
-                gi.mimeType = render::IMAGE_JPEG;
-        }
-        if (images[i].contains("uri")) {
-            std::string image_path = file_path.string() + "/" + images[i]["uri"].get<std::string>();
-            gi.uri = image_path;
-        }
-        gltfImage.emplace_back(gi);
     }
     int accessors_size = accessors.size();
     cout << "accessor begin" << endl;
@@ -462,39 +467,42 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
         }
         gltfBufferView.emplace_back(gb);
     }
-    cout << "sample begin" << endl;
-    int samplers_size = samples.size();
-    for (int i = 0; i < samplers_size; ++i) {
-        GLTFSampler gs;
-        if (samples[i].contains("magFilter")) {
-            render::GLTextureParameter tex_param;
-            tex_param.parameter_name = GL_TEXTURE_MAG_FILTER;
-            int value = samples[i]["magFilter"];
-            if (value == 9728)
-                tex_param.parameter = GL_NEAREST;
-            else if (value == 9729)
-                tex_param.parameter = GL_LINEAR;
-            gs.texParams.emplace_back(tex_param);
+    if (root.contains("samplers")) {
+        const nlohmann::json &samplers = root["samplers"];
+        cout << "sample begin" << endl;
+        int samplers_size = samplers.size();
+        for (int i = 0; i < samplers_size; ++i) {
+            GLTFSampler gs;
+            if (samplers[i].contains("magFilter")) {
+                render::GLTextureParameter tex_param;
+                tex_param.parameter_name = GL_TEXTURE_MAG_FILTER;
+                int value = samplers[i]["magFilter"];
+                if (value == 9728)
+                    tex_param.parameter = GL_NEAREST;
+                else if (value == 9729)
+                    tex_param.parameter = GL_LINEAR;
+                gs.texParams.emplace_back(tex_param);
+            }
+            if (samplers[i].contains("minFilter")) {
+                render::GLTextureParameter tex_param;
+                tex_param.parameter_name = GL_TEXTURE_MIN_FILTER;
+                int value = samplers[i]["minFilter"];
+                if (value == 9728)
+                    tex_param.parameter = GL_NEAREST;
+                else if (value == 9729)
+                    tex_param.parameter = GL_LINEAR;
+                else if (value == 9984)
+                    tex_param.parameter = GL_NEAREST_MIPMAP_NEAREST;
+                else if (value == 9985)
+                    tex_param.parameter = GL_LINEAR_MIPMAP_NEAREST;
+                else if (value == 9986)
+                    tex_param.parameter = GL_NEAREST_MIPMAP_LINEAR;
+                else if (value == 9987)
+                    tex_param.parameter = GL_LINEAR_MIPMAP_LINEAR;
+                gs.texParams.emplace_back(tex_param);
+            }
+            gltfSampler.emplace_back(gs);
         }
-        if (samples[i].contains("minFilter")) {
-            render::GLTextureParameter tex_param;
-            tex_param.parameter_name = GL_TEXTURE_MIN_FILTER;
-            int value = samples[i]["minFilter"];
-            if (value == 9728)
-                tex_param.parameter = GL_NEAREST;
-            else if (value == 9729)
-                tex_param.parameter = GL_LINEAR;
-            else if (value == 9984)
-                tex_param.parameter = GL_NEAREST_MIPMAP_NEAREST;
-            else if (value == 9985)
-                tex_param.parameter = GL_LINEAR_MIPMAP_NEAREST;
-            else if (value == 9986)
-                tex_param.parameter = GL_NEAREST_MIPMAP_LINEAR;
-            else if (value == 9987)
-                tex_param.parameter = GL_LINEAR_MIPMAP_LINEAR;
-            gs.texParams.emplace_back(tex_param);
-        }
-        gltfSampler.emplace_back(gs);
     }
     if (root.contains("skins")) {
         cout << "skin begin" << endl;
