@@ -54,7 +54,7 @@ else()
     if(ENABLE_ISAACLAB)
         # Create or update venv based on pyproject.toml Python version
         execute_process(
-            COMMAND ${UV_EXECUTABLE} sync --extra desktop,isaaclab
+            COMMAND ${UV_EXECUTABLE} sync --extra desktop --extra isaaclab
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
         )
     else()
