@@ -34,23 +34,22 @@ class Mudkip(Robot):
         if test_motor:
             import time
             cmd = {}
-            cmd_target = {}
-            for i in range(4):
-                cmd[3 * i + 1] = 0
-                cmd[3 * i + 2] = -math.pi / 12
-                cmd[3 * i + 3] = math.pi / 12
-            cmd[13] = 0
-            cmd[14] = 0
+            for i in range(12):
+                cmd[i + 1] = 0
+
+            # cmd[13] = 0
+            # cmd[14] = 0
             ts_begin = time.time()
             # self.set_joint_cmd(cmd)
-            cmd[2] = -math.pi / 3
-            cmd[12] = -math.pi / 3
+
             self.set_joint_cmd(cmd)
-            while 1:
+            loop = 100
+            while loop:
                 cur_states = self.get_joint_states()
                 for i in cur_states.keys():
                     pos, vel = cur_states[i]
                     print(f"test motor id={i}, pos={pos}, vel={vel}")
+                loop = loop - 1
 
     def reset(self, reset_states=None):
         if reset_states is None:
@@ -88,7 +87,7 @@ class MudkipArticulation(ArticulationPhyxBody):
                           child="right_front_hip",
                           parent="base_link",
                           actuator=self._actuator_manager.add_motor(1, True),
-                          lower_limit=deg_to_radian(-80),
+                          lower_limit=deg_to_radian(-10),
                           upper_limit=deg_to_radian(5)))
         self._motor_multiplier[1] = -1
         # right_front_hip_pitch
@@ -99,8 +98,8 @@ class MudkipArticulation(ArticulationPhyxBody):
                           parent="right_front_hip",
                           axis=np.array([0, 1, 0]),
                           actuator=self._actuator_manager.add_motor(2),
-                          lower_limit=deg_to_radian(-90),
-                          upper_limit=deg_to_radian(90)))
+                          lower_limit=deg_to_radian(-60),
+                          upper_limit=deg_to_radian(60)))
 
         self._motor_multiplier[2] = 1
         # right_front_knee
@@ -111,8 +110,8 @@ class MudkipArticulation(ArticulationPhyxBody):
                           parent="right_front_thigh",
                           axis=np.array([0, 1, 0]),
                           actuator=self._actuator_manager.add_motor(3),
-                          lower_limit=deg_to_radian(-90),
-                          upper_limit=deg_to_radian(90)))
+                          lower_limit=deg_to_radian(-60),
+                          upper_limit=deg_to_radian(60)))
 
         self._motor_multiplier[3] = 1
         # right_back_hip_roll
@@ -122,8 +121,8 @@ class MudkipArticulation(ArticulationPhyxBody):
                           child="right_back_hip",
                           parent="base_link",
                           actuator=self._actuator_manager.add_motor(4, True),
-                          lower_limit=deg_to_radian(-80),
-                          upper_limit=deg_to_radian(5)))
+                          lower_limit=deg_to_radian(-5),
+                          upper_limit=deg_to_radian(10)))
         self._motor_multiplier[4] = -1
         # right_back_hip_pitch
         self.add_joint(
@@ -145,8 +144,8 @@ class MudkipArticulation(ArticulationPhyxBody):
                           parent="right_back_thigh",
                           axis=np.array([0, 1, 0]),
                           actuator=self._actuator_manager.add_motor(6),
-                          lower_limit=deg_to_radian(-90),
-                          upper_limit=deg_to_radian(90)))
+                          lower_limit=deg_to_radian(-60),
+                          upper_limit=deg_to_radian(60)))
 
         self._motor_multiplier[6] = 1
         # left_front_hip_roll
@@ -156,8 +155,8 @@ class MudkipArticulation(ArticulationPhyxBody):
                           child="left_front_hip",
                           parent="base_link",
                           actuator=self._actuator_manager.add_motor(7, True),
-                          lower_limit=deg_to_radian(-80),
-                          upper_limit=deg_to_radian(5)))
+                          lower_limit=deg_to_radian(-5),
+                          upper_limit=deg_to_radian(10)))
 
         self._motor_multiplier[7] = -1
         # left_front_hip_pitch
@@ -168,8 +167,8 @@ class MudkipArticulation(ArticulationPhyxBody):
                           parent="left_front_hip",
                           axis=np.array([0, 1, 0]),
                           actuator=self._actuator_manager.add_motor(8, True),
-                          lower_limit=deg_to_radian(-90),
-                          upper_limit=deg_to_radian(90)))
+                          lower_limit=deg_to_radian(-60),
+                          upper_limit=deg_to_radian(60)))
 
         self._motor_multiplier[8] = -1
         # left_front_knee
@@ -180,8 +179,8 @@ class MudkipArticulation(ArticulationPhyxBody):
                           parent="left_front_thigh",
                           axis=np.array([0, 1, 0]),
                           actuator=self._actuator_manager.add_motor(9, True),
-                          lower_limit=deg_to_radian(-90),
-                          upper_limit=deg_to_radian(90)))
+                          lower_limit=deg_to_radian(-60),
+                          upper_limit=deg_to_radian(60)))
 
         self._motor_multiplier[9] = -1
         # left_back_hip_roll
@@ -192,7 +191,7 @@ class MudkipArticulation(ArticulationPhyxBody):
                           parent="base_link",
                           actuator=self._actuator_manager.add_motor(10, True),
                           lower_limit=deg_to_radian(-5),
-                          upper_limit=deg_to_radian(80)))
+                          upper_limit=deg_to_radian(10)))
 
         self._motor_multiplier[10] = -1
         # left_back_hip_pitch
@@ -203,8 +202,8 @@ class MudkipArticulation(ArticulationPhyxBody):
                           parent="left_back_hip",
                           axis=np.array([0, 1, 0]),
                           actuator=self._actuator_manager.add_motor(11, True),
-                          lower_limit=deg_to_radian(-90),
-                          upper_limit=deg_to_radian(90)))
+                          lower_limit=deg_to_radian(-60),
+                          upper_limit=deg_to_radian(60)))
 
         self._motor_multiplier[11] = -1
         # left_back_knee
@@ -215,34 +214,33 @@ class MudkipArticulation(ArticulationPhyxBody):
                           parent="left_back_thigh",
                           axis=np.array([0, 1, 0]),
                           actuator=self._actuator_manager.add_motor(12, True),
-                          lower_limit=deg_to_radian(-90),
-                          upper_limit=deg_to_radian(90)))
+                          lower_limit=deg_to_radian(-60),
+                          upper_limit=deg_to_radian(60)))
 
         self._motor_multiplier[12] = -1
         # tail_bone
+        # self.add_joint(
+        #     13,
+        #     RevoluteJoint(name="tail_bone",
+        #                   child="tail",
+        #                   parent="base_link",
+        #                   axis=np.array([0, 0, 1]),
+        #                   actuator=self._actuator_manager.add_motor(13, True),
+        #                   lower_limit=deg_to_radian(-30),
+        #                   upper_limit=deg_to_radian(30)))
 
-        self.add_joint(
-            13,
-            RevoluteJoint(name="tail_bone",
-                          child="tail",
-                          parent="base_link",
-                          axis=np.array([0, 0, 1]),
-                          actuator=self._actuator_manager.add_motor(13, True),
-                          lower_limit=deg_to_radian(-30),
-                          upper_limit=deg_to_radian(30)))
+        # self._motor_multiplier[13] = -1
+        # # neck
+        # self.add_joint(
+        #     14,
+        #     RevoluteJoint(name="neck",
+        #                   child="head",
+        #                   parent="base_link",
+        #                   actuator=self._actuator_manager.add_motor(14),
+        #                   lower_limit=deg_to_radian(-5),
+        #                   upper_limit=deg_to_radian(20)))
 
-        self._motor_multiplier[13] = -1
-        # neck
-        self.add_joint(
-            14,
-            RevoluteJoint(name="neck",
-                          child="head",
-                          parent="base_link",
-                          actuator=self._actuator_manager.add_motor(14),
-                          lower_limit=deg_to_radian(-5),
-                          upper_limit=deg_to_radian(20)))
-
-        self._motor_multiplier[14] = 1
+        # self._motor_multiplier[14] = 1
 
     def map_actuator_to_joint(self, actuator_states):
         joint_states = {}
