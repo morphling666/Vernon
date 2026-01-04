@@ -13,8 +13,8 @@ public:
     SupportVertex<DIM> getSupportVertex(const Eigen::Vector<T, DIM> &dir) const {
         const BMesh &topo = mesh_->getDescriptor()->topo();
         const BMeshVertex *vertex = topo.vertices().begin()->get();
-        if (last_support_vid_) {
-            vertex = topo.vertex(last_support_vid_.value());
+        if (last_support_vid_ != -1) {
+            vertex = topo.vertex(last_support_vid_);
         }
         // Hill-Climbing algorithm
         T best = dir.dot(mesh_->vertex(vertex->vertex_id).template cast<T>());
@@ -31,7 +31,8 @@ public:
                 }
             }
         }
-        // last_support_vid_ = vid;
+        // update cache
+        last_support_vid_ = vid;
         return SupportVertex<DIM>{best, mesh_->vertex(vid).template cast<double>(), vid};
     }
     Eigen::Vector<T, DIM> center() const { return mesh_->center().cast<T>(); }
@@ -39,7 +40,7 @@ public:
 private:
     EditableMesh *mesh_{nullptr};
     // cache to accelerate support function calculation
-    Option<VertexId> last_support_vid_;
+    mutable VertexId last_support_vid_{-1};
 };
 
 } // namespace vernon::geometry

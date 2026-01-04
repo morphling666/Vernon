@@ -241,7 +241,7 @@ public:
     VertexAttr faceVertexAttr(FaceId fid, VertexId vid) const;
 
     template <typename T> Eigen::MatrixX<T> faceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid) const {
-        size_t offset = attr_offset_.at(vid).at(fid).begin()->second;
+        usize offset = attr_offset_.at(vid).at(fid).begin()->second;
         return attr_buffer_.at(tag).getAttr<T>(offset);
     }
     void updateFaceVertexAttr(FaceId fid, VertexId vid, const VertexAttr &attr);

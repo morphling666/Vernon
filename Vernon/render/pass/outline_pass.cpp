@@ -13,9 +13,11 @@ OutlinePass::OutlinePass(RenderContext *content, SurfaceMeshPass *mesh_pass, Eig
 
 void OutlinePass::setColor(Eigen::Vector3f color) { color_ = std::move(color); }
 
-void OutlinePass::addObject(Object *obj) { objects_.insert(obj); }
+void OutlinePass::addObject(Object *obj) {
+    obj->geometries().visit([this](auto &&comp) { comps_[comp] = comp->getMesh(); });
+}
 
-void OutlinePass::clear() { objects_.clear(); }
+void OutlinePass::clear() { comps_.clear(); }
 
 float getWorldPerPixel(float depth, Camera *camera) {
     if (auto *persp = dynamic_cast<PerspectiveCamera *>(camera)) {
@@ -76,6 +78,14 @@ void OutlinePass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitt
 
 void OutlinePass::renderFace(MaterialRenderGroup &group) {
     // render static group
+    // for (const auto &[comp, mesh] : comps_) {
+    //     const auto &comps = group.getComponents(mesh);
+    //     if (comps.count(comp)) {
+    //         for (auto &[gname, emitter] : group.getEmitter(mesh)) {
+    //             renderMaterialFace(shader_, emitter, {}, 1);
+    //         }
+    //     }
+    // }
     for (const auto &[mesh, bos] : group.getInstanceBatch()) {
         usize instance_count = group.getInstanceBatchNum(mesh);
         for (auto &[gname, emitter] : group.getEmitter(mesh)) {
