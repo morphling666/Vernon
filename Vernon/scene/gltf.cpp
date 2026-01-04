@@ -19,8 +19,8 @@ void GLTF::parserBinaryFormat(const std::filesystem::path &filename, fstream &gl
         gltf.read((char *)chunk_header, sizeof(chunk_header));
         chunk_pos += sizeof(chunk_header);
         size_t chunkLength = chunk_header[0];
-        char *content = new char[chunkLength];
-        gltf.read(content, chunkLength);
+        auto content = std::make_unique<vector<u8>>(chunkLength);
+        gltf.read(reinterpret_cast<char *>(content->data()), chunkLength);
         if (chunk_header[1] == GLTF_CHUNK_JSON_TYPE) {
             // Json::Value root;
             // Json::Reader reader;
@@ -30,15 +30,12 @@ void GLTF::parserBinaryFormat(const std::filesystem::path &filename, fstream &gl
             //     VLogging.getLogger("GLTF").VError("Parsing GLTF {} error", filename);
             //     return;
             // }
-            nlohmann::json root = nlohmann::json::parse(content, content + chunkLength);
+            nlohmann::json root = nlohmann::json::parse(content->data(), content->data() + chunkLength);
             jsonParser(filename, root);
         } else if (chunk_header[1] == GLTF_CHUNK_BIN_TYPE) {
-            unique_ptr<vector<uint8_t>> bin_data(new vector<uint8_t>(content, content + chunkLength));
-            utils::println("bin buffer size={}", gltfBufferData.size());
-            gltfBufferData[0] = std::move(bin_data);
+            gltfBufferData[0] = std::move(content);
         }
         chunk_pos += chunkLength;
-        delete[] content;
     }
     gltf.close();
 }
@@ -583,9 +580,9 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
     utils::Base64 decoder;
     cout << "buffer begin" << endl;
     for (int i = 0; i < buffers_size; ++i) {
-        unique_ptr<vector<uint8_t>> buffer_data(new vector<uint8_t>());
+        auto buffer_data = std::make_unique<vector<uint8_t>>();
         if (buffers[i].contains("byteLength")) {
-            // cout << buffers[i]["byteLength"].asString() << endl;
+            cout << "buffer " << i << " byteLength=" << buffers[i]["byteLength"].get<int>() << endl;
         }
         if (buffers[i].contains("uri")) {
             std::string raw_data = buffers[i]["uri"];
@@ -614,7 +611,7 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
 }
 
 void GLTF::loadGLTF(const std::filesystem::path &filename) {
-    fstream gltf(filename);
+    fstream gltf(filename, std::ios::in | std::ios::binary);
     if (!gltf.is_open()) {
         VLogging.getLogger("GLTF").VError("gltf file {} not found!", filename);
         return;
@@ -1021,7 +1018,8 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f
                 fillWeightData(gltfMesh[mesh_idx].primitives[k].attributes.WEIGHTS, vertex_attrs);
 
                 // face index fill
-                cout << "face data" << ", index=" << indices_idx << endl;
+                cout << "face data"
+                     << ", index=" << indices_idx << endl;
                 fillFaceIndex(indices_idx, mesh.get(), vertex_attrs, k);
                 // material data fill
                 cout << "material data" << endl;
