@@ -195,8 +195,8 @@ TEST(TransformTest, Orthonormalize) {
     Eigen::Quaterniond quaternion(0.983, 0.034, 0.096, 0.146); // w, x, y, z
 
     Eigen::Matrix3d rot = quaternion.toRotationMatrix();
-    Eigen::Matrix3d rot1 = utils::GramSchmidtProcess(rot);
-    Eigen::Matrix3d rot2 = utils::Reorthonormalize(rot);
+    Eigen::Matrix3d rot1 = utils::GramSchmidtProcess<double, 3>(rot);
+    Eigen::Matrix3d rot2 = utils::Reorthonormalize<double, 3>(rot);
 
     EXPECT_TRUE((rot1 - rot).norm() < 1e-3);
     EXPECT_TRUE((rot2 - rot).norm() < 1e-3);

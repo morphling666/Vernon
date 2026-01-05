@@ -35,12 +35,24 @@ desktop = [
     "sounddevice>=0.5.2",
     "pydub>=0.25.1",
     "pyttsx3>=2.99",
+    "opencv-python>=4.11; sys_platform != 'darwin'",
+    "ultralytics; sys_platform != 'darwin'",
+    "transformers",
+    "accelerate",
     "pybullet>=3.2.7; sys_platform != 'darwin'",
     "cvxpy>=1.6.4; sys_platform != 'darwin'",
     "rsl-rl-lib>=2.3.0; sys_platform != 'darwin'",
     "vosk>=0.3.45; sys_platform != 'darwin'",
     "torch==2.7.0; sys_platform != 'darwin'",
     "torchvision==0.22.0; sys_platform != 'darwin'",
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+torchvision = [
+    { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
 
 [[tool.uv.index]]
