@@ -2,19 +2,29 @@ import cv2
 import torch
 from ultralytics import YOLO
 from depth_anything_v2.dpt import DepthAnythingV2  # make sure repo is in PYTHONPATH
+import urllib.request
+import os
 
+MODEL_URL = "https://huggingface.co/depth-anything/Depth-Anything-V2-Small/resolve/main/depth_anything_v2_vits.pth"
+MODEL_PATH = "depth_anything_v2_vits.pth"
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
 # Load YOLO model
 model = YOLO("yolov8n.pt")
-model.to("cuda")
+model.to(device)
 print(f"YOLO device={model.device}")
 
+# Download if not exists
+if not os.path.exists(MODEL_PATH):
+    print(f"Downloading model to {MODEL_PATH}...")
+    urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
+    print("Download complete.")
 # Load Depth Anything model
-device = "cuda" if torch.cuda.is_available() else "cpu"
+
 depth_model = DepthAnythingV2(encoder='vits',
                               features=64,
                               out_channels=[48, 96, 192, 384])
-depth_model.load_state_dict(
-    torch.load("depth_anything_v2_vits.pth", map_location=device))
+depth_model.load_state_dict(torch.load(MODEL_PATH, map_location=device))
 depth_model.to(device)
 depth_model.eval()
 
