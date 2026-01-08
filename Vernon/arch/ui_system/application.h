@@ -7,12 +7,13 @@ namespace vernon {
 
 class Application {
 public:
+    /// \brief no gui version
     Application() = default;
     DELETE_ALL(Application)
 
-    Application(std::string name, int width, int height);
+    Application(std::string name, int width, int height, const GUIConfig &config = GUIConfig());
 
-    GUI &addGUI(std::string name, int width, int height);
+    GUI &addGUI(std::string name, int width, int height, const GUIConfig &config = GUIConfig());
 
     GUI *getGUI() { return gui_.get(); }
 
