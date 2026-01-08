@@ -3,10 +3,10 @@
 
 #include "geometry/common/bound.hpp"
 #include "render/framebuffer.h"
+#include "utils/event.h"
+#include "utils/types.h"
 
 #include <functional>
-#include <optional>
-#include <queue>
 #include <string>
 #include <variant>
 #include <vector>
@@ -51,16 +51,6 @@ struct MultiColor {
     Color4 bot_left;
 };
 
-class FrameAnimation {
-public:
-    FrameAnimation() {}
-    void start() {}
-    void stop() {}
-
-protected:
-    std::queue<render::Texture2D> frame_texture;
-};
-
 struct Uri {
     std::string path;
 };
@@ -87,68 +77,73 @@ protected:
 
 using VisualEffectCallback = std::function<void(const Painter &painter)>;
 
-struct VisualEffectLayer {
+class VisualEffectLayer : public utils::EventBundle {
+public:
     template <typename T>
-    VisualEffectLayer(const T &layer, const Rectangle &rect = Rectangle()) : visual(layer), region(rect) {}
-    std::variant<Color4, MultiColor, render::Texture2D, PlainText, VisualEffectCallback> visual;
-    Rectangle region;
+    VisualEffectLayer(const T &layer, const Rectangle &rect = Rectangle(), i32 depth = -1)
+        : visual_(layer), region_(rect), depth_(depth) {}
+    void setVisibility(bool visibility) { visible_ = visibility; }
+    bool visibility() const { return visible_; }
+    i32 depth() const { return depth_; }
+    template <typename T> const T *get() const {
+        if (std::holds_alternative<T>(visual_)) {
+            return &std::get<T>(visual_);
+        }
+        return nullptr;
+    }
+    const Rectangle &region() const { return region_; }
+
+private:
+    std::variant<Color4, MultiColor, render::Texture2D, PlainText, VisualEffectCallback> visual_;
+    Rectangle region_;
+    i32 depth_{-1};
+    bool visible_{true};
 };
 
 class VisualEffect {
 public:
-    VisualEffect() {}
-    int addColor(const Color4 &color, const Rectangle &rect = Rectangle(), int z_index = -1) {
+    using Iterator = std::vector<std::unique_ptr<VisualEffectLayer>>::iterator;
+    using ConstIterator = std::vector<std::unique_ptr<VisualEffectLayer>>::const_iterator;
+
+    VisualEffectLayer *addColor(const Color4 &color, const Rectangle &rect = Rectangle(), int z_index = -1) {
         return addVisualEffectLayer(color, rect, z_index);
     }
-    int addMultiColor(const MultiColor &color, const Rectangle &rect = Rectangle(), int z_index = -1) {
+    VisualEffectLayer *addMultiColor(const MultiColor &color, const Rectangle &rect = Rectangle(), int z_index = -1) {
         return addVisualEffectLayer(color, rect, z_index);
     }
-    int addImage(const Image &image, const Rectangle &rect = Rectangle(), int z_index = -1);
-    int addText(const PlainText &text, const Rectangle &rect = Rectangle(), int z_index = -1);
-    int addVisualCallback(VisualEffectCallback callback, int z_index = -1);
-    void mask(int layer_id);
-    void unmask(int layer_id);
+    VisualEffectLayer *addImage(const Image &image, const Rectangle &rect = Rectangle(), int z_index = -1);
+    VisualEffectLayer *addText(const PlainText &text, const Rectangle &rect = Rectangle(), int z_index = -1);
+    VisualEffectLayer *addVisualCallback(VisualEffectCallback callback, int z_index = -1);
+    ConstIterator begin() const;
+    ConstIterator end() const;
+
     void paint(const Painter &painter);
     void clear();
 
-protected:
+private:
     template <typename T>
-    int addVisualEffectLayer(const T &layer, const Rectangle &rect = Rectangle(), int z_index = -1) {
-        int layer_id = layers.size();
-        layers.emplace_back(layer, rect);
-        layer_depth.emplace_back(LayerDepth{layer_id, z_index});
-        enabled_layer.emplace_back(true);
-        std::stable_sort(layer_depth.begin(), layer_depth.end(),
-                         [](const LayerDepth &left, const LayerDepth &right) { return left.depth < right.depth; });
-        return layer_id;
+    VisualEffectLayer *addVisualEffectLayer(const T &layer, const Rectangle &rect = Rectangle(), int z_index = -1) {
+        const auto &lay = layers_.emplace_back(std::make_unique<VisualEffectLayer>(layer, rect, z_index));
+        VisualEffectLayer *lay_ptr = lay.get();
+        std::stable_sort(layers_.begin(), layers_.end(),
+                         [](const auto &left, const auto &right) { return left->depth() < right->depth(); });
+        return lay_ptr;
     }
-    struct LayerDepth {
-        int layer_id;
-        int depth;
-    };
-    std::vector<VisualEffectLayer> layers;
-    std::vector<LayerDepth> layer_depth;
-    std::vector<bool> enabled_layer;
+
+    std::vector<std::unique_ptr<VisualEffectLayer>> layers_;
 };
 
-enum class SizePolicy { Fixed, Relative, Expand };
+enum class SizePolicy : u8 { Fixed, Relative, Expand };
 
 struct StyleSheet {
-    StyleSheet() {
-        size_policy = SizePolicy::Relative;
-        rounding = 0.0;
-        border_width = 0.0;
-        visible = true;
-    }
-    /// background color, be pure color or texture or image path
-    VisualEffect visual;
-    SizePolicy size_policy;
+    // size policy
+    SizePolicy size_policy{SizePolicy::Relative};
     // customize position and size according to parent window
-    std::optional<Eigen::Vector2f> position;
-    std::optional<Eigen::Vector2f> size;
-    float rounding;
-    float border_width;
-    bool visible;
+    Option<Eigen::Vector2f> position;
+    Option<Eigen::Vector2f> size;
+    f32 rounding{0.0};
+    f32 border_width{0.0};
+    bool visible{true};
 };
 
 } // namespace vernon

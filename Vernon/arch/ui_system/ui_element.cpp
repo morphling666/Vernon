@@ -16,7 +16,7 @@ void *MouseDropEvent::recievePayload(const std::string &name) const {
 }
 
 UIElement::UIElement() : size_(0, 0), global_pos_(0, 0), local_pos_(0, 0) {
-    addEventHandler<PaintEvent>([this](const PaintEvent &event) { style_sheet_.visual.paint(Painter(event.element)); });
+    addEventHandler<PaintEvent>([this](const PaintEvent &event) { visual_.paint(Painter(event.element)); });
 }
 
 int UIElement::width() const { return (int)size_.x(); }
@@ -62,6 +62,10 @@ void UIElement::pushStyleSheet() {
     }
 }
 
+void UIElement::setStyleSheet(const StyleSheet &style_sheet) { style_sheet_ = style_sheet; }
+
+VisualEffect &UIElement::visual() { return visual_; }
+
 void UIElement::addChild(UIElement *child) {
     if (gui_) {
         gui_->addChild(this, child);
@@ -106,14 +110,13 @@ void UIElement::closeChildren() {
         for (auto &child : gui_->chilren(handle_))
             gui_->pushClosedElement(child->handle());
     }
-    style_sheet_.visual.clear();
 }
 
 void UIElement::close() {
     if (gui_) {
         gui_->pushClosedElement(handle_);
     }
-    style_sheet_.visual.clear();
+    visual_.clear();
 }
 
 UIElement::~UIElement() { utils::println("element dtor: {}", handle_); }

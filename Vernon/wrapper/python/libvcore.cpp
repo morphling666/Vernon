@@ -238,7 +238,10 @@ PYBIND11_MODULE(libvcore, m) {
         .def("handle", &vn::PyUIElement::handle)
         .def("setMouseEventHandler", &vn::PyUIElement::setMouseEventHandler)
         .def("setKeyboardEventHandler", &vn::PyUIElement::setKeyboardEventHandler)
-        .def("setWheelEventHandler", &vn::PyUIElement::setWheelEventHandler);
+        .def("setWheelEventHandler", &vn::PyUIElement::setWheelEventHandler)
+        .def("addImage", &vn::PyUIElement::addImage)
+        .def("addColor", &vn::PyUIElement::addColor)
+        .def("clearVisual", &vn::PyUIElement::clearVisual);
     py::class_<vn::PyText, vn::PyUIElement>(m, "PyText")
         .def(py::init<std::string, vn::PyGUI *>())
         .def("setContent", &vn::PyText::setContent);
