@@ -106,8 +106,8 @@ MainWindow::MainWindow(std::string name, int width, int height) : Window(std::mo
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     float main_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
-    SDL_WindowFlags window_flags =
-        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    SDL_WindowFlags window_flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN |
+                                   SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_BORDERLESS;
     window_ = SDL_CreateWindow(name_.c_str(), (int)(width * main_scale), (int)(height * main_scale), window_flags);
     if (window_ == nullptr) {
         VERNON_PANIC("Error: SDL_CreateWindow(): {}", SDL_GetError());

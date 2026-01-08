@@ -93,7 +93,7 @@ void PyScene::setupUI(GUI &gui) {
         // gbuffer_pass->resize(resolution.x(), resolution.y());
         // ao_pass->resize(resolution.x(), resolution.y());
     });
-    VisualEffect &win_visual = window->styleSheet().visual;
+    VisualEffect &win_visual = window->visual();
 
     // display framebuffer texture
     win_visual.addVisualCallback([this, &gui](const Painter &painter) {
