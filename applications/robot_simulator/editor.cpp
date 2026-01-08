@@ -223,10 +223,12 @@ void SimulationSystem::fixedUpdate() {
 
 void SimulationSystem::update() {}
 
-RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm_(BaseState), scene_("Scene") {
+RobotSim::RobotSim()
+    : Application("Vernon", 1280, 720,
+                  GUIConfig{Resizable, vernon_base_dir + "../applications/robot_simulator/imgui.ini"}),
+      fsm_(BaseState), scene_("Scene") {
     // imgui ini config setup
     GUI &gui = *getGUI();
-    gui.setupIniConfig(IniConfig{vernon_base_dir + "../applications/robot_simulator/imgui.ini"});
     // bind little dog
     ModuleLib::instance().bindAdaptor<LittleDog, ObjectAdaptor>("Object");
     // fsm setup
@@ -472,7 +474,7 @@ void RobotSim::sceneSetup() {
         // gbuffer_pass->resize(resolution.x(), resolution.y());
         // ao_pass->resize(resolution.x(), resolution.y());
     });
-    VisualEffect &win_visual = visual_window_->styleSheet().visual;
+    VisualEffect &win_visual = visual_window_->visual();
 
     // display framebuffer texture
     win_visual.addVisualCallback([this](const Painter &painter) {

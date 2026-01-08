@@ -44,9 +44,12 @@ struct ViewPort {
     Eigen::Vector2f frame_scale;
 };
 
+enum GUIDisplayFlags_ : u64 { Resizable = 0x020UL, FullScreen = 0x001UL, Borderless = 0x0010UL };
+using GUIDisplayFlags = u64;
+
 class MainWindow : public Window {
 public:
-    MainWindow(std::string name, int width, int height);
+    MainWindow(std::string name, int width, int height, GUIDisplayFlags flags);
     SDL_Window *window() const { return window_; }
     SDL_GLContextState *glContext() const { return gl_context_; }
     std::string glslVersion() const { return glsl_version_; }
@@ -58,7 +61,8 @@ public:
     void end() override {}
     void destroy() override;
 
-protected:
+private:
+    GUIDisplayFlags display_flags_;
     std::shared_ptr<OpenGLContext> context_;
     SDL_Window *window_{nullptr};
     SDL_GLContextState *gl_context_{nullptr};

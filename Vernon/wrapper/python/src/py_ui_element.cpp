@@ -61,7 +61,6 @@ PyWidget::PyWidget(std::string name, PyGUI *py_gui) {
 PyWindow::PyWindow(std::string name, PyGUI *py_gui) {
     GUI &gui = py_gui->getGUI();
     auto *win = gui.buildElement<Window>(std::move(name));
-    win->hideTabBar();
     element_ = win;
 }
 
