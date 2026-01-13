@@ -1,14 +1,13 @@
 #include "light.h"
+#include "geometry/surface_mesh/sphere_mesh.h"
 #include "logger/logger.h"
-#include "utils/transform.hpp"
 #include <limits>
 
 namespace vernon {
 
 PointLight::PointLight(const Eigen::Vector3f &position, const Eigen::Vector3f &intensity,
                        const LightAttenuation &attenuation)
-    : Light(LightType::POINT_LIGHT), _position(position), _intensity(intensity), attenuation_param(attenuation),
-      mesh(nullptr) {
+    : Light(LightType::POINT_LIGHT), _position(position), _intensity(intensity), attenuation_param(attenuation) {
     generateAttenuationGeometry(5.0 / 256.0);
     // generateAttenuationGeometry(1.4);
 }
@@ -22,15 +21,21 @@ geometry::PolygonMesh *PointLight::attenuationGeometry() {
 // limit_I = I_max / (constant + linear * distance + quadratic * distance ^ 2), limit_I should be a small value
 // distance = -linear + sqrt(linear^2 - 4 * quadratic * (constant - I_max / limit_I)) / (2 * quadratic)
 void PointLight::generateAttenuationGeometry(float limit_intensity) {
-    float lightMax = _intensity.maxCoeff();
+    float light_max = _intensity.maxCoeff();
     float radius =
         (-attenuation_param.linear +
          std::sqrt(attenuation_param.linear * attenuation_param.linear -
-                   4 * attenuation_param.quadratic * (attenuation_param.constant - lightMax / limit_intensity))) /
+                   4 * attenuation_param.quadratic * (attenuation_param.constant - light_max / limit_intensity))) /
         (2 * attenuation_param.quadratic);
-    utils::println("light max={}", lightMax);
+    utils::println("light max={}", light_max);
     utils::println("position={}, radius={}", _position, radius);
-    // mesh = addGeometry<geometry::SphereMesh>(radius, _position);
+    // create attenuation geometry
+    SphereMeshCreator sphere_creator(radius, _position);
+    auto sphere = std::make_shared<NonDeformableMesh>();
+    sphere_creator.build(sphere.get());
+    comp = addGeometryComponent<NonDeformableMeshComponent>("Attenuation Geometry");
+    comp->setMesh(sphere);
+    comp->setMaterial(utils::makeCopyOnWrite<render::BlinnPhongMaterial>());
 }
 
 Eigen::Matrix4f PointLight::calcLightVPMatrix(const geometry::Frustum3f &field, int width, int height) {
