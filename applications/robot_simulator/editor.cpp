@@ -18,6 +18,7 @@
 #include "physics_engine/particle.h"
 #include "physics_engine/rigid_body.h"
 #include "physics_engine/simulator.h"
+#include "procedual_generator/divide_tree.h"
 #include "quadruped/little_dog.h"
 #include "render/pass/bloom.h"
 #include "render/pass/bound_renderer.h"
@@ -29,6 +30,9 @@
 #include "robotics/urdf_loader.h"
 #include "scene/gltf.h"
 #include "scene/importer.h"
+#include <cstdlib>
+#include <memory>
+#include <vector>
 
 namespace vernon {
 
@@ -173,44 +177,44 @@ void SimulationSystem::simulatorBegin() {
 void SimulationSystem::simulatorStop() { start_ = false; }
 
 void SimulationSystem::fixedUpdate() {
-    // for (auto &[name, robot] : robots_) {
-    //     Eigen::VectorXd config = Eigen::VectorXd::Zero(robot->configLength());
-    //     config(0) = 1;
-    //     auto *multibody = static_cast<physics::MultiBody *>(robot->physicsMaterial());
+    for (auto &[name, robot] : robots_) {
+        Eigen::VectorXd config = Eigen::VectorXd::Zero(robot->configLength());
+        config(0) = 1;
+        auto *multibody = static_cast<physics::MultiBody *>(robot->physicsMaterial());
 
-    //     auto rand = [](float amp) { return amp * (2.0f * float(std::rand()) / RAND_MAX - 1.0f); };
+        auto rand = [](float amp) { return amp * (2.0f * float(std::rand()) / RAND_MAX - 1.0f); };
 
-    //     // amplitudes (keep small to avoid exploding visuals)
-    //     const float hip_amp = M_PI / 18;  // ~10°
-    //     const float knee_amp = M_PI / 12; // ~15°
+        // amplitudes (keep small to avoid exploding visuals)
+        const float hip_amp = M_PI / 18;  // ~10°
+        const float knee_amp = M_PI / 12; // ~15°
 
-    //     // neutral pose
-    //     const float hip_base = -M_PI / 6;
-    //     const float knee_base = M_PI / 3;
+        // neutral pose
+        const float hip_base = -M_PI / 6;
+        const float knee_base = M_PI / 3;
 
-    //     auto set_joint = [&](const char *name, float value) {
-    //         auto off = multibody->stateOffset(name);
-    //         config(off.first) = value;
-    //     };
+        auto set_joint = [&](const char *name, float value) {
+            auto off = multibody->stateOffset(name);
+            config(off.first) = value;
+        };
 
-    //     // front left
-    //     set_joint("front_left_hip_pitch", hip_base + rand(hip_amp));
-    //     set_joint("front_left_knee", knee_base + rand(knee_amp));
+        // front left
+        set_joint("front_left_hip_pitch", hip_base + rand(hip_amp));
+        set_joint("front_left_knee", knee_base + rand(knee_amp));
 
-    //     // front right
-    //     set_joint("front_right_hip_pitch", hip_base + rand(hip_amp));
-    //     set_joint("front_right_knee", knee_base + rand(knee_amp));
+        // front right
+        set_joint("front_right_hip_pitch", hip_base + rand(hip_amp));
+        set_joint("front_right_knee", knee_base + rand(knee_amp));
 
-    //     // back left
-    //     set_joint("back_left_hip_pitch", -hip_base + rand(hip_amp));
-    //     set_joint("back_left_knee", -knee_base + rand(knee_amp));
+        // back left
+        set_joint("back_left_hip_pitch", -hip_base + rand(hip_amp));
+        set_joint("back_left_knee", -knee_base + rand(knee_amp));
 
-    //     // back right
-    //     set_joint("back_right_hip_pitch", -hip_base + rand(hip_amp));
-    //     set_joint("back_right_knee", -knee_base + rand(knee_amp));
+        // back right
+        set_joint("back_right_hip_pitch", -hip_base + rand(hip_amp));
+        set_joint("back_right_knee", -knee_base + rand(knee_amp));
 
-    //     robot->setStateVector(config, Eigen::VectorXd::Zero(robot->degreeOfFreedom()));
-    // }
+        robot->setStateVector(config, Eigen::VectorXd::Zero(robot->degreeOfFreedom()));
+    }
     if (sim_ && start_) {
         auto collisions = sim_->collisionDetection();
         // add robot controller here
@@ -401,7 +405,7 @@ void RobotSim::sceneSetup() {
     scene_.initScene();
 
     std::shared_ptr<DirectionalLight> sun_light =
-        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, 1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
+        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
     scene_.addLight(sun_light);
     // scene_.addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
     // scene_.addLight(std::make_shared<PointLight>(Eigen::Vector3f(10, 10, 10), Eigen::Vector3f(2, 2, 2)));
@@ -499,7 +503,33 @@ void RobotSim::sceneSetup() {
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     // simulation_system->loadRobotDescriptionFile(path);
     // updateHierarchy();
-    loadProject();
+    // loadProject();
+    auto terrian = std::make_shared<MultilayerTerrian>(10.0f);
+    std::vector<TerrianCell> cells;
+    std::mt19937 rng{std::random_device{}()};
+    std::uniform_int_distribution<i32> int_dist(0, 6);
+    std::uniform_real_distribution<f32> f32_dist(-10.0, 20.0);
+    for (int i = 0; i < 50; ++i) {
+        for (int j = 0; j < 50; ++j) {
+            i32 layer_num = int_dist(rng);
+            TerrianCell cell;
+            cell.m_idx = i;
+            cell.n_idx = j;
+            for (i32 z = 0; z < layer_num; ++z) {
+                f32 z_max = f32_dist(rng);
+                f32 z_min = f32_dist(rng);
+                if (z_min > z_max) {
+                    std::swap(z_max, z_min);
+                }
+
+                cell.layers.emplace_back(TerrianLayer{z_max, z_min});
+            }
+            cells.emplace_back(cell);
+        }
+    }
+    terrian->buildTerrianCells(cells.begin(), cells.end(), [](const TerrianCell &cell) { return cell; });
+    scene_.addObject(terrian);
+    // terrian->buildTerrianCells(IterTy begin, IterTy end, Func &&func)
     // SphereMeshCreator creator(0.2);
     // auto mesh = std::make_shared<NonDeformableMesh>("Sphere instance");
     // auto material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
