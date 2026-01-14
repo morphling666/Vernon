@@ -22,8 +22,10 @@ public:
 enum class TerrianLayerType : u8 { Ground, Rock, Sand, Ice };
 
 struct TerrianLayer {
-    f32 z_max{0};
-    f32 z_min{0};
+    // top 4 corner
+    Eigen::Vector4f height_max{Eigen::Vector4f::Zero()};
+    // bottom 4 corner
+    Eigen::Vector4f height_min{Eigen::Vector4f::Zero()};
     TerrianLayerType lyr_type{TerrianLayerType::Ground};
     f32 traversibility{1};
 };
@@ -32,6 +34,9 @@ struct TerrianCell {
     i32 n_idx;
     std::vector<TerrianLayer> layers;
 };
+
+std::unordered_map<std::pair<i32, i32>, TerrianCell> buildFromPointCloud(const std::vector<Eigen::Vector3f> &points,
+                                                                         f32 grid_size = 2.0f);
 
 // +-------+-------+
 // | (0,0) | (0,1) |
