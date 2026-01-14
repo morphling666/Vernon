@@ -504,30 +504,16 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     // simulation_system->loadRobotDescriptionFile(path);
     // updateHierarchy();
     // loadProject();
-    auto terrian = std::make_shared<MultilayerTerrian>(10.0f);
-    std::vector<TerrianCell> cells;
+    auto terrian = std::make_shared<MultilayerTerrian>(2.0f);
     std::mt19937 rng{std::random_device{}()};
-    std::uniform_int_distribution<i32> int_dist(0, 6);
-    std::uniform_real_distribution<f32> f32_dist(-10.0, 20.0);
-    for (int i = 0; i < 50; ++i) {
-        for (int j = 0; j < 50; ++j) {
-            i32 layer_num = int_dist(rng);
-            TerrianCell cell;
-            cell.m_idx = i;
-            cell.n_idx = j;
-            for (i32 z = 0; z < layer_num; ++z) {
-                f32 z_max = f32_dist(rng);
-                f32 z_min = f32_dist(rng);
-                if (z_min > z_max) {
-                    std::swap(z_max, z_min);
-                }
-
-                cell.layers.emplace_back(TerrianLayer{z_max, z_min});
-            }
-            cells.emplace_back(cell);
-        }
+    std::uniform_real_distribution<f32> height_dist(-3.0, 6.0);
+    std::uniform_real_distribution<f32> grid_dist(-50.0, 50.0);
+    std::vector<Eigen::Vector3f> points;
+    for (int i = 0; i < 10000; ++i) {
+        points.emplace_back(Eigen::Vector3f(grid_dist(rng), height_dist(rng), grid_dist(rng)));
     }
-    terrian->buildTerrianCells(cells.begin(), cells.end(), [](const TerrianCell &cell) { return cell; });
+    auto cells = buildFromPointCloud(points);
+    terrian->buildTerrianCells(cells.begin(), cells.end(), [](const auto &cell) { return cell.second; });
     scene_.addObject(terrian);
     // terrian->buildTerrianCells(IterTy begin, IterTy end, Func &&func)
     // SphereMeshCreator creator(0.2);
