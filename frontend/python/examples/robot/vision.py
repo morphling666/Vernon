@@ -421,7 +421,8 @@ def display_segment():
         label_id = seg["label_id"]
         label_name = sys.seg_model.config.id2label[label_id]
 
-        if label_name not in ["plant", "road", "bridge"]:
+        # if label_name not in ["plant", "road", "bridge"]:
+        if label_name not in ["road"]:
             continue
         seg_id = seg["id"]
 
@@ -430,8 +431,8 @@ def display_segment():
         vs_s, us_s = np.where(mask)
 
         # map to depth resolution
-        us_d = (us_s / overlay_h * W_d).astype(int)
-        vs_d = (vs_s / overlay_w * H_d).astype(int)
+        us_d = (us_s / overlay_w * W_d).astype(int)
+        vs_d = (vs_s / overlay_h * H_d).astype(int)
 
         # clamp to valid range
         us_d = np.clip(us_d, 0, W_d - 1)
