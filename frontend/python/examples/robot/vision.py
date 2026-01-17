@@ -1,7 +1,9 @@
 from dataclasses import dataclass
 import cv2
 import torch
-from depth_anything_v2.dpt import DepthAnythingV2  # make sure repo is in PYTHONPATH
+from depth_anything_v2.dpt import (
+    DepthAnythingV2,
+)  # make sure repo is in PYTHONPATH
 from depth_anything_3.api import DepthAnything3
 import urllib.request
 import os
@@ -15,7 +17,11 @@ import math
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.contrib.media import MediaRelay
 from starlette.responses import HTMLResponse
-from transformers import AutoImageProcessor, Mask2FormerForUniversalSegmentation, AutoModelForDepthEstimation
+from transformers import (
+    AutoImageProcessor,
+    Mask2FormerForUniversalSegmentation,
+    AutoModelForDepthEstimation,
+)
 from engine.render.camera import CVCamera
 from engine.utils.transform import Transform3D
 from engine.system import System
@@ -60,9 +66,9 @@ class VisionSystem(System):
         # self.depth_model = depth_model.to(self.device)
         # self.depth_model.eval()
         # metric3d_vit_small, metric3d_vit_large, metric3d_vit_giant2
-        depth_model = torch.hub.load('yvanyin/metric3d',
-                                     'metric3d_vit_giant2',
-                                     pretrain=True)
+        depth_model = torch.hub.load(
+            "yvanyin/metric3d", "metric3d_vit_giant2", pretrain=True
+        )
         self.depth_model = depth_model.to(self.device)
         self.depth_model.eval()
         # self.depth_model = DepthAnythingV2(encoder='vits',
@@ -76,10 +82,15 @@ class VisionSystem(System):
 
         # Load pretrained Mask2Former for ADE20K
         self.seg_processor = AutoImageProcessor.from_pretrained(
-            "facebook/mask2former-swin-large-ade-panoptic")
-        self.seg_model = Mask2FormerForUniversalSegmentation.from_pretrained(
-            "facebook/mask2former-swin-large-ade-panoptic").to(
-                self.device).eval()
+            "facebook/mask2former-swin-large-ade-panoptic"
+        )
+        self.seg_model = (
+            Mask2FormerForUniversalSegmentation.from_pretrained(
+                "facebook/mask2former-swin-large-ade-panoptic"
+            )
+            .to(self.device)
+            .eval()
+        )
         # semantic labels
         self.seg_id2label = self.seg_model.config.id2label
         # for cls_id, cls_name in self.detect_model.names.items():
@@ -88,17 +99,20 @@ class VisionSystem(System):
         #     print(f"id={k},label={v}")
 
         self.road_img = cv2.imread(
-            os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                         "river_road.jpg"))
+            os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), "river_road.jpg"
+            )
+        )
         self.road_frame = VisionFrame(
             self.road_img,
-            CVCamera(fx=1, fy=1, cx=1, cy=1, transform=Transform3D()), 0)
+            CVCamera(fx=1, fy=1, cx=1, cy=1, transform=Transform3D()),
+            0,
+        )
         self.num_classes = len(self.seg_id2label)
         np.random.seed(42)
-        self.seg_color_map = np.random.randint(0,
-                                               255,
-                                               size=(self.num_classes, 3),
-                                               dtype=np.uint8)
+        self.seg_color_map = np.random.randint(
+            0, 255, size=(self.num_classes, 3), dtype=np.uint8
+        )
         self.frames = Queue()
 
     def infer_depth(self, frame, extrinsics=None, intrinsics=None):
@@ -122,7 +136,8 @@ class VisionSystem(System):
         # 5. Inference
         with torch.no_grad():
             pred_depth, confidence, _ = self.depth_model.inference(
-                {"input": rgb})
+                {"input": rgb}
+            )
 
         # 6. Output (meters)
         depth = pred_depth[0, 0].cpu().numpy()
@@ -131,14 +146,16 @@ class VisionSystem(System):
     def infer_panoptic(self, frame_bgr):
         frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
 
-        inputs = self.seg_processor(images=frame_rgb,
-                                    return_tensors="pt").to(self.device)
+        inputs = self.seg_processor(images=frame_rgb, return_tensors="pt").to(
+            self.device
+        )
 
         with torch.no_grad():
             outputs = self.seg_model(**inputs)
 
         panoptic_result = self.seg_processor.post_process_panoptic_segmentation(
-            outputs, target_sizes=[frame_rgb.shape[:2]])[0]
+            outputs, target_sizes=[frame_rgb.shape[:2]]
+        )[0]
 
         return panoptic_result["segmentation"], panoptic_result["segments_info"]
 
@@ -162,11 +179,13 @@ class VisionSystem(System):
             x1, x2 = xs.min(), xs.max()
             y1, y2 = ys.min(), ys.max()
 
-            aabbs.append({
-                "label": label_name,
-                "bbox": (x1, y1, x2, y2),
-                "score": seg.get("score", 1.0)
-            })
+            aabbs.append(
+                {
+                    "label": label_name,
+                    "bbox": (x1, y1, x2, y2),
+                    "score": seg.get("score", 1.0),
+                }
+            )
 
         return aabbs
 
@@ -176,8 +195,15 @@ class VisionSystem(System):
             label = obj["label"]
 
             cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 0), 2)
-            cv2.putText(img, label, (x1, y1 - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.6,
-                        (0, 255, 0), 2)
+            cv2.putText(
+                img,
+                label,
+                (x1, y1 - 5),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 255, 0),
+                2,
+            )
 
     def panoptic_to_color(self, segmentation, segments_info, color_map=None):
         """
@@ -221,8 +247,16 @@ class VisionSystem(System):
             y = int(ys.mean())
 
             # draw label
-            cv2.putText(img, label_name, (x, y), cv2.FONT_HERSHEY_SIMPLEX, 0.6,
-                        (0, 0, 0), 2, cv2.LINE_AA)
+            cv2.putText(
+                img,
+                label_name,
+                (x, y),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 0, 0),
+                2,
+                cv2.LINE_AA,
+            )
 
             # optional: draw bounding box
             x1, x2 = xs.min(), xs.max()
@@ -242,7 +276,8 @@ class VisionSystem(System):
 
             # Depth estimation
             depth = self.depth_model.infer_image(
-                frame.image)  # HxW raw depth map
+                frame.image
+            )  # HxW raw depth map
 
             # annotated = results[0].plot()
             # Optional: normalize for display
@@ -346,7 +381,8 @@ class WebRTCServer:
                         img = frame.to_ndarray(format="bgr24")
                         # push frame into VisionSystem queue
                         self.vision_system.push_frame(
-                            VisionFrame(img, time.time()))
+                            VisionFrame(img, time.time())
+                        )
                 except Exception as e:
                     print("Track closed:", e)
 
@@ -365,8 +401,9 @@ class ServerApp(Application):
         super().__init__()
         vison_system = VisionSystem()
         self._rtc_server = WebRTCServer(vison_system)
-        web_thread = threading.Thread(target=self._rtc_server.start,
-                                      daemon=True)
+        web_thread = threading.Thread(
+            target=self._rtc_server.start, daemon=True
+        )
         web_thread.start()
         id = self.add_system(system=vison_system)
         print(f"system id={id}")
@@ -383,8 +420,9 @@ def display_segment():
     sys.draw_panoptic_labels(overlay, segmentation, segments_info)
 
     # depth
-    depth = sys.infer_depth(cv2.cvtColor(
-        img, cv2.COLOR_BGR2RGB))  # HxW raw depth map
+    depth = sys.infer_depth(
+        cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    )  # HxW raw depth map
 
     # Option 1: percentile-based clipping (recommended)
     vmin = np.percentile(depth, 5)
@@ -395,8 +433,11 @@ def display_segment():
     depth_log = np.log1p(depth_clip)
 
     # Normalize 0-255
-    depth_display = 255 * (depth_log - depth_log.min()) / (depth_log.max() -
-                                                           depth_log.min())
+    depth_display = (
+        255
+        * (depth_log - depth_log.min())
+        / (depth_log.max() - depth_log.min())
+    )
     depth_display = depth_display.astype(np.uint8)
 
     # Apply colormap
@@ -405,14 +446,18 @@ def display_segment():
     scale = 0.4  # 50%
     depth_h, depth_w = depth_display.shape[:2]
 
-    depth_resized = cv2.resize(depth_display,
-                               (int(depth_w * scale), int(depth_h * scale)),
-                               interpolation=cv2.INTER_AREA)
+    depth_resized = cv2.resize(
+        depth_display,
+        (int(depth_w * scale), int(depth_h * scale)),
+        interpolation=cv2.INTER_AREA,
+    )
     overlay_h, overlay_w = overlay.shape[:2]
 
     overlay_resized = cv2.resize(
-        overlay, (int(overlay_w * scale), int(overlay_h * scale)),
-        interpolation=cv2.INTER_AREA)
+        overlay,
+        (int(overlay_w * scale), int(overlay_h * scale)),
+        interpolation=cv2.INTER_AREA,
+    )
     # combined = cv2.hconcat([overlay_resized, depth_resized])
     camera = fake_camera_param(overlay_w, overlay_h)
     H_d, W_d = depth.shape
@@ -421,8 +466,7 @@ def display_segment():
         label_id = seg["label_id"]
         label_name = sys.seg_model.config.id2label[label_id]
 
-        # if label_name not in ["plant", "road", "bridge"]:
-        if label_name not in ["road"]:
+        if label_name not in ["plant", "road", "bridge"]:
             continue
         seg_id = seg["id"]
 
@@ -461,7 +505,7 @@ def display_segment():
     cv2.destroyAllWindows()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     display_segment()
     # with ServerApp() as app:
     #     app.run()
