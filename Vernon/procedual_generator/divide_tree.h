@@ -23,7 +23,7 @@ enum class TerrianLayerType : u8 { Ground, Rock, Sand, Ice };
 
 struct TerrianLayer {
     // height_min_max
-    Eigen::Vector2f height_range{Eigen::Vector4f::Zero()};
+    Eigen::Vector2f height_range{Eigen::Vector2f::Zero()};
     TerrianLayerType lyr_type{TerrianLayerType::Ground};
     f32 traversibility{1};
 };
@@ -62,9 +62,6 @@ private:
     bool insertTerrianCell(const TerrianCell &cell);
     // should support incremental build
     void buildMeshData(const std::unordered_set<std::pair<i32, i32>> &cells);
-
-    usize uniqueCellIndex(u32 m, u32 n) const;
-    usize uniqueVertexIndex(u32 m, u32 n) const;
     // x coord
     u32 width_;
     // y coord

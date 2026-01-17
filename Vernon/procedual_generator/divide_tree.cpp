@@ -261,13 +261,4 @@ void MultilayerTerrian::buildMeshData(const std::unordered_set<std::pair<i32, i3
 
 const geometry::SurfaceMeshAttrBuffer &MultilayerTerrian::attributeBuffer() const { return proxy_.attributeBuffer(); }
 
-usize MultilayerTerrian::uniqueCellIndex(u32 m, u32 n) const {
-    return m * ((width_ + grid_size_ - 1) / grid_size_) + n;
-}
-
-usize MultilayerTerrian::uniqueVertexIndex(u32 m, u32 n) const {
-    i32 m_dim = (width_ + grid_size_ - 1) / grid_size_ + 1;
-    return m * m_dim + n;
-}
-
 } // namespace vernon
