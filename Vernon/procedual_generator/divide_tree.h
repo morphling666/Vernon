@@ -22,10 +22,8 @@ public:
 enum class TerrianLayerType : u8 { Ground, Rock, Sand, Ice };
 
 struct TerrianLayer {
-    // top 4 corner
-    Eigen::Vector4f height_max{Eigen::Vector4f::Zero()};
-    // bottom 4 corner
-    Eigen::Vector4f height_min{Eigen::Vector4f::Zero()};
+    // height_min_max
+    Eigen::Vector2f height_range{Eigen::Vector4f::Zero()};
     TerrianLayerType lyr_type{TerrianLayerType::Ground};
     f32 traversibility{1};
 };

@@ -1,18 +1,12 @@
 #include "divide_tree.h"
 #include "geometry/common.h"
-#include "geometry/common/common.hpp"
 #include "geometry/surface_mesh/mesh_manager.h"
 #include "geometry/surface_mesh/surface_mesh.h"
 #include "render/material/material.h"
 #include "scene/component/mesh_component.h"
 #include "utils/copy_on_write.hpp"
 #include "utils/format.hpp"
-#include <array>
-#include <limits>
-#include <memory>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+
 using namespace vernon::geometry;
 
 namespace vernon {
@@ -24,8 +18,8 @@ std::unordered_map<std::pair<i32, i32>, TerrianCell> buildFromPointCloud(const s
     std::unordered_map<std::pair<i32, i32>, TerrianCell> cells;
     std::unordered_map<std::pair<i32, i32>, std::vector<Eigen::Vector3f>> cell_heights;
     for (const auto &point : points) {
-        i32 m_idx = static_cast<i32>(point.x() / grid_size);
-        i32 n_idx = static_cast<i32>(point.z() / grid_size);
+        i32 m_idx = std::round(point.x() / grid_size);
+        i32 n_idx = std::round(point.z() / grid_size);
         cell_heights[{m_idx, n_idx}].emplace_back(point);
     }
     f32 gap = 1.0;
@@ -33,45 +27,25 @@ std::unordered_map<std::pair<i32, i32>, TerrianCell> buildFromPointCloud(const s
         auto &height_stack = cell_heights[grid.first];
         std::sort(height_stack.begin(), height_stack.end(),
                   [](const auto left, const auto right) { return left.y() < right.y(); });
-        Eigen::Vector4f height_min = Eigen::Vector4f::Constant(height_stack[0].y());
-        Eigen::Vector4f height_max = Eigen::Vector4f::Constant(height_stack[0].y());
-        TerrianLayer layer{height_max, height_min};
+        Eigen::Vector2f height_range = Eigen::Vector2f::Constant(height_stack[0].y());
+        TerrianLayer layer{height_range};
         for (usize i = 1; i < height_stack.size(); ++i) {
             if (height_stack[i].y() > (height_stack[i - 1].y() + gap)) {
                 // new layer if gap is large than
-                layer.height_max = height_max;
-                layer.height_min = height_min;
+                layer.height_range = height_range;
                 cells[grid.first].layers.emplace_back(layer);
-                utils::println("gap height min={}, height max={}", layer.height_min, layer.height_max);
+                utils::println("gap height range={}", layer.height_range);
                 // reset layer
-                height_min = Eigen::Vector4f::Constant(height_stack[i].y());
-                height_max = Eigen::Vector4f::Constant(height_stack[i].y());
-                layer = TerrianLayer{height_max, height_min};
+                height_range = Eigen::Vector2f::Constant(height_stack[i].y());
+                layer = TerrianLayer{height_range};
             } else {
-                // bottom    top
-                // 0 - 3    4 - 7
-                // |   |    |   |
-                // 1 - 2    5 - 6
-                i32 corner_idx = -1;
-                if (height_stack[i].x() > (0.5 + grid.first.first) * grid_size) {
-                    // right part
-                    if (height_stack[i].z() > (0.5 + grid.first.second) * grid_size) {
-                        corner_idx = 2;
-                    } else {
-                        corner_idx = 3;
-                    }
-                } else {
-                    if (height_stack[i].z() > (0.5 + grid.first.second) * grid_size) {
-                        corner_idx = 1;
-                    } else {
-                        corner_idx = 0;
-                    }
-                }
-                height_max(corner_idx) = std::max(height_max(corner_idx), height_stack[i].y());
-                height_min(corner_idx) = std::min(height_min(corner_idx), height_stack[i].y());
+                // min
+                height_range(0) = std::min(height_range(0), height_stack[i].y());
+                // max
+                height_range(1) = std::max(height_range(0), height_stack[i].y());
             }
         }
-        utils::println("last height min={}, height max={}", layer.height_min, layer.height_max);
+        utils::println("last height range={}", layer.height_range);
         cells[grid.first].layers.emplace_back(layer);
         cells[grid.first].m_idx = grid.first.first;
         cells[grid.first].n_idx = grid.first.second;
@@ -98,12 +72,36 @@ bool MultilayerTerrian::insertTerrianCell(const TerrianCell &cell) {
 void MultilayerTerrian::buildMeshData(const std::unordered_set<std::pair<i32, i32>> &cells) {
     NonDeformableMesh *mesh = comp_->getMesh();
     auto *desc = mesh->getDescriptor();
-    std::array<Eigen::Vector2f, 4> offsets{
-        Eigen::Vector2f(-grid_size_ / 2, -grid_size_ / 2), Eigen::Vector2f(-grid_size_ / 2, grid_size_ / 2),
-        Eigen::Vector2f(grid_size_ / 2, grid_size_ / 2), Eigen::Vector2f(grid_size_ / 2, -grid_size_ / 2)};
+    auto add_vertex = [](const TerrianLayer &layer,
+                         const std::vector<TerrianLayer> &adj_layers) -> Option<TerrianLayer> {
+        for (const auto &adj_layer : adj_layers) {
+            // range should have intersection
+            //              height_max
+            //  height_max ------------
+            //  -----------
+            //             ------------
+            //  ----------- height_min
+            //  height_min
+            if (layer.height_range(0) < adj_layer.height_range(1) &&
+                layer.height_range(1) > adj_layer.height_range(0)) {
+                // edge
+                return adj_layer;
+            }
+            if (std::abs(layer.height_range(0) - adj_layer.height_range(0)) < 1 &&
+                std::abs(layer.height_range(1) - adj_layer.height_range(1)) < 1) {
+                // similar height
+                return adj_layer;
+            }
+        }
+        return std::nullopt;
+    };
+    f32 thickness = 0.01;
     for (const auto &grid : cells) {
         // each cell is uneven box
-        usize cell_idx = uniqueCellIndex(grid.first, grid.second);
+        std::pair<i32, i32> cell_idx0(grid.first, grid.second);
+        std::pair<i32, i32> cell_idx1(grid.first, grid.second + 1);
+        std::pair<i32, i32> cell_idx2(grid.first + 1, grid.second + 1);
+        std::pair<i32, i32> cell_idx3(grid.first + 1, grid.second);
         // 0       3
         // +-------+
         // | (0,0) |
@@ -112,13 +110,61 @@ void MultilayerTerrian::buildMeshData(const std::unordered_set<std::pair<i32, i3
         auto &cell = cells_[{grid.first, grid.second}];
         Eigen::Vector2f center_pos(cell.m_idx * grid_size_, cell.n_idx * grid_size_);
         for (const auto &layer : cell.layers) {
-            std::array<VertexId, 8> vids;
-            for (i32 i = 0; i < 8; ++i) {
-                Eigen::Vector4f height = (i / 4 == 0) ? layer.height_min : layer.height_max;
-                i32 idx = i % 4;
-                const Eigen::Vector2f &offset = offsets[idx];
-                Eigen::Vector3f pos(center_pos.x() + offset.x(), height(idx), center_pos.y() + offset.y());
-                vids[i] = desc->addVertex(pos);
+            Eigen::Vector<VertexId, 8> vids = Eigen::Vector<VertexId, 8>::Constant(-1);
+            vids(0) = desc->addVertex(
+                Eigen::Vector3f(cell_idx0.first * grid_size_, layer.height_range(1), cell_idx0.second * grid_size_));
+            if (layer.height_range(1) > layer.height_range(0) + thickness) {
+                // add bottom vertex
+                vids(4) = desc->addVertex(Eigen::Vector3f(cell_idx0.first * grid_size_, layer.height_range(0),
+                                                          cell_idx0.second * grid_size_));
+            }
+            if (cells_.count(cell_idx1)) {
+                // check the connected
+                auto adj_layer = add_vertex(layer, cells_[cell_idx1].layers);
+                if (adj_layer.has_value()) {
+                    vids(1) = desc->addVertex(Eigen::Vector3f(cell_idx1.first * grid_size_, adj_layer->height_range(1),
+                                                              cell_idx1.second * grid_size_));
+                    if (adj_layer->height_range(1) > adj_layer->height_range(0) + thickness) {
+                        vids(5) = desc->addVertex(Eigen::Vector3f(
+                            cell_idx1.first * grid_size_, adj_layer->height_range(0), cell_idx1.second * grid_size_));
+                    }
+                }
+            }
+            if (vids(1) == -1) {
+                vids(1) = desc->addVertex(Eigen::Vector3f(cell_idx1.first * grid_size_, layer.height_range(1),
+                                                          cell_idx1.second * grid_size_));
+            }
+            if (cells_.count(cell_idx2)) {
+                // check the connected
+                auto adj_layer = add_vertex(layer, cells_[cell_idx2].layers);
+                if (adj_layer.has_value()) {
+                    vids(2) = desc->addVertex(Eigen::Vector3f(cell_idx2.first * grid_size_, adj_layer->height_range(1),
+                                                              cell_idx2.second * grid_size_));
+                    if (adj_layer->height_range(1) > adj_layer->height_range(0) + thickness) {
+                        vids(6) = desc->addVertex(Eigen::Vector3f(
+                            cell_idx2.first * grid_size_, adj_layer->height_range(0), cell_idx2.second * grid_size_));
+                    }
+                }
+            }
+            if (vids(2) == -1) {
+                vids(2) = desc->addVertex(Eigen::Vector3f(cell_idx2.first * grid_size_, layer.height_range(1),
+                                                          cell_idx2.second * grid_size_));
+            }
+            if (cells_.count(cell_idx3)) {
+                // check the connected
+                auto adj_layer = add_vertex(layer, cells_[cell_idx3].layers);
+                if (adj_layer.has_value()) {
+                    vids(3) = desc->addVertex(Eigen::Vector3f(cell_idx3.first * grid_size_, adj_layer->height_range(1),
+                                                              cell_idx3.second * grid_size_));
+                    if (adj_layer->height_range(1) > adj_layer->height_range(0) + thickness) {
+                        vids(7) = desc->addVertex(Eigen::Vector3f(
+                            cell_idx3.first * grid_size_, adj_layer->height_range(0), cell_idx3.second * grid_size_));
+                    }
+                }
+            }
+            if (vids(3) == -1) {
+                vids(3) = desc->addVertex(Eigen::Vector3f(cell_idx3.first * grid_size_, layer.height_range(1),
+                                                          cell_idx3.second * grid_size_));
             }
             std::vector<std::vector<VertexId>> boundries(1);
             f32 area = grid_size_ * grid_size_ / 2;
@@ -131,7 +177,36 @@ void MultilayerTerrian::buildMeshData(const std::unordered_set<std::pair<i32, i3
             // face.triangles.emplace_back(IndexTriangle{vids[2], vids[1], vids[0], area, Eigen::Vector3f(0, -1, 0)});
             // face.triangles.emplace_back(IndexTriangle{vids[0], vids[3], vids[2], area, Eigen::Vector3f(0, -1, 0)});
             // proxy_.addFace(face, {});
-            desc->addFace({vids[0], vids[3], vids[2], vids[1]});
+            i32 counter = 0;
+            std::vector<VertexId> bottom_ids;
+            if (vids(4) == -1) {
+                bottom_ids.emplace_back(vids[0]);
+                ++counter;
+            } else {
+                bottom_ids.emplace_back(vids[4]);
+            }
+            if (vids(7) == -1) {
+                bottom_ids.emplace_back(vids[3]);
+                ++counter;
+            } else {
+                bottom_ids.emplace_back(vids[7]);
+            }
+            if (vids(6) == -1) {
+                bottom_ids.emplace_back(vids[2]);
+                ++counter;
+            } else {
+                bottom_ids.emplace_back(vids[6]);
+            }
+            if (vids(5) == -1) {
+                bottom_ids.emplace_back(vids[1]);
+                ++counter;
+            } else {
+                bottom_ids.emplace_back(vids[5]);
+            }
+            if (counter < 4) {
+                // if all unset, need not add bottom face keeop top face only
+                desc->addFace(bottom_ids);
+            }
             // top
             // fid = proxy_.addFace();
             // boundries[0] = {vids[4], vids[5], vids[6], vids[7]};
@@ -140,7 +215,7 @@ void MultilayerTerrian::buildMeshData(const std::unordered_set<std::pair<i32, i3
             // face.triangles.emplace_back(IndexTriangle{vids[4], vids[5], vids[6], area, Eigen::Vector3f(0, 1, 0)});
             // face.triangles.emplace_back(IndexTriangle{vids[4], vids[6], vids[7], area, Eigen::Vector3f(0, 1, 0)});
             // proxy_.addFace(face, {});
-            desc->addFace({vids[4], vids[5], vids[6], vids[7]});
+            desc->addFace({vids[0], vids[1], vids[2], vids[3]});
             // left
             // fid = proxy_.addFace();
             // boundries[0] = {vids[0], vids[1], vids[5], vids[4]};

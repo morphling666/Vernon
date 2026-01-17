@@ -919,7 +919,7 @@ void RobotSim::cameraPositionMove(Direction dir) {
     std::shared_ptr<Camera> camera = scene_.getActiveCamera();
     auto aabb = scene_.getBoundBox();
     float avg_len = aabb.size().norm() / 2;
-    float move_rate = avg_len * 0.004;
+    float move_rate = avg_len / getGUI()->fps();
     Eigen::Vector3f move_vec(0.0, 0.0, 0.0);
     switch (dir) {
     case FORWARD:
