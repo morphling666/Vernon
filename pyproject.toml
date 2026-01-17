@@ -15,14 +15,16 @@ dependencies = [
     "clang>=20.1.5",
     "pyserial>=3.5",
     "clang-format==20.1.8",
-    "yapf==0.43.0",
+    "black==25.12.0",
+    "ruff==0.14.13",
     "onnxruntime==1.23.2",
     "fastapi>=0.115.7",
     "uvicorn>=0.29.0",
     "watchdog>=4.0.0",
     "requests>=2.28.1",
     "conan>=2.22.0",
-    "aiortc",
+    "aiortc>=1.14.0",
+
 ]
 
 [tool.uv]
@@ -37,8 +39,8 @@ desktop = [
     "pydub>=0.25.1",
     "pyttsx3>=2.99",
     "awesome-depth-anything-3>=1.0",
-    "mmcv",
-    "timm",
+    "mmcv==2.2.0",
+    "timm>=1.0.24",
     "opencv-python>=4.11; sys_platform != 'darwin'",
     "ultralytics>=8.3; sys_platform != 'darwin'",
     "transformers>=4.57; sys_platform != 'darwin'",
@@ -68,6 +70,14 @@ explicit = true
 name = "pypi-nvidia"
 url = "https://pypi.nvidia.com"
 explicit = true
+
+[tool.black]
+line-length = 80
+
+[tool.ruff]
+line-length = 80
+select = ["E", "F", "I", "B"]
+fix = true
 
 # Optional future deps (commented)
 # "pin==3.8.0"
