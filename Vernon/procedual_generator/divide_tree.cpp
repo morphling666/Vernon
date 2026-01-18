@@ -85,10 +85,14 @@ void MultilayerTerrian::buildMeshData(const std::unordered_set<std::pair<i32, i3
             if (layer.height_range(0) < adj_layer.height_range(1) &&
                 layer.height_range(1) > adj_layer.height_range(0)) {
                 // edge
-                return adj_layer;
+                if (std::abs(layer.height_range(0) - adj_layer.height_range(0)) < 0.3 &&
+                    std::abs(layer.height_range(1) - adj_layer.height_range(1)) < 0.3) {
+                    // similar height
+                    return adj_layer;
+                }
             }
-            if (std::abs(layer.height_range(0) - adj_layer.height_range(0)) < 1 &&
-                std::abs(layer.height_range(1) - adj_layer.height_range(1)) < 1) {
+            if (std::abs(layer.height_range(0) - adj_layer.height_range(0)) < 0.3 &&
+                std::abs(layer.height_range(1) - adj_layer.height_range(1)) < 0.3) {
                 // similar height
                 return adj_layer;
             }
