@@ -2,6 +2,7 @@
 #define VERNON_CAMERA_H
 
 #include "scene/object.h"
+#include "utils/transform.hpp"
 
 namespace vernon {
 
@@ -26,6 +27,20 @@ struct PerspCameraParam : public CameraParam {
     float width{100};
     float height{100};
     float fov{M_PI / 4};
+};
+
+/// \brief cv camera
+class CVCamera : public Object {
+public:
+    CVCamera(f32 fx, f32 fy, f32 cx, f32 cy);
+    const Eigen::Vector2f &focus() const;
+    const Eigen::Vector2f &principalPoint() const;
+
+private:
+    // focal lengths fx and fy
+    Eigen::Vector2f focus_;
+    // principal point
+    Eigen::Vector2f principal_;
 };
 
 class Camera : public Object {

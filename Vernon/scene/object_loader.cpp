@@ -87,18 +87,24 @@ void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
                 }
             } else if (value == "map_Kd") {
                 ss >> value;
+                // normalize path
+                std::replace(value.begin(), value.end(), '\\', '/');
                 std::filesystem::path diffuse_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
                     mtl.sharedWrite()->setDiffuseMap(diffuse_texture.string());
                 }
             } else if (value == "map_Ks") {
                 ss >> value;
+                // normalize path
+                std::replace(value.begin(), value.end(), '\\', '/');
                 std::filesystem::path specular_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
                     mtl.sharedWrite()->setSpecularMap(specular_texture.string());
                 }
             } else if (value == "map_Bump") {
                 ss >> value;
+                // normalize path
+                std::replace(value.begin(), value.end(), '\\', '/');
                 std::filesystem::path bump_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
                     /// TODO: add bump texture support

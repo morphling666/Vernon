@@ -25,8 +25,10 @@ struct TerrianLayer {
     // height_min_max
     Eigen::Vector2f height_range{Eigen::Vector2f::Zero()};
     TerrianLayerType lyr_type{TerrianLayerType::Ground};
+    f32 confidence{0};
     f32 traversibility{1};
 };
+
 struct TerrianCell {
     i32 m_idx;
     i32 n_idx;
@@ -69,6 +71,47 @@ private:
     f32 grid_size_;
     std::unordered_map<std::pair<i32, i32>, TerrianCell> cells_;
     geometry::SurfaceMeshProxy proxy_;
+    NonDeformableMeshComponent *comp_{nullptr};
+    utils::QuadTree quad_tree_;
+};
+
+struct GlobalPosition {
+    // 纬度
+    f32 latitude{0};
+    // 经度
+    f32 longitude{0};
+    // 海拔
+    f32 altitude{0};
+};
+
+/// \brief heightmap based terrian
+class Landscape : public Object {
+public:
+    Landscape(f32 grid_size = 10.0f);
+    template <typename IterTy, typename Func> void buildTerrianCells(IterTy begin, IterTy end, Func &&func) {
+        std::unordered_set<std::pair<i32, i32>> new_cells;
+        for (auto iter = begin; iter != end; ++iter) {
+            TerrianCell cell = std::forward<Func>(func)(*iter);
+            if (insertTerrianCell(cell)) {
+                // new cell
+                new_cells.insert({cell.m_idx, cell.n_idx});
+            }
+        }
+        buildMeshData(new_cells);
+    }
+    std::unordered_map<std::pair<i32, i32>, TerrianCell>
+    buildFromPointCloud(const std::vector<Eigen::Vector3f> &points);
+
+private:
+    bool insertTerrianCell(const TerrianCell &cell);
+    // should support incremental build
+    void buildMeshData(const std::unordered_set<std::pair<i32, i32>> &cells);
+    // x coord
+    u32 width_;
+    // y coord
+    u32 height_;
+    f32 grid_size_;
+    std::unordered_map<std::pair<i32, i32>, TerrianCell> cells_;
     NonDeformableMeshComponent *comp_{nullptr};
     utils::QuadTree quad_tree_;
 };

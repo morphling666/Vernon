@@ -2,6 +2,17 @@
 
 namespace vernon {
 
+CVCamera::CVCamera(f32 fx, f32 fy, f32 cx, f32 cy) : focus_(fx, fy), principal_(cx, cy) {
+    Eigen::Matrix3f orient = Eigen::Matrix3f::Identity();
+    orient(1, 1) = -1;
+    orient(2, 2) = -1;
+    frame_ = utils::Frame3f(Eigen::Vector3f::Zero(), std::move(orient));
+}
+
+const Eigen::Vector2f &CVCamera::focus() const { return focus_; }
+
+const Eigen::Vector2f &CVCamera::principalPoint() const { return principal_; }
+
 Eigen::Vector3f Camera::NDCSpaceToWorldSpace(const Eigen::Vector3f &ndc_pos) const {
     Eigen::Vector4f world_pos =
         (projection_ * view_).inverse() * Eigen::Vector4f(ndc_pos.x(), ndc_pos.y(), ndc_pos.z(), 1.0);

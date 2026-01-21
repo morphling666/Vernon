@@ -49,6 +49,60 @@ def fake_camera_param(width, height):
     return CVCamera(fx, fy, cx, cy, Transform3D())
 
 
+def pca_2d(points: np.ndarray):
+    """
+    Perform PCA on 2D points.
+    Args:
+        points: (n, 2) numpy array
+    Returns:
+        mean: (2,)
+        eigenvalues: (2,) sorted descending
+        eigenvectors: (2, 2) columns are principal axes
+    """
+    assert points.ndim == 2 and points.shape[1] == 2
+
+    # 1. Mean center
+    mean = points.mean(axis=0)
+    centered = points - mean
+
+    # 2. Covariance matrix (2x2)
+    cov = np.cov(centered, rowvar=False)
+
+    # 3. Eigen decomposition
+    eigenvalues, eigenvectors = np.linalg.eigh(cov)
+
+    # 4. Sort by descending eigenvalue
+    order = eigenvalues.argsort()[::-1]
+    eigenvalues = eigenvalues[order]
+    eigenvectors = eigenvectors[:, order]
+
+    return mean, eigenvalues, eigenvectors
+
+
+def stable_yaw_from_pca(points, ratio_thresh=1.2):
+    mean, eigenvalues, eigenvectors = pca_2d(points)
+
+    # If shape is nearly circular → unstable orientation
+    if eigenvalues[0] / eigenvalues[1] < ratio_thresh:
+        return None  # fallback (random or zero)
+
+    direction = eigenvectors[:, 0]
+    yaw = np.arctan2(direction[1], direction[0])
+    return yaw
+
+
+def estimate_yaw(points, ratio_thresh=1.2):
+    def snap_yaw(yaw, snap_angle=np.pi / 2):
+        return round(yaw / snap_angle) * snap_angle
+
+    yaw = stable_yaw_from_pca(points, ratio_thresh)
+    if yaw is None:
+        yaw = np.random.uniform(0, 2 * np.pi)
+    else:
+        yaw = snap_yaw(yaw)
+    return yaw
+
+
 class VisionSystem(System):
 
     def __init__(self) -> None:
@@ -103,17 +157,23 @@ class VisionSystem(System):
                 os.path.dirname(os.path.abspath(__file__)), "river_road.jpg"
             )
         )
-        self.road_frame = VisionFrame(
-            self.road_img,
-            CVCamera(fx=1, fy=1, cx=1, cy=1, transform=Transform3D()),
-            0,
-        )
+
+        self.landscape = Landscape(grid_size=0.5)
+        # instance name(seg id), terrian position, aabb, transform
+        self.objects = []
         self.num_classes = len(self.seg_id2label)
         np.random.seed(42)
         self.seg_color_map = np.random.randint(
             0, 255, size=(self.num_classes, 3), dtype=np.uint8
         )
         self.frames = Queue()
+        self.terrians = Queue()
+
+    def start(self):
+        # load builtin assets
+        self.scene.load_builtin_assets()
+        # load chunks near camera pos
+        self.scene.load_landscape()
 
     def infer_depth(self, frame, extrinsics=None, intrinsics=None):
         # 2. Resize (simple & robust)
@@ -141,7 +201,7 @@ class VisionSystem(System):
 
         # 6. Output (meters)
         depth = pred_depth[0, 0].cpu().numpy()
-        return depth
+        return depth, confidence[0, 0].cpu().numpy()
 
     def infer_panoptic(self, frame_bgr):
         frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
@@ -271,46 +331,52 @@ class VisionSystem(System):
         while not self.frames.empty():
             begin = time.time()
             frame = self.frames.get()
-            frame = self.road_frame
             segmentation, segments_info = self.infer_panoptic(frame.image)
 
             # Depth estimation
-            depth = self.depth_model.infer_image(
-                frame.image
+            depth, confidence = self.infer_depth(
+                cv2.cvtColor(frame.image, cv2.COLOR_BGR2RGB)
             )  # HxW raw depth map
+            image_h, image_w = frame.image.shape[:2]
+            # camera = frame.camera
+            camera = fake_camera_param(image_w, image_h)
+            H_d, W_d = depth.shape
+            world_pos = []
+            # {type: {label_name: [pos, confidence]}}
+            point_cloud = {}
+            for seg in segments_info:
+                label_id = seg["label_id"]
+                label_name = self.seg_id2label[label_id]
+                point_type = None
+                if label_name in ["road", "bridge", "floor", "earth"]:
+                    point_type = "terrian"
+                if label_name in ["plant", "tree"]:
+                    point_type = "object"
 
-            # annotated = results[0].plot()
-            # Optional: normalize for display
-            # depth_display = cv2.normalize(depth, None, 0, 255,
-            #                               cv2.NORM_MINMAX).astype("uint8")
-            # depth_display = cv2.applyColorMap(depth_display, cv2.COLORMAP_JET)
+                seg_id = seg["id"]
 
-            # # Combine YOLO + depth side by side
-            # combined = cv2.hconcat([annotated, depth_display])
+                mask = (segmentation == seg_id).cpu().numpy()
+                # (v,u) coordinates in segmentation resolution
+                vs_s, us_s = np.where(mask)
 
-            # cv2.imshow("YOLO + DepthAnythingV2", combined)
+                # map to depth resolution
+                us_d = (us_s / image_w * W_d).astype(int)
+                vs_d = (vs_s / image_h * H_d).astype(int)
 
-            # if cv2.waitKey(1) & 0xFF == ord('q'):
-            #     break
-            # Camera intrinsics (update per frame size)
-            # fx = frame.camera.fx
-            # fy = frame.camera.fy
-            # cx = frame.image.shape[0]
-            # cy = frame.image.shape[1]
+                # clamp to valid range
+                us_d = np.clip(us_d, 0, W_d - 1)
+                vs_d = np.clip(vs_d, 0, H_d - 1)
 
-            # # Iterate detections
-            # for box in results[0].boxes.xyxy.cpu().numpy():
-            #     aabb = compute_3d_aabb(box, depth, fx, fy, cx, cy)
-            #     if aabb is None:
-            #         continue
-
-            #     min_xyz, max_xyz = aabb
-
-            #     # Debug print
-            #     print("3D AABB:")
-            #     print("  min:", min_xyz)
-            #     print("  max:", max_xyz)
-            #     print(f"object={results[0]}")
+                # get depth values
+                depths = depth[vs_d, us_d]
+                confs = confidence[vs_d, us_d]
+                for u, v, z, conf in zip(us_s, vs_s, depths, confs):
+                    world_pos.append(camera.ndc_to_world(u, v, z))
+                    point_cloud[point_type][label_name].append(
+                        (world_pos, conf)
+                    )
+            # tile_info = self.landscape.generate_terrian(point_cloud)
+            # tile_queue.put(tile_info)
             end = time.time()
             gap_ms = (end - begin) * 1000
             print(f"frame ts={frame.time_stamp*1000:.3f} ms")

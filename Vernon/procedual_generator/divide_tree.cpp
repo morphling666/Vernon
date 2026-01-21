@@ -265,4 +265,93 @@ void MultilayerTerrian::buildMeshData(const std::unordered_set<std::pair<i32, i3
 
 const geometry::SurfaceMeshAttrBuffer &MultilayerTerrian::attributeBuffer() const { return proxy_.attributeBuffer(); }
 
+Landscape::Landscape(f32 grid_size)
+    : Object("Terrian"), comp_(addGeometryComponent<NonDeformableMeshComponent>("Terrian Mesh")),
+      grid_size_(grid_size) {
+    comp_->setMesh(std::make_shared<NonDeformableMesh>());
+}
+
+bool Landscape::insertTerrianCell(const TerrianCell &cell) {
+    std::pair<i32, i32> mn_idx{cell.m_idx, cell.n_idx};
+    if (!cells_.count(mn_idx)) {
+        cells_[mn_idx] = cell;
+        return true;
+    }
+    return false;
+}
+
+std::unordered_map<std::pair<i32, i32>, TerrianCell>
+Landscape::buildFromPointCloud(const std::vector<Eigen::Vector3f> &points) {
+    std::unordered_map<std::pair<i32, i32>, TerrianCell> cells;
+    std::unordered_map<std::pair<i32, i32>, std::vector<Eigen::Vector3f>> cell_heights;
+    i32 m_min = std::numeric_limits<i32>::max();
+    i32 m_max = std::numeric_limits<i32>::lowest();
+    i32 n_min = std::numeric_limits<i32>::max();
+    i32 n_max = std::numeric_limits<i32>::lowest();
+    for (const auto &point : points) {
+        i32 m_idx = std::round(point.x() / grid_size_);
+        i32 n_idx = std::round(point.z() / grid_size_);
+        cell_heights[{m_idx, n_idx}].emplace_back(point);
+        // min
+        m_min = std::min(m_min, m_idx);
+        n_min = std::min(n_min, n_idx);
+        // max
+        m_max = std::max(m_max, m_idx);
+        n_max = std::max(n_max, n_idx);
+    }
+
+    for (const auto &grid : cell_heights) {
+        auto &height_stack = cell_heights[grid.first];
+        std::sort(height_stack.begin(), height_stack.end(),
+                  [](const auto left, const auto right) { return left.y() < right.y(); });
+        // median
+        Eigen::Vector2f height_range = Eigen::Vector2f::Constant(height_stack[height_stack.size() / 2].y());
+        TerrianLayer layer{height_range};
+        // utils::println("last height range={}", layer.height_range);
+        cells[grid.first].layers.emplace_back(layer);
+        cells[grid.first].m_idx = grid.first.first;
+        cells[grid.first].n_idx = grid.first.second;
+    }
+    utils::println("m_min={}, m_max={}, n_min={}, n_max={}", m_min, m_max, n_min, n_max);
+    return cells;
+}
+// should support incremental build
+void Landscape::buildMeshData(const std::unordered_set<std::pair<i32, i32>> &cells) {
+    NonDeformableMesh *mesh = comp_->getMesh();
+    auto *desc = mesh->getDescriptor();
+    f32 width = 80.f;
+    f32 height = 80.f;
+    i32 m_size = static_cast<i32>(width / grid_size_);
+    i32 n_size = static_cast<i32>(height / grid_size_);
+    f32 x_min = -width / 2.0f;
+    f32 z_min = -height / 2.0f;
+    VertexId vertex_index = 0;
+    for (i32 i = 0; i <= n_size; ++i) {
+        for (i32 j = 0; j <= m_size; ++j) {
+            f32 height = -1.0;
+            std::pair<i32, i32> cell_idx(j - m_size / 2, i - n_size / 2);
+            if (cells.count(cell_idx)) {
+                height = cells_[cell_idx].layers[0].height_range(0);
+            }
+            Eigen::Vector3f point(x_min + j * grid_size_, height, z_min + i * grid_size_);
+            desc->addVertex(vertex_index++, point);
+        }
+    }
+    for (i32 i = 0; i < n_size; ++i) {
+        for (i32 j = 0; j < m_size; ++j) {
+            /// i-th row, j-th col, uv mapping
+            /// (1, 0)+-----+ (1, 1)
+            ///       |     |
+            /// (0, 0)+-----+ (1, 0)
+            std::vector<VertexId> ids{i * (n_size + 1) + j, (i + 1) * (n_size + 1) + j, (i + 1) * (n_size + 1) + j + 1,
+                                      i * (n_size + 1) + j + 1};
+
+            desc->addFace(ids);
+        }
+    }
+    mesh->commitDescriptor();
+    mesh->build();
+    comp_->setMaterial(utils::makeCopyOnWrite<render::BlinnPhongMaterial>());
+}
+
 } // namespace vernon
