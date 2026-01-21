@@ -23,8 +23,7 @@ dependencies = [
     "watchdog>=4.0.0",
     "requests>=2.28.1",
     "conan>=2.22.0",
-    "aiortc>=1.14.0",
-
+    "aiortc>=1.14.0"
 ]
 
 [tool.uv]
@@ -41,6 +40,7 @@ desktop = [
     "awesome-depth-anything-3>=1.0",
     "mmcv==2.2.0",
     "timm>=1.0.24",
+    "asyncpg>=0.31.0",
     "opencv-python>=4.11; sys_platform != 'darwin'",
     "ultralytics>=8.3; sys_platform != 'darwin'",
     "transformers>=4.57; sys_platform != 'darwin'",

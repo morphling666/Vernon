@@ -67,6 +67,7 @@ EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light
         buildRenderPass<render::ShadowMapPass>(scene->renderContext(), sun_light, scene->getMeshPass(), 2048, 2048);
     shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass(),
                                                          shadow_pass_->lightVPPort(), shadow_pass_->shadowMapPort());
+    // shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
     // auto *bvh_pass = buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
     // auto *coord_pass = buildRenderPass<render::CoordinatorRenderPass>(scene->renderContext(),
     // scene->getCoordinator()); auto *outline_pass = buildRenderPass<render::OutlinePass>(scene->renderContext(),
@@ -445,6 +446,7 @@ void RobotSim::sceneSetup() {
     // obj->addGeometry<geometry::CapsuleMesh>(0.2, 1.0);
     // obj->addGeometry<geometry::PlaneMesh>(1.0, 1.0, 4, 4);
     // scene->addObject(obj);
+    // loadObjectFile(vernon_base_dir + "assets/models/trees/trees9.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
     // loadObjectFile(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj");
@@ -506,7 +508,8 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     // simulation_system->loadRobotDescriptionFile(path);
     // updateHierarchy();
     // loadProject();
-    auto terrian = std::make_shared<MultilayerTerrian>(0.5f);
+    // auto terrian = std::make_shared<MultilayerTerrian>(0.5f);
+    auto terrian = std::make_shared<Landscape>(0.5f);
     std::mt19937 rng{std::random_device{}()};
     std::uniform_real_distribution<f32> height_dist(-3.0, 6.0);
     std::uniform_real_distribution<f32> grid_dist(-50.0, 50.0);
@@ -534,7 +537,8 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
         p(2) = -std::stod(value);
         points.emplace_back(p);
     }
-    auto cells = buildFromPointCloud(points, 0.5);
+    // auto cells = buildFromPointCloud(points, 0.5);
+    auto cells = terrian->buildFromPointCloud(points);
     terrian->buildTerrianCells(cells.begin(), cells.end(), [](const auto &cell) { return cell.second; });
     scene_.addObject(terrian);
     // terrian->buildTerrianCells(IterTy begin, IterTy end, Func &&func)
