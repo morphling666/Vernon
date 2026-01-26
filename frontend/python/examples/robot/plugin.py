@@ -84,6 +84,10 @@ async def main():
     await worker.stop()
 
 
+# Before run this code,ensure you have installed postgresql and setup database
+# CREATE USER xinyuy WITH PASSWORD '123';
+# CREATE DATABASE robot_terrain_db OWNER xinyuy;
+# GRANT ALL PRIVILEGES ON DATABASE robot_terrain_db TO xinyuy;
 if __name__ == "__main__":
     # Simulate synchronous C++ terrain generation
     # Here we just call a sync function
