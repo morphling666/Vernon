@@ -24,6 +24,7 @@ from transformers import (
 )
 from engine.render.camera import CVCamera
 from engine.utils.transform import Transform3D
+from engine.scene.landscape import Landscape, Points, PointsCloud
 from engine.system import System
 from engine.application import Application
 
@@ -47,60 +48,6 @@ def fake_camera_param(width, height):
     cx = width / 2
     cy = height / 2
     return CVCamera(fx, fy, cx, cy, Transform3D())
-
-
-def pca_2d(points: np.ndarray):
-    """
-    Perform PCA on 2D points.
-    Args:
-        points: (n, 2) numpy array
-    Returns:
-        mean: (2,)
-        eigenvalues: (2,) sorted descending
-        eigenvectors: (2, 2) columns are principal axes
-    """
-    assert points.ndim == 2 and points.shape[1] == 2
-
-    # 1. Mean center
-    mean = points.mean(axis=0)
-    centered = points - mean
-
-    # 2. Covariance matrix (2x2)
-    cov = np.cov(centered, rowvar=False)
-
-    # 3. Eigen decomposition
-    eigenvalues, eigenvectors = np.linalg.eigh(cov)
-
-    # 4. Sort by descending eigenvalue
-    order = eigenvalues.argsort()[::-1]
-    eigenvalues = eigenvalues[order]
-    eigenvectors = eigenvectors[:, order]
-
-    return mean, eigenvalues, eigenvectors
-
-
-def stable_yaw_from_pca(points, ratio_thresh=1.2):
-    mean, eigenvalues, eigenvectors = pca_2d(points)
-
-    # If shape is nearly circular → unstable orientation
-    if eigenvalues[0] / eigenvalues[1] < ratio_thresh:
-        return None  # fallback (random or zero)
-
-    direction = eigenvectors[:, 0]
-    yaw = np.arctan2(direction[1], direction[0])
-    return yaw
-
-
-def estimate_yaw(points, ratio_thresh=1.2):
-    def snap_yaw(yaw, snap_angle=np.pi / 2):
-        return round(yaw / snap_angle) * snap_angle
-
-    yaw = stable_yaw_from_pca(points, ratio_thresh)
-    if yaw is None:
-        yaw = np.random.uniform(0, 2 * np.pi)
-    else:
-        yaw = snap_yaw(yaw)
-    return yaw
 
 
 class VisionSystem(System):
@@ -158,7 +105,7 @@ class VisionSystem(System):
             )
         )
 
-        self.landscape = Landscape(grid_size=0.5)
+        self.landscape = Landscape("Landscape", grid_size=0.5)
         # instance name(seg id), terrian position, aabb, transform
         self.objects = []
         self.num_classes = len(self.seg_id2label)
@@ -167,13 +114,23 @@ class VisionSystem(System):
             0, 255, size=(self.num_classes, 3), dtype=np.uint8
         )
         self.frames = Queue()
+        # fake input
+        self.frames.put(
+            VisionFrame(
+                self.road_img,
+                fake_camera_param(
+                    self.road_img.shape[1], self.road_img.shape[0]
+                ),
+                0,
+            )
+        )
         self.terrians = Queue()
 
-    def start(self):
-        # load builtin assets
-        self.scene.load_builtin_assets()
-        # load chunks near camera pos
-        self.scene.load_landscape()
+    # def start(self):
+    #     # load builtin assets
+    #     self.scene.load_builtin_assets()
+    #     # load chunks near camera pos
+    #     self.scene.load_landscape()
 
     def infer_depth(self, frame, extrinsics=None, intrinsics=None):
         # 2. Resize (simple & robust)
@@ -201,7 +158,11 @@ class VisionSystem(System):
 
         # 6. Output (meters)
         depth = pred_depth[0, 0].cpu().numpy()
-        return depth, confidence[0, 0].cpu().numpy()
+        confidence = confidence[0, 0].cpu().numpy()
+        print(f"confidence={confidence.shape}")
+        print(f"depth={depth.shape}")
+        return depth, confidence
+        # return depth, confidence[0, 0].cpu().numpy()
 
     def infer_panoptic(self, frame_bgr):
         frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
@@ -338,21 +299,20 @@ class VisionSystem(System):
                 cv2.cvtColor(frame.image, cv2.COLOR_BGR2RGB)
             )  # HxW raw depth map
             image_h, image_w = frame.image.shape[:2]
-            # camera = frame.camera
-            camera = fake_camera_param(image_w, image_h)
+            camera = frame.camera
+
             H_d, W_d = depth.shape
-            world_pos = []
             # {type: {label_name: [pos, confidence]}}
-            point_cloud = {}
+            points_cloud = PointsCloud()
             for seg in segments_info:
                 label_id = seg["label_id"]
                 label_name = self.seg_id2label[label_id]
-                point_type = None
-                if label_name in ["road", "bridge", "floor", "earth"]:
-                    point_type = "terrian"
-                if label_name in ["plant", "tree"]:
-                    point_type = "object"
 
+                target = (
+                    points_cloud.terrain
+                    if label_name in {"road", "bridge", "floor", "earth"}
+                    else points_cloud.object
+                )
                 seg_id = seg["id"]
 
                 mask = (segmentation == seg_id).cpu().numpy()
@@ -370,12 +330,11 @@ class VisionSystem(System):
                 # get depth values
                 depths = depth[vs_d, us_d]
                 confs = confidence[vs_d, us_d]
-                for u, v, z, conf in zip(us_s, vs_s, depths, confs):
-                    world_pos.append(camera.ndc_to_world(u, v, z))
-                    point_cloud[point_type][label_name].append(
-                        (world_pos, conf)
-                    )
-            # tile_info = self.landscape.generate_terrian(point_cloud)
+                target[label_name] = Points(
+                    camera.ndc_to_world(us_s, vs_s, depths), confs, label_name
+                )
+
+            tile_info = self.landscape.generate(points_cloud)
             # tile_queue.put(tile_info)
             end = time.time()
             gap_ms = (end - begin) * 1000
@@ -486,7 +445,7 @@ def display_segment():
     sys.draw_panoptic_labels(overlay, segmentation, segments_info)
 
     # depth
-    depth = sys.infer_depth(
+    depth, confidence = sys.infer_depth(
         cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
     )  # HxW raw depth map
 
@@ -550,16 +509,21 @@ def display_segment():
 
         # get depth values
         depths = depth[vs_d, us_d]
-        for u, v, z in zip(us_s, vs_s, depths):
-            world_pos.append(camera.ndc_to_world(u, v, z))
+        print(
+            f"u shape={us_s.shape} v shape={vs_s.shape}, depth shape={depths.shape}"
+        )
+        world_pos.append(camera.ndc_to_world(us_s, vs_s, depths))
+        # for u, v, z in zip(us_s, vs_s, depths):
+        #     world_pos.append(camera.ndc_to_world(u, v, z))
     print(f"world_pos={len(world_pos)}")
     # Combine all 3D points into a single array
-    all_points = np.vstack(world_pos)  # shape: (N, 3)
+    # all_points = np.vstack(world_pos)  # shape: (N, 3)
+    all_points = np.hstack(world_pos)  # shape: (3, N)
     print(f"all_points={all_points.shape}")
     # Write to text file
     output_file = "points_3d.txt"
     with open(output_file, "w") as f:
-        for pt in all_points:
+        for pt in all_points.T:
             f.write(f"{pt[0]} {pt[1]} {pt[2]}\n")
 
     print(f"Saved {all_points.shape[0]} 3D points to {output_file}")

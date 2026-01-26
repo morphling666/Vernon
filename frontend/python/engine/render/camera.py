@@ -22,7 +22,7 @@ class CVCamera:
         z = depth
         x = (u - self.cx) * z / self.fx
         y = (v - self.cy) * z / self.fy
-        return np.array([x, y, z])
+        return np.vstack([x, y, z])
 
     def ndc_to_world(self, u, v, depth):
         """
@@ -36,7 +36,10 @@ class CVCamera:
         camera_pos = self.ndc_to_camera(u, v, depth)
 
         # Step 2: camera -> world
-        X_w = self.transform.rotation @ camera_pos + self.transform.translate
+        X_w = (
+            self.transform.rotation @ camera_pos
+            + self.transform.translate[:, np.newaxis]
+        )
         return X_w
 
 
