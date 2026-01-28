@@ -8,6 +8,7 @@
 #include "utils/format.hpp"
 #include "utils/transform.hpp"
 #include <algorithm>
+#include <unordered_map>
 
 using namespace vernon::geometry;
 
@@ -30,7 +31,7 @@ std::unordered_map<std::pair<i32, i32>, TerrianCell> buildFromPointCloud(const s
         std::sort(height_stack.begin(), height_stack.end(),
                   [](const auto left, const auto right) { return left.y() < right.y(); });
         Eigen::Vector2f height_range = Eigen::Vector2f::Constant(height_stack[0].y());
-        TerrianLayer layer{height_range};
+        TerrainLayer layer{height_range};
         for (usize i = 1; i < height_stack.size(); ++i) {
             if (height_stack[i].y() > (height_stack[i - 1].y() + gap)) {
                 // new layer if gap is large than
@@ -39,7 +40,7 @@ std::unordered_map<std::pair<i32, i32>, TerrianCell> buildFromPointCloud(const s
                 utils::println("gap height range={}", layer.height_range);
                 // reset layer
                 height_range = Eigen::Vector2f::Constant(height_stack[i].y());
-                layer = TerrianLayer{height_range};
+                layer = TerrainLayer{height_range};
             } else {
                 // min
                 height_range(0) = std::min(height_range(0), height_stack[i].y());
@@ -74,8 +75,8 @@ bool MultilayerTerrian::insertTerrianCell(const TerrianCell &cell) {
 void MultilayerTerrian::buildMeshData(const std::unordered_set<std::pair<i32, i32>> &cells) {
     NonDeformableMesh *mesh = comp_->getMesh();
     auto *desc = mesh->getDescriptor();
-    auto add_vertex = [](const TerrianLayer &layer,
-                         const std::vector<TerrianLayer> &adj_layers) -> Option<TerrianLayer> {
+    auto add_vertex = [](const TerrainLayer &layer,
+                         const std::vector<TerrainLayer> &adj_layers) -> Option<TerrainLayer> {
         for (const auto &adj_layer : adj_layers) {
             // range should have intersection
             //              height_max
@@ -308,7 +309,7 @@ Landscape::buildFromPointCloud(const std::vector<Eigen::Vector3f> &points) {
                   [](const auto left, const auto right) { return left.y() < right.y(); });
         // median
         Eigen::Vector2f height_range = Eigen::Vector2f::Constant(height_stack[height_stack.size() / 2].y());
-        TerrianLayer layer{height_range};
+        TerrainLayer layer{height_range};
         // utils::println("last height range={}", layer.height_range);
         cells[grid.first].layers.emplace_back(layer);
         cells[grid.first].m_idx = grid.first.first;
@@ -362,19 +363,56 @@ Planet::Planet(f64 radius, u32 chunk_lod, u32 max_lod) : radius_(radius), chunk_
     }
 }
 
-void Planet::addPoints(const std::string &label, const Eigen::Ref<const Eigen::MatrixXd> &world_pos,
-                       const Eigen::Ref<const Eigen::VectorXd> &confidence) {
+void Planet::fromPointsCloud(const std::string &label, const Eigen::Ref<const Eigen::MatrixXd> &world_pos,
+                             const Eigen::Ref<const Eigen::VectorXd> &confidence) {
     u32 point_num = confidence.size();
-    std::array<Eigen::MatrixXd, 6> pos_per_face;
+    std::unordered_map<u32, std::unordered_map<std::pair<u32, u32>, std::vector<TerrainVertex>>> saturated_land;
+    std::unordered_map<u32, std::unordered_map<std::pair<u32, u32>, f32>> acc_weight;
     for (u32 i = 0; i < point_num; ++i) {
         Eigen::Vector3d pos = world_pos.col(i);
-        // u32 fid = Planet::directionToFace(pos);
+        f64 conf = confidence(i);
+        f64 height = pos.norm() - radius_;
         auto [fid, m, n] = Planet::mapToTile(pos, max_lod_);
-        // pos_per_face[fid][std::pair{m, n}].emplace_back(pos.norm(), confidence(i));
+        TerrainVertex tv{static_cast<f32>(height), static_cast<f32>(conf), TerrainLayerKind::Ground};
+        // u32 chunk_tile = (1 << chunk_lod_);
+        // u32 local_m_idx = m % chunk_tile;
+        // u32 local_n_idx = n % chunk_tile;
+        // u32 chunk_m_idx = m / chunk_tile;
+        // u32 chunk_n_idx = n / chunk_tile;
+        std::pair<u32, u32> grid{m, n};
+        saturated_land[fid][grid].emplace_back(tv);
+        auto iter = acc_weight[fid].find(grid);
+        if (iter != acc_weight[fid].end()) {
+            acc_weight[fid][grid] += conf;
+        } else {
+            TerrainVertex v; // = landscapes_[fid]->getTerrainCell(grid);
+            saturated_land[fid][grid].emplace_back(v);
+            acc_weight[fid][grid] = v.confidence;
+        }
+    }
+    for (auto &[fid, points] : saturated_land) {
+        std::unordered_map<std::pair<u32, u32>, TerrainVertex> height_map;
+        for (auto &[index, vertices] : points) {
+            std::sort(vertices.begin(), vertices.end(),
+                      [](const auto &left, const auto &right) { return left.height < right.height; });
+            // default val
+            f32 height = vertices[0].height;
+            f32 conf = vertices[0].confidence;
+            f32 acc = 0;
+            f32 total_weight = acc_weight[fid][index];
+            for (u32 k = 0; k < vertices.size(); ++k) {
+                acc += vertices[k].confidence;
+                if (acc >= 0.5f * total_weight) {
+                    height = vertices[k].height;
+                    conf = vertices[k].confidence;
+                    break;
+                }
+            }
+            height_map[index] = TerrainVertex{height, conf, TerrainLayerKind::Ground};
+        }
+        // landscapes_[fid]->updateTerrain(height_map);
     }
 }
-
-void Planet::generate() {}
 
 Eigen::Vector3d Planet::gpsToUnit(f64 latitude, f64 longitude) {
     f64 lat = utils::radians(latitude);
@@ -429,8 +467,8 @@ std::tuple<u32, u32, u32> Planet::mapToTile(const Eigen::Vector3d &direction, u3
     f64 u_norm = (u + 1) / 2;
     f64 v_norm = (v + 1) / 2;
     u32 tiles = 1 << level;
-    u32 i = std::clamp<u32>(std::round(u_norm * tiles), 0, tiles - 1);
-    u32 j = std::clamp<u32>(std::round(v_norm * tiles), 0, tiles - 1);
+    u32 i = std::clamp<u32>(std::floor(u_norm * tiles), 0, tiles - 1);
+    u32 j = std::clamp<u32>(std::floor(v_norm * tiles), 0, tiles - 1);
     return {face, i, j};
 }
 
