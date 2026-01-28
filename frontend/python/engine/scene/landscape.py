@@ -68,7 +68,9 @@ def estimate_yaw(points, confs, ratio_thresh=1.2):
 
     yaw = stable_yaw_from_pca(points, confs, ratio_thresh)
     if yaw is None:
-        yaw = np.random.uniform(0, 2 * np.pi)
+        # no rotation
+        yaw = 0
+        # yaw = np.random.uniform(0, 2 * np.pi)
     else:
         yaw = snap_yaw(yaw)
 
@@ -108,8 +110,8 @@ def obb_center_world(center_local, yaw):
 
 
 class Landscape:
-    def __init__(self, name, grid_size=0.5) -> None:
-        self._impl = libvcore.Landscape(name, grid_size)
+    def __init__(self, name, width, height):
+        self._impl = libvcore.PyLandscape(name, width, height)
 
     def generate(self, points_cloud: PointsCloud):
         self._impl.generateTerrain(

@@ -116,5 +116,26 @@ private:
     utils::QuadTree quad_tree_;
 };
 
+class Planet {
+public:
+    Planet(f64 radius, u32 chunk_lod = 16, u32 max_lod = 20);
+    void addPoints(const std::string &label, const Eigen::Ref<const Eigen::MatrixXd> &world_pos,
+                   const Eigen::Ref<const Eigen::VectorXd> &confidence);
+    void generate();
+
+private:
+    static Eigen::Vector3d gpsToUnit(f64 latitude, f64 longitude);
+
+    static u32 directionToFace(const Eigen::Vector3d &direction);
+
+    static std::tuple<u32, u32, u32> mapToTile(const Eigen::Vector3d &direction, u32 level);
+
+    f64 radius_;
+    u32 chunk_lod_;
+    u32 max_lod_;
+    // cube-sphere
+    std::array<std::unique_ptr<Landscape>, 6> landscapes_;
+};
+
 } // namespace vernon
 #endif // DIVIDETREE_H
