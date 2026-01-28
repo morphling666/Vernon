@@ -3,12 +3,8 @@
 
 #include "geometry/surface_mesh/mesh_manager.h"
 #include "scene/object.h"
-#include "utils/graph.h"
 #include "utils/quad_tree.h"
 #include "utils/types.h"
-#include <unordered_map>
-#include <utility>
-#include <vector>
 
 namespace vernon {
 
@@ -19,20 +15,32 @@ public:
     std::vector<Eigen::Vector3f> nodes_position;
 };
 
-enum class TerrianLayerType : u8 { Ground, Rock, Sand, Ice };
+enum class TerrainLayerKind : u8 { Ground, Rock, Sand, Ice };
 
-struct TerrianLayer {
+struct TerrainLayer {
     // height_min_max
     Eigen::Vector2f height_range{Eigen::Vector2f::Zero()};
-    TerrianLayerType lyr_type{TerrianLayerType::Ground};
+    TerrainLayerKind lyr_type{TerrainLayerKind::Ground};
     f32 confidence{0};
     f32 traversibility{1};
+};
+
+struct TerrainVertex {
+    f32 height{0};
+    f32 confidence{0};
+    TerrainLayerKind lyr_type{TerrainLayerKind::Ground};
 };
 
 struct TerrianCell {
     i32 m_idx;
     i32 n_idx;
-    std::vector<TerrianLayer> layers;
+    std::vector<TerrainLayer> layers;
+};
+
+struct TerrianChunk {
+    u32 m_idx;
+    u32 n_idx;
+    std::vector<f32> height_map;
 };
 
 std::unordered_map<std::pair<i32, i32>, TerrianCell> buildFromPointCloud(const std::vector<Eigen::Vector3f> &points,
@@ -118,10 +126,9 @@ private:
 
 class Planet {
 public:
-    Planet(f64 radius, u32 chunk_lod = 16, u32 max_lod = 20);
-    void addPoints(const std::string &label, const Eigen::Ref<const Eigen::MatrixXd> &world_pos,
-                   const Eigen::Ref<const Eigen::VectorXd> &confidence);
-    void generate();
+    Planet(f64 radius, u32 chunk_lod = 12, u32 max_lod = 20);
+    void fromPointsCloud(const std::string &label, const Eigen::Ref<const Eigen::MatrixXd> &world_pos,
+                         const Eigen::Ref<const Eigen::VectorXd> &confidence);
 
 private:
     static Eigen::Vector3d gpsToUnit(f64 latitude, f64 longitude);
