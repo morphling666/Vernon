@@ -6,6 +6,8 @@
 #include "scene/component/mesh_component.h"
 #include "utils/copy_on_write.hpp"
 #include "utils/format.hpp"
+#include "utils/transform.hpp"
+#include <algorithm>
 
 using namespace vernon::geometry;
 
@@ -352,6 +354,84 @@ void Landscape::buildMeshData(const std::unordered_set<std::pair<i32, i32>> &cel
     mesh->commitDescriptor();
     mesh->build();
     comp_->setMaterial(utils::makeCopyOnWrite<render::BlinnPhongMaterial>());
+}
+
+Planet::Planet(f64 radius, u32 chunk_lod, u32 max_lod) : radius_(radius), chunk_lod_(chunk_lod), max_lod_(max_lod) {
+    for (i32 i = 0; i < 6; ++i) {
+        landscapes_[i] = std::make_unique<Landscape>();
+    }
+}
+
+void Planet::addPoints(const std::string &label, const Eigen::Ref<const Eigen::MatrixXd> &world_pos,
+                       const Eigen::Ref<const Eigen::VectorXd> &confidence) {
+    u32 point_num = confidence.size();
+    std::array<Eigen::MatrixXd, 6> pos_per_face;
+    for (u32 i = 0; i < point_num; ++i) {
+        Eigen::Vector3d pos = world_pos.col(i);
+        // u32 fid = Planet::directionToFace(pos);
+        auto [fid, m, n] = Planet::mapToTile(pos, max_lod_);
+        // pos_per_face[fid][std::pair{m, n}].emplace_back(pos.norm(), confidence(i));
+    }
+}
+
+void Planet::generate() {}
+
+Eigen::Vector3d Planet::gpsToUnit(f64 latitude, f64 longitude) {
+    f64 lat = utils::radians(latitude);
+    f64 lon = utils::radians(longitude);
+    f64 x = std::cos(lat) * std::cos(lon);
+    f64 y = std::cos(lat) * std::sin(lon);
+    f64 z = std::sin(lat);
+    return Eigen::Vector3d(x, y, z);
+}
+
+u32 Planet::directionToFace(const Eigen::Vector3d &direction) {
+    f64 ax = std::abs(direction.x());
+    f64 ay = std::abs(direction.y());
+    f64 az = std::abs(direction.z());
+    if (ax >= ay && ax >= az) {
+        return direction.x() > 0 ? 0 : 1;
+    } else if (ay >= ax && ay >= az) {
+        return direction.y() > 0 ? 2 : 3;
+    }
+    return direction.z() > 0 ? 4 : 5;
+}
+
+std::tuple<u32, u32, u32> Planet::mapToTile(const Eigen::Vector3d &direction, u32 level) {
+    u32 face = Planet::directionToFace(direction);
+    f64 x = direction.x();
+    f64 y = direction.y();
+    f64 z = direction.z();
+    // get face (u,v) in cube param space
+    f64 u = 0;
+    f64 v = 0;
+    if (face == 0) {
+        u = y / x;
+        v = z / x;
+    } else if (face == 1) {
+        u = -y / -x;
+        v = z / -x;
+    } else if (face == 2) {
+        u = -x / y;
+        v = z / y;
+    } else if (face == 3) {
+        u = x / -y;
+        v = z / -y;
+    } else if (face == 4) {
+        u = y / z;
+        v = -x / z;
+    } else {
+        u = y / -z;
+        v = x / -z;
+    }
+
+    // normalize [-1,1] to [0,1]
+    f64 u_norm = (u + 1) / 2;
+    f64 v_norm = (v + 1) / 2;
+    u32 tiles = 1 << level;
+    u32 i = std::clamp<u32>(std::round(u_norm * tiles), 0, tiles - 1);
+    u32 j = std::clamp<u32>(std::round(v_norm * tiles), 0, tiles - 1);
+    return {face, i, j};
 }
 
 } // namespace vernon

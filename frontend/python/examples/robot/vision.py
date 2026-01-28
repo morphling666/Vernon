@@ -24,18 +24,21 @@ from transformers import (
 )
 from engine.render.camera import CVCamera
 from engine.utils.transform import Transform3D
-from engine.scene.landscape import Landscape, Points, PointsCloud
+from engine.scene.landscape import Points, PointsCloud
+from engine.scene.planet import Anchor, GlobalPosition, Planet
 from engine.system import System
 from engine.application import Application
 
 MODEL_URL = "https://huggingface.co/depth-anything/Depth-Anything-V2-Small/resolve/main/depth_anything_v2_vits.pth"
 MODEL_PATH = "depth_anything_v2_vits.pth"
+EARTH_RADIUS = 6371000
 
 
 @dataclass
 class VisionFrame:
     image: np.ndarray
     camera: CVCamera
+    anchor: GlobalPosition
     time_stamp: float
 
 
@@ -105,7 +108,7 @@ class VisionSystem(System):
             )
         )
 
-        self.landscape = Landscape("Landscape", grid_size=0.5)
+        self.planet = Planet(EARTH_RADIUS)
         # instance name(seg id), terrian position, aabb, transform
         self.objects = []
         self.num_classes = len(self.seg_id2label)
@@ -288,7 +291,7 @@ class VisionSystem(System):
         self.frames.put(frame)
 
     def update(self):
-        # YOLO detection
+        # generate data for each frame
         while not self.frames.empty():
             begin = time.time()
             frame = self.frames.get()
@@ -334,7 +337,10 @@ class VisionSystem(System):
                     camera.ndc_to_world(us_s, vs_s, depths), confs, label_name
                 )
 
-            tile_info = self.landscape.generate(points_cloud)
+            terrain_data, mesh_data = self.planet.generate_chunk(
+                points_cloud, Anchor(frame.gps, camera.transform.rotation)
+            )
+
             # tile_queue.put(tile_info)
             end = time.time()
             gap_ms = (end - begin) * 1000
