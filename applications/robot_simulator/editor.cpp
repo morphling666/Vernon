@@ -509,7 +509,7 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     // updateHierarchy();
     // loadProject();
     // auto terrian = std::make_shared<MultilayerTerrian>(0.5f);
-    auto terrian = std::make_shared<Landscape>(0.5f);
+    // auto terrian = std::make_shared<Landscape>(0.5f);
     std::mt19937 rng{std::random_device{}()};
     std::uniform_real_distribution<f32> height_dist(-3.0, 6.0);
     std::uniform_real_distribution<f32> grid_dist(-50.0, 50.0);
@@ -538,9 +538,9 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
         points.emplace_back(p);
     }
     // auto cells = buildFromPointCloud(points, 0.5);
-    auto cells = terrian->buildFromPointCloud(points);
-    terrian->buildTerrianCells(cells.begin(), cells.end(), [](const auto &cell) { return cell.second; });
-    scene_.addObject(terrian);
+    // auto cells = terrian->buildFromPointCloud(points);
+    // terrian->buildTerrianCells(cells.begin(), cells.end(), [](const auto &cell) { return cell.second; });
+    // scene_.addObject(terrian);
     // terrian->buildTerrianCells(IterTy begin, IterTy end, Func &&func)
     // SphereMeshCreator creator(0.2);
     // auto mesh = std::make_shared<NonDeformableMesh>("Sphere instance");

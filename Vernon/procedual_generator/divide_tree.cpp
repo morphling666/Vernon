@@ -29,23 +29,21 @@ namespace vernon {
 //     face_n * height;
 
 Landscape::Landscape(f64 length, u32 lod_num, u32 resolution_power)
-    : Primitive3f("Terrian"), length_(length), resolution_power_(resolution_power), quad_tree_(lod_num) {
-    comp_->setMesh(std::make_shared<NonDeformableMesh>());
-}
+    : Primitive3f("Terrian"), length_(length), resolution_power_(resolution_power), quad_tree_(lod_num) {}
 
 u32 Landscape::lodNum() const { return quad_tree_.lodNum(); }
 
 u32 Landscape::resolutionPower() const { return resolution_power_; }
 
 void Landscape::fromPointsCloud(
-    const std::unordered_map<std::pair<u32, u32>, std::vector<TerrainSurfaceCell>> &points_cloud) {
+    std::unordered_map<std::pair<u32, u32>, std::vector<TerrainSurfaceCell>> &points_cloud) {
     u32 lod_num = quad_tree_.lodNum();
     u32 chunk_tiles = 1 << lod_num;
     u32 resolution = 1 << resolution_power_;
     std::unordered_map<std::pair<u32, u32>, f32> acc_weight;
     std::unordered_map<std::pair<u32, u32>, LayerWeight> layer_weight;
 
-    for (const auto &[grid, points] : points_cloud) {
+    for (auto &[grid, points] : points_cloud) {
         std::sort(points.begin(), points.end(),
                   [](const auto left, const auto right) { return left.height < right.height; });
         auto iter = acc_weight.find(grid);
@@ -62,14 +60,17 @@ void Landscape::fromPointsCloud(
         u32 m_internal_idx = grid.first % resolution;
         u32 n_internal_idx = grid.second % resolution;
         utils::QuadNodeIndex index{lod_num, m_idx, n_idx};
-        const auto &node = quad_tree_.node(index);
-        if (node.state == utils::QuadNodeState::Invalid) {
+        // std::cout << "lod=" << lod_num << ",m=" << m_idx << ",n=" << n_idx << std::endl;
+        bool is_exist = quad_tree_.hasNode(index);
+        if (!is_exist) {
             TerrainChunk data;
             data.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
             data.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
             data.layer_weight.resize(resolution * resolution, LayerWeight::Zero());
             quad_tree_.insert(index, std::move(data));
-        } else if (node.data.confidence(m_internal_idx, n_internal_idx) > 0.1) {
+            std::cout << "node bytes=" << sizeof(utils::QuadNode<TerrainChunk>) << std::endl;
+            std::cout << "node num=" << quad_tree_.size() << std::endl;
+        } else if (quad_tree_.getNodeData(index).confidence(m_internal_idx, n_internal_idx) > 0.1) {
             // excceed confidence bound, skip update
             continue;
         }
@@ -87,6 +88,8 @@ void Landscape::fromPointsCloud(
                 break;
             }
         }
+        // std::cout << "height=" << height << ",conf=" << conf << ",weight=" << layer_weight[grid] / total_weight
+        //           << std::endl;
         // update chunk data
         TerrainChunk &data = quad_tree_.getNodeData(index);
         data.height_map(m_internal_idx, n_internal_idx) = height;
@@ -105,15 +108,16 @@ bool Landscape::spawnMeshes(const std::unordered_map<std::pair<u32, u32>, std::v
         u32 m_internal_idx = grid.first % resolution;
         u32 n_internal_idx = grid.second % resolution;
         std::pair<u32, u32> internal_grid(m_internal_idx, n_internal_idx);
-        utils::QuadNodeIndex index{lod_num, m_idx, n_idx};
-        const auto &node = quad_tree_.node(index);
-        if (node.state == utils::QuadNodeState::Invalid) {
+        utils::QuadNodeIndex index{lod_num, 0, 0};
+        bool is_exist = quad_tree_.hasNode(index);
+        if (!is_exist) {
             TerrainChunk data;
             data.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
             data.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
             data.layer_weight.resize(resolution * resolution, LayerWeight::Zero());
             quad_tree_.insert(index, std::move(data));
-        } else if (node.data.meshes.at(internal_grid).size() > 2) {
+        } else if (quad_tree_.getNodeData(index).meshes.count(internal_grid) &&
+                   quad_tree_.getNodeData(index).meshes.at(internal_grid).size() > 2) {
             // excceed mesh bound, skip update
             continue;
         }

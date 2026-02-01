@@ -1,8 +1,12 @@
 from dataclasses import dataclass
 import numpy as np
-from sympy.geometry import point
-
-from engine.scene.landscape import Landscape, pca_2d_weighted, PointsCloud
+from engine.lib_loader import libvcore
+from engine.scene.landscape import (
+    obb_extent_2d,
+    pca_2d_weighted,
+    estimate_yaw,
+    PointsCloud,
+)
 
 
 @dataclass
@@ -68,15 +72,14 @@ class Planet:
     -Z	    5   (0,0,-1)	    +Y	        +X
     """
 
-    def __init__(self, radius: float, chunk_lod: int = 16, max_lod: int = 20):
+    def __init__(
+        self, radius: float, lod_num: int = 16, resolution_power: int = 8
+    ):
         self._radius = radius
-        self._max_lod = max_lod
-        self._chunk_lod = chunk_lod
+        self._lod_num = lod_num
         self._diameter = 2 * radius
         # each chunk stores a height map, max_lod is leaf node
-        self._landscapes = [
-            Landscape("Landscape", self._chunk_lod, self._max_lod)
-        ] * 6
+        self._impl = libvcore.PyPlanet(radius, lod_num, resolution_power)
 
     def load_chunks(self, anchor: Anchor) -> TerrainIndex:
         """
@@ -84,9 +87,9 @@ class Planet:
         """
         fid, i, j = Planet.map_to_tile(
             Planet.gps_to_unit(anchor.gps.latitude, anchor.gps.longitude),
-            self._chunk_lod,
+            self._lod_num,
         )
-        return TerrainIndex(fid, self._chunk_lod, i, j, 0)
+        return TerrainIndex(fid, self._lod_num, i, j, 0)
 
     def generate_chunk(self, points_cloud: PointsCloud, anchor: Anchor):
         """
@@ -95,20 +98,25 @@ class Planet:
         index = self.load_chunks(anchor)
         # generate terrain
         terrain_metadata = [] * 6
-        for label, points in points_cloud.terrain:
-            self._impl.generateChunks(
+        for label, points in points_cloud.terrain.items():
+            # print(f"add points cloud={label}")
+            self._impl.addPointsCloud(
                 label, points.world_pos, points.confidence
             )
 
         # generate mesh info
         objects_metadata = []
-        for name, obj in points_cloud.objects:
-            meta_data = pca_2d_weighted(name, obj.points)
+        for label, obj in points_cloud.objects.items():
+            points = obj.world_pos.T
+            yaw = estimate_yaw(points[:, :2], obj.confidence)
+            length, width, center = obb_extent_2d(points[:, :2], yaw)
+            height = points[:, 2].max()
+            # print(
+            #     f"add mesh {label},length={length},width={width},height={height},yaw={yaw},center={center}"
+            # )
             # prevent dup mesh
-            if self._impl.spawnObject(
-                label, meta_data.pos, meta_data.box, meta_data.yaw
-            ):
-                objects_metadata.append(meta_data)
+            self._impl.addMesh(label, center, length, width, height, yaw)
+        self._impl.commit()
         return terrain_metadata, objects_metadata
 
     @staticmethod

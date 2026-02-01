@@ -1,9 +1,11 @@
 #include "arch/ui_system/device_input.h"
 #include "src/py_event.h"
 #include "src/py_gui.h"
+#include "src/py_landscape.h"
 #include "src/py_robot.h"
 #include "src/py_scene.h"
 #include "src/py_ui_element.h"
+#include "utils/types.h"
 #include <pybind11/eigen.h>
 #include <pybind11/functional.h>
 #include <pybind11/pybind11.h>
@@ -224,6 +226,16 @@ PYBIND11_MODULE(libvcore, m) {
         .def(py::init<>())
         .def("importFromURDF", &vn::PyRobot::importFromURDF)
         .def("computeJointTorqueRegressor", &vn::PyRobot::computeJointTorqueRegressor);
+    py::class_<vn::PyLandscape>(m, "PyLandscape")
+        .def(py::init<vn::f64, vn::u32, vn::u32>())
+        .def("addPointsCloud", &vn::PyLandscape::addPointsCloud)
+        .def("addMesh", &vn::PyLandscape::addMesh)
+        .def("commit", &vn::PyLandscape::commit);
+    py::class_<vn::PyPlanet>(m, "PyPlanet")
+        .def(py::init<vn::f64, vn::u32, vn::u32>())
+        .def("addPointsCloud", &vn::PyPlanet::addPointsCloud)
+        .def("addMesh", &vn::PyPlanet::addMesh)
+        .def("commit", &vn::PyPlanet::commit);
     py::class_<vn::PyScene>(m, "PyScene")
         .def(py::init<std::string, vn::PyGUI *>())
         .def("addObject", &vn::PyScene::addObject)
