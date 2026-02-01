@@ -1,15 +1,62 @@
-#ifndef QUAD_TREE_H
-#define QUAD_TREE_H
+#ifndef VERNON_QUAD_TREE_H
+#define VERNON_QUAD_TREE_H
 
-namespace vernon {
-namespace utils {
+#include "types.h"
+#include <vector>
 
-class QuadTree {
-public:
-    QuadTree();
+namespace vernon::utils {
+
+enum class QuadNodeState : u8 { Invalid, Active, InActive };
+
+struct QuadNodeIndex {
+    u32 lod{0};
+    u32 m_idx{0};
+    u32 n_idx{0};
 };
 
-} // namespace utils
-} // namespace vernon
+template <typename DT> struct QuadNode {
+    QuadNodeIndex index;
+    QuadNodeState state{QuadNodeState::Invalid};
+    DT data;
+};
 
-#endif // QUAD_TREE_H
+/// \brief max node will be \sum_{i}{4^i} = 4^{lod}
+/// Then each node in LOD L is assigned an id: id = base_offset[L] + idx, idx = 0...4^L-1
+template <typename DT> class QuadTree {
+public:
+    QuadTree(u32 lod_num) {
+        nodes_.resize(1 << (lod_num << 1));
+        base_offset_.resize(lod_num);
+        base_offset_[0] = 0;
+        for (u32 i = 1; i < lod_num; ++i) {
+            base_offset_[i] = base_offset_[i - 1] + 1 << (i << 1);
+        }
+    }
+    u32 lodNum() const { return base_offset_.size(); }
+    const QuadNode<DT> &root() const { return nodes_[0]; }
+
+    const QuadNode<DT> &node(const QuadNodeIndex &index) const { return nodes_[getFlattenId(index)]; }
+
+    DT &getNodeData(const QuadNodeIndex &index) { return nodes_[getFlattenId(index)].data; }
+
+    const QuadNode<DT> &insert(const QuadNodeIndex &index, DT data, QuadNodeState state = QuadNodeState::Active) {
+        u32 flatten_id = getFlattenId(index);
+        nodes_[flatten_id].index = index;
+        nodes_[flatten_id].state = state;
+        nodes_[flatten_id].data = std::move(data);
+        return nodes_[flatten_id];
+    }
+
+private:
+    u32 getFlattenId(const QuadNodeIndex &index) {
+        u32 tile_num = 1 << index.lod;
+        u32 local_id = index.m_idx * tile_num + index.n_idx;
+        return base_offset_[index.lod] + local_id;
+    }
+    std::vector<u32> base_offset_;
+    std::vector<QuadNode<DT>> nodes_;
+};
+
+} // namespace vernon::utils
+
+#endif // VERNON_QUAD_TREE_H

@@ -96,14 +96,19 @@ class Planet:
         # generate terrain
         terrain_metadata = [] * 6
         for label, points in points_cloud.terrain:
-            self._impl.addPoints(label, points.world_pos, points.confidence)
-        # face id, i, j in chunk lod and heightmap
-        chunks = self._impl.generateChunks()
+            self._impl.generateChunks(
+                label, points.world_pos, points.confidence
+            )
+
         # generate mesh info
         objects_metadata = []
         for name, obj in points_cloud.objects:
             meta_data = pca_2d_weighted(name, obj.points)
-            objects_metadata.append(meta_data)
+            # prevent dup mesh
+            if self._impl.spawnObject(
+                label, meta_data.pos, meta_data.box, meta_data.yaw
+            ):
+                objects_metadata.append(meta_data)
         return terrain_metadata, objects_metadata
 
     @staticmethod
