@@ -2,6 +2,8 @@
 #define VERNON_QUAD_TREE_H
 
 #include "types.h"
+#include <iostream>
+#include <unordered_map>
 #include <vector>
 
 namespace vernon::utils {
@@ -25,22 +27,25 @@ template <typename DT> struct QuadNode {
 template <typename DT> class QuadTree {
 public:
     QuadTree(u32 lod_num) {
-        nodes_.resize(1 << (lod_num << 1));
         base_offset_.resize(lod_num);
         base_offset_[0] = 0;
         for (u32 i = 1; i < lod_num; ++i) {
-            base_offset_[i] = base_offset_[i - 1] + 1 << (i << 1);
+            base_offset_[i] = base_offset_[i - 1] + 1ULL << (i << 1);
         }
     }
+    u64 size() const { return nodes_.size(); }
+
     u32 lodNum() const { return base_offset_.size(); }
     const QuadNode<DT> &root() const { return nodes_[0]; }
 
-    const QuadNode<DT> &node(const QuadNodeIndex &index) const { return nodes_[getFlattenId(index)]; }
+    const QuadNode<DT> &node(const QuadNodeIndex &index) const { return nodes_.at(getFlattenId(index)); }
+
+    bool hasNode(const QuadNodeIndex &index) const { return nodes_.count(getFlattenId(index)); }
 
     DT &getNodeData(const QuadNodeIndex &index) { return nodes_[getFlattenId(index)].data; }
 
     const QuadNode<DT> &insert(const QuadNodeIndex &index, DT data, QuadNodeState state = QuadNodeState::Active) {
-        u32 flatten_id = getFlattenId(index);
+        u64 flatten_id = getFlattenId(index);
         nodes_[flatten_id].index = index;
         nodes_[flatten_id].state = state;
         nodes_[flatten_id].data = std::move(data);
@@ -48,13 +53,13 @@ public:
     }
 
 private:
-    u32 getFlattenId(const QuadNodeIndex &index) {
-        u32 tile_num = 1 << index.lod;
-        u32 local_id = index.m_idx * tile_num + index.n_idx;
+    u64 getFlattenId(const QuadNodeIndex &index) const {
+        u64 tile_num = 1 << index.lod;
+        u64 local_id = index.m_idx * tile_num + index.n_idx;
         return base_offset_[index.lod] + local_id;
     }
-    std::vector<u32> base_offset_;
-    std::vector<QuadNode<DT>> nodes_;
+    std::vector<u64> base_offset_;
+    std::unordered_map<u64, QuadNode<DT>> nodes_;
 };
 
 } // namespace vernon::utils

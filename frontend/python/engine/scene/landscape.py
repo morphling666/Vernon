@@ -14,7 +14,7 @@ class Points:
 @dataclass
 class PointsCloud:
     terrain: Dict[str, "Points"] = field(default_factory=dict)
-    object: Dict[str, "Points"] = field(default_factory=dict)
+    objects: Dict[str, "Points"] = field(default_factory=dict)
 
 
 def pca_2d_weighted(points: np.ndarray, weights: np.ndarray):
@@ -110,8 +110,10 @@ def obb_center_world(center_local, yaw):
 
 
 class Landscape:
-    def __init__(self, name, width, height):
-        self._impl = libvcore.PyLandscape(name, width, height)
+    def __init__(
+        self, length: float, lod_num: int = 16, resolution_power: int = 8
+    ):
+        self._impl = libvcore.PyLandscape(length, lod_num, resolution_power)
 
     def generate(self, points_cloud: PointsCloud):
         self._impl.generateTerrain(

@@ -71,7 +71,7 @@ class VisionSystem(System):
         # self.depth_model.eval()
         # metric3d_vit_small, metric3d_vit_large, metric3d_vit_giant2
         depth_model = torch.hub.load(
-            "yvanyin/metric3d", "metric3d_vit_giant2", pretrain=True
+            "yvanyin/metric3d", "metric3d_vit_small", pretrain=True
         )
         self.depth_model = depth_model.to(self.device)
         self.depth_model.eval()
@@ -124,6 +124,7 @@ class VisionSystem(System):
                 fake_camera_param(
                     self.road_img.shape[1], self.road_img.shape[0]
                 ),
+                GlobalPosition(0, 0, 0),
                 0,
             )
         )
@@ -301,6 +302,7 @@ class VisionSystem(System):
             depth, confidence = self.infer_depth(
                 cv2.cvtColor(frame.image, cv2.COLOR_BGR2RGB)
             )  # HxW raw depth map
+            infer = time.time()
             image_h, image_w = frame.image.shape[:2]
             camera = frame.camera
 
@@ -313,9 +315,11 @@ class VisionSystem(System):
 
                 target = (
                     points_cloud.terrain
-                    if label_name in {"road", "bridge", "floor", "earth"}
-                    else points_cloud.object
+                    if label_name in ["road", "bridge", "floor", "earth"]
+                    else points_cloud.objects
                 )
+                if label_name in ["water", "sky", "river", "people"]:
+                    continue
                 seg_id = seg["id"]
 
                 mask = (segmentation == seg_id).cpu().numpy()
@@ -338,14 +342,15 @@ class VisionSystem(System):
                 )
 
             terrain_data, mesh_data = self.planet.generate_chunk(
-                points_cloud, Anchor(frame.gps, camera.transform.rotation)
+                points_cloud, Anchor(frame.anchor, camera.transform.rotation)
             )
 
             # tile_queue.put(tile_info)
             end = time.time()
             gap_ms = (end - begin) * 1000
-            print(f"frame ts={frame.time_stamp*1000:.3f} ms")
-            print(f"begin time={begin*1000:.3f} ms")
+            infer_ms = (infer - begin) * 1000
+            # print(f"frame ts={frame.time_stamp*1000:.3f} ms")
+            print(f"infer time={infer_ms:.3f} ms,elapse time={gap_ms:.3f} ms")
 
 
 class WebRTCServer:
@@ -442,103 +447,104 @@ class ServerApp(Application):
 
 def display_segment():
     sys = VisionSystem()
-    img = sys.road_img  # BGR image (H,W,3)
-    # segment
-    print(f"img shape={img.shape}")
-    segmentation, segments_info = sys.infer_panoptic(img)
-    color_seg, color_map = sys.panoptic_to_color(segmentation, segments_info)
-    overlay = cv2.addWeighted(img, 0.4, color_seg, 0.6, 0)
-    sys.draw_panoptic_labels(overlay, segmentation, segments_info)
+    sys.update()
+    # img = sys.road_img  # BGR image (H,W,3)
+    # # segment
+    # print(f"img shape={img.shape}")
+    # segmentation, segments_info = sys.infer_panoptic(img)
+    # color_seg, color_map = sys.panoptic_to_color(segmentation, segments_info)
+    # overlay = cv2.addWeighted(img, 0.4, color_seg, 0.6, 0)
+    # sys.draw_panoptic_labels(overlay, segmentation, segments_info)
 
-    # depth
-    depth, confidence = sys.infer_depth(
-        cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-    )  # HxW raw depth map
+    # # depth
+    # depth, confidence = sys.infer_depth(
+    #     cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    # )  # HxW raw depth map
 
-    # Option 1: percentile-based clipping (recommended)
-    vmin = np.percentile(depth, 5)
-    vmax = np.percentile(depth, 95)
-    depth_clip = np.clip(depth, vmin, vmax)
+    # # Option 1: percentile-based clipping (recommended)
+    # vmin = np.percentile(depth, 5)
+    # vmax = np.percentile(depth, 95)
+    # depth_clip = np.clip(depth, vmin, vmax)
 
-    # Option 2: log scaling (good for wide range)
-    depth_log = np.log1p(depth_clip)
+    # # Option 2: log scaling (good for wide range)
+    # depth_log = np.log1p(depth_clip)
 
-    # Normalize 0-255
-    depth_display = (
-        255
-        * (depth_log - depth_log.min())
-        / (depth_log.max() - depth_log.min())
-    )
-    depth_display = depth_display.astype(np.uint8)
+    # # Normalize 0-255
+    # depth_display = (
+    #     255
+    #     * (depth_log - depth_log.min())
+    #     / (depth_log.max() - depth_log.min())
+    # )
+    # depth_display = depth_display.astype(np.uint8)
 
-    # Apply colormap
-    depth_display = cv2.applyColorMap(depth_display, cv2.COLORMAP_JET)
+    # # Apply colormap
+    # depth_display = cv2.applyColorMap(depth_display, cv2.COLORMAP_JET)
 
-    scale = 0.4  # 50%
-    depth_h, depth_w = depth_display.shape[:2]
+    # scale = 0.4  # 50%
+    # depth_h, depth_w = depth_display.shape[:2]
 
-    depth_resized = cv2.resize(
-        depth_display,
-        (int(depth_w * scale), int(depth_h * scale)),
-        interpolation=cv2.INTER_AREA,
-    )
-    overlay_h, overlay_w = overlay.shape[:2]
+    # depth_resized = cv2.resize(
+    #     depth_display,
+    #     (int(depth_w * scale), int(depth_h * scale)),
+    #     interpolation=cv2.INTER_AREA,
+    # )
+    # overlay_h, overlay_w = overlay.shape[:2]
 
-    overlay_resized = cv2.resize(
-        overlay,
-        (int(overlay_w * scale), int(overlay_h * scale)),
-        interpolation=cv2.INTER_AREA,
-    )
-    # combined = cv2.hconcat([overlay_resized, depth_resized])
-    camera = fake_camera_param(overlay_w, overlay_h)
-    H_d, W_d = depth.shape
-    world_pos = []
-    for seg in segments_info:
-        label_id = seg["label_id"]
-        label_name = sys.seg_model.config.id2label[label_id]
+    # overlay_resized = cv2.resize(
+    #     overlay,
+    #     (int(overlay_w * scale), int(overlay_h * scale)),
+    #     interpolation=cv2.INTER_AREA,
+    # )
+    # # combined = cv2.hconcat([overlay_resized, depth_resized])
+    # camera = fake_camera_param(overlay_w, overlay_h)
+    # H_d, W_d = depth.shape
+    # world_pos = []
+    # for seg in segments_info:
+    #     label_id = seg["label_id"]
+    #     label_name = sys.seg_model.config.id2label[label_id]
 
-        if label_name not in ["plant", "road", "bridge"]:
-            continue
-        seg_id = seg["id"]
+    #     if label_name not in ["plant", "road", "bridge"]:
+    #         continue
+    #     seg_id = seg["id"]
 
-        mask = (segmentation == seg_id).cpu().numpy()
-        # (v,u) coordinates in segmentation resolution
-        vs_s, us_s = np.where(mask)
+    #     mask = (segmentation == seg_id).cpu().numpy()
+    #     # (v,u) coordinates in segmentation resolution
+    #     vs_s, us_s = np.where(mask)
 
-        # map to depth resolution
-        us_d = (us_s / overlay_w * W_d).astype(int)
-        vs_d = (vs_s / overlay_h * H_d).astype(int)
+    #     # map to depth resolution
+    #     us_d = (us_s / overlay_w * W_d).astype(int)
+    #     vs_d = (vs_s / overlay_h * H_d).astype(int)
 
-        # clamp to valid range
-        us_d = np.clip(us_d, 0, W_d - 1)
-        vs_d = np.clip(vs_d, 0, H_d - 1)
+    #     # clamp to valid range
+    #     us_d = np.clip(us_d, 0, W_d - 1)
+    #     vs_d = np.clip(vs_d, 0, H_d - 1)
 
-        # get depth values
-        depths = depth[vs_d, us_d]
-        print(
-            f"u shape={us_s.shape} v shape={vs_s.shape}, depth shape={depths.shape}"
-        )
-        world_pos.append(camera.ndc_to_world(us_s, vs_s, depths))
-        # for u, v, z in zip(us_s, vs_s, depths):
-        #     world_pos.append(camera.ndc_to_world(u, v, z))
-    print(f"world_pos={len(world_pos)}")
-    # Combine all 3D points into a single array
-    # all_points = np.vstack(world_pos)  # shape: (N, 3)
-    all_points = np.hstack(world_pos)  # shape: (3, N)
-    print(f"all_points={all_points.shape}")
-    # Write to text file
-    output_file = "points_3d.txt"
-    with open(output_file, "w") as f:
-        for pt in all_points.T:
-            f.write(f"{pt[0]} {pt[1]} {pt[2]}\n")
+    #     # get depth values
+    #     depths = depth[vs_d, us_d]
+    #     print(
+    #         f"u shape={us_s.shape} v shape={vs_s.shape}, depth shape={depths.shape}"
+    #     )
+    #     world_pos.append(camera.ndc_to_world(us_s, vs_s, depths))
+    #     # for u, v, z in zip(us_s, vs_s, depths):
+    #     #     world_pos.append(camera.ndc_to_world(u, v, z))
+    # print(f"world_pos={len(world_pos)}")
+    # # Combine all 3D points into a single array
+    # # all_points = np.vstack(world_pos)  # shape: (N, 3)
+    # all_points = np.hstack(world_pos)  # shape: (3, N)
+    # print(f"all_points={all_points.shape}")
+    # # Write to text file
+    # output_file = "points_3d.txt"
+    # with open(output_file, "w") as f:
+    #     for pt in all_points.T:
+    #         f.write(f"{pt[0]} {pt[1]} {pt[2]}\n")
 
-    print(f"Saved {all_points.shape[0]} 3D points to {output_file}")
-    print(
-        f"depth_w={depth_w}, depth_h={depth_h}, overlay_w={overlay_w}, overlay_h={overlay_h}"
-    )
-    cv2.imshow("Semantic Segmentation", overlay_resized)
-    cv2.waitKey(0)
-    cv2.destroyAllWindows()
+    # print(f"Saved {all_points.shape[0]} 3D points to {output_file}")
+    # print(
+    #     f"depth_w={depth_w}, depth_h={depth_h}, overlay_w={overlay_w}, overlay_h={overlay_h}"
+    # )
+    # cv2.imshow("Semantic Segmentation", overlay_resized)
+    # cv2.waitKey(0)
+    # cv2.destroyAllWindows()
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ namespace vernon {
 
 enum class TerrainLayerKind : u8 { Ground, Grass, Rock, Sand, Ice, Size };
 
-enum class TerrainMeshKind : u8 { Car, Tree, Size };
+enum class TerrainMeshKind : u8 { Building, Car, Tree, Size };
 
 using LayerWeight = Eigen::Vector<f32, static_cast<int>(TerrainLayerKind::Size)>;
 
@@ -76,7 +76,7 @@ public:
 
     bool spawnMeshes(const std::unordered_map<std::pair<u32, u32>, std::vector<MeshMetaData>> &meshes);
 
-    void fromPointsCloud(const std::unordered_map<std::pair<u32, u32>, std::vector<TerrainSurfaceCell>> &points_cloud);
+    void fromPointsCloud(std::unordered_map<std::pair<u32, u32>, std::vector<TerrainSurfaceCell>> &points_cloud);
 
 private:
     // should support incremental build
@@ -85,7 +85,6 @@ private:
     f64 length_;
     u32 resolution_power_;
     utils::QuadTree<TerrainChunk> quad_tree_;
-    NonDeformableMeshComponent *comp_{nullptr};
 };
 
 /// \brief sphere-based planet
