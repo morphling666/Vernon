@@ -111,7 +111,7 @@ def obb_center_world(center_local, yaw):
 
 class Landscape:
     def __init__(
-        self, length: float, lod_num: int = 16, resolution_power: int = 8
+        self, length: float, lod_num: int = 17, resolution_power: int = 8
     ):
         self._impl = libvcore.PyLandscape(length, lod_num, resolution_power)
 

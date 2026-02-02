@@ -1,6 +1,7 @@
 #ifndef SERIALIZATION_H
 #define SERIALIZATION_H
 
+#include "utils/types.h"
 #include <Eigen/Eigen>
 #include <fstream>
 #include <iostream>
@@ -10,12 +11,10 @@
 #include <nlohmann/json.hpp>
 #include <set>
 #include <sstream>
-#include <string.h>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
-// #include "reflection.h"
 
 namespace vernon {
 
@@ -23,6 +22,13 @@ class BinarySerializer;
 class BinaryDeserializer;
 class JsonSerializer;
 class JsonDeserializer;
+
+inline bool hostIsLittleEndian() {
+    u16 x = 1;
+    return *reinterpret_cast<u8 *>(&x) == 1;
+}
+
+inline u16 hostEndianTag() { return hostIsLittleEndian() ? 0 : 1; }
 
 #define BASIC_TYPE_SERIALIZE(Type)                                                                                     \
     template <> void serialize(BinarySerializer &s, Type &obj) {                                                       \
@@ -123,18 +129,16 @@ template <typename DataType> void serialize(BinarySerializer &s, Eigen::Quaterni
     serialize(s, obj.w());
 }
 
-template <> void serialize(BinarySerializer &s, char &obj);
-template <> void serialize(BinarySerializer &s, unsigned char &obj);
-template <> void serialize(BinarySerializer &s, short int &obj);
-template <> void serialize(BinarySerializer &s, unsigned short int &obj);
-template <> void serialize(BinarySerializer &s, int &obj);
-template <> void serialize(BinarySerializer &s, unsigned int &obj);
-template <> void serialize(BinarySerializer &s, long int &obj);
-template <> void serialize(BinarySerializer &s, unsigned long int &obj);
-template <> void serialize(BinarySerializer &s, long long int &obj);
-template <> void serialize(BinarySerializer &s, unsigned long long int &obj);
-template <> void serialize(BinarySerializer &s, float &obj);
-template <> void serialize(BinarySerializer &s, double &obj);
+template <> void serialize(BinarySerializer &s, i8 &obj);
+template <> void serialize(BinarySerializer &s, u8 &obj);
+template <> void serialize(BinarySerializer &s, i16 &obj);
+template <> void serialize(BinarySerializer &s, u16 &obj);
+template <> void serialize(BinarySerializer &s, i32 &obj);
+template <> void serialize(BinarySerializer &s, u32 &obj);
+template <> void serialize(BinarySerializer &s, i64 &obj);
+template <> void serialize(BinarySerializer &s, u64 &obj);
+template <> void serialize(BinarySerializer &s, f32 &obj);
+template <> void serialize(BinarySerializer &s, f64 &obj);
 
 template <> void serialize(BinarySerializer &s, std::string &obj);
 
@@ -307,18 +311,16 @@ template <typename DataType> void deserialize(BinaryDeserializer &s, Eigen::Quat
     obj.w() = tmp;
 }
 
-template <> void deserialize(BinaryDeserializer &s, char &obj);
-template <> void deserialize(BinaryDeserializer &s, unsigned char &obj);
-template <> void deserialize(BinaryDeserializer &s, short int &obj);
-template <> void deserialize(BinaryDeserializer &s, unsigned short int &obj);
-template <> void deserialize(BinaryDeserializer &s, int &obj);
-template <> void deserialize(BinaryDeserializer &s, unsigned int &obj);
-template <> void deserialize(BinaryDeserializer &s, long int &obj);
-template <> void deserialize(BinaryDeserializer &s, unsigned long int &obj);
-template <> void deserialize(BinaryDeserializer &s, long long int &obj);
-template <> void deserialize(BinaryDeserializer &s, unsigned long long int &obj);
-template <> void deserialize(BinaryDeserializer &s, float &obj);
-template <> void deserialize(BinaryDeserializer &s, double &obj);
+template <> void deserialize(BinaryDeserializer &s, i8 &obj);
+template <> void deserialize(BinaryDeserializer &s, u8 &obj);
+template <> void deserialize(BinaryDeserializer &s, i16 &obj);
+template <> void deserialize(BinaryDeserializer &s, u16 &obj);
+template <> void deserialize(BinaryDeserializer &s, i32 &obj);
+template <> void deserialize(BinaryDeserializer &s, u32 &obj);
+template <> void deserialize(BinaryDeserializer &s, i64 &obj);
+template <> void deserialize(BinaryDeserializer &s, u64 &obj);
+template <> void deserialize(BinaryDeserializer &s, f32 &obj);
+template <> void deserialize(BinaryDeserializer &s, f64 &obj);
 
 template <> void deserialize(BinaryDeserializer &s, std::string &obj);
 
@@ -454,18 +456,16 @@ void serialize(nlohmann::json &val, const std::string &name,
     serialize(val, name + "_value", tmp_value);
 }
 
-template <> void serialize(nlohmann::json &val, const std::string &name, char &obj);
-template <> void serialize(nlohmann::json &val, const std::string &name, unsigned char &obj);
-template <> void serialize(nlohmann::json &val, const std::string &name, short int &obj);
-template <> void serialize(nlohmann::json &val, const std::string &name, unsigned short int &obj);
-template <> void serialize(nlohmann::json &val, const std::string &name, int &obj);
-template <> void serialize(nlohmann::json &val, const std::string &name, unsigned int &obj);
-template <> void serialize(nlohmann::json &val, const std::string &name, long int &obj);
-template <> void serialize(nlohmann::json &val, const std::string &name, unsigned long int &obj);
-template <> void serialize(nlohmann::json &val, const std::string &name, long long int &obj);
-template <> void serialize(nlohmann::json &val, const std::string &name, unsigned long long int &obj);
-template <> void serialize(nlohmann::json &val, const std::string &name, float &obj);
-template <> void serialize(nlohmann::json &val, const std::string &name, double &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, i8 &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, u8 &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, i16 &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, u16 &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, i32 &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, u32 &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, i64 &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, u64 &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, f32 &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, f64 &obj);
 
 class JsonSerializer {
 public:
@@ -582,18 +582,16 @@ void deserialize(nlohmann::json &val, const std::string &name, std::vector<Seria
     }
 }
 
-template <> void deserialize(nlohmann::json &val, const std::string &name, char &obj);
-template <> void deserialize(nlohmann::json &val, const std::string &name, unsigned char &obj);
-template <> void deserialize(nlohmann::json &val, const std::string &name, short int &obj);
-template <> void deserialize(nlohmann::json &val, const std::string &name, unsigned short int &obj);
-template <> void deserialize(nlohmann::json &val, const std::string &name, int &obj);
-template <> void deserialize(nlohmann::json &val, const std::string &name, unsigned int &obj);
-template <> void deserialize(nlohmann::json &val, const std::string &name, long int &obj);
-template <> void deserialize(nlohmann::json &val, const std::string &name, unsigned long int &obj);
-template <> void deserialize(nlohmann::json &val, const std::string &name, long long int &obj);
-template <> void deserialize(nlohmann::json &val, const std::string &name, unsigned long long int &obj);
-template <> void deserialize(nlohmann::json &val, const std::string &name, float &obj);
-template <> void deserialize(nlohmann::json &val, const std::string &name, double &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, i8 &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, u8 &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, i16 &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, u16 &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, i32 &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, u32 &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, i64 &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, u64 &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, f32 &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, f64 &obj);
 
 class JsonDeserializer {
 public:

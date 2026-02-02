@@ -1,5 +1,4 @@
 #include "py_landscape.h"
-#include "procedual_generator/divide_tree.h"
 
 namespace vernon {
 
@@ -66,9 +65,9 @@ PyPlanet::PyPlanet(f64 raduis, u32 lod_num, u32 resolution_power) : planet_(radu
 void PyPlanet::addPointsCloud(const std::string &label, const Eigen::Ref<const Eigen::MatrixXd> &world_pos,
                               const Eigen::Ref<const Eigen::VectorXd> &confidence) {
     u32 point_num = confidence.size();
-    u32 lod_num = planet_.lodNum();
+    u32 leaf_lod = planet_.lodNum() - 1;
     u32 res_pow = planet_.resolutionPower();
-    u32 max_lod = lod_num + res_pow;
+    u32 max_lod = leaf_lod + res_pow;
     f64 radius = planet_.radius();
     for (u32 i = 0; i < point_num; ++i) {
         Eigen::Vector3d pos = world_pos.col(i);
@@ -87,9 +86,9 @@ void PyPlanet::addPointsCloud(const std::string &label, const Eigen::Ref<const E
 
 void PyPlanet::addMesh(const std::string &label, const Eigen::Ref<const Eigen::VectorXd> &center, f64 length, f64 width,
                        f64 height, f64 yaw) {
-    u32 lod_num = planet_.lodNum();
+    u32 leaf_lod = planet_.lodNum() - 1;
     u32 res_pow = planet_.resolutionPower();
-    u32 max_lod = lod_num + res_pow;
+    u32 max_lod = leaf_lod + res_pow;
     f64 radius = planet_.radius();
     // std::cout << "label=" << label << std::endl;
     TerrainMeshKind kind = mesh_kind_map.at(label);

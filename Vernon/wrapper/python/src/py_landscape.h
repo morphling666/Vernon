@@ -1,7 +1,7 @@
 #ifndef VERNON_PYTHON_LANDSCAPE_H
 #define VERNON_PYTHON_LANDSCAPE_H
 
-#include "procedual_generator/divide_tree.h"
+#include "procedual_generator/landscape.h"
 #include "py_object.h"
 #include "utils/common.hpp"
 #include <unordered_map>

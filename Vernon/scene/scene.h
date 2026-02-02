@@ -12,8 +12,6 @@
 #include "scene/coordinator.h"
 #include "utils/container.h"
 
-#include "reflection/serialization.h"
-
 namespace vernon {
 
 enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
@@ -49,10 +47,7 @@ public:
     int height() const;
     const render::FrameBuffer &framebuffer() const { return framebuffer_; }
     void resize(int width, int height);
-    // save scene
-    void serialize(BinarySerializer &s);
-    // restore scene
-    void deserialize(BinaryDeserializer &s);
+
     /// \brief add object which will be auto managed and rendered
     void addObject(const std::shared_ptr<Object> &object, bool auto_tune = true);
     /// \brief get object id
