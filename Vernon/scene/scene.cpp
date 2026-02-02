@@ -37,18 +37,6 @@ int Scene::height() const { return framebuffer_.height(); }
 
 void Scene::resize(int width, int height) { framebuffer_.resize(width, height); }
 
-void Scene::serialize(BinarySerializer &s) {
-    // s << objects << object_to_index << current_object_ids;
-    // s << cameras << camera_name_to_id << lights << light_name_to_id;
-}
-
-void Scene::deserialize(BinaryDeserializer &s) {
-    s >> name_;
-    s >> camera_name_to_id;
-    // s >> lights;
-    s >> light_name_to_id;
-}
-
 geometry::AxisAlignedBound3f Scene::getBoundBox() const { return bvh_.getRootBoundBox(); }
 
 utils::BVHPrimitive getBVHPrimitive(Primitive3f *comp) {

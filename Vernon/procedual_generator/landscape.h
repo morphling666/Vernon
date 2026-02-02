@@ -1,21 +1,29 @@
 #ifndef DIVIDETREE_H
 #define DIVIDETREE_H
 
-#include "geometry/surface_mesh/mesh_manager.h"
 #include "scene/object.h"
 #include "utils/quad_tree.h"
-#include "utils/type_trait.hpp"
 #include "utils/types.h"
+#include <filesystem>
 #include <list>
-#include <queue>
 #include <unordered_map>
-#include <utility>
 
 namespace vernon {
 
 enum class TerrainLayerKind : u8 { Ground, Grass, Rock, Sand, Ice, Size };
 
 enum class TerrainMeshKind : u8 { Building, Car, Tree, Size };
+
+/// \brief terrain data header
+struct BinaryHeader {
+    u32 magic;   // 'VTCN' (Vernon Terrain Chunk)
+    u16 version; // format version
+    u16 endian;  // 0 = little, 1 = big
+    u32 size;    // payload size (bytes)
+};
+
+constexpr u32 kMagic = 0x4E435456; // 'VTCN'
+constexpr u16 kVersion = 1;
 
 using LayerWeight = Eigen::Vector<f32, static_cast<int>(TerrainLayerKind::Size)>;
 
@@ -54,6 +62,8 @@ struct TerrainChunk {
     std::vector<LayerWeight> layer_weight;
 };
 
+using TerrainChunkId = u64;
+
 /// \brief gps data
 struct GlobalPosition {
     // 纬度
@@ -69,7 +79,7 @@ class Landscape : public Primitive3f {
 public:
     /// \brief length is square length, lod_num means terrain support LOD0-LOD_{lod_num-1}, resolution is the heightmap
     /// resoltion will be 1<<resolution_power
-    Landscape(f64 length, u32 lod_num, u32 resolution_power = 8);
+    Landscape(f64 length, u32 lod_num = 17, u32 resolution_power = 8, std::filesystem::path storage_path = "./");
 
     u32 lodNum() const;
     u32 resolutionPower() const;
@@ -79,18 +89,24 @@ public:
     void fromPointsCloud(std::unordered_map<std::pair<u32, u32>, std::vector<TerrainSurfaceCell>> &points_cloud);
 
 private:
+    void lruEvict();
+    void loadChunkFromStorage(TerrainChunkId flatten_id);
     // should support incremental build
     void buildMeshData(const std::unordered_set<std::pair<i32, i32>> &cells);
     // length x length square
     f64 length_;
     u32 resolution_power_;
-    utils::QuadTree<TerrainChunk> quad_tree_;
+    std::filesystem::path storage_path_;
+    std::unordered_map<TerrainChunkId, TerrainChunk> chunk_data_;
+    std::unordered_map<TerrainChunkId, std::list<TerrainChunkId>::const_iterator> id_to_iter_;
+    std::list<TerrainChunkId> lru_list_;
+    utils::QuadTree<TerrainChunkId> quad_tree_;
 };
 
 /// \brief sphere-based planet
 class Planet {
 public:
-    Planet(f64 radius, u32 lod_num = 16, u32 resolution_power = 8);
+    Planet(f64 radius, u32 lod_num = 17, u32 resolution_power = 8, std::filesystem::path storage_path = "./");
 
     u32 lodNum() const;
     u32 resolutionPower() const;

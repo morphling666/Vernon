@@ -2,6 +2,7 @@
 #define VERNON_QUAD_TREE_H
 
 #include "types.h"
+#include <algorithm>
 #include <iostream>
 #include <unordered_map>
 #include <vector>
@@ -38,26 +39,45 @@ public:
     u32 lodNum() const { return base_offset_.size(); }
     const QuadNode<DT> &root() const { return nodes_[0]; }
 
-    const QuadNode<DT> &node(const QuadNodeIndex &index) const { return nodes_.at(getFlattenId(index)); }
+    const QuadNode<DT> &node(const QuadNodeIndex &index) const { return nodes_.at(indexToFlattenId(index)); }
 
-    bool hasNode(const QuadNodeIndex &index) const { return nodes_.count(getFlattenId(index)); }
+    bool hasNode(const QuadNodeIndex &index) const { return nodes_.count(indexToFlattenId(index)); }
 
-    DT &getNodeData(const QuadNodeIndex &index) { return nodes_[getFlattenId(index)].data; }
+    DT &getNodeData(const QuadNodeIndex &index) { return nodes_[indexToFlattenId(index)].data; }
 
     const QuadNode<DT> &insert(const QuadNodeIndex &index, DT data, QuadNodeState state = QuadNodeState::Active) {
-        u64 flatten_id = getFlattenId(index);
+        u64 flatten_id = indexToFlattenId(index);
         nodes_[flatten_id].index = index;
         nodes_[flatten_id].state = state;
         nodes_[flatten_id].data = std::move(data);
         return nodes_[flatten_id];
     }
-
-private:
-    u64 getFlattenId(const QuadNodeIndex &index) const {
+    u64 indexToFlattenId(const QuadNodeIndex &index) const {
         u64 tile_num = 1 << index.lod;
         u64 local_id = index.m_idx * tile_num + index.n_idx;
         return base_offset_[index.lod] + local_id;
     }
+    QuadNodeIndex flattenIdToIndex(u64 flatten_id) const {
+        QuadNodeIndex index;
+        // 1. find lod via upper_bound
+        auto iter = std::upper_bound(base_offset_.begin(), base_offset_.end(), flatten_id);
+
+        // upper_bound returns first element > flatten_id
+        // so actual lod is one step back
+        index.lod = static_cast<u32>(std::distance(base_offset_.begin(), iter) - 1);
+
+        // 2. compute local id inside this LOD
+        u64 local_id = flatten_id - base_offset_[index.lod];
+
+        // 3. decode m_idx / n_idx
+        u64 tile_num = 1ULL << index.lod;
+        index.m_idx = static_cast<u32>(local_id / tile_num);
+        index.n_idx = static_cast<u32>(local_id % tile_num);
+
+        return index;
+    }
+
+private:
     std::vector<u64> base_offset_;
     std::unordered_map<u64, QuadNode<DT>> nodes_;
 };

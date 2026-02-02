@@ -73,7 +73,7 @@ class Planet:
     """
 
     def __init__(
-        self, radius: float, lod_num: int = 16, resolution_power: int = 8
+        self, radius: float, lod_num: int = 17, resolution_power: int = 8
     ):
         self._radius = radius
         self._lod_num = lod_num

@@ -19,7 +19,7 @@
 #include "physics_engine/particle.h"
 #include "physics_engine/rigid_body.h"
 #include "physics_engine/simulator.h"
-#include "procedual_generator/divide_tree.h"
+#include "procedual_generator/landscape.h"
 #include "quadruped/little_dog.h"
 #include "render/pass/bloom.h"
 #include "render/pass/bound_renderer.h"
