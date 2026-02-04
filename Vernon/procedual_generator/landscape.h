@@ -14,17 +14,6 @@ enum class TerrainLayerKind : u8 { Ground, Grass, Rock, Sand, Ice, Size };
 
 enum class TerrainMeshKind : u8 { Building, Car, Tree, Size };
 
-/// \brief terrain data header
-struct BinaryHeader {
-    u32 magic;   // 'VTCN' (Vernon Terrain Chunk)
-    u16 version; // format version
-    u16 endian;  // 0 = little, 1 = big
-    u32 size;    // payload size (bytes)
-};
-
-constexpr u32 kMagic = 0x4E435456; // 'VTCN'
-constexpr u16 kVersion = 1;
-
 using LayerWeight = Eigen::Vector<f32, static_cast<int>(TerrainLayerKind::Size)>;
 
 /// \brief for multi-layer terrain
