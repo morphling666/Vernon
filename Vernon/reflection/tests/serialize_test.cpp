@@ -7,8 +7,8 @@ using namespace vernon;
 
 class BaseA {
 public:
-    virtual void serialize(BinarySerializer &s) { s << a; }
-    virtual void serialize(nlohmann::json &val) { vernon::serialize(val, "a", a); }
+    virtual void serialize(BinarySerializer &s) const { s << a; }
+    virtual void serialize(nlohmann::json &val) const { vernon::serialize(val, "a", a); }
     virtual void deserialize(vernon::BinaryDeserializer &s) { s >> a; }
     virtual void deserialize(nlohmann::json &val) { vernon::deserialize(val, "a", a); }
     virtual void print() { std::cout << "a = " << a << std::endl; }
@@ -18,11 +18,11 @@ protected:
 };
 
 struct DeriveB : public BaseA {
-    void serialize(vernon::BinarySerializer &s) override {
+    void serialize(vernon::BinarySerializer &s) const override {
         BaseA::serialize(s);
         s << b;
     }
-    void serialize(nlohmann::json &val) override {
+    void serialize(nlohmann::json &val) const override {
         BaseA::serialize(val);
         vernon::serialize(val, "b", b);
     }
@@ -64,7 +64,7 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     // serialize pointer
     serializer.reset();
     auto a = std::make_unique<BaseA>();
-    serializer << a.get();
+    serializer << *a;
     std::cout << "binary size = " << serializer.str().size() << std::endl;
     // deserialize base class
     deserialier.reset(serializer.str());
@@ -162,4 +162,15 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     DeriveB new_json_b;
     json_deserializer.transferToObject("B", new_json_b);
     new_json_b.print();
+}
+
+TEST(SerializeTest, StableSerializer) {
+    StableSerializer serializer;
+    Eigen::MatrixXf sender_data = Eigen::MatrixXf::Random(256, 256);
+    serializer.write(vernon::vernon_base_dir + "height_map.bin", sender_data);
+    StableDeserializer deserializer;
+
+    Eigen::MatrixXf reciever_data;
+    deserializer.read(vernon::vernon_base_dir + "height_map.bin", reciever_data);
+    EXPECT_EQ(sender_data, reciever_data);
 }
