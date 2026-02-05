@@ -1,6 +1,7 @@
 #ifndef DIVIDETREE_H
 #define DIVIDETREE_H
 
+#include "reflection/serialization.h"
 #include "scene/object.h"
 #include "utils/quad_tree.h"
 #include "utils/types.h"
@@ -40,11 +41,17 @@ struct TerrainSurfaceCell {
 };
 
 struct MeshMetaData {
+    void serialize(BinarySerializer &serialier) const;
+    void deserialize(BinaryDeserializer &deserializer);
     TerrainMeshKind kind;
-    Box3f box;
+    Eigen::Vector3f size;
+    Eigen::Vector3f center;
+    Eigen::Matrix3f orient;
 };
 
 struct TerrainChunk {
+    void serialize(BinarySerializer &serialier) const;
+    void deserialize(BinaryDeserializer &deserializer);
     std::unordered_map<std::pair<u32, u32>, std::vector<MeshMetaData>> meshes;
     Eigen::MatrixXf height_map;
     Eigen::MatrixXf confidence;

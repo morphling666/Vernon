@@ -1,9 +1,6 @@
 from dataclasses import dataclass
 import cv2
 import torch
-from depth_anything_v2.dpt import (
-    DepthAnythingV2,
-)  # make sure repo is in PYTHONPATH
 from depth_anything_3.api import DepthAnything3
 import urllib.request
 import os
