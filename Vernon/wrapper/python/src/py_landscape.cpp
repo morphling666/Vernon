@@ -100,9 +100,8 @@ void PyPlanet::addMesh(const std::string &label, const Eigen::Ref<const Eigen::V
     orient(0, 1) = std::sin(yaw);
     orient(1, 0) = -std::sin(yaw);
     orient(1, 1) = std::cos(yaw);
-    Box3f box(Eigen::Vector3f(length, width, height), Eigen::Vector3f(0, 0, center_height), std::move(orient));
-
-    meshes_[fid][grid].emplace_back(MeshMetaData{kind, std::move(box)});
+    meshes_[fid][grid].emplace_back(MeshMetaData{kind, Eigen::Vector3f(length, width, height),
+                                                 Eigen::Vector3f(0, 0, center_height), std::move(orient)});
 }
 
 void PyPlanet::commit() {

@@ -80,6 +80,11 @@ template <typename SerializableType> void serialize(BinarySerializer &s, const S
     obj.serialize(s);
 }
 
+template <typename T1, typename T2> void serialize(BinarySerializer &s, const std::pair<T1, T2> &obj) {
+    serialize(s, obj.first);
+    serialize(s, obj.second);
+}
+
 template <typename SerializableType> void serialize(BinarySerializer &s, const std::vector<SerializableType> &obj) {
     i32 len = obj.size();
     serialize(s, len);
@@ -251,6 +256,12 @@ template <typename SerializableType> void deserialize(BinaryDeserializer &s, Ser
 
 template <typename SerializableType> void deserialize(BinaryDeserializer &s, SerializableType *ptr) {
     ptr->deserialize(s);
+}
+
+template <typename T1, typename T2> void deserialize(BinaryDeserializer &s, std::pair<T1, T2> &obj) {
+    // deserialize into first/second of the pair
+    deserialize(s, obj.first);
+    deserialize(s, obj.second);
 }
 
 template <typename SerializableType> void deserialize(BinaryDeserializer &s, std::vector<SerializableType> &obj) {

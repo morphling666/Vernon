@@ -18,6 +18,35 @@ namespace vernon {
 //     face_u * local_x +
 //     face_v * local_y +
 //     face_n * height;
+void MeshMetaData::serialize(BinarySerializer &serialier) const {
+    serialier << static_cast<u8>(kind);
+    serialier << size;
+    serialier << center;
+    serialier << orient;
+}
+
+void MeshMetaData::deserialize(BinaryDeserializer &deserializer) {
+    u8 raw_kind = 0;
+    deserializer >> raw_kind;
+    kind = static_cast<TerrainMeshKind>(raw_kind);
+    deserializer >> size;
+    deserializer >> center;
+    deserializer >> orient;
+}
+
+void TerrainChunk::serialize(BinarySerializer &serialier) const {
+    serialier << height_map;
+    serialier << confidence;
+    serialier << layer_weight;
+    serialier << meshes;
+}
+
+void TerrainChunk::deserialize(BinaryDeserializer &deserializer) {
+    deserializer >> height_map;
+    deserializer >> confidence;
+    deserializer >> layer_weight;
+    deserializer >> meshes;
+}
 
 Landscape::Landscape(f64 length, u32 lod_num, u32 resolution_power, std::filesystem::path storage_path)
     : Primitive3f("Terrian"), length_(length), resolution_power_(resolution_power),
@@ -168,6 +197,11 @@ void Landscape::lruEvict() {
         TerrainChunkId id = lru_list_.back();
         // write to bin
         const auto &index = quad_tree_.flattenIdToIndex(id);
+        // const auto &chunk_data = chunk_data_[id];
+        StableSerializer serializer;
+        auto bin_path = storage_path_;
+        bin_path.append(utils::format("lod{}_m{}_n{}.bin", index.lod, index.m_idx, index.n_idx));
+        serializer.write(bin_path.string(), chunk_data_[id]);
 
         chunk_data_.erase(id);
         id_to_iter_.erase(id);
@@ -178,6 +212,11 @@ void Landscape::lruEvict() {
 
 void Landscape::loadChunkFromStorage(TerrainChunkId flatten_id) {
     const auto &index = quad_tree_.flattenIdToIndex(flatten_id);
+
+    // StableDeserializer deserializer;
+    // auto bin_path = storage_path_;
+    // bin_path.append(utils::format("lod{}_m{}_n{}.bin", index.lod, index.m_idx, index.n_idx));
+    // deserializer.read(bin_path.string(), chunk_data_[flatten_id]);
     // write to chunk
     /// TODO:replace fake data to real data
     u32 resolution = 1 << resolution_power_;
