@@ -116,7 +116,7 @@ TEST(BVHTest, BVHRebuild) {
 
     utils::BVHTree bvh(
         primitives.begin(), primitives.end(),
-        [this](auto iter) {
+        [](auto iter) {
             utils::BVHPrimitive prim;
             prim.handle = &(*iter);
             prim.centroid = iter->center;
