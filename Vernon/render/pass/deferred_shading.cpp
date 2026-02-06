@@ -6,8 +6,8 @@ namespace vernon {
 namespace render {
 
 GeometryPass::GeometryPass(RenderContext *ctx, const std::shared_ptr<CascadedShadowMapPass> &shadow_pass,
-                           const std::shared_ptr<SurfaceMeshPass> &mesh_pass)
-    : RenderPass("Geometry Pass"), shadow_pass(shadow_pass), mesh_pass(mesh_pass), context(ctx) {
+                           const std::shared_ptr<SurfaceMeshInstanceRenderer> &renderer)
+    : RenderPass("Geometry Pass"), shadow_pass(shadow_pass), renderer_(renderer), context(ctx) {
     std::string vert = vernon_base_dir + "shaders/deferred_shading/gbuffer.vert";
     std::string frag = vernon_base_dir + "shaders/deferred_shading/gbuffer.frag";
     shader.shaderInit(vert, frag);
@@ -76,7 +76,7 @@ void GeometryPass::render() {
 
     int normal_sampler = shader.allocateSamplerID();
     shader.SetUniformLocation(&normal_sampler, SAMPLER2D, 1, "Nt");
-    for (auto &group : mesh_pass->opaqueGroups()) {
+    for (auto &group : renderer_->opaqueGroups()) {
         // setup material related texture
         auto *material = group.second.getMateral();
         material->diffuseTexture.bindTexture(GL_TEXTURE0 + albedo_sampler);

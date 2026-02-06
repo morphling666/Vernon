@@ -5,8 +5,8 @@
 #include "scene/scene.h"
 
 namespace vernon::render {
-OutlinePass::OutlinePass(RenderContext *content, SurfaceMeshPass *mesh_pass, Eigen::Vector3f color)
-    : RenderPass("Outline Pass"), ctx_(content), mesh_pass_(mesh_pass), color_(std::move(color)) {
+OutlinePass::OutlinePass(RenderContext *content, SurfaceMeshInstanceRenderer *renderer, Eigen::Vector3f color)
+    : RenderPass("Outline Pass"), ctx_(content), renderer_(renderer), color_(std::move(color)) {
     shader_.shaderInit(vernon_base_dir + "shaders/highlight/outline.vert",
                        vernon_base_dir + "shaders/highlight/outline.frag");
 }
@@ -48,12 +48,12 @@ void OutlinePass::render() {
     shader_.SetUniformLocation(&outline_world, UniformType::SCALAR_FLOAT, 1, "outline_width");
 
     // render opaque first
-    for (auto &group : mesh_pass_->opaqueGroups()) {
+    for (auto &group : renderer_->opaqueGroups()) {
         // std::cout << "material:"<<group.second.material->name()<<std::endl;
         renderFace(group.second);
     }
     // render transparent object from back to front
-    for (auto &group : mesh_pass_->transparentGroups()) {
+    for (auto &group : renderer_->transparentGroups()) {
         renderFace(group.second);
     }
 

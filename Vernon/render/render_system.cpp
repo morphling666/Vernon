@@ -18,21 +18,21 @@ private:
     std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff_;
 };
 
-RenderSystem::RenderSystem(Scene *scene) : scene_(scene), mesh_pass_(scene->getMeshPass()) {}
+RenderSystem::RenderSystem(Scene *scene) : scene_(scene), renderer_(scene->getMeshRenderer()) {}
 
 void RenderSystem::prolog() {
     const auto &visible_chunks = scene_->getVisibleChunks();
     if (visible_chunks.version != last_visible_version_) {
         // visible changed, update data
         last_visible_version_ = visible_chunks.version;
-        mesh_pass_->clearInstanceData();
+        renderer_->clearInstanceData();
         for (const auto &chunk : visible_chunks.chunks_) {
             for (const auto &comp : chunk.components_) {
-                mesh_pass_->addInstanceComponent(comp);
+                renderer_->addInstanceComponent(comp);
                 std::cout << "visible comp=" << comp->name() << std::endl;
             }
         }
-        mesh_pass_->buildInstanceData();
+        renderer_->buildInstanceData();
     }
 }
 

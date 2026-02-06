@@ -64,8 +64,8 @@ EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light
     // shadow_pass = scene->buildRenderPass<render::CascadedShadowMapPass>(scene->renderContext(), scene->meshPass(),
     //                                                                     sun_light, 2048, 2048);
     shadow_pass_ =
-        buildRenderPass<render::ShadowMapPass>(scene->renderContext(), sun_light, scene->getMeshPass(), 2048, 2048);
-    shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass(),
+        buildRenderPass<render::ShadowMapPass>(scene->renderContext(), sun_light, scene->getMeshRenderer(), 2048, 2048);
+    shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshRenderer(),
                                                          shadow_pass_->lightVPPort(), shadow_pass_->shadowMapPort());
     // shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
     // auto *bvh_pass = buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());

@@ -52,9 +52,9 @@ void PyScene::setupScene() {
     // cubemap
     auto *cubemap_pass = render_sys_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), faces);
     auto *shadow_pass = render_sys_.buildRenderPass<render::ShadowMapPass>(scene_.renderContext(), sun_light.get(),
-                                                                           scene_.getMeshPass(), 2048, 2048);
+                                                                           scene_.getMeshRenderer(), 2048, 2048);
     auto *shading_pass = render_sys_.buildRenderPass<render::ForwardPass>(
-        scene_.renderContext(), scene_.getMeshPass(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
+        scene_.renderContext(), scene_.getMeshRenderer(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
 
     cubemap_pass->prolog = [this]() {
         // after shadow pass, bind default framebuffer for cubemap pass and shading pass

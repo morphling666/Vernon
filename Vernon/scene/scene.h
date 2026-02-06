@@ -141,7 +141,7 @@ public:
 
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
 
-    render::SurfaceMeshPass *getMeshPass() { return mesh_pass_.get(); }
+    render::SurfaceMeshInstanceRenderer *getMeshRenderer();
 
     const ComponentChunks &getVisibleChunks() const { return visible_chunks_; }
 
@@ -164,7 +164,9 @@ private:
 
     render::FrameBuffer framebuffer_;
     render::RenderContext render_context_;
-    std::shared_ptr<render::SurfaceMeshPass> mesh_pass_;
+    // renderers
+    std::vector<std::unique_ptr<render::Renderer>> renderers_;
+
     Coordinator coordinator_;
     // objects
     std::vector<std::shared_ptr<Object>> objects_;
