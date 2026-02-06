@@ -13,7 +13,7 @@ namespace vernon::render {
 // Draw in solid color
 class OutlinePass : public render::RenderPass {
 public:
-    OutlinePass(RenderContext *content, SurfaceMeshPass *mesh_pass,
+    OutlinePass(RenderContext *content, SurfaceMeshInstanceRenderer *renderer,
                 Eigen::Vector3f color = Eigen::Vector3f(0.3, 0.8, 1.0));
     void setColor(Eigen::Vector3f color);
     void addObject(Object *obj);
@@ -28,7 +28,7 @@ private:
     RenderContext *ctx_;
     Eigen::Vector3f color_;
     std::unordered_map<const Primitive3f *, const geometry::SurfaceMesh *> comps_;
-    SurfaceMeshPass *mesh_pass_;
+    SurfaceMeshInstanceRenderer *renderer_;
     Shader shader_;
 };
 

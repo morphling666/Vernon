@@ -5,21 +5,21 @@ namespace vernon::render {
 
 CoordinatorRenderPass::CoordinatorRenderPass(RenderContext *context, Coordinator *coord)
     : RenderPass("Coordinator Pass"), ctx_(context), coord_(coord) {
-    mesh_pass_.addObject(coord_);
+    renderer_.addObject(coord_);
 }
 
 void CoordinatorRenderPass::render() {
     // mode change,only render visible one
     if (mode_ != coord_->getMode()) {
         const auto &visible_comps = coord_->visibleComponents();
-        mesh_pass_.clearInstanceData();
+        renderer_.clearInstanceData();
         for (const auto &comp : visible_comps) {
-            mesh_pass_.addInstanceComponent(comp);
+            renderer_.addInstanceComponent(comp);
         }
-        mesh_pass_.buildInstanceData();
-        // mode_ = coord_->getMode();
+        renderer_.buildInstanceData();
+        mode_ = coord_->getMode();
     }
-    for (auto &group : mesh_pass_.opaqueGroups()) {
+    for (auto &group : renderer_.opaqueGroups()) {
         renderFace(group.second);
     }
 }

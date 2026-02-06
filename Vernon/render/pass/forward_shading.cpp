@@ -8,27 +8,27 @@ namespace render {
 
 // surface mesh forward implement
 
-ForwardPass::ForwardPass(RenderContext *ctx, SurfaceMeshPass *mesh_manager, const utils::Port &light_mvp,
+ForwardPass::ForwardPass(RenderContext *ctx, SurfaceMeshInstanceRenderer *renderer, const utils::Port &light_mvp,
                          const utils::Port &shadow)
-    : RenderPass("Forward Pass", light_mvp, shadow), context(ctx), mesh_manager(mesh_manager),
-      lightMVP(light_mvp.get<std::vector<Eigen::Matrix4f>>()),
-      shadow_map(shadow.get<std::vector<render::Texture2D>>()) {}
+    : RenderPass("Forward Pass", light_mvp, shadow), context_(ctx), renderer_(renderer),
+      lightMVP_(light_mvp.get<std::vector<Eigen::Matrix4f>>()),
+      shadow_map_(shadow.get<std::vector<render::Texture2D>>()) {}
 
 void ForwardPass::render() {
     // render opaque first
-    for (auto &group : mesh_manager->opaqueGroups()) {
+    for (auto &group : renderer_->opaqueGroups()) {
         // std::cout << "material:"<<group.second.material->name()<<std::endl;
         renderFace(group.second);
     }
     // render transparent object from back to front, use instance=1 when rendering transparent objects
-    for (auto &sorted : sorted_transparent_groups) {
-        renderFace(mesh_manager->transparentGroups().at(sorted.second));
+    for (auto &sorted : sorted_transparent_groups_) {
+        renderFace(renderer_->transparentGroups().at(sorted.second));
     }
 }
 
 /// TODO: fix sort logic
 void ForwardPass::sortTransparent() {
-    auto &camera = context->scene->getActiveCamera();
+    auto &camera = context_->scene->getActiveCamera();
     // for (auto &group : mesh_manager->transparentGroups()) {
     //     for (const auto &comp : group.second.instance_map) {
     //         Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(comp.first->center());
@@ -54,7 +54,7 @@ void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitt
 }
 
 void ForwardPass::renderFace(MaterialRenderGroup &group) {
-    Scene *scene = context->scene;
+    Scene *scene = context_->scene;
     auto &camera = scene->getActiveCamera();
 
     Material *material = group.getMateral();
@@ -65,18 +65,18 @@ void ForwardPass::renderFace(MaterialRenderGroup &group) {
 
     shader.SetUniformLocation(&group.getTransparent(), SCALAR_FLOAT, 1, "transparency");
 
-    if (lightMVP) {
-        shader.SetUniformLocation(lightMVP->at(0).data(), MATRIX4x4, 1, "lightMVP");
+    if (lightMVP_) {
+        shader.SetUniformLocation(lightMVP_->at(0).data(), MATRIX4x4, 1, "lightMVP");
     }
     // shadowmap parameter bind
-    if (shadow_map) {
-        int shadow_map_slice = shadow_map->size();
+    if (shadow_map_) {
+        int shadow_map_slice = shadow_map_->size();
         shader.SetUniformLocation(&shadow_map_slice, SCALAR_INT, 1, "cascaded_level");
         for (int slice_id = 0; slice_id < shadow_map_slice; ++slice_id) {
             int shadow_map_sampler = shader.allocateSamplerID();
             shader.SetUniformLocation(&shadow_map_sampler, SAMPLER2D, 1, utils::format("shadowMap[{}]", slice_id));
             // utils::println("shadow texture id={}", shadow_map->at(slice_id).textureId());
-            shadow_map->at(slice_id).bindTexture(GL_TEXTURE0 + shadow_map_sampler);
+            shadow_map_->at(slice_id).bindTexture(GL_TEXTURE0 + shadow_map_sampler);
         }
     }
     int i = 0;

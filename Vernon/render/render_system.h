@@ -28,7 +28,7 @@ private:
 
     Scene *scene_;
 
-    SurfaceMeshPass *mesh_pass_;
+    SurfaceMeshInstanceRenderer *renderer_;
 
     RenderGraph render_graph_;
 

@@ -19,7 +19,7 @@ private:
                             usize instance_count);
     RenderContext *ctx_;
     Coordinator *coord_;
-    SurfaceMeshPass mesh_pass_;
+    SurfaceMeshInstanceRenderer renderer_;
     CoordinateMode mode_{CoordinateMode::NoneMode};
 };
 

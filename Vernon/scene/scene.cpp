@@ -10,7 +10,8 @@ Scene::Scene(std::string name) : name_(std::move(name)) {
     }
     active_camera = nullptr;
     render_context_.scene = this;
-    mesh_pass_ = std::make_shared<render::SurfaceMeshPass>();
+
+    renderers_.emplace_back(std::make_unique<render::SurfaceMeshInstanceRenderer>());
     // use HDR, so use GL_RGBA16F and GL_FLOAT
     render::GLTexImage2D tex_image;
     tex_image.internalformat = GL_RGBA16F;
@@ -64,6 +65,10 @@ utils::BVHPrimitive getBVHPrimitive(Primitive3f *comp) {
         }
     };
     return prim;
+}
+
+render::SurfaceMeshInstanceRenderer *Scene::getMeshRenderer() {
+    return static_cast<render::SurfaceMeshInstanceRenderer *>(renderers_[0].get());
 }
 
 void Scene::bvhRebuild() {
@@ -120,8 +125,6 @@ void Scene::addObject(const std::shared_ptr<Object> &obj, bool auto_tune) {
 
     utils::println("object id={}", id);
     addFlattenComponents(obj.get());
-
-    mesh_pass_->addObject(obj.get());
     // scene update handler
     if (auto_tune) {
         autoTune();
@@ -152,7 +155,6 @@ void Scene::removeObject(Object *object, bool auto_tune) {
     }
 
     removeFlattenComponents(object);
-    mesh_pass_->removeObject(object);
 
     object_to_index_.erase(object);
     objects_.pop_back();
@@ -183,6 +185,8 @@ void Scene::addFlattenComponents(Object *obj) {
         flatten_components_[comp] = obj;
         // add to spatial hashing
         spatial_hashing_.addObject(comp);
+        // add to instance renderer
+        getMeshRenderer()->addSurfaceMeshComponent(comp);
         // add to visible chunk
         ComponentChunk &chunk = visible_chunks_.chunks_.back();
         chunk.components_.insert(comp);
@@ -203,6 +207,8 @@ void Scene::addFlattenComponents(Object *obj) {
 void Scene::removeFlattenComponents(Object *obj) {
     obj->geometries().visit([&](auto &&comp) {
         utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(comp, this);
+        // remove from instance renderer
+        getMeshRenderer()->removeSurfaceMeshComponent(comp);
         // remove from spatial hashing
         spatial_hashing_.removeObject(comp);
         flatten_components_.erase(comp);
