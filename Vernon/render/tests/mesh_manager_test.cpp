@@ -68,8 +68,8 @@ TEST_F(MeshManagerTest, MeshManagerAttrCheck) {
     // back face
     desc->addFace({1, 0, 4, 7});
 
-    render::SurfaceMeshPass mesh_pass;
-    mesh_pass.addSurfaceMeshComponent(&comp);
+    render::SurfaceMeshInstanceRenderer renderer;
+    renderer.addSurfaceMeshComponent(&comp);
     // generate normal attr
     mesh->commitDescriptor();
     // base mesh check
