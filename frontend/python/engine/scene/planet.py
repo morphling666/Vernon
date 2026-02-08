@@ -15,6 +15,37 @@ class GlobalPosition:
     Express with degree of latitude, longitude
     """
 
+    @staticmethod
+    def gps_to_unit(latitude: float, longitude: float) -> np.ndarray:
+        """
+        Compute ECEF(Earth-centered Earth-fixed)
+        """
+        lat = np.radians(latitude)
+        lon = np.radians(longitude)
+        x = np.cos(lat) * np.cos(lon)
+        y = np.cos(lat) * np.sin(lon)
+        z = np.sin(lat)
+        return np.array([x, y, z])
+
+    def gps_to_unit(self) -> np.ndarray:
+        return GlobalPosition.gps_to_unit(self.latitude, self.longitude)
+
+    def getENUBasis(self) -> np.ndarray:
+        """
+        ENU(East-North-Up (local tangent))
+        """
+        up = self.gpsToUnit()
+
+        # East
+        east = np.array([-np.sin(self.longitude), np.cos(self.longitude), 0.0])
+        east /= np.linalg.norm(east)
+
+        # North
+        north = np.cross(up, east)
+        north /= np.linalg.norm(north)
+        # basis [east, north, up]
+        return np.stack([east, north, up], axis=1)
+
     latitude: float
     longitude: float
     altitude: float
@@ -85,11 +116,9 @@ class Planet:
         """
         Load chunks around anchor, if not exist, generate one chunk where anchor reside
         """
-        fid, i, j = Planet.map_to_tile(
-            Planet.gps_to_unit(anchor.gps.latitude, anchor.gps.longitude),
-            self._lod_num,
-        )
-        return TerrainIndex(fid, self._lod_num, i, j, 0)
+        leaf_lod = self._lod_num - 1
+        fid, i, j = Planet.map_to_tile(anchor.gps.gps_to_unit(), leaf_lod)
+        return TerrainIndex(fid, leaf_lod, i, j, 0)
 
     def generate_chunk(self, points_cloud: PointsCloud, anchor: Anchor):
         """
@@ -118,18 +147,6 @@ class Planet:
             self._impl.addMesh(label, center, length, width, height, yaw)
         self._impl.commit()
         return terrain_metadata, objects_metadata
-
-    @staticmethod
-    def gps_to_unit(latitude: float, longitude: float) -> np.ndarray:
-        """
-        Compute 3d position on unit sphere.
-        """
-        lat = np.radians(latitude)
-        lon = np.radians(longitude)
-        x = np.cos(lat) * np.cos(lon)
-        y = np.cos(lat) * np.sin(lon)
-        z = np.sin(lat)
-        return np.array([x, y, z])
 
     @staticmethod
     def direction_to_face(direction: np.array) -> int:

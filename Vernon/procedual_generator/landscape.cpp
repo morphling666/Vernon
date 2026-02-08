@@ -227,6 +227,32 @@ void Landscape::loadChunkFromStorage(TerrainChunkId flatten_id) {
     id_to_iter_[flatten_id] = lru_list_.begin();
 }
 
+Eigen::Vector3d GlobalPosition::gpsToUnit(f64 latitude, f64 longitude) {
+    f64 lat = utils::radians(latitude);
+    f64 lon = utils::radians(longitude);
+    f64 x = std::cos(lat) * std::cos(lon);
+    f64 y = std::cos(lat) * std::sin(lon);
+    f64 z = std::sin(lat);
+    return Eigen::Vector3d(x, y, z);
+}
+
+Eigen::Vector3d GlobalPosition::gpsToUnit() const { return GlobalPosition::gpsToUnit(latitude, longitude); }
+
+Eigen::Matrix3d GlobalPosition::getENUBasis() const {
+    Eigen::Vector3d up = gpsToUnit(); // already normalized
+
+    Eigen::Vector3d east(-sin(longitude), cos(longitude), 0);
+
+    Eigen::Vector3d north = up.cross(east).normalized();
+    east = east.normalized();
+    // get basis
+    Eigen::Matrix3d basis;
+    basis.col(0) = east.normalized();
+    basis.col(1) = up.cross(east).normalized();
+    basis.col(2) = up;
+    return basis;
+}
+
 Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::path storage_path)
     : radius_(radius), lod_num_(lod_num) {
     f64 arc_length = 2 * M_PI * radius / 4;
@@ -248,15 +274,6 @@ Landscape *Planet::getLandscape(u32 idx) {
         return nullptr;
     }
     return landscapes_[idx].get();
-}
-
-Eigen::Vector3d Planet::gpsToUnit(f64 latitude, f64 longitude) {
-    f64 lat = utils::radians(latitude);
-    f64 lon = utils::radians(longitude);
-    f64 x = std::cos(lat) * std::cos(lon);
-    f64 y = std::cos(lat) * std::sin(lon);
-    f64 z = std::sin(lat);
-    return Eigen::Vector3d(x, y, z);
 }
 
 u32 Planet::directionToFace(const Eigen::Vector3d &direction) {
