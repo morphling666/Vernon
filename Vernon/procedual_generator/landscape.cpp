@@ -1,23 +1,12 @@
 #include "landscape.h"
 #include "utils/format.hpp"
+#include "utils/noise.h"
 #include <algorithm>
 
 using namespace vernon::geometry;
 
 namespace vernon {
-// record shader
-// float2 uv = in_uv;
 
-// float local_x = (uv.x - 0.5) * chunk_size;
-// float local_y = (uv.y - 0.5) * chunk_size;
-
-// float height = texture(heightmap, uv).r * height_scale;
-
-// float3 pos =
-//     chunk_center_rel +
-//     face_u * local_x +
-//     face_v * local_y +
-//     face_n * height;
 void MeshMetaData::serialize(BinarySerializer &serialier) const {
     serialier << static_cast<u8>(kind);
     serialier << size;
@@ -55,6 +44,36 @@ Landscape::Landscape(f64 length, u32 lod_num, u32 resolution_power, std::filesys
 u32 Landscape::lodNum() const { return quad_tree_.lodNum(); }
 
 u32 Landscape::resolutionPower() const { return resolution_power_; }
+
+void Landscape::addChunk(u32 lod, u32 m_idx, u32 n_idx, Eigen::MatrixXf height_map) {
+    u32 leaf_lod = quad_tree_.lodNum() - 1;
+    u32 resolution = 1 << resolution_power_;
+    utils::QuadNodeIndex index{leaf_lod, m_idx, n_idx};
+    bool is_exist = quad_tree_.hasNode(index);
+    TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
+    if (!is_exist) {
+        // write back to binary if memory is high
+        lruEvict();
+        // insert node
+        chunk_data_[flatten_id].height_map = std::move(height_map);
+        chunk_data_[flatten_id].confidence = Eigen::MatrixXf::Ones(resolution, resolution);
+        chunk_data_[flatten_id].layer_weight.resize(resolution * resolution, LayerWeight::Zero());
+        quad_tree_.insert(index, flatten_id);
+        // insert front
+        lru_list_.emplace_front(flatten_id);
+        id_to_iter_[flatten_id] = lru_list_.begin();
+    }
+}
+
+const TerrainChunk &Landscape::loadChunk(u32 lod, u32 m_idx, u32 n_idx) const {
+    utils::QuadNodeIndex index{lod, m_idx, n_idx};
+    bool is_exist = quad_tree_.hasNode(index);
+    TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
+    if (!is_exist) {
+        VERNON_PANIC("terrain chunk (lod{},m{},n{}) not exist", lod, m_idx, n_idx);
+    }
+    return chunk_data_.at(flatten_id);
+}
 
 void Landscape::fromPointsCloud(
     std::unordered_map<std::pair<u32, u32>, std::vector<TerrainSurfaceCell>> &points_cloud) {
@@ -261,6 +280,81 @@ Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::p
         landscapes_[i] =
             std::make_unique<Landscape>(arc_length, lod_num, resolution_power, storage_path.append(prefix));
     }
+}
+
+Eigen::Vector3f cubeFaceToXYZ(u32 face, f64 u, f64 v) {
+    f64 x = 0, y = 0, z = 0;
+    f64 uc = 2 * u - 1; // map [0,1] -> [-1,1]
+    f64 vc = 2 * v - 1;
+
+    switch (face) {
+    case 0:
+        x = 1;
+        y = vc;
+        z = -uc;
+        break; // +X face
+    case 1:
+        x = -1;
+        y = vc;
+        z = uc;
+        break; // -X face
+    case 2:
+        x = uc;
+        y = 1;
+        z = -vc;
+        break; // +Y face
+    case 3:
+        x = uc;
+        y = -1;
+        z = vc;
+        break; // -Y face
+    case 4:
+        x = uc;
+        y = vc;
+        z = 1;
+        break; // +Z face
+    case 5:
+        x = -uc;
+        y = vc;
+        z = -1;
+        break; // -Z face
+    }
+    return Eigen::Vector3f(x, y, z);
+}
+
+void Planet::generateChunk(const GlobalPosition &gps) {
+    u32 leaf_lod = lodNum() - 1;
+    u32 max_lod = leaf_lod + resolutionPower();
+    u32 resolution = 1 << resolutionPower();
+    auto [face, m_idx, n_idx] = Planet::mapToTile(gps.gpsToUnit(), leaf_lod);
+    auto *landscape = getLandscape(face);
+    f64 step = 1.0 / resolution;           // pixel step in local UV
+    f64 tile_size = 1.0 / (1 << leaf_lod); // size of one tile in UV
+    f64 tile_u0 = m_idx * tile_size;
+    f64 tile_v0 = n_idx * tile_size;
+    // utils::QuadNodeIndex index{leaf_lod, m_idx, n_idx};
+    Eigen::MatrixXf height_map(resolution, resolution);
+    for (u32 i = 0; i < resolution; ++i) {
+        for (u32 j = 0; j < resolution; ++j) {
+            // UV inside this tile
+            f64 u = tile_u0 + (i + 0.5) * tile_size / resolution;
+            f64 v = tile_v0 + (j + 0.5) * tile_size / resolution;
+
+            // map u,v to cube face
+            Eigen::Vector3f pos_on_face = cubeFaceToXYZ(face, u, v);
+
+            // normalize to unit sphere
+            Eigen::Vector3f unit_pos = pos_on_face.normalized();
+
+            // evaluate noise
+            height_map(i, j) = fractalNoise<f32, 3>(unit_pos, OpenSimplex2<f32>, 5);
+        }
+    }
+    landscape[face].addChunk(leaf_lod, m_idx, n_idx, std::move(height_map));
+}
+
+const TerrainChunk &Planet::loadChunk(u32 fid, u32 lod, u32 m_idx, u32 n_idx) const {
+    return landscapes_[fid]->loadChunk(lod, m_idx, n_idx);
 }
 
 u32 Planet::lodNum() const { return landscapes_[0]->lodNum(); }

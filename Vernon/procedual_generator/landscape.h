@@ -82,6 +82,9 @@ public:
     /// resoltion will be 1<<resolution_power
     Landscape(f64 length, u32 lod_num = 17, u32 resolution_power = 8, std::filesystem::path storage_path = "./");
 
+    void addChunk(u32 lod, u32 m_idx, u32 n_idx, Eigen::MatrixXf height_map);
+    const TerrainChunk &loadChunk(u32 lod, u32 m_idx, u32 n_idx) const;
+
     u32 lodNum() const;
     u32 resolutionPower() const;
 
@@ -108,6 +111,9 @@ private:
 class Planet {
 public:
     Planet(f64 radius, u32 lod_num = 17, u32 resolution_power = 8, std::filesystem::path storage_path = "./");
+
+    void generateChunk(const GlobalPosition &gps);
+    const TerrainChunk &loadChunk(u32 fid, u32 lod, u32 m_idx, u32 n_idx) const;
 
     u32 lodNum() const;
     u32 resolutionPower() const;
