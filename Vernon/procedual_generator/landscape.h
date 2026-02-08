@@ -62,6 +62,11 @@ using TerrainChunkId = u64;
 
 /// \brief gps data
 struct GlobalPosition {
+    /// \brief ECEF(Earth-centered Earth-fixed)
+    static Eigen::Vector3d gpsToUnit(f64 latitude, f64 longitude);
+    Eigen::Vector3d gpsToUnit() const;
+    /// \brief ENU(East-North-Up (local tangent))
+    Eigen::Matrix3d getENUBasis() const;
     // 纬度
     f64 latitude{0};
     // 经度
@@ -110,8 +115,6 @@ public:
     f64 radius() const;
 
     Landscape *getLandscape(u32 idx);
-
-    static Eigen::Vector3d gpsToUnit(f64 latitude, f64 longitude);
 
     static u32 directionToFace(const Eigen::Vector3d &direction);
 
