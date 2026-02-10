@@ -1,6 +1,7 @@
 #include "landscape.h"
 #include "utils/format.hpp"
 #include "utils/noise.h"
+#include "utils/quad_tree.h"
 #include <algorithm>
 
 using namespace vernon::geometry;
@@ -74,6 +75,7 @@ const TerrainChunk &Landscape::loadChunk(u32 lod, u32 m_idx, u32 n_idx) const {
     if (!is_exist) {
         VERNON_PANIC("terrain chunk (lod{},m{},n{}) not exist", lod, m_idx, n_idx);
     }
+    std::cout << "bytes of node=" << sizeof(utils::QuadNode<TerrainChunkNew>) << std::endl;
     return chunk_data_.at(flatten_id);
 }
 
@@ -248,6 +250,35 @@ void Landscape::loadChunkFromStorage(TerrainChunkId flatten_id) {
     id_to_iter_[flatten_id] = lru_list_.begin();
 }
 
+void Landscape::regionSelection(const Frustum3d &frustum) const {
+    std::vector<TerrainChunkId> chunks;
+    recursiveVisitNode(quad_tree_.root(), frustum, chunks);
+}
+
+void Landscape::recursiveVisitNode(const utils::QuadNode<TerrainChunkId> &node, const Frustum3d &frustum,
+                                   std::vector<TerrainChunkId> &chunks) const {
+    // u32 leaf_lod = lodNum() - 1;
+    // const auto &data = node.data;
+    // if (frustum.checkRelation(data.sp_bound) == ShapeRelation::Disjoint) {
+    //     return;
+    // }
+    // if (computeSSE(c, cam) < SSE_THRESHOLD || node.index.lod == leaf_lod) {
+    //     //
+    //     chunks.emplace_back(data);
+    //     return;
+    // }
+    // for (const auto &child : quad_tree_.children(node)) {
+    //     recursiveVisitNode(child, frustum, chunks);
+    // }
+}
+
+f32 Landscape::computeSSE(const TerrainChunk &chunk, const Eigen::Vector3f &view_point, f32 screen_height,
+                          f32 fov_y) const {
+    // f32 d = (chunk.center - view_point).norm();
+    // return (chunk.geometric_error * screen_height) / (d * std::tan(fov_y * 0.5f));
+    return 0;
+}
+
 Eigen::Vector3d GlobalPosition::gpsToUnit(f64 latitude, f64 longitude) {
     f64 lat = utils::radians(latitude);
     f64 lon = utils::radians(longitude);
@@ -376,6 +407,12 @@ Landscape *Planet::getLandscape(u32 idx) {
         return nullptr;
     }
     return landscapes_[idx].get();
+}
+
+void Planet::regionSelection(const Frustum3d &frustum) const {
+    for (const auto &landscape : landscapes_) {
+        landscape->regionSelection(frustum);
+    }
 }
 
 u32 Planet::directionToFace(const Eigen::Vector3d &direction) {

@@ -23,7 +23,7 @@ template <typename DT> struct QuadNode {
     DT data;
 };
 
-/// \brief max node will be \sum_{i}{4^i} = 4^{lod}
+/// \brief max node will be \sum_{i}{4^i} = (4^{lod}-1)/3
 /// Then each node in LOD L is assigned an id: id = base_offset[L] + idx, idx = 0...4^L-1
 template <typename DT> class QuadTree {
 public:
@@ -33,11 +33,12 @@ public:
         for (u32 i = 1; i < lod_num; ++i) {
             base_offset_[i] = base_offset_[i - 1] + 1ULL << (i << 1);
         }
+        nodes_[0] = QuadNode<DT>{};
     }
     u64 size() const { return nodes_.size(); }
 
     u32 lodNum() const { return base_offset_.size(); }
-    const QuadNode<DT> &root() const { return nodes_[0]; }
+    const QuadNode<DT> &root() const { return nodes_.at(0); }
 
     const QuadNode<DT> &node(const QuadNodeIndex &index) const { return nodes_.at(indexToFlattenId(index)); }
 
@@ -52,12 +53,19 @@ public:
         nodes_[flatten_id].data = std::move(data);
         return nodes_[flatten_id];
     }
+
+    void erase(const QuadNodeIndex &index) { nodes_.erase(indexToFlattenId(index)); }
+
     u64 indexToFlattenId(const QuadNodeIndex &index) const {
         u64 tile_num = 1 << index.lod;
         u64 local_id = index.m_idx * tile_num + index.n_idx;
         return base_offset_[index.lod] + local_id;
     }
     QuadNodeIndex flattenIdToIndex(u64 flatten_id) const {
+        if (nodes_.count(flatten_id)) {
+            // fast path
+            return nodes_.at(flatten_id).index;
+        }
         QuadNodeIndex index;
         // 1. find lod via upper_bound
         auto iter = std::upper_bound(base_offset_.begin(), base_offset_.end(), flatten_id);
