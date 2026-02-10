@@ -1,6 +1,7 @@
 #ifndef DIVIDETREE_H
 #define DIVIDETREE_H
 
+#include "geometry/common/bound.hpp"
 #include "reflection/serialization.h"
 #include "scene/object.h"
 #include "utils/quad_tree.h"
@@ -60,6 +61,12 @@ struct TerrainChunk {
 
 using TerrainChunkId = u64;
 
+struct TerrainChunkMetaData {
+    SphereBound3d sp_bound;
+    TerrainChunkId flatten_id{0};
+    f32 geometric_error{0};
+};
+
 /// \brief gps data
 struct GlobalPosition {
     /// \brief ECEF(Earth-centered Earth-fixed)
@@ -87,6 +94,8 @@ public:
 
     u32 lodNum() const;
     u32 resolutionPower() const;
+
+    f64 getChunkSize(u32 lod) const;
 
     bool spawnMeshes(const std::unordered_map<std::pair<u32, u32>, std::vector<MeshMetaData>> &meshes);
 
@@ -117,6 +126,8 @@ public:
 
     u32 lodNum() const;
     u32 resolutionPower() const;
+
+    f64 getChunkSize(u32 lod) const;
 
     f64 radius() const;
 
