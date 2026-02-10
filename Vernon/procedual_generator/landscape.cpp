@@ -1,7 +1,6 @@
 #include "landscape.h"
 #include "utils/format.hpp"
 #include "utils/noise.h"
-#include "utils/quad_tree.h"
 #include <algorithm>
 
 using namespace vernon::geometry;
