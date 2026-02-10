@@ -1,7 +1,7 @@
 #ifndef DIVIDETREE_H
 #define DIVIDETREE_H
 
-#include "geometry/common/bound.hpp"
+#include "geometry/common/frustum.hpp"
 #include "reflection/serialization.h"
 #include "scene/object.h"
 #include "utils/quad_tree.h"
@@ -57,15 +57,22 @@ struct TerrainChunk {
     Eigen::MatrixXf height_map;
     Eigen::MatrixXf confidence;
     std::vector<LayerWeight> layer_weight;
+    SphereBound3d sp_bound;
+    f32 geometric_error{0};
+};
+
+struct TerrainChunkNew {
+    std::unordered_map<std::pair<u32, u32>, std::vector<MeshMetaData>> meshes;
+    Eigen::MatrixX<u8> height_map;
+    Eigen::MatrixX<u8> confidence;
+    std::vector<Eigen::Vector<u8, static_cast<int>(TerrainLayerKind::Size)>> layer_weight;
+    SphereBound3d sp_bound;
+    f32 height_min;
+    f32 height_max;
+    f32 geometric_error{0};
 };
 
 using TerrainChunkId = u64;
-
-struct TerrainChunkMetaData {
-    SphereBound3d sp_bound;
-    TerrainChunkId flatten_id{0};
-    f32 geometric_error{0};
-};
 
 /// \brief gps data
 struct GlobalPosition {
@@ -101,8 +108,14 @@ public:
 
     void fromPointsCloud(std::unordered_map<std::pair<u32, u32>, std::vector<TerrainSurfaceCell>> &points_cloud);
 
+    void regionSelection(const Frustum3d &frustum) const;
+
 private:
     void lruEvict();
+    void recursiveVisitNode(const utils::QuadNode<TerrainChunkId> &node, const Frustum3d &frustum,
+                            std::vector<TerrainChunkId> &chunks) const;
+    f32 computeSSE(const TerrainChunk &chunk, const Eigen::Vector3f &view_point, f32 screen_height, f32 fov_y) const;
+
     void loadChunkFromStorage(TerrainChunkId flatten_id);
     // should support incremental build
     void buildMeshData(const std::unordered_set<std::pair<i32, i32>> &cells);
@@ -132,6 +145,8 @@ public:
     f64 radius() const;
 
     Landscape *getLandscape(u32 idx);
+
+    void regionSelection(const Frustum3d &frustum) const;
 
     static u32 directionToFace(const Eigen::Vector3d &direction);
 

@@ -65,9 +65,9 @@ PlanetRenderPass::PlanetRenderPass(RenderContext *context, PlanetRenderer *rende
     : RenderPass("PlanetPass"), ctx_(context), renderer_(renderer) {
     shader_.shaderInit(vernon_base_dir + "shaders/terrain/landscape.vert",
                        vernon_base_dir + "shaders/terrain/landscape.frag");
-    // layer_map_[0].createTexture(vernon_base_dir + "assets/models/cave/siEoZ_2K_Albedo.jpg");
-    layer_map_[0].createTexture(vernon_base_dir +
-                                "assets/models/rocky_terrain_02_4k.gltf/textures/rocky_terrain_02_diff_4k.jpg");
+    layer_map_[0].createTexture(vernon_base_dir + "assets/models/cave/siEoZ_2K_Albedo.jpg");
+    // layer_map_[0].createTexture(vernon_base_dir +
+    //                             "assets/models/rocky_terrain_02_4k.gltf/textures/rocky_terrain_02_diff_4k.jpg");
 }
 
 void PlanetRenderPass::update(const GlobalPosition &anchor) {
