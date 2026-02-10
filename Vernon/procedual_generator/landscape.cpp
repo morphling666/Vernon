@@ -45,6 +45,8 @@ u32 Landscape::lodNum() const { return quad_tree_.lodNum(); }
 
 u32 Landscape::resolutionPower() const { return resolution_power_; }
 
+f64 Landscape::getChunkSize(u32 lod) const { return length_ / (1 << lod); }
+
 void Landscape::addChunk(u32 lod, u32 m_idx, u32 n_idx, Eigen::MatrixXf height_map) {
     u32 leaf_lod = quad_tree_.lodNum() - 1;
     u32 resolution = 1 << resolution_power_;
@@ -334,6 +336,9 @@ void Planet::generateChunk(const GlobalPosition &gps) {
     f64 tile_v0 = n_idx * tile_size;
     // utils::QuadNodeIndex index{leaf_lod, m_idx, n_idx};
     Eigen::MatrixXf height_map(resolution, resolution);
+
+    std::mt19937 rng{std::random_device{}()};
+    std::uniform_real_distribution<f32> height_dist(-0.5, 2.0);
     for (u32 i = 0; i < resolution; ++i) {
         for (u32 j = 0; j < resolution; ++j) {
             // UV inside this tile
@@ -347,7 +352,8 @@ void Planet::generateChunk(const GlobalPosition &gps) {
             Eigen::Vector3f unit_pos = pos_on_face.normalized();
 
             // evaluate noise
-            height_map(i, j) = fractalNoise<f32, 3>(unit_pos, OpenSimplex2<f32>, 5);
+            // height_map(i, j) = fractalNoise<f32, 3>(unit_pos * 100.0, OpenSimplex2<f32>, 5);
+            height_map(i, j) = height_dist(rng);
         }
     }
     landscape[face].addChunk(leaf_lod, m_idx, n_idx, std::move(height_map));
@@ -362,6 +368,8 @@ u32 Planet::lodNum() const { return landscapes_[0]->lodNum(); }
 u32 Planet::resolutionPower() const { return landscapes_[0]->resolutionPower(); }
 
 f64 Planet::radius() const { return radius_; }
+
+f64 Planet::getChunkSize(u32 lod) const { return landscapes_[0]->getChunkSize(lod); }
 
 Landscape *Planet::getLandscape(u32 idx) {
     if (idx >= 6) {
