@@ -85,6 +85,7 @@ struct GlobalPosition {
     Eigen::Vector3d gpsToUnit() const;
     /// \brief ENU(East-North-Up (local tangent))
     Eigen::Matrix3d getENUBasis() const;
+    static Eigen::Matrix3d getENUBasisFromDirection(const Eigen::Vector3d &dir);
     // 纬度
     f64 latitude{0};
     // 经度
@@ -170,6 +171,8 @@ public:
     utils::QuadNodeIndex getChunkIndex(u32 fid, TerrainChunkId flatten_id) const;
 
     TerrainChunkId getChunkFlattenId(u32 fid, const utils::QuadNodeIndex &index) const;
+
+    Eigen::Vector3d getChunkCenter(u32 fid, const utils::QuadNodeIndex &index) const;
 
     Landscape *getLandscape(u32 idx);
 

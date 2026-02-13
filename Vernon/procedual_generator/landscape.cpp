@@ -87,14 +87,13 @@ const TerrainChunk &Landscape::loadChunk(const utils::QuadNodeIndex &index) {
         // VERNON_PANIC("terrain chunk (lod{},m{},n{}) not exist", index.lod, index.m_idx, index.n_idx);
         u32 lod_res = leaf_res >> (leaf_lod - index.lod);
         TerrainChunk chunk;
-        chunk.height_map = Eigen::MatrixXf::Zero(lod_res, lod_res);
+        chunk.height_map = Eigen::MatrixXf::Random(lod_res, lod_res) * 2;
         chunk.meta_data = estimator_(index.lod, index.m_idx, index.n_idx);
         quad_tree_.insert(index, std::move(chunk));
     } else if (reside == ChunkReside::InStorage) {
         lruEvict();
         loadChunkFromStorage(index);
     }
-    std::cout << "bytes of node=" << sizeof(utils::QuadNode<TerrainChunk>) << std::endl;
     return quad_tree_.node(index).data;
 }
 
@@ -278,11 +277,11 @@ void Landscape::recursiveVisitNode(const utils::QuadNodeIndex &index, const Terr
         index.lod >= leaf_lod - resolution_power_) {
         // push chunk id
         chunks.emplace_back(quad_tree_.indexToFlattenId(index));
-        std::cout << "intersection" << std::endl;
-        std::cout << "sse_threshold=" << sse_threshold << std::endl;
-        std::cout << "chunk lod=" << index.lod << std::endl;
-        std::cout << "chunk m=" << index.m_idx << std::endl;
-        std::cout << "chunk n=" << index.n_idx << std::endl;
+        // std::cout << "intersection" << std::endl;
+        // std::cout << "sse_threshold=" << sse_threshold << std::endl;
+        // std::cout << "chunk lod=" << index.lod << std::endl;
+        // std::cout << "chunk m=" << index.m_idx << std::endl;
+        // std::cout << "chunk n=" << index.n_idx << std::endl;
         return;
     }
     for (const auto &child : quad_tree_.children(index)) {
@@ -324,6 +323,23 @@ Eigen::Matrix3d GlobalPosition::getENUBasis() const {
     basis.col(0) = east.normalized();
     basis.col(1) = up.cross(east).normalized();
     basis.col(2) = up;
+    return basis;
+}
+
+Eigen::Matrix3d GlobalPosition::getENUBasisFromDirection(const Eigen::Vector3d &dir) {
+    Eigen::Vector3d up = dir.normalized();
+
+    Eigen::Vector3d ref = std::abs(up.z()) < 0.99 ? Eigen::Vector3d::UnitZ() : Eigen::Vector3d::UnitX();
+
+    Eigen::Vector3d east = ref.cross(up).normalized();
+
+    Eigen::Vector3d north = up.cross(east);
+
+    Eigen::Matrix3d basis;
+    basis.col(0) = east;
+    basis.col(1) = north;
+    basis.col(2) = up;
+
     return basis;
 }
 
@@ -484,6 +500,15 @@ utils::QuadNodeIndex Planet::getChunkIndex(u32 fid, TerrainChunkId flatten_id) c
 
 TerrainChunkId Planet::getChunkFlattenId(u32 fid, const utils::QuadNodeIndex &index) const {
     return landscapes_[fid]->getChunkFlattenId(index);
+}
+
+Eigen::Vector3d Planet::getChunkCenter(u32 fid, const utils::QuadNodeIndex &index) const {
+    u32 tiles = (1 << index.lod);
+
+    f64 u = static_cast<f64>(index.n_idx + 0.5) / tiles;
+    f64 v = static_cast<f64>(index.m_idx + 0.5) / tiles;
+    Eigen::Vector3d dir = cubeFaceToXYZ<f64>(fid, u, v).normalized();
+    return dir * radius_;
 }
 
 Landscape *Planet::getLandscape(u32 idx) {
