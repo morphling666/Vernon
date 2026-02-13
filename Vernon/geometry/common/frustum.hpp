@@ -3,8 +3,7 @@
 
 #include "plane.hpp"
 
-namespace vernon {
-namespace geometry {
+namespace vernon::geometry {
 
 template <typename T> struct Frustum3 {
     ShapeRelation checkRelation(const AxisAlignedBound3<T> &box) const {
@@ -21,6 +20,24 @@ template <typename T> struct Frustum3 {
                  right_plane.checkRelation(box) == ShapeRelation::Contain &&
                  top_plane.checkRelation(box) == ShapeRelation::Contain &&
                  bottom_plane.checkRelation(box) == ShapeRelation::Contain)
+            return ShapeRelation::Contain;
+
+        return ShapeRelation::Intersect;
+    }
+    ShapeRelation checkRelation(const SphereBound3<T> &sphere) const {
+        if (near_plane.checkRelation(sphere) == ShapeRelation::Disjoint ||
+            far_plane.checkRelation(sphere) == ShapeRelation::Disjoint ||
+            left_plane.checkRelation(sphere) == ShapeRelation::Disjoint ||
+            right_plane.checkRelation(sphere) == ShapeRelation::Disjoint ||
+            top_plane.checkRelation(sphere) == ShapeRelation::Disjoint ||
+            bottom_plane.checkRelation(sphere) == ShapeRelation::Disjoint)
+            return ShapeRelation::Disjoint;
+        else if (near_plane.checkRelation(sphere) == ShapeRelation::Contain &&
+                 far_plane.checkRelation(sphere) == ShapeRelation::Contain &&
+                 left_plane.checkRelation(sphere) == ShapeRelation::Contain &&
+                 right_plane.checkRelation(sphere) == ShapeRelation::Contain &&
+                 top_plane.checkRelation(sphere) == ShapeRelation::Contain &&
+                 bottom_plane.checkRelation(sphere) == ShapeRelation::Contain)
             return ShapeRelation::Contain;
 
         return ShapeRelation::Intersect;
@@ -73,6 +90,6 @@ using Frustum3d = Frustum3<double>;
 using RegionSelectFunction =
     std::function<void(const Frustum3f &, ShapeRelationResult &, std::function<bool(ShapeRelation)>)>;
 
-} // namespace geometry
-} // namespace vernon
+} // namespace vernon::geometry
+
 #endif

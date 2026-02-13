@@ -2,7 +2,6 @@
 #define VERNON_CAMERA_H
 
 #include "scene/object.h"
-#include "utils/transform.hpp"
 
 namespace vernon {
 

@@ -49,7 +49,9 @@ private:
     std::array<Texture2D, 4> layer_map_;
     Eigen::Matrix3f enu_basis_;
     PlanetRenderer *renderer_;
-    std::unordered_map<i32, std::unordered_map<TerrainChunkId, ChunkInfo>> chunks_;
+    // std::unordered_map<i32, std::unordered_map<TerrainChunkId, ChunkInfo>> chunks_;
+    // {lod, {fid, {chunk_id, chunk}}}
+    std::unordered_map<u32, std::unordered_map<u32, std::unordered_map<TerrainChunkId, ChunkInfo>>> chunks_;
     RenderCommandQueue queue_;
     RenderCommandEmitter emitter_;
 };

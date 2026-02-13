@@ -35,12 +35,6 @@ struct TerrainVolumCell {
 
 // heightmap based terrain
 
-struct TerrainSurfaceCell {
-    f32 height{0};
-    f32 confidence{0};
-    LayerWeight lyr_weight{LayerWeight::Zero()};
-};
-
 struct MeshMetaData {
     void serialize(BinarySerializer &serialier) const;
     void deserialize(BinaryDeserializer &deserializer);
@@ -50,6 +44,19 @@ struct MeshMetaData {
     Eigen::Matrix3f orient;
 };
 
+struct TerrainSurfaceCell {
+    f32 height{0};
+    f32 confidence{0};
+    TerrainLayerKind kind{TerrainLayerKind::Ground};
+};
+
+using TerrainCell = std::pair<std::vector<TerrainSurfaceCell>, std::vector<MeshMetaData>>;
+
+struct TerrainChunkMeta {
+    SphereBound3d sp_bound;
+    f32 geometric_error{0};
+};
+
 struct TerrainChunk {
     void serialize(BinarySerializer &serialier) const;
     void deserialize(BinaryDeserializer &deserializer);
@@ -57,8 +64,7 @@ struct TerrainChunk {
     Eigen::MatrixXf height_map;
     Eigen::MatrixXf confidence;
     std::vector<LayerWeight> layer_weight;
-    SphereBound3d sp_bound;
-    f32 geometric_error{0};
+    TerrainChunkMeta meta_data;
 };
 
 struct TerrainChunkNew {
@@ -66,10 +72,8 @@ struct TerrainChunkNew {
     Eigen::MatrixX<u8> height_map;
     Eigen::MatrixX<u8> confidence;
     std::vector<Eigen::Vector<u8, static_cast<int>(TerrainLayerKind::Size)>> layer_weight;
-    SphereBound3d sp_bound;
     f32 height_min;
     f32 height_max;
-    f32 geometric_error{0};
 };
 
 using TerrainChunkId = u64;
@@ -89,44 +93,63 @@ struct GlobalPosition {
     f64 altitude{0};
 };
 
+struct TerrainCameraParam {
+    Frustum3d frustum;
+    // Global precise
+    Eigen::Vector3d position_ecef; // f64
+    Eigen::Matrix3d rotation_ecef; // f64
+
+    f32 screen_height;
+    f32 screen_width;
+    f32 fov;
+};
+
+enum class ChunkReside : u8 { None, InMemory, InStorage };
+
+using TerrainChunkMetaEstimator = std::function<TerrainChunkMeta(u32, u32, u32)>;
+
 /// \brief heightmap based terrian
 class Landscape : public Primitive3f {
 public:
     /// \brief length is square length, lod_num means terrain support LOD0-LOD_{lod_num-1}, resolution is the heightmap
     /// resoltion will be 1<<resolution_power
-    Landscape(f64 length, u32 lod_num = 17, u32 resolution_power = 8, std::filesystem::path storage_path = "./");
+    Landscape(f64 length, TerrainChunkMetaEstimator estimator, u32 lod_num = 17, u32 resolution_power = 8,
+              std::filesystem::path storage_path = "./");
 
     void addChunk(u32 lod, u32 m_idx, u32 n_idx, Eigen::MatrixXf height_map);
-    const TerrainChunk &loadChunk(u32 lod, u32 m_idx, u32 n_idx) const;
+    const TerrainChunk &loadChunk(const utils::QuadNodeIndex &index);
 
     u32 lodNum() const;
     u32 resolutionPower() const;
 
     f64 getChunkSize(u32 lod) const;
 
-    bool spawnMeshes(const std::unordered_map<std::pair<u32, u32>, std::vector<MeshMetaData>> &meshes);
+    utils::QuadNodeIndex getChunkIndex(TerrainChunkId flatten_id) const;
 
-    void fromPointsCloud(std::unordered_map<std::pair<u32, u32>, std::vector<TerrainSurfaceCell>> &points_cloud);
+    TerrainChunkId getChunkFlattenId(const utils::QuadNodeIndex &index) const;
 
-    void regionSelection(const Frustum3d &frustum) const;
+    void fromTerrainCells(std::unordered_map<std::pair<u32, u32>, TerrainCell> &cells);
+
+    void regionSelection(const TerrainCameraParam &camera, std::vector<TerrainChunkId> &chunks) const;
 
 private:
     void lruEvict();
-    void recursiveVisitNode(const utils::QuadNode<TerrainChunkId> &node, const Frustum3d &frustum,
+    ChunkReside hasChunk(const utils::QuadNodeIndex &index) const;
+    void recursiveVisitNode(const utils::QuadNodeIndex &index, const TerrainCameraParam &camera,
                             std::vector<TerrainChunkId> &chunks) const;
-    f32 computeSSE(const TerrainChunk &chunk, const Eigen::Vector3f &view_point, f32 screen_height, f32 fov_y) const;
+    f32 computeSSE(const TerrainChunk &chunk, const TerrainCameraParam &camera) const;
 
-    void loadChunkFromStorage(TerrainChunkId flatten_id);
-    // should support incremental build
-    void buildMeshData(const std::unordered_set<std::pair<i32, i32>> &cells);
+    void loadChunkFromStorage(const utils::QuadNodeIndex &index);
+
     // length x length square
     f64 length_;
     u32 resolution_power_;
+    TerrainChunkMetaEstimator estimator_;
     std::filesystem::path storage_path_;
-    std::unordered_map<TerrainChunkId, TerrainChunk> chunk_data_;
+    // std::unordered_map<TerrainChunkId, TerrainChunk> chunk_data_;
     std::unordered_map<TerrainChunkId, std::list<TerrainChunkId>::const_iterator> id_to_iter_;
     std::list<TerrainChunkId> lru_list_;
-    utils::QuadTree<TerrainChunkId> quad_tree_;
+    utils::QuadTree<TerrainChunk> quad_tree_;
 };
 
 /// \brief sphere-based planet
@@ -135,7 +158,7 @@ public:
     Planet(f64 radius, u32 lod_num = 17, u32 resolution_power = 8, std::filesystem::path storage_path = "./");
 
     void generateChunk(const GlobalPosition &gps);
-    const TerrainChunk &loadChunk(u32 fid, u32 lod, u32 m_idx, u32 n_idx) const;
+    const TerrainChunk &loadChunk(u32 fid, const utils::QuadNodeIndex &index) const;
 
     u32 lodNum() const;
     u32 resolutionPower() const;
@@ -144,9 +167,14 @@ public:
 
     f64 radius() const;
 
+    utils::QuadNodeIndex getChunkIndex(u32 fid, TerrainChunkId flatten_id) const;
+
+    TerrainChunkId getChunkFlattenId(u32 fid, const utils::QuadNodeIndex &index) const;
+
     Landscape *getLandscape(u32 idx);
 
-    void regionSelection(const Frustum3d &frustum) const;
+    void regionSelection(const TerrainCameraParam &camera,
+                         std::unordered_map<u32, std::vector<TerrainChunkId>> &chunks) const;
 
     static u32 directionToFace(const Eigen::Vector3d &direction);
 

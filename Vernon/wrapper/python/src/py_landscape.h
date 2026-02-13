@@ -19,8 +19,7 @@ public:
 
 private:
     Landscape landscape_;
-    std::unordered_map<std::pair<u32, u32>, std::vector<MeshMetaData>> meshes_;
-    std::unordered_map<std::pair<u32, u32>, std::vector<TerrainSurfaceCell>> points_cloud_;
+    std::unordered_map<std::pair<u32, u32>, TerrainCell> cells_;
 };
 
 class PyPlanet {
@@ -34,8 +33,7 @@ public:
 
 private:
     Planet planet_;
-    std::unordered_map<u32, std::unordered_map<std::pair<u32, u32>, std::vector<MeshMetaData>>> meshes_;
-    std::unordered_map<u32, std::unordered_map<std::pair<u32, u32>, std::vector<TerrainSurfaceCell>>> points_cloud_;
+    std::unordered_map<u32, std::unordered_map<std::pair<u32, u32>, TerrainCell>> cells_;
 };
 
 } // namespace vernon

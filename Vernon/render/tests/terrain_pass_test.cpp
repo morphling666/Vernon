@@ -6,41 +6,67 @@
 #include "render/render_system.h"
 #include "scene/scene.h"
 #include "tests/common.h"
+
 using namespace vernon;
 using namespace vernon::render;
 
 class TerrainPassTest : public vernon::AppTestEnvironment {};
 
+class CameraSystem : public SystemBase {
+public:
+    CameraSystem(PlanetRenderPass *pass, Planet *planet, PerspectiveCamera *camera)
+        : camera_(camera), planet_(planet), pass_(pass) {
+        // tick_interval = 1s;
+        planet_->generateChunk(anchor_);
+    }
+    const GlobalPosition &anchor() const { return anchor_; }
+    void fixedUpdate() override {
+        camera_->translateInRefFrame(Eigen::Vector3f(0.1, 0.1, 0), utils::Frame3f());
+        pass_->update(anchor_);
+    }
+
+private:
+    i32 count_{0};
+    PerspectiveCamera *camera_;
+    Planet *planet_;
+    PlanetRenderPass *pass_;
+    GlobalPosition anchor_{0, 0, 100};
+};
+
 TEST_F(TerrainPassTest, Planet) {
     // setup render system
     Scene scene;
-    GlobalPosition anchor{0, 0, 100};
     PerspCameraParam param;
     param.eye = Eigen::Vector3f(0, 0, 10);
     param.focus = Eigen::Vector3f(30, 30, 0);
+    // param.focus = Eigen::Vector3f(10, 0, 10);
     auto camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
     scene.addCamera(camera);
     auto *render_system = test_app.addSystem<RenderSystem>(&scene);
     // setup planet
     constexpr f64 earth_radius = 6371000;
     Planet planet(earth_radius);
-    planet.generateChunk(anchor);
+
     PlanetRenderer renderer(&planet);
     auto *pass = render_system->buildRenderPass<PlanetRenderPass>(scene.renderContext(), &renderer);
-    pass->update(anchor);
+
+    auto *camera_system = test_app.addSystem<CameraSystem>(pass, &planet, camera.get());
+    test_app.addDependency(camera_system, render_system);
+    // pass->update(anchor);
     // display
     GUI *gui = test_app.getGUI();
     gui->buildDockSpace();
     auto *window = gui->buildElement<Window>("Planet Viewer");
     window->hideTabBar() = true;
     // handle resize
-    window->addEventHandler<ResizeEvent>([gui, &scene](const ResizeEvent &event) {
+    window->addEventHandler<ResizeEvent>([gui, camera_system, pass, &scene](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene.getActiveCamera());
         camera->setPerspective(M_PI / 4, width, height, camera->zNear(), camera->zFar());
         Eigen::Vector2f resolution = event.new_size.cwiseProduct(gui->dpi());
         scene.resize(resolution.x(), resolution.y());
+        pass->update(camera_system->anchor());
     });
 
     window->visual().addVisualCallback([gui, &scene](const Painter &painter) {

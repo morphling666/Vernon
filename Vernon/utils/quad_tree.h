@@ -31,9 +31,8 @@ public:
         base_offset_.resize(lod_num);
         base_offset_[0] = 0;
         for (u32 i = 1; i < lod_num; ++i) {
-            base_offset_[i] = base_offset_[i - 1] + 1ULL << (i << 1);
+            base_offset_[i] = base_offset_[i - 1] + (1ULL << (i << 1));
         }
-        nodes_[0] = QuadNode<DT>{};
     }
     u64 size() const { return nodes_.size(); }
 
@@ -55,6 +54,35 @@ public:
     }
 
     void erase(const QuadNodeIndex &index) { nodes_.erase(indexToFlattenId(index)); }
+
+    std::array<QuadNodeIndex, 4> children(const QuadNodeIndex &index) const {
+        std::array<QuadNodeIndex, 4> result{};
+
+        // No children if already last LOD
+        if (index.lod + 1 >= lodNum()) {
+            return result; // return default-initialized indices (lod=0,m=0,n=0)
+        }
+
+        u32 child_lod = index.lod + 1;
+        u32 base_m = index.m_idx << 1;
+        u32 base_n = index.n_idx << 1;
+
+        result[0] = {child_lod, base_m, base_n};
+        result[1] = {child_lod, base_m, base_n + 1};
+        result[2] = {child_lod, base_m + 1, base_n};
+        result[3] = {child_lod, base_m + 1, base_n + 1};
+
+        return result;
+    }
+
+    QuadNodeIndex parent(const QuadNodeIndex &index) const {
+        // Root has no parent
+        if (index.lod == 0) {
+            return index; // or assert(false)
+        }
+
+        return QuadNodeIndex{index.lod - 1, index.m_idx >> 1, index.n_idx >> 1};
+    }
 
     u64 indexToFlattenId(const QuadNodeIndex &index) const {
         u64 tile_num = 1 << index.lod;
