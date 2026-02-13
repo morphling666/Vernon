@@ -21,7 +21,7 @@ public:
     }
     const GlobalPosition &anchor() const { return anchor_; }
     void fixedUpdate() override {
-        camera_->translateInRefFrame(Eigen::Vector3f(0.1, 0.1, 0), utils::Frame3f());
+        camera_->translateInRefFrame(Eigen::Vector3f(0.1, -0.1, 0), utils::Frame3f());
         pass_->update(anchor_);
     }
 
@@ -30,7 +30,7 @@ private:
     PerspectiveCamera *camera_;
     Planet *planet_;
     PlanetRenderPass *pass_;
-    GlobalPosition anchor_{0, 0, 100};
+    GlobalPosition anchor_{0, 0, 10};
 };
 
 TEST_F(TerrainPassTest, Planet) {
@@ -38,7 +38,7 @@ TEST_F(TerrainPassTest, Planet) {
     Scene scene;
     PerspCameraParam param;
     param.eye = Eigen::Vector3f(0, 0, 10);
-    param.focus = Eigen::Vector3f(30, 30, 0);
+    param.focus = Eigen::Vector3f(30, -30, 0);
     // param.focus = Eigen::Vector3f(10, 0, 10);
     auto camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
     scene.addCamera(camera);

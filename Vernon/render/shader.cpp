@@ -155,6 +155,8 @@ void Shader::SetUniformLocation(const void *value, UniformType type, size_t coun
     GLuint loc = VernonOpenGLBackend.glGetUniformLocation(getProgramID(), name.c_str());
     if (type == MATRIX4x4) {
         VernonOpenGLBackend.glUniformMatrix4fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
+    } else if (type == MATRIX3x3) {
+        glUniformMatrix3fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
     } else if (type == VECTOR4) {
         VernonOpenGLBackend.glUniform4fv(loc, count, static_cast<const GLfloat *>(value));
     } else if (type == VECTOR3) {

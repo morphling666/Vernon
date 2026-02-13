@@ -55,14 +55,14 @@ public:
 
     void erase(const QuadNodeIndex &index) { nodes_.erase(indexToFlattenId(index)); }
 
-    std::array<QuadNodeIndex, 4> children(const QuadNodeIndex &index) const {
-        std::array<QuadNodeIndex, 4> result{};
+    std::vector<QuadNodeIndex> children(const QuadNodeIndex &index) const {
+        std::vector<QuadNodeIndex> result;
 
         // No children if already last LOD
         if (index.lod + 1 >= lodNum()) {
             return result; // return default-initialized indices (lod=0,m=0,n=0)
         }
-
+        result.resize(4);
         u32 child_lod = index.lod + 1;
         u32 base_m = index.m_idx << 1;
         u32 base_n = index.n_idx << 1;
