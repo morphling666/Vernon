@@ -12,7 +12,14 @@ const std::unordered_map<std::string, TerrainMeshKind> mesh_kind_map = {{"car", 
                                                                         {"building", TerrainMeshKind::Building}};
 
 PyLandscape::PyLandscape(f64 length, u32 lod_num, u32 resolution_power)
-    : landscape_(length, lod_num, resolution_power) {}
+    : landscape_(
+          length,
+          [](u32 lod, u32 m_idx, u32 n_idx) {
+              /// TODO: impl correct logic
+              TerrainChunkMeta meta;
+              return meta;
+          },
+          lod_num, resolution_power) {}
 
 void PyLandscape::addPointsCloud(const std::string &label, const Eigen::Ref<const Eigen::MatrixXd> &world_pos,
                                  const Eigen::Ref<const Eigen::VectorXd> &confidence) {
@@ -54,10 +61,8 @@ void PyLandscape::addMesh(const std::string &label, const Eigen::Ref<const Eigen
 }
 
 void PyLandscape::commit() {
-    landscape_.fromPointsCloud(points_cloud_);
-    landscape_.spawnMeshes(meshes_);
-    meshes_.clear();
-    points_cloud_.clear();
+    landscape_.fromTerrainCells(cells_);
+    cells_.clear();
 }
 
 PyPlanet::PyPlanet(f64 raduis, u32 lod_num, u32 resolution_power) : planet_(raduis, lod_num, resolution_power) {}
@@ -76,11 +81,9 @@ void PyPlanet::addPointsCloud(const std::string &label, const Eigen::Ref<const E
         auto [fid, m, n] = Planet::mapToTile(pos, max_lod);
         // std::cout << "label=" << label << std::endl;
         TerrainLayerKind kind = layer_kind_map.at(label);
-        LayerWeight weight(LayerWeight::Zero());
-        weight(static_cast<i32>(kind)) = 1.0;
-        TerrainSurfaceCell tv{static_cast<f32>(height), static_cast<f32>(conf), std::move(weight)};
+        TerrainSurfaceCell tv{static_cast<f32>(height), static_cast<f32>(conf), kind};
         std::pair<u32, u32> grid(m, n);
-        points_cloud_[fid][grid].emplace_back(std::move(tv));
+        cells_[fid][grid].first.emplace_back(tv);
     }
 }
 
@@ -100,19 +103,15 @@ void PyPlanet::addMesh(const std::string &label, const Eigen::Ref<const Eigen::V
     orient(0, 1) = std::sin(yaw);
     orient(1, 0) = -std::sin(yaw);
     orient(1, 1) = std::cos(yaw);
-    meshes_[fid][grid].emplace_back(MeshMetaData{kind, Eigen::Vector3f(length, width, height),
-                                                 Eigen::Vector3f(0, 0, center_height), std::move(orient)});
+    cells_[fid][grid].second.emplace_back(MeshMetaData{kind, Eigen::Vector3f(length, width, height),
+                                                       Eigen::Vector3f(0, 0, center_height), std::move(orient)});
 }
 
 void PyPlanet::commit() {
-    for (auto &[fid, points] : points_cloud_) {
-        planet_.getLandscape(fid)->fromPointsCloud(points);
+    for (auto &[fid, cells] : cells_) {
+        planet_.getLandscape(fid)->fromTerrainCells(cells);
     }
-    for (const auto &[fid, mesh] : meshes_) {
-        planet_.getLandscape(fid)->spawnMeshes(mesh);
-    }
-    meshes_.clear();
-    points_cloud_.clear();
+    cells_.clear();
 }
 
 } // namespace vernon

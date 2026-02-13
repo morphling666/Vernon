@@ -31,7 +31,12 @@ Camera::Camera(const CameraParam &param, const Eigen::Vector3f &up)
     Eigen::Vector3f dir = (param.focus - param.eye).normalized();
     Eigen::Vector3f u = init_up_.cross(dir).normalized();
     Eigen::Vector3f v = dir.cross(u).normalized();
-    frame_ = utils::Frame3f(param.eye, {-u, v, -dir});
+
+    Eigen::Matrix3f rotation;
+    rotation.col(0) = -u;
+    rotation.col(1) = v;
+    rotation.col(2) = -dir;
+    setRelativeFrame(param.eye, std::move(rotation));
     updateViewMatrix();
 }
 
@@ -56,7 +61,12 @@ Eigen::Vector3f Camera::v() const { return frame_.worldAxis(1); }
 
 void Camera::setU(const Eigen::Vector3f &u_axis) {
     Eigen::Vector3f v_axis = direction().cross(u_axis).normalized();
-    frame_ = utils::Frame3f(position(), {-u_axis, v_axis, frame_.worldAxis(2)});
+
+    Eigen::Matrix3f rotation;
+    rotation.col(0) = -u_axis;
+    rotation.col(1) = v_axis;
+    rotation.col(2) = frame_.worldAxis(2);
+    setRelativeFrame(position(), std::move(rotation));
     updateViewMatrix();
     updateViewField();
 }
