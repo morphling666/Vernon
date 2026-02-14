@@ -71,9 +71,6 @@ TerrainCameraParam calculateTerrainCameraParam(const PerspectiveCamera &camera, 
     f64 half_h = far_z * std::tan(fov * 0.5);
     f64 aspect = camera.width() / camera.height();
     f64 half_w = half_h * aspect;
-    // Eigen::Vector3d dir = -frame_.worldAxis(2);
-    // Eigen::Vector3d u = -frame_.worldAxis(0);
-    // Eigen::Vector3d v = frame_.worldAxis(1);
     // camera local frame
     const auto &local_offset = camera.relativeOrigin();
     // make sure it already align with ENU basis (often transform from slam to enu)
@@ -135,13 +132,13 @@ PlanetRenderPass::PlanetRenderPass(RenderContext *context, PlanetRenderer *rende
     : RenderPass("PlanetPass"), ctx_(context), renderer_(renderer) {
     shader_.shaderInit(vernon_base_dir + "shaders/terrain/landscape.vert",
                        vernon_base_dir + "shaders/terrain/landscape.frag");
-    layer_map_[0].createTexture(vernon_base_dir + "assets/models/cave/siEoZ_2K_Albedo.jpg");
-    // layer_map_[0].createTexture(vernon_base_dir +
-    //                             "assets/models/rocky_terrain_02_4k.gltf/textures/rocky_terrain_02_diff_4k.jpg");
+    // layer_map_[0].createTexture(vernon_base_dir + "assets/models/cave/siEoZ_2K_Albedo.jpg");
+    layer_map_[0].createTexture(vernon_base_dir +
+                                "assets/models/rocky_terrain_02_4k.gltf/textures/rocky_terrain_02_diff_4k.jpg");
 }
 
 void PlanetRenderPass::update(const GlobalPosition &anchor) {
-    // chunks_.clear();
+    chunks_.clear();
     auto *planet = renderer_->planet();
     auto camera = ctx_->scene->getActiveCamera();
     auto *persp_camera = dynamic_cast<PerspectiveCamera *>(camera.get());
@@ -152,18 +149,17 @@ void PlanetRenderPass::update(const GlobalPosition &anchor) {
     // get chunks need to load
     u32 leaf_lod = planet->lodNum() - 1;
     camera_param_ = calculateTerrainCameraParam(*persp_camera, anchor_ecef, enu_basis);
-    auto [fid, m_idx, n_idx] = Planet::mapToTile(camera_param_.position_ecef, leaf_lod);
+    auto [fid, u_idx, v_idx] = Planet::mapToTile(camera_param_.position_ecef, leaf_lod);
     // std::cout << "camera_pos idx, fid=" << fid << ",m=" << m_idx << ",n=" << n_idx << std::endl;
     std::unordered_map<u32, std::vector<TerrainChunkId>> chunks;
-    // chunks[fid].emplace_back(planet->getChunkFlattenId(fid, utils::QuadNodeIndex{leaf_lod, m_idx, n_idx}));
     planet->regionSelection(camera_param_, chunks);
 
     for (const auto &[fid, chunk_ids] : chunks) {
         for (const auto &flatten_id : chunk_ids) {
             auto index = planet->getChunkIndex(fid, flatten_id);
             const TerrainChunk &chunk = planet->loadChunk(fid, index);
-            // std::cout << "chunk idx, fid=" << fid << ",lod=" << index.lod << ",m=" << index.m_idx
-            //           << ",n=" << index.n_idx << std::endl;
+            std::cout << "chunk idx, fid=" << fid << ",lod=" << index.lod << ",u=" << index.u_idx
+                      << ",v=" << index.v_idx << std::endl;
             // quantize
             f32 height_min = chunk.height_map.minCoeff();
             f32 height_max = chunk.height_map.maxCoeff();
@@ -175,10 +171,10 @@ void PlanetRenderPass::update(const GlobalPosition &anchor) {
             u32 size = chunk.height_map.rows() * chunk.height_map.cols();
             std::vector<u8> height_map_u8(size);
             for (u32 i = 0; i < size; ++i) {
-                u32 m_idx = i / chunk.height_map.cols();
-                u32 n_idx = i % chunk.height_map.cols();
+                u32 u_idx = i / chunk.height_map.cols();
+                u32 v_idx = i % chunk.height_map.cols();
                 height_map_u8[i] =
-                    std::clamp<f32>((chunk.height_map(m_idx, n_idx) - height_min) / height_range, 0, 1) * 255;
+                    std::clamp<f32>((chunk.height_map(u_idx, v_idx) - height_min) / height_range, 0, 1) * 255;
             }
             /// TODO: fix relative_offset, calculate offset between anchor and chunk, use 0 as test
             Eigen::Vector3d center = planet->getChunkCenter(fid, index);
@@ -188,7 +184,6 @@ void PlanetRenderPass::update(const GlobalPosition &anchor) {
             chunks_[index.lod][fid][flatten_id].relative_offset = std::move(offset);
             chunks_[index.lod][fid][flatten_id].local_to_anchor =
                 utils::Reorthonormalize<f32, 3>(chunk_local_to_anchor);
-            // chunks_[index.lod][fid][flatten_id].relative_offset.setZero();
             chunks_[index.lod][fid][flatten_id].chunk_size = static_cast<f32>(planet->getChunkSize(index.lod));
             chunks_[index.lod][fid][flatten_id].height_min = height_min;
             chunks_[index.lod][fid][flatten_id].height_max = height_max;
@@ -205,14 +200,14 @@ void PlanetRenderPass::update(const GlobalPosition &anchor) {
                  {GL_TEXTURE_MAG_FILTER, GL_LINEAR}},
                 height_map_u8.data());
             // std::cout << "center=" << center << std::endl;
-            // std::cout << "chun enu=" << GlobalPosition::getENUBasisFromDirection(center) << std::endl;
-            // std::cout << "offset=" << offset << std::endl;
-            // std::cout << "chunk_local_to_anchor=" << chunks_[index.lod][fid][flatten_id].local_to_anchor <<
+            //  std::cout << "chun enu=" << GlobalPosition::getENUBasisFromDirection(center) << std::endl;
+            // std::cout << "offset=" << chunks_[index.lod][fid][flatten_id].relative_offset << std::endl;
+            //  std::cout << "chunk_local_to_anchor=" << chunks_[index.lod][fid][flatten_id].local_to_anchor <<
             // std::cout << "chunk_size=" << chunks_[index.lod][fid][flatten_id].chunk_size << std::endl;
-            // std::cout << "rows=" << chunk.height_map.rows() << std::endl;
-            // std::cout << "cols=" << chunk.height_map.cols() << std::endl;
-            // std::cout << "height_min=" << height_min << std::endl;
-            // std::cout << "height_max=" << height_max << std::endl;
+            //  std::cout << "rows=" << chunk.height_map.rows() << std::endl;
+            //  std::cout << "cols=" << chunk.height_map.cols() << std::endl;
+            //  std::cout << "height_min=" << height_min << std::endl;
+            //  std::cout << "height_max=" << height_max << std::endl;
         }
     }
 
@@ -239,6 +234,7 @@ void PlanetRenderPass::render() {
         shader_.SetUniformLocation(&layer_map_sampler, SAMPLER2D, 1, "layer_map[" + std::to_string(i) + "]");
         layer_map_[i].bindTexture(GL_TEXTURE0 + layer_map_sampler);
     }
+    i32 height_map_sampler = shader_.allocateSamplerID();
 
     for (const auto &[lod, face_chunks] : chunks_) {
         u32 mip_level = leaf_lod - lod;
@@ -251,6 +247,7 @@ void PlanetRenderPass::render() {
 
         for (const auto &[fid, chunks] : face_chunks) {
             for (const auto &[flatten_id, chunk] : chunks) {
+
                 shader_.SetUniformLocation(chunk.local_to_anchor.data(), MATRIX3x3, 1, "local_to_anchor");
                 shader_.SetUniformLocation(chunk.relative_offset.data(), VECTOR3, 1, "relative_offset");
 
@@ -258,7 +255,6 @@ void PlanetRenderPass::render() {
                 shader_.SetUniformLocation(&chunk.height_min, SCALAR_FLOAT, 1, "height_min");
                 shader_.SetUniformLocation(&chunk.height_max, SCALAR_FLOAT, 1, "height_max");
 
-                i32 height_map_sampler = shader_.allocateSamplerID();
                 shader_.SetUniformLocation(&height_map_sampler, SAMPLER2D, 1, "height_map");
 
                 chunk.height_map.bindTexture(GL_TEXTURE0 + height_map_sampler);
@@ -275,7 +271,7 @@ void PlanetRenderPass::render() {
         }
     }
 
-    // setup uv and draw
+    // release shader
     shader_.shaderRelease();
 }
 

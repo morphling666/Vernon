@@ -13,8 +13,8 @@ enum class QuadNodeState : u8 { Invalid, Active, InActive };
 
 struct QuadNodeIndex {
     u32 lod{0};
-    u32 m_idx{0};
-    u32 n_idx{0};
+    u32 u_idx{0};
+    u32 v_idx{0};
 };
 
 template <typename DT> struct QuadNode {
@@ -64,13 +64,13 @@ public:
         }
         result.resize(4);
         u32 child_lod = index.lod + 1;
-        u32 base_m = index.m_idx << 1;
-        u32 base_n = index.n_idx << 1;
+        u32 base_u = index.u_idx << 1;
+        u32 base_v = index.v_idx << 1;
 
-        result[0] = {child_lod, base_m, base_n};
-        result[1] = {child_lod, base_m, base_n + 1};
-        result[2] = {child_lod, base_m + 1, base_n};
-        result[3] = {child_lod, base_m + 1, base_n + 1};
+        result[0] = {child_lod, base_u, base_v};
+        result[1] = {child_lod, base_u, base_v + 1};
+        result[2] = {child_lod, base_u + 1, base_v};
+        result[3] = {child_lod, base_u + 1, base_v + 1};
 
         return result;
     }
@@ -81,12 +81,12 @@ public:
             return index; // or assert(false)
         }
 
-        return QuadNodeIndex{index.lod - 1, index.m_idx >> 1, index.n_idx >> 1};
+        return QuadNodeIndex{index.lod - 1, index.u_idx >> 1, index.v_idx >> 1};
     }
-
+    /// \brief default use column major layout
     u64 indexToFlattenId(const QuadNodeIndex &index) const {
         u64 tile_num = 1 << index.lod;
-        u64 local_id = index.m_idx * tile_num + index.n_idx;
+        u64 local_id = index.u_idx * tile_num + index.v_idx;
         return base_offset_[index.lod] + local_id;
     }
     QuadNodeIndex flattenIdToIndex(u64 flatten_id) const {
@@ -107,8 +107,8 @@ public:
 
         // 3. decode m_idx / n_idx
         u64 tile_num = 1ULL << index.lod;
-        index.m_idx = static_cast<u32>(local_id / tile_num);
-        index.n_idx = static_cast<u32>(local_id % tile_num);
+        index.u_idx = static_cast<u32>(local_id / tile_num);
+        index.v_idx = static_cast<u32>(local_id % tile_num);
 
         return index;
     }

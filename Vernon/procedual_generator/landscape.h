@@ -28,8 +28,8 @@ struct TerrainVolumeLayer {
 
 /// \brief for multi-layer terrain
 struct TerrainVolumCell {
-    i32 m_idx;
-    i32 n_idx;
+    i32 u_idx;
+    i32 v_idx;
     std::vector<TerrainVolumeLayer> layers;
 };
 
@@ -117,7 +117,7 @@ public:
     Landscape(f64 length, TerrainChunkMetaEstimator estimator, u32 lod_num = 17, u32 resolution_power = 8,
               std::filesystem::path storage_path = "./");
 
-    void addChunk(u32 lod, u32 m_idx, u32 n_idx, Eigen::MatrixXf height_map);
+    void addChunk(u32 lod, u32 u_idx, u32 v_idx, Eigen::MatrixXf height_map);
     const TerrainChunk &loadChunk(const utils::QuadNodeIndex &index);
 
     u32 lodNum() const;
@@ -154,6 +154,14 @@ private:
 };
 
 /// \brief sphere-based planet
+/// This is the most common right-handed convention (used by Cesium-like systems):
+/// Face    Id	 Normal	   u direction	v direction
+/// +X      0   (1,0,0)	        +Y	        +Z
+/// -X      1   (-1,0,0)	    -Y	        +Z
+/// +Y	    2   (0,1,0)	        -X	        +Z
+/// -Y	    3   (0,-1,0)	    +X	        +Z
+/// +Z	    4   (0,0,1)	        +Y	        -X
+/// -Z	    5   (0,0,-1)	    +Y	        +X
 class Planet {
 public:
     Planet(f64 radius, u32 lod_num = 17, u32 resolution_power = 8, std::filesystem::path storage_path = "./");
@@ -175,6 +183,11 @@ public:
     Eigen::Vector3d getChunkCenter(u32 fid, const utils::QuadNodeIndex &index) const;
 
     Landscape *getLandscape(u32 idx);
+    /// \brief cube coordinators a,b is [-1,1]x[-1,1]
+    template <typename T> Eigen::Vector3<T> cubeFaceToXYZ(u32 face, f64 a, f64 b) const {
+        static_assert(is_any_same_v<T, f32, f64>, "type should only be f32 or f64");
+        return permutation_matrix_[face].cast<T>() * Eigen::Vector3<T>(a, b, 1);
+    }
 
     void regionSelection(const TerrainCameraParam &camera,
                          std::unordered_map<u32, std::vector<TerrainChunkId>> &chunks) const;
@@ -184,10 +197,15 @@ public:
     static std::tuple<u32, u32, u32> mapToTile(const Eigen::Vector3d &direction, u32 level);
 
 private:
+    /// \brief [a, b] to [u, v]
+    std::pair<f64, f64> tangentWarpFunction(f64 a, f64 b) const;
+    /// \brief [u, v] to [a, b]
+    std::pair<f64, f64> inverseTangentWarpFunction(f64 u, f64 v) const;
     f64 radius_;
     u32 lod_num_;
     // cube-sphere
     std::array<std::unique_ptr<Landscape>, 6> landscapes_;
+    std::array<Eigen::Matrix3i, 6> permutation_matrix_;
 };
 
 } // namespace vernon

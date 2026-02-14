@@ -56,10 +56,10 @@ TerrainChunkId Landscape::getChunkFlattenId(const utils::QuadNodeIndex &index) c
     return quad_tree_.indexToFlattenId(index);
 }
 
-void Landscape::addChunk(u32 lod, u32 m_idx, u32 n_idx, Eigen::MatrixXf height_map) {
+void Landscape::addChunk(u32 lod, u32 u_idx, u32 v_idx, Eigen::MatrixXf height_map) {
     u32 leaf_lod = quad_tree_.lodNum() - 1;
     u32 resolution = 1 << resolution_power_;
-    utils::QuadNodeIndex index{leaf_lod, m_idx, n_idx};
+    utils::QuadNodeIndex index{leaf_lod, u_idx, v_idx};
     bool is_exist = quad_tree_.hasNode(index);
     auto reside = hasChunk(index);
     TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
@@ -71,7 +71,7 @@ void Landscape::addChunk(u32 lod, u32 m_idx, u32 n_idx, Eigen::MatrixXf height_m
         chunk.height_map = std::move(height_map);
         chunk.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
         chunk.layer_weight.resize(resolution * resolution, LayerWeight::Zero());
-        chunk.meta_data = estimator_(index.lod, index.m_idx, index.n_idx);
+        chunk.meta_data = estimator_(index.lod, index.u_idx, index.v_idx);
         quad_tree_.insert(index, std::move(chunk));
         // insert front
         lru_list_.emplace_front(flatten_id);
@@ -84,11 +84,11 @@ const TerrainChunk &Landscape::loadChunk(const utils::QuadNodeIndex &index) {
     u32 leaf_res = 1 << resolution_power_;
     u32 leaf_lod = lodNum() - 1;
     if (reside == ChunkReside::None) {
-        // VERNON_PANIC("terrain chunk (lod{},m{},n{}) not exist", index.lod, index.m_idx, index.n_idx);
+        // VERNON_PANIC("terrain chunk (lod{},u{},v{}) not exist", index.lod, index.u_idx, index.v_idx);
         u32 lod_res = leaf_res >> (leaf_lod - index.lod);
         TerrainChunk chunk;
-        chunk.height_map = Eigen::MatrixXf::Random(lod_res, lod_res) * 2;
-        chunk.meta_data = estimator_(index.lod, index.m_idx, index.n_idx);
+        chunk.height_map = Eigen::MatrixXf::Random(lod_res, lod_res) * 4;
+        chunk.meta_data = estimator_(index.lod, index.u_idx, index.v_idx);
         quad_tree_.insert(index, std::move(chunk));
     } else if (reside == ChunkReside::InStorage) {
         lruEvict();
@@ -102,7 +102,7 @@ ChunkReside Landscape::hasChunk(const utils::QuadNodeIndex &index) const {
     auto path = storage_path_;
     // check if in disk or memory
     bool in_storage =
-        std::filesystem::exists(path.append(utils::format("lod{}_m{}_n{}.bin", index.lod, index.m_idx, index.n_idx)));
+        std::filesystem::exists(path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx)));
 
     return in_memory ? ChunkReside::InMemory : (in_storage ? ChunkReside::InStorage : ChunkReside::None);
 }
@@ -129,13 +129,13 @@ void Landscape::fromTerrainCells(std::unordered_map<std::pair<u32, u32>, Terrain
             weight(static_cast<i32>(point.kind)) = point.confidence;
             layer_weight[grid] += weight;
         }
-        u32 m_idx = grid.first / chunk_tiles;
-        u32 n_idx = grid.second / chunk_tiles;
-        u32 m_internal_idx = grid.first % resolution;
-        u32 n_internal_idx = grid.second % resolution;
-        std::pair<u32, u32> internal_grid(m_internal_idx, n_internal_idx);
-        utils::QuadNodeIndex index{leaf_lod, m_idx, n_idx};
-        // std::cout << "lod=" << leaf_lod << ",m=" << m_idx << ",n=" << n_idx << std::endl;
+        u32 u_idx = grid.first / chunk_tiles;
+        u32 v_idx = grid.second / chunk_tiles;
+        u32 u_internal_idx = grid.first % resolution;
+        u32 v_internal_idx = grid.second % resolution;
+        std::pair<u32, u32> internal_grid(u_internal_idx, v_internal_idx);
+        utils::QuadNodeIndex index{leaf_lod, u_idx, v_idx};
+        // std::cout << "lod=" << leaf_lod << ",u=" << u_idx << ",v=" << v_idx << std::endl;
         bool update_terrain = true;
         bool update_mesh = true;
         auto reside = hasChunk(index);
@@ -148,7 +148,7 @@ void Landscape::fromTerrainCells(std::unordered_map<std::pair<u32, u32>, Terrain
             chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
             chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
             chunk.layer_weight.resize(resolution * resolution, LayerWeight::Zero());
-            chunk.meta_data = estimator_(index.lod, index.m_idx, index.n_idx);
+            chunk.meta_data = estimator_(index.lod, index.u_idx, index.v_idx);
             quad_tree_.insert(index, std::move(chunk));
             // insert front
             lru_list_.emplace_front(flatten_id);
@@ -168,7 +168,7 @@ void Landscape::fromTerrainCells(std::unordered_map<std::pair<u32, u32>, Terrain
                 );
             }
             TerrainChunk &chunk = quad_tree_.getNodeData(index);
-            if (chunk.confidence(m_internal_idx, n_internal_idx) > 0.1) {
+            if (chunk.confidence(u_internal_idx, v_internal_idx) > 0.1) {
                 // excceed confidence bound, skip update height
                 update_terrain = false;
             }
@@ -197,9 +197,9 @@ void Landscape::fromTerrainCells(std::unordered_map<std::pair<u32, u32>, Terrain
             // total_weight
             //           << std::endl;
             // update chunk data
-            chunk.height_map(m_internal_idx, n_internal_idx) = height;
-            chunk.confidence(m_internal_idx, n_internal_idx) = conf;
-            chunk.layer_weight[m_internal_idx * resolution + n_internal_idx] = layer_weight[grid] / total_weight;
+            chunk.height_map(u_internal_idx, v_internal_idx) = height;
+            chunk.confidence(u_internal_idx, v_internal_idx) = conf;
+            chunk.layer_weight[u_internal_idx * resolution + v_internal_idx] = layer_weight[grid] / total_weight;
         }
         if (update_mesh) {
             chunk.meshes[internal_grid].insert(chunk.meshes[internal_grid].end(), cell.second.begin(),
@@ -218,7 +218,7 @@ void Landscape::lruEvict() {
         // const auto &chunk_data = chunk_data_[id];
         StableSerializer serializer;
         auto bin_path = storage_path_;
-        bin_path.append(utils::format("lod{}_m{}_n{}.bin", index.lod, index.m_idx, index.n_idx));
+        bin_path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx));
         serializer.write(bin_path.string(), chunk);
         quad_tree_.erase(index);
         id_to_iter_.erase(id);
@@ -233,7 +233,7 @@ void Landscape::loadChunkFromStorage(const utils::QuadNodeIndex &index) {
 
     StableDeserializer deserializer;
     auto bin_path = storage_path_;
-    bin_path.append(utils::format("lod{}_m{}_n{}.bin", index.lod, index.m_idx, index.n_idx));
+    bin_path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx));
     deserializer.read(bin_path.string(), chunk);
 
     quad_tree_.insert(index, std::move(chunk));
@@ -259,29 +259,27 @@ void Landscape::recursiveVisitNode(const utils::QuadNodeIndex &index, const Terr
         chunk = quad_tree_.node(index).data;
     } else {
         // Use default value, only need meta_data here
-        chunk.meta_data = estimator_(index.lod, index.m_idx, index.n_idx);
+        chunk.meta_data = estimator_(index.lod, index.u_idx, index.v_idx);
     }
     constexpr f32 base_sse = 8.0f;
 
     f32 sse_threshold = base_sse * (camera.screen_height / 1080.0f);
 
     if (camera.frustum.checkRelation(chunk.meta_data.sp_bound) == ShapeRelation::Disjoint) {
-        // std::cout << "chunk lod=" << index.lod << std::endl;
-        // std::cout << "chunk m=" << index.m_idx << std::endl;
-        // std::cout << "chunk n=" << index.n_idx << std::endl;
-        // std::cout << "sp bound radius=" << chunk.meta_data.sp_bound.radius() << std::endl;
-        // std::cout << "sp bound center=" << chunk.meta_data.sp_bound.center() << std::endl;
         return;
     }
-    if ((computeSSE(chunk, camera) < sse_threshold || index.lod == leaf_lod) &&
-        index.lod >= leaf_lod - resolution_power_) {
+    f64 distance = (chunk.meta_data.sp_bound.center() - camera.position_ecef).norm();
+    bool distance_near = distance < 4000 && index.lod >= leaf_lod - 1;
+    // std::cout << "chunk lod=" << index.lod << std::endl;
+    // std::cout << "distance=" << distance << std::endl;
+    if ((computeSSE(chunk, camera) < sse_threshold || index.lod == leaf_lod) && distance_near) {
         // push chunk id
         chunks.emplace_back(quad_tree_.indexToFlattenId(index));
         // std::cout << "intersection" << std::endl;
         // std::cout << "sse_threshold=" << sse_threshold << std::endl;
         // std::cout << "chunk lod=" << index.lod << std::endl;
-        // std::cout << "chunk m=" << index.m_idx << std::endl;
-        // std::cout << "chunk n=" << index.n_idx << std::endl;
+        // std::cout << "chunk u=" << index.u_idx << std::endl;
+        // std::cout << "chunk v=" << index.v_idx << std::endl;
         return;
     }
     for (const auto &child : quad_tree_.children(index)) {
@@ -343,49 +341,6 @@ Eigen::Matrix3d GlobalPosition::getENUBasisFromDirection(const Eigen::Vector3d &
     return basis;
 }
 
-template <typename T> Eigen::Vector3<T> cubeFaceToXYZ(u32 face, f64 u, f64 v) {
-    static_assert(is_any_same_v<T, f32, f64>, "type should only be f32 or f64");
-    f64 x = 0;
-    f64 y = 0;
-    f64 z = 0;
-    f64 uc = 2 * u - 1; // map [0,1] -> [-1,1]
-    f64 vc = 2 * v - 1;
-
-    switch (face) {
-    case 0:
-        x = 1;
-        y = vc;
-        z = -uc;
-        break; // +X face
-    case 1:
-        x = -1;
-        y = vc;
-        z = uc;
-        break; // -X face
-    case 2:
-        x = uc;
-        y = 1;
-        z = -vc;
-        break; // +Y face
-    case 3:
-        x = uc;
-        y = -1;
-        z = vc;
-        break; // -Y face
-    case 4:
-        x = uc;
-        y = vc;
-        z = 1;
-        break; // +Z face
-    case 5:
-        x = -uc;
-        y = vc;
-        z = -1;
-        break; // -Z face
-    }
-    return Eigen::Vector3<T>(x, y, z);
-}
-
 Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::path storage_path)
     : radius_(radius), lod_num_(lod_num) {
     f64 arc_length = 2 * M_PI * radius / 4;
@@ -398,27 +353,27 @@ Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::p
         auto prefix = utils::format("face{}", i);
         landscapes_[i] = std::make_unique<Landscape>(
             arc_length,
-            [this, i, arc_length, min_height, max_height, base_error](u32 lod, u32 m_idx, u32 n_idx) {
+            [this, i, arc_length, min_height, max_height, base_error](u32 lod, u32 u_idx, u32 v_idx) {
                 TerrainChunkMeta meta;
                 u32 tiles = (1 << lod);
                 // f64 arc_len = arc_length / (1 << lod);
                 // f64 sphere_radius = Eigen::Vector3d(arc_len, arc_len, (max_height - min_height)).norm() / 2;
-                // f64 u = static_cast<f64>(n_idx + 0.5) / tiles;
-                // f64 v = static_cast<f64>(m_idx + 0.5) /tiles;
+                // f64 u = static_cast<f64>(u_idx + 0.5) / tiles;
+                // f64 v = static_cast<f64>(v_idx + 0.5) /tiles;
                 // Eigen::Vector3d center_dir = cubeFaceToXYZ<f64>(i, u, v).normalized();
                 // Eigen::Vector3d center = center_dir * (radius_ + (min_height + max_height) / 2);
                 // meta.sp_bound = SphereBound3d(sphere_radius, std::move(center));
 
-                f64 u0 = static_cast<f64>(n_idx) / tiles;
-                f64 v0 = static_cast<f64>(m_idx) / tiles;
-                f64 u1 = static_cast<f64>(n_idx + 1) / tiles;
-                f64 v1 = static_cast<f64>(m_idx + 1) / tiles;
+                f64 u0 = static_cast<f64>(u_idx) / tiles;
+                f64 v0 = static_cast<f64>(v_idx) / tiles;
+                f64 u1 = static_cast<f64>(u_idx + 1) / tiles;
+                f64 v1 = static_cast<f64>(v_idx + 1) / tiles;
                 std::vector<Eigen::Vector3d> points;
                 Eigen::Vector3d center(0, 0, 0);
-                Eigen::Vector3d dir00 = cubeFaceToXYZ<f64>(i, u0, v0).normalized();
-                Eigen::Vector3d dir01 = cubeFaceToXYZ<f64>(i, u0, v1).normalized();
-                Eigen::Vector3d dir10 = cubeFaceToXYZ<f64>(i, u1, v0).normalized();
-                Eigen::Vector3d dir11 = cubeFaceToXYZ<f64>(i, u1, v1).normalized();
+                Eigen::Vector3d dir00 = cubeFaceToXYZ<f64>(i, 2 * u0 - 1, 2 * v0 - 1).normalized();
+                Eigen::Vector3d dir01 = cubeFaceToXYZ<f64>(i, 2 * u0 - 1, 2 * v1 - 1).normalized();
+                Eigen::Vector3d dir10 = cubeFaceToXYZ<f64>(i, 2 * u1 - 1, 2 * v0 - 1).normalized();
+                Eigen::Vector3d dir11 = cubeFaceToXYZ<f64>(i, 2 * u1 - 1, 2 * v1 - 1).normalized();
                 points.emplace_back(dir00 * (radius_ + min_height));
                 points.emplace_back(dir00 * (radius_ + max_height));
 
@@ -445,19 +400,47 @@ Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::p
             },
             lod_num, resolution_power, storage_path.append(prefix));
     }
+    /// Face    Id	 Normal	   u direction	v direction
+    /// +X      0   (1,0,0)	        +Y	        +Z
+    /// [1, y, z].T = P*[u v 1].T
+    permutation_matrix_[0] << 0, 0, 1, 1, 0, 0, 0, 1, 0;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// -X      1   (-1,0,0)	    -Y	        +Z
+    /// [-1, y, z].T = P*[u v 1].T
+    permutation_matrix_[1] << 0, 0, -1, -1, 0, 0, 0, 1, 0;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// +Y	    2   (0,1,0)	        -X	        +Z
+    /// [x, 1, z].T = P*[u v 1].T
+    permutation_matrix_[2] << -1, 0, 0, 0, 0, 1, 0, 1, 0;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// -Y	    3   (0,-1,0)	    +X	        +Z
+    /// [x, -1, z].T = P*[u v 1].T
+    permutation_matrix_[3] << 1, 0, 0, 0, 0, -1, 0, 1, 0;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// +Z	    4   (0,0,1)	        +Y	        -X
+    /// [x, y, 1].T = P*[u v 1].T
+    permutation_matrix_[4] << 0, -1, 0, 1, 0, 0, 0, 0, 1;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// -Z	    5   (0,0,-1)	    +Y	        +X
+    /// [x, y, -1].T = P*[u v 1].T
+    permutation_matrix_[5] << 0, 1, 0, 1, 0, 0, 0, 0, -1;
+    /// NOTE: Take cube face u,v as a,b, [-1,1]x[-1,1],
+    /// sphere as uv, q is a direction of sphere, w is unit direction
+    /// q = P*[u v 1] = P*[f_u(a, b), f_v(a, b), 1]
+    /// w = q.normalized()
 }
 
 void Planet::generateChunk(const GlobalPosition &gps) {
     u32 leaf_lod = lodNum() - 1;
     u32 max_lod = leaf_lod + resolutionPower();
     u32 resolution = 1 << resolutionPower();
-    auto [face, m_idx, n_idx] = Planet::mapToTile(gps.gpsToUnit(), leaf_lod);
+    auto [face, u_idx, v_idx] = Planet::mapToTile(gps.gpsToUnit(), leaf_lod);
     auto *landscape = getLandscape(face);
     f64 step = 1.0 / resolution;           // pixel step in local UV
     f64 tile_size = 1.0 / (1 << leaf_lod); // size of one tile in UV
-    f64 tile_u0 = m_idx * tile_size;
-    f64 tile_v0 = n_idx * tile_size;
-    // utils::QuadNodeIndex index{leaf_lod, m_idx, n_idx};
+    f64 tile_u0 = u_idx * tile_size;
+    f64 tile_v0 = v_idx * tile_size;
+    // utils::QuadNodeIndex index{leaf_lod, u_idx, v_idx};
     Eigen::MatrixXf height_map(resolution, resolution);
 
     std::mt19937 rng{std::random_device{}()};
@@ -479,7 +462,7 @@ void Planet::generateChunk(const GlobalPosition &gps) {
             height_map(i, j) = height_dist(rng);
         }
     }
-    landscape[face].addChunk(leaf_lod, m_idx, n_idx, std::move(height_map));
+    landscape[face].addChunk(leaf_lod, u_idx, v_idx, std::move(height_map));
 }
 
 const TerrainChunk &Planet::loadChunk(u32 fid, const utils::QuadNodeIndex &index) const {
@@ -505,10 +488,24 @@ TerrainChunkId Planet::getChunkFlattenId(u32 fid, const utils::QuadNodeIndex &in
 Eigen::Vector3d Planet::getChunkCenter(u32 fid, const utils::QuadNodeIndex &index) const {
     u32 tiles = (1 << index.lod);
 
-    f64 u = static_cast<f64>(index.n_idx + 0.5) / tiles;
-    f64 v = static_cast<f64>(index.m_idx + 0.5) / tiles;
-    Eigen::Vector3d dir = cubeFaceToXYZ<f64>(fid, u, v).normalized();
+    f64 u = static_cast<f64>(index.u_idx + 0.5) / tiles;
+    f64 v = static_cast<f64>(index.v_idx + 0.5) / tiles;
+    Eigen::Vector3d dir = cubeFaceToXYZ<f64>(fid, 2 * u - 1, 2 * v - 1).normalized();
     return dir * radius_;
+}
+
+std::pair<f64, f64> Planet::tangentWarpFunction(f64 a, f64 b) const {
+    constexpr f64 theta = 0.8687; // optimal
+    f64 u = std::tan(a * theta) / std::tan(theta);
+    f64 v = std::tan(b * theta) / std::tan(theta);
+    return {u, v};
+}
+
+std::pair<f64, f64> Planet::inverseTangentWarpFunction(f64 u, f64 v) const {
+    constexpr f64 theta = 0.8687; // optimal
+    f64 a = std::atan(u * std::tan(theta)) / theta;
+    f64 b = std::atan(v * std::tan(theta)) / theta;
+    return {a, b};
 }
 
 Landscape *Planet::getLandscape(u32 idx) {
