@@ -14,7 +14,7 @@ const std::unordered_map<std::string, TerrainMeshKind> mesh_kind_map = {{"car", 
 PyLandscape::PyLandscape(f64 length, u32 lod_num, u32 resolution_power)
     : landscape_(
           length,
-          [](u32 lod, u32 m_idx, u32 n_idx) {
+          [](u32 lod, u32 u_idx, u32 v_idx) {
               /// TODO: impl correct logic
               TerrainChunkMeta meta;
               return meta;
@@ -78,11 +78,11 @@ void PyPlanet::addPointsCloud(const std::string &label, const Eigen::Ref<const E
         Eigen::Vector3d pos = world_pos.col(i);
         f64 conf = confidence(i);
         f64 height = pos.norm() - radius;
-        auto [fid, m, n] = Planet::mapToTile(pos, max_lod);
+        auto [fid, u_idx, v_idx] = Planet::mapToTile(pos, max_lod);
         // std::cout << "label=" << label << std::endl;
         TerrainLayerKind kind = layer_kind_map.at(label);
         TerrainSurfaceCell tv{static_cast<f32>(height), static_cast<f32>(conf), kind};
-        std::pair<u32, u32> grid(m, n);
+        std::pair<u32, u32> grid(u_idx, v_idx);
         cells_[fid][grid].first.emplace_back(tv);
     }
 }
@@ -95,9 +95,9 @@ void PyPlanet::addMesh(const std::string &label, const Eigen::Ref<const Eigen::V
     f64 radius = planet_.radius();
     // std::cout << "label=" << label << std::endl;
     TerrainMeshKind kind = mesh_kind_map.at(label);
-    auto [fid, m, n] = Planet::mapToTile(center, max_lod);
+    auto [fid, u_idx, v_idx] = Planet::mapToTile(center, max_lod);
     f64 center_height = center.norm() - radius;
-    std::pair<u32, u32> grid(m, n);
+    std::pair<u32, u32> grid(u_idx, v_idx);
     Eigen::Matrix3f orient = Eigen::Matrix3f::Identity();
     orient(0, 0) = std::cos(yaw);
     orient(0, 1) = std::sin(yaw);

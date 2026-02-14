@@ -43,7 +43,6 @@ private:
         f32 height_max;
         Texture2D height_map;
         std::array<Texture2D, 4> layer_weight_map;
-        bool active{true};
     };
     RenderContext *ctx_;
     Shader shader_;
