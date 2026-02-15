@@ -40,12 +40,14 @@ vec3 cubeUVToXYZ(int fid, vec2 ab) {
 void main()
 {
     // local coordinates centered on chunk
-    int tiles = (1 << lod);
-    float size_per_tile = 2.0 / float(tiles);
-    vec2 base_uv = vec2(-1.0 + size_per_tile * float(u_idx), -1.0 + size_per_tile * float(v_idx));
-    vec2 local_uv = size_per_tile * uv;
 
-    vec3 dir = normalize(cubeUVToXYZ(face_id, base_uv + local_uv));
+    float tiles = float(1 << lod);
+
+    vec2 cube_uv = (vec2(float(u_idx), float(v_idx)) + uv) / tiles;
+
+    vec2 dir_uv = cube_uv * 2.0 - 1.0;
+
+    vec3 dir = normalize(cubeUVToXYZ(face_id, dir_uv));
 
     float h = height_min + texture(height_map, uv).r * (height_max - height_min);
     // world_offset = dir * (planet_radius + h) - anchor_dir * (planet_radius + anchor_height)

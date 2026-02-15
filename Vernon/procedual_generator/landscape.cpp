@@ -230,19 +230,14 @@ void Landscape::lruEvict() {
 void Landscape::loadChunkFromStorage(const utils::QuadNodeIndex &index) {
     TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
     TerrainChunk chunk;
-
+    // write chunk to file
     StableDeserializer deserializer;
     auto bin_path = storage_path_;
     bin_path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx));
     deserializer.read(bin_path.string(), chunk);
-
+    // update quadtree
     quad_tree_.insert(index, std::move(chunk));
-    // write to chunk
-    /// TODO:replace fake data to real data
-    // u32 resolution = 1 << resolution_power_;
-    // chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
-    // chunk.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
-    // chunk.layer_weight.resize(resolution * resolution, LayerWeight::Zero());
+
     lru_list_.emplace_front(flatten_id);
     id_to_iter_[flatten_id] = lru_list_.begin();
 }
@@ -270,16 +265,10 @@ void Landscape::recursiveVisitNode(const utils::QuadNodeIndex &index, const Terr
     }
     f64 distance = (chunk.meta_data.sp_bound.center() - camera.position_ecef).norm();
     bool distance_near = distance < 4000 && index.lod >= leaf_lod - 1;
-    // std::cout << "chunk lod=" << index.lod << std::endl;
-    // std::cout << "distance=" << distance << std::endl;
+    // bool distance_near = distance < 4000 && index.lod >= leaf_lod - resolution_power_;
     if ((computeSSE(chunk, camera) < sse_threshold || index.lod == leaf_lod) && distance_near) {
         // push chunk id
         chunks.emplace_back(quad_tree_.indexToFlattenId(index));
-        // std::cout << "intersection" << std::endl;
-        // std::cout << "sse_threshold=" << sse_threshold << std::endl;
-        // std::cout << "chunk lod=" << index.lod << std::endl;
-        // std::cout << "chunk u=" << index.u_idx << std::endl;
-        // std::cout << "chunk v=" << index.v_idx << std::endl;
         return;
     }
     for (const auto &child : quad_tree_.children(index)) {
@@ -290,9 +279,6 @@ void Landscape::recursiveVisitNode(const utils::QuadNodeIndex &index, const Terr
 f32 Landscape::computeSSE(const TerrainChunk &chunk, const TerrainCameraParam &camera) const {
     f32 distance = (chunk.meta_data.sp_bound.center() - camera.position_ecef).norm();
     f32 sse = (chunk.meta_data.geometric_error * camera.screen_height) / (distance * std::tan(camera.fov * 0.5f));
-    // std::cout << "sp_bound center=" << chunk.meta_data.sp_bound.center() << std::endl;
-    // std::cout << "camera position_ecef=" << camera.position_ecef << std::endl;
-    // std::cout << "sse=" << sse << std::endl;
     return sse;
 }
 
@@ -353,16 +339,9 @@ Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::p
         auto prefix = utils::format("face{}", i);
         landscapes_[i] = std::make_unique<Landscape>(
             arc_length,
-            [this, i, arc_length, min_height, max_height, base_error](u32 lod, u32 u_idx, u32 v_idx) {
+            [this, i, min_height, max_height, base_error](u32 lod, u32 u_idx, u32 v_idx) {
                 TerrainChunkMeta meta;
                 u32 tiles = (1 << lod);
-                // f64 arc_len = arc_length / (1 << lod);
-                // f64 sphere_radius = Eigen::Vector3d(arc_len, arc_len, (max_height - min_height)).norm() / 2;
-                // f64 u = static_cast<f64>(u_idx + 0.5) / tiles;
-                // f64 v = static_cast<f64>(v_idx + 0.5) /tiles;
-                // Eigen::Vector3d center_dir = cubeFaceToXYZ<f64>(i, u, v).normalized();
-                // Eigen::Vector3d center = center_dir * (radius_ + (min_height + max_height) / 2);
-                // meta.sp_bound = SphereBound3d(sphere_radius, std::move(center));
 
                 f64 u0 = static_cast<f64>(u_idx) / tiles;
                 f64 v0 = static_cast<f64>(v_idx) / tiles;
@@ -436,23 +415,18 @@ void Planet::generateChunk(const GlobalPosition &gps) {
     u32 resolution = 1 << resolutionPower();
     auto [face, u_idx, v_idx] = Planet::mapToTile(gps.gpsToUnit(), leaf_lod);
     auto *landscape = getLandscape(face);
-    f64 step = 1.0 / resolution;           // pixel step in local UV
-    f64 tile_size = 1.0 / (1 << leaf_lod); // size of one tile in UV
-    f64 tile_u0 = u_idx * tile_size;
-    f64 tile_v0 = v_idx * tile_size;
-    // utils::QuadNodeIndex index{leaf_lod, u_idx, v_idx};
+    f64 tile_size = 2.0 / (1 << leaf_lod); // size of one tile in UV
     Eigen::MatrixXf height_map(resolution, resolution);
 
     std::mt19937 rng{std::random_device{}()};
     std::uniform_real_distribution<f32> height_dist(-0.5, 2.0);
     for (u32 i = 0; i < resolution; ++i) {
         for (u32 j = 0; j < resolution; ++j) {
-            // UV inside this tile
-            f64 u = tile_u0 + (i + 0.5) * tile_size / resolution;
-            f64 v = tile_v0 + (j + 0.5) * tile_size / resolution;
-
+            // UV inside this tile, [-1, 1]
+            f64 u = (u_idx + (i + 0.5) / resolution) * tile_size;
+            f64 v = (v_idx + (j + 0.5) / resolution) * tile_size;
             // map u,v to cube face
-            Eigen::Vector3f pos_on_face = cubeFaceToXYZ<f32>(face, u, v);
+            Eigen::Vector3f pos_on_face = cubeFaceToXYZ<f32>(face, 2 * u - 1, 2 * v - 1);
 
             // normalize to unit sphere
             Eigen::Vector3f unit_pos = pos_on_face.normalized();
@@ -462,7 +436,7 @@ void Planet::generateChunk(const GlobalPosition &gps) {
             height_map(i, j) = height_dist(rng);
         }
     }
-    landscape[face].addChunk(leaf_lod, u_idx, v_idx, std::move(height_map));
+    landscape->addChunk(leaf_lod, u_idx, v_idx, std::move(height_map));
 }
 
 const TerrainChunk &Planet::loadChunk(u32 fid, const utils::QuadNodeIndex &index) const {
@@ -518,7 +492,6 @@ Landscape *Planet::getLandscape(u32 idx) {
 void Planet::regionSelection(const TerrainCameraParam &camera,
                              std::unordered_map<u32, std::vector<TerrainChunkId>> &chunks) const {
     for (u32 i = 0; i < 6; ++i) {
-        std::cout << "check fid=" << i << std::endl;
         landscapes_[i]->regionSelection(camera, chunks[i]);
     }
 }

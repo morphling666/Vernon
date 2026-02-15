@@ -150,7 +150,8 @@ void PlanetRenderPass::update(const GlobalPosition &anchor) {
     u32 leaf_lod = planet->lodNum() - 1;
     camera_param_ = calculateTerrainCameraParam(*persp_camera, anchor_ecef, enu_basis);
     auto [fid, u_idx, v_idx] = Planet::mapToTile(camera_param_.position_ecef, leaf_lod);
-    // std::cout << "camera_pos idx, fid=" << fid << ",m=" << m_idx << ",n=" << n_idx << std::endl;
+    // std::cout << "camera_pos idx, fid=" << fid << ",leaf_lod=" << leaf_lod << ",u=" << u_idx << ",v=" << v_idx
+    //           << std::endl;
     std::unordered_map<u32, std::vector<TerrainChunkId>> chunks;
     // chunks[fid].emplace_back(planet->getChunkFlattenId(fid, utils::QuadNodeIndex{leaf_lod, u_idx, v_idx}));
     planet->regionSelection(camera_param_, chunks);
@@ -159,8 +160,8 @@ void PlanetRenderPass::update(const GlobalPosition &anchor) {
         for (const auto &flatten_id : chunk_ids) {
             auto index = planet->getChunkIndex(fid, flatten_id);
             const TerrainChunk &chunk = planet->loadChunk(fid, index);
-            std::cout << "chunk idx, fid=" << fid << ",lod=" << index.lod << ",u=" << index.u_idx
-                      << ",v=" << index.v_idx << std::endl;
+            // std::cout << "chunk idx, fid=" << fid << ",lod=" << index.lod << ",u=" << index.u_idx
+            //           << ",v=" << index.v_idx << std::endl;
             // quantize
             f32 height_min = chunk.height_map.minCoeff();
             f32 height_max = chunk.height_map.maxCoeff();
@@ -250,6 +251,7 @@ void PlanetRenderPass::render() {
             std::cout << "warning: render lod:" << lod << std::endl;
             continue;
         }
+
         emitter_.addStreamBuffer(renderer_->getStreamBuffer(mip_level));
         emitter_.setIndexBuffer(renderer_->getIndexBuffer(mip_level));
 
@@ -278,6 +280,7 @@ void PlanetRenderPass::render() {
                 emitter_.drawCall(DrawMode::Triangles);
             }
         }
+        emitter_.clear();
     }
 
     // release shader
