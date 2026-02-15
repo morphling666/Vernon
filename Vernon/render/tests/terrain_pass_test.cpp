@@ -21,16 +21,16 @@ public:
     }
     const GlobalPosition &anchor() const { return anchor_; }
     void fixedUpdate() override {
-        camera_->translateInRefFrame(Eigen::Vector3f(0.3, 0.3, 0), utils::Frame3f());
+        camera_->translateInRefFrame(Eigen::Vector3f(0.1, 0.1, 0), utils::Frame3f());
         pass_->update(anchor_);
     }
 
 private:
-    i32 count_{0};
     PerspectiveCamera *camera_;
     Planet *planet_;
     PlanetRenderPass *pass_;
-    GlobalPosition anchor_{0, 0, 10};
+    GlobalPosition anchor_{31, 121, 10};
+    // GlobalPosition anchor_{80, 121, 10};
 };
 
 TEST_F(TerrainPassTest, Planet) {
