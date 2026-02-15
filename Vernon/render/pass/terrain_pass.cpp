@@ -130,7 +130,7 @@ TerrainCameraParam calculateTerrainCameraParam(const PerspectiveCamera &camera, 
 
 PlanetRenderPass::PlanetRenderPass(RenderContext *context, PlanetRenderer *renderer)
     : RenderPass("PlanetPass"), ctx_(context), renderer_(renderer) {
-    shader_.shaderInit(vernon_base_dir + "shaders/terrain/landscape.vert",
+    shader_.shaderInit(vernon_base_dir + "shaders/terrain/planet.vert",
                        vernon_base_dir + "shaders/terrain/landscape.frag");
     // layer_map_[0].createTexture(vernon_base_dir + "assets/models/cave/siEoZ_2K_Albedo.jpg");
     layer_map_[0].createTexture(vernon_base_dir +
@@ -152,6 +152,7 @@ void PlanetRenderPass::update(const GlobalPosition &anchor) {
     auto [fid, u_idx, v_idx] = Planet::mapToTile(camera_param_.position_ecef, leaf_lod);
     // std::cout << "camera_pos idx, fid=" << fid << ",m=" << m_idx << ",n=" << n_idx << std::endl;
     std::unordered_map<u32, std::vector<TerrainChunkId>> chunks;
+    // chunks[fid].emplace_back(planet->getChunkFlattenId(fid, utils::QuadNodeIndex{leaf_lod, u_idx, v_idx}));
     planet->regionSelection(camera_param_, chunks);
 
     for (const auto &[fid, chunk_ids] : chunks) {
@@ -176,17 +177,20 @@ void PlanetRenderPass::update(const GlobalPosition &anchor) {
                 height_map_u8[i] =
                     std::clamp<f32>((chunk.height_map(u_idx, v_idx) - height_min) / height_range, 0, 1) * 255;
             }
-            /// TODO: fix relative_offset, calculate offset between anchor and chunk, use 0 as test
-            Eigen::Vector3d center = planet->getChunkCenter(fid, index);
-            Eigen::Vector3f offset = (enu_basis.transpose() * (center - anchor_ecef)).cast<f32>();
-            Eigen::Matrix3f chunk_local_to_anchor =
-                (enu_basis.transpose() * GlobalPosition::getENUBasisFromDirection(center)).cast<f32>();
-            chunks_[index.lod][fid][flatten_id].relative_offset = std::move(offset);
-            chunks_[index.lod][fid][flatten_id].local_to_anchor =
-                utils::Reorthonormalize<f32, 3>(chunk_local_to_anchor);
-            chunks_[index.lod][fid][flatten_id].chunk_size = static_cast<f32>(planet->getChunkSize(index.lod));
+            // Eigen::Vector3d center = planet->getChunkCenter(fid, index);
+            // Eigen::Vector3f offset = (enu_basis.transpose() * (center - anchor_ecef)).cast<f32>();
+            // Eigen::Matrix3f chunk_local_to_anchor =
+            //     (enu_basis.transpose() * GlobalPosition::getENUBasisFromDirection(center)).cast<f32>();
+            // chunks_[index.lod][fid][flatten_id].relative_offset = std::move(offset);
+            // chunks_[index.lod][fid][flatten_id].local_to_anchor =
+            //     utils::Reorthonormalize<f32, 3>(chunk_local_to_anchor);
+            // chunks_[index.lod][fid][flatten_id].chunk_size = static_cast<f32>(planet->getChunkSize(index.lod));
             chunks_[index.lod][fid][flatten_id].height_min = height_min;
             chunks_[index.lod][fid][flatten_id].height_max = height_max;
+
+            chunks_[index.lod][fid][flatten_id].lod = index.lod;
+            chunks_[index.lod][fid][flatten_id].u_idx = index.u_idx;
+            chunks_[index.lod][fid][flatten_id].v_idx = index.v_idx;
 
             GLTexImage2D tex_img;
             tex_img.format = GL_RED;
@@ -200,10 +204,6 @@ void PlanetRenderPass::update(const GlobalPosition &anchor) {
                  {GL_TEXTURE_MAG_FILTER, GL_LINEAR}},
                 height_map_u8.data());
             // std::cout << "center=" << center << std::endl;
-            //  std::cout << "chun enu=" << GlobalPosition::getENUBasisFromDirection(center) << std::endl;
-            // std::cout << "offset=" << chunks_[index.lod][fid][flatten_id].relative_offset << std::endl;
-            //  std::cout << "chunk_local_to_anchor=" << chunks_[index.lod][fid][flatten_id].local_to_anchor <<
-            // std::cout << "chunk_size=" << chunks_[index.lod][fid][flatten_id].chunk_size << std::endl;
             //  std::cout << "rows=" << chunk.height_map.rows() << std::endl;
             //  std::cout << "cols=" << chunk.height_map.cols() << std::endl;
             //  std::cout << "height_min=" << height_min << std::endl;
@@ -212,6 +212,8 @@ void PlanetRenderPass::update(const GlobalPosition &anchor) {
     }
 
     enu_basis_ = enu_basis.cast<f32>();
+    anchor_dir_ = unit_pos.cast<f32>().normalized();
+    anchor_height_ = anchor.altitude;
     // std::cout << "enu_basis=" << enu_basis_ << std::endl;
 
     // std::cout << "view=" << camera->view() << std::endl;
@@ -227,6 +229,12 @@ void PlanetRenderPass::render() {
     shader_.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
     Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
     shader_.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
+
+    f32 radius = planet->radius();
+    shader_.SetUniformLocation(&radius, SCALAR_FLOAT, 1, "planet_radius");
+    shader_.SetUniformLocation(enu_basis_.data(), MATRIX3x3, 1, "anchor_basis");
+    shader_.SetUniformLocation(anchor_dir_.data(), VECTOR3, 1, "anchor_dir");
+    shader_.SetUniformLocation(&anchor_height_, SCALAR_FLOAT, 1, "anchor_height");
 
     i32 layer_num = 1;
     for (i32 i = 0; i < layer_num; ++i) {
@@ -246,12 +254,13 @@ void PlanetRenderPass::render() {
         emitter_.setIndexBuffer(renderer_->getIndexBuffer(mip_level));
 
         for (const auto &[fid, chunks] : face_chunks) {
+            shader_.SetUniformLocation(&fid, SCALAR_INT, 1, "face_id");
             for (const auto &[flatten_id, chunk] : chunks) {
 
-                shader_.SetUniformLocation(chunk.local_to_anchor.data(), MATRIX3x3, 1, "local_to_anchor");
-                shader_.SetUniformLocation(chunk.relative_offset.data(), VECTOR3, 1, "relative_offset");
+                shader_.SetUniformLocation(&chunk.lod, SCALAR_INT, 1, "lod");
+                shader_.SetUniformLocation(&chunk.u_idx, SCALAR_INT, 1, "u_idx");
+                shader_.SetUniformLocation(&chunk.v_idx, SCALAR_INT, 1, "v_idx");
 
-                shader_.SetUniformLocation(&chunk.chunk_size, SCALAR_FLOAT, 1, "chunk_size");
                 shader_.SetUniformLocation(&chunk.height_min, SCALAR_FLOAT, 1, "height_min");
                 shader_.SetUniformLocation(&chunk.height_max, SCALAR_FLOAT, 1, "height_max");
 

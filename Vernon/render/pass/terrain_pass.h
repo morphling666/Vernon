@@ -36,9 +36,9 @@ public:
 
 private:
     struct ChunkInfo {
-        Eigen::Vector3f relative_offset;
-        Eigen::Matrix3f local_to_anchor;
-        f32 chunk_size;
+        i32 lod;
+        i32 u_idx;
+        i32 v_idx;
         f32 height_min;
         f32 height_max;
         Texture2D height_map;
@@ -47,7 +47,9 @@ private:
     RenderContext *ctx_;
     Shader shader_;
     std::array<Texture2D, 4> layer_map_;
+    Eigen::Vector3f anchor_dir_;
     Eigen::Matrix3f enu_basis_;
+    f32 anchor_height_;
     PlanetRenderer *renderer_;
     TerrainCameraParam camera_param_;
     // std::unordered_map<i32, std::unordered_map<TerrainChunkId, ChunkInfo>> chunks_;

@@ -20,7 +20,7 @@ out vec2 frag_uv;
 void main()
 {
     // local coordinates centered on chunk
-    vec2 local_xy = (uv-0.5) * chunk_size*1.3;
+    vec2 local_xy = (uv-0.5) * chunk_size;
 
     float h = height_min + texture(height_map, uv).r * (height_max - height_min);
 
