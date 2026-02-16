@@ -82,6 +82,73 @@ Eigen::Matrix3d GlobalPosition::getENUBasisFromDirection(const Eigen::Vector3d &
     return basis;
 }
 
+TerrainCameraParam calculateTerrainCameraParam(const PerspectiveCamera &camera, const Eigen::Vector3d &anchor_ecef,
+                                               const Eigen::Matrix3d &enu_basis) {
+    TerrainCameraParam param;
+    Frustum3d region;
+    f64 fov = camera.fov();
+    f64 near_z = camera.zNear();
+    f64 far_z = camera.zFar();
+    f64 half_h = far_z * std::tan(fov * 0.5);
+    f64 aspect = camera.width() / camera.height();
+    f64 half_w = half_h * aspect;
+    // camera local frame
+    const auto &local_offset = camera.relativeOrigin();
+    // make sure it already align with ENU basis (often transform from slam to enu)
+    const auto &local_rotation = camera.relativeAxis();
+    // calculate global camera pose here
+    Eigen::Vector3d camera_offset_ecef = enu_basis * local_offset.cast<double>();
+    Eigen::Vector3d camera_pos_ecef = anchor_ecef + camera_offset_ecef;
+    Eigen::Matrix3d camera_global_rotation = enu_basis * local_rotation.cast<double>();
+
+    Eigen::Vector3d dir = -camera_global_rotation.col(2);
+    Eigen::Vector3d u = -camera_global_rotation.col(0);
+    Eigen::Vector3d v = camera_global_rotation.col(1);
+
+    Eigen::Vector3d far_dist = far_z * dir;
+    const Eigen::Vector3d &position = camera_pos_ecef;
+
+    region.near_plane = {position + near_z * dir, -dir};
+    region.far_plane = {position + far_z * dir, dir};
+    region.right_plane = {position, -v.cross(far_dist - half_w * u)};
+    region.left_plane = {position, v.cross(far_dist + half_w * u)};
+    region.top_plane = {position, -u.cross(far_dist + half_h * v)};
+    region.bottom_plane = {position, u.cross(far_dist - half_h * v)};
+    // corner position
+    f64 near_half_h = near_z * std::tan(fov * 0.5);
+    f64 near_half_w = near_half_h * aspect;
+    // near 4 corner position
+    Eigen::Vector3d near_middle = position + near_z * dir;
+    Eigen::Vector3d near_left_middle = near_middle + near_half_w * u;
+    Eigen::Vector3d near_right_middle = near_middle - near_half_w * u;
+    region.near_left_bottom = near_left_middle - near_half_h * v;
+    region.near_left_top = near_left_middle + near_half_h * v;
+    region.near_right_bottom = near_right_middle - near_half_h * v;
+    region.near_right_top = near_right_middle + near_half_h * v;
+    // far 4 corner position
+    Eigen::Vector3d far_middle = position + far_z * dir;
+    Eigen::Vector3d far_left_middle = far_middle + half_w * u;
+    Eigen::Vector3d far_right_middle = far_middle - half_w * u;
+    region.far_left_bottom = far_left_middle - half_h * v;
+    region.far_left_top = far_left_middle + half_h * v;
+    region.far_right_bottom = far_right_middle - half_h * v;
+    region.far_right_top = far_right_middle + half_h * v;
+
+    param.frustum = std::move(region);
+    param.fov = fov;
+    param.position_ecef = std::move(camera_pos_ecef);
+    param.rotation_ecef = std::move(camera_global_rotation);
+    param.screen_width = camera.width();
+    param.screen_height = camera.height();
+    // std::cout << "fov=" << param.fov << std::endl;
+    // std::cout << "local rot=" << local_rotation << std::endl;
+    // std::cout << "position_ecef=" << param.position_ecef << std::endl;
+    // std::cout << "rotation_ecef=" << param.rotation_ecef << std::endl;
+    // std::cout << "screen_width=" << param.screen_width << std::endl;
+    // std::cout << "screen_height=" << param.screen_height << std::endl;
+    return param;
+}
+
 Landscape::Landscape(f64 length, u32 lod_num, u32 resolution_power, Eigen::Vector3d normal,
                      std::filesystem::path storage_path)
     : length_(length), normal_(std::move(normal)), lod_num_(lod_num), resolution_power_(resolution_power),
