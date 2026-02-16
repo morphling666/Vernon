@@ -9,8 +9,8 @@ namespace vernon {
 
 void MeshMetaData::serialize(BinarySerializer &serialier) const {
     serialier << static_cast<u8>(kind);
+    serialier << center_height;
     serialier << size;
-    serialier << center;
     serialier << orient;
 }
 
@@ -18,8 +18,8 @@ void MeshMetaData::deserialize(BinaryDeserializer &deserializer) {
     u8 raw_kind = 0;
     deserializer >> raw_kind;
     kind = static_cast<TerrainMeshKind>(raw_kind);
+    deserializer >> center_height;
     deserializer >> size;
-    deserializer >> center;
     deserializer >> orient;
 }
 

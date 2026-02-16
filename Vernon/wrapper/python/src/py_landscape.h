@@ -22,7 +22,7 @@ private:
 class PyPlanet {
 public:
     PyPlanet(f64 raduis, u32 lod_num, u32 resolution_power);
-    void addPointsCloud(const std::string &label, const Eigen::Ref<const Eigen::MatrixXd> &world_pos,
+    void addPointsCloud(const std::string &label, const Eigen::Ref<const Eigen::MatrixXd> &local_pos,
                         const Eigen::Ref<const Eigen::VectorXd> &confidence);
     void addMesh(const std::string &label, const Eigen::Ref<const Eigen::VectorXd> &center, f64 length, f64 width,
                  f64 height, f64 yaw);
@@ -35,12 +35,12 @@ public:
 private:
     struct PointsData {
         TerrainLayerKind kind;
-        const Eigen::Ref<const Eigen::MatrixXd> pos;
-        const Eigen::Ref<const Eigen::VectorXd> confidence;
+        Eigen::Ref<const Eigen::MatrixXd> local_pos;
+        Eigen::Ref<const Eigen::VectorXd> confidence;
     };
     struct MeshData {
         TerrainMeshKind kind;
-        const Eigen::Ref<const Eigen::VectorXd> center;
+        Eigen::Ref<const Eigen::VectorXd> center;
         Eigen::Vector3f size;
         Eigen::Matrix3f orient;
     };

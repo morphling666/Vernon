@@ -38,8 +38,8 @@ struct MeshMetaData {
     void serialize(BinarySerializer &serialier) const;
     void deserialize(BinaryDeserializer &deserializer);
     TerrainMeshKind kind;
+    f32 center_height;
     Eigen::Vector3f size;
-    Eigen::Vector3f center;
     Eigen::Matrix3f orient;
 };
 
