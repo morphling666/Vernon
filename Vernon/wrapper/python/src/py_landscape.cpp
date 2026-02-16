@@ -12,14 +12,7 @@ const std::unordered_map<std::string, TerrainMeshKind> mesh_kind_map = {{"car", 
                                                                         {"building", TerrainMeshKind::Building}};
 
 PyLandscape::PyLandscape(f64 length, u32 lod_num, u32 resolution_power)
-    : landscape_(
-          length,
-          [](u32 lod, u32 u_idx, u32 v_idx) {
-              /// TODO: impl correct logic
-              TerrainChunkMeta meta;
-              return meta;
-          },
-          lod_num, resolution_power) {}
+    : landscape_(length, lod_num, resolution_power) {}
 
 void PyLandscape::addPointsCloud(const std::string &label, const Eigen::Ref<const Eigen::MatrixXd> &world_pos,
                                  const Eigen::Ref<const Eigen::VectorXd> &confidence) {

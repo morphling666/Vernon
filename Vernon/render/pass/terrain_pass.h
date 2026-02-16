@@ -4,8 +4,6 @@
 #include "procedual_generator/landscape.h"
 #include "render/render_pass.h"
 #include "render/renderer.h"
-#include "render/shader.h"
-#include "render/texture.h"
 
 namespace vernon::render {
 
@@ -52,11 +50,11 @@ private:
     f32 anchor_height_;
     PlanetRenderer *renderer_;
     TerrainCameraParam camera_param_;
-    // std::unordered_map<i32, std::unordered_map<TerrainChunkId, ChunkInfo>> chunks_;
+    // {lod, emitter}
+    std::unordered_map<u32, RenderCommandEmitter> emitters_;
     // {lod, {fid, {chunk_id, chunk}}}
     std::unordered_map<u32, std::unordered_map<u32, std::unordered_map<TerrainChunkId, ChunkInfo>>> chunks_;
     RenderCommandQueue queue_;
-    RenderCommandEmitter emitter_;
 };
 
 } // namespace vernon::render

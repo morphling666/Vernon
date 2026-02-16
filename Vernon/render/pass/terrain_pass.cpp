@@ -1,13 +1,6 @@
 #include "terrain_pass.h"
 #include "env.h"
-#include "procedual_generator/landscape.h"
-#include "render/render_pass.h"
-#include "render/renderer.h"
-#include "render/shader.h"
-#include "render/texture.h"
 #include "scene/scene.h"
-#include <unordered_map>
-#include <vector>
 
 namespace vernon::render {
 
@@ -215,10 +208,6 @@ void PlanetRenderPass::update(const GlobalPosition &anchor) {
     enu_basis_ = enu_basis.cast<f32>();
     anchor_dir_ = unit_pos.cast<f32>().normalized();
     anchor_height_ = anchor.altitude;
-    // std::cout << "enu_basis=" << enu_basis_ << std::endl;
-
-    // std::cout << "view=" << camera->view() << std::endl;
-    // std::cout << "projection=" << camera->projection() << std::endl;
 }
 
 void PlanetRenderPass::render() {
@@ -251,9 +240,11 @@ void PlanetRenderPass::render() {
             std::cout << "warning: render lod:" << lod << std::endl;
             continue;
         }
-
-        emitter_.addStreamBuffer(renderer_->getStreamBuffer(mip_level));
-        emitter_.setIndexBuffer(renderer_->getIndexBuffer(mip_level));
+        if (!emitters_.count(lod)) {
+            // each lod share same stream buffer and index buffer
+            emitters_[lod].addStreamBuffer(renderer_->getStreamBuffer(mip_level));
+            emitters_[lod].setIndexBuffer(renderer_->getIndexBuffer(mip_level));
+        }
 
         for (const auto &[fid, chunks] : face_chunks) {
             shader_.SetUniformLocation(&fid, SCALAR_INT, 1, "face_id");
@@ -276,11 +267,10 @@ void PlanetRenderPass::render() {
                 // }
                 std::vector<ShaderInput> inputs(1);
                 inputs[0] = ShaderInput{VertexAttrTag::UV2, 0, 1};
-                emitter_.bindVertexAttrs(shader_.getProgramID(), inputs);
-                emitter_.drawCall(DrawMode::Triangles);
+                emitters_[lod].bindVertexAttrs(shader_.getProgramID(), inputs);
+                emitters_[lod].drawCall(DrawMode::Triangles);
             }
         }
-        emitter_.clear();
     }
 
     // release shader
