@@ -1,9 +1,8 @@
 #ifndef DIVIDETREE_H
 #define DIVIDETREE_H
 
-#include "geometry/common/frustum.hpp"
 #include "reflection/serialization.h"
-#include "scene/object.h"
+#include "render/camera.h"
 #include "utils/parallel.h"
 #include "utils/quad_tree.h"
 #include "utils/types.h"
@@ -67,15 +66,6 @@ struct TerrainChunk {
     TerrainChunkMeta meta_data;
 };
 
-struct TerrainChunkNew {
-    std::unordered_map<std::pair<u32, u32>, std::vector<MeshMetaData>> meshes;
-    Eigen::MatrixX<u8> height_map;
-    Eigen::MatrixX<u8> confidence;
-    std::vector<Eigen::Vector<u8, static_cast<int>(TerrainLayerKind::Size)>> layer_weight;
-    f32 height_min;
-    f32 height_max;
-};
-
 using TerrainChunkId = u64;
 
 /// \brief gps data
@@ -104,6 +94,9 @@ struct TerrainCameraParam {
     f32 screen_width;
     f32 fov;
 };
+
+TerrainCameraParam calculateTerrainCameraParam(const PerspectiveCamera &camera, const Eigen::Vector3d &anchor_ecef,
+                                               const Eigen::Matrix3d &enu_basis);
 
 enum class ChunkReside : u8 { None, InMemory, InStorage };
 
