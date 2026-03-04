@@ -49,6 +49,7 @@ desktop = [
     "torch==2.7.0; sys_platform != 'darwin'",
     "torchvision==0.22.0; sys_platform != 'darwin'",
 ]
+isaaclab = ["isaaclab[isaacsim,all]==2.2.0; sys_platform != 'darwin'"]
 
 [tool.uv.sources]
 torch = [
@@ -81,4 +82,3 @@ fix = true
 # "ray[rllib]"
 # "gymnasium[mujoco]"
 # "mujoco"
-# isaaclab = ["isaaclab[isaacsim,all]==2.2.0; sys_platform != 'darwin'"]
