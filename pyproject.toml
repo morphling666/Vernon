@@ -6,6 +6,7 @@ requires-python = ">=3.11.9,<3.12"
 authors = [{ name = "Xinyu Yuan", email = "1282503538@qq.com" }]
 
 dependencies = [
+    "setuptools>=65.0.0",  # flatdict build needs pkg_resources; build without isolation
     "pybind11>=3.0.0",
     "sympy>=1.13.3",
     "numpy>=1.26,<2.0",
@@ -28,6 +29,8 @@ dependencies = [
 
 [tool.uv]
 python-preference = "managed"
+# flatdict 4.0.1 uses pkg_resources at build time but doesn't declare setuptools; build in venv
+no-build-isolation-package = ["flatdict"]
 
 [project.optional-dependencies]
 desktop = [
