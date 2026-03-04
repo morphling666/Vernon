@@ -52,16 +52,13 @@ if(EMBEDED_DEVICE)
     )
 else()
     if(ENABLE_ISAACLAB)
-        # Create or update venv based on pyproject.toml Python version
-        message(STATUS "Syncing venv with extra desktop and isaaclab")
         execute_process(
             COMMAND ${UV_EXECUTABLE} sync --extra desktop --extra isaaclab
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
         )
     else()
-        message(STATUS "Syncing venv with extra desktop")
         execute_process(
-            COMMAND ${UV_EXECUTABLE} sync --extra desktop
+            COMMAND ${UV_EXECUTABLE} sync --all-extras --no-extra isaaclab
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
         )
     endif()
