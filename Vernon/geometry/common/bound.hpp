@@ -199,40 +199,39 @@ public:
 
         return AxisAlignedBound(min_v, max_v);
     }
+    /// \brief Ray-AABB intersection via slab method; robust for any ray direction and box.
     RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
-        T lowt = 0;
-        T t;
-        bool hit = false;
-        Eigen::Vector<T, DIM> hitpoint;
+        const T eps = static_cast<T>(1e-9);
+        T t_min = std::numeric_limits<T>::lowest();
+        T t_max = std::numeric_limits<T>::max();
+        const auto &pos = ray.position();
+        const auto &dir = ray.direction();
 
-        if (inBound(ray.position())) {
+        if (inBound(pos)) {
             return RayIntersection<T>{true, 0};
         }
+
         for (int i = 0; i < DIM; ++i) {
-            if (ray.position()(i) <= min_vertex(i) && ray.direction()(i) > 0) {
-                t = (min_vertex(i) - ray.position()(i)) / ray.direction()(i);
-                if (t >= 0) {
-                    // Substitute t back into ray and check bounds and dist
-                    hitpoint = ray.position() + ray.direction() * t;
-                    if (inBound(hitpoint) && (!hit || t < lowt)) {
-                        hit = true;
-                        lowt = t;
-                    }
-                }
+            T d = dir(i);
+            T o = pos(i);
+            if (std::abs(d) < eps) {
+                if (o < min_vertex(i) || o > max_vertex(i))
+                    return RayIntersection<T>{false, 0};
+                continue;
             }
-            if (ray.position()(i) >= max_vertex(i) && ray.direction()(i) < 0) {
-                t = (max_vertex(i) - ray.position()(i)) / ray.direction()(i);
-                if (t >= 0) {
-                    // Substitute t back into ray and check bounds and dist
-                    hitpoint = ray.position() + ray.direction() * t;
-                    if (inBound(hitpoint) && (!hit || t < lowt)) {
-                        hit = true;
-                        lowt = t;
-                    }
-                }
+            T t0 = (min_vertex(i) - o) / d;
+            T t1 = (max_vertex(i) - o) / d;
+            if (t0 > t1) {
+                std::swap(t0, t1);
+            }
+            t_min = t_min > t0 ? t_min : t0;
+            t_max = t_max < t1 ? t_max : t1;
+            if (t_min > t_max) {
+                return RayIntersection<T>{false, 0};
             }
         }
-        return RayIntersection<T>{hit, lowt};
+        T hit_t = t_min >= 0 ? t_min : t_max;
+        return RayIntersection<T>{hit_t >= 0, hit_t >= 0 ? hit_t : 0};
     }
     bool boundIntersection(const AxisAlignedBound<T, DIM> &bound) const {
         for (int i = 0; i < DIM; ++i) {
