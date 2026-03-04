@@ -160,6 +160,7 @@ public:
 
     /// \brief get top-level boundbox
     geometry::AxisAlignedBound3f getRootBoundBox() const {
+        std::lock_guard<std::mutex> lk(tree_mutex_);
         if (root_ == nullptr) {
             Eigen::Vector3f vert(0.0, 0.0, 0.0);
             return geometry::AxisAlignedBound3f(vert, vert);
@@ -183,7 +184,10 @@ public:
         buildBVHTree();
     }
     /// \brief check bvh if it is been built
-    bool empty() const { return root_ == nullptr; }
+    bool empty() const {
+        std::lock_guard<std::mutex> lk(tree_mutex_);
+        return root_ == nullptr;
+    }
     /// \brief refit bvh when some node update(translate/rotate/scale or deform) O(logn)
     void refitOne(const BVHPrimitive &prim) {
         // tryRebuild([this, prim]() { refitImpl(prim); });
@@ -208,19 +212,24 @@ public:
     void rayIntersect(const geometry::Ray3f &ray, IntersectionType &intersection) const {
         static_assert(std::is_base_of_v<geometry::RayIntersectionf, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
+        std::lock_guard<std::mutex> lk(tree_mutex_);
         rayIntersection(root_, ray, intersection);
     }
     /// \brief regionSelect to get object/face/edge/vertex level information
     template <typename RelationType>
     void regionSelect(const geometry::Frustum3f &region, RelationType &relations,
                       std::function<bool(geometry::ShapeRelation)> filter) const {
+        std::lock_guard<std::mutex> lk(tree_mutex_);
         regionSelection(root_, region, relations, filter);
     }
     /// \brief traverse tree node and provide customized callback
-    void traverse(const std::function<void(const BVHNode &)> &callback) const { traverse(root_, callback); }
+    void traverse(const std::function<void(const BVHNode &)> &callback) const {
+        std::lock_guard<std::mutex> lk(tree_mutex_);
+        traverse(root_, callback);
+    }
     /// \brief print tree for debug info
-    void printTree() {
-        traverse(root_, [](const BVHNode &node) {
+    void printTree() const {
+        traverse([](const BVHNode &node) {
             std::cout << "node type=" << static_cast<int>(node.node_type) << "node aabb=" << node.box.minVertex()
                       << ", " << node.box.maxVertex() << std::endl;
         });
@@ -357,9 +366,10 @@ private:
             std::vector<BVHNode *> nodes_to_erase;
             if (live_num > 1) {
                 // recalculate new leaf node
-                primitives_[prim_idx].aabb = std::move(aabb);
-                primitives_[prim_idx].centroid = center / (live_num - 1);
-            } else {
+                node->box = std::move(aabb);
+                // primitives_[prim_idx].aabb = std::move(aabb);
+                // primitives_[prim_idx].centroid = center / (live_num - 1);
+            } else if (live_num == 1) {
                 // remove node, live primitive num reduce to 0
                 nodes_to_erase.emplace_back(node);
                 --total_nodes_;
@@ -374,10 +384,7 @@ private:
                     }
                 }
             }
-            if (node->parent != nullptr) {
-                // update primitive size only on interior nodes
-                node->parent->primitive_size -= 1;
-            }
+
             recursiveErase(nodes_to_erase, node->parent);
             for (auto *node : nodes_to_erase) {
                 delete node;
@@ -464,13 +471,13 @@ private:
         if (node == nullptr) {
             return;
         }
-        if (node->primitive_size == 0) {
+
+        if (livePrimitiveNum(node) == 0) {
+            // no live primitive in this node
             nodes_to_erase.emplace_back(node);
             --total_nodes_;
             if (node->parent != nullptr) {
-                // update primitive size only on interior nodes
-                node->parent->primitive_size -= 1;
-                // update primitive size only on interior nodes
+                // update parent's child pointer
                 if (node->parent->left == node) {
                     // is left node
                     node->parent->left = nullptr;
@@ -805,8 +812,13 @@ private:
         if (node->node_type == BVHNodeType::LeafNode) {
             // printf("primitive size=%d\n", node->primitive_size);
             for (size_t i = 0; i < node->primitive_size; ++i) {
+                const BVHPrimitive &prim = primitives_[node->first_primitive_offset + i];
+                if (prim.handle == nullptr) {
+                    // prim is erased
+                    continue;
+                }
                 IntersectionType tmp_inter = intersection;
-                primitives_[node->first_primitive_offset + i].ray_intersection(ray, tmp_inter);
+                prim.ray_intersection(ray, tmp_inter);
                 if (tmp_inter.is_hit) {
                     if (!intersection.is_hit) {
                         intersection = tmp_inter;
@@ -845,7 +857,12 @@ private:
         if (node->node_type == BVHNodeType::LeafNode) {
             // printf("primitive size=%d\n", node->primitive_size);
             for (size_t i = 0; i < node->primitive_size; ++i) {
-                primitives_[node->first_primitive_offset + i].region_selection(region, relations, filter);
+                const BVHPrimitive &prim = primitives_[node->first_primitive_offset + i];
+                if (prim.handle == nullptr) {
+                    // prim is erased
+                    continue;
+                }
+                prim.region_selection(region, relations, filter);
             }
             return;
         }
@@ -882,7 +899,7 @@ private:
     int max_prim_size_{1};
     int total_nodes_{0};
     // for rebuild thread
-    std::mutex tree_mutex_;
+    mutable std::mutex tree_mutex_;
     std::queue<std::function<void()>> action_queue_;
     std::atomic<bool> in_rebuild_{false};
     // default policy to regenerate bvh: dirty_count exceed threshold
