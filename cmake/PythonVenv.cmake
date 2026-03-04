@@ -58,7 +58,7 @@ else()
         )
     else()
         execute_process(
-            COMMAND ${UV_EXECUTABLE} sync --all-extras --no-extra isaaclab
+            COMMAND ${UV_EXECUTABLE} sync --extra desktop
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
         )
     endif()
