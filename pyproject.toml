@@ -29,8 +29,9 @@ dependencies = [
 
 [tool.uv]
 python-preference = "managed"
-# flatdict 4.0.1 uses pkg_resources at build time but doesn't declare setuptools; build in venv
-no-build-isolation-package = ["flatdict"]
+# flatdict 4.0.1 needs setuptools at build time but doesn't declare it; inject into build env
+[tool.uv.extra-build-dependencies]
+flatdict = ["setuptools"]
 
 [project.optional-dependencies]
 desktop = [
