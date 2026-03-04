@@ -29,11 +29,7 @@ dependencies = [
 [tool.uv]
 python-preference = "managed"
 
-[tool.uv.extra-build-dependencies]
-flatdict = ["setuptools"]
-
 [project.optional-dependencies]
-isaaclab = ["isaaclab[isaacsim,all]==2.2.0; sys_platform != 'darwin'"]
 desktop = [
     "openai>=1.99.6",
     "playsound==1.2.2",
@@ -85,3 +81,4 @@ fix = true
 # "ray[rllib]"
 # "gymnasium[mujoco]"
 # "mujoco"
+# isaaclab = ["isaaclab[isaacsim,all]==2.2.0; sys_platform != 'darwin'"]
