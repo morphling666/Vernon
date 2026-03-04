@@ -27,6 +27,7 @@ endif()
 
 option(ENABLE_ISAACLAB "Enable Isaac Lab integration" OFF)
 option(VERNON_ENABLE_WARNING_AS_ERROR "Wether to enable warning-as-error detection for Vernon" OFF)
+option(VERNON_ENABLE_SANITIZERS "Enable AddressSanitizer + UBSan for Debug builds (use with -DCMAKE_BUILD_TYPE=Debug)" OFF)
 
 if(VERNON_ENABLE_WARNING_AS_ERROR)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
@@ -41,6 +42,16 @@ add_compile_definitions(PROJECT_DIR=${CMAKE_CURRENT_SOURCE_DIR}/Vernon)
 # Set default build type if none is specified
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Default to Release build type" FORCE)
+endif()
+
+# Optional: AddressSanitizer + UBSan for Debug (diagnose memory/UB bugs)
+if(VERNON_ENABLE_SANITIZERS)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        set(SANITIZER_FLAGS "-fsanitize=address,undefined -fno-omit-frame-pointer -g")
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${SANITIZER_FLAGS}" CACHE STRING "" FORCE)
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${SANITIZER_FLAGS}" CACHE STRING "" FORCE)
+        message(STATUS "Sanitizers enabled: AddressSanitizer + UndefinedBehaviorSanitizer")
+    endif()
 endif()
 
 # install python venv

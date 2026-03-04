@@ -100,6 +100,7 @@ struct SimpleShape {
 
 TEST(BVHTest, BVHRebuild) {
     const int test_num = 10000;
+    const int max_leaf_size = 10;
     std::random_device r;
     std::default_random_engine e{r()};
     std::uniform_real_distribution<float> u(-100.0f, 100.0f);
@@ -113,64 +114,70 @@ TEST(BVHTest, BVHRebuild) {
         primitives.emplace_back(test_p);
     }
     primitives.emplace_back(Eigen::Vector3f(3, 3, 3));
+    for (int leaf_size = 1; leaf_size <= max_leaf_size; ++leaf_size) {
+        utils::BVHTree bvh(
+            primitives.begin(), primitives.end(),
+            [](auto iter) {
+                utils::BVHPrimitive prim;
+                prim.handle = &(*iter);
+                prim.centroid = iter->center;
+                prim.aabb = iter->aabb;
+                prim.ray_intersection = [iter](const geometry::Ray3f &ray, geometry::RayIntersectionf &inter) {
+                    iter->rayIntersect(ray, inter);
+                };
+                return prim;
+            },
+            utils::BVHTree::HLBVH, leaf_size);
 
-    utils::BVHTree bvh(
-        primitives.begin(), primitives.end(),
-        [](auto iter) {
+        geometry::RayIntersectionf intersect;
+        bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
+        EXPECT_EQ(intersect.is_hit, true);
+        EXPECT_LT(intersect.t, 5.197);
+
+        for (int i = 0; i < test_num; ++i) {
             utils::BVHPrimitive prim;
-            prim.handle = &(*iter);
-            prim.centroid = iter->center;
-            prim.aabb = iter->aabb;
-            prim.ray_intersection = [iter](const geometry::Ray3f &ray, geometry::RayIntersectionf &inter) {
-                iter->rayIntersect(ray, inter);
+            SimpleShape &shape = primitives[i];
+            prim.handle = &shape;
+            SimpleShape new_shape(Eigen::Vector3f(u(e), u(e), u(e)));
+            prim.centroid = new_shape.center;
+            prim.aabb = new_shape.aabb;
+            prim.ray_intersection = [i, &primitives](const geometry::Ray3f &ray, geometry::RayIntersectionf &inter) {
+                primitives[i].rayIntersect(ray, inter);
             };
-            return prim;
-        },
-        utils::BVHTree::HLBVH, 3);
-
-    for (int i = 0; i < test_num; ++i) {
-        utils::BVHPrimitive prim;
-        SimpleShape &shape = primitives[i];
-        prim.handle = &shape;
-        SimpleShape new_shape(Eigen::Vector3f(u(e), u(e), u(e)));
-        prim.centroid = new_shape.center;
-        prim.aabb = new_shape.aabb;
-        prim.ray_intersection = [i, &primitives](const geometry::Ray3f &ray, geometry::RayIntersectionf &inter) {
-            primitives[i].rayIntersect(ray, inter);
-        };
-        bvh.refitOne(prim);
-        geometry::RayIntersectionf intersect;
-        bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
-        // printf("inter=%d, t=%f\n", intersect.is_hit, intersect.t);
-        EXPECT_EQ(intersect.is_hit, true);
-        EXPECT_LT(intersect.t, 5.197);
-    }
-    for (int i = 0; i < test_num; ++i) {
-        utils::BVHPrimitive prim;
-        SimpleShape &shape = primitives[i];
-        bvh.erase(&shape);
-        geometry::RayIntersectionf intersect;
-        bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
-        // printf("inter=%d, t=%f\n", intersect.is_hit, intersect.t);
-        EXPECT_EQ(intersect.is_hit, true);
-        EXPECT_LT(intersect.t, 5.197);
-    }
-    for (int i = 0; i < test_num; ++i) {
-        utils::BVHPrimitive prim;
-        primitives.emplace_back(Eigen::Vector3f(u(e), u(e), u(e)));
-        SimpleShape &shape = primitives.back();
-        prim.handle = &shape;
-        prim.centroid = shape.center;
-        prim.aabb = shape.aabb;
-        prim.ray_intersection = [i, test_num, &primitives](const geometry::Ray3f &ray,
-                                                           geometry::RayIntersectionf &inter) {
-            primitives[i + 1 + test_num].rayIntersect(ray, inter);
-        };
-        bvh.insert(prim);
-        geometry::RayIntersectionf intersect;
-        bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
-        // printf("inter=%d, t=%f\n", intersect.is_hit, intersect.t);
-        EXPECT_EQ(intersect.is_hit, true);
-        EXPECT_LT(intersect.t, 5.197);
+            bvh.refitOne(prim);
+            geometry::RayIntersectionf intersect;
+            bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
+            // printf("inter=%d, t=%f\n", intersect.is_hit, intersect.t);
+            EXPECT_EQ(intersect.is_hit, true);
+            EXPECT_LT(intersect.t, 5.197);
+        }
+        for (int i = 0; i < test_num; ++i) {
+            utils::BVHPrimitive prim;
+            SimpleShape &shape = primitives[i];
+            bvh.erase(&shape);
+            geometry::RayIntersectionf intersect;
+            bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
+            // printf("inter=%d, t=%f\n", intersect.is_hit, intersect.t);
+            EXPECT_EQ(intersect.is_hit, true);
+            EXPECT_LT(intersect.t, 5.197);
+        }
+        for (int i = 0; i < test_num; ++i) {
+            utils::BVHPrimitive prim;
+            primitives.emplace_back(Eigen::Vector3f(u(e), u(e), u(e)));
+            SimpleShape &shape = primitives.back();
+            prim.handle = &shape;
+            prim.centroid = shape.center;
+            prim.aabb = shape.aabb;
+            prim.ray_intersection = [i, test_num, &primitives](const geometry::Ray3f &ray,
+                                                               geometry::RayIntersectionf &inter) {
+                primitives[i + 1 + test_num].rayIntersect(ray, inter);
+            };
+            bvh.insert(prim);
+            geometry::RayIntersectionf intersect;
+            bvh.rayIntersect(geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
+            // printf("inter=%d, t=%f\n", intersect.is_hit, intersect.t);
+            EXPECT_EQ(intersect.is_hit, true);
+            EXPECT_LT(intersect.t, 5.197);
+        }
     }
 }

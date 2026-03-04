@@ -544,9 +544,9 @@ private:
         int bucket_count[bucket_num] = {0};
         geometry::AxisAlignedBound3f bucket_bound[bucket_num];
         for (int i = start; i < end; ++i) {
-            int bucket_index = bucket_num * centroid_bound.normalization(primitives_[i].centroid)[axis];
-            if (bucket_index >= bucket_num)
-                bucket_index = bucket_num - 1;
+            float n = centroid_bound.normalization(primitives_[i].centroid)[axis];
+            int bucket_index = static_cast<int>(bucket_num * n);
+            bucket_index = std::clamp(bucket_index, 0, bucket_num - 1);
             ++bucket_count[bucket_index];
             bucket_bound[bucket_index].Union(primitives_[i].aabb);
         }
@@ -582,9 +582,9 @@ private:
         }
         auto mid_iter =
             std::partition(primitives_.begin() + start, primitives_.begin() + end, [&](const BVHPrimitive &bp) {
-                int bucket_index = bucket_num * centroid_bound.normalization(bp.centroid)[axis];
-                if (bucket_index >= bucket_num)
-                    bucket_index = bucket_num - 1;
+                float n = centroid_bound.normalization(bp.centroid)[axis];
+                int bucket_index = static_cast<int>(bucket_num * n);
+                bucket_index = std::clamp(bucket_index, 0, bucket_num - 1);
                 return bucket_index <= min_bucket_index;
             });
         return mid_iter - primitives_.begin();
@@ -593,7 +593,6 @@ private:
     BVHNode *buildUpperOnSAH(std::vector<BVHTreelet> &treelets, int start, int end) {
         int prim_size = end - start;
         if (prim_size < 1) {
-            // std::cout<<"no node"<<std::endl;
             return nullptr;
         }
         if (prim_size == 1) {
@@ -619,7 +618,6 @@ private:
         else if (end - mid < 1)
             mid = end - 1;
         // BVHNode *child[2] = {buildUpperOnSAH(treelets, start, mid), buildUpperOnSAH(treelets, mid, end)};
-        // std::cout<<"child0="<<child[0]<<",child1="<<child[1]<<std::endl;
         node->initInterior(axis, buildUpperOnSAH(treelets, start, mid), buildUpperOnSAH(treelets, mid, end));
         return node;
     }
@@ -629,9 +627,9 @@ private:
         int bucket_count[bucket_num] = {0};
         geometry::AxisAlignedBound3f bucket_bound[bucket_num];
         for (int i = start; i < end; ++i) {
-            int bucket_index = bucket_num * centroid_bound.normalization(treelets[i].nodes->box.center())[axis];
-            if (bucket_index >= bucket_num)
-                bucket_index = bucket_num - 1;
+            float n = centroid_bound.normalization(treelets[i].nodes->box.center())[axis];
+            int bucket_index = static_cast<int>(bucket_num * n);
+            bucket_index = std::clamp(bucket_index, 0, bucket_num - 1);
             ++bucket_count[bucket_index];
             bucket_bound[bucket_index].Union(treelets[i].nodes->box);
         }
@@ -665,10 +663,9 @@ private:
             }
         }
         auto mid_iter = std::partition(treelets.begin() + start, treelets.begin() + end, [&](const BVHTreelet &tl) {
-            int bucket_index = bucket_num * centroid_bound.normalization(tl.nodes->box.center())[axis];
-            // std::cout << "bucket index=" <<bucket_index << ",min_bucket_index="<<min_bucket_index<<std::endl;
-            if (bucket_index >= bucket_num)
-                bucket_index = bucket_num - 1;
+            float n = centroid_bound.normalization(tl.nodes->box.center())[axis];
+            int bucket_index = static_cast<int>(bucket_num * n);
+            bucket_index = std::clamp(bucket_index, 0, bucket_num - 1);
             return bucket_index <= min_bucket_index;
         });
         return mid_iter - treelets.begin();
@@ -680,13 +677,14 @@ private:
             res.Union(primitive.aabb);
         }
         std::vector<MortonCode> mortons(prim_size);
-        // multi-thread calculate morton code
+        // single-thread calculate morton code
         // for (int i = 0; i < prim_size; ++i) {
         //     float morton_scale = 1024;
         //     Eigen::Vector3f offset = res.normalization(primitives_[i].centroid);
         //     mortons[i].encodeMorton3(offset * morton_scale);
         //     mortons[i].prim = &primitives_[i];
         // }
+        // multi-thread calculate morton code
         utils::parallelIndexFor(0, prim_size, [&](int i) {
             float morton_scale = 1024;
             Eigen::Vector3f offset = res.normalization(primitives_[i].centroid);
@@ -708,7 +706,7 @@ private:
         }
         std::atomic<int> atomic_nodes(0);
         std::atomic<int> first_prim_offset(0);
-        // multi-thread build treelet
+        // single-thread build treelet
         // for (int i = 0; i < treelets.size(); ++i) {
         //     BVHTreelet &treelet = treelets[i];
         //     int nodes_created = 0;
@@ -717,6 +715,7 @@ private:
         //                                        treelet.primitive_size, nodes_created, first_prim_offset);
         //     atomic_nodes += nodes_created;
         // }
+        // multi-thread build treelet
         utils::parallelIndexFor(0, treelets.size(), [&](int i) {
             BVHTreelet &treelet = treelets[i];
             int nodes_created = 0;
