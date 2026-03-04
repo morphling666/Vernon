@@ -49,7 +49,8 @@ desktop = [
     "torch==2.7.0; sys_platform != 'darwin'",
     "torchvision==0.22.0; sys_platform != 'darwin'",
 ]
-isaaclab = ["isaaclab[isaacsim,all]==2.2.0; sys_platform != 'darwin'"]
+# Uncomment this when you want to use isaaclab
+# isaaclab = ["isaaclab[isaacsim,all]==2.2.0; sys_platform != 'darwin'"]
 
 [tool.uv.sources]
 torch = [
