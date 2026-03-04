@@ -30,6 +30,9 @@ dependencies = [
 [tool.uv]
 python-preference = "managed"
 
+[tool.uv.extra-build-dependencies]
+    flatdict = ["pkg_resources"]
+
 [project.optional-dependencies]
 isaaclab = ["isaaclab[isaacsim,all]==2.2.0; sys_platform != 'darwin'"]
 desktop = [
