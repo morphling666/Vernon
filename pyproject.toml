@@ -6,7 +6,6 @@ requires-python = ">=3.11.9,<3.12"
 authors = [{ name = "Xinyu Yuan", email = "1282503538@qq.com" }]
 
 dependencies = [
-    "setuptools>=65.0.0",
     "pybind11>=3.0.0",
     "sympy>=1.13.3",
     "numpy>=1.26,<2.0",

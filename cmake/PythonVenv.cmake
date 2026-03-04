@@ -59,6 +59,7 @@ else()
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
         )
     else()
+        message(STATUS "Syncing venv with extra desktop")
         execute_process(
             COMMAND ${UV_EXECUTABLE} sync --extra desktop
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
