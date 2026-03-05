@@ -27,7 +27,8 @@ endif()
 
 option(ENABLE_ISAACLAB "Enable Isaac Lab integration" OFF)
 option(VERNON_ENABLE_WARNING_AS_ERROR "Wether to enable warning-as-error detection for Vernon" OFF)
-option(VERNON_ENABLE_SANITIZERS "Enable AddressSanitizer + UBSan for Debug builds (use with -DCMAKE_BUILD_TYPE=Debug)" OFF)
+option(VERNON_ENABLE_SANITIZERS "Enable AddressSanitizer + UBSan (use with Debug or RelWithDebInfo)" OFF)
+option(VERNON_ENABLE_TSAN "Enable ThreadSanitizer for data-race detection (GCC/Clang only; mutually exclusive with VERNON_ENABLE_SANITIZERS)" OFF)
 
 if(VERNON_ENABLE_WARNING_AS_ERROR)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
@@ -39,19 +40,47 @@ endif()
 
 add_compile_definitions(PROJECT_DIR=${CMAKE_CURRENT_SOURCE_DIR}/Vernon)
 
-# Set default build type if none is specified
-if(NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Default to Release build type" FORCE)
-endif()
 
-# Optional: AddressSanitizer + UBSan for Debug (diagnose memory/UB bugs)
-if(VERNON_ENABLE_SANITIZERS)
+# Optional sanitizers for Debug (diagnose memory/UB/thread bugs).
+# ASan+UBSan and TSan are mutually exclusive (cannot link in one binary).
+if(VERNON_ENABLE_TSAN AND VERNON_ENABLE_SANITIZERS)
+    message(FATAL_ERROR "VERNON_ENABLE_TSAN and VERNON_ENABLE_SANITIZERS cannot both be ON; choose one.")
+endif()
+if(VERNON_ENABLE_TSAN)
+    # Set default build type if none is specified
+    if(NOT CMAKE_BUILD_TYPE)
+        set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Default to Debug build type" FORCE)
+    endif()
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        set(TSAN_FLAGS "-fsanitize=thread -fno-omit-frame-pointer -g")
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${TSAN_FLAGS}" CACHE STRING "" FORCE)
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${TSAN_FLAGS}" CACHE STRING "" FORCE)
+        message(STATUS "Sanitizers enabled: ThreadSanitizer (data races)")
+    else()
+        message(WARNING "ThreadSanitizer is only supported with GCC/Clang; VERNON_ENABLE_TSAN ignored.")
+    endif()
+elseif(VERNON_ENABLE_SANITIZERS)
+    # Set default build type if none is specified
+    if(NOT CMAKE_BUILD_TYPE)
+        set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Default to Debug build type" FORCE)
+    endif()
+    # AddressSanitizer (+ UBSan on GCC/Clang) for memory/UB bugs
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         set(SANITIZER_FLAGS "-fsanitize=address,undefined -fno-omit-frame-pointer -g")
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${SANITIZER_FLAGS}" CACHE STRING "" FORCE)
         set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${SANITIZER_FLAGS}" CACHE STRING "" FORCE)
         message(STATUS "Sanitizers enabled: AddressSanitizer + UndefinedBehaviorSanitizer")
+    elseif(MSVC)
+        set(SANITIZER_FLAGS "/fsanitize=address")
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${SANITIZER_FLAGS}" CACHE STRING "" FORCE)
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${SANITIZER_FLAGS}" CACHE STRING "" FORCE)
+        message(STATUS "Sanitizers enabled: AddressSanitizer (MSVC)")
     endif()
+endif()
+
+# Set default build type if none is specified
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Default to Release build type" FORCE)
 endif()
 
 # install python venv
