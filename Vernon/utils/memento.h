@@ -3,72 +3,78 @@
 
 #include <deque>
 #include <functional>
-#include <stack>
-#include <string>
 
 namespace vernon {
 
 struct Action {
+    // cancel the action
     std::function<void()> undo_action;
+    // if undo happen, revert the undo
     std::function<void()> revert_action;
+    // repeat the action
     std::function<void()> redo_action;
 };
 
-class CareTaker {
+class Memento {
 public:
-    CareTaker(size_t entries = 100) : max_entry(entries) {}
+    Memento(size_t entries = 100) : max_entry_(entries) {}
     void push(const Action &action) {
-        if (undo_queue.size() == max_entry) {
-            undo_queue.pop_front();
+        if (undo_queue_.size() == max_entry_) {
+            undo_queue_.pop_front();
         }
-        undo_queue.push_back(action);
+        undo_queue_.push_back(action);
+        // clear redo queue
+        redo_queue_.clear();
         if (action.redo_action) {
-            if (!redo_queue.empty())
-                redo_queue.pop_front();
-            redo_queue.push_back(action);
+            redo_queue_.push_back(action);
         }
     }
     void undo() {
-        if (!undo_queue.empty()) {
-            Action &action = undo_queue.back();
-            undo_queue.pop_back();
-            if (!redo_queue.empty())
-                redo_queue.pop_front();
+        if (!undo_queue_.empty()) {
+            Action action = undo_queue_.back();
+            undo_queue_.pop_back();
+            // clear redo queue
+            redo_queue_.clear();
+            // undo
             if (action.undo_action) {
                 action.undo_action();
             }
+            // push the revert action to redo queue
             if (action.revert_action) {
-                revert_queue.push_back(action);
-            }
-        }
-    }
-    void revert() {
-        if (!revert_queue.empty()) {
-            Action &action = revert_queue.back();
-            revert_queue.pop_back();
-            action.revert_action();
-            if (action.undo_action) {
-                undo_queue.push_back(action);
+                revert_queue_.push_back(action);
             }
         }
     }
     void redo() {
-        if (!redo_queue.empty()) {
-            Action &action = redo_queue.back();
+        // redo latest action
+        if (!redo_queue_.empty()) {
+            Action action = redo_queue_.back();
             if (action.redo_action) {
                 action.redo_action();
             }
             if (action.undo_action) {
-                undo_queue.push_back(action);
+                undo_queue_.push_back(action);
+            }
+        }
+        // revert the latest action
+        revert();
+    }
+
+private:
+    void revert() {
+        if (!revert_queue_.empty()) {
+            Action action = revert_queue_.back();
+            revert_queue_.pop_back();
+            action.revert_action();
+            if (action.undo_action) {
+                undo_queue_.push_back(action);
             }
         }
     }
-
-protected:
-    size_t max_entry;
-    std::deque<Action> undo_queue;
-    std::deque<Action> revert_queue;
-    std::deque<Action> redo_queue;
+    size_t max_entry_;
+    std::deque<Action> undo_queue_;
+    std::deque<Action> redo_queue_;
+    std::deque<Action> revert_queue_;
 };
 
 } // namespace vernon

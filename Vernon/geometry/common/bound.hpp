@@ -243,8 +243,7 @@ public:
     bool boundIntersection(const SphereBound<T, DIM> &bound) const;
 
     template <typename DT> AxisAlignedBound<DT, DIM> cast() const {
-        return AxisAlignedBound<DT, DIM>(Box<T, DIM>::center_.template cast<DT>(),
-                                         Box<T, DIM>::size_.template cast<DT>());
+        return AxisAlignedBound<DT, DIM>(min_vertex.template cast<DT>().eval(), max_vertex.template cast<DT>().eval());
     }
 
     const Eigen::Vector<T, DIM> &minVertex() const { return min_vertex; }
@@ -345,8 +344,13 @@ public:
         T projection_len = center_to_pos.dot(ray.direction());
         T dist_square = center_to_pos.squaredNorm() - projection_len * projection_len;
         if (dist_square < Sphere<T, DIM>::radius_ * Sphere<T, DIM>::radius_) {
+            // Line hits sphere at t = projection_len ± sqrt(r^2 - dist_square). Use entry (smaller t).
             T t = projection_len - std::sqrt(Sphere<T, DIM>::radius_ * Sphere<T, DIM>::radius_ - dist_square);
-            return RayIntersection<T>{true, t};
+            // t < 0 when the ray points away from the sphere: the line hits the sphere behind the origin,
+            // so the ray (half-line t >= 0) does not hit. Only report hit when intersection is in front.
+            if (t >= 0) {
+                return RayIntersection<T>{true, t};
+            }
         }
         return RayIntersection<T>{false, 0};
     }
@@ -357,7 +361,7 @@ public:
     bool boundIntersection(const AxisAlignedBound<T, DIM> &bound) const { return bound.boundIntersection(*this); }
     template <typename DT> SphereBound<DT, DIM> cast() const {
         return SphereBound<DT, DIM>(static_cast<DT>(Sphere<T, DIM>::radius_),
-                                    Sphere<T, DIM>::_center.template cast<DT>());
+                                    Sphere<T, DIM>::center_.template cast<DT>().eval());
     }
 };
 

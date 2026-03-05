@@ -309,6 +309,11 @@ void BMesh::removeEdge(const UndirectedEdge &undir_edge) {
         if (radial_edges.size() == 2 && radial_edges[0]->edgeIndex() != radial_edges[1]->edgeIndex()) {
             BMeshPartialEdge *e1 = radial_edges[0];
             BMeshPartialEdge *e2 = radial_edges[1];
+            // Capture face IDs and edge indices before any face/vertex may be destroyed.
+            const FaceId e1_face_id = e1->f->face_id;
+            const FaceId e2_face_id = e2->f->face_id;
+            const DirectedEdge e1_dir = e1->edgeIndex();
+            const DirectedEdge e2_dir = e2->edgeIndex();
             // check loop
             auto it = e1->f->loops.begin();
             int old_vertex_num = 0;
@@ -410,8 +415,8 @@ void BMesh::removeEdge(const UndirectedEdge &undir_edge) {
             }
 
             // delete edge
-            partial_edge_data_[e1->edgeIndex()].erase(e1->f->face_id);
-            partial_edge_data_[e2->edgeIndex()].erase(e2->f->face_id);
+            partial_edge_data_[e1_dir].erase(e1_face_id);
+            partial_edge_data_[e2_dir].erase(e2_face_id);
             edge_data_.erase(undir_edge);
         }
     }

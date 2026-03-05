@@ -212,7 +212,7 @@ public:
     std::vector<GLTFAnimation> gltfAnimation;
     std::vector<KeyFrame> gltfKeyFrame;
     std::vector<GLTFBufferView> gltfBufferView;
-    std::vector<std::unique_ptr<std::vector<uint8_t>>> gltfBufferData;
+    std::vector<std::vector<u8>> gltfBufferData;
     std::string generator;
     std::string version;
 };

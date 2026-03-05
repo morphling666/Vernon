@@ -111,6 +111,12 @@ std::vector<ConstView<IteratableT>> split(const IteratableT &split_target, const
     using Iterator = decltype(split_target.begin());
     static_assert(is_random_access_iter<Iterator>, "Only support random access iterator");
     std::vector<ConstView<IteratableT>> split_list;
+    if (ref_value.empty()) {
+        if (!split_target.empty()) {
+            split_list.emplace_back(ConstView<IteratableT>(split_target.begin(), split_target.end()));
+        }
+        return split_list;
+    }
     Iterator begin_iter = split_target.begin();
     Iterator new_pos;
     while ((new_pos = std::search(begin_iter, split_target.end(), ref_value.begin(), ref_value.end())) !=
