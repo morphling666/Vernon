@@ -29,8 +29,8 @@ TEST(GJKTest, ConvexHullCollsion2d) {
     convex_b.emplace_back(Eigen::Vector2d(1, 0.1));
 
     geometry::ConvexCollision2d convex_collision(
-        [&convex_a](const Eigen::Vector2d &v) { return supportFunction(convex_a, v); },
-        [&convex_b](const Eigen::Vector2d &v) { return supportFunction(convex_b, v); });
+        [&convex_a](const Eigen::Vector2d &v) { return supportFunction<2>(convex_a, v); },
+        [&convex_b](const Eigen::Vector2d &v) { return supportFunction<2>(convex_b, v); });
 
     auto result = convex_collision.distance();
     std::cout << "2d collide=" << result.collide << std::endl;
@@ -50,8 +50,8 @@ TEST(GJKTest, ConvexHullCollsion3d) {
     convex_b.emplace_back(Eigen::Vector3d(1, 1.5, 0.5));
 
     geometry::ConvexCollision3d convex_collision(
-        [&convex_a](const Eigen::Vector3d &v) { return supportFunction(convex_a, v); },
-        [&convex_b](const Eigen::Vector3d &v) { return supportFunction(convex_b, v); });
+        [&convex_a](const Eigen::Vector3d &v) { return supportFunction<3>(convex_a, v); },
+        [&convex_b](const Eigen::Vector3d &v) { return supportFunction<3>(convex_b, v); });
 
     auto result = convex_collision.distance();
     std::cout << "3d collide=" << result.collide << std::endl;

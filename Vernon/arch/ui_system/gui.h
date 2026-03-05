@@ -10,8 +10,11 @@
 
 namespace vernon {
 
-struct IniConfig {
+struct GUIConfig {
+    GUIDisplayFlags flags{Resizable};
+    // .ini file path
     std::string ini_path;
+    // saving rate
     float save_rate = -1;
 };
 
@@ -27,11 +30,9 @@ public:
     friend class TreeView;
     friend class TreeNode;
     friend class MenuBar;
-    GUI(std::string name, int width, int height);
+    GUI(std::string name, int width, int height, const GUIConfig &config = GUIConfig());
     DELETE_ALL(GUI)
 
-    /// \brief specific the .ini file path and saving rate, ensure call this function before void run().
-    void setupIniConfig(const IniConfig &ini_config);
     /// \brief if window_handle equal to -1, it build dock space on main glfw window
     DockSpace *buildDockSpace(UIElementHandle window_handle = -1) { return buildElement<DockSpace>(); }
 
@@ -129,7 +130,7 @@ private:
     std::vector<UIElementHandle> closed_elem_;
 
     Eigen::Vector2f dpi_{Eigen::Vector2f::Ones()};
-    IniConfig ini_config_;
+    GUIConfig config_;
     std::chrono::time_point<std::chrono::high_resolution_clock> prev_timestamp;
     std::optional<std::chrono::time_point<std::chrono::high_resolution_clock>> cur_timestamp;
     long long fps_{0};

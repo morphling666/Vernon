@@ -1,6 +1,7 @@
 #ifndef VERNON_SCENE_PRIMITIVE_H
 #define VERNON_SCENE_PRIMITIVE_H
 
+#include "geometry/common/common.hpp"
 #include "geometry/common/frustum.hpp"
 #include "utils/event.h"
 #include "utils/transform.hpp"
@@ -11,6 +12,7 @@ template <typename T, int DIM> class Primitive : public utils::Transform<T, DIM>
     using TransformBase = utils::Transform<T, DIM>;
 
 public:
+    class TransformUpdate {};
     Primitive(const std::string name = "") : name_(std::move(name)) {}
     // define copy and move because evenbundle delete all
     Primitive(const Primitive &primitive) noexcept { *this = primitive; }
@@ -46,16 +48,16 @@ public:
     Eigen::Matrix<T, DIM + 1, DIM + 1> model() const {
         return TransformBase::frame_.getWorldTransform() * TransformBase::rest_frame_.getWorldTransform().inverse();
     }
+    void frameUpdate() override {
+        // emit transform update
+        emit(TransformUpdate{});
+    }
 
     virtual Eigen::Vector<T, DIM> center() const { return Eigen::Vector<T, DIM>::Zero(); }
     virtual geometry::SphereBound<T, DIM> getSphereBound() const { return geometry::SphereBound<T, DIM>(); }
     virtual geometry::AxisAlignedBound<T, DIM> getAxisAlignedBound() const {
         return geometry::AxisAlignedBound<T, DIM>();
     }
-
-    virtual void rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const {}
-    virtual void regionSelection(geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                                 std::function<bool(geometry::ShapeRelation)> filter) const {}
 
     virtual ~Primitive() = default;
 
@@ -98,7 +100,7 @@ public:
             std::visit([&](auto &&arg) { arg->rayIntersection(ray, intersection); }, comp);
         }
     }
-    void regionSelection(geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+    void regionSelection(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
                          std::function<bool(geometry::ShapeRelation)> filter) const {
         for (auto &comp : container_) {
             std::visit([&](auto &&arg) { arg->regionSelection(region, relation, filter); }, comp);

@@ -1,30 +1,51 @@
 #ifndef BOUND_RENDERER_H
 #define BOUND_RENDERER_H
 
-#include "geometry/geometry.hpp"
+#include "render/render_pass.h"
+#include "render/shader.h"
 #include "render_group.h"
 
-namespace vernon {
-class Object;
-namespace render {
-
-class BoundRenderPass : public RenderPass {
-public:
-    // connect scene event
-    BoundRenderPass(Scene *scene = nullptr);
-    void addObject(Object *obj);
-    void removeObject(Object *obj);
-    void addBound(geometry::AxisAlignedBound3f *aabb, const MaterialCOW &material);
-    void addBound(geometry::SphereBound3f *sphere, const MaterialCOW &material);
-    void removeBound(geometry::AxisAlignedBound3f *aabb);
-    void removeBound(geometry::SphereBound3f *sphere);
+namespace vernon::render {
+class DrawList : public geometry::PrimitiveAttrBuffer {
 
 protected:
-    std::unordered_map<void *, std::unique_ptr<geometry::SurfaceMesh>> proxy_mesh;
-    // MeshManager manager;
+    void addPrimitive(std::vector<Eigen::Vector3f> pos);
 };
 
-} // namespace render
-} // namespace vernon
+class VertexDrawList : public DrawList {
+public:
+    void addVertex(const Eigen::Vector3f &v) { addPrimitive({v}); }
+};
+
+class LineDrawList : public DrawList {
+public:
+    void addLine(const Eigen::Vector3f &v1, const Eigen::Vector3f &v2) { addPrimitive({v1, v2}); }
+    void addAABB(const geometry::AxisAlignedBound3f &aabb);
+};
+
+class TriangleDrawList : public DrawList {
+public:
+    void addTriangle(const Eigen::Vector3f &v1, const Eigen::Vector3f &v2, const Eigen::Vector3f &v3) {
+        addPrimitive({v1, v2, v3});
+    }
+};
+
+/// \brief visualize bvh aabb
+class BVHRenderPass : public RenderPass {
+public:
+    BVHRenderPass(RenderContext *context, const utils::BVHTree *tree = nullptr);
+    void updateBVH();
+    void render() override;
+
+private:
+    Shader shader_;
+    LineDrawList lines_;
+    Eigen::Matrix4f transform_{Eigen::Matrix4f::Identity()};
+    RenderCommandEmitter emitter_;
+    RenderContext *ctx_{nullptr};
+    const utils::BVHTree *tree_{nullptr};
+};
+
+} // namespace vernon::render
 
 #endif

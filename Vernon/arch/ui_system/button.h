@@ -7,14 +7,14 @@ namespace vernon {
 
 class Button : public UIElement {
 public:
-    Button();
-    Button(const std::string &label);
+    Button() = default;
+    Button(std::string label);
     void pushStyleSheet() override;
     void popStyleSheet() override;
-    void begin() override;
+    bool begin() override;
 
-protected:
-    std::string _label;
+private:
+    std::string label_;
 };
 
 } // namespace vernon

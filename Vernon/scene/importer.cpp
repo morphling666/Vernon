@@ -196,20 +196,21 @@ void buildSurfaceMesh(const aiMesh *ai_mesh, geometry::NonDeformableMesh *smesh)
         std::unordered_map<VertexId, VertexAttr> attrs;
         for (unsigned int j = 0; j < face.mNumIndices; j++) {
             int vid = face.mIndices[j];
-            for (int i = 0; i < AI_MAX_NUMBER_OF_TEXTURECOORDS; ++i) {
+            for (u32 i = 0; i < AI_MAX_NUMBER_OF_TEXTURECOORDS; ++i) {
                 if (ai_mesh->HasTextureCoords(i)) {
                     const aiVector3D &tex_coord = ai_mesh->mTextureCoords[i][vid];
-                    int dim = ai_mesh->mNumUVComponents[i];
+                    u32 dim = ai_mesh->mNumUVComponents[i];
                     Eigen::VectorXf uv(dim);
-                    for (int d = 0; d < dim; ++d) {
+                    for (u32 d = 0; d < dim; ++d) {
                         uv(d) = tex_coord[d];
                     }
-                    int uv_id = (VertexAttrTag::UV1 & 0x0000ffff) + dim - 1;
-                    auto kind = static_cast<VertexAttrTag::Kind>((dim << 16) | uv_id);
-                    attrs[vid].setAttr(VertexAttrTag{kind, i}, uv);
+                    u32 uv_id = (VertexAttrTag::UV1 & 0x000000ff) + dim - 1;
+                    auto kind = static_cast<VertexAttrTag::Kind>(dim << 24 | 1 << 16 |
+                                                                 static_cast<int>(DataType::F32) << 8 | uv_id);
+                    attrs[vid].setAttr<f32>(VertexAttrTag{kind, i}, uv);
                 }
-                attrs[vid].setAttr(VertexAttrTag{VertexAttrTag::Position}, smesh->vertex(vid));
-                attrs[vid].setAttr(VertexAttrTag{VertexAttrTag::Normal}, vn_data[vid]);
+                attrs[vid].setAttr<f32>(VertexAttrTag{VertexAttrTag::Position}, smesh->vertex(vid));
+                attrs[vid].setAttr<f32>(VertexAttrTag{VertexAttrTag::Normal}, vn_data[vid]);
                 /// TODO: add color/tangent/bitangent attr
             }
 

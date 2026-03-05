@@ -7,48 +7,51 @@ using namespace vernon;
 
 class BaseA {
 public:
-    virtual void serialize(BinarySerializer &s) { s << a; }
-    virtual void serialize(nlohmann::json &val) { vernon::serialize(val, "a", a); }
-    virtual void deserialize(vernon::BinaryDeserializer &s) { s >> a; }
-    virtual void deserialize(nlohmann::json &val) { vernon::deserialize(val, "a", a); }
-    virtual void print() { std::cout << "a = " << a << std::endl; }
+    virtual void serialize(BinarySerializer &s) const { s << a_; }
+    virtual void serialize(nlohmann::json &val) const { vernon::serialize(val, "a", a_); }
+    virtual void deserialize(vernon::BinaryDeserializer &s) { s >> a_; }
+    virtual void deserialize(nlohmann::json &val) { vernon::deserialize(val, "a", a_); }
+    virtual void print() { std::cout << "a = " << a_ << std::endl; }
+    i32 getA() const { return a_; }
 
-protected:
-    int a{1};
+private:
+    i32 a_{1};
 };
 
-struct DeriveB : public BaseA {
-    void serialize(vernon::BinarySerializer &s) override {
+class DeriveB : public BaseA {
+public:
+    void serialize(vernon::BinarySerializer &s) const override {
         BaseA::serialize(s);
-        s << b;
+        s << b_;
     }
-    void serialize(nlohmann::json &val) override {
+    void serialize(nlohmann::json &val) const override {
         BaseA::serialize(val);
-        vernon::serialize(val, "b", b);
+        vernon::serialize(val, "b", b_);
     }
     void deserialize(vernon::BinaryDeserializer &s) override {
         BaseA::deserialize(s);
-        s >> b;
+        s >> b_;
     }
     void deserialize(nlohmann::json &val) override {
         BaseA::deserialize(val);
-        vernon::deserialize(val, "b", b);
+        vernon::deserialize(val, "b", b_);
     }
     void print() override {
         BaseA::print();
-        std::cout << "b = " << b << std::endl;
+        std::cout << "b = " << b_ << std::endl;
     }
+    i32 getB() const { return b_; }
 
 private:
-    int b{66};
+    i32 b_{66};
 };
 
 TEST(SerializeTest, SerializerAndDeserializer) {
     // 1. binary serializer and deserializer test
     // serialize 2-level stl vector
-    std::vector<std::vector<int>> vector_level_2(2);
-    vector_level_2[0] = std::vector<int>{12, 3, 2};
-    vector_level_2[1] = std::vector<int>{1, 3, 33, 22};
+    std::vector<std::vector<i32>> vector_level_2(2);
+    vector_level_2[0] = std::vector<i32>{12, 3, 2};
+    vector_level_2[1] = std::vector<i32>{1, 3, 33, 22};
     vernon::BinarySerializer serializer;
     serializer << vector_level_2;
     std::cout << "binary size = " << serializer.str().size() << std::endl;
@@ -56,21 +59,25 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     vernon::BinaryDeserializer deserialier(serializer.str());
     std::vector<std::vector<int>> vector_level_2_new;
     deserialier >> vector_level_2_new;
-    for (int i = 0; i < (int)vector_level_2_new.size(); ++i) {
-        for (int j = 0; j < (int)vector_level_2_new[i].size(); ++j)
+    for (u32 i = 0; i < vector_level_2_new.size(); ++i) {
+        for (u32 j = 0; j < (int)vector_level_2_new[i].size(); ++j) {
             std::cout << vector_level_2_new[i][j] << " ";
+            // check element
+            EXPECT_EQ(vector_level_2[i][j], vector_level_2_new[i][j]);
+        }
         std::cout << std::endl;
     }
     // serialize pointer
     serializer.reset();
     auto a = std::make_unique<BaseA>();
-    serializer << a.get();
+    serializer << *a;
     std::cout << "binary size = " << serializer.str().size() << std::endl;
     // deserialize base class
     deserialier.reset(serializer.str());
     BaseA new_a;
     deserialier >> new_a;
     new_a.print();
+    EXPECT_EQ(a->getA(), new_a.getA());
     // serialize derive class
     serializer.reset();
     DeriveB b;
@@ -82,6 +89,8 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     DeriveB new_b;
     deserialier >> new_b;
     new_b.print();
+    EXPECT_EQ(b.getA(), new_b.getA());
+    EXPECT_EQ(b.getB(), new_b.getB());
     // serialize Eigen Matrix
     serializer.reset();
     Eigen::Vector3f vec3(1, 3, 4);
@@ -92,6 +101,7 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     Eigen::Vector3f new_vec3;
     deserialier >> new_vec3;
     std::cout << new_vec3 << std::endl;
+    EXPECT_EQ(vec3, new_vec3);
     // serialize dynamic Eigen Matrix
     serializer.reset();
     Eigen::MatrixXf matrix_dynamic(2, 2);
@@ -103,6 +113,7 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     Eigen::MatrixXf matrix_dynamic_new;
     deserialier >> matrix_dynamic_new;
     std::cout << matrix_dynamic_new << std::endl;
+    EXPECT_EQ(matrix_dynamic, matrix_dynamic_new);
     // serialize Eigen Quaternion
     serializer.reset();
     Eigen::Quaternionf qua(2.9, 1.2, 6.7, 7.8);
@@ -113,21 +124,23 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     Eigen::Quaternionf qua_new;
     deserialier >> qua_new;
     std::cout << qua_new << std::endl;
+    EXPECT_EQ(qua, qua_new);
     // 2. json serializer and deserializer test
     vernon::JsonSerializer json_serializer(vernon::vernon_base_dir + "test_serial");
     // serialize 3-level stl vector
-    std::vector<std::vector<std::vector<int>>> vector_level_3(2);
+    std::vector<std::vector<std::vector<i32>>> vector_level_3(2);
     vector_level_3[0] = vector_level_2;
     vector_level_3[1] = vector_level_2;
     json_serializer.transferToJson("vector_level_3", vector_level_3);
     // deserialize 3-level stl vector
     vernon::JsonDeserializer json_deserializer(vernon::vernon_base_dir + "test_serial");
-    std::vector<std::vector<std::vector<int>>> vector_level_3_new;
+    std::vector<std::vector<std::vector<i32>>> vector_level_3_new;
     json_deserializer.transferToObject("vector_level_3", vector_level_3_new);
-    for (int i = 0; i < (int)vector_level_3_new.size(); ++i) {
-        for (int j = 0; j < (int)vector_level_3_new[i].size(); ++j) {
-            for (int k = 0; k < (int)vector_level_3_new[i][j].size(); ++k) {
+    for (u32 i = 0; i < vector_level_3_new.size(); ++i) {
+        for (u32 j = 0; j < vector_level_3_new[i].size(); ++j) {
+            for (u32 k = 0; k < vector_level_3_new[i][j].size(); ++k) {
                 std::cout << vector_level_3_new[i][j][k] << " ";
+                EXPECT_EQ(vector_level_3[i][j][k], vector_level_3_new[i][j][k]);
             }
             std::cout << std::endl;
         }
@@ -135,18 +148,19 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     }
     // serialize unordered_map
     json_serializer.reset();
-    std::unordered_map<int, std::vector<int>> hash_level_2;
-    hash_level_2[1] = std::vector<int>{1, 2, 4};
-    hash_level_2[8] = std::vector<int>{3, 44, 8};
+    std::unordered_map<i32, std::vector<i32>> hash_level_2;
+    hash_level_2[1] = std::vector<i32>{1, 2, 4};
+    hash_level_2[8] = std::vector<i32>{3, 44, 8};
     json_serializer.transferToJson("hash_level_2", hash_level_2);
     // deserialize unordered_map
-    std::unordered_map<int, std::vector<int>> hash_level_2_new;
+    std::unordered_map<i32, std::vector<i32>> hash_level_2_new;
     json_deserializer.transferToObject("hash_level_2", hash_level_2_new);
     for (auto it = hash_level_2_new.begin(); it != hash_level_2_new.end(); ++it) {
-        int key = it->first;
+        i32 key = it->first;
         std::cout << "key=" << key << ", value=";
-        for (int j = 0; j < (int)it->second.size(); ++j) {
+        for (u32 j = 0; j < it->second.size(); ++j) {
             std::cout << it->second[j] << " ";
+            EXPECT_EQ(hash_level_2[key][j], hash_level_2_new[key][j]);
         }
         std::cout << std::endl;
     }
@@ -156,10 +170,24 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     BaseA new_json_a;
     json_deserializer.transferToObject("A", new_json_a);
     new_json_a.print();
+    EXPECT_EQ(a->getA(), new_json_a.getA());
     // deserialize derive class
     json_serializer.reset();
     json_serializer.transferToJson("B", base_b);
     DeriveB new_json_b;
     json_deserializer.transferToObject("B", new_json_b);
     new_json_b.print();
+    EXPECT_EQ(b.getA(), new_json_b.getA());
+    EXPECT_EQ(b.getB(), new_json_b.getB());
+}
+
+TEST(SerializeTest, StableSerializer) {
+    StableSerializer serializer;
+    Eigen::MatrixXf sender_data = Eigen::MatrixXf::Random(256, 256);
+    serializer.write(vernon::vernon_base_dir + "height_map.bin", sender_data);
+    StableDeserializer deserializer;
+
+    Eigen::MatrixXf reciever_data;
+    deserializer.read(vernon::vernon_base_dir + "height_map.bin", reciever_data);
+    EXPECT_EQ(sender_data, reciever_data);
 }

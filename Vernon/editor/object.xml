@@ -1,0 +1,40 @@
+<gui version="0.1">
+
+<module name="Transform">
+    <translate type="vec3"/>
+    <rotate type="vec3"/>
+    <scale type="vec3"/>
+</module>
+
+<module name="Prmitive3f" extends="Transform">
+    <name type="text"/>
+</module>
+
+<module name="Mesh" extends="Prmitive3f">
+    <materials type="dict" name="Material" ref="material.xml"/>
+</module>
+
+<module name="Object" extends="Prmitive3f">
+    <geometry type="list" name="Mesh"/>
+</module>
+
+<module name="Link" extends="Object">
+    <rigid_state type="module" name="RigidState" ref="physics.xml"/>
+</module>
+
+<module name="ContinousJoint" extends="Object">
+    <axis type="vec3"/>
+</module>
+
+<module name="RevoluteJoint" extends="ContinousJoint">
+    <lower_limit type="float"/>
+    <upper_limit type="float"/>
+</module>
+
+<module name="PrismaticJoint" extends="Object">
+    <axis type="vec3"/>
+    <lower_limit type="float"/>
+    <upper_limit type="float"/>
+</module>
+
+</gui>

@@ -1,3 +1,4 @@
+#include "arch/ui_system/style_sheet.h"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "logger/logger.h"
@@ -11,7 +12,7 @@ template <typename T> Eigen::Vector2<T> ImVec2ToEigenVector2(const ImVec2 &v) { 
 
 ImU32 Color4ToImU32(const Color4 &color) { return IM_COL32(color.x(), color.y(), color.z(), color.w()); }
 
-int VisualEffect::addImage(const Image &image, const Rectangle &rect, int z_index) {
+VisualEffectLayer *VisualEffect::addImage(const Image &image, const Rectangle &rect, int z_index) {
     render::Texture2D texture;
     if (std::holds_alternative<render::Texture2D>(image)) {
         assert(std::get<render::Texture2D>(image).valid());
@@ -19,48 +20,41 @@ int VisualEffect::addImage(const Image &image, const Rectangle &rect, int z_inde
     } else if (std::holds_alternative<Uri>(image)) {
         assert(!texture.valid());
         texture.createTexture(std::get<Uri>(image).path);
-    } else {
-        utils::println("unkonw image");
-        return -1;
     }
     return addVisualEffectLayer(texture, rect, z_index);
 }
 
-int VisualEffect::addText(const PlainText &text, const Rectangle &rect, int z_index) {
+VisualEffectLayer *VisualEffect::addText(const PlainText &text, const Rectangle &rect, int z_index) {
     return addVisualEffectLayer(text, rect, z_index);
 }
 
-int VisualEffect::addVisualCallback(VisualEffectCallback callback, int z_index) {
+VisualEffectLayer *VisualEffect::addVisualCallback(VisualEffectCallback callback, int z_index) {
     return addVisualEffectLayer(callback, Rectangle(), z_index);
 }
 
+VisualEffect::ConstIterator VisualEffect::begin() const { return layers_.begin(); }
+
+VisualEffect::ConstIterator VisualEffect::end() const { return layers_.end(); }
+
 void VisualEffect::paint(const Painter &painter) {
-    for (auto &depth : layer_depth) {
-        int index = depth.layer_id;
-        if (enabled_layer[index]) {
-            if (std::holds_alternative<Color4>(layers[index].visual)) {
-                painter.fillRectColor(layers[index].region, std::get<Color4>(layers[index].visual));
-            } else if (std::holds_alternative<MultiColor>(layers[index].visual)) {
-                painter.fillRectMultiColor(layers[index].region, std::get<MultiColor>(layers[index].visual));
-            } else if (std::holds_alternative<render::Texture2D>(layers[index].visual)) {
-                painter.fillRectImage(layers[index].region, std::get<render::Texture2D>(layers[index].visual));
-            } else if (std::holds_alternative<PlainText>(layers[index].visual)) {
-                painter.fillRectText(layers[index].region, std::get<PlainText>(layers[index].visual).content);
-            } else if (std::holds_alternative<VisualEffectCallback>(layers[index].visual)) {
-                std::get<VisualEffectCallback>(layers[index].visual)(painter);
+    for (auto &layer : layers_) {
+        if (layer->visibility()) {
+            if (const auto *color = layer->get<Color4>()) {
+                painter.fillRectColor(layer->region(), *color);
+            } else if (const auto *color = layer->get<MultiColor>()) {
+                painter.fillRectMultiColor(layer->region(), *color);
+            } else if (const auto *texture = layer->get<render::Texture2D>()) {
+                painter.fillRectImage(layer->region(), *texture);
+            } else if (const auto *text = layer->get<PlainText>()) {
+                painter.fillRectText(layer->region(), text->content);
+            } else if (const auto *callback = layer->get<VisualEffectCallback>()) {
+                (*callback)(painter);
             }
         }
     }
 }
 
-void VisualEffect::mask(int layer_id) { enabled_layer[layer_id] = false; }
-
-void VisualEffect::unmask(int layer_id) { enabled_layer[layer_id] = false; }
-
-void VisualEffect::clear() {
-    layers.clear();
-    layer_depth.clear();
-}
+void VisualEffect::clear() { layers_.clear(); }
 
 Painter::Painter() : _element(nullptr) {}
 

@@ -25,8 +25,8 @@ void meshCheck(const SurfaceMesh &mesh, const std::vector<Eigen::Vector3f> &vert
         const auto &face = mesh.indexFace(fid);
         for (const auto &vid : face.vertexIndice()) {
             VertexAttr attr = mesh.faceVertexAttr(fid, vid);
-            const auto &normal = attr.getAttr(normal_tag);
-            const auto &position = attr.getAttr(position_tag);
+            Eigen::Vector3f normal = attr.getAttr<f32>(normal_tag);
+            Eigen::Vector3f position = attr.getAttr<f32>(position_tag);
             EXPECT_EQ(normal, face.normal());
             EXPECT_EQ(position, vertices[vid]);
         }
@@ -68,8 +68,8 @@ TEST_F(MeshManagerTest, MeshManagerAttrCheck) {
     // back face
     desc->addFace({1, 0, 4, 7});
 
-    render::SurfaceMeshPass mesh_pass;
-    mesh_pass.addSurfaceMeshComponent(&comp);
+    render::SurfaceMeshInstanceRenderer renderer;
+    renderer.addSurfaceMeshComponent(&comp);
     // generate normal attr
     mesh->commitDescriptor();
     // base mesh check

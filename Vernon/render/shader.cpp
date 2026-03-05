@@ -155,6 +155,8 @@ void Shader::SetUniformLocation(const void *value, UniformType type, size_t coun
     GLuint loc = VernonOpenGLBackend.glGetUniformLocation(getProgramID(), name.c_str());
     if (type == MATRIX4x4) {
         VernonOpenGLBackend.glUniformMatrix4fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
+    } else if (type == MATRIX3x3) {
+        glUniformMatrix3fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
     } else if (type == VECTOR4) {
         VernonOpenGLBackend.glUniform4fv(loc, count, static_cast<const GLfloat *>(value));
     } else if (type == VECTOR3) {
@@ -184,6 +186,16 @@ int Shader::allocateSamplerID() {
 Shader::~Shader() { shaderDelete(); }
 
 ShaderLibrary::ShaderLibrary() {
+    Shader default_vertex;
+    default_vertex.shaderInit(vernon_base_dir + "shaders/default_vertex.vert",
+                              vernon_base_dir + "shaders/default_vertex.frag");
+    shaders["DefaultVertex"] = default_vertex;
+
+    Shader default_edge;
+    default_edge.shaderInit(vernon_base_dir + "shaders/default_edge.vert",
+                            vernon_base_dir + "shaders/default_edge.frag");
+    shaders["DefaultEdge"] = default_edge;
+
     Shader blinn_phong;
     blinn_phong.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
     shaders["BlinnPhong"] = blinn_phong;

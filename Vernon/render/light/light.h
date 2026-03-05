@@ -6,9 +6,6 @@
 
 namespace vernon {
 
-namespace geometry {
-class PolygonMesh;
-}
 enum class LightType { POINT_LIGHT, DIRECTIONAL_LIGHT, SPOT_LIGHT };
 
 // see https://wiki.ogre3d.org/tiki-index.php?page=-Point+Light+Attenuation for information
@@ -49,7 +46,7 @@ protected:
     Eigen::Vector3f _intensity;
     // see https://wiki.ogre3d.org/tiki-index.php?page=-Point+Light+Attenuation for information
     LightAttenuation attenuation_param;
-    geometry::SurfaceMesh *mesh;
+    NonDeformableMeshComponent *comp{nullptr};
 };
 
 class DirectionalLight : public Light {

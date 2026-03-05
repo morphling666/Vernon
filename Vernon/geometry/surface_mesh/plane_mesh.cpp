@@ -33,10 +33,10 @@ void PlaneMeshCreator::buildMeshDesc(SurfaceMeshDescriptor *desc) {
                                       (i + 1) * (n_level_ + 1) + j + 1, i * (n_level_ + 1) + j + 1};
             std::unordered_map<VertexId, VertexAttr> attrs;
             VertexAttrTag uv2{VertexAttrTag::UV2};
-            attrs[ids[0]].setAttr(uv2, Eigen::Vector2f{j * n_stride / n_, 1.0 - (i * m_stride / m_)});
-            attrs[ids[1]].setAttr(uv2, Eigen::Vector2f{j * n_stride / n_, 1.0 - ((i + 1) * m_stride / m_)});
-            attrs[ids[2]].setAttr(uv2, Eigen::Vector2f{(j + 1) * n_stride / n_, 1.0 - ((i + 1) * m_stride / m_)});
-            attrs[ids[3]].setAttr(uv2, Eigen::Vector2f{(j + 1) * n_stride / n_, 1.0 - (i * m_stride / m_)});
+            attrs[ids[0]].setAttr<f32>(uv2, Eigen::Vector2f{j * n_stride / n_, 1.0 - (i * m_stride / m_)});
+            attrs[ids[1]].setAttr<f32>(uv2, Eigen::Vector2f{j * n_stride / n_, 1.0 - ((i + 1) * m_stride / m_)});
+            attrs[ids[2]].setAttr<f32>(uv2, Eigen::Vector2f{(j + 1) * n_stride / n_, 1.0 - ((i + 1) * m_stride / m_)});
+            attrs[ids[3]].setAttr<f32>(uv2, Eigen::Vector2f{(j + 1) * n_stride / n_, 1.0 - (i * m_stride / m_)});
 
             desc->addFace(ids, attrs);
         }
