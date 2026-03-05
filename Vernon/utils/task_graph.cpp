@@ -15,7 +15,7 @@ TaskGraph::TaskGraph(size_t thread_num) {
     }
     // spawn threads
     for (size_t i = 0; i < thread_num; ++i) {
-        threads_.emplace_back(&TaskGraph::workerMain, this, i);
+        threads_.emplace_back(&TaskGraph::workerMain, this, i + 1);
     }
 }
 
@@ -24,18 +24,17 @@ TaskGraph::~TaskGraph() { shutdown(); }
 // Create a task. The executor owns task lifetime via shared_ptr returned to caller.
 TaskHandle TaskGraph::createTask(ExecThreadKind exec_kind, TaskFunc f, const std::vector<TaskHandle> &parents) {
 
-    TaskHandle handle = -1;
-    outstanding_num_.fetch_add(1, std::memory_order_acq_rel);
+    TaskHandle handle = cur_handle_.fetch_add(1, std::memory_order_acq_rel);
     bool lanuchable = true;
     {
         std::lock_guard<std::mutex> lk(task_mutex_);
-        handle = tasks_.size();
-        const auto &task = tasks_.emplace_back(std::make_unique<Task>());
+        tasks_[handle] = std::make_unique<Task>();
+        Task *task = tasks_[handle].get();
         task->handle = handle;
         task->exec_kind = exec_kind;
         task->func = std::move(f);
         for (const auto &dep : parents) {
-            if (!tasks_[dep]->compeleted) {
+            if (tasks_.count(dep)) {
                 // when parent task is not complete
                 tasks_[dep]->children.emplace_back(handle);
                 task->remaining_deps.fetch_add(1, std::memory_order_acq_rel);
@@ -44,28 +43,36 @@ TaskHandle TaskGraph::createTask(ExecThreadKind exec_kind, TaskFunc f, const std
         }
     }
     if (lanuchable) {
-        schedule(*tasks_[handle]);
+        std::unique_lock<std::mutex> lk(task_mutex_);
+        Task &task = *tasks_[handle];
+        lk.unlock();
+        schedule(task);
     }
     return handle;
 }
 
 // blocking and wait task end
 void TaskGraph::complete(TaskHandle handle) {
-    // printf("complete task %d\n", handle);
-    Task &task = *tasks_[handle];
-    while (!task.compeleted.load(std::memory_order_acquire)) {
+    while (!isComplete(handle)) {
         runWorker(0);
     }
 }
+
 void TaskGraph::completeAll() {
-    while (outstanding_num_.load(std::memory_order_acquire) > 0) {
+    auto func = [this]() {
+        std::lock_guard<std::mutex> lk(task_mutex_);
+        size_t num = tasks_.size();
+        return num;
+    };
+    while (func() > 0) {
         runWorker(0);
     }
-    tasks_.clear();
 }
-bool TaskGraph::isComplete(TaskHandle handle) const {
-    const Task &task = *tasks_.at(handle);
-    return task.compeleted.load(std::memory_order_acquire);
+
+bool TaskGraph::isComplete(TaskHandle handle) {
+    std::lock_guard<std::mutex> lk(task_mutex_);
+    bool complete = !tasks_.count(handle);
+    return complete;
 }
 
 // Shutdown pool and join threads
@@ -107,22 +114,28 @@ void TaskGraph::schedule(const Task &task) {
     // printf("scheudle task %d on worker %d\n", task.handle, id);
 }
 // Execute a task (caller must hold no locks)
-void TaskGraph::runTask(TaskHandle &handle) {
+void TaskGraph::runTask(TaskHandle handle) {
     // printf("run task %d\n", handle);
     // Execute user function (catch exceptions to avoid thread termination)
+    std::unique_lock<std::mutex> lk(task_mutex_);
     Task &t = *tasks_[handle];
+    lk.unlock();
     t.func();
-    // atomic, if other tasks take current as parent, dependency will not add to childern
-    t.compeleted = true;
+
     // safe to resolve children dependency
     for (auto &child : t.children) {
+        lk.lock();
         Task &child_task = *tasks_[child];
+        lk.unlock();
         // deps will reduce to 0
         if (child_task.remaining_deps.fetch_sub(1, std::memory_order_acq_rel) == 1) {
             schedule(child_task);
         }
     }
-    outstanding_num_.fetch_sub(1, std::memory_order_acq_rel);
+    // remove task when finish
+    lk.lock();
+    tasks_.erase(handle);
+    lk.unlock();
     // printf("run task %d end\n", handle);
 }
 
@@ -146,7 +159,6 @@ bool TaskGraph::runWorker(size_t idx) {
     bool stolen_any = false;
     size_t start = randomWorkerIndex();
     size_t num_workers = workers_.size();
-    auto &worker = *workers_[idx];
     for (size_t i = 0; i < num_workers && !shutdown_flag_.load(std::memory_order_acquire); ++i) {
         size_t victim_idx = (start + i) % num_workers;
         // don't steal main thread or current thread tasks
@@ -161,7 +173,7 @@ bool TaskGraph::runWorker(size_t idx) {
             vlock.unlock();
             continue;
         }
-        size_t k = std::max<size_t>(1, n / 2); // steal-half
+        size_t k = std::max<size_t>(1, n / 4); // steal-some
         // steal from front (oldest)
         std::vector<TaskHandle> stolen_tasks;
         stolen_tasks.reserve(k);
@@ -174,9 +186,9 @@ bool TaskGraph::runWorker(size_t idx) {
         if (!stolen_tasks.empty()) {
             // push stolen to local deque (back)
             {
-                std::lock_guard<std::mutex> lk(worker.deque_mutex);
+                std::lock_guard<std::mutex> lk(self->deque_mutex);
                 for (auto &st : stolen_tasks) {
-                    worker.task_queue.push_back(st);
+                    self->task_queue.push_back(st);
                 }
             }
             // steal success

@@ -1,4 +1,5 @@
 #include "gui.h"
+#include "editor/module_lib.h"
 #include "env.h"
 #include "imgui.h"
 #include "imgui_impl_opengl3.h"
@@ -13,9 +14,9 @@
 
 namespace vernon {
 
-GUI::GUI(std::string name, int width, int height) {
+GUI::GUI(std::string name, int width, int height, const GUIConfig &config) : config_(config) {
     // root window which handle is -1, default as parent of all elements
-    element_map_[-1] = std::make_unique<MainWindow>(std::move(name), width, height);
+    element_map_[-1] = std::make_unique<MainWindow>(std::move(name), width, height, config.flags);
     MainWindow *main_window = static_cast<MainWindow *>(element_map_[-1].get());
     main_window->attachGUI(this);
     // Setup Dear ImGui context
@@ -67,6 +68,8 @@ GUI::GUI(std::string name, int width, int height) {
     // io.Fonts->GetGlyphRangesJapanese());
     // IM_ASSERT(font != nullptr);
     assets_manager.init();
+    // load builtin module
+    ModuleLib::instance().loadBuiltin();
 
     // build cursor here
     buildElement<MouseCursor>(40, 40);
@@ -75,20 +78,17 @@ GUI::GUI(std::string name, int width, int height) {
     // For an Emscripten build we are disabling file-system access, so let's not attempt to do a fopen() of the
     // imgui.ini file. You may manually call LoadIniSettingsFromMemory() to load settings from your own storage.
     io.IniFilename = nullptr;
+#else
+    io.IniFilename = config_.ini_path.c_str();
 #endif
+    if (config_.save_rate > 0) {
+        io.IniSavingRate = config_.save_rate;
+    }
 }
 
 MouseCursor &GUI::getCursor() { return *(static_cast<MouseCursor *>(element_map_[0].get())); }
 
 const MainWindow &GUI::mainWindow() const { return *static_cast<const MainWindow *>(element_map_.at(-1).get()); }
-
-void GUI::setupIniConfig(const IniConfig &ini_config) {
-    ini_config_ = ini_config;
-    ImGuiIO &io = ImGui::GetIO();
-    io.IniFilename = ini_config_.ini_path.c_str();
-    if (ini_config_.save_rate > 0)
-        io.IniSavingRate = ini_config_.save_rate;
-}
 
 int GUI::width() const { return mainWindow().width(); }
 
@@ -187,14 +187,15 @@ void GUI::postUpdate() {
 void GUI::update(UIElementHandle cur_handle) {
     if (element_map_[cur_handle]->styleSheet().visible) {
         element_map_[cur_handle]->pushStyleSheet();
-        element_map_[cur_handle]->begin();
-        // element_map_immutable[cur_handle]->processEvent();
-        if (children_map_.count(cur_handle)) {
-            for (auto &handle : children_map_[cur_handle]) {
-                update(handle);
+        if (element_map_[cur_handle]->begin()) {
+            auto iter = children_map_.find(cur_handle);
+            if (iter != children_map_.end()) {
+                for (const auto &handle : iter->second) {
+                    update(handle);
+                }
             }
+            element_map_[cur_handle]->end();
         }
-        element_map_[cur_handle]->end();
         element_map_[cur_handle]->popStyleSheet();
     }
 }

@@ -1,5 +1,4 @@
 #include "liquid.h"
-#include "geometry/plane.h"
 #include "utils/utils.h"
 
 namespace vernon {

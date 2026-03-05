@@ -1,90 +1,62 @@
-#ifndef TYPES_H
-#define TYPES_H
+#ifndef VERNON_TYPES_H
+#define VERNON_TYPES_H
 
-#include "reflection/reflection.h"
-#include <Eigen/Eigen>
-#include <memory>
+#include "type_trait.hpp"
+#include <cstddef>
+#include <cstdint>
 
 namespace vernon {
 
-#define TO_STRING(name) #name
+using u8 = uint8_t;
+using u16 = uint16_t;
+using u32 = uint32_t;
+using u64 = uint64_t;
+using usize = size_t;
 
-template <typename T> struct TypeInfo<Eigen::Vector<T, 2>> : reflection::TypeInfoBase<Eigen::Vector<T, 2>> {
-    static constexpr std::string_view name = "Eigen::Vector2";
-    static constexpr reflection::PropertyList attr{};
-    static constexpr reflection::FieldList fields = {
-        reflection::Field{"x", static_cast<T &(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::x), attr},
-        reflection::Field{"y", static_cast<T &(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::y), attr},
-    };
+using i8 = int8_t;
+using i16 = int16_t;
+using i32 = int32_t;
+using i64 = int64_t;
+using isize = std::ptrdiff_t;
+
+using f32 = float;
+using f64 = double;
+
+// Helper template to check if T is builtin type
+template <typename T>
+using is_builtin_type = is_any_same<T, u8, u16, u32, u64, usize, i8, i16, i32, i64, isize, f32, f64>;
+
+// Helper function to simplify usage
+template <typename T> constexpr bool is_builtin_type_v = is_builtin_type<T>::value;
+
+/// \brief align rust-type
+/// +----+------+------+
+/// |1bit| 4bit | 3bit |
+/// +----+------+------+
+/// sign  bytes   type
+enum class DataType : u8 {
+    // unsign type
+    U8 = 1 << 3 | 0,
+    U16 = 2 << 3 | 1,
+    U32 = 4 << 3 | 2,
+    U64 = 8 << 3 | 3,
+    // default use 64-bit machine
+    USize = 8 << 3 | 4,
+    // sign type
+    I8 = 1 << 7 | 1 << 3 | 0,
+    I16 = 1 << 7 | 2 << 3 | 1,
+    I32 = 1 << 7 | 4 << 3 | 2,
+    I64 = 1 << 7 | 8 << 3 | 3,
+    // default use 64-bit machine
+    ISize = 1 << 7 | 8 << 3 | 4,
+    // float point
+    F32 = 1 << 7 | 4 << 3 | 5,
+    F64 = 1 << 7 | 8 << 3 | 6,
 };
 
-template <typename T> struct TypeInfo<Eigen::Vector<T, 3>> : reflection::TypeInfoBase<Eigen::Vector<T, 3>> {
-    static constexpr std::string_view name = "Eigen::Vector3";
-    static constexpr reflection::PropertyList attr{};
-    static constexpr reflection::FieldList fields = {
-        reflection::Field{"x", static_cast<T &(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::x), attr},
-        reflection::Field{"y", static_cast<T &(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::y), attr},
-        reflection::Field{"z", static_cast<T &(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::z), attr},
-    };
-};
+inline bool getSign(DataType dtype) { return (static_cast<u8>(dtype) >> 7); }
 
-template <typename T> struct TypeInfo<Eigen::Vector<T, 4>> : reflection::TypeInfoBase<Eigen::Vector<T, 4>> {
-    static constexpr std::string_view name = "Eigen::Vector4";
-    static constexpr reflection::PropertyList attr{};
-    static constexpr reflection::FieldList fields = {
-        reflection::Field{"x", static_cast<T &(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::x), attr},
-        reflection::Field{"y", static_cast<T &(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::y), attr},
-        reflection::Field{"z", static_cast<T &(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::z), attr},
-        reflection::Field{"w", static_cast<T &(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::w), attr},
-    };
-};
-
-template <typename T> struct TypeInfo<Eigen::Quaternion<T>> : reflection::TypeInfoBase<Eigen::Quaternion<T>> {
-    static constexpr std::string_view name = "Eigen::Quaternion";
-    static constexpr reflection::PropertyList attr{};
-    static constexpr reflection::FieldList fields = {
-        reflection::Field{"x", static_cast<T &(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::x), attr},
-        reflection::Field{"y", static_cast<T &(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::y), attr},
-        reflection::Field{"z", static_cast<T &(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::z), attr},
-        reflection::Field{"w", static_cast<T &(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::w), attr},
-    };
-};
-
-template <> struct TypeInfo<std::string> : reflection::TypeInfoBase<std::string> {
-    static constexpr std::string_view name = "std::string";
-    static constexpr reflection::PropertyList attr{};
-    static constexpr reflection::FieldList fields = {
-        reflection::Field{"data", static_cast<char *(std::string::*)()>(&std::string::data), attr},
-    };
-};
-
-#ifdef USE_DOUBLE
-using VernonMatrix2 = Eigen::Matrix2d;
-using VernonMatrix3 = Eigen::Matrix3d;
-using VernonMatrix4 = Eigen::Matrix4d;
-using VernonMatrixX = Eigen::MatrixXd;
-
-using VernonVector2 = Eigen::Vector2d;
-using VernonVector3 = Eigen::Vector3d;
-using VernonVector4 = Eigen::Vector4d;
-using VernonVectorX = Eigen::VectorXd;
-
-using VernonQuaternion = Eigen::Quaterniond;
-#else
-
-using VernonMatrix2 = Eigen::Matrix2f;
-using VernonMatrix3 = Eigen::Matrix3f;
-using VernonMatrix4 = Eigen::Matrix4f;
-using VernonMatrixX = Eigen::MatrixXf;
-
-using VernonVector2 = Eigen::Vector2f;
-using VernonVector3 = Eigen::Vector3f;
-using VernonVector4 = Eigen::Vector4f;
-using VernonVectorX = Eigen::VectorXf;
-
-using VernonQuaternion = Eigen::Quaternionf;
-
-#endif
+inline i32 getBytes(DataType dtype) { return (static_cast<u8>(dtype) >> 3) & static_cast<u8>(0x0f); }
 
 } // namespace vernon
 

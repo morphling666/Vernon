@@ -6,11 +6,12 @@
 
 namespace vernon {
 
-Widget::Widget(std::string name) : UIElement(), name_(std::move(name)) {}
+Widget::Widget(std::string name) : name_(std::move(name)) {}
 
-void Widget::begin() {
+bool Widget::begin() {
     ImGui::BeginChild(name_.c_str(), ImVec2(0, 0), 1);
-    ImGui::Text("%s", name_.c_str());
+    // ImGui::Text("%s", name_.c_str());
+    return true;
 }
 
 void Widget::update() {
@@ -112,18 +113,16 @@ void Widget::update() {
 
 void Widget::end() { ImGui::EndChild(); }
 
-void Widget::addChild(UIElement *elem) {
-    if (gui_) {
-        gui_->buildDependency(elem->handle(), handle_);
-    }
+CollapsingHeader::CollapsingHeader(std::string name) : name_(std::move(name)) {}
+
+bool CollapsingHeader::begin() {
+    is_open_ = ImGui::CollapsingHeader(name_.c_str());
+    return is_open_;
 }
 
-void Widget::closeChildren() {
-    if (gui_) {
-        for (auto &child : gui_->chilren(handle_))
-            gui_->pushClosedElement(child->handle());
-    }
-    style_sheet_.visual.clear();
+void CollapsingHeader::update() {
+    updateElementPos();
+    updateElementSize();
 }
 
 } // namespace vernon

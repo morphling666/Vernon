@@ -10,6 +10,10 @@ public:
     void setMouseEventHandler(py::function callback);
     void setKeyboardEventHandler(py::function callback);
     void setWheelEventHandler(py::function callback);
+    void addImage(const std::string &path, const Eigen::Ref<const Eigen::VectorXd> &pmin,
+                  const Eigen::Ref<const Eigen::VectorXd> &pmax);
+    void addColor(const Eigen::Ref<const Eigen::VectorXd> &color);
+    void clearVisual();
     UIElementHandle handle() const;
 
 protected:

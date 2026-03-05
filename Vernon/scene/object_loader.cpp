@@ -87,18 +87,24 @@ void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
                 }
             } else if (value == "map_Kd") {
                 ss >> value;
+                // normalize path
+                std::replace(value.begin(), value.end(), '\\', '/');
                 std::filesystem::path diffuse_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
                     mtl.sharedWrite()->setDiffuseMap(diffuse_texture.string());
                 }
             } else if (value == "map_Ks") {
                 ss >> value;
+                // normalize path
+                std::replace(value.begin(), value.end(), '\\', '/');
                 std::filesystem::path specular_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
                     mtl.sharedWrite()->setSpecularMap(specular_texture.string());
                 }
             } else if (value == "map_Bump") {
                 ss >> value;
+                // normalize path
+                std::replace(value.begin(), value.end(), '\\', '/');
                 std::filesystem::path bump_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
                     /// TODO: add bump texture support
@@ -201,7 +207,7 @@ std::vector<DeformableMeshComponent *> ObjectLoader::parser(Object &object) {
                     // add vertex when add face, vertex id will not be duplicated add
                     desc->addVertex(v_idx, v_data[v_idx].head<3>());
 
-                    vertex_attrs[v_idx].setAttr(VertexAttrTag{VertexAttrTag::Position}, v_data[v_idx].head<3>());
+                    vertex_attrs[v_idx].setAttr<f32>(VertexAttrTag{VertexAttrTag::Position}, v_data[v_idx].head<3>());
 
                     for (int i = 1; i < v_vt_vn_idx.size(); ++i) {
                         item_idx[i] = stoi(v_vt_vn_idx[i].toValue());
@@ -209,13 +215,14 @@ std::vector<DeformableMeshComponent *> ObjectLoader::parser(Object &object) {
                             // uv attr
                             int vt_idx = item_idx[i] - 1;
                             int uv_dim = vt_data[vt_idx].size();
-                            int uv_id = (VertexAttrTag::UV1 & 0x0000ffff) + uv_dim - 1;
-                            auto kind = static_cast<VertexAttrTag::Kind>((uv_dim << 16) | uv_id);
-                            vertex_attrs[v_idx].setAttr(VertexAttrTag{kind}, vt_data[vt_idx]);
+                            u32 uv_id = (VertexAttrTag::UV1 & 0x000000ff) + uv_dim - 1;
+                            auto kind = static_cast<VertexAttrTag::Kind>(uv_dim << 24 | 1 << 16 |
+                                                                         static_cast<int>(DataType::F32) << 8 | uv_id);
+                            vertex_attrs[v_idx].setAttr<f32>(VertexAttrTag{kind}, vt_data[vt_idx]);
                         } else if (i == 2) {
                             // normal attr
                             int vn_idx = item_idx[i] - 1;
-                            vertex_attrs[v_idx].setAttr(VertexAttrTag{VertexAttrTag::Normal}, vn_data[vn_idx]);
+                            vertex_attrs[v_idx].setAttr<f32>(VertexAttrTag{VertexAttrTag::Normal}, vn_data[vn_idx]);
                         }
                     }
                     vertex_indice.emplace_back(v_idx);
@@ -270,6 +277,9 @@ std::vector<DeformableMeshComponent *> ObjectLoader::parser(Object &object) {
                 continue;
             }
         }
+    }
+    if (!cur_material && cur_mesh_comp) {
+        cur_mesh_comp->setMaterial(utils::makeCopyOnWrite<render::BlinnPhongMaterial>());
     }
     if (cur_mesh) {
         cur_mesh->commitDescriptor();

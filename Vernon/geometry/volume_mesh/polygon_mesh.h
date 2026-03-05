@@ -3,7 +3,7 @@
 
 #include "geometry/common.h"
 #include "half_edge.h"
-#include "utils/bvh.h"
+#include "utils/bvh.hpp"
 // #include "utils/container.h"
 #include "geometry/common/implicit_surface.h"
 #include "utils/graph.h"

@@ -2,33 +2,7 @@
 #include "logger/logger.h"
 #include "render/pass/render_group.h"
 
-#include <fstream>
-
 namespace vernon {
-
-void BRDF::setScene(Scene *s) { scene = s; }
-
-float BRDF::computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, geometry::Ray3f &ray) {
-    float specular = pow(middle.dot(normal), 10.0);
-    if (specular < 0.0)
-        return 0.0;
-    geometry::RayIntersectionf sect;
-    scene->rayIntersect(ray, sect);
-    if (sect.is_hit)
-        return 0.0;
-    return specular;
-}
-
-float BRDF::computeDiffuse(Eigen::Vector3f &normal, geometry::Ray3f &ray) {
-    float diffuse = ray.direction().dot(normal);
-    if (diffuse < 0.0)
-        return 0.0;
-    //    Intersection sect = scene->rayIntersect(ray);
-    //    if(sect.is_hit) {
-    //        return 0.0f;
-    //    }
-    return diffuse;
-}
 
 Scene::Scene(std::string name) : name_(std::move(name)) {
     if (!name_.length()) {
@@ -36,7 +10,8 @@ Scene::Scene(std::string name) : name_(std::move(name)) {
     }
     active_camera = nullptr;
     render_context_.scene = this;
-    mesh_pass_ = std::make_shared<render::SurfaceMeshPass>();
+
+    renderers_.emplace_back(std::make_unique<render::SurfaceMeshInstanceRenderer>());
     // use HDR, so use GL_RGBA16F and GL_FLOAT
     render::GLTexImage2D tex_image;
     tex_image.internalformat = GL_RGBA16F;
@@ -63,40 +38,50 @@ int Scene::height() const { return framebuffer_.height(); }
 
 void Scene::resize(int width, int height) { framebuffer_.resize(width, height); }
 
-void Scene::serialize(BinarySerializer &s) {
-    // s << objects << object_to_index << current_object_ids;
-    // s << cameras << camera_name_to_id << lights << light_name_to_id;
-}
-
-void Scene::deserialize(BinaryDeserializer &s) {
-    s >> name_;
-    s >> camera_name_to_id;
-    // s >> lights;
-    s >> light_name_to_id;
-}
-
 geometry::AxisAlignedBound3f Scene::getBoundBox() const { return bvh_.getRootBoundBox(); }
 
+utils::BVHPrimitive getBVHPrimitive(Primitive3f *comp) {
+    utils::BVHPrimitive prim;
+    prim.handle = comp;
+    prim.aabb = comp->getAxisAlignedBound();
+    prim.centroid = comp->center();
+    prim.ray_intersection = [comp](const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) {
+        if (auto *mcomp = dynamic_cast<NonDeformableMeshComponent *>(comp)) {
+            mcomp->rayIntersection(ray, intersection);
+        } else if (auto *mcomp = dynamic_cast<DeformableMeshComponent *>(comp)) {
+            mcomp->rayIntersection(ray, intersection);
+        } else if (auto *mcomp = dynamic_cast<EditableMeshComponent *>(comp)) {
+            mcomp->rayIntersection(ray, intersection);
+        }
+    };
+    prim.region_selection = [comp](const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+                                   std::function<bool(geometry::ShapeRelation)> filter) {
+        if (auto *mcomp = dynamic_cast<NonDeformableMeshComponent *>(comp)) {
+            mcomp->regionSelection(region, relation, std::move(filter));
+        } else if (auto *mcomp = dynamic_cast<DeformableMeshComponent *>(comp)) {
+            mcomp->regionSelection(region, relation, std::move(filter));
+        } else if (auto *mcomp = dynamic_cast<EditableMeshComponent *>(comp)) {
+            mcomp->regionSelection(region, relation, std::move(filter));
+        }
+    };
+    return prim;
+}
+
+render::SurfaceMeshInstanceRenderer *Scene::getMeshRenderer() {
+    return static_cast<render::SurfaceMeshInstanceRenderer *>(renderers_[0].get());
+}
+
 void Scene::bvhRebuild() {
-    bvh_.clear();
-    /// FIXME: Build bvh of scene
+    int max_prim_size = std::min<int>(128, std::max<int>(1, flatten_components_.size() / 10));
+    // Build bvh of scene
     bvh_.buildBVHTree(
         flatten_components_.begin(), flatten_components_.end(),
-        [](auto it) {
+        [](auto iter) {
             utils::BVHPrimitive prim;
-            Primitive3f *comp = it->first;
-            prim.aabb = comp->getAxisAlignedBound();
-            prim.centroid = comp->center();
-            prim.ray_intersection = [comp](const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) {
-                comp->rayIntersection(ray, intersection);
-            };
-            prim.region_selection = [comp](geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                                           std::function<bool(geometry::ShapeRelation)> filter) {
-                comp->regionSelection(region, relation, filter);
-            };
-            return prim;
+            Primitive3f *comp = iter->first;
+            return getBVHPrimitive(comp);
         },
-        utils::BVHTree::HLBVH);
+        utils::BVHTree::HLBVH, max_prim_size);
 }
 
 void Scene::autoTune() {
@@ -127,6 +112,10 @@ void Scene::addObject(const std::shared_ptr<Object> &obj, bool auto_tune) {
         // promise no duplicate
         return;
     }
+    /// TODO: add complete logic to visible, current only use one chunk
+    if (!visible_chunks_.chunks_.size()) {
+        visible_chunks_.chunks_.emplace_back();
+    }
     ObjectId id = object_id_manager_.allocateID();
     object_to_index_[obj.get()] = Index{objects_.size(), id};
     objects_.emplace_back(obj);
@@ -136,12 +125,13 @@ void Scene::addObject(const std::shared_ptr<Object> &obj, bool auto_tune) {
 
     utils::println("object id={}", id);
     addFlattenComponents(obj.get());
-
-    mesh_pass_->addObject(obj.get());
     // scene update handler
     if (auto_tune) {
         autoTune();
     }
+    // update aabb and version
+    visible_chunks_.chunks_.back().aabb = getBoundBox();
+    ++visible_chunks_.version;
     // broadcast event
     emit(AddObject{obj.get()});
 }
@@ -165,7 +155,6 @@ void Scene::removeObject(Object *object, bool auto_tune) {
     }
 
     removeFlattenComponents(object);
-    mesh_pass_->removeObject(object);
 
     object_to_index_.erase(object);
     objects_.pop_back();
@@ -174,6 +163,9 @@ void Scene::removeObject(Object *object, bool auto_tune) {
     if (auto_tune) {
         autoTune();
     }
+    // update aabb and version
+    visible_chunks_.chunks_.back().aabb = getBoundBox();
+    ++visible_chunks_.version;
 }
 
 const std::vector<std::shared_ptr<Object>> &Scene::getObjects() const { return objects_; }
@@ -189,7 +181,23 @@ std::vector<std::shared_ptr<Object>> Scene::getRootObjects() const {
 }
 
 void Scene::addFlattenComponents(Object *obj) {
-    obj->geometries().visit([&](auto &&comp) { flatten_components_[comp] = obj; });
+    obj->geometries().visit([&](auto &&comp) {
+        flatten_components_[comp] = obj;
+        // add to spatial hashing
+        spatial_hashing_.addObject(comp);
+        // add to instance renderer
+        getMeshRenderer()->addSurfaceMeshComponent(comp);
+        // add to visible chunk
+        ComponentChunk &chunk = visible_chunks_.chunks_.back();
+        chunk.components_.insert(comp);
+        // refit when transform happen
+        utils::EventBundle::connect<Primitive3f::TransformUpdate>(
+            comp, this, [this, comp](const Primitive3f::TransformUpdate &event) {
+                // refit bvh and spatial hashing
+                bvh_.refitOne(getBVHPrimitive(comp));
+                spatial_hashing_.updateObject(comp);
+            });
+    });
     // recursive build
     for (auto *sub_obj : obj->objects()) {
         addFlattenComponents(sub_obj);
@@ -197,30 +205,20 @@ void Scene::addFlattenComponents(Object *obj) {
 }
 
 void Scene::removeFlattenComponents(Object *obj) {
-    obj->geometries().visit([&](auto &&comp) { flatten_components_.erase(comp); });
+    obj->geometries().visit([&](auto &&comp) {
+        utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(comp, this);
+        // remove from instance renderer
+        getMeshRenderer()->removeSurfaceMeshComponent(comp);
+        // remove from spatial hashing
+        spatial_hashing_.removeObject(comp);
+        flatten_components_.erase(comp);
+        ComponentChunk &chunk = visible_chunks_.chunks_.back();
+        chunk.components_.erase(comp);
+    });
     // recursive build
     for (auto *sub_obj : obj->objects()) {
         removeFlattenComponents(sub_obj);
     }
-}
-
-int Scene::loadObject(const std::string &objPath, objectType type) {
-    std::ifstream file(objPath);
-    if (!file.is_open()) {
-        VLogging.getLogger("Scene").VWarning("object file {} open failed", objPath);
-        return -1;
-    }
-    file.close();
-    // if (type == POLY_MESH) {
-    //     std::shared_ptr<Object> obj = std::make_shared<Object>();
-    //     obj->addGeometryComponent<DeformableMeshComponent>(objPath);
-    //     addObject(obj);
-    // } else if (type == POINTS_CLOUD) {
-    //     std::shared_ptr<Object> obj = std::make_shared<Object>();
-    //     obj->addGeometryComponent<DeformableMeshComponent>()->reconstructMesh(objPath);
-    //     addObject(obj);
-    // }
-    return 0;
 }
 
 void tetrahedronTest(std::unique_ptr<geometry::Delaunay::Delaunay3D> &tetra) {
@@ -313,33 +311,6 @@ void Scene::removeCamerByName(const std::string &name) { removeCamerById(camera_
 
 void Scene::genLOD(int level) {}
 
-void Scene::render() {
-    // render_graph.update();
-    VernonOpenGLBackend.glViewport(0, 0, framebuffer_.width(), framebuffer_.height());
-    framebuffer_.bind();
-    VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
-    // VernonOpenGLBackend.glEnable(GL_CULL_FACE);
-    VernonOpenGLBackend.glEnable(GL_BLEND);
-    VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    VernonOpenGLBackend.glClearColor(0.f, 0.f, 0.f, 1.0f);
-    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    // faceCulling(active_camera->getViewField());
-    render_graph_.render();
-    if (tetra) {
-        std::cout << "render tetra" << std::endl;
-        tetra->render(active_camera.get());
-    }
-    framebuffer_.unbind();
-    // World::currentWorld()->manager()->getComponent<physics::kinematics::Skeleton>(robot_entity).render(this);
-    // int width = 2 * current_window->width();
-    // int height = 2 * current_window->height();
-    // void *pixels = malloc(width * height * 4);
-    // glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
-    // dumpScreenPixels(width, height, GL_BGRA, pixels);
-    // free(pixels);
-    // ++render_num;
-}
-
 int render_num = 0;
 
 void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels) {
@@ -350,16 +321,6 @@ void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels)
 //     if (animation)
 //         animation->update(ts);
 // }
-
-void Scene::faceCulling(const geometry::Frustum3f &region) {
-    /// TODO: only cull on mesh level, not face level because of overhead in non-compute shader device
-    // geometry::Frustum3f rg = region;
-    // geometry::FaceRelationResult relations;
-    // std::function<bool(geometry::ShapeRelation)> filter = [](geometry::ShapeRelation rel) {
-    //     return (rel == geometry::ShapeRelation::Contain || rel == geometry::ShapeRelation::Intersect);
-    // };
-    // bvh_.regionSelect(rg, relations, filter);
-}
 
 Scene::~Scene() {}
 

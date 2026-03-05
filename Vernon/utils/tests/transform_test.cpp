@@ -189,3 +189,15 @@ TEST(TransformTest, QuaternionToRpy) {
                           utils::getRotationFromEuler<double>(euler_angles[0], euler_angles[1], euler_angles[2]);
     EXPECT_TRUE(gap.norm() < 1e-3);
 }
+
+TEST(TransformTest, Orthonormalize) {
+    // 示例四元数（假设已归一化）
+    Eigen::Quaterniond quaternion(0.983, 0.034, 0.096, 0.146); // w, x, y, z
+
+    Eigen::Matrix3d rot = quaternion.toRotationMatrix();
+    Eigen::Matrix3d rot1 = utils::GramSchmidtProcess<double, 3>(rot);
+    Eigen::Matrix3d rot2 = utils::Reorthonormalize<double, 3>(rot);
+
+    EXPECT_TRUE((rot1 - rot).norm() < 1e-3);
+    EXPECT_TRUE((rot2 - rot).norm() < 1e-3);
+}

@@ -3,8 +3,8 @@
 
 #include "bound.hpp"
 
-namespace vernon {
-namespace geometry {
+namespace vernon::geometry {
+
 /// \brief all points X on the plane satify n.dot(X) = d
 template <typename T, int DIM> struct HyperPlane {
     /// \brief assume the closest point is q, we must have q = p - t * n with a t, insert q into the plane
@@ -37,7 +37,7 @@ public:
         HyperPlane<T, DIM>::distance = HyperPlane<T, DIM>::normal.dot(point);
     }
 
-    ShapeRelation checkRelation(const AxisAlignedBound<T, DIM> &box) {
+    ShapeRelation checkRelation(const AxisAlignedBound<T, DIM> &box) const {
         const Eigen::Vector<T, DIM> &center = box.center();
         // Calculate half-extents (distance from center to max vertex)
         Eigen::Vector<T, DIM> extents = box.maxVertex() - box.center();
@@ -59,7 +59,21 @@ public:
         // If dist < -r, box is entirely on negative side (Contain - plane contains box on negative side)
         return ShapeRelation::Contain;
     }
-    ShapeRelation checkRelation(const Eigen::Vector<T, DIM> &position) {
+    ShapeRelation checkRelation(const SphereBound<T, DIM> &sphere) const {
+        const Eigen::Vector<T, DIM> &center = sphere.center();
+        T radius = sphere.radius();
+        T dist = HyperPlane<T, DIM>::signedDistance(center);
+        // If |dist| <= r, the sphere intersects the plane
+        if (std::abs(dist) <= radius) {
+            return ShapeRelation::Intersect;
+        } else if (dist > radius) {
+            // If dist > r, sphere is entirely on positive side (Disjoint from plane's perspective)
+            return ShapeRelation::Disjoint;
+        }
+        // If dist < -r, sphere is entirely on negative side (Contain - plane contains sphere on negative side)
+        return ShapeRelation::Contain;
+    }
+    ShapeRelation checkRelation(const Eigen::Vector<T, DIM> &position) const {
         T dist = HyperPlane<T, DIM>::signedDistance(position);
         if (dist < 0) {
             return ShapeRelation::Contain;
@@ -75,7 +89,6 @@ template <typename T> using PlaneSurface3 = PlaneSurface<T, 3>;
 using PlaneSurface3f = PlaneSurface3<float>;
 using PlaneSurface3d = PlaneSurface3<double>;
 
-} // namespace geometry
-} // namespace vernon
+} // namespace vernon::geometry
 
 #endif

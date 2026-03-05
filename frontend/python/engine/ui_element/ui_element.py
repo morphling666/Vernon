@@ -1,4 +1,5 @@
 from engine.utils.event import EventBundle
+import numpy as np
 
 
 class UIElement(EventBundle):
@@ -16,6 +17,18 @@ class UIElement(EventBundle):
         if self._impl is None:
             return -1
         return self._impl.handle()
+
+    def add_image(self,
+                  image,
+                  p_min=np.array([0.0, 0.0]),
+                  p_max=np.array([1.0, 1.0])):
+        self._impl.addImage(image, p_min, p_max)
+
+    def add_color(self, color):
+        self._impl.addColor(color)
+
+    def clear_visual(self):
+        self._impl.clearVisual()
 
     def add_child(self, elem):
         if self._gui is not None:

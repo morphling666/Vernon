@@ -15,9 +15,7 @@ TEST(ParallelTest, ParallelFor) {
         data_set.insert(i);
         data_map[i] = i + 2;
     }
-    parallelFor(data_set.begin(), data_set.end(),
-                [&vector_array, &data_map](const int &val) { vector_array[val] = val; });
-
+    parallelFor(data_set.begin(), data_set.end(), [&vector_array](const int &val) { vector_array[val] = val; });
     for (int i = 0; i < vector_array.size(); ++i) {
         EXPECT_EQ(vector_array[i], i);
     }
@@ -36,12 +34,12 @@ TEST(ParallelTest, TaskGraphWithoutDep) {
     TaskGraph pool;
 
     std::atomic<int> counter = 0;
-    int tasks = 2000;
+    int tasks = 200000;
 
     for (int i = 0; i < tasks; ++i) {
         auto tref = pool.createTask(ExecThreadKind::WorkerThread, {}, [i, &counter]() {
             // simulate short workload
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            // std::this_thread::sleep_for(std::chrono::milliseconds(1));
             counter.fetch_add(1, std::memory_order_relaxed);
             return counter.load(std::memory_order_acquire);
         });

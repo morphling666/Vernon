@@ -67,11 +67,11 @@ using Ray3f = Ray3<float>;
 using Ray3d = Ray3<double>;
 
 template <typename T> struct RayIntersection {
-    RayIntersection() : is_hit(false), t(0) {}
-    RayIntersection(bool hit, T _t) : is_hit(hit), t(_t) {}
-    bool is_hit = false;
-    T t = 0;
+    // for polymorphsim
+    RayIntersection(bool hit = false, T dist = 0) : is_hit(hit), t(dist) {}
     virtual ~RayIntersection() = default;
+    bool is_hit{false};
+    T t{0};
 };
 
 using RayIntersectionf = RayIntersection<float>;
@@ -86,7 +86,6 @@ using ShapeRelation = SetRelation;
 
 struct ShapeRelationResult {
     std::vector<ShapeRelation> relation;
-    virtual ~ShapeRelationResult() = default;
 };
 
 template <typename T, int DIM> class Line {

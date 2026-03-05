@@ -1,4 +1,5 @@
 #include "assets.h"
+#include "env.h"
 
 namespace vernon {
 

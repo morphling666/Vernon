@@ -1,4 +1,3 @@
-#include "geometry/plane.h"
 #include "scene/scene.h"
 #include "utils/sample_algorithm.h"
 
@@ -407,7 +406,7 @@ void Terrain::generate() {
         it->second->tex.x() = (it->second->position.x() + width) / (2.0 * width);
         it->second->tex.y() = (it->second->position.y() + height) / (2.0 * height);
         float noise =
-            fractalNoise(Eigen::Vector2f(it->second->position.x(), it->second->position.y()), 4, 0.5, 5.0, 0.5);
+            fractalNoiseOld(Eigen::Vector2f(it->second->position.x(), it->second->position.y()), 4, 0.5, 5.0, 0.5);
         height_map[it->first] += noise;
         it->second->position.z() = height_map[it->first];
     }

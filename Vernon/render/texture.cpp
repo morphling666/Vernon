@@ -47,23 +47,30 @@ TextureCubeMap::TextureCubeMap() {
                   {GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE}};
     texture_target = GL_TEXTURE_CUBE_MAP;
     create_texture = [this](const std::array<std::string, 6> &cube_map) {
-        VernonOpenGLBackend.glGenTextures(1, &texture_id);
-        VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
+        glGenTextures(1, &texture_id);
+        glBindTexture(texture_target, texture_id);
 
         for (auto &param : param_list) {
-            VernonOpenGLBackend.glTexParameteri(texture_target, param.parameter_name, param.parameter);
+            glTexParameteri(texture_target, param.parameter_name, param.parameter);
         }
+
+        // macOS-safe
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         for (int i = 0; i < 6; i++) {
             cv::Mat img = imread(cube_map[i], cv::IMREAD_COLOR);
             cvtColor(img, img, cv::COLOR_BGR2RGB);
             GLsizei width = img.cols;
             GLsizei height = img.rows;
-            VernonOpenGLBackend.glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB, width, height, 0, GL_RGB,
-                                             GL_UNSIGNED_BYTE, img.data);
-            VernonOpenGLBackend.glGenerateMipmap(texture_target);
+            // NOTE: Use RGBA internal format for cubemaps.
+            // macOS OpenGL has a driver bug where GL_RGB cubemaps
+            // with mipmaps produce black +X face.
+            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGBA8, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE,
+                         img.data);
         }
+        // generate mipmaps ONCE, after all faces exist
+        glGenerateMipmap(texture_target);
         // restore texture status
-        VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, 0);
+        glBindTexture(texture_target, 0);
     };
 }
 

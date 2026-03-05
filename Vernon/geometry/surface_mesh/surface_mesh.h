@@ -4,7 +4,7 @@
 #include "bmesh.h"
 #include "geometry/shape.hpp"
 #include "mesh_manager.h"
-#include "utils/bvh.h"
+#include "utils/bvh.hpp"
 
 #include <map>
 #include <memory>
@@ -16,10 +16,56 @@
 
 namespace vernon::geometry {
 
-/// \ brief update vertex data or new vertex data
-struct VertexUpdate {
-    VertexId id;
-    bool is_new;
+// vertex, edge, face intersetion info
+struct GeoRayIntersection : public RayIntersectionf {
+    enum ElementInfo { NoneInfo, VertexInfo, EdgeInfo, FaceInfo };
+    Option<VertexId> getVertexInfo() const {
+        if (info == VertexInfo) {
+            return id1_;
+        }
+        return std::nullopt;
+    }
+    Option<UndirectedEdge> getEdgeInfo() const {
+        if (info == EdgeInfo) {
+            return UndirectedEdge{id1_, id2_};
+        }
+        return std::nullopt;
+    }
+    Option<FaceId> getFaceInfo() const {
+        if (info == FaceInfo) {
+            return id1_;
+        }
+        return std::nullopt;
+    }
+    bool setVertexInfo(VertexId id) {
+        if (info == VertexInfo) {
+            id1_ = id;
+            return true;
+        }
+        return false;
+    }
+    bool setEdgeInfo(VertexId v1, VertexId v2) {
+        if (info == EdgeInfo) {
+            id1_ = v1;
+            id2_ = v2;
+            return true;
+        }
+        return false;
+    }
+    bool setFaceInfo(FaceId id) {
+        if (info == FaceInfo) {
+            id1_ = id;
+            return true;
+        }
+        return false;
+    }
+    ElementInfo info{NoneInfo};
+    SurfaceMesh *mesh{nullptr};
+
+private:
+    // if vertex/face, id1 is vertex id/face id, if edge, id1 and id2 are edge's vertices id
+    int id1_{-1};
+    int id2_{-1};
 };
 
 struct FaceData {
@@ -77,10 +123,6 @@ public:
 
     const IndexFace &indexFace(FaceId fid) const { return proxy_.indexFace(fid); }
 
-    void setDataManager(const std::shared_ptr<SurfaceMeshManagerTrait> &manager, const std::string &group_name = "") {
-        proxy_.setManager(manager, group_name);
-    }
-
     /// \brief expose descriptor to be editored, return nullptr when cooked
     const SurfaceMeshDescriptor *getDescriptor() const;
 
@@ -89,9 +131,18 @@ public:
 
     const Eigen::Vector3f &center() const { return center_; }
 
-    const geometry::SurfaceMeshAttrBuffer &attributeBuffer(const std::string &group_name = "") const;
+    const SurfaceMeshAttrBuffer &attributeBuffer(const std::string &group_name = "") const;
 
     void buildBounds();
+    /// \brief build bvh if neccessary
+    void buildBVH();
+
+    void buildCenter();
+
+    void rayIntersection(const Ray3f &ray, RayIntersectionf &intersection) const;
+
+    void regionSelection(const Frustum3f &region, ShapeRelationResult &relation,
+                         std::function<bool(ShapeRelation)> filter) const;
 
 protected:
     SurfaceMesh(std::string name = "");
@@ -103,6 +154,8 @@ protected:
     Eigen::Vector3f calcNormal(VertexId vid) const;
     std::unordered_map<VertexId, Eigen::Vector3f> calcNormals() const;
 
+    void faceRayIntersection(FaceId fid, const Ray3f &ray, RayIntersectionf &intersection) const;
+
     // clear up mesh
     void clear();
 
@@ -111,11 +164,13 @@ protected:
     Eigen::Vector3f center_{0, 0, 0};
 
     SurfaceMeshProxy proxy_;
+
+    utils::BVHTree bvh_;
     // data cache, when face is added into manager, the correspond data can be removed
     std::unique_ptr<SurfaceMeshDescriptor> desc_;
 };
 
-/// \brief Surface mesh which cannot change attributes runtime
+/// \brief Surface mesh which can only translate/rotate/scale
 class NonDeformableMesh : public SurfaceMesh {
 public:
     NonDeformableMesh(std::string name = "");
@@ -136,7 +191,7 @@ public:
 class DeformableMesh : public NonDeformableMesh {
 public:
     using NonDeformableMesh::NonDeformableMesh;
-    void updateFaceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid, const Eigen::VectorXf &data);
+    void updateFaceVertexAttr(FaceId fid, VertexId vid, const VertexAttr &attr);
     void updatePosition(VertexId vid, const Eigen::Vector3f &pos);
     void updateNormalFromTransform(const Eigen::Matrix4f &trs);
 };

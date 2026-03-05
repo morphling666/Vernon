@@ -42,28 +42,30 @@ struct WheelEvent;
 
 class UIElement : public utils::EventBundle {
 public:
-    UIElement();
     int width() const;
     int height() const;
-
     UIElementHandle &handle() { return handle_; }
     const UIElementHandle &handle() const { return handle_; }
     const Eigen::Vector2f &globalPosition() const { return global_pos_; }
     const Eigen::Vector2f &localPosition() const { return local_pos_; }
     const Eigen::Vector2f &size() const { return size_; }
-
-    void attachGUI(GUI *gui) { gui_ = gui; }
+    virtual void attachGUI(GUI *gui) { gui_ = gui; }
     void addChild(UIElement *child);
     /// style sheet
-    StyleSheet &styleSheet() { return style_sheet_; }
+    const StyleSheet &styleSheet() const { return style_sheet_; }
+    void setStyleSheet(const StyleSheet &style_sheet);
+
+    VisualEffect &visual();
 
     void addMouseEventHandler(std::function<void(const MouseEvent &)> handler);
     void addKeyboardEventHandler(std::function<void(const KeyboardEvent &)> handler);
     void addWheelEventHandler(std::function<void(const WheelEvent &)> handler);
 
+    void closeChildren();
+
     virtual void pushStyleSheet();
     virtual void popStyleSheet() {}
-    virtual void begin() {}
+    virtual bool begin() { return true; }
     virtual void updateElementPos();
     virtual void updateElementSize();
     virtual void end() {}
@@ -72,9 +74,12 @@ public:
     virtual ~UIElement();
 
 protected:
+    UIElement();
+
     GUI *gui_{nullptr};
     UIElementHandle handle_{-1};
     StyleSheet style_sheet_;
+    VisualEffect visual_;
 
     Eigen::Vector2f size_;
     Eigen::Vector2f global_pos_;

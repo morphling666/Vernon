@@ -8,74 +8,75 @@ namespace render {
 
 // surface mesh forward implement
 
-ForwardPass::ForwardPass(RenderContext *ctx, SurfaceMeshPass *mesh_manager, const utils::Port &light_mvp,
+ForwardPass::ForwardPass(RenderContext *ctx, SurfaceMeshInstanceRenderer *renderer, const utils::Port &light_mvp,
                          const utils::Port &shadow)
-    : RenderPass("Forward Pass", light_mvp, shadow), context(ctx), mesh_manager(mesh_manager),
-      lightMVP(light_mvp.get<std::vector<Eigen::Matrix4f>>()),
-      shadow_map(shadow.get<std::vector<render::Texture2D>>()) {}
+    : RenderPass("Forward Pass", light_mvp, shadow), context_(ctx), renderer_(renderer),
+      lightMVP_(light_mvp.get<std::vector<Eigen::Matrix4f>>()),
+      shadow_map_(shadow.get<std::vector<render::Texture2D>>()) {}
 
 void ForwardPass::render() {
     // render opaque first
-    for (auto &group : mesh_manager->opaqueGroups()) {
+    for (auto &group : renderer_->opaqueGroups()) {
         // std::cout << "material:"<<group.second.material->name()<<std::endl;
         renderFace(group.second);
     }
-    // render transparent object from back to front
-    for (auto &sorted : sorted_transparent_groups) {
-        renderFace(mesh_manager->transparentGroups().at(sorted.second));
+    // render transparent object from back to front, use instance=1 when rendering transparent objects
+    for (auto &sorted : sorted_transparent_groups_) {
+        renderFace(renderer_->transparentGroups().at(sorted.second));
     }
 }
 
+/// TODO: fix sort logic
 void ForwardPass::sortTransparent() {
-    auto &camera = context->scene->getActiveCamera();
-    for (auto &group : mesh_manager->transparentGroups()) {
-        for (const auto &comp : group.second.components) {
-            Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(comp->center());
-            sorted_transparent_groups.insert({1.0 - ndc_pos.z(), group.first});
-        }
-    }
+    auto &camera = context_->scene->getActiveCamera();
+    // for (auto &group : mesh_manager->transparentGroups()) {
+    //     for (const auto &comp : group.second.instance_map) {
+    //         Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(comp.first->center());
+    //         sorted_transparent_groups.insert({1.0 - ndc_pos.z(), group.first});
+    //     }
+    // }
 }
 
-void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const Eigen::Matrix4f &model) {
+void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter,
+                                     const std::vector<StreamBufferObject> &bos, usize instance_count) {
     if (emitter.empty()) {
         return;
     }
-    shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
-
-    std::unordered_map<VertexAttrTag, int> locations;
-    locations[VertexAttrTag{VertexAttrTag::Position}] = 0;
-    locations[VertexAttrTag{VertexAttrTag::Normal}] = 1;
-    locations[VertexAttrTag{VertexAttrTag::UV2}] = 2;
-
-    emitter.bindVertexAttrs(locations);
-    emitter.drawCall(DrawMode::Triangles);
-    emitter.unbindVertexAttrs();
+    std::vector<ShaderInput> inputs(4);
+    inputs[0] = ShaderInput{VertexAttrTag(VertexAttrTag::Position), 0, 1};
+    inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Normal), 1, 1};
+    inputs[2] = ShaderInput{VertexAttrTag(VertexAttrTag::UV2), 2, 1};
+    for (u32 id = 0; id < bos.size(); id++) {
+        inputs[3] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 3, 4};
+        emitter.bindVertexAttrs(shader.getProgramID(), inputs);
+        emitter.drawCall(DrawMode::Triangles, instance_count);
+    }
 }
 
 void ForwardPass::renderFace(MaterialRenderGroup &group) {
-    Scene *scene = context->scene;
+    Scene *scene = context_->scene;
     auto &camera = scene->getActiveCamera();
 
-    Material *material = group.material;
+    Material *material = group.getMateral();
 
     Shader &shader = material->shader;
     shader.shaderBind();
     // setup light camera
 
-    shader.SetUniformLocation(&group.transparency, SCALAR_FLOAT, 1, "transparency");
+    shader.SetUniformLocation(&group.getTransparent(), SCALAR_FLOAT, 1, "transparency");
 
-    if (lightMVP) {
-        shader.SetUniformLocation(lightMVP->at(0).data(), MATRIX4x4, 1, "lightMVP");
+    if (lightMVP_) {
+        shader.SetUniformLocation(lightMVP_->at(0).data(), MATRIX4x4, 1, "lightMVP");
     }
     // shadowmap parameter bind
-    if (shadow_map) {
-        int shadow_map_slice = shadow_map->size();
+    if (shadow_map_) {
+        int shadow_map_slice = shadow_map_->size();
         shader.SetUniformLocation(&shadow_map_slice, SCALAR_INT, 1, "cascaded_level");
         for (int slice_id = 0; slice_id < shadow_map_slice; ++slice_id) {
             int shadow_map_sampler = shader.allocateSamplerID();
             shader.SetUniformLocation(&shadow_map_sampler, SAMPLER2D, 1, utils::format("shadowMap[{}]", slice_id));
             // utils::println("shadow texture id={}", shadow_map->at(slice_id).textureId());
-            shadow_map->at(slice_id).bindTexture(GL_TEXTURE0 + shadow_map_sampler);
+            shadow_map_->at(slice_id).bindTexture(GL_TEXTURE0 + shadow_map_sampler);
         }
     }
     int i = 0;
@@ -125,12 +126,10 @@ void ForwardPass::renderFace(MaterialRenderGroup &group) {
 
     material->loadUniformData();
     // render static group
-    renderMaterialFace(shader, group.nondeformable_emitter, Eigen::Matrix4f::Identity());
-    for (auto &dyn_group : group.deformable_emitter) {
-        /// TODO: get transform from surface mesh component
-        Eigen::Matrix4f transform = dyn_group.first->model();
-        for (auto &emitter : dyn_group.second) {
-            renderMaterialFace(shader, emitter.second, transform);
+    for (const auto &[mesh, bos] : group.getInstanceBatch()) {
+        usize instance_count = group.getInstanceBatchNum(mesh);
+        for (auto &[gname, emitter] : group.getEmitter(mesh)) {
+            renderMaterialFace(shader, emitter, bos, instance_count);
         }
     }
 
