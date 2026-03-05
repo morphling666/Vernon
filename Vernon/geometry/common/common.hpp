@@ -15,7 +15,10 @@ public:
         degree_ = degree;
         data_.resize(dim, degree + 1);
     }
+    /// \brief reference to i-th vertex (column); use pos = vertex(i) to read, vertex(i) = pos to write. Valid index
+    /// 0..DEGREE.
     auto vertex(int i) { return data_.col(i); }
+    /// \brief const reference to i-th vertex.
     const auto vertex(int i) const { return data_.col(i); }
 
     static bool isDegenerate(const Eigen::Matrix<T, DIM, DEGREE + 1> &vertices) {

@@ -19,8 +19,8 @@ void GLTF::parserBinaryFormat(const std::filesystem::path &filename, fstream &gl
         gltf.read((char *)chunk_header, sizeof(chunk_header));
         chunk_pos += sizeof(chunk_header);
         size_t chunkLength = chunk_header[0];
-        auto content = std::make_unique<vector<u8>>(chunkLength);
-        gltf.read(reinterpret_cast<char *>(content->data()), chunkLength);
+        vector<u8> content(chunkLength);
+        gltf.read(reinterpret_cast<char *>(content.data()), chunkLength);
         if (chunk_header[1] == GLTF_CHUNK_JSON_TYPE) {
             // Json::Value root;
             // Json::Reader reader;
@@ -30,7 +30,7 @@ void GLTF::parserBinaryFormat(const std::filesystem::path &filename, fstream &gl
             //     VLogging.getLogger("GLTF").VError("Parsing GLTF {} error", filename);
             //     return;
             // }
-            nlohmann::json root = nlohmann::json::parse(content->data(), content->data() + chunkLength);
+            nlohmann::json root = nlohmann::json::parse(content.data(), content.data() + chunkLength);
             jsonParser(filename, root);
         } else if (chunk_header[1] == GLTF_CHUNK_BIN_TYPE) {
             gltfBufferData[0] = std::move(content);
@@ -580,7 +580,7 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
     utils::Base64 decoder;
     cout << "buffer begin" << endl;
     for (int i = 0; i < buffers_size; ++i) {
-        auto buffer_data = std::make_unique<vector<uint8_t>>();
+        vector<u8> buffer_data;
         if (buffers[i].contains("byteLength")) {
             cout << "buffer " << i << " byteLength=" << buffers[i]["byteLength"].get<int>() << endl;
         }
@@ -595,14 +595,14 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
                 }
                 char ch;
                 while (bin.read(&ch, 1)) {
-                    buffer_data->emplace_back(ch);
+                    buffer_data.emplace_back(ch);
                 }
                 bin.close();
             }
             size_t pos = raw_data.find("base64");
             if (pos != string::npos) {
                 string enc_text = raw_data.substr(pos + 7);
-                buffer_data = decoder.decode(enc_text);
+                buffer_data = decoder.decode(enc_text.data(), enc_text.size());
             }
         }
         gltfBufferData.emplace_back(std::move(buffer_data));
@@ -650,7 +650,7 @@ void GLTF::fillPositionData(int pos_idx, std::unordered_map<VertexId, VertexAttr
     size_t pos_offset = gltfAccessor[pos_idx].byteOffset + gltfBufferView[pos_buffer_view].byteOffset;
     assert(gltfAccessor[pos_idx].componentType == FLOAT);
 
-    float *pos_data = reinterpret_cast<float *>(gltfBufferData[pos_buffer]->data() + pos_offset);
+    float *pos_data = reinterpret_cast<float *>(gltfBufferData[pos_buffer].data() + pos_offset);
     int vert_idx = 0;
     cout << "pos stride=" << pos_byte_stride << endl;
     int stride = 3;
@@ -681,7 +681,7 @@ void GLTF::fillFaceIndex(int indices_idx, geometry::DeformableMesh *mesh,
     int stride = 3;
     if (gltfAccessor[indices_idx].componentType == UNSIGNED_SHORT) {
         unsigned short *indices_data =
-            reinterpret_cast<unsigned short *>(gltfBufferData[indices_buffer]->data() + indices_offset);
+            reinterpret_cast<unsigned short *>(gltfBufferData[indices_buffer].data() + indices_offset);
         int face_idx = 0;
         if (indices_byte_stride != -1)
             stride = indices_byte_stride / sizeof(unsigned short);
@@ -698,7 +698,7 @@ void GLTF::fillFaceIndex(int indices_idx, geometry::DeformableMesh *mesh,
         }
     } else if (gltfAccessor[indices_idx].componentType == UNSIGNED_INT) {
         unsigned int *indices_data =
-            reinterpret_cast<unsigned int *>(gltfBufferData[indices_buffer]->data() + indices_offset);
+            reinterpret_cast<unsigned int *>(gltfBufferData[indices_buffer].data() + indices_offset);
         cout << "size=" << gltfBufferView[indices_buffer_view].byteLength << ",off=" << indices_offset << endl;
         int face_idx = 0;
         if (indices_byte_stride != -1)
@@ -732,7 +732,7 @@ void GLTF::fillTexCoordData(vector<int> &tex_indices, std::unordered_map<VertexI
         int tex_byte_stride = gltfBufferView[tex_buffer_view].byteStride;
         size_t tex_offset = gltfAccessor[tex_idx].byteOffset + gltfBufferView[tex_buffer_view].byteOffset;
         assert(gltfAccessor[tex_idx].componentType == FLOAT);
-        float *tex_data = reinterpret_cast<float *>(gltfBufferData[tex_buffer]->data() + tex_offset);
+        float *tex_data = reinterpret_cast<float *>(gltfBufferData[tex_buffer].data() + tex_offset);
         int vert_idx = 0;
         int stride = 2;
         if (tex_byte_stride != -1)
@@ -755,7 +755,7 @@ void GLTF::fillNormalData(int norm_idx, std::unordered_map<VertexId, VertexAttr>
     int norm_byte_stride = gltfBufferView[norm_buffer_view].byteStride;
     size_t norm_offset = gltfAccessor[norm_idx].byteOffset + gltfBufferView[norm_buffer_view].byteOffset;
     assert(gltfAccessor[norm_idx].componentType == FLOAT);
-    float *norm_data = reinterpret_cast<float *>(gltfBufferData[norm_buffer]->data() + norm_offset);
+    float *norm_data = reinterpret_cast<float *>(gltfBufferData[norm_buffer].data() + norm_offset);
     int vert_idx = 0;
     int stride = 3;
     if (norm_byte_stride != -1)
@@ -778,7 +778,7 @@ void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx,
         size_t joint_offset = gltfAccessor[joint_idx].byteOffset + gltfBufferView[joint_buffer_view].byteOffset;
         if (gltfAccessor[joint_idx].componentType == UNSIGNED_SHORT) {
             unsigned short *joint_data =
-                reinterpret_cast<unsigned short *>(gltfBufferData[joint_buffer]->data() + joint_offset);
+                reinterpret_cast<unsigned short *>(gltfBufferData[joint_buffer].data() + joint_offset);
             int vert_idx = 0;
             for (int l = 0; l < gltfAccessor[joint_idx].count; ++l) {
                 // vector<int> joint;
@@ -836,7 +836,7 @@ void GLTF::fillWeightData(vector<int> &weight_indices, std::unordered_map<Vertex
         int weight_stride = gltfBufferView[weight_buffer_view].byteStride;
         size_t weight_offset = gltfAccessor[weight_idx].byteOffset + gltfBufferView[weight_buffer_view].byteOffset;
         if (gltfAccessor[weight_idx].componentType == FLOAT) {
-            float *weight_data = reinterpret_cast<float *>(gltfBufferData[weight_buffer]->data() + weight_offset);
+            float *weight_data = reinterpret_cast<float *>(gltfBufferData[weight_buffer].data() + weight_offset);
             int vert_idx = 0;
             for (int l = 0; l < gltfAccessor[weight_idx].count; ++l) {
                 // vector<float> weights;
@@ -886,7 +886,7 @@ void GLTF::fillSkinData(int skin_idx) {
         gltfAccessor[invBindMatrices_idx].byteOffset + gltfBufferView[invBindMatrices_buffer_view].byteOffset;
     assert(gltfAccessor[invBindMatrices_idx].componentType == FLOAT);
     float *invBindMatrices_data =
-        reinterpret_cast<float *>(gltfBufferData[invBindMatrices_buffer]->data() + invBindMatrices_offset);
+        reinterpret_cast<float *>(gltfBufferData[invBindMatrices_buffer].data() + invBindMatrices_offset);
     std::vector<Eigen::Matrix4f> invBindMatrices;
     int stride = 16;
     if (invBindMatrices_stride != -1)
@@ -927,7 +927,7 @@ void GLTF::fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame) {
     int stride = 1;
     if (input_byte_stride != -1)
         stride = input_byte_stride / sizeof(float);
-    float *input_data = reinterpret_cast<float *>(gltfBufferData[input_buffer]->data() + input_offset);
+    float *input_data = reinterpret_cast<float *>(gltfBufferData[input_buffer].data() + input_offset);
     keyFrame.timeStamp.resize(gltfAccessor[input_idx].count);
     for (int l = 0; l < gltfAccessor[input_idx].count; ++l) {
         if (gltfAccessor[input_idx].type == SCALAR) {
@@ -948,7 +948,7 @@ void GLTF::fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame) {
     //     << gltfAccessor[output_idx].type << endl;
     assert(gltfAccessor[output_idx].componentType == FLOAT);
 
-    float *output_data = reinterpret_cast<float *>(gltfBufferData[output_buffer]->data() + output_offset);
+    float *output_data = reinterpret_cast<float *>(gltfBufferData[output_buffer].data() + output_offset);
     keyFrame.transform.resize(gltfAccessor[output_idx].count);
     for (int l = 0; l < gltfAccessor[output_idx].count; ++l) {
         int stride = 0;
@@ -1053,7 +1053,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f
                                 size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
                                 size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
                                 uint8_t *image_data =
-                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer]->data() + image_offset);
+                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
                                 pbr_material->normalTexture.createTexture(image_data, image_bytes,
                                                                           gltfSampler[normSampler].texParams, true);
                             } else if (gltfImage[source].uri.size()) {
@@ -1074,7 +1074,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f
                                 size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
                                 size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
                                 uint8_t *image_data =
-                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer]->data() + image_offset);
+                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
                                 pbr_material->diffuseTexture.createTexture(image_data, image_bytes,
                                                                            gltfSampler[diffuseSampler].texParams, true);
                             } else if (gltfImage[source].uri.size()) {
@@ -1095,7 +1095,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f
                                 size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
                                 size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
                                 uint8_t *image_data =
-                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer]->data() + image_offset);
+                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
                                 pbr_material->emissiveTexture.createTexture(
                                     image_data, image_bytes, gltfSampler[emissiveSampler].texParams, true);
                             } else if (gltfImage[source].uri.size()) {
@@ -1117,7 +1117,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f
                                 size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
                                 size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
                                 uint8_t *image_data =
-                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer]->data() + image_offset);
+                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
                                 pbr_material->occlusionTexture.createTexture(
                                     image_data, image_bytes, gltfSampler[occlusionSampler].texParams, true);
                             } else if (gltfImage[source].uri.size()) {
@@ -1262,8 +1262,6 @@ void GLTF::addToScene(Scene *scene) {
         frame.transform.clear();
     }
     gltfKeyFrame.clear();
-    for (auto &bd : gltfBufferData)
-        bd.reset();
     gltfBufferData.clear();
     // sc->AddObject();
 }

@@ -16,7 +16,7 @@ public:
     constexpr size_t edgeNum() const { return DIM * (1 << (DIM - 1)); }
     // S_n = 2 * l1 * l2 * ... * ln * (1/l1 + 1/l2 + ... + 1/ln)
     T surfaceArea() const {
-        T area = 1;
+        T area = 0;
         for (int i = 0; i < DIM; ++i) {
             area += size_.prod() / size_(i);
         }
@@ -40,11 +40,11 @@ public:
         Eigen::Vector<T, DIM> coord = orient_.transpose() * offset;
         T epi = utils::epsilon<T>();
         if (offset.isZero(epi)) {
-            // point is collide with center, select shortest direction
+            // point is at center, select shortest direction (closest face)
             T dist = size_(0);
             int idx = 0;
             for (int i = 1; i < DIM; ++i) {
-                if (size_(i) > dist) {
+                if (size_(i) < dist) {
                     idx = i;
                     dist = size_(i);
                 }
@@ -107,7 +107,12 @@ public:
             // Step that distance along the axis to get world coordinate
             q += dist * orient(i);
         }
-        return ClosestPoint<T, DIM>{q, (q - point).normalized()};
+        Eigen::Vector<T, DIM> delta = q - point;
+        T epi = utils::epsilon<T>();
+        if (delta.norm() < epi) {
+            return ClosestPoint<T, DIM>{q, Eigen::Vector<T, DIM>::Zero()};
+        }
+        return ClosestPoint<T, DIM>{q, delta.normalized()};
     }
     /// \brief hx(dir) = max {x.dot(dir), x \in X}
     SupportVertex<DIM> getSupportVertex(const Eigen::Vector<T, DIM> &dir) const {
