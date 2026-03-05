@@ -17,7 +17,7 @@ Below is some examples of current functionality like generating UV, modeling Pik
 If you are using msvc, you can use the following cmd to build.
 build library only, note: msbuild should eat ```--config Release/Debug```. 
 ```
-$ mkdir cmake_build && cd cmake_build
+$ mkdir windows_build && cd windows_build
 $ cmake ..
 $ cmake --build . --target lib --config Release -- /m
 ```
@@ -47,9 +47,19 @@ $ sudo apt install -y build-essential autoconf automake libtool \
 ```
 Make sure you are using cmake version >= 3.18, and gcc, g++ version >= 9. Then run following cmds:
 ```
-$ mkdir cmake_build && cd cmake_build
+$ mkdir unix_build && cd unix_build
 $ cmake ..
 $ make lib -j4
+```
+Enable Sanitizer to debug memory/ub problem:
+```
+$ mkdir asan_build && cd asan_build
+$ cmake -DVERNON_ENABLE_SANITIZERS=ON ..
+```
+Enable TSanitizer to debug thread problem:
+```
+$ mkdir tsan_build && cd tsan_build
+$ cmake -DVERNON_ENABLE_TSAN=ON ..
 ```
 build robot simulator
 ```
