@@ -462,7 +462,6 @@ void NloptSolver::solveImpl(const MathematicalProgram &prog, const Eigen::Vector
     const double kUnboundedTol = -1E30;
     try {
         const nlopt::result nlopt_result = opt.optimize(x, minf);
-        std::cout << "nlopt_result=" << nlopt_result << std::endl;
         // solver_details.status = nlopt_result;
         if (nlopt_result == nlopt::SUCCESS || nlopt_result == nlopt::STOPVAL_REACHED ||
             nlopt_result == nlopt::XTOL_REACHED || nlopt_result == nlopt::FTOL_REACHED ||

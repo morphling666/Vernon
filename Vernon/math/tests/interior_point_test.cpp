@@ -30,7 +30,8 @@ using namespace vernon;
 
 TEST(InteriorPointMethodTest, Solver) {
     Eigen::Matrix4d Q;
-    Q << 1, 0.3, 0, 0, 0.3, 1, std::sqrt(2), 0, 0, 0, 0, 2;
+    // Symmetric 4x4: rows (1,0.3,0,0), (0.3,1,sqrt2,0), (0,sqrt2,0,0), (0,0,0,2)
+    Q << 1, 0.3, 0, 0, 0.3, 1, std::sqrt(2), 0, 0, std::sqrt(2), 0, 0, 0, 0, 0, 2;
     Eigen::Vector4d q(-2, 3.4, 2, 4);
     LogDomainInteriorPointSolver solver;
     solver.addQuadraticCost(Q, q);
