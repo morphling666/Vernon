@@ -36,7 +36,11 @@ template <> struct NumTraits<vernon::symbolic::Expression> : GenericNumTraits<ve
         IsComplex = 0,
         IsInteger = 0,
         IsSigned = 1,
-        RequireInitialization = 0,
+        // RequireInitialization = 1 so Eigen value-initializes (default-constructs) each
+        // element when allocating. Expression has non-trivial copy/move assignment that
+        // assumes the LHS is a valid object; without init, e.g. "VectorX<Expression> Gx = G*x"
+        // would assign into uninitialized memory and trigger UB/ASAN.
+        RequireInitialization = 1,
         ReadCost = 1,
         AddCost = 3,
         MulCost = 3
