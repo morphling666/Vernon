@@ -2,7 +2,7 @@
 #include "assets.h"
 #include "geometry/surface_mesh/surface_mesh.h"
 #include "logger/logger.h"
-// #include <fstream>
+#include <fstream>
 using namespace vernon::geometry;
 
 namespace vernon {
