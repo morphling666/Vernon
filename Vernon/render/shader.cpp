@@ -4,6 +4,7 @@
 #include "utils/resource.h"
 #include "utils/utils.h"
 
+#include <fstream>
 #include <string>
 
 namespace vernon {

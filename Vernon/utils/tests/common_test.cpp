@@ -5,6 +5,7 @@
 #include "utils/utils.h"
 #include <gtest/gtest.h>
 #include <iostream>
+#include <sstream>
 
 using namespace vernon;
 
@@ -53,7 +54,7 @@ TEST(StringUtilsTest, FormatAndPrint) {
     EXPECT_EQ(pos[2].toValue(), "0.3");
 
     std::cout << utils::format("{},{},{}", 0, 2, 3) << std::endl;
-    utils::print("{}{}{}{}\n", 3, 4, A());
+    utils::print("{}{}{}\n", 3, 4, A());
 }
 
 TEST(OptionTest, OptionCheck) {
@@ -140,7 +141,7 @@ TEST(ViewTest, SplitEmptyDelim) {
     EXPECT_GE(parts.size(), 1u);
 }
 
-// --- format ---
+// --- format (spec: functionality.md — C++20 format string semantics) ---
 TEST(FormatTest, FormatNoPlaceholders) {
     std::string r = utils::format("hello");
     EXPECT_EQ(r, "hello");
@@ -154,6 +155,34 @@ TEST(FormatTest, FormatOneArg) {
 TEST(FormatTest, FormatMultipleArgs) {
     std::string r = utils::format("{}-{}-{}", 1, 2, 3);
     EXPECT_EQ(r, "1-2-3");
+}
+
+TEST(FormatTest, FormatPositionalArgs) {
+    std::string r = utils::format("{1}-{0}-{1}", 10, 20);
+    EXPECT_EQ(r, "20-10-20");
+}
+
+TEST(FormatTest, FormatSpecifiers) {
+    EXPECT_EQ(utils::format("{:d}", 42), "42");
+    EXPECT_EQ(utils::format("{:.2f}", 3.14159), "3.14");
+    EXPECT_EQ(utils::format("{:x}", 255), "ff");
+}
+
+TEST(FormatTest, FormatLiteralBraces) {
+    std::string r = utils::format("{{}} = {}", "empty");
+    EXPECT_EQ(r, "{} = empty");
+}
+
+TEST(FormatTest, FormatToOstream) {
+    std::ostringstream os;
+    utils::format(os, "a={} b={}", 1, 2);
+    EXPECT_EQ(os.str(), "a=1 b=2");
+}
+
+TEST(FormatTest, FormatToOstreamNoArgs) {
+    std::ostringstream os;
+    utils::format(os, "hello");
+    EXPECT_EQ(os.str(), "hello");
 }
 
 // --- Option (extra) ---

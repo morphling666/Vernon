@@ -1,103 +1,166 @@
-#include "logger.h"
+#include "logger/logger.h"
+
+#include <chrono>
 #include <cstdlib>
 #include <ctime>
-#include <locale>
+#include <fstream>
+#include <iostream>
+#include <sstream>
 
 namespace vernon {
 
-Logger::Logger(const std::string_view &name)
-    : logger_name(name), level(LoggerLevel::Warning), message_format(MessageLog),
-      stream_type(LoggerStreamType::StandardOut) {}
+// --- Default formatter: configurable time, level, name, file/line/function, message ---
+class DefaultFormatter : public IFormatter {
+public:
+    explicit DefaultFormatter(LoggerFormat format_flags) : format_flags_(format_flags) {}
 
-void Logger::setStream(LoggerStreamType type, const std::string &filename) {
-    stream_type = type;
-    if (type == LoggerStreamType::UserFile) {
-        if (file_path.has_value()) {
-            if (log_file.is_open() && file_path.value() != filename) {
-                log_file.close();
-            }
+    std::string format(const LogRecord &record) const override {
+        std::ostringstream out;
+        out << levelString(record.severity);
+        if ((format_flags_ & TimeLog) != 0) {
+            out << timeString(record.timestamp) << " ";
         }
-        file_path = filename;
-        log_file.open(file_path.value(), std::ios_base::app);
+        if ((format_flags_ & FileLog) != 0 && record.file != nullptr) {
+            out << "in " << record.file << " ";
+        }
+        if ((format_flags_ & FunctionLog) != 0 && record.function != nullptr) {
+            out << "function: " << record.function << ", line: " << record.line << ", ";
+        }
+        if ((format_flags_ & MessageLog) != 0) {
+            out << record.message << "\n";
+        }
+        return out.str();
     }
-}
 
-std::ostream &Logger::getStream() {
-    switch (stream_type) {
-    case LoggerStreamType::StandardOut:
-        return std::cout;
-    case LoggerStreamType::StandardErr:
-        return std::cerr;
-    case LoggerStreamType::UserFile:
-        return log_file.is_open() ? log_file : std::cout;
-    default:
-        break;
+private:
+    static std::string levelString(LogLevel level) {
+        switch (level) {
+        case LogLevel::Trace:
+            return " [TRACE]: ";
+        case LogLevel::Debug:
+            return " [DEBUG]: ";
+        case LogLevel::Info:
+            return " [INFO]: ";
+        case LogLevel::Warning:
+            return " [WARNING]: ";
+        case LogLevel::Error:
+            return " [ERROR]: ";
+        case LogLevel::Fatal:
+            return " [FATAL]: ";
+        default:
+            return " [UNKNOWN]: ";
+        }
     }
-    return std::cout;
-}
-
-// cpp reference example of std::strftime
-// void utcExample()
-// {
-//     // Example of the very popular RFC 3339 format UTC time
-//     std::time_t time = std::time({});
-//     char timeString[std::size("yyyy-mm-ddThh:mm:ssZ")];
-//     std::strftime(std::data(timeString), std::size(timeString),
-//                   "%FT%TZ", std::gmtime(&time));
-//     std::cout << timeString << '\n';
-// }
-
-// int main()
-// {
-//     std::time_t t = std::time(nullptr);
-//     char mbstr[100];
-
-//     if (std::strftime(mbstr, sizeof(mbstr), "%A %c", std::localtime(&t)))
-//         std::cout << mbstr << '\n';
-
-//     std::locale::global(std::locale("ja_JP.utf8"));
-//     if (std::strftime(mbstr, sizeof(mbstr), "%A %c", std::localtime(&t)))
-//         std::cout << mbstr << '\n';
-
-//     utcExample();
-// }
-
-std::string Logger::getCurrentTimeString() {
-    std::time_t t = std::time(nullptr);
-    char mbstr[100];
-
-    if (std::strftime(mbstr, sizeof(mbstr), "%A %c", std::localtime(&t)))
-        return std::string(mbstr);
-    return "";
-}
-
-std::string Logger::getLoggingLevelString() {
-    std::string level_str = " [UNKNOWN]: ";
-    switch (level) {
-    case LoggerLevel::Debug:
-        level_str = " [DEBUG]: ";
-        break;
-    case LoggerLevel::Info:
-        level_str = " [INFO]: ";
-        break;
-    case LoggerLevel::Warning:
-        level_str = " [WARNING]: ";
-        break;
-    case LoggerLevel::Error:
-        level_str = " [ERROR]: ";
-        break;
-    case LoggerLevel::Fatal:
-        level_str = " [FATAL]: ";
-        break;
-    default:
-        break;
+    static std::string timeString(std::chrono::system_clock::time_point time_point) {
+        std::time_t time_val = std::chrono::system_clock::to_time_t(time_point);
+        char mbstr[100];
+        if (std::strftime(mbstr, sizeof(mbstr), "%A %c", std::localtime(&time_val)) != 0) {
+            return std::string(mbstr);
+        }
+        return "";
     }
-    return level_str;
+    LoggerFormat format_flags_;
+};
+
+// --- Console sink: write to stdout or stderr (serialized per sink) ---
+class ConsoleSink : public ISink {
+public:
+    enum class Stream { Stdout, Stderr };
+    explicit ConsoleSink(Stream stream) : stream_(stream == Stream::Stdout ? &std::cout : &std::cerr) {}
+
+    void write(const std::string &formatted) override {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (stream_ != nullptr) {
+            *stream_ << formatted << std::flush;
+        }
+    }
+
+private:
+    std::ostream *stream_;
+    std::mutex mutex_;
+};
+
+// --- File sink: append to a single file (serialized per sink) ---
+class FileSink : public ISink {
+public:
+    explicit FileSink(const std::string &path) : path_(path) {
+        file_.open(path_, std::ios_base::app);
+        if (!file_.is_open())
+            failed_ = true;
+    }
+
+    void write(const std::string &formatted) override {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (failed_ || !file_.is_open()) {
+            return;
+        }
+        file_ << formatted;
+        file_.flush();
+        if (!file_.good()) {
+            failed_ = true;
+        }
+    }
+
+private:
+    std::string path_;
+    std::ofstream file_;
+    bool failed_{false};
+    std::mutex mutex_;
+};
+
+// --- Logger implementation ---
+Logger::Logger(std::string name)
+    : name_(std::move(name)), level_(LogLevel::Warning), formatter_(std::make_shared<DefaultFormatter>(MessageLog)) {}
+
+void Logger::setLevel(LogLevel level) {
+    std::lock_guard<std::mutex> lock(config_mutex_);
+    level_ = level;
 }
 
-Logger::~Logger() {
-    if (stream_type == LoggerStreamType::UserFile && log_file.is_open())
-        log_file.close();
+void Logger::addSink(std::shared_ptr<ISink> sink) {
+    if (sink == nullptr) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(config_mutex_);
+    sinks_.push_back(std::move(sink));
 }
+
+void Logger::clearSinks() {
+    std::lock_guard<std::mutex> lock(config_mutex_);
+    sinks_.clear();
+}
+
+void Logger::setFormatter(std::shared_ptr<IFormatter> formatter) {
+    std::lock_guard<std::mutex> lock(config_mutex_);
+    formatter_ = formatter ? std::move(formatter) : std::make_shared<DefaultFormatter>(MessageLog);
+}
+
+void Logger::setFormat(LoggerFormat format) {
+    std::lock_guard<std::mutex> lock(config_mutex_);
+    formatter_ = std::make_shared<DefaultFormatter>(format);
+}
+
+// --- Registry ---
+Logger &Logging::getLogger(std::string_view name) {
+    std::string key(name);
+    if (key.empty())
+        key = "default";
+    std::lock_guard<std::mutex> lock(registry_mutex_);
+    auto iter = loggers_.find(key);
+    if (iter != loggers_.end()) {
+        return *iter->second;
+    }
+    auto logger = std::make_unique<Logger>(key);
+    logger->addSink(std::make_shared<ConsoleSink>(ConsoleSink::Stream::Stdout));
+    Logger *ptr = logger.get();
+    loggers_[key] = std::move(logger);
+    return *ptr;
+}
+
+// --- Factory helpers (optional; can be in header if needed for external sink creation) ---
+std::shared_ptr<ISink> makeConsoleSink(bool stderr) {
+    return std::make_shared<ConsoleSink>(stderr ? ConsoleSink::Stream::Stderr : ConsoleSink::Stream::Stdout);
+}
+std::shared_ptr<ISink> makeFileSink(const std::string &path) { return std::make_shared<FileSink>(path); }
 
 } // namespace vernon
