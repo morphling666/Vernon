@@ -212,7 +212,7 @@ TEST(LoggerTest, LevelAndFormat) {
     const int value = 10;
     Logger &log = Logging::instance().getLogger("test_logger");
     log.VError("test error str={}", str);
-    log.setLevel(LoggerLevel::Debug);
+    log.setLevel(LogLevel::Debug);
     log.VInfo("test info");
     log.setFormat(TimeLog | FileLog | FunctionLog | MessageLog);
     log.VDebug("test debug str={}", str);
@@ -256,7 +256,7 @@ TEST(LoggerTest, Concurrency_ConcurrentLogCalls_NoCrash_CompleteLines) {
     std::vector<std::thread> threads;
     threads.reserve(static_cast<size_t>(num_threads));
     for (int tid = 0; tid < num_threads; ++tid) {
-        threads.emplace_back([&log, tid]() {
+        threads.emplace_back([&log, messages_per_thread, tid]() {
             for (int i = 0; i < messages_per_thread; ++i) {
                 log.trace("thread=" + std::to_string(tid) + " msg=" + std::to_string(i), __FILE__, __func__, __LINE__);
             }

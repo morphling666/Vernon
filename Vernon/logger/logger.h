@@ -23,9 +23,6 @@ enum class LogLevel {
     Fatal = 5,
 };
 
-// Backward compatibility alias.
-using LoggerLevel = LogLevel;
-
 // Format flags for default formatter (time, location, message).
 enum LoggerFormat_ : int {
     MessageLog = 1,
@@ -155,7 +152,7 @@ private:
 };
 
 // --- Sink factories (concrete: console, file) ---
-std::shared_ptr<ISink> makeConsoleSink(bool stderr = false);
+std::shared_ptr<ISink> makeConsoleSink(bool std_error = false);
 std::shared_ptr<ISink> makeFileSink(const std::string &path);
 
 // --- Macros: capture __FILE__, __func__, __LINE__ ---
