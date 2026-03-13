@@ -158,8 +158,8 @@ Logger &Logging::getLogger(std::string_view name) {
 }
 
 // --- Factory helpers (optional; can be in header if needed for external sink creation) ---
-std::shared_ptr<ISink> makeConsoleSink(bool stderr) {
-    return std::make_shared<ConsoleSink>(stderr ? ConsoleSink::Stream::Stderr : ConsoleSink::Stream::Stdout);
+std::shared_ptr<ISink> makeConsoleSink(bool std_error) {
+    return std::make_shared<ConsoleSink>(std_error ? ConsoleSink::Stream::Stderr : ConsoleSink::Stream::Stdout);
 }
 std::shared_ptr<ISink> makeFileSink(const std::string &path) { return std::make_shared<FileSink>(path); }
 
