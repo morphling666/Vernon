@@ -435,7 +435,6 @@ SurfaceMeshProxy &SurfaceMeshProxy::operator=(const SurfaceMeshProxy &proxy) {
                 break;
             }
         }
-        addFace(fid);
         addFace(index_face, proxy.faceVertexAttr(fid), gname);
     }
     return *this;
@@ -511,13 +510,9 @@ void SurfaceMeshProxy::removeVertex(VertexId vid) {
     }
 }
 
-FaceId SurfaceMeshProxy::addFace() { return face_id_manager_.allocateID(); }
-
-void SurfaceMeshProxy::addFace(FaceId fid) { face_id_manager_.allocateID(fid); }
+FaceId SurfaceMeshProxy::allocateFaceId() { return face_id_manager_.allocateID(); }
 
 const std::unordered_map<FaceId, IndexFace> &SurfaceMeshProxy::indexFaces() const { return index_faces_; }
-
-IndexFace &SurfaceMeshProxy::indexFace(FaceId fid) { return index_faces_[fid]; }
 
 const IndexFace &SurfaceMeshProxy::indexFace(FaceId fid) const { return index_faces_.at(fid); }
 
@@ -533,6 +528,9 @@ std::unordered_map<VertexId, VertexAttr> SurfaceMeshProxy::faceVertexAttr(FaceId
 
 void SurfaceMeshProxy::addFace(const IndexFace &index_face, const std::unordered_map<VertexId, VertexAttr> &attrs,
                                const std::string &group_name) {
+    face_id_manager_.allocateID(index_face.fid);
+    index_faces_[index_face.fid] = index_face;
+
     if (!data_manager_.count(group_name)) {
         data_manager_[group_name] = std::make_shared<SurfaceMeshManager>();
     }

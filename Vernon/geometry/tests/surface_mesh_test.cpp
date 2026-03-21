@@ -163,24 +163,28 @@ TEST(ContractPairTest, ContractPairDiamond) {
     EXPECT_EQ(desc->vertexNum(), 5);
     EXPECT_EQ(desc->faceNum(), 4);
 
-    Eigen::Vector3f newPos(1, 0, 0);
-    desc->contractPair(0, 1, newPos);
+    Eigen::Vector3f new_pos(1, 0, 0);
+    desc->contractPair(0, 1, new_pos);
 
     EXPECT_EQ(desc->vertexNum(), 4);
     EXPECT_EQ(desc->faceNum(), 2);
 
-    EXPECT_EQ(mesh.vertex(0), newPos);
-    EXPECT_EQ(mesh.vertexIndice().count(1), 0u);
-    EXPECT_EQ(mesh.vertexIndice().count(0), 1u);
+    EXPECT_EQ(mesh.vertex(0), new_pos);
+    const auto &topo = mesh.getDescriptor()->topo();
+    EXPECT_EQ(topo.vertex(0)->disk_link.size(), 3);
+    EXPECT_EQ(topo.vertex(1), nullptr);
+    EXPECT_EQ(topo.vertex(2)->disk_link.size(), 2);
+    EXPECT_EQ(topo.vertex(3)->disk_link.size(), 3);
+    EXPECT_EQ(topo.vertex(4)->disk_link.size(), 2);
 }
 
 TEST(ContractPairTest, ContractPairUpdatesPosition) {
     EditableMesh mesh = createDiamondMesh();
 
-    Eigen::Vector3f newPos(0.7f, 0.3f, 0.1f);
-    mesh.getDescriptor()->contractPair(0, 1, newPos);
+    Eigen::Vector3f new_pos(0.7f, 0.3f, 0.1f);
+    mesh.getDescriptor()->contractPair(0, 1, new_pos);
 
-    EXPECT_TRUE(mesh.vertex(0).isApprox(newPos));
+    EXPECT_TRUE(mesh.vertex(0).isApprox(new_pos));
 }
 
 TEST(ContractPairTest, ContractPairSurvivingFaceConsistency) {
@@ -203,12 +207,11 @@ TEST(ContractPairTest, ContractPairVertexAndFaceCountCorrect) {
     EditableMesh mesh = createDiamondMesh();
     auto *desc = mesh.getDescriptor();
 
-    size_t origVertices = desc->vertexNum();
-    size_t origFaces = desc->faceNum();
+    size_t orig_vertices = desc->vertexNum();
+    size_t orig_faces = desc->faceNum();
 
     desc->contractPair(0, 1, Eigen::Vector3f(1, 0, 0));
 
-    EXPECT_EQ(desc->vertexNum(), origVertices - 1);
-    EXPECT_LT(desc->faceNum(), origFaces);
-    EXPECT_GT(desc->faceNum(), 0u);
+    EXPECT_EQ(desc->vertexNum(), orig_vertices - 1);
+    EXPECT_EQ(desc->faceNum(), 2);
 }

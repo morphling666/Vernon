@@ -11,6 +11,9 @@ SurfaceMeshDescriptor &SurfaceMeshDescriptor::operator=(const SurfaceMeshDescrip
     id_to_face_.clear();
     face_to_id_.clear();
     topo_.clear();
+    for (const auto &vid : desc.vertexIndice()) {
+        topo_.addVertex(vid);
+    }
     for (const auto &[fid, face] : desc.id_to_face_) {
         BMeshFace *f = topo_.addFace(face->getBoundaryLoop());
         id_to_face_[fid] = f;
@@ -64,7 +67,7 @@ void SurfaceMeshDescriptor::addVertex(VertexId vid, const Eigen::Vector3f &posit
 FaceId SurfaceMeshDescriptor::addFace(const std::vector<VertexId> &ccw_vids,
                                       const std::unordered_map<VertexId, VertexAttr> &attrs,
                                       const std::string &group_name) {
-    FaceId fid = proxy_->addFace();
+    FaceId fid = proxy_->allocateFaceId();
     addFace(fid, ccw_vids, attrs, group_name);
     return fid;
 }
@@ -77,15 +80,11 @@ void SurfaceMeshDescriptor::addFace(FaceId id, const std::vector<VertexId> &ccw_
         addFace(id, ccw_vids, attrs, group_name);
     } else {
         // allocate face id
-        proxy_->addFace(id);
         BMeshFace *face = topo_.addFace(ccw_vids);
         id_to_face_[id] = face;
         face_to_id_[face] = id;
-        // add record in mesh group
-        std::vector<std::vector<VertexId>> boundries(1, ccw_vids);
-        triangulate(id, boundries);
-        // update cache
-        proxy_->addFace(proxy_->indexFace(id), attrs, group_name);
+        // update face vertex attr
+        proxy_->addFace(triangulate(id, ccw_vids), attrs, group_name);
     }
 }
 
@@ -178,14 +177,14 @@ std::unordered_map<VertexId, Eigen::Vector3f> SurfaceMesh::calcNormals() const {
 
 Eigen::Vector3f SurfaceMesh::vertex(VertexId vid) const { return proxy_.vertex(vid); }
 
-void SurfaceMeshDescriptor::triangulate(FaceId id, const std::vector<std::vector<VertexId>> &boundries) {
+IndexFace SurfaceMeshDescriptor::triangulate(FaceId id, const std::vector<VertexId> &boundry) {
     /// TODO: apply ear clip to triangulation,
     /// current impl only work for convex polygon
-    IndexFace &index_face = proxy_->indexFace(id);
+    IndexFace index_face;
     index_face.fid = id;
-    index_face.boundries = boundries;
+    index_face.boundry = boundry;
     Eigen::Vector3f face_normal(0, 0, 0);
-    const auto &face_circle = boundries[0];
+    const auto &face_circle = boundry;
     VertexId v0 = face_circle[0];
     Eigen::Vector3f pos_0 = proxy_->vertex(v0);
     float face_area = 0;
@@ -197,6 +196,7 @@ void SurfaceMeshDescriptor::triangulate(FaceId id, const std::vector<std::vector
         Triangle3f triangle(pos_0, pos_1, pos_2);
         index_face.triangles.emplace_back(IndexTriangle{v0, v1, v2, triangle.area(), triangle.normal()});
     }
+    return index_face;
 }
 
 void SurfaceMesh::buildCenter() {
@@ -370,16 +370,15 @@ void SurfaceMesh::rayIntersection(const Ray3f &ray, RayIntersectionf &intersecti
                 float min_dist = std::numeric_limits<float>::max();
                 std::pair<int, int> id{-1, -1};
                 const IndexFace &face = indexFace(face_inter.getFaceInfo().unwrap());
-                for (const auto &boundry : face.boundries) {
-                    int vertex_size = boundry.size();
-                    for (int i = 0; i < vertex_size; ++i) {
-                        int v1 = boundry[i];
-                        int v2 = boundry[(i + 1) % vertex_size];
-                        float dist = utils::pointDistanceToLineSegment(hit_pos, vertex(v1), vertex(v2));
-                        if (dist < min_dist) {
-                            min_dist = dist;
-                            id = std::pair<int, int>(v1, v2);
-                        }
+                const auto &boundry = face.boundry;
+                int vertex_size = boundry.size();
+                for (int i = 0; i < vertex_size; ++i) {
+                    int v1 = boundry[i];
+                    int v2 = boundry[(i + 1) % vertex_size];
+                    float dist = utils::pointDistanceToLineSegment(hit_pos, vertex(v1), vertex(v2));
+                    if (dist < min_dist) {
+                        min_dist = dist;
+                        id = std::pair<int, int>(v1, v2);
                     }
                 }
                 // std::cout<<"neareast edge u="<<id.first<<",v="<<id.second<<std::endl;
