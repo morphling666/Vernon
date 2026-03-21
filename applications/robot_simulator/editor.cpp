@@ -130,7 +130,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     // auto *pen_cld_comp = pen->addColliderComponent<CapsuleColliderComponent<float, 3>>();
     // auto capsule_cld = std::make_shared<geometry::CapsuleCollider3f>(0.2, 0.1);
     // pen_cld_comp->setCollider(capsule_cld);
-    // auto *rigid = pen->setPhysicsMaterial<physics::RigidBody>(pen.get());
+    // auto *rigid = pen->setPhysicsBody<physics::RigidBody>(pen.get());
     // rigid->setMass(10);
     // Eigen::Matrix3d inertia(Eigen::Matrix3d::Identity());
     // inertia.diagonal() = Eigen::Vector3d(0.271442, 0.271442, 0.0615385);
@@ -157,8 +157,8 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     auto cld = std::make_shared<BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.2));
     auto *cld_comp = ground->addColliderComponent<BoxColliderComponent<float, 3>>();
     cld_comp->setCollider(cld);
-    // auto *rigid_body = ground->setPhysicsMaterial<physics::RigidBody>(ground.get());
-    auto *particle = ground->setPhysicsMaterial<physics::Particle>(ground.get());
+    // auto *rigid_body = ground->setPhysicsBody<physics::RigidBody>(ground.get());
+    auto *particle = ground->setPhysicsBody<physics::Particle>(ground.get());
     auto tile = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
     tile.sharedWrite()->setDiffuseMap(vernon_base_dir + "assets/models/cube/checker.png");
     plane_comp->setMaterial(tile);
@@ -183,7 +183,7 @@ void SimulationSystem::fixedUpdate() {
     for (auto &[name, robot] : robots_) {
         Eigen::VectorXd config = Eigen::VectorXd::Zero(robot->configLength());
         config(0) = 1;
-        auto *multibody = static_cast<physics::MultiBody *>(robot->physicsMaterial());
+        auto *multibody = static_cast<physics::MultiBody *>(robot->physicsBody());
 
         auto rand = [](float amp) { return amp * (2.0f * float(std::rand()) / RAND_MAX - 1.0f); };
 
@@ -560,8 +560,8 @@ void RobotSim::loadProject() {
     auto cld = std::make_shared<BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.146));
     auto *cld_comp = ground->addColliderComponent<BoxColliderComponent<float, 3>>("box_collider");
     cld_comp->setCollider(cld);
-    // auto *rigid_body = ground->setPhysicsMaterial<physics::RigidBody>(ground.get());
-    auto *particle = ground->setPhysicsMaterial<physics::Particle>(ground.get());
+    // auto *rigid_body = ground->setPhysicsBody<physics::RigidBody>(ground.get());
+    auto *particle = ground->setPhysicsBody<physics::Particle>(ground.get());
     auto tile = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
     tile.sharedWrite()->setDiffuseMap(vernon_base_dir + "assets/models/cube/checker.png");
     plane_comp->setMaterial(tile);

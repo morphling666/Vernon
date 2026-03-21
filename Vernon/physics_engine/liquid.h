@@ -57,7 +57,7 @@ struct WavePacket {
     float wave_length;
 };
 
-class Liquid : public PhysicsMaterial {
+class Liquid : public PhysicsBody {
 public:
     Liquid();
 

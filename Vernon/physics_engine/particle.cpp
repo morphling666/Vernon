@@ -19,7 +19,7 @@ template <typename T> void ParticleBase<T>::updateCurrentStateImpl() {
     // inertia matrix need not to update
 }
 
-Particle::Particle(Object *object) : ParticleBase<double>(object), PhysicsMaterial(PhysicsMaterialType::Particle) {}
+Particle::Particle(Object *object) : ParticleBase<double>(object), PhysicsBody(PhysicsBodyType::Particle) {}
 
 void Particle::updateCurrentState() { ParticleBase<double>::updateCurrentStateImpl(); }
 

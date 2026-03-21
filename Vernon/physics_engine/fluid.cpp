@@ -4,7 +4,7 @@
 namespace vernon {
 namespace physics {
 
-Fluid::Fluid() : PhysicsMaterial(PhysicsMaterialType::Fluid), solver_type(SHALLOW_WAVE) {}
+Fluid::Fluid() : PhysicsBody(PhysicsBodyType::Fluid), solver_type(SHALLOW_WAVE) {}
 
 void Fluid::prepare() {
     // geometry::Plane *plane = dynamic_cast<geometry::Plane *>(obj);

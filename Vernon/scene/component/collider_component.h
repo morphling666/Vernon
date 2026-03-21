@@ -9,7 +9,7 @@ using namespace vernon::geometry;
 
 namespace vernon {
 
-/// \brief collider component include collider and physics material param
+/// \brief collider component include collider shape and contact material
 template <typename T, int DIM, typename CldTy> class ColliderComponent : public Primitive<T, DIM> {
 public:
     ColliderComponent(std::string name = "") : Primitive<T, DIM>(std::move(name)) {}
@@ -22,11 +22,7 @@ public:
         } else {
             collider_ = std::make_shared<CldTy>(*comp.collider_);
         }
-        if (!comp.physics_material_param_) {
-            physics_material_param_ = nullptr;
-        } else {
-            physics_material_param_ = std::make_shared<physics::PhysicsMaterialParam>(*comp.physics_material_param_);
-        }
+        contact_material_ = comp.contact_material_;
         return *this;
     }
     ColliderComponent &operator=(ColliderComponent &&comp) noexcept {
@@ -34,15 +30,11 @@ public:
         if (comp.collider_) {
             collider_ = std::move(comp.collider_);
         }
-        if (comp.physics_material_param_) {
-            physics_material_param_ = std::move(comp.physics_material_param_);
-        }
+        contact_material_ = comp.contact_material_;
         return *this;
     }
     void setCollider(const std::shared_ptr<CldTy> &collider) { collider_ = collider; }
-    void setPhysicsMaterialParam(const std::shared_ptr<physics::PhysicsMaterialParam> &physics_material_param) {
-        physics_material_param_ = physics_material_param;
-    }
+    void setContactMaterial(const physics::ContactMaterial &material) { contact_material_ = material; }
 
     std::shared_ptr<CldTy> &getCollider() { return collider_; }
 
@@ -56,7 +48,6 @@ public:
                                              Primitive<T, DIM>::frame_.mapFromLocalToWorldPosition(sbb->center()));
     }
     geometry::AxisAlignedBound<T, DIM> getAxisAlignedBound() const override {
-        // transform vertex and recompute bound
         auto *aabb = collider_->bound().template get<geometry::AxisAlignedBound<T, DIM>>();
         Eigen::Vector<T, DIM> new_max_vert = Primitive<T, DIM>::frame_.mapFromLocalToWorldPosition(aabb->minVertex());
         Eigen::Vector<T, DIM> new_min_vert = Primitive<T, DIM>::frame_.mapFromLocalToWorldPosition(aabb->maxVertex());
@@ -68,7 +59,8 @@ public:
 
     virtual CldTy getTransformedCollider() const = 0;
 
-    std::shared_ptr<physics::PhysicsMaterialParam> &getPhysicsMaterialParam() { return physics_material_param_; }
+    physics::ContactMaterial &contactMaterial() { return contact_material_; }
+    const physics::ContactMaterial &contactMaterial() const { return contact_material_; }
 
     template <typename RightCldTy>
     CollisionResult<T, DIM> collisionDetection(const ColliderComponent<T, DIM, RightCldTy> &collider) const {
@@ -77,7 +69,7 @@ public:
 
 private:
     std::shared_ptr<CldTy> collider_;
-    std::shared_ptr<physics::PhysicsMaterialParam> physics_material_param_;
+    physics::ContactMaterial contact_material_;
 };
 
 template <typename T, int DIM> class BoxColliderComponent;

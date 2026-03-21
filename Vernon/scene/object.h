@@ -68,11 +68,11 @@ public:
     void regionSelection(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
                          std::function<bool(geometry::ShapeRelation)> filter) const;
 
-    template <typename PM, typename... Args> PM *setPhysicsMaterial(Args &&...args) {
-        physics_material_ = std::make_unique<PM>(std::forward<Args>(args)...);
-        return dynamic_cast<PM *>(physics_material_.get());
+    template <typename PM, typename... Args> PM *setPhysicsBody(Args &&...args) {
+        physics_body_ = std::make_unique<PM>(std::forward<Args>(args)...);
+        return dynamic_cast<PM *>(physics_body_.get());
     }
-    physics::PhysicsMaterial *physicsMaterial() { return physics_material_.get(); }
+    physics::PhysicsBody *physicsBody() { return physics_body_.get(); }
     bool collidable() const { return colliders_.size() && collidable_; }
     bool freeze() const { return freeze_; }
 
@@ -86,7 +86,7 @@ protected:
     GeometryComponents geometries_;
     ColliderComponents3f colliders_;
     std::unordered_set<Object *> objects_;
-    std::unique_ptr<physics::PhysicsMaterial> physics_material_;
+    std::unique_ptr<physics::PhysicsBody> physics_body_;
     bool collidable_{true};
     bool freeze_{false};
 };

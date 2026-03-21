@@ -3,43 +3,47 @@
 
 #include <Eigen/Eigen>
 
-#include <optional>
-#include <unordered_map>
-
-namespace vernon {
-namespace physics {
+namespace vernon::physics {
 
 // standard acceleration of gravity on earth
 inline constexpr double gravity_acc = 9.80665;
 
-enum class PhysicsMaterialType { Particle, RigidBody, MultiBody, Cloth, ElasticBody, Fluid };
+enum class PhysicsBodyType { Particle, RigidBody, MultiBody, Cloth, ElasticBody, Fluid };
 
-class PhysicsMaterial {
+class PhysicsBody {
 public:
-    PhysicsMaterial(PhysicsMaterialType type);
-    PhysicsMaterialType type() const;
-    virtual void prepare() {}
+    PhysicsBody(PhysicsBodyType type);
+    [[nodiscard]] PhysicsBodyType type() const;
 
-    virtual void reset() {}
+    virtual void prepare();
+
+    virtual void reset();
     /// \brief update current state
-    virtual void updateCurrentState() {}
+    virtual void updateCurrentState();
     /// \brief update next state after delta_t
-    virtual void step(double delta_t) {}
+    virtual void step(double delta_t);
 
-    virtual ~PhysicsMaterial() = default;
+    virtual ~PhysicsBody() = default;
 
-protected:
-    PhysicsMaterialType _type;
+private:
+    PhysicsBodyType type_;
 };
 
-/// \brief physics param
-struct PhysicsMaterialParam {
-    // mu
-    double friction_factor;
-    // Voxel mesh which will have density,and elastic param
+/// \brief surface contact properties for collision response
+struct ContactMaterial {
+    double static_friction{0.5};
+    double dynamic_friction{0.5};
+    double rolling_friction{0.0};
+    double restitution{0.3};
+
+    double contact_stiffness{0.0};
+    double contact_damping{0.0};
+
+    enum CombineMode { Average, Min, Max, Multiply };
+    CombineMode friction_combine{Average};
+    CombineMode restitution_combine{Average};
 };
 
-} // namespace physics
-} // namespace vernon
+} // namespace vernon::physics
 
 #endif

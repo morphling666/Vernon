@@ -10,7 +10,7 @@ namespace physics {
 
 enum FEMBasicElement { TRIANGULAR, QUADRILATERAL, TETRAHEDRAL };
 
-class ElasticBody : public PhysicsMaterial {
+class ElasticBody : public PhysicsBody {
 public:
     ElasticBody();
 

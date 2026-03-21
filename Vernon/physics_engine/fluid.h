@@ -10,7 +10,7 @@ namespace physics {
 
 enum FluidSolver { SHALLOW_WAVE, SPH };
 
-class Fluid : public PhysicsMaterial {
+class Fluid : public PhysicsBody {
 public:
     Fluid();
 

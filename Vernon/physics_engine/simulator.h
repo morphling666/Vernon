@@ -23,7 +23,7 @@ struct LimitParam {
 };
 
 struct PhysicsObject {
-    PhysicsMaterial *material{nullptr};
+    PhysicsBody *body{nullptr};
     std::unordered_set<Object *> objects;
     bool freeze{false};
 };

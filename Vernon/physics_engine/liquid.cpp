@@ -147,7 +147,7 @@ void WavePacket::updatePacket(float delta_t, float new_height, int N, WavePacket
     }
 }
 
-Liquid::Liquid() : PhysicsMaterial(PhysicsMaterialType::Fluid) {}
+Liquid::Liquid() : PhysicsBody(PhysicsBodyType::Fluid) {}
 
 void Liquid::prepare() {
     // geometry::Plane *plane = dynamic_cast<geometry::Plane *>(obj);
