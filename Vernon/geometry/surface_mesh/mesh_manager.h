@@ -130,8 +130,8 @@ struct IndexFace {
     }
     FaceId fid;
     std::vector<IndexTriangle> triangles;
-    // 0 is always outer boundry, remains are holes
-    std::vector<std::vector<VertexId>> boundries;
+    // ccw sequence outer boundry
+    std::vector<VertexId> boundry;
 };
 
 class VertexAttr {
@@ -349,12 +349,10 @@ public:
 
     void removeVertex(VertexId vid);
     /// \brief allocate face id only
-    FaceId addFace();
-    void addFace(FaceId fid);
+    FaceId allocateFaceId();
     /// \brief face indice
     const std::unordered_map<FaceId, IndexFace> &indexFaces() const;
 
-    IndexFace &indexFace(FaceId fid);
     const IndexFace &indexFace(FaceId fid) const;
 
     VertexAttr faceVertexAttr(FaceId fid, VertexId vid) const;

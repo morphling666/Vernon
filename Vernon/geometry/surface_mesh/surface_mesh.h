@@ -109,7 +109,7 @@ public:
 
 private:
     /// \brief convert n-polygon to triangle faces
-    void triangulate(FaceId id, const std::vector<std::vector<VertexId>> &boundries);
+    IndexFace triangulate(FaceId id, const std::vector<VertexId> &boundry);
     BMesh topo_;
     std::unordered_map<FaceId, const BMeshFace *> id_to_face_;
     std::unordered_map<const BMeshFace *, FaceId> face_to_id_;
