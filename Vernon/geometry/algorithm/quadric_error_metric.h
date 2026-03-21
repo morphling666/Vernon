@@ -3,53 +3,59 @@
 
 #include "geometry/common.h"
 
-namespace vernon {
-namespace geometry {
+#include <set>
 
-struct HalfEdgeEdge;
-class PolygonMesh;
-// class SurfaceMesh;
+namespace vernon::geometry {
+
+class SurfaceMeshDescriptor;
 
 struct QEMEdgePair : UndirectedEdge {
-    QEMEdgePair() {}
-    QEMEdgePair(int v1, int v2) : UndirectedEdge(v1, v2) {}
-    bool operator==(const QEMEdgePair &ep) const { return (u == ep.u && v == ep.v) || (u == ep.v && v == ep.u); }
-    bool operator<(const QEMEdgePair &ep) const { return error < ep.error; }
-    struct Hash {
-        size_t operator()(const QEMEdgePair &qep) const {
-            int v = qep.u > qep.v ? qep.v : qep.u;
-            int u = qep.u > qep.v ? qep.u : qep.v;
-            return static_cast<size_t>(u) << 32 | static_cast<size_t>(v);
-        }
-    };
-    Eigen::Vector3f newPos;
-    float error;
-    bool valid;
+    QEMEdgePair() = default;
+    QEMEdgePair(VertexId v1, VertexId v2) : UndirectedEdge(v1, v2) {}
+    Eigen::Vector3f new_pos{Eigen::Vector3f::Zero()};
+    float error{0.0f};
+};
+
+struct QEMEdgePairCmp {
+    bool operator()(const QEMEdgePair &a, const QEMEdgePair &b) const {
+        if (a.error != b.error)
+            return a.error < b.error;
+        VertexId a_min = std::min(a.u, a.v);
+        VertexId a_max = std::max(a.u, a.v);
+        VertexId b_min = std::min(b.u, b.v);
+        VertexId b_max = std::max(b.u, b.v);
+        if (a_min != b_min)
+            return a_min < b_min;
+        return a_max < b_max;
+    }
 };
 
 /// \brief algorithm to simplify surface mesh
 /// refer to siggraph paper: Surface Simplification Using Quadric Error Metrics
 class QuadricErrorMetric {
 public:
-    QuadricErrorMetric(PolygonMesh *mesh);
-    void simplify(int level);
+    QuadricErrorMetric(SurfaceMeshDescriptor *desc);
+    QuadricErrorMetric(SurfaceMeshDescriptor *desc, float aggregation_threshold);
+
+    void simplify(int num_contractions);
+    void simplifyToFaceCount(size_t target_face_count);
+    void simplifyToError(float max_error);
 
 private:
-    void updateQuadricError(int idx);
-    void deleteQuadricError(int idx, const std::vector<HalfEdgeEdge *> &edge_set);
+    // SurfaceMesh path
+    void initQuadrics();
+    void buildValidPairs();
+    void computePairCost(QEMEdgePair &pair);
+    bool contractMinCostPair();
 
-    void updateQEMEdgePair(QEMEdgePair &ep);
-    void updateErrorMap(int idx, const std::vector<HalfEdgeEdge *> &edge_set);
-    // qem mesh simplification method
-    std::unordered_map<int, Eigen::Matrix4f> error_map;
-    std::unordered_set<QEMEdgePair, QEMEdgePair::Hash> qem_edge_pairs;
-    // sort by quadric error
-    std::map<QEMEdgePair, std::vector<int>> quadric_error;
-
-    PolygonMesh *_mesh;
+    // SurfaceMesh state
+    SurfaceMeshDescriptor *desc_{nullptr};
+    std::unordered_map<VertexId, Eigen::Matrix4f> quadrics_;
+    std::set<QEMEdgePair, QEMEdgePairCmp> pair_heap_;
+    std::unordered_map<UndirectedEdge, QEMEdgePair> pair_lookup_;
+    float aggregation_threshold_{0.0f};
 };
 
-} // namespace geometry
-} // namespace vernon
+} // namespace vernon::geometry
 
 #endif

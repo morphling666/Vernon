@@ -133,3 +133,82 @@ TEST(VertexAttrBufferTest, ReadWrite) {
     EXPECT_EQ(attrs.getAttr<f32>(VertexAttrTag(VertexAttrTag::Position)), Eigen::Vector3f(1, 2, 3));
     EXPECT_EQ(attrs.getAttr<i32>(VertexAttrTag(VertexAttrTag::JointIndex)), Eigen::Vector4i(4, 2, 1, 3));
 }
+
+// --- contractPair tests ---
+
+namespace {
+
+EditableMesh createDiamondMesh() {
+    EditableMesh mesh;
+    mesh.addVertex(0, Eigen::Vector3f(0, 0, 0));
+    mesh.addVertex(1, Eigen::Vector3f(2, 0, 0));
+    mesh.addVertex(2, Eigen::Vector3f(1, 1, 0));
+    mesh.addVertex(3, Eigen::Vector3f(3, 0.5f, 0));
+    mesh.addVertex(4, Eigen::Vector3f(1, -1, 0));
+    mesh.addFace(0, {0, 1, 2});
+    mesh.addFace(1, {1, 3, 2});
+    mesh.addFace(2, {0, 4, 1});
+    mesh.addFace(3, {1, 4, 3});
+    mesh.build();
+    return mesh;
+}
+
+} // namespace
+
+TEST(ContractPairTest, ContractPairDiamond) {
+    EditableMesh mesh = createDiamondMesh();
+
+    auto *desc = mesh.getDescriptor();
+    ASSERT_NE(desc, nullptr);
+    EXPECT_EQ(desc->vertexNum(), 5);
+    EXPECT_EQ(desc->faceNum(), 4);
+
+    Eigen::Vector3f newPos(1, 0, 0);
+    desc->contractPair(0, 1, newPos);
+
+    EXPECT_EQ(desc->vertexNum(), 4);
+    EXPECT_EQ(desc->faceNum(), 2);
+
+    EXPECT_EQ(mesh.vertex(0), newPos);
+    EXPECT_EQ(mesh.vertexIndice().count(1), 0u);
+    EXPECT_EQ(mesh.vertexIndice().count(0), 1u);
+}
+
+TEST(ContractPairTest, ContractPairUpdatesPosition) {
+    EditableMesh mesh = createDiamondMesh();
+
+    Eigen::Vector3f newPos(0.7f, 0.3f, 0.1f);
+    mesh.getDescriptor()->contractPair(0, 1, newPos);
+
+    EXPECT_TRUE(mesh.vertex(0).isApprox(newPos));
+}
+
+TEST(ContractPairTest, ContractPairSurvivingFaceConsistency) {
+    EditableMesh mesh = createDiamondMesh();
+
+    mesh.getDescriptor()->contractPair(0, 1, Eigen::Vector3f(1, 0, 0));
+
+    for (FaceId fid : mesh.faceIndice()) {
+        const IndexFace &face = mesh.indexFace(fid);
+        EXPECT_FALSE(face.triangles.empty());
+        for (const auto &tri : face.triangles) {
+            EXPECT_TRUE(mesh.vertexIndice().count(tri.a));
+            EXPECT_TRUE(mesh.vertexIndice().count(tri.b));
+            EXPECT_TRUE(mesh.vertexIndice().count(tri.c));
+        }
+    }
+}
+
+TEST(ContractPairTest, ContractPairVertexAndFaceCountCorrect) {
+    EditableMesh mesh = createDiamondMesh();
+    auto *desc = mesh.getDescriptor();
+
+    size_t origVertices = desc->vertexNum();
+    size_t origFaces = desc->faceNum();
+
+    desc->contractPair(0, 1, Eigen::Vector3f(1, 0, 0));
+
+    EXPECT_EQ(desc->vertexNum(), origVertices - 1);
+    EXPECT_LT(desc->faceNum(), origFaces);
+    EXPECT_GT(desc->faceNum(), 0u);
+}

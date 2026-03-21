@@ -68,14 +68,6 @@ private:
     int id2_{-1};
 };
 
-struct FaceData {
-    std::vector<VertexId> outer_loop;
-    std::unordered_map<VertexId, VertexAttr> face_attrs;
-    std::string group_name;
-    // optional: face can support holes
-    std::vector<std::vector<VertexId>> holes;
-};
-
 class SurfaceMeshDescriptor {
 public:
     SurfaceMeshDescriptor(SurfaceMeshProxy *proxy) : proxy_(proxy) {}
@@ -87,6 +79,15 @@ public:
     size_t vertexNum() const { return topo_.vertexNum(); }
     size_t edgeNum() const { return topo_.edgeNum(); }
     size_t faceNum() const { return topo_.faceNum(); }
+
+    Eigen::Vector3f vertex(VertexId vid) const;
+
+    const std::unordered_set<VertexId> &vertexIndice() const;
+
+    const IndexFace &indexFace(FaceId fid) const;
+
+    const std::unordered_map<FaceId, const BMeshFace *> &faces() const;
+
     const BMesh &topo() const { return topo_; }
 
     /// \brief add vertex
@@ -104,10 +105,14 @@ public:
     void removeFace(FaceId id);
     void clear();
 
+    void contractPair(VertexId v1, VertexId v2, const Eigen::Vector3f &new_pos);
+
 private:
     /// \brief convert n-polygon to triangle faces
     void triangulate(FaceId id, const std::vector<std::vector<VertexId>> &boundries);
     BMesh topo_;
+    std::unordered_map<FaceId, const BMeshFace *> id_to_face_;
+    std::unordered_map<const BMeshFace *, FaceId> face_to_id_;
     SurfaceMeshProxy *proxy_{nullptr};
 };
 

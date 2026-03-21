@@ -24,22 +24,22 @@ using FaceId = int;
 using TriangleId = int;
 
 struct EdgePair {
-    EdgePair() {}
+    EdgePair() = default;
     EdgePair(VertexId v1, VertexId v2) : u(v1), v(v2) {}
-    VertexId u;
-    VertexId v;
-    float length;
+    VertexId u{-1};
+    VertexId v{-1};
+    float length{0};
 };
 
 struct UndirectedEdge : public EdgePair {
-    UndirectedEdge() {}
+    UndirectedEdge() = default;
     UndirectedEdge(VertexId v1, VertexId v2) : EdgePair(v1, v2) {}
     bool operator==(const UndirectedEdge &ep) const { return (u == ep.u && v == ep.v) || (u == ep.v && v == ep.u); }
     bool operator!=(const UndirectedEdge &ep) const { return !(*this == ep); }
 };
 
 struct DirectedEdge : public EdgePair {
-    DirectedEdge() {}
+    DirectedEdge() = default;
     DirectedEdge(VertexId v1, VertexId v2) : EdgePair(v1, v2) {}
     bool operator==(const DirectedEdge &ep) const { return (u == ep.u && v == ep.v); }
     bool operator!=(const DirectedEdge &ep) const { return !(*this == ep); }

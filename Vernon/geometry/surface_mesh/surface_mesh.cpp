@@ -8,23 +8,43 @@ SurfaceMeshDescriptor::SurfaceMeshDescriptor(const SurfaceMeshDescriptor &desc) 
 SurfaceMeshDescriptor::SurfaceMeshDescriptor(SurfaceMeshDescriptor &&desc) noexcept { *this = std::move(desc); }
 
 SurfaceMeshDescriptor &SurfaceMeshDescriptor::operator=(const SurfaceMeshDescriptor &desc) {
-    topo_ = desc.topo_;
+    id_to_face_.clear();
+    face_to_id_.clear();
+    topo_.clear();
+    for (const auto &[fid, face] : desc.id_to_face_) {
+        BMeshFace *f = topo_.addFace(face->getBoundaryLoop());
+        id_to_face_[fid] = f;
+        face_to_id_[f] = fid;
+    }
     return *this;
 }
 
 SurfaceMeshDescriptor &SurfaceMeshDescriptor::operator=(SurfaceMeshDescriptor &&desc) noexcept {
     topo_ = std::move(desc.topo_);
+    face_to_id_ = std::move(desc.face_to_id_);
+    id_to_face_ = std::move(desc.id_to_face_);
     return *this;
 }
+
+Eigen::Vector3f SurfaceMeshDescriptor::vertex(VertexId vid) const { return proxy_->vertex(vid); }
+
+const std::unordered_set<VertexId> &SurfaceMeshDescriptor::vertexIndice() const { return proxy_->vertexIndice(); }
+
+const IndexFace &SurfaceMeshDescriptor::indexFace(FaceId fid) const { return proxy_->indexFace(fid); }
+
+const std::unordered_map<FaceId, const BMeshFace *> &SurfaceMeshDescriptor::faces() const { return id_to_face_; }
 
 std::unordered_set<FaceId> SurfaceMeshDescriptor::adjacentFaceIndice(VertexId id) const {
     std::unordered_set<FaceId> fids;
     const BMeshVertex *vertex = topo_.vertex(id);
     for (const auto &node : vertex->disk_link.nodes()) {
-        std::unordered_set<BMeshVertex *> visited;
         BMeshVertex *adj_v = node.first;
-        for (auto const *pe : topo_.edge(id, adj_v->vertex_id)->pe->radialCircle()) {
-            fids.insert(pe->f->face_id);
+        const BMeshEdge *edge = topo_.edge(id, adj_v->vertex_id);
+        if (edge->pe == nullptr) {
+            continue;
+        }
+        for (auto const *pe : edge->pe->radialCircle()) {
+            fids.insert(face_to_id_.at(pe->f));
         }
     }
     return fids;
@@ -58,8 +78,9 @@ void SurfaceMeshDescriptor::addFace(FaceId id, const std::vector<VertexId> &ccw_
     } else {
         // allocate face id
         proxy_->addFace(id);
-        // add topo
-        topo_.addFace(id, ccw_vids);
+        BMeshFace *face = topo_.addFace(ccw_vids);
+        id_to_face_[id] = face;
+        face_to_id_[face] = id;
         // add record in mesh group
         std::vector<std::vector<VertexId>> boundries(1, ccw_vids);
         triangulate(id, boundries);
@@ -69,32 +90,29 @@ void SurfaceMeshDescriptor::addFace(FaceId id, const std::vector<VertexId> &ccw_
 }
 
 void SurfaceMeshDescriptor::removeFace(FaceId id) {
-    auto result = topo_.removeFace(id);
-    if (result.is_ok()) {
-        proxy_->removeFace(id);
-        // face_id_manager_.deallocateID(id);
-        // // erase face vertex attr
-        // faces_data_.erase(id);
-        // if vertex is deleted, erase vertex
-        for (const auto &vid : result.unwrap()) {
-            proxy_->removeVertex(vid);
-            // vertex_id_manager_.deallocateID(vid);
-            // positions_.erase(vid);
-            // // remove in mesh group
-            // for (auto &group : mesh_groups_) {
-            //     group.second.vertex_index.erase(vid);
-            // }
-        }
-        // // remove in mesh group
-        // for (auto &group : mesh_groups_) {
-        //     group.second.face_index.erase(id);
-        // }
+    auto iter = id_to_face_.find(id);
+    if (iter == id_to_face_.end()) {
+        return;
     }
+    topo_.removeFace(iter->second);
+    // remove face in data
+    proxy_->removeFace(id);
+    // clean up
+    face_to_id_.erase(iter->second);
+    id_to_face_.erase(id);
 }
 
 void SurfaceMeshDescriptor::clear() {
     topo_.clear();
+    face_to_id_.clear();
+    id_to_face_.clear();
     proxy_->clear();
+}
+
+void SurfaceMeshDescriptor::contractPair(VertexId v1, VertexId v2, const Eigen::Vector3f &new_pos) {
+    /// TODO: update face data in proxy
+    topo_.mergeVertices(v1, v2);
+    proxy_->addVertex(v1, new_pos);
 }
 
 SurfaceMesh::SurfaceMesh(std::string name)

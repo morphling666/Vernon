@@ -7,26 +7,38 @@
 
 namespace vernon::geometry {
 
-class SurfaceMesh;
+class SurfaceMeshDescriptor;
 
 class DifferentialOperator {
 public:
-    DifferentialOperator(SurfaceMesh *mesh);
+    DifferentialOperator(const SurfaceMeshDescriptor *desc);
 
     [[nodiscard]] static Eigen::SparseMatrix<double>
-    buildExteriorDerivative0Form(SurfaceMesh *mesh, const std::unordered_map<VertexId, size_t> &vertex_indices,
+    buildExteriorDerivative0Form(const SurfaceMeshDescriptor *desc,
+                                 const std::unordered_map<VertexId, size_t> &vertex_indices,
                                  const std::unordered_map<DirectedEdge, size_t> &edge_indices);
     [[nodiscard]] static Eigen::SparseMatrix<double>
-    buildExteriorDerivative1Form(SurfaceMesh *mesh, const std::unordered_map<DirectedEdge, size_t> &edge_indices,
+    buildExteriorDerivative1Form(const SurfaceMeshDescriptor *desc,
+                                 const std::unordered_map<DirectedEdge, size_t> &edge_indices,
                                  const std::unordered_map<FaceId, size_t> &face_indices);
     [[nodiscard]] static Eigen::SparseMatrix<double>
-    buildHodgeStar0Form(SurfaceMesh *mesh, const std::unordered_map<VertexId, size_t> &vertex_indices);
+    buildHodgeStar0Form(const SurfaceMeshDescriptor *desc, const std::unordered_map<VertexId, size_t> &vertex_indices);
     [[nodiscard]] static Eigen::SparseMatrix<double>
-    buildHodgeStar1Form(SurfaceMesh *mesh, const std::unordered_map<DirectedEdge, size_t> &edge_indices);
+    buildHodgeStar1Form(const SurfaceMeshDescriptor *desc,
+                        const std::unordered_map<DirectedEdge, size_t> &edge_indices);
     [[nodiscard]] static Eigen::SparseMatrix<double>
-    buildHodgeStar2Form(SurfaceMesh *mesh, const std::unordered_map<FaceId, size_t> &face_indices);
+    buildHodgeStar2Form(const SurfaceMeshDescriptor *desc, const std::unordered_map<FaceId, size_t> &face_indices);
 
 private:
+    /// \brief make vertex id to 0,1,2,3,...
+    [[nodiscard]] std::unordered_map<VertexId, size_t> flattenVertexIndex(const SurfaceMeshDescriptor *desc) const;
+
+    /// \brief make edge id to 0,1,2,3,..., assume key as positive direction
+    [[nodiscard]] std::unordered_map<DirectedEdge, size_t> flattenEdgeIndex(const SurfaceMeshDescriptor *desc) const;
+
+    /// \brief make face id to 0,1,2,3,...
+    [[nodiscard]] std::unordered_map<FaceId, size_t> flattenFaceIndex(const SurfaceMeshDescriptor *desc) const;
+
     // derivative of 0-form
     Eigen::SparseMatrix<double> d0_;
     // derivative of 1-form
