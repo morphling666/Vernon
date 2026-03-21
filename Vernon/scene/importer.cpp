@@ -29,7 +29,13 @@ Result<bool, std::string> Importer::operator>>(std::vector<std::shared_ptr<Objec
         if (!objects.size()) {
             objects.emplace_back(std::make_shared<Object>());
         }
-        loader >> *objects[0];
+        if (kind_ == DeformableKind) {
+            loader.loadMeshComponents<DeformableMesh>(*objects[0]);
+        } else if (kind_ == NonDeformableKind) {
+            loader.loadMeshComponents<NonDeformableMesh>(*objects[0]);
+        } else if (kind_ == EditableKind) {
+            loader.loadMeshComponents<EditableMesh>(*objects[0]);
+        }
     } else if (format_ == MeshFileFormat::GLTF) {
         GLTF gltf;
         /// TODO: load gltf, current gltf still work on old polygon mesh
@@ -267,6 +273,7 @@ void Importer::processNode(std::vector<std::shared_ptr<Object>> &objects, const 
     auto [t, r, s] = utils::decomposeTransform<float, 3>(transform);
     /// FIXME: assume frame have no scale
     obj->setRelativeFrame(t, r);
+    obj->setLocalScale(s);
     if (parent_obj != nullptr) {
         obj->setTransformParent(parent_obj);
     }
