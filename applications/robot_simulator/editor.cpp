@@ -536,10 +536,6 @@ void RobotSim::loadSceneDescriptionFile(const std::string &path) {
 }
 
 void RobotSim::loadObjectFile(const std::string &path) {
-    // ObjectLoader loader(path);
-    // std::shared_ptr<Object> object = std::make_shared<Object>();
-    // loader >> *object;
-    // scene->addObject(object);
     Importer importer(path);
     std::vector<std::shared_ptr<Object>> objects;
     importer >> objects;
