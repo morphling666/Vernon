@@ -178,7 +178,7 @@ protected:
 
 using MultiBodyAutoDiff = MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
 
-class MultiBody : public MultibodyMinimalCoordinates<double>, public PhysicsMaterial {
+class MultiBody : public MultibodyMinimalCoordinates<double>, public PhysicsBody {
 public:
     MultiBody(kinematics::Skeleton *skeleton = nullptr);
     int degreeOfFreedom() const { return _skeleton->degreeOfFreedom(); }

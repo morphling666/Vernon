@@ -98,7 +98,7 @@ template <typename T> SpatialMatrix<T> RigidBodyBase<T>::inverseInertia() const 
     return inv_inertia;
 }
 
-RigidBody::RigidBody(Object *object) : RigidBodyBase<double>(object), PhysicsMaterial(PhysicsMaterialType::RigidBody) {}
+RigidBody::RigidBody(Object *object) : RigidBodyBase<double>(object), PhysicsBody(PhysicsBodyType::RigidBody) {}
 
 void RigidBody::initializeState() { updateConfiguration(generalized_velocity, _configuration); }
 

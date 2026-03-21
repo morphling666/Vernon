@@ -7,7 +7,7 @@ namespace vernon {
 namespace physics {
 
 ElasticBody::ElasticBody()
-    : PhysicsMaterial(PhysicsMaterialType::ElasticBody), _mass(1.0f), _gravity(9.8f), basic_elem(TRIANGULAR) {}
+    : PhysicsBody(PhysicsBodyType::ElasticBody), _mass(1.0f), _gravity(9.8f), basic_elem(TRIANGULAR) {}
 
 void ElasticBody::prepare() {
     // dynamic_cast<geometry::PolygonMesh *>(obj)->getVertices(particle);

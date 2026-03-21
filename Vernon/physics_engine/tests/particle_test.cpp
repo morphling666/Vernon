@@ -6,7 +6,7 @@ using namespace vernon::physics;
 
 TEST(ParticleTest, FixedBase) {
     auto ball = std::make_unique<Object>("ball");
-    Particle *particle = ball->setPhysicsMaterial<Particle>(ball.get());
+    Particle *particle = ball->setPhysicsBody<Particle>(ball.get());
     particle->setMass(10);
     Eigen::Vector3d velocity(Eigen::Vector3d::Zero());
     Eigen::Vector3d config(Eigen::Vector3d::Zero());

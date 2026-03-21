@@ -1,12 +1,17 @@
 #include "physics_material.h"
-#include "logger/logger.h"
-#include "scene/object.h"
 
-namespace vernon {
-namespace physics {
+namespace vernon::physics {
 
-PhysicsMaterial::PhysicsMaterial(PhysicsMaterialType type) : _type(type) {}
-PhysicsMaterialType PhysicsMaterial::type() const { return _type; }
+PhysicsBody::PhysicsBody(PhysicsBodyType type) : type_(type) {}
 
-} // namespace physics
-} // namespace vernon
+PhysicsBodyType PhysicsBody::type() const { return type_; }
+
+void PhysicsBody::prepare() {}
+
+void PhysicsBody::reset() {}
+
+void PhysicsBody::updateCurrentState() {}
+
+void PhysicsBody::step(double delta_t) {}
+
+} // namespace vernon::physics

@@ -405,7 +405,7 @@ FKResult<T> MultibodyMinimalCoordinates<T>::forwardKinematics(const Eigen::Vecto
 }
 
 MultiBody::MultiBody(kinematics::Skeleton *skeleton)
-    : MultibodyMinimalCoordinates<double>(skeleton), PhysicsMaterial(PhysicsMaterialType::MultiBody) {}
+    : MultibodyMinimalCoordinates<double>(skeleton), PhysicsBody(PhysicsBodyType::MultiBody) {}
 
 void MultiBody::reset() {
     // recursive reset frame to rest frame

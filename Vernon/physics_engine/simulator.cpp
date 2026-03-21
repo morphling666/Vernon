@@ -13,7 +13,7 @@ Eigen::MatrixXd ConstraintSystem::calcInertiaTerm(const Eigen::VectorXd &gv, con
     Eigen::MatrixXd M(dof, dof);
     M.setZero();
     for (auto &object : objects) {
-        PhysicsMaterial *material = object.second.material;
+        PhysicsBody *material = object.second.body;
         const StateRange &state_range = state_ranges.at(object.first);
         const StateRange &config_state_range = config_state_ranges.at(object.first);
         if (auto *particle = dynamic_cast<Particle *>(material)) {
@@ -303,11 +303,11 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::integration(const 
         const StateRange &state_range = state_ranges[obj.first];
         const StateRange &config_state_range = config_state_ranges[obj.first];
         // set spatial velocity and jacobi
-        if (auto multibody = dynamic_cast<MultiBody *>(obj.second.material)) {
+        if (auto multibody = dynamic_cast<MultiBody *>(obj.second.body)) {
             auto [next_gv, next_config] = multibody->integration(q_minus, gv_minus, next_step_gv - gv_minus, delta_t);
             next_step.first.segment(state_range.start, state_range.size) = next_gv;
             next_step.second.segment(config_state_range.start, config_state_range.size) = next_config;
-        } else if (auto rigidbody = dynamic_cast<RigidBody *>(obj.second.material)) {
+        } else if (auto rigidbody = dynamic_cast<RigidBody *>(obj.second.body)) {
             auto [next_gv, next_config] = rigidbody->integration(q_minus, gv_minus, next_step_gv - gv_minus, delta_t);
             next_step.first.segment(state_range.start, state_range.size) = next_gv;
             next_step.second.segment(config_state_range.start, config_state_range.size) = next_config;
@@ -455,7 +455,7 @@ void ConstraintSystem::findConstraints() {
     constraints.appendConstraint<ContactFrictionConstraint>(constraint);
     // joint limit constraint
     for (auto &obj : objects) {
-        if (auto multibody = dynamic_cast<MultiBody *>(obj.second.material)) {
+        if (auto multibody = dynamic_cast<MultiBody *>(obj.second.body)) {
             auto skeleton = multibody->skeleton();
             int link_num = skeleton->links().size();
             for (int jid = 1; jid < link_num; ++jid) {
@@ -498,7 +498,7 @@ void ConstraintSystem::findConstraints() {
     // constraints.appendConstraint<JointLimitConstraint>(limit_constraint);
 }
 
-Eigen::MatrixXd getJacobian(Object *obj, PhysicsMaterial *material) {
+Eigen::MatrixXd getJacobian(Object *obj, PhysicsBody *material) {
     Eigen::MatrixXd jacobian;
     if (auto particle = dynamic_cast<Particle *>(material)) {
         jacobian = Eigen::Matrix<double, 6, 3>::Zero();
@@ -511,7 +511,7 @@ Eigen::MatrixXd getJacobian(Object *obj, PhysicsMaterial *material) {
     return jacobian;
 }
 
-Eigen::MatrixXd getInertiaTerm(PhysicsMaterial *material) {
+Eigen::MatrixXd getInertiaTerm(PhysicsBody *material) {
     Eigen::MatrixXd inertia;
     if (auto particle = dynamic_cast<Particle *>(material)) {
         inertia = particle->mass() * Eigen::Matrix3d::Identity();
@@ -523,7 +523,7 @@ Eigen::MatrixXd getInertiaTerm(PhysicsMaterial *material) {
     return inertia;
 }
 
-Eigen::VectorXd getCTerm(PhysicsMaterial *material) {
+Eigen::VectorXd getCTerm(PhysicsBody *material) {
     Eigen::VectorXd C;
     if (auto particle = dynamic_cast<Particle *>(material)) {
         C = Eigen::Vector3d::Zero();
@@ -535,7 +535,7 @@ Eigen::VectorXd getCTerm(PhysicsMaterial *material) {
     return C;
 }
 
-Eigen::VectorXd getConfiguration(PhysicsMaterial *material) {
+Eigen::VectorXd getConfiguration(PhysicsBody *material) {
     Eigen::VectorXd configuration;
     if (auto particle = dynamic_cast<Particle *>(material)) {
         configuration = particle->position();
@@ -547,7 +547,7 @@ Eigen::VectorXd getConfiguration(PhysicsMaterial *material) {
     return configuration;
 }
 
-Eigen::VectorXd getGeneralizedVelocity(PhysicsMaterial *material) {
+Eigen::VectorXd getGeneralizedVelocity(PhysicsBody *material) {
     Eigen::VectorXd generalized_velocity;
     if (auto particle = dynamic_cast<Particle *>(material)) {
         generalized_velocity = particle->velocity();
@@ -559,7 +559,7 @@ Eigen::VectorXd getGeneralizedVelocity(PhysicsMaterial *material) {
     return generalized_velocity;
 }
 
-Eigen::VectorXd getGeneralizedForce(PhysicsMaterial *material) {
+Eigen::VectorXd getGeneralizedForce(PhysicsBody *material) {
     Eigen::VectorXd generalized_force;
     if (auto particle = dynamic_cast<Particle *>(material)) {
         generalized_force = particle->force();
@@ -579,24 +579,23 @@ void ConstraintSystem::updateCurrentState() {
     generalized_velocity.resize(dof);
     generalized_force.resize(dof);
     for (auto &obj : objects) {
-        obj.second.material->updateCurrentState();
+        obj.second.body->updateCurrentState();
         const StateRange &state_range = state_ranges[obj.first];
         const StateRange &config_state_range = config_state_ranges[obj.first];
         // set spatial velocity and jacobi
         for (auto &sub_obj : obj.second.objects) {
             Jacobi[sub_obj].resize(6, dof);
-            Eigen::MatrixXd jacobi = getJacobian(sub_obj, obj.second.material);
+            Eigen::MatrixXd jacobi = getJacobian(sub_obj, obj.second.body);
             int obj_dof = jacobi.cols();
             Jacobi[sub_obj].block(0, state_range.start, 6, obj_dof) = jacobi;
         }
         inertia_term.block(state_range.start, state_range.start, state_range.size, state_range.size) =
-            getInertiaTerm(obj.second.material);
-        C_term.segment(state_range.start, state_range.size) = getCTerm(obj.second.material);
-        generalized_velocity.segment(state_range.start, state_range.size) = getGeneralizedVelocity(obj.second.material);
-        generalized_force.segment(state_range.start, state_range.size) = getGeneralizedForce(obj.second.material);
+            getInertiaTerm(obj.second.body);
+        C_term.segment(state_range.start, state_range.size) = getCTerm(obj.second.body);
+        generalized_velocity.segment(state_range.start, state_range.size) = getGeneralizedVelocity(obj.second.body);
+        generalized_force.segment(state_range.start, state_range.size) = getGeneralizedForce(obj.second.body);
 
-        configuration.segment(config_state_range.start, config_state_range.size) =
-            getConfiguration(obj.second.material);
+        configuration.segment(config_state_range.start, config_state_range.size) = getConfiguration(obj.second.body);
     }
     // utils::println("M={}", inertia_term);
     // utils::println("C={}", C_term);
@@ -606,7 +605,7 @@ void ConstraintSystem::updateConfiguration(const Eigen::VectorXd &gv, const Eige
     for (auto &obj : objects) {
         const StateRange &state_range = state_ranges[obj.first];
         const StateRange &config_state_range = config_state_ranges[obj.first];
-        PhysicsMaterial *material = obj.second.material;
+        PhysicsBody *material = obj.second.body;
         if (auto particle = dynamic_cast<Particle *>(material)) {
             particle->updateConfiguration(gv.segment(state_range.start, state_range.size),
                                           q.segment(config_state_range.start, config_state_range.size));
@@ -635,7 +634,7 @@ void ConstraintSystem::step(double delta_t) {
     } else {
         // update next state when no collision
         for (auto &obj : objects) {
-            obj.second.material->step(delta_t);
+            obj.second.body->step(delta_t);
         }
     }
 }
@@ -650,20 +649,20 @@ void SimulationCluster::addObject(Primitive3f *prim, const PhysicsObject &object
         return;
     }
     /// TODO: add other material to constraint system, now only support particle, rigid body and multibody
-    if (auto rigid_body = dynamic_cast<Particle *>(object.material)) {
+    if (auto rigid_body = dynamic_cast<Particle *>(object.body)) {
         system.objects[prim] = object;
         system.state_ranges[prim] = ConstraintSystem::StateRange{system.dof, 3};
         system.config_state_ranges[prim] = ConstraintSystem::StateRange{system.config_length, 3};
         system.dof += 3;
         system.config_length += 3;
-    } else if (auto rigid_body = dynamic_cast<RigidBody *>(object.material)) {
+    } else if (auto rigid_body = dynamic_cast<RigidBody *>(object.body)) {
         system.objects[prim] = object;
         system.state_ranges[prim] = ConstraintSystem::StateRange{system.dof, 6};
         // quaternion(4) and displacecment(3), total 7 state
         system.config_state_ranges[prim] = ConstraintSystem::StateRange{system.config_length, 7};
         system.dof += 6;
         system.config_length += 7;
-    } else if (auto multibody = dynamic_cast<MultiBody *>(object.material)) {
+    } else if (auto multibody = dynamic_cast<MultiBody *>(object.body)) {
         system.objects[prim] = object;
         int dof = multibody->skeleton()->degreeOfFreedom();
         int config_len = multibody->skeleton()->configLength();
@@ -700,7 +699,7 @@ void SimulationCluster::step(double delta_t) {
     // step for other materials
     for (auto &free_obj : objects) {
         if (!free_obj.second.freeze)
-            free_obj.second.material->step(delta_t);
+            free_obj.second.body->step(delta_t);
     }
 }
 
@@ -714,7 +713,7 @@ void PhysicsSimulator::bindScene(Scene *scene) {
 void getSubObjects(std::unordered_set<Object *> &sub_objs, Object *parent_obj) {
     if (!parent_obj->objects().size()) {
         // only insert child node
-        if (parent_obj->physicsMaterial()) {
+        if (parent_obj->physicsBody()) {
             sub_objs.insert(parent_obj);
         }
     }
@@ -725,13 +724,13 @@ void getSubObjects(std::unordered_set<Object *> &sub_objs, Object *parent_obj) {
 
 void PhysicsSimulator::addObject(Object *obj) {
     // have physics material and not in any obj_group
-    if (obj->physicsMaterial()) {
+    if (obj->physicsBody()) {
         std::unordered_set<Object *> sub_objs;
         getSubObjects(sub_objs, obj);
         for (auto &sub_obj : sub_objs) {
             collision_system_.addObject(sub_obj);
         }
-        phyx_object_map_[obj] = PhysicsObject{obj->physicsMaterial(), std::move(sub_objs), obj->freeze()};
+        phyx_object_map_[obj] = PhysicsObject{obj->physicsBody(), std::move(sub_objs), obj->freeze()};
     }
 }
 

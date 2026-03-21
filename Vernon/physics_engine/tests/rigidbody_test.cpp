@@ -6,7 +6,7 @@ using namespace vernon::physics;
 
 TEST(RigidBodyTest, FixedBase) {
     auto ball = std::make_unique<Object>("ball");
-    RigidBody *rigid_body = ball->setPhysicsMaterial<RigidBody>(ball.get());
+    RigidBody *rigid_body = ball->setPhysicsBody<RigidBody>(ball.get());
     rigid_body->setInertia(Eigen::Matrix3d::Zero());
     rigid_body->setMass(10);
     MotionVectord velocity(MotionVectord::Zero());

@@ -58,7 +58,7 @@ protected:
     Object *_object{nullptr};
 };
 
-class RigidBody : public RigidBodyBase<double>, public PhysicsMaterial {
+class RigidBody : public RigidBodyBase<double>, public PhysicsBody {
 public:
     RigidBody(Object *object = nullptr);
     void initializeState();
