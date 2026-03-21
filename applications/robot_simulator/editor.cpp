@@ -507,41 +507,7 @@ void RobotSim::sceneSetup() {
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     // simulation_system->loadRobotDescriptionFile(path);
     // updateHierarchy();
-    // loadProject();
-    // auto terrian = std::make_shared<MultilayerTerrian>(0.5f);
-    // auto terrian = std::make_shared<Landscape>(0.5f);
-    std::mt19937 rng{std::random_device{}()};
-    std::uniform_real_distribution<f32> height_dist(-3.0, 6.0);
-    std::uniform_real_distribution<f32> grid_dist(-50.0, 50.0);
-    std::vector<Eigen::Vector3f> points;
-    // for (int i = 0; i < 10000; ++i) {
-    //     points.emplace_back(Eigen::Vector3f(grid_dist(rng), height_dist(rng), grid_dist(rng)));
-    // }
-    std::fstream point_cloud(vernon_base_dir + "../frontend/python/examples/robot/points_3d.txt");
-    if (!point_cloud.is_open()) {
-        VERNON_PANIC("open file failed");
-        return;
-    }
-    std::string line;
-    std::string cur_mtl_name;
-    /// TODO: handle PBR extension
-    while (getline(point_cloud, line)) {
-        std::string value;
-        std::stringstream ss(line);
-        ss >> value;
-        Eigen::Vector3f p(0, 0, 0);
-        p(0) = std::stod(value);
-        ss >> value;
-        p(1) = -std::stod(value);
-        ss >> value;
-        p(2) = -std::stod(value);
-        points.emplace_back(p);
-    }
-    // auto cells = buildFromPointCloud(points, 0.5);
-    // auto cells = terrian->buildFromPointCloud(points);
-    // terrian->buildTerrianCells(cells.begin(), cells.end(), [](const auto &cell) { return cell.second; });
-    // scene_.addObject(terrian);
-    // terrian->buildTerrianCells(IterTy begin, IterTy end, Func &&func)
+    loadProject();
     // SphereMeshCreator creator(0.2);
     // auto mesh = std::make_shared<NonDeformableMesh>("Sphere instance");
     // auto material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
