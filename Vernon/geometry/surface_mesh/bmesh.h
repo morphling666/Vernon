@@ -84,16 +84,24 @@ struct BMeshFace {
     std::list<BMeshPartialEdge *> loops;
 };
 
-struct BMeshDiff {
-    void clear() {
+struct BMeshMonitor {
+    void reset() {
         killed_faces.clear();
+        killed_edges.clear();
         killed_vertices.clear();
+
         maked_faces.clear();
+        maked_edges.clear();
         maked_vertices.clear();
     }
-    std::unordered_set<BMeshFace *> killed_faces;
+    // killed face/edge/vertices
+    std::unordered_set<const BMeshFace *> killed_faces;
+    std::unordered_set<UndirectedEdge> killed_edges;
     std::unordered_set<VertexId> killed_vertices;
-    std::unordered_set<BMeshFace *> maked_faces;
+
+    // maked face/edge/vertices
+    std::unordered_set<const BMeshFace *> maked_faces;
+    std::unordered_set<UndirectedEdge> maked_edges;
     std::unordered_set<VertexId> maked_vertices;
 };
 
@@ -111,6 +119,9 @@ public:
     BMesh &operator=(const BMesh &mesh);
 
     BMesh &operator=(BMesh &&mesh) noexcept;
+
+    /// \brief dump changes
+    void setMonitor(BMeshMonitor *monitor);
 
     // === Editing operations ===
     void addVertex(VertexId vid);
@@ -244,6 +255,8 @@ private:
         partial_edge_data_;
     // edge
     std::unordered_map<UndirectedEdge, std::unique_ptr<BMeshEdge>> edge_data_;
+
+    BMeshMonitor *monitor_{nullptr};
 };
 
 } // namespace vernon::geometry

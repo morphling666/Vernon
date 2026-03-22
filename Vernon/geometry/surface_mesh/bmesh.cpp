@@ -201,6 +201,8 @@ BMesh &BMesh::operator=(BMesh &&mesh) noexcept {
     return *this;
 }
 
+void BMesh::setMonitor(BMeshMonitor *monitor) { monitor_ = monitor; }
+
 void BMesh::addVertex(VertexId vid) { makeVertex(vid); }
 
 BMeshFace *BMesh::dissolveEdge(VertexId v1, VertexId v2) {
@@ -462,6 +464,10 @@ BMeshVertex *BMesh::makeVertex(VertexId vid) {
         vertex_data_.emplace_back(std::make_unique<BMeshVertex>(vid));
         vid_to_offset_[vid] = vertex_data_.size() - 1;
     }
+    // update monitor
+    if (monitor_) {
+        monitor_->maked_vertices.insert(vid);
+    }
     return vertex_data_.at(vid_to_offset_[vid]).get();
 }
 
@@ -488,6 +494,11 @@ void BMesh::killVertex(VertexId vid) {
     }
     vertex_data_.pop_back();
     vid_to_offset_.erase(vid);
+
+    // update monitor
+    if (monitor_) {
+        monitor_->killed_vertices.insert(vid);
+    }
 }
 
 BMeshEdge *BMesh::makeEdge(BMeshVertex *v1, BMeshVertex *v2) {
@@ -498,6 +509,10 @@ BMeshEdge *BMesh::makeEdge(BMeshVertex *v1, BMeshVertex *v2) {
         v1->disk_link.addNode(v2);
         v2->disk_link.addNode(v1);
         // note: edge only exist if face around them
+    }
+    // update monitor
+    if (monitor_) {
+        monitor_->maked_edges.insert(undir_edge);
     }
     return edge_data_[undir_edge].get();
 }
@@ -517,6 +532,12 @@ void BMesh::killEdge(const BMeshEdge *edge) {
     // remove vertex from disk link, because kill face won't delete edges
     edge->v1->disk_link.deleteNode(edge->v2);
     edge->v2->disk_link.deleteNode(edge->v1);
+
+    // update monitor
+    if (monitor_) {
+        monitor_->killed_edges.insert(edge->edgeIndex());
+    }
+
     // clearup memory
     edge_data_.erase(edge->edgeIndex());
 }
@@ -526,7 +547,9 @@ BMeshFace *BMesh::makeFace(const std::vector<VertexId> &ccw_bound) {
     BMeshFace *f = face_data_.back().get();
     face_offset_[f] = face_data_.size() - 1;
     makeLoop(f, ccw_bound);
-
+    if (monitor_) {
+        monitor_->maked_faces.insert(f);
+    }
     return f;
 }
 
@@ -643,6 +666,10 @@ void BMesh::killFace(const BMeshFace *face) {
             partial_edge_data_[peid.first].erase(fid);
         }
     }
+
+    if (monitor_) {
+        monitor_->killed_faces.insert(face);
+    }
     // delete face
     face_offset_.erase(face);
     if (f_offset != face_data_.size() - 1) {
@@ -735,10 +762,16 @@ void BMesh::killFaceAggressive(const BMeshFace *face) {
             vid_to_offset_[vertex_data_.back()->vertex_id] = v_offset;
             std::swap(vertex_data_[v_offset], vertex_data_.back());
         }
+        if (monitor_) {
+            monitor_->killed_vertices.insert(vid);
+        }
         vertex_data_.pop_back();
     }
     // delete edge
     for (const auto &eid : edge_to_be_delete) {
+        if (monitor_) {
+            monitor_->killed_edges.insert(eid);
+        }
         edge_data_.erase(eid);
     }
     // delete partial edge
@@ -746,6 +779,10 @@ void BMesh::killFaceAggressive(const BMeshFace *face) {
         for (const auto &fid : peid.second) {
             partial_edge_data_[peid.first].erase(fid);
         }
+    }
+
+    if (monitor_) {
+        monitor_->killed_faces.insert(face);
     }
     // delete face
     face_offset_.erase(face);
@@ -835,6 +872,10 @@ BMeshVertex *BMesh::splitEdgeMakeVertex(BMeshEdge *edge, VertexId v_new) {
     // remove old edges
     for (const auto &dir_edge : partial_edges_to_be_delete) {
         partial_edge_data_.erase(dir_edge);
+    }
+
+    if (monitor_) {
+        monitor_->killed_edges.insert(edge->edgeIndex());
     }
     edge_data_.erase(edge->edgeIndex());
     return vertex_new;

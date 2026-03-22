@@ -202,6 +202,7 @@ void SurfaceMeshAttrBuffer::removeVertex(VertexId vid) {
                 }
             }
         }
+        attr_offset_.erase(vid);
     }
 }
 
@@ -258,7 +259,6 @@ void SurfaceMeshAttrBuffer::removeFace(const IndexFace &face) {
 
         for (auto &attr : attr_buffer_) {
             if (offset_a < size - 3) {
-                // {0,1,2},{3,4,5}
                 assert(offset_a <= size - 6);
                 // swap triangle data
                 attr.second.swap(offset_a, size - 3);
@@ -276,6 +276,10 @@ void SurfaceMeshAttrBuffer::removeFace(const IndexFace &face) {
             offset_info_[offset_a] = last_a;
             offset_info_[offset_b] = last_b;
             offset_info_[offset_c] = last_c;
+
+            attr_offset_[last_a.vid][last_a.fid][last_a.tri] = offset_a;
+            attr_offset_[last_b.vid][last_b.fid][last_b.tri] = offset_b;
+            attr_offset_[last_c.vid][last_c.fid][last_c.tri] = offset_c;
         }
 
         attr_offset_[tri.a][face.fid].erase(tri_key);
@@ -331,87 +335,60 @@ void SurfaceMeshAttrBuffer::clear() {
 }
 
 // surface mesh manager implement
-void SurfaceMeshManager::addVertex(SurfaceMesh *mesh, VertexId vid, const Eigen::Vector3f &position) {
+void SurfaceMeshManager::addVertex(VertexId vid, const Eigen::Vector3f &position) {
     // if already add face, update vertex here
     mesh_data_buffer_.addVertex(vid, position);
 }
 
-void SurfaceMeshManager::removeVertex(SurfaceMesh *mesh, VertexId vid) {
+void SurfaceMeshManager::removeVertex(VertexId vid) {
     // if already add face, remove vertex here
     mesh_data_buffer_.removeVertex(vid);
 }
 
-void SurfaceMeshManager::addFace(SurfaceMesh *mesh, const IndexFace &face,
-                                 const std::unordered_map<VertexId, VertexAttr> &attrs, const std::string &group_name) {
+void SurfaceMeshManager::addFace(const IndexFace &face, const std::unordered_map<VertexId, VertexAttr> &attrs,
+                                 const std::string &group_name) {
     mesh_data_buffer_.addFace(face, attrs);
 }
 
-void SurfaceMeshManager::removeFace(SurfaceMesh *mesh, const IndexFace &face) { mesh_data_buffer_.removeFace(face); }
+void SurfaceMeshManager::removeFace(const IndexFace &face) { mesh_data_buffer_.removeFace(face); }
 
-void SurfaceMeshManager::substitute(SurfaceMesh *old_mesh, SurfaceMesh *new_mesh) {
-    // nothing need to do
-}
+Eigen::Vector3f SurfaceMeshManager::vertex(VertexId vid) const { return mesh_data_buffer_.vertex(vid); }
 
-Eigen::Vector3f SurfaceMeshManager::vertex(const SurfaceMesh *mesh, VertexId vid) const {
-    return mesh_data_buffer_.vertex(vid);
-}
-
-std::unordered_map<VertexId, VertexAttr> SurfaceMeshManager::faceVertexAttr(const SurfaceMesh *mesh, FaceId fid) const {
+std::unordered_map<VertexId, VertexAttr> SurfaceMeshManager::faceVertexAttr(const IndexFace &face) const {
     std::unordered_map<VertexId, VertexAttr> attrs;
-    const auto &index_face = mesh->indexFace(fid);
-    for (const auto &vid : index_face.vertexIndice()) {
-        attrs[vid] = faceVertexAttr(mesh, index_face.fid, vid);
+    for (const auto &vid : face.vertexIndice()) {
+        attrs[vid] = faceVertexAttr(face.fid, vid);
     }
     return attrs;
 }
 
-VertexAttr SurfaceMeshManager::faceVertexAttr(const SurfaceMesh *mesh, FaceId fid, VertexId vid) const {
+VertexAttr SurfaceMeshManager::faceVertexAttr(FaceId fid, VertexId vid) const {
     return mesh_data_buffer_.faceVertexAttr(fid, vid);
 }
 
-void SurfaceMeshManager::updateFaceVertexAttr(SurfaceMesh *mesh, FaceId fid, VertexId vid, const VertexAttr &attr) {
+void SurfaceMeshManager::updateFaceVertexAttr(FaceId fid, VertexId vid, const VertexAttr &attr) {
     mesh_data_buffer_.updateFaceVertexAttr(fid, vid, attr);
 }
 
-void SurfaceMeshManager::updateFaceVertexAttr(SurfaceMesh *mesh, FaceId fid,
-                                              const std::unordered_map<VertexId, VertexAttr> &attrs) {
+void SurfaceMeshManager::updateFaceVertexAttr(FaceId fid, const std::unordered_map<VertexId, VertexAttr> &attrs) {
     for (const auto &[vid, attr] : attrs) {
-        updateFaceVertexAttr(mesh, fid, vid, attr);
-        // for (const auto &at : attr) {
-        //     updateFaceVertexAttr(mesh, at.first, fid, vid, at.second);
-        // }
+        updateFaceVertexAttr(fid, vid, attr);
     }
 }
 
-// std::unordered_set<FaceId> SurfaceMeshManager::adjacentFaceIndice(const SurfaceMesh *mesh, VertexId vid) const {
-//     std::unordered_set<FaceId> fids;
-//     for (auto &[name, group] : mesh->meshGroups()) {
-//         if (group_buffer_map_.count(name)) {
-//             BufferId bid = group_buffer_map_.at(name);
-//             std::unordered_set<FaceId> adj = mesh_data_buffer_.adjacentFaceIndice(vid, bid);
-//             fids.insert(adj.begin(), adj.end());
-//         }
-//     }
-//     return fids;
-// }
+bool SurfaceMeshManager::hasAttr(const VertexAttrTag &tag) const { return mesh_data_buffer_.hasAttr(tag); }
 
-bool SurfaceMeshManager::hasAttr(const SurfaceMesh *mesh, const VertexAttrTag &tag) const {
-    return mesh_data_buffer_.hasAttr(tag);
-}
-
-void SurfaceMeshManager::clear(SurfaceMesh *mesh) { mesh_data_buffer_.clear(); }
+void SurfaceMeshManager::clear() { mesh_data_buffer_.clear(); }
 
 void SurfaceMeshProxy::updateFaceVertexAttr(FaceId fid, const std::unordered_map<VertexId, VertexAttr> &attrs) {
     auto gname = getGroupName(fid);
-    data_manager_[gname]->updateFaceVertexAttr(mesh_, fid, attrs);
+    data_manager_[gname]->updateFaceVertexAttr(fid, attrs);
 }
 
 void SurfaceMeshProxy::updateFaceVertexAttr(FaceId fid, VertexId vid, const VertexAttr &attr) {
     auto gname = getGroupName(fid);
-    data_manager_[gname]->updateFaceVertexAttr(mesh_, fid, vid, attr);
+    data_manager_[gname]->updateFaceVertexAttr(fid, vid, attr);
 }
-
-SurfaceMeshProxy::SurfaceMeshProxy(SurfaceMesh *mesh) : mesh_(mesh) {}
 
 SurfaceMeshProxy::SurfaceMeshProxy(const SurfaceMeshProxy &proxy) { *this = proxy; }
 
@@ -447,9 +424,6 @@ SurfaceMeshProxy &SurfaceMeshProxy::operator=(SurfaceMeshProxy &&proxy) noexcept
     index_faces_ = std::move(proxy.index_faces_);
     mesh_groups_ = std::move(proxy.mesh_groups_);
     data_manager_ = std::move(proxy.data_manager_);
-    for (auto &[name, manager] : data_manager_) {
-        manager->substitute(proxy.mesh_, mesh_);
-    }
     return *this;
 }
 
@@ -470,7 +444,7 @@ void SurfaceMeshProxy::addVertex(VertexId vid, const Eigen::Vector3f &position) 
     positions_[vid] = position;
     for (auto &group : mesh_groups_) {
         if (group.second.vertex_index.count(vid)) {
-            data_manager_[group.first]->addVertex(mesh_, vid, position);
+            data_manager_[group.first]->addVertex(vid, position);
         }
     }
 }
@@ -484,7 +458,7 @@ void SurfaceMeshProxy::updateNormalFromTransform(const Eigen::Matrix4f &trs) {
             tri.normal = (normal_transform * tri.normal).normalized();
         }
         auto gname = getGroupName(fid);
-        auto attrs = data_manager_.at(gname)->faceVertexAttr(mesh_, fid);
+        auto attrs = data_manager_.at(gname)->faceVertexAttr(face);
         auto smooth_normal_tag = VertexAttrTag{VertexAttrTag::Normal};
         auto flatten_normal_tag = VertexAttrTag{VertexAttrTag::Normal, 1};
         for (auto &attr : attrs) {
@@ -496,15 +470,16 @@ void SurfaceMeshProxy::updateNormalFromTransform(const Eigen::Matrix4f &trs) {
                 (normal_transform * attrs[vid].getAttr<f32>(flatten_normal_tag)).normalized();
             attrs[vid].setAttr<f32>(flatten_normal_tag, flatten_normal);
         }
-        data_manager_[gname]->updateFaceVertexAttr(mesh_, fid, attrs);
+        data_manager_[gname]->updateFaceVertexAttr(fid, attrs);
     }
 }
 
 void SurfaceMeshProxy::removeVertex(VertexId vid) {
     vertex_id_manager_.deallocateID(vid);
+    positions_.erase(vid);
     for (auto &group : mesh_groups_) {
         if (group.second.vertex_index.count(vid)) {
-            data_manager_[group.first]->removeVertex(mesh_, vid);
+            data_manager_[group.first]->removeVertex(vid);
             group.second.vertex_index.erase(vid);
         }
     }
@@ -518,12 +493,12 @@ const IndexFace &SurfaceMeshProxy::indexFace(FaceId fid) const { return index_fa
 
 VertexAttr SurfaceMeshProxy::faceVertexAttr(FaceId fid, VertexId vid) const {
     auto gname = getGroupName(fid);
-    return data_manager_.at(gname)->faceVertexAttr(mesh_, fid, vid);
+    return data_manager_.at(gname)->faceVertexAttr(fid, vid);
 }
 
 std::unordered_map<VertexId, VertexAttr> SurfaceMeshProxy::faceVertexAttr(FaceId fid) const {
     auto gname = getGroupName(fid);
-    return data_manager_.at(gname)->faceVertexAttr(mesh_, fid);
+    return data_manager_.at(gname)->faceVertexAttr(index_faces_.at(fid));
 }
 
 void SurfaceMeshProxy::addFace(const IndexFace &index_face, const std::unordered_map<VertexId, VertexAttr> &attrs,
@@ -574,13 +549,13 @@ void SurfaceMeshProxy::addFace(const IndexFace &index_face, const std::unordered
             attr.setAttr<f32>(uv2_tag, Eigen::Vector2f::Zero());
         }
     }
-    data_manager_[group_name]->addFace(mesh_, index_face, required_attrs, group_name);
+    data_manager_[group_name]->addFace(index_face, required_attrs, group_name);
 }
 
 void SurfaceMeshProxy::removeFace(FaceId fid) {
     face_id_manager_.deallocateID(fid);
     auto gname = getGroupName(fid);
-    data_manager_[gname]->removeFace(mesh_, index_faces_[fid]);
+    data_manager_[gname]->removeFace(index_faces_[fid]);
     index_faces_.erase(fid);
     for (auto &[name, group] : mesh_groups_) {
         group.face_index.erase(fid);

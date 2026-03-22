@@ -70,7 +70,7 @@ private:
 
 class SurfaceMeshDescriptor {
 public:
-    SurfaceMeshDescriptor(SurfaceMeshProxy *proxy) : proxy_(proxy) {}
+    SurfaceMeshDescriptor(SurfaceMeshProxy *proxy);
     SurfaceMeshDescriptor(const SurfaceMeshDescriptor &desc);
     SurfaceMeshDescriptor(SurfaceMeshDescriptor &&desc) noexcept;
     SurfaceMeshDescriptor &operator=(const SurfaceMeshDescriptor &desc);
@@ -105,12 +105,13 @@ public:
     void removeFace(FaceId id);
     void clear();
 
-    void contractPair(VertexId v1, VertexId v2, const Eigen::Vector3f &new_pos);
+    void contractPair(VertexId vid_keep, VertexId vid_kill, const Eigen::Vector3f &new_pos);
 
 private:
     /// \brief convert n-polygon to triangle faces
     IndexFace triangulate(FaceId id, const std::vector<VertexId> &boundry);
     BMesh topo_;
+    BMeshMonitor monitor_;
     std::unordered_map<FaceId, const BMeshFace *> id_to_face_;
     std::unordered_map<const BMeshFace *, FaceId> face_to_id_;
     SurfaceMeshProxy *proxy_{nullptr};
@@ -217,6 +218,9 @@ public:
     void addFace(FaceId id, const std::vector<VertexId> &ccw_vids,
                  const std::unordered_map<VertexId, VertexAttr> &attrs = {}, const std::string &group_name = "");
     void removeFace(FaceId id);
+
+    void contractPair(VertexId vid_keep, VertexId vid_kill, const Eigen::Vector3f &new_pos);
+
     /// \brief Editable mesh won't remove topology information
     void build() override {}
 };

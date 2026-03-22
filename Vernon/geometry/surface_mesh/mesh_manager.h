@@ -261,78 +261,45 @@ private:
     std::unordered_map<usize, OffsetTriangleInfo> offset_info_;
 };
 
-class SurfaceMeshManagerTrait {
+/// \brief Single surface mesh manager
+class SurfaceMeshManager {
 public:
-    virtual Eigen::Vector3f vertex(const SurfaceMesh *mesh, VertexId vid) const = 0;
-    virtual void addVertex(SurfaceMesh *mesh, VertexId vid, const Eigen::Vector3f &position) = 0;
+    /// \brief if existing, update position, otherwise, record in positions
+    void addVertex(VertexId vid, const Eigen::Vector3f &position);
 
-    virtual void removeVertex(SurfaceMesh *mesh, VertexId vid) = 0;
+    void removeVertex(VertexId vid);
 
     /// \brief add face
-    virtual void addFace(SurfaceMesh *mesh, const IndexFace &face,
-                         const std::unordered_map<VertexId, VertexAttr> &attrs = {},
-                         const std::string &group_name = "") = 0;
+    void addFace(const IndexFace &face, const std::unordered_map<VertexId, VertexAttr> &attrs = {},
+                 const std::string &group_name = "");
     /// \brief remove face
-    virtual void removeFace(SurfaceMesh *mesh, const IndexFace &face) = 0;
+    void removeFace(const IndexFace &face);
 
-    /// \brief remove 'from' mesh but make memory owned by 'to' mesh
-    virtual void substitute(SurfaceMesh *old_mesh, SurfaceMesh *new_mesh) = 0;
+    void updateFaceVertexAttr(FaceId fid, VertexId vid, const VertexAttr &attr);
+    void updateFaceVertexAttr(FaceId fid, const std::unordered_map<VertexId, VertexAttr> &attrs);
+    void clear();
+    /// \brief get vertex position
+    Eigen::Vector3f vertex(VertexId vid) const;
+    /// \brief get face vertex attr
+    std::unordered_map<VertexId, VertexAttr> faceVertexAttr(const IndexFace &face) const;
 
-    virtual std::unordered_map<VertexId, VertexAttr> faceVertexAttr(const SurfaceMesh *mesh, FaceId fid) const = 0;
-    virtual VertexAttr faceVertexAttr(const SurfaceMesh *mesh, FaceId fid, VertexId vid) const = 0;
-    /// \brief update attributes
-    virtual void updateFaceVertexAttr(SurfaceMesh *mesh, FaceId fid, VertexId vid, const VertexAttr &attr) = 0;
-    virtual void updateFaceVertexAttr(SurfaceMesh *mesh, FaceId fid,
-                                      const std::unordered_map<VertexId, VertexAttr> &attrs) = 0;
-    /// \brief clear mesh data but not equal to remove mesh
-    virtual void clear(SurfaceMesh *mesh) = 0;
+    VertexAttr faceVertexAttr(FaceId fid, VertexId vid) const;
+    /// \brief get face vertex specific attr
+    template <typename T> Eigen::MatrixX<T> faceVertexAttr(const VertexAttrTag &tag, FaceId fid, VertexId vid) const {
+        return mesh_data_buffer_.faceVertexAttr<T>(tag, fid, vid);
+    }
+
+    bool hasAttr(const VertexAttrTag &tag) const;
 
     const geometry::SurfaceMeshAttrBuffer &attributeBuffer() const { return mesh_data_buffer_; }
 
-protected:
+private:
     SurfaceMeshAttrBuffer mesh_data_buffer_;
-};
-
-/// \brief Single surface mesh manager
-class SurfaceMeshManager : public SurfaceMeshManagerTrait {
-public:
-    /// \brief if existing, update position, otherwise, record in positions
-    void addVertex(SurfaceMesh *mesh, VertexId vid, const Eigen::Vector3f &position) override;
-
-    void removeVertex(SurfaceMesh *mesh, VertexId vid) override;
-
-    /// \brief add face
-    void addFace(SurfaceMesh *mesh, const IndexFace &face, const std::unordered_map<VertexId, VertexAttr> &attrs = {},
-                 const std::string &group_name = "") override;
-    /// \brief remove face
-    void removeFace(SurfaceMesh *mesh, const IndexFace &face) override;
-
-    /// \brief remove 'from' mesh but make memory owned by 'to' mesh
-    void substitute(SurfaceMesh *old_mesh, SurfaceMesh *new_mesh) override;
-
-    void updateFaceVertexAttr(SurfaceMesh *mesh, FaceId fid, VertexId vid, const VertexAttr &attr) override;
-    void updateFaceVertexAttr(SurfaceMesh *mesh, FaceId fid,
-                              const std::unordered_map<VertexId, VertexAttr> &attrs) override;
-    void clear(SurfaceMesh *mesh) override;
-    /// \brief get vertex position
-    Eigen::Vector3f vertex(const SurfaceMesh *mesh, VertexId vid) const override;
-    /// \brief get face vertex attr
-    std::unordered_map<VertexId, VertexAttr> faceVertexAttr(const SurfaceMesh *mesh, FaceId fid) const override;
-
-    VertexAttr faceVertexAttr(const SurfaceMesh *mesh, FaceId fid, VertexId vid) const override;
-    /// \brief get face vertex specific attr
-    template <typename T>
-    Eigen::MatrixX<T> faceVertexAttr(const SurfaceMesh *mesh, const VertexAttrTag &tag, FaceId fid,
-                                     VertexId vid) const {
-        return mesh_data_buffer_.faceVertexAttr<T>(tag, fid, vid);
-    }
-    // std::unordered_set<FaceId> adjacentFaceIndice(const SurfaceMesh *mesh, VertexId vid) const;
-    bool hasAttr(const SurfaceMesh *mesh, const VertexAttrTag &tag) const;
 };
 
 class SurfaceMeshProxy {
 public:
-    SurfaceMeshProxy(SurfaceMesh *mesh);
+    SurfaceMeshProxy() = default;
     SurfaceMeshProxy(const SurfaceMeshProxy &proxy);
     SurfaceMeshProxy(SurfaceMeshProxy &&proxy) noexcept;
     SurfaceMeshProxy &operator=(const SurfaceMeshProxy &proxy);
@@ -348,6 +315,7 @@ public:
     void updateNormalFromTransform(const Eigen::Matrix4f &trs);
 
     void removeVertex(VertexId vid);
+
     /// \brief allocate face id only
     FaceId allocateFaceId();
     /// \brief face indice
@@ -381,8 +349,7 @@ private:
     std::unordered_map<VertexId, Eigen::Vector3f> positions_;
     std::unordered_map<FaceId, IndexFace> index_faces_;
     std::unordered_map<std::string, MeshGroup> mesh_groups_;
-    std::unordered_map<std::string, std::shared_ptr<SurfaceMeshManagerTrait>> data_manager_;
-    SurfaceMesh *mesh_{nullptr};
+    std::unordered_map<std::string, std::shared_ptr<SurfaceMeshManager>> data_manager_;
 };
 
 } // namespace vernon::geometry
