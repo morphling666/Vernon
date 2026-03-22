@@ -3,6 +3,8 @@
 
 namespace vernon::geometry {
 
+SurfaceMeshDescriptor::SurfaceMeshDescriptor(SurfaceMeshProxy *proxy) : proxy_(proxy) { topo_.setMonitor(&monitor_); }
+
 SurfaceMeshDescriptor::SurfaceMeshDescriptor(const SurfaceMeshDescriptor &desc) { *this = desc; }
 
 SurfaceMeshDescriptor::SurfaceMeshDescriptor(SurfaceMeshDescriptor &&desc) noexcept { *this = std::move(desc); }
@@ -19,6 +21,7 @@ SurfaceMeshDescriptor &SurfaceMeshDescriptor::operator=(const SurfaceMeshDescrip
         id_to_face_[fid] = f;
         face_to_id_[f] = fid;
     }
+    topo_.setMonitor(&monitor_);
     return *this;
 }
 
@@ -26,6 +29,7 @@ SurfaceMeshDescriptor &SurfaceMeshDescriptor::operator=(SurfaceMeshDescriptor &&
     topo_ = std::move(desc.topo_);
     face_to_id_ = std::move(desc.face_to_id_);
     id_to_face_ = std::move(desc.id_to_face_);
+    topo_.setMonitor(&monitor_);
     return *this;
 }
 
@@ -75,17 +79,16 @@ FaceId SurfaceMeshDescriptor::addFace(const std::vector<VertexId> &ccw_vids,
 void SurfaceMeshDescriptor::addFace(FaceId id, const std::vector<VertexId> &ccw_vids,
                                     const std::unordered_map<VertexId, VertexAttr> &attrs,
                                     const std::string &group_name) {
-    if (proxy_->indexFaces().count(id)) {
-        removeFace(id);
-        addFace(id, ccw_vids, attrs, group_name);
-    } else {
-        // allocate face id
-        BMeshFace *face = topo_.addFace(ccw_vids);
-        id_to_face_[id] = face;
-        face_to_id_[face] = id;
-        // update face vertex attr
-        proxy_->addFace(triangulate(id, ccw_vids), attrs, group_name);
+    if (id_to_face_.find(id) != id_to_face_.end()) {
+        // avoid add duplicated face
+        return;
     }
+    // update topo
+    BMeshFace *face = topo_.addFace(ccw_vids);
+    id_to_face_[id] = face;
+    face_to_id_[face] = id;
+    // update face vertex attr
+    proxy_->addFace(triangulate(id, ccw_vids), attrs, group_name);
 }
 
 void SurfaceMeshDescriptor::removeFace(FaceId id) {
@@ -93,9 +96,14 @@ void SurfaceMeshDescriptor::removeFace(FaceId id) {
     if (iter == id_to_face_.end()) {
         return;
     }
+    monitor_.reset();
     topo_.removeFace(iter->second);
     // remove face in data
     proxy_->removeFace(id);
+    // remove dangling vertices in data
+    for (const auto &vertex : monitor_.killed_vertices) {
+        proxy_->removeVertex(vertex);
+    }
     // clean up
     face_to_id_.erase(iter->second);
     id_to_face_.erase(id);
@@ -108,18 +116,56 @@ void SurfaceMeshDescriptor::clear() {
     proxy_->clear();
 }
 
-void SurfaceMeshDescriptor::contractPair(VertexId v1, VertexId v2, const Eigen::Vector3f &new_pos) {
-    /// TODO: update face data in proxy
-    topo_.mergeVertices(v1, v2);
-    proxy_->addVertex(v1, new_pos);
+void SurfaceMeshDescriptor::contractPair(VertexId vid_keep, VertexId vid_kill, const Eigen::Vector3f &new_pos) {
+    // calculate lerp t
+    // new_pos = t * vertex_keep + (1 - t) * vertex_kill
+    // new_pos = (vertex_keep - vertex_kill) * t + vertex_kill
+    // t = (new_pos - vertex_kill) / (vertex_keep - vertex_kill)
+    monitor_.reset();
+    topo_.mergeVertices(vid_keep, vid_kill);
+    // update data buffer
+    std::unordered_set<std::string> group_names;
+    for (const auto &killed_face : monitor_.killed_faces) {
+        FaceId fid = face_to_id_[killed_face];
+        for (auto &[name, group] : proxy_->meshGroups()) {
+            if (group.face_index.count(fid)) {
+                group_names.insert(name);
+            }
+        }
+        proxy_->removeFace(face_to_id_[killed_face]);
+        // clean up
+        face_to_id_.erase(killed_face);
+        id_to_face_.erase(fid);
+    }
+    if (group_names.size() > 1) {
+        utils::println("warning: contract mutiple mesh groups faces");
+    }
+    std::cout << "group_names size=" << group_names.size() << std::endl;
+
+    for (const auto &vertex : monitor_.killed_vertices) {
+        std::cout << "killed vid=" << vertex << std::endl;
+        proxy_->removeVertex(vertex);
+    }
+    // update vertex pos
+    std::cout << "add vid=" << vid_keep << std::endl;
+    proxy_->addVertex(vid_keep, new_pos);
+    /// TODO: lerp other attrs
+
+    for (const auto &face : monitor_.maked_faces) {
+        FaceId fid = proxy_->allocateFaceId();
+        face_to_id_[face] = fid;
+        id_to_face_[fid] = face;
+        std::cout << "maked fid=" << fid << std::endl;
+        proxy_->addFace(triangulate(fid, face->getBoundaryLoop()), {}, *group_names.begin());
+    }
 }
 
 SurfaceMesh::SurfaceMesh(std::string name)
-    : ShapeTrait3f(std::move(name)), proxy_(this), desc_(std::make_unique<SurfaceMeshDescriptor>(&proxy_)) {}
+    : ShapeTrait3f(std::move(name)), desc_(std::make_unique<SurfaceMeshDescriptor>(&proxy_)) {}
 
-SurfaceMesh::SurfaceMesh(const SurfaceMesh &mesh) : proxy_(this) { *this = mesh; }
+SurfaceMesh::SurfaceMesh(const SurfaceMesh &mesh) { *this = mesh; }
 
-SurfaceMesh::SurfaceMesh(SurfaceMesh &&mesh) noexcept : proxy_(this) { *this = std::move(mesh); }
+SurfaceMesh::SurfaceMesh(SurfaceMesh &&mesh) noexcept { *this = std::move(mesh); }
 
 SurfaceMesh &SurfaceMesh::operator=(const SurfaceMesh &mesh) {
     ShapeTrait3f::operator=(mesh);
@@ -496,5 +542,9 @@ void EditableMesh::addFace(FaceId id, const std::vector<VertexId> &ccw_vids,
 }
 
 void EditableMesh::removeFace(FaceId id) { desc_->removeFace(id); }
+
+void EditableMesh::contractPair(VertexId vid_keep, VertexId vid_kill, const Eigen::Vector3f &new_pos) {
+    desc_->contractPair(vid_keep, vid_kill, new_pos);
+}
 
 } // namespace vernon::geometry
