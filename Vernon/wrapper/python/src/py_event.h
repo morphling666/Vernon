@@ -15,7 +15,7 @@ public:
                    PyEventBundle *target) {
         target_handler_[event_name][target] = std::move(handler);
     }
-    /// \brief emit event, any target registered handler will be called
+    /// \brief publish event, any target registered handler will be called
     void publish(const std::string &event_name, const py::object &event) {
         if (target_handler_.count(event_name)) {
             for (auto &handle : target_handler_[event_name]) {
@@ -23,8 +23,8 @@ public:
             }
         }
     }
-    void pushAction(std::function<void()> action) { action_queue_.push(std::move(action)); }
-    void processAction() {
+    void enqueue(std::function<void()> action) { action_queue_.push(std::move(action)); }
+    void flush() {
         while (!action_queue_.empty()) {
             action_queue_.front()();
             action_queue_.pop();

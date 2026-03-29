@@ -77,7 +77,7 @@ void URDFLoader::operator>>(Robot &robot) {
             } else {
                 material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
                 auto *mat = dynamic_cast<render::BlinnPhongMaterial *>(material.sharedWrite());
-                mat->name() = visual.material.name;
+                mat->setName(visual.material.name);
                 if (visual.material.rgba.has_value()) {
                     Eigen::Vector4f rgba = visual.material.rgba.value();
                     mat->setTransparency(1.0 - rgba(3));

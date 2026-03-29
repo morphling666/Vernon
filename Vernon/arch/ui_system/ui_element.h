@@ -110,7 +110,7 @@ protected:
 //     T *addChild(Args&&... args) {
 //         children_to_add.push(std::make_unique<T>(std::forward<Args>(args)...));
 //         T *ptr = dynamic_cast<T *>(children_to_add.back().get());
-//         SystemBase::pushAction([ptr, this]() {
+//         SystemBase::enqueue([ptr, this]() {
 //             children_elem.emplace_back(std::move(children_to_add.front()));
 //             children_to_add.pop();
 //             _inputs.emplace_back(children_elem.back().get());
@@ -119,7 +119,7 @@ protected:
 //         return ptr;
 //     }
 //     void closeChild(UIElementNew *elem) {
-//         SystemBase::pushAction([elem, this]() {
+//         SystemBase::enqueue([elem, this]() {
 //             auto it = utils::Transform2f::offset_map.find(elem);
 //             if (it != utils::Transform2f::offset_map.end()) {
 //                 utils::Transform2f::removeChild(elem);
@@ -132,7 +132,7 @@ protected:
 //         });
 //     }
 //     void fixedUpdate() override {
-//         emit(FixedUpdateEvent{});
+//         publish(FixedUpdateEvent{});
 //     }
 //     void update() override {
 //         pushStyleSheet();

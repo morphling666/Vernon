@@ -6,6 +6,7 @@
 #include "editor/module_lib.h"
 #include "editor/node/robot.h"
 #include "env.h"
+#include "geometry/algorithm/quadric_error_metric.h"
 #include "geometry/surface_mesh/arrow_mesh.h"
 #include "geometry/surface_mesh/box_mesh.h"
 #include "geometry/surface_mesh/capsule_mesh.h"
@@ -29,11 +30,13 @@
 #include "render/pass/ssao.h"
 #include "robotics/robot.h"
 #include "robotics/urdf_loader.h"
+#include "scene/component/mesh_component.h"
 #include "scene/gltf.h"
 #include "scene/importer.h"
 #include "utils/format.hpp"
 #include <cstdlib>
 #include <memory>
+#include <type_traits>
 #include <vector>
 
 namespace vernon {
@@ -56,6 +59,8 @@ EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     };
+
+    render::MeshPreProcessor &prep = preprocessor();
     // cubemap
     auto *cubemap_pass = buildRenderPass<render::CubeMapEnvironmentPass>(scene->renderContext(), faces);
     // std::shared_ptr<render::BloomPass> bloom_pass = render_graph.buildPass<render::BloomPass>(2048, 2048, 2);
@@ -63,10 +68,9 @@ EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light
     // shading_pass = scene->buildRenderPass<render::ForwardShading>(scene->renderContext(), scene->meshPass());
     // shadow_pass = scene->buildRenderPass<render::CascadedShadowMapPass>(scene->renderContext(), scene->meshPass(),
     //                                                                     sun_light, 2048, 2048);
-    shadow_pass_ =
-        buildRenderPass<render::ShadowMapPass>(scene->renderContext(), sun_light, scene->getMeshRenderer(), 2048, 2048);
-    shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshRenderer(),
-                                                         shadow_pass_->lightVPPort(), shadow_pass_->shadowMapPort());
+    shadow_pass_ = buildRenderPass<render::ShadowMapPass>(scene->renderContext(), sun_light, &prep, 2048, 2048);
+    shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), &prep, shadow_pass_->lightVPPort(),
+                                                         shadow_pass_->shadowMapPort());
     // shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
     // auto *bvh_pass = buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
     // auto *coord_pass = buildRenderPass<render::CoordinatorRenderPass>(scene->renderContext(),
@@ -185,7 +189,10 @@ void SimulationSystem::fixedUpdate() {
         config(0) = 1;
         auto *multibody = static_cast<physics::MultiBody *>(robot->physicsBody());
 
-        auto rand = [](float amp) { return amp * (2.0f * float(std::rand()) / RAND_MAX - 1.0f); };
+        auto rand = [](float amp) {
+            auto val = utils::randn<float>(1);
+            return amp * (2.0f * val(0, 0) - 1.0f);
+        };
 
         // amplitudes (keep small to avoid exploding visuals)
         const float hip_amp = M_PI / 18;  // ~10°
@@ -328,57 +335,57 @@ RobotSim::RobotSim()
     help_menu->addChild(gui.buildElement<MenuItem>("Version"));
 
     auto *box_btn = gui.buildElement<Button>("Cube");
-    box_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+    box_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
         if (event.buttons == LeftButton) {
             createBasicGeometry(BasicObjectType::MeshCube);
         }
     });
     auto *sphere_btn = gui.buildElement<Button>("Sphere");
-    sphere_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+    sphere_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
         if (event.buttons == LeftButton) {
             createBasicGeometry(BasicObjectType::MeshSphere);
         }
     });
     auto *plane_btn = gui.buildElement<Button>("Plane");
-    plane_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+    plane_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
         if (event.buttons == LeftButton) {
             createBasicGeometry(BasicObjectType::MeshPlane);
         }
     });
     auto *cylinder_btn = gui.buildElement<Button>("Cylinder");
-    cylinder_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+    cylinder_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
         if (event.buttons == LeftButton) {
             createBasicGeometry(BasicObjectType::MeshCylinder);
         }
     });
 
     auto *capsule_btn = gui.buildElement<Button>("Capsule");
-    capsule_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+    capsule_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
         if (event.buttons == LeftButton) {
             createBasicGeometry(BasicObjectType::MeshCapsule);
         }
     });
 
     auto *cone_btn = gui.buildElement<Button>("Cone");
-    cone_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+    cone_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
         if (event.buttons == LeftButton) {
             createBasicGeometry(BasicObjectType::MeshCone);
         }
     });
     auto *arrow_btn = gui.buildElement<Button>("Arrow");
-    arrow_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+    arrow_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
         if (event.buttons == LeftButton) {
             createBasicGeometry(BasicObjectType::MeshArrow);
         }
     });
     auto *double_arrow_btn = gui.buildElement<Button>("DoubleArrow");
-    double_arrow_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+    double_arrow_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
         if (event.buttons == LeftButton) {
             createBasicGeometry(BasicObjectType::MeshDoubleArrow);
         }
     });
     auto *torus_btn = gui.buildElement<Button>("Torus");
-    torus_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+    torus_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
         if (event.buttons == LeftButton) {
             createBasicGeometry(BasicObjectType::MeshTorus);
         }
@@ -472,7 +479,7 @@ void RobotSim::sceneSetup() {
     visual_window_->addKeyboardEventHandler([this](const KeyboardEvent &event) { fsm_.step<KeyboardEvent>(event); });
     visual_window_->addWheelEventHandler([this](const WheelEvent &event) { fsm_.step<WheelEvent>(event); });
 
-    visual_window_->addEventHandler<ResizeEvent>([this](const ResizeEvent &event) {
+    visual_window_->subscribe<ResizeEvent>([this](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene_.getActiveCamera());
@@ -518,7 +525,7 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     //         auto obj = std::make_shared<Object>(utils::format("Object {}{}", i, j));
     //         auto *comp = obj->addGeometryComponent<NonDeformableMeshComponent>(utils::format("Sphere {}{}", i, j));
     //         comp->setMesh(mesh);
-    //         comp->translate(Eigen::Vector3f(-grid_size / 2 + i, grid_size / 2 + j, 0));
+    //         comp->translate(Eigen::Vector3f(-grid_size / 2 + i, 0, -grid_size / 2 + j));
     //         comp->setMaterial(material);
     //         scene_.addObject(obj);
     //     }
@@ -689,7 +696,7 @@ void RobotSim::recursiveBuildHierarchy(const Primitive3f *obj, TreeNode *parent_
             parent_node->addChild(node);
             auto *raw_prim = const_cast<Primitive3f *>(prim);
             // setup handler
-            node->addEventHandler<MouseEvent>([raw_prim, this](const MouseEvent &event) {
+            node->subscribe<MouseEvent>([raw_prim, this](const MouseEvent &event) {
                 if (event.buttons == LeftButton) {
                     createTreeNode(property_window_, raw_prim);
                 }
@@ -706,7 +713,7 @@ void RobotSim::updateHierarchy() {
         auto *node = getGUI()->buildElement<TreeNode>(obj->name());
         Object *raw_obj = obj.get();
         // setup handler
-        node->addEventHandler<MouseEvent>([raw_obj, this](const MouseEvent &event) {
+        node->subscribe<MouseEvent>([raw_obj, this](const MouseEvent &event) {
             if (event.buttons == LeftButton) {
                 createTreeNode(property_window_, raw_obj);
             }
@@ -977,15 +984,15 @@ void RobotSim::openOptionMenu() {
     // }
     // menu = visual_window->addChildElement<PopupMenu>();
     // menu->addItem("Vertex Mode")
-    //     ->addEventHandler<TriggerEvent>(
+    //     ->subscribe<TriggerEvent>(
     //         [this](const TriggerEvent &event) { utils::println("vertex mode"); });
-    // menu->addItem("Edge Mode")->addEventHandler<TriggerEvent>([this](const TriggerEvent &event) {
+    // menu->addItem("Edge Mode")->subscribe<TriggerEvent>([this](const TriggerEvent &event) {
     //     utils::println("edge mode");
     // });
-    // menu->addItem("Face Mode")->addEventHandler<TriggerEvent>([this](const TriggerEvent &event) {
+    // menu->addItem("Face Mode")->subscribe<TriggerEvent>([this](const TriggerEvent &event) {
     //     utils::println("face mode");
     // });
-    // menu->addItem("Normal")->addEventHandler<TriggerEvent>(
+    // menu->addItem("Normal")->subscribe<TriggerEvent>(
     //     [this](const TriggerEvent &event) { utils::println("normal mode"); });
 }
 

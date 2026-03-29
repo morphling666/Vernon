@@ -83,17 +83,17 @@ private:
 TEST(EventTest, Communication) {
     Object1 obj1;
     Object2 obj2;
-    obj1.addEventHandler<Event1>([&](const Event1 &event) { obj1.value() += event.val; });
-    obj2.addEventHandler<Event2>([&](const Event2 &event) { obj2.value() += event.val; });
-    obj1.emit(Event1{1});
+    obj1.subscribe<Event1>([&](const Event1 &event) { obj1.value() += event.val; });
+    obj2.subscribe<Event2>([&](const Event2 &event) { obj2.value() += event.val; });
+    obj1.publish(Event1{1});
     // expect
     EXPECT_EQ(obj1.value(), 1);
 
-    obj2.emit(Event2{2.5});
+    obj2.publish(Event2{2.5});
     EXPECT_FLOAT_EQ(obj2.value(), 2.5);
 
     utils::EventBundle::connect<Event1>(&obj1, &obj2, [&](const Event1 &event) { obj2.value() += event.val; });
-    obj1.emit(Event1{3});
+    obj1.publish(Event1{3});
     EXPECT_EQ(obj1.value(), 4);
     EXPECT_FLOAT_EQ(obj2.value(), 5.5);
 
@@ -102,8 +102,8 @@ TEST(EventTest, Communication) {
     EXPECT_EQ(obj1_copy.value(), 4);
     EXPECT_FLOAT_EQ(obj2_copy.value(), 5.5);
 
-    obj1_copy.emit(Event1{3});
-    obj2_copy.emit(Event2{2.5});
+    obj1_copy.publish(Event1{3});
+    obj2_copy.publish(Event2{2.5});
     // ecpect no impact
     EXPECT_EQ(obj1_copy.value(), 4);
     EXPECT_FLOAT_EQ(obj2_copy.value(), 5.5);

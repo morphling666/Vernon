@@ -49,12 +49,14 @@ void PyScene::setupScene() {
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     };
+
+    render::MeshPreProcessor &prep = render_sys_.preprocessor();
     // cubemap
     auto *cubemap_pass = render_sys_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), faces);
-    auto *shadow_pass = render_sys_.buildRenderPass<render::ShadowMapPass>(scene_.renderContext(), sun_light.get(),
-                                                                           scene_.getMeshRenderer(), 2048, 2048);
+    auto *shadow_pass =
+        render_sys_.buildRenderPass<render::ShadowMapPass>(scene_.renderContext(), sun_light.get(), &prep, 2048, 2048);
     auto *shading_pass = render_sys_.buildRenderPass<render::ForwardPass>(
-        scene_.renderContext(), scene_.getMeshRenderer(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
+        scene_.renderContext(), &prep, shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
 
     cubemap_pass->prolog = [this]() {
         // after shadow pass, bind default framebuffer for cubemap pass and shading pass
@@ -83,7 +85,7 @@ void PyScene::setupUI(GUI &gui) {
     window->addKeyboardEventHandler([this](const KeyboardEvent &event) { std::cout << "keyboard event" << std::endl; });
     window->addWheelEventHandler([this](const WheelEvent &event) { std::cout << "wheel event" << std::endl; });
 
-    window->addEventHandler<ResizeEvent>([this, &gui](const ResizeEvent &event) {
+    window->subscribe<ResizeEvent>([this, &gui](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene_.getActiveCamera());

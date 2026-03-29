@@ -348,6 +348,16 @@ enable_testing()
 
 include_directories(${googletest_SOURCE_DIR}/googletest/include)
 
+# Apple clang 21+ libc++ ASAN annotations trigger false positive container-overflow
+# in GoogleTest during test discovery and execution. PRE_TEST defers discovery to
+# ctest time; TEST_LAUNCHER wraps both discovery and execution with the suppression.
+if(VERNON_ENABLE_SANITIZERS AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang"
+   AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "21")
+    set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE "PRE_TEST")
+    cmake_policy(SET CMP0178 NEW)
+    set(CMAKE_TEST_LAUNCHER "${CMAKE_COMMAND}" "-E" "env" "ASAN_OPTIONS=detect_container_overflow=0")
+endif()
+
 add_subdirectory(Vernon/utils/tests)
 add_subdirectory(Vernon/reflection/tests)
 add_subdirectory(Vernon/logger/tests)

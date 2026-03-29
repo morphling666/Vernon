@@ -45,11 +45,6 @@ PlanetRenderer::PlanetRenderer(Planet *planet)
     }
 }
 
-void PlanetRenderer::submit(RenderContext *ctx, const GlobalPosition &anchor, RenderCommandQueue &queue) {
-    // get chunks need to load
-    RenderCommand cmd;
-}
-
 const StreamBufferObject &PlanetRenderer::getStreamBuffer(u32 mip_level) const { return stream_buffers_[mip_level]; }
 
 const IndexBufferObject &PlanetRenderer::getIndexBuffer(u32 mip_level) const { return index_buffers_[mip_level]; }

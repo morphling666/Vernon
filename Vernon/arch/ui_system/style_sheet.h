@@ -14,13 +14,13 @@
 namespace vernon {
 
 // User-defined literal for percentages
-inline constexpr double operator"" _px(long double value) { return value; }
+inline constexpr double operator""_px(long double value) { return value; }
 
-inline constexpr double operator"" _px(unsigned long long value) { return value; }
+inline constexpr double operator""_px(unsigned long long value) { return value; }
 
-inline constexpr double operator"" _pct(long double value) { return value / 100.0; }
+inline constexpr double operator""_pct(long double value) { return value / 100.0; }
 
-inline constexpr double operator"" _pct(unsigned long long value) { return static_cast<double>(value) / 100.0; }
+inline constexpr double operator""_pct(unsigned long long value) { return static_cast<double>(value) / 100.0; }
 
 template <int Dim> using Color = Eigen::Vector<int, Dim>;
 struct Rectangle {

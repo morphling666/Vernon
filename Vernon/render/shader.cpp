@@ -190,33 +190,33 @@ ShaderLibrary::ShaderLibrary() {
     Shader default_vertex;
     default_vertex.shaderInit(vernon_base_dir + "shaders/default_vertex.vert",
                               vernon_base_dir + "shaders/default_vertex.frag");
-    shaders["DefaultVertex"] = default_vertex;
+    shaders_["DefaultVertex"] = default_vertex;
 
     Shader default_edge;
     default_edge.shaderInit(vernon_base_dir + "shaders/default_edge.vert",
                             vernon_base_dir + "shaders/default_edge.frag");
-    shaders["DefaultEdge"] = default_edge;
+    shaders_["DefaultEdge"] = default_edge;
 
     Shader blinn_phong;
     blinn_phong.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
-    shaders["BlinnPhong"] = blinn_phong;
+    shaders_["BlinnPhong"] = blinn_phong;
     Shader pbr;
     pbr.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
-    shaders["PBR"] = pbr;
+    shaders_["PBR"] = pbr;
     Shader shadow_map;
     shadow_map.shaderInit(vernon_base_dir + "shaders/shadow_map.vert", vernon_base_dir + "shaders/shadow_map.frag");
-    shaders["ShadowMap"] = shadow_map;
+    shaders_["ShadowMap"] = shadow_map;
     Shader cubemap;
     cubemap.shaderInit(vernon_base_dir + "shaders/cube_map.vert", vernon_base_dir + "shaders/cube_map.frag");
-    shaders["CubeMap"] = cubemap;
+    shaders_["CubeMap"] = cubemap;
     Shader ssr;
     ssr.shaderInit(vernon_base_dir + "shaders/ssr.vert", vernon_base_dir + "shaders/ssr.frag");
-    shaders["SSR"] = ssr;
+    shaders_["SSR"] = ssr;
 }
 
-void ShaderLibrary::registerShader(const std::string &name, const Shader &shader) { shaders[name] = shader; }
+void ShaderLibrary::registerShader(const std::string &name, const Shader &shader) { shaders_[name] = shader; }
 
-Shader &ShaderLibrary::getShaderByName(const std::string &name) { return shaders[name]; }
+Shader &ShaderLibrary::getShaderByName(const std::string &name) { return shaders_[name]; }
 
 } // namespace render
 } // namespace vernon

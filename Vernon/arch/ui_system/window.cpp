@@ -54,7 +54,7 @@ void Window::updateElementSize() {
     size_.x() = ImGui::GetWindowWidth();
     size_.y() = ImGui::GetWindowHeight();
     if ((old_size - size_).norm() > 1e-2) {
-        emit<ResizeEvent>(ResizeEvent{old_size, size_});
+        publish<ResizeEvent>(ResizeEvent{old_size, size_});
     }
 }
 
@@ -197,7 +197,12 @@ DockSpace::DockSpace() : UIElement() {}
 
 bool DockSpace::begin() {
     dock_id = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
-    // ImGui::DockSpace(ImGui::GetID("Test"), ImVec2(0, 0), ImGuiDockNodeFlags_PassthruCentralNode);
+    if (!pending_docks_.empty()) {
+        for (const auto &name : pending_docks_) {
+            ImGui::DockBuilderDockWindow(name.c_str(), dock_id);
+        }
+        pending_docks_.clear();
+    }
     updateElementPos();
     updateElementSize();
     return true;

@@ -324,6 +324,7 @@ void RenderCommandEmitter::drawCall(DrawMode mode, int instance_count) {
 }
 
 AttrStreamHandle RenderCommandEmitter::addStreamBuffer(const StreamBufferObject &buffer) {
+
     u32 index = 0;
     if (!free_list_.empty()) {
         index = free_list_.back();
@@ -396,7 +397,7 @@ void RenderCommandEmitter::bindVertexAttrs(u32 prog_id, const std::vector<Shader
 
 RenderCommandEmitter::~RenderCommandEmitter() { clear(); }
 
-bool RenderCommandEmitter::empty() const { return false; }
+bool RenderCommandEmitter::empty() const { return streams_.empty() && ebo_ == nullptr; }
 
 void RenderCommandEmitter::clear() {
     streams_.clear();
@@ -404,5 +405,9 @@ void RenderCommandEmitter::clear() {
     vaos_.clear();
     free_list_.clear();
 }
+
+DataCategory Renderer::category() const { return DataCategory::None; }
+
+BatchView Renderer::collect() { return BatchView{nullptr, 0}; }
 
 } // namespace vernon::render

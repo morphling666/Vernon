@@ -9,7 +9,7 @@ using namespace vernon;
 
 class EventHandler {
 public:
-    template <typename EventType> void addEventHandler(std::function<void(const EventType &)> handler) {
+    template <typename EventType> void subscribe(std::function<void(const EventType &)> handler) {
         target_handler[std::type_index(typeid(EventType))][this] = [handler](const std::any &event) {
             handler(std::any_cast<const EventType &>(event));
         };
@@ -24,10 +24,9 @@ public:
     }
     template <typename EventType>
     void connect(EventHandler *src, EventHandler *target, std::function<void(const EventType &)> handler) {
-        src->addEventHandler(handler, target);
+        src->subscribe(handler, target);
     }
-    template <typename EventType>
-    void addEventHandler(std::function<void(const EventType &)> handler, EventHandler *target) {
+    template <typename EventType> void subscribe(std::function<void(const EventType &)> handler, EventHandler *target) {
         target_handler[std::type_index(typeid(EventType))][target] = [handler](const std::any &event) {
             handler(std::any_cast<const EventType &>(event));
         };

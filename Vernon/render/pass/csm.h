@@ -1,9 +1,10 @@
 #ifndef CSM_RENDER_PASS
 #define CSM_RENDER_PASS
 
-// #include "mesh_pass.h"
+#include "mesh_preprocessor.h"
 #include "render/framebuffer.h"
 #include "render/light/light.h"
+#include "render/render_pass.h"
 #include "render_group.h"
 
 namespace vernon {
@@ -11,7 +12,7 @@ namespace render {
 
 class CascadedShadowMapPass : public RenderPass {
 public:
-    CascadedShadowMapPass(RenderContext *ctx, const std::shared_ptr<SurfaceMeshInstanceRenderer> &renderer,
+    CascadedShadowMapPass(RenderContext *ctx, const std::shared_ptr<SurfaceMeshRenderer> &renderer,
                           const std::shared_ptr<DirectionalLight> &light, int width, int height, int slice = 1);
     void render() override;
 
@@ -33,13 +34,13 @@ protected:
     RenderContext *context;
     // avoid too much light, just assume sun light
     std::shared_ptr<DirectionalLight> sun_light;
-    std::shared_ptr<SurfaceMeshInstanceRenderer> renderer_;
+    std::shared_ptr<SurfaceMeshRenderer> renderer_;
 };
 
 class ShadowMapPass : public RenderPass {
 public:
-    ShadowMapPass(RenderContext *ctx, DirectionalLight *light, SurfaceMeshInstanceRenderer *renderer, i32 width,
-                  i32 height, i32 slice = 1);
+    ShadowMapPass(RenderContext *ctx, DirectionalLight *light, MeshPreProcessor *preprocessor, i32 width, i32 height,
+                  i32 slice = 1);
     void render() override;
 
     const Texture2D &getShadowTexture(i32 slice_id) const;
@@ -50,7 +51,7 @@ public:
 
 private:
     void updateLightVP();
-    void renderShadowMap(MaterialRenderGroup &group);
+    void renderShadowBatch(const DrawBatch &batch);
 
     i32 resolution_width_;
     i32 resolution_height_;
@@ -61,9 +62,8 @@ private:
     std::vector<float> cascaded_z_far_;
     std::vector<Eigen::Matrix4f> light_VP_;
     RenderContext *context_;
-    // avoid too much light, just assume sun light
     DirectionalLight *sun_light_;
-    SurfaceMeshInstanceRenderer *renderer_;
+    MeshPreProcessor *preprocessor_;
 };
 
 } // namespace render

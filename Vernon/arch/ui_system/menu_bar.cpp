@@ -11,7 +11,7 @@ bool MenuItem::begin() {
     // only display item when parent open
     if (ImGui::MenuItem(name_.c_str(), short_cut_.c_str(), selected_, enable_)) {
         // save urdf file
-        emit<TriggerEvent>(TriggerEvent());
+        publish<TriggerEvent>(TriggerEvent());
     }
     return true;
 }

@@ -50,7 +50,7 @@ public:
     }
     void frameUpdate() override {
         // emit transform update
-        emit(TransformUpdate{});
+        publish(TransformUpdate{});
     }
 
     virtual Eigen::Vector<T, DIM> center() const { return Eigen::Vector<T, DIM>::Zero(); }

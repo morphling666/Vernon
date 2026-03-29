@@ -6,7 +6,7 @@ namespace vernon {
 namespace render {
 
 GeometryPass::GeometryPass(RenderContext *ctx, const std::shared_ptr<CascadedShadowMapPass> &shadow_pass,
-                           const std::shared_ptr<SurfaceMeshInstanceRenderer> &renderer)
+                           const std::shared_ptr<SurfaceMeshRenderer> &renderer)
     : RenderPass("Geometry Pass"), shadow_pass(shadow_pass), renderer_(renderer), context(ctx) {
     std::string vert = vernon_base_dir + "shaders/deferred_shading/gbuffer.vert";
     std::string frag = vernon_base_dir + "shaders/deferred_shading/gbuffer.frag";
@@ -76,22 +76,9 @@ void GeometryPass::render() {
 
     int normal_sampler = shader.allocateSamplerID();
     shader.SetUniformLocation(&normal_sampler, SAMPLER2D, 1, "Nt");
-    for (auto &group : renderer_->opaqueGroups()) {
-        // setup material related texture
-        auto *material = group.second.getMateral();
-        material->diffuseTexture.bindTexture(GL_TEXTURE0 + albedo_sampler);
 
-        material->normalTexture.bindTexture(GL_TEXTURE0 + normal_sampler);
-        // prepare VAO, VBO, EBO
-        // group.second.prepareRuntimeResource();
-        // // draw
-        // VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, group.second.triangle_index_buffer.size(), GL_UNSIGNED_INT,
-        // 0);
-        // // delete VAO, VBO, EBO
-        // group.second.releaseRuntimeResource();
-
-        shader.shaderRelease();
-    }
+    // TODO: migrate to MeshPreProcessor-based rendering
+    shader.shaderRelease();
     // restore framebuffer
     gbuffer.unbind();
 }
@@ -123,10 +110,10 @@ void LightingPass::update() {
     // light_render_group.resize(size);
     for (int i = 0; i < size; ++i) {
         if (auto sl = std::dynamic_pointer_cast<SpotLight>(derferred_lights[i])) {
-            geometry::PolygonMesh *mesh = sl->attenuationGeometry();
+            // geometry::PolygonMesh *mesh = sl->attenuationGeometry();
             // light_render_group[i].addGroup(mesh, mesh->getMaterialGroup().begin()->second);
         } else if (auto pl = std::dynamic_pointer_cast<PointLight>(derferred_lights[i])) {
-            geometry::PolygonMesh *mesh = pl->attenuationGeometry();
+            // geometry::PolygonMesh *mesh = pl->attenuationGeometry();
             // light_render_group[i].addGroup(mesh, mesh->getMaterialGroup().begin()->second);
         }
     }

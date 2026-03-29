@@ -1,6 +1,7 @@
 #ifndef VERNON_SCENE_MESH_COMPONENT_H
 #define VERNON_SCENE_MESH_COMPONENT_H
 
+#include "geometry/algorithm/quadric_error_metric.h"
 #include "geometry/surface_mesh/surface_mesh.h"
 #include "primitive.h"
 #include "render/material/material.h"
@@ -31,6 +32,26 @@ public:
         materials_ = std::move(comp.materials_);
         return *this;
     }
+    template <typename RetT = void>
+    std::enable_if_t<std::is_same_v<MeshTy, geometry::EditableMesh>, RetT> simplify(int num_contractions) {
+        geometry::QuadricErrorMetric qem(mesh_->getDescriptor());
+        qem.simplify(num_contractions);
+        publish(geometry::SurfaceMesh::TopologyUpdate{});
+    }
+    template <typename RetT = void>
+    std::enable_if_t<std::is_same_v<MeshTy, geometry::EditableMesh>, RetT> simplifyToError(float max_error) {
+        geometry::QuadricErrorMetric qem(mesh_->getDescriptor());
+        qem.simplifyToError(max_error);
+        publish(geometry::SurfaceMesh::TopologyUpdate{});
+    }
+    template <typename RetT = void>
+    std::enable_if_t<std::is_same_v<MeshTy, geometry::EditableMesh>, RetT>
+    simplifyToFaceCount(size_t target_face_count) {
+        geometry::QuadricErrorMetric qem(mesh_->getDescriptor());
+        qem.simplifyToFaceCount(target_face_count);
+        publish(geometry::SurfaceMesh::TopologyUpdate{});
+    }
+
     void setMesh(const std::shared_ptr<MeshTy> &mesh) { mesh_ = mesh; }
     void setMaterial(const utils::CopyOnWrite<render::Material> &material) {
         for (const auto &[name, group] : mesh_->meshGroups()) {
@@ -43,8 +64,6 @@ public:
     void setSmoothLevel(int smooth_level, const std::string &group_name) {
         /// TODO: set smooth level
     }
-
-    MeshTy *getMesh() { return mesh_.get(); }
 
     const MeshTy *getMesh() const { return mesh_.get(); }
 
@@ -104,7 +123,7 @@ protected:
             mesh_->buildCenter();
             mesh_->buildBounds();
             mesh_->buildBVH();
-            emit(TransformUpdate{});
+            publish(geometry::SurfaceMesh::AttributeUpdate{});
         }
     }
     void translateInRefFrameImpl(const Eigen::Vector3f &offset, const utils::Frame3f &ref_frame) override {
@@ -118,7 +137,7 @@ protected:
             mesh_->buildCenter();
             mesh_->buildBounds();
             mesh_->buildBVH();
-            emit(TransformUpdate{});
+            publish(geometry::SurfaceMesh::AttributeUpdate{});
         }
     }
     void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const utils::Frame3f &ref_frame) override {
@@ -139,7 +158,7 @@ protected:
             mesh_->buildCenter();
             mesh_->buildBounds();
             mesh_->buildBVH();
-            emit(TransformUpdate{});
+            publish(geometry::SurfaceMesh::AttributeUpdate{});
         }
     }
     void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const utils::Frame3f &ref_frame) override {
@@ -158,7 +177,7 @@ protected:
             mesh_->buildCenter();
             mesh_->buildBounds();
             mesh_->buildBVH();
-            emit(TransformUpdate{});
+            publish(geometry::SurfaceMesh::AttributeUpdate{});
         }
     }
     void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const utils::Frame3f &ref_frame) override {
@@ -176,7 +195,7 @@ protected:
             mesh_->buildCenter();
             mesh_->buildBounds();
             mesh_->buildBVH();
-            emit(TransformUpdate{});
+            publish(geometry::SurfaceMesh::AttributeUpdate{});
         }
     }
 

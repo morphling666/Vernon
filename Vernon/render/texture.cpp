@@ -108,5 +108,35 @@ void TextureCubeMap::loadCubeMapPixels(const std::array<std::string, 6> &cube_ma
     // cout<<pixels.size()<<endl;
 }
 
+cv::Mat captureTexture(const Texture2D &tex) {
+    const auto &tex_image = tex.texImage();
+    int width = tex_image.size[0];
+    int height = tex_image.size[1];
+    bool is_depth = (tex_image.format == GL_DEPTH_COMPONENT || tex_image.format == GL_DEPTH_STENCIL);
+
+    GLuint tmp_fbo;
+    glGenFramebuffers(1, &tmp_fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, tmp_fbo);
+
+    cv::Mat result;
+    if (is_depth) {
+        glFramebufferTexture(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, tex.textureId(), 0);
+        cv::Mat depth(height, width, CV_32FC1);
+        glReadPixels(0, 0, width, height, GL_DEPTH_COMPONENT, GL_FLOAT, depth.data);
+        cv::flip(depth, depth, 0);
+        depth.convertTo(result, CV_8UC1, 255.0);
+        cv::cvtColor(result, result, cv::COLOR_GRAY2BGRA);
+    } else {
+        glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, tex.textureId(), 0);
+        result = cv::Mat(height, width, CV_8UC4);
+        glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, result.data);
+        cv::flip(result, result, 0);
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDeleteFramebuffers(1, &tmp_fbo);
+    return result;
+}
+
 } // namespace render
 } // namespace vernon

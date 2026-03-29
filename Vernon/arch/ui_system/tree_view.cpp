@@ -20,12 +20,12 @@ bool TreeNode::begin() {
     }
     if (is_open) {
         if (ImGui::IsItemClicked()) {
-            emit<MouseEvent>(MouseEvent{NoModifier, LeftButton, MousePress,
-                                        Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)});
+            publish<MouseEvent>(MouseEvent{NoModifier, LeftButton, MousePress,
+                                           Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)});
         }
         if (ImGui::IsItemHovered()) {
-            emit<MouseEvent>(MouseEvent{NoModifier, NoButton, MouseMove,
-                                        Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)});
+            publish<MouseEvent>(MouseEvent{NoModifier, NoButton, MouseMove,
+                                           Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)});
         }
     }
     return is_open;

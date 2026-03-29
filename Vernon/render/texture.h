@@ -381,6 +381,9 @@ private:
     std::array<GLenum, 6> data_type;
 };
 
+/// Captures a Texture2D as a cv::Mat (RGBA, flipped to top-down).
+cv::Mat captureTexture(const Texture2D &tex);
+
 } // namespace render
 } // namespace vernon
 

@@ -75,7 +75,7 @@ void SceneSystem::createUI(GUI &gui) {
     window->addKeyboardEventHandler([this](const KeyboardEvent &event) { std::cout << "keyboard event" << std::endl; });
     window->addWheelEventHandler([this](const WheelEvent &event) { std::cout << "wheel event" << std::endl; });
 
-    window->addEventHandler<ResizeEvent>([this, &gui](const ResizeEvent &event) {
+    window->subscribe<ResizeEvent>([this, &gui](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene_.getActiveCamera());

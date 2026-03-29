@@ -119,6 +119,13 @@ private:
 
 class SurfaceMesh : public ShapeTrait3f {
 public:
+    // events for surface mesh
+    struct TopologyUpdate {};
+
+    struct AttributeUpdate {
+        std::unordered_set<VertexAttrTag> attr_tags;
+    };
+
     Eigen::Vector3f vertex(VertexId vid) const;
 
     const std::unordered_map<std::string, MeshGroup> &meshGroups() const { return proxy_.meshGroups(); }
@@ -130,7 +137,7 @@ public:
     const IndexFace &indexFace(FaceId fid) const { return proxy_.indexFace(fid); }
 
     /// \brief expose descriptor to be editored, return nullptr when cooked
-    const SurfaceMeshDescriptor *getDescriptor() const;
+    const SurfaceMeshDescriptor *immutableDescriptor() const;
 
     VertexAttr faceVertexAttr(FaceId fid, VertexId vid) const;
     std::unordered_map<VertexId, VertexAttr> faceVertexAttr(FaceId fid) const;

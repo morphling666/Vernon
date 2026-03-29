@@ -15,57 +15,116 @@ namespace utils {
 class EventBundle {
 public:
     EventBundle() = default;
-    // delete copy and move constructor
     DELETE_ALL(EventBundle)
-    /// \brief register event handler for self, if event happen, handler will be called
-    template <typename EventType> void addEventHandler(std::function<void(const EventType &)> handler) {
-        addEventHandler(std::move(handler), this);
+
+    template <typename EventType> void subscribe(std::function<void(const EventType &)> handler) {
+        subscribe(std::move(handler), this);
     }
-    /// \brief register event handler for target, if event happen, handler will be called
-    template <typename EventType>
-    void addEventHandler(std::function<void(const EventType &)> handler, EventBundle *target) {
-        target_handler[std::type_index(typeid(EventType))][target] =
-            [handler = std::move(handler)](const std::any &event) { handler(std::any_cast<const EventType &>(event)); };
-    }
-    /// \brief emit event, any target registered handler will be called
-    template <typename EventType> void emit(const EventType &event) {
+
+    template <typename EventType> void subscribe(std::function<void(const EventType &)> handler, EventBundle *sender) {
         auto tid = std::type_index(typeid(EventType));
-        if (target_handler.count(tid)) {
-            for (auto &handle : target_handler[tid]) {
-                handle.second(event);
+        sender->reciever_map_[tid].insert(this);
+        handler_map_[tid][sender] = [handler = std::move(handler)](const std::any &event) {
+            handler(std::any_cast<const EventType &>(event));
+        };
+    }
+
+    template <typename EventType> void unsubscribe() { unsubscribe<EventType>(this); }
+
+    template <typename EventType> void unsubscribe(EventBundle *sender) {
+        auto tid = std::type_index(typeid(EventType));
+        if (sender->reciever_map_.count(tid)) {
+            sender->reciever_map_[tid].erase(this);
+        }
+        if (handler_map_.count(tid)) {
+            handler_map_[tid].erase(sender);
+        }
+    }
+
+    void unsubscribeAll(EventBundle *sender) {
+        for (auto &[tid, receivers] : sender->reciever_map_) {
+            receivers.erase(this);
+        }
+        for (auto &[tid, senders] : handler_map_) {
+            senders.erase(sender);
+        }
+    }
+
+    /// \brief publish event, any subscribed handler will be called
+    /// \param defer if true, handlers are queued and executed on receiver's next flush()
+    template <typename EventType> void publish(const EventType &event, bool defer = false) {
+        auto tid = std::type_index(typeid(EventType));
+        auto iter = reciever_map_.find(tid);
+        if (iter == reciever_map_.end()) {
+            return;
+        }
+
+        // Copy receiver set — a handler may subscribe/unsubscribe during iteration
+        auto receivers = iter->second;
+        for (auto *recv : receivers) {
+            auto hit = recv->handler_map_.find(tid);
+            if (hit == recv->handler_map_.end()) {
+                continue;
+            }
+            auto sit = hit->second.find(this);
+            if (sit == hit->second.end()) {
+                continue;
+            }
+            if (defer) {
+                recv->enqueue([handler = sit->second, evt = std::any(event)]() { handler(evt); });
+            } else {
+                sit->second(event);
             }
         }
     }
-    void pushAction(std::function<void()> action) { action_queue.push(std::move(action)); }
-    void processAction() {
-        while (!action_queue.empty()) {
-            action_queue.front()();
-            action_queue.pop();
+
+    void enqueue(std::function<void()> action) { action_queue_.push(std::move(action)); }
+
+    void flush() {
+        while (!action_queue_.empty()) {
+            action_queue_.front()();
+            action_queue_.pop();
         }
     }
-    /// \brief register event for source, when event happen in source, target handler will be called
+
     template <typename EventType>
     static void connect(EventBundle *sender, EventBundle *reciever, std::function<void(const EventType &)> handler) {
-        sender->addEventHandler(std::move(handler), reciever);
+        reciever->subscribe(std::move(handler), sender);
     }
-    /// \brief register event for source, when event happen in source, target handler will be called
+
     template <typename EventType> static void disconnect(EventBundle *sender, EventBundle *reciever) {
-        auto tid = std::type_index(typeid(EventType));
-        sender->target_handler[tid].erase(reciever);
+        reciever->unsubscribe<EventType>(sender);
     }
 
-    virtual ~EventBundle() = default;
-
-protected:
-    void removeHandler(EventBundle *target) {
-        for (auto &bundle : target_handler) {
-            bundle.second.erase(target);
+    virtual ~EventBundle() {
+        // Clean up as receiver: remove this from all senders' receiver maps
+        for (auto &[tid, senders] : handler_map_) {
+            for (auto &[sender, handler] : senders) {
+                if (sender != this) {
+                    sender->reciever_map_[tid].erase(this);
+                }
+            }
         }
+        handler_map_.clear();
+
+        // Clean up as sender: remove this from all receivers' handler maps
+        for (auto &[tid, receivers] : reciever_map_) {
+            for (auto *recv : receivers) {
+                if (recv != this) {
+                    recv->handler_map_[tid].erase(this);
+                }
+            }
+        }
+        reciever_map_.clear();
     }
-    void removeHandler() { removeHandler(this); }
+
+private:
+    // Sender side: {event_type → set of receivers}
+    std::unordered_map<std::type_index, std::unordered_set<EventBundle *>> reciever_map_;
+    // Receiver side: {event_type → {sender → handler}}
     std::unordered_map<std::type_index, std::unordered_map<EventBundle *, std::function<void(const std::any &)>>>
-        target_handler;
-    std::queue<std::function<void()>> action_queue;
+        handler_map_;
+    std::queue<std::function<void()>> action_queue_;
 };
 
 } // namespace utils

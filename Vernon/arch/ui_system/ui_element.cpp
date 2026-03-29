@@ -16,7 +16,7 @@ void *MouseDropEvent::recievePayload(const std::string &name) const {
 }
 
 UIElement::UIElement() : size_(0, 0), global_pos_(0, 0), local_pos_(0, 0) {
-    addEventHandler<PaintEvent>([this](const PaintEvent &event) { visual_.paint(Painter(event.element)); });
+    subscribe<PaintEvent>([this](const PaintEvent &event) { visual_.paint(Painter(event.element)); });
 }
 
 int UIElement::width() const { return (int)size_.x(); }
@@ -89,20 +89,20 @@ void UIElement::updateElementSize() {
     size_.x() = ImGui::GetItemRectSize().x;
     size_.y() = ImGui::GetItemRectSize().y;
     if ((old_size - size_).norm() > 1e-2) {
-        emit<ResizeEvent>(ResizeEvent{old_size, size_});
+        publish<ResizeEvent>(ResizeEvent{old_size, size_});
     }
 }
 
 void UIElement::addMouseEventHandler(std::function<void(const MouseEvent &)> handler) {
-    addEventHandler<MouseEvent>(handler);
+    subscribe<MouseEvent>(handler);
 }
 
 void UIElement::addKeyboardEventHandler(std::function<void(const KeyboardEvent &)> handler) {
-    addEventHandler<KeyboardEvent>(handler);
+    subscribe<KeyboardEvent>(handler);
 }
 
 void UIElement::addWheelEventHandler(std::function<void(const WheelEvent &)> handler) {
-    addEventHandler<WheelEvent>(handler);
+    subscribe<WheelEvent>(handler);
 }
 
 void UIElement::closeChildren() {

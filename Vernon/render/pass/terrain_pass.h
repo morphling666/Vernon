@@ -13,15 +13,12 @@ public:
     Planet *planet() { return planet_; }
     const StreamBufferObject &getStreamBuffer(u32 mip_level) const;
     const IndexBufferObject &getIndexBuffer(u32 mip_level) const;
-    void submit(RenderContext *ctx, const GlobalPosition &anchor, RenderCommandQueue &queue);
 
 private:
     std::vector<std::vector<f32>> mip_uvs_;
     std::vector<std::vector<i32>> mip_index_;
     std::vector<StreamBufferObject> stream_buffers_;
     std::vector<IndexBufferObject> index_buffers_;
-
-    std::unordered_map<TerrainChunkId, RenderCommand> cmds_;
     Planet *planet_;
 };
 
@@ -54,7 +51,6 @@ private:
     std::unordered_map<u32, RenderCommandEmitter> emitters_;
     // {lod, {fid, {chunk_id, chunk}}}
     std::unordered_map<u32, std::unordered_map<u32, std::unordered_map<TerrainChunkId, ChunkInfo>>> chunks_;
-    RenderCommandQueue queue_;
 };
 
 } // namespace vernon::render

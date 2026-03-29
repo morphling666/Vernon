@@ -2,6 +2,7 @@
 #define IMPLICIT_SURFACE
 
 #include <Eigen/Eigen>
+#include <cmath>
 
 namespace vernon {
 namespace geometry {
@@ -19,16 +20,16 @@ inline float RBFfunction(RBFMethod mode, float r) {
     float res = 0.0f;
     switch (mode) {
     case RBFMethod::ThinPlateSpline:
-        res = pow(r, 2) * log(r);
+        res = std::pow(r, 2) * std::log(r);
         break;
     case RBFMethod::Multiquad:
-        res = sqrt(pow(r, 2) * pow(0.1, 2));
+        res = std::sqrt(std::pow(r, 2) * std::pow(0.1, 2));
         break;
     case RBFMethod::Biharmonic:
         res = r;
         break;
     case RBFMethod::Triharmonic:
-        res = pow(r, 3);
+        res = std::pow(r, 3);
         break;
     default:
         break;
