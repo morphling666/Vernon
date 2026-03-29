@@ -16,19 +16,17 @@ using namespace vernon::physics;
 class EditorModuleTest : public AppTestEnvironment {};
 
 TEST_F(EditorModuleTest, AutoGen) {
-    // ModuleLib &lib = ModuleLib::instance();
-    // lib.loadBuiltin();
 
     GUI *gui = test_app.getGUI();
-    gui->buildDockSpace();
+    auto *dock = gui->buildDockSpace();
     auto *wd = gui->buildElement<Window>("test_main");
+    dock->dockWindow(wd->name());
 
     Inspector insp;
     kinematics::Link link("base_link");
     auto *lnode = gui->buildElement<TreeNode>(link.name(), TreeNode::DefaultOpen | TreeNode::Framed);
     wd->addChild(lnode);
     insp.createUIElement(&link, *gui, lnode);
-    // insp.setField<std::string>(&link, "name", "new_link");
 
     kinematics::RevoluteJoint joint("joint", Eigen::Vector3f(1, 0, 0));
     auto *jnode = gui->buildElement<TreeNode>(joint.name(), TreeNode::DefaultOpen | TreeNode::Framed);
@@ -43,6 +41,6 @@ TEST_F(EditorModuleTest, AutoGen) {
         wd->addChild(onode);
         insp.createUIElement(obj.get(), *gui, onode);
     }
-
-    test_app.run();
+    auto captured = runAndCapture(test_app);
+    goldenImageTest(captured, vernon_base_dir + "editor/tests/golden/autogen.png");
 }

@@ -4,18 +4,16 @@
 namespace vernon {
 
 void PyUIElement::setMouseEventHandler(py::function callback) {
-    element_->addEventHandler<MouseEvent>(
-        [callback = std::move(callback)](const MouseEvent &event) { callback(event); });
+    element_->subscribe<MouseEvent>([callback = std::move(callback)](const MouseEvent &event) { callback(event); });
 }
 
 void PyUIElement::setKeyboardEventHandler(py::function callback) {
-    element_->addEventHandler<KeyboardEvent>(
+    element_->subscribe<KeyboardEvent>(
         [callback = std::move(callback)](const KeyboardEvent &event) { callback(event); });
 }
 
 void PyUIElement::setWheelEventHandler(py::function callback) {
-    element_->addEventHandler<WheelEvent>(
-        [callback = std::move(callback)](const WheelEvent &event) { callback(event); });
+    element_->subscribe<WheelEvent>([callback = std::move(callback)](const WheelEvent &event) { callback(event); });
 }
 
 void PyUIElement::addImage(const std::string &path, const Eigen::Ref<const Eigen::VectorXd> &pmin,

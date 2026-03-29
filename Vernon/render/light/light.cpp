@@ -12,11 +12,7 @@ PointLight::PointLight(const Eigen::Vector3f &position, const Eigen::Vector3f &i
     // generateAttenuationGeometry(1.4);
 }
 
-geometry::PolygonMesh *PointLight::attenuationGeometry() {
-    return nullptr;
-    /// TODO: change to a surface mesh
-    // return mesh;
-}
+NonDeformableMeshComponent *PointLight::attenuationGeometry() { return comp; }
 
 // limit_I = I_max / (constant + linear * distance + quadratic * distance ^ 2), limit_I should be a small value
 // distance = -linear + sqrt(linear^2 - 4 * quadratic * (constant - I_max / limit_I)) / (2 * quadratic)

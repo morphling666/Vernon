@@ -68,7 +68,7 @@ void FileDialogEx::setDefaultDirectory(std::string current_dir) { current_dir_ =
 void FileDialogEx::createFileNodes(UIElement *dialog) {
 
     auto *prev_level = gui_->buildElement<Button>("previous level");
-    prev_level->addEventHandler<MouseEvent>([dialog, this](const MouseEvent &event) {
+    prev_level->subscribe<MouseEvent>([dialog, this](const MouseEvent &event) {
         if (event.buttons == LeftButton) {
             current_dir_ = current_dir_.parent_path();
             dialog->closeChildren();
@@ -81,7 +81,7 @@ void FileDialogEx::createFileNodes(UIElement *dialog) {
         if (path.is_directory()) {
             // create dir button
             auto *dir_btn = gui_->buildElement<Button>(path.path().filename().string().c_str());
-            dir_btn->addEventHandler<MouseEvent>([dialog, path, this](const MouseEvent &event) {
+            dir_btn->subscribe<MouseEvent>([dialog, path, this](const MouseEvent &event) {
                 if (event.buttons == LeftButton) {
                     current_dir_ = path;
                     dialog->closeChildren();
@@ -94,7 +94,7 @@ void FileDialogEx::createFileNodes(UIElement *dialog) {
             for (auto &suffix : suffixes_) {
                 if (path.path().extension() == suffix) {
                     auto *leaf = gui_->buildElement<Button>(path.path().filename().string().c_str());
-                    leaf->addEventHandler<MouseEvent>([path, this](const MouseEvent &event) {
+                    leaf->subscribe<MouseEvent>([path, this](const MouseEvent &event) {
                         if (event.buttons == LeftButton) {
                             // matched file
                             selected_path_ = path;

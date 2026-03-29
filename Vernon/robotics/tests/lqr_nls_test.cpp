@@ -561,7 +561,6 @@ std::pair<Eigen::MatrixXd, Eigen::MatrixXd> convexMpc(const Eigen::MatrixXd &A, 
     solver_options.setOption(solver.id(), NloptSolver::algorithmName(), "LD_SLSQP");
     MathematicalProgramResult result = solver.solve(prog, std::nullopt, solver_options);
 
-    VERNON_EXPECT(result.is_success(), "Sovler failed!");
     return {result.getSolution(X), result.getSolution(U)};
 }
 

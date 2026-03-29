@@ -13,7 +13,7 @@ namespace render {
 class GeometryPass : public RenderPass {
 public:
     GeometryPass(RenderContext *ctx, const std::shared_ptr<CascadedShadowMapPass> &shadow_pass,
-                 const std::shared_ptr<SurfaceMeshInstanceRenderer> &renderer);
+                 const std::shared_ptr<SurfaceMeshRenderer> &renderer);
     const Texture2D &positionTexture() const;
     const Texture2D &normalTexture() const;
     const Texture2D &visibilityTexture() const;
@@ -26,7 +26,7 @@ public:
 protected:
     FrameBuffer gbuffer;
     Shader shader;
-    std::shared_ptr<SurfaceMeshInstanceRenderer> renderer_;
+    std::shared_ptr<SurfaceMeshRenderer> renderer_;
     std::shared_ptr<CascadedShadowMapPass> shadow_pass;
     RenderContext *context;
 };

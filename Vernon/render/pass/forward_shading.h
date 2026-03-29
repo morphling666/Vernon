@@ -2,27 +2,24 @@
 #define FORWARD_SHADING_H
 
 #include "csm.h"
-#include "render_group.h"
+#include "mesh_preprocessor.h"
 
 namespace vernon {
 namespace render {
 
 class ForwardPass : public RenderPass {
 public:
-    // light mvp and shadow map as inputs
-    ForwardPass(RenderContext *ctx, SurfaceMeshInstanceRenderer *renderer, const utils::Port &light_mvp = utils::Port(),
+    ForwardPass(RenderContext *ctx, MeshPreProcessor *preprocessor, const utils::Port &light_mvp = utils::Port(),
                 const utils::Port &shadow_map = utils::Port());
     void render() override;
 
 private:
-    void sortTransparent();
-    void renderFace(MaterialRenderGroup &group);
-    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<StreamBufferObject> &bos,
-                            usize instance_count);
+    Shader &resolveShader(const Material *material);
+    void setupSceneUniforms(Shader &shader);
+    void renderBatch(const DrawBatch &batch);
+
     RenderContext *context_{nullptr};
-    SurfaceMeshInstanceRenderer *renderer_{nullptr};
-    // render opaque faces groups first, then transparent faces groups
-    std::map<float, render::MaterialId> sorted_transparent_groups_;
+    MeshPreProcessor *preprocessor_{nullptr};
 
     const std::vector<Eigen::Matrix4f> *lightMVP_{nullptr};
     const std::vector<render::Texture2D> *shadow_map_{nullptr};

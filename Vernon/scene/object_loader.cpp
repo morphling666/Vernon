@@ -26,7 +26,7 @@ void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
                 ss >> value;
                 std::cout << "newmtl:" << value << std::endl;
                 mtls_[value] = utils::makeCopyOnWrite<BlinnPhongMaterial>();
-                mtls_[value].sharedWrite()->name() = value;
+                mtls_[value].sharedWrite()->setName(value);
                 cur_mtl_name = value;
             } else if (value == "Ns") {
                 ss >> value;

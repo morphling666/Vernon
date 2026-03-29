@@ -1,6 +1,7 @@
 #ifndef VERNON_COORD_SHADING_H
 #define VERNON_COORD_SHADING_H
 
+#include "mesh_preprocessor.h"
 #include "render/render_pass.h"
 #include "render/shader.h"
 #include "render_group.h"
@@ -14,12 +15,13 @@ public:
     void render() override;
 
 private:
-    void renderFace(MaterialRenderGroup &group);
-    void renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const std::vector<StreamBufferObject> &bos,
-                            usize instance_count);
+    void renderBatch(const DrawBatch &batch);
+    void updateCoordinatorScale();
+
     RenderContext *ctx_;
     Coordinator *coord_;
-    SurfaceMeshInstanceRenderer renderer_;
+    SurfaceMeshRenderer renderer_;
+    MeshPreProcessor preprocessor_;
     CoordinateMode mode_{CoordinateMode::NoneMode};
 };
 

@@ -62,7 +62,7 @@ public:
     render::RenderContext *renderContext() { return &render_context_; }
 
     const utils::BVHTree &bvh() const { return bvh_; }
-    const SpatialHashing3f<Primitive3f> &spatialHashing() const { return spatial_hashing_; }
+
     // void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
     // void animationStart() { animation_init = true; }
     // void animationPlay(float ts);
@@ -141,7 +141,7 @@ public:
 
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
 
-    render::SurfaceMeshInstanceRenderer *getMeshRenderer();
+    render::SurfaceMeshRenderer *getMeshRenderer();
 
     const ComponentChunks &getVisibleChunks() const { return visible_chunks_; }
 
@@ -190,7 +190,6 @@ private:
     std::unordered_map<std::string, LightId> light_name_to_id;
     // scene query strcuture
     utils::BVHTree bvh_;
-    SpatialHashing3f<Primitive3f> spatial_hashing_;
     // update only when camera/object update
     ComponentChunks visible_chunks_;
 };

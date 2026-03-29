@@ -7,6 +7,8 @@
 
 namespace vernon {
 
+class Scene;
+
 struct ObjectCollision {
     // object group or object
     Primitive3f *obj_a{nullptr};

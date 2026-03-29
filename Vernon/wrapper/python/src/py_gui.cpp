@@ -28,7 +28,7 @@ private:
 };
 
 void PyApplication::addGUI(std::string name, int width, int height, PyGUI *gui_wrapper) {
-    GUI &gui = app_.addGUI(std::move(name), width, height, GUIConfig{Resizable | FullScreen | Borderless});
+    GUI &gui = app_.addGUI(std::move(name), width, height);
     // enable docking
     gui.buildElement<DockSpace>();
     gui_wrapper->setGUI(&gui);

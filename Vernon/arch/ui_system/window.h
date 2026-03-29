@@ -76,9 +76,13 @@ public:
     void updateElementPos() override;
     void updateElementSize() override;
     ImGuiDockNode *getCentralNode();
+    unsigned int id() const { return dock_id; }
+    /// Queue a window (by ImGui name) to be auto-docked on the next frame.
+    void dockWindow(const std::string &window_name) { pending_docks_.push_back(window_name); }
 
 protected:
-    unsigned int dock_id;
+    unsigned int dock_id{0};
+    std::vector<std::string> pending_docks_;
 };
 
 } // namespace vernon

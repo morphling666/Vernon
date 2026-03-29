@@ -72,25 +72,24 @@ Result<bool, std::string> Importer::operator>>(std::vector<std::shared_ptr<Objec
 Option<utils::CopyOnWrite<render::PBRMaterial>> getPBRMaterial(const std::filesystem::path &base_path,
                                                                const aiMaterial *ai_mat) {
     auto pbr = utils::makeCopyOnWrite<render::PBRMaterial>();
-    pbr.sharedWrite()->name() = ai_mat->GetName().C_Str();
+    pbr.sharedWrite()->setName(ai_mat->GetName().C_Str());
     aiColor4D base_color;
     // baseColor.r/g/b/a
     bool has_base_color = false;
     bool has_metallic_roughtness = false;
     if (ai_mat->Get(AI_MATKEY_BASE_COLOR, base_color) == AI_SUCCESS) {
-        pbr.sharedWrite()->base_color_factor = Eigen::Vector4f(base_color.r, base_color.g, base_color.b, base_color.a);
+        pbr.sharedWrite()->setAlbedoColor(Eigen::Vector3f(base_color.r, base_color.g, base_color.b));
         has_base_color = true;
     }
-    float metallic = 0;
+    float metallic = 0.9;
     if (ai_mat->Get(AI_MATKEY_METALLIC_FACTOR, metallic) == AI_SUCCESS) {
-        pbr.sharedWrite()->metallic = metallic;
         has_metallic_roughtness = true;
     }
-    float roughness = 0;
+    float roughness = 0.2;
     if (ai_mat->Get(AI_MATKEY_ROUGHNESS_FACTOR, roughness) == AI_SUCCESS) {
-        pbr.sharedWrite()->roughness = roughness;
         has_metallic_roughtness = true;
     }
+    pbr.sharedWrite()->setRoughnessMetallic(roughness, metallic);
     aiString tex_path;
     if (ai_mat->GetTexture(aiTextureType_BASE_COLOR, 0, &tex_path) == AI_SUCCESS) {
         std::filesystem::path base_color_texture = base_path.parent_path().append(tex_path.C_Str());
@@ -111,7 +110,7 @@ utils::CopyOnWrite<render::BlinnPhongMaterial> fallbackBlinnPhongMaterial(const 
                                                                           const aiMaterial *ai_mat) {
     // 纹理（PBR baseColor 或 Blinn-Phong diffuse）
     auto blinnphong = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-    blinnphong.sharedWrite()->name() = ai_mat->GetName().C_Str();
+    blinnphong.sharedWrite()->setName(ai_mat->GetName().C_Str());
     aiColor4D color;
     if (ai_mat->Get(AI_MATKEY_COLOR_DIFFUSE, color) == AI_SUCCESS) {
         blinnphong.sharedWrite()->setDiffuseColor(Eigen::Vector3f(color.r, color.g, color.b));

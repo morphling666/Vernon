@@ -13,42 +13,46 @@ public:
 
 private:
     PrecomputedRadianceTransfer prt_;
-    // precompue val
     std::vector<float> light_coeff_;
     std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff_;
 };
 
-RenderSystem::RenderSystem(Scene *scene) : scene_(scene), renderer_(scene->getMeshRenderer()) {}
+RenderSystem::RenderSystem(Scene *scene) : scene_(scene), renderer_(scene->getMeshRenderer()) {
+    preprocessor_.collectFromRenderer(renderer_);
+}
+
+void RenderSystem::registerRenderer(Renderer *renderer) {
+    renderers_.push_back(renderer);
+    preprocessor_.collectFromRenderer(renderer);
+}
 
 void RenderSystem::prolog() {
     const auto &visible_chunks = scene_->getVisibleChunks();
     if (visible_chunks.version != last_visible_version_) {
-        // visible changed, update data
         last_visible_version_ = visible_chunks.version;
-        renderer_->clearInstanceData();
+
+        // Collect visible components from chunks
+        std::vector<const Primitive3f *> visible;
         for (const auto &chunk : visible_chunks.chunks_) {
-            for (const auto &comp : chunk.components_) {
-                renderer_->addInstanceComponent(comp);
-                std::cout << "visible comp=" << comp->name() << std::endl;
+            for (auto *comp : chunk.components_) {
+                visible.push_back(comp);
             }
         }
-        renderer_->buildInstanceData();
+        preprocessor_.setVisibleComponents(visible);
+        preprocessor_.buildInstanceBuffers();
+        preprocessor_.sortTransparent(scene_->getActiveCamera().get());
     }
 }
 
 void RenderSystem::update() {
-    // prepare instance data
     prolog();
-    // render
     glViewport(0, 0, scene_->width(), scene_->height());
     scene_->framebuffer().bind();
     glEnable(GL_DEPTH_TEST);
-    // glEnable(GL_CULL_FACE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glClearColor(0.f, 0.f, 0.f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    // render pass start
     render_graph_.render();
 
     scene_->framebuffer().unbind();

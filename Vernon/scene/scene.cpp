@@ -11,7 +11,7 @@ Scene::Scene(std::string name) : name_(std::move(name)) {
     active_camera = nullptr;
     render_context_.scene = this;
 
-    renderers_.emplace_back(std::make_unique<render::SurfaceMeshInstanceRenderer>());
+    renderers_.emplace_back(std::make_unique<render::SurfaceMeshRenderer>());
     // use HDR, so use GL_RGBA16F and GL_FLOAT
     render::GLTexImage2D tex_image;
     tex_image.internalformat = GL_RGBA16F;
@@ -67,8 +67,8 @@ utils::BVHPrimitive getBVHPrimitive(Primitive3f *comp) {
     return prim;
 }
 
-render::SurfaceMeshInstanceRenderer *Scene::getMeshRenderer() {
-    return static_cast<render::SurfaceMeshInstanceRenderer *>(renderers_[0].get());
+render::SurfaceMeshRenderer *Scene::getMeshRenderer() {
+    return static_cast<render::SurfaceMeshRenderer *>(renderers_[0].get());
 }
 
 void Scene::bvhRebuild() {
@@ -133,7 +133,7 @@ void Scene::addObject(const std::shared_ptr<Object> &obj, bool auto_tune) {
     visible_chunks_.chunks_.back().aabb = getBoundBox();
     ++visible_chunks_.version;
     // broadcast event
-    emit(AddObject{obj.get()});
+    publish(AddObject{obj.get()});
 }
 
 std::optional<ObjectId> Scene::getObjectId(const Object *object) const {
@@ -145,7 +145,7 @@ std::optional<ObjectId> Scene::getObjectId(const Object *object) const {
 
 void Scene::removeObject(Object *object, bool auto_tune) {
     // broadcast event
-    emit(RemoveObject{object});
+    publish(RemoveObject{object});
     // release resource
     auto &index = object_to_index_[object];
     if (index.offset != objects_.size()) {
@@ -183,8 +183,6 @@ std::vector<std::shared_ptr<Object>> Scene::getRootObjects() const {
 void Scene::addFlattenComponents(Object *obj) {
     obj->geometries().visit([&](auto &&comp) {
         flatten_components_[comp] = obj;
-        // add to spatial hashing
-        spatial_hashing_.addObject(comp);
         // add to instance renderer
         getMeshRenderer()->addSurfaceMeshComponent(comp);
         // add to visible chunk
@@ -195,7 +193,6 @@ void Scene::addFlattenComponents(Object *obj) {
             comp, this, [this, comp](const Primitive3f::TransformUpdate &event) {
                 // refit bvh and spatial hashing
                 bvh_.refitOne(getBVHPrimitive(comp));
-                spatial_hashing_.updateObject(comp);
             });
     });
     // recursive build
@@ -209,8 +206,7 @@ void Scene::removeFlattenComponents(Object *obj) {
         utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(comp, this);
         // remove from instance renderer
         getMeshRenderer()->removeSurfaceMeshComponent(comp);
-        // remove from spatial hashing
-        spatial_hashing_.removeObject(comp);
+
         flatten_components_.erase(comp);
         ComponentChunk &chunk = visible_chunks_.chunks_.back();
         chunk.components_.erase(comp);

@@ -199,7 +199,7 @@ SurfaceMesh &SurfaceMesh::operator=(SurfaceMesh &&mesh) noexcept {
     return *this;
 }
 
-const SurfaceMeshDescriptor *SurfaceMesh::getDescriptor() const { return desc_.get(); }
+const SurfaceMeshDescriptor *SurfaceMesh::immutableDescriptor() const { return desc_.get(); }
 
 Eigen::Vector3f SurfaceMesh::calcNormal(VertexId vid) const {
     Eigen::Vector3f normal(0, 0, 0);

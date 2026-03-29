@@ -7,7 +7,7 @@ using namespace vernon::geometry;
 class SurfaceMeshTest : public testing::Test {};
 
 void meshCheck(const SurfaceMesh &mesh, const std::vector<Eigen::Vector3f> &vertices, bool cooked = false) {
-    const auto *desc = mesh.getDescriptor();
+    const auto *desc = mesh.immutableDescriptor();
     if (!cooked) {
         EXPECT_EQ(desc->vertexNum(), 8);
         EXPECT_EQ(desc->edgeNum(), 12);

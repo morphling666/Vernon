@@ -3,9 +3,12 @@
 
 #include "geometry/surface_mesh/mesh_manager.h"
 #include "render/framebuffer.h"
+#include "render/material/material.h"
+#include "scene/component/primitive.h"
 #include "utils/event.h"
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 using vernon::geometry::VertexAttrTag;
 
@@ -197,52 +200,95 @@ private:
 
 using StreamBuffers = std::unordered_map<VertexAttrTag, StreamBufferObject>;
 
-struct RenderCommand {
-    StreamBuffers stream_buffers_;
-    IndexBufferObject index_buffer_;
-    i32 instance_count{1};
+// ---------------------------------------------------------------------------
+// Instance key: GPU-level generalization for auto-instancing.
+// Defined at the buffer level so that any renderer (mesh, collider, gizmo)
+// can produce unified batch data regardless of its internal data model.
+// ---------------------------------------------------------------------------
+
+struct InstanceKey {
+    ShaderFeatureSet features;
+    const Material *material{nullptr};
+    const StreamBuffers *stream_buffers{nullptr};
+    const IndexBufferObject *index_buffer{nullptr};
+
+    bool operator==(const InstanceKey &other) const {
+        return features == other.features && material == other.material && stream_buffers == other.stream_buffers &&
+               index_buffer == other.index_buffer;
+    }
+    bool operator!=(const InstanceKey &other) const { return !(*this == other); }
+
+    struct Hash {
+        size_t operator()(const InstanceKey &k) const {
+            size_t h = k.features.hash();
+            hashCombine(h, k.material);
+            hashCombine(h, k.stream_buffers);
+            hashCombine(h, k.index_buffer);
+            return h;
+        }
+    };
 };
 
-class RenderCommandQueue {
-public:
-    void enqueue(RenderCommand cmd) {
-        // cmds_[cmd.key()].emplace_back(std::move(cmd));
-    }
+struct MeshRenderBatch {
+    InstanceKey key;
+    DrawMode draw_mode{DrawMode::Triangles};
+    std::unordered_set<const Primitive3f *> components;
+};
 
-private:
-    // std::unordered_map<RenderKey, std::vector<RenderCommand>> cmds_;
+// Output from MeshPreProcessor to RenderPass
+struct DrawBatch {
+    InstanceKey key;
+    DrawMode draw_mode{DrawMode::Triangles};
+    RenderCommandEmitter *emitter{nullptr};
+    const std::vector<StreamBufferObject> *instance_bos{nullptr};
+    u32 instance_count{1};
+};
+
+// ---------------------------------------------------------------------------
+// Events: Renderer → PreProcessor communication
+// ---------------------------------------------------------------------------
+
+struct BatchAdded {
+    InstanceKey key;
+    DrawMode draw_mode{DrawMode::Triangles};
+    const Primitive3f *comp{nullptr};
+};
+struct BatchRemoved {
+    InstanceKey key;
+    const Primitive3f *comp{nullptr};
+};
+struct BatchUpdated {
+    InstanceKey key;
+    DrawMode draw_mode{DrawMode::Triangles};
+    const Primitive3f *comp{nullptr};
+};
+struct BuffersInvalidated {
+    InstanceKey key;
+};
+
+// ---------------------------------------------------------------------------
+// Renderer base class (Layer 1 interface)
+// ---------------------------------------------------------------------------
+
+enum class DataCategory : u8 {
+    None,
+    Mesh,
+};
+
+struct BatchView {
+    const void *data{nullptr};
+    usize count{0};
 };
 
 class Renderer : public utils::EventBundle {
 public:
-    virtual void collect(RenderCommandQueue &queue) {}
+    virtual DataCategory category() const;
+    virtual BatchView collect();
+    virtual ~Renderer() = default;
 
 protected:
     Renderer() = default;
 };
-
-// struct RenderContext {
-//     FrameBuffer current_framebuffer;
-//     PipelineConfig config;
-// };
-
-// class RenderPassNew {
-// public:
-//     void submit(Renderer *renderer) { renderer->collect(queue_); }
-//     void render(RenderContext &ctx) {}
-
-// private:
-//     RenderCommandQueue queue_;
-// };
-
-// void render() {
-//     for (auto renderer : scene->getRenderers()) {
-//         if (renderer->support(pass)) {
-//             renderer->collect(pass);
-//         }
-//         shadow_pass->render();
-//     }
-// }
 
 } // namespace vernon::render
 

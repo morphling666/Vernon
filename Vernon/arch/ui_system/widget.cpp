@@ -33,10 +33,10 @@ void Widget::update() {
                 continue;
 
             if (key_data->Down && key_data->DownDuration >= 0.0f) {
-                emit<KeyboardEvent>(
+                publish<KeyboardEvent>(
                     KeyboardEvent{static_cast<KeyboardModifier>(modifiers), static_cast<Key>(key), KeyPress});
             } else if (!key_data->Down && key_data->DownDurationPrev > 0.0f) {
-                emit<KeyboardEvent>(
+                publish<KeyboardEvent>(
                     KeyboardEvent{static_cast<KeyboardModifier>(modifiers), static_cast<Key>(key), KeyRelease});
             }
         }
@@ -51,20 +51,20 @@ void Widget::update() {
                 if (mouse_delta.norm() > 1e-6) {
                     // utils::println("modifier={}, left mouse is move", modifiers);
                     has_mouse_event = true;
-                    emit<MouseEvent>(
+                    publish<MouseEvent>(
                         MouseEvent{static_cast<KeyboardModifier>(modifiers), LeftButton, MouseMove, local_mouse_pos});
                 }
             } else {
                 // utils::println("modifier={}, left mouse is press", modifiers);
                 has_mouse_event = true;
-                emit<MouseEvent>(
+                publish<MouseEvent>(
                     MouseEvent{static_cast<KeyboardModifier>(modifiers), LeftButton, MousePress, local_mouse_pos});
             }
         }
         if (io.MouseReleased[0]) {
             // utils::println("modifier={}, left mouse is release", modifiers);
             has_mouse_event = true;
-            emit<MouseEvent>(
+            publish<MouseEvent>(
                 MouseEvent{static_cast<KeyboardModifier>(modifiers), LeftButton, MouseRelease, local_mouse_pos});
         }
         // right mouse
@@ -73,42 +73,42 @@ void Widget::update() {
                 if (mouse_delta.norm() > 1e-6) {
                     // utils::println("modifier={}, right mouse is move", modifiers);
                     has_mouse_event = true;
-                    emit<MouseEvent>(
+                    publish<MouseEvent>(
                         MouseEvent{static_cast<KeyboardModifier>(modifiers), RightButton, MouseMove, local_mouse_pos});
                 }
             } else {
                 // utils::println("modifier={}, right mouse is press", modifiers);
                 has_mouse_event = true;
-                emit<MouseEvent>(
+                publish<MouseEvent>(
                     MouseEvent{static_cast<KeyboardModifier>(modifiers), RightButton, MousePress, local_mouse_pos});
             }
         }
         if (io.MouseReleased[1]) {
             // utils::println("modifier={}, right mouse is release", modifiers);
             has_mouse_event = true;
-            emit<MouseEvent>(
+            publish<MouseEvent>(
                 MouseEvent{static_cast<KeyboardModifier>(modifiers), RightButton, MouseRelease, local_mouse_pos});
         }
         // mouse hover
         if (ImGui::IsWindowHovered() && !has_mouse_event) {
             // utils::println("modifier={}, mouse is hover", modifiers);
-            emit<MouseEvent>(
+            publish<MouseEvent>(
                 MouseEvent{static_cast<KeyboardModifier>(modifiers), NoButton, MouseMove, local_mouse_pos});
         }
         // wheel event
         float horizental = io.MouseWheelH;
         float vertical = io.MouseWheel;
         if (horizental != 0.0 || vertical != 0.0) {
-            emit<WheelEvent>(WheelEvent{Eigen::Vector2f(horizental, vertical)});
+            publish<WheelEvent>(WheelEvent{Eigen::Vector2f(horizental, vertical)});
         }
     }
     if (ImGui::BeginDragDropTargetCustom(
             ImRect(global_pos_.x(), global_pos_.y(), global_pos_.x() + size_.x(), global_pos_.y() + size_.y()),
             ImGui::GetID(name_.c_str()))) {
-        emit<MouseDropEvent>(MouseDropEvent{});
+        publish<MouseDropEvent>(MouseDropEvent{});
         ImGui::EndDragDropTarget();
     }
-    emit<PaintEvent>(PaintEvent{this});
+    publish<PaintEvent>(PaintEvent{this});
 }
 
 void Widget::end() { ImGui::EndChild(); }

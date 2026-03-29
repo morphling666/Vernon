@@ -49,10 +49,10 @@ void MaterialAdaptor::fillFloat(void *obj, GUI &gui, UIElement *elem, const Fiel
     if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
         if (field.name == "ni") {
             auto *input = static_cast<InputFloat1 *>(elem);
-            input->setValue(Eigen::Vector<float, 1>(bl->Ni));
+            input->setValue(Eigen::Vector<float, 1>(bl->Ni()));
         } else if (field.name == "shininess") {
             auto *input = static_cast<InputFloat1 *>(elem);
-            input->setValue(Eigen::Vector<float, 1>(bl->shininess));
+            input->setValue(Eigen::Vector<float, 1>(bl->shininess()));
         }
     }
 }
@@ -62,7 +62,7 @@ void MaterialAdaptor::fillColor2(void *obj, GUI &gui, UIElement *elem, const Fie
     if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {
         if (field.name == "roughness_metalic") {
             auto *input = static_cast<ColorEdit2 *>(elem);
-            input->setValue(Eigen::Vector2f(pbr->roughness, pbr->metallic));
+            input->setValue(Eigen::Vector2f(pbr->roughness(), pbr->metallic()));
         }
     }
 }
@@ -76,12 +76,12 @@ void MaterialAdaptor::fillColor4(void *obj, GUI &gui, UIElement *elem, const Fie
         if (field.name == "diffusion") {
             auto *input = static_cast<ColorEdit4 *>(elem);
             Eigen::Vector4f diffuse(1, 1, 1, 1);
-            diffuse.segment<3>(0) = bl->diffuse_color;
+            diffuse.segment<3>(0) = bl->diffuseColor();
             input->setValue(std::move(diffuse));
         } else if (field.name == "specular") {
             auto *input = static_cast<ColorEdit4 *>(elem);
             Eigen::Vector4f specular(1, 1, 1, 1);
-            specular.segment<3>(0) = bl->specular_color;
+            specular.segment<3>(0) = bl->specularColor();
             input->setValue(std::move(specular));
         }
     } else if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {

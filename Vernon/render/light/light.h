@@ -33,7 +33,7 @@ public:
         : PointLight(Eigen::Vector3f(0, 100, 100), Eigen::Vector3f(10000, 10000, 10000), attenuation) {}
     PointLight(const Eigen::Vector3f &position, const Eigen::Vector3f &intensity,
                const LightAttenuation &attenuation = LightAttenuation{});
-    geometry::PolygonMesh *attenuationGeometry();
+    NonDeformableMeshComponent *attenuationGeometry();
     virtual void generateAttenuationGeometry(float limit_intensity);
     Eigen::Vector3f &position() { return _position; }
     Eigen::Vector3f &intensity() { return _intensity; }

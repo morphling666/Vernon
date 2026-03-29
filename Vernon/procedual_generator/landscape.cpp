@@ -53,7 +53,7 @@ Eigen::Matrix3d GlobalPosition::getENUBasis() const {
     f64 lat = utils::radians(latitude);
     f64 lon = utils::radians(longitude);
 
-    Eigen::Vector3d east(-sin(lon), cos(lat), 0);
+    Eigen::Vector3d east(-sin(lon), cos(lon), 0);
 
     Eigen::Vector3d north = up.cross(east).normalized();
     east = east.normalized();

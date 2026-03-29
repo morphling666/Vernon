@@ -55,11 +55,12 @@ TEST_F(TerrainPassTest, Planet) {
     // pass->update(anchor);
     // display
     GUI *gui = test_app.getGUI();
-    gui->buildDockSpace();
+    auto *dock = gui->buildDockSpace();
     auto *window = gui->buildElement<Window>("Planet Viewer");
+    dock->dockWindow(window->name());
     window->hideTabBar() = true;
     // handle resize
-    window->addEventHandler<ResizeEvent>([gui, camera_system, pass, &scene](const ResizeEvent &event) {
+    window->subscribe<ResizeEvent>([gui, camera_system, pass, &scene](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene.getActiveCamera());
@@ -77,5 +78,6 @@ TEST_F(TerrainPassTest, Planet) {
         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
         painter.fillRectText(text_rect, utils::format("fps: {}", gui->fps()));
     });
-    test_app.run();
+    auto captured = runAndCapture(test_app, scene.framebuffer(), 1);
+    goldenImageTest(captured, vernon_base_dir + "render/tests/golden/planet.png");
 }
