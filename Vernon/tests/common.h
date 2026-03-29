@@ -63,7 +63,8 @@ inline cv::Mat runAndCapture(Application &app, int num_frames = 5) {
         app.update();
     }
     GUI *gui = app.getGUI();
-    return render::captureDefaultFrameBuffer(gui->width(), gui->height());
+    const auto &dpi = gui->dpi();
+    return render::captureDefaultFrameBuffer(gui->width() * dpi.x(), gui->height() * dpi.y());
 }
 
 /// Returns true if the UPDATE_GOLDEN environment variable is set (e.g. UPDATE_GOLDEN=1).
