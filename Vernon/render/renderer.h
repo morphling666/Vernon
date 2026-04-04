@@ -14,6 +14,8 @@ using vernon::geometry::VertexAttrTag;
 
 namespace vernon::render {
 
+class BoneBuffer;
+
 /// TODO: current mode is from OpenGL3.3, should consider vulkan, dx in the future
 enum class DrawMode : u8 {
     Points,
@@ -30,7 +32,7 @@ enum class DrawMode : u8 {
     Patches
 };
 
-enum class GPUBufferTarget : u8 { StreamBuffer, IndexBuffer };
+enum class GPUBufferTarget : u8 { StreamBuffer, IndexBuffer, TextureBuffer };
 
 /// \brief base class of vertex buffer object and element buffer object
 class GPUBufferObject : public utils::DeviceResource<GPUBufferObject> {
@@ -44,6 +46,8 @@ public:
     static void releaseResource(u32 id);
     virtual ~GPUBufferObject();
 
+    u32 getBufferId() const;
+
 protected:
     GPUBufferObject(GPUBufferTarget target);
     GPUBufferObject(const GPUBufferObject &buffer);
@@ -55,8 +59,6 @@ protected:
     void initBufferObject(GLenum target, usize bytes, const void *src, bool dynamic);
     // orphan + map + memcpy + unmap (fast path for GL3.3)
     void orphanAndUpload(usize bytes, usize offset, const void *src);
-
-    u32 getBufferId() const;
 
 private:
     u32 id_{0};
@@ -124,6 +126,22 @@ public:
 
 private:
     IndexBuffer index_buffer_;
+};
+
+/// \brief GPU buffer bound to GL_TEXTURE_BUFFER.
+/// Holds raw data that a TextureBuffer (in texture.h) can view as a 1-D texel array.
+class TextureBufferObject : public GPUBufferObject {
+public:
+    TextureBufferObject();
+    TextureBufferObject(const TextureBufferObject &other);
+    TextureBufferObject(TextureBufferObject &&other) noexcept;
+    TextureBufferObject &operator=(const TextureBufferObject &other);
+    TextureBufferObject &operator=(TextureBufferObject &&other) noexcept;
+
+    void createBuffer(usize byte_size, const void *data = nullptr);
+    void updateData(const void *data, usize bytes);
+    void releaseTextureBuffer();
+    ~TextureBufferObject() = default;
 };
 
 struct ShaderInput {
@@ -211,10 +229,11 @@ struct InstanceKey {
     const Material *material{nullptr};
     const StreamBuffers *stream_buffers{nullptr};
     const IndexBufferObject *index_buffer{nullptr};
+    const BoneBuffer *bone_buffer{nullptr};
 
     bool operator==(const InstanceKey &other) const {
         return features == other.features && material == other.material && stream_buffers == other.stream_buffers &&
-               index_buffer == other.index_buffer;
+               index_buffer == other.index_buffer && bone_buffer == other.bone_buffer;
     }
     bool operator!=(const InstanceKey &other) const { return !(*this == other); }
 
@@ -224,6 +243,7 @@ struct InstanceKey {
             hashCombine(h, k.material);
             hashCombine(h, k.stream_buffers);
             hashCombine(h, k.index_buffer);
+            hashCombine(h, k.bone_buffer);
             return h;
         }
     };
@@ -253,15 +273,16 @@ struct BatchAdded {
     DrawMode draw_mode{DrawMode::Triangles};
     const Primitive3f *comp{nullptr};
 };
+
 struct BatchRemoved {
     InstanceKey key;
     const Primitive3f *comp{nullptr};
 };
-struct BatchUpdated {
-    InstanceKey key;
-    DrawMode draw_mode{DrawMode::Triangles};
+
+struct BatchRemovedAll {
     const Primitive3f *comp{nullptr};
 };
+
 struct BuffersInvalidated {
     InstanceKey key;
 };

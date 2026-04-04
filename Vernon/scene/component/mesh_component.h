@@ -2,6 +2,7 @@
 #define VERNON_SCENE_MESH_COMPONENT_H
 
 #include "geometry/algorithm/quadric_error_metric.h"
+#include "geometry/surface_mesh/skin.h"
 #include "geometry/surface_mesh/surface_mesh.h"
 #include "primitive.h"
 #include "render/material/material.h"
@@ -12,6 +13,8 @@ struct MeshCompRayIntersection : public geometry::GeoRayIntersection {
     Primitive3f *comp{nullptr};
 };
 
+struct MeshRefresh {};
+
 /// \brief mesh component include geometry and material
 template <typename MeshTy> class SurfaceMeshComponent : public Primitive3f {
 public:
@@ -21,15 +24,21 @@ public:
     SurfaceMeshComponent &operator=(const SurfaceMeshComponent &comp) {
         Primitive3f::operator=(comp);
         mesh_ = std::make_shared<MeshTy>(*comp.mesh_);
+        skin_ = std::make_shared<SkinComponent>(*comp.skin_);
         for (auto &mat : materials_) {
             materials_[mat.first] = utils::makeCopyOnWrite<render::Material>(*comp.materials_.at(mat.first));
         }
+        // notify add new data
+        notifyAndSubscribe(true);
         return *this;
     }
     SurfaceMeshComponent &operator=(SurfaceMeshComponent &&comp) noexcept {
         Primitive3f::operator=(std::move(comp));
         mesh_ = std::move(comp.mesh_);
+        skin_ = std::move(comp.skin_);
         materials_ = std::move(comp.materials_);
+        // notify add new data
+        notifyAndSubscribe(true);
         return *this;
     }
     template <typename RetT = void>
@@ -52,20 +61,35 @@ public:
         publish(geometry::SurfaceMesh::TopologyUpdate{});
     }
 
-    void setMesh(const std::shared_ptr<MeshTy> &mesh) { mesh_ = mesh; }
+    void setMesh(const std::shared_ptr<MeshTy> &mesh) {
+        mesh_ = mesh;
+        // notify add new data
+        notifyAndSubscribe();
+    }
     void setMaterial(const utils::CopyOnWrite<render::Material> &material) {
-        for (const auto &[name, group] : mesh_->meshGroups()) {
-            setMaterial(material, name);
+        for (const auto &[name, _] : mesh_->meshGroups()) {
+            materials_[name] = material;
         }
+        // notify add new data
+        notifyAndSubscribe();
     }
     void setMaterial(const utils::CopyOnWrite<render::Material> &material, const std::string &group_name) {
         materials_[group_name] = material;
+        // notify add new data
+        notifyAndSubscribe();
     }
     void setSmoothLevel(int smooth_level, const std::string &group_name) {
         /// TODO: set smooth level
     }
+    void setSkin(std::shared_ptr<SkinComponent> skin) {
+        skin_ = std::move(skin);
+        // notify add new data
+        notifyAndSubscribe(true);
+    }
 
     const MeshTy *getMesh() const { return mesh_.get(); }
+
+    const SkinComponent *getSkin() const { return skin_.get(); }
 
     const std::unordered_map<std::string, utils::CopyOnWrite<render::Material>> &materials() const {
         return materials_;
@@ -105,6 +129,18 @@ public:
     }
 
 protected:
+    void notifyAndSubscribe(bool subscribe_skin = false) {
+        publish(MeshRefresh{});
+        // subscribe skin
+        if (skin_ && subscribe_skin) {
+            subscribe<SkinJointsUpdate>(
+                [this](const SkinJointsUpdate &) {
+                    // notify update bone buffer
+                    publish(SkinJointsUpdate{});
+                },
+                skin_.get());
+        }
+    }
     void updateNormalFromTransform(const Eigen::Matrix4f &trs) {
         if constexpr (!std::is_same_v<MeshTy, geometry::NonDeformableMesh>) {
             mesh_->updateNormalFromTransform(trs);
@@ -201,6 +237,7 @@ protected:
 
 private:
     std::shared_ptr<MeshTy> mesh_;
+    std::shared_ptr<SkinComponent> skin_;
     std::unordered_map<std::string, utils::CopyOnWrite<render::Material>> materials_;
 };
 

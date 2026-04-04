@@ -24,7 +24,7 @@ ColorMaterial::ColorMaterial() : Material("Pure Color", MaterialKind::ColorMater
 void ColorMaterial::setColor(const Eigen::Vector4f &rgba) { color_ = rgba; }
 
 void ColorMaterial::loadUniformData(Shader &shader) const {
-    shader.SetUniformLocation(color_.data(), VECTOR3, 1, "color");
+    shader.SetUniformLocation(color_.data(), UniformType::Vector3, 1, "color");
 }
 
 BlinnPhongMaterial::BlinnPhongMaterial() : Material("BlinnPhong", MaterialKind::BlinnPhongMaterial) {
@@ -69,27 +69,27 @@ RenderQueue BlinnPhongMaterial::queue() const { return d_ < 1.0 ? RenderQueue::T
 
 void BlinnPhongMaterial::loadUniformData(Shader &shader) const {
     i32 diffuse_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&diffuse_sampler, SAMPLER2D, 1, "diffuseMap");
+    shader.SetUniformLocation(&diffuse_sampler, UniformType::Sampler2D, 1, "diffuseMap");
 
     i32 specular_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&specular_sampler, SAMPLER2D, 1, "specularMap");
+    shader.SetUniformLocation(&specular_sampler, UniformType::Sampler2D, 1, "specularMap");
 
     i32 ambient_smapler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&ambient_smapler, SAMPLER2D, 1, "ambientMap");
+    shader.SetUniformLocation(&ambient_smapler, UniformType::Sampler2D, 1, "ambientMap");
 
     i32 normal_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&normal_sampler, SAMPLER2D, 1, "normalMap");
+    shader.SetUniformLocation(&normal_sampler, UniformType::Sampler2D, 1, "normalMap");
 
     i32 emissive_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&emissive_sampler, SAMPLER2D, 1, "emissiveMap");
+    shader.SetUniformLocation(&emissive_sampler, UniformType::Sampler2D, 1, "emissiveMap");
 
     i32 occlusion_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&occlusion_sampler, SAMPLER2D, 1, "occlusionMap");
+    shader.SetUniformLocation(&occlusion_sampler, UniformType::Sampler2D, 1, "occlusionMap");
 
-    shader.SetUniformLocation(&shininess_, SCALAR_FLOAT, 1, "shininess");
+    shader.SetUniformLocation(&shininess_, UniformType::Float, 1, "shininess");
 
-    shader.SetUniformLocation(&strength_, SCALAR_FLOAT, 1, "strength");
-    shader.SetUniformLocation(emissive_factor_.data(), VECTOR3, 1, "emissive_factor");
+    shader.SetUniformLocation(&strength_, UniformType::Float, 1, "strength");
+    shader.SetUniformLocation(emissive_factor_.data(), UniformType::Vector3, 1, "emissive_factor");
 
     diffuse_map_.bindTexture(GL_TEXTURE0 + diffuse_sampler);
     specular_map_.bindTexture(GL_TEXTURE0 + specular_sampler);
@@ -139,24 +139,24 @@ void PBRMaterial::setNormalMap(const std::string &filename) { normal_map_.create
 
 void PBRMaterial::loadUniformData(Shader &shader) const {
     i32 albedo_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&albedo_sampler, SAMPLER2D, 1, "albedoMap");
+    shader.SetUniformLocation(&albedo_sampler, UniformType::Sampler2D, 1, "albedoMap");
 
     i32 normal_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&normal_sampler, SAMPLER2D, 1, "normalMap");
+    shader.SetUniformLocation(&normal_sampler, UniformType::Sampler2D, 1, "normalMap");
 
     i32 emissive_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&emissive_sampler, SAMPLER2D, 1, "emissiveMap");
+    shader.SetUniformLocation(&emissive_sampler, UniformType::Sampler2D, 1, "emissiveMap");
 
     i32 occlusion_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&occlusion_sampler, SAMPLER2D, 1, "occlusionMap");
+    shader.SetUniformLocation(&occlusion_sampler, UniformType::Sampler2D, 1, "occlusionMap");
 
     i32 emu_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&emu_sampler, SAMPLER2D, 1, "EmuMap");
+    shader.SetUniformLocation(&emu_sampler, UniformType::Sampler2D, 1, "EmuMap");
 
     i32 eavg_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&eavg_sampler, SAMPLER2D, 1, "EavgMap");
-    shader.SetUniformLocation(&metallic_, SCALAR_FLOAT, 1, "metallic");
-    shader.SetUniformLocation(&roughness_, SCALAR_FLOAT, 1, "roughness");
+    shader.SetUniformLocation(&eavg_sampler, UniformType::Sampler2D, 1, "EavgMap");
+    shader.SetUniformLocation(&metallic_, UniformType::Float, 1, "metallic");
+    shader.SetUniformLocation(&roughness_, UniformType::Float, 1, "roughness");
 
     albedo_map_.bindTexture(GL_TEXTURE0 + albedo_sampler);
     normal_map_.bindTexture(GL_TEXTURE0 + normal_sampler);

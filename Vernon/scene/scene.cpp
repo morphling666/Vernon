@@ -191,7 +191,7 @@ void Scene::addFlattenComponents(Object *obj) {
         // refit when transform happen
         utils::EventBundle::connect<Primitive3f::TransformUpdate>(
             comp, this, [this, comp](const Primitive3f::TransformUpdate &event) {
-                // refit bvh and spatial hashing
+                // refit bvh
                 bvh_.refitOne(getBVHPrimitive(comp));
             });
     });
@@ -306,17 +306,6 @@ void Scene::removeCamerById(CameraId id) {
 void Scene::removeCamerByName(const std::string &name) { removeCamerById(camera_name_to_id[name]); }
 
 void Scene::genLOD(int level) {}
-
-int render_num = 0;
-
-void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels) {
-    utils::dumpPixelToFile("runtime_frames/screen" + std::to_string(render_num) + ".jpg", width, height, pixels);
-}
-
-// void Scene::animationPlay(float ts) {
-//     if (animation)
-//         animation->update(ts);
-// }
 
 Scene::~Scene() {}
 

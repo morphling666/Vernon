@@ -57,11 +57,11 @@ void Stroke::strokePointDisplay() {
     vertexShader.shaderBind();
     Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
-    vertexShader.SetUniformLocation(camera->projection().data(), render::MATRIX4x4, 1, "projection");
-    vertexShader.SetUniformLocation(model.data(), render::MATRIX4x4, 1, "model");
-    vertexShader.SetUniformLocation(camera->view().data(), render::MATRIX4x4, 1, "view");
+    vertexShader.SetUniformLocation(camera->projection().data(), render::UniformType::Matrix4, 1, "projection");
+    vertexShader.SetUniformLocation(model.data(), render::UniformType::Matrix4, 1, "model");
+    vertexShader.SetUniformLocation(camera->view().data(), render::UniformType::Matrix4, 1, "view");
     Eigen::Vector3f red(1.0f, 0.0f, 0.0f);
-    vertexShader.SetUniformLocation(red.data(), render::VECTOR3, 1, "color");
+    vertexShader.SetUniformLocation(red.data(), render::UniformType::Vector3, 1, "color");
     // prepare mesh points buffer
     int point_size = mesh_points.size();
     mesh_points_buffer.resize(3 * point_size);
@@ -118,11 +118,11 @@ void Stroke::strokeFaceDisplay() {
     faceShader.shaderBind();
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
-    faceShader.SetUniformLocation(camera->projection().data(), render::MATRIX4x4, 1, "projection");
-    faceShader.SetUniformLocation(model.data(), render::MATRIX4x4, 1, "model");
-    faceShader.SetUniformLocation(camera->view().data(), render::MATRIX4x4, 1, "view");
+    faceShader.SetUniformLocation(camera->projection().data(), render::UniformType::Matrix4, 1, "projection");
+    faceShader.SetUniformLocation(model.data(), render::UniformType::Matrix4, 1, "model");
+    faceShader.SetUniformLocation(camera->view().data(), render::UniformType::Matrix4, 1, "view");
     Vector3f green(1.0f, 0.5f, 0.0f);
-    faceShader.SetUniformLocation(green.data(), render::VECTOR3, 1, "color");
+    faceShader.SetUniformLocation(green.data(), render::UniformType::Vector3, 1, "color");
 
     VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
     VernonOpenGLBackend.glGenBuffers(1, &VBO);
@@ -188,11 +188,11 @@ void Stroke::strokeDisplay() {
 
     vertexShader.shaderBind();
     Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
-    vertexShader.SetUniformLocation(camera->projection().data(), render::MATRIX4x4, 1, "projection");
-    vertexShader.SetUniformLocation(model.data(), render::MATRIX4x4, 1, "model");
-    vertexShader.SetUniformLocation(camera->view().data(), render::MATRIX4x4, 1, "view");
+    vertexShader.SetUniformLocation(camera->projection().data(), render::UniformType::Matrix4, 1, "projection");
+    vertexShader.SetUniformLocation(model.data(), render::UniformType::Matrix4, 1, "model");
+    vertexShader.SetUniformLocation(camera->view().data(), render::UniformType::Matrix4, 1, "view");
     Eigen::Vector3f red(1.0f, 0.0f, 0.0f);
-    vertexShader.SetUniformLocation(red.data(), render::VECTOR3, 1, "color");
+    vertexShader.SetUniformLocation(red.data(), render::UniformType::Vector3, 1, "color");
 
     VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
     VernonOpenGLBackend.glGenBuffers(1, &VBO);
@@ -631,11 +631,11 @@ void ShadingStroke::display_valid_region() {
     vertexShader.shaderBind();
     Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
-    vertexShader.SetUniformLocation(camera->projection().data(), render::MATRIX4x4, 1, "projection");
-    vertexShader.SetUniformLocation(model.data(), render::MATRIX4x4, 1, "model");
-    vertexShader.SetUniformLocation(camera->view().data(), render::MATRIX4x4, 1, "view");
+    vertexShader.SetUniformLocation(camera->projection().data(), render::UniformType::Matrix4, 1, "projection");
+    vertexShader.SetUniformLocation(model.data(), render::UniformType::Matrix4, 1, "model");
+    vertexShader.SetUniformLocation(camera->view().data(), render::UniformType::Matrix4, 1, "view");
     Eigen::Vector3f red(1.0f, 0.0f, 0.0f);
-    vertexShader.SetUniformLocation(red.data(), render::VECTOR3, 1, "color");
+    vertexShader.SetUniformLocation(red.data(), render::UniformType::Vector3, 1, "color");
     // prepare mesh points buffer
     int point_size = mesh_vertices.size();
     mesh_points_buffer.resize(3 * point_size);

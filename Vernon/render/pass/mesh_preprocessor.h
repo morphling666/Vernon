@@ -34,6 +34,9 @@ private:
     void removeComponent(const Primitive3f *comp, const InstanceKey &key);
     void removeComponentAll(const Primitive3f *comp);
     void onTransformUpdate(const Primitive3f *comp);
+
+    /// \brief remove components if visible
+    void removeVisibleInGroup(const Primitive3f *comp, const InstanceKey &key);
     void rebuildDrawLists();
 
     struct InstanceGroup {

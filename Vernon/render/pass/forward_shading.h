@@ -14,7 +14,7 @@ public:
     void render() override;
 
 private:
-    Shader &resolveShader(const Material *material);
+    Shader &resolveShader(const Material *material, const ShaderFeatureSet &features);
     void setupSceneUniforms(Shader &shader);
     void renderBatch(const DrawBatch &batch);
 

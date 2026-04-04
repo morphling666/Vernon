@@ -46,10 +46,10 @@ void OutlinePass::render() {
     float world_per_pixel = getWorldPerPixel(depth, camera.get());
     float outline_world = outline_pixels * world_per_pixel;
 
-    shader_.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
-    shader_.SetUniformLocation(camera->view().data(), MATRIX4x4, 1, "view");
-    shader_.SetUniformLocation(color_.data(), UniformType::VECTOR3, 1, "color");
-    shader_.SetUniformLocation(&outline_world, UniformType::SCALAR_FLOAT, 1, "outline_width");
+    shader_.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
+    shader_.SetUniformLocation(camera->view().data(), UniformType::Matrix4, 1, "view");
+    shader_.SetUniformLocation(color_.data(), UniformType::Vector3, 1, "color");
+    shader_.SetUniformLocation(&outline_world, UniformType::Float, 1, "outline_width");
 
     for (const auto &batch : preprocessor_->opaqueDrawList()) {
         if (batch.emitter && !batch.emitter->empty() && batch.instance_bos) {

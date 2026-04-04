@@ -13,7 +13,19 @@
 namespace vernon {
 namespace render {
 
-enum UniformType { MATRIX4x4, MATRIX3x3, VECTOR4, VECTOR3, VECTOR2, SCALAR_FLOAT, SCALAR_INT, SAMPLER2D };
+enum class UniformType : u8 {
+    Matrix4,
+    Matrix3,
+    Matrix2,
+    Vector4,
+    Vector3,
+    Vector2,
+    Float,
+    Int,
+    Sampler2D,
+    Sampler3D,
+    SamplerBuffer
+};
 
 using FeatureId = u32;
 
