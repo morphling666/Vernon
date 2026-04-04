@@ -89,10 +89,10 @@ void BVHRenderPass::render() {
     // draw
     shader_.shaderBind();
     std::unordered_map<VertexAttrTag, int> locations;
-    shader_.SetUniformLocation(camera->view().data(), UniformType::MATRIX4x4, 1, "view");
-    shader_.SetUniformLocation(camera->projection().data(), UniformType::MATRIX4x4, 1, "projection");
+    shader_.SetUniformLocation(camera->view().data(), UniformType::Matrix4, 1, "view");
+    shader_.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
 
-    shader_.SetUniformLocation(color.data(), UniformType::VECTOR3, 1, "color");
+    shader_.SetUniformLocation(color.data(), UniformType::Vector3, 1, "color");
 
     std::vector<ShaderInput> inputs(2);
     inputs[0] = ShaderInput{VertexAttrTag(VertexAttrTag::Position), 0, 1};

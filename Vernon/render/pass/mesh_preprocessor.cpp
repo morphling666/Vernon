@@ -12,10 +12,8 @@ void MeshPreProcessor::collectFromRenderer(Renderer *renderer) {
         renderer, this, [this](const BatchAdded &event) { addComponent(event.comp, event.key, event.draw_mode); });
     utils::EventBundle::connect<BatchRemoved>(
         renderer, this, [this](const BatchRemoved &event) { removeComponent(event.comp, event.key); });
-    utils::EventBundle::connect<BatchUpdated>(renderer, this, [this](const BatchUpdated &event) {
-        removeComponentAll(event.comp);
-        addComponent(event.comp, event.key, event.draw_mode);
-    });
+    utils::EventBundle::connect<BatchRemovedAll>(
+        renderer, this, [this](const BatchRemovedAll &event) { removeComponentAll(event.comp); });
     utils::EventBundle::connect<BuffersInvalidated>(
         renderer, this, [this](const BuffersInvalidated &event) { rebuildEmitter(event.key); });
 
@@ -78,6 +76,31 @@ void MeshPreProcessor::rebuildEmitter(const InstanceKey &key) {
     group.emitter.setIndexBuffer(*key.index_buffer);
 }
 
+void MeshPreProcessor::removeVisibleInGroup(const Primitive3f *comp, const InstanceKey &key) {
+    auto git = groups_.find(key);
+    if (git != groups_.end() && git->second.comp_visible_index.count(comp)) {
+        InstanceGroup &group = git->second;
+        usize index = group.comp_visible_index[comp];
+        // swap and pop
+        usize visible_size = group.visible_components.size();
+        const Primitive3f *last_comp = group.visible_components.back();
+        if (index < visible_size - 1) {
+            std::swap(group.visible_components[index], group.visible_components.back());
+            std::swap(group.transforms[index], group.transforms.back());
+            std::swap(group.instance_bos[index], group.instance_bos.back());
+            std::swap(group.instance_handles[index], group.instance_handles.back());
+            group.comp_visible_index[last_comp] = index;
+        }
+        group.visible_components.pop_back();
+        group.transforms.pop_back();
+        group.instance_bos.pop_back();
+        group.instance_handles.pop_back();
+        group.comp_visible_index.erase(comp);
+        // rebuild draw list
+        rebuildDrawLists();
+    }
+}
+
 void MeshPreProcessor::removeComponent(const Primitive3f *comp, const InstanceKey &key) {
     auto git = groups_.find(key);
     if (git != groups_.end()) {
@@ -96,14 +119,16 @@ void MeshPreProcessor::removeComponent(const Primitive3f *comp, const InstanceKe
         auto *mutable_comp = const_cast<Primitive3f *>(comp);
         utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(mutable_comp, this);
     }
+    // remove instance data if contain component
+    removeVisibleInGroup(comp, key);
 }
 
 void MeshPreProcessor::removeComponentAll(const Primitive3f *comp) {
-    auto it = comp_to_keys_.find(comp);
-    if (it == comp_to_keys_.end())
+    auto iter = comp_to_keys_.find(comp);
+    if (iter == comp_to_keys_.end())
         return;
 
-    for (const auto &key : it->second) {
+    for (const auto &key : iter->second) {
         auto git = groups_.find(key);
         if (git != groups_.end()) {
             git->second.all_components.erase(comp);
@@ -111,9 +136,14 @@ void MeshPreProcessor::removeComponentAll(const Primitive3f *comp) {
         }
     }
     visible_set_.erase(comp);
-    comp_to_keys_.erase(it);
     auto *mutable_comp = const_cast<Primitive3f *>(comp);
     utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(mutable_comp, this);
+    // remove instance data if contain component
+    for (const auto &key : iter->second) {
+        removeVisibleInGroup(comp, key);
+    }
+
+    comp_to_keys_.erase(iter);
 }
 
 void MeshPreProcessor::setVisibleComponents(const std::vector<const Primitive3f *> &visible) {

@@ -93,15 +93,15 @@ void BloomPass::renderDownsamples(const Texture2D &src_texture) {
 
     downsample_shader.shaderBind();
     Eigen::Vector2f src_viewport_size(_width, _height);
-    downsample_shader.SetUniformLocation(src_viewport_size.data(), VECTOR2, 1, "srcResolution");
+    downsample_shader.SetUniformLocation(src_viewport_size.data(), UniformType::Vector2, 1, "srcResolution");
     if (karis_average_on_downsample) {
         int level = 0;
-        downsample_shader.SetUniformLocation(&level, SCALAR_INT, 1, "mipLevel");
+        downsample_shader.SetUniformLocation(&level, UniformType::Int, 1, "mipLevel");
     }
 
     // Bind srcTexture (HDR color buffer) as initial texture input
     int src_sampler = downsample_shader.allocateSamplerID();
-    downsample_shader.SetUniformLocation(&src_sampler, SAMPLER2D, 1, "srcTexture");
+    downsample_shader.SetUniformLocation(&src_sampler, UniformType::Sampler2D, 1, "srcTexture");
     src_texture.bindTexture(GL_TEXTURE0 + src_sampler);
 
     // Progressively downsample through the mip chain
@@ -114,13 +114,13 @@ void BloomPass::renderDownsamples(const Texture2D &src_texture) {
         RenderPass::renderQuad();
 
         // Set current mip resolution as srcResolution for next iteration
-        downsample_shader.SetUniformLocation(mip.size.data(), VECTOR2, 1, "srcResolution");
+        downsample_shader.SetUniformLocation(mip.size.data(), UniformType::Vector2, 1, "srcResolution");
         // Set current mip as texture input for next iteration
         mip.texture.bindTexture(GL_TEXTURE0 + src_sampler);
         // Disable Karis average for consequent downsamples
         if (i == 0) {
             int level = 1;
-            downsample_shader.SetUniformLocation(&level, SCALAR_INT, 1, "mipLevel");
+            downsample_shader.SetUniformLocation(&level, UniformType::Int, 1, "mipLevel");
         }
         _framebuffer.unbind();
     }
@@ -129,7 +129,7 @@ void BloomPass::renderDownsamples(const Texture2D &src_texture) {
 
 void BloomPass::renderUpsamples(float filter_radius) {
     upsample_shader.shaderBind();
-    upsample_shader.SetUniformLocation(&filter_radius, SCALAR_FLOAT, 1, "filterRadius");
+    upsample_shader.SetUniformLocation(&filter_radius, UniformType::Float, 1, "filterRadius");
 
     // Enable additive blending
     VernonOpenGLBackend.glEnable(GL_BLEND);
@@ -137,7 +137,7 @@ void BloomPass::renderUpsamples(float filter_radius) {
     glBlendEquation(GL_FUNC_ADD);
 
     int sampler = upsample_shader.allocateSamplerID();
-    upsample_shader.SetUniformLocation(&sampler, SAMPLER2D, 1, "srcTexture");
+    upsample_shader.SetUniformLocation(&sampler, UniformType::Sampler2D, 1, "srcTexture");
     for (int i = (int)mip_chain.size() - 1; i > 0; --i) {
         const BloomMip &mip = mip_chain[i];
         const BloomMip &next_mip = mip_chain[i - 1];
@@ -185,14 +185,14 @@ void BloomPass::render() {
     bloom_shader.shaderBind();
 
     int color_sampler = bloom_shader.allocateSamplerID();
-    bloom_shader.SetUniformLocation(&color_sampler, SAMPLER2D, 1, "scene");
+    bloom_shader.SetUniformLocation(&color_sampler, UniformType::Sampler2D, 1, "scene");
     default_framebuffer.texture(GL_COLOR_ATTACHMENT0).bindTexture(GL_TEXTURE0 + color_sampler);
 
     int bloom_sampler = bloom_shader.allocateSamplerID();
-    bloom_shader.SetUniformLocation(&bloom_sampler, SAMPLER2D, 1, "bloomBlur");
+    bloom_shader.SetUniformLocation(&bloom_sampler, UniformType::Sampler2D, 1, "bloomBlur");
     bloomTexture().bindTexture(GL_TEXTURE0 + bloom_sampler);
 
-    bloom_shader.SetUniformLocation(&exposure, SCALAR_FLOAT, 1, "exposure");
+    bloom_shader.SetUniformLocation(&exposure, UniformType::Float, 1, "exposure");
     RenderPass::renderQuad();
 
     bloom_shader.shaderRelease();

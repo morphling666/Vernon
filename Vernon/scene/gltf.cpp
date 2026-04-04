@@ -80,11 +80,12 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
     for (int i = 0; i < nodes_size; ++i) {
         GLTFNode gn;
         if (nodes[i].contains("mesh")) {
-            // cout << nodes[i]["mesh"].asString()<<endl;
             gn.mesh_index = nodes[i]["mesh"];
         }
+        if (nodes[i].contains("camera")) {
+            gn.camera = nodes[i]["camera"];
+        }
         if (nodes[i].contains("name")) {
-            // cout << nodes[i]["name"].asString() << endl;
             gn.name = nodes[i]["name"];
         }
         if (nodes[i].contains("rotation")) {
@@ -118,6 +119,15 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
                 for (int k = 0; k < 4; ++k) {
                     gn.transform(k, j) = matrix_val[j * 4 + k];
                 }
+            }
+            gn.kind = GLTFTransformKind::Matrix;
+        }
+        if (nodes[i].contains("weights")) {
+            const nlohmann::json &weights_val = nodes[i]["weights"];
+            usize weights_size = weights_val.size();
+            gn.weights = Eigen::VectorXd::Zero(weights_size);
+            for (usize i = 0; i < weights_size; ++i) {
+                gn.weights(i) = weights_val[i];
             }
         }
         if (nodes[i].contains("skin")) {
@@ -623,8 +633,7 @@ void GLTF::loadGLTF(const std::filesystem::path &filename) {
     } else {
         gltf.seekg(0, ios::beg);
     }
-    // Json::Value root;
-    // Json::Reader reader;
+
     nlohmann::json root;
     gltf >> root;
     // Check if the parsing was successful
@@ -632,18 +641,13 @@ void GLTF::loadGLTF(const std::filesystem::path &filename) {
         VLogging.getLogger("GLTF").VError("parsing gltf file {} failed!", filename);
         return;
     }
-    // bool parsingSuccessful = reader.parse(gltf, root);
-
-    // if (!parsingSuccessful) {
-    //     cout << "Error parsing the string" << endl;
-    //     return;
-    // }
+    // parse gltf
     jsonParser(filename, root);
 
     gltf.close();
 }
 
-void GLTF::fillPositionData(int pos_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr, int primitive_id) {
+int GLTF::fillPositionData(int pos_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base) {
     int pos_buffer_view = gltfAccessor[pos_idx].bufferView;
     int pos_buffer = gltfBufferView[pos_buffer_view].buffer;
     int pos_byte_stride = gltfBufferView[pos_buffer_view].byteStride;
@@ -659,19 +663,22 @@ void GLTF::fillPositionData(int pos_idx, std::unordered_map<VertexId, VertexAttr
     for (int l = 0; l < gltfAccessor[pos_idx].count; ++l) {
         assert(gltfAccessor[pos_idx].type == VEC3);
         Vector3f position(pos_data[0], pos_data[1], pos_data[2]);
-        vertex_attr[vert_idx++].setAttr<f32>(VertexAttrTag(VertexAttrTag::Position), position);
+        vertex_attr[vid_base + vert_idx].setAttr<f32>(VertexAttrTag(VertexAttrTag::Position), position);
         pos_data += stride;
+        ++vert_idx;
     }
     cout << "total vert=" << vert_idx << endl;
+    return vert_idx;
 }
 
 void GLTF::fillFaceIndex(int indices_idx, geometry::DeformableMesh *mesh,
-                         const std::unordered_map<VertexId, VertexAttr> &vertex_attr, int primitive_id) {
+                         const std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base,
+                         const std::string &mesh_group_name) {
     int indices_buffer_view = gltfAccessor[indices_idx].bufferView;
     int indices_buffer = gltfBufferView[indices_buffer_view].buffer;
     int indices_byte_stride = gltfBufferView[indices_buffer_view].byteStride;
     size_t indices_offset = gltfAccessor[indices_idx].byteOffset + gltfBufferView[indices_buffer_view].byteOffset;
-    std::string mesh_group_name = "MeshGroup" + std::to_string(primitive_id);
+
     auto *desc = mesh->getDescriptor();
     // add vertex first
     for (const auto &attr : vertex_attr) {
@@ -682,17 +689,17 @@ void GLTF::fillFaceIndex(int indices_idx, geometry::DeformableMesh *mesh,
     if (gltfAccessor[indices_idx].componentType == UNSIGNED_SHORT) {
         unsigned short *indices_data =
             reinterpret_cast<unsigned short *>(gltfBufferData[indices_buffer].data() + indices_offset);
-        int face_idx = 0;
+
         if (indices_byte_stride != -1)
             stride = indices_byte_stride / sizeof(unsigned short);
         for (int l = 0; l < gltfAccessor[indices_idx].count; l += 3) {
             if (gltfAccessor[indices_idx].type == SCALAR) {
                 vector<int> vert(3, 0);
-                vert[0] = indices_data[0];
-                vert[1] = indices_data[1];
-                vert[2] = indices_data[2];
+                vert[0] = indices_data[0] + vid_base;
+                vert[1] = indices_data[1] + vid_base;
+                vert[2] = indices_data[2] + vid_base;
                 // add face
-                desc->addFace(face_idx++, vert, vertex_attr, mesh_group_name);
+                desc->addFace(vert, vertex_attr, mesh_group_name);
                 indices_data += stride;
             }
         }
@@ -700,17 +707,16 @@ void GLTF::fillFaceIndex(int indices_idx, geometry::DeformableMesh *mesh,
         unsigned int *indices_data =
             reinterpret_cast<unsigned int *>(gltfBufferData[indices_buffer].data() + indices_offset);
         cout << "size=" << gltfBufferView[indices_buffer_view].byteLength << ",off=" << indices_offset << endl;
-        int face_idx = 0;
         if (indices_byte_stride != -1)
             stride = indices_byte_stride / sizeof(unsigned int);
         for (int l = 0; l < gltfAccessor[indices_idx].count; l += 3) {
             if (gltfAccessor[indices_idx].type == SCALAR) {
                 vector<int> vert(3, 0);
-                vert[0] = indices_data[0];
-                vert[1] = indices_data[1];
-                vert[2] = indices_data[2];
+                vert[0] = indices_data[0] + vid_base;
+                vert[1] = indices_data[1] + vid_base;
+                vert[2] = indices_data[2] + vid_base;
                 // add face
-                desc->addFace(face_idx++, vert, vertex_attr, mesh_group_name);
+                desc->addFace(vert, vertex_attr, mesh_group_name);
                 indices_data += stride;
             } else {
                 cout << "not scalar" << endl;
@@ -719,14 +725,12 @@ void GLTF::fillFaceIndex(int indices_idx, geometry::DeformableMesh *mesh,
     } else {
         cout << "unsupported type" << endl;
     }
-    // commit change
-    mesh->commitDescriptor();
-    // bake mesh
-    mesh->build();
 }
 
-void GLTF::fillTexCoordData(vector<int> &tex_indices, std::unordered_map<VertexId, VertexAttr> &vertex_attr) {
-    for (auto &tex_idx : tex_indices) {
+void GLTF::fillTexCoordData(vector<int> &tex_indices, std::unordered_map<VertexId, VertexAttr> &vertex_attr,
+                            VertexId vid_base) {
+    for (i32 slot_id = 0; slot_id < tex_indices.size(); ++slot_id) {
+        i32 tex_idx = tex_indices[slot_id];
         int tex_buffer_view = gltfAccessor[tex_idx].bufferView;
         int tex_buffer = gltfBufferView[tex_buffer_view].buffer;
         int tex_byte_stride = gltfBufferView[tex_buffer_view].byteStride;
@@ -735,19 +739,23 @@ void GLTF::fillTexCoordData(vector<int> &tex_indices, std::unordered_map<VertexI
         float *tex_data = reinterpret_cast<float *>(gltfBufferData[tex_buffer].data() + tex_offset);
         int vert_idx = 0;
         int stride = 2;
-        if (tex_byte_stride != -1)
+        if (tex_byte_stride != -1) {
             stride = tex_byte_stride / sizeof(float);
+        }
         for (int l = 0; l < gltfAccessor[tex_idx].count; ++l) {
             if (gltfAccessor[tex_idx].type == VEC2) {
                 Vector2f tex(tex_data[0], tex_data[1]);
-                vertex_attr[vert_idx++].setAttr<f32>(VertexAttrTag(VertexAttrTag::UV2), tex);
+                vertex_attr[vid_base + vert_idx].setAttr<f32>(VertexAttrTag(VertexAttrTag::UV2, slot_id), tex);
                 tex_data += stride;
+            } else {
+                VERNON_PANIC("Expect UV is vec2");
             }
+            ++vert_idx;
         }
     }
 }
 
-void GLTF::fillNormalData(int norm_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr) {
+void GLTF::fillNormalData(int norm_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base) {
     if (norm_idx == -1)
         return;
     int norm_buffer_view = gltfAccessor[norm_idx].bufferView;
@@ -758,20 +766,25 @@ void GLTF::fillNormalData(int norm_idx, std::unordered_map<VertexId, VertexAttr>
     float *norm_data = reinterpret_cast<float *>(gltfBufferData[norm_buffer].data() + norm_offset);
     int vert_idx = 0;
     int stride = 3;
-    if (norm_byte_stride != -1)
+    if (norm_byte_stride != -1) {
         stride = norm_byte_stride / sizeof(float);
+    }
     for (int l = 0; l < gltfAccessor[norm_idx].count; ++l) {
         if (gltfAccessor[norm_idx].type == VEC3) {
-            vertex_attr[vert_idx++].setAttr<f32>(VertexAttrTag(VertexAttrTag::Normal),
-                                                 Vector3f(norm_data[0], norm_data[1], norm_data[2]));
+            vertex_attr[vid_base + vert_idx].setAttr<f32>(VertexAttrTag(VertexAttrTag::Normal),
+                                                          Vector3f(norm_data[0], norm_data[1], norm_data[2]));
             norm_data += stride;
+        } else {
+            VERNON_PANIC("Expect normal is vec2");
         }
+        ++vert_idx;
     }
 }
 
 void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx,
-                         std::unordered_map<VertexId, VertexAttr> &vertex_attr) {
-    for (auto &joint_idx : joint_indices) {
+                         std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base) {
+    for (i32 slot_id = 0; slot_id < joint_indices.size(); ++slot_id) {
+        i32 joint_idx = joint_indices[slot_id];
         int joint_buffer_view = gltfAccessor[joint_idx].bufferView;
         int joint_buffer = gltfBufferView[joint_buffer_view].buffer;
         int joint_byte_stride = gltfBufferView[joint_buffer_view].byteStride;
@@ -809,17 +822,9 @@ void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx,
                     stride = joint_byte_stride / sizeof(unsigned short);
                 // cout<<"type="<<gltfAccessor[joint_idx].type<<",stride="<<stride<<endl;
                 joint_data += stride;
-
-                vector<Joint *> mesh_joint;
                 // cout<<"gltf vert="<<vert_idx<<endl;
-                for (auto &jo : joint) {
-                    Joint *tmp = joints[gltfSkin[skin_idx].joints[jo]];
-                    // cout<<"jo="<<gltfSkin[skin_idx].joints[jo]<<endl;
-                    mesh_joint.emplace_back(tmp);
-                }
-                // cout<<"gltf vert="<<vert_idx<<endl;
-                vertex_attr[vert_idx++].setAttr<i32>(VertexAttrTag(VertexAttrTag::JointIndex), joint);
-                // mesh->setVertexJoint(vert_idx++, mesh_joint);
+                vertex_attr[vid_base + vert_idx].setAttr<i32>(VertexAttrTag(VertexAttrTag::JointIndex, slot_id), joint);
+                ++vert_idx;
             }
         } else {
             cout << "joint type=" << gltfAccessor[joint_idx].componentType << endl;
@@ -827,10 +832,10 @@ void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx,
     }
 }
 
-void GLTF::fillWeightData(vector<int> &weight_indices, std::unordered_map<VertexId, VertexAttr> &vertex_attr) {
-    if (!weight_indices.size())
-        return;
-    for (auto &weight_idx : weight_indices) {
+void GLTF::fillWeightData(vector<int> &weight_indices, std::unordered_map<VertexId, VertexAttr> &vertex_attr,
+                          VertexId vid_base) {
+    for (i32 slot_id = 0; slot_id < weight_indices.size(); ++slot_id) {
+        i32 weight_idx = weight_indices[slot_id];
         int weight_buffer_view = gltfAccessor[weight_idx].bufferView;
         int weight_buffer = gltfBufferView[weight_buffer_view].buffer;
         int weight_stride = gltfBufferView[weight_buffer_view].byteStride;
@@ -866,8 +871,9 @@ void GLTF::fillWeightData(vector<int> &weight_indices, std::unordered_map<Vertex
                 if (weight_stride != -1)
                     stride = weight_stride / sizeof(float);
                 weight_data += stride;
-                vertex_attr[vert_idx++].setAttr<f32>(VertexAttrTag(VertexAttrTag::JointWeight), weights);
-                // mesh->setVertexWeight(vert_idx++, weights);
+                vertex_attr[vid_base + vert_idx].setAttr<f32>(VertexAttrTag(VertexAttrTag::JointWeight, slot_id),
+                                                              weights);
+                ++vert_idx;
             }
         } else {
             cout << "weight type=" << gltfAccessor[weight_idx].componentType << endl;
@@ -875,45 +881,34 @@ void GLTF::fillWeightData(vector<int> &weight_indices, std::unordered_map<Vertex
     }
 }
 
-void GLTF::fillSkinData(int skin_idx) {
-    if (skin_idx == -1)
-        return;
-    int invBindMatrices_idx = gltfSkin[skin_idx].inverseBindMatrices;
-    int invBindMatrices_buffer_view = gltfAccessor[invBindMatrices_idx].bufferView;
-    int invBindMatrices_buffer = gltfBufferView[invBindMatrices_buffer_view].buffer;
-    int invBindMatrices_stride = gltfBufferView[invBindMatrices_buffer_view].byteStride;
-    size_t invBindMatrices_offset =
-        gltfAccessor[invBindMatrices_idx].byteOffset + gltfBufferView[invBindMatrices_buffer_view].byteOffset;
-    assert(gltfAccessor[invBindMatrices_idx].componentType == FLOAT);
-    float *invBindMatrices_data =
-        reinterpret_cast<float *>(gltfBufferData[invBindMatrices_buffer].data() + invBindMatrices_offset);
-    std::vector<Eigen::Matrix4f> invBindMatrices;
+void GLTF::fillSkinInvBindMatrices(int skin_idx) {
+    int inv_bind_idx = gltfSkin[skin_idx].inverseBindMatrices;
+    int buffer_view = gltfAccessor[inv_bind_idx].bufferView;
+    int buffer = gltfBufferView[buffer_view].buffer;
+    int byte_stride = gltfBufferView[buffer_view].byteStride;
+    size_t offset = gltfAccessor[inv_bind_idx].byteOffset + gltfBufferView[buffer_view].byteOffset;
+    assert(gltfAccessor[inv_bind_idx].componentType == FLOAT);
+    auto *data = reinterpret_cast<float *>(gltfBufferData[buffer].data() + offset);
     int stride = 16;
-    if (invBindMatrices_stride != -1)
-        stride = invBindMatrices_stride / sizeof(float);
-    for (int l = 0; l < gltfAccessor[invBindMatrices_idx].count; ++l) {
-        if (gltfAccessor[invBindMatrices_idx].type == MAT4) {
-            Eigen::Matrix4f invBindMatrix;
-            for (int i = 0; i < 4; ++i) {
-                for (int j = 0; j < 4; ++j) {
-                    // invBindMatrix[i][j] = invBindMatrices_data[i * 4 + j];
-                    // col-major
-                    invBindMatrix(j, i) = invBindMatrices_data[i * 4 + j];
+    if (byte_stride != -1) {
+        stride = byte_stride / sizeof(float);
+    }
+
+    std::vector<Eigen::Matrix4f> inv_bind_matrices;
+    for (int idx = 0; idx < gltfAccessor[inv_bind_idx].count; ++idx) {
+        if (gltfAccessor[inv_bind_idx].type == MAT4) {
+            Eigen::Matrix4f mat;
+            for (int row = 0; row < 4; ++row) {
+                for (int col = 0; col < 4; ++col) {
+                    mat(col, row) = data[row * 4 + col];
                 }
             }
-            invBindMatrices.emplace_back(invBindMatrix);
-            invBindMatrices_data += stride;
+            inv_bind_matrices.emplace_back(mat);
+            data += stride;
         }
     }
-    int joints_size = gltfSkin[skin_idx].joints.size();
-    int root_node = gltfSkin[skin_idx].skeleton;
-    for (int i = 0; i < joints_size; ++i) {
-        // cout<<"joint id="<<gltfSkin[skin_idx].joints[i]<<endl;
-        joints[gltfSkin[skin_idx].joints[i]]->invBindMatrix = invBindMatrices[i];
-        joints[gltfSkin[skin_idx].joints[i]]->bindMatrix = invBindMatrices[i].inverse();
-    }
-    if (root_node != -1)
-        skeleton->set_skeleton(joints[root_node]);
+
+    skin_invbind[skin_idx] = std::move(inv_bind_matrices);
 }
 
 void GLTF::fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame) {
@@ -934,7 +929,7 @@ void GLTF::fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame) {
             float timestamp = input_data[0];
             keyFrame.timeStamp[l] = timestamp;
             input_data += stride;
-            // cout<<"frame="<<timestamp<<endl;
+            // cout << "frame=" << timestamp << endl;
         }
     }
 }
@@ -961,291 +956,363 @@ void GLTF::fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame) {
             keyFrame.transform[l] = output_frame;
             stride = 4;
         }
-        // cout<<"trans="<<keyFrame.transform[l]<<endl;
+        // cout << "trans=" << keyFrame.transform[l] << endl;
         if (output_byte_stride != -1)
             stride = output_byte_stride / sizeof(float);
         output_data += stride;
     }
 }
 
-void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f &parent_trans) {
+void GLTF::recursiveGLTFNodeHandle(Scene *scene, int node_id, Object *parent) {
+    GLTFNode &node = gltfNode[node_id];
     int node_size = node.children.size();
-    Matrix3d rot = node.rotation.toRotationMatrix();
-    // cout<<"rot="<<rot<<endl;
-    Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
-    // scale = glm::scale(scale, glm::vec3(node.scale.x(), node.scale.y(), node.scale.z()));
-    Eigen::Matrix4f scale = utils::scale<float, 3>(Eigen::Matrix4f::Identity(),
-                                                   Eigen::Vector3f(node.scale.x(), node.scale.y(), node.scale.z()));
-    Eigen::Matrix4f translation = utils::translate<float, 3>(
-        Eigen::Matrix4f::Identity(), Eigen::Vector3f(node.translation.x(), node.translation.y(), node.translation.z()));
-    // cout<<"trans="<<node.translation<<endl;
-    rotation.block(0, 0, 3, 3) = rot.cast<f32>();
-    Eigen::Matrix4f transform = node.transform.cast<f32>();
 
-    // parent_trans * transform
-    transform = parent_trans * transform * translation * rotation * scale;
-    if (!node_size) {
-        if (node.mesh_index != -1) {
-            // std::shared_ptr<geometry::PolygonMesh> obj = std::make_shared<geometry::PolygonMesh>();
-            std::shared_ptr<Object> obj = std::make_shared<Object>();
-            int mesh_idx = node.mesh_index;
-            int skin_idx = node.skin;
-            fillSkinData(skin_idx);
-            for (size_t k = 0; k < gltfMesh[mesh_idx].primitives.size(); ++k) {
-                int pos_idx = gltfMesh[mesh_idx].primitives[k].attributes.POSITION;
-                int norm_idx = gltfMesh[mesh_idx].primitives[k].attributes.NORMAL;
+    Eigen::Vector3f translation = node.translation.cast<f32>();
+    Eigen::Vector3f scale = node.scale.cast<f32>();
+    Eigen::Matrix3f rotation = node.rotation.toRotationMatrix().cast<f32>();
+    if (node.kind == GLTFTransformKind::Matrix) {
+        // decompose
+        auto [t, r, s] = utils::decomposeTransform<float, 3>(node.transform.cast<f32>());
+        translation = std::move(t);
+        rotation = std::move(r);
+        scale = std::move(s);
+    }
+    std::shared_ptr<Object> obj = std::make_shared<Object>(node.name);
+    obj->setRelativeFrame(translation, rotation);
+    obj->setLocalScale(scale);
 
-                int indices_idx = gltfMesh[mesh_idx].primitives[k].indices;
-                int material_idx = gltfMesh[mesh_idx].primitives[k].material;
+    if (node.skin != -1) {
+        // fill skin data
+        fillSkinInvBindMatrices(node.skin);
+        // mesh must be defined if skin exists
+        skin_map[node_id] = node.skin;
+    }
 
-                auto mesh = std::make_shared<DeformableMesh>();
-                auto *mesh_comp = obj->addGeometryComponent<DeformableMeshComponent>(gltfMesh[mesh_idx].name);
-                mesh_comp->setMesh(mesh);
+    DeformableMeshComponent *mesh_comp = nullptr;
+    if (node.mesh_index != -1) {
+        int mesh_idx = node.mesh_index;
+        int skin_idx = node.skin;
+        // add mesh
+        auto mesh = std::make_shared<DeformableMesh>();
+        mesh_comp = obj->addGeometryComponent<DeformableMeshComponent>(gltfMesh[mesh_idx].name);
+        VertexId vid_base = 0;
 
-                std::unordered_map<VertexId, VertexAttr> vertex_attrs;
-                // position data fill
-                cout << "pos data" << endl;
-                fillPositionData(pos_idx, vertex_attrs, k);
-                // tex coord data fill
-                cout << "tex data" << endl;
-                fillTexCoordData(gltfMesh[mesh_idx].primitives[k].attributes.TEXCOORD, vertex_attrs);
-                // normal data fill
-                cout << "normal data" << endl;
-                fillNormalData(norm_idx, vertex_attrs);
-                cout << "joint data" << endl;
-                fillJointData(gltfMesh[mesh_idx].primitives[k].attributes.JOINTS, skin_idx, vertex_attrs);
-                cout << "weight data" << endl;
-                fillWeightData(gltfMesh[mesh_idx].primitives[k].attributes.WEIGHTS, vertex_attrs);
+        for (size_t k = 0; k < gltfMesh[mesh_idx].primitives.size(); ++k) {
+            int pos_idx = gltfMesh[mesh_idx].primitives[k].attributes.POSITION;
+            int norm_idx = gltfMesh[mesh_idx].primitives[k].attributes.NORMAL;
 
-                // face index fill
-                cout << "face data"
-                     << ", index=" << indices_idx << endl;
-                fillFaceIndex(indices_idx, mesh.get(), vertex_attrs, k);
-                // material data fill
-                cout << "material data" << endl;
-                if (material_idx != -1) {
-                    std::string mesh_group_name = "MeshGroup" + std::to_string(k);
-                    if (materialIndexToId.count(material_idx)) {
-                        // material already exist
-                        render::MaterialId id = materialIndexToId[material_idx];
-                        // mesh->applyMaterial(assets_manager.getMaterialById(id), mesh_group_name);
-                    } else {
-                        int norm_tex_id = gltfMaterial[material_idx].normalTexture.index;
-                        int base_color_id = gltfMaterial[material_idx].pbrMetallicRoughness.baseColorTexture.index;
-                        int emissive_tex_id = gltfMaterial[material_idx].emissiveTexture.index;
-                        int occlusion_tex_id = gltfMaterial[material_idx].occlusionTexture.index;
-                        auto pbr = utils::makeCopyOnWrite<render::PBRMaterial>(
-                            gltfMaterial[material_idx].pbrMetallicRoughness.roughnessFactor,
-                            gltfMaterial[material_idx].pbrMetallicRoughness.metallicFactor);
-                        auto *pbr_material = pbr.sharedWrite();
-                        pbr_material->setName(gltfMaterial[material_idx].name);
-                        pbr_material->setBaseColorFactor(
-                            gltfMaterial[material_idx].pbrMetallicRoughness.baseColorFactor);
-                        pbr_material->setEmissiveFactor(gltfMaterial[material_idx].emissiveFactor);
+            int indices_idx = gltfMesh[mesh_idx].primitives[k].indices;
+            int material_idx = gltfMesh[mesh_idx].primitives[k].material;
 
-                        if (norm_tex_id != -1) {
-                            int normSampler = gltfTexture[norm_tex_id].sampler;
+            std::string mesh_group_name = "MeshGroup" + std::to_string(k);
+            std::unordered_map<VertexId, VertexAttr> vertex_attrs;
+            int vertex_num = fillPositionData(pos_idx, vertex_attrs, vid_base);
+            fillTexCoordData(gltfMesh[mesh_idx].primitives[k].attributes.TEXCOORD, vertex_attrs, vid_base);
+            fillNormalData(norm_idx, vertex_attrs, vid_base);
+            fillJointData(gltfMesh[mesh_idx].primitives[k].attributes.JOINTS, skin_idx, vertex_attrs, vid_base);
+            fillWeightData(gltfMesh[mesh_idx].primitives[k].attributes.WEIGHTS, vertex_attrs, vid_base);
 
-                            int source = gltfTexture[norm_tex_id].source;
-                            int image_buffer_view = gltfImage[source].bufferView;
-                            render::Texture2D normal_map;
-                            if (image_buffer_view != -1) {
-                                int image_buffer = gltfBufferView[image_buffer_view].buffer;
-                                size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
-                                size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
-                                uint8_t *image_data =
-                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
-                                normal_map.createTexture(image_data, image_bytes, gltfSampler[normSampler].texParams,
-                                                         true);
-                                pbr_material->setNormalMap(normal_map);
-                            } else if (gltfImage[source].uri.size()) {
-                                normal_map.createTexture(gltfImage[source].uri, gltfSampler[normSampler].texParams,
-                                                         true);
-                                pbr_material->setNormalMap(normal_map);
-                            }
+            // face index fill
+            cout << "face data"
+                 << ", index=" << indices_idx << endl;
+            fillFaceIndex(indices_idx, mesh.get(), vertex_attrs, vid_base, mesh_group_name);
+            // update next mesh group base vid
+            vid_base += vertex_num;
+
+            // material data fill
+            cout << "material data" << endl;
+            if (material_idx != -1) {
+                if (materialIndexToId.count(material_idx)) {
+                    // material already exist
+                    render::MaterialId id = materialIndexToId[material_idx];
+                    // mesh->applyMaterial(assets_manager.getMaterialById(id), mesh_group_name);
+                } else {
+                    int norm_tex_id = gltfMaterial[material_idx].normalTexture.index;
+                    int base_color_id = gltfMaterial[material_idx].pbrMetallicRoughness.baseColorTexture.index;
+                    int metallic_roughness_id =
+                        gltfMaterial[material_idx].pbrMetallicRoughness.metallicRoughnessTexture.index;
+                    int emissive_tex_id = gltfMaterial[material_idx].emissiveTexture.index;
+                    int occlusion_tex_id = gltfMaterial[material_idx].occlusionTexture.index;
+                    auto pbr = utils::makeCopyOnWrite<render::PBRMaterial>(
+                        gltfMaterial[material_idx].pbrMetallicRoughness.roughnessFactor,
+                        gltfMaterial[material_idx].pbrMetallicRoughness.metallicFactor);
+                    auto *pbr_material = pbr.sharedWrite();
+                    pbr_material->setName(gltfMaterial[material_idx].name);
+                    pbr_material->setBaseColorFactor(gltfMaterial[material_idx].pbrMetallicRoughness.baseColorFactor);
+                    pbr_material->setEmissiveFactor(gltfMaterial[material_idx].emissiveFactor);
+
+                    if (norm_tex_id != -1) {
+                        int normSampler = gltfTexture[norm_tex_id].sampler;
+
+                        int source = gltfTexture[norm_tex_id].source;
+                        int image_buffer_view = gltfImage[source].bufferView;
+                        render::Texture2D normal_map;
+                        if (image_buffer_view != -1) {
+                            int image_buffer = gltfBufferView[image_buffer_view].buffer;
+                            size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
+                            size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
+                            uint8_t *image_data =
+                                reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
+                            normal_map.createTexture(image_data, image_bytes, gltfSampler[normSampler].texParams, true);
+                            pbr_material->setNormalMap(normal_map);
+                        } else if (gltfImage[source].uri.size()) {
+                            normal_map.createTexture(gltfImage[source].uri, gltfSampler[normSampler].texParams, true);
+                            pbr_material->setNormalMap(normal_map);
                         }
-                        if (base_color_id == -1) {
-                            Vector3f base_color(0.7216, 0.451, 0.2);
-                            pbr_material->setAlbedoColor(base_color);
-                        } else {
-                            render::Texture2D albedo_map;
-                            int diffuseSampler = gltfTexture[base_color_id].sampler;
-
-                            int source = gltfTexture[base_color_id].source;
-                            int image_buffer_view = gltfImage[source].bufferView;
-                            if (image_buffer_view != -1) {
-                                int image_buffer = gltfBufferView[image_buffer_view].buffer;
-                                size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
-                                size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
-                                uint8_t *image_data =
-                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
-                                albedo_map.createTexture(image_data, image_bytes, gltfSampler[diffuseSampler].texParams,
-                                                         true);
-                                pbr_material->setAlbedoMap(albedo_map);
-                            } else if (gltfImage[source].uri.size()) {
-                                albedo_map.createTexture(gltfImage[source].uri, gltfSampler[diffuseSampler].texParams,
-                                                         true);
-                                pbr_material->setAlbedoMap(albedo_map);
-                            }
-                        }
-                        if (emissive_tex_id != -1) {
-                            int emissiveSampler = gltfTexture[emissive_tex_id].sampler;
-                            render::Texture2D emissive_map;
-                            int source = gltfTexture[emissive_tex_id].source;
-                            int image_buffer_view = gltfImage[source].bufferView;
-                            if (image_buffer_view != -1) {
-                                int image_buffer = gltfBufferView[image_buffer_view].buffer;
-                                size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
-                                size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
-                                uint8_t *image_data =
-                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
-                                emissive_map.createTexture(image_data, image_bytes,
-                                                           gltfSampler[emissiveSampler].texParams, true);
-                                pbr_material->setEmissiveMap(emissive_map);
-                            } else if (gltfImage[source].uri.size()) {
-                                emissive_map.createTexture(gltfImage[source].uri,
-                                                           gltfSampler[emissiveSampler].texParams, true);
-                                pbr_material->setEmissiveMap(emissive_map);
-                            }
-                        }
-                        if (occlusion_tex_id != -1) {
-                            render::Texture2D occlusion_map;
-                            pbr_material->setStrength(gltfMaterial[material_idx].occlusionTexture.strength);
-                            int occlusionSampler = gltfTexture[occlusion_tex_id].sampler;
-
-                            int source = gltfTexture[occlusion_tex_id].source;
-                            int image_buffer_view = gltfImage[source].bufferView;
-                            if (image_buffer_view != -1) {
-                                int image_buffer = gltfBufferView[image_buffer_view].buffer;
-                                size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
-                                size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
-                                uint8_t *image_data =
-                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
-                                occlusion_map.createTexture(image_data, image_bytes,
-                                                            gltfSampler[occlusionSampler].texParams, true);
-                                pbr_material->setOcclusionMap(occlusion_map);
-                            } else if (gltfImage[source].uri.size()) {
-                                occlusion_map.createTexture(gltfImage[source].uri,
-                                                            gltfSampler[occlusionSampler].texParams, true);
-                                pbr_material->setOcclusionMap(occlusion_map);
-                            }
-                        }
-                        // materialIndexToId[material_idx] = assets_manager.registerMaterial(pbr_material);
-                        mesh_comp->setMaterial(pbr, mesh_group_name);
                     }
+                    if (base_color_id == -1) {
+                        Vector3f base_color(0.7216, 0.451, 0.2);
+                        pbr_material->setAlbedoColor(base_color);
+                    } else {
+                        render::Texture2D albedo_map;
+                        int diffuseSampler = gltfTexture[base_color_id].sampler;
+
+                        int source = gltfTexture[base_color_id].source;
+                        int image_buffer_view = gltfImage[source].bufferView;
+                        if (image_buffer_view != -1) {
+                            int image_buffer = gltfBufferView[image_buffer_view].buffer;
+                            size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
+                            size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
+                            uint8_t *image_data =
+                                reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
+                            albedo_map.createTexture(image_data, image_bytes, gltfSampler[diffuseSampler].texParams,
+                                                     true);
+                            pbr_material->setAlbedoMap(albedo_map);
+                        } else if (gltfImage[source].uri.size()) {
+                            albedo_map.createTexture(gltfImage[source].uri, gltfSampler[diffuseSampler].texParams,
+                                                     true);
+                            pbr_material->setAlbedoMap(albedo_map);
+                        }
+                    }
+                    if (metallic_roughness_id != -1) {
+                        render::Texture2D metallic_roughness_map;
+                        int metallic_roughness_sampler = gltfTexture[metallic_roughness_id].sampler;
+
+                        int source = gltfTexture[metallic_roughness_id].source;
+                        int image_buffer_view = gltfImage[source].bufferView;
+                        if (image_buffer_view != -1) {
+                            int image_buffer = gltfBufferView[image_buffer_view].buffer;
+                            size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
+                            size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
+                            uint8_t *image_data =
+                                reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
+                            metallic_roughness_map.createTexture(
+                                image_data, image_bytes, gltfSampler[metallic_roughness_sampler].texParams, true);
+                            pbr_material->setRoughnessMetallic(metallic_roughness_map);
+                        } else if (gltfImage[source].uri.size()) {
+                            metallic_roughness_map.createTexture(
+                                gltfImage[source].uri, gltfSampler[metallic_roughness_sampler].texParams, true);
+                            pbr_material->setRoughnessMetallic(metallic_roughness_map);
+                        }
+                    }
+                    if (emissive_tex_id != -1) {
+                        int emissiveSampler = gltfTexture[emissive_tex_id].sampler;
+                        render::Texture2D emissive_map;
+                        int source = gltfTexture[emissive_tex_id].source;
+                        int image_buffer_view = gltfImage[source].bufferView;
+                        if (image_buffer_view != -1) {
+                            int image_buffer = gltfBufferView[image_buffer_view].buffer;
+                            size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
+                            size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
+                            uint8_t *image_data =
+                                reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
+                            emissive_map.createTexture(image_data, image_bytes, gltfSampler[emissiveSampler].texParams,
+                                                       true);
+                            pbr_material->setEmissiveMap(emissive_map);
+                        } else if (gltfImage[source].uri.size()) {
+                            emissive_map.createTexture(gltfImage[source].uri, gltfSampler[emissiveSampler].texParams,
+                                                       true);
+                            pbr_material->setEmissiveMap(emissive_map);
+                        }
+                    }
+                    if (occlusion_tex_id != -1) {
+                        render::Texture2D occlusion_map;
+                        pbr_material->setStrength(gltfMaterial[material_idx].occlusionTexture.strength);
+                        int occlusionSampler = gltfTexture[occlusion_tex_id].sampler;
+
+                        int source = gltfTexture[occlusion_tex_id].source;
+                        int image_buffer_view = gltfImage[source].bufferView;
+                        if (image_buffer_view != -1) {
+                            int image_buffer = gltfBufferView[image_buffer_view].buffer;
+                            size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
+                            size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
+                            uint8_t *image_data =
+                                reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
+                            occlusion_map.createTexture(image_data, image_bytes,
+                                                        gltfSampler[occlusionSampler].texParams, true);
+                            pbr_material->setOcclusionMap(occlusion_map);
+                        } else if (gltfImage[source].uri.size()) {
+                            occlusion_map.createTexture(gltfImage[source].uri, gltfSampler[occlusionSampler].texParams,
+                                                        true);
+                            pbr_material->setOcclusionMap(occlusion_map);
+                        }
+                    }
+                    // materialIndexToId[material_idx] = assets_manager.registerMaterial(pbr_material);
+                    mesh_comp->setMaterial(pbr, mesh_group_name);
                 }
-                // bake transform in gltf
-                mesh_comp->homogeneousTransform(transform, utils::Transform3f::ImplUpdate);
             }
+        }
+        // commit change
+        mesh->commitDescriptor();
+        // bake mesh
+        mesh->build();
+        // set mesh to component
+        mesh_comp->setMesh(mesh);
+    }
+    // record (index, (obj, mesh)) mapping
+    node_map[node_id] = {obj.get(), mesh_comp};
+    // update transform tree
+    if (parent != nullptr) {
+        obj->setTransformParent(parent);
+    }
+    scene->addObject(obj);
 
-            scene->addObject(obj);
-        }
-    } else {
-        for (int i = 0; i < node_size; ++i) {
-            int node_idx = node.children[i];
-            // cout<<"node idx="<<node_idx<<endl;
-            recursiveGLTFNodeHandle(scene, gltfNode[node_idx], transform);
-        }
+    // add child node
+    for (int i = 0; i < node_size; ++i) {
+        int node_idx = node.children[i];
+        // cout<<"node idx="<<node_idx<<endl;
+        recursiveGLTFNodeHandle(scene, node_idx, obj.get());
     }
 }
 
-void GLTF::recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index, GLTFNode &node,
-                                  Eigen::Matrix4f &parent_trans) {
-    int node_size = node.children.size();
-    Matrix3d rot = node.rotation.toRotationMatrix();
-    // cout<<"rot="<<rot<<endl;
-    Eigen::Matrix4f scale = Eigen::Matrix4f::Identity();
-    Eigen::Matrix4f translation = Eigen::Matrix4f::Identity();
-    Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
-    scale = utils::scale<float, 3>(scale, Eigen::Vector3f(node.scale.x(), node.scale.y(), node.scale.z()));
-    translation = utils::translate<float, 3>(
-        translation, Eigen::Vector3f(node.translation.x(), node.translation.y(), node.translation.z()));
-    // cout<<"trans="<<node.translation<<endl;
-    rotation.block(0, 0, 3, 3) = rot.cast<f32>();
-    Eigen::Matrix4f transform = node.transform.cast<f32>();
+int findClosestCommonRoot(const std::vector<int> &joints, const std::vector<GLTFNode> &nodes) {
+    std::unordered_map<int, int> parent;
 
-    Eigen::Matrix4f tmp = transform * translation * rotation * scale;
-    transform = parent_trans * tmp;
-    Joint *joint = new Joint(node_index, transform);
-    joint->transform = tmp;
-
-    joints[node_index] = joint;
-    if (node_size) {
-        std::vector<Joint *> ch;
-        for (int i = 0; i < node_size; ++i) {
-            int node_idx = node.children[i];
-            recursiveBuildSkeleton(ch, node_idx, gltfNode[node_idx], transform);
+    for (int i = 0; i < (int)nodes.size(); ++i) {
+        for (int child : nodes[i].children) {
+            parent[child] = i;
         }
-        // cout<<"chilren size="<<ch.size()<<",ref value="<<node_size<<endl;
-        skeleton->insertChildrenJoints(joint, ch);
     }
-    children.emplace_back(joint);
+
+    // ancestors of first joint
+    std::unordered_set<int> common;
+    int n = joints[0];
+    common.insert(n);
+    while (parent.count(n)) {
+        n = parent[n];
+        common.insert(n);
+    }
+
+    // intersect with others
+    for (size_t i = 1; i < joints.size(); ++i) {
+        std::unordered_set<int> cur;
+        int x = joints[i];
+        cur.insert(x);
+        while (parent.count(x)) {
+            x = parent[x];
+            cur.insert(x);
+        }
+
+        std::unordered_set<int> next;
+        for (int a : common) {
+            if (cur.count(a))
+                next.insert(a);
+        }
+        common = std::move(next);
+    }
+
+    // pick lowest (closest)
+    int root = joints[0];
+    while (!common.count(root)) {
+        root = parent[root];
+    }
+
+    return root;
 }
 
-void GLTF::addToScene(Scene *scene) {
+void GLTF::buildSkinComponent(int skin_idx, DeformableMeshComponent *mesh) {
+    auto iter = skin_components.find(skin_idx);
+    if (iter != skin_components.end()) {
+        // already build
+        mesh->setSkin(iter->second);
+        return;
+    }
+
+    i32 root_idx = gltfSkin[skin_idx].skeleton;
+
+    if (root_idx == -1 && !gltfSkin[skin_idx].joints.empty()) {
+        // Example:
+        // 0: world
+        // ├─ 1: body
+        // │  ├─ 2: spine
+        // │  │  ├─ 3: arm
+        // │  │  └─ 4: hand
+        // │  └─ 5: leg
+        // Skin joints: [3,4,5]
+        // Closest common root = node 1 (body)
+        root_idx = findClosestCommonRoot(gltfSkin[skin_idx].joints, gltfNode);
+    }
+    utils::Transform3f *skeleton = nullptr;
+    std::vector<utils::Transform3f *> joints;
+    for (const auto &node_id : gltfSkin[skin_idx].joints) {
+        joints.emplace_back(node_map[node_id].first);
+    }
+
+    if (root_idx != -1) {
+        skeleton = node_map[root_idx].first;
+    }
+
+    skin_components[skin_idx] = std::make_shared<SkinComponent>(std::move(joints), skin_invbind[skin_idx], skeleton);
+
+    // add joint to skin map
+    for (const auto &node_id : gltfSkin[skin_idx].joints) {
+        joint_skin_map[node_id].insert(skin_components[skin_idx].get());
+    }
+    mesh->setSkin(skin_components[skin_idx]);
+}
+
+void GLTF::addToScene(Scene *scene, SkinAnimationSystem *anim_sys) {
+
+    // Process scenes: create Objects and attach per-skin SkinComponents
     for (size_t i = 0; i < gltfScene.size(); ++i) {
-        // build skeleton hierarchy
-        Eigen::Matrix4f identity = Eigen::Matrix4f::Identity();
-        Joint *root_node = new Joint(-1, identity);
-        skeleton.reset(new Skeleton(root_node));
-        std::vector<Joint *> children;
         for (size_t j = 0; j < gltfScene[i].nodes_index.size(); ++j) {
             int node_idx = gltfScene[i].nodes_index[j];
-            Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
-            recursiveBuildSkeleton(children, node_idx, gltfNode[node_idx], transform);
-        }
-        // cout<<"chilren size="<<children.size()<<",ref
-        // value="<<gltfScene[i].nodes_index.size()<<endl;
-        skeleton->insertChildrenJoints(skeleton->root, children);
-        gltfSkeleton.emplace_back(std::move(skeleton));
-        gltfJoint.emplace_back(joints);
-
-        for (size_t j = 0; j < gltfScene[i].nodes_index.size(); ++j) {
-            int node_idx = gltfScene[i].nodes_index[j];
-            Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
-            recursiveGLTFNodeHandle(scene, gltfNode[node_idx], transform);
+            recursiveGLTFNodeHandle(scene, node_idx);
         }
     }
-    cout << "start animation" << endl;
+    // build skin data if exist
+    for (const auto &[node_id, skin_id] : skin_map) {
+        buildSkinComponent(skin_id, node_map[node_id].second);
+    }
+
+    // Build keyframes from animation data (scene-independent)
+    std::vector<AnimationClip> anim_clips;
     for (size_t i = 0; i < gltfAnimation.size(); ++i) {
-        for (size_t j = 0; j < gltfAnimation[i].samplers.size(); ++j) {
-            int input_idx = gltfAnimation[i].samplers[j].input;
-            int output_idx = gltfAnimation[i].samplers[j].output;
-            KeyFrame keyFrame;
-            keyFrame.interpolation = gltfAnimation[i].samplers[j].interpolation;
-            fillAnimationSamperInputData(input_idx, keyFrame);
-            fillAnimationSamperOutputData(output_idx, keyFrame);
-            gltfKeyFrame.emplace_back(keyFrame);
-        }
+        // append animation clips
+        AnimationClip &clip = anim_clips.emplace_back();
+        clip.name = gltfAnimation[i].name;
 
-        cout << "animation: " << i << endl;
         for (size_t j = 0; j < gltfAnimation[i].channels.size(); ++j) {
-            // cout<<"    channel: "<<j<<", node =
-            // "<<gltfAnimation[i].channels[j].node<<endl;
-            vector<float> timestamp;
-            int node_idx = gltfAnimation[i].channels[j].node;
-            int sampler_idx = gltfAnimation[i].channels[j].sampler;
-            string path = gltfAnimation[i].channels[j].path;
-            gltfKeyFrame[sampler_idx].node = node_idx;
-            timestamp = gltfKeyFrame[sampler_idx].timeStamp;
-            if (path == "translation") {
-                gltfKeyFrame[sampler_idx].type = TransformType::Translation;
-            } else if (path == "scale") {
-                gltfKeyFrame[sampler_idx].type = TransformType::Scale;
-            } else if (path == "rotation") {
-                gltfKeyFrame[sampler_idx].type = TransformType::Rotation;
+            const auto &channel = gltfAnimation[i].channels[j];
+            const auto &sampler = gltfAnimation[i].samplers[channel.sampler];
+
+            KeyFrame key_frame;
+            // sampler → data
+            key_frame.interpolation = sampler.interpolation;
+            fillAnimationSamperInputData(sampler.input, key_frame);
+            fillAnimationSamperOutputData(sampler.output, key_frame);
+
+            // channel → target
+            key_frame.node = node_map[channel.node].first;
+            key_frame.skins = joint_skin_map[channel.node];
+
+            if (channel.path == "translation") {
+                key_frame.channel = TransformChannel::Translation;
+            } else if (channel.path == "scale") {
+                key_frame.channel = TransformChannel::Scale;
+            } else if (channel.path == "rotation") {
+                key_frame.channel = TransformChannel::Rotation;
+            } else {
+                continue; // skip unsupported (e.g., weights)
             }
-            // int k = timestamp.size();
-            // for(int dd = 0; dd < k; ++dd) {
-            //     cout<<"time stamp="<<timestamp[dd]<<endl;
-            //     cout<<"transform="<<gltfKeyFrame[sampler_idx].transform[dd]<<endl;
-            // }
+
+            clip.key_frames.emplace_back(std::move(key_frame));
         }
     }
-    unique_ptr<SkinAnimation> animation(new SkinAnimation());
-    animation->loadSkeleton(gltfSkeleton);
-    animation->loadSkinAnimation(gltfKeyFrame, gltfJoint);
-    // scene->loadGLTFAnimation(animation);
+    if (anim_sys != nullptr && anim_clips.size() > 0) {
+        anim_sys->setAnimationClips(std::move(anim_clips));
+    }
+
     gltfScene.clear();
     gltfNode.clear();
     gltfMaterial.clear();
@@ -1257,18 +1324,10 @@ void GLTF::addToScene(Scene *scene) {
     gltfBufferView.clear();
     gltfSkin.clear();
     gltfAnimation.clear();
-    for (auto it = gltfJoint.begin(); it != gltfJoint.end(); ++it) {
-        it->clear();
-    }
-    gltfJoint.clear();
-
-    for (auto &frame : gltfKeyFrame) {
-        frame.timeStamp.clear();
-        frame.transform.clear();
-    }
-    gltfKeyFrame.clear();
+    skin_map.clear();
+    node_map.clear();
+    skin_invbind.clear();
     gltfBufferData.clear();
-    // sc->AddObject();
 }
 
 } // namespace vernon

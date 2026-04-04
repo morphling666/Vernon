@@ -15,7 +15,7 @@ const GLenum gl_modes[] = {GL_POINTS,
                            GL_TRIANGLES_ADJACENCY,
                            GL_PATCHES};
 
-const GLenum gl_buffer_target[] = {GL_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER};
+const GLenum gl_buffer_target[] = {GL_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER, GL_TEXTURE_BUFFER};
 
 GPUBufferObject::GPUBufferObject(GPUBufferTarget target) : target_(target) {}
 
@@ -219,6 +219,38 @@ void IndexBufferObject::updateIndexBuffer(const void *start_ptr, usize bytes) {
 
 void IndexBufferObject::releaseIndexBuffer() { releaseBuffer(); }
 
+// ---- TextureBufferObject ----
+
+TextureBufferObject::TextureBufferObject() : GPUBufferObject(GPUBufferTarget::TextureBuffer) {}
+
+TextureBufferObject::TextureBufferObject(const TextureBufferObject &other)
+    : GPUBufferObject(GPUBufferTarget::TextureBuffer) {
+    *this = other;
+}
+
+TextureBufferObject::TextureBufferObject(TextureBufferObject &&other) noexcept
+    : GPUBufferObject(GPUBufferTarget::TextureBuffer) {
+    *this = std::move(other);
+}
+
+TextureBufferObject &TextureBufferObject::operator=(const TextureBufferObject &other) {
+    GPUBufferObject::operator=(other);
+    return *this;
+}
+
+TextureBufferObject &TextureBufferObject::operator=(TextureBufferObject &&other) noexcept {
+    GPUBufferObject::operator=(std::move(other));
+    return *this;
+}
+
+void TextureBufferObject::createBuffer(usize byte_size, const void *data) {
+    initBufferObject(GL_TEXTURE_BUFFER, byte_size, data, true);
+}
+
+void TextureBufferObject::updateData(const void *data, usize bytes) { orphanAndUpload(bytes, 0, data); }
+
+void TextureBufferObject::releaseTextureBuffer() { releaseBuffer(); }
+
 GPUVertexArrayObject::GPUVertexArrayObject(const GPUVertexArrayObject &array) { *this = array; }
 
 GPUVertexArrayObject::GPUVertexArrayObject(GPUVertexArrayObject &&array) noexcept { *this = std::move(array); }
@@ -282,10 +314,42 @@ void GPUVertexArrayObject::createArray(const IndexBufferObject &ebo, const std::
         std::cout << "input count =" << input.count << std::endl;
         std::cout << "stream stride =" << stream.layout.stride << std::endl;
         std::cout << "bytes_per_loc =" << bytes_per_loc << std::endl;
+        bool is_integer = (dtype == DataType::I8 || dtype == DataType::I16 || dtype == DataType::I32 ||
+                           dtype == DataType::U8 || dtype == DataType::U16 || dtype == DataType::U32);
+        GLenum gl_type = GL_FLOAT;
+        if (is_integer) {
+            switch (dtype) {
+            case DataType::U8:
+                gl_type = GL_UNSIGNED_BYTE;
+                break;
+            case DataType::U16:
+                gl_type = GL_UNSIGNED_SHORT;
+                break;
+            case DataType::U32:
+                gl_type = GL_UNSIGNED_INT;
+                break;
+            case DataType::I8:
+                gl_type = GL_BYTE;
+                break;
+            case DataType::I16:
+                gl_type = GL_SHORT;
+                break;
+            case DataType::I32:
+                gl_type = GL_INT;
+                break;
+            default:
+                break;
+            }
+        }
         for (int i = 0; i < input.count; ++i) {
             glEnableVertexAttribArray(loc + i);
-            glVertexAttribPointer(loc + i, elem_num_per_loc, GL_FLOAT, GL_FALSE, stream.layout.stride,
-                                  reinterpret_cast<void *>(offset + i * bytes_per_loc));
+            if (is_integer) {
+                glVertexAttribIPointer(loc + i, elem_num_per_loc, gl_type, stream.layout.stride,
+                                       reinterpret_cast<void *>(offset + i * bytes_per_loc));
+            } else {
+                glVertexAttribPointer(loc + i, elem_num_per_loc, GL_FLOAT, GL_FALSE, stream.layout.stride,
+                                      reinterpret_cast<void *>(offset + i * bytes_per_loc));
+            }
             glVertexAttribDivisor(loc + i, stream.divisor);
         }
     }

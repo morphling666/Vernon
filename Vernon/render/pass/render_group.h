@@ -1,12 +1,12 @@
 #ifndef VERNON_MESH_RENDERER_H
 #define VERNON_MESH_RENDERER_H
 
+#include "render/bone_buffer.h"
 #include "render/material/material.h"
 #include "render/renderer.h"
 #include "render/shader.h"
 #include "scene/component/mesh_component.h"
 #include "scene/component/primitive.h"
-#include "utils/event.h"
 #include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
@@ -57,10 +57,10 @@ public:
 
     const std::unordered_set<std::string> &getGroupNames(const geometry::SurfaceMesh *mesh) const;
 
-private:
-    void addGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh, const std::string &group_name);
-    void removeGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh, const std::string &group_name);
+    void addGroup(const Primitive3f *comp, const geometry::SurfaceMesh *mesh, const std::string &group_name);
+    void removeGroup(const Primitive3f *comp, const geometry::SurfaceMesh *mesh, const std::string &group_name);
 
+private:
     Material *material_{nullptr};
     std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<const Primitive3f *>> comps_map_;
     std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<std::string>> group_names_;
@@ -78,51 +78,77 @@ public:
     template <typename MeshTy> void addSurfaceMeshComponent(SurfaceMeshComponent<MeshTy> *comp) {
         const auto *mesh = comp->getMesh();
         constexpr bool is_dynamic = !std::is_same_v<MeshTy, geometry::NonDeformableMesh>;
+        comp_cache_[comp] = ComponentCache{mesh, {}, comp->getSkin()};
+        ComponentCache &cache = comp_cache_[comp];
         for (auto &mat : comp->materials()) {
             const auto *material = mat.second.read();
             const auto &group_name = mat.first;
-            createStreamBuffers(mesh, is_dynamic, group_name);
-            material_groups_[material].addGroup(comp, group_name);
-            auto &draw_buf = mesh_draw_buffer_[mesh][group_name];
-            InstanceKey key;
-            key.features = material->features();
-            key.material = material;
-            key.stream_buffers = &draw_buf.getStreamBuffers();
-            key.index_buffer = &draw_buf.getIndexBuffer();
-            publish(BatchAdded{key, DrawMode::Triangles, comp});
+            cache.materials[group_name] = material;
         }
-        bindEvents(comp, mesh, is_dynamic);
+        addComponentCache(comp, is_dynamic);
+        if constexpr (is_dynamic) {
+            // only dynamic mesh will change buffers
+            bindEvents(comp);
+        }
     }
     template <typename MeshTy> void removeSurfaceMeshComponent(SurfaceMeshComponent<MeshTy> *comp) {
-        const auto *mesh = comp->getMesh();
-        for (auto &mat : comp->materials()) {
-            const auto *material = mat.second.read();
-            const auto &group_name = mat.first;
-            auto &draw_buf = mesh_draw_buffer_[mesh][group_name];
-            InstanceKey key;
-            key.features = material->features();
-            key.material = material;
-            key.stream_buffers = &draw_buf.getStreamBuffers();
-            key.index_buffer = &draw_buf.getIndexBuffer();
-            publish(BatchRemoved{key, comp});
-            material_groups_[material].removeGroup(comp, group_name);
-            if (material_groups_[material].getComponentsNum(mesh) == 0) {
-                releaseStreamBuffers(mesh, group_name);
-            }
-        }
+        removeComponentCache(comp);
         unbindEvents(comp);
     }
 
 private:
+    struct ComponentCache {
+        const geometry::SurfaceMesh *mesh{nullptr};
+        std::unordered_map<std::string, const render::Material *> materials;
+        const SkinComponent *skin{nullptr};
+    };
+    static ShaderFeatureSet computeMeshFeatures(const Material *material, const StreamBuffers &stream_bufs);
     void createStreamBuffers(const geometry::SurfaceMesh *mesh, bool is_dynamic, const std::string &group_name);
     void releaseStreamBuffers(const geometry::SurfaceMesh *mesh, const std::string &group_name);
     void rebuildBuffersAndNotify(const geometry::SurfaceMesh *mesh);
-    void bindEvents(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic);
+    /// \brief handle component update
+    template <typename MeshTy> void bindEvents(SurfaceMeshComponent<MeshTy> *comp) {
+        utils::EventBundle::connect<geometry::SurfaceMesh::AttributeUpdate>(
+            comp, this,
+            [this, comp](const geometry::SurfaceMesh::AttributeUpdate &) { rebuildBuffersAndNotify(comp->getMesh()); });
+        utils::EventBundle::connect<geometry::SurfaceMesh::TopologyUpdate>(
+            comp, this,
+            [this, comp](const geometry::SurfaceMesh::TopologyUpdate &) { rebuildBuffersAndNotify(comp->getMesh()); });
+        // trigger if setMesh/setMaterial/setSkin
+        utils::EventBundle::connect<MeshRefresh>(comp, this,
+                                                 [comp, this](const MeshRefresh &event) { refreshSurfaceMesh(comp); });
+        utils::EventBundle::connect<SkinJointsUpdate>(
+            comp, this, [comp, this](const SkinJointsUpdate &event) { uploadBoneBuffers(comp, comp->getSkin()); });
+    }
     void unbindEvents(Primitive3f *comp);
+    /// Upload bone matrices from each skinned Object's SkinComponent to its BoneBuffer.
+    void uploadBoneBuffers(const Primitive3f *comp, const SkinComponent *skin);
 
+    void addComponentCache(const Primitive3f *comp, bool is_dynamic);
+
+    void removeComponentCache(const Primitive3f *comp);
+
+    template <typename MeshTy> void refreshSurfaceMesh(SurfaceMeshComponent<MeshTy> *comp) {
+        // remove old data
+        removeComponentCache(comp);
+        // add new data
+        const auto *mesh = comp->getMesh();
+        constexpr bool is_dynamic = !std::is_same_v<MeshTy, geometry::NonDeformableMesh>;
+        // new cache
+        comp_cache_[comp] = ComponentCache{mesh, {}, comp->getSkin()};
+        ComponentCache &cache = comp_cache_[comp];
+        for (auto &mat : comp->materials()) {
+            const auto *material = mat.second.read();
+            const auto &group_name = mat.first;
+            cache.materials[group_name] = material;
+        }
+        addComponentCache(comp, is_dynamic);
+    }
     std::unordered_map<const render::Material *, MaterialRenderGroup> material_groups_;
     std::unordered_map<const geometry::SurfaceMesh *, std::unordered_map<std::string, PrimitiveDrawBuffer>>
         mesh_draw_buffer_;
+    std::unordered_map<const Primitive3f *, std::unique_ptr<BoneBuffer>> bone_buffer_;
+    std::unordered_map<const Primitive3f *, ComponentCache> comp_cache_;
     std::vector<MeshRenderBatch> mesh_batch_data_;
 };
 

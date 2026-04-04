@@ -63,8 +63,8 @@ void CascadedShadowMapPass::render() {
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         shader.shaderBind();
         Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
-        shader.SetUniformLocation(light_VP[i].data(), MATRIX4x4, 1, "lightMVP");
-        shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
+        shader.SetUniformLocation(light_VP[i].data(), UniformType::Matrix4, 1, "lightMVP");
+        shader.SetUniformLocation(model.data(), UniformType::Matrix4, 1, "model");
 
         shader.shaderRelease();
         _framebuffer.unbind();
@@ -141,7 +141,7 @@ void ShadowMapPass::render() {
         framebuffer_.bind();
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         shader_.shaderBind();
-        shader_.SetUniformLocation(light_VP_[i].data(), MATRIX4x4, 1, "lightMVP");
+        shader_.SetUniformLocation(light_VP_[i].data(), UniformType::Matrix4, 1, "lightMVP");
 
         for (const auto &batch : preprocessor_->opaqueDrawList()) {
             renderShadowBatch(batch);

@@ -143,21 +143,22 @@ void PlanetRenderPass::render() {
     auto camera = ctx_->scene->getActiveCamera();
     auto *planet = renderer_->planet();
     u32 leaf_lod = planet->lodNum() - 1;
-    shader_.SetUniformLocation(camera->view().data(), MATRIX4x4, 1, "view");
-    shader_.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
+    shader_.SetUniformLocation(camera->view().data(), UniformType::Matrix4, 1, "view");
+    shader_.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
     Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
-    shader_.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
+    shader_.SetUniformLocation(model.data(), UniformType::Matrix4, 1, "model");
 
     f32 radius = planet->radius();
-    shader_.SetUniformLocation(&radius, SCALAR_FLOAT, 1, "planet_radius");
-    shader_.SetUniformLocation(enu_basis_.data(), MATRIX3x3, 1, "anchor_basis");
-    shader_.SetUniformLocation(anchor_dir_.data(), VECTOR3, 1, "anchor_dir");
-    shader_.SetUniformLocation(&anchor_height_, SCALAR_FLOAT, 1, "anchor_height");
+    shader_.SetUniformLocation(&radius, UniformType::Float, 1, "planet_radius");
+    shader_.SetUniformLocation(enu_basis_.data(), UniformType::Matrix3, 1, "anchor_basis");
+    shader_.SetUniformLocation(anchor_dir_.data(), UniformType::Vector3, 1, "anchor_dir");
+    shader_.SetUniformLocation(&anchor_height_, UniformType::Float, 1, "anchor_height");
 
     i32 layer_num = 1;
     for (i32 i = 0; i < layer_num; ++i) {
         i32 layer_map_sampler = shader_.allocateSamplerID();
-        shader_.SetUniformLocation(&layer_map_sampler, SAMPLER2D, 1, "layer_map[" + std::to_string(i) + "]");
+        shader_.SetUniformLocation(&layer_map_sampler, UniformType::Sampler2D, 1,
+                                   "layer_map[" + std::to_string(i) + "]");
         layer_map_[i].bindTexture(GL_TEXTURE0 + layer_map_sampler);
     }
     i32 height_map_sampler = shader_.allocateSamplerID();
@@ -175,17 +176,17 @@ void PlanetRenderPass::render() {
         }
 
         for (const auto &[fid, chunks] : face_chunks) {
-            shader_.SetUniformLocation(&fid, SCALAR_INT, 1, "face_id");
+            shader_.SetUniformLocation(&fid, UniformType::Int, 1, "face_id");
             for (const auto &[flatten_id, chunk] : chunks) {
 
-                shader_.SetUniformLocation(&chunk.lod, SCALAR_INT, 1, "lod");
-                shader_.SetUniformLocation(&chunk.u_idx, SCALAR_INT, 1, "u_idx");
-                shader_.SetUniformLocation(&chunk.v_idx, SCALAR_INT, 1, "v_idx");
+                shader_.SetUniformLocation(&chunk.lod, UniformType::Int, 1, "lod");
+                shader_.SetUniformLocation(&chunk.u_idx, UniformType::Int, 1, "u_idx");
+                shader_.SetUniformLocation(&chunk.v_idx, UniformType::Int, 1, "v_idx");
 
-                shader_.SetUniformLocation(&chunk.height_min, SCALAR_FLOAT, 1, "height_min");
-                shader_.SetUniformLocation(&chunk.height_max, SCALAR_FLOAT, 1, "height_max");
+                shader_.SetUniformLocation(&chunk.height_min, UniformType::Float, 1, "height_min");
+                shader_.SetUniformLocation(&chunk.height_max, UniformType::Float, 1, "height_max");
 
-                shader_.SetUniformLocation(&height_map_sampler, SAMPLER2D, 1, "height_map");
+                shader_.SetUniformLocation(&height_map_sampler, UniformType::Sampler2D, 1, "height_map");
 
                 chunk.height_map.bindTexture(GL_TEXTURE0 + height_map_sampler);
                 // for (i32 j = 0; j < 4; ++j) {

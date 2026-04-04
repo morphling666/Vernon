@@ -85,26 +85,26 @@ void SSAOPass::render() {
     ssao_shader.shaderBind();
     // Send kernel + rotation
     for (unsigned int i = 0; i < 64; ++i) {
-        ssao_shader.SetUniformLocation(ssao_kernel[i].data(), VECTOR3, 1, utils::format("samples[{}]", i));
+        ssao_shader.SetUniformLocation(ssao_kernel[i].data(), UniformType::Vector3, 1, utils::format("samples[{}]", i));
     }
-    ssao_shader.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
-    ssao_shader.SetUniformLocation(camera->view().data(), MATRIX4x4, 1, "view");
-    ssao_shader.SetUniformLocation(noise_scale.data(), VECTOR2, 1, "noiseScale");
+    ssao_shader.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
+    ssao_shader.SetUniformLocation(camera->view().data(), UniformType::Matrix4, 1, "view");
+    ssao_shader.SetUniformLocation(noise_scale.data(), UniformType::Vector2, 1, "noiseScale");
 
     int pos_sampler = ssao_shader.allocateSamplerID();
-    ssao_shader.SetUniformLocation(&pos_sampler, SAMPLER2D, 1, "positionMap");
+    ssao_shader.SetUniformLocation(&pos_sampler, UniformType::Sampler2D, 1, "positionMap");
     geometry_pass->positionTexture().bindTexture(GL_TEXTURE0 + pos_sampler);
 
     int depth_sampler = ssao_shader.allocateSamplerID();
-    ssao_shader.SetUniformLocation(&depth_sampler, SAMPLER2D, 1, "depthMap");
+    ssao_shader.SetUniformLocation(&depth_sampler, UniformType::Sampler2D, 1, "depthMap");
     geometry_pass->depthTexture().bindTexture(GL_TEXTURE0 + depth_sampler);
 
     int normal_sampler = ssao_shader.allocateSamplerID();
-    ssao_shader.SetUniformLocation(&normal_sampler, SAMPLER2D, 1, "normalMap");
+    ssao_shader.SetUniformLocation(&normal_sampler, UniformType::Sampler2D, 1, "normalMap");
     geometry_pass->normalTexture().bindTexture(GL_TEXTURE0 + normal_sampler);
 
     int noise_sampler = ssao_shader.allocateSamplerID();
-    ssao_shader.SetUniformLocation(&noise_sampler, SAMPLER2D, 1, "noiseMap");
+    ssao_shader.SetUniformLocation(&noise_sampler, UniformType::Sampler2D, 1, "noiseMap");
     noise_texture.bindTexture(GL_TEXTURE0 + noise_sampler);
     // render quad
     renderQuad();
@@ -118,7 +118,7 @@ void SSAOPass::render() {
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT);
     ssao_blur_shader.shaderBind();
     int ssao_color_sampler = ssao_shader.allocateSamplerID();
-    ssao_blur_shader.SetUniformLocation(&ssao_color_sampler, SAMPLER2D, 1, "ssaoInput");
+    ssao_blur_shader.SetUniformLocation(&ssao_color_sampler, UniformType::Sampler2D, 1, "ssaoInput");
     ssao_fb.texture(GL_COLOR_ATTACHMENT0).bindTexture(GL_TEXTURE0 + ssao_color_sampler);
     // render quad
     renderQuad();

@@ -63,10 +63,6 @@ public:
 
     const utils::BVHTree &bvh() const { return bvh_; }
 
-    // void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
-    // void animationStart() { animation_init = true; }
-    // void animationPlay(float ts);
-
     geometry::AxisAlignedBound3f getBoundBox() const;
     // light related functions
     /// \brief add light to scene, if name is not set, name will be set to Light {id}
@@ -147,7 +143,6 @@ public:
 
     Coordinator *getCoordinator() { return &coordinator_; }
     ~Scene();
-    // std::unique_ptr<SkinAnimation> animation;
 
 private:
     /// \brief rebuild bvh and adjust camera parameter

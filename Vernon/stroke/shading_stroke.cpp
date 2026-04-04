@@ -243,11 +243,11 @@ void ShadingStroke::display_valid_region() {
     glm::mat4x4 projection = scene->getProjection();
     glm::mat4x4 model(1.0);
     glm::mat4x4 view = scene->getView();
-    vertexShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-    vertexShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-    vertexShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+    vertexShader.SetUniformLocation(glm::value_ptr(projection), UniformType::Matrix4, 1, "projection");
+    vertexShader.SetUniformLocation(glm::value_ptr(model), UniformType::Matrix4, 1, "model");
+    vertexShader.SetUniformLocation(glm::value_ptr(view), UniformType::Matrix4, 1, "view");
     glm::vec3 red(1.0f, 0.0f, 0.0f);
-    vertexShader.SetUniformLocation(glm::value_ptr(red), VECTOR3, 1, "color");
+    vertexShader.SetUniformLocation(glm::value_ptr(red), UniformType::Vector3, 1, "color");
     // prepare mesh points buffer
     int point_size = mesh_vertices.size();
     mesh_points_buffer.resize(3 * point_size);

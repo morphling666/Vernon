@@ -1,9 +1,7 @@
 #include "render_group.h"
-#include "backends/OpenGL/opengl_impl.h"
-#include "geometry/surface_mesh/mesh_manager.h"
-#include "logger/logger.h"
-#include "scene/scene.h"
-#include "utils/utils.h"
+#include "animation/animation.h"
+#include "scene/assets.h"
+#include "scene/object.h"
 #include <algorithm>
 #include <functional>
 
@@ -18,13 +16,13 @@ namespace render {
 
 MaterialRenderGroup::MaterialRenderGroup(Material *mat) : material_(mat) {}
 
-void MaterialRenderGroup::addGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh,
+void MaterialRenderGroup::addGroup(const Primitive3f *comp, const geometry::SurfaceMesh *mesh,
                                    const std::string &group_name) {
     group_names_[mesh].insert(group_name);
     comps_map_[mesh].insert(comp);
 }
 
-void MaterialRenderGroup::removeGroup(Primitive3f *comp, const geometry::SurfaceMesh *mesh,
+void MaterialRenderGroup::removeGroup(const Primitive3f *comp, const geometry::SurfaceMesh *mesh,
                                       const std::string &group_name) {
     comps_map_[mesh].erase(comp);
     if (comps_map_[mesh].empty()) {
@@ -84,8 +82,18 @@ const StreamBuffers &PrimitiveDrawBuffer::getStreamBuffers() const { return stre
 
 const IndexBufferObject &PrimitiveDrawBuffer::getIndexBuffer() const { return index_buffer_; }
 
+ShaderFeatureSet SurfaceMeshRenderer::computeMeshFeatures(const Material *material, const StreamBuffers &stream_bufs) {
+    ShaderFeatureSet features = material->features();
+    if (stream_bufs.count(VertexAttrTag(VertexAttrTag::JointWeight)) &&
+        stream_bufs.count(VertexAttrTag(VertexAttrTag::JointIndex))) {
+        features.add(assets_manager.shaderLibrary().getFeatureId("EnableSkinMesh"));
+    }
+    return features;
+}
+
 void SurfaceMeshRenderer::addObject(Object *obj) {
     obj->geometries().visit([this](auto &&geo_comp) { addSurfaceMeshComponent(geo_comp); });
+    // recursive add surface mesh
     for (auto &sub_obj : obj->objects()) {
         addObject(sub_obj);
     }
@@ -93,6 +101,7 @@ void SurfaceMeshRenderer::addObject(Object *obj) {
 
 void SurfaceMeshRenderer::removeObject(Object *obj) {
     obj->geometries().visit([this](auto &&geo_comp) { removeSurfaceMeshComponent(geo_comp); });
+
     for (auto &sub_obj : obj->objects()) {
         removeObject(sub_obj);
     }
@@ -126,7 +135,7 @@ void SurfaceMeshRenderer::rebuildBuffersAndNotify(const geometry::SurfaceMesh *m
             if (!group.getGroupNames(mesh).count(name))
                 continue;
             InstanceKey key;
-            key.features = material->features();
+            key.features = computeMeshFeatures(material, draw_buf.getStreamBuffers());
             key.material = material;
             key.stream_buffers = &draw_buf.getStreamBuffers();
             key.index_buffer = &draw_buf.getIndexBuffer();
@@ -135,36 +144,110 @@ void SurfaceMeshRenderer::rebuildBuffersAndNotify(const geometry::SurfaceMesh *m
     }
 }
 
-void SurfaceMeshRenderer::bindEvents(Primitive3f *comp, const geometry::SurfaceMesh *mesh, bool is_dynamic) {
-    if (is_dynamic) {
-        utils::EventBundle::connect<SurfaceMesh::AttributeUpdate>(
-            comp, this, [this, mesh](const SurfaceMesh::AttributeUpdate &) { rebuildBuffersAndNotify(mesh); });
-        utils::EventBundle::connect<SurfaceMesh::TopologyUpdate>(
-            comp, this, [this, mesh](const SurfaceMesh::TopologyUpdate &) { rebuildBuffersAndNotify(mesh); });
+void SurfaceMeshRenderer::addComponentCache(const Primitive3f *comp, bool is_dynamic) {
+    const ComponentCache &cache = comp_cache_[comp];
+    uploadBoneBuffers(comp, cache.skin);
+    BoneBuffer *bone_buffer = nullptr;
+    auto iter = bone_buffer_.find(comp);
+    if (iter != bone_buffer_.end()) {
+        bone_buffer = iter->second.get();
     }
+    const auto *mesh = cache.mesh;
+    for (const auto &[name, material] : cache.materials) {
+        createStreamBuffers(mesh, is_dynamic, name);
+        material_groups_[material].addGroup(comp, mesh, name);
+        auto &draw_buf = mesh_draw_buffer_[mesh][name];
+        InstanceKey key;
+        key.features = computeMeshFeatures(material, draw_buf.getStreamBuffers());
+        key.material = material;
+        key.stream_buffers = &draw_buf.getStreamBuffers();
+        key.index_buffer = &draw_buf.getIndexBuffer();
+        key.bone_buffer = bone_buffer;
+        publish(BatchAdded{key, DrawMode::Triangles, comp});
+    }
+}
+
+void SurfaceMeshRenderer::removeComponentCache(const Primitive3f *comp) {
+    const ComponentCache &cache = comp_cache_[comp];
+    const auto *mesh = cache.mesh;
+    BoneBuffer *bone_buffer = nullptr;
+    auto iter = bone_buffer_.find(comp);
+    if (iter != bone_buffer_.end()) {
+        bone_buffer = iter->second.get();
+    }
+    for (const auto &[name, material] : cache.materials) {
+        auto &draw_buf = mesh_draw_buffer_[mesh][name];
+        InstanceKey key;
+        /// TODO: risk material maybe invalid here, should only use as number
+        key.features = computeMeshFeatures(material, draw_buf.getStreamBuffers());
+        key.material = material;
+        key.stream_buffers = &draw_buf.getStreamBuffers();
+        key.index_buffer = &draw_buf.getIndexBuffer();
+        key.bone_buffer = bone_buffer;
+        publish(BatchRemoved{key, comp});
+        material_groups_[material].removeGroup(comp, mesh, name);
+        if (material_groups_[material].getComponentsNum(mesh) == 0) {
+            releaseStreamBuffers(mesh, name);
+        }
+    }
+    bone_buffer_.erase(comp);
+    comp_cache_.erase(comp);
 }
 
 void SurfaceMeshRenderer::unbindEvents(Primitive3f *comp) {
     utils::EventBundle::disconnect<SurfaceMesh::AttributeUpdate>(comp, this);
     utils::EventBundle::disconnect<SurfaceMesh::TopologyUpdate>(comp, this);
+    utils::EventBundle::disconnect<MeshRefresh>(comp, this);
+    utils::EventBundle::disconnect<SkinJointsUpdate>(comp, this);
+}
+
+void SurfaceMeshRenderer::uploadBoneBuffers(const Primitive3f *comp, const SkinComponent *skin) {
+    if (skin == nullptr) {
+        return;
+    }
+    u32 joint_count = skin->jointCount();
+    bool created = false;
+    if (!bone_buffer_.count(comp)) {
+        bone_buffer_[comp] = std::make_unique<BoneBuffer>(joint_count);
+        created = true;
+    }
+
+    std::vector<Eigen::Matrix4f> joint_matrix(joint_count);
+    const auto &inv_bind = skin->invBindMatrix();
+    const auto &joints = skin->joints();
+    // GLTF spec: jointMatrix = inv(meshNodeWorld) * jointNodeWorld * invBind
+    // Without inv(meshNodeWorld), the shader's instance transform (model())
+    // applies the shared ancestor transforms a second time.
+    Eigen::Matrix4f inv_mesh_world = comp->model().inverse();
+    for (u32 i = 0; i < joint_count; ++i) {
+        joint_matrix[i] = inv_mesh_world * joints[i]->getWorldTransform() * inv_bind[i];
+    }
+    bone_buffer_[comp]->upload(joint_matrix);
 }
 
 BatchView SurfaceMeshRenderer::collect() {
     mesh_batch_data_.clear();
     for (auto &[material, group] : material_groups_) {
         for (const auto &[mesh, comps] : group.getComponents()) {
-            if (comps.empty())
-                continue;
-            for (const auto &gname : group.getGroupNames(mesh)) {
-                auto &draw_buf = mesh_draw_buffer_[mesh][gname];
-                MeshRenderBatch batch;
-                batch.key.features = material->features();
-                batch.key.material = material;
-                batch.key.stream_buffers = &draw_buf.getStreamBuffers();
-                batch.key.index_buffer = &draw_buf.getIndexBuffer();
-                batch.draw_mode = DrawMode::Triangles;
-                batch.components = comps;
-                mesh_batch_data_.push_back(std::move(batch));
+            for (const auto &comp : comps) {
+                // set bone buffer if exists
+                auto iter = bone_buffer_.find(comp);
+                BoneBuffer *bone_buffer = nullptr;
+                if (iter != bone_buffer_.end()) {
+                    bone_buffer = iter->second.get();
+                }
+                for (const auto &gname : group.getGroupNames(mesh)) {
+                    auto &draw_buf = mesh_draw_buffer_[mesh][gname];
+                    MeshRenderBatch batch;
+                    batch.key.features = computeMeshFeatures(material, draw_buf.getStreamBuffers());
+                    batch.key.material = material;
+                    batch.key.stream_buffers = &draw_buf.getStreamBuffers();
+                    batch.key.index_buffer = &draw_buf.getIndexBuffer();
+                    batch.key.bone_buffer = bone_buffer;
+                    batch.draw_mode = DrawMode::Triangles;
+                    batch.components = comps;
+                    mesh_batch_data_.push_back(std::move(batch));
+                }
             }
         }
     }

@@ -321,8 +321,9 @@ void WrapConstraint(const MathematicalProgram &prog, const Binding<C> &binding, 
         wrapped_list->push_back(wrapped_eq);
         std::vector<double> tol(wrapped_eq.active_constraints.size(), constraint_tol);
         assert(tol.size() == wrapped_eq.active_constraints.size());
-        assert(&wrapped_list->back() != nullptr);
-        opt->add_equality_mconstraint(EvaluateVectorConstraint, &wrapped_list->back(), tol);
+        assert(wrapped_list != nullptr);
+        WrappedConstraint &constraint = wrapped_list->back();
+        opt->add_equality_mconstraint(EvaluateVectorConstraint, &constraint, tol);
     }
 
     if (wrapped_in.active_constraints.size()) {

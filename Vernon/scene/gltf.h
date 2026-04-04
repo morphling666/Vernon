@@ -1,7 +1,7 @@
 #ifndef GLTF_H
 #define GLTF_H
 
-#include "animation/animation.h"
+#include "animation/skin_animation_system.h"
 #include "scene/scene.h"
 #include <Eigen/Eigen>
 #include <filesystem>
@@ -16,14 +16,23 @@ struct GLTFScene {
     std::vector<int> nodes_index;
 };
 
+enum class GLTFTransformKind : uint8_t { TRS, Matrix };
+
 struct GLTFNode {
     std::string name;
     std::vector<int> children;
+    // default use trs
+    GLTFTransformKind kind{GLTFTransformKind::TRS};
+    // {"translation","rotation","scale"} or "matrix"
     Eigen::Quaterniond rotation{Eigen::Quaterniond::Identity()};
     Eigen::Vector3d translation{Eigen::Vector3d::Zero()};
     Eigen::Vector3d scale{Eigen::Vector3d::Ones()};
     Eigen::Matrix4d transform{Eigen::Matrix4d::Identity()};
+    // The weights of the instantiated morph target. The number of array elements MUST match the number of morph targets
+    // of the referenced mesh. When defined, mesh MUST also be defined.
+    Eigen::VectorXd weights;
     int mesh_index{-1};
+    int camera{-1};
     int skin{-1};
 };
 
@@ -176,24 +185,30 @@ class GLTF {
 public:
     GLTF() = default;
     void loadGLTF(const std::filesystem::path &filename);
+    void addToScene(Scene *scene, SkinAnimationSystem *anim_sys = nullptr);
+
+private:
     void parserBinaryFormat(const std::filesystem::path &filename, std::fstream &gltf);
-    void addToScene(Scene *scene);
     void jsonParser(const std::filesystem::path &filename, const nlohmann::json &root);
-    void recursiveGLTFNodeHandle(Scene *scene, GLTFNode &nodes, Eigen::Matrix4f &parent_trans);
-    void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index, GLTFNode &node,
-                                Eigen::Matrix4f &parent_trans);
-    void fillPositionData(int pos_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr, int primitive_id);
+    void recursiveGLTFNodeHandle(Scene *scene, int node_id, Object *parent = nullptr);
+
+    void buildSkinComponent(int skin_idx, DeformableMeshComponent *mesh);
+
+    int fillPositionData(int pos_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base);
     void fillFaceIndex(int indices_idx, geometry::DeformableMesh *mesh,
-                       const std::unordered_map<VertexId, VertexAttr> &vertex_attr, int primitive_id);
-    void fillJointData(std::vector<int> &joint_idx, int skin_idx,
-                       std::unordered_map<VertexId, VertexAttr> &vertex_attr);
-    void fillTexCoordData(std::vector<int> &tex_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr);
-    void fillNormalData(int norm_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr);
-    void fillWeightData(std::vector<int> &weight_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr);
-    void fillSkinData(int skin_idx);
+                       const std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base,
+                       const std::string &mesh_group_name);
+    void fillJointData(std::vector<int> &joint_indices, int skin_idx,
+                       std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base);
+    void fillTexCoordData(std::vector<int> &tex_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr,
+                          VertexId vid_base);
+    void fillNormalData(int norm_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base);
+    void fillWeightData(std::vector<int> &weight_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr,
+                        VertexId vid_base);
+    void fillSkinInvBindMatrices(int skin_idx);
     void fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame);
     void fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame);
-    render::Texture2D texture;
+
     GLTFHeader header;
     std::vector<GLTFScene> gltfScene;
     std::vector<GLTFNode> gltfNode;
@@ -205,12 +220,17 @@ public:
     std::vector<GLTFImage> gltfImage;
     std::vector<GLTFSampler> gltfSampler;
     std::vector<GLTFSkin> gltfSkin;
-    std::vector<std::unordered_map<int, Joint *>> gltfJoint;
-    std::unordered_map<int, Joint *> joints;
-    std::unique_ptr<Skeleton> skeleton;
-    std::vector<std::unique_ptr<Skeleton>> gltfSkeleton;
+    // {node_id, skin_id}
+    std::unordered_map<int, int> skin_map;
+    // {skin_id, skin}
+    std::unordered_map<int, std::shared_ptr<SkinComponent>> skin_components;
+    // {joint, {skins}}
+    std::unordered_map<int, std::unordered_set<SkinComponent *>> joint_skin_map;
+    // {skin_id, invbind}
+    std::unordered_map<int, std::vector<Eigen::Matrix4f>> skin_invbind;
+    // {node_id, {obj, mesh}}
+    std::unordered_map<int, std::pair<Object *, DeformableMeshComponent *>> node_map;
     std::vector<GLTFAnimation> gltfAnimation;
-    std::vector<KeyFrame> gltfKeyFrame;
     std::vector<GLTFBufferView> gltfBufferView;
     std::vector<std::vector<u8>> gltfBufferData;
     std::string generator;

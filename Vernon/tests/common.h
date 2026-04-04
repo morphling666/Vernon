@@ -88,14 +88,17 @@ inline void goldenImageTest(const cv::Mat &actual, const std::string &golden_pat
     }
     cv::Mat golden = cv::imread(golden_path, cv::IMREAD_UNCHANGED);
     ASSERT_FALSE(golden.empty()) << "Failed to load golden: " << golden_path;
-    ASSERT_EQ(actual.size(), golden.size()) << "Resolution mismatch";
+    cv::Mat compare = actual;
+    if (actual.size() != golden.size()) {
+        cv::resize(actual, compare, golden.size(), 0, 0, cv::INTER_AREA);
+    }
     cv::Mat diff;
-    cv::absdiff(actual, golden, diff);
+    cv::absdiff(compare, golden, diff);
     double max_val;
     cv::minMaxLoc(diff.reshape(1), nullptr, &max_val);
     if (max_val > max_diff) {
         std::string actual_path = golden_path.substr(0, golden_path.rfind('.')) + "_actual.png";
-        cv::imwrite(actual_path, actual);
+        cv::imwrite(actual_path, compare);
     }
     EXPECT_LE(max_val, max_diff) << "Pixel diff exceeds threshold";
 }

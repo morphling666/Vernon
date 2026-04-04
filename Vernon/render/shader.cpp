@@ -153,29 +153,44 @@ void Shader::shaderDelete() {
 }
 
 void Shader::SetUniformLocation(const void *value, UniformType type, size_t count, const std::string &name) {
-    GLuint loc = VernonOpenGLBackend.glGetUniformLocation(getProgramID(), name.c_str());
-    if (type == MATRIX4x4) {
-        VernonOpenGLBackend.glUniformMatrix4fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
-    } else if (type == MATRIX3x3) {
+    GLuint loc = glGetUniformLocation(getProgramID(), name.c_str());
+    switch (type) {
+    case UniformType::Matrix2:
+        glUniformMatrix2fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
+        break;
+    case UniformType::Matrix3:
         glUniformMatrix3fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
-    } else if (type == VECTOR4) {
-        VernonOpenGLBackend.glUniform4fv(loc, count, static_cast<const GLfloat *>(value));
-    } else if (type == VECTOR3) {
-        VernonOpenGLBackend.glUniform3fv(loc, count, static_cast<const GLfloat *>(value));
-    } else if (type == VECTOR2) {
-        VernonOpenGLBackend.glUniform2fv(loc, count, static_cast<const GLfloat *>(value));
-    } else if (type == SCALAR_FLOAT) {
-        VernonOpenGLBackend.glUniform1fv(loc, count, static_cast<const GLfloat *>(value));
-    } else if (type == SCALAR_INT) {
-        VernonOpenGLBackend.glUniform1iv(loc, count, static_cast<const int *>(value));
-    } else if (type == SAMPLER2D) {
-        VernonOpenGLBackend.glUniform1iv(loc, count, static_cast<const int *>(value));
+        break;
+    case UniformType::Matrix4:
+        glUniformMatrix4fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
+        break;
+    case UniformType::Vector2:
+        glUniform2fv(loc, count, static_cast<const GLfloat *>(value));
+        break;
+    case UniformType::Vector3:
+        glUniform3fv(loc, count, static_cast<const GLfloat *>(value));
+        break;
+    case UniformType::Vector4:
+        glUniform4fv(loc, count, static_cast<const GLfloat *>(value));
+        break;
+    case UniformType::Float:
+        glUniform1fv(loc, count, static_cast<const GLfloat *>(value));
+        break;
+    case UniformType::Int:
+    case UniformType::Sampler2D:
+    case UniformType::Sampler3D:
+    case UniformType::SamplerBuffer:
+        glUniform1iv(loc, count, static_cast<const int *>(value));
+        break;
+    default:
+        VERNON_PANIC("Invalid UniformType");
+        break;
     }
 }
 
 void Shader::bindUniformBlock(const std::string &name) {
-    unsigned int uniformBlockIndex = VernonOpenGLBackend.glGetUniformBlockIndex(getProgramID(), name.c_str());
-    VernonOpenGLBackend.glUniformBlockBinding(getProgramID(), uniformBlockIndex, 0);
+    unsigned int uniformBlockIndex = glGetUniformBlockIndex(getProgramID(), name.c_str());
+    glUniformBlockBinding(getProgramID(), uniformBlockIndex, 0);
 }
 
 int Shader::allocateSamplerID() {
@@ -212,6 +227,17 @@ ShaderLibrary::ShaderLibrary() {
     Shader ssr;
     ssr.shaderInit(vernon_base_dir + "shaders/ssr.vert", vernon_base_dir + "shaders/ssr.frag");
     shaders_["SSR"] = ssr;
+
+    Shader skin_blinn_phong;
+    skin_blinn_phong.shaderInit(vernon_base_dir + "shaders/skin_mesh.vert",
+                                vernon_base_dir + "shaders/blinnphong.frag");
+    shaders_["SkinMeshBlinnPhong"] = skin_blinn_phong;
+
+    Shader skin_pbr;
+    skin_pbr.shaderInit(vernon_base_dir + "shaders/skin_mesh.vert", vernon_base_dir + "shaders/pbr.frag");
+    shaders_["SkinMeshPBR"] = skin_pbr;
+
+    registerFeature("EnableSkinMesh");
 }
 
 void ShaderLibrary::registerShader(const std::string &name, const Shader &shader) { shaders_[name] = shader; }

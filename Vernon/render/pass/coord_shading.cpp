@@ -56,8 +56,8 @@ void CoordinatorRenderPass::renderBatch(const DrawBatch &batch) {
 
     Shader &shader = assets_manager.getShaderByName("DefaultEdge");
     shader.shaderBind();
-    shader.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
-    shader.SetUniformLocation(camera->view().data(), MATRIX4x4, 1, "view");
+    shader.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
+    shader.SetUniformLocation(camera->view().data(), UniformType::Matrix4, 1, "view");
 
     material->loadUniformData(shader);
 
