@@ -15,8 +15,12 @@ struct SkinJointsUpdate {};
 
 class SkinComponent : public utils::EventBundle {
 public:
+    SkinComponent(std::vector<utils::Transform3f *> joints, utils::Transform3f *skeleton = nullptr,
+                  std::string name = "");
     SkinComponent(std::vector<utils::Transform3f *> joints, std::vector<Eigen::Matrix4f> inv_bind,
-                  utils::Transform3f *skeleton = nullptr);
+                  utils::Transform3f *skeleton = nullptr, std::string name = "");
+
+    const std::string &name() const;
 
     u32 jointCount() const;
 
@@ -25,6 +29,7 @@ public:
     const std::vector<Eigen::Matrix4f> &invBindMatrix() const;
 
 private:
+    std::string name_;
     // global node id
     utils::Transform3f *skeleton_{nullptr};
     std::vector<utils::Transform3f *> joints_;

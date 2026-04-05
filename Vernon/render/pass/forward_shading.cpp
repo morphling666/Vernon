@@ -18,8 +18,15 @@ void ForwardPass::render() {
     for (const auto &batch : preprocessor_->opaqueDrawList()) {
         renderBatch(batch);
     }
-    for (const auto &batch : preprocessor_->transparentDrawList()) {
-        renderBatch(batch);
+    if (!preprocessor_->transparentDrawList().empty()) {
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        for (const auto &batch : preprocessor_->transparentDrawList()) {
+            renderBatch(batch);
+        }
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
     }
 }
 

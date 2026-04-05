@@ -29,6 +29,8 @@ release
 applications/robot_simulator/imgui.ini
 scripts/source_file.yaml
 .idea
+.cursor
+specs
 cmake-build-release-visual-studio
 cmake-build-debug-visual-studio
 cmake-build-debug

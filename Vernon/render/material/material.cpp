@@ -7,9 +7,10 @@ namespace vernon::render {
 
 Material::Material(std::string name, MaterialKind kind) : name_(std::move(name)), kind_(kind) {}
 
-RenderQueue Material::queue() const { return RenderQueue::Opaque; }
-
-void Material::loadUniformData(Shader &shader) const {}
+void Material::loadUniformData(Shader &shader) const {
+    i32 ds = double_sided_ ? 1 : 0;
+    shader.SetUniformLocation(&ds, UniformType::Int, 1, "double_sided");
+}
 
 void Material::setName(const std::string &name) { name_ = name; }
 
@@ -27,47 +28,38 @@ void ColorMaterial::loadUniformData(Shader &shader) const {
     shader.SetUniformLocation(color_.data(), UniformType::Vector3, 1, "color");
 }
 
+static void initBlinnPhongFallbackTextures(Texture2D &diffuse, Texture2D &specular, Texture2D &ambient,
+                                           Texture2D &emissive, Texture2D &normal, Texture2D &occlusion) {
+    diffuse.createTexture(Eigen::Vector3f::Ones());
+    specular.createTexture(Eigen::Vector3f::Ones());
+    ambient.createTexture(Eigen::Vector3f::Ones());
+    emissive.createTexture(Eigen::Vector3f::Ones());
+    normal.createTexture(Eigen::Vector3f(0.5f, 0.5f, 1.0f));
+    occlusion.createTexture(Eigen::Vector3f::Ones());
+}
+
 BlinnPhongMaterial::BlinnPhongMaterial() : Material("BlinnPhong", MaterialKind::BlinnPhongMaterial) {
-    diffuse_map_.createTexture(diffuse_color_);
-    specular_map_.createTexture(specular_color_);
-    ambient_map_.createTexture(ambient_color_);
-    emissive_map_.createTexture(emissive_color_);
-    normal_map_.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
+    initBlinnPhongFallbackTextures(diffuse_map_, specular_map_, ambient_map_, emissive_map_, normal_map_,
+                                   occlusion_map_);
 }
 
 BlinnPhongMaterial::BlinnPhongMaterial(Eigen::Vector3f &ambient, Eigen::Vector3f &diffuse, Eigen::Vector3f &specular)
     : Material("BlinnPhong", MaterialKind::BlinnPhongMaterial), diffuse_color_(std::move(diffuse)),
       specular_color_(std::move(specular)), ambient_color_(std::move(ambient)) {
-    diffuse_map_.createTexture(diffuse_color_);
-    specular_map_.createTexture(specular_color_);
-    ambient_map_.createTexture(ambient_color_);
-    emissive_map_.createTexture(emissive_color_);
-    normal_map_.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
+    initBlinnPhongFallbackTextures(diffuse_map_, specular_map_, ambient_map_, emissive_map_, normal_map_,
+                                   occlusion_map_);
 }
 
-void BlinnPhongMaterial::setAmbientColor(const Eigen::Vector3f &Ka) {
-    ambient_color_ = Ka;
-    ambient_map_.createTexture(Ka);
-}
+void BlinnPhongMaterial::setAmbientColor(const Eigen::Vector3f &Ka) { ambient_color_ = Ka; }
 
-void BlinnPhongMaterial::setDiffuseColor(const Eigen::Vector3f &Kd) {
-    diffuse_color_ = Kd;
-    diffuse_map_.createTexture(Kd);
-}
+void BlinnPhongMaterial::setDiffuseColor(const Eigen::Vector3f &Kd) { diffuse_color_ = Kd; }
 
-void BlinnPhongMaterial::setSpecularColor(const Eigen::Vector3f &Ks) {
-    specular_color_ = Ks;
-    specular_map_.createTexture(Ks);
-}
+void BlinnPhongMaterial::setSpecularColor(const Eigen::Vector3f &Ks) { specular_color_ = Ks; }
 
-void BlinnPhongMaterial::setEmissiveColor(const Eigen::Vector3f &Ke) {
-    emissive_color_ = Ke;
-    emissive_map_.createTexture(Ke);
-}
-
-RenderQueue BlinnPhongMaterial::queue() const { return d_ < 1.0 ? RenderQueue::Transparent : RenderQueue::Opaque; }
+void BlinnPhongMaterial::setEmissiveColor(const Eigen::Vector3f &Ke) { emissive_color_ = Ke; }
 
 void BlinnPhongMaterial::loadUniformData(Shader &shader) const {
+    Material::loadUniformData(shader);
     i32 diffuse_sampler = shader.allocateSamplerID();
     shader.SetUniformLocation(&diffuse_sampler, UniformType::Sampler2D, 1, "diffuseMap");
 
@@ -88,8 +80,13 @@ void BlinnPhongMaterial::loadUniformData(Shader &shader) const {
 
     shader.SetUniformLocation(&shininess_, UniformType::Float, 1, "shininess");
 
+    float transparency = 1.0f - d_;
+    shader.SetUniformLocation(&transparency, UniformType::Float, 1, "transparency");
+    shader.SetUniformLocation(diffuse_color_.data(), UniformType::Vector3, 1, "diffuse_factor");
+    shader.SetUniformLocation(specular_color_.data(), UniformType::Vector3, 1, "specular_factor");
+    shader.SetUniformLocation(ambient_color_.data(), UniformType::Vector3, 1, "ambient_factor");
     shader.SetUniformLocation(&strength_, UniformType::Float, 1, "strength");
-    shader.SetUniformLocation(emissive_factor_.data(), UniformType::Vector3, 1, "emissive_factor");
+    shader.SetUniformLocation(emissive_color_.data(), UniformType::Vector3, 1, "emissive_factor");
 
     diffuse_map_.bindTexture(GL_TEXTURE0 + diffuse_sampler);
     specular_map_.bindTexture(GL_TEXTURE0 + specular_sampler);
@@ -99,23 +96,28 @@ void BlinnPhongMaterial::loadUniformData(Shader &shader) const {
     occlusion_map_.bindTexture(GL_TEXTURE0 + occlusion_sampler);
 }
 
-PBRMaterial::PBRMaterial() : Material("PBR", MaterialKind::PBRMaterial) {
+static void initPBRFallbackTextures(Texture2D &albedo, Texture2D &normal, Texture2D &emissive, Texture2D &occlusion,
+                                    Texture2D &roughness_metallic, Texture2D &emu, Texture2D &eavg) {
     std::string emu_path = vernon_base_dir + "assets/models/pbr/Eu.png";
-    emu_map_.createTexture(emu_path, true);
+    emu.createTexture(emu_path, true);
     emu_path = vernon_base_dir + "assets/models/pbr/Eavg.png";
-    eavg_map_.createTexture(emu_path, true);
-    albedo_map_.createTexture(Eigen::Vector3f(0.5, 0.5, 0.5));
-    normal_map_.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
+    eavg.createTexture(emu_path, true);
+    albedo.createTexture(Eigen::Vector3f(1.0f, 1.0f, 1.0f));
+    normal.createTexture(Eigen::Vector3f(0.5f, 0.5f, 1.0f));
+    emissive.createTexture(Eigen::Vector3f(0.0f, 0.0f, 0.0f));
+    occlusion.createTexture(Eigen::Vector3f(1.0f, 1.0f, 1.0f));
+    roughness_metallic.createTexture(Eigen::Vector3f(1.0f, 1.0f, 1.0f));
+}
+
+PBRMaterial::PBRMaterial() : Material("PBR", MaterialKind::PBRMaterial) {
+    initPBRFallbackTextures(albedo_map_, normal_map_, emissive_map_, occlusion_map_, roughness_metallic_map_, emu_map_,
+                            eavg_map_);
 }
 
 PBRMaterial::PBRMaterial(f32 roughness, f32 metallic)
     : Material("PBR", MaterialKind::PBRMaterial), roughness_(roughness), metallic_(metallic) {
-    std::string emu_path = vernon_base_dir + "assets/models/pbr/Eu.png";
-    emu_map_.createTexture(emu_path, true);
-    emu_path = vernon_base_dir + "assets/models/pbr/Eavg.png";
-    eavg_map_.createTexture(emu_path, true);
-    albedo_map_.createTexture(Eigen::Vector3f(0.5, 0.5, 0.5));
-    normal_map_.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
+    initPBRFallbackTextures(albedo_map_, normal_map_, emissive_map_, occlusion_map_, roughness_metallic_map_, emu_map_,
+                            eavg_map_);
 }
 
 void PBRMaterial::setBaseColorFactor(const Eigen::Vector4f &base_color_factor) {
@@ -131,18 +133,20 @@ void PBRMaterial::setRoughnessMetallic(const Texture2D &roughness_metallic) {
     roughness_metallic_map_ = roughness_metallic;
 }
 
-void PBRMaterial::setAlbedoColor(const Eigen::Vector3f &albedo_color) { albedo_map_.createTexture(albedo_color); }
-
 void PBRMaterial::setAlbedoMap(const std::string &filename) { albedo_map_.createTexture(filename, true); }
 
 void PBRMaterial::setNormalMap(const std::string &filename) { normal_map_.createTexture(filename, true); }
 
 void PBRMaterial::loadUniformData(Shader &shader) const {
+    Material::loadUniformData(shader);
     i32 albedo_sampler = shader.allocateSamplerID();
     shader.SetUniformLocation(&albedo_sampler, UniformType::Sampler2D, 1, "albedoMap");
 
     i32 normal_sampler = shader.allocateSamplerID();
     shader.SetUniformLocation(&normal_sampler, UniformType::Sampler2D, 1, "normalMap");
+
+    i32 mr_sampler = shader.allocateSamplerID();
+    shader.SetUniformLocation(&mr_sampler, UniformType::Sampler2D, 1, "metallicRoughnessMap");
 
     i32 emissive_sampler = shader.allocateSamplerID();
     shader.SetUniformLocation(&emissive_sampler, UniformType::Sampler2D, 1, "emissiveMap");
@@ -155,11 +159,17 @@ void PBRMaterial::loadUniformData(Shader &shader) const {
 
     i32 eavg_sampler = shader.allocateSamplerID();
     shader.SetUniformLocation(&eavg_sampler, UniformType::Sampler2D, 1, "EavgMap");
+
     shader.SetUniformLocation(&metallic_, UniformType::Float, 1, "metallic");
     shader.SetUniformLocation(&roughness_, UniformType::Float, 1, "roughness");
+    shader.SetUniformLocation(base_color_factor_.data(), UniformType::Vector4, 1, "base_color_factor");
+    shader.SetUniformLocation(emissive_factor_.data(), UniformType::Vector3, 1, "emissive_factor");
+    shader.SetUniformLocation(&strength_, UniformType::Float, 1, "strength");
+    shader.SetUniformLocation(&alpha_cutoff_, UniformType::Float, 1, "alpha_cutoff");
 
     albedo_map_.bindTexture(GL_TEXTURE0 + albedo_sampler);
     normal_map_.bindTexture(GL_TEXTURE0 + normal_sampler);
+    roughness_metallic_map_.bindTexture(GL_TEXTURE0 + mr_sampler);
     emissive_map_.bindTexture(GL_TEXTURE0 + emissive_sampler);
     occlusion_map_.bindTexture(GL_TEXTURE0 + occlusion_sampler);
 

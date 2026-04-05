@@ -25,13 +25,13 @@ uniform int light_num;
 uniform int light_id;
 uniform int cascaded_level;
 
-uniform float transparency;
-// uniform int material_type;
 uniform float metallic;
 uniform float roughness;
 uniform float strength;
+uniform float alpha_cutoff;
 uniform vec3 emissive_factor;
 uniform vec4 base_color_factor;
+uniform int double_sided;
 
 in highp vec3 outNormal;
 in highp vec3 outPos;
@@ -44,6 +44,7 @@ uniform sampler2D shadowMap[MAX_SHADOW_MAP];
 
 uniform sampler2D albedoMap;
 uniform sampler2D normalMap;
+uniform sampler2D metallicRoughnessMap;
 uniform sampler2D emissiveMap;
 uniform sampler2D occlusionMap;
 
@@ -228,10 +229,13 @@ void LocalBasis(vec3 n, out vec3 b1, out vec3 b2) {
 }
 
 vec3 ApplyTangentNormalMap() {
+    vec3 geomNormal = outNormal;
+    if (double_sided != 0 && !gl_FrontFacing)
+        geomNormal = -geomNormal;
     vec3 t, b;
-    LocalBasis(outNormal, t, b);
+    LocalBasis(geomNormal, t, b);
     vec3 nt = texture(normalMap, texCoord).xyz * 2.0 - 1.0;
-    nt = normalize(nt.x * t + nt.y * b + nt.z * outNormal);
+    nt = normalize(nt.x * t + nt.y * b + nt.z * geomNormal);
     return nt;
 }
 
@@ -279,24 +283,22 @@ vec3 AverageFresnel(vec3 r, vec3 g)
            + 0.19744*g*r + 0.0360605*g*g*r - 0.2586*g*r*r;
 }
 
-vec3 MultiScatterBRDF(float NdotL, float NdotV)
+vec3 MultiScatterBRDF(float NdotL, float NdotV, float r)
 {
-    vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
+    vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2)) * base_color_factor.rgb;
 
-    vec3 E_o = texture(EmuMap, vec2(NdotV, roughness)).xyz;
-    vec3 E_i = texture(EmuMap, vec2(NdotL, roughness)).xyz;
+    vec3 E_o = texture(EmuMap, vec2(NdotV, r)).xyz;
+    vec3 E_i = texture(EmuMap, vec2(NdotL, r)).xyz;
 
-    vec3 E_avg = texture(EavgMap, vec2(0, roughness)).xyz;
-    // copper
+    vec3 E_avg = texture(EavgMap, vec2(0, r)).xyz;
+    vec3 one_minus_Eavg = max(vec3(1.0) - E_avg, vec3(EPS));
+
     vec3 edgetint = vec3(0.827, 0.792, 0.678);
     vec3 F_avg = AverageFresnel(albedo, edgetint);
 
-    // TODO: To calculate fms and missing energy here
-    vec3 fms = vec3((vec3(1.0) - E_o) * (vec3(1.0) - E_i) / (PI * (vec3(1.0) - E_avg)));
-    vec3 fadd = F_avg * E_avg / (vec3(1.0) - F_avg * (vec3(1.0) - E_avg));
+    vec3 fms = (vec3(1.0) - E_o) * (vec3(1.0) - E_i) / (PI * one_minus_Eavg);
+    vec3 fadd = F_avg * E_avg / (vec3(1.0) - F_avg * one_minus_Eavg);
     return fms * fadd;
-    //return vec3(0.0);
-
 }
 
 vec3 calcLightRadiance(Light light, out vec3 L) {
@@ -328,54 +330,73 @@ vec3 calcLightRadiance(Light light, out vec3 L) {
     return radiance;
 }
 
-vec3 physicalBasedRender(vec3 N) {
-    //vec3 albedo = pow(texture(albedoMap, texCoord).rgb * base_color_factor.rgb, vec3(2.2));
-    vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
-    //vec3 N = normalize(outNormal);
+vec3 physicalBasedRender(vec3 N, out float out_alpha) {
+    vec4 albedo_sample = texture(albedoMap, texCoord);
+    vec3 albedo = pow(albedo_sample.rgb, vec3(2.2)) * base_color_factor.rgb;
+    out_alpha = albedo_sample.a * base_color_factor.a;
+
+    vec4 mr_sample = texture(metallicRoughnessMap, texCoord);
+    float actual_roughness = roughness * mr_sample.g;
+    float actual_metallic  = metallic  * mr_sample.b;
+
     vec3 V = normalize(cameraPos - outPos);
     float NdotV = max(dot(N, V), 0.0);
 
     vec3 F0 = vec3(0.04);
-    F0 = mix(F0, albedo, metallic);
+    F0 = mix(F0, albedo, actual_metallic);
 
     vec3 Lo = vec3(0.0);
     vec3 L = vec3(0, 0, -1);
-    // calc all lights shading
     for(int i = 0; i < light_num; i++) {
         vec3 radiance = calcLightRadiance(lights[i], L);
         vec3 H = normalize(V + L);
         float NdotL = max(dot(N, L), 0.0);
 
-        float NDF = DistributionGGX(N, H, roughness);
-        float G   = GeometrySmith(N, V, L, roughness);
+        float NDF = DistributionGGX(N, H, actual_roughness);
+        float G   = GeometrySmith(N, V, L, actual_roughness);
         vec3 F = fresnelSchlick(F0, V, H);
 
         vec3 numerator    = NDF * G * F;
         float denominator = max((4.0 * NdotL * NdotV), 0.001);
         vec3 fmicro = numerator / denominator;
-        vec3 fms = MultiScatterBRDF(NdotL, NdotV);
-        vec3 BRDF = fmicro + fms;
+
+        vec3 kD = (vec3(1.0) - F) * (1.0 - actual_metallic);
+        vec3 diffuse = kD * albedo * INV_PI;
+
+        vec3 fms = MultiScatterBRDF(NdotL, NdotV, actual_roughness);
+        vec3 BRDF = diffuse + fmicro + fms;
         Lo += BRDF * radiance * NdotL;
     }
 
     return Lo;
 }
 
+bool inShadowMapRange(vec3 progCoord) {
+    return progCoord.x >= 0.0 && progCoord.x <= 1.0 &&
+           progCoord.y >= 0.0 && progCoord.y <= 1.0 &&
+           progCoord.z >= 0.0 && progCoord.z <= 1.0;
+}
+
 void main()
 {
-    float visibility = 1.0;
-    vec3 progCoord = calcProgCoord();
-    vec2 texelSize = 1.0 / textureSize(shadowMap[0], 0);
     vec3 N = ApplyTangentNormalMap();
-    // visibility = simpleShadowMap(progCoord, N);
-    visibility = PCF(progCoord, texelSize.x, N);
-    // visibility = PCSS(progCoord, N);
-    vec3 color = physicalBasedRender(N);
-    color = pow(color / (color + vec3(1.0)), vec3(1.0 / 2.2));
-    //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
 
-    //float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;
-    //SSAO + Reflective + Emissive
-    //color = occlusion_color * (color + emissive_color);
-    FragColor = vec4(visibility * color, 1.0 - transparency);
+    float visibility = 1.0;
+    if (cascaded_level > 0) {
+        vec3 progCoord = calcProgCoord();
+        vec2 texelSize = 1.0 / textureSize(shadowMap[0], 0);
+        visibility = PCF(progCoord, texelSize.x, N);
+    }
+
+    float alpha = 1.0;
+    vec3 color = physicalBasedRender(N, alpha);
+    if (alpha < alpha_cutoff)
+        discard;
+    color = pow(color / (color + vec3(1.0)), vec3(1.0 / 2.2));
+
+    vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
+    float occlusion = mix(1.0, texture(occlusionMap, texCoord).r, strength);
+    color = occlusion * (visibility * color + emissive_color);
+
+    FragColor = vec4(color, alpha);
 }

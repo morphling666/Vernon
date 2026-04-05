@@ -20,7 +20,7 @@ public:
         auto camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 1, 0));
         scene.addCamera(camera);
 
-        sun_light = std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
+        sun_light = std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(1.0, 1.0, 1.0));
         scene.addLight(sun_light);
 
         render_system = test_app.addSystem<RenderSystem>(&scene);
@@ -114,7 +114,7 @@ TEST_F(ForwardPassTest, ForwardPassWithAnimation) {
     render_system->addDependency(shadow_pass, forward_pass);
 
     setupSceneViewer(test_app, scene, "Forward + Animation");
-    auto captured = runAndCapture(test_app, scene.framebuffer());
+    auto captured = runAndCapture(test_app, scene.framebuffer(), 1);
     goldenImageTest(captured, vernon_base_dir + "render/tests/golden/forward_animation.png");
     // test_app.run();
 }
