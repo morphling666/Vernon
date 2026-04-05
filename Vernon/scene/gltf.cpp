@@ -45,7 +45,6 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
     const nlohmann::json &scene = root["scene"];
     const nlohmann::json &scenes = root["scenes"];
     const nlohmann::json &nodes = root["nodes"];
-    const nlohmann::json &materials = root["materials"];
     const nlohmann::json &meshes = root["meshes"];
     const nlohmann::json &accessors = root["accessors"];
     const nlohmann::json &bufferViews = root["bufferViews"];
@@ -144,88 +143,120 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
         gltfNode.emplace_back(gn);
     }
     cout << "material begin" << endl;
-    int materials_size = materials.size();
-    for (int i = 0; i < materials_size; ++i) {
-        GLTFMaterial gm;
-        if (materials[i].contains("doubleSided")) {
-            gm.doubleSided = materials[i]["doubleSided"].get<bool>();
-        }
-        if (materials[i].contains("name")) {
-            gm.name = materials[i]["name"];
-        }
-        if (materials[i].contains("normalTexture")) {
-            const nlohmann::json &norm_tex = materials[i]["normalTexture"];
-            if (norm_tex.contains("index"))
-                gm.normalTexture.index = norm_tex["index"];
-            if (norm_tex.contains("texCoord"))
-                gm.normalTexture.texCoord = norm_tex["texCoord"];
-            if (norm_tex.contains("scale"))
-                gm.normalTexture.scale = norm_tex["scale"];
-        }
-        if (materials[i].contains("pbrMetallicRoughness")) {
-            const nlohmann::json &pbr_rough = materials[i]["pbrMetallicRoughness"];
-            if (pbr_rough.contains("baseColorTexture")) {
-                const nlohmann::json &base_color_tex = pbr_rough["baseColorTexture"];
-                if (base_color_tex.contains("index"))
-                    gm.pbrMetallicRoughness.baseColorTexture.index = base_color_tex["index"];
-                if (base_color_tex.contains("texCoord"))
-                    gm.pbrMetallicRoughness.baseColorTexture.texCoord = base_color_tex["texCoord"];
+    if (root.contains("materials")) {
+        const nlohmann::json &materials = root["materials"];
+        int materials_size = materials.size();
+        for (int i = 0; i < materials_size; ++i) {
+            GLTFMaterial gm;
+            if (materials[i].contains("doubleSided")) {
+                gm.doubleSided = materials[i]["doubleSided"].get<bool>();
             }
-            if (pbr_rough.contains("baseColorFactor")) {
-                const nlohmann::json &base_color_factor = pbr_rough["baseColorFactor"];
-                gm.pbrMetallicRoughness.baseColorFactor.x() = base_color_factor[0];
-                gm.pbrMetallicRoughness.baseColorFactor.y() = base_color_factor[1];
-                gm.pbrMetallicRoughness.baseColorFactor.z() = base_color_factor[2];
-                gm.pbrMetallicRoughness.baseColorFactor.w() = base_color_factor[3];
+            if (materials[i].contains("name")) {
+                gm.name = materials[i]["name"];
             }
-            if (pbr_rough.contains("metallicFactor")) {
-                gm.pbrMetallicRoughness.metallicFactor = pbr_rough["metallicFactor"];
+            if (materials[i].contains("normalTexture")) {
+                const nlohmann::json &norm_tex = materials[i]["normalTexture"];
+                if (norm_tex.contains("index"))
+                    gm.normalTexture.index = norm_tex["index"];
+                if (norm_tex.contains("texCoord"))
+                    gm.normalTexture.texCoord = norm_tex["texCoord"];
+                if (norm_tex.contains("scale"))
+                    gm.normalTexture.scale = norm_tex["scale"];
             }
-            if (pbr_rough.contains("roughnessFactor")) {
-                gm.pbrMetallicRoughness.roughnessFactor = pbr_rough["roughnessFactor"];
+            if (materials[i].contains("pbrMetallicRoughness")) {
+                const nlohmann::json &pbr_rough = materials[i]["pbrMetallicRoughness"];
+                if (pbr_rough.contains("baseColorTexture")) {
+                    const nlohmann::json &base_color_tex = pbr_rough["baseColorTexture"];
+                    if (base_color_tex.contains("index"))
+                        gm.pbrMetallicRoughness.baseColorTexture.index = base_color_tex["index"];
+                    if (base_color_tex.contains("texCoord"))
+                        gm.pbrMetallicRoughness.baseColorTexture.texCoord = base_color_tex["texCoord"];
+                }
+                if (pbr_rough.contains("baseColorFactor")) {
+                    const nlohmann::json &base_color_factor = pbr_rough["baseColorFactor"];
+                    gm.pbrMetallicRoughness.baseColorFactor.x() = base_color_factor[0];
+                    gm.pbrMetallicRoughness.baseColorFactor.y() = base_color_factor[1];
+                    gm.pbrMetallicRoughness.baseColorFactor.z() = base_color_factor[2];
+                    gm.pbrMetallicRoughness.baseColorFactor.w() = base_color_factor[3];
+                }
+                if (pbr_rough.contains("metallicFactor")) {
+                    gm.pbrMetallicRoughness.metallicFactor = pbr_rough["metallicFactor"];
+                }
+                if (pbr_rough.contains("roughnessFactor")) {
+                    gm.pbrMetallicRoughness.roughnessFactor = pbr_rough["roughnessFactor"];
+                }
+                if (pbr_rough.contains("metallicRoughnessTexture")) {
+                    const nlohmann::json &mr_tex = pbr_rough["metallicRoughnessTexture"];
+                    if (mr_tex.contains("index"))
+                        gm.pbrMetallicRoughness.metallicRoughnessTexture.index = mr_tex["index"];
+                    if (mr_tex.contains("texCoord"))
+                        gm.pbrMetallicRoughness.metallicRoughnessTexture.texCoord = mr_tex["texCoord"];
+                }
             }
-            if (pbr_rough.contains("metallicRoughnessTexture")) {
-                const nlohmann::json &mr_tex = pbr_rough["metallicRoughnessTexture"];
-                if (mr_tex.contains("index"))
-                    gm.pbrMetallicRoughness.metallicRoughnessTexture.index = mr_tex["index"];
-                if (mr_tex.contains("texCoord"))
-                    gm.pbrMetallicRoughness.metallicRoughnessTexture.texCoord = mr_tex["texCoord"];
+            if (materials[i].contains("occlusionTexture")) {
+                const nlohmann::json &occ_tex = materials[i]["occlusionTexture"];
+                if (occ_tex.contains("index"))
+                    gm.occlusionTexture.index = occ_tex["index"];
+                if (occ_tex.contains("texCoord"))
+                    gm.occlusionTexture.texCoord = occ_tex["texCoord"];
+                if (occ_tex.contains("strength"))
+                    gm.occlusionTexture.strength = occ_tex["strength"];
             }
+            if (materials[i].contains("emissiveTexture")) {
+                const nlohmann::json &em_tex = materials[i]["emissiveTexture"];
+                if (em_tex.contains("index"))
+                    gm.emissiveTexture.index = em_tex["index"];
+                if (em_tex.contains("texCoord"))
+                    gm.emissiveTexture.texCoord = em_tex["texCoord"];
+            }
+            if (materials[i].contains("emissiveFactor")) {
+                const nlohmann::json &em_factor = materials[i]["emissiveFactor"];
+                gm.emissiveFactor.x() = em_factor[0];
+                gm.emissiveFactor.y() = em_factor[1];
+                gm.emissiveFactor.z() = em_factor[2];
+            }
+            if (materials[i].contains("alphaMode")) {
+                std::string mode = materials[i]["alphaMode"];
+                if (mode == "OPAQUE")
+                    gm.alphaMode = OPAQUE_MODE;
+                else if (mode == "MASK")
+                    gm.alphaMode = MASK_MODE;
+                else if (mode == "BLEND")
+                    gm.alphaMode = BLEND_MODE;
+            }
+            if (materials[i].contains("alphaCutoff"))
+                gm.alphaCutoff = materials[i]["alphaCutoff"];
+            if (materials[i].contains("extensions")) {
+                const nlohmann::json &exts = materials[i]["extensions"];
+                if (exts.contains("KHR_materials_clearcoat")) {
+                    const nlohmann::json &cc = exts["KHR_materials_clearcoat"];
+                    if (cc.contains("clearcoatFactor"))
+                        gm.clearcoat.clearcoatFactor = cc["clearcoatFactor"];
+                    if (cc.contains("clearcoatRoughnessFactor"))
+                        gm.clearcoat.clearcoatRoughnessFactor = cc["clearcoatRoughnessFactor"];
+                    if (cc.contains("clearcoatTexture")) {
+                        if (cc["clearcoatTexture"].contains("index"))
+                            gm.clearcoat.clearcoatTexture.index = cc["clearcoatTexture"]["index"];
+                    }
+                    if (cc.contains("clearcoatNormalTexture")) {
+                        if (cc["clearcoatNormalTexture"].contains("index"))
+                            gm.clearcoat.clearcoatNormalTexture.index = cc["clearcoatNormalTexture"]["index"];
+                        if (cc["clearcoatNormalTexture"].contains("scale"))
+                            gm.clearcoat.clearcoatNormalTexture.scale = cc["clearcoatNormalTexture"]["scale"];
+                    }
+                }
+                if (exts.contains("KHR_materials_transmission")) {
+                    const nlohmann::json &tr = exts["KHR_materials_transmission"];
+                    if (tr.contains("transmissionFactor"))
+                        gm.transmission.transmissionFactor = tr["transmissionFactor"];
+                    if (tr.contains("transmissionTexture")) {
+                        if (tr["transmissionTexture"].contains("index"))
+                            gm.transmission.transmissionTexture.index = tr["transmissionTexture"]["index"];
+                    }
+                }
+            }
+            gltfMaterial.emplace_back(gm);
         }
-        if (materials[i].contains("occlusionTexture")) {
-            const nlohmann::json &occ_tex = materials[i]["occlusionTexture"];
-            if (occ_tex.contains("index"))
-                gm.occlusionTexture.index = occ_tex["index"];
-            if (occ_tex.contains("texCoord"))
-                gm.occlusionTexture.texCoord = occ_tex["texCoord"];
-            if (occ_tex.contains("strength"))
-                gm.occlusionTexture.strength = occ_tex["strength"];
-        }
-        if (materials[i].contains("emissiveTexture")) {
-            const nlohmann::json &em_tex = materials[i]["emissiveTexture"];
-            if (em_tex.contains("index"))
-                gm.emissiveTexture.index = em_tex["index"];
-            if (em_tex.contains("texCoord"))
-                gm.emissiveTexture.texCoord = em_tex["texCoord"];
-        }
-        if (materials[i].contains("emissiveFactor")) {
-            const nlohmann::json &em_factor = materials[i]["emissiveFactor"];
-            gm.emissiveFactor.x() = em_factor[0];
-            gm.emissiveFactor.y() = em_factor[1];
-            gm.emissiveFactor.z() = em_factor[2];
-        }
-        if (materials[i].contains("alphaMode")) {
-            std::string mode = materials[i]["alphaMode"];
-            if (mode == "OPAQUE")
-                gm.alphaMode = OPAQUE_MODE;
-            else if (mode == "MASK")
-                gm.alphaMode = MASK_MODE;
-            else if (mode == "BLEND")
-                gm.alphaMode = BLEND_MODE;
-        }
-        if (materials[i].contains("alphaCutoff"))
-            gm.alphaCutoff = materials[i]["alphaCutoff"];
-        gltfMaterial.emplace_back(gm);
     }
     int meshes_size = meshes.size();
     cout << "mesh begin " << endl;
@@ -1155,9 +1186,76 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, int node_id, Object *parent) {
                             pbr_material->setOcclusionMap(occlusion_map);
                         }
                     }
-                    // materialIndexToId[material_idx] = assets_manager.registerMaterial(pbr_material);
+                    const auto &cc = gltfMaterial[material_idx].clearcoat;
+                    if (cc.clearcoatFactor > 0.0f) {
+                        pbr_material->setClearcoatFactor(cc.clearcoatFactor);
+                        pbr_material->setClearcoatRoughness(cc.clearcoatRoughnessFactor);
+                        if (cc.clearcoatTexture.index != -1) {
+                            int tex_id = cc.clearcoatTexture.index;
+                            int sampler_id = gltfTexture[tex_id].sampler;
+                            int source = gltfTexture[tex_id].source;
+                            int image_buffer_view = gltfImage[source].bufferView;
+                            render::Texture2D cc_map;
+                            if (image_buffer_view != -1) {
+                                int image_buffer = gltfBufferView[image_buffer_view].buffer;
+                                size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
+                                size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
+                                uint8_t *image_data =
+                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
+                                cc_map.createTexture(image_data, image_bytes, gltfSampler[sampler_id].texParams);
+                            } else if (gltfImage[source].uri.size()) {
+                                cc_map.createTexture(gltfImage[source].uri, gltfSampler[sampler_id].texParams);
+                            }
+                            pbr_material->setClearcoatMap(cc_map);
+                        }
+                        if (cc.clearcoatNormalTexture.index != -1) {
+                            int tex_id = cc.clearcoatNormalTexture.index;
+                            int sampler_id = gltfTexture[tex_id].sampler;
+                            int source = gltfTexture[tex_id].source;
+                            int image_buffer_view = gltfImage[source].bufferView;
+                            render::Texture2D cc_normal;
+                            if (image_buffer_view != -1) {
+                                int image_buffer = gltfBufferView[image_buffer_view].buffer;
+                                size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
+                                size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
+                                uint8_t *image_data =
+                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
+                                cc_normal.createTexture(image_data, image_bytes, gltfSampler[sampler_id].texParams);
+                            } else if (gltfImage[source].uri.size()) {
+                                cc_normal.createTexture(gltfImage[source].uri, gltfSampler[sampler_id].texParams);
+                            }
+                            pbr_material->setClearcoatNormalMap(cc_normal);
+                        }
+                    }
+                    const auto &tr = gltfMaterial[material_idx].transmission;
+                    if (tr.transmissionFactor > 0.0f) {
+                        pbr_material->setTransmissionFactor(tr.transmissionFactor);
+                        pbr_material->setRenderQueue(render::RenderQueue::Transparent);
+                        if (tr.transmissionTexture.index != -1) {
+                            int tex_id = tr.transmissionTexture.index;
+                            int sampler_id = gltfTexture[tex_id].sampler;
+                            int source = gltfTexture[tex_id].source;
+                            int image_buffer_view = gltfImage[source].bufferView;
+                            render::Texture2D tr_map;
+                            if (image_buffer_view != -1) {
+                                int image_buffer = gltfBufferView[image_buffer_view].buffer;
+                                size_t image_bytes = gltfBufferView[image_buffer_view].byteLength;
+                                size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
+                                uint8_t *image_data =
+                                    reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer].data() + image_offset);
+                                tr_map.createTexture(image_data, image_bytes, gltfSampler[sampler_id].texParams);
+                            } else if (gltfImage[source].uri.size()) {
+                                tr_map.createTexture(gltfImage[source].uri, gltfSampler[sampler_id].texParams);
+                            }
+                            pbr_material->setTransmissionMap(tr_map);
+                        }
+                    }
                     mesh_comp->setMaterial(pbr, mesh_group_name);
                 }
+            } else {
+                // assign default material
+                auto pbr = utils::makeCopyOnWrite<render::PBRMaterial>();
+                mesh_comp->setMaterial(pbr, mesh_group_name);
             }
         }
         // commit change

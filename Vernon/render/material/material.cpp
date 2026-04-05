@@ -109,15 +109,28 @@ static void initPBRFallbackTextures(Texture2D &albedo, Texture2D &normal, Textur
     roughness_metallic.createTexture(Eigen::Vector3f(1.0f, 1.0f, 1.0f));
 }
 
+static void initClearcoatFallbackTextures(Texture2D &clearcoat_map, Texture2D &clearcoat_normal) {
+    clearcoat_map.createTexture(Eigen::Vector3f(1.0f, 1.0f, 1.0f));
+    clearcoat_normal.createTexture(Eigen::Vector3f(0.5f, 0.5f, 1.0f));
+}
+
+static void initTransmissionFallbackTexture(Texture2D &transmission_map) {
+    transmission_map.createTexture(Eigen::Vector3f(1.0f, 1.0f, 1.0f));
+}
+
 PBRMaterial::PBRMaterial() : Material("PBR", MaterialKind::PBRMaterial) {
     initPBRFallbackTextures(albedo_map_, normal_map_, emissive_map_, occlusion_map_, roughness_metallic_map_, emu_map_,
                             eavg_map_);
+    initClearcoatFallbackTextures(clearcoat_map_, clearcoat_normal_map_);
+    initTransmissionFallbackTexture(transmission_map_);
 }
 
 PBRMaterial::PBRMaterial(f32 roughness, f32 metallic)
     : Material("PBR", MaterialKind::PBRMaterial), roughness_(roughness), metallic_(metallic) {
     initPBRFallbackTextures(albedo_map_, normal_map_, emissive_map_, occlusion_map_, roughness_metallic_map_, emu_map_,
                             eavg_map_);
+    initClearcoatFallbackTextures(clearcoat_map_, clearcoat_normal_map_);
+    initTransmissionFallbackTexture(transmission_map_);
 }
 
 void PBRMaterial::setBaseColorFactor(const Eigen::Vector4f &base_color_factor) {
@@ -167,14 +180,27 @@ void PBRMaterial::loadUniformData(Shader &shader) const {
     shader.SetUniformLocation(&strength_, UniformType::Float, 1, "strength");
     shader.SetUniformLocation(&alpha_cutoff_, UniformType::Float, 1, "alpha_cutoff");
 
+    i32 cc_sampler = shader.allocateSamplerID();
+    shader.SetUniformLocation(&cc_sampler, UniformType::Sampler2D, 1, "clearcoatMap");
+    i32 cc_normal_sampler = shader.allocateSamplerID();
+    shader.SetUniformLocation(&cc_normal_sampler, UniformType::Sampler2D, 1, "clearcoatNormalMap");
+    shader.SetUniformLocation(&clearcoat_factor_, UniformType::Float, 1, "clearcoat_factor");
+    shader.SetUniformLocation(&clearcoat_roughness_, UniformType::Float, 1, "clearcoat_roughness");
+
+    i32 tr_sampler = shader.allocateSamplerID();
+    shader.SetUniformLocation(&tr_sampler, UniformType::Sampler2D, 1, "transmissionMap");
+    shader.SetUniformLocation(&transmission_factor_, UniformType::Float, 1, "transmission_factor");
+
     albedo_map_.bindTexture(GL_TEXTURE0 + albedo_sampler);
     normal_map_.bindTexture(GL_TEXTURE0 + normal_sampler);
     roughness_metallic_map_.bindTexture(GL_TEXTURE0 + mr_sampler);
     emissive_map_.bindTexture(GL_TEXTURE0 + emissive_sampler);
     occlusion_map_.bindTexture(GL_TEXTURE0 + occlusion_sampler);
-
     emu_map_.bindTexture(GL_TEXTURE0 + emu_sampler);
     eavg_map_.bindTexture(GL_TEXTURE0 + eavg_sampler);
+    clearcoat_map_.bindTexture(GL_TEXTURE0 + cc_sampler);
+    clearcoat_normal_map_.bindTexture(GL_TEXTURE0 + cc_normal_sampler);
+    transmission_map_.bindTexture(GL_TEXTURE0 + tr_sampler);
 }
 
 MaterialLibrary::MaterialLibrary() {
