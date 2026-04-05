@@ -48,6 +48,14 @@ uniform sampler2D metallicRoughnessMap;
 uniform sampler2D emissiveMap;
 uniform sampler2D occlusionMap;
 
+uniform sampler2D clearcoatMap;
+uniform sampler2D clearcoatNormalMap;
+uniform float clearcoat_factor;
+uniform float clearcoat_roughness;
+
+uniform sampler2D transmissionMap;
+uniform float transmission_factor;
+
 uniform sampler2D EmuMap;
 uniform sampler2D EavgMap;
 
@@ -330,6 +338,16 @@ vec3 calcLightRadiance(Light light, out vec3 L) {
     return radiance;
 }
 
+vec3 getClearcoatNormal() {
+    vec3 geomNormal = outNormal;
+    if (double_sided != 0 && !gl_FrontFacing)
+        geomNormal = -geomNormal;
+    vec3 t, b;
+    LocalBasis(geomNormal, t, b);
+    vec3 nt = texture(clearcoatNormalMap, texCoord).xyz * 2.0 - 1.0;
+    return normalize(nt.x * t + nt.y * b + nt.z * geomNormal);
+}
+
 vec3 physicalBasedRender(vec3 N, out float out_alpha) {
     vec4 albedo_sample = texture(albedoMap, texCoord);
     vec3 albedo = pow(albedo_sample.rgb, vec3(2.2)) * base_color_factor.rgb;
@@ -344,6 +362,15 @@ vec3 physicalBasedRender(vec3 N, out float out_alpha) {
 
     vec3 F0 = vec3(0.04);
     F0 = mix(F0, albedo, actual_metallic);
+
+    float cc_factor = 0.0;
+    float cc_rough = 0.0;
+    vec3 Ncc = N;
+    if (clearcoat_factor > 0.0) {
+        cc_factor = clearcoat_factor * texture(clearcoatMap, texCoord).r;
+        cc_rough = clearcoat_roughness;
+        Ncc = getClearcoatNormal();
+    }
 
     vec3 Lo = vec3(0.0);
     vec3 L = vec3(0, 0, -1);
@@ -364,8 +391,21 @@ vec3 physicalBasedRender(vec3 N, out float out_alpha) {
         vec3 diffuse = kD * albedo * INV_PI;
 
         vec3 fms = MultiScatterBRDF(NdotL, NdotV, actual_roughness);
-        vec3 BRDF = diffuse + fmicro + fms;
-        Lo += BRDF * radiance * NdotL;
+        vec3 baseBRDF = diffuse + fmicro + fms;
+
+        if (cc_factor > 0.0) {
+            float ccNdotL = max(dot(Ncc, L), 0.0);
+            float ccNdotV = max(dot(Ncc, V), 0.0);
+            vec3 Fc = fresnelSchlick(vec3(0.04), V, H);
+            float Dc = DistributionGGX(Ncc, H, cc_rough);
+            float Gc = GeometrySmith(Ncc, V, L, cc_rough);
+            float ccDenom = max(4.0 * ccNdotL * ccNdotV, 0.001);
+            vec3 ccSpec = Dc * Gc * Fc / ccDenom;
+            Lo += (baseBRDF * (1.0 - cc_factor * Fc) * NdotL
+                   + ccSpec * cc_factor * ccNdotL) * radiance;
+        } else {
+            Lo += baseBRDF * radiance * NdotL;
+        }
     }
 
     return Lo;
@@ -397,6 +437,11 @@ void main()
     vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
     float occlusion = mix(1.0, texture(occlusionMap, texCoord).r, strength);
     color = occlusion * (visibility * color + emissive_color);
+
+    float transmission = transmission_factor * texture(transmissionMap, texCoord).r;
+    if (transmission > 0.0) {
+        alpha *= (1.0 - transmission);
+    }
 
     FragColor = vec4(color, alpha);
 }

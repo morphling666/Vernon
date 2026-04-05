@@ -182,6 +182,14 @@ public:
     void setStrength(float strength) { strength_ = strength; }
     void setEmissiveFactor(const Eigen::Vector3f &emissive_factor) { emissive_factor_ = emissive_factor; }
     void setAlphaCutoff(f32 cutoff) { alpha_cutoff_ = cutoff; }
+    // clearcoat
+    void setClearcoatFactor(f32 factor) { clearcoat_factor_ = factor; }
+    void setClearcoatRoughness(f32 roughness) { clearcoat_roughness_ = roughness; }
+    void setClearcoatMap(const render::Texture2D &map) { clearcoat_map_ = map; }
+    void setClearcoatNormalMap(const render::Texture2D &map) { clearcoat_normal_map_ = map; }
+    // transmission
+    void setTransmissionFactor(f32 factor) { transmission_factor_ = factor; }
+    void setTransmissionMap(const render::Texture2D &map) { transmission_map_ = map; }
     ~PBRMaterial() = default;
 
 private:
@@ -203,6 +211,14 @@ private:
     // energy conservation
     Texture2D emu_map_;
     Texture2D eavg_map_;
+    // clearcoat
+    f32 clearcoat_factor_{0.0f};
+    f32 clearcoat_roughness_{0.0f};
+    Texture2D clearcoat_map_;
+    Texture2D clearcoat_normal_map_;
+    // transmission
+    f32 transmission_factor_{0.0f};
+    Texture2D transmission_map_;
 };
 
 using MaterialId = size_t;

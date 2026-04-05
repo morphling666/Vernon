@@ -59,6 +59,22 @@ struct OcclusionTextureInfo : public TextureInfo {
 
 enum AlphaModeType { OPAQUE_MODE, MASK_MODE, BLEND_MODE };
 
+/// \brief KHR_materials_clearcoat
+/// \see https://www.khronos.org/registry/glTF/specs/2.0/glTF-2.0.html#KHR_materials_clearcoat
+struct ClearcoatInfo {
+    float clearcoatFactor{0.0f};
+    float clearcoatRoughnessFactor{0.0f};
+    TextureInfo clearcoatTexture;
+    NormalTextureInfo clearcoatNormalTexture;
+};
+
+/// \brief KHR_materials_transmission
+/// \see https://www.khronos.org/registry/glTF/specs/2.0/glTF-2.0.html#KHR_materials_transmission
+struct TransmissionInfo {
+    float transmissionFactor{0.0f};
+    TextureInfo transmissionTexture; // index of the texture
+};
+
 struct GLTFMaterial {
     std::string name;
     PBRMetallicRoughness pbrMetallicRoughness;
@@ -69,6 +85,9 @@ struct GLTFMaterial {
     AlphaModeType alphaMode{OPAQUE_MODE};
     float alphaCutoff{0.5};
     bool doubleSided{false};
+    // KHR extensions
+    ClearcoatInfo clearcoat;
+    TransmissionInfo transmission;
 };
 
 struct Attribute {
