@@ -20,8 +20,12 @@ public:
     MaterialKind kind() const;
 
     virtual void loadUniformData(Shader &shader) const;
-    /// \brief helper to specify opque or transparent bucket
-    virtual RenderQueue queue() const;
+
+    RenderQueue queue() const { return queue_; }
+    void setRenderQueue(RenderQueue queue) { queue_ = queue; }
+
+    bool doubleSided() const { return double_sided_; }
+    void setDoubleSided(bool ds) { double_sided_ = ds; }
 
     virtual const ShaderFeatureSet &features() const { return features_; }
 
@@ -33,6 +37,8 @@ protected:
 private:
     std::string name_;
     MaterialKind kind_;
+    RenderQueue queue_{RenderQueue::Opaque};
+    bool double_sided_{false};
     ShaderFeatureSet features_;
 };
 
@@ -52,7 +58,6 @@ class BlinnPhongMaterial : public Material {
 public:
     BlinnPhongMaterial();
     BlinnPhongMaterial(Eigen::Vector3f &ambient, Eigen::Vector3f &diffuse, Eigen::Vector3f &specular);
-    RenderQueue queue() const override;
     void loadUniformData(Shader &shader) const override;
     /// getters
     f32 shininess() const { return shininess_; }
@@ -62,7 +67,7 @@ public:
     const Eigen::Vector3f &diffuseColor() const { return diffuse_color_; }
     const Eigen::Vector3f &specularColor() const { return specular_color_; }
     const Eigen::Vector3f &emissiveColor() const { return emissive_color_; }
-    const Eigen::Vector3f &emissiveFactor() const { return emissive_factor_; }
+
     const render::Texture2D &diffuseMap() const { return diffuse_map_; }
     const render::Texture2D &specularMap() const { return specular_map_; }
     const render::Texture2D &ambientMap() const { return ambient_map_; }
@@ -78,7 +83,10 @@ public:
     void setDiffuseColor(const Eigen::Vector3f &Kd);
     void setSpecularColor(const Eigen::Vector3f &Ks);
     void setEmissiveColor(const Eigen::Vector3f &Ke);
-    void setTransparency(float alpha) { d_ = alpha; }
+    void setTransparency(float alpha) {
+        d_ = alpha;
+        setRenderQueue(alpha < 1.0f ? RenderQueue::Transparent : RenderQueue::Opaque);
+    }
     void setIllumModel(int illumin) { illum_ = illumin; }
 
     void setDiffuseMap(const render::Texture2D &diffuse_map) { diffuse_map_ = diffuse_map; }
@@ -88,7 +96,6 @@ public:
     void setEmissiveMap(const render::Texture2D &emissive_map) { emissive_map_ = emissive_map; }
     void setOcclusionMap(const render::Texture2D &occlusion_map) { occlusion_map_ = occlusion_map; }
     void setStrength(float strength) { strength_ = strength; }
-    void setEmissiveFactor(const Eigen::Vector3f &emissive_factor) { emissive_factor_ = emissive_factor; }
 
     void setDiffuseMap(const std::string &filename) {
         map_kd_ = filename;
@@ -101,12 +108,9 @@ public:
     ~BlinnPhongMaterial() {}
 
 private:
-    // color of the surface under diffuse lighting.
-    Eigen::Vector3f diffuse_color_{Eigen::Vector3f::Constant(0.5)};
-    // color of the specular highlight on the surface
-    Eigen::Vector3f specular_color_{Eigen::Vector3f::Constant(0.4)};
-    // color of the surface reflects under ambient lighting
-    Eigen::Vector3f ambient_color_{Eigen::Vector3f::Constant(0.005)};
+    Eigen::Vector3f diffuse_color_{Eigen::Vector3f::Ones()};
+    Eigen::Vector3f specular_color_{Eigen::Vector3f::Ones()};
+    Eigen::Vector3f ambient_color_{Eigen::Vector3f::Ones()};
     // color of the emissive around the surface
     Eigen::Vector3f emissive_color_{Eigen::Vector3f::Zero()};
     /* optical density (aka index of refraction) in the current material. The
@@ -144,8 +148,6 @@ private:
     Texture2D ambient_map_;
 
     Texture2D normal_map_;
-
-    Eigen::Vector3f emissive_factor_{Eigen::Vector3f::Zero()};
     // occlusion strength
     float strength_{1.0};
 
@@ -170,20 +172,21 @@ public:
     void setNormalMap(const std::string &filename);
     void setRoughnessMetallic(f32 roughness, f32 metallic);
     void setRoughnessMetallic(const Texture2D &roughness_metallic);
-
+    /// \brief if albedo map not exist, color = base_color_factor; if albedo map exists,
+    /// color = base_color_factor*albedo_map
     void setBaseColorFactor(const Eigen::Vector4f &base_color_factor);
-    void setAlbedoColor(const Eigen::Vector3f &albedo_color);
     void setAlbedoMap(const render::Texture2D &albedo_map) { albedo_map_ = albedo_map; }
     void setNormalMap(const render::Texture2D &normal_map) { normal_map_ = normal_map; }
     void setEmissiveMap(const render::Texture2D &emissive_map) { emissive_map_ = emissive_map; }
     void setOcclusionMap(const render::Texture2D &occlusion_map) { occlusion_map_ = occlusion_map; }
     void setStrength(float strength) { strength_ = strength; }
     void setEmissiveFactor(const Eigen::Vector3f &emissive_factor) { emissive_factor_ = emissive_factor; }
+    void setAlphaCutoff(f32 cutoff) { alpha_cutoff_ = cutoff; }
     ~PBRMaterial() = default;
 
 private:
-    f32 roughness_{0.2};
-    f32 metallic_{0.9};
+    f32 roughness_{1.0};
+    f32 metallic_{1.0};
 
     Eigen::Vector4f base_color_factor_{Eigen::Vector4f::Ones()};
     Texture2D albedo_map_;
@@ -192,8 +195,8 @@ private:
     Texture2D roughness_metallic_map_;
 
     Eigen::Vector3f emissive_factor_{Eigen::Vector3f::Zero()};
-    // occlusion strength
     float strength_{1.0};
+    f32 alpha_cutoff_{0.0};
 
     Texture2D emissive_map_;
     Texture2D occlusion_map_;

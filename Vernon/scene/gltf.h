@@ -139,9 +139,10 @@ struct GLTFSampler {
 };
 
 struct GLTFSkin {
-    int inverseBindMatrices;
-    std::vector<int> joints;
+    int inverseBindMatrices{-1};
     int skeleton{-1};
+    std::vector<int> joints;
+    std::string name;
 };
 
 struct AnimationChannel {

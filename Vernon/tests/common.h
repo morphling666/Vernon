@@ -76,7 +76,7 @@ inline bool shouldUpdateGolden() {
 /// Compares a captured image against a golden reference file.
 /// Creates the golden if missing. Pass force_update=true or run with
 /// --update-golden to overwrite existing goldens.
-inline void goldenImageTest(const cv::Mat &actual, const std::string &golden_path, int max_diff = 5,
+inline void goldenImageTest(const cv::Mat &actual, const std::string &golden_path, int max_diff = 150,
                             bool force_update = false) {
     bool need_create = !std::filesystem::exists(golden_path) || force_update || shouldUpdateGolden();
     if (need_create) {

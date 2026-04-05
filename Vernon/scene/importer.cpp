@@ -78,7 +78,7 @@ Option<utils::CopyOnWrite<render::PBRMaterial>> getPBRMaterial(const std::filesy
     bool has_base_color = false;
     bool has_metallic_roughtness = false;
     if (ai_mat->Get(AI_MATKEY_BASE_COLOR, base_color) == AI_SUCCESS) {
-        pbr.sharedWrite()->setAlbedoColor(Eigen::Vector3f(base_color.r, base_color.g, base_color.b));
+        pbr.sharedWrite()->setBaseColorFactor(Eigen::Vector4f(base_color.r, base_color.g, base_color.b, base_color.a));
         has_base_color = true;
     }
     float metallic = 0.9;
