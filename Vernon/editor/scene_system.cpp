@@ -1,6 +1,4 @@
 #include "scene_system.h"
-#include "render/pass/csm.h"
-#include "render/pass/forward_shading.h"
 
 namespace vernon {
 
@@ -8,7 +6,7 @@ SceneSystem::SceneSystem(std::string name) : scene_(std::move(name)) { setupScen
 
 Scene &SceneSystem::getScene() { return scene_; }
 
-void SceneSystem::update() { scene_.render(); }
+void SceneSystem::update() {}
 
 void SceneSystem::setupScene() {
     scene_.initScene();
@@ -20,91 +18,19 @@ void SceneSystem::setupScene() {
     float z_near = 0.1f;
     float z_far = 1000.0f;
     // default camera
-    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 0.0f),
-                                                              Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 0, 1));
-    default_camera->setPerspective(45.0, scene_.width(), scene_.height(), z_near, z_far);
+    PerspCameraParam param;
+    // param.eye = Eigen::Vector3f(0.0f, -2.0f, 0.0f);
+    // param.focus = Eigen::Vector3f(0, 0, 0);
+    param.eye = Eigen::Vector3f(0.0f, 2.0, 6.0);
+    param.focus = Eigen::Vector3f(0, 1.0, 0);
+    param.width = scene_.width();
+    param.height = scene_.height();
+    param.z_near = z_near;
+    param.z_far = z_far;
+    // auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
+    auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 1, 0));
     CameraId id = scene_.addCamera(default_camera);
     scene_.activeCameraById(id);
-    // setup render pass
-    // std::array<std::string, 6> faces{
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posx.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negx.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posy.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negy.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posz.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negz.jpg",
-    // };
-    std::array<std::string, 6> faces{
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/left.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/top.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/bottom.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
-    };
-    // cubemap
-    // auto *cubemap_pass = scene_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), faces);
-    auto *shadow_pass = scene_.buildRenderPass<render::ShadowMapPass>(scene_.renderContext(), sun_light.get(),
-                                                                      scene_.getMeshPass(), 2048, 2048);
-    auto *shading_pass = scene_.buildRenderPass<render::ForwardPass>(
-        scene_.renderContext(), scene_.getMeshPass(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
-
-    // cubemap_pass->prolog = [this]() {
-    //     // after shadow pass, bind default framebuffer for cubemap pass and shading pass
-    //     const render::FrameBuffer &framebuffer = scene_.framebuffer();
-    //     VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
-    //     framebuffer.bind();
-    //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    // };
-    shadow_pass->epilog = [this]() {
-        // after shadow pass, bind default framebuffer for cubemap pass and shading pass
-        const render::FrameBuffer &framebuffer = scene_.framebuffer();
-        VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
-        framebuffer.bind();
-        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    };
-    // scene_.addDependency(shadow_pass, cubemap_pass);
-    // scene_.addDependency(cubemap_pass, shading_pass);
-    scene_.addDependency(shadow_pass, shading_pass);
-}
-
-void SceneSystem::createUI(GUI &gui) {
-    Window *window = gui.buildElement<Window>("Visualizer");
-    // setup window handler
-    window->addMouseEventHandler([this](const MouseEvent &event) { std::cout << "mouse event" << std::endl; });
-    window->addKeyboardEventHandler([this](const KeyboardEvent &event) { std::cout << "keyboard event" << std::endl; });
-    window->addWheelEventHandler([this](const WheelEvent &event) { std::cout << "wheel event" << std::endl; });
-
-    window->subscribe<ResizeEvent>([this, &gui](const ResizeEvent &event) {
-        float width = event.new_size.x();
-        float height = event.new_size.y();
-        auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene_.getActiveCamera());
-        camera->setPerspective(45, width, height, camera->zNear(), camera->zFar());
-        Eigen::Vector2f resolution = event.new_size.cwiseProduct(gui.dpi());
-        scene_.resize(resolution.x(), resolution.y());
-        // gbuffer_pass->resize(resolution.x(), resolution.y());
-        // ao_pass->resize(resolution.x(), resolution.y());
-    });
-    VisualEffect &win_visual = window->styleSheet().visual;
-
-    // display framebuffer texture
-    win_visual.addVisualCallback([this, &gui](const Painter &painter) {
-        Rectangle rect;
-        rect.uv_min = Eigen::Vector2f(0, 1);
-        rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene_.framebuffer().texture(GL_COLOR_ATTACHMENT0));
-        // painter.fillRectImage(rect, ao_pass->ssaoTexture());
-        // painter.fillRectImage(rect, ao_pass->ssaoBlurTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->normalTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->positionTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->visibilityTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->depthTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->albedoTexture());
-        // painter.fillRectImage(rect, bloom_pass->bloomTexture());
-        // painter.fillRectImage(rect, scene_system->shadow_pass->getShadowTexture(0));
-        Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
-        painter.fillRectText(text_rect, utils::format("fps: {}", gui.fps()));
-    });
 }
 
 } // namespace vernon

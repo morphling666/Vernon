@@ -1,7 +1,7 @@
 #ifndef VERNON_SCENE_SYSTEM_H
 #define VERNON_SCENE_SYSTEM_H
 
-#include "arch/ui_system/gui.h"
+#include "arch/ecs/system.h"
 #include "scene/scene.h"
 
 namespace vernon {
@@ -14,7 +14,6 @@ public:
     Scene &getScene();
 
 private:
-    void createUI(GUI &gui);
     void setupScene();
     Scene scene_;
 };

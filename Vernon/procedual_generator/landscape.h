@@ -1,10 +1,10 @@
 #ifndef DIVIDETREE_H
 #define DIVIDETREE_H
 
-#include "reflection/serialization.h"
 #include "render/camera.h"
 #include "utils/parallel.h"
 #include "utils/quad_tree.h"
+#include "utils/serialization.h"
 #include "utils/types.h"
 #include <filesystem>
 #include <queue>

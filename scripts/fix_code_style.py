@@ -130,15 +130,42 @@ def file_hash(path):
     return h.hexdigest()
 
 
-def format_and_readd(files, clang_format_bin, black_bin):
+def is_cmake_file(file_name):
+    base = os.path.basename(file_name)
+    return (
+        base == "CMakeLists.txt" or os.path.splitext(file_name)[1] == ".cmake"
+    )
+
+
+def format_cmake_files(cmake_format_bin):
+    """Recursively format all CMakeLists.txt and *.cmake files under the repo root."""
+    vernon_root = os.path.abspath(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    )
+    cmake_files = glob.glob(
+        os.path.join(vernon_root, "**/CMakeLists.txt"), recursive=True
+    ) + glob.glob(os.path.join(vernon_root, "**/*.cmake"), recursive=True)
+    for file_path in cmake_files:
+        command = [cmake_format_bin, "-i", file_path]
+        print("Formatting CMake:", " ".join(command))
+        p = subprocess.Popen(command)
+        p.wait()
+        if p.returncode != 0:
+            print(f"Error formatting {file_path}")
+            sys.exit(p.returncode)
+
+
+def format_and_readd(files, clang_format_bin, black_bin, cmake_format_bin):
     for file_name in files:
         ext = os.path.splitext(file_name)[1]
         if ext in [".c", ".cpp", ".h", ".hpp"]:
             formatter = [clang_format_bin, "-style", "file", "-i", file_name]
         elif ext == ".py":
             formatter = [black_bin, file_name]
+        elif is_cmake_file(file_name):
+            formatter = [cmake_format_bin, "-i", file_name]
         else:
-            continue  # Skip non-source files
+            continue
 
         if not os.path.isfile(file_name):
             continue  # Skip deleted files
@@ -156,26 +183,27 @@ def format_and_readd(files, clang_format_bin, black_bin):
             subprocess.run(["git", "add", file_name])
 
 
-def format_all_files(clang_format_bin, black_bin):
+def format_all_files(clang_format_bin, black_bin, cmake_format_bin):
     script_dir = os.path.dirname(os.path.abspath(__file__))
     yaml_path = os.path.join(script_dir, "source_file.yaml")
     python_root = os.path.abspath(
         os.path.join(script_dir, "..", "frontend", "python")
     )
     dump_files_to_yaml()
-    # Format C++ files
     format_cpp_files(yaml_path, clang_format_bin)
-    # Format Python files
     format_python_files(python_root, black_bin)
+    format_cmake_files(cmake_format_bin)
 
 
-def format_staged_files(clang_format_bin, black_bin):
+def format_staged_files(clang_format_bin, black_bin, cmake_format_bin):
     staged_files = get_staged_files()
     if not staged_files:
         print("No staged files to format.")
         sys.exit(0)
 
-    format_and_readd(staged_files, clang_format_bin, black_bin)
+    format_and_readd(
+        staged_files, clang_format_bin, black_bin, cmake_format_bin
+    )
 
 
 if __name__ == "__main__":
@@ -184,11 +212,11 @@ if __name__ == "__main__":
         "--all", type=bool, default=False, help="format all files in vernon"
     )
     args = parser.parse_args()
-    # Use the pip-installed binaries (should be in PATH)
     clang_format_bin = find_tool("clang-format")
     black_bin = find_tool("black")
+    cmake_format_bin = find_tool("cmake-format")
 
     if not args.all:
-        format_staged_files(clang_format_bin, black_bin)
+        format_staged_files(clang_format_bin, black_bin, cmake_format_bin)
     else:
-        format_all_files(clang_format_bin, black_bin)
+        format_all_files(clang_format_bin, black_bin, cmake_format_bin)
