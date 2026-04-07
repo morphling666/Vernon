@@ -103,7 +103,7 @@ OSQPSolverInternal::Result OSQPSolverInternal::solve() {
 
     // 设置参数（使用默认参数）
     osqp_set_default_settings(&settings);
-    settings.verbose = 1; // 打印求解过程
+    settings.verbose = 0;
     // 创建求解器
     osqp_setup(&solver, &P_csc, q_.data(), &A_csc, lb.data(), ub.data(), m, n, &settings);
 
@@ -114,10 +114,6 @@ OSQPSolverInternal::Result OSQPSolverInternal::solve() {
     // ============================== 输出结果 ==============================
     if (solver->info->status_val == OSQP_SOLVED) {
         result.x = Eigen::Map<Eigen::VectorXd>(solver->solution->x, n);
-        std::cout << "optimal x:" << result.x.transpose() << std::endl;
-        std::cout << "optimal objective: " << solver->info->obj_val << std::endl;
-    } else {
-        std::cout << "solve faile! error code: " << solver->info->status_val << std::endl;
     }
 
     // ============================== 清理内存 ==============================

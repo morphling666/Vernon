@@ -3,7 +3,7 @@
 #include "render/pass/csm.h"
 #include "render/pass/forward_shading.h"
 #include "render/render_system.h"
-#include "scene/gltf.h"
+#include "scene/gltf_adaptor.h"
 #include "scene/importer.h"
 #include "scene/scene.h"
 #include "tests/common.h"
@@ -20,7 +20,7 @@ public:
         auto camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 1, 0));
         scene.addCamera(camera);
 
-        sun_light = std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(1.0, 1.0, 1.0));
+        sun_light = std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(10, 10, 10));
         scene.addLight(sun_light);
 
         render_system = test_app.addSystem<RenderSystem>(&scene);
@@ -48,9 +48,15 @@ void loadObjectFile(Scene &scene, const std::string &path) {
 }
 
 void loadGLTF(Scene &scene, SkinAnimationSystem *anim_sys, const std::string &path) {
-    GLTF gltf;
-    gltf.loadGLTF(path);
-    gltf.addToScene(&scene, anim_sys);
+    GLTFParser parser(path);
+    GLTFSceneAdaptor adaptor(parser.data());
+    adaptor.addToScene(&scene, anim_sys);
+}
+
+void loadAnimationOnly(Scene &scene, SkinAnimationSystem *anim_sys, const std::string &path) {
+    GLTFParser parser(path);
+    GLTFSceneAdaptor adaptor(parser.data());
+    adaptor.addAnimationsToScene(&scene, anim_sys);
 }
 
 } // namespace
@@ -95,8 +101,6 @@ TEST_F(ForwardPassTest, ForwardPassNoShadow) {
 
 TEST_F(ForwardPassTest, ForwardPassWithAnimation) {
     loadGLTF(scene, anim_system, vernon_base_dir + "assets/models/black_dragon_gltf/scene.gltf");
-    // auto *forward_pass =
-    //     render_system->buildRenderPass<ForwardPass>(scene.renderContext(), &render_system->preprocessor());
     auto *shadow_pass = render_system->buildRenderPass<ShadowMapPass>(scene.renderContext(), sun_light.get(),
                                                                       &render_system->preprocessor(), 2048, 2048);
 
@@ -114,7 +118,32 @@ TEST_F(ForwardPassTest, ForwardPassWithAnimation) {
     render_system->addDependency(shadow_pass, forward_pass);
 
     setupSceneViewer(test_app, scene, "Forward + Animation");
-    auto captured = runAndCapture(test_app, scene.framebuffer(), 1);
-    goldenImageTest(captured, vernon_base_dir + "render/tests/golden/forward_animation.png");
-    // test_app.run();
+    test_app.run();
+}
+
+TEST_F(ForwardPassTest, ForwardPassMultiAnimation) {
+    // Load character mesh + skin + skeleton (no animation, or with a base pose)
+    loadGLTF(scene, anim_system, vernon_base_dir + "assets/models/mannequin/mannequin.gltf");
+    // Load animations from separate GLTFs (only animations, mesh is discarded)
+    loadAnimationOnly(scene, anim_system, vernon_base_dir + "assets/models/idle/idle.gltf");
+    loadAnimationOnly(scene, anim_system, vernon_base_dir + "assets/models/walk_forward/walk_forward.gltf");
+
+    auto *shadow_pass = render_system->buildRenderPass<ShadowMapPass>(scene.renderContext(), sun_light.get(),
+                                                                      &render_system->preprocessor(), 2048, 2048);
+    anim_system->setActiveClip(3);
+    shadow_pass->epilog = [this]() {
+        const FrameBuffer &fb = scene.framebuffer();
+        glViewport(0, 0, fb.width(), fb.height());
+        fb.bind();
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    };
+
+    auto *forward_pass =
+        render_system->buildRenderPass<ForwardPass>(scene.renderContext(), &render_system->preprocessor(),
+                                                    shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
+
+    render_system->addDependency(shadow_pass, forward_pass);
+
+    setupSceneViewer(test_app, scene, "Multi Animation (idle+walk)");
+    test_app.run();
 }

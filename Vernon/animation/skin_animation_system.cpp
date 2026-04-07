@@ -9,10 +9,56 @@ namespace vernon {
 
 SkinAnimationSystem::SkinAnimationSystem(Scene *scene) : scene_(scene) {}
 
-void SkinAnimationSystem::setAnimationClips(std::vector<AnimationClip> clips) { clips_ = std::move(clips); }
+void SkinAnimationSystem::setSkeleton(std::shared_ptr<Skeleton> skeleton) { skeleton_ = std::move(skeleton); }
+
+Skeleton *SkinAnimationSystem::skeleton() const { return skeleton_.get(); }
+
+void SkinAnimationSystem::setAnimationClips(std::vector<AnimationClip> clips) {
+    clips_ = std::move(clips);
+    active_clip_ = 0;
+}
+
+void SkinAnimationSystem::addAnimationClips(std::vector<AnimationClip> clips) {
+    clips_.insert(clips_.end(), std::make_move_iterator(clips.begin()), std::make_move_iterator(clips.end()));
+}
+
+int SkinAnimationSystem::clipCount() const { return static_cast<int>(clips_.size()); }
+
+int SkinAnimationSystem::activeClipIndex() const { return active_clip_; }
+
+const std::string &SkinAnimationSystem::activeClipName() const {
+    static const std::string empty;
+    if (active_clip_ < 0 || active_clip_ >= static_cast<int>(clips_.size())) {
+        return empty;
+    }
+    return clips_[active_clip_].name;
+}
+
+void SkinAnimationSystem::setActiveClip(int index) {
+    if (index >= 0 && index < static_cast<int>(clips_.size())) {
+        active_clip_ = index;
+        reset();
+    }
+}
+
+void SkinAnimationSystem::setActiveClip(const std::string &name) {
+    for (int i = 0; i < static_cast<int>(clips_.size()); ++i) {
+        if (clips_[i].name == name) {
+            setActiveClip(i);
+            return;
+        }
+    }
+}
+
+bool SkinAnimationSystem::looping() const { return looping_; }
+
+void SkinAnimationSystem::setLooping(bool loop) { looping_ = loop; }
 
 void SkinAnimationSystem::update() {
-    if (scene_ == nullptr || clips_.empty()) {
+    if (scene_ == nullptr || !skeleton_ || clips_.empty()) {
+        return;
+    }
+    if (active_clip_ < 0 || active_clip_ >= static_cast<int>(clips_.size())) {
         return;
     }
 
@@ -37,8 +83,22 @@ struct TransformTRS {
 };
 
 void SkinAnimationSystem::evaluateSkin(float time_stamp) {
-    int active_idx = 0;
-    const auto &key_frames = clips_[active_idx].key_frames;
+    const auto &clip = clips_[active_clip_];
+    const auto &key_frames = clip.key_frames;
+
+    // compute clip duration and apply looping
+    if (looping_ && !key_frames.empty()) {
+        float duration = 0.0F;
+        for (const auto &key_frame : key_frames) {
+            if (!key_frame.timeStamp.empty()) {
+                duration = std::max(duration, key_frame.timeStamp.back());
+            }
+        }
+        if (duration > 0.0F) {
+            time_stamp = std::fmod(time_stamp, duration);
+        }
+    }
+
     std::unordered_map<utils::Transform3f *, TransformTRS> updated_joints;
     std::unordered_set<SkinComponent *> updated_skins;
     int frame_size = static_cast<int>(key_frames.size());
@@ -49,7 +109,11 @@ void SkinAnimationSystem::evaluateSkin(float time_stamp) {
             continue;
         }
 
-        // upper_bound → first timestamp > time_stamp
+        auto *joint = skeleton_->getJoint(keyframe.joint_index);
+        if (joint == nullptr) {
+            continue;
+        }
+
         auto upper = std::upper_bound(keyframe.timeStamp.begin(), keyframe.timeStamp.end(), time_stamp);
         int next_idx = static_cast<int>(upper - keyframe.timeStamp.begin());
         int prev_idx = std::max(0, next_idx - 1);
@@ -65,21 +129,22 @@ void SkinAnimationSystem::evaluateSkin(float time_stamp) {
 
         switch (keyframe.channel) {
         case TransformChannel::Translation:
-            updated_joints[keyframe.node].translation = transform;
-            updated_joints[keyframe.node].mask |= HasTranslation;
+            updated_joints[joint].translation = transform;
+            updated_joints[joint].mask |= HasTranslation;
             break;
         case TransformChannel::Rotation: {
             Eigen::Quaternionf quat(transform.w(), transform.x(), transform.y(), transform.z());
-            updated_joints[keyframe.node].rotation = quat.toRotationMatrix();
-            updated_joints[keyframe.node].mask |= HasRotation;
+            updated_joints[joint].rotation = quat.toRotationMatrix();
+            updated_joints[joint].mask |= HasRotation;
             break;
         }
         case TransformChannel::Scale:
-            updated_joints[keyframe.node].scale = transform;
-            updated_joints[keyframe.node].mask |= HasScale;
+            updated_joints[joint].scale = transform;
+            updated_joints[joint].mask |= HasScale;
             break;
         }
-        updated_skins.insert(keyframe.skins.begin(), keyframe.skins.end());
+        const auto &skins = skeleton_->skinsForJoint(keyframe.joint_index);
+        updated_skins.insert(skins.begin(), skins.end());
     }
 
     for (auto &[joint, trs] : updated_joints) {

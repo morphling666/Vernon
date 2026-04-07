@@ -1,9 +1,10 @@
+#include "env.h"
 #include "scene/gltf.h"
 #include <gtest/gtest.h>
-using namespace std;
+
 using namespace vernon;
 
 TEST(GLTFTest, GLTFLoad) {
-    GLTF gltf;
-    gltf.loadGLTF(vernon_base_dir + "assets/models/cave/cave.gltf");
+    GLTFParser parser(vernon_base_dir + "assets/models/cave/cave.gltf");
+    EXPECT_FALSE(parser.data().gltfNode.empty());
 }

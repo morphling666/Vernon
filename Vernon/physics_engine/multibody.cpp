@@ -4,7 +4,6 @@
 #include "scene/scene.h"
 #include "utils/utils.h"
 #include <memory>
-// #include "math/symbolic/symbolic.h"
 
 namespace vernon {
 namespace physics {
@@ -145,6 +144,15 @@ JointParam<T> MultibodyMinimalCoordinates<T>::calcJointParam(int joint_id, const
     } else if (auto jo = dynamic_cast<kinematics::FixedJoint *>(joint)) {
         param.XJ.setIdentity();
         param.S_comp.setIdentity();
+    } else if (auto jo = dynamic_cast<kinematics::SphericalJoint *>(joint)) {
+        Eigen::Quaternion<T> orient(q(config_idx), q(config_idx + 1), q(config_idx + 2), q(config_idx + 3));
+        Eigen::Matrix3<T> R = orient.toRotationMatrix() * rest_orient[joint_id];
+        Eigen::Matrix3<T> RT = R.transpose();
+        param.XJ.block(0, 0, 3, 3) = RT;
+        param.XJ.block(3, 3, 3, 3) = RT;
+        param.XJ.block(3, 0, 3, 3) = -RT * utils::euclideanCross(rest_origin[joint_id]);
+        param.S.block(0, 0, 3, 3).setIdentity();
+        param.vJ = param.S * gv.template segment<3>(start_idx);
     } else if (auto jo = dynamic_cast<kinematics::FloatingJoint *>(joint)) {
         Eigen::Quaternion<T> orient(q(config_idx), q(config_idx + 1), q(config_idx + 2), q(config_idx + 3));
         Eigen::Vector3<T> translate = q.template segment<3>(config_idx + 4);
@@ -460,18 +468,20 @@ void MultiBody::updateConfiguration(const Eigen::VectorXd &gv, const Eigen::Vect
     // update frame only
     for (auto it = _skeleton->joints().begin(); it != _skeleton->joints().end(); ++it) {
         int j_id = it->second->joint_id;
-        int start_idx = joint_start_index[j_id];
         int config_idx = joint_config_start_index[j_id];
-        if (auto joint = std::dynamic_pointer_cast<physics::kinematics::RevoluteJoint>(it->second)) {
+        const auto &jt = it->second;
+        if (auto joint = std::dynamic_pointer_cast<physics::kinematics::RevoluteJoint>(jt)) {
             joint->rotate(q(config_idx), joint->axis());
-        } else if (auto joint = std::dynamic_pointer_cast<physics::kinematics::ContinousJoint>(it->second)) {
+        } else if (auto joint = std::dynamic_pointer_cast<physics::kinematics::ContinousJoint>(jt)) {
             joint->rotate(q(config_idx), joint->axis());
-        } else if (auto joint = std::dynamic_pointer_cast<physics::kinematics::PrismaticJoint>(it->second)) {
+        } else if (auto joint = std::dynamic_pointer_cast<physics::kinematics::PrismaticJoint>(jt)) {
             joint->translate(q(config_idx) * joint->axis());
-        } else if (auto joint = std::dynamic_pointer_cast<physics::kinematics::PlanarJoint>(it->second)) {
+        } else if (auto joint = std::dynamic_pointer_cast<physics::kinematics::PlanarJoint>(jt)) {
             utils::println("planar");
-        } else if (auto joint = std::dynamic_pointer_cast<physics::kinematics::FloatingJoint>(it->second)) {
-            // rotation relative to rest frame
+        } else if (auto joint = std::dynamic_pointer_cast<physics::kinematics::SphericalJoint>(jt)) {
+            Eigen::Quaternionf orient(q(config_idx), q(config_idx + 1), q(config_idx + 2), q(config_idx + 3));
+            joint->rotate(orient.toRotationMatrix());
+        } else if (auto joint = std::dynamic_pointer_cast<physics::kinematics::FloatingJoint>(jt)) {
             Eigen::Quaternionf orient(q(config_idx), q(config_idx + 1), q(config_idx + 2), q(config_idx + 3));
             Eigen::Matrix4f general_trans = Eigen::Matrix4f::Identity();
             general_trans.block(0, 0, 3, 3) = orient.toRotationMatrix();
@@ -490,8 +500,25 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> MultiBody::integration(const Eigen::
         int j_id = it->second->joint_id;
         int start_idx = joint_start_index[j_id];
         int config_idx = joint_config_start_index[j_id];
-        // intergration for floating joint
-        if (auto joint = std::dynamic_pointer_cast<kinematics::FloatingJoint>(it->second)) {
+        const auto &jt = it->second;
+        if (auto joint = std::dynamic_pointer_cast<kinematics::SphericalJoint>(jt)) {
+            Eigen::Vector3d delta_w = delta_gv.segment<3>(start_idx);
+            Eigen::Quaterniond orient(q(config_idx), q(config_idx + 1), q(config_idx + 2), q(config_idx + 3));
+            Eigen::Matrix3d cur_rot = orient.toRotationMatrix();
+            next_gv.segment<3>(start_idx) += delta_w;
+            Eigen::Vector3d angular_velocity = cur_rot * next_gv.segment<3>(start_idx);
+            Eigen::Quaterniond omega(0, angular_velocity.x(), angular_velocity.y(), angular_velocity.z());
+            Eigen::Quaterniond orient_dot(0.5 * (omega * orient).coeffs());
+            orient.coeffs() += delta_t * orient_dot.coeffs();
+            orient.normalize();
+
+            next_configuration(config_idx) = orient.w();
+            next_configuration(config_idx + 1) = orient.x();
+            next_configuration(config_idx + 2) = orient.y();
+            next_configuration(config_idx + 3) = orient.z();
+            Eigen::Matrix3d new_rot = orient.toRotationMatrix();
+            next_gv.segment<3>(start_idx) = new_rot.transpose() * angular_velocity;
+        } else if (auto joint = std::dynamic_pointer_cast<kinematics::FloatingJoint>(jt)) {
             // w and v in current frame
             Eigen::Vector3d delta_w = delta_gv.segment<3>(start_idx);
             Eigen::Vector3d delta_v = delta_gv.segment<3>(start_idx + 3);
@@ -520,7 +547,7 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> MultiBody::integration(const Eigen::
             // update translate
             next_configuration.segment<3>(config_idx + 4) += (linear_velocity * delta_t);
         } else {
-            int dof = it->second->degreeOfFreedom();
+            int dof = jt->degreeOfFreedom();
             next_gv.segment(start_idx, dof) += delta_gv.segment(start_idx, dof);
             next_configuration.segment(config_idx, dof) += next_gv.segment(start_idx, dof) * delta_t;
         }

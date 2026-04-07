@@ -90,6 +90,7 @@ public:
     const MeshTy *getMesh() const { return mesh_.get(); }
 
     const SkinComponent *getSkin() const { return skin_.get(); }
+    SkinComponent *getSkin() { return skin_.get(); }
 
     const std::unordered_map<std::string, utils::CopyOnWrite<render::Material>> &materials() const {
         return materials_;
