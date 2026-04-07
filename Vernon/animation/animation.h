@@ -10,8 +10,7 @@ enum class InterpolationType : u8 { Linear, Step, CubicSpline };
 struct KeyFrame {
     InterpolationType interpolation{InterpolationType::Linear};
     TransformChannel channel;
-    utils::Transform3f *node{nullptr};
-    std::unordered_set<SkinComponent *> skins;
+    int joint_index{-1};
     std::vector<float> timeStamp;
     std::vector<Eigen::VectorXf> transform;
 };

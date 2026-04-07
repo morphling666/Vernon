@@ -31,7 +31,7 @@
 #include "robotics/robot.h"
 #include "robotics/urdf_loader.h"
 #include "scene/component/mesh_component.h"
-#include "scene/gltf.h"
+#include "scene/gltf_adaptor.h"
 #include "scene/importer.h"
 #include "utils/format.hpp"
 #include <cstdlib>
@@ -534,12 +534,9 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
 
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {
     // load gltf scene
-    GLTF gltf;
-    // std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";
-    // std::string scene_path = vernon_base_dir + "assets/models/black_dragon_gltf/scene.gltf";
-    // std::string scene_path = vernon_base_dir + "assets/models/skull_salazar_downloadable/scene.gltf";
-    gltf.loadGLTF(path);
-    gltf.addToScene(&scene_);
+    GLTFParser parser(path);
+    GLTFSceneAdaptor adaptor(parser.data());
+    adaptor.addToScene(&scene_);
 }
 
 void RobotSim::loadObjectFile(const std::string &path) {

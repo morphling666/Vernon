@@ -3,7 +3,7 @@
 #include "geometry/plane.h"
 #include "imgui.h"
 #include "logger/logger.h"
-#include "scene/gltf.h"
+#include "scene/gltf_adaptor.h"
 
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
@@ -258,10 +258,9 @@ void Client::sceneSetup() {
     scene->addObject(std::make_shared<geometry::Object>(
         std::make_shared<geometry::PolygonMesh>(vernon_base_dir + "assets/models/mary/Marry.obj")));
     // load gltf scene
-    // GLTF gltf;
-    // std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";
-    // gltf.loadGLTF(scene_path);
-    // gltf.addToScene(scene.get());
+    // GLTFParser parser(vernon_base_dir + "assets/models/cave/cave.gltf");
+    // GLTFSceneAdaptor adaptor(parser.data());
+    // adaptor.addToScene(scene.get());
     // std::shared_ptr<geometry::DoubleArrow> double_arrow = std::make_shared<geometry::DoubleArrow>();
     // double_arrow->paintColor(Eigen::Vector3f(1,0,0));
     // scene->AddObject(double_arrow);

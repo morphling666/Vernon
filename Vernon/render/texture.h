@@ -247,7 +247,7 @@ public:
         create_texture_(img.data);
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
-    void createTexture(uint8_t *data, size_t data_bytes, bool flip = false) {
+    void createTexture(const uint8_t *data, size_t data_bytes, bool flip = false) {
         std::vector<uint8_t> img_data(data, data + data_bytes);
         cv::Mat img = cv::imdecode(cv::Mat(img_data), cv::IMREAD_UNCHANGED);
         if (img.channels() == 1) {
@@ -281,11 +281,13 @@ public:
         create_texture_(img.data);
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
-    void createTexture(const std::string &texture_path, std::vector<GLTextureParameter> &params, bool flip = false) {
+    void createTexture(const std::string &texture_path, const std::vector<GLTextureParameter> &params,
+                       bool flip = false) {
         param_list_ = params;
         createTexture(texture_path, flip);
     }
-    void createTexture(uint8_t *data, size_t data_bytes, std::vector<GLTextureParameter> &params, bool flip = false) {
+    void createTexture(const uint8_t *data, size_t data_bytes, const std::vector<GLTextureParameter> &params,
+                       bool flip = false) {
         param_list_ = params;
         createTexture(data, data_bytes, flip);
     }

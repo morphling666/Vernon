@@ -1,8 +1,8 @@
 #ifndef GLTF_H
 #define GLTF_H
 
-#include "animation/skin_animation_system.h"
-#include "scene/scene.h"
+#include "animation/animation.h"
+#include "render/texture.h"
 #include <Eigen/Eigen>
 #include <filesystem>
 #include <fstream>
@@ -201,60 +201,38 @@ struct GLTFChunk {
     uint8_t *chunkData;
 };
 
-class GLTF {
-public:
-    GLTF() = default;
-    void loadGLTF(const std::filesystem::path &filename);
-    void addToScene(Scene *scene, SkinAnimationSystem *anim_sys = nullptr);
-
-private:
-    void parserBinaryFormat(const std::filesystem::path &filename, std::fstream &gltf);
-    void jsonParser(const std::filesystem::path &filename, const nlohmann::json &root);
-    void recursiveGLTFNodeHandle(Scene *scene, int node_id, Object *parent = nullptr);
-
-    void buildSkinComponent(int skin_idx, DeformableMeshComponent *mesh);
-
-    int fillPositionData(int pos_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base);
-    void fillFaceIndex(int indices_idx, geometry::DeformableMesh *mesh,
-                       const std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base,
-                       const std::string &mesh_group_name);
-    void fillJointData(std::vector<int> &joint_indices, int skin_idx,
-                       std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base);
-    void fillTexCoordData(std::vector<int> &tex_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr,
-                          VertexId vid_base);
-    void fillNormalData(int norm_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base);
-    void fillWeightData(std::vector<int> &weight_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr,
-                        VertexId vid_base);
-    void fillSkinInvBindMatrices(int skin_idx);
-    void fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame);
-    void fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame);
-
-    GLTFHeader header;
+/// All parsed data from a .gltf / .glb file.
+struct GLTFData {
+    GLTFHeader header{};
     std::vector<GLTFScene> gltfScene;
     std::vector<GLTFNode> gltfNode;
     std::vector<GLTFMaterial> gltfMaterial;
-    std::unordered_map<int, render::MaterialId> materialIndexToId;
     std::vector<GLTFMesh> gltfMesh;
     std::vector<GLTFAccessor> gltfAccessor;
     std::vector<GLTFTexture> gltfTexture;
     std::vector<GLTFImage> gltfImage;
     std::vector<GLTFSampler> gltfSampler;
     std::vector<GLTFSkin> gltfSkin;
-    // {node_id, skin_id}
-    std::unordered_map<int, int> skin_map;
-    // {skin_id, skin}
-    std::unordered_map<int, std::shared_ptr<SkinComponent>> skin_components;
-    // {joint, {skins}}
-    std::unordered_map<int, std::unordered_set<SkinComponent *>> joint_skin_map;
-    // {skin_id, invbind}
-    std::unordered_map<int, std::vector<Eigen::Matrix4f>> skin_invbind;
-    // {node_id, {obj, mesh}}
-    std::unordered_map<int, std::pair<Object *, DeformableMeshComponent *>> node_map;
     std::vector<GLTFAnimation> gltfAnimation;
     std::vector<GLTFBufferView> gltfBufferView;
     std::vector<std::vector<u8>> gltfBufferData;
     std::string generator;
     std::string version;
+};
+
+/// Parses .gltf / .glb files into GLTFData.
+/// Does not build engine-native objects -- use GLTFSceneAdaptor for that.
+class GLTFParser {
+public:
+    explicit GLTFParser(const std::filesystem::path &filename);
+
+    const GLTFData &data() const { return data_; }
+
+private:
+    void parseBinaryFormat(const std::filesystem::path &filename, std::fstream &stream);
+    void parseJson(const std::filesystem::path &filename, const nlohmann::json &root);
+
+    GLTFData data_;
 };
 
 } // namespace vernon
