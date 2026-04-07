@@ -2,7 +2,6 @@
 #define RENDER_H
 
 #include "gbuffer.h"
-#include "reflection/reflection.h"
 #include "render/prt.h"
 #include "shader.h"
 #include "utils/module.h"
@@ -16,38 +15,6 @@ class Scene;
 class Camera;
 
 namespace render {
-
-struct Sampler2D {
-    Sampler2D() { sampler = -1; }
-    Sampler2D(const std::string &path);
-    Sampler2D(const Sampler2D &s) {
-        tex_name = s.tex_name;
-        sampler = s.sampler;
-        texture = s.texture;
-    }
-    Sampler2D &operator=(const Sampler2D &s) {
-        sampler = s.sampler;
-        tex_name = s.tex_name;
-        texture = s.texture;
-        return *this;
-    }
-    void generateSamplerID(Shader &shader) { sampler = shader.allocateSamplerID(); }
-    int sampler;
-    Texture2D texture;
-    std::string tex_name;
-};
-
-struct UniformAttribute {
-    UniformAttribute();
-    UniformAttribute(UniformType type, int count, void *ptr);
-    UniformAttribute(const UniformAttribute &attr);
-    UniformAttribute &operator=(const UniformAttribute &attr);
-    UniformType type;
-    int count;
-    void *ptr;
-    std::any value;
-    std::string name;
-};
 
 struct RenderContext {
     Scene *scene;
@@ -135,14 +102,6 @@ public:
 };
 
 } // namespace render
-
-CLASS_REFLECTION(render::Sampler2D)
-FIELD_BEGIN(Sampler2D)
-FIELD(tex_name, render::Sampler2D, PROPERTY("Img Panel", "IMG (*.jpg *.jpeg *.png)"), PROPERTY("Hint", "texture path"))
-FIELD_END
-REGISTER_TO_F(ClassFactory)
-CLASS_REFLECTION_END
-
 } // namespace vernon
 
 #endif

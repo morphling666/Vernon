@@ -1,0 +1,9 @@
+# cmake-format (cmakelang) — keep roughly aligned with .clang-format (120 cols, 4-space indent).
+format:
+  line_width: 120
+  tab_size: 4
+  max_subargs_per_line: 6
+  max_pargs_hwrap: 3
+  dangle_parens: false
+  enable_sort: true
+  autosort: true

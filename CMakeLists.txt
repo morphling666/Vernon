@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.11)
 
-project(Vernon VERSION 0.1 LANGUAGES C CXX)
+project(
+    Vernon
+    VERSION 0.1
+    LANGUAGES C CXX)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
@@ -10,12 +13,14 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # Use CCACHE for Vernon building
-set(VERNON_BUILD_USE_CCACHE OFF CACHE BOOL "Use CCache for Vernon building")
+set(VERNON_BUILD_USE_CCACHE
+    OFF
+    CACHE BOOL "Use CCache for Vernon building")
 
-if (VERNON_BUILD_USE_CCACHE)
+if(VERNON_BUILD_USE_CCACHE)
     find_program(CCACHE_PROGRAM ccache)
 
-    if (CCACHE_PROGRAM)
+    if(CCACHE_PROGRAM)
         set_property(GLOBAL PROPERTY RULE_LAUNCH_COMPILE "${CCACHE_PROGRAM}")
         message(STATUS "CCACHE: ON ${CCACHE_PROGRAM}")
     else()
@@ -28,37 +33,54 @@ endif()
 option(ENABLE_ISAACLAB "Enable Isaac Lab integration" OFF)
 option(VERNON_ENABLE_WARNING_AS_ERROR "Wether to enable warning-as-error detection for Vernon" OFF)
 option(VERNON_ENABLE_SANITIZERS "Enable AddressSanitizer + UBSan (use with Debug or RelWithDebInfo)" OFF)
-option(VERNON_ENABLE_TSAN "Enable ThreadSanitizer for data-race detection (GCC/Clang only; mutually exclusive with VERNON_ENABLE_SANITIZERS)" OFF)
+option(
+    VERNON_ENABLE_TSAN
+    "Enable ThreadSanitizer for data-race detection (GCC/Clang only; mutually exclusive with VERNON_ENABLE_SANITIZERS)"
+    OFF)
 option(VERNON_ENABLE_FUZZER "Build fuzz targets with libFuzzer (requires Clang)" OFF)
-if(VERNON_ENABLE_FUZZER AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    message(FATAL_ERROR "VERNON_ENABLE_FUZZER requires Clang (libFuzzer is not available with ${CMAKE_CXX_COMPILER_ID})")
+if(VERNON_ENABLE_FUZZER
+   AND NOT
+       CMAKE_CXX_COMPILER_ID
+       MATCHES
+       "Clang")
+    message(
+        FATAL_ERROR "VERNON_ENABLE_FUZZER requires Clang (libFuzzer is not available with ${CMAKE_CXX_COMPILER_ID})")
 endif()
 
 if(VERNON_ENABLE_WARNING_AS_ERROR)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
         string(APPEND CMAKE_CXX_FLAGS " /W4 /WX")
     else()
-        string(APPEND CMAKE_CXX_FLAGS " -Wall -Wextra -Werror -Wno-unused-but-set-parameter -Wno-unused-variable -Wno-unused-but-set-variable -Wno-address")
+        string(
+            APPEND
+            CMAKE_CXX_FLAGS
+            " -Wall -Wextra -Werror -Wno-unused-but-set-parameter -Wno-unused-variable -Wno-unused-but-set-variable -Wno-address"
+        )
     endif()
 endif()
 
 add_compile_definitions(PROJECT_DIR=${CMAKE_CURRENT_SOURCE_DIR}/Vernon)
 
-
-# Optional sanitizers for Debug (diagnose memory/UB/thread bugs).
-# ASan+UBSan and TSan are mutually exclusive (cannot link in one binary).
+# Optional sanitizers for Debug (diagnose memory/UB/thread bugs). ASan+UBSan and TSan are mutually exclusive (cannot
+# link in one binary).
 if(VERNON_ENABLE_TSAN AND VERNON_ENABLE_SANITIZERS)
     message(FATAL_ERROR "VERNON_ENABLE_TSAN and VERNON_ENABLE_SANITIZERS cannot both be ON; choose one.")
 endif()
 if(VERNON_ENABLE_TSAN)
     # Set default build type if none is specified
     if(NOT CMAKE_BUILD_TYPE)
-        set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Default to Debug build type" FORCE)
+        set(CMAKE_BUILD_TYPE
+            "Debug"
+            CACHE STRING "Default to Debug build type" FORCE)
     endif()
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         set(TSAN_FLAGS "-fsanitize=thread -fno-omit-frame-pointer -g")
-        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${TSAN_FLAGS}" CACHE STRING "" FORCE)
-        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${TSAN_FLAGS}" CACHE STRING "" FORCE)
+        set(CMAKE_CXX_FLAGS
+            "${CMAKE_CXX_FLAGS} ${TSAN_FLAGS}"
+            CACHE STRING "" FORCE)
+        set(CMAKE_EXE_LINKER_FLAGS
+            "${CMAKE_EXE_LINKER_FLAGS} ${TSAN_FLAGS}"
+            CACHE STRING "" FORCE)
         message(STATUS "Sanitizers enabled: ThreadSanitizer (data races)")
     else()
         message(WARNING "ThreadSanitizer is only supported with GCC/Clang; VERNON_ENABLE_TSAN ignored.")
@@ -66,25 +88,37 @@ if(VERNON_ENABLE_TSAN)
 elseif(VERNON_ENABLE_SANITIZERS)
     # Set default build type if none is specified
     if(NOT CMAKE_BUILD_TYPE)
-        set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Default to Debug build type" FORCE)
+        set(CMAKE_BUILD_TYPE
+            "Debug"
+            CACHE STRING "Default to Debug build type" FORCE)
     endif()
     # AddressSanitizer (+ UBSan on GCC/Clang) for memory/UB bugs
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         set(SANITIZER_FLAGS "-fsanitize=address,undefined -fno-omit-frame-pointer -g")
-        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${SANITIZER_FLAGS}" CACHE STRING "" FORCE)
-        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${SANITIZER_FLAGS}" CACHE STRING "" FORCE)
+        set(CMAKE_CXX_FLAGS
+            "${CMAKE_CXX_FLAGS} ${SANITIZER_FLAGS}"
+            CACHE STRING "" FORCE)
+        set(CMAKE_EXE_LINKER_FLAGS
+            "${CMAKE_EXE_LINKER_FLAGS} ${SANITIZER_FLAGS}"
+            CACHE STRING "" FORCE)
         message(STATUS "Sanitizers enabled: AddressSanitizer + UndefinedBehaviorSanitizer")
     elseif(MSVC)
         set(SANITIZER_FLAGS "/fsanitize=address")
-        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${SANITIZER_FLAGS}" CACHE STRING "" FORCE)
-        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${SANITIZER_FLAGS}" CACHE STRING "" FORCE)
+        set(CMAKE_CXX_FLAGS
+            "${CMAKE_CXX_FLAGS} ${SANITIZER_FLAGS}"
+            CACHE STRING "" FORCE)
+        set(CMAKE_EXE_LINKER_FLAGS
+            "${CMAKE_EXE_LINKER_FLAGS} ${SANITIZER_FLAGS}"
+            CACHE STRING "" FORCE)
         message(STATUS "Sanitizers enabled: AddressSanitizer (MSVC)")
     endif()
 endif()
 
 # Set default build type if none is specified
 if(NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Default to Release build type" FORCE)
+    set(CMAKE_BUILD_TYPE
+        "Release"
+        CACHE STRING "Default to Release build type" FORCE)
 endif()
 
 # install python venv
@@ -93,7 +127,9 @@ include(cmake/PythonVenv.cmake)
 # add git pre-commit hook which using python script
 include(cmake/GitHook.cmake)
 
-set(BUILD_TESTING OFF CACHE BOOL "Disable testing for external library" FORCE)
+set(BUILD_TESTING
+    OFF
+    CACHE BOOL "Disable testing for external library" FORCE)
 
 include(cmake/IncludeEigen.cmake)
 include(cmake/IncludeGTest.cmake)
@@ -122,14 +158,17 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     # Add SDL.xcodeproj as subproject
     include(ExternalProject)
 
-    ExternalProject_Add(SDLFramework
+    ExternalProject_Add(
+        SDLFramework
         SOURCE_DIR ${CMAKE_SOURCE_DIR}/third_party/SDL/Xcode/SDL
         CONFIGURE_COMMAND ""
-        BUILD_COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> xcodebuild -project SDL.xcodeproj -scheme SDL3 -sdk iphonesimulator -configuration ${CMAKE_BUILD_TYPE} CONFIGURATION_BUILD_DIR=${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator
+        BUILD_COMMAND
+            ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> xcodebuild -project SDL.xcodeproj -scheme SDL3 -sdk iphonesimulator
+            -configuration ${CMAKE_BUILD_TYPE}
+            CONFIGURATION_BUILD_DIR=${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator
         INSTALL_COMMAND ""
-        BUILD_BYPRODUCTS ${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator/SDL3.framework
-    )  
-    
+        BUILD_BYPRODUCTS ${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator/SDL3.framework)
+
     # Set SDL3 framework path for VCore
     set(SDL3_FRAMEWORK_PATH ${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator)
     message(STATUS "SDL3 Framework Path: ${SDL3_FRAMEWORK_PATH}")
@@ -150,7 +189,9 @@ include_directories(${tinyxml2_SOURCE_DIR})
 include_directories(${OpenCV_INCLUDE_DIRS})
 
 # Detect if the current build is desktop (macOS, Windows, Linux)
-if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" OR CMAKE_SYSTEM_NAME STREQUAL "Windows" OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin"
+   OR CMAKE_SYSTEM_NAME STREQUAL "Windows"
+   OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(IS_DESKTOP TRUE)
 else()
     set(IS_DESKTOP FALSE)
@@ -159,7 +200,7 @@ endif()
 # Optionally, print for debug
 message(STATUS "IS_DESKTOP = ${IS_DESKTOP}")
 
-if (WIN32)
+if(WIN32)
     # MSVC build need bigobj
     string(APPEND CMAKE_CXX_FLAGS " /bigobj")
     # windows need OpenGL
@@ -205,92 +246,127 @@ else()
     file(GLOB GL_SOURCES Vernon/backends/OpenGL/gles3/src/*.c)
 endif()
 
-file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
-    Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp
+file(
+    GLOB
+    BASE_SOURCES
+    Vernon/scene/*.cpp
+    Vernon/env.cpp
+    Vernon/animation/*.cpp
+    Vernon/stroke/stroke.cpp
+    Vernon/procedual_generator/*.cpp
+    Vernon/utils/*.cpp
+    Vernon/logger/*.cpp
     ${GL_SOURCES})
 
-if (WIN32)
-    # generate static lib on windows now
-    # TODO: modify code to support dynamic lib
-    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json NLopt::nlopt assimp::assimp symengine SDL3::SDL3 lua::lua sol2::sol2 tinyxml2 osqp ${OpenCV_LIBS} ${OPENGL_LIBRARIES}
-    )
+if(WIN32)
+    # generate static lib on windows now TODO: modify code to support dynamic lib
+    add_library(
+        VCore STATIC
+        ${BASE_SOURCES}
+        ${GEOMETRY_SOURCE}
+        ${EXTERNAL_SOURCE}
+        ${ARCH_SOURCE}
+        ${RENDER_SOURCE}
+        ${ROBOTICS_SOURCE}
+        ${MATH_SOURCE}
+        ${PHYSICS_SOURCE}
+        ${EDITOR_SOURCE})
+    target_link_libraries(
+        VCore
+        PUBLIC nlohmann_json::nlohmann_json
+               NLopt::nlopt
+               assimp::assimp
+               symengine
+               SDL3::SDL3
+               lua::lua
+               sol2::sol2
+               tinyxml2
+               osqp
+               ${OpenCV_LIBS}
+               ${OPENGL_LIBRARIES})
 
     message(OPENGL_LIBRARIES="${OPENGL_LIBRARIES}")
 
-    if (IS_DESKTOP)
+    if(IS_DESKTOP)
         pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
         target_link_libraries(libvcore PRIVATE VCore)
-        set_target_properties(libvcore PROPERTIES
-            LIBRARY_OUTPUT_DIRECTORY_DEBUG         ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-            LIBRARY_OUTPUT_DIRECTORY_RELEASE       ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-            LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-            LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL    ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-        )
+        set_target_properties(
+            libvcore
+            PROPERTIES LIBRARY_OUTPUT_DIRECTORY_DEBUG ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+                       LIBRARY_OUTPUT_DIRECTORY_RELEASE ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+                       LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
+                       LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
     endif()
 elseif(APPLE)
     # link_directories(${IPOPT_LIBRARIES})
-    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
+    add_library(
+        VCore SHARED
+        ${BASE_SOURCES}
+        ${GEOMETRY_SOURCE}
+        ${EXTERNAL_SOURCE}
+        ${ARCH_SOURCE}
+        ${RENDER_SOURCE}
+        ${ROBOTICS_SOURCE}
+        ${MATH_SOURCE}
+        ${PHYSICS_SOURCE}
+        ${EDITOR_SOURCE})
     if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-        target_link_libraries(VCore PUBLIC
-            nlohmann_json::nlohmann_json
-            NLopt::nlopt
-            assimp::assimp
-            symengine 
-            lua::lua
-            sol2::sol2
-            tinyxml2
-            osqp
-            ${OpenCV_LIBS}
-            "-F${SDL3_FRAMEWORK_PATH}"
-            "-framework SDL3"
-            ${OpenGLES_LIB}
-            ${UIKit_LIB}
-            ${QuartzCore_LIB}
-            ${CoreGraphics_LIB}
-            ${CoreFoundation_LIB}
-        )
+        target_link_libraries(
+            VCore
+            PUBLIC nlohmann_json::nlohmann_json
+                   NLopt::nlopt
+                   assimp::assimp
+                   symengine
+                   lua::lua
+                   sol2::sol2
+                   tinyxml2
+                   osqp
+                   ${OpenCV_LIBS}
+                   "-F${SDL3_FRAMEWORK_PATH}"
+                   "-framework SDL3"
+                   ${OpenGLES_LIB}
+                   ${UIKit_LIB}
+                   ${QuartzCore_LIB}
+                   ${CoreGraphics_LIB}
+                   ${CoreFoundation_LIB})
         message("OpenGLES_LIB=${OpenGLES_LIB}")
         message("UIKit_LIB=${UIKit_LIB}")
         message("QuartzCore_LIB=${QuartzCore_LIB}")
         message("CoreGraphics_LIB=${CoreGraphics_LIB}")
         message("CoreFoundation_LIB=${CoreFoundation_LIB}")
         add_dependencies(VCore SDLFramework)
-		target_compile_definitions(VCore PRIVATE IMGUI_IMPL_OPENGL_ES3)
-		# SDL_MAIN_HANDLED
+        target_compile_definitions(VCore PRIVATE IMGUI_IMPL_OPENGL_ES3)
+        # SDL_MAIN_HANDLED
         target_include_directories(VCore PUBLIC ${CMAKE_SOURCE_DIR}/third_party/SDL/include)
-        set_target_properties(VCore PROPERTIES
-            FRAMEWORK TRUE
-            MACOSX_FRAMEWORK_IDENTIFIER personal.VCore
-        )
-        install(TARGETS VCore
+        set_target_properties(VCore PROPERTIES FRAMEWORK TRUE MACOSX_FRAMEWORK_IDENTIFIER personal.VCore)
+        install(
+            TARGETS VCore
             FRAMEWORK
             FRAMEWORK DESTINATION ${CMAKE_INSTALL_PREFIX}/Frameworks
-            ARCHIVE DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
-        )
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_PREFIX}/lib)
     else()
-        target_link_libraries(VCore PUBLIC
-            nlohmann_json::nlohmann_json
-            NLopt::nlopt
-            assimp::assimp
-            symengine
-            SDL3::SDL3
-            lua::lua
-            sol2::sol2
-            tinyxml2
-            osqp
-            ${OpenCV_LIBS}
-            ${OpenGLLIB}
-            ${CocoaLIB}
-            ${IOKitLIB}
-            ${CoreVideoLIB}
-        )
-        set_target_properties(VCore PROPERTIES
-            MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
-            MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
-            MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
-            MACOSX_BUNDLE TRUE
-        )
+        target_link_libraries(
+            VCore
+            PUBLIC nlohmann_json::nlohmann_json
+                   NLopt::nlopt
+                   assimp::assimp
+                   symengine
+                   SDL3::SDL3
+                   lua::lua
+                   sol2::sol2
+                   tinyxml2
+                   osqp
+                   ${OpenCV_LIBS}
+                   ${OpenGLLIB}
+                   ${CocoaLIB}
+                   ${IOKitLIB}
+                   ${CoreVideoLIB})
+        set_target_properties(
+            VCore
+            PROPERTIES MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
+                       MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+                       MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+                       MACOSX_BUNDLE TRUE)
     endif()
 
     message(STATUS "${eigen_SOURCE_DIR}")
@@ -299,27 +375,38 @@ elseif(APPLE)
     message(STATUS "${googletest_SOURCE_DIR}")
     message(STATUS "${OpenCV_INCLUDE_DIRS}")
 
-    if (IS_DESKTOP)
+    if(IS_DESKTOP)
         pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
         target_link_libraries(libvcore PRIVATE VCore)
-        set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
+        set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY
+                                                  ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
     endif()
 elseif(UNIX)
 
-    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE} ${EDITOR_SOURCE})
-    target_link_libraries(VCore PUBLIC
-        nlohmann_json::nlohmann_json
-        NLopt::nlopt
-        assimp::assimp
-        symengine
-        SDL3::SDL3
-        lua::lua
-        sol2::sol2
-        tinyxml2
-        osqp
-        ${OpenCV_LIBS}
-        ${OPENGL_LIBRARIES}
-    )
+    add_library(
+        VCore SHARED
+        ${BASE_SOURCES}
+        ${GEOMETRY_SOURCE}
+        ${EXTERNAL_SOURCE}
+        ${ARCH_SOURCE}
+        ${RENDER_SOURCE}
+        ${ROBOTICS_SOURCE}
+        ${MATH_SOURCE}
+        ${PHYSICS_SOURCE}
+        ${EDITOR_SOURCE})
+    target_link_libraries(
+        VCore
+        PUBLIC nlohmann_json::nlohmann_json
+               NLopt::nlopt
+               assimp::assimp
+               symengine
+               SDL3::SDL3
+               lua::lua
+               sol2::sol2
+               tinyxml2
+               osqp
+               ${OpenCV_LIBS}
+               ${OPENGL_LIBRARIES})
     message(STATUS OPENGL_LIBRARIES="${OPENGL_LIBRARIES}")
     pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
     target_link_libraries(libvcore PUBLIC VCore)
@@ -327,11 +414,10 @@ elseif(UNIX)
 endif()
 
 add_subdirectory(applications/robot_simulator)
-# add_subdirectory(applications/game)
-# add_subdirectory(applications/cache_model)
+# add_subdirectory(applications/game) add_subdirectory(applications/cache_model)
 
 # create target for Makefile, eg. make lib, make game and etc.
-if (IS_DESKTOP)
+if(IS_DESKTOP)
     # desktop using pybind
     add_custom_target(lib DEPENDS libvcore)
 else()
@@ -340,26 +426,29 @@ else()
 endif()
 
 add_custom_target(veditor DEPENDS lib Editor)
-# add_custom_target(vgame DEPENDS lib Game)
-# add_custom_target(cache_model DEPENDS CacheModel)
+# add_custom_target(vgame DEPENDS lib Game) add_custom_target(cache_model DEPENDS CacheModel)
 include_gtest()
 
 enable_testing()
 
 include_directories(${googletest_SOURCE_DIR}/googletest/include)
 
-# Apple clang 21+ libc++ ASAN annotations trigger false positive container-overflow
-# in GoogleTest during test discovery and execution. PRE_TEST defers discovery to
-# ctest time; TEST_LAUNCHER wraps both discovery and execution with the suppression.
-if(VERNON_ENABLE_SANITIZERS AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang"
+# Apple clang 21+ libc++ ASAN annotations trigger false positive container-overflow in GoogleTest during test discovery
+# and execution. PRE_TEST defers discovery to ctest time; TEST_LAUNCHER wraps both discovery and execution with the
+# suppression.
+if(VERNON_ENABLE_SANITIZERS
+   AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang"
    AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "21")
     set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE "PRE_TEST")
     cmake_policy(SET CMP0178 NEW)
-    set(CMAKE_TEST_LAUNCHER "${CMAKE_COMMAND}" "-E" "env" "ASAN_OPTIONS=detect_container_overflow=0")
+    set(CMAKE_TEST_LAUNCHER
+        "${CMAKE_COMMAND}"
+        "-E"
+        "env"
+        "ASAN_OPTIONS=detect_container_overflow=0")
 endif()
 
 add_subdirectory(Vernon/utils/tests)
-add_subdirectory(Vernon/reflection/tests)
 add_subdirectory(Vernon/logger/tests)
 add_subdirectory(Vernon/geometry/tests)
 add_subdirectory(Vernon/physics_engine/tests)
@@ -371,5 +460,15 @@ add_subdirectory(Vernon/math/tests)
 add_subdirectory(Vernon/editor/tests)
 
 # create tests target for Makefile
-add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests RenderUnitTests EditorModuleUnitTests
-    LoggerUnitTests ArchUnitTests GeometryUnitTests PhysicsUnitTests RoboticsUnitTests SceneUnitTests MathUnitTests)
+add_custom_target(
+    tests
+    DEPENDS UtilsUnitTests
+            RenderUnitTests
+            EditorModuleUnitTests
+            LoggerUnitTests
+            ArchUnitTests
+            GeometryUnitTests
+            PhysicsUnitTests
+            RoboticsUnitTests
+            SceneUnitTests
+            MathUnitTests)

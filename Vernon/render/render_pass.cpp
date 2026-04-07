@@ -4,41 +4,7 @@
 #include <memory>
 
 namespace vernon {
-
-CLASS_REGISTER(render::Sampler2D)
-
 namespace render {
-
-Sampler2D::Sampler2D(const std::string &path) {
-    tex_name = path;
-    sampler = -1;
-    texture.createTexture(path);
-}
-
-UniformAttribute::UniformAttribute() {}
-
-UniformAttribute::UniformAttribute(UniformType type_, int count_, void *ptr_) {
-    type = type_;
-    count = count_;
-    ptr = ptr_;
-}
-
-UniformAttribute::UniformAttribute(const UniformAttribute &attr) {
-    type = attr.type;
-    name = attr.name;
-    count = attr.count;
-    ptr = attr.ptr;
-    value = attr.value;
-}
-
-UniformAttribute &UniformAttribute::operator=(const UniformAttribute &attr) {
-    type = attr.type;
-    name = attr.name;
-    count = attr.count;
-    ptr = attr.ptr;
-    value = attr.value;
-    return *this;
-}
 
 void RenderPass::render() {}
 
