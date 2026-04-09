@@ -1,6 +1,8 @@
 #include "gltf_adaptor.h"
 #include "logger/logger.h"
 #include "scene/assets.h"
+#include <unordered_map>
+#include <unordered_set>
 
 using namespace std;
 using namespace Eigen;
@@ -335,7 +337,7 @@ void GLTFSceneAdaptor::fillAnimationSamperOutputData(int output_idx, KeyFrame &k
     }
 }
 
-void GLTFSceneAdaptor::recursiveNodeHandle(Scene *scene, int node_id, Object *parent) {
+void GLTFSceneAdaptor::recursiveNodeHandle(int node_id, Object *parent) {
     const GLTFNode &node = data_.gltfNode[node_id];
     int node_size = node.children.size();
 
@@ -394,206 +396,194 @@ void GLTFSceneAdaptor::recursiveNodeHandle(Scene *scene, int node_id, Object *pa
             // material data fill
             cout << "material data" << endl;
             if (material_idx != -1) {
-                if (materialIndexToId.count(material_idx)) {
-                    // material already exist
-                    render::MaterialId id = materialIndexToId[material_idx];
-                    // mesh->applyMaterial(assets_manager.getMaterialById(id), mesh_group_name);
-                } else {
-                    int norm_tex_id = data_.gltfMaterial[material_idx].normalTexture.index;
-                    int base_color_id = data_.gltfMaterial[material_idx].pbrMetallicRoughness.baseColorTexture.index;
-                    int metallic_roughness_id =
-                        data_.gltfMaterial[material_idx].pbrMetallicRoughness.metallicRoughnessTexture.index;
-                    int emissive_tex_id = data_.gltfMaterial[material_idx].emissiveTexture.index;
-                    int occlusion_tex_id = data_.gltfMaterial[material_idx].occlusionTexture.index;
-                    auto pbr = utils::makeCopyOnWrite<render::PBRMaterial>(
-                        data_.gltfMaterial[material_idx].pbrMetallicRoughness.roughnessFactor,
-                        data_.gltfMaterial[material_idx].pbrMetallicRoughness.metallicFactor);
-                    auto *pbr_material = pbr.sharedWrite();
-                    pbr_material->setName(data_.gltfMaterial[material_idx].name);
-                    pbr_material->setBaseColorFactor(
-                        data_.gltfMaterial[material_idx].pbrMetallicRoughness.baseColorFactor);
-                    pbr_material->setEmissiveFactor(data_.gltfMaterial[material_idx].emissiveFactor);
-                    pbr_material->setDoubleSided(data_.gltfMaterial[material_idx].doubleSided);
-                    if (data_.gltfMaterial[material_idx].alphaMode == BLEND_MODE) {
-                        pbr_material->setRenderQueue(render::RenderQueue::Transparent);
-                    } else if (data_.gltfMaterial[material_idx].alphaMode == MASK_MODE) {
-                        pbr_material->setAlphaCutoff(data_.gltfMaterial[material_idx].alphaCutoff);
-                    }
-
-                    if (norm_tex_id != -1) {
-                        int normSampler = data_.gltfTexture[norm_tex_id].sampler;
-
-                        int source = data_.gltfTexture[norm_tex_id].source;
-                        int image_buffer_view = data_.gltfImage[source].bufferView;
-                        render::Texture2D normal_map;
-                        if (image_buffer_view != -1) {
-                            int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
-                            size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
-                            size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
-                            const uint8_t *image_data = reinterpret_cast<const uint8_t *>(
-                                data_.gltfBufferData[image_buffer].data() + image_offset);
-                            normal_map.createTexture(image_data, image_bytes, data_.gltfSampler[normSampler].texParams);
-                            pbr_material->setNormalMap(normal_map);
-                        } else if (data_.gltfImage[source].uri.size()) {
-                            normal_map.createTexture(data_.gltfImage[source].uri,
-                                                     data_.gltfSampler[normSampler].texParams);
-                            pbr_material->setNormalMap(normal_map);
-                        }
-                    }
-                    if (base_color_id != -1) {
-                        render::Texture2D albedo_map;
-                        int albedo_sampler = data_.gltfTexture[base_color_id].sampler;
-
-                        int source = data_.gltfTexture[base_color_id].source;
-                        int image_buffer_view = data_.gltfImage[source].bufferView;
-                        if (image_buffer_view != -1) {
-                            int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
-                            size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
-                            size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
-                            const uint8_t *image_data = reinterpret_cast<const uint8_t *>(
-                                data_.gltfBufferData[image_buffer].data() + image_offset);
-                            albedo_map.createTexture(image_data, image_bytes,
-                                                     data_.gltfSampler[albedo_sampler].texParams);
-                            pbr_material->setAlbedoMap(albedo_map);
-                        } else if (data_.gltfImage[source].uri.size()) {
-                            albedo_map.createTexture(data_.gltfImage[source].uri,
-                                                     data_.gltfSampler[albedo_sampler].texParams);
-                            pbr_material->setAlbedoMap(albedo_map);
-                        }
-                    }
-                    if (metallic_roughness_id != -1) {
-                        render::Texture2D metallic_roughness_map;
-                        int metallic_roughness_sampler = data_.gltfTexture[metallic_roughness_id].sampler;
-
-                        int source = data_.gltfTexture[metallic_roughness_id].source;
-                        int image_buffer_view = data_.gltfImage[source].bufferView;
-                        if (image_buffer_view != -1) {
-                            int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
-                            size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
-                            size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
-                            const uint8_t *image_data = reinterpret_cast<const uint8_t *>(
-                                data_.gltfBufferData[image_buffer].data() + image_offset);
-                            metallic_roughness_map.createTexture(
-                                image_data, image_bytes, data_.gltfSampler[metallic_roughness_sampler].texParams);
-                            pbr_material->setRoughnessMetallic(metallic_roughness_map);
-                        } else if (data_.gltfImage[source].uri.size()) {
-                            metallic_roughness_map.createTexture(
-                                data_.gltfImage[source].uri, data_.gltfSampler[metallic_roughness_sampler].texParams);
-                            pbr_material->setRoughnessMetallic(metallic_roughness_map);
-                        }
-                    }
-                    if (emissive_tex_id != -1) {
-                        int emissiveSampler = data_.gltfTexture[emissive_tex_id].sampler;
-                        render::Texture2D emissive_map;
-                        int source = data_.gltfTexture[emissive_tex_id].source;
-                        int image_buffer_view = data_.gltfImage[source].bufferView;
-                        if (image_buffer_view != -1) {
-                            int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
-                            size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
-                            size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
-                            const uint8_t *image_data = reinterpret_cast<const uint8_t *>(
-                                data_.gltfBufferData[image_buffer].data() + image_offset);
-                            emissive_map.createTexture(image_data, image_bytes,
-                                                       data_.gltfSampler[emissiveSampler].texParams);
-                            pbr_material->setEmissiveMap(emissive_map);
-                        } else if (data_.gltfImage[source].uri.size()) {
-                            emissive_map.createTexture(data_.gltfImage[source].uri,
-                                                       data_.gltfSampler[emissiveSampler].texParams);
-                            pbr_material->setEmissiveMap(emissive_map);
-                        }
-                    }
-                    if (occlusion_tex_id != -1) {
-                        render::Texture2D occlusion_map;
-                        pbr_material->setStrength(data_.gltfMaterial[material_idx].occlusionTexture.strength);
-                        int occlusionSampler = data_.gltfTexture[occlusion_tex_id].sampler;
-
-                        int source = data_.gltfTexture[occlusion_tex_id].source;
-                        int image_buffer_view = data_.gltfImage[source].bufferView;
-                        if (image_buffer_view != -1) {
-                            int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
-                            size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
-                            size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
-                            const uint8_t *image_data = reinterpret_cast<const uint8_t *>(
-                                data_.gltfBufferData[image_buffer].data() + image_offset);
-                            occlusion_map.createTexture(image_data, image_bytes,
-                                                        data_.gltfSampler[occlusionSampler].texParams);
-                            pbr_material->setOcclusionMap(occlusion_map);
-                        } else if (data_.gltfImage[source].uri.size()) {
-                            occlusion_map.createTexture(data_.gltfImage[source].uri,
-                                                        data_.gltfSampler[occlusionSampler].texParams);
-                            pbr_material->setOcclusionMap(occlusion_map);
-                        }
-                    }
-                    const auto &cc = data_.gltfMaterial[material_idx].clearcoat;
-                    if (cc.clearcoatFactor > 0.0f) {
-                        pbr_material->setClearcoatFactor(cc.clearcoatFactor);
-                        pbr_material->setClearcoatRoughness(cc.clearcoatRoughnessFactor);
-                        if (cc.clearcoatTexture.index != -1) {
-                            int tex_id = cc.clearcoatTexture.index;
-                            int sampler_id = data_.gltfTexture[tex_id].sampler;
-                            int source = data_.gltfTexture[tex_id].source;
-                            int image_buffer_view = data_.gltfImage[source].bufferView;
-                            render::Texture2D cc_map;
-                            if (image_buffer_view != -1) {
-                                int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
-                                size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
-                                size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
-                                const uint8_t *image_data = reinterpret_cast<const uint8_t *>(
-                                    data_.gltfBufferData[image_buffer].data() + image_offset);
-                                cc_map.createTexture(image_data, image_bytes, data_.gltfSampler[sampler_id].texParams);
-                            } else if (data_.gltfImage[source].uri.size()) {
-                                cc_map.createTexture(data_.gltfImage[source].uri,
-                                                     data_.gltfSampler[sampler_id].texParams);
-                            }
-                            pbr_material->setClearcoatMap(cc_map);
-                        }
-                        if (cc.clearcoatNormalTexture.index != -1) {
-                            int tex_id = cc.clearcoatNormalTexture.index;
-                            int sampler_id = data_.gltfTexture[tex_id].sampler;
-                            int source = data_.gltfTexture[tex_id].source;
-                            int image_buffer_view = data_.gltfImage[source].bufferView;
-                            render::Texture2D cc_normal;
-                            if (image_buffer_view != -1) {
-                                int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
-                                size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
-                                size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
-                                const uint8_t *image_data = reinterpret_cast<const uint8_t *>(
-                                    data_.gltfBufferData[image_buffer].data() + image_offset);
-                                cc_normal.createTexture(image_data, image_bytes,
-                                                        data_.gltfSampler[sampler_id].texParams);
-                            } else if (data_.gltfImage[source].uri.size()) {
-                                cc_normal.createTexture(data_.gltfImage[source].uri,
-                                                        data_.gltfSampler[sampler_id].texParams);
-                            }
-                            pbr_material->setClearcoatNormalMap(cc_normal);
-                        }
-                    }
-                    const auto &tr = data_.gltfMaterial[material_idx].transmission;
-                    if (tr.transmissionFactor > 0.0f) {
-                        pbr_material->setTransmissionFactor(tr.transmissionFactor);
-                        pbr_material->setRenderQueue(render::RenderQueue::Transparent);
-                        if (tr.transmissionTexture.index != -1) {
-                            int tex_id = tr.transmissionTexture.index;
-                            int sampler_id = data_.gltfTexture[tex_id].sampler;
-                            int source = data_.gltfTexture[tex_id].source;
-                            int image_buffer_view = data_.gltfImage[source].bufferView;
-                            render::Texture2D tr_map;
-                            if (image_buffer_view != -1) {
-                                int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
-                                size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
-                                size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
-                                const uint8_t *image_data = reinterpret_cast<const uint8_t *>(
-                                    data_.gltfBufferData[image_buffer].data() + image_offset);
-                                tr_map.createTexture(image_data, image_bytes, data_.gltfSampler[sampler_id].texParams);
-                            } else if (data_.gltfImage[source].uri.size()) {
-                                tr_map.createTexture(data_.gltfImage[source].uri,
-                                                     data_.gltfSampler[sampler_id].texParams);
-                            }
-                            pbr_material->setTransmissionMap(tr_map);
-                        }
-                    }
-                    mesh_comp->setMaterial(pbr, mesh_group_name);
+                int norm_tex_id = data_.gltfMaterial[material_idx].normalTexture.index;
+                int base_color_id = data_.gltfMaterial[material_idx].pbrMetallicRoughness.baseColorTexture.index;
+                int metallic_roughness_id =
+                    data_.gltfMaterial[material_idx].pbrMetallicRoughness.metallicRoughnessTexture.index;
+                int emissive_tex_id = data_.gltfMaterial[material_idx].emissiveTexture.index;
+                int occlusion_tex_id = data_.gltfMaterial[material_idx].occlusionTexture.index;
+                auto pbr = utils::makeCopyOnWrite<render::PBRMaterial>(
+                    data_.gltfMaterial[material_idx].pbrMetallicRoughness.roughnessFactor,
+                    data_.gltfMaterial[material_idx].pbrMetallicRoughness.metallicFactor);
+                auto *pbr_material = pbr.sharedWrite();
+                pbr_material->setName(data_.gltfMaterial[material_idx].name);
+                pbr_material->setBaseColorFactor(data_.gltfMaterial[material_idx].pbrMetallicRoughness.baseColorFactor);
+                pbr_material->setEmissiveFactor(data_.gltfMaterial[material_idx].emissiveFactor);
+                pbr_material->setDoubleSided(data_.gltfMaterial[material_idx].doubleSided);
+                if (data_.gltfMaterial[material_idx].alphaMode == BLEND_MODE) {
+                    pbr_material->setRenderQueue(render::RenderQueue::Transparent);
+                } else if (data_.gltfMaterial[material_idx].alphaMode == MASK_MODE) {
+                    pbr_material->setAlphaCutoff(data_.gltfMaterial[material_idx].alphaCutoff);
                 }
+
+                if (norm_tex_id != -1) {
+                    int normSampler = data_.gltfTexture[norm_tex_id].sampler;
+
+                    int source = data_.gltfTexture[norm_tex_id].source;
+                    int image_buffer_view = data_.gltfImage[source].bufferView;
+                    render::Texture2D normal_map;
+                    if (image_buffer_view != -1) {
+                        int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
+                        size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
+                        size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
+                        const uint8_t *image_data =
+                            reinterpret_cast<const uint8_t *>(data_.gltfBufferData[image_buffer].data() + image_offset);
+                        normal_map.createTexture(image_data, image_bytes, data_.gltfSampler[normSampler].texParams);
+                        pbr_material->setNormalMap(normal_map);
+                    } else if (data_.gltfImage[source].uri.size()) {
+                        normal_map.createTexture(data_.gltfImage[source].uri, data_.gltfSampler[normSampler].texParams);
+                        pbr_material->setNormalMap(normal_map);
+                    }
+                }
+                if (base_color_id != -1) {
+                    render::Texture2D albedo_map;
+                    int albedo_sampler = data_.gltfTexture[base_color_id].sampler;
+
+                    int source = data_.gltfTexture[base_color_id].source;
+                    int image_buffer_view = data_.gltfImage[source].bufferView;
+                    if (image_buffer_view != -1) {
+                        int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
+                        size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
+                        size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
+                        const uint8_t *image_data =
+                            reinterpret_cast<const uint8_t *>(data_.gltfBufferData[image_buffer].data() + image_offset);
+                        albedo_map.createTexture(image_data, image_bytes, data_.gltfSampler[albedo_sampler].texParams);
+                        pbr_material->setAlbedoMap(albedo_map);
+                    } else if (data_.gltfImage[source].uri.size()) {
+                        albedo_map.createTexture(data_.gltfImage[source].uri,
+                                                 data_.gltfSampler[albedo_sampler].texParams);
+                        pbr_material->setAlbedoMap(albedo_map);
+                    }
+                }
+                if (metallic_roughness_id != -1) {
+                    render::Texture2D metallic_roughness_map;
+                    int metallic_roughness_sampler = data_.gltfTexture[metallic_roughness_id].sampler;
+
+                    int source = data_.gltfTexture[metallic_roughness_id].source;
+                    int image_buffer_view = data_.gltfImage[source].bufferView;
+                    if (image_buffer_view != -1) {
+                        int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
+                        size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
+                        size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
+                        const uint8_t *image_data =
+                            reinterpret_cast<const uint8_t *>(data_.gltfBufferData[image_buffer].data() + image_offset);
+                        metallic_roughness_map.createTexture(image_data, image_bytes,
+                                                             data_.gltfSampler[metallic_roughness_sampler].texParams);
+                        pbr_material->setRoughnessMetallic(metallic_roughness_map);
+                    } else if (data_.gltfImage[source].uri.size()) {
+                        metallic_roughness_map.createTexture(data_.gltfImage[source].uri,
+                                                             data_.gltfSampler[metallic_roughness_sampler].texParams);
+                        pbr_material->setRoughnessMetallic(metallic_roughness_map);
+                    }
+                }
+                if (emissive_tex_id != -1) {
+                    int emissiveSampler = data_.gltfTexture[emissive_tex_id].sampler;
+                    render::Texture2D emissive_map;
+                    int source = data_.gltfTexture[emissive_tex_id].source;
+                    int image_buffer_view = data_.gltfImage[source].bufferView;
+                    if (image_buffer_view != -1) {
+                        int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
+                        size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
+                        size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
+                        const uint8_t *image_data =
+                            reinterpret_cast<const uint8_t *>(data_.gltfBufferData[image_buffer].data() + image_offset);
+                        emissive_map.createTexture(image_data, image_bytes,
+                                                   data_.gltfSampler[emissiveSampler].texParams);
+                        pbr_material->setEmissiveMap(emissive_map);
+                    } else if (data_.gltfImage[source].uri.size()) {
+                        emissive_map.createTexture(data_.gltfImage[source].uri,
+                                                   data_.gltfSampler[emissiveSampler].texParams);
+                        pbr_material->setEmissiveMap(emissive_map);
+                    }
+                }
+                if (occlusion_tex_id != -1) {
+                    render::Texture2D occlusion_map;
+                    pbr_material->setStrength(data_.gltfMaterial[material_idx].occlusionTexture.strength);
+                    int occlusionSampler = data_.gltfTexture[occlusion_tex_id].sampler;
+
+                    int source = data_.gltfTexture[occlusion_tex_id].source;
+                    int image_buffer_view = data_.gltfImage[source].bufferView;
+                    if (image_buffer_view != -1) {
+                        int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
+                        size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
+                        size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
+                        const uint8_t *image_data =
+                            reinterpret_cast<const uint8_t *>(data_.gltfBufferData[image_buffer].data() + image_offset);
+                        occlusion_map.createTexture(image_data, image_bytes,
+                                                    data_.gltfSampler[occlusionSampler].texParams);
+                        pbr_material->setOcclusionMap(occlusion_map);
+                    } else if (data_.gltfImage[source].uri.size()) {
+                        occlusion_map.createTexture(data_.gltfImage[source].uri,
+                                                    data_.gltfSampler[occlusionSampler].texParams);
+                        pbr_material->setOcclusionMap(occlusion_map);
+                    }
+                }
+                const auto &cc = data_.gltfMaterial[material_idx].clearcoat;
+                if (cc.clearcoatFactor > 0.0f) {
+                    pbr_material->setClearcoatFactor(cc.clearcoatFactor);
+                    pbr_material->setClearcoatRoughness(cc.clearcoatRoughnessFactor);
+                    if (cc.clearcoatTexture.index != -1) {
+                        int tex_id = cc.clearcoatTexture.index;
+                        int sampler_id = data_.gltfTexture[tex_id].sampler;
+                        int source = data_.gltfTexture[tex_id].source;
+                        int image_buffer_view = data_.gltfImage[source].bufferView;
+                        render::Texture2D cc_map;
+                        if (image_buffer_view != -1) {
+                            int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
+                            size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
+                            size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
+                            const uint8_t *image_data = reinterpret_cast<const uint8_t *>(
+                                data_.gltfBufferData[image_buffer].data() + image_offset);
+                            cc_map.createTexture(image_data, image_bytes, data_.gltfSampler[sampler_id].texParams);
+                        } else if (data_.gltfImage[source].uri.size()) {
+                            cc_map.createTexture(data_.gltfImage[source].uri, data_.gltfSampler[sampler_id].texParams);
+                        }
+                        pbr_material->setClearcoatMap(cc_map);
+                    }
+                    if (cc.clearcoatNormalTexture.index != -1) {
+                        int tex_id = cc.clearcoatNormalTexture.index;
+                        int sampler_id = data_.gltfTexture[tex_id].sampler;
+                        int source = data_.gltfTexture[tex_id].source;
+                        int image_buffer_view = data_.gltfImage[source].bufferView;
+                        render::Texture2D cc_normal;
+                        if (image_buffer_view != -1) {
+                            int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
+                            size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
+                            size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
+                            const uint8_t *image_data = reinterpret_cast<const uint8_t *>(
+                                data_.gltfBufferData[image_buffer].data() + image_offset);
+                            cc_normal.createTexture(image_data, image_bytes, data_.gltfSampler[sampler_id].texParams);
+                        } else if (data_.gltfImage[source].uri.size()) {
+                            cc_normal.createTexture(data_.gltfImage[source].uri,
+                                                    data_.gltfSampler[sampler_id].texParams);
+                        }
+                        pbr_material->setClearcoatNormalMap(cc_normal);
+                    }
+                }
+                const auto &tr = data_.gltfMaterial[material_idx].transmission;
+                if (tr.transmissionFactor > 0.0f) {
+                    pbr_material->setTransmissionFactor(tr.transmissionFactor);
+                    pbr_material->setRenderQueue(render::RenderQueue::Transparent);
+                    if (tr.transmissionTexture.index != -1) {
+                        int tex_id = tr.transmissionTexture.index;
+                        int sampler_id = data_.gltfTexture[tex_id].sampler;
+                        int source = data_.gltfTexture[tex_id].source;
+                        int image_buffer_view = data_.gltfImage[source].bufferView;
+                        render::Texture2D tr_map;
+                        if (image_buffer_view != -1) {
+                            int image_buffer = data_.gltfBufferView[image_buffer_view].buffer;
+                            size_t image_bytes = data_.gltfBufferView[image_buffer_view].byteLength;
+                            size_t image_offset = data_.gltfBufferView[image_buffer_view].byteOffset;
+                            const uint8_t *image_data = reinterpret_cast<const uint8_t *>(
+                                data_.gltfBufferData[image_buffer].data() + image_offset);
+                            tr_map.createTexture(image_data, image_bytes, data_.gltfSampler[sampler_id].texParams);
+                        } else if (data_.gltfImage[source].uri.size()) {
+                            tr_map.createTexture(data_.gltfImage[source].uri, data_.gltfSampler[sampler_id].texParams);
+                        }
+                        pbr_material->setTransmissionMap(tr_map);
+                    }
+                }
+                mesh_comp->setMaterial(pbr, mesh_group_name);
             } else {
                 // assign default material
                 auto pbr = utils::makeCopyOnWrite<render::PBRMaterial>();
@@ -608,27 +598,17 @@ void GLTFSceneAdaptor::recursiveNodeHandle(Scene *scene, int node_id, Object *pa
         mesh_comp->setMesh(mesh);
     }
     // record (index, (obj, mesh)) mapping
-    node_map[node_id] = {obj.get(), mesh_comp};
+    node_map[node_id] = {obj, mesh_comp};
     // update transform tree
     if (parent != nullptr) {
         obj->setTransformParent(parent);
     }
-    scene->addObject(obj);
 
     // add child node
     for (int i = 0; i < node_size; ++i) {
-        int node_idx = node.children[i];
-        // cout<<"node idx="<<node_idx<<endl;
-        recursiveNodeHandle(scene, node_idx, obj.get());
-    }
-}
-
-void GLTFSceneAdaptor::buildNodeParentMap() {
-    node_parent_.clear();
-    for (int i = 0; i < static_cast<int>(data_.gltfNode.size()); ++i) {
-        for (int child : data_.gltfNode[i].children) {
-            node_parent_[child] = i;
-        }
+        int child_id = node.children[i];
+        node_parent_[child_id] = node_id;
+        recursiveNodeHandle(child_id, obj.get());
     }
 }
 
@@ -690,11 +670,11 @@ void GLTFSceneAdaptor::buildSkinComponent(int skin_idx, DeformableMeshComponent 
     utils::Transform3f *skeleton = nullptr;
     std::vector<utils::Transform3f *> joints;
     for (const auto &node_id : data_.gltfSkin[skin_idx].joints) {
-        joints.emplace_back(node_map[node_id].first);
+        joints.emplace_back(node_map[node_id].first.get());
     }
 
     if (root_idx != -1) {
-        skeleton = node_map[root_idx].first;
+        skeleton = node_map[root_idx].first.get();
     }
     if (!skin_invbind.count(skin_idx)) {
         // may not give invbind
@@ -718,10 +698,9 @@ void GLTFSceneAdaptor::addToScene(Scene *scene, SkinAnimationSystem *anim_sys) {
     for (size_t i = 0; i < data_.gltfScene.size(); ++i) {
         for (size_t j = 0; j < data_.gltfScene[i].nodes_index.size(); ++j) {
             int node_idx = data_.gltfScene[i].nodes_index[j];
-            recursiveNodeHandle(scene, node_idx);
+            recursiveNodeHandle(node_idx);
         }
     }
-    buildNodeParentMap();
 
     // build skin data if exist
     for (const auto &[node_id, skin_id] : skin_map) {
@@ -735,9 +714,8 @@ void GLTFSceneAdaptor::addToScene(Scene *scene, SkinAnimationSystem *anim_sys) {
     //   3. Collect relevant nodes: upward (intermediates) + downward (end bones) + anim targets
     //   4. Build JointHierarchy in DFS order
 
-    std::shared_ptr<Skeleton> skeleton;
+    std::vector<std::shared_ptr<Skeleton>> skeletons;
     if (!data_.gltfSkin.empty()) {
-        skeleton = std::make_shared<Skeleton>();
 
         // Collect animation target node indices
         std::unordered_set<int> anim_targets;
@@ -817,75 +795,74 @@ void GLTFSceneAdaptor::addToScene(Scene *scene, SkinAnimationSystem *anim_sys) {
 
         /// FIXME: Handle other groups, Use the first group (primary skeleton for this asset) now
         if (!groups.empty()) {
-            const auto &group = groups[0];
+            for (const auto &group : groups) {
+                // create skeleton for this group
+                auto skeleton = std::make_shared<Skeleton>();
+                std::unordered_map<Object *, Object *> parent_map;
+                std::unordered_map<Object *, std::unordered_set<SkinComponent *>> skins;
+                // Step 3: collect relevant nodes
+                std::unordered_set<int> relevant;
 
-            // Step 3: collect relevant nodes
-            std::unordered_set<int> relevant;
-
-            // Pass 1 (upward): walk from each joint to root, mark intermediates
-            for (int jnt : group.joints) {
-                int cur = jnt;
-                while (cur != -1 && !relevant.count(cur)) {
-                    relevant.insert(cur);
-                    if (cur == group.root) {
-                        break;
-                    }
-                    auto pit = node_parent_.find(cur);
-                    cur = (pit != node_parent_.end()) ? pit->second : -1;
-                }
-            }
-            relevant.insert(group.root);
-
-            // Pass 2 (downward): include mesh-less children of relevant nodes (end bones)
-            // and animation targets. Use a worklist to handle chains of end bones.
-            std::vector<int> worklist(relevant.begin(), relevant.end());
-            for (size_t wi = 0; wi < worklist.size(); ++wi) {
-                int node_idx = worklist[wi];
-                for (int child : data_.gltfNode[node_idx].children) {
-                    if (relevant.count(child)) {
-                        continue;
-                    }
-                    bool is_bone_like = (data_.gltfNode[child].mesh_index == -1);
-                    bool is_anim_target = anim_targets.count(child) > 0;
-                    if (is_bone_like || is_anim_target) {
-                        relevant.insert(child);
-                        worklist.push_back(child);
+                // Pass 1 (upward): walk from each joint to root, mark intermediates
+                for (int jnt : group.joints) {
+                    int cur = jnt;
+                    while (cur != -1 && !relevant.count(cur)) {
+                        relevant.insert(cur);
+                        if (cur == group.root) {
+                            break;
+                        }
+                        auto pit = node_parent_.find(cur);
+                        cur = (pit != node_parent_.end()) ? pit->second : -1;
                     }
                 }
-            }
+                relevant.insert(group.root);
 
-            // Step 4: build JointHierarchy in DFS order from root
-            std::function<void(int, const std::string &)> build_dfs = [&](int node_idx,
-                                                                          const std::string &parent_name) {
-                if (!relevant.count(node_idx)) {
-                    return;
+                // Pass 2 (downward): include mesh-less children of relevant nodes (end bones)
+                // and animation targets. Use a worklist to handle chains of end bones.
+                std::vector<int> worklist(relevant.begin(), relevant.end());
+                for (size_t wi = 0; wi < worklist.size(); ++wi) {
+                    int node_idx = worklist[wi];
+                    for (int child : data_.gltfNode[node_idx].children) {
+                        if (relevant.count(child)) {
+                            continue;
+                        }
+                        bool is_bone_like = (data_.gltfNode[child].mesh_index == -1);
+                        bool is_anim_target = anim_targets.count(child) > 0;
+                        if (is_bone_like || is_anim_target) {
+                            relevant.insert(child);
+                            worklist.push_back(child);
+                        }
+                    }
                 }
-                const std::string &name = data_.gltfNode[node_idx].name;
-                if (name.empty()) {
-                    return;
-                }
-                skeleton->addJoint(name, parent_name);
-                for (int child : data_.gltfNode[node_idx].children) {
-                    build_dfs(child, name);
-                }
-            };
-            build_dfs(group.root, "");
-        }
 
-        // Also add animation target nodes not yet in skeleton (outside the skin subtree)
-        for (int target : anim_targets) {
-            const std::string &name = data_.gltfNode[target].name;
-            if (!name.empty() && skeleton->findJoint(name) < 0) {
-                skeleton->addJoint(name);
+                // Step 4: build parent-child relationship in DFS order from root
+                std::function<void(int, Object *)> build_dfs = [&](int node_idx, Object *parent) {
+                    if (!relevant.count(node_idx)) {
+                        return;
+                    }
+                    Object *node = node_map[node_idx].first.get();
+                    parent_map[node] = parent;
+                    skins[node].insert(joint_skin_map[node_idx].begin(), joint_skin_map[node_idx].end());
+
+                    for (int child : data_.gltfNode[node_idx].children) {
+                        build_dfs(child, node);
+                    }
+                };
+                build_dfs(group.root, nullptr);
+
+                skeleton->build(parent_map, skins);
+                skeletons.push_back(skeleton);
             }
         }
     }
-
-    if (skeleton) {
-        skeleton->bindToScene(scene);
+    // add Object to scene
+    for (auto &[node_id, node] : node_map) {
+        scene->addObject(node.first);
+    }
+    if (!skeletons.empty()) {
 
         if (anim_sys != nullptr) {
-            anim_sys->setSkeleton(skeleton);
+            anim_sys->setSkeleton(skeletons);
         }
 
         // Build keyframes using joint indices into the Skeleton
@@ -901,17 +878,21 @@ void GLTFSceneAdaptor::addToScene(Scene *scene, SkinAnimationSystem *anim_sys) {
                 if (channel.node < 0 || channel.node >= static_cast<int>(data_.gltfNode.size())) {
                     continue;
                 }
-
-                int joint_idx = skeleton->findJoint(data_.gltfNode[channel.node].name);
-                if (joint_idx < 0) {
-                    continue;
+                // {skeleton_id, joint_idx}
+                std::unordered_map<i32, i32> joint_idx_map;
+                for (i32 skeleton_id = 0; skeleton_id < static_cast<i32>(skeletons.size()); ++skeleton_id) {
+                    const auto &skeleton = skeletons[skeleton_id];
+                    int joint_idx = skeleton->getJointId(data_.gltfNode[channel.node].name);
+                    if (joint_idx != -1) {
+                        joint_idx_map[skeleton_id] = joint_idx;
+                    }
                 }
 
                 KeyFrame key_frame;
                 key_frame.interpolation = sampler.interpolation;
                 fillAnimationSamperInputData(sampler.input, key_frame);
                 fillAnimationSamperOutputData(sampler.output, key_frame);
-                key_frame.joint_index = joint_idx;
+                key_frame.joint_index = std::move(joint_idx_map);
 
                 if (channel.path == "translation") {
                     key_frame.channel = TransformChannel::Translation;
@@ -938,8 +919,8 @@ void GLTFSceneAdaptor::addAnimationsToScene(Scene *scene, SkinAnimationSystem *a
         return;
     }
 
-    auto *skeleton = anim_sys->skeleton();
-    if (skeleton == nullptr) {
+    const auto &skeletons = anim_sys->getSkeletons();
+    if (skeletons.empty()) {
         VLogging.getLogger("GLTF").VWarning("addAnimationsToScene: no skeleton set on SkinAnimationSystem");
         return;
     }
@@ -965,16 +946,21 @@ void GLTFSceneAdaptor::addAnimationsToScene(Scene *scene, SkinAnimationSystem *a
             }
 
             const std::string &anim_joint_name = data_.gltfNode[channel.node].name;
-            int joint_idx = resolver->resolve(anim_joint_name, skeleton->hierarchy());
-            if (joint_idx < 0) {
-                continue;
+
+            std::unordered_map<i32, i32> joint_idx_map;
+            for (i32 skeleton_id = 0; skeleton_id < static_cast<i32>(skeletons.size()); ++skeleton_id) {
+                const auto &skeleton = skeletons[skeleton_id];
+                int joint_idx = resolver->resolve(anim_joint_name, *skeleton);
+                if (joint_idx != -1) {
+                    joint_idx_map[skeleton_id] = joint_idx;
+                }
             }
 
             KeyFrame key_frame;
             key_frame.interpolation = sampler.interpolation;
             fillAnimationSamperInputData(sampler.input, key_frame);
             fillAnimationSamperOutputData(sampler.output, key_frame);
-            key_frame.joint_index = joint_idx;
+            key_frame.joint_index = std::move(joint_idx_map);
 
             if (channel.path == "translation") {
                 key_frame.channel = TransformChannel::Translation;

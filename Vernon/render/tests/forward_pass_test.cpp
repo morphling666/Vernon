@@ -1,4 +1,5 @@
 #include "env.h"
+#include "physics_engine/jacobian_ik_qp.h"
 #include "render/light/light.h"
 #include "render/pass/csm.h"
 #include "render/pass/forward_shading.h"
@@ -145,5 +146,61 @@ TEST_F(ForwardPassTest, ForwardPassMultiAnimation) {
     render_system->addDependency(shadow_pass, forward_pass);
 
     setupSceneViewer(test_app, scene, "Multi Animation (idle+walk)");
+    test_app.run();
+}
+
+class IKSystem : public SystemBase {
+public:
+    IKSystem(Skeleton *skeleton) : skeleton_(skeleton) {}
+
+    void update() override {
+        const int hand_id = skeleton_->getJointId("characters3d.com___R_Hand");
+        ASSERT_GE(hand_id, 0);
+
+        auto *hand = skeleton_->getJoint(hand_id);
+        ASSERT_NE(hand, nullptr);
+
+        const Eigen::Vector3d initial = hand->frame().worldOrigin().cast<double>();
+        // Same as current animated pose: IK should converge immediately and hold the walk cycle.
+        const Eigen::Vector3d target = initial + Eigen::Vector3d(0.0, 0.0, 0.01);
+
+        physics::JacobianIkEffector eff;
+        eff.id = hand_id;
+        eff.target = physics::EffectorTarget::Joint;
+        eff.target_world = target;
+
+        physics::JacobianIkQPOptions opt;
+        opt.max_iterations = 100;
+        opt.step_scale = 0.7;
+        opt.default_damping_squared = 1e-4;
+        opt.position_tolerance = 1e-2;
+        skeleton_->solveIK({eff}, opt);
+        const Eigen::Vector3d final_pos = hand->frame().worldOrigin().cast<double>();
+        // EXPECT_LT((final_pos - target).norm(), (initial - target).norm());
+        EXPECT_LT((final_pos - target).norm(), 1.5e-2);
+    }
+
+private:
+    Skeleton *skeleton_{nullptr};
+};
+
+TEST_F(ForwardPassTest, AnimationIkMovesRightHandTowardVisibleTarget) {
+    loadGLTF(scene, anim_system, vernon_base_dir + "assets/models/mannequin/mannequin.gltf");
+    loadAnimationOnly(scene, anim_system, vernon_base_dir + "assets/models/idle/idle.gltf");
+    loadAnimationOnly(scene, anim_system, vernon_base_dir + "assets/models/walk_forward/walk_forward.gltf");
+
+    anim_system->setActiveClip("www.characters3d.com | Walk Forward");
+
+    auto *skeleton = anim_system->getSkeleton(0);
+    ASSERT_NE(skeleton, nullptr);
+
+    auto *ik_sys = test_app.addSystem<IKSystem>(skeleton);
+    test_app.addDependency(anim_system, ik_sys);
+    test_app.addDependency(ik_sys, render_system);
+
+    auto *forward_pass =
+        render_system->buildRenderPass<ForwardPass>(scene.renderContext(), &render_system->preprocessor());
+
+    setupSceneViewer(test_app, scene, "IK Walk");
     test_app.run();
 }

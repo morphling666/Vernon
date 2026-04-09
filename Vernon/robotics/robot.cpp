@@ -1,5 +1,4 @@
 #include "robot.h"
-#include "Eigen/src/Core/Matrix.h"
 #include "logger/logger.h"
 #include "math/autodiff.h"
 #include "utils/format.hpp"

@@ -10,7 +10,8 @@ enum class InterpolationType : u8 { Linear, Step, CubicSpline };
 struct KeyFrame {
     InterpolationType interpolation{InterpolationType::Linear};
     TransformChannel channel;
-    int joint_index{-1};
+    // {skeleton_id, joint_idx}
+    std::unordered_map<i32, i32> joint_index;
     std::vector<float> timeStamp;
     std::vector<Eigen::VectorXf> transform;
 };

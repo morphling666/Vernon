@@ -4,6 +4,7 @@
 #include "animation/skin_animation_system.h"
 #include "gltf.h"
 #include "scene/scene.h"
+#include <memory>
 
 namespace vernon {
 
@@ -22,9 +23,8 @@ public:
 private:
     const GLTFData &data_;
 
-    void recursiveNodeHandle(Scene *scene, int node_id, Object *parent = nullptr);
+    void recursiveNodeHandle(int node_id, Object *parent = nullptr);
 
-    void buildNodeParentMap();
     int findClosestCommonRoot(const std::vector<int> &joints) const;
     int findSkinRoot(int skin_idx) const;
     void buildSkinComponent(int skin_idx, DeformableMeshComponent *mesh);
@@ -45,12 +45,17 @@ private:
     void fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame);
 
     // Adaptor state (temporary, used during addToScene)
-    std::unordered_map<int, render::MaterialId> materialIndexToId;
+    // {node_id, skin_id}
     std::unordered_map<int, int> skin_map;
+    // {skin_id, skin}
     std::unordered_map<int, std::shared_ptr<SkinComponent>> skin_components;
+    // {node_id, skins}
     std::unordered_map<int, std::unordered_set<SkinComponent *>> joint_skin_map;
+    // {node_id, inv_bind}
     std::unordered_map<int, std::vector<Eigen::Matrix4f>> skin_invbind;
-    std::unordered_map<int, std::pair<Object *, DeformableMeshComponent *>> node_map;
+    // {node_id, {obj, mesh}}
+    std::unordered_map<int, std::pair<std::shared_ptr<Object>, DeformableMeshComponent *>> node_map;
+    // {node_id, node_id}
     std::unordered_map<int, int> node_parent_;
 };
 
