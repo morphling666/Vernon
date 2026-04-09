@@ -9,9 +9,18 @@ namespace vernon {
 
 SkinAnimationSystem::SkinAnimationSystem(Scene *scene) : scene_(scene) {}
 
-void SkinAnimationSystem::setSkeleton(std::shared_ptr<Skeleton> skeleton) { skeleton_ = std::move(skeleton); }
+void SkinAnimationSystem::setSkeleton(std::vector<std::shared_ptr<Skeleton>> skeletons) {
+    skeletons_ = std::move(skeletons);
+}
 
-Skeleton *SkinAnimationSystem::skeleton() const { return skeleton_.get(); }
+Skeleton *SkinAnimationSystem::getSkeleton(i32 id) const {
+    if (id < 0 || id >= static_cast<int>(skeletons_.size())) {
+        return nullptr;
+    }
+    return skeletons_[id].get();
+}
+
+const std::vector<std::shared_ptr<Skeleton>> &SkinAnimationSystem::getSkeletons() const { return skeletons_; }
 
 void SkinAnimationSystem::setAnimationClips(std::vector<AnimationClip> clips) {
     clips_ = std::move(clips);
@@ -55,7 +64,7 @@ bool SkinAnimationSystem::looping() const { return looping_; }
 void SkinAnimationSystem::setLooping(bool loop) { looping_ = loop; }
 
 void SkinAnimationSystem::update() {
-    if (scene_ == nullptr || !skeleton_ || clips_.empty()) {
+    if (scene_ == nullptr || skeletons_.empty() || clips_.empty()) {
         return;
     }
     if (active_clip_ < 0 || active_clip_ >= static_cast<int>(clips_.size())) {
@@ -109,11 +118,6 @@ void SkinAnimationSystem::evaluateSkin(float time_stamp) {
             continue;
         }
 
-        auto *joint = skeleton_->getJoint(keyframe.joint_index);
-        if (joint == nullptr) {
-            continue;
-        }
-
         auto upper = std::upper_bound(keyframe.timeStamp.begin(), keyframe.timeStamp.end(), time_stamp);
         int next_idx = static_cast<int>(upper - keyframe.timeStamp.begin());
         int prev_idx = std::max(0, next_idx - 1);
@@ -126,25 +130,29 @@ void SkinAnimationSystem::evaluateSkin(float time_stamp) {
 
         Eigen::VectorXf transform = interpolationTransform(keyframe.interpolation, keyframe.channel, time_stamp,
                                                            prev_ts, next_ts, prev_trans, next_trans);
-
-        switch (keyframe.channel) {
-        case TransformChannel::Translation:
-            updated_joints[joint].translation = transform;
-            updated_joints[joint].mask |= HasTranslation;
-            break;
-        case TransformChannel::Rotation: {
-            Eigen::Quaternionf quat(transform.w(), transform.x(), transform.y(), transform.z());
-            updated_joints[joint].rotation = quat.toRotationMatrix();
-            updated_joints[joint].mask |= HasRotation;
-            break;
+        // update joints for all skeletons
+        for (const auto &[skeleton_id, joint_idx] : keyframe.joint_index) {
+            auto *skeleton = skeletons_[skeleton_id].get();
+            auto *joint = skeleton->getJoint(joint_idx);
+            switch (keyframe.channel) {
+            case TransformChannel::Translation:
+                updated_joints[joint].translation = transform;
+                updated_joints[joint].mask |= HasTranslation;
+                break;
+            case TransformChannel::Rotation: {
+                Eigen::Quaternionf quat(transform.w(), transform.x(), transform.y(), transform.z());
+                updated_joints[joint].rotation = quat.toRotationMatrix();
+                updated_joints[joint].mask |= HasRotation;
+                break;
+            }
+            case TransformChannel::Scale:
+                updated_joints[joint].scale = transform;
+                updated_joints[joint].mask |= HasScale;
+                break;
+            }
+            const auto &skins = skeleton->skinsForJoint(joint_idx);
+            updated_skins.insert(skins.begin(), skins.end());
         }
-        case TransformChannel::Scale:
-            updated_joints[joint].scale = transform;
-            updated_joints[joint].mask |= HasScale;
-            break;
-        }
-        const auto &skins = skeleton_->skinsForJoint(keyframe.joint_index);
-        updated_skins.insert(skins.begin(), skins.end());
     }
 
     for (auto &[joint, trs] : updated_joints) {

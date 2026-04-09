@@ -16,8 +16,9 @@ class SkinAnimationSystem : public SystemBase {
 public:
     SkinAnimationSystem(Scene *scene);
 
-    void setSkeleton(std::shared_ptr<Skeleton> skeleton);
-    Skeleton *skeleton() const;
+    void setSkeleton(std::vector<std::shared_ptr<Skeleton>> skeletons);
+    Skeleton *getSkeleton(i32 id = 0) const;
+    const std::vector<std::shared_ptr<Skeleton>> &getSkeletons() const;
 
     void setAnimationClips(std::vector<AnimationClip> clips);
     void addAnimationClips(std::vector<AnimationClip> clips);
@@ -39,7 +40,7 @@ private:
     void evaluateSkin(float time_stamp);
 
     Scene *scene_{nullptr};
-    std::shared_ptr<Skeleton> skeleton_;
+    std::vector<std::shared_ptr<Skeleton>> skeletons_;
     std::vector<AnimationClip> clips_;
     int active_clip_{0};
     bool looping_{true};

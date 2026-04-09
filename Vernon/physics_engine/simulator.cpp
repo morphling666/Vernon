@@ -456,19 +456,21 @@ void ConstraintSystem::findConstraints() {
     // joint limit constraint
     for (auto &obj : objects) {
         if (auto multibody = dynamic_cast<MultiBody *>(obj.second.body)) {
-            auto skeleton = multibody->skeleton();
-            int link_num = skeleton->links().size();
+            auto *skeleton = multibody->skeleton();
+            int link_num = static_cast<int>(skeleton->links().size());
             for (int jid = 1; jid < link_num; ++jid) {
                 auto *link = skeleton->getLinkById(jid);
+                if (!link)
+                    continue;
                 const StateRange &config_state_range = config_state_ranges[link];
                 auto *joint = skeleton->getJointById(jid);
+                if (!joint)
+                    continue;
                 if (auto rj = dynamic_cast<kinematics::RevoluteJoint *>(joint)) {
                     if (rj->limit().hasLowerUpperLimit()) {
                         kinematics::JointLimit &limit = rj->limit();
                         double radian = configuration(config_state_range.start);
                         if ((radian <= limit.lower) || (radian >= limit.upper)) {
-                            // utils::println("joint name={}, q={}", joint->name(), radian);
-                            // utils::println("lower={}, upper={}", limit.lower, limit.upper);
                             LimitParam param;
                             param.link = link;
                             param.limit = limit;
@@ -476,7 +478,7 @@ void ConstraintSystem::findConstraints() {
                         }
                     }
                 } else if (auto pj = dynamic_cast<kinematics::PrismaticJoint *>(joint)) {
-                    kinematics::JointLimit &limit = rj->limit();
+                    kinematics::JointLimit &limit = pj->limit();
                     double radian = configuration(config_state_range.start);
                     if ((radian <= limit.lower) || (radian >= limit.upper)) {
                         LimitParam param;
@@ -664,15 +666,18 @@ void SimulationCluster::addObject(Primitive3f *prim, const PhysicsObject &object
         system.config_length += 7;
     } else if (auto multibody = dynamic_cast<MultiBody *>(object.body)) {
         system.objects[prim] = object;
-        int dof = multibody->skeleton()->degreeOfFreedom();
-        int config_len = multibody->skeleton()->configLength();
+        auto *skeleton = multibody->skeleton();
+        int dof = skeleton->degreeOfFreedom();
+        int config_len = skeleton->configLength();
         system.state_ranges[prim] = ConstraintSystem::StateRange{system.dof, dof};
         system.config_state_ranges[prim] = ConstraintSystem::StateRange{system.config_length, config_len};
         // update state range in multibody
-        int joint_num = multibody->skeleton()->joints().size();
+        int joint_num = static_cast<int>(skeleton->joints().size());
         for (int i = 1; i <= joint_num; ++i) {
-            auto *joint = multibody->skeleton()->getJointById(i);
-            auto *link = multibody->skeleton()->getLinkById(i);
+            auto *joint = skeleton->getJointById(i);
+            auto *link = skeleton->getLinkById(i);
+            if (!joint || !link)
+                continue;
             system.state_ranges[link] = ConstraintSystem::StateRange{system.dof, joint->degreeOfFreedom()};
             system.config_state_ranges[link] =
                 ConstraintSystem::StateRange{system.config_length, joint->configLength()};
