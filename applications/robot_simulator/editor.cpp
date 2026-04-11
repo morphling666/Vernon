@@ -184,47 +184,6 @@ void SimulationSystem::simulatorBegin() {
 void SimulationSystem::simulatorStop() { start_ = false; }
 
 void SimulationSystem::fixedUpdate() {
-    for (auto &[name, robot] : robots_) {
-        Eigen::VectorXd config = Eigen::VectorXd::Zero(robot->configLength());
-        config(0) = 1;
-        auto *multibody = static_cast<physics::MultiBody *>(robot->physicsBody());
-
-        auto rand = [](float amp) {
-            auto val = utils::randn<float>(1);
-            return amp * (2.0f * val(0, 0) - 1.0f);
-        };
-
-        // amplitudes (keep small to avoid exploding visuals)
-        const float hip_amp = M_PI / 18;  // ~10°
-        const float knee_amp = M_PI / 12; // ~15°
-
-        // neutral pose
-        const float hip_base = -M_PI / 6;
-        const float knee_base = M_PI / 3;
-
-        auto set_joint = [&](const char *name, float value) {
-            auto off = multibody->stateOffset(name);
-            config(off.first) = value;
-        };
-
-        // front left
-        set_joint("front_left_hip_pitch", hip_base + rand(hip_amp));
-        set_joint("front_left_knee", knee_base + rand(knee_amp));
-
-        // front right
-        set_joint("front_right_hip_pitch", hip_base + rand(hip_amp));
-        set_joint("front_right_knee", knee_base + rand(knee_amp));
-
-        // back left
-        set_joint("back_left_hip_pitch", -hip_base + rand(hip_amp));
-        set_joint("back_left_knee", -knee_base + rand(knee_amp));
-
-        // back right
-        set_joint("back_right_hip_pitch", -hip_base + rand(hip_amp));
-        set_joint("back_right_knee", -knee_base + rand(knee_amp));
-
-        robot->setStateVector(config, Eigen::VectorXd::Zero(robot->degreeOfFreedom()));
-    }
     if (sim_ && start_) {
         auto collisions = sim_->collisionDetection();
         // add robot controller here
