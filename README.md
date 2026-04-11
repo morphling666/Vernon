@@ -13,6 +13,28 @@ Below is some examples of current functionality like generating UV, modeling Pik
 <img src="./Vernon/assets/screenshot/material_editor_pbr.png" width="300">
 <img src="./Vernon/assets/screenshot/game.png" width="300">
 
+## Prerequisites
+
+This repository uses [Git LFS](https://git-lfs.github.com/) to manage large binary assets (models, textures, etc.). Install it **before** cloning:
+
+```
+$ brew install git-lfs      # macOS
+$ sudo apt install git-lfs  # Linux
+$ choco install git-lfs     # Windows (or download from https://git-lfs.github.com/)
+$ git lfs install
+```
+
+Then clone as usual:
+```
+$ git clone git@github.com:morphling666/Vernon.git
+```
+
+If you already cloned without Git LFS installed, the asset files will be small placeholder files. Run the following to fetch the actual content:
+```
+$ git lfs install
+$ git lfs pull
+```
+
 ## Windows Build
 If you are using msvc, you can use the following cmd to build.
 build library only, note: msbuild should eat ```--config Release/Debug```. 
