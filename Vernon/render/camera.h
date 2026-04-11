@@ -72,11 +72,14 @@ public:
 protected:
     Camera(const CameraParam &param, const Eigen::Vector3f &up);
 
-    void frameUpdate() override;
-
     void updateViewMatrix();
 
     void updateViewField();
+
+    /// Called by derived constructors after projection is set up.
+    /// Self-subscribes to own TransformUpdate (Immediate) so that
+    /// view matrix + view field update automatically on frame change.
+    void subscribeSelfTransformUpdate();
 
     Eigen::Matrix4f view_{Eigen::Matrix4f::Identity()};
     Eigen::Matrix4f projection_{Eigen::Matrix4f::Identity()};

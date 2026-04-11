@@ -286,29 +286,67 @@ std::filesystem::path Planet::getStorageFolder(u32 id) const { return storage_pa
 
 void Planet::generateChunk(const GlobalPosition &gps) {
     u32 leaf_lod = lodNum() - 1;
-    u32 max_lod = leaf_lod + resolutionPower();
     u32 resolution = 1 << resolutionPower();
     auto [face, u_idx, v_idx] = Planet::mapToTile(gps.gpsToUnit(), leaf_lod);
     auto *landscape = getLandscape(face);
-    f64 tile_size = 2.0 / (1 << leaf_lod); // size of one tile in UV
+    f64 tile_size = 2.0 / (1 << leaf_lod);
     Eigen::MatrixXf height_map(resolution, resolution);
 
-    std::mt19937 rng{std::random_device{}()};
-    std::uniform_real_distribution<f32> height_dist(-0.5, 2.0);
+    auto noise = OpenSimplex2<f32>;
+
+    // --- Terrain generation via domain warping ---
+    //
+    // Plain fractal noise produces repetitive blob patterns. Domain warping
+    // feeds noise back into itself to distort the sampling position, creating
+    // organic, flowing landforms similar to real erosion/tectonic patterns.
+    //
+    // Pipeline:
+    //   1. Compute a 3D warp offset from low-frequency noise (breaks up regularity)
+    //   2. Sample the warped position for broad elevation
+    //   3. Add one gentle detail layer on top
+    //
+    // Tuning:
+    //   warp_strength: higher → more distortion, more organic (0.0 = no warp)
+    //   base_amp / detail_amp: overall height scale
+    //   min_h / max_h: hard clamp on output height
+
+    constexpr f32 warp_freq = 1.5f;      // frequency of the warping noise
+    constexpr f32 warp_strength = 0.25f; // how much to distort (fraction of unit sphere)
+    constexpr f32 base_freq = 2.0f;      // broad terrain shape after warping
+    constexpr f32 detail_freq = 10.0f;   // gentle rolling detail
+
+    constexpr f32 base_amp = 2000.0f;  // meters
+    constexpr f32 detail_amp = 400.0f; // meters
+
+    constexpr f32 min_h = -500.0f;
+    constexpr f32 max_h = 6000.0f;
+
+    // Offsets to decorrelate the three warp axes (arbitrary constants)
+    const Eigen::Vector3f warp_off_x(5.2f, 1.3f, 2.8f);
+    const Eigen::Vector3f warp_off_y(9.1f, 4.7f, 3.2f);
+    const Eigen::Vector3f warp_off_z(1.7f, 8.3f, 6.5f);
+
     for (u32 i = 0; i < resolution; ++i) {
         for (u32 j = 0; j < resolution; ++j) {
-            // UV inside this tile, [-1, 1]
             f64 u = (u_idx + (i + 0.5) / resolution) * tile_size;
             f64 v = (v_idx + (j + 0.5) / resolution) * tile_size;
-            // map u,v to cube face
-            Eigen::Vector3f pos_on_face = cubeFaceToXYZ<f32>(face, 2 * u - 1, 2 * v - 1);
+            Eigen::Vector3f unit_pos = cubeFaceToXYZ<f32>(face, 2 * u - 1, 2 * v - 1).normalized();
 
-            // normalize to unit sphere
-            Eigen::Vector3f unit_pos = pos_on_face.normalized();
+            // Domain warp: offset the sample position with low-freq noise
+            Eigen::Vector3f warp;
+            warp.x() = fractalNoise<f32, 3>((unit_pos + warp_off_x) * warp_freq, noise, 2, 1.0f, 2.0f, 0.4f);
+            warp.y() = fractalNoise<f32, 3>((unit_pos + warp_off_y) * warp_freq, noise, 2, 1.0f, 2.0f, 0.4f);
+            warp.z() = fractalNoise<f32, 3>((unit_pos + warp_off_z) * warp_freq, noise, 2, 1.0f, 2.0f, 0.4f);
+            Eigen::Vector3f warped = unit_pos + warp * warp_strength;
 
-            // evaluate noise
-            // height_map(i, j) = fractalNoise<f32, 3>(unit_pos * 100.0, OpenSimplex2<f32>, 5);
-            height_map(i, j) = height_dist(rng);
+            // Broad elevation from warped position (3 octaves, low gain → smooth)
+            f32 elevation = fractalNoise<f32, 3>(warped * base_freq, noise, 3, 1.0f, 2.0f, 0.35f);
+
+            // Gentle detail (2 octaves, low gain)
+            f32 detail = fractalNoise<f32, 3>(warped * detail_freq, noise, 2, 1.0f, 2.0f, 0.3f);
+
+            f32 h = elevation * base_amp + detail * detail_amp;
+            height_map(i, j) = std::clamp(h, min_h, max_h);
         }
     }
     landscape->addChunk(leaf_lod, u_idx, v_idx, std::move(height_map));
@@ -380,6 +418,82 @@ void Planet::regionSelection(const TerrainCameraParam &camera,
     for (u32 i = 0; i < 6; ++i) {
         landscapes_[i]->regionSelection(camera, chunks[i]);
     }
+}
+
+f64 Planet::sampleHeight(const Eigen::Vector3d &direction) const {
+    u32 face = directionToFace(direction);
+    f64 x = direction.x();
+    f64 y = direction.y();
+    f64 z = direction.z();
+
+    // Cube-face UV in [-1,1] — same logic as mapToTile
+    f64 cu = 0;
+    f64 cv = 0;
+    switch (face) {
+    case 0:
+        cu = y / x;
+        cv = z / x;
+        break;
+    case 1:
+        cu = -y / -x;
+        cv = z / -x;
+        break;
+    case 2:
+        cu = -x / y;
+        cv = z / y;
+        break;
+    case 3:
+        cu = x / -y;
+        cv = z / -y;
+        break;
+    case 4:
+        cu = y / z;
+        cv = -x / z;
+        break;
+    default:
+        cu = y / -z;
+        cv = x / -z;
+        break;
+    }
+
+    f64 u_norm = (cu + 1.0) * 0.5;
+    f64 v_norm = (cv + 1.0) * 0.5;
+
+    u32 leaf_lod = lodNum() - 1;
+    u32 tiles = 1 << leaf_lod;
+
+    f64 u_tile = u_norm * tiles;
+    f64 v_tile = v_norm * tiles;
+    u32 u_idx = std::clamp<u32>(static_cast<u32>(std::floor(u_tile)), 0, tiles - 1);
+    u32 v_idx = std::clamp<u32>(static_cast<u32>(std::floor(v_tile)), 0, tiles - 1);
+
+    utils::QuadNodeIndex index{leaf_lod, u_idx, v_idx};
+    const TerrainChunk &chunk = loadChunk(face, index);
+
+    f64 sub_u = u_tile - u_idx;
+    f64 sub_v = v_tile - v_idx;
+    sub_u = std::clamp(sub_u, 0.0, 1.0);
+    sub_v = std::clamp(sub_v, 0.0, 1.0);
+
+    u32 rows = chunk.height_map.rows();
+    u32 cols = chunk.height_map.cols();
+    if (rows < 2 || cols < 2) {
+        return rows > 0 && cols > 0 ? chunk.height_map(0, 0) : 0.0;
+    }
+
+    f64 fi = sub_u * (rows - 1);
+    f64 fj = sub_v * (cols - 1);
+    u32 i0 = std::min<u32>(static_cast<u32>(std::floor(fi)), rows - 2);
+    u32 j0 = std::min<u32>(static_cast<u32>(std::floor(fj)), cols - 2);
+    f64 du = fi - i0;
+    f64 dv = fj - j0;
+
+    f64 h00 = chunk.height_map(i0, j0);
+    f64 h10 = chunk.height_map(i0 + 1, j0);
+    f64 h01 = chunk.height_map(i0, j0 + 1);
+    f64 h11 = chunk.height_map(i0 + 1, j0 + 1);
+
+    return (h00 * (1 - du) * (1 - dv)) + (h10 * du * (1 - dv)) + (h01 * (1 - du) * dv) + (h11 * du * dv);
 }
 
 u32 Planet::directionToFace(const Eigen::Vector3d &direction) {

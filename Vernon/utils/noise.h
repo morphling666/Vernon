@@ -99,7 +99,25 @@ fractalNoise(const Eigen::Vector<T, DIM> &point, NoiseFn &&noise, i32 octave, T 
     T frequency = 1.0;
 
     for (i32 i = 0; i < octave; i++) {
-        value += amplitude * std::forward<NoiseFn>(noise)(point * frequency);
+        value += amplitude * noise(point * frequency);
+        frequency *= lacunarity;
+        amplitude *= gain;
+    }
+    return value;
+}
+
+/// Ridged fractal noise: produces sharp ridges by folding the noise signal.
+/// Output is in [0, ~sum_of_amplitudes] (non-negative).
+template <typename T, i32 DIM, typename NoiseFn>
+std::enable_if_t<is_any_same_v<T, f32, f64> && (DIM == 2 || DIM == 3), T>
+ridgedNoise(const Eigen::Vector<T, DIM> &point, NoiseFn &&noise, i32 octave, T amplitude = 1.0, T lacunarity = 2.0,
+            T gain = 0.5) {
+    T value = 0.0;
+    T frequency = 1.0;
+
+    for (i32 i = 0; i < octave; i++) {
+        T n = T(1) - std::abs(noise(point * frequency));
+        value += amplitude * n * n;
         frequency *= lacunarity;
         amplitude *= gain;
     }

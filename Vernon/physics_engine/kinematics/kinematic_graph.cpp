@@ -255,23 +255,15 @@ physics::IKResult<double> KinematicGraph::forwardKinematics(const Eigen::VectorX
     return result;
 }
 
-void KinematicGraph::resetToRestFrame(utils::Transform3f *obj) {
-    if (obj != nullptr) {
-        obj->frame() = obj->restFrame();
-        for (auto &child : obj->children()) {
-            resetToRestFrame(child);
-        }
-    }
-}
-
 void KinematicGraph::reset() {
     Object *base_link = getBoneById(0);
     if (base_link) {
-        base_link->frame() = base_link->restFrame();
+        base_link->resetToRestFrame();
     }
     Object *base_joint = getJointById(1);
-    resetToRestFrame(base_joint);
-    base_joint->updateSelfAndSubTreeFrame(utils::FrameUpdateRule::KeepWorldFrame);
+    if (base_joint) {
+        base_joint->resetToRestFrame();
+    }
 }
 
 void KinematicGraph::updateConfiguration(const Eigen::VectorXd &gv, const Eigen::VectorXd &q) {

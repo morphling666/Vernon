@@ -47,7 +47,8 @@ void MeshPreProcessor::addComponent(const Primitive3f *comp, const InstanceKey &
     if (first_key) {
         auto *mutable_comp = const_cast<Primitive3f *>(comp);
         utils::EventBundle::connect<Primitive3f::TransformUpdate>(
-            mutable_comp, this, [this, comp](const Primitive3f::TransformUpdate &) { onTransformUpdate(comp); });
+            mutable_comp, this, [this, comp](const Primitive3f::TransformUpdate &) { onTransformUpdate(comp); },
+            utils::DeferMode::Coalesce);
     }
 }
 

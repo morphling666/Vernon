@@ -95,12 +95,12 @@ public:
     const std::unordered_map<std::string, utils::CopyOnWrite<render::Material>> &materials() const {
         return materials_;
     }
-    Eigen::Vector3f center() const override { return frame_.mapFromLocalToWorldPosition(mesh_->center()); }
+    Eigen::Vector3f center() const override { return frame().mapFromLocalToWorldPosition(mesh_->center()); }
 
     geometry::SphereBound3f getSphereBound() const override {
         auto *sbb = mesh_->bound().template get<geometry::SphereBound3f>();
-        return geometry::SphereBound3f(sbb->radius() * frame_.localScale().maxCoeff(),
-                                       frame_.mapFromLocalToWorldPosition(sbb->center()));
+        return geometry::SphereBound3f(sbb->radius() * frame().localScale().maxCoeff(),
+                                       frame().mapFromLocalToWorldPosition(sbb->center()));
     }
     geometry::AxisAlignedBound3f getAxisAlignedBound() const override {
         // transform vertex and recompute bound
@@ -152,9 +152,9 @@ protected:
         if constexpr (!std::is_same_v<MeshTy, geometry::NonDeformableMesh>) {
             Eigen::Matrix4f model = to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
             for (const auto &vid : mesh_->vertexIndice()) {
-                auto pos = frame_.mapFromLocalToWorldPosition(mesh_->vertex(vid));
+                auto pos = frame().mapFromLocalToWorldPosition(mesh_->vertex(vid));
                 Eigen::Vector4f tmp_pos(pos.x(), pos.y(), pos.z(), 1.0);
-                mesh_->updatePosition(vid, frame_.mapFromWorldToLocalPosition((model * tmp_pos).head<3>()));
+                mesh_->updatePosition(vid, frame().mapFromWorldToLocalPosition((model * tmp_pos).head<3>()));
             }
             updateNormalFromTransform(model);
             mesh_->buildCenter();
@@ -167,9 +167,8 @@ protected:
         if constexpr (!std::is_same_v<MeshTy, geometry::NonDeformableMesh>) {
             Eigen::Vector3f world_offset = ref_frame.mapFromLocalToWorldVector(offset);
             for (const auto &vid : mesh_->vertexIndice()) {
-                // change position
-                auto pos = frame_.mapFromLocalToWorldPosition(mesh_->vertex(vid));
-                mesh_->updatePosition(vid, frame_.mapFromWorldToLocalPosition(pos + world_offset));
+                auto pos = frame().mapFromLocalToWorldPosition(mesh_->vertex(vid));
+                mesh_->updatePosition(vid, frame().mapFromWorldToLocalPosition(pos + world_offset));
             }
             mesh_->buildCenter();
             mesh_->buildBounds();
@@ -180,10 +179,10 @@ protected:
     void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const utils::Frame3f &ref_frame) override {
         if constexpr (!std::is_same_v<MeshTy, geometry::NonDeformableMesh>) {
             for (const auto &vid : mesh_->vertexIndice()) {
-                auto pos = frame_.mapFromLocalToWorldPosition(mesh_->vertex(vid));
+                auto pos = frame().mapFromLocalToWorldPosition(mesh_->vertex(vid));
                 Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos).cwiseProduct(scale_factor);
                 mesh_->updatePosition(
-                    vid, frame_.mapFromWorldToLocalPosition(ref_frame.mapFromLocalToWorldPosition(local_pos)));
+                    vid, frame().mapFromWorldToLocalPosition(ref_frame.mapFromLocalToWorldPosition(local_pos)));
             }
             Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
             model.block<3, 3>(0, 0) = ref_frame.getWorldRotation().transpose();
@@ -201,11 +200,11 @@ protected:
     void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const utils::Frame3f &ref_frame) override {
         if constexpr (!std::is_same_v<MeshTy, geometry::NonDeformableMesh>) {
             for (const auto &vid : mesh_->vertexIndice()) {
-                auto pos = frame_.mapFromLocalToWorldPosition(mesh_->vertex(vid));
+                auto pos = frame().mapFromLocalToWorldPosition(mesh_->vertex(vid));
                 Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos);
                 local_pos = rotation * local_pos;
                 mesh_->updatePosition(
-                    vid, frame_.mapFromWorldToLocalPosition(ref_frame.mapFromLocalToWorldPosition(local_pos)));
+                    vid, frame().mapFromWorldToLocalPosition(ref_frame.mapFromLocalToWorldPosition(local_pos)));
             }
             Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
             model.block<3, 3>(0, 0) = rotation;
@@ -220,12 +219,12 @@ protected:
     void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const utils::Frame3f &ref_frame) override {
         if constexpr (!std::is_same_v<MeshTy, geometry::NonDeformableMesh>) {
             for (const auto &vid : mesh_->vertexIndice()) {
-                auto pos = frame_.mapFromLocalToWorldPosition(mesh_->vertex(vid));
+                auto pos = frame().mapFromLocalToWorldPosition(mesh_->vertex(vid));
                 Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos);
                 Eigen::Vector4f tmp_pos(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
                 tmp_pos = trans * tmp_pos;
                 mesh_->updatePosition(
-                    vid, frame_.mapFromWorldToLocalPosition(ref_frame.mapFromLocalToWorldPosition(tmp_pos.head<3>())));
+                    vid, frame().mapFromWorldToLocalPosition(ref_frame.mapFromLocalToWorldPosition(tmp_pos.head<3>())));
             }
             updateNormalFromTransform(trans);
 

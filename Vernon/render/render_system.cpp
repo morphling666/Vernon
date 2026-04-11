@@ -42,6 +42,12 @@ void RenderSystem::prolog() {
         preprocessor_.buildInstanceBuffers();
         preprocessor_.sortTransparent(scene_->getActiveCamera().get());
     }
+
+    // Drain all coalesced events: BVH refit (Scene), instance buffers
+    // (preprocessor), bone buffers (renderer).
+    scene_->flushAll();
+    preprocessor_.flushAll();
+    renderer_->flushAll();
 }
 
 void RenderSystem::update() {
