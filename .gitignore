@@ -35,4 +35,3 @@ cmake-build-release-visual-studio
 cmake-build-debug-visual-studio
 cmake-build-debug
 cmake-build-release
-frontend/python/examples/robot/points_3d.txt
