@@ -483,6 +483,11 @@ public:
     void regionSelection(const TerrainCameraParam &camera,
                          std::unordered_map<u32, std::vector<TerrainChunkId>> &chunks) const;
 
+    /// Bilinear-interpolate the heightmap at a given ECEF direction (unit or non-unit).
+    /// Returns raw terrain height (same unit as heightmap values stored in chunks).
+    /// If the chunk hasn't been generated, loadChunk creates one with random data.
+    f64 sampleHeight(const Eigen::Vector3d &direction) const;
+
     static u32 directionToFace(const Eigen::Vector3d &direction);
 
     static std::tuple<u32, u32, u32> mapToTile(const Eigen::Vector3d &direction, u32 level);

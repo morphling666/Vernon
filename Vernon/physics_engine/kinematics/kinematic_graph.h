@@ -148,7 +148,6 @@ private:
         std::string child_bone_name;
     };
 
-    void resetToRestFrame(utils::Transform3f *obj);
     // node is bone, edge is joint
     utils::DirectedGraph<std::string, std::string> connect_graph_;
     // {name, bone}

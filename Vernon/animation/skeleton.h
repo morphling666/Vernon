@@ -27,7 +27,7 @@ public:
     physics::kinematics::KinematicGraph &kinematicGraph() { return kinematic_graph_; }
     const physics::kinematics::KinematicGraph &kinematicGraph() const { return kinematic_graph_; }
 
-    utils::Transform3f *getJoint(int joint_index) const;
+    Object *getJoint(int joint_index) const;
     const std::unordered_set<SkinComponent *> &skinsForJoint(int joint_index) const;
 
     bool solveIK(const std::vector<physics::JacobianIkEffector> &effectors,

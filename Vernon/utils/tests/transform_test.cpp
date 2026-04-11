@@ -54,7 +54,7 @@ public:
     Eigen::Vector3f getPosition() const {
         Eigen::Vector4f pos4{Eigen::Vector4f::Ones()};
         pos4.segment<3>(0) = position;
-        return (getWorldTransform() * utils::Transform3f(rest_frame_).getWorldTransform().inverse() * pos4).head<3>();
+        return (getWorldTransform() * utils::Transform3f(restFrame()).getWorldTransform().inverse() * pos4).head<3>();
     }
 
 protected:
@@ -300,10 +300,8 @@ TEST(TransformScaleTest, RoundtripRelativeWorldWithScale) {
     Eigen::Vector3f world_origin = child.worldOrigin();
     Eigen::Matrix3f world_axis = child.worldAxis();
 
-    // Force updateKeepWorldFrame (by setting world frame, then recovering relative)
-    child.frame().worldOrigin() = world_origin;
-    child.frame().worldAxis() = world_axis;
-    child.updateSelfAndSubTreeFrame(utils::FrameUpdateRule::KeepWorldFrame);
+    // Set world frame via public API, which derives relative and cascades
+    child.setWorldFrame(world_origin, world_axis);
 
     // relative_axis_ should be recovered (orthogonal and close to original)
     EXPECT_TRUE(isOrthogonal(child.relativeAxis()));

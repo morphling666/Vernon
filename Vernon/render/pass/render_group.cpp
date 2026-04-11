@@ -1,9 +1,6 @@
 #include "render_group.h"
-#include "animation/animation.h"
 #include "scene/assets.h"
 #include "scene/object.h"
-#include <algorithm>
-#include <functional>
 
 using namespace vernon::geometry;
 
@@ -199,6 +196,7 @@ void SurfaceMeshRenderer::unbindEvents(Primitive3f *comp) {
     utils::EventBundle::disconnect<SurfaceMesh::TopologyUpdate>(comp, this);
     utils::EventBundle::disconnect<MeshRefresh>(comp, this);
     utils::EventBundle::disconnect<SkinJointsUpdate>(comp, this);
+    utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(comp, this);
 }
 
 void SurfaceMeshRenderer::uploadBoneBuffers(const Primitive3f *comp, const SkinComponent *skin) {

@@ -132,7 +132,7 @@ public:
         }
     }
     void execute() {
-        flush();
+        flushAll();
         if (need_sort) {
             topo_sort = graph.topologicalSort();
             need_sort = false;

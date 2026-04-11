@@ -6,7 +6,7 @@ CVCamera::CVCamera(f32 fx, f32 fy, f32 cx, f32 cy) : focus_(fx, fy), principal_(
     Eigen::Matrix3f orient = Eigen::Matrix3f::Identity();
     orient(1, 1) = -1;
     orient(2, 2) = -1;
-    frame_ = utils::Frame3f(Eigen::Vector3f::Zero(), std::move(orient));
+    setRelativeFrame(Eigen::Vector3f::Zero(), std::move(orient));
 }
 
 const Eigen::Vector2f &CVCamera::focus() const { return focus_; }
@@ -36,28 +36,34 @@ Camera::Camera(const CameraParam &param, const Eigen::Vector3f &up)
     rotation.col(0) = -u;
     rotation.col(1) = v;
     rotation.col(2) = -dir;
+    // Safe: Primitive::frameUpdate() publishes TransformUpdate, but no
+    // subscribers exist yet so it's a no-op. Derived ctors call
+    // subscribeSelfTransformUpdate() after projection is ready.
     setRelativeFrame(param.eye, std::move(rotation));
+    // update view params
     updateViewMatrix();
 }
 
-void Camera::frameUpdate() {
-    updateViewMatrix();
-    updateViewField();
+void Camera::subscribeSelfTransformUpdate() {
+    subscribe<Primitive3f::TransformUpdate>([this](const Primitive3f::TransformUpdate &) {
+        updateViewMatrix();
+        updateViewField();
+    });
 }
 
 const Eigen::Vector3f &Camera::initUp() const { return init_up_; }
 
-const Eigen::Vector3f &Camera::position() const { return frame_.worldOrigin(); }
+const Eigen::Vector3f &Camera::position() const { return frame().worldOrigin(); }
 
 Eigen::Vector3f Camera::focus() const { return position() + direction() * focus_dist_; }
 
 float Camera::focusDist() const { return focus_dist_; }
 
-Eigen::Vector3f Camera::direction() const { return -frame_.worldAxis(2); }
+Eigen::Vector3f Camera::direction() const { return -frame().worldAxis(2); }
 
-Eigen::Vector3f Camera::u() const { return -frame_.worldAxis(0); }
+Eigen::Vector3f Camera::u() const { return -frame().worldAxis(0); }
 
-Eigen::Vector3f Camera::v() const { return frame_.worldAxis(1); }
+Eigen::Vector3f Camera::v() const { return frame().worldAxis(1); }
 
 void Camera::setU(const Eigen::Vector3f &u_axis) {
     Eigen::Vector3f v_axis = direction().cross(u_axis).normalized();
@@ -65,15 +71,13 @@ void Camera::setU(const Eigen::Vector3f &u_axis) {
     Eigen::Matrix3f rotation;
     rotation.col(0) = -u_axis;
     rotation.col(1) = v_axis;
-    rotation.col(2) = frame_.worldAxis(2);
+    rotation.col(2) = frame().worldAxis(2);
     setRelativeFrame(position(), std::move(rotation));
-    updateViewMatrix();
-    updateViewField();
 }
 
 void Camera::updateViewMatrix() {
     Eigen::Matrix4f rotation{Eigen::Matrix4f::Identity()};
-    rotation.block(0, 0, 3, 3) = frame_.getWorldRotation().transpose();
+    rotation.block(0, 0, 3, 3) = frame().getWorldRotation().transpose();
     view_ = rotation * utils::translate<float, 3>(Eigen::Matrix4f::Identity(), -position());
 }
 
@@ -82,6 +86,7 @@ void Camera::updateViewField() { view_field_ = getViewFieldBetweenZ(z_near_, z_f
 OrthographicCamera::OrthographicCamera(const OrthoCameraParam &param, const Eigen::Vector3f &up)
     : Camera(param, up), left_(param.left), right_(param.right), top_(param.top), bottom_(param.bottom) {
     setOrth(left_, right_, bottom_, top_, z_near_, z_far_);
+    subscribeSelfTransformUpdate();
 }
 
 float OrthographicCamera::left() const { return left_; }
@@ -119,9 +124,9 @@ ViewField OrthographicCamera::getSelectedRegion(const Eigen::Vector3f &left_bott
     ViewField region;
     Eigen::Vector3f left = NDCSpaceToWorldSpace(left_bottom);
     Eigen::Vector3f right = NDCSpaceToWorldSpace(right_top);
-    Eigen::Vector3f dir = -frame_.worldAxis(2);
-    Eigen::Vector3f u = -frame_.worldAxis(0);
-    Eigen::Vector3f v = frame_.worldAxis(1);
+    Eigen::Vector3f dir = -frame().worldAxis(2);
+    Eigen::Vector3f u = -frame().worldAxis(0);
+    Eigen::Vector3f v = frame().worldAxis(1);
 
     Eigen::Vector3f far_dist = z_far_ * dir;
     Eigen::Vector3f far_view_center = position() + far_dist;
@@ -146,9 +151,9 @@ ViewField OrthographicCamera::getSelectedRegion(const Eigen::Vector3f &left_bott
 
 ViewField OrthographicCamera::getViewFieldBetweenZ(float near_z, float far_z) {
     ViewField region;
-    Eigen::Vector3f dir = -frame_.worldAxis(2);
-    Eigen::Vector3f u = -frame_.worldAxis(0);
-    Eigen::Vector3f v = frame_.worldAxis(1);
+    Eigen::Vector3f dir = -frame().worldAxis(2);
+    Eigen::Vector3f u = -frame().worldAxis(0);
+    Eigen::Vector3f v = frame().worldAxis(1);
 
     region.near_plane = {position() + near_z * dir, -dir};
     region.far_plane = {position() + far_z * dir, dir};
@@ -179,6 +184,7 @@ ViewField OrthographicCamera::getViewFieldBetweenZ(float near_z, float far_z) {
 PerspectiveCamera::PerspectiveCamera(const PerspCameraParam &param, const Eigen::Vector3f &up)
     : Camera(param, up), width_(param.width), height_(param.height) {
     setPerspective(param.fov, width_, height_, z_near_, z_far_);
+    subscribeSelfTransformUpdate();
 }
 
 float PerspectiveCamera::fov() const { return fov_; }
@@ -203,9 +209,9 @@ ViewField PerspectiveCamera::getViewFieldBetweenZ(float near_z, float far_z) {
     float half_h = far_z * std::tan(fov_ * 0.5);
     float aspect = width_ / height_;
     float half_w = half_h * aspect;
-    Eigen::Vector3f dir = -frame_.worldAxis(2);
-    Eigen::Vector3f u = -frame_.worldAxis(0);
-    Eigen::Vector3f v = frame_.worldAxis(1);
+    Eigen::Vector3f dir = -frame().worldAxis(2);
+    Eigen::Vector3f u = -frame().worldAxis(0);
+    Eigen::Vector3f v = frame().worldAxis(1);
 
     Eigen::Vector3f far_dist = far_z * dir;
     region.near_plane = {position() + near_z * dir, -dir};
@@ -244,9 +250,9 @@ ViewField PerspectiveCamera::getSelectedRegion(const Eigen::Vector3f &left_botto
     ViewField region;
     Eigen::Vector3f left = NDCSpaceToWorldSpace(left_bottom);
     Eigen::Vector3f right = NDCSpaceToWorldSpace(right_top);
-    Eigen::Vector3f dir = -frame_.worldAxis(2);
-    Eigen::Vector3f u = -frame_.worldAxis(0);
-    Eigen::Vector3f v = frame_.worldAxis(1);
+    Eigen::Vector3f dir = -frame().worldAxis(2);
+    Eigen::Vector3f u = -frame().worldAxis(0);
+    Eigen::Vector3f v = frame().worldAxis(1);
 
     Eigen::Vector3f far_dist = z_far_ * dir;
     Eigen::Vector3f far_view_center = position() + far_dist;

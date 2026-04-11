@@ -252,10 +252,7 @@ CoordinateActiveComponent Coordinator::activate(const Primitive3f *comp) {
     return active_comp_;
 }
 
-void Coordinator::alignFrame(const utils::Frame3f &frame) {
-    frame_ = frame;
-    updateSubTreeFrame(utils::FrameUpdateRule::KeepRelativeFrame);
-}
+void Coordinator::alignFrame(const utils::Frame3f &frame) { setWorldFrame(frame.worldOrigin(), frame.worldAxis()); }
 
 CoordinateMode Coordinator::getMode() const { return mode_; }
 

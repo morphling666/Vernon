@@ -408,10 +408,33 @@ public:
         updateSelfAndSubTreeFrame(rule);
     }
 
-    Frame<T, DIM> &frame() { return frame_; }
     const Frame<T, DIM> &frame() const { return frame_; }
 
     const Frame<T, DIM> &restFrame() const { return rest_frame_; }
+
+    /// Set the world-space frame directly (inverse of setRelativeFrame).
+    /// Derives the relative frame from the parent, then cascades to children
+    /// using the given rule (default: KeepRelativeFrame, so children stay
+    /// in their relative positions under the new world frame).
+    void setWorldFrame(Eigen::Vector<T, DIM> origin, Eigen::Matrix<T, DIM, DIM> axis,
+                       FrameUpdateRule rule = FrameUpdateRule::KeepRelativeFrame) {
+        frame_.worldOrigin() = std::move(origin);
+        frame_.worldAxis() = std::move(axis);
+        updateKeepWorldFrame();
+        frameUpdate();
+        updateSubTreeFrame(rule);
+    }
+
+    /// Reset every node's world frame to its rest frame, then derive
+    /// all relative frames in one pass. Recursively resets children.
+    void resetToRestFrame() {
+        frame_ = rest_frame_;
+        updateKeepWorldFrame();
+        frameUpdate();
+        for (auto &child : BaseType::_children) {
+            child->resetToRestFrame();
+        }
+    }
     /// \brief set rest frame, which is useful in several case
     /// 1. when meshes are in a transform tree, set rest frame to align the bind pos and update vertex pos
     /// 2. when colliders are in a transform tree, set rest frame to align the bind pos and update param
@@ -532,7 +555,7 @@ public:
             Eigen::Vector<T, DIM> world_pos =
                 ref_frame.mapFromLocalToWorldPosition(local_pos.cwiseProduct(scale_factor));
             if (BaseType::_parent) {
-                Frame<T, DIM> &parent_frame = BaseType::_parent->frame();
+                const Frame<T, DIM> &parent_frame = BaseType::_parent->frame();
                 relative_origin_ = parent_frame.mapFromWorldToLocalPosition(world_pos);
             } else {
                 relative_origin_ = world_pos;
@@ -586,15 +609,15 @@ public:
     /// \param rule: KeepRelativeTransform will use relative frame as ref,
     /// KeepWorldTransform will use world frame as ref
     void updateSelfAndSubTreeFrame(FrameUpdateRule rule) {
-        // Geometry only: recompute frame_ <-> relative_* for this node and descendants. No frameUpdate():
-        // that hook drives events / Camera::updateViewField (pure during abstract Camera construction) and
-        // couples this low-level sync to presentation. Callers that need Primitive3f::TransformUpdate should
-        // walk the subtree and invoke frameUpdate() explicitly (see e.g. KinematicGraph spherical/floating).
         if (rule == FrameUpdateRule::KeepRelativeFrame) {
             updateKeepRelativeFrame();
         } else if (rule == FrameUpdateRule::KeepWorldFrame) {
             updateKeepWorldFrame();
         }
+        // Primitive::frameUpdate() now publishes Coalesce (deferred, no side effects),
+        // and Camera::frameUpdate() does immediate self-update via virtual dispatch.
+        // Both are safe to call here, including during construction (no subscribers yet).
+        frameUpdate();
         updateSubTreeFrame(rule);
     }
     /// \brief update subtree frame
@@ -630,10 +653,7 @@ public:
     }
     /// World basis (rotation * inherited_scale). NOT orthogonal when ancestors have non-uniform scale.
     const Eigen::Matrix<T, DIM, DIM> &worldAxis() const { return frame_.worldAxis(); }
-    Eigen::Matrix<T, DIM, DIM> &worldAxis() { return frame_.worldAxis(); }
-    // axis of x,y,z,...
     const auto worldAxis(int i) const { return frame_.worldAxis(i); }
-    auto worldAxis(int i) { return frame_.worldAxis(i); }
 
     /// Pure world rotation (always orthogonal). Composes relative_axis_ up the parent chain.
     Eigen::Matrix<T, DIM, DIM> computeWorldRotation() const {
@@ -643,22 +663,14 @@ public:
         return relative_axis_;
     }
 
-    // coordinate origin
     const Eigen::Vector<T, DIM> &worldOrigin() const { return frame_.worldOrigin(); }
-    Eigen::Vector<T, DIM> &worldOrigin() { return frame_.worldOrigin(); }
 
     const Eigen::Vector<T, DIM> &localScale() const { return frame_.localScale(); }
-    Eigen::Vector<T, DIM> &localScale() { return frame_.localScale(); }
 
     const Eigen::Matrix<T, DIM, DIM> &relativeAxis() const { return relative_axis_; }
-    Eigen::Matrix<T, DIM, DIM> &relativeAxis() { return relative_axis_; }
-    // local axis of x,y,z,...
     const auto relativeAxis(int i) const { return relative_axis_.col(i); }
-    auto relativeAxis(int i) { return relative_axis_.col(i); }
 
-    // coordinate local origin
     const Eigen::Vector<T, DIM> &relativeOrigin() const { return relative_origin_; }
-    Eigen::Vector<T, DIM> &relativeOrigin() { return relative_origin_; }
 
 protected:
     virtual void frameUpdate() {}
@@ -668,6 +680,8 @@ protected:
     virtual void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation, const Frame<T, DIM> &ref_frame) {}
     virtual void homogeneousTransformInRefFrameImpl(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,
                                                     const Frame<T, DIM> &ref_frame) {}
+
+private:
     void updateKeepWorldFrame() {
         if (BaseType::_parent) {
             const Frame<T, DIM> &parent_frame = BaseType::_parent->frame();

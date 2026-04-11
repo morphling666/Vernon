@@ -82,7 +82,7 @@ int Skeleton::getJointId(const std::string &name) const { return kinematic_graph
 
 const std::string &Skeleton::jointName(int index) const { return kinematic_graph_.jointName(index); }
 
-utils::Transform3f *Skeleton::getJoint(int joint_index) const { return kinematic_graph_.getJointById(joint_index); }
+Object *Skeleton::getJoint(int joint_index) const { return kinematic_graph_.getJointById(joint_index); }
 
 const std::unordered_set<SkinComponent *> &Skeleton::skinsForJoint(int joint_index) const {
     return skins_.at(joint_index);

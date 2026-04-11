@@ -43,10 +43,10 @@ public:
         }
         return worldFrame();
     }
-    const utils::Frame<T, DIM> &localFrame() const { return TransformBase::frame_; }
+    const utils::Frame<T, DIM> &localFrame() const { return TransformBase::frame(); }
 
     Eigen::Matrix<T, DIM + 1, DIM + 1> model() const {
-        return TransformBase::frame_.getWorldTransform() * TransformBase::rest_frame_.getWorldTransform().inverse();
+        return TransformBase::frame().getWorldTransform() * TransformBase::restFrame().getWorldTransform().inverse();
     }
     void frameUpdate() override {
         // emit transform update

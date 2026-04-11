@@ -39,18 +39,18 @@ public:
     std::shared_ptr<CldTy> &getCollider() { return collider_; }
 
     Eigen::Vector3f center() const override {
-        return Primitive<T, DIM>::frame_.mapFromLocalToWorldPosition(collider_->center());
+        return Primitive<T, DIM>::frame().mapFromLocalToWorldPosition(collider_->center());
     }
 
     geometry::SphereBound<T, DIM> getSphereBound() const override {
         auto *sbb = collider_->bound().template get<geometry::SphereBound<T, DIM>>();
-        return geometry::SphereBound<T, DIM>(sbb->radius() * Primitive<T, DIM>::frame_.localScale().maxCoeff(),
-                                             Primitive<T, DIM>::frame_.mapFromLocalToWorldPosition(sbb->center()));
+        return geometry::SphereBound<T, DIM>(sbb->radius() * Primitive<T, DIM>::frame().localScale().maxCoeff(),
+                                             Primitive<T, DIM>::frame().mapFromLocalToWorldPosition(sbb->center()));
     }
     geometry::AxisAlignedBound<T, DIM> getAxisAlignedBound() const override {
         auto *aabb = collider_->bound().template get<geometry::AxisAlignedBound<T, DIM>>();
-        Eigen::Vector<T, DIM> new_max_vert = Primitive<T, DIM>::frame_.mapFromLocalToWorldPosition(aabb->minVertex());
-        Eigen::Vector<T, DIM> new_min_vert = Primitive<T, DIM>::frame_.mapFromLocalToWorldPosition(aabb->maxVertex());
+        Eigen::Vector<T, DIM> new_max_vert = Primitive<T, DIM>::frame().mapFromLocalToWorldPosition(aabb->minVertex());
+        Eigen::Vector<T, DIM> new_min_vert = Primitive<T, DIM>::frame().mapFromLocalToWorldPosition(aabb->maxVertex());
         geometry::AxisAlignedBound<T, DIM> new_aabb;
         new_aabb.Union(new_min_vert);
         new_aabb.Union(new_max_vert);

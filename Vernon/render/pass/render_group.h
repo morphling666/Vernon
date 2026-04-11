@@ -117,8 +117,14 @@ private:
         // trigger if setMesh/setMaterial/setSkin
         utils::EventBundle::connect<MeshRefresh>(comp, this,
                                                  [comp, this](const MeshRefresh &event) { refreshSurfaceMesh(comp); });
+        // defer update
         utils::EventBundle::connect<SkinJointsUpdate>(
-            comp, this, [comp, this](const SkinJointsUpdate &event) { uploadBoneBuffers(comp, comp->getSkin()); });
+            comp, this, [comp, this](const SkinJointsUpdate &) { uploadBoneBuffers(comp, comp->getSkin()); },
+            utils::DeferMode::Coalesce);
+        utils::EventBundle::connect<Primitive3f::TransformUpdate>(
+            comp, this,
+            [comp, this](const Primitive3f::TransformUpdate &) { uploadBoneBuffers(comp, comp->getSkin()); },
+            utils::DeferMode::Coalesce);
     }
     void unbindEvents(Primitive3f *comp);
     /// Upload bone matrices from each skinned Object's SkinComponent to its BoneBuffer.
