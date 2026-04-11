@@ -18,9 +18,10 @@ jobs:
 
     steps:
       - name: Check out code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
         with:
-          submodules: true  # This option ensures submodules are cloned
+          submodules: true
+          lfs: true
 
       - name: Setup SSH Agent
         uses: webfactory/ssh-agent@v0.9.0
@@ -64,9 +65,10 @@ jobs:
 
     steps:
       - name: Check out code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
         with:
-          submodules: true  # This option ensures submodules are cloned
+          submodules: true
+          lfs: true
 
       - name: Setup SSH Agent
         uses: webfactory/ssh-agent@v0.9.0
@@ -95,7 +97,7 @@ jobs:
         run: |
           cd build
           make tests  # Build tests target
-          ctest -E "SurfaceMeshTest|MeshManagerTest|ObjectLoaderTest|AddNoise|GeneralConstraintTest|EditorModuleTest" # exclude graphics test on server
+          ctest --output-on-failure -E "SurfaceMeshTest|MeshManagerTest|ObjectLoaderTest|AddNoise|GeneralConstraintTest|EditorModuleTest|TerrainPassTest" # exclude graphics test on server
 
   # windows build will cost a lot of time, disable in current stage
   build-windows:
@@ -103,9 +105,10 @@ jobs:
 
     steps:
       - name: Check out code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
         with:
-          submodules: true  # This option ensures submodules are cloned
+          submodules: true
+          lfs: true
 
       - name: Setup SSH Agent
         uses: webfactory/ssh-agent@v0.9.0

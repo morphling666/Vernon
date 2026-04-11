@@ -1,231 +1,255 @@
 #include "render_group.h"
-#include "logger/logger.h"
-#include "scene/scene.h"
+#include "scene/assets.h"
+#include "scene/object.h"
+
 using namespace vernon::geometry;
 
 namespace vernon {
 namespace render {
 
-GLenum gl_modes[] = {GL_POINTS,
-                     GL_LINE_STRIP,
-                     GL_LINE_LOOP,
-                     GL_LINES,
-                     GL_LINE_STRIP_ADJACENCY,
-                     GL_LINES_ADJACENCY,
-                     GL_TRIANGLE_STRIP,
-                     GL_TRIANGLE_FAN,
-                     GL_TRIANGLES,
-                     GL_TRIANGLE_STRIP_ADJACENCY,
-                     GL_TRIANGLES_ADJACENCY,
-                     GL_PATCHES};
+// shader0: draw comp0-mesh0,comp1-mesh1,comp2-mesh0, instance=2
+// shader1: draw comp0-mesh0,comp1-mesh1, instance=1
+// mesh vertex attr is shader unrelated, but instance attr is shader related
 
-void RenderCommandEmitter::bindVertexAttrs(const std::unordered_map<VertexAttrTag, int> &locations) {
-    if (!attr_buffer->size() || !locations.size()) {
-        // if no data or no binding, direct return
-        return;
-    }
-    VBOs.clear();
-    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
-    VernonOpenGLBackend.glBindVertexArray(VAO);
+MaterialRenderGroup::MaterialRenderGroup(Material *mat) : material_(mat) {}
 
-    for (const auto &tag_loc : locations) {
-        int loc = tag_loc.second;
-        const auto &attr_data = attr_buffer->attributeBuffer().at(tag_loc.first);
-        int elem_num = attr_data.elemNum();
-        GLuint VBO;
-        VernonOpenGLBackend.glGenBuffers(1, &VBO);
-        VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
-        VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, attr_data.size() * elem_num * sizeof(GLfloat),
-                                         (void *)attr_data.attr().data(), GL_STATIC_DRAW);
-        VernonOpenGLBackend.glVertexAttribPointer(loc, elem_num, GL_FLOAT, GL_FALSE, elem_num * sizeof(float),
-                                                  (void *)0);
-        VernonOpenGLBackend.glEnableVertexAttribArray(loc);
-
-        VBOs.emplace_back(VBO);
-    }
-    const auto &index_buffer = attr_buffer->indexBuffer();
-    VernonOpenGLBackend.glGenBuffers(1, &EBO);
-    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, index_buffer.size() * sizeof(int),
-                                     (void *)index_buffer.data(), GL_STATIC_DRAW);
+void MaterialRenderGroup::addGroup(const Primitive3f *comp, const geometry::SurfaceMesh *mesh,
+                                   const std::string &group_name) {
+    group_names_[mesh].insert(group_name);
+    comps_map_[mesh].insert(comp);
 }
 
-void RenderCommandEmitter::drawCall(DrawMode mode) {
-    const auto &index_buffer = attr_buffer->indexBuffer();
-    VernonOpenGLBackend.glDrawElements(gl_modes[static_cast<int>(mode)], index_buffer.size(), GL_UNSIGNED_INT, 0);
-}
-
-void RenderCommandEmitter::unbindVertexAttrs() {
-    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
-    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
-    for (int i = 0; i < VBOs.size(); ++i) {
-        VernonOpenGLBackend.glDeleteBuffers(1, &VBOs[i]);
+void MaterialRenderGroup::removeGroup(const Primitive3f *comp, const geometry::SurfaceMesh *mesh,
+                                      const std::string &group_name) {
+    comps_map_[mesh].erase(comp);
+    if (comps_map_[mesh].empty()) {
+        comps_map_.erase(mesh);
+        group_names_.erase(mesh);
     }
 }
 
-bool RenderCommandEmitter::empty() const { return !attr_buffer || !attr_buffer->size(); }
+usize MaterialRenderGroup::getComponentsNum(const geometry::SurfaceMesh *mesh) const {
+    auto it = comps_map_.find(mesh);
+    return it != comps_map_.end() ? it->second.size() : 0;
+}
 
-void NonDeformableMeshBatcher::addVertex(geometry::SurfaceMesh *mesh, geometry::VertexId vid,
-                                         const Eigen::Vector3f &position) {
-    if (buffer_id_map_.count(mesh)) {
-        // if already add face, update vertex here
-        for (auto &[name, group] : mesh->meshGroups()) {
-            if (buffer_id_map_[mesh].count(name)) {
-                BufferId bid = buffer_id_map_[mesh][name];
-                mesh_data_buffer_.addVertex(vid, position, bid);
-            }
-        }
+const std::unordered_set<const Primitive3f *> &
+MaterialRenderGroup::getComponents(const geometry::SurfaceMesh *mesh) const {
+    return comps_map_.at(mesh);
+}
+
+const std::unordered_map<const geometry::SurfaceMesh *, std::unordered_set<const Primitive3f *>> &
+MaterialRenderGroup::getComponents() const {
+    return comps_map_;
+}
+
+const std::unordered_set<std::string> &MaterialRenderGroup::getGroupNames(const geometry::SurfaceMesh *mesh) const {
+    static const std::unordered_set<std::string> empty;
+    auto it = group_names_.find(mesh);
+    return it != group_names_.end() ? it->second : empty;
+}
+
+void PrimitiveDrawBuffer::createBuffers(const geometry::PrimitiveAttrBuffer &attr_buffer, bool is_dynamic) {
+    clear();
+    for (const auto &[tag, buf] : attr_buffer.attributeBuffer()) {
+        AttributeStream stream;
+        stream.base_ptr = buf.data();
+        stream.dynamic = is_dynamic;
+        // setup layout
+        stream.layout.stride = buf.elemNum() * getBytes(tag.getDataType());
+        stream.layout.count = buf.size();
+        stream.layout.attr_offset[tag] = 0;
+        // create stream buffer
+        stream_buffers_[tag].createStreamBuffer(stream);
     }
+    // create index buffer
+    const auto &index_buffer = attr_buffer.indexBuffer();
+    IndexBuffer buf{index_buffer.data(), index_buffer.size(), is_dynamic};
+    index_buffer_.createIndexBuffer(buf);
 }
 
-void NonDeformableMeshBatcher::removeVertex(geometry::SurfaceMesh *mesh, geometry::VertexId vid) {
-    if (buffer_id_map_.count(mesh)) {
-        // if already add face, update vertex here
-        for (auto &[name, group] : mesh->meshGroups()) {
-            if (buffer_id_map_[mesh].count(name)) {
-                BufferId bid = buffer_id_map_[mesh][name];
-                mesh_data_buffer_.removeVertex(vid, bid);
-            }
-        }
+void PrimitiveDrawBuffer::clear() {
+    for (auto &stream : stream_buffers_) {
+        stream.second.releaseStreamBuffer();
     }
+    index_buffer_.releaseIndexBuffer();
 }
 
-void NonDeformableMeshBatcher::addFace(geometry::SurfaceMesh *mesh, const geometry::IndexFace &face,
-                                       const std::unordered_map<geometry::VertexId, geometry::VertexAttr> &attrs,
-                                       const std::string &group_name) {
-    BufferId bid = -1;
-    if (!buffer_id_map_.count(mesh) || (buffer_id_map_.count(mesh) && buffer_id_map_[mesh].count(group_name))) {
-        bid = buffer_id_manager_.allocateID();
-        buffer_id_map_[mesh][group_name] = bid;
-    } else {
-        bid = buffer_id_map_[mesh][group_name];
+const StreamBuffers &PrimitiveDrawBuffer::getStreamBuffers() const { return stream_buffers_; }
+
+const IndexBufferObject &PrimitiveDrawBuffer::getIndexBuffer() const { return index_buffer_; }
+
+ShaderFeatureSet SurfaceMeshRenderer::computeMeshFeatures(const Material *material, const StreamBuffers &stream_bufs) {
+    ShaderFeatureSet features = material->features();
+    if (stream_bufs.count(VertexAttrTag(VertexAttrTag::JointWeight)) &&
+        stream_bufs.count(VertexAttrTag(VertexAttrTag::JointIndex))) {
+        features.add(assets_manager.shaderLibrary().getFeatureId("EnableSkinMesh"));
     }
-    mesh_data_buffer_.addFace(face, attrs, bid);
+    return features;
 }
 
-void NonDeformableMeshBatcher::removeFace(geometry::SurfaceMesh *mesh, const geometry::IndexFace &face) {
-    BufferId bid = getBufferId(mesh, face.fid);
-    VERNON_EXPECT(bid != -1, "No buffer id found");
-    mesh_data_buffer_.removeFace(face, bid);
-}
-
-void NonDeformableMeshBatcher::substitute(geometry::SurfaceMesh *old_mesh, geometry::SurfaceMesh *new_mesh) {
-    // directly remove old mesh
-    if (buffer_id_map_.count(old_mesh)) {
-        for (auto &[gname, bid] : buffer_id_map_[old_mesh]) {
-            for (const auto &fid : old_mesh->meshGroups().at(gname).face_index) {
-                const auto &face = old_mesh->indexFace(fid);
-                mesh_data_buffer_.removeFace(face, bid);
-            }
-        }
-    }
-}
-
-void NonDeformableMeshBatcher::updateFaceVertexAttr(geometry::SurfaceMesh *mesh, const VertexAttrTag &tag,
-                                                    geometry::FaceId fid, geometry::VertexId vid,
-                                                    const Eigen::VectorXf &data) {
-    BufferId bid = getBufferId(mesh, fid);
-    mesh_data_buffer_.updateFaceVertexAttr(tag, fid, vid, data);
-}
-
-void NonDeformableMeshBatcher::updateFaceVertexAttr(
-    geometry::SurfaceMesh *mesh, geometry::FaceId fid,
-    const std::unordered_map<geometry::VertexId, geometry::VertexAttr> &attrs) {
-    for (const auto &[vid, attr] : attrs) {
-        for (const auto &at : attr) {
-            updateFaceVertexAttr(mesh, at.first, fid, vid, at.second);
-        }
-    }
-}
-
-void NonDeformableMeshBatcher::clear(geometry::SurfaceMesh *mesh) {
-    if (buffer_id_map_.count(mesh)) {
-        // if already add face, update vertex here
-        for (auto &[name, group] : mesh->meshGroups()) {
-            if (buffer_id_map_[mesh].count(name)) {
-                BufferId bid = buffer_id_map_[mesh][name];
-                for (const auto &fid : group.face_index) {
-                    mesh_data_buffer_.removeFace(mesh->indexFace(fid), bid);
-                }
-            }
-        }
-    }
-}
-
-Eigen::Vector3f NonDeformableMeshBatcher::vertex(const geometry::SurfaceMesh *mesh, geometry::VertexId vid) const {
-    if (buffer_id_map_.count(mesh)) {
-        // if already add face, update vertex here
-        for (auto &[name, group] : mesh->meshGroups()) {
-            if (buffer_id_map_.at(mesh).count(name)) {
-                BufferId bid = buffer_id_map_.at(mesh).at(name);
-                return mesh_data_buffer_.vertex(vid, bid);
-            }
-        }
-    }
-    return Eigen::Vector3f::Constant(std::numeric_limits<float>::quiet_NaN());
-}
-
-std::unordered_map<geometry::VertexId, geometry::VertexAttr>
-NonDeformableMeshBatcher::faceVertexAttr(const geometry::SurfaceMesh *mesh, geometry::FaceId fid) const {
-    std::unordered_map<VertexId, VertexAttr> attrs;
-    const auto &index_face = mesh->indexFace(fid);
-    for (const auto &vid : index_face.vertexIndice()) {
-        attrs[vid] = faceVertexAttr(mesh, index_face.fid, vid);
-    }
-    return attrs;
-}
-
-geometry::VertexAttr NonDeformableMeshBatcher::faceVertexAttr(const geometry::SurfaceMesh *mesh, geometry::FaceId fid,
-                                                              geometry::VertexId vid) const {
-    BufferId bid = getBufferId(mesh, fid);
-    VERNON_EXPECT(bid != -1, "Buffer id should not be -1");
-    return mesh_data_buffer_.faceVertexAttr(fid, vid, bid);
-}
-
-Eigen::VectorXf NonDeformableMeshBatcher::faceVertexAttr(const geometry::SurfaceMesh *mesh, const VertexAttrTag &tag,
-                                                         geometry::FaceId fid, geometry::VertexId vid) const {
-    BufferId bid = getBufferId(mesh, fid);
-    VERNON_EXPECT(bid != -1, "Buffer id should not be -1");
-    return mesh_data_buffer_.faceVertexAttr(tag, fid, vid, bid);
-}
-
-geometry::BufferId NonDeformableMeshBatcher::getBufferId(const geometry::SurfaceMesh *mesh,
-                                                         geometry::FaceId fid) const {
-    if (buffer_id_map_.count(mesh)) {
-        for (auto &group : mesh->meshGroups()) {
-            if (group.second.face_index.count(fid)) {
-                if (buffer_id_map_.at(mesh).count(group.first)) {
-                    return buffer_id_map_.at(mesh).at(group.first);
-                }
-            }
-        }
-    }
-    return -1;
-}
-
-MaterialRenderGroup::MaterialRenderGroup() : batcher(std::make_shared<NonDeformableMeshBatcher>()) {}
-
-void MaterialRenderGroup::setMaterial(Material *mat, float transp) {
-    material = mat;
-    transparency = transp;
-}
-
-MaterialRenderGroup::~MaterialRenderGroup() {}
-
-SurfaceMeshPass::SurfaceMeshPass() {}
-
-void SurfaceMeshPass::addObject(Object *obj) {
+void SurfaceMeshRenderer::addObject(Object *obj) {
     obj->geometries().visit([this](auto &&geo_comp) { addSurfaceMeshComponent(geo_comp); });
+    // recursive add surface mesh
     for (auto &sub_obj : obj->objects()) {
         addObject(sub_obj);
     }
 }
 
-void SurfaceMeshPass::removeObject(Object *obj) {
+void SurfaceMeshRenderer::removeObject(Object *obj) {
     obj->geometries().visit([this](auto &&geo_comp) { removeSurfaceMeshComponent(geo_comp); });
+
     for (auto &sub_obj : obj->objects()) {
         removeObject(sub_obj);
     }
+}
+
+void SurfaceMeshRenderer::createStreamBuffers(const geometry::SurfaceMesh *mesh, bool is_dynamic,
+                                              const std::string &group_name) {
+
+    if (!mesh_draw_buffer_.count(mesh) || !mesh_draw_buffer_[mesh].count(group_name)) {
+        // register vertex attrs
+        mesh_draw_buffer_[mesh][group_name].createBuffers(mesh->attributeBuffer(group_name));
+    }
+}
+
+void SurfaceMeshRenderer::releaseStreamBuffers(const geometry::SurfaceMesh *mesh, const std::string &group_name) {
+
+    if (mesh_draw_buffer_.count(mesh) && mesh_draw_buffer_.at(mesh).count(group_name)) {
+        // register vertex attrs
+        mesh_draw_buffer_[mesh][group_name].clear();
+        mesh_draw_buffer_[mesh].erase(group_name);
+    }
+}
+
+void SurfaceMeshRenderer::rebuildBuffersAndNotify(const geometry::SurfaceMesh *mesh) {
+    for (const auto &[name, _] : mesh->meshGroups()) {
+        if (!mesh_draw_buffer_.count(mesh) || !mesh_draw_buffer_[mesh].count(name))
+            continue;
+        mesh_draw_buffer_[mesh][name].createBuffers(mesh->attributeBuffer(name));
+        auto &draw_buf = mesh_draw_buffer_[mesh][name];
+        for (auto &[material, group] : material_groups_) {
+            if (!group.getGroupNames(mesh).count(name))
+                continue;
+            InstanceKey key;
+            key.features = computeMeshFeatures(material, draw_buf.getStreamBuffers());
+            key.material = material;
+            key.stream_buffers = &draw_buf.getStreamBuffers();
+            key.index_buffer = &draw_buf.getIndexBuffer();
+            publish(BuffersInvalidated{key});
+        }
+    }
+}
+
+void SurfaceMeshRenderer::addComponentCache(const Primitive3f *comp, bool is_dynamic) {
+    const ComponentCache &cache = comp_cache_[comp];
+    uploadBoneBuffers(comp, cache.skin);
+    BoneBuffer *bone_buffer = nullptr;
+    auto iter = bone_buffer_.find(comp);
+    if (iter != bone_buffer_.end()) {
+        bone_buffer = iter->second.get();
+    }
+    const auto *mesh = cache.mesh;
+    for (const auto &[name, material] : cache.materials) {
+        createStreamBuffers(mesh, is_dynamic, name);
+        material_groups_[material].addGroup(comp, mesh, name);
+        auto &draw_buf = mesh_draw_buffer_[mesh][name];
+        InstanceKey key;
+        key.features = computeMeshFeatures(material, draw_buf.getStreamBuffers());
+        key.material = material;
+        key.stream_buffers = &draw_buf.getStreamBuffers();
+        key.index_buffer = &draw_buf.getIndexBuffer();
+        key.bone_buffer = bone_buffer;
+        publish(BatchAdded{key, DrawMode::Triangles, comp});
+    }
+}
+
+void SurfaceMeshRenderer::removeComponentCache(const Primitive3f *comp) {
+    const ComponentCache &cache = comp_cache_[comp];
+    const auto *mesh = cache.mesh;
+    BoneBuffer *bone_buffer = nullptr;
+    auto iter = bone_buffer_.find(comp);
+    if (iter != bone_buffer_.end()) {
+        bone_buffer = iter->second.get();
+    }
+    for (const auto &[name, material] : cache.materials) {
+        auto &draw_buf = mesh_draw_buffer_[mesh][name];
+        InstanceKey key;
+        /// TODO: risk material maybe invalid here, should only use as number
+        key.features = computeMeshFeatures(material, draw_buf.getStreamBuffers());
+        key.material = material;
+        key.stream_buffers = &draw_buf.getStreamBuffers();
+        key.index_buffer = &draw_buf.getIndexBuffer();
+        key.bone_buffer = bone_buffer;
+        publish(BatchRemoved{key, comp});
+        material_groups_[material].removeGroup(comp, mesh, name);
+        if (material_groups_[material].getComponentsNum(mesh) == 0) {
+            releaseStreamBuffers(mesh, name);
+        }
+    }
+    bone_buffer_.erase(comp);
+    comp_cache_.erase(comp);
+}
+
+void SurfaceMeshRenderer::unbindEvents(Primitive3f *comp) {
+    utils::EventBundle::disconnect<SurfaceMesh::AttributeUpdate>(comp, this);
+    utils::EventBundle::disconnect<SurfaceMesh::TopologyUpdate>(comp, this);
+    utils::EventBundle::disconnect<MeshRefresh>(comp, this);
+    utils::EventBundle::disconnect<SkinJointsUpdate>(comp, this);
+    utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(comp, this);
+}
+
+void SurfaceMeshRenderer::uploadBoneBuffers(const Primitive3f *comp, const SkinComponent *skin) {
+    if (skin == nullptr) {
+        return;
+    }
+    u32 joint_count = skin->jointCount();
+    bool created = false;
+    if (!bone_buffer_.count(comp)) {
+        bone_buffer_[comp] = std::make_unique<BoneBuffer>(joint_count);
+        created = true;
+    }
+
+    std::vector<Eigen::Matrix4f> joint_matrix(joint_count);
+    const auto &inv_bind = skin->invBindMatrix();
+    const auto &joints = skin->joints();
+    // GLTF spec: jointMatrix = inv(meshNodeWorld) * jointNodeWorld * invBind
+    // Without inv(meshNodeWorld), the shader's instance transform (model())
+    // applies the shared ancestor transforms a second time.
+    Eigen::Matrix4f inv_mesh_world = comp->model().inverse();
+    for (u32 i = 0; i < joint_count; ++i) {
+        joint_matrix[i] = inv_mesh_world * joints[i]->getWorldTransform() * inv_bind[i];
+    }
+    bone_buffer_[comp]->upload(joint_matrix);
+}
+
+BatchView SurfaceMeshRenderer::collect() {
+    mesh_batch_data_.clear();
+    for (auto &[material, group] : material_groups_) {
+        for (const auto &[mesh, comps] : group.getComponents()) {
+            for (const auto &comp : comps) {
+                // set bone buffer if exists
+                auto iter = bone_buffer_.find(comp);
+                BoneBuffer *bone_buffer = nullptr;
+                if (iter != bone_buffer_.end()) {
+                    bone_buffer = iter->second.get();
+                }
+                for (const auto &gname : group.getGroupNames(mesh)) {
+                    auto &draw_buf = mesh_draw_buffer_[mesh][gname];
+                    MeshRenderBatch batch;
+                    batch.key.features = computeMeshFeatures(material, draw_buf.getStreamBuffers());
+                    batch.key.material = material;
+                    batch.key.stream_buffers = &draw_buf.getStreamBuffers();
+                    batch.key.index_buffer = &draw_buf.getIndexBuffer();
+                    batch.key.bone_buffer = bone_buffer;
+                    batch.draw_mode = DrawMode::Triangles;
+                    batch.components = comps;
+                    mesh_batch_data_.push_back(std::move(batch));
+                }
+            }
+        }
+    }
+    return {mesh_batch_data_.data(), mesh_batch_data_.size()};
 }
 
 } // namespace render

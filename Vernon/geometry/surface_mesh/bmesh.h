@@ -3,10 +3,8 @@
 
 #include "geometry/common.h"
 #include "utils/graph.h"
-#include "utils/result.hpp"
 
-namespace vernon {
-namespace geometry {
+namespace vernon::geometry {
 
 /// \brief reference to blender bmesh https://developer.blender.org/docs/features/objects/mesh/bmesh/
 
@@ -21,7 +19,12 @@ struct BMeshVertex {
     [[nodiscard]] bool isAdjacentManifold() const;
 
     VertexId vertex_id;
-    // disk circle
+    /// Disk link (link of the vertex): a directed graph whose nodes are the *adjacent*
+    /// vertices (neighbors connected by an edge). An edge (a, b) exists iff a and b
+    /// are consecutive on some face (i.e. there is a face containing this vertex with
+    /// ... a - this - b ... in CCW order). Example: face {0,1,2,3,4} and edge {0,5}
+    /// give vertex 0 three nodes (1, 4, 5) but only one edge (1, 4). Manifold at this
+    /// vertex: walk the graph from any node; if one cycle visits every node, it is manifold.
     utils::DirectedGraph<BMeshVertex *> disk_link;
 
 private:
@@ -30,16 +33,23 @@ private:
 
 struct BMeshEdge {
     [[nodiscard]] UndirectedEdge edgeIndex() const;
-    BMeshVertex *v1;
-    BMeshVertex *v2;
-    BMeshPartialEdge *pe;
+
+    void appendToRadialCircle(BMeshPartialEdge *new_pe);
+
+    BMeshVertex *v1{nullptr};
+    BMeshVertex *v2{nullptr};
+    BMeshPartialEdge *pe{nullptr};
 };
 
-/// \brief extension to halfedge, support radial circle info instead of edge pair
+/// \brief Loop(L), extension to halfedge, support radial circle info instead of edge pair
 struct BMeshPartialEdge {
     std::vector<BMeshPartialEdge *> radialCircle();
 
     std::vector<BMeshPartialEdge *> faceCircle();
+
+    std::vector<const BMeshPartialEdge *> radialCircle() const;
+
+    std::vector<const BMeshPartialEdge *> faceCircle() const;
 
     [[nodiscard]] DirectedEdge edgeIndex() const;
     /// \brief radial circle edge number, must be larger and equal than 1
@@ -51,28 +61,53 @@ struct BMeshPartialEdge {
 
     void appendToRadialCircle(BMeshPartialEdge *new_edge);
 
-    BMeshVertex *v;
-    BMeshEdge *e;
-    BMeshFace *f;
+    BMeshVertex *v{nullptr};
+    BMeshEdge *e{nullptr};
+    BMeshFace *f{nullptr};
     // radial circle
-    BMeshPartialEdge *radial_prev;
-    BMeshPartialEdge *radial_next;
+    BMeshPartialEdge *radial_prev{nullptr};
+    BMeshPartialEdge *radial_next{nullptr};
     // face circle
-    BMeshPartialEdge *prev;
-    BMeshPartialEdge *next;
+    BMeshPartialEdge *prev{nullptr};
+    BMeshPartialEdge *next{nullptr};
 };
 
 struct BMeshFace {
-    FaceId face_id;
+    [[nodiscard]] int loopNum() const;
+    [[nodiscard]] int holeNum() const;
+
+    std::vector<VertexId> getBoundaryLoop() const;
+    std::vector<std::vector<VertexId>> getLoops() const;
     // at least have a loop which is bound, others are holes
     // each loop only store one partial edge
+    // each loop is simple without vertex repeat and at least 3 vertex
     std::list<BMeshPartialEdge *> loops;
-    // face may have holes, 1 + holes num
-    int bound_count;
-    // vertex number around the face
-    int vertex_count;
 };
 
+struct BMeshMonitor {
+    void reset() {
+        killed_faces.clear();
+        killed_edges.clear();
+        killed_vertices.clear();
+
+        maked_faces.clear();
+        maked_edges.clear();
+        maked_vertices.clear();
+    }
+    // killed face/edge/vertices
+    std::unordered_set<const BMeshFace *> killed_faces;
+    std::unordered_set<UndirectedEdge> killed_edges;
+    std::unordered_set<VertexId> killed_vertices;
+
+    // maked face/edge/vertices
+    std::unordered_set<const BMeshFace *> maked_faces;
+    std::unordered_set<UndirectedEdge> maked_edges;
+    std::unordered_set<VertexId> maked_vertices;
+};
+
+/// \brief non-manifold compatible mesh
+/// Invariants: Each face has no hole(loop size always 1),
+/// each loop should be simple loop(not allow repeated vertex and at leat 3 vertex)
 class BMesh {
 public:
     BMesh() = default;
@@ -85,22 +120,36 @@ public:
 
     BMesh &operator=(BMesh &&mesh) noexcept;
 
+    /// \brief dump changes
+    void setMonitor(BMeshMonitor *monitor);
+
+    // === Editing operations ===
     void addVertex(VertexId vid);
 
-    void deleteVertex(VertexId vid);
+    /// \brief add face in right-hand vertex sequence with boundry
+    BMeshFace *addFace(const std::vector<VertexId> &ccw_bound);
 
-    /// \brief add face in right-hand vertex sequence with holes
-    void addFace(FaceId fid, const std::vector<VertexId> &ccw_bound,
-                 const std::vector<std::vector<VertexId>> &holes = std::vector<std::vector<VertexId>>{});
+    /// \brief remove face, if aggressive is true, will remove all dangling edges and vertices
+    /// otherwise, will only remove the face and keep the adjacent edges and vertices
+    void removeFace(const BMeshFace *face, bool aggressive = true);
 
-    /// \brief delete face by id
-    /// \return ok: vertex to be delete, err: face not exist, need not to delete
-    Result<std::unordered_set<VertexId>, bool> removeFace(FaceId fid);
+    /// \brief joint faces and remove internal edges
+    /// Pre-condition: faces must be connected
+    BMeshFace *joinFaces(const std::vector<BMeshFace *> &faces);
 
-    /// \brief delete edge
-    void removeEdge(const UndirectedEdge &undir_edge);
+    /// \brief Join two faces of shared edge. Requires exactly 2 adjacent faces that share only this one
+    /// edge. Reject otherwise
+    BMeshFace *dissolveEdge(VertexId v1, VertexId v2);
 
-    void removeEdge(VertexId v1, VertexId v2);
+    /// \brief Removes the edge AND all adjacent faces.
+    void killEdge(VertexId v1, VertexId v2);
+
+    /// \brief merge two vertices and keep the vertex with id vid_keep
+    void mergeVertices(VertexId vid_keep, VertexId vid_remove);
+
+    /// Returns empty string when all invariants hold, otherwise a description
+    /// of the first violation found.
+    [[nodiscard]] std::string validate() const;
 
     void clear();
 
@@ -111,24 +160,15 @@ public:
 
     [[nodiscard]] const std::unordered_map<UndirectedEdge, std::unique_ptr<BMeshEdge>> &edges() const;
 
+    [[nodiscard]] const std::vector<std::unique_ptr<BMeshFace>> &faces() const;
+
     [[nodiscard]] const BMeshVertex *vertex(VertexId id) const;
-
-    [[nodiscard]] const BMeshPartialEdge *partialEdge(VertexId a, VertexId b, FaceId fid) const;
-
-    [[nodiscard]] std::vector<const BMeshPartialEdge *> partialEdges(VertexId a, VertexId b) const;
 
     [[nodiscard]] const BMeshEdge *edge(VertexId a, VertexId b) const;
 
-    [[nodiscard]] const BMeshFace *face(FaceId id) const;
+    [[nodiscard]] const BMeshPartialEdge *partialEdge(VertexId a, VertexId b, const BMeshFace *face) const;
 
-    /// \brief make vertex id to 0,1,2,3,...
-    [[nodiscard]] std::unordered_map<VertexId, size_t> flattenVertexIndex() const;
-
-    /// \brief make edge id to 0,1,2,3,..., assume key as positive direction
-    [[nodiscard]] std::unordered_map<DirectedEdge, size_t> flattenEdgeIndex() const;
-
-    /// \brief make face id to 0,1,2,3,...
-    [[nodiscard]] std::unordered_map<FaceId, size_t> flattenFaceIndex() const;
+    [[nodiscard]] std::vector<const BMeshPartialEdge *> partialEdges(VertexId a, VertexId b) const;
 
     [[nodiscard]] size_t vertexNum() const;
 
@@ -139,22 +179,86 @@ public:
     ~BMesh() = default;
 
 private:
-    /// \brief add face in right-hand vertex sequence without holes
-    void addLoopToFace(BMeshFace *f, const std::vector<VertexId> &bound_loop);
+    /// Euler-like operators: M represents make, K represents kill
+    /// E represents edge, V represents vertex, F represents face, L represents loop
+
+    /// \brief Create vertex if not exist, otherwise return existing vertex
+    /// Post-condition:
+    /// Case0: vertex exists, ∆(V)=0, ∆(E)=0, ∆(F)=0
+    /// Case1: vertex not exists, ∆(V)=1, ∆(E)=0, ∆(F)=0
+    BMeshVertex *makeVertex(VertexId vid);
+
+    /// \brief Kill vertex and kill all adjacent edges and faces
+    /// Post-condition:
+    /// Case0: vertex not exists, ∆(V)=0, ∆(E)=0, ∆(F)=0
+    /// Case1: vertex exists, ∆(V)=-1, ∆(E)=-NE, ∆(F)=-NF, NE: adjacent edges, NF: adjacent faces
+    void killVertex(VertexId vid);
+
+    /// \brief Create edge if not exist, otherwise return existing edge
+    /// Post-condition:
+    /// Case0: edge exists, ∆(V)=0, ∆(E)=0, ∆(F)=0
+    /// Case1: edge not exists, ∆(V)=0, ∆(E)=1, ∆(F)=0
+    [[nodiscard]] BMeshEdge *makeEdge(BMeshVertex *v1, BMeshVertex *v2);
+
+    /// \brief Kill edge and kill all radial faces
+    /// Post-condition:
+    /// Case0: edge not exists, ∆(V)=0, ∆(E)=0, ∆(F)=0
+    /// Case1: edge exists, ∆(V)=0, ∆(E)=-1, ∆(F)=-NF, NF: radial faces
+    void killEdge(const BMeshEdge *edge);
+
+    /// \brief Create face with boundry loop
+    /// Post-condition: ∆(V)=0, ∆(E)=0, ∆(F)=1, ∆(L)=1
+    BMeshFace *makeFace(const std::vector<VertexId> &ccw_boun);
+
+    /// \brief Kill face but keep edges and vertices
+    /// Post-condition: ∆(V)=0, ∆(E)=0, ∆(F)=-1, ∆(L)=-1
+    void killFace(const BMeshFace *face);
+
+    /// \brief Kill face and kill dangling edges and vertices
+    /// Post-condition: ∆(V)=-NV, ∆(E)=-NE, ∆(F)=-1, ∆(L)=-1,
+    /// NV: dangling vertex, NE: dangling edges
+    void killFaceAggressive(const BMeshFace *face);
+
+    /// \brief Create loop with vertex sequence in face, add edges if not exist
+    /// Pre-condition: Vertex sequence must be simple loop(not allow repeated vertex and at leat 3 vertex)
+    /// Post-condition: ∆(V)=0, ∆(E)=NE, ∆(F)=0, ∆(L)=1, NE: number of edges have not been created
+    void makeLoop(BMeshFace *face, const std::vector<VertexId> &simple_loop);
+
+    /// \brief Split edge and make vertex
+    /// Pre-condition: v_new is not endpoint of edge and not exist
+    /// Post-condition: ∆(V)=1, ∆(E)=1, ∆(F)=0, ∆(L)=0
+    BMeshVertex *splitEdgeMakeVertex(BMeshEdge *edge, VertexId v_new);
+
+    /// \brief Split face and make edge
+    /// Pre-condition: face without holes and v1 and v2 are not adjacent
+    /// Post-condition: ∆(V)=0, ∆(E)=1, ∆(F)=1, ∆(L)=0
+    BMeshEdge *splitFaceMakeEdge(BMeshFace *face, VertexId v1, VertexId v2);
+
+    /// \brief Edge contraction
+    /// Pre-condition: v_keep is one of vertex on e_kill
+    /// Post-condition: ∆(V)=-1, ∆(E)=-1, ∆(F)=-NF
+    void joinVertexKillEdge(BMeshEdge *e_kill, BMeshVertex *v_keep);
+
+    /// \brief Connect two disjoint vertices
+    /// Pre-condition: v_keep and v_kill are disjoint
+    /// Post-condition: ∆(V)=-1, ∆(E)=0, ∆(F)=-NF
+    bool spliceVertex(BMeshVertex *v_keep, BMeshVertex *v_kill);
 
     // vertex
     std::vector<std::unique_ptr<BMeshVertex>> vertex_data_;
     std::unordered_map<VertexId, size_t> vid_to_offset_;
     // face
     std::vector<std::unique_ptr<BMeshFace>> face_data_;
-    std::unordered_map<FaceId, size_t> fid_to_offset_;
+    std::unordered_map<const BMeshFace *, size_t> face_offset_;
     // partial edge
-    std::unordered_map<DirectedEdge, std::unordered_map<FaceId, std::unique_ptr<BMeshPartialEdge>>> partial_edge_data_;
+    std::unordered_map<DirectedEdge, std::unordered_map<const BMeshFace *, std::unique_ptr<BMeshPartialEdge>>>
+        partial_edge_data_;
     // edge
     std::unordered_map<UndirectedEdge, std::unique_ptr<BMeshEdge>> edge_data_;
+
+    BMeshMonitor *monitor_{nullptr};
 };
 
-} // namespace geometry
-} // namespace vernon
+} // namespace vernon::geometry
 
 #endif

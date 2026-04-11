@@ -6,8 +6,8 @@ namespace vernon {
 namespace render {
 
 GeometryPass::GeometryPass(RenderContext *ctx, const std::shared_ptr<CascadedShadowMapPass> &shadow_pass,
-                           const std::shared_ptr<SurfaceMeshPass> &mesh_pass)
-    : RenderPass("Geometry Pass"), shadow_pass(shadow_pass), mesh_pass(mesh_pass), context(ctx) {
+                           const std::shared_ptr<SurfaceMeshRenderer> &renderer)
+    : RenderPass("Geometry Pass"), shadow_pass(shadow_pass), renderer_(renderer), context(ctx) {
     std::string vert = vernon_base_dir + "shaders/deferred_shading/gbuffer.vert";
     std::string frag = vernon_base_dir + "shaders/deferred_shading/gbuffer.frag";
     shader.shaderInit(vert, frag);
@@ -57,41 +57,28 @@ void GeometryPass::render() {
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     shader.shaderBind();
     // camera setup
-    shader.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
-    shader.SetUniformLocation(camera->view().data(), MATRIX4x4, 1, "view");
-    shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
+    shader.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
+    shader.SetUniformLocation(camera->view().data(), UniformType::Matrix4, 1, "view");
+    shader.SetUniformLocation(model.data(), UniformType::Matrix4, 1, "model");
     // setup shadow map
     int shadow_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&shadow_sampler, SAMPLER2D, 1, "ShadowMap");
+    shader.SetUniformLocation(&shadow_sampler, UniformType::Sampler2D, 1, "ShadowMap");
     shadow_pass->getShadowTexture(0).bindTexture(GL_TEXTURE0 + shadow_sampler);
     auto light = shadow_pass->light();
     LightType light_type = light->type();
-    shader.SetUniformLocation(&light_type, SCALAR_INT, 1, "light.type");
-    shader.SetUniformLocation(light->direction().data(), VECTOR3, 1, "light.direction");
-    shader.SetUniformLocation(light->radiance().data(), VECTOR3, 1, "light.radiance");
-    shader.SetUniformLocation(shadow_pass->lightVP(0).data(), MATRIX4x4, 1, "lightMVP");
+    shader.SetUniformLocation(&light_type, UniformType::Int, 1, "light.type");
+    shader.SetUniformLocation(light->direction().data(), UniformType::Vector3, 1, "light.direction");
+    shader.SetUniformLocation(light->radiance().data(), UniformType::Vector3, 1, "light.radiance");
+    shader.SetUniformLocation(shadow_pass->lightVP(0).data(), UniformType::Matrix4, 1, "lightMVP");
 
     int albedo_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&albedo_sampler, SAMPLER2D, 1, "Kd");
+    shader.SetUniformLocation(&albedo_sampler, UniformType::Sampler2D, 1, "Kd");
 
     int normal_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&normal_sampler, SAMPLER2D, 1, "Nt");
-    for (auto &group : mesh_pass->opaqueGroups()) {
-        // setup material related texture
-        auto material = group.second.material;
-        material->diffuseTexture.bindTexture(GL_TEXTURE0 + albedo_sampler);
+    shader.SetUniformLocation(&normal_sampler, UniformType::Sampler2D, 1, "Nt");
 
-        material->normalTexture.bindTexture(GL_TEXTURE0 + normal_sampler);
-        // prepare VAO, VBO, EBO
-        // group.second.prepareRuntimeResource();
-        // // draw
-        // VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, group.second.triangle_index_buffer.size(), GL_UNSIGNED_INT,
-        // 0);
-        // // delete VAO, VBO, EBO
-        // group.second.releaseRuntimeResource();
-
-        shader.shaderRelease();
-    }
+    // TODO: migrate to MeshPreProcessor-based rendering
+    shader.shaderRelease();
     // restore framebuffer
     gbuffer.unbind();
 }
@@ -123,10 +110,10 @@ void LightingPass::update() {
     // light_render_group.resize(size);
     for (int i = 0; i < size; ++i) {
         if (auto sl = std::dynamic_pointer_cast<SpotLight>(derferred_lights[i])) {
-            geometry::PolygonMesh *mesh = sl->attenuationGeometry();
+            // geometry::PolygonMesh *mesh = sl->attenuationGeometry();
             // light_render_group[i].addGroup(mesh, mesh->getMaterialGroup().begin()->second);
         } else if (auto pl = std::dynamic_pointer_cast<PointLight>(derferred_lights[i])) {
-            geometry::PolygonMesh *mesh = pl->attenuationGeometry();
+            // geometry::PolygonMesh *mesh = pl->attenuationGeometry();
             // light_render_group[i].addGroup(mesh, mesh->getMaterialGroup().begin()->second);
         }
     }
@@ -138,42 +125,42 @@ void LightingPass::derferredLightShading(int light_index) {
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
 
     shader.shaderBind();
-    shader.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
-    shader.SetUniformLocation(camera->view().data(), MATRIX4x4, 1, "view");
-    shader.SetUniformLocation(camera->position().data(), MATRIX4x4, 1, "cameraPos");
+    shader.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
+    shader.SetUniformLocation(camera->view().data(), UniformType::Matrix4, 1, "view");
+    shader.SetUniformLocation(camera->position().data(), UniformType::Matrix4, 1, "cameraPos");
     // light setup
     LightType light_type = derferred_lights[light_index]->type();
-    shader.SetUniformLocation(&light_type, SCALAR_INT, 1, "light.type");
+    shader.SetUniformLocation(&light_type, UniformType::Int, 1, "light.type");
     if (auto sl = std::dynamic_pointer_cast<SpotLight>(derferred_lights[light_index])) {
-        shader.SetUniformLocation(sl->position().data(), VECTOR3, 1, "light.position");
-        shader.SetUniformLocation(sl->direction().data(), VECTOR3, 1, "light.direction");
-        shader.SetUniformLocation(sl->intensity().data(), VECTOR3, 1, "light.intensity");
-        shader.SetUniformLocation(&sl->inner(), SCALAR_FLOAT, 1, "light.cutoff");
-        shader.SetUniformLocation(&sl->outer(), SCALAR_FLOAT, 1, "light.outer_cutoff");
-        shader.SetUniformLocation(&sl->attenuation().constant, SCALAR_FLOAT, 1, "light.constant");
-        shader.SetUniformLocation(&sl->attenuation().linear, SCALAR_FLOAT, 1, "light.linear");
-        shader.SetUniformLocation(&sl->attenuation().quadratic, SCALAR_FLOAT, 1, "light.quadratic");
+        shader.SetUniformLocation(sl->position().data(), UniformType::Vector3, 1, "light.position");
+        shader.SetUniformLocation(sl->direction().data(), UniformType::Vector3, 1, "light.direction");
+        shader.SetUniformLocation(sl->intensity().data(), UniformType::Vector3, 1, "light.intensity");
+        shader.SetUniformLocation(&sl->inner(), UniformType::Float, 1, "light.cutoff");
+        shader.SetUniformLocation(&sl->outer(), UniformType::Float, 1, "light.outer_cutoff");
+        shader.SetUniformLocation(&sl->attenuation().constant, UniformType::Float, 1, "light.constant");
+        shader.SetUniformLocation(&sl->attenuation().linear, UniformType::Float, 1, "light.linear");
+        shader.SetUniformLocation(&sl->attenuation().quadratic, UniformType::Float, 1, "light.quadratic");
     } else if (auto pl = std::dynamic_pointer_cast<PointLight>(derferred_lights[light_index])) {
-        shader.SetUniformLocation(pl->position().data(), VECTOR3, 1, "light.position");
-        shader.SetUniformLocation(pl->intensity().data(), VECTOR3, 1, "light.intensity");
-        shader.SetUniformLocation(&pl->attenuation().constant, SCALAR_FLOAT, 1, "light.constant");
-        shader.SetUniformLocation(&pl->attenuation().linear, SCALAR_FLOAT, 1, "light.linear");
-        shader.SetUniformLocation(&pl->attenuation().quadratic, SCALAR_FLOAT, 1, "light.quadratic");
+        shader.SetUniformLocation(pl->position().data(), UniformType::Vector3, 1, "light.position");
+        shader.SetUniformLocation(pl->intensity().data(), UniformType::Vector3, 1, "light.intensity");
+        shader.SetUniformLocation(&pl->attenuation().constant, UniformType::Float, 1, "light.constant");
+        shader.SetUniformLocation(&pl->attenuation().linear, UniformType::Float, 1, "light.linear");
+        shader.SetUniformLocation(&pl->attenuation().quadratic, UniformType::Float, 1, "light.quadratic");
     }
     int albedo_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&albedo_sampler, SAMPLER2D, 1, "albedoMap");
+    shader.SetUniformLocation(&albedo_sampler, UniformType::Sampler2D, 1, "albedoMap");
     geometry_pass->albedoTexture().bindTexture(GL_TEXTURE0 + albedo_sampler);
 
     int pos_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&pos_sampler, SAMPLER2D, 1, "positionMap");
+    shader.SetUniformLocation(&pos_sampler, UniformType::Sampler2D, 1, "positionMap");
     geometry_pass->positionTexture().bindTexture(GL_TEXTURE0 + pos_sampler);
 
     int normal_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&normal_sampler, SAMPLER2D, 1, "normalMap");
+    shader.SetUniformLocation(&normal_sampler, UniformType::Sampler2D, 1, "normalMap");
     geometry_pass->normalTexture().bindTexture(GL_TEXTURE0 + normal_sampler);
 
     int shadow_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&shadow_sampler, SAMPLER2D, 1, "shadowMap");
+    shader.SetUniformLocation(&shadow_sampler, UniformType::Sampler2D, 1, "shadowMap");
     geometry_pass->visibilityTexture().bindTexture(GL_TEXTURE0 + shadow_sampler);
 
     // glStencilFunc(GL_NOTEQUAL, 0, 0xFF);
@@ -206,29 +193,29 @@ void LightingPass::directionalLightShading(const std::shared_ptr<DirectionalLigh
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE);
     dir_light_shader.shaderBind();
-    dir_light_shader.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
-    dir_light_shader.SetUniformLocation(camera->view().data(), MATRIX4x4, 1, "view");
-    dir_light_shader.SetUniformLocation(camera->position().data(), MATRIX4x4, 1, "cameraPos");
+    dir_light_shader.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
+    dir_light_shader.SetUniformLocation(camera->view().data(), UniformType::Matrix4, 1, "view");
+    dir_light_shader.SetUniformLocation(camera->position().data(), UniformType::Matrix4, 1, "cameraPos");
 
     LightType light_type = light->type();
-    dir_light_shader.SetUniformLocation(&light_type, SCALAR_INT, 1, "light.type");
-    dir_light_shader.SetUniformLocation(light->direction().data(), VECTOR3, 1, "light.direction");
-    dir_light_shader.SetUniformLocation(light->radiance().data(), VECTOR3, 1, "light.radiance");
+    dir_light_shader.SetUniformLocation(&light_type, UniformType::Int, 1, "light.type");
+    dir_light_shader.SetUniformLocation(light->direction().data(), UniformType::Vector3, 1, "light.direction");
+    dir_light_shader.SetUniformLocation(light->radiance().data(), UniformType::Vector3, 1, "light.radiance");
 
     int albedo_sampler = dir_light_shader.allocateSamplerID();
-    dir_light_shader.SetUniformLocation(&albedo_sampler, SAMPLER2D, 1, "albedoMap");
+    dir_light_shader.SetUniformLocation(&albedo_sampler, UniformType::Sampler2D, 1, "albedoMap");
     geometry_pass->albedoTexture().bindTexture(GL_TEXTURE0 + albedo_sampler);
 
     int pos_sampler = dir_light_shader.allocateSamplerID();
-    dir_light_shader.SetUniformLocation(&pos_sampler, SAMPLER2D, 1, "positionMap");
+    dir_light_shader.SetUniformLocation(&pos_sampler, UniformType::Sampler2D, 1, "positionMap");
     geometry_pass->positionTexture().bindTexture(GL_TEXTURE0 + pos_sampler);
 
     int normal_sampler = dir_light_shader.allocateSamplerID();
-    dir_light_shader.SetUniformLocation(&normal_sampler, SAMPLER2D, 1, "normalMap");
+    dir_light_shader.SetUniformLocation(&normal_sampler, UniformType::Sampler2D, 1, "normalMap");
     geometry_pass->normalTexture().bindTexture(GL_TEXTURE0 + normal_sampler);
 
     int shadow_sampler = dir_light_shader.allocateSamplerID();
-    dir_light_shader.SetUniformLocation(&shadow_sampler, SAMPLER2D, 1, "shadowMap");
+    dir_light_shader.SetUniformLocation(&shadow_sampler, UniformType::Sampler2D, 1, "shadowMap");
     geometry_pass->visibilityTexture().bindTexture(GL_TEXTURE0 + shadow_sampler);
 
     renderQuad();
@@ -260,8 +247,8 @@ void LightingPass::render() {
     for (int i = 0; i < size; ++i) {
         // stencil pass
         stencil_shader.shaderBind();
-        stencil_shader.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
-        stencil_shader.SetUniformLocation(camera->view().data(), MATRIX4x4, 1, "view");
+        stencil_shader.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
+        stencil_shader.SetUniformLocation(camera->view().data(), UniformType::Matrix4, 1, "view");
 
         glEnable(GL_DEPTH_TEST);
         glDisable(GL_CULL_FACE);

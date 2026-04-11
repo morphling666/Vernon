@@ -60,6 +60,9 @@ protected:
     std::unordered_map<GLenum, RenderBuffer> attach_renderbuffer;
 };
 
+cv::Mat captureFrameBuffer(const FrameBuffer &framebuffer);
+cv::Mat captureDefaultFrameBuffer(int width, int height);
+
 } // namespace render
 } // namespace vernon
 

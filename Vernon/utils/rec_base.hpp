@@ -4,10 +4,10 @@
 #include "common.hpp"
 #include "type_trait.hpp"
 
-#include <iostream>
 #include <type_traits>
 #include <typeindex>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 
 namespace vernon {

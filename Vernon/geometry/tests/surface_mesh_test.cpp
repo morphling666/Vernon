@@ -1,13 +1,13 @@
 #include "geometry/surface_mesh/surface_mesh.h"
 #include "tests/common.h"
 
+using namespace vernon;
 using namespace vernon::geometry;
 
-// class SurfaceMeshTest : public vernon::AppTestEnvironment {};
 class SurfaceMeshTest : public testing::Test {};
 
 void meshCheck(const SurfaceMesh &mesh, const std::vector<Eigen::Vector3f> &vertices, bool cooked = false) {
-    const auto *desc = mesh.getDescriptor();
+    const auto *desc = mesh.immutableDescriptor();
     if (!cooked) {
         EXPECT_EQ(desc->vertexNum(), 8);
         EXPECT_EQ(desc->edgeNum(), 12);
@@ -29,8 +29,8 @@ void meshCheck(const SurfaceMesh &mesh, const std::vector<Eigen::Vector3f> &vert
         auto const &index_face = mesh.indexFace(fid);
         for (const auto &vid : index_face.vertexIndice()) {
             VertexAttr attr = mesh.faceVertexAttr(fid, vid);
-            const auto &normal = attr.getAttr(normal_tag);
-            const auto &position = attr.getAttr(position_tag);
+            const auto &normal = attr.getAttr<f32>(normal_tag);
+            const auto &position = attr.getAttr<f32>(position_tag);
             EXPECT_EQ(normal, index_face.normal());
             EXPECT_EQ(position, vertices[vid]);
         }
@@ -91,4 +91,127 @@ TEST_F(SurfaceMeshTest, BuildMesh) {
     // test mesh move
     NonDeformableMesh move_cooked_mesh = std::move(copy_cooked_mesh);
     meshCheck(move_cooked_mesh, vertices, true);
+}
+
+TEST(VertexAttrBufferTest, ReadWrite) {
+    VertexAttrBuffer pos_buf(VertexAttrTag::Position);
+    pos_buf.append<f32>(Eigen::Vector3f(1, 2, 3));
+    pos_buf.append<f32>(Eigen::Vector3f(4, 5, 1));
+    pos_buf.append<f32>(Eigen::Vector3f(7, 6, 9));
+    EXPECT_EQ(pos_buf.getAttr<f32>(0), Eigen::Vector3f(1, 2, 3));
+    EXPECT_EQ(pos_buf.getAttr<f32>(1), Eigen::Vector3f(4, 5, 1));
+    EXPECT_EQ(pos_buf.getAttr<f32>(2), Eigen::Vector3f(7, 6, 9));
+    EXPECT_EQ(pos_buf.size(), 3);
+    EXPECT_EQ(pos_buf.elemNum(), 3);
+
+    pos_buf.setAttr<f32>(0, Eigen::Vector3f(3, 4, 3));
+    EXPECT_EQ(pos_buf.getAttr<f32>(0), Eigen::Vector3f(3, 4, 3));
+    pos_buf.pop_back();
+    EXPECT_EQ(pos_buf.size(), 2);
+
+    VertexAttrBuffer joint_buf(VertexAttrTag::JointIndex);
+    joint_buf.append<i32>(Eigen::Vector4i(1, 2, 3, 4));
+    joint_buf.append<i32>(Eigen::Vector4i(4, 5, 1, 5));
+    joint_buf.append<i32>(Eigen::Vector4i(7, 6, 9, 7));
+
+    EXPECT_EQ(joint_buf.getAttr<i32>(0), Eigen::Vector4i(1, 2, 3, 4));
+    EXPECT_EQ(joint_buf.getAttr<i32>(1), Eigen::Vector4i(4, 5, 1, 5));
+    EXPECT_EQ(joint_buf.getAttr<i32>(2), Eigen::Vector4i(7, 6, 9, 7));
+    EXPECT_EQ(joint_buf.size(), 3);
+    EXPECT_EQ(joint_buf.elemNum(), 4);
+    joint_buf.swap(2, 1);
+    EXPECT_EQ(joint_buf.getAttr<i32>(1), Eigen::Vector4i(7, 6, 9, 7));
+    EXPECT_EQ(joint_buf.getAttr<i32>(2), Eigen::Vector4i(4, 5, 1, 5));
+
+    joint_buf.clear();
+    EXPECT_EQ(joint_buf.size(), 0);
+
+    VertexAttr attrs;
+    attrs.setAttr<f32>(VertexAttrTag(VertexAttrTag::Position), Eigen::Vector3f(1, 2, 3));
+    attrs.setAttr<i32>(VertexAttrTag(VertexAttrTag::JointIndex), Eigen::Vector4i(4, 2, 1, 3));
+
+    EXPECT_EQ(attrs.getAttr<f32>(VertexAttrTag(VertexAttrTag::Position)), Eigen::Vector3f(1, 2, 3));
+    EXPECT_EQ(attrs.getAttr<i32>(VertexAttrTag(VertexAttrTag::JointIndex)), Eigen::Vector4i(4, 2, 1, 3));
+}
+
+// --- contractPair tests ---
+
+namespace {
+
+EditableMesh createDiamondMesh() {
+    EditableMesh mesh;
+    mesh.addVertex(0, Eigen::Vector3f(0, 0, 0));
+    mesh.addVertex(1, Eigen::Vector3f(2, 0, 0));
+    mesh.addVertex(2, Eigen::Vector3f(1, 1, 0));
+    mesh.addVertex(3, Eigen::Vector3f(3, 0.5f, 0));
+    mesh.addVertex(4, Eigen::Vector3f(1, -1, 0));
+    mesh.addFace(0, {0, 1, 2});
+    mesh.addFace(1, {1, 3, 2});
+    mesh.addFace(2, {0, 4, 1});
+    mesh.addFace(3, {1, 4, 3});
+    mesh.build();
+    return mesh;
+}
+
+} // namespace
+
+TEST(ContractPairTest, ContractPairDiamond) {
+    EditableMesh mesh = createDiamondMesh();
+
+    auto *desc = mesh.getDescriptor();
+    ASSERT_NE(desc, nullptr);
+    EXPECT_EQ(desc->vertexNum(), 5);
+    EXPECT_EQ(desc->faceNum(), 4);
+
+    Eigen::Vector3f new_pos(1, 0, 0);
+    desc->contractPair(0, 1, new_pos);
+
+    EXPECT_EQ(desc->vertexNum(), 4);
+    EXPECT_EQ(desc->faceNum(), 2);
+
+    EXPECT_EQ(mesh.vertex(0), new_pos);
+    const auto &topo = mesh.getDescriptor()->topo();
+    EXPECT_EQ(topo.vertex(0)->disk_link.size(), 3);
+    EXPECT_EQ(topo.vertex(1), nullptr);
+    EXPECT_EQ(topo.vertex(2)->disk_link.size(), 2);
+    EXPECT_EQ(topo.vertex(3)->disk_link.size(), 3);
+    EXPECT_EQ(topo.vertex(4)->disk_link.size(), 2);
+}
+
+TEST(ContractPairTest, ContractPairUpdatesPosition) {
+    EditableMesh mesh = createDiamondMesh();
+
+    Eigen::Vector3f new_pos(0.7f, 0.3f, 0.1f);
+    mesh.getDescriptor()->contractPair(0, 1, new_pos);
+
+    EXPECT_TRUE(mesh.vertex(0).isApprox(new_pos));
+}
+
+TEST(ContractPairTest, ContractPairSurvivingFaceConsistency) {
+    EditableMesh mesh = createDiamondMesh();
+
+    mesh.getDescriptor()->contractPair(0, 1, Eigen::Vector3f(1, 0, 0));
+
+    for (FaceId fid : mesh.faceIndice()) {
+        const IndexFace &face = mesh.indexFace(fid);
+        EXPECT_FALSE(face.triangles.empty());
+        for (const auto &tri : face.triangles) {
+            EXPECT_TRUE(mesh.vertexIndice().count(tri.a));
+            EXPECT_TRUE(mesh.vertexIndice().count(tri.b));
+            EXPECT_TRUE(mesh.vertexIndice().count(tri.c));
+        }
+    }
+}
+
+TEST(ContractPairTest, ContractPairVertexAndFaceCountCorrect) {
+    EditableMesh mesh = createDiamondMesh();
+    auto *desc = mesh.getDescriptor();
+
+    size_t orig_vertices = desc->vertexNum();
+    size_t orig_faces = desc->faceNum();
+
+    desc->contractPair(0, 1, Eigen::Vector3f(1, 0, 0));
+
+    EXPECT_EQ(desc->vertexNum(), orig_vertices - 1);
+    EXPECT_EQ(desc->faceNum(), 2);
 }

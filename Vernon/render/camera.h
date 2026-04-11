@@ -1,91 +1,109 @@
-#ifndef CAMERA_H
-#define CAMERA_H
+#ifndef VERNON_CAMERA_H
+#define VERNON_CAMERA_H
 
-#include "geometry/common/frustum.hpp"
 #include "scene/object.h"
 
 namespace vernon {
 
-enum class CameraType { ORTHOGRAPHIC_TYPE, PERSPECTIVE_TYPE };
-
 using ViewField = geometry::Frustum3f;
 
 /// \brief Camera common methods and data
+struct CameraParam {
+    Eigen::Vector3f eye{Eigen::Vector3f::Zero()};
+    Eigen::Vector3f focus{-Eigen::Vector3f::UnitZ()};
+    float z_near{0.1f};
+    float z_far{1000.0f};
+};
+
+struct OrthoCameraParam : public CameraParam {
+    float left{-100};
+    float right{100};
+    float bottom{-100};
+    float top{100};
+};
+
+struct PerspCameraParam : public CameraParam {
+    float width{100};
+    float height{100};
+    float fov{M_PI / 4};
+};
+
+/// \brief cv camera
+class CVCamera : public Object {
+public:
+    CVCamera(f32 fx, f32 fy, f32 cx, f32 cy);
+    const Eigen::Vector2f &focus() const;
+    const Eigen::Vector2f &principalPoint() const;
+
+private:
+    // focal lengths fx and fy
+    Eigen::Vector2f focus_;
+    // principal point
+    Eigen::Vector2f principal_;
+};
+
 class Camera : public Object {
 public:
-    void updateRotateMatrix();
-    void updateTranslationMatrix();
-    void rotateView(const Eigen::Vector2f &screen_offset);
-    void rotate(float angle, const Eigen::Vector3f &axis);
-    /// \brief move both position and focus
-    void translate(const Eigen::Vector3f &offset);
-    /// \brief move position only, keep focus fixed
-    void translatePosition(const Eigen::Vector3f &offset);
-    /// \brief rotate focus by camera position, axis is
-    void rotateFocusByPosition(const Eigen::Vector3f &focus_offset);
-    /// \brief rotate position by focus
-    void rotatePositionByFocus(const Eigen::Vector3f &position_offset);
+    Eigen::Vector3f NDCSpaceToWorldSpace(const Eigen::Vector3f &ndc_pos) const;
 
-    void moveOnPlane(const Eigen::Vector2f &screen_offset);
-    void moveOnDirection(const Eigen::Vector2f &screen_offset);
+    Eigen::Vector3f worldSpaceToNDCSpace(const Eigen::Vector3f &world_pos) const;
 
-    CameraType type() const { return _type; }
-    float zNear() const { return z_near; }
-    float zFar() const { return z_far; }
+    float zNear() const { return z_near_; }
+    float zFar() const { return z_far_; }
+    const Eigen::Matrix4f &view() const { return view_; }
+    const Eigen::Matrix4f &projection() { return projection_; }
+    const Eigen::Vector3f &position() const;
+    Eigen::Vector3f focus() const;
+    const Eigen::Vector3f &initUp() const;
+    float focusDist() const;
 
-    const Eigen::Matrix4f &view() const { return _view; }
-    const Eigen::Matrix4f &projection() { return _projection; }
-    const Eigen::Vector3f &position() const { return _position; }
-    const Eigen::Vector3f &focus() const { return _focus; }
-    // camera xyz is equal to u, v, direction
-    const Eigen::Vector3f &direction() const { return _direction; }
-    const Eigen::Vector3f &u() const { return _u; }
-    const Eigen::Vector3f &v() const { return _v; }
-    const Eigen::Vector3f &upVector() const { return up; }
+    Eigen::Vector3f direction() const;
+    Eigen::Vector3f u() const;
+    Eigen::Vector3f v() const;
 
-    Eigen::Vector3f NDCSpaceToWorldSpace(const Eigen::Vector3f &ndc_pos);
-    Eigen::Vector3f worldSpaceToNDCSpace(const Eigen::Vector3f &world_pos);
-    void updateViewMatrix();
-    void updateView();
-    ViewField &getViewField() { return view_field; }
+    void setU(const Eigen::Vector3f &u_axis);
+
+    const ViewField &getViewField() { return view_field_; }
+
     virtual ViewField getViewFieldBetweenZ(float near_z, float far_z) = 0;
-    virtual void setScaleFactor(float scale) = 0;
     virtual void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) = 0;
-    virtual void updateViewField() = 0;
     virtual ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) = 0;
-    virtual ~Camera() = default;
 
 protected:
-    CameraType _type;
-    float z_near;
-    float z_far;
-    Eigen::Vector3f _position;
-    Eigen::Vector3f _focus;
-    Eigen::Vector3f _direction;
-    Eigen::Vector3f up;
-    Eigen::Vector3f _v;
-    Eigen::Vector3f _u;
+    Camera(const CameraParam &param, const Eigen::Vector3f &up);
 
-    ViewField view_field;
+    void updateViewMatrix();
 
-    Eigen::Matrix4f _projection;
-    Eigen::Matrix4f _view;
+    void updateViewField();
 
-    Eigen::Matrix4f translation;
-    Eigen::Matrix4f rotation;
+    /// Called by derived constructors after projection is set up.
+    /// Self-subscribes to own TransformUpdate (Immediate) so that
+    /// view matrix + view field update automatically on frame change.
+    void subscribeSelfTransformUpdate();
+
+    Eigen::Matrix4f view_{Eigen::Matrix4f::Identity()};
+    Eigen::Matrix4f projection_{Eigen::Matrix4f::Identity()};
+    ViewField view_field_;
+    Eigen::Vector3f init_up_;
+    float focus_dist_;
+
+    float z_near_;
+    float z_far_;
 };
 
 class OrthographicCamera : public Camera {
 public:
-    OrthographicCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
-                       const Eigen::Vector3f &up_vec = Eigen::Vector3f(0.0, 1.0, 0.0));
+    OrthographicCamera(const OrthoCameraParam &param, const Eigen::Vector3f &up = Eigen::Vector3f(0.0, 1.0, 0.0));
+
+    float left() const;
+    float right() const;
+    float bottom() const;
+    float top() const;
+
     void setOrth(float left, float right, float bottom, float top, float near, float far);
-    void setScaleFactor(float scale) override;
     void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
-    void updateViewField() override;
-    ViewField getViewFieldBetweenZ(float near_z, float far_z) override;
     ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
-    ~OrthographicCamera() {}
+    ViewField getViewFieldBetweenZ(float near_z, float far_z) override;
 
 private:
     float left_;
@@ -96,24 +114,21 @@ private:
 
 class PerspectiveCamera : public Camera {
 public:
-    PerspectiveCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
-                      const Eigen::Vector3f &up_vec = Eigen::Vector3f(0.0, 1.0, 0.0));
+    PerspectiveCamera(const PerspCameraParam &param = PerspCameraParam{},
+                      const Eigen::Vector3f &up = Eigen::Vector3f(0, 1, 0));
+    float fov() const;
+    float width() const;
+    float height() const;
+
     void setPerspective(float angle, float width, float height, float near, float far);
-    void setScaleFactor(float scale) override;
-    void updateViewField() override;
     void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
-    ViewField getViewFieldBetweenZ(float near_z, float far_z) override;
     ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
-    ~PerspectiveCamera() {}
+    ViewField getViewFieldBetweenZ(float near_z, float far_z) override;
 
 private:
-    float fov;
+    float fov_;
     float width_;
     float height_;
-    float left_;
-    float right_;
-    float bottom_;
-    float top_;
 };
 
 } // namespace vernon

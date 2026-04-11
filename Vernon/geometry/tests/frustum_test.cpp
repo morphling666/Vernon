@@ -31,4 +31,17 @@ TEST(FrustumTest, CheckRelation) {
 
     Vector3f pos3(0.0, 0.0, 1.0);
     EXPECT_EQ(region.checkRelation(pos3), ShapeRelation::Disjoint);
+    // Test frustum with SphereBound: volume is z in (-10,0], x,y in (-10,10)
+    SphereBound3f sphere_inside(1.0f, Vector3f(0.0f, 0.0f, -5.0f));
+    EXPECT_EQ(region.checkRelation(sphere_inside), ShapeRelation::Contain);
+
+    SphereBound3f sphere_intersect(2.0f, Vector3f(0.0f, 0.0f, 0.0f));
+    EXPECT_EQ(region.checkRelation(sphere_intersect), ShapeRelation::Intersect);
+
+    SphereBound3f sphere_disjoint(1.0f, Vector3f(0.0f, 0.0f, 5.0f));
+    EXPECT_EQ(region.checkRelation(sphere_disjoint), ShapeRelation::Disjoint);
+
+    // Test frustum center() (corners not set in this test, so center is default zero)
+    Eigen::Vector3f c = region.center();
+    EXPECT_TRUE(std::isfinite(c(0)) && std::isfinite(c(1)) && std::isfinite(c(2)));
 }

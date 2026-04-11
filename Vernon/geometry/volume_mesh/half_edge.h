@@ -3,6 +3,7 @@
 
 #include "geometry/shape.hpp"
 #include "geometry/surface_mesh/skin.h"
+#include "utils/transform.hpp"
 #include <Eigen/Eigen>
 
 namespace vernon {
@@ -51,6 +52,11 @@ struct HalfEdgeFace : public ShapeTrait3f {
     Eigen::Vector3f normal;
     Eigen::Vector3f center;
     int face_id;
+};
+
+struct Skin {
+    std::vector<float> weights;
+    std::vector<utils::Transform3f *> joints;
 };
 
 struct HalfEdgeVertex : public ShapeTrait3f {

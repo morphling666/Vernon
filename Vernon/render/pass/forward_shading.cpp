@@ -1,136 +1,161 @@
 #include "forward_shading.h"
 #include "env.h"
 #include "logger/logger.h"
+#include "render/bone_buffer.h"
+#include "scene/assets.h"
 #include "scene/scene.h"
 
 namespace vernon {
 namespace render {
 
-// surface mesh forward implement
-
-ForwardPass::ForwardPass(RenderContext *ctx, SurfaceMeshPass *mesh_manager, const utils::Port &light_mvp,
+ForwardPass::ForwardPass(RenderContext *ctx, MeshPreProcessor *preprocessor, const utils::Port &light_mvp,
                          const utils::Port &shadow)
-    : RenderPass("Forward Pass", light_mvp, shadow), context(ctx), mesh_manager(mesh_manager),
-      lightMVP(light_mvp.get<std::vector<Eigen::Matrix4f>>()),
-      shadow_map(shadow.get<std::vector<render::Texture2D>>()) {}
+    : RenderPass("Forward Pass", light_mvp, shadow), context_(ctx), preprocessor_(preprocessor),
+      lightMVP_(light_mvp.get<std::vector<Eigen::Matrix4f>>()),
+      shadow_map_(shadow.get<std::vector<render::Texture2D>>()) {}
 
 void ForwardPass::render() {
-    // render opaque first
-    for (auto &group : mesh_manager->opaqueGroups()) {
-        // std::cout << "material:"<<group.second.material->name()<<std::endl;
-        renderFace(group.second);
+    for (const auto &batch : preprocessor_->opaqueDrawList()) {
+        renderBatch(batch);
     }
-    // render transparent object from back to front
-    for (auto &sorted : sorted_transparent_groups) {
-        renderFace(mesh_manager->transparentGroups().at(sorted.second));
-    }
-}
-
-void ForwardPass::sortTransparent() {
-    auto &camera = context->scene->getActiveCamera();
-    for (auto &group : mesh_manager->transparentGroups()) {
-        for (const auto &comp : group.second.components) {
-            Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(comp->center());
-            sorted_transparent_groups.insert({1.0 - ndc_pos.z(), group.first});
+    if (!preprocessor_->transparentDrawList().empty()) {
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        for (const auto &batch : preprocessor_->transparentDrawList()) {
+            renderBatch(batch);
         }
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
     }
 }
 
-void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const Eigen::Matrix4f &model) {
-    if (emitter.empty()) {
-        return;
+Shader &ForwardPass::resolveShader(const Material *material, const ShaderFeatureSet &features) {
+    auto &shader_lib = assets_manager.shaderLibrary();
+    bool skin_mesh = shader_lib.hasFeature("EnableSkinMesh") && features.has(shader_lib.getFeatureId("EnableSkinMesh"));
+
+    switch (material->kind()) {
+    case MaterialKind::BlinnPhongMaterial:
+        return assets_manager.getShaderByName(skin_mesh ? "SkinMeshBlinnPhong" : "BlinnPhong");
+    case MaterialKind::PBRMaterial:
+        return assets_manager.getShaderByName(skin_mesh ? "SkinMeshPBR" : "PBR");
+    default:
+        break;
     }
-    shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
-
-    std::unordered_map<VertexAttrTag, int> locations;
-    locations[VertexAttrTag{VertexAttrTag::Position}] = 0;
-    locations[VertexAttrTag{VertexAttrTag::Normal}] = 1;
-    locations[VertexAttrTag{VertexAttrTag::UV2}] = 2;
-
-    emitter.bindVertexAttrs(locations);
-    emitter.drawCall(DrawMode::Triangles);
-    emitter.unbindVertexAttrs();
+    return assets_manager.getShaderByName(skin_mesh ? "SkinMeshBlinnPhong" : "BlinnPhong");
 }
 
-void ForwardPass::renderFace(MaterialRenderGroup &group) {
-    Scene *scene = context->scene;
+void ForwardPass::setupSceneUniforms(Shader &shader) {
+    Scene *scene = context_->scene;
     auto &camera = scene->getActiveCamera();
 
-    Material *material = group.material;
-
-    Shader &shader = material->shader;
-    shader.shaderBind();
-    // setup light camera
-
-    shader.SetUniformLocation(&group.transparency, SCALAR_FLOAT, 1, "transparency");
-
-    if (lightMVP) {
-        shader.SetUniformLocation(lightMVP->at(0).data(), MATRIX4x4, 1, "lightMVP");
+    if (lightMVP_) {
+        shader.SetUniformLocation(lightMVP_->at(0).data(), UniformType::Matrix4, 1, "lightMVP");
     }
-    // shadowmap parameter bind
-    if (shadow_map) {
-        int shadow_map_slice = shadow_map->size();
-        shader.SetUniformLocation(&shadow_map_slice, SCALAR_INT, 1, "cascaded_level");
+    if (shadow_map_) {
+        int shadow_map_slice = shadow_map_->size();
+        shader.SetUniformLocation(&shadow_map_slice, UniformType::Int, 1, "cascaded_level");
         for (int slice_id = 0; slice_id < shadow_map_slice; ++slice_id) {
             int shadow_map_sampler = shader.allocateSamplerID();
-            shader.SetUniformLocation(&shadow_map_sampler, SAMPLER2D, 1, utils::format("shadowMap[{}]", slice_id));
-            // utils::println("shadow texture id={}", shadow_map->at(slice_id).textureId());
-            shadow_map->at(slice_id).bindTexture(GL_TEXTURE0 + shadow_map_sampler);
+            shader.SetUniformLocation(&shadow_map_sampler, UniformType::Sampler2D, 1,
+                                      utils::format("shadowMap[{}]", slice_id));
+            shadow_map_->at(slice_id).bindTexture(GL_TEXTURE0 + shadow_map_sampler);
         }
     }
+
     int i = 0;
-    shader.SetUniformLocation(&i, SCALAR_INT, 1, "light_id");
-    // camera parameter bind
-    shader.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
-    shader.SetUniformLocation(camera->view().data(), MATRIX4x4, 1, "view");
-    shader.SetUniformLocation(camera->position().data(), VECTOR3, 1, "cameraPos");
+    shader.SetUniformLocation(&i, UniformType::Int, 1, "light_id");
+    shader.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
+    shader.SetUniformLocation(camera->view().data(), UniformType::Matrix4, 1, "view");
+    shader.SetUniformLocation(camera->position().data(), UniformType::Vector3, 1, "cameraPos");
 
     int max_light_num = 4;
-    // light parameter bind
     int light_num = std::min<int>(max_light_num, scene->getLights().size());
-    shader.SetUniformLocation(&light_num, SCALAR_INT, 1, "light_num");
+    shader.SetUniformLocation(&light_num, UniformType::Int, 1, "light_num");
     for (auto &light : scene->getLights()) {
         if (i >= max_light_num)
             break;
         LightType light_type = light->type();
-        shader.SetUniformLocation(&light_type, SCALAR_INT, 1, utils::format("lights[{}].type", i));
+        shader.SetUniformLocation(&light_type, UniformType::Int, 1, utils::format("lights[{}].type", i));
         if (auto dl = std::dynamic_pointer_cast<DirectionalLight>(light)) {
-            // shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
-            shader.SetUniformLocation(dl->direction().data(), VECTOR3, 1, utils::format("lights[{}].direction", i));
-            shader.SetUniformLocation(dl->radiance().data(), VECTOR3, 1, utils::format("lights[{}].radiance", i));
+            shader.SetUniformLocation(dl->direction().data(), UniformType::Vector3, 1,
+                                      utils::format("lights[{}].direction", i));
+            shader.SetUniformLocation(dl->radiance().data(), UniformType::Vector3, 1,
+                                      utils::format("lights[{}].radiance", i));
         } else if (auto sl = std::dynamic_pointer_cast<SpotLight>(light)) {
-            shader.SetUniformLocation(sl->position().data(), VECTOR3, 1, utils::format("lights[{}].position", i));
-            shader.SetUniformLocation(sl->direction().data(), VECTOR3, 1, utils::format("lights[{}].direction", i));
-            shader.SetUniformLocation(sl->intensity().data(), VECTOR3, 1, utils::format("lights[{}].intensity", i));
-            shader.SetUniformLocation(&sl->inner(), SCALAR_FLOAT, 1, utils::format("lights[{}].cutoff", i));
-            shader.SetUniformLocation(&sl->outer(), SCALAR_FLOAT, 1, utils::format("lights[{}].outer_cutoff", i));
-            shader.SetUniformLocation(&sl->attenuation().constant, SCALAR_FLOAT, 1,
+            shader.SetUniformLocation(sl->position().data(), UniformType::Vector3, 1,
+                                      utils::format("lights[{}].position", i));
+            shader.SetUniformLocation(sl->direction().data(), UniformType::Vector3, 1,
+                                      utils::format("lights[{}].direction", i));
+            shader.SetUniformLocation(sl->intensity().data(), UniformType::Vector3, 1,
+                                      utils::format("lights[{}].intensity", i));
+            shader.SetUniformLocation(&sl->inner(), UniformType::Float, 1, utils::format("lights[{}].cutoff", i));
+            shader.SetUniformLocation(&sl->outer(), UniformType::Float, 1, utils::format("lights[{}].outer_cutoff", i));
+            shader.SetUniformLocation(&sl->attenuation().constant, UniformType::Float, 1,
                                       utils::format("lights[{}].constant", i));
-            shader.SetUniformLocation(&sl->attenuation().linear, SCALAR_FLOAT, 1,
+            shader.SetUniformLocation(&sl->attenuation().linear, UniformType::Float, 1,
                                       utils::format("lights[{}].linear", i));
-            shader.SetUniformLocation(&sl->attenuation().quadratic, SCALAR_FLOAT, 1,
+            shader.SetUniformLocation(&sl->attenuation().quadratic, UniformType::Float, 1,
                                       utils::format("lights[{}].quadratic", i));
         } else if (auto pl = std::dynamic_pointer_cast<PointLight>(light)) {
-            shader.SetUniformLocation(pl->position().data(), VECTOR3, 1, utils::format("lights[{}].position", i));
-            shader.SetUniformLocation(pl->intensity().data(), VECTOR3, 1, utils::format("lights[{}].intensity", i));
-            shader.SetUniformLocation(&pl->attenuation().constant, SCALAR_FLOAT, 1,
+            shader.SetUniformLocation(pl->position().data(), UniformType::Vector3, 1,
+                                      utils::format("lights[{}].position", i));
+            shader.SetUniformLocation(pl->intensity().data(), UniformType::Vector3, 1,
+                                      utils::format("lights[{}].intensity", i));
+            shader.SetUniformLocation(&pl->attenuation().constant, UniformType::Float, 1,
                                       utils::format("lights[{}].constant", i));
-            shader.SetUniformLocation(&pl->attenuation().linear, SCALAR_FLOAT, 1,
+            shader.SetUniformLocation(&pl->attenuation().linear, UniformType::Float, 1,
                                       utils::format("lights[{}].linear", i));
-            shader.SetUniformLocation(&pl->attenuation().quadratic, SCALAR_FLOAT, 1,
+            shader.SetUniformLocation(&pl->attenuation().quadratic, UniformType::Float, 1,
                                       utils::format("lights[{}].quadratic", i));
         }
         ++i;
     }
+}
 
-    material->loadUniformData();
-    // render static group
-    renderMaterialFace(shader, group.nondeformable_emitter, Eigen::Matrix4f::Identity());
-    for (auto &dyn_group : group.deformable_emitter) {
-        /// TODO: get transform from surface mesh component
-        Eigen::Matrix4f transform = dyn_group.first->model();
-        for (auto &emitter : dyn_group.second) {
-            renderMaterialFace(shader, emitter.second, transform);
+void ForwardPass::renderBatch(const DrawBatch &batch) {
+    const Material *material = batch.key.material;
+    if (!material)
+        return;
+
+    Shader &shader = resolveShader(material, batch.key.features);
+    shader.shaderBind();
+
+    setupSceneUniforms(shader);
+    material->loadUniformData(shader);
+
+    auto &shader_lib = assets_manager.shaderLibrary();
+    bool skin_mesh =
+        shader_lib.hasFeature("EnableSkinMesh") && batch.key.features.has(shader_lib.getFeatureId("EnableSkinMesh"));
+
+    if (skin_mesh && batch.key.bone_buffer) {
+        batch.key.bone_buffer->bind(shader);
+    }
+
+    if (batch.emitter && !batch.emitter->empty() && batch.instance_bos) {
+        if (skin_mesh) {
+            // skin_mesh.vert layout: pos(0), normal(1), uv(2), weight(3), jointId(4), transform(5)
+            std::vector<ShaderInput> inputs(6);
+            inputs[0] = ShaderInput{VertexAttrTag(VertexAttrTag::Position), 0, 1};
+            inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Normal), 1, 1};
+            inputs[2] = ShaderInput{VertexAttrTag(VertexAttrTag::UV2), 2, 1};
+            inputs[3] = ShaderInput{VertexAttrTag(VertexAttrTag::JointWeight), 3, 1};
+            inputs[4] = ShaderInput{VertexAttrTag(VertexAttrTag::JointIndex), 4, 1};
+            for (u32 id = 0; id < batch.instance_bos->size(); ++id) {
+                inputs[5] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 5, 4};
+                batch.emitter->bindVertexAttrs(shader.getProgramID(), inputs);
+                batch.emitter->drawCall(batch.draw_mode, batch.instance_count);
+            }
+        } else {
+            std::vector<ShaderInput> inputs(4);
+            inputs[0] = ShaderInput{VertexAttrTag(VertexAttrTag::Position), 0, 1};
+            inputs[1] = ShaderInput{VertexAttrTag(VertexAttrTag::Normal), 1, 1};
+            inputs[2] = ShaderInput{VertexAttrTag(VertexAttrTag::UV2), 2, 1};
+            for (u32 id = 0; id < batch.instance_bos->size(); ++id) {
+                inputs[3] = ShaderInput{VertexAttrTag(VertexAttrTag::Transform, id), 3, 4};
+                batch.emitter->bindVertexAttrs(shader.getProgramID(), inputs);
+                batch.emitter->drawCall(batch.draw_mode, batch.instance_count);
+            }
         }
     }
 

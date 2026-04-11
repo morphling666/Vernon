@@ -1,5 +1,4 @@
 #include "robot.h"
-#include "Eigen/src/Core/Matrix.h"
 #include "logger/logger.h"
 #include "math/autodiff.h"
 #include "utils/format.hpp"
@@ -40,7 +39,7 @@ void Robot::build() {
     base_joint->setTransformParent(this);
 
     utils::println("robot={}, DoF={}", name(), degreeOfFreedom());
-    physics_material_ = std::make_unique<physics::MultiBody>(&skeleton_);
+    physics_body_ = std::make_unique<physics::MultiBody>(&skeleton_);
     model_ = std::make_unique<physics::MultiBodyAutoDiff>(&skeleton_);
 
     int dof = skeleton_.degreeOfFreedom();
@@ -59,14 +58,14 @@ int Robot::configLength() const { return skeleton_.configLength(); }
 
 void Robot::setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv) {
     int dof = skeleton_.degreeOfFreedom();
-    if (auto *multibody = dynamic_cast<physics::MultiBody *>(physicsMaterial())) {
+    if (auto *multibody = dynamic_cast<physics::MultiBody *>(physicsBody())) {
         multibody->updateConfiguration(gv, configuration);
         multibody->updateCurrentState();
     }
 }
 
 void Robot::setInputForce(const Eigen::VectorXd &input) {
-    if (auto *multibody = dynamic_cast<physics::MultiBody *>(physicsMaterial())) {
+    if (auto *multibody = dynamic_cast<physics::MultiBody *>(physicsBody())) {
         multibody->generalizedForce() = input_matrix_ * input;
     }
 }
@@ -75,7 +74,7 @@ Eigen::VectorXd Robot::getStateVector() const {
     int config_len = skeleton_.configLength();
     int dof = skeleton_.degreeOfFreedom();
     Eigen::VectorXd state_vector(config_len + dof);
-    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_material_.get());
+    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_body_.get());
     state_vector.segment(0, config_len) = multibody->configurationState();
     state_vector.segment(config_len, dof) = multibody->generalizedVelocity();
     return state_vector;
@@ -157,17 +156,17 @@ Eigen::MatrixXd Robot::computeJointTorqueRegressor(const Eigen::VectorXd &q, con
 }
 
 double Robot::mass() const {
-    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_material_.get());
+    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_body_.get());
     return multibody->mass();
 }
 
 Eigen::Matrix3d Robot::inertia() const {
-    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_material_.get());
+    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_body_.get());
     return multibody->inertia();
 }
 
 Eigen::Vector3d Robot::centerOfMass() const {
-    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_material_.get());
+    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_body_.get());
     return multibody->centerOfMass();
 }
 

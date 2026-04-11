@@ -4,41 +4,7 @@
 #include <memory>
 
 namespace vernon {
-
-CLASS_REGISTER(render::Sampler2D)
-
 namespace render {
-
-Sampler2D::Sampler2D(const std::string &path) {
-    tex_name = path;
-    sampler = -1;
-    texture.createTexture(path);
-}
-
-UniformAttribute::UniformAttribute() {}
-
-UniformAttribute::UniformAttribute(UniformType type_, int count_, void *ptr_) {
-    type = type_;
-    count = count_;
-    ptr = ptr_;
-}
-
-UniformAttribute::UniformAttribute(const UniformAttribute &attr) {
-    type = attr.type;
-    name = attr.name;
-    count = attr.count;
-    ptr = attr.ptr;
-    value = attr.value;
-}
-
-UniformAttribute &UniformAttribute::operator=(const UniformAttribute &attr) {
-    type = attr.type;
-    name = attr.name;
-    count = attr.count;
-    ptr = attr.ptr;
-    value = attr.value;
-    return *this;
-}
 
 void RenderPass::render() {}
 
@@ -113,11 +79,11 @@ void EnvironmentPass::render() {
     shader.shaderBind();
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
-    shader.SetUniformLocation((void *)camera->projection().data(), MATRIX4x4, 1, "projection");
-    shader.SetUniformLocation((void *)model.data(), MATRIX4x4, 1, "model");
-    shader.SetUniformLocation((void *)camera->view().data(), MATRIX4x4, 1, "view");
+    shader.SetUniformLocation((void *)camera->projection().data(), UniformType::Matrix4, 1, "projection");
+    shader.SetUniformLocation((void *)model.data(), UniformType::Matrix4, 1, "model");
+    shader.SetUniformLocation((void *)camera->view().data(), UniformType::Matrix4, 1, "view");
     Eigen::Vector3f color(0.3, 0.3, 0.3);
-    shader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
+    shader.SetUniformLocation(color.data(), UniformType::Vector3, 1, "color");
 
     GLuint VBO, VAO;
     VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
@@ -138,7 +104,7 @@ void EnvironmentPass::render() {
     VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
 
     color = Eigen::Vector3f(0.0, 0.0, 0.0);
-    shader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
+    shader.SetUniformLocation(color.data(), UniformType::Vector3, 1, "color");
     VernonOpenGLBackend.glGenBuffers(1, &EBO);
     VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, center_lines_element_id.size() * sizeof(int),
@@ -189,12 +155,12 @@ void CubeMapEnvironmentPass::render() {
     // remove translate vector
     new_view.col(3).setZero();
     Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
-    shader.SetUniformLocation(new_view.data(), MATRIX4x4, 1, "view");
-    shader.SetUniformLocation((void *)camera->projection().data(), MATRIX4x4, 1, "projection");
-    shader.SetUniformLocation((void *)model.data(), MATRIX4x4, 1, "model");
+    shader.SetUniformLocation(new_view.data(), UniformType::Matrix4, 1, "view");
+    shader.SetUniformLocation((void *)camera->projection().data(), UniformType::Matrix4, 1, "projection");
+    shader.SetUniformLocation((void *)model.data(), UniformType::Matrix4, 1, "model");
 
     int cube_map_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&cube_map_sampler, SCALAR_INT, 1, "cubeMap");
+    shader.SetUniformLocation(&cube_map_sampler, UniformType::Sampler2D, 1, "cubeMap");
     // skybox cube
     VernonOpenGLBackend.glBindVertexArray(skyboxVAO);
 

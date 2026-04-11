@@ -19,7 +19,7 @@ template <typename T> void ParticleBase<T>::updateCurrentStateImpl() {
     // inertia matrix need not to update
 }
 
-Particle::Particle(Object *object) : ParticleBase<double>(object), PhysicsMaterial(PhysicsMaterialType::Particle) {}
+Particle::Particle(Object *object) : ParticleBase<double>(object), PhysicsBody(PhysicsBodyType::Particle) {}
 
 void Particle::updateCurrentState() { ParticleBase<double>::updateCurrentStateImpl(); }
 
@@ -35,14 +35,7 @@ void Particle::step(double delta_t) {
     updateConfiguration(next_q_dot, next_q);
 }
 
-void Particle::reset() {
-    // rest frame to rest frame
-    _object->frame() = _object->restFrame();
-    _object->geometries().visit([](auto &&geo) { geo->frame() = geo->restFrame(); });
-    _object->colliders().visit([](auto &&cld) { cld->frame() = cld->restFrame(); });
-    // recompute relative frame
-    _object->updateSelfAndSubTreeFrame(utils::FrameUpdateRule::KeepWorldFrame);
-}
+void Particle::reset() { _object->resetToRestFrame(); }
 
 void Particle::updateConfiguration(const Eigen::Vector3d &v, const Eigen::Vector3d &q) {
     _velocity = v;

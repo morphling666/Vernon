@@ -6,11 +6,9 @@
 #include <Eigen/Eigen>
 #include <unordered_map>
 
-namespace vernon {
+namespace vernon::render {
 
 struct BRDF;
-
-namespace render {
 
 const int kHardCodedOrderLimit = 4;
 const int kCacheSize = 16;
@@ -245,7 +243,7 @@ public:
         // P00 is defined as 1.0, do don't evaluate Pmm unless we know m > 0
         if (m > 0) {
             double sign = (m % 2 == 0 ? 1 : -1);
-            pmm = sign * DoubleFactorial(2 * m - 1) * pow(1 - x * x, m / 2.0);
+            pmm = sign * DoubleFactorial(2 * m - 1) * std::pow(1 - x * x, m / 2.0);
         }
 
         if (l == m) {
@@ -276,13 +274,13 @@ public:
         //      CHECK(l >= 0, "l must be at least 0.");
         //      CHECK(-l <= m && m <= l, "m must be between -l and l.");
 
-        double kml = sqrt((2.0 * l + 1) * Factorial(l - abs(m)) / (4.0 * M_PI * Factorial(l + abs(m))));
+        double kml = std::sqrt((2.0 * l + 1) * Factorial(l - std::abs(m)) / (4.0 * M_PI * Factorial(l + std::abs(m))));
         if (m > 0) {
-            return sqrt(2.0) * kml * cos(m * phi) * EvalLegendrePolynomial(l, m, cos(theta));
+            return std::sqrt(2.0) * kml * std::cos(m * phi) * EvalLegendrePolynomial(l, m, std::cos(theta));
         } else if (m < 0) {
-            return sqrt(2.0) * kml * sin(-m * phi) * EvalLegendrePolynomial(l, -m, cos(theta));
+            return std::sqrt(2.0) * kml * std::sin(-m * phi) * EvalLegendrePolynomial(l, -m, std::cos(theta));
         } else {
-            return kml * EvalLegendrePolynomial(l, 0, cos(theta));
+            return kml * EvalLegendrePolynomial(l, 0, std::cos(theta));
         }
     }
     double EvalSH(int l, int m, const Eigen::Vector3d &dir) {
@@ -380,8 +378,8 @@ public:
     std::vector<float> &PrecomputeCubemapSH(const int &width, const int &height, std::vector<Eigen::Vector3f> &pixels);
 
     std::unordered_map<int, std::vector<float>> &
-    PrecomputeLightTransportSH(std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex, BRDF &brdf);
-    void PrecomputeGlossyLightTransportSH(std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex, BRDF &brdf);
+    PrecomputeLightTransportSH(std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex, BRDF *brdf);
+    void PrecomputeGlossyLightTransportSH(std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex, BRDF *brdf);
     std::unordered_map<int, std::vector<float>> &
     evalLightTransport(std::unordered_map<int, geometry::HalfEdgeVertex *> &vertex, Eigen::Vector3f &view);
     float CalcPreArea(const float &x, const float &y) { return std::atan2(x * y, std::sqrt(x * x + y * y + 1.0)); }
@@ -425,7 +423,6 @@ public:
     int viewSamples = 64;
 };
 
-} // namespace render
-} // namespace vernon
+} // namespace vernon::render
 
 #endif

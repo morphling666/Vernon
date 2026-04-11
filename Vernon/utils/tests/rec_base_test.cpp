@@ -31,7 +31,7 @@ class B {
 public:
     B(int val) : a(val) {}
     Result<const A &, std::string> value() const { return vernon::Ok<const A &>(a); }
-    Result<A &, std::string> value() { return vernon::Ok<A &>(a); }
+    Result<std::reference_wrapper<A>, std::string> value() { return vernon::Ok(std::ref(a)); }
     void print() const { std::cout << "a=" << a.value() << std::endl; }
 
 protected:
@@ -50,7 +50,7 @@ TEST(RecBaseTest, TypeContainer) {
         } else if (std::holds_alternative<int>(v)) {
             std::cout << "get int: " << std::get<int>(v) << std::endl;
         } else if (std::holds_alternative<B>(v)) {
-            std::cout << "get B: " << std::get<B>(v).value().unwrap().value() << std::endl;
+            std::cout << "get B: " << std::get<B>(v).value().unwrap().get().value() << std::endl;
         }
     }
 
@@ -62,7 +62,7 @@ TEST(RecBaseTest, TypeContainer) {
         } else if (std::holds_alternative<int>(v)) {
             std::cout << "get int: " << std::get<int>(v) << std::endl;
         } else if (std::holds_alternative<B>(v)) {
-            std::cout << "get B: " << std::get<B>(v).value().unwrap().value() << std::endl;
+            std::cout << "get B: " << std::get<B>(v).value().unwrap().get().value() << std::endl;
         }
     }
 }

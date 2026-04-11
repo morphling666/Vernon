@@ -1,15 +1,16 @@
 #include "py_scene.h"
+#include "render/camera.h"
 #include "render/pass/csm.h"
 #include "render/pass/forward_shading.h"
 
 namespace vernon {
-PyScene::PyScene(std::string name, PyGUI *py_gui) : scene_(std::move(name)) {
+PyScene::PyScene(std::string name, PyGUI *py_gui) : scene_(std::move(name)), render_sys_(&scene_) {
     setupScene();
     setupUI(py_gui->getGUI());
 }
 
 void PyScene::addObject(vernon::PyObject *obj) { scene_.addObject(obj->getObject()); }
-void PyScene::render() { scene_.render(); }
+void PyScene::render() { render_sys_.update(); }
 
 void PyScene::setupScene() {
     scene_.initScene();
@@ -21,9 +22,14 @@ void PyScene::setupScene() {
     float z_near = 0.1f;
     float z_far = 1000.0f;
     // default camera
-    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 0.0f),
-                                                              Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 0, 1));
-    default_camera->setPerspective(45.0, scene_.width(), scene_.height(), z_near, z_far);
+    PerspCameraParam param;
+    param.eye = Eigen::Vector3f(0.0f, -2.0f, 0.0f);
+    param.focus = Eigen::Vector3f(0, 0, 0);
+    param.width = scene_.width();
+    param.height = scene_.height();
+    param.z_near = z_near;
+    param.z_far = z_far;
+    auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
     CameraId id = scene_.addCamera(default_camera);
     scene_.activeCameraById(id);
     // setup render pass
@@ -43,12 +49,14 @@ void PyScene::setupScene() {
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     };
+
+    render::MeshPreProcessor &prep = render_sys_.preprocessor();
     // cubemap
-    auto *cubemap_pass = scene_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), faces);
-    auto *shadow_pass = scene_.buildRenderPass<render::ShadowMapPass>(scene_.renderContext(), sun_light.get(),
-                                                                      scene_.getMeshPass(), 2048, 2048);
-    auto *shading_pass = scene_.buildRenderPass<render::ForwardPass>(
-        scene_.renderContext(), scene_.getMeshPass(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
+    auto *cubemap_pass = render_sys_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), faces);
+    auto *shadow_pass =
+        render_sys_.buildRenderPass<render::ShadowMapPass>(scene_.renderContext(), sun_light.get(), &prep, 2048, 2048);
+    auto *shading_pass = render_sys_.buildRenderPass<render::ForwardPass>(
+        scene_.renderContext(), &prep, shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
 
     cubemap_pass->prolog = [this]() {
         // after shadow pass, bind default framebuffer for cubemap pass and shading pass
@@ -64,9 +72,9 @@ void PyScene::setupScene() {
     //     framebuffer.bind();
     //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     // };
-    scene_.addDependency(shadow_pass, cubemap_pass);
-    scene_.addDependency(cubemap_pass, shading_pass);
-    // scene_.addDependency(shadow_pass, shading_pass);
+    render_sys_.addDependency(shadow_pass, cubemap_pass);
+    render_sys_.addDependency(cubemap_pass, shading_pass);
+    // render_sys_.addDependency(shadow_pass, shading_pass);
 }
 
 void PyScene::setupUI(GUI &gui) {
@@ -77,17 +85,17 @@ void PyScene::setupUI(GUI &gui) {
     window->addKeyboardEventHandler([this](const KeyboardEvent &event) { std::cout << "keyboard event" << std::endl; });
     window->addWheelEventHandler([this](const WheelEvent &event) { std::cout << "wheel event" << std::endl; });
 
-    window->addEventHandler<ResizeEvent>([this, &gui](const ResizeEvent &event) {
+    window->subscribe<ResizeEvent>([this, &gui](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene_.getActiveCamera());
-        camera->setPerspective(45, width, height, camera->zNear(), camera->zFar());
+        camera->setPerspective(M_PI / 4, width, height, camera->zNear(), camera->zFar());
         Eigen::Vector2f resolution = event.new_size.cwiseProduct(gui.dpi());
         scene_.resize(resolution.x(), resolution.y());
         // gbuffer_pass->resize(resolution.x(), resolution.y());
         // ao_pass->resize(resolution.x(), resolution.y());
     });
-    VisualEffect &win_visual = window->styleSheet().visual;
+    VisualEffect &win_visual = window->visual();
 
     // display framebuffer texture
     win_visual.addVisualCallback([this, &gui](const Painter &painter) {

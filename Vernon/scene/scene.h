@@ -1,26 +1,35 @@
 #ifndef VERNON_SCENE_H
 #define VERNON_SCENE_H
 
+#include "geometry/common/common.hpp"
+#include "geometry/common/spatial_hashing.h"
 #include "geometry/voronoi/delaunay3D.h"
 #include "procedual_generator/terrain.h"
 #include "render/camera.h"
 #include "render/light/light.h"
 #include "render/pass/render_group.h"
 #include "render/render_graph.h"
+#include "scene/coordinator.h"
 #include "utils/container.h"
-
-#include "reflection/serialization.h"
 
 namespace vernon {
 
-enum objectType { POLY_MESH, POINTS_CLOUD, CURVE };
 enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
-enum RenderView { EDIT_VIEW, GAME_VIEW };
 
 using ObjectId = size_t;
-using ObjectGroupId = size_t;
 using LightId = size_t;
 using CameraId = size_t;
+
+/// \brief chunk-level info
+struct ComponentChunk {
+    AxisAlignedBound3f aabb;
+    std::unordered_set<Primitive3f *> components_;
+};
+
+struct ComponentChunks {
+    std::vector<ComponentChunk> chunks_;
+    usize version{0};
+};
 
 class Scene : public utils::EventBundle {
 public:
@@ -38,10 +47,7 @@ public:
     int height() const;
     const render::FrameBuffer &framebuffer() const { return framebuffer_; }
     void resize(int width, int height);
-    // save scene
-    void serialize(BinarySerializer &s);
-    // restore scene
-    void deserialize(BinaryDeserializer &s);
+
     /// \brief add object which will be auto managed and rendered
     void addObject(const std::shared_ptr<Object> &object, bool auto_tune = true);
     /// \brief get object id
@@ -55,10 +61,7 @@ public:
 
     render::RenderContext *renderContext() { return &render_context_; }
 
-    int loadObject(const std::string &objPath, objectType type = POLY_MESH);
-    // void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
-    // void animationStart() { animation_init = true; }
-    // void animationPlay(float ts);
+    const utils::BVHTree &bvh() const { return bvh_; }
 
     geometry::AxisAlignedBound3f getBoundBox() const;
     // light related functions
@@ -97,7 +100,6 @@ public:
         active_camera = nullptr;
     }
 
-    void render();
     /// \brief setup scene resources
     void initScene();
 
@@ -109,46 +111,38 @@ public:
     }
 
     Eigen::Vector3f getCurrentCursorPos() { return Eigen::Vector3f::Zero(); }
-    std::unordered_map<int, std::vector<float>> &getLightTransportCoeff(Object *obj) {
-        return light_transport_coeff[obj];
-    }
-    std::vector<float> &getLightCoeff() { return light_coeff; }
+
     /// \brief generate LOD for current scene
     void genLOD(int level);
     template <typename IntersectionType> void rayIntersect(const geometry::Ray3f &ray, IntersectionType &intersection) {
         static_assert(std::is_base_of_v<geometry::RayIntersectionf, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
         bvh_.rayIntersect(ray, intersection);
+        if constexpr (std::is_base_of_v<ObjRayIntersection, IntersectionType>) {
+            if (intersection.is_hit) {
+                intersection.obj = flatten_components_[intersection.comp];
+            }
+        }
     }
     template <typename RelationType>
-    void regionSelect(geometry::Frustum3f &region, geometry::ShapeRelationResult &relations,
+    void regionSelect(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relations,
                       std::function<bool(geometry::ShapeRelation)> filter) {
         static_assert(std::is_base_of_v<geometry::ShapeRelationResult, RelationType>,
                       "RelationType should be derived from SurfaceRelation");
         bvh_.regionSelect(region, relations, filter);
     }
-    void faceCulling(const geometry::Frustum3f &region);
 
     /// \brief rebuild bvh when object update
     void bvhRebuild();
 
-    void getRegionSelectFaces(const geometry::Frustum3f &region,
-                              std::unordered_map<int, std::unordered_set<int>> &faces);
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
 
-    const std::unordered_map<std::string, std::unordered_set<int>> &queryCullingFaces() const { return culling_faces; }
+    render::SurfaceMeshRenderer *getMeshRenderer();
 
-    /// \brief build render pass into render graph
-    template <typename RenderPassType, typename... Args> RenderPassType *buildRenderPass(Args &&...args) {
-        return render_graph_.buildPass<RenderPassType>(std::forward<Args>(args)...);
-    }
-    /// \brief build dependency of render pass to determine sequence
-    void addDependency(render::RenderPass *depender, render::RenderPass *dependee) {
-        render_graph_.addDependency(depender, dependee);
-    }
-    render::SurfaceMeshPass *getMeshPass() { return mesh_pass_.get(); }
+    const ComponentChunks &getVisibleChunks() const { return visible_chunks_; }
+
+    Coordinator *getCoordinator() { return &coordinator_; }
     ~Scene();
-    // std::unique_ptr<SkinAnimation> animation;
 
 private:
     /// \brief rebuild bvh and adjust camera parameter
@@ -164,9 +158,11 @@ private:
     std::string name_;
 
     render::FrameBuffer framebuffer_;
-    render::RenderGraph render_graph_;
     render::RenderContext render_context_;
-    std::shared_ptr<render::SurfaceMeshPass> mesh_pass_;
+    // renderers
+    std::vector<std::unique_ptr<render::Renderer>> renderers_;
+
+    Coordinator coordinator_;
     // objects
     std::vector<std::shared_ptr<Object>> objects_;
     std::unordered_map<const Object *, Index> object_to_index_;
@@ -187,19 +183,10 @@ private:
     // std::unordered_map<int, std::unique_ptr<Light>> lights;
     // <name, id>
     std::unordered_map<std::string, LightId> light_name_to_id;
-
+    // scene query strcuture
     utils::BVHTree bvh_;
-
-    std::vector<float> light_coeff;
-    std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
-    std::unordered_map<std::string, std::unordered_set<int>> culling_faces;
-};
-
-struct BRDF {
-    void setScene(Scene *s);
-    float computeDiffuse(Eigen::Vector3f &normal, geometry::Ray3f &ray);
-    float computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, geometry::Ray3f &ray);
-    Scene *scene;
+    // update only when camera/object update
+    ComponentChunks visible_chunks_;
 };
 
 } // namespace vernon

@@ -24,7 +24,7 @@ TEST_F(RobotTest, LittleDog) {
     Robot robot("test_bot");
     acrobot_loader >> robot;
     std::cout << "dof=" << robot.degreeOfFreedom() << std::endl;
-    auto *multibody = static_cast<physics::MultiBody *>(robot.physicsMaterial());
+    auto *multibody = static_cast<physics::MultiBody *>(robot.physicsBody());
     Eigen::VectorXd q = Eigen::VectorXd::Zero(robot.configLength());
     q(0) = 1;
     Eigen::VectorXd gv = Eigen::VectorXd::Zero(robot.degreeOfFreedom());

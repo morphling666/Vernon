@@ -98,7 +98,7 @@ template <typename T> SpatialMatrix<T> RigidBodyBase<T>::inverseInertia() const 
     return inv_inertia;
 }
 
-RigidBody::RigidBody(Object *object) : RigidBodyBase<double>(object), PhysicsMaterial(PhysicsMaterialType::RigidBody) {}
+RigidBody::RigidBody(Object *object) : RigidBodyBase<double>(object), PhysicsBody(PhysicsBodyType::RigidBody) {}
 
 void RigidBody::initializeState() { updateConfiguration(generalized_velocity, _configuration); }
 
@@ -113,15 +113,8 @@ void RigidBody::step(double delta_t) {
 }
 
 void RigidBody::reset() {
-    // rest frame to rest frame
-    _object->frame() = _object->restFrame();
-    // reset force to gravity
     generalized_force.setZero();
-
-    _object->geometries().visit([](auto &&geo) { geo->frame() = geo->restFrame(); });
-    _object->colliders().visit([](auto &&cld) { cld->frame() = cld->restFrame(); });
-    // recompute relative frame
-    _object->updateSelfAndSubTreeFrame(utils::FrameUpdateRule::KeepWorldFrame);
+    _object->resetToRestFrame();
 }
 
 std::pair<MotionVectord, Eigen::Vector<double, 7>> RigidBody::integration(const MotionVectord &delta_v,

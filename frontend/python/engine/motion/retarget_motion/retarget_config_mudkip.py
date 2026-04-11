@@ -1,6 +1,9 @@
 import numpy as np
+import os
+from engine.env import ENGINE_ROOT_DIR
 
-URDF_FILENAME = "C:/Users/12825/Vernon/frontend/python/examples/robot/mudkip/assets/urdf2/mudkip.urdf"
+URDF_FILENAME = os.path.join(
+    ENGINE_ROOT_DIR, "../examples/robot/mudkip/assets/urdf2/mudkip.urdf")
 
 REF_POS_SCALE = 0.48
 INIT_POS = np.array([0, 0, 0.32])

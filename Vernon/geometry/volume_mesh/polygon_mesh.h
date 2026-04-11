@@ -3,7 +3,7 @@
 
 #include "geometry/common.h"
 #include "half_edge.h"
-#include "utils/bvh.h"
+#include "utils/bvh.hpp"
 // #include "utils/container.h"
 #include "geometry/common/implicit_surface.h"
 #include "utils/graph.h"
@@ -205,7 +205,7 @@ public:
     void setVertexTextureCoord(int idx, Eigen::Vector2f &tex) { vertex_map[idx]->tex = tex; }
     void setVertexNormal(int idx, Eigen::Vector3f &normal) { vertex_map[idx]->normal = normal; }
     void setVertexWeight(int idx, std::vector<float> &weights) { vertex_map[idx]->skin.weights = weights; }
-    void setVertexJoint(int idx, std::vector<Joint *> &joints) { vertex_map[idx]->skin.joints = joints; }
+    void setVertexJoint(int idx, std::vector<utils::Transform3f *> &joints) { vertex_map[idx]->skin.joints = joints; }
     std::unique_ptr<Graph> mapToGraph();
     std::vector<int> findBoundryFromEndToEnd(int start, int end);
     // release mesh occupied memory

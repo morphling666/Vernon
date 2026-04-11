@@ -25,7 +25,7 @@ public:
         orient.col(1) = b.normalized();
         orient.col(2) = n;
         ShapeTrait3<T>::setRelativeFrame(std::move(center), std::move(orient));
-        ShapeTrait3<T>::rest_frame_ = ShapeTrait3<T>::frame_;
+        ShapeTrait3<T>::setRestFrame(ShapeTrait3<T>::frame());
 
         buildBounds();
     }
@@ -41,7 +41,7 @@ public:
         orient.col(1) = b.normalized();
         orient.col(2) = n;
         ShapeTrait3<T>::setRelativeFrame(std::move(center), std::move(orient));
-        ShapeTrait3<T>::rest_frame_ = ShapeTrait3<T>::frame_;
+        ShapeTrait3<T>::setRestFrame(ShapeTrait3<T>::frame());
 
         buildBounds();
     }

@@ -5,7 +5,7 @@
 namespace vernon {
 namespace physics {
 
-Cloth::Cloth() : PhysicsMaterial(PhysicsMaterialType::Cloth), _elasticity(24.f), _mass(0.1), solver_type(IMPLICIT) {}
+Cloth::Cloth() : PhysicsBody(PhysicsBodyType::Cloth), _elasticity(24.f), _mass(0.1), solver_type(IMPLICIT) {}
 
 void Cloth::prepare() {
     // geometry::PolygonMesh *mesh = dynamic_cast<geometry::PolygonMesh *>(obj);

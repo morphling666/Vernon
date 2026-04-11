@@ -1,17 +1,18 @@
 #ifndef VERNON_UTILS_COMMON_H
 #define VERNON_UTILS_COMMON_H
 
+#include "type_trait.hpp"
 #include <Eigen/Eigen>
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <functional>
-#include <iostream>
-#include <optional>
+#include <iomanip>
+#include <random>
 #include <sstream>
+#include <string>
 #include <unordered_set>
 #include <utility>
-#include <variant>
 #include <vector>
 
 using namespace std::chrono_literals;
@@ -81,6 +82,8 @@ template <typename IteratableT, bool IsConst = false> class View {
     using const_reference = const value_type &;
     using const_pointer = const value_type *;
 
+    static_assert(is_random_access_iter<iterator>, "Only support random access iterator");
+
 public:
     View(iterator begin, iterator end) : _begin(begin), _end(end) {}
     View(const View<IteratableT, false> &view) : _begin(view._begin), _end(view._end) {}
@@ -106,7 +109,14 @@ template <typename IteratableT> using ConstView = View<IteratableT, true>;
 template <typename IteratableT>
 std::vector<ConstView<IteratableT>> split(const IteratableT &split_target, const IteratableT &ref_value) {
     using Iterator = decltype(split_target.begin());
+    static_assert(is_random_access_iter<Iterator>, "Only support random access iterator");
     std::vector<ConstView<IteratableT>> split_list;
+    if (ref_value.empty()) {
+        if (!split_target.empty()) {
+            split_list.emplace_back(ConstView<IteratableT>(split_target.begin(), split_target.end()));
+        }
+        return split_list;
+    }
     Iterator begin_iter = split_target.begin();
     Iterator new_pos;
     while ((new_pos = std::search(begin_iter, split_target.end(), ref_value.begin(), ref_value.end())) !=
@@ -117,8 +127,9 @@ std::vector<ConstView<IteratableT>> split(const IteratableT &split_target, const
         begin_iter = new_pos + ref_value.size(); // Move past the last found position
     }
 
-    if (begin_iter != split_target.end())
+    if (begin_iter != split_target.end()) {
         split_list.emplace_back(ConstView<IteratableT>(begin_iter, split_target.end()));
+    }
     return split_list;
 }
 
@@ -129,6 +140,25 @@ public:
         return obj;
     }
 };
+
+inline std::string generateUUIDv4() {
+    static thread_local std::mt19937_64 rng{std::random_device{}()};
+    std::uniform_int_distribution<uint64_t> dist;
+
+    uint64_t a = dist(rng);
+    uint64_t b = dist(rng);
+
+    // RFC 4122 compliance
+    a = (a & 0xFFFFFFFFFFFF0FFFULL) | 0x0000000000004000ULL; // Version 4
+    b = (b & 0x3FFFFFFFFFFFFFFFULL) | 0x8000000000000000ULL; // Variant 1 (10xx)
+
+    std::stringstream ss;
+    ss << std::hex << std::setfill('0') << std::setw(8) << (uint32_t)(a >> 32) << "-" << std::setw(4)
+       << (uint16_t)(a >> 16) << "-" << std::setw(4) << (uint16_t)(a) << "-" << std::setw(4) << (uint16_t)(b >> 48)
+       << "-" << std::setw(12) << (uint64_t)(b & 0x0000FFFFFFFFFFFFULL);
+
+    return ss.str();
+}
 
 } // namespace vernon
 

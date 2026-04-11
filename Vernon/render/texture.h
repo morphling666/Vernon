@@ -96,103 +96,127 @@ private:
     std::unordered_map<GLuint, int> texture_page_table;
 };
 
-template <int DIM = 2> class Texture {
+/// \brief Common base for all GPU texture types.
+/// Manages texture_id lifetime (VirtualTexture ref-counting), texture_target, and bind.
+class TextureTrait {
 public:
-    Texture() : _valid(false) {
+    bool valid() const { return texture_id != 0; }
+    GLuint textureId() const { return texture_id; }
+
+    void bindTexture(GLenum texture_unit) const;
+    void releaseTexture();
+
+    virtual ~TextureTrait();
+
+protected:
+    TextureTrait() = default;
+    TextureTrait(const TextureTrait &other);
+    TextureTrait &operator=(const TextureTrait &other);
+    TextureTrait(TextureTrait &&other) noexcept;
+    TextureTrait &operator=(TextureTrait &&other) noexcept;
+
+    GLuint texture_id{0};
+    GLenum texture_target{0};
+};
+
+template <int DIM = 2> class Texture : public TextureTrait {
+public:
+    Texture() {
         if constexpr (DIM == 1) {
-            param_list = {{GL_TEXTURE_WRAP_S, GL_REPEAT},
-                          {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
-                          {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
+            param_list_ = {{GL_TEXTURE_WRAP_S, GL_REPEAT},
+                           {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
+                           {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
 #if defined(VERNON_OPENGL_ES3)
             texture_target = GL_TEXTURE_2D;
 #else
             texture_target = GL_TEXTURE_1D;
 #endif
-            create_texture = [this](const std::array<GLsizei, DIM> &size, void *texture_data) {
-                VernonOpenGLBackend.glGenTextures(1, &texture_id);
-                VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
+            create_texture_ = [this](const std::array<GLsizei, DIM> &size, void *texture_data) {
+                glGenTextures(1, &texture_id);
+                glBindTexture(texture_target, texture_id);
 
-                for (auto &param : param_list) {
-                    VernonOpenGLBackend.glTexParameteri(texture_target, param.parameter_name, param.parameter);
+                for (auto &param : param_list_) {
+                    glTexParameteri(texture_target, param.parameter_name, param.parameter);
                 }
 
-                VernonOpenGLBackend.glTexImage1D(texture_target, tex_image.level, tex_image.internalformat,
-                                                 tex_image.size[0], tex_image.border, tex_image.format, tex_image.type,
-                                                 texture_data);
-                VernonOpenGLBackend.glGenerateMipmap(texture_target);
+                glTexImage1D(texture_target, tex_image_.level, tex_image_.internalformat, tex_image_.size[0],
+                             tex_image_.border, tex_image_.format, tex_image_.type, texture_data);
+                glGenerateMipmap(texture_target);
                 // restore texture status
-                VernonOpenGLBackend.glBindTexture(texture_target, 0);
+                glBindTexture(texture_target, 0);
             };
         } else if constexpr (DIM == 2) {
-            param_list = {{GL_TEXTURE_WRAP_S, GL_REPEAT},
-                          {GL_TEXTURE_WRAP_T, GL_REPEAT},
-                          {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
-                          {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
+            param_list_ = {{GL_TEXTURE_WRAP_S, GL_REPEAT},
+                           {GL_TEXTURE_WRAP_T, GL_REPEAT},
+                           {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
+                           {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
             texture_target = GL_TEXTURE_2D;
-            create_texture = [this](void *texture_data) {
-                VernonOpenGLBackend.glGenTextures(1, &texture_id);
-                VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
+            create_texture_ = [this](void *texture_data) {
+                glGenTextures(1, &texture_id);
+                glBindTexture(texture_target, texture_id);
 
-                for (auto &param : param_list) {
-                    VernonOpenGLBackend.glTexParameteri(texture_target, param.parameter_name, param.parameter);
+                for (auto &param : param_list_) {
+                    glTexParameteri(texture_target, param.parameter_name, param.parameter);
                 }
 
-                VernonOpenGLBackend.glTexImage2D(texture_target, tex_image.level, tex_image.internalformat,
-                                                 tex_image.size[0], tex_image.size[1], tex_image.border,
-                                                 tex_image.format, tex_image.type, texture_data);
-                VernonOpenGLBackend.glGenerateMipmap(texture_target);
+                glTexImage2D(texture_target, tex_image_.level, tex_image_.internalformat, tex_image_.size[0],
+                             tex_image_.size[1], tex_image_.border, tex_image_.format, tex_image_.type, texture_data);
+                glGenerateMipmap(texture_target);
                 // restore texture status
-                VernonOpenGLBackend.glBindTexture(texture_target, 0);
+                glBindTexture(texture_target, 0);
             };
         } else if constexpr (DIM == 3) {
-            param_list = {{GL_TEXTURE_WRAP_S, GL_REPEAT},
-                          {GL_TEXTURE_WRAP_T, GL_REPEAT},
-                          {GL_TEXTURE_WRAP_R, GL_REPEAT},
-                          {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
-                          {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
+            param_list_ = {{GL_TEXTURE_WRAP_S, GL_REPEAT},
+                           {GL_TEXTURE_WRAP_T, GL_REPEAT},
+                           {GL_TEXTURE_WRAP_R, GL_REPEAT},
+                           {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
+                           {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
             texture_target = GL_TEXTURE_3D;
-            create_texture = [this](void *texture_data) {
-                VernonOpenGLBackend.glGenTextures(1, &texture_id);
-                VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
+            create_texture_ = [this](void *texture_data) {
+                glGenTextures(1, &texture_id);
+                glBindTexture(texture_target, texture_id);
 
-                for (auto &param : param_list) {
-                    VernonOpenGLBackend.glTexParameteri(texture_target, param.parameter_name, param.parameter);
+                for (auto &param : param_list_) {
+                    glTexParameteri(texture_target, param.parameter_name, param.parameter);
                 }
 
-                VernonOpenGLBackend.glTexImage3D(texture_target, tex_image.level, tex_image.internalformat,
-                                                 tex_image.size[0], tex_image.size[1], tex_image.size[2],
-                                                 tex_image.border, tex_image.format, tex_image.type, texture_data);
-                VernonOpenGLBackend.glGenerateMipmap(texture_target);
+                glTexImage3D(texture_target, tex_image_.level, tex_image_.internalformat, tex_image_.size[0],
+                             tex_image_.size[1], tex_image_.size[2], tex_image_.border, tex_image_.format,
+                             tex_image_.type, texture_data);
+                glGenerateMipmap(texture_target);
                 // restore texture status
-                VernonOpenGLBackend.glBindTexture(texture_target, 0);
+                glBindTexture(texture_target, 0);
             };
         }
     }
-    Texture(const Texture &texture) : _valid(false) { *this = texture; }
+    Texture(const Texture &texture) { *this = texture; }
+    Texture(Texture &&texture) noexcept { *this = std::move(texture); }
     Texture &operator=(const Texture &texture) {
         if (this == &texture) {
-            // if the same object
             return *this;
         }
-        releaseTexture();
-        _valid = texture._valid;
-        texture_id = texture.texture_id;
-        texture_target = texture.texture_target;
-        create_texture = texture.create_texture;
-        param_list = texture.param_list;
-        tex_image = texture.tex_image;
-        if (_valid)
-            VirtualTexture::instance().increaseTextureRef(texture_id);
+        TextureTrait::operator=(texture);
+        create_texture_ = texture.create_texture_;
+        param_list_ = texture.param_list_;
+        tex_image_ = texture.tex_image_;
         return *this;
     }
-    void createTexture(const GLTexImage<DIM> &tex_img) { createTexture(tex_img, param_list); }
+    Texture &operator=(Texture &&texture) noexcept {
+        if (this != &texture) {
+            TextureTrait::operator=(std::move(texture));
+            create_texture_ = std::move(texture.create_texture_);
+            param_list_ = std::move(texture.param_list_);
+            tex_image_ = texture.tex_image_;
+        }
+        return *this;
+    }
+    void createTexture(const GLTexImage<DIM> &tex_img) { createTexture(tex_img, param_list_); }
     void createTexture(const GLTexImage<DIM> &tex_img, const std::vector<GLTextureParameter> &params,
                        void *data = nullptr) {
-        tex_image = tex_img;
-        param_list = params;
+        tex_image_ = tex_img;
+        param_list_ = params;
         releaseTexture();
-        create_texture(data);
-        _valid = true;
+        create_texture_(data);
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     void createTexture(const Eigen::Vector3f &color) {
@@ -200,51 +224,48 @@ public:
                                    static_cast<uint8_t>(color.z() * 255), 255};
 
         cv::Mat img = cv::Mat(1, 1, CV_8U, single_color);
-        tex_image.size = {1, 1};
+        tex_image_.size = {1, 1};
         releaseTexture();
-        create_texture(img.data);
-        _valid = true;
+        create_texture_(img.data);
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     void createTexture(const std::string &texture_path, bool flip = false) {
         cv::Mat img = imread(texture_path, cv::IMREAD_UNCHANGED);
         if (img.channels() == 1) {
-            tex_image.format = GL_RED;
+            tex_image_.format = GL_RED;
         } else if (img.channels() == 2) {
-            tex_image.format = GL_RG;
+            tex_image_.format = GL_RG;
         } else if (img.channels() == 3) {
-            tex_image.format = GL_BGR;
+            tex_image_.format = GL_BGR;
         } else if (img.channels() == 4) {
-            tex_image.format = GL_BGRA;
+            tex_image_.format = GL_BGRA;
         }
         if (flip)
             cv::flip(img, img, 0);
-        tex_image.size = {img.cols, img.rows};
+        tex_image_.size = {img.cols, img.rows};
         releaseTexture();
-        create_texture(img.data);
-        _valid = true;
+        create_texture_(img.data);
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
-    void createTexture(uint8_t *data, size_t data_bytes, bool flip = false) {
+    void createTexture(const uint8_t *data, size_t data_bytes, bool flip = false) {
         std::vector<uint8_t> img_data(data, data + data_bytes);
         cv::Mat img = cv::imdecode(cv::Mat(img_data), cv::IMREAD_UNCHANGED);
         if (img.channels() == 1) {
-            tex_image.format = GL_RED;
+            tex_image_.format = GL_RED;
         } else if (img.channels() == 2) {
-            tex_image.format = GL_RG;
+            tex_image_.format = GL_RG;
         } else if (img.channels() == 3) {
-            tex_image.format = GL_BGR;
+            tex_image_.format = GL_BGR;
         } else if (img.channels() == 4) {
-            tex_image.format = GL_BGRA;
+            tex_image_.format = GL_BGRA;
         }
         if (flip)
             cv::flip(img, img, 0);
         // cvtColor(img, img, cv::COLOR_BGR2RGB);
         // tex_image.format = format;
-        tex_image.size = {img.cols, img.rows};
+        tex_image_.size = {img.cols, img.rows};
         releaseTexture();
-        create_texture(img.data);
-        _valid = true;
+        create_texture_(img.data);
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     void createTexture(const cv::Mat &img) {
@@ -254,31 +275,32 @@ public:
         } else if (img.channels() == 4) {
             format = GL_BGRA;
         }
-        tex_image.size = {img.cols, img.rows};
-        tex_image.format = format;
+        tex_image_.size = {img.cols, img.rows};
+        tex_image_.format = format;
         releaseTexture();
-        create_texture(img.data);
-        _valid = true;
+        create_texture_(img.data);
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
-    void createTexture(const std::string &texture_path, std::vector<GLTextureParameter> &params, bool flip = false) {
-        param_list = params;
+    void createTexture(const std::string &texture_path, const std::vector<GLTextureParameter> &params,
+                       bool flip = false) {
+        param_list_ = params;
         createTexture(texture_path, flip);
     }
-    void createTexture(uint8_t *data, size_t data_bytes, std::vector<GLTextureParameter> &params, bool flip = false) {
-        param_list = params;
+    void createTexture(const uint8_t *data, size_t data_bytes, const std::vector<GLTextureParameter> &params,
+                       bool flip = false) {
+        param_list_ = params;
         createTexture(data, data_bytes, flip);
     }
     utils::Image readToImage(int mip_level = 0) const {
         Eigen::Vector<size_t, DIM> mip_size;
         for (int i = 0; i < DIM; ++i) {
             // each mip level is equal to right shift
-            mip_size(i) = (tex_image.size[i] >> mip_level);
+            mip_size(i) = (tex_image_.size[i] >> mip_level);
         }
-        utils::Image image(mip_size, tex_image.channelNum(), tex_image.elementBytes());
-        if (_valid) {
-            VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
-            glGetTexImage(texture_target, mip_level, tex_image.format, tex_image.type, image.data());
+        utils::Image image(mip_size, tex_image_.channelNum(), tex_image_.elementBytes());
+        if (valid()) {
+            glBindTexture(texture_target, texture_id);
+            glGetTexImage(texture_target, mip_level, tex_image_.format, tex_image_.type, image.data());
         }
         return image;
     }
@@ -289,7 +311,7 @@ public:
         Eigen::Vector<size_t, DIM> int_v[2];
         for (int i = 0; i < DIM; ++i) {
             // each mip level is equal to right shift
-            float pos = uv(i) * (tex_image.size[i] >> mip_level);
+            float pos = uv(i) * (tex_image_.size[i] >> mip_level);
             int_v[0](i) = std::floor(pos);
             int_v[1](i) = std::ceil(pos);
         }
@@ -312,74 +334,64 @@ public:
         }
         return color / (2 * DIM);
     }
-    void bindTexture(GLenum sampler_targe) const {
-        if (_valid) {
-            // printf("bind texture id %d\n", texture_id);
-            VernonOpenGLBackend.glActiveTexture(sampler_targe);
-            VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
-        }
-    }
+    using TextureTrait::bindTexture;
     static void bindTexture(GLenum target, GLenum targeType, GLuint textureId) {
-        VernonOpenGLBackend.glActiveTexture(target);
-        VernonOpenGLBackend.glBindTexture(targeType, textureId);
+        glActiveTexture(target);
+        glBindTexture(targeType, textureId);
     }
-    static void releaseResource(GLuint texture_id) { VernonOpenGLBackend.glDeleteTextures(1, &texture_id); }
-    void releaseTexture() {
-        if (_valid) {
-            VirtualTexture::instance().decreaseTextureRef(texture_id);
-            _valid = false;
-        }
-    }
-    bool valid() const { return _valid; }
-    GLuint textureId() const { return texture_id; }
-    const GLTexImage<DIM> &texImage() const { return tex_image; }
-    const std::vector<GLTextureParameter> &texParameters() const { return param_list; }
-    virtual ~Texture() { releaseTexture(); }
-
-protected:
-    bool _valid;
-    GLuint texture_id;
-    GLenum texture_target;
-    std::vector<GLTextureParameter> param_list;
+    static void releaseResource(GLuint texture_id) { glDeleteTextures(1, &texture_id); }
+    const GLTexImage<DIM> &texImage() const { return tex_image_; }
+    const std::vector<GLTextureParameter> &texParameters() const { return param_list_; }
+    ~Texture() override = default;
 
 private:
-    std::function<void(void *)> create_texture;
-    GLTexImage<DIM> tex_image;
+    std::vector<GLTextureParameter> param_list_;
+    std::function<void(void *)> create_texture_;
+    GLTexImage<DIM> tex_image_;
 };
 
 using Texture1D = Texture<1>;
 using Texture2D = Texture<2>;
 using Texture3D = Texture<3>;
 
-class TextureCubeMap : public Texture2D {
+class TextureCubeMap : public TextureTrait {
 public:
     TextureCubeMap();
-    TextureCubeMap(const TextureCubeMap &texture) {
-        _valid = false;
-        *this = texture;
-    }
-    TextureCubeMap &operator=(const TextureCubeMap &texture) {
-        releaseTexture();
-        _valid = texture._valid;
-        texture_id = texture.texture_id;
-        texture_target = texture.texture_target;
-        create_texture = texture.create_texture;
-        param_list = texture.param_list;
-        data_format = texture.data_format;
-        data_type = texture.data_type;
-        if (_valid)
-            VirtualTexture::instance().increaseTextureRef(texture_id);
-        return *this;
-    }
+    TextureCubeMap(const TextureCubeMap &texture);
+    TextureCubeMap(TextureCubeMap &&texture) noexcept;
+    TextureCubeMap &operator=(const TextureCubeMap &texture);
+
+    TextureCubeMap &operator=(TextureCubeMap &&texture) noexcept;
+
     void createTexture(const std::array<std::string, 6> &cube_map);
     void loadCubeMapPixels(const std::array<std::string, 6> &cube_map, std::pair<int, int> &wh,
                            std::vector<Eigen::Vector3f> &pixels);
+    ~TextureCubeMap() override = default;
 
 private:
-    std::function<void(const std::array<std::string, 6> &)> create_texture;
-    std::array<GLenum, 6> data_format;
-    std::array<GLenum, 6> data_type;
+    std::vector<GLTextureParameter> param_list_;
+    std::function<void(const std::array<std::string, 6> &)> create_texture_;
+    std::array<GLenum, 6> data_format_;
+    std::array<GLenum, 6> data_type_;
 };
+
+/// \brief Texture that views a GL_TEXTURE_BUFFER as a 1-D texel array (samplerBuffer in GLSL).
+/// Attach to a TextureBufferObject (from renderer.h) via create().
+class TextureBuffer : public TextureTrait {
+public:
+    TextureBuffer() = default;
+    TextureBuffer(const TextureBuffer &) = default;
+    TextureBuffer(TextureBuffer &&) noexcept = default;
+    TextureBuffer &operator=(const TextureBuffer &) = default;
+    TextureBuffer &operator=(TextureBuffer &&) noexcept = default;
+
+    void create(GLuint buffer_id, GLenum internal_format = GL_RGBA32F);
+
+    ~TextureBuffer() override = default;
+};
+
+/// Captures a Texture2D as a cv::Mat (RGBA, flipped to top-down).
+cv::Mat captureTexture(const Texture2D &tex);
 
 } // namespace render
 } // namespace vernon

@@ -10,7 +10,7 @@ namespace physics {
 
 enum SolverType { IMPLICIT, PBD };
 
-class Cloth : public PhysicsMaterial {
+class Cloth : public PhysicsBody {
 public:
     Cloth();
 

@@ -1,0 +1,8 @@
+<gui version="0.1">
+<module name="RigidState">
+    <mass type="float"/>
+    <inertia type="mat3"/>
+    <linear_vel type="vec3"/>
+    <anguler_vel type="vec3"/>
+</module>
+</gui>

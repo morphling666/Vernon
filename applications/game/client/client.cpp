@@ -3,7 +3,7 @@
 #include "geometry/plane.h"
 #include "imgui.h"
 #include "logger/logger.h"
-#include "scene/gltf.h"
+#include "scene/gltf_adaptor.h"
 
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
@@ -19,7 +19,7 @@ namespace vernon {
 // "/Users/yuanxinyu/Computer_Graphics/GAMES202/homework5/examples/pink-room/reference/pinkroom-result.mp4";
 // std::shared_ptr<cv::VideoCapture> capure = std::make_shared<cv::VideoCapture>(video_path);
 // std::shared_ptr<render::Texture2D> tex = std::make_shared<render::Texture2D>();
-// pick_win->addEventHandler<PaintEvent>([pick_win, tex, capure, video_path, this](const PaintEvent &event) {
+// pick_win->subscribe<PaintEvent>([pick_win, tex, capure, video_path, this](const PaintEvent &event) {
 //     cv::Mat frame;
 //     if (capure->read(frame)) {
 //         tex->createTexture(frame);
@@ -118,7 +118,7 @@ Client::Client(const std::string &name)
         StyleSheet &btn_sheet = hero_btn->styleSheet();
         btn_sheet.size = Eigen::Vector2f(16_pct, 20_pct);
         btn_sheet.position = Eigen::Vector2f(20_pct + i * 22.5_pct, 35_pct);
-        hero_btn->addEventHandler<MouseEvent>([hero_btn, type, this](const MouseEvent &event) {
+        hero_btn->subscribe<MouseEvent>([hero_btn, type, this](const MouseEvent &event) {
             // button click handle
             // hero_btn->styleSheet().scale = ScaleFactor(1, 1);
             if (event.buttons() == LeftButton && event.action() == MousePress) {
@@ -258,10 +258,9 @@ void Client::sceneSetup() {
     scene->addObject(std::make_shared<geometry::Object>(
         std::make_shared<geometry::PolygonMesh>(vernon_base_dir + "assets/models/mary/Marry.obj")));
     // load gltf scene
-    // GLTF gltf;
-    // std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";
-    // gltf.loadGLTF(scene_path);
-    // gltf.addToScene(scene.get());
+    // GLTFParser parser(vernon_base_dir + "assets/models/cave/cave.gltf");
+    // GLTFSceneAdaptor adaptor(parser.data());
+    // adaptor.addToScene(scene.get());
     // std::shared_ptr<geometry::DoubleArrow> double_arrow = std::make_shared<geometry::DoubleArrow>();
     // double_arrow->paintColor(Eigen::Vector3f(1,0,0));
     // scene->AddObject(double_arrow);
@@ -338,7 +337,7 @@ void Client::battleInit() {
     prepare_sheet.visual.addImage(Uri{assets_base_dir + "prepare.png"});
     prepare_sheet.visual.addText(PlainText{"prep"},
                                  Rectangle(Eigen::Vector2f(60_pct, 32_pct), Eigen::Vector2f(104_pct, 94_pct)));
-    prepare_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
+    prepare_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
         if (event.buttons() == LeftButton && event.action() == MousePress) {
             _player->prepare() = true;
             utils::println("prepared");
@@ -347,7 +346,7 @@ void Client::battleInit() {
         }
     });
 
-    shop_btn->addEventHandler<MouseEvent>(
+    shop_btn->subscribe<MouseEvent>(
         [shop_btn, refresh_btn, random_btn, lock_btn, prepare_btn, this](const MouseEvent &event) {
             // button click handle
             // hero_btn->styleSheet().scale = ScaleFactor(1, 1);
@@ -391,7 +390,7 @@ void Client::battleInit() {
         SkillType card_type = cur_cards[i];
         std::shared_ptr<Button> card = std::make_shared<Button>("card");
         skill_cards[card_type] = card;
-        card->addEventHandler<MouseEvent>([card_type, this](const MouseEvent &event) {
+        card->subscribe<MouseEvent>([card_type, this](const MouseEvent &event) {
             if (event.buttons() == LeftButton && event.action() == MousePress) {
                 _player->pickSill(card_type);
             } else if (event.action() == MouseMove) {
@@ -441,7 +440,7 @@ void Client::battle() {
     // BattleResult result;
     // utils::LogicTick tick(50s);
     // int iter = 0;
-    // battle_manager.addEventHandler<TickUpdate>([this](const TickUpdate &event) {
+    // battle_manager.subscribe<TickUpdate>([this](const TickUpdate &event) {
     //     auto prev_elapse = event.elapsed - event.step;
     //     auto hero = _player->hero();
     //     int attck_speed = hero->property()._attack_freq;
@@ -576,7 +575,7 @@ void Client::roundBegin() {
 
 GameState Client::gameStart() {
     // game_window->styleSheet().visual.addImage(Uri{assets_base_dir + "battle.jpg"});
-    game_window->addEventHandler<ResizeEvent>([this](const ResizeEvent &event) {
+    game_window->subscribe<ResizeEvent>([this](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene->getActiveCamera());

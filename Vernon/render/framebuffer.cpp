@@ -156,5 +156,24 @@ void FrameBuffer::unbind() const { VernonOpenGLBackend.glBindFramebuffer(GL_FRAM
 
 FrameBuffer::~FrameBuffer() { utils::DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id); }
 
+cv::Mat captureFrameBuffer(const FrameBuffer &framebuffer) {
+    framebuffer.bind();
+    int width = framebuffer.width();
+    int height = framebuffer.height();
+    cv::Mat img(height, width, CV_8UC4);
+    glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, img.data);
+    framebuffer.unbind();
+    cv::flip(img, img, 0);
+    return img;
+}
+
+cv::Mat captureDefaultFrameBuffer(int width, int height) {
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    cv::Mat img(height, width, CV_8UC4);
+    glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, img.data);
+    cv::flip(img, img, 0);
+    return img;
+}
+
 } // namespace render
 } // namespace vernon

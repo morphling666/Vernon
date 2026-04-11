@@ -15,7 +15,7 @@ struct ActuatorParam {
     double mechanical_reduction{0};
 };
 
-struct JointParam {
+struct TransmissionJointParam {
     std::string name;
     ControlPortType hardware_interface{ControlPortType::Effort};
 };
@@ -24,7 +24,7 @@ struct TransmissionParam {
     std::string name;
     TransmissionType type{TransmissionType::SimpleTransmission};
     ActuatorParam actuator_param;
-    JointParam joint_param;
+    TransmissionJointParam joint_param;
 };
 
 class Actuator : public Object {

@@ -4,25 +4,21 @@
 #include "component/collider_group.hpp"
 #include "component/mesh_component.h"
 #include "physics_engine/physics_material.h"
+#include "scene/component/primitive.h"
 
 namespace vernon {
 
-enum class BasicObjectType { MeshPlane, MeshCube, MeshSphere, MeshCylinder, MeshCone };
-
-class Coordinator;
-class Cube;
-class Rotator;
-
-// struct ObjectIntersection : public Intersection {
-//     ObjectIntersection() : Intersection() { type = OBJECT_INTERSECTION; }
-//     ObjectIntersection(bool hit_, float step) : Intersection(hit_, step) { type = OBJECT_INTERSECTION; }
-//     std::string obj_name;
-// };
-
-// struct SurfaceObjectRelation : public SurfaceRelation {
-//     SurfaceObjectRelation() : SurfaceRelation() { type = OBJECT_RELATION; }
-//     std::vector<std::string> obj_name;
-// };
+enum class BasicObjectType {
+    MeshPlane,
+    MeshCube,
+    MeshSphere,
+    MeshCylinder,
+    MeshCapsule,
+    MeshCone,
+    MeshArrow,
+    MeshDoubleArrow,
+    MeshTorus
+};
 
 class Object : public Primitive3f {
 public:
@@ -68,15 +64,15 @@ public:
     const ColliderComponents3f &colliders() const { return colliders_; }
     const std::unordered_set<Object *> &objects() const { return objects_; }
 
-    void rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const override;
-    void regionSelection(geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                         std::function<bool(geometry::ShapeRelation)> filter) const override;
+    void rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const;
+    void regionSelection(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
+                         std::function<bool(geometry::ShapeRelation)> filter) const;
 
-    template <typename PM, typename... Args> PM *setPhysicsMaterial(Args &&...args) {
-        physics_material_ = std::make_unique<PM>(std::forward<Args>(args)...);
-        return dynamic_cast<PM *>(physics_material_.get());
+    template <typename PM, typename... Args> PM *setPhysicsBody(Args &&...args) {
+        physics_body_ = std::make_unique<PM>(std::forward<Args>(args)...);
+        return dynamic_cast<PM *>(physics_body_.get());
     }
-    physics::PhysicsMaterial *physicsMaterial() { return physics_material_.get(); }
+    physics::PhysicsBody *physicsBody() { return physics_body_.get(); }
     bool collidable() const { return colliders_.size() && collidable_; }
     bool freeze() const { return freeze_; }
 
@@ -90,9 +86,13 @@ protected:
     GeometryComponents geometries_;
     ColliderComponents3f colliders_;
     std::unordered_set<Object *> objects_;
-    std::unique_ptr<physics::PhysicsMaterial> physics_material_;
+    std::unique_ptr<physics::PhysicsBody> physics_body_;
     bool collidable_{true};
     bool freeze_{false};
+};
+
+struct ObjRayIntersection : public MeshCompRayIntersection {
+    Object *obj{nullptr};
 };
 
 } // namespace vernon

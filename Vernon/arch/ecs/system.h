@@ -26,7 +26,7 @@ public:
     void changeTickInterval(Duration interval) {
         Duration old_tick = tick_interval;
         tick_interval = interval;
-        emit(TickIntervalChange{old_tick, this});
+        publish(TickIntervalChange{old_tick, this});
     }
     /// \brief update function will be called with tick_interval
     virtual void fixedUpdate() {}
@@ -108,7 +108,7 @@ public:
         return node;
     }
     void removeSystem(SystemBase *system) {
-        pushAction([&, this]() {
+        enqueue([&, this]() {
             auto it = ptr_to_pos.find(system);
             if (it != ptr_to_pos.end()) {
                 size_t offset = it->second;
@@ -132,7 +132,7 @@ public:
         }
     }
     void execute() {
-        processAction();
+        flushAll();
         if (need_sort) {
             topo_sort = graph.topologicalSort();
             need_sort = false;

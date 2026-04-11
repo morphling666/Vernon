@@ -23,10 +23,12 @@ uniform vec3 cameraPos;
 uniform float shininess;
 uniform float transparency;
 
-// uniform int material_type;
+uniform vec3 diffuse_factor;
+uniform vec3 specular_factor;
+uniform vec3 ambient_factor;
 uniform float strength;
 uniform vec3 emissive_factor;
-uniform vec4 base_color_factor;
+uniform int double_sided;
 uniform int light_num;
 // shadow map id
 uniform int light_id;
@@ -227,21 +229,24 @@ void LocalBasis(vec3 n, out vec3 b1, out vec3 b2) {
 }
 
 vec3 ApplyTangentNormalMap() {
+    vec3 geomNormal = outNormal;
+    // double sided normal flip for back face
+    if (double_sided != 0 && !gl_FrontFacing)
+        geomNormal = -geomNormal;
     vec3 t, b;
-    LocalBasis(outNormal, t, b);
+    LocalBasis(geomNormal, t, b);
     vec3 nt = texture(normalMap, texCoord).xyz * 2.0 - 1.0;
-    nt = normalize(nt.x * t + nt.y * b + nt.z * outNormal);
+    nt = normalize(nt.x * t + nt.y * b + nt.z * geomNormal);
     return nt;
 }
 
-vec3 calcLightShading(Light light, vec3 pos_normal, vec3 view_dir, vec3 ka, vec3 kd, vec3 ks) {
+vec3 calcLightShading(Light light, vec3 pos_normal, vec3 view_dir, vec3 kd, vec3 ks) {
     vec3 light_dir_norm = vec3(0.0);
     vec3 radiance = vec3(0.0);
     if (light.type == POINT_LIGHT) {
         vec3 light_dir = light.position - outPos;
         light_dir_norm = normalize(light_dir);
         float r_square = dot(light_dir, light_dir);
-        // attenuation
         float distance = length(light_dir);
         radiance = light.intensity / (light.constant + light.linear * distance + light.quadratic * r_square);
     }
@@ -249,7 +254,6 @@ vec3 calcLightShading(Light light, vec3 pos_normal, vec3 view_dir, vec3 ka, vec3
         light_dir_norm = normalize(-light.direction);
         radiance = light.radiance;
     } else if (light.type == SPOT_LIGHT) {
-        // spotlight (soft edges)
         vec3 light_dir = light.position - outPos;
         light_dir_norm = normalize(light_dir);
         float theta = dot(light_dir_norm, normalize(-light.direction));
@@ -259,31 +263,25 @@ vec3 calcLightShading(Light light, vec3 pos_normal, vec3 view_dir, vec3 ka, vec3
         float distance = length(light_dir);
         radiance = (factor * light.intensity) / (light.constant + light.linear * distance + light.quadratic * r_square);
     }
-    vec3 color = kd;
-    // vec3 pos_normal = outNormal;
     float diff = max(dot(light_dir_norm, pos_normal), 0);
-    // color is like kd
-    vec3 Ld = color * radiance * diff;
+    vec3 Ld = kd * radiance * diff;
 
     vec3 middle = normalize(view_dir + light_dir_norm);
-    // vec3 La = outLa;
-    vec3 La = 0.1 * ka * color;
     vec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), EPS), shininess);
-    return La + Ld + Ls;
+    return Ld + Ls;
 }
 
-vec3 blinnPhong(vec3 pos_normal) {
+vec3 blinnPhong(vec3 pos_normal, out vec3 ambient) {
     vec3 view_dir = normalize(cameraPos - outPos);
-    // ambient, diffuse and specular color
-    vec3 ka = pow(texture(ambientMap, texCoord).rgb, vec3(2.2));
-    vec3 kd = pow(texture(diffuseMap, texCoord).rgb, vec3(2.2));
-    vec3 ks = pow(texture(specularMap, texCoord).rgb, vec3(2.2));
-    vec3 total_radiance = vec3(0.0);
-    // calc all lights shading
+    vec3 ka = ambient_factor * pow(texture(ambientMap, texCoord).rgb, vec3(2.2));
+    vec3 kd = diffuse_factor * pow(texture(diffuseMap, texCoord).rgb, vec3(2.2));
+    vec3 ks = specular_factor * pow(texture(specularMap, texCoord).rgb, vec3(2.2));
+    ambient = 0.1 * ka * kd;
+    vec3 direct = vec3(0.0);
     for(int i = 0; i < light_num; i++) {
-        total_radiance += calcLightShading(lights[i], pos_normal, view_dir, ka, kd, ks);
+        direct += calcLightShading(lights[i], pos_normal, view_dir, kd, ks);
     }
-    return total_radiance;
+    return direct;
 }
 
 vec3 calcProgCoord() {
@@ -294,26 +292,24 @@ vec3 calcProgCoord() {
 
 void main()
 {
-    float visibility = 1.0;
-    vec3 progCoord = calcProgCoord();
-    vec2 texelSize = 1.0 / textureSize(shadowMap[0], 0);
     vec3 pos_normal = ApplyTangentNormalMap();
-    // visibility = simpleShadowMap(progCoord, pos_normal);
-    visibility = PCF(progCoord, texelSize.x, pos_normal);
-    // visibility = PCSS(progCoord, pos_normal);
-    vec3 radiance = blinnPhong(pos_normal);
-    // color = pow(color / (color + vec3(1.0)), vec3(1.0 / 2.2));
-    //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
 
-    //float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;
-    //SSAO + Reflective + Emissive
-    //color = occlusion_color * (color + emissive_color);
+    float visibility = 1.0;
+    if (cascaded_level > 0) {
+        vec3 progCoord = calcProgCoord();
+        vec2 texelSize = 1.0 / textureSize(shadowMap[0], 0);
+        visibility = PCF(progCoord, texelSize.x, pos_normal);
+    }
+
+    vec3 ambient;
+    vec3 direct = blinnPhong(pos_normal, ambient);
+
+    vec3 radiance = visibility * direct + ambient;
     vec3 color = pow(radiance / (radiance + vec3(1.0)), vec3(1.0 / 2.2));
-    FragColor = vec4(visibility * color, 1.0 - transparency);
-    // check whether result is higher than some threshold, if so, output as bloom threshold color
-    // float brightness = dot(visibility * color, vec3(0.2126, 0.7152, 0.0722));
-    // if(brightness > 1.0)
-    //     FragColor[1] = vec4(color, 1.0);
-    // else
-    //     FragColor[1] = vec4(0.0, 0.0, 0.0, 1.0);
+
+    vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
+    float occlusion = mix(1.0, texture(occlusionMap, texCoord).r, strength);
+    color = occlusion * (color + emissive_color);
+
+    FragColor = vec4(color, 1.0 - transparency);
 }

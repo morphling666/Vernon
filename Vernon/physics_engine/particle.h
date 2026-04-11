@@ -36,7 +36,7 @@ protected:
     Object *_object;
 };
 
-class Particle : public ParticleBase<double>, public PhysicsMaterial {
+class Particle : public ParticleBase<double>, public PhysicsBody {
 public:
     Particle(Object *object = nullptr);
     void step(double delta_t) override;

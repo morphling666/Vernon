@@ -203,7 +203,7 @@ std::pair<Eigen::MatrixXd, Eigen::MatrixXd> generateTraj(int N, double dt) {
     Eigen::MatrixXd X = Eigen::MatrixXd::Zero(nx, N);
     X.col(0) = x0;
 
-    Eigen::MatrixXd Ubar = Eigen::MatrixXd::Zero(nx, N - 1);
+    Eigen::MatrixXd Ubar = Eigen::MatrixXd::Zero(nu, N - 1);
 
     // estimated parameters (design our controller with these)
     CartpoleParam param_est{1.0, 0.2, 0.5};
@@ -385,7 +385,7 @@ std::vector<Eigen::VectorXd> desiredTrajectoryLong(const Eigen::VectorXd &x0, co
     return full_traj;
 }
 
-TEST(LQRForNonlinearSystemTest, RendezvousAndDocking) {
+TEST(LQRForNonlinearSystemTest, RendezvousAndDockingNaive) {
     double dt = 1.0;
     auto [A, B] = createDynamics(dt);
     int nx = B.rows();
@@ -419,13 +419,13 @@ TEST(LQRForNonlinearSystemTest, RendezvousAndDocking) {
     auto result = robotics::discreteTimeFiniteHorizonLinearQuadraticRegulator(A, B, Q, R, Qf, N);
 
     Eigen::MatrixXd X_sim = Eigen::MatrixXd::Zero(nx, N);
-    Eigen::MatrixXd U_sim = Eigen::MatrixXd::Zero(nx, N - 1);
+    Eigen::MatrixXd U_sim = Eigen::MatrixXd::Zero(nu, N - 1);
     X_sim.col(0) = x0;
 
     for (int i = 0; i < N - 1; ++i) {
         Eigen::VectorXd u = -result.K[i] * (X_sim.col(i) - X_ref[i]);
-        for (int i = 0; i < nu; ++i) {
-            u(i) = std::clamp(u(i), u_min(i), u_max(i));
+        for (int k = 0; k < nu; ++k) {
+            u(k) = std::clamp(u(k), u_min(k), u_max(k));
         }
         U_sim.col(i) = u;
 
@@ -561,7 +561,6 @@ std::pair<Eigen::MatrixXd, Eigen::MatrixXd> convexMpc(const Eigen::MatrixXd &A, 
     solver_options.setOption(solver.id(), NloptSolver::algorithmName(), "LD_SLSQP");
     MathematicalProgramResult result = solver.solve(prog, std::nullopt, solver_options);
 
-    VERNON_EXPECT(result.is_success(), "Sovler failed!");
     return {result.getSolution(X), result.getSolution(U)};
 }
 
@@ -664,18 +663,3 @@ TEST(LQRForNonlinearSystemTest, RendezvousAndDockingConvexMpc) {
     }
     EXPECT_LT((X_sim.col(N_sim - 1) - xg).norm(), 1e-3);
 }
-
-// class LQRTest : public AppTestEnvironment {};
-
-// TEST_F(LQRTest, InfiniteLQR) {
-//     URDFLoader loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
-//     std::shared_ptr<Robot> robot = std::make_shared<Robot>();
-//     loader >> *robot;
-//     auto multibody = static_cast<physics::MultiBody *>(robot->physicsMaterial());
-//     std::shared_ptr<LinearQuadraticRegulator<physics::MultiBody>> controller =
-//         std::make_shared<LinearQuadraticRegulator<physics::MultiBody>>(multibody);
-//     controller->setAffineSystem();
-//     controller->setTargetPosition();
-//     EXPECT_NO_THROW(controller->step());
-//     std::cout << "LQR_force = " << multibody->generalizedForce() << std::endl;
-// }

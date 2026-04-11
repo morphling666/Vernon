@@ -4,6 +4,7 @@
 #include "utils/resource.h"
 #include "utils/utils.h"
 
+#include <fstream>
 #include <string>
 
 namespace vernon {
@@ -152,27 +153,44 @@ void Shader::shaderDelete() {
 }
 
 void Shader::SetUniformLocation(const void *value, UniformType type, size_t count, const std::string &name) {
-    GLuint loc = VernonOpenGLBackend.glGetUniformLocation(getProgramID(), name.c_str());
-    if (type == MATRIX4x4) {
-        VernonOpenGLBackend.glUniformMatrix4fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
-    } else if (type == VECTOR4) {
-        VernonOpenGLBackend.glUniform4fv(loc, count, static_cast<const GLfloat *>(value));
-    } else if (type == VECTOR3) {
-        VernonOpenGLBackend.glUniform3fv(loc, count, static_cast<const GLfloat *>(value));
-    } else if (type == VECTOR2) {
-        VernonOpenGLBackend.glUniform2fv(loc, count, static_cast<const GLfloat *>(value));
-    } else if (type == SCALAR_FLOAT) {
-        VernonOpenGLBackend.glUniform1fv(loc, count, static_cast<const GLfloat *>(value));
-    } else if (type == SCALAR_INT) {
-        VernonOpenGLBackend.glUniform1iv(loc, count, static_cast<const int *>(value));
-    } else if (type == SAMPLER2D) {
-        VernonOpenGLBackend.glUniform1iv(loc, count, static_cast<const int *>(value));
+    GLuint loc = glGetUniformLocation(getProgramID(), name.c_str());
+    switch (type) {
+    case UniformType::Matrix2:
+        glUniformMatrix2fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
+        break;
+    case UniformType::Matrix3:
+        glUniformMatrix3fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
+        break;
+    case UniformType::Matrix4:
+        glUniformMatrix4fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
+        break;
+    case UniformType::Vector2:
+        glUniform2fv(loc, count, static_cast<const GLfloat *>(value));
+        break;
+    case UniformType::Vector3:
+        glUniform3fv(loc, count, static_cast<const GLfloat *>(value));
+        break;
+    case UniformType::Vector4:
+        glUniform4fv(loc, count, static_cast<const GLfloat *>(value));
+        break;
+    case UniformType::Float:
+        glUniform1fv(loc, count, static_cast<const GLfloat *>(value));
+        break;
+    case UniformType::Int:
+    case UniformType::Sampler2D:
+    case UniformType::Sampler3D:
+    case UniformType::SamplerBuffer:
+        glUniform1iv(loc, count, static_cast<const int *>(value));
+        break;
+    default:
+        VERNON_PANIC("Invalid UniformType");
+        break;
     }
 }
 
 void Shader::bindUniformBlock(const std::string &name) {
-    unsigned int uniformBlockIndex = VernonOpenGLBackend.glGetUniformBlockIndex(getProgramID(), name.c_str());
-    VernonOpenGLBackend.glUniformBlockBinding(getProgramID(), uniformBlockIndex, 0);
+    unsigned int uniformBlockIndex = glGetUniformBlockIndex(getProgramID(), name.c_str());
+    glUniformBlockBinding(getProgramID(), uniformBlockIndex, 0);
 }
 
 int Shader::allocateSamplerID() {
@@ -184,26 +202,47 @@ int Shader::allocateSamplerID() {
 Shader::~Shader() { shaderDelete(); }
 
 ShaderLibrary::ShaderLibrary() {
+    Shader default_vertex;
+    default_vertex.shaderInit(vernon_base_dir + "shaders/default_vertex.vert",
+                              vernon_base_dir + "shaders/default_vertex.frag");
+    shaders_["DefaultVertex"] = default_vertex;
+
+    Shader default_edge;
+    default_edge.shaderInit(vernon_base_dir + "shaders/default_edge.vert",
+                            vernon_base_dir + "shaders/default_edge.frag");
+    shaders_["DefaultEdge"] = default_edge;
+
     Shader blinn_phong;
     blinn_phong.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
-    shaders["BlinnPhong"] = blinn_phong;
+    shaders_["BlinnPhong"] = blinn_phong;
     Shader pbr;
     pbr.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
-    shaders["PBR"] = pbr;
+    shaders_["PBR"] = pbr;
     Shader shadow_map;
     shadow_map.shaderInit(vernon_base_dir + "shaders/shadow_map.vert", vernon_base_dir + "shaders/shadow_map.frag");
-    shaders["ShadowMap"] = shadow_map;
+    shaders_["ShadowMap"] = shadow_map;
     Shader cubemap;
     cubemap.shaderInit(vernon_base_dir + "shaders/cube_map.vert", vernon_base_dir + "shaders/cube_map.frag");
-    shaders["CubeMap"] = cubemap;
+    shaders_["CubeMap"] = cubemap;
     Shader ssr;
     ssr.shaderInit(vernon_base_dir + "shaders/ssr.vert", vernon_base_dir + "shaders/ssr.frag");
-    shaders["SSR"] = ssr;
+    shaders_["SSR"] = ssr;
+
+    Shader skin_blinn_phong;
+    skin_blinn_phong.shaderInit(vernon_base_dir + "shaders/skin_mesh.vert",
+                                vernon_base_dir + "shaders/blinnphong.frag");
+    shaders_["SkinMeshBlinnPhong"] = skin_blinn_phong;
+
+    Shader skin_pbr;
+    skin_pbr.shaderInit(vernon_base_dir + "shaders/skin_mesh.vert", vernon_base_dir + "shaders/pbr.frag");
+    shaders_["SkinMeshPBR"] = skin_pbr;
+
+    registerFeature("EnableSkinMesh");
 }
 
-void ShaderLibrary::registerShader(const std::string &name, const Shader &shader) { shaders[name] = shader; }
+void ShaderLibrary::registerShader(const std::string &name, const Shader &shader) { shaders_[name] = shader; }
 
-Shader &ShaderLibrary::getShaderByName(const std::string &name) { return shaders[name]; }
+Shader &ShaderLibrary::getShaderByName(const std::string &name) { return shaders_[name]; }
 
 } // namespace render
 } // namespace vernon

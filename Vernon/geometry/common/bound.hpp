@@ -144,7 +144,7 @@ public:
     }
 
     /// \brief normalize a point relative to aabb, min_v will be 0-vector, max_v will be 1-vector
-    Eigen::Vector<T, DIM> normalization(const Eigen::Vector<T, DIM> &point) {
+    Eigen::Vector<T, DIM> normalization(const Eigen::Vector<T, DIM> &point) const {
         Eigen::Vector<T, DIM> offset = point - min_vertex;
         T epsilon = 1e-8;
         for (int i = 0; i < DIM; ++i) {
@@ -154,40 +154,84 @@ public:
         return offset;
     }
     bool inBound(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const { return Box<T, DIM>::contain(point); }
-    RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
-        T lowt = 0;
-        T t;
-        bool hit = false;
-        Eigen::Vector<T, DIM> hitpoint;
+    /// \brief corners of n-d aabb
+    std::array<Eigen::Vector<T, DIM>, 1 << DIM> getCorners() const {
+        std::array<Eigen::Vector<T, DIM>, 1 << DIM> corners;
+        for (int i = 0; i < (1 << DIM); ++i) {
 
-        if (inBound(ray.position())) {
+            for (int dim = 0; dim < DIM; ++dim) {
+                // 检查第dim位是0还是1
+                if ((i >> dim) & 1) {
+                    corners[i](dim) = max_vertex(dim); // 位为1，取最大值
+                } else {
+                    corners[i](dim) = min_vertex(dim); // 位为0，取最小值
+                }
+            }
+        }
+        return corners;
+    }
+    AxisAlignedBound getTransformed(const Eigen::Matrix<T, DIM + 1, DIM + 1> &transform) const {
+        std::array<Eigen::Vector<T, DIM>, 1 << DIM> corners = getCorners();
+        Eigen::Vector<T, DIM> min_v;
+        Eigen::Vector<T, DIM> max_v;
+        for (int i = 0; i < DIM; ++i) {
+            min_v[i] = std::numeric_limits<T>::max();
+            max_v[i] = std::numeric_limits<T>::lowest();
+        }
+
+        // 变换每个角点
+        for (const auto &corner : corners) {
+            // 转换为齐次坐标
+            Eigen::Vector<T, DIM + 1> homo_corner = Eigen::Vector<T, DIM + 1>::Ones();
+            homo_corner.template segment<DIM>(0) = corner;
+
+            // 应用变换
+            Eigen::Vector<T, DIM + 1> trans_homo_corner = transform * homo_corner;
+
+            // 转换为非齐次坐标并更新边界
+            Eigen::Vector<T, DIM> transformed_corner;
+            for (int i = 0; i < DIM; ++i) {
+                transformed_corner[i] = trans_homo_corner[i];
+                min_v[i] = std::min(min_v[i], transformed_corner[i]);
+                max_v[i] = std::max(max_v[i], transformed_corner[i]);
+            }
+        }
+
+        return AxisAlignedBound(min_v, max_v);
+    }
+    /// \brief Ray-AABB intersection via slab method; robust for any ray direction and box.
+    RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
+        const T eps = static_cast<T>(1e-9);
+        T t_min = std::numeric_limits<T>::lowest();
+        T t_max = std::numeric_limits<T>::max();
+        const auto &pos = ray.position();
+        const auto &dir = ray.direction();
+
+        if (inBound(pos)) {
             return RayIntersection<T>{true, 0};
         }
+
         for (int i = 0; i < DIM; ++i) {
-            if (ray.position()(i) <= min_vertex(i) && ray.direction()(i) > 0) {
-                t = (min_vertex(i) - ray.position()(i)) / ray.direction()(i);
-                if (t >= 0) {
-                    // Substitute t back into ray and check bounds and dist
-                    hitpoint = ray.position() + ray.direction() * t;
-                    if (inBound(hitpoint) && (!hit || t < lowt)) {
-                        hit = true;
-                        lowt = t;
-                    }
-                }
+            T d = dir(i);
+            T o = pos(i);
+            if (std::abs(d) < eps) {
+                if (o < min_vertex(i) || o > max_vertex(i))
+                    return RayIntersection<T>{false, 0};
+                continue;
             }
-            if (ray.position()(i) >= max_vertex(i) && ray.direction()(i) < 0) {
-                t = (max_vertex(i) - ray.position()(i)) / ray.direction()(i);
-                if (t >= 0) {
-                    // Substitute t back into ray and check bounds and dist
-                    hitpoint = ray.position() + ray.direction() * t;
-                    if (inBound(hitpoint) && (!hit || t < lowt)) {
-                        hit = true;
-                        lowt = t;
-                    }
-                }
+            T t0 = (min_vertex(i) - o) / d;
+            T t1 = (max_vertex(i) - o) / d;
+            if (t0 > t1) {
+                std::swap(t0, t1);
+            }
+            t_min = t_min > t0 ? t_min : t0;
+            t_max = t_max < t1 ? t_max : t1;
+            if (t_min > t_max) {
+                return RayIntersection<T>{false, 0};
             }
         }
-        return RayIntersection<T>{hit, lowt};
+        T hit_t = t_min >= 0 ? t_min : t_max;
+        return RayIntersection<T>{hit_t >= 0, hit_t >= 0 ? hit_t : 0};
     }
     bool boundIntersection(const AxisAlignedBound<T, DIM> &bound) const {
         for (int i = 0; i < DIM; ++i) {
@@ -199,8 +243,7 @@ public:
     bool boundIntersection(const SphereBound<T, DIM> &bound) const;
 
     template <typename DT> AxisAlignedBound<DT, DIM> cast() const {
-        return AxisAlignedBound<DT, DIM>(Box<T, DIM>::center_.template cast<DT>(),
-                                         Box<T, DIM>::size_.template cast<DT>());
+        return AxisAlignedBound<DT, DIM>(min_vertex.template cast<DT>().eval(), max_vertex.template cast<DT>().eval());
     }
 
     const Eigen::Vector<T, DIM> &minVertex() const { return min_vertex; }
@@ -301,8 +344,13 @@ public:
         T projection_len = center_to_pos.dot(ray.direction());
         T dist_square = center_to_pos.squaredNorm() - projection_len * projection_len;
         if (dist_square < Sphere<T, DIM>::radius_ * Sphere<T, DIM>::radius_) {
+            // Line hits sphere at t = projection_len ± sqrt(r^2 - dist_square). Use entry (smaller t).
             T t = projection_len - std::sqrt(Sphere<T, DIM>::radius_ * Sphere<T, DIM>::radius_ - dist_square);
-            return RayIntersection<T>{true, t};
+            // t < 0 when the ray points away from the sphere: the line hits the sphere behind the origin,
+            // so the ray (half-line t >= 0) does not hit. Only report hit when intersection is in front.
+            if (t >= 0) {
+                return RayIntersection<T>{true, t};
+            }
         }
         return RayIntersection<T>{false, 0};
     }
@@ -313,7 +361,7 @@ public:
     bool boundIntersection(const AxisAlignedBound<T, DIM> &bound) const { return bound.boundIntersection(*this); }
     template <typename DT> SphereBound<DT, DIM> cast() const {
         return SphereBound<DT, DIM>(static_cast<DT>(Sphere<T, DIM>::radius_),
-                                    Sphere<T, DIM>::_center.template cast<DT>());
+                                    Sphere<T, DIM>::center_.template cast<DT>().eval());
     }
 };
 

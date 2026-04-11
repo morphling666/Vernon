@@ -1,6 +1,7 @@
 #pragma once
 #ifndef VERNON_GEOMETRY_COMMON_COMMON_HPP
 #define VERNON_GEOMETRY_COMMON_COMMON_HPP
+#include "macro.h"
 #include "utils/common.hpp"
 #include "utils/option.hpp"
 #include "utils/utils.h"
@@ -15,7 +16,10 @@ public:
         degree_ = degree;
         data_.resize(dim, degree + 1);
     }
+    /// \brief reference to i-th vertex (column); use pos = vertex(i) to read, vertex(i) = pos to write. Valid index
+    /// 0..DEGREE.
     auto vertex(int i) { return data_.col(i); }
+    /// \brief const reference to i-th vertex.
     const auto vertex(int i) const { return data_.col(i); }
 
     static bool isDegenerate(const Eigen::Matrix<T, DIM, DEGREE + 1> &vertices) {
@@ -67,11 +71,11 @@ using Ray3f = Ray3<float>;
 using Ray3d = Ray3<double>;
 
 template <typename T> struct RayIntersection {
-    RayIntersection() : is_hit(false), t(0) {}
-    RayIntersection(bool hit, T _t) : is_hit(hit), t(_t) {}
-    bool is_hit = false;
-    T t = 0;
+    // for polymorphsim
+    RayIntersection(bool hit = false, T dist = 0) : is_hit(hit), t(dist) {}
     virtual ~RayIntersection() = default;
+    bool is_hit{false};
+    T t{0};
 };
 
 using RayIntersectionf = RayIntersection<float>;
@@ -86,7 +90,6 @@ using ShapeRelation = SetRelation;
 
 struct ShapeRelationResult {
     std::vector<ShapeRelation> relation;
-    virtual ~ShapeRelationResult() = default;
 };
 
 template <typename T, int DIM> class Line {

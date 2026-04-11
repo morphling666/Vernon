@@ -1,3 +1,4 @@
+#include "arch/ui_system/window.h"
 #include "application.h"
 #include "backends/OpenGL/opengl_impl.h"
 #include "imgui.h"
@@ -6,9 +7,6 @@
 #include "imgui_internal.h"
 #include "logger/logger.h"
 
-#include <fstream>
-#include <iostream>
-#include <sstream>
 namespace vernon {
 
 Window::Window() : Window("") {}
@@ -31,10 +29,11 @@ void Window::pushStyleSheet() {
         ImGui::SetNextWindowSize(ImVec2(size_.x(), size_.y()));
 }
 
-void Window::begin() {
+bool Window::begin() {
     ImGui::Begin(name_.c_str(), NULL, _flags);
     dock_config.is_docking = ImGui::IsWindowDocked();
     update();
+    return true;
 }
 
 void Window::updateElementPos() {
@@ -55,13 +54,14 @@ void Window::updateElementSize() {
     size_.x() = ImGui::GetWindowWidth();
     size_.y() = ImGui::GetWindowHeight();
     if ((old_size - size_).norm() > 1e-2) {
-        emit<ResizeEvent>(ResizeEvent{old_size, size_});
+        publish<ResizeEvent>(ResizeEvent{old_size, size_});
     }
 }
 
 void Window::end() { ImGui::End(); }
 
-MainWindow::MainWindow(std::string name, int width, int height) : Window(std::move(name)) {
+MainWindow::MainWindow(std::string name, int width, int height, GUIDisplayFlags flags)
+    : Window(std::move(name)), display_flags_(flags) {
     // Setup SDL
     // [If using SDL_MAIN_USE_CALLBACKS: all code below until the main loop starts would likely be your SDL_AppInit()
     // function]
@@ -105,9 +105,17 @@ MainWindow::MainWindow(std::string name, int width, int height) : Window(std::mo
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     float main_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
-    SDL_WindowFlags window_flags =
-        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    SDL_WindowFlags window_flags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    if (display_flags_ & SDL_WINDOW_RESIZABLE) {
+        window_flags |= SDL_WINDOW_RESIZABLE;
+    }
+    if (display_flags_ & SDL_WINDOW_BORDERLESS) {
+        window_flags |= SDL_WINDOW_BORDERLESS;
+    }
     window_ = SDL_CreateWindow(name_.c_str(), (int)(width * main_scale), (int)(height * main_scale), window_flags);
+    if (display_flags_ & FullScreen) {
+        SDL_SetWindowFullscreen(window_, true);
+    }
     if (window_ == nullptr) {
         VERNON_PANIC("Error: SDL_CreateWindow(): {}", SDL_GetError());
         return;
@@ -173,9 +181,10 @@ void MainWindow::updateElementSize() {
     size_.y() = height;
 }
 
-void MainWindow::begin() {
+bool MainWindow::begin() {
     updateElementPos();
     updateElementSize();
+    return true;
 }
 
 void MainWindow::destroy() {
@@ -186,11 +195,17 @@ void MainWindow::destroy() {
 
 DockSpace::DockSpace() : UIElement() {}
 
-void DockSpace::begin() {
+bool DockSpace::begin() {
     dock_id = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
-    // ImGui::DockSpace(ImGui::GetID("Test"), ImVec2(0, 0), ImGuiDockNodeFlags_PassthruCentralNode);
+    if (!pending_docks_.empty()) {
+        for (const auto &name : pending_docks_) {
+            ImGui::DockBuilderDockWindow(name.c_str(), dock_id);
+        }
+        pending_docks_.clear();
+    }
     updateElementPos();
     updateElementSize();
+    return true;
 }
 
 void DockSpace::updateElementPos() {
@@ -205,13 +220,5 @@ void DockSpace::updateElementSize() {
 }
 
 ImGuiDockNode *DockSpace::getCentralNode() { return ImGui::DockBuilderGetCentralNode(dock_id); }
-
-SliderFloat::SliderFloat(const std::string &name, float val, float v_min, float v_max)
-    : UIElement(), _name(name), min_value(v_min), max_value(v_max), _value(val) {}
-
-void SliderFloat::begin() {
-    // ImGui::InputFloat(_name.c_str(), &_value, min_value, max_value);
-    ImGui::SliderFloat(_name.c_str(), &_value, min_value, max_value);
-}
 
 } // namespace vernon

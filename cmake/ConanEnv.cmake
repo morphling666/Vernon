@@ -126,8 +126,12 @@ if(isMultiConfig)
     # MSVC, VS, Ninja Multi-Config => no config-specific folders
     set(CONAN_GENERATORS_DIR "${CMAKE_BINARY_DIR}/build/generators")
 else()
-    # Makefiles, Ninja single-config => config-specific folders
-    set(CONAN_GENERATORS_DIR "${CMAKE_BINARY_DIR}/build/${CONAN_BUILD_TYPE}/generators")
+    if (WIN32)
+        set(CONAN_GENERATORS_DIR "${CMAKE_BINARY_DIR}/build/generators")
+    else()
+        # Makefiles, Ninja single-config => config-specific folders
+        set(CONAN_GENERATORS_DIR "${CMAKE_BINARY_DIR}/build/${CONAN_BUILD_TYPE}/generators")
+    endif()
 endif()
 
 set(CMAKE_TOOLCHAIN_FILE "${CONAN_GENERATORS_DIR}/conan_toolchain.cmake")

@@ -34,7 +34,7 @@ bool rollDice(float possibility) {
 }
 
 AttackFire::AttackFire() : Skill{PHYSCAL_ATTACK, NORMAL, ATTACK_ENHANCE}, fire_num(2), possibility(0.3) {
-    addEventHandler<AttackHitEvent>([this](const AttackHitEvent &event) {
+    subscribe<AttackHitEvent>([this](const AttackHitEvent &event) {
         std::random_device dev;
         std::mt19937 rng(dev());
         std::uniform_int_distribution<std::mt19937::result_type> dist(0, 100);

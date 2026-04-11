@@ -2,7 +2,7 @@
 #define GLTF_H
 
 #include "animation/animation.h"
-#include "scene/scene.h"
+#include "render/texture.h"
 #include <Eigen/Eigen>
 #include <filesystem>
 #include <fstream>
@@ -16,14 +16,23 @@ struct GLTFScene {
     std::vector<int> nodes_index;
 };
 
+enum class GLTFTransformKind : uint8_t { TRS, Matrix };
+
 struct GLTFNode {
     std::string name;
     std::vector<int> children;
+    // default use trs
+    GLTFTransformKind kind{GLTFTransformKind::TRS};
+    // {"translation","rotation","scale"} or "matrix"
     Eigen::Quaterniond rotation{Eigen::Quaterniond::Identity()};
     Eigen::Vector3d translation{Eigen::Vector3d::Zero()};
     Eigen::Vector3d scale{Eigen::Vector3d::Ones()};
     Eigen::Matrix4d transform{Eigen::Matrix4d::Identity()};
+    // The weights of the instantiated morph target. The number of array elements MUST match the number of morph targets
+    // of the referenced mesh. When defined, mesh MUST also be defined.
+    Eigen::VectorXd weights;
     int mesh_index{-1};
+    int camera{-1};
     int skin{-1};
 };
 
@@ -50,6 +59,22 @@ struct OcclusionTextureInfo : public TextureInfo {
 
 enum AlphaModeType { OPAQUE_MODE, MASK_MODE, BLEND_MODE };
 
+/// \brief KHR_materials_clearcoat
+/// \see https://www.khronos.org/registry/glTF/specs/2.0/glTF-2.0.html#KHR_materials_clearcoat
+struct ClearcoatInfo {
+    float clearcoatFactor{0.0f};
+    float clearcoatRoughnessFactor{0.0f};
+    TextureInfo clearcoatTexture;
+    NormalTextureInfo clearcoatNormalTexture;
+};
+
+/// \brief KHR_materials_transmission
+/// \see https://www.khronos.org/registry/glTF/specs/2.0/glTF-2.0.html#KHR_materials_transmission
+struct TransmissionInfo {
+    float transmissionFactor{0.0f};
+    TextureInfo transmissionTexture; // index of the texture
+};
+
 struct GLTFMaterial {
     std::string name;
     PBRMetallicRoughness pbrMetallicRoughness;
@@ -60,6 +85,9 @@ struct GLTFMaterial {
     AlphaModeType alphaMode{OPAQUE_MODE};
     float alphaCutoff{0.5};
     bool doubleSided{false};
+    // KHR extensions
+    ClearcoatInfo clearcoat;
+    TransmissionInfo transmission;
 };
 
 struct Attribute {
@@ -130,9 +158,10 @@ struct GLTFSampler {
 };
 
 struct GLTFSkin {
-    int inverseBindMatrices;
-    std::vector<int> joints;
+    int inverseBindMatrices{-1};
     int skeleton{-1};
+    std::vector<int> joints;
+    std::string name;
 };
 
 struct AnimationChannel {
@@ -172,47 +201,38 @@ struct GLTFChunk {
     uint8_t *chunkData;
 };
 
-class GLTF {
-public:
-    GLTF() = default;
-    void loadGLTF(const std::filesystem::path &filename);
-    void parserBinaryFormat(const std::filesystem::path &filename, std::fstream &gltf);
-    void addToScene(Scene *scene);
-    void jsonParser(const std::filesystem::path &filename, const nlohmann::json &root);
-    void recursiveGLTFNodeHandle(Scene *scene, GLTFNode &nodes, Eigen::Matrix4f &parent_trans);
-    void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index, GLTFNode &node,
-                                Eigen::Matrix4f &parent_trans);
-    void fillPositionData(int pos_idx, geometry::PolygonMesh *mesh, int primitive_id);
-    void fillFaceIndex(int indices_idx, geometry::PolygonMesh *mesh, int primitive_id);
-    void fillJointData(std::vector<int> &joint_idx, int skin_idx, geometry::PolygonMesh *mesh);
-    void fillTexCoordData(std::vector<int> &tex_idx, geometry::PolygonMesh *mesh);
-    void fillNormalData(int norm_idx, geometry::PolygonMesh *mesh);
-    void fillWeightData(std::vector<int> &weight_idx, geometry::PolygonMesh *mesh);
-    void fillSkinData(int skin_idx);
-    void fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame);
-    void fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame);
-    render::Texture2D texture;
-    GLTFHeader header;
+/// All parsed data from a .gltf / .glb file.
+struct GLTFData {
+    GLTFHeader header{};
     std::vector<GLTFScene> gltfScene;
     std::vector<GLTFNode> gltfNode;
     std::vector<GLTFMaterial> gltfMaterial;
-    std::unordered_map<int, render::MaterialId> materialIndexToId;
     std::vector<GLTFMesh> gltfMesh;
     std::vector<GLTFAccessor> gltfAccessor;
     std::vector<GLTFTexture> gltfTexture;
     std::vector<GLTFImage> gltfImage;
     std::vector<GLTFSampler> gltfSampler;
     std::vector<GLTFSkin> gltfSkin;
-    std::vector<std::unordered_map<int, Joint *>> gltfJoint;
-    std::unordered_map<int, Joint *> joints;
-    std::unique_ptr<Skeleton> skeleton;
-    std::vector<std::unique_ptr<Skeleton>> gltfSkeleton;
     std::vector<GLTFAnimation> gltfAnimation;
-    std::vector<KeyFrame> gltfKeyFrame;
     std::vector<GLTFBufferView> gltfBufferView;
-    std::vector<std::unique_ptr<std::vector<uint8_t>>> gltfBufferData;
+    std::vector<std::vector<u8>> gltfBufferData;
     std::string generator;
     std::string version;
+};
+
+/// Parses .gltf / .glb files into GLTFData.
+/// Does not build engine-native objects -- use GLTFSceneAdaptor for that.
+class GLTFParser {
+public:
+    explicit GLTFParser(const std::filesystem::path &filename);
+
+    const GLTFData &data() const { return data_; }
+
+private:
+    void parseBinaryFormat(const std::filesystem::path &filename, std::fstream &stream);
+    void parseJson(const std::filesystem::path &filename, const nlohmann::json &root);
+
+    GLTFData data_;
 };
 
 } // namespace vernon

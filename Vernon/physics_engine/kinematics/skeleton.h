@@ -2,6 +2,7 @@
 #define SKELETON_H
 
 #include "joint.h"
+#include "kinematic_graph.h"
 #include "link.h"
 #include "transmission.h"
 
@@ -13,8 +14,8 @@ class Skeleton {
 public:
     Skeleton();
 
-    int degreeOfFreedom() const { return DOF_; }
-    int configLength() const { return config_length_; }
+    int degreeOfFreedom() const { return kinematic_graph_.degreeOfFreedom(); }
+    int configLength() const { return kinematic_graph_.configLength(); }
 
     void addLink(const std::shared_ptr<Link> &link);
     void addJoint(const std::shared_ptr<Joint> &joint);
@@ -23,49 +24,36 @@ public:
 
     std::unordered_map<std::string, std::shared_ptr<Joint>> &joints() { return joints_; }
     std::unordered_map<std::string, std::shared_ptr<Link>> &links() { return links_; }
-    /// \brief get joint, if not exist \return will be null
+
     Joint *getJointByName(const std::string &name);
     Joint *getJointById(int id);
-    /// \brief get link, if not exist \return will be null
     Link *getLinkByName(const std::string &name);
     Link *getLinkById(int id);
 
     [[nodiscard]] const Joint *getJointByName(const std::string &name) const;
     [[nodiscard]] const Joint *getJointById(int id) const;
-    /// \brief get link, if not exist \return will be null
     [[nodiscard]] const Link *getLinkByName(const std::string &name) const;
     [[nodiscard]] const Link *getLinkById(int id) const;
 
-    utils::DirectedGraph<std::string, std::string> &connectGraph() { return connect_graph_; }
-    // 1 to NJ
-    std::unordered_map<int, std::string> joint_index;
-    // 0 to NB
-    std::unordered_map<int, std::string> link_index;
-    // p(i) precedent links of joint i
-    std::unordered_map<int, int> pred_link_of_joint;
-    // s(i) successive links of joint i
-    std::unordered_map<int, int> succ_link_of_joint;
-    // lambda(i) parent link of i
-    std::unordered_map<int, int> parent_link;
-    // miu(i) children links of link i
-    std::unordered_map<int, std::vector<int>> children_links;
-    // k(i) joints between link i and base link
-    std::unordered_map<int, std::vector<int>> path_joints;
+    // Topology accessors (replace former public members)
+    const std::string &jointIndex(int id) const { return kinematic_graph_.jointName(id); }
+    const std::string &linkIndex(int id) const { return kinematic_graph_.boneName(id); }
+    int parentLink(int link_id) const { return kinematic_graph_.parentBone(link_id); }
+    const std::vector<int> &childrenLinks(int link_id) const { return kinematic_graph_.childBones(link_id); }
+    int predLinkOfJoint(int joint_id) const { return kinematic_graph_.predBoneOfJoint(joint_id); }
+    int succLinkOfJoint(int joint_id) const { return kinematic_graph_.succBoneOfJoint(joint_id); }
+    const utils::DirectedGraph<std::string, std::string> &connectGraph() const {
+        return kinematic_graph_.connectGraph();
+    }
+
+    KinematicGraph &kinematicGraph() { return kinematic_graph_; }
+    const KinematicGraph &kinematicGraph() const { return kinematic_graph_; }
 
 private:
-    // update skeleton param
-    void numbering();
-
     std::unordered_map<std::string, std::shared_ptr<Joint>> joints_;
     std::unordered_map<std::string, std::shared_ptr<Link>> links_;
     std::unordered_map<std::string, std::shared_ptr<Actuator>> actuators_;
-
-    utils::DirectedGraph<std::string, std::string> connect_graph_;
-    std::unordered_set<std::string> chord_joints_;
-    // v(i) links starting at link i
-    // std::unordered_map<int, std::vector<int>> path_links;
-    int DOF_{0};
-    int config_length_{0};
+    KinematicGraph kinematic_graph_;
 };
 
 } // namespace kinematics
