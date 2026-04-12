@@ -80,7 +80,8 @@ void URDFLoader::operator>>(Robot &robot) {
                 mat->setName(visual.material.name);
                 if (visual.material.rgba.has_value()) {
                     Eigen::Vector4f rgba = visual.material.rgba.value();
-                    mat->setTransparency(1.0 - rgba(3));
+                    // URDF rgba.w is opacity (1 = opaque). BlinnPhongMaterial::d_ is the same.
+                    mat->setTransparency(rgba(3));
                     std::cout << "color=" << rgba << std::endl;
                     mat->setDiffuseColor(Eigen::Vector3f(rgba(0), rgba(1), rgba(2)));
                 } else if (visual.material.texture_path.has_value()) {

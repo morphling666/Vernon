@@ -21,7 +21,7 @@ uniform Light lights[MAX_LIGHTS_NUM];
 
 uniform vec3 cameraPos;
 uniform float shininess;
-uniform float transparency;
+uniform float alpha;
 
 uniform vec3 diffuse_factor;
 uniform vec3 specular_factor;
@@ -311,5 +311,5 @@ void main()
     float occlusion = mix(1.0, texture(occlusionMap, texCoord).r, strength);
     color = occlusion * (color + emissive_color);
 
-    FragColor = vec4(color, 1.0 - transparency);
+    FragColor = vec4(color, alpha);
 }

@@ -21,7 +21,7 @@ public:
         auto camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 1, 0));
         scene.addCamera(camera);
 
-        sun_light = std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(10, 10, 10));
+        sun_light = std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(1, 1, 1));
         scene.addLight(sun_light);
 
         render_system = test_app.addSystem<RenderSystem>(&scene);

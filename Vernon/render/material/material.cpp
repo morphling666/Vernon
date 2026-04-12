@@ -80,8 +80,7 @@ void BlinnPhongMaterial::loadUniformData(Shader &shader) const {
 
     shader.SetUniformLocation(&shininess_, UniformType::Float, 1, "shininess");
 
-    float transparency = 1.0f - d_;
-    shader.SetUniformLocation(&transparency, UniformType::Float, 1, "transparency");
+    shader.SetUniformLocation(&d_, UniformType::Float, 1, "alpha");
     shader.SetUniformLocation(diffuse_color_.data(), UniformType::Vector3, 1, "diffuse_factor");
     shader.SetUniformLocation(specular_color_.data(), UniformType::Vector3, 1, "specular_factor");
     shader.SetUniformLocation(ambient_color_.data(), UniformType::Vector3, 1, "ambient_factor");
