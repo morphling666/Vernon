@@ -1,6 +1,6 @@
 #version 330 core
 
-layout (location = 0) in vec2 uv;
+layout (location = 0) in vec3 uv_skirt;
 
 uniform mat4 model;
 uniform mat4 view;
@@ -8,10 +8,11 @@ uniform mat4 projection;
 
 uniform sampler2D height_map;
 
-uniform vec3 anchor_dir;
 uniform mat3 anchor_basis;
-uniform float anchor_height;
 uniform float planet_radius;
+uniform float skirt_depth;
+uniform vec3 chunk_center_dir;
+uniform vec3 chunk_origin;
 
 uniform int face_id;
 uniform int lod;
@@ -39,7 +40,8 @@ vec3 cubeUVToXYZ(int fid, vec2 ab) {
 
 void main()
 {
-    // local coordinates centered on chunk
+    vec2 uv = uv_skirt.xy;
+    float drop = uv_skirt.z * skirt_depth;
 
     float tiles = float(1 << lod);
 
@@ -50,11 +52,14 @@ void main()
     vec3 dir = normalize(cubeUVToXYZ(face_id, dir_uv));
 
     float h = height_min + texture(height_map, uv).r * (height_max - height_min);
-    // world_offset = dir * (planet_radius + h) - anchor_dir * (planet_radius + anchor_height)
-    vec3 first_term = (dir - anchor_dir) * planet_radius;
-    vec3 second_term = h * dir - anchor_dir * anchor_height;
-    // transform to anchor frame
-    vec3 relative_pos = transpose(anchor_basis) * (first_term + second_term);
+
+    // Vertex offset from chunk center in ECEF (both directions are nearby, so
+    // the subtraction retains full float precision — no catastrophic cancellation).
+    // chunk_origin absorbs the large (chunk_center - anchor) subtraction, which
+    // was computed in double precision on the CPU.
+    // Skirt vertices are pushed toward the planet center by `drop`.
+    vec3 vertex_from_chunk = (dir - chunk_center_dir) * planet_radius + (h - drop) * dir;
+    vec3 relative_pos = chunk_origin + transpose(anchor_basis) * vertex_from_chunk;
 
     frag_uv = uv;
     gl_Position = projection * view * model * vec4(relative_pos, 1.0);
