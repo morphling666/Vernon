@@ -36,15 +36,16 @@ private:
         i32 v_idx;
         f32 height_min;
         f32 height_max;
+        f32 skirt_depth;
+        Eigen::Vector3f chunk_center_dir;
+        Eigen::Vector3f chunk_origin;
         Texture2D height_map;
         std::array<Texture2D, 4> layer_weight_map;
     };
     RenderContext *ctx_;
     Shader shader_;
     std::array<Texture2D, 4> layer_map_;
-    Eigen::Vector3f anchor_dir_;
     Eigen::Matrix3f enu_basis_;
-    f32 anchor_height_;
     PlanetRenderer *renderer_;
     TerrainCameraParam camera_param_;
     // {lod, emitter}

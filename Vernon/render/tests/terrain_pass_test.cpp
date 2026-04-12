@@ -96,15 +96,12 @@ public:
         : planet_pass_(planet_pass), planet_(planet), skeleton_(skeleton), camera_(camera) {
         planet_->generateChunk(anchor_);
         planet_pass_->update(anchor_);
-
-        auto *root = skeleton_->getJoint(1);
     }
 
     const GlobalPosition &anchor() const { return anchor_; }
 
     void update() override {
         // Slowly walk eastward on the sphere
-        // anchor_.longitude += 0.0000002;
         anchor_.latitude += 0.0000002;
 
         Eigen::Vector3d char_dir = anchor_.gpsToUnit();
@@ -155,7 +152,6 @@ private:
     Skeleton *skeleton_;
     PerspectiveCamera *camera_;
     GlobalPosition anchor_{31, 121, 10};
-    GlobalPosition init_anchor_{31, 121, 10};
 };
 
 TEST_F(TerrainPassTest, CharacterWalkOnPlanet) {
