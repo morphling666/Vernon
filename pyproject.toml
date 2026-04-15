@@ -16,7 +16,6 @@ dependencies = [
     "pyserial>=3.5",
     "clang-format==20.1.8",
     "cmakelang>=0.6.13",
-    "black>=26.3.1",
     "ruff>=0.15.6",
     "onnxruntime==1.23.2",
     "fastapi>=0.115.7",
@@ -70,9 +69,6 @@ explicit = true
 name = "pypi-nvidia"
 url = "https://pypi.nvidia.com"
 explicit = true
-
-[tool.black]
-line-length = 80
 
 [tool.ruff]
 line-length = 80

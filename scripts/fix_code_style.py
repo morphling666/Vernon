@@ -21,13 +21,13 @@ def format_cpp_files(yaml_path, clang_format_bin="clang-format"):
             sys.exit(p.returncode)
 
 
-def format_python_files(py_root, black_bin="black"):
-    """Recursively format all Python files under py_root using Black."""
+def format_python_files(py_root, ruff_bin="ruff"):
+    """Recursively format all Python files under py_root using Ruff."""
     for root, _, files in os.walk(py_root):
         for file in files:
             if file.endswith(".py"):
                 file_path = os.path.join(root, file)
-                command = [black_bin, file_path]
+                command = [ruff_bin, "format", file_path]
                 print("Formatting Python:", " ".join(command))
                 p = subprocess.Popen(command)
                 p.wait()
@@ -155,13 +155,13 @@ def format_cmake_files(cmake_format_bin):
             sys.exit(p.returncode)
 
 
-def format_and_readd(files, clang_format_bin, black_bin, cmake_format_bin):
+def format_and_readd(files, clang_format_bin, ruff_bin, cmake_format_bin):
     for file_name in files:
         ext = os.path.splitext(file_name)[1]
         if ext in [".c", ".cpp", ".h", ".hpp"]:
             formatter = [clang_format_bin, "-style", "file", "-i", file_name]
         elif ext == ".py":
-            formatter = [black_bin, file_name]
+            formatter = [ruff_bin, "format", file_name]
         elif is_cmake_file(file_name):
             formatter = [cmake_format_bin, "-i", file_name]
         else:
@@ -183,7 +183,7 @@ def format_and_readd(files, clang_format_bin, black_bin, cmake_format_bin):
             subprocess.run(["git", "add", file_name])
 
 
-def format_all_files(clang_format_bin, black_bin, cmake_format_bin):
+def format_all_files(clang_format_bin, ruff_bin, cmake_format_bin):
     script_dir = os.path.dirname(os.path.abspath(__file__))
     yaml_path = os.path.join(script_dir, "source_file.yaml")
     python_root = os.path.abspath(
@@ -191,19 +191,17 @@ def format_all_files(clang_format_bin, black_bin, cmake_format_bin):
     )
     dump_files_to_yaml()
     format_cpp_files(yaml_path, clang_format_bin)
-    format_python_files(python_root, black_bin)
+    format_python_files(python_root, ruff_bin)
     format_cmake_files(cmake_format_bin)
 
 
-def format_staged_files(clang_format_bin, black_bin, cmake_format_bin):
+def format_staged_files(clang_format_bin, ruff_bin, cmake_format_bin):
     staged_files = get_staged_files()
     if not staged_files:
         print("No staged files to format.")
         sys.exit(0)
 
-    format_and_readd(
-        staged_files, clang_format_bin, black_bin, cmake_format_bin
-    )
+    format_and_readd(staged_files, clang_format_bin, ruff_bin, cmake_format_bin)
 
 
 if __name__ == "__main__":
@@ -213,10 +211,10 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     clang_format_bin = find_tool("clang-format")
-    black_bin = find_tool("black")
+    ruff_bin = find_tool("ruff")
     cmake_format_bin = find_tool("cmake-format")
 
     if not args.all:
-        format_staged_files(clang_format_bin, black_bin, cmake_format_bin)
+        format_staged_files(clang_format_bin, ruff_bin, cmake_format_bin)
     else:
-        format_all_files(clang_format_bin, black_bin, cmake_format_bin)
+        format_all_files(clang_format_bin, ruff_bin, cmake_format_bin)
