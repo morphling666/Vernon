@@ -1,10 +1,11 @@
-import yaml
-import os
-import sys
-import subprocess
+import argparse
 import glob
 import hashlib
-import argparse
+import os
+import subprocess
+import sys
+
+import yaml
 
 
 def format_cpp_files(yaml_path, clang_format_bin="clang-format"):
@@ -21,19 +22,37 @@ def format_cpp_files(yaml_path, clang_format_bin="clang-format"):
             sys.exit(p.returncode)
 
 
+def run_ruff_on_python_file(ruff_bin, file_path):
+    """Apply ruff auto-fixes then ruff format to a single .py file.
+
+    `ruff check --fix` may rewrite imports / drop unused names, so it must
+    run BEFORE `ruff format` — otherwise format would tidy code that fix is
+    about to delete. `--exit-zero` is used on the check step so leftover
+    (unfixable) lints don't abort the whole script; formatting still runs.
+    """
+    fix_cmd = [ruff_bin, "check", "--fix", "--exit-zero", file_path]
+    print("Linting Python:", " ".join(fix_cmd))
+    p = subprocess.Popen(fix_cmd)
+    p.wait()
+    if p.returncode != 0:
+        print(f"Error linting {file_path}")
+        sys.exit(p.returncode)
+
+    fmt_cmd = [ruff_bin, "format", file_path]
+    print("Formatting Python:", " ".join(fmt_cmd))
+    p = subprocess.Popen(fmt_cmd)
+    p.wait()
+    if p.returncode != 0:
+        print(f"Error formatting {file_path}")
+        sys.exit(p.returncode)
+
+
 def format_python_files(py_root, ruff_bin="ruff"):
-    """Recursively format all Python files under py_root using Ruff."""
+    """Recursively lint-fix and format all Python files under py_root."""
     for root, _, files in os.walk(py_root):
         for file in files:
             if file.endswith(".py"):
-                file_path = os.path.join(root, file)
-                command = [ruff_bin, "format", file_path]
-                print("Formatting Python:", " ".join(command))
-                p = subprocess.Popen(command)
-                p.wait()
-                if p.returncode != 0:
-                    print(f"Error formatting {file_path}")
-                    sys.exit(p.returncode)
+                run_ruff_on_python_file(ruff_bin, os.path.join(root, file))
 
 
 def dump_files_to_yaml():
@@ -158,19 +177,27 @@ def format_cmake_files(cmake_format_bin):
 def format_and_readd(files, clang_format_bin, ruff_bin, cmake_format_bin):
     for file_name in files:
         ext = os.path.splitext(file_name)[1]
+        if not os.path.isfile(file_name):
+            continue  # Skip deleted files
+
+        before = file_hash(file_name)
+
         if ext in [".c", ".cpp", ".h", ".hpp"]:
             formatter = [clang_format_bin, "-style", "file", "-i", file_name]
         elif ext == ".py":
-            formatter = [ruff_bin, "format", file_name]
+            # Python gets the lint-fix + format pair; bail out of the
+            # generic single-command path below.
+            run_ruff_on_python_file(ruff_bin, file_name)
+            after = file_hash(file_name)
+            if before != after:
+                print(f"File changed after formatting, re-adding: {file_name}")
+                subprocess.run(["git", "add", file_name])
+            continue
         elif is_cmake_file(file_name):
             formatter = [cmake_format_bin, "-i", file_name]
         else:
             continue
 
-        if not os.path.isfile(file_name):
-            continue  # Skip deleted files
-
-        before = file_hash(file_name)
         print("Formatting:", " ".join(formatter))
         p = subprocess.Popen(formatter)
         p.wait()

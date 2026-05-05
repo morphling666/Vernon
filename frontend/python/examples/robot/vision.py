@@ -24,8 +24,6 @@ from transformers import (
     Mask2FormerForUniversalSegmentation,
 )
 
-MODEL_URL = "https://huggingface.co/depth-anything/Depth-Anything-V2-Small/resolve/main/depth_anything_v2_vits.pth"
-MODEL_PATH = "depth_anything_v2_vits.pth"
 EARTH_RADIUS = 6371000
 DEBUG_OUTPUT_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "vision_debug"
@@ -231,13 +229,6 @@ class VisionSystem(System):
         )
         self.depth_model = depth_model.to(self.device)
         self.depth_model.eval()
-        # self.depth_model = DepthAnythingV2(encoder='vits',
-        #                                    features=64,
-        #                                    out_channels=[48, 96, 192, 384])
-        # self.depth_model.load_state_dict(
-        #     torch.load(MODEL_PATH, map_location=self.device))
-        # self.depth_model.to(self.device)
-        # self.depth_model.eval()
         # ---------------- SegFormer ----------------
 
         # Load pretrained Mask2Former for ADE20K
@@ -275,17 +266,6 @@ class VisionSystem(System):
 
         self.frame_queue = frame_queue
         self.chunk_queue = chunk_queue
-        # fake input
-        # self.frames.put(
-        #     VisionFrame(
-        #         self.road_img,
-        #         fake_camera_param(
-        #             self.road_img.shape[1], self.road_img.shape[0]
-        #         ),
-        #         GlobalPosition(0, 0, 0),
-        #         0,
-        #     )
-        # )
 
     def infer_depth(self, frame, extrinsics=None, intrinsics=None):
         # 2. Resize (simple & robust)
@@ -443,7 +423,6 @@ class VisionSystem(System):
 
         end = time.time()
         gap_ms = (end - begin) * 1000
-        # print(f"frame ts={frame.time_stamp*1000:.3f} ms")
         print(f"elapse time={gap_ms:.3f} ms")
 
 

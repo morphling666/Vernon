@@ -83,8 +83,10 @@ explicit = true
 
 [tool.ruff]
 line-length = 80
-select = ["E", "F", "I", "B"]
 fix = true
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
 
 # Optional future deps (commented)
 # "pin==3.8.0"
