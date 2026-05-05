@@ -8,6 +8,7 @@
 #include "utils/types.h"
 #include <filesystem>
 #include <queue>
+#include <system_error>
 
 namespace vernon {
 
@@ -219,7 +220,6 @@ public:
             bool update_mesh = !meshes.empty();
             auto reside = hasChunk(index);
             TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
-            indices.insert(flatten_id);
             if (reside == ChunkReside::None) {
                 lruEvict();
                 TerrainChunk chunk;
@@ -252,7 +252,9 @@ public:
                 }
             }
             TerrainChunk &chunk = quad_tree_.getNodeData(index);
+            // indice only update when mesh/terrain is updated
             if (update_terrain) {
+                indices.insert(flatten_id);
                 f32 height = points[0].height;
                 f32 conf = points[0].confidence;
                 f32 acc = 0.0f;
@@ -272,6 +274,7 @@ public:
                 // Only touch chunk.meshes when there is something to add — this
                 // avoids millions of empty-vector insertions on terrain-only
                 // frames.
+                indices.insert(flatten_id);
                 auto &dst = chunk.meshes[internal_grid];
                 dst.insert(dst.end(), meshes.begin(), meshes.end());
             }
@@ -282,12 +285,7 @@ public:
         // write to storage
         // std::cout << "flush fid=" << id_ << std::endl;
         for (const auto &index : indices) {
-            TerrainChunk &chunk = quad_tree_.getNodeData(index);
-            StableSerializer serializer;
-            auto path = parent_->getStorageFolder(id_);
-            path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx));
-            // std::cout << "flush path=" << path << std::endl;
-            serializer.write(path.string(), chunk);
+            writeChunkToStorage(index, quad_tree_.getNodeData(index));
         }
     }
 
@@ -312,16 +310,64 @@ private:
             const auto &index = quad_tree_.flattenIdToIndex(id);
             TerrainChunk &chunk = quad_tree_.getNodeData(index);
 
-            StableSerializer serializer;
-            auto path = parent_->getStorageFolder(id_);
-            path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx));
-            serializer.write(path.string(), chunk);
+            writeChunkToStorage(index, chunk);
 
             parent_->releaseChunkMemory();
             quad_tree_.erase(index);
             id_to_iter_.erase(id);
             lru_list_.pop_back();
         }
+    }
+    void writeChunkToStorage(const utils::QuadNodeIndex &index, const TerrainChunk &chunk) {
+        namespace fs = std::filesystem;
+        auto final_path = parent_->getStorageFolder(id_);
+        final_path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx));
+
+        // Atomic publish: serialize into a sibling .tmp on the SAME
+        // directory (intra-filesystem rename is atomic, cross-filesystem
+        // rename is not), then rename it over the final path. fs::rename
+        // lowers to rename(2) on POSIX and MoveFileExW with
+        // MOVEFILE_REPLACE_EXISTING on Windows; both atomically swap the
+        // directory entry, so a concurrent reader sees either the previous
+        // complete file or the new complete file -- never a half-written
+        // one. No fsync(): we want race-safety vs concurrent readers, not
+        // crash-durability (chunks are regenerable from source frames).
+        //
+        // Plain `.tmp` is fine because writes to the same chunk are
+        // serialized on a single thread today (the worker-thread variant
+        // in this class's constructor is commented out). If you ever
+        // re-enable concurrent writers to the same chunk, switch to a
+        // unique suffix to avoid two writers clobbering the same .tmp.
+        auto tmp_path = final_path;
+        tmp_path += ".tmp";
+
+        StableSerializer serializer;
+        serializer.write(tmp_path.string(), chunk);
+
+        // Windows quirk: if a reader currently holds final_path open
+        // without FILE_SHARE_DELETE (which is Python open()'s default),
+        // MoveFileEx with MOVEFILE_REPLACE_EXISTING fails with
+        // ERROR_ACCESS_DENIED. Readers hold the file for microseconds, so
+        // a tight retry loop with short backoff almost always recovers.
+        // On POSIX the first attempt always succeeds and the retries are
+        // dead code.
+        constexpr int max_attemps = 5;
+        std::error_code ec;
+        for (int attempt = 0; attempt < max_attemps; ++attempt) {
+            ec.clear();
+            fs::rename(tmp_path, final_path, ec);
+            if (!ec) {
+                return;
+            }
+            if (attempt + 1 < max_attemps) {
+                // 1ms, 2ms, 4ms, 8ms backoff -> 15 ms worst case.
+                std::this_thread::sleep_for(std::chrono::milliseconds(1 << attempt));
+            }
+        }
+        std::cerr << "writeChunkToStorage: rename failed " << tmp_path << " -> " << final_path << ": " << ec.message()
+                  << std::endl;
+        std::error_code rm_ec;
+        fs::remove(tmp_path, rm_ec);
     }
     ChunkReside hasChunk(const utils::QuadNodeIndex &index) const {
         if (quad_tree_.hasNode(index)) {

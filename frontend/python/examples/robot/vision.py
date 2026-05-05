@@ -1,4 +1,3 @@
-import asyncio
 import math
 import multiprocessing as mp
 import os
@@ -34,6 +33,24 @@ DEBUG_OUTPUT_DIR = os.path.join(
 TERRAIN_OUTPUT_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "terrain_data"
 )
+
+
+def chunk_file_path(
+    user_id: str, fid: int, lod: int, u_idx: int, v_idx: int
+) -> str:
+    # Single source of truth for the on-disk layout. Producer and consumer
+    # MUST agree on this; if you change the layout, update both sides.
+    # return os.path.join(
+    #     TERRAIN_OUTPUT_DIR,
+    #     str(user_id),
+    #     f"face{fid}",
+    #     f"lod{lod}_u{u_idx}_v{v_idx}.bin",
+    # )
+    return os.path.join(
+        TERRAIN_OUTPUT_DIR,
+        f"face{fid}",
+        f"lod{lod}_u{u_idx}_v{v_idx}.bin",
+    )
 
 
 @dataclass
@@ -87,6 +104,99 @@ def save_debug_depth(timestamp: float, depth: np.ndarray) -> None:
         preview = np.clip((depth - vmin) / (vmax - vmin), 0.0, 1.0)
         preview = (preview * 255).astype(np.uint8)
     cv2.imwrite(stem + ".png", preview)
+
+
+def save_debug_segment(
+    timestamp: float,
+    image: np.ndarray,
+    segmentation,
+    segments_info: list,
+    id2label: dict,
+    color_map: np.ndarray,
+    alpha: float = 0.5,
+) -> None:
+    """Save a panoptic-segmentation overlay with per-class color + label text.
+
+    image:         BGR frame the segmentation was computed on (HxWx3 uint8).
+    segmentation:  HxW tensor of segment IDs (matches `segments_info`).
+    segments_info: list of {"id", "label_id", ...} dicts from the panoptic head.
+    id2label:      {label_id: label_name} mapping.
+    color_map:     (num_classes, 3) uint8 array indexed by label_id.
+    alpha:         blend weight of the color mask over the original image.
+    """
+    os.makedirs(DEBUG_OUTPUT_DIR, exist_ok=True)
+    path = os.path.join(DEBUG_OUTPUT_DIR, f"seg_{int(timestamp * 1000)}.jpg")
+
+    if hasattr(segmentation, "cpu"):
+        seg_np = segmentation.cpu().numpy()
+    else:
+        seg_np = np.asarray(segmentation)
+
+    H, W = seg_np.shape[:2]
+    if image.shape[:2] != (H, W):
+        base = cv2.resize(image, (W, H), interpolation=cv2.INTER_LINEAR)
+    else:
+        base = image.copy()
+
+    color_canvas = np.zeros((H, W, 3), dtype=np.uint8)
+    for seg in segments_info:
+        seg_id = seg["id"]
+        label_id = seg["label_id"]
+        mask = seg_np == seg_id
+        if not mask.any():
+            continue
+        color_canvas[mask] = color_map[label_id]
+
+    overlay = cv2.addWeighted(base, 1.0 - alpha, color_canvas, alpha, 0.0)
+
+    # Scale font with image size so labels are legible at 720p and 4K alike.
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    font_scale = max(0.7, min(W, H) / 720.0)
+    thickness = max(2, int(round(font_scale * 2)))
+    pad = max(2, int(round(font_scale * 4)))
+
+    for seg in segments_info:
+        seg_id = seg["id"]
+        label_id = seg["label_id"]
+        label_name = id2label.get(label_id, str(label_id))
+
+        mask = seg_np == seg_id
+        ys, xs = np.where(mask)
+        if xs.size == 0:
+            continue
+
+        cx = int(xs.mean())
+        cy = int(ys.mean())
+
+        (tw, th), baseline = cv2.getTextSize(
+            label_name, font, font_scale, thickness
+        )
+
+        # Center text on the centroid, then clamp inside the image so labels
+        # touching the border stay fully visible.
+        x = int(np.clip(cx - tw // 2, pad, W - tw - pad))
+        y = int(np.clip(cy + th // 2, th + pad, H - baseline - pad))
+
+        # Filled background plate keeps text readable on any mask color.
+        cv2.rectangle(
+            overlay,
+            (x - pad, y - th - pad),
+            (x + tw + pad, y + baseline + pad),
+            (0, 0, 0),
+            cv2.FILLED,
+        )
+        cv2.putText(
+            overlay,
+            label_name,
+            (x, y),
+            font,
+            font_scale,
+            (255, 255, 255),
+            thickness,
+            cv2.LINE_AA,
+        )
+
+    cv2.imwrite(path, overlay)
 
 
 def fake_camera_param(width, height):
@@ -225,117 +335,13 @@ class VisionSystem(System):
 
         return panoptic_result["segmentation"], panoptic_result["segments_info"]
 
-    def extract_building_aabbs(self, segmentation, segments_info):
-        aabbs = []
-
-        for seg in segments_info:
-            label_id = seg["label_id"]
-            label_name = self.seg_model.config.id2label[label_id]
-
-            if label_name != "building":
-                continue
-
-            seg_id = seg["id"]
-            mask = (segmentation == seg_id).cpu().numpy()
-
-            ys, xs = np.where(mask)
-            if len(xs) < 200:
-                continue
-
-            x1, x2 = xs.min(), xs.max()
-            y1, y2 = ys.min(), ys.max()
-
-            aabbs.append(
-                {
-                    "label": label_name,
-                    "bbox": (x1, y1, x2, y2),
-                    "score": seg.get("score", 1.0),
-                }
-            )
-
-        return aabbs
-
-    def draw_panoptic_boxes(self, img, aabbs):
-        for obj in aabbs:
-            x1, y1, x2, y2 = obj["bbox"]
-            label = obj["label"]
-
-            cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 0), 2)
-            cv2.putText(
-                img,
-                label,
-                (x1, y1 - 5),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.6,
-                (0, 255, 0),
-                2,
-            )
-
-    def panoptic_to_color(self, segmentation, segments_info, color_map=None):
-        """
-        segmentation: HxW tensor of instance IDs
-        segments_info: list of segment metadata
-        color_map: optional dict {segment_id: color}, otherwise random
-        """
-        H, W = segmentation.shape
-        canvas = np.zeros((H, W, 3), dtype=np.uint8)
-
-        if color_map is None:
-            color_map = {}
-            for seg in segments_info:
-                seg_id = seg["id"]
-                color_map[seg_id] = np.random.randint(0, 255, size=3)
-
-        for seg in segments_info:
-            seg_id = seg["id"]
-            mask = (segmentation == seg_id).cpu().numpy()
-            canvas[mask] = color_map[seg_id]
-
-        return canvas, color_map
-
-    def draw_panoptic_labels(self, img, segmentation, segments_info):
-        for seg in segments_info:
-            seg_id = seg["id"]
-            label_id = seg["label_id"]
-            label_name = self.seg_id2label[label_id]
-
-            # optional: only show buildings
-            # if label_name != "building":
-            #     continue
-
-            mask = (segmentation == seg_id).cpu().numpy()
-            ys, xs = np.where(mask)
-            if len(xs) == 0:
-                continue
-
-            # center of segment
-            x = int(xs.mean())
-            y = int(ys.mean())
-
-            # draw label
-            cv2.putText(
-                img,
-                label_name,
-                (x, y),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.6,
-                (0, 0, 0),
-                2,
-                cv2.LINE_AA,
-            )
-
-            # optional: draw bounding box
-            x1, x2 = xs.min(), xs.max()
-            y1, y2 = ys.min(), ys.max()
-            cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 0), 2)
-
     def _frame_from_packet(self, packet: dict) -> VisionFrame | None:
         encoded = np.frombuffer(packet["image_data"], dtype=np.uint8)
         img = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
         if img is None:
             print("[vision] WARN failed to decode uploaded image")
             return None
-        # save_debug_image(packet["timestamp"], img)
+        save_debug_image(packet["timestamp"], img)
 
         transform = Transform3D(
             translate=np.array(packet["translation"], dtype=float),
@@ -354,11 +360,14 @@ class VisionSystem(System):
             altitude=packet["altitude"],
         )
         print(
-            f"lat={anchor.latitude}, lon={anchor.longitude}, alt={anchor.altitude}"
+            f"lat={anchor.latitude}, ",
+            f"lon={anchor.longitude}, ",
+            f"alt={anchor.altitude}",
         )
         print(f"fx={camera.fx}, fy={camera.fy}, cx={camera.cx}, cy={camera.cy}")
         print(
-            f"rotation={camera.transform.rotation}\n, translation={camera.transform.translate}"
+            f"rotation={camera.transform.rotation}, "
+            f"translation={camera.transform.translate}"
         )
         return VisionFrame(img, camera, anchor, packet["timestamp"])
 
@@ -370,6 +379,14 @@ class VisionSystem(System):
             cv2.cvtColor(frame.image, cv2.COLOR_BGR2RGB)
         )  # HxW raw depth map
         # save_debug_depth(frame.timestamp, depth)
+        save_debug_segment(
+            frame.timestamp,
+            frame.image,
+            segmentation,
+            segments_info,
+            self.seg_id2label,
+            self.seg_color_map,
+        )
 
         image_h, image_w = frame.image.shape[:2]
         camera = frame.camera
@@ -422,16 +439,7 @@ class VisionSystem(System):
         if frame is None:
             return
 
-        chunks = self.process_frame(frame)
-
-        for chunk in chunks:
-            chunk_packet = {
-                "fid": chunk.fid,
-                "lod": chunk.lod,
-                "u_idx": chunk.u_idx,
-                "v_idx": chunk.v_idx,
-            }
-            try_push(self.chunk_queue, chunk_packet)
+        self.process_frame(frame)
 
         end = time.time()
         gap_ms = (end - begin) * 1000
@@ -503,7 +511,12 @@ class Server:
 
         @self.app.post("/upload")
         async def upload(request: Request):
-            body = await request.body()
+            try:
+                body = await request.body()
+            except Exception as exc:
+                print(f"[upload] invalid body: {exc!r}", flush=True)
+                return {"result": False, "message": "Invalid body"}
+
             if len(body) < _ARTRACKER_HEADER_SIZE:
                 raise HTTPException(
                     400,
@@ -581,40 +594,58 @@ class Server:
 
         @self.app.post("/get_chunks")
         async def get_chunks(request: Request):
+            try:
+                payload = await request.json()
+            except Exception as exc:
+                print(f"[get_chunks] invalid json body: {exc!r}", flush=True)
+                return Response(
+                    struct.pack("<I", 0), media_type="application/octet-stream"
+                )
+            # make user_id exist now
+            user_id = payload.get("user_id", 0)
+            if user_id is None:
+                print("[get_chunks] missing user_id in payload", flush=True)
+                return Response(
+                    struct.pack("<I", 0), media_type="application/octet-stream"
+                )
+            visible_set = payload.get("visible_set", [])
+            print(
+                f"get_chunks user={user_id} "
+                f"requested {len(visible_set)} chunks",
+                flush=True,
+            )
+
+            # Read each .bin straight off disk. Missing files are skipped
+            # silently — the client just won't get that chunk this round
+            # and will re-request later. No DB needed: the filename IS the
+            # primary key.
             chunks = []
-            while True:
+            for item in visible_set:
+                fid = int(item["fid"])
+                lod = int(item["lod"])
+                u_idx = int(item["u_idx"])
+                v_idx = int(item["v_idx"])
+                path = chunk_file_path(user_id, fid, lod, u_idx, v_idx)
                 try:
-                    chunk = self.chunk_queue.get_nowait()
-                    chunks.append(chunk)
-                except Empty:
-                    break
+                    with open(path, "rb") as f:
+                        data = f.read()
+                except FileNotFoundError:
+                    continue
+                except OSError as exc:
+                    print(
+                        f"[get_chunks] cannot read {path!r}: {exc!r}",
+                        flush=True,
+                    )
+                    continue
+                chunks.append((fid, lod, u_idx, v_idx, data))
+
             body = bytearray()
             body += struct.pack("<I", len(chunks))
-            for chunk in chunks:
-                fid = chunk["fid"]
-                lod = chunk["lod"]
-                u_idx = chunk["u_idx"]
-                v_idx = chunk["v_idx"]
-                filename = os.path.join(
-                    TERRAIN_OUTPUT_DIR,
-                    f"face{fid}",
-                    f"lod{lod}_u{u_idx}_v{v_idx}.bin",
-                )
-                data = b""
-                with open(filename, "rb") as f:
-                    data = f.read()
-                body += struct.pack(
-                    "<IIIII",
-                    fid,
-                    lod,
-                    u_idx,
-                    v_idx,
-                    len(data),
-                )
+            for fid, lod, u_idx, v_idx, data in chunks:
+                body += struct.pack("<IIIII", fid, lod, u_idx, v_idx, len(data))
                 print(
-                    f"send back data chunk fid={chunk['fid']}, "
-                    f"lod={chunk['lod']}, u_idx={chunk['u_idx']}, "
-                    f"v_idx={chunk['v_idx']}, data_len={len(data)}"
+                    f"send back data chunk fid={fid}, lod={lod}, "
+                    f"u_idx={u_idx}, v_idx={v_idx}, data_len={len(data)}"
                 )
                 body += data
             return Response(bytes(body), media_type="application/octet-stream")
