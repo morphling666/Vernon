@@ -458,6 +458,7 @@ add_subdirectory(Vernon/arch/tests)
 add_subdirectory(Vernon/scene/tests)
 add_subdirectory(Vernon/math/tests)
 add_subdirectory(Vernon/editor/tests)
+add_subdirectory(Vernon/procedual_generator/tests)
 
 # create tests target for Makefile
 add_custom_target(
@@ -471,4 +472,5 @@ add_custom_target(
             PhysicsUnitTests
             RoboticsUnitTests
             SceneUnitTests
-            MathUnitTests)
+            MathUnitTests
+            ProcedualGeneratorUnitTests)

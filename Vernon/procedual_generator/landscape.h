@@ -1,5 +1,5 @@
-#ifndef DIVIDETREE_H
-#define DIVIDETREE_H
+#ifndef VERNON_LANDSCAPE_H
+#define VERNON_LANDSCAPE_H
 
 #include "render/camera.h"
 #include "utils/parallel.h"
@@ -179,85 +179,83 @@ public:
         return quad_tree_.indexToFlattenId(index);
     }
 
-    void fromTerrainCells(std::unordered_map<std::pair<u32, u32>, TerrainCell> &cells) {
+    /// \brief Bake a frame's worth of per-cell terrain samples into the
+    /// landscape's leaf chunks. Updates the height map, confidence, and layer
+    /// weight at each touched cell, and records every touched chunk in
+    /// \p indices for later flush.
+    ///
+    /// PERF NOTE: avoid (re)introducing scratch unordered_maps keyed on the
+    /// per-cell grid here. Each pixel from a 1080p depth frame can produce its
+    /// own grid cell, so any per-cell heap allocation explodes the cold-heap
+    /// cost on Windows. The accumulators below are intentionally stack-local.
+    /// See `doc/terrain_perf.md` for the full breakdown.
+    void fromTerrainCells(const std::unordered_map<std::pair<u32, u32>, TerrainCell> &cells,
+                          std::unordered_set<TerrainChunkId> &indices) {
         u32 leaf_lod = quad_tree_.lodNum() - 1;
-        u32 chunk_tiles = 1 << leaf_lod;
         u32 resolution_power = parent_->resolutionPower();
         u32 resolution = 1 << resolution_power;
-        std::unordered_map<std::pair<u32, u32>, f32> acc_weight;
-        std::unordered_map<std::pair<u32, u32>, LayerWeight> layer_weight;
 
-        for (auto &[grid, cell] : cells) {
-            auto &points = cell.first;
-            std::sort(points.begin(), points.end(),
-                      [](const auto left, const auto right) { return left.height < right.height; });
-            auto iter = acc_weight.find(grid);
-            if (iter == acc_weight.end()) {
-                acc_weight[grid] = 0;
-                layer_weight[grid].setZero();
-            }
+        for (const auto &[grid, cell] : cells) {
+            const auto &points = cell.first;
+            const auto &meshes = cell.second;
+
+            // Per-cell weight totals — stack only, no heap, no map.
+            f32 total_weight = 0.0f;
+            LayerWeight layer_weight = LayerWeight::Zero();
             for (const auto &point : points) {
-                acc_weight[grid] += point.confidence;
-                LayerWeight weight = LayerWeight::Zero();
-                weight(static_cast<i32>(point.kind)) = point.confidence;
-                layer_weight[grid] += weight;
+                total_weight += point.confidence;
+                layer_weight(static_cast<i32>(point.kind)) += point.confidence;
             }
-            u32 u_idx = grid.first / chunk_tiles;
-            u32 v_idx = grid.second / chunk_tiles;
+            const bool has_terrain = !points.empty() && total_weight > 1e-6f;
+
+            u32 u_idx = grid.first / resolution;
+            u32 v_idx = grid.second / resolution;
             u32 u_internal_idx = grid.first % resolution;
             u32 v_internal_idx = grid.second % resolution;
             std::pair<u32, u32> internal_grid(u_internal_idx, v_internal_idx);
             utils::QuadNodeIndex index{leaf_lod, u_idx, v_idx};
-            // std::cout << "lod=" << leaf_lod << ",u=" << u_idx << ",v=" << v_idx << std::endl;
-            bool update_terrain = true;
-            bool update_mesh = true;
+
+            bool update_terrain = has_terrain;
+            bool update_mesh = !meshes.empty();
             auto reside = hasChunk(index);
             TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
+            indices.insert(flatten_id);
             if (reside == ChunkReside::None) {
-                // write back to binary if memory is high
                 lruEvict();
-                // insert node
                 TerrainChunk chunk;
                 chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
                 chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
-                chunk.layer_weight.resize(resolution * resolution, LayerWeight::Zero());
+                chunk.layer_weight.assign(resolution * resolution, LayerWeight::Zero());
                 chunk.meta_data = parent_->estimateChunkMeta(id_, index);
                 quad_tree_.insert(index, std::move(chunk));
-                // insert front
                 lru_list_.emplace_front(flatten_id);
                 id_to_iter_[flatten_id] = lru_list_.begin();
             } else {
-                // see if chunk in memory or storage
                 if (reside == ChunkReside::InStorage) {
-                    // in storage, lru evict then update chunk data
                     lruEvict();
                     loadChunkFromStorage(index);
                 } else {
-                    // in memory, update lru list
                     auto iter = id_to_iter_[flatten_id];
-                    lru_list_.splice(lru_list_.begin(), // destination
-                                     lru_list_,         // source list
-                                     iter               // iterator to move
-                    );
+                    lru_list_.splice(lru_list_.begin(), lru_list_, iter);
                 }
                 TerrainChunk &chunk = quad_tree_.getNodeData(index);
-                if (chunk.confidence(u_internal_idx, v_internal_idx) > 0.1) {
-                    // excceed confidence bound, skip update height
+                if (chunk.confidence(u_internal_idx, v_internal_idx) > 0.1f) {
+                    // exceeded confidence bound, skip update height
                     update_terrain = false;
                 }
-                if (chunk.meshes.count(internal_grid) && chunk.meshes.at(internal_grid).size() > 2) {
-                    // excceed mesh bound, skip update mesh
-                    update_mesh = false;
+                if (update_mesh) {
+                    auto mesh_iter = chunk.meshes.find(internal_grid);
+                    if (mesh_iter != chunk.meshes.end() && mesh_iter->second.size() > 2) {
+                        // exceeded mesh bound, skip update mesh
+                        update_mesh = false;
+                    }
                 }
             }
-            // must exist in memory here
             TerrainChunk &chunk = quad_tree_.getNodeData(index);
             if (update_terrain) {
-                // default val
                 f32 height = points[0].height;
                 f32 conf = points[0].confidence;
-                f32 acc = 0;
-                f32 total_weight = acc_weight[grid];
+                f32 acc = 0.0f;
                 for (u32 k = 0; k < points.size(); ++k) {
                     acc += points[k].confidence;
                     if (acc >= 0.5f * total_weight) {
@@ -266,18 +264,30 @@ public:
                         break;
                     }
                 }
-                // std::cout << "height=" << height << ",conf=" << conf << ",weight=" << layer_weight[grid] /
-                // total_weight
-                //           << std::endl;
-                // update chunk data
                 chunk.height_map(u_internal_idx, v_internal_idx) = height;
                 chunk.confidence(u_internal_idx, v_internal_idx) = conf;
-                chunk.layer_weight[u_internal_idx * resolution + v_internal_idx] = layer_weight[grid] / total_weight;
+                chunk.layer_weight[(u_internal_idx * resolution) + v_internal_idx] = layer_weight / total_weight;
             }
             if (update_mesh) {
-                chunk.meshes[internal_grid].insert(chunk.meshes[internal_grid].end(), cell.second.begin(),
-                                                   cell.second.end());
+                // Only touch chunk.meshes when there is something to add — this
+                // avoids millions of empty-vector insertions on terrain-only
+                // frames.
+                auto &dst = chunk.meshes[internal_grid];
+                dst.insert(dst.end(), meshes.begin(), meshes.end());
             }
+        }
+    }
+
+    void flush(const std::vector<utils::QuadNodeIndex> &indices) {
+        // write to storage
+        // std::cout << "flush fid=" << id_ << std::endl;
+        for (const auto &index : indices) {
+            TerrainChunk &chunk = quad_tree_.getNodeData(index);
+            StableSerializer serializer;
+            auto path = parent_->getStorageFolder(id_);
+            path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx));
+            // std::cout << "flush path=" << path << std::endl;
+            serializer.write(path.string(), chunk);
         }
     }
 
@@ -314,13 +324,13 @@ private:
         }
     }
     ChunkReside hasChunk(const utils::QuadNodeIndex &index) const {
-        bool in_memory = quad_tree_.hasNode(index);
+        if (quad_tree_.hasNode(index)) {
+            return ChunkReside::InMemory;
+        }
         auto path = parent_->getStorageFolder(id_);
-        // check if in disk or memory
         bool in_storage = std::filesystem::exists(
             path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx)));
-
-        return in_memory ? ChunkReside::InMemory : (in_storage ? ChunkReside::InStorage : ChunkReside::None);
+        return in_storage ? ChunkReside::InStorage : ChunkReside::None;
     }
     void recursiveVisitNode(const utils::QuadNodeIndex &index, const TerrainCameraParam &camera,
                             std::vector<TerrainChunkId> &chunks) const {
@@ -415,8 +425,6 @@ public:
 
     TerrainChunkId getChunkFlattenId(const utils::QuadNodeIndex &index) const;
 
-    void fromTerrainCells(std::unordered_map<std::pair<u32, u32>, TerrainCell> &cells);
-
     void regionSelection(const TerrainCameraParam &camera, std::vector<TerrainChunkId> &chunks) const;
 
 private:
@@ -479,6 +487,8 @@ public:
         static_assert(is_any_same_v<T, f32, f64>, "type should only be f32 or f64");
         return permutation_matrix_[face].cast<T>() * Eigen::Vector3<T>(a, b, 1);
     }
+
+    void flush(u32 fid, const std::vector<utils::QuadNodeIndex> &indices);
 
     void regionSelection(const TerrainCameraParam &camera,
                          std::unordered_map<u32, std::vector<TerrainChunkId>> &chunks) const;

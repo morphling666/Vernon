@@ -167,11 +167,54 @@ def record_to_wav_bytes(cfg: ClientConfig) -> bytes:
     print("✅ Recording complete")
 
     audio_np = np.asarray(recording).astype(np.int16)
+    if audio_np.ndim == 2 and audio_np.shape[1] > 1:
+        audio_np = audio_np.astype(np.int32).mean(axis=1).astype(np.int16)
+    audio_np = audio_np.reshape(-1)
+
+    # --- Recording quality diagnostics ---------------------------------
+    peak = int(np.max(np.abs(audio_np))) if audio_np.size else 0
+    rms = (
+        float(np.sqrt(np.mean(audio_np.astype(np.float32) ** 2)))
+        if audio_np.size
+        else 0.0
+    )
+    # Map RMS to dBFS so the number is interpretable regardless of bit depth.
+    # 16-bit full-scale = 32768. silence → -inf dBFS. normal speech → -30 to -15 dBFS.
+    dbfs = (20 * np.log10(rms / 32768.0)) if rms > 0 else float("-inf")
+    clipping_ratio = float(np.mean(np.abs(audio_np) >= 32000))
+    print(
+        f"   Audio stats: peak={peak}/32768 "
+        f"RMS={rms:.0f} ({dbfs:.1f} dBFS) "
+        f"clipping={clipping_ratio * 100:.2f}%"
+    )
+    if peak < 1500:
+        print(
+            "   ⚠️  Very low volume — raise Windows mic level / enable mic boost."
+        )
+    elif dbfs < -40:
+        print("   ⚠️  Signal weak. Speak closer to the mic or boost mic level.")
+    elif clipping_ratio > 0.01:
+        print("   ⚠️  Audio is clipping — lower mic level in Windows.")
+
+    # Save the most recent recording so you can play it back and hear what
+    # the server actually receives.
+    debug_dir = os.path.join(tempfile.gettempdir(), "chatclient_rec")
+    os.makedirs(debug_dir, exist_ok=True)
+    debug_path = os.path.join(debug_dir, "last_recording.wav")
+    try:
+        import soundfile as _sf
+
+        _sf.write(debug_path, audio_np, cfg.sample_rate, subtype="PCM_16")
+        print(f"   (saved to {debug_path})")
+    except Exception as _e:
+        print(f"   (could not save debug WAV: {_e})")
+    # -------------------------------------------------------------------
+
     seg = AudioSegment(
         audio_np.tobytes(),
         frame_rate=cfg.sample_rate,
         sample_width=2,
-        channels=cfg.channels,
+        channels=1,
     )
     wav_bytes = seg.export(format="wav").read()
     print(f"   Audio size: {len(wav_bytes)} bytes")

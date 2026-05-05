@@ -1,34 +1,39 @@
-from dataclasses import dataclass
-import cv2
-import torch
-from depth_anything_3.api import DepthAnything3
-import urllib.request
-import os
-import numpy as np
-import threading
-from queue import Queue
-from fastapi import FastAPI, Request
-import uvicorn
-import time
+import asyncio
 import math
-from aiortc import RTCPeerConnection, RTCSessionDescription
-from aiortc.contrib.media import MediaRelay
-from starlette.responses import HTMLResponse
+import multiprocessing as mp
+import os
+import struct
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+from queue import Empty, Full
+
+import cv2
+import numpy as np
+import torch
+import uvicorn
+from engine.application import Application
+from engine.render.camera import CVCamera
+from engine.scene.landscape import Points, PointsCloud
+from engine.scene.planet import GlobalPosition, Planet
+from engine.system import System
+from engine.utils.transform import Transform3D
+from fastapi import FastAPI, HTTPException, Request, Response
 from transformers import (
     AutoImageProcessor,
     Mask2FormerForUniversalSegmentation,
-    AutoModelForDepthEstimation,
 )
-from engine.render.camera import CVCamera
-from engine.utils.transform import Transform3D
-from engine.scene.landscape import Points, PointsCloud
-from engine.scene.planet import Anchor, GlobalPosition, Planet
-from engine.system import System
-from engine.application import Application
 
 MODEL_URL = "https://huggingface.co/depth-anything/Depth-Anything-V2-Small/resolve/main/depth_anything_v2_vits.pth"
 MODEL_PATH = "depth_anything_v2_vits.pth"
 EARTH_RADIUS = 6371000
+DEBUG_OUTPUT_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "vision_debug"
+)
+TERRAIN_OUTPUT_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "terrain_data"
+)
 
 
 @dataclass
@@ -36,7 +41,52 @@ class VisionFrame:
     image: np.ndarray
     camera: CVCamera
     anchor: GlobalPosition
-    time_stamp: float
+    timestamp: float
+
+
+def try_push(q: mp.Queue, item) -> bool:
+    try:
+        q.put_nowait(item)
+        return True
+    except Full:
+        return False
+
+
+def to_jsonable(value):
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, tuple):
+        return [to_jsonable(item) for item in value]
+    if isinstance(value, list):
+        return [to_jsonable(item) for item in value]
+    if isinstance(value, dict):
+        return {key: to_jsonable(item) for key, item in value.items()}
+    return value
+
+
+def save_debug_image(timestamp: float, image: np.ndarray) -> None:
+    os.makedirs(DEBUG_OUTPUT_DIR, exist_ok=True)
+    path = os.path.join(DEBUG_OUTPUT_DIR, f"frame_{int(timestamp * 1000)}.jpg")
+    cv2.imwrite(path, image)
+
+
+def save_debug_depth(timestamp: float, depth: np.ndarray) -> None:
+    os.makedirs(DEBUG_OUTPUT_DIR, exist_ok=True)
+    stem = os.path.join(DEBUG_OUTPUT_DIR, f"depth_{int(timestamp * 1000)}")
+
+    finite = depth[np.isfinite(depth)]
+    if finite.size == 0:
+        return
+
+    vmin, vmax = np.percentile(finite, [1, 99])
+    if vmax <= vmin:
+        preview = np.zeros(depth.shape, dtype=np.uint8)
+    else:
+        preview = np.clip((depth - vmin) / (vmax - vmin), 0.0, 1.0)
+        preview = (preview * 255).astype(np.uint8)
+    cv2.imwrite(stem + ".png", preview)
 
 
 def fake_camera_param(width, height):
@@ -51,16 +101,15 @@ def fake_camera_param(width, height):
 
 
 class VisionSystem(System):
-
-    def __init__(self) -> None:
+    def __init__(self, frame_queue: mp.Queue, chunk_queue: mp.Queue) -> None:
         super().__init__()
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
 
         # Download if not exists
-        if not os.path.exists(MODEL_PATH):
-            print(f"Downloading model to {MODEL_PATH}...")
-            urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
-            print("Download complete.")
+        # if not os.path.exists(MODEL_PATH):
+        #     print(f"Downloading model to {MODEL_PATH}...")
+        #     urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
+        #     print("Download complete.")
         # Load Depth Anything model
         # depth_model = DepthAnything3.from_pretrained(
         #     "depth-anything/DA3Metric-Large")
@@ -68,7 +117,7 @@ class VisionSystem(System):
         # self.depth_model.eval()
         # metric3d_vit_small, metric3d_vit_large, metric3d_vit_giant2
         depth_model = torch.hub.load(
-            "yvanyin/metric3d", "metric3d_vit_small", pretrain=True
+            "yvanyin/metric3d", "metric3d_vit_giant2", pretrain=True
         )
         self.depth_model = depth_model.to(self.device)
         self.depth_model.eval()
@@ -105,7 +154,7 @@ class VisionSystem(System):
             )
         )
 
-        self.planet = Planet(EARTH_RADIUS)
+        self.planet = Planet(EARTH_RADIUS, 17, 8, TERRAIN_OUTPUT_DIR)
         # instance name(seg id), terrian position, aabb, transform
         self.objects = []
         self.num_classes = len(self.seg_id2label)
@@ -113,25 +162,20 @@ class VisionSystem(System):
         self.seg_color_map = np.random.randint(
             0, 255, size=(self.num_classes, 3), dtype=np.uint8
         )
-        self.frames = Queue()
-        # fake input
-        self.frames.put(
-            VisionFrame(
-                self.road_img,
-                fake_camera_param(
-                    self.road_img.shape[1], self.road_img.shape[0]
-                ),
-                GlobalPosition(0, 0, 0),
-                0,
-            )
-        )
-        self.terrians = Queue()
 
-    # def start(self):
-    #     # load builtin assets
-    #     self.scene.load_builtin_assets()
-    #     # load chunks near camera pos
-    #     self.scene.load_landscape()
+        self.frame_queue = frame_queue
+        self.chunk_queue = chunk_queue
+        # fake input
+        # self.frames.put(
+        #     VisionFrame(
+        #         self.road_img,
+        #         fake_camera_param(
+        #             self.road_img.shape[1], self.road_img.shape[0]
+        #         ),
+        #         GlobalPosition(0, 0, 0),
+        #         0,
+        #     )
+        # )
 
     def infer_depth(self, frame, extrinsics=None, intrinsics=None):
         # 2. Resize (simple & robust)
@@ -285,266 +329,454 @@ class VisionSystem(System):
             y1, y2 = ys.min(), ys.max()
             cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 0), 2)
 
-    def push_frame(self, frame):
-        self.frames.put(frame)
+    def _frame_from_packet(self, packet: dict) -> VisionFrame | None:
+        encoded = np.frombuffer(packet["image_data"], dtype=np.uint8)
+        img = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
+        if img is None:
+            print("[vision] WARN failed to decode uploaded image")
+            return None
+        # save_debug_image(packet["timestamp"], img)
 
-    def update(self):
-        # generate data for each frame
-        while not self.frames.empty():
-            begin = time.time()
-            frame = self.frames.get()
-            segmentation, segments_info = self.infer_panoptic(frame.image)
+        transform = Transform3D(
+            translate=np.array(packet["translation"], dtype=float),
+            rotation=np.array(packet["rotation"], dtype=np.float32),
+        )
+        camera = CVCamera(
+            packet["fx"],
+            packet["fy"],
+            packet["cx"],
+            packet["cy"],
+            transform,
+        )
+        anchor = GlobalPosition(
+            latitude=packet["latitude"],
+            longitude=packet["longitude"],
+            altitude=packet["altitude"],
+        )
+        print(
+            f"lat={anchor.latitude}, lon={anchor.longitude}, alt={anchor.altitude}"
+        )
+        print(f"fx={camera.fx}, fy={camera.fy}, cx={camera.cx}, cy={camera.cy}")
+        print(
+            f"rotation={camera.transform.rotation}\n, translation={camera.transform.translate}"
+        )
+        return VisionFrame(img, camera, anchor, packet["timestamp"])
 
-            # Depth estimation
-            depth, confidence = self.infer_depth(
-                cv2.cvtColor(frame.image, cv2.COLOR_BGR2RGB)
-            )  # HxW raw depth map
-            infer = time.time()
-            image_h, image_w = frame.image.shape[:2]
-            camera = frame.camera
+    def process_frame(self, frame: VisionFrame):
+        segmentation, segments_info = self.infer_panoptic(frame.image)
 
-            H_d, W_d = depth.shape
-            # {type: {label_name: [pos, confidence]}}
-            points_cloud = PointsCloud()
-            for seg in segments_info:
-                label_id = seg["label_id"]
-                label_name = self.seg_id2label[label_id]
+        # Depth estimation
+        depth, confidence = self.infer_depth(
+            cv2.cvtColor(frame.image, cv2.COLOR_BGR2RGB)
+        )  # HxW raw depth map
+        # save_debug_depth(frame.timestamp, depth)
 
-                target = (
-                    points_cloud.terrain
-                    if label_name in ["road", "bridge", "floor", "earth"]
-                    else points_cloud.objects
-                )
-                if label_name in ["water", "sky", "river", "people"]:
-                    continue
-                seg_id = seg["id"]
+        image_h, image_w = frame.image.shape[:2]
+        camera = frame.camera
 
-                mask = (segmentation == seg_id).cpu().numpy()
-                # (v,u) coordinates in segmentation resolution
-                vs_s, us_s = np.where(mask)
+        H_d, W_d = depth.shape
+        # {type: {label_name: [pos, confidence]}}
+        points_cloud = PointsCloud()
+        for seg in segments_info:
+            label_id = seg["label_id"]
+            label_name = self.seg_id2label[label_id]
 
-                # map to depth resolution
-                us_d = (us_s / image_w * W_d).astype(int)
-                vs_d = (vs_s / image_h * H_d).astype(int)
+            target = (
+                points_cloud.terrain
+                if label_name in ["road", "bridge", "floor", "earth"]
+                else points_cloud.objects
+            )
+            if label_name in ["water", "sky", "river", "people"]:
+                continue
+            seg_id = seg["id"]
 
-                # clamp to valid range
-                us_d = np.clip(us_d, 0, W_d - 1)
-                vs_d = np.clip(vs_d, 0, H_d - 1)
+            mask = (segmentation == seg_id).cpu().numpy()
+            # (v,u) coordinates in segmentation resolution
+            vs_s, us_s = np.where(mask)
 
-                # get depth values
-                depths = depth[vs_d, us_d]
-                confs = confidence[vs_d, us_d]
-                target[label_name] = Points(
-                    camera.ndc_to_world(us_s, vs_s, depths), confs, label_name
-                )
+            # map to depth resolution
+            us_d = (us_s / image_w * W_d).astype(int)
+            vs_d = (vs_s / image_h * H_d).astype(int)
 
-            terrain_data, mesh_data = self.planet.generate_chunk(
-                points_cloud, Anchor(frame.anchor, camera.transform.rotation)
+            # clamp to valid range
+            us_d = np.clip(us_d, 0, W_d - 1)
+            vs_d = np.clip(vs_d, 0, H_d - 1)
+
+            # get depth values
+            depths = depth[vs_d, us_d]
+            confs = confidence[vs_d, us_d]
+            target[label_name] = Points(
+                camera.ndc_to_world(us_s, vs_s, depths), confs, label_name
             )
 
-            # tile_queue.put(tile_info)
-            end = time.time()
-            gap_ms = (end - begin) * 1000
-            infer_ms = (infer - begin) * 1000
-            # print(f"frame ts={frame.time_stamp*1000:.3f} ms")
-            print(f"infer time={infer_ms:.3f} ms,elapse time={gap_ms:.3f} ms")
+        return self.planet.generate_chunk(points_cloud, frame.anchor, camera)
+
+    def update(self):
+        try:
+            packet = self.frame_queue.get_nowait()
+        except Empty:
+            return
+
+        begin = time.time()
+        frame = self._frame_from_packet(packet)
+        if frame is None:
+            return
+
+        chunks = self.process_frame(frame)
+
+        for chunk in chunks:
+            chunk_packet = {
+                "fid": chunk.fid,
+                "lod": chunk.lod,
+                "u_idx": chunk.u_idx,
+                "v_idx": chunk.v_idx,
+            }
+            try_push(self.chunk_queue, chunk_packet)
+
+        end = time.time()
+        gap_ms = (end - begin) * 1000
+        # print(f"frame ts={frame.time_stamp*1000:.3f} ms")
+        print(f"elapse time={gap_ms:.3f} ms")
 
 
-class WebRTCServer:
-    HTML_PAGE = """
-    <!DOCTYPE html>
-    <html>
-    <body>
-    <video id="video" autoplay playsinline></video>
-    <script>
-    async function start() {
-      const pc = new RTCPeerConnection();
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      stream.getTracks().forEach(track => pc.addTrack(track, stream));
+class Server:
+    # Chat / LLM / TTS live in a SEPARATE process (chat_server_standalone.py
+    # on port 8080) because Vernon's C++ engine dispatches System callbacks
+    # into Python every tick, holding the GIL long enough that any Python
+    # code in this process (funasr glue, TTS wrappers, etc.) gets starved.
+    # Fix: physical isolation. The engine runs here, ASR runs there. This
+    # process reverse-proxies the chat endpoints so the external client
+    # (and ngrok) only sees a single URL.
+    CHAT_UPSTREAM = "http://127.0.0.1:8080"
+    # Routes currently registered in chat_server.py. Add to this tuple
+    # when ChatServer grows more endpoints.
+    #   - exact = only this path, no /{rest:path} suffix (safe for "/")
+    #   - prefix = exact + /{rest:path} variant (e.g. /llm/chat works once
+    #     ChatServer grows an /llm/* family)
+    CHAT_PROXY_EXACT_PATHS = (
+        "/",
+        "/process_audio_with_voice_stream",
+    )
+    CHAT_PROXY_PREFIX_PATHS = ()
 
-      pc.ontrack = ev => {
-        document.getElementById("video").srcObject = ev.streams[0];
-      };
-
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-
-      const res = await fetch("/offer", {
-        method: "POST",
-        body: JSON.stringify(pc.localDescription),
-        headers: { "Content-Type": "application/json" }
-      });
-
-      const answer = await res.json();
-      await pc.setRemoteDescription(answer);
-    }
-
-    start();
-    </script>
-    </body>
-    </html>
-    """
-
-    def __init__(self, vision_system, host="0.0.0.0", port=8000):
+    def __init__(
+        self,
+        frame_queue: mp.Queue,
+        chunk_queue: mp.Queue,
+        host="0.0.0.0",
+        port=8000,
+    ):
+        self.frame_queue = frame_queue
+        self.chunk_queue = chunk_queue
         self.host = host
         self.port = port
-        self.vision_system = vision_system
         self.app = FastAPI()
-        self.pcs = set()
-        self.relay = MediaRelay()
-
         self._register_routes()
+        self._register_chat_proxy()
 
     def _register_routes(self):
+        # UE5.7 with LWC: FRotator and FVector are 3 doubles each, but the wire
+        # format the client now sends does NOT use those types — it ships an
+        # OpenCV-convention pose computed on-device:
+        #
+        #   double Anchor.Lat / Lon / Alt        (24)
+        #   uint8  Mode                           (1)   0=GPSPreferred, 1=SlamFallback
+        #   float  Intrinsics.Fx / Fy / Cx / Cy  (16)  (already rotated to match image)
+        #   float  R[9]   row-major, camera->world (36)  proper rotation, det=+1
+        #   float  t[3]   meters                    (12)  camera origin in CV world
+        #   uint32 ImageBytes                       (4)
+        #   uint8 * ImageBytes                      JPEG OR PNG bytes
+        # Header total = 93 bytes.
+        #
+        # Conventions baked into R, t (must match ARTrackerActor.cpp::ComputeOpenCVCameraPose):
+        #   - CV camera (after the upright image rotation): +X right, +Y down, +Z forward.
+        #   - CV world: UE GravityAndHeading world with Y flipped to right-handed.
+        #               +X = north, +Y = west, +Z = up.
+        #   - Pose is camera-to-world: P_world = R @ P_cam + t  (t in meters).
+        _ARTRACKER_FMT = "<dddBffff9f3fI"
+        _ARTRACKER_HEADER_SIZE = struct.calcsize(_ARTRACKER_FMT)
 
-        @self.app.get("/")
-        async def index():
-            return HTMLResponse(self.HTML_PAGE)
+        @self.app.head("/upload")
+        async def upload_head():
+            # UE client prewarms the TCP+TLS socket with a HEAD on BeginPlay.
+            return None
 
-        @self.app.post("/offer")
-        async def offer(offer: dict):
-            pc = RTCPeerConnection()
-            self.pcs.add(pc)
+        @self.app.post("/upload")
+        async def upload(request: Request):
+            body = await request.body()
+            if len(body) < _ARTRACKER_HEADER_SIZE:
+                raise HTTPException(
+                    400,
+                    f"payload too small: {len(body)} < {_ARTRACKER_HEADER_SIZE}",
+                )
+            fields = struct.unpack(
+                _ARTRACKER_FMT, body[:_ARTRACKER_HEADER_SIZE]
+            )
+            (
+                lat,
+                lon,
+                alt,
+                mode,
+                fx,
+                fy,
+                cx,
+                cy,
+                r00,
+                r01,
+                r02,
+                r10,
+                r11,
+                r12,
+                r20,
+                r21,
+                r22,
+                tx,
+                ty,
+                tz,
+                image_bytes,
+            ) = fields
+            expected = _ARTRACKER_HEADER_SIZE + image_bytes
+            if len(body) != expected:
+                raise HTTPException(
+                    400,
+                    f"length mismatch: got {len(body)}, "
+                    f"header says {_ARTRACKER_HEADER_SIZE}+{image_bytes}={expected}",
+                )
+            image_data = body[_ARTRACKER_HEADER_SIZE:]
+            if image_bytes > 0:
+                # Sniff the magic header. Both PNG (\x89PNG\r\n\x1a\n) and JPEG
+                # (\xff\xd8\xff) are accepted; the client picks based on the
+                # bUsePngLossless UPROPERTY. Reject anything else loudly so a
+                # corrupted/misframed payload doesn't silently get saved as ".jpg".
+                if not (
+                    image_data.startswith(b"\xff\xd8\xff")
+                    or image_data.startswith(b"\x89PNG\r\n\x1a\n")
+                ):
+                    raise HTTPException(
+                        400,
+                        f"unknown image format (first 8 bytes: {image_data[:8]!r})",
+                    )
+                packet = {
+                    "image_data": image_data,
+                    "latitude": lat,
+                    "longitude": lon,
+                    "altitude": alt,
+                    "fx": fx,
+                    "fy": fy,
+                    "cx": cx,
+                    "cy": cy,
+                    "rotation": [
+                        [r00, r01, r02],
+                        [r10, r11, r12],
+                        [r20, r21, r22],
+                    ],
+                    "translation": [tx, ty, tz],
+                    "timestamp": time.time(),
+                }
+                result = try_push(self.frame_queue, packet)
+                message = "Upload success" if result else "Frame queue is full"
+                return {"result": result, "message": message}
 
-            @pc.on("track")
-            async def on_track(track):
+            return {"result": False, "message": "No image data"}
+
+        @self.app.post("/get_chunks")
+        async def get_chunks(request: Request):
+            chunks = []
+            while True:
                 try:
-                    while True:
-                        frame = await track.recv()
-                        img = frame.to_ndarray(format="bgr24")
-                        # push frame into VisionSystem queue
-                        self.vision_system.push_frame(
-                            VisionFrame(img, time.time())
-                        )
-                except Exception as e:
-                    print("Track closed:", e)
+                    chunk = self.chunk_queue.get_nowait()
+                    chunks.append(chunk)
+                except Empty:
+                    break
+            body = bytearray()
+            body += struct.pack("<I", len(chunks))
+            for chunk in chunks:
+                fid = chunk["fid"]
+                lod = chunk["lod"]
+                u_idx = chunk["u_idx"]
+                v_idx = chunk["v_idx"]
+                filename = os.path.join(
+                    TERRAIN_OUTPUT_DIR,
+                    f"face{fid}",
+                    f"lod{lod}_u{u_idx}_v{v_idx}.bin",
+                )
+                data = b""
+                with open(filename, "rb") as f:
+                    data = f.read()
+                body += struct.pack(
+                    "<IIIII",
+                    fid,
+                    lod,
+                    u_idx,
+                    v_idx,
+                    len(data),
+                )
+                print(
+                    f"send back data chunk fid={chunk['fid']}, "
+                    f"lod={chunk['lod']}, u_idx={chunk['u_idx']}, "
+                    f"v_idx={chunk['v_idx']}, data_len={len(data)}"
+                )
+                body += data
+            return Response(bytes(body), media_type="application/octet-stream")
 
-            await pc.setRemoteDescription(RTCSessionDescription(**offer))
-            answer = await pc.createAnswer()
-            await pc.setLocalDescription(answer)
-            return pc.localDescription
+    def _register_chat_proxy(self):
+        # Forward chat endpoints to the standalone chat server process.
+        # Streaming is critical: /process_audio_with_voice_stream emits PCM
+        # chunks progressively, so we proxy bidirectionally in streaming mode
+        # and never buffer the body.
+        import httpx
+        from fastapi import Request as _Req
+        from starlette.responses import StreamingResponse
+
+        upstream = self.CHAT_UPSTREAM
+        # Shared client with keep-alive so every request doesn't pay for a
+        # fresh TCP handshake to localhost.
+        client = httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=5.0))
+
+        async def _proxy(request: _Req):
+            target_url = upstream + request.url.path
+            if request.url.query:
+                target_url += "?" + request.url.query
+
+            # Drop hop-by-hop headers; forward everything else so X-Preset,
+            # ngrok-skip-browser-warning, etc. reach the chat server.
+            hop = {"host", "content-length", "transfer-encoding", "connection"}
+            fwd_headers = {
+                k: v for k, v in request.headers.items() if k.lower() not in hop
+            }
+
+            body = await request.body()
+            upstream_req = client.build_request(
+                request.method,
+                target_url,
+                headers=fwd_headers,
+                content=body,
+            )
+            resp = await client.send(upstream_req, stream=True)
+
+            # Pass-through streaming body; bytes go straight from upstream
+            # to the external client without landing in our GIL-sensitive
+            # Python code.
+            async def _body_iter():
+                try:
+                    async for chunk in resp.aiter_raw():
+                        yield chunk
+                finally:
+                    await resp.aclose()
+
+            resp_headers = {
+                k: v for k, v in resp.headers.items() if k.lower() not in hop
+            }
+            return StreamingResponse(
+                _body_iter(),
+                status_code=resp.status_code,
+                headers=resp_headers,
+                media_type=resp.headers.get("content-type"),
+            )
+
+        methods = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"]
+        for path in self.CHAT_PROXY_EXACT_PATHS:
+            self.app.add_api_route(path, _proxy, methods=methods)
+        for path in self.CHAT_PROXY_PREFIX_PATHS:
+            self.app.add_api_route(path, _proxy, methods=methods)
+            self.app.add_api_route(
+                path + "/{rest:path}",
+                _proxy,
+                methods=methods,
+            )
 
     def start(self):
-        uvicorn.run(self.app, host=self.host, port=self.port, reload=False)
+        uvicorn.run(
+            self.app,
+            host=self.host,
+            port=self.port,
+            reload=False,
+        )
 
 
 class ServerApp(Application):
-
-    def __init__(self):
+    def __init__(self, frame_queue: mp.Queue, chunk_queue: mp.Queue):
         super().__init__()
-        vison_system = VisionSystem()
-        self._rtc_server = WebRTCServer(vison_system)
-        web_thread = threading.Thread(
-            target=self._rtc_server.start, daemon=True
-        )
-        web_thread.start()
+        vison_system = VisionSystem(frame_queue, chunk_queue)
         id = self.add_system(system=vison_system)
         print(f"system id={id}")
 
 
-def display_segment():
-    sys = VisionSystem()
-    sys.update()
-    # img = sys.road_img  # BGR image (H,W,3)
-    # # segment
-    # print(f"img shape={img.shape}")
-    # segmentation, segments_info = sys.infer_panoptic(img)
-    # color_seg, color_map = sys.panoptic_to_color(segmentation, segments_info)
-    # overlay = cv2.addWeighted(img, 0.4, color_seg, 0.6, 0)
-    # sys.draw_panoptic_labels(overlay, segmentation, segments_info)
+def spawn_chat_server():
+    # Run chat / ASR / LLM / TTS in its own Python process so it does not
+    # share the GIL with Vernon's main-thread tick loop.
+    here = os.path.dirname(os.path.abspath(__file__))
+    target = os.path.join(here, "chat_server.py")
+    if not os.path.isfile(target):
+        print(
+            f"chat_server.py not found at {target}; "
+            f"chat endpoints will return 502 until you start it manually."
+        )
+        return None
 
-    # # depth
-    # depth, confidence = sys.infer_depth(
-    #     cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-    # )  # HxW raw depth map
+    creationflags = 0
+    if os.name == "nt":
+        creationflags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    proc = subprocess.Popen(
+        [sys.executable, target], creationflags=creationflags
+    )
+    print(
+        f"Spawned chat server subprocess pid={proc.pid} "
+        f"(listening on :8080, proxied via :8000)"
+    )
+    return proc
 
-    # # Option 1: percentile-based clipping (recommended)
-    # vmin = np.percentile(depth, 5)
-    # vmax = np.percentile(depth, 95)
-    # depth_clip = np.clip(depth, vmin, vmax)
 
-    # # Option 2: log scaling (good for wide range)
-    # depth_log = np.log1p(depth_clip)
+def terminate_subprocess(proc, name: str) -> None:
+    if proc is None or proc.poll() is not None:
+        return
+    print(f"Terminating {name} pid={proc.pid}")
+    proc.terminate()
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=5)
 
-    # # Normalize 0-255
-    # depth_display = (
-    #     255
-    #     * (depth_log - depth_log.min())
-    #     / (depth_log.max() - depth_log.min())
-    # )
-    # depth_display = depth_display.astype(np.uint8)
 
-    # # Apply colormap
-    # depth_display = cv2.applyColorMap(depth_display, cv2.COLORMAP_JET)
+def terminate_mp_process(proc: mp.Process, name: str) -> None:
+    if proc is None or not proc.is_alive():
+        return
+    print(f"Terminating {name} pid={proc.pid}")
+    proc.terminate()
+    proc.join(timeout=5)
+    if proc.is_alive():
+        proc.kill()
+        proc.join(timeout=5)
 
-    # scale = 0.4  # 50%
-    # depth_h, depth_w = depth_display.shape[:2]
 
-    # depth_resized = cv2.resize(
-    #     depth_display,
-    #     (int(depth_w * scale), int(depth_h * scale)),
-    #     interpolation=cv2.INTER_AREA,
-    # )
-    # overlay_h, overlay_w = overlay.shape[:2]
-
-    # overlay_resized = cv2.resize(
-    #     overlay,
-    #     (int(overlay_w * scale), int(overlay_h * scale)),
-    #     interpolation=cv2.INTER_AREA,
-    # )
-    # # combined = cv2.hconcat([overlay_resized, depth_resized])
-    # camera = fake_camera_param(overlay_w, overlay_h)
-    # H_d, W_d = depth.shape
-    # world_pos = []
-    # for seg in segments_info:
-    #     label_id = seg["label_id"]
-    #     label_name = sys.seg_model.config.id2label[label_id]
-
-    #     if label_name not in ["plant", "road", "bridge"]:
-    #         continue
-    #     seg_id = seg["id"]
-
-    #     mask = (segmentation == seg_id).cpu().numpy()
-    #     # (v,u) coordinates in segmentation resolution
-    #     vs_s, us_s = np.where(mask)
-
-    #     # map to depth resolution
-    #     us_d = (us_s / overlay_w * W_d).astype(int)
-    #     vs_d = (vs_s / overlay_h * H_d).astype(int)
-
-    #     # clamp to valid range
-    #     us_d = np.clip(us_d, 0, W_d - 1)
-    #     vs_d = np.clip(vs_d, 0, H_d - 1)
-
-    #     # get depth values
-    #     depths = depth[vs_d, us_d]
-    #     print(
-    #         f"u shape={us_s.shape} v shape={vs_s.shape}, depth shape={depths.shape}"
-    #     )
-    #     world_pos.append(camera.ndc_to_world(us_s, vs_s, depths))
-    #     # for u, v, z in zip(us_s, vs_s, depths):
-    #     #     world_pos.append(camera.ndc_to_world(u, v, z))
-    # print(f"world_pos={len(world_pos)}")
-    # # Combine all 3D points into a single array
-    # # all_points = np.vstack(world_pos)  # shape: (N, 3)
-    # all_points = np.hstack(world_pos)  # shape: (3, N)
-    # print(f"all_points={all_points.shape}")
-    # # Write to text file
-    # output_file = "points_3d.txt"
-    # with open(output_file, "w") as f:
-    #     for pt in all_points.T:
-    #         f.write(f"{pt[0]} {pt[1]} {pt[2]}\n")
-
-    # print(f"Saved {all_points.shape[0]} 3D points to {output_file}")
-    # print(
-    #     f"depth_w={depth_w}, depth_h={depth_h}, overlay_w={overlay_w}, overlay_h={overlay_h}"
-    # )
-    # cv2.imshow("Semantic Segmentation", overlay_resized)
-    # cv2.waitKey(0)
-    # cv2.destroyAllWindows()
+def run_fastapi_process(frame_queue, chunk_queue):
+    server = Server(frame_queue, chunk_queue, host="0.0.0.0", port=8000)
+    server.start()
 
 
 if __name__ == "__main__":
-    display_segment()
-    # with ServerApp() as app:
-    #     app.run()
+    ctx = mp.get_context("spawn")
+    frame_queue = ctx.Queue(maxsize=2)
+    chunk_queue = ctx.Queue(maxsize=20)
+    chat_proc = spawn_chat_server()
+
+    api_proc = ctx.Process(
+        target=run_fastapi_process,
+        args=(frame_queue, chunk_queue),
+        daemon=False,
+    )
+    api_proc.start()
+    try:
+        # run worker app
+        with ServerApp(frame_queue, chunk_queue) as app:
+            app.run()
+    except KeyboardInterrupt:
+        print("Shutdown requested")
+    finally:
+        terminate_mp_process(api_proc, "FastAPI server")
+        terminate_subprocess(chat_proc, "chat server")
+        frame_queue.close()
+        chunk_queue.close()
+        frame_queue.join_thread()
+        chunk_queue.join_thread()

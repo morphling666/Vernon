@@ -54,17 +54,26 @@ void PyLandscape::addMesh(const std::string &label, const Eigen::Ref<const Eigen
 }
 
 void PyLandscape::commit() {
-    landscape_.fromTerrainCells(cells_);
+    // landscape_.fromTerrainCells(cells_);
     cells_.clear();
 }
 
-PyPlanet::PyPlanet(f64 raduis, u32 lod_num, u32 resolution_power) : planet_(raduis, lod_num, resolution_power) {}
+PyPlanet::PyPlanet(f64 raduis, u32 lod_num, u32 resolution_power, std::string storage_path)
+    : planet_(raduis, lod_num, resolution_power, storage_path) {}
 
 void PyPlanet::addPointsCloud(const std::string &label, const Eigen::Ref<const Eigen::MatrixXd> &local_pos,
                               const Eigen::Ref<const Eigen::VectorXd> &confidence) {
     auto iter = layer_kind_map.find(label);
     if (iter == layer_kind_map.end()) {
-        std::cout << "Warning: " << label << "is not supported yet" << std::endl;
+        std::cout << "Warning: terrain " << label << " is not supported yet\n";
+        return;
+    }
+    if (local_pos.rows() != 3) {
+        std::cout << "Warning: PyPlanet::addPointsCloud expects local_pos with shape (3, N)\n";
+        return;
+    }
+    if (confidence.size() != local_pos.cols()) {
+        std::cout << "Warning: PyPlanet::addPointsCloud expects one confidence value per point\n";
         return;
     }
     points_data_.emplace_back(PointsData{iter->second, local_pos, confidence});
@@ -74,22 +83,36 @@ void PyPlanet::addMesh(const std::string &label, const Eigen::Ref<const Eigen::V
                        f64 height, f64 yaw) {
     auto iter = mesh_kind_map.find(label);
     if (iter == mesh_kind_map.end()) {
-        std::cout << "Warning: " << label << "is not supported yet" << std::endl;
+        std::cout << "Warning: mesh " << label << " is not supported yet\n";
+        return;
+    }
+    if (center.size() != 3) {
+        std::cout << "Warning: PyPlanet::addMesh expects center with 3 elements\n";
         return;
     }
     Eigen::Matrix3f orient = Eigen::Matrix3f::Identity();
-    orient(0, 0) = std::cos(yaw);
-    orient(0, 1) = std::sin(yaw);
-    orient(1, 0) = -std::sin(yaw);
-    orient(1, 1) = std::cos(yaw);
+    orient(0, 0) = static_cast<f32>(std::cos(yaw));
+    orient(0, 1) = static_cast<f32>(std::sin(yaw));
+    orient(1, 0) = static_cast<f32>(-std::sin(yaw));
+    orient(1, 1) = static_cast<f32>(std::cos(yaw));
 
-    mesh_data_.emplace_back(MeshData{iter->second, center, Eigen::Vector3f(length, width, height), std::move(orient)});
+    mesh_data_.emplace_back(
+        MeshData{iter->second, center,
+                 Eigen::Vector3f(static_cast<f32>(length), static_cast<f32>(width), static_cast<f32>(height)),
+                 std::move(orient)});
 }
 
-std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commit(f64 lat, f64 lon, f64 alt, f64 cx, f64 cy, f64 focus_x,
-                                                             f64 focus_y,
+std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commit(f64 lat, f64 lon, f64 alt,
                                                              const Eigen::Ref<const Eigen::VectorXd> &local_origin,
                                                              const Eigen::Ref<const Eigen::MatrixXd> &local_rotation) {
+    if (local_origin.size() != 3) {
+        std::cout << "Warning: PyPlanet::commit expects local_origin with 3 elements\n";
+        return {};
+    }
+    if (local_rotation.rows() != 3 || local_rotation.cols() != 3) {
+        std::cout << "Warning: PyPlanet::commit expects local_rotation with shape (3, 3)\n";
+        return {};
+    }
     // build cells
     std::unordered_map<u32, std::unordered_map<std::pair<u32, u32>, TerrainCell>> cells;
 
@@ -116,9 +139,9 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commit(f64 lat, f64 lon, f
             f64 conf = points.confidence(i);
             f64 height = world_pos.norm() - radius;
             auto [fid, u_idx, v_idx] = Planet::mapToTile(world_pos, max_lod);
-            TerrainSurfaceCell tv{static_cast<f32>(height), static_cast<f32>(conf), points.kind};
+            TerrainSurfaceCell terrain_cell{static_cast<f32>(height), static_cast<f32>(conf), points.kind};
             std::pair<u32, u32> grid(u_idx, v_idx);
-            cells[fid][grid].first.emplace_back(tv);
+            cells[fid][grid].first.emplace_back(terrain_cell);
         }
     }
     // build mesh
@@ -131,26 +154,30 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commit(f64 lat, f64 lon, f
             MeshMetaData{mesh.kind, static_cast<f32>(center_height), mesh.size, mesh.orient});
     }
 
-    PerspCameraParam param;
-    param.fov = focus_x;
-    param.eye = local_origin.cast<f32>();
-    param.focus = (local_origin - local_rotation.col(2)).cast<f32>();
-    PerspectiveCamera camera(param, Eigen::Vector3f(0, 0, 1));
     // build planet
-    for (auto &[fid, cells] : cells) {
-        planet_.getLandscape(fid)->fromTerrainCells(cells);
+    std::unordered_map<u32, std::unordered_set<TerrainChunkId>> fid_to_indices;
+    for (auto &[fid, terrain_cells] : cells) {
+        // sort cell samples by height
+        for (auto &[grid, cell] : terrain_cells) {
+            auto &points = cell.first;
+            std::sort(points.begin(), points.end(),
+                      [](const auto left, const auto right) { return left.height < right.height; });
+        }
+        planet_.getLandscape(fid)->fromTerrainCells(terrain_cells, fid_to_indices[fid]);
     }
-    // frustum culling
-    std::unordered_map<u32, std::vector<TerrainChunkId>> chunks;
-    planet_.regionSelection(calculateTerrainCameraParam(camera, anchor_ecef, enu_basis), chunks);
-    // prepare data
+
+    // involved chunks
     std::vector<std::tuple<u32, u32, u32, u32>> data;
-    for (const auto &[fid, chunk_ids] : chunks) {
+    for (const auto &[fid, chunk_ids] : fid_to_indices) {
+        std::vector<utils::QuadNodeIndex> indices;
         for (const auto &flatten_id : chunk_ids) {
             auto index = planet_.getChunkIndex(fid, flatten_id);
             data.emplace_back(std::tuple{fid, index.lod, index.u_idx, index.v_idx});
+            indices.emplace_back(index);
         }
+        planet_.flush(fid, indices);
     }
+
     points_data_.clear();
     mesh_data_.clear();
 

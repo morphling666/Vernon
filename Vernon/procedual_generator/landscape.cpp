@@ -194,10 +194,6 @@ TerrainChunkId Landscape::getChunkFlattenId(const utils::QuadNodeIndex &index) c
     return landscape_.getChunkFlattenId(index);
 }
 
-void Landscape::fromTerrainCells(std::unordered_map<std::pair<u32, u32>, TerrainCell> &cells) {
-    landscape_.fromTerrainCells(cells);
-}
-
 void Landscape::regionSelection(const TerrainCameraParam &camera, std::vector<TerrainChunkId> &chunks) const {
     landscape_.regionSelection(camera, chunks);
 }
@@ -412,6 +408,8 @@ LandscapeNode<Planet> *Planet::getLandscape(u32 idx) {
     }
     return landscapes_[idx].get();
 }
+
+void Planet::flush(u32 fid, const std::vector<utils::QuadNodeIndex> &indices) { landscapes_[fid]->flush(indices); }
 
 void Planet::regionSelection(const TerrainCameraParam &camera,
                              std::unordered_map<u32, std::vector<TerrainChunkId>> &chunks) const {

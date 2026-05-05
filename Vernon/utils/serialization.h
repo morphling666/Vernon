@@ -63,8 +63,7 @@ template <typename T> T fromLittleEndian(T v, bool swap) {
 
 #define BASIC_TYPE_DESERIALIZE(Type)                                                                                   \
     template <> void deserialize(BinaryDeserializer &s, Type &obj) {                                                   \
-        memcpy(&obj, s.str().data(), sizeof(Type));                                                                    \
-        s.str() = s.str().substr(sizeof(Type));                                                                        \
+        s.readBytes(reinterpret_cast<char *>(&obj), sizeof(Type));                                                     \
         obj = fromLittleEndian(obj, !hostIsLittleEndian());                                                            \
     }                                                                                                                  \
     template <> void deserialize(nlohmann::json &val, const std::string &name, Type &obj) {                            \
@@ -359,6 +358,21 @@ template <> void deserialize(BinaryDeserializer &s, std::string &obj);
 class BinaryDeserializer {
 public:
     BinaryDeserializer(std::string bin) : binary_(std::move(bin)) {}
+
+    /// \brief Read raw bytes from the current cursor and advance it. O(n) in
+    /// the bytes read, NOT in the bytes remaining (the previous implementation
+    /// used substr() per primitive read, which made deserialization O(N^2) in
+    /// the file size — a 2 MB chunk took ~70 s on the first load).
+    void readBytes(char *dst, std::size_t n) {
+        if (pos_ + n > binary_.size()) {
+            std::cerr << "BinaryDeserializer: read past end (pos=" << pos_ << ", n=" << n << ", size=" << binary_.size()
+                      << ")" << std::endl;
+            return;
+        }
+        std::memcpy(dst, binary_.data() + pos_, n);
+        pos_ += n;
+    }
+
     template <typename SerializableType> void operator>>(SerializableType &obj) { deserialize(*this, obj); }
     template <typename SerializableType> void operator>>(SerializableType *obj) { deserialize(*this, obj); }
     template <typename SerializableType> void operator>>(std::vector<SerializableType> &obj) {
@@ -419,11 +433,17 @@ public:
         deserialize(*this, obj);
     }
     template <typename DataType> void operator>>(Eigen::Quaternion<DataType> &obj) { deserialize(*this, obj); }
-    void reset(std::string bin) { binary_ = std::move(bin); }
+    void reset(std::string bin) {
+        binary_ = std::move(bin);
+        pos_ = 0;
+    }
     std::string &str() { return binary_; }
+    std::size_t pos() const { return pos_; }
+    void setPos(std::size_t p) { pos_ = p; }
 
 private:
     std::string binary_;
+    std::size_t pos_{0};
 };
 
 /// \brief terrain data header

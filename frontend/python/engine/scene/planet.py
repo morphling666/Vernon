@@ -1,11 +1,12 @@
 from dataclasses import dataclass
+
 import numpy as np
 from engine.lib_loader import libvcore
 from engine.scene.landscape import (
-    obb_extent_2d,
-    pca_2d_weighted,
-    estimate_yaw,
     PointsCloud,
+    estimate_yaw,
+    obb_center_world,
+    obb_extent_2d,
 )
 
 
@@ -16,7 +17,9 @@ class GlobalPosition:
     """
 
     @staticmethod
-    def gps_to_unit(latitude: float, longitude: float) -> np.ndarray:
+    def gps_to_unit_from_degrees(
+        latitude: float, longitude: float
+    ) -> np.ndarray:
         """
         Compute ECEF(Earth-centered Earth-fixed)
         """
@@ -28,16 +31,19 @@ class GlobalPosition:
         return np.array([x, y, z])
 
     def gps_to_unit(self) -> np.ndarray:
-        return GlobalPosition.gps_to_unit(self.latitude, self.longitude)
+        return GlobalPosition.gps_to_unit_from_degrees(
+            self.latitude, self.longitude
+        )
 
     def getENUBasis(self) -> np.ndarray:
         """
         ENU(East-North-Up (local tangent))
         """
-        up = self.gpsToUnit()
+        up = self.gps_to_unit()
+        longitude = np.radians(self.longitude)
 
         # East
-        east = np.array([-np.sin(self.longitude), np.cos(self.longitude), 0.0])
+        east = np.array([-np.sin(longitude), np.cos(longitude), 0.0])
         east /= np.linalg.norm(east)
 
         # North
@@ -54,7 +60,7 @@ class GlobalPosition:
 @dataclass
 class Anchor:
     """
-    gps used to get the global position in planet frame, imu is the relative orient
+    gps locates the planet frame, imu is the relative orient
     """
 
     gps: GlobalPosition
@@ -64,13 +70,14 @@ class Anchor:
 @dataclass
 class TerrainIndex:
     """
-    m_idx, n_idx is 2d index of landscape, k_idx is reserved for different altitude
+    u_idx and v_idx are 2d landscape indices.
+    k_idx is reserved for different altitude.
     """
 
-    landscape_id: int
+    fid: int
     lod: int
-    m_idx: int
-    n_idx: int
+    u_idx: int
+    v_idx: int
     k_idx: int
 
 
@@ -93,7 +100,7 @@ class TerrainMetaData:
 
 class Planet:
     """
-    Cube-Sphere. This is the most common right-handed convention (used by Cesium-like systems):
+    Cube-Sphere convention:
     Face    Id	 Normal	   u direction	v direction
     +X      0   (1,0,0)	        +Y	        +Z
     -X      1   (-1,0,0)	    -Y	        +Z
@@ -104,49 +111,78 @@ class Planet:
     """
 
     def __init__(
-        self, radius: float, lod_num: int = 17, resolution_power: int = 8
+        self,
+        radius: float,
+        lod_num: int = 17,
+        resolution_power: int = 8,
+        storage_path: str = "./",
     ):
         self._radius = radius
         self._lod_num = lod_num
         self._diameter = 2 * radius
         # each chunk stores a height map, max_lod is leaf node
-        self._impl = libvcore.PyPlanet(radius, lod_num, resolution_power)
+        self._impl = libvcore.PyPlanet(
+            radius, lod_num, resolution_power, storage_path
+        )
 
     def load_chunks(self, anchor: Anchor) -> TerrainIndex:
         """
-        Load chunks around anchor, if not exist, generate one chunk where anchor reside
+        Load chunks around anchor, generating one if needed.
         """
         leaf_lod = self._lod_num - 1
         fid, i, j = Planet.map_to_tile(anchor.gps.gps_to_unit(), leaf_lod)
         return TerrainIndex(fid, leaf_lod, i, j, 0)
 
-    def generate_chunk(self, points_cloud: PointsCloud, anchor: Anchor):
+    def generate_chunk(
+        self, points_cloud: PointsCloud, anchor: GlobalPosition, camera
+    ):
         """
         Parser point cloud, map to terrain and mesh info
         """
-        index = self.load_chunks(anchor)
-        # generate terrain
-        terrain_metadata = [] * 6
+        chunks = []
         for label, points in points_cloud.terrain.items():
-            # print(f"add points cloud={label}")
+            print(f"add points cloud={label}")
             self._impl.addPointsCloud(
                 label, points.world_pos, points.confidence
             )
 
         # generate mesh info
-        objects_metadata = []
         for label, obj in points_cloud.objects.items():
             points = obj.world_pos.T
+            if points.shape[0] == 0:
+                continue
             yaw = estimate_yaw(points[:, :2], obj.confidence)
-            length, width, center = obb_extent_2d(points[:, :2], yaw)
-            height = points[:, 2].max()
+            length, width, center_local = obb_extent_2d(points[:, :2], yaw)
+            center_xy = obb_center_world(center_local, yaw)
+            z_min = points[:, 2].min()
+            z_max = points[:, 2].max()
+            center = np.array(
+                [center_xy[0], center_xy[1], (z_min + z_max) * 0.5],
+                dtype=np.float64,
+            )
+            height = z_max - z_min
             # print(
-            #     f"add mesh {label},length={length},width={width},height={height},yaw={yaw},center={center}"
+            #     f"add mesh {label},length={length},width={width},"
+            #     f"height={height},yaw={yaw},center={center}"
             # )
             # prevent dup mesh
             self._impl.addMesh(label, center, length, width, height, yaw)
-        self._impl.commit()
-        return terrain_metadata, objects_metadata
+        # generate chunks
+        data = self._impl.commit(
+            anchor.latitude,
+            anchor.longitude,
+            anchor.altitude,
+            camera.transform.translate,
+            camera.transform.rotation,
+        )
+        for chunk in data:
+            fid, lod, u_idx, v_idx = chunk
+            print(
+                f"generate chunk fid={fid}, lod={lod}, "
+                f"u_idx={u_idx}, v_idx={v_idx}"
+            )
+            chunks.append(TerrainIndex(fid, lod, u_idx, v_idx, 0))
+        return chunks
 
     @staticmethod
     def direction_to_face(direction: np.array) -> int:

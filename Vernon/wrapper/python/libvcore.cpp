@@ -232,7 +232,7 @@ PYBIND11_MODULE(libvcore, m) {
         .def("addMesh", &vn::PyLandscape::addMesh)
         .def("commit", &vn::PyLandscape::commit);
     py::class_<vn::PyPlanet>(m, "PyPlanet")
-        .def(py::init<vn::f64, vn::u32, vn::u32>())
+        .def(py::init<vn::f64, vn::u32, vn::u32, std::string>())
         .def("addPointsCloud", &vn::PyPlanet::addPointsCloud)
         .def("addMesh", &vn::PyPlanet::addMesh)
         .def("commit", &vn::PyPlanet::commit);
