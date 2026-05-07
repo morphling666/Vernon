@@ -1,20 +1,44 @@
-from engine.lib_loader import libvcore
 from dataclasses import dataclass, field
 from typing import Dict
+
 import numpy as np
+from engine.lib_loader import libvcore
 
 
 @dataclass
 class Points:
     world_pos: np.ndarray
     confidence: np.ndarray
-    label: str
 
 
 @dataclass
 class PointsCloud:
     terrain: Dict[str, "Points"] = field(default_factory=dict)
-    objects: Dict[str, "Points"] = field(default_factory=dict)
+    objects: Dict[str, list["Points"]] = field(default_factory=dict)
+
+    @staticmethod
+    def _merge_points(
+        existing: Points, world_pos: np.ndarray, confidence: np.ndarray
+    ):
+        existing.world_pos = np.hstack([existing.world_pos, world_pos])
+        existing.confidence = np.concatenate([existing.confidence, confidence])
+
+    def add_terrain_points(
+        self, label: str, world_pos: np.ndarray, confidence: np.ndarray
+    ):
+        existing = self.terrain.get(label)
+        if existing is None:
+            self.terrain[label] = Points(world_pos, confidence)
+            return
+        self._merge_points(existing, world_pos, confidence)
+
+    def add_object_points(
+        self,
+        label: str,
+        world_pos: np.ndarray,
+        confidence: np.ndarray,
+    ):
+        self.objects.setdefault(label, []).append(Points(world_pos, confidence))
 
 
 def pca_2d_weighted(points: np.ndarray, weights: np.ndarray):
@@ -107,6 +131,20 @@ def obb_extent_2d(points, yaw):
 def obb_center_world(center_local, yaw):
     ux, uy = obb_axes_from_yaw(yaw)
     return center_local[0] * ux + center_local[1] * uy
+
+
+def fit_obb_3d(points: np.ndarray, confidence: np.ndarray):
+    yaw = estimate_yaw(points[:, :2], confidence)
+    length, width, center_local = obb_extent_2d(points[:, :2], yaw)
+    center_xy = obb_center_world(center_local, yaw)
+    z_min = points[:, 2].min()
+    z_max = points[:, 2].max()
+    center = np.array(
+        [center_xy[0], center_xy[1], (z_min + z_max) * 0.5],
+        dtype=np.float64,
+    )
+    height = z_max - z_min
+    return center, length, width, height, yaw
 
 
 class Landscape:

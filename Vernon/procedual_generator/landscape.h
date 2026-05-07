@@ -12,9 +12,43 @@
 
 namespace vernon {
 
-enum class TerrainLayerKind : u8 { Ground, Grass, Rock, Sand, Ice, Size };
+constexpr u32 k_max_meshes_per_terrain_chunk = 15;
+constexpr f32 k_mesh_only_terrain_confidence = 0.05F;
 
-enum class TerrainMeshKind : u8 { Building, Car, Tree, Size };
+enum class TerrainLayerKind : u8 {
+    Dirt = 0,     // earth, dirt track, land, path — bare soil (your old "Ground")
+    Pavement = 1, // road, sidewalk, runway, bridge, floor — hard man-made
+    Grass = 2,    // grass, field — green vegetation
+    Sand = 3,     // sand — beach / dry granular
+    Water = 4,    // water — river, lake, sea, swimming pool
+    Size
+};
+
+// IMPORTANT: ordinals are persisted in MeshMetaData via a u8 cast. Keep the
+// existing entries (Building=0, Car=1, Tree=2) at their slots and append new
+// kinds before `Size`, otherwise old terrain_data/*.bin chunks will load with
+// the wrong kind.
+//
+// `Car` is a misnomer kept for backwards compatibility — it covers every
+// wheeled/flying/floating vehicle (bus, truck, van, boat, airplane, bicycle,
+// motorbike, tank, ...). The mesh chosen on the UE side picks a variant
+// based on the `MeshMetaData::size` AABB.
+//
+// `Fallback` is the catch-all for ADE20K labels that don't cleanly fit any
+// specific kind (mostly indoor furniture seen by accident in outdoor
+// scenes). The UE app should resolve `Fallback` to a generic placeholder
+// mesh — usually a low-poly box scaled to the metadata AABB.
+enum class TerrainMeshKind : u8 {
+    Building = 0,
+    Car = 1,
+    Tree = 2,
+    Pole = 3,
+    StreetProp = 4,
+    Fence = 5,
+    Rock = 6,
+    Person = 7,
+    Fallback = 8
+};
 
 using LayerWeight = Eigen::Vector<f32, static_cast<int>(TerrainLayerKind::Size)>;
 
@@ -22,7 +56,7 @@ using LayerWeight = Eigen::Vector<f32, static_cast<int>(TerrainLayerKind::Size)>
 struct TerrainVolumeLayer {
     // height_min_max
     Eigen::Vector2f height_range{Eigen::Vector2f::Zero()};
-    TerrainLayerKind lyr_type{TerrainLayerKind::Ground};
+    TerrainLayerKind lyr_type{TerrainLayerKind::Dirt};
     f32 confidence{0};
 };
 
@@ -40,14 +74,14 @@ struct MeshMetaData {
     void deserialize(BinaryDeserializer &deserializer);
     TerrainMeshKind kind;
     f32 center_height;
+    f32 yaw;
     Eigen::Vector3f size;
-    Eigen::Matrix3f orient;
 };
 
 struct TerrainSurfaceCell {
     f32 height{0};
     f32 confidence{0};
-    TerrainLayerKind kind{TerrainLayerKind::Ground};
+    TerrainLayerKind kind{TerrainLayerKind::Dirt};
 };
 
 using TerrainCell = std::pair<std::vector<TerrainSurfaceCell>, std::vector<MeshMetaData>>;
@@ -76,6 +110,7 @@ struct GlobalPosition {
     Eigen::Vector3d gpsToUnit() const;
     /// \brief ENU(East-North-Up (local tangent))
     Eigen::Matrix3d getENUBasis() const;
+    Eigen::Vector3d localToEcef(f64 radius, const Eigen::Vector3d &local_pos) const;
     static Eigen::Matrix3d getENUBasisFromDirection(const Eigen::Vector3d &dir);
     // 纬度
     f64 latitude{0};
@@ -239,7 +274,7 @@ public:
                     lru_list_.splice(lru_list_.begin(), lru_list_, iter);
                 }
                 TerrainChunk &chunk = quad_tree_.getNodeData(index);
-                if (chunk.confidence(u_internal_idx, v_internal_idx) > 0.1f) {
+                if (chunk.confidence(u_internal_idx, v_internal_idx) > 0.6f) {
                     // exceeded confidence bound, skip update height
                     update_terrain = false;
                 }
@@ -274,9 +309,16 @@ public:
                 // Only touch chunk.meshes when there is something to add — this
                 // avoids millions of empty-vector insertions on terrain-only
                 // frames.
-                indices.insert(flatten_id);
                 auto &dst = chunk.meshes[internal_grid];
-                dst.insert(dst.end(), meshes.begin(), meshes.end());
+                u32 remaining_mesh_slots = remainingMeshSlots(chunk);
+                bool inserted_mesh = remaining_mesh_slots > 0 && appendUniqueMeshes(dst, meshes, remaining_mesh_slots);
+                if (inserted_mesh) {
+                    if (!has_terrain && chunk.confidence(u_internal_idx, v_internal_idx) < 1e-6) {
+                        chunk.height_map(u_internal_idx, v_internal_idx) = meshBottomHeight(dst.back());
+                        chunk.confidence(u_internal_idx, v_internal_idx) = k_mesh_only_terrain_confidence;
+                    }
+                    indices.insert(flatten_id);
+                }
             }
         }
     }
@@ -302,6 +344,44 @@ public:
     }
 
 private:
+    static bool appendUniqueMeshes(std::vector<MeshMetaData> &dst, const std::vector<MeshMetaData> &meshes) {
+        return appendUniqueMeshes(dst, meshes, k_max_meshes_per_terrain_chunk);
+    }
+
+    static bool appendUniqueMeshes(std::vector<MeshMetaData> &dst, const std::vector<MeshMetaData> &meshes,
+                                   u32 max_insertions) {
+        bool inserted_mesh = false;
+        for (const auto &mesh : meshes) {
+            if (max_insertions == 0) {
+                break;
+            }
+            auto iter = std::find_if(dst.begin(), dst.end(),
+                                     [&mesh](const MeshMetaData &existing) { return existing.kind == mesh.kind; });
+            if (iter != dst.end()) {
+                continue;
+            }
+            dst.emplace_back(mesh);
+            inserted_mesh = true;
+            --max_insertions;
+        }
+        return inserted_mesh;
+    }
+
+    static u32 meshCount(const TerrainChunk &chunk) {
+        u32 count = 0;
+        for (const auto &entry : chunk.meshes) {
+            count += static_cast<u32>(entry.second.size());
+        }
+        return count;
+    }
+
+    static u32 remainingMeshSlots(const TerrainChunk &chunk) {
+        u32 count = meshCount(chunk);
+        return count < k_max_meshes_per_terrain_chunk ? k_max_meshes_per_terrain_chunk - count : 0;
+    }
+
+    static f32 meshBottomHeight(const MeshMetaData &mesh) { return mesh.center_height - (mesh.size.z() * 0.5F); }
+
     void lruEvict() {
         while (parent_->exceedCapacity() && !lru_list_.empty()) {
             // evict last chunk
@@ -322,7 +402,21 @@ private:
         namespace fs = std::filesystem;
         auto final_path = parent_->getStorageFolder(id_);
         final_path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx));
-
+        // u32 rows = chunk.height_map.rows();
+        // u32 cols = chunk.height_map.cols();
+        // for (u32 i = 0; i < rows; ++i) {
+        //     for (u32 j = 0; j < cols; ++j) {
+        //         std::cout << "internal (" << i << ", " << j << "): confidence: " << chunk.confidence(i, j)
+        //                   << " height: " << chunk.height_map(i, j) << std::endl;
+        //     }
+        // }
+        // for (const auto &[uv, meshes] : chunk.meshes) {
+        //     for (const auto &mesh : meshes) {
+        //         std::cout << "mesh (" << uv.first << ", " << uv.second << "): " << static_cast<int>(mesh.kind)
+        //                   << " center: " << mesh.center_height << " size: " << mesh.size.transpose()
+        //                   << " orient: " << mesh.orient.transpose() << std::endl;
+        //     }
+        // }
         // Atomic publish: serialize into a sibling .tmp on the SAME
         // directory (intra-filesystem rename is atomic, cross-filesystem
         // rename is not), then rename it over the final path. fs::rename

@@ -4,9 +4,7 @@ import numpy as np
 from engine.lib_loader import libvcore
 from engine.scene.landscape import (
     PointsCloud,
-    estimate_yaw,
-    obb_center_world,
-    obb_extent_2d,
+    fit_obb_3d,
 )
 
 
@@ -133,9 +131,7 @@ class Planet:
         fid, i, j = Planet.map_to_tile(anchor.gps.gps_to_unit(), leaf_lod)
         return TerrainIndex(fid, leaf_lod, i, j, 0)
 
-    def generate_chunk(
-        self, points_cloud: PointsCloud, anchor: GlobalPosition, camera
-    ):
+    def generate_chunk(self, points_cloud: PointsCloud, anchor: GlobalPosition):
         """
         Parser point cloud, map to terrain and mesh info
         """
@@ -147,33 +143,19 @@ class Planet:
             )
 
         # generate mesh info
-        for label, obj in points_cloud.objects.items():
-            points = obj.world_pos.T
-            if points.shape[0] == 0:
-                continue
-            yaw = estimate_yaw(points[:, :2], obj.confidence)
-            length, width, center_local = obb_extent_2d(points[:, :2], yaw)
-            center_xy = obb_center_world(center_local, yaw)
-            z_min = points[:, 2].min()
-            z_max = points[:, 2].max()
-            center = np.array(
-                [center_xy[0], center_xy[1], (z_min + z_max) * 0.5],
-                dtype=np.float64,
-            )
-            height = z_max - z_min
-            # print(
-            #     f"add mesh {label},length={length},width={width},"
-            #     f"height={height},yaw={yaw},center={center}"
-            # )
-            # prevent dup mesh
-            self._impl.addMesh(label, center, length, width, height, yaw)
+        for label, objects in points_cloud.objects.items():
+            for obj in objects:
+                points = obj.world_pos.T
+                if points.shape[0] == 0:
+                    continue
+                center, length, width, height, yaw = fit_obb_3d(
+                    points, obj.confidence
+                )
+                # prevent dup mesh
+                self._impl.addMesh(label, center, length, width, height, yaw)
         # generate chunks
         data = self._impl.commit(
-            anchor.latitude,
-            anchor.longitude,
-            anchor.altitude,
-            camera.transform.translate,
-            camera.transform.rotation,
+            anchor.latitude, anchor.longitude, anchor.altitude
         )
         for chunk in data:
             fid, lod, u_idx, v_idx = chunk

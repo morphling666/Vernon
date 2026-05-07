@@ -27,9 +27,7 @@ public:
     void addMesh(const std::string &label, const Eigen::Ref<const Eigen::VectorXd> &center, f64 length, f64 width,
                  f64 height, f64 yaw);
     /// \brief get the chunks which need to be rendered [fid, lod, u_idx, v_idx]
-    std::vector<std::tuple<u32, u32, u32, u32>> commit(f64 lat, f64 lon, f64 alt,
-                                                       const Eigen::Ref<const Eigen::VectorXd> &local_origin,
-                                                       const Eigen::Ref<const Eigen::MatrixXd> &local_rotation);
+    std::vector<std::tuple<u32, u32, u32, u32>> commit(f64 lat, f64 lon, f64 alt);
 
 private:
     struct PointsData {
@@ -39,9 +37,9 @@ private:
     };
     struct MeshData {
         TerrainMeshKind kind;
+        f32 yaw;
         Eigen::Vector3d center;
         Eigen::Vector3f size;
-        Eigen::Matrix3f orient;
     };
     Planet planet_;
     std::vector<PointsData> points_data_;

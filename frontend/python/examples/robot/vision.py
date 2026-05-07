@@ -1,3 +1,5 @@
+import argparse
+import json
 import math
 import multiprocessing as mp
 import os
@@ -14,7 +16,7 @@ import torch
 import uvicorn
 from engine.application import Application
 from engine.render.camera import CVCamera
-from engine.scene.landscape import Points, PointsCloud
+from engine.scene.landscape import PointsCloud
 from engine.scene.planet import GlobalPosition, Planet
 from engine.system import System
 from engine.utils.transform import Transform3D
@@ -81,10 +83,96 @@ def to_jsonable(value):
     return value
 
 
-def save_debug_image(timestamp: float, image: np.ndarray) -> None:
+def save_debug_packet(timestamp: float, packet: dict, image_file: str) -> None:
+    """Dump packet metadata to JSON for offline replay.
+
+    The image bytes themselves are NOT inlined — they're saved separately by
+    save_debug_image() to keep the JSON human-readable and the picture
+    viewable in any image tool. The JSON stores the image filename so
+    load_debug_packet() can reattach the bytes.
+
+    Pair this call with save_debug_image() using the same `timestamp`.
+    """
     os.makedirs(DEBUG_OUTPUT_DIR, exist_ok=True)
-    path = os.path.join(DEBUG_OUTPUT_DIR, f"frame_{int(timestamp * 1000)}.jpg")
-    cv2.imwrite(path, image)
+
+    metadata = {
+        "image_file": image_file,
+        "timestamp": packet["timestamp"],
+        "latitude": packet["latitude"],
+        "longitude": packet["longitude"],
+        "altitude": packet["altitude"],
+        "fx": packet["fx"],
+        "fy": packet["fy"],
+        "cx": packet["cx"],
+        "cy": packet["cy"],
+        "rotation": packet["rotation"],
+        "translation": packet["translation"],
+    }
+
+    json_path = os.path.join(
+        DEBUG_OUTPUT_DIR, f"packet_{int(timestamp * 1000)}.json"
+    )
+    with open(json_path, "w", encoding="utf-8") as f:
+        json.dump(metadata, f, indent=2)
+
+
+def load_debug_frame(json_path: str) -> "VisionFrame | None":
+    """Reload a debug capture as a VisionFrame ready for process_frame().
+
+    Reads `packet_<ms>.json` plus its sidecar image, decodes the bytes, and
+    rebuilds the same VisionFrame `_frame_from_packet` would produce live.
+    Returns None if the image can't be decoded (matches the live contract).
+    """
+    with open(json_path, "r", encoding="utf-8") as f:
+        meta = json.load(f)
+
+    image_path = os.path.join(os.path.dirname(json_path), meta["image_file"])
+    img = cv2.imread(image_path, cv2.IMREAD_COLOR)
+    if img is None:
+        print(f"[vision] WARN failed to read {image_path!r}")
+        return None
+
+    transform = Transform3D(
+        translate=np.array(meta["translation"], dtype=float),
+        rotation=np.array(meta["rotation"], dtype=np.float32),
+    )
+    camera = CVCamera(meta["fx"], meta["fy"], meta["cx"], meta["cy"], transform)
+    anchor = GlobalPosition(
+        latitude=meta["latitude"],
+        longitude=meta["longitude"],
+        altitude=meta["altitude"],
+    )
+    return VisionFrame(img, camera, anchor, meta["timestamp"])
+
+
+def save_debug_image(timestamp: float, image) -> str:
+    """Save an uploaded frame to the debug dir, preserving original format.
+
+    Accepts either:
+      - raw encoded bytes (PNG or JPEG) — written straight to disk, no
+        re-encoding, so PNG stays lossless and JPEG doesn't lose quality.
+      - a decoded BGR ndarray — saved as JPEG (legacy fallback path).
+    """
+    os.makedirs(DEBUG_OUTPUT_DIR, exist_ok=True)
+    stem = os.path.join(DEBUG_OUTPUT_DIR, f"frame_{int(timestamp * 1000)}")
+    image_file = f"{stem}.jpg"
+    if isinstance(image, (bytes, bytearray, memoryview)):
+        data = bytes(image)
+        if data.startswith(b"\x89PNG\r\n\x1a\n"):
+            ext = "png"
+        elif data.startswith(b"\xff\xd8\xff"):
+            ext = "jpg"
+        else:
+            # Unknown magic: dump as .bin so the bytes aren't lost, but make
+            # it obvious in the filename that decoding will need a sniff.
+            ext = "bin"
+        image_file = f"{stem}.{ext}"
+        with open(image_file, "wb") as f:
+            f.write(data)
+        return image_file
+
+    cv2.imwrite(image_file, image)
+    return image_file
 
 
 def save_debug_depth(timestamp: float, depth: np.ndarray) -> None:
@@ -209,7 +297,7 @@ def fake_camera_param(width, height):
 
 
 class VisionSystem(System):
-    def __init__(self, frame_queue: mp.Queue, chunk_queue: mp.Queue) -> None:
+    def __init__(self, frame_queue: mp.Queue) -> None:
         super().__init__()
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -244,16 +332,37 @@ class VisionSystem(System):
         )
         # semantic labels
         self.seg_id2label = self.seg_model.config.id2label
+        self.terrain_label = [
+            "floor",
+            "road",
+            "sidewalk",
+            "runway",
+            "bridge",
+            "earth",
+            "dirt track",
+            "path",
+            "land",
+            "grass",
+            "field",
+            "sand",
+            "water",
+            "sea",
+            "river",
+            "lake",
+            "swimming pool",
+        ]
+        self.skip_label = [
+            "water",
+            "sky",
+            "people",
+            "ceiling",
+            "waterfall",
+            "pier",
+        ]
         # for cls_id, cls_name in self.detect_model.names.items():
         #     print(f"yolo id={cls_id}, label={cls_name}")
         # for k, v in self.seg_id2label.items():
         #     print(f"id={k},label={v}")
-
-        self.road_img = cv2.imread(
-            os.path.join(
-                os.path.dirname(os.path.abspath(__file__)), "river_road.jpg"
-            )
-        )
 
         self.planet = Planet(EARTH_RADIUS, 17, 8, TERRAIN_OUTPUT_DIR)
         # instance name(seg id), terrian position, aabb, transform
@@ -265,7 +374,6 @@ class VisionSystem(System):
         )
 
         self.frame_queue = frame_queue
-        self.chunk_queue = chunk_queue
 
     def infer_depth(self, frame, extrinsics=None, intrinsics=None):
         # 2. Resize (simple & robust)
@@ -321,7 +429,16 @@ class VisionSystem(System):
         if img is None:
             print("[vision] WARN failed to decode uploaded image")
             return None
-        save_debug_image(packet["timestamp"], img)
+        if False:
+            # Pass the raw bytes (not the decoded ndarray) so the on-disk file
+            # keeps the client's original format — PNG stays lossless, and JPEG
+            # avoids a second round of generation-loss compression.
+            image_file = save_debug_image(
+                packet["timestamp"], packet["image_data"]
+            )
+            # Sidecar JSON with intrinsics/extrinsics/anchor lets us re-run the
+            # whole pipeline offline without the UE client. See iter_debug_packets.
+            save_debug_packet(packet["timestamp"], packet, image_file)
 
         transform = Transform3D(
             translate=np.array(packet["translation"], dtype=float),
@@ -359,14 +476,14 @@ class VisionSystem(System):
             cv2.cvtColor(frame.image, cv2.COLOR_BGR2RGB)
         )  # HxW raw depth map
         # save_debug_depth(frame.timestamp, depth)
-        save_debug_segment(
-            frame.timestamp,
-            frame.image,
-            segmentation,
-            segments_info,
-            self.seg_id2label,
-            self.seg_color_map,
-        )
+        # save_debug_segment(
+        #     frame.timestamp,
+        #     frame.image,
+        #     segmentation,
+        #     segments_info,
+        #     self.seg_id2label,
+        #     self.seg_color_map,
+        # )
 
         image_h, image_w = frame.image.shape[:2]
         camera = frame.camera
@@ -378,13 +495,10 @@ class VisionSystem(System):
             label_id = seg["label_id"]
             label_name = self.seg_id2label[label_id]
 
-            target = (
-                points_cloud.terrain
-                if label_name in ["road", "bridge", "floor", "earth"]
-                else points_cloud.objects
-            )
-            if label_name in ["water", "sky", "river", "people"]:
+            if label_name in self.skip_label:
                 continue
+            is_terrain = label_name in self.terrain_label
+
             seg_id = seg["id"]
 
             mask = (segmentation == seg_id).cpu().numpy()
@@ -402,11 +516,13 @@ class VisionSystem(System):
             # get depth values
             depths = depth[vs_d, us_d]
             confs = confidence[vs_d, us_d]
-            target[label_name] = Points(
-                camera.ndc_to_world(us_s, vs_s, depths), confs, label_name
-            )
+            world_pos = camera.ndc_to_world(us_s, vs_s, depths)
+            if is_terrain:
+                points_cloud.add_terrain_points(label_name, world_pos, confs)
+            else:
+                points_cloud.add_object_points(label_name, world_pos, confs)
 
-        return self.planet.generate_chunk(points_cloud, frame.anchor, camera)
+        return self.planet.generate_chunk(points_cloud, frame.anchor)
 
     def update(self):
         try:
@@ -449,12 +565,10 @@ class Server:
     def __init__(
         self,
         frame_queue: mp.Queue,
-        chunk_queue: mp.Queue,
         host="0.0.0.0",
         port=8000,
     ):
         self.frame_queue = frame_queue
-        self.chunk_queue = chunk_queue
         self.host = host
         self.port = port
         self.app = FastAPI()
@@ -470,15 +584,14 @@ class Server:
         #   uint8  Mode                           (1)   0=GPSPreferred, 1=SlamFallback
         #   float  Intrinsics.Fx / Fy / Cx / Cy  (16)  (already rotated to match image)
         #   float  R[9]   row-major, camera->world (36)  proper rotation, det=+1
-        #   float  t[3]   meters                    (12)  camera origin in CV world
+        #   float  t[3]   meters                    (12)  camera origin in ENU world
         #   uint32 ImageBytes                       (4)
         #   uint8 * ImageBytes                      JPEG OR PNG bytes
         # Header total = 93 bytes.
         #
         # Conventions baked into R, t (must match ARTrackerActor.cpp::ComputeOpenCVCameraPose):
         #   - CV camera (after the upright image rotation): +X right, +Y down, +Z forward.
-        #   - CV world: UE GravityAndHeading world with Y flipped to right-handed.
-        #               +X = north, +Y = west, +Z = up.
+        #   - ENU world: +X east, +Y north, +Z up.
         #   - Pose is camera-to-world: P_world = R @ P_cam + t  (t in meters).
         _ARTRACKER_FMT = "<dddBffff9f3fI"
         _ARTRACKER_HEADER_SIZE = struct.calcsize(_ARTRACKER_FMT)
@@ -705,9 +818,9 @@ class Server:
 
 
 class ServerApp(Application):
-    def __init__(self, frame_queue: mp.Queue, chunk_queue: mp.Queue):
+    def __init__(self, frame_queue: mp.Queue):
         super().__init__()
-        vison_system = VisionSystem(frame_queue, chunk_queue)
+        vison_system = VisionSystem(frame_queue)
         id = self.add_system(system=vison_system)
         print(f"system id={id}")
 
@@ -760,26 +873,52 @@ def terminate_mp_process(proc: mp.Process, name: str) -> None:
         proc.join(timeout=5)
 
 
-def run_fastapi_process(frame_queue, chunk_queue):
-    server = Server(frame_queue, chunk_queue, host="0.0.0.0", port=8000)
+def run_fastapi_process(frame_queue):
+    server = Server(frame_queue, host="0.0.0.0", port=8000)
     server.start()
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Vernon vision pipeline")
+    parser.add_argument(
+        "--replay",
+        type=str,
+        default=None,
+        metavar="PACKET_JSON",
+        help=(
+            "Path to a packet_*.json saved by save_debug_packet. When set, "
+            "skip the chat/FastAPI servers and the engine tick loop and "
+            "instead run the captured frame once through process_frame for "
+            "offline heightmap/segmentation debugging."
+        ),
+    )
+    args = parser.parse_args()
+
     ctx = mp.get_context("spawn")
     frame_queue = ctx.Queue(maxsize=2)
-    chunk_queue = ctx.Queue(maxsize=20)
-    chat_proc = spawn_chat_server()
 
+    if args.replay is not None:
+        # Offline replay path: VisionSystem still needs a queue handle for
+        # its constructor signature, but nothing actually puts to it — we
+        # feed the loaded VisionFrame directly into process_frame.
+        frame = load_debug_frame(args.replay)
+        if frame is None:
+            print(f"[vision] failed to load replay {args.replay!r}")
+            sys.exit(1)
+        vision_system = VisionSystem(frame_queue)
+        vision_system.process_frame(frame)
+        sys.exit(0)
+
+    chat_proc = spawn_chat_server()
     api_proc = ctx.Process(
         target=run_fastapi_process,
-        args=(frame_queue, chunk_queue),
+        args=(frame_queue,),
         daemon=False,
     )
     api_proc.start()
     try:
         # run worker app
-        with ServerApp(frame_queue, chunk_queue) as app:
+        with ServerApp(frame_queue) as app:
             app.run()
     except KeyboardInterrupt:
         print("Shutdown requested")
@@ -787,6 +926,4 @@ if __name__ == "__main__":
         terminate_mp_process(api_proc, "FastAPI server")
         terminate_subprocess(chat_proc, "chat server")
         frame_queue.close()
-        chunk_queue.close()
         frame_queue.join_thread()
-        chunk_queue.join_thread()

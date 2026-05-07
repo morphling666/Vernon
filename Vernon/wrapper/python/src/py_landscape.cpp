@@ -1,15 +1,206 @@
 #include "py_landscape.h"
 
+#include <unordered_set>
+
 namespace vernon {
 
-const std::unordered_map<std::string, TerrainLayerKind> layer_kind_map = {
-    {"ground", TerrainLayerKind::Ground}, {"earth", TerrainLayerKind::Ground},  {"floor", TerrainLayerKind::Ground},
-    {"road", TerrainLayerKind::Ground},   {"bridge", TerrainLayerKind::Ground}, {"grass", TerrainLayerKind::Grass}};
+// 1:1 routing table for every label produced by Mask2Former-ADE20K-panoptic
+// (150 classes). Every label appears exactly once across `layer_kind_map`,
+// `mesh_kind_map`, or `skip_set`. The Python caller should look up labels in
+// that order:
+//
+//   1. layer_kind_map   -> point contributes to terrain heightmap/splat
+//   2. mesh_kind_map    -> segment becomes an instanced 3D mesh
+//   3. skip_set         -> drop the segment (sky / water / non-renderable)
+//
+// Anything not found in any of the three is a labeling drift from the model
+// (new label introduced upstream) and should be logged + treated as
+// `TerrainMeshKind::Fallback` by the caller.
 
-const std::unordered_map<std::string, TerrainMeshKind> mesh_kind_map = {{"car", TerrainMeshKind::Car},
-                                                                        {"tree", TerrainMeshKind::Tree},
-                                                                        {"plant", TerrainMeshKind::Tree},
-                                                                        {"building", TerrainMeshKind::Building}};
+const std::unordered_map<std::string, TerrainLayerKind> layer_kind_map = {
+    // --- Pavement: hard man-made surfaces ---
+    {"floor", TerrainLayerKind::Pavement},
+    {"road", TerrainLayerKind::Pavement},
+    {"sidewalk", TerrainLayerKind::Pavement},
+    {"runway", TerrainLayerKind::Pavement},
+    {"bridge", TerrainLayerKind::Pavement},
+    // --- Dirt: bare exposed soil ---
+    {"earth", TerrainLayerKind::Dirt},
+    {"dirt track", TerrainLayerKind::Dirt},
+    {"path", TerrainLayerKind::Dirt},
+    {"land", TerrainLayerKind::Dirt},
+    // --- Grass / vegetation ground ---
+    {"grass", TerrainLayerKind::Grass},
+    {"field", TerrainLayerKind::Grass},
+    // --- Sand ---
+    {"sand", TerrainLayerKind::Sand},
+    // --- Water: cells flagged here are skipped by the splat shader and
+    //     handed to the water-pass renderer (planar surface + animated
+    //     normals). The Y-coordinate of these cells is used as the water
+    //     plane height. ---
+    {"water", TerrainLayerKind::Water},
+    {"sea", TerrainLayerKind::Water},
+    {"river", TerrainLayerKind::Water},
+    {"lake", TerrainLayerKind::Water},
+    {"swimming pool", TerrainLayerKind::Water},
+    // (Gravel has no ADE20K source label — it's generated procedurally by
+    //  the chunk finalizer at Pavement<->Grass borders, under Water cells
+    //  that border Dirt, and around Rock-mesh footprints.)
+};
+
+const std::unordered_map<std::string, TerrainMeshKind> mesh_kind_map = {
+    // --- Building: structures with walls/roof ---
+    {"wall", TerrainMeshKind::Building},
+    {"building", TerrainMeshKind::Building},
+    {"house", TerrainMeshKind::Building},
+    {"skyscraper", TerrainMeshKind::Building},
+    {"hovel", TerrainMeshKind::Building},
+    {"tower", TerrainMeshKind::Building},
+    {"grandstand", TerrainMeshKind::Building},
+    // --- Tree: tall vegetation ---
+    {"tree", TerrainMeshKind::Tree},
+    {"plant", TerrainMeshKind::Tree},
+    {"palm", TerrainMeshKind::Tree},
+    {"flower", TerrainMeshKind::Tree},
+    // --- Car (vehicle): anything with wheels/wings/hull ---
+    {"car", TerrainMeshKind::Car},
+    {"bus", TerrainMeshKind::Car},
+    {"truck", TerrainMeshKind::Car},
+    {"van", TerrainMeshKind::Car},
+    {"minibike", TerrainMeshKind::Car},
+    {"bicycle", TerrainMeshKind::Car},
+    {"boat", TerrainMeshKind::Car},
+    {"ship", TerrainMeshKind::Car},
+    {"airplane", TerrainMeshKind::Car},
+    {"tank", TerrainMeshKind::Car},
+    // --- Pole: thin vertical fixtures ---
+    {"column", TerrainMeshKind::Pole},
+    {"pole", TerrainMeshKind::Pole},
+    {"streetlight", TerrainMeshKind::Pole},
+    {"light", TerrainMeshKind::Pole},
+    {"lamp", TerrainMeshKind::Pole},
+    {"sconce", TerrainMeshKind::Pole},
+    {"signboard", TerrainMeshKind::Pole},
+    {"bulletin board", TerrainMeshKind::Pole},
+    {"traffic light", TerrainMeshKind::Pole},
+    {"flag", TerrainMeshKind::Pole},
+    // --- Fence: linear barriers ---
+    {"fence", TerrainMeshKind::Fence},
+    {"railing", TerrainMeshKind::Fence},
+    {"bannister", TerrainMeshKind::Fence},
+    // --- Rock: natural irregular masses ---
+    {"mountain", TerrainMeshKind::Rock},
+    {"hill", TerrainMeshKind::Rock},
+    {"rock", TerrainMeshKind::Rock},
+    // --- Person: animated dynamic ---
+    {"person", TerrainMeshKind::Person},
+    {"animal", TerrainMeshKind::Person},
+    // --- StreetProp: ground-level small objects ---
+    {"table", TerrainMeshKind::StreetProp},
+    {"chair", TerrainMeshKind::StreetProp},
+    {"armchair", TerrainMeshKind::StreetProp},
+    {"seat", TerrainMeshKind::StreetProp},
+    {"swivel chair", TerrainMeshKind::StreetProp},
+    {"stool", TerrainMeshKind::StreetProp},
+    {"bench", TerrainMeshKind::StreetProp},
+    {"coffee table", TerrainMeshKind::StreetProp},
+    {"box", TerrainMeshKind::StreetProp},
+    {"barrel", TerrainMeshKind::StreetProp},
+    {"basket", TerrainMeshKind::StreetProp},
+    {"booth", TerrainMeshKind::StreetProp},
+    {"tent", TerrainMeshKind::StreetProp},
+    {"fountain", TerrainMeshKind::StreetProp},
+    {"sculpture", TerrainMeshKind::StreetProp},
+    {"vase", TerrainMeshKind::StreetProp},
+    {"ashcan", TerrainMeshKind::StreetProp},
+    // --- Fallback: indoor furniture / odds & ends.
+    //     UE picks a generic placeholder mesh and scales it to the AABB.
+    //     Listed individually (not collapsed) so future kinds can promote
+    //     specific labels out of Fallback without touching the caller.
+    {"bed", TerrainMeshKind::Fallback},
+    {"windowpane", TerrainMeshKind::Fallback},
+    {"cabinet", TerrainMeshKind::Fallback},
+    {"door", TerrainMeshKind::Fallback},
+    {"curtain", TerrainMeshKind::Fallback},
+    {"painting", TerrainMeshKind::Fallback},
+    {"sofa", TerrainMeshKind::Fallback},
+    {"shelf", TerrainMeshKind::Fallback},
+    {"mirror", TerrainMeshKind::Fallback},
+    {"rug", TerrainMeshKind::Fallback},
+    {"desk", TerrainMeshKind::Fallback},
+    {"wardrobe", TerrainMeshKind::Fallback},
+    {"bathtub", TerrainMeshKind::Fallback},
+    {"cushion", TerrainMeshKind::Fallback},
+    {"base", TerrainMeshKind::Fallback},
+    {"chest of drawers", TerrainMeshKind::Fallback},
+    {"counter", TerrainMeshKind::Fallback},
+    {"sink", TerrainMeshKind::Fallback},
+    {"fireplace", TerrainMeshKind::Fallback},
+    {"refrigerator", TerrainMeshKind::Fallback},
+    {"stairs", TerrainMeshKind::Fallback},
+    {"case", TerrainMeshKind::Fallback},
+    {"pool table", TerrainMeshKind::Fallback},
+    {"pillow", TerrainMeshKind::Fallback},
+    {"screen door", TerrainMeshKind::Fallback},
+    {"stairway", TerrainMeshKind::Fallback},
+    {"bookcase", TerrainMeshKind::Fallback},
+    {"blind", TerrainMeshKind::Fallback},
+    {"toilet", TerrainMeshKind::Fallback},
+    {"book", TerrainMeshKind::Fallback},
+    {"countertop", TerrainMeshKind::Fallback},
+    {"stove", TerrainMeshKind::Fallback},
+    {"kitchen island", TerrainMeshKind::Fallback},
+    {"computer", TerrainMeshKind::Fallback},
+    {"bar", TerrainMeshKind::Fallback},
+    {"arcade machine", TerrainMeshKind::Fallback},
+    {"towel", TerrainMeshKind::Fallback},
+    {"chandelier", TerrainMeshKind::Fallback},
+    {"awning", TerrainMeshKind::Fallback},
+    {"television receiver", TerrainMeshKind::Fallback},
+    {"apparel", TerrainMeshKind::Fallback},
+    {"escalator", TerrainMeshKind::Fallback},
+    {"ottoman", TerrainMeshKind::Fallback},
+    {"bottle", TerrainMeshKind::Fallback},
+    {"buffet", TerrainMeshKind::Fallback},
+    {"poster", TerrainMeshKind::Fallback},
+    {"stage", TerrainMeshKind::Fallback},
+    {"conveyer belt", TerrainMeshKind::Fallback},
+    {"canopy", TerrainMeshKind::Fallback},
+    {"washer", TerrainMeshKind::Fallback},
+    {"plaything", TerrainMeshKind::Fallback},
+    {"bag", TerrainMeshKind::Fallback},
+    {"cradle", TerrainMeshKind::Fallback},
+    {"oven", TerrainMeshKind::Fallback},
+    {"ball", TerrainMeshKind::Fallback},
+    {"food", TerrainMeshKind::Fallback},
+    {"step", TerrainMeshKind::Fallback},
+    {"trade name", TerrainMeshKind::Fallback},
+    {"microwave", TerrainMeshKind::Fallback},
+    {"pot", TerrainMeshKind::Fallback},
+    {"dishwasher", TerrainMeshKind::Fallback},
+    {"screen", TerrainMeshKind::Fallback},
+    {"blanket", TerrainMeshKind::Fallback},
+    {"hood", TerrainMeshKind::Fallback},
+    {"tray", TerrainMeshKind::Fallback},
+    {"fan", TerrainMeshKind::Fallback},
+    {"crt screen", TerrainMeshKind::Fallback},
+    {"plate", TerrainMeshKind::Fallback},
+    {"monitor", TerrainMeshKind::Fallback},
+    {"shower", TerrainMeshKind::Fallback},
+    {"radiator", TerrainMeshKind::Fallback},
+    {"glass", TerrainMeshKind::Fallback},
+    {"clock", TerrainMeshKind::Fallback},
+};
+
+// Labels that intentionally produce neither a terrain layer nor a mesh.
+// Sky/water surfaces and overhead structures fall here — there's nothing
+// useful to spawn for them in an outdoor AR scene.
+const std::unordered_set<std::string> skip_set = {
+    "sky",
+    "ceiling",
+    "waterfall",
+    "pier",
+};
 
 PyLandscape::PyLandscape(f64 length, u32 lod_num, u32 resolution_power)
     : landscape_(length, lod_num, resolution_power) {}
@@ -90,29 +281,13 @@ void PyPlanet::addMesh(const std::string &label, const Eigen::Ref<const Eigen::V
         std::cout << "Warning: PyPlanet::addMesh expects center with 3 elements\n";
         return;
     }
-    Eigen::Matrix3f orient = Eigen::Matrix3f::Identity();
-    orient(0, 0) = static_cast<f32>(std::cos(yaw));
-    orient(0, 1) = static_cast<f32>(std::sin(yaw));
-    orient(1, 0) = static_cast<f32>(-std::sin(yaw));
-    orient(1, 1) = static_cast<f32>(std::cos(yaw));
 
     mesh_data_.emplace_back(
-        MeshData{iter->second, center,
-                 Eigen::Vector3f(static_cast<f32>(length), static_cast<f32>(width), static_cast<f32>(height)),
-                 std::move(orient)});
+        MeshData{iter->second, static_cast<f32>(yaw), center,
+                 Eigen::Vector3f(static_cast<f32>(length), static_cast<f32>(width), static_cast<f32>(height))});
 }
 
-std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commit(f64 lat, f64 lon, f64 alt,
-                                                             const Eigen::Ref<const Eigen::VectorXd> &local_origin,
-                                                             const Eigen::Ref<const Eigen::MatrixXd> &local_rotation) {
-    if (local_origin.size() != 3) {
-        std::cout << "Warning: PyPlanet::commit expects local_origin with 3 elements\n";
-        return {};
-    }
-    if (local_rotation.rows() != 3 || local_rotation.cols() != 3) {
-        std::cout << "Warning: PyPlanet::commit expects local_rotation with shape (3, 3)\n";
-        return {};
-    }
+std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commit(f64 lat, f64 lon, f64 alt) {
     // build cells
     std::unordered_map<u32, std::unordered_map<std::pair<u32, u32>, TerrainCell>> cells;
 
@@ -122,20 +297,16 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commit(f64 lat, f64 lon, f
     f64 radius = planet_.radius();
 
     GlobalPosition anchor{lat, lon, alt};
-    // calculate global camera pose here
-    Eigen::Matrix3d enu_basis = anchor.getENUBasis();
-    Eigen::Vector3d unit = anchor.gpsToUnit();
-    Eigen::Vector3d anchor_ecef = unit * (planet_.radius() + anchor.altitude);
-
-    Eigen::Vector3d camera_offset_ecef = enu_basis * local_origin;
-    Eigen::Vector3d camera_pos_ecef = anchor_ecef + camera_offset_ecef;
-    Eigen::Matrix3d camera_global_rotation = enu_basis * local_rotation;
-
+    // Python backprojection already applies the camera pose and converts
+    // points to anchor-local ENU. Only the ENU-to-ECEF anchor transform
+    // belongs here; applying the camera pose again shifts terrain and meshes.
     // build surface
+    Eigen::Vector3d anchor_ecef = anchor.gpsToUnit() * (radius + alt);
+    Eigen::Matrix3d enu_basis = anchor.getENUBasis();
     for (const auto &points : points_data_) {
         u32 point_num = points.confidence.size();
         for (u32 i = 0; i < point_num; ++i) {
-            Eigen::Vector3d world_pos = camera_pos_ecef + camera_global_rotation * points.local_pos.col(i);
+            Eigen::Vector3d world_pos = anchor_ecef + enu_basis * points.local_pos.col(i);
             f64 conf = points.confidence(i);
             f64 height = world_pos.norm() - radius;
             auto [fid, u_idx, v_idx] = Planet::mapToTile(world_pos, max_lod);
@@ -146,12 +317,12 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commit(f64 lat, f64 lon, f
     }
     // build mesh
     for (const auto &mesh : mesh_data_) {
-        Eigen::Vector3d center = camera_pos_ecef + camera_global_rotation * mesh.center;
+        Eigen::Vector3d center = anchor_ecef + enu_basis * mesh.center;
         auto [fid, u_idx, v_idx] = Planet::mapToTile(center, max_lod);
         f64 center_height = center.norm() - radius;
         std::pair<u32, u32> grid(u_idx, v_idx);
         cells[fid][grid].second.emplace_back(
-            MeshMetaData{mesh.kind, static_cast<f32>(center_height), mesh.size, mesh.orient});
+            MeshMetaData{mesh.kind, static_cast<f32>(center_height), mesh.yaw, mesh.size});
     }
 
     // build planet

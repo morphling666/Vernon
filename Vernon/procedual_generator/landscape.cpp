@@ -10,8 +10,8 @@ namespace vernon {
 void MeshMetaData::serialize(BinarySerializer &serialier) const {
     serialier << static_cast<u8>(kind);
     serialier << center_height;
+    serialier << yaw;
     serialier << size;
-    serialier << orient;
 }
 
 void MeshMetaData::deserialize(BinaryDeserializer &deserializer) {
@@ -19,8 +19,8 @@ void MeshMetaData::deserialize(BinaryDeserializer &deserializer) {
     deserializer >> raw_kind;
     kind = static_cast<TerrainMeshKind>(raw_kind);
     deserializer >> center_height;
+    deserializer >> yaw;
     deserializer >> size;
-    deserializer >> orient;
 }
 
 void TerrainChunk::serialize(BinarySerializer &serialier) const {
@@ -63,6 +63,10 @@ Eigen::Matrix3d GlobalPosition::getENUBasis() const {
     basis.col(1) = up.cross(east).normalized();
     basis.col(2) = up;
     return basis;
+}
+
+Eigen::Vector3d GlobalPosition::localToEcef(f64 radius, const Eigen::Vector3d &local_pos) const {
+    return gpsToUnit() * (radius + altitude) + getENUBasis() * local_pos;
 }
 
 Eigen::Matrix3d GlobalPosition::getENUBasisFromDirection(const Eigen::Vector3d &dir) {
