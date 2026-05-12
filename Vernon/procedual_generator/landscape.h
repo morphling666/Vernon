@@ -21,7 +21,7 @@ enum class TerrainLayerKind : u8 {
     Grass = 2,    // grass, field — green vegetation
     Sand = 3,     // sand — beach / dry granular
     Water = 4,    // water — river, lake, sea, swimming pool
-    Size
+    Size = 5
 };
 
 // IMPORTANT: ordinals are persisted in MeshMetaData via a u8 cast. Keep the
@@ -42,15 +42,15 @@ enum class TerrainMeshKind : u8 {
     Building = 0,
     Car = 1,
     Tree = 2,
-    Pole = 3,
-    StreetProp = 4,
-    Fence = 5,
-    Rock = 6,
-    Person = 7,
+    Planet = 3,
+    Pole = 4,
+    StreetProp = 5,
+    Fence = 6,
+    Rock = 7,
     Fallback = 8
 };
 
-using LayerWeight = Eigen::Vector<f32, static_cast<int>(TerrainLayerKind::Size)>;
+constexpr u32 terrain_layer_num = static_cast<u32>(TerrainLayerKind::Size);
 
 /// \brief for multi-layer terrain
 struct TerrainVolumeLayer {
@@ -97,7 +97,8 @@ struct TerrainChunk {
     std::unordered_map<std::pair<u32, u32>, std::vector<MeshMetaData>> meshes;
     Eigen::MatrixXf height_map;
     Eigen::MatrixXf confidence;
-    std::vector<LayerWeight> layer_weight;
+    // [terrain_layer_num, resolution * resolution], each col store weight
+    Eigen::MatrixX<u8> layer_weight;
     TerrainChunkMeta meta_data;
 };
 
@@ -180,7 +181,7 @@ public:
             TerrainChunk chunk;
             chunk.height_map = std::move(height_map);
             chunk.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
-            chunk.layer_weight.resize(resolution * resolution, LayerWeight::Zero());
+            chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
             chunk.meta_data = parent_->estimateChunkMeta(id_, index);
             quad_tree_.insert(index, std::move(chunk));
             // insert front
@@ -237,7 +238,7 @@ public:
 
             // Per-cell weight totals — stack only, no heap, no map.
             f32 total_weight = 0.0f;
-            LayerWeight layer_weight = LayerWeight::Zero();
+            Eigen::VectorXf layer_weight = Eigen::VectorXf::Zero(terrain_layer_num);
             for (const auto &point : points) {
                 total_weight += point.confidence;
                 layer_weight(static_cast<i32>(point.kind)) += point.confidence;
@@ -260,7 +261,7 @@ public:
                 TerrainChunk chunk;
                 chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
                 chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
-                chunk.layer_weight.assign(resolution * resolution, LayerWeight::Zero());
+                chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
                 chunk.meta_data = parent_->estimateChunkMeta(id_, index);
                 quad_tree_.insert(index, std::move(chunk));
                 lru_list_.emplace_front(flatten_id);
@@ -303,7 +304,16 @@ public:
                 }
                 chunk.height_map(u_internal_idx, v_internal_idx) = height;
                 chunk.confidence(u_internal_idx, v_internal_idx) = conf;
-                chunk.layer_weight[(u_internal_idx * resolution) + v_internal_idx] = layer_weight / total_weight;
+                Eigen::VectorXf normalized_layer_weight = layer_weight / total_weight;
+                u32 col_idx = (u_internal_idx * resolution) + v_internal_idx;
+                // std::cout << "internal u:" << u_internal_idx << " v:" << v_internal_idx << std::endl;
+                // std::cout << "total_weight:" << total_weight << std::endl;
+                // std::cout << "layer_weight:" << layer_weight.transpose() << std::endl;
+                for (u32 row = 0; row < terrain_layer_num; ++row) {
+                    chunk.layer_weight(row, col_idx) = static_cast<u8>(255 * normalized_layer_weight(row));
+                    // std::cout << "row:" << row << ",col=" << col_idx
+                    //           << " value:" << static_cast<u32>(chunk.layer_weight(row, col_idx)) << std::endl;
+                }
             }
             if (update_mesh) {
                 // Only touch chunk.meshes when there is something to add — this
@@ -400,45 +410,19 @@ private:
     }
     void writeChunkToStorage(const utils::QuadNodeIndex &index, const TerrainChunk &chunk) {
         namespace fs = std::filesystem;
-        auto final_path = parent_->getStorageFolder(id_);
-        final_path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx));
-        // u32 rows = chunk.height_map.rows();
-        // u32 cols = chunk.height_map.cols();
-        // for (u32 i = 0; i < rows; ++i) {
-        //     for (u32 j = 0; j < cols; ++j) {
-        //         std::cout << "internal (" << i << ", " << j << "): confidence: " << chunk.confidence(i, j)
-        //                   << " height: " << chunk.height_map(i, j) << std::endl;
-        //     }
-        // }
-        // for (const auto &[uv, meshes] : chunk.meshes) {
-        //     for (const auto &mesh : meshes) {
-        //         std::cout << "mesh (" << uv.first << ", " << uv.second << "): " << static_cast<int>(mesh.kind)
-        //                   << " center: " << mesh.center_height << " size: " << mesh.size.transpose()
-        //                   << " orient: " << mesh.orient.transpose() << std::endl;
-        //     }
-        // }
-        // Atomic publish: serialize into a sibling .tmp on the SAME
-        // directory (intra-filesystem rename is atomic, cross-filesystem
-        // rename is not), then rename it over the final path. fs::rename
-        // lowers to rename(2) on POSIX and MoveFileExW with
-        // MOVEFILE_REPLACE_EXISTING on Windows; both atomically swap the
-        // directory entry, so a concurrent reader sees either the previous
-        // complete file or the new complete file -- never a half-written
-        // one. No fsync(): we want race-safety vs concurrent readers, not
-        // crash-durability (chunks are regenerable from source frames).
-        //
-        // Plain `.tmp` is fine because writes to the same chunk are
-        // serialized on a single thread today (the worker-thread variant
-        // in this class's constructor is commented out). If you ever
-        // re-enable concurrent writers to the same chunk, switch to a
-        // unique suffix to avoid two writers clobbering the same .tmp.
-        auto tmp_path = final_path;
-        tmp_path += ".tmp";
-
+        auto folder = parent_->getStorageFolder(id_);
+        auto data_path = folder / utils::format("lod{}_u{}_v{}.data.bin", index.lod, index.u_idx, index.v_idx);
+        auto conf_path = folder / utils::format("lod{}_u{}_v{}.conf.bin", index.lod, index.u_idx, index.v_idx);
+        // only data need to have lock
+        auto data_tmp_path = data_path;
+        data_tmp_path += ".tmp";
+        // write data which should send to client
         StableSerializer serializer;
-        serializer.write(tmp_path.string(), chunk);
-
-        // Windows quirk: if a reader currently holds final_path open
+        serializer.write(data_tmp_path.string(), chunk);
+        // write confidence
+        serializer.reset();
+        serializer.write(conf_path.string(), chunk.confidence);
+        // Windows quirk: if a reader currently holds data_path open
         // without FILE_SHARE_DELETE (which is Python open()'s default),
         // MoveFileEx with MOVEFILE_REPLACE_EXISTING fails with
         // ERROR_ACCESS_DENIED. Readers hold the file for microseconds, so
@@ -449,7 +433,7 @@ private:
         std::error_code ec;
         for (int attempt = 0; attempt < max_attemps; ++attempt) {
             ec.clear();
-            fs::rename(tmp_path, final_path, ec);
+            fs::rename(data_tmp_path, data_path, ec);
             if (!ec) {
                 return;
             }
@@ -458,18 +442,18 @@ private:
                 std::this_thread::sleep_for(std::chrono::milliseconds(1 << attempt));
             }
         }
-        std::cerr << "writeChunkToStorage: rename failed " << tmp_path << " -> " << final_path << ": " << ec.message()
-                  << std::endl;
+        std::cerr << "writeChunkToStorage: rename failed " << data_tmp_path << " -> " << data_path << ": "
+                  << ec.message() << std::endl;
         std::error_code rm_ec;
-        fs::remove(tmp_path, rm_ec);
+        fs::remove(data_tmp_path, rm_ec);
     }
     ChunkReside hasChunk(const utils::QuadNodeIndex &index) const {
         if (quad_tree_.hasNode(index)) {
             return ChunkReside::InMemory;
         }
-        auto path = parent_->getStorageFolder(id_);
+        auto folder = parent_->getStorageFolder(id_);
         bool in_storage = std::filesystem::exists(
-            path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx)));
+            folder / utils::format("lod{}_u{}_v{}.data.bin", index.lod, index.u_idx, index.v_idx));
         return in_storage ? ChunkReside::InStorage : ChunkReside::None;
     }
     void recursiveVisitNode(const utils::QuadNodeIndex &index, const TerrainCameraParam &camera,
@@ -512,9 +496,11 @@ private:
         TerrainChunk chunk;
         // write chunk to file
         StableDeserializer deserializer;
-        auto path = parent_->getStorageFolder(id_);
-        path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx));
-        deserializer.read(path.string(), chunk);
+        auto folder = parent_->getStorageFolder(id_);
+        auto data_path = folder / utils::format("lod{}_u{}_v{}.data.bin", index.lod, index.u_idx, index.v_idx);
+        auto conf_path = folder / utils::format("lod{}_u{}_v{}.conf.bin", index.lod, index.u_idx, index.v_idx);
+        deserializer.read(data_path.string(), chunk);
+        deserializer.read(conf_path.string(), chunk.confidence);
         // update quadtree
         parent_->occupyChunkMemory();
         quad_tree_.insert(index, std::move(chunk));

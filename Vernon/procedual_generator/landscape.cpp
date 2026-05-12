@@ -25,14 +25,12 @@ void MeshMetaData::deserialize(BinaryDeserializer &deserializer) {
 
 void TerrainChunk::serialize(BinarySerializer &serialier) const {
     serialier << height_map;
-    serialier << confidence;
     serialier << layer_weight;
     serialier << meshes;
 }
 
 void TerrainChunk::deserialize(BinaryDeserializer &deserializer) {
     deserializer >> height_map;
-    deserializer >> confidence;
     deserializer >> layer_weight;
     deserializer >> meshes;
 }

@@ -21,13 +21,14 @@ const std::unordered_map<std::string, TerrainLayerKind> layer_kind_map = {
     // --- Pavement: hard man-made surfaces ---
     {"floor", TerrainLayerKind::Pavement},
     {"road", TerrainLayerKind::Pavement},
+    {"path", TerrainLayerKind::Pavement},
     {"sidewalk", TerrainLayerKind::Pavement},
     {"runway", TerrainLayerKind::Pavement},
     {"bridge", TerrainLayerKind::Pavement},
+    {"stairs", TerrainLayerKind::Pavement},
     // --- Dirt: bare exposed soil ---
     {"earth", TerrainLayerKind::Dirt},
     {"dirt track", TerrainLayerKind::Dirt},
-    {"path", TerrainLayerKind::Dirt},
     {"land", TerrainLayerKind::Dirt},
     // --- Grass / vegetation ground ---
     {"grass", TerrainLayerKind::Grass},
@@ -59,9 +60,9 @@ const std::unordered_map<std::string, TerrainMeshKind> mesh_kind_map = {
     {"grandstand", TerrainMeshKind::Building},
     // --- Tree: tall vegetation ---
     {"tree", TerrainMeshKind::Tree},
-    {"plant", TerrainMeshKind::Tree},
+    {"plant", TerrainMeshKind::Planet},
     {"palm", TerrainMeshKind::Tree},
-    {"flower", TerrainMeshKind::Tree},
+    {"flower", TerrainMeshKind::Planet},
     // --- Car (vehicle): anything with wheels/wings/hull ---
     {"car", TerrainMeshKind::Car},
     {"bus", TerrainMeshKind::Car},
@@ -93,8 +94,8 @@ const std::unordered_map<std::string, TerrainMeshKind> mesh_kind_map = {
     {"hill", TerrainMeshKind::Rock},
     {"rock", TerrainMeshKind::Rock},
     // --- Person: animated dynamic ---
-    {"person", TerrainMeshKind::Person},
-    {"animal", TerrainMeshKind::Person},
+    {"person", TerrainMeshKind::Fallback},
+    {"animal", TerrainMeshKind::Fallback},
     // --- StreetProp: ground-level small objects ---
     {"table", TerrainMeshKind::StreetProp},
     {"chair", TerrainMeshKind::StreetProp},
@@ -137,7 +138,6 @@ const std::unordered_map<std::string, TerrainMeshKind> mesh_kind_map = {
     {"sink", TerrainMeshKind::Fallback},
     {"fireplace", TerrainMeshKind::Fallback},
     {"refrigerator", TerrainMeshKind::Fallback},
-    {"stairs", TerrainMeshKind::Fallback},
     {"case", TerrainMeshKind::Fallback},
     {"pool table", TerrainMeshKind::Fallback},
     {"pillow", TerrainMeshKind::Fallback},
