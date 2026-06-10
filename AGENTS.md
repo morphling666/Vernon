@@ -32,7 +32,16 @@ Write non-obvious implementation details as code comments, not external docs:
 
 Do not write comments that merely narrate what the code does.
 
-## Fuzz Testing
+## Build and Test
+
+Normal build and run on windows_build on windows, linux_build on linux and 
+osx_build on MacOs:
+```bash
+cd <build_dir>
+cmake --build . --config Release --target tests
+```
+
+## Fuzz Testing(Only on MacOS)
 
 For complex data structures with `validate()`, write a libFuzzer fuzz target
 (`-fsanitize=fuzzer,address`) that interprets random byte input as operation

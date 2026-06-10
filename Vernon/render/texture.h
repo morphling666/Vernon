@@ -158,6 +158,7 @@ public:
                 for (auto &param : param_list_) {
                     glTexParameteri(texture_target, param.parameter_name, param.parameter);
                 }
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
                 glTexImage2D(texture_target, tex_image_.level, tex_image_.internalformat, tex_image_.size[0],
                              tex_image_.size[1], tex_image_.border, tex_image_.format, tex_image_.type, texture_data);

@@ -1,12 +1,15 @@
 #include "terrain_pass.h"
 #include "env.h"
+#include "procedual_generator/landscape.h"
 #include "scene/scene.h"
 
 namespace vernon::render {
 
-PlanetRenderer::PlanetRenderer(Planet *planet)
-    : planet_(planet), mip_uvs_(planet->resolutionPower() + 1), mip_index_(planet->resolutionPower() + 1),
-      stream_buffers_(planet->resolutionPower() + 1), index_buffers_(planet->resolutionPower() + 1) {
+PlanetRenderer::PlanetRenderer(PlanetActor *actor)
+    : mip_uvs_(actor->planet()->resolutionPower() + 1), mip_index_(actor->planet()->resolutionPower() + 1),
+      stream_buffers_(actor->planet()->resolutionPower() + 1), index_buffers_(actor->planet()->resolutionPower() + 1),
+      actor_(actor) {
+    Planet *planet = actor->planet();
     u32 resolution = 1 << planet->resolutionPower();
     for (u32 level = 0; level < planet->resolutionPower() + 1; ++level) {
         u32 mip_res = resolution >> level;
@@ -124,97 +127,18 @@ PlanetRenderPass::PlanetRenderPass(RenderContext *context, PlanetRenderer *rende
     shader_.shaderInit(vernon_base_dir + "shaders/terrain/planet.vert",
                        vernon_base_dir + "shaders/terrain/landscape.frag");
     // layer_map_[0].createTexture(vernon_base_dir + "assets/models/cave/siEoZ_2K_Albedo.jpg");
-    layer_map_[0].createTexture(vernon_base_dir +
-                                "assets/models/rocky_terrain_02_4k.gltf/textures/rocky_terrain_02_diff_4k.jpg");
+    // layer_map_[0].createTexture(vernon_base_dir +
+    //                             "assets/models/rocky_terrain_02_4k.gltf/textures/rocky_terrain_02_diff_4k.jpg");
+    layer_map_[0].createTexture(vernon_base_dir + "assets/planet/textures/dirt.png");
+    layer_map_[1].createTexture(vernon_base_dir + "assets/planet/textures/pavement.png");
+    layer_map_[2].createTexture(vernon_base_dir + "assets/planet/textures/grass.png");
+    layer_map_[3].createTexture(vernon_base_dir + "assets/planet/textures/sand.png");
+    layer_map_[4].createTexture(vernon_base_dir + "assets/planet/textures/water.png");
 }
 
 void PlanetRenderPass::update(const GlobalPosition &anchor) {
-    chunks_.clear();
-    auto *planet = renderer_->planet();
-    auto camera = ctx_->scene->getActiveCamera();
-    auto *persp_camera = dynamic_cast<PerspectiveCamera *>(camera.get());
-    Eigen::Vector3d unit_pos = anchor.gpsToUnit();
-    Eigen::Vector3d anchor_ecef = unit_pos * (anchor.altitude + planet->radius());
+    renderer_->actor()->update(anchor);
     Eigen::Matrix3d enu_basis = anchor.getENUBasis();
-
-    // get chunks need to load
-    u32 leaf_lod = planet->lodNum() - 1;
-    camera_param_ = calculateTerrainCameraParam(*persp_camera, anchor_ecef, enu_basis);
-    auto [fid, u_idx, v_idx] = Planet::mapToTile(camera_param_.position_ecef, leaf_lod);
-    // std::cout << "camera_pos idx, fid=" << fid << ",leaf_lod=" << leaf_lod << ",u=" << u_idx << ",v=" << v_idx
-    //           << std::endl;
-    std::unordered_map<u32, std::vector<TerrainChunkId>> chunks;
-    // chunks[fid].emplace_back(planet->getChunkFlattenId(fid, utils::QuadNodeIndex{leaf_lod, u_idx, v_idx}));
-    planet->regionSelection(camera_param_, chunks);
-
-    for (const auto &[fid, chunk_ids] : chunks) {
-        for (const auto &flatten_id : chunk_ids) {
-            auto index = planet->getChunkIndex(fid, flatten_id);
-            const TerrainChunk &chunk = planet->loadChunk(fid, index);
-            // std::cout << "chunk idx, fid=" << fid << ",lod=" << index.lod << ",u=" << index.u_idx
-            //           << ",v=" << index.v_idx << std::endl;
-            // quantize
-            f32 height_min = chunk.height_map.minCoeff();
-            f32 height_max = chunk.height_map.maxCoeff();
-            f32 height_range = height_max - height_min;
-            if (std::abs(height_range) < 1e-6) {
-                // avoid divide zero
-                height_range = 1e-6;
-            }
-            u32 size = chunk.height_map.rows() * chunk.height_map.cols();
-            std::vector<u8> height_map_u8(size);
-            for (u32 i = 0; i < size; ++i) {
-                u32 u_idx = i / chunk.height_map.cols();
-                u32 v_idx = i % chunk.height_map.cols();
-                height_map_u8[i] =
-                    std::clamp<f32>((chunk.height_map(u_idx, v_idx) - height_min) / height_range, 0, 1) * 255;
-            }
-            // Eigen::Vector3d center = planet->getChunkCenter(fid, index);
-            // Eigen::Vector3f offset = (enu_basis.transpose() * (center - anchor_ecef)).cast<f32>();
-            // Eigen::Matrix3f chunk_local_to_anchor =
-            //     (enu_basis.transpose() * GlobalPosition::getENUBasisFromDirection(center)).cast<f32>();
-            // chunks_[index.lod][fid][flatten_id].relative_offset = std::move(offset);
-            // chunks_[index.lod][fid][flatten_id].local_to_anchor =
-            //     utils::Reorthonormalize<f32, 3>(chunk_local_to_anchor);
-            // chunks_[index.lod][fid][flatten_id].chunk_size = static_cast<f32>(planet->getChunkSize(index.lod));
-            chunks_[index.lod][fid][flatten_id].height_min = height_min;
-            chunks_[index.lod][fid][flatten_id].height_max = height_max;
-
-            chunks_[index.lod][fid][flatten_id].lod = index.lod;
-            chunks_[index.lod][fid][flatten_id].u_idx = index.u_idx;
-            chunks_[index.lod][fid][flatten_id].v_idx = index.v_idx;
-
-            // Double-precision per-chunk origin to eliminate float jitter.
-            // Absorbs the large (dir - anchor_dir)*R subtraction on the CPU so
-            // the GPU only sees small offsets relative to the chunk center.
-            f64 tiles_d = static_cast<f64>(1 << index.lod);
-            f64 a = ((index.u_idx + 0.5) / tiles_d) * 2.0 - 1.0;
-            f64 b = ((index.v_idx + 0.5) / tiles_d) * 2.0 - 1.0;
-            Eigen::Vector3d center_dir = planet->cubeFaceToXYZ<f64>(fid, a, b).normalized();
-            Eigen::Vector3d center_ecef = center_dir * planet->radius();
-            Eigen::Vector3f chunk_origin = (enu_basis.transpose() * (center_ecef - anchor_ecef)).cast<float>();
-            chunks_[index.lod][fid][flatten_id].chunk_center_dir = center_dir.cast<float>().normalized();
-            chunks_[index.lod][fid][flatten_id].chunk_origin = chunk_origin;
-            chunks_[index.lod][fid][flatten_id].skirt_depth = std::max(height_max - height_min, 5.0f);
-
-            GLTexImage2D tex_img;
-            tex_img.format = GL_RED;
-            tex_img.internalformat = GL_R8;
-            tex_img.size = {static_cast<i32>(chunk.height_map.rows()), static_cast<i32>(chunk.height_map.cols())};
-            chunks_[index.lod][fid][flatten_id].height_map.createTexture(
-                tex_img,
-                {{GL_TEXTURE_WRAP_S, GL_REPEAT},
-                 {GL_TEXTURE_WRAP_T, GL_REPEAT},
-                 {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
-                 {GL_TEXTURE_MAG_FILTER, GL_LINEAR}},
-                height_map_u8.data());
-            // std::cout << "center=" << center << std::endl;
-            //  std::cout << "rows=" << chunk.height_map.rows() << std::endl;
-            //  std::cout << "cols=" << chunk.height_map.cols() << std::endl;
-            //  std::cout << "height_min=" << height_min << std::endl;
-            //  std::cout << "height_max=" << height_max << std::endl;
-        }
-    }
 
     enu_basis_ = enu_basis.cast<f32>();
 }
@@ -223,7 +147,7 @@ void PlanetRenderPass::render() {
     glDisable(GL_CULL_FACE);
     shader_.shaderBind();
     auto camera = ctx_->scene->getActiveCamera();
-    auto *planet = renderer_->planet();
+    auto *planet = renderer_->actor()->planet();
     u32 leaf_lod = planet->lodNum() - 1;
     shader_.SetUniformLocation(camera->view().data(), UniformType::Matrix4, 1, "view");
     shader_.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
@@ -234,7 +158,7 @@ void PlanetRenderPass::render() {
     shader_.SetUniformLocation(&radius, UniformType::Float, 1, "planet_radius");
     shader_.SetUniformLocation(enu_basis_.data(), UniformType::Matrix3, 1, "anchor_basis");
 
-    i32 layer_num = 1;
+    i32 layer_num = layer_map_.size();
     for (i32 i = 0; i < layer_num; ++i) {
         i32 layer_map_sampler = shader_.allocateSamplerID();
         shader_.SetUniformLocation(&layer_map_sampler, UniformType::Sampler2D, 1,
@@ -242,8 +166,11 @@ void PlanetRenderPass::render() {
         layer_map_[i].bindTexture(GL_TEXTURE0 + layer_map_sampler);
     }
     i32 height_map_sampler = shader_.allocateSamplerID();
+    i32 layer_weight_sampler = shader_.allocateSamplerID();
+    i32 water_mask_sampler = shader_.allocateSamplerID();
 
-    for (const auto &[lod, face_chunks] : chunks_) {
+    const auto &chunks = renderer_->actor()->getChunks();
+    for (const auto &[lod, face_chunks] : chunks) {
         u32 mip_level = leaf_lod - lod;
         if (mip_level > planet->resolutionPower()) {
             std::cout << "warning: render lod:" << lod << std::endl;
@@ -273,11 +200,13 @@ void PlanetRenderPass::render() {
                 shader_.SetUniformLocation(&height_map_sampler, UniformType::Sampler2D, 1, "height_map");
 
                 chunk.height_map.bindTexture(GL_TEXTURE0 + height_map_sampler);
-                // for (i32 j = 0; j < 4; ++j) {
-                //     i32 layer_weight_sampler = shader_.allocateSamplerID();
-                //     shader_.SetUniformLocation(&layer_weight_sampler, SAMPLER2D, 1,
-                //                                "layer_weight[" + std::to_string(j) + "]");
-                // }
+
+                shader_.SetUniformLocation(&layer_weight_sampler, UniformType::Sampler2D, 1, "layer_weight_map");
+                chunk.layer_weight_map.bindTexture(GL_TEXTURE0 + layer_weight_sampler);
+
+                shader_.SetUniformLocation(&water_mask_sampler, UniformType::Sampler2D, 1, "water_mask_map");
+                chunk.water_mask_map.bindTexture(GL_TEXTURE0 + water_mask_sampler);
+
                 std::vector<ShaderInput> inputs(1);
                 inputs[0] = ShaderInput{VertexAttrTag::UV3, 0, 1};
                 emitters_[lod].bindVertexAttrs(shader_.getProgramID(), inputs);

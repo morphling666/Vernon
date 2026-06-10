@@ -35,3 +35,8 @@ cmake-build-release-visual-studio
 cmake-build-debug-visual-studio
 cmake-build-debug
 cmake-build-release
+frontend/python/examples/robot/terrain_data/*
+frontend/python/examples/robot/osm_cache/*
+frontend/python/examples/robot/osm_data/*
+frontend/python/examples/robot/vision_debug/*
+frontend/python/examples/robot/global_terrain/*

@@ -39,12 +39,12 @@ public:
     explicit MaterialRenderGroup(Material *mat);
 
     template <typename MeshTy> void addGroup(SurfaceMeshComponent<MeshTy> *comp, const std::string &group_name) {
-        const auto *mesh = comp->getMesh();
-        addGroup(comp, mesh, group_name);
+        const auto &mesh = comp->getMesh();
+        addGroup(comp, mesh.get(), group_name);
     }
     template <typename MeshTy> void removeGroup(SurfaceMeshComponent<MeshTy> *comp, const std::string &group_name) {
-        const auto *mesh = comp->getMesh();
-        removeGroup(comp, mesh, group_name);
+        const auto &mesh = comp->getMesh();
+        removeGroup(comp, mesh.get(), group_name);
     }
 
     Material *getMateral() { return material_; }
@@ -76,9 +76,9 @@ public:
     BatchView collect() override;
 
     template <typename MeshTy> void addSurfaceMeshComponent(SurfaceMeshComponent<MeshTy> *comp) {
-        const auto *mesh = comp->getMesh();
+        const auto &mesh = comp->getMesh();
         constexpr bool is_dynamic = !std::is_same_v<MeshTy, geometry::NonDeformableMesh>;
-        comp_cache_[comp] = ComponentCache{mesh, {}, comp->getSkin()};
+        comp_cache_[comp] = ComponentCache{mesh.get(), {}, comp->getSkin()};
         ComponentCache &cache = comp_cache_[comp];
         for (auto &mat : comp->materials()) {
             const auto *material = mat.second.read();
@@ -109,11 +109,15 @@ private:
     /// \brief handle component update
     template <typename MeshTy> void bindEvents(SurfaceMeshComponent<MeshTy> *comp) {
         utils::EventBundle::connect<geometry::SurfaceMesh::AttributeUpdate>(
-            comp, this,
-            [this, comp](const geometry::SurfaceMesh::AttributeUpdate &) { rebuildBuffersAndNotify(comp->getMesh()); });
+            comp, this, [this, comp](const geometry::SurfaceMesh::AttributeUpdate &) {
+                const auto &mesh = comp->getMesh();
+                rebuildBuffersAndNotify(mesh.get());
+            });
         utils::EventBundle::connect<geometry::SurfaceMesh::TopologyUpdate>(
-            comp, this,
-            [this, comp](const geometry::SurfaceMesh::TopologyUpdate &) { rebuildBuffersAndNotify(comp->getMesh()); });
+            comp, this, [this, comp](const geometry::SurfaceMesh::TopologyUpdate &) {
+                const auto &mesh = comp->getMesh();
+                rebuildBuffersAndNotify(mesh.get());
+            });
         // trigger if setMesh/setMaterial/setSkin
         utils::EventBundle::connect<MeshRefresh>(comp, this,
                                                  [comp, this](const MeshRefresh &event) { refreshSurfaceMesh(comp); });
@@ -138,10 +142,10 @@ private:
         // remove old data
         removeComponentCache(comp);
         // add new data
-        const auto *mesh = comp->getMesh();
+        const auto &mesh = comp->getMesh();
         constexpr bool is_dynamic = !std::is_same_v<MeshTy, geometry::NonDeformableMesh>;
         // new cache
-        comp_cache_[comp] = ComponentCache{mesh, {}, comp->getSkin()};
+        comp_cache_[comp] = ComponentCache{mesh.get(), {}, comp->getSkin()};
         ComponentCache &cache = comp_cache_[comp];
         for (auto &mat : comp->materials()) {
             const auto *material = mat.second.read();

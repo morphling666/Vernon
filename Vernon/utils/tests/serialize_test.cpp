@@ -1,5 +1,6 @@
 #include "env.h"
 #include "utils/serialization.h"
+#include <array>
 #include <gtest/gtest.h>
 #include <iostream>
 
@@ -190,4 +191,49 @@ TEST(SerializeTest, StableSerializer) {
     Eigen::MatrixXf reciever_data;
     deserializer.read(vernon::vernon_base_dir + "height_map.bin", reciever_data);
     EXPECT_EQ(sender_data, reciever_data);
+}
+
+// Pins the on-disk matrix layout: i32 rows, i32 cols, then one little-endian
+// element per cell in ROW-MAJOR order. The bulk (de)serialize must keep this
+// exact format byte-for-byte, since data.bin is consumed by the iOS client.
+// (Assumes a little-endian host, i.e. the x64/ARM targets.)
+TEST(SerializeTest, MatrixSerializeRowMajorByteLayout) {
+    ASSERT_TRUE(hostIsLittleEndian());
+    Eigen::MatrixXf m(2, 3);
+    m << 1.F, 2.F, 3.F, // row 0
+        4.F, 5.F, 6.F;  // row 1
+
+    BinarySerializer s;
+    s << m;
+    const std::string blob = s.str();
+
+    ASSERT_EQ(blob.size(), (sizeof(i32) * 2) + (6 * sizeof(f32)));
+    i32 rows = 0;
+    i32 cols = 0;
+    std::memcpy(&rows, blob.data(), sizeof(i32));
+    std::memcpy(&cols, blob.data() + sizeof(i32), sizeof(i32));
+    EXPECT_EQ(rows, 2);
+    EXPECT_EQ(cols, 3);
+
+    const std::array<f32, 6> expected{1.F, 2.F, 3.F, 4.F, 5.F, 6.F}; // row-major
+    for (std::size_t k = 0; k < expected.size(); ++k) {
+        f32 v = 0.F;
+        std::memcpy(&v, blob.data() + (sizeof(i32) * 2) + (k * sizeof(f32)), sizeof(f32));
+        EXPECT_FLOAT_EQ(v, expected[k]) << "element " << k;
+    }
+
+    BinaryDeserializer d(blob);
+    Eigen::MatrixXf back;
+    d >> back;
+    EXPECT_EQ(m, back);
+
+    // u8 matrix round-trip (mirrors layer_weight's element type).
+    Eigen::MatrixX<u8> bytes(2, 2);
+    bytes << 7, 8, 9, 10;
+    BinarySerializer bs;
+    bs << bytes;
+    BinaryDeserializer bd(bs.str());
+    Eigen::MatrixX<u8> bytes_back;
+    bd >> bytes_back;
+    EXPECT_EQ(bytes, bytes_back);
 }

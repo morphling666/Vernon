@@ -7,29 +7,118 @@ using namespace vernon::geometry;
 
 namespace vernon {
 
+namespace {
+
+constexpr f64 k_projection_epsilon = 1e-12;
+
+template <typename InsideFn, typename IntersectFn>
+std::vector<Eigen::Vector2d> clipPolygonWithBoundary(const std::vector<Eigen::Vector2d> &input, InsideFn inside,
+                                                     IntersectFn intersect) {
+    std::vector<Eigen::Vector2d> output;
+    if (input.empty()) {
+        return output;
+    }
+    Eigen::Vector2d previous = input.back();
+    bool previous_inside = inside(previous);
+    for (const auto &current : input) {
+        const bool current_inside = inside(current);
+        if (current_inside) {
+            if (!previous_inside) {
+                output.emplace_back(intersect(previous, current));
+            }
+            output.emplace_back(current);
+        } else if (previous_inside) {
+            output.emplace_back(intersect(previous, current));
+        }
+        previous = current;
+        previous_inside = current_inside;
+    }
+    return output;
+}
+
+std::vector<Eigen::Vector2d> clipPolygonToCubeFaceSquare(std::vector<Eigen::Vector2d> polygon) {
+    auto clip_u_min = [](const Eigen::Vector2d &start, const Eigen::Vector2d &end) {
+        const f64 fraction = (-1.0 - start.x()) / ((end.x() - start.x()) + k_projection_epsilon);
+        return start + fraction * (end - start);
+    };
+    auto clip_u_max = [](const Eigen::Vector2d &start, const Eigen::Vector2d &end) {
+        const f64 fraction = (1.0 - start.x()) / ((end.x() - start.x()) + k_projection_epsilon);
+        return start + fraction * (end - start);
+    };
+    auto clip_v_min = [](const Eigen::Vector2d &start, const Eigen::Vector2d &end) {
+        const f64 fraction = (-1.0 - start.y()) / ((end.y() - start.y()) + k_projection_epsilon);
+        return start + fraction * (end - start);
+    };
+    auto clip_v_max = [](const Eigen::Vector2d &start, const Eigen::Vector2d &end) {
+        const f64 fraction = (1.0 - start.y()) / ((end.y() - start.y()) + k_projection_epsilon);
+        return start + fraction * (end - start);
+    };
+
+    polygon =
+        clipPolygonWithBoundary(polygon, [](const Eigen::Vector2d &point) { return point.x() >= -1.0; }, clip_u_min);
+    polygon =
+        clipPolygonWithBoundary(polygon, [](const Eigen::Vector2d &point) { return point.x() <= 1.0; }, clip_u_max);
+    polygon =
+        clipPolygonWithBoundary(polygon, [](const Eigen::Vector2d &point) { return point.y() >= -1.0; }, clip_v_min);
+    polygon =
+        clipPolygonWithBoundary(polygon, [](const Eigen::Vector2d &point) { return point.y() <= 1.0; }, clip_v_max);
+    return polygon;
+}
+
+} // namespace
+
+const std::array<Eigen::Matrix3i, 6> Planet::permutation_matrix_ = [] {
+    std::array<Eigen::Matrix3i, 6> matrices;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// +X      0   (1,0,0)	        +Y	        +Z
+    /// [1, y, z].T = P*[u v 1].T
+    matrices[0] << 0, 0, 1, 1, 0, 0, 0, 1, 0;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// -X      1   (-1,0,0)	    -Y	        +Z
+    /// [-1, y, z].T = P*[u v 1].T
+    matrices[1] << 0, 0, -1, -1, 0, 0, 0, 1, 0;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// +Y	    2   (0,1,0)	        -X	        +Z
+    /// [x, 1, z].T = P*[u v 1].T
+    matrices[2] << -1, 0, 0, 0, 0, 1, 0, 1, 0;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// -Y	    3   (0,-1,0)	    +X	        +Z
+    /// [x, -1, z].T = P*[u v 1].T
+    matrices[3] << 1, 0, 0, 0, 0, -1, 0, 1, 0;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// +Z	    4   (0,0,1)	        +Y	        -X
+    /// [x, y, 1].T = P*[u v 1].T
+    matrices[4] << 0, -1, 0, 1, 0, 0, 0, 0, 1;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// -Z	    5   (0,0,-1)	    +Y	        +X
+    /// [x, y, -1].T = P*[u v 1].T
+    matrices[5] << 0, 1, 0, 1, 0, 0, 0, 0, -1;
+    return matrices;
+}();
+
 void MeshMetaData::serialize(BinarySerializer &serialier) const {
     serialier << static_cast<u8>(kind);
-    serialier << center_height;
+    serialier << size_scale;
     serialier << yaw;
-    serialier << size;
 }
 
 void MeshMetaData::deserialize(BinaryDeserializer &deserializer) {
     u8 raw_kind = 0;
     deserializer >> raw_kind;
     kind = static_cast<TerrainMeshKind>(raw_kind);
-    deserializer >> center_height;
+    deserializer >> size_scale;
     deserializer >> yaw;
-    deserializer >> size;
 }
 
 void TerrainChunk::serialize(BinarySerializer &serialier) const {
+    serialier << version;
     serialier << height_map;
     serialier << layer_weight;
     serialier << meshes;
 }
 
 void TerrainChunk::deserialize(BinaryDeserializer &deserializer) {
+    deserializer >> version;
     deserializer >> height_map;
     deserializer >> layer_weight;
     deserializer >> meshes;
@@ -206,30 +295,6 @@ Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::p
     for (i32 i = 0; i < 6; ++i) {
         landscapes_[i] = std::make_unique<LandscapeNode<Planet>>(this, i);
     }
-    /// Face    Id	 Normal	   u direction	v direction
-    /// +X      0   (1,0,0)	        +Y	        +Z
-    /// [1, y, z].T = P*[u v 1].T
-    permutation_matrix_[0] << 0, 0, 1, 1, 0, 0, 0, 1, 0;
-    /// Face    Id	 Normal	   u direction	v direction
-    /// -X      1   (-1,0,0)	    -Y	        +Z
-    /// [-1, y, z].T = P*[u v 1].T
-    permutation_matrix_[1] << 0, 0, -1, -1, 0, 0, 0, 1, 0;
-    /// Face    Id	 Normal	   u direction	v direction
-    /// +Y	    2   (0,1,0)	        -X	        +Z
-    /// [x, 1, z].T = P*[u v 1].T
-    permutation_matrix_[2] << -1, 0, 0, 0, 0, 1, 0, 1, 0;
-    /// Face    Id	 Normal	   u direction	v direction
-    /// -Y	    3   (0,-1,0)	    +X	        +Z
-    /// [x, -1, z].T = P*[u v 1].T
-    permutation_matrix_[3] << 1, 0, 0, 0, 0, -1, 0, 1, 0;
-    /// Face    Id	 Normal	   u direction	v direction
-    /// +Z	    4   (0,0,1)	        +Y	        -X
-    /// [x, y, 1].T = P*[u v 1].T
-    permutation_matrix_[4] << 0, -1, 0, 1, 0, 0, 0, 0, 1;
-    /// Face    Id	 Normal	   u direction	v direction
-    /// -Z	    5   (0,0,-1)	    +Y	        +X
-    /// [x, y, -1].T = P*[u v 1].T
-    permutation_matrix_[5] << 0, 1, 0, 1, 0, 0, 0, 0, -1;
     /// NOTE: Take cube face u,v as a,b, [-1,1]x[-1,1],
     /// sphere as uv, q is a direction of sphere, w is unit direction
     /// q = P*[u v 1] = P*[f_u(a, b), f_v(a, b), 1]
@@ -237,9 +302,10 @@ Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::p
 }
 
 TerrainChunkMeta Planet::estimateChunkMeta(u32 id, const utils::QuadNodeIndex &index) const {
-    // expose as config
-    f64 min_height = -1000.0;
-    f64 max_height = 9000.0;
+    // Conservative fallback for unloaded robot-terrain chunks. Real chunk
+    // metadata should eventually be stored beside terrain data and used here.
+    f64 min_height = -100.0;
+    f64 max_height = 500.0;
     f64 base_error = 9000.0; // Everest scale
 
     TerrainChunkMeta meta;
@@ -351,7 +417,76 @@ void Planet::generateChunk(const GlobalPosition &gps) {
 }
 
 const TerrainChunk &Planet::loadChunk(u32 fid, const utils::QuadNodeIndex &index) const {
-    return landscapes_[fid]->loadChunk(index);
+    return landscapes_.at(fid)->loadChunk(index);
+}
+
+Option<Eigen::Vector2d> Planet::projectDirectionToCubeFace(u32 face, const Eigen::Vector3d &direction) {
+    if (face >= permutation_matrix_.size()) {
+        return std::nullopt;
+    }
+    const Eigen::Vector3d local = directionToCubeFaceLocal(face, direction);
+    if (local.z() <= k_projection_epsilon) {
+        return std::nullopt;
+    }
+    return Eigen::Vector2d(local.x() / local.z(), local.y() / local.z());
+}
+
+void Planet::rasterizeLayerPolygon(TerrainLayerKind kind, const Eigen::MatrixXd &ring,
+                                   std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices,
+                                   const Option<PlanetTileIndex> &tile_index) {
+    if (ring.cols() < 3) {
+        return;
+    }
+    const u32 leaf_lod = lod_num_ - 1;
+    const u32 max_lod = leaf_lod + resolution_power_;
+    const f64 tiles = static_cast<f64>(1ull << max_lod);
+
+    const u32 fid_begin = tile_index.has_value() ? tile_index->fid : 0;
+    const u32 fid_end = tile_index.has_value() ? tile_index->fid + 1 : static_cast<u32>(landscapes_.size());
+    if (fid_begin >= landscapes_.size()) {
+        return;
+    }
+
+    for (u32 fid = fid_begin; fid < fid_end; ++fid) {
+        std::vector<Eigen::Vector2d> face_ring;
+        face_ring.reserve(static_cast<std::size_t>(ring.cols()));
+        bool projectable = true;
+        for (Eigen::Index i = 0; i < ring.cols(); ++i) {
+            const auto uv = projectDirectionToCubeFace(fid, ring.col(i));
+            if (!uv.has_value()) {
+                projectable = false;
+                break;
+            }
+            face_ring.emplace_back(*uv);
+        }
+        if (!projectable) {
+            continue;
+        }
+
+        const std::vector<Eigen::Vector2d> clipped = clipPolygonToCubeFaceSquare(std::move(face_ring));
+        if (clipped.size() < 3) {
+            continue;
+        }
+
+        std::vector<Eigen::Vector2d> cell_ring;
+        cell_ring.reserve(clipped.size());
+        for (const auto &uv : clipped) {
+            cell_ring.emplace_back(((uv.x() + 1.0) * 0.5) * tiles, ((uv.y() + 1.0) * 0.5) * tiles);
+        }
+        if (!tile_index.has_value()) {
+            landscapes_.at(fid)->rasterizeLayerPolygon(kind, cell_ring, indices[fid]);
+            continue;
+        }
+        if (tile_index->index.lod > leaf_lod) {
+            return;
+        }
+        const u64 descendant_scale = 1ull << (leaf_lod - tile_index->index.lod);
+        const u64 leaf_u_min = static_cast<u64>(tile_index->index.u_idx) * descendant_scale;
+        const u64 leaf_v_min = static_cast<u64>(tile_index->index.v_idx) * descendant_scale;
+        landscapes_.at(fid)->rasterizeLayerPolygon(kind, cell_ring, indices[fid], leaf_u_min,
+                                                   leaf_u_min + descendant_scale, leaf_v_min,
+                                                   leaf_v_min + descendant_scale);
+    }
 }
 
 u32 Planet::lodNum() const { return lod_num_; }
@@ -374,11 +509,11 @@ void Planet::releaseChunkMemory(u32 num) {
 }
 
 utils::QuadNodeIndex Planet::getChunkIndex(u32 fid, TerrainChunkId flatten_id) const {
-    return landscapes_[fid]->getChunkIndex(flatten_id);
+    return landscapes_.at(fid)->getChunkIndex(flatten_id);
 }
 
 TerrainChunkId Planet::getChunkFlattenId(u32 fid, const utils::QuadNodeIndex &index) const {
-    return landscapes_[fid]->getChunkFlattenId(index);
+    return landscapes_.at(fid)->getChunkFlattenId(index);
 }
 
 Eigen::Vector3d Planet::getChunkCenter(u32 fid, const utils::QuadNodeIndex &index) const {
@@ -408,53 +543,23 @@ LandscapeNode<Planet> *Planet::getLandscape(u32 idx) {
     if (idx >= 6) {
         return nullptr;
     }
-    return landscapes_[idx].get();
+    return landscapes_.at(idx).get();
 }
 
-void Planet::flush(u32 fid, const std::vector<utils::QuadNodeIndex> &indices) { landscapes_[fid]->flush(indices); }
+void Planet::flush(u32 fid, const std::vector<utils::QuadNodeIndex> &indices) { landscapes_.at(fid)->flush(indices); }
 
 void Planet::regionSelection(const TerrainCameraParam &camera,
                              std::unordered_map<u32, std::vector<TerrainChunkId>> &chunks) const {
     for (u32 i = 0; i < 6; ++i) {
-        landscapes_[i]->regionSelection(camera, chunks[i]);
+        landscapes_.at(i)->regionSelection(camera, chunks[i]);
     }
 }
 
 f64 Planet::sampleHeight(const Eigen::Vector3d &direction) const {
     u32 face = directionToFace(direction);
-    f64 x = direction.x();
-    f64 y = direction.y();
-    f64 z = direction.z();
-
-    // Cube-face UV in [-1,1] — same logic as mapToTile
-    f64 cu = 0;
-    f64 cv = 0;
-    switch (face) {
-    case 0:
-        cu = y / x;
-        cv = z / x;
-        break;
-    case 1:
-        cu = -y / -x;
-        cv = z / -x;
-        break;
-    case 2:
-        cu = -x / y;
-        cv = z / y;
-        break;
-    case 3:
-        cu = x / -y;
-        cv = z / -y;
-        break;
-    case 4:
-        cu = y / z;
-        cv = -x / z;
-        break;
-    default:
-        cu = y / -z;
-        cv = x / -z;
-        break;
-    }
+    const Eigen::Vector2d cube_uv = directionToCubeFaceUV(face, direction);
+    const f64 cu = cube_uv.x();
+    const f64 cv = cube_uv.y();
 
     f64 u_norm = (cu + 1.0) * 0.5;
     f64 v_norm = (cv + 1.0) * 0.5;
@@ -508,33 +613,20 @@ u32 Planet::directionToFace(const Eigen::Vector3d &direction) {
     return direction.z() > 0 ? 4 : 5;
 }
 
+Eigen::Vector3d Planet::directionToCubeFaceLocal(u32 face, const Eigen::Vector3d &direction) {
+    return permutation_matrix_[face].cast<f64>().transpose() * direction;
+}
+
+Eigen::Vector2d Planet::directionToCubeFaceUV(u32 face, const Eigen::Vector3d &direction) {
+    const Eigen::Vector3d local = directionToCubeFaceLocal(face, direction);
+    return {local.x() / local.z(), local.y() / local.z()};
+}
+
 std::tuple<u32, u32, u32> Planet::mapToTile(const Eigen::Vector3d &direction, u32 level) {
     u32 face = Planet::directionToFace(direction);
-    f64 x = direction.x();
-    f64 y = direction.y();
-    f64 z = direction.z();
-    // get face (u,v) in cube param space
-    f64 u = 0;
-    f64 v = 0;
-    if (face == 0) {
-        u = y / x;
-        v = z / x;
-    } else if (face == 1) {
-        u = -y / -x;
-        v = z / -x;
-    } else if (face == 2) {
-        u = -x / y;
-        v = z / y;
-    } else if (face == 3) {
-        u = x / -y;
-        v = z / -y;
-    } else if (face == 4) {
-        u = y / z;
-        v = -x / z;
-    } else {
-        u = y / -z;
-        v = x / -z;
-    }
+    const Eigen::Vector2d cube_uv = directionToCubeFaceUV(face, direction);
+    const f64 u = cube_uv.x();
+    const f64 v = cube_uv.y();
 
     // normalize [-1,1] to [0,1]
     f64 u_norm = (u + 1) / 2;
@@ -543,6 +635,15 @@ std::tuple<u32, u32, u32> Planet::mapToTile(const Eigen::Vector3d &direction, u3
     u32 i = std::clamp<u32>(std::floor(u_norm * tiles), 0, tiles - 1);
     u32 j = std::clamp<u32>(std::floor(v_norm * tiles), 0, tiles - 1);
     return {face, i, j};
+}
+
+std::tuple<u32, f64, f64> Planet::mapToTileFractional(const Eigen::Vector3d &direction, u32 level) {
+    u32 face = Planet::directionToFace(direction);
+    const Eigen::Vector2d cube_uv = directionToCubeFaceUV(face, direction);
+    const f64 u = cube_uv.x();
+    const f64 v = cube_uv.y();
+    f64 tiles = static_cast<f64>(1ull << level);
+    return {face, ((u + 1) / 2) * tiles, ((v + 1) / 2) * tiles};
 }
 
 } // namespace vernon
