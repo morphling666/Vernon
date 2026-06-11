@@ -23,6 +23,7 @@ constexpr f32 k_observed_confidence = 0.8F;
 constexpr f32 k_overwrite_height = 9.0F;
 constexpr f32 k_overwrite_confidence = 0.4F;
 constexpr u32 k_cube_face_count = 6;
+constexpr u8 k_test_dirt_default_weight = 255;
 
 constexpr f64 k_camera_r00 = 0.7195727825164795;
 constexpr f64 k_camera_r01 = -0.4240395426750183;
@@ -114,6 +115,7 @@ TEST(LandscapeGenerationTest, MeshOnlyCellsDoNotWriteTerrainSurfaceData) {
     const TerrainChunk &chunk = landscape->loadChunk(utils::QuadNodeIndex{2, 0, 0});
     EXPECT_FLOAT_EQ(chunk.height_map(0, 0), 0.0F);
     EXPECT_FLOAT_EQ(chunk.confidence(0, 0), 0.0F);
+    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), 0), k_test_dirt_default_weight);
 }
 
 TEST(LandscapeGenerationTest, ObservedTerrainInfersUnknownHeightsOnlyWithoutConfidence) {
@@ -138,12 +140,11 @@ TEST(LandscapeGenerationTest, ObservedTerrainInfersUnknownHeightsOnlyWithoutConf
     EXPECT_FLOAT_EQ(chunk.height_map(1, 0), k_observed_height);
     EXPECT_FLOAT_EQ(chunk.confidence(1, 0), 0.0F);
 
-    // Layers are NOT flooded: layer_weight is owned by the OSM rasterization
-    // pass (see LandscapeNode::rasterizeLayerPolygon), so the height-only
-    // flood-fill must leave the unobserved cell's layer column untouched.
+    // Layers are NOT flooded from the observed Grass cell: height-only
+    // inference keeps the unobserved cell at the chunk's Dirt default.
     const u32 inferred_col = 1;
     EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Grass), inferred_col), 0);
-    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), inferred_col), 0);
+    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), inferred_col), k_test_dirt_default_weight);
 }
 
 TEST(LandscapeGenerationTest, ObservedTerrainOverwritesPreviouslyInferredCells) {
@@ -175,6 +176,30 @@ TEST(LandscapeGenerationTest, ObservedTerrainOverwritesPreviouslyInferredCells) 
     const u32 overwritten_col = 1;
     EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Sand), overwritten_col), 255);
     EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Grass), overwritten_col), 0);
+}
+
+TEST(LandscapeGenerationTest, DeserializeRepairsEmptyLayerColumnsToDirt) {
+    constexpr u32 resolution = 2;
+    constexpr u32 empty_col = 0;
+    constexpr u32 water_col = 1;
+
+    TerrainChunk chunk;
+    chunk.version = 1;
+    chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
+    chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
+    chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
+    chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Water), water_col) = k_test_dirt_default_weight;
+
+    BinarySerializer serializer;
+    serializer << chunk;
+    BinaryDeserializer deserializer(serializer.str());
+
+    TerrainChunk restored;
+    deserializer >> restored;
+
+    EXPECT_EQ(restored.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), empty_col), k_test_dirt_default_weight);
+    EXPECT_EQ(restored.layer_weight(static_cast<u32>(TerrainLayerKind::Water), water_col), k_test_dirt_default_weight);
+    EXPECT_EQ(restored.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), water_col), 0);
 }
 
 TEST(LandscapeGenerationTest, LayerPolygonCrossingCubeFaceSeamRasterizesEachTouchedFace) {

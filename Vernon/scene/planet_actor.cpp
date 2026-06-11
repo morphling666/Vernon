@@ -97,13 +97,6 @@ void PlanetActor::update(const GlobalPosition &anchor) {
                 water_mask.data());
             // create layer weight map
             Eigen::MatrixX<u8> layer_weight = chunk.layer_weight.block(0, 0, 4, rows * cols);
-            for (u32 i = 0; i < rows * cols; ++i) {
-                if (layer_weight.col(i).sum() == 0) {
-                    // use dirt as default
-                    layer_weight(0, i) = 255;
-                }
-                // std::cout << "row " << i << ", weight=" << layer_weight.row(i) << std::endl;
-            }
             tex_img.format = GL_RGBA;
             tex_img.internalformat = GL_RGBA;
             chunks_[index.lod][fid][flatten_id].layer_weight_map.createTexture(

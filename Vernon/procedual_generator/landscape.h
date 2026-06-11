@@ -12,7 +12,7 @@
 
 namespace vernon {
 
-constexpr u32 k_max_meshes_per_terrain_chunk = 20;
+inline constexpr u32 k_max_meshes_per_terrain_chunk = 20;
 
 enum class TerrainLayerKind : u8 {
     Dirt = 0,     // earth, dirt track, land, path — bare soil (your old "Ground")
@@ -186,6 +186,7 @@ public:
             chunk.height_map = std::move(height_map);
             chunk.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
             chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
+            chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
             chunk.meta_data = parent_->estimateChunkMeta(id_, index);
             quad_tree_.insert(index, std::move(chunk));
             // update lru
@@ -205,7 +206,7 @@ public:
             chunk.height_map = Eigen::MatrixXf::Random(lod_res, lod_res) * 4;
             chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, lod_res * lod_res);
             // use dirt as default
-            chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(255);
+            chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
             chunk.meta_data = parent_->estimateChunkMeta(id_, index);
             quad_tree_.insert(index, std::move(chunk));
             lruUpdate(flatten_id);
@@ -276,6 +277,7 @@ public:
                 chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
                 chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
                 chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
+                chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
                 chunk.meta_data = parent_->estimateChunkMeta(id_, index);
                 quad_tree_.insert(index, std::move(chunk));
                 // update lru
@@ -435,7 +437,7 @@ public:
                     chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
                     chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
                     chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
-                    chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(255);
+                    chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
                     chunk.meta_data = parent_->estimateChunkMeta(id_, index);
                     quad_tree_.insert(index, std::move(chunk));
                     lruUpdate(flatten_id);
@@ -488,11 +490,11 @@ public:
                             }
                             const u32 col = (iv * resolution) + iu;
                             u8 *weights = chunk.layer_weight.data() + (col * terrain_layer_num);
-                            if (weights[kind_row] == 255) {
+                            if (weights[kind_row] == k_dirt_default_weight) {
                                 continue;
                             }
                             std::fill_n(weights, terrain_layer_num, static_cast<u8>(0));
-                            weights[kind_row] = 255;
+                            weights[kind_row] = k_dirt_default_weight;
                             wrote = true;
                         }
                     }
