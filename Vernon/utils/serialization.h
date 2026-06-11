@@ -135,42 +135,7 @@ void serialize(BinarySerializer &s, const std::unordered_map<SerializableTypeA, 
 }
 
 template <typename DataType, i32 Rows, i32 Cols>
-void serialize(BinarySerializer &s, const Eigen::Matrix<DataType, Rows, Cols> &obj) {
-    i32 rows = obj.rows();
-    i32 cols = obj.cols();
-    serialize(s, rows);
-    serialize(s, cols);
-    const std::size_t count = static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
-    if constexpr (std::is_arithmetic_v<DataType>) {
-        // On-disk layout is one little-endian element per cell in ROW-MAJOR
-        // order (the historical loop used i=row outer, j=col inner). We keep
-        // that exact byte layout — so existing files and the iOS client are
-        // unaffected — but emit it with a single stream write instead of a
-        // virtual ostringstream::write + out-of-line hostIsLittleEndian() per
-        // element (~458k calls for a leaf chunk).
-        if (count == 0) {
-            return;
-        }
-        // Gather into a contiguous row-major buffer (matching the historical
-        // layout) regardless of Eigen's storage order, then emit one write.
-        std::vector<DataType> buf(count);
-        const bool swap = !hostIsLittleEndian();
-        for (i32 i = 0; i < rows; ++i) {
-            for (i32 j = 0; j < cols; ++j) {
-                const DataType v = obj(i, j);
-                buf[(static_cast<std::size_t>(i) * cols) + j] = swap ? toLittleEndian(v) : v;
-            }
-        }
-        s.outStream().write(reinterpret_cast<const char *>(buf.data()),
-                            static_cast<std::streamsize>(count * sizeof(DataType)));
-    } else {
-        for (i32 i = 0; i < rows; ++i) {
-            for (i32 j = 0; j < cols; ++j) {
-                serialize(s, obj(i, j));
-            }
-        }
-    }
-}
+void serialize(BinarySerializer &s, const Eigen::Matrix<DataType, Rows, Cols> &obj);
 
 template <typename DataType> void serialize(BinarySerializer &s, const Eigen::Quaternion<DataType> &obj) {
     serialize(s, obj.x());
@@ -340,38 +305,7 @@ void deserialize(BinaryDeserializer &s, std::unordered_map<SerializableTypeA, Se
 }
 
 template <typename DataType, i32 Rows, i32 Cols>
-void deserialize(BinaryDeserializer &s, Eigen::Matrix<DataType, Rows, Cols> &obj) {
-    i32 rows = 0;
-    i32 cols = 0;
-    deserialize(s, rows);
-    deserialize(s, cols);
-    obj.resize(rows, cols);
-    const std::size_t count = static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
-    if constexpr (std::is_arithmetic_v<DataType>) {
-        // Mirror the bulk serialize: one contiguous read, then scatter the
-        // row-major little-endian elements back into the matrix.
-        if (count == 0) {
-            return;
-        }
-        std::vector<DataType> buf(count);
-        s.readBytes(reinterpret_cast<char *>(buf.data()), count * sizeof(DataType));
-        const bool swap = !hostIsLittleEndian();
-        for (i32 i = 0; i < rows; ++i) {
-            for (i32 j = 0; j < cols; ++j) {
-                const DataType v = buf[(static_cast<std::size_t>(i) * cols) + j];
-                obj(i, j) = swap ? fromLittleEndian(v, true) : v;
-            }
-        }
-    } else {
-        for (i32 i = 0; i < rows; ++i) {
-            for (i32 j = 0; j < cols; ++j) {
-                DataType tmp;
-                deserialize(s, tmp);
-                obj(i, j) = tmp;
-            }
-        }
-    }
-}
+void deserialize(BinaryDeserializer &s, Eigen::Matrix<DataType, Rows, Cols> &obj);
 
 template <typename DataType> void deserialize(BinaryDeserializer &s, Eigen::Quaternion<DataType> &obj) {
     DataType tmp;
@@ -488,6 +422,78 @@ private:
     std::string binary_;
     std::size_t pos_{0};
 };
+
+template <typename DataType, i32 Rows, i32 Cols>
+void serialize(BinarySerializer &s, const Eigen::Matrix<DataType, Rows, Cols> &obj) {
+    i32 rows = obj.rows();
+    i32 cols = obj.cols();
+    serialize(s, rows);
+    serialize(s, cols);
+    const std::size_t count = static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
+    if constexpr (std::is_arithmetic_v<DataType>) {
+        // On-disk layout is one little-endian element per cell in ROW-MAJOR
+        // order (the historical loop used i=row outer, j=col inner). We keep
+        // that exact byte layout — so existing files and the iOS client are
+        // unaffected — but emit it with a single stream write instead of a
+        // virtual ostringstream::write + out-of-line hostIsLittleEndian() per
+        // element (~458k calls for a leaf chunk).
+        if (count == 0) {
+            return;
+        }
+        // Gather into a contiguous row-major buffer (matching the historical
+        // layout) regardless of Eigen's storage order, then emit one write.
+        std::vector<DataType> buf(count);
+        const bool swap = !hostIsLittleEndian();
+        for (i32 i = 0; i < rows; ++i) {
+            for (i32 j = 0; j < cols; ++j) {
+                const DataType v = obj(i, j);
+                buf[(static_cast<std::size_t>(i) * cols) + j] = swap ? toLittleEndian(v) : v;
+            }
+        }
+        s.outStream().write(reinterpret_cast<const char *>(buf.data()),
+                            static_cast<std::streamsize>(count * sizeof(DataType)));
+    } else {
+        for (i32 i = 0; i < rows; ++i) {
+            for (i32 j = 0; j < cols; ++j) {
+                serialize(s, obj(i, j));
+            }
+        }
+    }
+}
+
+template <typename DataType, i32 Rows, i32 Cols>
+void deserialize(BinaryDeserializer &s, Eigen::Matrix<DataType, Rows, Cols> &obj) {
+    i32 rows = 0;
+    i32 cols = 0;
+    deserialize(s, rows);
+    deserialize(s, cols);
+    obj.resize(rows, cols);
+    const std::size_t count = static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
+    if constexpr (std::is_arithmetic_v<DataType>) {
+        // Mirror the bulk serialize: one contiguous read, then scatter the
+        // row-major little-endian elements back into the matrix.
+        if (count == 0) {
+            return;
+        }
+        std::vector<DataType> buf(count);
+        s.readBytes(reinterpret_cast<char *>(buf.data()), count * sizeof(DataType));
+        const bool swap = !hostIsLittleEndian();
+        for (i32 i = 0; i < rows; ++i) {
+            for (i32 j = 0; j < cols; ++j) {
+                const DataType v = buf[(static_cast<std::size_t>(i) * cols) + j];
+                obj(i, j) = swap ? fromLittleEndian(v, true) : v;
+            }
+        }
+    } else {
+        for (i32 i = 0; i < rows; ++i) {
+            for (i32 j = 0; j < cols; ++j) {
+                DataType tmp;
+                deserialize(s, tmp);
+                obj(i, j) = tmp;
+            }
+        }
+    }
+}
 
 /// \brief terrain data header
 struct BinaryHeader {
