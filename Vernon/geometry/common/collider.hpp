@@ -11,6 +11,14 @@ template <typename T, int DIM> class BoxCollider;
 template <typename T, int DIM> class SphereCollider;
 template <typename T, int DIM> class CapsuleCollider;
 template <typename T, int DIM> class ConvexHullCollider;
+// ---- collider kind tag ---------------------------------------------------
+
+/// Compact, dense identifier for every concrete collider type. Used as the
+/// index into the dispatch table; ordering and contiguity matter, do not
+/// re-arrange casually. Keep `Count` last.
+enum class ColliderKind : u8 { Sphere, Box, Capsule, Mesh, Heightmap, ConvexHull, Count };
+
+inline constexpr usize kColliderKindCount = static_cast<usize>(ColliderKind::Count);
 
 template <typename T, int DIM> struct Contact {
     Eigen::Vector<T, DIM> contact_point;

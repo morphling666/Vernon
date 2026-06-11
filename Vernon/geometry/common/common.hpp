@@ -4,6 +4,7 @@
 #include "macro.h"
 #include "utils/common.hpp"
 #include "utils/option.hpp"
+#include "utils/types.h"
 #include "utils/utils.h"
 
 namespace vernon::geometry {
