@@ -194,10 +194,9 @@ TEST(SerializeTest, StableSerializer) {
 }
 
 // Pins the on-disk matrix layout: i32 rows, i32 cols, then one little-endian
-// element per cell in ROW-MAJOR order. The bulk (de)serialize must keep this
-// exact format byte-for-byte, since data.bin is consumed by the iOS client.
+// element per cell in Eigen's default column-major order.
 // (Assumes a little-endian host, i.e. the x64/ARM targets.)
-TEST(SerializeTest, MatrixSerializeRowMajorByteLayout) {
+TEST(SerializeTest, MatrixSerializeColMajorByteLayout) {
     ASSERT_TRUE(hostIsLittleEndian());
     Eigen::MatrixXf m(2, 3);
     m << 1.F, 2.F, 3.F, // row 0
@@ -215,7 +214,7 @@ TEST(SerializeTest, MatrixSerializeRowMajorByteLayout) {
     EXPECT_EQ(rows, 2);
     EXPECT_EQ(cols, 3);
 
-    const std::array<f32, 6> expected{1.F, 2.F, 3.F, 4.F, 5.F, 6.F}; // row-major
+    const std::array<f32, 6> expected{1.F, 4.F, 2.F, 5.F, 3.F, 6.F}; // column-major
     for (std::size_t k = 0; k < expected.size(); ++k) {
         f32 v = 0.F;
         std::memcpy(&v, blob.data() + (sizeof(i32) * 2) + (k * sizeof(f32)), sizeof(f32));

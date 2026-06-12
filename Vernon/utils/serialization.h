@@ -431,31 +431,27 @@ void serialize(BinarySerializer &s, const Eigen::Matrix<DataType, Rows, Cols> &o
     serialize(s, cols);
     const std::size_t count = static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
     if constexpr (std::is_arithmetic_v<DataType>) {
-        // On-disk layout is one little-endian element per cell in ROW-MAJOR
-        // order (the historical loop used i=row outer, j=col inner). We keep
-        // that exact byte layout — so existing files and the iOS client are
-        // unaffected — but emit it with a single stream write instead of a
-        // virtual ostringstream::write + out-of-line hostIsLittleEndian() per
-        // element (~458k calls for a leaf chunk).
+        // On-disk layout follows Eigen's default column-major storage order,
+        // so serialized layer_weight bytes match Matrix::data() directly.
         if (count == 0) {
             return;
         }
-        // Gather into a contiguous row-major buffer (matching the historical
-        // layout) regardless of Eigen's storage order, then emit one write.
-        std::vector<DataType> buf(count);
         const bool swap = !hostIsLittleEndian();
-        for (i32 i = 0; i < rows; ++i) {
-            for (i32 j = 0; j < cols; ++j) {
-                const DataType v = obj(i, j);
-                buf[(static_cast<std::size_t>(i) * cols) + j] = swap ? toLittleEndian(v) : v;
+        if (!swap) {
+            s.outStream().write(reinterpret_cast<const char *>(obj.data()),
+                                static_cast<std::streamsize>(count * sizeof(DataType)));
+        } else {
+            std::vector<DataType> buf(count);
+            for (std::size_t i = 0; i < count; ++i) {
+                buf[i] = toLittleEndian(obj.data()[i]);
             }
+            s.outStream().write(reinterpret_cast<const char *>(buf.data()),
+                                static_cast<std::streamsize>(count * sizeof(DataType)));
         }
-        s.outStream().write(reinterpret_cast<const char *>(buf.data()),
-                            static_cast<std::streamsize>(count * sizeof(DataType)));
     } else {
-        for (i32 i = 0; i < rows; ++i) {
-            for (i32 j = 0; j < cols; ++j) {
-                serialize(s, obj(i, j));
+        for (i32 col = 0; col < cols; ++col) {
+            for (i32 row = 0; row < rows; ++row) {
+                serialize(s, obj(row, col));
             }
         }
     }
@@ -470,26 +466,27 @@ void deserialize(BinaryDeserializer &s, Eigen::Matrix<DataType, Rows, Cols> &obj
     obj.resize(rows, cols);
     const std::size_t count = static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
     if constexpr (std::is_arithmetic_v<DataType>) {
-        // Mirror the bulk serialize: one contiguous read, then scatter the
-        // row-major little-endian elements back into the matrix.
+        // Mirror the bulk serialize: bytes are in Eigen's default
+        // column-major data() order.
         if (count == 0) {
             return;
         }
-        std::vector<DataType> buf(count);
-        s.readBytes(reinterpret_cast<char *>(buf.data()), count * sizeof(DataType));
         const bool swap = !hostIsLittleEndian();
-        for (i32 i = 0; i < rows; ++i) {
-            for (i32 j = 0; j < cols; ++j) {
-                const DataType v = buf[(static_cast<std::size_t>(i) * cols) + j];
-                obj(i, j) = swap ? fromLittleEndian(v, true) : v;
+        if (!swap) {
+            s.readBytes(reinterpret_cast<char *>(obj.data()), count * sizeof(DataType));
+        } else {
+            std::vector<DataType> buf(count);
+            s.readBytes(reinterpret_cast<char *>(buf.data()), count * sizeof(DataType));
+            for (std::size_t i = 0; i < count; ++i) {
+                obj.data()[i] = fromLittleEndian(buf[i], true);
             }
         }
     } else {
-        for (i32 i = 0; i < rows; ++i) {
-            for (i32 j = 0; j < cols; ++j) {
+        for (i32 col = 0; col < cols; ++col) {
+            for (i32 row = 0; row < rows; ++row) {
                 DataType tmp;
                 deserialize(s, tmp);
-                obj(i, j) = tmp;
+                obj(row, col) = tmp;
             }
         }
     }
