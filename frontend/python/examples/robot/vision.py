@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 import zlib
+from collections import OrderedDict
 from dataclasses import dataclass
 from queue import Empty, Full
 
@@ -558,13 +559,10 @@ class VisionSystem(System):
             "lake",
             "swimming pool",
         ]
-        self.skip_label = [
-            "sky",
-            "people",
-            "ceiling",
-            "waterfall",
-            "pier",
-        ]
+
+        self.pending_tiles: OrderedDict[TileIndex, GlobalPosition] = (
+            OrderedDict()
+        )
         # for cls_id, cls_name in self.detect_model.names.items():
         #     print(f"yolo id={cls_id}, label={cls_name}")
         # for k, v in self.seg_id2label.items():
@@ -722,11 +720,48 @@ class VisionSystem(System):
         )
         return VisionFrame(img, camera, anchor, packet["timestamp"])
 
+    def bake_osm_tile(
+        self, anchor: GlobalPosition, tile: TileIndex, force_bake: bool = False
+    ) -> list:
+        cache_key = f"face{tile.fid}_lod{tile.lod}_u{tile.u_idx}_v{tile.v_idx}"
+        marker = bake_marker_path(tile)
+        if not force_bake and os.path.exists(marker):
+            return []
+
+        result = self.osm_service.features_for_tile(cache_key)
+        print(
+            f"[osm] chunk {cache_key} -> {len(result.features)} features "
+            f"({'cached' if result.was_cached else 'fetched'})"
+        )
+        # Stable per-chunk seed so synthetic landmarks are identical on
+        # every re-bake of this region (crc32 is process-independent; the
+        # builtin hash() is salted per-process and would drift).
+        region_seed = zlib.crc32(cache_key.encode("utf-8"))
+        chunks, pois = self.planet.place_osm_region(
+            result.features,
+            anchor,
+            tile,
+            region_seed=region_seed,
+        )
+        # Mark immediately after native commit: repeating the same OSM
+        # commit into one storage dir can crash the native side, so Python
+        # metadata failures must not force a re-bake of committed chunks.
+        try:
+            os.makedirs(os.path.dirname(marker), exist_ok=True)
+            with open(marker, "w", encoding="utf-8"):
+                pass
+        except OSError as exc:
+            print(
+                f"[osm] failed to write bake marker {cache_key}: {exc!r}",
+                flush=True,
+            )
+        self._write_pois(cache_key, pois, anchor)
+        return chunks
+
     def bake_osm_region(
         self,
         anchor: GlobalPosition,
         include_neighbors: bool = False,
-        force_bake: bool = False,
     ) -> list:
         """Fetch (or load cached) OSM for the coarse chunk at `anchor`, bake it.
 
@@ -748,45 +783,10 @@ class VisionSystem(System):
         tiles = [tile_index]
         if include_neighbors:
             tiles.extend(Planet.get_neighbor_tile_indices(tile_index))
-        # generate features for each tile
-        chunks = []
         for tile in tiles:
-            cache_key = (
-                f"face{tile.fid}_lod{tile.lod}_u{tile.u_idx}_v{tile.v_idx}"
-            )
-            marker = bake_marker_path(tile)
-            if not force_bake and os.path.exists(marker):
-                continue
-
-            result = self.osm_service.features_for_tile(cache_key)
-            print(
-                f"[osm] chunk {cache_key} -> {len(result.features)} features "
-                f"({'cached' if result.was_cached else 'fetched'})"
-            )
-            # Stable per-chunk seed so synthetic landmarks are identical on
-            # every re-bake of this region (crc32 is process-independent; the
-            # builtin hash() is salted per-process and would drift).
-            region_seed = zlib.crc32(cache_key.encode("utf-8"))
-            chunks, pois = self.planet.place_osm_region(
-                result.features,
-                anchor,
-                tile,
-                region_seed=region_seed,
-            )
-            # Mark immediately after native commit: repeating the same OSM
-            # commit into one storage dir can crash the native side, so Python
-            # metadata failures must not force a re-bake of committed chunks.
-            try:
-                os.makedirs(os.path.dirname(marker), exist_ok=True)
-                with open(marker, "w", encoding="utf-8"):
-                    pass
-            except OSError as exc:
-                print(
-                    f"[osm] failed to write bake marker {cache_key}: {exc!r}",
-                    flush=True,
-                )
-            self._write_pois(cache_key, pois, anchor)
-        return chunks
+            if tile not in self.pending_tiles:
+                self.pending_tiles[tile] = anchor
+        return tiles
 
     def _write_pois(self, cache_key: str, pois, anchor: GlobalPosition) -> None:
         """Persist landmark/spawn metadata for /get_pois (best-effort)."""
@@ -886,10 +886,13 @@ class VisionSystem(System):
         self.bake_osm_region(
             GlobalPosition(frame.anchor.latitude, frame.anchor.longitude, 0),
             include_neighbors=True,
-            force_bake=True,
         )
 
-        return self.planet.generate_tiles(points_cloud, frame.anchor)
+        if self.pending_tiles:
+            tile, anchor = self.pending_tiles.popitem(last=False)
+            self.bake_osm_tile(anchor, tile, force_bake=False)
+        return None
+        # return self.planet.generate_tiles(points_cloud, frame.anchor)
 
     def _collect_visible_union(self) -> list[tuple[int, int, int, int]]:
         """Read latest per-user visible_sets from the shared Manager dict.
@@ -1223,10 +1226,7 @@ class Server:
                         if len(version_bytes) != 4:
                             continue
                         (chunk_version,) = struct.unpack("<I", version_bytes)
-                        print(
-                            f"client version={client_version}, "
-                            f"server version={chunk_version}"
-                        )
+
                         if client_version >= chunk_version:
                             continue
                         f.seek(0)
