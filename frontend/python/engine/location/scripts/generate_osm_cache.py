@@ -180,7 +180,7 @@ def _coerce_store(
     return store_or_url, False
 
 
-def generate_cache_files_from_pbf_quiet(
+def generate_cache_files_from_pbf(
     client: LocalPbfGISClient,
     store_or_url: TileCacheStore | str,
     lod: int,
@@ -347,7 +347,7 @@ def main(argv: list[str] | None = None) -> int:
             client = LocalPbfGISClient(
                 path, location_storage=args.location_storage
             )
-            current = generate_cache_files_from_pbf_quiet(
+            current = generate_cache_files_from_pbf(
                 client,
                 store,
                 args.lod,

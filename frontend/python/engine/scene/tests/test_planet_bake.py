@@ -60,7 +60,7 @@ def _build_urban_chunk(grid: int) -> list[GISFeature]:
     step = 40.0  # meters between building cells
     span = grid * step
 
-    # Building grid: ~15 x 10 m footprints, a few tall enough to be landmarks.
+    # Building grid: ~15 x 10 m footprints.
     for i in range(grid):
         for j in range(grid):
             e0 = i * step
@@ -155,11 +155,9 @@ class PlaceOsmRegionPerfTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as parent:
             # Warm-up (JIT/native caches, first-touch allocations) excluded.
             warm = self._fresh_planet(parent)
-            warm.place_osm_region(
-                features, _ANCHOR, self._tile_index, region_seed=1
-            )
+            warm.place_osm_region(features, _ANCHOR, self._tile_index)
 
-            for it in range(self._iters):
+            for _it in range(self._iters):
                 t0 = time.perf_counter()
                 result = scatter_region(features, _ANCHOR)
                 scatter_ms.append(1000.0 * (time.perf_counter() - t0))
@@ -167,9 +165,7 @@ class PlaceOsmRegionPerfTest(unittest.TestCase):
 
                 planet = self._fresh_planet(parent)
                 t1 = time.perf_counter()
-                planet.place_osm_region(
-                    features, _ANCHOR, self._tile_index, region_seed=it
-                )
+                planet.place_osm_region(features, _ANCHOR, self._tile_index)
                 place_ms.append(1000.0 * (time.perf_counter() - t1))
 
         native_ms = [p - s for p, s in zip(place_ms, scatter_ms, strict=True)]
@@ -216,13 +212,11 @@ class PlaceOsmRegionPerfTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as parent:
             warm = self._fresh_planet(parent)
-            warm.place_osm_region(
-                features, _ANCHOR, self._tile_index, region_seed=1
-            )
+            warm.place_osm_region(features, _ANCHOR, self._tile_index)
 
-            for it in range(self._iters):
+            for _it in range(self._iters):
                 t0 = time.perf_counter()
-                result = scatter_region(features, _ANCHOR, region_seed=it)
+                result = scatter_region(features, _ANCHOR)
                 scatter_ms.append(1000.0 * (time.perf_counter() - t0))
 
                 rings = [

@@ -37,6 +37,9 @@ from engine.location.osm_gis import (
     estimate_road_width_meters,
 )
 
+# WGS84 equatorial radius in meters. This gives the common spherical
+# lon/lat-to-local approximation (about 111.32 km per degree), not the
+# mean Earth radius often quoted as about 6371 km.
 _METERS_PER_DEG_LAT = math.pi * 6_378_137.0 / 180.0
 
 # OSM region tag -> a "biome" name that drives the tree/plant mix below.
@@ -61,43 +64,6 @@ _NATURAL_BIOME = {
     "grassland": "grass",
     "scrub": "scrub",
     "heath": "scrub",
-}
-
-# Prominence type-weights. Vegetation biomes feed the base weight; specific
-# OSM tags (below) can override with a stronger "this is genuinely notable"
-# multiplier so a tagged monument beats a big anonymous lawn.
-_BIOME_TYPE_WEIGHT = {
-    "wood": 1.3,
-    "orchard": 1.2,
-    "park": 1.2,
-    "scrub": 1.0,
-    "garden": 0.9,
-    "grass": 1.0,
-}
-
-# Ambient spawn rarity per biome: scarcer/wilder biomes favor rarer species,
-# so players learn "the rare ones live deep in the woods / by the water".
-_AMBIENT_RARITY = {
-    "wood": 0.35,
-    "orchard": 0.30,
-    "scrub": 0.30,
-    "park": 0.20,
-    "garden": 0.20,
-    "grass": 0.12,
-    "water": 0.40,
-    "urban": 0.10,
-}
-
-# archetype -> (C++ mesh label, radius range (m), height range (m)).
-# Heights are deliberately taller than the ambient tree scatter (5-12 m) so
-# the beacon reads as a landmark across the scene. The labels need matching
-# entries in the C++ mesh_kind_map (aliased to existing kinds until art
-# exists); unknown labels are dropped engine-side with a warning.
-_ARCHETYPE_HERO = {
-    "grove": ("hero_tree", (6.0, 10.0)),
-    "shrine": ("hero_shrine", (3.0, 5.0)),
-    "tower": ("hero_tower", (6.0, 12.0)),
-    "monument": ("hero_monument", (3.0, 6.0)),
 }
 
 
@@ -174,19 +140,15 @@ _DEFAULT_VEGETATION: list[VegetationConfig] = [
 ]
 
 
-# archetype -> (mesh label, uniform scale range).
-HeroSpec = tuple[str, tuple[float, float]]
-
-
 @dataclass
 class PlacementConfig:
     """Designer + engine tuning for procedural placement.
 
     The config is authored in two source formats and merged by `load`:
 
-    * **YAML** holds the global scatter/POI tuning scalars *and* the lookup
-      maps (biome classification, terrain-layer routing, landmark scoring,
-      ...). It is the programmer/designer-facing "balance file".
+    * **YAML** holds the global scatter tuning scalars *and* the lookup
+      maps (biome classification, terrain-layer routing, ...). It is the
+      programmer/designer-facing "balance file".
     * **CSV** holds the element tables — one row per placeable item /
       vegetation / biome creature — so designers can bulk-edit them in a
       spreadsheet.
@@ -198,10 +160,10 @@ class PlacementConfig:
 
     # --- Element tables (CSV-authored) ----------------------------------
     # `vegetation` drives the static scatter meshes (one species per row).
-    # `items` (collectibles) and `biomes` (creatures) feed the gameplay /
-    # spawn-zone layer, not the static mesh scatter. Vegetation defaults to a
-    # built-in tree/plant table so a bare config still scatters; loading a CSV
-    # replaces these lists.
+    # `items` and `biomes` are loaded for designer data compatibility, but
+    # static mesh placement currently uses `vegetation`. Vegetation defaults to
+    # a built-in tree/plant table so a bare config still scatters; loading a
+    # CSV replaces these lists.
     items: list[ItemConfig] = field(default_factory=list)
     vegetation: list[VegetationConfig] = field(
         default_factory=lambda: deepcopy(_DEFAULT_VEGETATION)
@@ -216,32 +178,18 @@ class PlacementConfig:
     # Synthetic terrain layer sampling step (meters). Coarser than placement.
     layer_spacing: float = 3.0
     layer_confidence: float = 0.25
+    # Unlabeled cells within this distance of both a green polygon boundary
+    # and a road edge become a low-confidence park-road verge instead of dirt.
+    transition_radius: float = 12.0
+    transition_confidence: float = 0.1
     # Hard cap to avoid pathological dumps from huge polygons.
     max_meshes: int = 5_000
 
-    # --- Landmark / POI layer (YAML) ------------------------------------
-    # How many beacons we promote per baked region, and the floor we
-    # guarantee by synthesizing when real candidates are scarce.
-    max_landmarks_per_region: int = 3
-    min_landmarks_per_region: int = 1
-    # A real candidate must clear this prominence to be promoted; below it
-    # we treat the region as "landmark-poor" and synthesize instead.
-    landmark_min_prominence: float = 30.0
-    # Minimum spacing (m) between beacons so they spread out and give the
-    # player real directional choice instead of clustering.
-    landmark_min_spacing: float = 90.0
-    # A building taller than this (m) is itself beacon-worthy (-> "tower").
-    landmark_building_height: float = 25.0
-    # Fallback used when a building footprint has no height / level tags.
-    building_default_height: float = 9.0
+    # --- Building placement ----------------------------------------------
     render_buildings: bool = True
     building_min_footprint_m2: float = 20.0
     max_buildings: int = 5_000
-    # Den spawn zone around each landmark (the reward for walking there).
-    den_radius: float = 25.0
-    den_rarity_base: float = 0.8
-    # Ambient zone radius is clamped to this range (m).
-    ambient_radius_range: tuple[float, float] = (6.0, 60.0)
+
     # --- Lookup maps (YAML) ---------------------------------------------
     # OSM tag value -> biome name used to classify plantable polygons.
     landuse_biome: dict[str, str] = field(
@@ -252,22 +200,6 @@ class PlacementConfig:
     )
     natural_biome: dict[str, str] = field(
         default_factory=lambda: dict(_NATURAL_BIOME)
-    )
-    # Prominence type-weight per biome (landmark scoring).
-    biome_type_weight: dict[str, float] = field(
-        default_factory=lambda: dict(_BIOME_TYPE_WEIGHT)
-    )
-    # Spawn rarity bias per biome (scarcer biome -> rarer species).
-    ambient_rarity: dict[str, float] = field(
-        default_factory=lambda: dict(_AMBIENT_RARITY)
-    )
-    # archetype -> (label, (scale_min,max)).
-    archetype_hero: dict[str, HeroSpec] = field(
-        default_factory=lambda: dict(_ARCHETYPE_HERO)
-    )
-    # OSM tag key -> prominence multiplier for notable features.
-    special_tag_weight: dict[str, float] = field(
-        default_factory=lambda: dict(_SPECIAL_TAG_WEIGHT)
     )
     # Region class -> engine terrain layer label / TerrainLayerKind ordinal.
     region_layer_label: dict[str, str] = field(
@@ -470,26 +402,6 @@ def _pair(what: str, value) -> tuple[float, float]:
     return (float(value[0]), float(value[1]))
 
 
-def _coerce_archetype_hero(value) -> dict[str, HeroSpec]:
-    if not isinstance(value, dict):
-        _cfg_error("archetype_hero must be a mapping")
-    out: dict[str, HeroSpec] = {}
-    for arch, spec in value.items():
-        if not isinstance(spec, (list, tuple)) or len(spec) != 2:
-            _cfg_error(
-                f"archetype_hero[{arch!r}] must be "
-                "[label, [scale_min, scale_max]]"
-            )
-        label, scale = spec
-        if not isinstance(label, str):
-            _cfg_error(f"archetype_hero[{arch!r}] label must be a string")
-        out[arch] = (
-            label,
-            _pair(f"archetype_hero[{arch!r}] scale", scale),
-        )
-    return out
-
-
 def _coerce_map(key: str, value) -> dict:
     if not isinstance(value, dict):
         _cfg_error(f"{key!r} must be a mapping")
@@ -513,8 +425,6 @@ def _coerce_map(key: str, value) -> dict:
 
 
 def _coerce_global(key: str, value, current):
-    if key == "archetype_hero":
-        return _coerce_archetype_hero(value)
     if key in _RANGE_FIELDS:
         return _pair(key, value)
     if isinstance(current, bool):
@@ -574,50 +484,25 @@ class LayerPolygons:
 
 
 @dataclass
-class SpawnZone:
-    """A region the gameplay layer may spawn creatures in (no mesh).
+class RegionLayerRaster:
+    kinds: np.ndarray
+    confidence: np.ndarray
+    transition_pairs: np.ndarray
 
-    `kind` is "den" (tied to a landmark, high reward) or "ambient" (an
-    ordinary biome polygon, low reward). `rarity` in [0, 1] biases the
-    species table toward rarer creatures.
-    """
 
+@dataclass
+class SemanticRegion:
     kind: str
-    biome: str
-    center: np.ndarray  # (2,) ENU east, north (meters)
-    radius: float
-    rarity: float
-    landmark_id: int | None = None
-
-
-@dataclass
-class Landmark:
-    """A visible-from-afar beacon that pulls the player toward a place.
-
-    `landmark_id` is the source OSM id for real features, or a chunk-stable
-    hash for synthesized ones, so re-entering a region is byte-identical.
-    """
-
-    landmark_id: int
-    archetype: str  # "grove" | "shrine" | "tower" | "monument"
-    center: np.ndarray  # (2,) ENU
-    prominence: float
-    synthetic: bool
-    biome: str
-    hero_mesh: PlacedMesh
-
-
-@dataclass
-class POIPlacement:
-    landmarks: list[Landmark] = field(default_factory=list)
-    spawn_zones: list[SpawnZone] = field(default_factory=list)
+    feature: GISFeature
+    ring: np.ndarray | None = None
+    line: np.ndarray | None = None
+    biome: str | None = None
 
 
 @dataclass
 class PlacementResult:
     meshes: list[PlacedMesh]
     layer_polygons: LayerPolygons
-    pois: POIPlacement = field(default_factory=POIPlacement)
 
 
 # OSM region -> ADE20K terrain label whose layer_kind_map entry is the layer
@@ -638,6 +523,8 @@ LAYER_KIND_DIRT = 0
 LAYER_KIND_PAVEMENT = 1
 LAYER_KIND_GRASS = 2
 LAYER_KIND_WATER = 4
+TRANSITION_NONE = ""
+TRANSITION_PARK_ROAD = "park_road"
 _REGION_LAYER_KIND = {
     "road": LAYER_KIND_PAVEMENT,
     "water": LAYER_KIND_WATER,
@@ -645,21 +532,189 @@ _REGION_LAYER_KIND = {
 }
 
 
-def rasterize_region_layers(
+class TransitionRule:
+    transition_pair = TRANSITION_NONE
+
+    def classify_layer(
+        self,
+        region: "RegionMap",
+        cell_en: np.ndarray,
+        raster: RegionLayerRaster,
+    ) -> None:
+        return
+
+    def place_detail_meshes(self, region: "RegionMap") -> list[PlacedMesh]:
+        return []
+
+
+class ParkRoadTransitionRule(TransitionRule):
+    transition_pair = TRANSITION_PARK_ROAD
+
+    def classify_layer(
+        self,
+        region: "RegionMap",
+        cell_en: np.ndarray,
+        raster: RegionLayerRaster,
+    ) -> None:
+        if cell_en.shape[0] == 0 or region.road_a.shape[0] == 0:
+            return
+        if not region.plantable:
+            return
+
+        candidates = raster.kinds == LAYER_KIND_DIRT
+        if not np.any(candidates):
+            return
+
+        green_a, green_b = _ring_boundary_segments(
+            [outer for _, _, outer in region.plantable]
+        )
+        if green_a.shape[0] == 0:
+            return
+
+        pts = cell_en[candidates]
+        green_dist = _segment_distances(pts, green_a, green_b)
+        road_center_dist = _segment_distances(pts, region.road_a, region.road_b)
+        road_edge_dist = np.maximum(
+            road_center_dist - float(region.road_buffer.max()), 0.0
+        )
+        near_transition = (green_dist <= region.cfg.transition_radius) & (
+            road_edge_dist <= region.cfg.transition_radius
+        )
+        if not np.any(near_transition):
+            return
+
+        candidate_indices = np.flatnonzero(candidates)
+        transition_indices = candidate_indices[near_transition]
+        raster.kinds[transition_indices] = LAYER_KIND_GRASS
+        raster.confidence[transition_indices] = region.cfg.transition_confidence
+        raster.transition_pairs[transition_indices] = self.transition_pair
+
+
+class BoundaryRule:
+    def sample_boundary(
+        self, region_map: "RegionMap", region: SemanticRegion
+    ) -> np.ndarray:
+        return np.zeros((0, 2), dtype=np.float64)
+
+    def place_meshes(
+        self, region_map: "RegionMap", region: SemanticRegion
+    ) -> list[PlacedMesh]:
+        return []
+
+
+class ResidentialBoundaryRule(BoundaryRule):
+    pass
+
+
+class WaterBoundaryRule(BoundaryRule):
+    pass
+
+
+class RoadBoundaryRule(BoundaryRule):
+    pass
+
+
+class RegionRule:
+    def __init__(self, blocker: bool = False):
+        self._blocker = blocker
+
+    def blocks_meshes(self) -> bool:
+        return self._blocker
+
+    def place_meshes(
+        self,
+        ctx: "PlacementContext",
+        feature: GISFeature,
+        biome: str,
+        outer: np.ndarray,
+        budget: int,
+    ) -> list[PlacedMesh]:
+        return []
+
+    def place_region_meshes(
+        self, ctx: "PlacementContext", region: SemanticRegion
+    ) -> list[PlacedMesh]:
+        return []
+
+
+class BlockerRegionRule(RegionRule):
+    def __init__(self):
+        super().__init__(blocker=True)
+
+
+class BuildingRegionRule(BlockerRegionRule):
+    def place_region_meshes(
+        self, ctx: "PlacementContext", region: SemanticRegion
+    ) -> list[PlacedMesh]:
+        if not ctx.cfg.render_buildings or region.ring is None:
+            return []
+        area, _ = _ring_area_centroid(region.ring)
+        if area < ctx.cfg.building_min_footprint_m2:
+            return []
+        center, length, width, yaw = _min_area_rect(region.ring)
+        scale = max(1.0, math.sqrt(max(length * width, 1.0)) / 10.0)
+        return [
+            PlacedMesh(
+                label="building",
+                center=np.array([center[0], center[1]], dtype=np.float64),
+                size_scale=float(scale),
+                yaw=float(yaw),
+            )
+        ]
+
+
+class ParkRegionRule(RegionRule):
+    def place_meshes(
+        self,
+        ctx: "PlacementContext",
+        feature: GISFeature,
+        biome: str,
+        outer: np.ndarray,
+        budget: int,
+    ) -> list[PlacedMesh]:
+        return _place_clustered_vegetation(ctx, feature, biome, outer, budget)
+
+
+class ResidentialRegionRule(ParkRegionRule):
+    pass
+
+
+@dataclass
+class PlacementContext:
+    region: "RegionMap"
+    cfg: PlacementConfig
+    placed_per_species: dict[str, int]
+
+
+TRANSITION_RULES: dict[frozenset[str], TransitionRule] = {
+    frozenset(("park", "road")): ParkRoadTransitionRule(),
+    frozenset(("road", "residential")): TransitionRule(),
+    frozenset(("water", "residential")): TransitionRule(),
+}
+
+BOUNDARY_RULES: dict[str, BoundaryRule] = {
+    "residential": ResidentialBoundaryRule(),
+    "water": WaterBoundaryRule(),
+    "road": RoadBoundaryRule(),
+}
+
+REGION_RULES: dict[str, RegionRule] = {
+    "road": BlockerRegionRule(),
+    "water": BlockerRegionRule(),
+    "building": BuildingRegionRule(),
+    "park": ParkRegionRule(),
+    "wood": ParkRegionRule(),
+    "orchard": ParkRegionRule(),
+    "garden": ParkRegionRule(),
+    "grass": ParkRegionRule(),
+    "scrub": ParkRegionRule(),
+    "residential": ResidentialRegionRule(),
+}
+
+
+def _rasterize_direct_region_layers(
     region: "RegionMap", cell_en: np.ndarray
 ) -> np.ndarray:
-    """Classify coarse-chunk cells into TerrainLayerKind ids from OSM regions.
-
-    `cell_en` is an (N, 2) array of cell-center positions in the anchor's ENU
-    frame (meters) — typically the centers of a coarse chunk's `res x res`
-    grid. Returns a uint8 (N,) array of TerrainLayerKind ordinals.
-
-    Priority (low -> high): Dirt default, vegetation (Grass), water, road
-    (Pavement). Roads win so the safe/visual road surface is never hidden
-    under a park polygon. This is the coarse "base layer" the engine upsamples
-    into leaf chunks, so unobserved leaf cells inherit a real OSM class instead
-    of a flood-filled guess.
-    """
     n = cell_en.shape[0]
     kinds = np.full(n, LAYER_KIND_DIRT, dtype=np.uint8)
     if n == 0:
@@ -690,6 +745,63 @@ def rasterize_region_layers(
             )
         ] = layer_kind["road"]
     return kinds
+
+
+def rasterize_region_layers(
+    region: "RegionMap", cell_en: np.ndarray
+) -> np.ndarray:
+    """Classify coarse-chunk cells into TerrainLayerKind ids from OSM regions.
+
+    `cell_en` is an (N, 2) array of cell-center positions in the anchor's ENU
+    frame (meters) — typically the centers of a coarse chunk's `res x res`
+    grid. Returns a uint8 (N,) array of TerrainLayerKind ordinals.
+
+    Priority (low -> high): Dirt default, vegetation (Grass), water, road
+    (Pavement). Roads win so the safe/visual road surface is never hidden
+    under a park polygon. Unlabeled cells near both park and road edges become
+    grass verge transitions instead of generic dirt.
+    """
+    return rasterize_region_layer_details(region, cell_en).kinds
+
+
+def rasterize_region_layer_details(
+    region: "RegionMap", cell_en: np.ndarray
+) -> RegionLayerRaster:
+    kinds = _rasterize_direct_region_layers(region, cell_en)
+    confidence = np.zeros(cell_en.shape[0], dtype=np.float32)
+    confidence[kinds != LAYER_KIND_DIRT] = 1.0
+    raster = RegionLayerRaster(
+        kinds=kinds,
+        confidence=confidence,
+        transition_pairs=np.full(
+            cell_en.shape[0], TRANSITION_NONE, dtype=object
+        ),
+    )
+    _apply_transition_rules(region, cell_en, raster)
+    return raster
+
+
+def _ring_boundary_segments(
+    rings: list[np.ndarray],
+) -> tuple[np.ndarray, np.ndarray]:
+    starts: list[np.ndarray] = []
+    ends: list[np.ndarray] = []
+    for ring in rings:
+        if ring.shape[0] < 2:
+            continue
+        starts.append(ring)
+        ends.append(np.roll(ring, -1, axis=0))
+    if not starts:
+        empty = np.zeros((0, 2), dtype=np.float64)
+        return empty, empty
+    return np.vstack(starts), np.vstack(ends)
+
+
+def _apply_transition_rules(
+    region: "RegionMap", cell_en: np.ndarray, raster: RegionLayerRaster
+) -> None:
+    for rule in TRANSITION_RULES.values():
+        rule.classify_layer(region, cell_en, raster)
 
 
 def _lonlat_ring_to_local(
@@ -777,27 +889,6 @@ def _ring_area_centroid(ring: np.ndarray) -> tuple[float, np.ndarray]:
     return abs(area2) * 0.5, np.array([cx, cy], dtype=np.float64)
 
 
-def _building_height(tags: dict, default: float) -> float:
-    """Best-effort building height (m) from OSM tags.
-
-    Prefers an explicit `height`, else `building:levels` * 3 m, else default.
-    """
-    h = _parse_first_float(tags.get("height"))
-    if h is not None and h > 0:
-        return h
-    levels = _parse_first_float(tags.get("building:levels"))
-    if levels is not None and levels > 0:
-        return levels * 3.0
-    return default
-
-
-def _parse_first_float(value) -> float | None:
-    if value is None:
-        return None
-    m = re.search(r"\d+(?:\.\d+)?", str(value))
-    return float(m.group(0)) if m else None
-
-
 def _convex_hull(points: np.ndarray) -> np.ndarray:
     """Andrew's monotone-chain convex hull. Returns CCW hull vertices (K,2)."""
     pts = np.unique(points, axis=0)
@@ -883,6 +974,92 @@ def _jittered_grid(
     return pts + jitter
 
 
+def _cluster_anchors(
+    outer_ring: np.ndarray,
+    area: float,
+    centroid: np.ndarray,
+    cluster_radius: float,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """Deterministic focal anchors for one semantic polygon."""
+    anchors: list[np.ndarray] = []
+    if _points_in_polygon(centroid.reshape(1, 2), outer_ring)[0]:
+        anchors.append(centroid)
+
+    anchor_count = int(np.clip(area / 18_000.0, 1.0, 3.0))
+    if len(anchors) >= anchor_count:
+        return np.stack(anchors)
+
+    candidates = _jittered_grid(
+        _bbox_of([outer_ring]), cluster_radius * 1.5, rng
+    )
+    candidates = candidates[_points_in_polygon(candidates, outer_ring)]
+    if candidates.shape[0] == 0:
+        return np.stack(anchors) if anchors else centroid.reshape(1, 2)
+
+    while len(anchors) < anchor_count and candidates.shape[0] > 0:
+        if anchors:
+            current = np.stack(anchors)
+            dist = np.linalg.norm(
+                candidates[:, None, :] - current[None, :, :], axis=2
+            ).min(axis=1)
+            idx = int(np.argmax(dist))
+        else:
+            idx = int(rng.integers(0, candidates.shape[0]))
+        anchors.append(candidates[idx])
+        candidates = np.delete(candidates, idx, axis=0)
+
+    return np.stack(anchors)
+
+
+def _clustered_candidates(
+    outer_ring: np.ndarray,
+    spacing: float,
+    keep_prob: float,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """Generate themed-cluster candidates instead of polygon-wide scatter."""
+    area, centroid = _ring_area_centroid(outer_ring)
+    if area <= 0.0:
+        return np.zeros((0, 2), dtype=np.float64)
+
+    cluster_radius = float(
+        np.clip(math.sqrt(area / math.pi) * 0.55, spacing * 3.0, 30.0)
+    )
+    anchors = _cluster_anchors(outer_ring, area, centroid, cluster_radius, rng)
+    target_per_anchor = int(
+        np.clip((cluster_radius / spacing) * 8.0 * keep_prob, 5.0, 64.0)
+    )
+    points: list[np.ndarray] = []
+    for anchor in anchors:
+        anchor_points: list[np.ndarray] = [anchor.copy()]
+        ring_idx = 0
+        while len(anchor_points) < target_per_anchor:
+            ring_idx += 1
+            radius = min(cluster_radius, spacing * (1.35 * ring_idx))
+            count = max(3, int(round(2.0 * math.pi * radius / spacing)))
+            if count % 2 == 0:
+                count += 1
+            angle_offset = float(rng.uniform(0.0, 2.0 * math.pi))
+            angles = angle_offset + np.linspace(
+                0.0, 2.0 * math.pi, count, endpoint=False
+            )
+            radial_jitter = rng.uniform(-0.2, 0.2, size=count) * spacing
+            radii = np.clip(radius + radial_jitter, spacing, cluster_radius)
+            ring = anchor + np.stack(
+                [np.cos(angles) * radii, np.sin(angles) * radii], axis=1
+            )
+            inside = _points_in_polygon(ring, outer_ring)
+            anchor_points.extend(ring[inside])
+            if radius >= cluster_radius:
+                break
+        points.extend(anchor_points[:target_per_anchor])
+
+    if not points:
+        return np.zeros((0, 2), dtype=np.float64)
+    return np.asarray(points, dtype=np.float64)
+
+
 def _segment_distances(points: np.ndarray, a: np.ndarray, b: np.ndarray):
     """Min distance from each point (N,2) to a set of segments a->b (S,2).
 
@@ -919,6 +1096,19 @@ def _biome_of(feature: GISFeature, cfg: PlacementConfig) -> str | None:
     return None
 
 
+def _semantic_kind_of(feature: GISFeature, cfg: PlacementConfig) -> str | None:
+    tags = feature.tags
+    if feature.kind == "road":
+        return "road"
+    if feature.kind == "water":
+        return "water"
+    if feature.kind == "building":
+        return "building"
+    if tags.get("landuse") == "residential":
+        return "residential"
+    return _biome_of(feature, cfg)
+
+
 def _waterway_half_width_meters(tags: dict, cfg: PlacementConfig) -> float:
     width = _parse_meter_tag(tags.get("width"))
     if width is not None:
@@ -950,6 +1140,7 @@ class RegionMap:
     ):
         self._anchor = anchor
         self.cfg = cfg or PlacementConfig()
+        self.semantic_regions: list[SemanticRegion] = []
         self.plantable: list[tuple[GISFeature, str, np.ndarray]] = []
         self.building_rings: list[np.ndarray] = []
         self.water_rings: list[np.ndarray] = []
@@ -962,9 +1153,19 @@ class RegionMap:
 
         for feature in features:
             if feature.kind == "road":
+                local = _lonlat_ring_to_local(feature.coordinates, self._anchor)
+                if local.shape[0] >= 2:
+                    self.semantic_regions.append(
+                        SemanticRegion("road", feature, line=local)
+                    )
                 self._add_road(feature, road_a, road_b, road_buf)
                 continue
             if feature.kind == "water" and feature.geometry_type == "line":
+                local = _lonlat_ring_to_local(feature.coordinates, self._anchor)
+                if local.shape[0] >= 2:
+                    self.semantic_regions.append(
+                        SemanticRegion("water", feature, line=local)
+                    )
                 self._add_water_line(feature, water_a, water_b, water_buf)
                 continue
             rings = [
@@ -974,13 +1175,23 @@ class RegionMap:
             rings = [r for r in rings if r.shape[0] >= 3]
             if not rings:
                 continue
+            outer = max(rings, key=lambda r: r.shape[0])
+            semantic_kind = _semantic_kind_of(feature, self.cfg)
+            if semantic_kind is not None:
+                self.semantic_regions.append(
+                    SemanticRegion(
+                        semantic_kind,
+                        feature,
+                        ring=outer,
+                        biome=_biome_of(feature, self.cfg),
+                    )
+                )
             if feature.kind == "building":
                 self.building_rings.extend(rings)
             elif feature.kind == "water":
                 self.water_rings.extend(rings)
             biome = _biome_of(feature, self.cfg)
             if biome is not None:
-                outer = max(rings, key=lambda r: r.shape[0])
                 self.plantable.append((feature, biome, outer))
 
         self.road_a = (
@@ -1114,16 +1325,7 @@ def _scatter_pass(
 ) -> np.ndarray:
     """Return accepted (N,2) candidate points for one pass of one polygon."""
     rng = np.random.default_rng(_seed_from_id(feature.osm_id, salt))
-    bbox = _bbox_of([outer_ring])
-    candidates = _jittered_grid(bbox, spacing, rng)
-    if candidates.shape[0] == 0:
-        return candidates
-    inside = _points_in_polygon(candidates, outer_ring)
-    candidates = candidates[inside]
-    if candidates.shape[0] == 0:
-        return candidates
-    keep = rng.random(candidates.shape[0]) < keep_prob
-    candidates = candidates[keep]
+    candidates = _clustered_candidates(outer_ring, spacing, keep_prob, rng)
     if candidates.shape[0] == 0:
         return candidates
     blocked = region.excluded(candidates, cfg.road_safety_margin)
@@ -1161,252 +1363,6 @@ def _make_meshes(
             )
         )
     return meshes
-
-
-_SPECIAL_TAG_WEIGHT = (("tourism", 1.6), ("historic", 1.6))
-
-
-def _special_type_weight(tags: dict, cfg: PlacementConfig) -> float | None:
-    """Strong prominence multiplier for genuinely notable OSM features."""
-    for key, weight in cfg.special_tag_weight.items():
-        if tags.get(key):
-            return weight
-    if tags.get("natural") == "peak" or tags.get("man_made") == "tower":
-        return 1.6
-    if tags.get("leisure") == "stadium":
-        return 1.4
-    return None
-
-
-def _feature_outer_local(
-    feature: GISFeature, anchor: GlobalPosition
-) -> np.ndarray | None:
-    """Largest polygon ring of `feature` in local ENU, or None if not areal."""
-    rings = [_lonlat_ring_to_local(r, anchor) for r in _polygon_rings(feature)]
-    rings = [r for r in rings if r.shape[0] >= 3]
-    if not rings:
-        return None
-    return max(rings, key=lambda r: r.shape[0])
-
-
-@dataclass
-class _Candidate:
-    cid: int
-    biome: str
-    archetype: str
-    center: np.ndarray  # (2,) ENU
-    prominence: float
-
-
-def _candidate_archetype(
-    tags: dict, is_water: bool, is_building: bool, cfg: PlacementConfig
-) -> str:
-    if not is_water and _special_type_weight(tags, cfg) is not None:
-        return "monument"
-    if is_water:
-        return "shrine"
-    if is_building:
-        return "tower"
-    return "grove"
-
-
-def _build_candidates(
-    features: list[GISFeature], anchor: GlobalPosition, cfg: PlacementConfig
-) -> list[_Candidate]:
-    """Extract scored landmark candidates from the raw OSM features.
-
-    Sources: plantable green polygons, water bodies, and buildings that are
-    either tall (>= cfg.landmark_building_height) or carry a notable tag.
-    Anything else (roads, short anonymous buildings) is not beacon-worthy.
-    """
-    cands: list[_Candidate] = []
-    for feature in features:
-        tags = feature.tags
-        outer = _feature_outer_local(feature, anchor)
-        if outer is None:
-            continue
-        area, centroid = _ring_area_centroid(outer)
-        is_water = feature.kind == "water"
-        is_building = feature.kind == "building"
-        height_bonus = 0.0
-        if is_water:
-            biome = "water"
-        elif is_building:
-            height = _building_height(tags, cfg.building_default_height)
-            tall = height >= cfg.landmark_building_height
-            if not tall and _special_type_weight(tags, cfg) is None:
-                continue
-            biome = "urban"
-            height_bonus = min(height / 30.0, 2.0)
-        else:
-            biome = _biome_of(feature, cfg)
-            if biome is None:
-                continue
-
-        special = _special_type_weight(tags, cfg)
-        type_w = (
-            special
-            if special is not None
-            else cfg.biome_type_weight.get(biome, 1.0)
-        )
-        named = 0.5 if tags.get("name") else 0.0
-        prom = (
-            math.sqrt(max(area, 1.0))
-            * type_w
-            * (1.0 + named)
-            * (1.0 + height_bonus)
-        )
-        cands.append(
-            _Candidate(
-                cid=int(feature.osm_id),
-                biome=biome,
-                archetype=_candidate_archetype(
-                    tags, is_water, is_building, cfg
-                ),
-                center=centroid,
-                prominence=float(prom),
-            )
-        )
-    return cands
-
-
-def _snap_to_safe(
-    region: RegionMap,
-    center: np.ndarray,
-    cfg: PlacementConfig,
-    rng: np.random.Generator,
-    max_radius: float = 40.0,
-) -> np.ndarray | None:
-    """Nudge a point out of any exclusion zone to the nearest safe spot.
-
-    Shrines are allowed on water (handled by the caller), but every other
-    beacon and den must sit somewhere a player could actually stand, so we
-    spiral outward until we find a point clear of roads/buildings/water.
-    """
-    if not region.excluded(center.reshape(1, 2), cfg.road_safety_margin)[0]:
-        return center
-    for radius in np.arange(5.0, max_radius + 1e-6, 5.0):
-        angles = np.linspace(0.0, 2.0 * np.pi, 12, endpoint=False)
-        angles = angles + rng.random() * 2.0 * np.pi
-        ring = center + radius * np.stack(
-            [np.cos(angles), np.sin(angles)], axis=1
-        )
-        free = ring[~region.excluded(ring, cfg.road_safety_margin)]
-        if free.shape[0]:
-            d = np.linalg.norm(free - center, axis=1)
-            return free[int(np.argmin(d))]
-    return None
-
-
-def _select_landmarks(
-    cands: list[_Candidate],
-    region: RegionMap,
-    cfg: PlacementConfig,
-    region_seed: int,
-) -> list[tuple[_Candidate, np.ndarray]]:
-    """Greedily promote the most prominent, well-spaced real candidates."""
-    ordered = sorted(cands, key=lambda c: c.prominence, reverse=True)
-    rng = np.random.default_rng(_seed_from_id(region_seed, 0xB1))
-    chosen: list[tuple[_Candidate, np.ndarray]] = []
-    for cand in ordered:
-        if len(chosen) >= cfg.max_landmarks_per_region:
-            break
-        if cand.prominence < cfg.landmark_min_prominence:
-            continue
-        # Shrines may sit on the water; everything else snaps to safe land.
-        if cand.archetype == "shrine":
-            center = _snap_to_safe(region, cand.center, cfg, rng)
-            center = cand.center if center is None else center
-        else:
-            center = _snap_to_safe(region, cand.center, cfg, rng)
-            if center is None:
-                continue
-        if any(
-            float(np.linalg.norm(center - c)) < cfg.landmark_min_spacing
-            for _, c in chosen
-        ):
-            continue
-        chosen.append((cand, center))
-    return chosen
-
-
-def _region_bbox(
-    region: RegionMap,
-) -> tuple[float, float, float, float] | None:
-    rings = [outer for _, _, outer in region.plantable]
-    rings += region.water_rings
-    rings += region.building_rings
-    if rings:
-        return _bbox_of(rings)
-    if region.road_a.shape[0] > 0:
-        return _bbox_of([region.road_a, region.road_b])
-    return None
-
-
-def _synthesize_landmarks(
-    region: RegionMap,
-    existing_centers: list[np.ndarray],
-    cfg: PlacementConfig,
-    region_seed: int,
-    need: int,
-) -> list[tuple[str, str, np.ndarray, int]]:
-    """Invent beacons in the most open, central safe spots of the region.
-
-    Deterministic in `region_seed` so re-entering a landmark-poor chunk
-    yields identical synthetic beacons (stable chunk versions). Returns
-    (archetype, biome, center, landmark_id) tuples.
-    """
-    bbox = _region_bbox(region)
-    if bbox is None:
-        return []
-    rng = np.random.default_rng(_seed_from_id(region_seed, 0xC1))
-    grid = _jittered_grid(bbox, 12.0, rng)
-    if grid.shape[0] == 0:
-        return []
-    free = grid[~region.excluded(grid, cfg.road_safety_margin)]
-    if free.shape[0] == 0:
-        return []
-    if region.road_a.shape[0] > 0:
-        road_d = _segment_distances(free, region.road_a, region.road_b)
-    else:
-        road_d = np.full(free.shape[0], 50.0)
-
-    has_green = len(region.plantable) > 0
-    centers = list(existing_centers)
-    out: list[tuple[str, str, np.ndarray, int]] = []
-    for slot in range(need):
-        if centers:
-            cc = np.stack(centers)
-            land_d = np.linalg.norm(
-                free[:, None, :] - cc[None, :, :], axis=2
-            ).min(axis=1)
-        else:
-            land_d = np.full(free.shape[0], np.inf)
-        ok = np.where(land_d >= cfg.landmark_min_spacing)[0]
-        pool = ok if ok.size else np.arange(free.shape[0])
-        # Most "open" (far from roads) and far from existing beacons.
-        score = road_d[pool] + np.minimum(land_d[pool], 200.0)
-        center = free[pool[int(np.argmax(score))]]
-        archetype = "grove" if has_green else "monument"
-        biome = "park" if has_green else "urban"
-        cid = _seed_from_id(region_seed, 0xD0 + slot)
-        out.append((archetype, biome, center.copy(), cid))
-        centers.append(center)
-    return out
-
-
-def _hero_mesh(
-    archetype: str, center: np.ndarray, cid: int, cfg: PlacementConfig
-) -> PlacedMesh:
-    label, size_range = cfg.archetype_hero[archetype]
-    rng = np.random.default_rng(_seed_from_id(cid, 0xE1))
-    size = float(rng.uniform(*size_range))
-    return PlacedMesh(
-        label=label,
-        center=np.array([center[0], center[1]], dtype=np.float64),
-        size_scale=size,
-        yaw=float(rng.uniform(0.0, 2.0 * math.pi)),
-    )
 
 
 def _area_mesh_budgets(
@@ -1451,121 +1407,56 @@ def _area_mesh_budgets(
     return budgets
 
 
-def _spawn_zones(
-    region: RegionMap, landmarks: list[Landmark], cfg: PlacementConfig
-) -> list[SpawnZone]:
-    zones: list[SpawnZone] = []
-    for lm in landmarks:
-        zones.append(
-            SpawnZone(
-                kind="den",
-                biome=lm.biome,
-                center=lm.center.copy(),
-                radius=cfg.den_radius,
-                rarity=min(0.95, cfg.den_rarity_base),
-                landmark_id=lm.landmark_id,
-            )
+def _place_clustered_vegetation(
+    ctx: PlacementContext,
+    feature: GISFeature,
+    biome: str,
+    outer: np.ndarray,
+    budget: int,
+) -> list[PlacedMesh]:
+    meshes: list[PlacedMesh] = []
+    region_count = 0
+    for idx, veg in enumerate(ctx.cfg.vegetation):
+        if region_count >= budget:
+            break
+        keep_prob = veg.rarity.get(biome, 0.0)
+        if keep_prob <= 0.0:
+            continue
+        remaining = veg.num_limit - ctx.placed_per_species.get(veg.label, 0)
+        if remaining <= 0:
+            continue
+        # Per-species salt keeps each species' scatter independent yet
+        # deterministic; the size RNG is seeded the same way.
+        pts = _scatter_pass(
+            ctx.region,
+            feature,
+            outer,
+            veg.spacing,
+            keep_prob,
+            ctx.cfg,
+            salt=0x100 + idx,
         )
-    lo, hi = cfg.ambient_radius_range
-    for _, biome, outer in region.plantable:
-        area, centroid = _ring_area_centroid(outer)
-        radius = float(np.clip(math.sqrt(max(area, 1.0) / math.pi), lo, hi))
-        zones.append(
-            SpawnZone(
-                kind="ambient",
-                biome=biome,
-                center=centroid,
-                radius=radius,
-                rarity=cfg.ambient_rarity.get(biome, 0.15),
-            )
+        if pts.shape[0] == 0:
+            continue
+        size_rng = np.random.default_rng(
+            _seed_from_id(feature.osm_id, 0xA1 + idx)
         )
-    for ring in region.water_rings:
-        area, centroid = _ring_area_centroid(ring)
-        radius = float(np.clip(math.sqrt(max(area, 1.0) / math.pi), lo, hi))
-        zones.append(
-            SpawnZone(
-                kind="ambient",
-                biome="water",
-                center=centroid,
-                radius=radius,
-                rarity=cfg.ambient_rarity["water"],
-            )
-        )
-    # Keep dense-city regions alive even with no green/water polygons.
-    if not region.plantable and not region.water_rings:
-        bbox = _region_bbox(region)
-        if bbox is not None:
-            center = np.array(
-                [(bbox[0] + bbox[2]) * 0.5, (bbox[1] + bbox[3]) * 0.5]
-            )
-            zones.append(
-                SpawnZone(
-                    kind="ambient",
-                    biome="urban",
-                    center=center,
-                    radius=hi,
-                    rarity=cfg.ambient_rarity["urban"],
-                )
-            )
-    return zones
-
-
-def place_pois(
-    features: list[GISFeature],
-    region: RegionMap,
-    anchor: GlobalPosition,
-    cfg: PlacementConfig,
-    region_seed: int = 0,
-) -> tuple[list[PlacedMesh], POIPlacement]:
-    """Promote landmarks, synthesize when sparse, and build spawn zones.
-
-    Returns the extra meshes to render (hero beacons + buildings) and the
-    POIPlacement metadata (landmarks + spawn zones) for the gameplay layer.
-    """
-    chosen = _select_landmarks(
-        _build_candidates(features, anchor, cfg), region, cfg, region_seed
-    )
-    landmarks: list[Landmark] = []
-    for cand, center in chosen:
-        landmarks.append(
-            Landmark(
-                landmark_id=cand.cid,
-                archetype=cand.archetype,
-                center=center,
-                prominence=cand.prominence,
-                synthetic=False,
-                biome=cand.biome,
-                hero_mesh=_hero_mesh(cand.archetype, center, cand.cid, cfg),
-            )
-        )
-
-    need = cfg.min_landmarks_per_region - len(landmarks)
-    if need > 0:
-        for archetype, biome, center, cid in _synthesize_landmarks(
-            region, [lm.center for lm in landmarks], cfg, region_seed, need
-        ):
-            landmarks.append(
-                Landmark(
-                    landmark_id=cid,
-                    archetype=archetype,
-                    center=center,
-                    prominence=0.0,
-                    synthetic=True,
-                    biome=biome,
-                    hero_mesh=_hero_mesh(archetype, center, cid, cfg),
-                )
-            )
-
-    extra_meshes = [lm.hero_mesh for lm in landmarks]
-    zones = _spawn_zones(region, landmarks, cfg)
-    return extra_meshes, POIPlacement(landmarks=landmarks, spawn_zones=zones)
+        new = _make_meshes(pts, veg.label, veg.size_range, size_rng)
+        cap = min(remaining, budget - region_count)
+        if len(new) > cap:
+            new = new[:cap]
+        ctx.placed_per_species[veg.label] = ctx.placed_per_species.get(
+            veg.label, 0
+        ) + len(new)
+        region_count += len(new)
+        meshes.extend(new)
+    return meshes
 
 
 def scatter_region(
     features: list[GISFeature],
     anchor: GlobalPosition,
     cfg: PlacementConfig | None = None,
-    region_seed: int = 0,
 ) -> PlacementResult:
     """Scatter meshes and build synthetic terrain layers for a region.
 
@@ -1574,63 +1465,47 @@ def scatter_region(
     keep probability, its `spacing` for the jittered grid, and its
     `size_range` for the (uniform) mesh scale. `num_limit` caps the total
     instances of each species across the whole region. `items` and `biomes`
-    feed the gameplay/spawn-zone layer and are not scattered here.
+    are not scattered here.
     """
     cfg = cfg or PlacementConfig()
     region = RegionMap(features, anchor, cfg)
     meshes: list[PlacedMesh] = []
     placed_per_species: dict[str, int] = {}
+    ctx = PlacementContext(region, cfg, placed_per_species)
     region_budgets = _area_mesh_budgets(region.plantable, cfg)
 
     for region_budget, (feature, biome, outer) in zip(
         region_budgets, region.plantable, strict=True
     ):
-        region_count = 0
-        for idx, veg in enumerate(cfg.vegetation):
-            if region_count >= region_budget:
-                break
-            keep_prob = veg.rarity.get(biome, 0.0)
-            if keep_prob <= 0.0:
-                continue
-            remaining = veg.num_limit - placed_per_species.get(veg.label, 0)
-            if remaining <= 0:
-                continue
-            # Per-species salt keeps each species' scatter independent yet
-            # deterministic; the size RNG is seeded the same way.
-            pts = _scatter_pass(
-                region,
-                feature,
-                outer,
-                veg.spacing,
-                keep_prob,
-                cfg,
-                salt=0x100 + idx,
-            )
-            if pts.shape[0] == 0:
-                continue
-            size_rng = np.random.default_rng(
-                _seed_from_id(feature.osm_id, 0xA1 + idx)
-            )
-            new = _make_meshes(pts, veg.label, veg.size_range, size_rng)
-            remaining_region = region_budget - region_count
-            cap = min(remaining, remaining_region)
-            if len(new) > cap:
-                new = new[:cap]
-            placed_per_species[veg.label] = placed_per_species.get(
-                veg.label, 0
-            ) + len(new)
-            region_count += len(new)
-            meshes.extend(new)
+        rule = REGION_RULES.get(biome)
+        if rule is None:
+            continue
+        meshes.extend(
+            rule.place_meshes(ctx, feature, biome, outer, region_budget)
+        )
         if len(meshes) >= cfg.max_meshes:
             meshes = meshes[: cfg.max_meshes]
             break
 
-    poi_meshes, pois = place_pois(features, region, anchor, cfg, region_seed)
-    meshes.extend(poi_meshes)
+    building_count = 0
+    for semantic in region.semantic_regions:
+        rule = REGION_RULES.get(semantic.kind)
+        if rule is None:
+            continue
+        if semantic.kind == "building" and building_count >= cfg.max_buildings:
+            continue
+        new_region_meshes = rule.place_region_meshes(ctx, semantic)
+        if semantic.kind == "building":
+            building_count += sum(
+                1 for mesh in new_region_meshes if mesh.label == "building"
+            )
+        meshes.extend(new_region_meshes)
+        if len(meshes) >= cfg.max_meshes:
+            meshes = meshes[: cfg.max_meshes]
+            break
+
     layer_polygons = _build_layer_polygons(region, cfg)
-    return PlacementResult(
-        meshes=meshes, layer_polygons=layer_polygons, pois=pois
-    )
+    return PlacementResult(meshes=meshes, layer_polygons=layer_polygons)
 
 
 # Rasterization priority: roads paint over water, which paints over grass, so

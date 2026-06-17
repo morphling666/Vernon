@@ -10,8 +10,12 @@ from engine.location.placement import (
     LAYER_KIND_GRASS,
     LAYER_KIND_PAVEMENT,
     LAYER_KIND_WATER,
+    REGION_RULES,
+    TRANSITION_PARK_ROAD,
+    TRANSITION_RULES,
     PlacementConfig,
     RegionMap,
+    rasterize_region_layer_details,
     rasterize_region_layers,
     scatter_region,
 )
@@ -142,18 +146,63 @@ class ScatterRegionTest(unittest.TestCase):
         )
         self.assertTrue(np.any(in_small))
 
-    def test_building_renders_but_grows_no_vegetation(self):
+    def test_park_scatter_clusters_around_a_focal_anchor(self):
+        park = _square_polygon(
+            "leisure", 7, {"leisure": "park"}, 0.0, 0.0, 100.0, 100.0
+        )
+        cfg = PlacementConfig(
+            max_meshes=31,
+            vegetation=[
+                type(PlacementConfig().vegetation[0])(
+                    label="plant",
+                    category="plant",
+                    rarity={"park": 1.0},
+                    num_limit=1000,
+                    size_range=(0.5, 1.0),
+                    spacing=4.0,
+                )
+            ],
+        )
+
+        result = scatter_region([park], _ANCHOR, cfg)
+        centers = _scatter_centers(result)
+        centroid = np.array([50.0, 50.0])
+        distance_to_focal = np.linalg.norm(centers - centroid, axis=1)
+
+        self.assertGreaterEqual(centers.shape[0], 9)
+        self.assertLessEqual(distance_to_focal.max(), 32.0)
+
+    def test_building_region_emits_building_mesh_without_vegetation(self):
         building = _square_polygon(
             "building", 2, {"building": "yes"}, 0.0, 0.0, 50.0, 50.0
         )
 
         result = scatter_region([building], _ANCHOR)
 
-        # No tree/plant scatter (nothing plantable), but the footprint itself
-        # becomes one extruded box mesh.
+        # Buildings own their own mesh placement and still block vegetation.
         self.assertEqual(_scatter_centers(result).shape[0], 0)
         building_meshes = [m for m in result.meshes if m.label == "building"]
         self.assertEqual(len(building_meshes), 1)
+
+    def test_residential_region_emits_sparse_clusters(self):
+        residential = _square_polygon(
+            "landuse",
+            8,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            80.0,
+            80.0,
+        )
+
+        result = scatter_region([residential], _ANCHOR)
+        centers = _scatter_centers(result)
+
+        self.assertGreater(centers.shape[0], 0)
+        self.assertTrue(np.all(centers[:, 0] >= -1.0))
+        self.assertTrue(np.all(centers[:, 0] <= 81.0))
+        self.assertTrue(np.all(centers[:, 1] >= -1.0))
+        self.assertTrue(np.all(centers[:, 1] <= 81.0))
 
     def test_layers_include_grass_and_road_classes(self):
         forest = _square_polygon(
@@ -230,8 +279,82 @@ class RasterizeRegionLayersTest(unittest.TestCase):
         self.assertEqual(kinds[0], LAYER_KIND_WATER)
         self.assertEqual(kinds[1], LAYER_KIND_DIRT)
 
+    def test_unlabeled_gap_between_park_and_road_becomes_transition(self):
+        park = _square_polygon(
+            "leisure", 1, {"leisure": "park"}, 0.0, 0.0, 40.0, 100.0
+        )
+        road = _line(
+            "road",
+            2,
+            {"highway": "residential"},
+            [(60.0, 0.0), (60.0, 100.0)],
+        )
+        region = RegionMap([park, road], _ANCHOR)
+
+        details = rasterize_region_layer_details(
+            region,
+            np.array(
+                [
+                    [20.0, 50.0],  # inside park -> normal grass
+                    [50.0, 50.0],  # unlabeled park-road gap -> verge
+                    [60.0, 50.0],  # road center -> pavement
+                    [100.0, 50.0],  # too far from both -> dirt
+                ]
+            ),
+        )
+
+        self.assertEqual(details.kinds[0], LAYER_KIND_GRASS)
+        self.assertEqual(details.transition_pairs[0], "")
+        self.assertEqual(details.kinds[1], LAYER_KIND_GRASS)
+        self.assertEqual(details.transition_pairs[1], TRANSITION_PARK_ROAD)
+        self.assertLess(details.confidence[1], details.confidence[0])
+        self.assertEqual(details.kinds[2], LAYER_KIND_PAVEMENT)
+        self.assertEqual(details.transition_pairs[2], "")
+        self.assertEqual(details.kinds[3], LAYER_KIND_DIRT)
+        self.assertEqual(details.transition_pairs[3], "")
+
 
 class RegionMapTest(unittest.TestCase):
+    def test_features_are_normalized_into_semantic_regions(self):
+        park = _square_polygon(
+            "leisure", 1, {"leisure": "park"}, 0.0, 0.0, 20.0, 20.0
+        )
+        residential = _square_polygon(
+            "landuse",
+            2,
+            {"landuse": "residential"},
+            30.0,
+            0.0,
+            50.0,
+            20.0,
+        )
+        building = _square_polygon(
+            "building", 3, {"building": "yes"}, 60.0, 0.0, 70.0, 10.0
+        )
+        water = _square_polygon(
+            "water", 4, {"natural": "water"}, 80.0, 0.0, 90.0, 10.0
+        )
+        road = _line(
+            "road", 5, {"highway": "residential"}, [(0.0, 30.0), (90.0, 30.0)]
+        )
+
+        region = RegionMap([park, residential, building, water, road], _ANCHOR)
+
+        kinds = {semantic.kind for semantic in region.semantic_regions}
+        self.assertIn("park", kinds)
+        self.assertIn("residential", kinds)
+        self.assertIn("building", kinds)
+        self.assertIn("water", kinds)
+        self.assertIn("road", kinds)
+
+    def test_dispatch_registries_use_rule_objects(self):
+        transition = TRANSITION_RULES[frozenset(("park", "road"))]
+
+        self.assertEqual(transition.transition_pair, TRANSITION_PARK_ROAD)
+        self.assertTrue(hasattr(transition, "classify_layer"))
+        self.assertTrue(REGION_RULES["road"].blocks_meshes())
+        self.assertFalse(REGION_RULES["park"].blocks_meshes())
+
     def test_road_buffer_blocks_nearby_points(self):
         road = _line(
             "road", 2, {"highway": "primary"}, [(0.0, 0.0), (100.0, 0.0)]
@@ -260,120 +383,6 @@ class RegionMapTest(unittest.TestCase):
 
         self.assertTrue(blocked[0])
         self.assertFalse(blocked[1])
-
-
-class PoiLayerTest(unittest.TestCase):
-    def test_prominent_feature_is_promoted_over_a_small_one(self):
-        big = _square_polygon(
-            "landuse", 1, {"landuse": "forest"}, 0.0, 0.0, 120.0, 120.0
-        )
-        small = _square_polygon(
-            "leisure", 2, {"leisure": "garden"}, 300.0, 300.0, 312.0, 312.0
-        )
-        cfg = PlacementConfig(max_landmarks_per_region=1)
-
-        pois = scatter_region([big, small], _ANCHOR, cfg).pois
-
-        self.assertEqual(len(pois.landmarks), 1)
-        self.assertEqual(pois.landmarks[0].landmark_id, 1)
-        self.assertEqual(pois.landmarks[0].archetype, "grove")
-        self.assertFalse(pois.landmarks[0].synthetic)
-
-    def test_landmarks_respect_min_spacing(self):
-        forest_a = _square_polygon(
-            "landuse", 1, {"landuse": "forest"}, 0.0, 0.0, 100.0, 100.0
-        )
-        # Centroid 40 m from forest_a's (within the 90 m default spacing).
-        near = _square_polygon(
-            "landuse", 2, {"landuse": "forest"}, 40.0, 0.0, 140.0, 100.0
-        )
-        # Centroid 200 m away (well outside spacing).
-        far = _square_polygon(
-            "landuse", 3, {"landuse": "forest"}, 200.0, 0.0, 300.0, 100.0
-        )
-
-        near_pois = scatter_region([forest_a, near], _ANCHOR).pois
-        far_pois = scatter_region([forest_a, far], _ANCHOR).pois
-
-        self.assertEqual(len(near_pois.landmarks), 1)
-        self.assertEqual(len(far_pois.landmarks), 2)
-
-    def test_synthetic_landmark_when_region_is_landmark_poor(self):
-        # A small grass patch: a candidate, but below the prominence floor.
-        grass = _square_polygon(
-            "landuse", 7, {"landuse": "grass"}, 0.0, 0.0, 20.0, 20.0
-        )
-
-        pois = scatter_region([grass], _ANCHOR, region_seed=5).pois
-
-        self.assertEqual(len(pois.landmarks), 1)
-        self.assertTrue(pois.landmarks[0].synthetic)
-        self.assertEqual(pois.landmarks[0].archetype, "grove")
-        # A den spawn zone always accompanies a landmark.
-        dens = [z for z in pois.spawn_zones if z.kind == "den"]
-        self.assertEqual(len(dens), 1)
-
-    def test_pois_are_deterministic(self):
-        grass = _square_polygon(
-            "landuse", 7, {"landuse": "grass"}, 0.0, 0.0, 24.0, 24.0
-        )
-
-        a = scatter_region([grass], _ANCHOR, region_seed=777).pois
-        b = scatter_region([grass], _ANCHOR, region_seed=777).pois
-
-        self.assertEqual(
-            [lm.landmark_id for lm in a.landmarks],
-            [lm.landmark_id for lm in b.landmarks],
-        )
-        for la, lb in zip(a.landmarks, b.landmarks, strict=True):
-            np.testing.assert_array_equal(la.center, lb.center)
-        self.assertEqual(len(a.spawn_zones), len(b.spawn_zones))
-
-    def test_building_footprint_becomes_oriented_box(self):
-        # 40 m (east) x 10 m (north) footprint with 3 levels.
-        building = _square_polygon(
-            "building",
-            9,
-            {"building": "yes", "building:levels": "3"},
-            0.0,
-            0.0,
-            40.0,
-            10.0,
-        )
-
-        result = scatter_region([building], _ANCHOR)
-        boxes = [m for m in result.meshes if m.label == "building"]
-
-        self.assertEqual(len(boxes), 1)
-        extents = sorted([boxes[0].length, boxes[0].width])
-        self.assertAlmostEqual(extents[0], 10.0, delta=0.5)
-        self.assertAlmostEqual(extents[1], 40.0, delta=0.5)
-        self.assertAlmostEqual(boxes[0].height, 9.0, delta=0.01)
-
-    def test_beacons_and_dens_stay_off_roads(self):
-        forest = _square_polygon(
-            "landuse", 1, {"landuse": "forest"}, 0.0, 0.0, 100.0, 100.0
-        )
-        # Road through the forest centroid, where the grove would land.
-        road = _line(
-            "road", 2, {"highway": "primary"}, [(0.0, 50.0), (100.0, 50.0)]
-        )
-        region = RegionMap([forest, road], _ANCHOR)
-        margin = PlacementConfig().road_safety_margin
-
-        pois = scatter_region([forest, road], _ANCHOR).pois
-
-        self.assertGreaterEqual(len(pois.landmarks), 1)
-        for lm in pois.landmarks:
-            if lm.archetype == "shrine":
-                continue
-            blocked = region.excluded(lm.center.reshape(1, 2), margin)[0]
-            self.assertFalse(blocked, f"landmark {lm.archetype} on a road")
-        for zone in pois.spawn_zones:
-            if zone.kind != "den":
-                continue
-            blocked = region.excluded(zone.center.reshape(1, 2), margin)[0]
-            self.assertFalse(blocked, "den center on a road")
 
 
 _ELEMENT_HEADER = (
@@ -409,20 +418,19 @@ class ConfigLoaderTest(unittest.TestCase):
         self.assertNotIn("water", oak.rarity)
         # The example YAML mirrors the defaults, so globals are unchanged.
         self.assertEqual(cfg.layer_spacing, PlacementConfig().layer_spacing)
-        self.assertEqual(cfg.archetype_hero["grove"][0], "hero_tree")
 
     def test_yaml_overrides_globals_and_maps(self):
         text = (
             "road_safety_margin: 3.0\n"
             "render_buildings: false\n"
-            "ambient_radius_range: [3.0, 7.0]\n"
-            "biome_type_weight:\n  wood: 0.5\n"
+            "building_min_footprint_m2: 30.0\n"
+            "landuse_biome:\n  forest: garden\n"
         )
         cfg = PlacementConfig.from_yaml(_write(text, ".yaml"))
         self.assertEqual(cfg.road_safety_margin, 3.0)
         self.assertFalse(cfg.render_buildings)
-        self.assertEqual(cfg.ambient_radius_range, (3.0, 7.0))
-        self.assertEqual(cfg.biome_type_weight["wood"], 0.5)
+        self.assertEqual(cfg.building_min_footprint_m2, 30.0)
+        self.assertEqual(cfg.landuse_biome["forest"], "garden")
 
     def test_unknown_global_key_is_rejected(self):
         path = _write("road_safety_margin: 2.0\nnope: 1\n", ".yaml")
@@ -481,9 +489,7 @@ class ConfigLoaderTest(unittest.TestCase):
         # Default tree/plant species are gone (replaced by the CSV table).
         self.assertNotIn("tree", {m.label for m in result.meshes})
         m = oaks[0]
-        self.assertEqual(m.length, m.height)
-        self.assertEqual(m.width, m.height)
-        self.assertTrue(2.0 <= m.height <= 4.0)
+        self.assertTrue(2.0 <= m.size_scale <= 4.0)
 
 
 if __name__ == "__main__":

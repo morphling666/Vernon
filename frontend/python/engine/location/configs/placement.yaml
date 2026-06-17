@@ -16,17 +16,8 @@ layer_spacing: 3.0         # synthetic terrain-layer sampling step (m)
 layer_confidence: 0.25
 max_meshes: 5000           # hard cap per region
 
-# --- Landmark / POI layer --------------------------------------------------
-max_landmarks_per_region: 3
-min_landmarks_per_region: 1
-landmark_min_prominence: 30.0     # below this we synthesize instead
-landmark_min_spacing: 90.0        # min distance (m) between beacons
-landmark_building_height: 25.0    # a taller building is itself a "tower"
-den_radius: 25.0
-den_rarity_base: 0.8
-ambient_radius_range: [6.0, 60.0]
+# --- Building placement ----------------------------------------------------
 render_buildings: true
-building_default_height: 9.0
 building_min_footprint_m2: 20.0
 max_buildings: 5000
 
@@ -52,39 +43,6 @@ natural_biome:
   grassland: grass
   scrub: scrub
   heath: scrub
-
-# Landmark prominence multiplier per biome (bigger -> likelier a beacon).
-biome_type_weight:
-  wood: 1.3
-  orchard: 1.2
-  park: 1.2
-  scrub: 1.0
-  garden: 0.9
-  grass: 1.0
-
-# Spawn-table rarity bias per biome, 0..1 (wilder biome -> rarer species).
-ambient_rarity:
-  wood: 0.35
-  orchard: 0.30
-  scrub: 0.30
-  park: 0.20
-  garden: 0.20
-  grass: 0.12
-  water: 0.40
-  urban: 0.10
-
-# OSM tag key -> prominence multiplier for genuinely notable features.
-special_tag_weight:
-  tourism: 1.6
-  historic: 1.6
-
-# archetype -> [mesh_label, [scale_min, scale_max]]
-# mesh_label must exist in the C++ mesh_kind_map (hero_* are aliased today).
-archetype_hero:
-  grove: [hero_tree, [6.0, 10.0]]
-  shrine: [hero_shrine, [3.0, 5.0]]
-  tower: [hero_tower, [6.0, 12.0]]
-  monument: [hero_monument, [3.0, 6.0]]
 
 # Region class -> engine terrain layer label (routed through layer_kind_map).
 region_layer_label:

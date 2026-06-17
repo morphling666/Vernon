@@ -12,7 +12,7 @@ from engine.location.scripts.generate_osm_cache_quiet import (
 )
 from engine.location.scripts.generate_osm_cache_quiet import (
     cache_tiles_for_feature_bboxes,
-    generate_cache_files_from_pbf_quiet,
+    generate_cache_files_from_pbf,
     resolve_pbf_paths,
     tile_cache_key,
 )
@@ -137,7 +137,7 @@ class GenerateOsmCacheTest(unittest.TestCase):
         store = FakeQuietStore()
 
         with redirect_stdout(out):
-            stats = generate_cache_files_from_pbf_quiet(
+            stats = generate_cache_files_from_pbf(
                 client,
                 store,
                 lod=13,

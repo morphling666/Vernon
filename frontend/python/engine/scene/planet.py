@@ -6,7 +6,6 @@ from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement import (
     PlacementConfig,
     PlacementResult,
-    POIPlacement,
     scatter_region,
 )
 from engine.scene.landscape import PointsCloud
@@ -106,28 +105,16 @@ class Planet:
         anchor: GlobalPosition,
         tile_index: TileIndex,
         config: PlacementConfig | None = None,
-        region_seed: int = 0,
-    ) -> tuple[list[TileIndex], POIPlacement]:
+    ) -> list[TileIndex]:
         """Scatter OSM-derived meshes + layers and bake the touched tiles.
 
         This is the OSM counterpart to `generate_tiles`: instead of deriving
         objects from the camera image, it scatters trees/bushes/flowers into
-        OSM plantable polygons (off roads/buildings/water), promotes landmark
-        beacons + buildings, and paints coarse terrain layers (road ->
-        pavement, water, vegetation -> grass). The depth-derived heightmap is
-        untouched — synthetic layer points carry a low confidence, so any cell
-        already observed from depth keeps its height and class (see
-        `LandscapeNode::fromTerrainCells`).
-
-        `region_seed` makes synthetic-landmark placement deterministic per
-        baked region (pass a stable hash of the tile cache key). Returns the
-        baked tile indices and the POI metadata (landmarks + spawn zones)
-        for the gameplay layer; the hero/building meshes are already pushed
-        to the engine via `result.meshes`.
+        OSM plantable polygons (off roads/buildings/water), places buildings,
+        and paints coarse terrain layers (road -> pavement, water -> water,
+        vegetation -> grass).
         """
-        result: PlacementResult = scatter_region(
-            features, anchor, config, region_seed
-        )
+        result: PlacementResult = scatter_region(features, anchor, config)
 
         # Layers are rasterized directly into the leaf-tile grid engine-side
         # (exact, aligned to lod cells, no fabricated height) rather than
@@ -148,9 +135,7 @@ class Planet:
 
         print(
             f"place_osm_region: {len(result.meshes)} meshes, "
-            f"{len(result.layer_polygons.polygons)} layer polygons, "
-            f"{len(result.pois.landmarks)} landmarks, "
-            f"{len(result.pois.spawn_zones)} spawn zones"
+            f"{len(result.layer_polygons.polygons)} layer polygons"
         )
         tiles = []
         data = self._impl.commitTile(
@@ -165,7 +150,7 @@ class Planet:
         for tile in data:
             fid, lod, u_idx, v_idx = tile
             tiles.append(TileIndex(fid, lod, u_idx, v_idx, 0))
-        return tiles, result.pois
+        return tiles
 
     def bake_ancestors(
         self, visible: list[tuple[int, int, int, int]]

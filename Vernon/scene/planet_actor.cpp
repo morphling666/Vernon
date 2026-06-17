@@ -27,33 +27,38 @@ void PlanetActor::update(const GlobalPosition &anchor) {
 
     camera_param_ = calculateTerrainCameraParam(*persp_camera, anchor_ecef, enu_basis_);
     std::unordered_map<u32, std::vector<TerrainChunkId>> chunks;
-    // if (chunk_selection_override_.empty()) {
-    //     planet_->regionSelection(camera_param_, chunks);
-    // } else {
-    //     for (const auto &[fid, index] : chunk_selection_override_) {
-    //         chunks[fid].emplace_back(planet_->getChunkFlattenId(fid, index));
-    //     }
-    // }
-
-    planet_->regionSelection(camera_param_, chunks);
-    // bake ancestors
-    for (auto &[fid, indices] : chunks) {
-        std::vector<utils::QuadNodeIndex> visible;
-        for (const auto &flatten_id : indices) {
-            visible.emplace_back(planet_->getChunkIndex(fid, flatten_id));
+    if (chunk_selection_override_.empty()) {
+        planet_->regionSelection(camera_param_, chunks);
+    } else {
+        for (const auto &[fid, index] : chunk_selection_override_) {
+            chunks[fid].emplace_back(planet_->getChunkFlattenId(fid, index));
         }
-        auto *landscape = planet_->getLandscape(fid);
-        if (landscape == nullptr) {
-            continue;
-        }
-        auto fid_baked = landscape->bakeAncestors(visible);
     }
+
+    // planet_->regionSelection(camera_param_, chunks);
+    // bake ancestors
+    // std::cout << "bake ancestors" << std::endl;
+    // for (auto &[fid, indices] : chunks) {
+    //     std::vector<utils::QuadNodeIndex> visible;
+    //     for (const auto &flatten_id : indices) {
+    //         visible.emplace_back(planet_->getChunkIndex(fid, flatten_id));
+    //     }
+    //     auto *landscape = planet_->getLandscape(fid);
+    //     if (landscape == nullptr) {
+    //         continue;
+    //     }
+    //     auto fid_baked = landscape->bakeAncestors(visible);
+    // }
+    // std::cout << "bake ancestors end" << std::endl;
 
     for (const auto &[fid, chunk_ids] : chunks) {
         for (const auto &flatten_id : chunk_ids) {
             auto index = planet_->getChunkIndex(fid, flatten_id);
             std::cout << "chunk idx, fid=" << fid << ",lod=" << index.lod << ",u=" << index.u_idx
                       << ",v=" << index.v_idx << std::endl;
+            // if (index.lod != 13) {
+            //     continue;
+            // }
             const TerrainChunk &chunk = planet_->loadChunk(fid, index);
             std::cout << "spawn mesh" << std::endl;
             spawnMeshes(fid, index, chunk);
