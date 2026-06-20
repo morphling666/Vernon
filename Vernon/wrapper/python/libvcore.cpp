@@ -242,7 +242,7 @@ PYBIND11_MODULE(libvcore, m) {
         .def(py::init<vn::f64, vn::u32, vn::u32, std::string>())
         .def("addPointsCloud", &vn::PyPlanet::addPointsCloud)
         .def("addMesh", &vn::PyPlanet::addMesh)
-        .def("addLayerPolygon", &vn::PyPlanet::addLayerPolygon)
+        .def("assignTileData", &vn::PyPlanet::assignTileData)
         .def("commit", &vn::PyPlanet::commit)
         .def("commitTile", &vn::PyPlanet::commitTile)
         .def("bakeAncestors", &vn::PyPlanet::bakeAncestors);

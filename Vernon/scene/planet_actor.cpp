@@ -1,12 +1,67 @@
 #include "planet_actor.h"
-#include "Eigen/src/Geometry/AngleAxis.h"
 #include "component/mesh_component.h"
 #include "env.h"
 #include "gltf_adaptor.h"
 #include "scene.h"
-#include "utils/transform.hpp"
 
 namespace vernon {
+
+namespace {
+
+struct TerrainMeshAssetSpec {
+    const char *file_name;
+    f32 standard_extent_m;
+};
+
+const TerrainMeshAssetSpec *terrainMeshAssetSpec(TerrainMeshKind kind) {
+    static constexpr std::array<TerrainMeshAssetSpec, static_cast<size_t>(TerrainMeshKind::Size)> specs = {{
+        {"building.glb", 12.0F},
+        {"tree.glb", 10.0F},
+        {"bush.glb", 1.5F},
+        {"tree_large_round_a.glb", 10.0F},
+        {"tree_large_pine_b.glb", 12.0F},
+        {"tree_small_sapling_c.glb", 4.0F},
+        {"rock_small_a.glb", 0.8F},
+        {"rock_medium_b.glb", 1.8F},
+        {"rock_stack_c.glb", 2.4F},
+        {"flower_red_single.glb", 0.45F},
+        {"flower_yellow_single.glb", 0.45F},
+        {"flower_blue_single.glb", 0.45F},
+        {"grass_patch_a.glb", 1.2F},
+        {"grass_patch_b.glb", 1.2F},
+        {"wooden_bench.glb", 2.0F},
+        {"lamp_round_top.glb", 4.0F},
+        {"wooden_direction_sign.glb", 2.2F},
+        {"low_fence_segment.glb", 3.0F},
+        {"hedge_segment.glb", 3.0F},
+        {"reeds_cluster.glb", 1.4F},
+        {"creature_nest.glb", 1.0F},
+        {"simple_cottage.glb", 5.0F},
+        {"friendly_ruin_arch.glb", 4.5F},
+        {"glow_crystal_cluster.glb", 1.8F},
+        {"small_portal_stone.glb", 3.0F},
+    }};
+    const auto index = static_cast<u32>(kind);
+    if (index >= static_cast<u32>(TerrainMeshKind::Size)) {
+        return nullptr;
+    }
+    return &specs.at(static_cast<size_t>(index));
+}
+
+f32 terrainMeshBaseScale(TerrainMeshKind kind, const Eigen::Vector3f &aabb_size) {
+    constexpr f32 k_min_source_extent_m = 1e-4F;
+    const auto *spec = terrainMeshAssetSpec(kind);
+    if (spec == nullptr) {
+        return 1.0F;
+    }
+    const f32 source_extent = aabb_size.maxCoeff();
+    if (source_extent <= k_min_source_extent_m) {
+        return 1.0F;
+    }
+    return spec->standard_extent_m / source_extent;
+}
+
+} // namespace
 
 PlanetActor::PlanetActor(Planet *planet, Scene *scene) : planet_(planet), scene_(scene) {}
 
@@ -35,21 +90,21 @@ void PlanetActor::update(const GlobalPosition &anchor) {
         }
     }
 
-    // planet_->regionSelection(camera_param_, chunks);
+    planet_->regionSelection(camera_param_, chunks);
     // bake ancestors
-    // std::cout << "bake ancestors" << std::endl;
-    // for (auto &[fid, indices] : chunks) {
-    //     std::vector<utils::QuadNodeIndex> visible;
-    //     for (const auto &flatten_id : indices) {
-    //         visible.emplace_back(planet_->getChunkIndex(fid, flatten_id));
-    //     }
-    //     auto *landscape = planet_->getLandscape(fid);
-    //     if (landscape == nullptr) {
-    //         continue;
-    //     }
-    //     auto fid_baked = landscape->bakeAncestors(visible);
-    // }
-    // std::cout << "bake ancestors end" << std::endl;
+    std::cout << "bake ancestors" << std::endl;
+    for (auto &[fid, indices] : chunks) {
+        std::vector<utils::QuadNodeIndex> visible;
+        for (const auto &flatten_id : indices) {
+            visible.emplace_back(planet_->getChunkIndex(fid, flatten_id));
+        }
+        auto *landscape = planet_->getLandscape(fid);
+        if (landscape == nullptr) {
+            continue;
+        }
+        auto fid_baked = landscape->bakeAncestors(visible);
+    }
+    std::cout << "bake ancestors end" << std::endl;
 
     for (const auto &[fid, chunk_ids] : chunks) {
         for (const auto &flatten_id : chunk_ids) {
@@ -135,23 +190,12 @@ void PlanetActor::update(const GlobalPosition &anchor) {
 }
 
 std::shared_ptr<Object> PlanetActor::resolveMesh(TerrainMeshKind kind) {
-    std::string asset_path = vernon_base_dir + "assets/planet/meshes/";
-    switch (kind) {
-    case TerrainMeshKind::Building:
-        asset_path += "building.glb";
-        break;
-    case TerrainMeshKind::Tree:
-        asset_path += "tree.glb";
-        break;
-    case TerrainMeshKind::Plant:
-        asset_path += "bush.glb";
-        break;
-    case TerrainMeshKind::Rock:
-        asset_path += "rock.glb";
-        break;
-    default:
+    const auto *spec = terrainMeshAssetSpec(kind);
+    if (spec == nullptr) {
         return nullptr;
     }
+    std::string asset_path = vernon_base_dir + "../applications/robot/assets/meshes/product/";
+    asset_path += spec->file_name;
     auto iter = mesh_instances_.find(asset_path);
     if (iter == mesh_instances_.end()) {
         GLTFParser parser(asset_path);
@@ -235,16 +279,10 @@ void PlanetActor::spawnMeshes(u32 fid, const utils::QuadNodeIndex &index, const 
             // sampled above, never a baked-in global height.
             Eigen::Vector3d mesh_ecef = mesh_dir * (planet_->radius() + height);
             Eigen::Vector3f mesh_enu = (enu_basis_.transpose() * (mesh_ecef - anchor_ecef_)).cast<float>();
-            auto rot4 = utils::rotate<f32>(Eigen::Matrix4f::Identity(), mesh.yaw, mesh_dir.cast<float>().normalized());
-            auto rot3 = enu_basis_.transpose().cast<f32>() * rot4.block<3, 3>(0, 0);
-            // obj->setRelativeFrame(mesh_enu, rot3);
             Eigen::AngleAxisf rot(M_PI, Eigen::Vector3f(0, 1, 0));
             obj->setRelativeFrame(mesh_enu, rot.toRotationMatrix());
-            auto aabb = obj->getAxisAlignedBound();
-            const auto &extend = aabb.size();
-            std::cout << "extend=" << extend.transpose() << std::endl;
-            f32 scale = std::max<f32>(1, mesh.size_scale);
-            std::cout << "scale=" << scale << std::endl;
+            const auto aabb = obj->getAxisAlignedBound();
+            const f32 scale = terrainMeshBaseScale(mesh.kind, aabb.size()) * std::max(0.01F, mesh.size_scale);
             obj->setLocalScale(Eigen::Vector3f(scale, scale, scale));
             std::cout << "mesh_enu=" << mesh_enu.transpose() << std::endl;
             std::cout << "final origin=" << obj->relativeOrigin().transpose() << std::endl;

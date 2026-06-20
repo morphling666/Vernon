@@ -357,15 +357,20 @@ TEST_F(TerrainPassTest, PlanetTerrainGeneration) {
 
     // Planet terrain
     constexpr f64 earth_radius = 6371000;
-    Planet planet(earth_radius, 17, 8, vernon_base_dir + "../frontend/python/examples/robot/terrain_data");
+    Planet planet(earth_radius, 17, 8, vernon_base_dir + "../applications/robot/terrain_data");
+    // PlanetActor::ChunkSelection replay_chunks{
+    //     {2, utils::QuadNodeIndex{13, 6618, 7007}},   {2, utils::QuadNodeIndex{16, 52952, 56058}},
+    //     {2, utils::QuadNodeIndex{16, 52953, 56058}}, {2, utils::QuadNodeIndex{16, 52952, 56059}},
+    //     {2, utils::QuadNodeIndex{16, 52953, 56059}}, {2, utils::QuadNodeIndex{14, 13238, 14015}},
+    //     {2, utils::QuadNodeIndex{15, 26474, 28032}}, {2, utils::QuadNodeIndex{15, 26475, 28032}},
+    //     {2, utils::QuadNodeIndex{14, 13238, 14016}}, {2, utils::QuadNodeIndex{14, 13239, 14016}},
+    // };
     PlanetActor::ChunkSelection replay_chunks{
-        {2, utils::QuadNodeIndex{16, 52944, 56076}},
-        {2, utils::QuadNodeIndex{16, 52944, 56077}},
-        {2, utils::QuadNodeIndex{16, 52944, 56078}},
-    };
-    for (const auto &[fid, index] : replay_chunks) {
-        planet.loadChunk(fid, index);
-    }
+        {2, utils::QuadNodeIndex{13, 6618, 7006}},   {2, utils::QuadNodeIndex{13, 6618, 7007}},
+        {2, utils::QuadNodeIndex{16, 52952, 56058}}, {2, utils::QuadNodeIndex{16, 52953, 56058}},
+        {2, utils::QuadNodeIndex{16, 52952, 56059}}, {2, utils::QuadNodeIndex{16, 52953, 56059}},
+        {2, utils::QuadNodeIndex{14, 13238, 14015}}};
+
     PlanetActor actor(&planet, &scene);
     actor.setChunkSelectionOverride(std::move(replay_chunks));
     PlanetRenderer planet_renderer(&actor);

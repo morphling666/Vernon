@@ -24,6 +24,9 @@ constexpr f32 k_overwrite_height = 9.0F;
 constexpr f32 k_overwrite_confidence = 0.4F;
 constexpr u32 k_cube_face_count = 6;
 constexpr u8 k_test_dirt_default_weight = 255;
+constexpr u8 k_dense_tile_grass_weight = 190;
+constexpr u8 k_dense_tile_dirt_weight = 65;
+constexpr u32 k_dense_tile_pavement_col = 3;
 
 constexpr f64 k_camera_r00 = 0.7195727825164795;
 constexpr f64 k_camera_r01 = -0.4240395426750183;
@@ -116,6 +119,28 @@ TEST(LandscapeGenerationTest, MeshOnlyCellsDoNotWriteTerrainSurfaceData) {
     EXPECT_FLOAT_EQ(chunk.height_map(0, 0), 0.0F);
     EXPECT_FLOAT_EQ(chunk.confidence(0, 0), 0.0F);
     EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), 0), k_test_dirt_default_weight);
+}
+
+TEST(LandscapeGenerationTest, DenseLayerWeightTileWritesCompleteLeafChunkWeights) {
+    constexpr f64 earth_radius = 6371000.0;
+    Planet planet(earth_radius, 3, k_test_resolution_power);
+
+    Eigen::MatrixX<u8> weights = Eigen::MatrixX<u8>::Zero(terrain_layer_num, k_test_resolution * k_test_resolution);
+    weights.row(static_cast<u32>(TerrainLayerKind::Grass)).setConstant(k_dense_tile_grass_weight);
+    weights.row(static_cast<u32>(TerrainLayerKind::Dirt)).setConstant(k_dense_tile_dirt_weight);
+    weights(static_cast<u32>(TerrainLayerKind::Pavement), k_dense_tile_pavement_col) = k_test_dirt_default_weight;
+    weights(static_cast<u32>(TerrainLayerKind::Grass), k_dense_tile_pavement_col) = 0;
+    weights(static_cast<u32>(TerrainLayerKind::Dirt), k_dense_tile_pavement_col) = 0;
+
+    std::unordered_map<u32, std::unordered_set<TerrainChunkId>> indices;
+    planet.assignTileData(0, utils::QuadNodeIndex{2, 0, 0}, weights, Eigen::MatrixXf{}, indices);
+
+    ASSERT_EQ(indices[0].size(), 1);
+    const TerrainChunk &chunk = planet.getLandscape(0)->loadChunk(utils::QuadNodeIndex{2, 0, 0});
+    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Grass), 0), k_dense_tile_grass_weight);
+    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), 0), k_dense_tile_dirt_weight);
+    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Pavement), k_dense_tile_pavement_col),
+              k_test_dirt_default_weight);
 }
 
 TEST(LandscapeGenerationTest, ObservedTerrainInfersUnknownHeightsOnlyWithoutConfidence) {
@@ -282,10 +307,32 @@ TEST(LandscapeGenerationTest, MeshCountDoesNotExceedChunkLimit) {
     auto *landscape = planet.getLandscape(0);
     ASSERT_NE(landscape, nullptr);
 
-    constexpr std::array<TerrainMeshKind, 9> mesh_kinds{
-        TerrainMeshKind::Building, TerrainMeshKind::Car,  TerrainMeshKind::Tree,
-        TerrainMeshKind::Plant,    TerrainMeshKind::Pole, TerrainMeshKind::StreetProp,
-        TerrainMeshKind::Fence,    TerrainMeshKind::Rock, TerrainMeshKind::Fallback,
+    constexpr std::array<TerrainMeshKind, 25> mesh_kinds{
+        TerrainMeshKind::Building,
+        TerrainMeshKind::Tree,
+        TerrainMeshKind::Plant,
+        TerrainMeshKind::TreeLargeRoundA,
+        TerrainMeshKind::TreeLargePineB,
+        TerrainMeshKind::TreeSmallSaplingC,
+        TerrainMeshKind::RockSmallA,
+        TerrainMeshKind::RockMediumB,
+        TerrainMeshKind::RockStackC,
+        TerrainMeshKind::FlowerRedSingle,
+        TerrainMeshKind::FlowerYellowSingle,
+        TerrainMeshKind::FlowerBlueSingle,
+        TerrainMeshKind::GrassPatchA,
+        TerrainMeshKind::GrassPatchB,
+        TerrainMeshKind::WoodenBench,
+        TerrainMeshKind::LampRoundTop,
+        TerrainMeshKind::WoodenDirectionSign,
+        TerrainMeshKind::LowFenceSegment,
+        TerrainMeshKind::HedgeSegment,
+        TerrainMeshKind::ReedsCluster,
+        TerrainMeshKind::CreatureNest,
+        TerrainMeshKind::SimpleCottage,
+        TerrainMeshKind::FriendlyRuinArch,
+        TerrainMeshKind::GlowCrystalCluster,
+        TerrainMeshKind::SmallPortalStone,
     };
     std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
     u32 generated_meshes = 0;
@@ -603,7 +650,7 @@ TEST(LandscapeGenerationTest, BakeAncestorsAggregatesChildMeshesAtGlobalKeys) {
             // Use a different kind per mesh inside one cell so the leaf's
             // own appendUniqueMeshes keeps all of them (it dedupes by
             // kind). Cycle through the enum's first few values.
-            const auto kind = static_cast<TerrainMeshKind>(mesh_idx % static_cast<u32>(TerrainMeshKind::Fallback));
+            const auto kind = static_cast<TerrainMeshKind>(mesh_idx % static_cast<u32>(TerrainMeshKind::Size));
             cell.second.emplace_back(MeshMetaData{kind, 1.0F, 0.0F});
             cells.emplace(keys.at(mesh_idx), std::move(cell));
         }

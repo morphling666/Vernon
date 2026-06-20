@@ -6,7 +6,9 @@ from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement import (
     PlacementConfig,
     PlacementResult,
+    build_tile_data,
     scatter_region,
+    tile_local_bounds,
 )
 from engine.scene.landscape import PointsCloud
 
@@ -63,6 +65,7 @@ class Planet:
     ):
         self._radius = radius
         self._lod_num = lod_num
+        self._resolution_power = resolution_power
         self._diameter = 2 * radius
         # each tile stores a height map, max_lod is leaf node
         self._impl = libvcore.PyPlanet(
@@ -114,16 +117,47 @@ class Planet:
         and paints coarse terrain layers (road -> pavement, water -> water,
         vegetation -> grass).
         """
-        result: PlacementResult = scatter_region(features, anchor, config)
+        clip_bounds = tile_local_bounds(
+            anchor,
+            self._radius,
+            tile_index.fid,
+            tile_index.lod,
+            tile_index.u_idx,
+            tile_index.v_idx,
+            Planet._CUBE_FACE_BASIS,
+        )
+        result: PlacementResult = scatter_region(
+            features, anchor, config, clip_bounds=clip_bounds
+        )
 
-        # Layers are rasterized directly into the leaf-tile grid engine-side
-        # (exact, aligned to lod cells, no fabricated height) rather than
-        # sampled as a synthetic point cloud. `ring` is (N, 2) ENU; the engine
-        # wants (2, N).
-        for label, priority, ring in result.layer_polygons.polygons:
-            if ring.shape[0] < 3:
-                continue
-            self._impl.addLayerPolygon(label, int(priority), ring.T)
+        result.tile_data = build_tile_data(
+            features,
+            anchor,
+            config or PlacementConfig(),
+            result.meshes,
+            fid=tile_index.fid,
+            lod=tile_index.lod,
+            u_idx=tile_index.u_idx,
+            v_idx=tile_index.v_idx,
+            lod_num=self._lod_num,
+            resolution_power=self._resolution_power,
+            radius=self._radius,
+            cube_face_basis=Planet._CUBE_FACE_BASIS,
+        )
+        for tile in result.tile_data:
+            height = (
+                np.zeros((0, 0), dtype=np.float32)
+                if tile.height is None
+                else tile.height
+            )
+            self._impl.assignTileData(
+                tile.fid,
+                tile.lod,
+                tile.u_idx,
+                tile.v_idx,
+                tile.weights,
+                height,
+            )
 
         for mesh in result.meshes:
             self._impl.addMesh(
@@ -135,7 +169,7 @@ class Planet:
 
         print(
             f"place_osm_region: {len(result.meshes)} meshes, "
-            f"{len(result.layer_polygons.polygons)} layer polygons"
+            f"{len(result.tile_data)} tile data"
         )
         tiles = []
         data = self._impl.commitTile(

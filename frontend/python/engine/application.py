@@ -1,6 +1,5 @@
-from engine.lib_loader import libvcore
 from engine.hot_reload import HotReload
-from engine.serializer import Serializer
+from engine.lib_loader import libvcore
 
 
 class GUI:
@@ -13,11 +12,11 @@ class GUI:
         self._impl.addChild(parent.handle(), child.handle())
 
     def load_style_sheet(self, elem, path):
-        '''local css for each elem'''
+        """local css for each elem"""
         self._impl.loadStyleSheet(elem._handle, path)
 
     def load_style_sheet(self, path):
-        '''global css'''
+        """global css"""
         self._impl.loadStyleSheet(path)
 
     def update(self):
@@ -47,16 +46,15 @@ class GUI:
 
 
 class Application:
-
     def __init__(self):
         self._systems = {}
         self._plugin = []
         self._ui = None
         self._impl = libvcore.PyApplication()
 
-    def add_ui(self, width=1280, height=720) -> GUI:
+    def add_ui(self, name: str = "gui", width=1280, height=720) -> GUI:
         self._ui = GUI()
-        self._impl.addGUI("gui", width, height, self._ui._impl)
+        self._impl.addGUI(name, width, height, self._ui._impl)
         return self._ui
 
     def is_terminate(self) -> bool:

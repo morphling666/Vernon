@@ -12,7 +12,7 @@
 
 namespace vernon {
 
-inline constexpr u32 k_max_meshes_per_terrain_chunk = 20;
+inline constexpr u32 k_max_meshes_per_terrain_chunk = 2000;
 
 enum class TerrainLayerKind : u8 {
     Dirt = 0,     // earth, dirt track, land, path — bare soil (your old "Ground")
@@ -23,30 +23,36 @@ enum class TerrainLayerKind : u8 {
     Size = 5
 };
 
-// IMPORTANT: ordinals are persisted in MeshMetaData via a u8 cast. Keep the
-// existing entries (Building=0, Car=1, Tree=2) at their slots and append new
-// kinds before `Size`, otherwise old terrain_data/*.bin chunks will load with
-// the wrong kind.
-//
-// `Car` is a misnomer kept for backwards compatibility — it covers every
-// wheeled/flying/floating vehicle (bus, truck, van, boat, airplane, bicycle,
-// motorbike, tank, ...). The mesh chosen on the UE side picks a variant
-// based on the `MeshMetaData::size` AABB.
-//
-// `Fallback` is the catch-all for ADE20K labels that don't cleanly fit any
-// specific kind (mostly indoor furniture seen by accident in outdoor
-// scenes). The UE app should resolve `Fallback` to a generic placeholder
-// mesh — usually a low-poly box scaled to the metadata AABB.
+// Mesh kinds are the compact persisted form of placed mesh asset labels
+// produced by frontend/python/engine/location/placement.py. Keep this enum in
+// sync with AssetLabel there.
 enum class TerrainMeshKind : u8 {
     Building = 0,
-    Car = 1,
-    Tree = 2,
-    Plant = 3,
-    Pole = 4,
-    StreetProp = 5,
-    Fence = 6,
-    Rock = 7,
-    Fallback = 8
+    Tree = 1,
+    Plant = 2,
+    TreeLargeRoundA = 3,
+    TreeLargePineB = 4,
+    TreeSmallSaplingC = 5,
+    RockSmallA = 6,
+    RockMediumB = 7,
+    RockStackC = 8,
+    FlowerRedSingle = 9,
+    FlowerYellowSingle = 10,
+    FlowerBlueSingle = 11,
+    GrassPatchA = 12,
+    GrassPatchB = 13,
+    WoodenBench = 14,
+    LampRoundTop = 15,
+    WoodenDirectionSign = 16,
+    LowFenceSegment = 17,
+    HedgeSegment = 18,
+    ReedsCluster = 19,
+    CreatureNest = 20,
+    SimpleCottage = 21,
+    FriendlyRuinArch = 22,
+    GlowCrystalCluster = 23,
+    SmallPortalStone = 24,
+    Size = 25
 };
 
 constexpr u32 terrain_layer_num = static_cast<u32>(TerrainLayerKind::Size);
@@ -504,6 +510,49 @@ public:
                 }
             }
         }
+    }
+
+    void assignTileData(const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
+                        const Eigen::MatrixXf &height, std::unordered_set<TerrainChunkId> &indices) {
+        const u32 leaf_lod = quad_tree_.lodNum() - 1;
+        const u32 resolution = 1U << parent_->resolutionPower();
+        if (index.lod != leaf_lod || weights.rows() != terrain_layer_num || weights.cols() != resolution * resolution) {
+            return;
+        }
+        const bool has_height = height.size() > 0;
+        if (has_height && (height.rows() != resolution || height.cols() != resolution)) {
+            return;
+        }
+        TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
+        auto reside = hasChunk(index);
+        if (reside == ChunkReside::None) {
+            TerrainChunk chunk;
+            chunk.height_map = has_height ? height : Eigen::MatrixXf::Zero(resolution, resolution);
+            chunk.confidence = has_height ? Eigen::MatrixXf::Ones(resolution, resolution)
+                                          : Eigen::MatrixXf::Zero(resolution, resolution);
+            chunk.layer_weight = weights;
+            chunk.meta_data = parent_->estimateChunkMeta(id_, index);
+            quad_tree_.insert(index, std::move(chunk));
+            lruUpdate(flatten_id);
+        } else if (reside == ChunkReside::InStorage) {
+            loadChunkFromStorage(index);
+            lruUpdate(flatten_id);
+            TerrainChunk &chunk = quad_tree_.getNodeData(index);
+            chunk.layer_weight = weights;
+            if (has_height) {
+                chunk.height_map = height;
+                chunk.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
+            }
+        } else {
+            lruUpdate(flatten_id);
+            TerrainChunk &chunk = quad_tree_.getNodeData(index);
+            chunk.layer_weight = weights;
+            if (has_height) {
+                chunk.height_map = height;
+                chunk.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
+            }
+        }
+        indices.insert(flatten_id);
     }
 
     void inferTouchedTerrainChunks(const std::unordered_set<TerrainChunkId> &touched_chunk_ids) {
@@ -1241,6 +1290,9 @@ public:
     void rasterizeLayerPolygon(TerrainLayerKind kind, const Eigen::MatrixXd &ring,
                                std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices,
                                const Option<PlanetTileIndex> &tile_index = std::nullopt);
+    void assignTileData(u32 fid, const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
+                        const Eigen::MatrixXf &height,
+                        std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices);
 
     bool exceedCapacity() const;
 

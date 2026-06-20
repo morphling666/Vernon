@@ -1,3 +1,4 @@
+import importlib
 import math
 import tempfile
 import unittest
@@ -6,18 +7,34 @@ from pathlib import Path
 import numpy as np
 from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement import (
+    ASSET_LABELS,
+    BOUNDARY_RULES,
     LAYER_KIND_DIRT,
     LAYER_KIND_GRASS,
     LAYER_KIND_PAVEMENT,
+    LAYER_KIND_SAND,
     LAYER_KIND_WATER,
+    LAYER_TYPE_TAGS,
     REGION_RULES,
+    TERRAIN_LAYER_NUM,
     TRANSITION_PARK_ROAD,
     TRANSITION_RULES,
+    AssetLabel,
+    LayerType,
+    MeshType,
+    PlacedMesh,
     PlacementConfig,
+    PlacementContext,
     RegionMap,
+    SemanticKind,
+    _build_layer_weight_tile,
+    build_tile_data,
+    footprints_overlap,
+    mesh_footprint,
     rasterize_region_layer_details,
     rasterize_region_layers,
     scatter_region,
+    tile_local_bounds,
 )
 
 _CONFIG_DIR = Path(__file__).resolve().parent.parent / "configs"
@@ -50,7 +67,35 @@ def _centers(result) -> np.ndarray:
     return np.array([[m.center[0], m.center[1]] for m in result.meshes])
 
 
-_SCATTER_LABELS = {"tree", "plant"}
+_SCATTER_LABELS = {
+    "tree",
+    "plant",
+    "tree_large_round_a",
+    "tree_large_pine_b",
+    "tree_small_sapling_c",
+    "rock_small_a",
+    "rock_medium_b",
+    "rock_stack_c",
+    "flower_red_single",
+    "flower_yellow_single",
+    "flower_blue_single",
+    "grass_patch_a",
+    "grass_patch_b",
+    "wooden_bench",
+    "lamp_round_top",
+    "wooden_direction_sign",
+    "low_fence_segment",
+    "hedge_segment",
+    "reeds_cluster",
+    "creature_nest",
+    "friendly_ruin_arch",
+    "glow_crystal_cluster",
+    "small_portal_stone",
+}
+
+
+def _labels(result) -> set[str]:
+    return {m.label for m in result.meshes}
 
 
 def _scatter_centers(result) -> np.ndarray:
@@ -61,6 +106,16 @@ def _scatter_centers(result) -> np.ndarray:
         if m.label in _SCATTER_LABELS
     ]
     return np.array(pts) if pts else np.zeros((0, 2))
+
+
+def _assert_no_footprint_overlap(testcase, meshes):
+    footprints = [mesh_footprint(mesh) for mesh in meshes]
+    for i, first in enumerate(footprints):
+        for second in footprints[i + 1 :]:
+            testcase.assertFalse(
+                footprints_overlap(first, second),
+                f"{first.label} overlaps {second.label}",
+            )
 
 
 class ScatterRegionTest(unittest.TestCase):
@@ -204,36 +259,501 @@ class ScatterRegionTest(unittest.TestCase):
         self.assertTrue(np.all(centers[:, 1] >= -1.0))
         self.assertTrue(np.all(centers[:, 1] <= 81.0))
 
-    def test_layers_include_grass_and_road_classes(self):
-        forest = _square_polygon(
-            "landuse", 1, {"landuse": "forest"}, 0.0, 0.0, 100.0, 100.0
+    def test_large_city_landuse_emits_varied_prompt_pack_themes(self):
+        residential = _square_polygon(
+            "landuse",
+            88,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            220.0,
+            220.0,
+        )
+
+        result = scatter_region([residential], _ANCHOR)
+        labels = _labels(result)
+        theme_groups = [
+            {AssetLabel.SIMPLE_COTTAGE, AssetLabel.HEDGE_SEGMENT},
+            {
+                AssetLabel.WOODEN_BENCH,
+                AssetLabel.LAMP_ROUND_TOP,
+                AssetLabel.WOODEN_DIRECTION_SIGN,
+            },
+            {
+                AssetLabel.TREE_LARGE_ROUND_A,
+                AssetLabel.TREE_LARGE_PINE_B,
+                AssetLabel.FLOWER_RED_SINGLE,
+                AssetLabel.FLOWER_YELLOW_SINGLE,
+            },
+            {AssetLabel.ROCK_SMALL_A, AssetLabel.ROCK_STACK_C},
+            {
+                AssetLabel.GLOW_CRYSTAL_CLUSTER,
+                AssetLabel.SMALL_PORTAL_STONE,
+                AssetLabel.FRIENDLY_RUIN_ARCH,
+            },
+        ]
+        matched = [
+            group
+            for group in theme_groups
+            if {asset.value for asset in group} & labels
+        ]
+
+        self.assertGreaterEqual(len(matched), 2)
+        self.assertTrue(labels <= {asset.value for asset in ASSET_LABELS})
+
+    def test_large_city_landuse_has_many_scenic_anchor_groups(self):
+        residential = _square_polygon(
+            "landuse",
+            188,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            420.0,
+            420.0,
+        )
+
+        result = scatter_region([residential], _ANCHOR)
+        scenic_labels = {
+            AssetLabel.TREE_LARGE_ROUND_A.value,
+            AssetLabel.TREE_LARGE_PINE_B.value,
+            AssetLabel.SIMPLE_COTTAGE.value,
+            AssetLabel.FRIENDLY_RUIN_ARCH.value,
+            AssetLabel.GLOW_CRYSTAL_CLUSTER.value,
+            AssetLabel.SMALL_PORTAL_STONE.value,
+            AssetLabel.ROCK_STACK_C.value,
+            AssetLabel.WOODEN_BENCH.value,
+        }
+        scenic_meshes = [
+            mesh for mesh in result.meshes if mesh.label in scenic_labels
+        ]
+
+        self.assertGreaterEqual(len(scenic_meshes), 72)
+        self.assertGreaterEqual(len({mesh.label for mesh in scenic_meshes}), 6)
+
+    def test_narrow_residential_region_still_gets_many_anchor_groups(self):
+        residential = _square_polygon(
+            "landuse",
+            301,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            60.0,
+            420.0,
+        )
+
+        result = scatter_region([residential], _ANCHOR)
+        scenic_labels = {
+            AssetLabel.TREE_LARGE_ROUND_A.value,
+            AssetLabel.TREE_LARGE_PINE_B.value,
+            AssetLabel.SIMPLE_COTTAGE.value,
+            AssetLabel.FRIENDLY_RUIN_ARCH.value,
+            AssetLabel.GLOW_CRYSTAL_CLUSTER.value,
+            AssetLabel.SMALL_PORTAL_STONE.value,
+            AssetLabel.ROCK_STACK_C.value,
+            AssetLabel.WOODEN_BENCH.value,
+        }
+        scenic_meshes = [
+            mesh for mesh in result.meshes if mesh.label in scenic_labels
+        ]
+        y_bands = {int(mesh.center[1] // 70.0) for mesh in scenic_meshes}
+
+        self.assertGreaterEqual(len(scenic_meshes), 24)
+        self.assertGreaterEqual(len(y_bands), 4)
+
+    def test_boundary_segment_mesh_yaw_follows_source_segment(self):
+        residential = _square_polygon(
+            "landuse",
+            189,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            220.0,
+            30.0,
+        )
+        region = RegionMap([residential], _ANCHOR)
+        semantic = next(
+            r
+            for r in region.semantic_regions
+            if r.kind == SemanticKind.RESIDENTIAL
+        )
+        rule = BOUNDARY_RULES[SemanticKind.RESIDENTIAL]
+        ctx = PlacementContext(region, PlacementConfig(), {})
+
+        meshes = rule.place_meshes(ctx, semantic)
+        horizontal_edge_meshes = [
+            mesh
+            for mesh in meshes
+            if 40.0 <= mesh.center[0] <= 180.0
+            and (
+                abs(mesh.center[1]) <= 1.0 or abs(mesh.center[1] - 30.0) <= 1.0
+            )
+        ]
+
+        self.assertGreater(len(horizontal_edge_meshes), 0)
+        for mesh in horizontal_edge_meshes:
+            self.assertAlmostEqual(abs(math.sin(mesh.yaw)), 0.0, places=6)
+
+    def test_park_road_transition_emits_pretty_edge_assets(self):
+        park = _square_polygon(
+            "leisure", 21, {"leisure": "park"}, 0.0, 0.0, 40.0, 100.0
         )
         road = _line(
-            "road", 2, {"highway": "residential"}, [(0.0, 50.0), (100.0, 50.0)]
+            "road",
+            22,
+            {"highway": "residential"},
+            [(60.0, 0.0), (60.0, 100.0)],
         )
 
-        result = scatter_region([forest, road], _ANCHOR)
+        result = scatter_region([park, road], _ANCHOR)
+        labels = _labels(result)
 
-        labels = {label for label, _, _ in result.layer_polygons.polygons}
-        self.assertIn("grass", labels)
-        self.assertIn("sidewalk", labels)
-        # Every polygon is an (N, 2) ENU ring with at least a triangle.
-        for _, priority, ring in result.layer_polygons.polygons:
-            self.assertEqual(ring.shape[1], 2)
-            self.assertGreaterEqual(ring.shape[0], 3)
-            self.assertIn(priority, (1, 2, 3))
-        # Road must out-prioritize grass so pavement wins on overlap.
-        grass_prio = next(
-            p
-            for label, p, _ in result.layer_polygons.polygons
-            if label == "grass"
+        self.assertTrue(
+            {
+                AssetLabel.WOODEN_BENCH.value,
+                AssetLabel.LAMP_ROUND_TOP.value,
+                AssetLabel.WOODEN_DIRECTION_SIGN.value,
+                AssetLabel.LOW_FENCE_SEGMENT.value,
+                AssetLabel.GRASS_PATCH_B.value,
+                AssetLabel.ROCK_STACK_C.value,
+            }
+            & labels
         )
-        road_prio = next(
-            p
-            for label, p, _ in result.layer_polygons.polygons
-            if label == "sidewalk"
+
+    def test_generic_transition_fills_unlabeled_water_residential_gap(self):
+        water = _square_polygon(
+            "natural",
+            302,
+            {"natural": "water"},
+            0.0,
+            0.0,
+            40.0,
+            160.0,
         )
-        self.assertGreater(road_prio, grass_prio)
+        residential = _square_polygon(
+            "landuse",
+            303,
+            {"landuse": "residential"},
+            100.0,
+            0.0,
+            180.0,
+            160.0,
+        )
+
+        result = scatter_region([water, residential], _ANCHOR)
+        gap_meshes = [
+            mesh for mesh in result.meshes if 50.0 < mesh.center[0] < 90.0
+        ]
+        gap_labels = {mesh.label for mesh in gap_meshes}
+
+        self.assertGreaterEqual(len(gap_meshes), 8)
+        self.assertTrue(
+            {
+                AssetLabel.REEDS_CLUSTER.value,
+                AssetLabel.ROCK_STACK_C.value,
+                AssetLabel.GRASS_PATCH_B.value,
+                AssetLabel.FLOWER_BLUE_SINGLE.value,
+            }
+            & gap_labels
+        )
+
+    def test_generic_region_gets_whole_tile_budget_before_feature_rules(self):
+        water = _square_polygon(
+            "natural",
+            402,
+            {"natural": "water"},
+            0.0,
+            0.0,
+            40.0,
+            160.0,
+        )
+        residential = _square_polygon(
+            "landuse",
+            403,
+            {"landuse": "residential"},
+            100.0,
+            0.0,
+            180.0,
+            160.0,
+        )
+        cfg = PlacementConfig(max_meshes=12)
+
+        result = scatter_region([water, residential], _ANCHOR, cfg)
+        gap_meshes = [
+            mesh for mesh in result.meshes if 50.0 < mesh.center[0] < 90.0
+        ]
+
+        self.assertGreaterEqual(len(gap_meshes), 4)
+        self.assertTrue(
+            all(
+                not (0.0 <= mesh.center[0] <= 40.0)
+                and not (100.0 <= mesh.center[0] <= 180.0)
+                for mesh in gap_meshes
+            )
+        )
+
+    def test_generic_region_fills_wide_unlabeled_gap(self):
+        water = _square_polygon(
+            "natural",
+            502,
+            {"natural": "water"},
+            0.0,
+            0.0,
+            40.0,
+            180.0,
+        )
+        residential = _square_polygon(
+            "landuse",
+            503,
+            {"landuse": "residential"},
+            420.0,
+            0.0,
+            520.0,
+            180.0,
+        )
+
+        result = scatter_region([water, residential], _ANCHOR)
+        gap_meshes = [
+            mesh for mesh in result.meshes if 70.0 < mesh.center[0] < 390.0
+        ]
+        gap_labels = {mesh.label for mesh in gap_meshes}
+
+        self.assertGreaterEqual(len(gap_meshes), 32)
+        self.assertTrue(
+            {
+                AssetLabel.WOODEN_BENCH.value,
+                AssetLabel.TREE_LARGE_ROUND_A.value,
+                AssetLabel.ROCK_STACK_C.value,
+                AssetLabel.GLOW_CRYSTAL_CLUSTER.value,
+            }
+            & gap_labels
+        )
+
+    def test_scatter_clip_bounds_keeps_mesh_centers_inside_tile(self):
+        residential = _square_polygon(
+            "landuse",
+            504,
+            {"landuse": "residential"},
+            -500.0,
+            -500.0,
+            500.0,
+            500.0,
+        )
+
+        result = scatter_region(
+            [residential],
+            _ANCHOR,
+            clip_bounds=(
+                np.array([-40.0, -40.0], dtype=np.float64),
+                np.array([40.0, 40.0], dtype=np.float64),
+            ),
+        )
+
+        self.assertGreater(len(result.meshes), 0)
+        for mesh in result.meshes:
+            self.assertGreaterEqual(mesh.center[0], -40.0)
+            self.assertLessEqual(mesh.center[0], 40.0)
+            self.assertGreaterEqual(mesh.center[1], -40.0)
+            self.assertLessEqual(mesh.center[1], 40.0)
+
+    def test_water_residential_edge_emits_reeds_and_rocks(self):
+        water = _square_polygon(
+            "natural", 31, {"natural": "water"}, 0.0, 0.0, 40.0, 100.0
+        )
+        residential = _square_polygon(
+            "landuse",
+            32,
+            {"landuse": "residential"},
+            55.0,
+            0.0,
+            140.0,
+            100.0,
+        )
+
+        result = scatter_region([water, residential], _ANCHOR)
+        labels = _labels(result)
+
+        self.assertIn(AssetLabel.REEDS_CLUSTER.value, labels)
+        self.assertTrue(
+            {AssetLabel.ROCK_SMALL_A.value, AssetLabel.ROCK_STACK_C.value}
+            & labels
+        )
+
+    def test_pretty_scene_generation_is_deterministic(self):
+        residential = _square_polygon(
+            "landuse",
+            99,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            180.0,
+            180.0,
+        )
+
+        a = scatter_region([residential], _ANCHOR)
+        b = scatter_region([residential], _ANCHOR)
+
+        self.assertEqual(
+            [(m.label, tuple(m.center), m.size_scale, m.yaw) for m in a.meshes],
+            [(m.label, tuple(m.center), m.size_scale, m.yaw) for m in b.meshes],
+        )
+
+    def test_residential_region_has_dense_trees_and_cottages(self):
+        residential = _square_polygon(
+            "landuse",
+            601,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            160.0,
+            160.0,
+        )
+
+        result = scatter_region([residential], _ANCHOR)
+        labels = [mesh.label for mesh in result.meshes]
+        tree_count = sum(
+            label
+            in {
+                AssetLabel.TREE_LARGE_ROUND_A.value,
+                AssetLabel.TREE_LARGE_PINE_B.value,
+                AssetLabel.TREE_SMALL_SAPLING_C.value,
+            }
+            for label in labels
+        )
+
+        self.assertGreaterEqual(len(result.meshes), 85)
+        self.assertGreaterEqual(tree_count, 8)
+        self.assertGreaterEqual(
+            labels.count(AssetLabel.SIMPLE_COTTAGE.value), 5
+        )
+
+    def test_park_region_has_many_tree_clusters(self):
+        park = _square_polygon(
+            "leisure",
+            602,
+            {"leisure": "park"},
+            0.0,
+            0.0,
+            160.0,
+            160.0,
+        )
+
+        result = scatter_region([park], _ANCHOR)
+        labels = [mesh.label for mesh in result.meshes]
+        tree_count = sum(
+            label
+            in {
+                AssetLabel.TREE_LARGE_ROUND_A.value,
+                AssetLabel.TREE_LARGE_PINE_B.value,
+                AssetLabel.TREE_SMALL_SAPLING_C.value,
+            }
+            for label in labels
+        )
+
+        self.assertGreaterEqual(len(result.meshes), 55)
+        self.assertGreaterEqual(tree_count, 12)
+
+    def test_dense_residential_mesh_footprints_do_not_overlap(self):
+        residential = _square_polygon(
+            "landuse",
+            621,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            180.0,
+            180.0,
+        )
+        building = _square_polygon(
+            "building",
+            622,
+            {"building": "yes"},
+            80.0,
+            80.0,
+            112.0,
+            112.0,
+        )
+
+        result = scatter_region([residential, building], _ANCHOR)
+        solid_meshes = [
+            mesh
+            for mesh in result.meshes
+            if mesh.label
+            not in {
+                AssetLabel.FLOWER_RED_SINGLE.value,
+                AssetLabel.FLOWER_YELLOW_SINGLE.value,
+                AssetLabel.FLOWER_BLUE_SINGLE.value,
+                AssetLabel.GRASS_PATCH_A.value,
+                AssetLabel.GRASS_PATCH_B.value,
+            }
+        ]
+
+        _assert_no_footprint_overlap(self, solid_meshes)
+
+    def test_boundary_meshes_do_not_overlap_region_props(self):
+        residential = _square_polygon(
+            "landuse",
+            631,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            160.0,
+            160.0,
+        )
+
+        result = scatter_region([residential], _ANCHOR)
+        boundary_labels = {
+            AssetLabel.LOW_FENCE_SEGMENT.value,
+            AssetLabel.HEDGE_SEGMENT.value,
+        }
+        boundary_meshes = [
+            mesh for mesh in result.meshes if mesh.label in boundary_labels
+        ]
+        props = [
+            mesh
+            for mesh in result.meshes
+            if mesh.label
+            in {
+                AssetLabel.SIMPLE_COTTAGE.value,
+                AssetLabel.WOODEN_BENCH.value,
+                AssetLabel.TREE_LARGE_ROUND_A.value,
+                AssetLabel.TREE_LARGE_PINE_B.value,
+                AssetLabel.TREE_SMALL_SAPLING_C.value,
+            }
+        ]
+
+        for boundary in boundary_meshes:
+            boundary_footprint = mesh_footprint(boundary)
+            for prop in props:
+                self.assertFalse(
+                    footprints_overlap(boundary_footprint, mesh_footprint(prop))
+                )
+
+    def test_generic_transition_mesh_footprints_do_not_overlap(self):
+        water = _square_polygon(
+            "natural",
+            641,
+            {"natural": "water"},
+            0.0,
+            0.0,
+            40.0,
+            180.0,
+        )
+        residential = _square_polygon(
+            "landuse",
+            642,
+            {"landuse": "residential"},
+            180.0,
+            0.0,
+            280.0,
+            180.0,
+        )
+
+        result = scatter_region([water, residential], _ANCHOR)
+        gap_meshes = [
+            mesh for mesh in result.meshes if 50.0 < mesh.center[0] < 170.0
+        ]
+
+        self.assertGreater(len(gap_meshes), 0)
+        _assert_no_footprint_overlap(self, gap_meshes)
 
 
 class RasterizeRegionLayersTest(unittest.TestCase):
@@ -314,7 +834,179 @@ class RasterizeRegionLayersTest(unittest.TestCase):
         self.assertEqual(details.transition_pairs[3], "")
 
 
+class DenseTileDataTest(unittest.TestCase):
+    _CUBE_FACE_BASIS = np.array(
+        [
+            [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]],
+            [[0.0, -1.0, 0.0], [0.0, 0.0, 1.0], [-1.0, 0.0, 0.0]],
+            [[-1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]],
+            [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]],
+            [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+            [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, -1.0]],
+        ],
+        dtype=np.float64,
+    )
+
+    def test_non_gis_cells_get_context_aware_blend_not_pure_dirt(self):
+        residential = _square_polygon(
+            "landuse",
+            1,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            100.0,
+            100.0,
+        )
+        region = RegionMap([residential], _ANCHOR)
+        weights = _build_layer_weight_tile(
+            region,
+            [],
+            np.array([[50.0, 50.0], [160.0, 50.0]], dtype=np.float64),
+        )
+
+        self.assertEqual(weights.shape, (TERRAIN_LAYER_NUM, 2))
+        self.assertEqual(int(weights[:, 0].sum()), 255)
+        self.assertGreater(weights[LAYER_KIND_GRASS, 0], 120)
+        self.assertGreater(weights[LAYER_KIND_GRASS, 1], 120)
+        self.assertLess(weights[LAYER_KIND_DIRT, 1], 120)
+
+    def test_dense_weights_keep_hard_water_and_road_masks(self):
+        stream = _line(
+            "water",
+            3,
+            {"waterway": "stream"},
+            [(0.0, 0.0), (100.0, 0.0)],
+        )
+        road = _line(
+            "road",
+            2,
+            {"highway": "residential"},
+            [(0.0, 50.0), (100.0, 50.0)],
+        )
+        region = RegionMap([stream, road], _ANCHOR)
+        nearby_meshes = [
+            PlacedMesh(
+                label=AssetLabel.ROCK_STACK_C.value,
+                center=np.array([50.0, 1.0], dtype=np.float64),
+                size_scale=1.0,
+                yaw=0.0,
+            )
+        ]
+        weights = _build_layer_weight_tile(
+            region,
+            nearby_meshes,
+            np.array([[50.0, 1.0], [50.0, 50.0]], dtype=np.float64),
+        )
+
+        self.assertEqual(weights[LAYER_KIND_WATER, 0], 255)
+        self.assertEqual(weights[LAYER_KIND_PAVEMENT, 1], 255)
+        self.assertEqual(weights[LAYER_KIND_SAND, 1], 0)
+
+    def test_dense_tile_keeps_water_mask_above_soft_sample_resolution(self):
+        min_xy, max_xy = tile_local_bounds(
+            _ANCHOR,
+            6_378_137.0,
+            2,
+            16,
+            52952,
+            56056,
+            self._CUBE_FACE_BASIS,
+        )
+        diagonal_stream = _line(
+            "water",
+            5,
+            {"waterway": "stream", "width": "8"},
+            [
+                (float(min_xy[0]), float(min_xy[1])),
+                (float(max_xy[0]), float(max_xy[1])),
+            ],
+        )
+
+        tile = build_tile_data(
+            [diagonal_stream],
+            _ANCHOR,
+            PlacementConfig(),
+            [],
+            fid=2,
+            lod=16,
+            u_idx=52952,
+            v_idx=56056,
+            lod_num=17,
+            resolution_power=8,
+            radius=6_378_137.0,
+            cube_face_basis=self._CUBE_FACE_BASIS,
+        )[0]
+        water = tile.weights[LAYER_KIND_WATER].reshape(256, 256)
+
+        # The optimized soft terrain pass is sampled coarsely, but hard GIS
+        # water cannot use the same 8x8 nearest-neighbor blocks or shoreline
+        # edges become visibly jagged.
+        blocks = water.reshape(32, 8, 32, 8)
+        is_upsampled_8x8 = np.all(blocks == blocks[:, :1, :, :1])
+        self.assertFalse(is_upsampled_8x8)
+
+
 class RegionMapTest(unittest.TestCase):
+    def test_layer_and_mesh_type_metadata_names_future_asset_routes(self):
+        self.assertEqual(
+            {layer.value for layer in LayerType},
+            {"road", "water", "building", "landuse"},
+        )
+        self.assertEqual(LAYER_TYPE_TAGS[LayerType.ROAD]["kind"], {"road"})
+        self.assertIn(
+            "residential", LAYER_TYPE_TAGS[LayerType.LANDUSE]["landuse"]
+        )
+        self.assertIn("park", LAYER_TYPE_TAGS[LayerType.LANDUSE]["leisure"])
+        self.assertIn("scrub", LAYER_TYPE_TAGS[LayerType.LANDUSE]["natural"])
+        self.assertIn(MeshType.REED, set(MeshType))
+        self.assertIn(MeshType.CRYSTAL, set(MeshType))
+
+    def test_rule_registries_are_loaded_from_rule_modules(self):
+        boundary_module = importlib.import_module(
+            "engine.location.rules.boundry_rule"
+        )
+        region_module = importlib.import_module(
+            "engine.location.rules.region_rule"
+        )
+        transition_module = importlib.import_module(
+            "engine.location.rules.transition_rule"
+        )
+
+        self.assertIn(
+            SemanticKind.RESIDENTIAL,
+            region_module.RegionRuleFactory.registered_keys(),
+        )
+        self.assertIn(
+            SemanticKind.BUILDING,
+            region_module.RegionRuleFactory.registered_keys(),
+        )
+        self.assertIn(
+            SemanticKind.RESIDENTIAL,
+            boundary_module.BoundaryRuleFactory.registered_keys(),
+        )
+        self.assertIn(
+            frozenset((SemanticKind.PARK, SemanticKind.ROAD)),
+            transition_module.TransitionRuleFactory.registered_keys(),
+        )
+        self.assertIsInstance(
+            TRANSITION_RULES[frozenset((SemanticKind.PARK, "road"))],
+            transition_module.ParkRoadTransitionRule,
+        )
+        self.assertIsInstance(
+            REGION_RULES[SemanticKind.RESIDENTIAL],
+            region_module.ThemedRegionRule,
+        )
+        self.assertIsInstance(
+            REGION_RULES[SemanticKind.PARK], region_module.ThemedRegionRule
+        )
+        self.assertIsInstance(
+            __import__(
+                "engine.location.placement",
+                fromlist=["BOUNDARY_RULES"],
+            ).BOUNDARY_RULES[SemanticKind.RESIDENTIAL],
+            boundary_module.ResidentialBoundaryRule,
+        )
+
     def test_features_are_normalized_into_semantic_regions(self):
         park = _square_polygon(
             "leisure", 1, {"leisure": "park"}, 0.0, 0.0, 20.0, 20.0
@@ -346,6 +1038,123 @@ class RegionMapTest(unittest.TestCase):
         self.assertIn("building", kinds)
         self.assertIn("water", kinds)
         self.assertIn("road", kinds)
+
+    def test_city_tags_preserve_richer_semantic_kinds(self):
+        features = [
+            _square_polygon(
+                "landuse", 11, {"landuse": "cemetery"}, 0.0, 0.0, 10.0, 10.0
+            ),
+            _square_polygon(
+                "landuse", 12, {"landuse": "farmland"}, 20.0, 0.0, 30.0, 10.0
+            ),
+            _square_polygon(
+                "leisure", 13, {"leisure": "garden"}, 40.0, 0.0, 50.0, 10.0
+            ),
+            _square_polygon(
+                "natural", 14, {"natural": "wetland"}, 60.0, 0.0, 70.0, 10.0
+            ),
+            _square_polygon(
+                "landuse", 15, {"landuse": "commercial"}, 80.0, 0.0, 90.0, 10.0
+            ),
+        ]
+
+        region = RegionMap(features, _ANCHOR)
+        kinds = {semantic.kind for semantic in region.semantic_regions}
+
+        self.assertIn(SemanticKind.CEMETERY, kinds)
+        self.assertIn(SemanticKind.FARMLAND, kinds)
+        self.assertIn(SemanticKind.GARDEN, kinds)
+        self.assertIn(SemanticKind.WETLAND, kinds)
+        self.assertIn(SemanticKind.COMMERCIAL, kinds)
+
+    def test_layer_tag_dict_drives_water_and_road_classification(self):
+        pond = _square_polygon(
+            "natural", 11, {"natural": "water"}, 0.0, 0.0, 20.0, 20.0
+        )
+        road = _line(
+            "highway",
+            12,
+            {"highway": "residential"},
+            [(40.0, 0.0), (40.0, 40.0)],
+        )
+        region = RegionMap([pond, road], _ANCHOR)
+
+        kinds = {semantic.kind for semantic in region.semantic_regions}
+        self.assertIn("water", kinds)
+        self.assertIn("road", kinds)
+
+        cells = np.array([[10.0, 10.0], [40.0, 20.0]])
+        layers = rasterize_region_layers(region, cells)
+        self.assertEqual(layers[0], LAYER_KIND_WATER)
+        self.assertEqual(layers[1], LAYER_KIND_PAVEMENT)
+
+    def test_building_tag_drives_blocker_and_building_mesh(self):
+        building = _square_polygon(
+            "landuse", 13, {"building": "yes"}, 0.0, 0.0, 30.0, 30.0
+        )
+
+        result = scatter_region([building], _ANCHOR)
+
+        self.assertEqual(_scatter_centers(result).shape[0], 0)
+        building_meshes = [
+            m for m in result.meshes if m.label == MeshType.BUILDING
+        ]
+        self.assertEqual(len(building_meshes), 1)
+
+    def test_overlapping_building_footprints_emit_one_building_mesh(self):
+        building_a = _square_polygon(
+            "building", 701, {"building": "yes"}, 0.0, 0.0, 12.0, 12.0
+        )
+        building_b = _square_polygon(
+            "building", 702, {"building": "yes"}, 3.0, 3.0, 15.0, 15.0
+        )
+
+        result = scatter_region([building_a, building_b], _ANCHOR)
+        building_meshes = [
+            mesh
+            for mesh in result.meshes
+            if mesh.label == AssetLabel.BUILDING.value
+        ]
+
+        self.assertEqual(len(building_meshes), 1)
+
+    def test_region_meshes_keep_clear_of_building_footprints(self):
+        residential = _square_polygon(
+            "landuse",
+            711,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            140.0,
+            140.0,
+        )
+        building = _square_polygon(
+            "building",
+            712,
+            {"building": "yes"},
+            45.0,
+            45.0,
+            75.0,
+            75.0,
+        )
+
+        result = scatter_region([residential, building], _ANCHOR)
+        decorative = [
+            mesh
+            for mesh in result.meshes
+            if mesh.label != AssetLabel.BUILDING.value
+        ]
+        building_mesh = next(
+            mesh
+            for mesh in result.meshes
+            if mesh.label == AssetLabel.BUILDING.value
+        )
+        building_footprint = mesh_footprint(building_mesh)
+
+        for mesh in decorative:
+            self.assertFalse(
+                footprints_overlap(building_footprint, mesh_footprint(mesh))
+            )
 
     def test_dispatch_registries_use_rule_objects(self):
         transition = TRANSITION_RULES[frozenset(("park", "road"))]

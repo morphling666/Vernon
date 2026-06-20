@@ -16,9 +16,8 @@ namespace vernon {
 //   2. mesh_kind_map    -> segment becomes an instanced 3D mesh
 //   3. skip_set         -> drop the segment (sky / water / non-renderable)
 //
-// Anything not found in any of the three is a labeling drift from the model
-// (new label introduced upstream) and should be logged + treated as
-// `TerrainMeshKind::Fallback` by the caller.
+// Anything not found in any of the three is unsupported by the terrain mesh
+// path and should be logged by the caller.
 
 const std::unordered_map<std::string, TerrainLayerKind> layer_kind_map = {
     // --- Pavement: hard man-made surfaces ---
@@ -53,153 +52,42 @@ const std::unordered_map<std::string, TerrainLayerKind> layer_kind_map = {
 };
 
 const std::unordered_map<std::string, TerrainMeshKind> mesh_kind_map = {
-    // --- Building: structures with walls/roof ---
+    // --- Legacy/generic aliases still emitted by older placement configs ---
     {"building", TerrainMeshKind::Building},
     {"house", TerrainMeshKind::Building},
-    {"skyscraper", TerrainMeshKind::Building},
-    {"hovel", TerrainMeshKind::Building},
-    {"tower", TerrainMeshKind::Building},
-    {"grandstand", TerrainMeshKind::Building},
-    // --- Hero/landmark beacons (OSM POI layer, see placement.py). Aliased
-    //     to existing kinds until dedicated landmark art exists; the Python
-    //     side scales them tall so they read as sightline beacons. ---
-    {"hero_shrine", TerrainMeshKind::Building},
-    {"hero_tower", TerrainMeshKind::Building},
-    {"hero_monument", TerrainMeshKind::Building},
-    // --- Tree: tall vegetation ---
     {"tree", TerrainMeshKind::Tree},
     {"plant", TerrainMeshKind::Plant},
-    {"hero_tree", TerrainMeshKind::Tree},
-    {"palm", TerrainMeshKind::Tree},
-    {"flower", TerrainMeshKind::Plant},
-    // --- Car (vehicle): anything with wheels/wings/hull ---
-    {"car", TerrainMeshKind::Car},
-    {"bus", TerrainMeshKind::Car},
-    {"truck", TerrainMeshKind::Car},
-    {"van", TerrainMeshKind::Car},
-    {"minibike", TerrainMeshKind::Car},
-    {"bicycle", TerrainMeshKind::Car},
-    {"boat", TerrainMeshKind::Car},
-    {"ship", TerrainMeshKind::Car},
-    {"airplane", TerrainMeshKind::Car},
-    {"tank", TerrainMeshKind::Car},
-    // --- Pole: thin vertical fixtures ---
-    {"column", TerrainMeshKind::Pole},
-    {"pole", TerrainMeshKind::Pole},
-    {"streetlight", TerrainMeshKind::Pole},
-    {"light", TerrainMeshKind::Pole},
-    {"lamp", TerrainMeshKind::Pole},
-    {"sconce", TerrainMeshKind::Pole},
-    {"signboard", TerrainMeshKind::Pole},
-    {"bulletin board", TerrainMeshKind::Pole},
-    {"traffic light", TerrainMeshKind::Pole},
-    {"flag", TerrainMeshKind::Pole},
-    // --- Fence: linear barriers ---
-    {"fence", TerrainMeshKind::Fence},
-    {"railing", TerrainMeshKind::Fence},
-    {"bannister", TerrainMeshKind::Fence},
-    // --- Rock: natural irregular masses ---
-    {"mountain", TerrainMeshKind::Rock},
-    {"hill", TerrainMeshKind::Rock},
-    {"rock", TerrainMeshKind::Rock},
-    // --- Person: animated dynamic ---
-    {"person", TerrainMeshKind::Fallback},
-    {"animal", TerrainMeshKind::Fallback},
-    // --- StreetProp: ground-level small objects ---
-    {"table", TerrainMeshKind::StreetProp},
-    {"chair", TerrainMeshKind::StreetProp},
-    {"armchair", TerrainMeshKind::StreetProp},
-    {"seat", TerrainMeshKind::StreetProp},
-    {"swivel chair", TerrainMeshKind::StreetProp},
-    {"stool", TerrainMeshKind::StreetProp},
-    {"bench", TerrainMeshKind::StreetProp},
-    {"coffee table", TerrainMeshKind::StreetProp},
-    {"box", TerrainMeshKind::StreetProp},
-    {"barrel", TerrainMeshKind::StreetProp},
-    {"basket", TerrainMeshKind::StreetProp},
-    {"booth", TerrainMeshKind::StreetProp},
-    {"tent", TerrainMeshKind::StreetProp},
-    {"fountain", TerrainMeshKind::StreetProp},
-    {"sculpture", TerrainMeshKind::StreetProp},
-    {"vase", TerrainMeshKind::StreetProp},
-    {"ashcan", TerrainMeshKind::StreetProp},
-    // --- Fallback: indoor furniture / odds & ends.
-    //     UE picks a generic placeholder mesh and scales it to the AABB.
-    //     Listed individually (not collapsed) so future kinds can promote
-    //     specific labels out of Fallback without touching the caller.
-    {"wall", TerrainMeshKind::Fallback},
-    {"bed", TerrainMeshKind::Fallback},
-    {"windowpane", TerrainMeshKind::Fallback},
-    {"cabinet", TerrainMeshKind::Fallback},
-    {"door", TerrainMeshKind::Fallback},
-    {"curtain", TerrainMeshKind::Fallback},
-    {"painting", TerrainMeshKind::Fallback},
-    {"sofa", TerrainMeshKind::Fallback},
-    {"shelf", TerrainMeshKind::Fallback},
-    {"mirror", TerrainMeshKind::Fallback},
-    {"rug", TerrainMeshKind::Fallback},
-    {"desk", TerrainMeshKind::Fallback},
-    {"wardrobe", TerrainMeshKind::Fallback},
-    {"bathtub", TerrainMeshKind::Fallback},
-    {"cushion", TerrainMeshKind::Fallback},
-    {"base", TerrainMeshKind::Fallback},
-    {"chest of drawers", TerrainMeshKind::Fallback},
-    {"counter", TerrainMeshKind::Fallback},
-    {"sink", TerrainMeshKind::Fallback},
-    {"fireplace", TerrainMeshKind::Fallback},
-    {"refrigerator", TerrainMeshKind::Fallback},
-    {"case", TerrainMeshKind::Fallback},
-    {"pool table", TerrainMeshKind::Fallback},
-    {"pillow", TerrainMeshKind::Fallback},
-    {"screen door", TerrainMeshKind::Fallback},
-    {"stairway", TerrainMeshKind::Fallback},
-    {"bookcase", TerrainMeshKind::Fallback},
-    {"blind", TerrainMeshKind::Fallback},
-    {"toilet", TerrainMeshKind::Fallback},
-    {"book", TerrainMeshKind::Fallback},
-    {"countertop", TerrainMeshKind::Fallback},
-    {"stove", TerrainMeshKind::Fallback},
-    {"kitchen island", TerrainMeshKind::Fallback},
-    {"computer", TerrainMeshKind::Fallback},
-    {"bar", TerrainMeshKind::Fallback},
-    {"arcade machine", TerrainMeshKind::Fallback},
-    {"towel", TerrainMeshKind::Fallback},
-    {"chandelier", TerrainMeshKind::Fallback},
-    {"awning", TerrainMeshKind::Fallback},
-    {"television receiver", TerrainMeshKind::Fallback},
-    {"apparel", TerrainMeshKind::Fallback},
-    {"escalator", TerrainMeshKind::Fallback},
-    {"ottoman", TerrainMeshKind::Fallback},
-    {"bottle", TerrainMeshKind::Fallback},
-    {"buffet", TerrainMeshKind::Fallback},
-    {"poster", TerrainMeshKind::Fallback},
-    {"stage", TerrainMeshKind::Fallback},
-    {"conveyer belt", TerrainMeshKind::Fallback},
-    {"canopy", TerrainMeshKind::Fallback},
-    {"washer", TerrainMeshKind::Fallback},
-    {"plaything", TerrainMeshKind::Fallback},
-    {"bag", TerrainMeshKind::Fallback},
-    {"cradle", TerrainMeshKind::Fallback},
-    {"oven", TerrainMeshKind::Fallback},
-    {"ball", TerrainMeshKind::Fallback},
-    {"food", TerrainMeshKind::Fallback},
-    {"step", TerrainMeshKind::Fallback},
-    {"trade name", TerrainMeshKind::Fallback},
-    {"microwave", TerrainMeshKind::Fallback},
-    {"pot", TerrainMeshKind::Fallback},
-    {"dishwasher", TerrainMeshKind::Fallback},
-    {"screen", TerrainMeshKind::Fallback},
-    {"blanket", TerrainMeshKind::Fallback},
-    {"hood", TerrainMeshKind::Fallback},
-    {"tray", TerrainMeshKind::Fallback},
-    {"fan", TerrainMeshKind::Fallback},
-    {"crt screen", TerrainMeshKind::Fallback},
-    {"plate", TerrainMeshKind::Fallback},
-    {"monitor", TerrainMeshKind::Fallback},
-    {"shower", TerrainMeshKind::Fallback},
-    {"radiator", TerrainMeshKind::Fallback},
-    {"glass", TerrainMeshKind::Fallback},
-    {"clock", TerrainMeshKind::Fallback},
+    {"flower", TerrainMeshKind::FlowerRedSingle},
+    {"lamp", TerrainMeshKind::LampRoundTop},
+    {"streetlight", TerrainMeshKind::LampRoundTop},
+    {"signboard", TerrainMeshKind::WoodenDirectionSign},
+    {"fence", TerrainMeshKind::LowFenceSegment},
+    {"bench", TerrainMeshKind::WoodenBench},
+    {"rock", TerrainMeshKind::RockMediumB},
+
+    // --- Concrete placed mesh assets emitted by engine.location.placement ---
+    {"tree_large_round_a", TerrainMeshKind::TreeLargeRoundA},
+    {"tree_large_pine_b", TerrainMeshKind::TreeLargePineB},
+    {"tree_small_sapling_c", TerrainMeshKind::TreeSmallSaplingC},
+    {"rock_small_a", TerrainMeshKind::RockSmallA},
+    {"rock_medium_b", TerrainMeshKind::RockMediumB},
+    {"rock_stack_c", TerrainMeshKind::RockStackC},
+    {"flower_red_single", TerrainMeshKind::FlowerRedSingle},
+    {"flower_yellow_single", TerrainMeshKind::FlowerYellowSingle},
+    {"flower_blue_single", TerrainMeshKind::FlowerBlueSingle},
+    {"grass_patch_a", TerrainMeshKind::GrassPatchA},
+    {"grass_patch_b", TerrainMeshKind::GrassPatchB},
+    {"wooden_bench", TerrainMeshKind::WoodenBench},
+    {"lamp_round_top", TerrainMeshKind::LampRoundTop},
+    {"wooden_direction_sign", TerrainMeshKind::WoodenDirectionSign},
+    {"low_fence_segment", TerrainMeshKind::LowFenceSegment},
+    {"hedge_segment", TerrainMeshKind::HedgeSegment},
+    {"reeds_cluster", TerrainMeshKind::ReedsCluster},
+    {"creature_nest", TerrainMeshKind::CreatureNest},
+    {"simple_cottage", TerrainMeshKind::SimpleCottage},
+    {"friendly_ruin_arch", TerrainMeshKind::FriendlyRuinArch},
+    {"glow_crystal_cluster", TerrainMeshKind::GlowCrystalCluster},
+    {"small_portal_stone", TerrainMeshKind::SmallPortalStone},
 };
 
 // Labels that intentionally produce neither a terrain layer nor a mesh.
@@ -296,25 +184,20 @@ void PyPlanet::addMesh(const std::string &label, const Eigen::Ref<const Eigen::V
                                      static_cast<f32>(size_scale), static_cast<f32>(yaw)});
 }
 
-void PyPlanet::addLayerPolygon(const std::string &label, i32 priority, const Eigen::Ref<const Eigen::MatrixXd> &ring) {
-    auto iter = layer_kind_map.find(label);
-    if (iter == layer_kind_map.end()) {
-        std::cout << "Warning: terrain " << label << " is not supported yet\n";
+void PyPlanet::assignTileData(u32 fid, u32 lod, u32 u_idx, u32 v_idx,
+                              const Eigen::Ref<const Eigen::MatrixX<u8>> &weights,
+                              const Eigen::Ref<const Eigen::MatrixXf> &height) {
+    u32 resolution = 1U << planet_.resolutionPower();
+    if (weights.rows() != terrain_layer_num || weights.cols() != resolution * resolution) {
+        std::cout << "Warning: PyPlanet::assignTileData expects weights shape (terrain_layer_num, resolution^2)\n";
         return;
     }
-    if (ring.rows() != 2) {
-        std::cout << "Warning: PyPlanet::addLayerPolygon expects ring with shape (2, N)\n";
+    if (height.size() != 0 && (height.rows() != resolution || height.cols() != resolution)) {
+        std::cout << "Warning: PyPlanet::assignTileData expects height shape (resolution, resolution) or empty\n";
         return;
     }
-    if (ring.cols() < 3) {
-        return;
-    }
-    std::vector<Eigen::Vector2d> verts;
-    verts.reserve(static_cast<std::size_t>(ring.cols()));
-    for (u32 i = 0; i < static_cast<u32>(ring.cols()); ++i) {
-        verts.emplace_back(ring(0, i), ring(1, i));
-    }
-    layer_polys_.emplace_back(LayerPolyData{iter->second, priority, std::move(verts)});
+    tile_data_.emplace_back(
+        TileData{fid, utils::QuadNodeIndex{lod, u_idx, v_idx}, Eigen::MatrixX<u8>(weights), Eigen::MatrixXf(height)});
 }
 
 std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commit(f64 lat, f64 lon, f64 alt) {
@@ -391,22 +274,10 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commitImpl(const GlobalPos
     }
     log_phase("fromTerrainCells");
 
-    // Rasterize OSM layer polygons directly into the leaf-chunk layer grid.
-    // Sorted ascending by priority so higher-priority fills (road > water >
-    // grass) overwrite lower ones where they overlap. Polygons are lifted
-    // into ECEF here; Planet clips/rasterizes them per cube face.
-    if (!layer_polys_.empty()) {
-        std::stable_sort(layer_polys_.begin(), layer_polys_.end(),
-                         [](const LayerPolyData &a, const LayerPolyData &b) { return a.priority < b.priority; });
-        for (const auto &poly : layer_polys_) {
-            Eigen::MatrixXd ring(3, poly.ring.size());
-            for (u32 i = 0; i < poly.ring.size(); ++i) {
-                ring.col(i) = anchor_ecef + enu_basis * Eigen::Vector3d(poly.ring[i].x(), poly.ring[i].y(), 0);
-            }
-            planet_.rasterizeLayerPolygon(poly.kind, ring, fid_to_indices, tile_index);
-        }
+    for (const auto &tile : tile_data_) {
+        planet_.assignTileData(tile.fid, tile.index, tile.weights, tile.height, fid_to_indices);
     }
-    log_phase("rasterizeLayerPolygons");
+    log_phase("tileData");
 
     // involved chunks
     std::vector<std::tuple<u32, u32, u32, u32>> data;
@@ -426,7 +297,7 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commitImpl(const GlobalPos
 
     points_data_.clear();
     mesh_data_.clear();
-    layer_polys_.clear();
+    tile_data_.clear();
     log_phase("clear");
 
     return data;

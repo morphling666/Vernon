@@ -489,6 +489,15 @@ void Planet::rasterizeLayerPolygon(TerrainLayerKind kind, const Eigen::MatrixXd 
     }
 }
 
+void Planet::assignTileData(u32 fid, const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
+                            const Eigen::MatrixXf &height,
+                            std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices) {
+    if (fid >= landscapes_.size()) {
+        return;
+    }
+    landscapes_.at(fid)->assignTileData(index, weights, height, indices[fid]);
+}
+
 u32 Planet::lodNum() const { return lod_num_; }
 
 u32 Planet::resolutionPower() const { return resolution_power_; }
