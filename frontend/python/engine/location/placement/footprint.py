@@ -8,7 +8,6 @@ import numpy as np
 
 from engine.location.placement.config import PlacementConfig
 from engine.location.placement.models import (
-    AssetLabel,
     MeshFootprint,
     MeshFootprintSpec,
     PlacedMesh,
@@ -18,32 +17,16 @@ if TYPE_CHECKING:
     from engine.location.placement.region_map import RegionMap
 
 _DEFAULT_FOOTPRINT_SPEC = MeshFootprintSpec(0.75)
-_MESH_FOOTPRINT_SPECS: dict[str, MeshFootprintSpec] = {
-    AssetLabel.BUILDING.value: MeshFootprintSpec(6.0, (12.0, 12.0)),
-    AssetLabel.TREE.value: MeshFootprintSpec(2.4),
-    AssetLabel.PLANT.value: MeshFootprintSpec(0.9),
-    AssetLabel.TREE_LARGE_ROUND_A.value: MeshFootprintSpec(3.2),
-    AssetLabel.TREE_LARGE_PINE_B.value: MeshFootprintSpec(2.8),
-    AssetLabel.TREE_SMALL_SAPLING_C.value: MeshFootprintSpec(1.2),
-    AssetLabel.ROCK_SMALL_A.value: MeshFootprintSpec(0.7),
-    AssetLabel.ROCK_MEDIUM_B.value: MeshFootprintSpec(1.1),
-    AssetLabel.ROCK_STACK_C.value: MeshFootprintSpec(1.5),
-    AssetLabel.FLOWER_RED_SINGLE.value: MeshFootprintSpec(0.3),
-    AssetLabel.FLOWER_YELLOW_SINGLE.value: MeshFootprintSpec(0.3),
-    AssetLabel.FLOWER_BLUE_SINGLE.value: MeshFootprintSpec(0.3),
-    AssetLabel.GRASS_PATCH_A.value: MeshFootprintSpec(0.8),
-    AssetLabel.GRASS_PATCH_B.value: MeshFootprintSpec(0.8),
-    AssetLabel.WOODEN_BENCH.value: MeshFootprintSpec(1.4, (2.4, 0.9)),
-    AssetLabel.LAMP_ROUND_TOP.value: MeshFootprintSpec(0.8),
-    AssetLabel.WOODEN_DIRECTION_SIGN.value: MeshFootprintSpec(0.8),
-    AssetLabel.LOW_FENCE_SEGMENT.value: MeshFootprintSpec(1.7, (3.0, 0.45)),
-    AssetLabel.HEDGE_SEGMENT.value: MeshFootprintSpec(1.8, (3.2, 0.8)),
-    AssetLabel.REEDS_CLUSTER.value: MeshFootprintSpec(0.9),
-    AssetLabel.CREATURE_NEST.value: MeshFootprintSpec(0.8),
-    AssetLabel.SIMPLE_COTTAGE.value: MeshFootprintSpec(3.8, (6.5, 5.0)),
-    AssetLabel.FRIENDLY_RUIN_ARCH.value: MeshFootprintSpec(2.2, (3.6, 1.2)),
-    AssetLabel.GLOW_CRYSTAL_CLUSTER.value: MeshFootprintSpec(1.2),
-    AssetLabel.SMALL_PORTAL_STONE.value: MeshFootprintSpec(1.8),
+_FOOTPRINT_CATEGORY_SPECS: dict[str, MeshFootprintSpec] = {
+    "building": MeshFootprintSpec(6.0, (12.0, 12.0)),
+    "tree": MeshFootprintSpec(2.4),
+    "plant": MeshFootprintSpec(0.9),
+    "rock": MeshFootprintSpec(1.1),
+    "fence": MeshFootprintSpec(1.7, (3.0, 0.45)),
+    "hedge": MeshFootprintSpec(1.8, (3.2, 0.8)),
+    "prop": MeshFootprintSpec(1.0),
+    "ruin": MeshFootprintSpec(2.2, (3.6, 1.2)),
+    "none": _DEFAULT_FOOTPRINT_SPEC,
 }
 
 
@@ -52,8 +35,16 @@ def mesh_footprint(
     *,
     radius: float | None = None,
     box_size: tuple[float, float] | None = None,
+    cfg: PlacementConfig | None = None,
 ) -> MeshFootprint:
-    spec = _MESH_FOOTPRINT_SPECS.get(mesh.label, _DEFAULT_FOOTPRINT_SPEC)
+    library = (cfg or PlacementConfig()).theme_library
+    footprint = library.assets.get(mesh.label)
+    category = "building" if mesh.label == "building" else None
+    if footprint is not None:
+        category = footprint.footprint
+    spec = _FOOTPRINT_CATEGORY_SPECS.get(
+        category or "none", _DEFAULT_FOOTPRINT_SPEC
+    )
     scale = max(float(mesh.size_scale), 0.01)
     footprint_radius = float(
         radius if radius is not None else spec.radius * scale
@@ -183,7 +174,7 @@ def can_place_mesh(
     mesh: PlacedMesh,
     footprint: MeshFootprint | None = None,
 ) -> bool:
-    candidate = footprint or mesh_footprint(mesh)
+    candidate = footprint or mesh_footprint(mesh, cfg=ctx.cfg)
     if ctx.clip_bounds is not None:
         min_xy, max_xy = ctx.clip_bounds
         if np.any(mesh.center < min_xy) or np.any(mesh.center > max_xy):
@@ -199,7 +190,7 @@ def register_mesh(
     mesh: PlacedMesh,
     footprint: MeshFootprint | None = None,
 ) -> None:
-    candidate = footprint or mesh_footprint(mesh)
+    candidate = footprint or mesh_footprint(mesh, cfg=ctx.cfg)
     ctx.footprints.append(candidate)
     for key in _footprint_grid_keys(candidate):
         ctx.footprint_grid.setdefault(key, []).append(candidate)
@@ -211,7 +202,7 @@ def try_place_mesh(
     mesh: PlacedMesh,
     footprint: MeshFootprint | None = None,
 ) -> bool:
-    candidate = footprint or mesh_footprint(mesh)
+    candidate = footprint or mesh_footprint(mesh, cfg=ctx.cfg)
     if not can_place_mesh(ctx, mesh, candidate):
         return False
     register_mesh(ctx, mesh, candidate)

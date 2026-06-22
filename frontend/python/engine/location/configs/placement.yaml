@@ -43,6 +43,7 @@ natural_biome:
   grassland: grass
   scrub: scrub
   heath: scrub
+  wetland: scrub
 
 # Region class -> engine terrain layer label (routed through layer_kind_map).
 region_layer_label:

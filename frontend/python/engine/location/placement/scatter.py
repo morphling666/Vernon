@@ -19,7 +19,6 @@ from engine.location.placement.geometry import (
 )
 from engine.location.placement.models import (
     GENERIC_REGION,
-    AssetLabel,
     PlacedMesh,
     PlacementResult,
     SemanticKind,
@@ -241,6 +240,7 @@ def scatter_region(
     boundary_rules = get_boundary_rules()
     region = RegionMap(features, anchor, cfg)
     meshes: list[PlacedMesh] = []
+    spawn_fields = []
     placed_per_species: dict[str, int] = {}
     ctx = PlacementContext(
         region, cfg, placed_per_species, clip_bounds=clip_bounds
@@ -254,11 +254,9 @@ def scatter_region(
                 continue
             if building_count >= cfg.max_buildings:
                 break
-            new_buildings = building_rule.place_meshes(ctx, semantic)
+            new_buildings, _ = building_rule.place(ctx, semantic)
             building_count += sum(
-                1
-                for mesh in new_buildings
-                if mesh.label == AssetLabel.BUILDING.value
+                1 for mesh in new_buildings if mesh.label == "building"
             )
             meshes.extend(new_buildings)
             if len(meshes) >= cfg.max_meshes:
@@ -283,9 +281,11 @@ def scatter_region(
             [],
         )
         generic_region = SemanticRegion(GENERIC_REGION, generic_feature)
-        meshes.extend(
-            generic_rule.place_meshes(ctx, generic_region, generic_budget)
+        new_meshes, new_spawn_fields = generic_rule.place(
+            ctx, generic_region, generic_budget
         )
+        spawn_fields.extend(new_spawn_fields)
+        meshes.extend(new_meshes)
         if len(meshes) > cfg.max_meshes:
             meshes = meshes[: cfg.max_meshes]
 
@@ -310,7 +310,11 @@ def scatter_region(
             region_view = SemanticRegion(
                 biome, feature, ring=outer, biome=biome
             )
-            meshes.extend(rule.place_meshes(ctx, region_view, region_budget))
+            new_meshes, new_spawn_fields = rule.place(
+                ctx, region_view, region_budget
+            )
+            spawn_fields.extend(new_spawn_fields)
+            meshes.extend(new_meshes)
             if len(meshes) >= cfg.max_meshes:
                 meshes = meshes[: cfg.max_meshes]
                 break
@@ -321,7 +325,8 @@ def scatter_region(
         rule = region_rules.get(semantic.kind)
         if rule is None:
             continue
-        new_region_meshes = rule.place_meshes(ctx, semantic)
+        new_region_meshes, new_spawn_fields = rule.place(ctx, semantic)
+        spawn_fields.extend(new_spawn_fields)
         region_budget = region_budget_by_osm_id.get(semantic.feature.osm_id)
         if region_budget is not None:
             new_region_meshes = new_region_meshes[:region_budget]
@@ -335,9 +340,11 @@ def scatter_region(
             rule = boundary_rules.get(semantic.kind)
             if rule is None:
                 continue
-            meshes.extend(rule.place_meshes(ctx, semantic))
+            new_meshes, new_spawn_fields = rule.place(ctx, semantic)
+            spawn_fields.extend(new_spawn_fields)
+            meshes.extend(new_meshes)
             if len(meshes) >= cfg.max_meshes:
                 meshes = meshes[: cfg.max_meshes]
                 break
 
-    return PlacementResult(meshes=meshes)
+    return PlacementResult(meshes=meshes, spawn_fields=spawn_fields)

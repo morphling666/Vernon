@@ -2,37 +2,37 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass, field, fields
+from pathlib import Path
 
 from engine.location.placement.models import (
-    _REGION_LAYER_KIND,
-    _REGION_LAYER_LABEL,
-    MeshType,
+    AnchorClusterTheme,
+    BoundaryBandTheme,
+    OpenGapTheme,
+    PlacementAsset,
+    PlacementThemeLibrary,
 )
 
-# OSM region tag -> a "biome" name that drives the tree/plant mix below.
-_LANDUSE_BIOME = {
-    "forest": "wood",
-    "meadow": "grass",
-    "grass": "grass",
-    "village_green": "grass",
-    "recreation_ground": "park",
-    "orchard": "orchard",
-    "vineyard": "orchard",
-    "cemetery": "park",
-    "allotments": "garden",
-}
-_LEISURE_BIOME = {
-    "park": "park",
-    "garden": "garden",
-    "nature_reserve": "wood",
-}
-_NATURAL_BIOME = {
-    "wood": "wood",
-    "grassland": "grass",
-    "scrub": "scrub",
-    "heath": "scrub",
-    "wetland": "scrub",
-}
+_CONFIG_DIR = Path(__file__).resolve().parent.parent / "configs"
+_DEFAULT_GLOBAL_PATH = _CONFIG_DIR / "placement.yaml"
+_DEFAULT_ASSET_PATH = _CONFIG_DIR / "placement_assets.yaml"
+_DEFAULT_THEME_PATH = _CONFIG_DIR / "placement_themes.yaml"
+
+
+def _load_default_yaml() -> dict:
+    import yaml
+
+    with open(_DEFAULT_GLOBAL_PATH, encoding="utf-8") as handle:
+        data = yaml.safe_load(handle)
+    if not isinstance(data, dict):
+        raise ValueError("placement config: default placement.yaml is invalid")
+    return data
+
+
+def _default_map(key: str) -> dict:
+    value = _load_default_yaml().get(key, {})
+    if not isinstance(value, dict):
+        raise ValueError(f"placement config: default {key!r} must be a map")
+    return dict(value)
 
 
 @dataclass
@@ -76,8 +76,8 @@ class BiomeConfig(ElementConfig):
 # asset carries its own proportions). Loading an elements CSV replaces it.
 _DEFAULT_VEGETATION: list[VegetationConfig] = [
     VegetationConfig(
-        label=MeshType.TREE.value,
-        category=MeshType.TREE.value,
+        label="tree",
+        category="tree",
         rarity={
             "wood": 0.85,
             "orchard": 0.9,
@@ -91,8 +91,8 @@ _DEFAULT_VEGETATION: list[VegetationConfig] = [
         spacing=6.0,
     ),
     VegetationConfig(
-        label=MeshType.PLANT.value,
-        category=MeshType.PLANT.value,
+        label="plant",
+        category="plant",
         rarity={
             "wood": 0.15,
             "orchard": 0.1,
@@ -161,20 +161,23 @@ class PlacementConfig:
     # --- Lookup maps (YAML) ---------------------------------------------
     # OSM tag value -> biome name used to classify plantable polygons.
     landuse_biome: dict[str, str] = field(
-        default_factory=lambda: dict(_LANDUSE_BIOME)
+        default_factory=lambda: _default_map("landuse_biome")
     )
     leisure_biome: dict[str, str] = field(
-        default_factory=lambda: dict(_LEISURE_BIOME)
+        default_factory=lambda: _default_map("leisure_biome")
     )
     natural_biome: dict[str, str] = field(
-        default_factory=lambda: dict(_NATURAL_BIOME)
+        default_factory=lambda: _default_map("natural_biome")
     )
     # Region class -> engine terrain layer label / TerrainLayerKind ordinal.
     region_layer_label: dict[str, str] = field(
-        default_factory=lambda: dict(_REGION_LAYER_LABEL)
+        default_factory=lambda: _default_map("region_layer_label")
     )
     region_layer_kind: dict[str, int] = field(
-        default_factory=lambda: dict(_REGION_LAYER_KIND)
+        default_factory=lambda: _default_map("region_layer_kind")
+    )
+    theme_library: PlacementThemeLibrary = field(
+        default_factory=lambda: _load_theme_library()
     )
 
     @classmethod
@@ -182,10 +185,12 @@ class PlacementConfig:
         cls,
         globals_path: str | None = None,
         elements_path: str | None = None,
+        asset_path: str | None = None,
+        theme_path: str | None = None,
     ) -> PlacementConfig:
-        """Build a config from a YAML globals file and/or a CSV element table.
+        """Build a config from globals, element tables, and theme recipes.
 
-        Both arguments are optional; omitted sources keep their defaults.
+        All arguments are optional; omitted sources keep their defaults.
         Raises `ValueError` on any malformed value (strict validation).
         """
         cfg = cls()
@@ -194,6 +199,12 @@ class PlacementConfig:
         if elements_path is not None:
             cfg.items, cfg.vegetation, cfg.biomes = _load_elements_csv(
                 elements_path
+            )
+        if asset_path is not None or theme_path is not None:
+            cfg.theme_library = _load_theme_library(
+                asset_path=asset_path,
+                theme_path=theme_path,
+                base=cfg.theme_library,
             )
         return cfg
 
@@ -230,6 +241,361 @@ _REGION_TYPES = (
 
 def _cfg_error(msg: str) -> None:
     raise ValueError(f"placement config: {msg}")
+
+
+def _load_yaml_file(path: Path | str) -> dict:
+    import yaml
+
+    with open(path, encoding="utf-8") as handle:
+        data = yaml.safe_load(handle)
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        _cfg_error(f"{path}: YAML root must be a mapping")
+    return data
+
+
+def _as_string_list(label: str, raw) -> tuple[str, ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        _cfg_error(f"{label} must be a list of asset ids")
+    values: list[str] = []
+    for item in raw:
+        if not isinstance(item, str) or item == "":
+            _cfg_error(f"{label} entries must be non-empty strings")
+        values.append(item)
+    return tuple(values)
+
+
+def _as_number(label: str, raw) -> float:
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        _cfg_error(f"{label} must be a number")
+    return float(raw)
+
+
+def _as_positive_number(label: str, raw) -> float:
+    value = _as_number(label, raw)
+    if value <= 0.0:
+        _cfg_error(f"{label} must be > 0")
+    return value
+
+
+def _as_range(label: str, raw) -> tuple[float, float]:
+    if (
+        not isinstance(raw, list)
+        or len(raw) != 2
+        or any(isinstance(item, bool) for item in raw)
+        or not all(isinstance(item, (int, float)) for item in raw)
+    ):
+        _cfg_error(f"{label} must be [min, max]")
+    lo = float(raw[0])
+    hi = float(raw[1])
+    if lo <= 0.0 or hi <= 0.0:
+        _cfg_error(f"{label} values must be > 0")
+    if lo > hi:
+        _cfg_error(f"{label} min ({lo}) > max ({hi})")
+    return (lo, hi)
+
+
+def _overlay_assets(
+    assets: dict[str, PlacementAsset], path: Path | str
+) -> dict[str, PlacementAsset]:
+    data = _load_yaml_file(path)
+    raw_assets = data.get("assets", {})
+    if not isinstance(raw_assets, dict):
+        _cfg_error("'assets' must be a mapping")
+    out = dict(assets)
+    for asset_id, raw in raw_assets.items():
+        if not isinstance(asset_id, str) or asset_id == "":
+            _cfg_error("asset ids must be non-empty strings")
+        if raw is None:
+            raw = {}
+        if not isinstance(raw, dict):
+            _cfg_error(f"asset {asset_id!r} must be a mapping")
+        out[asset_id] = PlacementAsset(
+            asset_id=asset_id,
+            scale_range=_as_range(
+                f"asset {asset_id!r} scale_range",
+                raw.get("scale_range", [0.55, 0.95]),
+            ),
+            footprint=str(raw.get("footprint", "none")),
+        )
+    return out
+
+
+def _parse_anchor_theme(
+    theme_id: str,
+    raw: dict,
+    scenic_labels: tuple[str, ...],
+    default_spawn_field_mode: str,
+) -> AnchorClusterTheme:
+    if not isinstance(raw, dict):
+        _cfg_error(f"theme {theme_id!r} must be a mapping")
+    spawn_field_mode = str(
+        raw.get("spawn_field_mode", default_spawn_field_mode)
+    )
+    if spawn_field_mode not in {"theme", "biome"}:
+        _cfg_error(
+            f"theme {theme_id!r} spawn_field_mode must be 'theme' or 'biome'"
+        )
+    return AnchorClusterTheme(
+        theme_id=theme_id,
+        output=str(raw.get("output", "static")),
+        focal_labels=_as_string_list(
+            f"theme {theme_id!r} focal_labels", raw.get("focal_labels")
+        ),
+        support_labels=_as_string_list(
+            f"theme {theme_id!r} support_labels", raw.get("support_labels")
+        ),
+        signature_labels=_as_string_list(
+            f"theme {theme_id!r} signature_labels",
+            raw.get("signature_labels"),
+        ),
+        field_labels=_as_string_list(
+            f"theme {theme_id!r} field_labels", raw.get("field_labels", [])
+        ),
+        companion_labels=_as_string_list(
+            f"theme {theme_id!r} companion_labels",
+            raw.get("companion_labels", []),
+        ),
+        scenic_labels=_as_string_list(
+            f"theme {theme_id!r} scenic_labels",
+            raw.get("scenic_labels", list(scenic_labels)),
+        ),
+        anchor_radius_range=_as_range(
+            f"theme {theme_id!r} anchor_radius_range",
+            raw.get("anchor_radius_range", [8.0, 16.0]),
+        ),
+        support_radius_range=_as_range(
+            f"theme {theme_id!r} support_radius_range",
+            raw.get("support_radius_range", [4.0, 11.0]),
+        ),
+        spawn_field_mode=spawn_field_mode,
+    )
+
+
+def _parse_boundary_theme(region_kind: str, raw: dict) -> BoundaryBandTheme:
+    if not isinstance(raw, dict):
+        _cfg_error(f"boundary theme {region_kind!r} must be a mapping")
+    max_count = raw.get("max_count", 48)
+    if isinstance(max_count, bool) or not isinstance(max_count, int):
+        _cfg_error(f"boundary theme {region_kind!r} max_count must be int")
+    if max_count <= 0:
+        _cfg_error(f"boundary theme {region_kind!r} max_count must be > 0")
+    return BoundaryBandTheme(
+        region_kind=region_kind,
+        mesh_labels=_as_string_list(
+            f"boundary theme {region_kind!r} mesh_labels",
+            raw.get("mesh_labels", []),
+        ),
+        field_labels=_as_string_list(
+            f"boundary theme {region_kind!r} field_labels",
+            raw.get("field_labels", []),
+        ),
+        baked_field_labels=_as_string_list(
+            f"boundary theme {region_kind!r} baked_field_labels",
+            raw.get("baked_field_labels", []),
+        ),
+        radius=_as_positive_number(
+            f"boundary theme {region_kind!r} radius",
+            raw.get("radius", 6.0),
+        ),
+        density=_as_positive_number(
+            f"boundary theme {region_kind!r} density",
+            raw.get("density", 0.08),
+        ),
+        min_spacing=_as_positive_number(
+            f"boundary theme {region_kind!r} min_spacing",
+            raw.get("min_spacing", 0.75),
+        ),
+        max_count=max_count,
+        mesh_scale=_as_positive_number(
+            f"boundary theme {region_kind!r} mesh_scale",
+            raw.get("mesh_scale", 0.85),
+        ),
+    )
+
+
+def _as_int_value(label: str, raw) -> int:
+    if isinstance(raw, bool) or not isinstance(raw, int):
+        _cfg_error(f"{label} must be an integer")
+    return raw
+
+
+def _parse_open_gap_theme(region_kind: str, raw: dict) -> OpenGapTheme:
+    if not isinstance(raw, dict):
+        _cfg_error(f"open gap theme {region_kind!r} must be a mapping")
+    kind_a = raw.get("kind_a")
+    kind_b = raw.get("kind_b")
+    if not isinstance(kind_a, str) or kind_a == "":
+        _cfg_error(f"open gap theme {region_kind!r} requires kind_a")
+    if not isinstance(kind_b, str) or kind_b == "":
+        _cfg_error(f"open gap theme {region_kind!r} requires kind_b")
+    return OpenGapTheme(
+        region_kind=region_kind,
+        kind_a=kind_a,
+        kind_b=kind_b,
+        mesh_labels=_as_string_list(
+            f"open gap theme {region_kind!r} mesh_labels",
+            raw.get("mesh_labels", []),
+        ),
+        field_labels=_as_string_list(
+            f"open gap theme {region_kind!r} field_labels",
+            raw.get("field_labels", []),
+        ),
+        mesh_salt=_as_int_value(
+            f"open gap theme {region_kind!r} mesh_salt",
+            raw.get("mesh_salt"),
+        ),
+        field_salt=_as_int_value(
+            f"open gap theme {region_kind!r} field_salt",
+            raw.get("field_salt"),
+        ),
+        radius=_as_positive_number(
+            f"open gap theme {region_kind!r} radius",
+            raw.get("radius", 8.0),
+        ),
+        density=_as_positive_number(
+            f"open gap theme {region_kind!r} density",
+            raw.get("density", 0.09),
+        ),
+        min_spacing=_as_positive_number(
+            f"open gap theme {region_kind!r} min_spacing",
+            raw.get("min_spacing", 0.7),
+        ),
+    )
+
+
+def _overlay_theme_file(
+    library: PlacementThemeLibrary, path: Path | str
+) -> PlacementThemeLibrary:
+    data = _load_yaml_file(path)
+    scenic_labels = _as_string_list(
+        "scenic_labels", data.get("scenic_labels", [])
+    )
+    default_spawn_field_mode = str(
+        data.get("default_spawn_field_mode", "theme")
+    )
+    if default_spawn_field_mode not in {"theme", "biome"}:
+        _cfg_error("default_spawn_field_mode must be 'theme' or 'biome'")
+    anchor_themes = dict(library.anchor_themes)
+    for theme_id, raw in data.get("themes", {}).items():
+        if not isinstance(theme_id, str) or theme_id == "":
+            _cfg_error("theme ids must be non-empty strings")
+        anchor_themes[theme_id] = _parse_anchor_theme(
+            theme_id, raw, scenic_labels, default_spawn_field_mode
+        )
+
+    region_theme_pools = dict(library.region_theme_pools)
+    for kind, raw in data.get("region_theme_pools", {}).items():
+        if not isinstance(kind, str) or kind == "":
+            _cfg_error("region_theme_pools keys must be non-empty strings")
+        region_theme_pools[kind] = _as_string_list(
+            f"region_theme_pools {kind!r}", raw
+        )
+
+    boundary_themes = dict(library.boundary_themes)
+    for region_kind, raw in data.get("boundary_themes", {}).items():
+        if not isinstance(region_kind, str) or region_kind == "":
+            _cfg_error("boundary theme ids must be non-empty strings")
+        boundary_themes[region_kind] = _parse_boundary_theme(region_kind, raw)
+
+    open_gap_themes = dict(library.open_gap_themes)
+    for region_kind, raw in data.get("open_gap_themes", {}).items():
+        if not isinstance(region_kind, str) or region_kind == "":
+            _cfg_error("open gap theme ids must be non-empty strings")
+        open_gap_themes[region_kind] = _parse_open_gap_theme(region_kind, raw)
+
+    return PlacementThemeLibrary(
+        assets=library.assets,
+        anchor_themes=anchor_themes,
+        region_theme_pools=region_theme_pools,
+        boundary_themes=boundary_themes,
+        open_gap_themes=open_gap_themes,
+    )
+
+
+def _validate_theme_library(library: PlacementThemeLibrary) -> None:
+    asset_ids = set(library.assets)
+
+    def check_assets(owner: str, labels: tuple[str, ...]) -> None:
+        for label in labels:
+            if label not in asset_ids:
+                _cfg_error(f"{owner} references unknown asset {label!r}")
+
+    for theme_id, theme in library.anchor_themes.items():
+        if not theme.focal_labels:
+            _cfg_error(f"theme {theme_id!r} requires at least one focal label")
+        if not theme.support_labels:
+            _cfg_error(f"theme {theme_id!r} requires support_labels")
+        if not theme.signature_labels:
+            _cfg_error(f"theme {theme_id!r} requires signature_labels")
+        check_assets(f"theme {theme_id!r}", theme.focal_labels)
+        check_assets(f"theme {theme_id!r}", theme.support_labels)
+        check_assets(f"theme {theme_id!r}", theme.signature_labels)
+        check_assets(f"theme {theme_id!r}", theme.field_labels)
+        check_assets(f"theme {theme_id!r}", theme.companion_labels)
+        check_assets(f"theme {theme_id!r}", theme.scenic_labels)
+
+    for kind, pool in library.region_theme_pools.items():
+        if not pool:
+            _cfg_error(f"region_theme_pools {kind!r} must not be empty")
+        for theme_id in pool:
+            if theme_id not in library.anchor_themes:
+                _cfg_error(
+                    f"region_theme_pools {kind!r} references unknown "
+                    f"theme {theme_id!r}"
+                )
+
+    for region_kind, theme in library.boundary_themes.items():
+        if not theme.field_labels:
+            _cfg_error(f"boundary theme {region_kind!r} requires field_labels")
+        check_assets(f"boundary theme {region_kind!r}", theme.mesh_labels)
+        check_assets(f"boundary theme {region_kind!r}", theme.field_labels)
+        check_assets(
+            f"boundary theme {region_kind!r}", theme.baked_field_labels
+        )
+
+    for region_kind, theme in library.open_gap_themes.items():
+        if not theme.mesh_labels:
+            _cfg_error(f"open gap theme {region_kind!r} requires mesh_labels")
+        if not theme.field_labels:
+            _cfg_error(f"open gap theme {region_kind!r} requires field_labels")
+        check_assets(f"open gap theme {region_kind!r}", theme.mesh_labels)
+        check_assets(f"open gap theme {region_kind!r}", theme.field_labels)
+
+
+def _load_theme_library(
+    asset_path: str | None = None,
+    theme_path: str | None = None,
+    base: PlacementThemeLibrary | None = None,
+) -> PlacementThemeLibrary:
+    library = base or PlacementThemeLibrary()
+    asset_files = []
+    theme_files = []
+    if base is None:
+        asset_files.append(_DEFAULT_ASSET_PATH)
+        theme_files.append(_DEFAULT_THEME_PATH)
+    if asset_path is not None:
+        asset_files.append(Path(asset_path))
+    if theme_path is not None:
+        theme_files.append(Path(theme_path))
+
+    assets = dict(library.assets)
+    for path in asset_files:
+        assets = _overlay_assets(assets, path)
+    library = PlacementThemeLibrary(
+        assets=assets,
+        anchor_themes=library.anchor_themes,
+        region_theme_pools=library.region_theme_pools,
+        boundary_themes=library.boundary_themes,
+        open_gap_themes=library.open_gap_themes,
+    )
+    for path in theme_files:
+        library = _overlay_theme_file(library, path)
+    _validate_theme_library(library)
+    return library
 
 
 def _as_int(label: str, name: str, raw: str) -> int:
@@ -348,8 +714,8 @@ def _load_elements_csv(
     return items, vegetation, biomes
 
 
-# YAML keys that are not overridable (they come from the CSV element table).
-_ELEMENT_FIELD_NAMES = {"items", "vegetation", "biomes"}
+# YAML keys that are not overridable through the globals file.
+_ELEMENT_FIELD_NAMES = {"items", "vegetation", "biomes", "theme_library"}
 # Lookup maps whose values are strings / ints (the rest are floats).
 _STR_MAP_FIELDS = {
     "landuse_biome",

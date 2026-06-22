@@ -7,26 +7,28 @@ from pathlib import Path
 import numpy as np
 from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement import (
-    ASSET_LABELS,
     BOUNDARY_RULES,
     LAYER_KIND_DIRT,
     LAYER_KIND_GRASS,
     LAYER_KIND_PAVEMENT,
     LAYER_KIND_SAND,
     LAYER_KIND_WATER,
-    LAYER_TYPE_TAGS,
     REGION_RULES,
     TERRAIN_LAYER_NUM,
     TRANSITION_PARK_ROAD,
     TRANSITION_RULES,
-    AssetLabel,
-    LayerType,
-    MeshType,
+    AnchorClusterPolicy,
     PlacedMesh,
     PlacementConfig,
     PlacementContext,
+    PlacementContribution,
+    PlacementPolicy,
+    PlacementPolicyContext,
     RegionMap,
     SemanticKind,
+    SpawnField,
+    SpawnFieldShape,
+    SpawnTypeWeight,
     _build_layer_weight_tile,
     build_tile_data,
     footprints_overlap,
@@ -181,6 +183,130 @@ class ScatterRegionTest(unittest.TestCase):
 
         np.testing.assert_array_equal(a, b)
 
+    def test_plantable_region_emits_vegetation_spawn_field(self):
+        meadow = _square_polygon(
+            "landuse", 101, {"landuse": "meadow"}, 0.0, 0.0, 100.0, 60.0
+        )
+        cfg = PlacementConfig(
+            vegetation=[
+                type(PlacementConfig().vegetation[0])(
+                    label="grass_blade_a",
+                    category="grass",
+                    rarity={"grass": 0.7},
+                    num_limit=1000,
+                    size_range=(0.4, 0.9),
+                    spacing=0.35,
+                ),
+                type(PlacementConfig().vegetation[0])(
+                    label="flower_yellow_single",
+                    category="flower",
+                    rarity={"grass": 0.3},
+                    num_limit=1000,
+                    size_range=(0.2, 0.5),
+                    spacing=0.6,
+                ),
+            ],
+        )
+
+        result = scatter_region([meadow], _ANCHOR, cfg)
+
+        self.assertGreaterEqual(len(result.spawn_fields), 1)
+        field = result.spawn_fields[0]
+        self.assertEqual(field.category, "vegetation")
+        self.assertEqual(field.region_kind, "grass")
+        self.assertTrue(field.field_id.startswith("vegetation:101:grass:"))
+        self.assertFalse(hasattr(field, "blocked_semantics"))
+        self.assertFalse(hasattr(field, "collision_policy"))
+        self.assertGreater(field.shape.radius, 0.0)
+        self.assertGreater(field.density, 0.0)
+        self.assertEqual(field.shape.points.shape, (1, 2))
+        self.assertTrue(0.0 <= field.shape.points[0, 0] <= 100.0)
+        self.assertTrue(0.0 <= field.shape.points[0, 1] <= 60.0)
+        self.assertEqual(
+            [(entry.label, entry.weight) for entry in field.spawn_types],
+            [("grass_blade_a", 0.7), ("flower_yellow_single", 0.3)],
+        )
+        self.assertEqual(field.spawn_types[0].scale_range, (0.4, 0.9))
+
+    def test_water_boundary_emits_bank_spawn_fields(self):
+        water = _square_polygon(
+            "natural",
+            102,
+            {"natural": "water"},
+            0.0,
+            0.0,
+            80.0,
+            40.0,
+        )
+
+        result = scatter_region([water], _ANCHOR)
+
+        bank_fields = [
+            field
+            for field in result.spawn_fields
+            if field.region_kind == "water_bank"
+        ]
+        self.assertGreater(len(bank_fields), 0)
+        self.assertTrue(
+            all(
+                field.field_id.startswith("vegetation:102:water_bank:")
+                for field in bank_fields
+            )
+        )
+        self.assertTrue(
+            all(field.category == "vegetation" for field in bank_fields)
+        )
+
+    def test_residential_edge_spawns_real_tree_meshes_and_runtime_groundcover(
+        self,
+    ):
+        residential = _square_polygon(
+            "landuse",
+            103,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            80.0,
+            40.0,
+        )
+
+        result = scatter_region([residential], _ANCHOR)
+        region = RegionMap([residential], _ANCHOR)
+        semantic = next(
+            item
+            for item in region.semantic_regions
+            if item.kind == SemanticKind.RESIDENTIAL
+        )
+        meshes, _ = BOUNDARY_RULES[SemanticKind.RESIDENTIAL].place(
+            PlacementContext(region, PlacementConfig(), {}),
+            semantic,
+        )
+        edge_field = next(
+            field
+            for field in result.spawn_fields
+            if field.region_kind == "residential_edge"
+        )
+        labels = {entry.label for entry in edge_field.spawn_types}
+
+        self.assertIn("hedge_segment", labels)
+        self.assertIn("tree_large_round_a", labels)
+        self.assertIn("tree_large_pine_b", labels)
+        self.assertIn("grass_patch_b", labels)
+        self.assertIn("flower_yellow_single", labels)
+        self.assertFalse(
+            any(
+                hasattr(entry, "collision_policy")
+                for entry in edge_field.spawn_types
+            )
+        )
+        self.assertTrue(
+            {
+                "tree_large_round_a",
+                "tree_large_pine_b",
+            }
+            & {mesh.label for mesh in meshes}
+        )
+
     def test_mesh_budget_reaches_later_plantable_regions(self):
         big_first = _square_polygon(
             "landuse", 1, {"landuse": "forest"}, 0.0, 0.0, 200.0, 200.0
@@ -273,33 +399,29 @@ class ScatterRegionTest(unittest.TestCase):
         result = scatter_region([residential], _ANCHOR)
         labels = _labels(result)
         theme_groups = [
-            {AssetLabel.SIMPLE_COTTAGE, AssetLabel.HEDGE_SEGMENT},
+            {"simple_cottage", "hedge_segment"},
             {
-                AssetLabel.WOODEN_BENCH,
-                AssetLabel.LAMP_ROUND_TOP,
-                AssetLabel.WOODEN_DIRECTION_SIGN,
+                "wooden_bench",
+                "lamp_round_top",
+                "wooden_direction_sign",
             },
             {
-                AssetLabel.TREE_LARGE_ROUND_A,
-                AssetLabel.TREE_LARGE_PINE_B,
-                AssetLabel.FLOWER_RED_SINGLE,
-                AssetLabel.FLOWER_YELLOW_SINGLE,
+                "tree_large_round_a",
+                "tree_large_pine_b",
+                "flower_red_single",
+                "flower_yellow_single",
             },
-            {AssetLabel.ROCK_SMALL_A, AssetLabel.ROCK_STACK_C},
+            {"rock_small_a", "rock_stack_c"},
             {
-                AssetLabel.GLOW_CRYSTAL_CLUSTER,
-                AssetLabel.SMALL_PORTAL_STONE,
-                AssetLabel.FRIENDLY_RUIN_ARCH,
+                "glow_crystal_cluster",
+                "small_portal_stone",
+                "friendly_ruin_arch",
             },
         ]
-        matched = [
-            group
-            for group in theme_groups
-            if {asset.value for asset in group} & labels
-        ]
+        matched = [group for group in theme_groups if group & labels]
 
         self.assertGreaterEqual(len(matched), 2)
-        self.assertTrue(labels <= {asset.value for asset in ASSET_LABELS})
+        self.assertTrue(labels <= set(PlacementConfig().theme_library.assets))
 
     def test_large_city_landuse_has_many_scenic_anchor_groups(self):
         residential = _square_polygon(
@@ -314,14 +436,14 @@ class ScatterRegionTest(unittest.TestCase):
 
         result = scatter_region([residential], _ANCHOR)
         scenic_labels = {
-            AssetLabel.TREE_LARGE_ROUND_A.value,
-            AssetLabel.TREE_LARGE_PINE_B.value,
-            AssetLabel.SIMPLE_COTTAGE.value,
-            AssetLabel.FRIENDLY_RUIN_ARCH.value,
-            AssetLabel.GLOW_CRYSTAL_CLUSTER.value,
-            AssetLabel.SMALL_PORTAL_STONE.value,
-            AssetLabel.ROCK_STACK_C.value,
-            AssetLabel.WOODEN_BENCH.value,
+            "tree_large_round_a",
+            "tree_large_pine_b",
+            "simple_cottage",
+            "friendly_ruin_arch",
+            "glow_crystal_cluster",
+            "small_portal_stone",
+            "rock_stack_c",
+            "wooden_bench",
         }
         scenic_meshes = [
             mesh for mesh in result.meshes if mesh.label in scenic_labels
@@ -343,14 +465,14 @@ class ScatterRegionTest(unittest.TestCase):
 
         result = scatter_region([residential], _ANCHOR)
         scenic_labels = {
-            AssetLabel.TREE_LARGE_ROUND_A.value,
-            AssetLabel.TREE_LARGE_PINE_B.value,
-            AssetLabel.SIMPLE_COTTAGE.value,
-            AssetLabel.FRIENDLY_RUIN_ARCH.value,
-            AssetLabel.GLOW_CRYSTAL_CLUSTER.value,
-            AssetLabel.SMALL_PORTAL_STONE.value,
-            AssetLabel.ROCK_STACK_C.value,
-            AssetLabel.WOODEN_BENCH.value,
+            "tree_large_round_a",
+            "tree_large_pine_b",
+            "simple_cottage",
+            "friendly_ruin_arch",
+            "glow_crystal_cluster",
+            "small_portal_stone",
+            "rock_stack_c",
+            "wooden_bench",
         }
         scenic_meshes = [
             mesh for mesh in result.meshes if mesh.label in scenic_labels
@@ -379,7 +501,7 @@ class ScatterRegionTest(unittest.TestCase):
         rule = BOUNDARY_RULES[SemanticKind.RESIDENTIAL]
         ctx = PlacementContext(region, PlacementConfig(), {})
 
-        meshes = rule.place_meshes(ctx, semantic)
+        meshes, _ = rule.place(ctx, semantic)
         horizontal_edge_meshes = [
             mesh
             for mesh in meshes
@@ -409,12 +531,12 @@ class ScatterRegionTest(unittest.TestCase):
 
         self.assertTrue(
             {
-                AssetLabel.WOODEN_BENCH.value,
-                AssetLabel.LAMP_ROUND_TOP.value,
-                AssetLabel.WOODEN_DIRECTION_SIGN.value,
-                AssetLabel.LOW_FENCE_SEGMENT.value,
-                AssetLabel.GRASS_PATCH_B.value,
-                AssetLabel.ROCK_STACK_C.value,
+                "wooden_bench",
+                "lamp_round_top",
+                "wooden_direction_sign",
+                "low_fence_segment",
+                "grass_patch_b",
+                "rock_stack_c",
             }
             & labels
         )
@@ -448,10 +570,10 @@ class ScatterRegionTest(unittest.TestCase):
         self.assertGreaterEqual(len(gap_meshes), 8)
         self.assertTrue(
             {
-                AssetLabel.REEDS_CLUSTER.value,
-                AssetLabel.ROCK_STACK_C.value,
-                AssetLabel.GRASS_PATCH_B.value,
-                AssetLabel.FLOWER_BLUE_SINGLE.value,
+                "reeds_cluster",
+                "rock_stack_c",
+                "grass_patch_b",
+                "flower_blue_single",
             }
             & gap_labels
         )
@@ -520,10 +642,10 @@ class ScatterRegionTest(unittest.TestCase):
         self.assertGreaterEqual(len(gap_meshes), 32)
         self.assertTrue(
             {
-                AssetLabel.WOODEN_BENCH.value,
-                AssetLabel.TREE_LARGE_ROUND_A.value,
-                AssetLabel.ROCK_STACK_C.value,
-                AssetLabel.GLOW_CRYSTAL_CLUSTER.value,
+                "wooden_bench",
+                "tree_large_round_a",
+                "rock_stack_c",
+                "glow_crystal_cluster",
             }
             & gap_labels
         )
@@ -572,11 +694,8 @@ class ScatterRegionTest(unittest.TestCase):
         result = scatter_region([water, residential], _ANCHOR)
         labels = _labels(result)
 
-        self.assertIn(AssetLabel.REEDS_CLUSTER.value, labels)
-        self.assertTrue(
-            {AssetLabel.ROCK_SMALL_A.value, AssetLabel.ROCK_STACK_C.value}
-            & labels
-        )
+        self.assertIn("reeds_cluster", labels)
+        self.assertTrue({"rock_small_a", "rock_stack_c"} & labels)
 
     def test_pretty_scene_generation_is_deterministic(self):
         residential = _square_polygon(
@@ -613,18 +732,16 @@ class ScatterRegionTest(unittest.TestCase):
         tree_count = sum(
             label
             in {
-                AssetLabel.TREE_LARGE_ROUND_A.value,
-                AssetLabel.TREE_LARGE_PINE_B.value,
-                AssetLabel.TREE_SMALL_SAPLING_C.value,
+                "tree_large_round_a",
+                "tree_large_pine_b",
+                "tree_small_sapling_c",
             }
             for label in labels
         )
 
         self.assertGreaterEqual(len(result.meshes), 85)
         self.assertGreaterEqual(tree_count, 8)
-        self.assertGreaterEqual(
-            labels.count(AssetLabel.SIMPLE_COTTAGE.value), 5
-        )
+        self.assertGreaterEqual(labels.count("simple_cottage"), 5)
 
     def test_park_region_has_many_tree_clusters(self):
         park = _square_polygon(
@@ -642,9 +759,9 @@ class ScatterRegionTest(unittest.TestCase):
         tree_count = sum(
             label
             in {
-                AssetLabel.TREE_LARGE_ROUND_A.value,
-                AssetLabel.TREE_LARGE_PINE_B.value,
-                AssetLabel.TREE_SMALL_SAPLING_C.value,
+                "tree_large_round_a",
+                "tree_large_pine_b",
+                "tree_small_sapling_c",
             }
             for label in labels
         )
@@ -678,11 +795,11 @@ class ScatterRegionTest(unittest.TestCase):
             for mesh in result.meshes
             if mesh.label
             not in {
-                AssetLabel.FLOWER_RED_SINGLE.value,
-                AssetLabel.FLOWER_YELLOW_SINGLE.value,
-                AssetLabel.FLOWER_BLUE_SINGLE.value,
-                AssetLabel.GRASS_PATCH_A.value,
-                AssetLabel.GRASS_PATCH_B.value,
+                "flower_red_single",
+                "flower_yellow_single",
+                "flower_blue_single",
+                "grass_patch_a",
+                "grass_patch_b",
             }
         ]
 
@@ -701,8 +818,8 @@ class ScatterRegionTest(unittest.TestCase):
 
         result = scatter_region([residential], _ANCHOR)
         boundary_labels = {
-            AssetLabel.LOW_FENCE_SEGMENT.value,
-            AssetLabel.HEDGE_SEGMENT.value,
+            "low_fence_segment",
+            "hedge_segment",
         }
         boundary_meshes = [
             mesh for mesh in result.meshes if mesh.label in boundary_labels
@@ -712,11 +829,11 @@ class ScatterRegionTest(unittest.TestCase):
             for mesh in result.meshes
             if mesh.label
             in {
-                AssetLabel.SIMPLE_COTTAGE.value,
-                AssetLabel.WOODEN_BENCH.value,
-                AssetLabel.TREE_LARGE_ROUND_A.value,
-                AssetLabel.TREE_LARGE_PINE_B.value,
-                AssetLabel.TREE_SMALL_SAPLING_C.value,
+                "simple_cottage",
+                "wooden_bench",
+                "tree_large_round_a",
+                "tree_large_pine_b",
+                "tree_small_sapling_c",
             }
         ]
 
@@ -778,11 +895,6 @@ class RasterizeRegionLayersTest(unittest.TestCase):
         self.assertEqual(kinds[0], LAYER_KIND_GRASS)
         self.assertEqual(kinds[1], LAYER_KIND_PAVEMENT)
         self.assertEqual(kinds[2], LAYER_KIND_DIRT)
-
-    def test_empty_cells_returns_empty(self):
-        region = RegionMap([], _ANCHOR)
-        kinds = rasterize_region_layers(region, np.zeros((0, 2)))
-        self.assertEqual(kinds.shape[0], 0)
 
     def test_water_line_cells_are_water(self):
         stream = _line(
@@ -886,7 +998,7 @@ class DenseTileDataTest(unittest.TestCase):
         region = RegionMap([stream, road], _ANCHOR)
         nearby_meshes = [
             PlacedMesh(
-                label=AssetLabel.ROCK_STACK_C.value,
+                label="rock_stack_c",
                 center=np.array([50.0, 1.0], dtype=np.float64),
                 size_scale=1.0,
                 yaw=0.0,
@@ -947,19 +1059,137 @@ class DenseTileDataTest(unittest.TestCase):
 
 
 class RegionMapTest(unittest.TestCase):
-    def test_layer_and_mesh_type_metadata_names_future_asset_routes(self):
+    def test_region_rule_collects_policy_contributions_in_order(self):
+        from engine.location.rules import region_rule
+
+        calls: list[str] = []
+
+        class RecordingPolicy(PlacementPolicy):
+            def __init__(self, name: str):
+                self.name = name
+
+            def apply(
+                self, ctx: PlacementPolicyContext
+            ) -> PlacementContribution:
+                calls.append(self.name)
+                return PlacementContribution(
+                    meshes=[
+                        PlacedMesh(
+                            label=self.name,
+                            center=np.array(
+                                [float(len(ctx.meshes)), 0.0],
+                                dtype=np.float64,
+                            ),
+                            size_scale=1.0,
+                            yaw=0.0,
+                        )
+                    ],
+                    spawn_fields=[
+                        SpawnField(
+                            field_id=self.name,
+                            category="vegetation",
+                            region_kind=self.name,
+                            shape=SpawnFieldShape(
+                                points=np.zeros((1, 2), dtype=np.float64),
+                                radius=1.0,
+                            ),
+                            seed=0,
+                            spawn_types=[
+                                SpawnTypeWeight(label=self.name, weight=1.0)
+                            ],
+                            density=1.0,
+                        )
+                    ],
+                )
+
+        class OrderedRule(region_rule.RegionRule):
+            def policies(self, ctx, region, budget=None):
+                return [RecordingPolicy("first"), RecordingPolicy("second")]
+
+        feature = _square_polygon(
+            "leisure", 901, {"leisure": "park"}, 0.0, 0.0, 10.0, 10.0
+        )
+        region = RegionMap([feature], _ANCHOR)
+        semantic = next(
+            r for r in region.semantic_regions if r.kind == SemanticKind.PARK
+        )
+        ctx = PlacementContext(region, PlacementConfig(), {})
+
+        meshes, fields = OrderedRule().place(ctx, semantic)
+
+        self.assertEqual(calls, ["first", "second"])
+        self.assertEqual([mesh.label for mesh in meshes], ["first", "second"])
         self.assertEqual(
-            {layer.value for layer in LayerType},
-            {"road", "water", "building", "landuse"},
+            [field.field_id for field in fields], ["first", "second"]
         )
-        self.assertEqual(LAYER_TYPE_TAGS[LayerType.ROAD]["kind"], {"road"})
-        self.assertIn(
-            "residential", LAYER_TYPE_TAGS[LayerType.LANDUSE]["landuse"]
+
+    def test_anchor_cluster_spawn_field_uses_one_point_swept_circle_shape(self):
+        park = _square_polygon(
+            "leisure", 904, {"leisure": "park"}, 0.0, 0.0, 100.0, 100.0
         )
-        self.assertIn("park", LAYER_TYPE_TAGS[LayerType.LANDUSE]["leisure"])
-        self.assertIn("scrub", LAYER_TYPE_TAGS[LayerType.LANDUSE]["natural"])
-        self.assertIn(MeshType.REED, set(MeshType))
-        self.assertIn(MeshType.CRYSTAL, set(MeshType))
+
+        result = scatter_region([park], _ANCHOR)
+        field = next(
+            field
+            for field in result.spawn_fields
+            if field.field_id.startswith("vegetation:904:")
+        )
+
+        self.assertEqual(field.shape.points.shape, (1, 2))
+        self.assertGreater(field.shape.radius, 0.0)
+        self.assertTrue(0.0 <= field.shape.points[0, 0] <= 100.0)
+        self.assertTrue(0.0 <= field.shape.points[0, 1] <= 100.0)
+
+    def test_semantic_region_rules_own_distinct_policy_sequences(self):
+        from engine.location.rules import region_rule
+
+        park = _square_polygon(
+            "leisure", 902, {"leisure": "park"}, 0.0, 0.0, 80.0, 80.0
+        )
+        residential = _square_polygon(
+            "landuse",
+            903,
+            {"landuse": "residential"},
+            100.0,
+            0.0,
+            180.0,
+            80.0,
+        )
+        region = RegionMap([park, residential], _ANCHOR)
+        ctx = PlacementContext(region, PlacementConfig(), {})
+        park_region = next(
+            r for r in region.semantic_regions if r.kind == SemanticKind.PARK
+        )
+        residential_region = next(
+            r
+            for r in region.semantic_regions
+            if r.kind == SemanticKind.RESIDENTIAL
+        )
+
+        park_rule = REGION_RULES[SemanticKind.PARK]
+        residential_rule = REGION_RULES[SemanticKind.RESIDENTIAL]
+        park_policies = park_rule.policies(ctx, park_region)
+        residential_policies = residential_rule.policies(
+            ctx, residential_region
+        )
+
+        self.assertIsInstance(park_rule, region_rule.ParkRegionRule)
+        self.assertIsInstance(
+            residential_rule, region_rule.ResidentialRegionRule
+        )
+        self.assertNotEqual(type(park_rule), type(residential_rule))
+        self.assertEqual(
+            [policy.__class__ for policy in park_policies],
+            [AnchorClusterPolicy],
+        )
+        self.assertEqual(
+            [policy.__class__ for policy in residential_policies],
+            [AnchorClusterPolicy],
+        )
+        self.assertNotEqual(
+            [theme.theme_id for theme in park_policies[0].themes],
+            [theme.theme_id for theme in residential_policies[0].themes],
+        )
 
     def test_rule_registries_are_loaded_from_rule_modules(self):
         boundary_module = importlib.import_module(
@@ -994,10 +1224,10 @@ class RegionMapTest(unittest.TestCase):
         )
         self.assertIsInstance(
             REGION_RULES[SemanticKind.RESIDENTIAL],
-            region_module.ThemedRegionRule,
+            region_module.ResidentialRegionRule,
         )
         self.assertIsInstance(
-            REGION_RULES[SemanticKind.PARK], region_module.ThemedRegionRule
+            REGION_RULES[SemanticKind.PARK], region_module.ParkRegionRule
         )
         self.assertIsInstance(
             __import__(
@@ -1096,9 +1326,7 @@ class RegionMapTest(unittest.TestCase):
         result = scatter_region([building], _ANCHOR)
 
         self.assertEqual(_scatter_centers(result).shape[0], 0)
-        building_meshes = [
-            m for m in result.meshes if m.label == MeshType.BUILDING
-        ]
+        building_meshes = [m for m in result.meshes if m.label == "building"]
         self.assertEqual(len(building_meshes), 1)
 
     def test_overlapping_building_footprints_emit_one_building_mesh(self):
@@ -1111,9 +1339,7 @@ class RegionMapTest(unittest.TestCase):
 
         result = scatter_region([building_a, building_b], _ANCHOR)
         building_meshes = [
-            mesh
-            for mesh in result.meshes
-            if mesh.label == AssetLabel.BUILDING.value
+            mesh for mesh in result.meshes if mesh.label == "building"
         ]
 
         self.assertEqual(len(building_meshes), 1)
@@ -1140,14 +1366,10 @@ class RegionMapTest(unittest.TestCase):
 
         result = scatter_region([residential, building], _ANCHOR)
         decorative = [
-            mesh
-            for mesh in result.meshes
-            if mesh.label != AssetLabel.BUILDING.value
+            mesh for mesh in result.meshes if mesh.label != "building"
         ]
         building_mesh = next(
-            mesh
-            for mesh in result.meshes
-            if mesh.label == AssetLabel.BUILDING.value
+            mesh for mesh in result.meshes if mesh.label == "building"
         )
         building_footprint = mesh_footprint(building_mesh)
 
@@ -1228,6 +1450,12 @@ class ConfigLoaderTest(unittest.TestCase):
         # The example YAML mirrors the defaults, so globals are unchanged.
         self.assertEqual(cfg.layer_spacing, PlacementConfig().layer_spacing)
 
+    def test_default_global_maps_are_loaded_from_yaml(self):
+        cfg = PlacementConfig()
+
+        self.assertEqual(cfg.landuse_biome["allotments"], "garden")
+        self.assertEqual(cfg.natural_biome["wetland"], "scrub")
+
     def test_yaml_overrides_globals_and_maps(self):
         text = (
             "road_safety_margin: 3.0\n"
@@ -1272,16 +1500,215 @@ class ConfigLoaderTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             PlacementConfig.from_csv(_write(csv, ".csv"))
 
-    def test_loaded_config_drives_scatter(self):
-        # A config loaded from the example files still scatters a forest.
-        cfg = PlacementConfig.load(
-            globals_path=str(_CONFIG_DIR / "placement.yaml")
+    def test_default_theme_files_load(self):
+        cfg = PlacementConfig()
+
+        self.assertIn("tree_large_round_a", cfg.theme_library.assets)
+        self.assertIn("park_tree_cluster", cfg.theme_library.anchor_themes)
+        self.assertEqual(
+            cfg.theme_library.region_theme_pools["park"][0],
+            "park_tree_cluster",
         )
-        forest = _square_polygon(
-            "landuse", 1, {"landuse": "forest"}, 0.0, 0.0, 100.0, 100.0
+        self.assertEqual(
+            cfg.theme_library.boundary_themes["residential_edge"].field_labels,
+            (
+                "tree_large_round_a",
+                "tree_large_pine_b",
+                "hedge_segment",
+                "grass_patch_b",
+                "flower_yellow_single",
+            ),
         )
-        result = scatter_region([forest], _ANCHOR, cfg)
-        self.assertGreater(_scatter_centers(result).shape[0], 0)
+
+    def test_custom_theme_config_drives_region_policy(self):
+        asset_path = _write(
+            (
+                "assets:\n"
+                "  custom_tree:\n"
+                "    scale_range: [1.0, 1.0]\n"
+                "    footprint: tree\n"
+                "  custom_flower:\n"
+                "    scale_range: [0.5, 0.5]\n"
+                "    footprint: none\n"
+            ),
+            ".yaml",
+        )
+        theme_path = _write(
+            (
+                "scenic_labels: []\n"
+                "themes:\n"
+                "  custom_glade:\n"
+                "    output: static\n"
+                "    focal_labels: [custom_tree]\n"
+                "    support_labels: [custom_flower]\n"
+                "    signature_labels: [custom_tree]\n"
+                "    field_labels: [custom_flower]\n"
+                "    anchor_radius_range: [8.0, 16.0]\n"
+                "    support_radius_range: [4.0, 6.0]\n"
+                "region_theme_pools:\n"
+                "  park: [custom_glade]\n"
+            ),
+            ".yaml",
+        )
+        cfg = PlacementConfig.load(asset_path=asset_path, theme_path=theme_path)
+        park = _square_polygon(
+            "leisure", 77, {"leisure": "park"}, 0.0, 0.0, 100.0, 100.0
+        )
+
+        result = scatter_region([park], _ANCHOR, cfg)
+        labels = _labels(result)
+        field = next(
+            field
+            for field in result.spawn_fields
+            if field.region_kind == "custom_glade"
+        )
+
+        self.assertIn("custom_tree", labels)
+        self.assertEqual(field.spawn_types[0].label, "custom_flower")
+        self.assertEqual(field.spawn_types[0].scale_range, (0.5, 0.5))
+
+    def test_custom_boundary_theme_drives_residential_edge(self):
+        asset_path = _write(
+            (
+                "assets:\n"
+                "  custom_fence:\n"
+                "    scale_range: [0.9, 0.9]\n"
+                "    footprint: fence\n"
+                "  custom_tree:\n"
+                "    scale_range: [1.2, 1.2]\n"
+                "    footprint: tree\n"
+                "  custom_grass:\n"
+                "    scale_range: [0.4, 0.4]\n"
+                "    footprint: none\n"
+            ),
+            ".yaml",
+        )
+        theme_path = _write(
+            (
+                "boundary_themes:\n"
+                "  residential_edge:\n"
+                "    mesh_labels: [custom_fence]\n"
+                "    field_labels: [custom_tree, custom_grass]\n"
+                "    baked_field_labels: [custom_tree]\n"
+                "    radius: 5.5\n"
+                "    density: 0.10\n"
+                "    min_spacing: 0.65\n"
+            ),
+            ".yaml",
+        )
+        cfg = PlacementConfig.load(asset_path=asset_path, theme_path=theme_path)
+        residential = _square_polygon(
+            "landuse",
+            78,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            100.0,
+            100.0,
+        )
+
+        result = scatter_region([residential], _ANCHOR, cfg)
+        edge_field = next(
+            field
+            for field in result.spawn_fields
+            if field.region_kind == "residential_edge"
+        )
+        field_labels = {entry.label for entry in edge_field.spawn_types}
+        mesh_labels = {mesh.label for mesh in result.meshes}
+
+        self.assertEqual(field_labels, {"custom_tree", "custom_grass"})
+        self.assertIn("custom_fence", mesh_labels)
+        self.assertIn("custom_tree", mesh_labels)
+        self.assertNotIn("custom_grass", mesh_labels)
+
+    def test_custom_open_gap_theme_drives_generic_gap_assets(self):
+        asset_path = _write(
+            (
+                "assets:\n"
+                "  custom_gap_mesh:\n"
+                "    scale_range: [1.4, 1.4]\n"
+                "    footprint: prop\n"
+                "  custom_gap_grass:\n"
+                "    scale_range: [0.3, 0.3]\n"
+                "    footprint: none\n"
+            ),
+            ".yaml",
+        )
+        theme_path = _write(
+            (
+                "open_gap_themes:\n"
+                "  water_residential_gap:\n"
+                "    kind_a: water\n"
+                "    kind_b: residential\n"
+                "    mesh_labels: [custom_gap_mesh]\n"
+                "    field_labels: [custom_gap_grass]\n"
+                "    mesh_salt: 241\n"
+                "    field_salt: 225\n"
+            ),
+            ".yaml",
+        )
+        cfg = PlacementConfig.load(asset_path=asset_path, theme_path=theme_path)
+        water = _square_polygon(
+            "natural",
+            79,
+            {"natural": "water"},
+            0.0,
+            0.0,
+            40.0,
+            160.0,
+        )
+        residential = _square_polygon(
+            "landuse",
+            80,
+            {"landuse": "residential"},
+            100.0,
+            0.0,
+            180.0,
+            160.0,
+        )
+
+        result = scatter_region([water, residential], _ANCHOR, cfg)
+        gap_field = next(
+            field
+            for field in result.spawn_fields
+            if field.region_kind == "water_residential_gap"
+        )
+        custom_gap_meshes = [
+            mesh for mesh in result.meshes if mesh.label == "custom_gap_mesh"
+        ]
+
+        self.assertGreater(len(custom_gap_meshes), 0)
+        self.assertTrue(
+            all(mesh.size_scale == 1.4 for mesh in custom_gap_meshes)
+        )
+        self.assertEqual(gap_field.spawn_types[0].label, "custom_gap_grass")
+        self.assertEqual(gap_field.spawn_types[0].scale_range, (0.3, 0.3))
+
+    def test_unknown_theme_asset_id_is_rejected(self):
+        asset_path = _write(
+            (
+                "assets:\n"
+                "  custom_tree:\n"
+                "    scale_range: [1.0, 1.0]\n"
+                "    footprint: tree\n"
+            ),
+            ".yaml",
+        )
+        theme_path = _write(
+            (
+                "themes:\n"
+                "  bad_theme:\n"
+                "    focal_labels: [custom_tree]\n"
+                "    support_labels: [missing_flower]\n"
+                "    signature_labels: [custom_tree]\n"
+                "region_theme_pools:\n"
+                "  park: [bad_theme]\n"
+            ),
+            ".yaml",
+        )
+
+        with self.assertRaises(ValueError):
+            PlacementConfig.load(asset_path=asset_path, theme_path=theme_path)
 
     def test_vegetation_table_drives_scatter(self):
         # A CSV vegetation row replaces the default tree/plant species: the

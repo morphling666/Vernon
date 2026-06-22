@@ -31,9 +31,35 @@ class BoundaryRule:
                 samples.append((a * (1.0 - t) + b * t, yaw))
         return samples
 
-    def place_meshes(
+    def place(
+        self, ctx: p.PlacementContext, region: p.SemanticRegion
+    ) -> tuple[list[p.PlacedMesh], list[p.SpawnField]]:
+        policy_ctx = p.PlacementPolicyContext(ctx, region)
+        policies = self.policies(ctx, region)
+        if policies:
+            for policy in policies:
+                contribution = policy.apply(policy_ctx)
+                policy_ctx.meshes.extend(contribution.meshes)
+                policy_ctx.spawn_fields.extend(contribution.spawn_fields)
+            return policy_ctx.meshes, policy_ctx.spawn_fields
+        return (
+            self._place_meshes(ctx, region),
+            self._place_spawn_fields(ctx, region),
+        )
+
+    def policies(
+        self, ctx: p.PlacementContext, region: p.SemanticRegion
+    ) -> list[p.PlacementPolicy]:
+        return []
+
+    def _place_meshes(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
     ) -> list[p.PlacedMesh]:
+        return []
+
+    def _place_spawn_fields(
+        self, ctx: p.PlacementContext, region: p.SemanticRegion
+    ) -> list[p.SpawnField]:
         return []
 
     def apply_layer_weights(
@@ -63,15 +89,6 @@ class BoundaryRuleFactory:
         return {kind: rule_cls() for kind, rule_cls in cls._registry.items()}
 
 
-def _mesh(label: p.AssetLabel, center: np.ndarray, yaw: float) -> p.PlacedMesh:
-    return p.PlacedMesh(
-        label=label.value,
-        center=np.array([center[0], center[1]], dtype=np.float64),
-        size_scale=0.85,
-        yaw=float(yaw),
-    )
-
-
 @BoundaryRuleFactory.register(p.SemanticKind.RESIDENTIAL)
 class ResidentialBoundaryRule(BoundaryRule):
     def apply_layer_weights(
@@ -87,23 +104,15 @@ class ResidentialBoundaryRule(BoundaryRule):
         target = np.array([85.0, 45.0, 125.0, 0.0, 0.0], dtype=np.float32)
         grid.blend(mask, target, 0.35)
 
-    def place_meshes(
+    def place(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
-    ) -> list[p.PlacedMesh]:
-        meshes: list[p.PlacedMesh] = []
-        samples = self._sample_boundary_with_yaw(ctx.region, region)
-        for idx, (point, yaw) in enumerate(samples):
-            if ctx.region.excluded(point.reshape(1, 2), 0.0)[0]:
-                continue
-            label = (
-                p.AssetLabel.LOW_FENCE_SEGMENT
-                if idx % 2 == 0
-                else p.AssetLabel.HEDGE_SEGMENT
-            )
-            p.try_place_mesh(ctx, meshes, _mesh(label, point, yaw))
-            if len(meshes) >= 48:
-                break
-        return meshes
+    ) -> tuple[list[p.PlacedMesh], list[p.SpawnField]]:
+        return super().place(ctx, region)
+
+    def policies(
+        self, ctx: p.PlacementContext, region: p.SemanticRegion
+    ) -> list[p.PlacementPolicy]:
+        return [p.BoundaryBandPolicy("residential_edge")]
 
 
 @BoundaryRuleFactory.register(p.SemanticKind.WATER)
@@ -122,24 +131,15 @@ class WaterBoundaryRule(BoundaryRule):
         target = np.array([95.0, 0.0, 95.0, 65.0, 0.0], dtype=np.float32)
         grid.blend(bank, target, 0.45)
 
-    def place_meshes(
+    def place(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
-    ) -> list[p.PlacedMesh]:
-        meshes: list[p.PlacedMesh] = []
-        labels = (
-            p.AssetLabel.REEDS_CLUSTER,
-            p.AssetLabel.ROCK_SMALL_A,
-            p.AssetLabel.ROCK_STACK_C,
-            p.AssetLabel.GRASS_PATCH_B,
-        )
-        for idx, (point, yaw) in enumerate(
-            self._sample_boundary_with_yaw(ctx.region, region)
-        ):
-            label = labels[idx % len(labels)]
-            p.try_place_mesh(ctx, meshes, _mesh(label, point, yaw))
-            if len(meshes) >= 48:
-                break
-        return meshes
+    ) -> tuple[list[p.PlacedMesh], list[p.SpawnField]]:
+        return super().place(ctx, region)
+
+    def policies(
+        self, ctx: p.PlacementContext, region: p.SemanticRegion
+    ) -> list[p.PlacementPolicy]:
+        return [p.BoundaryBandPolicy("water_bank")]
 
 
 @BoundaryRuleFactory.register(p.SemanticKind.ROAD)
@@ -157,17 +157,22 @@ class RoadBoundaryRule(BoundaryRule):
         target = np.array([80.0, 55.0, 120.0, 0.0, 0.0], dtype=np.float32)
         grid.blend(shoulder, target, 0.40)
 
-    def place_meshes(
+    def place(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
-    ) -> list[p.PlacedMesh]:
+    ) -> tuple[list[p.PlacedMesh], list[p.SpawnField]]:
+        return super().place(ctx, region)
+
+    def policies(
+        self, ctx: p.PlacementContext, region: p.SemanticRegion
+    ) -> list[p.PlacementPolicy]:
+        return [p.BoundaryBandPolicy("road_shoulder")]
+
+    def _shoulder_centers(
+        self, ctx: p.PlacementContext, region: p.SemanticRegion
+    ) -> list[tuple[int, int, np.ndarray, float]]:
         if region.line is None or region.line.shape[0] < 2:
             return []
-        meshes: list[p.PlacedMesh] = []
-        labels = (
-            p.AssetLabel.LAMP_ROUND_TOP,
-            p.AssetLabel.WOODEN_DIRECTION_SIGN,
-            p.AssetLabel.WOODEN_BENCH,
-        )
+        centers: list[tuple[int, int, np.ndarray, float]] = []
         for idx in range(region.line.shape[0] - 1):
             a = region.line[idx]
             b = region.line[idx + 1]
@@ -186,15 +191,12 @@ class RoadBoundaryRule(BoundaryRule):
                 )
                 if ctx.region.excluded(center.reshape(1, 2), 0.0)[0]:
                     continue
-                label = labels[(idx + step) % len(labels)]
-                p.try_place_mesh(
-                    ctx,
-                    meshes,
-                    _mesh(label, center, math.atan2(tangent[1], tangent[0])),
+                centers.append(
+                    (idx, step, center, math.atan2(tangent[1], tangent[0]))
                 )
-                if len(meshes) >= 24:
-                    return meshes
-        return meshes
+                if len(centers) >= 24:
+                    return centers
+        return centers
 
 
 def build_boundary_rules() -> dict[str, BoundaryRule]:

@@ -10,7 +10,6 @@ from engine.location.placement.models import (
     LAYER_KIND_GRASS,
     LAYER_KIND_PAVEMENT,
     LAYER_KIND_WATER,
-    AssetLabel,
     LayerWeightGrid,
     PlacedMesh,
     SemanticKind,
@@ -121,41 +120,29 @@ def _apply_noise_variation(weights: np.ndarray, cell_en: np.ndarray) -> None:
 
 
 def _apply_mesh_layer_influence(
-    weights: np.ndarray, cell_en: np.ndarray, meshes: list[PlacedMesh]
+    weights: np.ndarray,
+    cell_en: np.ndarray,
+    meshes: list[PlacedMesh],
+    cfg: PlacementConfig,
 ) -> None:
     if cell_en.shape[0] == 0:
         return
     min_xy = cell_en.min(axis=0)
     max_xy = cell_en.max(axis=0)
     for mesh in meshes:
-        label = mesh.label
-        if label in {
-            AssetLabel.BUILDING.value,
-            AssetLabel.SIMPLE_COTTAGE.value,
-            AssetLabel.WOODEN_BENCH.value,
-            AssetLabel.LAMP_ROUND_TOP.value,
-            AssetLabel.WOODEN_DIRECTION_SIGN.value,
-        }:
+        asset = cfg.theme_library.assets.get(mesh.label)
+        footprint = "building" if mesh.label == "building" else None
+        if asset is not None:
+            footprint = asset.footprint
+        if footprint in {"building", "prop"}:
             target = np.array([120.0, 95.0, 40.0, 0.0, 0.0], dtype=np.float32)
             radius = 9.0 * max(mesh.size_scale, 0.5)
             strength = 0.55
-        elif label in {
-            AssetLabel.TREE.value,
-            AssetLabel.TREE_LARGE_ROUND_A.value,
-            AssetLabel.TREE_LARGE_PINE_B.value,
-            AssetLabel.TREE_SMALL_SAPLING_C.value,
-        }:
+        elif footprint == "tree":
             target = np.array([70.0, 0.0, 185.0, 0.0, 0.0], dtype=np.float32)
             radius = 7.0 * max(mesh.size_scale, 0.5)
             strength = 0.35
-        elif label in {
-            AssetLabel.ROCK_SMALL_A.value,
-            AssetLabel.ROCK_MEDIUM_B.value,
-            AssetLabel.ROCK_STACK_C.value,
-            AssetLabel.GLOW_CRYSTAL_CLUSTER.value,
-            AssetLabel.SMALL_PORTAL_STONE.value,
-            AssetLabel.FRIENDLY_RUIN_ARCH.value,
-        }:
+        elif footprint in {"rock", "ruin"}:
             target = np.array([125.0, 30.0, 100.0, 0.0, 0.0], dtype=np.float32)
             radius = 6.0 * max(mesh.size_scale, 0.5)
             strength = 0.35
@@ -435,7 +422,7 @@ def _build_layer_weight_tile(
         if hasattr(rule, "apply_layer_weights"):
             rule.apply_layer_weights(grid)
 
-    _apply_mesh_layer_influence(weights, cell_en, meshes)
+    _apply_mesh_layer_influence(weights, cell_en, meshes, region.cfg)
     _apply_hard_layer_masks(weights, direct)
     return _normalize_layer_weights(weights)
 

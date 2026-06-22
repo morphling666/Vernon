@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 
 from engine.location.placement.geometry import _points_in_polygon
@@ -9,6 +11,9 @@ from engine.location.placement.models import (
     RegionLayerRaster,
 )
 from engine.location.placement.registries import get_transition_rules
+
+if TYPE_CHECKING:
+    from engine.location.placement.region_map import RegionMap
 
 
 def _rasterize_direct_region_layers(

@@ -55,6 +55,7 @@ from engine.location.placement.layer_weights import (
 )
 from engine.location.placement.models import *  # noqa: F403
 from engine.location.placement.osm_semantics import *  # noqa: F403
+from engine.location.placement.policies import *  # noqa: F403
 from engine.location.placement.raster import *  # noqa: F403
 from engine.location.placement.raster import (
     _apply_transition_rules as _apply_transition_rules,

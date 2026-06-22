@@ -21,27 +21,6 @@ class LayerType(StrEnum):
     LANDUSE = "landuse"
 
 
-class MeshType(StrEnum):
-    """Semantic mesh categories used before labels are mapped to asset files."""
-
-    TREE = "tree"
-    PLANT = "plant"
-    GRASS_PATCH = "grass_patch"
-    FLOWER = "flower"
-    ROCK = "rock"
-    REED = "reed"
-    LAMP = "lamp"
-    SIGN = "sign"
-    BENCH = "bench"
-    FENCE = "fence"
-    CURB = "curb"
-    BUILDING = "building"
-    RUIN = "ruin"
-    NEST = "nest"
-    CRYSTAL = "crystal"
-    PORTAL = "portal"
-
-
 class SemanticKind(StrEnum):
     ROAD = "road"
     WATER = "water"
@@ -64,35 +43,17 @@ class SemanticKind(StrEnum):
     GENERIC_LANDUSE = "generic_landuse"
 
 
-class AssetLabel(StrEnum):
-    TREE = "tree"
-    PLANT = "plant"
-    BUILDING = "building"
-    TREE_LARGE_ROUND_A = "tree_large_round_a"
-    TREE_LARGE_PINE_B = "tree_large_pine_b"
-    TREE_SMALL_SAPLING_C = "tree_small_sapling_c"
-    ROCK_SMALL_A = "rock_small_a"
-    ROCK_MEDIUM_B = "rock_medium_b"
-    ROCK_STACK_C = "rock_stack_c"
-    FLOWER_RED_SINGLE = "flower_red_single"
-    FLOWER_YELLOW_SINGLE = "flower_yellow_single"
-    FLOWER_BLUE_SINGLE = "flower_blue_single"
-    GRASS_PATCH_A = "grass_patch_a"
-    GRASS_PATCH_B = "grass_patch_b"
-    WOODEN_BENCH = "wooden_bench"
-    LAMP_ROUND_TOP = "lamp_round_top"
-    WOODEN_DIRECTION_SIGN = "wooden_direction_sign"
-    LOW_FENCE_SEGMENT = "low_fence_segment"
-    HEDGE_SEGMENT = "hedge_segment"
-    REEDS_CLUSTER = "reeds_cluster"
-    CREATURE_NEST = "creature_nest"
-    SIMPLE_COTTAGE = "simple_cottage"
-    FRIENDLY_RUIN_ARCH = "friendly_ruin_arch"
-    GLOW_CRYSTAL_CLUSTER = "glow_crystal_cluster"
-    SMALL_PORTAL_STONE = "small_portal_stone"
+class SpawnCategory(StrEnum):
+    VEGETATION = "vegetation"
+    MONSTER = "monster"
+    NPC = "npc"
+    ITEM = "item"
 
 
-ASSET_LABELS: tuple[AssetLabel, ...] = tuple(AssetLabel)
+class CollisionPolicy(StrEnum):
+    NONE = "none"
+    SOFT = "soft"
+    BLOCKING = "blocking"
 
 
 @dataclass
@@ -101,6 +62,110 @@ class PlacedMesh:
     center: np.ndarray  # (2,) ENU local meters (east, north)
     size_scale: float
     yaw: float
+
+
+@dataclass
+class SpawnTypeWeight:
+    label: str
+    weight: float
+    scale_range: tuple[float, float] | None = None
+
+
+@dataclass
+class SpawnFieldShape:
+    points: np.ndarray
+    radius: float
+
+
+@dataclass
+class SpawnField:
+    field_id: str
+    category: str
+    region_kind: str
+    shape: SpawnFieldShape
+    seed: int
+    spawn_types: list[SpawnTypeWeight]
+    density: float
+    max_count: int | None = None
+    min_spacing: float = 0.0
+
+    @property
+    def center(self) -> np.ndarray:
+        return self.shape.points[0]
+
+    @property
+    def radius(self) -> float:
+        return self.shape.radius
+
+
+@dataclass(frozen=True)
+class AnchorClusterTheme:
+    theme_id: str
+    output: str
+    focal_labels: tuple[str, ...]
+    support_labels: tuple[str, ...]
+    signature_labels: tuple[str, ...]
+    field_labels: tuple[str, ...] = ()
+    companion_labels: tuple[str, ...] = ()
+    scenic_labels: tuple[str, ...] = ()
+    anchor_radius_range: tuple[float, float] = (8.0, 32.0)
+    support_radius_range: tuple[float, float] = (4.0, 11.0)
+    spawn_field_mode: str = "theme"
+
+
+@dataclass(frozen=True)
+class SpawnFieldTheme:
+    theme_id: str
+    output: str
+    category: str
+    spawn_types: tuple[str, ...]
+    density: float
+    min_spacing: float
+    density_profile: str = "uniform"
+    max_count: int | None = None
+
+
+@dataclass(frozen=True)
+class PlacementAsset:
+    asset_id: str
+    scale_range: tuple[float, float] = (0.55, 0.95)
+    footprint: str = "none"
+
+
+@dataclass(frozen=True)
+class BoundaryBandTheme:
+    region_kind: str
+    mesh_labels: tuple[str, ...]
+    field_labels: tuple[str, ...]
+    baked_field_labels: tuple[str, ...] = ()
+    radius: float = 6.0
+    density: float = 0.08
+    min_spacing: float = 0.75
+    max_count: int = 48
+    mesh_scale: float = 0.85
+
+
+@dataclass(frozen=True)
+class OpenGapTheme:
+    region_kind: str
+    kind_a: str
+    kind_b: str
+    mesh_labels: tuple[str, ...]
+    field_labels: tuple[str, ...]
+    mesh_salt: int
+    field_salt: int
+    radius: float = 8.0
+    density: float = 0.09
+    min_spacing: float = 0.7
+
+
+@dataclass(frozen=True)
+class PlacementThemeLibrary:
+    assets: dict[str, PlacementAsset] = field(default_factory=dict)
+    anchor_themes: dict[str, AnchorClusterTheme] = field(default_factory=dict)
+    region_theme_pools: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    boundary_themes: dict[str, BoundaryBandTheme] = field(default_factory=dict)
+    open_gap_themes: dict[str, OpenGapTheme] = field(default_factory=dict)
 
 
 @dataclass
@@ -133,6 +198,7 @@ class SemanticRegion:
 class PlacementResult:
     meshes: list[PlacedMesh]
     tile_data: list[TileData] = field(default_factory=list)
+    spawn_fields: list[SpawnField] = field(default_factory=list)
 
 
 # OSM region -> ADE20K terrain label whose layer_kind_map entry is the layer

@@ -115,85 +115,65 @@ class ParkRoadTransitionRule(TransitionRule):
 
 
 def _mesh(
-    label: p.AssetLabel,
+    label: str,
     center: np.ndarray,
     yaw: float,
     seed: int,
+    scale_range: tuple[float, float] = (0.65, 1.05),
 ) -> p.PlacedMesh:
     rng = np.random.default_rng(seed)
     return p.PlacedMesh(
-        label=label.value,
+        label=label,
         center=np.array([center[0], center[1]], dtype=np.float64),
-        size_scale=float(rng.uniform(0.65, 1.05)),
+        size_scale=float(rng.uniform(*scale_range)),
         yaw=float(yaw),
     )
 
 
-def place_open_gap_meshes(
-    ctx: p.PlacementContext, budget: int
-) -> list[p.PlacedMesh]:
-    """Fill unlabeled gaps between nearby semantic regions.
-
-    OSM polygons often mark only the hard feature footprint, while the visible
-    transition zone around it is wider. This helper samples the open space
-    between neighboring semantic boundaries and rejects points that fall inside
-    known feature regions.
-    """
-    if budget <= 0:
+def _open_gap_candidates(
+    region: p.RegionMap,
+    starts_a: np.ndarray,
+    ends_a: np.ndarray,
+    starts_b: np.ndarray,
+    ends_b: np.ndarray,
+    max_candidates: int = 96,
+) -> list[tuple[int, np.ndarray, float]]:
+    if starts_a.shape[0] == 0 or starts_b.shape[0] == 0:
         return []
-    region = ctx.region
-    meshes: list[p.PlacedMesh] = []
-    pair_specs = (
-        (
-            p.SemanticKind.WATER,
-            p.SemanticKind.RESIDENTIAL,
-            (
-                p.AssetLabel.REEDS_CLUSTER,
-                p.AssetLabel.ROCK_STACK_C,
-                p.AssetLabel.GRASS_PATCH_B,
-                p.AssetLabel.FLOWER_BLUE_SINGLE,
-                p.AssetLabel.TREE_LARGE_ROUND_A,
-                p.AssetLabel.WOODEN_BENCH,
-                p.AssetLabel.GLOW_CRYSTAL_CLUSTER,
-            ),
-            0xF1,
-        ),
-        (
-            p.SemanticKind.ROAD,
-            p.SemanticKind.RESIDENTIAL,
-            (
-                p.AssetLabel.WOODEN_BENCH,
-                p.AssetLabel.LAMP_ROUND_TOP,
-                p.AssetLabel.HEDGE_SEGMENT,
-                p.AssetLabel.GRASS_PATCH_B,
-                p.AssetLabel.FLOWER_YELLOW_SINGLE,
-                p.AssetLabel.TREE_LARGE_ROUND_A,
-                p.AssetLabel.ROCK_STACK_C,
-                p.AssetLabel.SIMPLE_COTTAGE,
-                p.AssetLabel.GLOW_CRYSTAL_CLUSTER,
-            ),
-            0xF2,
-        ),
-    )
-    for kind_a, kind_b, labels, salt in pair_specs:
-        starts_a, ends_a = _segments_for_kind(region, kind_a)
-        starts_b, ends_b = _segments_for_kind(region, kind_b)
-        meshes.extend(
-            _open_gap_meshes(
-                region,
-                ctx,
-                starts_a,
-                ends_a,
-                starts_b,
-                ends_b,
-                labels,
-                salt,
-                max_meshes=budget - len(meshes),
+    candidates: list[tuple[int, np.ndarray, float]] = []
+    for idx in range(starts_a.shape[0]):
+        a = starts_a[idx]
+        b = ends_a[idx]
+        d = b - a
+        length = float(np.linalg.norm(d))
+        if length < 1e-6:
+            continue
+        tangent = d / length
+        yaw = float(math.atan2(tangent[1], tangent[0]))
+        count = max(1, int(length // 28.0))
+        for step in range(count):
+            t = (step + 0.5) / count
+            edge_point = a * (1.0 - t) + b * t
+            other_point, gap = _nearest_point_on_segments(
+                edge_point, starts_b, ends_b
             )
-        )
-        if len(meshes) >= budget:
-            return meshes[:budget]
-    return meshes
+            if gap < 18.0 or gap > 450.0:
+                continue
+            direction = (other_point - edge_point) / max(gap, 1e-6)
+            fractions = _gap_fractions(gap)
+            for row, fraction in enumerate(fractions):
+                center = edge_point + direction * (gap * fraction)
+                lateral = ((idx + step + row) % 3 - 1) * 2.0
+                center = center + tangent * lateral
+                if region.excluded(
+                    center.reshape(1, 2), region.cfg.road_safety_margin
+                )[0]:
+                    continue
+                candidate_idx = idx * 10_000 + step * 100 + row
+                candidates.append((candidate_idx, center, yaw))
+                if len(candidates) >= max_candidates:
+                    return candidates
+    return candidates
 
 
 def _segments_for_kind(
@@ -242,54 +222,43 @@ def _gap_fractions(gap: float) -> tuple[float, ...]:
     return tuple(float(value) for value in np.linspace(0.18, 0.82, row_count))
 
 
-def _open_gap_meshes(
-    region: p.RegionMap,
-    ctx: p.PlacementContext,
-    starts_a: np.ndarray,
-    ends_a: np.ndarray,
-    starts_b: np.ndarray,
-    ends_b: np.ndarray,
-    labels: tuple[p.AssetLabel, ...],
+def _spawn_field(
+    center: np.ndarray,
+    region_kind: str,
+    idx: int,
+    labels: tuple[str, ...],
     salt: int,
-    max_meshes: int = 96,
-) -> list[p.PlacedMesh]:
-    if starts_a.shape[0] == 0 or starts_b.shape[0] == 0:
-        return []
-    meshes: list[p.PlacedMesh] = []
-    for idx in range(starts_a.shape[0]):
-        a = starts_a[idx]
-        b = ends_a[idx]
-        d = b - a
-        length = float(np.linalg.norm(d))
-        if length < 1e-6:
-            continue
-        tangent = d / length
-        yaw = float(math.atan2(tangent[1], tangent[0]))
-        count = max(1, int(length // 28.0))
-        for step in range(count):
-            t = (step + 0.5) / count
-            edge_point = a * (1.0 - t) + b * t
-            other_point, gap = _nearest_point_on_segments(
-                edge_point, starts_b, ends_b
+    assets: dict[str, p.PlacementAsset] | None = None,
+    radius: float = 8.0,
+    density: float = 0.09,
+    min_spacing: float = 0.7,
+) -> p.SpawnField:
+    weight = 1.0 / max(1, len(labels))
+    return p.SpawnField(
+        field_id=f"{p.SpawnCategory.VEGETATION.value}:gap:{region_kind}:{idx}",
+        category=p.SpawnCategory.VEGETATION.value,
+        region_kind=region_kind,
+        shape=p.SpawnFieldShape(
+            points=np.array([[center[0], center[1]]], dtype=np.float64),
+            radius=radius,
+        ),
+        seed=p._seed_from_id(idx + 1, salt),
+        spawn_types=[
+            p.SpawnTypeWeight(
+                label=label,
+                weight=weight,
+                scale_range=(
+                    assets[label].scale_range
+                    if assets is not None and label in assets
+                    else (0.55, 0.95)
+                ),
             )
-            if gap < 18.0 or gap > 450.0:
-                continue
-            direction = (other_point - edge_point) / max(gap, 1e-6)
-            fractions = _gap_fractions(gap)
-            for row, fraction in enumerate(fractions):
-                center = edge_point + direction * (gap * fraction)
-                lateral = ((idx + step + row) % 3 - 1) * 2.0
-                center = center + tangent * lateral
-                if region.excluded(
-                    center.reshape(1, 2), region.cfg.road_safety_margin
-                )[0]:
-                    continue
-                label = labels[(idx + step + row) % len(labels)]
-                seed = p._seed_from_id(idx + step + row * 101 + 1, salt)
-                p.try_place_mesh(ctx, meshes, _mesh(label, center, yaw, seed))
-                if len(meshes) >= max_meshes:
-                    return meshes
-    return meshes
+            for label in labels
+        ],
+        density=density,
+        max_count=max(1, int(radius * radius * density)),
+        min_spacing=min_spacing,
+    )
 
 
 def build_transition_rules() -> dict[frozenset[str], TransitionRule]:
