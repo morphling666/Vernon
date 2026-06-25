@@ -24,7 +24,7 @@ import time
 import unittest
 
 from engine.location.osm_gis import GISFeature, GlobalPosition
-from engine.location.placement import scatter_region
+from engine.location.placement import scatter_region, tile_local_bounds
 
 EARTH_RADIUS = 6371000
 _ANCHOR = GlobalPosition(30.0, 120.0, 0.0)
@@ -159,7 +159,20 @@ class PlaceOsmRegionPerfTest(unittest.TestCase):
 
             for _it in range(self._iters):
                 t0 = time.perf_counter()
-                result = scatter_region(features, _ANCHOR)
+                clip_bounds = tile_local_bounds(
+                    _ANCHOR,
+                    EARTH_RADIUS,
+                    self._tile_index.fid,
+                    self._tile_index.lod,
+                    self._tile_index.u_idx,
+                    self._tile_index.v_idx,
+                    self._Planet._CUBE_FACE_BASIS,
+                )
+                result = scatter_region(
+                    features,
+                    _ANCHOR,
+                    clip_bounds=clip_bounds,
+                )
                 scatter_ms.append(1000.0 * (time.perf_counter() - t0))
                 mesh_count = len(result.meshes)
 

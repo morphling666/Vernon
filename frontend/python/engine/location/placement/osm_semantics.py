@@ -197,20 +197,6 @@ def _layer_type_of(feature: GISFeature) -> LayerType | None:
     return None
 
 
-def _biome_of(feature: GISFeature, cfg: PlacementConfig) -> str | None:
-    tags = feature.tags
-    if tags.get("landuse") in cfg.landuse_biome:
-        return cfg.landuse_biome[tags["landuse"]]
-    if tags.get("leisure") in cfg.leisure_biome:
-        return cfg.leisure_biome[tags["leisure"]]
-    if tags.get("natural") in cfg.natural_biome:
-        return cfg.natural_biome[tags["natural"]]
-    if _layer_type_of(feature) == LayerType.LANDUSE:
-        # Generic green landuse we don't have a specific biome for.
-        return "park"
-    return None
-
-
 def _semantic_kind_of(feature: GISFeature, cfg: PlacementConfig) -> str | None:
     tags = feature.tags
     layer_type = _layer_type_of(feature)
@@ -233,7 +219,7 @@ def _semantic_kind_of(feature: GISFeature, cfg: PlacementConfig) -> str | None:
         return SemanticKind.GENERIC_LANDUSE
     if layer_type in (LayerType.ROAD, LayerType.WATER, LayerType.BUILDING):
         return layer_type.value
-    return _biome_of(feature, cfg)
+    return None
 
 
 def _waterway_half_width_meters(tags: dict, cfg: PlacementConfig) -> float:

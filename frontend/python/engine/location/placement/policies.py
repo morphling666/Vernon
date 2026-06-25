@@ -8,6 +8,7 @@ import numpy as np
 
 from engine.location.placement.footprint import (
     PlacementContext,
+    mesh_footprint,
     try_place_mesh,
 )
 from engine.location.placement.geometry import (
@@ -17,34 +18,24 @@ from engine.location.placement.geometry import (
 )
 from engine.location.placement.models import (
     AnchorClusterTheme,
-    MeshFootprint,
+    BakedScatterField,
+    FieldConfig,
+    FieldEntry,
+    FieldShape,
     OpenGapTheme,
     PlacedMesh,
     PlacementAsset,
+    RuntimeSpawnField,
     SemanticRegion,
-    SpawnCategory,
-    SpawnField,
-    SpawnFieldShape,
-    SpawnFieldTheme,
-    SpawnTypeWeight,
 )
-from engine.location.placement.scatter import (
-    _place_clustered_vegetation,
-    _seed_from_id,
-)
-
-
-@dataclass
-class LayerEdit:
-    target_weights: np.ndarray
-    strength: float
+from engine.location.placement.scatter import _seed_from_id
 
 
 @dataclass
 class PlacementContribution:
     meshes: list[PlacedMesh] = field(default_factory=list)
-    spawn_fields: list[SpawnField] = field(default_factory=list)
-    layer_edits: list[LayerEdit] = field(default_factory=list)
+    baked_scatter_fields: list[BakedScatterField] = field(default_factory=list)
+    spawn_fields: list[RuntimeSpawnField] = field(default_factory=list)
 
 
 @dataclass
@@ -53,8 +44,8 @@ class PlacementPolicyContext:
     semantic: SemanticRegion
     budget: int | None = None
     meshes: list[PlacedMesh] = field(default_factory=list)
-    spawn_fields: list[SpawnField] = field(default_factory=list)
-    reserved_zones: list[MeshFootprint] = field(default_factory=list)
+    baked_scatter_fields: list[BakedScatterField] = field(default_factory=list)
+    spawn_fields: list[RuntimeSpawnField] = field(default_factory=list)
 
 
 class PlacementPolicy:
@@ -62,17 +53,12 @@ class PlacementPolicy:
         return PlacementContribution()
 
 
-def _label_value(label: str) -> str:
-    return label
-
-
 def _scale_for(
     label: str,
     assets: Mapping[str, PlacementAsset] | None = None,
 ) -> tuple[float, float]:
-    label_value = _label_value(label)
-    if assets is not None and label_value in assets:
-        return assets[label_value].scale_range
+    if assets is not None and label in assets:
+        return assets[label].scale_range
     return (0.55, 0.95)
 
 
@@ -85,16 +71,26 @@ def _mesh(
 ) -> PlacedMesh:
     lo, hi = _scale_for(label, assets)
     return PlacedMesh(
-        label=_label_value(label),
+        label=label,
         center=np.array([center[0], center[1]], dtype=np.float64),
         size_scale=float(rng.uniform(lo, hi)),
         yaw=float(rng.uniform(0.0, 2.0 * math.pi) if yaw is None else yaw),
     )
 
 
-def _valid_center(ctx: PlacementContext, center: np.ndarray) -> bool:
-    point = center.reshape(1, 2)
-    return not bool(ctx.region.excluded(point, ctx.cfg.road_safety_margin)[0])
+def _valid_mesh_location(
+    ctx: PlacementContext,
+    mesh: PlacedMesh,
+    owner: SemanticRegion | None = None,
+) -> bool:
+    footprint = mesh_footprint(mesh, cfg=ctx.cfg)
+    return not bool(
+        ctx.region.exclude_footprints(
+            footprint.center.reshape(1, 2),
+            np.array([footprint.radius], dtype=np.float64),
+            ignore_region=owner,
+        )[0]
+    )
 
 
 def _try_region_mesh(
@@ -108,9 +104,31 @@ def _try_region_mesh(
         and not _points_in_polygon(mesh.center.reshape(1, 2), region.ring)[0]
     ):
         return False
-    if not _valid_center(ctx, mesh.center):
+    if not _valid_mesh_location(ctx, mesh, owner=region):
         return False
     return try_place_mesh(ctx, meshes, mesh)
+
+
+def _field_config(
+    center: np.ndarray,
+    radius: float,
+    seed: int,
+    entries: list[FieldEntry],
+    density: float,
+    max_count: int | None,
+    min_spacing: float,
+) -> FieldConfig:
+    return FieldConfig(
+        shape=FieldShape(
+            points=np.array([[center[0], center[1]]], dtype=np.float64),
+            radius=radius,
+        ),
+        seed=seed,
+        spawn_types=entries,
+        density=density,
+        max_count=max_count,
+        min_spacing=min_spacing,
+    )
 
 
 class AnchorClusterPolicy(PlacementPolicy):
@@ -124,27 +142,15 @@ class AnchorClusterPolicy(PlacementPolicy):
         region = ctx.semantic
         if region.ring is None:
             return PlacementContribution()
-        if region.biome is not None and ctx.budget is not None:
-            return PlacementContribution(
-                meshes=_place_clustered_vegetation(
-                    ctx.placement,
-                    region.feature,
-                    region.biome,
-                    region.ring,
-                    ctx.budget,
-                ),
-                spawn_fields=self._biome_spawn_fields(ctx),
-            )
-
         plan = self._anchor_plan(region)
         if plan is None:
             return PlacementContribution()
         radius, anchors = plan
         meshes = self._place_meshes(ctx.placement, region, anchors)
-        fields = self._place_spawn_fields(
+        fields = self._place_baked_scatter_fields(
             ctx.placement, region, anchors, radius
         )
-        return PlacementContribution(meshes=meshes, spawn_fields=fields)
+        return PlacementContribution(meshes=meshes, baked_scatter_fields=fields)
 
     def _anchor_plan(
         self, region: SemanticRegion
@@ -285,86 +291,27 @@ class AnchorClusterPolicy(PlacementPolicy):
             )
         return meshes
 
-    def _place_spawn_fields(
+    def _place_baked_scatter_fields(
         self,
         ctx: PlacementContext,
         region: SemanticRegion,
         anchors: list[np.ndarray],
         radius: float,
-    ) -> list[SpawnField]:
+    ) -> list[BakedScatterField]:
         themes = self.themes
         if not themes:
-            if region.biome is not None:
-                return self._biome_spawn_fields(
-                    PlacementPolicyContext(ctx, region, None)
-                )
             return []
-        if region.biome is not None and all(
-            theme.spawn_field_mode == "biome" for theme in themes
-        ):
-            return self._biome_spawn_fields(
-                PlacementPolicyContext(ctx, region, None)
-            )
-        fields: list[SpawnField] = []
+        fields: list[BakedScatterField] = []
         for idx, anchor in enumerate(anchors):
             theme = themes[(region.feature.osm_id + idx) % len(themes)]
             fields.append(
-                self._theme_spawn_field(ctx, region, anchor, radius, theme, idx)
+                self._theme_baked_scatter_field(
+                    ctx, region, anchor, radius, theme, idx
+                )
             )
         return fields
 
-    def _biome_spawn_fields(
-        self, ctx: PlacementPolicyContext
-    ) -> list[SpawnField]:
-        region = ctx.semantic
-        plan = self._anchor_plan(region)
-        if plan is None:
-            return []
-        radius, anchors = plan
-        biome = region.biome or region.kind
-        eligible = [
-            (veg, float(weight))
-            for veg in ctx.placement.cfg.vegetation
-            if (weight := veg.rarity.get(biome, 0.0)) > 0.0
-        ]
-        if not eligible:
-            return []
-        spawn_types = [
-            SpawnTypeWeight(
-                label=veg.label,
-                weight=weight,
-                scale_range=veg.size_range,
-            )
-            for veg, weight in eligible
-        ]
-        density = sum(
-            weight / max(veg.spacing * veg.spacing, 1e-6)
-            for veg, weight in eligible
-        )
-        min_spacing = min(veg.spacing for veg, _ in eligible)
-        max_count = sum(veg.num_limit for veg, _ in eligible)
-        return [
-            SpawnField(
-                field_id=(
-                    f"{SpawnCategory.VEGETATION.value}:"
-                    f"{region.feature.osm_id}:{biome}:{idx}"
-                ),
-                category=SpawnCategory.VEGETATION.value,
-                region_kind=biome,
-                shape=SpawnFieldShape(
-                    points=np.array([[anchor[0], anchor[1]]], dtype=np.float64),
-                    radius=radius,
-                ),
-                seed=_seed_from_id(region.feature.osm_id, 0x51A7 + idx),
-                spawn_types=spawn_types,
-                density=float(density),
-                max_count=max_count,
-                min_spacing=float(min_spacing),
-            )
-            for idx, anchor in enumerate(anchors)
-        ]
-
-    def _theme_spawn_field(
+    def _theme_baked_scatter_field(
         self,
         ctx: PlacementContext,
         region: SemanticRegion,
@@ -372,33 +319,28 @@ class AnchorClusterPolicy(PlacementPolicy):
         radius: float,
         theme: AnchorClusterTheme,
         anchor_idx: int,
-    ) -> SpawnField:
+    ) -> BakedScatterField:
         labels = theme.field_labels or theme.support_labels
         weight = 1.0 / max(1, len(labels))
         spawn_types = [
-            SpawnTypeWeight(
+            FieldEntry(
                 label=label,
                 weight=weight,
                 scale_range=_scale_for(label, ctx.cfg.theme_library.assets),
             )
             for label in labels
         ]
-        return SpawnField(
-            field_id=(
-                f"{SpawnCategory.VEGETATION.value}:"
-                f"{region.feature.osm_id}:{theme.theme_id}:{anchor_idx}"
-            ),
-            category=SpawnCategory.VEGETATION.value,
+        return BakedScatterField(
             region_kind=theme.theme_id,
-            shape=SpawnFieldShape(
-                points=np.array([[anchor[0], anchor[1]]], dtype=np.float64),
-                radius=radius,
+            config=_field_config(
+                anchor,
+                radius,
+                _seed_from_id(region.feature.osm_id, 0x51A7 + anchor_idx),
+                spawn_types,
+                0.08,
+                max(1, int(radius * radius * 0.08)),
+                0.75,
             ),
-            seed=_seed_from_id(region.feature.osm_id, 0x51A7 + anchor_idx),
-            spawn_types=spawn_types,
-            density=0.08,
-            max_count=max(1, int(radius * radius * 0.08)),
-            min_spacing=0.75,
         )
 
 
@@ -418,8 +360,10 @@ class OpenGapPolicy(PlacementPolicy):
         )
         plan = self._open_gap_plan(ctx.placement, ctx.budget, specs)
         meshes = self._place_meshes(ctx.placement, ctx.budget, plan)
-        fields = self._place_spawn_fields(ctx.placement, ctx.budget, plan)
-        return PlacementContribution(meshes=meshes, spawn_fields=fields)
+        fields = self._place_baked_scatter_fields(
+            ctx.placement, ctx.budget, plan
+        )
+        return PlacementContribution(meshes=meshes, baked_scatter_fields=fields)
 
     def _open_gap_plan(
         self,
@@ -472,35 +416,38 @@ class OpenGapPolicy(PlacementPolicy):
                 label = gap.spec.mesh_labels[
                     candidate_idx % len(gap.spec.mesh_labels)
                 ]
+                mesh = transition._mesh(
+                    label,
+                    center,
+                    yaw,
+                    _seed_from_id(candidate_idx + 1, gap.spec.mesh_salt),
+                    _scale_for(label, ctx.cfg.theme_library.assets),
+                )
+                if not _valid_mesh_location(ctx, mesh):
+                    continue
                 try_place_mesh(
                     ctx,
                     meshes,
-                    transition._mesh(
-                        label,
-                        center,
-                        yaw,
-                        _seed_from_id(candidate_idx + 1, gap.spec.mesh_salt),
-                        _scale_for(label, ctx.cfg.theme_library.assets),
-                    ),
+                    mesh,
                 )
                 if len(meshes) >= open_gap_budget:
                     return meshes[:open_gap_budget]
         return meshes
 
-    def _place_spawn_fields(
+    def _place_baked_scatter_fields(
         self,
         ctx: PlacementContext,
         budget: int | None,
         plan: tuple[_OpenGapPlan, ...],
-    ) -> list[SpawnField]:
+    ) -> list[BakedScatterField]:
         from engine.location.rules import transition_rule as transition
 
         open_gap_budget = int(budget or 0)
-        fields: list[SpawnField] = []
+        fields: list[BakedScatterField] = []
         for gap in plan:
             for candidate_idx, center, _ in gap.candidates:
                 fields.append(
-                    transition._spawn_field(
+                    transition._baked_scatter_field(
                         center,
                         gap.spec.region_kind,
                         candidate_idx,
@@ -517,42 +464,6 @@ class OpenGapPolicy(PlacementPolicy):
         return fields
 
 
-class SpawnFieldPolicy(PlacementPolicy):
-    def __init__(self, theme: SpawnFieldTheme):
-        self.theme = theme
-
-    def apply(self, ctx: PlacementPolicyContext) -> PlacementContribution:
-        region = ctx.semantic
-        if region.ring is None:
-            return PlacementContribution()
-        area, centroid = _ring_area_centroid(region.ring)
-        if area <= 0.0:
-            return PlacementContribution()
-        radius = float(math.sqrt(area / math.pi))
-        weight = 1.0 / max(1, len(self.theme.spawn_types))
-        field = SpawnField(
-            field_id=(
-                f"{self.theme.category}:"
-                f"{region.feature.osm_id}:{self.theme.theme_id}:0"
-            ),
-            category=self.theme.category,
-            region_kind=self.theme.theme_id,
-            shape=SpawnFieldShape(
-                points=np.array([[centroid[0], centroid[1]]], dtype=np.float64),
-                radius=radius,
-            ),
-            seed=_seed_from_id(region.feature.osm_id, 0x5F1E1D),
-            spawn_types=[
-                SpawnTypeWeight(label=label, weight=weight)
-                for label in self.theme.spawn_types
-            ],
-            density=float(self.theme.density),
-            max_count=self.theme.max_count,
-            min_spacing=float(self.theme.min_spacing),
-        )
-        return PlacementContribution(spawn_fields=[field])
-
-
 def boundary_mesh(
     label: str,
     center: np.ndarray,
@@ -560,14 +471,14 @@ def boundary_mesh(
     size_scale: float = 0.85,
 ) -> PlacedMesh:
     return PlacedMesh(
-        label=_label_value(label),
+        label=label,
         center=np.array([center[0], center[1]], dtype=np.float64),
         size_scale=float(size_scale),
         yaw=float(yaw),
     )
 
 
-def boundary_vegetation_field(
+def boundary_baked_scatter_field(
     region: SemanticRegion,
     center: np.ndarray,
     region_kind: str,
@@ -577,65 +488,65 @@ def boundary_vegetation_field(
     density: float,
     min_spacing: float,
     assets: Mapping[str, PlacementAsset] | None = None,
-) -> SpawnField:
+) -> BakedScatterField:
     weight = 1.0 / max(1, len(labels))
-    return SpawnField(
-        field_id=(
-            f"{SpawnCategory.VEGETATION.value}:"
-            f"{region.feature.osm_id}:{region_kind}:{idx}"
-        ),
-        category=SpawnCategory.VEGETATION.value,
+    entries = [
+        FieldEntry(
+            label=label,
+            weight=weight,
+            scale_range=_scale_for(label, assets),
+        )
+        for label in labels
+    ]
+    return BakedScatterField(
         region_kind=region_kind,
-        shape=SpawnFieldShape(
-            points=np.array([[center[0], center[1]]], dtype=np.float64),
-            radius=radius,
+        config=_field_config(
+            center,
+            radius,
+            _seed_from_id(region.feature.osm_id, 0xB000 + idx),
+            entries,
+            density,
+            max(1, int(radius * radius * density)),
+            min_spacing,
         ),
-        seed=_seed_from_id(region.feature.osm_id, 0xB000 + idx),
-        spawn_types=[
-            SpawnTypeWeight(
-                label=_label_value(label),
-                weight=weight,
-                scale_range=_scale_for(label, assets),
-            )
-            for label in labels
-        ],
-        density=density,
-        max_count=max(1, int(radius * radius * density)),
-        min_spacing=min_spacing,
     )
 
 
-def _spawn_field_meshes(
+def bake_scatter_field_meshes(
     ctx: PlacementContext,
     region: SemanticRegion,
-    field: SpawnField,
-    yaw: float,
-    mesh_labels: tuple[str, ...],
+    field: BakedScatterField,
+    max_meshes: int | None = None,
 ) -> list[PlacedMesh]:
     meshes: list[PlacedMesh] = []
-    tangent = np.array([math.cos(yaw), math.sin(yaw)], dtype=np.float64)
+    field_yaw = 0.0
+    if field.config.spawn_types:
+        yaw_range = field.config.spawn_types[0].yaw_range
+        if yaw_range is not None:
+            field_yaw = float(yaw_range[0])
+    tangent = np.array(
+        [math.cos(field_yaw), math.sin(field_yaw)], dtype=np.float64
+    )
     normal = np.array([-tangent[1], tangent[0]], dtype=np.float64)
-    mesh_label_values = {_label_value(label) for label in mesh_labels}
-    mesh_types = [
-        entry for entry in field.spawn_types if entry.label in mesh_label_values
-    ]
-    for idx, entry in enumerate(mesh_types):
-        rng = np.random.default_rng(_seed_from_id(field.seed, 0x500 + idx))
+    for idx, entry in enumerate(field.config.spawn_types):
+        if max_meshes is not None and len(meshes) >= max_meshes:
+            break
+        rng = np.random.default_rng(
+            _seed_from_id(field.config.seed, 0x500 + idx)
+        )
         side = -1.0 if idx % 2 else 1.0
-        offset = normal * (field.radius * 0.72 * side)
+        offset = normal * (field.config.radius * 0.72 * side)
         jitter = tangent * float(rng.uniform(-1.5, 1.5))
-        center = field.center + offset + jitter
+        center = field.config.center + offset + jitter
         if (
             region.ring is not None
             and not _points_in_polygon(center.reshape(1, 2), region.ring)[0]
         ):
-            center = field.center - offset + jitter
+            center = field.config.center - offset + jitter
         if (
             region.ring is not None
             and not _points_in_polygon(center.reshape(1, 2), region.ring)[0]
         ):
-            continue
-        if ctx.region.excluded(center.reshape(1, 2), 0.0)[0]:
             continue
         scale_range = entry.scale_range or _scale_for(
             entry.label, ctx.cfg.theme_library.assets
@@ -644,9 +555,33 @@ def _spawn_field_meshes(
             label=entry.label,
             center=np.array([center[0], center[1]], dtype=np.float64),
             size_scale=float(rng.uniform(*scale_range)),
-            yaw=float(rng.uniform(0.0, 2.0 * math.pi)),
+            yaw=float(rng.uniform(*(entry.yaw_range or (0.0, 2.0 * math.pi)))),
         )
+        footprint = mesh_footprint(mesh, cfg=ctx.cfg)
+        if ctx.region.exclude_footprints(
+            footprint.center.reshape(1, 2),
+            np.array([footprint.radius], dtype=np.float64),
+            ignore_region=region,
+        )[0]:
+            continue
         try_place_mesh(ctx, meshes, mesh)
+    return meshes
+
+
+def bake_scatter_fields(
+    ctx: PlacementContext,
+    region: SemanticRegion,
+    fields: list[BakedScatterField],
+    max_meshes: int | None = None,
+) -> list[PlacedMesh]:
+    meshes: list[PlacedMesh] = []
+    for scatter_field in fields:
+        if max_meshes is not None and len(meshes) >= max_meshes:
+            break
+        remaining = None if max_meshes is None else max_meshes - len(meshes)
+        meshes.extend(
+            bake_scatter_field_meshes(ctx, region, scatter_field, remaining)
+        )
     return meshes
 
 
@@ -676,6 +611,25 @@ def _sample_boundary_with_yaw(
     return samples
 
 
+def _nudge_inside_region(
+    region: SemanticRegion,
+    point: np.ndarray,
+    yaw: float,
+    distance: float,
+) -> np.ndarray:
+    if region.ring is None or distance <= 0.0:
+        return point
+    normal = np.array([-math.sin(yaw), math.cos(yaw)], dtype=np.float64)
+    candidates = (
+        point + normal * distance,
+        point - normal * distance,
+    )
+    for candidate in candidates:
+        if _points_in_polygon(candidate.reshape(1, 2), region.ring)[0]:
+            return candidate
+    return point
+
+
 class BoundaryBandPolicy(PlacementPolicy):
     def __init__(self, region_kind: str):
         self.region_kind = region_kind
@@ -696,46 +650,70 @@ class BoundaryBandPolicy(PlacementPolicy):
         theme = ctx.placement.cfg.theme_library.boundary_themes[
             self.region_kind
         ]
-        meshes: list[PlacedMesh] = []
+        baked_fields: list[BakedScatterField] = []
+        boundary_mesh_count = 0
         for idx, (point, yaw) in enumerate(samples):
-            if ctx.placement.region.excluded(point.reshape(1, 2), 0.0)[0]:
+            if ctx.placement.region.exclude_all(
+                point.reshape(1, 2), ignore_region=ctx.semantic
+            )[0]:
                 continue
-            label = theme.mesh_labels[idx % len(theme.mesh_labels)]
-            try_place_mesh(
-                ctx.placement,
-                meshes,
-                boundary_mesh(label, point, yaw, theme.mesh_scale),
+            labels = tuple(
+                dict.fromkeys((*theme.field_labels, *theme.baked_field_labels))
             )
-            if len(meshes) >= theme.max_count:
-                break
-        fields: list[SpawnField] = []
-        for idx, (point, yaw) in enumerate(samples):
-            if ctx.placement.region.excluded(point.reshape(1, 2), 0.0)[0]:
-                continue
-            field = boundary_vegetation_field(
+            field = boundary_baked_scatter_field(
                 ctx.semantic,
                 point,
                 "residential_edge",
                 idx,
-                theme.field_labels,
+                labels,
                 radius=theme.radius,
                 density=theme.density,
                 min_spacing=theme.min_spacing,
                 assets=ctx.placement.cfg.theme_library.assets,
             )
-            fields.append(field)
-            meshes.extend(
-                _spawn_field_meshes(
-                    ctx.placement,
-                    ctx.semantic,
-                    field,
-                    yaw,
-                    theme.baked_field_labels,
-                )
-            )
-            if len(fields) >= theme.max_count:
+            for entry in field.config.spawn_types:
+                entry.yaw_range = entry.yaw_range or (yaw, yaw)
+            baked_fields.append(field)
+            if len(baked_fields) >= theme.max_count:
                 break
-        return PlacementContribution(meshes=meshes, spawn_fields=fields)
+        boundary_meshes: list[PlacedMesh] = []
+        for idx, (point, yaw) in enumerate(samples):
+            if ctx.placement.region.exclude_all(
+                point.reshape(1, 2), ignore_region=ctx.semantic
+            )[0]:
+                continue
+            label = theme.mesh_labels[idx % len(theme.mesh_labels)]
+            mesh = boundary_mesh(label, point, yaw, theme.mesh_scale)
+            footprint = mesh_footprint(mesh, cfg=ctx.placement.cfg)
+            inset = (
+                float(footprint.box_size[1]) * 0.5 + 0.05
+                if footprint.box_size is not None
+                else footprint.radius
+            )
+            mesh.center = _nudge_inside_region(ctx.semantic, point, yaw, inset)
+            placed = try_place_mesh(
+                ctx.placement,
+                boundary_meshes,
+                mesh,
+            )
+            if placed:
+                boundary_mesh_count += 1
+            if boundary_mesh_count >= theme.max_count:
+                break
+        baked_meshes = bake_scatter_fields(
+            ctx.placement, ctx.semantic, baked_fields
+        )
+        # Keep boundary foliage visible under low mesh budgets without pushing
+        # structural fence/hedge markers completely past the global cap.
+        priority_tree_count = min(4, len(baked_meshes))
+        return PlacementContribution(
+            meshes=[
+                *baked_meshes[:priority_tree_count],
+                *boundary_meshes,
+                *baked_meshes[priority_tree_count:],
+            ],
+            baked_scatter_fields=baked_fields,
+        )
 
     def _water(self, ctx: PlacementPolicyContext) -> PlacementContribution:
         samples = _sample_boundary_with_yaw(ctx.semantic)
@@ -753,7 +731,7 @@ class BoundaryBandPolicy(PlacementPolicy):
             if len(meshes) >= theme.max_count:
                 break
         fields = [
-            boundary_vegetation_field(
+            boundary_baked_scatter_field(
                 ctx.semantic,
                 point,
                 "water_bank",
@@ -766,7 +744,7 @@ class BoundaryBandPolicy(PlacementPolicy):
             )
             for idx, (point, _) in enumerate(samples)
         ][: theme.max_count]
-        return PlacementContribution(meshes=meshes, spawn_fields=fields)
+        return PlacementContribution(meshes=meshes, baked_scatter_fields=fields)
 
     def _road(self, ctx: PlacementPolicyContext) -> PlacementContribution:
         centers = self._shoulder_centers(ctx.placement, ctx.semantic)
@@ -782,7 +760,7 @@ class BoundaryBandPolicy(PlacementPolicy):
                 boundary_mesh(label, center, yaw, theme.mesh_scale),
             )
         fields = [
-            boundary_vegetation_field(
+            boundary_baked_scatter_field(
                 ctx.semantic,
                 center,
                 "road_shoulder",
@@ -795,7 +773,7 @@ class BoundaryBandPolicy(PlacementPolicy):
             )
             for idx, step, center, _ in centers
         ][: theme.max_count]
-        return PlacementContribution(meshes=meshes, spawn_fields=fields)
+        return PlacementContribution(meshes=meshes, baked_scatter_fields=fields)
 
     def _shoulder_centers(
         self, ctx: PlacementContext, region: SemanticRegion
@@ -819,7 +797,7 @@ class BoundaryBandPolicy(PlacementPolicy):
                 center = center + normal * (
                     ctx.region.cfg.road_safety_margin + 5.0
                 )
-                if ctx.region.excluded(center.reshape(1, 2), 0.0)[0]:
+                if ctx.region.exclude_all(center.reshape(1, 2))[0]:
                     continue
                 centers.append(
                     (idx, step, center, math.atan2(tangent[1], tangent[0]))
@@ -832,10 +810,10 @@ class BoundaryBandPolicy(PlacementPolicy):
 __all__ = [
     "AnchorClusterPolicy",
     "BoundaryBandPolicy",
-    "LayerEdit",
     "OpenGapPolicy",
     "PlacementContribution",
     "PlacementPolicy",
     "PlacementPolicyContext",
-    "SpawnFieldPolicy",
+    "bake_scatter_field_meshes",
+    "bake_scatter_fields",
 ]

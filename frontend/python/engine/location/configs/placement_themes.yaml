@@ -8,8 +8,6 @@ scenic_labels:
   - glow_crystal_cluster
   - friendly_ruin_arch
 
-default_spawn_field_mode: biome
-
 themes:
   park_tree_cluster:
     output: static

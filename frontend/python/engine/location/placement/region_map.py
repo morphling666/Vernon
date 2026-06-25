@@ -14,7 +14,6 @@ from engine.location.placement.geometry import (
 )
 from engine.location.placement.models import LayerType, SemanticRegion
 from engine.location.placement.osm_semantics import (
-    _biome_of,
     _layer_type_of,
     _lonlat_ring_to_local,
     _polygon_rings,
@@ -22,34 +21,110 @@ from engine.location.placement.osm_semantics import (
     _waterway_half_width_meters,
 )
 
+_SPATIAL_GRID_SIZE = 32
+
+
+class _SpatialIndex:
+    def __init__(
+        self,
+        regions: list[SemanticRegion],
+        bounds: tuple[np.ndarray, np.ndarray] | None,
+    ):
+        self.regions = regions
+        self.cells: dict[tuple[int, int], list[int]] = {}
+        self.bounds_min, self.bounds_max = self._index_bounds(regions, bounds)
+        extent = self.bounds_max - self.bounds_min
+        extent[extent <= 1e-9] = 1.0
+        self.cell_size = extent / float(_SPATIAL_GRID_SIZE)
+        for idx, region in enumerate(regions):
+            self._insert(idx, region.bounds_min, region.bounds_max)
+
+    @staticmethod
+    def _index_bounds(
+        regions: list[SemanticRegion],
+        bounds: tuple[np.ndarray, np.ndarray] | None,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        if bounds is not None:
+            return (
+                np.asarray(bounds[0], dtype=np.float64).copy(),
+                np.asarray(bounds[1], dtype=np.float64).copy(),
+            )
+        if not regions:
+            return (
+                np.array([-1.0, -1.0], dtype=np.float64),
+                np.array([1.0, 1.0], dtype=np.float64),
+            )
+        mins = np.vstack([region.bounds_min for region in regions])
+        maxs = np.vstack([region.bounds_max for region in regions])
+        bounds_min = mins.min(axis=0)
+        bounds_max = maxs.max(axis=0)
+        if np.any(bounds_max <= bounds_min):
+            bounds_max = bounds_min + 1.0
+        return bounds_min, bounds_max
+
+    def _cell_range(
+        self, min_xy: np.ndarray, max_xy: np.ndarray
+    ) -> tuple[range, range]:
+        clipped_min = np.clip(min_xy, self.bounds_min, self.bounds_max)
+        clipped_max = np.clip(max_xy, self.bounds_min, self.bounds_max)
+        lo = np.minimum(clipped_min, clipped_max)
+        hi = np.maximum(clipped_min, clipped_max)
+        min_cell = np.floor((lo - self.bounds_min) / self.cell_size).astype(
+            np.int64
+        )
+        max_cell = np.floor((hi - self.bounds_min) / self.cell_size).astype(
+            np.int64
+        )
+        min_cell = np.clip(min_cell, 0, _SPATIAL_GRID_SIZE - 1)
+        max_cell = np.clip(max_cell, 0, _SPATIAL_GRID_SIZE - 1)
+        return (
+            range(int(min_cell[0]), int(max_cell[0]) + 1),
+            range(int(min_cell[1]), int(max_cell[1]) + 1),
+        )
+
+    def _insert(
+        self, region_idx: int, min_xy: np.ndarray, max_xy: np.ndarray
+    ) -> None:
+        xs, ys = self._cell_range(min_xy, max_xy)
+        for ix in xs:
+            for iy in ys:
+                self.cells.setdefault((ix, iy), []).append(region_idx)
+
+    def query(self, min_xy: np.ndarray, max_xy: np.ndarray) -> list[int]:
+        xs, ys = self._cell_range(min_xy, max_xy)
+        out: list[int] = []
+        seen: set[int] = set()
+        for ix in xs:
+            for iy in ys:
+                for idx in self.cells.get((ix, iy), ()):
+                    if idx in seen:
+                        continue
+                    seen.add(idx)
+                    out.append(idx)
+        return out
+
+    def point_cells(self, points: np.ndarray) -> np.ndarray:
+        clipped = np.clip(points, self.bounds_min, self.bounds_max)
+        cells = np.floor((clipped - self.bounds_min) / self.cell_size).astype(
+            np.int64
+        )
+        return np.clip(cells, 0, _SPATIAL_GRID_SIZE - 1)
+
 
 class RegionMap:
     """Local-frame view of the OSM features around an anchor."""
-
-    @staticmethod
-    def ring_bboxes(
-        rings: list[np.ndarray],
-    ) -> list[tuple[np.ndarray, np.ndarray]]:
-        return [(ring.min(axis=0), ring.max(axis=0)) for ring in rings]
 
     def __init__(
         self,
         features: list[GISFeature],
         anchor: GlobalPosition,
         cfg: PlacementConfig | None = None,
+        clip_bounds: tuple[np.ndarray, np.ndarray] | None = None,
     ):
         self._anchor = anchor
         self.cfg = cfg or PlacementConfig()
+        self._clip_bounds = clip_bounds
         self.semantic_regions: list[SemanticRegion] = []
-        self.plantable: list[tuple[GISFeature, str, np.ndarray]] = []
-        self.building_rings: list[np.ndarray] = []
-        self.water_rings: list[np.ndarray] = []
-        road_a: list[np.ndarray] = []
-        road_b: list[np.ndarray] = []
-        road_buf: list[float] = []
-        water_a: list[np.ndarray] = []
-        water_b: list[np.ndarray] = []
-        water_buf: list[float] = []
 
         for feature in features:
             layer_type = _layer_type_of(feature)
@@ -58,10 +133,15 @@ class RegionMap:
                 if local.shape[0] >= 2:
                     self.semantic_regions.append(
                         SemanticRegion(
-                            LayerType.ROAD.value, feature, line=local
+                            LayerType.ROAD.value,
+                            feature,
+                            line=local,
+                            buffer=(
+                                estimate_road_width_meters(feature.tags) * 0.5
+                                + self.cfg.road_safety_margin
+                            ),
                         )
                     )
-                self._add_road(feature, road_a, road_b, road_buf)
                 continue
             if (
                 layer_type == LayerType.WATER
@@ -71,10 +151,15 @@ class RegionMap:
                 if local.shape[0] >= 2:
                     self.semantic_regions.append(
                         SemanticRegion(
-                            LayerType.WATER.value, feature, line=local
+                            LayerType.WATER.value,
+                            feature,
+                            line=local,
+                            buffer=_waterway_half_width_meters(
+                                feature.tags, self.cfg
+                            )
+                            + self.cfg.road_safety_margin,
                         )
                     )
-                self._add_water_line(feature, water_a, water_b, water_buf)
                 continue
             rings = [
                 _lonlat_ring_to_local(r, anchor)
@@ -91,115 +176,315 @@ class RegionMap:
                         semantic_kind,
                         feature,
                         ring=outer,
-                        biome=_biome_of(feature, self.cfg),
                     )
                 )
-            if layer_type == LayerType.BUILDING:
-                self.building_rings.extend(rings)
-            elif layer_type == LayerType.WATER:
-                self.water_rings.extend(rings)
-            biome = _biome_of(feature, self.cfg)
-            if layer_type == LayerType.LANDUSE and biome is not None:
-                self.plantable.append((feature, biome, outer))
 
-        self.road_a = (
-            np.vstack(road_a) if road_a else np.zeros((0, 2), np.float64)
-        )
-        self.road_b = (
-            np.vstack(road_b) if road_b else np.zeros((0, 2), np.float64)
-        )
-        self.road_buffer = (
-            np.asarray(road_buf, np.float64)
-            if road_buf
-            else np.zeros((0,), np.float64)
-        )
-        self.water_a = (
-            np.vstack(water_a) if water_a else np.zeros((0, 2), np.float64)
-        )
-        self.water_b = (
-            np.vstack(water_b) if water_b else np.zeros((0, 2), np.float64)
-        )
-        self.water_buffer = (
-            np.asarray(water_buf, np.float64)
-            if water_buf
-            else np.zeros((0,), np.float64)
-        )
-        self.building_ring_bboxes = self.ring_bboxes(self.building_rings)
-        self.water_ring_bboxes = self.ring_bboxes(self.water_rings)
+        self._rebuild_spatial_index()
 
-    def _add_road(self, feature, road_a, road_b, road_buf):
-        if feature.geometry_type not in ("line", "polygon"):
-            return
-        local = _lonlat_ring_to_local(feature.coordinates, self._anchor)
-        if local.shape[0] < 2:
-            return
-        half_width = estimate_road_width_meters(feature.tags) * 0.5
-        for i in range(local.shape[0] - 1):
-            road_a.append(local[i])
-            road_b.append(local[i + 1])
-            road_buf.append(half_width)
+    def _rebuild_spatial_index(self) -> None:
+        self._spatial_index = _SpatialIndex(
+            self.semantic_regions, self._clip_bounds
+        )
 
-    def _add_water_line(self, feature, water_a, water_b, water_buf):
-        local = _lonlat_ring_to_local(feature.coordinates, self._anchor)
-        if local.shape[0] < 2:
-            return
-        half_width = _waterway_half_width_meters(feature.tags, self.cfg)
-        for i in range(local.shape[0] - 1):
-            water_a.append(local[i])
-            water_b.append(local[i + 1])
-            water_buf.append(half_width)
+    def regions_of_kind(self, kind: str) -> list[SemanticRegion]:
+        return [
+            semantic
+            for semantic in self.semantic_regions
+            if semantic.kind == kind
+        ]
 
-    def excluded(self, points: np.ndarray, margin: float) -> np.ndarray:
-        """Bool mask (N,) of points blocked by a road, building, or water."""
+    def rings_for_kind(self, kind: str) -> list[np.ndarray]:
+        return [
+            semantic.ring
+            for semantic in self.regions_of_kind(kind)
+            if semantic.ring is not None
+        ]
+
+    def line_segments(
+        self, kind: str
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        starts: list[np.ndarray] = []
+        ends: list[np.ndarray] = []
+        buffers: list[float] = []
+        for semantic in self.regions_of_kind(kind):
+            if semantic.line is None:
+                continue
+            line = semantic.line
+            for idx in range(line.shape[0] - 1):
+                starts.append(line[idx])
+                ends.append(line[idx + 1])
+                buffers.append(float(semantic.buffer))
+        if not starts:
+            return (
+                np.zeros((0, 2), np.float64),
+                np.zeros((0, 2), np.float64),
+                np.zeros((0,), np.float64),
+            )
+        return (
+            np.vstack(starts),
+            np.vstack(ends),
+            np.asarray(buffers, np.float64),
+        )
+
+    def _candidate_region_points(
+        self,
+        points: np.ndarray,
+        radii: np.ndarray,
+        regions: list[SemanticRegion],
+        ignore_region: SemanticRegion | None = None,
+    ) -> dict[int, list[int]]:
+        if points.shape[0] == 0 or not regions:
+            return {}
+        selected_ids = (
+            None
+            if regions is self.semantic_regions
+            else {id(region) for region in regions}
+        )
+        candidates: dict[int, list[int]] = {}
+        if points.shape[0] > 16 and not np.any(radii > 0.0):
+            point_cells = self._spatial_index.point_cells(points)
+            unique_cells, inverse = np.unique(
+                point_cells, axis=0, return_inverse=True
+            )
+            for cell_idx, cell in enumerate(unique_cells):
+                point_indices = np.flatnonzero(inverse == cell_idx)
+                region_indices = self._spatial_index.cells.get(
+                    (int(cell[0]), int(cell[1])), ()
+                )
+                for region_idx in region_indices:
+                    region = self.semantic_regions[region_idx]
+                    if ignore_region is not None and region is ignore_region:
+                        continue
+                    if (
+                        selected_ids is not None
+                        and id(region) not in selected_ids
+                    ):
+                        continue
+                    candidates.setdefault(region_idx, []).extend(
+                        int(idx) for idx in point_indices
+                    )
+            return candidates
+        for point_idx, point in enumerate(points):
+            radius = float(radii[point_idx])
+            for region_idx in self._spatial_index.query(
+                point - radius, point + radius
+            ):
+                region = self.semantic_regions[region_idx]
+                if ignore_region is not None and region is ignore_region:
+                    continue
+                if selected_ids is not None and id(region) not in selected_ids:
+                    continue
+                candidates.setdefault(region_idx, []).append(point_idx)
+        return candidates
+
+    def _exclude_regions_vectorized(
+        self,
+        points: np.ndarray,
+        regions: list[SemanticRegion],
+        ignore_region: SemanticRegion | None,
+    ) -> np.ndarray:
+        blocked = np.zeros(points.shape[0], dtype=bool)
+        ring_regions = [
+            region
+            for region in regions
+            if region.ring is not None
+            and (ignore_region is None or region is not ignore_region)
+        ]
+        if ring_regions:
+            ring_mins = np.vstack(
+                [region.bounds_min for region in ring_regions]
+            )
+            ring_maxs = np.vstack(
+                [region.bounds_max for region in ring_regions]
+            )
+            in_bbox = np.all(
+                (points[:, None, :] >= ring_mins[None, :, :])
+                & (points[:, None, :] <= ring_maxs[None, :, :]),
+                axis=2,
+            )
+            for idx in np.flatnonzero(in_bbox.any(axis=0)):
+                maybe = in_bbox[:, idx]
+                blocked[maybe] |= _points_in_polygon(
+                    points[maybe], ring_regions[idx].ring
+                )
+
+        line_regions = [
+            region
+            for region in regions
+            if region.line_segment_starts.shape[0] > 0
+            and (ignore_region is None or region is not ignore_region)
+        ]
+        if line_regions:
+            line_starts = np.vstack(
+                [region.line_segment_starts for region in line_regions]
+            )
+            line_ends = np.vstack(
+                [region.line_segment_ends for region in line_regions]
+            )
+            line_buffers = np.concatenate(
+                [region.line_segment_buffers for region in line_regions]
+            )
+            max_buf = float(line_buffers.max())
+            min_xy = points.min(axis=0) - max_buf
+            max_xy = points.max(axis=0) + max_buf
+            seg_min = np.minimum(line_starts, line_ends)
+            seg_max = np.maximum(line_starts, line_ends)
+            segment_mask = np.all(
+                (seg_max >= min_xy) & (seg_min <= max_xy), axis=1
+            )
+            if segment_mask.any():
+                starts = line_starts[segment_mask]
+                ends = line_ends[segment_mask]
+                buffers = line_buffers[segment_mask]
+                dist = _segment_distances(points, starts, ends)
+                near = dist <= max_buf
+                if near.any():
+                    blocked[near] |= self._linear_blocked(
+                        points[near],
+                        starts,
+                        ends,
+                        buffers,
+                    )
+        return blocked
+
+    def exclude_regions(
+        self,
+        points: np.ndarray,
+        regions: list[SemanticRegion],
+    ) -> np.ndarray:
+        """Bool mask of points inside the selected semantic regions."""
+        if points.shape[0] == 0:
+            return np.zeros(0, dtype=bool)
+        if points.shape[0] > 16:
+            return self._exclude_regions_vectorized(points, regions, None)
+        blocked = np.zeros(points.shape[0], dtype=bool)
+        radii = np.zeros(points.shape[0], dtype=np.float64)
+        for region_idx, point_indices in self._candidate_region_points(
+            points, radii, regions
+        ).items():
+            region = self.semantic_regions[region_idx]
+            idx = np.asarray(point_indices, dtype=np.int64)
+            candidate_points = points[idx]
+            in_bounds = np.all(
+                (candidate_points >= region.bounds_min)
+                & (candidate_points <= region.bounds_max),
+                axis=1,
+            )
+            if not np.any(in_bounds):
+                continue
+            idx = idx[in_bounds]
+            candidate_points = candidate_points[in_bounds]
+            if region.ring is not None:
+                blocked[idx] |= _points_in_polygon(
+                    candidate_points, region.ring
+                )
+                continue
+            if region.line_segment_starts.shape[0] == 0:
+                continue
+            blocked[idx] |= self._linear_blocked(
+                candidate_points,
+                region.line_segment_starts,
+                region.line_segment_ends,
+                region.line_segment_buffers,
+            )
+        return blocked
+
+    def exclude_footprints(
+        self,
+        points: np.ndarray,
+        radii: np.ndarray,
+        ignore_region: SemanticRegion | None = None,
+    ) -> np.ndarray:
+        """Bool mask of circular footprints overlapping selected regions."""
         if points.shape[0] == 0:
             return np.zeros(0, dtype=bool)
         blocked = np.zeros(points.shape[0], dtype=bool)
-        for ring, (min_xy, max_xy) in zip(
-            self.building_rings, self.building_ring_bboxes, strict=True
-        ):
-            maybe = np.all((points >= min_xy) & (points <= max_xy), axis=1)
-            if maybe.any():
-                blocked[maybe] |= _points_in_polygon(points[maybe], ring)
-        for ring, (min_xy, max_xy) in zip(
-            self.water_rings, self.water_ring_bboxes, strict=True
-        ):
-            maybe = np.all((points >= min_xy) & (points <= max_xy), axis=1)
-            if maybe.any():
-                blocked[maybe] |= _points_in_polygon(points[maybe], ring)
-        if self.water_a.shape[0] > 0:
-            dist = _segment_distances(points, self.water_a, self.water_b)
-            max_buf = float(self.water_buffer.max()) + margin
-            near = dist <= max_buf
-            if near.any():
-                blocked |= (
-                    self._linear_blocked(
-                        points,
-                        self.water_a,
-                        self.water_b,
-                        self.water_buffer,
-                        margin,
-                    )
-                    & near
+        footprint_radii = np.asarray(radii, dtype=np.float64)
+        for region_idx, point_indices in self._candidate_region_points(
+            points, footprint_radii, self.semantic_regions, ignore_region
+        ).items():
+            region = self.semantic_regions[region_idx]
+            idx = np.asarray(point_indices, dtype=np.int64)
+            candidate_points = points[idx]
+            candidate_radii = footprint_radii[idx]
+            min_xy = region.bounds_min - candidate_radii[:, None]
+            max_xy = region.bounds_max + candidate_radii[:, None]
+            in_bounds = np.all(
+                (candidate_points >= min_xy) & (candidate_points <= max_xy),
+                axis=1,
+            )
+            if not np.any(in_bounds):
+                continue
+            idx = idx[in_bounds]
+            candidate_points = candidate_points[in_bounds]
+            candidate_radii = candidate_radii[in_bounds]
+            if region.ring is not None:
+                inside = _points_in_polygon(candidate_points, region.ring)
+                edge_dist = _segment_distances(
+                    candidate_points,
+                    region.ring_segment_starts,
+                    region.ring_segment_ends,
                 )
-        if self.road_a.shape[0] > 0:
-            dist = _segment_distances(points, self.road_a, self.road_b)
-            # A point is on/too-near a road if it is within that road's
-            # half-width + safety margin. We use the max buffer as a cheap
-            # conservative gate: anything farther than max_buf+margin is safe.
-            max_buf = float(self.road_buffer.max()) + margin
-            near = dist <= max_buf
-            if near.any():
-                # Refine only the near candidates against per-segment buffers.
-                blocked |= (
-                    self._linear_blocked(
-                        points,
-                        self.road_a,
-                        self.road_b,
-                        self.road_buffer,
-                        margin,
-                    )
-                    & near
+                blocked[idx] |= inside | (edge_dist <= candidate_radii)
+                continue
+            if region.line_segment_starts.shape[0] == 0:
+                continue
+            line_buffer = float(region.line_segment_buffers.max())
+            distances = _segment_distances(
+                candidate_points,
+                region.line_segment_starts,
+                region.line_segment_ends,
+            )
+            blocked[idx] |= distances <= line_buffer + candidate_radii
+        return blocked
+
+    def exclude_kind(self, points: np.ndarray, kind: str) -> np.ndarray:
+        return self.exclude_regions(points, self.regions_of_kind(kind))
+
+    def exclude_all(
+        self,
+        points: np.ndarray,
+        ignore_region: SemanticRegion | None = None,
+    ) -> np.ndarray:
+        """Bool mask of points inside any semantic region."""
+        if ignore_region is None:
+            return self.exclude_regions(points, self.semantic_regions)
+        if points.shape[0] == 0:
+            return np.zeros(0, dtype=bool)
+        if points.shape[0] > 16:
+            return self._exclude_regions_vectorized(
+                points, self.semantic_regions, ignore_region
+            )
+        blocked = np.zeros(points.shape[0], dtype=bool)
+        radii = np.zeros(points.shape[0], dtype=np.float64)
+        for region_idx, point_indices in self._candidate_region_points(
+            points, radii, self.semantic_regions, ignore_region
+        ).items():
+            region = self.semantic_regions[region_idx]
+            idx = np.asarray(point_indices, dtype=np.int64)
+            candidate_points = points[idx]
+            in_bounds = np.all(
+                (candidate_points >= region.bounds_min)
+                & (candidate_points <= region.bounds_max),
+                axis=1,
+            )
+            if not np.any(in_bounds):
+                continue
+            idx = idx[in_bounds]
+            candidate_points = candidate_points[in_bounds]
+            if region.ring is not None:
+                blocked[idx] |= _points_in_polygon(
+                    candidate_points, region.ring
                 )
+                continue
+            if region.line_segment_starts.shape[0] == 0:
+                continue
+            blocked[idx] |= self._linear_blocked(
+                candidate_points,
+                region.line_segment_starts,
+                region.line_segment_ends,
+                region.line_segment_buffers,
+            )
         return blocked
 
     def _linear_blocked(
@@ -208,7 +493,6 @@ class RegionMap:
         seg_a: np.ndarray,
         seg_b: np.ndarray,
         seg_buffer: np.ndarray,
-        margin: float,
     ) -> np.ndarray:
         if points.shape[0] == 0 or seg_a.shape[0] == 0:
             return np.zeros(points.shape[0], dtype=bool)
@@ -216,7 +500,7 @@ class RegionMap:
         ab_len2 = np.einsum("ij,ij->i", ab, ab) + 1e-18
         blocked = np.zeros(points.shape[0], dtype=bool)
         chunk = max(1, 2_000_000 // max(1, seg_a.shape[0]))
-        buf = seg_buffer + margin
+        buf = seg_buffer
         for start in range(0, points.shape[0], chunk):
             p = points[start : start + chunk]
             ap = p[:, None, :] - seg_a[None, :, :]

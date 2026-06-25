@@ -54,28 +54,31 @@ class ParkRoadTransitionRule(TransitionRule):
         cell_en: np.ndarray,
         raster: p.RegionLayerRaster,
     ) -> None:
-        if cell_en.shape[0] == 0 or region.road_a.shape[0] == 0:
+        road_a, road_b, road_buffer = region.line_segments(p.SemanticKind.ROAD)
+        if cell_en.shape[0] == 0 or road_a.shape[0] == 0:
             return
-        if not region.plantable:
+        green_rings = [
+            semantic.ring
+            for semantic in region.semantic_regions
+            if semantic.ring is not None
+            and semantic.kind in p.GREEN_REGION_KINDS
+        ]
+        if not green_rings:
             return
 
         candidates = raster.kinds == p.LAYER_KIND_DIRT
         if not np.any(candidates):
             return
 
-        green_a, green_b = p._ring_boundary_segments(
-            [outer for _, _, outer in region.plantable]
-        )
+        green_a, green_b = p._ring_boundary_segments(green_rings)
         if green_a.shape[0] == 0:
             return
 
         pts = cell_en[candidates]
         green_dist = p._segment_distances(pts, green_a, green_b)
-        road_center_dist = p._segment_distances(
-            pts, region.road_a, region.road_b
-        )
+        road_center_dist = p._segment_distances(pts, road_a, road_b)
         road_edge_dist = np.maximum(
-            road_center_dist - float(region.road_buffer.max()), 0.0
+            road_center_dist - float(road_buffer.max()), 0.0
         )
         near_transition = (green_dist <= region.cfg.transition_radius) & (
             road_edge_dist <= region.cfg.transition_radius
@@ -91,21 +94,24 @@ class ParkRoadTransitionRule(TransitionRule):
 
     def apply_layer_weights(self, grid: p.LayerWeightGrid) -> None:
         region = grid.region
-        if grid.cell_en.shape[0] == 0 or region.road_a.shape[0] == 0:
+        road_a, road_b, road_buffer = region.line_segments(p.SemanticKind.ROAD)
+        if grid.cell_en.shape[0] == 0 or road_a.shape[0] == 0:
             return
-        if not region.plantable:
+        green_rings = [
+            semantic.ring
+            for semantic in region.semantic_regions
+            if semantic.ring is not None
+            and semantic.kind in p.GREEN_REGION_KINDS
+        ]
+        if not green_rings:
             return
-        green_a, green_b = p._ring_boundary_segments(
-            [outer for _, _, outer in region.plantable]
-        )
+        green_a, green_b = p._ring_boundary_segments(green_rings)
         if green_a.shape[0] == 0:
             return
         green_dist = p._segment_distances(grid.cell_en, green_a, green_b)
-        road_center_dist = p._segment_distances(
-            grid.cell_en, region.road_a, region.road_b
-        )
+        road_center_dist = p._segment_distances(grid.cell_en, road_a, road_b)
         road_edge_dist = np.maximum(
-            road_center_dist - float(region.road_buffer.max()), 0.0
+            road_center_dist - float(road_buffer.max()), 0.0
         )
         mask = (green_dist <= region.cfg.transition_radius) & (
             road_edge_dist <= region.cfg.transition_radius
@@ -165,9 +171,7 @@ def _open_gap_candidates(
                 center = edge_point + direction * (gap * fraction)
                 lateral = ((idx + step + row) % 3 - 1) * 2.0
                 center = center + tangent * lateral
-                if region.excluded(
-                    center.reshape(1, 2), region.cfg.road_safety_margin
-                )[0]:
+                if region.exclude_all(center.reshape(1, 2))[0]:
                     continue
                 candidate_idx = idx * 10_000 + step * 100 + row
                 candidates.append((candidate_idx, center, yaw))
@@ -222,7 +226,7 @@ def _gap_fractions(gap: float) -> tuple[float, ...]:
     return tuple(float(value) for value in np.linspace(0.18, 0.82, row_count))
 
 
-def _spawn_field(
+def _baked_scatter_field(
     center: np.ndarray,
     region_kind: str,
     idx: int,
@@ -232,32 +236,32 @@ def _spawn_field(
     radius: float = 8.0,
     density: float = 0.09,
     min_spacing: float = 0.7,
-) -> p.SpawnField:
+) -> p.BakedScatterField:
     weight = 1.0 / max(1, len(labels))
-    return p.SpawnField(
-        field_id=f"{p.SpawnCategory.VEGETATION.value}:gap:{region_kind}:{idx}",
-        category=p.SpawnCategory.VEGETATION.value,
+    return p.BakedScatterField(
         region_kind=region_kind,
-        shape=p.SpawnFieldShape(
-            points=np.array([[center[0], center[1]]], dtype=np.float64),
-            radius=radius,
+        config=p.FieldConfig(
+            shape=p.FieldShape(
+                points=np.array([[center[0], center[1]]], dtype=np.float64),
+                radius=radius,
+            ),
+            seed=p._seed_from_id(idx + 1, salt),
+            spawn_types=[
+                p.FieldEntry(
+                    label=label,
+                    weight=weight,
+                    scale_range=(
+                        assets[label].scale_range
+                        if assets is not None and label in assets
+                        else (0.55, 0.95)
+                    ),
+                )
+                for label in labels
+            ],
+            density=density,
+            max_count=max(1, int(radius * radius * density)),
+            min_spacing=min_spacing,
         ),
-        seed=p._seed_from_id(idx + 1, salt),
-        spawn_types=[
-            p.SpawnTypeWeight(
-                label=label,
-                weight=weight,
-                scale_range=(
-                    assets[label].scale_range
-                    if assets is not None and label in assets
-                    else (0.55, 0.95)
-                ),
-            )
-            for label in labels
-        ],
-        density=density,
-        max_count=max(1, int(radius * radius * density)),
-        min_spacing=min_spacing,
     )
 
 

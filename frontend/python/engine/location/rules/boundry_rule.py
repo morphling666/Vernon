@@ -1,46 +1,36 @@
 from __future__ import annotations
 
-import math
-
 import numpy as np
 
 from engine.location import placement as p
 
 
 class BoundaryRule:
-    def _sample_boundary_with_yaw(
-        self, region_map: p.RegionMap, region: p.SemanticRegion
-    ) -> list[tuple[np.ndarray, float]]:
-        if region.ring is None:
-            return []
-        starts, ends = p._ring_boundary_segments([region.ring])
-        if starts.shape[0] == 0:
-            return []
-        samples: list[tuple[np.ndarray, float]] = []
-        for idx in range(starts.shape[0]):
-            a = starts[idx]
-            b = ends[idx]
-            d = b - a
-            length = float(np.linalg.norm(d))
-            if length < 1e-6:
-                continue
-            yaw = float(math.atan2(d[1], d[0]))
-            count = max(1, int(length // 18.0))
-            for step in range(count):
-                t = (step + 0.5) / count
-                samples.append((a * (1.0 - t) + b * t, yaw))
-        return samples
-
     def place(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
-    ) -> tuple[list[p.PlacedMesh], list[p.SpawnField]]:
+    ) -> tuple[list[p.PlacedMesh], list[p.RuntimeSpawnField]]:
+        from engine.location.placement.registries import (
+            build_registered_boundary_policies,
+        )
+
         policy_ctx = p.PlacementPolicyContext(ctx, region)
-        policies = self.policies(ctx, region)
+        policies = [
+            *self.policies(ctx, region),
+            *build_registered_boundary_policies(region.kind),
+        ]
         if policies:
             for policy in policies:
                 contribution = policy.apply(policy_ctx)
                 policy_ctx.meshes.extend(contribution.meshes)
                 policy_ctx.spawn_fields.extend(contribution.spawn_fields)
+                policy_ctx.baked_scatter_fields.extend(
+                    contribution.baked_scatter_fields
+                )
+                policy_ctx.meshes.extend(
+                    p.bake_scatter_fields(
+                        ctx, region, contribution.baked_scatter_fields
+                    )
+                )
             return policy_ctx.meshes, policy_ctx.spawn_fields
         return (
             self._place_meshes(ctx, region),
@@ -59,7 +49,7 @@ class BoundaryRule:
 
     def _place_spawn_fields(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
-    ) -> list[p.SpawnField]:
+    ) -> list[p.RuntimeSpawnField]:
         return []
 
     def apply_layer_weights(
@@ -104,11 +94,6 @@ class ResidentialBoundaryRule(BoundaryRule):
         target = np.array([85.0, 45.0, 125.0, 0.0, 0.0], dtype=np.float32)
         grid.blend(mask, target, 0.35)
 
-    def place(
-        self, ctx: p.PlacementContext, region: p.SemanticRegion
-    ) -> tuple[list[p.PlacedMesh], list[p.SpawnField]]:
-        return super().place(ctx, region)
-
     def policies(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
     ) -> list[p.PlacementPolicy]:
@@ -131,11 +116,6 @@ class WaterBoundaryRule(BoundaryRule):
         target = np.array([95.0, 0.0, 95.0, 65.0, 0.0], dtype=np.float32)
         grid.blend(bank, target, 0.45)
 
-    def place(
-        self, ctx: p.PlacementContext, region: p.SemanticRegion
-    ) -> tuple[list[p.PlacedMesh], list[p.SpawnField]]:
-        return super().place(ctx, region)
-
     def policies(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
     ) -> list[p.PlacementPolicy]:
@@ -147,56 +127,19 @@ class RoadBoundaryRule(BoundaryRule):
     def apply_layer_weights(
         self, grid: p.LayerWeightGrid, region: p.SemanticRegion
     ) -> None:
-        if grid.region.road_a.shape[0] == 0:
+        road_a, road_b, _ = grid.region.line_segments(p.SemanticKind.ROAD)
+        if road_a.shape[0] == 0:
             return
-        dist = p._segment_distances(
-            grid.cell_en, grid.region.road_a, grid.region.road_b
-        )
+        dist = p._segment_distances(grid.cell_en, road_a, road_b)
         road_mask = grid.weights[p.LAYER_KIND_PAVEMENT] > 220.0
         shoulder = (dist < 7.0) & ~road_mask
         target = np.array([80.0, 55.0, 120.0, 0.0, 0.0], dtype=np.float32)
         grid.blend(shoulder, target, 0.40)
 
-    def place(
-        self, ctx: p.PlacementContext, region: p.SemanticRegion
-    ) -> tuple[list[p.PlacedMesh], list[p.SpawnField]]:
-        return super().place(ctx, region)
-
     def policies(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
     ) -> list[p.PlacementPolicy]:
         return [p.BoundaryBandPolicy("road_shoulder")]
-
-    def _shoulder_centers(
-        self, ctx: p.PlacementContext, region: p.SemanticRegion
-    ) -> list[tuple[int, int, np.ndarray, float]]:
-        if region.line is None or region.line.shape[0] < 2:
-            return []
-        centers: list[tuple[int, int, np.ndarray, float]] = []
-        for idx in range(region.line.shape[0] - 1):
-            a = region.line[idx]
-            b = region.line[idx + 1]
-            d = b - a
-            length = float(np.linalg.norm(d))
-            if length < 1e-6:
-                continue
-            tangent = d / length
-            normal = np.array([-tangent[1], tangent[0]], dtype=np.float64)
-            count = max(1, int(length // 36.0))
-            for step in range(count):
-                t = (step + 0.5) / count
-                center = a * (1.0 - t) + b * t
-                center = center + normal * (
-                    ctx.region.cfg.road_safety_margin + 5.0
-                )
-                if ctx.region.excluded(center.reshape(1, 2), 0.0)[0]:
-                    continue
-                centers.append(
-                    (idx, step, center, math.atan2(tangent[1], tangent[0]))
-                )
-                if len(centers) >= 24:
-                    return centers
-        return centers
 
 
 def build_boundary_rules() -> dict[str, BoundaryRule]:

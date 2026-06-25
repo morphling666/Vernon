@@ -4,7 +4,6 @@ import math
 import multiprocessing as mp
 import os
 import struct
-import subprocess
 import sys
 import time
 from collections import OrderedDict
@@ -67,6 +66,14 @@ def chunk_file_path(
         f"face{fid}",
         f"lod{lod}_u{u_idx}_v{v_idx}.data.bin",
     )
+
+
+def spawn_fields_folder_path() -> str:
+    return os.path.join(TERRAIN_OUTPUT_DIR, "spawn_fields")
+
+
+def spawn_field_file_path(field_id: int) -> str:
+    return os.path.join(spawn_fields_folder_path(), f"{field_id:016d}.bin")
 
 
 # Persistent "this coarse region has been baked & flushed" markers. Base
@@ -536,6 +543,11 @@ class VisionSystem(System):
 
         self.frame_queue = frame_queue
 
+    def close(self):
+        if getattr(self, "osm_service", None) is not None:
+            self.osm_service.close()
+            self.osm_service = None
+
     def infer_depth(self, frame, camera: CVCamera):
         """Depth Pro forward pass with caller-supplied intrinsics.
 
@@ -898,25 +910,6 @@ class VisionSystem(System):
 
 
 class Server:
-    # Chat / LLM / TTS live in a SEPARATE process (chat_server_standalone.py
-    # on port 8080) because Vernon's C++ engine dispatches System callbacks
-    # into Python every tick, holding the GIL long enough that any Python
-    # code in this process (funasr glue, TTS wrappers, etc.) gets starved.
-    # Fix: physical isolation. The engine runs here, ASR runs there. This
-    # process reverse-proxies the chat endpoints so the external client
-    # (and ngrok) only sees a single URL.
-    CHAT_UPSTREAM = "http://127.0.0.1:8080"
-    # Routes currently registered in chat_server.py. Add to this tuple
-    # when ChatServer grows more endpoints.
-    #   - exact = only this path, no /{rest:path} suffix (safe for "/")
-    #   - prefix = exact + /{rest:path} variant (e.g. /llm/chat works once
-    #     ChatServer grows an /llm/* family)
-    CHAT_PROXY_EXACT_PATHS = (
-        "/",
-        "/process_audio_with_voice_stream",
-    )
-    CHAT_PROXY_PREFIX_PATHS = ()
-
     def __init__(
         self,
         frame_queue: mp.Queue,
@@ -935,7 +928,6 @@ class Server:
         self.port = port
         self.app = FastAPI()
         self._register_routes()
-        self._register_chat_proxy()
 
     def _register_routes(self):
         # UE5.7 with LWC: FRotator and FVector are 3 doubles each, but the wire
@@ -1183,73 +1175,50 @@ class Server:
                     f"u_idx={u_idx}, v_idx={v_idx}, data_len={len(data)}"
                 )
                 body += data
+
             return Response(bytes(body), media_type="application/octet-stream")
 
-    def _register_chat_proxy(self):
-        # Forward chat endpoints to the standalone chat server process.
-        # Streaming is critical: /process_audio_with_voice_stream emits PCM
-        # chunks progressively, so we proxy bidirectionally in streaming mode
-        # and never buffer the body.
-        import httpx
-        from fastapi import Request as _Req
-        from starlette.responses import StreamingResponse
-
-        upstream = self.CHAT_UPSTREAM
-        # Shared client with keep-alive so every request doesn't pay for a
-        # fresh TCP handshake to localhost.
-        client = httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=5.0))
-
-        async def _proxy(request: _Req):
-            target_url = upstream + request.url.path
-            if request.url.query:
-                target_url += "?" + request.url.query
-
-            # Drop hop-by-hop headers; forward everything else so X-Preset,
-            # ngrok-skip-browser-warning, etc. reach the chat server.
-            hop = {"host", "content-length", "transfer-encoding", "connection"}
-            fwd_headers = {
-                k: v for k, v in request.headers.items() if k.lower() not in hop
-            }
-
-            body = await request.body()
-            upstream_req = client.build_request(
-                request.method,
-                target_url,
-                headers=fwd_headers,
-                content=body,
-            )
-            resp = await client.send(upstream_req, stream=True)
-
-            # Pass-through streaming body; bytes go straight from upstream
-            # to the external client without landing in our GIL-sensitive
-            # Python code.
-            async def _body_iter():
+        @self.app.post("/get_spawn_fields")
+        async def get_spawn_fields(request: Request):
+            try:
+                payload = await request.json()
+            except Exception as exc:
+                print(
+                    f"[get_spawn_fields] invalid json body: {exc!r}",
+                    flush=True,
+                )
+                return Response(
+                    struct.pack("<I", 0), media_type="application/octet-stream"
+                )
+            field_ids = payload.get("field_ids", [])
+            fields = []
+            for raw_field_id in field_ids:
                 try:
-                    async for chunk in resp.aiter_raw():
-                        yield chunk
-                finally:
-                    await resp.aclose()
+                    field_id = int(raw_field_id)
+                except (TypeError, ValueError):
+                    continue
+                if field_id <= 0:
+                    continue
+                path = spawn_field_file_path(field_id)
+                try:
+                    with open(path, "rb") as f:
+                        data = f.read()
+                except FileNotFoundError:
+                    continue
+                except OSError as exc:
+                    print(
+                        f"[get_spawn_fields] cannot read {path!r}: {exc!r}",
+                        flush=True,
+                    )
+                    continue
+                fields.append((field_id, data))
 
-            resp_headers = {
-                k: v for k, v in resp.headers.items() if k.lower() not in hop
-            }
-            return StreamingResponse(
-                _body_iter(),
-                status_code=resp.status_code,
-                headers=resp_headers,
-                media_type=resp.headers.get("content-type"),
-            )
-
-        methods = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"]
-        for path in self.CHAT_PROXY_EXACT_PATHS:
-            self.app.add_api_route(path, _proxy, methods=methods)
-        for path in self.CHAT_PROXY_PREFIX_PATHS:
-            self.app.add_api_route(path, _proxy, methods=methods)
-            self.app.add_api_route(
-                path + "/{rest:path}",
-                _proxy,
-                methods=methods,
-            )
+            body = bytearray()
+            body += struct.pack("<I", len(fields))
+            for field_id, data in fields:
+                body += struct.pack("<QI", field_id, len(data))
+                body += data
+            return Response(bytes(body), media_type="application/octet-stream")
 
     def start(self):
         uvicorn.run(
@@ -1263,46 +1232,15 @@ class Server:
 class ServerApp(Application):
     def __init__(self, frame_queue: mp.Queue, visible_state=None):
         super().__init__()
-        vison_system = VisionSystem(frame_queue, visible_state=visible_state)
-        id = self.add_system(system=vison_system)
+        self.vision_system = VisionSystem(
+            frame_queue, visible_state=visible_state
+        )
+        id = self.add_system(system=self.vision_system)
         print(f"system id={id}")
 
-
-def spawn_chat_server():
-    # Run chat / ASR / LLM / TTS in its own Python process so it does not
-    # share the GIL with Vernon's main-thread tick loop.
-    here = os.path.dirname(os.path.abspath(__file__))
-    target = os.path.join(here, "chat_server.py")
-    if not os.path.isfile(target):
-        print(
-            f"chat_server.py not found at {target}; "
-            f"chat endpoints will return 502 until you start it manually."
-        )
-        return None
-
-    creationflags = 0
-    if os.name == "nt":
-        creationflags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-    proc = subprocess.Popen(
-        [sys.executable, target], creationflags=creationflags
-    )
-    print(
-        f"Spawned chat server subprocess pid={proc.pid} "
-        f"(listening on :8080, proxied via :8000)"
-    )
-    return proc
-
-
-def terminate_subprocess(proc, name: str) -> None:
-    if proc is None or proc.poll() is not None:
-        return
-    print(f"Terminating {name} pid={proc.pid}")
-    proc.terminate()
-    try:
-        proc.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait(timeout=5)
+    def shutdown(self):
+        self.vision_system.close()
+        super().shutdown()
 
 
 def terminate_mp_process(proc: mp.Process, name: str) -> None:
@@ -1335,7 +1273,7 @@ if __name__ == "__main__":
         metavar="PACKET_JSON",
         help=(
             "Path to a vision_debug/<ts_ms>/packet.json saved by "
-            "save_debug_packet. When set, skip the chat/FastAPI servers "
+            "save_debug_packet. When set, skip the FastAPI server "
             "and the engine tick loop and instead run the captured frame "
             "once through process_frame for "
             "offline heightmap/segmentation debugging."
@@ -1350,13 +1288,20 @@ if __name__ == "__main__":
         # Offline replay path: VisionSystem still needs a queue handle for
         # its constructor signature, but nothing actually puts to it — we
         # feed the loaded VisionFrame directly into process_frame.
-        frame = load_debug_frame(args.replay)
-        if frame is None:
-            print(f"[vision] failed to load replay {args.replay!r}")
-            sys.exit(1)
-        vision_system = VisionSystem(frame_queue)
-        vision_system.process_frame(frame)
-        sys.exit(0)
+        vision_system = None
+        try:
+            frame = load_debug_frame(args.replay)
+            if frame is None:
+                print(f"[vision] failed to load replay {args.replay!r}")
+                sys.exit(1)
+            vision_system = VisionSystem(frame_queue)
+            vision_system.process_frame(frame)
+            sys.exit(0)
+        finally:
+            if vision_system is not None:
+                vision_system.close()
+            frame_queue.close()
+            frame_queue.join_thread()
 
     # Cross-process channel for client visibility demand. The FastAPI process
     # writes the latest visible_set per user on every /get_chunks poll; the
@@ -1367,7 +1312,6 @@ if __name__ == "__main__":
     manager = mp.Manager()
     visible_state = manager.dict()
 
-    chat_proc = spawn_chat_server()
     api_proc = ctx.Process(
         target=run_fastapi_process,
         args=(frame_queue, visible_state),
@@ -1382,7 +1326,6 @@ if __name__ == "__main__":
         print("Shutdown requested")
     finally:
         terminate_mp_process(api_proc, "FastAPI server")
-        terminate_subprocess(chat_proc, "chat server")
         frame_queue.close()
         frame_queue.join_thread()
         manager.shutdown()

@@ -1,5 +1,6 @@
 #include "py_landscape.h"
 
+#include <array>
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
@@ -7,17 +8,15 @@
 
 namespace vernon {
 
-// 1:1 routing table for every label produced by Mask2Former-ADE20K-panoptic
-// (150 classes). Every label appears exactly once across `layer_kind_map`,
-// `mesh_kind_map`, or `skip_set`. The Python caller should look up labels in
-// that order:
+// 1:1 routing table for terrain labels produced by Mask2Former-ADE20K-panoptic.
+// Mesh labels are now canonical strings and are accepted directly by addMesh.
+// The Python caller should look up labels in this order:
 //
 //   1. layer_kind_map   -> point contributes to terrain heightmap/splat
-//   2. mesh_kind_map    -> segment becomes an instanced 3D mesh
-//   3. skip_set         -> drop the segment (sky / water / non-renderable)
+//   2. otherwise call addMesh for placement-authored mesh labels
+//   3. skip_set drops labels that intentionally produce no terrain
 //
-// Anything not found in any of the three is unsupported by the terrain mesh
-// path and should be logged by the caller.
+// Anything not routed by the caller is unsupported and should be logged there.
 
 const std::unordered_map<std::string, TerrainLayerKind> layer_kind_map = {
     // --- Pavement: hard man-made surfaces ---
@@ -49,45 +48,6 @@ const std::unordered_map<std::string, TerrainLayerKind> layer_kind_map = {
     // (Gravel has no ADE20K source label — it's generated procedurally by
     //  the chunk finalizer at Pavement<->Grass borders, under Water cells
     //  that border Dirt, and around Rock-mesh footprints.)
-};
-
-const std::unordered_map<std::string, TerrainMeshKind> mesh_kind_map = {
-    // --- Legacy/generic aliases still emitted by older placement configs ---
-    {"building", TerrainMeshKind::Building},
-    {"house", TerrainMeshKind::Building},
-    {"tree", TerrainMeshKind::Tree},
-    {"plant", TerrainMeshKind::Plant},
-    {"flower", TerrainMeshKind::FlowerRedSingle},
-    {"lamp", TerrainMeshKind::LampRoundTop},
-    {"streetlight", TerrainMeshKind::LampRoundTop},
-    {"signboard", TerrainMeshKind::WoodenDirectionSign},
-    {"fence", TerrainMeshKind::LowFenceSegment},
-    {"bench", TerrainMeshKind::WoodenBench},
-    {"rock", TerrainMeshKind::RockMediumB},
-
-    // --- Concrete placed mesh assets emitted by engine.location.placement ---
-    {"tree_large_round_a", TerrainMeshKind::TreeLargeRoundA},
-    {"tree_large_pine_b", TerrainMeshKind::TreeLargePineB},
-    {"tree_small_sapling_c", TerrainMeshKind::TreeSmallSaplingC},
-    {"rock_small_a", TerrainMeshKind::RockSmallA},
-    {"rock_medium_b", TerrainMeshKind::RockMediumB},
-    {"rock_stack_c", TerrainMeshKind::RockStackC},
-    {"flower_red_single", TerrainMeshKind::FlowerRedSingle},
-    {"flower_yellow_single", TerrainMeshKind::FlowerYellowSingle},
-    {"flower_blue_single", TerrainMeshKind::FlowerBlueSingle},
-    {"grass_patch_a", TerrainMeshKind::GrassPatchA},
-    {"grass_patch_b", TerrainMeshKind::GrassPatchB},
-    {"wooden_bench", TerrainMeshKind::WoodenBench},
-    {"lamp_round_top", TerrainMeshKind::LampRoundTop},
-    {"wooden_direction_sign", TerrainMeshKind::WoodenDirectionSign},
-    {"low_fence_segment", TerrainMeshKind::LowFenceSegment},
-    {"hedge_segment", TerrainMeshKind::HedgeSegment},
-    {"reeds_cluster", TerrainMeshKind::ReedsCluster},
-    {"creature_nest", TerrainMeshKind::CreatureNest},
-    {"simple_cottage", TerrainMeshKind::SimpleCottage},
-    {"friendly_ruin_arch", TerrainMeshKind::FriendlyRuinArch},
-    {"glow_crystal_cluster", TerrainMeshKind::GlowCrystalCluster},
-    {"small_portal_stone", TerrainMeshKind::SmallPortalStone},
 };
 
 // Labels that intentionally produce neither a terrain layer nor a mesh.
@@ -128,7 +88,6 @@ void PyLandscape::addMesh(const std::string &label, const Eigen::Ref<const Eigen
     // u32 lod_num = landscape_.lodNum();
     // u32 res_pow = landscape_.resolutionPower();
     // u32 max_lod = lod_num + res_pow;
-    // TerrainMeshKind kind = mesh_kind_map.at(label);
     // auto [fid, m, n] = Planet::mapToTile(center, max_lod);
     // f64 center_height = center.norm() - radius;
     // std::pair<u32, u32> grid(m, n);
@@ -139,7 +98,7 @@ void PyLandscape::addMesh(const std::string &label, const Eigen::Ref<const Eigen
     // orient(1, 1) = std::sin(yaw);
     // Box3f box(Eigen::Vector3f(length, width, height), Eigen::Vector3f(0, 0, center_height), std::move(orient));
 
-    // meshes_[grid].emplace_back(MeshMetaData{kind, std::move(box)});
+    // meshes_[grid].emplace_back(MeshMetaData{label, size_scale, yaw});
 }
 
 void PyLandscape::commit() {
@@ -170,9 +129,8 @@ void PyPlanet::addPointsCloud(const std::string &label, const Eigen::Ref<const E
 
 void PyPlanet::addMesh(const std::string &label, const Eigen::Ref<const Eigen::VectorXd> &center, f64 size_scale,
                        f64 yaw) {
-    auto iter = mesh_kind_map.find(label);
-    if (iter == mesh_kind_map.end()) {
-        std::cout << "Warning: mesh " << label << " is not supported yet\n";
+    if (label.empty()) {
+        std::cout << "Warning: PyPlanet::addMesh expects a non-empty label\n";
         return;
     }
     if (center.size() != 2) {
@@ -180,8 +138,53 @@ void PyPlanet::addMesh(const std::string &label, const Eigen::Ref<const Eigen::V
         return;
     }
 
-    mesh_data_.emplace_back(MeshData{iter->second, Eigen::Vector3d(center(0), center(1), 0),
-                                     static_cast<f32>(size_scale), static_cast<f32>(yaw)});
+    mesh_data_.emplace_back(MeshData{label, Eigen::Vector3d(center(0), center(1), 0), static_cast<f32>(size_scale),
+                                     static_cast<f32>(yaw), ObjectPayloadMetaData{}});
+}
+
+void PyPlanet::addMeshWithPayload(const std::string &label, const std::string &archetype,
+                                  const Eigen::Ref<const Eigen::VectorXd> &center, f64 size_scale, f64 yaw,
+                                  const std::string &payload_data) {
+    if (label.empty()) {
+        std::cout << "Warning: PyPlanet::addMeshWithPayload expects a non-empty label\n";
+        return;
+    }
+    if (archetype.empty()) {
+        std::cout << "Warning: PyPlanet::addMeshWithPayload expects a non-empty archetype\n";
+        return;
+    }
+    if (center.size() != 2) {
+        std::cout << "Warning: PyPlanet::addMeshWithPayload expects center with 2 elements\n";
+        return;
+    }
+
+    ObjectPayloadMetaData payload;
+    payload.archetype = archetype;
+    payload.data = payload_data;
+    mesh_data_.emplace_back(MeshData{label, Eigen::Vector3d(center(0), center(1), 0), static_cast<f32>(size_scale),
+                                     static_cast<f32>(yaw), std::move(payload)});
+}
+
+void PyPlanet::addSpawnField(const std::string &category, const std::string &region_kind,
+                             const Eigen::Ref<const Eigen::MatrixXd> &points, f64 radius_m, u32 seed, f64 density,
+                             i32 max_count, f64 min_spacing,
+                             const std::vector<std::tuple<std::string, f64, f64, f64>> &spawn_types) {
+    if (points.cols() != 2) {
+        std::cout << "Warning: PyPlanet::addSpawnField expects points with shape (N, 2)\n";
+        return;
+    }
+    std::vector<SpawnTypeMetaData> spawn_type_data;
+    spawn_type_data.reserve(spawn_types.size());
+    for (const auto &[label, weight, scale_min, scale_max] : spawn_types) {
+        if (label.empty()) {
+            continue;
+        }
+        spawn_type_data.emplace_back(SpawnTypeMetaData{label, static_cast<f32>(weight), static_cast<f32>(scale_min),
+                                                       static_cast<f32>(scale_max)});
+    }
+    spawn_field_data_.emplace_back(SpawnFieldData{
+        category, region_kind, Eigen::MatrixXd(points), static_cast<f32>(radius_m), seed, static_cast<f32>(density),
+        max_count, static_cast<f32>(min_spacing), std::move(spawn_type_data)});
 }
 
 void PyPlanet::assignTileData(u32 fid, u32 lod, u32 u_idx, u32 v_idx,
@@ -257,7 +260,7 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commitImpl(const GlobalPos
         Eigen::Vector3d center = anchor_ecef + enu_basis * mesh.center;
         auto [fid, u_idx, v_idx] = Planet::mapToTile(center, max_lod);
         std::pair<u32, u32> grid(u_idx, v_idx);
-        cells[fid][grid].second.emplace_back(MeshMetaData{mesh.kind, mesh.size_scale, mesh.yaw});
+        cells[fid][grid].second.emplace_back(MeshMetaData{mesh.label, mesh.size_scale, mesh.yaw, mesh.payload});
     }
     log_phase("meshes");
 
@@ -279,6 +282,36 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commitImpl(const GlobalPos
     }
     log_phase("tileData");
 
+    const std::array<Eigen::Vector2d, 9> radius_offsets = {
+        Eigen::Vector2d{0.0, 0.0},  Eigen::Vector2d{1.0, 0.0},  Eigen::Vector2d{-1.0, 0.0},
+        Eigen::Vector2d{0.0, 1.0},  Eigen::Vector2d{0.0, -1.0}, Eigen::Vector2d{1.0, 1.0},
+        Eigen::Vector2d{1.0, -1.0}, Eigen::Vector2d{-1.0, 1.0}, Eigen::Vector2d{-1.0, -1.0},
+    };
+    for (const auto &field : spawn_field_data_) {
+        std::vector<SpawnFieldPoint> source_points;
+        std::unordered_map<u32, std::unordered_set<std::pair<u32, u32>>> touched_by_fid;
+        for (Eigen::Index row = 0; row < field.points.rows(); ++row) {
+            const Eigen::Vector3d local_point(field.points(row, 0), field.points(row, 1), 0.0);
+            const Eigen::Vector3d center = anchor_ecef + enu_basis * local_point;
+            auto [fid, u_idx, v_idx] = Planet::mapToTile(center, max_lod);
+            source_points.emplace_back(SpawnFieldPoint{fid, u_idx, v_idx});
+            for (const auto &offset : radius_offsets) {
+                const Eigen::Vector3d local_sample(local_point.x() + (offset.x() * field.radius_m),
+                                                   local_point.y() + (offset.y() * field.radius_m), 0.0);
+                const Eigen::Vector3d sample = anchor_ecef + enu_basis * local_sample;
+                auto [sample_fid, sample_u_idx, sample_v_idx] = Planet::mapToTile(sample, max_lod);
+                touched_by_fid[sample_fid].emplace(sample_u_idx, sample_v_idx);
+            }
+        }
+        SpawnFieldMetaData payload{
+            0,          field.category,    field.region_kind, std::move(source_points), field.radius_m,
+            field.seed, field.spawn_types, field.density,     field.max_count,          field.min_spacing};
+        for (const auto &[fid, touched_cells] : touched_by_fid) {
+            payload.field_id = planet_.addSpawnField(fid, payload, touched_cells, fid_to_indices);
+        }
+    }
+    log_phase("spawnFields");
+
     // involved chunks
     std::vector<std::tuple<u32, u32, u32, u32>> data;
     for (const auto &[fid, chunk_ids] : fid_to_indices) {
@@ -298,6 +331,7 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commitImpl(const GlobalPos
     points_data_.clear();
     mesh_data_.clear();
     tile_data_.clear();
+    spawn_field_data_.clear();
     log_phase("clear");
 
     return data;

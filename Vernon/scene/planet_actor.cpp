@@ -4,6 +4,8 @@
 #include "gltf_adaptor.h"
 #include "scene.h"
 
+#include <unordered_map>
+
 namespace vernon {
 
 namespace {
@@ -13,44 +15,50 @@ struct TerrainMeshAssetSpec {
     f32 standard_extent_m;
 };
 
-const TerrainMeshAssetSpec *terrainMeshAssetSpec(TerrainMeshKind kind) {
-    static constexpr std::array<TerrainMeshAssetSpec, static_cast<size_t>(TerrainMeshKind::Size)> specs = {{
-        {"building.glb", 12.0F},
-        {"tree.glb", 10.0F},
-        {"bush.glb", 1.5F},
-        {"tree_large_round_a.glb", 10.0F},
-        {"tree_large_pine_b.glb", 12.0F},
-        {"tree_small_sapling_c.glb", 4.0F},
-        {"rock_small_a.glb", 0.8F},
-        {"rock_medium_b.glb", 1.8F},
-        {"rock_stack_c.glb", 2.4F},
-        {"flower_red_single.glb", 0.45F},
-        {"flower_yellow_single.glb", 0.45F},
-        {"flower_blue_single.glb", 0.45F},
-        {"grass_patch_a.glb", 1.2F},
-        {"grass_patch_b.glb", 1.2F},
-        {"wooden_bench.glb", 2.0F},
-        {"lamp_round_top.glb", 4.0F},
-        {"wooden_direction_sign.glb", 2.2F},
-        {"low_fence_segment.glb", 3.0F},
-        {"hedge_segment.glb", 3.0F},
-        {"reeds_cluster.glb", 1.4F},
-        {"creature_nest.glb", 1.0F},
-        {"simple_cottage.glb", 5.0F},
-        {"friendly_ruin_arch.glb", 4.5F},
-        {"glow_crystal_cluster.glb", 1.8F},
-        {"small_portal_stone.glb", 3.0F},
-    }};
-    const auto index = static_cast<u32>(kind);
-    if (index >= static_cast<u32>(TerrainMeshKind::Size)) {
-        return nullptr;
-    }
-    return &specs.at(static_cast<size_t>(index));
+const TerrainMeshAssetSpec *terrainMeshAssetSpec(const std::string &label) {
+    static const std::unordered_map<std::string, TerrainMeshAssetSpec> specs = {
+        {"building", {"building.glb", 12.0F}},
+        {"house", {"building.glb", 12.0F}},
+        {"tree", {"tree.glb", 10.0F}},
+        {"plant", {"bush.glb", 1.5F}},
+        {"tree_large_round_a", {"tree_large_round_a.glb", 10.0F}},
+        {"tree_large_pine_b", {"tree_large_pine_b.glb", 12.0F}},
+        {"tree_small_sapling_c", {"tree_small_sapling_c.glb", 4.0F}},
+        {"rock_small_a", {"rock_small_a.glb", 0.8F}},
+        {"rock_medium_b", {"rock_medium_b.glb", 1.8F}},
+        {"rock_stack_c", {"rock_stack_c.glb", 2.4F}},
+        {"flower_red_single", {"flower_red_single.glb", 0.45F}},
+        {"flower_yellow_single", {"flower_yellow_single.glb", 0.45F}},
+        {"flower_blue_single", {"flower_blue_single.glb", 0.45F}},
+        {"grass_patch_a", {"grass_patch_a.glb", 1.2F}},
+        {"grass_patch_b", {"grass_patch_b.glb", 1.2F}},
+        {"wooden_bench", {"wooden_bench.glb", 2.0F}},
+        {"lamp_round_top", {"lamp_round_top.glb", 4.0F}},
+        {"wooden_direction_sign", {"wooden_direction_sign.glb", 2.2F}},
+        {"low_fence_segment", {"low_fence_segment.glb", 3.0F}},
+        {"hedge_segment", {"hedge_segment.glb", 3.0F}},
+        {"reeds_cluster", {"reeds_cluster.glb", 1.4F}},
+        {"creature_nest", {"creature_nest.glb", 1.0F}},
+        {"simple_cottage", {"simple_cottage.glb", 5.0F}},
+        {"friendly_ruin_arch", {"friendly_ruin_arch.glb", 4.5F}},
+        {"glow_crystal_cluster", {"glow_crystal_cluster.glb", 1.8F}},
+        {"small_portal_stone", {"small_portal_stone.glb", 3.0F}},
+    };
+    const auto iter = specs.find(label);
+    return iter != specs.end() ? &iter->second : nullptr;
 }
 
-f32 terrainMeshBaseScale(TerrainMeshKind kind, const Eigen::Vector3f &aabb_size) {
+std::string terrainMeshFileName(const std::string &label) {
+    const auto *spec = terrainMeshAssetSpec(label);
+    if (spec != nullptr) {
+        return spec->file_name;
+    }
+    return label + ".glb";
+}
+
+f32 terrainMeshBaseScale(const std::string &label, const Eigen::Vector3f &aabb_size) {
     constexpr f32 k_min_source_extent_m = 1e-4F;
-    const auto *spec = terrainMeshAssetSpec(kind);
+    const auto *spec = terrainMeshAssetSpec(label);
     if (spec == nullptr) {
         return 1.0F;
     }
@@ -189,13 +197,12 @@ void PlanetActor::update(const GlobalPosition &anchor) {
     }
 }
 
-std::shared_ptr<Object> PlanetActor::resolveMesh(TerrainMeshKind kind) {
-    const auto *spec = terrainMeshAssetSpec(kind);
-    if (spec == nullptr) {
+std::shared_ptr<Object> PlanetActor::resolveMesh(const std::string &label) {
+    if (label.empty()) {
         return nullptr;
     }
     std::string asset_path = vernon_base_dir + "../applications/robot/assets/meshes/product/";
-    asset_path += spec->file_name;
+    asset_path += terrainMeshFileName(label);
     auto iter = mesh_instances_.find(asset_path);
     if (iter == mesh_instances_.end()) {
         GLTFParser parser(asset_path);
@@ -255,7 +262,7 @@ void PlanetActor::spawnMeshes(u32 fid, const utils::QuadNodeIndex &index, const 
         const u32 internal_v_idx = (grid.second - chunk_start_v_global) / cells_per_internal;
         const f32 height = chunk.height_map(internal_u_idx, internal_v_idx);
         for (const auto &mesh : mesh_data) {
-            auto obj = resolveMesh(mesh.kind);
+            auto obj = resolveMesh(mesh.label);
             if (obj == nullptr) {
                 continue;
             }
@@ -275,14 +282,14 @@ void PlanetActor::spawnMeshes(u32 fid, const utils::QuadNodeIndex &index, const 
             Eigen::Vector3d mesh_dir = planet_->cubeFaceToXYZ<f64>(fid, a, b).normalized();
             // Drop the mesh onto the depth-rebuilt terrain surface at its 2D
             // cell. Placement only supplies the 2D footprint (east/north +
-            // kind/size/yaw); the vertical position comes from the heightmap
+            // label/size/yaw); the vertical position comes from the heightmap
             // sampled above, never a baked-in global height.
             Eigen::Vector3d mesh_ecef = mesh_dir * (planet_->radius() + height);
             Eigen::Vector3f mesh_enu = (enu_basis_.transpose() * (mesh_ecef - anchor_ecef_)).cast<float>();
             Eigen::AngleAxisf rot(M_PI, Eigen::Vector3f(0, 1, 0));
             obj->setRelativeFrame(mesh_enu, rot.toRotationMatrix());
             const auto aabb = obj->getAxisAlignedBound();
-            const f32 scale = terrainMeshBaseScale(mesh.kind, aabb.size()) * std::max(0.01F, mesh.size_scale);
+            const f32 scale = terrainMeshBaseScale(mesh.label, aabb.size()) * std::max(0.01F, mesh.size_scale);
             obj->setLocalScale(Eigen::Vector3f(scale, scale, scale));
             std::cout << "mesh_enu=" << mesh_enu.transpose() << std::endl;
             std::cout << "final origin=" << obj->relativeOrigin().transpose() << std::endl;

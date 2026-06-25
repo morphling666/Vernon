@@ -2,6 +2,9 @@
 #include "utils/format.hpp"
 #include "utils/noise.h"
 #include <algorithm>
+#include <iomanip>
+#include <sstream>
+#include <unordered_map>
 
 using namespace vernon::geometry;
 
@@ -9,60 +12,14 @@ namespace vernon {
 
 namespace {
 
-constexpr f64 k_projection_epsilon = 1e-12;
+constexpr const char *k_spawn_fields_folder = "spawn_fields";
+constexpr const char *k_planet_ids_file = "planet_ids.bin";
 
-template <typename InsideFn, typename IntersectFn>
-std::vector<Eigen::Vector2d> clipPolygonWithBoundary(const std::vector<Eigen::Vector2d> &input, InsideFn inside,
-                                                     IntersectFn intersect) {
-    std::vector<Eigen::Vector2d> output;
-    if (input.empty()) {
-        return output;
-    }
-    Eigen::Vector2d previous = input.back();
-    bool previous_inside = inside(previous);
-    for (const auto &current : input) {
-        const bool current_inside = inside(current);
-        if (current_inside) {
-            if (!previous_inside) {
-                output.emplace_back(intersect(previous, current));
-            }
-            output.emplace_back(current);
-        } else if (previous_inside) {
-            output.emplace_back(intersect(previous, current));
-        }
-        previous = current;
-        previous_inside = current_inside;
-    }
-    return output;
-}
-
-std::vector<Eigen::Vector2d> clipPolygonToCubeFaceSquare(std::vector<Eigen::Vector2d> polygon) {
-    auto clip_u_min = [](const Eigen::Vector2d &start, const Eigen::Vector2d &end) {
-        const f64 fraction = (-1.0 - start.x()) / ((end.x() - start.x()) + k_projection_epsilon);
-        return start + fraction * (end - start);
-    };
-    auto clip_u_max = [](const Eigen::Vector2d &start, const Eigen::Vector2d &end) {
-        const f64 fraction = (1.0 - start.x()) / ((end.x() - start.x()) + k_projection_epsilon);
-        return start + fraction * (end - start);
-    };
-    auto clip_v_min = [](const Eigen::Vector2d &start, const Eigen::Vector2d &end) {
-        const f64 fraction = (-1.0 - start.y()) / ((end.y() - start.y()) + k_projection_epsilon);
-        return start + fraction * (end - start);
-    };
-    auto clip_v_max = [](const Eigen::Vector2d &start, const Eigen::Vector2d &end) {
-        const f64 fraction = (1.0 - start.y()) / ((end.y() - start.y()) + k_projection_epsilon);
-        return start + fraction * (end - start);
-    };
-
-    polygon =
-        clipPolygonWithBoundary(polygon, [](const Eigen::Vector2d &point) { return point.x() >= -1.0; }, clip_u_min);
-    polygon =
-        clipPolygonWithBoundary(polygon, [](const Eigen::Vector2d &point) { return point.x() <= 1.0; }, clip_u_max);
-    polygon =
-        clipPolygonWithBoundary(polygon, [](const Eigen::Vector2d &point) { return point.y() >= -1.0; }, clip_v_min);
-    polygon =
-        clipPolygonWithBoundary(polygon, [](const Eigen::Vector2d &point) { return point.y() <= 1.0; }, clip_v_max);
-    return polygon;
+std::string fieldFilename(SpawnFieldId field_id) {
+    std::ostringstream out;
+    out << std::setw(16) << std::setfill('0') << field_id;
+    out << ".bin";
+    return out.str();
 }
 
 } // namespace
@@ -96,18 +53,80 @@ const std::array<Eigen::Matrix3i, 6> Planet::permutation_matrix_ = [] {
     return matrices;
 }();
 
+void ObjectPayloadMetaData::serialize(BinarySerializer &serialier) const {
+    serialier << archetype;
+    serialier << data;
+}
+
+void ObjectPayloadMetaData::deserialize(BinaryDeserializer &deserializer) {
+    deserializer >> archetype;
+    deserializer >> data;
+}
+
 void MeshMetaData::serialize(BinarySerializer &serialier) const {
-    serialier << static_cast<u8>(kind);
+    serialier << label;
     serialier << size_scale;
     serialier << yaw;
+    serialier << payload;
 }
 
 void MeshMetaData::deserialize(BinaryDeserializer &deserializer) {
-    u8 raw_kind = 0;
-    deserializer >> raw_kind;
-    kind = static_cast<TerrainMeshKind>(raw_kind);
+    deserializer >> label;
     deserializer >> size_scale;
     deserializer >> yaw;
+    deserializer >> payload;
+}
+
+void SpawnTypeMetaData::serialize(BinarySerializer &serialier) const {
+    serialier << label;
+    serialier << weight;
+    serialier << scale_min;
+    serialier << scale_max;
+}
+
+void SpawnTypeMetaData::deserialize(BinaryDeserializer &deserializer) {
+    deserializer >> label;
+    deserializer >> weight;
+    deserializer >> scale_min;
+    deserializer >> scale_max;
+}
+
+void SpawnFieldPoint::serialize(BinarySerializer &serialier) const {
+    serialier << fid;
+    serialier << u;
+    serialier << v;
+}
+
+void SpawnFieldPoint::deserialize(BinaryDeserializer &deserializer) {
+    deserializer >> fid;
+    deserializer >> u;
+    deserializer >> v;
+}
+
+void SpawnFieldMetaData::serialize(BinarySerializer &serialier) const {
+    serialier << field_id;
+    serialier << category;
+    serialier << region_kind;
+    serialier << points;
+    serialier << radius_m;
+    serialier << seed;
+    serialier << spawn_types;
+    serialier << density;
+    serialier << max_count;
+    serialier << min_spacing;
+}
+
+void SpawnFieldMetaData::deserialize(BinaryDeserializer &deserializer) {
+    deserializer >> field_id;
+    deserializer >> category;
+    deserializer >> region_kind;
+    deserializer >> points;
+    deserializer >> radius_m;
+    deserializer >> seed;
+    deserializer >> spawn_types;
+    deserializer >> density;
+    deserializer >> max_count;
+    deserializer >> min_spacing;
 }
 
 void TerrainChunk::serialize(BinarySerializer &serialier) const {
@@ -115,6 +134,7 @@ void TerrainChunk::serialize(BinarySerializer &serialier) const {
     serialier << height_map;
     serialier << layer_weight;
     serialier << meshes;
+    serialier << field_ids;
 }
 
 void TerrainChunk::deserialize(BinaryDeserializer &deserializer) {
@@ -122,6 +142,7 @@ void TerrainChunk::deserialize(BinaryDeserializer &deserializer) {
     deserializer >> height_map;
     deserializer >> layer_weight;
     deserializer >> meshes;
+    deserializer >> field_ids;
 }
 
 Eigen::Vector3d GlobalPosition::gpsToUnit(f64 latitude, f64 longitude) {
@@ -295,6 +316,7 @@ Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::p
     for (i32 i = 0; i < 6; ++i) {
         landscapes_[i] = std::make_unique<LandscapeNode<Planet>>(this, i);
     }
+    loadPlanetIdsFromStorage();
     /// NOTE: Take cube face u,v as a,b, [-1,1]x[-1,1],
     /// sphere as uv, q is a direction of sphere, w is unit direction
     /// q = P*[u v 1] = P*[f_u(a, b), f_v(a, b), 1]
@@ -347,6 +369,86 @@ TerrainChunkMeta Planet::estimateChunkMeta(u32 id, const utils::QuadNodeIndex &i
 }
 
 std::filesystem::path Planet::getStorageFolder(u32 id) const { return storage_path_ / utils::format("face{}", id); }
+
+std::filesystem::path Planet::getSpawnFieldsStorageFolder() const { return storage_path_ / k_spawn_fields_folder; }
+
+std::filesystem::path Planet::getSpawnFieldStoragePath(SpawnFieldId field_id) const {
+    return getSpawnFieldsStorageFolder() / fieldFilename(field_id);
+}
+
+void Planet::loadPlanetIdsFromStorage() {
+    const auto path = storage_path_ / k_planet_ids_file;
+    if (!std::filesystem::exists(path)) {
+        return;
+    }
+    StableDeserializer deserializer;
+    deserializer.read(path.string(), next_field_id_);
+    if (next_field_id_ == 0) {
+        next_field_id_ = 1;
+    }
+}
+
+void Planet::writePlanetIdsToStorage() const {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::create_directories(storage_path_, ec);
+    const auto path = storage_path_ / k_planet_ids_file;
+    const auto tmp_path = path.string() + ".tmp";
+    StableSerializer serializer;
+    serializer.write(tmp_path, next_field_id_);
+    fs::rename(tmp_path, path, ec);
+    if (ec) {
+        fs::remove(path, ec);
+        ec.clear();
+        fs::rename(tmp_path, path, ec);
+    }
+}
+
+SpawnFieldId Planet::allocateSpawnFieldId() {
+    const SpawnFieldId field_id = next_field_id_;
+    ++next_field_id_;
+    writePlanetIdsToStorage();
+    return field_id;
+}
+
+bool Planet::readSpawnFieldFromStorage(SpawnFieldId field_id, SpawnFieldMetaData &field) const {
+    if (field_id == 0) {
+        return false;
+    }
+    const auto path = getSpawnFieldStoragePath(field_id);
+    if (!std::filesystem::exists(path)) {
+        return false;
+    }
+    StableDeserializer deserializer;
+    deserializer.read(path.string(), field);
+    if (field.field_id != field_id) {
+        return false;
+    }
+    return true;
+}
+
+bool Planet::loadSpawnField(SpawnFieldId field_id, SpawnFieldMetaData &field) const {
+    return readSpawnFieldFromStorage(field_id, field);
+}
+
+void Planet::writeSpawnFieldToStorage(const SpawnFieldMetaData &field) const {
+    namespace fs = std::filesystem;
+    if (field.field_id == 0) {
+        return;
+    }
+    const auto path = getSpawnFieldStoragePath(field.field_id);
+    std::error_code ec;
+    fs::create_directories(path.parent_path(), ec);
+    const auto tmp_path = path.string() + ".tmp";
+    StableSerializer serializer;
+    serializer.write(tmp_path, field);
+    fs::rename(tmp_path, path, ec);
+    if (ec) {
+        fs::remove(path, ec);
+        ec.clear();
+        fs::rename(tmp_path, path, ec);
+    }
+}
 
 void Planet::generateChunk(const GlobalPosition &gps) {
     u32 leaf_lod = lodNum() - 1;
@@ -420,75 +522,6 @@ const TerrainChunk &Planet::loadChunk(u32 fid, const utils::QuadNodeIndex &index
     return landscapes_.at(fid)->loadChunk(index);
 }
 
-Option<Eigen::Vector2d> Planet::projectDirectionToCubeFace(u32 face, const Eigen::Vector3d &direction) {
-    if (face >= permutation_matrix_.size()) {
-        return std::nullopt;
-    }
-    const Eigen::Vector3d local = directionToCubeFaceLocal(face, direction);
-    if (local.z() <= k_projection_epsilon) {
-        return std::nullopt;
-    }
-    return Eigen::Vector2d(local.x() / local.z(), local.y() / local.z());
-}
-
-void Planet::rasterizeLayerPolygon(TerrainLayerKind kind, const Eigen::MatrixXd &ring,
-                                   std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices,
-                                   const Option<PlanetTileIndex> &tile_index) {
-    if (ring.cols() < 3) {
-        return;
-    }
-    const u32 leaf_lod = lod_num_ - 1;
-    const u32 max_lod = leaf_lod + resolution_power_;
-    const f64 tiles = static_cast<f64>(1ull << max_lod);
-
-    const u32 fid_begin = tile_index.has_value() ? tile_index->fid : 0;
-    const u32 fid_end = tile_index.has_value() ? tile_index->fid + 1 : static_cast<u32>(landscapes_.size());
-    if (fid_begin >= landscapes_.size()) {
-        return;
-    }
-
-    for (u32 fid = fid_begin; fid < fid_end; ++fid) {
-        std::vector<Eigen::Vector2d> face_ring;
-        face_ring.reserve(static_cast<std::size_t>(ring.cols()));
-        bool projectable = true;
-        for (Eigen::Index i = 0; i < ring.cols(); ++i) {
-            const auto uv = projectDirectionToCubeFace(fid, ring.col(i));
-            if (!uv.has_value()) {
-                projectable = false;
-                break;
-            }
-            face_ring.emplace_back(*uv);
-        }
-        if (!projectable) {
-            continue;
-        }
-
-        const std::vector<Eigen::Vector2d> clipped = clipPolygonToCubeFaceSquare(std::move(face_ring));
-        if (clipped.size() < 3) {
-            continue;
-        }
-
-        std::vector<Eigen::Vector2d> cell_ring;
-        cell_ring.reserve(clipped.size());
-        for (const auto &uv : clipped) {
-            cell_ring.emplace_back(((uv.x() + 1.0) * 0.5) * tiles, ((uv.y() + 1.0) * 0.5) * tiles);
-        }
-        if (!tile_index.has_value()) {
-            landscapes_.at(fid)->rasterizeLayerPolygon(kind, cell_ring, indices[fid]);
-            continue;
-        }
-        if (tile_index->index.lod > leaf_lod) {
-            return;
-        }
-        const u64 descendant_scale = 1ull << (leaf_lod - tile_index->index.lod);
-        const u64 leaf_u_min = static_cast<u64>(tile_index->index.u_idx) * descendant_scale;
-        const u64 leaf_v_min = static_cast<u64>(tile_index->index.v_idx) * descendant_scale;
-        landscapes_.at(fid)->rasterizeLayerPolygon(kind, cell_ring, indices[fid], leaf_u_min,
-                                                   leaf_u_min + descendant_scale, leaf_v_min,
-                                                   leaf_v_min + descendant_scale);
-    }
-}
-
 void Planet::assignTileData(u32 fid, const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
                             const Eigen::MatrixXf &height,
                             std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices) {
@@ -496,6 +529,41 @@ void Planet::assignTileData(u32 fid, const utils::QuadNodeIndex &index, const Ei
         return;
     }
     landscapes_.at(fid)->assignTileData(index, weights, height, indices[fid]);
+}
+
+SpawnFieldId Planet::addSpawnField(u32 fid, const SpawnFieldMetaData &field,
+                                   const std::unordered_set<std::pair<u32, u32>> &touched_global_cells,
+                                   std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices) {
+    if (fid >= landscapes_.size() || touched_global_cells.empty()) {
+        return 0;
+    }
+    SpawnFieldMetaData stored_field = field;
+    if (stored_field.field_id == 0) {
+        stored_field.field_id = allocateSpawnFieldId();
+    }
+    SpawnFieldMetaData existing_field;
+    if (readSpawnFieldFromStorage(stored_field.field_id, existing_field)) {
+        stored_field = std::move(existing_field);
+    }
+    writeSpawnFieldToStorage(stored_field);
+    const u32 leaf_lod = lod_num_ - 1;
+    const u32 resolution = 1U << resolution_power_;
+    std::unordered_set<std::pair<u32, u32>> touched_leaf_chunks;
+    for (const auto &[global_u, global_v] : touched_global_cells) {
+        touched_leaf_chunks.emplace(global_u / resolution, global_v / resolution);
+    }
+    for (const auto &[leaf_u, leaf_v] : touched_leaf_chunks) {
+        landscapes_.at(fid)->addSpawnField(utils::QuadNodeIndex{leaf_lod, leaf_u, leaf_v}, stored_field.field_id,
+                                           indices[fid]);
+    }
+    return stored_field.field_id;
+}
+
+void Planet::recordChunkFieldIds(u32 fid, const utils::QuadNodeIndex &index,
+                                 const std::unordered_set<SpawnFieldId> &field_ids) {
+    (void)fid;
+    (void)index;
+    (void)field_ids;
 }
 
 u32 Planet::lodNum() const { return lod_num_; }

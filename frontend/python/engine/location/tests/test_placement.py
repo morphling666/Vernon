@@ -3,11 +3,14 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import numpy as np
 from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement import (
     BOUNDARY_RULES,
+    GENERIC_REGION,
     LAYER_KIND_DIRT,
     LAYER_KIND_GRASS,
     LAYER_KIND_PAVEMENT,
@@ -18,6 +21,13 @@ from engine.location.placement import (
     TRANSITION_PARK_ROAD,
     TRANSITION_RULES,
     AnchorClusterPolicy,
+    BakedScatterField,
+    BoundaryBandPolicy,
+    FieldConfig,
+    FieldEntry,
+    FieldShape,
+    OpenGapPolicy,
+    OpenGapTheme,
     PlacedMesh,
     PlacementConfig,
     PlacementContext,
@@ -25,25 +35,73 @@ from engine.location.placement import (
     PlacementPolicy,
     PlacementPolicyContext,
     RegionMap,
+    RuntimeSpawnField,
     SemanticKind,
-    SpawnField,
-    SpawnFieldShape,
-    SpawnTypeWeight,
     _build_layer_weight_tile,
     build_tile_data,
     footprints_overlap,
     mesh_footprint,
     rasterize_region_layer_details,
     rasterize_region_layers,
+    register_boundary_policy,
+    register_region_policy,
     scatter_region,
     tile_local_bounds,
 )
+from engine.location.placement.footprint import (
+    MeshFootprint,
+    can_place_mesh,
+    register_mesh,
+)
+from engine.location.placement.policies import _try_region_mesh
 
 _CONFIG_DIR = Path(__file__).resolve().parent.parent / "configs"
 
 _ANCHOR = GlobalPosition(30.0, 120.0, 0.0)
 _M_PER_DEG = math.pi * 6_378_137.0 / 180.0
 _COS_LAT = math.cos(math.radians(_ANCHOR.latitude))
+_TILE_BOUNDS = (
+    np.array([-40.0, -40.0], dtype=np.float64),
+    np.array([220.0, 220.0], dtype=np.float64),
+)
+_scatter_region_impl = scatter_region
+
+
+def _default_clip_bounds(features, anchor):
+    region = RegionMap(features, anchor)
+    parts: list[np.ndarray] = []
+    for semantic in region.semantic_regions:
+        if semantic.ring is not None:
+            parts.append(semantic.ring)
+        if semantic.line is not None:
+            parts.append(semantic.line)
+    if not parts:
+        return _TILE_BOUNDS
+    points = np.vstack(parts)
+    min_xy = points.min(axis=0)
+    max_xy = points.max(axis=0)
+    degenerate = (max_xy - min_xy) < 1.0
+    min_xy = min_xy.copy()
+    max_xy = max_xy.copy()
+    min_xy[degenerate] -= 1.0
+    max_xy[degenerate] += 1.0
+    return (min_xy, max_xy)
+
+
+def scatter_region(
+    features,
+    anchor,
+    cfg=None,
+    *,
+    clip_bounds=None,
+):
+    bounds = clip_bounds or _default_clip_bounds(features, anchor)
+    return _scatter_region_impl(
+        features,
+        anchor,
+        cfg,
+        clip_bounds=bounds,
+    )
 
 
 def _local_to_lonlat(east_m: float, north_m: float) -> tuple[float, float]:
@@ -67,6 +125,28 @@ def _centers(result) -> np.ndarray:
     if not result.meshes:
         return np.zeros((0, 2))
     return np.array([[m.center[0], m.center[1]] for m in result.meshes])
+
+
+def _runtime_field(
+    category: str,
+    region_kind: str,
+    label: str,
+    *,
+    weight: float = 1.0,
+) -> RuntimeSpawnField:
+    return RuntimeSpawnField(
+        category=category,
+        region_kind=region_kind,
+        config=FieldConfig(
+            shape=FieldShape(
+                points=np.zeros((1, 2), dtype=np.float64),
+                radius=1.0,
+            ),
+            seed=0,
+            spawn_types=[FieldEntry(label=label, weight=weight)],
+            density=1.0,
+        ),
+    )
 
 
 _SCATTER_LABELS = {
@@ -120,7 +200,37 @@ def _assert_no_footprint_overlap(testcase, meshes):
             )
 
 
+def _assert_footprints_inside_bounds(testcase, meshes, bounds):
+    min_xy, max_xy = bounds
+    for mesh in meshes:
+        footprint = mesh_footprint(mesh)
+        testcase.assertGreaterEqual(
+            footprint.center[0] - footprint.radius,
+            min_xy[0],
+            mesh.label,
+        )
+        testcase.assertGreaterEqual(
+            footprint.center[1] - footprint.radius,
+            min_xy[1],
+            mesh.label,
+        )
+        testcase.assertLessEqual(
+            footprint.center[0] + footprint.radius,
+            max_xy[0],
+            mesh.label,
+        )
+        testcase.assertLessEqual(
+            footprint.center[1] + footprint.radius,
+            max_xy[1],
+            mesh.label,
+        )
+
+
 class ScatterRegionTest(unittest.TestCase):
+    def test_scatter_region_requires_clip_bounds(self):
+        with self.assertRaises(ValueError):
+            _scatter_region_impl([], _ANCHOR)
+
     def test_meshes_land_inside_the_plantable_polygon(self):
         forest = _square_polygon(
             "landuse", 1, {"landuse": "forest"}, 0.0, 0.0, 100.0, 100.0
@@ -173,62 +283,20 @@ class ScatterRegionTest(unittest.TestCase):
         )
         self.assertFalse(np.any(inside_building))
 
-    def test_placement_is_deterministic(self):
-        forest = _square_polygon(
-            "landuse", 99, {"landuse": "forest"}, 0.0, 0.0, 80.0, 80.0
-        )
-
-        a = _centers(scatter_region([forest], _ANCHOR))
-        b = _centers(scatter_region([forest], _ANCHOR))
-
-        np.testing.assert_array_equal(a, b)
-
-    def test_plantable_region_emits_vegetation_spawn_field(self):
+    def test_plantable_region_bakes_vegetation_meshes(self):
         meadow = _square_polygon(
             "landuse", 101, {"landuse": "meadow"}, 0.0, 0.0, 100.0, 60.0
         )
-        cfg = PlacementConfig(
-            vegetation=[
-                type(PlacementConfig().vegetation[0])(
-                    label="grass_blade_a",
-                    category="grass",
-                    rarity={"grass": 0.7},
-                    num_limit=1000,
-                    size_range=(0.4, 0.9),
-                    spacing=0.35,
-                ),
-                type(PlacementConfig().vegetation[0])(
-                    label="flower_yellow_single",
-                    category="flower",
-                    rarity={"grass": 0.3},
-                    num_limit=1000,
-                    size_range=(0.2, 0.5),
-                    spacing=0.6,
-                ),
-            ],
-        )
 
-        result = scatter_region([meadow], _ANCHOR, cfg)
+        result = scatter_region([meadow], _ANCHOR)
 
-        self.assertGreaterEqual(len(result.spawn_fields), 1)
-        field = result.spawn_fields[0]
-        self.assertEqual(field.category, "vegetation")
-        self.assertEqual(field.region_kind, "grass")
-        self.assertTrue(field.field_id.startswith("vegetation:101:grass:"))
-        self.assertFalse(hasattr(field, "blocked_semantics"))
-        self.assertFalse(hasattr(field, "collision_policy"))
-        self.assertGreater(field.shape.radius, 0.0)
-        self.assertGreater(field.density, 0.0)
-        self.assertEqual(field.shape.points.shape, (1, 2))
-        self.assertTrue(0.0 <= field.shape.points[0, 0] <= 100.0)
-        self.assertTrue(0.0 <= field.shape.points[0, 1] <= 60.0)
-        self.assertEqual(
-            [(entry.label, entry.weight) for entry in field.spawn_types],
-            [("grass_blade_a", 0.7), ("flower_yellow_single", 0.3)],
-        )
-        self.assertEqual(field.spawn_types[0].scale_range, (0.4, 0.9))
+        labels = {mesh.label for mesh in result.meshes}
+        self.assertEqual(result.spawn_fields, [])
+        self.assertTrue(labels)
+        self.assertNotIn("tree", labels)
+        self.assertNotIn("plant", labels)
 
-    def test_water_boundary_emits_bank_spawn_fields(self):
+    def test_water_boundary_bakes_bank_meshes(self):
         water = _square_polygon(
             "natural",
             102,
@@ -241,23 +309,13 @@ class ScatterRegionTest(unittest.TestCase):
 
         result = scatter_region([water], _ANCHOR)
 
-        bank_fields = [
-            field
-            for field in result.spawn_fields
-            if field.region_kind == "water_bank"
-        ]
-        self.assertGreater(len(bank_fields), 0)
+        labels = {mesh.label for mesh in result.meshes}
+        self.assertEqual(result.spawn_fields, [])
         self.assertTrue(
-            all(
-                field.field_id.startswith("vegetation:102:water_bank:")
-                for field in bank_fields
-            )
-        )
-        self.assertTrue(
-            all(field.category == "vegetation" for field in bank_fields)
+            {"reeds_cluster", "rock_small_a", "rock_stack_c"} & labels
         )
 
-    def test_residential_edge_spawns_real_tree_meshes_and_runtime_groundcover(
+    def test_residential_edge_bakes_tree_meshes_and_groundcover(
         self,
     ):
         residential = _square_polygon(
@@ -281,24 +339,12 @@ class ScatterRegionTest(unittest.TestCase):
             PlacementContext(region, PlacementConfig(), {}),
             semantic,
         )
-        edge_field = next(
-            field
-            for field in result.spawn_fields
-            if field.region_kind == "residential_edge"
-        )
-        labels = {entry.label for entry in edge_field.spawn_types}
+        labels = {mesh.label for mesh in result.meshes}
 
         self.assertIn("hedge_segment", labels)
-        self.assertIn("tree_large_round_a", labels)
-        self.assertIn("tree_large_pine_b", labels)
-        self.assertIn("grass_patch_b", labels)
-        self.assertIn("flower_yellow_single", labels)
-        self.assertFalse(
-            any(
-                hasattr(entry, "collision_policy")
-                for entry in edge_field.spawn_types
-            )
-        )
+        self.assertTrue({"tree_large_round_a", "tree_large_pine_b"} & labels)
+        self.assertTrue({"grass_patch_b", "flower_yellow_single"} & labels)
+        self.assertEqual(result.spawn_fields, [])
         self.assertTrue(
             {
                 "tree_large_round_a",
@@ -307,14 +353,34 @@ class ScatterRegionTest(unittest.TestCase):
             & {mesh.label for mesh in meshes}
         )
 
-    def test_mesh_budget_reaches_later_plantable_regions(self):
+    def test_low_budget_residential_keeps_boundary_tree_meshes(self):
+        residential = _square_polygon(
+            "landuse",
+            103,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            80.0,
+            40.0,
+        )
+        cfg = PlacementConfig(max_region_meshes=20, max_fill_meshes=0)
+
+        result = scatter_region([residential], _ANCHOR, cfg)
+        tree_count = sum(
+            mesh.label in {"tree_large_round_a", "tree_large_pine_b"}
+            for mesh in result.meshes
+        )
+
+        self.assertGreaterEqual(tree_count, 4)
+
+    def test_mesh_budget_reaches_later_semantic_regions(self):
         big_first = _square_polygon(
             "landuse", 1, {"landuse": "forest"}, 0.0, 0.0, 200.0, 200.0
         )
         small_later = _square_polygon(
             "landuse", 2, {"landuse": "forest"}, 300.0, 0.0, 340.0, 40.0
         )
-        cfg = PlacementConfig(max_meshes=20)
+        cfg = PlacementConfig(max_region_meshes=20, max_fill_meshes=0)
 
         result = scatter_region([big_first, small_later], _ANCHOR, cfg)
         centers = _scatter_centers(result)
@@ -327,31 +393,26 @@ class ScatterRegionTest(unittest.TestCase):
         )
         self.assertTrue(np.any(in_small))
 
-    def test_park_scatter_clusters_around_a_focal_anchor(self):
+    def test_park_scatter_places_a_centroid_focal_anchor(self):
         park = _square_polygon(
             "leisure", 7, {"leisure": "park"}, 0.0, 0.0, 100.0, 100.0
         )
-        cfg = PlacementConfig(
-            max_meshes=31,
-            vegetation=[
-                type(PlacementConfig().vegetation[0])(
-                    label="plant",
-                    category="plant",
-                    rarity={"park": 1.0},
-                    num_limit=1000,
-                    size_range=(0.5, 1.0),
-                    spacing=4.0,
-                )
-            ],
-        )
+        cfg = PlacementConfig(max_region_meshes=31, max_fill_meshes=0)
 
         result = scatter_region([park], _ANCHOR, cfg)
         centers = _scatter_centers(result)
         centroid = np.array([50.0, 50.0])
-        distance_to_focal = np.linalg.norm(centers - centroid, axis=1)
+        focal_centers = np.array(
+            [
+                [mesh.center[0], mesh.center[1]]
+                for mesh in result.meshes
+                if mesh.label in {"tree_large_round_a", "tree_large_pine_b"}
+            ]
+        )
+        distance_to_focal = np.linalg.norm(focal_centers - centroid, axis=1)
 
         self.assertGreaterEqual(centers.shape[0], 9)
-        self.assertLessEqual(distance_to_focal.max(), 32.0)
+        self.assertLessEqual(distance_to_focal.min(), 1.0)
 
     def test_building_region_emits_building_mesh_without_vegetation(self):
         building = _square_polygon(
@@ -364,64 +425,6 @@ class ScatterRegionTest(unittest.TestCase):
         self.assertEqual(_scatter_centers(result).shape[0], 0)
         building_meshes = [m for m in result.meshes if m.label == "building"]
         self.assertEqual(len(building_meshes), 1)
-
-    def test_residential_region_emits_sparse_clusters(self):
-        residential = _square_polygon(
-            "landuse",
-            8,
-            {"landuse": "residential"},
-            0.0,
-            0.0,
-            80.0,
-            80.0,
-        )
-
-        result = scatter_region([residential], _ANCHOR)
-        centers = _scatter_centers(result)
-
-        self.assertGreater(centers.shape[0], 0)
-        self.assertTrue(np.all(centers[:, 0] >= -1.0))
-        self.assertTrue(np.all(centers[:, 0] <= 81.0))
-        self.assertTrue(np.all(centers[:, 1] >= -1.0))
-        self.assertTrue(np.all(centers[:, 1] <= 81.0))
-
-    def test_large_city_landuse_emits_varied_prompt_pack_themes(self):
-        residential = _square_polygon(
-            "landuse",
-            88,
-            {"landuse": "residential"},
-            0.0,
-            0.0,
-            220.0,
-            220.0,
-        )
-
-        result = scatter_region([residential], _ANCHOR)
-        labels = _labels(result)
-        theme_groups = [
-            {"simple_cottage", "hedge_segment"},
-            {
-                "wooden_bench",
-                "lamp_round_top",
-                "wooden_direction_sign",
-            },
-            {
-                "tree_large_round_a",
-                "tree_large_pine_b",
-                "flower_red_single",
-                "flower_yellow_single",
-            },
-            {"rock_small_a", "rock_stack_c"},
-            {
-                "glow_crystal_cluster",
-                "small_portal_stone",
-                "friendly_ruin_arch",
-            },
-        ]
-        matched = [group for group in theme_groups if group & labels]
-
-        self.assertGreaterEqual(len(matched), 2)
-        self.assertTrue(labels <= set(PlacementConfig().theme_library.assets))
 
     def test_large_city_landuse_has_many_scenic_anchor_groups(self):
         residential = _square_polygon(
@@ -541,44 +544,7 @@ class ScatterRegionTest(unittest.TestCase):
             & labels
         )
 
-    def test_generic_transition_fills_unlabeled_water_residential_gap(self):
-        water = _square_polygon(
-            "natural",
-            302,
-            {"natural": "water"},
-            0.0,
-            0.0,
-            40.0,
-            160.0,
-        )
-        residential = _square_polygon(
-            "landuse",
-            303,
-            {"landuse": "residential"},
-            100.0,
-            0.0,
-            180.0,
-            160.0,
-        )
-
-        result = scatter_region([water, residential], _ANCHOR)
-        gap_meshes = [
-            mesh for mesh in result.meshes if 50.0 < mesh.center[0] < 90.0
-        ]
-        gap_labels = {mesh.label for mesh in gap_meshes}
-
-        self.assertGreaterEqual(len(gap_meshes), 8)
-        self.assertTrue(
-            {
-                "reeds_cluster",
-                "rock_stack_c",
-                "grass_patch_b",
-                "flower_blue_single",
-            }
-            & gap_labels
-        )
-
-    def test_generic_region_gets_whole_tile_budget_before_feature_rules(self):
+    def test_low_mesh_budget_prioritizes_gis_regions_before_generic_gap(self):
         water = _square_polygon(
             "natural",
             402,
@@ -597,21 +563,174 @@ class ScatterRegionTest(unittest.TestCase):
             180.0,
             160.0,
         )
-        cfg = PlacementConfig(max_meshes=12)
+        cfg = PlacementConfig(max_region_meshes=12, max_fill_meshes=0)
 
         result = scatter_region([water, residential], _ANCHOR, cfg)
         gap_meshes = [
             mesh for mesh in result.meshes if 50.0 < mesh.center[0] < 90.0
         ]
 
-        self.assertGreaterEqual(len(gap_meshes), 4)
-        self.assertTrue(
-            all(
-                not (0.0 <= mesh.center[0] <= 40.0)
-                and not (100.0 <= mesh.center[0] <= 180.0)
-                for mesh in gap_meshes
-            )
+        residential_meshes = [
+            mesh
+            for mesh in result.meshes
+            if 100.0 <= mesh.center[0] <= 180.0
+            and 0.0 <= mesh.center[1] <= 160.0
+        ]
+
+        self.assertEqual(len(result.meshes), cfg.max_region_meshes)
+        self.assertGreater(len(residential_meshes), 0)
+        self.assertGreater(len(residential_meshes), len(gap_meshes))
+
+    def test_generic_gap_budget_cannot_starve_residential_boundary_trees(self):
+        water = _square_polygon(
+            "natural",
+            4102,
+            {"natural": "water"},
+            0.0,
+            0.0,
+            120.0,
+            180.0,
         )
+        residential = _square_polygon(
+            "landuse",
+            4103,
+            {"landuse": "residential"},
+            180.0,
+            0.0,
+            300.0,
+            180.0,
+        )
+        cfg = PlacementConfig(max_region_meshes=48, max_fill_meshes=48)
+
+        result = scatter_region([water, residential], _ANCHOR, cfg)
+        boundary_tree_count = sum(
+            mesh.label in {"tree_large_round_a", "tree_large_pine_b"}
+            for mesh in result.meshes
+        )
+
+        self.assertLessEqual(
+            len(result.meshes), cfg.max_region_meshes + cfg.max_fill_meshes
+        )
+        self.assertGreaterEqual(boundary_tree_count, 4)
+
+    def test_generic_fill_rule_cannot_skip_residential_boundary_phase(self):
+        import engine.location.placement.registries as registries
+        from engine.location.rules import boundry_rule, region_rule
+
+        original_region_rules = registries._region_rules
+        original_boundary_rules = registries._boundary_rules
+
+        class GenericFloodRule(region_rule.RegionRule):
+            def place(self, ctx, region, budget=None):
+                count = int(budget or 0)
+                meshes = [
+                    PlacedMesh(
+                        label="grass_patch_b",
+                        center=np.array(
+                            [-30.0 + (idx % 10) * 6.0, -30.0 + idx // 10],
+                            dtype=np.float64,
+                        ),
+                        size_scale=0.55,
+                        yaw=0.0,
+                    )
+                    for idx in range(count)
+                ]
+                return meshes, []
+
+        class BoundarySentinelRule(boundry_rule.BoundaryRule):
+            def place(self, ctx, region):
+                return [
+                    PlacedMesh(
+                        label="boundary_sentinel",
+                        center=np.array([5.0, 5.0], dtype=np.float64),
+                        size_scale=1.0,
+                        yaw=0.0,
+                    )
+                ], []
+
+        try:
+            registries._region_rules = dict(REGION_RULES)
+            registries._region_rules[GENERIC_REGION] = GenericFloodRule()
+            registries._boundary_rules = dict(BOUNDARY_RULES)
+            registries._boundary_rules[SemanticKind.RESIDENTIAL] = (
+                BoundarySentinelRule()
+            )
+            residential = _square_polygon(
+                "landuse",
+                4104,
+                {"landuse": "residential"},
+                0.0,
+                0.0,
+                80.0,
+                40.0,
+            )
+            cfg = PlacementConfig(max_region_meshes=24, max_fill_meshes=24)
+
+            result = scatter_region([residential], _ANCHOR, cfg)
+        finally:
+            registries._region_rules = original_region_rules
+            registries._boundary_rules = original_boundary_rules
+
+        labels = [mesh.label for mesh in result.meshes]
+        self.assertLessEqual(
+            len(result.meshes), cfg.max_region_meshes + cfg.max_fill_meshes
+        )
+        self.assertIn("boundary_sentinel", labels)
+
+    def test_region_and_fill_mesh_budgets_are_independent(self):
+        import engine.location.placement.registries as registries
+        from engine.location.rules import region_rule
+
+        original_region_rules = registries._region_rules
+
+        class FloodRule(region_rule.RegionRule):
+            def __init__(self, label: str):
+                super().__init__()
+                self.label = label
+
+            def place(self, ctx, region, budget=None):
+                count = int(budget or 0)
+                return [
+                    PlacedMesh(
+                        label=self.label,
+                        center=np.array(
+                            [float(idx), float(idx)], dtype=np.float64
+                        ),
+                        size_scale=0.2,
+                        yaw=0.0,
+                    )
+                    for idx in range(count)
+                ], []
+
+        try:
+            registries._region_rules = dict(REGION_RULES)
+            registries._region_rules[SemanticKind.RESIDENTIAL] = FloodRule(
+                "region_budget_mesh"
+            )
+            registries._region_rules[GENERIC_REGION] = FloodRule(
+                "fill_budget_mesh"
+            )
+            residential = _square_polygon(
+                "landuse",
+                4105,
+                {"landuse": "residential"},
+                0.0,
+                0.0,
+                80.0,
+                40.0,
+            )
+            cfg = PlacementConfig(
+                max_region_meshes=3,
+                max_fill_meshes=4,
+            )
+
+            result = scatter_region([residential], _ANCHOR, cfg)
+        finally:
+            registries._region_rules = original_region_rules
+
+        labels = [mesh.label for mesh in result.meshes]
+        self.assertEqual(labels.count("region_budget_mesh"), 3)
+        self.assertEqual(labels.count("fill_budget_mesh"), 4)
 
     def test_generic_region_fills_wide_unlabeled_gap(self):
         water = _square_polygon(
@@ -650,52 +769,298 @@ class ScatterRegionTest(unittest.TestCase):
             & gap_labels
         )
 
-    def test_scatter_clip_bounds_keeps_mesh_centers_inside_tile(self):
+    def test_generic_region_applies_gap_and_anchor_cluster_policies(self):
+        asset_path = _write(
+            (
+                "assets:\n"
+                "  generic_dual_anchor:\n"
+                "    scale_range: [1.0, 1.0]\n"
+                "    footprint: none\n"
+                "  generic_dual_support:\n"
+                "    scale_range: [0.5, 0.5]\n"
+                "    footprint: none\n"
+                "  generic_dual_signature:\n"
+                "    scale_range: [0.75, 0.75]\n"
+                "    footprint: none\n"
+                "  generic_dual_field:\n"
+                "    scale_range: [0.25, 0.25]\n"
+                "    footprint: none\n"
+            ),
+            ".yaml",
+        )
+        theme_path = _write(
+            (
+                "themes:\n"
+                "  generic_dual_theme:\n"
+                "    output: static\n"
+                "    focal_labels: [generic_dual_anchor]\n"
+                "    support_labels: [generic_dual_support]\n"
+                "    signature_labels: [generic_dual_signature]\n"
+                "    field_labels: [generic_dual_field]\n"
+                "    anchor_radius_range: [4.0, 8.0]\n"
+                "    support_radius_range: [2.0, 4.0]\n"
+                "region_theme_pools:\n"
+                "  generic_landuse: [generic_dual_theme]\n"
+            ),
+            ".yaml",
+        )
+        cfg = PlacementConfig.load(asset_path=asset_path, theme_path=theme_path)
+        water = _square_polygon(
+            "natural",
+            602,
+            {"natural": "water"},
+            0.0,
+            0.0,
+            40.0,
+            160.0,
+        )
         residential = _square_polygon(
             "landuse",
-            504,
+            603,
             {"landuse": "residential"},
-            -500.0,
-            -500.0,
-            500.0,
-            500.0,
+            100.0,
+            0.0,
+            180.0,
+            160.0,
+        )
+
+        result = scatter_region(
+            [water, residential],
+            _ANCHOR,
+            cfg,
+            clip_bounds=_TILE_BOUNDS,
+        )
+        labels = _labels(result)
+        gap_meshes = [
+            mesh for mesh in result.meshes if 50.0 < mesh.center[0] < 90.0
+        ]
+
+        self.assertEqual(result.spawn_fields, [])
+        self.assertGreaterEqual(len(gap_meshes), 8)
+        self.assertTrue(
+            {
+                "reeds_cluster",
+                "rock_stack_c",
+                "grass_patch_b",
+                "flower_blue_single",
+            }
+            & {mesh.label for mesh in gap_meshes}
+        )
+        self.assertIn("generic_dual_anchor", labels)
+        self.assertIn("generic_dual_field", labels)
+
+    def test_generic_anchor_cluster_avoids_existing_gis_regions(self):
+        asset_path = _write(
+            (
+                "assets:\n"
+                "  generic_anchor_test:\n"
+                "    scale_range: [1.0, 1.0]\n"
+                "    footprint: none\n"
+                "  generic_support_test:\n"
+                "    scale_range: [0.5, 0.5]\n"
+                "    footprint: none\n"
+                "  generic_signature_test:\n"
+                "    scale_range: [0.75, 0.75]\n"
+                "    footprint: none\n"
+                "  generic_field_test:\n"
+                "    scale_range: [0.25, 0.25]\n"
+                "    footprint: none\n"
+            ),
+            ".yaml",
+        )
+        theme_path = _write(
+            (
+                "themes:\n"
+                "  generic_test_theme:\n"
+                "    output: static\n"
+                "    focal_labels: [generic_anchor_test]\n"
+                "    support_labels: [generic_support_test]\n"
+                "    signature_labels: [generic_signature_test]\n"
+                "    field_labels: [generic_field_test]\n"
+                "    anchor_radius_range: [4.0, 8.0]\n"
+                "    support_radius_range: [2.0, 4.0]\n"
+                "region_theme_pools:\n"
+                "  generic_landuse: [generic_test_theme]\n"
+            ),
+            ".yaml",
+        )
+        cfg = PlacementConfig.load(asset_path=asset_path, theme_path=theme_path)
+        residential = _square_polygon(
+            "landuse",
+            604,
+            {"landuse": "residential"},
+            -20.0,
+            -20.0,
+            120.0,
+            120.0,
         )
 
         result = scatter_region(
             [residential],
             _ANCHOR,
+            cfg,
+            clip_bounds=(
+                np.array([-80.0, -80.0], dtype=np.float64),
+                np.array([220.0, 220.0], dtype=np.float64),
+            ),
+        )
+        generic_meshes = [
+            mesh
+            for mesh in result.meshes
+            if mesh.label
+            in {
+                "generic_anchor_test",
+                "generic_support_test",
+                "generic_signature_test",
+                "generic_field_test",
+            }
+        ]
+
+        self.assertGreater(len(generic_meshes), 0)
+        for mesh in generic_meshes:
+            self.assertFalse(
+                -20.0 <= mesh.center[0] <= 120.0
+                and -20.0 <= mesh.center[1] <= 120.0
+            )
+
+    def test_scatter_clip_bounds_keeps_mesh_footprints_inside_tile(self):
+        residential = _square_polygon(
+            "landuse",
+            1504,
+            {"landuse": "residential"},
+            -500.0,
+            -500.0,
+            500.0,
+            500.0,
+        )
+        bounds = (
+            np.array([-40.0, -40.0], dtype=np.float64),
+            np.array([40.0, 40.0], dtype=np.float64),
+        )
+
+        result = scatter_region([residential], _ANCHOR, clip_bounds=bounds)
+
+        self.assertGreater(len(result.meshes), 0)
+        _assert_footprints_inside_bounds(self, result.meshes, bounds)
+
+    def test_clip_bounds_reject_mesh_footprint_crossing_tile_edge(self):
+        region = RegionMap([], _ANCHOR)
+        ctx = PlacementContext(
+            region,
+            PlacementConfig(),
+            {},
             clip_bounds=(
                 np.array([-40.0, -40.0], dtype=np.float64),
                 np.array([40.0, 40.0], dtype=np.float64),
             ),
         )
-
-        self.assertGreater(len(result.meshes), 0)
-        for mesh in result.meshes:
-            self.assertGreaterEqual(mesh.center[0], -40.0)
-            self.assertLessEqual(mesh.center[0], 40.0)
-            self.assertGreaterEqual(mesh.center[1], -40.0)
-            self.assertLessEqual(mesh.center[1], 40.0)
-
-    def test_water_residential_edge_emits_reeds_and_rocks(self):
-        water = _square_polygon(
-            "natural", 31, {"natural": "water"}, 0.0, 0.0, 40.0, 100.0
-        )
-        residential = _square_polygon(
-            "landuse",
-            32,
-            {"landuse": "residential"},
-            55.0,
-            0.0,
-            140.0,
-            100.0,
+        mesh = PlacedMesh(
+            label="tree_large_round_a",
+            center=np.array([39.0, 0.0], dtype=np.float64),
+            size_scale=1.0,
+            yaw=0.0,
         )
 
-        result = scatter_region([water, residential], _ANCHOR)
-        labels = _labels(result)
+        self.assertFalse(can_place_mesh(ctx, mesh))
 
-        self.assertIn("reeds_cluster", labels)
-        self.assertTrue({"rock_small_a", "rock_stack_c"} & labels)
+    def test_clip_bounds_reject_box_footprint_crossing_tile_edge(self):
+        region = RegionMap([], _ANCHOR)
+        ctx = PlacementContext(
+            region,
+            PlacementConfig(),
+            {},
+            clip_bounds=(
+                np.array([-40.0, -40.0], dtype=np.float64),
+                np.array([40.0, 40.0], dtype=np.float64),
+            ),
+        )
+        mesh = PlacedMesh(
+            label="simple_cottage",
+            center=np.array([38.0, 0.0], dtype=np.float64),
+            size_scale=1.0,
+            yaw=0.0,
+        )
+
+        self.assertFalse(can_place_mesh(ctx, mesh))
+
+    def test_generic_region_rejects_tree_footprint_over_road_buffer(self):
+        road = _line(
+            "road",
+            1505,
+            {"highway": "primary"},
+            [(0.0, 0.0), (120.0, 0.0)],
+        )
+        region = RegionMap([road], _ANCHOR)
+        generic = _scatter_region_impl.__globals__[
+            "_generic_region_from_clip_bounds"
+        ](
+            (
+                np.array([-20.0, -20.0], dtype=np.float64),
+                np.array([140.0, 40.0], dtype=np.float64),
+            )
+        )
+
+        # Primary roads exclude half-width 7 m + safety 1.5 m. The tree center
+        # is just outside that line buffer, but its footprint still overlaps it.
+        mesh = PlacedMesh(
+            label="tree_large_round_a",
+            center=np.array([60.0, 10.0], dtype=np.float64),
+            size_scale=1.0,
+            yaw=0.0,
+        )
+        meshes: list[PlacedMesh] = []
+
+        placed = _try_region_mesh(
+            PlacementContext(region, PlacementConfig(), {}),
+            generic,
+            meshes,
+            mesh,
+        )
+
+        self.assertFalse(placed)
+        self.assertEqual(meshes, [])
+
+    def test_open_gap_rejects_tree_footprint_over_road_buffer(self):
+        road = _line(
+            "road",
+            1506,
+            {"highway": "primary"},
+            [(0.0, 0.0), (120.0, 0.0)],
+        )
+        region = RegionMap([road], _ANCHOR)
+        ctx = PlacementContext(
+            region,
+            PlacementConfig(),
+            {},
+            clip_bounds=(
+                np.array([-20.0, -20.0], dtype=np.float64),
+                np.array([140.0, 40.0], dtype=np.float64),
+            ),
+        )
+        plan = (
+            SimpleNamespace(
+                spec=OpenGapTheme(
+                    region_kind="road_residential_gap",
+                    kind_a="road",
+                    kind_b="residential",
+                    mesh_labels=("tree_large_round_a",),
+                    field_labels=(),
+                    mesh_salt=242,
+                    field_salt=226,
+                ),
+                candidates=(
+                    (
+                        0,
+                        np.array([60.0, 10.0], dtype=np.float64),
+                        0.0,
+                    ),
+                ),
+            ),
+        )
+
+        meshes = OpenGapPolicy()._place_meshes(ctx, 1, plan)
+
+        self.assertEqual(meshes, [])
 
     def test_pretty_scene_generation_is_deterministic(self):
         residential = _square_polygon(
@@ -844,6 +1209,58 @@ class ScatterRegionTest(unittest.TestCase):
                     footprints_overlap(boundary_footprint, mesh_footprint(prop))
                 )
 
+    def test_boundary_baked_scatter_fields_are_python_only_inputs(self):
+        residential = _square_polygon(
+            "landuse",
+            632,
+            {"landuse": "residential"},
+            0.0,
+            0.0,
+            120.0,
+            120.0,
+        )
+        region = RegionMap([residential], _ANCHOR)
+        semantic = next(
+            item
+            for item in region.semantic_regions
+            if item.kind == SemanticKind.RESIDENTIAL
+        )
+        ctx = PlacementContext(region, PlacementConfig(), {})
+
+        contribution = BoundaryBandPolicy("residential_edge").apply(
+            PlacementPolicyContext(ctx, semantic)
+        )
+
+        self.assertEqual(contribution.spawn_fields, [])
+        self.assertTrue(contribution.baked_scatter_fields)
+        self.assertIsInstance(
+            contribution.baked_scatter_fields[0], BakedScatterField
+        )
+        baked_labels = {
+            entry.label
+            for field in contribution.baked_scatter_fields
+            for entry in field.config.spawn_types
+        }
+        self.assertTrue(baked_labels)
+
+        rule_region = RegionMap([residential], _ANCHOR)
+        rule_semantic = next(
+            item
+            for item in rule_region.semantic_regions
+            if item.kind == SemanticKind.RESIDENTIAL
+        )
+        meshes, runtime_fields = BOUNDARY_RULES[SemanticKind.RESIDENTIAL].place(
+            PlacementContext(rule_region, PlacementConfig(), {}),
+            rule_semantic,
+        )
+
+        self.assertEqual(runtime_fields, [])
+        self.assertTrue(baked_labels & {mesh.label for mesh in meshes})
+        self.assertTrue(
+            {"tree_large_round_a", "tree_large_pine_b"}
+            & {mesh.label for mesh in meshes}
+        )
+
     def test_generic_transition_mesh_footprints_do_not_overlap(self):
         water = _square_polygon(
             "natural",
@@ -871,6 +1288,37 @@ class ScatterRegionTest(unittest.TestCase):
 
         self.assertGreater(len(gap_meshes), 0)
         _assert_no_footprint_overlap(self, gap_meshes)
+
+    def test_generic_gap_footprints_stay_inside_clip_bounds(self):
+        water = _square_polygon(
+            "natural",
+            1641,
+            {"natural": "water"},
+            -500.0,
+            -500.0,
+            -120.0,
+            500.0,
+        )
+        residential = _square_polygon(
+            "landuse",
+            1642,
+            {"landuse": "residential"},
+            120.0,
+            -500.0,
+            500.0,
+            500.0,
+        )
+        bounds = (
+            np.array([-80.0, -80.0], dtype=np.float64),
+            np.array([80.0, 80.0], dtype=np.float64),
+        )
+
+        result = scatter_region(
+            [water, residential], _ANCHOR, clip_bounds=bounds
+        )
+
+        self.assertGreater(len(result.meshes), 0)
+        _assert_footprints_inside_bounds(self, result.meshes, bounds)
 
 
 class RasterizeRegionLayersTest(unittest.TestCase):
@@ -1057,6 +1505,60 @@ class DenseTileDataTest(unittest.TestCase):
         is_upsampled_8x8 = np.all(blocks == blocks[:, :1, :, :1])
         self.assertFalse(is_upsampled_8x8)
 
+    def test_coarse_tile_filters_meshes_per_leaf_before_weight_build(self):
+        import engine.location.placement.layer_weights as layer_weights
+
+        min_xy, max_xy = tile_local_bounds(
+            _ANCHOR,
+            6_378_137.0,
+            2,
+            13,
+            6619,
+            7007,
+            self._CUBE_FACE_BASIS,
+        )
+        near_mesh = PlacedMesh(
+            label="tree_large_round_a",
+            center=(min_xy + max_xy) * 0.5,
+            size_scale=1.0,
+            yaw=0.0,
+        )
+        far_mesh = PlacedMesh(
+            label="tree_large_round_a",
+            center=max_xy + np.array([100_000.0, 100_000.0]),
+            size_scale=1.0,
+            yaw=0.0,
+        )
+        mesh_counts: list[int] = []
+
+        def fake_build_tile(region, meshes, cell_en):
+            mesh_counts.append(len(meshes))
+            return np.zeros(
+                (TERRAIN_LAYER_NUM, cell_en.shape[0]), dtype=np.float32
+            )
+
+        with mock.patch.object(
+            layer_weights, "_build_layer_weight_tile", fake_build_tile
+        ):
+            build_tile_data(
+                [],
+                _ANCHOR,
+                PlacementConfig(),
+                [near_mesh, far_mesh],
+                fid=2,
+                lod=13,
+                u_idx=6619,
+                v_idx=7007,
+                lod_num=17,
+                resolution_power=8,
+                radius=6_378_137.0,
+                cube_face_basis=self._CUBE_FACE_BASIS,
+            )
+
+        self.assertGreater(len(mesh_counts), 1)
+        self.assertLess(min(mesh_counts), 2)
+        self.assertIn(1, mesh_counts)
+
 
 class RegionMapTest(unittest.TestCase):
     def test_region_rule_collects_policy_contributions_in_order(self):
@@ -1085,20 +1587,7 @@ class RegionMapTest(unittest.TestCase):
                         )
                     ],
                     spawn_fields=[
-                        SpawnField(
-                            field_id=self.name,
-                            category="vegetation",
-                            region_kind=self.name,
-                            shape=SpawnFieldShape(
-                                points=np.zeros((1, 2), dtype=np.float64),
-                                radius=1.0,
-                            ),
-                            seed=0,
-                            spawn_types=[
-                                SpawnTypeWeight(label=self.name, weight=1.0)
-                            ],
-                            density=1.0,
-                        )
+                        _runtime_field("vegetation", self.name, self.name)
                     ],
                 )
 
@@ -1120,25 +1609,185 @@ class RegionMapTest(unittest.TestCase):
         self.assertEqual(calls, ["first", "second"])
         self.assertEqual([mesh.label for mesh in meshes], ["first", "second"])
         self.assertEqual(
-            [field.field_id for field in fields], ["first", "second"]
+            [field.region_kind for field in fields], ["first", "second"]
         )
 
-    def test_anchor_cluster_spawn_field_uses_one_point_swept_circle_shape(self):
-        park = _square_polygon(
-            "leisure", 904, {"leisure": "park"}, 0.0, 0.0, 100.0, 100.0
-        )
+    def test_registered_region_policy_does_not_accumulate_between_scatters(
+        self,
+    ):
+        import engine.location.placement.registries as registries
 
-        result = scatter_region([park], _ANCHOR)
-        field = next(
-            field
-            for field in result.spawn_fields
-            if field.field_id.startswith("vegetation:904:")
-        )
+        original = {
+            kind: list(factories)
+            for kind, factories in registries._region_policy_factories.items()
+        }
+        registries._region_policy_factories.clear()
 
-        self.assertEqual(field.shape.points.shape, (1, 2))
-        self.assertGreater(field.shape.radius, 0.0)
-        self.assertTrue(0.0 <= field.shape.points[0, 0] <= 100.0)
-        self.assertTrue(0.0 <= field.shape.points[0, 1] <= 100.0)
+        class DemoPolicy(PlacementPolicy):
+            def apply(
+                self, ctx: PlacementPolicyContext
+            ) -> PlacementContribution:
+                return PlacementContribution(
+                    spawn_fields=[
+                        _runtime_field(
+                            "monster",
+                            ctx.semantic.kind,
+                            "monster_slime_green",
+                        )
+                    ]
+                )
+
+        try:
+
+            @register_region_policy(SemanticKind.PARK)
+            def demo_policy():
+                return DemoPolicy()
+
+            feature = _square_polygon(
+                "leisure",
+                906,
+                {"leisure": "park"},
+                0.0,
+                0.0,
+                60.0,
+                60.0,
+            )
+
+            first = scatter_region([feature], _ANCHOR)
+            second = scatter_region([feature], _ANCHOR)
+
+            for result in (first, second):
+                demo_fields = [
+                    field
+                    for field in result.spawn_fields
+                    if field.category == "monster"
+                ]
+                self.assertEqual(len(demo_fields), 1)
+                self.assertEqual(
+                    demo_fields[0].region_kind, SemanticKind.PARK.value
+                )
+                self.assertEqual(
+                    demo_fields[0].config.spawn_types[0].label,
+                    "monster_slime_green",
+                )
+        finally:
+            registries._region_policy_factories.clear()
+            registries._region_policy_factories.update(original)
+
+    def test_registered_region_policy_targets_multiple_semantics(self):
+        import engine.location.placement.registries as registries
+
+        original = {
+            kind: list(factories)
+            for kind, factories in registries._region_policy_factories.items()
+        }
+        registries._region_policy_factories.clear()
+
+        class DemoRegionPolicy(PlacementPolicy):
+            def apply(
+                self, ctx: PlacementPolicyContext
+            ) -> PlacementContribution:
+                return PlacementContribution(
+                    spawn_fields=[
+                        _runtime_field(
+                            category="registered_region",
+                            region_kind=ctx.semantic.kind,
+                            label=f"demo_{ctx.semantic.kind}",
+                        )
+                    ]
+                )
+
+        try:
+
+            @register_region_policy(SemanticKind.PARK, SemanticKind.RESIDENTIAL)
+            def demo_region_policy():
+                return DemoRegionPolicy()
+
+            park = _square_polygon(
+                "leisure",
+                907,
+                {"leisure": "park"},
+                0.0,
+                0.0,
+                60.0,
+                60.0,
+            )
+            residential = _square_polygon(
+                "landuse",
+                908,
+                {"landuse": "residential"},
+                80.0,
+                0.0,
+                140.0,
+                60.0,
+            )
+
+            result = scatter_region([park, residential], _ANCHOR)
+
+            kinds = sorted(
+                field.region_kind
+                for field in result.spawn_fields
+                if field.category == "registered_region"
+            )
+            self.assertEqual(
+                kinds,
+                [SemanticKind.PARK.value, SemanticKind.RESIDENTIAL.value],
+            )
+        finally:
+            registries._region_policy_factories.clear()
+            registries._region_policy_factories.update(original)
+
+    def test_registered_boundary_policy_extends_boundary_rule(self):
+        import engine.location.placement.registries as registries
+
+        original = {
+            kind: list(factories)
+            for kind, factories in registries._boundary_policy_factories.items()
+        }
+        registries._boundary_policy_factories.clear()
+
+        class DemoBoundaryPolicy(PlacementPolicy):
+            def apply(
+                self, ctx: PlacementPolicyContext
+            ) -> PlacementContribution:
+                return PlacementContribution(
+                    spawn_fields=[
+                        _runtime_field(
+                            category="registered_boundary",
+                            region_kind=ctx.semantic.kind,
+                            label="demo_water_boundary",
+                        )
+                    ]
+                )
+
+        try:
+
+            @register_boundary_policy(SemanticKind.WATER)
+            def demo_boundary_policy():
+                return DemoBoundaryPolicy()
+
+            water = _square_polygon(
+                "natural",
+                909,
+                {"natural": "water"},
+                0.0,
+                0.0,
+                60.0,
+                60.0,
+            )
+
+            result = scatter_region([water], _ANCHOR)
+
+            fields = [
+                field
+                for field in result.spawn_fields
+                if field.category == "registered_boundary"
+            ]
+            self.assertEqual(len(fields), 1)
+            self.assertEqual(fields[0].region_kind, SemanticKind.WATER.value)
+        finally:
+            registries._boundary_policy_factories.clear()
+            registries._boundary_policy_factories.update(original)
 
     def test_semantic_region_rules_own_distinct_policy_sequences(self):
         from engine.location.rules import region_rule
@@ -1318,17 +1967,6 @@ class RegionMapTest(unittest.TestCase):
         self.assertEqual(layers[0], LAYER_KIND_WATER)
         self.assertEqual(layers[1], LAYER_KIND_PAVEMENT)
 
-    def test_building_tag_drives_blocker_and_building_mesh(self):
-        building = _square_polygon(
-            "landuse", 13, {"building": "yes"}, 0.0, 0.0, 30.0, 30.0
-        )
-
-        result = scatter_region([building], _ANCHOR)
-
-        self.assertEqual(_scatter_centers(result).shape[0], 0)
-        building_meshes = [m for m in result.meshes if m.label == "building"]
-        self.assertEqual(len(building_meshes), 1)
-
     def test_overlapping_building_footprints_emit_one_building_mesh(self):
         building_a = _square_polygon(
             "building", 701, {"building": "yes"}, 0.0, 0.0, 12.0, 12.0
@@ -1392,13 +2030,194 @@ class RegionMapTest(unittest.TestCase):
         )
         region = RegionMap([road], _ANCHOR)
 
-        # primary default width 14 m -> half 7 m. Point 3 m off the road is
-        # blocked; point 30 m off is free.
-        pts = np.array([[50.0, 3.0], [50.0, 30.0]])
-        blocked = region.excluded(pts, PlacementConfig().road_safety_margin)
+        # primary default width 14 m -> half 7 m plus 1.5 m safety buffer.
+        pts = np.array([[50.0, 8.0], [50.0, 9.0]])
+        blocked = region.exclude_all(pts)
 
         self.assertTrue(blocked[0])
         self.assertFalse(blocked[1])
+
+    def test_exclude_regions_blocks_only_selected_semantic_regions(self):
+        park = _square_polygon(
+            "leisure", 20, {"leisure": "park"}, 0.0, 0.0, 40.0, 40.0
+        )
+        building = _square_polygon(
+            "building", 21, {"building": "yes"}, 80.0, 0.0, 120.0, 40.0
+        )
+        region = RegionMap([park, building], _ANCHOR)
+        building_region = next(
+            semantic
+            for semantic in region.semantic_regions
+            if semantic.kind == SemanticKind.BUILDING
+        )
+        pts = np.array([[20.0, 20.0], [100.0, 20.0]], dtype=np.float64)
+
+        blocked = region.exclude_regions(pts, [building_region])
+
+        self.assertFalse(blocked[0])
+        self.assertTrue(blocked[1])
+
+    def test_exclude_all_blocks_polygons_and_buffered_lines(self):
+        park = _square_polygon(
+            "leisure", 30, {"leisure": "park"}, 0.0, 0.0, 40.0, 40.0
+        )
+        road = _line(
+            "road",
+            31,
+            {"highway": "primary"},
+            [(80.0, 0.0), (160.0, 0.0)],
+        )
+        stream = _line(
+            "water",
+            32,
+            {"waterway": "stream"},
+            [(80.0, 40.0), (160.0, 40.0)],
+        )
+        region = RegionMap([park, road, stream], _ANCHOR)
+        pts = np.array(
+            [
+                [20.0, 20.0],
+                [100.0, 3.0],
+                [100.0, 41.0],
+                [100.0, 80.0],
+            ],
+            dtype=np.float64,
+        )
+
+        blocked = region.exclude_all(pts)
+
+        self.assertTrue(blocked[0])
+        self.assertTrue(blocked[1])
+        self.assertTrue(blocked[2])
+        self.assertFalse(blocked[3])
+
+    def test_semantic_regions_own_cached_query_geometry(self):
+        park = _square_polygon(
+            "leisure", 330, {"leisure": "park"}, 0.0, 0.0, 40.0, 40.0
+        )
+        road = _line(
+            "road",
+            331,
+            {"highway": "primary"},
+            [(80.0, 0.0), (160.0, 0.0)],
+        )
+        region = RegionMap([park, road], _ANCHOR)
+
+        self.assertFalse(hasattr(region, "_selection_cache"))
+        self.assertFalse(hasattr(region, "_keyed_selection_cache"))
+
+        park_region = next(
+            item
+            for item in region.semantic_regions
+            if item.kind == SemanticKind.PARK
+        )
+        road_region = next(
+            item
+            for item in region.semantic_regions
+            if item.kind == SemanticKind.ROAD
+        )
+
+        self.assertIsNotNone(park_region.bounds_min)
+        self.assertIsNotNone(park_region.bounds_max)
+        self.assertGreater(park_region.ring_segment_starts.shape[0], 0)
+        self.assertEqual(
+            park_region.ring_segment_starts.shape,
+            park_region.ring_segment_ends.shape,
+        )
+        self.assertIsNotNone(road_region.bounds_min)
+        self.assertIsNotNone(road_region.bounds_max)
+        self.assertGreater(road_region.line_segment_starts.shape[0], 0)
+        self.assertEqual(
+            road_region.line_segment_starts.shape,
+            road_region.line_segment_ends.shape,
+        )
+        self.assertEqual(
+            road_region.line_segment_starts.shape[0],
+            road_region.line_segment_buffers.shape[0],
+        )
+
+    def test_region_spatial_index_matches_exact_exclusion_checks(self):
+        from engine.location.placement.geometry import (
+            _points_in_polygon,
+            _segment_distances,
+        )
+
+        park = _square_polygon(
+            "leisure", 430, {"leisure": "park"}, 0.0, 0.0, 40.0, 40.0
+        )
+        building = _square_polygon(
+            "building", 431, {"building": "yes"}, 90.0, 0.0, 130.0, 40.0
+        )
+        road = _line(
+            "road",
+            432,
+            {"highway": "primary"},
+            [(0.0, 80.0), (180.0, 80.0)],
+        )
+        region = RegionMap([park, building, road], _ANCHOR)
+        points = np.array(
+            [
+                [20.0, 20.0],
+                [110.0, 20.0],
+                [150.0, 83.0],
+                [150.0, 100.0],
+                [1000.0, 1000.0],
+            ],
+            dtype=np.float64,
+        )
+        selected = list(region.semantic_regions)
+
+        exact = np.zeros(points.shape[0], dtype=bool)
+        for semantic in selected:
+            if semantic.ring is not None:
+                exact |= _points_in_polygon(points, semantic.ring)
+                continue
+            if semantic.line is None:
+                continue
+            starts = semantic.line[:-1]
+            ends = semantic.line[1:]
+            buffers = np.full(starts.shape[0], float(semantic.buffer))
+            distances = _segment_distances(points, starts, ends)
+            exact |= distances <= float(buffers.max())
+
+        self.assertTrue(
+            np.array_equal(region.exclude_regions(points, selected), exact)
+        )
+
+    def test_mesh_footprint_spatial_index_uses_aabb_not_radius_only(self):
+        ctx = PlacementContext(RegionMap([], _ANCHOR), PlacementConfig(), {})
+        self.assertFalse(hasattr(ctx, "footprints"))
+        self.assertFalse(hasattr(ctx, "region_exclusion_cache"))
+        placed_mesh = PlacedMesh(
+            label="placed_long_box",
+            center=np.array([0.0, 0.0], dtype=np.float64),
+            size_scale=1.0,
+            yaw=0.0,
+        )
+        placed_footprint = MeshFootprint(
+            label=placed_mesh.label,
+            center=placed_mesh.center,
+            radius=0.1,
+            yaw=0.0,
+            box_size=np.array([100.0, 2.0], dtype=np.float64),
+        )
+        register_mesh(ctx, placed_mesh, placed_footprint)
+
+        candidate = PlacedMesh(
+            label="candidate_box",
+            center=np.array([40.0, 0.0], dtype=np.float64),
+            size_scale=1.0,
+            yaw=0.0,
+        )
+        candidate_footprint = MeshFootprint(
+            label=candidate.label,
+            center=candidate.center,
+            radius=0.1,
+            yaw=0.0,
+            box_size=np.array([1.0, 1.0], dtype=np.float64),
+        )
+
+        self.assertFalse(can_place_mesh(ctx, candidate, candidate_footprint))
 
     def test_water_line_blocks_nearby_points(self):
         stream = _line(
@@ -1410,16 +2229,10 @@ class RegionMapTest(unittest.TestCase):
         region = RegionMap([stream], _ANCHOR)
 
         pts = np.array([[50.0, 1.0], [50.0, 10.0]])
-        blocked = region.excluded(pts, PlacementConfig().road_safety_margin)
+        blocked = region.exclude_all(pts)
 
         self.assertTrue(blocked[0])
         self.assertFalse(blocked[1])
-
-
-_ELEMENT_HEADER = (
-    "type,label,category,num_limit,size_min,size_max,spacing,"
-    "gender_ratio,rarity_wood,rarity_grass\n"
-)
 
 
 def _write(text: str, suffix: str) -> str:
@@ -1432,73 +2245,29 @@ def _write(text: str, suffix: str) -> str:
 
 
 class ConfigLoaderTest(unittest.TestCase):
-    def test_example_files_load(self):
-        cfg = PlacementConfig.load(
-            globals_path=str(_CONFIG_DIR / "placement.yaml"),
-            elements_path=str(_CONFIG_DIR / "placement_elements.csv"),
-        )
-        # Element tables populate the right buckets.
-        self.assertEqual(len(cfg.vegetation), 4)
-        self.assertEqual(len(cfg.items), 3)
-        self.assertEqual(len(cfg.biomes), 4)
-        oak = next(v for v in cfg.vegetation if v.label == "oak_tree")
-        self.assertEqual(oak.category, "tree")
-        self.assertEqual(oak.size_range, (1.8, 3.5))
-        self.assertAlmostEqual(oak.rarity["wood"], 0.7)
-        # Blank rarity cells are skipped, not stored as 0.
-        self.assertNotIn("water", oak.rarity)
-        # The example YAML mirrors the defaults, so globals are unchanged.
-        self.assertEqual(cfg.layer_spacing, PlacementConfig().layer_spacing)
-
-    def test_default_global_maps_are_loaded_from_yaml(self):
+    def test_default_layer_maps_are_loaded_from_yaml(self):
         cfg = PlacementConfig()
 
-        self.assertEqual(cfg.landuse_biome["allotments"], "garden")
-        self.assertEqual(cfg.natural_biome["wetland"], "scrub")
+        self.assertEqual(cfg.region_layer_label["plantable"], "grass")
+        self.assertEqual(cfg.region_layer_kind["water"], LAYER_KIND_WATER)
 
     def test_yaml_overrides_globals_and_maps(self):
         text = (
             "road_safety_margin: 3.0\n"
             "render_buildings: false\n"
             "building_min_footprint_m2: 30.0\n"
-            "landuse_biome:\n  forest: garden\n"
+            "region_layer_label:\n  plantable: meadow\n"
         )
         cfg = PlacementConfig.from_yaml(_write(text, ".yaml"))
         self.assertEqual(cfg.road_safety_margin, 3.0)
         self.assertFalse(cfg.render_buildings)
         self.assertEqual(cfg.building_min_footprint_m2, 30.0)
-        self.assertEqual(cfg.landuse_biome["forest"], "garden")
+        self.assertEqual(cfg.region_layer_label["plantable"], "meadow")
 
     def test_unknown_global_key_is_rejected(self):
         path = _write("road_safety_margin: 2.0\nnope: 1\n", ".yaml")
         with self.assertRaises(ValueError):
             PlacementConfig.from_yaml(path)
-
-    def test_element_table_keys_are_not_yaml_overridable(self):
-        path = _write("vegetation: []\n", ".yaml")
-        with self.assertRaises(ValueError):
-            PlacementConfig.from_yaml(path)
-
-    def test_unknown_element_type_is_rejected(self):
-        csv = _ELEMENT_HEADER + "creature,wolf,x,5,1,2,,,0.5,0.1\n"
-        with self.assertRaises(ValueError):
-            PlacementConfig.from_csv(_write(csv, ".csv"))
-
-    def test_out_of_range_rarity_is_rejected(self):
-        csv = _ELEMENT_HEADER + "item,gem,treasure,5,,,,,1.5,0.1\n"
-        with self.assertRaises(ValueError):
-            PlacementConfig.from_csv(_write(csv, ".csv"))
-
-    def test_unknown_rarity_region_is_rejected(self):
-        header = "type,label,category,num_limit,rarity_mars\n"
-        csv = header + "item,gem,treasure,5,0.2\n"
-        with self.assertRaises(ValueError):
-            PlacementConfig.from_csv(_write(csv, ".csv"))
-
-    def test_vegetation_requires_size_and_spacing(self):
-        csv = _ELEMENT_HEADER + "vegetation,oak,tree,5,,,,,0.5,0.1\n"
-        with self.assertRaises(ValueError):
-            PlacementConfig.from_csv(_write(csv, ".csv"))
 
     def test_default_theme_files_load(self):
         cfg = PlacementConfig()
@@ -1557,15 +2326,10 @@ class ConfigLoaderTest(unittest.TestCase):
 
         result = scatter_region([park], _ANCHOR, cfg)
         labels = _labels(result)
-        field = next(
-            field
-            for field in result.spawn_fields
-            if field.region_kind == "custom_glade"
-        )
 
+        self.assertEqual(result.spawn_fields, [])
         self.assertIn("custom_tree", labels)
-        self.assertEqual(field.spawn_types[0].label, "custom_flower")
-        self.assertEqual(field.spawn_types[0].scale_range, (0.5, 0.5))
+        self.assertIn("custom_flower", labels)
 
     def test_custom_boundary_theme_drives_residential_edge(self):
         asset_path = _write(
@@ -1608,18 +2372,12 @@ class ConfigLoaderTest(unittest.TestCase):
         )
 
         result = scatter_region([residential], _ANCHOR, cfg)
-        edge_field = next(
-            field
-            for field in result.spawn_fields
-            if field.region_kind == "residential_edge"
-        )
-        field_labels = {entry.label for entry in edge_field.spawn_types}
         mesh_labels = {mesh.label for mesh in result.meshes}
 
-        self.assertEqual(field_labels, {"custom_tree", "custom_grass"})
+        self.assertEqual(result.spawn_fields, [])
         self.assertIn("custom_fence", mesh_labels)
         self.assertIn("custom_tree", mesh_labels)
-        self.assertNotIn("custom_grass", mesh_labels)
+        self.assertIn("custom_grass", mesh_labels)
 
     def test_custom_open_gap_theme_drives_generic_gap_assets(self):
         asset_path = _write(
@@ -1668,21 +2426,22 @@ class ConfigLoaderTest(unittest.TestCase):
         )
 
         result = scatter_region([water, residential], _ANCHOR, cfg)
-        gap_field = next(
-            field
-            for field in result.spawn_fields
-            if field.region_kind == "water_residential_gap"
-        )
         custom_gap_meshes = [
             mesh for mesh in result.meshes if mesh.label == "custom_gap_mesh"
         ]
+        custom_gap_grass = [
+            mesh for mesh in result.meshes if mesh.label == "custom_gap_grass"
+        ]
 
+        self.assertEqual(result.spawn_fields, [])
         self.assertGreater(len(custom_gap_meshes), 0)
         self.assertTrue(
             all(mesh.size_scale == 1.4 for mesh in custom_gap_meshes)
         )
-        self.assertEqual(gap_field.spawn_types[0].label, "custom_gap_grass")
-        self.assertEqual(gap_field.spawn_types[0].scale_range, (0.3, 0.3))
+        self.assertGreater(len(custom_gap_grass), 0)
+        self.assertTrue(
+            all(mesh.size_scale == 0.3 for mesh in custom_gap_grass)
+        )
 
     def test_unknown_theme_asset_id_is_rejected(self):
         asset_path = _write(
@@ -1709,23 +2468,6 @@ class ConfigLoaderTest(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             PlacementConfig.load(asset_path=asset_path, theme_path=theme_path)
-
-    def test_vegetation_table_drives_scatter(self):
-        # A CSV vegetation row replaces the default tree/plant species: the
-        # scatter emits that label with a uniform (cube) size.
-        row = "vegetation,oak,tree,9999,2.0,4.0,5.0,,0.9,0.5\n"
-        cfg = PlacementConfig.from_csv(_write(_ELEMENT_HEADER + row, ".csv"))
-        forest = _square_polygon(
-            "landuse", 1, {"landuse": "forest"}, 0.0, 0.0, 100.0, 100.0
-        )
-        result = scatter_region([forest], _ANCHOR, cfg)
-
-        oaks = [m for m in result.meshes if m.label == "oak"]
-        self.assertGreater(len(oaks), 0)
-        # Default tree/plant species are gone (replaced by the CSV table).
-        self.assertNotIn("tree", {m.label for m in result.meshes})
-        m = oaks[0]
-        self.assertTrue(2.0 <= m.size_scale <= 4.0)
 
 
 if __name__ == "__main__":

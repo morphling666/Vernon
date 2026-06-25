@@ -6,9 +6,11 @@ import numpy as np
 
 from engine.location.placement.geometry import _points_in_polygon
 from engine.location.placement.models import (
+    GREEN_REGION_KINDS,
     LAYER_KIND_DIRT,
     TRANSITION_NONE,
     RegionLayerRaster,
+    SemanticKind,
 )
 from engine.location.placement.registries import get_transition_rules
 
@@ -24,30 +26,21 @@ def _rasterize_direct_region_layers(
     if n == 0:
         return kinds
     layer_kind = region.cfg.region_layer_kind
-    for _, _, outer in region.plantable:
-        kinds[_points_in_polygon(cell_en, outer)] = layer_kind["plantable"]
-    for ring in region.water_rings:
-        kinds[_points_in_polygon(cell_en, ring)] = layer_kind["water"]
-    if region.water_a.shape[0] > 0:
-        kinds[
-            region._linear_blocked(
-                cell_en,
-                region.water_a,
-                region.water_b,
-                region.water_buffer,
-                0.0,
-            )
-        ] = layer_kind["water"]
-    if region.road_a.shape[0] > 0:
-        kinds[
-            region._linear_blocked(
-                cell_en,
-                region.road_a,
-                region.road_b,
-                region.road_buffer,
-                0.0,
-            )
-        ] = layer_kind["road"]
+    for semantic in region.semantic_regions:
+        if semantic.ring is not None and semantic.kind in GREEN_REGION_KINDS:
+            kinds[_points_in_polygon(cell_en, semantic.ring)] = layer_kind[
+                "plantable"
+            ]
+    water_regions = region.regions_of_kind(SemanticKind.WATER)
+    if water_regions:
+        kinds[region.exclude_kind(cell_en, SemanticKind.WATER)] = layer_kind[
+            "water"
+        ]
+    road_regions = region.regions_of_kind(SemanticKind.ROAD)
+    if road_regions:
+        kinds[region.exclude_kind(cell_en, SemanticKind.ROAD)] = layer_kind[
+            "road"
+        ]
     return kinds
 
 

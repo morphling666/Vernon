@@ -69,6 +69,24 @@ u32 countMeshes(const TerrainChunk &chunk) {
     return count;
 }
 
+struct TestShopPayload {
+    void serialize(BinarySerializer &serialier) const {
+        serialier << item_id;
+        serialier << stock;
+        serialier << price;
+    }
+
+    void deserialize(BinaryDeserializer &deserializer) {
+        deserializer >> item_id;
+        deserializer >> stock;
+        deserializer >> price;
+    }
+
+    std::string item_id;
+    i32 stock{0};
+    f32 price{0.0F};
+};
+
 } // namespace
 
 TEST(LandscapeGenerationTest, CubeFacePermutationMatrixMatchesDocumentedFaceAxes) {
@@ -106,7 +124,7 @@ TEST(LandscapeGenerationTest, MeshOnlyCellsDoNotWriteTerrainSurfaceData) {
     ASSERT_NE(landscape, nullptr);
 
     TerrainCell cell;
-    cell.second.emplace_back(MeshMetaData{TerrainMeshKind::Building, 1.0F, 0.0F});
+    cell.second.emplace_back(MeshMetaData{"custom_tree", 1.0F, 0.0F});
 
     std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
     cells.emplace(std::pair<u32, u32>{0, 0}, std::move(cell));
@@ -119,6 +137,8 @@ TEST(LandscapeGenerationTest, MeshOnlyCellsDoNotWriteTerrainSurfaceData) {
     EXPECT_FLOAT_EQ(chunk.height_map(0, 0), 0.0F);
     EXPECT_FLOAT_EQ(chunk.confidence(0, 0), 0.0F);
     EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), 0), k_test_dirt_default_weight);
+    ASSERT_EQ(chunk.meshes.at(std::pair<u32, u32>{0, 0}).size(), 1);
+    EXPECT_EQ(chunk.meshes.at(std::pair<u32, u32>{0, 0}).front().label, "custom_tree");
 }
 
 TEST(LandscapeGenerationTest, DenseLayerWeightTileWritesCompleteLeafChunkWeights) {
@@ -203,9 +223,9 @@ TEST(LandscapeGenerationTest, ObservedTerrainOverwritesPreviouslyInferredCells) 
     EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Grass), overwritten_col), 0);
 }
 
-TEST(LandscapeGenerationTest, DeserializeRepairsEmptyLayerColumnsToDirt) {
+TEST(LandscapeGenerationTest, TerrainChunkSerializationPreservesLayerWeights) {
     constexpr u32 resolution = 2;
-    constexpr u32 empty_col = 0;
+    constexpr u32 dirt_col = 0;
     constexpr u32 water_col = 1;
 
     TerrainChunk chunk;
@@ -213,6 +233,7 @@ TEST(LandscapeGenerationTest, DeserializeRepairsEmptyLayerColumnsToDirt) {
     chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
     chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
     chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
+    chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), dirt_col) = k_test_dirt_default_weight;
     chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Water), water_col) = k_test_dirt_default_weight;
 
     BinarySerializer serializer;
@@ -222,83 +243,158 @@ TEST(LandscapeGenerationTest, DeserializeRepairsEmptyLayerColumnsToDirt) {
     TerrainChunk restored;
     deserializer >> restored;
 
-    EXPECT_EQ(restored.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), empty_col), k_test_dirt_default_weight);
+    EXPECT_EQ(restored.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), dirt_col), k_test_dirt_default_weight);
     EXPECT_EQ(restored.layer_weight(static_cast<u32>(TerrainLayerKind::Water), water_col), k_test_dirt_default_weight);
     EXPECT_EQ(restored.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), water_col), 0);
 }
 
-TEST(LandscapeGenerationTest, LayerPolygonCrossingCubeFaceSeamRasterizesEachTouchedFace) {
-    Planet planet(1.0, 3, k_test_resolution_power);
-    Eigen::MatrixXd ring(3, 4);
-    ring.col(0) = Eigen::Vector3d(1.0, 0.8, -0.2).normalized();
-    ring.col(1) = Eigen::Vector3d(0.8, 1.0, -0.2).normalized();
-    ring.col(2) = Eigen::Vector3d(0.8, 1.0, 0.2).normalized();
-    ring.col(3) = Eigen::Vector3d(1.0, 0.8, 0.2).normalized();
+TEST(LandscapeGenerationTest, TerrainChunkSerializationRoundTripsMeshLabelsAndFieldIds) {
+    constexpr u32 resolution = 2;
 
-    std::unordered_map<u32, std::unordered_set<TerrainChunkId>> indices;
-    planet.rasterizeLayerPolygon(TerrainLayerKind::Water, ring, indices);
+    TerrainChunk chunk;
+    chunk.version = 7;
+    chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
+    chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
+    chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
+    chunk.layer_weight.row(static_cast<u32>(TerrainLayerKind::Dirt)).setConstant(k_test_dirt_default_weight);
+    chunk.meshes[{0, 0}].emplace_back(MeshMetaData{"tree_large_round_a", 1.25F, 0.5F});
+    chunk.meshes[{0, 1}].emplace_back(MeshMetaData{"tree_large_round_a", 0.75F, 1.5F});
+    chunk.meshes[{1, 0}].emplace_back(MeshMetaData{"user_defined_statue", 2.0F, 0.0F});
+    chunk.field_ids.insert(7);
 
-    EXPECT_FALSE(indices[0].empty());
-    EXPECT_FALSE(indices[2].empty());
+    BinarySerializer serializer;
+    serializer << chunk;
+    BinaryDeserializer deserializer(serializer.str());
+
+    TerrainChunk restored;
+    deserializer >> restored;
+
+    ASSERT_EQ(restored.meshes.at(std::pair<u32, u32>{0, 0}).size(), 1);
+    EXPECT_EQ(restored.meshes.at(std::pair<u32, u32>{0, 0}).front().label, "tree_large_round_a");
+    EXPECT_EQ(restored.meshes.at(std::pair<u32, u32>{0, 1}).front().label, "tree_large_round_a");
+    EXPECT_EQ(restored.meshes.at(std::pair<u32, u32>{1, 0}).front().label, "user_defined_statue");
+    EXPECT_NE(restored.field_ids.find(7), restored.field_ids.end());
 }
 
-TEST(LandscapeGenerationTest, LayerPolygonBoundedToParentTileTouchesOnlyDescendantLeaves) {
-    Planet planet(1.0, 4, k_test_resolution_power);
-    Eigen::MatrixXd ring(3, 4);
-    ring.col(0) = Eigen::Vector3d(1.0, -0.5, -0.5).normalized();
-    ring.col(1) = Eigen::Vector3d(1.0, 0.5, -0.5).normalized();
-    ring.col(2) = Eigen::Vector3d(1.0, 0.5, 0.5).normalized();
-    ring.col(3) = Eigen::Vector3d(1.0, -0.5, 0.5).normalized();
+TEST(LandscapeGenerationTest, MeshMetadataSerializationPreservesOptionalActorPayload) {
+    const TestShopPayload shop_payload{"potion_health_small", 9, 12.5F};
+    BinarySerializer payload_serializer;
+    payload_serializer << shop_payload;
 
+    MeshMetaData mesh{"shop_village_general", 1.0F, 0.25F};
+    mesh.payload.archetype = "shop_village_general";
+    mesh.payload.data = payload_serializer.str();
+
+    BinarySerializer serializer;
+    serializer << mesh;
+    BinaryDeserializer deserializer(serializer.str());
+
+    MeshMetaData restored;
+    deserializer >> restored;
+
+    EXPECT_EQ(restored.label, "shop_village_general");
+    EXPECT_EQ(restored.payload.archetype, "shop_village_general");
+    EXPECT_EQ(restored.payload.data, payload_serializer.str());
+
+    BinaryDeserializer payload_deserializer(restored.payload.data);
+    TestShopPayload restored_payload;
+    payload_deserializer >> restored_payload;
+    EXPECT_EQ(restored_payload.item_id, "potion_health_small");
+    EXPECT_EQ(restored_payload.stock, 9);
+    EXPECT_FLOAT_EQ(restored_payload.price, 12.5F);
+}
+
+TEST(LandscapeGenerationTest, PlanetAllocatesNumericSpawnFieldIdsAndStoresFieldsIndependently) {
+    namespace fs = std::filesystem;
+    constexpr f64 earth_radius = 6371000.0;
+    const fs::path scratch_root = fs::temp_directory_path() / "vernon_spawn_field_global_store_test";
+    fs::remove_all(scratch_root);
+    fs::create_directories(scratch_root);
+
+    Planet planet(earth_radius, 3, k_test_resolution_power, scratch_root);
+    SpawnFieldMetaData field{
+        0,
+        "vegetation",
+        "residential_edge",
+        {SpawnFieldPoint{0, 0, 0}, SpawnFieldPoint{0, k_test_resolution, 0}},
+        3.5F,
+        12345U,
+        {SpawnTypeMetaData{"grass_patch_b", 0.7F, 0.4F, 0.9F},
+         SpawnTypeMetaData{"flower_yellow_single", 0.3F, 0.5F, 0.8F}},
+        1.25F,
+        42,
+        0.6F,
+    };
     std::unordered_map<u32, std::unordered_set<TerrainChunkId>> indices;
-    const utils::QuadNodeIndex parent_tile{1, 1, 1};
-    planet.rasterizeLayerPolygon(TerrainLayerKind::Grass, ring, indices, PlanetTileIndex{0, parent_tile});
 
-    ASSERT_NE(indices.find(0), indices.end());
-    EXPECT_EQ(indices.size(), 1);
+    const SpawnFieldId field_id = planet.addSpawnField(0, field, {{0, 0}, {k_test_resolution, 0}}, indices);
 
-    constexpr u32 leaf_lod = 3;
-    const u32 descendant_scale = 1u << (leaf_lod - parent_tile.lod);
-    const u32 min_u = parent_tile.u_idx * descendant_scale;
-    const u32 max_u = min_u + descendant_scale;
-    const u32 min_v = parent_tile.v_idx * descendant_scale;
-    const u32 max_v = min_v + descendant_scale;
-    for (const TerrainChunkId flatten_id : indices.at(0)) {
-        const auto leaf = planet.getChunkIndex(0, flatten_id);
-        EXPECT_EQ(leaf.lod, leaf_lod);
-        EXPECT_GE(leaf.u_idx, min_u);
-        EXPECT_LT(leaf.u_idx, max_u);
-        EXPECT_GE(leaf.v_idx, min_v);
-        EXPECT_LT(leaf.v_idx, max_v);
+    const auto leaf_lod = planet.lodNum() - 1;
+    const TerrainChunk &first_chunk = planet.loadChunk(0, utils::QuadNodeIndex{leaf_lod, 0, 0});
+    const TerrainChunk &second_chunk = planet.loadChunk(0, utils::QuadNodeIndex{leaf_lod, 1, 0});
+    EXPECT_EQ(field_id, 1U);
+    EXPECT_NE(first_chunk.field_ids.find(field_id), first_chunk.field_ids.end());
+    EXPECT_NE(second_chunk.field_ids.find(field_id), second_chunk.field_ids.end());
+    SpawnFieldMetaData stored;
+    ASSERT_TRUE(planet.loadSpawnField(field_id, stored));
+    EXPECT_EQ(stored.category, "vegetation");
+    EXPECT_EQ(stored.field_id, field_id);
+    ASSERT_EQ(stored.points.size(), 2);
+    EXPECT_EQ(stored.points.front().fid, 0U);
+    ASSERT_EQ(stored.spawn_types.size(), 2);
+    EXPECT_EQ(stored.spawn_types.front().label, "grass_patch_b");
+    const auto field_file_size_before_flush = fs::file_size(planet.getSpawnFieldStoragePath(field_id));
+
+    std::vector<utils::QuadNodeIndex> changed;
+    for (const TerrainChunkId id : indices.at(0)) {
+        changed.emplace_back(planet.getChunkIndex(0, id));
     }
+    planet.flush(0, changed);
+    ASSERT_TRUE(fs::exists(planet.getSpawnFieldStoragePath(field_id)));
+    EXPECT_EQ(fs::file_size(planet.getSpawnFieldStoragePath(field_id)), field_file_size_before_flush);
+    ASSERT_TRUE(fs::exists(scratch_root / "planet_ids.bin"));
+
+    Planet restored_planet(earth_radius, 3, k_test_resolution_power, scratch_root);
+    SpawnFieldMetaData restored_field;
+    ASSERT_TRUE(restored_planet.loadSpawnField(field_id, restored_field));
+    EXPECT_EQ(restored_field.category, "vegetation");
+    EXPECT_EQ(restored_field.points.size(), 2);
+    EXPECT_EQ(restored_field.spawn_types.front().label, "grass_patch_b");
+
+    SpawnFieldMetaData next_field = field;
+    const SpawnFieldId next_id = restored_planet.addSpawnField(0, next_field, {{0, 0}}, indices);
+    EXPECT_EQ(next_id, 2U);
+
+    fs::remove_all(scratch_root);
 }
 
-TEST(LandscapeGenerationTest, RepeatedMeshKindInSameCellDoesNotDuplicateExistingMesh) {
+TEST(LandscapeGenerationTest, RepeatedMeshLabelInSameCellDoesNotDuplicateExistingMesh) {
     constexpr f64 earth_radius = 6371000.0;
     Planet planet(earth_radius, 3, 2);
     auto *landscape = planet.getLandscape(0);
     ASSERT_NE(landscape, nullptr);
 
     TerrainCell cell;
-    cell.second.emplace_back(MeshMetaData{TerrainMeshKind::Building, 1.0F, 0.0F});
+    cell.second.emplace_back(MeshMetaData{"tree_large_round_a", 1.0F, 0.0F});
 
-    TerrainCell same_kind_cell;
-    same_kind_cell.second.emplace_back(MeshMetaData{TerrainMeshKind::Building, k_repeated_mesh_size, 0.0F});
+    TerrainCell same_label_cell;
+    same_label_cell.second.emplace_back(MeshMetaData{"tree_large_round_a", k_repeated_mesh_size, 0.0F});
 
     std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
     cells.emplace(std::pair<u32, u32>{0, 0}, std::move(cell));
-    std::unordered_map<std::pair<u32, u32>, TerrainCell> same_kind_cells;
-    same_kind_cells.emplace(std::pair<u32, u32>{0, 0}, std::move(same_kind_cell));
+    std::unordered_map<std::pair<u32, u32>, TerrainCell> same_label_cells;
+    same_label_cells.emplace(std::pair<u32, u32>{0, 0}, std::move(same_label_cell));
 
     std::unordered_set<TerrainChunkId> indices;
     landscape->fromTerrainCells(cells, indices);
     indices.clear();
-    landscape->fromTerrainCells(same_kind_cells, indices);
+    landscape->fromTerrainCells(same_label_cells, indices);
 
     const TerrainChunk &chunk = landscape->loadChunk(utils::QuadNodeIndex{2, 0, 0});
     auto mesh_iter = chunk.meshes.find(std::pair<u32, u32>{0, 0});
     ASSERT_NE(mesh_iter, chunk.meshes.end());
     EXPECT_EQ(mesh_iter->second.size(), 1);
+    EXPECT_EQ(mesh_iter->second.front().label, "tree_large_round_a");
 }
 
 TEST(LandscapeGenerationTest, MeshCountDoesNotExceedChunkLimit) {
@@ -307,40 +403,13 @@ TEST(LandscapeGenerationTest, MeshCountDoesNotExceedChunkLimit) {
     auto *landscape = planet.getLandscape(0);
     ASSERT_NE(landscape, nullptr);
 
-    constexpr std::array<TerrainMeshKind, 25> mesh_kinds{
-        TerrainMeshKind::Building,
-        TerrainMeshKind::Tree,
-        TerrainMeshKind::Plant,
-        TerrainMeshKind::TreeLargeRoundA,
-        TerrainMeshKind::TreeLargePineB,
-        TerrainMeshKind::TreeSmallSaplingC,
-        TerrainMeshKind::RockSmallA,
-        TerrainMeshKind::RockMediumB,
-        TerrainMeshKind::RockStackC,
-        TerrainMeshKind::FlowerRedSingle,
-        TerrainMeshKind::FlowerYellowSingle,
-        TerrainMeshKind::FlowerBlueSingle,
-        TerrainMeshKind::GrassPatchA,
-        TerrainMeshKind::GrassPatchB,
-        TerrainMeshKind::WoodenBench,
-        TerrainMeshKind::LampRoundTop,
-        TerrainMeshKind::WoodenDirectionSign,
-        TerrainMeshKind::LowFenceSegment,
-        TerrainMeshKind::HedgeSegment,
-        TerrainMeshKind::ReedsCluster,
-        TerrainMeshKind::CreatureNest,
-        TerrainMeshKind::SimpleCottage,
-        TerrainMeshKind::FriendlyRuinArch,
-        TerrainMeshKind::GlowCrystalCluster,
-        TerrainMeshKind::SmallPortalStone,
-    };
     std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
     u32 generated_meshes = 0;
     for (u32 row = 0; row < k_test_resolution; ++row) {
         for (u32 col = 0; col < k_test_resolution; ++col) {
             TerrainCell cell;
-            for (const TerrainMeshKind kind : mesh_kinds) {
-                cell.second.emplace_back(MeshMetaData{kind, 1.0F, 0.0F});
+            for (u32 label_idx = 0; label_idx < 256; ++label_idx) {
+                cell.second.emplace_back(MeshMetaData{"user_mesh_" + std::to_string(generated_meshes), 1.0F, 0.0F});
                 ++generated_meshes;
                 if (generated_meshes > k_max_meshes_per_chunk) {
                     break;
@@ -647,11 +716,10 @@ TEST(LandscapeGenerationTest, BakeAncestorsAggregatesChildMeshesAtGlobalKeys) {
         for (u32 mesh_idx = 0; mesh_idx < keys.size(); ++mesh_idx) {
             TerrainCell cell;
             cell.first.emplace_back(TerrainSurfaceCell{static_cast<f32>(1 + child_idx), 1.0F, TerrainLayerKind::Grass});
-            // Use a different kind per mesh inside one cell so the leaf's
-            // own appendUniqueMeshes keeps all of them (it dedupes by
-            // kind). Cycle through the enum's first few values.
-            const auto kind = static_cast<TerrainMeshKind>(mesh_idx % static_cast<u32>(TerrainMeshKind::Size));
-            cell.second.emplace_back(MeshMetaData{kind, 1.0F, 0.0F});
+            // Use a different label per mesh so the leaf's own
+            // appendUniqueMeshes keeps all of them.
+            cell.second.emplace_back(MeshMetaData{
+                "ancestor_mesh_" + std::to_string(child_idx) + "_" + std::to_string(mesh_idx), 1.0F, 0.0F});
             cells.emplace(keys.at(mesh_idx), std::move(cell));
         }
         std::unordered_set<TerrainChunkId> indices;
@@ -736,7 +804,7 @@ TEST(LandscapeGenerationTest, BakeAncestorsRealisticVisibleSetBenchmark) {
     // lod-13 (0, 0). One cell is enough to trigger leaf.version=1 and
     // make the bake produce real data (inferTouchedTerrainChunks
     // flood-fills the rest of the leaf from that single seed). Also
-    // attach one Building mesh per leaf so the bake's mesh aggregation
+    // attach one mesh per leaf so the bake's mesh aggregation
     // path is exercised on every ancestor (otherwise the merge loop
     // would no-op and we'd be measuring an unrealistic best case).
     std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
@@ -746,7 +814,7 @@ TEST(LandscapeGenerationTest, BakeAncestorsRealisticVisibleSetBenchmark) {
             const u32 grid_v = (leaf_v * k_leaf_res) + (k_leaf_res / 2);
             TerrainCell cell;
             cell.first.emplace_back(TerrainSurfaceCell{10.0F, 1.0F, TerrainLayerKind::Grass});
-            cell.second.emplace_back(MeshMetaData{TerrainMeshKind::Building, 1.0F, 0.0F});
+            cell.second.emplace_back(MeshMetaData{"building", 1.0F, 0.0F});
             cells.emplace(std::pair<u32, u32>{grid_u, grid_v}, std::move(cell));
         }
     }

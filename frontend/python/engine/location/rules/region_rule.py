@@ -17,14 +17,49 @@ class RegionRule:
         ctx: p.PlacementContext,
         region: p.SemanticRegion,
         budget: int | None = None,
-    ) -> tuple[list[p.PlacedMesh], list[p.SpawnField]]:
+    ) -> tuple[list[p.PlacedMesh], list[p.RuntimeSpawnField]]:
+        from engine.location.placement.registries import (
+            build_registered_region_policies,
+        )
+
         policy_ctx = p.PlacementPolicyContext(ctx, region, budget)
-        policies = self.policies(ctx, region, budget)
+        policies = [
+            *self.policies(ctx, region, budget),
+            *build_registered_region_policies(region.kind),
+        ]
         if policies:
             for policy in policies:
+                if budget is not None and len(policy_ctx.meshes) >= budget:
+                    break
                 contribution = policy.apply(policy_ctx)
-                policy_ctx.meshes.extend(contribution.meshes)
+                if budget is None:
+                    policy_ctx.meshes.extend(contribution.meshes)
+                else:
+                    remaining = max(budget - len(policy_ctx.meshes), 0)
+                    policy_ctx.meshes.extend(contribution.meshes[:remaining])
+                if budget is not None and len(policy_ctx.meshes) >= budget:
+                    policy_ctx.spawn_fields.extend(contribution.spawn_fields)
+                    policy_ctx.baked_scatter_fields.extend(
+                        contribution.baked_scatter_fields
+                    )
+                    break
                 policy_ctx.spawn_fields.extend(contribution.spawn_fields)
+                policy_ctx.baked_scatter_fields.extend(
+                    contribution.baked_scatter_fields
+                )
+                remaining = (
+                    None
+                    if budget is None
+                    else max(budget - len(policy_ctx.meshes), 0)
+                )
+                policy_ctx.meshes.extend(
+                    p.bake_scatter_fields(
+                        ctx,
+                        region,
+                        contribution.baked_scatter_fields,
+                        remaining,
+                    )
+                )
             return policy_ctx.meshes, policy_ctx.spawn_fields
         return (
             self._place_meshes(ctx, region, budget),
@@ -52,7 +87,7 @@ class RegionRule:
         ctx: p.PlacementContext,
         region: p.SemanticRegion,
         budget: int | None = None,
-    ) -> list[p.SpawnField]:
+    ) -> list[p.RuntimeSpawnField]:
         return []
 
     def apply_layer_weights(
@@ -146,7 +181,14 @@ class GenericRegionRule(RegionRule):
         region: p.SemanticRegion,
         budget: int | None = None,
     ) -> list[p.PlacementPolicy]:
-        return [p.OpenGapPolicy()]
+        theme_ids = ctx.cfg.theme_library.region_theme_pools.get(
+            "generic_landuse", ()
+        )
+        themes = tuple(
+            ctx.cfg.theme_library.anchor_themes[theme_id]
+            for theme_id in theme_ids
+        )
+        return [p.OpenGapPolicy(), p.AnchorClusterPolicy(themes=themes)]
 
 
 class ThemeRegionRule(RegionRule):
@@ -158,8 +200,6 @@ class ThemeRegionRule(RegionRule):
         region: p.SemanticRegion,
         budget: int | None = None,
     ) -> list[p.PlacementPolicy]:
-        if region.biome is not None and budget is not None:
-            return [p.AnchorClusterPolicy()]
         theme_ids = ctx.cfg.theme_library.region_theme_pools.get(
             self.theme_pool_key, ()
         )

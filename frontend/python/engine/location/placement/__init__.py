@@ -69,27 +69,18 @@ from engine.location.placement.registries import (
     get_region_rules,
     get_transition_rules,
 )
+from engine.location.placement.registries import (
+    register_boundary_policy as register_boundary_policy,
+)
+from engine.location.placement.registries import (
+    register_region_policy as register_region_policy,
+)
 from engine.location.placement.scatter import *  # noqa: F403
 from engine.location.placement.scatter import (
     _area_mesh_budgets as _area_mesh_budgets,
 )
 from engine.location.placement.scatter import (
-    _make_meshes as _make_meshes,
-)
-from engine.location.placement.scatter import (
-    _place_clustered_vegetation as _place_clustered_vegetation,
-)
-from engine.location.placement.scatter import (
-    _scatter_pass as _scatter_pass,
-)
-from engine.location.placement.scatter import (
     _seed_from_id as _seed_from_id,
-)
-from engine.location.placement.scatter import (
-    _should_place_generic_region as _should_place_generic_region,
-)
-from engine.location.placement.scatter import (
-    _uses_default_vegetation as _uses_default_vegetation,
 )
 
 _PRIVATE_EXPORTS = [
@@ -113,12 +104,7 @@ _PRIVATE_EXPORTS = [
     "_apply_transition_rules",
     "_rasterize_direct_region_layers",
     "_area_mesh_budgets",
-    "_make_meshes",
-    "_place_clustered_vegetation",
-    "_scatter_pass",
     "_seed_from_id",
-    "_should_place_generic_region",
-    "_uses_default_vegetation",
 ]
 
 TRANSITION_RULES = get_transition_rules()

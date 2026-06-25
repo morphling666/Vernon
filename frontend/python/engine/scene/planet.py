@@ -75,6 +75,24 @@ class Planet:
     def get_leaf_tile_index(self, anchor: GlobalPosition) -> TileIndex:
         return self.get_tile_index(anchor, self._lod_num - 1)
 
+    def add_mesh_with_payload(
+        self,
+        label: str,
+        archetype: str,
+        center: np.ndarray,
+        size_scale: float,
+        yaw: float,
+        payload: bytes,
+    ) -> None:
+        self._impl.addMeshWithPayload(
+            label,
+            archetype,
+            center,
+            size_scale,
+            yaw,
+            payload,
+        )
+
     def generate_tiles(self, points_cloud: PointsCloud, anchor: GlobalPosition):
         """
         Parse the terrain point cloud into the depth-derived heightmap.
@@ -114,8 +132,8 @@ class Planet:
         This is the OSM counterpart to `generate_tiles`: instead of deriving
         objects from the camera image, it scatters trees/bushes/flowers into
         OSM plantable polygons (off roads/buildings/water), places buildings,
-        and paints coarse terrain layers (road -> pavement, water -> water,
-        vegetation -> grass).
+        emits spawn-field metadata, and paints coarse terrain layers
+        (road -> pavement, water -> water, vegetation -> grass).
         """
         clip_bounds = tile_local_bounds(
             anchor,
@@ -127,7 +145,10 @@ class Planet:
             Planet._CUBE_FACE_BASIS,
         )
         result: PlacementResult = scatter_region(
-            features, anchor, config, clip_bounds=clip_bounds
+            features,
+            anchor,
+            config,
+            clip_bounds=clip_bounds,
         )
 
         result.tile_data = build_tile_data(
@@ -160,15 +181,54 @@ class Planet:
             )
 
         for mesh in result.meshes:
-            self._impl.addMesh(
-                mesh.label,
-                mesh.center,
-                mesh.size_scale,
-                mesh.yaw,
+            if mesh.payload_archetype or mesh.payload_data:
+                self._impl.addMeshWithPayload(
+                    mesh.label,
+                    mesh.payload_archetype,
+                    mesh.center,
+                    mesh.size_scale,
+                    mesh.yaw,
+                    mesh.payload_data,
+                )
+            else:
+                self._impl.addMesh(
+                    mesh.label,
+                    mesh.center,
+                    mesh.size_scale,
+                    mesh.yaw,
+                )
+
+        for field in result.spawn_fields:
+            spawn_types = []
+            for spawn_type in field.config.spawn_types:
+                scale_min, scale_max = spawn_type.scale_range or (1.0, 1.0)
+                spawn_types.append(
+                    (
+                        spawn_type.label,
+                        float(spawn_type.weight),
+                        float(scale_min),
+                        float(scale_max),
+                    )
+                )
+            self._impl.addSpawnField(
+                field.category,
+                field.region_kind,
+                field.config.shape.points,
+                float(field.config.radius),
+                int(field.config.seed),
+                float(field.config.density),
+                (
+                    -1
+                    if field.config.max_count is None
+                    else int(field.config.max_count)
+                ),
+                float(field.config.min_spacing),
+                spawn_types,
             )
 
         print(
             f"place_osm_region: {len(result.meshes)} meshes, "
+            f"{len(result.spawn_fields)} spawn fields, "
             f"{len(result.tile_data)} tile data"
         )
         tiles = []

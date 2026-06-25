@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -30,6 +31,11 @@ _FOOTPRINT_CATEGORY_SPECS: dict[str, MeshFootprintSpec] = {
 }
 
 
+@lru_cache(maxsize=1)
+def _default_theme_library():
+    return PlacementConfig().theme_library
+
+
 def mesh_footprint(
     mesh: PlacedMesh,
     *,
@@ -37,7 +43,7 @@ def mesh_footprint(
     box_size: tuple[float, float] | None = None,
     cfg: PlacementConfig | None = None,
 ) -> MeshFootprint:
-    library = (cfg or PlacementConfig()).theme_library
+    library = cfg.theme_library if cfg is not None else _default_theme_library()
     footprint = library.assets.get(mesh.label)
     category = "building" if mesh.label == "building" else None
     if footprint is not None:
@@ -82,6 +88,85 @@ def _box_corners(footprint: MeshFootprint) -> np.ndarray:
     )
 
 
+def _footprint_aabb(footprint: MeshFootprint) -> tuple[np.ndarray, np.ndarray]:
+    if footprint.box_size is not None:
+        corners = _box_corners(footprint)
+        return corners.min(axis=0), corners.max(axis=0)
+    return (
+        footprint.center - footprint.radius,
+        footprint.center + footprint.radius,
+    )
+
+
+class MeshFootprintIndex:
+    def __init__(
+        self,
+        clip_bounds: tuple[np.ndarray, np.ndarray] | None = None,
+        grid_size: int = 32,
+    ):
+        self.clip_bounds = clip_bounds
+        self.grid_size = grid_size
+        self.cells: dict[tuple[int, int], list[MeshFootprint]] = {}
+        self.count = 0
+        if clip_bounds is None:
+            self.bounds_min = None
+            self.bounds_max = None
+            self.cell_size = np.array([24.0, 24.0], dtype=np.float64)
+        else:
+            self.bounds_min = np.asarray(clip_bounds[0], dtype=np.float64)
+            self.bounds_max = np.asarray(clip_bounds[1], dtype=np.float64)
+            extent = self.bounds_max - self.bounds_min
+            extent[extent <= 1e-9] = 1.0
+            self.cell_size = extent / float(grid_size)
+
+    def _cell_range(
+        self, min_xy: np.ndarray, max_xy: np.ndarray
+    ) -> tuple[range, range]:
+        if self.bounds_min is None or self.bounds_max is None:
+            min_cell = np.floor(min_xy / self.cell_size).astype(np.int64)
+            max_cell = np.floor(max_xy / self.cell_size).astype(np.int64)
+        else:
+            clipped_min = np.clip(min_xy, self.bounds_min, self.bounds_max)
+            clipped_max = np.clip(max_xy, self.bounds_min, self.bounds_max)
+            lo = np.minimum(clipped_min, clipped_max)
+            hi = np.maximum(clipped_min, clipped_max)
+            min_cell = np.floor((lo - self.bounds_min) / self.cell_size).astype(
+                np.int64
+            )
+            max_cell = np.floor((hi - self.bounds_min) / self.cell_size).astype(
+                np.int64
+            )
+            min_cell = np.clip(min_cell, 0, self.grid_size - 1)
+            max_cell = np.clip(max_cell, 0, self.grid_size - 1)
+        return (
+            range(int(min_cell[0]), int(max_cell[0]) + 1),
+            range(int(min_cell[1]), int(max_cell[1]) + 1),
+        )
+
+    def insert(self, footprint: MeshFootprint) -> None:
+        min_xy, max_xy = _footprint_aabb(footprint)
+        xs, ys = self._cell_range(min_xy, max_xy)
+        self.count += 1
+        for ix in xs:
+            for iy in ys:
+                self.cells.setdefault((ix, iy), []).append(footprint)
+
+    def query(self, footprint: MeshFootprint) -> list[MeshFootprint]:
+        min_xy, max_xy = _footprint_aabb(footprint)
+        xs, ys = self._cell_range(min_xy, max_xy)
+        out: list[MeshFootprint] = []
+        seen: set[int] = set()
+        for ix in xs:
+            for iy in ys:
+                for placed in self.cells.get((ix, iy), ()):
+                    placed_id = id(placed)
+                    if placed_id in seen:
+                        continue
+                    seen.add(placed_id)
+                    out.append(placed)
+        return out
+
+
 def _project_points(
     points: np.ndarray, axis: np.ndarray
 ) -> tuple[float, float]:
@@ -111,9 +196,16 @@ def _box_circle_overlap(box: MeshFootprint, circle: MeshFootprint) -> bool:
     return float(delta @ delta) < circle.radius * circle.radius
 
 
+def _broadphase_radius(footprint: MeshFootprint) -> float:
+    if footprint.box_size is None:
+        return footprint.radius
+    box_radius = float(np.linalg.norm(footprint.box_size * 0.5))
+    return max(footprint.radius, box_radius)
+
+
 def footprints_overlap(a: MeshFootprint, b: MeshFootprint) -> bool:
     delta = a.center - b.center
-    radius_sum = a.radius + b.radius
+    radius_sum = _broadphase_radius(a) + _broadphase_radius(b)
     if float(delta @ delta) >= radius_sum * radius_sum:
         return False
     if a.box_size is not None and b.box_size is not None:
@@ -130,43 +222,22 @@ class PlacementContext:
     region: "RegionMap"
     cfg: PlacementConfig
     placed_per_species: dict[str, int]
-    footprints: list[MeshFootprint] = field(default_factory=list)
     clip_bounds: tuple[np.ndarray, np.ndarray] | None = None
-    footprint_grid: dict[tuple[int, int], list[MeshFootprint]] = field(
-        default_factory=dict
-    )
+    footprint_index: MeshFootprintIndex = field(init=False)
 
+    def __post_init__(self) -> None:
+        self.footprint_index = MeshFootprintIndex(self.clip_bounds)
 
-_FOOTPRINT_GRID_CELL = 24.0
-
-
-def _footprint_grid_keys(footprint: MeshFootprint) -> list[tuple[int, int]]:
-    min_xy = footprint.center - footprint.radius
-    max_xy = footprint.center + footprint.radius
-    min_cell = np.floor(min_xy / _FOOTPRINT_GRID_CELL).astype(np.int64)
-    max_cell = np.floor(max_xy / _FOOTPRINT_GRID_CELL).astype(np.int64)
-    return [
-        (int(ix), int(iy))
-        for ix in range(int(min_cell[0]), int(max_cell[0]) + 1)
-        for iy in range(int(min_cell[1]), int(max_cell[1]) + 1)
-    ]
+    def exclude_all(self, points: np.ndarray) -> np.ndarray:
+        return self.region.exclude_all(points)
 
 
 def _nearby_footprints(
     ctx: PlacementContext, footprint: MeshFootprint
 ) -> list[MeshFootprint]:
-    if not ctx.footprint_grid:
-        return ctx.footprints
-    nearby: list[MeshFootprint] = []
-    seen: set[int] = set()
-    for key in _footprint_grid_keys(footprint):
-        for placed in ctx.footprint_grid.get(key, ()):
-            placed_id = id(placed)
-            if placed_id in seen:
-                continue
-            seen.add(placed_id)
-            nearby.append(placed)
-    return nearby
+    if ctx.footprint_index.count == 0:
+        return []
+    return ctx.footprint_index.query(footprint)
 
 
 def can_place_mesh(
@@ -177,8 +248,15 @@ def can_place_mesh(
     candidate = footprint or mesh_footprint(mesh, cfg=ctx.cfg)
     if ctx.clip_bounds is not None:
         min_xy, max_xy = ctx.clip_bounds
-        if np.any(mesh.center < min_xy) or np.any(mesh.center > max_xy):
-            return False
+        if candidate.box_size is None:
+            if np.any(candidate.center - candidate.radius < min_xy) or np.any(
+                candidate.center + candidate.radius > max_xy
+            ):
+                return False
+        else:
+            corners = _box_corners(candidate)
+            if np.any(corners < min_xy) or np.any(corners > max_xy):
+                return False
     return not any(
         footprints_overlap(candidate, placed)
         for placed in _nearby_footprints(ctx, candidate)
@@ -191,9 +269,7 @@ def register_mesh(
     footprint: MeshFootprint | None = None,
 ) -> None:
     candidate = footprint or mesh_footprint(mesh, cfg=ctx.cfg)
-    ctx.footprints.append(candidate)
-    for key in _footprint_grid_keys(candidate):
-        ctx.footprint_grid.setdefault(key, []).append(candidate)
+    ctx.footprint_index.insert(candidate)
 
 
 def try_place_mesh(
@@ -208,12 +284,3 @@ def try_place_mesh(
     register_mesh(ctx, mesh, candidate)
     meshes.append(mesh)
     return True
-
-
-def filter_place_meshes(
-    ctx: PlacementContext, candidates: list[PlacedMesh]
-) -> list[PlacedMesh]:
-    meshes: list[PlacedMesh] = []
-    for mesh in candidates:
-        try_place_mesh(ctx, meshes, mesh)
-    return meshes

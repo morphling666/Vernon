@@ -32,7 +32,7 @@ public:
     void clearChunkSelectionOverride();
 
 private:
-    std::shared_ptr<Object> resolveMesh(TerrainMeshKind kind);
+    std::shared_ptr<Object> resolveMesh(const std::string &label);
     void spawnMeshes(u32 fid, const utils::QuadNodeIndex &index, const TerrainChunk &chunk);
 
     Eigen::Matrix3d enu_basis_;

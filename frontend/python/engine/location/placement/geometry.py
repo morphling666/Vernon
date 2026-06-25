@@ -35,6 +35,17 @@ def _points_in_polygon(points: np.ndarray, polygon: np.ndarray) -> np.ndarray:
     y_j = polygon[:, 1]
     x_i = np.roll(x_j, -1)
     y_i = np.roll(y_j, -1)
+    if points.shape[0] <= 16:
+        px = x[:, None]
+        py = y[:, None]
+        cond = ((y_j[None, :] > py) != (y_i[None, :] > py)) & (
+            px
+            < (x_i[None, :] - x_j[None, :])
+            * (py - y_j[None, :])
+            / (y_i[None, :] - y_j[None, :] + 1e-18)
+            + x_j[None, :]
+        )
+        return np.bitwise_xor.reduce(cond, axis=1)
     for k in range(polygon.shape[0]):
         xi, yi = x_i[k], y_i[k]
         xj, yj = x_j[k], y_j[k]

@@ -8,11 +8,16 @@
 #include "utils/types.h"
 #include <filesystem>
 #include <queue>
+#include <string>
 #include <system_error>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 namespace vernon {
 
 inline constexpr u32 k_max_meshes_per_terrain_chunk = 2000;
+using SpawnFieldId = u64;
 
 enum class TerrainLayerKind : u8 {
     Dirt = 0,     // earth, dirt track, land, path — bare soil (your old "Ground")
@@ -23,53 +28,61 @@ enum class TerrainLayerKind : u8 {
     Size = 5
 };
 
-// Mesh kinds are the compact persisted form of placed mesh asset labels
-// produced by frontend/python/engine/location/placement.py. Keep this enum in
-// sync with AssetLabel there.
-enum class TerrainMeshKind : u8 {
-    Building = 0,
-    Tree = 1,
-    Plant = 2,
-    TreeLargeRoundA = 3,
-    TreeLargePineB = 4,
-    TreeSmallSaplingC = 5,
-    RockSmallA = 6,
-    RockMediumB = 7,
-    RockStackC = 8,
-    FlowerRedSingle = 9,
-    FlowerYellowSingle = 10,
-    FlowerBlueSingle = 11,
-    GrassPatchA = 12,
-    GrassPatchB = 13,
-    WoodenBench = 14,
-    LampRoundTop = 15,
-    WoodenDirectionSign = 16,
-    LowFenceSegment = 17,
-    HedgeSegment = 18,
-    ReedsCluster = 19,
-    CreatureNest = 20,
-    SimpleCottage = 21,
-    FriendlyRuinArch = 22,
-    GlowCrystalCluster = 23,
-    SmallPortalStone = 24,
-    Size = 25
-};
-
 constexpr u32 terrain_layer_num = static_cast<u32>(TerrainLayerKind::Size);
 
 // heightmap based terrain
 
 // Placement supplies meshes as 2D footprints only: the cell key gives the
-// (east, north) position, and `size`/`yaw`/`kind` describe the instance. The
+// (east, north) position, and `label`/`size`/`yaw` describe the instance. The
 // vertical position is NOT stored here — the renderer drops each mesh onto the
 // depth-rebuilt heightmap surface at its cell (see PlanetActor::spawnMeshes),
 // so there is no fabricated global height to go stale when depth refines.
+struct ObjectPayloadMetaData {
+    void serialize(BinarySerializer &serialier) const;
+    void deserialize(BinaryDeserializer &deserializer);
+    std::string archetype;
+    std::string data; // opaque binary payload; not UTF-8 text
+};
+
 struct MeshMetaData {
     void serialize(BinarySerializer &serialier) const;
     void deserialize(BinaryDeserializer &deserializer);
-    TerrainMeshKind kind;
+    std::string label;
     f32 size_scale;
     f32 yaw;
+    ObjectPayloadMetaData payload;
+};
+
+struct SpawnTypeMetaData {
+    void serialize(BinarySerializer &serialier) const;
+    void deserialize(BinaryDeserializer &deserializer);
+    std::string label;
+    f32 weight;
+    f32 scale_min;
+    f32 scale_max;
+};
+
+struct SpawnFieldPoint {
+    void serialize(BinarySerializer &serialier) const;
+    void deserialize(BinaryDeserializer &deserializer);
+    u32 fid;
+    u32 u;
+    u32 v;
+};
+
+struct SpawnFieldMetaData {
+    void serialize(BinarySerializer &serialier) const;
+    void deserialize(BinaryDeserializer &deserializer);
+    SpawnFieldId field_id{0};
+    std::string category;
+    std::string region_kind;
+    std::vector<SpawnFieldPoint> points; // fid + finest-grid cells
+    f32 radius_m;
+    u32 seed;
+    std::vector<SpawnTypeMetaData> spawn_types;
+    f32 density;
+    i32 max_count;
+    f32 min_spacing;
 };
 
 struct TerrainSurfaceCell {
@@ -101,6 +114,7 @@ struct TerrainChunk {
     // file to maintain.
     u32 version{0};
     std::unordered_map<std::pair<u32, u32>, std::vector<MeshMetaData>> meshes;
+    std::unordered_set<SpawnFieldId> field_ids;
     Eigen::MatrixXf height_map;
     Eigen::MatrixXf confidence;
     // [terrain_layer_num, resolution * resolution], each col store weight
@@ -357,161 +371,6 @@ public:
             }
         }
     }
-    /// \brief Rasterize one already-clipped face-local layer polygon directly
-    /// into the leaf-chunk layer grid (lod = leaf_lod, max-lod cells).
-    ///
-    /// `cell_ring` is in this face's fractional max-lod cell coordinates.
-    /// Every max-lod cell whose center falls inside the polygon has its
-    /// layer_weight column set to a hard one-hot `kind`. Depth-observed cells
-    /// (confidence > 0) are left untouched so a depth bake still wins. Newly
-    /// touched leaf chunks are created with a Dirt default and recorded in
-    /// \p indices for the later infer + flush pass. Callers should rasterize
-    /// polygons in ascending priority (grass < water < road) so later writes
-    /// win.
-    void rasterizeLayerPolygon(TerrainLayerKind kind, const std::vector<Eigen::Vector2d> &cell_ring,
-                               std::unordered_set<TerrainChunkId> &indices, u64 leaf_u_min = 0,
-                               u64 leaf_u_max_exclusive = std::numeric_limits<u64>::max(), u64 leaf_v_min = 0,
-                               u64 leaf_v_max_exclusive = std::numeric_limits<u64>::max()) {
-        if (cell_ring.size() < 3) {
-            return;
-        }
-        const u32 leaf_lod = parent_->lodNum() - 1;
-        const u32 res_power = parent_->resolutionPower();
-        const u32 resolution = 1u << res_power;
-        const u32 max_lod = leaf_lod + res_power;
-        const u64 max_idx = (1ull << max_lod) - 1;
-
-        f64 cu_lo = cell_ring[0].x();
-        f64 cu_hi = cell_ring[0].x();
-        f64 cv_lo = cell_ring[0].y();
-        f64 cv_hi = cell_ring[0].y();
-        for (const auto &c : cell_ring) {
-            cu_lo = std::min(cu_lo, c.x());
-            cu_hi = std::max(cu_hi, c.x());
-            cv_lo = std::min(cv_lo, c.y());
-            cv_hi = std::max(cv_hi, c.y());
-        }
-        if (cu_hi < 0.0 || cv_hi < 0.0 || cu_lo > static_cast<f64>(max_idx) || cv_lo > static_cast<f64>(max_idx)) {
-            return;
-        }
-        auto clamp_idx = [max_idx](f64 c) -> u64 {
-            if (c < 0.0) {
-                return 0;
-            }
-            if (c > static_cast<f64>(max_idx)) {
-                return max_idx;
-            }
-            return static_cast<u64>(c);
-        };
-        // Integer cell bbox, expanded one cell to absorb edge rounding.
-        u64 u_lo = clamp_idx(std::floor(cu_lo));
-        u64 v_lo = clamp_idx(std::floor(cv_lo));
-        u64 u_hi = std::min<u64>(clamp_idx(std::floor(cu_hi)) + 1, max_idx);
-        u64 v_hi = std::min<u64>(clamp_idx(std::floor(cv_hi)) + 1, max_idx);
-        u_lo = (u_lo > 0) ? (u_lo - 1) : 0;
-        v_lo = (v_lo > 0) ? (v_lo - 1) : 0;
-
-        // Iterate the covered leaf chunks; for each, scan only the cells that
-        // overlap the bbox so each chunk's data is fetched exactly once.
-        const u64 lu_lo = u_lo / resolution;
-        const u64 lu_hi = u_hi / resolution;
-        const u64 lv_lo = v_lo / resolution;
-        const u64 lv_hi = v_hi / resolution;
-        if (leaf_u_max_exclusive <= leaf_u_min || leaf_v_max_exclusive <= leaf_v_min || lu_hi < leaf_u_min ||
-            lv_hi < leaf_v_min || lu_lo >= leaf_u_max_exclusive || lv_lo >= leaf_v_max_exclusive) {
-            return;
-        }
-        const u64 bounded_lu_lo = std::max<u64>(lu_lo, leaf_u_min);
-        const u64 bounded_lu_hi = std::min<u64>(lu_hi, leaf_u_max_exclusive - 1);
-        const u64 bounded_lv_lo = std::max<u64>(lv_lo, leaf_v_min);
-        const u64 bounded_lv_hi = std::min<u64>(lv_hi, leaf_v_max_exclusive - 1);
-        for (u64 lu = bounded_lu_lo; lu <= bounded_lu_hi; ++lu) {
-            for (u64 lv = bounded_lv_lo; lv <= bounded_lv_hi; ++lv) {
-                const u64 gu_begin = std::max<u64>(u_lo, lu * resolution);
-                const u64 gu_end = std::min<u64>(u_hi, ((lu + 1) * resolution) - 1);
-                const u64 gv_begin = std::max<u64>(v_lo, lv * resolution);
-                const u64 gv_end = std::min<u64>(v_hi, ((lv + 1) * resolution) - 1);
-                if (gu_begin > gu_end || gv_begin > gv_end) {
-                    continue;
-                }
-
-                utils::QuadNodeIndex index{leaf_lod, static_cast<u32>(lu), static_cast<u32>(lv)};
-                TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
-                auto reside = hasChunk(index);
-                if (reside == ChunkReside::None) {
-                    TerrainChunk chunk;
-                    chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
-                    chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
-                    chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
-                    chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
-                    chunk.meta_data = parent_->estimateChunkMeta(id_, index);
-                    quad_tree_.insert(index, std::move(chunk));
-                    lruUpdate(flatten_id);
-                } else if (reside == ChunkReside::InStorage) {
-                    loadChunkFromStorage(index);
-                    lruUpdate(flatten_id);
-                } else {
-                    lruUpdate(flatten_id);
-                }
-                TerrainChunk &chunk = quad_tree_.getNodeData(index);
-                const bool has_depth_confidence = chunk.confidence.maxCoeff() > 0.0F;
-                const u32 kind_row = static_cast<u32>(kind);
-
-                bool wrote = false;
-                std::vector<f64> intersections;
-                intersections.reserve(cell_ring.size());
-                for (u64 gv = gv_begin; gv <= gv_end; ++gv) {
-                    const f64 cy = static_cast<f64>(gv) + 0.5;
-                    intersections.clear();
-                    for (std::size_t i = 0, j = cell_ring.size() - 1; i < cell_ring.size(); j = i++) {
-                        const f64 xi = cell_ring[i].x();
-                        const f64 yi = cell_ring[i].y();
-                        const f64 xj = cell_ring[j].x();
-                        const f64 yj = cell_ring[j].y();
-                        if ((yi > cy) == (yj > cy)) {
-                            continue;
-                        }
-                        intersections.emplace_back(((xj - xi) * (cy - yi)) / ((yj - yi) + 1e-18) + xi);
-                    }
-                    if (intersections.size() < 2) {
-                        continue;
-                    }
-                    std::sort(intersections.begin(), intersections.end());
-
-                    const u32 iv = static_cast<u32>(gv - (lv * resolution));
-                    for (std::size_t k = 0; k + 1 < intersections.size(); k += 2) {
-                        const f64 x_begin = intersections[k];
-                        const f64 x_end = intersections[k + 1];
-                        if (x_end <= static_cast<f64>(gu_begin) + 0.5 || x_begin > static_cast<f64>(gu_end) + 0.5) {
-                            continue;
-                        }
-                        const u64 span_begin =
-                            std::max<u64>(gu_begin, static_cast<u64>(std::max<f64>(0.0, std::ceil(x_begin - 0.5))));
-                        const u64 span_end_exclusive =
-                            std::min<u64>(gu_end + 1, static_cast<u64>(std::ceil(x_end - 0.5)));
-                        for (u64 gu = span_begin; gu < span_end_exclusive; ++gu) {
-                            const u32 iu = static_cast<u32>(gu - (lu * resolution));
-                            if (has_depth_confidence && chunk.confidence(iu, iv) > 0.0F) {
-                                continue;
-                            }
-                            const u32 col = (iv * resolution) + iu;
-                            u8 *weights = chunk.layer_weight.data() + (col * terrain_layer_num);
-                            if (weights[kind_row] == k_dirt_default_weight) {
-                                continue;
-                            }
-                            std::fill_n(weights, terrain_layer_num, static_cast<u8>(0));
-                            weights[kind_row] = k_dirt_default_weight;
-                            wrote = true;
-                        }
-                    }
-                }
-                if (wrote) {
-                    indices.insert(flatten_id);
-                }
-            }
-        }
-    }
-
     void assignTileData(const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
                         const Eigen::MatrixXf &height, std::unordered_set<TerrainChunkId> &indices) {
         const u32 leaf_lod = quad_tree_.lodNum() - 1;
@@ -551,6 +410,36 @@ public:
                 chunk.height_map = height;
                 chunk.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
             }
+        }
+        indices.insert(flatten_id);
+    }
+
+    void addSpawnField(const utils::QuadNodeIndex &index, SpawnFieldId field_id,
+                       std::unordered_set<TerrainChunkId> &indices) {
+        const u32 leaf_lod = quad_tree_.lodNum() - 1;
+        const u32 resolution = 1U << parent_->resolutionPower();
+        if (index.lod != leaf_lod || field_id == 0) {
+            return;
+        }
+        TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
+        auto reside = hasChunk(index);
+        if (reside == ChunkReside::None) {
+            TerrainChunk chunk;
+            chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
+            chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
+            chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
+            chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
+            chunk.meta_data = parent_->estimateChunkMeta(id_, index);
+            quad_tree_.insert(index, std::move(chunk));
+        } else if (reside == ChunkReside::InStorage) {
+            loadChunkFromStorage(index);
+        }
+        lruUpdate(flatten_id);
+
+        TerrainChunk &chunk = quad_tree_.getNodeData(index);
+        const auto insert_result = chunk.field_ids.insert(field_id);
+        if (!insert_result.second) {
+            return;
         }
         indices.insert(flatten_id);
     }
@@ -646,24 +535,6 @@ public:
     }
 
 private:
-    // Even-odd ray-cast point-in-polygon for a single ENU ring. Handles
-    // arbitrary non-convex simple polygons (used by rasterizeLayerPolygon).
-    static bool pointInRing(const std::vector<Eigen::Vector2d> &ring, f64 x, f64 y) {
-        bool inside = false;
-        const std::size_t n = ring.size();
-        for (std::size_t i = 0, j = n - 1; i < n; j = i++) {
-            const f64 xi = ring[i].x();
-            const f64 yi = ring[i].y();
-            const f64 xj = ring[j].x();
-            const f64 yj = ring[j].y();
-            const bool intersect = ((yi > y) != (yj > y)) && (x < (((xj - xi) * (y - yi)) / ((yj - yi) + 1e-18)) + xi);
-            if (intersect) {
-                inside = !inside;
-            }
-        }
-        return inside;
-    }
-
     static bool appendUniqueMeshes(std::vector<MeshMetaData> &dst, const std::vector<MeshMetaData> &meshes) {
         return appendUniqueMeshes(dst, meshes, k_max_meshes_per_terrain_chunk);
     }
@@ -676,7 +547,7 @@ private:
                 break;
             }
             auto iter = std::find_if(dst.begin(), dst.end(),
-                                     [&mesh](const MeshMetaData &existing) { return existing.kind == mesh.kind; });
+                                     [&mesh](const MeshMetaData &existing) { return existing.label == mesh.label; });
             if (iter != dst.end()) {
                 continue;
             }
@@ -704,10 +575,10 @@ private:
     // neighbour. `infer_layers` selects what gets propagated:
     //
     //   * Leaf commit (inferTouchedTerrainChunks) passes false — height only.
-    //     layer_weight is authored densely up front by the OSM bake
-    //     (rasterizeLayerPolygon writes every covered cell), so flooding
-    //     layers would overwrite that authored data. Depth supplies height;
-    //     OSM supplies layers — the two are decoupled at the leaf level.
+    //     layer_weight is authored densely up front by Python placement via
+    //     assignTileData, so flooding layers would overwrite that authored
+    //     data. Depth supplies height; Python placement supplies layers — the
+    //     two are decoupled at the leaf level.
     //
     //   * Ancestor downsample (bakeAncestorChunk) passes true — a parent cell
     //     covered by a MISSING child quadrant is stamped Dirt/zero-confidence,
@@ -986,10 +857,11 @@ private:
             return;
         }
         const u32 half = r_p / 2; // parent cells per child quadrant
-        // Reset to drop any meshes left over from a previous bake whose
+        // Reset to drop any payload left over from a previous bake whose
         // source children may have since lost some content. We'll re-fill
         // from the current children below.
         parent_chunk.meshes.clear();
+        parent_chunk.field_ids.clear();
         for (u32 par_v = 0; par_v < r_p; ++par_v) {
             for (u32 par_u = 0; par_u < r_p; ++par_u) {
                 bakeAncestorCell(parent_chunk, child_data, r_p, half, par_u, par_v);
@@ -1007,6 +879,7 @@ private:
                 continue;
             }
             parent_chunk.meshes.insert(child->meshes.begin(), child->meshes.end());
+            parent_chunk.field_ids.insert(child->field_ids.begin(), child->field_ids.end());
         }
     }
 
@@ -1104,6 +977,7 @@ private:
             ec.clear();
             fs::rename(data_tmp_path, data_path, ec);
             if (!ec) {
+                parent_->recordChunkFieldIds(id_, index, chunk.field_ids);
                 return;
             }
             if (attempt + 1 < max_attemps) {
@@ -1251,6 +1125,13 @@ public:
 
     std::filesystem::path getStorageFolder(u32 id) const;
 
+    void recordChunkFieldIds(u32 fid, const utils::QuadNodeIndex &index,
+                             const std::unordered_set<SpawnFieldId> &field_ids) {
+        (void)fid;
+        (void)index;
+        (void)field_ids;
+    }
+
     f64 getChunkSize(u32 lod) const;
 
     utils::QuadNodeIndex getChunkIndex(TerrainChunkId flatten_id) const;
@@ -1287,12 +1168,12 @@ public:
     void generateChunk(const GlobalPosition &gps);
     const TerrainChunk &loadChunk(u32 fid, const utils::QuadNodeIndex &index) const;
 
-    void rasterizeLayerPolygon(TerrainLayerKind kind, const Eigen::MatrixXd &ring,
-                               std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices,
-                               const Option<PlanetTileIndex> &tile_index = std::nullopt);
     void assignTileData(u32 fid, const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
                         const Eigen::MatrixXf &height,
                         std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices);
+    SpawnFieldId addSpawnField(u32 fid, const SpawnFieldMetaData &field,
+                               const std::unordered_set<std::pair<u32, u32>> &touched_global_cells,
+                               std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices);
 
     bool exceedCapacity() const;
 
@@ -1313,6 +1194,15 @@ public:
     TerrainChunkMeta estimateChunkMeta(u32 id, const utils::QuadNodeIndex &index) const;
 
     std::filesystem::path getStorageFolder(u32 id) const;
+
+    std::filesystem::path getSpawnFieldsStorageFolder() const;
+
+    std::filesystem::path getSpawnFieldStoragePath(SpawnFieldId field_id) const;
+
+    bool loadSpawnField(SpawnFieldId field_id, SpawnFieldMetaData &field) const;
+
+    void recordChunkFieldIds(u32 fid, const utils::QuadNodeIndex &index,
+                             const std::unordered_set<SpawnFieldId> &field_ids);
 
     utils::QuadNodeIndex getChunkIndex(u32 fid, TerrainChunkId flatten_id) const;
 
@@ -1350,9 +1240,13 @@ public:
     static std::tuple<u32, f64, f64> mapToTileFractional(const Eigen::Vector3d &direction, u32 level);
 
 private:
-    static Option<Eigen::Vector2d> projectDirectionToCubeFace(u32 face, const Eigen::Vector3d &direction);
     static Eigen::Vector3d directionToCubeFaceLocal(u32 face, const Eigen::Vector3d &direction);
     static Eigen::Vector2d directionToCubeFaceUV(u32 face, const Eigen::Vector3d &direction);
+    void loadPlanetIdsFromStorage();
+    void writePlanetIdsToStorage() const;
+    SpawnFieldId allocateSpawnFieldId();
+    bool readSpawnFieldFromStorage(SpawnFieldId field_id, SpawnFieldMetaData &field) const;
+    void writeSpawnFieldToStorage(const SpawnFieldMetaData &field) const;
     /// \brief [a, b] to [u, v]
     std::pair<f64, f64> tangentWarpFunction(f64 a, f64 b) const;
     /// \brief [u, v] to [a, b]
@@ -1363,6 +1257,7 @@ private:
     u32 capacity_{96};
     u32 occupied_num_{0};
     std::filesystem::path storage_path_;
+    SpawnFieldId next_field_id_{1};
     // cube-sphere
     std::array<std::unique_ptr<LandscapeNode<Planet>>, 6> landscapes_;
     static const std::array<Eigen::Matrix3i, 6> permutation_matrix_;

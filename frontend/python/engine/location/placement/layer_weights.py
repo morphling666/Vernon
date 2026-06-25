@@ -26,7 +26,7 @@ from engine.location.placement.registries import (
 )
 
 _SOFT_SAMPLE_POWER = 5
-_HARD_MASK_SAMPLE_POWER = 7
+_HARD_MASK_SAMPLE_POWER = 6
 _LOCAL_REGION_MARGIN_M = 24.0
 _BOUNDARY_LAYER_INFLUENCE_M = 9.0
 
@@ -159,6 +159,57 @@ def _apply_mesh_layer_influence(
         dist2 = np.einsum("ij,ij->i", delta, delta)
         mask = dist2 <= radius * radius
         _blend_weights(weights, mask, target, strength)
+
+
+def _mesh_layer_influence_radius(
+    mesh: PlacedMesh,
+    cfg: PlacementConfig,
+) -> float | None:
+    asset = cfg.theme_library.assets.get(mesh.label)
+    footprint = "building" if mesh.label == "building" else None
+    if asset is not None:
+        footprint = asset.footprint
+    if footprint in {"building", "prop"}:
+        return 9.0 * max(mesh.size_scale, 0.5)
+    if footprint == "tree":
+        return 7.0 * max(mesh.size_scale, 0.5)
+    if footprint in {"rock", "ruin"}:
+        return 6.0 * max(mesh.size_scale, 0.5)
+    return None
+
+
+def _mesh_layer_influence_bounds(
+    meshes: list[PlacedMesh],
+    cfg: PlacementConfig,
+) -> list[tuple[PlacedMesh, np.ndarray, np.ndarray]]:
+    bounds: list[tuple[PlacedMesh, np.ndarray, np.ndarray]] = []
+    for mesh in meshes:
+        radius = _mesh_layer_influence_radius(mesh, cfg)
+        if radius is None:
+            continue
+        center = mesh.center
+        bounds.append((mesh, center - radius, center + radius))
+    return bounds
+
+
+def _meshes_overlapping_cells(
+    mesh_bounds: list[tuple[PlacedMesh, np.ndarray, np.ndarray]],
+    cell_en: np.ndarray,
+) -> list[PlacedMesh]:
+    if not mesh_bounds or cell_en.shape[0] == 0:
+        return []
+    min_xy = cell_en.min(axis=0)
+    max_xy = cell_en.max(axis=0)
+    return [
+        mesh
+        for mesh, mesh_min, mesh_max in mesh_bounds
+        if not (
+            mesh_max[0] < min_xy[0]
+            or mesh_min[0] > max_xy[0]
+            or mesh_max[1] < min_xy[1]
+            or mesh_min[1] > max_xy[1]
+        )
+    ]
 
 
 def _leaf_tile_cell_centers(
@@ -303,27 +354,6 @@ def _ring_overlaps_cells(
     )
 
 
-def _filter_segments_for_cells(
-    seg_a: np.ndarray,
-    seg_b: np.ndarray,
-    seg_buffer: np.ndarray,
-    cell_min: np.ndarray,
-    cell_max: np.ndarray,
-    margin: float,
-) -> np.ndarray:
-    if seg_a.shape[0] == 0:
-        return np.zeros(0, dtype=bool)
-    seg_min = np.minimum(seg_a, seg_b)
-    seg_max = np.maximum(seg_a, seg_b)
-    pad = seg_buffer + margin
-    return ~(
-        (seg_max[:, 0] < cell_min[0] - pad)
-        | (seg_min[:, 0] > cell_max[0] + pad)
-        | (seg_max[:, 1] < cell_min[1] - pad)
-        | (seg_min[:, 1] > cell_max[1] + pad)
-    )
-
-
 def _local_region_for_cells(
     region: RegionMap, cell_en: np.ndarray, margin: float
 ) -> RegionMap:
@@ -334,6 +364,7 @@ def _local_region_for_cells(
     local = RegionMap.__new__(RegionMap)
     local._anchor = region._anchor
     local.cfg = region.cfg
+    local._clip_bounds = (cell_min - margin, cell_max + margin)
     local.semantic_regions = []
     for semantic in region.semantic_regions:
         if semantic.ring is not None:
@@ -345,48 +376,7 @@ def _local_region_for_cells(
                 local.semantic_regions.append(semantic)
             continue
         local.semantic_regions.append(semantic)
-
-    local.plantable = [
-        item
-        for item in region.plantable
-        if _ring_overlaps_cells(item[2], cell_min, cell_max, margin)
-    ]
-    local.building_rings = [
-        ring
-        for ring in region.building_rings
-        if _ring_overlaps_cells(ring, cell_min, cell_max, margin)
-    ]
-    local.building_ring_bboxes = RegionMap.ring_bboxes(local.building_rings)
-    local.water_rings = [
-        ring
-        for ring in region.water_rings
-        if _ring_overlaps_cells(ring, cell_min, cell_max, margin)
-    ]
-    local.water_ring_bboxes = RegionMap.ring_bboxes(local.water_rings)
-
-    road_mask = _filter_segments_for_cells(
-        region.road_a,
-        region.road_b,
-        region.road_buffer,
-        cell_min,
-        cell_max,
-        margin,
-    )
-    local.road_a = region.road_a[road_mask]
-    local.road_b = region.road_b[road_mask]
-    local.road_buffer = region.road_buffer[road_mask]
-
-    water_mask = _filter_segments_for_cells(
-        region.water_a,
-        region.water_b,
-        region.water_buffer,
-        cell_min,
-        cell_max,
-        margin,
-    )
-    local.water_a = region.water_a[water_mask]
-    local.water_b = region.water_b[water_mask]
-    local.water_buffer = region.water_buffer[water_mask]
+    local._rebuild_spatial_index()
     return local
 
 
@@ -482,6 +472,7 @@ def build_tile_data(
         _LOCAL_REGION_MARGIN_M,
         region.cfg.transition_radius + _BOUNDARY_LAYER_INFLUENCE_M,
     )
+    mesh_bounds = _mesh_layer_influence_bounds(meshes, cfg)
     span = 1 << (leaf_lod - lod)
     tiles: list[TileData] = []
     for leaf_u in range(u_idx * span, (u_idx + 1) * span):
@@ -502,7 +493,10 @@ def build_tile_data(
                 cell_en,
                 local_region_margin,
             )
-            weights = _build_layer_weight_tile(local_region, meshes, cell_en)
+            local_meshes = _meshes_overlapping_cells(mesh_bounds, cell_en)
+            weights = _build_layer_weight_tile(
+                local_region, local_meshes, cell_en
+            )
             weights = _upsample_layer_weights(
                 weights, sample_resolution, resolution
             )

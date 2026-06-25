@@ -63,9 +63,9 @@ def _cache_tiles_for_feature_bbox(
     from engine.scene.planet import Planet  # noqa: PLC0415
 
     # TODO: This bbox flood-fill is usable for normal city/country extracts,
-    # but it is not identical to native layer rasterization. For exact coverage,
-    # mirror Planet::rasterizeLayerPolygon: project actual feature geometry to
-    # each cube face, clip to [-1, 1]^2, then derive covered tile ranges in
+    # but it is not identical to the Python-authored dense tile assignment
+    # coverage. For exact coverage, project actual feature geometry to each
+    # cube face, clip to [-1, 1]^2, then derive covered tile ranges in
     # face-local coordinates.
     queue = deque(_seed_tiles_for_feature_bbox(feature_bbox, lod))
     visited: set[tuple[int, int, int]] = set()

@@ -43,6 +43,22 @@ class SemanticKind(StrEnum):
     GENERIC_LANDUSE = "generic_landuse"
 
 
+GREEN_REGION_KINDS = {
+    SemanticKind.PARK,
+    SemanticKind.GARDEN,
+    SemanticKind.FOREST,
+    SemanticKind.ORCHARD,
+    SemanticKind.MEADOW,
+    SemanticKind.GRASS,
+    SemanticKind.SCRUB,
+    SemanticKind.WETLAND,
+    SemanticKind.CEMETERY,
+    SemanticKind.FARMYARD,
+    SemanticKind.FARMLAND,
+    SemanticKind.GENERIC_LANDUSE,
+}
+
+
 class SpawnCategory(StrEnum):
     VEGETATION = "vegetation"
     MONSTER = "monster"
@@ -58,33 +74,33 @@ class CollisionPolicy(StrEnum):
 
 @dataclass
 class PlacedMesh:
-    label: str  # "tree" / "plant" — keys into the C++ mesh_kind_map
+    label: str  # canonical mesh asset id stored directly in C++ chunks
     center: np.ndarray  # (2,) ENU local meters (east, north)
     size_scale: float
     yaw: float
+    payload_archetype: str = ""
+    payload_data: bytes = b""
 
 
 @dataclass
-class SpawnTypeWeight:
+class FieldEntry:
     label: str
     weight: float
     scale_range: tuple[float, float] | None = None
+    yaw_range: tuple[float, float] | None = None
 
 
 @dataclass
-class SpawnFieldShape:
+class FieldShape:
     points: np.ndarray
     radius: float
 
 
 @dataclass
-class SpawnField:
-    field_id: str
-    category: str
-    region_kind: str
-    shape: SpawnFieldShape
+class FieldConfig:
+    shape: FieldShape
     seed: int
-    spawn_types: list[SpawnTypeWeight]
+    spawn_types: list[FieldEntry]
     density: float
     max_count: int | None = None
     min_spacing: float = 0.0
@@ -96,6 +112,19 @@ class SpawnField:
     @property
     def radius(self) -> float:
         return self.shape.radius
+
+
+@dataclass
+class RuntimeSpawnField:
+    category: str
+    region_kind: str
+    config: FieldConfig
+
+
+@dataclass
+class BakedScatterField:
+    region_kind: str
+    config: FieldConfig
 
 
 @dataclass(frozen=True)
@@ -110,19 +139,6 @@ class AnchorClusterTheme:
     scenic_labels: tuple[str, ...] = ()
     anchor_radius_range: tuple[float, float] = (8.0, 32.0)
     support_radius_range: tuple[float, float] = (4.0, 11.0)
-    spawn_field_mode: str = "theme"
-
-
-@dataclass(frozen=True)
-class SpawnFieldTheme:
-    theme_id: str
-    output: str
-    category: str
-    spawn_types: tuple[str, ...]
-    density: float
-    min_spacing: float
-    density_profile: str = "uniform"
-    max_count: int | None = None
 
 
 @dataclass(frozen=True)
@@ -191,14 +207,56 @@ class SemanticRegion:
     feature: GISFeature
     ring: np.ndarray | None = None
     line: np.ndarray | None = None
-    biome: str | None = None
+    buffer: float = 0.0
+    bounds_min: np.ndarray = field(init=False)
+    bounds_max: np.ndarray = field(init=False)
+    ring_segment_starts: np.ndarray = field(init=False)
+    ring_segment_ends: np.ndarray = field(init=False)
+    line_segment_starts: np.ndarray = field(init=False)
+    line_segment_ends: np.ndarray = field(init=False)
+    line_segment_buffers: np.ndarray = field(init=False)
+
+    def __post_init__(self) -> None:
+        empty_segments = np.zeros((0, 2), dtype=np.float64)
+        self.ring_segment_starts = empty_segments
+        self.ring_segment_ends = empty_segments
+        self.line_segment_starts = empty_segments
+        self.line_segment_ends = empty_segments
+        self.line_segment_buffers = np.zeros((0,), dtype=np.float64)
+
+        if self.ring is not None and self.ring.shape[0] > 0:
+            self.bounds_min = self.ring.min(axis=0)
+            self.bounds_max = self.ring.max(axis=0)
+            if self.ring.shape[0] >= 2:
+                self.ring_segment_starts = self.ring
+                self.ring_segment_ends = np.roll(self.ring, -1, axis=0)
+            return
+
+        if self.line is not None and self.line.shape[0] > 0:
+            line_min = self.line.min(axis=0)
+            line_max = self.line.max(axis=0)
+            margin = max(float(self.buffer), 0.0)
+            self.bounds_min = line_min - margin
+            self.bounds_max = line_max + margin
+            if self.line.shape[0] >= 2:
+                self.line_segment_starts = self.line[:-1]
+                self.line_segment_ends = self.line[1:]
+                self.line_segment_buffers = np.full(
+                    self.line.shape[0] - 1,
+                    margin,
+                    dtype=np.float64,
+                )
+            return
+
+        self.bounds_min = np.zeros(2, dtype=np.float64)
+        self.bounds_max = np.zeros(2, dtype=np.float64)
 
 
 @dataclass
 class PlacementResult:
     meshes: list[PlacedMesh]
     tile_data: list[TileData] = field(default_factory=list)
-    spawn_fields: list[SpawnField] = field(default_factory=list)
+    spawn_fields: list[RuntimeSpawnField] = field(default_factory=list)
 
 
 # OSM region -> ADE20K terrain label whose layer_kind_map entry is the layer
