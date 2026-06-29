@@ -211,11 +211,11 @@ def register_policies() -> None:
     if _POLICIES_REGISTERED:
         return
 
-    @p.register_region_policy(p.SemanticKind.PARK)
+    @p.register_region_policy(p.SemanticKind.RESIDENTIAL, p.SemanticKind.PARK)
     def monster_policy():
         return MonsterSpawnPolicy(load_monster_definition("slime_green"))
 
-    @p.register_boundary_policy(p.SemanticKind.WATER)
+    @p.register_boundary_policy(p.SemanticKind.RESIDENTIAL)
     def npc_policy():
         return NpcPlacementPolicy(load_npc_definition("shopkeeper_mika"))
 
