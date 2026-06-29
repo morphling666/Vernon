@@ -34,6 +34,8 @@ from transformers import (
     Mask2FormerForUniversalSegmentation,
 )
 
+from game_runtime import GameplayOrchestrator
+
 EARTH_RADIUS = 6371000
 DEBUG_OUTPUT_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "vision_debug"
@@ -41,8 +43,8 @@ DEBUG_OUTPUT_DIR = os.path.join(
 TERRAIN_OUTPUT_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "terrain_data"
 )
-# Coarse terrain-chunk LOD whose lat/lon bbox defines the OSM interest region
-# (and the cache key). lod13 chunks are ~1 km at Earth scale — small enough
+# Coarse terrain-tile LOD whose lat/lon bbox defines the OSM interest region
+# (and the cache key). lod13 tiles are ~1 km at Earth scale — small enough
 # for one Overpass query, coarse enough to seed a base layer for lod16 leaves.
 COARSE_OSM_LOD = 13
 OSM_DATABASE_URL = os.environ.get(
@@ -50,7 +52,7 @@ OSM_DATABASE_URL = os.environ.get(
 )
 
 
-def chunk_file_path(
+def tile_file_path(
     user_id: str, fid: int, lod: int, u_idx: int, v_idx: int
 ) -> str:
     # Single source of truth for the on-disk layout. Producer and consumer
@@ -79,19 +81,14 @@ def spawn_field_file_path(field_id: int) -> str:
 # Persistent "this coarse region has been baked & flushed" markers. Base
 # terrain is shared by all users, so markers live in a global (non-per-user)
 # folder. A marker's existence lets a later run/restart skip the ~250 ms
-# re-bake: the chunk .bin files are loaded lazily from disk by the engine, so
+# re-bake: the tile .bin files are loaded lazily from disk by the engine, so
 # the data is already there. Written LAST (after flush), so a crash mid-bake
 # leaves no marker and the next visit safely re-bakes (placement is
 # idempotent). No version suffix for now — re-bake by wiping this folder.
-BAKE_MARKER_DIR = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "global_terrain"
-)
-
-
 def bake_marker_path(tile: TileIndex) -> str:
     return os.path.join(
-        BAKE_MARKER_DIR,
-        f"face{tile.fid}",
+        TERRAIN_OUTPUT_DIR,
+        f"face{tile.fid}_footprint",
         f"lod{tile.lod}_u{tile.u_idx}_v{tile.v_idx}.commit",
     )
 
@@ -427,6 +424,13 @@ def save_debug_segment(
 VISIBLE_SET_TTL_SECONDS = 5.0
 
 
+@dataclass
+class SharedStates:
+    frame_queue: mp.Queue
+    visible_state = None
+    event_queue = None
+
+
 class VisionSystem(System):
     def __init__(
         self,
@@ -436,9 +440,9 @@ class VisionSystem(System):
         super().__init__()
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         # Shared Manager dict: { user_id: {"visible": [(fid, lod, u, v), ...],
-        # "ts": float} }. Written by the FastAPI process on every /get_chunks
+        # "ts": float} }. Written by the FastAPI process on every /get_tiles
         # poll, read here at the top of update() to decide which ancestor LOD
-        # chunks need rebaking. None means "no demand channel wired" — the
+        # tiles need rebaking. None means "no demand channel wired" — the
         # engine then only refreshes leaves (matches the pre-IPC behavior).
         self.visible_state = visible_state
 
@@ -529,8 +533,8 @@ class VisionSystem(System):
             f"[osm] using postgres cache "
             f"{redact_database_url(OSM_DATABASE_URL)}"
         )
-        # The OSM interest region is the coarse terrain chunk the GPS lives in
-        # (lod ~13, ~1 km), not an arbitrary radius. That chunk is the natural
+        # The OSM interest region is the coarse terrain tile the GPS lives in
+        # (lod ~13, ~1 km), not an arbitrary radius. That tile is the natural
         # cache key and gives a coarse base layer for its lod16 children.
         self.coarse_osm_lod = COARSE_OSM_LOD
 
@@ -542,6 +546,8 @@ class VisionSystem(System):
         )
 
         self.frame_queue = frame_queue
+
+        self.orchestrator = GameplayOrchestrator(self.planet, self.osm_service)
 
     def close(self):
         if getattr(self, "osm_service", None) is not None:
@@ -684,17 +690,17 @@ class VisionSystem(System):
 
         result = self.osm_service.features_for_tile(cache_key)
         print(
-            f"[osm] chunk {cache_key} -> {len(result.features)} features "
+            f"[osm] tile {cache_key} -> {len(result.features)} features "
             f"({'cached' if result.was_cached else 'fetched'})"
         )
-        chunks = self.planet.place_osm_region(
+        tiles = self.planet.place_osm_region(
             result.features,
             anchor,
             tile,
         )
         # Mark immediately after native commit: repeating the same OSM
         # commit into one storage dir can crash the native side, so Python
-        # metadata failures must not force a re-bake of committed chunks.
+        # metadata failures must not force a re-bake of committed tiles.
         try:
             os.makedirs(os.path.dirname(marker), exist_ok=True)
             with open(marker, "w", encoding="utf-8"):
@@ -704,22 +710,22 @@ class VisionSystem(System):
                 f"[osm] failed to write bake marker {cache_key}: {exc!r}",
                 flush=True,
             )
-        return chunks
+        return tiles
 
     def bake_osm_region(
         self,
         anchor: GlobalPosition,
         include_neighbors: bool = False,
     ) -> list:
-        """Fetch (or load cached) OSM for the coarse chunk at `anchor`, bake it.
+        """Fetch (or load cached) OSM for the coarse tile at `anchor`, bake it.
 
-        The interest region is the coarse terrain chunk (lod ~13) the GPS
+        The interest region is the coarse terrain tile (lod ~13) the GPS
         lives in, not a radius. Its deterministic tile id is the DB cache key.
-        Idempotent per chunk: a chunk whose on-disk `.commit` marker exists is
-        skipped, so a stream of uploads inside one chunk triggers a single
-        fetch+bake, and the skip survives process restarts (the baked chunk
+        Idempotent per tile: a tile whose on-disk `.commit` marker exists is
+        skipped, so a stream of uploads inside one tile triggers a single
+        fetch+bake, and the skip survives process restarts (the baked tile
         `.bin` files are loaded lazily from disk). `include_neighbors=True`
-        generates features for the adjacent chunks.
+        generates features for the adjacent tiles.
 
         Runs on the engine process (it owns `self.planet`); the network fetch
         only happens on a cache miss, so the per-upload lazy path stays cheap.
@@ -817,8 +823,8 @@ class VisionSystem(System):
                 label_name, world_pos[:, keep], confs[keep]
             )
 
-        # Lazy OSM bake when a frame enters a chunk we haven't covered yet.
-        # No-op (and no network) once the chunk around this anchor is baked;
+        # Lazy OSM bake when a frame enters a tile we haven't covered yet.
+        # No-op (and no network) once the tile around this anchor is baked;
         # walking into a neighbour is a cache hit thanks to the prefetch below.
         self.bake_osm_region(
             GlobalPosition(frame.anchor.latitude, frame.anchor.longitude, 0),
@@ -871,9 +877,9 @@ class VisionSystem(System):
         begin = time.time()
 
         # Login / region-entry packets carry only a GPS fix: fetch+bake the
-        # OSM region once and return. These are pushed by the /enter_region
+        # OSM region once and return. These are pushed by the /login
         # endpoint and have no image payload.
-        if packet.get("type") == "enter_region":
+        if packet.get("type") == "login":
             anchor = GlobalPosition(
                 latitude=packet["latitude"],
                 longitude=packet["longitude"],
@@ -881,7 +887,7 @@ class VisionSystem(System):
             )
             self.bake_osm_region(anchor, include_neighbors=False)
             elapse_ms = 1000 * (time.time() - begin)
-            print(f"enter_region bake elapse={elapse_ms:.1f} ms")
+            print(f"login bake elapse={elapse_ms:.1f} ms")
             return
 
         frame = self._frame_from_packet(packet)
@@ -890,9 +896,9 @@ class VisionSystem(System):
 
         self.process_frame(frame)
 
-        # Ancestor LOD bake runs synchronously here (not in /get_chunks) so
+        # Ancestor LOD bake runs synchronously here (not in /get_tiles) so
         # the HTTP handler stays a dumb file reader and the client never
-        # pays bake latency on its poll. The C++ side uses per-chunk version
+        # pays bake latency on its poll. The C++ side uses per-tile version
         # numbers to skip ancestors whose source children haven't changed,
         # so this is cheap when nothing relevant moved.
         visible_union = self._collect_visible_union()
@@ -900,13 +906,16 @@ class VisionSystem(System):
             baked = self.planet.bake_ancestors(visible_union)
             if baked:
                 print(
-                    f"baked {len(baked)} ancestor chunks "
+                    f"baked {len(baked)} ancestor tiles "
                     f"for {len(visible_union)} visible entries"
                 )
 
         end = time.time()
         gap_ms = (end - begin) * 1000
         print(f"elapse time={gap_ms:.3f} ms")
+
+    def dispatch(self, event):
+        self.orchestrator.sync_states(event)
 
 
 class Server:
@@ -918,11 +927,11 @@ class Server:
         port=8000,
     ):
         self.frame_queue = frame_queue
-        # Manager().dict() shared with the engine process. /get_chunks pokes
+        # states shared with the engine process. /get_tiles pokes
         # the caller's latest visible_set into it; the engine reads it on the
         # next tick to decide which ancestor LODs to rebake. May be None when
         # running the FastAPI server standalone — ancestor bakes are then a
-        # no-op and only leaf chunks get refreshed.
+        # no-op and only leaf tiles get refreshed.
         self.visible_state = visible_state
         self.host = host
         self.port = port
@@ -1046,28 +1055,28 @@ class Server:
 
             return {"result": False, "message": "No image data"}
 
-        @self.app.post("/enter_region")
-        async def enter_region(request: Request):
-            # Login / region-entry: the client sends just its GPS fix. We
+        @self.app.post("/login")
+        async def login(request: Request):
+            # Login: the client sends just its GPS fix. We
             # enqueue an OSM bake request for the engine process, which
             # fetches (or loads from disk) the surrounding OSM region and
-            # places meshes + ground layers before the first /get_chunks
-            # poll. JSON body: {"latitude":.., "longitude":.., "altitude":..}.
+            # places meshes + ground layers before the first /get_tiles poll.
+            # JSON body: {"latitude":.., "longitude":.., "altitude":..}.
             try:
                 payload = await request.json()
             except Exception as exc:
-                print(f"[enter_region] invalid json body: {exc!r}", flush=True)
+                print(f"[login] invalid json body: {exc!r}", flush=True)
                 return {"result": False, "message": "Invalid body"}
             try:
                 packet = {
-                    "type": "enter_region",
+                    "type": "login",
                     "latitude": float(payload["latitude"]),
                     "longitude": float(payload["longitude"]),
                     "altitude": float(payload.get("altitude", 0.0)),
                     "timestamp": time.time(),
                 }
             except (KeyError, TypeError, ValueError) as exc:
-                print(f"[enter_region] bad payload: {exc!r}", flush=True)
+                print(f"[login] bad payload: {exc!r}", flush=True)
                 return {
                     "result": False,
                     "message": "latitude/longitude required",
@@ -1076,30 +1085,30 @@ class Server:
             message = "Region queued" if result else "Frame queue is full"
             return {"result": result, "message": message}
 
-        @self.app.post("/get_chunks")
-        async def get_chunks(request: Request):
+        @self.app.post("/get_tiles")
+        async def get_tiles(request: Request):
             try:
                 payload = await request.json()
             except Exception as exc:
-                print(f"[get_chunks] invalid json body: {exc!r}", flush=True)
+                print(f"[get_tiles] invalid json body: {exc!r}", flush=True)
                 return Response(
                     struct.pack("<I", 0), media_type="application/octet-stream"
                 )
             # make user_id exist now
             user_id = payload.get("user_id", 0)
             if user_id is None:
-                print("[get_chunks] missing user_id in payload", flush=True)
+                print("[get_tiles] missing user_id in payload", flush=True)
                 return Response(
                     struct.pack("<I", 0), media_type="application/octet-stream"
                 )
             visible_set = payload.get("visible_set", [])
             print(
-                f"get_chunks user={user_id} requested {len(visible_set)} chunks"
+                f"get_tiles user={user_id} requested {len(visible_set)} tiles"
             )
 
             # Forward the latest visible_set to the engine process so
             # bake_ancestors() on the vision tick knows which ancestor LOD
-            # chunks this client wants. Latest-wins per user_id, never
+            # tiles this client wants. Latest-wins per user_id, never
             # blocking — if the dict is None (engine not wired) we just
             # serve files and skip the bake plumbing entirely.
             if self.visible_state is not None:
@@ -1125,23 +1134,23 @@ class Server:
                     # Manager IPC can race on shutdown; never let it kill
                     # the request — the read side tolerates a missing entry.
                     print(
-                        f"[get_chunks] failed to publish visible_set "
+                        f"[get_tiles] failed to publish visible_set "
                         f"for user={user_id}: {exc!r}",
                         flush=True,
                     )
 
             # Read each .bin straight off disk. Missing files are skipped
-            # silently — the client just won't get that chunk this round
+            # silently — the client just won't get that tile this round
             # and will re-request later. No DB needed: the filename IS the
             # primary key.
-            chunks = []
+            tiles = []
             for item in visible_set:
                 fid = int(item["fid"])
                 lod = int(item["lod"])
                 u_idx = int(item["u_idx"])
                 v_idx = int(item["v_idx"])
                 client_version = int(item.get("version", 0))
-                path = chunk_file_path(user_id, fid, lod, u_idx, v_idx)
+                path = tile_file_path(user_id, fid, lod, u_idx, v_idx)
                 try:
                     with open(path, "rb") as f:
                         header_bytes = f.read(12)
@@ -1150,9 +1159,9 @@ class Server:
                         version_bytes = f.read(4)
                         if len(version_bytes) != 4:
                             continue
-                        (chunk_version,) = struct.unpack("<I", version_bytes)
+                        (tile_version,) = struct.unpack("<I", version_bytes)
 
-                        if client_version >= chunk_version:
+                        if client_version >= tile_version:
                             continue
                         f.seek(0)
                         data = f.read()
@@ -1160,18 +1169,18 @@ class Server:
                     continue
                 except OSError as exc:
                     print(
-                        f"[get_chunks] cannot read {path!r}: {exc!r}",
+                        f"[get_tiles] cannot read {path!r}: {exc!r}",
                         flush=True,
                     )
                     continue
-                chunks.append((fid, lod, u_idx, v_idx, data))
+                tiles.append((fid, lod, u_idx, v_idx, data))
 
             body = bytearray()
-            body += struct.pack("<I", len(chunks))
-            for fid, lod, u_idx, v_idx, data in chunks:
+            body += struct.pack("<I", len(tiles))
+            for fid, lod, u_idx, v_idx, data in tiles:
                 body += struct.pack("<IIIII", fid, lod, u_idx, v_idx, len(data))
                 print(
-                    f"send back data chunk fid={fid}, lod={lod}, "
+                    f"send back data tile fid={fid}, lod={lod}, "
                     f"u_idx={u_idx}, v_idx={v_idx}, data_len={len(data)}"
                 )
                 body += data
@@ -1219,6 +1228,24 @@ class Server:
                 body += struct.pack("<QI", field_id, len(data))
                 body += data
             return Response(bytes(body), media_type="application/octet-stream")
+
+        @self.app.post("/sync_states")
+        async def sync_states(request: Request):
+            try:
+                data = await request.json()
+            except Exception as exc:
+                print(f"[sync_states] invalid json body: {exc!r}", flush=True)
+                return Response(
+                    struct.pack("<I", 0), media_type="application/octet-stream"
+                )
+            payload = data.get("payload", {})
+            packet = {
+                "type": "sync_states",
+                "payload": payload,
+                "timestamp": time.time(),
+            }
+            result = try_push(self.frame_queue, packet)
+            return {"result": result, "message": "States synced"}
 
     def start(self):
         uvicorn.run(
@@ -1304,9 +1331,9 @@ if __name__ == "__main__":
             frame_queue.join_thread()
 
     # Cross-process channel for client visibility demand. The FastAPI process
-    # writes the latest visible_set per user on every /get_chunks poll; the
+    # writes the latest visible_set per user on every /get_tiles poll; the
     # engine process reads it on each vision tick to decide which ancestor
-    # LOD chunks to rebake. Manager().dict() gives us latest-wins semantics
+    # LOD tiles to rebake. Manager().dict() gives us latest-wins semantics
     # per user_id and survives across both processes without us hand-rolling
     # a queue with drain logic.
     manager = mp.Manager()

@@ -146,7 +146,7 @@ class BuildingRegionRule(BlockerRegionRule):
         region: p.SemanticRegion,
         budget: int | None = None,
     ) -> list[p.PlacedMesh]:
-        if not ctx.cfg.render_buildings or region.ring is None:
+        if region.ring is None:
             return []
         area, _ = p._ring_area_centroid(region.ring)
         if area < ctx.cfg.building_min_footprint_m2:

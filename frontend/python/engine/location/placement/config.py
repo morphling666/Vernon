@@ -60,13 +60,16 @@ class PlacementConfig:
     # and a road edge become a low-confidence park-road verge instead of dirt.
     transition_radius: float = 12.0
     transition_confidence: float = 0.1
+    # Experimental dual-grid style pass that softens material weights across
+    # direct semantic cell boundaries without changing hard road/water masks.
+    experimental_dual_grid_layer_weights: bool = False
+    dual_grid_layer_blend_strength: float = 0.22
     # Cap for meshes generated from semantic regions and their boundaries.
     max_region_meshes: int = _DEFAULT_MAX_REGION_MESHES
     # Cap for generic open-area fill meshes outside semantic regions.
     max_fill_meshes: int = _DEFAULT_MAX_FILL_MESHES
 
     # --- Building placement ----------------------------------------------
-    render_buildings: bool = True
     building_min_footprint_m2: float = 20.0
     max_buildings: int = 5_000
 

@@ -8,6 +8,10 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from engine.location.placement.config import PlacementConfig
+from engine.location.placement.geometry import (
+    _points_in_polygon,
+    _segment_distances,
+)
 from engine.location.placement.models import (
     MeshFootprint,
     MeshFootprintSpec,
@@ -107,6 +111,7 @@ class MeshFootprintIndex:
         self.clip_bounds = clip_bounds
         self.grid_size = grid_size
         self.cells: dict[tuple[int, int], list[MeshFootprint]] = {}
+        self.footprints: list[MeshFootprint] = []
         self.count = 0
         if clip_bounds is None:
             self.bounds_min = None
@@ -146,6 +151,7 @@ class MeshFootprintIndex:
     def insert(self, footprint: MeshFootprint) -> None:
         min_xy, max_xy = _footprint_aabb(footprint)
         xs, ys = self._cell_range(min_xy, max_xy)
+        self.footprints.append(footprint)
         self.count += 1
         for ix in xs:
             for iy in ys:
@@ -165,6 +171,21 @@ class MeshFootprintIndex:
                     seen.add(placed_id)
                     out.append(placed)
         return out
+
+    def validate(self) -> None:
+        if self.count != len(self.footprints):
+            raise AssertionError("footprint index count does not match records")
+        indexed: set[int] = set()
+        for cell_footprints in self.cells.values():
+            for footprint in cell_footprints:
+                indexed.add(id(footprint))
+        missing = [
+            footprint.label
+            for footprint in self.footprints
+            if id(footprint) not in indexed
+        ]
+        if missing:
+            raise AssertionError(f"footprints missing from cells: {missing}")
 
 
 def _project_points(
@@ -221,12 +242,11 @@ def footprints_overlap(a: MeshFootprint, b: MeshFootprint) -> bool:
 class PlacementContext:
     region: "RegionMap"
     cfg: PlacementConfig
-    placed_per_species: dict[str, int]
     clip_bounds: tuple[np.ndarray, np.ndarray] | None = None
     footprint_index: MeshFootprintIndex = field(init=False)
 
     def __post_init__(self) -> None:
-        self.footprint_index = MeshFootprintIndex(self.clip_bounds)
+        self.footprint_index = self.region.footprint_index
 
     def exclude_all(self, points: np.ndarray) -> np.ndarray:
         return self.region.exclude_all(points)
@@ -238,6 +258,28 @@ def _nearby_footprints(
     if ctx.footprint_index.count == 0:
         return []
     return ctx.footprint_index.query(footprint)
+
+
+def _inside_clip_polygon(
+    polygon: np.ndarray,
+    footprint: MeshFootprint,
+) -> bool:
+    if polygon.shape[0] < 3:
+        return True
+    if footprint.box_size is not None:
+        corners = _box_corners(footprint)
+        return bool(_points_in_polygon(corners, polygon).all())
+    center = footprint.center.reshape(1, 2)
+    if not bool(_points_in_polygon(center, polygon)[0]):
+        return False
+    starts = polygon[:-1] if np.allclose(polygon[0], polygon[-1]) else polygon
+    ends = np.roll(starts, -1, axis=0)
+    distance = float(_segment_distances(center, starts, ends)[0])
+    return distance >= footprint.radius
+
+
+def _generic_clip_polygon(ctx: PlacementContext) -> np.ndarray | None:
+    return ctx.region.generic_region.ring
 
 
 def can_place_mesh(
@@ -257,6 +299,11 @@ def can_place_mesh(
             corners = _box_corners(candidate)
             if np.any(corners < min_xy) or np.any(corners > max_xy):
                 return False
+    clip_polygon = _generic_clip_polygon(ctx)
+    if clip_polygon is not None and not _inside_clip_polygon(
+        clip_polygon, candidate
+    ):
+        return False
     return not any(
         footprints_overlap(candidate, placed)
         for placed in _nearby_footprints(ctx, candidate)

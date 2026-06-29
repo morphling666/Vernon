@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -78,8 +78,8 @@ class PlacedMesh:
     center: np.ndarray  # (2,) ENU local meters (east, north)
     size_scale: float
     yaw: float
-    payload_archetype: str = ""
-    payload_data: bytes = b""
+    archetype: str = ""
+    payload: Any = None
 
 
 @dataclass
@@ -88,6 +88,8 @@ class FieldEntry:
     weight: float
     scale_range: tuple[float, float] | None = None
     yaw_range: tuple[float, float] | None = None
+    archetype: str = ""
+    payload: Any = None
 
 
 @dataclass
@@ -257,6 +259,7 @@ class PlacementResult:
     meshes: list[PlacedMesh]
     tile_data: list[TileData] = field(default_factory=list)
     spawn_fields: list[RuntimeSpawnField] = field(default_factory=list)
+    region_map: "RegionMap | None" = None
 
 
 # OSM region -> ADE20K terrain label whose layer_kind_map entry is the layer

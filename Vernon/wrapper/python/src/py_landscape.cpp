@@ -149,10 +149,6 @@ void PyPlanet::addMeshWithPayload(const std::string &label, const std::string &a
         std::cout << "Warning: PyPlanet::addMeshWithPayload expects a non-empty label\n";
         return;
     }
-    if (archetype.empty()) {
-        std::cout << "Warning: PyPlanet::addMeshWithPayload expects a non-empty archetype\n";
-        return;
-    }
     if (center.size() != 2) {
         std::cout << "Warning: PyPlanet::addMeshWithPayload expects center with 2 elements\n";
         return;
@@ -165,22 +161,25 @@ void PyPlanet::addMeshWithPayload(const std::string &label, const std::string &a
                                      static_cast<f32>(yaw), std::move(payload)});
 }
 
-void PyPlanet::addSpawnField(const std::string &category, const std::string &region_kind,
-                             const Eigen::Ref<const Eigen::MatrixXd> &points, f64 radius_m, u32 seed, f64 density,
-                             i32 max_count, f64 min_spacing,
-                             const std::vector<std::tuple<std::string, f64, f64, f64>> &spawn_types) {
+void PyPlanet::addSpawnField(
+    const std::string &category, const std::string &region_kind, const Eigen::Ref<const Eigen::MatrixXd> &points,
+    f64 radius_m, u32 seed, f64 density, i32 max_count, f64 min_spacing,
+    const std::vector<std::tuple<std::string, f64, f64, f64, std::string, std::string>> &spawn_types) {
     if (points.cols() != 2) {
         std::cout << "Warning: PyPlanet::addSpawnField expects points with shape (N, 2)\n";
         return;
     }
     std::vector<SpawnTypeMetaData> spawn_type_data;
     spawn_type_data.reserve(spawn_types.size());
-    for (const auto &[label, weight, scale_min, scale_max] : spawn_types) {
+    for (const auto &[label, weight, scale_min, scale_max, archetype, payload_data] : spawn_types) {
         if (label.empty()) {
             continue;
         }
+        ObjectPayloadMetaData payload;
+        payload.archetype = archetype;
+        payload.data = payload_data;
         spawn_type_data.emplace_back(SpawnTypeMetaData{label, static_cast<f32>(weight), static_cast<f32>(scale_min),
-                                                       static_cast<f32>(scale_max)});
+                                                       static_cast<f32>(scale_max), std::move(payload)});
     }
     spawn_field_data_.emplace_back(SpawnFieldData{
         category, region_kind, Eigen::MatrixXd(points), static_cast<f32>(radius_m), seed, static_cast<f32>(density),

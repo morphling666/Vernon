@@ -79,37 +79,12 @@ def _budgeted_semantic_regions(
     ]
 
 
-def _generic_region_from_clip_bounds(
-    clip_bounds: tuple[np.ndarray, np.ndarray],
-) -> SemanticRegion:
-    min_xy, max_xy = clip_bounds
-    ring = np.array(
-        [
-            [min_xy[0], min_xy[1]],
-            [min_xy[0], max_xy[1]],
-            [max_xy[0], max_xy[1]],
-            [max_xy[0], min_xy[1]],
-            [min_xy[0], min_xy[1]],
-        ],
-        dtype=np.float64,
-    )
-    generic_feature = GISFeature(
-        GENERIC_REGION,
-        "synthetic",
-        0,
-        {},
-        "polygon",
-        [],
-    )
-    return SemanticRegion(GENERIC_REGION, generic_feature, ring=ring)
-
-
 def scatter_region(
     features: list[GISFeature],
     anchor: GlobalPosition,
     cfg: PlacementConfig | None = None,
     *,
-    clip_bounds: tuple[np.ndarray, np.ndarray] | None = None,
+    generic_region: SemanticRegion | None = None,
 ) -> PlacementResult:
     """Scatter meshes and build synthetic terrain layers for a region.
 
@@ -117,19 +92,26 @@ def scatter_region(
     then boundaries, then generic open gaps as a final fill pass. Placement is
     driven by rule-owned themed assets and baked scatter fields.
     """
-    if clip_bounds is None:
-        raise ValueError("scatter_region requires clip_bounds")
+    if generic_region is None:
+        raise ValueError("scatter_region requires generic_region")
+    clip_bounds = (generic_region.bounds_min, generic_region.bounds_max)
     cfg = cfg or PlacementConfig()
     region_mesh_cap = max(int(cfg.max_region_meshes), 0)
     fill_mesh_cap = max(int(cfg.max_fill_meshes), 0)
     region_rules = get_region_rules()
     boundary_rules = get_boundary_rules()
-    region = RegionMap(features, anchor, cfg, clip_bounds=clip_bounds)
+    region = RegionMap(
+        features,
+        anchor,
+        generic_region,
+        cfg,
+    )
     meshes: list[PlacedMesh] = []
     spawn_fields = []
-    placed_per_species: dict[str, int] = {}
     ctx = PlacementContext(
-        region, cfg, placed_per_species, clip_bounds=clip_bounds
+        region,
+        cfg,
+        clip_bounds=clip_bounds,
     )
 
     building_count = 0
@@ -193,9 +175,8 @@ def scatter_region(
 
     generic_rule = region_rules.get(GENERIC_REGION)
     if generic_rule is not None and fill_mesh_cap > 0:
-        generic_region = _generic_region_from_clip_bounds(clip_bounds)
         new_meshes, new_spawn_fields = generic_rule.place(
-            ctx, generic_region, fill_mesh_cap
+            ctx, region.generic_region, fill_mesh_cap
         )
         spawn_fields.extend(new_spawn_fields)
         meshes.extend(new_meshes)
@@ -203,4 +184,8 @@ def scatter_region(
         if len(meshes) > total_cap:
             meshes = meshes[:total_cap]
 
-    return PlacementResult(meshes=meshes, spawn_fields=spawn_fields)
+    return PlacementResult(
+        meshes=meshes,
+        spawn_fields=spawn_fields,
+        region_map=region,
+    )

@@ -12,7 +12,6 @@ max_region_meshes: 2500    # cap for semantic regions and boundaries
 max_fill_meshes: 1500      # cap for generic open-area fill
 
 # --- Building placement ----------------------------------------------------
-render_buildings: true
 building_min_footprint_m2: 20.0
 max_buildings: 5000
 

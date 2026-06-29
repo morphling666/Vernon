@@ -23,8 +23,14 @@ import tempfile
 import time
 import unittest
 
+import numpy as np
 from engine.location.osm_gis import GISFeature, GlobalPosition
-from engine.location.placement import scatter_region, tile_local_bounds
+from engine.location.placement import (
+    GENERIC_REGION,
+    SemanticRegion,
+    scatter_region,
+    tile_local_polygon,
+)
 
 EARTH_RADIUS = 6371000
 _ANCHOR = GlobalPosition(30.0, 120.0, 0.0)
@@ -159,7 +165,7 @@ class PlaceOsmRegionPerfTest(unittest.TestCase):
 
             for _it in range(self._iters):
                 t0 = time.perf_counter()
-                clip_bounds = tile_local_bounds(
+                clip_polygon = tile_local_polygon(
                     _ANCHOR,
                     EARTH_RADIUS,
                     self._tile_index.fid,
@@ -168,10 +174,22 @@ class PlaceOsmRegionPerfTest(unittest.TestCase):
                     self._tile_index.v_idx,
                     self._Planet._CUBE_FACE_BASIS,
                 )
+                generic_region = SemanticRegion(
+                    GENERIC_REGION,
+                    GISFeature(
+                        GENERIC_REGION,
+                        "synthetic",
+                        0,
+                        {},
+                        "polygon",
+                        [],
+                    ),
+                    ring=np.asarray(clip_polygon, dtype=np.float64),
+                )
                 result = scatter_region(
                     features,
                     _ANCHOR,
-                    clip_bounds=clip_bounds,
+                    generic_region=generic_region,
                 )
                 scatter_ms.append(1000.0 * (time.perf_counter() - t0))
                 mesh_count = len(result.meshes)

@@ -32,10 +32,11 @@ public:
     void addMeshWithPayload(const std::string &label, const std::string &archetype,
                             const Eigen::Ref<const Eigen::VectorXd> &center, f64 size_scale, f64 yaw,
                             const std::string &payload_data);
-    void addSpawnField(const std::string &category, const std::string &region_kind,
-                       const Eigen::Ref<const Eigen::MatrixXd> &points, f64 radius_m, u32 seed, f64 density,
-                       i32 max_count, f64 min_spacing,
-                       const std::vector<std::tuple<std::string, f64, f64, f64>> &spawn_types);
+    void
+    addSpawnField(const std::string &category, const std::string &region_kind,
+                  const Eigen::Ref<const Eigen::MatrixXd> &points, f64 radius_m, u32 seed, f64 density, i32 max_count,
+                  f64 min_spacing,
+                  const std::vector<std::tuple<std::string, f64, f64, f64, std::string, std::string>> &spawn_types);
     void assignTileData(u32 fid, u32 lod, u32 u_idx, u32 v_idx, const Eigen::Ref<const Eigen::MatrixX<u8>> &weights,
                         const Eigen::Ref<const Eigen::MatrixXf> &height);
     /// \brief get the chunks which need to be rendered [fid, lod, u_idx, v_idx]

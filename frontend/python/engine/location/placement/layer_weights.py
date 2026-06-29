@@ -6,6 +6,7 @@ from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement.config import PlacementConfig
 from engine.location.placement.geometry import _points_in_polygon
 from engine.location.placement.models import (
+    GENERIC_REGION,
     LAYER_KIND_DIRT,
     LAYER_KIND_GRASS,
     LAYER_KIND_PAVEMENT,
@@ -13,6 +14,7 @@ from engine.location.placement.models import (
     LayerWeightGrid,
     PlacedMesh,
     SemanticKind,
+    SemanticRegion,
     TileData,
 )
 from engine.location.placement.raster import (
@@ -107,6 +109,46 @@ def _apply_hard_layer_masks(weights: np.ndarray, direct: np.ndarray) -> None:
         if np.any(mask):
             weights[:, mask] = 0.0
             weights[kind, mask] = 255.0
+
+
+def _dual_grid_resolution(cell_count: int) -> int | None:
+    resolution = int(round(float(np.sqrt(cell_count))))
+    if resolution * resolution != cell_count:
+        return None
+    return resolution
+
+
+def _neighbor_mask(mask_2d: np.ndarray) -> np.ndarray:
+    out = np.zeros_like(mask_2d, dtype=bool)
+    out[:-1, :] |= mask_2d[1:, :]
+    out[1:, :] |= mask_2d[:-1, :]
+    out[:, :-1] |= mask_2d[:, 1:]
+    out[:, 1:] |= mask_2d[:, :-1]
+    return out
+
+
+def _apply_dual_grid_layer_blends(
+    weights: np.ndarray,
+    direct: np.ndarray,
+    cfg: PlacementConfig,
+) -> None:
+    resolution = _dual_grid_resolution(direct.shape[0])
+    if resolution is None:
+        return
+    strength = float(np.clip(cfg.dual_grid_layer_blend_strength, 0.0, 1.0))
+    if strength <= 0.0:
+        return
+    direct_2d = direct.reshape(resolution, resolution)
+    for kind in (LAYER_KIND_WATER, LAYER_KIND_PAVEMENT, LAYER_KIND_GRASS):
+        source = direct_2d == kind
+        if not np.any(source):
+            continue
+        edge = _neighbor_mask(source) & ~source
+        if not np.any(edge):
+            continue
+        target = np.zeros(weights.shape[0], dtype=np.float32)
+        target[kind] = 255.0
+        _blend_weights(weights, edge.ravel(), target, strength)
 
 
 def _apply_noise_variation(weights: np.ndarray, cell_en: np.ndarray) -> None:
@@ -281,16 +323,38 @@ def tile_local_bounds(
     v_idx: int,
     cube_face_basis: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
+    local_xy = tile_local_polygon(
+        anchor,
+        radius,
+        fid,
+        lod,
+        u_idx,
+        v_idx,
+        cube_face_basis,
+    )
+    return local_xy[:-1].min(axis=0), local_xy[:-1].max(axis=0)
+
+
+def tile_local_polygon(
+    anchor: GlobalPosition,
+    radius: float,
+    fid: int,
+    lod: int,
+    u_idx: int,
+    v_idx: int,
+    cube_face_basis: np.ndarray,
+) -> np.ndarray:
     corners = np.array(
         [
             [u_idx, v_idx],
             [u_idx + 1, v_idx],
-            [u_idx, v_idx + 1],
             [u_idx + 1, v_idx + 1],
+            [u_idx, v_idx + 1],
+            [u_idx, v_idx],
         ],
         dtype=np.float64,
     )
-    local_xy = _cube_face_grid_to_local(
+    return _cube_face_grid_to_local(
         anchor,
         radius,
         fid,
@@ -299,7 +363,6 @@ def tile_local_bounds(
         corners[:, 1],
         cube_face_basis,
     )
-    return local_xy.min(axis=0), local_xy.max(axis=0)
 
 
 def _upsample_layer_weights(
@@ -364,7 +427,7 @@ def _local_region_for_cells(
     local = RegionMap.__new__(RegionMap)
     local._anchor = region._anchor
     local.cfg = region.cfg
-    local._clip_bounds = (cell_min - margin, cell_max + margin)
+    local.generic_region = region.generic_region
     local.semantic_regions = []
     for semantic in region.semantic_regions:
         if semantic.ring is not None:
@@ -413,6 +476,8 @@ def _build_layer_weight_tile(
             rule.apply_layer_weights(grid)
 
     _apply_mesh_layer_influence(weights, cell_en, meshes, region.cfg)
+    if region.cfg.experimental_dual_grid_layer_weights:
+        _apply_dual_grid_layer_blends(weights, direct, region.cfg)
     _apply_hard_layer_masks(weights, direct)
     return _normalize_layer_weights(weights)
 
@@ -459,7 +524,27 @@ def build_tile_data(
     radius: float,
     cube_face_basis: np.ndarray,
 ) -> list[TileData]:
-    region = RegionMap(features, anchor, cfg)
+    generic_region = SemanticRegion(
+        GENERIC_REGION,
+        GISFeature(
+            GENERIC_REGION,
+            "synthetic",
+            0,
+            {},
+            "polygon",
+            [],
+        ),
+        ring=tile_local_polygon(
+            anchor,
+            radius,
+            fid,
+            lod,
+            u_idx,
+            v_idx,
+            cube_face_basis,
+        ),
+    )
+    region = RegionMap(features, anchor, generic_region, cfg)
     leaf_lod = lod_num - 1
     if lod > leaf_lod:
         return []

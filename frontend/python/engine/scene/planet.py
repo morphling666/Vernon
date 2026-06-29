@@ -1,16 +1,23 @@
+from collections import OrderedDict
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 from engine.lib_loader import libvcore
 from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement import (
+    GENERIC_REGION,
     PlacementConfig,
     PlacementResult,
+    RegionMap,
+    SemanticRegion,
     build_tile_data,
     scatter_region,
-    tile_local_bounds,
+    tile_local_polygon,
 )
 from engine.scene.landscape import PointsCloud
+from engine.utils.serialization import Serialization
 
 
 @dataclass(frozen=True)
@@ -67,6 +74,9 @@ class Planet:
         self._lod_num = lod_num
         self._resolution_power = resolution_power
         self._diameter = 2 * radius
+        self._storage_path = Path(storage_path)
+        self.region_cache: OrderedDict[TileIndex, RegionMap] = OrderedDict()
+        self._max_region_cache_entries = 64
         # each tile stores a height map, max_lod is leaf node
         self._impl = libvcore.PyPlanet(
             radius, lod_num, resolution_power, storage_path
@@ -92,6 +102,14 @@ class Planet:
             yaw,
             payload,
         )
+
+    @staticmethod
+    def _serialize_payload(archetype: str, payload: Any) -> bytes:
+        if payload is None:
+            return b""
+        if isinstance(payload, bytes):
+            return payload
+        return Serialization.serialize(payload)
 
     def generate_tiles(self, points_cloud: PointsCloud, anchor: GlobalPosition):
         """
@@ -135,7 +153,7 @@ class Planet:
         emits spawn-field metadata, and paints coarse terrain layers
         (road -> pavement, water -> water, vegetation -> grass).
         """
-        clip_bounds = tile_local_bounds(
+        clip_polygon = tile_local_polygon(
             anchor,
             self._radius,
             tile_index.fid,
@@ -144,12 +162,26 @@ class Planet:
             tile_index.v_idx,
             Planet._CUBE_FACE_BASIS,
         )
+        generic_region = SemanticRegion(
+            GENERIC_REGION,
+            GISFeature(
+                GENERIC_REGION,
+                "synthetic",
+                0,
+                {},
+                "polygon",
+                [],
+            ),
+            ring=clip_polygon,
+        )
         result: PlacementResult = scatter_region(
             features,
             anchor,
             config,
-            clip_bounds=clip_bounds,
+            generic_region=generic_region,
         )
+        if result.region_map is not None:
+            self._remember_region_map(tile_index, result.region_map)
 
         result.tile_data = build_tile_data(
             features,
@@ -181,14 +213,14 @@ class Planet:
             )
 
         for mesh in result.meshes:
-            if mesh.payload_archetype or mesh.payload_data:
+            if mesh.archetype or mesh.payload is not None:
                 self._impl.addMeshWithPayload(
                     mesh.label,
-                    mesh.payload_archetype,
+                    mesh.archetype,
                     mesh.center,
                     mesh.size_scale,
                     mesh.yaw,
-                    mesh.payload_data,
+                    self._serialize_payload(mesh.archetype, mesh.payload),
                 )
             else:
                 self._impl.addMesh(
@@ -208,6 +240,11 @@ class Planet:
                         float(spawn_type.weight),
                         float(scale_min),
                         float(scale_max),
+                        spawn_type.archetype,
+                        self._serialize_payload(
+                            spawn_type.archetype,
+                            spawn_type.payload,
+                        ),
                     )
                 )
             self._impl.addSpawnField(
@@ -245,6 +282,82 @@ class Planet:
             fid, lod, u_idx, v_idx = tile
             tiles.append(TileIndex(fid, lod, u_idx, v_idx, 0))
         return tiles
+
+    def load_region_map(
+        self,
+        features: list[GISFeature],
+        anchor: GlobalPosition,
+        tile_index: TileIndex,
+        config: PlacementConfig | None = None,
+    ) -> RegionMap:
+        cached = self.region_cache.get(tile_index)
+        if cached is not None:
+            self.region_cache.move_to_end(tile_index)
+            return cached
+        clip_polygon = tile_local_polygon(
+            anchor,
+            self._radius,
+            tile_index.fid,
+            tile_index.lod,
+            tile_index.u_idx,
+            tile_index.v_idx,
+            Planet._CUBE_FACE_BASIS,
+        )
+        region = RegionMap(
+            features,
+            anchor,
+            SemanticRegion(
+                GENERIC_REGION,
+                GISFeature(
+                    GENERIC_REGION,
+                    "synthetic",
+                    0,
+                    {},
+                    "polygon",
+                    [],
+                ),
+                ring=clip_polygon,
+            ),
+            config,
+        )
+        footprint_path = self._footprint_cache_path(tile_index)
+        if (
+            self._footprint_commit_path(tile_index).exists()
+            and footprint_path.exists()
+        ):
+            region.load_footprints(footprint_path)
+        self._remember_region_map(tile_index, region)
+        return region
+
+    def _remember_region_map(
+        self, tile_index: TileIndex, region: RegionMap
+    ) -> None:
+        self.region_cache[tile_index] = region
+        self.region_cache.move_to_end(tile_index)
+        while len(self.region_cache) > self._max_region_cache_entries:
+            evicted_tile, evicted_region = self.region_cache.popitem(last=False)
+            self._flush_region_map(evicted_tile, evicted_region)
+
+    def _flush_region_map(
+        self, tile_index: TileIndex, region: RegionMap
+    ) -> None:
+        path = self._footprint_cache_path(tile_index)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        region.serialize_footprints(path)
+        self._footprint_commit_path(tile_index).write_text("", encoding="utf-8")
+
+    def _footprint_cache_path(self, tile_index: TileIndex) -> Path:
+        return self._footprint_cache_dir(tile_index) / (
+            f"lod{tile_index.lod}_u{tile_index.u_idx}_v{tile_index.v_idx}.npz"
+        )
+
+    def _footprint_commit_path(self, tile_index: TileIndex) -> Path:
+        return self._footprint_cache_dir(tile_index) / (
+            f"lod{tile_index.lod}_u{tile_index.u_idx}_v{tile_index.v_idx}.commit"
+        )
+
+    def _footprint_cache_dir(self, tile_index: TileIndex) -> Path:
+        return self._storage_path / f"face{tile_index.fid}_footprint"
 
     def bake_ancestors(
         self, visible: list[tuple[int, int, int, int]]

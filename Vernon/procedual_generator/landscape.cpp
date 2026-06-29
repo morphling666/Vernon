@@ -82,6 +82,7 @@ void SpawnTypeMetaData::serialize(BinarySerializer &serialier) const {
     serialier << weight;
     serialier << scale_min;
     serialier << scale_max;
+    serialier << payload;
 }
 
 void SpawnTypeMetaData::deserialize(BinaryDeserializer &deserializer) {
@@ -89,6 +90,7 @@ void SpawnTypeMetaData::deserialize(BinaryDeserializer &deserializer) {
     deserializer >> weight;
     deserializer >> scale_min;
     deserializer >> scale_max;
+    deserializer >> payload;
 }
 
 void SpawnFieldPoint::serialize(BinarySerializer &serialier) const {

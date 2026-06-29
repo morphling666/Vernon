@@ -123,6 +123,12 @@ class GlobalPosition:
 
 
 @dataclass(frozen=True)
+class GlobalLocation:
+    anchor: GlobalPosition
+    offset: np.ndarray
+
+
+@dataclass(frozen=True)
 class GISFeature:
     kind: str
     # osm_type: "node", "way", "relation"

@@ -1,0 +1,9 @@
+{
+  "label": "npc_shopkeeper_mika",
+  "archetype": "npc_shopkeeper_mika",
+  "name": "Mika",
+  "dialogue_id": "mika_shop_intro",
+  "shop_item_count": 2,
+  "scale": 1.0,
+  "yaw": 0.0
+}

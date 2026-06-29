@@ -60,6 +60,7 @@ struct SpawnTypeMetaData {
     f32 weight;
     f32 scale_min;
     f32 scale_max;
+    ObjectPayloadMetaData payload;
 };
 
 struct SpawnFieldPoint {
@@ -124,7 +125,7 @@ struct TerrainChunk {
 
 using TerrainChunkId = u64;
 using LandscapeTileIndex = utils::QuadNodeIndex;
-using LandscapeTileId = u64;
+using TerrainTileId = u64;
 
 struct PlanetTileIndex {
     u32 fid{0};
@@ -167,31 +168,7 @@ enum class ChunkReside : u8 { None, InMemory, InStorage };
 /// \brief Landscape node on uv space
 template <typename PNode> class LandscapeNode {
 public:
-    LandscapeNode(PNode *parent, u32 id = 0) : id_(id), parent_(parent), quad_tree_(parent->lodNum()) {
-        // create thread to write back data
-        /// TODO: fix dead-lock bug
-        // handle_ = utils::TaskGraphManager::createTask(utils::ExecThreadKind::WorkerThread, [this]() {
-        //     while (!finished_) {
-        //         bool empty = true;
-        //         {
-        //             std::lock_guard<std::mutex> lock(node_mutex_);
-        //             empty = index_queue_.empty();
-        //         }
-        //         if (!empty) {
-        //             const auto &index = index_queue_.front();
-        //             TerrainChunk &chunk = quad_tree_.getNodeData(index);
-        //             StableSerializer serializer;
-        //             auto path = parent_->getStorageFolder(id_);
-        //             path.append(utils::format("lod{}_u{}_v{}.bin", index.lod, index.u_idx, index.v_idx));
-        //             serializer.write(path.string(), chunk);
-        //             // remove from queue
-        //             std::lock_guard<std::mutex> lock(node_mutex_);
-        //             index_queue_.pop();
-        //         }
-        //     }
-        // });
-        // std::cout << "storage path:" << std::filesystem::absolute(parent_->getStorageFolder(id_)) << std::endl;
-    }
+    LandscapeNode(PNode *parent, u32 id = 0) : id_(id), parent_(parent), quad_tree_(parent->lodNum()) {}
 
     void addChunk(u32 lod, u32 u_idx, u32 v_idx, Eigen::MatrixXf height_map) {
         u32 leaf_lod = quad_tree_.lodNum() - 1;

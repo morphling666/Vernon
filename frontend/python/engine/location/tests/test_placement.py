@@ -37,6 +37,7 @@ from engine.location.placement import (
     RegionMap,
     RuntimeSpawnField,
     SemanticKind,
+    SemanticRegion,
     _build_layer_weight_tile,
     build_tile_data,
     footprints_overlap,
@@ -65,12 +66,15 @@ _TILE_BOUNDS = (
     np.array([220.0, 220.0], dtype=np.float64),
 )
 _scatter_region_impl = scatter_region
+_ProductionRegionMap = RegionMap
 
 
 def _default_clip_bounds(features, anchor):
     region = RegionMap(features, anchor)
     parts: list[np.ndarray] = []
     for semantic in region.semantic_regions:
+        if semantic.kind == GENERIC_REGION:
+            continue
         if semantic.ring is not None:
             parts.append(semantic.ring)
         if semantic.line is not None:
@@ -88,6 +92,41 @@ def _default_clip_bounds(features, anchor):
     return (min_xy, max_xy)
 
 
+def _generic_region_from_bounds(bounds):
+    min_xy, max_xy = bounds
+    return SemanticRegion(
+        GENERIC_REGION,
+        GISFeature(
+            GENERIC_REGION,
+            "synthetic",
+            0,
+            {},
+            "polygon",
+            [],
+        ),
+        ring=np.array(
+            [
+                [min_xy[0], min_xy[1]],
+                [min_xy[0], max_xy[1]],
+                [max_xy[0], max_xy[1]],
+                [max_xy[0], min_xy[1]],
+                [min_xy[0], min_xy[1]],
+            ],
+            dtype=np.float64,
+        ),
+    )
+
+
+def RegionMap(
+    features, anchor, cfg=None, *, clip_bounds=None, generic_region=None
+):
+    if generic_region is None:
+        generic_region = _generic_region_from_bounds(
+            clip_bounds or _TILE_BOUNDS
+        )
+    return _ProductionRegionMap(features, anchor, generic_region, cfg)
+
+
 def scatter_region(
     features,
     anchor,
@@ -96,11 +135,12 @@ def scatter_region(
     clip_bounds=None,
 ):
     bounds = clip_bounds or _default_clip_bounds(features, anchor)
+    generic_region = _generic_region_from_bounds(bounds)
     return _scatter_region_impl(
         features,
         anchor,
         cfg,
-        clip_bounds=bounds,
+        generic_region=generic_region,
     )
 
 
@@ -227,7 +267,7 @@ def _assert_footprints_inside_bounds(testcase, meshes, bounds):
 
 
 class ScatterRegionTest(unittest.TestCase):
-    def test_scatter_region_requires_clip_bounds(self):
+    def test_scatter_region_requires_generic_region(self):
         with self.assertRaises(ValueError):
             _scatter_region_impl([], _ANCHOR)
 
@@ -336,7 +376,7 @@ class ScatterRegionTest(unittest.TestCase):
             if item.kind == SemanticKind.RESIDENTIAL
         )
         meshes, _ = BOUNDARY_RULES[SemanticKind.RESIDENTIAL].place(
-            PlacementContext(region, PlacementConfig(), {}),
+            PlacementContext(region, PlacementConfig()),
             semantic,
         )
         labels = {mesh.label for mesh in result.meshes}
@@ -502,7 +542,7 @@ class ScatterRegionTest(unittest.TestCase):
             if r.kind == SemanticKind.RESIDENTIAL
         )
         rule = BOUNDARY_RULES[SemanticKind.RESIDENTIAL]
-        ctx = PlacementContext(region, PlacementConfig(), {})
+        ctx = PlacementContext(region, PlacementConfig())
 
         meshes, _ = rule.place(ctx, semantic)
         horizontal_edge_meshes = [
@@ -948,7 +988,6 @@ class ScatterRegionTest(unittest.TestCase):
         ctx = PlacementContext(
             region,
             PlacementConfig(),
-            {},
             clip_bounds=(
                 np.array([-40.0, -40.0], dtype=np.float64),
                 np.array([40.0, 40.0], dtype=np.float64),
@@ -963,12 +1002,81 @@ class ScatterRegionTest(unittest.TestCase):
 
         self.assertFalse(can_place_mesh(ctx, mesh))
 
+    def test_clip_polygon_rejects_mesh_inside_aabb_corner_outside_tile(self):
+        clip_polygon = np.array(
+            [
+                [0.0, 1.0],
+                [1.0, 0.0],
+                [0.0, -1.0],
+                [-1.0, 0.0],
+                [0.0, 1.0],
+            ],
+            dtype=np.float64,
+        )
+        generic_region = SemanticRegion(
+            GENERIC_REGION,
+            GISFeature(
+                GENERIC_REGION,
+                "synthetic",
+                0,
+                {},
+                "polygon",
+                [],
+            ),
+            ring=clip_polygon,
+        )
+        region = RegionMap(
+            [],
+            _ANCHOR,
+            clip_bounds=(
+                np.array([-1.0, -1.0], dtype=np.float64),
+                np.array([1.0, 1.0], dtype=np.float64),
+            ),
+            generic_region=generic_region,
+        )
+        self.assertEqual(region.regions_of_kind(GENERIC_REGION), [])
+        np.testing.assert_array_equal(region.generic_region.ring, clip_polygon)
+        ctx = PlacementContext(
+            region,
+            PlacementConfig(),
+            clip_bounds=(
+                np.array([-1.0, -1.0], dtype=np.float64),
+                np.array([1.0, 1.0], dtype=np.float64),
+            ),
+        )
+        mesh = PlacedMesh(
+            label="tree_small_sapling_c",
+            center=np.array([0.8, 0.8], dtype=np.float64),
+            size_scale=1.0,
+            yaw=0.0,
+        )
+        footprint = MeshFootprint(
+            label=mesh.label,
+            center=mesh.center,
+            radius=0.05,
+            yaw=0.0,
+        )
+        inside_mesh = PlacedMesh(
+            label="tree_small_sapling_c",
+            center=np.array([0.0, 0.0], dtype=np.float64),
+            size_scale=1.0,
+            yaw=0.0,
+        )
+        inside_footprint = MeshFootprint(
+            label=inside_mesh.label,
+            center=inside_mesh.center,
+            radius=0.05,
+            yaw=0.0,
+        )
+
+        self.assertFalse(can_place_mesh(ctx, mesh, footprint))
+        self.assertTrue(can_place_mesh(ctx, inside_mesh, inside_footprint))
+
     def test_clip_bounds_reject_box_footprint_crossing_tile_edge(self):
         region = RegionMap([], _ANCHOR)
         ctx = PlacementContext(
             region,
             PlacementConfig(),
-            {},
             clip_bounds=(
                 np.array([-40.0, -40.0], dtype=np.float64),
                 np.array([40.0, 40.0], dtype=np.float64),
@@ -991,9 +1099,7 @@ class ScatterRegionTest(unittest.TestCase):
             [(0.0, 0.0), (120.0, 0.0)],
         )
         region = RegionMap([road], _ANCHOR)
-        generic = _scatter_region_impl.__globals__[
-            "_generic_region_from_clip_bounds"
-        ](
+        generic = _generic_region_from_bounds(
             (
                 np.array([-20.0, -20.0], dtype=np.float64),
                 np.array([140.0, 40.0], dtype=np.float64),
@@ -1011,7 +1117,7 @@ class ScatterRegionTest(unittest.TestCase):
         meshes: list[PlacedMesh] = []
 
         placed = _try_region_mesh(
-            PlacementContext(region, PlacementConfig(), {}),
+            PlacementContext(region, PlacementConfig()),
             generic,
             meshes,
             mesh,
@@ -1031,7 +1137,6 @@ class ScatterRegionTest(unittest.TestCase):
         ctx = PlacementContext(
             region,
             PlacementConfig(),
-            {},
             clip_bounds=(
                 np.array([-20.0, -20.0], dtype=np.float64),
                 np.array([140.0, 40.0], dtype=np.float64),
@@ -1225,7 +1330,7 @@ class ScatterRegionTest(unittest.TestCase):
             for item in region.semantic_regions
             if item.kind == SemanticKind.RESIDENTIAL
         )
-        ctx = PlacementContext(region, PlacementConfig(), {})
+        ctx = PlacementContext(region, PlacementConfig())
 
         contribution = BoundaryBandPolicy("residential_edge").apply(
             PlacementPolicyContext(ctx, semantic)
@@ -1250,7 +1355,7 @@ class ScatterRegionTest(unittest.TestCase):
             if item.kind == SemanticKind.RESIDENTIAL
         )
         meshes, runtime_fields = BOUNDARY_RULES[SemanticKind.RESIDENTIAL].place(
-            PlacementContext(rule_region, PlacementConfig(), {}),
+            PlacementContext(rule_region, PlacementConfig()),
             rule_semantic,
         )
 
@@ -1462,6 +1567,39 @@ class DenseTileDataTest(unittest.TestCase):
         self.assertEqual(weights[LAYER_KIND_PAVEMENT, 1], 255)
         self.assertEqual(weights[LAYER_KIND_SAND, 1], 0)
 
+    def test_experimental_dual_grid_blends_neighboring_layer_edges(self):
+        road = _line(
+            "road",
+            2,
+            {"highway": "residential", "width": "4"},
+            [(50.0, 0.0), (50.0, 100.0)],
+        )
+        cfg = PlacementConfig()
+        region = RegionMap([road], _ANCHOR, cfg=cfg)
+        cell_en = np.array(
+            [
+                [50.0, 25.0],
+                [62.0, 25.0],
+                [50.0, 75.0],
+                [62.0, 75.0],
+            ],
+            dtype=np.float64,
+        )
+
+        base = _build_layer_weight_tile(region, [], cell_en)
+        cfg.experimental_dual_grid_layer_weights = True
+        dual_grid = _build_layer_weight_tile(region, [], cell_en)
+
+        self.assertEqual(dual_grid[LAYER_KIND_PAVEMENT, 0], 255)
+        self.assertGreater(
+            dual_grid[LAYER_KIND_PAVEMENT, 1],
+            base[LAYER_KIND_PAVEMENT, 1],
+        )
+        self.assertGreater(
+            dual_grid[LAYER_KIND_PAVEMENT, 3],
+            base[LAYER_KIND_PAVEMENT, 3],
+        )
+
     def test_dense_tile_keeps_water_mask_above_soft_sample_resolution(self):
         min_xy, max_xy = tile_local_bounds(
             _ANCHOR,
@@ -1602,7 +1740,7 @@ class RegionMapTest(unittest.TestCase):
         semantic = next(
             r for r in region.semantic_regions if r.kind == SemanticKind.PARK
         )
-        ctx = PlacementContext(region, PlacementConfig(), {})
+        ctx = PlacementContext(region, PlacementConfig())
 
         meshes, fields = OrderedRule().place(ctx, semantic)
 
@@ -1805,7 +1943,7 @@ class RegionMapTest(unittest.TestCase):
             80.0,
         )
         region = RegionMap([park, residential], _ANCHOR)
-        ctx = PlacementContext(region, PlacementConfig(), {})
+        ctx = PlacementContext(region, PlacementConfig())
         park_region = next(
             r for r in region.semantic_regions if r.kind == SemanticKind.PARK
         )
@@ -2185,7 +2323,7 @@ class RegionMapTest(unittest.TestCase):
         )
 
     def test_mesh_footprint_spatial_index_uses_aabb_not_radius_only(self):
-        ctx = PlacementContext(RegionMap([], _ANCHOR), PlacementConfig(), {})
+        ctx = PlacementContext(RegionMap([], _ANCHOR), PlacementConfig())
         self.assertFalse(hasattr(ctx, "footprints"))
         self.assertFalse(hasattr(ctx, "region_exclusion_cache"))
         placed_mesh = PlacedMesh(
@@ -2218,6 +2356,102 @@ class RegionMapTest(unittest.TestCase):
         )
 
         self.assertFalse(can_place_mesh(ctx, candidate, candidate_footprint))
+
+    def test_placement_context_reuses_region_footprint_index(self):
+        region = RegionMap([], _ANCHOR)
+        ctx = PlacementContext(region, PlacementConfig())
+        placed_mesh = PlacedMesh(
+            label="placed_tree",
+            center=np.array([4.0, 5.0], dtype=np.float64),
+            size_scale=1.0,
+            yaw=0.0,
+        )
+        placed_footprint = MeshFootprint(
+            label=placed_mesh.label,
+            center=placed_mesh.center,
+            radius=2.0,
+            yaw=0.0,
+            box_size=None,
+        )
+        register_mesh(ctx, placed_mesh, placed_footprint)
+
+        replay_ctx = PlacementContext(region, PlacementConfig())
+        candidate = PlacedMesh(
+            label="candidate_tree",
+            center=np.array([5.0, 5.0], dtype=np.float64),
+            size_scale=1.0,
+            yaw=0.0,
+        )
+        candidate_footprint = MeshFootprint(
+            label=candidate.label,
+            center=candidate.center,
+            radius=2.0,
+            yaw=0.0,
+            box_size=None,
+        )
+
+        self.assertFalse(
+            can_place_mesh(replay_ctx, candidate, candidate_footprint)
+        )
+
+    def test_region_map_serializes_footprint_records_for_replay(self):
+        region = RegionMap([], _ANCHOR)
+        ctx = PlacementContext(region, PlacementConfig())
+        circle_mesh = PlacedMesh(
+            label="circle_tree",
+            center=np.array([10.0, 12.0], dtype=np.float64),
+            size_scale=1.0,
+            yaw=0.25,
+        )
+        box_mesh = PlacedMesh(
+            label="box_fence",
+            center=np.array([30.0, 40.0], dtype=np.float64),
+            size_scale=1.0,
+            yaw=0.5,
+        )
+        register_mesh(
+            ctx,
+            circle_mesh,
+            MeshFootprint(
+                label=circle_mesh.label,
+                center=circle_mesh.center,
+                radius=2.0,
+                yaw=circle_mesh.yaw,
+                box_size=None,
+            ),
+        )
+        register_mesh(
+            ctx,
+            box_mesh,
+            MeshFootprint(
+                label=box_mesh.label,
+                center=box_mesh.center,
+                radius=0.5,
+                yaw=box_mesh.yaw,
+                box_size=np.array([6.0, 2.0], dtype=np.float64),
+            ),
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "footprints.npz"
+            region.serialize_footprints(path)
+            reloaded = RegionMap([], _ANCHOR)
+            reloaded.load_footprints(path)
+
+        reloaded.footprint_index.validate()
+        self.assertEqual(reloaded.footprint_index.count, 2)
+        candidate = MeshFootprint(
+            label="candidate",
+            center=np.array([10.5, 12.0], dtype=np.float64),
+            radius=1.0,
+            yaw=0.0,
+            box_size=None,
+        )
+        nearby = reloaded.footprint_index.query(candidate)
+
+        self.assertEqual(
+            [footprint.label for footprint in nearby], ["circle_tree"]
+        )
 
     def test_water_line_blocks_nearby_points(self):
         stream = _line(
@@ -2254,15 +2488,23 @@ class ConfigLoaderTest(unittest.TestCase):
     def test_yaml_overrides_globals_and_maps(self):
         text = (
             "road_safety_margin: 3.0\n"
-            "render_buildings: false\n"
             "building_min_footprint_m2: 30.0\n"
             "region_layer_label:\n  plantable: meadow\n"
         )
         cfg = PlacementConfig.from_yaml(_write(text, ".yaml"))
         self.assertEqual(cfg.road_safety_margin, 3.0)
-        self.assertFalse(cfg.render_buildings)
         self.assertEqual(cfg.building_min_footprint_m2, 30.0)
         self.assertEqual(cfg.region_layer_label["plantable"], "meadow")
+
+    def test_yaml_enables_experimental_dual_grid_layer_weights(self):
+        text = (
+            "experimental_dual_grid_layer_weights: true\n"
+            "dual_grid_layer_blend_strength: 0.35\n"
+        )
+        cfg = PlacementConfig.from_yaml(_write(text, ".yaml"))
+
+        self.assertTrue(cfg.experimental_dual_grid_layer_weights)
+        self.assertEqual(cfg.dual_grid_layer_blend_strength, 0.35)
 
     def test_unknown_global_key_is_rejected(self):
         path = _write("road_safety_margin: 2.0\nnope: 1\n", ".yaml")

@@ -8,11 +8,16 @@ from engine.location.osm_gis import (
     estimate_road_width_meters,
 )
 from engine.location.placement.config import PlacementConfig
+from engine.location.placement.footprint import MeshFootprintIndex
 from engine.location.placement.geometry import (
     _points_in_polygon,
     _segment_distances,
 )
-from engine.location.placement.models import LayerType, SemanticRegion
+from engine.location.placement.models import (
+    LayerType,
+    MeshFootprint,
+    SemanticRegion,
+)
 from engine.location.placement.osm_semantics import (
     _layer_type_of,
     _lonlat_ring_to_local,
@@ -118,13 +123,16 @@ class RegionMap:
         self,
         features: list[GISFeature],
         anchor: GlobalPosition,
+        generic_region: SemanticRegion,
         cfg: PlacementConfig | None = None,
-        clip_bounds: tuple[np.ndarray, np.ndarray] | None = None,
     ):
         self._anchor = anchor
         self.cfg = cfg or PlacementConfig()
-        self._clip_bounds = clip_bounds
+        self.generic_region = generic_region
         self.semantic_regions: list[SemanticRegion] = []
+        self.footprint_index = MeshFootprintIndex(
+            (generic_region.bounds_min, generic_region.bounds_max)
+        )
 
         for feature in features:
             layer_type = _layer_type_of(feature)
@@ -181,9 +189,79 @@ class RegionMap:
 
         self._rebuild_spatial_index()
 
+    def serialize_footprints(self, path) -> None:
+        footprints = self.footprint_index.footprints
+        centers = np.zeros((len(footprints), 2), dtype=np.float64)
+        radii = np.zeros((len(footprints),), dtype=np.float64)
+        yaws = np.zeros((len(footprints),), dtype=np.float64)
+        box_sizes = np.zeros((len(footprints), 2), dtype=np.float64)
+        has_box = np.zeros((len(footprints),), dtype=bool)
+        for idx, footprint in enumerate(footprints):
+            centers[idx] = footprint.center
+            radii[idx] = footprint.radius
+            yaws[idx] = footprint.yaw
+            if footprint.box_size is not None:
+                box_sizes[idx] = footprint.box_size
+                has_box[idx] = True
+        labels = np.asarray(
+            [footprint.label for footprint in footprints], dtype=np.str_
+        )
+        np.savez_compressed(
+            path,
+            version=np.array([1], dtype=np.int32),
+            grid_size=np.array(
+                [self.footprint_index.grid_size], dtype=np.int32
+            ),
+            bounds_min=self.generic_region.bounds_min,
+            bounds_max=self.generic_region.bounds_max,
+            centers=centers,
+            radii=radii,
+            yaws=yaws,
+            box_sizes=box_sizes,
+            has_box=has_box,
+            labels=labels,
+        )
+
+    def load_footprints(self, path) -> None:
+        with np.load(path, allow_pickle=False) as data:
+            version = int(data["version"][0])
+            if version != 1:
+                raise ValueError(
+                    f"unsupported footprint cache version: {version}"
+                )
+            grid_size = int(data["grid_size"][0])
+            bounds = (
+                np.asarray(data["bounds_min"], dtype=np.float64),
+                np.asarray(data["bounds_max"], dtype=np.float64),
+            )
+            index = MeshFootprintIndex(bounds, grid_size)
+            centers = np.asarray(data["centers"], dtype=np.float64)
+            radii = np.asarray(data["radii"], dtype=np.float64)
+            yaws = np.asarray(data["yaws"], dtype=np.float64)
+            box_sizes = np.asarray(data["box_sizes"], dtype=np.float64)
+            has_box = np.asarray(data["has_box"], dtype=bool)
+            labels = np.asarray(data["labels"], dtype=np.str_)
+            for idx, label in enumerate(labels):
+                index.insert(
+                    MeshFootprint(
+                        label=str(label),
+                        center=centers[idx].copy(),
+                        radius=float(radii[idx]),
+                        yaw=float(yaws[idx]),
+                        box_size=(
+                            box_sizes[idx].copy()
+                            if bool(has_box[idx])
+                            else None
+                        ),
+                    )
+                )
+            index.validate()
+            self.footprint_index = index
+
     def _rebuild_spatial_index(self) -> None:
         self._spatial_index = _SpatialIndex(
-            self.semantic_regions, self._clip_bounds
+            self.semantic_regions,
+            (self.generic_region.bounds_min, self.generic_region.bounds_max),
         )
 
     def regions_of_kind(self, kind: str) -> list[SemanticRegion]:
