@@ -119,7 +119,9 @@ TEST_F(ForwardPassTest, ForwardPassWithAnimation) {
     render_system->addDependency(shadow_pass, forward_pass);
 
     setupSceneViewer(test_app, scene, "Forward + Animation");
-    test_app.run();
+    auto captured = runAndCapture(test_app, scene.framebuffer());
+    goldenImageTest(captured, vernon_base_dir + "render/tests/golden/forward_animation.png");
+    // test_app.run();
 }
 
 TEST_F(ForwardPassTest, ForwardPassMultiAnimation) {
@@ -146,7 +148,9 @@ TEST_F(ForwardPassTest, ForwardPassMultiAnimation) {
     render_system->addDependency(shadow_pass, forward_pass);
 
     setupSceneViewer(test_app, scene, "Multi Animation (idle+walk)");
-    test_app.run();
+    auto captured = runAndCapture(test_app, scene.framebuffer());
+    goldenImageTest(captured, vernon_base_dir + "render/tests/golden/forward_multi_animation.png");
+    // test_app.run();
 }
 
 class IKSystem : public SystemBase {
@@ -202,5 +206,7 @@ TEST_F(ForwardPassTest, AnimationIkMovesRightHandTowardVisibleTarget) {
         render_system->buildRenderPass<ForwardPass>(scene.renderContext(), &render_system->preprocessor());
 
     setupSceneViewer(test_app, scene, "IK Walk");
-    test_app.run();
+    auto captured = runAndCapture(test_app, scene.framebuffer());
+    goldenImageTest(captured, vernon_base_dir + "render/tests/golden/forward_ik.png");
+    // test_app.run();
 }
