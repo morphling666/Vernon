@@ -7,6 +7,7 @@
 #include "scene/importer.h"
 // #include "scene/object_loader.h"
 #include "utils/common.hpp"
+#include "utils/format.hpp"
 #include <iostream>
 
 namespace vernon {

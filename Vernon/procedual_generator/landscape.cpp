@@ -1,5 +1,4 @@
 #include "landscape.h"
-#include "utils/format.hpp"
 #include "utils/noise.h"
 #include <algorithm>
 #include <iomanip>

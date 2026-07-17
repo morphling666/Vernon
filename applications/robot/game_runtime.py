@@ -11,8 +11,8 @@ from engine.scene.planet import Planet
 from engine.utils.serialization import I32, Serialization
 
 _ASSETS_DIR = Path(__file__).resolve().parent / "assets"
-_MONSTER_DIR = _ASSETS_DIR / "monter"
-_NPC_DIR = _ASSETS_DIR / "npc"
+_MONSTER_DIR = _ASSETS_DIR / "monsters"
+_NPC_DIR = _ASSETS_DIR / "npcs"
 _POLICIES_REGISTERED = False
 
 
@@ -26,16 +26,21 @@ class MonsterState:
 
 
 @dataclass(frozen=True)
-class MonsterDefinition:
+class MonsterSpawnType:
     label: str
+    weight: float
+    scale_range: tuple[float, float]
+
+
+@dataclass(frozen=True)
+class MonsterDefinition:
     category: str
     region_kind: str
     radius: float
     density: float
     max_count: int
     min_spacing: float
-    weight: float
-    scale_range: tuple[float, float]
+    spawn_types: tuple[MonsterSpawnType, ...]
 
 
 @dataclass(frozen=True)
@@ -66,17 +71,24 @@ def _load_json(path: Path) -> dict[str, Any]:
 
 def load_monster_definition(name: str) -> MonsterDefinition:
     data = _load_json(_MONSTER_DIR / f"{name}.json")
-    scale_range = data.get("scale_range", [1.0, 1.0])
+    spawn_types = []
+    for entry in data["spawn_types"]:
+        scale_range = entry.get("scale_range", [1.0, 1.0])
+        spawn_types.append(
+            MonsterSpawnType(
+                label=str(entry["label"]),
+                weight=float(entry.get("weight", 1.0)),
+                scale_range=(float(scale_range[0]), float(scale_range[1])),
+            )
+        )
     return MonsterDefinition(
-        label=str(data["label"]),
         category=str(data.get("category", p.SpawnCategory.MONSTER.value)),
         region_kind=str(data["region_kind"]),
         radius=float(data["radius"]),
         density=float(data["density"]),
         max_count=int(data["max_count"]),
         min_spacing=float(data["min_spacing"]),
-        weight=float(data.get("weight", 1.0)),
-        scale_range=(float(scale_range[0]), float(scale_range[1])),
+        spawn_types=tuple(spawn_types),
     )
 
 
@@ -137,10 +149,11 @@ class MonsterSpawnPolicy(p.PlacementPolicy):
                 seed=p._seed_from_id(ctx.semantic.feature.osm_id, 0xD3A0),
                 spawn_types=[
                     p.FieldEntry(
-                        label=definition.label,
-                        weight=definition.weight,
-                        scale_range=definition.scale_range,
+                        label=spawn_type.label,
+                        weight=spawn_type.weight,
+                        scale_range=spawn_type.scale_range,
                     )
+                    for spawn_type in definition.spawn_types
                 ],
                 density=definition.density,
                 max_count=definition.max_count,

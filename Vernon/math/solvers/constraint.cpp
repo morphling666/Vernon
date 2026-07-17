@@ -2,8 +2,8 @@
 // Created by teh on 11/2/2024.
 //
 #include "constraint.h"
+#include "utils/format.hpp"
 #include "utils/utils.h"
-
 #include <cmath>
 #include <limits>
 #include <set>

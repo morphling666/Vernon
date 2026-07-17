@@ -2,6 +2,7 @@
 #define VERNON_LANDSCAPE_H
 
 #include "render/camera.h"
+#include "utils/format.hpp"
 #include "utils/parallel.h"
 #include "utils/quad_tree.h"
 #include "utils/serialization.h"

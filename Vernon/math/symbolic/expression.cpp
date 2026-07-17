@@ -1,4 +1,5 @@
 #include "expression.h"
+#include "utils/format.hpp"
 #include <symengine/printers/latex.h>
 #include <symengine/simplify.h>
 #include <symengine/subs.h>

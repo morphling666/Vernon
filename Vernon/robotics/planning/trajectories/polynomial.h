@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "utils/format.hpp"
+
 #include <algorithm>
 #include <complex>
 #include <cstring>

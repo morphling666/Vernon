@@ -114,7 +114,14 @@ private:
         if (sinks_copy.empty() || !formatter_copy) {
             return;
         }
-        std::string message_str = utils::format(message, args...);
+        auto formatted_message = utils::try_format(message, args...);
+        std::string message_str;
+        if (formatted_message.is_ok()) {
+            message_str = std::move(formatted_message).unwrap();
+        } else {
+            message_str = message;
+            message_str += " [format error]";
+        }
         LogRecord record{};
         record.severity = severity;
         record.logger_name = name_;

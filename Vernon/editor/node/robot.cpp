@@ -11,6 +11,7 @@
 #include "scene/component/mesh_component.h"
 #include "scene/component/primitive.h"
 #include "scene/object.h"
+#include "utils/format.hpp"
 
 using namespace vernon::physics;
 

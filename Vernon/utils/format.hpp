@@ -1,16 +1,20 @@
 #ifndef VERNON_FORMAT_HPP
 #define VERNON_FORMAT_HPP
 
+#include "result.hpp"
+#include "types.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
-#include <iterator>
+#include <limits>
 #include <sstream>
-#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -18,10 +22,23 @@ namespace vernon {
 namespace utils {
 
 // -----------------------------------------------------------------------------
-// Format error (C++17; no std::format_error)
+// Format errors are values because malformed input is an expected failure.
 // -----------------------------------------------------------------------------
-struct format_error : std::runtime_error {
-    explicit format_error(const std::string &what) : std::runtime_error(what) {}
+enum class FormatErrorCode : u8 {
+    MissingClosingBrace,
+    StrayClosingBrace,
+    NumericOverflow,
+    ArgumentIndexOutOfRange,
+    ArgumentMismatch,
+    MixedIndexing,
+    InvalidTypeSpecifier,
+    ValueFormattingFailed,
+    OutputFailure,
+};
+
+struct FormatError {
+    FormatErrorCode code;
+    Option<usize> position;
 };
 
 // -----------------------------------------------------------------------------
@@ -29,7 +46,8 @@ struct format_error : std::runtime_error {
 // -----------------------------------------------------------------------------
 template <typename OutputIt> struct format_to_n_result {
     OutputIt out;
-    std::size_t size;
+    usize written;
+    usize total_size;
 };
 
 namespace detail {
@@ -53,34 +71,55 @@ struct segment {
     segment_kind kind = segment_kind::literal;
     std::string literal;
     format_spec spec;
+    usize position = 0;
 };
 
 // -----------------------------------------------------------------------------
 // Parse format string into segments (literal + replacement fields).
 // Supports {}, {0}, {1}, {:...}, {{, }}.
 // -----------------------------------------------------------------------------
-inline std::vector<segment> parse_format_string(std::string_view fmt) {
+inline Result<std::vector<segment>, FormatError> parse_format_string(std::string_view fmt) {
     std::vector<segment> segments;
-    std::size_t i = 0;
-    const std::size_t n = fmt.size();
+    usize i = 0;
+    const usize n = fmt.size();
+    bool uses_auto_index = false;
+    bool uses_explicit_index = false;
+
+    const auto parse_number = [&fmt, n](usize &cursor, int &value) -> Option<FormatError> {
+        value = 0;
+        while (cursor < n && fmt[cursor] >= '0' && fmt[cursor] <= '9') {
+            const int digit = static_cast<int>(fmt[cursor] - '0');
+            if (value > (std::numeric_limits<int>::max() - digit) / 10) {
+                return FormatError{FormatErrorCode::NumericOverflow, cursor};
+            }
+            value = value * 10 + digit;
+            ++cursor;
+        }
+        return none;
+    };
 
     while (i < n) {
         if (fmt[i] == '{') {
             if (i + 1 < n && fmt[i + 1] == '{') {
-                segments.push_back(segment{segment_kind::literal, "{"});
+                segments.push_back(segment{segment_kind::literal, "{", {}, i});
                 i += 2;
                 continue;
             }
+            const usize field_position = i;
             // Replacement field: { [index] [ : spec ] }
             ++i;
             format_spec spec;
             // Optional argument index
             if (i < n && fmt[i] >= '0' && fmt[i] <= '9') {
-                spec.arg_index = 0;
-                while (i < n && fmt[i] >= '0' && fmt[i] <= '9') {
-                    spec.arg_index = spec.arg_index * 10 + static_cast<int>(fmt[i] - '0');
-                    ++i;
+                if (Option<FormatError> error = parse_number(i, spec.arg_index)) {
+                    return Err<FormatError>(error.unwrap());
                 }
+                uses_explicit_index = true;
+            } else {
+                uses_auto_index = true;
+            }
+            if (uses_auto_index && uses_explicit_index) {
+                return Err<FormatError>(FormatError{FormatErrorCode::MixedIndexing, Option<usize>(field_position)});
             }
             // Optional : format_spec
             if (i < n && fmt[i] == ':') {
@@ -102,17 +141,19 @@ inline std::vector<segment> parse_format_string(std::string_view fmt) {
                     }
                 }
                 // Optional width
-                while (i < n && fmt[i] >= '0' && fmt[i] <= '9') {
-                    spec.width = spec.width * 10 + static_cast<int>(fmt[i] - '0');
-                    ++i;
+                if (i < n && fmt[i] >= '0' && fmt[i] <= '9') {
+                    if (Option<FormatError> error = parse_number(i, spec.width)) {
+                        return Err<FormatError>(error.unwrap());
+                    }
                 }
                 // Optional .precision
                 if (i < n && fmt[i] == '.') {
                     ++i;
                     spec.precision = 0;
-                    while (i < n && fmt[i] >= '0' && fmt[i] <= '9') {
-                        spec.precision = spec.precision * 10 + static_cast<int>(fmt[i] - '0');
-                        ++i;
+                    if (i < n && fmt[i] >= '0' && fmt[i] <= '9') {
+                        if (Option<FormatError> error = parse_number(i, spec.precision)) {
+                            return Err<FormatError>(error.unwrap());
+                        }
                     }
                 }
                 // Optional type
@@ -123,25 +164,30 @@ inline std::vector<segment> parse_format_string(std::string_view fmt) {
                     ++i;
                 }
             }
-            if (i >= n || fmt[i] != '}')
-                throw format_error("invalid format string: missing '}'");
+            if (i >= n) {
+                return Err<FormatError>(
+                    FormatError{FormatErrorCode::MissingClosingBrace, Option<usize>(field_position)});
+            }
+            if (fmt[i] != '}') {
+                return Err<FormatError>(FormatError{FormatErrorCode::InvalidTypeSpecifier, Option<usize>(i)});
+            }
             ++i;
-            segments.push_back(segment{segment_kind::replacement, {}, spec});
+            segments.push_back(segment{segment_kind::replacement, {}, spec, field_position});
         } else if (fmt[i] == '}') {
             if (i + 1 < n && fmt[i + 1] == '}') {
-                segments.push_back(segment{segment_kind::literal, "}"});
+                segments.push_back(segment{segment_kind::literal, "}", {}, i});
                 i += 2;
                 continue;
             }
-            throw format_error("invalid format string: stray '}'");
+            return Err<FormatError>(FormatError{FormatErrorCode::StrayClosingBrace, Option<usize>(i)});
         } else {
-            std::size_t start = i;
+            const usize start = i;
             while (i < n && fmt[i] != '{' && fmt[i] != '}')
                 ++i;
-            segments.push_back(segment{segment_kind::literal, std::string(fmt.substr(start, i - start))});
+            segments.push_back(segment{segment_kind::literal, std::string(fmt.substr(start, i - start)), {}, start});
         }
     }
-    return segments;
+    return Ok<std::vector<segment>>(std::move(segments));
 }
 
 // -----------------------------------------------------------------------------
@@ -180,71 +226,65 @@ inline void append_padded(std::string &out, std::string_view value, const format
 // Type formatters: append formatted value to string. No global state.
 // -----------------------------------------------------------------------------
 
-template <typename T, typename = void> struct has_formatter : std::false_type {};
-
-template <typename T>
-struct has_formatter<T, std::void_t<decltype(std::declval<std::ostream &>() << std::declval<T>())>> : std::true_type {};
-
 // Integers: d, x, X, o
 template <typename T>
-typename std::enable_if<std::is_integral<T>::value && std::is_signed<T>::value, void>::type
+typename std::enable_if<std::is_integral<T>::value && std::is_signed<T>::value, Result<Unit, FormatError>>::type
 format_value_impl(std::string &out, T value, const format_spec &spec) {
+    if (spec.type != '\0' && spec.type != 'd' && spec.type != 'x' && spec.type != 'X' && spec.type != 'o') {
+        return Err<FormatError>(FormatError{FormatErrorCode::InvalidTypeSpecifier, none});
+    }
     char buf[32];
-    int prec = spec.precision >= 0 ? spec.precision : 0;
+    int n = 0;
     if (spec.type == 'x' || spec.type == 'X') {
         unsigned long long u =
             value < 0 ? static_cast<unsigned long long>(static_cast<typename std::make_unsigned<T>::type>(value))
                       : static_cast<unsigned long long>(value);
-        int n = std::snprintf(buf, sizeof(buf), spec.type == 'X' ? "%llX" : "%llx", u);
-        if (n <= 0)
-            throw format_error("integer format error");
-        std::string_view s(buf, static_cast<std::size_t>(n));
-        append_padded(out, s, spec);
+        n = std::snprintf(buf, sizeof(buf), spec.type == 'X' ? "%llX" : "%llx", u);
     } else if (spec.type == 'o') {
         unsigned long long u =
             value < 0 ? static_cast<unsigned long long>(static_cast<typename std::make_unsigned<T>::type>(value))
                       : static_cast<unsigned long long>(value);
-        int n = std::snprintf(buf, sizeof(buf), "%llo", u);
-        if (n <= 0)
-            throw format_error("integer format error");
-        append_padded(out, std::string_view(buf, static_cast<std::size_t>(n)), spec);
+        n = std::snprintf(buf, sizeof(buf), "%llo", u);
     } else {
-        // d or default
-        int n = std::snprintf(buf, sizeof(buf), "%lld", static_cast<long long>(value));
-        if (n <= 0)
-            throw format_error("integer format error");
-        (void)prec;
-        append_padded(out, std::string_view(buf, static_cast<std::size_t>(n)), spec);
+        n = std::snprintf(buf, sizeof(buf), "%lld", static_cast<long long>(value));
     }
+    if (n < 0 || static_cast<usize>(n) >= sizeof(buf)) {
+        return Err<FormatError>(FormatError{FormatErrorCode::ValueFormattingFailed, none});
+    }
+    append_padded(out, std::string_view(buf, static_cast<usize>(n)), spec);
+    return Ok<Unit>(unit);
 }
 
 template <typename T>
-typename std::enable_if<std::is_integral<T>::value && std::is_unsigned<T>::value, void>::type
+typename std::enable_if<std::is_integral<T>::value && std::is_unsigned<T>::value, Result<Unit, FormatError>>::type
 format_value_impl(std::string &out, T value, const format_spec &spec) {
-    char buf[32];
-    if (spec.type == 'x' || spec.type == 'X') {
-        int n =
-            std::snprintf(buf, sizeof(buf), spec.type == 'X' ? "%llX" : "%llx", static_cast<unsigned long long>(value));
-        if (n <= 0)
-            throw format_error("integer format error");
-        append_padded(out, std::string_view(buf, static_cast<std::size_t>(n)), spec);
-    } else if (spec.type == 'o') {
-        int n = std::snprintf(buf, sizeof(buf), "%llo", static_cast<unsigned long long>(value));
-        if (n <= 0)
-            throw format_error("integer format error");
-        append_padded(out, std::string_view(buf, static_cast<std::size_t>(n)), spec);
-    } else {
-        int n = std::snprintf(buf, sizeof(buf), "%llu", static_cast<unsigned long long>(value));
-        if (n <= 0)
-            throw format_error("integer format error");
-        append_padded(out, std::string_view(buf, static_cast<std::size_t>(n)), spec);
+    if (spec.type != '\0' && spec.type != 'd' && spec.type != 'x' && spec.type != 'X' && spec.type != 'o') {
+        return Err<FormatError>(FormatError{FormatErrorCode::InvalidTypeSpecifier, none});
     }
+    char buf[32];
+    int n = 0;
+    if (spec.type == 'x' || spec.type == 'X') {
+        n = std::snprintf(buf, sizeof(buf), spec.type == 'X' ? "%llX" : "%llx", static_cast<unsigned long long>(value));
+    } else if (spec.type == 'o') {
+        n = std::snprintf(buf, sizeof(buf), "%llo", static_cast<unsigned long long>(value));
+    } else {
+        n = std::snprintf(buf, sizeof(buf), "%llu", static_cast<unsigned long long>(value));
+    }
+    if (n < 0 || static_cast<usize>(n) >= sizeof(buf)) {
+        return Err<FormatError>(FormatError{FormatErrorCode::ValueFormattingFailed, none});
+    }
+    append_padded(out, std::string_view(buf, static_cast<usize>(n)), spec);
+    return Ok<Unit>(unit);
 }
 
 // Floats: f, e, g (+ precision). Use fixed buffer; if %f overflows (huge/small values), fall back to %e.
 template <typename T>
-typename std::enable_if<std::is_floating_point<T>::value, void>::type format_value_impl(std::string &out, T value,
-                                                                                        const format_spec &spec) {
+typename std::enable_if<std::is_floating_point<T>::value, Result<Unit, FormatError>>::type
+format_value_impl(std::string &out, T value, const format_spec &spec) {
+    if (spec.type != '\0' && spec.type != 'f' && spec.type != 'F' && spec.type != 'e' && spec.type != 'E' &&
+        spec.type != 'g' && spec.type != 'G') {
+        return Err<FormatError>(FormatError{FormatErrorCode::InvalidTypeSpecifier, none});
+    }
     char buf[128];
     int prec = spec.precision >= 0 ? spec.precision : 6;
     int n = 0;
@@ -253,26 +293,32 @@ typename std::enable_if<std::is_floating_point<T>::value, void>::type format_val
     else if (spec.type == 'g' || spec.type == 'G')
         n = std::snprintf(buf, sizeof(buf), spec.type == 'G' ? "%.*G" : "%.*g", prec, value);
     else {
-        n = std::snprintf(buf, sizeof(buf), "%.*f", prec, value);
+        n = std::snprintf(buf, sizeof(buf), spec.type == 'F' ? "%.*F" : "%.*f", prec, value);
         // %f can produce very long output for huge or tiny values; snprintf returns would-be length
-        if (n > 0 && static_cast<std::size_t>(n) >= sizeof(buf)) {
+        if (n >= 0 && static_cast<usize>(n) >= sizeof(buf)) {
             n = std::snprintf(buf, sizeof(buf), "%.*e", prec, value);
         }
     }
-    if (n <= 0 || static_cast<std::size_t>(n) >= sizeof(buf))
-        throw format_error("float format error");
-    append_padded(out, std::string_view(buf, static_cast<std::size_t>(n)), spec);
+    if (n < 0 || static_cast<usize>(n) >= sizeof(buf)) {
+        return Err<FormatError>(FormatError{FormatErrorCode::ValueFormattingFailed, none});
+    }
+    append_padded(out, std::string_view(buf, static_cast<usize>(n)), spec);
+    return Ok<Unit>(unit);
 }
 
 // String and character
-inline void format_value_impl(std::string &out, const char *value, const format_spec &spec) {
+inline Result<Unit, FormatError> format_value_impl(std::string &out, const char *value, const format_spec &spec) {
+    if (spec.type != '\0' && spec.type != 's' && spec.type != 'p') {
+        return Err<FormatError>(FormatError{FormatErrorCode::InvalidTypeSpecifier, none});
+    }
     if (spec.type == 'p') {
         char buf[24];
         int n = std::snprintf(buf, sizeof(buf), "%p", static_cast<const void *>(value));
-        if (n <= 0)
-            throw format_error("pointer format error");
-        append_padded(out, std::string_view(buf, static_cast<std::size_t>(n)), spec);
-        return;
+        if (n < 0 || static_cast<usize>(n) >= sizeof(buf)) {
+            return Err<FormatError>(FormatError{FormatErrorCode::ValueFormattingFailed, none});
+        }
+        append_padded(out, std::string_view(buf, static_cast<usize>(n)), spec);
+        return Ok<Unit>(unit);
     }
     if (!value)
         value = "";
@@ -280,30 +326,46 @@ inline void format_value_impl(std::string &out, const char *value, const format_
     if (spec.precision >= 0 && static_cast<std::size_t>(spec.precision) < s.size())
         s = s.substr(0, static_cast<std::size_t>(spec.precision));
     append_padded(out, s, spec);
+    return Ok<Unit>(unit);
 }
 
-inline void format_value_impl(std::string &out, const std::string &value, const format_spec &spec) {
-    std::string_view s(value);
+inline Result<Unit, FormatError> format_value_impl(std::string &out, std::string_view value, const format_spec &spec) {
+    if (spec.type != '\0' && spec.type != 's') {
+        return Err<FormatError>(FormatError{FormatErrorCode::InvalidTypeSpecifier, none});
+    }
+    std::string_view s = value;
     if (spec.precision >= 0 && static_cast<std::size_t>(spec.precision) < s.size())
         s = s.substr(0, static_cast<std::size_t>(spec.precision));
     append_padded(out, s, spec);
+    return Ok<Unit>(unit);
 }
 
-inline void format_value_impl(std::string &out, char value, const format_spec &spec) {
-    (void)spec;
-    out.push_back(value);
+inline Result<Unit, FormatError> format_value_impl(std::string &out, const std::string &value,
+                                                   const format_spec &spec) {
+    return format_value_impl(out, std::string_view(value), spec);
+}
+
+inline Result<Unit, FormatError> format_value_impl(std::string &out, char value, const format_spec &spec) {
+    if (spec.type != '\0' && spec.type != 'c') {
+        return Err<FormatError>(FormatError{FormatErrorCode::InvalidTypeSpecifier, none});
+    }
+    append_padded(out, std::string_view(&value, 1), spec);
+    return Ok<Unit>(unit);
 }
 
 // Pointer (optional p)
-template <typename T> void format_value_impl(std::string &out, const T *value, const format_spec &spec) {
+template <typename T>
+Result<Unit, FormatError> format_value_impl(std::string &out, const T *value, const format_spec &spec) {
     if (spec.type == 'p' || spec.type == '\0') {
         char buf[24];
         int n = std::snprintf(buf, sizeof(buf), "%p", static_cast<const void *>(value));
-        if (n <= 0)
-            throw format_error("pointer format error");
-        append_padded(out, std::string_view(buf, static_cast<std::size_t>(n)), spec);
-    } else
-        throw format_error("invalid type specifier for pointer");
+        if (n < 0 || static_cast<usize>(n) >= sizeof(buf)) {
+            return Err<FormatError>(FormatError{FormatErrorCode::ValueFormattingFailed, none});
+        }
+        append_padded(out, std::string_view(buf, static_cast<usize>(n)), spec);
+        return Ok<Unit>(unit);
+    }
+    return Err<FormatError>(FormatError{FormatErrorCode::InvalidTypeSpecifier, none});
 }
 
 // Fallback: stream-insertable types (e.g. user-defined, or default for int/float when no spec)
@@ -314,47 +376,51 @@ typename std::enable_if<!std::is_integral<typename std::decay<T>::type>::value &
                             !std::is_same<typename std::decay<T>::type, std::string>::value &&
                             !std::is_same<typename std::decay<T>::type, const char *>::value &&
                             !std::is_pointer<typename std::decay<T>::type>::value,
-                        void>::type
+                        Result<Unit, FormatError>>::type
 format_value_impl(std::string &out, T &&value, const format_spec &spec) {
-    (void)spec;
+    if (spec.type != '\0') {
+        return Err<FormatError>(FormatError{FormatErrorCode::InvalidTypeSpecifier, none});
+    }
     std::ostringstream ss;
     ss << std::forward<T>(value);
-    out.append(ss.str());
+    if (ss.fail()) {
+        return Err<FormatError>(FormatError{FormatErrorCode::ValueFormattingFailed, none});
+    }
+    append_padded(out, ss.str(), spec);
+    return Ok<Unit>(unit);
 }
 
-// Dispatch: prefer type spec, else use formatter or stream fallback
-template <typename T> void format_value(std::string &out, T &&value, const format_spec &spec) {
-    using U = typename std::decay<T>::type;
-    if (spec.type != '\0' &&
-        !(std::is_integral<U>::value || std::is_floating_point<U>::value || std::is_same<U, char>::value ||
-          std::is_same<U, std::string>::value || std::is_same<U, const char *>::value || std::is_pointer<U>::value)) {
-        // User type with explicit spec: try stream
-        std::ostringstream ss;
-        ss << std::forward<T>(value);
-        append_padded(out, ss.str(), spec);
-        return;
-    }
-    format_value_impl(out, std::forward<T>(value), spec);
+template <typename T> Result<Unit, FormatError> format_value(std::string &out, T &&value, const format_spec &spec) {
+    return format_value_impl(out, std::forward<T>(value), spec);
 }
 
 // Helper: call fn with the i-th element of the tuple (Args...).
-template <typename Tuple, typename F> void with_arg_at(Tuple &t, int index, F fn) {
-    int i = 0;
-    std::apply(
-        [&](auto &&...as) { (void)(((i++ == index) ? (fn(std::forward<decltype(as)>(as)), true) : false) || ...); }, t);
+template <usize I = 0, typename Tuple, typename F>
+Result<Unit, FormatError> with_arg_at(Tuple &tuple, usize index, F &&function) {
+    if constexpr (I < std::tuple_size<std::decay_t<Tuple>>::value) {
+        if (I == index) {
+            return function(std::get<I>(tuple));
+        }
+        return with_arg_at<I + 1>(tuple, index, std::forward<F>(function));
+    }
+    return Err<FormatError>(FormatError{FormatErrorCode::ArgumentIndexOutOfRange, none});
 }
 
 // Single-buffer format: parse once, reserve, append segments (no ostringstream).
-template <typename... Args> std::string format_impl(std::string_view fmt_sv, Args &&...args) {
-    const std::vector<segment> segments = parse_format_string(fmt_sv);
+template <typename... Args> Result<std::string, FormatError> format_impl(std::string_view fmt_sv, Args &&...args) {
+    auto parsed = parse_format_string(fmt_sv);
+    if (parsed.is_err()) {
+        return Err<FormatError>(std::move(parsed).unwrap_err());
+    }
+    std::vector<segment> segments = std::move(parsed).unwrap();
     std::string result;
-    std::size_t est = fmt_sv.size();
-    const std::size_t num_args = sizeof...(args);
+    usize est = fmt_sv.size();
+    const usize num_args = sizeof...(args);
     est += num_args * 24;
     result.reserve(est);
 
-    std::tuple<Args...> t(std::forward<Args>(args)...);
-    int next_auto_index = 0;
+    auto arguments = std::forward_as_tuple(std::forward<Args>(args)...);
+    usize next_auto_index = 0;
 
     for (const segment &seg : segments) {
         if (seg.kind == segment_kind::literal) {
@@ -362,28 +428,28 @@ template <typename... Args> std::string format_impl(std::string_view fmt_sv, Arg
             continue;
         }
         const format_spec &spec = seg.spec;
-        int arg_idx = spec.arg_index == format_spec::kAutoIndex ? next_auto_index : spec.arg_index;
-        if (arg_idx < 0 || static_cast<std::size_t>(arg_idx) >= num_args)
-            throw format_error("argument index out of range");
-        with_arg_at(t, arg_idx,
-                    [&result, &spec](auto &&a) { format_value(result, std::forward<decltype(a)>(a), spec); });
+        const usize arg_index =
+            spec.arg_index == format_spec::kAutoIndex ? next_auto_index : static_cast<usize>(spec.arg_index);
+        if (arg_index >= num_args) {
+            const FormatErrorCode code = spec.arg_index == format_spec::kAutoIndex
+                                             ? FormatErrorCode::ArgumentMismatch
+                                             : FormatErrorCode::ArgumentIndexOutOfRange;
+            return Err<FormatError>(FormatError{code, Option<usize>(seg.position)});
+        }
+        auto value_result = with_arg_at(arguments, arg_index, [&result, &spec](auto &&argument) {
+            return format_value(result, std::forward<decltype(argument)>(argument), spec);
+        });
+        if (value_result.is_err()) {
+            FormatError error = std::move(value_result).unwrap_err();
+            if (!error.position) {
+                error.position = seg.position;
+            }
+            return Err<FormatError>(std::move(error));
+        }
         if (spec.arg_index == format_spec::kAutoIndex)
             ++next_auto_index;
     }
-    return result;
-}
-
-// Overload with no args: just interpret literal and {{/}}
-inline std::string format_impl(std::string_view fmt_sv) {
-    const std::vector<segment> segments = parse_format_string(fmt_sv);
-    std::string result;
-    result.reserve(fmt_sv.size());
-    for (const segment &seg : segments) {
-        if (seg.kind == segment_kind::replacement)
-            throw format_error("format string has replacement field but no arguments");
-        result.append(seg.literal);
-    }
-    return result;
+    return Ok<std::string>(std::move(result));
 }
 
 } // namespace detail
@@ -392,55 +458,86 @@ inline std::string format_impl(std::string_view fmt_sv) {
 // Public API
 // -----------------------------------------------------------------------------
 
-inline void format(std::ostream &os, const std::string &fmt) { os << detail::format_impl(fmt); }
-
-template <typename... Args> void format(std::ostream &os, const std::string &fmt, Args &&...args) {
-    std::string buf = detail::format_impl(fmt, std::forward<Args>(args)...);
-    os << buf;
+template <typename... Args>
+Result<Unit, FormatError> format(std::ostream &output, std::string_view fmt, Args &&...args) {
+    auto formatted = detail::format_impl(fmt, std::forward<Args>(args)...);
+    if (formatted.is_err()) {
+        return Err<FormatError>(std::move(formatted).unwrap_err());
+    }
+    output << formatted.unwrap();
+    if (output.fail()) {
+        return Err<FormatError>(FormatError{FormatErrorCode::OutputFailure, none});
+    }
+    return Ok<Unit>(unit);
 }
 
-template <typename... Args> std::string format(const std::string &fmt, Args &&...args) {
+template <typename... Args> Result<std::string, FormatError> try_format(std::string_view fmt, Args &&...args) {
     return detail::format_impl(fmt, std::forward<Args>(args)...);
 }
 
+template <typename... Args> std::string format(std::string_view fmt, Args &&...args) {
+    auto formatted = try_format(fmt, std::forward<Args>(args)...);
+    if (formatted.is_ok()) {
+        return std::move(formatted).unwrap();
+    }
+    raw_panic(fmt);
+}
+
 template <typename OutputIt, typename... Args>
-OutputIt format_to(OutputIt out, const std::string &fmt, Args &&...args) {
-    std::string buf = detail::format_impl(fmt, std::forward<Args>(args)...);
-    for (char c : buf)
+Result<OutputIt, FormatError> format_to(OutputIt out, std::string_view fmt, Args &&...args) {
+    auto formatted = detail::format_impl(fmt, std::forward<Args>(args)...);
+    if (formatted.is_err()) {
+        return Err<FormatError>(std::move(formatted).unwrap_err());
+    }
+    for (char c : formatted.unwrap())
         *out++ = c;
-    return out;
+    return Ok<OutputIt>(std::move(out));
 }
 
 template <typename OutputIt, typename... Args>
-format_to_n_result<OutputIt> format_to_n(OutputIt out, std::size_t n, const std::string &fmt, Args &&...args) {
-    std::string buf = detail::format_impl(fmt, std::forward<Args>(args)...);
-    std::size_t to_write = (std::min)(n, buf.size());
+Result<format_to_n_result<OutputIt>, FormatError> format_to_n(OutputIt out, usize count, std::string_view fmt,
+                                                              Args &&...args) {
+    auto formatted = detail::format_impl(fmt, std::forward<Args>(args)...);
+    if (formatted.is_err()) {
+        return Err<FormatError>(std::move(formatted).unwrap_err());
+    }
+    const std::string &buffer = formatted.unwrap();
+    const usize to_write = (std::min)(count, buffer.size());
     auto it = out;
-    for (std::size_t i = 0; i < to_write; ++i)
-        *it++ = buf[i];
-    return {it, to_write};
+    for (usize i = 0; i < to_write; ++i)
+        *it++ = buffer[i];
+    return Ok<format_to_n_result<OutputIt>>({std::move(it), to_write, buffer.size()});
 }
 
-template <typename... Args> void print(const std::string &fmt, Args &&...args) {
-    format(std::cout, fmt, std::forward<Args>(args)...);
+template <typename... Args> void print(std::string_view fmt, Args &&...args) {
+    auto formatted = try_format(fmt, std::forward<Args>(args)...);
+    if (formatted.is_ok()) {
+        std::cout << formatted.unwrap();
+    } else {
+        std::cout << "[format error] " << fmt;
+    }
 }
 
-template <typename... Args> void println(const std::string &fmt, Args &&...args) {
-    format(std::cout, fmt, std::forward<Args>(args)...);
+template <typename... Args> void println(std::string_view fmt, Args &&...args) {
+    print(fmt, std::forward<Args>(args)...);
     std::cout << '\n';
 }
 
 template <typename... Args>
-void panic(const std::string &msg, const char *file, int line, const char *func, Args &&...args) {
-    format(std::cerr, "[Vernon] Panic at {}:{}({})\n", file, line, func);
-    format(std::cerr, msg, std::forward<Args>(args)...);
-    std::cerr << '\n';
-    std::abort();
+[[noreturn]] void panic(std::string_view message, const char *file, int line, const char *function, Args &&...args) {
+    auto formatted = try_format(message, std::forward<Args>(args)...);
+    if (formatted.is_ok()) {
+        raw_panic(formatted.unwrap(), file, line, function);
+    }
+    raw_panic(message, file, line, function);
 }
 
-template <typename... Args> void panic(const std::string &msg, Args &&...args) {
-    format(std::cerr, "[Vernon] Panic: " + msg + "\n", std::forward<Args>(args)...);
-    std::abort();
+template <typename... Args> [[noreturn]] void panic(std::string_view message, Args &&...args) {
+    auto formatted = try_format(message, std::forward<Args>(args)...);
+    if (formatted.is_ok()) {
+        raw_panic(formatted.unwrap());
+    }
+    raw_panic(message);
 }
 
 } // namespace utils

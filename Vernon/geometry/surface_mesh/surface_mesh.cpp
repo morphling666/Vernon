@@ -1,5 +1,6 @@
 #include "surface_mesh.h"
 #include "geometry/common/common.hpp"
+#include "utils/format.hpp"
 
 namespace vernon::geometry {
 

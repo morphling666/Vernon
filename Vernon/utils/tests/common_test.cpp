@@ -1,10 +1,12 @@
 #include "utils/common.hpp"
+#include "utils/format.hpp"
 #include "utils/option.hpp"
 #include "utils/result.hpp"
 #include "utils/types.h"
 #include "utils/utils.h"
 #include <gtest/gtest.h>
 #include <iostream>
+#include <memory>
 #include <sstream>
 
 using namespace vernon;
@@ -60,10 +62,10 @@ TEST(StringUtilsTest, FormatAndPrint) {
 TEST(OptionTest, OptionCheck) {
     A a;
     EXPECT_EQ(a.value().has_value(), false);
-    Option<int> default_val = a.value().or_else([&]() { return 20; });
+    Option<int> default_val = a.value().or_else([&]() { return Option<int>(20); });
     EXPECT_EQ(default_val.unwrap(), 20);
     a.setValue(10);
-    Option<int> half_val = a.value().and_then<int>([&](int v) { return v / 2; });
+    Option<int> half_val = a.value().and_then([&](int v) { return Option<int>(v / 2); });
     int val = a.value().expect("no value in a");
     EXPECT_EQ(half_val.value(), 5);
     EXPECT_EQ(val, 10);
@@ -175,20 +177,20 @@ TEST(FormatTest, FormatLiteralBraces) {
 
 TEST(FormatTest, FormatToOstream) {
     std::ostringstream os;
-    utils::format(os, "a={} b={}", 1, 2);
+    EXPECT_TRUE(utils::format(os, "a={} b={}", 1, 2).is_ok());
     EXPECT_EQ(os.str(), "a=1 b=2");
 }
 
 TEST(FormatTest, FormatToOstreamNoArgs) {
     std::ostringstream os;
-    utils::format(os, "hello");
+    EXPECT_TRUE(utils::format(os, "hello").is_ok());
     EXPECT_EQ(os.str(), "hello");
 }
 
 // --- Option (extra) ---
 TEST(OptionTest, MapNone) {
     Option<int> n = std::nullopt;
-    Option<int> m = n.map(std::function<int(int)>([](int x) { return x + 1; }));
+    Option<int> m = n.map([](int x) { return x + 1; });
     EXPECT_FALSE(m.has_value());
 }
 
@@ -197,41 +199,59 @@ TEST(OptionTest, ExpectWithValue) {
     EXPECT_EQ(some.expect("no value"), 7);
 }
 
+TEST(OptionTest, MoveOnlyValueUsesRvalueOverload) {
+    Option<std::unique_ptr<int>> some = std::make_unique<int>(7);
+    Option<int> mapped = std::move(some).map([](std::unique_ptr<int> value) { return *value; });
+
+    ASSERT_TRUE(mapped);
+    EXPECT_EQ(mapped.unwrap(), 7);
+}
+
+TEST(OptionTest, AndThenRequiresOptionReturn) {
+    Option<int> some = 8;
+    Option<std::string> chained = some.and_then([](int value) { return Option<std::string>(std::to_string(value)); });
+
+    ASSERT_TRUE(chained);
+    EXPECT_EQ(chained.unwrap(), "8");
+}
+
 // --- Result and_then / or_else ---
 TEST(ResultTest, AndThenPropagatesErr) {
     Result<int, std::string> err = Err<std::string>("fail");
-    Result<float, std::string> chained = err.and_then<float>([](int x) { return Ok<float>(x * 0.5f); });
+    Result<float, std::string> chained =
+        err.and_then([](int x) -> Result<float, std::string> { return Ok<float>(x * 0.5f); });
     EXPECT_TRUE(chained.is_err());
 }
 
 TEST(ResultTest, OrElsePropagatesOk) {
     Result<int, std::string> ok = Ok<int>(10);
-    Result<int, std::string> chained = ok.or_else([](const std::string &) { return Err<std::string>("other"); });
+    Result<int, std::string> chained =
+        ok.or_else([](const std::string &) -> Result<int, std::string> { return Err<std::string>("other"); });
     EXPECT_TRUE(chained.is_ok());
     EXPECT_EQ(chained.unwrap(), 10);
 }
 
 TEST(ResultTest, OrElseCalledOnErr) {
     Result<int, std::string> err = Err<std::string>("x");
-    Result<int, std::string> recovered = err.or_else([](const std::string &e) { return Ok<int>(42); });
+    Result<int, std::string> recovered =
+        err.or_else([](const std::string &) -> Result<int, std::string> { return Ok<int>(42); });
     EXPECT_TRUE(recovered.is_ok());
     EXPECT_EQ(recovered.unwrap(), 42);
 }
 
 TEST(ResultTest, MapRustAlign) {
     Result<int, std::string> ok = Ok<int>(3);
-    Result<float, std::string> mapped = ok.map(std::function<float(int)>([](int x) { return x * 0.5f; }));
+    Result<float, std::string> mapped = ok.map([](int x) { return x * 0.5f; });
     EXPECT_TRUE(mapped.is_ok());
     EXPECT_FLOAT_EQ(mapped.unwrap(), 1.5f);
     Result<int, std::string> err = Err<std::string>("fail");
-    Result<float, std::string> errMapped = err.map(std::function<float(int)>([](int x) { return 0.f; }));
+    Result<float, std::string> errMapped = err.map([](int) { return 0.0F; });
     EXPECT_TRUE(errMapped.is_err());
 }
 
 TEST(ResultTest, MapErrRustAlign) {
     Result<int, int> err = Err<int>(10);
-    Result<int, std::string> mapped =
-        err.map_err(std::function<std::string(int)>([](int e) { return "err:" + std::to_string(e); }));
+    Result<int, std::string> mapped = err.map_err([](int e) { return "err:" + std::to_string(e); });
     EXPECT_TRUE(mapped.is_err());
     EXPECT_EQ(mapped.unwrap_err(), "err:10");
 }
@@ -246,4 +266,29 @@ TEST(ResultTest, UnwrapErrAndOkErr) {
     EXPECT_TRUE(o.ok().has_value());
     EXPECT_EQ(o.ok().unwrap(), 7);
     EXPECT_FALSE(o.err().has_value());
+}
+
+TEST(ResultTest, MoveOnlyValueUsesRvalueOverload) {
+    Result<std::unique_ptr<int>, std::string> result = Ok(std::make_unique<int>(9));
+    Result<int, std::string> mapped = std::move(result).map([](std::unique_ptr<int> value) { return *value; });
+
+    ASSERT_TRUE(mapped);
+    EXPECT_EQ(mapped.unwrap(), 9);
+}
+
+TEST(ResultTest, OrElseCanChangeErrorType) {
+    Result<int, std::string> result = Err<std::string>("invalid");
+    Result<int, int> mapped = result.or_else(
+        [](const std::string &error) -> Result<int, int> { return Err<int>(static_cast<int>(error.size())); });
+
+    ASSERT_TRUE(mapped.is_err());
+    EXPECT_EQ(mapped.unwrap_err(), 7);
+}
+
+TEST(ResultTest, ReferenceWrapperMakesBorrowingExplicit) {
+    int value = 3;
+    ResultRef<int, std::string> result = Ok(std::ref(value));
+    result.unwrap().get() = 5;
+
+    EXPECT_EQ(value, 5);
 }

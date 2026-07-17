@@ -125,7 +125,8 @@ class RobotGameplayDemoTest(unittest.TestCase):
         self.assertEqual(field.category, "monster")
         self.assertEqual(field.region_kind, "demo_monster")
         self.assertEqual(
-            field.config.spawn_types[0].label, "monster_slime_green"
+            [entry.label for entry in field.config.spawn_types],
+            ["leaf_sprout", "ember_cub", "bubble_otter"],
         )
         self.assertGreater(field.config.radius, 0.0)
 
@@ -137,7 +138,7 @@ class RobotGameplayDemoTest(unittest.TestCase):
 
         self.assertEqual(len(contribution.meshes), 1)
         mesh = contribution.meshes[0]
-        self.assertEqual(mesh.label, "npc_shopkeeper_mika")
+        self.assertEqual(mesh.label, "shopkeeper_mika")
         self.assertEqual(mesh.archetype, "npc_shopkeeper_mika")
         payload = mesh.payload
         self.assertEqual(payload.name, "Mika")
@@ -190,7 +191,7 @@ class RobotGameplayDemoTest(unittest.TestCase):
 
         self.assertEqual(len(contribution.meshes), 1)
         mesh = contribution.meshes[0]
-        self.assertEqual(mesh.label, "npc_shopkeeper_mika")
+        self.assertEqual(mesh.label, "shopkeeper_mika")
         self.assertLessEqual(float(np.linalg.norm(mesh.center)), 30.0 + 1e-6)
         self.assertFalse(
             region.exclude_kind(mesh.center.reshape(1, 2), "road")[0]

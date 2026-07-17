@@ -1,151 +1,317 @@
 #ifndef VERNON_RESULT_HPP
 #define VERNON_RESULT_HPP
 
-#include "format.hpp"
 #include "option.hpp"
+#include "panic.hpp"
+
 #include <functional>
+#include <string>
 #include <type_traits>
+#include <utility>
 #include <variant>
 
 namespace vernon {
 
+using Unit = std::monostate;
+inline constexpr Unit unit{};
+
+template <typename T, typename E> class Result;
+
+namespace detail {
+
+template <typename T> struct IsResult : std::false_type {};
+template <typename T, typename E> struct IsResult<Result<T, E>> : std::true_type {};
+template <typename T> inline constexpr bool is_result_v = IsResult<std::decay_t<T>>::value;
+
+} // namespace detail
+
 /// \brief Rust-aligned Ok(T): variant that contains the success value.
-///
-/// In Rust, Ok is an enum variant with no inherent methods; you construct with Ok(x)
-/// and access the value via Result::unwrap() or pattern matching. In C++ we expose
-/// value() as the accessor for the inner T (equivalent to unwrap() when known to be Ok).
-template <typename T> class Ok {
+template <typename T> class [[nodiscard]] Ok {
+    static_assert(!std::is_reference_v<T>, "Ok<T&> is unsupported; use Ok<std::reference_wrapper<T>>");
+    static_assert(!std::is_void_v<T>, "Ok<void> is unsupported");
+
 public:
-    /// \brief Construct from arguments (inplace)
-    template <typename... Args> Ok(Args &&...args) : val_(std::forward<Args>(args)...) {}
-    /// \brief Construct from rvalue (move)
     Ok(T val) : val_(std::move(val)) {}
-    /// \brief Access inner value (Rust: use Result::unwrap() on the Result)
-    T &value() { return val_; }
-    const T &value() const { return val_; }
+
+    template <typename... Args> explicit Ok(std::in_place_t, Args &&...args) : val_(std::forward<Args>(args)...) {}
+
+    T &value() & { return val_; }
+    const T &value() const & { return val_; }
+    T &&value() && { return std::move(val_); }
+    const T &&value() const && { return std::move(val_); }
 
 private:
     T val_;
 };
 
-/// \brief Rust-aligned Err(E): variant that contains the error value.
-///
-/// In Rust, Err is an enum variant with no inherent methods; you construct with Err(e)
-/// and access the error via Result::unwrap_err() or pattern matching. In C++ we expose
-/// error() as the accessor for the inner E (equivalent to unwrap_err() when known to be Err).
-template <typename E> class Err {
-public:
-    /// \brief Construct from rvalue (move)
-    template <typename... Args> Err(Args &&...args) : err_(std::forward<Args>(args)...) {}
+template <typename T> Ok(T) -> Ok<std::decay_t<T>>;
 
-    /// \brief Construct from rvalue (move)
+/// \brief Rust-aligned Err(E): variant that contains the error value.
+template <typename E> class [[nodiscard]] Err {
+    static_assert(!std::is_reference_v<E>, "Err<E&> is unsupported; errors must be owned values");
+    static_assert(!std::is_void_v<E>, "Err<void> is unsupported");
+
+public:
     Err(E err) : err_(std::move(err)) {}
-    /// \brief Access inner error (Rust: use Result::unwrap_err() on the Result)
-    E &error() { return err_; }
-    const E &error() const { return err_; }
+
+    template <typename... Args> explicit Err(std::in_place_t, Args &&...args) : err_(std::forward<Args>(args)...) {}
+
+    E &error() & { return err_; }
+    const E &error() const & { return err_; }
+    E &&error() && { return std::move(err_); }
+    const E &&error() const && { return std::move(err_); }
 
 private:
     E err_;
 };
 
-/// \brief Rust-aligned Result<T, E>: either Ok(T) or Err(E). Substitute for exceptions.
-///
-/// Method alignment with std::result::Result:
-/// - is_ok(), is_err(): inspection
-/// - map(f): Ok(T) -> Ok(U), Err unchanged
-/// - map_err(f): Err(E) -> Err(F), Ok unchanged
-/// - and_then(f): chain f: T -> Result<U,E>; Ok -> f(t), Err -> Err(E)
-/// - or_else(f): recover f: E -> Result<T,E>; Err -> f(e), Ok -> Ok(T)
-/// - unwrap(), expect(msg): get T, panic if Err
-/// - unwrap_err(): get E, panic if Ok
-/// - ok(): Result -> Option<T>; err(): Result -> Option<E>
-template <typename T, typename E> class Result {
-public:
-    Result(Ok<T> val) : result(std::move(val)) {}
-    Result(Err<E> err) : result(std::move(err)) {}
+template <typename E> Err(E) -> Err<std::decay_t<E>>;
 
-    bool is_ok() const { return std::holds_alternative<Ok<T>>(result); }
-    bool is_err() const { return std::holds_alternative<Err<E>>(result); }
+/// \brief Rust-aligned Result<T, E>: either Ok(T) or Err(E). Substitute for exceptions.
+template <typename T, typename E> class [[nodiscard]] Result {
+    static_assert(!std::is_reference_v<T>, "Result<T&, E> is unsupported; use Result<std::reference_wrapper<T>, E>");
+    static_assert(!std::is_reference_v<E>, "Result<T, E&> is unsupported; errors must be owned values");
+    static_assert(!std::is_void_v<T>, "Result<void, E> is unsupported; use Result<Unit, E>");
+    static_assert(!std::is_void_v<E>, "Result<T, void> is unsupported");
+
+public:
+    using value_type = T;
+    using error_type = E;
+
+    Result(Ok<T> val) : result_(std::move(val)) {}
+    Result(Err<E> err) : result_(std::move(err)) {}
+
+    bool is_ok() const noexcept { return std::holds_alternative<Ok<T>>(result_); }
+    bool is_err() const noexcept { return std::holds_alternative<Err<E>>(result_); }
+    explicit operator bool() const noexcept { return is_ok(); }
 
     /// \brief Rust map: apply f to Ok value, leave Err unchanged. Result<T,E> -> Result<U,E>
-    template <typename U> Result<U, E> map(std::function<U(T)> f) const {
+    template <typename F> [[nodiscard]] auto map(F &&function) & {
+        using Raw = std::invoke_result_t<F, T &>;
+        using U = std::decay_t<Raw>;
+        static_assert(!std::is_void_v<U>, "Result::map callable must return a value");
+        static_assert(!std::is_reference_v<Raw>, "Return std::reference_wrapper instead of a reference");
         if (is_ok()) {
-            return Ok<U>(f(std::get<Ok<T>>(result).value()));
+            return Result<U, E>(Ok<U>(std::invoke(std::forward<F>(function), unwrap())));
         }
-        return Result<U, E>(std::get<Err<E>>(result));
+        return Result<U, E>(Err<E>(unwrap_err()));
     }
 
-    /// \brief Rust map_err: apply f to Err value, leave Ok unchanged. Result<T,E> -> Result<T,F>
-    template <typename F> Result<T, F> map_err(std::function<F(E)> f) const {
-        if (is_err()) {
-            return Result<T, F>(Err<F>(f(std::get<Err<E>>(result).error())));
-        }
-        T val = std::get<Ok<T>>(result).value();
-        return Result<T, F>(Ok<T>(std::move(val)));
-    }
-
-    /// \brief Rust and_then: call f(T) if Ok, else return Err(E). f: T -> Result<U,E>
-    template <typename U> Result<U, E> and_then(std::function<Result<U, E>(T)> f) const {
+    template <typename F> [[nodiscard]] auto map(F &&function) const & {
+        using Raw = std::invoke_result_t<F, const T &>;
+        using U = std::decay_t<Raw>;
+        static_assert(!std::is_void_v<U>, "Result::map callable must return a value");
+        static_assert(!std::is_reference_v<Raw>, "Return std::reference_wrapper instead of a reference");
         if (is_ok()) {
-            return f(std::get<Ok<T>>(result).value());
+            return Result<U, E>(Ok<U>(std::invoke(std::forward<F>(function), unwrap())));
         }
-        return Result<U, E>(std::get<Err<E>>(result));
+        return Result<U, E>(Err<E>(unwrap_err()));
     }
 
-    /// \brief Rust or_else: call f(E) if Err, else return Ok(T). f: E -> Result<T,E>
-    Result<T, E> or_else(std::function<Result<T, E>(E)> f) const {
-        if (is_err()) {
-            return f(std::get<Err<E>>(result).error());
-        }
-        return Result<T, E>(std::get<Ok<T>>(result));
-    }
-
-    /// \brief Rust expect: return T or panic with message
-    template <typename... Args> T expect(const std::string &err_msg, Args &&...args) const {
-        VERNON_EXPECT(is_ok(), err_msg, std::forward<Args>(args)...);
-        return std::get<Ok<T>>(result).value();
-    }
-
-    /// \brief Rust unwrap: return T, panic if Err
-    T &unwrap() {
-        VERNON_EXPECT(is_ok(), "Result is Error");
-        return std::get<Ok<T>>(result).value();
-    }
-    const T &unwrap() const {
-        VERNON_EXPECT(is_ok(), "Result is Error");
-        return std::get<Ok<T>>(result).value();
-    }
-
-    /// \brief Rust unwrap_err: return E, panic if Ok
-    E &unwrap_err() {
-        VERNON_EXPECT(is_err(), "Result is Ok");
-        return std::get<Err<E>>(result).error();
-    }
-    const E &unwrap_err() const {
-        VERNON_EXPECT(is_err(), "Result is Ok");
-        return std::get<Err<E>>(result).error();
-    }
-
-    /// \brief Rust ok(): Result -> Option<T>, discard error
-    Option<T> ok() const {
+    template <typename F> [[nodiscard]] auto map(F &&function) && {
+        using Raw = std::invoke_result_t<F, T &&>;
+        using U = std::decay_t<Raw>;
+        static_assert(!std::is_void_v<U>, "Result::map callable must return a value");
+        static_assert(!std::is_reference_v<Raw>, "Return std::reference_wrapper instead of a reference");
         if (is_ok()) {
-            return Option<T>(std::get<Ok<T>>(result).value());
+            return Result<U, E>(Ok<U>(std::invoke(std::forward<F>(function), std::move(*this).unwrap())));
         }
-        return std::nullopt;
+        return Result<U, E>(Err<E>(std::move(*this).unwrap_err()));
     }
 
-    /// \brief Rust err(): Result -> Option<E>, discard value
-    Option<E> err() const {
+    /// \brief Rust map_err: apply f to Err value, leave Ok unchanged. Result<T,E> -> Result<T,F>.
+    template <typename F> [[nodiscard]] auto map_err(F &&function) & {
+        using Raw = std::invoke_result_t<F, E &>;
+        using NewError = std::decay_t<Raw>;
+        static_assert(!std::is_void_v<NewError>, "Result::map_err callable must return an error value");
+        static_assert(!std::is_reference_v<Raw>, "Errors must be owned values");
         if (is_err()) {
-            return Option<E>(std::get<Err<E>>(result).error());
+            return Result<T, NewError>(Err<NewError>(std::invoke(std::forward<F>(function), unwrap_err())));
         }
-        return std::nullopt;
+        return Result<T, NewError>(Ok<T>(unwrap()));
     }
 
-protected:
-    std::variant<Ok<T>, Err<E>> result;
+    template <typename F> [[nodiscard]] auto map_err(F &&function) const & {
+        using Raw = std::invoke_result_t<F, const E &>;
+        using NewError = std::decay_t<Raw>;
+        static_assert(!std::is_void_v<NewError>, "Result::map_err callable must return an error value");
+        static_assert(!std::is_reference_v<Raw>, "Errors must be owned values");
+        if (is_err()) {
+            return Result<T, NewError>(Err<NewError>(std::invoke(std::forward<F>(function), unwrap_err())));
+        }
+        return Result<T, NewError>(Ok<T>(unwrap()));
+    }
+
+    template <typename F> [[nodiscard]] auto map_err(F &&function) && {
+        using Raw = std::invoke_result_t<F, E &&>;
+        using NewError = std::decay_t<Raw>;
+        static_assert(!std::is_void_v<NewError>, "Result::map_err callable must return an error value");
+        static_assert(!std::is_reference_v<Raw>, "Errors must be owned values");
+        if (is_err()) {
+            return Result<T, NewError>(
+                Err<NewError>(std::invoke(std::forward<F>(function), std::move(*this).unwrap_err())));
+        }
+        return Result<T, NewError>(Ok<T>(std::move(*this).unwrap()));
+    }
+
+    /// \brief Rust and_then: f(T) -> Result<U,E>, Ok(T) -> f(T), Err(E) -> Err(E).
+    template <typename F> [[nodiscard]] auto and_then(F &&function) & {
+        using Return = std::decay_t<std::invoke_result_t<F, T &>>;
+        static_assert(detail::is_result_v<Return>, "Result::and_then callable must return Result<U, E>");
+        static_assert(std::is_same_v<typename Return::error_type, E>, "and_then must preserve the error type");
+        if (is_ok()) {
+            return std::invoke(std::forward<F>(function), unwrap());
+        }
+        return Return(Err<E>(unwrap_err()));
+    }
+
+    template <typename F> [[nodiscard]] auto and_then(F &&function) const & {
+        using Return = std::decay_t<std::invoke_result_t<F, const T &>>;
+        static_assert(detail::is_result_v<Return>, "Result::and_then callable must return Result<U, E>");
+        static_assert(std::is_same_v<typename Return::error_type, E>, "and_then must preserve the error type");
+        if (is_ok()) {
+            return std::invoke(std::forward<F>(function), unwrap());
+        }
+        return Return(Err<E>(unwrap_err()));
+    }
+
+    template <typename F> [[nodiscard]] auto and_then(F &&function) && {
+        using Return = std::decay_t<std::invoke_result_t<F, T &&>>;
+        static_assert(detail::is_result_v<Return>, "Result::and_then callable must return Result<U, E>");
+        static_assert(std::is_same_v<typename Return::error_type, E>, "and_then must preserve the error type");
+        if (is_ok()) {
+            return std::invoke(std::forward<F>(function), std::move(*this).unwrap());
+        }
+        return Return(Err<E>(std::move(*this).unwrap_err()));
+    }
+
+    /// \brief Rust or_else: f(E) -> Result<T,F>, Err(E) -> f(E), Ok(T) -> Ok(T).
+    template <typename F> [[nodiscard]] auto or_else(F &&function) & {
+        using Return = std::decay_t<std::invoke_result_t<F, E &>>;
+        static_assert(detail::is_result_v<Return>, "Result::or_else callable must return Result<T, F>");
+        static_assert(std::is_same_v<typename Return::value_type, T>, "or_else must preserve the value type");
+        if (is_err()) {
+            return std::invoke(std::forward<F>(function), unwrap_err());
+        }
+        return Return(Ok<T>(unwrap()));
+    }
+
+    template <typename F> [[nodiscard]] auto or_else(F &&function) const & {
+        using Return = std::decay_t<std::invoke_result_t<F, const E &>>;
+        static_assert(detail::is_result_v<Return>, "Result::or_else callable must return Result<T, F>");
+        static_assert(std::is_same_v<typename Return::value_type, T>, "or_else must preserve the value type");
+        if (is_err()) {
+            return std::invoke(std::forward<F>(function), unwrap_err());
+        }
+        return Return(Ok<T>(unwrap()));
+    }
+
+    template <typename F> [[nodiscard]] auto or_else(F &&function) && {
+        using Return = std::decay_t<std::invoke_result_t<F, E &&>>;
+        static_assert(detail::is_result_v<Return>, "Result::or_else callable must return Result<T, F>");
+        static_assert(std::is_same_v<typename Return::value_type, T>, "or_else must preserve the value type");
+        if (is_err()) {
+            return std::invoke(std::forward<F>(function), std::move(*this).unwrap_err());
+        }
+        return Return(Ok<T>(std::move(*this).unwrap()));
+    }
+
+    T &unwrap() & {
+        if (!is_ok()) {
+            utils::raw_panic("Result is Error");
+        }
+        return std::get<Ok<T>>(result_).value();
+    }
+    const T &unwrap() const & {
+        if (!is_ok()) {
+            utils::raw_panic("Result is Error");
+        }
+        return std::get<Ok<T>>(result_).value();
+    }
+
+    T unwrap() && {
+        if (!is_ok()) {
+            utils::raw_panic("Result is Error");
+        }
+        return std::move(std::get<Ok<T>>(result_)).value();
+    }
+
+    E &unwrap_err() & {
+        if (!is_err()) {
+            utils::raw_panic("Result is Ok");
+        }
+        return std::get<Err<E>>(result_).error();
+    }
+    const E &unwrap_err() const & {
+        if (!is_err()) {
+            utils::raw_panic("Result is Ok");
+        }
+        return std::get<Err<E>>(result_).error();
+    }
+
+    E unwrap_err() && {
+        if (!is_err()) {
+            utils::raw_panic("Result is Ok");
+        }
+        return std::move(std::get<Err<E>>(result_)).error();
+    }
+
+    template <typename... Args> T &expect(const std::string &err_msg, Args &&...) & {
+        if (!is_ok()) {
+            utils::raw_panic(err_msg);
+        }
+        return unwrap();
+    }
+
+    template <typename... Args> const T &expect(const std::string &err_msg, Args &&...) const & {
+        if (!is_ok()) {
+            utils::raw_panic(err_msg);
+        }
+        return unwrap();
+    }
+
+    template <typename... Args> T expect(const std::string &err_msg, Args &&...) && {
+        if (!is_ok()) {
+            utils::raw_panic(err_msg);
+        }
+        return std::move(*this).unwrap();
+    }
+
+    [[nodiscard]] Option<T> ok() const & {
+        if (is_ok()) {
+            return Option<T>(unwrap());
+        }
+        return none;
+    }
+
+    [[nodiscard]] Option<T> ok() && {
+        if (is_ok()) {
+            return Option<T>(std::move(*this).unwrap());
+        }
+        return none;
+    }
+
+    [[nodiscard]] Option<E> err() const & {
+        if (is_err()) {
+            return Option<E>(unwrap_err());
+        }
+        return none;
+    }
+
+    [[nodiscard]] Option<E> err() && {
+        if (is_err()) {
+            return Option<E>(std::move(*this).unwrap_err());
+        }
+        return none;
+    }
+
+private:
+    std::variant<Ok<T>, Err<E>> result_;
 };
+
+template <typename T, typename E> using ResultRef = Result<std::reference_wrapper<T>, E>;
+template <typename T, typename E> using ConstResultRef = Result<std::reference_wrapper<const T>, E>;
 
 } // namespace vernon
 
-#endif
+#endif // VERNON_RESULT_HPP

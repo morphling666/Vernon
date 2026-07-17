@@ -1081,7 +1081,7 @@ class Server:
                     "result": False,
                     "message": "latitude/longitude required",
                 }
-            result = try_push(self.frame_queue, packet)
+            result = False  # try_push(self.frame_queue, packet)
             message = "Region queued" if result else "Frame queue is full"
             return {"result": result, "message": message}
 

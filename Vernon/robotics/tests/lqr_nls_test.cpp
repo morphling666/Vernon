@@ -7,6 +7,7 @@
 #include "robotics/controller/linear_quadratic_regulator.h"
 #include "robotics/planning/mathematical_program.h"
 #include "test_dynamics.h"
+#include "utils/format.hpp"
 #include "utils/transform.hpp"
 #include "utils/utils.h"
 #include <gtest/gtest.h>
