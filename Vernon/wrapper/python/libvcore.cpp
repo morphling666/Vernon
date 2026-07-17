@@ -222,6 +222,13 @@ PYBIND11_MODULE(libvcore, m) {
         .def("publish", &vn::PyEventBundle::publish)
         .def("unsubscribe", &vn::PyEventBundle::unsubscribe);
     py::class_<vn::PyObject>(m, "PyObject").def(py::init<std::string>());
+    py::class_<vn::PyCamera>(m, "PyCamera").def(py::init<>());
+    py::class_<vn::PyPerspectiveCamera, vn::PyCamera>(m, "PyPerspectiveCamera")
+        .def(py::init<const Eigen::Ref<const Eigen::VectorXd> &, const Eigen::Ref<const Eigen::VectorXd> &, vn::f32,
+                      vn::f32, vn::f32, const Eigen::Ref<const Eigen::VectorXd> &>());
+    py::class_<vn::PyOrthographicCamera, vn::PyCamera>(m, "PyOrthographicCamera")
+        .def(py::init<const Eigen::Ref<const Eigen::VectorXd> &, const Eigen::Ref<const Eigen::VectorXd> &, vn::f32,
+                      vn::f32, vn::f32, vn::f32, vn::f32, vn::f32, const Eigen::Ref<const Eigen::VectorXd> &>());
     py::class_<vn::PyRobot, vn::PyObject>(m, "PyRobot")
         .def(py::init<>())
         .def("importFromURDF", &vn::PyRobot::importFromURDF)
@@ -232,13 +239,21 @@ PYBIND11_MODULE(libvcore, m) {
         .def("addMesh", &vn::PyLandscape::addMesh)
         .def("commit", &vn::PyLandscape::commit);
     py::class_<vn::PyPlanet>(m, "PyPlanet")
-        .def(py::init<vn::f64, vn::u32, vn::u32>())
+        .def(py::init<vn::f64, vn::u32, vn::u32, std::string>())
         .def("addPointsCloud", &vn::PyPlanet::addPointsCloud)
         .def("addMesh", &vn::PyPlanet::addMesh)
-        .def("commit", &vn::PyPlanet::commit);
+        .def("addMeshWithPayload", &vn::PyPlanet::addMeshWithPayload)
+        .def("addSpawnField", &vn::PyPlanet::addSpawnField)
+        .def("assignTileData", &vn::PyPlanet::assignTileData)
+        .def("commit", &vn::PyPlanet::commit)
+        .def("commitTile", &vn::PyPlanet::commitTile)
+        .def("bakeAncestors", &vn::PyPlanet::bakeAncestors);
     py::class_<vn::PyScene>(m, "PyScene")
         .def(py::init<std::string, vn::PyGUI *>())
         .def("addObject", &vn::PyScene::addObject)
+        .def("addCamera", &vn::PyScene::addCamera)
+        .def("addTerrain", &vn::PyScene::addTerrain)
+        .def("updateAnchor", &vn::PyScene::updateAnchor)
         .def("render", &vn::PyScene::render);
     py::class_<vn::PyGUI>(m, "PyGUI")
         .def(py::init<>())

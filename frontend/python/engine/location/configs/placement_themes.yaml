@@ -1,0 +1,246 @@
+scenic_labels:
+  - tree_large_round_a
+  - tree_large_pine_b
+  - simple_cottage
+  - wooden_bench
+  - rock_stack_c
+  - small_portal_stone
+  - glow_crystal_cluster
+  - friendly_ruin_arch
+
+themes:
+  park_tree_cluster:
+    output: static
+    focal_labels: [tree_large_round_a, tree_large_pine_b]
+    support_labels:
+      - tree_small_sapling_c
+      - rock_small_a
+      - rock_medium_b
+      - grass_patch_a
+      - flower_red_single
+      - flower_yellow_single
+      - creature_nest
+    signature_labels:
+      - tree_large_round_a
+      - tree_large_pine_b
+      - rock_stack_c
+    field_labels:
+      - grass_patch_a
+      - grass_patch_b
+      - flower_red_single
+      - flower_yellow_single
+    anchor_radius_range: [8.0, 16.0]
+    support_radius_range: [4.0, 11.0]
+
+  urban_rest_spot:
+    output: static
+    focal_labels: [wooden_bench, lamp_round_top]
+    support_labels:
+      - lamp_round_top
+      - wooden_direction_sign
+      - low_fence_segment
+      - flower_yellow_single
+      - grass_patch_b
+    signature_labels: [wooden_bench, rock_stack_c]
+    field_labels: [grass_patch_b, flower_yellow_single]
+    anchor_radius_range: [8.0, 16.0]
+    support_radius_range: [4.0, 11.0]
+
+  cottage_corner:
+    output: static
+    focal_labels: [simple_cottage]
+    support_labels:
+      - simple_cottage
+      - hedge_segment
+      - low_fence_segment
+      - tree_small_sapling_c
+      - flower_red_single
+      - flower_yellow_single
+    signature_labels:
+      - simple_cottage
+      - wooden_bench
+      - rock_stack_c
+    field_labels:
+      - hedge_segment
+      - flower_red_single
+      - flower_yellow_single
+    companion_labels:
+      - simple_cottage
+      - simple_cottage
+      - simple_cottage
+    anchor_radius_range: [10.0, 18.0]
+    support_radius_range: [4.0, 11.0]
+
+  stone_marker:
+    output: static
+    focal_labels: [rock_stack_c, rock_medium_b]
+    support_labels: [rock_small_a, rock_medium_b, grass_patch_b]
+    signature_labels: [rock_stack_c, small_portal_stone]
+    field_labels: [grass_patch_b]
+    anchor_radius_range: [8.0, 16.0]
+    support_radius_range: [4.0, 11.0]
+
+  magic_glade:
+    output: static
+    focal_labels: [glow_crystal_cluster, small_portal_stone]
+    support_labels: [flower_blue_single, rock_small_a, grass_patch_a]
+    signature_labels:
+      - glow_crystal_cluster
+      - small_portal_stone
+      - rock_stack_c
+    field_labels: [grass_patch_a, flower_blue_single]
+    anchor_radius_range: [8.0, 16.0]
+    support_radius_range: [4.0, 11.0]
+
+  ruin_corner:
+    output: static
+    focal_labels: [friendly_ruin_arch]
+    support_labels:
+      - rock_stack_c
+      - rock_small_a
+      - grass_patch_b
+      - flower_blue_single
+    signature_labels: [friendly_ruin_arch, rock_stack_c]
+    field_labels: [grass_patch_b, flower_blue_single]
+    anchor_radius_range: [8.0, 16.0]
+    support_radius_range: [4.0, 11.0]
+
+region_theme_pools:
+  park:
+    - park_tree_cluster
+    - park_tree_cluster
+    - urban_rest_spot
+    - park_tree_cluster
+    - stone_marker
+    - park_tree_cluster
+    - magic_glade
+  garden:
+    - park_tree_cluster
+    - cottage_corner
+    - urban_rest_spot
+    - magic_glade
+  forest: [park_tree_cluster, stone_marker, ruin_corner]
+  orchard: [park_tree_cluster, cottage_corner, stone_marker]
+  meadow: [park_tree_cluster, stone_marker, magic_glade]
+  grass:
+    - park_tree_cluster
+    - urban_rest_spot
+    - stone_marker
+    - magic_glade
+  scrub: [stone_marker, ruin_corner, magic_glade]
+  wetland: [stone_marker, park_tree_cluster]
+  residential:
+    - cottage_corner
+    - park_tree_cluster
+    - cottage_corner
+    - urban_rest_spot
+    - cottage_corner
+    - park_tree_cluster
+    - cottage_corner
+    - stone_marker
+    - magic_glade
+  commercial: [urban_rest_spot, stone_marker, park_tree_cluster]
+  industrial: [stone_marker, ruin_corner, urban_rest_spot]
+  retail: [urban_rest_spot, cottage_corner, stone_marker]
+  cemetery: [ruin_corner, stone_marker, magic_glade]
+  farmyard: [cottage_corner, stone_marker, park_tree_cluster]
+  farmland: [stone_marker, park_tree_cluster]
+  generic_landuse:
+    - park_tree_cluster
+    - urban_rest_spot
+    - stone_marker
+    - magic_glade
+
+boundary_themes:
+  residential_edge:
+    mesh_labels: [low_fence_segment, hedge_segment]
+    field_labels:
+      - tree_large_round_a
+      - tree_large_pine_b
+      - hedge_segment
+      - grass_patch_b
+      - flower_yellow_single
+    baked_field_labels:
+      - tree_large_round_a
+      - tree_large_pine_b
+      - hedge_segment
+    radius: 5.5
+    density: 0.10
+    min_spacing: 0.65
+    max_count: 48
+    mesh_scale: 0.85
+
+  water_bank:
+    mesh_labels:
+      - reeds_cluster
+      - rock_small_a
+      - rock_stack_c
+      - grass_patch_b
+    field_labels:
+      - reeds_cluster
+      - grass_patch_b
+      - flower_blue_single
+    radius: 7.0
+    density: 0.12
+    min_spacing: 0.55
+    max_count: 48
+    mesh_scale: 0.85
+
+  road_shoulder:
+    mesh_labels:
+      - lamp_round_top
+      - wooden_direction_sign
+      - wooden_bench
+    field_labels:
+      - grass_patch_b
+      - flower_yellow_single
+    radius: 6.0
+    density: 0.08
+    min_spacing: 0.75
+    max_count: 48
+    mesh_scale: 0.85
+
+open_gap_themes:
+  water_residential_gap:
+    kind_a: water
+    kind_b: residential
+    mesh_labels:
+      - reeds_cluster
+      - rock_stack_c
+      - grass_patch_b
+      - flower_blue_single
+      - tree_large_round_a
+      - wooden_bench
+      - glow_crystal_cluster
+    field_labels:
+      - reeds_cluster
+      - grass_patch_b
+      - flower_blue_single
+    mesh_salt: 241
+    field_salt: 225
+    radius: 8.0
+    density: 0.09
+    min_spacing: 0.7
+
+  road_residential_gap:
+    kind_a: road
+    kind_b: residential
+    mesh_labels:
+      - wooden_bench
+      - lamp_round_top
+      - hedge_segment
+      - grass_patch_b
+      - flower_yellow_single
+      - tree_large_round_a
+      - rock_stack_c
+      - simple_cottage
+      - glow_crystal_cluster
+    field_labels:
+      - grass_patch_b
+      - flower_yellow_single
+      - hedge_segment
+    mesh_salt: 242
+    field_salt: 226
+    radius: 8.0
+    density: 0.09
+    min_spacing: 0.7

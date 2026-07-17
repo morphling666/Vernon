@@ -1,0 +1,21 @@
+[project]
+name = "vernon-simple-app"
+version = "0.1.0"
+description = "Simple python example for Vernon"
+requires-python = ">=3.11.9,<3.12"
+dependencies = [
+    "vernon",
+]
+
+[tool.uv]
+python-preference = "managed"
+
+[tool.uv.sources]
+vernon = { path = "../..", editable = true }
+
+[tool.ruff]
+line-length = 80
+fix = true
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]

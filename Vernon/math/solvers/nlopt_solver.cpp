@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "nlopt_solver.h"
+#include "utils/format.hpp"
 
 namespace vernon {
 

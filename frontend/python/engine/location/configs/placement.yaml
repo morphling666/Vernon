@@ -1,0 +1,28 @@
+# Placement globals + lookup maps (designer/programmer-facing balance file).
+#
+# Loaded via PlacementConfig.load(globals_path=".../placement.yaml").
+# Every key is optional: omit one and it keeps its built-in default. Unknown
+# keys, wrong types, or out-of-range values raise at load time (strict).
+
+# --- Global scatter tuning -------------------------------------------------
+road_safety_margin: 1.5    # extra clearance (m) added to a road's half-width
+layer_spacing: 3.0         # synthetic terrain-layer sampling step (m)
+layer_confidence: 0.25
+max_region_meshes: 2500    # cap for semantic regions and boundaries
+max_fill_meshes: 1500      # cap for generic open-area fill
+
+# --- Building placement ----------------------------------------------------
+building_min_footprint_m2: 20.0
+max_buildings: 5000
+
+# Region class -> engine terrain layer label (routed through layer_kind_map).
+region_layer_label:
+  road: sidewalk
+  water: water
+  plantable: grass
+
+# Region class -> TerrainLayerKind ordinal (Dirt=0 Pavement=1 Grass=2 Water=4).
+region_layer_kind:
+  road: 1
+  water: 4
+  plantable: 2

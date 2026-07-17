@@ -5,6 +5,7 @@
 #include "robotics/controller/linear_quadratic_regulator.h"
 #include "robotics/planning/mathematical_program.h"
 #include "test_dynamics.h"
+#include "utils/format.hpp"
 #include <gtest/gtest.h>
 
 template <typename T>

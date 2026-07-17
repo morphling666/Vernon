@@ -1,6 +1,7 @@
 #include "convex_decompose.h"
 #include "geometry/common.h"
 #include "quick_hull.h"
+#include "utils/format.hpp"
 #include <cstdint>
 #include <unordered_map>
 #include <vector>

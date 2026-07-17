@@ -191,6 +191,19 @@ TEST(LoggerTest, Macros_FormatArgsExpanded) {
     EXPECT_TRUE(sink->lines()[0].find("42") != std::string::npos);
 }
 
+TEST(LoggerTest, FormatFailureLogsRawMessageAndReturnsNormally) {
+    auto sink = std::make_shared<StringSink>();
+    Logger &log = Logging::instance().getLogger("format_failure");
+    log.clearSinks();
+    log.addSink(sink);
+    log.setLevel(LogLevel::Info);
+
+    EXPECT_NO_THROW(log.info("value={", __FILE__, __func__, __LINE__, 42));
+    ASSERT_EQ(sink->count(), 1U);
+    EXPECT_NE(sink->lines()[0].find("value={"), std::string::npos);
+    EXPECT_NE(sink->lines()[0].find("[format error]"), std::string::npos);
+}
+
 // --- Level filtering: setLevel changes which messages pass ---
 TEST(LoggerTest, SetLevel_ChangesFilter) {
     auto sink = std::make_shared<StringSink>();

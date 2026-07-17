@@ -87,7 +87,7 @@ public:
         notifyAndSubscribe(true);
     }
 
-    const MeshTy *getMesh() const { return mesh_.get(); }
+    const std::shared_ptr<MeshTy> &getMesh() const { return mesh_; }
 
     const SkinComponent *getSkin() const { return skin_.get(); }
     SkinComponent *getSkin() { return skin_.get(); }

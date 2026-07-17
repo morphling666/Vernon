@@ -3,6 +3,7 @@
 //
 #include "decompose.h"
 #include "math/eigen_type.h"
+#include "utils/format.hpp"
 #include <iostream>
 #include <map>
 #include <stdexcept>

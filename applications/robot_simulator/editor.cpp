@@ -249,9 +249,9 @@ RobotSim::RobotSim()
     FileDialog *file_browser = gui.buildElement<FileDialog>("Browser");
     asset_window->addChild(file_browser);
 
-    file_browser->setSuffix(".obj;.stl;.gltf;.urdf;.sdf");
+    file_browser->setSuffix(".obj;.stl;.gltf;.glb;.urdf;.sdf");
     file_browser->select_file_handler = [this](const std::string &path) {
-        if (path.find(".gltf") != std::string::npos) {
+        if (path.find(".gltf") != std::string::npos || path.find(".glb") != std::string::npos) {
             loadSceneDescriptionFile(path);
         } else if (path.find(".urdf") != std::string::npos) {
             loadRobotDescriptionFile(path);

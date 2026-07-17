@@ -2,6 +2,7 @@
 #include "render/camera.h"
 #include "render/pass/csm.h"
 #include "render/pass/forward_shading.h"
+#include "render/pass/terrain_pass.h"
 
 namespace vernon {
 PyScene::PyScene(std::string name, PyGUI *py_gui) : scene_(std::move(name)), render_sys_(&scene_) {
@@ -9,7 +10,25 @@ PyScene::PyScene(std::string name, PyGUI *py_gui) : scene_(std::move(name)), ren
     setupUI(py_gui->getGUI());
 }
 
-void PyScene::addObject(vernon::PyObject *obj) { scene_.addObject(obj->getObject()); }
+PyScene::~PyScene() = default;
+
+void PyScene::addObject(PyObject *obj) { scene_.addObject(obj->getObject()); }
+
+void PyScene::addCamera(PyCamera *camera) {
+    // default actiavte in python scene
+    CameraId id = scene_.addCamera(camera->getCamera());
+    scene_.activeCameraById(id);
+}
+
+void PyScene::addTerrain(PyPlanet *planet) {
+    // renderer_ = std::make_unique<render::PlanetRenderer>(&planet->getPlanet());
+    // planet_pass_ = render_sys_.buildRenderPass<render::PlanetRenderPass>(scene_.renderContext(), renderer_.get());
+
+    // render_sys_.addDependency(shading_pass_, planet_pass_);
+}
+
+void PyScene::updateAnchor(f64 lat, f64 lon, f64 alt) { planet_pass_->update(GlobalPosition{lat, lon, alt}); }
+
 void PyScene::render() { render_sys_.update(); }
 
 void PyScene::setupScene() {
@@ -52,13 +71,13 @@ void PyScene::setupScene() {
 
     render::MeshPreProcessor &prep = render_sys_.preprocessor();
     // cubemap
-    auto *cubemap_pass = render_sys_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), faces);
-    auto *shadow_pass =
+    cubemap_pass_ = render_sys_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), faces);
+    shadow_pass_ =
         render_sys_.buildRenderPass<render::ShadowMapPass>(scene_.renderContext(), sun_light.get(), &prep, 2048, 2048);
-    auto *shading_pass = render_sys_.buildRenderPass<render::ForwardPass>(
-        scene_.renderContext(), &prep, shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
+    shading_pass_ = render_sys_.buildRenderPass<render::ForwardPass>(
+        scene_.renderContext(), &prep, shadow_pass_->lightVPPort(), shadow_pass_->shadowMapPort());
 
-    cubemap_pass->prolog = [this]() {
+    cubemap_pass_->prolog = [this]() {
         // after shadow pass, bind default framebuffer for cubemap pass and shading pass
         const render::FrameBuffer &framebuffer = scene_.framebuffer();
         VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
@@ -72,8 +91,8 @@ void PyScene::setupScene() {
     //     framebuffer.bind();
     //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     // };
-    render_sys_.addDependency(shadow_pass, cubemap_pass);
-    render_sys_.addDependency(cubemap_pass, shading_pass);
+    render_sys_.addDependency(shadow_pass_, cubemap_pass_);
+    render_sys_.addDependency(cubemap_pass_, shading_pass_);
     // render_sys_.addDependency(shadow_pass, shading_pass);
 }
 

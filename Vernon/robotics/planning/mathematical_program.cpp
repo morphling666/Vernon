@@ -3,6 +3,7 @@
 //
 #include "mathematical_program.h"
 #include "math/solvers/create_constraint.h"
+#include "utils/format.hpp"
 
 #include <cstddef>
 #include <limits>

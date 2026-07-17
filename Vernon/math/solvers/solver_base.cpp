@@ -2,6 +2,7 @@
 // Created by teh on 11/17/2024.
 //
 #include "solver_base.h"
+#include "utils/format.hpp"
 
 #include <limits>
 #include <utility>

@@ -3,6 +3,7 @@
 
 #include "arch/ui_system/application.h"
 #include "scene/scene.h"
+#include "utils/format.hpp"
 #include <filesystem>
 #include <gtest/gtest.h>
 

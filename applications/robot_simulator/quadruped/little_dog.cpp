@@ -3,6 +3,8 @@
 #include "math/solvers/osqp_solver.h"
 #include "robotics/controller/linear_quadratic_regulator.h"
 #include "robotics/urdf_loader.h"
+#include "utils/format.hpp"
+
 using namespace vernon;
 using namespace vernon::physics;
 

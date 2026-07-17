@@ -63,8 +63,7 @@ template <typename T> T fromLittleEndian(T v, bool swap) {
 
 #define BASIC_TYPE_DESERIALIZE(Type)                                                                                   \
     template <> void deserialize(BinaryDeserializer &s, Type &obj) {                                                   \
-        memcpy(&obj, s.str().data(), sizeof(Type));                                                                    \
-        s.str() = s.str().substr(sizeof(Type));                                                                        \
+        s.readBytes(reinterpret_cast<char *>(&obj), sizeof(Type));                                                     \
         obj = fromLittleEndian(obj, !hostIsLittleEndian());                                                            \
     }                                                                                                                  \
     template <> void deserialize(nlohmann::json &val, const std::string &name, Type &obj) {                            \
@@ -136,17 +135,7 @@ void serialize(BinarySerializer &s, const std::unordered_map<SerializableTypeA, 
 }
 
 template <typename DataType, i32 Rows, i32 Cols>
-void serialize(BinarySerializer &s, const Eigen::Matrix<DataType, Rows, Cols> &obj) {
-    i32 rows = obj.rows();
-    i32 cols = obj.cols();
-    serialize(s, rows);
-    serialize(s, cols);
-    for (i32 i = 0; i < rows; ++i) {
-        for (i32 j = 0; j < cols; ++j) {
-            serialize(s, obj(i, j));
-        }
-    }
-}
+void serialize(BinarySerializer &s, const Eigen::Matrix<DataType, Rows, Cols> &obj);
 
 template <typename DataType> void serialize(BinarySerializer &s, const Eigen::Quaternion<DataType> &obj) {
     serialize(s, obj.x());
@@ -316,20 +305,7 @@ void deserialize(BinaryDeserializer &s, std::unordered_map<SerializableTypeA, Se
 }
 
 template <typename DataType, i32 Rows, i32 Cols>
-void deserialize(BinaryDeserializer &s, Eigen::Matrix<DataType, Rows, Cols> &obj) {
-    i32 rows = 0;
-    i32 cols = 0;
-    deserialize(s, rows);
-    deserialize(s, cols);
-    obj.resize(rows, cols);
-    for (i32 i = 0; i < rows; ++i) {
-        for (i32 j = 0; j < cols; ++j) {
-            DataType tmp;
-            deserialize(s, tmp);
-            obj(i, j) = tmp;
-        }
-    }
-}
+void deserialize(BinaryDeserializer &s, Eigen::Matrix<DataType, Rows, Cols> &obj);
 
 template <typename DataType> void deserialize(BinaryDeserializer &s, Eigen::Quaternion<DataType> &obj) {
     DataType tmp;
@@ -359,6 +335,21 @@ template <> void deserialize(BinaryDeserializer &s, std::string &obj);
 class BinaryDeserializer {
 public:
     BinaryDeserializer(std::string bin) : binary_(std::move(bin)) {}
+
+    /// \brief Read raw bytes from the current cursor and advance it. O(n) in
+    /// the bytes read, NOT in the bytes remaining (the previous implementation
+    /// used substr() per primitive read, which made deserialization O(N^2) in
+    /// the file size — a 2 MB chunk took ~70 s on the first load).
+    void readBytes(char *dst, std::size_t n) {
+        if (pos_ + n > binary_.size()) {
+            std::cerr << "BinaryDeserializer: read past end (pos=" << pos_ << ", n=" << n << ", size=" << binary_.size()
+                      << ")" << std::endl;
+            return;
+        }
+        std::memcpy(dst, binary_.data() + pos_, n);
+        pos_ += n;
+    }
+
     template <typename SerializableType> void operator>>(SerializableType &obj) { deserialize(*this, obj); }
     template <typename SerializableType> void operator>>(SerializableType *obj) { deserialize(*this, obj); }
     template <typename SerializableType> void operator>>(std::vector<SerializableType> &obj) {
@@ -419,12 +410,87 @@ public:
         deserialize(*this, obj);
     }
     template <typename DataType> void operator>>(Eigen::Quaternion<DataType> &obj) { deserialize(*this, obj); }
-    void reset(std::string bin) { binary_ = std::move(bin); }
+    void reset(std::string bin) {
+        binary_ = std::move(bin);
+        pos_ = 0;
+    }
     std::string &str() { return binary_; }
+    std::size_t pos() const { return pos_; }
+    void setPos(std::size_t p) { pos_ = p; }
 
 private:
     std::string binary_;
+    std::size_t pos_{0};
 };
+
+template <typename DataType, i32 Rows, i32 Cols>
+void serialize(BinarySerializer &s, const Eigen::Matrix<DataType, Rows, Cols> &obj) {
+    i32 rows = obj.rows();
+    i32 cols = obj.cols();
+    serialize(s, rows);
+    serialize(s, cols);
+    const std::size_t count = static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
+    if constexpr (std::is_arithmetic_v<DataType>) {
+        // On-disk layout follows Eigen's default column-major storage order,
+        // so serialized layer_weight bytes match Matrix::data() directly.
+        if (count == 0) {
+            return;
+        }
+        const bool swap = !hostIsLittleEndian();
+        if (!swap) {
+            s.outStream().write(reinterpret_cast<const char *>(obj.data()),
+                                static_cast<std::streamsize>(count * sizeof(DataType)));
+        } else {
+            std::vector<DataType> buf(count);
+            for (std::size_t i = 0; i < count; ++i) {
+                buf[i] = toLittleEndian(obj.data()[i]);
+            }
+            s.outStream().write(reinterpret_cast<const char *>(buf.data()),
+                                static_cast<std::streamsize>(count * sizeof(DataType)));
+        }
+    } else {
+        for (i32 col = 0; col < cols; ++col) {
+            for (i32 row = 0; row < rows; ++row) {
+                serialize(s, obj(row, col));
+            }
+        }
+    }
+}
+
+template <typename DataType, i32 Rows, i32 Cols>
+void deserialize(BinaryDeserializer &s, Eigen::Matrix<DataType, Rows, Cols> &obj) {
+    i32 rows = 0;
+    i32 cols = 0;
+    deserialize(s, rows);
+    deserialize(s, cols);
+    obj.resize(rows, cols);
+    const std::size_t count = static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
+    if constexpr (std::is_arithmetic_v<DataType>) {
+        // Mirror the bulk serialize: bytes are in Eigen's default
+        // column-major data() order.
+        if (count == 0) {
+            return;
+        }
+        const bool swap = !hostIsLittleEndian();
+        if (!swap) {
+            s.readBytes(reinterpret_cast<char *>(obj.data()), count * sizeof(DataType));
+        } else {
+            std::vector<DataType> buf(count);
+            s.readBytes(reinterpret_cast<char *>(buf.data()), count * sizeof(DataType));
+            for (std::size_t i = 0; i < count; ++i) {
+                obj.data()[i] = fromLittleEndian(buf[i], true);
+            }
+        }
+    } else {
+        for (i32 col = 0; col < cols; ++col) {
+            for (i32 row = 0; row < rows; ++row) {
+                DataType tmp;
+                deserialize(s, tmp);
+                obj(row, col) = tmp;
+            }
+        }
+    }
+}
 
 /// \brief terrain data header
 struct BinaryHeader {

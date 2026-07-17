@@ -35,3 +35,8 @@ cmake-build-release-visual-studio
 cmake-build-debug-visual-studio
 cmake-build-debug
 cmake-build-release
+applications/robot/terrain_data/*
+applications/robot/osm_cache/*
+applications/robot/osm_data/*
+applications/robot/vision_debug/*
+applications/robot/global_terrain/*

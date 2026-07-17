@@ -2,6 +2,7 @@
 #ifndef EXPRESSION_H
 #define EXPRESSION_H
 
+#include "utils/format.hpp"
 #include "utils/option.hpp"
 #include "wrapper/python/src/py_env.h"
 #include <atomic>

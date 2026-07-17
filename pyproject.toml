@@ -16,39 +16,31 @@ dependencies = [
     "pyserial>=3.5",
     "clang-format==20.1.8",
     "cmakelang>=0.6.13",
-    "black>=26.3.1",
     "ruff>=0.15.6",
-    "onnxruntime==1.23.2",
-    "fastapi>=0.115.7",
-    "uvicorn>=0.29.0",
     "watchdog>=4.0.0",
     "requests>=2.28.1",
     "conan>=2.22.0",
-    "aiortc>=1.14.0"
+    "pytest>=9.0.3",
 ]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
 
 [tool.uv]
 python-preference = "managed"
 
 [project.optional-dependencies]
 desktop = [
-    "openai>=1.99.6",
-    "playsound==1.2.2",
-    "sounddevice>=0.5.2",
-    "pydub>=0.25.1",
-    "pyttsx3>=2.99",
-    "asyncpg>=0.31.0",
-    "awesome-depth-anything-3>=1.0",
-    "opencv-python>=4.11; sys_platform != 'darwin'",
-    "ultralytics>=8.3; sys_platform != 'darwin'",
-    "transformers>=4.57; sys_platform != 'darwin'",
-    "accelerate>=1.12; sys_platform != 'darwin'",
-    "pybullet>=3.2.7; sys_platform != 'darwin'",
+    "rasterio>=1.4.4",
     "cvxpy>=1.6.4; sys_platform != 'darwin'",
+    "osmium>=4.3.1",
+    "psycopg[binary]>=3.3.4",
+    "pybullet>=3.2.7; sys_platform != 'darwin'",
     "rsl-rl-lib>=2.3.0; sys_platform != 'darwin'",
-    "vosk>=0.3.45; sys_platform != 'darwin'",
     "torch==2.7.0; sys_platform != 'darwin'",
     "torchvision==0.22.0; sys_platform != 'darwin'",
+    "torchaudio==2.7.0; sys_platform != 'darwin'",
 ]
 # Uncomment this when you want to use isaaclab
 # isaaclab = ["isaaclab[isaacsim,all]==2.2.0; sys_platform != 'darwin'"]
@@ -58,6 +50,9 @@ torch = [
     { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
 torchvision = [
+    { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+torchaudio = [
     { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
 
@@ -71,13 +66,19 @@ name = "pypi-nvidia"
 url = "https://pypi.nvidia.com"
 explicit = true
 
-[tool.black]
-line-length = 80
-
 [tool.ruff]
 line-length = 80
-select = ["E", "F", "I", "B"]
 fix = true
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.setuptools.packages.find]
+where = ["frontend/python"]
+include = ["engine*", "device*", "legged_lab*"]
+
+[tool.setuptools.package-data]
+"engine.location" = ["configs/*.yaml"]
 
 # Optional future deps (commented)
 # "pin==3.8.0"

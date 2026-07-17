@@ -1,40 +1,149 @@
 #include "landscape.h"
-#include "utils/format.hpp"
 #include "utils/noise.h"
 #include <algorithm>
+#include <iomanip>
+#include <sstream>
+#include <unordered_map>
 
 using namespace vernon::geometry;
 
 namespace vernon {
 
+namespace {
+
+constexpr const char *k_spawn_fields_folder = "spawn_fields";
+constexpr const char *k_planet_ids_file = "planet_ids.bin";
+
+std::string fieldFilename(SpawnFieldId field_id) {
+    std::ostringstream out;
+    out << std::setw(16) << std::setfill('0') << field_id;
+    out << ".bin";
+    return out.str();
+}
+
+} // namespace
+
+const std::array<Eigen::Matrix3i, 6> Planet::permutation_matrix_ = [] {
+    std::array<Eigen::Matrix3i, 6> matrices;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// +X      0   (1,0,0)	        +Y	        +Z
+    /// [1, y, z].T = P*[u v 1].T
+    matrices[0] << 0, 0, 1, 1, 0, 0, 0, 1, 0;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// -X      1   (-1,0,0)	    -Y	        +Z
+    /// [-1, y, z].T = P*[u v 1].T
+    matrices[1] << 0, 0, -1, -1, 0, 0, 0, 1, 0;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// +Y	    2   (0,1,0)	        -X	        +Z
+    /// [x, 1, z].T = P*[u v 1].T
+    matrices[2] << -1, 0, 0, 0, 0, 1, 0, 1, 0;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// -Y	    3   (0,-1,0)	    +X	        +Z
+    /// [x, -1, z].T = P*[u v 1].T
+    matrices[3] << 1, 0, 0, 0, 0, -1, 0, 1, 0;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// +Z	    4   (0,0,1)	        +Y	        -X
+    /// [x, y, 1].T = P*[u v 1].T
+    matrices[4] << 0, -1, 0, 1, 0, 0, 0, 0, 1;
+    /// Face    Id	 Normal	   u direction	v direction
+    /// -Z	    5   (0,0,-1)	    +Y	        +X
+    /// [x, y, -1].T = P*[u v 1].T
+    matrices[5] << 0, 1, 0, 1, 0, 0, 0, 0, -1;
+    return matrices;
+}();
+
+void ObjectPayloadMetaData::serialize(BinarySerializer &serialier) const {
+    serialier << archetype;
+    serialier << data;
+}
+
+void ObjectPayloadMetaData::deserialize(BinaryDeserializer &deserializer) {
+    deserializer >> archetype;
+    deserializer >> data;
+}
+
 void MeshMetaData::serialize(BinarySerializer &serialier) const {
-    serialier << static_cast<u8>(kind);
-    serialier << center_height;
-    serialier << size;
-    serialier << orient;
+    serialier << label;
+    serialier << size_scale;
+    serialier << yaw;
+    serialier << payload;
 }
 
 void MeshMetaData::deserialize(BinaryDeserializer &deserializer) {
-    u8 raw_kind = 0;
-    deserializer >> raw_kind;
-    kind = static_cast<TerrainMeshKind>(raw_kind);
-    deserializer >> center_height;
-    deserializer >> size;
-    deserializer >> orient;
+    deserializer >> label;
+    deserializer >> size_scale;
+    deserializer >> yaw;
+    deserializer >> payload;
+}
+
+void SpawnTypeMetaData::serialize(BinarySerializer &serialier) const {
+    serialier << label;
+    serialier << weight;
+    serialier << scale_min;
+    serialier << scale_max;
+    serialier << payload;
+}
+
+void SpawnTypeMetaData::deserialize(BinaryDeserializer &deserializer) {
+    deserializer >> label;
+    deserializer >> weight;
+    deserializer >> scale_min;
+    deserializer >> scale_max;
+    deserializer >> payload;
+}
+
+void SpawnFieldPoint::serialize(BinarySerializer &serialier) const {
+    serialier << fid;
+    serialier << u;
+    serialier << v;
+}
+
+void SpawnFieldPoint::deserialize(BinaryDeserializer &deserializer) {
+    deserializer >> fid;
+    deserializer >> u;
+    deserializer >> v;
+}
+
+void SpawnFieldMetaData::serialize(BinarySerializer &serialier) const {
+    serialier << field_id;
+    serialier << category;
+    serialier << region_kind;
+    serialier << points;
+    serialier << radius_m;
+    serialier << seed;
+    serialier << spawn_types;
+    serialier << density;
+    serialier << max_count;
+    serialier << min_spacing;
+}
+
+void SpawnFieldMetaData::deserialize(BinaryDeserializer &deserializer) {
+    deserializer >> field_id;
+    deserializer >> category;
+    deserializer >> region_kind;
+    deserializer >> points;
+    deserializer >> radius_m;
+    deserializer >> seed;
+    deserializer >> spawn_types;
+    deserializer >> density;
+    deserializer >> max_count;
+    deserializer >> min_spacing;
 }
 
 void TerrainChunk::serialize(BinarySerializer &serialier) const {
+    serialier << version;
     serialier << height_map;
-    serialier << confidence;
     serialier << layer_weight;
     serialier << meshes;
+    serialier << field_ids;
 }
 
 void TerrainChunk::deserialize(BinaryDeserializer &deserializer) {
+    deserializer >> version;
     deserializer >> height_map;
-    deserializer >> confidence;
     deserializer >> layer_weight;
     deserializer >> meshes;
+    deserializer >> field_ids;
 }
 
 Eigen::Vector3d GlobalPosition::gpsToUnit(f64 latitude, f64 longitude) {
@@ -63,6 +172,10 @@ Eigen::Matrix3d GlobalPosition::getENUBasis() const {
     basis.col(1) = up.cross(east).normalized();
     basis.col(2) = up;
     return basis;
+}
+
+Eigen::Vector3d GlobalPosition::localToEcef(f64 radius, const Eigen::Vector3d &local_pos) const {
+    return gpsToUnit() * (radius + altitude) + getENUBasis() * local_pos;
 }
 
 Eigen::Matrix3d GlobalPosition::getENUBasisFromDirection(const Eigen::Vector3d &dir) {
@@ -194,10 +307,6 @@ TerrainChunkId Landscape::getChunkFlattenId(const utils::QuadNodeIndex &index) c
     return landscape_.getChunkFlattenId(index);
 }
 
-void Landscape::fromTerrainCells(std::unordered_map<std::pair<u32, u32>, TerrainCell> &cells) {
-    landscape_.fromTerrainCells(cells);
-}
-
 void Landscape::regionSelection(const TerrainCameraParam &camera, std::vector<TerrainChunkId> &chunks) const {
     landscape_.regionSelection(camera, chunks);
 }
@@ -208,30 +317,7 @@ Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::p
     for (i32 i = 0; i < 6; ++i) {
         landscapes_[i] = std::make_unique<LandscapeNode<Planet>>(this, i);
     }
-    /// Face    Id	 Normal	   u direction	v direction
-    /// +X      0   (1,0,0)	        +Y	        +Z
-    /// [1, y, z].T = P*[u v 1].T
-    permutation_matrix_[0] << 0, 0, 1, 1, 0, 0, 0, 1, 0;
-    /// Face    Id	 Normal	   u direction	v direction
-    /// -X      1   (-1,0,0)	    -Y	        +Z
-    /// [-1, y, z].T = P*[u v 1].T
-    permutation_matrix_[1] << 0, 0, -1, -1, 0, 0, 0, 1, 0;
-    /// Face    Id	 Normal	   u direction	v direction
-    /// +Y	    2   (0,1,0)	        -X	        +Z
-    /// [x, 1, z].T = P*[u v 1].T
-    permutation_matrix_[2] << -1, 0, 0, 0, 0, 1, 0, 1, 0;
-    /// Face    Id	 Normal	   u direction	v direction
-    /// -Y	    3   (0,-1,0)	    +X	        +Z
-    /// [x, -1, z].T = P*[u v 1].T
-    permutation_matrix_[3] << 1, 0, 0, 0, 0, -1, 0, 1, 0;
-    /// Face    Id	 Normal	   u direction	v direction
-    /// +Z	    4   (0,0,1)	        +Y	        -X
-    /// [x, y, 1].T = P*[u v 1].T
-    permutation_matrix_[4] << 0, -1, 0, 1, 0, 0, 0, 0, 1;
-    /// Face    Id	 Normal	   u direction	v direction
-    /// -Z	    5   (0,0,-1)	    +Y	        +X
-    /// [x, y, -1].T = P*[u v 1].T
-    permutation_matrix_[5] << 0, 1, 0, 1, 0, 0, 0, 0, -1;
+    loadPlanetIdsFromStorage();
     /// NOTE: Take cube face u,v as a,b, [-1,1]x[-1,1],
     /// sphere as uv, q is a direction of sphere, w is unit direction
     /// q = P*[u v 1] = P*[f_u(a, b), f_v(a, b), 1]
@@ -239,9 +325,10 @@ Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::p
 }
 
 TerrainChunkMeta Planet::estimateChunkMeta(u32 id, const utils::QuadNodeIndex &index) const {
-    // expose as config
-    f64 min_height = -1000.0;
-    f64 max_height = 9000.0;
+    // Conservative fallback for unloaded robot-terrain chunks. Real chunk
+    // metadata should eventually be stored beside terrain data and used here.
+    f64 min_height = -100.0;
+    f64 max_height = 500.0;
     f64 base_error = 9000.0; // Everest scale
 
     TerrainChunkMeta meta;
@@ -283,6 +370,86 @@ TerrainChunkMeta Planet::estimateChunkMeta(u32 id, const utils::QuadNodeIndex &i
 }
 
 std::filesystem::path Planet::getStorageFolder(u32 id) const { return storage_path_ / utils::format("face{}", id); }
+
+std::filesystem::path Planet::getSpawnFieldsStorageFolder() const { return storage_path_ / k_spawn_fields_folder; }
+
+std::filesystem::path Planet::getSpawnFieldStoragePath(SpawnFieldId field_id) const {
+    return getSpawnFieldsStorageFolder() / fieldFilename(field_id);
+}
+
+void Planet::loadPlanetIdsFromStorage() {
+    const auto path = storage_path_ / k_planet_ids_file;
+    if (!std::filesystem::exists(path)) {
+        return;
+    }
+    StableDeserializer deserializer;
+    deserializer.read(path.string(), next_field_id_);
+    if (next_field_id_ == 0) {
+        next_field_id_ = 1;
+    }
+}
+
+void Planet::writePlanetIdsToStorage() const {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::create_directories(storage_path_, ec);
+    const auto path = storage_path_ / k_planet_ids_file;
+    const auto tmp_path = path.string() + ".tmp";
+    StableSerializer serializer;
+    serializer.write(tmp_path, next_field_id_);
+    fs::rename(tmp_path, path, ec);
+    if (ec) {
+        fs::remove(path, ec);
+        ec.clear();
+        fs::rename(tmp_path, path, ec);
+    }
+}
+
+SpawnFieldId Planet::allocateSpawnFieldId() {
+    const SpawnFieldId field_id = next_field_id_;
+    ++next_field_id_;
+    writePlanetIdsToStorage();
+    return field_id;
+}
+
+bool Planet::readSpawnFieldFromStorage(SpawnFieldId field_id, SpawnFieldMetaData &field) const {
+    if (field_id == 0) {
+        return false;
+    }
+    const auto path = getSpawnFieldStoragePath(field_id);
+    if (!std::filesystem::exists(path)) {
+        return false;
+    }
+    StableDeserializer deserializer;
+    deserializer.read(path.string(), field);
+    if (field.field_id != field_id) {
+        return false;
+    }
+    return true;
+}
+
+bool Planet::loadSpawnField(SpawnFieldId field_id, SpawnFieldMetaData &field) const {
+    return readSpawnFieldFromStorage(field_id, field);
+}
+
+void Planet::writeSpawnFieldToStorage(const SpawnFieldMetaData &field) const {
+    namespace fs = std::filesystem;
+    if (field.field_id == 0) {
+        return;
+    }
+    const auto path = getSpawnFieldStoragePath(field.field_id);
+    std::error_code ec;
+    fs::create_directories(path.parent_path(), ec);
+    const auto tmp_path = path.string() + ".tmp";
+    StableSerializer serializer;
+    serializer.write(tmp_path, field);
+    fs::rename(tmp_path, path, ec);
+    if (ec) {
+        fs::remove(path, ec);
+        ec.clear();
+        fs::rename(tmp_path, path, ec);
+    }
+}
 
 void Planet::generateChunk(const GlobalPosition &gps) {
     u32 leaf_lod = lodNum() - 1;
@@ -353,7 +520,51 @@ void Planet::generateChunk(const GlobalPosition &gps) {
 }
 
 const TerrainChunk &Planet::loadChunk(u32 fid, const utils::QuadNodeIndex &index) const {
-    return landscapes_[fid]->loadChunk(index);
+    return landscapes_.at(fid)->loadChunk(index);
+}
+
+void Planet::assignTileData(u32 fid, const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
+                            const Eigen::MatrixXf &height,
+                            std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices) {
+    if (fid >= landscapes_.size()) {
+        return;
+    }
+    landscapes_.at(fid)->assignTileData(index, weights, height, indices[fid]);
+}
+
+SpawnFieldId Planet::addSpawnField(u32 fid, const SpawnFieldMetaData &field,
+                                   const std::unordered_set<std::pair<u32, u32>> &touched_global_cells,
+                                   std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices) {
+    if (fid >= landscapes_.size() || touched_global_cells.empty()) {
+        return 0;
+    }
+    SpawnFieldMetaData stored_field = field;
+    if (stored_field.field_id == 0) {
+        stored_field.field_id = allocateSpawnFieldId();
+    }
+    SpawnFieldMetaData existing_field;
+    if (readSpawnFieldFromStorage(stored_field.field_id, existing_field)) {
+        stored_field = std::move(existing_field);
+    }
+    writeSpawnFieldToStorage(stored_field);
+    const u32 leaf_lod = lod_num_ - 1;
+    const u32 resolution = 1U << resolution_power_;
+    std::unordered_set<std::pair<u32, u32>> touched_leaf_chunks;
+    for (const auto &[global_u, global_v] : touched_global_cells) {
+        touched_leaf_chunks.emplace(global_u / resolution, global_v / resolution);
+    }
+    for (const auto &[leaf_u, leaf_v] : touched_leaf_chunks) {
+        landscapes_.at(fid)->addSpawnField(utils::QuadNodeIndex{leaf_lod, leaf_u, leaf_v}, stored_field.field_id,
+                                           indices[fid]);
+    }
+    return stored_field.field_id;
+}
+
+void Planet::recordChunkFieldIds(u32 fid, const utils::QuadNodeIndex &index,
+                                 const std::unordered_set<SpawnFieldId> &field_ids) {
+    (void)fid;
+    (void)index;
+    (void)field_ids;
 }
 
 u32 Planet::lodNum() const { return lod_num_; }
@@ -376,11 +587,11 @@ void Planet::releaseChunkMemory(u32 num) {
 }
 
 utils::QuadNodeIndex Planet::getChunkIndex(u32 fid, TerrainChunkId flatten_id) const {
-    return landscapes_[fid]->getChunkIndex(flatten_id);
+    return landscapes_.at(fid)->getChunkIndex(flatten_id);
 }
 
 TerrainChunkId Planet::getChunkFlattenId(u32 fid, const utils::QuadNodeIndex &index) const {
-    return landscapes_[fid]->getChunkFlattenId(index);
+    return landscapes_.at(fid)->getChunkFlattenId(index);
 }
 
 Eigen::Vector3d Planet::getChunkCenter(u32 fid, const utils::QuadNodeIndex &index) const {
@@ -410,51 +621,23 @@ LandscapeNode<Planet> *Planet::getLandscape(u32 idx) {
     if (idx >= 6) {
         return nullptr;
     }
-    return landscapes_[idx].get();
+    return landscapes_.at(idx).get();
 }
+
+void Planet::flush(u32 fid, const std::vector<utils::QuadNodeIndex> &indices) { landscapes_.at(fid)->flush(indices); }
 
 void Planet::regionSelection(const TerrainCameraParam &camera,
                              std::unordered_map<u32, std::vector<TerrainChunkId>> &chunks) const {
     for (u32 i = 0; i < 6; ++i) {
-        landscapes_[i]->regionSelection(camera, chunks[i]);
+        landscapes_.at(i)->regionSelection(camera, chunks[i]);
     }
 }
 
 f64 Planet::sampleHeight(const Eigen::Vector3d &direction) const {
     u32 face = directionToFace(direction);
-    f64 x = direction.x();
-    f64 y = direction.y();
-    f64 z = direction.z();
-
-    // Cube-face UV in [-1,1] — same logic as mapToTile
-    f64 cu = 0;
-    f64 cv = 0;
-    switch (face) {
-    case 0:
-        cu = y / x;
-        cv = z / x;
-        break;
-    case 1:
-        cu = -y / -x;
-        cv = z / -x;
-        break;
-    case 2:
-        cu = -x / y;
-        cv = z / y;
-        break;
-    case 3:
-        cu = x / -y;
-        cv = z / -y;
-        break;
-    case 4:
-        cu = y / z;
-        cv = -x / z;
-        break;
-    default:
-        cu = y / -z;
-        cv = x / -z;
-        break;
-    }
+    const Eigen::Vector2d cube_uv = directionToCubeFaceUV(face, direction);
+    const f64 cu = cube_uv.x();
+    const f64 cv = cube_uv.y();
 
     f64 u_norm = (cu + 1.0) * 0.5;
     f64 v_norm = (cv + 1.0) * 0.5;
@@ -508,33 +691,20 @@ u32 Planet::directionToFace(const Eigen::Vector3d &direction) {
     return direction.z() > 0 ? 4 : 5;
 }
 
+Eigen::Vector3d Planet::directionToCubeFaceLocal(u32 face, const Eigen::Vector3d &direction) {
+    return permutation_matrix_[face].cast<f64>().transpose() * direction;
+}
+
+Eigen::Vector2d Planet::directionToCubeFaceUV(u32 face, const Eigen::Vector3d &direction) {
+    const Eigen::Vector3d local = directionToCubeFaceLocal(face, direction);
+    return {local.x() / local.z(), local.y() / local.z()};
+}
+
 std::tuple<u32, u32, u32> Planet::mapToTile(const Eigen::Vector3d &direction, u32 level) {
     u32 face = Planet::directionToFace(direction);
-    f64 x = direction.x();
-    f64 y = direction.y();
-    f64 z = direction.z();
-    // get face (u,v) in cube param space
-    f64 u = 0;
-    f64 v = 0;
-    if (face == 0) {
-        u = y / x;
-        v = z / x;
-    } else if (face == 1) {
-        u = -y / -x;
-        v = z / -x;
-    } else if (face == 2) {
-        u = -x / y;
-        v = z / y;
-    } else if (face == 3) {
-        u = x / -y;
-        v = z / -y;
-    } else if (face == 4) {
-        u = y / z;
-        v = -x / z;
-    } else {
-        u = y / -z;
-        v = x / -z;
-    }
+    const Eigen::Vector2d cube_uv = directionToCubeFaceUV(face, direction);
+    const f64 u = cube_uv.x();
+    const f64 v = cube_uv.y();
 
     // normalize [-1,1] to [0,1]
     f64 u_norm = (u + 1) / 2;
@@ -543,6 +713,15 @@ std::tuple<u32, u32, u32> Planet::mapToTile(const Eigen::Vector3d &direction, u3
     u32 i = std::clamp<u32>(std::floor(u_norm * tiles), 0, tiles - 1);
     u32 j = std::clamp<u32>(std::floor(v_norm * tiles), 0, tiles - 1);
     return {face, i, j};
+}
+
+std::tuple<u32, f64, f64> Planet::mapToTileFractional(const Eigen::Vector3d &direction, u32 level) {
+    u32 face = Planet::directionToFace(direction);
+    const Eigen::Vector2d cube_uv = directionToCubeFaceUV(face, direction);
+    const f64 u = cube_uv.x();
+    const f64 v = cube_uv.y();
+    f64 tiles = static_cast<f64>(1ull << level);
+    return {face, ((u + 1) / 2) * tiles, ((v + 1) / 2) * tiles};
 }
 
 } // namespace vernon

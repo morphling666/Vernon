@@ -8,11 +8,18 @@
 
 namespace vernon {
 
+struct AssetsData {
+    std::vector<std::pair<std::shared_ptr<Object>, DeformableMeshComponent *>> nodes;
+    std::vector<std::shared_ptr<Skeleton>> skeletons;
+    std::vector<AnimationClip> clips;
+};
 /// Builds engine-native objects (Object, Skeleton, SkinComponent, AnimationClip,
 /// materials) from a parsed GLTFParser and inserts them into a Scene.
 class GLTFSceneAdaptor {
 public:
     explicit GLTFSceneAdaptor(const GLTFData &data) : data_(data) {}
+
+    AssetsData buildAssetsData();
 
     void addToScene(Scene *scene, SkinAnimationSystem *anim_sys = nullptr);
 

@@ -28,10 +28,11 @@ template <> void serialize(BinarySerializer &s, const std::string &obj) {
 
 template <> void deserialize(BinaryDeserializer &s, std::string &obj) {
     int size = 0;
-    memcpy(&size, s.str().data(), sizeof(int));
-    s.str() = s.str().substr(sizeof(int));
-    obj = s.str().substr(0, size);
-    s.str() = s.str().substr(size);
+    s.readBytes(reinterpret_cast<char *>(&size), sizeof(int));
+    obj.assign(size, '\0');
+    if (size > 0) {
+        s.readBytes(obj.data(), static_cast<std::size_t>(size));
+    }
 }
 
 void StableSerializer::write(const std::string &filename) {
@@ -44,6 +45,8 @@ void StableSerializer::write(const std::string &filename) {
     serializer_ << header.endian;
     serializer_ << header.size;
     std::string header_bin = serializer_.str();
+    auto path = std::filesystem::path(filename);
+    std::filesystem::create_directories(path.parent_path());
     std::ofstream file_stream(filename, std::ios::binary);
     file_stream << header_bin << bin;
     // clear
