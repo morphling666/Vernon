@@ -142,10 +142,10 @@ jobs:
       - name: Build project
         run: |
           cd build
-          cmake --build . --config Release --target veditor -- /m  # Build Editor
+          cmake --build . --config Release --target veditor --parallel 4  # Build Editor
       
       # tests on windows have problem, disable in current stage
       - name: Run tests
         run: |
           cd build
-          cmake --build . --config Release --target tests
+          cmake --build . --config Release --target tests --parallel 4

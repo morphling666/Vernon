@@ -1,7 +1,9 @@
+#include "material.h"
+
 #include "asset/asset_service.h"
 #include "env.h"
 #include "logger/logger.h"
-#include <fstream>
+#include "render/asset/texture/texture_asset_provider.h"
 
 namespace vernon::render {
 
@@ -97,11 +99,13 @@ void BlinnPhongMaterial::loadUniformData(Shader &shader) const {
 
 static void initPBRFallbackTextures(Texture2D &albedo, Texture2D &normal, Texture2D &emissive, Texture2D &occlusion,
                                     Texture2D &roughness_metallic, Texture2D &emu, Texture2D &eavg) {
-    if (asset::AssetService::initialized()) {
-        auto loaded_emu = asset::AssetService::importTexture2D(
-            vernon_base_dir + "assets/builtin/textures/pbr_lut/Eu.png", {}, true, asset::TextureColorSpace::Linear);
-        auto loaded_eavg = asset::AssetService::importTexture2D(
-            vernon_base_dir + "assets/builtin/textures/pbr_lut/Eavg.png", {}, true, asset::TextureColorSpace::Linear);
+    auto texture_provider = asset::AssetService::provider<Texture2DProvider>();
+    if (texture_provider) {
+        auto &provider = texture_provider.unwrap().get();
+        auto loaded_emu = provider.import(vernon_base_dir + "assets/builtin/textures/pbr_lut/Eu.png", {}, true,
+                                          TextureColorSpace::Linear);
+        auto loaded_eavg = provider.import(vernon_base_dir + "assets/builtin/textures/pbr_lut/Eavg.png", {}, true,
+                                           TextureColorSpace::Linear);
         if (!loaded_emu || !loaded_eavg) {
             VERNON_PANIC("Failed to import built-in PBR lookup textures");
         }

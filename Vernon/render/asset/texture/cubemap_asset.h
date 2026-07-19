@@ -1,7 +1,7 @@
 #ifndef VERNON_CUBEMAP_ASSET_H
 #define VERNON_CUBEMAP_ASSET_H
 
-#include "asset/texture/texture_asset.h"
+#include "render/asset/texture/texture_asset.h"
 
 #include <array>
 #include <filesystem>
@@ -9,7 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace vernon::asset {
+namespace vernon::render {
 
 inline constexpr u32 cubemap_manifest_version = 1;
 inline constexpr u16 cubemap_cache_version = 1;
@@ -75,6 +75,6 @@ private:
     std::unordered_map<std::string, std::string> manifest_to_id_;
 };
 
-} // namespace vernon::asset
+} // namespace vernon::render
 
 #endif

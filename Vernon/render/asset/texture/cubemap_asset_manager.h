@@ -1,13 +1,13 @@
 #ifndef VERNON_CUBEMAP_ASSET_MANAGER_H
 #define VERNON_CUBEMAP_ASSET_MANAGER_H
 
-#include "asset/texture/cubemap_asset.h"
+#include "render/asset/texture/cubemap_asset.h"
 #include "render/texture.h"
 
 #include <memory>
 #include <unordered_map>
 
-namespace vernon::asset {
+namespace vernon::render {
 
 class CubeMapAssetManager {
 public:
@@ -33,6 +33,6 @@ private:
     std::unordered_map<u64, render::TextureCubeMap> gpu_cache_;
 };
 
-} // namespace vernon::asset
+} // namespace vernon::render
 
 #endif

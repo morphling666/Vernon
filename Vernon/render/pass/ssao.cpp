@@ -78,9 +78,9 @@ void SSAOPass::render() {
     Eigen::Vector2f noise_scale((float)scene->width() / 4.0, (float)scene->height() / 4.0);
     // 2. generate SSAO texture
     // ------------------------
-    VernonOpenGLBackend.glViewport(0, 0, ssao_fb.width(), ssao_fb.height());
+    glViewport(0, 0, ssao_fb.width(), ssao_fb.height());
     ssao_fb.bind();
-    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT);
+    glClear(GL_COLOR_BUFFER_BIT);
     ssao_shader.shaderBind();
     // Send kernel + rotation
     for (unsigned int i = 0; i < 64; ++i) {
@@ -112,9 +112,9 @@ void SSAOPass::render() {
 
     // 3. blur SSAO texture to remove noise
     // ------------------------------------
-    VernonOpenGLBackend.glViewport(0, 0, ssao_blur_fb.width(), ssao_blur_fb.height());
+    glViewport(0, 0, ssao_blur_fb.width(), ssao_blur_fb.height());
     ssao_blur_fb.bind();
-    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT);
+    glClear(GL_COLOR_BUFFER_BIT);
     ssao_blur_shader.shaderBind();
     int ssao_color_sampler = ssao_shader.allocateSamplerID();
     ssao_blur_shader.SetUniformLocation(&ssao_color_sampler, UniformType::Sampler2D, 1, "ssaoInput");

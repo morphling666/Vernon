@@ -1,9 +1,9 @@
-#ifndef SHADER_H
-#define SHADER_H
+#ifndef VERNON_RENDER_SHADER_H
+#define VERNON_RENDER_SHADER_H
 
 #include "backends/OpenGL/opengl_impl.h"
 #include "utils/common.hpp"
-#include "utils/types.h"
+
 #include <optional>
 #include <set>
 #include <string>

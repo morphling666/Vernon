@@ -59,7 +59,7 @@ TEST_F(TextureAssetGpuTest, UploadsCookedMipsAndDeduplicatesGpuTexture) {
     EXPECT_TRUE(AssetService::validate());
 
     render::Texture2D external = *first.unwrap();
-    AssetService::clearGpu();
+    ASSERT_TRUE(AssetService::clear());
     EXPECT_TRUE(external.valid());
 }
 

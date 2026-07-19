@@ -3,6 +3,8 @@ cmake_minimum_required(VERSION 3.11)
 project(render)
 
 file(GLOB BASE_SOURCE *.cpp)
+file(GLOB ASSET_SOURCE asset/*.cpp)
+file(GLOB TEXTURE_ASSET_SOURCE asset/texture/*.cpp)
 file(GLOB LIGHT_SOURCE light/*.cpp)
 file(GLOB MATERIAL_SOURCE material/*.cpp)
 file(GLOB PASS_SOURCE pass/*.cpp)
@@ -10,6 +12,8 @@ file(GLOB OPENGL_SOURCE ../backends/OpenGL/*.cpp)
 
 set(RENDER_SOURCE
     ${BASE_SOURCE}
+    ${ASSET_SOURCE}
+    ${TEXTURE_ASSET_SOURCE}
     ${LIGHT_SOURCE}
     ${MATERIAL_SOURCE}
     ${PASS_SOURCE}

@@ -42,7 +42,7 @@ Normal build and run on windows_build on windows, linux_build on linux and
 osx_build on MacOs:
 ```bash
 cd <build_dir>
-cmake --build . --config Release --target tests
+cmake --build . --config Release --target tests --parallel 4
 ```
 
 ## Fuzz Testing(Only on MacOS)

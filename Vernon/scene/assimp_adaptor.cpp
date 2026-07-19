@@ -1,5 +1,6 @@
 #include "assimp_adaptor.h"
 #include "asset/asset_service.h"
+#include "render/asset/texture/texture_asset_provider.h"
 #include "utils/format.hpp"
 #include "utils/option.hpp"
 
@@ -12,8 +13,12 @@ namespace vernon {
 namespace {
 
 render::Texture2D importTexture(const std::filesystem::path &path, bool srgb) {
-    auto imported = asset::AssetService::importTexture2D(
-        path, {}, true, srgb ? asset::TextureColorSpace::SRGB : asset::TextureColorSpace::Linear);
+    auto provider = asset::AssetService::provider<render::Texture2DProvider>();
+    if (!provider) {
+        VERNON_PANIC("Failed to query Texture2DProvider: {}", provider.unwrap_err());
+    }
+    auto imported = provider.unwrap().get().import(
+        path, {}, true, srgb ? render::TextureColorSpace::SRGB : render::TextureColorSpace::Linear);
     if (!imported) {
         VERNON_PANIC("Failed to import material Texture2D '{}': {}", path.string(), imported.unwrap_err());
     }

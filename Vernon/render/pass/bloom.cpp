@@ -108,7 +108,7 @@ void BloomPass::renderDownsamples(const Texture2D &src_texture) {
         const BloomMip &mip = mip_chain[i];
         glViewport(0, 0, mip.size.x(), mip.size.y());
         _framebuffer.bindWithTexture(mip.texture, GL_COLOR_ATTACHMENT0);
-        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT);
+        glClear(GL_COLOR_BUFFER_BIT);
         // Render screen-filled quad of resolution of current mip
         RenderPass::renderQuad();
 
@@ -131,8 +131,8 @@ void BloomPass::renderUpsamples(float filter_radius) {
     upsample_shader.SetUniformLocation(&filter_radius, UniformType::Float, 1, "filterRadius");
 
     // Enable additive blending
-    VernonOpenGLBackend.glEnable(GL_BLEND);
-    VernonOpenGLBackend.glBlendFunc(GL_ONE, GL_ONE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
     glBlendEquation(GL_FUNC_ADD);
 
     int sampler = upsample_shader.allocateSamplerID();
@@ -145,9 +145,9 @@ void BloomPass::renderUpsamples(float filter_radius) {
         mip.texture.bindTexture(GL_TEXTURE0 + sampler);
 
         // Set framebuffer render target (we write to this texture)
-        VernonOpenGLBackend.glViewport(0, 0, next_mip.size.x(), next_mip.size.y());
+        glViewport(0, 0, next_mip.size.x(), next_mip.size.y());
         _framebuffer.bindWithTexture(next_mip.texture, GL_COLOR_ATTACHMENT0);
-        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT);
+        glClear(GL_COLOR_BUFFER_BIT);
         // Render screen-filled quad of resolution of current mip
         RenderPass::renderQuad();
 
@@ -156,7 +156,7 @@ void BloomPass::renderUpsamples(float filter_radius) {
 
     // Disable additive blending
     // glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-    // VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    // glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDisable(GL_BLEND);
     upsample_shader.shaderRelease();
 }
@@ -177,10 +177,10 @@ void BloomPass::render() {
     const FrameBuffer &default_framebuffer = scene->framebuffer();
     renderBloomTexture(default_framebuffer.texture(GL_COLOR_ATTACHMENT1), bloom_filter_radius);
 
-    VernonOpenGLBackend.glViewport(0, 0, default_framebuffer.width(), default_framebuffer.height());
+    glViewport(0, 0, default_framebuffer.width(), default_framebuffer.height());
     default_framebuffer.bind();
 
-    // VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    // glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     bloom_shader.shaderBind();
 
     int color_sampler = bloom_shader.allocateSamplerID();

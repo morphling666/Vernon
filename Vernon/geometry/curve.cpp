@@ -45,16 +45,16 @@ void Curve::draw(int idx, vector<GLfloat> &point, int mode) {
         point[3 * i + 1] = point[3 * i + 1] / 600;
     }
     unsigned int VBO, VAO;
-    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
-    VernonOpenGLBackend.glGenBuffers(1, &VBO);
-    VernonOpenGLBackend.glBindVertexArray(VAO);
-    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, 3 * idx * sizeof(GLfloat), point.data(), GL_STATIC_DRAW);
-    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    VernonOpenGLBackend.glEnableVertexAttribArray(0);
-    VernonOpenGLBackend.glDrawArrays(mode, 0, idx); // draw point
-    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
-    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, 3 * idx * sizeof(GLfloat), point.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    glDrawArrays(mode, 0, idx); // draw point
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
 }
 
 void Curve::draw(CurveFitMode mode, CurveStrideMode submode, CurveFitMethod method) {

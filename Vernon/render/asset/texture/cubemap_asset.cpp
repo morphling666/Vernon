@@ -10,7 +10,7 @@
 #include <iomanip>
 #include <sstream>
 
-namespace vernon::asset {
+namespace vernon::render {
 namespace {
 
 constexpr u32 cache_magic = 0x42554356; // "VCUB"
@@ -464,4 +464,4 @@ const CubeMapAssetDescriptor *CubeMapAssetRegistry::find(const std::string &asse
     return found == descriptors_.end() ? nullptr : &found->second;
 }
 
-} // namespace vernon::asset
+} // namespace vernon::render

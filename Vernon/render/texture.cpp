@@ -1,7 +1,6 @@
 #include "texture.h"
-
+#include "backends/OpenGL/opengl_graphics_device.h"
 #include "render/graphics_runtime.h"
-#include "utils/format.hpp"
 
 namespace vernon::render {
 namespace {

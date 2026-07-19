@@ -1,4 +1,5 @@
 #include "asset/asset_service.h"
+#include "render/asset/texture/texture_asset_provider.h"
 #include "scene/scene.h"
 #include "utils/format.hpp"
 #include "utils/sample_algorithm.h"
@@ -437,11 +438,14 @@ void Terrain::generate() {
     erosion.run();
 
     std::shared_ptr<render::PBRMaterial> material = std::make_shared<render::PBRMaterial>(0.9, 0.1);
-    auto albedo =
-        asset::AssetService::importTexture2D(vernon_base_dir + "assets/builtin/models/gltf/cave/siEoZ_2K_Albedo.jpg");
-    auto normal = asset::AssetService::importTexture2D(vernon_base_dir +
-                                                           "assets/builtin/models/gltf/cave/siEoZ_2K_Normal_LOD0.jpg",
-                                                       {}, false, asset::TextureColorSpace::Linear);
+    auto provider = asset::AssetService::provider<render::Texture2DProvider>();
+    if (!provider) {
+        VERNON_PANIC("Failed to query Texture2DProvider: {}", provider.unwrap_err());
+    }
+    auto &texture_provider = provider.unwrap().get();
+    auto albedo = texture_provider.import(vernon_base_dir + "assets/builtin/models/gltf/cave/siEoZ_2K_Albedo.jpg");
+    auto normal = texture_provider.import(vernon_base_dir + "assets/builtin/models/gltf/cave/siEoZ_2K_Normal_LOD0.jpg",
+                                          {}, false, render::TextureColorSpace::Linear);
     if (!albedo || !normal) {
         VERNON_PANIC("Failed to import procedural terrain textures");
     }

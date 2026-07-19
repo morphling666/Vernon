@@ -1,6 +1,7 @@
 #include "object_loader.h"
 #include "asset/asset_service.h"
 #include "logger/logger.h"
+#include "render/asset/texture/texture_asset_provider.h"
 
 using namespace vernon::geometry;
 
@@ -8,8 +9,12 @@ namespace vernon {
 namespace render {
 
 namespace {
-Texture2D importTexture(const std::filesystem::path &path, asset::TextureColorSpace color_space) {
-    auto imported = asset::AssetService::importTexture2D(path, {}, true, color_space);
+Texture2D importTexture(const std::filesystem::path &path, TextureColorSpace color_space) {
+    auto provider = asset::AssetService::provider<Texture2DProvider>();
+    if (!provider) {
+        VERNON_PANIC("Failed to query Texture2DProvider: {}", provider.unwrap_err());
+    }
+    auto imported = provider.unwrap().get().import(path, {}, true, color_space);
     if (!imported) {
         VERNON_PANIC("Failed to import MTL Texture2D '{}': {}", path.string(), imported.unwrap_err());
     }
@@ -100,7 +105,7 @@ void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
                 std::replace(value.begin(), value.end(), '\\', '/');
                 std::filesystem::path diffuse_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setDiffuseMap(importTexture(diffuse_texture, asset::TextureColorSpace::SRGB));
+                    mtl.sharedWrite()->setDiffuseMap(importTexture(diffuse_texture, TextureColorSpace::SRGB));
                 }
             } else if (value == "map_Ks") {
                 ss >> value;
@@ -108,8 +113,7 @@ void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
                 std::replace(value.begin(), value.end(), '\\', '/');
                 std::filesystem::path specular_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setSpecularMap(
-                        importTexture(specular_texture, asset::TextureColorSpace::Linear));
+                    mtl.sharedWrite()->setSpecularMap(importTexture(specular_texture, TextureColorSpace::Linear));
                 }
             } else if (value == "map_Bump") {
                 ss >> value;

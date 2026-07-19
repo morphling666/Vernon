@@ -1,6 +1,6 @@
 #include "texture_asset_provider.h"
 
-namespace vernon::asset {
+namespace vernon::render {
 
 Texture2DProvider::Texture2DProvider(render::TextureStorage &resident_storage, render::TextureStorage &virtual_storage)
     : resident_storage_(resident_storage), virtual_storage_(virtual_storage),
@@ -29,8 +29,8 @@ Result<Unit, std::string> Texture2DProvider::mount(const std::filesystem::path &
     return Ok(unit);
 }
 
-Result<AssetHandle<render::Texture2D>, std::string> Texture2DProvider::load(const AssetId &asset_id,
-                                                                            const AssetLoadOptions &options) {
+Result<asset::AssetHandle<Texture2D>, std::string> Texture2DProvider::load(const asset::AssetId &asset_id,
+                                                                           const asset::AssetLoadOptions &options) {
     auto valid_id = asset_id.validate();
     if (!valid_id) {
         return Err(std::move(valid_id).unwrap_err());
@@ -43,7 +43,7 @@ Result<AssetHandle<render::Texture2D>, std::string> Texture2DProvider::load(cons
         const u64 hash = texture2DContentHash(*descriptor);
         const auto cached = resources_.find(hash);
         if (cached != resources_.end()) {
-            return Ok(AssetHandle<render::Texture2D>(asset_id, cached->second, hash));
+            return Ok(asset::AssetHandle<Texture2D>(asset_id, cached->second, hash));
         }
         auto loaded = mount.manager->loadGpu(asset_id.string(), options.allow_compile);
         if (!loaded) {
@@ -51,17 +51,17 @@ Result<AssetHandle<render::Texture2D>, std::string> Texture2DProvider::load(cons
         }
         auto resource = std::make_shared<render::Texture2D>(std::move(loaded).unwrap());
         resources_[hash] = resource;
-        return Ok(AssetHandle<render::Texture2D>(asset_id, std::move(resource), hash));
+        return Ok(asset::AssetHandle<Texture2D>(asset_id, std::move(resource), hash));
     }
     return Err("Unknown Texture2D asset id: " + asset_id.string());
 }
 
-Result<AssetHandle<render::Texture2D>, std::string> Texture2DProvider::uploadTransient(Texture2DAssetData data,
-                                                                                       AssetId id) {
+Result<asset::AssetHandle<Texture2D>, std::string> Texture2DProvider::uploadTransient(Texture2DAssetData data,
+                                                                                      asset::AssetId id) {
     const u64 hash = data.content_hash;
     const auto cached = resources_.find(hash);
     if (cached != resources_.end()) {
-        return Ok(AssetHandle<render::Texture2D>(std::move(id), cached->second, hash));
+        return Ok(asset::AssetHandle<Texture2D>(std::move(id), cached->second, hash));
     }
     auto uploaded = transient_manager_->upload(data);
     if (!uploaded) {
@@ -69,10 +69,10 @@ Result<AssetHandle<render::Texture2D>, std::string> Texture2DProvider::uploadTra
     }
     auto resource = std::make_shared<render::Texture2D>(std::move(uploaded).unwrap());
     resources_[hash] = resource;
-    return Ok(AssetHandle<render::Texture2D>(std::move(id), std::move(resource), hash));
+    return Ok(asset::AssetHandle<Texture2D>(std::move(id), std::move(resource), hash));
 }
 
-Result<AssetHandle<render::Texture2D>, std::string>
+Result<asset::AssetHandle<Texture2D>, std::string>
 Texture2DProvider::import(const std::filesystem::path &source, const render::TextureSamplerDescriptor2D &sampler,
                           bool flip_y, TextureColorSpace color_space, bool generate_mips) {
     auto compiled = transient_compiler_.compileFile(source, sampler, flip_y, color_space, generate_mips);
@@ -80,11 +80,11 @@ Texture2DProvider::import(const std::filesystem::path &source, const render::Tex
         return Err(std::move(compiled).unwrap_err());
     }
     Texture2DAssetData data = std::move(compiled).unwrap();
-    AssetId id("transient/texture2d/" + texture2DHashString(data.content_hash));
+    asset::AssetId id("transient/texture2d/" + texture2DHashString(data.content_hash));
     return uploadTransient(std::move(data), std::move(id));
 }
 
-Result<AssetHandle<render::Texture2D>, std::string>
+Result<asset::AssetHandle<Texture2D>, std::string>
 Texture2DProvider::import(const u8 *encoded, usize byte_count, const render::TextureSamplerDescriptor2D &sampler,
                           bool flip_y, TextureColorSpace color_space, bool generate_mips) {
     auto compiled =
@@ -93,7 +93,7 @@ Texture2DProvider::import(const u8 *encoded, usize byte_count, const render::Tex
         return Err(std::move(compiled).unwrap_err());
     }
     Texture2DAssetData data = std::move(compiled).unwrap();
-    AssetId id("transient/texture2d/" + texture2DHashString(data.content_hash));
+    asset::AssetId id("transient/texture2d/" + texture2DHashString(data.content_hash));
     return uploadTransient(std::move(data), std::move(id));
 }
 
@@ -112,7 +112,7 @@ Result<Unit, std::string> Texture2DProvider::validate() const {
     return Ok(unit);
 }
 
-void Texture2DProvider::clearGpu() {
+void Texture2DProvider::clear() {
     resources_.clear();
     transient_manager_->clearGpu();
     for (auto &mount : mounts_) {
@@ -145,8 +145,8 @@ Result<Unit, std::string> CubeMapProvider::mount(const std::filesystem::path &as
     return Ok(unit);
 }
 
-Result<AssetHandle<render::TextureCubeMap>, std::string> CubeMapProvider::load(const AssetId &asset_id,
-                                                                               const AssetLoadOptions &options) {
+Result<asset::AssetHandle<TextureCubeMap>, std::string> CubeMapProvider::load(const asset::AssetId &asset_id,
+                                                                              const asset::AssetLoadOptions &options) {
     auto valid_id = asset_id.validate();
     if (!valid_id) {
         return Err(std::move(valid_id).unwrap_err());
@@ -159,7 +159,7 @@ Result<AssetHandle<render::TextureCubeMap>, std::string> CubeMapProvider::load(c
         const u64 hash = cubeMapContentHash(*descriptor);
         const auto cached = resources_.find(hash);
         if (cached != resources_.end()) {
-            return Ok(AssetHandle<render::TextureCubeMap>(asset_id, cached->second, hash));
+            return Ok(asset::AssetHandle<TextureCubeMap>(asset_id, cached->second, hash));
         }
         auto loaded = mount.manager->loadGpu(asset_id.string(), options.allow_compile);
         if (!loaded) {
@@ -167,7 +167,7 @@ Result<AssetHandle<render::TextureCubeMap>, std::string> CubeMapProvider::load(c
         }
         auto resource = std::make_shared<render::TextureCubeMap>(std::move(loaded).unwrap());
         resources_[hash] = resource;
-        return Ok(AssetHandle<render::TextureCubeMap>(asset_id, std::move(resource), hash));
+        return Ok(asset::AssetHandle<TextureCubeMap>(asset_id, std::move(resource), hash));
     }
     return Err("Unknown CubeMap asset id: " + asset_id.string());
 }
@@ -187,11 +187,11 @@ Result<Unit, std::string> CubeMapProvider::validate() const {
     return Ok(unit);
 }
 
-void CubeMapProvider::clearGpu() {
+void CubeMapProvider::clear() {
     resources_.clear();
     for (auto &mount : mounts_) {
         mount.manager->clearGpu();
     }
 }
 
-} // namespace vernon::asset
+} // namespace vernon::render

@@ -1,5 +1,7 @@
 #include "gltf_adaptor.h"
+#include "asset/asset_service.h"
 #include "logger/logger.h"
+#include "render/asset/texture/texture_asset_provider.h"
 #include <unordered_map>
 #include <unordered_set>
 
@@ -24,18 +26,21 @@ render::Texture2D GLTFSceneAdaptor::importTexture(int image_source, int sampler_
         VERNON_PANIC("glTF texture references an invalid image");
     }
     const auto &image = data_.gltfImage[static_cast<usize>(image_source)];
+    auto texture_provider = asset::AssetService::provider<render::Texture2DProvider>();
+    if (!texture_provider) {
+        VERNON_PANIC("Failed to query Texture2DProvider: {}", texture_provider.unwrap_err());
+    }
+    auto &provider = texture_provider.unwrap().get();
     Result<asset::AssetHandle<render::Texture2D>, std::string> imported = Err("glTF image has no source");
     if (image.bufferView != -1) {
         const auto &view = data_.gltfBufferView[static_cast<usize>(image.bufferView)];
         const auto *encoded = reinterpret_cast<const u8 *>(
             data_.gltfBufferData[static_cast<usize>(view.buffer)].data() + view.byteOffset);
-        imported = asset::AssetService::importTexture2D(
-            encoded, static_cast<usize>(view.byteLength), textureSampler(data_, sampler_id), false,
-            srgb ? asset::TextureColorSpace::SRGB : asset::TextureColorSpace::Linear);
+        imported = provider.import(encoded, static_cast<usize>(view.byteLength), textureSampler(data_, sampler_id),
+                                   false, srgb ? render::TextureColorSpace::SRGB : render::TextureColorSpace::Linear);
     } else if (!image.uri.empty()) {
-        imported = asset::AssetService::importTexture2D(image.uri, textureSampler(data_, sampler_id), false,
-                                                        srgb ? asset::TextureColorSpace::SRGB
-                                                             : asset::TextureColorSpace::Linear);
+        imported = provider.import(image.uri, textureSampler(data_, sampler_id), false,
+                                   srgb ? render::TextureColorSpace::SRGB : render::TextureColorSpace::Linear);
     }
     if (!imported) {
         VERNON_PANIC("Failed to import glTF Texture2D: {}", imported.unwrap_err());

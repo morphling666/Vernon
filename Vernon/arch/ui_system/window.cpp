@@ -1,12 +1,14 @@
 #include "arch/ui_system/window.h"
 #include "application.h"
-#include "backends/OpenGL/opengl_impl.h"
+#include "backends/OpenGL/opengl_graphics_device.h"
 #include "imgui.h"
 #include "imgui_impl_opengl3.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_internal.h"
 #include "logger/logger.h"
 #include "render/graphics_runtime.h"
+
+#include <SDL3/SDL.h>
 
 namespace vernon {
 
@@ -146,21 +148,19 @@ MainWindow::MainWindow(std::string name, int width, int height, GUIDisplayFlags 
     SDL_ShowWindow(window_);
 
     // get the actual opengl version
-    info = OpenGLBackend::getOpenGLVersionInfo().value();
+    info = render::OpenGLGraphicsDevice::getOpenGLVersionInfo().value();
 #if defined(IMGUI_IMPL_OPENGL_ES2) || defined(IMGUI_IMPL_OPENGL_ES3)
     glsl_version_ = "#version 300 es";
     // glsl_version_ = utils::format("#version {} es", info.glsl_version);
 #else
     glsl_version_ = utils::format("#version {}", info.glsl_version);
 #endif
-    context_ = std::make_shared<OpenGLContext>();
     auto initialized = render::GraphicsRuntime::initialize(render::GraphicsBackend::OpenGL);
     if (!initialized) {
         VERNON_PANIC("Failed to initialize graphics runtime: {}", initialized.unwrap_err());
         return;
     }
     owns_graphics_runtime_ = true;
-    OpenGLContext::makeContextCurrent(context_.get());
     begin();
 }
 

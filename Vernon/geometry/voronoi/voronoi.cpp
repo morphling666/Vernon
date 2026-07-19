@@ -110,17 +110,17 @@ void Voronoi::drawPoints(const render::FrameBuffer &framebuffer, render::Shader 
         ++i;
     }
     unsigned int VBO, VAO;
-    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
-    VernonOpenGLBackend.glGenBuffers(1, &VBO);
-    VernonOpenGLBackend.glBindVertexArray(VAO);
-    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, 3 * n * sizeof(GLfloat), point, GL_STATIC_DRAW);
-    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    VernonOpenGLBackend.glEnableVertexAttribArray(0);
-    VernonOpenGLBackend.glDrawArrays(GL_POINTS, 0, n); // draw point
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, 3 * n * sizeof(GLfloat), point, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    glDrawArrays(GL_POINTS, 0, n); // draw point
     // shader.release();
-    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
-    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
     delete[] point;
 }
 
@@ -159,16 +159,16 @@ void Voronoi::drawBeachLine(const render::FrameBuffer &framebuffer, render::Shad
     shader.shaderBind();
     int sz = lines.size();
     unsigned int VBO, VAO;
-    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
-    VernonOpenGLBackend.glGenBuffers(1, &VBO);
-    VernonOpenGLBackend.glBindVertexArray(VAO);
-    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, sz * sizeof(GLfloat), lines.data(), GL_STATIC_DRAW);
-    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    VernonOpenGLBackend.glEnableVertexAttribArray(0);
-    VernonOpenGLBackend.glDrawArrays(GL_LINE_STRIP, 0, sz / 3); // draw point
-    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
-    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, sz * sizeof(GLfloat), lines.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    glDrawArrays(GL_LINE_STRIP, 0, sz / 3); // draw point
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
     shader.shaderRelease();
 }
 

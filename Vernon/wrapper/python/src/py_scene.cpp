@@ -72,16 +72,16 @@ void PyScene::setupScene() {
     cubemap_pass_->prolog = [this]() {
         // after shadow pass, bind default framebuffer for cubemap pass and shading pass
         const render::FrameBuffer &framebuffer = scene_.framebuffer();
-        VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
+        glViewport(0, 0, framebuffer.width(), framebuffer.height());
         framebuffer.bind();
-        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     };
     // shadow_pass->epilog = [this]() {
     //     // after shadow pass, bind default framebuffer for cubemap pass and shading pass
     //     const render::FrameBuffer &framebuffer = scene_.framebuffer();
-    //     VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
+    //     glViewport(0, 0, framebuffer.width(), framebuffer.height());
     //     framebuffer.bind();
-    //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    //     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     // };
     render_sys_.addDependency(shadow_pass_, cubemap_pass_);
     render_sys_.addDependency(cubemap_pass_, shading_pass_);

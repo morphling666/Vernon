@@ -250,7 +250,6 @@ file(
     GLOB
     BASE_SOURCES
     Vernon/asset/*.cpp
-    Vernon/asset/texture/*.cpp
     Vernon/scene/*.cpp
     Vernon/env.cpp
     Vernon/animation/*.cpp
@@ -273,6 +272,9 @@ if(WIN32)
         ${MATH_SOURCE}
         ${PHYSICS_SOURCE}
         ${EDITOR_SOURCE})
+    if(MSVC)
+        target_compile_options(VCore PRIVATE /MP)
+    endif()
     target_link_libraries(
         VCore
         PUBLIC nlohmann_json::nlohmann_json

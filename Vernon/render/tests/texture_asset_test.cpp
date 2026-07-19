@@ -1,7 +1,7 @@
-#include "asset/texture/cubemap_asset.h"
-#include "asset/texture/texture_asset.h"
-#include "asset/texture/texture_asset_manager.h"
 #include "env.h"
+#include "render/asset/texture/cubemap_asset.h"
+#include "render/asset/texture/texture_asset.h"
+#include "render/asset/texture/texture_asset_manager.h"
 
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
@@ -10,7 +10,7 @@
 #include <chrono>
 #include <fstream>
 
-namespace vernon::asset {
+namespace vernon::render {
 namespace {
 
 class TemporaryAssetRoot {
@@ -289,4 +289,4 @@ TEST(TextureAssetTest, CompilesAndReadsCubeMapCache) {
 }
 
 } // namespace
-} // namespace vernon::asset
+} // namespace vernon::render

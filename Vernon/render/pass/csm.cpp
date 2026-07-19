@@ -55,10 +55,10 @@ void CascadedShadowMapPass::updateLightVP() {
 
 void CascadedShadowMapPass::render() {
     updateLightVP();
-    VernonOpenGLBackend.glViewport(0, 0, _framebuffer.width(), _framebuffer.height());
+    glViewport(0, 0, _framebuffer.width(), _framebuffer.height());
     for (int i = 0; i < cascaded_slice; ++i) {
         _framebuffer.bind();
-        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         shader.shaderBind();
         Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
         shader.SetUniformLocation(light_VP[i].data(), UniformType::Matrix4, 1, "lightMVP");
@@ -132,10 +132,10 @@ void ShadowMapPass::renderShadowBatch(const DrawBatch &batch) {
 
 void ShadowMapPass::render() {
     updateLightVP();
-    VernonOpenGLBackend.glViewport(0, 0, framebuffer_.width(), framebuffer_.height());
+    glViewport(0, 0, framebuffer_.width(), framebuffer_.height());
     for (int i = 0; i < cascaded_slice_; ++i) {
         framebuffer_.bind();
-        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         shader_.shaderBind();
         shader_.SetUniformLocation(light_VP_[i].data(), UniformType::Matrix4, 1, "lightMVP");
 

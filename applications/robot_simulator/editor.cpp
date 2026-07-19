@@ -23,6 +23,7 @@
 #include "physics_engine/simulator.h"
 #include "procedual_generator/landscape.h"
 #include "quadruped/little_dog.h"
+#include "render/asset/texture/texture_asset_provider.h"
 #include "render/pass/bloom.h"
 #include "render/pass/bound_renderer.h"
 #include "render/pass/coord_shading.h"
@@ -44,8 +45,12 @@ namespace vernon {
 namespace {
 
 render::Texture2D loadCheckerTexture() {
+    auto provider = asset::AssetService::provider<render::Texture2DProvider>();
+    if (!provider) {
+        VERNON_PANIC("Failed to query Texture2DProvider: {}", provider.unwrap_err());
+    }
     auto loaded =
-        asset::AssetService::importTexture2D(vernon_base_dir + "assets/tests/models/gltf/cube/checker.png", {}, true);
+        provider.unwrap().get().import(vernon_base_dir + "assets/tests/models/gltf/cube/checker.png", {}, true);
     if (!loaded) {
         VERNON_PANIC("Failed to import checker Texture2D: {}", loaded.unwrap_err());
     }
@@ -89,9 +94,9 @@ EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light
     cubemap_pass->prolog = [this, scene]() {
         // after shadow pass, bind default framebuffer for cubemap pass and shading pass
         const render::FrameBuffer &framebuffer = scene->framebuffer();
-        VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
+        glViewport(0, 0, framebuffer.width(), framebuffer.height());
         framebuffer.bind();
-        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     };
 
     addDependency(shadow_pass_, cubemap_pass);

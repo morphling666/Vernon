@@ -1,4 +1,5 @@
 #include "gui.h"
+#include "arch/asset_bootstrap.h"
 #include "asset/asset_service.h"
 #include "editor/module_lib.h"
 #include "env.h"
@@ -9,9 +10,7 @@
 #include "logger/logger.h"
 #include "render/graphics_runtime.h"
 
-#include <fstream>
-#include <iostream>
-#include <sstream>
+#include <SDL3/SDL.h>
 
 namespace vernon {
 
@@ -68,13 +67,13 @@ GUI::GUI(std::string name, int width, int height, const GUIConfig &config) : con
     // ImFont* font = io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\ArialUni.ttf", 18.0f, nullptr,
     // io.Fonts->GetGlyphRangesJapanese());
     // IM_ASSERT(font != nullptr);
-    auto assets_initialized = asset::AssetService::init();
+    auto asset_config = createEngineAssetConfig();
+    if (!asset_config) {
+        VERNON_PANIC("Failed to create engine asset config: {}", asset_config.unwrap_err());
+    }
+    auto assets_initialized = asset::AssetService::init(std::move(asset_config).unwrap());
     if (!assets_initialized) {
         VERNON_PANIC("Failed to initialize AssetService: {}", assets_initialized.unwrap_err());
-    }
-    auto assets_mounted = asset::AssetService::mount(vernon_base_dir + "assets/builtin/");
-    if (!assets_mounted) {
-        VERNON_PANIC("Failed to mount built-in assets: {}", assets_mounted.unwrap_err());
     }
     // load builtin module
     ModuleLib::instance().loadBuiltin();
@@ -105,7 +104,7 @@ int GUI::height() const { return mainWindow().height(); }
 
 bool GUI::shouldClose() const { return done_; }
 
-bool GUI::processEvent(SDL_Event *event) {
+bool GUI::processEvent(const void *raw_event) {
     // Poll and handle events (inputs, window resize, etc.)
     // You can read the io.WantCaptureMouse, io.WantCaptureKeyboard flags to tell if dear imgui wants to use your
     // inputs.
@@ -115,12 +114,15 @@ bool GUI::processEvent(SDL_Event *event) {
     // clear/overwrite your copy of the keyboard data. Generally you may always pass all inputs to dear imgui, and hide
     // them from your application based on those two flags. [If using SDL_MAIN_USE_CALLBACKS: call
     // ImGui_ImplSDL3_ProcessEvent() from your SDL_AppEvent() function]
+    const auto *event = static_cast<const SDL_Event *>(raw_event);
     ImGui_ImplSDL3_ProcessEvent(event);
-    if (event->type == SDL_EVENT_QUIT)
+    if (event->type == SDL_EVENT_QUIT) {
         done_ = true;
+    }
     if (event->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
-        event->window.windowID == SDL_GetWindowID(mainWindow().window()))
+        event->window.windowID == SDL_GetWindowID(mainWindow().window())) {
         done_ = true;
+    }
     return done_;
 }
 
@@ -169,8 +171,8 @@ void GUI::update() {
         fps_ = (1s / (cur_timestamp.value() - prev_timestamp));
     }
     // clear buffer
-    VernonOpenGLBackend.glClearColor(0.4f, 0.4f, 0.4f, 1.0f);
-    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glClearColor(0.4f, 0.4f, 0.4f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
 void GUI::postUpdate() {

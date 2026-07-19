@@ -2,11 +2,23 @@
 #include "asset/asset_service.h"
 #include "env.h"
 #include "logger/logger.h"
+#include "render/asset/render_asset_provider.h"
 #include "render/bone_buffer.h"
 #include "scene/scene.h"
 
 namespace vernon {
 namespace render {
+namespace {
+
+ShaderLibrary &shaderLibrary() {
+    auto provider = asset::AssetService::provider<ShaderProvider>();
+    if (!provider) {
+        VERNON_PANIC("Failed to query ShaderProvider: {}", provider.unwrap_err());
+    }
+    return provider.unwrap().get().library();
+}
+
+} // namespace
 
 ForwardPass::ForwardPass(RenderContext *ctx, MeshPreProcessor *preprocessor, const utils::Port &light_mvp,
                          const utils::Port &shadow)
@@ -31,7 +43,7 @@ void ForwardPass::render() {
 }
 
 Shader &ForwardPass::resolveShader(const Material *material, const ShaderFeatureSet &features) {
-    auto &shader_lib = asset::AssetService::shaderLibrary();
+    auto &shader_lib = shaderLibrary();
     bool skin_mesh = shader_lib.hasFeature("EnableSkinMesh") && features.has(shader_lib.getFeatureId("EnableSkinMesh"));
 
     switch (material->kind()) {
@@ -124,7 +136,7 @@ void ForwardPass::renderBatch(const DrawBatch &batch) {
     setupSceneUniforms(shader);
     material->loadUniformData(shader);
 
-    auto &shader_lib = asset::AssetService::shaderLibrary();
+    auto &shader_lib = shaderLibrary();
     bool skin_mesh =
         shader_lib.hasFeature("EnableSkinMesh") && batch.key.features.has(shader_lib.getFeatureId("EnableSkinMesh"));
 

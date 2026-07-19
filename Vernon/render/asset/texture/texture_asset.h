@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace vernon::asset {
+namespace vernon::render {
 
 inline constexpr u32 texture_manifest_version = 1;
 inline constexpr u16 texture_cache_version = 2;
@@ -97,6 +97,6 @@ private:
     std::unordered_map<std::string, std::string> manifest_to_id_;
 };
 
-} // namespace vernon::asset
+} // namespace vernon::render
 
 #endif

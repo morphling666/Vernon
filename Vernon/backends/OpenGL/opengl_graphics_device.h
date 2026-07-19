@@ -1,6 +1,7 @@
 #ifndef VERNON_OPENGL_GRAPHICS_DEVICE_H
 #define VERNON_OPENGL_GRAPHICS_DEVICE_H
 
+#include "opengl_impl.h"
 #include "render/backend/graphics_device.h"
 
 #include <thread>
@@ -10,6 +11,8 @@ namespace vernon::render {
 
 class OpenGLGraphicsDevice final : public GraphicsDevice {
 public:
+    static Option<OpenGLVersionInfo> getOpenGLVersionInfo();
+
     Result<DeviceTextureHandle, std::string> createTexture(const Texture2DDescriptor &descriptor) override;
     Result<DeviceTextureHandle, std::string> createTexture(const Texture3DDescriptor &descriptor) override;
     Result<DeviceTextureHandle, std::string> createTexture(const TextureCubeMapDescriptor &descriptor) override;

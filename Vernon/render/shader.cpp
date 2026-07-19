@@ -74,44 +74,44 @@ void Shader::shaderInit(const std::string &vert, const std::string &frag) {
     // 2. compile shaders
     unsigned int vertex, fragment;
     // vertex shader
-    vertex = VernonOpenGLBackend.glCreateShader(GL_VERTEX_SHADER);
-    VernonOpenGLBackend.glShaderSource(vertex, 1, &vShaderCode, NULL);
-    VernonOpenGLBackend.glCompileShader(vertex);
+    vertex = glCreateShader(GL_VERTEX_SHADER);
+    glShaderSource(vertex, 1, &vShaderCode, NULL);
+    glCompileShader(vertex);
     int success;
     char infoLog[1024];
-    VernonOpenGLBackend.glGetShaderiv(vertex, GL_COMPILE_STATUS, &success);
+    glGetShaderiv(vertex, GL_COMPILE_STATUS, &success);
     if (!success) {
-        VernonOpenGLBackend.glGetShaderInfoLog(vertex, 1024, NULL, infoLog);
+        glGetShaderInfoLog(vertex, 1024, NULL, infoLog);
         VLogging.getLogger("Shader").VError("SHADER::VERTEX::COMPILATION_FAILED\n {}", infoLog);
     }
     // checkCompileErrors(vertex, "VERTEX");
     // fragment Shader
-    fragment = VernonOpenGLBackend.glCreateShader(GL_FRAGMENT_SHADER);
-    VernonOpenGLBackend.glShaderSource(fragment, 1, &fShaderCode, NULL);
-    VernonOpenGLBackend.glCompileShader(fragment);
+    fragment = glCreateShader(GL_FRAGMENT_SHADER);
+    glShaderSource(fragment, 1, &fShaderCode, NULL);
+    glCompileShader(fragment);
     // check for shader compile errors
-    VernonOpenGLBackend.glGetShaderiv(fragment, GL_COMPILE_STATUS, &success);
+    glGetShaderiv(fragment, GL_COMPILE_STATUS, &success);
     if (!success) {
-        VernonOpenGLBackend.glGetShaderInfoLog(fragment, 1024, NULL, infoLog);
+        glGetShaderInfoLog(fragment, 1024, NULL, infoLog);
         VLogging.getLogger("Shader").VError("SHADER::FRAGMENT::COMPILATION_FAILED\n {}", infoLog);
     }
     // checkCompileErrors(fragment, "FRAGMENT");
     // shader Program
-    shader_program_id = VernonOpenGLBackend.glCreateProgram();
-    VernonOpenGLBackend.glAttachShader(shader_program_id.value(), vertex);
-    VernonOpenGLBackend.glAttachShader(shader_program_id.value(), fragment);
-    VernonOpenGLBackend.glLinkProgram(shader_program_id.value());
+    shader_program_id = glCreateProgram();
+    glAttachShader(shader_program_id.value(), vertex);
+    glAttachShader(shader_program_id.value(), fragment);
+    glLinkProgram(shader_program_id.value());
     // check for linking errors
-    VernonOpenGLBackend.glGetProgramiv(shader_program_id.value(), GL_LINK_STATUS, &success);
+    glGetProgramiv(shader_program_id.value(), GL_LINK_STATUS, &success);
     if (!success) {
-        VernonOpenGLBackend.glGetProgramInfoLog(shader_program_id.value(), 1024, NULL, infoLog);
+        glGetProgramInfoLog(shader_program_id.value(), 1024, NULL, infoLog);
         std::cout << "ERROR::SHADER::PROGRAM::LINKING_FAILED\n" << infoLog << std::endl;
     }
     // checkCompileErrors(ID, "PROGRAM");
     utils::DeviceResource<Shader>::instance().increaseRef(shader_program_id.value());
     // delete the shaders as they're linked into our program now and no longer necessary
-    VernonOpenGLBackend.glDeleteShader(vertex);
-    VernonOpenGLBackend.glDeleteShader(fragment);
+    glDeleteShader(vertex);
+    glDeleteShader(fragment);
 #endif
 }
 

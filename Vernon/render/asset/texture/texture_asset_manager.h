@@ -1,13 +1,13 @@
 #ifndef VERNON_TEXTURE_ASSET_MANAGER_H
 #define VERNON_TEXTURE_ASSET_MANAGER_H
 
-#include "asset/texture/texture_asset.h"
+#include "render/asset/texture/texture_asset.h"
 #include "render/texture.h"
 
 #include <memory>
 #include <unordered_map>
 
-namespace vernon::asset {
+namespace vernon::render {
 
 class Texture2DAssetManager {
 public:
@@ -40,6 +40,6 @@ private:
     std::unordered_map<u64, render::Texture2D> gpu_cache_;
 };
 
-} // namespace vernon::asset
+} // namespace vernon::render
 
 #endif

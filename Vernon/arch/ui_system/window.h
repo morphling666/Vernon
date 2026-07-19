@@ -10,13 +10,12 @@ struct ImGuiDockNode;
 
 namespace vernon {
 
-class OpenGLContext;
-
 struct DockConfig {
     bool is_docking = false;
     int dock_id = -1;
     int node_flag = 1;
 };
+
 class Window : public Widget {
 public:
     Window();
@@ -63,7 +62,6 @@ public:
 
 private:
     GUIDisplayFlags display_flags_;
-    std::shared_ptr<OpenGLContext> context_;
     SDL_Window *window_{nullptr};
     SDL_GLContextState *gl_context_{nullptr};
     std::string glsl_version_;

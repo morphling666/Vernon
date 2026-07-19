@@ -1,7 +1,6 @@
-#ifndef TEXTURE_H
-#define TEXTURE_H
+#ifndef VERNON_RENDER_TEXTURE_H
+#define VERNON_RENDER_TEXTURE_H
 
-#include "backends/OpenGL/opengl_graphics_device.h"
 #include "backends/OpenGL/opengl_impl.h"
 #include "render/texture_storage.h"
 
@@ -105,7 +104,6 @@ public:
         glActiveTexture(texture_unit);
         glBindTexture(target_type, texture_id);
     }
-    static void releaseResource(GLuint texture_id) { glDeleteTextures(1, &texture_id); }
 
     const TextureDescriptor<DIM, DIM> &descriptor() const { return descriptor_; }
 

@@ -37,13 +37,13 @@ namespace vernon {
 // });
 // pick_win->flags() = window_flags;
 // pick_win->render_callback = [this]() {
-//     VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
-//     VernonOpenGLBackend.glEnable(GL_BLEND);
-//     VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-//     VernonOpenGLBackend.glEnable(GL_LINE_SMOOTH);
-//     VernonOpenGLBackend.glEnable(GL_CULL_FACE);
-//     VernonOpenGLBackend.glClearColor(0.3, 0.3, 0.3, 1.0);
-//     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+//     glEnable(GL_DEPTH_TEST);
+//     glEnable(GL_BLEND);
+//     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+//     glEnable(GL_LINE_SMOOTH);
+//     glEnable(GL_CULL_FACE);
+//     glClearColor(0.3, 0.3, 0.3, 1.0);
+//     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 //     vernon::Camera *default_camera = scene->getCamera("Default Viewer");
 //     float z_near = 0.1f;
 //     float z_far = 1000.0f;
@@ -587,10 +587,7 @@ bool Client::gameEnd() {
     return true;
 }
 
-void Client::clearResource() {
-    asset::AssetService::materialLibrary().clear();
-    asset::AssetService::clearGpu();
-}
+void Client::clearResource() { (void)asset::AssetService::clear(); }
 
 Client::~Client() { clearResource(); }
 

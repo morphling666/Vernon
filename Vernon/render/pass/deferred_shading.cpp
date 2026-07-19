@@ -50,9 +50,9 @@ void GeometryPass::render() {
     Scene *scene = context->scene;
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
-    VernonOpenGLBackend.glViewport(0, 0, gbuffer.width(), gbuffer.height());
+    glViewport(0, 0, gbuffer.width(), gbuffer.height());
     gbuffer.bind();
-    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     shader.shaderBind();
     // camera setup
     shader.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
@@ -174,7 +174,7 @@ void LightingPass::derferredLightShading(int light_index) {
     glCullFace(GL_FRONT);
 
     // light_render_group[light_index].prepareRuntimeResource();
-    // VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, light_render_group[light_index].triangle_index_buffer.size(),
+    // glDrawElements(GL_TRIANGLES, light_render_group[light_index].triangle_index_buffer.size(),
     //                                    GL_UNSIGNED_INT, 0);
     // light_render_group[light_index].releaseRuntimeResource();
 
@@ -229,7 +229,7 @@ void LightingPass::render() {
     int width = default_fb.width();
     int height = default_fb.height();
     auto lights = scene->getLights();
-    VernonOpenGLBackend.glViewport(0, 0, width, height);
+    glViewport(0, 0, width, height);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, geometry_pass->gBuffer().framebufferId());
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, default_fb.framebufferId()); // write to default framebuffer
     glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
@@ -259,7 +259,7 @@ void LightingPass::render() {
         glStencilOpSeparate(GL_BACK, GL_KEEP, GL_INCR_WRAP, GL_KEEP);
         glStencilOpSeparate(GL_FRONT, GL_KEEP, GL_DECR_WRAP, GL_KEEP);
         // light_render_group[i].prepareRuntimeResource();
-        // VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, light_render_group[i].triangle_index_buffer.size(),
+        // glDrawElements(GL_TRIANGLES, light_render_group[i].triangle_index_buffer.size(),
         //                                    GL_UNSIGNED_INT, 0);
         // light_render_group[i].releaseRuntimeResource();
         stencil_shader.shaderRelease();

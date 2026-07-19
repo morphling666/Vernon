@@ -1,5 +1,5 @@
-#ifndef VERNON_TEXTURE_STORAGE_H
-#define VERNON_TEXTURE_STORAGE_H
+#ifndef VERNON_RENDER_TEXTURE_STORAGE_H
+#define VERNON_RENDER_TEXTURE_STORAGE_H
 
 #include "utils/result.hpp"
 #include "utils/types.h"

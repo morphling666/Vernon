@@ -14,7 +14,7 @@
 #include <sstream>
 #include <stdexcept>
 
-namespace vernon::asset {
+namespace vernon::render {
 namespace {
 
 constexpr u32 cache_magic = 0x58455456; // "VTEX" in little-endian byte order.
@@ -794,4 +794,4 @@ const Texture2DAssetDescriptor *Texture2DAssetRegistry::find(const std::string &
     return iter == descriptors_.end() ? nullptr : &iter->second;
 }
 
-} // namespace vernon::asset
+} // namespace vernon::render

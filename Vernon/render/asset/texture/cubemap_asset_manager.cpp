@@ -2,7 +2,7 @@
 
 #include "render/graphics_runtime.h"
 
-namespace vernon::asset {
+namespace vernon::render {
 
 CubeMapAssetManager::CubeMapAssetManager(std::shared_ptr<CubeMapAssetRegistry> registry)
     : registry_(std::move(registry)) {}
@@ -100,4 +100,4 @@ bool CubeMapAssetManager::unloadGpu(const std::string &asset_id) {
     return descriptor != nullptr && gpu_cache_.erase(cubeMapContentHash(*descriptor)) != 0;
 }
 
-} // namespace vernon::asset
+} // namespace vernon::render

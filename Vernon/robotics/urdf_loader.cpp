@@ -4,6 +4,7 @@
 #include "geometry/surface_mesh/capsule_mesh.h"
 #include "geometry/surface_mesh/cylinder_mesh.h"
 #include "geometry/surface_mesh/sphere_mesh.h"
+#include "render/asset/texture/texture_asset_provider.h"
 #include "robot.h"
 #include "scene/importer.h"
 // #include "scene/object_loader.h"
@@ -87,7 +88,11 @@ void URDFLoader::operator>>(Robot &robot) {
                     std::cout << "color=" << rgba << std::endl;
                     mat->setDiffuseColor(Eigen::Vector3f(rgba(0), rgba(1), rgba(2)));
                 } else if (visual.material.texture_path.has_value()) {
-                    auto loaded = asset::AssetService::importTexture2D(visual.material.texture_path.value(), {}, true);
+                    auto provider = asset::AssetService::provider<render::Texture2DProvider>();
+                    if (!provider) {
+                        VERNON_PANIC("Failed to query Texture2DProvider: {}", provider.unwrap_err());
+                    }
+                    auto loaded = provider.unwrap().get().import(visual.material.texture_path.value(), {}, true);
                     if (!loaded) {
                         VERNON_PANIC("Failed to import URDF Texture2D: {}", loaded.unwrap_err());
                     }

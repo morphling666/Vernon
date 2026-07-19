@@ -2,7 +2,7 @@
 
 #include "render/graphics_runtime.h"
 
-namespace vernon::asset {
+namespace vernon::render {
 
 Texture2DAssetManager::Texture2DAssetManager(std::shared_ptr<Texture2DAssetRegistry> registry)
     : registry_(std::move(registry)) {}
@@ -145,4 +145,4 @@ bool Texture2DAssetManager::unloadGpu(const std::string &asset_id) {
 
 void Texture2DAssetManager::clearExpired() {}
 
-} // namespace vernon::asset
+} // namespace vernon::render
