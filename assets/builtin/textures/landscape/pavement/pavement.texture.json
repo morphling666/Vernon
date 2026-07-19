@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "type": "texture",
+  "id": "textures/landscape/pavement",
+  "source": "pavement.png",
+  "streaming": "auto",
+  "import": {
+    "color_space": "srgb",
+    "flip_y": false,
+    "generate_mips": true
+  },
+  "sampler": {
+    "wrap_s": "repeat",
+    "wrap_t": "repeat",
+    "min_filter": "linear_mipmap_linear",
+    "mag_filter": "linear"
+  }
+}

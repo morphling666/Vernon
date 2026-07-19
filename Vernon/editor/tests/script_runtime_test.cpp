@@ -9,6 +9,6 @@ void cpp_print(const std::string &msg) { std::cout << "[C++] Lua says: " << msg 
 TEST(ScriptRuntimeTest, CppLua) {
     ScriptRuntime runtime;
     runtime.setFuntion("cpp_print", cpp_print);
-    runtime.loadScript(vernon_base_dir + "../frontend/lua/editor.lua");
+    runtime.loadScript(vernon_base_dir + "frontend/lua/editor.lua");
     runtime.run("entryPoint", "Hello from C++ via Sol2");
 }

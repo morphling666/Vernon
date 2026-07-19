@@ -31,9 +31,7 @@ public:
     FrameBuffer(int width = 1920, int height = 1080);
     FrameBuffer(const FrameBuffer &framebuffer);
     FrameBuffer &operator=(const FrameBuffer &framebuffer);
-    FrameBuffer &attachTexture(const GLTexImage2D &tex_image, GLenum attachment);
-    FrameBuffer &attachTexture(const GLTexImage2D &tex_image, const std::vector<GLTextureParameter> &params,
-                               GLenum attachment);
+    FrameBuffer &attachTexture(const Texture2DDescriptor &descriptor, GLenum attachment);
     FrameBuffer &attachRenderBuffer(GLenum internalformat, GLenum attachment);
     /// \breif complete framebuffer
     FrameBuffer &build();
@@ -59,9 +57,6 @@ protected:
     std::vector<GLenum> color_attachments;
     std::unordered_map<GLenum, RenderBuffer> attach_renderbuffer;
 };
-
-cv::Mat captureFrameBuffer(const FrameBuffer &framebuffer);
-cv::Mat captureDefaultFrameBuffer(int width, int height);
 
 } // namespace render
 } // namespace vernon

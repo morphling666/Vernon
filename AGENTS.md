@@ -32,6 +32,10 @@ Write non-obvious implementation details as code comments, not external docs:
 
 Do not write comments that merely narrate what the code does.
 
+## C++ Implementation Rule
+
+Use Option and Result instead of using exception and data type use 'utils/types.h' to make code rust-style.
+
 ## Build and Test
 
 Normal build and run on windows_build on windows, linux_build on linux and 
@@ -64,9 +68,10 @@ the semantics cannot be confidently determined, ask the user instead of guessing
 
 ## Test Assets
 
-Test models are available under `Vernon/assets/models/`. Use them for
-integration tests and fuzzing instead of only testing with procedurally
-generated primitives. List the directory to discover available models.
+Test models are available under `assets/tests/models/`; reusable built-in
+models are under `assets/builtin/models/`. Use them for integration tests and
+fuzzing instead of only testing with procedurally generated primitives. List
+the directories to discover available models.
 
 ---
 

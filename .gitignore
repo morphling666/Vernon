@@ -30,7 +30,15 @@ applications/robot_simulator/imgui.ini
 scripts/source_file.yaml
 .idea
 .cursor
-specs
+specs/*
+!specs/assets/
+specs/assets/*
+!specs/assets/design.md
+!specs/render/
+specs/render/*
+!specs/render/design.md
+.vernon/
+**/.vernon/
 cmake-build-release-visual-studio
 cmake-build-debug-visual-studio
 cmake-build-debug
@@ -40,3 +48,4 @@ applications/robot/osm_cache/*
 applications/robot/osm_data/*
 applications/robot/vision_debug/*
 applications/robot/global_terrain/*
+applications/robot/assets/

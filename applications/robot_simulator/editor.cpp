@@ -2,6 +2,7 @@
 #include "arch/ui_system/dialog.h"
 #include "arch/ui_system/menu_bar.h"
 #include "arch/ui_system/tree_view.h"
+#include "asset/asset_service.h"
 #include "camera_control.h"
 #include "editor/module_lib.h"
 #include "editor/node/robot.h"
@@ -40,6 +41,18 @@
 #include <vector>
 
 namespace vernon {
+namespace {
+
+render::Texture2D loadCheckerTexture() {
+    auto loaded =
+        asset::AssetService::importTexture2D(vernon_base_dir + "assets/tests/models/gltf/cube/checker.png", {}, true);
+    if (!loaded) {
+        VERNON_PANIC("Failed to import checker Texture2D: {}", loaded.unwrap_err());
+    }
+    return *std::move(loaded).unwrap();
+}
+
+} // namespace
 
 EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light) : render::RenderSystem(scene) {
     // setup render pass
@@ -51,18 +64,9 @@ EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light
     //     vernon::vernon_base_dir + "models/cubemap/Skybox/posz.jpg",
     //     vernon::vernon_base_dir + "models/cubemap/Skybox/negz.jpg",
     // };
-    std::array<std::string, 6> faces{
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/left.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/top.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/bottom.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
-    };
-
     render::MeshPreProcessor &prep = preprocessor();
     // cubemap
-    auto *cubemap_pass = buildRenderPass<render::CubeMapEnvironmentPass>(scene->renderContext(), faces);
+    auto *cubemap_pass = buildRenderPass<render::CubeMapEnvironmentPass>(scene->renderContext(), "cubemaps/skybox");
     // std::shared_ptr<render::BloomPass> bloom_pass = render_graph.buildPass<render::BloomPass>(2048, 2048, 2);
     // forward pass, shadow pass + cubmap pass shading pass
     // shading_pass = scene->buildRenderPass<render::ForwardShading>(scene->renderContext(), scene->meshPass());
@@ -164,7 +168,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     // auto *rigid_body = ground->setPhysicsBody<physics::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsBody<physics::Particle>(ground.get());
     auto tile = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-    tile.sharedWrite()->setDiffuseMap(vernon_base_dir + "assets/models/cube/checker.png");
+    tile.sharedWrite()->setDiffuseMap(loadCheckerTexture());
     plane_comp->setMaterial(tile);
     // collidable but no update
     ground->freeze() = true;
@@ -198,7 +202,7 @@ void SimulationSystem::update() {}
 
 RobotSim::RobotSim()
     : Application("Vernon", 1280, 720,
-                  GUIConfig{Resizable, vernon_base_dir + "../applications/robot_simulator/imgui.ini"}),
+                  GUIConfig{Resizable, vernon_base_dir + "applications/robot_simulator/imgui.ini"}),
       fsm_(BaseState), scene_("Scene") {
     // imgui ini config setup
     GUI &gui = *getGUI();
@@ -526,7 +530,7 @@ void RobotSim::loadProject() {
     // auto *rigid_body = ground->setPhysicsBody<physics::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsBody<physics::Particle>(ground.get());
     auto tile = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-    tile.sharedWrite()->setDiffuseMap(vernon_base_dir + "assets/models/cube/checker.png");
+    tile.sharedWrite()->setDiffuseMap(loadCheckerTexture());
     plane_comp->setMaterial(tile);
     // // collidable but no update
     ground->freeze() = true;

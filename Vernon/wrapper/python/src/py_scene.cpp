@@ -60,18 +60,10 @@ void PyScene::setupScene() {
     //     vernon::vernon_base_dir + "models/cubemap/Skybox/posz.jpg",
     //     vernon::vernon_base_dir + "models/cubemap/Skybox/negz.jpg",
     // };
-    std::array<std::string, 6> faces{
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/left.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/top.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/bottom.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
-    };
-
     render::MeshPreProcessor &prep = render_sys_.preprocessor();
     // cubemap
-    cubemap_pass_ = render_sys_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), faces);
+    cubemap_pass_ =
+        render_sys_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), "cubemaps/skybox");
     shadow_pass_ =
         render_sys_.buildRenderPass<render::ShadowMapPass>(scene_.renderContext(), sun_light.get(), &prep, 2048, 2048);
     shading_pass_ = render_sys_.buildRenderPass<render::ForwardPass>(

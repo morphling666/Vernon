@@ -1,7 +1,7 @@
 #include "csm.h"
+#include "asset/asset_service.h"
 #include "env.h"
 #include "logger/logger.h"
-#include "scene/assets.h"
 #include "scene/scene.h"
 
 namespace vernon {
@@ -16,23 +16,21 @@ CascadedShadowMapPass::CascadedShadowMapPass(RenderContext *ctx, const std::shar
 
     sun_light = light;
     renderer_ = renderer;
-    shader = assets_manager.getShaderByName("ShadowMap");
+    shader = *asset::AssetService::load<Shader>("ShadowMap").unwrap();
 
-    GLTexImage2D tex_image;
-    tex_image.size = {width, height};
-    tex_image.internalformat = GL_DEPTH_COMPONENT32F;
-    tex_image.format = GL_DEPTH_COMPONENT;
-    tex_image.type = GL_FLOAT;
-
-    std::vector<GLTextureParameter> params = {{GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
-                                              {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE},
-                                              {GL_TEXTURE_MIN_FILTER, GL_NEAREST},
-                                              {GL_TEXTURE_MAG_FILTER, GL_NEAREST}};
+    Texture2DDescriptor descriptor;
+    descriptor.size = {static_cast<u32>(width), static_cast<u32>(height)};
+    descriptor.format = TextureFormat::Depth32F;
+    descriptor.pixel_format = TexturePixelFormat::Depth;
+    descriptor.data_type = TextureDataType::Float32;
+    descriptor.sampler.wrap = {TextureWrapMode::ClampToEdge, TextureWrapMode::ClampToEdge};
+    descriptor.sampler.min_filter = TextureFilterMode::Nearest;
+    descriptor.sampler.mag_filter = TextureFilterMode::Nearest;
     for (int i = 0; i < cascaded_slice; ++i) {
         if (i == 0) {
-            _framebuffer.attachTexture(tex_image, params, GL_DEPTH_ATTACHMENT);
+            _framebuffer.attachTexture(descriptor, GL_DEPTH_ATTACHMENT);
         } else {
-            shadow_texture[i].createTexture(tex_image, params);
+            shadow_texture[i].createTexture(descriptor);
         }
     }
     _framebuffer.build();
@@ -79,23 +77,21 @@ ShadowMapPass::ShadowMapPass(RenderContext *ctx, DirectionalLight *light, MeshPr
       framebuffer_(width, height), shadow_texture_(cascaded_slice_), cascaded_z_far_(cascaded_slice_),
       light_VP_(cascaded_slice_), context_(ctx), sun_light_(light), preprocessor_(preprocessor) {
 
-    shader_ = assets_manager.getShaderByName("ShadowMap");
+    shader_ = *asset::AssetService::load<Shader>("ShadowMap").unwrap();
 
-    GLTexImage2D tex_image;
-    tex_image.size = {width, height};
-    tex_image.internalformat = GL_DEPTH_COMPONENT32F;
-    tex_image.format = GL_DEPTH_COMPONENT;
-    tex_image.type = GL_FLOAT;
-
-    std::vector<GLTextureParameter> params = {{GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
-                                              {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE},
-                                              {GL_TEXTURE_MIN_FILTER, GL_NEAREST},
-                                              {GL_TEXTURE_MAG_FILTER, GL_NEAREST}};
+    Texture2DDescriptor descriptor;
+    descriptor.size = {static_cast<u32>(width), static_cast<u32>(height)};
+    descriptor.format = TextureFormat::Depth32F;
+    descriptor.pixel_format = TexturePixelFormat::Depth;
+    descriptor.data_type = TextureDataType::Float32;
+    descriptor.sampler.wrap = {TextureWrapMode::ClampToEdge, TextureWrapMode::ClampToEdge};
+    descriptor.sampler.min_filter = TextureFilterMode::Nearest;
+    descriptor.sampler.mag_filter = TextureFilterMode::Nearest;
     for (int i = 0; i < cascaded_slice_; ++i) {
         if (i == 0) {
-            framebuffer_.attachTexture(tex_image, params, GL_DEPTH_ATTACHMENT);
+            framebuffer_.attachTexture(descriptor, GL_DEPTH_ATTACHMENT);
         } else {
-            shadow_texture_[i].createTexture(tex_image, params);
+            shadow_texture_[i].createTexture(descriptor);
         }
     }
     framebuffer_.build();

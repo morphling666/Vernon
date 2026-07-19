@@ -27,8 +27,8 @@ const std::unordered_map<std::string, FieldUIType> ui_type_map = {
     {"graph", FieldUIType::Graph}};
 
 void ModuleLib::loadBuiltin() {
-    addFile({vernon_base_dir + "editor/object.xml"});
-    addFile({vernon_base_dir + "editor/material.xml"});
+    addFile({vernon_base_dir + "Vernon/editor/object.xml"});
+    addFile({vernon_base_dir + "Vernon/editor/material.xml"});
     // bind
     bindAdaptor<utils::Transform3f, TransformAdaptor>("Transform");
     bindAdaptor<Primitive3f, PrimitiveAdaptor>("Prmitive3f");
@@ -117,7 +117,7 @@ void ModuleLib::traverseAttributes(XMLElement *elem, Field &field) {
             field.attrs[name] = value;
             if (name == "ref") {
                 /// TODO: auto infer path
-                parse(vernon_base_dir + "editor/" + value);
+                parse(vernon_base_dir + "Vernon/editor/" + value);
             }
         }
         // std::cout << "field name=" << field.name << std::endl;

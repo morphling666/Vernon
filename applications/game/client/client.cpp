@@ -1,4 +1,5 @@
 #include "client.h"
+#include "asset/asset_service.h"
 #include "geometry/arrow.h"
 #include "geometry/plane.h"
 #include "imgui.h"
@@ -60,18 +61,21 @@ namespace vernon {
 Client::Client(const std::string &name)
     : Application(name, 1280, 720), fsm(PickHeroState), _name(name), hero_num(3), prepare_tick(50s),
       logic_battle_tick(50s), battle_tick(50s) {
+    auto mounted = asset::AssetService::mount(assets_base_dir);
+    if (!mounted) {
+        VERNON_PANIC("Failed to mount game assets: {}", mounted.unwrap_err());
+    }
     UIElementHandle dock_space = buildDockSpace();
     // hero pick window
     game_window = std::make_shared<Window>("Hero Pick");
     UIElementHandle hero_pick_window = buildWindow(game_window, dock_space);
-    mouse_cursor.loadImage(assets_base_dir + "cursor/cursor.png");
+    mouse_cursor.loadImage("game/cursor/cursor");
     VisualEffect &win_visual = game_window->styleSheet().visual;
 
     // backgroud image
-    win_visual.addImage(Uri{assets_base_dir + "background.jpeg"});
+    win_visual.addImage(Uri{"game/background"});
     // header display round and round time remaining
-    win_visual.addImage(Uri{assets_base_dir + "header.png"},
-                        Rectangle(Eigen::Vector2f(40_pct, 0_pct), Eigen::Vector2f(60_pct, 8_pct)));
+    win_visual.addImage(Uri{"game/header"}, Rectangle(Eigen::Vector2f(40_pct, 0_pct), Eigen::Vector2f(60_pct, 8_pct)));
     header_hint = utils::format("Round {} {} Pick Hero", round, timestamp);
     win_visual.addVisualCallback([this](const Painter &painter) {
         Rectangle header_rect(Eigen::Vector2f(45_pct, 2_pct), Eigen::Vector2f(55_pct, 6_pct));
@@ -87,28 +91,26 @@ Client::Client(const std::string &name)
     heros[SHADOW_FIEND] = std::make_shared<ShadowFiend>();
     heros[EMBER_SPIRIT] = std::make_shared<EmberSpirit>();
     heros[PUDGE] = std::make_shared<Pudge>();
-    heros_img[SHADOW_FIEND] = assets_base_dir + "hero/juggernaut_full.png";
-    heros_img[EMBER_SPIRIT] = assets_base_dir + "hero/ember_spirit_full.png";
-    heros_img[PUDGE] = assets_base_dir + "hero/pudge_full.png";
+    heros_img[SHADOW_FIEND] = "game/hero/juggernaut_full";
+    heros_img[EMBER_SPIRIT] = "game/hero/ember_spirit_full";
+    heros_img[PUDGE] = "game/hero/pudge_full";
     // genre image path
-    genre_img_path[SkillGenreType::ATTACK] = assets_base_dir + "genre/attack_style.png";
-    genre_img_path[SkillGenreType::AVOID] = assets_base_dir + "genre/avoid_style.png";
-    genre_img_path[SkillGenreType::RESTORE] = assets_base_dir + "genre/reveal_style.png";
-    genre_img_path[SkillGenreType::SHIELD] = assets_base_dir + "genre/protect_style.png";
-    genre_img_path[SkillGenreType::ANGER] = assets_base_dir + "genre/fire_style.png";
-    genre_img_path[SkillGenreType::FROST] = assets_base_dir + "genre/freeze_style.png";
-    genre_img_path[SkillGenreType::GUARD] = assets_base_dir + "genre/ball_style.png";
-    genre_img_path[SkillGenreType::POISON] = assets_base_dir + "genre/poison_style_not.png";
-    genre_img_path[SkillGenreType::STRENGTH] = assets_base_dir + "genre/health_style_not.png";
-    genre_img_path[SkillGenreType::CRITICAL_HIT] = assets_base_dir + "genre/critical_hit_style_not.png";
-    genre_img_path[SkillGenreType::ARCANE] = assets_base_dir + "genre/big_style.png";
-    genre_img_path[SkillGenreType::PENETRATE] = assets_base_dir + "genre/hurt_style.png";
+    genre_img_path[SkillGenreType::ATTACK] = "game/genre/attack_style";
+    genre_img_path[SkillGenreType::AVOID] = "game/genre/avoid_style";
+    genre_img_path[SkillGenreType::RESTORE] = "game/genre/reveal_style";
+    genre_img_path[SkillGenreType::SHIELD] = "game/genre/protect_style";
+    genre_img_path[SkillGenreType::ANGER] = "game/genre/fire_style";
+    genre_img_path[SkillGenreType::FROST] = "game/genre/freeze_style";
+    genre_img_path[SkillGenreType::GUARD] = "game/genre/ball_style";
+    genre_img_path[SkillGenreType::POISON] = "game/genre/poison_style_not";
+    genre_img_path[SkillGenreType::STRENGTH] = "game/genre/health_style_not";
+    genre_img_path[SkillGenreType::CRITICAL_HIT] = "game/genre/critical_hit_style_not";
+    genre_img_path[SkillGenreType::ARCANE] = "game/genre/big_style";
+    genre_img_path[SkillGenreType::PENETRATE] = "game/genre/hurt_style";
     // avart image
-    render::Texture2D texture;
-    texture.createTexture(assets_base_dir + "avatar_frame.png");
+    render::Texture2D texture = *asset::AssetService::load<render::Texture2D>("game/avatar_frame").unwrap();
     // genius image
-    render::Texture2D genius_texture;
-    genius_texture.createTexture(assets_base_dir + "genius.png");
+    render::Texture2D genius_texture = *asset::AssetService::load<render::Texture2D>("game/genius").unwrap();
     utils::println("create genius texture={}", genius_texture.textureId());
     int i = 0;
     for (auto it = heros.begin(); it != heros.end(); ++it, ++i) {
@@ -225,26 +227,10 @@ void Client::sceneSetup() {
     CameraId id = scene->addCamera(default_camera);
     scene->activeCameraById(id);
     // setup render pass
-    std::array<std::string, 6> faces{
-        vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posx.jpg",
-        vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negx.jpg",
-        vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posy.jpg",
-        vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negy.jpg",
-        vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posz.jpg",
-        vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negz.jpg",
-    };
-    // std::array<std::string, 6> faces{
-    //     vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
-    //     vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/left.jpg",
-    //     vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/top.jpg",
-    //     vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/bottom.jpg",
-    //     vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
-    //     vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
-    // };
     // render::RenderPassHandle shadow_pass =
     //     scene->render_graph.buildPass<render::CascadedShadowMapPass>("shadow_pass", 2048, 2048, 1);
-    render::RenderPassHandle cubemap_pass =
-        scene->render_graph.buildPass<vernon::render::CubeMapEnvironmentPass>("cubemap_pass", faces);
+    render::RenderPassHandle cubemap_pass = scene->render_graph.buildPass<vernon::render::CubeMapEnvironmentPass>(
+        scene->renderContext(), "cubemaps/skybox");
     render::RenderPassHandle forward_pass =
         scene->render_graph.buildPass<vernon::render::ForwardRenderPass>("forward_pass");
     // scene->render_graph.addDependency(shadow_pass, forward_pass);
@@ -256,7 +242,7 @@ void Client::sceneSetup() {
     // scene->addObject(std::make_shared<geometry::Object>(std::make_shared<geometry::PolygonMesh>(vernon_base_dir +
     // "assets/models/floor/floor.obj")));
     scene->addObject(std::make_shared<geometry::Object>(
-        std::make_shared<geometry::PolygonMesh>(vernon_base_dir + "assets/models/mary/Marry.obj")));
+        std::make_shared<geometry::PolygonMesh>(vernon_base_dir + "assets/builtin/models/obj/marry/Marry.obj")));
     // load gltf scene
     // GLTFParser parser(vernon_base_dir + "assets/models/cave/cave.gltf");
     // GLTFSceneAdaptor adaptor(parser.data());
@@ -313,28 +299,28 @@ void Client::battleInit() {
     StyleSheet &refresh_sheet = refresh_btn->styleSheet();
     refresh_sheet.position = Eigen::Vector2f(72_pct, 60_pct);
     refresh_sheet.size = Eigen::Vector2f(7_pct, 6.5_pct);
-    refresh_sheet.visual.addImage(Uri{assets_base_dir + "refresh.png"});
+    refresh_sheet.visual.addImage(Uri{"game/refresh"});
     refresh_sheet.visual.addText(PlainText{"20"},
                                  Rectangle(Eigen::Vector2f(74_pct, 34_pct), Eigen::Vector2f(104_pct, 94_pct)));
 
     StyleSheet &random_sheet = random_btn->styleSheet();
     random_sheet.position = Eigen::Vector2f(72_pct, 68_pct);
     random_sheet.size = Eigen::Vector2f(7_pct, 6.5_pct);
-    random_sheet.visual.addImage(Uri{assets_base_dir + "random.png"});
+    random_sheet.visual.addImage(Uri{"game/random"});
     random_sheet.visual.addText(PlainText{"100"},
                                 Rectangle(Eigen::Vector2f(72_pct, 34_pct), Eigen::Vector2f(104_pct, 94_pct)));
 
     StyleSheet &lock_sheet = lock_btn->styleSheet();
     lock_sheet.position = Eigen::Vector2f(72_pct, 76_pct);
     lock_sheet.size = Eigen::Vector2f(7_pct, 6.5_pct);
-    lock_sheet.visual.addImage(Uri{assets_base_dir + "lock.png"});
+    lock_sheet.visual.addImage(Uri{"game/lock"});
     lock_sheet.visual.addText(PlainText{"lock"},
                               Rectangle(Eigen::Vector2f(60_pct, 32_pct), Eigen::Vector2f(104_pct, 94_pct)));
 
     StyleSheet &prepare_sheet = prepare_btn->styleSheet();
     prepare_sheet.position = Eigen::Vector2f(72_pct, 84_pct);
     prepare_sheet.size = Eigen::Vector2f(7_pct, 6.5_pct);
-    prepare_sheet.visual.addImage(Uri{assets_base_dir + "prepare.png"});
+    prepare_sheet.visual.addImage(Uri{"game/prepare"});
     prepare_sheet.visual.addText(PlainText{"prep"},
                                  Rectangle(Eigen::Vector2f(60_pct, 32_pct), Eigen::Vector2f(104_pct, 94_pct)));
     prepare_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
@@ -342,7 +328,7 @@ void Client::battleInit() {
             _player->prepare() = true;
             utils::println("prepared");
             // TODO: change prepare btn image
-            // prepare_btn->setImage(0, assets_base_dir + "prepare.png");
+            // prepare_btn->setImage(0, "game/prepare");
         }
     });
 
@@ -363,7 +349,7 @@ void Client::battleInit() {
                 // hero_btn->styleSheet().scale = ScaleFactor(1.1, 1.1);
             }
         });
-    shop_sheet.visual.addImage(Uri{assets_base_dir + "shop.png"});
+    shop_sheet.visual.addImage(Uri{"game/shop"});
     int enable_idx = 0;
     int disable_idx = 0;
     for (auto it = genre_enable.begin(); it != genre_enable.end(); ++it) {
@@ -553,7 +539,7 @@ BattleLogicFrame Client::logicFrameLerp(float t, BattleLogicFrame &prev, BattleL
 
 void Client::roundBegin() {
     game_window->styleSheet().visual.addImage(
-        Uri{assets_base_dir + "header.png"}, Rectangle(Eigen::Vector2f(40_pct, 0_pct), Eigen::Vector2f(60_pct, 8_pct)));
+        Uri{"game/header"}, Rectangle(Eigen::Vector2f(40_pct, 0_pct), Eigen::Vector2f(60_pct, 8_pct)));
     game_window->styleSheet().visual.addVisualCallback([this](const Painter &painter) {
         // std::cout<<"elapse:"<<prepare_tick.elapsed().count() << std::endl;
         if (fsm.currentState() == PrepareState) {
@@ -574,7 +560,7 @@ void Client::roundBegin() {
 }
 
 GameState Client::gameStart() {
-    // game_window->styleSheet().visual.addImage(Uri{assets_base_dir + "battle.jpg"});
+    // game_window->styleSheet().visual.addImage(Uri{"game/battle"});
     game_window->subscribe<ResizeEvent>([this](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
@@ -601,7 +587,10 @@ bool Client::gameEnd() {
     return true;
 }
 
-void Client::clearResource() { vernon::render::MaterialLibrary::instance().clear(); }
+void Client::clearResource() {
+    asset::AssetService::materialLibrary().clear();
+    asset::AssetService::clearGpu();
+}
 
 Client::~Client() { clearResource(); }
 

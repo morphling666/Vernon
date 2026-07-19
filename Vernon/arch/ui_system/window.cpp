@@ -6,6 +6,7 @@
 #include "imgui_impl_sdl3.h"
 #include "imgui_internal.h"
 #include "logger/logger.h"
+#include "render/graphics_runtime.h"
 
 namespace vernon {
 
@@ -153,6 +154,12 @@ MainWindow::MainWindow(std::string name, int width, int height, GUIDisplayFlags 
     glsl_version_ = utils::format("#version {}", info.glsl_version);
 #endif
     context_ = std::make_shared<OpenGLContext>();
+    auto initialized = render::GraphicsRuntime::initialize(render::GraphicsBackend::OpenGL);
+    if (!initialized) {
+        VERNON_PANIC("Failed to initialize graphics runtime: {}", initialized.unwrap_err());
+        return;
+    }
+    owns_graphics_runtime_ = true;
     OpenGLContext::makeContextCurrent(context_.get());
     begin();
 }
@@ -188,6 +195,10 @@ bool MainWindow::begin() {
 }
 
 void MainWindow::destroy() {
+    if (owns_graphics_runtime_) {
+        render::GraphicsRuntime::shutdown();
+        owns_graphics_runtime_ = false;
+    }
     SDL_GL_DestroyContext(gl_context_);
     SDL_DestroyWindow(window_);
     SDL_Quit();

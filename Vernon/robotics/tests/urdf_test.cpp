@@ -8,10 +8,11 @@ using namespace vernon::robotics;
 
 TEST(URDFTest, URDFLoader) {
     // test urdf files
-    URDFLoader acrobot_loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
-    URDFLoader double_pendulum_loader(vernon_base_dir + "robotics/models/double_pendulum.urdf");
-    URDFLoader cartpole_loader(vernon_base_dir + "robotics/models/cartpole.urdf");
-    URDFLoader little_dog_loader(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
+    URDFLoader acrobot_loader(vernon_base_dir + "assets/builtin/robotics/urdf/acrobot/Acrobot.urdf");
+    URDFLoader double_pendulum_loader(vernon_base_dir + "assets/builtin/robotics/urdf/double_pendulum/"
+                                                        "double_pendulum.urdf");
+    URDFLoader cartpole_loader(vernon_base_dir + "assets/builtin/robotics/urdf/cartpole/cartpole.urdf");
+    URDFLoader little_dog_loader(vernon_base_dir + "assets/builtin/robotics/urdf/littledog/LittleDog.urdf");
 }
 
 #include "tests/common.h"
@@ -19,8 +20,8 @@ TEST(URDFTest, URDFLoader) {
 class RobotTest : public AppTestEnvironment {};
 
 TEST_F(RobotTest, LittleDog) {
-    URDFLoader acrobot_loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
-    URDFLoader little_dog_loader(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
+    URDFLoader acrobot_loader(vernon_base_dir + "assets/builtin/robotics/urdf/acrobot/Acrobot.urdf");
+    URDFLoader little_dog_loader(vernon_base_dir + "assets/builtin/robotics/urdf/littledog/LittleDog.urdf");
     Robot robot("test_bot");
     acrobot_loader >> robot;
     std::cout << "dof=" << robot.degreeOfFreedom() << std::endl;

@@ -1,4 +1,6 @@
+#include "asset/asset_service.h"
 #include "scene/scene.h"
+#include "utils/format.hpp"
 #include "utils/sample_algorithm.h"
 
 using namespace vernon::geometry;
@@ -11,10 +13,10 @@ Terrain::Terrain(int width_, int height_, int depth_) : Object(), terrain(nullpt
     depth = depth_;
     voro = std::make_unique<geometry::Voronoi>();
 
-    river_shader.shaderInit(vernon_base_dir + "shaders/terrain/river.vert",
-                            vernon_base_dir + "shaders/terrain/river.frag");
-    ridge_shader.shaderInit(vernon_base_dir + "shaders/terrain/ridge.vert",
-                            vernon_base_dir + "shaders/terrain/ridge.frag");
+    river_shader.shaderInit(vernon_base_dir + "Vernon/shaders/terrain/river.vert",
+                            vernon_base_dir + "Vernon/shaders/terrain/river.frag");
+    ridge_shader.shaderInit(vernon_base_dir + "Vernon/shaders/terrain/ridge.vert",
+                            vernon_base_dir + "Vernon/shaders/terrain/ridge.frag");
 }
 
 void Terrain::diamondSquareMethod(size_t sz, std::vector<float> &heights) {
@@ -435,8 +437,16 @@ void Terrain::generate() {
     erosion.run();
 
     std::shared_ptr<render::PBRMaterial> material = std::make_shared<render::PBRMaterial>(0.9, 0.1);
-    material->setAlbedoMap(vernon_base_dir + "models/cave/siEoZ_2K_Albedo.jpg");
-    material->setNormalMap(vernon_base_dir + "models/cave/siEoZ_2K_Normal_LOD0.jpg");
+    auto albedo =
+        asset::AssetService::importTexture2D(vernon_base_dir + "assets/builtin/models/gltf/cave/siEoZ_2K_Albedo.jpg");
+    auto normal = asset::AssetService::importTexture2D(vernon_base_dir +
+                                                           "assets/builtin/models/gltf/cave/siEoZ_2K_Normal_LOD0.jpg",
+                                                       {}, false, asset::TextureColorSpace::Linear);
+    if (!albedo || !normal) {
+        VERNON_PANIC("Failed to import procedural terrain textures");
+    }
+    material->setAlbedoMap(*std::move(albedo).unwrap());
+    material->setNormalMap(*std::move(normal).unwrap());
     // voro->getDelaunay()->applyMaterial(material);
     // terrain = voro->getDelaunay();
     // terrain = addGeometry<geometry::PolygonMesh>(*voro->getDelaunay());

@@ -3,24 +3,27 @@
 
 namespace vernon {
 
-Application::Application(std::string name, int width, int height, const GUIConfig &config)
-    : gui_(std::make_unique<GUI>(std::move(name), width, height, config)){
+Application::Application(std::string name, int width, int height, const GUIConfig &config) {
+    addGUI(std::move(name), width, height, config);
 
 #ifdef __EMSCRIPTEN__
-          EMSCRIPTEN_MAINLOOP_BEGIN{if (gui_){gui_->update();
-}
+    EMSCRIPTEN_MAINLOOP_BEGIN {
+        if (gui_) {
+            gui_->update();
+        }
 
-system_graph_.execute();
+        system_graph_.execute();
 
-if (gui_) {
-    gui_->postUpdate();
-}
-}
-EMSCRIPTEN_MAINLOOP_END
+        if (gui_) {
+            gui_->postUpdate();
+        }
+    }
+    EMSCRIPTEN_MAINLOOP_END
 #endif
 }
 
 GUI &Application::addGUI(std::string name, int width, int height, const GUIConfig &config) {
+    VERNON_EXPECT(gui_ == nullptr, "Application supports only one graphics environment");
     gui_ = std::make_unique<GUI>(std::move(name), width, height, config);
     return *gui_;
 }

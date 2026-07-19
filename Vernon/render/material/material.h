@@ -97,14 +97,6 @@ public:
     void setOcclusionMap(const render::Texture2D &occlusion_map) { occlusion_map_ = occlusion_map; }
     void setStrength(float strength) { strength_ = strength; }
 
-    void setDiffuseMap(const std::string &filename) {
-        map_kd_ = filename;
-        diffuse_map_.createTexture(map_kd_, true);
-    }
-    void setSpecularMap(const std::string &filename) {
-        map_ks_ = filename;
-        specular_map_.createTexture(map_ks_, true);
-    }
     ~BlinnPhongMaterial() {}
 
 private:
@@ -139,10 +131,6 @@ private:
     9. Transparency: Glass on, Reflection: Ray trace off
     10. Casts shadows onto invisible surfaces */
     i32 illum_{1};
-    std::string map_kd_; // color texture file to be applied to the diffuse
-                         // reflectivity of the material
-    std::string map_ks_; // color texture file to be applied to the specular
-    // reflectivity of the material
     Texture2D diffuse_map_;
     Texture2D specular_map_;
     Texture2D ambient_map_;
@@ -168,8 +156,6 @@ public:
     const render::Texture2D &normalMap() const { return normal_map_; }
     const render::Texture2D &emissiveMap() const { return emissive_map_; }
     // setters
-    void setAlbedoMap(const std::string &filename);
-    void setNormalMap(const std::string &filename);
     void setRoughnessMetallic(f32 roughness, f32 metallic);
     void setRoughnessMetallic(const Texture2D &roughness_metallic);
     /// \brief if albedo map not exist, color = base_color_factor; if albedo map exists,

@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 
 from engine.application import Application
 from engine.lib_loader import libvcore
@@ -7,13 +7,12 @@ from engine.serializer import Inspector
 
 from simple_system import SimpleRobot, SimpleSystem, TestEvent
 
-riolu_urdf_path = os.path.join(
-    os.path.abspath(os.path.dirname(__file__)),
-    "../robot/riolu/assets/urdf/riolu_merge.urdf",
+repository_root = Path(__file__).resolve().parents[2]
+riolu_urdf_path = str(
+    repository_root / "applications/robot/riolu/assets/urdf/riolu_merge.urdf"
 )
-little_dog_urdf_path = os.path.join(
-    os.path.abspath(os.path.dirname(__file__)),
-    "../../Vernon/robotics/models/littledog/LittleDog.urdf",
+little_dog_urdf_path = str(
+    repository_root / "assets/builtin/robotics/urdf/littledog/LittleDog.urdf"
 )
 
 

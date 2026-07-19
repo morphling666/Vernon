@@ -1,5 +1,5 @@
 #include "render_group.h"
-#include "scene/assets.h"
+#include "asset/asset_service.h"
 #include "scene/object.h"
 
 using namespace vernon::geometry;
@@ -83,7 +83,7 @@ ShaderFeatureSet SurfaceMeshRenderer::computeMeshFeatures(const Material *materi
     ShaderFeatureSet features = material->features();
     if (stream_bufs.count(VertexAttrTag(VertexAttrTag::JointWeight)) &&
         stream_bufs.count(VertexAttrTag(VertexAttrTag::JointIndex))) {
-        features.add(assets_manager.shaderLibrary().getFeatureId("EnableSkinMesh"));
+        features.add(asset::AssetService::shaderLibrary().getFeatureId("EnableSkinMesh"));
     }
     return features;
 }

@@ -12,22 +12,16 @@ Scene::Scene(std::string name) : name_(std::move(name)) {
     render_context_.scene = this;
 
     renderers_.emplace_back(std::make_unique<render::SurfaceMeshRenderer>());
-    // use HDR, so use GL_RGBA16F and GL_FLOAT
-    render::GLTexImage2D tex_image;
-    tex_image.internalformat = GL_RGBA16F;
-    tex_image.format = GL_RGBA;
-    tex_image.type = GL_FLOAT;
-    // tex_image.internalformat = GL_RGBA;
-    // tex_image.format = GL_RGBA;
-    // tex_image.type = GL_UNSIGNED_BYTE;
-    tex_image.size = {framebuffer_.width(), framebuffer_.height()};
+    render::Texture2DDescriptor descriptor;
+    descriptor.format = render::TextureFormat::RGBA16F;
+    descriptor.pixel_format = render::TexturePixelFormat::RGBA;
+    descriptor.data_type = render::TextureDataType::Float32;
+    descriptor.size = {static_cast<u32>(framebuffer_.width()), static_cast<u32>(framebuffer_.height())};
+    descriptor.sampler.min_filter = render::TextureFilterMode::Linear;
+    descriptor.sampler.mag_filter = render::TextureFilterMode::Linear;
+    descriptor.sampler.wrap = {render::TextureWrapMode::ClampToEdge, render::TextureWrapMode::ClampToEdge};
     // build pattern to intialize framebuffer
-    std::vector<render::GLTextureParameter> params = {{GL_TEXTURE_MIN_FILTER, GL_LINEAR},
-                                                      {GL_TEXTURE_MAG_FILTER, GL_LINEAR},
-                                                      {GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
-                                                      {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE}};
-
-    framebuffer_.attachTexture(tex_image, params, GL_COLOR_ATTACHMENT0)
+    framebuffer_.attachTexture(descriptor, GL_COLOR_ATTACHMENT0)
         .attachRenderBuffer(GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL_ATTACHMENT)
         .build();
 }
@@ -246,7 +240,8 @@ void tetrahedronTest(std::unique_ptr<geometry::Delaunay::Delaunay3D> &tetra) {
     tetra = std::make_unique<geometry::Delaunay::Delaunay3D>();
     // PolygonMesh *poly = new PolygonMesh(vernon_base_dir + "models/Bunny_head.obj");
     // PolygonMesh *poly = new PolygonMesh(vernon_base_dir + "models/bunny.obj");
-    geometry::PolygonMesh *poly = new geometry::PolygonMesh(vernon_base_dir + "models/Nefertiti_face.obj");
+    geometry::PolygonMesh *poly =
+        new geometry::PolygonMesh(vernon_base_dir + "assets/tests/models/obj/nefertiti_face/Nefertiti_face.obj");
     *tetra << *poly;
 }
 

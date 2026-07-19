@@ -53,20 +53,20 @@ struct PiecewiseLinearComplex {
 class Delaunay3D {
 public:
     Delaunay3D() {
-        std::string vert = vernon_base_dir + "shaders/polyhedron/default_edge.vert";
-        std::string frag = vernon_base_dir + "shaders/polyhedron/default_edge.frag";
+        std::string vert = vernon_base_dir + "Vernon/shaders/polyhedron/default_edge.vert";
+        std::string frag = vernon_base_dir + "Vernon/shaders/polyhedron/default_edge.frag";
         edge_shader.shaderInit(vert, frag);
-        vert = vernon_base_dir + "shaders/polyhedron/default_face.vert";
-        frag = vernon_base_dir + "shaders/polyhedron/default_face.frag";
+        vert = vernon_base_dir + "Vernon/shaders/polyhedron/default_face.vert";
+        frag = vernon_base_dir + "Vernon/shaders/polyhedron/default_face.frag";
         face_shader.shaderInit(vert, frag);
     }
     template <typename Iterator, typename GetVal> Delaunay3D(Iterator begin, Iterator end, GetVal get_val) {
         setPoints(begin, end, get_val);
-        std::string vert = vernon_base_dir + "shaders/polyhedron/default_edge.vert";
-        std::string frag = vernon_base_dir + "shaders/polyhedron/default_edge.frag";
+        std::string vert = vernon_base_dir + "Vernon/shaders/polyhedron/default_edge.vert";
+        std::string frag = vernon_base_dir + "Vernon/shaders/polyhedron/default_edge.frag";
         edge_shader.shaderInit(vert, frag);
-        vert = vernon_base_dir + "shaders/polyhedron/default_face.vert";
-        frag = vernon_base_dir + "shaders/polyhedron/default_face.frag";
+        vert = vernon_base_dir + "Vernon/shaders/polyhedron/default_face.vert";
+        frag = vernon_base_dir + "Vernon/shaders/polyhedron/default_face.frag";
         face_shader.shaderInit(vert, frag);
     }
     template <typename Iterator>

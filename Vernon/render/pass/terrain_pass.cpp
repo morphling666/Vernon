@@ -1,4 +1,5 @@
 #include "terrain_pass.h"
+#include "asset/asset_service.h"
 #include "env.h"
 #include "procedual_generator/landscape.h"
 #include "scene/scene.h"
@@ -124,16 +125,21 @@ const IndexBufferObject &PlanetRenderer::getIndexBuffer(u32 mip_level) const { r
 
 PlanetRenderPass::PlanetRenderPass(RenderContext *context, PlanetRenderer *renderer)
     : RenderPass("PlanetPass"), ctx_(context), renderer_(renderer) {
-    shader_.shaderInit(vernon_base_dir + "shaders/terrain/planet.vert",
-                       vernon_base_dir + "shaders/terrain/landscape.frag");
+    shader_.shaderInit(vernon_base_dir + "Vernon/shaders/terrain/planet.vert",
+                       vernon_base_dir + "Vernon/shaders/terrain/landscape.frag");
     // layer_map_[0].createTexture(vernon_base_dir + "assets/models/cave/siEoZ_2K_Albedo.jpg");
     // layer_map_[0].createTexture(vernon_base_dir +
     //                             "assets/models/rocky_terrain_02_4k.gltf/textures/rocky_terrain_02_diff_4k.jpg");
-    layer_map_[0].createTexture(vernon_base_dir + "assets/planet/textures/dirt.png");
-    layer_map_[1].createTexture(vernon_base_dir + "assets/planet/textures/pavement.png");
-    layer_map_[2].createTexture(vernon_base_dir + "assets/planet/textures/grass.png");
-    layer_map_[3].createTexture(vernon_base_dir + "assets/planet/textures/sand.png");
-    layer_map_[4].createTexture(vernon_base_dir + "assets/planet/textures/water.png");
+    constexpr std::array<const char *, 5> layer_ids = {"textures/landscape/dirt", "textures/landscape/pavement",
+                                                       "textures/landscape/grass", "textures/landscape/sand",
+                                                       "textures/landscape/water"};
+    for (usize index = 0; index < layer_ids.size(); ++index) {
+        auto loaded = asset::AssetService::load<Texture2D>(layer_ids[index]);
+        if (!loaded) {
+            VERNON_PANIC("Failed to load planet layer '{}': {}", layer_ids[index], loaded.unwrap_err());
+        }
+        layer_map_[index] = *std::move(loaded).unwrap();
+    }
 }
 
 void PlanetRenderPass::update(const GlobalPosition &anchor) {

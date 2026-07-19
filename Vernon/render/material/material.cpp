@@ -1,6 +1,6 @@
+#include "asset/asset_service.h"
 #include "env.h"
 #include "logger/logger.h"
-#include "scene/assets.h"
 #include <fstream>
 
 namespace vernon::render {
@@ -97,10 +97,20 @@ void BlinnPhongMaterial::loadUniformData(Shader &shader) const {
 
 static void initPBRFallbackTextures(Texture2D &albedo, Texture2D &normal, Texture2D &emissive, Texture2D &occlusion,
                                     Texture2D &roughness_metallic, Texture2D &emu, Texture2D &eavg) {
-    std::string emu_path = vernon_base_dir + "assets/models/pbr/Eu.png";
-    emu.createTexture(emu_path, true);
-    emu_path = vernon_base_dir + "assets/models/pbr/Eavg.png";
-    eavg.createTexture(emu_path, true);
+    if (asset::AssetService::initialized()) {
+        auto loaded_emu = asset::AssetService::importTexture2D(
+            vernon_base_dir + "assets/builtin/textures/pbr_lut/Eu.png", {}, true, asset::TextureColorSpace::Linear);
+        auto loaded_eavg = asset::AssetService::importTexture2D(
+            vernon_base_dir + "assets/builtin/textures/pbr_lut/Eavg.png", {}, true, asset::TextureColorSpace::Linear);
+        if (!loaded_emu || !loaded_eavg) {
+            VERNON_PANIC("Failed to import built-in PBR lookup textures");
+        }
+        emu = *std::move(loaded_emu).unwrap();
+        eavg = *std::move(loaded_eavg).unwrap();
+    } else {
+        emu.createTexture(Eigen::Vector3f(1.0f, 1.0f, 1.0f));
+        eavg.createTexture(Eigen::Vector3f(1.0f, 1.0f, 1.0f));
+    }
     albedo.createTexture(Eigen::Vector3f(1.0f, 1.0f, 1.0f));
     normal.createTexture(Eigen::Vector3f(0.5f, 0.5f, 1.0f));
     emissive.createTexture(Eigen::Vector3f(0.0f, 0.0f, 0.0f));
@@ -144,10 +154,6 @@ void PBRMaterial::setRoughnessMetallic(f32 roughness, f32 metallic) {
 void PBRMaterial::setRoughnessMetallic(const Texture2D &roughness_metallic) {
     roughness_metallic_map_ = roughness_metallic;
 }
-
-void PBRMaterial::setAlbedoMap(const std::string &filename) { albedo_map_.createTexture(filename, true); }
-
-void PBRMaterial::setNormalMap(const std::string &filename) { normal_map_.createTexture(filename, true); }
 
 void PBRMaterial::loadUniformData(Shader &shader) const {
     Material::loadUniformData(shader);

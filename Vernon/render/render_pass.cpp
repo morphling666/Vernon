@@ -1,5 +1,5 @@
+#include "asset/asset_service.h"
 #include "logger/logger.h"
-#include "scene/assets.h"
 #include "scene/scene.h"
 #include <memory>
 
@@ -35,9 +35,7 @@ void RenderPass::renderQuad() {
 }
 
 EnvironmentPass::EnvironmentPass(RenderContext *ctx) : RenderPass("Environment Pass"), context(ctx) {
-    std::string vert = vernon_base_dir + "shaders/scene.vert";
-    std::string frag = vernon_base_dir + "shaders/scene.frag";
-    shader.shaderInit(vert, frag);
+    shader = *asset::AssetService::load<Shader>("Scene").unwrap();
     int unique_id = 0;
     float half_grid_size = 10.0f;
     float stride = 0.2;
@@ -117,20 +115,29 @@ void EnvironmentPass::render() {
     shader.shaderRelease();
 }
 
-CubeMapEnvironmentPass::CubeMapEnvironmentPass(RenderContext *ctx, const std::array<std::string, 6> &paths)
-    : RenderPass("Cubemap Pass"), context(ctx) {
-    shader = assets_manager.getShaderByName("CubeMap");
-    texture.createTexture(paths);
-    // texture.loadCubeMapPixels(paths, env_wh, env_pixels);
-    // prt.init(env_wh.first, env_wh.second);
-    // light_coeff = prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
+CubeMapEnvironmentPass::CubeMapEnvironmentPass(RenderContext *ctx, TextureCubeMap cube_map)
+    : RenderPass("Cubemap Pass"), context(ctx), texture(std::move(cube_map)) {
+    shader = *asset::AssetService::load<Shader>("CubeMap").unwrap();
 }
 
-void CubeMapEnvironmentPass::setCubeMap(const std::array<std::string, 6> &paths) {
-    texture.createTexture(paths);
-    // texture.loadCubeMapPixels(paths, env_wh, env_pixels);
-    // prt.init(env_wh.first, env_wh.second);
-    // light_coeff = prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
+CubeMapEnvironmentPass::CubeMapEnvironmentPass(RenderContext *ctx, const std::string &asset_id)
+    : RenderPass("Cubemap Pass"), context(ctx) {
+    shader = *asset::AssetService::load<Shader>("CubeMap").unwrap();
+    auto loaded = setCubeMap(asset_id);
+    if (!loaded) {
+        VERNON_PANIC("Failed to load CubeMap asset '{}': {}", asset_id, loaded.unwrap_err());
+    }
+}
+
+void CubeMapEnvironmentPass::setCubeMap(TextureCubeMap cube_map) { texture = std::move(cube_map); }
+
+Result<Unit, std::string> CubeMapEnvironmentPass::setCubeMap(const std::string &asset_id) {
+    auto loaded = asset::AssetService::load<TextureCubeMap>(asset_id);
+    if (!loaded) {
+        return Err(std::move(loaded).unwrap_err());
+    }
+    texture = *std::move(loaded).unwrap();
+    return Ok(unit);
 }
 
 void CubeMapEnvironmentPass::render() {

@@ -9,19 +9,23 @@ namespace render {
 BloomPass::BloomPass(RenderContext *ctx, int width, int height, int mip_level)
     : RenderPass("Bloom Pass"), _width(width), _height(height), context(ctx), karis_average_on_downsample(true),
       exposure(1.0), bloom_filter_radius(0.005), _framebuffer(width, height) {
-    bloom_shader.shaderInit(vernon_base_dir + "shaders/bloom/bloom.vert", vernon_base_dir + "shaders/bloom/bloom.frag");
-    downsample_shader.shaderInit(vernon_base_dir + "shaders/bloom/downsample.vert",
-                                 vernon_base_dir + "shaders/bloom/downsample.frag");
-    upsample_shader.shaderInit(vernon_base_dir + "shaders/bloom/upsample.vert",
-                               vernon_base_dir + "shaders/bloom/upsample.frag");
+    bloom_shader.shaderInit(vernon_base_dir + "Vernon/shaders/bloom/bloom.vert",
+                            vernon_base_dir + "Vernon/shaders/bloom/bloom.frag");
+    downsample_shader.shaderInit(vernon_base_dir + "Vernon/shaders/bloom/downsample.vert",
+                                 vernon_base_dir + "Vernon/shaders/bloom/downsample.frag");
+    upsample_shader.shaderInit(vernon_base_dir + "Vernon/shaders/bloom/upsample.vert",
+                               vernon_base_dir + "Vernon/shaders/bloom/upsample.frag");
 
     Eigen::Vector2f mip_size(width, height);
     Eigen::Vector2i mip_int_size(width, height);
 
-    std::vector<GLTextureParameter> params = {{GL_TEXTURE_MIN_FILTER, GL_LINEAR},
-                                              {GL_TEXTURE_MAG_FILTER, GL_LINEAR},
-                                              {GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
-                                              {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE}};
+    Texture2DDescriptor descriptor;
+    descriptor.format = TextureFormat::R11G11B10F;
+    descriptor.pixel_format = TexturePixelFormat::RGB;
+    descriptor.data_type = TextureDataType::Float32;
+    descriptor.sampler.wrap = {TextureWrapMode::ClampToEdge, TextureWrapMode::ClampToEdge};
+    descriptor.sampler.min_filter = TextureFilterMode::Linear;
+    descriptor.sampler.mag_filter = TextureFilterMode::Linear;
     for (int i = 0; i < mip_level; i++) {
         BloomMip mip;
 
@@ -31,17 +35,13 @@ BloomPass::BloomPass(RenderContext *ctx, int width, int height, int mip_level)
         mip.size = mip_size;
         mip.int_size = mip_int_size;
 
-        GLTexImage2D tex_image;
-        tex_image.size = {(int)mip_size.x(), (int)mip_size.y()};
-        tex_image.internalformat = GL_R11F_G11F_B10F;
-        tex_image.type = GL_FLOAT;
-        tex_image.format = GL_RGB;
+        descriptor.size = {static_cast<u32>(mip_size.x()), static_cast<u32>(mip_size.y())};
         if (i == 0) {
             // first mip bind to framebuffer
-            _framebuffer.attachTexture(tex_image, params, GL_COLOR_ATTACHMENT0);
+            _framebuffer.attachTexture(descriptor, GL_COLOR_ATTACHMENT0);
             mip.texture = _framebuffer.texture(GL_COLOR_ATTACHMENT0);
         } else {
-            mip.texture.createTexture(tex_image, params);
+            mip.texture.createTexture(descriptor);
         }
 
         utils::println("Create bloom mip x={}, y={}", mip_int_size.x(), mip_int_size.y());
@@ -57,10 +57,13 @@ void BloomPass::resize(int width, int height) {
     Eigen::Vector2f mip_size(width, height);
     Eigen::Vector2i mip_int_size(width, height);
 
-    std::vector<GLTextureParameter> params = {{GL_TEXTURE_MIN_FILTER, GL_LINEAR},
-                                              {GL_TEXTURE_MAG_FILTER, GL_LINEAR},
-                                              {GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
-                                              {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE}};
+    Texture2DDescriptor descriptor;
+    descriptor.format = TextureFormat::R11G11B10F;
+    descriptor.pixel_format = TexturePixelFormat::RGB;
+    descriptor.data_type = TextureDataType::Float32;
+    descriptor.sampler.wrap = {TextureWrapMode::ClampToEdge, TextureWrapMode::ClampToEdge};
+    descriptor.sampler.min_filter = TextureFilterMode::Linear;
+    descriptor.sampler.mag_filter = TextureFilterMode::Linear;
     int mip_level = mip_chain.size();
     for (int i = 0; i < mip_level; i++) {
         BloomMip mip;
@@ -71,17 +74,13 @@ void BloomPass::resize(int width, int height) {
         mip.size = mip_size;
         mip.int_size = mip_int_size;
 
-        GLTexImage2D tex_image;
-        tex_image.size = {(int)mip_size.x(), (int)mip_size.y()};
-        tex_image.internalformat = GL_R11F_G11F_B10F;
-        tex_image.type = GL_FLOAT;
-        tex_image.format = GL_RGB;
+        descriptor.size = {static_cast<u32>(mip_size.x()), static_cast<u32>(mip_size.y())};
         if (i == 0) {
             // first mip bind to framebuffer
             _framebuffer.resize((int)mip_size.x(), (int)mip_size.y());
             mip.texture = _framebuffer.texture(GL_COLOR_ATTACHMENT0);
         } else {
-            mip.texture.createTexture(tex_image, params);
+            mip.texture.createTexture(descriptor);
         }
 
         utils::println("resize bloom mip x={}, y={}", mip_int_size.x(), mip_int_size.y());

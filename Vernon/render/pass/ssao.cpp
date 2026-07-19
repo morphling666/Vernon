@@ -10,24 +10,26 @@ namespace render {
 
 SSAOPass::SSAOPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpass)
     : RenderPass("SSAO Pass"), geometry_pass(gpass), context(ctx), ssao_sample_num(64), noise_sample_num(16) {
-    ssao_shader.shaderInit(vernon_base_dir + "shaders/ssao/ssao.vert", vernon_base_dir + "shaders/ssao/ssao.frag");
-    ssao_blur_shader.shaderInit(vernon_base_dir + "shaders/ssao/ssao.vert",
-                                vernon_base_dir + "shaders/ssao/ssao_blur.frag");
+    ssao_shader.shaderInit(vernon_base_dir + "Vernon/shaders/ssao/ssao.vert",
+                           vernon_base_dir + "Vernon/shaders/ssao/ssao.frag");
+    ssao_blur_shader.shaderInit(vernon_base_dir + "Vernon/shaders/ssao/ssao.vert",
+                                vernon_base_dir + "Vernon/shaders/ssao/ssao_blur.frag");
 
-    light_shader.shaderInit(vernon_base_dir + "shaders/ssao/ssao.vert",
-                            vernon_base_dir + "shaders/ssao/ssao_light.frag");
+    light_shader.shaderInit(vernon_base_dir + "Vernon/shaders/ssao/ssao.vert",
+                            vernon_base_dir + "Vernon/shaders/ssao/ssao_light.frag");
 
     int width = geometry_pass->gBuffer().width();
     int height = geometry_pass->gBuffer().height();
 
-    GLTexImage2D tex_img;
-    tex_img.internalformat = GL_RED;
-    tex_img.size = {width, height};
-    tex_img.format = GL_RED;
-    tex_img.type = GL_FLOAT;
-    std::vector<GLTextureParameter> params = {{GL_TEXTURE_MIN_FILTER, GL_NEAREST}, {GL_TEXTURE_MAG_FILTER, GL_NEAREST}};
-    ssao_fb.attachTexture(tex_img, params, GL_COLOR_ATTACHMENT0).build();
-    ssao_blur_fb.attachTexture(tex_img, params, GL_COLOR_ATTACHMENT0).build();
+    Texture2DDescriptor ssao_descriptor;
+    ssao_descriptor.size = {static_cast<u32>(width), static_cast<u32>(height)};
+    ssao_descriptor.format = TextureFormat::R;
+    ssao_descriptor.pixel_format = TexturePixelFormat::R;
+    ssao_descriptor.data_type = TextureDataType::Float32;
+    ssao_descriptor.sampler.min_filter = TextureFilterMode::Nearest;
+    ssao_descriptor.sampler.mag_filter = TextureFilterMode::Nearest;
+    ssao_fb.attachTexture(ssao_descriptor, GL_COLOR_ATTACHMENT0).build();
+    ssao_blur_fb.attachTexture(ssao_descriptor, GL_COLOR_ATTACHMENT0).build();
 
     std::uniform_real_distribution<GLfloat> random_float(0.0, 1.0); // generates random floats between 0.0 and 1.0
     std::default_random_engine generator;
@@ -55,17 +57,14 @@ SSAOPass::SSAOPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpas
         ssao_noise.push_back(noise[1]);
         ssao_noise.push_back(noise[2]);
     }
-    GLTexImage2D noise_img;
-    noise_img.size = {4, 4};
-    noise_img.internalformat = GL_RGBA32F;
-    noise_img.format = GL_RGB;
-    noise_img.type = GL_FLOAT;
-
-    std::vector<GLTextureParameter> noise_params = {{GL_TEXTURE_MIN_FILTER, GL_NEAREST},
-                                                    {GL_TEXTURE_MAG_FILTER, GL_NEAREST},
-                                                    {GL_TEXTURE_WRAP_S, GL_REPEAT},
-                                                    {GL_TEXTURE_WRAP_T, GL_REPEAT}};
-    noise_texture.createTexture(noise_img, noise_params, ssao_noise.data());
+    Texture2DDescriptor noise_descriptor;
+    noise_descriptor.size = {4, 4};
+    noise_descriptor.format = TextureFormat::RGBA32F;
+    noise_descriptor.pixel_format = TexturePixelFormat::RGB;
+    noise_descriptor.data_type = TextureDataType::Float32;
+    noise_descriptor.sampler.min_filter = TextureFilterMode::Nearest;
+    noise_descriptor.sampler.mag_filter = TextureFilterMode::Nearest;
+    noise_texture.createTexture(noise_descriptor, ssao_noise.data());
 }
 
 void SSAOPass::resize(int width, int height) {

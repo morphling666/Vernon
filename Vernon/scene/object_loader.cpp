@@ -1,11 +1,21 @@
 #include "object_loader.h"
-#include "assets.h"
+#include "asset/asset_service.h"
 #include "logger/logger.h"
 
 using namespace vernon::geometry;
 
 namespace vernon {
 namespace render {
+
+namespace {
+Texture2D importTexture(const std::filesystem::path &path, asset::TextureColorSpace color_space) {
+    auto imported = asset::AssetService::importTexture2D(path, {}, true, color_space);
+    if (!imported) {
+        VERNON_PANIC("Failed to import MTL Texture2D '{}': {}", path.string(), imported.unwrap_err());
+    }
+    return *std::move(imported).unwrap();
+}
+} // namespace
 
 MaterialLoader::MaterialLoader(const std::filesystem::path &mtl_path) { parser(mtl_path); }
 
@@ -90,7 +100,7 @@ void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
                 std::replace(value.begin(), value.end(), '\\', '/');
                 std::filesystem::path diffuse_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setDiffuseMap(diffuse_texture.string());
+                    mtl.sharedWrite()->setDiffuseMap(importTexture(diffuse_texture, asset::TextureColorSpace::SRGB));
                 }
             } else if (value == "map_Ks") {
                 ss >> value;
@@ -98,7 +108,8 @@ void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
                 std::replace(value.begin(), value.end(), '\\', '/');
                 std::filesystem::path specular_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setSpecularMap(specular_texture.string());
+                    mtl.sharedWrite()->setSpecularMap(
+                        importTexture(specular_texture, asset::TextureColorSpace::Linear));
                 }
             } else if (value == "map_Bump") {
                 ss >> value;

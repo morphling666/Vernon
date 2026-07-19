@@ -1,4 +1,6 @@
 #include "assimp_adaptor.h"
+#include "asset/asset_service.h"
+#include "utils/format.hpp"
 #include "utils/option.hpp"
 
 #include <assimp/scene.h>
@@ -8,6 +10,15 @@ using namespace vernon::geometry;
 namespace vernon {
 
 namespace {
+
+render::Texture2D importTexture(const std::filesystem::path &path, bool srgb) {
+    auto imported = asset::AssetService::importTexture2D(
+        path, {}, true, srgb ? asset::TextureColorSpace::SRGB : asset::TextureColorSpace::Linear);
+    if (!imported) {
+        VERNON_PANIC("Failed to import material Texture2D '{}': {}", path.string(), imported.unwrap_err());
+    }
+    return *std::move(imported).unwrap();
+}
 
 Option<utils::CopyOnWrite<render::PBRMaterial>> getPBRMaterial(const std::filesystem::path &base_path,
                                                                const aiMaterial *ai_mat) {
@@ -32,12 +43,12 @@ Option<utils::CopyOnWrite<render::PBRMaterial>> getPBRMaterial(const std::filesy
     aiString tex_path;
     if (ai_mat->GetTexture(aiTextureType_BASE_COLOR, 0, &tex_path) == AI_SUCCESS) {
         std::filesystem::path base_color_texture = base_path.parent_path().append(tex_path.C_Str());
-        pbr.sharedWrite()->setAlbedoMap(base_color_texture.string());
+        pbr.sharedWrite()->setAlbedoMap(importTexture(base_color_texture, true));
         has_base_color = true;
     }
     if (ai_mat->GetTexture(aiTextureType_NORMALS, 0, &tex_path) == AI_SUCCESS) {
         std::filesystem::path normal_texture = base_path.parent_path().append(tex_path.C_Str());
-        pbr.sharedWrite()->setNormalMap(normal_texture.string());
+        pbr.sharedWrite()->setNormalMap(importTexture(normal_texture, false));
     }
     if (has_base_color | has_metallic_roughtness) {
         return pbr;
@@ -83,11 +94,11 @@ utils::CopyOnWrite<render::BlinnPhongMaterial> fallbackBlinnPhongMaterial(const 
     aiString tex_path;
     if (ai_mat->GetTexture(aiTextureType_DIFFUSE, 0, &tex_path) == AI_SUCCESS) {
         std::filesystem::path diffuse_texture = base_path.parent_path().append(tex_path.C_Str());
-        blinnphong.sharedWrite()->setDiffuseMap(diffuse_texture.string());
+        blinnphong.sharedWrite()->setDiffuseMap(importTexture(diffuse_texture, true));
     }
     if (ai_mat->GetTexture(aiTextureType_SPECULAR, 0, &tex_path) == AI_SUCCESS) {
         std::filesystem::path specular_texture = base_path.parent_path().append(tex_path.C_Str());
-        blinnphong.sharedWrite()->setSpecularMap(specular_texture.string());
+        blinnphong.sharedWrite()->setSpecularMap(importTexture(specular_texture, false));
     }
     return blinnphong;
 }

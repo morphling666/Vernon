@@ -9,8 +9,8 @@ namespace vernon::render {
 
 OutlinePass::OutlinePass(RenderContext *content, MeshPreProcessor *preprocessor, Eigen::Vector3f color)
     : RenderPass("Outline Pass"), ctx_(content), preprocessor_(preprocessor), color_(std::move(color)) {
-    shader_.shaderInit(vernon_base_dir + "shaders/highlight/outline.vert",
-                       vernon_base_dir + "shaders/highlight/outline.frag");
+    shader_.shaderInit(vernon_base_dir + "Vernon/shaders/highlight/outline.vert",
+                       vernon_base_dir + "Vernon/shaders/highlight/outline.frag");
 }
 
 void OutlinePass::setColor(Eigen::Vector3f color) { color_ = std::move(color); }

@@ -122,13 +122,15 @@ struct GLTFMesh {
 };
 
 struct GLTFTexture {
-    int sampler;
-    int source;
+    int sampler{-1};
+    int source{-1};
 };
+
+enum class GLTFImageType : u8 { Raw, Jpeg, Png };
 
 struct GLTFImage {
     int bufferView{-1};
-    render::ImageType mimeType;
+    GLTFImageType mimeType{GLTFImageType::Raw};
     std::string name;
     std::string uri;
 };
@@ -154,7 +156,7 @@ struct GLTFBufferView {
 };
 
 struct GLTFSampler {
-    std::vector<render::GLTextureParameter> texParams;
+    render::TextureSamplerDescriptor2D descriptor;
 };
 
 struct GLTFSkin {

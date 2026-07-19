@@ -17,10 +17,10 @@ struct TerrainMeshAssetSpec {
 
 const TerrainMeshAssetSpec *terrainMeshAssetSpec(const std::string &label) {
     static const std::unordered_map<std::string, TerrainMeshAssetSpec> specs = {
-        {"building", {"building.glb", 12.0F}},
-        {"house", {"building.glb", 12.0F}},
-        {"tree", {"tree.glb", 10.0F}},
-        {"plant", {"bush.glb", 1.5F}},
+        {"building", {"simple_cottage.glb", 12.0F}},
+        {"house", {"simple_cottage.glb", 12.0F}},
+        {"tree", {"tree_large_round_a.glb", 10.0F}},
+        {"plant", {"grass_patch_a.glb", 1.5F}},
         {"tree_large_round_a", {"tree_large_round_a.glb", 10.0F}},
         {"tree_large_pine_b", {"tree_large_pine_b.glb", 12.0F}},
         {"tree_small_sapling_c", {"tree_small_sapling_c.glb", 4.0F}},
@@ -142,38 +142,23 @@ void PlanetActor::update(const GlobalPosition &anchor) {
                         std::clamp<f32>((chunk.height_map(u_idx, v_idx) - height_min) / height_range, 0, 1) * 255;
                 }
             }
-            render::GLTexImage2D tex_img;
-            tex_img.format = GL_RED;
-            tex_img.internalformat = GL_R8;
-            tex_img.size = {static_cast<i32>(rows), static_cast<i32>(cols)};
+            render::Texture2DDescriptor descriptor;
+            descriptor.pixel_format = render::TexturePixelFormat::R;
+            descriptor.format = render::TextureFormat::R8;
+            descriptor.size = {rows, cols};
+            descriptor.sampler.wrap = {render::TextureWrapMode::ClampToEdge, render::TextureWrapMode::ClampToEdge};
+            descriptor.sampler.min_filter = render::TextureFilterMode::LinearMipmapLinear;
+            descriptor.sampler.mag_filter = render::TextureFilterMode::Linear;
             // create heightmap
-            chunks_[index.lod][fid][flatten_id].height_map.createTexture(
-                tex_img,
-                {{GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
-                 {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE},
-                 {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
-                 {GL_TEXTURE_MAG_FILTER, GL_LINEAR}},
-                height_map_u8.data());
+            chunks_[index.lod][fid][flatten_id].height_map.createTexture(descriptor, height_map_u8.data());
             // create mask map
             Eigen::MatrixX<u8> water_mask = chunk.layer_weight.block(4, 0, 1, rows * cols);
-            chunks_[index.lod][fid][flatten_id].water_mask_map.createTexture(
-                tex_img,
-                {{GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
-                 {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE},
-                 {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
-                 {GL_TEXTURE_MAG_FILTER, GL_LINEAR}},
-                water_mask.data());
+            chunks_[index.lod][fid][flatten_id].water_mask_map.createTexture(descriptor, water_mask.data());
             // create layer weight map
             Eigen::MatrixX<u8> layer_weight = chunk.layer_weight.block(0, 0, 4, rows * cols);
-            tex_img.format = GL_RGBA;
-            tex_img.internalformat = GL_RGBA;
-            chunks_[index.lod][fid][flatten_id].layer_weight_map.createTexture(
-                tex_img,
-                {{GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
-                 {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE},
-                 {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
-                 {GL_TEXTURE_MAG_FILTER, GL_LINEAR}},
-                layer_weight.data());
+            descriptor.pixel_format = render::TexturePixelFormat::RGBA;
+            descriptor.format = render::TextureFormat::RGBA;
+            chunks_[index.lod][fid][flatten_id].layer_weight_map.createTexture(descriptor, layer_weight.data());
             chunks_[index.lod][fid][flatten_id].height_min = height_min;
             chunks_[index.lod][fid][flatten_id].height_max = height_max;
 
@@ -201,7 +186,7 @@ std::shared_ptr<Object> PlanetActor::resolveMesh(const std::string &label) {
     if (label.empty()) {
         return nullptr;
     }
-    std::string asset_path = vernon_base_dir + "../applications/robot/assets/meshes/product/";
+    std::string asset_path = vernon_base_dir + "applications/robot/assets/props/meshes/product/";
     asset_path += terrainMeshFileName(label);
     auto iter = mesh_instances_.find(asset_path);
     if (iter == mesh_instances_.end()) {

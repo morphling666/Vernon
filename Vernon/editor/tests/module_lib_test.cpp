@@ -33,7 +33,7 @@ TEST_F(EditorModuleTest, AutoGen) {
     wd->addChild(jnode);
     insp.createUIElement(&joint, *gui, jnode);
 
-    Importer importer(vernon_base_dir + "assets/models/mary/Marry.obj");
+    Importer importer(vernon_base_dir + "assets/builtin/models/obj/marry/Marry.obj");
     std::vector<std::shared_ptr<Object>> objects;
     importer >> objects;
     for (auto &obj : objects) {
@@ -42,5 +42,5 @@ TEST_F(EditorModuleTest, AutoGen) {
         insp.createUIElement(obj.get(), *gui, onode);
     }
     auto captured = runAndCapture(test_app);
-    goldenImageTest(captured, vernon_base_dir + "editor/tests/golden/autogen.png");
+    goldenImageTest(captured, vernon_base_dir + "Vernon/editor/tests/golden/autogen.png");
 }

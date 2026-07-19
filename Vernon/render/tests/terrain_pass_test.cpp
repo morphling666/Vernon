@@ -83,8 +83,8 @@ inline std::filesystem::path resolveReplayPacketPath() {
     if (const char *env_path = std::getenv("VERNON_REPLAY_PACKET"); env_path != nullptr) {
         return std::filesystem::path(env_path);
     }
-    return std::filesystem::path(vernon_base_dir) /
-           "../frontend/python/examples/robot/vision_debug/packet_1779785138418.json";
+    return std::filesystem::path(vernon_base_dir) / "frontend/python/examples/robot/vision_debug/"
+                                                    "packet_1779785138418.json";
 }
 
 inline f32 envFloat(const char *name, f32 fallback) {
@@ -357,7 +357,7 @@ TEST_F(TerrainPassTest, PlanetTerrainGeneration) {
 
     // Planet terrain
     constexpr f64 earth_radius = 6371000;
-    Planet planet(earth_radius, 17, 8, vernon_base_dir + "../applications/robot/terrain_data");
+    Planet planet(earth_radius, 17, 8, vernon_base_dir + "applications/robot/terrain_data");
     // PlanetActor::ChunkSelection replay_chunks{
     //     {2, utils::QuadNodeIndex{13, 6618, 7007}},   {2, utils::QuadNodeIndex{16, 52952, 56058}},
     //     {2, utils::QuadNodeIndex{16, 52953, 56058}}, {2, utils::QuadNodeIndex{16, 52952, 56059}},

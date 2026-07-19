@@ -1,4 +1,5 @@
 #include "urdf_loader.h"
+#include "asset/asset_service.h"
 #include "geometry/surface_mesh/box_mesh.h"
 #include "geometry/surface_mesh/capsule_mesh.h"
 #include "geometry/surface_mesh/cylinder_mesh.h"
@@ -86,7 +87,11 @@ void URDFLoader::operator>>(Robot &robot) {
                     std::cout << "color=" << rgba << std::endl;
                     mat->setDiffuseColor(Eigen::Vector3f(rgba(0), rgba(1), rgba(2)));
                 } else if (visual.material.texture_path.has_value()) {
-                    mat->setDiffuseMap(visual.material.texture_path.value());
+                    auto loaded = asset::AssetService::importTexture2D(visual.material.texture_path.value(), {}, true);
+                    if (!loaded) {
+                        VERNON_PANIC("Failed to import URDF Texture2D: {}", loaded.unwrap_err());
+                    }
+                    mat->setDiffuseMap(*std::move(loaded).unwrap());
                 }
                 materials[visual.material.name] = material;
             }

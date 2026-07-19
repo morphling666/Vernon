@@ -8,32 +8,30 @@ namespace render {
 GeometryPass::GeometryPass(RenderContext *ctx, const std::shared_ptr<CascadedShadowMapPass> &shadow_pass,
                            const std::shared_ptr<SurfaceMeshRenderer> &renderer)
     : RenderPass("Geometry Pass"), shadow_pass(shadow_pass), renderer_(renderer), context(ctx) {
-    std::string vert = vernon_base_dir + "shaders/deferred_shading/gbuffer.vert";
-    std::string frag = vernon_base_dir + "shaders/deferred_shading/gbuffer.frag";
+    std::string vert = vernon_base_dir + "Vernon/shaders/deferred_shading/gbuffer.vert";
+    std::string frag = vernon_base_dir + "Vernon/shaders/deferred_shading/gbuffer.frag";
     shader.shaderInit(vert, frag);
-    GLTexImage2D tex_image;
-    tex_image.internalformat = GL_RGBA16F;
-    tex_image.format = GL_RGBA;
-    tex_image.type = GL_FLOAT;
-    tex_image.size = {gbuffer.width(), gbuffer.height()};
+    Texture2DDescriptor descriptor;
+    descriptor.format = TextureFormat::RGBA16F;
+    descriptor.pixel_format = TexturePixelFormat::RGBA;
+    descriptor.data_type = TextureDataType::Float32;
+    descriptor.size = {static_cast<u32>(gbuffer.width()), static_cast<u32>(gbuffer.height())};
     // albedo + normal + shadow + position + depth
-    gbuffer.attachTexture(tex_image, GL_COLOR_ATTACHMENT0)
-        .attachTexture(tex_image, GL_COLOR_ATTACHMENT1)
-        .attachTexture(tex_image, GL_COLOR_ATTACHMENT2)
-        .attachTexture(tex_image, GL_COLOR_ATTACHMENT3);
+    gbuffer.attachTexture(descriptor, GL_COLOR_ATTACHMENT0)
+        .attachTexture(descriptor, GL_COLOR_ATTACHMENT1)
+        .attachTexture(descriptor, GL_COLOR_ATTACHMENT2)
+        .attachTexture(descriptor, GL_COLOR_ATTACHMENT3);
 
-    GLTexImage2D depth_tex_image;
-    depth_tex_image.size = {gbuffer.width(), gbuffer.height()};
-    depth_tex_image.internalformat = GL_DEPTH_COMPONENT32F;
-    depth_tex_image.format = GL_DEPTH_COMPONENT;
-    depth_tex_image.type = GL_FLOAT;
+    Texture2DDescriptor depth_descriptor;
+    depth_descriptor.size = descriptor.size;
+    depth_descriptor.format = TextureFormat::Depth32F;
+    depth_descriptor.pixel_format = TexturePixelFormat::Depth;
+    depth_descriptor.data_type = TextureDataType::Float32;
+    depth_descriptor.sampler.wrap = {TextureWrapMode::ClampToEdge, TextureWrapMode::ClampToEdge};
+    depth_descriptor.sampler.min_filter = TextureFilterMode::Nearest;
+    depth_descriptor.sampler.mag_filter = TextureFilterMode::Nearest;
 
-    std::vector<GLTextureParameter> params = {{GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
-                                              {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE},
-                                              {GL_TEXTURE_MIN_FILTER, GL_NEAREST},
-                                              {GL_TEXTURE_MAG_FILTER, GL_NEAREST}};
-
-    gbuffer.attachTexture(depth_tex_image, params, GL_DEPTH_ATTACHMENT).build();
+    gbuffer.attachTexture(depth_descriptor, GL_DEPTH_ATTACHMENT).build();
 }
 
 const Texture2D &GeometryPass::positionTexture() const { return gbuffer.texture(GL_COLOR_ATTACHMENT3); }
@@ -86,12 +84,12 @@ void GeometryPass::render() {
 LightingPass::LightingPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpass,
                            const FrameBuffer &shading_framebuffer)
     : RenderPass("Light Pass"), geometry_pass(gpass), shading_framebuffer(shading_framebuffer), context(ctx) {
-    shader.shaderInit(vernon_base_dir + "shaders/deferred_shading/shading.vert",
-                      vernon_base_dir + "shaders/deferred_shading/shading.frag");
-    stencil_shader.shaderInit(vernon_base_dir + "shaders/deferred_shading/light_attenua.vert",
-                              vernon_base_dir + "shaders/deferred_shading/light_attenua.frag");
-    dir_light_shader.shaderInit(vernon_base_dir + "shaders/deferred_shading/direction_light.vert",
-                                vernon_base_dir + "shaders/deferred_shading/direction_light.frag");
+    shader.shaderInit(vernon_base_dir + "Vernon/shaders/deferred_shading/shading.vert",
+                      vernon_base_dir + "Vernon/shaders/deferred_shading/shading.frag");
+    stencil_shader.shaderInit(vernon_base_dir + "Vernon/shaders/deferred_shading/light_attenua.vert",
+                              vernon_base_dir + "Vernon/shaders/deferred_shading/light_attenua.frag");
+    dir_light_shader.shaderInit(vernon_base_dir + "Vernon/shaders/deferred_shading/direction_light.vert",
+                                vernon_base_dir + "Vernon/shaders/deferred_shading/direction_light.frag");
 }
 
 void LightingPass::update() {

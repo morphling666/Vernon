@@ -539,7 +539,7 @@ bool Locomotion::step(const MotionInputCommand &command, const std::bitset<foot_
 }
 
 LittleDog::LittleDog() : locomotion_(this, 0.02, 1) {
-    robotics::URDFLoader loader(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
+    robotics::URDFLoader loader(vernon_base_dir + "assets/builtin/robotics/urdf/littledog/LittleDog.urdf");
     loader >> *this;
     init_config_ = Eigen::VectorXd::Zero(configLength());
     Eigen::VectorXd &config = init_config_;

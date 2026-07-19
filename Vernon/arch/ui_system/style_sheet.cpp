@@ -1,4 +1,5 @@
 #include "arch/ui_system/style_sheet.h"
+#include "asset/asset_service.h"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "logger/logger.h"
@@ -18,8 +19,11 @@ VisualEffectLayer *VisualEffect::addImage(const Image &image, const Rectangle &r
         assert(std::get<render::Texture2D>(image).valid());
         texture = std::get<render::Texture2D>(image);
     } else if (std::holds_alternative<Uri>(image)) {
-        assert(!texture.valid());
-        texture.createTexture(std::get<Uri>(image).path);
+        auto loaded = asset::AssetService::load<render::Texture2D>(std::get<Uri>(image).path);
+        if (!loaded) {
+            VERNON_PANIC("Failed to load UI Texture2D '{}': {}", std::get<Uri>(image).path, loaded.unwrap_err());
+        }
+        texture = *std::move(loaded).unwrap();
     }
     return addVisualEffectLayer(texture, rect, z_index);
 }

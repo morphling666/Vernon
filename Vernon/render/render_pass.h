@@ -17,8 +17,8 @@ class Camera;
 namespace render {
 
 struct RenderContext {
-    Scene *scene;
-    Camera *camera;
+    Scene *scene{nullptr};
+    Camera *camera{nullptr};
 };
 
 class RenderPass : public utils::Module {
@@ -62,8 +62,10 @@ private:
 
 class CubeMapEnvironmentPass : public RenderPass {
 public:
-    CubeMapEnvironmentPass(RenderContext *ctx, const std::array<std::string, 6> &paths);
-    void setCubeMap(const std::array<std::string, 6> &paths);
+    CubeMapEnvironmentPass(RenderContext *ctx, TextureCubeMap cube_map);
+    CubeMapEnvironmentPass(RenderContext *ctx, const std::string &asset_id);
+    void setCubeMap(TextureCubeMap cube_map);
+    Result<Unit, std::string> setCubeMap(const std::string &asset_id);
     void render() override;
 
 protected:

@@ -14,27 +14,27 @@ MeshRenderPass::MeshRenderPass(RenderContext *ctx, geometry::PolygonMesh *mesh, 
 }
 
 void MeshRenderPass::initShader() {
-    std::string vert = vernon_base_dir + "shaders/default_vertex.vert";
-    std::string frag = vernon_base_dir + "shaders/default_vertex.frag";
+    std::string vert = vernon_base_dir + "Vernon/shaders/default_vertex.vert";
+    std::string frag = vernon_base_dir + "Vernon/shaders/default_vertex.frag";
     vertex_shader.shaderInit(vert, frag);
-    vert = vernon_base_dir + "shaders/default_edge.vert";
-    frag = vernon_base_dir + "shaders/default_edge.frag";
+    vert = vernon_base_dir + "Vernon/shaders/default_edge.vert";
+    frag = vernon_base_dir + "Vernon/shaders/default_edge.frag";
     edge_shader.shaderInit(vert, frag);
 
-    vert = vernon_base_dir + "shaders/ssr.vert";
-    frag = vernon_base_dir + "shaders/ssr.frag";
+    vert = vernon_base_dir + "Vernon/shaders/ssr.vert";
+    frag = vernon_base_dir + "Vernon/shaders/ssr.frag";
     GlobalIllumionShader.shaderInit(vert, frag);
 
-    vert = vernon_base_dir + "shaders/highlight/vertex_highlight.vert";
-    frag = vernon_base_dir + "shaders/highlight/vertex_highlight.frag";
+    vert = vernon_base_dir + "Vernon/shaders/highlight/vertex_highlight.vert";
+    frag = vernon_base_dir + "Vernon/shaders/highlight/vertex_highlight.frag";
     vertex_hightlight_shader.shaderInit(vert, frag);
 
-    vert = vernon_base_dir + "shaders/highlight/edge_highlight.vert";
-    frag = vernon_base_dir + "shaders/highlight/edge_highlight.frag";
+    vert = vernon_base_dir + "Vernon/shaders/highlight/edge_highlight.vert";
+    frag = vernon_base_dir + "Vernon/shaders/highlight/edge_highlight.frag";
     edge_hightlight_shader.shaderInit(vert, frag);
 
-    vert = vernon_base_dir + "shaders/highlight/face_highlight.vert";
-    frag = vernon_base_dir + "shaders/highlight/face_highlight.frag";
+    vert = vernon_base_dir + "Vernon/shaders/highlight/face_highlight.vert";
+    frag = vernon_base_dir + "Vernon/shaders/highlight/face_highlight.frag";
     face_hightlight_shader.shaderInit(vert, frag);
 }
 
@@ -750,8 +750,8 @@ void MeshRenderPass::hightlightFaces(std::unordered_set<int> &f_id, const Eigen:
 ScreenSpaceReflectionPass::ScreenSpaceReflectionPass(RenderContext *ctx, geometry::PolygonMesh *mesh, GBuffer gbuffer_,
                                                      int mode)
     : MeshRenderPass(ctx, mesh, mode), gbuffer(gbuffer_) {
-    std::string vert = vernon_base_dir + "shaders/ssr.vert";
-    std::string frag = vernon_base_dir + "shaders/ssr.frag";
+    std::string vert = vernon_base_dir + "Vernon/shaders/ssr.vert";
+    std::string frag = vernon_base_dir + "Vernon/shaders/ssr.frag";
     _name = "ScreenSpaceReflection Pass";
     shader.shaderInit(vert, frag);
 }

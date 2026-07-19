@@ -1,8 +1,8 @@
 #include "forward_shading.h"
+#include "asset/asset_service.h"
 #include "env.h"
 #include "logger/logger.h"
 #include "render/bone_buffer.h"
-#include "scene/assets.h"
 #include "scene/scene.h"
 
 namespace vernon {
@@ -31,18 +31,18 @@ void ForwardPass::render() {
 }
 
 Shader &ForwardPass::resolveShader(const Material *material, const ShaderFeatureSet &features) {
-    auto &shader_lib = assets_manager.shaderLibrary();
+    auto &shader_lib = asset::AssetService::shaderLibrary();
     bool skin_mesh = shader_lib.hasFeature("EnableSkinMesh") && features.has(shader_lib.getFeatureId("EnableSkinMesh"));
 
     switch (material->kind()) {
     case MaterialKind::BlinnPhongMaterial:
-        return assets_manager.getShaderByName(skin_mesh ? "SkinMeshBlinnPhong" : "BlinnPhong");
+        return *asset::AssetService::load<Shader>(skin_mesh ? "SkinMeshBlinnPhong" : "BlinnPhong").unwrap();
     case MaterialKind::PBRMaterial:
-        return assets_manager.getShaderByName(skin_mesh ? "SkinMeshPBR" : "PBR");
+        return *asset::AssetService::load<Shader>(skin_mesh ? "SkinMeshPBR" : "PBR").unwrap();
     default:
         break;
     }
-    return assets_manager.getShaderByName(skin_mesh ? "SkinMeshBlinnPhong" : "BlinnPhong");
+    return *asset::AssetService::load<Shader>(skin_mesh ? "SkinMeshBlinnPhong" : "BlinnPhong").unwrap();
 }
 
 void ForwardPass::setupSceneUniforms(Shader &shader) {
@@ -124,7 +124,7 @@ void ForwardPass::renderBatch(const DrawBatch &batch) {
     setupSceneUniforms(shader);
     material->loadUniformData(shader);
 
-    auto &shader_lib = assets_manager.shaderLibrary();
+    auto &shader_lib = asset::AssetService::shaderLibrary();
     bool skin_mesh =
         shader_lib.hasFeature("EnableSkinMesh") && batch.key.features.has(shader_lib.getFeatureId("EnableSkinMesh"));
 

@@ -1,5 +1,5 @@
 #include "coord_shading.h"
-#include "scene/assets.h"
+#include "asset/asset_service.h"
 #include "scene/scene.h"
 
 namespace vernon::render {
@@ -54,7 +54,7 @@ void CoordinatorRenderPass::renderBatch(const DrawBatch &batch) {
     Scene *scene = ctx_->scene;
     auto &camera = scene->getActiveCamera();
 
-    Shader &shader = assets_manager.getShaderByName("DefaultEdge");
+    Shader &shader = *asset::AssetService::load<Shader>("DefaultEdge").unwrap();
     shader.shaderBind();
     shader.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
     shader.SetUniformLocation(camera->view().data(), UniformType::Matrix4, 1, "view");

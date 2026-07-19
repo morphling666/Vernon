@@ -67,6 +67,7 @@ private:
     SDL_Window *window_{nullptr};
     SDL_GLContextState *gl_context_{nullptr};
     std::string glsl_version_;
+    bool owns_graphics_runtime_{false};
 };
 
 class DockSpace : public UIElement {

@@ -2,6 +2,7 @@
 #define VERNON_GLTF_ADAPTOR_H
 
 #include "animation/skin_animation_system.h"
+#include "asset/asset_service.h"
 #include "gltf.h"
 #include "scene/scene.h"
 #include <memory>
@@ -29,6 +30,8 @@ public:
 
 private:
     const GLTFData &data_;
+
+    render::Texture2D importTexture(int image_source, int sampler_id, bool srgb = true);
 
     void recursiveNodeHandle(int node_id, Object *parent = nullptr);
 

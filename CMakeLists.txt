@@ -59,7 +59,7 @@ if(VERNON_ENABLE_WARNING_AS_ERROR)
     endif()
 endif()
 
-add_compile_definitions(PROJECT_DIR=${CMAKE_CURRENT_SOURCE_DIR}/Vernon)
+add_compile_definitions(PROJECT_DIR=${CMAKE_CURRENT_SOURCE_DIR})
 
 # Optional sanitizers for Debug (diagnose memory/UB/thread bugs). ASan+UBSan and TSan are mutually exclusive (cannot
 # link in one binary).
@@ -249,6 +249,8 @@ endif()
 file(
     GLOB
     BASE_SOURCES
+    Vernon/asset/*.cpp
+    Vernon/asset/texture/*.cpp
     Vernon/scene/*.cpp
     Vernon/env.cpp
     Vernon/animation/*.cpp
@@ -449,6 +451,7 @@ if(VERNON_ENABLE_SANITIZERS
 endif()
 
 add_subdirectory(Vernon/utils/tests)
+add_subdirectory(Vernon/asset/tests)
 add_subdirectory(Vernon/logger/tests)
 add_subdirectory(Vernon/geometry/tests)
 add_subdirectory(Vernon/physics_engine/tests)
@@ -464,6 +467,7 @@ add_subdirectory(Vernon/procedual_generator/tests)
 add_custom_target(
     tests
     DEPENDS UtilsUnitTests
+            AssetUnitTests
             RenderUnitTests
             EditorModuleUnitTests
             LoggerUnitTests

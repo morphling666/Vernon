@@ -127,14 +127,14 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     std::cout << qua_new << std::endl;
     EXPECT_EQ(qua, qua_new);
     // 2. json serializer and deserializer test
-    vernon::JsonSerializer json_serializer(vernon::vernon_base_dir + "test_serial");
+    vernon::JsonSerializer json_serializer(vernon::vernon_base_dir + "Vernon/test_serial");
     // serialize 3-level stl vector
     std::vector<std::vector<std::vector<i32>>> vector_level_3(2);
     vector_level_3[0] = vector_level_2;
     vector_level_3[1] = vector_level_2;
     json_serializer.transferToJson("vector_level_3", vector_level_3);
     // deserialize 3-level stl vector
-    vernon::JsonDeserializer json_deserializer(vernon::vernon_base_dir + "test_serial");
+    vernon::JsonDeserializer json_deserializer(vernon::vernon_base_dir + "Vernon/test_serial");
     std::vector<std::vector<std::vector<i32>>> vector_level_3_new;
     json_deserializer.transferToObject("vector_level_3", vector_level_3_new);
     for (u32 i = 0; i < vector_level_3_new.size(); ++i) {
@@ -185,11 +185,11 @@ TEST(SerializeTest, SerializerAndDeserializer) {
 TEST(SerializeTest, StableSerializer) {
     StableSerializer serializer;
     Eigen::MatrixXf sender_data = Eigen::MatrixXf::Random(256, 256);
-    serializer.write(vernon::vernon_base_dir + "height_map.bin", sender_data);
+    serializer.write(vernon::vernon_base_dir + "Vernon/height_map.bin", sender_data);
     StableDeserializer deserializer;
 
     Eigen::MatrixXf reciever_data;
-    deserializer.read(vernon::vernon_base_dir + "height_map.bin", reciever_data);
+    deserializer.read(vernon::vernon_base_dir + "Vernon/height_map.bin", reciever_data);
     EXPECT_EQ(sender_data, reciever_data);
 }
 

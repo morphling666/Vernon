@@ -34,8 +34,8 @@ TEST_F(OutlinePassTest, OutlineBasic) {
     auto sun_light = std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
     scene.addLight(sun_light);
 
-    loadObjectFile(scene, vernon_base_dir + "assets/models/mary/Marry.obj");
-    loadObjectFile(scene, vernon_base_dir + "assets/models/floor/floor.obj");
+    loadObjectFile(scene, vernon_base_dir + "assets/builtin/models/obj/marry/Marry.obj");
+    loadObjectFile(scene, vernon_base_dir + "assets/builtin/models/obj/floor/floor.obj");
 
     auto *render_system = test_app.addSystem<RenderSystem>(&scene);
 
@@ -49,7 +49,7 @@ TEST_F(OutlinePassTest, OutlineBasic) {
 
     setupSceneViewer(test_app, scene, "Outline Basic");
     auto captured = runAndCapture(test_app, scene.framebuffer());
-    goldenImageTest(captured, vernon_base_dir + "render/tests/golden/outline_basic.png");
+    goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/outline_basic.png");
     // test_app.run();
 }
 
@@ -64,8 +64,8 @@ TEST_F(OutlinePassTest, OutlineCustomColor) {
     auto sun_light = std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
     scene.addLight(sun_light);
 
-    loadObjectFile(scene, vernon_base_dir + "assets/models/mary/Marry.obj");
-    loadObjectFile(scene, vernon_base_dir + "assets/models/floor/floor.obj");
+    loadObjectFile(scene, vernon_base_dir + "assets/builtin/models/obj/marry/Marry.obj");
+    loadObjectFile(scene, vernon_base_dir + "assets/builtin/models/obj/floor/floor.obj");
 
     auto *render_system = test_app.addSystem<RenderSystem>(&scene);
 
@@ -81,6 +81,6 @@ TEST_F(OutlinePassTest, OutlineCustomColor) {
 
     setupSceneViewer(test_app, scene, "Outline Red");
     auto captured = runAndCapture(test_app, scene.framebuffer());
-    goldenImageTest(captured, vernon_base_dir + "render/tests/golden/outline_red.png");
+    goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/outline_red.png");
     // test_app.run();
 }

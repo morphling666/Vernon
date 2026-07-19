@@ -6,6 +6,48 @@ using namespace std;
 using namespace Eigen;
 
 namespace vernon {
+namespace {
+
+template <typename Enum, usize Size>
+Option<Enum> gltfSamplerValue(int value, const std::array<std::pair<int, Enum>, Size> &values) {
+    for (const auto &[gltf_value, result] : values) {
+        if (value == gltf_value) {
+            return result;
+        }
+    }
+    return none;
+}
+
+Option<render::TextureFilterMode> gltfMinFilter(int value) {
+    constexpr std::array values = {
+        std::pair{9728, render::TextureFilterMode::Nearest},
+        std::pair{9729, render::TextureFilterMode::Linear},
+        std::pair{9984, render::TextureFilterMode::NearestMipmapNearest},
+        std::pair{9985, render::TextureFilterMode::LinearMipmapNearest},
+        std::pair{9986, render::TextureFilterMode::NearestMipmapLinear},
+        std::pair{9987, render::TextureFilterMode::LinearMipmapLinear},
+    };
+    return gltfSamplerValue(value, values);
+}
+
+Option<render::TextureFilterMode> gltfMagFilter(int value) {
+    constexpr std::array values = {
+        std::pair{9728, render::TextureFilterMode::Nearest},
+        std::pair{9729, render::TextureFilterMode::Linear},
+    };
+    return gltfSamplerValue(value, values);
+}
+
+Option<render::TextureWrapMode> gltfWrapMode(int value) {
+    constexpr std::array values = {
+        std::pair{33071, render::TextureWrapMode::ClampToEdge},
+        std::pair{33648, render::TextureWrapMode::MirroredRepeat},
+        std::pair{10497, render::TextureWrapMode::Repeat},
+    };
+    return gltfSamplerValue(value, values);
+}
+
+} // namespace
 
 constexpr int max_attr_num = 4;
 
@@ -348,9 +390,9 @@ void GLTFParser::parseJson(const std::filesystem::path &filename, const nlohmann
             if (images[i].contains("mimeType")) {
                 std::string mt = images[i]["mimeType"];
                 if (mt == "image/png")
-                    gi.mimeType = render::IMAGE_PNG;
+                    gi.mimeType = GLTFImageType::Png;
                 else if (mt == "image/jpeg")
-                    gi.mimeType = render::IMAGE_JPEG;
+                    gi.mimeType = GLTFImageType::Jpeg;
             }
             if (images[i].contains("uri")) {
                 std::string image_path = file_path.string() + "/" + images[i]["uri"].get<std::string>();
@@ -491,32 +533,28 @@ void GLTFParser::parseJson(const std::filesystem::path &filename, const nlohmann
         for (int i = 0; i < samplers_size; ++i) {
             GLTFSampler gs;
             if (samplers[i].contains("magFilter")) {
-                render::GLTextureParameter tex_param;
-                tex_param.parameter_name = GL_TEXTURE_MAG_FILTER;
-                int value = samplers[i]["magFilter"];
-                if (value == 9728)
-                    tex_param.parameter = GL_NEAREST;
-                else if (value == 9729)
-                    tex_param.parameter = GL_LINEAR;
-                gs.texParams.emplace_back(tex_param);
+                auto filter = gltfMagFilter(samplers[i]["magFilter"]);
+                if (filter) {
+                    gs.descriptor.mag_filter = filter.value();
+                }
             }
             if (samplers[i].contains("minFilter")) {
-                render::GLTextureParameter tex_param;
-                tex_param.parameter_name = GL_TEXTURE_MIN_FILTER;
-                int value = samplers[i]["minFilter"];
-                if (value == 9728)
-                    tex_param.parameter = GL_NEAREST;
-                else if (value == 9729)
-                    tex_param.parameter = GL_LINEAR;
-                else if (value == 9984)
-                    tex_param.parameter = GL_NEAREST_MIPMAP_NEAREST;
-                else if (value == 9985)
-                    tex_param.parameter = GL_LINEAR_MIPMAP_NEAREST;
-                else if (value == 9986)
-                    tex_param.parameter = GL_NEAREST_MIPMAP_LINEAR;
-                else if (value == 9987)
-                    tex_param.parameter = GL_LINEAR_MIPMAP_LINEAR;
-                gs.texParams.emplace_back(tex_param);
+                auto filter = gltfMinFilter(samplers[i]["minFilter"]);
+                if (filter) {
+                    gs.descriptor.min_filter = filter.value();
+                }
+            }
+            if (samplers[i].contains("wrapS")) {
+                auto mode = gltfWrapMode(samplers[i]["wrapS"]);
+                if (mode) {
+                    gs.descriptor.wrap[0] = mode.value();
+                }
+            }
+            if (samplers[i].contains("wrapT")) {
+                auto mode = gltfWrapMode(samplers[i]["wrapT"]);
+                if (mode) {
+                    gs.descriptor.wrap[1] = mode.value();
+                }
             }
             data_.gltfSampler.emplace_back(gs);
         }

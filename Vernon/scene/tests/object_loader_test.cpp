@@ -11,7 +11,7 @@ class ObjectLoaderTest : public AppTestEnvironment {};
 
 TEST_F(ObjectLoaderTest, LoadMesh) {
     // std::string name = vernon_base_dir + "assets/models/Balls.obj";
-    std::string name = vernon_base_dir + "assets/models/mary/Marry.obj";
+    std::string name = vernon_base_dir + "assets/builtin/models/obj/marry/Marry.obj";
     ObjectLoader obj_loader(name);
     std::shared_ptr<Object> object = std::make_shared<Object>();
     obj_loader.loadMeshComponents<DeformableMesh>(*object);
@@ -25,7 +25,7 @@ TEST_F(ObjectLoaderTest, LoadMesh) {
 }
 
 TEST_F(ObjectLoaderTest, SimplifyMesh) {
-    std::string name = vernon_base_dir + "assets/models/bunny.obj";
+    std::string name = vernon_base_dir + "assets/tests/models/obj/bunny/bunny.obj";
     ObjectLoader obj_loader(name);
     std::shared_ptr<Object> object = std::make_shared<Object>();
     obj_loader.loadMeshComponents<EditableMesh>(*object);

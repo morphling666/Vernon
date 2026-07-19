@@ -1,6 +1,6 @@
 #include "bound_renderer.h"
+#include "asset/asset_service.h"
 #include "render/pass/render_group.h"
-#include "scene/assets.h"
 #include "scene/scene.h"
 
 using namespace vernon::geometry;
@@ -46,7 +46,7 @@ void LineDrawList::addAABB(const geometry::AxisAlignedBound3f &aabb) {
 
 BVHRenderPass::BVHRenderPass(RenderContext *context, const utils::BVHTree *tree)
     : RenderPass("BVH Pass"), ctx_(context), tree_(tree) {
-    shader_ = assets_manager.getShaderByName("DefaultEdge");
+    shader_ = *asset::AssetService::load<Shader>("DefaultEdge").unwrap();
 }
 
 void BVHRenderPass::updateBVH() {

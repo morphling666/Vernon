@@ -1,4 +1,5 @@
 #include "gui.h"
+#include "asset/asset_service.h"
 #include "editor/module_lib.h"
 #include "env.h"
 #include "imgui.h"
@@ -6,7 +7,7 @@
 #include "imgui_impl_sdl3.h"
 #include "imgui_internal.h"
 #include "logger/logger.h"
-#include "scene/assets.h"
+#include "render/graphics_runtime.h"
 
 #include <fstream>
 #include <iostream>
@@ -58,7 +59,7 @@ GUI::GUI(std::string name, int width, int height, const GUIConfig &config) : con
     // io.Fonts->AddFontDefault();
     // io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\segoeui.ttf", 18.0f);
     // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/DroidSans.ttf", 16.0f);
-    io.Fonts->AddFontFromFileTTF((vernon_base_dir + "external/imgui/misc/fonts/DroidSans.ttf").data(), 16.0f);
+    io.Fonts->AddFontFromFileTTF((vernon_base_dir + "Vernon/external/imgui/misc/fonts/DroidSans.ttf").data(), 16.0f);
     // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/Roboto-Medium.ttf", 16.0f);
     // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/Cousine-Regular.ttf", 15.0f);
     // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/Karla-Regular.ttf", 16.0f);
@@ -67,7 +68,14 @@ GUI::GUI(std::string name, int width, int height, const GUIConfig &config) : con
     // ImFont* font = io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\ArialUni.ttf", 18.0f, nullptr,
     // io.Fonts->GetGlyphRangesJapanese());
     // IM_ASSERT(font != nullptr);
-    assets_manager.init();
+    auto assets_initialized = asset::AssetService::init();
+    if (!assets_initialized) {
+        VERNON_PANIC("Failed to initialize AssetService: {}", assets_initialized.unwrap_err());
+    }
+    auto assets_mounted = asset::AssetService::mount(vernon_base_dir + "assets/builtin/");
+    if (!assets_mounted) {
+        VERNON_PANIC("Failed to mount built-in assets: {}", assets_mounted.unwrap_err());
+    }
     // load builtin module
     ModuleLib::instance().loadBuiltin();
 
@@ -84,6 +92,7 @@ GUI::GUI(std::string name, int width, int height, const GUIConfig &config) : con
     if (config_.save_rate > 0) {
         io.IniSavingRate = config_.save_rate;
     }
+    graphics_initialized_ = true;
 }
 
 MouseCursor &GUI::getCursor() { return *(static_cast<MouseCursor *>(element_map_[0].get())); }
@@ -182,6 +191,7 @@ void GUI::postUpdate() {
     }
 
     SDL_GL_SwapWindow(mainWindow().window());
+    render::GraphicsRuntime::flush();
 }
 
 void GUI::update(UIElementHandle cur_handle) {
@@ -233,13 +243,20 @@ void GUI::destroy(UIElementHandle cur_handle) {
 GUI::~GUI() { destroy(); }
 
 void GUI::destroy() {
-    assets_manager.destroy();
+    if (window_destroyed_) {
+        return;
+    }
     // Cleanup
     // [If using SDL_MAIN_USE_CALLBACKS: all code below would likely be your SDL_AppQuit() function]
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplSDL3_Shutdown();
-    ImGui::DestroyContext();
+    if (graphics_initialized_) {
+        asset::AssetService::destroy();
+        ImGui_ImplOpenGL3_Shutdown();
+        ImGui_ImplSDL3_Shutdown();
+        ImGui::DestroyContext();
+        graphics_initialized_ = false;
+    }
     destroy(mainWindow().handle());
+    window_destroyed_ = true;
 }
 
 } // namespace vernon

@@ -12,11 +12,11 @@ namespace vernon {
 Stroke::Stroke(Scene *sc) {
     scene = sc;
     radius = 0.1;
-    string vert = vernon_base_dir + "shaders/stroke.vert";
-    string frag = vernon_base_dir + "shaders/stroke.frag";
+    string vert = vernon_base_dir + "Vernon/shaders/stroke.vert";
+    string frag = vernon_base_dir + "Vernon/shaders/stroke.frag";
     faceShader.shaderInit(vert, frag);
-    vert = vernon_base_dir + "shaders/default_vertex.vert";
-    frag = vernon_base_dir + "shaders/default_vertex.frag";
+    vert = vernon_base_dir + "Vernon/shaders/default_vertex.vert";
+    frag = vernon_base_dir + "Vernon/shaders/default_vertex.frag";
     vertexShader.shaderInit(vert, frag);
 
     vertex_buffer.resize(60, 0.0);

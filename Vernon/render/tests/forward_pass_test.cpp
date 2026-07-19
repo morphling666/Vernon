@@ -63,8 +63,8 @@ void loadAnimationOnly(Scene &scene, SkinAnimationSystem *anim_sys, const std::s
 } // namespace
 
 TEST_F(ForwardPassTest, ForwardPassWithShadow) {
-    loadObjectFile(scene, vernon_base_dir + "assets/models/mary/Marry.obj");
-    loadObjectFile(scene, vernon_base_dir + "assets/models/floor/floor.obj");
+    loadObjectFile(scene, vernon_base_dir + "assets/builtin/models/obj/marry/Marry.obj");
+    loadObjectFile(scene, vernon_base_dir + "assets/builtin/models/obj/floor/floor.obj");
 
     auto *shadow_pass = render_system->buildRenderPass<ShadowMapPass>(scene.renderContext(), sun_light.get(),
                                                                       &render_system->preprocessor(), 2048, 2048);
@@ -84,24 +84,24 @@ TEST_F(ForwardPassTest, ForwardPassWithShadow) {
 
     setupSceneViewer(test_app, scene, "Forward + Shadow");
     auto captured = runAndCapture(test_app, scene.framebuffer());
-    goldenImageTest(captured, vernon_base_dir + "render/tests/golden/forward_shadow.png");
+    goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/forward_shadow.png");
     // test_app.run();
 }
 
 TEST_F(ForwardPassTest, ForwardPassNoShadow) {
-    loadObjectFile(scene, vernon_base_dir + "assets/models/mary/Marry.obj");
-    loadObjectFile(scene, vernon_base_dir + "assets/models/floor/floor.obj");
+    loadObjectFile(scene, vernon_base_dir + "assets/builtin/models/obj/marry/Marry.obj");
+    loadObjectFile(scene, vernon_base_dir + "assets/builtin/models/obj/floor/floor.obj");
 
     render_system->buildRenderPass<ForwardPass>(scene.renderContext(), &render_system->preprocessor());
 
     setupSceneViewer(test_app, scene, "Forward Only");
     auto captured = runAndCapture(test_app, scene.framebuffer());
-    goldenImageTest(captured, vernon_base_dir + "render/tests/golden/forward_noshadow.png");
+    goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/forward_noshadow.png");
     // test_app.run();
 }
 
 TEST_F(ForwardPassTest, ForwardPassWithAnimation) {
-    loadGLTF(scene, anim_system, vernon_base_dir + "assets/models/black_dragon_gltf/scene.gltf");
+    loadGLTF(scene, anim_system, vernon_base_dir + "assets/third_party/models/gltf/black_dragon/scene.gltf");
     auto *shadow_pass = render_system->buildRenderPass<ShadowMapPass>(scene.renderContext(), sun_light.get(),
                                                                       &render_system->preprocessor(), 2048, 2048);
 
@@ -120,16 +120,18 @@ TEST_F(ForwardPassTest, ForwardPassWithAnimation) {
 
     setupSceneViewer(test_app, scene, "Forward + Animation");
     auto captured = runAndCapture(test_app, scene.framebuffer());
-    goldenImageTest(captured, vernon_base_dir + "render/tests/golden/forward_animation.png");
+    goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/forward_animation.png");
     // test_app.run();
 }
 
 TEST_F(ForwardPassTest, ForwardPassMultiAnimation) {
     // Load character mesh + skin + skeleton (no animation, or with a base pose)
-    loadGLTF(scene, anim_system, vernon_base_dir + "assets/models/mannequin/mannequin.gltf");
+    loadGLTF(scene, anim_system, vernon_base_dir + "assets/third_party/models/gltf/mannequin/mannequin.gltf");
     // Load animations from separate GLTFs (only animations, mesh is discarded)
-    loadAnimationOnly(scene, anim_system, vernon_base_dir + "assets/models/idle/idle.gltf");
-    loadAnimationOnly(scene, anim_system, vernon_base_dir + "assets/models/walk_forward/walk_forward.gltf");
+    loadAnimationOnly(scene, anim_system, vernon_base_dir + "assets/third_party/models/gltf/idle/idle.gltf");
+    loadAnimationOnly(scene, anim_system,
+                      vernon_base_dir + "assets/third_party/models/gltf/walk_forward/"
+                                        "walk_forward.gltf");
 
     auto *shadow_pass = render_system->buildRenderPass<ShadowMapPass>(scene.renderContext(), sun_light.get(),
                                                                       &render_system->preprocessor(), 2048, 2048);
@@ -149,7 +151,7 @@ TEST_F(ForwardPassTest, ForwardPassMultiAnimation) {
 
     setupSceneViewer(test_app, scene, "Multi Animation (idle+walk)");
     auto captured = runAndCapture(test_app, scene.framebuffer());
-    goldenImageTest(captured, vernon_base_dir + "render/tests/golden/forward_multi_animation.png");
+    goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/forward_multi_animation.png");
     // test_app.run();
 }
 
@@ -189,9 +191,11 @@ private:
 };
 
 TEST_F(ForwardPassTest, AnimationIkMovesRightHandTowardVisibleTarget) {
-    loadGLTF(scene, anim_system, vernon_base_dir + "assets/models/mannequin/mannequin.gltf");
-    loadAnimationOnly(scene, anim_system, vernon_base_dir + "assets/models/idle/idle.gltf");
-    loadAnimationOnly(scene, anim_system, vernon_base_dir + "assets/models/walk_forward/walk_forward.gltf");
+    loadGLTF(scene, anim_system, vernon_base_dir + "assets/third_party/models/gltf/mannequin/mannequin.gltf");
+    loadAnimationOnly(scene, anim_system, vernon_base_dir + "assets/third_party/models/gltf/idle/idle.gltf");
+    loadAnimationOnly(scene, anim_system,
+                      vernon_base_dir + "assets/third_party/models/gltf/walk_forward/"
+                                        "walk_forward.gltf");
 
     anim_system->setActiveClip("www.characters3d.com | Walk Forward");
 
@@ -207,6 +211,6 @@ TEST_F(ForwardPassTest, AnimationIkMovesRightHandTowardVisibleTarget) {
 
     setupSceneViewer(test_app, scene, "IK Walk");
     auto captured = runAndCapture(test_app, scene.framebuffer());
-    goldenImageTest(captured, vernon_base_dir + "render/tests/golden/forward_ik.png");
+    goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/forward_ik.png");
     // test_app.run();
 }

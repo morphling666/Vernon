@@ -202,39 +202,46 @@ int Shader::allocateSamplerID() {
 Shader::~Shader() { shaderDelete(); }
 
 ShaderLibrary::ShaderLibrary() {
+    Shader scene;
+    scene.shaderInit(vernon_base_dir + "Vernon/shaders/scene.vert", vernon_base_dir + "Vernon/shaders/scene.frag");
+    shaders_["Scene"] = scene;
+
     Shader default_vertex;
-    default_vertex.shaderInit(vernon_base_dir + "shaders/default_vertex.vert",
-                              vernon_base_dir + "shaders/default_vertex.frag");
+    default_vertex.shaderInit(vernon_base_dir + "Vernon/shaders/default_vertex.vert",
+                              vernon_base_dir + "Vernon/shaders/default_vertex.frag");
     shaders_["DefaultVertex"] = default_vertex;
 
     Shader default_edge;
-    default_edge.shaderInit(vernon_base_dir + "shaders/default_edge.vert",
-                            vernon_base_dir + "shaders/default_edge.frag");
+    default_edge.shaderInit(vernon_base_dir + "Vernon/shaders/default_edge.vert",
+                            vernon_base_dir + "Vernon/shaders/default_edge.frag");
     shaders_["DefaultEdge"] = default_edge;
 
     Shader blinn_phong;
-    blinn_phong.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
+    blinn_phong.shaderInit(vernon_base_dir + "Vernon/shaders/blinnphong.vert",
+                           vernon_base_dir + "Vernon/shaders/blinnphong.frag");
     shaders_["BlinnPhong"] = blinn_phong;
     Shader pbr;
-    pbr.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
+    pbr.shaderInit(vernon_base_dir + "Vernon/shaders/pbr.vert", vernon_base_dir + "Vernon/shaders/pbr.frag");
     shaders_["PBR"] = pbr;
     Shader shadow_map;
-    shadow_map.shaderInit(vernon_base_dir + "shaders/shadow_map.vert", vernon_base_dir + "shaders/shadow_map.frag");
+    shadow_map.shaderInit(vernon_base_dir + "Vernon/shaders/shadow_map.vert",
+                          vernon_base_dir + "Vernon/shaders/shadow_map.frag");
     shaders_["ShadowMap"] = shadow_map;
     Shader cubemap;
-    cubemap.shaderInit(vernon_base_dir + "shaders/cube_map.vert", vernon_base_dir + "shaders/cube_map.frag");
+    cubemap.shaderInit(vernon_base_dir + "Vernon/shaders/cube_map.vert",
+                       vernon_base_dir + "Vernon/shaders/cube_map.frag");
     shaders_["CubeMap"] = cubemap;
     Shader ssr;
-    ssr.shaderInit(vernon_base_dir + "shaders/ssr.vert", vernon_base_dir + "shaders/ssr.frag");
+    ssr.shaderInit(vernon_base_dir + "Vernon/shaders/ssr.vert", vernon_base_dir + "Vernon/shaders/ssr.frag");
     shaders_["SSR"] = ssr;
 
     Shader skin_blinn_phong;
-    skin_blinn_phong.shaderInit(vernon_base_dir + "shaders/skin_mesh.vert",
-                                vernon_base_dir + "shaders/blinnphong.frag");
+    skin_blinn_phong.shaderInit(vernon_base_dir + "Vernon/shaders/skin_mesh.vert",
+                                vernon_base_dir + "Vernon/shaders/blinnphong.frag");
     shaders_["SkinMeshBlinnPhong"] = skin_blinn_phong;
 
     Shader skin_pbr;
-    skin_pbr.shaderInit(vernon_base_dir + "shaders/skin_mesh.vert", vernon_base_dir + "shaders/pbr.frag");
+    skin_pbr.shaderInit(vernon_base_dir + "Vernon/shaders/skin_mesh.vert", vernon_base_dir + "Vernon/shaders/pbr.frag");
     shaders_["SkinMeshPBR"] = skin_pbr;
 
     registerFeature("EnableSkinMesh");

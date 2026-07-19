@@ -66,6 +66,7 @@ private:
 };
 
 template <typename E> Err(E) -> Err<std::decay_t<E>>;
+Err(const char *) -> Err<std::string>;
 
 /// \brief Rust-aligned Result<T, E>: either Ok(T) or Err(E). Substitute for exceptions.
 template <typename T, typename E> class [[nodiscard]] Result {

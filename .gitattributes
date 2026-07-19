@@ -1,21 +1,36 @@
 setup.sh -text
+
+# Model weights and generated inference data are always large binary artifacts.
 *.usd filter=lfs diff=lfs merge=lfs -text
 *.pth filter=lfs diff=lfs merge=lfs -text
 *.pt filter=lfs diff=lfs merge=lfs -text
 *.pkl filter=lfs diff=lfs merge=lfs -text
+*.pickle filter=lfs diff=lfs merge=lfs -text
 *.onnx filter=lfs diff=lfs merge=lfs -text
-*.obj filter=lfs diff=lfs merge=lfs -text
-*.fbx filter=lfs diff=lfs merge=lfs -text
-*.glb filter=lfs diff=lfs merge=lfs -text
-*.gltf filter=lfs diff=lfs merge=lfs -text
-*.dae filter=lfs diff=lfs merge=lfs -text
-*.stl filter=lfs diff=lfs merge=lfs -text
+*.npz filter=lfs diff=lfs merge=lfs -text
+applications/robot/assets/**/tts_models/*.bin filter=lfs diff=lfs merge=lfs -text
+
+# Large media and archives remain in LFS.
 *.mov filter=lfs diff=lfs merge=lfs -text
 *.mp4 filter=lfs diff=lfs merge=lfs -text
 *.mp3 filter=lfs diff=lfs merge=lfs -text
-*.png filter=lfs diff=lfs merge=lfs -text
-*.jpg filter=lfs diff=lfs merge=lfs -text
-*.jpeg filter=lfs diff=lfs merge=lfs -text
 *.zip filter=lfs diff=lfs merge=lfs -text
 *.gz filter=lfs diff=lfs merge=lfs -text
-*.bin filter=lfs diff=lfs merge=lfs -text
+
+# Do not globally track ordinary images and 3D assets with LFS. Add an
+# explicit path rule here only when an individual binary asset is too large
+# for normal Git.
+
+# Engine and test assets are part of the repository and use normal Git.
+# This final rule overrides any extension-based LFS rule above.
+assets/** -filter -diff -merge
+
+# Text-based asset formats use stable line endings on every platform.
+assets/**/*.gltf text eol=lf
+assets/**/*.obj text eol=lf
+assets/**/*.dae text eol=lf
+assets/**/*.mtl text eol=lf
+assets/**/*.json text eol=lf
+assets/**/*.xml text eol=lf
+assets/**/*.urdf text eol=lf
+assets/**/*.sdf text eol=lf

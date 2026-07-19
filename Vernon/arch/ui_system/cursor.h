@@ -9,7 +9,7 @@ namespace vernon {
 class MouseCursor : public UIElement {
 public:
     MouseCursor(float width, float height);
-    void loadImage(const std::string &img_path);
+    void loadImage(const std::string &asset_id);
     void resize(float width, float height);
     bool begin() override;
     ~MouseCursor();

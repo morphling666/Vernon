@@ -54,7 +54,7 @@ bool isLinear(const std::vector<Eigen::VectorXd> &x_traj_sample, double toleranc
 
 TEST_F(GeneralConstraintTest, FiveStep) {
 
-    URDFLoader loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
+    URDFLoader loader(vernon_base_dir + "assets/builtin/robotics/urdf/acrobot/Acrobot.urdf");
     std::shared_ptr<Robot> robot = std::make_shared<Robot>();
     loader >> *robot;
     int dof = robot->degreeOfFreedom();
@@ -91,7 +91,7 @@ TEST_F(GeneralConstraintTest, FiveStep) {
 
 TEST_F(GeneralConstraintTest, TrajTest) {
 
-    URDFLoader loader(vernon_base_dir + "robotics/models/Acrobot.urdf");
+    URDFLoader loader(vernon_base_dir + "assets/builtin/robotics/urdf/acrobot/Acrobot.urdf");
     std::shared_ptr<Robot> robot = std::make_shared<Robot>();
     loader >> *robot;
     int dof = robot->degreeOfFreedom();

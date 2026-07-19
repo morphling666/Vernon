@@ -5,6 +5,6 @@
 using namespace vernon;
 
 TEST(GLTFTest, GLTFLoad) {
-    GLTFParser parser(vernon_base_dir + "assets/models/cave/cave.gltf");
+    GLTFParser parser(vernon_base_dir + "assets/builtin/models/gltf/cave/cave.gltf");
     EXPECT_FALSE(parser.data().gltfNode.empty());
 }

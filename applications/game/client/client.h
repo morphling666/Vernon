@@ -3,6 +3,7 @@
 
 #include "arch/ui_system/application.h"
 #include "client_proxy.h"
+#include "env.h"
 #include "scene/scene.h"
 #include "skill_genre.h"
 
@@ -66,7 +67,7 @@ struct BattleEvent {
 
 namespace vernon {
 
-inline std::string assets_base_dir = "/Users/yuanxinyu/Vernon/applications/game/assets/";
+inline std::string assets_base_dir = vernon_base_dir + "applications/game/assets/";
 
 class Client : public Application {
 public:

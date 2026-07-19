@@ -2,6 +2,7 @@
 #define VERNON_TESTS_COMMON_H
 
 #include "arch/ui_system/application.h"
+#include "render/opengl_readback.h"
 #include "scene/scene.h"
 #include "utils/format.hpp"
 #include <filesystem>

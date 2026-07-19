@@ -1,27 +1,23 @@
 #!/bin/bash
 
-sips -z 16 16 ../icons/vernon_ico.png --out ../vernon.iconset/icon_16x16.png
+set -euo pipefail
 
-sips -z 32 32 ../icons/vernon_ico.png --out ../vernon.iconset/icon_16x16@2x.png
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+icon_root="${script_dir}/../assets/builtin/editor/icons"
+source_icon="${icon_root}/vernon_ico.png"
+iconset="${icon_root}/macos/vernon.iconset"
 
-sips -z 32 32 ../icons/vernon_ico.png --out ../vernon.iconset/icon_32x32.png
+sips -z 16 16 "${source_icon}" --out "${iconset}/icon_16x16.png"
+sips -z 32 32 "${source_icon}" --out "${iconset}/icon_16x16@2x.png"
+sips -z 32 32 "${source_icon}" --out "${iconset}/icon_32x32.png"
+sips -z 64 64 "${source_icon}" --out "${iconset}/icon_32x32@2x.png"
+sips -z 64 64 "${source_icon}" --out "${iconset}/icon_64x64.png"
+sips -z 128 128 "${source_icon}" --out "${iconset}/icon_64x64@2x.png"
+sips -z 128 128 "${source_icon}" --out "${iconset}/icon_128x128.png"
+sips -z 256 256 "${source_icon}" --out "${iconset}/icon_128x128@2x.png"
+sips -z 256 256 "${source_icon}" --out "${iconset}/icon_256x256.png"
+sips -z 512 512 "${source_icon}" --out "${iconset}/icon_256x256@2x.png"
+sips -z 512 512 "${source_icon}" --out "${iconset}/icon_512x512.png"
+sips -z 1024 1024 "${source_icon}" --out "${iconset}/icon_512x512@2x.png"
 
-sips -z 64 64 ../icons/vernon_ico.png --out ../vernon.iconset/icon_32x32@2x.png
-
-sips -z 64 64 ../icons/vernon_ico.png --out ../vernon.iconset/icon_64x64.png
-
-sips -z 128 128 ../icons/vernon_ico.png --out ../vernon.iconset/icon_64x64@2x.png
-
-sips -z 128 128 ../icons/vernon_ico.png --out ../vernon.iconset/icon_128x128.png
-
-sips -z 256 256 ../icons/vernon_ico.png --out ../vernon.iconset/icon_128x128@2x.png
-
-sips -z 256 256 ../icons/vernon_ico.png --out ../vernon.iconset/icon_256x256.png
-
-sips -z 512 512 ../icons/vernon_ico.png --out ../vernon.iconset/icon_256x256@2x.png
-
-sips -z 512 512 ../icons/vernon_ico.png --out ../vernon.iconset/icon_512x512.png
-
-sips -z 1024 1024 ../icons/vernon_ico.png --out ../vernon.iconset/icon_512x512@2x.png
-
-iconutil -c icns ../vernon.iconset -o vernon.icns
+iconutil -c icns "${iconset}" -o "${icon_root}/macos/vernon.icns"

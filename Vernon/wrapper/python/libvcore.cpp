@@ -1,4 +1,5 @@
 #include "arch/ui_system/device_input.h"
+#include "src/py_asset.h"
 #include "src/py_event.h"
 #include "src/py_gui.h"
 #include "src/py_landscape.h"
@@ -16,6 +17,11 @@ namespace py = pybind11;
 namespace vn = vernon;
 
 PYBIND11_MODULE(libvcore, m) {
+    m.def("cook_texture_asset", &vn::cookTextureAsset, py::arg("manifest_path"), py::arg("asset_root"),
+          py::call_guard<py::gil_scoped_release>());
+    m.def("cook_cubemap_asset", &vn::cookCubeMapAsset, py::arg("manifest_path"), py::arg("asset_root"),
+          py::call_guard<py::gil_scoped_release>());
+
     py::enum_<vn::KeyboardModifier>(m, "KeyboardModifier")
         .value("NoModifier", vn::NoModifier)
         .value("ShiftModifier", vn::ShiftModifier)
