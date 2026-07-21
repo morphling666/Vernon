@@ -207,6 +207,13 @@ Result<Unit, std::string> OpenGLGraphicsDevice::uploadTexture(DeviceTextureHandl
     }
     glBindTexture(texture_slot->target, texture_slot->native_id);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    if (uploads.count == 0 &&
+        (descriptor.usage == TextureUsage::RenderTarget || descriptor.usage == TextureUsage::SampledRenderTarget)) {
+        // Render targets still need storage when they have no initial pixels.
+        glTexImage2D(texture_slot->target, 0, textureFormat(descriptor.format),
+                     static_cast<GLsizei>(descriptor.size[0]), static_cast<GLsizei>(descriptor.size[1]), 0,
+                     pixelFormat(descriptor.pixel_format), dataType(descriptor.data_type), nullptr);
+    }
     for (usize upload_index = 0; upload_index < uploads.count; ++upload_index) {
         const Texture2DMipUpload &upload = uploads.uploads[upload_index];
         glTexImage2D(texture_slot->target, static_cast<GLint>(upload.level), textureFormat(descriptor.format),

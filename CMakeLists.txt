@@ -417,6 +417,8 @@ elseif(UNIX)
     set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
 endif()
 
+include(cmake/IncludePipeline.cmake)
+
 add_subdirectory(applications/robot_simulator)
 # add_subdirectory(applications/game) add_subdirectory(applications/cache_model)
 
@@ -464,6 +466,24 @@ add_subdirectory(Vernon/scene/tests)
 add_subdirectory(Vernon/math/tests)
 add_subdirectory(Vernon/editor/tests)
 add_subdirectory(Vernon/procedual_generator/tests)
+
+if(WIN32 AND TARGET VernonRuntime)
+    foreach(
+        test_target IN
+        ITEMS EditorModuleUnitTests
+              MathUnitTests
+              RoboticsUnitTests
+              SceneUnitTests)
+        get_target_property(test_binary_dir ${test_target} BINARY_DIR)
+        add_custom_target(
+            ${test_target}RuntimeStage
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${test_binary_dir}/$<CONFIG>"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:VernonRuntime> "${test_binary_dir}/$<CONFIG>"
+            DEPENDS VernonRuntime
+            VERBATIM)
+        add_dependencies(${test_target} ${test_target}RuntimeStage)
+    endforeach()
+endif()
 
 # create tests target for Makefile
 add_custom_target(

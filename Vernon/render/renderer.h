@@ -47,6 +47,7 @@ public:
     virtual ~GPUBufferObject();
 
     u32 getBufferId() const;
+    usize byteSize() const { return buffer_bytes_; }
 
 protected:
     GPUBufferObject(GPUBufferTarget target);

@@ -4,11 +4,53 @@
 #include "utils/resource.h"
 #include "utils/utils.h"
 
+#include <algorithm>
 #include <fstream>
+#include <iterator>
 #include <string>
 
 namespace vernon {
 namespace render {
+namespace {
+
+Result<std::string, std::string> readShaderSource(const std::string &path) {
+    std::ifstream input(path, std::ios::binary);
+    if (!input) {
+        return Err("Cannot open shader source: " + path);
+    }
+    std::string source((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+    if (input.bad()) {
+        return Err("Cannot read shader source: " + path);
+    }
+    return Ok(std::move(source));
+}
+
+std::string shaderCompileLog(GLuint shader) {
+    GLint size = 0;
+    glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &size);
+    std::string log(static_cast<usize>(std::max(size, 1)), '\0');
+    GLsizei written = 0;
+    glGetShaderInfoLog(shader, size, &written, log.data());
+    log.resize(static_cast<usize>(std::max(written, 0)));
+    return log;
+}
+
+Result<GLuint, std::string> compileShader(GLenum stage, const std::string &source, const char *stage_name) {
+    const GLuint shader = glCreateShader(stage);
+    const char *source_data = source.c_str();
+    glShaderSource(shader, 1, &source_data, nullptr);
+    glCompileShader(shader);
+    GLint success = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
+    if (success == GL_TRUE) {
+        return Ok(shader);
+    }
+    std::string error = std::string(stage_name) + " shader compilation failed: " + shaderCompileLog(shader);
+    glDeleteShader(shader);
+    return Err(std::move(error));
+}
+
+} // namespace
 
 Shader::Shader(const Shader &shader) { *this = shader; }
 
@@ -23,120 +65,67 @@ Shader &Shader::operator=(const Shader &shader) {
 }
 
 void Shader::shaderInit(const std::string &vert, const std::string &frag) {
-#ifdef USE_QT_BACKEDN
-    bool success = shader.addShaderFromSourceFile(QOpenGLShader::Vertex, QString(vert.c_str()));
-    if (!success) {
-        VLogging.getLogger("Shader").VError("Vertex Shader add failed!, {}", shader.log().toStdString());
+    auto vertex_source = readShaderSource(vert);
+    if (!vertex_source) {
+        VLogging.getLogger("Shader").VError("{}", vertex_source.unwrap_err());
         return;
     }
-
-    success = shader.addShaderFromSourceFile(QOpenGLShader::Fragment, QString(frag.c_str()));
-    if (!success) {
-        VLogging.getLogger("Shader").VError("Fragment Shader add failed!, {}", shader.log().toStdString());
+    auto fragment_source = readShaderSource(frag);
+    if (!fragment_source) {
+        VLogging.getLogger("Shader").VError("{}", fragment_source.unwrap_err());
         return;
     }
-
-    success = shader.link();
-    if (!success) {
-        VLogging.getLogger("Shader").VError("Shader link failed!, {}", shader.log().toStdString());
+    auto initialized = shaderInitSource(vertex_source.unwrap(), fragment_source.unwrap());
+    if (!initialized) {
+        VLogging.getLogger("Shader").VError("{}", initialized.unwrap_err());
     }
-#else
+}
+
+Result<Unit, std::string> Shader::shaderInitSource(const std::string &vertex_source,
+                                                   const std::string &fragment_source) {
+    auto vertex = compileShader(GL_VERTEX_SHADER, vertex_source, "Vertex");
+    if (!vertex) {
+        return Err(std::move(vertex).unwrap_err());
+    }
+    auto fragment = compileShader(GL_FRAGMENT_SHADER, fragment_source, "Fragment");
+    if (!fragment) {
+        glDeleteShader(vertex.unwrap());
+        return Err(std::move(fragment).unwrap_err());
+    }
+
+    const GLuint program = glCreateProgram();
+    glAttachShader(program, vertex.unwrap());
+    glAttachShader(program, fragment.unwrap());
+    glLinkProgram(program);
+    GLint success = GL_FALSE;
+    glGetProgramiv(program, GL_LINK_STATUS, &success);
+    glDeleteShader(vertex.unwrap());
+    glDeleteShader(fragment.unwrap());
+    if (success != GL_TRUE) {
+        GLint size = 0;
+        glGetProgramiv(program, GL_INFO_LOG_LENGTH, &size);
+        std::string log(static_cast<usize>(std::max(size, 1)), '\0');
+        GLsizei written = 0;
+        glGetProgramInfoLog(program, size, &written, log.data());
+        log.resize(static_cast<usize>(std::max(written, 0)));
+        glDeleteProgram(program);
+        return Err("Shader link failed: " + log);
+    }
+
     if (shader_program_id.has_value()) {
-        sampler_id.clear();
         utils::DeviceResource<Shader>::instance().decreaseRef(shader_program_id.value());
     }
-    std::string vertexCode;
-    std::string fragmentCode;
-    std::ifstream vShaderFile;
-    std::ifstream fShaderFile;
-    // ensure ifstream objects can throw exceptions:
-    vShaderFile.exceptions(std::ifstream::failbit | std::ifstream::badbit);
-    fShaderFile.exceptions(std::ifstream::failbit | std::ifstream::badbit);
-    try {
-        // open files
-        vShaderFile.open(vert);
-        fShaderFile.open(frag);
-        std::stringstream vShaderStream, fShaderStream;
-        // read file's buffer contents into streams
-        vShaderStream << vShaderFile.rdbuf();
-        fShaderStream << fShaderFile.rdbuf();
-        // close file handlers
-        vShaderFile.close();
-        fShaderFile.close();
-        // convert stream into string
-        vertexCode = vShaderStream.str();
-        fragmentCode = fShaderStream.str();
-    } catch (std::ifstream::failure &e) {
-        VLogging.getLogger("Shader").VError("SHADER::FILE_NOT_SUCCESSFULLY_READ: {}", e.what());
-    }
-    const char *vShaderCode = vertexCode.c_str();
-    const char *fShaderCode = fragmentCode.c_str();
-    // 2. compile shaders
-    unsigned int vertex, fragment;
-    // vertex shader
-    vertex = glCreateShader(GL_VERTEX_SHADER);
-    glShaderSource(vertex, 1, &vShaderCode, NULL);
-    glCompileShader(vertex);
-    int success;
-    char infoLog[1024];
-    glGetShaderiv(vertex, GL_COMPILE_STATUS, &success);
-    if (!success) {
-        glGetShaderInfoLog(vertex, 1024, NULL, infoLog);
-        VLogging.getLogger("Shader").VError("SHADER::VERTEX::COMPILATION_FAILED\n {}", infoLog);
-    }
-    // checkCompileErrors(vertex, "VERTEX");
-    // fragment Shader
-    fragment = glCreateShader(GL_FRAGMENT_SHADER);
-    glShaderSource(fragment, 1, &fShaderCode, NULL);
-    glCompileShader(fragment);
-    // check for shader compile errors
-    glGetShaderiv(fragment, GL_COMPILE_STATUS, &success);
-    if (!success) {
-        glGetShaderInfoLog(fragment, 1024, NULL, infoLog);
-        VLogging.getLogger("Shader").VError("SHADER::FRAGMENT::COMPILATION_FAILED\n {}", infoLog);
-    }
-    // checkCompileErrors(fragment, "FRAGMENT");
-    // shader Program
-    shader_program_id = glCreateProgram();
-    glAttachShader(shader_program_id.value(), vertex);
-    glAttachShader(shader_program_id.value(), fragment);
-    glLinkProgram(shader_program_id.value());
-    // check for linking errors
-    glGetProgramiv(shader_program_id.value(), GL_LINK_STATUS, &success);
-    if (!success) {
-        glGetProgramInfoLog(shader_program_id.value(), 1024, NULL, infoLog);
-        std::cout << "ERROR::SHADER::PROGRAM::LINKING_FAILED\n" << infoLog << std::endl;
-    }
-    // checkCompileErrors(ID, "PROGRAM");
-    utils::DeviceResource<Shader>::instance().increaseRef(shader_program_id.value());
-    // delete the shaders as they're linked into our program now and no longer necessary
-    glDeleteShader(vertex);
-    glDeleteShader(fragment);
-#endif
-}
-
-GLuint Shader::getProgramID() {
-#ifdef USE_QT_BACKEDN
-    return shader.programId();
-#else
-    return shader_program_id.value();
-#endif
-}
-
-void Shader::shaderBind() {
-#ifdef USE_QT_BACKEDN
-    shader.bind();
-#else
-    glUseProgram(shader_program_id.value());
-#endif
-}
-
-void Shader::shaderRelease() {
     sampler_id.clear();
-#ifdef USE_QT_BACKEDN
-    shader.release();
-#endif
+    shader_program_id = program;
+    utils::DeviceResource<Shader>::instance().increaseRef(program);
+    return Ok(unit);
 }
+
+GLuint Shader::getProgramID() { return shader_program_id.value(); }
+
+void Shader::shaderBind() { glUseProgram(shader_program_id.value()); }
+
+void Shader::shaderRelease() { sampler_id.clear(); }
 
 void Shader::releaseResource(GLuint program_id) {
     std::cout << "release shader=" << program_id << std::endl;
@@ -144,12 +133,8 @@ void Shader::releaseResource(GLuint program_id) {
 }
 
 void Shader::shaderDelete() {
-#ifdef USE_QT_BACKEDN
-    shader.removeAllShaders();
-#else
     if (shader_program_id.has_value())
         utils::DeviceResource<Shader>::instance().decreaseRef(shader_program_id.value());
-#endif
 }
 
 void Shader::SetUniformLocation(const void *value, UniformType type, size_t count, const std::string &name) {
@@ -248,6 +233,20 @@ ShaderLibrary::ShaderLibrary() {
 }
 
 void ShaderLibrary::registerShader(const std::string &name, const Shader &shader) { shaders_[name] = shader; }
+
+Result<Unit, std::string> ShaderLibrary::registerShaderSource(const std::string &name, const std::string &vertex_source,
+                                                              const std::string &fragment_source) {
+    if (name.empty()) {
+        return Err("Shader name must not be empty");
+    }
+    Shader shader;
+    auto initialized = shader.shaderInitSource(vertex_source, fragment_source);
+    if (!initialized) {
+        return Err(std::move(initialized).unwrap_err());
+    }
+    registerShader(name, shader);
+    return Ok(unit);
+}
 
 Shader &ShaderLibrary::getShaderByName(const std::string &name) { return shaders_[name]; }
 

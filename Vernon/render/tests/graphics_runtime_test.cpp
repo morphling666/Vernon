@@ -1,3 +1,4 @@
+#include "arch/ui_system/window.h"
 #include "render/graphics_runtime.h"
 #include "render/texture.h"
 
@@ -120,12 +121,17 @@ private:
 };
 
 TEST(GraphicsRuntimeTest, RejectsDuplicateInitializationAndAllowsReinitialization) {
+    constexpr int test_window_size = 64;
     GraphicsRuntime::shutdown();
-    EXPECT_TRUE(GraphicsRuntime::initialize(GraphicsBackend::OpenGL));
+    MainWindow first("GraphicsRuntimeTest", test_window_size, test_window_size, 0);
+    ASSERT_TRUE(GraphicsRuntime::initialized());
     EXPECT_FALSE(GraphicsRuntime::initialize(GraphicsBackend::OpenGL));
-    GraphicsRuntime::shutdown();
-    EXPECT_TRUE(GraphicsRuntime::initialize(GraphicsBackend::OpenGL));
-    GraphicsRuntime::shutdown();
+    first.destroy();
+    ASSERT_FALSE(GraphicsRuntime::initialized());
+
+    MainWindow second("GraphicsRuntimeTest", test_window_size, test_window_size, 0);
+    EXPECT_TRUE(GraphicsRuntime::initialized());
+    second.destroy();
 }
 
 TEST(TextureStorageTest, RejectsStaleAllocationGenerationAndDefersDeletion) {

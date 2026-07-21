@@ -1,0 +1,263 @@
+{
+  "content_hash": "f95dff48fdde9b9ef017cfb87612abbcf972b21b2faeac92015e759bab3be30b",
+  "features": [
+    "OFFSET"
+  ],
+  "id": "pipelines/scale",
+  "invocation_abi_version": 1,
+  "schema_version": 2,
+  "stage_artifacts": {
+    "abffe86b4e5ef7fab13c68e89c549beb048f9e56c2642f903002ee6bb079d57c": {
+      "architecture": "x86_64",
+      "artifact": {
+        "format": "native_library",
+        "path": "artifacts/03e584304dc546cf12e8a49869f675e1df85c4d32aa14022ec1b4eefa9e44ad6.dll",
+        "sha256": "03e584304dc546cf12e8a49869f675e1df85c4d32aa14022ec1b4eefa9e44ad6",
+        "size": 102912,
+        "storage": "external"
+      },
+      "cpu_invocation_abi_version": 1,
+      "dependencies": [
+        {
+          "path": "python/tests/pipeline_asset_fixture.py",
+          "sha256": "2a33068d106aaa70303adfa9a2300d1a0dc416dfc6ff26e57eaf3f9dd0419435"
+        }
+      ],
+      "entry": "scale",
+      "format": "native_library",
+      "id": "abffe86b4e5ef7fab13c68e89c549beb048f9e56c2642f903002ee6bb079d57c",
+      "interface": {
+        "arguments": [
+          {
+            "access": "read_write",
+            "alignment": 4,
+            "cpu_offset": 0,
+            "cpu_size": 8,
+            "cuda_abi": "strided_memref_1d",
+            "dtype": "f32",
+            "index": 0,
+            "kind": "tensor",
+            "rank": 1,
+            "shape": [
+              4
+            ],
+            "strides": [
+              1
+            ],
+            "type": "!vernon.buffer<f32, \"read_write\">",
+            "vernon.binding": 0,
+            "vernon.dtype": "f32",
+            "vernon.interface": "resource",
+            "vernon.set": 0,
+            "vernon.source_name": "values",
+            "vernon.tensor_shape": "array<i64: 4>"
+          },
+          {
+            "alignment": 4,
+            "cpu_offset": 8,
+            "cpu_size": 4,
+            "dtype": "f32",
+            "index": 1,
+            "kind": "scalar",
+            "type": "f32",
+            "vernon.dtype": "f32",
+            "vernon.interface": "input",
+            "vernon.location": 1,
+            "vernon.source_name": "factor"
+          },
+          {
+            "builtin": "global_invocation_id",
+            "cpu_offset": 16,
+            "cpu_size": 12,
+            "dtype": "u32",
+            "index": 2,
+            "kind": "builtin",
+            "type": "tensor<3xi32>",
+            "vernon.builtin": "global_invocation_id",
+            "vernon.dtype": "u32",
+            "vernon.interface": "input",
+            "vernon.source_name": "gid"
+          }
+        ],
+        "cpu_arguments_size": 28,
+        "cpu_results_size": 0,
+        "name": "scale",
+        "results": [],
+        "stage": "compute",
+        "symbol": "__vernon_cpu_scale",
+        "workgroup_size": [
+          1,
+          1,
+          1
+        ]
+      },
+      "module": "python/pipeline_asset_fixture",
+      "module_hash": "9E044163F3764DE9",
+      "operating_system": "windows",
+      "reflection": {
+        "artifacts": [
+          {
+            "entry_point": "scale",
+            "filename": "module.ll",
+            "format": "llvm_ir",
+            "stage": "compute",
+            "target": "cpu"
+          }
+        ],
+        "dependencies": [
+          {
+            "path": "python/tests/pipeline_asset_fixture.py",
+            "sha256": "2a33068d106aaa70303adfa9a2300d1a0dc416dfc6ff26e57eaf3f9dd0419435"
+          }
+        ],
+        "entries": [
+          {
+            "arguments": [
+              {
+                "access": "read_write",
+                "alignment": 4,
+                "cpu_offset": 0,
+                "cpu_size": 8,
+                "cuda_abi": "strided_memref_1d",
+                "dtype": "f32",
+                "index": 0,
+                "kind": "tensor",
+                "rank": 1,
+                "shape": [
+                  4
+                ],
+                "strides": [
+                  1
+                ],
+                "type": "!vernon.buffer<f32, \"read_write\">",
+                "vernon.binding": 0,
+                "vernon.dtype": "f32",
+                "vernon.interface": "resource",
+                "vernon.set": 0,
+                "vernon.source_name": "values",
+                "vernon.tensor_shape": "array<i64: 4>"
+              },
+              {
+                "alignment": 4,
+                "cpu_offset": 8,
+                "cpu_size": 4,
+                "dtype": "f32",
+                "index": 1,
+                "kind": "scalar",
+                "type": "f32",
+                "vernon.dtype": "f32",
+                "vernon.interface": "input",
+                "vernon.location": 1,
+                "vernon.source_name": "factor"
+              },
+              {
+                "builtin": "global_invocation_id",
+                "cpu_offset": 16,
+                "cpu_size": 12,
+                "dtype": "u32",
+                "index": 2,
+                "kind": "builtin",
+                "type": "tensor<3xi32>",
+                "vernon.builtin": "global_invocation_id",
+                "vernon.dtype": "u32",
+                "vernon.interface": "input",
+                "vernon.source_name": "gid"
+              }
+            ],
+            "cpu_arguments_size": 28,
+            "cpu_results_size": 0,
+            "name": "scale",
+            "results": [],
+            "stage": "compute",
+            "symbol": "__vernon_cpu_scale",
+            "workgroup_size": [
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "gpu_launch_abi_version": 1,
+        "module_hash": "9E044163F3764DE9",
+        "required_features": [
+          "buffers",
+          "compute"
+        ],
+        "schema_version": 2,
+        "target": "cpu",
+        "target_options": {}
+      },
+      "stage": "compute",
+      "symbol": "__vernon_cpu_scale",
+      "target": "cpu"
+    }
+  },
+  "target": "cpu",
+  "target_options": {},
+  "type": "pipeline",
+  "variants": [
+    {
+      "key": [],
+      "outputs": [],
+      "parameters": [
+        {
+          "access": "read",
+          "dtype": "f32",
+          "kind": "inline",
+          "name": "factor",
+          "shape": [],
+          "slot": 0,
+          "type": "f32",
+          "uses": [
+            {
+              "access": "read",
+              "dtype": "f32",
+              "entry": "scale",
+              "index": 1,
+              "interface": "input",
+              "kind": "scalar",
+              "shape": [],
+              "stage": "compute",
+              "type": "f32",
+              "vernon.location": 1
+            }
+          ]
+        },
+        {
+          "access": "read_write",
+          "dtype": "f32",
+          "kind": "tensor",
+          "name": "values",
+          "shape": [
+            4
+          ],
+          "slot": 1,
+          "type": "!vernon.buffer<f32, \"read_write\">",
+          "uses": [
+            {
+              "access": "read_write",
+              "dtype": "f32",
+              "entry": "scale",
+              "index": 0,
+              "interface": "resource",
+              "kind": "tensor",
+              "shape": [
+                4
+              ],
+              "stage": "compute",
+              "type": "!vernon.buffer<f32, \"read_write\">",
+              "vernon.binding": 0,
+              "vernon.set": 0
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "dispatch",
+          "stage": "abffe86b4e5ef7fab13c68e89c549beb048f9e56c2642f903002ee6bb079d57c"
+        }
+      ]
+    }
+  ]
+}

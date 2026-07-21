@@ -1,0 +1,423 @@
+{
+  "content_hash": "82e79a630a1e32c33cf806f116544cda8495cfa8bde5d77a14a0614149616ec5",
+  "features": [
+    "OFFSET"
+  ],
+  "id": "pipelines/triangle",
+  "invocation_abi_version": 1,
+  "schema_version": 2,
+  "stage_artifacts": {
+    "249c1971efef58663f78b6a37640e8edf777c1bc6913943939b90d60712e0d72": {
+      "artifact": {
+        "format": "glsl",
+        "path": "artifacts/a2e8874b3f9c56e117bea057dc6b9482d4c18d0daf8ebf10b1992dccc6200ee4.frag.glsl",
+        "sha256": "a2e8874b3f9c56e117bea057dc6b9482d4c18d0daf8ebf10b1992dccc6200ee4",
+        "size": 144,
+        "storage": "external"
+      },
+      "dependencies": [
+        {
+          "path": "python/tests/pipeline_asset_fixture.py",
+          "sha256": "2a33068d106aaa70303adfa9a2300d1a0dc416dfc6ff26e57eaf3f9dd0419435"
+        }
+      ],
+      "entry": "solid_fragment",
+      "format": "glsl",
+      "id": "249c1971efef58663f78b6a37640e8edf777c1bc6913943939b90d60712e0d72",
+      "interface": {
+        "arguments": [],
+        "cpu_arguments_size": 0,
+        "cpu_results_size": 16,
+        "name": "solid_fragment",
+        "results": [
+          {
+            "cpu_offset": 0,
+            "cpu_size": 16,
+            "index": 0,
+            "type": "tensor<4xf32>",
+            "vernon.interface": "output",
+            "vernon.location": 0
+          }
+        ],
+        "stage": "fragment",
+        "symbol": "solid_fragment"
+      },
+      "module": "python/pipeline_asset_fixture",
+      "module_hash": "D1457447953B33C9",
+      "reflection": {
+        "artifacts": [
+          {
+            "entry_point": "solid_fragment",
+            "filename": "solid_fragment.frag.glsl",
+            "format": "glsl",
+            "stage": "fragment",
+            "target": "opengl"
+          }
+        ],
+        "dependencies": [
+          {
+            "path": "python/tests/pipeline_asset_fixture.py",
+            "sha256": "2a33068d106aaa70303adfa9a2300d1a0dc416dfc6ff26e57eaf3f9dd0419435"
+          }
+        ],
+        "entries": [
+          {
+            "arguments": [],
+            "cpu_arguments_size": 0,
+            "cpu_results_size": 16,
+            "name": "solid_fragment",
+            "results": [
+              {
+                "cpu_offset": 0,
+                "cpu_size": 16,
+                "index": 0,
+                "type": "tensor<4xf32>",
+                "vernon.interface": "output",
+                "vernon.location": 0
+              }
+            ],
+            "stage": "fragment",
+            "symbol": "solid_fragment"
+          }
+        ],
+        "gpu_launch_abi_version": 1,
+        "module_hash": "D1457447953B33C9",
+        "required_features": [],
+        "schema_version": 2,
+        "target": "opengl",
+        "target_options": {
+          "glsl_version": 330
+        }
+      },
+      "stage": "fragment",
+      "target": "opengl"
+    },
+    "45e8d0130b2fe194ced73701bdcb3f594c3f547a12b8656e11a4d909fae4d79e": {
+      "artifact": {
+        "format": "glsl",
+        "path": "artifacts/2447fb9e8247c5700a5f556c423a994fa13be6403ee4e9041e040438ac7b67b6.vert.glsl",
+        "sha256": "2447fb9e8247c5700a5f556c423a994fa13be6403ee4e9041e040438ac7b67b6",
+        "size": 184,
+        "storage": "external"
+      },
+      "dependencies": [
+        {
+          "path": "python/tests/pipeline_asset_fixture.py",
+          "sha256": "2a33068d106aaa70303adfa9a2300d1a0dc416dfc6ff26e57eaf3f9dd0419435"
+        }
+      ],
+      "entry": "triangle_vertex",
+      "format": "glsl",
+      "id": "45e8d0130b2fe194ced73701bdcb3f594c3f547a12b8656e11a4d909fae4d79e",
+      "interface": {
+        "arguments": [
+          {
+            "cpu_offset": 0,
+            "cpu_size": 8,
+            "index": 0,
+            "type": "tensor<2xf32>",
+            "vernon.dtype": "f32",
+            "vernon.interface": "input",
+            "vernon.location": 0,
+            "vernon.source_name": "position"
+          }
+        ],
+        "cpu_arguments_size": 8,
+        "cpu_results_size": 16,
+        "name": "triangle_vertex",
+        "results": [
+          {
+            "cpu_offset": 0,
+            "cpu_size": 16,
+            "index": 0,
+            "type": "tensor<4xf32>",
+            "vernon.builtin": "position",
+            "vernon.interface": "output"
+          }
+        ],
+        "stage": "vertex",
+        "symbol": "triangle_vertex"
+      },
+      "module": "python/pipeline_asset_fixture",
+      "module_hash": "2A987169C7388A72",
+      "reflection": {
+        "artifacts": [
+          {
+            "entry_point": "triangle_vertex",
+            "filename": "triangle_vertex.vert.glsl",
+            "format": "glsl",
+            "stage": "vertex",
+            "target": "opengl"
+          }
+        ],
+        "dependencies": [
+          {
+            "path": "python/tests/pipeline_asset_fixture.py",
+            "sha256": "2a33068d106aaa70303adfa9a2300d1a0dc416dfc6ff26e57eaf3f9dd0419435"
+          }
+        ],
+        "entries": [
+          {
+            "arguments": [
+              {
+                "cpu_offset": 0,
+                "cpu_size": 8,
+                "index": 0,
+                "type": "tensor<2xf32>",
+                "vernon.dtype": "f32",
+                "vernon.interface": "input",
+                "vernon.location": 0,
+                "vernon.source_name": "position"
+              }
+            ],
+            "cpu_arguments_size": 8,
+            "cpu_results_size": 16,
+            "name": "triangle_vertex",
+            "results": [
+              {
+                "cpu_offset": 0,
+                "cpu_size": 16,
+                "index": 0,
+                "type": "tensor<4xf32>",
+                "vernon.builtin": "position",
+                "vernon.interface": "output"
+              }
+            ],
+            "stage": "vertex",
+            "symbol": "triangle_vertex"
+          }
+        ],
+        "gpu_launch_abi_version": 1,
+        "module_hash": "2A987169C7388A72",
+        "required_features": [],
+        "schema_version": 2,
+        "target": "opengl",
+        "target_options": {
+          "glsl_version": 330
+        }
+      },
+      "stage": "vertex",
+      "target": "opengl"
+    },
+    "56c9a5690161d397f5edff4cc2ae095910828421682f85e9fbc0b45025c89c00": {
+      "artifact": {
+        "format": "glsl",
+        "path": "artifacts/a0b26f2f89f7c03fedbfcea9971cd49b1ad3d23d3b9677b4291ceac421708d60.vert.glsl",
+        "sha256": "a0b26f2f89f7c03fedbfcea9971cd49b1ad3d23d3b9677b4291ceac421708d60",
+        "size": 141,
+        "storage": "external"
+      },
+      "dependencies": [
+        {
+          "path": "python/tests/pipeline_asset_fixture.py",
+          "sha256": "2a33068d106aaa70303adfa9a2300d1a0dc416dfc6ff26e57eaf3f9dd0419435"
+        }
+      ],
+      "entry": "triangle_vertex",
+      "format": "glsl",
+      "id": "56c9a5690161d397f5edff4cc2ae095910828421682f85e9fbc0b45025c89c00",
+      "interface": {
+        "arguments": [
+          {
+            "cpu_offset": 0,
+            "cpu_size": 8,
+            "index": 0,
+            "type": "tensor<2xf32>",
+            "vernon.dtype": "f32",
+            "vernon.interface": "input",
+            "vernon.location": 0,
+            "vernon.source_name": "position"
+          }
+        ],
+        "cpu_arguments_size": 8,
+        "cpu_results_size": 16,
+        "name": "triangle_vertex",
+        "results": [
+          {
+            "cpu_offset": 0,
+            "cpu_size": 16,
+            "index": 0,
+            "type": "tensor<4xf32>",
+            "vernon.builtin": "position",
+            "vernon.interface": "output"
+          }
+        ],
+        "stage": "vertex",
+        "symbol": "triangle_vertex"
+      },
+      "module": "python/pipeline_asset_fixture",
+      "module_hash": "F0BD39157C846639",
+      "reflection": {
+        "artifacts": [
+          {
+            "entry_point": "triangle_vertex",
+            "filename": "triangle_vertex.vert.glsl",
+            "format": "glsl",
+            "stage": "vertex",
+            "target": "opengl"
+          }
+        ],
+        "dependencies": [
+          {
+            "path": "python/tests/pipeline_asset_fixture.py",
+            "sha256": "2a33068d106aaa70303adfa9a2300d1a0dc416dfc6ff26e57eaf3f9dd0419435"
+          }
+        ],
+        "entries": [
+          {
+            "arguments": [
+              {
+                "cpu_offset": 0,
+                "cpu_size": 8,
+                "index": 0,
+                "type": "tensor<2xf32>",
+                "vernon.dtype": "f32",
+                "vernon.interface": "input",
+                "vernon.location": 0,
+                "vernon.source_name": "position"
+              }
+            ],
+            "cpu_arguments_size": 8,
+            "cpu_results_size": 16,
+            "name": "triangle_vertex",
+            "results": [
+              {
+                "cpu_offset": 0,
+                "cpu_size": 16,
+                "index": 0,
+                "type": "tensor<4xf32>",
+                "vernon.builtin": "position",
+                "vernon.interface": "output"
+              }
+            ],
+            "stage": "vertex",
+            "symbol": "triangle_vertex"
+          }
+        ],
+        "gpu_launch_abi_version": 1,
+        "module_hash": "F0BD39157C846639",
+        "required_features": [],
+        "schema_version": 2,
+        "target": "opengl",
+        "target_options": {
+          "glsl_version": 330
+        }
+      },
+      "stage": "vertex",
+      "target": "opengl"
+    }
+  },
+  "target": "opengl",
+  "target_options": {
+    "glsl_version": 330
+  },
+  "type": "pipeline",
+  "variants": [
+    {
+      "key": [],
+      "outputs": [
+        {
+          "access": "write",
+          "dtype": "f32",
+          "kind": "texture",
+          "location": 0,
+          "name": "output_0",
+          "shape": [
+            4
+          ],
+          "type": "tensor<4xf32>"
+        }
+      ],
+      "parameters": [
+        {
+          "access": "read",
+          "dtype": "f32",
+          "kind": "tensor",
+          "name": "position",
+          "shape": [
+            2
+          ],
+          "slot": 0,
+          "type": "tensor<2xf32>",
+          "uses": [
+            {
+              "access": "read",
+              "dtype": "f32",
+              "entry": "triangle_vertex",
+              "index": 0,
+              "interface": "input",
+              "kind": "scalar",
+              "shape": [
+                2
+              ],
+              "stage": "vertex",
+              "type": "tensor<2xf32>",
+              "vernon.location": 0
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "fragment": "249c1971efef58663f78b6a37640e8edf777c1bc6913943939b90d60712e0d72",
+          "kind": "draw",
+          "vertex": "56c9a5690161d397f5edff4cc2ae095910828421682f85e9fbc0b45025c89c00"
+        }
+      ]
+    },
+    {
+      "key": [
+        "OFFSET"
+      ],
+      "outputs": [
+        {
+          "access": "write",
+          "dtype": "f32",
+          "kind": "texture",
+          "location": 0,
+          "name": "output_0",
+          "shape": [
+            4
+          ],
+          "type": "tensor<4xf32>"
+        }
+      ],
+      "parameters": [
+        {
+          "access": "read",
+          "dtype": "f32",
+          "kind": "tensor",
+          "name": "position",
+          "shape": [
+            2
+          ],
+          "slot": 0,
+          "type": "tensor<2xf32>",
+          "uses": [
+            {
+              "access": "read",
+              "dtype": "f32",
+              "entry": "triangle_vertex",
+              "index": 0,
+              "interface": "input",
+              "kind": "scalar",
+              "shape": [
+                2
+              ],
+              "stage": "vertex",
+              "type": "tensor<2xf32>",
+              "vernon.location": 0
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "fragment": "249c1971efef58663f78b6a37640e8edf777c1bc6913943939b90d60712e0d72",
+          "kind": "draw",
+          "vertex": "45e8d0130b2fe194ced73701bdcb3f594c3f547a12b8656e11a4d909fae4d79e"
+        }
+      ]
+    }
+  ]
+}

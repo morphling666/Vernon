@@ -6,6 +6,7 @@
 #include "render/shader.h"
 
 #include <memory>
+#include <set>
 #include <unordered_map>
 
 namespace vernon::render {
@@ -13,9 +14,13 @@ namespace vernon::render {
 class ShaderProvider final : public asset::TypedAssetProvider<Shader> {
 public:
     Result<Unit, std::string> initialize() override;
-    Result<Unit, std::string> mount(const std::filesystem::path &) override { return Ok(unit); }
+    Result<Unit, std::string> mount(const std::filesystem::path &asset_root) override;
     Result<asset::AssetHandle<Shader>, std::string> load(const asset::AssetId &asset_id,
                                                          const asset::AssetLoadOptions &) override;
+    Result<asset::AssetHandle<Shader>, std::string> loadVariant(const asset::AssetId &asset_id,
+                                                                const std::set<std::string> &features);
+    Result<Unit, std::string> registerShaderSource(const asset::AssetId &asset_id, const std::string &vertex_source,
+                                                   const std::string &fragment_source);
     Result<Unit, std::string> validate() const override;
     void clear() override;
     void shutdown() override;

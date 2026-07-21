@@ -34,3 +34,6 @@ assets/**/*.json text eol=lf
 assets/**/*.xml text eol=lf
 assets/**/*.urdf text eol=lf
 assets/**/*.sdf text eol=lf
+
+# Cooked artifacts are content-addressed bytes and must not be normalized.
+Vernon/render/tests/assets/pipelines/**/artifacts/* -text

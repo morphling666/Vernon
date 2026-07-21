@@ -3,6 +3,7 @@
 
 #include "backends/OpenGL/opengl_impl.h"
 #include "utils/common.hpp"
+#include "utils/result.hpp"
 
 #include <optional>
 #include <set>
@@ -71,6 +72,7 @@ public:
     Shader &operator=(const Shader &shader);
     GLuint getProgramID();
     void shaderInit(const std::string &vert, const std::string &frag);
+    Result<Unit, std::string> shaderInitSource(const std::string &vertex_source, const std::string &fragment_source);
     void shaderBind();
     void shaderRelease();
     void shaderDelete();
@@ -81,11 +83,7 @@ public:
     ~Shader();
 
 private:
-#ifdef USE_QT_BACKEDN
-    OpenGLShaderProgram shader;
-#else
     std::optional<GLuint> shader_program_id;
-#endif
     std::unordered_set<int> sampler_id;
 };
 
@@ -96,6 +94,8 @@ public:
     // --- Shader management (existing) ---
     bool hasShader(const std::string &name) const { return shaders_.count(name); }
     void registerShader(const std::string &name, const Shader &shader);
+    Result<Unit, std::string> registerShaderSource(const std::string &name, const std::string &vertex_source,
+                                                   const std::string &fragment_source);
     Shader &getShaderByName(const std::string &name);
 
     // --- Feature registration ---
