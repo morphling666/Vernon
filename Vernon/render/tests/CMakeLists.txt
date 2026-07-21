@@ -7,11 +7,11 @@ add_executable(RenderUnitTests ${TEST_SOURCES})
 target_link_libraries(RenderUnitTests VCore GTest::gtest_main)
 
 target_compile_definitions(
-    RenderUnitTests
-    PRIVATE VERNON_HAS_COOKED_PIPELINE_TEST_ASSETS=1
-            VERNON_PIPELINE_TEST_ASSET_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/assets/pipelines"
-            VERNON_COOKED_PIPELINE_TEST_ASSET_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/assets/pipelines")
+    RenderUnitTests PRIVATE VERNON_PIPELINE_TEST_ASSET_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/assets/pipelines"
+                            VERNON_COOKED_PIPELINE_TEST_ASSET_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/assets/pipelines")
 if(WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|amd64|x86_64)$")
+    vernon_link_cpu_pipeline_assets(RenderUnitTests
+                                    "${CMAKE_CURRENT_SOURCE_DIR}/assets/pipelines/cpu_scale/cpu_scale.pipeline.json")
     target_compile_definitions(RenderUnitTests PRIVATE VERNON_HAS_CPU_PIPELINE_TEST_ASSET=1)
 endif()
 

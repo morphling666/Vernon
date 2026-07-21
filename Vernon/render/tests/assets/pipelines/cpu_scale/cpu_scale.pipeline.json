@@ -1,5 +1,5 @@
 {
-  "content_hash": "f95dff48fdde9b9ef017cfb87612abbcf972b21b2faeac92015e759bab3be30b",
+  "content_hash": "2474f5c5b66adae77c85bf7e6b125bdb6e201da5aed4218094827569d74c8a18",
   "features": [
     "OFFSET"
   ],
@@ -7,13 +7,12 @@
   "invocation_abi_version": 1,
   "schema_version": 2,
   "stage_artifacts": {
-    "abffe86b4e5ef7fab13c68e89c549beb048f9e56c2642f903002ee6bb079d57c": {
-      "architecture": "x86_64",
+    "820619b430e3adaec78205838396ea06166ce93202b19cdfa0688be793279246": {
       "artifact": {
-        "format": "native_library",
-        "path": "artifacts/03e584304dc546cf12e8a49869f675e1df85c4d32aa14022ec1b4eefa9e44ad6.dll",
-        "sha256": "03e584304dc546cf12e8a49869f675e1df85c4d32aa14022ec1b4eefa9e44ad6",
-        "size": 102912,
+        "format": "relocatable_object",
+        "path": "artifacts/07d7d4989cd13d3a21ad1e393b1c80022a6f959a19979e1dce387ca9c401c4fc.obj",
+        "sha256": "07d7d4989cd13d3a21ad1e393b1c80022a6f959a19979e1dce387ca9c401c4fc",
+        "size": 1036,
         "storage": "external"
       },
       "cpu_invocation_abi_version": 1,
@@ -24,8 +23,8 @@
         }
       ],
       "entry": "scale",
-      "format": "native_library",
-      "id": "abffe86b4e5ef7fab13c68e89c549beb048f9e56c2642f903002ee6bb079d57c",
+      "format": "relocatable_object",
+      "id": "820619b430e3adaec78205838396ea06166ce93202b19cdfa0688be793279246",
       "interface": {
         "arguments": [
           {
@@ -84,7 +83,7 @@
         "name": "scale",
         "results": [],
         "stage": "compute",
-        "symbol": "__vernon_cpu_scale",
+        "symbol": "__vernon_cpu_9E044163F3764DE9_scale",
         "workgroup_size": [
           1,
           1,
@@ -93,13 +92,13 @@
       },
       "module": "python/pipeline_asset_fixture",
       "module_hash": "9E044163F3764DE9",
-      "operating_system": "windows",
+      "object_format": "coff",
       "reflection": {
         "artifacts": [
           {
             "entry_point": "scale",
-            "filename": "module.ll",
-            "format": "llvm_ir",
+            "filename": "module.obj",
+            "format": "relocatable_object",
             "stage": "compute",
             "target": "cpu"
           }
@@ -169,7 +168,7 @@
             "name": "scale",
             "results": [],
             "stage": "compute",
-            "symbol": "__vernon_cpu_scale",
+            "symbol": "__vernon_cpu_9E044163F3764DE9_scale",
             "workgroup_size": [
               1,
               1,
@@ -185,11 +184,14 @@
         ],
         "schema_version": 2,
         "target": "cpu",
-        "target_options": {}
+        "target_options": {
+          "target_triple": "x86_64-pc-windows-msvc"
+        }
       },
       "stage": "compute",
-      "symbol": "__vernon_cpu_scale",
-      "target": "cpu"
+      "symbol": "__vernon_cpu_9E044163F3764DE9_scale",
+      "target": "cpu",
+      "target_triple": "x86_64-pc-windows-msvc"
     }
   },
   "target": "cpu",
@@ -255,7 +257,7 @@
       "steps": [
         {
           "kind": "dispatch",
-          "stage": "abffe86b4e5ef7fab13c68e89c549beb048f9e56c2642f903002ee6bb079d57c"
+          "stage": "820619b430e3adaec78205838396ea06166ce93202b19cdfa0688be793279246"
         }
       ]
     }

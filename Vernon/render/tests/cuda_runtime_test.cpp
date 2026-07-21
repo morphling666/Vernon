@@ -1,4 +1,4 @@
-#if defined(VERNON_HAS_CUDA_RUNTIME) && defined(VERNON_HAS_COOKED_PIPELINE_TEST_ASSETS)
+#if defined(VERNON_HAS_CUDA_RUNTIME)
 #include "asset/asset_service.h"
 
 #include <gtest/gtest.h>

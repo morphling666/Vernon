@@ -61,7 +61,6 @@ TEST(ShaderProviderTest, IgnoresRetiredShaderJsonOnMount) {
     ASSERT_TRUE(provider.mount(root));
 }
 
-#if defined(VERNON_HAS_COOKED_PIPELINE_TEST_ASSETS)
 TEST_F(ShaderSourceTest, LoadsAndInvokesUnifiedGraphicsPipelineAsset) {
     const std::filesystem::path root =
         std::filesystem::path(VERNON_COOKED_PIPELINE_TEST_ASSET_ROOT) / "opengl_triangle";
@@ -117,7 +116,6 @@ TEST(PipelineProviderTest, RejectsDuplicatePipelineAssetIds) {
     EXPECT_NE(mounted.unwrap_err().find("Duplicate pipeline asset id"), std::string::npos);
     provider.shutdown();
 }
-#endif
 #endif
 
 } // namespace

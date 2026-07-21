@@ -1,4 +1,4 @@
-#if defined(VERNON_HAS_COOKED_PIPELINE_TEST_ASSETS) && defined(VERNON_HAS_CPU_PIPELINE_TEST_ASSET)
+#if defined(VERNON_HAS_CPU_PIPELINE_TEST_ASSET)
 #include "asset/asset_service.h"
 
 #include <gtest/gtest.h>
