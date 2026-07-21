@@ -1,20 +1,11 @@
 set(VERNON_DSL_SOURCE_DIR
-    "${CMAKE_SOURCE_DIR}/../VernonDSL"
-    CACHE PATH "Path to the VernonDSL source tree")
+    ""
+    CACHE PATH "Optional local VernonDSL checkout override")
 
 if(NOT TARGET VCore)
     message(FATAL_ERROR "IncludePipeline.cmake must be included after creating VCore")
 endif()
-if(NOT EXISTS "${VERNON_DSL_SOURCE_DIR}/CMakeLists.txt")
-    message(FATAL_ERROR "VERNON_DSL_SOURCE_DIR must point to VernonDSL")
-endif()
 
-set(VERNON_ENABLE_COMPILER
-    OFF
-    CACHE BOOL "" FORCE)
-set(VERNON_ENABLE_RUNTIME
-    ON
-    CACHE BOOL "" FORCE)
 set(VERNON_ENABLE_CUDA_RUNTIME
     ON
     CACHE BOOL "Enable CUDA pipeline runtime")
@@ -22,7 +13,55 @@ set(VERNON_ENABLE_VULKAN_RUNTIME
     OFF
     CACHE BOOL "Enable Vulkan pipeline runtime")
 
-add_subdirectory("${VERNON_DSL_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/VernonRuntime")
+if(VERNON_DSL_SOURCE_DIR)
+    if(NOT EXISTS "${VERNON_DSL_SOURCE_DIR}/CMakeLists.txt")
+        message(FATAL_ERROR "VERNON_DSL_SOURCE_DIR must point to a VernonDSL checkout")
+    endif()
+    set(VERNON_ENABLE_COMPILER
+        OFF
+        CACHE BOOL "" FORCE)
+    set(VERNON_ENABLE_RUNTIME
+        ON
+        CACHE BOOL "" FORCE)
+    set(_vernon_runtime_source_dir "${VERNON_DSL_SOURCE_DIR}")
+    set(_vernon_runtime_from_package OFF)
+    message(STATUS "Using local VernonDSL runtime: ${_vernon_runtime_source_dir}")
+else()
+    find_program(VERNON_UV_EXECUTABLE uv REQUIRED)
+    execute_process(
+        COMMAND "${VERNON_UV_EXECUTABLE}" run --no-sync python -m vernon_dsl.runtime_source --cmake-dir
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        RESULT_VARIABLE vernon_runtime_discovery_result
+        OUTPUT_VARIABLE _vernon_runtime_source_dir
+        ERROR_VARIABLE vernon_runtime_discovery_error
+        OUTPUT_STRIP_TRAILING_WHITESPACE)
+    if(NOT
+       vernon_runtime_discovery_result
+       EQUAL
+       0)
+        message(
+            FATAL_ERROR
+                "Cannot locate VernonRuntime from the vernon-lang dependency. "
+                "Run 'uv sync', or set VERNON_DSL_SOURCE_DIR to a local checkout.\n"
+                "${vernon_runtime_discovery_error}")
+    endif()
+    if(NOT EXISTS "${_vernon_runtime_source_dir}/CMakeLists.txt")
+        message(FATAL_ERROR "vernon-lang returned an invalid runtime source directory")
+    endif()
+    set(_vernon_runtime_from_package ON)
+    message(STATUS "Using VernonRuntime from vernon-lang: ${_vernon_runtime_source_dir}")
+endif()
+
+if(_vernon_runtime_from_package)
+    # The wheel stores its version marker beside CMakeLists.txt. On case-insensitive filesystems it would shadow the C++
+    # standard <version> header if the parent project automatically added the current source directory.
+    set(_vernon_include_current_dir "${CMAKE_INCLUDE_CURRENT_DIR}")
+    set(CMAKE_INCLUDE_CURRENT_DIR OFF)
+    add_subdirectory("${_vernon_runtime_source_dir}" "${CMAKE_BINARY_DIR}/VernonRuntime")
+    set(CMAKE_INCLUDE_CURRENT_DIR "${_vernon_include_current_dir}")
+else()
+    add_subdirectory("${_vernon_runtime_source_dir}" "${CMAKE_BINARY_DIR}/VernonRuntime")
+endif()
 target_link_libraries(VCore PUBLIC Vernon::Runtime)
 
 # Statically links relocatable CPU pipeline artifacts into a game target. Runtime never parses or relocates these
