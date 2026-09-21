@@ -20,12 +20,10 @@ BloomPass::BloomPass(RenderContext *ctx, int width, int height, int mip_level)
     Eigen::Vector2i mip_int_size(width, height);
 
     Texture2DDescriptor descriptor;
-    descriptor.format = TextureFormat::R11G11B10F;
-    descriptor.pixel_format = TexturePixelFormat::RGB;
-    descriptor.data_type = TextureDataType::Float32;
-    descriptor.sampler.wrap = {TextureWrapMode::ClampToEdge, TextureWrapMode::ClampToEdge};
-    descriptor.sampler.min_filter = TextureFilterMode::Linear;
-    descriptor.sampler.mag_filter = TextureFilterMode::Linear;
+    descriptor.format = TextureFormat::R11G11B10Float;
+    descriptor.usage = TextureUsage::Sampled | TextureUsage::ColorAttachment;
+    SamplerDescriptor2D sampler;
+    sampler.address_modes = {SamplerAddressMode::ClampToEdge, SamplerAddressMode::ClampToEdge};
     for (int i = 0; i < mip_level; i++) {
         BloomMip mip;
 
@@ -38,10 +36,10 @@ BloomPass::BloomPass(RenderContext *ctx, int width, int height, int mip_level)
         descriptor.size = {static_cast<u32>(mip_size.x()), static_cast<u32>(mip_size.y())};
         if (i == 0) {
             // first mip bind to framebuffer
-            _framebuffer.attachTexture(descriptor, GL_COLOR_ATTACHMENT0);
+            _framebuffer.attachTexture(descriptor, GL_COLOR_ATTACHMENT0, sampler);
             mip.texture = _framebuffer.texture(GL_COLOR_ATTACHMENT0);
         } else {
-            mip.texture.createTexture(descriptor);
+            mip.texture.createTexture(descriptor, sampler);
         }
 
         utils::println("Create bloom mip x={}, y={}", mip_int_size.x(), mip_int_size.y());
@@ -58,12 +56,10 @@ void BloomPass::resize(int width, int height) {
     Eigen::Vector2i mip_int_size(width, height);
 
     Texture2DDescriptor descriptor;
-    descriptor.format = TextureFormat::R11G11B10F;
-    descriptor.pixel_format = TexturePixelFormat::RGB;
-    descriptor.data_type = TextureDataType::Float32;
-    descriptor.sampler.wrap = {TextureWrapMode::ClampToEdge, TextureWrapMode::ClampToEdge};
-    descriptor.sampler.min_filter = TextureFilterMode::Linear;
-    descriptor.sampler.mag_filter = TextureFilterMode::Linear;
+    descriptor.format = TextureFormat::R11G11B10Float;
+    descriptor.usage = TextureUsage::Sampled | TextureUsage::ColorAttachment;
+    SamplerDescriptor2D sampler;
+    sampler.address_modes = {SamplerAddressMode::ClampToEdge, SamplerAddressMode::ClampToEdge};
     int mip_level = mip_chain.size();
     for (int i = 0; i < mip_level; i++) {
         BloomMip mip;
@@ -80,7 +76,7 @@ void BloomPass::resize(int width, int height) {
             _framebuffer.resize((int)mip_size.x(), (int)mip_size.y());
             mip.texture = _framebuffer.texture(GL_COLOR_ATTACHMENT0);
         } else {
-            mip.texture.createTexture(descriptor);
+            mip.texture.createTexture(descriptor, sampler);
         }
 
         utils::println("resize bloom mip x={}, y={}", mip_int_size.x(), mip_int_size.y());

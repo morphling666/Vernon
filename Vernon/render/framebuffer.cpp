@@ -46,11 +46,19 @@ FrameBuffer::FrameBuffer(int width, int height) : _width(width), _height(height)
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_id);
 }
 
-FrameBuffer &FrameBuffer::attachTexture(const Texture2DDescriptor &descriptor, GLenum attachment) {
+FrameBuffer &FrameBuffer::attachTexture(const Texture2DDescriptor &descriptor, GLenum attachment,
+                                        const SamplerDescriptor2D &default_sampler) {
     if (attachment >= GL_COLOR_ATTACHMENT0 && attachment <= GL_COLOR_ATTACHMENT15)
         color_attachments.emplace_back(attachment);
     attachments.emplace_back(attachment);
-    attach_textures[attachment].createTexture(descriptor);
+    Texture2DDescriptor attachment_descriptor = descriptor;
+    attachment_descriptor.usage =
+        TextureUsage::Sampled | (isDepthTextureFormat(descriptor.format) ? TextureUsage::DepthStencilAttachment
+                                                                         : TextureUsage::ColorAttachment);
+    // Framebuffer creation precedes rendering, so there is no initialized base
+    // level from which mipmaps could be generated.
+    attachment_descriptor.mip_levels = 1;
+    attach_textures[attachment].createTexture(attachment_descriptor, default_sampler);
     glBindTexture(GL_TEXTURE_2D, attach_textures[attachment].textureId());
     glFramebufferTexture(GL_FRAMEBUFFER, attachment, attach_textures[attachment].textureId(), 0);
     return *this;
@@ -119,7 +127,7 @@ void FrameBuffer::resize(int width, int height) {
         const Texture2D &texture = attach_textures[attach];
         Texture2DDescriptor descriptor = texture.descriptor();
         descriptor.size = {static_cast<u32>(_width), static_cast<u32>(_height)};
-        attachTexture(descriptor, attach);
+        attachTexture(descriptor, attach, texture.defaultSampler());
     }
     for (auto &renderbuffer : attach_renderbuffer) {
         attachRenderBuffer(renderbuffer.second.internalFormat(), renderbuffer.first);

@@ -12,9 +12,7 @@ GeometryPass::GeometryPass(RenderContext *ctx, const std::shared_ptr<CascadedSha
     std::string frag = vernon_base_dir + "Vernon/shaders/deferred_shading/gbuffer.frag";
     shader.shaderInit(vert, frag);
     Texture2DDescriptor descriptor;
-    descriptor.format = TextureFormat::RGBA16F;
-    descriptor.pixel_format = TexturePixelFormat::RGBA;
-    descriptor.data_type = TextureDataType::Float32;
+    descriptor.format = TextureFormat::RGBA16Float;
     descriptor.size = {static_cast<u32>(gbuffer.width()), static_cast<u32>(gbuffer.height())};
     // albedo + normal + shadow + position + depth
     gbuffer.attachTexture(descriptor, GL_COLOR_ATTACHMENT0)
@@ -24,14 +22,13 @@ GeometryPass::GeometryPass(RenderContext *ctx, const std::shared_ptr<CascadedSha
 
     Texture2DDescriptor depth_descriptor;
     depth_descriptor.size = descriptor.size;
-    depth_descriptor.format = TextureFormat::Depth32F;
-    depth_descriptor.pixel_format = TexturePixelFormat::Depth;
-    depth_descriptor.data_type = TextureDataType::Float32;
-    depth_descriptor.sampler.wrap = {TextureWrapMode::ClampToEdge, TextureWrapMode::ClampToEdge};
-    depth_descriptor.sampler.min_filter = TextureFilterMode::Nearest;
-    depth_descriptor.sampler.mag_filter = TextureFilterMode::Nearest;
+    depth_descriptor.format = TextureFormat::D32Float;
+    SamplerDescriptor2D depth_sampler;
+    depth_sampler.address_modes = {SamplerAddressMode::ClampToEdge, SamplerAddressMode::ClampToEdge};
+    depth_sampler.min_filter = SamplerFilter::Nearest;
+    depth_sampler.mag_filter = SamplerFilter::Nearest;
 
-    gbuffer.attachTexture(depth_descriptor, GL_DEPTH_ATTACHMENT).build();
+    gbuffer.attachTexture(depth_descriptor, GL_DEPTH_ATTACHMENT, depth_sampler).build();
 }
 
 const Texture2D &GeometryPass::positionTexture() const { return gbuffer.texture(GL_COLOR_ATTACHMENT3); }

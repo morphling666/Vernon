@@ -1,3 +1,4 @@
+#include "prt.h"
 #include "scene/scene.h"
 #include <random>
 

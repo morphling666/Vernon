@@ -11,8 +11,7 @@ cv::Mat captureTexture(const Texture2D &texture) {
     const auto &descriptor = texture.descriptor();
     const int width = static_cast<int>(descriptor.size[0]);
     const int height = static_cast<int>(descriptor.size[1]);
-    const bool is_depth = descriptor.pixel_format == TexturePixelFormat::Depth ||
-                          descriptor.pixel_format == TexturePixelFormat::DepthStencil;
+    const bool is_depth = isDepthTextureFormat(descriptor.format);
     GLuint framebuffer = 0;
     glGenFramebuffers(1, &framebuffer);
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);

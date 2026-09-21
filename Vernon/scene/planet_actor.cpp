@@ -143,22 +143,28 @@ void PlanetActor::update(const GlobalPosition &anchor) {
                 }
             }
             render::Texture2DDescriptor descriptor;
-            descriptor.pixel_format = render::TexturePixelFormat::R;
-            descriptor.format = render::TextureFormat::R8;
+            descriptor.format = render::TextureFormat::R8UNorm;
             descriptor.size = {rows, cols};
-            descriptor.sampler.wrap = {render::TextureWrapMode::ClampToEdge, render::TextureWrapMode::ClampToEdge};
-            descriptor.sampler.min_filter = render::TextureFilterMode::LinearMipmapLinear;
-            descriptor.sampler.mag_filter = render::TextureFilterMode::Linear;
+            descriptor.mip_levels = render::maximumTextureMipLevels(descriptor.size);
+            descriptor.usage = render::TextureUsage::Sampled | render::TextureUsage::TransferSource |
+                               render::TextureUsage::TransferDestination;
+            render::SamplerDescriptor2D sampler;
+            sampler.address_modes = {render::SamplerAddressMode::ClampToEdge, render::SamplerAddressMode::ClampToEdge};
             // create heightmap
-            chunks_[index.lod][fid][flatten_id].height_map.createTexture(descriptor, height_map_u8.data());
+            chunks_[index.lod][fid][flatten_id].height_map.createTexture(
+                descriptor, height_map_u8.data(), render::TextureDataFormat::R, render::TextureDataType::UInt8, sampler,
+                descriptor.mip_levels > 1);
             // create mask map
             Eigen::MatrixX<u8> water_mask = chunk.layer_weight.block(4, 0, 1, rows * cols);
-            chunks_[index.lod][fid][flatten_id].water_mask_map.createTexture(descriptor, water_mask.data());
+            chunks_[index.lod][fid][flatten_id].water_mask_map.createTexture(
+                descriptor, water_mask.data(), render::TextureDataFormat::R, render::TextureDataType::UInt8, sampler,
+                descriptor.mip_levels > 1);
             // create layer weight map
             Eigen::MatrixX<u8> layer_weight = chunk.layer_weight.block(0, 0, 4, rows * cols);
-            descriptor.pixel_format = render::TexturePixelFormat::RGBA;
-            descriptor.format = render::TextureFormat::RGBA;
-            chunks_[index.lod][fid][flatten_id].layer_weight_map.createTexture(descriptor, layer_weight.data());
+            descriptor.format = render::TextureFormat::RGBA8UNorm;
+            chunks_[index.lod][fid][flatten_id].layer_weight_map.createTexture(
+                descriptor, layer_weight.data(), render::TextureDataFormat::RGBA, render::TextureDataType::UInt8,
+                sampler, descriptor.mip_levels > 1);
             chunks_[index.lod][fid][flatten_id].height_min = height_min;
             chunks_[index.lod][fid][flatten_id].height_max = height_max;
 

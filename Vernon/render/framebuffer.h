@@ -31,7 +31,8 @@ public:
     FrameBuffer(int width = 1920, int height = 1080);
     FrameBuffer(const FrameBuffer &framebuffer);
     FrameBuffer &operator=(const FrameBuffer &framebuffer);
-    FrameBuffer &attachTexture(const Texture2DDescriptor &descriptor, GLenum attachment);
+    FrameBuffer &attachTexture(const Texture2DDescriptor &descriptor, GLenum attachment,
+                               const SamplerDescriptor2D &default_sampler = {});
     FrameBuffer &attachRenderBuffer(GLenum internalformat, GLenum attachment);
     /// \breif complete framebuffer
     FrameBuffer &build();

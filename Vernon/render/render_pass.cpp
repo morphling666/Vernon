@@ -1,10 +1,24 @@
 #include "asset/asset_service.h"
 #include "logger/logger.h"
 #include "scene/scene.h"
+#include <array>
 #include <memory>
 
 namespace vernon {
 namespace render {
+namespace {
+
+constexpr std::array<f32, 108> skybox_vertices = {
+    1.0f,  -1.0f, -1.0f, 1.0f,  -1.0f, 1.0f,  1.0f,  1.0f,  1.0f,  1.0f,  1.0f,  1.0f,  1.0f,  1.0f,  -1.0f, 1.0f,
+    -1.0f, -1.0f, -1.0f, -1.0f, 1.0f,  -1.0f, -1.0f, -1.0f, -1.0f, 1.0f,  -1.0f, -1.0f, 1.0f,  -1.0f, -1.0f, 1.0f,
+    1.0f,  -1.0f, -1.0f, 1.0f,  -1.0f, 1.0f,  -1.0f, 1.0f,  1.0f,  -1.0f, 1.0f,  1.0f,  1.0f,  1.0f,  1.0f,  1.0f,
+    -1.0f, 1.0f,  1.0f,  -1.0f, 1.0f,  -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f,  1.0f,  -1.0f, -1.0f, 1.0f,
+    -1.0f, -1.0f, -1.0f, -1.0f, 1.0f,  1.0f,  -1.0f, 1.0f,  -1.0f, -1.0f, 1.0f,  -1.0f, 1.0f,  1.0f,  1.0f,  1.0f,
+    1.0f,  1.0f,  1.0f,  1.0f,  1.0f,  -1.0f, 1.0f,  -1.0f, -1.0f, 1.0f,  -1.0f, 1.0f,  -1.0f, -1.0f, -1.0f, -1.0f,
+    1.0f,  -1.0f, -1.0f, 1.0f,  -1.0f, -1.0f, 1.0f,  1.0f,  -1.0f, -1.0f, 1.0f,  -1.0f,
+};
+
+} // namespace
 
 void RenderPass::render() {}
 
@@ -115,69 +129,131 @@ void EnvironmentPass::render() {
 }
 
 CubeMapEnvironmentPass::CubeMapEnvironmentPass(RenderContext *ctx, TextureCubeMap cube_map)
-    : RenderPass("Cubemap Pass"), context(ctx), texture(std::move(cube_map)) {
-    shader = *asset::AssetService::load<Shader>("CubeMap").unwrap();
+    : RenderPass("Cubemap Pass"), context_(ctx), texture_(std::move(cube_map)) {
+    initializePipeline();
 }
 
 CubeMapEnvironmentPass::CubeMapEnvironmentPass(RenderContext *ctx, const std::string &asset_id)
-    : RenderPass("Cubemap Pass"), context(ctx) {
-    shader = *asset::AssetService::load<Shader>("CubeMap").unwrap();
+    : RenderPass("Cubemap Pass"), context_(ctx) {
+    initializePipeline();
     auto loaded = setCubeMap(asset_id);
     if (!loaded) {
         VERNON_PANIC("Failed to load CubeMap asset '{}': {}", asset_id, loaded.unwrap_err());
     }
 }
 
-void CubeMapEnvironmentPass::setCubeMap(TextureCubeMap cube_map) { texture = std::move(cube_map); }
+void CubeMapEnvironmentPass::requireBinding(Result<Unit, std::string> bound) {
+    if (!bound) {
+        VERNON_PANIC("Failed to bind CubeMap Program: {}", std::move(bound).unwrap_err());
+    }
+}
+
+void CubeMapEnvironmentPass::initializePipeline() {
+    auto asset = asset::AssetService::load<program::ProgramAsset>(program_asset_id);
+    if (!asset) {
+        VERNON_PANIC("Failed to load CubeMap Program '{}': {}", program_asset_id, asset.unwrap_err());
+    }
+    auto resolved = asset.unwrap()->resolve();
+    if (!resolved) {
+        VERNON_PANIC("Failed to resolve CubeMap Program '{}': {}", program_asset_id, resolved.unwrap_err());
+    }
+    program_ = std::move(resolved).unwrap();
+
+    AttributeStream stream;
+    stream.layout.stride = 3 * sizeof(float);
+    stream.layout.count = vertex_count;
+    stream.base_ptr = skybox_vertices.data();
+    skybox_buffer_.createStreamBuffer(stream);
+    if (texture_.valid()) {
+        requireBinding(initializeBindings());
+    }
+}
+
+void CubeMapEnvironmentPass::setCubeMap(TextureCubeMap cube_map) {
+    requireBinding(replaceCubeMap(std::move(cube_map)));
+}
 
 Result<Unit, std::string> CubeMapEnvironmentPass::setCubeMap(const std::string &asset_id) {
     auto loaded = asset::AssetService::load<TextureCubeMap>(asset_id);
     if (!loaded) {
         return Err(std::move(loaded).unwrap_err());
     }
-    texture = *std::move(loaded).unwrap();
+    return replaceCubeMap(*std::move(loaded).unwrap());
+}
+
+Result<Unit, std::string> CubeMapEnvironmentPass::replaceCubeMap(TextureCubeMap cube_map) {
+    if (bindings_ != nullptr) {
+        auto updated = bindings_->update("cubeMap", cube_map);
+        if (!updated) {
+            return updated;
+        }
+        texture_ = std::move(cube_map);
+        return Ok(unit);
+    }
+    texture_ = std::move(cube_map);
+    return initializeBindings();
+}
+
+Result<Unit, std::string> CubeMapEnvironmentPass::initializeBindings() {
+    if (program_ == nullptr || !skybox_buffer_.valid() || !texture_.valid()) {
+        return Err("CubeMap Program bindings require initialized resources");
+    }
+    auto next = std::make_unique<program::ProgramBindingSet>(program_);
+    auto position = next->bind("aPos", skybox_buffer_);
+    if (!position) {
+        return position;
+    }
+    auto cube_map = next->bind("cubeMap", texture_);
+    if (!cube_map) {
+        return cube_map;
+    }
+    const Eigen::Matrix4f identity = Eigen::Matrix4f::Identity();
+    auto view = next->bind("view", identity);
+    if (!view) {
+        return view;
+    }
+    auto projection = next->bind("projection", identity);
+    if (!projection) {
+        return projection;
+    }
+    auto model = next->bind("model", identity);
+    if (!model) {
+        return model;
+    }
+    bindings_ = std::move(next);
     return Ok(unit);
 }
 
 void CubeMapEnvironmentPass::render() {
-    Scene *scene = context->scene;
+    Scene *scene = context_->scene;
 #ifndef IMGUI_IMPL_OPENGL_ES3
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
 #endif
-    GLuint skyboxVAO, skyboxVBO;
-    glGenVertexArrays(1, &skyboxVAO);
-    glGenBuffers(1, &skyboxVBO);
-    glBindVertexArray(skyboxVAO);
-    glBindBuffer(GL_ARRAY_BUFFER, skyboxVBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(skyboxVertices), &skyboxVertices, GL_STATIC_DRAW);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    // glDepthMask(GL_FALSE);
     glDepthFunc(GL_LEQUAL); // change depth function so depth test passes when
                             // values are equal to depth buffer's content
-    shader.shaderBind();
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f new_view = camera->view();
     // remove translate vector
     new_view.col(3).setZero();
-    Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
-    shader.SetUniformLocation(new_view.data(), UniformType::Matrix4, 1, "view");
-    shader.SetUniformLocation((void *)camera->projection().data(), UniformType::Matrix4, 1, "projection");
-    shader.SetUniformLocation((void *)model.data(), UniformType::Matrix4, 1, "model");
 
-    int cube_map_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&cube_map_sampler, UniformType::Sampler2D, 1, "cubeMap");
-    // skybox cube
-    glBindVertexArray(skyboxVAO);
+    if (bindings_ == nullptr) {
+        VERNON_PANIC("CubeMap Program bindings are not initialized");
+    }
+    requireBinding(bindings_->update("view", new_view));
+    requireBinding(bindings_->update("projection", camera->projection()));
+    program::ProgramInvocation invocation(*bindings_);
+    requireBinding(invocation.target(0, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0)));
+    invocation.setVertexCount(vertex_count);
+    auto invoked = invocation.invoke();
+    if (!invoked) {
+        VERNON_PANIC("Failed to invoke CubeMap Program: {}", invoked.unwrap_err());
+    }
 
-    texture.bindTexture(GL_TEXTURE0);
-
-    glDrawArrays(GL_TRIANGLES, 0, 36);
+    // VernonRuntime uses an internal framebuffer for reflected outputs. Restore
+    // the Scene framebuffer before the following render-graph pass.
+    scene->framebuffer().bind();
+    glViewport(0, 0, scene->width(), scene->height());
     glDepthFunc(GL_LESS);
-    // glDepthMask(GL_TRUE);
-    glDeleteBuffers(1, &skyboxVBO);
-    glDeleteVertexArrays(1, &skyboxVAO);
-    shader.shaderRelease();
 }
 
 void CustomedRenderPass::render() { render_func(); }

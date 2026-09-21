@@ -7,59 +7,39 @@
 namespace vernon::render {
 namespace {
 
-constexpr std::array<GLenum, static_cast<usize>(TextureTarget::Count)> texture_targets = {
+constexpr std::array<GLenum, static_cast<usize>(TextureDimension::Count)> texture_dimensions = {
     GL_TEXTURE_2D,
     GL_TEXTURE_3D,
     GL_TEXTURE_CUBE_MAP,
-    GL_TEXTURE_BUFFER,
 };
 
-constexpr std::array<GLint, static_cast<usize>(TextureFormat::Count)> texture_formats = {
-    GL_RED,
-    GL_RG,
-    GL_RGB,
-    GL_RGBA,
-    GL_R8,
-    GL_RG8,
-    GL_RGB8,
-    GL_RGBA8,
-    GL_SRGB8_ALPHA8,
-    GL_RGBA16F,
-    GL_RGBA32F,
-    GL_R11F_G11F_B10F,
-    GL_DEPTH_COMPONENT32F,
-};
-
-constexpr std::array<GLenum, static_cast<usize>(TexturePixelFormat::Count)> pixel_formats = {
-    GL_RED, GL_RG, GL_RGB, GL_BGR, GL_RGBA, GL_BGRA, GL_DEPTH_COMPONENT, GL_DEPTH_STENCIL,
+constexpr std::array<GLenum, static_cast<usize>(TextureDataFormat::Count)> data_formats = {
+    GL_RED, GL_RG, GL_RGB, GL_BGR, GL_RGBA, GL_BGRA, GL_DEPTH_COMPONENT, GL_DEPTH_STENCIL, GL_STENCIL_INDEX,
 };
 
 constexpr std::array<GLenum, static_cast<usize>(TextureDataType::Count)> data_types = {
     GL_UNSIGNED_BYTE,
+    GL_HALF_FLOAT,
     GL_FLOAT,
+    GL_UNSIGNED_INT,
 };
 
-constexpr std::array<GLint, static_cast<usize>(TextureWrapMode::Count)> wrap_modes = {
+constexpr std::array<GLint, static_cast<usize>(SamplerAddressMode::Count)> address_modes = {
     GL_REPEAT,
     GL_CLAMP_TO_EDGE,
     GL_MIRRORED_REPEAT,
 };
 
-constexpr std::array<GLint, static_cast<usize>(TextureFilterMode::Count)> filter_modes = {
+constexpr std::array<GLint, static_cast<usize>(SamplerFilter::Count)> filters = {
     GL_NEAREST,
     GL_LINEAR,
-    GL_NEAREST_MIPMAP_NEAREST,
-    GL_LINEAR_MIPMAP_LINEAR,
-    GL_LINEAR_MIPMAP_NEAREST,
-    GL_NEAREST_MIPMAP_LINEAR,
 };
 
-static_assert(texture_targets.size() == static_cast<usize>(TextureTarget::Count));
-static_assert(texture_formats.size() == static_cast<usize>(TextureFormat::Count));
-static_assert(pixel_formats.size() == static_cast<usize>(TexturePixelFormat::Count));
+static_assert(texture_dimensions.size() == static_cast<usize>(TextureDimension::Count));
+static_assert(data_formats.size() == static_cast<usize>(TextureDataFormat::Count));
 static_assert(data_types.size() == static_cast<usize>(TextureDataType::Count));
-static_assert(wrap_modes.size() == static_cast<usize>(TextureWrapMode::Count));
-static_assert(filter_modes.size() == static_cast<usize>(TextureFilterMode::Count));
+static_assert(address_modes.size() == static_cast<usize>(SamplerAddressMode::Count));
+static_assert(filters.size() == static_cast<usize>(SamplerFilter::Count));
 static_assert(static_cast<usize>(TextureCubeFace::Count) == texture_cube_face_count);
 
 template <typename Enum, typename Native, usize Size>
@@ -68,22 +48,44 @@ Native nativeValue(Enum value, const std::array<Native, Size> &values) {
     return values[static_cast<usize>(value)];
 }
 
-GLenum textureTarget(TextureTarget target) { return nativeValue(target, texture_targets); }
+GLenum textureDimension(TextureDimension dimension) { return nativeValue(dimension, texture_dimensions); }
 
-GLenum textureCubeFace(TextureCubeFace face) {
-    assert(validTextureEnum(face));
-    return GL_TEXTURE_CUBE_MAP_POSITIVE_X + static_cast<GLenum>(face);
-}
-
-GLint textureFormat(TextureFormat format) { return nativeValue(format, texture_formats); }
-
-GLenum pixelFormat(TexturePixelFormat format) { return nativeValue(format, pixel_formats); }
+GLenum dataFormat(TextureDataFormat format) { return nativeValue(format, data_formats); }
 
 GLenum dataType(TextureDataType type) { return nativeValue(type, data_types); }
 
-GLint wrapMode(TextureWrapMode mode) { return nativeValue(mode, wrap_modes); }
+GLint addressMode(SamplerAddressMode mode) { return nativeValue(mode, address_modes); }
 
-GLint filterMode(TextureFilterMode mode) { return nativeValue(mode, filter_modes); }
+GLint samplerFilter(SamplerFilter filter) { return nativeValue(filter, filters); }
+
+template <i32 SamplerDim>
+VernonRhiSamplerDescriptor rhiSamplerDescriptor(const SamplerDescriptor<SamplerDim> &sampler) {
+    VernonRhiSamplerDescriptor descriptor{};
+    descriptor.struct_size = sizeof(descriptor);
+    descriptor.min_filter = samplerRhiMinFilter(sampler.min_filter, sampler.mipmap_mode);
+    descriptor.mag_filter = samplerRhiFilter(sampler.mag_filter);
+    descriptor.mip_filter = samplerRhiMipmapMode(sampler.mipmap_mode);
+    descriptor.address_u = samplerRhiAddressMode(sampler.address_modes[0]);
+    descriptor.address_v = samplerRhiAddressMode(sampler.address_modes[1]);
+    descriptor.address_w =
+        samplerRhiAddressMode(SamplerDim == 3 ? sampler.address_modes[2] : SamplerAddressMode::Repeat);
+    descriptor.max_anisotropy = sampler.max_anisotropy;
+    return descriptor;
+}
+
+template <typename Upload> bool validUploadBatch(TextureUploadBatch<Upload> uploads) {
+    if (uploads.count != 0 && uploads.uploads == nullptr) {
+        return false;
+    }
+    for (usize index = 0; index < uploads.count; ++index) {
+        const Upload &upload = uploads.uploads[index];
+        if (upload.data == nullptr || !validTextureEnum(upload.data_format) || !validTextureEnum(upload.data_type) ||
+            !validTextureAspect(upload.aspect)) {
+            return false;
+        }
+    }
+    return true;
+}
 
 } // namespace
 
@@ -113,236 +115,307 @@ void OpenGLGraphicsDevice::assertThread() const {
 #endif
 }
 
-const OpenGLGraphicsDevice::Slot *OpenGLGraphicsDevice::slot(DeviceTextureHandle handle) const {
-    if (handle.index >= slots_.size()) {
-        return nullptr;
-    }
-    const Slot &candidate = slots_[handle.index];
-    return candidate.occupied && candidate.generation == handle.generation ? &candidate : nullptr;
+OpenGLGraphicsDevice::~OpenGLGraphicsDevice() {
+    assertThread();
+    vernonRhiDestroyDevice(device_);
 }
 
-OpenGLGraphicsDevice::Slot *OpenGLGraphicsDevice::slot(DeviceTextureHandle handle) {
-    if (handle.index >= slots_.size()) {
-        return nullptr;
-    }
-    Slot &candidate = slots_[handle.index];
-    return candidate.occupied && candidate.generation == handle.generation ? &candidate : nullptr;
+std::string OpenGLGraphicsDevice::lastError(const char *fallback) const {
+    const VernonStringView error = vernonRhiDeviceGetLastError(device_);
+    return error.data != nullptr && error.size != 0 ? std::string(error.data, error.size) : fallback;
 }
 
-template <i32 SAMPLER_DIM>
-Result<DeviceTextureHandle, std::string>
-OpenGLGraphicsDevice::createTexture(TextureTarget target, u32 width, u32 height, u32 depth,
-                                    const TextureSamplerDescriptor<SAMPLER_DIM> &sampler) {
+Result<DeviceTextureHandle, std::string> OpenGLGraphicsDevice::createTexture(TextureDimension dimension,
+                                                                             TextureFormat format, TextureUsage usage,
+                                                                             u32 width, u32 height, u32 depth,
+                                                                             u32 mip_levels) {
     assertThread();
     if (width == 0 || height == 0 || depth == 0) {
         return Err("Texture dimensions must be non-zero");
     }
-
-    u32 index = 0;
-    while (index < slots_.size() && slots_[index].occupied) {
-        ++index;
+    VernonRhiImageDescriptor image_descriptor{};
+    image_descriptor.struct_size = sizeof(image_descriptor);
+    image_descriptor.dimension = dimension == TextureDimension::Texture2D   ? VERNON_RHI_IMAGE_2D
+                                 : dimension == TextureDimension::Texture3D ? VERNON_RHI_IMAGE_3D
+                                                                            : VERNON_RHI_IMAGE_CUBE;
+    image_descriptor.format = textureRhiFormat(format);
+    image_descriptor.width = width;
+    image_descriptor.height = height;
+    image_descriptor.depth = depth;
+    image_descriptor.mip_levels = mip_levels;
+    image_descriptor.array_layers = dimension == TextureDimension::Cube ? texture_cube_face_count : 1;
+    image_descriptor.sample_count = 1;
+    image_descriptor.usage = textureRhiUsage(usage);
+    VernonRhiImage image{};
+    if (vernonRhiDeviceCreateImage(device_, &image_descriptor, &image) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to allocate an OpenGL image"));
     }
-    if (index == slots_.size()) {
-        slots_.push_back({});
-    }
-
-    Slot &new_slot = slots_[index];
-    GLuint native_id = 0;
-    glGenTextures(1, &native_id);
-    if (native_id == 0) {
-        return Err("OpenGL failed to allocate a texture");
-    }
-    new_slot.native_id = native_id;
-    new_slot.target = textureTarget(target);
-    new_slot.occupied = true;
-
-    glBindTexture(new_slot.target, new_slot.native_id);
-    glTexParameteri(new_slot.target, GL_TEXTURE_WRAP_S, wrapMode(sampler.wrap[0]));
-    glTexParameteri(new_slot.target, GL_TEXTURE_WRAP_T, wrapMode(sampler.wrap[1]));
-    if constexpr (SAMPLER_DIM == 3) {
-        glTexParameteri(new_slot.target, GL_TEXTURE_WRAP_R, wrapMode(sampler.wrap[2]));
-    }
-    glTexParameteri(new_slot.target, GL_TEXTURE_MIN_FILTER, filterMode(sampler.min_filter));
-    glTexParameteri(new_slot.target, GL_TEXTURE_MAG_FILTER, filterMode(sampler.mag_filter));
-    glBindTexture(new_slot.target, 0);
-    return Ok(DeviceTextureHandle{index, new_slot.generation});
+    return Ok(image);
 }
 
 Result<DeviceTextureHandle, std::string> OpenGLGraphicsDevice::createTexture(const Texture2DDescriptor &descriptor) {
-    if (!validTextureDescriptorEnums(descriptor)) {
-        return Err("Invalid 2D texture descriptor enum value");
+    if (!validTextureDescriptor(descriptor)) {
+        return Err("Invalid 2D texture descriptor");
     }
-    return createTexture(TextureTarget::Texture2D, descriptor.size[0], descriptor.size[1], 1, descriptor.sampler);
+    return createTexture(TextureDimension::Texture2D, descriptor.format, descriptor.usage, descriptor.size[0],
+                         descriptor.size[1], 1, descriptor.mip_levels);
 }
 
 Result<DeviceTextureHandle, std::string> OpenGLGraphicsDevice::createTexture(const Texture3DDescriptor &descriptor) {
-    if (!validTextureDescriptorEnums(descriptor)) {
-        return Err("Invalid 3D texture descriptor enum value");
+    if (!validTextureDescriptor(descriptor)) {
+        return Err("Invalid 3D texture descriptor");
     }
-    return createTexture(TextureTarget::Texture3D, descriptor.size[0], descriptor.size[1], descriptor.size[2],
-                         descriptor.sampler);
+    return createTexture(TextureDimension::Texture3D, descriptor.format, descriptor.usage, descriptor.size[0],
+                         descriptor.size[1], descriptor.size[2], descriptor.mip_levels);
 }
 
 Result<DeviceTextureHandle, std::string>
 OpenGLGraphicsDevice::createTexture(const TextureCubeMapDescriptor &descriptor) {
-    if (!validTextureDescriptorEnums(descriptor)) {
-        return Err("Invalid cube texture descriptor enum value");
+    if (!validTextureDescriptor(descriptor)) {
+        return Err("Invalid cube texture descriptor");
     }
-    return createTexture(TextureTarget::TextureCubeMap, descriptor.size[0], descriptor.size[0], 1, descriptor.sampler);
+    return createTexture(TextureDimension::Cube, descriptor.format, descriptor.usage, descriptor.size[0],
+                         descriptor.size[0], 1, descriptor.mip_levels);
 }
 
 Result<Unit, std::string> OpenGLGraphicsDevice::uploadTexture(DeviceTextureHandle handle,
-                                                              const Texture2DDescriptor &descriptor,
-                                                              Texture2DMipUploadBatch uploads) {
+                                                              Texture2DUploadBatch uploads) {
     assertThread();
-    if (!validTextureDescriptorEnums(descriptor)) {
-        return Err("Invalid 2D texture descriptor enum value");
+    if (!validUploadBatch(uploads)) {
+        return Err("2D texture upload batch is invalid");
     }
-    Slot *texture_slot = slot(handle);
-    if (texture_slot == nullptr) {
-        return Err("Stale GPU texture handle");
-    }
-    if (uploads.count != 0 && uploads.uploads == nullptr) {
-        return Err("Texture mip upload batch has a null uploads pointer");
-    }
-    glBindTexture(texture_slot->target, texture_slot->native_id);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    if (uploads.count == 0 &&
-        (descriptor.usage == TextureUsage::RenderTarget || descriptor.usage == TextureUsage::SampledRenderTarget)) {
-        // Render targets still need storage when they have no initial pixels.
-        glTexImage2D(texture_slot->target, 0, textureFormat(descriptor.format),
-                     static_cast<GLsizei>(descriptor.size[0]), static_cast<GLsizei>(descriptor.size[1]), 0,
-                     pixelFormat(descriptor.pixel_format), dataType(descriptor.data_type), nullptr);
-    }
+    std::vector<VernonRhiImageUploadDescriptor> rhi_uploads(uploads.count);
     for (usize upload_index = 0; upload_index < uploads.count; ++upload_index) {
-        const Texture2DMipUpload &upload = uploads.uploads[upload_index];
-        glTexImage2D(texture_slot->target, static_cast<GLint>(upload.level), textureFormat(descriptor.format),
-                     static_cast<GLsizei>(upload.size[0]), static_cast<GLsizei>(upload.size[1]), 0,
-                     pixelFormat(descriptor.pixel_format), dataType(descriptor.data_type), upload.data[0]);
+        const Texture2DUploadDescriptor &upload = uploads.uploads[upload_index];
+        VernonRhiImageUploadDescriptor &rhi_upload = rhi_uploads[upload_index];
+        rhi_upload.struct_size = sizeof(rhi_upload);
+        rhi_upload.mip_level = upload.mip_level;
+        rhi_upload.array_layer = upload.array_layer;
+        rhi_upload.aspect = textureRhiAspect(upload.aspect);
+        rhi_upload.offset_x = upload.offset[0];
+        rhi_upload.offset_y = upload.offset[1];
+        rhi_upload.width = upload.size[0];
+        rhi_upload.height = upload.size[1];
+        rhi_upload.depth = 1;
+        rhi_upload.source_format = textureRhiDataFormat(upload.data_format);
+        rhi_upload.source_type = textureRhiDataType(upload.data_type);
+        rhi_upload.data = upload.data;
     }
-    glBindTexture(texture_slot->target, 0);
+    if (vernonRhiDeviceUploadImage(device_, handle, rhi_uploads.data(), rhi_uploads.size()) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to upload a 2D image"));
+    }
     return Ok(unit);
 }
 
 Result<Unit, std::string> OpenGLGraphicsDevice::uploadTexture(DeviceTextureHandle handle,
-                                                              const Texture3DDescriptor &descriptor,
-                                                              Texture3DMipUploadBatch uploads) {
+                                                              Texture3DUploadBatch uploads) {
     assertThread();
-    if (!validTextureDescriptorEnums(descriptor)) {
-        return Err("Invalid 3D texture descriptor enum value");
+    if (!validUploadBatch(uploads)) {
+        return Err("3D texture upload batch is invalid");
     }
-    Slot *texture_slot = slot(handle);
-    if (texture_slot == nullptr) {
-        return Err("Stale GPU texture handle");
-    }
-    if (uploads.count != 0 && uploads.uploads == nullptr) {
-        return Err("Texture mip upload batch has a null uploads pointer");
-    }
-    glBindTexture(texture_slot->target, texture_slot->native_id);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    std::vector<VernonRhiImageUploadDescriptor> rhi_uploads(uploads.count);
     for (usize upload_index = 0; upload_index < uploads.count; ++upload_index) {
-        const Texture3DMipUpload &upload = uploads.uploads[upload_index];
-        glTexImage3D(texture_slot->target, static_cast<GLint>(upload.level), textureFormat(descriptor.format),
-                     static_cast<GLsizei>(upload.size[0]), static_cast<GLsizei>(upload.size[1]),
-                     static_cast<GLsizei>(upload.size[2]), 0, pixelFormat(descriptor.pixel_format),
-                     dataType(descriptor.data_type), upload.data[0]);
+        const Texture3DUploadDescriptor &upload = uploads.uploads[upload_index];
+        VernonRhiImageUploadDescriptor &rhi_upload = rhi_uploads[upload_index];
+        rhi_upload.struct_size = sizeof(rhi_upload);
+        rhi_upload.mip_level = upload.mip_level;
+        rhi_upload.array_layer = upload.array_layer;
+        rhi_upload.aspect = textureRhiAspect(upload.aspect);
+        rhi_upload.offset_x = upload.offset[0];
+        rhi_upload.offset_y = upload.offset[1];
+        rhi_upload.offset_z = upload.offset[2];
+        rhi_upload.width = upload.size[0];
+        rhi_upload.height = upload.size[1];
+        rhi_upload.depth = upload.size[2];
+        rhi_upload.source_format = textureRhiDataFormat(upload.data_format);
+        rhi_upload.source_type = textureRhiDataType(upload.data_type);
+        rhi_upload.data = upload.data;
     }
-    glBindTexture(texture_slot->target, 0);
+    if (vernonRhiDeviceUploadImage(device_, handle, rhi_uploads.data(), rhi_uploads.size()) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to upload a 3D image"));
+    }
     return Ok(unit);
 }
 
 Result<Unit, std::string> OpenGLGraphicsDevice::uploadTexture(DeviceTextureHandle handle,
-                                                              const TextureCubeMapDescriptor &descriptor,
-                                                              TextureCubeMapMipUploadBatch uploads) {
+                                                              TextureCubeUploadBatch uploads) {
     assertThread();
-    if (!validTextureDescriptorEnums(descriptor)) {
-        return Err("Invalid cube texture descriptor enum value");
+    if (!validUploadBatch(uploads)) {
+        return Err("Cube texture upload batch is invalid");
     }
-    Slot *texture_slot = slot(handle);
-    if (texture_slot == nullptr) {
-        return Err("Stale GPU texture handle");
-    }
-    if (uploads.count != 0 && uploads.uploads == nullptr) {
-        return Err("Texture mip upload batch has a null uploads pointer");
-    }
-    glBindTexture(texture_slot->target, texture_slot->native_id);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    std::vector<VernonRhiImageUploadDescriptor> rhi_uploads(uploads.count);
     for (usize upload_index = 0; upload_index < uploads.count; ++upload_index) {
-        const TextureCubeMapMipUpload &upload = uploads.uploads[upload_index];
-        for (usize face = 0; face < upload.data.size(); ++face) {
-            glTexImage2D(textureCubeFace(static_cast<TextureCubeFace>(face)), static_cast<GLint>(upload.level),
-                         textureFormat(descriptor.format), static_cast<GLsizei>(upload.size[0]),
-                         static_cast<GLsizei>(upload.size[0]), 0, pixelFormat(descriptor.pixel_format),
-                         dataType(descriptor.data_type), upload.data[face]);
-        }
+        const TextureCubeUploadDescriptor &upload = uploads.uploads[upload_index];
+        VernonRhiImageUploadDescriptor &rhi_upload = rhi_uploads[upload_index];
+        rhi_upload.struct_size = sizeof(rhi_upload);
+        rhi_upload.mip_level = upload.mip_level;
+        rhi_upload.array_layer = upload.array_layer;
+        rhi_upload.aspect = textureRhiAspect(upload.aspect);
+        rhi_upload.offset_x = upload.offset[0];
+        rhi_upload.offset_y = upload.offset[1];
+        rhi_upload.width = upload.size[0];
+        rhi_upload.height = upload.size[1];
+        rhi_upload.depth = 1;
+        rhi_upload.source_format = textureRhiDataFormat(upload.data_format);
+        rhi_upload.source_type = textureRhiDataType(upload.data_type);
+        rhi_upload.data = upload.data;
     }
-    glBindTexture(texture_slot->target, 0);
+    if (vernonRhiDeviceUploadImage(device_, handle, rhi_uploads.data(), rhi_uploads.size()) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to upload a cube image"));
+    }
     return Ok(unit);
 }
 
 Result<Unit, std::string> OpenGLGraphicsDevice::generateMipmaps(DeviceTextureHandle handle) {
     assertThread();
-    Slot *texture_slot = slot(handle);
-    if (texture_slot == nullptr) {
-        return Err("Stale GPU texture handle");
+    if (vernonRhiDeviceGenerateImageMipmaps(device_, handle) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to generate image mipmaps"));
     }
-    glBindTexture(texture_slot->target, texture_slot->native_id);
-    glGenerateMipmap(texture_slot->target);
-    glBindTexture(texture_slot->target, 0);
+    return Ok(unit);
+}
+
+Result<DeviceTextureViewHandle, std::string>
+OpenGLGraphicsDevice::createTextureView(const TextureViewDescriptor &descriptor) {
+    assertThread();
+    if (!validTextureEnum(descriptor.dimension) || !validTextureEnum(descriptor.format) ||
+        !validTextureAspect(descriptor.aspects) ||
+        !textureAspectContains(textureAspects(descriptor.format), descriptor.aspects) ||
+        descriptor.mip_level_count == 0 || descriptor.array_layer_count == 0) {
+        return Err("Texture view descriptor is invalid");
+    }
+    VernonRhiImageViewDescriptor rhi_descriptor{};
+    rhi_descriptor.struct_size = sizeof(rhi_descriptor);
+    rhi_descriptor.image = descriptor.texture;
+    rhi_descriptor.dimension = descriptor.dimension == TextureDimension::Texture2D   ? VERNON_RHI_IMAGE_2D
+                               : descriptor.dimension == TextureDimension::Texture3D ? VERNON_RHI_IMAGE_3D
+                                                                                     : VERNON_RHI_IMAGE_CUBE;
+    rhi_descriptor.format = textureRhiFormat(descriptor.format);
+    rhi_descriptor.aspects = textureRhiAspect(descriptor.aspects);
+    rhi_descriptor.base_mip_level = descriptor.base_mip_level;
+    rhi_descriptor.mip_level_count = descriptor.mip_level_count;
+    rhi_descriptor.base_array_layer = descriptor.base_array_layer;
+    rhi_descriptor.array_layer_count = descriptor.array_layer_count;
+    DeviceTextureViewHandle handle{};
+    if (vernonRhiDeviceCreateImageView(device_, &rhi_descriptor, &handle) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to create a texture image view"));
+    }
+    return Ok(handle);
+}
+
+Result<Unit, std::string> OpenGLGraphicsDevice::destroyTextureView(DeviceTextureViewHandle handle) {
+    assertThread();
+    if (vernonRhiDeviceDestroyImageView(device_, handle) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to destroy a texture image view"));
+    }
+    return Ok(unit);
+}
+
+Result<DeviceSamplerHandle, std::string> OpenGLGraphicsDevice::createSampler(const SamplerDescriptor2D &descriptor) {
+    assertThread();
+    if (!validSamplerDescriptor(descriptor)) {
+        return Err("Invalid 2D sampler descriptor");
+    }
+    const VernonRhiSamplerDescriptor rhi_descriptor = rhiSamplerDescriptor(descriptor);
+    DeviceSamplerHandle handle{};
+    if (vernonRhiDeviceCreateSampler(device_, &rhi_descriptor, &handle) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to create a sampler"));
+    }
+    return Ok(handle);
+}
+
+Result<DeviceSamplerHandle, std::string> OpenGLGraphicsDevice::createSampler(const SamplerDescriptor3D &descriptor) {
+    assertThread();
+    if (!validSamplerDescriptor(descriptor)) {
+        return Err("Invalid 3D sampler descriptor");
+    }
+    const VernonRhiSamplerDescriptor rhi_descriptor = rhiSamplerDescriptor(descriptor);
+    DeviceSamplerHandle handle{};
+    if (vernonRhiDeviceCreateSampler(device_, &rhi_descriptor, &handle) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to create a sampler"));
+    }
+    return Ok(handle);
+}
+
+Result<Unit, std::string> OpenGLGraphicsDevice::setTextureSampler(DeviceTextureHandle texture,
+                                                                  const SamplerDescriptor2D &descriptor) {
+    assertThread();
+    if (!validSamplerDescriptor(descriptor)) {
+        return Err("Invalid 2D sampler descriptor");
+    }
+    const VernonRhiSamplerDescriptor rhi_descriptor = rhiSamplerDescriptor(descriptor);
+    if (vernonRhiDeviceSetImageSampler(device_, texture, &rhi_descriptor) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to set a texture compatibility sampler"));
+    }
+    return Ok(unit);
+}
+
+Result<Unit, std::string> OpenGLGraphicsDevice::setTextureSampler(DeviceTextureHandle texture,
+                                                                  const SamplerDescriptor3D &descriptor) {
+    assertThread();
+    if (!validSamplerDescriptor(descriptor)) {
+        return Err("Invalid 3D sampler descriptor");
+    }
+    const VernonRhiSamplerDescriptor rhi_descriptor = rhiSamplerDescriptor(descriptor);
+    if (vernonRhiDeviceSetImageSampler(device_, texture, &rhi_descriptor) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to set a texture compatibility sampler"));
+    }
+    return Ok(unit);
+}
+
+Result<Unit, std::string> OpenGLGraphicsDevice::destroySampler(DeviceSamplerHandle handle) {
+    assertThread();
+    if (vernonRhiDeviceDestroySampler(device_, handle) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to destroy a sampler"));
+    }
     return Ok(unit);
 }
 
 Result<Unit, std::string> OpenGLGraphicsDevice::bindTexture(DeviceTextureHandle handle, u32 texture_unit) const {
     assertThread();
-    const Slot *texture_slot = slot(handle);
-    if (texture_slot == nullptr) {
-        return Err("Stale GPU texture handle");
+    if (vernonRhiDeviceBindImage(device_, handle, texture_unit) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to bind an image"));
     }
-    glActiveTexture(GL_TEXTURE0 + texture_unit);
-    glBindTexture(texture_slot->target, texture_slot->native_id);
     return Ok(unit);
 }
 
 Result<Unit, std::string> OpenGLGraphicsDevice::destroyTexture(DeviceTextureHandle handle) {
     assertThread();
-    Slot *texture_slot = slot(handle);
-    if (texture_slot == nullptr) {
-        return Err("Stale GPU texture handle");
-    }
-    const GLuint native_id = texture_slot->native_id;
-    glDeleteTextures(1, &native_id);
-    texture_slot->native_id = 0;
-    texture_slot->target = 0;
-    texture_slot->occupied = false;
-    ++texture_slot->generation;
-    if (texture_slot->generation == 0) {
-        texture_slot->generation = 1;
+    if (vernonRhiDeviceDestroyImage(device_, handle) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to destroy an image"));
     }
     return Ok(unit);
 }
 
 Result<u64, std::string> OpenGLGraphicsDevice::nativeHandle(DeviceTextureHandle handle) const {
     assertThread();
-    const Slot *texture_slot = slot(handle);
-    if (texture_slot == nullptr) {
-        return Err("Stale GPU texture handle");
+    u64 native_handle = 0;
+    if (vernonRhiDeviceGetImageNativeHandle(device_, handle, &native_handle) != VERNON_RHI_STATUS_OK) {
+        return Err(lastError("VernonRHI failed to query an image native handle"));
     }
-    return Ok(static_cast<u64>(texture_slot->native_id));
+    return Ok(native_handle);
 }
 
 bool OpenGLGraphicsDevice::valid(DeviceTextureHandle handle) const {
     assertThread();
-    return slot(handle) != nullptr;
+    return vernonRhiDeviceIsImageValid(device_, handle) != 0;
 }
 
-u32 OpenGLGraphicsDevice::nativeTarget(TextureTarget target) {
-    return validTextureEnum(target) ? textureTarget(target) : 0;
+u32 OpenGLGraphicsDevice::nativeDimension(TextureDimension dimension) {
+    return validTextureEnum(dimension) ? textureDimension(dimension) : 0;
 }
 
-u32 OpenGLGraphicsDevice::nativePixelFormat(TexturePixelFormat format) {
-    return validTextureEnum(format) ? pixelFormat(format) : 0;
+u32 OpenGLGraphicsDevice::nativeDataFormat(TextureDataFormat format) {
+    return validTextureEnum(format) ? dataFormat(format) : 0;
 }
 
 u32 OpenGLGraphicsDevice::nativeDataType(TextureDataType type) { return validTextureEnum(type) ? dataType(type) : 0; }
+
+i32 OpenGLGraphicsDevice::nativeAddressMode(SamplerAddressMode mode) {
+    return validTextureEnum(mode) ? addressMode(mode) : 0;
+}
+
+i32 OpenGLGraphicsDevice::nativeFilter(SamplerFilter filter) {
+    return validTextureEnum(filter) ? samplerFilter(filter) : 0;
+}
 
 } // namespace vernon::render

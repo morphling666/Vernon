@@ -23,13 +23,12 @@ SSAOPass::SSAOPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpas
 
     Texture2DDescriptor ssao_descriptor;
     ssao_descriptor.size = {static_cast<u32>(width), static_cast<u32>(height)};
-    ssao_descriptor.format = TextureFormat::R;
-    ssao_descriptor.pixel_format = TexturePixelFormat::R;
-    ssao_descriptor.data_type = TextureDataType::Float32;
-    ssao_descriptor.sampler.min_filter = TextureFilterMode::Nearest;
-    ssao_descriptor.sampler.mag_filter = TextureFilterMode::Nearest;
-    ssao_fb.attachTexture(ssao_descriptor, GL_COLOR_ATTACHMENT0).build();
-    ssao_blur_fb.attachTexture(ssao_descriptor, GL_COLOR_ATTACHMENT0).build();
+    ssao_descriptor.format = TextureFormat::R32Float;
+    SamplerDescriptor2D ssao_sampler;
+    ssao_sampler.min_filter = SamplerFilter::Nearest;
+    ssao_sampler.mag_filter = SamplerFilter::Nearest;
+    ssao_fb.attachTexture(ssao_descriptor, GL_COLOR_ATTACHMENT0, ssao_sampler).build();
+    ssao_blur_fb.attachTexture(ssao_descriptor, GL_COLOR_ATTACHMENT0, ssao_sampler).build();
 
     std::uniform_real_distribution<GLfloat> random_float(0.0, 1.0); // generates random floats between 0.0 and 1.0
     std::default_random_engine generator;
@@ -59,12 +58,12 @@ SSAOPass::SSAOPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpas
     }
     Texture2DDescriptor noise_descriptor;
     noise_descriptor.size = {4, 4};
-    noise_descriptor.format = TextureFormat::RGBA32F;
-    noise_descriptor.pixel_format = TexturePixelFormat::RGB;
-    noise_descriptor.data_type = TextureDataType::Float32;
-    noise_descriptor.sampler.min_filter = TextureFilterMode::Nearest;
-    noise_descriptor.sampler.mag_filter = TextureFilterMode::Nearest;
-    noise_texture.createTexture(noise_descriptor, ssao_noise.data());
+    noise_descriptor.format = TextureFormat::RGB32Float;
+    SamplerDescriptor2D noise_sampler;
+    noise_sampler.min_filter = SamplerFilter::Nearest;
+    noise_sampler.mag_filter = SamplerFilter::Nearest;
+    noise_texture.createTexture(noise_descriptor, ssao_noise.data(), TextureDataFormat::RGB, TextureDataType::Float32,
+                                noise_sampler);
 }
 
 void SSAOPass::resize(int width, int height) {

@@ -13,15 +13,13 @@ Scene::Scene(std::string name) : name_(std::move(name)) {
 
     renderers_.emplace_back(std::make_unique<render::SurfaceMeshRenderer>());
     render::Texture2DDescriptor descriptor;
-    descriptor.format = render::TextureFormat::RGBA16F;
-    descriptor.pixel_format = render::TexturePixelFormat::RGBA;
-    descriptor.data_type = render::TextureDataType::Float32;
+    descriptor.format = render::TextureFormat::RGBA16Float;
+    descriptor.usage = render::TextureUsage::Sampled | render::TextureUsage::ColorAttachment;
     descriptor.size = {static_cast<u32>(framebuffer_.width()), static_cast<u32>(framebuffer_.height())};
-    descriptor.sampler.min_filter = render::TextureFilterMode::Linear;
-    descriptor.sampler.mag_filter = render::TextureFilterMode::Linear;
-    descriptor.sampler.wrap = {render::TextureWrapMode::ClampToEdge, render::TextureWrapMode::ClampToEdge};
+    render::SamplerDescriptor2D sampler;
+    sampler.address_modes = {render::SamplerAddressMode::ClampToEdge, render::SamplerAddressMode::ClampToEdge};
     // build pattern to intialize framebuffer
-    framebuffer_.attachTexture(descriptor, GL_COLOR_ATTACHMENT0)
+    framebuffer_.attachTexture(descriptor, GL_COLOR_ATTACHMENT0, sampler)
         .attachRenderBuffer(GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL_ATTACHMENT)
         .build();
 }

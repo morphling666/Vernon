@@ -72,9 +72,10 @@ Result<asset::AssetHandle<Texture2D>, std::string> Texture2DProvider::uploadTran
     return Ok(asset::AssetHandle<Texture2D>(std::move(id), std::move(resource), hash));
 }
 
-Result<asset::AssetHandle<Texture2D>, std::string>
-Texture2DProvider::import(const std::filesystem::path &source, const render::TextureSamplerDescriptor2D &sampler,
-                          bool flip_y, TextureColorSpace color_space, bool generate_mips) {
+Result<asset::AssetHandle<Texture2D>, std::string> Texture2DProvider::import(const std::filesystem::path &source,
+                                                                             const render::SamplerDescriptor2D &sampler,
+                                                                             bool flip_y, TextureColorSpace color_space,
+                                                                             bool generate_mips) {
     auto compiled = transient_compiler_.compileFile(source, sampler, flip_y, color_space, generate_mips);
     if (!compiled) {
         return Err(std::move(compiled).unwrap_err());
@@ -84,9 +85,10 @@ Texture2DProvider::import(const std::filesystem::path &source, const render::Tex
     return uploadTransient(std::move(data), std::move(id));
 }
 
-Result<asset::AssetHandle<Texture2D>, std::string>
-Texture2DProvider::import(const u8 *encoded, usize byte_count, const render::TextureSamplerDescriptor2D &sampler,
-                          bool flip_y, TextureColorSpace color_space, bool generate_mips) {
+Result<asset::AssetHandle<Texture2D>, std::string> Texture2DProvider::import(const u8 *encoded, usize byte_count,
+                                                                             const render::SamplerDescriptor2D &sampler,
+                                                                             bool flip_y, TextureColorSpace color_space,
+                                                                             bool generate_mips) {
     auto compiled =
         transient_compiler_.compileEncoded(encoded, byte_count, sampler, flip_y, color_space, generate_mips);
     if (!compiled) {

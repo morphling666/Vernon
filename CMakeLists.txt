@@ -232,6 +232,7 @@ add_subdirectory(Vernon/geometry)
 add_subdirectory(Vernon/physics_engine)
 add_subdirectory(Vernon/robotics)
 add_subdirectory(Vernon/render)
+add_subdirectory(Vernon/program)
 add_subdirectory(Vernon/arch)
 add_subdirectory(Vernon/math)
 add_subdirectory(Vernon/wrapper)
@@ -268,6 +269,7 @@ if(WIN32)
         ${EXTERNAL_SOURCE}
         ${ARCH_SOURCE}
         ${RENDER_SOURCE}
+        ${PROGRAM_SOURCE}
         ${ROBOTICS_SOURCE}
         ${MATH_SOURCE}
         ${PHYSICS_SOURCE}
@@ -310,6 +312,7 @@ elseif(APPLE)
         ${EXTERNAL_SOURCE}
         ${ARCH_SOURCE}
         ${RENDER_SOURCE}
+        ${PROGRAM_SOURCE}
         ${ROBOTICS_SOURCE}
         ${MATH_SOURCE}
         ${PHYSICS_SOURCE}
@@ -394,6 +397,7 @@ elseif(UNIX)
         ${EXTERNAL_SOURCE}
         ${ARCH_SOURCE}
         ${RENDER_SOURCE}
+        ${PROGRAM_SOURCE}
         ${ROBOTICS_SOURCE}
         ${MATH_SOURCE}
         ${PHYSICS_SOURCE}
@@ -417,7 +421,7 @@ elseif(UNIX)
     set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
 endif()
 
-include(cmake/IncludePipeline.cmake)
+include(cmake/IncludeProgram.cmake)
 
 add_subdirectory(applications/robot_simulator)
 # add_subdirectory(applications/game) add_subdirectory(applications/cache_model)
@@ -460,6 +464,7 @@ add_subdirectory(Vernon/logger/tests)
 add_subdirectory(Vernon/geometry/tests)
 add_subdirectory(Vernon/physics_engine/tests)
 add_subdirectory(Vernon/render/tests)
+add_subdirectory(Vernon/program/tests)
 add_subdirectory(Vernon/robotics/tests)
 add_subdirectory(Vernon/arch/tests)
 add_subdirectory(Vernon/scene/tests)
@@ -479,7 +484,8 @@ if(WIN32 AND TARGET VernonRuntime)
             ${test_target}RuntimeStage
             COMMAND ${CMAKE_COMMAND} -E make_directory "${test_binary_dir}/$<CONFIG>"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:VernonRuntime> "${test_binary_dir}/$<CONFIG>"
-            DEPENDS VernonRuntime
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:VernonRHI> "${test_binary_dir}/$<CONFIG>"
+            DEPENDS VernonRuntime VernonRHI
             VERBATIM)
         add_dependencies(${test_target} ${test_target}RuntimeStage)
     endforeach()
@@ -491,6 +497,7 @@ add_custom_target(
     DEPENDS UtilsUnitTests
             AssetUnitTests
             RenderUnitTests
+            ProgramUnitTests
             EditorModuleUnitTests
             LoggerUnitTests
             ArchUnitTests

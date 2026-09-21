@@ -49,19 +49,23 @@ Result<render::TextureCubeMap, std::string> CubeMapAssetManager::loadGpu(const s
     if (cached != gpu_cache_.end()) {
         return Ok(cached->second);
     }
-    std::vector<render::TextureCubeMapMipUpload> uploads;
-    uploads.reserve(cpu->mips.size());
+    std::vector<render::TextureCubeUploadDescriptor> uploads;
+    uploads.reserve(cpu->mips.size() * cubemap_face_count);
     for (u32 level = 0; level < cpu->mips.size(); ++level) {
-        render::TextureCubeMapMipUpload upload;
-        upload.level = level;
-        upload.size = {cpu->mips[level].size};
         for (usize face = 0; face < cubemap_face_count; ++face) {
-            upload.data[face] = cpu->mips[level].faces[face].data();
+            render::TextureCubeUploadDescriptor upload;
+            upload.mip_level = level;
+            upload.array_layer = static_cast<u32>(face);
+            upload.size = {cpu->mips[level].size, cpu->mips[level].size};
+            upload.data_format = cpu->data_format;
+            upload.data_type = cpu->data_type;
+            upload.data = cpu->mips[level].faces[face].data();
+            uploads.push_back(upload);
         }
-        uploads.push_back(upload);
     }
     render::TextureCubeMap texture;
-    auto created = texture.createTexture(residentStorage(), cpu->descriptor, {uploads.data(), uploads.size()});
+    auto created = texture.createTexture(residentStorage(), cpu->descriptor, {uploads.data(), uploads.size()},
+                                         cpu->default_sampler);
     if (!created) {
         return Err(std::move(created).unwrap_err());
     }

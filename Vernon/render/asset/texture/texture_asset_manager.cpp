@@ -88,15 +88,22 @@ Result<render::Texture2D, std::string> Texture2DAssetManager::upload(const Textu
         }
     }
 
-    std::vector<render::Texture2DMipUpload> uploads;
+    std::vector<render::Texture2DUploadDescriptor> uploads;
     uploads.reserve(data.mips.size());
     for (u32 level = 0; level < data.mips.size(); ++level) {
         const Texture2DMipData &mip = data.mips[level];
-        uploads.push_back({level, {mip.width, mip.height}, {mip.pixels.data()}});
+        render::Texture2DUploadDescriptor upload;
+        upload.mip_level = level;
+        upload.size = {mip.width, mip.height};
+        upload.data_format = data.data_format;
+        upload.data_type = data.data_type;
+        upload.data = mip.pixels.data();
+        uploads.push_back(upload);
     }
 
     render::Texture2D texture;
-    auto created = texture.createTexture(*storage, data.descriptor, {uploads.data(), uploads.size()});
+    auto created =
+        texture.createTexture(*storage, data.descriptor, {uploads.data(), uploads.size()}, data.default_sampler);
     if (!created) {
         return Err(std::move(created).unwrap_err());
     }

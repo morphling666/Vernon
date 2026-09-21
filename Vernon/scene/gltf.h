@@ -156,7 +156,7 @@ struct GLTFBufferView {
 };
 
 struct GLTFSampler {
-    render::TextureSamplerDescriptor2D descriptor;
+    render::SamplerDescriptor2D descriptor;
 };
 
 struct GLTFSkin {

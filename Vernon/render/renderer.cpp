@@ -1,5 +1,7 @@
 #include "renderer.h"
 
+#include "render/graphics_runtime.h"
+
 namespace vernon::render {
 
 const GLenum gl_modes[] = {GL_POINTS,
@@ -17,6 +19,38 @@ const GLenum gl_modes[] = {GL_POINTS,
 
 const GLenum gl_buffer_target[] = {GL_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER, GL_TEXTURE_BUFFER};
 
+struct GPUBufferObject::Resource {
+    VernonRhiDevice device{};
+    VernonRhiBuffer buffer{};
+
+    ~Resource() {
+        if (buffer.index != VERNON_RHI_INVALID_HANDLE_INDEX) {
+            (void)vernonRhiDeviceDestroyBuffer(device, buffer);
+        }
+    }
+};
+
+namespace {
+
+std::string rhiBufferError(VernonRhiDevice device, const char *fallback) {
+    const VernonStringView error = vernonRhiDeviceGetLastError(device);
+    return error.data != nullptr && error.size != 0 ? std::string(error.data, error.size) : fallback;
+}
+
+u32 nativeBufferName(const GPUBufferObject &buffer) {
+    if (!buffer.valid()) {
+        return 0;
+    }
+    void *native = nullptr;
+    const VernonRhiDevice device = GraphicsRuntime::rhiDevice();
+    if (vernonRhiDeviceGetBufferNativeHandle(device, buffer.bufferHandle(), &native) != VERNON_RHI_STATUS_OK) {
+        utils::raw_panic(rhiBufferError(device, "VernonRHI failed to query an OpenGL buffer handle"));
+    }
+    return static_cast<u32>(reinterpret_cast<uintptr_t>(native));
+}
+
+} // namespace
+
 GPUBufferObject::GPUBufferObject(GPUBufferTarget target) : target_(target) {}
 
 GPUBufferObject::GPUBufferObject(const GPUBufferObject &buffer) : target_(buffer.target_) { *this = buffer; }
@@ -26,107 +60,87 @@ GPUBufferObject::GPUBufferObject(GPUBufferObject &&buffer) noexcept : target_(bu
 }
 
 GPUBufferObject &GPUBufferObject::operator=(const GPUBufferObject &buffer) {
-    if (valid()) {
-        // release ref of current id
-        BaseType::instance().decreaseRef(id_);
-    }
-    id_ = buffer.id_;
+    resource_ = buffer.resource_;
     buffer_bytes_ = buffer.buffer_bytes_;
     target_ = buffer.target_;
-    if (valid()) {
-        // only when buffer id is valid, increase count
-        BaseType::instance().increaseRef(id_);
-    }
     return *this;
 }
 
 GPUBufferObject &GPUBufferObject::operator=(GPUBufferObject &&buffer) noexcept {
-    if (valid()) {
-        // release ref of current id
-        BaseType::instance().decreaseRef(id_);
-    }
-    // move won't increase ref count
-    id_ = buffer.id_;
+    resource_ = std::move(buffer.resource_);
     buffer_bytes_ = buffer.buffer_bytes_;
     target_ = buffer.target_;
-    // make buffer id invalid
-    buffer.id_ = 0;
+    buffer.buffer_bytes_ = 0;
     return *this;
 }
 
-bool GPUBufferObject::valid() const { return id_ != 0; }
+bool GPUBufferObject::valid() const {
+    return resource_ != nullptr && vernonRhiDeviceIsBufferValid(resource_->device, resource_->buffer) != 0;
+}
 
 void GPUBufferObject::bind() const {
     if (valid()) {
-        std::cout << "bind vbo=" << id_ << std::endl;
-        glBindBuffer(gl_buffer_target[static_cast<u32>(target_)], id_);
+        glBindBuffer(gl_buffer_target[static_cast<u32>(target_)], nativeBufferName(*this));
     }
 }
 
 void GPUBufferObject::unbind() const { glBindBuffer(gl_buffer_target[static_cast<u32>(target_)], 0); }
 
-void GPUBufferObject::releaseResource(u32 id) {
-    std::cout << "delete vbo=" << id << std::endl;
-    glDeleteBuffers(1, &id);
-}
-
 GPUBufferObject::~GPUBufferObject() { releaseBuffer(); }
 
 void GPUBufferObject::releaseBuffer() {
-    if (valid()) {
-        // decrease ref count
-        BaseType::instance().decreaseRef(id_);
-        id_ = 0;
+    resource_.reset();
+    buffer_bytes_ = 0;
+}
+
+void GPUBufferObject::initBufferObject(usize bytes, const void *src, bool) {
+    if (bytes == 0) {
+        utils::raw_panic("VernonRHI buffer size must be non-zero");
+    }
+    if (!valid() || bytes != buffer_bytes_) {
+        const VernonRhiDevice device = GraphicsRuntime::rhiDevice();
+        VernonRhiBufferDescriptor descriptor{};
+        descriptor.struct_size = sizeof(descriptor);
+        descriptor.size = bytes;
+        descriptor.alignment = alignof(std::max_align_t);
+        descriptor.usage =
+            VERNON_RHI_BUFFER_TRANSFER_SOURCE | VERNON_RHI_BUFFER_TRANSFER_DESTINATION | VERNON_RHI_BUFFER_STORAGE;
+        if (target_ == GPUBufferTarget::StreamBuffer) {
+            descriptor.usage |= VERNON_RHI_BUFFER_VERTEX;
+        } else if (target_ == GPUBufferTarget::IndexBuffer) {
+            descriptor.usage |= VERNON_RHI_BUFFER_INDEX;
+        }
+        descriptor.memory_class = VERNON_RHI_MEMORY_DEVICE;
+        auto resource = std::make_shared<Resource>();
+        resource->device = device;
+        resource->buffer = {static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX), 0};
+        if (vernonRhiDeviceCreateBuffer(device, &descriptor, &resource->buffer) != VERNON_RHI_STATUS_OK) {
+            utils::raw_panic(rhiBufferError(device, "VernonRHI failed to create a buffer"));
+        }
+        resource_ = std::move(resource);
+        buffer_bytes_ = bytes;
+    }
+    if (src != nullptr &&
+        vernonRhiDeviceUploadBuffer(resource_->device, resource_->buffer, 0, src, bytes) != VERNON_RHI_STATUS_OK) {
+        utils::raw_panic(rhiBufferError(resource_->device, "VernonRHI failed to upload a buffer"));
     }
 }
 
-void GPUBufferObject::initBufferObject(GLenum target, usize bytes, const void *src, bool dynamic) {
-    if (!valid()) {
-        glGenBuffers(1, &id_);
-        glBindBuffer(target, id_);
-        // allocate storage now; for dynamic: GL_DYNAMIC_DRAW
-        glBufferData(target, bytes, src, dynamic ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
-        buffer_bytes_ = bytes;
-        // unbind array buffer (keep element buffer bound on VAO creation later)
-        glBindBuffer(target, 0);
-        // increase ref count when create
-        BaseType::instance().increaseRef(id_);
+void GPUBufferObject::orphanAndUpload(usize bytes, usize offset, const void *src) {
+    if (!valid() || src == nullptr || offset > buffer_bytes_ || bytes > buffer_bytes_ - offset) {
         return;
     }
-    // if capacity changed, reallocate (rare); else just upload content
-    if (bytes != buffer_bytes_) {
-        glBindBuffer(target, id_);
-        glBufferData(target, bytes, src, dynamic ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW); // reallocate
-        buffer_bytes_ = bytes;
-        glBindBuffer(target, 0);
-    } else {
-        // optional: same size: initial upload using glBufferSubData
-        // glBindBuffer(target, id_);
-        // glBufferSubData(target, 0, bytes, src);
-        // glBindBuffer(target, 0);
-        orphanAndUpload(bytes, 0, src);
+    if (vernonRhiDeviceUploadBuffer(resource_->device, resource_->buffer, offset, src, bytes) != VERNON_RHI_STATUS_OK) {
+        utils::raw_panic(rhiBufferError(resource_->device, "VernonRHI failed to update a buffer"));
     }
 }
 
-// orphan + map + memcpy + unmap (fast path for GL3.3)
-void GPUBufferObject::orphanAndUpload(usize bytes, usize offset, const void *src) {
-    GLenum target = gl_buffer_target[static_cast<u32>(target_)];
-    glBindBuffer(target, id_);
-    // orphan old storage
-    // glBufferData(target, bytes, nullptr, GL_DYNAMIC_DRAW);
-    // partial write map the buffer for writing
-    void *dst = glMapBufferRange(target, offset, bytes, GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_RANGE_BIT);
-    if (dst != nullptr) {
-        std::memcpy(dst, src, bytes);
-        glUnmapBuffer(target);
-    } else {
-        // fallback: glBufferSubData (should be rare)
-        glBufferSubData(target, offset, bytes, src);
-    }
-    glBindBuffer(target, 0);
-}
+u32 GPUBufferObject::getBufferId() const { return nativeBufferName(*this); }
 
-u32 GPUBufferObject::getBufferId() const { return id_; }
+VernonRhiBuffer GPUBufferObject::bufferHandle() const {
+    return resource_ != nullptr ? resource_->buffer
+                                : VernonRhiBuffer{static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX), 0};
+}
 
 StreamBufferObject::StreamBufferObject() : GPUBufferObject(GPUBufferTarget::StreamBuffer) {}
 
@@ -156,7 +170,7 @@ const AttributeStream &StreamBufferObject::streamBuffer() const { return stream_
 
 void StreamBufferObject::createStreamBuffer(const AttributeStream &stream) {
     stream_ = stream;
-    initBufferObject(GL_ARRAY_BUFFER, stream.layout.attributeBytes(), stream.base_ptr, stream.dynamic);
+    initBufferObject(stream.layout.attributeBytes(), stream.base_ptr, stream.dynamic);
     std::cout << "create stream id=" << getBufferId() << ",bytes=" << stream.layout.attributeBytes() << std::endl;
 }
 
@@ -200,8 +214,7 @@ const IndexBuffer &IndexBufferObject::indexBuffer() const { return index_buffer_
 
 void IndexBufferObject::createIndexBuffer(const IndexBuffer &index_buffer) {
     index_buffer_ = index_buffer;
-    initBufferObject(GL_ELEMENT_ARRAY_BUFFER, index_buffer.index_count * sizeof(unsigned int), index_buffer.base_ptr,
-                     index_buffer.dynamic);
+    initBufferObject(index_buffer.index_count * sizeof(unsigned int), index_buffer.base_ptr, index_buffer.dynamic);
     std::cout << "index buffer length=" << index_buffer.index_count << ", elem bytes=" << sizeof(unsigned int)
               << std::endl;
     std::cout << "index buffer id=" << getBufferId() << std::endl;
@@ -243,9 +256,7 @@ TextureBufferObject &TextureBufferObject::operator=(TextureBufferObject &&other)
     return *this;
 }
 
-void TextureBufferObject::createBuffer(usize byte_size, const void *data) {
-    initBufferObject(GL_TEXTURE_BUFFER, byte_size, data, true);
-}
+void TextureBufferObject::createBuffer(usize byte_size, const void *data) { initBufferObject(byte_size, data, true); }
 
 void TextureBufferObject::updateData(const void *data, usize bytes) { orphanAndUpload(bytes, 0, data); }
 

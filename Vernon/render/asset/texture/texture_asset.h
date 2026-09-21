@@ -13,9 +13,9 @@
 
 namespace vernon::render {
 
-inline constexpr u32 texture_manifest_version = 1;
-inline constexpr u16 texture_cache_version = 2;
-inline constexpr u32 texture_compiler_version = 2;
+inline constexpr u32 texture_manifest_version = 2;
+inline constexpr u16 texture_cache_version = 4;
+inline constexpr u32 texture_compiler_version = 4;
 
 enum class TextureColorSpace : u8 { Linear = 1, SRGB = 2 };
 enum class TextureStreaming : u8 { Resident = 1, Virtual = 2, Auto = 3 };
@@ -30,7 +30,7 @@ struct Texture2DAssetDescriptor {
     bool flip_y{false};
     bool generate_mips{true};
     TextureStreaming streaming{TextureStreaming::Auto};
-    render::TextureSamplerDescriptor2D sampler;
+    render::SamplerDescriptor2D default_sampler;
 
     void serialize(BinarySerializer &serializer) const;
     void deserialize(BinaryDeserializer &deserializer);
@@ -47,6 +47,9 @@ struct Texture2DMipData {
 struct Texture2DAssetData {
     u64 content_hash{0};
     render::Texture2DDescriptor descriptor;
+    render::TextureDataFormat data_format{render::TextureDataFormat::RGBA};
+    render::TextureDataType data_type{render::TextureDataType::UInt8};
+    render::SamplerDescriptor2D default_sampler;
     std::vector<Texture2DMipData> mips;
 };
 
@@ -63,11 +66,11 @@ class Texture2DCompiler {
 public:
     Texture2DAssetResult compile(const Texture2DAssetDescriptor &descriptor) const;
     Texture2DAssetResult compileFile(const std::filesystem::path &source,
-                                     const render::TextureSamplerDescriptor2D &sampler = {}, bool flip_y = false,
+                                     const render::SamplerDescriptor2D &default_sampler = {}, bool flip_y = false,
                                      TextureColorSpace color_space = TextureColorSpace::SRGB,
                                      bool generate_mips = true) const;
     Texture2DAssetResult compileEncoded(const u8 *encoded, usize byte_count,
-                                        const render::TextureSamplerDescriptor2D &sampler = {}, bool flip_y = false,
+                                        const render::SamplerDescriptor2D &default_sampler = {}, bool flip_y = false,
                                         TextureColorSpace color_space = TextureColorSpace::SRGB,
                                         bool generate_mips = true) const;
     Result<Unit, std::string> writeCache(const Texture2DAssetData &data, const std::filesystem::path &path) const;

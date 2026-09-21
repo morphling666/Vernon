@@ -39,6 +39,9 @@ specs/render/*
 !specs/render/design.md
 .vernon/
 **/.vernon/
+*.mov
+*.mp4
+*.program.json
 cmake-build-release-visual-studio
 cmake-build-debug-visual-studio
 cmake-build-debug

@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "type": "texture",
   "id": "textures/landscape/dirt",
   "source": "dirt.png",
@@ -10,9 +10,10 @@
     "generate_mips": true
   },
   "sampler": {
-    "wrap_s": "repeat",
-    "wrap_t": "repeat",
-    "min_filter": "linear_mipmap_linear",
-    "mag_filter": "linear"
+    "address_u": "repeat",
+    "address_v": "repeat",
+    "min_filter": "linear",
+    "mag_filter": "linear",
+    "mipmap_mode": "linear"
   }
 }

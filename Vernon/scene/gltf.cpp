@@ -18,31 +18,36 @@ Option<Enum> gltfSamplerValue(int value, const std::array<std::pair<int, Enum>, 
     return none;
 }
 
-Option<render::TextureFilterMode> gltfMinFilter(int value) {
+struct GltfMinFilter {
+    render::SamplerFilter filter;
+    render::SamplerMipmapMode mipmap_mode;
+};
+
+Option<GltfMinFilter> gltfMinFilter(int value) {
     constexpr std::array values = {
-        std::pair{9728, render::TextureFilterMode::Nearest},
-        std::pair{9729, render::TextureFilterMode::Linear},
-        std::pair{9984, render::TextureFilterMode::NearestMipmapNearest},
-        std::pair{9985, render::TextureFilterMode::LinearMipmapNearest},
-        std::pair{9986, render::TextureFilterMode::NearestMipmapLinear},
-        std::pair{9987, render::TextureFilterMode::LinearMipmapLinear},
+        std::pair{9728, GltfMinFilter{render::SamplerFilter::Nearest, render::SamplerMipmapMode::Nearest}},
+        std::pair{9729, GltfMinFilter{render::SamplerFilter::Linear, render::SamplerMipmapMode::Nearest}},
+        std::pair{9984, GltfMinFilter{render::SamplerFilter::Nearest, render::SamplerMipmapMode::Nearest}},
+        std::pair{9985, GltfMinFilter{render::SamplerFilter::Linear, render::SamplerMipmapMode::Nearest}},
+        std::pair{9986, GltfMinFilter{render::SamplerFilter::Nearest, render::SamplerMipmapMode::Linear}},
+        std::pair{9987, GltfMinFilter{render::SamplerFilter::Linear, render::SamplerMipmapMode::Linear}},
     };
     return gltfSamplerValue(value, values);
 }
 
-Option<render::TextureFilterMode> gltfMagFilter(int value) {
+Option<render::SamplerFilter> gltfMagFilter(int value) {
     constexpr std::array values = {
-        std::pair{9728, render::TextureFilterMode::Nearest},
-        std::pair{9729, render::TextureFilterMode::Linear},
+        std::pair{9728, render::SamplerFilter::Nearest},
+        std::pair{9729, render::SamplerFilter::Linear},
     };
     return gltfSamplerValue(value, values);
 }
 
-Option<render::TextureWrapMode> gltfWrapMode(int value) {
+Option<render::SamplerAddressMode> gltfAddressMode(int value) {
     constexpr std::array values = {
-        std::pair{33071, render::TextureWrapMode::ClampToEdge},
-        std::pair{33648, render::TextureWrapMode::MirroredRepeat},
-        std::pair{10497, render::TextureWrapMode::Repeat},
+        std::pair{33071, render::SamplerAddressMode::ClampToEdge},
+        std::pair{33648, render::SamplerAddressMode::MirroredRepeat},
+        std::pair{10497, render::SamplerAddressMode::Repeat},
     };
     return gltfSamplerValue(value, values);
 }
@@ -541,19 +546,20 @@ void GLTFParser::parseJson(const std::filesystem::path &filename, const nlohmann
             if (samplers[i].contains("minFilter")) {
                 auto filter = gltfMinFilter(samplers[i]["minFilter"]);
                 if (filter) {
-                    gs.descriptor.min_filter = filter.value();
+                    gs.descriptor.min_filter = filter.value().filter;
+                    gs.descriptor.mipmap_mode = filter.value().mipmap_mode;
                 }
             }
             if (samplers[i].contains("wrapS")) {
-                auto mode = gltfWrapMode(samplers[i]["wrapS"]);
+                auto mode = gltfAddressMode(samplers[i]["wrapS"]);
                 if (mode) {
-                    gs.descriptor.wrap[0] = mode.value();
+                    gs.descriptor.address_modes[0] = mode.value();
                 }
             }
             if (samplers[i].contains("wrapT")) {
-                auto mode = gltfWrapMode(samplers[i]["wrapT"]);
+                auto mode = gltfAddressMode(samplers[i]["wrapT"]);
                 if (mode) {
-                    gs.descriptor.wrap[1] = mode.value();
+                    gs.descriptor.address_modes[1] = mode.value();
                 }
             }
             data_.gltfSampler.emplace_back(gs);

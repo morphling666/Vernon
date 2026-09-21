@@ -20,11 +20,11 @@ public:
     Result<asset::AssetHandle<Texture2D>, std::string> load(const asset::AssetId &asset_id,
                                                             const asset::AssetLoadOptions &options) override;
     Result<asset::AssetHandle<Texture2D>, std::string>
-    import(const std::filesystem::path &source, const render::TextureSamplerDescriptor2D &sampler = {},
-           bool flip_y = false, TextureColorSpace color_space = TextureColorSpace::SRGB, bool generate_mips = true);
+    import(const std::filesystem::path &source, const render::SamplerDescriptor2D &sampler = {}, bool flip_y = false,
+           TextureColorSpace color_space = TextureColorSpace::SRGB, bool generate_mips = true);
     Result<asset::AssetHandle<Texture2D>, std::string>
-    import(const u8 *encoded, usize byte_count, const render::TextureSamplerDescriptor2D &sampler = {},
-           bool flip_y = false, TextureColorSpace color_space = TextureColorSpace::SRGB, bool generate_mips = true);
+    import(const u8 *encoded, usize byte_count, const render::SamplerDescriptor2D &sampler = {}, bool flip_y = false,
+           TextureColorSpace color_space = TextureColorSpace::SRGB, bool generate_mips = true);
     Result<Unit, std::string> validate() const override;
     void clear() override;
 

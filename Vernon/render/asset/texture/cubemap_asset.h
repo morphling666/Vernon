@@ -11,9 +11,9 @@
 
 namespace vernon::render {
 
-inline constexpr u32 cubemap_manifest_version = 1;
-inline constexpr u16 cubemap_cache_version = 1;
-inline constexpr u32 cubemap_compiler_version = 1;
+inline constexpr u32 cubemap_manifest_version = 2;
+inline constexpr u16 cubemap_cache_version = 3;
+inline constexpr u32 cubemap_compiler_version = 4;
 inline constexpr usize cubemap_face_count = 6;
 
 struct CubeMapAssetDescriptor {
@@ -25,7 +25,7 @@ struct CubeMapAssetDescriptor {
     TextureColorSpace color_space{TextureColorSpace::SRGB};
     bool generate_mips{true};
     TextureStreaming streaming{TextureStreaming::Auto};
-    render::TextureSamplerDescriptor3D sampler;
+    render::SamplerDescriptor3D default_sampler;
 };
 
 struct CubeMapMipData {
@@ -36,6 +36,9 @@ struct CubeMapMipData {
 struct CubeMapAssetData {
     u64 content_hash{0};
     render::TextureCubeMapDescriptor descriptor;
+    render::TextureDataFormat data_format{render::TextureDataFormat::RGBA};
+    render::TextureDataType data_type{render::TextureDataType::UInt8};
+    render::SamplerDescriptor3D default_sampler;
     std::vector<CubeMapMipData> mips;
 };
 

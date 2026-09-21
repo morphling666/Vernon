@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "type": "cubemap",
   "id": "cubemaps/skybox",
   "sources": {
@@ -16,10 +16,11 @@
     "generate_mips": true
   },
   "sampler": {
-    "wrap_s": "clamp_to_edge",
-    "wrap_t": "clamp_to_edge",
-    "wrap_r": "clamp_to_edge",
-    "min_filter": "linear_mipmap_linear",
-    "mag_filter": "linear"
+    "address_u": "clamp_to_edge",
+    "address_v": "clamp_to_edge",
+    "address_w": "clamp_to_edge",
+    "min_filter": "linear",
+    "mag_filter": "linear",
+    "mipmap_mode": "linear"
   }
 }

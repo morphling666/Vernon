@@ -4,6 +4,8 @@
 #include "utils/result.hpp"
 #include "utils/types.h"
 
+#include <VernonRHI.h>
+
 #include <algorithm>
 #include <array>
 #include <functional>
@@ -14,41 +16,253 @@
 namespace vernon::render {
 
 class GraphicsDevice;
+using DeviceTextureHandle = VernonRhiImage;
+using DeviceTextureViewHandle = VernonRhiImageView;
+using DeviceSamplerHandle = VernonRhiSampler;
 
-enum class TextureTarget : u8 { Texture2D, Texture3D, TextureCubeMap, TextureBuffer, Count };
+inline bool operator==(DeviceTextureHandle lhs, DeviceTextureHandle rhs) {
+    return lhs.index == rhs.index && lhs.generation == rhs.generation;
+}
+
+inline bool operator!=(DeviceTextureHandle lhs, DeviceTextureHandle rhs) { return !(lhs == rhs); }
+
+enum class TextureDimension : u8 { Texture2D, Texture3D, Cube, Count };
 enum class TextureCubeFace : u8 { PositiveX, NegativeX, PositiveY, NegativeY, PositiveZ, NegativeZ, Count };
 enum class TextureFormat : u8 {
-    R,
-    RG,
-    RGB,
-    RGBA,
-    R8,
-    RG8,
-    RGB8,
-    RGBA8,
-    SRGB8Alpha8,
-    RGBA16F,
-    RGBA32F,
-    R11G11B10F,
-    Depth32F,
+    R8UNorm,
+    RG8UNorm,
+    RGBA8UNorm,
+    RGBA8SRGB,
+    R16Float,
+    RGBA16Float,
+    R32Float,
+    RGBA32Float,
+    D32Float,
+    RGB8UNorm,
+    RG32Float,
+    RGB32Float,
+    R11G11B10Float,
+    D32FloatS8UInt,
     Count,
 };
-enum class TexturePixelFormat : u8 { R, RG, RGB, BGR, RGBA, BGRA, Depth, DepthStencil, Count };
-enum class TextureDataType : u8 { UInt8, Float32, Count };
-enum class TextureUsage : u8 { Sampled, RenderTarget, SampledRenderTarget, Count };
-enum class TextureWrapMode : u8 { Repeat, ClampToEdge, MirroredRepeat, Count };
-enum class TextureFilterMode : u8 {
-    Nearest,
-    Linear,
-    NearestMipmapNearest,
-    LinearMipmapLinear,
-    LinearMipmapNearest,
-    NearestMipmapLinear,
-    Count,
+enum class TextureDataFormat : u8 { R, RG, RGB, BGR, RGBA, BGRA, Depth, DepthStencil, Stencil, Count };
+enum class TextureDataType : u8 { UInt8, Float16, Float32, UInt32, Count };
+enum class TextureUsage : u32 {
+    None = 0,
+    TransferSource = 1U << 0U,
+    TransferDestination = 1U << 1U,
+    Sampled = 1U << 2U,
+    Storage = 1U << 3U,
+    ColorAttachment = 1U << 4U,
+    DepthStencilAttachment = 1U << 5U,
 };
+enum class TextureAspect : u8 { Color = 1U << 0U, Depth = 1U << 1U, Stencil = 1U << 2U };
+enum class SamplerAddressMode : u8 { Repeat, ClampToEdge, MirroredRepeat, Count };
+enum class SamplerFilter : u8 { Nearest, Linear, Count };
+enum class SamplerMipmapMode : u8 { Nearest, Linear, Count };
 
 template <typename Enum> constexpr bool validTextureEnum(Enum value) {
     return static_cast<usize>(value) < static_cast<usize>(Enum::Count);
+}
+
+constexpr TextureUsage operator|(TextureUsage lhs, TextureUsage rhs) {
+    return static_cast<TextureUsage>(static_cast<u32>(lhs) | static_cast<u32>(rhs));
+}
+
+constexpr TextureUsage operator&(TextureUsage lhs, TextureUsage rhs) {
+    return static_cast<TextureUsage>(static_cast<u32>(lhs) & static_cast<u32>(rhs));
+}
+
+constexpr TextureAspect operator|(TextureAspect lhs, TextureAspect rhs) {
+    return static_cast<TextureAspect>(static_cast<u8>(lhs) | static_cast<u8>(rhs));
+}
+
+constexpr TextureAspect operator&(TextureAspect lhs, TextureAspect rhs) {
+    return static_cast<TextureAspect>(static_cast<u8>(lhs) & static_cast<u8>(rhs));
+}
+
+constexpr bool textureAspectContains(TextureAspect available, TextureAspect required) {
+    return (available & required) == required;
+}
+
+constexpr bool validTextureAspect(TextureAspect aspect) {
+    constexpr u8 valid_bits = static_cast<u8>(TextureAspect::Color) | static_cast<u8>(TextureAspect::Depth) |
+                              static_cast<u8>(TextureAspect::Stencil);
+    const u8 value = static_cast<u8>(aspect);
+    return value != 0 && (value & ~valid_bits) == 0;
+}
+
+constexpr bool textureUsageContains(TextureUsage usage, TextureUsage required) {
+    return (usage & required) == required;
+}
+
+constexpr bool validTextureUsage(TextureUsage usage) {
+    constexpr u32 valid_bits =
+        static_cast<u32>(TextureUsage::TransferSource) | static_cast<u32>(TextureUsage::TransferDestination) |
+        static_cast<u32>(TextureUsage::Sampled) | static_cast<u32>(TextureUsage::Storage) |
+        static_cast<u32>(TextureUsage::ColorAttachment) | static_cast<u32>(TextureUsage::DepthStencilAttachment);
+    const u32 value = static_cast<u32>(usage);
+    return value != 0 && (value & ~valid_bits) == 0;
+}
+
+constexpr bool isDepthTextureFormat(TextureFormat format) {
+    return format == TextureFormat::D32Float || format == TextureFormat::D32FloatS8UInt;
+}
+
+constexpr u32 textureRhiAspect(TextureAspect aspect) {
+    u32 result = 0;
+    if ((static_cast<u8>(aspect) & static_cast<u8>(TextureAspect::Color)) != 0)
+        result |= VERNON_RHI_IMAGE_ASPECT_COLOR;
+    if ((static_cast<u8>(aspect) & static_cast<u8>(TextureAspect::Depth)) != 0)
+        result |= VERNON_RHI_IMAGE_ASPECT_DEPTH;
+    if ((static_cast<u8>(aspect) & static_cast<u8>(TextureAspect::Stencil)) != 0)
+        result |= VERNON_RHI_IMAGE_ASPECT_STENCIL;
+    return result;
+}
+
+constexpr TextureAspect textureAspects(TextureFormat format) {
+    return format == TextureFormat::D32Float         ? TextureAspect::Depth
+           : format == TextureFormat::D32FloatS8UInt ? TextureAspect::Depth | TextureAspect::Stencil
+                                                     : TextureAspect::Color;
+}
+
+constexpr VernonRhiFormat textureRhiFormat(TextureFormat format) {
+    switch (format) {
+    case TextureFormat::R8UNorm:
+        return VERNON_RHI_FORMAT_R8_UNORM;
+    case TextureFormat::RG8UNorm:
+        return VERNON_RHI_FORMAT_RG8_UNORM;
+    case TextureFormat::RGBA8UNorm:
+        return VERNON_RHI_FORMAT_RGBA8_UNORM;
+    case TextureFormat::RGBA8SRGB:
+        return VERNON_RHI_FORMAT_RGBA8_SRGB;
+    case TextureFormat::R16Float:
+        return VERNON_RHI_FORMAT_R16_FLOAT;
+    case TextureFormat::RGBA16Float:
+        return VERNON_RHI_FORMAT_RGBA16_FLOAT;
+    case TextureFormat::R32Float:
+        return VERNON_RHI_FORMAT_R32_FLOAT;
+    case TextureFormat::RGBA32Float:
+        return VERNON_RHI_FORMAT_RGBA32_FLOAT;
+    case TextureFormat::D32Float:
+        return VERNON_RHI_FORMAT_D32_FLOAT;
+    case TextureFormat::RGB8UNorm:
+        return VERNON_RHI_FORMAT_RGB8_UNORM;
+    case TextureFormat::RG32Float:
+        return VERNON_RHI_FORMAT_RG32_FLOAT;
+    case TextureFormat::RGB32Float:
+        return VERNON_RHI_FORMAT_RGB32_FLOAT;
+    case TextureFormat::R11G11B10Float:
+        return VERNON_RHI_FORMAT_R11G11B10_FLOAT;
+    case TextureFormat::D32FloatS8UInt:
+        return VERNON_RHI_FORMAT_D32_FLOAT_S8_UINT;
+    case TextureFormat::Count:
+        return VERNON_RHI_FORMAT_UNDEFINED;
+    }
+    return VERNON_RHI_FORMAT_UNDEFINED;
+}
+
+constexpr VernonRhiImageDataFormat textureRhiDataFormat(TextureDataFormat format) {
+    switch (format) {
+    case TextureDataFormat::R:
+        return VERNON_RHI_IMAGE_DATA_RED;
+    case TextureDataFormat::RG:
+        return VERNON_RHI_IMAGE_DATA_RG;
+    case TextureDataFormat::RGB:
+        return VERNON_RHI_IMAGE_DATA_RGB;
+    case TextureDataFormat::BGR:
+        return VERNON_RHI_IMAGE_DATA_BGR;
+    case TextureDataFormat::RGBA:
+        return VERNON_RHI_IMAGE_DATA_RGBA;
+    case TextureDataFormat::BGRA:
+        return VERNON_RHI_IMAGE_DATA_BGRA;
+    case TextureDataFormat::Depth:
+        return VERNON_RHI_IMAGE_DATA_DEPTH;
+    case TextureDataFormat::DepthStencil:
+        return VERNON_RHI_IMAGE_DATA_DEPTH_STENCIL;
+    case TextureDataFormat::Stencil:
+        return VERNON_RHI_IMAGE_DATA_STENCIL;
+    case TextureDataFormat::Count:
+        return VERNON_RHI_IMAGE_DATA_RED;
+    }
+    return VERNON_RHI_IMAGE_DATA_RED;
+}
+
+constexpr VernonRhiImageDataType textureRhiDataType(TextureDataType type) {
+    switch (type) {
+    case TextureDataType::UInt8:
+        return VERNON_RHI_IMAGE_DATA_UINT8;
+    case TextureDataType::Float16:
+        return VERNON_RHI_IMAGE_DATA_FLOAT16;
+    case TextureDataType::Float32:
+        return VERNON_RHI_IMAGE_DATA_FLOAT32;
+    case TextureDataType::UInt32:
+        return VERNON_RHI_IMAGE_DATA_UINT32;
+    case TextureDataType::Count:
+        return VERNON_RHI_IMAGE_DATA_UINT8;
+    }
+    return VERNON_RHI_IMAGE_DATA_UINT8;
+}
+
+constexpr u32 samplerRhiFilter(SamplerFilter filter) {
+    return filter == SamplerFilter::Linear ? VERNON_RHI_FILTER_LINEAR : VERNON_RHI_FILTER_NEAREST;
+}
+
+constexpr u32 samplerRhiMipmapMode(SamplerMipmapMode mode) {
+    return mode == SamplerMipmapMode::Linear ? VERNON_RHI_FILTER_LINEAR : VERNON_RHI_FILTER_NEAREST;
+}
+
+constexpr u32 samplerRhiMinFilter(SamplerFilter filter, SamplerMipmapMode mipmap_mode) {
+    if (filter == SamplerFilter::Nearest) {
+        return mipmap_mode == SamplerMipmapMode::Linear ? VERNON_RHI_FILTER_NEAREST_MIPMAP_LINEAR
+                                                        : VERNON_RHI_FILTER_NEAREST_MIPMAP_NEAREST;
+    }
+    return mipmap_mode == SamplerMipmapMode::Linear ? VERNON_RHI_FILTER_LINEAR_MIPMAP_LINEAR
+                                                    : VERNON_RHI_FILTER_LINEAR_MIPMAP_NEAREST;
+}
+
+constexpr u32 samplerRhiAddressMode(SamplerAddressMode mode) {
+    switch (mode) {
+    case SamplerAddressMode::Repeat:
+        return VERNON_RHI_ADDRESS_REPEAT;
+    case SamplerAddressMode::ClampToEdge:
+        return VERNON_RHI_ADDRESS_CLAMP_TO_EDGE;
+    case SamplerAddressMode::MirroredRepeat:
+        return VERNON_RHI_ADDRESS_MIRRORED_REPEAT;
+    case SamplerAddressMode::Count:
+        return VERNON_RHI_ADDRESS_REPEAT;
+    }
+    return VERNON_RHI_ADDRESS_REPEAT;
+}
+
+constexpr u32 textureRhiUsage(TextureUsage usage) {
+    u32 result = 0;
+    if (textureUsageContains(usage, TextureUsage::TransferSource))
+        result |= VERNON_RHI_IMAGE_TRANSFER_SOURCE;
+    if (textureUsageContains(usage, TextureUsage::TransferDestination))
+        result |= VERNON_RHI_IMAGE_TRANSFER_DESTINATION;
+    if (textureUsageContains(usage, TextureUsage::Sampled))
+        result |= VERNON_RHI_IMAGE_SAMPLED;
+    if (textureUsageContains(usage, TextureUsage::Storage))
+        result |= VERNON_RHI_IMAGE_STORAGE;
+    if (textureUsageContains(usage, TextureUsage::ColorAttachment))
+        result |= VERNON_RHI_IMAGE_COLOR_ATTACHMENT;
+    if (textureUsageContains(usage, TextureUsage::DepthStencilAttachment))
+        result |= VERNON_RHI_IMAGE_DEPTH_STENCIL_ATTACHMENT;
+    return result;
+}
+
+template <usize Size> constexpr u32 maximumTextureMipLevels(const std::array<u32, Size> &extent) {
+    u32 maximum_extent = 0;
+    for (u32 dimension : extent) {
+        maximum_extent = std::max(maximum_extent, dimension);
+    }
+    u32 levels = 1;
+    while (maximum_extent > 1) {
+        maximum_extent >>= 1U;
+        ++levels;
+    }
+    return levels;
 }
 
 template <typename T, usize Size> constexpr std::array<T, Size> filledTextureArray(T value) {
@@ -59,61 +273,104 @@ template <typename T, usize Size> constexpr std::array<T, Size> filledTextureArr
     return result;
 }
 
-template <i32 SAMPLER_DIM> struct TextureSamplerDescriptor {
+template <i32 SAMPLER_DIM> struct SamplerDescriptor {
     static_assert(SAMPLER_DIM == 2 || SAMPLER_DIM == 3, "Dimension must be 2 or 3");
-    std::array<TextureWrapMode, SAMPLER_DIM> wrap =
-        filledTextureArray<TextureWrapMode, SAMPLER_DIM>(TextureWrapMode::Repeat);
-    TextureFilterMode min_filter{TextureFilterMode::LinearMipmapLinear};
-    TextureFilterMode mag_filter{TextureFilterMode::Linear};
+    std::array<SamplerAddressMode, SAMPLER_DIM> address_modes =
+        filledTextureArray<SamplerAddressMode, SAMPLER_DIM>(SamplerAddressMode::Repeat);
+    SamplerFilter min_filter{SamplerFilter::Linear};
+    SamplerFilter mag_filter{SamplerFilter::Linear};
+    SamplerMipmapMode mipmap_mode{SamplerMipmapMode::Linear};
+    f32 max_anisotropy{1.0F};
+
+    friend constexpr bool operator==(const SamplerDescriptor &lhs, const SamplerDescriptor &rhs) {
+        return lhs.address_modes == rhs.address_modes && lhs.min_filter == rhs.min_filter &&
+               lhs.mag_filter == rhs.mag_filter && lhs.mipmap_mode == rhs.mipmap_mode &&
+               lhs.max_anisotropy == rhs.max_anisotropy;
+    }
+    friend constexpr bool operator!=(const SamplerDescriptor &lhs, const SamplerDescriptor &rhs) {
+        return !(lhs == rhs);
+    }
 };
 
-template <i32 SIZE_DIM, i32 SAMPLER_DIM> struct TextureDescriptor {
-    static_assert(SIZE_DIM > 0, "Size dimension must be positive");
-    std::array<u32, SIZE_DIM> size = filledTextureArray<u32, SIZE_DIM>(1);
-    TextureFormat format{TextureFormat::RGBA};
-    TexturePixelFormat pixel_format{TexturePixelFormat::RGBA};
-    TextureDataType data_type{TextureDataType::UInt8};
-    TextureUsage usage{TextureUsage::Sampled};
-    TextureSamplerDescriptor<SAMPLER_DIM> sampler;
-    bool generate_mipmaps{true};
-};
-
-template <i32 SIZE_DIM, i32 SAMPLER_DIM>
-constexpr bool validTextureDescriptorEnums(const TextureDescriptor<SIZE_DIM, SAMPLER_DIM> &descriptor) {
-    if (!validTextureEnum(descriptor.format) || !validTextureEnum(descriptor.pixel_format) ||
-        !validTextureEnum(descriptor.data_type) || !validTextureEnum(descriptor.usage) ||
-        !validTextureEnum(descriptor.sampler.min_filter) || !validTextureEnum(descriptor.sampler.mag_filter)) {
+template <i32 SAMPLER_DIM> constexpr bool validSamplerDescriptor(const SamplerDescriptor<SAMPLER_DIM> &sampler) {
+    if (!validTextureEnum(sampler.min_filter) || !validTextureEnum(sampler.mag_filter) ||
+        !validTextureEnum(sampler.mipmap_mode) ||
+        !(sampler.max_anisotropy >= 1.0F && sampler.max_anisotropy <= 16.0F)) {
         return false;
     }
-    return std::all_of(descriptor.sampler.wrap.begin(), descriptor.sampler.wrap.end(),
-                       [](TextureWrapMode mode) { return validTextureEnum(mode); });
+    return std::all_of(sampler.address_modes.begin(), sampler.address_modes.end(),
+                       [](SamplerAddressMode mode) { return validTextureEnum(mode); });
 }
 
-template <i32 SIZE_DIM, i32 DATA_DIM> struct TextureMipUpload {
-    static_assert(SIZE_DIM > 0 && DATA_DIM > 0, "Upload dimensions must be positive");
-    u32 level{0};
+template <i32 SIZE_DIM> struct TextureDescriptor {
+    static_assert(SIZE_DIM > 0, "Size dimension must be positive");
     std::array<u32, SIZE_DIM> size = filledTextureArray<u32, SIZE_DIM>(1);
-    std::array<const void *, DATA_DIM> data{};
+    TextureFormat format{TextureFormat::RGBA8UNorm};
+    TextureUsage usage{TextureUsage::Sampled | TextureUsage::TransferDestination};
+    u32 mip_levels{1};
 };
 
-template <typename Upload> struct TextureMipUploadBatch {
+template <i32 SIZE_DIM> constexpr bool validTextureDescriptor(const TextureDescriptor<SIZE_DIM> &descriptor) {
+    if (!validTextureEnum(descriptor.format) || !validTextureUsage(descriptor.usage)) {
+        return false;
+    }
+    if (std::any_of(descriptor.size.begin(), descriptor.size.end(), [](u32 dimension) { return dimension == 0; })) {
+        return false;
+    }
+    if (descriptor.mip_levels == 0 || descriptor.mip_levels > maximumTextureMipLevels(descriptor.size)) {
+        return false;
+    }
+    if ((isDepthTextureFormat(descriptor.format) &&
+         textureUsageContains(descriptor.usage, TextureUsage::ColorAttachment)) ||
+        (!isDepthTextureFormat(descriptor.format) &&
+         textureUsageContains(descriptor.usage, TextureUsage::DepthStencilAttachment))) {
+        return false;
+    }
+    return true;
+}
+
+struct TextureViewDescriptor {
+    DeviceTextureHandle texture{};
+    TextureDimension dimension{TextureDimension::Texture2D};
+    TextureFormat format{TextureFormat::RGBA8UNorm};
+    TextureAspect aspects{TextureAspect::Color};
+    u32 base_mip_level{0};
+    u32 mip_level_count{1};
+    u32 base_array_layer{0};
+    u32 array_layer_count{1};
+};
+
+template <i32 SIZE_DIM, TextureDimension DIMENSION> struct TextureUploadDescriptor {
+    static_assert(SIZE_DIM > 0, "Upload dimension must be positive");
+    static constexpr TextureDimension dimension = DIMENSION;
+    u32 mip_level{0};
+    u32 array_layer{0};
+    TextureAspect aspect{TextureAspect::Color};
+    std::array<u32, SIZE_DIM> offset{};
+    std::array<u32, SIZE_DIM> size = filledTextureArray<u32, SIZE_DIM>(1);
+    TextureDataFormat data_format{TextureDataFormat::RGBA};
+    TextureDataType data_type{TextureDataType::UInt8};
+    const void *data{nullptr};
+};
+
+template <typename Upload> struct TextureUploadBatch {
     const Upload *uploads{nullptr};
     usize count{0};
 };
 
-using TextureSamplerDescriptor2D = TextureSamplerDescriptor<2>;
-using TextureSamplerDescriptor3D = TextureSamplerDescriptor<3>;
-using Texture2DDescriptor = TextureDescriptor<2, 2>;
-using Texture3DDescriptor = TextureDescriptor<3, 3>;
+using SamplerDescriptor2D = SamplerDescriptor<2>;
+using SamplerDescriptor3D = SamplerDescriptor<3>;
+using Texture2DDescriptor = TextureDescriptor<2>;
+using Texture3DDescriptor = TextureDescriptor<3>;
 // CubeMap descriptors store the square face size once.
-using TextureCubeMapDescriptor = TextureDescriptor<1, 3>;
-using Texture2DMipUpload = TextureMipUpload<2, 1>;
-using Texture3DMipUpload = TextureMipUpload<3, 1>;
+using TextureCubeMapDescriptor = TextureDescriptor<1>;
+using Texture2DUploadDescriptor = TextureUploadDescriptor<2, TextureDimension::Texture2D>;
+using Texture3DUploadDescriptor = TextureUploadDescriptor<3, TextureDimension::Texture3D>;
+using TextureCubeUploadDescriptor = TextureUploadDescriptor<2, TextureDimension::Cube>;
 inline constexpr usize texture_cube_face_count = 6;
-using TextureCubeMapMipUpload = TextureMipUpload<1, texture_cube_face_count>;
-using Texture2DMipUploadBatch = TextureMipUploadBatch<Texture2DMipUpload>;
-using Texture3DMipUploadBatch = TextureMipUploadBatch<Texture3DMipUpload>;
-using TextureCubeMapMipUploadBatch = TextureMipUploadBatch<TextureCubeMapMipUpload>;
+using Texture2DUploadBatch = TextureUploadBatch<Texture2DUploadDescriptor>;
+using Texture3DUploadBatch = TextureUploadBatch<Texture3DUploadDescriptor>;
+using TextureCubeUploadBatch = TextureUploadBatch<TextureCubeUploadDescriptor>;
 
 struct StorageTextureHandle {
     u32 index{std::numeric_limits<u32>::max()};
@@ -136,13 +393,19 @@ public:
     TextureStorage &operator=(TextureStorage &&) = delete;
 
     virtual Result<StorageTextureHandle, std::string> create(const Texture2DDescriptor &descriptor,
-                                                             Texture2DMipUploadBatch uploads) = 0;
+                                                             const SamplerDescriptor2D &sampler,
+                                                             Texture2DUploadBatch uploads, bool generate_mipmaps) = 0;
     virtual Result<StorageTextureHandle, std::string> create(const Texture3DDescriptor &descriptor,
-                                                             Texture3DMipUploadBatch uploads) = 0;
+                                                             const SamplerDescriptor3D &sampler,
+                                                             Texture3DUploadBatch uploads, bool generate_mipmaps) = 0;
     virtual Result<StorageTextureHandle, std::string> create(const TextureCubeMapDescriptor &descriptor,
-                                                             TextureCubeMapMipUploadBatch uploads) = 0;
+                                                             const SamplerDescriptor3D &sampler,
+                                                             TextureCubeUploadBatch uploads, bool generate_mipmaps) = 0;
     virtual void release(StorageTextureHandle handle) = 0;
     virtual Result<Unit, std::string> bind(StorageTextureHandle handle, u32 texture_unit) const = 0;
+    virtual Result<DeviceTextureHandle, std::string> deviceHandle(StorageTextureHandle handle) const = 0;
+    virtual Result<DeviceTextureViewHandle, std::string> deviceViewHandle(StorageTextureHandle handle) const = 0;
+    virtual Result<DeviceSamplerHandle, std::string> deviceSamplerHandle(StorageTextureHandle handle) const = 0;
     virtual Result<u64, std::string> nativeHandle(StorageTextureHandle handle) const = 0;
     virtual bool valid(StorageTextureHandle handle) const = 0;
     virtual TextureStorageKind kind() const = 0;
@@ -183,13 +446,19 @@ public:
     ~ResidentTextureStorage() override;
 
     Result<StorageTextureHandle, std::string> create(const Texture2DDescriptor &descriptor,
-                                                     Texture2DMipUploadBatch uploads) override;
+                                                     const SamplerDescriptor2D &sampler, Texture2DUploadBatch uploads,
+                                                     bool generate_mipmaps) override;
     Result<StorageTextureHandle, std::string> create(const Texture3DDescriptor &descriptor,
-                                                     Texture3DMipUploadBatch uploads) override;
+                                                     const SamplerDescriptor3D &sampler, Texture3DUploadBatch uploads,
+                                                     bool generate_mipmaps) override;
     Result<StorageTextureHandle, std::string> create(const TextureCubeMapDescriptor &descriptor,
-                                                     TextureCubeMapMipUploadBatch uploads) override;
+                                                     const SamplerDescriptor3D &sampler, TextureCubeUploadBatch uploads,
+                                                     bool generate_mipmaps) override;
     void release(StorageTextureHandle handle) override;
     Result<Unit, std::string> bind(StorageTextureHandle handle, u32 texture_unit) const override;
+    Result<DeviceTextureHandle, std::string> deviceHandle(StorageTextureHandle handle) const override;
+    Result<DeviceTextureViewHandle, std::string> deviceViewHandle(StorageTextureHandle handle) const override;
+    Result<DeviceSamplerHandle, std::string> deviceSamplerHandle(StorageTextureHandle handle) const override;
     Result<u64, std::string> nativeHandle(StorageTextureHandle handle) const override;
     bool valid(StorageTextureHandle handle) const override;
     TextureStorageKind kind() const override { return TextureStorageKind::Resident; }
@@ -202,9 +471,9 @@ private:
     struct State;
     const Slot *slot(StorageTextureHandle handle) const;
     Slot *slot(StorageTextureHandle handle);
-    template <typename Descriptor, typename Upload>
-    Result<StorageTextureHandle, std::string> createTyped(const Descriptor &descriptor,
-                                                          TextureMipUploadBatch<Upload> uploads);
+    template <typename Descriptor, typename Sampler, typename Upload>
+    Result<StorageTextureHandle, std::string> createTyped(const Descriptor &descriptor, const Sampler &sampler,
+                                                          TextureUploadBatch<Upload> uploads, bool generate_mipmaps);
 
     GraphicsDevice &device_;
     std::unique_ptr<State> state_;
@@ -216,13 +485,19 @@ public:
     explicit VirtualTextureStorage(GraphicsDevice &device) : device_(device) {}
 
     Result<StorageTextureHandle, std::string> create(const Texture2DDescriptor &descriptor,
-                                                     Texture2DMipUploadBatch uploads) override;
+                                                     const SamplerDescriptor2D &sampler, Texture2DUploadBatch uploads,
+                                                     bool generate_mipmaps) override;
     Result<StorageTextureHandle, std::string> create(const Texture3DDescriptor &descriptor,
-                                                     Texture3DMipUploadBatch uploads) override;
+                                                     const SamplerDescriptor3D &sampler, Texture3DUploadBatch uploads,
+                                                     bool generate_mipmaps) override;
     Result<StorageTextureHandle, std::string> create(const TextureCubeMapDescriptor &descriptor,
-                                                     TextureCubeMapMipUploadBatch uploads) override;
+                                                     const SamplerDescriptor3D &sampler, TextureCubeUploadBatch uploads,
+                                                     bool generate_mipmaps) override;
     void release(StorageTextureHandle) override {}
     Result<Unit, std::string> bind(StorageTextureHandle, u32) const override;
+    Result<DeviceTextureHandle, std::string> deviceHandle(StorageTextureHandle) const override;
+    Result<DeviceTextureViewHandle, std::string> deviceViewHandle(StorageTextureHandle) const override;
+    Result<DeviceSamplerHandle, std::string> deviceSamplerHandle(StorageTextureHandle) const override;
     Result<u64, std::string> nativeHandle(StorageTextureHandle) const override;
     bool valid(StorageTextureHandle) const override { return false; }
     TextureStorageKind kind() const override { return TextureStorageKind::Virtual; }

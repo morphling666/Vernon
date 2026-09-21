@@ -11,8 +11,8 @@ using namespace Eigen;
 namespace vernon {
 namespace {
 
-const render::TextureSamplerDescriptor2D &textureSampler(const GLTFData &data, int sampler_id) {
-    static const render::TextureSamplerDescriptor2D default_sampler;
+const render::SamplerDescriptor2D &textureSampler(const GLTFData &data, int sampler_id) {
+    static const render::SamplerDescriptor2D default_sampler;
     if (sampler_id < 0 || static_cast<usize>(sampler_id) >= data.gltfSampler.size()) {
         return default_sampler;
     }

@@ -39,16 +39,17 @@ public:
                                         const std::string &name = "source.texture.json",
                                         bool generate_mips = true) const {
         nlohmann::json json = {
-            {"schema_version", 1},
+            {"schema_version", 2},
             {"type", "texture"},
             {"id", id},
             {"source", "source.png"},
             {"import", {{"color_space", "srgb"}, {"flip_y", false}, {"generate_mips", generate_mips}}},
             {"sampler",
-             {{"wrap_s", "repeat"},
-              {"wrap_t", "clamp_to_edge"},
-              {"min_filter", generate_mips ? "linear_mipmap_linear" : "linear"},
-              {"mag_filter", "linear"}}},
+             {{"address_u", "repeat"},
+              {"address_v", "clamp_to_edge"},
+              {"min_filter", "linear"},
+              {"mag_filter", "linear"},
+              {"mipmap_mode", "linear"}}},
         };
         const auto manifest_path = path / name;
         std::ofstream output(manifest_path);
@@ -76,7 +77,7 @@ TEST(TextureAssetTest, CompilesAndReadsDeterministicMipCache) {
     ASSERT_TRUE(compiled_result) << compiled_result.unwrap_err();
     auto compiled = std::move(compiled_result).unwrap();
     ASSERT_EQ(compiled.mips.size(), 3);
-    EXPECT_EQ(compiled.descriptor.format, render::TextureFormat::SRGB8Alpha8);
+    EXPECT_EQ(compiled.descriptor.format, render::TextureFormat::RGBA8SRGB);
     EXPECT_EQ(compiled.mips[0].width, 4);
     EXPECT_EQ(compiled.mips[0].height, 2);
     EXPECT_EQ(compiled.mips[1].width, 2);
@@ -105,13 +106,13 @@ TEST(TextureAssetTest, ManifestSerializationIsReadableAndBinaryPackable) {
     vernon::serialize(root_json, "texture", descriptor);
     auto &json = root_json.at("texture");
     EXPECT_EQ(json.at("source"), "source.png");
-    EXPECT_EQ(json.at("sampler").at("wrap_t"), "clamp_to_edge");
+    EXPECT_EQ(json.at("sampler").at("address_v"), "clamp_to_edge");
 
     Texture2DAssetDescriptor json_roundtrip;
     vernon::deserialize(root_json, "texture", json_roundtrip);
     EXPECT_EQ(json_roundtrip.id, descriptor.id);
     EXPECT_EQ(json_roundtrip.source, descriptor.source);
-    EXPECT_EQ(json_roundtrip.sampler.wrap, descriptor.sampler.wrap);
+    EXPECT_EQ(json_roundtrip.default_sampler, descriptor.default_sampler);
 
     BinarySerializer serializer;
     serializer << descriptor;
@@ -120,7 +121,7 @@ TEST(TextureAssetTest, ManifestSerializationIsReadableAndBinaryPackable) {
     deserializer >> binary_roundtrip;
     EXPECT_EQ(binary_roundtrip.id, descriptor.id);
     EXPECT_EQ(binary_roundtrip.source, descriptor.source);
-    EXPECT_EQ(binary_roundtrip.sampler.min_filter, descriptor.sampler.min_filter);
+    EXPECT_EQ(binary_roundtrip.default_sampler, descriptor.default_sampler);
 }
 
 TEST(TextureAssetTest, CacheHitDoesNotDecodeSourceAgain) {
@@ -187,7 +188,7 @@ TEST(TextureAssetTest, RejectsEscapingSourceAndCorruptCaches) {
     auto manifest = root.writeManifest();
     {
         nlohmann::json escaping = {
-            {"schema_version", 1},
+            {"schema_version", 2},
             {"type", "texture"},
             {"id", "textures/bad"},
             {"source", "../outside.png"},
@@ -262,7 +263,7 @@ TEST(TextureAssetTest, CompilesAndReadsCubeMapCache) {
     const auto manifest_path = root.path / "sky.cubemap.json";
     std::ofstream manifest(manifest_path);
     manifest << nlohmann::json{
-        {"schema_version", 1},
+        {"schema_version", 2},
         {"type", "cubemap"},
         {"id", "cubemaps/sky"},
         {"sources", sources},
@@ -278,7 +279,7 @@ TEST(TextureAssetTest, CompilesAndReadsCubeMapCache) {
     ASSERT_EQ(compiled.unwrap().mips.size(), 3);
     EXPECT_EQ(compiled.unwrap().mips.front().size, 4);
     for (const auto &pixels : compiled.unwrap().mips.front().faces) {
-        EXPECT_EQ(pixels.size(), 4U * 4U * 3U);
+        EXPECT_EQ(pixels.size(), 4U * 4U * 4U);
     }
 
     const auto cache_path = cubeMapCachePath(root.path, compiled.unwrap().content_hash);

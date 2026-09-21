@@ -1,4 +1,5 @@
 #include "asset/asset_service.h"
+#include "render/asset/texture/texture_asset.h"
 #include "tests/common.h"
 
 #include <nlohmann/json.hpp>
@@ -23,7 +24,7 @@ public:
         cv::Mat image(4, 4, CV_8UC4, cv::Scalar(blue, green, red, alpha));
         cv::imwrite((root_ / "color.png").string(), image);
         nlohmann::json manifest = {
-            {"schema_version", 1},
+            {"schema_version", render::texture_manifest_version},
             {"type", "texture"},
             {"id", "textures/gpu_test"},
             {"source", "color.png"},
@@ -46,7 +47,8 @@ private:
 };
 
 TEST_F(TextureAssetGpuTest, UploadsCookedMipsAndDeduplicatesGpuTexture) {
-    ASSERT_TRUE(AssetService::mount(assetRoot()));
+    auto mounted = AssetService::mount(assetRoot());
+    ASSERT_TRUE(mounted) << mounted.unwrap_err();
     auto first = AssetService::load<render::Texture2D>("textures/gpu_test");
     ASSERT_TRUE(first) << first.unwrap_err();
     auto second = AssetService::load<render::Texture2D>("textures/gpu_test", AssetLoadOptions{false});
@@ -74,7 +76,8 @@ TEST_F(TextureAssetGpuTest, ExplicitVirtualStreamingDoesNotFallbackToResident) {
     output << manifest.dump(2);
     output.close();
 
-    ASSERT_TRUE(AssetService::mount(assetRoot()));
+    auto mounted = AssetService::mount(assetRoot());
+    ASSERT_TRUE(mounted) << mounted.unwrap_err();
     auto texture = AssetService::load<render::Texture2D>("textures/gpu_test");
     ASSERT_FALSE(texture);
     EXPECT_NE(texture.unwrap_err().find("Unsupported:"), std::string::npos);

@@ -2,9 +2,6 @@
 #include "render/asset/render_asset_provider.h"
 #include "tests/common.h"
 
-#include "render/asset/shader/pipeline_asset.h"
-#include "render/graphics_runtime.h"
-
 namespace vernon::render {
 namespace {
 
@@ -46,77 +43,11 @@ TEST_F(ShaderSourceTest, RejectsInvalidGeneratedSourceWithoutPublishingAsset) {
     EXPECT_FALSE(provider.unwrap().get().library().hasShader("dsl/invalid"));
 }
 
-TEST(PipelineProviderTest, IgnoresRetiredPipelineBundleFiles) {
-    PipelineProvider provider;
-    ASSERT_TRUE(provider.initialize());
-    const std::filesystem::path root = std::filesystem::path(VERNON_PIPELINE_TEST_ASSET_ROOT) / "legacy_ignored";
-    ASSERT_TRUE(provider.mount(root));
-    EXPECT_FALSE(provider.load(asset::AssetId("pipelines/legacy"), {}));
-    provider.shutdown();
-}
-
 TEST(ShaderProviderTest, IgnoresRetiredShaderJsonOnMount) {
     ShaderProvider provider;
-    const std::filesystem::path root = std::filesystem::path(VERNON_PIPELINE_TEST_ASSET_ROOT) / "legacy_shader";
+    const std::filesystem::path root = std::filesystem::path(VERNON_RENDER_TEST_ASSET_ROOT) / "legacy_shader";
     ASSERT_TRUE(provider.mount(root));
 }
-
-TEST_F(ShaderSourceTest, LoadsAndInvokesUnifiedGraphicsPipelineAsset) {
-    const std::filesystem::path root =
-        std::filesystem::path(VERNON_COOKED_PIPELINE_TEST_ASSET_ROOT) / "opengl_triangle";
-
-    auto provider = asset::AssetService::provider<PipelineProvider>();
-    ASSERT_TRUE(provider) << provider.unwrap_err();
-    ASSERT_TRUE(provider.unwrap().get().mount(root));
-    auto asset = asset::AssetService::load<PipelineAsset>("pipelines/triangle");
-    ASSERT_TRUE(asset) << asset.unwrap_err();
-    auto pipeline = asset.unwrap()->resolve({});
-    ASSERT_TRUE(pipeline) << pipeline.unwrap_err();
-
-    const std::array<float, 6> positions = {-0.75f, -0.75f, 0.75f, -0.75f, 0.0f, 0.75f};
-    AttributeStream stream;
-    stream.layout.stride = 2 * sizeof(float);
-    stream.layout.count = 3;
-    stream.base_ptr = positions.data();
-    StreamBufferObject vertices;
-    vertices.createStreamBuffer(stream);
-
-    Texture2DDescriptor descriptor;
-    descriptor.size = {32, 32};
-    descriptor.format = TextureFormat::RGBA8;
-    descriptor.pixel_format = TexturePixelFormat::RGBA;
-    descriptor.data_type = TextureDataType::UInt8;
-    descriptor.usage = TextureUsage::RenderTarget;
-    Texture2D target;
-    ASSERT_TRUE(target.createTexture(GraphicsRuntime::residentTextures(), descriptor, {}));
-
-    PipelineInvocation invocation(*pipeline.unwrap());
-    ASSERT_TRUE(invocation.bind("position", vertices));
-    ASSERT_FALSE(invocation.bind("missing", vertices));
-    ASSERT_TRUE(invocation.target(target));
-    auto invoked = invocation.invoke();
-    ASSERT_TRUE(invoked) << invoked.unwrap_err();
-    vernonRuntimeSynchronize(&GraphicsRuntime::pipelineRuntime());
-
-    const cv::Mat pixels = captureTexture(target);
-    const cv::Vec4b center = pixels.at<cv::Vec4b>(16, 16);
-    EXPECT_GT(center[2], 200);
-    EXPECT_GT(center[3], 200);
-}
-
-#if defined(VERNON_HAS_CPU_PIPELINE_TEST_ASSET)
-TEST(PipelineProviderTest, RejectsDuplicatePipelineAssetIds) {
-    const std::filesystem::path root = std::filesystem::path(VERNON_COOKED_PIPELINE_TEST_ASSET_ROOT) / "cpu_scale";
-
-    PipelineProvider provider;
-    ASSERT_TRUE(provider.initialize());
-    ASSERT_TRUE(provider.mount(root));
-    auto mounted = provider.mount(root);
-    ASSERT_FALSE(mounted);
-    EXPECT_NE(mounted.unwrap_err().find("Duplicate pipeline asset id"), std::string::npos);
-    provider.shutdown();
-}
-#endif
 
 } // namespace
 } // namespace vernon::render

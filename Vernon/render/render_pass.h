@@ -2,11 +2,10 @@
 #define RENDER_H
 
 #include "gbuffer.h"
-#include "render/prt.h"
+#include "program/program_binding.h"
 #include "shader.h"
 #include "utils/module.h"
 
-#include <Eigen/Eigen>
 #include <any>
 
 namespace vernon {
@@ -68,32 +67,19 @@ public:
     Result<Unit, std::string> setCubeMap(const std::string &asset_id);
     void render() override;
 
-protected:
-    Shader shader;
-    RenderContext *context;
-    TextureCubeMap texture;
-    PrecomputedRadianceTransfer prt;
-    std::vector<float> light_coeff;
-    std::pair<int, int> env_wh;
-    std::vector<Eigen::Vector3f> env_pixels;
-    GLfloat skyboxVertices[108] = {// posx
-                                   1.0f, -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
-                                   1.0f, -1.0f, 1.0f, -1.0f, -1.0f,
-                                   // negx
-                                   -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f,
-                                   -1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f,
-                                   // posy
-                                   -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f,
-                                   1.0f, 1.0f, -1.0f, 1.0f, -1.0f,
-                                   // negy
-                                   -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f,
-                                   -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f,
-                                   // posz
-                                   -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
-                                   -1.0f, 1.0f, -1.0f, -1.0f, 1.0f,
-                                   // negz
-                                   -1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f,
-                                   1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f};
+private:
+    void initializePipeline();
+    Result<Unit, std::string> initializeBindings();
+    Result<Unit, std::string> replaceCubeMap(TextureCubeMap cube_map);
+    static constexpr const char *program_asset_id = "pipelines/cube_map";
+    static constexpr u32 vertex_count = 36;
+    static void requireBinding(Result<Unit, std::string> bound);
+
+    std::shared_ptr<program::ProgramExecutable> program_;
+    StreamBufferObject skybox_buffer_;
+    RenderContext *context_;
+    TextureCubeMap texture_;
+    std::unique_ptr<program::ProgramBindingSet> bindings_;
 };
 
 class CustomedRenderPass : public RenderPass {

@@ -1,6 +1,6 @@
 #include "render_asset_provider.h"
 
-#include "render/asset/shader/pipeline_asset.h"
+#include "program/program_provider.h"
 #include "render/asset/texture/texture_asset_provider.h"
 #include "render/graphics_runtime.h"
 
@@ -36,7 +36,7 @@ Result<asset::AssetHandle<Shader>, std::string> ShaderProvider::loadVariant(cons
         return Ok(asset::AssetHandle<Shader>(asset_id, cached->second));
     }
     if (!features.empty()) {
-        return Err("Legacy Shader assets do not support feature variants; load a Pipeline asset");
+        return Err("Legacy Shader assets do not support feature variants; load a Program asset");
     }
     if (!library_->hasShader(cache_key)) {
         return Err("Unknown Shader asset id: " + asset_id.string());
@@ -147,7 +147,7 @@ Result<Unit, std::string> addRenderAssetProviders(asset::AssetServiceConfig &con
     config.addProvider<CubeMapProvider>(GraphicsRuntime::residentTextures());
     config.addProvider<ShaderProvider>();
     config.addProvider<MaterialProvider>();
-    config.addProvider<PipelineProvider>();
+    config.addProvider<program::ProgramProvider>();
     return Ok(unit);
 }
 

@@ -18,7 +18,7 @@ namespace vernon::render {
 namespace {
 
 constexpr u32 cache_magic = 0x58455456; // "VTEX" in little-endian byte order.
-constexpr std::uint32_t cache_header_size = 60;
+constexpr std::uint32_t cache_header_size = 64;
 constexpr std::uint32_t cache_mip_record_size = 24;
 constexpr std::uint64_t fnv_offset = 14695981039346656037ULL;
 constexpr std::uint64_t fnv_prime = 1099511628211ULL;
@@ -73,21 +73,22 @@ void hashString(std::uint64_t &hash, const std::string &value) {
     hashBytes(hash, &terminator, 1);
 }
 
-std::size_t channelCount(render::TexturePixelFormat format) {
+std::size_t channelCount(render::TextureDataFormat format) {
     switch (format) {
-    case render::TexturePixelFormat::R:
+    case render::TextureDataFormat::R:
         return 1;
-    case render::TexturePixelFormat::RG:
+    case render::TextureDataFormat::RG:
         return 2;
-    case render::TexturePixelFormat::RGB:
-    case render::TexturePixelFormat::BGR:
+    case render::TextureDataFormat::RGB:
+    case render::TextureDataFormat::BGR:
         return 3;
-    case render::TexturePixelFormat::RGBA:
-    case render::TexturePixelFormat::BGRA:
+    case render::TextureDataFormat::RGBA:
+    case render::TextureDataFormat::BGRA:
         return 4;
-    case render::TexturePixelFormat::Depth:
-    case render::TexturePixelFormat::DepthStencil:
-    case render::TexturePixelFormat::Count:
+    case render::TextureDataFormat::Depth:
+    case render::TextureDataFormat::DepthStencil:
+    case render::TextureDataFormat::Stencil:
+    case render::TextureDataFormat::Count:
         return 0;
     }
     return 0;
@@ -100,19 +101,21 @@ struct TextureCacheHeader {
     u32 header_size{cache_header_size};
     u64 content_hash{0};
     u32 format{0};
-    u32 pixel_format{0};
+    u32 data_format{0};
     u32 data_type{0};
     u32 usage{0};
-    u32 wrap_s{0};
-    u32 wrap_t{0};
+    u32 address_u{0};
+    u32 address_v{0};
     u32 min_filter{0};
     u32 mag_filter{0};
-    u32 generate_mipmaps{0};
+    u32 mipmap_mode{0};
+    f32 max_anisotropy{1.0F};
     u32 mip_count{0};
 
     void serialize(BinarySerializer &serializer) const {
-        serializer << magic << version << reserved << header_size << content_hash << format << pixel_format << data_type
-                   << usage << wrap_s << wrap_t << min_filter << mag_filter << generate_mipmaps << mip_count;
+        serializer << magic << version << reserved << header_size << content_hash << format << data_format << data_type
+                   << usage << address_u << address_v << min_filter << mag_filter << mipmap_mode << max_anisotropy
+                   << mip_count;
     }
 
     void deserialize(BinaryDeserializer &deserializer) {
@@ -122,14 +125,15 @@ struct TextureCacheHeader {
         deserializer >> header_size;
         deserializer >> content_hash;
         deserializer >> format;
-        deserializer >> pixel_format;
+        deserializer >> data_format;
         deserializer >> data_type;
         deserializer >> usage;
-        deserializer >> wrap_s;
-        deserializer >> wrap_t;
+        deserializer >> address_u;
+        deserializer >> address_v;
         deserializer >> min_filter;
         deserializer >> mag_filter;
-        deserializer >> generate_mipmaps;
+        deserializer >> mipmap_mode;
+        deserializer >> max_anisotropy;
         deserializer >> mip_count;
     }
 };
@@ -150,10 +154,6 @@ struct TextureCacheMipRecord {
     }
 };
 
-template <typename Enum> bool enumInRange(Enum value, Enum minimum, Enum maximum) {
-    return value >= minimum && value <= maximum;
-}
-
 const char *colorSpaceName(TextureColorSpace color_space) {
     return color_space == TextureColorSpace::Linear ? "linear" : "srgb";
 }
@@ -170,45 +170,45 @@ const char *streamingName(TextureStreaming streaming) {
     return "auto";
 }
 
-const char *wrapModeName(render::TextureWrapMode mode) {
+const char *addressModeName(render::SamplerAddressMode mode) {
     switch (mode) {
-    case render::TextureWrapMode::Repeat:
+    case render::SamplerAddressMode::Repeat:
         return "repeat";
-    case render::TextureWrapMode::ClampToEdge:
+    case render::SamplerAddressMode::ClampToEdge:
         return "clamp_to_edge";
-    case render::TextureWrapMode::MirroredRepeat:
+    case render::SamplerAddressMode::MirroredRepeat:
         return "mirrored_repeat";
-    case render::TextureWrapMode::Count:
+    case render::SamplerAddressMode::Count:
         return "invalid";
     }
     return "repeat";
 }
 
-const char *filterModeName(render::TextureFilterMode mode) {
-    switch (mode) {
-    case render::TextureFilterMode::Nearest:
+const char *filterName(render::SamplerFilter filter) {
+    switch (filter) {
+    case render::SamplerFilter::Nearest:
         return "nearest";
-    case render::TextureFilterMode::Linear:
+    case render::SamplerFilter::Linear:
         return "linear";
-    case render::TextureFilterMode::NearestMipmapNearest:
-        return "nearest_mipmap_nearest";
-    case render::TextureFilterMode::LinearMipmapLinear:
-        return "linear_mipmap_linear";
-    case render::TextureFilterMode::LinearMipmapNearest:
-        return "linear_mipmap_nearest";
-    case render::TextureFilterMode::NearestMipmapLinear:
-        return "nearest_mipmap_linear";
-    case render::TextureFilterMode::Count:
+    case render::SamplerFilter::Count:
         return "invalid";
     }
     return "linear";
 }
 
-bool filterRequiresMipmaps(render::TextureFilterMode mode) {
-    return mode != render::TextureFilterMode::Nearest && mode != render::TextureFilterMode::Linear;
+const char *mipmapModeName(render::SamplerMipmapMode mode) {
+    switch (mode) {
+    case render::SamplerMipmapMode::Nearest:
+        return "nearest";
+    case render::SamplerMipmapMode::Linear:
+        return "linear";
+    case render::SamplerMipmapMode::Count:
+        return "invalid";
+    }
+    return "linear";
 }
 
-Texture2DAssetResult compileImage(cv::Mat source, u64 content_hash, const render::TextureSamplerDescriptor2D &sampler,
+Texture2DAssetResult compileImage(cv::Mat source, u64 content_hash, const render::SamplerDescriptor2D &default_sampler,
                                   bool flip_y, TextureColorSpace color_space, bool generate_mips) {
     if (source.empty()) {
         return Err("Failed to decode Texture2D source");
@@ -221,28 +221,27 @@ Texture2DAssetResult compileImage(cv::Mat source, u64 content_hash, const render
     }
     Texture2DAssetData data;
     data.content_hash = content_hash;
-    data.descriptor.sampler = sampler;
-    data.descriptor.data_type = render::TextureDataType::UInt8;
-    data.descriptor.usage = render::TextureUsage::Sampled;
-    data.descriptor.generate_mipmaps = false;
+    data.default_sampler = default_sampler;
+    data.data_type = render::TextureDataType::UInt8;
+    data.descriptor.usage = render::TextureUsage::Sampled | render::TextureUsage::TransferDestination;
     cv::Mat normalized;
     if (source.channels() == 1) {
-        data.descriptor.format = render::TextureFormat::R8;
-        data.descriptor.pixel_format = render::TexturePixelFormat::R;
+        data.descriptor.format = render::TextureFormat::R8UNorm;
+        data.data_format = render::TextureDataFormat::R;
         normalized = source;
     } else if (source.channels() == 2) {
-        data.descriptor.format = render::TextureFormat::RG8;
-        data.descriptor.pixel_format = render::TexturePixelFormat::RG;
+        data.descriptor.format = render::TextureFormat::RG8UNorm;
+        data.data_format = render::TextureDataFormat::RG;
         normalized = source;
     } else if (source.channels() == 3) {
-        data.descriptor.format =
-            color_space == TextureColorSpace::SRGB ? render::TextureFormat::SRGB8Alpha8 : render::TextureFormat::RGBA8;
-        data.descriptor.pixel_format = render::TexturePixelFormat::RGBA;
+        data.descriptor.format = color_space == TextureColorSpace::SRGB ? render::TextureFormat::RGBA8SRGB
+                                                                        : render::TextureFormat::RGBA8UNorm;
+        data.data_format = render::TextureDataFormat::RGBA;
         cv::cvtColor(source, normalized, cv::COLOR_BGR2RGBA);
     } else if (source.channels() == 4) {
-        data.descriptor.format =
-            color_space == TextureColorSpace::SRGB ? render::TextureFormat::SRGB8Alpha8 : render::TextureFormat::RGBA8;
-        data.descriptor.pixel_format = render::TexturePixelFormat::RGBA;
+        data.descriptor.format = color_space == TextureColorSpace::SRGB ? render::TextureFormat::RGBA8SRGB
+                                                                        : render::TextureFormat::RGBA8UNorm;
+        data.data_format = render::TextureDataFormat::RGBA;
         cv::cvtColor(source, normalized, cv::COLOR_BGRA2RGBA);
     } else {
         return Err("Unsupported Texture2D channel count: " + std::to_string(source.channels()));
@@ -263,6 +262,7 @@ Texture2DAssetResult compileImage(cv::Mat source, u64 content_hash, const render
         normalized = std::move(next);
     }
     data.descriptor.size = {data.mips.front().width, data.mips.front().height};
+    data.descriptor.mip_levels = static_cast<u32>(data.mips.size());
     return Ok(std::move(data));
 }
 
@@ -276,10 +276,12 @@ void Texture2DAssetDescriptor::serialize(BinarySerializer &serializer) const {
     serializer << static_cast<u8>(flip_y);
     serializer << static_cast<u8>(generate_mips);
     serializer << static_cast<u8>(streaming);
-    serializer << static_cast<u8>(sampler.wrap[0]);
-    serializer << static_cast<u8>(sampler.wrap[1]);
-    serializer << static_cast<u8>(sampler.min_filter);
-    serializer << static_cast<u8>(sampler.mag_filter);
+    serializer << static_cast<u8>(default_sampler.address_modes[0]);
+    serializer << static_cast<u8>(default_sampler.address_modes[1]);
+    serializer << static_cast<u8>(default_sampler.min_filter);
+    serializer << static_cast<u8>(default_sampler.mag_filter);
+    serializer << static_cast<u8>(default_sampler.mipmap_mode);
+    serializer << default_sampler.max_anisotropy;
 }
 
 void Texture2DAssetDescriptor::deserialize(BinaryDeserializer &deserializer) {
@@ -292,10 +294,12 @@ void Texture2DAssetDescriptor::deserialize(BinaryDeserializer &deserializer) {
     u8 flip_y_value = 0;
     u8 generate_mips_value = 0;
     u8 streaming_value = 0;
-    u8 wrap_s_value = 0;
-    u8 wrap_t_value = 0;
+    u8 address_u_value = 0;
+    u8 address_v_value = 0;
     u8 min_filter_value = 0;
     u8 mag_filter_value = 0;
+    u8 mipmap_mode_value = 0;
+    f32 max_anisotropy_value = 1.0F;
     deserializer >> version;
     deserializer >> id;
     deserializer >> source_string;
@@ -303,10 +307,12 @@ void Texture2DAssetDescriptor::deserialize(BinaryDeserializer &deserializer) {
     deserializer >> flip_y_value;
     deserializer >> generate_mips_value;
     deserializer >> streaming_value;
-    deserializer >> wrap_s_value;
-    deserializer >> wrap_t_value;
+    deserializer >> address_u_value;
+    deserializer >> address_v_value;
     deserializer >> min_filter_value;
     deserializer >> mag_filter_value;
+    deserializer >> mipmap_mode_value;
+    deserializer >> max_anisotropy_value;
     if (version != texture_manifest_version) {
         throw std::runtime_error("Unsupported packed texture manifest version");
     }
@@ -315,10 +321,12 @@ void Texture2DAssetDescriptor::deserialize(BinaryDeserializer &deserializer) {
     flip_y = flip_y_value != 0;
     generate_mips = generate_mips_value != 0;
     streaming = static_cast<TextureStreaming>(streaming_value);
-    sampler.wrap[0] = static_cast<render::TextureWrapMode>(wrap_s_value);
-    sampler.wrap[1] = static_cast<render::TextureWrapMode>(wrap_t_value);
-    sampler.min_filter = static_cast<render::TextureFilterMode>(min_filter_value);
-    sampler.mag_filter = static_cast<render::TextureFilterMode>(mag_filter_value);
+    default_sampler.address_modes[0] = static_cast<render::SamplerAddressMode>(address_u_value);
+    default_sampler.address_modes[1] = static_cast<render::SamplerAddressMode>(address_v_value);
+    default_sampler.min_filter = static_cast<render::SamplerFilter>(min_filter_value);
+    default_sampler.mag_filter = static_cast<render::SamplerFilter>(mag_filter_value);
+    default_sampler.mipmap_mode = static_cast<render::SamplerMipmapMode>(mipmap_mode_value);
+    default_sampler.max_anisotropy = max_anisotropy_value;
 }
 
 void Texture2DAssetDescriptor::serialize(nlohmann::json &json) const {
@@ -331,10 +339,12 @@ void Texture2DAssetDescriptor::serialize(nlohmann::json &json) const {
          {{"color_space", colorSpaceName(color_space)}, {"flip_y", flip_y}, {"generate_mips", generate_mips}}},
         {"streaming", streamingName(streaming)},
         {"sampler",
-         {{"wrap_s", wrapModeName(sampler.wrap[0])},
-          {"wrap_t", wrapModeName(sampler.wrap[1])},
-          {"min_filter", filterModeName(sampler.min_filter)},
-          {"mag_filter", filterModeName(sampler.mag_filter)}}},
+         {{"address_u", addressModeName(default_sampler.address_modes[0])},
+          {"address_v", addressModeName(default_sampler.address_modes[1])},
+          {"min_filter", filterName(default_sampler.min_filter)},
+          {"mag_filter", filterName(default_sampler.mag_filter)},
+          {"mipmap_mode", mipmapModeName(default_sampler.mipmap_mode)},
+          {"max_anisotropy", default_sampler.max_anisotropy}}},
     };
 }
 
@@ -360,42 +370,39 @@ void Texture2DAssetDescriptor::deserialize(nlohmann::json &json) {
                                                          {"auto", TextureStreaming::Auto}},
                                                         "streaming");
     const auto sampler_json = json.value("sampler", nlohmann::json::object());
-    auto parsed_wrap_s =
-        parseEnum<render::TextureWrapMode>(sampler_json.value("wrap_s", "repeat"),
-                                           {{"repeat", render::TextureWrapMode::Repeat},
-                                            {"clamp_to_edge", render::TextureWrapMode::ClampToEdge},
-                                            {"mirrored_repeat", render::TextureWrapMode::MirroredRepeat}},
-                                           "sampler.wrap_s");
-    auto parsed_wrap_t =
-        parseEnum<render::TextureWrapMode>(sampler_json.value("wrap_t", "repeat"),
-                                           {{"repeat", render::TextureWrapMode::Repeat},
-                                            {"clamp_to_edge", render::TextureWrapMode::ClampToEdge},
-                                            {"mirrored_repeat", render::TextureWrapMode::MirroredRepeat}},
-                                           "sampler.wrap_t");
-    auto parsed_min_filter = parseEnum<render::TextureFilterMode>(
-        sampler_json.value("min_filter", "linear_mipmap_linear"),
-        {{"nearest", render::TextureFilterMode::Nearest},
-         {"linear", render::TextureFilterMode::Linear},
-         {"nearest_mipmap_nearest", render::TextureFilterMode::NearestMipmapNearest},
-         {"linear_mipmap_linear", render::TextureFilterMode::LinearMipmapLinear},
-         {"linear_mipmap_nearest", render::TextureFilterMode::LinearMipmapNearest},
-         {"nearest_mipmap_linear", render::TextureFilterMode::NearestMipmapLinear}},
-        "sampler.min_filter");
-    auto parsed_mag_filter = parseEnum<render::TextureFilterMode>(
+    auto parsed_address_u =
+        parseEnum<render::SamplerAddressMode>(sampler_json.value("address_u", "repeat"),
+                                              {{"repeat", render::SamplerAddressMode::Repeat},
+                                               {"clamp_to_edge", render::SamplerAddressMode::ClampToEdge},
+                                               {"mirrored_repeat", render::SamplerAddressMode::MirroredRepeat}},
+                                              "sampler.address_u");
+    auto parsed_address_v =
+        parseEnum<render::SamplerAddressMode>(sampler_json.value("address_v", "repeat"),
+                                              {{"repeat", render::SamplerAddressMode::Repeat},
+                                               {"clamp_to_edge", render::SamplerAddressMode::ClampToEdge},
+                                               {"mirrored_repeat", render::SamplerAddressMode::MirroredRepeat}},
+                                              "sampler.address_v");
+    auto parsed_min_filter = parseEnum<render::SamplerFilter>(
+        sampler_json.value("min_filter", "linear"),
+        {{"nearest", render::SamplerFilter::Nearest}, {"linear", render::SamplerFilter::Linear}}, "sampler.min_filter");
+    auto parsed_mag_filter = parseEnum<render::SamplerFilter>(
         sampler_json.value("mag_filter", "linear"),
-        {{"nearest", render::TextureFilterMode::Nearest}, {"linear", render::TextureFilterMode::Linear}},
-        "sampler.mag_filter");
+        {{"nearest", render::SamplerFilter::Nearest}, {"linear", render::SamplerFilter::Linear}}, "sampler.mag_filter");
+    auto parsed_mipmap_mode = parseEnum<render::SamplerMipmapMode>(
+        sampler_json.value("mipmap_mode", "linear"),
+        {{"nearest", render::SamplerMipmapMode::Nearest}, {"linear", render::SamplerMipmapMode::Linear}},
+        "sampler.mipmap_mode");
     if (!parsed_color_space) {
         throw std::runtime_error(parsed_color_space.unwrap_err());
     }
     if (!parsed_streaming) {
         throw std::runtime_error(parsed_streaming.unwrap_err());
     }
-    if (!parsed_wrap_s) {
-        throw std::runtime_error(parsed_wrap_s.unwrap_err());
+    if (!parsed_address_u) {
+        throw std::runtime_error(parsed_address_u.unwrap_err());
     }
-    if (!parsed_wrap_t) {
-        throw std::runtime_error(parsed_wrap_t.unwrap_err());
+    if (!parsed_address_v) {
+        throw std::runtime_error(parsed_address_v.unwrap_err());
     }
     if (!parsed_min_filter) {
         throw std::runtime_error(parsed_min_filter.unwrap_err());
@@ -403,14 +410,19 @@ void Texture2DAssetDescriptor::deserialize(nlohmann::json &json) {
     if (!parsed_mag_filter) {
         throw std::runtime_error(parsed_mag_filter.unwrap_err());
     }
+    if (!parsed_mipmap_mode) {
+        throw std::runtime_error(parsed_mipmap_mode.unwrap_err());
+    }
     color_space = std::move(parsed_color_space).unwrap();
     flip_y = import.value("flip_y", false);
     generate_mips = import.value("generate_mips", true);
     streaming = std::move(parsed_streaming).unwrap();
-    sampler.wrap[0] = std::move(parsed_wrap_s).unwrap();
-    sampler.wrap[1] = std::move(parsed_wrap_t).unwrap();
-    sampler.min_filter = std::move(parsed_min_filter).unwrap();
-    sampler.mag_filter = std::move(parsed_mag_filter).unwrap();
+    default_sampler.address_modes[0] = std::move(parsed_address_u).unwrap();
+    default_sampler.address_modes[1] = std::move(parsed_address_v).unwrap();
+    default_sampler.min_filter = std::move(parsed_min_filter).unwrap();
+    default_sampler.mag_filter = std::move(parsed_mag_filter).unwrap();
+    default_sampler.mipmap_mode = std::move(parsed_mipmap_mode).unwrap();
+    default_sampler.max_anisotropy = sampler_json.value("max_anisotropy", 1.0F);
 }
 
 Texture2DDescriptorResult parseTexture2DManifest(const std::filesystem::path &manifest_path,
@@ -448,8 +460,8 @@ Texture2DDescriptorResult parseTexture2DManifest(const std::filesystem::path &ma
         if (!std::filesystem::is_regular_file(descriptor.source_path)) {
             return Err("Texture source does not exist: " + descriptor.source_path.string());
         }
-        if (!descriptor.generate_mips && filterRequiresMipmaps(descriptor.sampler.min_filter)) {
-            return Err("Mipmap minification filter requires import.generate_mips=true");
+        if (!render::validSamplerDescriptor(descriptor.default_sampler)) {
+            return Err("Texture default sampler descriptor is invalid");
         }
         return Ok(std::move(descriptor));
     } catch (const std::exception &error) {
@@ -463,10 +475,12 @@ std::uint64_t texture2DContentHash(const Texture2DAssetDescriptor &descriptor) {
     hashValue(hash, static_cast<std::uint32_t>(descriptor.color_space));
     hashValue(hash, static_cast<std::uint8_t>(descriptor.flip_y));
     hashValue(hash, static_cast<std::uint8_t>(descriptor.generate_mips));
-    hashValue(hash, static_cast<std::uint32_t>(descriptor.sampler.wrap[0]));
-    hashValue(hash, static_cast<std::uint32_t>(descriptor.sampler.wrap[1]));
-    hashValue(hash, static_cast<std::uint32_t>(descriptor.sampler.min_filter));
-    hashValue(hash, static_cast<std::uint32_t>(descriptor.sampler.mag_filter));
+    hashValue(hash, static_cast<std::uint32_t>(descriptor.default_sampler.address_modes[0]));
+    hashValue(hash, static_cast<std::uint32_t>(descriptor.default_sampler.address_modes[1]));
+    hashValue(hash, static_cast<std::uint32_t>(descriptor.default_sampler.min_filter));
+    hashValue(hash, static_cast<std::uint32_t>(descriptor.default_sampler.mag_filter));
+    hashValue(hash, static_cast<std::uint32_t>(descriptor.default_sampler.mipmap_mode));
+    hashValue(hash, descriptor.default_sampler.max_anisotropy);
 
     std::ifstream source(descriptor.source_path, std::ios::binary);
     std::array<char, 64 * 1024> buffer{};
@@ -494,16 +508,16 @@ Texture2DAssetResult Texture2DCompiler::compile(const Texture2DAssetDescriptor &
     if (source.empty()) {
         return Err("Failed to decode texture source: " + descriptor.source_path.string());
     }
-    return compileImage(std::move(source), texture2DContentHash(descriptor), descriptor.sampler, descriptor.flip_y,
-                        descriptor.color_space, descriptor.generate_mips);
+    return compileImage(std::move(source), texture2DContentHash(descriptor), descriptor.default_sampler,
+                        descriptor.flip_y, descriptor.color_space, descriptor.generate_mips);
 }
 
 Texture2DAssetResult Texture2DCompiler::compileFile(const std::filesystem::path &source,
-                                                    const render::TextureSamplerDescriptor2D &sampler, bool flip_y,
+                                                    const render::SamplerDescriptor2D &default_sampler, bool flip_y,
                                                     TextureColorSpace color_space, bool generate_mips) const {
     Texture2DAssetDescriptor descriptor;
     descriptor.source_path = source;
-    descriptor.sampler = sampler;
+    descriptor.default_sampler = default_sampler;
     descriptor.flip_y = flip_y;
     descriptor.color_space = color_space;
     descriptor.generate_mips = generate_mips;
@@ -511,7 +525,7 @@ Texture2DAssetResult Texture2DCompiler::compileFile(const std::filesystem::path 
 }
 
 Texture2DAssetResult Texture2DCompiler::compileEncoded(const u8 *encoded, usize byte_count,
-                                                       const render::TextureSamplerDescriptor2D &sampler, bool flip_y,
+                                                       const render::SamplerDescriptor2D &default_sampler, bool flip_y,
                                                        TextureColorSpace color_space, bool generate_mips) const {
     if (encoded == nullptr || byte_count == 0) {
         return Err("Texture2D encoded source is empty");
@@ -524,21 +538,27 @@ Texture2DAssetResult Texture2DCompiler::compileEncoded(const u8 *encoded, usize 
     hashValue(hash, static_cast<u8>(color_space));
     hashValue(hash, static_cast<u8>(flip_y));
     hashValue(hash, static_cast<u8>(generate_mips));
-    for (auto wrap : sampler.wrap) {
-        hashValue(hash, static_cast<u8>(wrap));
+    for (auto address_mode : default_sampler.address_modes) {
+        hashValue(hash, static_cast<u8>(address_mode));
     }
-    hashValue(hash, static_cast<u8>(sampler.min_filter));
-    hashValue(hash, static_cast<u8>(sampler.mag_filter));
+    hashValue(hash, static_cast<u8>(default_sampler.min_filter));
+    hashValue(hash, static_cast<u8>(default_sampler.mag_filter));
+    hashValue(hash, static_cast<u8>(default_sampler.mipmap_mode));
+    hashValue(hash, default_sampler.max_anisotropy);
     hashBytes(hash, encoded, byte_count);
-    return compileImage(std::move(source), hash, sampler, flip_y, color_space, generate_mips);
+    return compileImage(std::move(source), hash, default_sampler, flip_y, color_space, generate_mips);
 }
 
 Result<Unit, std::string> Texture2DCompiler::writeCache(const Texture2DAssetData &data,
                                                         const std::filesystem::path &path) const {
-    if (data.mips.empty()) {
-        return Err("Cannot write a texture cache without mip levels");
+    if (data.mips.empty() || data.descriptor.mip_levels != data.mips.size()) {
+        return Err("Cannot write a texture cache with missing or inconsistent mip levels");
     }
-    const std::size_t channels = channelCount(data.descriptor.pixel_format);
+    if (!render::validTextureDescriptor(data.descriptor) || !render::validSamplerDescriptor(data.default_sampler) ||
+        !render::validTextureEnum(data.data_format) || !render::validTextureEnum(data.data_type)) {
+        return Err("Cannot write a texture cache with invalid descriptors");
+    }
+    const std::size_t channels = channelCount(data.data_format);
     if (channels == 0 || data.mips.size() > std::numeric_limits<std::uint32_t>::max()) {
         return Err("Invalid texture cache format or mip count");
     }
@@ -547,14 +567,15 @@ Result<Unit, std::string> Texture2DCompiler::writeCache(const Texture2DAssetData
     TextureCacheHeader header;
     header.content_hash = data.content_hash;
     header.format = static_cast<u32>(data.descriptor.format);
-    header.pixel_format = static_cast<u32>(data.descriptor.pixel_format);
-    header.data_type = static_cast<u32>(data.descriptor.data_type);
+    header.data_format = static_cast<u32>(data.data_format);
+    header.data_type = static_cast<u32>(data.data_type);
     header.usage = static_cast<u32>(data.descriptor.usage);
-    header.wrap_s = static_cast<u32>(data.descriptor.sampler.wrap[0]);
-    header.wrap_t = static_cast<u32>(data.descriptor.sampler.wrap[1]);
-    header.min_filter = static_cast<u32>(data.descriptor.sampler.min_filter);
-    header.mag_filter = static_cast<u32>(data.descriptor.sampler.mag_filter);
-    header.generate_mipmaps = static_cast<u32>(data.descriptor.generate_mipmaps);
+    header.address_u = static_cast<u32>(data.default_sampler.address_modes[0]);
+    header.address_v = static_cast<u32>(data.default_sampler.address_modes[1]);
+    header.min_filter = static_cast<u32>(data.default_sampler.min_filter);
+    header.mag_filter = static_cast<u32>(data.default_sampler.mag_filter);
+    header.mipmap_mode = static_cast<u32>(data.default_sampler.mipmap_mode);
+    header.max_anisotropy = data.default_sampler.max_anisotropy;
     header.mip_count = static_cast<u32>(data.mips.size());
 
     std::vector<TextureCacheMipRecord> records;
@@ -637,29 +658,25 @@ Texture2DAssetResult Texture2DCompiler::readCache(const std::filesystem::path &p
     }
 
     data.descriptor.format = static_cast<render::TextureFormat>(header.format);
-    data.descriptor.pixel_format = static_cast<render::TexturePixelFormat>(header.pixel_format);
-    data.descriptor.data_type = static_cast<render::TextureDataType>(header.data_type);
+    data.data_format = static_cast<render::TextureDataFormat>(header.data_format);
+    data.data_type = static_cast<render::TextureDataType>(header.data_type);
     data.descriptor.usage = static_cast<render::TextureUsage>(header.usage);
-    data.descriptor.sampler.wrap[0] = static_cast<render::TextureWrapMode>(header.wrap_s);
-    data.descriptor.sampler.wrap[1] = static_cast<render::TextureWrapMode>(header.wrap_t);
-    data.descriptor.sampler.min_filter = static_cast<render::TextureFilterMode>(header.min_filter);
-    data.descriptor.sampler.mag_filter = static_cast<render::TextureFilterMode>(header.mag_filter);
-    data.descriptor.generate_mipmaps = header.generate_mipmaps != 0;
-    const bool valid_format_pair = (data.descriptor.format == render::TextureFormat::R8 &&
-                                    data.descriptor.pixel_format == render::TexturePixelFormat::R) ||
-                                   (data.descriptor.format == render::TextureFormat::RG8 &&
-                                    data.descriptor.pixel_format == render::TexturePixelFormat::RG) ||
-                                   ((data.descriptor.format == render::TextureFormat::RGBA8 ||
-                                     data.descriptor.format == render::TextureFormat::SRGB8Alpha8) &&
-                                    data.descriptor.pixel_format == render::TexturePixelFormat::RGBA);
-    if (!valid_format_pair || data.descriptor.data_type != render::TextureDataType::UInt8 ||
-        data.descriptor.usage != render::TextureUsage::Sampled ||
-        !render::validTextureEnum(data.descriptor.sampler.wrap[0]) ||
-        !render::validTextureEnum(data.descriptor.sampler.wrap[1]) ||
-        !render::validTextureEnum(data.descriptor.sampler.min_filter) ||
-        !enumInRange(data.descriptor.sampler.mag_filter, render::TextureFilterMode::Nearest,
-                     render::TextureFilterMode::Linear) ||
-        data.descriptor.generate_mipmaps || header.mip_count == 0 || header.mip_count > 32) {
+    data.default_sampler.address_modes[0] = static_cast<render::SamplerAddressMode>(header.address_u);
+    data.default_sampler.address_modes[1] = static_cast<render::SamplerAddressMode>(header.address_v);
+    data.default_sampler.min_filter = static_cast<render::SamplerFilter>(header.min_filter);
+    data.default_sampler.mag_filter = static_cast<render::SamplerFilter>(header.mag_filter);
+    data.default_sampler.mipmap_mode = static_cast<render::SamplerMipmapMode>(header.mipmap_mode);
+    data.default_sampler.max_anisotropy = header.max_anisotropy;
+    const bool valid_format_pair = (data.descriptor.format == render::TextureFormat::R8UNorm &&
+                                    data.data_format == render::TextureDataFormat::R) ||
+                                   (data.descriptor.format == render::TextureFormat::RG8UNorm &&
+                                    data.data_format == render::TextureDataFormat::RG) ||
+                                   ((data.descriptor.format == render::TextureFormat::RGBA8UNorm ||
+                                     data.descriptor.format == render::TextureFormat::RGBA8SRGB) &&
+                                    data.data_format == render::TextureDataFormat::RGBA);
+    if (!valid_format_pair || data.data_type != render::TextureDataType::UInt8 ||
+        data.descriptor.usage != (render::TextureUsage::Sampled | render::TextureUsage::TransferDestination) ||
+        !render::validSamplerDescriptor(data.default_sampler) || header.mip_count == 0 || header.mip_count > 32) {
         return Err("Texture cache contains invalid enum values or mip count");
     }
 
@@ -672,7 +689,7 @@ Texture2DAssetResult Texture2DCompiler::readCache(const std::filesystem::path &p
     for (auto &record : records) {
         deserializer >> record;
         const std::uint64_t expected_size =
-            static_cast<std::uint64_t>(record.width) * record.height * channelCount(data.descriptor.pixel_format);
+            static_cast<std::uint64_t>(record.width) * record.height * channelCount(data.data_format);
         if (record.width == 0 || record.height == 0 || record.size != expected_size || record.offset < table_end ||
             record.offset > bytes.size() || record.size > bytes.size() - record.offset) {
             return Err("Texture cache contains an invalid mip range");
@@ -694,6 +711,10 @@ Texture2DAssetResult Texture2DCompiler::readCache(const std::filesystem::path &p
         data.mips.push_back(std::move(mip));
     }
     data.descriptor.size = {data.mips.front().width, data.mips.front().height};
+    data.descriptor.mip_levels = static_cast<u32>(data.mips.size());
+    if (!render::validTextureDescriptor(data.descriptor)) {
+        return Err("Texture cache mip count exceeds the texture extent");
+    }
     return Ok(std::move(data));
 }
 

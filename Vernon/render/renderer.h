@@ -6,6 +6,8 @@
 #include "render/material/material.h"
 #include "scene/component/primitive.h"
 #include "utils/event.h"
+#include <VernonRHI.h>
+#include <memory>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -35,18 +37,16 @@ enum class DrawMode : u8 {
 enum class GPUBufferTarget : u8 { StreamBuffer, IndexBuffer, TextureBuffer };
 
 /// \brief base class of vertex buffer object and element buffer object
-class GPUBufferObject : public utils::DeviceResource<GPUBufferObject> {
-    using BaseType = utils::DeviceResource<GPUBufferObject>;
-
+class GPUBufferObject {
 public:
     bool valid() const;
     void bind() const;
     void unbind() const;
 
-    static void releaseResource(u32 id);
     virtual ~GPUBufferObject();
 
     u32 getBufferId() const;
+    VernonRhiBuffer bufferHandle() const;
     usize byteSize() const { return buffer_bytes_; }
 
 protected:
@@ -57,12 +57,12 @@ protected:
     GPUBufferObject &operator=(GPUBufferObject &&buffer) noexcept;
 
     void releaseBuffer();
-    void initBufferObject(GLenum target, usize bytes, const void *src, bool dynamic);
-    // orphan + map + memcpy + unmap (fast path for GL3.3)
+    void initBufferObject(usize bytes, const void *src, bool dynamic);
     void orphanAndUpload(usize bytes, usize offset, const void *src);
 
 private:
-    u32 id_{0};
+    struct Resource;
+    std::shared_ptr<Resource> resource_;
     usize buffer_bytes_{0};
     GPUBufferTarget target_;
 };

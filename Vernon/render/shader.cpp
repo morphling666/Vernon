@@ -212,10 +212,6 @@ ShaderLibrary::ShaderLibrary() {
     shadow_map.shaderInit(vernon_base_dir + "Vernon/shaders/shadow_map.vert",
                           vernon_base_dir + "Vernon/shaders/shadow_map.frag");
     shaders_["ShadowMap"] = shadow_map;
-    Shader cubemap;
-    cubemap.shaderInit(vernon_base_dir + "Vernon/shaders/cube_map.vert",
-                       vernon_base_dir + "Vernon/shaders/cube_map.frag");
-    shaders_["CubeMap"] = cubemap;
     Shader ssr;
     ssr.shaderInit(vernon_base_dir + "Vernon/shaders/ssr.vert", vernon_base_dir + "Vernon/shaders/ssr.frag");
     shaders_["SSR"] = ssr;

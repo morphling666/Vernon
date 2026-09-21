@@ -20,17 +20,17 @@ CascadedShadowMapPass::CascadedShadowMapPass(RenderContext *ctx, const std::shar
 
     Texture2DDescriptor descriptor;
     descriptor.size = {static_cast<u32>(width), static_cast<u32>(height)};
-    descriptor.format = TextureFormat::Depth32F;
-    descriptor.pixel_format = TexturePixelFormat::Depth;
-    descriptor.data_type = TextureDataType::Float32;
-    descriptor.sampler.wrap = {TextureWrapMode::ClampToEdge, TextureWrapMode::ClampToEdge};
-    descriptor.sampler.min_filter = TextureFilterMode::Nearest;
-    descriptor.sampler.mag_filter = TextureFilterMode::Nearest;
+    descriptor.format = TextureFormat::D32Float;
+    descriptor.usage = TextureUsage::Sampled | TextureUsage::DepthStencilAttachment;
+    SamplerDescriptor2D sampler;
+    sampler.address_modes = {SamplerAddressMode::ClampToEdge, SamplerAddressMode::ClampToEdge};
+    sampler.min_filter = SamplerFilter::Nearest;
+    sampler.mag_filter = SamplerFilter::Nearest;
     for (int i = 0; i < cascaded_slice; ++i) {
         if (i == 0) {
-            _framebuffer.attachTexture(descriptor, GL_DEPTH_ATTACHMENT);
+            _framebuffer.attachTexture(descriptor, GL_DEPTH_ATTACHMENT, sampler);
         } else {
-            shadow_texture[i].createTexture(descriptor);
+            shadow_texture[i].createTexture(descriptor, sampler);
         }
     }
     _framebuffer.build();
@@ -81,17 +81,17 @@ ShadowMapPass::ShadowMapPass(RenderContext *ctx, DirectionalLight *light, MeshPr
 
     Texture2DDescriptor descriptor;
     descriptor.size = {static_cast<u32>(width), static_cast<u32>(height)};
-    descriptor.format = TextureFormat::Depth32F;
-    descriptor.pixel_format = TexturePixelFormat::Depth;
-    descriptor.data_type = TextureDataType::Float32;
-    descriptor.sampler.wrap = {TextureWrapMode::ClampToEdge, TextureWrapMode::ClampToEdge};
-    descriptor.sampler.min_filter = TextureFilterMode::Nearest;
-    descriptor.sampler.mag_filter = TextureFilterMode::Nearest;
+    descriptor.format = TextureFormat::D32Float;
+    descriptor.usage = TextureUsage::Sampled | TextureUsage::DepthStencilAttachment;
+    SamplerDescriptor2D sampler;
+    sampler.address_modes = {SamplerAddressMode::ClampToEdge, SamplerAddressMode::ClampToEdge};
+    sampler.min_filter = SamplerFilter::Nearest;
+    sampler.mag_filter = SamplerFilter::Nearest;
     for (int i = 0; i < cascaded_slice_; ++i) {
         if (i == 0) {
-            framebuffer_.attachTexture(descriptor, GL_DEPTH_ATTACHMENT);
+            framebuffer_.attachTexture(descriptor, GL_DEPTH_ATTACHMENT, sampler);
         } else {
-            shadow_texture_[i].createTexture(descriptor);
+            shadow_texture_[i].createTexture(descriptor, sampler);
         }
     }
     framebuffer_.build();

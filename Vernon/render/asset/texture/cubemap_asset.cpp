@@ -58,43 +58,41 @@ template <typename T> bool readValue(std::istream &input, T &value) {
     return input.good();
 }
 
-Result<render::TextureWrapMode, std::string> parseWrap(const std::string &value) {
+Result<render::SamplerAddressMode, std::string> parseAddressMode(const std::string &value) {
     if (value == "repeat") {
-        return Ok(render::TextureWrapMode::Repeat);
+        return Ok(render::SamplerAddressMode::Repeat);
     }
     if (value == "clamp_to_edge") {
-        return Ok(render::TextureWrapMode::ClampToEdge);
+        return Ok(render::SamplerAddressMode::ClampToEdge);
     }
     if (value == "mirrored_repeat") {
-        return Ok(render::TextureWrapMode::MirroredRepeat);
+        return Ok(render::SamplerAddressMode::MirroredRepeat);
     }
-    return Err("Invalid CubeMap sampler wrap mode: " + value);
+    return Err("Invalid CubeMap sampler address mode: " + value);
 }
 
-Result<render::TextureFilterMode, std::string> parseFilter(const std::string &value, bool magnification) {
+Result<render::SamplerFilter, std::string> parseFilter(const std::string &value) {
     if (value == "nearest") {
-        return Ok(render::TextureFilterMode::Nearest);
+        return Ok(render::SamplerFilter::Nearest);
     }
     if (value == "linear") {
-        return Ok(render::TextureFilterMode::Linear);
-    }
-    if (!magnification && value == "nearest_mipmap_nearest") {
-        return Ok(render::TextureFilterMode::NearestMipmapNearest);
-    }
-    if (!magnification && value == "linear_mipmap_linear") {
-        return Ok(render::TextureFilterMode::LinearMipmapLinear);
-    }
-    if (!magnification && value == "linear_mipmap_nearest") {
-        return Ok(render::TextureFilterMode::LinearMipmapNearest);
-    }
-    if (!magnification && value == "nearest_mipmap_linear") {
-        return Ok(render::TextureFilterMode::NearestMipmapLinear);
+        return Ok(render::SamplerFilter::Linear);
     }
     return Err("Invalid CubeMap sampler filter: " + value);
 }
 
-usize channelCount(render::TexturePixelFormat format) {
-    return format == render::TexturePixelFormat::RGB ? 3U : format == render::TexturePixelFormat::RGBA ? 4U : 0U;
+Result<render::SamplerMipmapMode, std::string> parseMipmapMode(const std::string &value) {
+    if (value == "nearest") {
+        return Ok(render::SamplerMipmapMode::Nearest);
+    }
+    if (value == "linear") {
+        return Ok(render::SamplerMipmapMode::Linear);
+    }
+    return Err("Invalid CubeMap sampler mipmap mode: " + value);
+}
+
+usize channelCount(render::TextureDataFormat format) {
+    return format == render::TextureDataFormat::RGB ? 3U : format == render::TextureDataFormat::RGBA ? 4U : 0U;
 }
 
 } // namespace
@@ -105,7 +103,7 @@ CubeMapDescriptorResult parseCubeMapManifest(const std::filesystem::path &manife
         CubeMapAssetDescriptor descriptor;
         descriptor.manifest_path = canonicalPath(manifest_path);
         descriptor.asset_root = canonicalPath(asset_root);
-        descriptor.sampler.wrap.fill(render::TextureWrapMode::ClampToEdge);
+        descriptor.default_sampler.address_modes.fill(render::SamplerAddressMode::ClampToEdge);
         if (!isWithin(descriptor.manifest_path, descriptor.asset_root)) {
             return Err("CubeMap manifest is outside asset root: " + descriptor.manifest_path.string());
         }
@@ -153,24 +151,33 @@ CubeMapDescriptorResult parseCubeMapManifest(const std::filesystem::path &manife
         }
         descriptor.streaming = streaming == "resident" ? TextureStreaming::Resident : TextureStreaming::Auto;
         const auto sampler = json.value("sampler", nlohmann::json::object());
-        for (usize axis = 0; axis < descriptor.sampler.wrap.size(); ++axis) {
-            constexpr std::array<const char *, 3> names = {"wrap_s", "wrap_t", "wrap_r"};
-            auto wrap = parseWrap(sampler.value(names[axis], "clamp_to_edge"));
-            if (!wrap) {
-                return Err(std::move(wrap).unwrap_err());
+        for (usize axis = 0; axis < descriptor.default_sampler.address_modes.size(); ++axis) {
+            constexpr std::array<const char *, 3> names = {"address_u", "address_v", "address_w"};
+            auto address_mode = parseAddressMode(sampler.value(names[axis], "clamp_to_edge"));
+            if (!address_mode) {
+                return Err(std::move(address_mode).unwrap_err());
             }
-            descriptor.sampler.wrap[axis] = std::move(wrap).unwrap();
+            descriptor.default_sampler.address_modes[axis] = std::move(address_mode).unwrap();
         }
-        auto min_filter = parseFilter(sampler.value("min_filter", "linear_mipmap_linear"), false);
-        auto mag_filter = parseFilter(sampler.value("mag_filter", "linear"), true);
+        auto min_filter = parseFilter(sampler.value("min_filter", "linear"));
+        auto mag_filter = parseFilter(sampler.value("mag_filter", "linear"));
+        auto mipmap_mode = parseMipmapMode(sampler.value("mipmap_mode", "linear"));
         if (!min_filter) {
             return Err(std::move(min_filter).unwrap_err());
         }
         if (!mag_filter) {
             return Err(std::move(mag_filter).unwrap_err());
         }
-        descriptor.sampler.min_filter = std::move(min_filter).unwrap();
-        descriptor.sampler.mag_filter = std::move(mag_filter).unwrap();
+        if (!mipmap_mode) {
+            return Err(std::move(mipmap_mode).unwrap_err());
+        }
+        descriptor.default_sampler.min_filter = std::move(min_filter).unwrap();
+        descriptor.default_sampler.mag_filter = std::move(mag_filter).unwrap();
+        descriptor.default_sampler.mipmap_mode = std::move(mipmap_mode).unwrap();
+        descriptor.default_sampler.max_anisotropy = sampler.value("max_anisotropy", 1.0F);
+        if (!render::validSamplerDescriptor(descriptor.default_sampler)) {
+            return Err("CubeMap default sampler descriptor is invalid");
+        }
         return Ok(std::move(descriptor));
     } catch (const std::exception &error) {
         return Err("Invalid CubeMap manifest '" + manifest_path.string() + "': " + error.what());
@@ -182,11 +189,13 @@ u64 cubeMapContentHash(const CubeMapAssetDescriptor &descriptor) {
     hashValue(hash, cubemap_compiler_version);
     hashValue(hash, static_cast<u8>(descriptor.color_space));
     hashValue(hash, static_cast<u8>(descriptor.generate_mips));
-    for (auto wrap : descriptor.sampler.wrap) {
-        hashValue(hash, static_cast<u8>(wrap));
+    for (auto address_mode : descriptor.default_sampler.address_modes) {
+        hashValue(hash, static_cast<u8>(address_mode));
     }
-    hashValue(hash, static_cast<u8>(descriptor.sampler.min_filter));
-    hashValue(hash, static_cast<u8>(descriptor.sampler.mag_filter));
+    hashValue(hash, static_cast<u8>(descriptor.default_sampler.min_filter));
+    hashValue(hash, static_cast<u8>(descriptor.default_sampler.mag_filter));
+    hashValue(hash, static_cast<u8>(descriptor.default_sampler.mipmap_mode));
+    hashValue(hash, descriptor.default_sampler.max_anisotropy);
     std::array<char, 64 * 1024> buffer{};
     for (const auto &path : descriptor.source_paths) {
         std::ifstream source(path, std::ios::binary);
@@ -229,20 +238,25 @@ CubeMapAssetResult CubeMapCompiler::compile(const CubeMapAssetDescriptor &descri
         } else if (source.cols != base_size || source.channels() != channels) {
             return Err("CubeMap faces must have identical dimensions and channel counts");
         }
-        cv::cvtColor(source, current[face], channels == 3 ? cv::COLOR_BGR2RGB : cv::COLOR_BGRA2RGBA);
+        const int conversion =
+            channels == 3 ? (descriptor.color_space == TextureColorSpace::SRGB ? cv::COLOR_BGR2RGBA : cv::COLOR_BGR2RGB)
+                          : cv::COLOR_BGRA2RGBA;
+        cv::cvtColor(source, current[face], conversion);
     }
 
     CubeMapAssetData data;
     data.content_hash = cubeMapContentHash(descriptor);
     data.descriptor.size = {static_cast<u32>(base_size)};
-    data.descriptor.format = descriptor.color_space == TextureColorSpace::SRGB
-                                 ? render::TextureFormat::SRGB8Alpha8
-                                 : (channels == 3 ? render::TextureFormat::RGB8 : render::TextureFormat::RGBA8);
-    data.descriptor.pixel_format = channels == 3 ? render::TexturePixelFormat::RGB : render::TexturePixelFormat::RGBA;
-    data.descriptor.data_type = render::TextureDataType::UInt8;
-    data.descriptor.usage = render::TextureUsage::Sampled;
-    data.descriptor.sampler = descriptor.sampler;
-    data.descriptor.generate_mipmaps = false;
+    data.descriptor.format =
+        descriptor.color_space == TextureColorSpace::SRGB
+            ? render::TextureFormat::RGBA8SRGB
+            : (channels == 3 ? render::TextureFormat::RGB8UNorm : render::TextureFormat::RGBA8UNorm);
+    data.data_format = descriptor.color_space == TextureColorSpace::SRGB || channels == 4
+                           ? render::TextureDataFormat::RGBA
+                           : render::TextureDataFormat::RGB;
+    data.data_type = render::TextureDataType::UInt8;
+    data.descriptor.usage = render::TextureUsage::Sampled | render::TextureUsage::TransferDestination;
+    data.default_sampler = descriptor.default_sampler;
 
     while (true) {
         CubeMapMipData mip;
@@ -262,13 +276,27 @@ CubeMapAssetResult CubeMapCompiler::compile(const CubeMapAssetDescriptor &descri
             face = std::move(next);
         }
     }
+    data.descriptor.mip_levels = static_cast<u32>(data.mips.size());
     return Ok(std::move(data));
 }
 
 Result<Unit, std::string> CubeMapCompiler::writeCache(const CubeMapAssetData &data,
                                                       const std::filesystem::path &path) const {
-    if (data.mips.empty() || channelCount(data.descriptor.pixel_format) == 0) {
+    if (data.mips.empty() || data.descriptor.mip_levels != data.mips.size() || channelCount(data.data_format) == 0 ||
+        !render::validTextureDescriptor(data.descriptor) || !render::validSamplerDescriptor(data.default_sampler) ||
+        !render::validTextureEnum(data.data_type)) {
         return Err("Cannot write invalid CubeMap cache data");
+    }
+    const usize channels = channelCount(data.data_format);
+    u32 expected_mip_size = data.descriptor.size[0];
+    for (const auto &mip : data.mips) {
+        const u64 expected_bytes = static_cast<u64>(expected_mip_size) * expected_mip_size * channels;
+        if (mip.size != expected_mip_size ||
+            std::any_of(mip.faces.begin(), mip.faces.end(),
+                        [expected_bytes](const auto &face) { return face.size() != expected_bytes; })) {
+            return Err("Cannot write inconsistent CubeMap mip data");
+        }
+        expected_mip_size = std::max(1U, expected_mip_size / 2U);
     }
     std::error_code error;
     std::filesystem::create_directories(path.parent_path(), error);
@@ -279,18 +307,20 @@ Result<Unit, std::string> CubeMapCompiler::writeCache(const CubeMapAssetData &da
     std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
     const u32 mip_count = static_cast<u32>(data.mips.size());
     const u8 format = static_cast<u8>(data.descriptor.format);
-    const u8 pixel_format = static_cast<u8>(data.descriptor.pixel_format);
-    const u8 data_type = static_cast<u8>(data.descriptor.data_type);
-    const u8 min_filter = static_cast<u8>(data.descriptor.sampler.min_filter);
-    const u8 mag_filter = static_cast<u8>(data.descriptor.sampler.mag_filter);
+    const u8 data_format = static_cast<u8>(data.data_format);
+    const u8 data_type = static_cast<u8>(data.data_type);
+    const u8 min_filter = static_cast<u8>(data.default_sampler.min_filter);
+    const u8 mag_filter = static_cast<u8>(data.default_sampler.mag_filter);
+    const u8 mipmap_mode = static_cast<u8>(data.default_sampler.mipmap_mode);
     if (!output || !writeValue(output, cache_magic) || !writeValue(output, cubemap_cache_version) ||
         !writeValue(output, data.content_hash) || !writeValue(output, data.descriptor.size[0]) ||
-        !writeValue(output, format) || !writeValue(output, pixel_format) || !writeValue(output, data_type) ||
-        !writeValue(output, min_filter) || !writeValue(output, mag_filter) || !writeValue(output, mip_count)) {
+        !writeValue(output, format) || !writeValue(output, data_format) || !writeValue(output, data_type) ||
+        !writeValue(output, min_filter) || !writeValue(output, mag_filter) || !writeValue(output, mipmap_mode) ||
+        !writeValue(output, data.default_sampler.max_anisotropy) || !writeValue(output, mip_count)) {
         return Err("Failed to write CubeMap cache header");
     }
-    for (auto wrap : data.descriptor.sampler.wrap) {
-        const u8 value = static_cast<u8>(wrap);
+    for (auto address_mode : data.default_sampler.address_modes) {
+        const u8 value = static_cast<u8>(address_mode);
         if (!writeValue(output, value)) {
             return Err("Failed to write CubeMap cache sampler");
         }
@@ -329,39 +359,45 @@ CubeMapAssetResult CubeMapCompiler::readCache(const std::filesystem::path &path,
     u16 version = 0;
     CubeMapAssetData data;
     u8 format = 0;
-    u8 pixel_format = 0;
+    u8 data_format = 0;
     u8 data_type = 0;
     u8 min_filter = 0;
     u8 mag_filter = 0;
+    u8 mipmap_mode = 0;
+    f32 max_anisotropy = 1.0F;
     u32 mip_count = 0;
     if (!input || !readValue(input, magic) || !readValue(input, version) || !readValue(input, data.content_hash) ||
-        !readValue(input, data.descriptor.size[0]) || !readValue(input, format) || !readValue(input, pixel_format) ||
+        !readValue(input, data.descriptor.size[0]) || !readValue(input, format) || !readValue(input, data_format) ||
         !readValue(input, data_type) || !readValue(input, min_filter) || !readValue(input, mag_filter) ||
-        !readValue(input, mip_count) || magic != cache_magic || version != cubemap_cache_version ||
+        !readValue(input, mipmap_mode) || !readValue(input, max_anisotropy) || !readValue(input, mip_count) ||
+        magic != cache_magic || version != cubemap_cache_version ||
         (expected_hash != 0 && expected_hash != data.content_hash) || mip_count == 0) {
         return Err("Invalid or stale CubeMap cache: " + path.string());
     }
     data.descriptor.format = static_cast<render::TextureFormat>(format);
-    data.descriptor.pixel_format = static_cast<render::TexturePixelFormat>(pixel_format);
-    data.descriptor.data_type = static_cast<render::TextureDataType>(data_type);
-    data.descriptor.usage = render::TextureUsage::Sampled;
-    data.descriptor.generate_mipmaps = false;
-    data.descriptor.sampler.min_filter = static_cast<render::TextureFilterMode>(min_filter);
-    data.descriptor.sampler.mag_filter = static_cast<render::TextureFilterMode>(mag_filter);
-    for (auto &wrap : data.descriptor.sampler.wrap) {
+    data.data_format = static_cast<render::TextureDataFormat>(data_format);
+    data.data_type = static_cast<render::TextureDataType>(data_type);
+    data.descriptor.usage = render::TextureUsage::Sampled | render::TextureUsage::TransferDestination;
+    data.default_sampler.min_filter = static_cast<render::SamplerFilter>(min_filter);
+    data.default_sampler.mag_filter = static_cast<render::SamplerFilter>(mag_filter);
+    data.default_sampler.mipmap_mode = static_cast<render::SamplerMipmapMode>(mipmap_mode);
+    data.default_sampler.max_anisotropy = max_anisotropy;
+    for (auto &address_mode : data.default_sampler.address_modes) {
         u8 value = 0;
         if (!readValue(input, value)) {
             return Err("Truncated CubeMap cache sampler");
         }
-        wrap = static_cast<render::TextureWrapMode>(value);
+        address_mode = static_cast<render::SamplerAddressMode>(value);
     }
-    if (!render::validTextureDescriptorEnums(data.descriptor)) {
-        return Err("CubeMap cache contains invalid descriptor enums");
+    if (!render::validSamplerDescriptor(data.default_sampler) || !render::validTextureEnum(data.data_format) ||
+        !render::validTextureEnum(data.data_type) || channelCount(data.data_format) == 0) {
+        return Err("CubeMap cache contains an invalid texture or sampler descriptor");
     }
     data.mips.resize(mip_count);
-    const usize channels = channelCount(data.descriptor.pixel_format);
+    const usize channels = channelCount(data.data_format);
+    u32 expected_mip_size = data.descriptor.size[0];
     for (auto &mip : data.mips) {
-        if (!readValue(input, mip.size) || mip.size == 0) {
+        if (!readValue(input, mip.size) || mip.size != expected_mip_size) {
             return Err("Invalid CubeMap cache mip size");
         }
         const u64 expected_bytes = static_cast<u64>(mip.size) * mip.size * channels;
@@ -376,6 +412,11 @@ CubeMapAssetResult CubeMapCompiler::readCache(const std::filesystem::path &path,
                 return Err("Truncated CubeMap cache face payload");
             }
         }
+        expected_mip_size = std::max(1U, expected_mip_size / 2U);
+    }
+    data.descriptor.mip_levels = mip_count;
+    if (!render::validTextureDescriptor(data.descriptor)) {
+        return Err("CubeMap cache mip count exceeds the texture extent");
     }
     return Ok(std::move(data));
 }
