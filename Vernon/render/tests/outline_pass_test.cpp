@@ -48,7 +48,7 @@ TEST_F(OutlinePassTest, OutlineBasic) {
     render_system->addDependency(forward_pass, outline_pass);
 
     setupSceneViewer(test_app, scene, "Outline Basic");
-    auto captured = runAndCapture(test_app, scene.framebuffer());
+    auto captured = runAndCapture(test_app, scene.renderTarget());
     goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/outline_basic.png");
     // test_app.run();
 }
@@ -80,7 +80,7 @@ TEST_F(OutlinePassTest, OutlineCustomColor) {
     outline_pass->setColor(Eigen::Vector3f(1.0, 0.0, 0.0));
 
     setupSceneViewer(test_app, scene, "Outline Red");
-    auto captured = runAndCapture(test_app, scene.framebuffer());
+    auto captured = runAndCapture(test_app, scene.renderTarget());
     goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/outline_red.png");
     // test_app.run();
 }

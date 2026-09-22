@@ -1,5 +1,7 @@
 #include "voronoi.h"
 
+#include "backends/OpenGL/opengl_impl.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -95,7 +97,7 @@ VoroTriangle *DelaunayVoronoi2D::generateDelaunay(int left, int right, std::vect
 
 VoroTriangle *DelaunayVoronoi2D::mergeDelaunay(VoroTriangle *left, VoroTriangle *right) { return nullptr; }
 
-void Voronoi::drawPoints(const render::FrameBuffer &framebuffer, render::Shader &shader) {
+void Voronoi::drawPoints(const render::RenderTarget &framebuffer, render::Shader &shader) {
     size_t n = points_map.size();
     GLfloat *point = new GLfloat[3 * n];
     int i = 0;
@@ -124,7 +126,7 @@ void Voronoi::drawPoints(const render::FrameBuffer &framebuffer, render::Shader 
     delete[] point;
 }
 
-void Voronoi::draw(const render::FrameBuffer &framebuffer, render::Shader &shader) {
+void Voronoi::draw(const render::RenderTarget &framebuffer, render::Shader &shader) {
     int width = framebuffer.width();
     int height = framebuffer.height();
     DelaunayMesh->scalePoints(width, height);
@@ -139,7 +141,7 @@ void Voronoi::setDisplay(bool is_displayed, int mode) {
     display_mode = is_displayed ? (display_mode | mode) : (~mode & display_mode);
 }
 
-void Voronoi::drawBeachLine(const render::FrameBuffer &framebuffer, render::Shader &shader) {
+void Voronoi::drawBeachLine(const render::RenderTarget &framebuffer, render::Shader &shader) {
     size_t n = node_list.size();
     int width = framebuffer.width();
     int height = framebuffer.height();
@@ -611,7 +613,7 @@ void Voronoi::applyConstrainEdges(std::unordered_set<UndirectedEdge> &constrains
     DelaunayMesh->meshFinalized();
 }
 
-void Voronoi::genRandomPoint(const render::FrameBuffer &framebuffer, size_t number) {
+void Voronoi::genRandomPoint(const render::RenderTarget &framebuffer, size_t number) {
     points_map.clear();
     int screenWidth = framebuffer.width();
     int screenHeight = framebuffer.height();

@@ -4,43 +4,6 @@
 
 namespace vernon::geometry {
 
-VertexAttrTag::VertexAttrTag(Kind kind, u32 slot_id) : kind_(kind), slot_id_(slot_id) {}
-
-VertexAttrTag::VertexAttrTag(std::string attr_key, DataType dtype, u8 shape0, u8 shape1, u32 slot_id)
-    : kind_(getCustomzedKind(dtype, shape0, shape1)), slot_id_(slot_id), attr_key_(std::move(attr_key)) {}
-
-bool VertexAttrTag::operator==(const VertexAttrTag &tag) const {
-    bool cond = (kind_ == tag.kind_) && (slot_id_ == tag.slot_id_);
-    if (cond) {
-        // customzed type
-        if (attr_key_.has_value()) {
-            return attr_key_.value() == tag.attr_key_.value();
-        }
-        return true;
-    }
-    return false;
-}
-
-DataType VertexAttrTag::getDataType() const { return static_cast<DataType>((kind_ >> 8) & 0x000000ff); }
-
-u32 VertexAttrTag::elemNum() const { return getShape0() * getShape1(); }
-
-std::pair<u32, u32> VertexAttrTag::getShape() const { return {getShape0(), getShape1()}; }
-
-u32 VertexAttrTag::kind() const { return kind_; }
-
-u32 VertexAttrTag::slotId() const { return slot_id_; }
-
-const Option<std::string> &VertexAttrTag::attrKey() const { return attr_key_; }
-
-u32 VertexAttrTag::getShape0() const { return kind_ >> 24; }
-
-u32 VertexAttrTag::getShape1() const { return (kind_ >> 16) & 0x000000ff; }
-
-u32 VertexAttrTag::getCustomzedKind(DataType dtype, u8 shape0, u8 shape1) const {
-    return static_cast<u32>(shape0) << 24 | static_cast<u32>(shape1) << 16 | static_cast<u32>(dtype) << 8 | 10;
-}
-
 std::string IndexTriangle::triangleKey() const {
     std::string key;
     for (auto val : utils::canonPermutation({a, b, c})) {

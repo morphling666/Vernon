@@ -53,7 +53,7 @@ protected:
     std::unordered_set<int> mesh_vertices;
     std::vector<float> mesh_points_buffer;
     // std::unordered_map<int, bool> boundry_vertex;
-    GLuint VAO, VBO;
+    u32 VAO, VBO;
     render::Shader vertexShader;
     render::Shader faceShader;
     Eigen::Vector3f centroid;

@@ -1,5 +1,6 @@
 #include "bound_renderer.h"
 #include "asset/asset_service.h"
+#include "backends/OpenGL/opengl_impl.h"
 #include "render/pass/render_group.h"
 #include "scene/scene.h"
 

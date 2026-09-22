@@ -19,12 +19,12 @@ public:
     const Texture2D &visibilityTexture() const;
     const Texture2D &depthTexture() const;
     const Texture2D &albedoTexture() const;
-    const FrameBuffer &gBuffer() const { return gbuffer; }
+    const RenderTarget &gBuffer() const { return gbuffer; }
     void resize(int width, int height);
     void render() override;
 
 protected:
-    FrameBuffer gbuffer;
+    RenderTarget gbuffer;
     Shader shader;
     std::shared_ptr<SurfaceMeshRenderer> renderer_;
     std::shared_ptr<CascadedShadowMapPass> shadow_pass;
@@ -34,8 +34,7 @@ protected:
 /// \brief lighing pass (produce stencil buffer)
 class LightingPass : public RenderPass {
 public:
-    LightingPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpass,
-                 const FrameBuffer &shading_framebuffer);
+    LightingPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpass);
     void update() override;
     void render() override;
     // GLuint getShadowTexture(int slice_id) { return shadow_texture[slice_id]; }
@@ -44,7 +43,6 @@ protected:
     void derferredLightShading(int light_index);
     void directionalLightShading(const std::shared_ptr<DirectionalLight> &light);
     std::shared_ptr<GeometryPass> geometry_pass;
-    const FrameBuffer &shading_framebuffer;
     std::vector<std::shared_ptr<Light>> derferred_lights;
     // std::vector<RenderGroup> light_render_group;
     std::vector<std::shared_ptr<DirectionalLight>> dir_lights;
@@ -62,7 +60,7 @@ protected:
 //     // GLuint getShadowTexture(int slice_id) { return shadow_texture[slice_id]; }
 
 // protected:
-//     FrameBuffer gbuffer;
+//     RenderTarget gbuffer;
 //     Shader shader;
 // };
 

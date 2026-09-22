@@ -1,9 +1,9 @@
 #ifndef VERNON_RENDER_SHADER_H
 #define VERNON_RENDER_SHADER_H
 
-#include "backends/OpenGL/opengl_impl.h"
 #include "utils/common.hpp"
 #include "utils/result.hpp"
+#include "utils/types.h"
 
 #include <optional>
 #include <set>
@@ -70,20 +70,20 @@ public:
     Shader() {}
     Shader(const Shader &shader);
     Shader &operator=(const Shader &shader);
-    GLuint getProgramID();
+    u32 getProgramID();
     void shaderInit(const std::string &vert, const std::string &frag);
     Result<Unit, std::string> shaderInitSource(const std::string &vertex_source, const std::string &fragment_source);
     void shaderBind();
     void shaderRelease();
     void shaderDelete();
-    static void releaseResource(GLuint program_id);
+    static void releaseResource(u32 program_id);
     void SetUniformLocation(const void *value, UniformType type, size_t count, const std::string &name);
     void bindUniformBlock(const std::string &name);
     int allocateSamplerID();
     ~Shader();
 
 private:
-    std::optional<GLuint> shader_program_id;
+    std::optional<u32> shader_program_id;
     std::unordered_set<int> sampler_id;
 };
 

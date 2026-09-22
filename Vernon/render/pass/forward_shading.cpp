@@ -1,5 +1,6 @@
 #include "forward_shading.h"
 #include "asset/asset_service.h"
+#include "backends/OpenGL/opengl_impl.h"
 #include "env.h"
 #include "logger/logger.h"
 #include "render/asset/render_asset_provider.h"

@@ -615,25 +615,6 @@ void MeshRenderPass::renderShadow() {
     glDeleteBuffers(1, &VBO);
 }
 
-void MeshRenderPass::renderGbuffer() {
-    Texture2D::bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadow_map);
-    prepareRuntimeResource();
-    std::unordered_map<std::string, geometry::MeshGroup> material_group; // = mesh->getMaterialGroup();
-    for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
-        // mg->second.material->diffuseTexture.bindTexture(GL_TEXTURE1);
-        // mg->second.material->normalTexture.bindTexture(GL_TEXTURE2);
-        GLuint EBO;
-        glGenBuffers(1, &EBO);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
-                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
-        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
-        glDeleteBuffers(1, &EBO);
-    }
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
-}
-
 void MeshRenderPass::hightlightVertices(std::unordered_set<int> &v_id, const Eigen::Vector3f &color, Scene *scene) {
     vertex_hightlight_shader.shaderBind();
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
@@ -725,78 +706,6 @@ void MeshRenderPass::hightlightFaces(std::unordered_set<int> &f_id, const Eigen:
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
     face_hightlight_shader.shaderRelease();
-}
-
-ScreenSpaceReflectionPass::ScreenSpaceReflectionPass(RenderContext *ctx, geometry::PolygonMesh *mesh, GBuffer gbuffer_,
-                                                     int mode)
-    : MeshRenderPass(ctx, mesh, mode), gbuffer(gbuffer_) {
-    std::string vert = vernon_base_dir + "Vernon/shaders/ssr.vert";
-    std::string frag = vernon_base_dir + "Vernon/shaders/ssr.frag";
-    _name = "ScreenSpaceReflection Pass";
-    shader.shaderInit(vert, frag);
-}
-
-void ScreenSpaceReflectionPass::renderFace(Scene *scene) {
-    std::shared_ptr<Camera> camera = scene->getActiveCamera();
-    Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
-    for (auto &light : scene->getLights()) {
-        shader.shaderBind();
-        // Eigen::Matrix4f lightMVP = model * light->getLightVPMatrix();
-        shader.SetUniformLocation(lightMVP.data(), UniformType::Matrix4, 1, "lightMVP");
-
-        shader.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
-        shader.SetUniformLocation(model.data(), UniformType::Matrix4, 1, "model");
-        shader.SetUniformLocation(camera->view().data(), UniformType::Matrix4, 1, "view");
-
-        shader.SetUniformLocation(camera->position().data(), UniformType::Vector3, 1, "uCameraPos");
-        // shader.SetUniformLocation(light->position().data(), VECTOR3, 1, "lightPos");
-        LightType light_type = light->type();
-        if (auto dl = std::dynamic_pointer_cast<DirectionalLight>(light)) {
-            shader.SetUniformLocation(dl->direction().data(), UniformType::Vector3, 1, "uLightDir");
-            shader.SetUniformLocation(dl->radiance().data(), UniformType::Vector3, 1, "uLightRadiance");
-        } else if (light_type == LightType::POINT_LIGHT) {
-            auto pl = std::dynamic_pointer_cast<PointLight>(light);
-            shader.SetUniformLocation(pl->position().data(), UniformType::Vector3, 1, "lightPos");
-            shader.SetUniformLocation(pl->intensity().data(), UniformType::Vector3, 1, "intensity");
-        }
-        shader.SetUniformLocation(&light_type, UniformType::Int, 1, "lightType");
-
-        int diffuseMap = shader.allocateSamplerID();
-        shader.SetUniformLocation(&diffuseMap, UniformType::Int, 1, "uGDiffuse");
-        Texture2D::bindTexture(GL_TEXTURE0 + diffuseMap, GL_TEXTURE_2D, gbuffer.diffuseTextureID);
-
-        int depthMap = shader.allocateSamplerID();
-        shader.SetUniformLocation(&depthMap, UniformType::Int, 1, "uGDepth");
-        Texture2D::bindTexture(GL_TEXTURE0 + depthMap, GL_TEXTURE_2D, gbuffer.depthTextureID);
-
-        int normalMap = shader.allocateSamplerID();
-        shader.SetUniformLocation(&normalMap, UniformType::Int, 1, "uGNormalWorld");
-        Texture2D::bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, gbuffer.normalTextureID);
-
-        int shadowMap = shader.allocateSamplerID();
-        shader.SetUniformLocation(&shadowMap, UniformType::Int, 1, "uGShadow");
-        Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, gbuffer.shadowTextureID);
-
-        int posMap = shader.allocateSamplerID();
-        shader.SetUniformLocation(&posMap, UniformType::Int, 1, "uGPosWorld");
-        Texture2D::bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gbuffer.posTextureID);
-
-        prepareRuntimeResource();
-        std::unordered_map<std::string, geometry::MeshGroup> material_group; // = mesh->getMaterialGroup();
-        for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
-            GLuint EBO;
-            glGenBuffers(1, &EBO);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
-                         triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
-            glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
-            glDeleteBuffers(1, &EBO);
-        }
-        glDeleteVertexArrays(1, &VAO);
-        glDeleteBuffers(1, &VBO);
-
-        shader.shaderRelease();
-    }
 }
 
 } // namespace render

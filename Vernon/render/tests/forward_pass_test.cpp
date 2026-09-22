@@ -69,13 +69,6 @@ TEST_F(ForwardPassTest, ForwardPassWithShadow) {
     auto *shadow_pass = render_system->buildRenderPass<ShadowMapPass>(scene.renderContext(), sun_light.get(),
                                                                       &render_system->preprocessor(), 2048, 2048);
 
-    shadow_pass->epilog = [this]() {
-        const FrameBuffer &fb = scene.framebuffer();
-        glViewport(0, 0, fb.width(), fb.height());
-        fb.bind();
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    };
-
     auto *forward_pass =
         render_system->buildRenderPass<ForwardPass>(scene.renderContext(), &render_system->preprocessor(),
                                                     shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
@@ -83,7 +76,7 @@ TEST_F(ForwardPassTest, ForwardPassWithShadow) {
     render_system->addDependency(shadow_pass, forward_pass);
 
     setupSceneViewer(test_app, scene, "Forward + Shadow");
-    auto captured = runAndCapture(test_app, scene.framebuffer());
+    auto captured = runAndCapture(test_app, scene.renderTarget());
     goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/forward_shadow.png");
     // test_app.run();
 }
@@ -95,7 +88,7 @@ TEST_F(ForwardPassTest, ForwardPassNoShadow) {
     render_system->buildRenderPass<ForwardPass>(scene.renderContext(), &render_system->preprocessor());
 
     setupSceneViewer(test_app, scene, "Forward Only");
-    auto captured = runAndCapture(test_app, scene.framebuffer());
+    auto captured = runAndCapture(test_app, scene.renderTarget());
     goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/forward_noshadow.png");
     // test_app.run();
 }
@@ -105,13 +98,6 @@ TEST_F(ForwardPassTest, ForwardPassWithAnimation) {
     auto *shadow_pass = render_system->buildRenderPass<ShadowMapPass>(scene.renderContext(), sun_light.get(),
                                                                       &render_system->preprocessor(), 2048, 2048);
 
-    shadow_pass->epilog = [this]() {
-        const FrameBuffer &fb = scene.framebuffer();
-        glViewport(0, 0, fb.width(), fb.height());
-        fb.bind();
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    };
-
     auto *forward_pass =
         render_system->buildRenderPass<ForwardPass>(scene.renderContext(), &render_system->preprocessor(),
                                                     shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
@@ -119,7 +105,7 @@ TEST_F(ForwardPassTest, ForwardPassWithAnimation) {
     render_system->addDependency(shadow_pass, forward_pass);
 
     setupSceneViewer(test_app, scene, "Forward + Animation");
-    auto captured = runAndCapture(test_app, scene.framebuffer());
+    auto captured = runAndCapture(test_app, scene.renderTarget());
     goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/forward_animation.png");
     // test_app.run();
 }
@@ -136,13 +122,6 @@ TEST_F(ForwardPassTest, ForwardPassMultiAnimation) {
     auto *shadow_pass = render_system->buildRenderPass<ShadowMapPass>(scene.renderContext(), sun_light.get(),
                                                                       &render_system->preprocessor(), 2048, 2048);
     anim_system->setActiveClip(3);
-    shadow_pass->epilog = [this]() {
-        const FrameBuffer &fb = scene.framebuffer();
-        glViewport(0, 0, fb.width(), fb.height());
-        fb.bind();
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    };
-
     auto *forward_pass =
         render_system->buildRenderPass<ForwardPass>(scene.renderContext(), &render_system->preprocessor(),
                                                     shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
@@ -150,7 +129,7 @@ TEST_F(ForwardPassTest, ForwardPassMultiAnimation) {
     render_system->addDependency(shadow_pass, forward_pass);
 
     setupSceneViewer(test_app, scene, "Multi Animation (idle+walk)");
-    auto captured = runAndCapture(test_app, scene.framebuffer());
+    auto captured = runAndCapture(test_app, scene.renderTarget());
     goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/forward_multi_animation.png");
     // test_app.run();
 }
@@ -210,7 +189,7 @@ TEST_F(ForwardPassTest, AnimationIkMovesRightHandTowardVisibleTarget) {
         render_system->buildRenderPass<ForwardPass>(scene.renderContext(), &render_system->preprocessor());
 
     setupSceneViewer(test_app, scene, "IK Walk");
-    auto captured = runAndCapture(test_app, scene.framebuffer());
+    auto captured = runAndCapture(test_app, scene.renderTarget());
     goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/forward_ik.png");
     // test_app.run();
 }

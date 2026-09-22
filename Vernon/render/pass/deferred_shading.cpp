@@ -1,5 +1,8 @@
 #include "deferred_shading.h"
+#include "backends/OpenGL/opengl_impl.h"
+#include "backends/runtime.h"
 #include "logger/logger.h"
+#include "render/render_target_scope.h"
 #include "scene/scene.h"
 
 namespace vernon {
@@ -7,7 +10,8 @@ namespace render {
 
 GeometryPass::GeometryPass(RenderContext *ctx, const std::shared_ptr<CascadedShadowMapPass> &shadow_pass,
                            const std::shared_ptr<SurfaceMeshRenderer> &renderer)
-    : RenderPass("Geometry Pass"), shadow_pass(shadow_pass), renderer_(renderer), context(ctx) {
+    : RenderPass("Geometry Pass"), gbuffer(defaultResidentStorage()), shadow_pass(shadow_pass), renderer_(renderer),
+      context(ctx) {
     std::string vert = vernon_base_dir + "Vernon/shaders/deferred_shading/gbuffer.vert";
     std::string frag = vernon_base_dir + "Vernon/shaders/deferred_shading/gbuffer.frag";
     shader.shaderInit(vert, frag);
@@ -15,41 +19,53 @@ GeometryPass::GeometryPass(RenderContext *ctx, const std::shared_ptr<CascadedSha
     descriptor.format = TextureFormat::RGBA16Float;
     descriptor.size = {static_cast<u32>(gbuffer.width()), static_cast<u32>(gbuffer.height())};
     // albedo + normal + shadow + position + depth
-    gbuffer.attachTexture(descriptor, GL_COLOR_ATTACHMENT0)
-        .attachTexture(descriptor, GL_COLOR_ATTACHMENT1)
-        .attachTexture(descriptor, GL_COLOR_ATTACHMENT2)
-        .attachTexture(descriptor, GL_COLOR_ATTACHMENT3);
+    for (u32 location = 0; location < 4; ++location) {
+        auto attached = gbuffer.attachColor(location, descriptor);
+        if (!attached) {
+            VERNON_PANIC("Failed to create G-buffer color target: {}", attached.unwrap_err());
+        }
+    }
 
     Texture2DDescriptor depth_descriptor;
     depth_descriptor.size = descriptor.size;
-    depth_descriptor.format = TextureFormat::D32Float;
+    depth_descriptor.format = TextureFormat::D32FloatS8UInt;
     SamplerDescriptor2D depth_sampler;
     depth_sampler.address_modes = {SamplerAddressMode::ClampToEdge, SamplerAddressMode::ClampToEdge};
     depth_sampler.min_filter = SamplerFilter::Nearest;
     depth_sampler.mag_filter = SamplerFilter::Nearest;
 
-    gbuffer.attachTexture(depth_descriptor, GL_DEPTH_ATTACHMENT, depth_sampler).build();
+    auto attached = gbuffer.attachDepth(depth_descriptor, depth_sampler);
+    if (!attached) {
+        VERNON_PANIC("Failed to create G-buffer depth target: {}", attached.unwrap_err());
+    }
 }
 
-const Texture2D &GeometryPass::positionTexture() const { return gbuffer.texture(GL_COLOR_ATTACHMENT3); }
+const Texture2D &GeometryPass::positionTexture() const { return gbuffer.color(3); }
 
-const Texture2D &GeometryPass::normalTexture() const { return gbuffer.texture(GL_COLOR_ATTACHMENT1); }
+const Texture2D &GeometryPass::normalTexture() const { return gbuffer.color(1); }
 
-const Texture2D &GeometryPass::visibilityTexture() const { return gbuffer.texture(GL_COLOR_ATTACHMENT2); }
+const Texture2D &GeometryPass::visibilityTexture() const { return gbuffer.color(2); }
 
-const Texture2D &GeometryPass::depthTexture() const { return gbuffer.texture(GL_DEPTH_ATTACHMENT); }
+const Texture2D &GeometryPass::depthTexture() const { return gbuffer.depth(); }
 
-const Texture2D &GeometryPass::albedoTexture() const { return gbuffer.texture(GL_COLOR_ATTACHMENT0); }
+const Texture2D &GeometryPass::albedoTexture() const { return gbuffer.color(0); }
 
-void GeometryPass::resize(int width, int height) { gbuffer.resize(width, height); }
+void GeometryPass::resize(int width, int height) {
+    auto resized = gbuffer.resize(width, height);
+    if (!resized) {
+        VERNON_PANIC("Failed to resize G-buffer: {}", resized.unwrap_err());
+    }
+}
 
 void GeometryPass::render() {
     Scene *scene = context->scene;
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
-    glViewport(0, 0, gbuffer.width(), gbuffer.height());
-    gbuffer.bind();
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    auto scope = RenderTargetScope::begin(backend::Runtime::immediate(),
+                                          renderScopeDescriptor(gbuffer, AttachmentLoadOperation::Clear));
+    if (!scope) {
+        VERNON_PANIC("Failed to begin geometry pass: {}", scope.unwrap_err());
+    }
     shader.shaderBind();
     // camera setup
     shader.SetUniformLocation(camera->projection().data(), UniformType::Matrix4, 1, "projection");
@@ -74,13 +90,14 @@ void GeometryPass::render() {
 
     // TODO: migrate to MeshPreProcessor-based rendering
     shader.shaderRelease();
-    // restore framebuffer
-    gbuffer.unbind();
+    auto finished = scope.unwrap().finish();
+    if (!finished) {
+        VERNON_PANIC("Failed to finish geometry pass: {}", finished.unwrap_err());
+    }
 }
 
-LightingPass::LightingPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpass,
-                           const FrameBuffer &shading_framebuffer)
-    : RenderPass("Light Pass"), geometry_pass(gpass), shading_framebuffer(shading_framebuffer), context(ctx) {
+LightingPass::LightingPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpass)
+    : RenderPass("Light Pass"), geometry_pass(gpass), context(ctx) {
     shader.shaderInit(vernon_base_dir + "Vernon/shaders/deferred_shading/shading.vert",
                       vernon_base_dir + "Vernon/shaders/deferred_shading/shading.frag");
     stencil_shader.shaderInit(vernon_base_dir + "Vernon/shaders/deferred_shading/light_attenua.vert",
@@ -222,18 +239,29 @@ void LightingPass::render() {
     Scene *scene = context->scene;
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     // copy depth from gbuffer to shading buffer
-    const FrameBuffer &default_fb = scene->framebuffer();
-    int width = default_fb.width();
-    int height = default_fb.height();
+    const RenderTarget &target = scene->renderTarget();
+    int width = target.width();
+    int height = target.height();
     auto lights = scene->getLights();
-    glViewport(0, 0, width, height);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, geometry_pass->gBuffer().framebufferId());
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, default_fb.framebufferId()); // write to default framebuffer
-    glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
-
-    // bind shading frame
-    default_fb.bind();
-    glClear(GL_COLOR_BUFFER_BIT);
+    auto source_depth = geometry_pass->depthTexture().deviceViewHandle();
+    auto destination_depth = target.depth().deviceViewHandle();
+    if (!source_depth || !destination_depth) {
+        VERNON_PANIC("Failed to resolve deferred depth targets");
+    }
+    auto copied =
+        backend::Runtime::immediate().copyDepth(source_depth.unwrap(), destination_depth.unwrap(), width, height);
+    if (!copied) {
+        VERNON_PANIC("Failed to copy deferred depth: {}", copied.unwrap_err());
+    }
+    RenderScopeDescriptor scope_descriptor =
+        renderScopeDescriptor(target, AttachmentLoadOperation::Preserve, AttachmentStoreOperation::Preserve);
+    for (RenderColorAttachment &color : scope_descriptor.colors) {
+        color.load_operation = AttachmentLoadOperation::Clear;
+    }
+    auto scope = RenderTargetScope::begin(backend::Runtime::immediate(), std::move(scope_descriptor));
+    if (!scope) {
+        VERNON_PANIC("Failed to begin deferred lighting pass: {}", scope.unwrap_err());
+    }
 
     int size = derferred_lights.size();
     glDepthMask(GL_FALSE);
@@ -270,7 +298,10 @@ void LightingPass::render() {
 
     glDepthMask(GL_TRUE);
     glDisable(GL_STENCIL_TEST);
-    default_fb.unbind();
+    auto finished = scope.unwrap().finish();
+    if (!finished) {
+        VERNON_PANIC("Failed to finish deferred lighting pass: {}", finished.unwrap_err());
+    }
 }
 
 } // namespace render

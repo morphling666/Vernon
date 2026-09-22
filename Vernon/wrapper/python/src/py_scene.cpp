@@ -1,6 +1,8 @@
 #include "py_scene.h"
+#include "backends/runtime.h"
 #include "render/camera.h"
 #include "render/pass/csm.h"
+#include "render/pass/environment_pass.h"
 #include "render/pass/forward_shading.h"
 #include "render/pass/terrain_pass.h"
 
@@ -70,19 +72,11 @@ void PyScene::setupScene() {
         scene_.renderContext(), &prep, shadow_pass_->lightVPPort(), shadow_pass_->shadowMapPort());
 
     cubemap_pass_->prolog = [this]() {
-        // after shadow pass, bind default framebuffer for cubemap pass and shading pass
-        const render::FrameBuffer &framebuffer = scene_.framebuffer();
-        glViewport(0, 0, framebuffer.width(), framebuffer.height());
-        framebuffer.bind();
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        auto resumed = backend::Runtime::immediate().resume();
+        if (!resumed) {
+            VERNON_PANIC("Failed to resume Scene render target: {}", resumed.unwrap_err());
+        }
     };
-    // shadow_pass->epilog = [this]() {
-    //     // after shadow pass, bind default framebuffer for cubemap pass and shading pass
-    //     const render::FrameBuffer &framebuffer = scene_.framebuffer();
-    //     glViewport(0, 0, framebuffer.width(), framebuffer.height());
-    //     framebuffer.bind();
-    //     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    // };
     render_sys_.addDependency(shadow_pass_, cubemap_pass_);
     render_sys_.addDependency(cubemap_pass_, shading_pass_);
     // render_sys_.addDependency(shadow_pass, shading_pass);
@@ -108,12 +102,12 @@ void PyScene::setupUI(GUI &gui) {
     });
     VisualEffect &win_visual = window->visual();
 
-    // display framebuffer texture
+    // Display the Scene render target.
     win_visual.addVisualCallback([this, &gui](const Painter &painter) {
         Rectangle rect;
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene_.framebuffer().texture(GL_COLOR_ATTACHMENT0));
+        painter.fillRectImage(rect, scene_.renderTarget().color(0));
         // painter.fillRectImage(rect, ao_pass->ssaoTexture());
         // painter.fillRectImage(rect, ao_pass->ssaoBlurTexture());
         // painter.fillRectImage(rect, gbuffer_pass->normalTexture());

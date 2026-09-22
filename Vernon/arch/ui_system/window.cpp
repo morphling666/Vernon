@@ -1,12 +1,12 @@
 #include "arch/ui_system/window.h"
 #include "application.h"
-#include "backends/OpenGL/opengl_graphics_device.h"
+#include "backends/OpenGL/opengl_bootstrap.h"
+#include "backends/runtime.h"
 #include "imgui.h"
 #include "imgui_impl_opengl3.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_internal.h"
 #include "logger/logger.h"
-#include "render/graphics_runtime.h"
 
 #include <SDL3/SDL.h>
 
@@ -148,14 +148,14 @@ MainWindow::MainWindow(std::string name, int width, int height, GUIDisplayFlags 
     SDL_ShowWindow(window_);
 
     // get the actual opengl version
-    info = render::OpenGLGraphicsDevice::getOpenGLVersionInfo().value();
+    info = backend::opengl::queryVersionInfo().value();
 #if defined(IMGUI_IMPL_OPENGL_ES2) || defined(IMGUI_IMPL_OPENGL_ES3)
     glsl_version_ = "#version 300 es";
     // glsl_version_ = utils::format("#version {} es", info.glsl_version);
 #else
     glsl_version_ = utils::format("#version {}", info.glsl_version);
 #endif
-    auto initialized = render::GraphicsRuntime::initialize(render::GraphicsBackend::OpenGL);
+    auto initialized = backend::Runtime::initialize(backend::DeviceBackend::OpenGL);
     if (!initialized) {
         VERNON_PANIC("Failed to initialize graphics runtime: {}", initialized.unwrap_err());
         return;
@@ -196,7 +196,7 @@ bool MainWindow::begin() {
 
 void MainWindow::destroy() {
     if (owns_graphics_runtime_) {
-        render::GraphicsRuntime::shutdown();
+        backend::Runtime::shutdown();
         owns_graphics_runtime_ = false;
     }
     SDL_GL_DestroyContext(gl_context_);

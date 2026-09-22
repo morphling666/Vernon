@@ -1,6 +1,6 @@
 #include "cubemap_asset_manager.h"
 
-#include "render/graphics_runtime.h"
+#include "backends/runtime.h"
 
 namespace vernon::render {
 
@@ -12,7 +12,7 @@ CubeMapAssetManager::CubeMapAssetManager(std::shared_ptr<CubeMapAssetRegistry> r
     : registry_(std::move(registry)), resident_storage_(&resident_storage) {}
 
 render::TextureStorage &CubeMapAssetManager::residentStorage() const {
-    return resident_storage_ != nullptr ? *resident_storage_ : render::GraphicsRuntime::residentTextures();
+    return resident_storage_ != nullptr ? *resident_storage_ : defaultResidentStorage();
 }
 
 Result<std::shared_ptr<const CubeMapAssetData>, std::string> CubeMapAssetManager::loadCpu(const std::string &asset_id,

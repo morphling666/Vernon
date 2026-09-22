@@ -1,7 +1,9 @@
 #include "texture_storage.h"
 
-#include "render/backend/graphics_device.h"
+#include "backends/runtime.h"
 
+#include <cassert>
+#include <memory>
 #include <mutex>
 #include <type_traits>
 #include <unordered_set>
@@ -39,6 +41,151 @@ std::unordered_set<const TextureStorage *> &liveStorages() {
     return storages;
 }
 
+std::string rhiLastError(VernonRhiDevice device, const char *fallback) {
+    const VernonStringView error = vernonRhiDeviceGetLastError(device);
+    return error.data != nullptr && error.size != 0 ? std::string(error.data, error.size) : fallback;
+}
+
+template <i32 SamplerDim>
+VernonRhiSamplerDescriptor rhiSamplerDescriptor(const SamplerDescriptor<SamplerDim> &sampler) {
+    VernonRhiSamplerDescriptor descriptor{};
+    descriptor.struct_size = sizeof(descriptor);
+    descriptor.min_filter = samplerRhiMinFilter(sampler.min_filter, sampler.mipmap_mode);
+    descriptor.mag_filter = samplerRhiFilter(sampler.mag_filter);
+    descriptor.mip_filter = samplerRhiMipmapMode(sampler.mipmap_mode);
+    descriptor.address_u = samplerRhiAddressMode(sampler.address_modes[0]);
+    descriptor.address_v = samplerRhiAddressMode(sampler.address_modes[1]);
+    descriptor.address_w =
+        samplerRhiAddressMode(SamplerDim == 3 ? sampler.address_modes[2] : SamplerAddressMode::Repeat);
+    descriptor.max_anisotropy = sampler.max_anisotropy;
+    return descriptor;
+}
+
+Result<DeviceTextureHandle, std::string> createRhiImage(VernonRhiDevice device, TextureDimension dimension,
+                                                        TextureFormat format, TextureUsage usage, u32 width, u32 height,
+                                                        u32 depth, u32 mip_levels) {
+    if (width == 0 || height == 0 || depth == 0) {
+        return Err("Texture dimensions must be non-zero");
+    }
+    VernonRhiImageDescriptor image_descriptor{};
+    image_descriptor.struct_size = sizeof(image_descriptor);
+    image_descriptor.dimension = dimension == TextureDimension::Texture2D   ? VERNON_RHI_IMAGE_2D
+                                 : dimension == TextureDimension::Texture3D ? VERNON_RHI_IMAGE_3D
+                                                                            : VERNON_RHI_IMAGE_CUBE;
+    image_descriptor.format = textureRhiFormat(format);
+    image_descriptor.width = width;
+    image_descriptor.height = height;
+    image_descriptor.depth = depth;
+    image_descriptor.mip_levels = mip_levels;
+    image_descriptor.array_layers = dimension == TextureDimension::Cube ? texture_cube_face_count : 1;
+    image_descriptor.sample_count = 1;
+    image_descriptor.usage = textureRhiUsage(usage);
+    VernonRhiImage image{};
+    if (vernonRhiDeviceCreateImage(device, &image_descriptor, &image) != VERNON_RHI_STATUS_OK) {
+        return Err(rhiLastError(device, "VernonRHI failed to allocate an image"));
+    }
+    return Ok(image);
+}
+
+template <typename Descriptor>
+Result<DeviceTextureHandle, std::string> createRhiTexture(VernonRhiDevice device, const Descriptor &descriptor) {
+    if constexpr (std::is_same_v<Descriptor, Texture2DDescriptor>) {
+        return createRhiImage(device, TextureDimension::Texture2D, descriptor.format, descriptor.usage,
+                              descriptor.size[0], descriptor.size[1], 1, descriptor.mip_levels);
+    } else if constexpr (std::is_same_v<Descriptor, Texture3DDescriptor>) {
+        return createRhiImage(device, TextureDimension::Texture3D, descriptor.format, descriptor.usage,
+                              descriptor.size[0], descriptor.size[1], descriptor.size[2], descriptor.mip_levels);
+    } else {
+        return createRhiImage(device, TextureDimension::Cube, descriptor.format, descriptor.usage, descriptor.size[0],
+                              descriptor.size[0], 1, descriptor.mip_levels);
+    }
+}
+
+template <typename Upload>
+Result<Unit, std::string> uploadRhiTexture(VernonRhiDevice device, DeviceTextureHandle handle,
+                                           TextureUploadBatch<Upload> uploads) {
+    std::vector<VernonRhiImageUploadDescriptor> rhi_uploads(uploads.count);
+    for (usize upload_index = 0; upload_index < uploads.count; ++upload_index) {
+        const Upload &upload = uploads.uploads[upload_index];
+        VernonRhiImageUploadDescriptor &rhi_upload = rhi_uploads[upload_index];
+        rhi_upload.struct_size = sizeof(rhi_upload);
+        rhi_upload.mip_level = upload.mip_level;
+        rhi_upload.array_layer = upload.array_layer;
+        rhi_upload.aspect = textureRhiAspect(upload.aspect);
+        rhi_upload.offset_x = upload.offset[0];
+        rhi_upload.offset_y = upload.offset[1];
+        if constexpr (std::is_same_v<Upload, Texture3DUploadDescriptor>) {
+            rhi_upload.offset_z = upload.offset[2];
+            rhi_upload.depth = upload.size[2];
+        } else {
+            rhi_upload.offset_z = 0;
+            rhi_upload.depth = 1;
+        }
+        rhi_upload.width = upload.size[0];
+        rhi_upload.height = upload.size[1];
+        rhi_upload.source_format = textureRhiDataFormat(upload.data_format);
+        rhi_upload.source_type = textureRhiDataType(upload.data_type);
+        rhi_upload.data = upload.data;
+    }
+    if (vernonRhiDeviceUploadImage(device, handle, rhi_uploads.data(), rhi_uploads.size()) != VERNON_RHI_STATUS_OK) {
+        return Err(rhiLastError(device, "VernonRHI failed to upload an image"));
+    }
+    return Ok(unit);
+}
+
+Result<DeviceTextureViewHandle, std::string> createRhiTextureView(VernonRhiDevice device,
+                                                                  const TextureViewDescriptor &descriptor) {
+    if (!validTextureEnum(descriptor.dimension) || !validTextureEnum(descriptor.format) ||
+        !validTextureAspect(descriptor.aspects) ||
+        !textureAspectContains(textureAspects(descriptor.format), descriptor.aspects) ||
+        descriptor.mip_level_count == 0 || descriptor.array_layer_count == 0) {
+        return Err("Texture view descriptor is invalid");
+    }
+    VernonRhiImageViewDescriptor rhi_descriptor{};
+    rhi_descriptor.struct_size = sizeof(rhi_descriptor);
+    rhi_descriptor.image = descriptor.texture;
+    rhi_descriptor.dimension = descriptor.dimension == TextureDimension::Texture2D   ? VERNON_RHI_IMAGE_2D
+                               : descriptor.dimension == TextureDimension::Texture3D ? VERNON_RHI_IMAGE_3D
+                                                                                     : VERNON_RHI_IMAGE_CUBE;
+    rhi_descriptor.format = textureRhiFormat(descriptor.format);
+    rhi_descriptor.aspects = textureRhiAspect(descriptor.aspects);
+    rhi_descriptor.base_mip_level = descriptor.base_mip_level;
+    rhi_descriptor.mip_level_count = descriptor.mip_level_count;
+    rhi_descriptor.base_array_layer = descriptor.base_array_layer;
+    rhi_descriptor.array_layer_count = descriptor.array_layer_count;
+    DeviceTextureViewHandle handle{};
+    if (vernonRhiDeviceCreateImageView(device, &rhi_descriptor, &handle) != VERNON_RHI_STATUS_OK) {
+        return Err(rhiLastError(device, "VernonRHI failed to create a texture image view"));
+    }
+    return Ok(handle);
+}
+
+template <typename Sampler>
+Result<DeviceSamplerHandle, std::string> createRhiSampler(VernonRhiDevice device, const Sampler &sampler) {
+    if (!validSamplerDescriptor(sampler)) {
+        return Err("Invalid sampler descriptor");
+    }
+    const VernonRhiSamplerDescriptor rhi_descriptor = rhiSamplerDescriptor(sampler);
+    DeviceSamplerHandle handle{};
+    if (vernonRhiDeviceCreateSampler(device, &rhi_descriptor, &handle) != VERNON_RHI_STATUS_OK) {
+        return Err(rhiLastError(device, "VernonRHI failed to create a sampler"));
+    }
+    return Ok(handle);
+}
+
+template <typename Sampler>
+Result<Unit, std::string> setRhiTextureSampler(VernonRhiDevice device, DeviceTextureHandle texture,
+                                               const Sampler &sampler) {
+    if (!validSamplerDescriptor(sampler)) {
+        return Err("Invalid sampler descriptor");
+    }
+    const VernonRhiSamplerDescriptor rhi_descriptor = rhiSamplerDescriptor(sampler);
+    if (vernonRhiDeviceSetImageSampler(device, texture, &rhi_descriptor) != VERNON_RHI_STATUS_OK) {
+        return Err(rhiLastError(device, "VernonRHI failed to set a texture compatibility sampler"));
+    }
+    return Ok(unit);
+}
+
 } // namespace
 
 TextureStorage::TextureStorage() {
@@ -71,7 +218,7 @@ TextureResource::~TextureResource() {
     }
 }
 
-ResidentTextureStorage::ResidentTextureStorage(GraphicsDevice &device)
+ResidentTextureStorage::ResidentTextureStorage(VernonRhiDevice device)
     : device_(device), state_(std::make_unique<State>()) {}
 
 ResidentTextureStorage::~ResidentTextureStorage() {
@@ -140,7 +287,7 @@ ResidentTextureStorage::createTyped(const Descriptor &descriptor, const Sampler 
             }
         }
     }
-    auto created = device_.createTexture(descriptor);
+    auto created = createRhiTexture(device_, descriptor);
     if (!created) {
         return Err(std::move(created).unwrap_err());
     }
@@ -167,47 +314,46 @@ ResidentTextureStorage::createTyped(const Descriptor &descriptor, const Sampler 
         view_descriptor.array_layer_count = texture_cube_face_count;
     }
     view_descriptor.aspects = textureAspects(descriptor.format);
-    auto created_view = device_.createTextureView(view_descriptor);
+    auto created_view = createRhiTextureView(device_, view_descriptor);
     if (!created_view) {
         const std::string error = std::move(created_view).unwrap_err();
-        (void)device_.destroyTexture(device_handle);
+        (void)vernonRhiDeviceDestroyImage(device_, device_handle);
         return Err(error);
     }
     const DeviceTextureViewHandle view_handle = std::move(created_view).unwrap();
-    auto created_sampler = device_.createSampler(sampler);
+    auto created_sampler = createRhiSampler(device_, sampler);
     if (!created_sampler) {
         const std::string error = std::move(created_sampler).unwrap_err();
-        (void)device_.destroyTextureView(view_handle);
-        (void)device_.destroyTexture(device_handle);
+        (void)vernonRhiDeviceDestroyImageView(device_, view_handle);
+        (void)vernonRhiDeviceDestroyImage(device_, device_handle);
         return Err(error);
     }
     const DeviceSamplerHandle sampler_handle = std::move(created_sampler).unwrap();
     // Legacy bindTexture still reads OpenGL's texture-local sampling state.
     // Keep that compatibility state synchronized without conflating the
     // independently owned sampler handle used by Program bindings.
-    auto applied_sampler = device_.setTextureSampler(device_handle, sampler);
+    auto applied_sampler = setRhiTextureSampler(device_, device_handle, sampler);
     if (!applied_sampler) {
         const std::string error = std::move(applied_sampler).unwrap_err();
-        (void)device_.destroySampler(sampler_handle);
-        (void)device_.destroyTextureView(view_handle);
-        (void)device_.destroyTexture(device_handle);
+        (void)vernonRhiDeviceDestroySampler(device_, sampler_handle);
+        (void)vernonRhiDeviceDestroyImageView(device_, view_handle);
+        (void)vernonRhiDeviceDestroyImage(device_, device_handle);
         return Err(error);
     }
-    auto uploaded = device_.uploadTexture(device_handle, uploads);
+    auto uploaded = uploadRhiTexture(device_, device_handle, uploads);
     if (!uploaded) {
         const std::string error = std::move(uploaded).unwrap_err();
-        (void)device_.destroySampler(sampler_handle);
-        (void)device_.destroyTextureView(view_handle);
-        (void)device_.destroyTexture(device_handle);
+        (void)vernonRhiDeviceDestroySampler(device_, sampler_handle);
+        (void)vernonRhiDeviceDestroyImageView(device_, view_handle);
+        (void)vernonRhiDeviceDestroyImage(device_, device_handle);
         return Err(error);
     }
     if (generate_mipmaps && mip_levels > 1) {
-        auto generated = device_.generateMipmaps(device_handle);
-        if (!generated) {
-            const std::string error = std::move(generated).unwrap_err();
-            (void)device_.destroySampler(sampler_handle);
-            (void)device_.destroyTextureView(view_handle);
-            (void)device_.destroyTexture(device_handle);
+        if (vernonRhiDeviceGenerateImageMipmaps(device_, device_handle) != VERNON_RHI_STATUS_OK) {
+            const std::string error = rhiLastError(device_, "VernonRHI failed to generate image mipmaps");
+            (void)vernonRhiDeviceDestroySampler(device_, sampler_handle);
+            (void)vernonRhiDeviceDestroyImageView(device_, view_handle);
+            (void)vernonRhiDeviceDestroyImage(device_, device_handle);
             return Err(error);
         }
     }
@@ -272,12 +418,15 @@ Result<Unit, std::string> ResidentTextureStorage::bind(StorageTextureHandle hand
     if (texture_slot == nullptr) {
         return Err("Stale resident texture allocation");
     }
-    return device_.bindTexture(texture_slot->device_handle, texture_unit);
+    if (vernonRhiDeviceBindImage(device_, texture_slot->device_handle, texture_unit) != VERNON_RHI_STATUS_OK) {
+        return Err(rhiLastError(device_, "VernonRHI failed to bind an image"));
+    }
+    return Ok(unit);
 }
 
 Result<DeviceTextureHandle, std::string> ResidentTextureStorage::deviceHandle(StorageTextureHandle handle) const {
     const Slot *texture_slot = slot(handle);
-    if (texture_slot == nullptr || !device_.valid(texture_slot->device_handle)) {
+    if (texture_slot == nullptr || vernonRhiDeviceIsImageValid(device_, texture_slot->device_handle) == 0) {
         return Err("Stale resident texture allocation");
     }
     return Ok(texture_slot->device_handle);
@@ -308,19 +457,24 @@ Result<u64, std::string> ResidentTextureStorage::nativeHandle(StorageTextureHand
     if (texture_slot == nullptr) {
         return Err("Stale resident texture allocation");
     }
-    return device_.nativeHandle(texture_slot->device_handle);
+    u64 native_handle = 0;
+    if (vernonRhiDeviceGetImageNativeHandle(device_, texture_slot->device_handle, &native_handle) !=
+        VERNON_RHI_STATUS_OK) {
+        return Err(rhiLastError(device_, "VernonRHI failed to query an image native handle"));
+    }
+    return Ok(native_handle);
 }
 
 bool ResidentTextureStorage::valid(StorageTextureHandle handle) const {
     const Slot *texture_slot = slot(handle);
-    return texture_slot != nullptr && device_.valid(texture_slot->device_handle);
+    return texture_slot != nullptr && vernonRhiDeviceIsImageValid(device_, texture_slot->device_handle) != 0;
 }
 
 void ResidentTextureStorage::flush() {
     for (const State::DeferredRelease &release : state_->deferred_releases) {
-        (void)device_.destroySampler(release.sampler);
-        (void)device_.destroyTextureView(release.view);
-        (void)device_.destroyTexture(release.image);
+        (void)vernonRhiDeviceDestroySampler(device_, release.sampler);
+        (void)vernonRhiDeviceDestroyImageView(device_, release.view);
+        (void)vernonRhiDeviceDestroyImage(device_, release.image);
     }
     state_->deferred_releases.clear();
 }
@@ -369,5 +523,76 @@ Result<DeviceSamplerHandle, std::string> VirtualTextureStorage::deviceSamplerHan
 Result<u64, std::string> VirtualTextureStorage::nativeHandle(StorageTextureHandle) const {
     return Err("Unsupported: virtual texture storage has no native handles");
 }
+
+namespace {
+
+std::mutex &defaultStorageMutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
+std::unique_ptr<ResidentTextureStorage> &defaultResidentPtr() {
+    static std::unique_ptr<ResidentTextureStorage> storage;
+    return storage;
+}
+
+std::unique_ptr<VirtualTextureStorage> &defaultVirtualPtr() {
+    static std::unique_ptr<VirtualTextureStorage> storage;
+    return storage;
+}
+
+void releaseDefaultTextureStorage() {
+    const std::lock_guard<std::mutex> lock(defaultStorageMutex());
+    if (defaultVirtualPtr()) {
+        defaultVirtualPtr()->clear();
+        defaultVirtualPtr()->flush();
+        defaultVirtualPtr().reset();
+    }
+    if (defaultResidentPtr()) {
+        defaultResidentPtr()->clear();
+        defaultResidentPtr()->flush();
+        defaultResidentPtr().reset();
+    }
+}
+
+} // namespace
+
+ResidentTextureStorage &defaultResidentStorage() {
+    assert(backend::Runtime::initialized());
+    const std::lock_guard<std::mutex> lock(defaultStorageMutex());
+    if (!defaultResidentPtr()) {
+        defaultResidentPtr() = std::make_unique<ResidentTextureStorage>(backend::Runtime::rhiDevice());
+    }
+    return *defaultResidentPtr();
+}
+
+VirtualTextureStorage &defaultVirtualStorage() {
+    assert(backend::Runtime::initialized());
+    const std::lock_guard<std::mutex> lock(defaultStorageMutex());
+    if (!defaultVirtualPtr()) {
+        defaultVirtualPtr() = std::make_unique<VirtualTextureStorage>();
+    }
+    return *defaultVirtualPtr();
+}
+
+void flushDefaultTextureStorage() {
+    const std::lock_guard<std::mutex> lock(defaultStorageMutex());
+    if (defaultVirtualPtr()) {
+        defaultVirtualPtr()->flush();
+    }
+    if (defaultResidentPtr()) {
+        defaultResidentPtr()->flush();
+    }
+}
+
+namespace {
+
+const bool register_default_texture_storage_hooks = [] {
+    backend::Runtime::addPreShutdownHook(&releaseDefaultTextureStorage);
+    backend::Runtime::addFrameEndHook(&flushDefaultTextureStorage);
+    return true;
+}();
+
+} // namespace
 
 } // namespace vernon::render

@@ -3,7 +3,7 @@
 
 #include "AVL.h"
 #include "geometry/volume_mesh/polygon_mesh.h"
-#include "render/framebuffer.h"
+#include "render/render_target.h"
 #include "render/shader.h"
 
 #include <functional>
@@ -90,7 +90,7 @@ public:
         display_mode = 0;
     }
     void randomMovePoints();
-    void genRandomPoint(const render::FrameBuffer &framebuffer, size_t number);
+    void genRandomPoint(const render::RenderTarget &framebuffer, size_t number);
     void genDelaunay(std::unordered_map<int, Eigen::Vector3f> &points);
     void genDVPair();
     void genDVPair(std::vector<Eigen::Vector3f> &points);
@@ -100,10 +100,10 @@ public:
     std::shared_ptr<PolygonMesh> &getVoronoi() { return VoronoiMesh; }
     void improveMesh();
     void generate(float guideline);
-    void drawPoints(const render::FrameBuffer &framebuffer, render::Shader &shader);
+    void drawPoints(const render::RenderTarget &framebuffer, render::Shader &shader);
     void setDisplay(bool is_displayed, int mode);
-    void draw(const render::FrameBuffer &framebuffer, render::Shader &shader);
-    void drawBeachLine(const render::FrameBuffer &framebuffer, render::Shader &shader);
+    void draw(const render::RenderTarget &framebuffer, render::Shader &shader);
+    void drawBeachLine(const render::RenderTarget &framebuffer, render::Shader &shader);
     // void getPoints(GLFWwindow *window, int button, int action, int mods);
     // void getBeachLine(GLFWwindow *window, double x, double y);
     ~Voronoi() {}

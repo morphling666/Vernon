@@ -1,80 +1,23 @@
 #include "texture.h"
-#include "backends/OpenGL/opengl_graphics_device.h"
-#include "render/graphics_runtime.h"
+
+#include "backends/OpenGL/opengl_impl.h"
 
 namespace vernon::render {
-namespace {
-
-template <typename Descriptor, typename Sampler, typename Upload>
-Result<std::shared_ptr<TextureResource>, std::string>
-createResource(TextureStorage &storage, const Descriptor &descriptor, const Sampler &sampler,
-               TextureUploadBatch<Upload> uploads, bool generate_mipmaps) {
-    auto allocation = storage.create(descriptor, sampler, uploads, generate_mipmaps);
-    if (!allocation) {
-        return Err(std::move(allocation).unwrap_err());
-    }
-    auto resource = std::make_shared<TextureResource>();
-    resource->owner = &storage;
-    resource->allocation = std::move(allocation).unwrap();
-    return Ok(std::move(resource));
-}
-
-} // namespace
-
-Result<std::shared_ptr<TextureResource>, std::string>
-createTextureResource(TextureStorage &storage, const Texture2DDescriptor &descriptor,
-                      const SamplerDescriptor2D &sampler, Texture2DUploadBatch uploads, bool generate_mipmaps) {
-    return createResource(storage, descriptor, sampler, uploads, generate_mipmaps);
-}
-
-Result<std::shared_ptr<TextureResource>, std::string>
-createTextureResource(TextureStorage &storage, const Texture3DDescriptor &descriptor,
-                      const SamplerDescriptor3D &sampler, Texture3DUploadBatch uploads, bool generate_mipmaps) {
-    return createResource(storage, descriptor, sampler, uploads, generate_mipmaps);
-}
-
-Result<std::shared_ptr<TextureResource>, std::string>
-createTextureResource(TextureStorage &storage, const TextureCubeMapDescriptor &descriptor,
-                      const SamplerDescriptor3D &sampler, TextureCubeUploadBatch uploads, bool generate_mipmaps) {
-    return createResource(storage, descriptor, sampler, uploads, generate_mipmaps);
-}
-
-GLuint TextureTrait::textureId() const {
+u32 TextureTrait::textureId() const {
     if (resource_ == nullptr) {
         return 0;
     }
     if (resource_->owner == nullptr) {
-        return static_cast<GLuint>(resource_->compatibility_native_handle);
+        return static_cast<u32>(resource_->compatibility_native_handle);
     }
     if (!TextureStorage::isLive(resource_->owner)) {
         return 0;
     }
     auto native = resource_->owner->nativeHandle(resource_->allocation);
-    return native ? static_cast<GLuint>(native.unwrap()) : 0;
+    return native ? static_cast<u32>(native.unwrap()) : 0;
 }
 
-Result<DeviceTextureHandle, std::string> TextureTrait::deviceHandle() const {
-    if (resource_ == nullptr || resource_->owner == nullptr || !TextureStorage::isLive(resource_->owner)) {
-        return Err("Texture is not backed by a live VernonRHI allocation");
-    }
-    return resource_->owner->deviceHandle(resource_->allocation);
-}
-
-Result<DeviceTextureViewHandle, std::string> TextureTrait::deviceViewHandle() const {
-    if (resource_ == nullptr || resource_->owner == nullptr || !TextureStorage::isLive(resource_->owner)) {
-        return Err("Texture is not backed by a live VernonRHI allocation");
-    }
-    return resource_->owner->deviceViewHandle(resource_->allocation);
-}
-
-Result<DeviceSamplerHandle, std::string> TextureTrait::deviceSamplerHandle() const {
-    if (resource_ == nullptr || resource_->owner == nullptr || !TextureStorage::isLive(resource_->owner)) {
-        return Err("Texture is not backed by a live VernonRHI allocation");
-    }
-    return resource_->owner->deviceSamplerHandle(resource_->allocation);
-}
-
-void TextureTrait::bindTexture(GLenum texture_unit) const {
+void TextureTrait::bindTexture(u32 texture_unit) const {
     if (!valid()) {
         return;
     }
@@ -88,7 +31,12 @@ void TextureTrait::bindTexture(GLenum texture_unit) const {
     glBindTexture(compatibility_target_, static_cast<GLuint>(resource_->compatibility_native_handle));
 }
 
-void TextureTrait::adoptCompatibilityTexture(GLuint texture_id, GLenum target) {
+void TextureTrait::bindTexture(u32 texture_unit, u32 target_type, u32 texture_id) {
+    glActiveTexture(texture_unit);
+    glBindTexture(target_type, texture_id);
+}
+
+void TextureTrait::adoptCompatibilityTexture(u32 texture_id, u32 target) {
     auto resource = std::make_shared<TextureResource>();
     resource->compatibility_native_handle = texture_id;
     resource->compatibility_release = [](u64 native_handle) {
@@ -99,9 +47,9 @@ void TextureTrait::adoptCompatibilityTexture(GLuint texture_id, GLenum target) {
     resource_ = std::move(resource);
 }
 
-template <> TextureStorage &Texture<2>::defaultStorage() { return GraphicsRuntime::residentTextures(); }
+template <> TextureStorage &Texture<2>::defaultStorage() { return defaultResidentStorage(); }
 
-template <> TextureStorage &Texture<3>::defaultStorage() { return GraphicsRuntime::residentTextures(); }
+template <> TextureStorage &Texture<3>::defaultStorage() { return defaultResidentStorage(); }
 
 TextureCubeMap::TextureCubeMap() {
     compatibility_target_ = GL_TEXTURE_CUBE_MAP;
@@ -122,7 +70,7 @@ Result<Unit, std::string> TextureCubeMap::createTexture(TextureStorage &storage,
     return Ok(unit);
 }
 
-void TextureBuffer::create(GLuint buffer_id, GLenum internal_format) {
+void TextureBuffer::create(u32 buffer_id, u32 internal_format) {
     GLuint texture_id = 0;
     glGenTextures(1, &texture_id);
     glBindTexture(GL_TEXTURE_BUFFER, texture_id);

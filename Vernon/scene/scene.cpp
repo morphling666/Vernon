@@ -1,10 +1,11 @@
 #include "scene/scene.h"
 #include "logger/logger.h"
 #include "render/pass/render_group.h"
+#include "render/texture_storage.h"
 
 namespace vernon {
 
-Scene::Scene(std::string name) : name_(std::move(name)) {
+Scene::Scene(std::string name) : name_(std::move(name)), render_target_(render::defaultResidentStorage()) {
     if (!name_.length()) {
         name_ = "Scene";
     }
@@ -14,21 +15,39 @@ Scene::Scene(std::string name) : name_(std::move(name)) {
     renderers_.emplace_back(std::make_unique<render::SurfaceMeshRenderer>());
     render::Texture2DDescriptor descriptor;
     descriptor.format = render::TextureFormat::RGBA16Float;
-    descriptor.usage = render::TextureUsage::Sampled | render::TextureUsage::ColorAttachment;
-    descriptor.size = {static_cast<u32>(framebuffer_.width()), static_cast<u32>(framebuffer_.height())};
+    descriptor.usage =
+        render::TextureUsage::Sampled | render::TextureUsage::ColorAttachment | render::TextureUsage::TransferSource;
+    descriptor.size = {render_target_.width(), render_target_.height()};
     render::SamplerDescriptor2D sampler;
     sampler.address_modes = {render::SamplerAddressMode::ClampToEdge, render::SamplerAddressMode::ClampToEdge};
-    // build pattern to intialize framebuffer
-    framebuffer_.attachTexture(descriptor, GL_COLOR_ATTACHMENT0, sampler)
-        .attachRenderBuffer(GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL_ATTACHMENT)
-        .build();
+    render::Texture2DDescriptor depth_descriptor;
+    depth_descriptor.size = descriptor.size;
+    depth_descriptor.format = render::TextureFormat::D32FloatS8UInt;
+    depth_descriptor.usage = render::TextureUsage::Sampled | render::TextureUsage::DepthStencilAttachment |
+                             render::TextureUsage::TransferSource;
+    auto attached = render_target_.attachColor(0, descriptor, sampler);
+    if (!attached) {
+        VERNON_PANIC("Failed to create Scene color target: {}", attached.unwrap_err());
+    }
+    attached = render_target_.attachDepth(depth_descriptor);
+    if (!attached) {
+        VERNON_PANIC("Failed to create Scene depth target: {}", attached.unwrap_err());
+    }
 }
 
-int Scene::width() const { return framebuffer_.width(); }
+int Scene::width() const { return static_cast<int>(render_target_.width()); }
 
-int Scene::height() const { return framebuffer_.height(); }
+int Scene::height() const { return static_cast<int>(render_target_.height()); }
 
-void Scene::resize(int width, int height) { framebuffer_.resize(width, height); }
+void Scene::resize(int width, int height) {
+    if (width <= 0 || height <= 0) {
+        VERNON_PANIC("Scene render target extent must be positive");
+    }
+    auto resized = render_target_.resize(static_cast<u32>(width), static_cast<u32>(height));
+    if (!resized) {
+        VERNON_PANIC("Failed to resize Scene render target: {}", resized.unwrap_err());
+    }
+}
 
 geometry::AxisAlignedBound3f Scene::getBoundBox() const { return bvh_.getRootBoundBox(); }
 

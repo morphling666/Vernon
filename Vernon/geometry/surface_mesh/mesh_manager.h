@@ -7,6 +7,7 @@
 #include "utils/types.h"
 #include <Eigen/Eigen>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace vernon::geometry {
@@ -45,28 +46,36 @@ struct VertexAttrTag {
         // customzed type use tagtype=10
     };
     VertexAttrTag() = default;
-    VertexAttrTag(Kind kind, u32 slot_id = 0);
-    VertexAttrTag(std::string attr_key, DataType dtype, u8 shape0, u8 shape1 = 1, u32 slot_id = 0);
+    VertexAttrTag(Kind kind, u32 slot_id = 0) : kind_(kind), slot_id_(slot_id) {}
+    VertexAttrTag(std::string attr_key, DataType dtype, u8 shape0, u8 shape1 = 1, u32 slot_id = 0)
+        : kind_(getCustomzedKind(dtype, shape0, shape1)), slot_id_(slot_id), attr_key_(std::move(attr_key)) {}
 
-    bool operator==(const VertexAttrTag &tag) const;
+    bool operator==(const VertexAttrTag &tag) const {
+        if (kind_ != tag.kind_ || slot_id_ != tag.slot_id_) {
+            return false;
+        }
+        return !attr_key_.has_value() || attr_key_.value() == tag.attr_key_.value();
+    }
 
-    DataType getDataType() const;
+    DataType getDataType() const { return static_cast<DataType>((kind_ >> 8) & 0x000000ff); }
 
-    u32 elemNum() const;
+    u32 elemNum() const { return getShape0() * getShape1(); }
 
-    std::pair<u32, u32> getShape() const;
+    std::pair<u32, u32> getShape() const { return {getShape0(), getShape1()}; }
 
-    u32 kind() const;
+    u32 kind() const { return kind_; }
 
-    u32 slotId() const;
+    u32 slotId() const { return slot_id_; }
 
-    const Option<std::string> &attrKey() const;
+    const Option<std::string> &attrKey() const { return attr_key_; }
 
 private:
-    u32 getShape0() const;
-    u32 getShape1() const;
+    u32 getShape0() const { return kind_ >> 24; }
+    u32 getShape1() const { return (kind_ >> 16) & 0x000000ff; }
 
-    u32 getCustomzedKind(DataType dtype, u8 shape0, u8 shape1) const;
+    u32 getCustomzedKind(DataType dtype, u8 shape0, u8 shape1) const {
+        return static_cast<u32>(shape0) << 24 | static_cast<u32>(shape1) << 16 | static_cast<u32>(dtype) << 8 | 10;
+    }
 
     u32 kind_{Position};
     // allow one kind attr have multiple slots, uvs may need

@@ -2,7 +2,7 @@
 #define VERNON_TESTS_COMMON_H
 
 #include "arch/ui_system/application.h"
-#include "render/opengl_readback.h"
+#include "render/readback.h"
 #include "scene/scene.h"
 #include "utils/format.hpp"
 #include <filesystem>
@@ -16,7 +16,7 @@ protected:
     Application test_app;
 };
 
-/// Sets up a GUI window that displays the scene framebuffer with auto-resize
+/// Sets up a GUI window that displays the Scene render target with auto-resize
 /// and FPS overlay. Returns the Window pointer for further customization.
 inline Window *setupSceneViewer(Application &app, Scene &scene, const std::string &title = "Viewer") {
     GUI *gui = app.getGUI();
@@ -36,19 +36,22 @@ inline Window *setupSceneViewer(Application &app, Scene &scene, const std::strin
         Rectangle rect;
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene.framebuffer().texture(GL_COLOR_ATTACHMENT0));
+        painter.fillRectImage(rect, scene.renderTarget().color(0));
         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
         painter.fillRectText(text_rect, utils::format("fps: {}", gui->fps()));
     });
     return window;
 }
 
-/// Runs the application for N frames and captures the given framebuffer as a cv::Mat.
-inline cv::Mat runAndCapture(Application &app, const render::FrameBuffer &fb, int num_frames = 5) {
+inline cv::Mat runAndCapture(Application &app, const render::RenderTarget &target, int num_frames = 5) {
     for (int i = 0; i < num_frames; ++i) {
         app.update();
     }
-    return render::captureFrameBuffer(fb);
+    auto captured = render::captureRenderTarget(target);
+    if (!captured) {
+        VERNON_PANIC("Failed to capture RenderTarget: {}", captured.unwrap_err());
+    }
+    return std::move(captured).unwrap();
 }
 
 /// Runs the application for N frames and captures the given texture as a cv::Mat.
@@ -56,17 +59,26 @@ inline cv::Mat runAndCapture(Application &app, const render::Texture2D &tex, int
     for (int i = 0; i < num_frames; ++i) {
         app.update();
     }
-    return render::captureTexture(tex);
+    auto captured = render::captureTexture(tex);
+    if (!captured) {
+        VERNON_PANIC("Failed to capture texture: {}", captured.unwrap_err());
+    }
+    return std::move(captured).unwrap();
 }
 
-/// Runs the application for N frames and captures the default framebuffer (window backbuffer).
+/// Runs the application for N frames and captures the default window surface.
 inline cv::Mat runAndCapture(Application &app, int num_frames = 5) {
     for (int i = 0; i < num_frames; ++i) {
         app.update();
     }
     GUI *gui = app.getGUI();
     const auto &dpi = gui->dpi();
-    return render::captureDefaultFrameBuffer(gui->width() * dpi.x(), gui->height() * dpi.y());
+    auto captured = render::captureDefaultRenderSurface(static_cast<u32>(gui->width() * dpi.x()),
+                                                        static_cast<u32>(gui->height() * dpi.y()));
+    if (!captured) {
+        VERNON_PANIC("Failed to capture default render surface: {}", captured.unwrap_err());
+    }
+    return std::move(captured).unwrap();
 }
 
 /// Returns true if the UPDATE_GOLDEN environment variable is set (e.g. UPDATE_GOLDEN=1).

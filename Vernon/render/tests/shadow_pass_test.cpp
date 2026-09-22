@@ -81,7 +81,7 @@ TEST_F(ShadowPassTest, ShadowMapMultiSlice) {
     }
 
     setupSceneViewer(test_app, scene, "Shadow Map (3 slices)");
-    auto captured = runAndCapture(test_app, scene.framebuffer());
+    auto captured = runAndCapture(test_app, scene.renderTarget());
     goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/shadow_3slice.png");
     // test_app.run();
 }

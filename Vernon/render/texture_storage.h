@@ -15,7 +15,6 @@
 
 namespace vernon::render {
 
-class GraphicsDevice;
 using DeviceTextureHandle = VernonRhiImage;
 using DeviceTextureViewHandle = VernonRhiImageView;
 using DeviceSamplerHandle = VernonRhiSampler;
@@ -438,7 +437,7 @@ struct TextureResource {
 
 class ResidentTextureStorage final : public TextureStorage {
 public:
-    explicit ResidentTextureStorage(GraphicsDevice &device);
+    explicit ResidentTextureStorage(VernonRhiDevice device);
     ResidentTextureStorage(const ResidentTextureStorage &) = delete;
     ResidentTextureStorage &operator=(const ResidentTextureStorage &) = delete;
     ResidentTextureStorage(ResidentTextureStorage &&) = delete;
@@ -475,14 +474,14 @@ private:
     Result<StorageTextureHandle, std::string> createTyped(const Descriptor &descriptor, const Sampler &sampler,
                                                           TextureUploadBatch<Upload> uploads, bool generate_mipmaps);
 
-    GraphicsDevice &device_;
+    VernonRhiDevice device_{};
     std::unique_ptr<State> state_;
     usize active_resource_count_{0};
 };
 
 class VirtualTextureStorage final : public TextureStorage {
 public:
-    explicit VirtualTextureStorage(GraphicsDevice &device) : device_(device) {}
+    VirtualTextureStorage() = default;
 
     Result<StorageTextureHandle, std::string> create(const Texture2DDescriptor &descriptor,
                                                      const SamplerDescriptor2D &sampler, Texture2DUploadBatch uploads,
@@ -505,10 +504,14 @@ public:
     void flush() override {}
     void clear() override {}
     usize activeResourceCount() const override { return 0; }
-
-private:
-    GraphicsDevice &device_;
 };
+
+/// Process-local storages bound to `backend::Runtime`. Lazily created on first
+/// use and released by a Runtime pre-shutdown hook. Frame deferred deletes run
+/// through `backend::Runtime::flush()` via a frame-end hook.
+ResidentTextureStorage &defaultResidentStorage();
+VirtualTextureStorage &defaultVirtualStorage();
+void flushDefaultTextureStorage();
 
 } // namespace vernon::render
 

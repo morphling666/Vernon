@@ -30,7 +30,7 @@ protected:
     int depth;
     std::unique_ptr<geometry::Voronoi> voro;
     geometry::PolygonMesh *terrain;
-    std::vector<GLfloat> render_buffer;
+    std::vector<float> render_buffer;
     std::vector<int> ridge_edges;
     std::vector<int> river_edges;
     std::unique_ptr<Graph> ridge_graph;

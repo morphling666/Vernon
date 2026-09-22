@@ -112,7 +112,7 @@ struct GLTFPrimitive {
      4 TRIANGLES
      5 TRIANGLE_STRIP
      6 TRIANGLE_FAN */
-    GLenum mode;
+    u32 mode;
 };
 
 struct GLTFMesh {

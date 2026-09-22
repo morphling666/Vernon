@@ -1,4 +1,6 @@
 #include "delaunay3D.h"
+
+#include "backends/OpenGL/opengl_impl.h"
 #include "render/camera.h"
 
 namespace vernon {

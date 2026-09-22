@@ -1,7 +1,7 @@
 #ifndef VERNON_PROGRAM_ASSET_H
 #define VERNON_PROGRAM_ASSET_H
 
-#include "program/program_runtime.h"
+#include "program/core/program_runtime.h"
 #include "utils/result.hpp"
 #include "utils/types.h"
 
@@ -15,6 +15,8 @@
 #include <vector>
 
 namespace vernon::program {
+
+struct ProgramGraphState;
 
 struct ProgramParameter {
     u32 slot{};
@@ -36,6 +38,7 @@ public:
 
 private:
     friend class ProgramAsset;
+    friend class ProgramGraph;
     using Value = std::variant<bool, i32, u32, f32, f64>;
     struct Entry {
         std::string name;
@@ -49,6 +52,11 @@ private:
 
 class ProgramTensorView {
 public:
+    ProgramTensorView(const ProgramTensorView &) = default;
+    ProgramTensorView &operator=(const ProgramTensorView &) = default;
+    ProgramTensorView(ProgramTensorView &&) noexcept = default;
+    ProgramTensorView &operator=(ProgramTensorView &&) noexcept = default;
+
     static ProgramTensorView host(const void *data, VernonDataType dtype, VernonValueAccess access,
                                   std::vector<u64> shape, std::vector<i64> byte_strides, usize byte_size,
                                   usize byte_offset = 0);
@@ -62,6 +70,7 @@ public:
 
 private:
     friend class ProgramBindingSet;
+    friend class ProgramPullback;
     friend class ProgramTensor;
     ProgramTensorView(const void *host_data, VernonDataType dtype, VernonValueAccess access, std::vector<u64> shape,
                       std::vector<i64> byte_strides, usize byte_offset, usize byte_size);
@@ -129,14 +138,21 @@ public:
 private:
     friend class ProgramAsset;
     friend class ProgramBindingSet;
+    friend class ProgramGraph;
+    friend class ProgramInvocation;
     ProgramExecutable(SharedProgramRuntime runtime, VernonProgramExecutable *executable,
                       std::vector<ProgramParameter> parameters,
-                      std::vector<VernonProgramGraphicsControlsView> graphics_controls);
+                      std::vector<VernonProgramGraphicsControlsView> graphics_controls,
+                      std::shared_ptr<ProgramGraphState> graph_state = {});
+    static Result<std::shared_ptr<ProgramExecutable>, std::string>
+    create(SharedProgramRuntime runtime, VernonProgramExecutable *executable,
+           std::shared_ptr<ProgramGraphState> graph_state = {});
 
     SharedProgramRuntime runtime_;
     VernonProgramExecutable *executable_{};
     std::vector<ProgramParameter> parameters_;
     std::vector<VernonProgramGraphicsControlsView> graphics_controls_;
+    std::shared_ptr<ProgramGraphState> graph_state_;
 };
 
 class ProgramAsset {
@@ -151,6 +167,7 @@ public:
     Result<std::shared_ptr<ProgramExecutable>, std::string> resolve(const ProgramVariant &variant) const;
 
 private:
+    friend class ProgramGraph;
     Result<std::shared_ptr<ProgramExecutable>, std::string> resolve(const VernonProgramVariantSelector *selector) const;
 
     std::string id_;

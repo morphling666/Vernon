@@ -4,6 +4,7 @@
 
 #include "geometry/volume_mesh/polygon_mesh.h"
 #include "render_pass.h"
+#include "shader.h"
 
 #include <functional>
 
@@ -31,13 +32,11 @@ public:
     void renderGeodesic(Scene *scene);
     void renderSilhouette(Scene *scene);
     void renderShadow();
-    void renderGbuffer();
     void hightlightVertices(std::unordered_set<int> &v_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
     void hightlightEdges(std::unordered_set<uint64_t> &e_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
     void hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
     void setMVP(const Eigen::Matrix4f &MVP) { lightMVP = MVP; }
-    void setGBuffer(GBuffer &buffer) { gbuffer = buffer; }
-    void setShadowMap(GLuint &tex) { shadow_map = tex; }
+    void setShadowMap(u32 &tex) { shadow_map = tex; }
     void setRenderMode(int mode) { render_mode = mode; }
     void setGI(bool enable_gi) { globalIllumination = enable_gi; }
     void prepareRuntimeResource();
@@ -46,8 +45,8 @@ public:
     std::unordered_map<std::string, std::vector<int>> &getFlattenTriangleIndexBuffer() {
         return triangle_index_flatten_buffer;
     }
-    GLuint &vertexArrayBuffer() { return VAO; }
-    GLuint &dataBuffer() { return VBO; }
+    u32 &vertexArrayBuffer() { return VAO; }
+    u32 &dataBuffer() { return VBO; }
     std::function<void(Scene *)> render_face_func;
 
 protected:
@@ -60,17 +59,16 @@ protected:
     Shader vertex_hightlight_shader;
     Shader edge_hightlight_shader;
     Shader face_hightlight_shader;
-    GLuint VAO;
-    GLuint VBO;
+    u32 VAO;
+    u32 VBO;
     Shader edge_shader;
     Shader vertex_shader;
     Shader GlobalIllumionShader;
     bool globalIllumination = false;
 
     int render_mode;
-    GLuint shadow_map;
+    u32 shadow_map;
     Eigen::Matrix4f lightMVP;
-    GBuffer gbuffer;
     std::vector<float> render_buffer;
     std::vector<float> flatten_render_buffer;
     // silhouette edges index
@@ -78,18 +76,6 @@ protected:
     // accelarate render, so we prepare vertex information and face index of mesh
     std::unordered_map<std::string, std::vector<int>> triangle_index_buffer;
     std::unordered_map<std::string, std::vector<int>> triangle_index_flatten_buffer;
-};
-
-class ScreenSpaceReflectionPass : public MeshRenderPass {
-public:
-    ScreenSpaceReflectionPass(RenderContext *ctx, geometry::PolygonMesh *mesh, GBuffer gbuffer_,
-                              int mode = ENABLE_FACE);
-    void renderFace(Scene *scene) override;
-
-protected:
-    Eigen::Matrix4f lightMVP;
-    Shader shader;
-    GBuffer gbuffer;
 };
 
 } // namespace render

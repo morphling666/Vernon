@@ -1,8 +1,7 @@
 #include "render_asset_provider.h"
 
-#include "program/program_provider.h"
+#include "backends/runtime.h"
 #include "render/asset/texture/texture_asset_provider.h"
-#include "render/graphics_runtime.h"
 
 namespace vernon::render {
 
@@ -140,14 +139,13 @@ void MaterialProvider::shutdown() {
 MaterialLibrary &MaterialProvider::library() { return *library_; }
 
 Result<Unit, std::string> addRenderAssetProviders(asset::AssetServiceConfig &config) {
-    if (!GraphicsRuntime::initialized()) {
-        return Err("Render asset providers require an initialized GraphicsRuntime");
+    if (!backend::Runtime::initialized()) {
+        return Err("Render asset providers require an initialized backend::Runtime");
     }
-    config.addProvider<Texture2DProvider>(GraphicsRuntime::residentTextures(), GraphicsRuntime::virtualTextures());
-    config.addProvider<CubeMapProvider>(GraphicsRuntime::residentTextures());
+    config.addProvider<Texture2DProvider>(defaultResidentStorage(), defaultVirtualStorage());
+    config.addProvider<CubeMapProvider>(defaultResidentStorage());
     config.addProvider<ShaderProvider>();
     config.addProvider<MaterialProvider>();
-    config.addProvider<program::ProgramProvider>();
     return Ok(unit);
 }
 

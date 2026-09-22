@@ -1,7 +1,5 @@
 #include "program_provider.h"
 
-#include "render/graphics_runtime.h"
-
 #include <algorithm>
 #include <fstream>
 #include <iterator>
@@ -45,11 +43,20 @@ Result<Unit, std::string> ProgramProvider::initialize() { return Ok(unit); }
 
 Result<SharedProgramRuntime, std::string> ProgramProvider::runtimeForTarget(VernonRuntimeBackend target) {
     if (target == VERNON_RUNTIME_OPENGL || target == VERNON_RUNTIME_OPENGL_ES) {
-        if (!render::GraphicsRuntime::initialized()) {
-            return Err("OpenGL Program bundles require an initialized GraphicsRuntime");
+        if (!program_runtime_resolver_) {
+            return Err("OpenGL Program bundles require an injected graphics runtime resolver");
         }
         if (graphics_runtime_ == nullptr) {
-            graphics_runtime_ = render::GraphicsRuntime::programRuntimeState();
+            auto resolved = program_runtime_resolver_();
+            if (!resolved) {
+                return Err(std::move(resolved).unwrap_err());
+            }
+            graphics_runtime_ = std::move(resolved).unwrap();
+            if (graphics_runtime_ == nullptr || graphics_runtime_->context() == nullptr ||
+                graphics_runtime_->backend() != target) {
+                graphics_runtime_.reset();
+                return Err("Graphics runtime resolver returned an incompatible Program runtime");
+            }
         }
         return Ok(graphics_runtime_);
     }
@@ -165,6 +172,12 @@ void ProgramProvider::shutdown() {
 #endif
     cpu_runtime_.reset();
     graphics_runtime_.reset();
+}
+
+Result<Unit, std::string> addProgramAssetProviders(asset::AssetServiceConfig &config,
+                                                   ProgramRuntimeResolver program_runtime_resolver) {
+    config.addProvider<ProgramProvider>(std::move(program_runtime_resolver));
+    return Ok(unit);
 }
 
 } // namespace vernon::program

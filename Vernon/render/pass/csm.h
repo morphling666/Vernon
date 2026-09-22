@@ -2,9 +2,9 @@
 #define CSM_RENDER_PASS
 
 #include "mesh_preprocessor.h"
-#include "render/framebuffer.h"
 #include "render/light/light.h"
 #include "render/render_pass.h"
+#include "render/render_target_scope.h"
 #include "render_group.h"
 
 namespace vernon {
@@ -26,7 +26,7 @@ protected:
     int resolution_width;
     int resolution_height;
     int cascaded_slice;
-    FrameBuffer _framebuffer;
+    RenderTarget _target;
     Shader shader;
     std::vector<render::Texture2D> shadow_texture;
     std::vector<float> cascaded_z_far;
@@ -56,7 +56,7 @@ private:
     i32 resolution_width_;
     i32 resolution_height_;
     i32 cascaded_slice_;
-    FrameBuffer framebuffer_;
+    RenderTarget target_;
     Shader shader_;
     std::vector<render::Texture2D> shadow_texture_;
     std::vector<float> cascaded_z_far_;

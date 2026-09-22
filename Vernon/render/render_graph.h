@@ -2,7 +2,6 @@
 #ifndef RENDER_GRAPH_H
 #define RENDER_GRAPH_H
 
-#include "mesh_render_pass.h"
 #include "render_pass.h"
 #include "utils/graph.h"
 

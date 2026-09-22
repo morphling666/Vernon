@@ -1,6 +1,10 @@
 #include "ssao.h"
+
+#include "backends/OpenGL/opengl_impl.h"
+#include "backends/runtime.h"
 #include "env.h"
 #include "logger/logger.h"
+#include "render/render_target_scope.h"
 #include "scene/scene.h"
 
 #include <random>
@@ -9,7 +13,9 @@ namespace vernon {
 namespace render {
 
 SSAOPass::SSAOPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpass)
-    : RenderPass("SSAO Pass"), geometry_pass(gpass), context(ctx), ssao_sample_num(64), noise_sample_num(16) {
+    : RenderPass("SSAO Pass"), geometry_pass(gpass), context(ctx), ssao_sample_num(64), noise_sample_num(16),
+      ssao_target(defaultResidentStorage(), gpass->gBuffer().width(), gpass->gBuffer().height()),
+      ssao_blur_target(defaultResidentStorage(), gpass->gBuffer().width(), gpass->gBuffer().height()) {
     ssao_shader.shaderInit(vernon_base_dir + "Vernon/shaders/ssao/ssao.vert",
                            vernon_base_dir + "Vernon/shaders/ssao/ssao.frag");
     ssao_blur_shader.shaderInit(vernon_base_dir + "Vernon/shaders/ssao/ssao.vert",
@@ -27,8 +33,14 @@ SSAOPass::SSAOPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpas
     SamplerDescriptor2D ssao_sampler;
     ssao_sampler.min_filter = SamplerFilter::Nearest;
     ssao_sampler.mag_filter = SamplerFilter::Nearest;
-    ssao_fb.attachTexture(ssao_descriptor, GL_COLOR_ATTACHMENT0, ssao_sampler).build();
-    ssao_blur_fb.attachTexture(ssao_descriptor, GL_COLOR_ATTACHMENT0, ssao_sampler).build();
+    auto attached = ssao_target.attachColor(0, ssao_descriptor, ssao_sampler);
+    if (!attached) {
+        VERNON_PANIC("Failed to create SSAO target: {}", attached.unwrap_err());
+    }
+    attached = ssao_blur_target.attachColor(0, ssao_descriptor, ssao_sampler);
+    if (!attached) {
+        VERNON_PANIC("Failed to create SSAO blur target: {}", attached.unwrap_err());
+    }
 
     std::uniform_real_distribution<GLfloat> random_float(0.0, 1.0); // generates random floats between 0.0 and 1.0
     std::default_random_engine generator;
@@ -67,8 +79,14 @@ SSAOPass::SSAOPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpas
 }
 
 void SSAOPass::resize(int width, int height) {
-    ssao_fb.resize(width, height);
-    ssao_blur_fb.resize(width, height);
+    auto resized = ssao_target.resize(width, height);
+    if (!resized) {
+        VERNON_PANIC("Failed to resize SSAO target: {}", resized.unwrap_err());
+    }
+    resized = ssao_blur_target.resize(width, height);
+    if (!resized) {
+        VERNON_PANIC("Failed to resize SSAO blur target: {}", resized.unwrap_err());
+    }
 }
 
 void SSAOPass::render() {
@@ -77,9 +95,11 @@ void SSAOPass::render() {
     Eigen::Vector2f noise_scale((float)scene->width() / 4.0, (float)scene->height() / 4.0);
     // 2. generate SSAO texture
     // ------------------------
-    glViewport(0, 0, ssao_fb.width(), ssao_fb.height());
-    ssao_fb.bind();
-    glClear(GL_COLOR_BUFFER_BIT);
+    auto ssao_scope = RenderTargetScope::begin(backend::Runtime::immediate(),
+                                               renderScopeDescriptor(ssao_target, AttachmentLoadOperation::Clear));
+    if (!ssao_scope) {
+        VERNON_PANIC("Failed to begin SSAO pass: {}", ssao_scope.unwrap_err());
+    }
     ssao_shader.shaderBind();
     // Send kernel + rotation
     for (unsigned int i = 0; i < 64; ++i) {
@@ -107,21 +127,29 @@ void SSAOPass::render() {
     // render quad
     renderQuad();
     ssao_shader.shaderRelease();
-    ssao_fb.unbind();
+    auto finished = ssao_scope.unwrap().finish();
+    if (!finished) {
+        VERNON_PANIC("Failed to finish SSAO pass: {}", finished.unwrap_err());
+    }
 
     // 3. blur SSAO texture to remove noise
     // ------------------------------------
-    glViewport(0, 0, ssao_blur_fb.width(), ssao_blur_fb.height());
-    ssao_blur_fb.bind();
-    glClear(GL_COLOR_BUFFER_BIT);
+    auto blur_scope = RenderTargetScope::begin(backend::Runtime::immediate(),
+                                               renderScopeDescriptor(ssao_blur_target, AttachmentLoadOperation::Clear));
+    if (!blur_scope) {
+        VERNON_PANIC("Failed to begin SSAO blur pass: {}", blur_scope.unwrap_err());
+    }
     ssao_blur_shader.shaderBind();
     int ssao_color_sampler = ssao_shader.allocateSamplerID();
     ssao_blur_shader.SetUniformLocation(&ssao_color_sampler, UniformType::Sampler2D, 1, "ssaoInput");
-    ssao_fb.texture(GL_COLOR_ATTACHMENT0).bindTexture(GL_TEXTURE0 + ssao_color_sampler);
+    ssao_target.color(0).bindTexture(GL_TEXTURE0 + ssao_color_sampler);
     // render quad
     renderQuad();
     ssao_blur_shader.shaderRelease();
-    ssao_blur_fb.unbind();
+    finished = blur_scope.unwrap().finish();
+    if (!finished) {
+        VERNON_PANIC("Failed to finish SSAO blur pass: {}", finished.unwrap_err());
+    }
 
     // 4. lighting pass: traditional deferred Blinn-Phong lighting with added screen-space ambient occlusion
     // -----------------------------------------------------------------------------------------------------

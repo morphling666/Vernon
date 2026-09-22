@@ -1,5 +1,9 @@
 #include "asset/asset_service.h"
+#include "backends/OpenGL/opengl_impl.h"
+#include "backends/runtime.h"
 #include "logger/logger.h"
+#include "program/core/program_invocation.h"
+#include "render/pass/environment_pass.h"
 #include "scene/scene.h"
 #include <array>
 #include <memory>
@@ -19,8 +23,6 @@ constexpr std::array<f32, 108> skybox_vertices = {
 };
 
 } // namespace
-
-void RenderPass::render() {}
 
 void RenderPass::renderQuad() {
     GLuint quad_vao;
@@ -183,7 +185,15 @@ Result<Unit, std::string> CubeMapEnvironmentPass::setCubeMap(const std::string &
 
 Result<Unit, std::string> CubeMapEnvironmentPass::replaceCubeMap(TextureCubeMap cube_map) {
     if (bindings_ != nullptr) {
-        auto updated = bindings_->update("cubeMap", cube_map);
+        auto view = cube_map.deviceViewHandle();
+        if (!view) {
+            return Err(std::move(view).unwrap_err());
+        }
+        program::ProgramImageBinding image;
+        image.view = view.unwrap();
+        image.dimension = VERNON_TEXTURE_CUBE;
+        image.retained_resource = std::make_shared<TextureCubeMap>(cube_map);
+        auto updated = bindings_->update("cubeMap", image);
         if (!updated) {
             return updated;
         }
@@ -199,11 +209,27 @@ Result<Unit, std::string> CubeMapEnvironmentPass::initializeBindings() {
         return Err("CubeMap Program bindings require initialized resources");
     }
     auto next = std::make_unique<program::ProgramBindingSet>(program_);
-    auto position = next->bind("aPos", skybox_buffer_);
+    program::ProgramBufferBinding position_binding;
+    position_binding.buffer = skybox_buffer_.bufferHandle();
+    position_binding.dtype = VERNON_DATA_F32;
+    position_binding.access = VERNON_ACCESS_READ;
+    position_binding.shape = {vertex_count, 3};
+    position_binding.byte_strides = {3 * sizeof(float), sizeof(float)};
+    position_binding.byte_size = skybox_buffer_.byteSize();
+    position_binding.retained_resource = std::make_shared<StreamBufferObject>(skybox_buffer_);
+    auto position = next->bind("aPos", position_binding);
     if (!position) {
         return position;
     }
-    auto cube_map = next->bind("cubeMap", texture_);
+    auto view_handle = texture_.deviceViewHandle();
+    if (!view_handle) {
+        return Err(std::move(view_handle).unwrap_err());
+    }
+    program::ProgramImageBinding cube_map_binding;
+    cube_map_binding.view = view_handle.unwrap();
+    cube_map_binding.dimension = VERNON_TEXTURE_CUBE;
+    cube_map_binding.retained_resource = std::make_shared<TextureCubeMap>(texture_);
+    auto cube_map = next->bind("cubeMap", cube_map_binding);
     if (!cube_map) {
         return cube_map;
     }
@@ -229,6 +255,18 @@ void CubeMapEnvironmentPass::render() {
 #ifndef IMGUI_IMPL_OPENGL_ES3
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
 #endif
+    // Old editor cubemap prolog: framebuffer.bind() + glClear(COLOR|DEPTH).
+    // Shadow leaves the Scene Immediate scope rebound via resume in prolog;
+    // clear here so cubemap/forward start from the same opaque black + depth.
+    {
+        const float clear_color[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+        const float clear_depth = 1.0f;
+        glDisable(GL_SCISSOR_TEST);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glDepthMask(GL_TRUE);
+        glClearBufferfv(GL_COLOR, 0, clear_color);
+        glClearBufferfv(GL_DEPTH, 0, &clear_depth);
+    }
     glDepthFunc(GL_LEQUAL); // change depth function so depth test passes when
                             // values are equal to depth buffer's content
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
@@ -242,21 +280,42 @@ void CubeMapEnvironmentPass::render() {
     requireBinding(bindings_->update("view", new_view));
     requireBinding(bindings_->update("projection", camera->projection()));
     program::ProgramInvocation invocation(*bindings_);
-    requireBinding(invocation.target(0, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0)));
-    invocation.setVertexCount(vertex_count);
+    Texture2D target = scene->renderTarget().color(0);
+    auto target_view = target.deviceViewHandle();
+    if (!target_view) {
+        VERNON_PANIC("Failed to resolve CubeMap target: {}", target_view.unwrap_err());
+    }
+    program::ProgramColorTargetBinding color_target;
+    color_target.location = 0;
+    color_target.view = target_view.unwrap();
+    color_target.extent = target.descriptor().size;
+    color_target.retained_resource = std::make_shared<Texture2D>(target);
+    requireBinding(invocation.target(std::move(color_target)));
+    requireBinding(invocation.setVertexCount(vertex_count));
     auto invoked = invocation.invoke();
     if (!invoked) {
         VERNON_PANIC("Failed to invoke CubeMap Program: {}", invoked.unwrap_err());
     }
 
-    // VernonRuntime uses an internal framebuffer for reflected outputs. Restore
-    // the Scene framebuffer before the following render-graph pass.
-    scene->framebuffer().bind();
-    glViewport(0, 0, scene->width(), scene->height());
+    // VernonRuntime uses an internal target for reflected outputs. Resume the
+    // enclosing Engine rendering scope before the following render-graph pass.
+    if (backend::Runtime::immediate().active()) {
+        auto resumed = backend::Runtime::immediate().resume();
+        if (!resumed) {
+            VERNON_PANIC("Failed to resume Scene render target: {}", resumed.unwrap_err());
+        }
+    }
+    // Program clobbers shared GL state (depth/blend/scissor). Restore what
+    // RenderSystem set for subsequent Engine passes — old Framebuffer::bind()
+    // did not, but legacy cubemap never went through Program either.
+    glDisable(GL_SCISSOR_TEST);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
     glDepthFunc(GL_LESS);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 }
-
-void CustomedRenderPass::render() { render_func(); }
 
 } // namespace render
 } // namespace vernon

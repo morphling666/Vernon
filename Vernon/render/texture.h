@@ -1,7 +1,6 @@
 #ifndef VERNON_RENDER_TEXTURE_H
 #define VERNON_RENDER_TEXTURE_H
 
-#include "backends/OpenGL/opengl_impl.h"
 #include "render/texture_storage.h"
 
 #include <Eigen/Eigen>
@@ -25,12 +24,13 @@ createTextureResource(TextureStorage &storage, const TextureCubeMapDescriptor &d
 class TextureTrait {
 public:
     bool valid() const { return resource_ != nullptr && resource_->valid(); }
-    GLuint textureId() const;
+    u32 textureId() const;
     Result<DeviceTextureHandle, std::string> deviceHandle() const;
     Result<DeviceTextureViewHandle, std::string> deviceViewHandle() const;
     Result<DeviceSamplerHandle, std::string> deviceSamplerHandle() const;
 
-    void bindTexture(GLenum texture_unit) const;
+    void bindTexture(u32 texture_unit) const;
+    static void bindTexture(u32 texture_unit, u32 target_type, u32 texture_id);
     void releaseTexture() { resource_.reset(); }
 
     TextureStorage *storageOwner() const { return resource_ != nullptr ? resource_->owner : nullptr; }
@@ -47,10 +47,10 @@ protected:
     TextureTrait(TextureTrait &&) noexcept = default;
     TextureTrait &operator=(TextureTrait &&) noexcept = default;
 
-    void adoptCompatibilityTexture(GLuint texture_id, GLenum texture_target);
+    void adoptCompatibilityTexture(u32 texture_id, u32 texture_target);
 
     std::shared_ptr<TextureResource> resource_;
-    GLenum compatibility_target_{GL_TEXTURE_2D};
+    u32 compatibility_target_{};
 };
 
 template <int DIM = 2> class Texture : public TextureTrait {
@@ -59,13 +59,7 @@ template <int DIM = 2> class Texture : public TextureTrait {
 public:
     using UploadDescriptor = std::conditional_t<DIM == 2, Texture2DUploadDescriptor, Texture3DUploadDescriptor>;
 
-    Texture() {
-        if constexpr (DIM == 2) {
-            compatibility_target_ = GL_TEXTURE_2D;
-        } else {
-            compatibility_target_ = GL_TEXTURE_3D;
-        }
-    }
+    Texture() = default;
 
     Texture(const Texture &) = default;
     Texture(Texture &&) noexcept = default;
@@ -125,10 +119,6 @@ public:
     }
 
     using TextureTrait::bindTexture;
-    static void bindTexture(GLenum texture_unit, GLenum target_type, GLuint texture_id) {
-        glActiveTexture(texture_unit);
-        glBindTexture(target_type, texture_id);
-    }
 
     const TextureDescriptor<DIM> &descriptor() const { return descriptor_; }
     const SamplerDescriptor<DIM> &defaultSampler() const { return default_sampler_; }
@@ -170,7 +160,7 @@ public:
     TextureBuffer &operator=(const TextureBuffer &) = default;
     TextureBuffer &operator=(TextureBuffer &&) noexcept = default;
 
-    void create(GLuint buffer_id, GLenum internal_format = GL_RGBA32F);
+    void create(u32 buffer_id, u32 internal_format);
 };
 
 } // namespace vernon::render

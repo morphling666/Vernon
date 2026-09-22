@@ -9,6 +9,7 @@
 #include "render/light/light.h"
 #include "render/pass/render_group.h"
 #include "render/render_graph.h"
+#include "render/render_target.h"
 #include "scene/coordinator.h"
 #include "utils/container.h"
 
@@ -45,7 +46,7 @@ public:
     const std::string &name() const { return name_; }
     int width() const;
     int height() const;
-    const render::FrameBuffer &framebuffer() const { return framebuffer_; }
+    const render::RenderTarget &renderTarget() const { return render_target_; }
     void resize(int width, int height);
 
     /// \brief add object which will be auto managed and rendered
@@ -135,7 +136,7 @@ public:
     /// \brief rebuild bvh when object update
     void bvhRebuild();
 
-    void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
+    void dumpScreenPixels(int width, int height, u32 format, void *pixels);
 
     render::SurfaceMeshRenderer *getMeshRenderer();
 
@@ -157,7 +158,7 @@ private:
     };
     std::string name_;
 
-    render::FrameBuffer framebuffer_;
+    render::RenderTarget render_target_;
     render::RenderContext render_context_;
     // renderers
     std::vector<std::unique_ptr<render::Renderer>> renderers_;

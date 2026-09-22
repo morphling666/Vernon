@@ -1,6 +1,8 @@
 #include "gui.h"
 #include "arch/asset_bootstrap.h"
 #include "asset/asset_service.h"
+#include "backends/OpenGL/opengl_impl.h"
+#include "backends/runtime.h"
 #include "editor/module_lib.h"
 #include "env.h"
 #include "imgui.h"
@@ -8,7 +10,6 @@
 #include "imgui_impl_sdl3.h"
 #include "imgui_internal.h"
 #include "logger/logger.h"
-#include "render/graphics_runtime.h"
 
 #include <SDL3/SDL.h>
 
@@ -193,7 +194,7 @@ void GUI::postUpdate() {
     }
 
     SDL_GL_SwapWindow(mainWindow().window());
-    render::GraphicsRuntime::flush();
+    backend::Runtime::flush();
 }
 
 void GUI::update(UIElementHandle cur_handle) {

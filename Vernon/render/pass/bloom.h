@@ -1,8 +1,9 @@
 #ifndef BLOOM_H
 #define BLOOM_H
 
-#include "render/framebuffer.h"
 #include "render/render_pass.h"
+#include "render/render_target_scope.h"
+#include "render/shader.h"
 
 namespace vernon {
 namespace render {
@@ -34,7 +35,6 @@ protected:
     bool karis_average_on_downsample;
     float exposure;
     float bloom_filter_radius;
-    FrameBuffer _framebuffer;
     std::vector<BloomMip> mip_chain;
     Shader bloom_shader;
     Shader downsample_shader;

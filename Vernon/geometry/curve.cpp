@@ -1,4 +1,6 @@
 #include "curve.h"
+
+#include "backends/OpenGL/opengl_impl.h"
 #include <iostream>
 using namespace std;
 
@@ -37,7 +39,7 @@ std::vector<Eigen::Vector3f> &Curve::cubicSpineFit() {
 
 void Curve::renderCurve() { draw(interpolation_points.size(), InterpolationPoint, GL_LINE_STRIP); }
 
-void Curve::draw(int idx, vector<GLfloat> &point, int mode) {
+void Curve::draw(int idx, vector<float> &point, int mode) {
     // 顶点数组对象：Vertex Array Object，VAO
     // 顶点缓冲对象：Vertex Buffer Object，VBO
     for (int i = 0; i < idx; ++i) {
@@ -49,7 +51,7 @@ void Curve::draw(int idx, vector<GLfloat> &point, int mode) {
     glGenBuffers(1, &VBO);
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, 3 * idx * sizeof(GLfloat), point.data(), GL_STATIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, 3 * idx * sizeof(float), point.data(), GL_STATIC_DRAW);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
     glEnableVertexAttribArray(0);
     glDrawArrays(mode, 0, idx); // draw point
@@ -232,7 +234,7 @@ void Curve::SingleParameter(int n, CurveStrideMode mode, CurveFitMethod method) 
         break;
     }
 }
-float Curve::PolynomialCompute(GLfloat x, Eigen::VectorXf &a, int n) {
+float Curve::PolynomialCompute(float x, Eigen::VectorXf &a, int n) {
     float y = 0.0f;
     for (int i = 0; i < n; ++i) {
         y += a(i) * pow(x, i);
@@ -271,7 +273,7 @@ void Curve::Polynomial(int n) {
     }
 }
 
-float Curve::GaussCompute(GLfloat x, Eigen::VectorXf &b, int n) {
+float Curve::GaussCompute(float x, Eigen::VectorXf &b, int n) {
     float y = 0.0f;
     for (int i = 0; i < n; ++i) {
         y += b(i) * exp(-pow(x - ControlPoint[3 * i], 2) / (2 * 1.0f));
@@ -311,7 +313,7 @@ void Curve::Gauss(int n) {
     }
 }
 
-float Curve::LeastSquaresCompute(GLfloat x, Eigen::VectorXf &b, int m) {
+float Curve::LeastSquaresCompute(float x, Eigen::VectorXf &b, int m) {
     float y = 0.0f;
     for (int i = 0; i < m; ++i) {
         y += b(i) * pow(x, i);

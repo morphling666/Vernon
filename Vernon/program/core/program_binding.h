@@ -1,13 +1,11 @@
 #ifndef VERNON_PROGRAM_BINDING_H
 #define VERNON_PROGRAM_BINDING_H
 
-#include "program/program_asset.h"
-#include "render/renderer.h"
-#include "render/texture.h"
+#include "program/core/program_asset.h"
 
 #include <Eigen/Eigen>
+#include <VernonRHI.h>
 
-#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -18,14 +16,36 @@
 
 namespace vernon::program {
 
+class ProgramInvocation;
+
 namespace binding_detail {
 Result<Unit, std::string> validateParameterSlots(const std::vector<ProgramParameter> &parameters);
 }
 
+struct ProgramBufferBinding {
+    VernonRhiBuffer buffer{};
+    VernonDataType dtype{VERNON_DATA_F32};
+    VernonValueAccess access{VERNON_ACCESS_READ};
+    std::vector<u64> shape;
+    std::vector<i64> byte_strides;
+    usize byte_offset{};
+    usize byte_size{};
+    std::shared_ptr<void> retained_resource;
+};
+
+struct ProgramImageBinding {
+    VernonRhiImageView view{};
+    VernonTextureDimension dimension{VERNON_TEXTURE_2D};
+    std::shared_ptr<void> retained_resource;
+};
+
+struct ProgramSamplerBinding {
+    VernonRhiSampler sampler{};
+    std::shared_ptr<void> retained_resource;
+};
+
 class ProgramBindingSet {
 public:
-    struct SamplerResource;
-
     explicit ProgramBindingSet(std::shared_ptr<ProgramExecutable> program);
     ProgramBindingSet(const ProgramBindingSet &) = delete;
     ProgramBindingSet &operator=(const ProgramBindingSet &) = delete;
@@ -33,12 +53,11 @@ public:
 
     Result<Unit, std::string> bind(const std::string &name, const ProgramTensor &tensor);
     Result<Unit, std::string> bind(const std::string &name, const ProgramTensorView &tensor);
-    Result<Unit, std::string> bind(const std::string &name, const render::StreamBufferObject &buffer);
-    Result<Unit, std::string> bind(const std::string &name, const render::Texture2D &texture);
-    Result<Unit, std::string> bind(const std::string &name, const render::Texture3D &texture);
-    Result<Unit, std::string> bind(const std::string &name, const render::TextureCubeMap &texture);
-    Result<Unit, std::string> bind(const std::string &name, const render::SamplerDescriptor2D &sampler);
-    Result<Unit, std::string> bind(const std::string &name, const render::SamplerDescriptor3D &sampler);
+    Result<Unit, std::string> bind(const std::string &name, const ProgramBufferBinding &buffer);
+    Result<Unit, std::string> bind(const std::string &name, const ProgramImageBinding &image);
+    Result<Unit, std::string> bind(const std::string &name, const ProgramSamplerBinding &sampler);
+    Result<Unit, std::string> update(const std::string &name, const ProgramImageBinding &image);
+    Result<Unit, std::string> update(const std::string &name, const ProgramSamplerBinding &sampler);
 
     template <typename Scalar, std::enable_if_t<std::is_same_v<Scalar, bool> || std::is_same_v<Scalar, i32> ||
                                                     std::is_same_v<Scalar, u32> || std::is_same_v<Scalar, f32> ||
@@ -53,12 +72,6 @@ public:
         return bindMatrix(name, matrix, false);
     }
 
-    Result<Unit, std::string> update(const std::string &name, const render::Texture2D &texture);
-    Result<Unit, std::string> update(const std::string &name, const render::Texture3D &texture);
-    Result<Unit, std::string> update(const std::string &name, const render::TextureCubeMap &texture);
-    Result<Unit, std::string> update(const std::string &name, const render::SamplerDescriptor2D &sampler);
-    Result<Unit, std::string> update(const std::string &name, const render::SamplerDescriptor3D &sampler);
-
     template <typename Scalar, std::enable_if_t<std::is_same_v<Scalar, bool> || std::is_same_v<Scalar, i32> ||
                                                     std::is_same_v<Scalar, u32> || std::is_same_v<Scalar, f32> ||
                                                     std::is_same_v<Scalar, f64>,
@@ -72,7 +85,6 @@ public:
         return bindMatrix(name, matrix, true);
     }
 
-    Result<Unit, std::string> indices(const render::IndexBufferObject &buffer);
     Result<Unit, std::string> validate() const;
 
 private:
@@ -123,10 +135,7 @@ private:
         std::vector<std::max_align_t> host_value;
         const void *external_host_data{};
         std::shared_ptr<std::vector<std::max_align_t>> retained_tensor;
-        render::StreamBufferObject stream_buffer;
-        std::variant<std::monostate, render::Texture2D, render::Texture3D, render::TextureCubeMap> texture;
-        std::shared_ptr<SamplerResource> sampler;
-        std::variant<std::monostate, render::SamplerDescriptor2D, render::SamplerDescriptor3D> sampler_descriptor;
+        std::vector<std::shared_ptr<void>> retained_resources;
     };
 
     struct InvocationArgument {
@@ -143,13 +152,6 @@ private:
                                                 VernonDataType dtype, VernonValueAccess access,
                                                 const std::vector<u64> &shape,
                                                 bool allow_leading_dimension = false) const;
-    template <typename TextureT>
-    Result<Unit, std::string> bindTexture(const std::string &name, const TextureT &texture);
-    template <typename TextureT>
-    Result<Unit, std::string> updateTexture(const std::string &name, const TextureT &texture);
-    template <i32 SamplerDim>
-    Result<Unit, std::string> bindSampler(const std::string &name, const render::SamplerDescriptor<SamplerDim> &sampler,
-                                          bool replace);
     Result<Unit, std::string> validateMutation() const;
 
     std::shared_ptr<ProgramExecutable> program_;
@@ -159,43 +161,7 @@ private:
     std::vector<const ProgramParameter *> parameters_by_slot_;
     std::vector<std::optional<BindingRecord>> bindings_;
     usize bound_count_{};
-    render::IndexBufferObject index_buffer_;
-    usize index_byte_size_{};
-    u32 index_count_{};
     std::string initialization_error_;
-};
-
-class ProgramInvocation {
-public:
-    explicit ProgramInvocation(const ProgramBindingSet &bindings);
-    ProgramInvocation(const ProgramInvocation &) = delete;
-    ProgramInvocation &operator=(const ProgramInvocation &) = delete;
-
-    Result<Unit, std::string> target(u32 location, const render::Texture2D &texture);
-    Result<Unit, std::string> setIndexRange(u32 count, usize byte_offset = 0);
-    void setTopology(VernonPrimitiveTopology topology) { topology_ = topology; }
-    void setComputeGrid(u32 x, u32 y = 1, u32 z = 1) { grid_ = {x, y, z}; }
-    void setVertexCount(u32 count) { vertex_count_ = count; }
-    void setInstanceCount(u32 count) { instance_count_ = count; }
-    Result<Unit, std::string> invoke();
-
-private:
-    struct TargetRecord {
-        render::Texture2D texture;
-        VernonColorAttachment attachment{};
-        std::array<u32, 2> extent{};
-    };
-
-    Result<std::vector<ProgramBindingSet::InvocationArgument>, std::string> invocationArguments();
-
-    const ProgramBindingSet &bindings_;
-    std::vector<TargetRecord> targets_;
-    VernonIndexBinding index_{};
-    usize index_byte_size_{};
-    VernonPrimitiveTopology topology_{VERNON_TOPOLOGY_TRIANGLE_LIST};
-    std::array<u32, 3> grid_{1, 1, 1};
-    u32 vertex_count_{};
-    u32 instance_count_{1};
 };
 
 } // namespace vernon::program

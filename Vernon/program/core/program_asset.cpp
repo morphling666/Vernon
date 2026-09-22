@@ -207,11 +207,26 @@ Result<Unit, std::string> ProgramTensor::download(void *data, usize size, usize 
 
 ProgramExecutable::ProgramExecutable(SharedProgramRuntime runtime, VernonProgramExecutable *executable,
                                      std::vector<ProgramParameter> parameters,
-                                     std::vector<VernonProgramGraphicsControlsView> graphics_controls)
+                                     std::vector<VernonProgramGraphicsControlsView> graphics_controls,
+                                     std::shared_ptr<ProgramGraphState> graph_state)
     : runtime_(std::move(runtime)), executable_(executable), parameters_(std::move(parameters)),
-      graphics_controls_(std::move(graphics_controls)) {}
+      graphics_controls_(std::move(graphics_controls)), graph_state_(std::move(graph_state)) {}
 
 ProgramExecutable::~ProgramExecutable() { vernonRuntimeProgramExecutableDestroy(executable_); }
+
+Result<std::shared_ptr<ProgramExecutable>, std::string>
+ProgramExecutable::create(SharedProgramRuntime runtime, VernonProgramExecutable *executable,
+                          std::shared_ptr<ProgramGraphState> graph_state) {
+    auto parameters = reflectParameters(executable);
+    auto controls = reflectGraphicsControls(executable);
+    if (!parameters || !controls) {
+        vernonRuntimeProgramExecutableDestroy(executable);
+        return Err(!parameters ? std::move(parameters).unwrap_err() : std::move(controls).unwrap_err());
+    }
+    return Ok(std::shared_ptr<ProgramExecutable>(
+        new ProgramExecutable(std::move(runtime), executable, std::move(parameters).unwrap(),
+                              std::move(controls).unwrap(), std::move(graph_state))));
+}
 
 const ProgramParameter *ProgramExecutable::findParameter(const std::string &name) const {
     const auto found = std::find_if(parameters_.begin(), parameters_.end(),
@@ -305,14 +320,7 @@ ProgramAsset::resolve(const VernonProgramVariantSelector *selector) const {
     if (vernonRuntimeResolveProgramResult(bundle_, selector, &executable) != VERNON_RUNTIME_OPERATION_OK) {
         return Err(runtimeError(runtime_->context(), "Failed to resolve Program variant"));
     }
-    auto parameters = reflectParameters(executable);
-    auto controls = reflectGraphicsControls(executable);
-    if (!parameters || !controls) {
-        vernonRuntimeProgramExecutableDestroy(executable);
-        return Err(!parameters ? std::move(parameters).unwrap_err() : std::move(controls).unwrap_err());
-    }
-    return Ok(std::shared_ptr<ProgramExecutable>(
-        new ProgramExecutable(runtime_, executable, std::move(parameters).unwrap(), std::move(controls).unwrap())));
+    return ProgramExecutable::create(runtime_, executable);
 }
 
 } // namespace vernon::program

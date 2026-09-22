@@ -74,7 +74,7 @@ void Terrain::render() {
     const Eigen::Matrix4f &projection = camera->projection();
     Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
     const Eigen::Matrix4f &view = camera->view();
-    GLuint VAO, VBO, EBO;
+    u32 VAO, VBO, EBO;
     //    // render river
     //    river_shader.shaderBind();
 

@@ -3,6 +3,7 @@
 #include "arch/ui_system/menu_bar.h"
 #include "arch/ui_system/tree_view.h"
 #include "asset/asset_service.h"
+#include "backends/runtime.h"
 #include "camera_control.h"
 #include "editor/module_lib.h"
 #include "editor/node/robot.h"
@@ -28,6 +29,7 @@
 #include "render/pass/bound_renderer.h"
 #include "render/pass/coord_shading.h"
 #include "render/pass/deferred_shading.h"
+#include "render/pass/environment_pass.h"
 #include "render/pass/outline_pass.h"
 #include "render/pass/ssao.h"
 #include "robotics/robot.h"
@@ -92,11 +94,11 @@ EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light
     //      render_graph.buildPass<render::LightingPass>(scene->renderContext(), gbuffer_pass, scene->framebuffer());
     //  std::shared_ptr<render::SSAOPass> ao_pass = render_graph.buildPass<render::SSAOPass>(gbuffer_pass);
     cubemap_pass->prolog = [this, scene]() {
-        // after shadow pass, bind default framebuffer for cubemap pass and shading pass
-        const render::FrameBuffer &framebuffer = scene->framebuffer();
-        glViewport(0, 0, framebuffer.width(), framebuffer.height());
-        framebuffer.bind();
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        // After shadow, rebind the Scene target (old path: framebuffer.bind()).
+        auto resumed = backend::Runtime::immediate().resume();
+        if (!resumed) {
+            VERNON_PANIC("Failed to resume Scene render target: {}", resumed.unwrap_err());
+        }
     };
 
     addDependency(shadow_pass_, cubemap_pass);
@@ -464,7 +466,7 @@ void RobotSim::sceneSetup() {
         Rectangle rect;
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene_.framebuffer().texture(GL_COLOR_ATTACHMENT0));
+        painter.fillRectImage(rect, scene_.renderTarget().color(0));
         // painter.fillRectImage(rect, ao_pass->ssaoTexture());
         // painter.fillRectImage(rect, ao_pass->ssaoBlurTexture());
         // painter.fillRectImage(rect, gbuffer_pass->normalTexture());

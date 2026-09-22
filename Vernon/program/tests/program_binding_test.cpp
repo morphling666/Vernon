@@ -1,4 +1,4 @@
-#include "program/program_binding.h"
+#include "program/core/program_binding.h"
 
 #include <gtest/gtest.h>
 

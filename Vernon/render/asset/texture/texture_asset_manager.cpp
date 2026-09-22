@@ -1,6 +1,6 @@
 #include "texture_asset_manager.h"
 
-#include "render/graphics_runtime.h"
+#include "backends/runtime.h"
 
 namespace vernon::render {
 
@@ -16,14 +16,14 @@ render::TextureStorage &Texture2DAssetManager::residentStorage() const {
     if (resident_storage_ != nullptr) {
         return *resident_storage_;
     }
-    return render::GraphicsRuntime::residentTextures();
+    return defaultResidentStorage();
 }
 
 render::TextureStorage &Texture2DAssetManager::virtualStorage() const {
     if (virtual_storage_ != nullptr) {
         return *virtual_storage_;
     }
-    return render::GraphicsRuntime::virtualTextures();
+    return defaultVirtualStorage();
 }
 
 Result<std::shared_ptr<const Texture2DAssetData>, std::string>

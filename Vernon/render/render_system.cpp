@@ -1,5 +1,9 @@
 #include "render_system.h"
+#include "backends/OpenGL/opengl_impl.h"
+#include "backends/runtime.h"
+#include "logger/logger.h"
 #include "prt.h"
+#include "render/render_target_scope.h"
 
 namespace vernon::render {
 
@@ -52,16 +56,29 @@ void RenderSystem::prolog() {
 
 void RenderSystem::update() {
     prolog();
-    glViewport(0, 0, scene_->width(), scene_->height());
-    scene_->framebuffer().bind();
+    auto scope = RenderTargetScope::begin(
+        backend::Runtime::immediate(), renderScopeDescriptor(scene_->renderTarget(), AttachmentLoadOperation::Clear));
+    if (!scope) {
+        VERNON_PANIC("Failed to begin Scene render target: {}", scope.unwrap_err());
+    }
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glClearColor(0.f, 0.f, 0.f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     render_graph_.render();
 
-    scene_->framebuffer().unbind();
+    // Scene color is shown via ImGui AddImage, which multiplies by texel alpha.
+    // Program draws (e.g. CubeMap) disable blending and can leave a=0 across the
+    // HDR target; force opaque alpha for display. RGB is already resolved.
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+    const float opaque_alpha[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    glClearBufferfv(GL_COLOR, 0, opaque_alpha);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+
+    auto finished = scope.unwrap().finish();
+    if (!finished) {
+        VERNON_PANIC("Failed to finish Scene render target: {}", finished.unwrap_err());
+    }
 }
 
 } // namespace vernon::render

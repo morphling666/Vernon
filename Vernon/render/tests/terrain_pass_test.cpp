@@ -172,11 +172,11 @@ inline Eigen::Matrix3f replayCameraRotation(const ReplayPacket &pkt) {
 //         Rectangle rect;
 //         rect.uv_min = Eigen::Vector2f(0, 1);
 //         rect.uv_max = Eigen::Vector2f(1, 0);
-//         painter.fillRectImage(rect, scene.framebuffer().texture(GL_COLOR_ATTACHMENT0));
+//         painter.fillRectImage(rect, scene.renderTarget().color(0));
 //         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
 //         painter.fillRectText(text_rect, utils::format("fps: {}", gui->fps()));
 //     });
-//     auto captured = runAndCapture(test_app, scene.framebuffer(), 1);
+//     auto captured = runAndCapture(test_app, scene.renderTarget(), 1);
 //     goldenImageTest(captured, vernon_base_dir + "render/tests/golden/planet.png");
 // }
 
@@ -406,11 +406,11 @@ TEST_F(TerrainPassTest, PlanetTerrainGeneration) {
         Rectangle rect;
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene.framebuffer().texture(GL_COLOR_ATTACHMENT0));
+        painter.fillRectImage(rect, scene.renderTarget().color(0));
         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
         painter.fillRectText(text_rect, utils::format("fps: {}", gui->fps()));
     });
-    // auto captured = runAndCapture(test_app, scene.framebuffer(), 1);
+    // auto captured = runAndCapture(test_app, scene.renderTarget(), 1);
     // goldenImageTest(captured, vernon_base_dir + "render/tests/golden/planet_terrain_generation.png");
     test_app.run();
 }

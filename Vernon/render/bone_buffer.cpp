@@ -1,5 +1,7 @@
 #include "bone_buffer.h"
 
+#include "backends/OpenGL/opengl_impl.h"
+
 namespace vernon::render {
 
 BoneBuffer::BoneBuffer(u32 joint_count) : joint_count_(joint_count) {

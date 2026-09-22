@@ -1,5 +1,7 @@
 #include "material.h"
 
+#include "backends/OpenGL/opengl_impl.h"
+
 #include "asset/asset_service.h"
 #include "env.h"
 #include "logger/logger.h"

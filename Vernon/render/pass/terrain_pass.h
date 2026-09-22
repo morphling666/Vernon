@@ -3,6 +3,7 @@
 
 #include "render/render_pass.h"
 #include "render/renderer.h"
+#include "render/shader.h"
 #include "scene/planet_actor.h"
 
 namespace vernon::render {

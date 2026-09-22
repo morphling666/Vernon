@@ -1,4 +1,6 @@
 #include "shader.h"
+
+#include "backends/OpenGL/opengl_impl.h"
 #include "env.h"
 #include "logger/logger.h"
 #include "utils/resource.h"
@@ -121,13 +123,13 @@ Result<Unit, std::string> Shader::shaderInitSource(const std::string &vertex_sou
     return Ok(unit);
 }
 
-GLuint Shader::getProgramID() { return shader_program_id.value(); }
+u32 Shader::getProgramID() { return shader_program_id.value(); }
 
 void Shader::shaderBind() { glUseProgram(shader_program_id.value()); }
 
 void Shader::shaderRelease() { sampler_id.clear(); }
 
-void Shader::releaseResource(GLuint program_id) {
+void Shader::releaseResource(u32 program_id) {
     std::cout << "release shader=" << program_id << std::endl;
     glDeleteProgram(program_id);
 }

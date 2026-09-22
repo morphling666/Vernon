@@ -1,4 +1,6 @@
 #include "stroke.h"
+
+#include "backends/OpenGL/opengl_impl.h"
 #include "logger/logger.h"
 #include "macro.h"
 #include "scene/scene.h"

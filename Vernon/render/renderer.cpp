@@ -1,6 +1,8 @@
 #include "renderer.h"
 
-#include "render/graphics_runtime.h"
+#include "backends/OpenGL/opengl_impl.h"
+
+#include "backends/runtime.h"
 
 namespace vernon::render {
 
@@ -42,7 +44,7 @@ u32 nativeBufferName(const GPUBufferObject &buffer) {
         return 0;
     }
     void *native = nullptr;
-    const VernonRhiDevice device = GraphicsRuntime::rhiDevice();
+    const VernonRhiDevice device = backend::Runtime::rhiDevice();
     if (vernonRhiDeviceGetBufferNativeHandle(device, buffer.bufferHandle(), &native) != VERNON_RHI_STATUS_OK) {
         utils::raw_panic(rhiBufferError(device, "VernonRHI failed to query an OpenGL buffer handle"));
     }
@@ -98,7 +100,7 @@ void GPUBufferObject::initBufferObject(usize bytes, const void *src, bool) {
         utils::raw_panic("VernonRHI buffer size must be non-zero");
     }
     if (!valid() || bytes != buffer_bytes_) {
-        const VernonRhiDevice device = GraphicsRuntime::rhiDevice();
+        const VernonRhiDevice device = backend::Runtime::rhiDevice();
         VernonRhiBufferDescriptor descriptor{};
         descriptor.struct_size = sizeof(descriptor);
         descriptor.size = bytes;

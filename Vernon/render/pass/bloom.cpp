@@ -1,4 +1,6 @@
 #include "bloom.h"
+#include "backends/OpenGL/opengl_impl.h"
+#include "backends/runtime.h"
 #include "env.h"
 #include "logger/logger.h"
 #include "scene/scene.h"
@@ -8,7 +10,7 @@ namespace render {
 
 BloomPass::BloomPass(RenderContext *ctx, int width, int height, int mip_level)
     : RenderPass("Bloom Pass"), _width(width), _height(height), context(ctx), karis_average_on_downsample(true),
-      exposure(1.0), bloom_filter_radius(0.005), _framebuffer(width, height) {
+      exposure(1.0), bloom_filter_radius(0.005) {
     bloom_shader.shaderInit(vernon_base_dir + "Vernon/shaders/bloom/bloom.vert",
                             vernon_base_dir + "Vernon/shaders/bloom/bloom.frag");
     downsample_shader.shaderInit(vernon_base_dir + "Vernon/shaders/bloom/downsample.vert",
@@ -34,18 +36,11 @@ BloomPass::BloomPass(RenderContext *ctx, int width, int height, int mip_level)
         mip.int_size = mip_int_size;
 
         descriptor.size = {static_cast<u32>(mip_size.x()), static_cast<u32>(mip_size.y())};
-        if (i == 0) {
-            // first mip bind to framebuffer
-            _framebuffer.attachTexture(descriptor, GL_COLOR_ATTACHMENT0, sampler);
-            mip.texture = _framebuffer.texture(GL_COLOR_ATTACHMENT0);
-        } else {
-            mip.texture.createTexture(descriptor, sampler);
-        }
+        mip.texture.createTexture(descriptor, sampler);
 
         utils::println("Create bloom mip x={}, y={}", mip_int_size.x(), mip_int_size.y());
         mip_chain.emplace_back(mip);
     }
-    _framebuffer.build();
 }
 
 void BloomPass::resize(int width, int height) {
@@ -71,13 +66,7 @@ void BloomPass::resize(int width, int height) {
         mip.int_size = mip_int_size;
 
         descriptor.size = {static_cast<u32>(mip_size.x()), static_cast<u32>(mip_size.y())};
-        if (i == 0) {
-            // first mip bind to framebuffer
-            _framebuffer.resize((int)mip_size.x(), (int)mip_size.y());
-            mip.texture = _framebuffer.texture(GL_COLOR_ATTACHMENT0);
-        } else {
-            mip.texture.createTexture(descriptor, sampler);
-        }
+        mip.texture.createTexture(descriptor, sampler);
 
         utils::println("resize bloom mip x={}, y={}", mip_int_size.x(), mip_int_size.y());
         mip_chain[i] = mip;
@@ -102,9 +91,16 @@ void BloomPass::renderDownsamples(const Texture2D &src_texture) {
     // Progressively downsample through the mip chain
     for (size_t i = 0; i < mip_chain.size(); i++) {
         const BloomMip &mip = mip_chain[i];
-        glViewport(0, 0, mip.size.x(), mip.size.y());
-        _framebuffer.bindWithTexture(mip.texture, GL_COLOR_ATTACHMENT0);
-        glClear(GL_COLOR_BUFFER_BIT);
+        RenderScopeDescriptor descriptor;
+        descriptor.extent = {static_cast<u32>(mip.int_size.x()), static_cast<u32>(mip.int_size.y())};
+        RenderColorAttachment color;
+        color.texture = mip.texture;
+        color.load_operation = AttachmentLoadOperation::Clear;
+        descriptor.colors.push_back(std::move(color));
+        auto scope = RenderTargetScope::begin(backend::Runtime::immediate(), std::move(descriptor));
+        if (!scope) {
+            VERNON_PANIC("Failed to begin bloom downsample: {}", scope.unwrap_err());
+        }
         // Render screen-filled quad of resolution of current mip
         RenderPass::renderQuad();
 
@@ -117,7 +113,10 @@ void BloomPass::renderDownsamples(const Texture2D &src_texture) {
             int level = 1;
             downsample_shader.SetUniformLocation(&level, UniformType::Int, 1, "mipLevel");
         }
-        _framebuffer.unbind();
+        auto finished = scope.unwrap().finish();
+        if (!finished) {
+            VERNON_PANIC("Failed to finish bloom downsample: {}", finished.unwrap_err());
+        }
     }
     downsample_shader.shaderRelease();
 }
@@ -141,13 +140,23 @@ void BloomPass::renderUpsamples(float filter_radius) {
         mip.texture.bindTexture(GL_TEXTURE0 + sampler);
 
         // Set framebuffer render target (we write to this texture)
-        glViewport(0, 0, next_mip.size.x(), next_mip.size.y());
-        _framebuffer.bindWithTexture(next_mip.texture, GL_COLOR_ATTACHMENT0);
-        glClear(GL_COLOR_BUFFER_BIT);
+        RenderScopeDescriptor descriptor;
+        descriptor.extent = {static_cast<u32>(next_mip.int_size.x()), static_cast<u32>(next_mip.int_size.y())};
+        RenderColorAttachment color;
+        color.texture = next_mip.texture;
+        color.load_operation = AttachmentLoadOperation::Clear;
+        descriptor.colors.push_back(std::move(color));
+        auto scope = RenderTargetScope::begin(backend::Runtime::immediate(), std::move(descriptor));
+        if (!scope) {
+            VERNON_PANIC("Failed to begin bloom upsample: {}", scope.unwrap_err());
+        }
         // Render screen-filled quad of resolution of current mip
         RenderPass::renderQuad();
 
-        _framebuffer.unbind();
+        auto finished = scope.unwrap().finish();
+        if (!finished) {
+            VERNON_PANIC("Failed to finish bloom upsample: {}", finished.unwrap_err());
+        }
     }
 
     // Disable additive blending
@@ -158,30 +167,25 @@ void BloomPass::renderUpsamples(float filter_radius) {
 }
 
 void BloomPass::renderBloomTexture(const Texture2D &src_texture, float filter_radius) {
-    _framebuffer.bind();
-
     renderDownsamples(src_texture);
     renderUpsamples(filter_radius);
-
-    _framebuffer.unbind();
-    // Restore viewport
-    // glViewport(0, 0, _width, _height);
 }
 
 void BloomPass::render() {
     Scene *scene = context->scene;
-    const FrameBuffer &default_framebuffer = scene->framebuffer();
-    renderBloomTexture(default_framebuffer.texture(GL_COLOR_ATTACHMENT1), bloom_filter_radius);
-
-    glViewport(0, 0, default_framebuffer.width(), default_framebuffer.height());
-    default_framebuffer.bind();
+    const RenderTarget &target = scene->renderTarget();
+    renderBloomTexture(target.color(1), bloom_filter_radius);
+    auto scope = RenderTargetScope::begin(backend::Runtime::immediate(), renderScopeDescriptor(target));
+    if (!scope) {
+        VERNON_PANIC("Failed to begin bloom composite: {}", scope.unwrap_err());
+    }
 
     // glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     bloom_shader.shaderBind();
 
     int color_sampler = bloom_shader.allocateSamplerID();
     bloom_shader.SetUniformLocation(&color_sampler, UniformType::Sampler2D, 1, "scene");
-    default_framebuffer.texture(GL_COLOR_ATTACHMENT0).bindTexture(GL_TEXTURE0 + color_sampler);
+    target.color(0).bindTexture(GL_TEXTURE0 + color_sampler);
 
     int bloom_sampler = bloom_shader.allocateSamplerID();
     bloom_shader.SetUniformLocation(&bloom_sampler, UniformType::Sampler2D, 1, "bloomBlur");
@@ -191,7 +195,10 @@ void BloomPass::render() {
     RenderPass::renderQuad();
 
     bloom_shader.shaderRelease();
-    default_framebuffer.unbind();
+    auto finished = scope.unwrap().finish();
+    if (!finished) {
+        VERNON_PANIC("Failed to finish bloom composite: {}", finished.unwrap_err());
+    }
 }
 
 const Texture2D &BloomPass::bloomMipTexture(int index) const {

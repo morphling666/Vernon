@@ -228,9 +228,11 @@ elseif(UNIX)
     find_package(OpenGL REQUIRED)
 endif()
 
+add_subdirectory(Vernon/asset)
 add_subdirectory(Vernon/geometry)
 add_subdirectory(Vernon/physics_engine)
 add_subdirectory(Vernon/robotics)
+add_subdirectory(Vernon/backends)
 add_subdirectory(Vernon/render)
 add_subdirectory(Vernon/program)
 add_subdirectory(Vernon/arch)
@@ -239,26 +241,15 @@ add_subdirectory(Vernon/wrapper)
 add_subdirectory(Vernon/external)
 add_subdirectory(Vernon/editor)
 
-if(IS_DESKTOP)
-    include_directories(Vernon/backends/OpenGL/gl3/include)
-    file(GLOB GL_SOURCES Vernon/backends/OpenGL/gl3/src/*.c)
-else()
-    include_directories(Vernon/backends/OpenGL/gles3/include)
-    file(GLOB GL_SOURCES Vernon/backends/OpenGL/gles3/src/*.c)
-endif()
-
 file(
     GLOB
     BASE_SOURCES
-    Vernon/asset/*.cpp
     Vernon/scene/*.cpp
     Vernon/env.cpp
     Vernon/animation/*.cpp
-    Vernon/stroke/stroke.cpp
     Vernon/procedual_generator/*.cpp
     Vernon/utils/*.cpp
-    Vernon/logger/*.cpp
-    ${GL_SOURCES})
+    Vernon/logger/*.cpp)
 
 if(WIN32)
     # generate static lib on windows now TODO: modify code to support dynamic lib
@@ -279,7 +270,14 @@ if(WIN32)
     endif()
     target_link_libraries(
         VCore
-        PUBLIC nlohmann_json::nlohmann_json
+        PUBLIC VernonAsset
+               VernonBackendOpenGL
+               VernonProgramCore
+               VernonBackendRuntime
+               VernonRenderGraph
+               VernonRenderLegacyOpenGL
+               VernonRenderPasses
+               nlohmann_json::nlohmann_json
                NLopt::nlopt
                assimp::assimp
                symengine
@@ -320,7 +318,14 @@ elseif(APPLE)
     if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
         target_link_libraries(
             VCore
-            PUBLIC nlohmann_json::nlohmann_json
+            PUBLIC VernonAsset
+                   VernonBackendOpenGL
+                   VernonProgramCore
+                   VernonBackendRuntime
+                   VernonRenderGraph
+                   VernonRenderLegacyOpenGL
+                   VernonRenderPasses
+                   nlohmann_json::nlohmann_json
                    NLopt::nlopt
                    assimp::assimp
                    symengine
@@ -354,7 +359,14 @@ elseif(APPLE)
     else()
         target_link_libraries(
             VCore
-            PUBLIC nlohmann_json::nlohmann_json
+            PUBLIC VernonAsset
+                   VernonBackendOpenGL
+                   VernonProgramCore
+                   VernonBackendRuntime
+                   VernonRenderGraph
+                   VernonRenderLegacyOpenGL
+                   VernonRenderPasses
+                   nlohmann_json::nlohmann_json
                    NLopt::nlopt
                    assimp::assimp
                    symengine
@@ -404,7 +416,14 @@ elseif(UNIX)
         ${EDITOR_SOURCE})
     target_link_libraries(
         VCore
-        PUBLIC nlohmann_json::nlohmann_json
+        PUBLIC VernonAsset
+               VernonBackendOpenGL
+               VernonProgramCore
+               VernonBackendRuntime
+               VernonRenderGraph
+               VernonRenderLegacyOpenGL
+               VernonRenderPasses
+               nlohmann_json::nlohmann_json
                NLopt::nlopt
                assimp::assimp
                symengine

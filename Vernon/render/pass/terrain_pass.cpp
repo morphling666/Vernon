@@ -1,5 +1,6 @@
 #include "terrain_pass.h"
 #include "asset/asset_service.h"
+#include "backends/OpenGL/opengl_impl.h"
 #include "env.h"
 #include "procedual_generator/landscape.h"
 #include "scene/scene.h"
