@@ -65,6 +65,9 @@ assets:
   simple_cottage:
     scale_range: [1.0, 1.35]
     footprint: building
+  cubit_center:
+    scale_range: [1.0, 1.0]
+    footprint: building
   friendly_ruin_arch:
     scale_range: [1.0, 1.35]
     footprint: ruin

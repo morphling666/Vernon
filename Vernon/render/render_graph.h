@@ -2,37 +2,26 @@
 #ifndef RENDER_GRAPH_H
 #define RENDER_GRAPH_H
 
+#include "execution_graph.h"
 #include "render_pass.h"
-#include "utils/graph.h"
 
 namespace vernon {
 namespace render {
 
-class RenderGraph {
+/// Thin compat wrapper around ExecutionGraph. Prefer buildNode / execute().
+class RenderGraph : public ExecutionGraph {
 public:
-    RenderGraph();
-
     template <typename T, typename... Args> T *buildPass(Args &&...args) {
-        auto &pass = render_passes.emplace_back(std::make_unique<T>(std::forward<Args>(args)...));
-        pass_offset[pass.get()] = render_passes.size() - 1;
-        render_graph.addNode(pass.get());
-        finalize();
-        return dynamic_cast<T *>(pass.get());
+        return buildNode<T>(std::forward<Args>(args)...);
     }
-    void removePass(const RenderPass *pass);
 
-    void addDependency(const RenderPass *depender, const RenderPass *dependee);
-    void clear();
-    void finalize();
-    void render();
+    void removePass(const RenderPass *pass) { removeNode(pass); }
 
-    ~RenderGraph();
+    void addDependency(const RenderPass *depender, const RenderPass *dependee) {
+        ExecutionGraph::addDependency(depender, dependee);
+    }
 
-protected:
-    std::vector<std::unique_ptr<RenderPass>> render_passes;
-    std::unordered_map<RenderPass *, size_t> pass_offset;
-    utils::DirectedGraph<RenderPass *> render_graph;
-    std::vector<RenderPass *> render_sequence;
+    void render() { execute(); }
 };
 
 } // namespace render

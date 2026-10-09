@@ -15,9 +15,9 @@ add_library(
 target_include_directories(VernonRenderDevice PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
 target_link_libraries(VernonRenderDevice PUBLIC VernonRenderResource VernonBackendRuntime)
 
-add_library(VernonRenderGraph STATIC render_graph.cpp render_pass_base.cpp)
+add_library(VernonRenderGraph STATIC executable_node.cpp execution_graph.cpp render_pass_base.cpp)
 target_include_directories(VernonRenderGraph PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
-target_link_libraries(VernonRenderGraph PUBLIC VernonRenderDevice)
+target_link_libraries(VernonRenderGraph PUBLIC VernonRenderDevice VernonProgramCore)
 
 add_library(
     VernonRenderLegacyOpenGL STATIC
@@ -71,7 +71,8 @@ list(
     "${CMAKE_CURRENT_SOURCE_DIR}/bone_buffer.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mesh_render_pass.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/readback.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/render_graph.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/executable_node.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/execution_graph.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/render_pass.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/render_pass_base.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/render_system.cpp"

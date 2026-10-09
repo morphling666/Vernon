@@ -42,6 +42,12 @@ else()
     message(STATUS "Using VernonRuntime from vernon-lang: ${_vernon_runtime_source_dir}")
 endif()
 
+# Static on every platform: mobile/web require it, and on desktop it removes the need to stage VernonRuntime/VernonRHI
+# DLLs next to every executable and libvcore.
+set(VERNON_RUNTIME_LIBRARY_TYPE
+    STATIC
+    CACHE STRING "Runtime library type: SHARED or STATIC")
+
 set(_vernon_include_current_dir "${CMAKE_INCLUDE_CURRENT_DIR}")
 set(CMAKE_INCLUDE_CURRENT_DIR OFF)
 add_subdirectory("${_vernon_runtime_source_dir}" "${CMAKE_BINARY_DIR}/VernonRuntime")

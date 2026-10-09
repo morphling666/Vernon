@@ -29,18 +29,6 @@ if(WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|amd64|x86_64)$")
     target_compile_definitions(ProgramRuntimeTests PRIVATE VERNON_HAS_CPU_PROGRAM_TEST_ASSET=1)
 endif()
 
-if(WIN32)
-    foreach(program_test_target IN ITEMS ProgramCoreUnitTests ProgramRuntimeTests ProgramGraphicsTests)
-        add_custom_command(
-            TARGET ${program_test_target}
-            POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:VernonRuntime>
-                    $<TARGET_FILE_DIR:${program_test_target}>
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:VernonRHI>
-                    $<TARGET_FILE_DIR:${program_test_target}>)
-    endforeach()
-endif()
-
 include(GoogleTest)
 gtest_discover_tests(ProgramCoreUnitTests)
 gtest_discover_tests(ProgramRuntimeTests)

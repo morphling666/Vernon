@@ -5,26 +5,24 @@ from engine.location.osm_gis import GlobalPosition
 from engine.scene.planet import Planet, TileIndex
 
 
-class ChunkGeoTest(unittest.TestCase):
-    """Cube-sphere chunk <-> lat/lon helpers (pure static math, no native lib).
+class TileGeoTest(unittest.TestCase):
+    """Cube-sphere tile <-> lat/lon helpers (static math on `Planet`).
 
-    These verify the Part-A fetch primitive: the coarse chunk a GPS lives in,
-    and that chunk's lat/lon bbox must contain the GPS (round-trip).
+    The tile a GPS lives in must have a lat/lon bbox containing that GPS,
+    and neighbour lookup must work inland and across cube-face seams.
     """
 
-    def _assert_gps_in_chunk_bbox(self, lat, lon, lod):
+    def _assert_gps_in_tile_bbox(self, lat, lon, lod):
         anchor = GlobalPosition(lat, lon, 0.0)
-        fid, lod_out, u_idx, v_idx = Planet.coarse_chunk(anchor, lod)
-        self.assertEqual(lod_out, lod)
-        min_lon, min_lat, max_lon, max_lat = Planet.chunk_latlon_bbox(
-            fid, lod, u_idx, v_idx
-        )
+        tile = Planet.get_tile_index(anchor, lod)
+        self.assertEqual(tile.lod, lod)
+        min_lon, min_lat, max_lon, max_lat = Planet.tile_latlon_bbox(tile)
         self.assertGreaterEqual(lat, min_lat)
         self.assertLessEqual(lat, max_lat)
         self.assertGreaterEqual(lon, min_lon)
         self.assertLessEqual(lon, max_lon)
 
-    def test_coarse_chunk_bbox_contains_gps(self):
+    def test_tile_bbox_contains_gps(self):
         for lat, lon in [
             (30.0, 120.0),
             (-33.86, 151.21),
@@ -32,51 +30,44 @@ class ChunkGeoTest(unittest.TestCase):
             (0.0, 0.0),
         ]:
             with self.subTest(lat=lat, lon=lon):
-                self._assert_gps_in_chunk_bbox(lat, lon, lod=13)
+                self._assert_gps_in_tile_bbox(lat, lon, lod=13)
 
-    def test_finer_lod_yields_smaller_or_equal_bbox(self):
-        lat, lon = 30.0, 120.0
-        anchor = GlobalPosition(lat, lon, 0.0)
+    def test_finer_lod_yields_smaller_bbox(self):
+        anchor = GlobalPosition(30.0, 120.0, 0.0)
 
         def span(lod):
-            fid, _, u, v = Planet.coarse_chunk(anchor, lod)
-            min_lon, min_lat, max_lon, max_lat = Planet.chunk_latlon_bbox(
-                fid, lod, u, v
-            )
+            tile = Planet.get_tile_index(anchor, lod)
+            min_lon, min_lat, max_lon, max_lat = Planet.tile_latlon_bbox(tile)
             return (max_lon - min_lon) + (max_lat - min_lat)
 
         self.assertLess(span(14), span(12))
 
-    def test_interior_neighbor_chunks_are_distinct_adjacent_same_face(self):
-        anchor = GlobalPosition(30.0, 120.0, 0.0)
-        center = Planet.coarse_chunk(anchor, 13)
-        neighbors = Planet.neighbor_coarse_chunks(anchor, 13)
+    def test_interior_neighbor_tiles_are_distinct_adjacent_same_face(self):
+        center = Planet.get_tile_index(GlobalPosition(30.0, 120.0, 0.0), 13)
+        neighbors = Planet.get_neighbor_tile_indices(center)
 
         self.assertNotIn(center, neighbors)
         self.assertEqual(len(neighbors), len(set(neighbors)))
         # A full 3x3 ring minus the center -> 8 well inside a face.
         self.assertEqual(len(neighbors), 8)
+        for tile in neighbors:
+            self.assertEqual(tile.fid, center.fid)
+            self.assertLessEqual(abs(tile.u_idx - center.u_idx), 1)
+            self.assertLessEqual(abs(tile.v_idx - center.v_idx), 1)
 
-        cfid, _, cu, cv = center
-        for n_fid, _, nu, nv in neighbors:
-            self.assertEqual(n_fid, cfid)  # same face inland
-            self.assertLessEqual(abs(nu - cu), 1)
-            self.assertLessEqual(abs(nv - cv), 1)
-
-    def test_neighbor_chunks_cross_cube_face_seam(self):
+    def test_neighbor_tiles_cross_cube_face_seam(self):
         # lon just under 45 deg sits on face +X right at its +Y seam (x ~= y),
         # so the eastward neighbours must live on a different face.
-        anchor = GlobalPosition(0.0, 44.999, 0.0)
-        center = Planet.coarse_chunk(anchor, 13)
-        neighbors = Planet.neighbor_coarse_chunks(anchor, 13)
+        center = Planet.get_tile_index(GlobalPosition(0.0, 44.999, 0.0), 13)
+        neighbors = Planet.get_neighbor_tile_indices(center)
 
         self.assertNotIn(center, neighbors)
         self.assertEqual(len(neighbors), len(set(neighbors)))
         self.assertGreaterEqual(len(neighbors), 5)
-        faces = {n[0] for n in neighbors}
-        self.assertIn(center[0], faces)  # some neighbours share the face
+        faces = {tile.fid for tile in neighbors}
+        self.assertIn(center.fid, faces)
         self.assertTrue(
-            faces - {center[0]}, "expected at least one cross-face neighbour"
+            faces - {center.fid}, "expected at least one cross-face neighbour"
         )
 
     def test_cube_face_to_xyz_inverts_map_to_tile(self):

@@ -9,6 +9,7 @@ Makefile
 *.so
 *.dylib
 *.pyd
+*.dll
 *.pdb
 .qmake*
 *.pro.user

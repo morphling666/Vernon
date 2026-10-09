@@ -14,11 +14,6 @@ if(WIN32)
         TARGET RenderUnitTests
         POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:osqp> $<TARGET_FILE_DIR:RenderUnitTests>)
-    add_custom_command(
-        TARGET RenderUnitTests
-        POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:VernonRuntime> $<TARGET_FILE_DIR:RenderUnitTests>
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:VernonRHI> $<TARGET_FILE_DIR:RenderUnitTests>)
 endif()
 
 # Add the tests to the CTest suite

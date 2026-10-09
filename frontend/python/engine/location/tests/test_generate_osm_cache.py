@@ -7,10 +7,8 @@ from pathlib import Path
 
 from engine.location.osm_gis import GISFeature
 from engine.location.region_cache import PostgresTileCacheStore
-from engine.location.scripts.generate_osm_cache_quiet import (
-    build_parser as build_quiet_parser,
-)
-from engine.location.scripts.generate_osm_cache_quiet import (
+from engine.location.scripts.generate_osm_cache import (
+    build_parser,
     cache_tiles_for_feature_bboxes,
     generate_cache_files_from_pbf,
     resolve_pbf_paths,
@@ -131,7 +129,7 @@ class GenerateOsmCacheTest(unittest.TestCase):
             "face2_lod13_u123_v456",
         )
 
-    def test_quiet_generator_can_use_direct_pbf_callback_path(self):
+    def test_generator_can_use_direct_pbf_callback_path(self):
         client = CountingClient([_feature("road", 1), _feature("water", 2)])
         out = StringIO()
         store = FakeQuietStore()
@@ -220,8 +218,8 @@ class GenerateOsmCacheTest(unittest.TestCase):
             )
         )
 
-    def test_quiet_parser_accepts_clear_db_flag(self):
-        args = build_quiet_parser().parse_args(
+    def test_parser_accepts_clear_db_flag(self):
+        args = build_parser().parse_args(
             ["--pbf", "china.osm.pbf", "--clear-db"]
         )
 

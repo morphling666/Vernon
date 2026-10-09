@@ -40,6 +40,7 @@ const TerrainMeshAssetSpec *terrainMeshAssetSpec(const std::string &label) {
         {"reeds_cluster", {"reeds_cluster.glb", 1.4F}},
         {"creature_nest", {"creature_nest.glb", 1.0F}},
         {"simple_cottage", {"simple_cottage.glb", 5.0F}},
+        {"cubit_center", {"cubit_center.glb", 16.0F}},
         {"friendly_ruin_arch", {"friendly_ruin_arch.glb", 4.5F}},
         {"glow_crystal_cluster", {"glow_crystal_cluster.glb", 1.8F}},
         {"small_portal_stone", {"small_portal_stone.glb", 3.0F}},

@@ -1,7 +1,7 @@
 #ifndef RENDER_H
 #define RENDER_H
 
-#include "utils/module.h"
+#include "executable_node.h"
 
 #include <functional>
 #include <string>
@@ -13,30 +13,21 @@ class Camera;
 
 namespace render {
 
-struct RenderContext {
-    Scene *scene{nullptr};
-    Camera *camera{nullptr};
-};
-
-class RenderPass : public utils::Module {
+/// Legacy render-shaped ExecutableNode. Prefer execute() on new nodes; keep
+/// overriding render() until a pass is migrated off Engine GL.
+class RenderPass : public ExecutableNode {
 public:
     template <typename... InputT>
-    RenderPass(std::string name, const InputT &...inputs) : utils::Module(inputs...), _name(std::move(name)) {
-        prolog = []() {};
-        epilog = []() {};
-    }
-    const std::string &name() const { return _name; }
+    RenderPass(std::string name, const InputT &...inputs) : ExecutableNode(std::move(name), inputs...) {}
+
     static void renderQuad();
     virtual void update() {}
     virtual void render();
-    virtual ~RenderPass() {}
-    // customized action before render()
-    std::function<void()> prolog;
-    // customized action after render() finish
-    std::function<void()> epilog;
+    void execute() override { render(); }
 
-protected:
-    std::string _name;
+    /// Compat aliases for before/after (existing editor / python wiring).
+    std::function<void()> &prolog{before};
+    std::function<void()> &epilog{after};
 };
 
 class ObjectRenderPass : public RenderPass {
