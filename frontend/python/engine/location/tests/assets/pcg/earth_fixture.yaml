@@ -1,0 +1,16 @@
+# Golden Shanghai partitions exported by engine.location.scripts.export_pcg_fixture:
+#   s2_l13_u6561_v6978  Qingpu suburb (densest road tile in the DB)
+#   s2_l13_u6604_v7009  Bund / Huangpu riverside
+#   s2_l13_u6605_v7008  Old town (Yuyuan)
+#   s2_l13_u6606_v7009  Lujiazui CBD
+#   s2_l13_u6611_v7008  Century Park
+world_id: earth_fixture
+seed: 1
+real_world: true
+domain: {type: planet, radius_m: 6371000.0, lod_num: 17}
+partition_lod: 13
+source:
+  type: osm_fixture
+  path: earth_tiles
+  # The current DB import has no POI nodes; add `pois` after re-importing.
+  capabilities: [walkability, landuse, buildings]

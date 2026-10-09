@@ -6,6 +6,8 @@ from typing import Any
 
 import numpy as np
 
+from engine.pcg.tags import is_poi
+
 Coordinate = tuple[float, float]
 Geometry = list[Coordinate] | list[list[Coordinate]]
 
@@ -211,4 +213,24 @@ def classify_osm_tags(tags: dict[str, Any]) -> str | None:
         or tags.get("natural") in {"wood", "grassland", "scrub", "wetland"}
     ):
         return "landuse"
+    return None
+
+
+TERRAIN_FEATURE_KINDS = ("road", "water", "building", "landuse")
+FEATURE_KINDS = (*TERRAIN_FEATURE_KINDS, "railway", "poi")
+
+
+def classify_osm_feature(tags: dict[str, Any]) -> str | None:
+    """Terrain kind first, else `railway`, else `poi` for POI-keyed objects.
+
+    A hospital that is also `building=*` stays a building; POI consumers read
+    tags, not kinds, so it is still found as a POI.
+    """
+    kind = classify_osm_tags(tags)
+    if kind is not None:
+        return kind
+    if "railway" in tags:
+        return "railway"
+    if is_poi(tags):
+        return "poi"
     return None

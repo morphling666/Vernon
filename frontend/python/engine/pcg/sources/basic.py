@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
+import numpy as np
+
 from engine.pcg.feature import Capability, Feature
 from engine.pcg.grid import CellKey
 from engine.pcg.keys import stable_hash_hex
@@ -40,23 +42,38 @@ def _feature_digest(feature: Feature) -> tuple:
     )
 
 
-def _touches(feature: Feature, cells: Sequence[CellKey]) -> bool:
-    # Bounding-box overlap per space; conservative, which is what halo loading
-    # needs.
-    q = feature.q
-    for cell in cells:
-        on_space = q[q[:, 0] == cell.space]
-        if on_space.shape[0] == 0:
-            continue
-        i0, j0, i1, j1 = cell.grid_bounds()
-        if (
-            on_space[:, 1].max() >= i0
-            and on_space[:, 1].min() < i1
-            and on_space[:, 2].max() >= j0
-            and on_space[:, 2].min() < j1
-        ):
-            return True
-    return False
+def features_touching(
+    features: Sequence[Feature], cells: Sequence[CellKey]
+) -> list[Feature]:
+    """Features whose per-space bounding box overlaps any cell.
+
+    Conservative (bbox, not exact geometry), which is what halo loading needs.
+    """
+    if not features or not cells:
+        return []
+    cell_rows = np.array([(c.space, *c.grid_bounds()) for c in cells])
+    # One bbox row per (feature, space) part; most features have one space.
+    owner, boxes = [], []
+    for index, feature in enumerate(features):
+        q = feature.q
+        single = bool(np.all(q[:, 0] == q[0, 0]))
+        for space in q[:1, 0] if single else np.unique(q[:, 0]):
+            part = q if single else q[q[:, 0] == space]
+            lo, hi = part.min(axis=0), part.max(axis=0)
+            owner.append(index)
+            boxes.append((space, lo[1], lo[2], hi[1], hi[2]))
+    b = np.array(boxes, dtype=np.int64)[:, None, :]
+    c = cell_rows[None, :, :]
+    hit = (
+        (b[..., 0] == c[..., 0])
+        & (b[..., 3] >= c[..., 1])
+        & (b[..., 1] < c[..., 3])
+        & (b[..., 4] >= c[..., 2])
+        & (b[..., 2] < c[..., 4])
+    ).any(axis=1)
+    keep = np.zeros(len(features), dtype=np.bool_)
+    keep[np.asarray(owner)[hit]] = True
+    return [f for f, k in zip(features, keep, strict=True) if k]
 
 
 @dataclass(frozen=True)
@@ -87,7 +104,7 @@ class MemorySource:
         return cls(tuple(features), source_id, caps)
 
     def features(self, cells: Sequence[CellKey]) -> list[Feature]:
-        return [f for f in self.items if _touches(f, cells)]
+        return features_touching(self.items, cells)
 
     def inputs_hash(self, cells: Sequence[CellKey]) -> str:
         return stable_hash_hex(
