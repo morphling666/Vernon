@@ -13,7 +13,6 @@ from pcg.payloads import NpcDefinition, NpcPayload, load_npc_definition
 
 _ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 _MONSTER_DIR = _ASSETS_DIR / "monsters"
-_POLICIES_REGISTERED = False
 
 
 @dataclass(frozen=True)
@@ -163,16 +162,16 @@ class MileStonePolicy(p.PlacementPolicy):
         return p.PlacementContribution(meshes=[mesh])
 
 
-def register_policies() -> None:
-    global _POLICIES_REGISTERED
-    if _POLICIES_REGISTERED:
-        return
-
-    @p.register_region_policy(p.SemanticKind.RESIDENTIAL, p.SemanticKind.PARK)
-    def monster_policy():
-        return MonsterSpawnPolicy(load_monster_definition("slime_green"))
-
-    _POLICIES_REGISTERED = True
+def placement_config() -> p.PlacementConfig:
+    """Engine placement defaults plus the robot's monster spawn fields."""
+    cfg = p.PlacementConfig()
+    monster = load_monster_definition("slime_green")
+    cfg.add_region_policy(
+        lambda: MonsterSpawnPolicy(monster),
+        p.SemanticKind.RESIDENTIAL,
+        p.SemanticKind.PARK,
+    )
+    return cfg
 
 
 @dataclass
@@ -198,11 +197,6 @@ class GameplayOrchestrator:
             condition=lambda event: event.type == "start_up",
             action=self.start_up,
         )
-        # register policies
-        self.register_policies()
-
-    def register_policies(self) -> None:
-        register_policies()
 
     def load_game_state(self, connection) -> GameState:
         # TODO: load game state from database

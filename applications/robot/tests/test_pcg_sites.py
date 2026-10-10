@@ -46,6 +46,9 @@ _FIXTURES = (
     / "frontend/python/engine/location/tests/assets/pcg"
 )
 LUJIAZUI = CellKey.parse("s2_l13_u6606_v7009")
+# Owns both real and synthetic sites; LUJIAZUI's only real shop loses its
+# footprint conflict to a synthetic cubit_center.
+MIXED_SITES = CellKey.parse("s2_l13_u6604_v7009")
 
 
 def _fixture_world():
@@ -69,18 +72,27 @@ def content():
     return load_sites(_fixture_world())
 
 
-@pytest.fixture(scope="module")
-def baked(content):
+def _bake(content, partition):
     sink = MemorySink()
     bake = bake_partition(
         content.runner,
-        LUJIAZUI,
+        partition,
         sink,
         content.realizers,
         baked_at="t",
         validate=True,
     )
     return bake, sink
+
+
+@pytest.fixture(scope="module")
+def baked(content):
+    return _bake(content, LUJIAZUI)
+
+
+@pytest.fixture(scope="module")
+def baked_mixed(content):
+    return _bake(content, MIXED_SITES)
 
 
 def _by_archetype(meshes, archetype):
@@ -126,8 +138,8 @@ class TestServiceNpcRealizer:
             key = int(mesh.payload["site_key"], 16)
             assert mesh.payload["actor_key"] == actor_key(key, "npc", 0)
 
-    def test_structures_only_for_synthetic_sites(self, baked):
-        bake, _ = baked
+    def test_structures_only_for_synthetic_sites(self, baked_mixed):
+        bake, _ = baked_mixed
         owned = bake.sites.owned
         structures = [m for m in bake.meshes if m.archetype.startswith("site.")]
         synthetic = {
@@ -140,7 +152,7 @@ class TestServiceNpcRealizer:
             kind = synthetic[mesh.payload["site_key"]]
             assert mesh.archetype == site_archetype(kind)
             assert mesh.payload["synthetic"] == 1
-        assert not owned.synthetic.all(), "golden partition has real shops"
+        assert owned.synthetic.any() and not owned.synthetic.all()
 
     def test_npc_stands_between_footprint_and_road(self, content, baked):
         bake, _ = baked

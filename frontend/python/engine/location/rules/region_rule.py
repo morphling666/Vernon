@@ -18,14 +18,10 @@ class RegionRule:
         region: p.SemanticRegion,
         budget: int | None = None,
     ) -> tuple[list[p.PlacedMesh], list[p.RuntimeSpawnField]]:
-        from engine.location.placement.registries import (
-            build_registered_region_policies,
-        )
-
         policy_ctx = p.PlacementPolicyContext(ctx, region, budget)
         policies = [
             *self.policies(ctx, region, budget),
-            *build_registered_region_policies(region.kind),
+            *ctx.cfg.build_region_policies(region.kind),
         ]
         if policies:
             for policy in policies:

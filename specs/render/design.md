@@ -1,5 +1,8 @@
 # Render resource design
 
+Overall render architecture (scene proxies, materials, passes, frame graph):
+[architecture.md](architecture.md). This file covers resources and Runtime.
+
 ## Target hardware architecture
 
 Vernon rendering uses two independent lower layers:

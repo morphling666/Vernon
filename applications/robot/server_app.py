@@ -40,7 +40,7 @@ from transformers import (
     Mask2FormerForUniversalSegmentation,
 )
 
-from game_runtime import GameplayOrchestrator
+from game_runtime import GameplayOrchestrator, placement_config
 from pcg import EARTH_WORLD, load_sites, load_world_config
 
 DEBUG_OUTPUT_DIR = os.path.join(
@@ -450,6 +450,10 @@ def save_debug_segment(
 # survive a network hiccup but short enough that ghost users clear quickly.
 VISIBLE_SET_TTL_SECONDS = 5.0
 
+# The engine tick is an unthrottled C++ loop and every visible_state read is a
+# Manager IPC round trip, so client bake demand is polled at this period.
+BAKE_DEMAND_POLL_SECONDS = 1.0
+
 
 @dataclass
 class SharedStates:
@@ -541,6 +545,10 @@ class VisionSystem(System):
         ]
 
         self.pending_tiles: OrderedDict[TileIndex, None] = OrderedDict()
+        # Partitions known to have a bake marker, so demand polling does not
+        # stat the same marker files every second.
+        self.baked_partitions: set[TileIndex] = set()
+        self.next_demand_poll = 0.0
         # for cls_id, cls_name in self.detect_model.names.items():
         #     print(f"yolo id={cls_id}, label={cls_name}")
         # for k, v in self.seg_id2label.items():
@@ -578,6 +586,7 @@ class VisionSystem(System):
             self.pcg_world, memo_dir=Path(TERRAIN_OUTPUT_DIR) / "pcg_memo"
         )
         self.engine_build = engine_build()
+        self.placement_config = placement_config()
 
         # instance name(seg id), terrian position, aabb, transform
         self.num_classes = len(self.seg_id2label)
@@ -725,6 +734,7 @@ class VisionSystem(System):
         cache_key = f"face{tile.fid}_lod{tile.lod}_u{tile.u_idx}_v{tile.v_idx}"
         marker = bake_marker_path(tile)
         if not force_bake and os.path.exists(marker):
+            self.baked_partitions.add(tile)
             return []
 
         result = self.osm_service.features_for_tile(cache_key)
@@ -736,6 +746,7 @@ class VisionSystem(System):
             self.planet,
             self.pcg_world.domain,
             result.features,
+            config=self.placement_config,
             manifest_path=Path(marker),
         )
         bake = bake_partition(
@@ -750,6 +761,7 @@ class VisionSystem(System):
             f"{len(bake.meshes)} meshes "
             f"({bake.sites.timing_ms['total']:.0f} ms)"
         )
+        self.baked_partitions.add(tile)
         return sink.tiles
 
     def bake_osm_region(
@@ -778,8 +790,31 @@ class VisionSystem(System):
         if include_neighbors:
             tiles.extend(Planet.get_neighbor_tile_indices(tile_index))
         for tile in tiles:
-            self.pending_tiles.setdefault(tile, None)
+            if tile not in self.baked_partitions:
+                self.pending_tiles.setdefault(tile, None)
         return tiles
+
+    def queue_visible_partitions(
+        self, visible: list[tuple[int, int, int, int]]
+    ) -> None:
+        """Queue the coarse partitions under the clients' reported view.
+
+        Direct-mode clients send neither frames nor GPS logins, so their
+        visible set is the only bake demand they produce. Entries coarser
+        than a partition are skipped: those tiles are ancestor bakes.
+        """
+        lod = self.coarse_osm_lod
+        for fid, tile_lod, u_idx, v_idx in visible:
+            if tile_lod < lod:
+                continue
+            shift = tile_lod - lod
+            tile = TileIndex(fid, lod, u_idx >> shift, v_idx >> shift, 0)
+            if tile in self.baked_partitions or tile in self.pending_tiles:
+                continue
+            if os.path.exists(bake_marker_path(tile)):
+                self.baked_partitions.add(tile)
+                continue
+            self.pending_tiles[tile] = None
 
     def process_frame(self, frame: VisionFrame):
         segmentation, segments_info = self.infer_panoptic(frame.image)
@@ -869,10 +904,6 @@ class VisionSystem(System):
             GlobalPosition(frame.anchor.latitude, frame.anchor.longitude, 0),
             include_neighbors=True,
         )
-
-        if self.pending_tiles:
-            tile, _ = self.pending_tiles.popitem(last=False)
-            self.bake_osm_tile(tile, force_bake=False)
         return None
         # return self.planet.generate_tiles(points_cloud, frame.anchor)
 
@@ -908,40 +939,27 @@ class VisionSystem(System):
         return list(union)
 
     def update(self):
-        try:
-            packet = self.frame_queue.get_nowait()
-        except Empty:
+        tiles_changed = self._handle_packet()
+
+        # One partition per tick keeps frames and demand polls flowing
+        # between multi-second bakes.
+        if self.pending_tiles:
+            tile, _ = self.pending_tiles.popitem(last=False)
+            tiles_changed |= bool(self.bake_osm_tile(tile, force_bake=False))
+
+        now = time.time()
+        if not tiles_changed and now < self.next_demand_poll:
             return
-
-        begin = time.time()
-
-        # Login / region-entry packets carry only a GPS fix: fetch+bake the
-        # OSM region once and return. These are pushed by the /login
-        # endpoint and have no image payload.
-        if packet.get("type") == "login":
-            anchor = GlobalPosition(
-                latitude=packet["latitude"],
-                longitude=packet["longitude"],
-                altitude=packet.get("altitude", 0.0),
-            )
-            self.bake_osm_region(anchor, include_neighbors=False)
-            elapse_ms = 1000 * (time.time() - begin)
-            print(f"login bake elapse={elapse_ms:.1f} ms")
-            return
-
-        frame = self._frame_from_packet(packet)
-        if frame is None:
-            return
-
-        self.process_frame(frame)
+        self.next_demand_poll = now + BAKE_DEMAND_POLL_SECONDS
+        visible_union = self._collect_visible_union()
+        self.queue_visible_partitions(visible_union)
 
         # Ancestor LOD bake runs synchronously here (not in /get_tiles) so
         # the HTTP handler stays a dumb file reader and the client never
         # pays bake latency on its poll. The C++ side uses per-tile version
         # numbers to skip ancestors whose source children haven't changed,
         # so this is cheap when nothing relevant moved.
-        visible_union = self._collect_visible_union()
-        if visible_union:
+        if tiles_changed and visible_union:
             baked = self.planet.bake_ancestors(visible_union)
             if baked:
                 print(
@@ -949,9 +967,39 @@ class VisionSystem(System):
                     f"for {len(visible_union)} visible entries"
                 )
 
-        end = time.time()
-        gap_ms = (end - begin) * 1000
-        print(f"elapse time={gap_ms:.3f} ms")
+    def _handle_packet(self) -> bool:
+        """Consume one queued packet; True when a vision frame was processed."""
+        try:
+            packet = self.frame_queue.get_nowait()
+        except Empty:
+            return False
+
+        # Vision frames (/upload) are the only untyped packets. Typed ones
+        # carry no image, and an unhandled type must not take the engine
+        # process down.
+        kind = packet.get("type")
+        if kind == "login":
+            # Region-entry GPS fix: queue the OSM region for baking.
+            anchor = GlobalPosition(
+                latitude=packet["latitude"],
+                longitude=packet["longitude"],
+                altitude=packet.get("altitude", 0.0),
+            )
+            self.bake_osm_region(anchor, include_neighbors=False)
+            return False
+        if kind is not None:
+            payload = packet.get("payload")
+            sub = payload.get("type") if isinstance(payload, dict) else None
+            print(f"[engine] dropped unhandled packet {kind}/{sub}")
+            return False
+
+        frame = self._frame_from_packet(packet)
+        if frame is None:
+            return False
+        begin = time.time()
+        self.process_frame(frame)
+        print(f"frame elapse time={(time.time() - begin) * 1000:.3f} ms")
+        return True
 
     def dispatch(self, event):
         self.orchestrator.sync_states(event)

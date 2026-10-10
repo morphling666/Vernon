@@ -11,14 +11,10 @@ class BoundaryRule:
     def place(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
     ) -> tuple[list[p.PlacedMesh], list[p.RuntimeSpawnField]]:
-        from engine.location.placement.registries import (
-            build_registered_boundary_policies,
-        )
-
         policy_ctx = p.PlacementPolicyContext(ctx, region)
         policies = [
             *self.policies(ctx, region),
-            *build_registered_boundary_policies(region.kind),
+            *ctx.cfg.build_boundary_policies(region.kind),
         ]
         if policies:
             for policy in policies:

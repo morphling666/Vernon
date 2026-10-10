@@ -72,12 +72,6 @@ from engine.location.placement.registries import (
     get_region_rules,
     get_transition_rules,
 )
-from engine.location.placement.registries import (
-    register_boundary_policy as register_boundary_policy,
-)
-from engine.location.placement.registries import (
-    register_region_policy as register_region_policy,
-)
 from engine.location.placement.scatter import *  # noqa: F403
 from engine.location.placement.scatter import (
     _area_mesh_budgets as _area_mesh_budgets,

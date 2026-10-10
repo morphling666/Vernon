@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field, fields
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from engine.location.placement.models import (
     AnchorClusterTheme,
@@ -10,6 +12,11 @@ from engine.location.placement.models import (
     PlacementAsset,
     PlacementThemeLibrary,
 )
+
+if TYPE_CHECKING:
+    from engine.location.placement.policies import PlacementPolicy
+
+PolicyFactory = Callable[[], "PlacementPolicy"]
 
 _CONFIG_DIR = Path(__file__).resolve().parent.parent / "configs"
 _DEFAULT_GLOBAL_PATH = _CONFIG_DIR / "placement.yaml"
@@ -84,6 +91,30 @@ class PlacementConfig:
         default_factory=lambda: _load_theme_library()
     )
 
+    # --- App policies (code, not YAML) ------------------------------------
+    # SemanticKind value -> policy factories run after the kind's own rule
+    # policies. A factory is called once per placed region.
+    region_policies: dict[str, tuple[PolicyFactory, ...]] = field(
+        default_factory=dict
+    )
+    boundary_policies: dict[str, tuple[PolicyFactory, ...]] = field(
+        default_factory=dict
+    )
+
+    def add_region_policy(self, factory: PolicyFactory, *kinds: object) -> None:
+        _add_policy(self.region_policies, factory, kinds)
+
+    def add_boundary_policy(
+        self, factory: PolicyFactory, *kinds: object
+    ) -> None:
+        _add_policy(self.boundary_policies, factory, kinds)
+
+    def build_region_policies(self, kind: object) -> list[PlacementPolicy]:
+        return _build_policies(self.region_policies, kind)
+
+    def build_boundary_policies(self, kind: object) -> list[PlacementPolicy]:
+        return _build_policies(self.boundary_policies, kind)
+
     @classmethod
     def load(
         cls,
@@ -110,6 +141,32 @@ class PlacementConfig:
     @classmethod
     def from_yaml(cls, path: str) -> PlacementConfig:
         return cls.load(globals_path=path)
+
+
+def _kind_key(kind: object) -> str:
+    return str(getattr(kind, "value", kind))
+
+
+def _add_policy(
+    storage: dict[str, tuple[PolicyFactory, ...]],
+    factory: PolicyFactory,
+    kinds: tuple[object, ...],
+) -> None:
+    if not kinds:
+        raise ValueError("at least one semantic kind is required")
+    for kind in kinds:
+        key = _kind_key(kind)
+        storage[key] = (*storage.get(key, ()), factory)
+
+
+def _build_policies(
+    storage: dict[str, tuple[PolicyFactory, ...]], kind: object
+) -> list[PlacementPolicy]:
+    policies = [factory() for factory in storage.get(_kind_key(kind), ())]
+    for policy in policies:
+        if not hasattr(policy, "apply"):
+            raise TypeError("policy factory must return a policy")
+    return policies
 
 
 # ---------------------------------------------------------------------------
@@ -464,7 +521,11 @@ def _load_theme_library(
 
 
 # YAML keys that are not overridable through the globals file.
-_NON_GLOBAL_FIELD_NAMES = {"theme_library"}
+_NON_GLOBAL_FIELD_NAMES = {
+    "theme_library",
+    "region_policies",
+    "boundary_policies",
+}
 # Lookup maps whose values are strings / ints (the rest are floats).
 _STR_MAP_FIELDS = {
     "region_layer_label",

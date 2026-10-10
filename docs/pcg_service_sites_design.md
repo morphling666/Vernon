@@ -784,13 +784,18 @@ applications/robot/
 
 App spec example. Kind order is footprint priority. Parsing is strict: unknown
 keys are errors, and `min_spacing_m ≥ 2 × footprint_radius_m` on every level.
+`footprint_radius_m` covers the kind's mesh bounding circle (half its plan
+diagonal), because a synthetic site may face any road. POI-backed sites use the
+same disc although they add no structure. That is deliberate: one radius per
+kind keeps conflicts and halos simple, at the cost of fewer real shops where
+they stand closer to a higher-priority site than the sum of the two radii.
 
 ```yaml
 max_move_m: 100            # largest allowed moderation move (default 100)
 sites:
   cubit_center:
     footprint_label: cubit_center
-    footprint_radius_m: 9
+    footprint_radius_m: 10.5   # 16 x 13 m lot
     realizer: service_npc
     density:
       levels: [{cell_m: 1200, min_spacing_m: 500}, {cell_m: 600, threshold: 0.6, min_spacing_m: 300}]
@@ -807,7 +812,7 @@ sites:
 
   mart:
     footprint_label: mart
-    footprint_radius_m: 6
+    footprint_radius_m: 8      # 12 x 10.5 m lot
     realizer: service_npc
     density:
       levels: [{cell_m: 600, min_spacing_m: 300}, {cell_m: 300, threshold: 0.75, min_spacing_m: 150}]
@@ -947,7 +952,8 @@ gate.
 - Delete the per-residential shopkeeper.
 - Gate: in game on Windows and iOS, sites match `pcg inspect`, and recompute
   verification passes on the baked partitions.
-- Status (server side done; UE client and mart asset pending):
+- Status (server, UE client and mart asset done; gate passed on Windows,
+  iOS check pending):
   - `pcg/bake.py`: `bake_partition` (sites, then realizers, then sink, then
     manifest), `FootprintRealizer`, and `verify_recompute`.
     `BakeSink.reserve` carries structure footprints. `scatter_region(...,
@@ -963,19 +969,43 @@ gate.
     versioned payloads, and `load_sites`/`check_content`. Content lives in
     `assets/pcg/{worlds/earth.yaml, sites.yaml}`. `server_app.bake_osm_tile`
     bakes each LOD-13 tile as a partition with one long-lived runner (warm
-    memo, plus an on-disk memo under `terrain_data/pcg_memo`).
+    memo, plus an on-disk memo under `terrain_data/pcg_memo`). Bake demand
+    comes from GPS frames and from the partitions under every client's
+    `/get_tiles` visible set, so Direct-mode clients (no frames) also get
+    baked partitions. Pending partitions drain one per engine tick.
   - Realization:
-    - Synthetic sites get a `site.<kind>` structure (`SitePayload`). Mart
-      uses the generic `building` mesh until its asset exists.
+    - Synthetic sites get a `site.<kind>` structure (`SitePayload`) whose
+      label is the kind's own mesh (`cubit_center`, `mart`). The meshes are
+      built by headless Blender scripts in VirtualPlanet
+      `assets/props/meshes/blender/` and imported by `ue_import_mesh.py`,
+      which reparents the glTF material instances onto `/Game/Materials`.
+      The Interchange plugin's `M_Default` lacks the Nanite and
+      instanced-mesh usage flags, so a `-game` run would draw it with the
+      default material.
     - Every site gets a `site_npc` NPC (`ServiceNpcPayload` with
       `actor_key = stable_hash64(site_key, "npc", 0)`). It stands in the
       frontage strip between the footprint and the road.
     - POI sites are the real shop, so they get only the NPC.
   - The per-residential `NpcPlacementPolicy` is deleted.
-  - Client contract to implement in UE: route `site.*` and `site_npc` by
-    archetype, and reject `payload_version != 1`. Today's client promotes
-    only archetype `npc` to an actor, and decodes a different NPC payload
-    layout.
+  - UE client (VirtualPlanet `ARApp/Source/ARApp/Sites/`):
+    - `RouteSitePlacements` runs in the placement coordinator after the
+      parent/child chunk collapse. `site_npc` placements leave the
+      instanced-mesh stream for `UPlanetSiteNpcLayerComponent`. `site.*`
+      structures stay instanced meshes (mesh by label). Placements whose
+      payload fails a strict decode (unknown `payload_version`, framing,
+      trailing bytes) are dropped and logged once per placement key.
+    - Site NPCs are `ANpcCharacter` actors keyed by `actor_key`, so an LOD
+      rebind keeps one actor. They are grounded like runtime monsters and
+      add placement footprints that monsters avoid. A tap opens the
+      payload's `dialogue_id` (`Content/Data/Dialogue/Services.json`); the
+      NPC is pinned for the conversation so streaming cannot destroy it.
+    - Golden wire bytes are asserted on both sides
+      (`tests/test_site_payload_wire.py`, `Tests/SitePayloadTests.cpp`).
+    - Services themselves (healing, shop stock) are dialogue only so far.
+  - Windows Direct mode (2026-10-10): sites render with the right
+    meshes and materials over freshly baked partitions.
+  - Remaining for the gate: the same check on iOS (mobile renderer, no
+    Nanite, so the LOD chain is what renders).
 
 **M3b: Flat maps ship**
 - Unified C++ N-face surface, its bindings, and `SurfaceSink`.

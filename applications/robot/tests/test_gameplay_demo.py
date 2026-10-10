@@ -135,7 +135,6 @@ class RobotGameplayDemoTest(unittest.TestCase):
         self.assertGreater(field.config.radius, 0.0)
 
     def test_residential_polygons_yield_no_shopkeepers(self):
-        game_runtime.register_policies()
         residential = GISFeature(
             "landuse",
             "way",
@@ -147,12 +146,13 @@ class RobotGameplayDemoTest(unittest.TestCase):
         result = scatter_region(
             [residential],
             _FRAME,
-            PlacementConfig(),
+            game_runtime.placement_config(),
             generic_region=self._generic_region(),
         )
         labels = {mesh.label for mesh in result.meshes}
         self.assertNotIn("shopkeeper_mika", labels)
         self.assertFalse(any(m.archetype for m in result.meshes))
+        self.assertEqual({f.category for f in result.spawn_fields}, {"monster"})
 
     def test_spawn_runtime_npc_near_user_avoids_road_and_footprints(self):
         road = GISFeature(

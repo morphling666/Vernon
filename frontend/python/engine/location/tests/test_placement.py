@@ -45,8 +45,6 @@ from engine.location.placement import (
     mesh_footprint,
     rasterize_region_layer_details,
     rasterize_region_layers,
-    register_boundary_policy,
-    register_region_policy,
     scatter_region,
     tile_local_bounds,
 )
@@ -1741,17 +1739,9 @@ class RegionMapTest(unittest.TestCase):
             [field.region_kind for field in fields], ["first", "second"]
         )
 
-    def test_registered_region_policy_does_not_accumulate_between_scatters(
+    def test_config_region_policy_does_not_accumulate_between_scatters(
         self,
     ):
-        import engine.location.placement.registries as registries
-
-        original = {
-            kind: list(factories)
-            for kind, factories in registries._region_policy_factories.items()
-        }
-        registries._region_policy_factories.clear()
-
         class DemoPolicy(PlacementPolicy):
             def apply(
                 self, ctx: PlacementPolicyContext
@@ -1766,52 +1756,42 @@ class RegionMapTest(unittest.TestCase):
                     ]
                 )
 
-        try:
+        cfg = PlacementConfig()
+        cfg.add_region_policy(DemoPolicy, SemanticKind.PARK)
+        feature = _square_polygon(
+            "leisure",
+            906,
+            {"leisure": "park"},
+            0.0,
+            0.0,
+            60.0,
+            60.0,
+        )
 
-            @register_region_policy(SemanticKind.PARK)
-            def demo_policy():
-                return DemoPolicy()
+        first = scatter_region([feature], _FRAME, cfg)
+        second = scatter_region([feature], _FRAME, cfg)
 
-            feature = _square_polygon(
-                "leisure",
-                906,
-                {"leisure": "park"},
-                0.0,
-                0.0,
-                60.0,
-                60.0,
+        for result in (first, second):
+            demo_fields = [
+                field
+                for field in result.spawn_fields
+                if field.category == "monster"
+            ]
+            self.assertEqual(len(demo_fields), 1)
+            self.assertEqual(
+                demo_fields[0].region_kind, SemanticKind.PARK.value
             )
+            self.assertEqual(
+                demo_fields[0].config.spawn_types[0].label,
+                "monster_slime_green",
+            )
+        self.assertEqual(
+            scatter_region([feature], _FRAME).spawn_fields,
+            [],
+            "policies stay on the config that carries them",
+        )
 
-            first = scatter_region([feature], _FRAME)
-            second = scatter_region([feature], _FRAME)
-
-            for result in (first, second):
-                demo_fields = [
-                    field
-                    for field in result.spawn_fields
-                    if field.category == "monster"
-                ]
-                self.assertEqual(len(demo_fields), 1)
-                self.assertEqual(
-                    demo_fields[0].region_kind, SemanticKind.PARK.value
-                )
-                self.assertEqual(
-                    demo_fields[0].config.spawn_types[0].label,
-                    "monster_slime_green",
-                )
-        finally:
-            registries._region_policy_factories.clear()
-            registries._region_policy_factories.update(original)
-
-    def test_registered_region_policy_targets_multiple_semantics(self):
-        import engine.location.placement.registries as registries
-
-        original = {
-            kind: list(factories)
-            for kind, factories in registries._region_policy_factories.items()
-        }
-        registries._region_policy_factories.clear()
-
+    def test_config_region_policy_targets_multiple_semantics(self):
         class DemoRegionPolicy(PlacementPolicy):
             def apply(
                 self, ctx: PlacementPolicyContext
@@ -1826,55 +1806,42 @@ class RegionMapTest(unittest.TestCase):
                     ]
                 )
 
-        try:
+        cfg = PlacementConfig()
+        cfg.add_region_policy(
+            DemoRegionPolicy, SemanticKind.PARK, SemanticKind.RESIDENTIAL
+        )
+        park = _square_polygon(
+            "leisure",
+            907,
+            {"leisure": "park"},
+            0.0,
+            0.0,
+            60.0,
+            60.0,
+        )
+        residential = _square_polygon(
+            "landuse",
+            908,
+            {"landuse": "residential"},
+            80.0,
+            0.0,
+            140.0,
+            60.0,
+        )
 
-            @register_region_policy(SemanticKind.PARK, SemanticKind.RESIDENTIAL)
-            def demo_region_policy():
-                return DemoRegionPolicy()
+        result = scatter_region([park, residential], _FRAME, cfg)
 
-            park = _square_polygon(
-                "leisure",
-                907,
-                {"leisure": "park"},
-                0.0,
-                0.0,
-                60.0,
-                60.0,
-            )
-            residential = _square_polygon(
-                "landuse",
-                908,
-                {"landuse": "residential"},
-                80.0,
-                0.0,
-                140.0,
-                60.0,
-            )
+        kinds = sorted(
+            field.region_kind
+            for field in result.spawn_fields
+            if field.category == "registered_region"
+        )
+        self.assertEqual(
+            kinds,
+            [SemanticKind.PARK.value, SemanticKind.RESIDENTIAL.value],
+        )
 
-            result = scatter_region([park, residential], _FRAME)
-
-            kinds = sorted(
-                field.region_kind
-                for field in result.spawn_fields
-                if field.category == "registered_region"
-            )
-            self.assertEqual(
-                kinds,
-                [SemanticKind.PARK.value, SemanticKind.RESIDENTIAL.value],
-            )
-        finally:
-            registries._region_policy_factories.clear()
-            registries._region_policy_factories.update(original)
-
-    def test_registered_boundary_policy_extends_boundary_rule(self):
-        import engine.location.placement.registries as registries
-
-        original = {
-            kind: list(factories)
-            for kind, factories in registries._boundary_policy_factories.items()
-        }
-        registries._boundary_policy_factories.clear()
-
+    def test_config_boundary_policy_extends_boundary_rule(self):
         class DemoBoundaryPolicy(PlacementPolicy):
             def apply(
                 self, ctx: PlacementPolicyContext
@@ -1889,34 +1856,33 @@ class RegionMapTest(unittest.TestCase):
                     ]
                 )
 
-        try:
+        cfg = PlacementConfig()
+        cfg.add_boundary_policy(DemoBoundaryPolicy, SemanticKind.WATER)
+        water = _square_polygon(
+            "natural",
+            909,
+            {"natural": "water"},
+            0.0,
+            0.0,
+            60.0,
+            60.0,
+        )
 
-            @register_boundary_policy(SemanticKind.WATER)
-            def demo_boundary_policy():
-                return DemoBoundaryPolicy()
+        result = scatter_region([water], _FRAME, cfg)
 
-            water = _square_polygon(
-                "natural",
-                909,
-                {"natural": "water"},
-                0.0,
-                0.0,
-                60.0,
-                60.0,
+        fields = [
+            field
+            for field in result.spawn_fields
+            if field.category == "registered_boundary"
+        ]
+        self.assertEqual(len(fields), 1)
+        self.assertEqual(fields[0].region_kind, SemanticKind.WATER.value)
+
+    def test_config_policies_are_not_yaml_globals(self):
+        with self.assertRaisesRegex(ValueError, "not a YAML global"):
+            PlacementConfig.load(
+                globals_path=_write("region_policies: {}\n", ".yaml")
             )
-
-            result = scatter_region([water], _FRAME)
-
-            fields = [
-                field
-                for field in result.spawn_fields
-                if field.category == "registered_boundary"
-            ]
-            self.assertEqual(len(fields), 1)
-            self.assertEqual(fields[0].region_kind, SemanticKind.WATER.value)
-        finally:
-            registries._boundary_policy_factories.clear()
-            registries._boundary_policy_factories.update(original)
 
     def test_semantic_region_rules_own_distinct_policy_sequences(self):
         from engine.location.rules import region_rule
