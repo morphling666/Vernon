@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
+from engine.location.local_frame import LocalFrame
 from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement import (
     GENERIC_REGION,
@@ -170,7 +171,6 @@ class PlanetSpawnFieldBridgeTest(unittest.TestCase):
         ):
             planet.place_osm_region(
                 [],
-                GlobalPosition(30.0, 120.0, 0.0),
                 TileIndex(fid=0, lod=2, u_idx=0, v_idx=0, k_idx=0),
             )
 
@@ -224,7 +224,7 @@ class PlanetSpawnFieldBridgeTest(unittest.TestCase):
             planet._radius = 6371000.0
             planet.region_cache = OrderedDict()
             planet._max_region_cache_entries = 1
-            anchor = GlobalPosition(30.0, 120.0, 0.0)
+            frame = LocalFrame(GlobalPosition(30.0, 120.0, 0.0), planet._radius)
             tile_a = TileIndex(fid=2, lod=13, u_idx=6619, v_idx=7007, k_idx=0)
             tile_b = TileIndex(fid=2, lod=13, u_idx=6620, v_idx=7007, k_idx=0)
             generic = SemanticRegion(
@@ -248,7 +248,7 @@ class PlanetSpawnFieldBridgeTest(unittest.TestCase):
                     dtype=np.float64,
                 ),
             )
-            region_a = RegionMap([], anchor, generic)
+            region_a = RegionMap([], frame, generic)
             ctx = PlacementContext(region_a, PlacementConfig())
             mesh = PlacedMesh(
                 label="cached_tree",
@@ -267,7 +267,7 @@ class PlanetSpawnFieldBridgeTest(unittest.TestCase):
                     box_size=None,
                 ),
             )
-            region_b = RegionMap([], anchor, generic)
+            region_b = RegionMap([], frame, generic)
 
             planet._remember_region_map(tile_a, region_a)
             planet._remember_region_map(tile_b, region_b)
@@ -277,7 +277,7 @@ class PlanetSpawnFieldBridgeTest(unittest.TestCase):
             self.assertTrue(footprint_path.exists())
             self.assertTrue(planet._footprint_commit_path(tile_a).exists())
 
-            reloaded = planet.load_region_map([], anchor, tile_a)
+            reloaded = planet.load_region_map([], tile_a)
 
             self.assertEqual(reloaded.footprint_index.count, 1)
             self.assertEqual(

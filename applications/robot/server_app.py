@@ -4,10 +4,12 @@ import math
 import multiprocessing as mp
 import os
 import struct
+import subprocess
 import sys
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
+from pathlib import Path
 from queue import Empty, Full
 
 import cv2
@@ -15,15 +17,19 @@ import numpy as np
 import torch
 import uvicorn
 from engine.application import Application
+from engine.location.local_frame import EARTH_RADIUS_M
 from engine.location.osm_gis import GlobalPosition
 from engine.location.region_cache import (
     DEFAULT_OSM_DATABASE_URL,
     OsmRegionDbService,
     redact_database_url,
 )
+from engine.pcg.bake import bake_partition
+from engine.pcg.domains.planet import PlanetDomain
 from engine.render.camera import CVCamera
 from engine.scene.landscape import PointsCloud
 from engine.scene.planet import Planet, TileIndex
+from engine.scene.planet_sink import PlanetSink, partition_of
 from engine.system import System
 from engine.utils.transform import Transform3D
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -35,8 +41,8 @@ from transformers import (
 )
 
 from game_runtime import GameplayOrchestrator
+from pcg import EARTH_WORLD, load_sites, load_world_config
 
-EARTH_RADIUS = 6371000
 DEBUG_OUTPUT_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "vision_debug"
 )
@@ -50,6 +56,26 @@ COARSE_OSM_LOD = 13
 OSM_DATABASE_URL = os.environ.get(
     "VERNON_OSM_DATABASE_URL", DEFAULT_OSM_DATABASE_URL
 )
+
+
+def engine_build() -> str:
+    """Git sha recorded in bake manifests; a recompute mismatch on the same
+    build is a determinism bug."""
+    override = os.environ.get("VERNON_ENGINE_BUILD")
+    if override:
+        return override
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=os.path.dirname(os.path.abspath(__file__)),
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out.stdout.strip()
 
 
 def tile_file_path(
@@ -78,18 +104,19 @@ def spawn_field_file_path(field_id: int) -> str:
     return os.path.join(spawn_fields_folder_path(), f"{field_id:016d}.bin")
 
 
-# Persistent "this coarse region has been baked & flushed" markers. Base
-# terrain is shared by all users, so markers live in a global (non-per-user)
-# folder. A marker's existence lets a later run/restart skip the ~250 ms
-# re-bake: the tile .bin files are loaded lazily from disk by the engine, so
-# the data is already there. Written LAST (after flush), so a crash mid-bake
-# leaves no marker and the next visit safely re-bakes (placement is
-# idempotent). No version suffix for now — re-bake by wiping this folder.
+# Persistent "this coarse region has been baked & flushed" markers: the pcg
+# `BakeManifest` of the tile's partition. Base terrain is shared by all users,
+# so markers live in a global (non-per-user) folder. A marker's existence lets
+# a later run/restart skip the re-bake: the tile .bin files are loaded lazily
+# from disk by the engine. It is written LAST, so a crash mid-bake leaves no
+# marker and the next visit re-bakes. Re-bake by wiping TERRAIN_OUTPUT_DIR
+# (native tiles cannot be re-committed into the same storage).
 def bake_marker_path(tile: TileIndex) -> str:
     return os.path.join(
         TERRAIN_OUTPUT_DIR,
-        f"face{tile.fid}_footprint",
-        f"lod{tile.lod}_u{tile.u_idx}_v{tile.v_idx}.commit",
+        "pcg_manifests",
+        f"face{tile.fid}",
+        f"lod{tile.lod}_u{tile.u_idx}_v{tile.v_idx}.json",
     )
 
 
@@ -513,15 +540,13 @@ class VisionSystem(System):
             "swimming pool",
         ]
 
-        self.pending_tiles: OrderedDict[TileIndex, GlobalPosition] = (
-            OrderedDict()
-        )
+        self.pending_tiles: OrderedDict[TileIndex, None] = OrderedDict()
         # for cls_id, cls_name in self.detect_model.names.items():
         #     print(f"yolo id={cls_id}, label={cls_name}")
         # for k, v in self.seg_id2label.items():
         #     print(f"id={k},label={v}")
 
-        self.planet = Planet(EARTH_RADIUS, 17, 8, TERRAIN_OUTPUT_DIR)
+        self.planet = Planet(EARTH_RADIUS_M, 17, 8, TERRAIN_OUTPUT_DIR)
 
         # OSM-driven placement. Meshes (trees/bushes/flowers) and ground
         # layer classes come from OSM regions. The per-frame image pipeline
@@ -537,6 +562,22 @@ class VisionSystem(System):
         # (lod ~13, ~1 km), not an arbitrary radius. That tile is the natural
         # cache key and gives a coarse base layer for its lod16 children.
         self.coarse_osm_lod = COARSE_OSM_LOD
+
+        # Service sites (pcg). The world's partitions are the coarse OSM
+        # tiles, so one tile bake is one partition bake.
+        self.pcg_world = load_world_config(
+            EARTH_WORLD, database_url=OSM_DATABASE_URL
+        )
+        self.pcg_world.check_engine_domain(PlanetDomain(EARTH_RADIUS_M, 17))
+        if self.pcg_world.partition_lod != COARSE_OSM_LOD:
+            raise ValueError(
+                f"pcg partition_lod {self.pcg_world.partition_lod} != "
+                f"COARSE_OSM_LOD {COARSE_OSM_LOD}"
+            )
+        self.sites = load_sites(
+            self.pcg_world, memo_dir=Path(TERRAIN_OUTPUT_DIR) / "pcg_memo"
+        )
+        self.engine_build = engine_build()
 
         # instance name(seg id), terrian position, aabb, transform
         self.num_classes = len(self.seg_id2label)
@@ -680,9 +721,7 @@ class VisionSystem(System):
         )
         return VisionFrame(img, camera, anchor, packet["timestamp"])
 
-    def bake_osm_tile(
-        self, anchor: GlobalPosition, tile: TileIndex, force_bake: bool = False
-    ) -> list:
+    def bake_osm_tile(self, tile: TileIndex, force_bake: bool = False) -> list:
         cache_key = f"face{tile.fid}_lod{tile.lod}_u{tile.u_idx}_v{tile.v_idx}"
         marker = bake_marker_path(tile)
         if not force_bake and os.path.exists(marker):
@@ -693,24 +732,25 @@ class VisionSystem(System):
             f"[osm] tile {cache_key} -> {len(result.features)} features "
             f"({'cached' if result.was_cached else 'fetched'})"
         )
-        tiles = self.planet.place_osm_region(
+        sink = PlanetSink(
+            self.planet,
+            self.pcg_world.domain,
             result.features,
-            anchor,
-            tile,
+            manifest_path=Path(marker),
         )
-        # Mark immediately after native commit: repeating the same OSM
-        # commit into one storage dir can crash the native side, so Python
-        # metadata failures must not force a re-bake of committed tiles.
-        try:
-            os.makedirs(os.path.dirname(marker), exist_ok=True)
-            with open(marker, "w", encoding="utf-8"):
-                pass
-        except OSError as exc:
-            print(
-                f"[osm] failed to write bake marker {cache_key}: {exc!r}",
-                flush=True,
-            )
-        return tiles
+        bake = bake_partition(
+            self.sites.runner,
+            partition_of(tile),
+            sink,
+            self.sites.realizers,
+            engine_build=self.engine_build,
+        )
+        print(
+            f"[pcg] tile {cache_key} -> {len(bake.sites.owned)} sites, "
+            f"{len(bake.meshes)} meshes "
+            f"({bake.sites.timing_ms['total']:.0f} ms)"
+        )
+        return sink.tiles
 
     def bake_osm_region(
         self,
@@ -721,7 +761,7 @@ class VisionSystem(System):
 
         The interest region is the coarse terrain tile (lod ~13) the GPS
         lives in, not a radius. Its deterministic tile id is the DB cache key.
-        Idempotent per tile: a tile whose on-disk `.commit` marker exists is
+        Idempotent per tile: a tile whose on-disk bake marker exists is
         skipped, so a stream of uploads inside one tile triggers a single
         fetch+bake, and the skip survives process restarts (the baked tile
         `.bin` files are loaded lazily from disk). `include_neighbors=True`
@@ -738,8 +778,7 @@ class VisionSystem(System):
         if include_neighbors:
             tiles.extend(Planet.get_neighbor_tile_indices(tile_index))
         for tile in tiles:
-            if tile not in self.pending_tiles:
-                self.pending_tiles[tile] = anchor
+            self.pending_tiles.setdefault(tile, None)
         return tiles
 
     def process_frame(self, frame: VisionFrame):
@@ -832,8 +871,8 @@ class VisionSystem(System):
         )
 
         if self.pending_tiles:
-            tile, anchor = self.pending_tiles.popitem(last=False)
-            self.bake_osm_tile(anchor, tile, force_bake=False)
+            tile, _ = self.pending_tiles.popitem(last=False)
+            self.bake_osm_tile(tile, force_bake=False)
         return None
         # return self.planet.generate_tiles(points_cloud, frame.anchor)
 

@@ -11,6 +11,8 @@ from PIL import Image, ImageDraw
 
 from engine.pcg.context.fields import GREEN
 from engine.pcg.context.partition import PartitionContext
+from engine.pcg.graphs.site_cells import OwnerCells
+from engine.pcg.graphs.sites import SitesResult
 
 _WATER = (150, 190, 235, 255)
 _GREEN = (200, 230, 190, 255)
@@ -32,11 +34,30 @@ _POI_COLORS = {
 }
 
 
+_KIND_COLORS = (
+    (0, 140, 255),
+    (255, 120, 0),
+    (150, 0, 200),
+    (0, 170, 90),
+    (200, 0, 60),
+)
+_REJECTED = (120, 120, 120, 200)
+
+
 @dataclass(frozen=True)
 class InspectOptions:
     max_px: int = 1400
     mask_cell_m: float = 4.0
     show_mask: bool = True
+
+
+@dataclass(frozen=True)
+class SitesOverlay:
+    """Sites of one partition plus its traced round-1 owner results."""
+
+    result: SitesResult
+    owner_cells: tuple[OwnerCells, ...]
+    kinds: tuple[str, ...]
 
 
 class _Canvas:
@@ -122,6 +143,60 @@ def _draw_map(ctx: PartitionContext, canvas: _Canvas, opts: InspectOptions):
     return Image.alpha_composite(base, roads)
 
 
+def _draw_sites(
+    ctx: PartitionContext, canvas: _Canvas, overlay: SitesOverlay
+) -> Image.Image:
+    layer, draw = _layer(canvas)
+    color = {
+        k: _KIND_COLORS[i % len(_KIND_COLORS)]
+        for i, k in enumerate(overlay.kinds)
+    }
+    chart = ctx.chart
+    for cells in overlay.owner_cells:
+        rgb = color[cells.kind]
+        for c in range(cells.n_cells):
+            ring = canvas.px(chart.cell_polygon(cells.cell_key(c)))
+            draw.line([*ring, ring[0]], fill=(*rgb, 110), width=1)
+        trace = cells.trace
+        if trace is None or len(trace.key) == 0:
+            continue
+        for (x, y), reason in zip(
+            canvas.px(chart.to_local(trace.anchor_q)), trace.reason, strict=True
+        ):
+            if reason:
+                draw.line((x - 2, y - 2, x + 2, y + 2), fill=_REJECTED)
+                draw.line((x - 2, y + 2, x + 2, y - 2), fill=_REJECTED)
+            else:
+                draw.ellipse(
+                    (x - 1.5, y - 1.5, x + 1.5, y + 1.5), fill=(*rgb, 200)
+                )
+    sites = overlay.result.sites
+    if len(sites):
+        en = chart.to_local(sites.q)
+        yaw = sites.yaw(chart)
+        for i, (x, y) in enumerate(canvas.px(en)):
+            rgb = color.get(sites.kind[i], (0, 0, 0))
+            r = max(4.0, sites.footprint_m[i] * canvas.scale)
+            box = (x - r, y - r, x + r, y + r)
+            if sites.owned[i]:
+                draw.ellipse(box, fill=(*rgb, 255), outline=(0, 0, 0, 255))
+            else:
+                draw.ellipse(box, outline=(*rgb, 255), width=2)
+            tip = (x + 2 * r * np.cos(yaw[i]), y - 2 * r * np.sin(yaw[i]))
+            draw.line((x, y, *tip), fill=(0, 0, 0, 255), width=2)
+    for empty in overlay.result.empty:
+        cx, cy = canvas.px(chart.to_local(empty.cell.center_q()[None]))[0]
+        draw.text(
+            (cx - 12, cy - 5),
+            empty.cause.split(":")[0][:10],
+            fill=(*color.get(empty.kind, (0, 0, 0)), 255),
+        )
+    for i, kind in enumerate(overlay.kinds):
+        n = int(np.sum(sites.owned & (np.array(sites.kind, object) == kind)))
+        draw.text((8, 20 + 12 * i), f"{kind}: {n}", fill=(*color[kind], 255))
+    return layer
+
+
 def _mask_grid(ctx: PartitionContext, lo, hi, cell_m: float):
     xs = np.arange(lo[0] + 0.5 * cell_m, hi[0], cell_m)
     ys = np.arange(hi[1] - 0.5 * cell_m, lo[1], -cell_m)
@@ -202,9 +277,12 @@ def context_stats(
 
 
 def render_context(
-    ctx: PartitionContext, opts: InspectOptions | None = None
+    ctx: PartitionContext,
+    opts: InspectOptions | None = None,
+    sites: SitesOverlay | None = None,
 ) -> Image.Image:
-    """Map panel (layers, mask, roads, POIs) beside an urbanity panel."""
+    """Map panel (layers, mask, roads, POIs, optional sites) beside an
+    urbanity panel."""
     opts = opts or InspectOptions()
     border_lo, border_hi = ctx.border.min(axis=0), ctx.border.max(axis=0)
     pad = 0.15 * float((border_hi - border_lo).max())
@@ -212,6 +290,8 @@ def render_context(
     half = max(1, opts.max_px // 2)
     canvas = _Canvas(lo, hi, half)
     left = _draw_map(ctx, canvas, opts)
+    if sites is not None:
+        left = Image.alpha_composite(left, _draw_sites(ctx, canvas, sites))
     right = _draw_urbanity(ctx, canvas)
     sheet = Image.new(
         "RGBA", (canvas.size[0] * 2 + 10, canvas.size[1]), "white"

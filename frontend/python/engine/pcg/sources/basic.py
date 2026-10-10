@@ -52,17 +52,11 @@ def features_touching(
     if not features or not cells:
         return []
     cell_rows = np.array([(c.space, *c.grid_bounds()) for c in cells])
-    # One bbox row per (feature, space) part; most features have one space.
-    owner, boxes = [], []
-    for index, feature in enumerate(features):
-        q = feature.q
-        single = bool(np.all(q[:, 0] == q[0, 0]))
-        for space in q[:1, 0] if single else np.unique(q[:, 0]):
-            part = q if single else q[q[:, 0] == space]
-            lo, hi = part.min(axis=0), part.max(axis=0)
-            owner.append(index)
-            boxes.append((space, lo[1], lo[2], hi[1], hi[2]))
-    b = np.array(boxes, dtype=np.int64)[:, None, :]
+    parts = [feature.space_boxes for feature in features]
+    owner = np.repeat(
+        np.arange(len(parts)), np.fromiter(map(len, parts), np.int64)
+    )
+    b = np.concatenate(parts)[:, None, :]
     c = cell_rows[None, :, :]
     hit = (
         (b[..., 0] == c[..., 0])
@@ -72,7 +66,7 @@ def features_touching(
         & (b[..., 2] < c[..., 4])
     ).any(axis=1)
     keep = np.zeros(len(features), dtype=np.bool_)
-    keep[np.asarray(owner)[hit]] = True
+    keep[owner[hit]] = True
     return [f for f, k in zip(features, keep, strict=True) if k]
 
 

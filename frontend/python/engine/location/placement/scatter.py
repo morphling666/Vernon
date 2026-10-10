@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import numpy as np
 
-from engine.location.osm_gis import GISFeature, GlobalPosition
+from engine.location.local_frame import LocalFrame
+from engine.location.osm_gis import GISFeature
 from engine.location.placement.config import PlacementConfig
 from engine.location.placement.footprint import PlacementContext
 from engine.location.placement.geometry import _ring_area_centroid
 from engine.location.placement.models import (
     GENERIC_REGION,
+    MeshFootprint,
     PlacedMesh,
     PlacementResult,
     SemanticKind,
@@ -81,31 +85,28 @@ def _budgeted_semantic_regions(
 
 def scatter_region(
     features: list[GISFeature],
-    anchor: GlobalPosition,
+    frame: LocalFrame,
     cfg: PlacementConfig | None = None,
     *,
-    generic_region: SemanticRegion | None = None,
+    generic_region: SemanticRegion,
+    reserved: Sequence[MeshFootprint] = (),
 ) -> PlacementResult:
     """Scatter meshes and build synthetic terrain layers for a region.
 
     Mesh placement runs in visual priority order: semantic feature regions,
     then boundaries, then generic open gaps as a final fill pass. Placement is
     driven by rule-owned themed assets and baked scatter fields.
+
+    `reserved` footprints (pcg structures) are registered before any rule
+    runs, so every scattered mesh keeps clear of them.
     """
-    if generic_region is None:
-        raise ValueError("scatter_region requires generic_region")
     clip_bounds = (generic_region.bounds_min, generic_region.bounds_max)
     cfg = cfg or PlacementConfig()
     region_mesh_cap = max(int(cfg.max_region_meshes), 0)
     fill_mesh_cap = max(int(cfg.max_fill_meshes), 0)
     region_rules = get_region_rules()
     boundary_rules = get_boundary_rules()
-    region = RegionMap(
-        features,
-        anchor,
-        generic_region,
-        cfg,
-    )
+    region = RegionMap(features, frame, generic_region, cfg)
     meshes: list[PlacedMesh] = []
     spawn_fields = []
     ctx = PlacementContext(
@@ -113,6 +114,8 @@ def scatter_region(
         cfg,
         clip_bounds=clip_bounds,
     )
+    for footprint in reserved:
+        ctx.footprint_index.insert(footprint)
 
     building_count = 0
     building_rule = region_rules.get(SemanticKind.BUILDING)

@@ -2,16 +2,32 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass
+from weakref import WeakKeyDictionary
 
 import numpy as np
 from scipy.spatial import cKDTree
 
 from engine.pcg.context.projection import ProjectedFeature
 from engine.pcg.domain import Chart
+from engine.pcg.feature import Feature
 from engine.pcg.geometry import ring_area_centroid
 from engine.pcg.tags import TagQuery, is_poi
+
+_AREA_ANCHORS: WeakKeyDictionary[Feature, dict[Hashable, tuple]] = (
+    WeakKeyDictionary()
+)
+
+
+def _area_anchor(
+    feature: Feature, home: Chart
+) -> tuple[int, float, np.ndarray]:
+    """(largest ring index, its area, centroid quantized in `home`)."""
+    parts = [ring_area_centroid(home.to_local(r)) for r in feature.rings()]
+    best = max(range(len(parts)), key=lambda k: parts[k][0])
+    area, centroid = parts[best]
+    return best, area, home.quantize(centroid[None, :])[0]
 
 
 @dataclass(frozen=True, eq=False)
@@ -21,6 +37,11 @@ class PoiIndex:
     Area POIs are anchored at their area centroid quantized to the canonical
     grid, so `q` is the identity-bearing position and `en` its chart cache.
     `rings[i]` is the outer ring in chart meters, or None for point POIs.
+
+    The centroid is computed in a chart chosen from the feature's own first
+    vertex (`home_chart`), not the context chart: contexts of two partitions
+    must agree on `q` bit for bit, or a POI on the border could be owned by
+    both or by neither.
     """
 
     q: np.ndarray
@@ -40,20 +61,38 @@ class PoiIndex:
 
     @classmethod
     def build(
-        cls, projected: Sequence[ProjectedFeature], chart: Chart
+        cls,
+        projected: Sequence[ProjectedFeature],
+        chart: Chart,
+        home_chart: Callable[[np.ndarray], Chart] | None = None,
+        home_key: Hashable | None = None,
     ) -> PoiIndex:
+        """`home_key` names the `home_chart` scheme (same key, same charts);
+        with it, area anchors are computed once per feature and reused by
+        every context that loads the feature."""
         rows: list[tuple] = []
         for item in projected:
             feature = item.feature
             if not is_poi(feature.tags):
                 continue
             if item.is_area:
-                parts = [ring_area_centroid(r) for r in item.parts]
-                best = max(range(len(parts)), key=lambda k: parts[k][0])
-                area, centroid = parts[best]
-                rows.append((feature, centroid, item.parts[best], area))
+                if home_chart is None:
+                    best, area, q = _area_anchor(feature, chart)
+                elif home_key is None:
+                    best, area, q = _area_anchor(
+                        feature, home_chart(feature.q[0])
+                    )
+                else:
+                    cached = _AREA_ANCHORS.setdefault(feature, {})
+                    anchor = cached.get(home_key)
+                    if anchor is None:
+                        anchor = cached[home_key] = _area_anchor(
+                            feature, home_chart(feature.q[0])
+                        )
+                    best, area, q = anchor
+                rows.append((feature, q, item.parts[best], area))
             elif feature.kind == "poi" or feature.q.shape[0] == 1:
-                rows.append((feature, item.parts[0][0], None, 0.0))
+                rows.append((feature, feature.q[0], None, 0.0))
         if not rows:
             return cls(
                 q=np.zeros((0, 3), np.int64),
@@ -63,8 +102,7 @@ class PoiIndex:
                 rings=(),
                 area_m2=np.zeros(0),
             )
-        anchors = np.array([r[1] for r in rows], dtype=np.float64)
-        q = chart.quantize(anchors)
+        q = np.array([r[1] for r in rows], dtype=np.int64)
         return cls(
             q=q,
             en=chart.to_local(q),

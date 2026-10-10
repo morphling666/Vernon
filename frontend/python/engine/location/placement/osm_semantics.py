@@ -1,16 +1,12 @@
 from __future__ import annotations
 
-import math
 import re
 
 import numpy as np
 
-from engine.location.osm_gis import GISFeature, GlobalPosition
+from engine.location.osm_gis import GISFeature
 from engine.location.placement.config import PlacementConfig
 from engine.location.placement.models import LayerType, SemanticKind
-
-# WGS84 equatorial radius in meters.
-_METERS_PER_DEG_LAT = math.pi * 6_378_137.0 / 180.0
 
 _LANDUSE_SEMANTIC = {
     "allotments": SemanticKind.GARDEN,
@@ -137,26 +133,6 @@ LAYER_TYPE_TAGS: dict[LayerType, dict[str, set[str]]] = {
         },
     },
 }
-
-
-def _lonlat_ring_to_local(
-    ring: list[tuple[float, float]], anchor: GlobalPosition
-) -> np.ndarray:
-    """Convert a ring of (lat, lon) to local ENU (east, north) meters.
-
-    Equirectangular tangent-plane approximation around the anchor; accurate to
-    well under a meter across a few-hundred-meter region, which is all OSM
-    placement needs.
-    """
-    arr = np.asarray(ring, dtype=np.float64)
-    if arr.size == 0:
-        return np.zeros((0, 2), dtype=np.float64)
-    lat = arr[:, 0]
-    lon = arr[:, 1]
-    cos_lat0 = math.cos(math.radians(anchor.latitude))
-    east = (lon - anchor.longitude) * _METERS_PER_DEG_LAT * cos_lat0
-    north = (lat - anchor.latitude) * _METERS_PER_DEG_LAT
-    return np.stack([east, north], axis=1)
 
 
 def _polygon_rings(feature: GISFeature) -> list[np.ndarray]:

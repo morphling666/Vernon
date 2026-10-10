@@ -12,5 +12,4 @@ partition_lod: 13
 source:
   type: osm_fixture
   path: earth_tiles
-  # The current DB import has no POI nodes; add `pois` after re-importing.
-  capabilities: [walkability, landuse, buildings]
+  capabilities: [pois, walkability, landuse, buildings]

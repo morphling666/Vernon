@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import numpy as np
 
@@ -19,11 +20,27 @@ from engine.pcg.context.projection import ProjectedFeature, project_features
 from engine.pcg.context.road_graph import RoadGraph
 from engine.pcg.domain import Chart
 from engine.pcg.feature import Capability, Feature
-from engine.pcg.geometry import points_in_ring
+from engine.pcg.geometry import (
+    RingSet,
+    SegmentSet,
+    points_in_ring,
+    ring_segments,
+)
 from engine.pcg.graph import canonical_json
-from engine.pcg.grid import CellKey
+from engine.pcg.grid import CellKey, cells_of
 from engine.pcg.keys import stable_hash_hex
+from engine.pcg.tags import TagQuery
 from engine.pcg.world import World
+
+PUBLIC_SPACE = TagQuery.of(
+    {
+        "leisure": ["park", "garden", "common"],
+        "place": "square",
+        "highway": "pedestrian",
+        "area:highway": "pedestrian",
+        "landuse": ["recreation_ground", "village_green"],
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -68,6 +85,47 @@ class PartitionContext:
         """Chart-space test for display; ownership must use canonical cells."""
         return points_in_ring(en, self.border)
 
+    @cached_property
+    def building_rings(self) -> list[np.ndarray]:
+        return [
+            ring
+            for p in self.projected
+            if p.feature.kind == "building" and p.is_area
+            for ring in p.parts
+            if ring.shape[0] >= 3
+        ]
+
+    @cached_property
+    def building_ring_set(self) -> RingSet:
+        return RingSet(self.building_rings)
+
+    @cached_property
+    def public_ring_set(self) -> RingSet:
+        return RingSet(self.public_rings)
+
+    @cached_property
+    def building_edges(self) -> SegmentSet:
+        pieces = [ring_segments(r) for r in self.building_rings]
+        if not pieces:
+            return SegmentSet(np.zeros((0, 2)), np.zeros((0, 2)))
+        return SegmentSet(
+            np.concatenate([a for a, _ in pieces]),
+            np.concatenate([b for _, b in pieces]),
+        )
+
+    @cached_property
+    def public_rings(self) -> list[np.ndarray]:
+        """Open public areas where an anchor may stand away from a street."""
+        return [
+            ring
+            for p in self.projected
+            if p.is_area
+            and p.feature.kind != "building"
+            and PUBLIC_SPACE.matches(p.feature.tags)
+            for ring in p.parts
+            if ring.shape[0] >= 3
+        ]
+
 
 def context_cells(
     world: World, partition: CellKey, config: ContextConfig
@@ -96,6 +154,14 @@ def build_context(
     border = chart.cell_polygon(partition)
     reach = np.array([config.field_margin_m, config.field_margin_m])
     lo, hi = border.min(axis=0) - reach, border.max(axis=0) + reach
+    home_charts: dict[CellKey, Chart] = {partition: chart}
+
+    def home_chart(q: np.ndarray) -> Chart:
+        cell = cells_of(q[None, :], world.partition_lod)[0]
+        if cell not in home_charts:
+            home_charts[cell] = world.domain.chart(cell)
+        return home_charts[cell]
+
     return PartitionContext(
         partition=partition,
         chart=chart,
@@ -105,7 +171,12 @@ def build_context(
         features=tuple(features),
         projected=tuple(projected),
         border=border,
-        pois=PoiIndex.build(projected, chart),
+        pois=PoiIndex.build(
+            projected,
+            chart,
+            home_chart,
+            home_key=(world.domain.domain_id, world.partition_lod),
+        ),
         roads=RoadGraph.build(
             projected,
             chart,

@@ -8,11 +8,11 @@ from engine.location import placement as p
 from engine.location.osm_gis import GlobalLocation, GlobalPosition
 from engine.location.region_cache import OsmRegionDbService
 from engine.scene.planet import Planet
-from engine.utils.serialization import I32, Serialization
+
+from pcg.payloads import NpcDefinition, NpcPayload, load_npc_definition
 
 _ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 _MONSTER_DIR = _ASSETS_DIR / "monsters"
-_NPC_DIR = _ASSETS_DIR / "npcs"
 _POLICIES_REGISTERED = False
 
 
@@ -43,24 +43,6 @@ class MonsterDefinition:
     spawn_types: tuple[MonsterSpawnType, ...]
 
 
-@dataclass(frozen=True)
-class NpcDefinition:
-    label: str
-    archetype: str
-    name: str
-    dialogue_id: str
-    shop_item_count: int
-    scale: float
-    yaw: float
-
-
-@Serialization.register("npc_shopkeeper_mika")
-class NpcPayload:
-    name: str
-    dialogue_id: str
-    shop_item_count: I32
-
-
 def _load_json(path: Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8") as file:
         data = json.load(file)
@@ -89,19 +71,6 @@ def load_monster_definition(name: str) -> MonsterDefinition:
         max_count=int(data["max_count"]),
         min_spacing=float(data["min_spacing"]),
         spawn_types=tuple(spawn_types),
-    )
-
-
-def load_npc_definition(name: str) -> NpcDefinition:
-    data = _load_json(_NPC_DIR / f"{name}.json")
-    return NpcDefinition(
-        label=str(data["label"]),
-        archetype=str(data["archetype"]),
-        name=str(data["name"]),
-        dialogue_id=str(data["dialogue_id"]),
-        shop_item_count=int(data["shop_item_count"]),
-        scale=float(data.get("scale", 1.0)),
-        yaw=float(data.get("yaw", 0.0)),
     )
 
 
@@ -163,31 +132,6 @@ class MonsterSpawnPolicy(p.PlacementPolicy):
         return p.PlacementContribution(spawn_fields=[field])
 
 
-class NpcPlacementPolicy(p.PlacementPolicy):
-    def __init__(self, definition: NpcDefinition):
-        self.definition = definition
-
-    def apply(self, ctx: p.PlacementPolicyContext) -> p.PlacementContribution:
-        center = _semantic_center(ctx.semantic)
-        if center is None:
-            return p.PlacementContribution()
-        definition = self.definition
-        payload = NpcPayload(
-            name=definition.name,
-            dialogue_id=definition.dialogue_id,
-            shop_item_count=definition.shop_item_count,
-        )
-        mesh = p.PlacedMesh(
-            label=definition.label,
-            center=center,
-            size_scale=definition.scale,
-            yaw=definition.yaw,
-            archetype=definition.archetype,
-            payload=payload,
-        )
-        return p.PlacementContribution(meshes=[mesh])
-
-
 @dataclass(frozen=True)
 class MileStoneDefinition:
     label: str
@@ -227,10 +171,6 @@ def register_policies() -> None:
     @p.register_region_policy(p.SemanticKind.RESIDENTIAL, p.SemanticKind.PARK)
     def monster_policy():
         return MonsterSpawnPolicy(load_monster_definition("slime_green"))
-
-    @p.register_boundary_policy(p.SemanticKind.RESIDENTIAL)
-    def npc_policy():
-        return NpcPlacementPolicy(load_npc_definition("shopkeeper_mika"))
 
     _POLICIES_REGISTERED = True
 
@@ -278,7 +218,7 @@ class GameplayOrchestrator:
         tile = self.planet.get_tile_index(anchor, 13)
         cache_key = f"face{tile.fid}_lod{tile.lod}_u{tile.u_idx}_v{tile.v_idx}"
         result = self.osm_service.features_for_tile(cache_key)
-        return self.planet.load_region_map(result.features, anchor, tile), tile
+        return self.planet.load_region_map(result.features, tile), tile
 
     @staticmethod
     def _nearby_runtime_candidates(radius_m: float) -> list[np.ndarray]:
@@ -317,7 +257,12 @@ class GameplayOrchestrator:
         *,
         radius_m: float = 30.0,
     ) -> p.PlacementContribution:
+        """Mesh centers are in the tile's `Planet.local_frame`, like every
+        other placement on that tile."""
         region_map, _tile = self._runtime_region(anchor)
+        user_en = region_map.frame.to_local(
+            [[anchor.latitude, anchor.longitude]]
+        )[0]
         ctx = p.PlacementContext(
             region_map,
             region_map.cfg,
@@ -328,7 +273,8 @@ class GameplayOrchestrator:
             dialogue_id=definition.dialogue_id,
             shop_item_count=definition.shop_item_count,
         )
-        for center in self._nearby_runtime_candidates(radius_m):
+        for offset in self._nearby_runtime_candidates(radius_m):
+            center = user_en + offset
             point = center.reshape(1, 2)
             if region_map.exclude_kind(point, p.SemanticKind.ROAD)[0]:
                 continue

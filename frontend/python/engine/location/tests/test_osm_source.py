@@ -225,7 +225,11 @@ class TestGoldenEarth:
         return load_world(ASSETS / "earth_fixture.yaml", _factories(), None)
 
     def test_capabilities_follow_yaml(self, world):
-        assert Capability.POIS not in world.source.capabilities
+        assert world.source.capabilities == frozenset(Capability)
+
+    def test_golden_partitions_have_pois(self, world):
+        ctx = build_context(world, CellKey.parse("s2_l13_u6606_v7009"))
+        assert len(ctx.pois) > 50
 
     @pytest.mark.parametrize("key", GOLDEN_PARTITIONS)
     def test_context_gate(self, world, key):

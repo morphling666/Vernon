@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import importlib
 import json
 from collections import OrderedDict
@@ -21,6 +22,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from engine.location.local_frame import EARTH_RADIUS_M
 from engine.location.osm_gis import GISFeature
 from engine.location.region_cache import DEFAULT_OSM_DATABASE_URL
 from engine.pcg.domains.flat import FlatDomain
@@ -32,8 +34,6 @@ from engine.pcg.sources.basic import MemorySource, features_touching
 from engine.pcg.world import SourceContext, WorldConfigError, WorldFactories
 
 DEFAULT_TILE_LOD = 13
-# Mean Earth radius (IUGG); only used by the flat equirectangular mapping.
-EARTH_RADIUS_M = 6371008.8
 # Above this a coarse cell would fan out into too many tiles to load at once.
 _MAX_TILES_PER_QUERY = 4096
 
@@ -155,6 +155,7 @@ class PostgresTileStore:
     def __init__(self, database_url: str = DEFAULT_OSM_DATABASE_URL):
         self._url = database_url
         self._connection = None
+        self._digest_sql: str | None = None
 
     @property
     def store_id(self) -> str:
@@ -167,11 +168,23 @@ class PostgresTileStore:
         return self._connection
 
     def digests(self, keys: Sequence[str]) -> dict[str, str]:
-        rows = self._conn().execute(
-            "SELECT cache_key, md5(features_json::text) FROM terrain_osm_tiles "
-            "WHERE cache_key = ANY(%s)",
-            (list(keys),),
-        )
+        if self._digest_sql is None:
+            # Tables created before `features_md5` existed hash on the fly;
+            # both forms yield the same digest.
+            stored = self._conn().execute(
+                "SELECT 1 FROM information_schema.columns WHERE table_name = "
+                "'terrain_osm_tiles' AND column_name = 'features_md5'"
+            )
+            column = (
+                "features_md5"
+                if stored.fetchone() is not None
+                else "md5(features_json::text)"
+            )
+            self._digest_sql = (
+                f"SELECT cache_key, {column} FROM terrain_osm_tiles "
+                "WHERE cache_key = ANY(%s)"
+            )
+        rows = self._conn().execute(self._digest_sql, (list(keys),))
         return {key: digest for key, digest in rows.fetchall()}
 
     def load(self, keys: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
@@ -215,6 +228,7 @@ class FixtureTileStore:
         self.root = Path(root)
         if not self.root.is_dir():
             raise FileNotFoundError(f"fixture directory not found: {self.root}")
+        self._digests: dict[str, tuple[int, int, str]] = {}
 
     @property
     def store_id(self) -> str:
@@ -227,11 +241,23 @@ class FixtureTileStore:
         return gzip.decompress(path.read_bytes())
 
     def digests(self, keys: Sequence[str]) -> dict[str, str]:
+        # Fixture bytes are deterministic (gzip mtime 0), so the compressed
+        # file is hashed directly; the stat check keeps repeat calls cheap.
         out = {}
         for key in keys:
-            data = self._read(key)
-            if data is not None:
-                out[key] = stable_hash_hex(data)
+            path = self.root / f"{key}.json.gz"
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                continue
+            cached = self._digests.get(key)
+            if cached is None or cached[:2] != (stat.st_mtime_ns, stat.st_size):
+                digest = hashlib.blake2b(
+                    path.read_bytes(), digest_size=16
+                ).hexdigest()
+                cached = (stat.st_mtime_ns, stat.st_size, digest)
+                self._digests[key] = cached
+            out[key] = cached[2]
         return out
 
     def load(self, keys: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
@@ -266,14 +292,21 @@ class OsmTileSource:
         return [tile_key(t) for t in tiles_for_cells(cells, self.tile_lod)]
 
     def inputs_hash(self, cells: Sequence[CellKey]) -> str:
-        keys = self._keys(cells)
-        digests = self.store.digests(keys)
-        return stable_hash_hex(
-            self.source_id,
-            self.store.store_id,
-            self.tile_lod,
-            [(key, digests.get(key, "")) for key in keys],
-        )
+        return self.inputs_hashes([cells])[0]
+
+    def inputs_hashes(self, groups: Sequence[Sequence[CellKey]]) -> list[str]:
+        """`inputs_hash` per cell group with one store round trip."""
+        keys = [self._keys(cells) for cells in groups]
+        digests = self.store.digests(sorted({k for g in keys for k in g}))
+        return [
+            stable_hash_hex(
+                self.source_id,
+                self.store.store_id,
+                self.tile_lod,
+                [(key, digests.get(key, "")) for key in group],
+            )
+            for group in keys
+        ]
 
     def features(self, cells: Sequence[CellKey]) -> list[Feature]:
         keys = self._keys(cells)

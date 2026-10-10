@@ -16,7 +16,6 @@ Tune the workload / iterations with env vars:
     VERNON_BAKE_BUILDINGS  (default 18 -> an 18x18 grid)
 """
 
-import math
 import os
 import statistics
 import tempfile
@@ -24,6 +23,7 @@ import time
 import unittest
 
 import numpy as np
+from engine.location.local_frame import EARTH_RADIUS_M, LocalFrame
 from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement import (
     GENERIC_REGION,
@@ -32,16 +32,13 @@ from engine.location.placement import (
     tile_local_polygon,
 )
 
-EARTH_RADIUS = 6371000
 _ANCHOR = GlobalPosition(30.0, 120.0, 0.0)
-_M_PER_DEG = math.pi * 6_378_137.0 / 180.0
-_COS_LAT = math.cos(math.radians(_ANCHOR.latitude))
+_FRAME = LocalFrame(_ANCHOR, EARTH_RADIUS_M)
 
 
 def _to_lonlat(east_m: float, north_m: float) -> tuple[float, float]:
-    lat = _ANCHOR.latitude + north_m / _M_PER_DEG
-    lon = _ANCHOR.longitude + east_m / (_M_PER_DEG * _COS_LAT)
-    return (lat, lon)
+    lat, lon = _FRAME.to_latlon([[east_m, north_m]])[0]
+    return (float(lat), float(lon))
 
 
 def _square(kind, osm_id, tags, e0, n0, e1, n1) -> GISFeature:
@@ -150,7 +147,7 @@ class PlaceOsmRegionPerfTest(unittest.TestCase):
         # timing. Sharing one storage dir across instances also crashes the
         # native side, so each planet must get a unique directory.
         storage = tempfile.mkdtemp(dir=parent)
-        return self._Planet(EARTH_RADIUS, 17, 8, storage)
+        return self._Planet(EARTH_RADIUS_M, 17, 8, storage)
 
     def test_place_osm_region_timing(self):
         features = self._features
@@ -161,13 +158,13 @@ class PlaceOsmRegionPerfTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as parent:
             # Warm-up (JIT/native caches, first-touch allocations) excluded.
             warm = self._fresh_planet(parent)
-            warm.place_osm_region(features, _ANCHOR, self._tile_index)
+            warm.place_osm_region(features, self._tile_index)
+            frame = warm.local_frame(self._tile_index)
 
             for _it in range(self._iters):
                 t0 = time.perf_counter()
                 clip_polygon = tile_local_polygon(
-                    _ANCHOR,
-                    EARTH_RADIUS,
+                    frame,
                     self._tile_index.fid,
                     self._tile_index.lod,
                     self._tile_index.u_idx,
@@ -188,7 +185,7 @@ class PlaceOsmRegionPerfTest(unittest.TestCase):
                 )
                 result = scatter_region(
                     features,
-                    _ANCHOR,
+                    frame,
                     generic_region=generic_region,
                 )
                 scatter_ms.append(1000.0 * (time.perf_counter() - t0))
@@ -196,7 +193,7 @@ class PlaceOsmRegionPerfTest(unittest.TestCase):
 
                 planet = self._fresh_planet(parent)
                 t1 = time.perf_counter()
-                planet.place_osm_region(features, _ANCHOR, self._tile_index)
+                planet.place_osm_region(features, self._tile_index)
                 place_ms.append(1000.0 * (time.perf_counter() - t1))
 
         native_ms = [p - s for p, s in zip(place_ms, scatter_ms, strict=True)]

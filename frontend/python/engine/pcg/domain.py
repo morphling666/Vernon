@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from collections.abc import Mapping
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -66,6 +67,10 @@ class Domain(Protocol):
 
     def pair_distance(self, q_a: np.ndarray, q_b: np.ndarray) -> np.ndarray:
         """Exact, chart-independent meters between canonical positions."""
+        ...
+
+    def parse_position(self, data: Mapping[str, Any]) -> np.ndarray:
+        """Authored position (`{lat, lon}` or `{x, y}`) -> (1, 3) canonical."""
         ...
 
 

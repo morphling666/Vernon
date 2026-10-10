@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
+from functools import cached_property
 from types import MappingProxyType
 from typing import Protocol
 
@@ -62,6 +63,23 @@ class Feature:
         object.__setattr__(self, "q", q)
         object.__setattr__(self, "geom_type", GeomType(self.geom_type))
         object.__setattr__(self, "tags", MappingProxyType(dict(self.tags)))
+
+    @cached_property
+    def space_boxes(self) -> np.ndarray:
+        """(k, 5) rows `(space, i_min, j_min, i_max, j_max)`, one per space
+        the geometry touches (several only across planet cube faces)."""
+        q = self.q
+        lo, hi = q.min(axis=0), q.max(axis=0)
+        if lo[0] == hi[0]:
+            return np.array(
+                [[lo[0], lo[1], lo[2], hi[1], hi[2]]], dtype=np.int64
+            )
+        rows = []
+        for space in np.unique(q[:, 0]):
+            part = q[q[:, 0] == space, 1:]
+            lo, hi = part.min(axis=0), part.max(axis=0)
+            rows.append((space, lo[0], lo[1], hi[0], hi[1]))
+        return np.array(rows, dtype=np.int64)
 
     def rings(self) -> list[np.ndarray]:
         if self.geom_type != GeomType.MULTIPOLYGON:

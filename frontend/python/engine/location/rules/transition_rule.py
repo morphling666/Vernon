@@ -75,13 +75,12 @@ class ParkRoadTransitionRule(TransitionRule):
             return
 
         pts = cell_en[candidates]
-        green_dist = p._segment_distances(pts, green_a, green_b)
-        road_center_dist = p._segment_distances(pts, road_a, road_b)
-        road_edge_dist = np.maximum(
-            road_center_dist - float(road_buffer.max()), 0.0
-        )
-        near_transition = (green_dist <= region.cfg.transition_radius) & (
-            road_edge_dist <= region.cfg.transition_radius
+        radius = region.cfg.transition_radius
+        road_reach = radius + float(road_buffer.max())
+        near_transition = p._points_near_segments(
+            pts, green_a, green_b, np.full(green_a.shape[0], radius)
+        ) & p._points_near_segments(
+            pts, road_a, road_b, np.full(road_a.shape[0], road_reach)
         )
         if not np.any(near_transition):
             return
@@ -108,13 +107,12 @@ class ParkRoadTransitionRule(TransitionRule):
         green_a, green_b = p._ring_boundary_segments(green_rings)
         if green_a.shape[0] == 0:
             return
-        green_dist = p._segment_distances(grid.cell_en, green_a, green_b)
-        road_center_dist = p._segment_distances(grid.cell_en, road_a, road_b)
-        road_edge_dist = np.maximum(
-            road_center_dist - float(road_buffer.max()), 0.0
-        )
-        mask = (green_dist <= region.cfg.transition_radius) & (
-            road_edge_dist <= region.cfg.transition_radius
+        radius = region.cfg.transition_radius
+        # Road edge within `radius` == road center within radius + buffer.
+        mask = grid.near_segments(green_a, green_b, radius) & (
+            grid.near_segments(
+                road_a, road_b, radius + float(road_buffer.max())
+            )
         )
         target = np.array([60.0, 25.0, 170.0, 0.0, 0.0], dtype=np.float32)
         grid.blend(mask, target, 0.45)

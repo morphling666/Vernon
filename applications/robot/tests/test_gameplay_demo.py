@@ -1,8 +1,8 @@
-import importlib
 import unittest
 from collections import OrderedDict
 
 import numpy as np
+from engine.location.local_frame import EARTH_RADIUS_M, LocalFrame
 from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement import (
     GENERIC_REGION,
@@ -15,12 +15,14 @@ from engine.location.placement import (
     footprints_overlap,
     mesh_footprint,
     register_mesh,
+    scatter_region,
 )
 from engine.location.placement.policies import PlacementPolicyContext
 
-game_runtime = importlib.import_module("applications.robot.game_runtime")
+import game_runtime
 
 _ANCHOR = GlobalPosition(30.0, 120.0, 0.0)
+_FRAME = LocalFrame(_ANCHOR, EARTH_RADIUS_M)
 _CLIP_BOUNDS = (
     np.array([-20.0, -20.0], dtype=np.float64),
     np.array([180.0, 180.0], dtype=np.float64),
@@ -29,11 +31,11 @@ _CLIP_BOUNDS = (
 
 def _square_feature() -> GISFeature:
     coords = [
-        (120.0, 30.0),
-        (120.0, 30.0005),
-        (120.0005, 30.0005),
-        (120.0005, 30.0),
-        (120.0, 30.0),
+        (30.0, 120.0),
+        (30.0005, 120.0),
+        (30.0005, 120.0005),
+        (30.0, 120.0005),
+        (30.0, 120.0),
     ]
     return GISFeature(
         "leisure", "way", 1001, {"leisure": "park"}, "polygon", coords
@@ -42,11 +44,11 @@ def _square_feature() -> GISFeature:
 
 def _water_feature() -> GISFeature:
     coords = [
-        (120.001, 30.0),
-        (120.001, 30.0005),
-        (120.0015, 30.0005),
-        (120.0015, 30.0),
-        (120.001, 30.0),
+        (30.0, 120.001),
+        (30.0005, 120.001),
+        (30.0005, 120.0015),
+        (30.0, 120.0015),
+        (30.0, 120.001),
     ]
     return GISFeature(
         "natural", "way", 1002, {"natural": "water"}, "polygon", coords
@@ -61,7 +63,7 @@ class _FakePlanet:
     def get_tile_index(self, anchor: GlobalPosition, lod: int):
         return game_runtime.Planet.get_tile_index(anchor, lod)
 
-    def load_region_map(self, features, anchor, tile):
+    def load_region_map(self, features, tile):
         return self.region
 
 
@@ -84,9 +86,9 @@ class _FakeOsmService:
 
 
 class RobotGameplayDemoTest(unittest.TestCase):
-    def _policy_context(self) -> PlacementPolicyContext:
+    def _generic_region(self) -> SemanticRegion:
         min_xy, max_xy = _CLIP_BOUNDS
-        generic_region = SemanticRegion(
+        return SemanticRegion(
             GENERIC_REGION,
             GISFeature(
                 GENERIC_REGION,
@@ -107,7 +109,9 @@ class RobotGameplayDemoTest(unittest.TestCase):
                 dtype=np.float64,
             ),
         )
-        region = RegionMap([_square_feature()], _ANCHOR, generic_region)
+
+    def _policy_context(self) -> PlacementPolicyContext:
+        region = RegionMap([_square_feature()], _FRAME, self._generic_region())
         semantic = next(iter(region.semantic_regions))
         return PlacementPolicyContext(
             placement=PlacementContext(region, PlacementConfig(), _CLIP_BOUNDS),
@@ -130,21 +134,25 @@ class RobotGameplayDemoTest(unittest.TestCase):
         )
         self.assertGreater(field.config.radius, 0.0)
 
-    def test_npc_asset_policy_produces_payload_mesh(self):
-        definition = game_runtime.load_npc_definition("shopkeeper_mika")
-        ctx = self._policy_context()
-
-        contribution = game_runtime.NpcPlacementPolicy(definition).apply(ctx)
-
-        self.assertEqual(len(contribution.meshes), 1)
-        mesh = contribution.meshes[0]
-        self.assertEqual(mesh.label, "shopkeeper_mika")
-        self.assertEqual(mesh.archetype, "npc_shopkeeper_mika")
-        payload = mesh.payload
-        self.assertEqual(payload.name, "Mika")
-        self.assertEqual(payload.dialogue_id, "mika_shop_intro")
-        self.assertEqual(payload.shop_item_count, 2)
-        self.assertEqual(mesh.center.shape, (2,))
+    def test_residential_polygons_yield_no_shopkeepers(self):
+        game_runtime.register_policies()
+        residential = GISFeature(
+            "landuse",
+            "way",
+            1003,
+            {"landuse": "residential"},
+            "polygon",
+            _square_feature().coordinates,
+        )
+        result = scatter_region(
+            [residential],
+            _FRAME,
+            PlacementConfig(),
+            generic_region=self._generic_region(),
+        )
+        labels = {mesh.label for mesh in result.meshes}
+        self.assertNotIn("shopkeeper_mika", labels)
+        self.assertFalse(any(m.archetype for m in result.meshes))
 
     def test_spawn_runtime_npc_near_user_avoids_road_and_footprints(self):
         road = GISFeature(
@@ -153,10 +161,10 @@ class RobotGameplayDemoTest(unittest.TestCase):
             2001,
             {"highway": "residential", "width": "10"},
             "line",
-            [(120.0, 30.0), (120.001, 30.0)],
+            [(30.0, 120.0), (30.0, 120.001)],
         )
         region = self._policy_context().placement.region
-        road_region = RegionMap([road], _ANCHOR, region.generic_region)
+        road_region = RegionMap([road], _FRAME, region.generic_region)
         region.semantic_regions.extend(road_region.semantic_regions)
         region._rebuild_spatial_index()
         ctx = PlacementContext(region, PlacementConfig())
@@ -204,6 +212,27 @@ class RobotGameplayDemoTest(unittest.TestCase):
                 blocked_footprint,
                 mesh_footprint(mesh, cfg=region.cfg),
             )
+        )
+
+    def test_spawn_runtime_npc_is_near_user_not_frame_origin(self):
+        region = RegionMap([], _FRAME, self._generic_region())
+        orchestrator = game_runtime.GameplayOrchestrator(
+            _FakePlanet(region), _FakeOsmService([])
+        )
+        user = GlobalPosition(30.0009, 120.0008, 0.0)
+        user_local = region.frame.to_local([[30.0009, 120.0008]])[0]
+        self.assertGreater(float(np.linalg.norm(user_local)), 100.0)
+
+        contribution = orchestrator.spawn_runtime_npc_near_user(
+            user,
+            game_runtime.load_npc_definition("shopkeeper_mika"),
+            radius_m=30.0,
+        )
+
+        self.assertEqual(len(contribution.meshes), 1)
+        center = contribution.meshes[0].center
+        self.assertLessEqual(
+            float(np.linalg.norm(center - user_local)), 30.0 + 1e-6
         )
 
 

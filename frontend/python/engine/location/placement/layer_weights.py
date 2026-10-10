@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from engine.location.osm_gis import GISFeature, GlobalPosition
+from engine.location.local_frame import LocalFrame
+from engine.location.osm_gis import GISFeature
 from engine.location.placement.config import PlacementConfig
 from engine.location.placement.geometry import _points_in_polygon
 from engine.location.placement.models import (
@@ -255,8 +256,7 @@ def _meshes_overlapping_cells(
 
 
 def _leaf_tile_cell_centers(
-    anchor: GlobalPosition,
-    radius: float,
+    frame: LocalFrame,
     fid: int,
     leaf_u: int,
     leaf_v: int,
@@ -280,8 +280,7 @@ def _leaf_tile_cell_centers(
     # C++ layer columns are `iv * resolution + iu`, so keep u as the fastest
     # varying coordinate when flattening.
     return _cube_face_grid_to_local(
-        anchor,
-        radius,
+        frame,
         fid,
         max_lod,
         uu.ravel(),
@@ -291,8 +290,7 @@ def _leaf_tile_cell_centers(
 
 
 def _cube_face_grid_to_local(
-    anchor: GlobalPosition,
-    radius: float,
+    frame: LocalFrame,
     fid: int,
     lod: int,
     grid_u: np.ndarray,
@@ -309,14 +307,11 @@ def _cube_face_grid_to_local(
         + basis[2][None, :]
     )
     dirs = dirs / np.linalg.norm(dirs, axis=1)[:, None]
-    anchor_ecef = anchor.gps_to_unit() * (radius + anchor.altitude)
-    local = (dirs * radius - anchor_ecef) @ anchor.get_enu_basis()
-    return local[:, :2].astype(np.float64)
+    return frame.directions_to_local(dirs)
 
 
 def tile_local_bounds(
-    anchor: GlobalPosition,
-    radius: float,
+    frame: LocalFrame,
     fid: int,
     lod: int,
     u_idx: int,
@@ -324,8 +319,7 @@ def tile_local_bounds(
     cube_face_basis: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
     local_xy = tile_local_polygon(
-        anchor,
-        radius,
+        frame,
         fid,
         lod,
         u_idx,
@@ -336,8 +330,7 @@ def tile_local_bounds(
 
 
 def tile_local_polygon(
-    anchor: GlobalPosition,
-    radius: float,
+    frame: LocalFrame,
     fid: int,
     lod: int,
     u_idx: int,
@@ -355,8 +348,7 @@ def tile_local_polygon(
         dtype=np.float64,
     )
     return _cube_face_grid_to_local(
-        anchor,
-        radius,
+        frame,
         fid,
         lod,
         corners[:, 0],
@@ -425,7 +417,7 @@ def _local_region_for_cells(
     cell_min = cell_en.min(axis=0)
     cell_max = cell_en.max(axis=0)
     local = RegionMap.__new__(RegionMap)
-    local._anchor = region._anchor
+    local.frame = region.frame
     local.cfg = region.cfg
     local.generic_region = region.generic_region
     local.semantic_regions = []
@@ -455,7 +447,7 @@ def _build_layer_weight_tile(
     grid = LayerWeightGrid(region, cell_en, weights)
     for semantic in region.semantic_regions:
         rule = get_region_rules().get(semantic.kind)
-        if rule is not None and hasattr(rule, "apply_layer_weights"):
+        if rule is not None:
             rule.apply_layer_weights(grid, semantic)
         elif semantic.ring is not None:
             target = _semantic_region_weights(semantic.kind)
@@ -466,14 +458,16 @@ def _build_layer_weight_tile(
     direct = _rasterize_direct_region_layers(region, cell_en)
     _apply_hard_layer_masks(weights, direct)
 
+    boundary_rules = get_boundary_rules()
+    by_kind: dict[str, list[SemanticRegion]] = {}
     for semantic in region.semantic_regions:
-        rule = get_boundary_rules().get(semantic.kind)
-        if rule is not None and hasattr(rule, "apply_layer_weights"):
-            rule.apply_layer_weights(grid, semantic)
+        if semantic.kind in boundary_rules:
+            by_kind.setdefault(semantic.kind, []).append(semantic)
+    for kind, regions in by_kind.items():
+        boundary_rules[kind].apply_layer_weights(grid, regions)
 
     for rule in get_transition_rules().values():
-        if hasattr(rule, "apply_layer_weights"):
-            rule.apply_layer_weights(grid)
+        rule.apply_layer_weights(grid)
 
     _apply_mesh_layer_influence(weights, cell_en, meshes, region.cfg)
     if region.cfg.experimental_dual_grid_layer_weights:
@@ -511,7 +505,7 @@ def _restore_hard_layer_masks(
 
 def build_tile_data(
     features: list[GISFeature],
-    anchor: GlobalPosition,
+    frame: LocalFrame,
     cfg: PlacementConfig,
     meshes: list[PlacedMesh],
     *,
@@ -521,7 +515,6 @@ def build_tile_data(
     v_idx: int,
     lod_num: int,
     resolution_power: int,
-    radius: float,
     cube_face_basis: np.ndarray,
 ) -> list[TileData]:
     generic_region = SemanticRegion(
@@ -535,8 +528,7 @@ def build_tile_data(
             [],
         ),
         ring=tile_local_polygon(
-            anchor,
-            radius,
+            frame,
             fid,
             lod,
             u_idx,
@@ -544,7 +536,7 @@ def build_tile_data(
             cube_face_basis,
         ),
     )
-    region = RegionMap(features, anchor, generic_region, cfg)
+    region = RegionMap(features, frame, generic_region, cfg)
     leaf_lod = lod_num - 1
     if lod > leaf_lod:
         return []
@@ -563,8 +555,7 @@ def build_tile_data(
     for leaf_u in range(u_idx * span, (u_idx + 1) * span):
         for leaf_v in range(v_idx * span, (v_idx + 1) * span):
             cell_en = _leaf_tile_cell_centers(
-                anchor,
-                radius,
+                frame,
                 fid,
                 leaf_u,
                 leaf_v,
@@ -587,8 +578,7 @@ def build_tile_data(
             )
             if sample_resolution != resolution:
                 hard_cell_en = _leaf_tile_cell_centers(
-                    anchor,
-                    radius,
+                    frame,
                     fid,
                     leaf_u,
                     leaf_v,

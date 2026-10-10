@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from fnmatch import fnmatchcase
+from fnmatch import translate
 from types import MappingProxyType
 
 # Keys whose presence makes an OSM object a point of interest. Shared by the
@@ -23,6 +24,10 @@ POI_PRIMARY_KEYS = (
 ANY = "*"
 
 
+def _is_glob(pattern: str) -> bool:
+    return any(c in pattern for c in "*?[")
+
+
 @dataclass(frozen=True)
 class TagQuery:
     """OR over keys; each key matches any value (`*`) or glob patterns.
@@ -35,9 +40,22 @@ class TagQuery:
     terms: Mapping[str, tuple[str, ...]]
 
     def __post_init__(self) -> None:
+        # Compiled matchers are a cache, deliberately not a dataclass field:
+        # specs are hashed field by field.
         object.__setattr__(
             self, "terms", MappingProxyType(dict(sorted(self.terms.items())))
         )
+        matchers = []
+        for key, patterns in self.terms.items():
+            exact = frozenset(p for p in patterns if not _is_glob(p))
+            globs = [p for p in patterns if _is_glob(p)]
+            regex = (
+                re.compile("|".join(f"(?:{translate(p)})" for p in globs))
+                if globs and ANY not in globs
+                else None
+            )
+            matchers.append((key, ANY in globs, exact, regex))
+        object.__setattr__(self, "_matchers", tuple(matchers))
 
     @classmethod
     def of(cls, spec: Mapping[str, str | Iterable[str]]) -> TagQuery:
@@ -52,13 +70,14 @@ class TagQuery:
         return cls(terms)
 
     def matches(self, tags: Mapping[str, str]) -> bool:
-        for key, patterns in self.terms.items():
+        for key, any_value, exact, regex in self._matchers:
             value = tags.get(key)
             if value is None:
                 continue
-            for pattern in patterns:
-                if pattern == ANY or fnmatchcase(value, pattern):
-                    return True
+            if any_value or value in exact:
+                return True
+            if regex is not None and regex.match(value):
+                return True
         return False
 
     def to_json(self) -> dict[str, list[str]]:

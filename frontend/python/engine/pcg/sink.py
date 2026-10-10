@@ -55,6 +55,24 @@ class MeshInstance:
 
 
 @dataclass(frozen=True)
+class Reservation:
+    """A disc later stages (L3 dressing) must keep free.
+
+    Partitions reserve their halo sites too, so dressing stays clear of a
+    neighbor's structures across the border.
+    """
+
+    label: str
+    q: tuple[int, int, int]
+    radius_m: float
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "q", _q_tuple(np.asarray(self.q)))
+        if not self.radius_m > 0.0:
+            raise ValueError(f"reservation radius must be > 0: {self.radius_m}")
+
+
+@dataclass(frozen=True)
 class SpawnEntry:
     label: str
     weight: float
@@ -119,6 +137,8 @@ def outputs_hash(
 class BakeSink(Protocol):
     def add_mesh(self, mesh: MeshInstance) -> None: ...
 
+    def reserve(self, reservation: Reservation) -> None: ...
+
     def add_spawn_field(self, spawn_field: SpawnFieldInstance) -> None: ...
 
     def assign_layer_weights(
@@ -133,6 +153,7 @@ class BakeSink(Protocol):
 @dataclass
 class MemorySink:
     meshes: list[MeshInstance] = field(default_factory=list)
+    reservations: list[Reservation] = field(default_factory=list)
     spawn_fields: list[SpawnFieldInstance] = field(default_factory=list)
     layer_weights: dict[CellKey, tuple[np.ndarray, np.ndarray | None]] = field(
         default_factory=dict
@@ -141,6 +162,9 @@ class MemorySink:
 
     def add_mesh(self, mesh: MeshInstance) -> None:
         self.meshes.append(mesh)
+
+    def reserve(self, reservation: Reservation) -> None:
+        self.reservations.append(reservation)
 
     def add_spawn_field(self, spawn_field: SpawnFieldInstance) -> None:
         self.spawn_fields.append(spawn_field)

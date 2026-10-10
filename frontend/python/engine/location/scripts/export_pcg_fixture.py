@@ -53,6 +53,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="lat,lon points; each selects the partition containing it",
     )
     parser.add_argument("--partition-lod", type=int, default=DEFAULT_TILE_LOD)
+    parser.add_argument(
+        "--margin-m",
+        type=float,
+        default=ContextConfig().margin_m,
+        help="context margin; graphs such as sites read further than the "
+        "default (see engine.pcg.graphs.context_config)",
+    )
     parser.add_argument("--radius-m", type=float, default=DEFAULT_RADIUS_M)
     parser.add_argument("--lod-num", type=int, default=DEFAULT_LOD_NUM)
     parser.add_argument("--database-url", default=DEFAULT_OSM_DATABASE_URL)
@@ -71,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Context loading only needs the domain, so a sourceless world suffices.
     world = World("export", 0, True, domain, args.partition_lod, EmptySource())
-    config = ContextConfig()
+    config = ContextConfig(margin_m=args.margin_m)
     cells = sorted(
         {c for p in partitions for c in context_cells(world, p, config)}
     )

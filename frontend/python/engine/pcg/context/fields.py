@@ -9,7 +9,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 from engine.pcg.context.projection import ProjectedFeature
-from engine.pcg.geometry import points_in_ring, sample_polyline
+from engine.pcg.geometry import rasterize_rings, sample_segments
 from engine.pcg.tags import TagQuery
 
 GREEN = TagQuery.of(
@@ -159,33 +159,18 @@ class ScalarFields:
 def _coverage(grid: FieldGrid, rings: list[np.ndarray]) -> np.ndarray:
     """Union coverage fraction per cell from supersampled cell centers."""
     s = _SUPERSAMPLE
-    nx, ny = grid.shape[0] * s, grid.shape[1] * s
-    hit = np.zeros((nx, ny), dtype=np.bool_)
-    step = grid.cell_m / s
-    for ring in rings:
-        if ring.shape[0] < 3:
-            continue
-        lo = np.floor((ring.min(axis=0) - grid.origin) / step - 0.5).astype(int)
-        hi = np.ceil((ring.max(axis=0) - grid.origin) / step - 0.5).astype(int)
-        x0, y0 = max(lo[0], 0), max(lo[1], 0)
-        x1, y1 = min(hi[0] + 1, nx), min(hi[1] + 1, ny)
-        if x0 >= x1 or y0 >= y1:
-            continue
-        xs = grid.origin[0] + (np.arange(x0, x1) + 0.5) * step
-        ys = grid.origin[1] + (np.arange(y0, y1) + 0.5) * step
-        gx, gy = np.meshgrid(xs, ys, indexing="ij")
-        inside = points_in_ring(np.column_stack([gx.ravel(), gy.ravel()]), ring)
-        hit[x0:x1, y0:y1] |= inside.reshape(gx.shape)
-    return hit.reshape(grid.shape[0], s, grid.shape[1], s).mean(axis=(1, 3))
+    nx, ny = grid.shape
+    hit = rasterize_rings(rings, grid.origin, grid.cell_m / s, (nx * s, ny * s))
+    return hit.reshape(nx, s, ny, s).mean(axis=(1, 3))
 
 
 def _line_density(grid: FieldGrid, lines: list[np.ndarray]) -> np.ndarray:
     """Line length per area in km/km^2 (numerically equal to 1000 m/m^2)."""
     if not lines:
         return np.zeros(grid.shape)
-    samples = [sample_polyline(line, _ROAD_SAMPLE_M) for line in lines]
-    points = np.concatenate([s[0] for s in samples])
-    weights = np.concatenate([s[1] for s in samples])
+    a = np.concatenate([line[:-1] for line in lines])
+    b = np.concatenate([line[1:] for line in lines])
+    points, weights = sample_segments(a, b, _ROAD_SAMPLE_M)
     edges_x = grid.origin[0] + np.arange(grid.shape[0] + 1) * grid.cell_m
     edges_y = grid.origin[1] + np.arange(grid.shape[1] + 1) * grid.cell_m
     length, _, _ = np.histogram2d(

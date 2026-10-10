@@ -2,11 +2,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from engine.location.osm_gis import GISFeature
+from engine.location.placement.geometry import _points_near_segments
 
 if TYPE_CHECKING:
     from engine.location.placement.region_map import RegionMap
@@ -312,6 +315,22 @@ class LayerWeightGrid:
     region: "RegionMap"
     cell_en: np.ndarray
     weights: np.ndarray
+
+    @cached_property
+    def _cell_tree(self) -> cKDTree:
+        return cKDTree(self.cell_en)
+
+    def near_segments(
+        self, a: np.ndarray, b: np.ndarray, band_m: float
+    ) -> np.ndarray:
+        """Bool mask of cells within `band_m` of any segment a->b."""
+        return _points_near_segments(
+            self.cell_en,
+            a,
+            b,
+            np.full(a.shape[0], band_m),
+            tree=self._cell_tree,
+        )
 
     def blend(
         self, mask: np.ndarray, target: np.ndarray, strength: float

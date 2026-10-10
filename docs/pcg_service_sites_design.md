@@ -419,19 +419,26 @@ derived data and safe to delete.
 
 ## 10. Partitioned Evaluation
 
-### Halo
+### Reach and owners
 
-- A graph's interaction radius is `halo_m = 2 × max(min_spacing_m)` over its
-  levels.
-- The bake of partition P evaluates every cell that intersects P expanded by
-  `halo_m`. Each such cell is evaluated by its owner partition (C6).
-- Rings of neighbor partitions are
-  `ceil(halo_m / domain.cell_size_m(P))`: 1 for typical earth partitions, 2
-  near cube-face edges where partitions shrink.
-- Spec validation rejects `halo_m` greater than twice the partition size, to
-  keep costs bounded.
+- A density cell is clamped to `lod ≥ partition_lod`, so it lies in exactly
+  one partition, its owner. Only the owner's context computes the cell's
+  round 1 (C6), and the result is memoized per owner.
+- A candidate's anchor can leave its cell by the anchor offset
+  `a = max_snap_m + 20 (max half-width) + r + gap_m`. With
+  `E_k = cell_diag_k + 2a`, kind k's sites depend on owners within
+  `R_k = max(2 s_max + E_k, r_k + r_j + R_j for earlier kinds j)`:
+  suppression reaches `s`, refill checks the cell's own winner (`E`) and
+  that winner's suppressors (`s`), and a refill's competitors reach a
+  further `s`.
+- Bake P gathers every partition whose polygon is within
+  `max_k R_k + r_max + max_move_m + a` of P. It scans up to 8 rings, and
+  widens the gather if the gathered cells turn out larger than first assumed
+  (planet partitions shrink near cube corners).
+- With the robot spec (1200 m cells, 500 m spacing) the reach is about 3.1
+  km, which is 67 owners per LOD-13 partition.
 
-### Selection (three bounded rounds)
+### Selection (three bounded rounds per kind)
 
 1. **Cell winners (per cell, owner-evaluated).** Density level, candidates,
    filters and scores are computed, and the best candidate is picked by
@@ -441,9 +448,15 @@ derived data and safe to delete.
    - Distances use `domain.pair_distance` on canonical coordinates (C5).
    - The pair threshold is `min(min_spacing_a, min_spacing_b)`, so the
      denser area's rule wins at urban/rural borders.
-3. **Refill.** A suppressed cell takes its best remaining candidate that
-   keeps the threshold to all round-2 survivors. Refill conflicts are
-   resolved by the same priority, and losers stay empty.
+3. **Refill.** A suppressed cell takes its best remaining candidate (up to
+   `refill_depth`) that keeps the threshold to every round-1 winner of
+   other cells. Refill conflicts are resolved by the same priority, and
+   losers stay empty.
+   - Checking against round-1 winners, not round-2 survivors, is slightly
+     conservative. It bounds the dependency chain at `2s + E`; checking
+     survivors would add another `s` per hop.
+4. **Kinds.** Kinds run in spec order. A later kind's site whose footprint
+   overlaps an earlier kind's site is dropped (`footprint_conflict:<kind>`).
 
 Guarantees:
 
@@ -458,9 +471,12 @@ Guarantees:
 
 - Partition P emits only sites whose canonical position lies in P. Each site
   is emitted exactly once world-wide.
-- P also learns the halo sites owned by neighbors, since round 2 already
-  computed them. P reserves their footprints in its own `PlacementContext`,
-  so L3 dressing never overlaps a neighbor's site across the border.
+- P also returns the halo sites: neighbors' sites whose footprint reaches
+  within `r` of P. They are bit-identical to the neighbors' own results. P
+  reserves their footprints in its own `PlacementContext`, so L3 dressing
+  never overlaps a neighbor's site across the border.
+- Overrides apply last, in a fixed order: aliases (published key), then
+  remove, then move (≤ `max_move_m`). Emission uses the final position.
 
 ### Coarser-partition graphs
 
@@ -573,7 +589,8 @@ class BakeSink(Protocol):
   mirroring the Python `Domain`.
 
 **Manifest:**
-- The empty `.commit` bake marker becomes this JSON.
+- It replaces the empty `.commit` bake marker, in its own file
+  (`pcg_manifests/`), because `Planet` owns and rewrites `.commit`.
 - It is tile-side metadata, not a DB row.
 
 ```json
@@ -765,35 +782,46 @@ applications/robot/
   game_runtime.py               calls pcg.register_all(); per-residential NPC policy deleted
 ```
 
-App spec example (both kinds keep `halo_m ≤ 2 × partition`):
+App spec example. Kind order is footprint priority. Parsing is strict: unknown
+keys are errors, and `min_spacing_m ≥ 2 × footprint_radius_m` on every level.
 
 ```yaml
+max_move_m: 100            # largest allowed moderation move (default 100)
 sites:
   cubit_center:
     footprint_label: cubit_center
+    footprint_radius_m: 9
     realizer: service_npc
     density:
       levels: [{cell_m: 1200, min_spacing_m: 500}, {cell_m: 600, threshold: 0.6, min_spacing_m: 300}]
       min_urbanity: 0.1
     candidates:
       - poi: {amenity: [pharmacy, community_centre], shop: [chemist]}
-      - synthetic: {anchor: frontage, clearance_m: 10}
+        strength: 1.0
+      - synthetic: {samples_per_side: 4}   # power of two; anchored to frontage
     scorers: {tag_strength: 1.0, walk_access: 0.6, cell_center: 0.3, clearance: 0.3}
     synthetic_penalty: 0.5
+    clearance_m: 4           # free space beyond the footprint (buildings, roads)
+    frontage: {gap_m: 1.5, max_snap_m: 60}
     params: {service: heal, npc: nurse_default}
 
   mart:
     footprint_label: mart
+    footprint_radius_m: 6
     realizer: service_npc
     density:
       levels: [{cell_m: 600, min_spacing_m: 300}, {cell_m: 300, threshold: 0.75, min_spacing_m: 150}]
       min_urbanity: 0.15
     candidates:
       - poi: {shop: [convenience, supermarket, general, kiosk, variety_store]}
-      - synthetic: {anchor: frontage, clearance_m: 6}
+      - synthetic: {samples_per_side: 4}
     scorers: {tag_strength: 1.0, walk_access: 0.8, cell_center: 0.2}
+    clearance_m: 3
     params: {service: shop, npc: shopkeeper_mika, stock: mart_basic}
 ```
+
+Other per-kind keys are `walk_radius_m` (default 150) and `refill_depth`
+(default 16).
 
 `amenity=hospital` and `clinic` are deliberately not candidates. The default
 access policy excludes them.
@@ -856,8 +884,11 @@ gate.
     `center` at the landscape center; data outside the landscape is an error.
   - The importer now emits `poi` (nodes and otherwise-unclassified areas with
     a POI key) and `railway` lines, pulled forward from M4 because the
-    access mask needs them. The current DB predates this, so golden earth
-    fixtures declare no `pois` capability until the DB is re-imported.
+    access mask needs them. The DB was re-imported from
+    `applications/robot/osm_data/shanghai-latest.osm.pbf` (45.5k POIs, 35.8k
+    railway features), and the golden fixtures were re-exported with the
+    sites context margin (`export_pcg_fixture --margin-m 240.5`) and declare
+    `pois`.
   - Golden fixtures: `engine/location/tests/assets/pcg/` (five Shanghai
     partitions: Qingpu suburb, Bund, old town, Lujiazui, Century Park, and
     the authored `flat_town.osm`).
@@ -872,6 +903,40 @@ gate.
     and the warm/cold budgets met;
   - all determinism tests pass;
   - the same specs produce valid results on the flat fixtures.
+- Status / deviations:
+  - Code: `pcg/graphs/` holds `sites_spec.py` (strict YAML spec),
+    `site_cells.py` (round 1), and `sites.py` (`SitesRunner`, rounds 2–3,
+    overrides, emission, `validate()`, `sites_graph`).
+    `pcg/overrides.py` holds moderation and aliases, and
+    `pcg/tools/site_tools.py` holds `explain` and `stats`. CLI:
+    `pcg inspect --sites`, `pcg explain --near`, `pcg stats [--ring N]`.
+  - Reach and refill are as described in section 10. The earlier
+    `halo_m = 2 × spacing` bound ignored anchor offsets and refill chains.
+  - The round-1 memo is keyed by the owner's input hash, the context config,
+    the spec hash, fallbacks, and the owner's own `forbid` cells.
+    Remove/move/alias edits keep the memo. `CellsMemo` is an in-memory LRU
+    with an optional on-disk cache.
+  - POI-backed candidates skip the building-clearance filter. The site is
+    the existing shop (its realizer adds an NPC and a sign at the frontage),
+    so adjoining façades are expected. Roads and the access mask still
+    apply. Synthetic sites keep the full check. Without this, dense streets
+    rejected about 80% of real shops (`footprint_building`).
+  - The gate was measured over Postgres (the Shanghai re-import with POIs
+    and railways), with `pcg stats` on the five golden partitions plus one
+    ring (36 partitions):
+    - 0 safety violations; minimum spacing ratio 1.02.
+    - Warm: 26 ms mean, 28 ms max. Tile digests come from the stored
+      `features_md5` column; hashing JSONB per bake cost about 100 ms.
+    - Real-POI rate: mart 24% overall (33% city); cubit_center 9% (14% city,
+      limited by sparse `pharmacy`/`community_centre` tags in China).
+    - Coverage (p50 / p95 walk in the city class): cubit_center 411 / 839 m,
+      mart 231 / 540 m.
+    - Cold: about 100–150 ms per owner in the city centre, and 67 owners
+      within the 3.1 km reach. An isolated unbaked partition takes about
+      10 s; one that adds a single new owner takes 75–90 ms.
+  - Release worlds are always pre-baked offline, so the runtime only sees
+    the warm path. The cold budget applies to development runs and to
+    offline bake throughput, not to the game server.
 
 **M3: Earth bake integration + first content**
 - `bake_partition` + `PlanetSink` + manifest. `place_osm_region` becomes a
@@ -882,6 +947,35 @@ gate.
 - Delete the per-residential shopkeeper.
 - Gate: in game on Windows and iOS, sites match `pcg inspect`, and recompute
   verification passes on the baked partitions.
+- Status (server side done; UE client and mart asset pending):
+  - `pcg/bake.py`: `bake_partition` (sites, then realizers, then sink, then
+    manifest), `FootprintRealizer`, and `verify_recompute`.
+    `BakeSink.reserve` carries structure footprints. `scatter_region(...,
+    reserved=)` registers them before any L3 rule runs.
+  - `scene/planet_sink.py`: `PlanetSink` converts records into the tile's
+    `Planet.local_frame` and commits through `place_osm_region(structures=,
+    reserved=)`. The manifest JSON is the bake marker, stored under
+    `terrain_data/pcg_manifests/`.
+  - One projection: `location/local_frame.py` (sphere tangent plane, 6371 km)
+    replaced the WGS84 equirectangular helper, and every OSM bake uses the
+    tile center as its frame origin. See `specs/location/design.md`.
+  - Robot content: `applications/robot/pcg/` holds `ServiceNpcRealizer`, the
+    versioned payloads, and `load_sites`/`check_content`. Content lives in
+    `assets/pcg/{worlds/earth.yaml, sites.yaml}`. `server_app.bake_osm_tile`
+    bakes each LOD-13 tile as a partition with one long-lived runner (warm
+    memo, plus an on-disk memo under `terrain_data/pcg_memo`).
+  - Realization:
+    - Synthetic sites get a `site.<kind>` structure (`SitePayload`). Mart
+      uses the generic `building` mesh until its asset exists.
+    - Every site gets a `site_npc` NPC (`ServiceNpcPayload` with
+      `actor_key = stable_hash64(site_key, "npc", 0)`). It stands in the
+      frontage strip between the footprint and the road.
+    - POI sites are the real shop, so they get only the NPC.
+  - The per-residential `NpcPlacementPolicy` is deleted.
+  - Client contract to implement in UE: route `site.*` and `site_npc` by
+    archetype, and reject `payload_version != 1`. Today's client promotes
+    only archetype `npc` to an actor, and decodes a different NPC payload
+    layout.
 
 **M3b: Flat maps ship**
 - Unified C++ N-face surface, its bindings, and `SurfaceSink`.

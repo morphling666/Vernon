@@ -1,0 +1,36 @@
+# Site kinds for the golden worlds (earth and flat); mirrors the app example
+# in docs/pcg_service_sites_design.md. Order is footprint priority.
+max_move_m: 100
+sites:
+  cubit_center:
+    footprint_label: cubit_center
+    footprint_radius_m: 9
+    realizer: service_npc
+    density:
+      levels:
+        - {cell_m: 1200, min_spacing_m: 500}
+        - {cell_m: 600, threshold: 0.6, min_spacing_m: 300}
+      min_urbanity: 0.1
+    candidates:
+      - poi: {amenity: [pharmacy, community_centre], shop: [chemist]}
+      - synthetic: {samples_per_side: 4}
+    scorers: {tag_strength: 1.0, walk_access: 0.6, cell_center: 0.3, clearance: 0.3}
+    synthetic_penalty: 0.5
+    clearance_m: 4
+    params: {service: heal}
+
+  mart:
+    footprint_label: mart
+    footprint_radius_m: 6
+    realizer: service_npc
+    density:
+      levels:
+        - {cell_m: 600, min_spacing_m: 300}
+        - {cell_m: 300, threshold: 0.75, min_spacing_m: 150}
+      min_urbanity: 0.15
+    candidates:
+      - poi: {shop: [convenience, supermarket, general, kiosk, variety_store]}
+      - synthetic: {samples_per_side: 4}
+    scorers: {tag_strength: 1.0, walk_access: 0.8, cell_center: 0.2}
+    clearance_m: 3
+    params: {service: shop}

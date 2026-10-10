@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import numpy as np
 
 from engine.location import placement as p
@@ -53,8 +55,11 @@ class BoundaryRule:
         return []
 
     def apply_layer_weights(
-        self, grid: p.LayerWeightGrid, region: p.SemanticRegion
+        self, grid: p.LayerWeightGrid, regions: list[p.SemanticRegion]
     ) -> None:
+        """Paint this kind's boundary band, once per grid. `regions` are all
+        regions of the kind near the grid, so a rule can paint per region or
+        from their union."""
         return
 
 
@@ -79,20 +84,22 @@ class BoundaryRuleFactory:
         return {kind: rule_cls() for kind, rule_cls in cls._registry.items()}
 
 
+def _ring_edges(
+    regions: list[p.SemanticRegion],
+) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+    for region in regions:
+        if region.ring is not None and region.ring_segment_starts.shape[0]:
+            yield region.ring_segment_starts, region.ring_segment_ends
+
+
 @BoundaryRuleFactory.register(p.SemanticKind.RESIDENTIAL)
 class ResidentialBoundaryRule(BoundaryRule):
     def apply_layer_weights(
-        self, grid: p.LayerWeightGrid, region: p.SemanticRegion
+        self, grid: p.LayerWeightGrid, regions: list[p.SemanticRegion]
     ) -> None:
-        if region.ring is None:
-            return
-        starts, ends = p._ring_boundary_segments([region.ring])
-        if starts.shape[0] == 0:
-            return
-        dist = p._segment_distances(grid.cell_en, starts, ends)
-        mask = dist < 7.0
         target = np.array([85.0, 45.0, 125.0, 0.0, 0.0], dtype=np.float32)
-        grid.blend(mask, target, 0.35)
+        for starts, ends in _ring_edges(regions):
+            grid.blend(grid.near_segments(starts, ends, 7.0), target, 0.35)
 
     def policies(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
@@ -103,18 +110,14 @@ class ResidentialBoundaryRule(BoundaryRule):
 @BoundaryRuleFactory.register(p.SemanticKind.WATER)
 class WaterBoundaryRule(BoundaryRule):
     def apply_layer_weights(
-        self, grid: p.LayerWeightGrid, region: p.SemanticRegion
+        self, grid: p.LayerWeightGrid, regions: list[p.SemanticRegion]
     ) -> None:
-        if region.ring is None:
-            return
-        starts, ends = p._ring_boundary_segments([region.ring])
-        if starts.shape[0] == 0:
-            return
-        dist = p._segment_distances(grid.cell_en, starts, ends)
-        water_mask = grid.weights[p.LAYER_KIND_WATER] > 220.0
-        bank = (dist < 9.0) & ~water_mask
         target = np.array([95.0, 0.0, 95.0, 65.0, 0.0], dtype=np.float32)
-        grid.blend(bank, target, 0.45)
+        for starts, ends in _ring_edges(regions):
+            # Re-read per ring: an earlier bank blend lowers the water weight.
+            water_mask = grid.weights[p.LAYER_KIND_WATER] > 220.0
+            bank = grid.near_segments(starts, ends, 9.0) & ~water_mask
+            grid.blend(bank, target, 0.45)
 
     def policies(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
@@ -125,14 +128,17 @@ class WaterBoundaryRule(BoundaryRule):
 @BoundaryRuleFactory.register(p.SemanticKind.ROAD)
 class RoadBoundaryRule(BoundaryRule):
     def apply_layer_weights(
-        self, grid: p.LayerWeightGrid, region: p.SemanticRegion
+        self, grid: p.LayerWeightGrid, regions: list[p.SemanticRegion]
     ) -> None:
-        road_a, road_b, _ = grid.region.line_segments(p.SemanticKind.ROAD)
-        if road_a.shape[0] == 0:
+        # One band around the whole network: a blend per road would darken
+        # shoulders wherever roads are dense.
+        lines = [r for r in regions if r.line_segment_starts.shape[0] > 0]
+        if not lines:
             return
-        dist = p._segment_distances(grid.cell_en, road_a, road_b)
+        road_a = np.concatenate([r.line_segment_starts for r in lines])
+        road_b = np.concatenate([r.line_segment_ends for r in lines])
         road_mask = grid.weights[p.LAYER_KIND_PAVEMENT] > 220.0
-        shoulder = (dist < 7.0) & ~road_mask
+        shoulder = grid.near_segments(road_a, road_b, 7.0) & ~road_mask
         target = np.array([80.0, 55.0, 120.0, 0.0, 0.0], dtype=np.float32)
         grid.blend(shoulder, target, 0.40)
 

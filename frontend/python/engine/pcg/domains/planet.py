@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -171,6 +173,13 @@ class PlanetDomain:
     def canonical_to_latlon(self, q: np.ndarray) -> np.ndarray:
         return directions_to_latlon(canonical_to_directions(q))
 
+    def parse_position(self, data: Mapping[str, Any]) -> np.ndarray:
+        if set(data) != {"lat", "lon"}:
+            raise ValueError(f"planet position needs exactly lat, lon: {data}")
+        return self.latlon_to_canonical(
+            np.array([float(data["lat"])]), np.array([float(data["lon"])])
+        )
+
 
 @dataclass(frozen=True)
 class PlanetChart:
@@ -192,6 +201,11 @@ class PlanetChart:
         object.__setattr__(self, "_up", up)
         object.__setattr__(self, "_east", east)
         object.__setattr__(self, "_north", north)
+
+    @property
+    def basis(self) -> np.ndarray:
+        """(3, 3) ECEF columns east, north, up."""
+        return np.stack([self._east, self._north, self._up], axis=1)
 
     @property
     def origin_latlon(self) -> tuple[float, float]:

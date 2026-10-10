@@ -23,6 +23,9 @@ from engine.location.placement.geometry import (
     _points_in_polygon as _points_in_polygon,
 )
 from engine.location.placement.geometry import (
+    _points_near_segments as _points_near_segments,
+)
+from engine.location.placement.geometry import (
     _ring_area_centroid as _ring_area_centroid,
 )
 from engine.location.placement.geometry import (
@@ -93,6 +96,7 @@ _PRIVATE_EXPORTS = [
     "_points_in_polygon",
     "_ring_area_centroid",
     "_ring_boundary_segments",
+    "_points_near_segments",
     "_segment_distances",
     "_blend_weights",
     "_build_layer_weight_tile",

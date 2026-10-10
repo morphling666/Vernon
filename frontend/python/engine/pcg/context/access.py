@@ -5,14 +5,16 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
+from weakref import WeakKeyDictionary
 
 import numpy as np
 from scipy.spatial import cKDTree
 
 from engine.pcg.context.projection import ProjectedFeature
+from engine.pcg.feature import Feature
 from engine.pcg.geometry import (
-    SegmentSet,
-    points_in_any_ring,
+    BufferedSegments,
+    RingSet,
     polyline_segments,
     ring_segments,
 )
@@ -70,6 +72,18 @@ class AccessPolicy:
 
     rules: tuple[AccessRule, ...]
 
+    def __post_init__(self) -> None:
+        # Overlapping partition contexts share most features, so each one is
+        # classified once per policy; weak keys follow the features' lifetime.
+        object.__setattr__(self, "_by_feature", WeakKeyDictionary())
+
+    def __getstate__(self) -> dict[str, Any]:
+        return {"rules": self.rules}
+
+    def __setstate__(self, state: Mapping[str, Any]) -> None:
+        object.__setattr__(self, "rules", state["rules"])
+        self.__post_init__()
+
     def extended(self, extra: Iterable[AccessRule]) -> AccessPolicy:
         return AccessPolicy((*self.rules, *extra))
 
@@ -82,6 +96,14 @@ class AccessPolicy:
             if rule.matches(kind, tags):
                 return rule
         return None
+
+    def classify_feature(self, feature: Feature) -> AccessRule | None:
+        cache = self._by_feature
+        try:
+            return cache[feature]
+        except KeyError:
+            rule = cache[feature] = self.classify(feature.kind, feature.tags)
+            return rule
 
     def hash(self) -> str:
         return stable_hash_hex(
@@ -182,8 +204,9 @@ class AccessMask:
     policy: AccessPolicy
     source_ids: Mapping[str, tuple[str, ...]]
     _geometry: Mapping[str, _CategoryGeometry]
-    _segments: Mapping[str, list[tuple[SegmentSet, float]]]
+    _segments: Mapping[str, BufferedSegments]
     _points: Mapping[str, list[tuple[cKDTree, float]]]
+    _ring_sets: Mapping[str, RingSet]
 
     @classmethod
     def build(
@@ -193,7 +216,7 @@ class AccessMask:
         ids: dict[str, list[str]] = {c: [] for c in policy.categories}
         for item in projected:
             feature = item.feature
-            rule = policy.classify(feature.kind, feature.tags)
+            rule = policy.classify_feature(feature)
             if rule is None:
                 continue
             geo = geometry[rule.category]
@@ -223,15 +246,11 @@ class AccessMask:
         points = {}
         for category, geo in geometry.items():
             if geo.seg_a:
-                a = np.concatenate(geo.seg_a)
-                b = np.concatenate(geo.seg_b)
-                buffers = np.concatenate(geo.seg_buffer)
-                # One set per buffer: the nearest segment overall may have a
-                # smaller buffer than a farther one that still covers a point.
-                segments[category] = [
-                    (SegmentSet(a[buffers == r], b[buffers == r]), float(r))
-                    for r in np.unique(buffers)
-                ]
+                segments[category] = BufferedSegments(
+                    np.concatenate(geo.seg_a),
+                    np.concatenate(geo.seg_b),
+                    np.concatenate(geo.seg_buffer),
+                )
             if geo.points:
                 pts = np.array(geo.points)
                 radii = np.array(geo.point_radius)
@@ -245,6 +264,11 @@ class AccessMask:
             _geometry=geometry,
             _segments=segments,
             _points=points,
+            _ring_sets={
+                c: RingSet(geo.rings)
+                for c, geo in geometry.items()
+                if geo.rings
+            },
         )
 
     def query(self, en: np.ndarray) -> np.ndarray:
@@ -273,15 +297,13 @@ class AccessMask:
         return list(self._geometry[category].rings)
 
     def _blocked(self, category: str, en: np.ndarray) -> np.ndarray:
-        geo = self._geometry[category]
         hit = np.zeros(en.shape[0], dtype=np.bool_)
-        if geo.rings:
-            hit |= points_in_any_ring(en, geo.rings) >= 0
-        for segments, radius in self._segments.get(category, ()):
+        if category in self._ring_sets:
+            hit |= self._ring_sets[category].first(en) >= 0
+        if category in self._segments:
             rest = np.flatnonzero(~hit)
             if rest.size:
-                dist, _ = segments.nearest(en[rest], radius)
-                hit[rest] = np.isfinite(dist)
+                hit[rest] = self._segments[category].covers(en[rest])
         for tree, radius in self._points.get(category, ()):
             rest = np.flatnonzero(~hit)
             if rest.size:

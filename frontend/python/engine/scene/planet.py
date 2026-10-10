@@ -1,13 +1,17 @@
 from collections import OrderedDict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from engine.lib_loader import libvcore
+from engine.location.local_frame import LocalFrame
 from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement import (
     GENERIC_REGION,
+    MeshFootprint,
+    PlacedMesh,
     PlacementConfig,
     PlacementResult,
     RegionMap,
@@ -16,6 +20,7 @@ from engine.location.placement import (
     scatter_region,
     tile_local_polygon,
 )
+from engine.pcg.domains.planet import directions_to_latlon
 from engine.scene.landscape import PointsCloud
 from engine.utils.serialization import Serialization
 
@@ -82,6 +87,10 @@ class Planet:
             radius, lod_num, resolution_power, storage_path
         )
 
+    @property
+    def radius(self) -> float:
+        return self._radius
+
     def get_leaf_tile_index(self, anchor: GlobalPosition) -> TileIndex:
         return self.get_tile_index(anchor, self._lod_num - 1)
 
@@ -138,12 +147,51 @@ class Planet:
             tiles.append(TileIndex(fid, lod, u_idx, v_idx, 0))
         return tiles
 
+    @staticmethod
+    def tile_origin(tile_index: TileIndex) -> GlobalPosition:
+        """Origin of the tile's local frame: its center on the sphere.
+
+        Every local coordinate of an OSM bake (meshes, footprint caches,
+        cached region maps, pcg structures) is relative to this origin, so the
+        output does not depend on which GPS fix triggered the bake.
+        """
+        tiles = float(1 << tile_index.lod)
+        a = (tile_index.u_idx + 0.5) / tiles * 2.0 - 1.0
+        b = (tile_index.v_idx + 0.5) / tiles * 2.0 - 1.0
+        direction = Planet.cube_face_to_xyz(tile_index.fid, a, b)
+        direction /= np.linalg.norm(direction)
+        lat, lon = directions_to_latlon(direction)[0]
+        return GlobalPosition(float(lat), float(lon), 0.0)
+
+    def local_frame(self, tile_index: TileIndex) -> LocalFrame:
+        return LocalFrame(self.tile_origin(tile_index), self._radius)
+
+    @staticmethod
+    def _tile_region(
+        tile_index: TileIndex, frame: LocalFrame
+    ) -> SemanticRegion:
+        clip_polygon = tile_local_polygon(
+            frame,
+            tile_index.fid,
+            tile_index.lod,
+            tile_index.u_idx,
+            tile_index.v_idx,
+            Planet._CUBE_FACE_BASIS,
+        )
+        return SemanticRegion(
+            GENERIC_REGION,
+            GISFeature(GENERIC_REGION, "synthetic", 0, {}, "polygon", []),
+            ring=clip_polygon,
+        )
+
     def place_osm_region(
         self,
         features: list[GISFeature],
-        anchor: GlobalPosition,
         tile_index: TileIndex,
         config: PlacementConfig | None = None,
+        *,
+        structures: Sequence[PlacedMesh] = (),
+        reserved: Sequence[MeshFootprint] = (),
     ) -> list[TileIndex]:
         """Scatter OSM-derived meshes + layers and bake the touched tiles.
 
@@ -152,40 +200,26 @@ class Planet:
         OSM plantable polygons (off roads/buildings/water), places buildings,
         emits spawn-field metadata, and paints coarse terrain layers
         (road -> pavement, water -> water, vegetation -> grass).
+
+        Local coordinates are in `local_frame(tile_index)`. `structures` (pcg
+        sites, already placed) are committed as-is, and dressing keeps clear
+        of `reserved`; see `PlanetSink`.
         """
-        clip_polygon = tile_local_polygon(
-            anchor,
-            self._radius,
-            tile_index.fid,
-            tile_index.lod,
-            tile_index.u_idx,
-            tile_index.v_idx,
-            Planet._CUBE_FACE_BASIS,
-        )
-        generic_region = SemanticRegion(
-            GENERIC_REGION,
-            GISFeature(
-                GENERIC_REGION,
-                "synthetic",
-                0,
-                {},
-                "polygon",
-                [],
-            ),
-            ring=clip_polygon,
-        )
+        frame = self.local_frame(tile_index)
         result: PlacementResult = scatter_region(
             features,
-            anchor,
+            frame,
             config,
-            generic_region=generic_region,
+            generic_region=self._tile_region(tile_index, frame),
+            reserved=reserved,
         )
+        result.meshes = [*structures, *result.meshes]
         if result.region_map is not None:
             self._remember_region_map(tile_index, result.region_map)
 
         result.tile_data = build_tile_data(
             features,
-            anchor,
+            frame,
             config or PlacementConfig(),
             result.meshes,
             fid=tile_index.fid,
@@ -194,7 +228,6 @@ class Planet:
             v_idx=tile_index.v_idx,
             lod_num=self._lod_num,
             resolution_power=self._resolution_power,
-            radius=self._radius,
             cube_face_basis=Planet._CUBE_FACE_BASIS,
         )
         for tile in result.tile_data:
@@ -269,10 +302,13 @@ class Planet:
             f"{len(result.tile_data)} tile data"
         )
         tiles = []
+        # Native maps `origin_ecef + enu @ center` back onto its sphere, so
+        # it must receive the same origin the meshes were placed in.
+        origin = frame.origin
         data = self._impl.commitTile(
-            anchor.latitude,
-            anchor.longitude,
-            anchor.altitude,
+            origin.latitude,
+            origin.longitude,
+            origin.altitude,
             tile_index.fid,
             tile_index.lod,
             tile_index.u_idx,
@@ -286,39 +322,17 @@ class Planet:
     def load_region_map(
         self,
         features: list[GISFeature],
-        anchor: GlobalPosition,
         tile_index: TileIndex,
         config: PlacementConfig | None = None,
     ) -> RegionMap:
+        """The tile's region map in `local_frame(tile_index)`."""
         cached = self.region_cache.get(tile_index)
         if cached is not None:
             self.region_cache.move_to_end(tile_index)
             return cached
-        clip_polygon = tile_local_polygon(
-            anchor,
-            self._radius,
-            tile_index.fid,
-            tile_index.lod,
-            tile_index.u_idx,
-            tile_index.v_idx,
-            Planet._CUBE_FACE_BASIS,
-        )
+        frame = self.local_frame(tile_index)
         region = RegionMap(
-            features,
-            anchor,
-            SemanticRegion(
-                GENERIC_REGION,
-                GISFeature(
-                    GENERIC_REGION,
-                    "synthetic",
-                    0,
-                    {},
-                    "polygon",
-                    [],
-                ),
-                ring=clip_polygon,
-            ),
-            config,
+            features, frame, self._tile_region(tile_index, frame), config
         )
         footprint_path = self._footprint_cache_path(tile_index)
         if (

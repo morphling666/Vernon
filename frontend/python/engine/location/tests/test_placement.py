@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import numpy as np
+from engine.location.local_frame import EARTH_RADIUS_M, LocalFrame
 from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement import (
     BOUNDARY_RULES,
@@ -59,8 +60,7 @@ from engine.location.placement.policies import _try_region_mesh
 _CONFIG_DIR = Path(__file__).resolve().parent.parent / "configs"
 
 _ANCHOR = GlobalPosition(30.0, 120.0, 0.0)
-_M_PER_DEG = math.pi * 6_378_137.0 / 180.0
-_COS_LAT = math.cos(math.radians(_ANCHOR.latitude))
+_FRAME = LocalFrame(_ANCHOR, EARTH_RADIUS_M)
 _TILE_BOUNDS = (
     np.array([-40.0, -40.0], dtype=np.float64),
     np.array([220.0, 220.0], dtype=np.float64),
@@ -69,8 +69,8 @@ _scatter_region_impl = scatter_region
 _ProductionRegionMap = RegionMap
 
 
-def _default_clip_bounds(features, anchor):
-    region = RegionMap(features, anchor)
+def _default_clip_bounds(features, frame):
+    region = RegionMap(features, frame)
     parts: list[np.ndarray] = []
     for semantic in region.semantic_regions:
         if semantic.kind == GENERIC_REGION:
@@ -118,36 +118,35 @@ def _generic_region_from_bounds(bounds):
 
 
 def RegionMap(
-    features, anchor, cfg=None, *, clip_bounds=None, generic_region=None
+    features, frame, cfg=None, *, clip_bounds=None, generic_region=None
 ):
     if generic_region is None:
         generic_region = _generic_region_from_bounds(
             clip_bounds or _TILE_BOUNDS
         )
-    return _ProductionRegionMap(features, anchor, generic_region, cfg)
+    return _ProductionRegionMap(features, frame, generic_region, cfg)
 
 
 def scatter_region(
     features,
-    anchor,
+    frame,
     cfg=None,
     *,
     clip_bounds=None,
 ):
-    bounds = clip_bounds or _default_clip_bounds(features, anchor)
+    bounds = clip_bounds or _default_clip_bounds(features, frame)
     generic_region = _generic_region_from_bounds(bounds)
     return _scatter_region_impl(
         features,
-        anchor,
+        frame,
         cfg,
         generic_region=generic_region,
     )
 
 
 def _local_to_lonlat(east_m: float, north_m: float) -> tuple[float, float]:
-    lat = _ANCHOR.latitude + north_m / _M_PER_DEG
-    lon = _ANCHOR.longitude + east_m / (_M_PER_DEG * _COS_LAT)
-    return (lat, lon)
+    lat, lon = _FRAME.to_latlon([[east_m, north_m]])[0]
+    return (float(lat), float(lon))
 
 
 def _square_polygon(kind, osm_id, tags, e0, n0, e1, n1, geom="polygon"):
@@ -267,16 +266,12 @@ def _assert_footprints_inside_bounds(testcase, meshes, bounds):
 
 
 class ScatterRegionTest(unittest.TestCase):
-    def test_scatter_region_requires_generic_region(self):
-        with self.assertRaises(ValueError):
-            _scatter_region_impl([], _ANCHOR)
-
     def test_meshes_land_inside_the_plantable_polygon(self):
         forest = _square_polygon(
             "landuse", 1, {"landuse": "forest"}, 0.0, 0.0, 100.0, 100.0
         )
 
-        result = scatter_region([forest], _ANCHOR)
+        result = scatter_region([forest], _FRAME)
         centers = _centers(result)
 
         self.assertGreater(centers.shape[0], 0)
@@ -294,7 +289,7 @@ class ScatterRegionTest(unittest.TestCase):
             "road", 2, {"highway": "residential"}, [(0.0, 50.0), (100.0, 50.0)]
         )
 
-        result = scatter_region([forest, road], _ANCHOR)
+        result = scatter_region([forest, road], _FRAME)
         centers = _centers(result)
 
         self.assertGreater(centers.shape[0], 0)
@@ -310,7 +305,7 @@ class ScatterRegionTest(unittest.TestCase):
             "building", 2, {"building": "yes"}, 20.0, 20.0, 40.0, 40.0
         )
 
-        result = scatter_region([forest, building], _ANCHOR)
+        result = scatter_region([forest, building], _FRAME)
         # Only the vegetation scatter must avoid the footprint; the building's
         # own box mesh legitimately sits on it.
         centers = _scatter_centers(result)
@@ -328,7 +323,7 @@ class ScatterRegionTest(unittest.TestCase):
             "landuse", 101, {"landuse": "meadow"}, 0.0, 0.0, 100.0, 60.0
         )
 
-        result = scatter_region([meadow], _ANCHOR)
+        result = scatter_region([meadow], _FRAME)
 
         labels = {mesh.label for mesh in result.meshes}
         self.assertEqual(result.spawn_fields, [])
@@ -347,7 +342,7 @@ class ScatterRegionTest(unittest.TestCase):
             40.0,
         )
 
-        result = scatter_region([water], _ANCHOR)
+        result = scatter_region([water], _FRAME)
 
         labels = {mesh.label for mesh in result.meshes}
         self.assertEqual(result.spawn_fields, [])
@@ -368,8 +363,8 @@ class ScatterRegionTest(unittest.TestCase):
             40.0,
         )
 
-        result = scatter_region([residential], _ANCHOR)
-        region = RegionMap([residential], _ANCHOR)
+        result = scatter_region([residential], _FRAME)
+        region = RegionMap([residential], _FRAME)
         semantic = next(
             item
             for item in region.semantic_regions
@@ -405,7 +400,7 @@ class ScatterRegionTest(unittest.TestCase):
         )
         cfg = PlacementConfig(max_region_meshes=20, max_fill_meshes=0)
 
-        result = scatter_region([residential], _ANCHOR, cfg)
+        result = scatter_region([residential], _FRAME, cfg)
         tree_count = sum(
             mesh.label in {"tree_large_round_a", "tree_large_pine_b"}
             for mesh in result.meshes
@@ -422,7 +417,7 @@ class ScatterRegionTest(unittest.TestCase):
         )
         cfg = PlacementConfig(max_region_meshes=20, max_fill_meshes=0)
 
-        result = scatter_region([big_first, small_later], _ANCHOR, cfg)
+        result = scatter_region([big_first, small_later], _FRAME, cfg)
         centers = _scatter_centers(result)
 
         in_small = (
@@ -439,7 +434,7 @@ class ScatterRegionTest(unittest.TestCase):
         )
         cfg = PlacementConfig(max_region_meshes=31, max_fill_meshes=0)
 
-        result = scatter_region([park], _ANCHOR, cfg)
+        result = scatter_region([park], _FRAME, cfg)
         centers = _scatter_centers(result)
         centroid = np.array([50.0, 50.0])
         focal_centers = np.array(
@@ -459,7 +454,7 @@ class ScatterRegionTest(unittest.TestCase):
             "building", 2, {"building": "yes"}, 0.0, 0.0, 50.0, 50.0
         )
 
-        result = scatter_region([building], _ANCHOR)
+        result = scatter_region([building], _FRAME)
 
         # Buildings own their own mesh placement and still block vegetation.
         self.assertEqual(_scatter_centers(result).shape[0], 0)
@@ -477,7 +472,7 @@ class ScatterRegionTest(unittest.TestCase):
             420.0,
         )
 
-        result = scatter_region([residential], _ANCHOR)
+        result = scatter_region([residential], _FRAME)
         scenic_labels = {
             "tree_large_round_a",
             "tree_large_pine_b",
@@ -506,7 +501,7 @@ class ScatterRegionTest(unittest.TestCase):
             420.0,
         )
 
-        result = scatter_region([residential], _ANCHOR)
+        result = scatter_region([residential], _FRAME)
         scenic_labels = {
             "tree_large_round_a",
             "tree_large_pine_b",
@@ -535,7 +530,7 @@ class ScatterRegionTest(unittest.TestCase):
             220.0,
             30.0,
         )
-        region = RegionMap([residential], _ANCHOR)
+        region = RegionMap([residential], _FRAME)
         semantic = next(
             r
             for r in region.semantic_regions
@@ -569,7 +564,7 @@ class ScatterRegionTest(unittest.TestCase):
             [(60.0, 0.0), (60.0, 100.0)],
         )
 
-        result = scatter_region([park, road], _ANCHOR)
+        result = scatter_region([park, road], _FRAME)
         labels = _labels(result)
 
         self.assertTrue(
@@ -605,7 +600,7 @@ class ScatterRegionTest(unittest.TestCase):
         )
         cfg = PlacementConfig(max_region_meshes=12, max_fill_meshes=0)
 
-        result = scatter_region([water, residential], _ANCHOR, cfg)
+        result = scatter_region([water, residential], _FRAME, cfg)
         gap_meshes = [
             mesh for mesh in result.meshes if 50.0 < mesh.center[0] < 90.0
         ]
@@ -642,7 +637,7 @@ class ScatterRegionTest(unittest.TestCase):
         )
         cfg = PlacementConfig(max_region_meshes=48, max_fill_meshes=48)
 
-        result = scatter_region([water, residential], _ANCHOR, cfg)
+        result = scatter_region([water, residential], _FRAME, cfg)
         boundary_tree_count = sum(
             mesh.label in {"tree_large_round_a", "tree_large_pine_b"}
             for mesh in result.meshes
@@ -706,7 +701,7 @@ class ScatterRegionTest(unittest.TestCase):
             )
             cfg = PlacementConfig(max_region_meshes=24, max_fill_meshes=24)
 
-            result = scatter_region([residential], _ANCHOR, cfg)
+            result = scatter_region([residential], _FRAME, cfg)
         finally:
             registries._region_rules = original_region_rules
             registries._boundary_rules = original_boundary_rules
@@ -764,7 +759,7 @@ class ScatterRegionTest(unittest.TestCase):
                 max_fill_meshes=4,
             )
 
-            result = scatter_region([residential], _ANCHOR, cfg)
+            result = scatter_region([residential], _FRAME, cfg)
         finally:
             registries._region_rules = original_region_rules
 
@@ -792,7 +787,7 @@ class ScatterRegionTest(unittest.TestCase):
             180.0,
         )
 
-        result = scatter_region([water, residential], _ANCHOR)
+        result = scatter_region([water, residential], _FRAME)
         gap_meshes = [
             mesh for mesh in result.meshes if 70.0 < mesh.center[0] < 390.0
         ]
@@ -866,7 +861,7 @@ class ScatterRegionTest(unittest.TestCase):
 
         result = scatter_region(
             [water, residential],
-            _ANCHOR,
+            _FRAME,
             cfg,
             clip_bounds=_TILE_BOUNDS,
         )
@@ -937,7 +932,7 @@ class ScatterRegionTest(unittest.TestCase):
 
         result = scatter_region(
             [residential],
-            _ANCHOR,
+            _FRAME,
             cfg,
             clip_bounds=(
                 np.array([-80.0, -80.0], dtype=np.float64),
@@ -978,13 +973,13 @@ class ScatterRegionTest(unittest.TestCase):
             np.array([40.0, 40.0], dtype=np.float64),
         )
 
-        result = scatter_region([residential], _ANCHOR, clip_bounds=bounds)
+        result = scatter_region([residential], _FRAME, clip_bounds=bounds)
 
         self.assertGreater(len(result.meshes), 0)
         _assert_footprints_inside_bounds(self, result.meshes, bounds)
 
     def test_clip_bounds_reject_mesh_footprint_crossing_tile_edge(self):
-        region = RegionMap([], _ANCHOR)
+        region = RegionMap([], _FRAME)
         ctx = PlacementContext(
             region,
             PlacementConfig(),
@@ -1027,7 +1022,7 @@ class ScatterRegionTest(unittest.TestCase):
         )
         region = RegionMap(
             [],
-            _ANCHOR,
+            _FRAME,
             clip_bounds=(
                 np.array([-1.0, -1.0], dtype=np.float64),
                 np.array([1.0, 1.0], dtype=np.float64),
@@ -1073,7 +1068,7 @@ class ScatterRegionTest(unittest.TestCase):
         self.assertTrue(can_place_mesh(ctx, inside_mesh, inside_footprint))
 
     def test_clip_bounds_reject_box_footprint_crossing_tile_edge(self):
-        region = RegionMap([], _ANCHOR)
+        region = RegionMap([], _FRAME)
         ctx = PlacementContext(
             region,
             PlacementConfig(),
@@ -1098,7 +1093,7 @@ class ScatterRegionTest(unittest.TestCase):
             {"highway": "primary"},
             [(0.0, 0.0), (120.0, 0.0)],
         )
-        region = RegionMap([road], _ANCHOR)
+        region = RegionMap([road], _FRAME)
         generic = _generic_region_from_bounds(
             (
                 np.array([-20.0, -20.0], dtype=np.float64),
@@ -1133,7 +1128,7 @@ class ScatterRegionTest(unittest.TestCase):
             {"highway": "primary"},
             [(0.0, 0.0), (120.0, 0.0)],
         )
-        region = RegionMap([road], _ANCHOR)
+        region = RegionMap([road], _FRAME)
         ctx = PlacementContext(
             region,
             PlacementConfig(),
@@ -1178,8 +1173,8 @@ class ScatterRegionTest(unittest.TestCase):
             180.0,
         )
 
-        a = scatter_region([residential], _ANCHOR)
-        b = scatter_region([residential], _ANCHOR)
+        a = scatter_region([residential], _FRAME)
+        b = scatter_region([residential], _FRAME)
 
         self.assertEqual(
             [(m.label, tuple(m.center), m.size_scale, m.yaw) for m in a.meshes],
@@ -1197,7 +1192,7 @@ class ScatterRegionTest(unittest.TestCase):
             160.0,
         )
 
-        result = scatter_region([residential], _ANCHOR)
+        result = scatter_region([residential], _FRAME)
         labels = [mesh.label for mesh in result.meshes]
         tree_count = sum(
             label
@@ -1224,7 +1219,7 @@ class ScatterRegionTest(unittest.TestCase):
             160.0,
         )
 
-        result = scatter_region([park], _ANCHOR)
+        result = scatter_region([park], _FRAME)
         labels = [mesh.label for mesh in result.meshes]
         tree_count = sum(
             label
@@ -1259,7 +1254,7 @@ class ScatterRegionTest(unittest.TestCase):
             112.0,
         )
 
-        result = scatter_region([residential, building], _ANCHOR)
+        result = scatter_region([residential, building], _FRAME)
         solid_meshes = [
             mesh
             for mesh in result.meshes
@@ -1286,7 +1281,7 @@ class ScatterRegionTest(unittest.TestCase):
             160.0,
         )
 
-        result = scatter_region([residential], _ANCHOR)
+        result = scatter_region([residential], _FRAME)
         boundary_labels = {
             "low_fence_segment",
             "hedge_segment",
@@ -1324,7 +1319,7 @@ class ScatterRegionTest(unittest.TestCase):
             120.0,
             120.0,
         )
-        region = RegionMap([residential], _ANCHOR)
+        region = RegionMap([residential], _FRAME)
         semantic = next(
             item
             for item in region.semantic_regions
@@ -1348,7 +1343,7 @@ class ScatterRegionTest(unittest.TestCase):
         }
         self.assertTrue(baked_labels)
 
-        rule_region = RegionMap([residential], _ANCHOR)
+        rule_region = RegionMap([residential], _FRAME)
         rule_semantic = next(
             item
             for item in rule_region.semantic_regions
@@ -1386,7 +1381,7 @@ class ScatterRegionTest(unittest.TestCase):
             180.0,
         )
 
-        result = scatter_region([water, residential], _ANCHOR)
+        result = scatter_region([water, residential], _FRAME)
         gap_meshes = [
             mesh for mesh in result.meshes if 50.0 < mesh.center[0] < 170.0
         ]
@@ -1419,7 +1414,7 @@ class ScatterRegionTest(unittest.TestCase):
         )
 
         result = scatter_region(
-            [water, residential], _ANCHOR, clip_bounds=bounds
+            [water, residential], _FRAME, clip_bounds=bounds
         )
 
         self.assertGreater(len(result.meshes), 0)
@@ -1434,7 +1429,7 @@ class RasterizeRegionLayersTest(unittest.TestCase):
         road = _line(
             "road", 2, {"highway": "primary"}, [(0.0, 50.0), (100.0, 50.0)]
         )
-        region = RegionMap([forest, road], _ANCHOR)
+        region = RegionMap([forest, road], _FRAME)
 
         cells = np.array(
             [
@@ -1456,7 +1451,7 @@ class RasterizeRegionLayersTest(unittest.TestCase):
             {"waterway": "stream"},
             [(0.0, 0.0), (100.0, 0.0)],
         )
-        region = RegionMap([stream], _ANCHOR)
+        region = RegionMap([stream], _FRAME)
 
         cells = np.array([[50.0, 1.0], [50.0, 10.0]])
         kinds = rasterize_region_layers(region, cells)
@@ -1474,7 +1469,7 @@ class RasterizeRegionLayersTest(unittest.TestCase):
             {"highway": "residential"},
             [(60.0, 0.0), (60.0, 100.0)],
         )
-        region = RegionMap([park, road], _ANCHOR)
+        region = RegionMap([park, road], _FRAME)
 
         details = rasterize_region_layer_details(
             region,
@@ -1522,7 +1517,7 @@ class DenseTileDataTest(unittest.TestCase):
             100.0,
             100.0,
         )
-        region = RegionMap([residential], _ANCHOR)
+        region = RegionMap([residential], _FRAME)
         weights = _build_layer_weight_tile(
             region,
             [],
@@ -1548,7 +1543,7 @@ class DenseTileDataTest(unittest.TestCase):
             {"highway": "residential"},
             [(0.0, 50.0), (100.0, 50.0)],
         )
-        region = RegionMap([stream, road], _ANCHOR)
+        region = RegionMap([stream, road], _FRAME)
         nearby_meshes = [
             PlacedMesh(
                 label="rock_stack_c",
@@ -1575,7 +1570,7 @@ class DenseTileDataTest(unittest.TestCase):
             [(50.0, 0.0), (50.0, 100.0)],
         )
         cfg = PlacementConfig()
-        region = RegionMap([road], _ANCHOR, cfg=cfg)
+        region = RegionMap([road], _FRAME, cfg=cfg)
         cell_en = np.array(
             [
                 [50.0, 25.0],
@@ -1602,8 +1597,7 @@ class DenseTileDataTest(unittest.TestCase):
 
     def test_dense_tile_keeps_water_mask_above_soft_sample_resolution(self):
         min_xy, max_xy = tile_local_bounds(
-            _ANCHOR,
-            6_378_137.0,
+            _FRAME,
             2,
             16,
             52952,
@@ -1622,7 +1616,7 @@ class DenseTileDataTest(unittest.TestCase):
 
         tile = build_tile_data(
             [diagonal_stream],
-            _ANCHOR,
+            _FRAME,
             PlacementConfig(),
             [],
             fid=2,
@@ -1631,7 +1625,6 @@ class DenseTileDataTest(unittest.TestCase):
             v_idx=56056,
             lod_num=17,
             resolution_power=8,
-            radius=6_378_137.0,
             cube_face_basis=self._CUBE_FACE_BASIS,
         )[0]
         water = tile.weights[LAYER_KIND_WATER].reshape(256, 256)
@@ -1647,8 +1640,7 @@ class DenseTileDataTest(unittest.TestCase):
         import engine.location.placement.layer_weights as layer_weights
 
         min_xy, max_xy = tile_local_bounds(
-            _ANCHOR,
-            6_378_137.0,
+            _FRAME,
             2,
             13,
             6619,
@@ -1680,7 +1672,7 @@ class DenseTileDataTest(unittest.TestCase):
         ):
             build_tile_data(
                 [],
-                _ANCHOR,
+                _FRAME,
                 PlacementConfig(),
                 [near_mesh, far_mesh],
                 fid=2,
@@ -1689,7 +1681,6 @@ class DenseTileDataTest(unittest.TestCase):
                 v_idx=7007,
                 lod_num=17,
                 resolution_power=8,
-                radius=6_378_137.0,
                 cube_face_basis=self._CUBE_FACE_BASIS,
             )
 
@@ -1736,7 +1727,7 @@ class RegionMapTest(unittest.TestCase):
         feature = _square_polygon(
             "leisure", 901, {"leisure": "park"}, 0.0, 0.0, 10.0, 10.0
         )
-        region = RegionMap([feature], _ANCHOR)
+        region = RegionMap([feature], _FRAME)
         semantic = next(
             r for r in region.semantic_regions if r.kind == SemanticKind.PARK
         )
@@ -1791,8 +1782,8 @@ class RegionMapTest(unittest.TestCase):
                 60.0,
             )
 
-            first = scatter_region([feature], _ANCHOR)
-            second = scatter_region([feature], _ANCHOR)
+            first = scatter_region([feature], _FRAME)
+            second = scatter_region([feature], _FRAME)
 
             for result in (first, second):
                 demo_fields = [
@@ -1860,7 +1851,7 @@ class RegionMapTest(unittest.TestCase):
                 60.0,
             )
 
-            result = scatter_region([park, residential], _ANCHOR)
+            result = scatter_region([park, residential], _FRAME)
 
             kinds = sorted(
                 field.region_kind
@@ -1914,7 +1905,7 @@ class RegionMapTest(unittest.TestCase):
                 60.0,
             )
 
-            result = scatter_region([water], _ANCHOR)
+            result = scatter_region([water], _FRAME)
 
             fields = [
                 field
@@ -1942,7 +1933,7 @@ class RegionMapTest(unittest.TestCase):
             180.0,
             80.0,
         )
-        region = RegionMap([park, residential], _ANCHOR)
+        region = RegionMap([park, residential], _FRAME)
         ctx = PlacementContext(region, PlacementConfig())
         park_region = next(
             r for r in region.semantic_regions if r.kind == SemanticKind.PARK
@@ -2047,7 +2038,7 @@ class RegionMapTest(unittest.TestCase):
             "road", 5, {"highway": "residential"}, [(0.0, 30.0), (90.0, 30.0)]
         )
 
-        region = RegionMap([park, residential, building, water, road], _ANCHOR)
+        region = RegionMap([park, residential, building, water, road], _FRAME)
 
         kinds = {semantic.kind for semantic in region.semantic_regions}
         self.assertIn("park", kinds)
@@ -2075,7 +2066,7 @@ class RegionMapTest(unittest.TestCase):
             ),
         ]
 
-        region = RegionMap(features, _ANCHOR)
+        region = RegionMap(features, _FRAME)
         kinds = {semantic.kind for semantic in region.semantic_regions}
 
         self.assertIn(SemanticKind.CEMETERY, kinds)
@@ -2094,7 +2085,7 @@ class RegionMapTest(unittest.TestCase):
             {"highway": "residential"},
             [(40.0, 0.0), (40.0, 40.0)],
         )
-        region = RegionMap([pond, road], _ANCHOR)
+        region = RegionMap([pond, road], _FRAME)
 
         kinds = {semantic.kind for semantic in region.semantic_regions}
         self.assertIn("water", kinds)
@@ -2113,7 +2104,7 @@ class RegionMapTest(unittest.TestCase):
             "building", 702, {"building": "yes"}, 3.0, 3.0, 15.0, 15.0
         )
 
-        result = scatter_region([building_a, building_b], _ANCHOR)
+        result = scatter_region([building_a, building_b], _FRAME)
         building_meshes = [
             mesh for mesh in result.meshes if mesh.label == "building"
         ]
@@ -2140,7 +2131,7 @@ class RegionMapTest(unittest.TestCase):
             75.0,
         )
 
-        result = scatter_region([residential, building], _ANCHOR)
+        result = scatter_region([residential, building], _FRAME)
         decorative = [
             mesh for mesh in result.meshes if mesh.label != "building"
         ]
@@ -2166,7 +2157,7 @@ class RegionMapTest(unittest.TestCase):
         road = _line(
             "road", 2, {"highway": "primary"}, [(0.0, 0.0), (100.0, 0.0)]
         )
-        region = RegionMap([road], _ANCHOR)
+        region = RegionMap([road], _FRAME)
 
         # primary default width 14 m -> half 7 m plus 1.5 m safety buffer.
         pts = np.array([[50.0, 8.0], [50.0, 9.0]])
@@ -2182,7 +2173,7 @@ class RegionMapTest(unittest.TestCase):
         building = _square_polygon(
             "building", 21, {"building": "yes"}, 80.0, 0.0, 120.0, 40.0
         )
-        region = RegionMap([park, building], _ANCHOR)
+        region = RegionMap([park, building], _FRAME)
         building_region = next(
             semantic
             for semantic in region.semantic_regions
@@ -2211,7 +2202,7 @@ class RegionMapTest(unittest.TestCase):
             {"waterway": "stream"},
             [(80.0, 40.0), (160.0, 40.0)],
         )
-        region = RegionMap([park, road, stream], _ANCHOR)
+        region = RegionMap([park, road, stream], _FRAME)
         pts = np.array(
             [
                 [20.0, 20.0],
@@ -2239,7 +2230,7 @@ class RegionMapTest(unittest.TestCase):
             {"highway": "primary"},
             [(80.0, 0.0), (160.0, 0.0)],
         )
-        region = RegionMap([park, road], _ANCHOR)
+        region = RegionMap([park, road], _FRAME)
 
         self.assertFalse(hasattr(region, "_selection_cache"))
         self.assertFalse(hasattr(region, "_keyed_selection_cache"))
@@ -2292,7 +2283,7 @@ class RegionMapTest(unittest.TestCase):
             {"highway": "primary"},
             [(0.0, 80.0), (180.0, 80.0)],
         )
-        region = RegionMap([park, building, road], _ANCHOR)
+        region = RegionMap([park, building, road], _FRAME)
         points = np.array(
             [
                 [20.0, 20.0],
@@ -2323,7 +2314,7 @@ class RegionMapTest(unittest.TestCase):
         )
 
     def test_mesh_footprint_spatial_index_uses_aabb_not_radius_only(self):
-        ctx = PlacementContext(RegionMap([], _ANCHOR), PlacementConfig())
+        ctx = PlacementContext(RegionMap([], _FRAME), PlacementConfig())
         self.assertFalse(hasattr(ctx, "footprints"))
         self.assertFalse(hasattr(ctx, "region_exclusion_cache"))
         placed_mesh = PlacedMesh(
@@ -2358,7 +2349,7 @@ class RegionMapTest(unittest.TestCase):
         self.assertFalse(can_place_mesh(ctx, candidate, candidate_footprint))
 
     def test_placement_context_reuses_region_footprint_index(self):
-        region = RegionMap([], _ANCHOR)
+        region = RegionMap([], _FRAME)
         ctx = PlacementContext(region, PlacementConfig())
         placed_mesh = PlacedMesh(
             label="placed_tree",
@@ -2395,7 +2386,7 @@ class RegionMapTest(unittest.TestCase):
         )
 
     def test_region_map_serializes_footprint_records_for_replay(self):
-        region = RegionMap([], _ANCHOR)
+        region = RegionMap([], _FRAME)
         ctx = PlacementContext(region, PlacementConfig())
         circle_mesh = PlacedMesh(
             label="circle_tree",
@@ -2435,7 +2426,7 @@ class RegionMapTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "footprints.npz"
             region.serialize_footprints(path)
-            reloaded = RegionMap([], _ANCHOR)
+            reloaded = RegionMap([], _FRAME)
             reloaded.load_footprints(path)
 
         reloaded.footprint_index.validate()
@@ -2460,7 +2451,7 @@ class RegionMapTest(unittest.TestCase):
             {"waterway": "stream"},
             [(0.0, 0.0), (100.0, 0.0)],
         )
-        region = RegionMap([stream], _ANCHOR)
+        region = RegionMap([stream], _FRAME)
 
         pts = np.array([[50.0, 1.0], [50.0, 10.0]])
         blocked = region.exclude_all(pts)
@@ -2566,7 +2557,7 @@ class ConfigLoaderTest(unittest.TestCase):
             "leisure", 77, {"leisure": "park"}, 0.0, 0.0, 100.0, 100.0
         )
 
-        result = scatter_region([park], _ANCHOR, cfg)
+        result = scatter_region([park], _FRAME, cfg)
         labels = _labels(result)
 
         self.assertEqual(result.spawn_fields, [])
@@ -2613,7 +2604,7 @@ class ConfigLoaderTest(unittest.TestCase):
             100.0,
         )
 
-        result = scatter_region([residential], _ANCHOR, cfg)
+        result = scatter_region([residential], _FRAME, cfg)
         mesh_labels = {mesh.label for mesh in result.meshes}
 
         self.assertEqual(result.spawn_fields, [])
@@ -2667,7 +2658,7 @@ class ConfigLoaderTest(unittest.TestCase):
             160.0,
         )
 
-        result = scatter_region([water, residential], _ANCHOR, cfg)
+        result = scatter_region([water, residential], _FRAME, cfg)
         custom_gap_meshes = [
             mesh for mesh in result.meshes if mesh.label == "custom_gap_mesh"
         ]

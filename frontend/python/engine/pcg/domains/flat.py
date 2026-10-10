@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -76,6 +78,15 @@ class FlatDomain:
     def to_landscape_m(self, q: np.ndarray) -> np.ndarray:
         q = as_canonical(q)
         return q[:, 1:].astype(np.float64) * self.step_m
+
+    def parse_position(self, data: Mapping[str, Any]) -> np.ndarray:
+        """`{x, y}` in landscape meters from the min corner."""
+        if set(data) != {"x", "y"}:
+            raise ValueError(f"flat position needs exactly x, y: {data}")
+        xy = np.array([[float(data["x"]), float(data["y"])]])
+        if np.any(xy < 0.0) or np.any(xy >= self.length_m):
+            raise ValueError(f"position {data} outside the landscape")
+        return self.to_canonical(xy)
 
 
 @dataclass(frozen=True)

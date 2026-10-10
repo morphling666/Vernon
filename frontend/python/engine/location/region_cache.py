@@ -111,6 +111,15 @@ class PostgresTileCacheStore:
                 ON terrain_osm_tiles (cache_key)
                 """
             )
+            # Readers hash tile content on every bake; a stored digest keeps
+            # that an index lookup instead of re-serializing the JSONB.
+            self._connection.execute(
+                """
+                ALTER TABLE terrain_osm_tiles
+                ADD COLUMN IF NOT EXISTS features_md5 TEXT
+                GENERATED ALWAYS AS (md5(features_json::text)) STORED
+                """
+            )
 
     def has_tile(self, cache_key: str) -> bool:
         self._ensure_open()
