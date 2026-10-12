@@ -1,7 +1,7 @@
 #ifndef VERNON_RENDER_TARGET_H
 #define VERNON_RENDER_TARGET_H
 
-#include "render/texture.h"
+#include "render/texture/texture.h"
 
 #include <optional>
 #include <unordered_map>

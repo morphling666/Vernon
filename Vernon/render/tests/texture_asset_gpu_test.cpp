@@ -1,8 +1,9 @@
 #include "asset/asset_service.h"
-#include "render/asset/texture/texture_asset.h"
+#include "render/texture/asset/texture_asset_provider.h"
 #include "tests/common.h"
 
 #include <nlohmann/json.hpp>
+#include <opencv2/imgcodecs.hpp>
 
 #include <chrono>
 #include <fstream>
@@ -19,18 +20,14 @@ public:
         constexpr int alpha = 255;
         const auto suffix = std::chrono::steady_clock::now().time_since_epoch().count();
         root_ = std::filesystem::temp_directory_path() / ("vernon_texture_gpu_" + std::to_string(suffix));
-        std::filesystem::create_directories(root_);
+        std::filesystem::create_directories(sourceRoot());
 
         cv::Mat image(4, 4, CV_8UC4, cv::Scalar(blue, green, red, alpha));
-        cv::imwrite((root_ / "color.png").string(), image);
-        nlohmann::json manifest = {
-            {"schema_version", render::texture_manifest_version},
-            {"type", "texture"},
-            {"id", "textures/gpu_test"},
-            {"source", "color.png"},
-        };
-        std::ofstream output(root_ / "color.texture.json");
-        output << manifest.dump(2);
+        cv::imwrite((sourceRoot() / "color.png").string(), image);
+        writeManifest("color.texture.json", {{"id", "textures/gpu_test"}, {"source", "color.png"}});
+        writeManifest("layers.texture.json", {{"id", "textures/gpu_layers"},
+                                              {"dimension", "2d_array"},
+                                              {"layers", {"color.png", "color.png", "color.png"}}});
     }
 
     TextureAssetGpuTest(const TextureAssetGpuTest &) = delete;
@@ -40,24 +37,40 @@ public:
     ~TextureAssetGpuTest() override { std::filesystem::remove_all(root_); }
 
 protected:
-    const std::filesystem::path &assetRoot() const { return root_; }
+    std::filesystem::path sourceRoot() const { return root_ / "source"; }
+    std::filesystem::path cookedRoot() const { return root_ / "cooked"; }
+
+    void writeManifest(const std::string &name, const nlohmann::json &fields) const {
+        nlohmann::json manifest = {{"schema_version", render::texture_manifest_version}, {"type", "texture"}};
+        manifest.update(fields);
+        std::ofstream(sourceRoot() / name, std::ios::trunc) << manifest.dump(2);
+    }
+
+    Result<Unit, std::string> cookAndMount() const {
+        auto cooked = render::cookTextureAssets(sourceRoot(), cookedRoot());
+        if (!cooked) {
+            return Err(std::move(cooked).unwrap_err());
+        }
+        return AssetService::mount(cookedRoot());
+    }
 
 private:
     std::filesystem::path root_;
 };
 
-TEST_F(TextureAssetGpuTest, UploadsCookedMipsAndDeduplicatesGpuTexture) {
-    auto mounted = AssetService::mount(assetRoot());
+TEST_F(TextureAssetGpuTest, UploadsCookedMipsAndSharesTheGpuTexture) {
+    auto mounted = cookAndMount();
     ASSERT_TRUE(mounted) << mounted.unwrap_err();
+    render::TextureCompiler::resetDecodeInvocationCount();
     auto first = AssetService::load<render::Texture2D>("textures/gpu_test");
     ASSERT_TRUE(first) << first.unwrap_err();
-    auto second = AssetService::load<render::Texture2D>("textures/gpu_test", AssetLoadOptions{false});
+    auto second = AssetService::load<render::Texture2D>("textures/gpu_test");
     ASSERT_TRUE(second) << second.unwrap_err();
+    EXPECT_EQ(render::TextureCompiler::decodeInvocationCount(), 0U);
     EXPECT_EQ(first.unwrap().shared(), second.unwrap().shared());
-    EXPECT_EQ(first.unwrap()->textureId(), second.unwrap()->textureId());
     EXPECT_TRUE(first.unwrap()->valid());
-    EXPECT_EQ(first.unwrap()->descriptor().size[0], 4);
-    EXPECT_EQ(first.unwrap()->descriptor().size[1], 4);
+    EXPECT_EQ(first.unwrap()->descriptor().size[0], 4U);
+    EXPECT_EQ(first.unwrap()->descriptor().mip_levels, 3U);
     EXPECT_TRUE(AssetService::validate());
 
     render::Texture2D external = *first.unwrap();
@@ -65,22 +78,54 @@ TEST_F(TextureAssetGpuTest, UploadsCookedMipsAndDeduplicatesGpuTexture) {
     EXPECT_TRUE(external.valid());
 }
 
-TEST_F(TextureAssetGpuTest, ExplicitVirtualStreamingDoesNotFallbackToResident) {
-    const auto manifest_path = assetRoot() / "color.texture.json";
-    std::ifstream input(manifest_path);
-    nlohmann::json manifest;
-    input >> manifest;
-    input.close();
-    manifest["streaming"] = "virtual";
-    std::ofstream output(manifest_path, std::ios::trunc);
-    output << manifest.dump(2);
-    output.close();
+TEST_F(TextureAssetGpuTest, LoadsArraysThroughTheirOwnProviderOnly) {
+    auto mounted = cookAndMount();
+    ASSERT_TRUE(mounted) << mounted.unwrap_err();
+    auto layers = AssetService::load<render::Texture2DArray>("textures/gpu_layers");
+    ASSERT_TRUE(layers) << layers.unwrap_err();
+    EXPECT_EQ(layers.unwrap()->descriptor().layers, 3U);
+    EXPECT_TRUE(AssetService::validate());
 
-    auto mounted = AssetService::mount(assetRoot());
+    auto as_2d = AssetService::load<render::Texture2D>("textures/gpu_layers");
+    ASSERT_FALSE(as_2d);
+    EXPECT_NE(as_2d.unwrap_err().find("is 2d_array, not 2d"), std::string::npos) << as_2d.unwrap_err();
+}
+
+TEST_F(TextureAssetGpuTest, AuthoredRootsDoNotProvideTextures) {
+    auto mounted = AssetService::mount(sourceRoot());
     ASSERT_TRUE(mounted) << mounted.unwrap_err();
     auto texture = AssetService::load<render::Texture2D>("textures/gpu_test");
     ASSERT_FALSE(texture);
-    EXPECT_NE(texture.unwrap_err().find("Unsupported:"), std::string::npos);
+    EXPECT_NE(texture.unwrap_err().find("Unknown texture asset id"), std::string::npos) << texture.unwrap_err();
+}
+
+TEST_F(TextureAssetGpuTest, ExplicitVirtualStreamingDoesNotFallbackToResident) {
+    writeManifest("color.texture.json",
+                  {{"id", "textures/gpu_test"}, {"source", "color.png"}, {"streaming", "virtual"}});
+    auto mounted = cookAndMount();
+    ASSERT_TRUE(mounted) << mounted.unwrap_err();
+    auto texture = AssetService::load<render::Texture2D>("textures/gpu_test");
+    ASSERT_FALSE(texture);
+    EXPECT_NE(texture.unwrap_err().find("Unsupported:"), std::string::npos) << texture.unwrap_err();
+}
+
+TEST_F(TextureAssetGpuTest, TransientImportsDecodeOncePerContentAndSampler) {
+    auto provider = AssetService::provider<render::Texture2DProvider>();
+    ASSERT_TRUE(provider) << provider.unwrap_err();
+    render::TextureCompiler::resetDecodeInvocationCount();
+    auto first = provider.unwrap().get().import(sourceRoot() / "color.png");
+    auto second = provider.unwrap().get().import(sourceRoot() / "color.png");
+    ASSERT_TRUE(first) << first.unwrap_err();
+    ASSERT_TRUE(second) << second.unwrap_err();
+    EXPECT_EQ(first.unwrap().shared(), second.unwrap().shared());
+    EXPECT_EQ(render::TextureCompiler::decodeInvocationCount(), 1U);
+
+    render::SamplerDescriptor2D nearest;
+    nearest.min_filter = render::SamplerFilter::Nearest;
+    auto resampled = provider.unwrap().get().import(sourceRoot() / "color.png", nearest);
+    ASSERT_TRUE(resampled) << resampled.unwrap_err();
+    EXPECT_NE(resampled.unwrap().shared(), first.unwrap().shared());
+    EXPECT_EQ(resampled.unwrap()->defaultSampler(), nearest);
 }
 
 } // namespace

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "type": "material",
+  "id": "materials/default_lit",
+  "domain": "surface",
+  "blend": "opaque",
+  "surface": "frontend.python.engine.render.shader.surfaces:DefaultLitSurface",
+  "parameters": {
+    "params": {
+      "base_color": [1.0, 1.0, 1.0, 1.0],
+      "metallic": 0.0,
+      "roughness": 0.5
+    },
+    "base_color_map": "textures/white",
+    "base_color_sampler": {
+      "address_u": "repeat",
+      "address_v": "repeat",
+      "min_filter": "linear",
+      "mag_filter": "linear",
+      "mipmap_mode": "linear"
+    }
+  }
+}

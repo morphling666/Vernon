@@ -2,7 +2,7 @@
 #define BOUND_RENDERER_H
 
 #include "render/render_pass.h"
-#include "render/shader.h"
+#include "render/shader/shader.h"
 #include "render_group.h"
 
 namespace vernon::render {

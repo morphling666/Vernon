@@ -3,7 +3,7 @@
 
 #include "mesh_preprocessor.h"
 #include "render/render_pass.h"
-#include "render/shader.h"
+#include "render/shader/shader.h"
 #include "render_group.h"
 #include "scene/coordinator.h"
 

@@ -3,7 +3,7 @@
 
 #include "erosion.h"
 #include "geometry/voronoi/voronoi.h"
-#include "render/shader.h"
+#include "render/shader/shader.h"
 #include "scene/object.h"
 #include "utils/noise.h"
 #include "utils/perlin.h"

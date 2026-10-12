@@ -4,6 +4,7 @@
 #include "animation/skin_animation_system.h"
 #include "asset/asset_service.h"
 #include "gltf.h"
+#include "render/texture/asset/texture_asset.h"
 #include "scene/scene.h"
 #include <memory>
 
@@ -31,7 +32,8 @@ public:
 private:
     const GLTFData &data_;
 
-    render::Texture2D importTexture(int image_source, int sampler_id, bool srgb = true);
+    render::Texture2D importTexture(int image_source, int sampler_id,
+                                    render::TextureContent content = render::TextureContent::Color);
 
     void recursiveNodeHandle(int node_id, Object *parent = nullptr);
 

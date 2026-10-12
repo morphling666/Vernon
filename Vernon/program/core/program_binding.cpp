@@ -108,6 +108,9 @@ Result<Unit, std::string> ProgramBindingSet::validateParameter(const ProgramPara
     if (parameter.kind != kind) {
         return Err("Program parameter kind does not match: " + parameter.name);
     }
+    if (kind == VERNON_PROGRAM_TENSOR && parameter.value_layout.structured()) {
+        return Err("Program parameter is a structured Value; bind its packed bytes with bindValue: " + parameter.name);
+    }
     if (kind == VERNON_PROGRAM_TENSOR && parameter.dtype != dtype) {
         return Err("Program parameter data type does not match: " + parameter.name);
     }
@@ -210,6 +213,60 @@ Result<Unit, std::string> ProgramBindingSet::bindOwnedValue(const std::string &n
             argument.tensor.byte_strides[dimension] != byte_strides[dimension]) {
             return Err("Program parameter update layout does not match: " + name);
         }
+    }
+    std::memcpy(record.host_value.data(), data, byte_size);
+    ++record.identity.revision;
+    return validateMutation();
+}
+
+Result<Unit, std::string> ProgramBindingSet::bindValue(const std::string &name, const void *data, usize byte_size) {
+    const ProgramParameter *parameter = program_ != nullptr ? program_->findParameter(name) : nullptr;
+    if (parameter == nullptr) {
+        return Err("Unknown Program parameter: " + name);
+    }
+    if (parameter->kind != VERNON_PROGRAM_TENSOR || !parameter->static_shape.empty() ||
+        parameter->access != VERNON_ACCESS_READ) {
+        return Err("Program parameter is not a read-only Value: " + name);
+    }
+    if (data == nullptr || byte_size == 0 || byte_size != parameter->value_layout.byte_size ||
+        parameter->element_layout.byte_size != byte_size) {
+        return Err("Program Value size does not match its reflected layout: " + name);
+    }
+    if (parameter->slot >= bindings_.size() || parameters_by_slot_[parameter->slot] != parameter) {
+        return Err("Program parameter slot metadata is inconsistent: " + name);
+    }
+    if (bindings_[parameter->slot]) {
+        return Err("Program parameter is already bound: " + name);
+    }
+    bindings_[parameter->slot].emplace();
+    BindingRecord &record = *bindings_[parameter->slot];
+    record.identity = {&record, 1};
+    record.host_value.resize((byte_size + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
+    std::memcpy(record.host_value.data(), data, byte_size);
+    record.argument.slot = parameter->slot;
+    record.argument.kind = VERNON_PROGRAM_TENSOR;
+    record.argument.tensor.struct_size = sizeof(VernonTensorView);
+    record.argument.tensor.storage = VERNON_TENSOR_HOST;
+    record.argument.tensor.host_data = record.host_value.data();
+    record.argument.tensor.element_layout = parameter->element_layout;
+    record.argument.tensor.access = VERNON_ACCESS_READ;
+    record.argument.tensor.byte_size = byte_size;
+    record.reflected_value_layout = true;
+    ++bound_count_;
+    return validateMutation();
+}
+
+Result<Unit, std::string> ProgramBindingSet::updateValue(const std::string &name, const void *data, usize byte_size) {
+    const ProgramParameter *parameter = program_ != nullptr ? program_->findParameter(name) : nullptr;
+    if (parameter == nullptr) {
+        return Err("Unknown Program parameter: " + name);
+    }
+    if (parameter->slot >= bindings_.size() || !bindings_[parameter->slot]) {
+        return Err("Program parameter must be bound before update: " + name);
+    }
+    BindingRecord &record = *bindings_[parameter->slot];
+    if (data == nullptr || !record.reflected_value_layout || record.argument.tensor.byte_size != byte_size) {
+        return Err("Program parameter cannot be updated with the supplied Value: " + name);
     }
     std::memcpy(record.host_value.data(), data, byte_size);
     ++record.identity.revision;

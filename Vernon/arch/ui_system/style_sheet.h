@@ -2,7 +2,7 @@
 #define STYLE_SHEET_H
 
 #include "geometry/common/bound.hpp"
-#include "render/texture.h"
+#include "render/texture/texture.h"
 #include "utils/event.h"
 #include "utils/types.h"
 

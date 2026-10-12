@@ -24,7 +24,6 @@
 #include "physics_engine/simulator.h"
 #include "procedual_generator/landscape.h"
 #include "quadruped/little_dog.h"
-#include "render/asset/texture/texture_asset_provider.h"
 #include "render/pass/bloom.h"
 #include "render/pass/bound_renderer.h"
 #include "render/pass/coord_shading.h"
@@ -32,6 +31,7 @@
 #include "render/pass/environment_pass.h"
 #include "render/pass/outline_pass.h"
 #include "render/pass/ssao.h"
+#include "render/texture/asset/texture_asset_provider.h"
 #include "robotics/robot.h"
 #include "robotics/urdf_loader.h"
 #include "scene/component/mesh_component.h"
@@ -51,8 +51,8 @@ render::Texture2D loadCheckerTexture() {
     if (!provider) {
         VERNON_PANIC("Failed to query Texture2DProvider: {}", provider.unwrap_err());
     }
-    auto loaded =
-        provider.unwrap().get().import(vernon_base_dir + "assets/tests/models/gltf/cube/checker.png", {}, true);
+    auto loaded = provider.unwrap().get().import(vernon_base_dir + "assets/tests/models/gltf/cube/checker.png", {},
+                                                 {render::TextureContent::Color, true});
     if (!loaded) {
         VERNON_PANIC("Failed to import checker Texture2D: {}", loaded.unwrap_err());
     }

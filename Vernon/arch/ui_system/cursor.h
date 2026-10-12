@@ -1,7 +1,7 @@
 #ifndef CURSOR_H
 #define CURSOR_H
 
-#include "render/texture.h"
+#include "render/texture/texture.h"
 #include "ui_element.h"
 
 namespace vernon {

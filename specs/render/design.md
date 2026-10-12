@@ -82,41 +82,56 @@ downloaded across multiple invocations. OpenGL engine buffers remain separate
 engine allocations because runtime allocation is not an engine-owned OpenGL
 buffer substitute.
 
-CPU AOT programs use the same persistent tensor and invocation API. Version-1
-manifests reference content-addressed target relocatable objects.
-`vernon_link_cpu_program_assets` links those objects into the game target and
-generates a stable-symbol registration translation unit; Runtime validates the
-external descriptor and resolves the registered function rather than parsing
-object files. Host-native-library descriptors support Python's ephemeral
+CPU AOT programs use the same persistent tensor and invocation API. Manifests
+reference content-addressed target relocatable objects. Each object registers
+its own entries with Runtime from a compiler-emitted static constructor, so a
+CPU Program is a manifest plus objects, like a PTX or GLSL Program is a
+manifest plus modules. Runtime validates the external descriptor and resolves
+the registered function rather than parsing object files. Host-native-library descriptors support Python's ephemeral
 LLD-finalized execution. The provider retains the CPU runtime context until all
 assets, executables, and tensors are released. CPU dispatch is
 currently serial; reflected workgroup sizes are reserved for a later shared
 runtime thread-pool scheduler.
 
-Cook a host CPU fixture from the VernonDSL checkout with:
-
-```powershell
-uv run --frozen vernon-cook-program `
-  python/tests/program_asset_fixture.py:scale_asset `
-  --target cpu `
-  -o ../Vernon/Vernon/program/tests/assets/programs/compute/cpu_scale
-```
-
-The cooker writes the Program JSON and content-addressed `.obj`/`.o`; it does
-not emit a `.cmake` file. CMake reads the same manifest directly:
+Only DSL sources live in the repository. Cooked Programs are target-specific
+(CPU objects are native code for one triple), so they are cooked at build time
+into the binary tree with `vernon_add_program_asset`. The VernonRuntime CMake
+project ships this helper, so the engine, VernonDSL's own fixtures and its
+external-engine example share one cook rule:
 
 ```cmake
-vernon_link_cpu_program_assets(
-    ProgramRuntimeTests
-    "${CMAKE_CURRENT_SOURCE_DIR}/assets/programs/compute/cpu_scale/cpu_scale.program.json")
+vernon_add_program_asset(
+    ProgramTestCpuScale
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/programs/test_programs.py:scale"
+    TARGET cpu
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/programs/cpu_scale")
+target_link_libraries(ProgramRuntimeTests PRIVATE ProgramTestCpuScale)
 ```
 
-The helper validates the target triple, adds each referenced external object to
-the target, and generates the static entry registration translation unit.
+`cmake/IncludeProgram.cmake` configures the cooker with the same VernonDSL as
+the Runtime. A `VERNON_DSL_SOURCE_DIR` checkout cooks with its own Python
+sources and compiler module; otherwise the project's installed vernon-lang
+cooks. The helper returns an INTERFACE target, and linking it orders the
+consumer after the cook. A CPU Program's object names are content hashes known
+only after cooking, so the helper packs the objects into a fixed-name archive.
+The target links that archive through `$<LINK_LIBRARY:WHOLE_ARCHIVE,...>`,
+which propagates through static libraries to the final link. Nothing
+references the registration constructors, so a plain archive link would drop
+every object.
+
+Engine built-in Programs, such as `pipelines/cube_map` from
+`frontend/python/engine/render/shader/cube_map.py`, cook into
+`<build>/assets/builtin/`, which mirrors the source `assets/builtin/` layout.
+`createEngineAssetConfig()` mounts the authored root under `vernon_base_dir`
+and the cooked root from VCore's `VERNON_COOKED_ASSET_DIR`. The asset service
+rejects duplicate ids across mounts, so a stale cooked copy in the source tree
+fails loudly instead of shadowing the build output. A packaged application
+installs both roots; neither is generated at runtime.
 
 ## Texture ownership
 
-`Texture2D` and `Texture3D` are values sharing one `TextureResource`. Copying
+`Texture2D`, `Texture3D`, `TextureCubeMap`, `Texture2DArray`, and
+`TextureCubeArray` are values sharing one `TextureResource`. Copying
 shares its allocation; creating again on one value installs a new resource only
 on that value. The final resource reference asks its creating storage to release
 the allocation. Allocation and device handles use generations so reused slots
@@ -125,18 +140,33 @@ reject stale handles.
 `TextureStorage` owns allocation policy and deferred release while talking to
 `VernonRhiDevice` directly for image, view, and sampler operations. Native
 OpenGL IDs remain a temporary compatibility escape hatch for ImGui and legacy
-bind paths. Cube maps are resident storage resources with six upload faces.
-Texture buffers remain on their explicit legacy OpenGL view path.
+bind paths. Cube kinds and arrays are resident only. Texture buffers remain on
+their explicit legacy OpenGL view path.
 
-2D, 3D, and cube-map resources use dimension-parameterized texture, upload, and
-sampler descriptors. Each `TextureUploadDescriptor` identifies one mip and
-array layer, so cube faces use ordinary layer uploads rather than a special
-six-pointer payload. Storage translates descriptors into VernonRHI calls and
-destroys the texture view, sampler, and texture if publication fails.
+All five dimensions use dimension-parameterized texture, upload, and sampler
+descriptors. Each `TextureUploadDescriptor` identifies one mip and array
+layer, so cube faces (`cube * 6 + face`) and array layers use ordinary layer
+uploads rather than special payloads. Storage translates descriptors into
+VernonRHI calls and destroys the texture view, sampler, and texture if
+publication fails. Code holding a dimension-erased `TextureCreateInfo`, such as
+the asset providers, creates typed textures through
+`typedTextureDescriptor<D>`, which rejects any info the typed descriptor
+cannot represent exactly instead of truncating layers or depth. Program image
+bindings for every texture type come from one `programImageBinding` helper so
+dimension and format mapping cannot diverge between call sites.
 
 `VirtualTextureStorage` is lifecycle-compatible but deliberately creates no
 resources: 2D returns `Unsupported` and 3D returns `UnsupportedDimension`.
 There is no resident fallback for an explicitly virtual asset.
+
+A `ResidentTextureStorage` may outlive its device. VernonRHI refuses to destroy
+a device that still owns images, and a leaked device makes the RHI device
+registry abort at process exit. So every resident storage registers itself, and
+a Runtime pre-shutdown hook releases the textures of every storage on the device
+being shut down. The storage survives as an empty object, and its textures
+report invalid. `Runtime::shutdown` checks the status `vernonRhiDestroyDevice`
+returns, so any other resource kept past shutdown (for example a `SamplerCache`
+sampler) is reported at shutdown rather than as a silent abort at exit.
 
 ## Backend-neutral texture creation
 
@@ -274,3 +304,132 @@ may still composite HDR `color(0)` via ImGui. Interim Engine workarounds (force
 alpha after the graph; restore blend/depth after CubeMap Program) are migration
 tax only — do not extend them. Target design is in
 [execution/design.md](../execution/design.md).
+
+## RenderScene proxies
+
+`RenderScene` stores proxies in dense arrays for iteration and addresses them
+through a slot table with generational handles. The GPUScene mirror is
+indexed by **slot**, not dense position: swap-removal moves dense records but
+never a slot, so removals publish one invalidated row and nothing else.
+Retired slots go to a LIFO free list; a slot whose generation would wrap is
+never reused.
+
+Dirty state lives on the slot, and the dirty list holds each dirty slot
+exactly once. `consumeDelta()` is the frame boundary. It returns removed slots
+and updated slots; consumers apply removals first, because a slot freed and
+reused in one frame appears in both. A proxy added and removed within one
+frame was never published and appears in neither.
+
+`previous_transform` is the transform at the last frame boundary. The first
+`setTransform` in a frame copies the current transform to it. A proxy that
+moved in the last delta and not in this one still has an older previous
+transform, so `consumeDelta()` settles it (previous = current) and publishes
+it once more; otherwise motion vectors of a proxy that stopped would never
+reach zero.
+
+Section materials live in one flat array; each proxy owns a span. Changing
+the section count appends a new span and leaves a hole, and the array is
+compacted once holes outnumber live entries. Spans therefore stay contiguous
+per proxy, which is the GPU table layout.
+
+## Materials
+
+Material and MaterialInstance are JSON assets beside the texture and cube-map
+conventions (`*.material.json`, `*.material_instance.json`). `surface` is the
+DSL type identity of a surface binding group, `<module relative to its
+pyproject root>:<Class>`, the same string a cooked variant key carries.
+`parameters` mirrors the binding group: a Struct field is an object, a
+numeric leaf a number or nested row-major array, a texture an asset id and a
+sampler a sampler object in the `*.texture.json` schema. A Material gives
+every field; an instance overrides any subset, merged by object path.
+
+The cooked Program reflection is the only parameter schema. C++ checks a
+material against the `material.*` parameters of the Program it binds to and
+packs Struct values from the reflected canonical leaves; the Runtime moves
+them to each backend's physical layout. The Python cooker validates only the
+material schema and the surface identity, so no second copy of the schema
+can drift.
+
+### Cook partitioning
+
+A bundle is one (context, surface type) pair, with one variant per geometry
+kind. Contexts that do not read the surface, depth and later masked raster,
+are one bundle each, keyed by geometry kind only. Bundle ids follow from the
+pair: `programs/materials/<context>/<identity with '.' and ':' as '/'>` and
+`programs/materials/<context>` for geometry-only contexts. C++ derives the id
+the same way, so there is no cooked index to go stale.
+
+- A new surface type cooks only its own bundles; library bundles never import
+  content and never re-cook because content changed.
+- Geometry kinds are few and engine-owned, so the variant axis inside a
+  bundle stays bounded.
+- The cooker enumerates contexts from the blends of the materials that use a
+  surface: Opaque and Masked need `forward`, Translucent `translucent`,
+  Additive `additive`. `depth` is cooked whenever any material is.
+- A Program id may be mounted only once, yet the builtin materials and an
+  application's content cook into separate roots. A content cook therefore
+  names the builtin materials as `provided` (`--provided`, CMake
+  `vernon_add_material_programs(... PROVIDED ...)`): it plans their bundles
+  and leaves them out, so a content material on a library surface reuses the
+  builtin bundle and `depth` exists once.
+- Material bundles target GLSL 4.30 / GLSL ES 3.10 at least, because geometry
+  kinds pull vertices from storage buffers. The Engine window still asks for a
+  3.3 core context and relies on drivers returning a newer one; the phase-2
+  frame must request 4.3 explicitly. macOS OpenGL stops at 4.1 and cannot run
+  these Programs, which phase 4 (Metal) resolves.
+
+### C++ side
+
+`render::material` holds `Material` (one `*.material.json`, schema-checked at
+mount so a broken asset fails at startup) and `MaterialInstance`.
+`MaterialBindings::compile` is strict in both directions: every `material.*`
+slot needs a parameter, and every parameter key and Struct member needs a
+slot or leaf, so renaming a binding-group field breaks the material loudly
+instead of leaving a default. Geometry-only contexts compile no material
+parameters. Textures resolve through `AssetService` and samplers through a
+`SamplerCache` that shares one RHI sampler per descriptor; bindings retain
+both. Built-in materials reference `textures/white`, so a material without
+its own maps still binds every texture slot.
+
+Instances chain: `parent` names a material or another instance, and loading
+resolves the chain once and caches the merged parameters. Instance and
+material ids share one namespace; a material id loads as an instance without
+overrides, so a proxy can reference either, and an id naming both is an error
+rather than a silent preference. Overrides cannot change blend, surface or
+opacity mask, which is what lets every instance of a material share its
+Programs.
+
+### Shading models
+
+The shading model is the surface output Struct (`shading.py`): `DefaultLit`
+and `Unlit`. The library surface types that produce them are named
+`DefaultLitSurface` and `UnlitSurface`, so a content surface type can produce
+`DefaultLit` without sharing its name.
+
+`DefaultLit` is the UE4 model (Karis 2013, "Real Shading in Unreal Engine 4"):
+GGX distribution with alpha = roughness² (clamped at 1e-3), Schlick-GGX
+visibility with k = (roughness + 1)² / 8 for analytic lights, Schlick Fresnel
+with F0 = lerp(0.04, base color, metallic), and Lambert diffuse weighted by
+(1 - F)(1 - metallic). Ambient is a flat `Lighting.ambient` term until the
+phase-2 environment lighting replaces it.
+
+### Contexts
+
+Forward runs after a depth prepass with an `EQUAL` depth test and no depth
+write, so it shades each pixel once and masked materials need no discard in
+the forward Program; the prepass alone clips them. `EQUAL` also holds under
+either clip-space depth convention, so the reverse-Z decision stays with the
+phase-2 frame. Translucent and additive test depth without writing it.
+`EQUAL` needs the prepass and forward Programs to produce bit-identical
+positions; VernonDSL marks every vertex position output `invariant` for this
+(VernonDSL `specs/compiler/design.md`), and both context templates compute it
+with the same expression.
+
+Geometry binding groups carry their index range (`first_index`,
+`base_vertex`) and fetch from `vertex_index` starting at zero. HLSL
+`SV_VertexID` excludes the draw's first vertex while GLSL and SPIR-V include
+it, so a draw-offset contract would not be portable.
+
+`DrawConstants` hold a camera-relative model matrix and a rotation-only
+view-projection, both computed on the CPU in f64 on the fallback tier, so
+planet-scale positions never reach the GPU as absolute f32.

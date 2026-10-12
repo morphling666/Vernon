@@ -1,6 +1,6 @@
 #include "render_group.h"
 #include "asset/asset_service.h"
-#include "render/asset/render_asset_provider.h"
+#include "render/shader/asset/shader_provider.h"
 #include "scene/object.h"
 
 using namespace vernon::geometry;

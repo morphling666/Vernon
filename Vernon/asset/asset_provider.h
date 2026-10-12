@@ -24,7 +24,7 @@ public:
     using AssetType = T;
 
     std::type_index assetType() const final { return std::type_index(typeid(T)); }
-    virtual Result<AssetHandle<T>, std::string> load(const AssetId &asset_id, const AssetLoadOptions &options) = 0;
+    virtual Result<AssetHandle<T>, std::string> load(const AssetId &asset_id) = 0;
 };
 
 } // namespace vernon::asset

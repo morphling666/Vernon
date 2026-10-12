@@ -67,31 +67,7 @@ Result<Unit, std::string> ProgramGraph::validateOwner(const std::shared_ptr<Prog
 Result<ProgramNode, std::string> ProgramGraph::add(const ProgramAsset &asset) { return add(asset, nullptr); }
 
 Result<ProgramNode, std::string> ProgramGraph::add(const ProgramAsset &asset, const ProgramVariant &variant) {
-    std::vector<VernonProgramSpecialization> values;
-    values.reserve(variant.entries_.size());
-    for (const ProgramVariant::Entry &entry : variant.entries_) {
-        VernonProgramSpecialization specialization{};
-        specialization.struct_size = sizeof(specialization);
-        specialization.name = stringView(entry.name);
-        specialization.kind = entry.kind;
-        std::visit(
-            [&](const auto &value) {
-                using T = std::decay_t<decltype(value)>;
-                if constexpr (std::is_same_v<T, bool>) {
-                    specialization.value.boolean_value = value ? 1 : 0;
-                } else if constexpr (std::is_same_v<T, i32>) {
-                    specialization.value.i32_value = value;
-                } else if constexpr (std::is_same_v<T, u32>) {
-                    specialization.value.u32_value = value;
-                } else if constexpr (std::is_same_v<T, f32>) {
-                    specialization.value.f32_value = value;
-                } else {
-                    specialization.value.f64_value = value;
-                }
-            },
-            entry.value);
-        values.push_back(specialization);
-    }
+    const std::vector<VernonProgramSpecialization> values = variant.nativeSpecializations();
     VernonProgramVariantSelector selector{};
     selector.struct_size = sizeof(selector);
     selector.specializations = values.data();

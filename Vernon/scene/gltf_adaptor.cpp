@@ -1,7 +1,7 @@
 #include "gltf_adaptor.h"
 #include "asset/asset_service.h"
 #include "logger/logger.h"
-#include "render/asset/texture/texture_asset_provider.h"
+#include "render/texture/asset/texture_asset_provider.h"
 #include <unordered_map>
 #include <unordered_set>
 
@@ -21,7 +21,7 @@ const render::SamplerDescriptor2D &textureSampler(const GLTFData &data, int samp
 
 } // namespace
 
-render::Texture2D GLTFSceneAdaptor::importTexture(int image_source, int sampler_id, bool srgb) {
+render::Texture2D GLTFSceneAdaptor::importTexture(int image_source, int sampler_id, render::TextureContent content) {
     if (image_source < 0 || static_cast<usize>(image_source) >= data_.gltfImage.size()) {
         VERNON_PANIC("glTF texture references an invalid image");
     }
@@ -37,10 +37,9 @@ render::Texture2D GLTFSceneAdaptor::importTexture(int image_source, int sampler_
         const auto *encoded = reinterpret_cast<const u8 *>(
             data_.gltfBufferData[static_cast<usize>(view.buffer)].data() + view.byteOffset);
         imported = provider.import(encoded, static_cast<usize>(view.byteLength), textureSampler(data_, sampler_id),
-                                   false, srgb ? render::TextureColorSpace::SRGB : render::TextureColorSpace::Linear);
+                                   {content, false});
     } else if (!image.uri.empty()) {
-        imported = provider.import(image.uri, textureSampler(data_, sampler_id), false,
-                                   srgb ? render::TextureColorSpace::SRGB : render::TextureColorSpace::Linear);
+        imported = provider.import(image.uri, textureSampler(data_, sampler_id), {content, false});
     }
     if (!imported) {
         VERNON_PANIC("Failed to import glTF Texture2D: {}", imported.unwrap_err());
@@ -458,7 +457,7 @@ void GLTFSceneAdaptor::recursiveNodeHandle(int node_id, Object *parent) {
                 if (norm_tex_id != -1) {
                     int normSampler = data_.gltfTexture[norm_tex_id].sampler;
                     int source = data_.gltfTexture[norm_tex_id].source;
-                    pbr_material->setNormalMap(importTexture(source, normSampler, false));
+                    pbr_material->setNormalMap(importTexture(source, normSampler, render::TextureContent::Normal));
                 }
                 if (base_color_id != -1) {
                     int albedo_sampler = data_.gltfTexture[base_color_id].sampler;
@@ -468,7 +467,8 @@ void GLTFSceneAdaptor::recursiveNodeHandle(int node_id, Object *parent) {
                 if (metallic_roughness_id != -1) {
                     int metallic_roughness_sampler = data_.gltfTexture[metallic_roughness_id].sampler;
                     int source = data_.gltfTexture[metallic_roughness_id].source;
-                    pbr_material->setRoughnessMetallic(importTexture(source, metallic_roughness_sampler, false));
+                    pbr_material->setRoughnessMetallic(
+                        importTexture(source, metallic_roughness_sampler, render::TextureContent::Linear));
                 }
                 if (emissive_tex_id != -1) {
                     int emissiveSampler = data_.gltfTexture[emissive_tex_id].sampler;
@@ -479,7 +479,8 @@ void GLTFSceneAdaptor::recursiveNodeHandle(int node_id, Object *parent) {
                     pbr_material->setStrength(data_.gltfMaterial[material_idx].occlusionTexture.strength);
                     int occlusionSampler = data_.gltfTexture[occlusion_tex_id].sampler;
                     int source = data_.gltfTexture[occlusion_tex_id].source;
-                    pbr_material->setOcclusionMap(importTexture(source, occlusionSampler, false));
+                    pbr_material->setOcclusionMap(
+                        importTexture(source, occlusionSampler, render::TextureContent::Linear));
                 }
                 const auto &cc = data_.gltfMaterial[material_idx].clearcoat;
                 if (cc.clearcoatFactor > 0.0f) {
@@ -489,13 +490,15 @@ void GLTFSceneAdaptor::recursiveNodeHandle(int node_id, Object *parent) {
                         int tex_id = cc.clearcoatTexture.index;
                         int sampler_id = data_.gltfTexture[tex_id].sampler;
                         int source = data_.gltfTexture[tex_id].source;
-                        pbr_material->setClearcoatMap(importTexture(source, sampler_id, false));
+                        pbr_material->setClearcoatMap(
+                            importTexture(source, sampler_id, render::TextureContent::Linear));
                     }
                     if (cc.clearcoatNormalTexture.index != -1) {
                         int tex_id = cc.clearcoatNormalTexture.index;
                         int sampler_id = data_.gltfTexture[tex_id].sampler;
                         int source = data_.gltfTexture[tex_id].source;
-                        pbr_material->setClearcoatNormalMap(importTexture(source, sampler_id, false));
+                        pbr_material->setClearcoatNormalMap(
+                            importTexture(source, sampler_id, render::TextureContent::Normal));
                     }
                 }
                 const auto &tr = data_.gltfMaterial[material_idx].transmission;
@@ -506,7 +509,8 @@ void GLTFSceneAdaptor::recursiveNodeHandle(int node_id, Object *parent) {
                         int tex_id = tr.transmissionTexture.index;
                         int sampler_id = data_.gltfTexture[tex_id].sampler;
                         int source = data_.gltfTexture[tex_id].source;
-                        pbr_material->setTransmissionMap(importTexture(source, sampler_id, false));
+                        pbr_material->setTransmissionMap(
+                            importTexture(source, sampler_id, render::TextureContent::Linear));
                     }
                 }
                 mesh_comp->setMaterial(pbr, mesh_group_name);

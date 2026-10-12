@@ -4,6 +4,7 @@
 #include "logger/logger.h"
 #include "program/core/program_invocation.h"
 #include "render/pass/environment_pass.h"
+#include "render/texture/texture_binding.h"
 #include "scene/scene.h"
 #include <array>
 #include <memory>
@@ -185,15 +186,11 @@ Result<Unit, std::string> CubeMapEnvironmentPass::setCubeMap(const std::string &
 
 Result<Unit, std::string> CubeMapEnvironmentPass::replaceCubeMap(TextureCubeMap cube_map) {
     if (bindings_ != nullptr) {
-        auto view = cube_map.deviceViewHandle();
-        if (!view) {
-            return Err(std::move(view).unwrap_err());
+        auto image = programImageBinding(cube_map);
+        if (!image) {
+            return Err(std::move(image).unwrap_err());
         }
-        program::ProgramImageBinding image;
-        image.view = view.unwrap();
-        image.dimension = VERNON_TEXTURE_CUBE;
-        image.retained_resource = std::make_shared<TextureCubeMap>(cube_map);
-        auto updated = bindings_->update("cubeMap", image);
+        auto updated = bindings_->update("cubeMap", image.unwrap());
         if (!updated) {
             return updated;
         }
@@ -221,15 +218,11 @@ Result<Unit, std::string> CubeMapEnvironmentPass::initializeBindings() {
     if (!position) {
         return position;
     }
-    auto view_handle = texture_.deviceViewHandle();
-    if (!view_handle) {
-        return Err(std::move(view_handle).unwrap_err());
+    auto cube_map_binding = programImageBinding(texture_);
+    if (!cube_map_binding) {
+        return Err(std::move(cube_map_binding).unwrap_err());
     }
-    program::ProgramImageBinding cube_map_binding;
-    cube_map_binding.view = view_handle.unwrap();
-    cube_map_binding.dimension = VERNON_TEXTURE_CUBE;
-    cube_map_binding.retained_resource = std::make_shared<TextureCubeMap>(texture_);
-    auto cube_map = next->bind("cubeMap", cube_map_binding);
+    auto cube_map = next->bind("cubeMap", cube_map_binding.unwrap());
     if (!cube_map) {
         return cube_map;
     }

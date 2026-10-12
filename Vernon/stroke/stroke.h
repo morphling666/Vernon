@@ -3,8 +3,8 @@
 
 #include "geometry/curve.h"
 #include "geometry/volume_mesh/polygon_mesh.h"
-#include "render/shader.h"
-#include "render/texture.h"
+#include "render/shader/shader.h"
+#include "render/texture/texture.h"
 
 namespace vernon {
 

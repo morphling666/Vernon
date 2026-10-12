@@ -228,6 +228,10 @@ elseif(UNIX)
     find_package(OpenGL REQUIRED)
 endif()
 
+add_library(VernonSerialization STATIC Vernon/utils/serialization.cpp)
+target_include_directories(VernonSerialization PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
+target_link_libraries(VernonSerialization PUBLIC nlohmann_json::nlohmann_json)
+
 add_subdirectory(Vernon/asset)
 add_subdirectory(Vernon/geometry)
 add_subdirectory(Vernon/physics_engine)
@@ -250,6 +254,7 @@ file(
     Vernon/procedual_generator/*.cpp
     Vernon/utils/*.cpp
     Vernon/logger/*.cpp)
+list(REMOVE_ITEM BASE_SOURCES "${CMAKE_SOURCE_DIR}/Vernon/utils/serialization.cpp")
 
 if(WIN32)
     # generate static lib on windows now TODO: modify code to support dynamic lib
@@ -441,6 +446,44 @@ elseif(UNIX)
 endif()
 
 include(cmake/IncludeProgram.cmake)
+
+# Cooked built-ins mirror assets/builtin/ under the build tree; createEngineAssetConfig() mounts both roots, and
+# duplicate asset ids across them are rejected.
+set(VERNON_COOKED_ASSET_DIR "${CMAKE_BINARY_DIR}/assets")
+vernon_add_program_asset(
+    VernonBuiltinCubeMap
+    SOURCE
+    "${CMAKE_SOURCE_DIR}/frontend/python/engine/render/shader/cube_map.py:cube_map_asset"
+    TARGET
+    opengl
+    OUTPUT_DIRECTORY
+    "${VERNON_COOKED_ASSET_DIR}/builtin/shaders/cube_map")
+target_link_libraries(VCore PRIVATE VernonBuiltinCubeMap)
+include(cmake/VernonMaterialPrograms.cmake)
+vernon_add_material_programs(
+    VernonBuiltinMaterialPrograms
+    MATERIALS
+    "${CMAKE_SOURCE_DIR}/assets/builtin/materials"
+    TARGET
+    opengl
+    OUTPUT_DIRECTORY
+    "${VERNON_COOKED_ASSET_DIR}/builtin")
+target_link_libraries(VCore PRIVATE VernonBuiltinMaterialPrograms)
+include(cmake/VernonTextureAssets.cmake)
+vernon_add_texture_assets(
+    VernonBuiltinTextures
+    SOURCE_ROOT
+    "${CMAKE_SOURCE_DIR}/assets/builtin"
+    OUTPUT_DIRECTORY
+    "${VERNON_COOKED_ASSET_DIR}/builtin")
+target_link_libraries(VCore PRIVATE VernonBuiltinTextures)
+target_link_libraries(
+    VCore
+    PUBLIC VernonRenderScene
+           VernonRenderMaterial
+           VernonSerialization
+           VernonTextureAssetFormat)
+target_compile_definitions(VCore PRIVATE VERNON_COOKED_ASSET_DIR="${VERNON_COOKED_ASSET_DIR}/")
 
 add_subdirectory(applications/robot_simulator)
 # add_subdirectory(applications/game) add_subdirectory(applications/cache_model)

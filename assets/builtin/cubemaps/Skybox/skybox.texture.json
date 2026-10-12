@@ -1,0 +1,24 @@
+{
+  "schema_version": 3,
+  "type": "texture",
+  "id": "cubemaps/skybox",
+  "dimension": "cube",
+  "usage": "color",
+  "faces": {
+    "positive_x": "posx.jpg",
+    "negative_x": "negx.jpg",
+    "positive_y": "posy.jpg",
+    "negative_y": "negy.jpg",
+    "positive_z": "posz.jpg",
+    "negative_z": "negz.jpg"
+  },
+  "streaming": "resident",
+  "sampler": {
+    "address_u": "clamp_to_edge",
+    "address_v": "clamp_to_edge",
+    "address_w": "clamp_to_edge",
+    "min_filter": "linear",
+    "mag_filter": "linear",
+    "mipmap_mode": "linear"
+  }
+}

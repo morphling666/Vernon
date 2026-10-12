@@ -3,7 +3,7 @@
 
 #include "render/render_pass.h"
 #include "render/render_target_scope.h"
-#include "render/shader.h"
+#include "render/shader/shader.h"
 
 namespace vernon {
 namespace render {

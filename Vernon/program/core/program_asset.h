@@ -18,6 +18,30 @@ namespace vernon::program {
 
 struct ProgramGraphState;
 
+struct ProgramValuePathComponent {
+    std::string field;
+    Option<u64> index;
+};
+
+struct ProgramValueLeaf {
+    std::vector<ProgramValuePathComponent> path;
+    VernonDataType dtype{VERNON_DATA_U8};
+    u32 scalar_count{};
+    u32 byte_offset{};
+    std::vector<u64> shape;
+};
+
+/// Canonical host layout of one Tensor-kind parameter, the bytes `ProgramBindingSet::bindValue` accepts.
+struct ProgramValueLayout {
+    u32 byte_size{};
+    u32 alignment{};
+    std::string layout_hash;
+    std::vector<ProgramValueLeaf> leaves;
+
+    /// A Struct or Tuple Value, as opposed to one scalar or Tensor cell type.
+    bool structured() const { return leaves.size() != 1 || !leaves.front().path.empty(); }
+};
+
 struct ProgramParameter {
     u32 slot{};
     std::string name;
@@ -26,6 +50,14 @@ struct ProgramParameter {
     VernonValueAccess access{};
     std::vector<u64> static_shape;
     std::optional<VernonProgramImageConstraintView> image_constraint;
+    ProgramValueLayout value_layout;
+    // Points into the executable's reflection; valid while the owning ProgramExecutable lives.
+    VernonValueLayoutView element_layout{};
+};
+
+/// Canonical type identity of a type-valued specialization, `<module>:<Class>` or a scalar type name.
+struct ProgramTypeValue {
+    std::string identity;
 };
 
 class ProgramVariant {
@@ -35,11 +67,12 @@ public:
     Result<Unit, std::string> set(std::string name, u32 value);
     Result<Unit, std::string> set(std::string name, f32 value);
     Result<Unit, std::string> set(std::string name, f64 value);
+    Result<Unit, std::string> set(std::string name, ProgramTypeValue value);
 
 private:
     friend class ProgramAsset;
     friend class ProgramGraph;
-    using Value = std::variant<bool, i32, u32, f32, f64>;
+    using Value = std::variant<bool, i32, u32, f32, f64, ProgramTypeValue>;
     struct Entry {
         std::string name;
         VernonProgramSpecializationKind kind{};
@@ -47,6 +80,8 @@ private:
     };
 
     Result<Unit, std::string> setValue(std::string name, VernonProgramSpecializationKind kind, Value value);
+    // The returned specializations view this variant's strings; the variant must outlive them.
+    std::vector<VernonProgramSpecialization> nativeSpecializations() const;
     std::vector<Entry> entries_;
 };
 

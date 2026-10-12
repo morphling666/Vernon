@@ -128,19 +128,12 @@ PlanetRenderPass::PlanetRenderPass(RenderContext *context, PlanetRenderer *rende
     : RenderPass("PlanetPass"), ctx_(context), renderer_(renderer) {
     shader_.shaderInit(vernon_base_dir + "Vernon/shaders/terrain/planet.vert",
                        vernon_base_dir + "Vernon/shaders/terrain/landscape.frag");
-    // layer_map_[0].createTexture(vernon_base_dir + "assets/models/cave/siEoZ_2K_Albedo.jpg");
-    // layer_map_[0].createTexture(vernon_base_dir +
-    //                             "assets/models/rocky_terrain_02_4k.gltf/textures/rocky_terrain_02_diff_4k.jpg");
-    constexpr std::array<const char *, 5> layer_ids = {"textures/landscape/dirt", "textures/landscape/pavement",
-                                                       "textures/landscape/grass", "textures/landscape/sand",
-                                                       "textures/landscape/water"};
-    for (usize index = 0; index < layer_ids.size(); ++index) {
-        auto loaded = asset::AssetService::load<Texture2D>(layer_ids[index]);
-        if (!loaded) {
-            VERNON_PANIC("Failed to load planet layer '{}': {}", layer_ids[index], loaded.unwrap_err());
-        }
-        layer_map_[index] = *std::move(loaded).unwrap();
+    constexpr const char *layers_id = "textures/landscape/layers";
+    auto loaded = asset::AssetService::load<Texture2DArray>(layers_id);
+    if (!loaded) {
+        VERNON_PANIC("Failed to load planet layers '{}': {}", layers_id, loaded.unwrap_err());
     }
+    layer_maps_ = *std::move(loaded).unwrap();
 }
 
 void PlanetRenderPass::update(const GlobalPosition &anchor) {
@@ -165,13 +158,9 @@ void PlanetRenderPass::render() {
     shader_.SetUniformLocation(&radius, UniformType::Float, 1, "planet_radius");
     shader_.SetUniformLocation(enu_basis_.data(), UniformType::Matrix3, 1, "anchor_basis");
 
-    i32 layer_num = layer_map_.size();
-    for (i32 i = 0; i < layer_num; ++i) {
-        i32 layer_map_sampler = shader_.allocateSamplerID();
-        shader_.SetUniformLocation(&layer_map_sampler, UniformType::Sampler2D, 1,
-                                   "layer_map[" + std::to_string(i) + "]");
-        layer_map_[i].bindTexture(GL_TEXTURE0 + layer_map_sampler);
-    }
+    i32 layer_maps_sampler = shader_.allocateSamplerID();
+    shader_.SetUniformLocation(&layer_maps_sampler, UniformType::Sampler2D, 1, "layer_maps");
+    layer_maps_.bindTexture(GL_TEXTURE0 + layer_maps_sampler);
     i32 height_map_sampler = shader_.allocateSamplerID();
     i32 layer_weight_sampler = shader_.allocateSamplerID();
     i32 water_mask_sampler = shader_.allocateSamplerID();

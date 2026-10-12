@@ -10,14 +10,41 @@ add_library(
     VernonRenderDevice STATIC
     render_target.cpp
     render_target_scope.cpp
-    texture_resource.cpp
-    texture_storage.cpp)
+    texture/sampler_cache.cpp
+    texture/texture_resource.cpp
+    texture/texture_storage.cpp)
 target_include_directories(VernonRenderDevice PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
 target_link_libraries(VernonRenderDevice PUBLIC VernonRenderResource VernonBackendRuntime)
 
 add_library(VernonRenderGraph STATIC executable_node.cpp execution_graph.cpp render_pass_base.cpp)
 target_include_directories(VernonRenderGraph PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
 target_link_libraries(VernonRenderGraph PUBLIC VernonRenderDevice VernonProgramCore)
+
+# The cooker links only this library: VCore links the cooked built-ins, so VCore cannot build the cooker.
+add_library(
+    VernonTextureAssetFormat STATIC
+    texture/asset/texture_artifact.cpp
+    texture/asset/texture_asset.cpp
+    texture/asset/texture_compiler.cpp
+    texture/asset/texture_cook.cpp)
+target_include_directories(VernonTextureAssetFormat PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
+target_link_libraries(
+    VernonTextureAssetFormat
+    PUBLIC VernonRenderResource nlohmann_json::nlohmann_json
+    PRIVATE ${OpenCV_LIBS})
+
+if(NOT CMAKE_CROSSCOMPILING)
+    add_executable(VernonTextureCooker texture/asset/texture_cooker_main.cpp)
+    target_link_libraries(VernonTextureCooker PRIVATE VernonTextureAssetFormat)
+endif()
+
+add_library(VernonRenderScene STATIC scene/render_scene.cpp)
+target_include_directories(VernonRenderScene PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
+
+add_library(VernonRenderMaterial STATIC material/asset/material_asset.cpp material/asset/material_binding.cpp
+                                        material/asset/material_provider.cpp)
+target_include_directories(VernonRenderMaterial PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
+target_link_libraries(VernonRenderMaterial PUBLIC VernonProgramCore VernonRenderDevice nlohmann_json::nlohmann_json)
 
 add_library(
     VernonRenderLegacyOpenGL STATIC
@@ -40,8 +67,8 @@ add_library(
     render_pass.cpp
     render_system.cpp
     renderer.cpp
-    shader.cpp
-    texture.cpp)
+    shader/shader.cpp
+    texture/texture.cpp)
 target_include_directories(VernonRenderLegacyOpenGL PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
 target_link_libraries(
     VernonRenderLegacyOpenGL
@@ -76,12 +103,11 @@ list(
     "${CMAKE_CURRENT_SOURCE_DIR}/render_pass.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/render_pass_base.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/render_system.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/renderer.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/shader.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/texture.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/texture_storage.cpp")
-file(GLOB ASSET_SOURCE asset/*.cpp)
-file(GLOB TEXTURE_ASSET_SOURCE asset/texture/*.cpp)
+    "${CMAKE_CURRENT_SOURCE_DIR}/renderer.cpp")
+set(ASSET_SOURCE
+    ${CMAKE_CURRENT_SOURCE_DIR}/material/asset/material_library_provider.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/shader/asset/shader_provider.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/texture/asset/texture_asset_provider.cpp)
 file(GLOB LIGHT_SOURCE light/*.cpp)
 file(GLOB MATERIAL_SOURCE material/*.cpp)
 list(REMOVE_ITEM MATERIAL_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/material/material.cpp")
@@ -106,7 +132,6 @@ list(
 set(RENDER_SOURCE
     ${BASE_SOURCE}
     ${ASSET_SOURCE}
-    ${TEXTURE_ASSET_SOURCE}
     ${LIGHT_SOURCE}
     ${MATERIAL_SOURCE}
     ${PASS_SOURCE}

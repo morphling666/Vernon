@@ -4,7 +4,7 @@
 #include "render/bone_buffer.h"
 #include "render/material/material.h"
 #include "render/renderer.h"
-#include "render/shader.h"
+#include "render/shader/shader.h"
 #include "scene/component/mesh_component.h"
 #include "scene/component/primitive.h"
 #include <type_traits>

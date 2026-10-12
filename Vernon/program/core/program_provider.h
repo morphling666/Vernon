@@ -22,8 +22,7 @@ public:
 
     Result<Unit, std::string> initialize() override;
     Result<Unit, std::string> mount(const std::filesystem::path &asset_root) override;
-    Result<asset::AssetHandle<ProgramAsset>, std::string> load(const asset::AssetId &asset_id,
-                                                               const asset::AssetLoadOptions &) override;
+    Result<asset::AssetHandle<ProgramAsset>, std::string> load(const asset::AssetId &asset_id) override;
     Result<Unit, std::string> validate() const override;
     void clear() override;
     void shutdown() override;

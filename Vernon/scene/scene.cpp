@@ -1,7 +1,7 @@
 #include "scene/scene.h"
 #include "logger/logger.h"
 #include "render/pass/render_group.h"
-#include "render/texture_storage.h"
+#include "render/texture/texture_storage.h"
 
 namespace vernon {
 

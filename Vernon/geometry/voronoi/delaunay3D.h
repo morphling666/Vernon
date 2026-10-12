@@ -5,7 +5,7 @@
 #include "geometry/volume_mesh/polygon_mesh.h"
 #include "geometry/volume_mesh/tetrahedral_mesh.h"
 
-#include "render/shader.h"
+#include "render/shader/shader.h"
 
 namespace vernon {
 

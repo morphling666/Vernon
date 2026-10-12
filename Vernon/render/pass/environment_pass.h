@@ -4,7 +4,7 @@
 #include "program/core/program_binding.h"
 #include "render/render_pass.h"
 #include "render/renderer.h"
-#include "render/shader.h"
+#include "render/shader/shader.h"
 
 namespace vernon::render {
 

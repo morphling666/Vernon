@@ -5,7 +5,7 @@
 #include "asset/asset_service.h"
 #include "env.h"
 #include "logger/logger.h"
-#include "render/asset/texture/texture_asset_provider.h"
+#include "render/texture/asset/texture_asset_provider.h"
 
 namespace vernon::render {
 
@@ -104,10 +104,10 @@ static void initPBRFallbackTextures(Texture2D &albedo, Texture2D &normal, Textur
     auto texture_provider = asset::AssetService::provider<Texture2DProvider>();
     if (texture_provider) {
         auto &provider = texture_provider.unwrap().get();
-        auto loaded_emu = provider.import(vernon_base_dir + "assets/builtin/textures/pbr_lut/Eu.png", {}, true,
-                                          TextureColorSpace::Linear);
-        auto loaded_eavg = provider.import(vernon_base_dir + "assets/builtin/textures/pbr_lut/Eavg.png", {}, true,
-                                           TextureColorSpace::Linear);
+        const TextureImportOptions lookup_table{TextureContent::Linear, true};
+        auto loaded_emu = provider.import(vernon_base_dir + "assets/builtin/textures/pbr_lut/Eu.png", {}, lookup_table);
+        auto loaded_eavg =
+            provider.import(vernon_base_dir + "assets/builtin/textures/pbr_lut/Eavg.png", {}, lookup_table);
         if (!loaded_emu || !loaded_eavg) {
             VERNON_PANIC("Failed to import built-in PBR lookup textures");
         }

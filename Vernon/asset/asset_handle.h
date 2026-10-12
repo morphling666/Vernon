@@ -32,10 +32,6 @@ private:
     std::string value_;
 };
 
-struct AssetLoadOptions {
-    bool allow_compile{true};
-};
-
 template <typename T> class AssetHandle {
 public:
     AssetHandle() = default;

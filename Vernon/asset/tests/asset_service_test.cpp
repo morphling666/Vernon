@@ -54,7 +54,7 @@ public:
         return Ok(unit);
     }
 
-    Result<AssetHandle<T>, std::string> load(const AssetId &id, const AssetLoadOptions &) override {
+    Result<AssetHandle<T>, std::string> load(const AssetId &id) override {
         if (resource_ == nullptr) {
             resource_ = std::make_shared<T>();
             resource_->value = value_;

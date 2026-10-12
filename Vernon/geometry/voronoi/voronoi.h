@@ -4,7 +4,7 @@
 #include "AVL.h"
 #include "geometry/volume_mesh/polygon_mesh.h"
 #include "render/render_target.h"
-#include "render/shader.h"
+#include "render/shader/shader.h"
 
 #include <functional>
 #include <queue>

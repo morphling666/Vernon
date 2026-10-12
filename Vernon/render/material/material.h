@@ -2,8 +2,8 @@
 #define MATERIAL_H
 
 #include "macro.h"
-#include "render/shader.h"
-#include "render/texture.h"
+#include "render/shader/shader.h"
+#include "render/texture/texture.h"
 #include "utils/copy_on_write.hpp"
 
 namespace vernon::render {

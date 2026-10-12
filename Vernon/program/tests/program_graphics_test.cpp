@@ -6,8 +6,8 @@
 #include "program/core/program_provider.h"
 #include "render/pass/environment_pass.h"
 #include "render/render_pass.h"
-#include "render/texture.h"
-#include "render/texture_storage.h"
+#include "render/texture/texture.h"
+#include "render/texture/texture_storage.h"
 #include "tests/common.h"
 
 #include <gtest/gtest.h>
@@ -21,11 +21,11 @@ namespace {
 class ProgramGraphicsTest : public AppTestEnvironment {};
 
 TEST_F(ProgramGraphicsTest, LoadsAndInvokesGraphicsProgram) {
-    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "graphics" / "opengl_triangle";
+    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "opengl_triangle";
     auto provider = asset::AssetService::provider<program::ProgramProvider>();
     ASSERT_TRUE(provider) << provider.unwrap_err();
     ASSERT_TRUE(provider.unwrap().get().mount(root));
-    auto asset = asset::AssetService::load<program::ProgramAsset>("pipelines/triangle");
+    auto asset = asset::AssetService::load<program::ProgramAsset>("tests/triangle");
     ASSERT_TRUE(asset) << asset.unwrap_err();
     auto executable = asset.unwrap()->resolve();
     ASSERT_TRUE(executable) << executable.unwrap_err();

@@ -3,7 +3,7 @@
 
 #include "render/render_pass.h"
 #include "render/renderer.h"
-#include "render/shader.h"
+#include "render/shader/shader.h"
 #include "scene/planet_actor.h"
 
 namespace vernon::render {
@@ -33,7 +33,7 @@ public:
 private:
     RenderContext *ctx_;
     Shader shader_;
-    std::array<Texture2D, 5> layer_map_;
+    Texture2DArray layer_maps_;
     Eigen::Matrix3f enu_basis_;
     PlanetRenderer *renderer_;
     // {lod, emitter}

@@ -2,8 +2,8 @@
 #define VERNON_BONE_BUFFER_H
 
 #include "render/renderer.h"
-#include "render/shader.h"
-#include "render/texture.h"
+#include "render/shader/shader.h"
+#include "render/texture/texture.h"
 #include "utils/types.h"
 #include <Eigen/Core>
 #include <vector>

@@ -59,6 +59,10 @@ public:
     Result<Unit, std::string> update(const std::string &name, const ProgramImageBinding &image);
     Result<Unit, std::string> update(const std::string &name, const ProgramSamplerBinding &sampler);
 
+    /// Binds a Value parameter, typically a Struct, from bytes packed in its reflected canonical `value_layout`.
+    Result<Unit, std::string> bindValue(const std::string &name, const void *data, usize byte_size);
+    Result<Unit, std::string> updateValue(const std::string &name, const void *data, usize byte_size);
+
     template <typename Scalar, std::enable_if_t<std::is_same_v<Scalar, bool> || std::is_same_v<Scalar, i32> ||
                                                     std::is_same_v<Scalar, u32> || std::is_same_v<Scalar, f32> ||
                                                     std::is_same_v<Scalar, f64>,
@@ -133,6 +137,7 @@ private:
         std::vector<u64> shape;
         std::vector<i64> strides;
         std::vector<std::max_align_t> host_value;
+        bool reflected_value_layout{};
         const void *external_host_data{};
         std::shared_ptr<std::vector<std::max_align_t>> retained_tensor;
         std::vector<std::shared_ptr<void>> retained_resources;

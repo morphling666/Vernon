@@ -141,8 +141,7 @@ Result<Unit, std::string> ProgramProvider::mount(const std::filesystem::path &as
     return Ok(unit);
 }
 
-Result<asset::AssetHandle<ProgramAsset>, std::string> ProgramProvider::load(const asset::AssetId &asset_id,
-                                                                            const asset::AssetLoadOptions &) {
+Result<asset::AssetHandle<ProgramAsset>, std::string> ProgramProvider::load(const asset::AssetId &asset_id) {
     auto valid = asset_id.validate();
     if (!valid) {
         return Err(std::move(valid).unwrap_err());

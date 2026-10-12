@@ -2,7 +2,7 @@
 #define VERNON_OUTLINE_PASS_H
 
 #include "render/render_pass.h"
-#include "render/shader.h"
+#include "render/shader/shader.h"
 #include <unordered_map>
 
 namespace vernon {

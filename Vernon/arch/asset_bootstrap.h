@@ -5,6 +5,9 @@
 
 namespace vernon {
 
+// Authored built-ins come from the source tree and cooked built-ins from the build tree; both mirror assets/builtin/.
+std::vector<std::filesystem::path> engineBuiltinAssetRoots();
+
 Result<asset::AssetServiceConfig, std::string> createEngineAssetConfig();
 
 } // namespace vernon

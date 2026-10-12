@@ -1,5 +1,5 @@
 #include "asset/asset_service.h"
-#include "render/asset/render_asset_provider.h"
+#include "render/shader/asset/shader_provider.h"
 #include "tests/common.h"
 
 namespace vernon::render {

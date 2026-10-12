@@ -1,0 +1,19 @@
+{
+  "schema_version": 3,
+  "type": "texture",
+  "id": "textures/white",
+  "dimension": "2d",
+  "usage": "color",
+  "source": "white.png",
+  "streaming": "resident",
+  "mips": {
+    "generate": false
+  },
+  "sampler": {
+    "address_u": "repeat",
+    "address_v": "repeat",
+    "min_filter": "linear",
+    "mag_filter": "linear",
+    "mipmap_mode": "nearest"
+  }
+}

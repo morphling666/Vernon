@@ -17,9 +17,7 @@ namespace py = pybind11;
 namespace vn = vernon;
 
 PYBIND11_MODULE(libvcore, m) {
-    m.def("cook_texture_asset", &vn::cookTextureAsset, py::arg("manifest_path"), py::arg("asset_root"),
-          py::call_guard<py::gil_scoped_release>());
-    m.def("cook_cubemap_asset", &vn::cookCubeMapAsset, py::arg("manifest_path"), py::arg("asset_root"),
+    m.def("validate_texture_asset", &vn::validateTextureAsset, py::arg("manifest_path"), py::arg("asset_root"),
           py::call_guard<py::gil_scoped_release>());
 
     py::enum_<vn::KeyboardModifier>(m, "KeyboardModifier")

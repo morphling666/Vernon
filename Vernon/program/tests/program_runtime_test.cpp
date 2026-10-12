@@ -8,6 +8,7 @@
 
 #include <array>
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 namespace vernon::program {
@@ -34,7 +35,7 @@ void invokeScaleProgram(const std::filesystem::path &root, VernonRuntimeBackend 
     auto provider = asset::AssetService::provider<ProgramProvider>();
     ASSERT_TRUE(provider) << provider.unwrap_err();
     ASSERT_TRUE(provider.unwrap().get().mount(root));
-    auto asset = asset::AssetService::load<ProgramAsset>("pipelines/scale");
+    auto asset = asset::AssetService::load<ProgramAsset>("tests/scale");
     ASSERT_TRUE(asset) << asset.unwrap_err();
     auto executable = asset.unwrap()->resolve();
     ASSERT_TRUE(executable) << executable.unwrap_err();
@@ -64,8 +65,76 @@ void invokeScaleProgram(const std::filesystem::path &root, VernonRuntimeBackend 
 
 #if defined(VERNON_HAS_CPU_PROGRAM_TEST_ASSET)
 TEST(ProgramRuntimeTest, InvokesCpuProgramWithPersistentBindings) {
-    invokeScaleProgram(std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "compute" / "cpu_scale",
-                       VERNON_RUNTIME_CPU);
+    invokeScaleProgram(std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu_scale", VERNON_RUNTIME_CPU);
+}
+
+TEST(ProgramRuntimeTest, ResolvesTypeVariantsAndBindsStructValues) {
+    asset::AssetServiceConfig config;
+    config.addProvider<ProgramProvider>();
+    ASSERT_TRUE(asset::AssetService::init(std::move(config)));
+    AssetServiceGuard guard;
+
+    auto provider = asset::AssetService::provider<ProgramProvider>();
+    ASSERT_TRUE(provider) << provider.unwrap_err();
+    ASSERT_TRUE(provider.unwrap().get().mount(std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu_operators"));
+    auto asset = asset::AssetService::load<ProgramAsset>("tests/operators");
+    ASSERT_TRUE(asset) << asset.unwrap_err();
+
+    const std::string module = "Vernon.program.tests.programs.test_programs:";
+    ProgramVariant scaled_variant;
+    ASSERT_TRUE(scaled_variant.set("OPERATOR", ProgramTypeValue{module + "Scaled"}));
+    auto scaled = asset.unwrap()->resolve(scaled_variant);
+    ASSERT_TRUE(scaled) << scaled.unwrap_err();
+    const ProgramParameter *affine = scaled.unwrap()->findParameter("operator.affine");
+    ASSERT_NE(affine, nullptr);
+    ASSERT_TRUE(affine->value_layout.structured());
+    ASSERT_EQ(affine->value_layout.byte_size, 2 * sizeof(float));
+    ASSERT_EQ(affine->value_layout.leaves.size(), 2);
+    EXPECT_EQ(affine->value_layout.leaves[0].path.front().field, "scale");
+    EXPECT_EQ(affine->value_layout.leaves[1].path.front().field, "offset");
+    EXPECT_EQ(affine->value_layout.leaves[1].byte_offset, sizeof(float));
+
+    std::array<float, 3> values{1.0F, 2.0F, 3.0F};
+    ProgramBindingSet bindings(scaled.unwrap());
+    ASSERT_TRUE(
+        bindings.bind("values", ProgramTensorView::host(values.data(), VERNON_DATA_F32, VERNON_ACCESS_READ_WRITE, {3},
+                                                        {sizeof(float)}, sizeof(values))));
+    EXPECT_FALSE(bindings.bind("operator.affine", 2.0F));
+    const std::array<float, 2> double_plus_one{2.0F, 1.0F};
+    EXPECT_FALSE(bindings.bindValue("operator.affine", double_plus_one.data(), sizeof(float)));
+    ASSERT_TRUE(bindings.bindValue("operator.affine", double_plus_one.data(), sizeof(double_plus_one)));
+    ProgramInvocation first(bindings);
+    first.setComputeGrid(3);
+    ASSERT_TRUE(first.invoke());
+    EXPECT_EQ(values, (std::array<float, 3>{3.0F, 5.0F, 7.0F}));
+
+    const std::array<float, 2> halve{0.5F, 0.0F};
+    ASSERT_TRUE(bindings.updateValue("operator.affine", halve.data(), sizeof(halve)));
+    EXPECT_FALSE(bindings.update("operator.affine", 1.0F));
+    ProgramInvocation second(bindings);
+    second.setComputeGrid(3);
+    ASSERT_TRUE(second.invoke());
+    EXPECT_EQ(values, (std::array<float, 3>{1.5F, 2.5F, 3.5F}));
+
+    ProgramVariant clamped_variant;
+    ASSERT_TRUE(clamped_variant.set("OPERATOR", ProgramTypeValue{module + "Clamped"}));
+    auto clamped = asset.unwrap()->resolve(clamped_variant);
+    ASSERT_TRUE(clamped) << clamped.unwrap_err();
+    EXPECT_EQ(clamped.unwrap()->findParameter("operator.affine"), nullptr);
+    ProgramBindingSet clamped_bindings(clamped.unwrap());
+    ASSERT_TRUE(clamped_bindings.bind("values",
+                                      ProgramTensorView::host(values.data(), VERNON_DATA_F32, VERNON_ACCESS_READ_WRITE,
+                                                              {3}, {sizeof(float)}, sizeof(values))));
+    ASSERT_TRUE(clamped_bindings.bind("operator.limit", 2.0F));
+    ProgramInvocation third(clamped_bindings);
+    third.setComputeGrid(3);
+    ASSERT_TRUE(third.invoke());
+    EXPECT_EQ(values, (std::array<float, 3>{1.5F, 2.0F, 2.0F}));
+
+    ProgramVariant unknown_variant;
+    ASSERT_TRUE(unknown_variant.set("OPERATOR", ProgramTypeValue{module + "Missing"}));
+    EXPECT_FALSE(asset.unwrap()->resolve(unknown_variant));
+    EXPECT_FALSE(unknown_variant.set("EMPTY", ProgramTypeValue{}));
 }
 
 TEST(ProgramRuntimeTest, RunsCpuProgramPullback) {
@@ -76,9 +145,9 @@ TEST(ProgramRuntimeTest, RunsCpuProgramPullback) {
 
     auto provider = asset::AssetService::provider<ProgramProvider>();
     ASSERT_TRUE(provider) << provider.unwrap_err();
-    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "autodiff" / "cpu_square";
+    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu_square";
     ASSERT_TRUE(provider.unwrap().get().mount(root));
-    auto asset = asset::AssetService::load<ProgramAsset>("runtime/module-program-cooked");
+    auto asset = asset::AssetService::load<ProgramAsset>("tests/square");
     ASSERT_TRUE(asset) << asset.unwrap_err();
     auto executable = asset.unwrap()->resolve();
     ASSERT_TRUE(executable) << executable.unwrap_err();
@@ -121,9 +190,9 @@ TEST(ProgramRuntimeTest, ComposesProgramGraphAndRunsNodePullbacks) {
 
     auto provider = asset::AssetService::provider<ProgramProvider>();
     ASSERT_TRUE(provider) << provider.unwrap_err();
-    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "autodiff" / "cpu_square";
+    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu_square";
     ASSERT_TRUE(provider.unwrap().get().mount(root));
-    auto asset = asset::AssetService::load<ProgramAsset>("runtime/module-program-cooked");
+    auto asset = asset::AssetService::load<ProgramAsset>("tests/square");
     ASSERT_TRUE(asset) << asset.unwrap_err();
 
     auto graph_result = ProgramGraph::create(*asset.unwrap());
@@ -197,8 +266,7 @@ TEST(ProgramRuntimeTest, InvokesCudaProgramWithPersistentBindings) {
     if (!capabilities.available) {
         GTEST_SKIP() << toString(capabilities.diagnostic);
     }
-    invokeScaleProgram(std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "compute" / "cuda_scale",
-                       VERNON_RUNTIME_CUDA);
+    invokeScaleProgram(std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cuda_scale", VERNON_RUNTIME_CUDA);
 }
 #endif
 
@@ -206,7 +274,7 @@ TEST(ProgramRuntimeTest, InvokesCudaProgramWithPersistentBindings) {
 TEST(ProgramProviderTest, RejectsDuplicateProgramIds) {
     ProgramProvider provider;
     ASSERT_TRUE(provider.initialize());
-    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "compute" / "cpu_scale";
+    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu_scale";
     ASSERT_TRUE(provider.mount(root));
     auto duplicate = provider.mount(root);
     ASSERT_FALSE(duplicate);
@@ -223,12 +291,18 @@ TEST(ProgramProviderTest, RegistrationIsOwnedByProgramModule) {
 }
 
 TEST(ProgramProviderTest, IgnoresRetiredPipelineManifests) {
+    const auto root = std::filesystem::path(testing::TempDir()) / "vernon_program_retired_bundle";
+    std::filesystem::remove_all(root);
+    ASSERT_TRUE(std::filesystem::create_directories(root));
+    std::ofstream(root / "pipeline.bundle")
+        << R"({"pipeline_bundle_schema_version":1,"type":"vernon_pipeline_bundle"})";
+
     ProgramProvider provider;
     ASSERT_TRUE(provider.initialize());
-    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "compute" / "legacy_ignored";
     ASSERT_TRUE(provider.mount(root));
-    EXPECT_FALSE(provider.load(asset::AssetId("pipelines/legacy"), {}));
+    EXPECT_FALSE(provider.load(asset::AssetId("pipelines/legacy")));
     provider.shutdown();
+    std::filesystem::remove_all(root);
 }
 
 } // namespace

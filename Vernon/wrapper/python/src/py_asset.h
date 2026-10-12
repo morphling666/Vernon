@@ -5,8 +5,9 @@
 
 namespace vernon {
 
-std::string cookTextureAsset(const std::string &manifest_path, const std::string &asset_root);
-std::string cookCubeMapAsset(const std::string &manifest_path, const std::string &asset_root);
+// Compiles an authored texture manifest of any dimension in memory and returns its asset id; the build-time texture
+// cook produces the artifacts.
+std::string validateTextureAsset(const std::string &manifest_path, const std::string &asset_root);
 
 } // namespace vernon
 

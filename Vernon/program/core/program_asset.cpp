@@ -77,13 +77,36 @@ std::vector<u64> copyShape(const u64 *shape, u32 rank) {
     return rank == 0 || shape == nullptr ? std::vector<u64>{} : std::vector<u64>(shape, shape + rank);
 }
 
-VernonDataType reflectedDataType(VernonProgramExecutable *executable, const VernonProgramParameterView &parameter) {
-    VernonProgramValueLeafView leaf{};
-    leaf.struct_size = sizeof(leaf);
-    if (vernonRuntimeProgramExecutableGetParameterValueLeaf(executable, parameter.name, 0, &leaf) == VERNON_STATUS_OK) {
-        return static_cast<VernonDataType>(leaf.value.dtype);
+Result<ProgramValueLayout, std::string> reflectValueLayout(VernonProgramExecutable *executable,
+                                                           const VernonProgramParameterView &parameter) {
+    ProgramValueLayout layout;
+    layout.byte_size = parameter.element_layout.byte_size;
+    layout.alignment = parameter.element_layout.alignment;
+    layout.layout_hash = stringView(parameter.element_layout.layout_hash);
+    for (usize index = 0;; ++index) {
+        VernonProgramValueLeafView view{};
+        view.struct_size = sizeof(view);
+        if (vernonRuntimeProgramExecutableGetParameterValueLeaf(executable, parameter.name, index, &view) !=
+            VERNON_STATUS_OK) {
+            break;
+        }
+        ProgramValueLeaf leaf;
+        leaf.dtype = static_cast<VernonDataType>(view.value.dtype);
+        leaf.scalar_count = view.value.scalar_count;
+        leaf.byte_offset = view.value.byte_offset;
+        leaf.shape = copyShape(view.static_shape, view.static_rank);
+        for (usize component = 0; component < view.path_count; ++component) {
+            const VernonValuePathComponentView &path = view.path[component];
+            leaf.path.push_back(path.kind == VERNON_VALUE_PATH_FIELD
+                                    ? ProgramValuePathComponent{stringView(path.field), none}
+                                    : ProgramValuePathComponent{{}, Option<u64>(path.index)});
+        }
+        layout.leaves.push_back(std::move(leaf));
     }
-    return VERNON_DATA_U8;
+    if (layout.leaves.empty()) {
+        return Err("Program Tensor parameter has no reflected value leaves: " + stringView(parameter.name));
+    }
+    return Ok(std::move(layout));
 }
 
 Result<std::vector<ProgramParameter>, std::string> reflectParameters(VernonProgramExecutable *executable) {
@@ -99,7 +122,13 @@ Result<std::vector<ProgramParameter>, std::string> reflectParameters(VernonProgr
                                    VERNON_DATA_U8, view.access,           copyShape(view.static_shape, view.rank),
                                    std::nullopt};
         if (view.kind == VERNON_PROGRAM_TENSOR) {
-            parameter.dtype = reflectedDataType(executable, view);
+            auto layout = reflectValueLayout(executable, view);
+            if (!layout) {
+                return Err(std::move(layout).unwrap_err());
+            }
+            parameter.value_layout = std::move(layout).unwrap();
+            parameter.dtype = parameter.value_layout.leaves.front().dtype;
+            parameter.element_layout = view.element_layout;
         } else if (view.kind == VERNON_PROGRAM_IMAGE) {
             VernonProgramImageConstraintView constraint{};
             constraint.struct_size = sizeof(constraint);
@@ -164,6 +193,42 @@ Result<Unit, std::string> ProgramVariant::set(std::string name, f32 value) {
 Result<Unit, std::string> ProgramVariant::set(std::string name, f64 value) {
     return std::isfinite(value) ? setValue(std::move(name), VERNON_PROGRAM_SPECIALIZATION_F64, value)
                                 : Err("Program specialization must be finite");
+}
+
+Result<Unit, std::string> ProgramVariant::set(std::string name, ProgramTypeValue value) {
+    return !value.identity.empty() ? setValue(std::move(name), VERNON_PROGRAM_SPECIALIZATION_TYPE, std::move(value))
+                                   : Err("Program type specialization requires a type identity");
+}
+
+std::vector<VernonProgramSpecialization> ProgramVariant::nativeSpecializations() const {
+    std::vector<VernonProgramSpecialization> specializations;
+    specializations.reserve(entries_.size());
+    for (const Entry &entry : entries_) {
+        VernonProgramSpecialization specialization{};
+        specialization.struct_size = sizeof(specialization);
+        specialization.name = {entry.name.data(), entry.name.size()};
+        specialization.kind = entry.kind;
+        std::visit(
+            [&](const auto &value) {
+                using T = std::decay_t<decltype(value)>;
+                if constexpr (std::is_same_v<T, bool>) {
+                    specialization.value.boolean_value = value ? 1 : 0;
+                } else if constexpr (std::is_same_v<T, i32>) {
+                    specialization.value.i32_value = value;
+                } else if constexpr (std::is_same_v<T, u32>) {
+                    specialization.value.u32_value = value;
+                } else if constexpr (std::is_same_v<T, f32>) {
+                    specialization.value.f32_value = value;
+                } else if constexpr (std::is_same_v<T, f64>) {
+                    specialization.value.f64_value = value;
+                } else {
+                    specialization.value.type_value = {value.identity.data(), value.identity.size()};
+                }
+            },
+            entry.value);
+        specializations.push_back(specialization);
+    }
+    return specializations;
 }
 
 ProgramTensorView::ProgramTensorView(const void *host_data, VernonDataType dtype, VernonValueAccess access,
@@ -282,31 +347,7 @@ ProgramAsset::~ProgramAsset() { vernonRuntimeProgramBundleDestroy(bundle_); }
 Result<std::shared_ptr<ProgramExecutable>, std::string> ProgramAsset::resolve() const { return resolve(nullptr); }
 
 Result<std::shared_ptr<ProgramExecutable>, std::string> ProgramAsset::resolve(const ProgramVariant &variant) const {
-    std::vector<VernonProgramSpecialization> specializations;
-    specializations.reserve(variant.entries_.size());
-    for (const ProgramVariant::Entry &entry : variant.entries_) {
-        VernonProgramSpecialization specialization{};
-        specialization.struct_size = sizeof(specialization);
-        specialization.name = {entry.name.data(), entry.name.size()};
-        specialization.kind = entry.kind;
-        std::visit(
-            [&](const auto &value) {
-                using T = std::decay_t<decltype(value)>;
-                if constexpr (std::is_same_v<T, bool>) {
-                    specialization.value.boolean_value = value ? 1 : 0;
-                } else if constexpr (std::is_same_v<T, i32>) {
-                    specialization.value.i32_value = value;
-                } else if constexpr (std::is_same_v<T, u32>) {
-                    specialization.value.u32_value = value;
-                } else if constexpr (std::is_same_v<T, f32>) {
-                    specialization.value.f32_value = value;
-                } else {
-                    specialization.value.f64_value = value;
-                }
-            },
-            entry.value);
-        specializations.push_back(specialization);
-    }
+    const std::vector<VernonProgramSpecialization> specializations = variant.nativeSpecializations();
     VernonProgramVariantSelector selector{};
     selector.struct_size = sizeof(selector);
     selector.specializations = specializations.data();

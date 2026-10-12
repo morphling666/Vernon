@@ -60,17 +60,15 @@ public:
         return instance_->unregisterProviderImpl<T>();
     }
 
-    template <typename T>
-    static Result<AssetHandle<T>, std::string> load(const AssetId &asset_id, const AssetLoadOptions &options = {}) {
+    template <typename T> static Result<AssetHandle<T>, std::string> load(const AssetId &asset_id) {
         if (instance_ == nullptr) {
             return Err("AssetService is not initialized");
         }
-        return instance_->loadImpl<T>(asset_id, options);
+        return instance_->loadImpl<T>(asset_id);
     }
 
-    template <typename T>
-    static Result<AssetHandle<T>, std::string> load(const std::string &asset_id, const AssetLoadOptions &options = {}) {
-        return load<T>(AssetId(asset_id), options);
+    template <typename T> static Result<AssetHandle<T>, std::string> load(const std::string &asset_id) {
+        return load<T>(AssetId(asset_id));
     }
 
     static Result<Unit, std::string> mount(const std::filesystem::path &asset_root);
@@ -119,8 +117,7 @@ private:
         return Ok(unit);
     }
 
-    template <typename T>
-    Result<AssetHandle<T>, std::string> loadImpl(const AssetId &asset_id, const AssetLoadOptions &options) {
+    template <typename T> Result<AssetHandle<T>, std::string> loadImpl(const AssetId &asset_id) {
         const auto found = providers_.find(std::type_index(typeid(T)));
         if (found == providers_.end()) {
             return Err("No asset provider is registered for the requested type");
@@ -129,7 +126,7 @@ private:
         if (provider == nullptr) {
             return Err("Registered asset provider type does not match its key");
         }
-        return provider->load(asset_id, options);
+        return provider->load(asset_id);
     }
 
     template <typename T> Result<Unit, std::string> clearImpl() {

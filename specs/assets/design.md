@@ -1,53 +1,117 @@
 # Texture assets
 
-## Source and cooked data
+## Authored sources and cooked artifacts
 
-`*.texture.json` is the editable source of truth for texture identity and import
-settings. PNG/JPEG files remain source artwork. Runtime-oriented pixels and
-mipmaps are generated into disposable `.vtex` files under `.vernon/cache`.
-Generated caches are never the only copy of an asset.
+Textures follow the Program model: authored data is a cook input, and the
+runtime mounts only cooked artifacts.
 
-The cache stores uncompressed R8, RG8, RGBA8, or SRGB8-alpha8 mip levels using
-the render module's texture descriptor enums. This removes runtime image
-decoding and avoids a second set of asset-only sampler/format definitions. A
-later cooker can add BC/ASTC payloads without changing manifests.
+- One authored kind, `*.texture.json` (schema 3), covers every dimension:
+  `2d`, `2d_array`, `3d`, `cube`, and `cube_array`. A per-dimension manifest
+  type would duplicate usage, format, mip, sampler, and streaming handling for
+  what differs only in how sources map to layers. Sources are PNG/JPEG/BMP,
+  Radiance `.hdr`, or `.cube` LUTs. The runtime never reads authored files,
+  and so never decodes images for mounted assets.
+- The build-time cook writes `<stem>.texture.cooked.json` (schema 2) into the
+  same relative directory of a cooked mount, and the payload into
+  `artifacts/<content hash>.vtex` (version 5) beside it. The cooked manifest
+  carries id, dimension, streaming, the full sampler, and one entry per
+  encoding, `artifacts.<encoding> = {uri, content_hash}`; the uri must be a
+  relative `.vtex` path without `.`/`..` parts. Carrying dimension and sampler
+  lets the registry answer typed loads without opening any artifact.
+- The runtime requires the `uncompressed` encoding. Target encodings such as
+  BC7/ASTC are later entries beside it, chosen per target like a Program's
+  ArtifactSystem, and need no authored-format change.
 
-Texture descriptors implement the shared JSON/binary serialization protocol.
-JSON keeps enum names readable for editing; binary serialization contains only
-authored fields and can be embedded by a future package cooker. Canonical
-manifest, root, and source paths are resolved runtime metadata and are not
-serialized.
+Authored manifests name `usage` (color, linear, normal, data, hdr) rather than
+a color space; usage picks the default format (`rgba8_srgb`, `rgba8`, `rgba8`,
+8-bit or 32-bit float by source, `rgba16f`), the sRGB decode, and the mip
+filter. An explicit `format` keeps the leading channels after expanding to
+RGBA (gray replicates, missing alpha is 1).
 
-## Cache identity
+## Compiler conventions
 
-The cache key is FNV-1a 64 over compiler version, normalized import/sampler
-settings, source bytes, and source extension. Asset ID and file location are
-excluded so identical texture content can share CPU/GPU resources. FNV-1a is
-used only for rebuildable cache identity, not for trust or security decisions.
+- Mips are filtered in linear light: sRGB-encoded sources are decoded before
+  `INTER_AREA` downsampling and re-encoded for `rgba8_srgb`, otherwise mips of
+  color textures darken. Normal-map mips are renormalized. 3D depth mips
+  average the slices `[j*d/d', (j+1)*d/d')`. A chain stops once its largest
+  side reaches `max(mips.min_size, 1)`.
+- Layers are `cube * 6 + face` with faces ordered +X, -X, +Y, -Y, +Z, -Z.
+  A 3D texture has one layer whose subresource holds all slices z-major. The
+  payload is mip-major then layer, each subresource aligned to 16 bytes.
+- Equirectangular projection uses `u = 0.5 + atan2(d.x, -d.z) / 2pi`,
+  `v = acos(d.y) / pi`, so the image center faces -Z, the OpenGL cube-map face
+  directions, wrap addressing in u and clamping in v.
+- `.cube` LUT entry `r + g*N + b*N^2` (red fastest) becomes texel
+  `(x=r, y=g, z=b)`. Only `LUT_3D_SIZE` with the default domain is accepted;
+  1D LUTs are rejected rather than silently stretched.
+
+Artifacts rather than a runtime cache, because the payload is a deterministic
+function of authored data, is needed on platforms that cannot decode or write
+(mobile, packaged builds), and must be validated before shipping rather than on
+first load. A runtime cache would also write derived data next to or outside
+read-only mounts.
+
+The cooker is the standalone host tool `VernonTextureCooker`, built from
+`VernonTextureAssetFormat` (the format and cook code only). It cannot live in
+VCore because VCore links the cooked built-ins it produces. Cross-compiled
+builds pass a host-built cooker as `VERNON_HOST_TEXTURE_COOKER`.
+`vernon_add_texture_assets()` cooks one authored root into one cooked root.
+The cook first cooks everything, and only then prunes the cooked texture
+manifests and artifacts it did not produce, so a failed cook leaves the
+previous outputs loadable. Pruning is why two texture cooks may not share or
+nest output roots; other cooked asset types may share them. Duplicate ids
+within a source root fail the cook before anything is written, across all
+dimensions, because they share one id space. Cooked manifests are rewritten
+only when their bytes change.
+
+Authored descriptors are parsed from JSON only. Binary serialization of
+authored descriptors was dropped: a package cooker embeds cooked artifacts,
+never authored data.
+
+## Artifact identity
+
+The content hash is FNV-1a 64 over compiler version, dimension, the settings
+that change texels (usage, format, flip_y, mips, tiles, cube size), and the
+source bytes. Asset ID, streaming, sampler, and file location are excluded, so
+identical texture content shares one artifact under `artifacts/`. GPU
+resources are keyed by `textureResourceHash(content hash, streaming,
+sampler)`, since the default sampler and the storage are part of the created
+resource. The artifact header repeats the hash: the cook skips decoding
+when the existing artifact's header matches, and loading rejects an artifact
+whose header differs from its cooked manifest. FNV-1a is used only for
+rebuildable identity, not for trust or security decisions.
 
 `.vtex` is explicitly little-endian and versioned. It uses fixed-width fields,
 an offset/size table, and validates all ranges before allocating payloads.
 
 ## Runtime boundary
 
-Texture cooking, manifests, registries, managers, and providers live under
-`Vernon/render/asset` because they use render texture descriptors and
-`TextureStorage`. Image decoding and mip generation happen in the texture
-compiler. Runtime cache hits only read `.vtex` and upload the complete mip
-batch. CPU data is shareable without a graphics context; GPU creation remains
-synchronous on the thread that
-owns the active OpenGL context. Procedural textures continue to bypass assets.
-`TextureAssetManager` caches `Texture2D` values but does not own their GPU
-allocations; the selected `TextureStorage` owns allocation and deferred
-deletion. Clearing the manager cache only drops its shared references, so
-textures copied by callers remain valid.
+Texture cooking, manifests, registries, and providers live under
+`Vernon/render/texture/asset` because they use render texture descriptors and
+`TextureStorage`. Image decoding and mip generation happen in
+`TextureCompiler`, which only the cooker, import validation, and transient
+`Texture2DProvider::import` run. Mounted loads only read the artifact and
+upload the complete mip batch; GPU creation remains synchronous on the thread
+that owns the active graphics context. Procedural textures bypass assets.
 
-Python import code dispatches Texture2D by extension and accepts CubeMap faces
-explicitly in +X, -X, +Y, -Y, +Z, -Z order. It copies source files, writes
-manifests, and invokes the corresponding C++ cooker through `libvcore` pybind.
-Keeping binary writing in C++ prevents the import tool and runtime reader from
-developing incompatible formats without requiring a separate cooker
-executable.
+One `TextureAssetProvider<T>` template serves all five texture types. There is
+no CPU texture cache: artifacts are read once per GPU resource and dropped
+after upload, so a CPU cache would only duplicate payloads the GPU already
+holds. Providers cache shared GPU resources by resource hash; they do not own
+allocations, the selected `TextureStorage` does. Clearing a provider only
+drops its references, so textures copied by callers remain valid. A typed load
+of an id cooked with another dimension fails instead of reinterpreting layers.
+Transient imports hash the encoded bytes and options first and decode only on
+a cache miss.
+
+The Python tooling lives in `frontend/python/engine/assets` and runs as
+`python -m engine.assets import`. It copies sources, writes schema-3
+manifests for every dimension, and validates them by compiling in memory
+through `libvcore`; it writes no artifacts, which the build cooks. Validation
+shares the C++ compiler with the cooker, so the import tool cannot accept data
+the cook rejects. A failed import, including a failed validation after a
+forced overwrite, restores every file it touched. The material Program cooker
+moved beside it as `engine/assets/materials.py`.
 
 ## Unified typed service
 
@@ -58,9 +122,8 @@ can share one cached resource.
 
 Asset types are supplied by `TypedAssetProvider<T>` implementations. Providers
 own type-specific registries, compilers, libraries, and caches; the service only
-routes by `std::type_index` and replays mounted roots.
-Consequently Texture2D and CubeMap retain separate payload/cache formats while
-the same public load API can later host MeshAsset without changing the service.
+routes by `std::type_index` and replays mounted roots, so the same public load
+API can later host MeshAsset without changing the service.
 Asset IDs are isolated by type, but duplicate IDs for one type across mounted
 roots are rejected.
 
@@ -74,7 +137,8 @@ tools and tests.
 
 The module owning a concrete asset type owns its provider factory. Render
 exposes `addRenderAssetProviders(AssetServiceConfig&)`; the arch-level
-`createEngineAssetConfig()` composes those providers with built-in mounts.
+`createEngineAssetConfig()` composes those providers with the authored and
+cooked built-in mounts.
 Generic `AssetService` includes no render, geometry, or scene resources. Adding
 an asset type requires a provider and registration in the owning layer's
 factory, not another runtime or module abstraction.

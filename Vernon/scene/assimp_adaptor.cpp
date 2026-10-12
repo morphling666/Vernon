@@ -1,6 +1,6 @@
 #include "assimp_adaptor.h"
 #include "asset/asset_service.h"
-#include "render/asset/texture/texture_asset_provider.h"
+#include "render/texture/asset/texture_asset_provider.h"
 #include "utils/format.hpp"
 #include "utils/option.hpp"
 
@@ -12,13 +12,12 @@ namespace vernon {
 
 namespace {
 
-render::Texture2D importTexture(const std::filesystem::path &path, bool srgb) {
+render::Texture2D importTexture(const std::filesystem::path &path, render::TextureContent content) {
     auto provider = asset::AssetService::provider<render::Texture2DProvider>();
     if (!provider) {
         VERNON_PANIC("Failed to query Texture2DProvider: {}", provider.unwrap_err());
     }
-    auto imported = provider.unwrap().get().import(
-        path, {}, true, srgb ? render::TextureColorSpace::SRGB : render::TextureColorSpace::Linear);
+    auto imported = provider.unwrap().get().import(path, {}, {content, true});
     if (!imported) {
         VERNON_PANIC("Failed to import material Texture2D '{}': {}", path.string(), imported.unwrap_err());
     }
@@ -48,12 +47,12 @@ Option<utils::CopyOnWrite<render::PBRMaterial>> getPBRMaterial(const std::filesy
     aiString tex_path;
     if (ai_mat->GetTexture(aiTextureType_BASE_COLOR, 0, &tex_path) == AI_SUCCESS) {
         std::filesystem::path base_color_texture = base_path.parent_path().append(tex_path.C_Str());
-        pbr.sharedWrite()->setAlbedoMap(importTexture(base_color_texture, true));
+        pbr.sharedWrite()->setAlbedoMap(importTexture(base_color_texture, render::TextureContent::Color));
         has_base_color = true;
     }
     if (ai_mat->GetTexture(aiTextureType_NORMALS, 0, &tex_path) == AI_SUCCESS) {
         std::filesystem::path normal_texture = base_path.parent_path().append(tex_path.C_Str());
-        pbr.sharedWrite()->setNormalMap(importTexture(normal_texture, false));
+        pbr.sharedWrite()->setNormalMap(importTexture(normal_texture, render::TextureContent::Normal));
     }
     if (has_base_color | has_metallic_roughtness) {
         return pbr;
@@ -99,11 +98,11 @@ utils::CopyOnWrite<render::BlinnPhongMaterial> fallbackBlinnPhongMaterial(const 
     aiString tex_path;
     if (ai_mat->GetTexture(aiTextureType_DIFFUSE, 0, &tex_path) == AI_SUCCESS) {
         std::filesystem::path diffuse_texture = base_path.parent_path().append(tex_path.C_Str());
-        blinnphong.sharedWrite()->setDiffuseMap(importTexture(diffuse_texture, true));
+        blinnphong.sharedWrite()->setDiffuseMap(importTexture(diffuse_texture, render::TextureContent::Color));
     }
     if (ai_mat->GetTexture(aiTextureType_SPECULAR, 0, &tex_path) == AI_SUCCESS) {
         std::filesystem::path specular_texture = base_path.parent_path().append(tex_path.C_Str());
-        blinnphong.sharedWrite()->setSpecularMap(importTexture(specular_texture, false));
+        blinnphong.sharedWrite()->setSpecularMap(importTexture(specular_texture, render::TextureContent::Linear));
     }
     return blinnphong;
 }

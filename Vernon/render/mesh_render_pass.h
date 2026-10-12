@@ -3,8 +3,8 @@
 #define MESH_RENDER_H
 
 #include "geometry/volume_mesh/polygon_mesh.h"
+#include "render/shader/shader.h"
 #include "render_pass.h"
-#include "shader.h"
 
 #include <functional>
 

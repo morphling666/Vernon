@@ -3,6 +3,7 @@
 #include "backends/OpenGL/opengl_bootstrap.h"
 #include "backends/OpenGL/opengl_immediate.h"
 #include "backends/OpenGL/opengl_impl.h"
+#include "utils/format.hpp"
 
 #include <SDL3/SDL.h>
 #include <cassert>
@@ -140,7 +141,11 @@ void Runtime::shutdown() {
     runtime.program_window_ = nullptr;
     runtime.program_gl_context_ = nullptr;
     runtime.immediate_.reset();
-    vernonRhiDestroyDevice(runtime.rhi_device_);
+    // A surviving device is leaked and makes the RHI device registry abort at process exit.
+    if (vernonRhiDestroyDevice(runtime.rhi_device_) != VERNON_RHI_STATUS_OK) {
+        utils::println("Runtime::shutdown: RHI device still owns child resources and was not destroyed");
+        assert(false && "release every RHI resource before Runtime::shutdown");
+    }
     runtime.rhi_device_ = {static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX), 0};
     runtime.owner_thread_ = {};
 }

@@ -1,0 +1,99 @@
+#ifndef VERNON_RENDER_MATERIAL_ASSET_H
+#define VERNON_RENDER_MATERIAL_ASSET_H
+
+#include "asset/asset_handle.h"
+#include "utils/option.hpp"
+#include "utils/result.hpp"
+#include "utils/types.h"
+
+#include <nlohmann/json.hpp>
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace vernon::render::material {
+
+enum class MaterialDomain : u8 { Surface, Decal, PostProcess, Ui };
+enum class MaterialBlend : u8 { Opaque, Masked, Translucent, Additive };
+
+/// A pass-facing Program family of the shader library (`contexts.py`); `Depth` is the only one that ignores the
+/// surface type.
+enum class MaterialContext : u8 { Depth, Forward, Translucent, Additive };
+
+inline constexpr std::string_view material_program_root = "programs/materials";
+inline constexpr std::string_view static_mesh_geometry = "frontend.python.engine.render.shader.geometry:StaticMesh";
+inline constexpr std::string_view skinned_mesh_geometry = "frontend.python.engine.render.shader.geometry:SkinnedMesh";
+
+std::string_view contextName(MaterialContext context);
+bool contextReadsSurface(MaterialContext context);
+/// Contexts a blend mode draws in, depth first.
+std::vector<MaterialContext> requiredContexts(MaterialBlend blend);
+/// Must match `bundle_id` in `engine/assets/materials.py`; the surface is ignored by contexts that do not read it.
+asset::AssetId materialProgramId(MaterialContext context, std::string_view surface);
+bool validTypeIdentity(std::string_view identity);
+
+struct OpacityMask {
+    asset::AssetId texture;
+    u8 channel{3};
+    f32 cutoff{0.5F};
+};
+
+/// A `*.material.json` asset. Parameters stay JSON because the cooked Program reflection, not the asset, is their
+/// schema; they are checked when compiled against a Program.
+class Material {
+public:
+    static Result<Material, std::string> parse(const nlohmann::json &json);
+
+    const asset::AssetId &id() const { return id_; }
+    MaterialDomain domain() const { return domain_; }
+    MaterialBlend blend() const { return blend_; }
+    const std::string &surface() const { return surface_; }
+    const Option<OpacityMask> &opacityMask() const { return opacity_mask_; }
+    const nlohmann::json &parameters() const { return parameters_; }
+
+private:
+    asset::AssetId id_;
+    MaterialDomain domain_{MaterialDomain::Surface};
+    MaterialBlend blend_{MaterialBlend::Opaque};
+    std::string surface_;
+    Option<OpacityMask> opacity_mask_;
+    nlohmann::json parameters_ = nlohmann::json::object();
+};
+
+/// The parsed `*.material_instance.json` file before its parent chain is resolved.
+struct MaterialInstanceDesc {
+    asset::AssetId id;
+    asset::AssetId parent;
+    nlohmann::json parameters = nlohmann::json::object();
+
+    static Result<MaterialInstanceDesc, std::string> parse(const nlohmann::json &json);
+};
+
+/// A material with the overrides of an instance chain applied. Instances never change the blend, surface or opacity
+/// mask, so they share the material's Programs.
+class MaterialInstance {
+public:
+    /// The instance a material denotes without overrides.
+    static MaterialInstance of(asset::AssetHandle<Material> material);
+    static Result<MaterialInstance, std::string> derive(asset::AssetId id, const MaterialInstance &parent,
+                                                        const nlohmann::json &overrides);
+
+    const asset::AssetId &id() const { return id_; }
+    const Material &material() const { return *material_; }
+    const asset::AssetHandle<Material> &materialHandle() const { return material_; }
+    const nlohmann::json &parameters() const { return parameters_; }
+
+private:
+    asset::AssetId id_;
+    asset::AssetHandle<Material> material_;
+    nlohmann::json parameters_ = nlohmann::json::object();
+};
+
+/// Replaces leaves of `base` with those of `overrides`, recursing into objects. Every override key must exist in
+/// `base`, so a typo cannot silently add a parameter the Program never reads.
+Result<nlohmann::json, std::string> mergeParameters(const nlohmann::json &base, const nlohmann::json &overrides);
+
+} // namespace vernon::render::material
+
+#endif

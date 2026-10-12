@@ -2,7 +2,7 @@
 #define GLTF_H
 
 #include "animation/animation.h"
-#include "render/texture.h"
+#include "render/texture/texture.h"
 #include <Eigen/Eigen>
 #include <filesystem>
 #include <fstream>
