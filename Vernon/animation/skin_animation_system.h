@@ -44,8 +44,7 @@ private:
     std::vector<AnimationClip> clips_;
     int active_clip_{0};
     bool looping_{true};
-    TimePoint start_time_;
-    bool started_{false};
+    Option<Duration> start_time_;
 };
 
 } // namespace vernon

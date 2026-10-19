@@ -17,9 +17,9 @@ namespace vernon::render::material {
 enum class MaterialDomain : u8 { Surface, Decal, PostProcess, Ui };
 enum class MaterialBlend : u8 { Opaque, Masked, Translucent, Additive };
 
-/// A pass-facing Program family of the shader library (`contexts.py`); `Depth` is the only one that ignores the
-/// surface type.
-enum class MaterialContext : u8 { Depth, Forward, Translucent, Additive };
+/// A pass-facing Program family of the shader library (`contexts.py`); `Depth` and `MaskedDepth` ignore the surface
+/// type.
+enum class MaterialContext : u8 { Depth, MaskedDepth, Forward, Translucent, Additive };
 
 inline constexpr std::string_view material_program_root = "programs/materials";
 inline constexpr std::string_view static_mesh_geometry = "frontend.python.engine.render.shader.geometry:StaticMesh";

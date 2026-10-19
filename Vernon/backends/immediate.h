@@ -39,13 +39,15 @@ public:
     }
     virtual Result<Unit, std::string> end() { return Err("Immediate rendering is unsupported by this backend"); }
     virtual Result<Unit, std::string> resume() { return Err("Immediate rendering is unsupported by this backend"); }
+    /// Sets the fixed-function draw state legacy Engine passes assume. Runtime draws set their own state and leave it
+    /// behind, so call this before Engine passes run and after every Program they invoke.
+    virtual Result<Unit, std::string> establishDrawState() {
+        return Err("Immediate draw state is unsupported by this backend");
+    }
     virtual bool active() const { return false; }
 
     virtual Result<Unit, std::string> copyDepth(VernonRhiImageView, VernonRhiImageView, u32, u32) {
         return Err("Depth copy is unsupported by this backend");
-    }
-    virtual Result<Unit, std::string> downloadDefaultSurface(u32, u32, void *, usize) {
-        return Err("Default render surface readback is unsupported by this backend");
     }
 };
 

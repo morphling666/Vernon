@@ -68,11 +68,13 @@ public:
     Result<Unit, std::string> set(std::string name, f32 value);
     Result<Unit, std::string> set(std::string name, f64 value);
     Result<Unit, std::string> set(std::string name, ProgramTypeValue value);
+    /// Selects the variant cooked for a `vd.format` specialization, a pipeline's color target format.
+    Result<Unit, std::string> set(std::string name, VernonTextureFormat value);
 
 private:
     friend class ProgramAsset;
     friend class ProgramGraph;
-    using Value = std::variant<bool, i32, u32, f32, f64, ProgramTypeValue>;
+    using Value = std::variant<bool, i32, u32, f32, f64, ProgramTypeValue, VernonTextureFormat>;
     struct Entry {
         std::string name;
         VernonProgramSpecializationKind kind{};
@@ -174,6 +176,7 @@ private:
     friend class ProgramAsset;
     friend class ProgramBindingSet;
     friend class ProgramGraph;
+    friend class ProgramGraphicsPipeline;
     friend class ProgramInvocation;
     ProgramExecutable(SharedProgramRuntime runtime, VernonProgramExecutable *executable,
                       std::vector<ProgramParameter> parameters,

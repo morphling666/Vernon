@@ -248,7 +248,6 @@ void CubeMapEnvironmentPass::render() {
 #ifndef IMGUI_IMPL_OPENGL_ES3
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
 #endif
-    // Old editor cubemap prolog: framebuffer.bind() + glClear(COLOR|DEPTH).
     // Shadow leaves the Scene Immediate scope rebound via resume in prolog;
     // clear here so cubemap/forward start from the same opaque black + depth.
     {
@@ -271,7 +270,11 @@ void CubeMapEnvironmentPass::render() {
         VERNON_PANIC("CubeMap Program bindings are not initialized");
     }
     requireBinding(bindings_->update("view", new_view));
-    requireBinding(bindings_->update("projection", camera->projection()));
+    // A Program stores normalized device y = +1 in row 0, but the legacy passes sharing this target store their
+    // bottom row first; flipping y writes the sky in their row order. The cube_map pipeline does not cull, so the
+    // reversed winding draws the same faces.
+    const Eigen::Matrix4f legacy_rows = Eigen::Vector4f(1.0F, -1.0F, 1.0F, 1.0F).asDiagonal();
+    requireBinding(bindings_->update("projection", Eigen::Matrix4f(legacy_rows * camera->projection())));
     program::ProgramInvocation invocation(*bindings_);
     Texture2D target = scene->renderTarget().color(0);
     auto target_view = target.deviceViewHandle();
@@ -298,16 +301,10 @@ void CubeMapEnvironmentPass::render() {
             VERNON_PANIC("Failed to resume Scene render target: {}", resumed.unwrap_err());
         }
     }
-    // Program clobbers shared GL state (depth/blend/scissor). Restore what
-    // RenderSystem set for subsequent Engine passes — old Framebuffer::bind()
-    // did not, but legacy cubemap never went through Program either.
-    glDisable(GL_SCISSOR_TEST);
-    glEnable(GL_DEPTH_TEST);
-    glDepthMask(GL_TRUE);
-    glDepthFunc(GL_LESS);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    auto established = backend::Runtime::immediate().establishDrawState();
+    if (!established) {
+        VERNON_PANIC("Failed to establish the Engine draw state: {}", established.unwrap_err());
+    }
 }
 
 } // namespace render

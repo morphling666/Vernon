@@ -273,9 +273,10 @@ vec3 calcLightShading(Light light, vec3 pos_normal, vec3 view_dir, vec3 kd, vec3
 
 vec3 blinnPhong(vec3 pos_normal, out vec3 ambient) {
     vec3 view_dir = normalize(cameraPos - outPos);
-    vec3 ka = ambient_factor * pow(texture(ambientMap, texCoord).rgb, vec3(2.2));
-    vec3 kd = diffuse_factor * pow(texture(diffuseMap, texCoord).rgb, vec3(2.2));
-    vec3 ks = specular_factor * pow(texture(specularMap, texCoord).rgb, vec3(2.2));
+    // Ambient, diffuse, and specular color maps are rgba8_srgb textures, so sampling already returns linear values.
+    vec3 ka = ambient_factor * texture(ambientMap, texCoord).rgb;
+    vec3 kd = diffuse_factor * texture(diffuseMap, texCoord).rgb;
+    vec3 ks = specular_factor * texture(specularMap, texCoord).rgb;
     ambient = 0.1 * ka * kd;
     vec3 direct = vec3(0.0);
     for(int i = 0; i < light_num; i++) {
@@ -304,12 +305,11 @@ void main()
     vec3 ambient;
     vec3 direct = blinnPhong(pos_normal, ambient);
 
-    vec3 radiance = visibility * direct + ambient;
-    vec3 color = pow(radiance / (radiance + vec3(1.0)), vec3(1.0 / 2.2));
-
+    // Occlusion and emission act on linear light; tone mapping and the display encode come last.
     vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
     float occlusion = mix(1.0, texture(occlusionMap, texCoord).r, strength);
-    color = occlusion * (color + emissive_color);
+    vec3 radiance = occlusion * (visibility * direct + ambient) + emissive_color;
+    vec3 color = pow(radiance / (radiance + vec3(1.0)), vec3(1.0 / 2.2));
 
     FragColor = vec4(color, alpha);
 }

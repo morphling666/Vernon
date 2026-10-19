@@ -89,7 +89,10 @@ TEST(MaterialAssetTest, ProgramIdsMatchTheCooker) {
     EXPECT_EQ(materialProgramId(MaterialContext::Depth, default_lit_surface).string(), "programs/materials/depth");
     EXPECT_EQ(requiredContexts(MaterialBlend::Opaque),
               (std::vector<MaterialContext>{MaterialContext::Depth, MaterialContext::Forward}));
-    EXPECT_EQ(requiredContexts(MaterialBlend::Masked), requiredContexts(MaterialBlend::Opaque));
+    EXPECT_EQ(materialProgramId(MaterialContext::MaskedDepth, default_lit_surface).string(),
+              "programs/materials/masked_depth");
+    EXPECT_EQ(requiredContexts(MaterialBlend::Masked),
+              (std::vector<MaterialContext>{MaterialContext::MaskedDepth, MaterialContext::Forward}));
     EXPECT_EQ(requiredContexts(MaterialBlend::Translucent), std::vector<MaterialContext>{MaterialContext::Translucent});
     EXPECT_EQ(requiredContexts(MaterialBlend::Additive), std::vector<MaterialContext>{MaterialContext::Additive});
 }

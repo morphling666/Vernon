@@ -17,13 +17,17 @@ public:
     SamplerCache(const SamplerCache &) = delete;
     SamplerCache &operator=(const SamplerCache &) = delete;
 
-    Result<std::shared_ptr<DeviceSamplerHandle>, std::string> acquire(const SamplerDescriptor2D &sampler);
+    /// A 2D sampler is its `samplerDescriptor3D`, so it shares the RHI sampler of the 3D one that wraps in w.
+    Result<std::shared_ptr<DeviceSamplerHandle>, std::string> acquire(const SamplerDescriptor3D &sampler);
+    Result<std::shared_ptr<DeviceSamplerHandle>, std::string> acquire(const SamplerDescriptor2D &sampler) {
+        return acquire(samplerDescriptor3D(sampler));
+    }
     void clear() { entries_.clear(); }
     usize size() const { return entries_.size(); }
 
 private:
     struct Entry {
-        SamplerDescriptor2D descriptor;
+        SamplerDescriptor3D descriptor;
         std::shared_ptr<DeviceSamplerHandle> sampler;
     };
 

@@ -6,6 +6,7 @@ add_library(
     core/program_graph.cpp
     core/program_invocation.cpp
     core/program_provider.cpp
+    core/program_recording.cpp
     core/program_resource_binding.cpp
     core/program_runtime.cpp)
 

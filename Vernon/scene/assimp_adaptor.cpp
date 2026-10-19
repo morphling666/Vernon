@@ -102,7 +102,7 @@ utils::CopyOnWrite<render::BlinnPhongMaterial> fallbackBlinnPhongMaterial(const 
     }
     if (ai_mat->GetTexture(aiTextureType_SPECULAR, 0, &tex_path) == AI_SUCCESS) {
         std::filesystem::path specular_texture = base_path.parent_path().append(tex_path.C_Str());
-        blinnphong.sharedWrite()->setSpecularMap(importTexture(specular_texture, render::TextureContent::Linear));
+        blinnphong.sharedWrite()->setSpecularMap(importTexture(specular_texture, render::TextureContent::Color));
     }
     return blinnphong;
 }

@@ -293,7 +293,8 @@ vec3 AverageFresnel(vec3 r, vec3 g)
 
 vec3 MultiScatterBRDF(float NdotL, float NdotV, float r)
 {
-    vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2)) * base_color_factor.rgb;
+    // The albedo map is an rgba8_srgb texture, so sampling already returns linear values.
+    vec3 albedo = texture(albedoMap, texCoord).rgb * base_color_factor.rgb;
 
     vec3 E_o = texture(EmuMap, vec2(NdotV, r)).xyz;
     vec3 E_i = texture(EmuMap, vec2(NdotL, r)).xyz;
@@ -350,7 +351,7 @@ vec3 getClearcoatNormal() {
 
 vec3 physicalBasedRender(vec3 N, out float out_alpha) {
     vec4 albedo_sample = texture(albedoMap, texCoord);
-    vec3 albedo = pow(albedo_sample.rgb, vec3(2.2)) * base_color_factor.rgb;
+    vec3 albedo = albedo_sample.rgb * base_color_factor.rgb;
     out_alpha = albedo_sample.a * base_color_factor.a;
 
     vec4 mr_sample = texture(metallicRoughnessMap, texCoord);
@@ -429,14 +430,15 @@ void main()
     }
 
     float alpha = 1.0;
-    vec3 color = physicalBasedRender(N, alpha);
+    vec3 radiance = physicalBasedRender(N, alpha);
     if (alpha < alpha_cutoff)
         discard;
-    color = pow(color / (color + vec3(1.0)), vec3(1.0 / 2.2));
 
+    // Occlusion and emission act on linear light; tone mapping and the display encode come last.
     vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
     float occlusion = mix(1.0, texture(occlusionMap, texCoord).r, strength);
-    color = occlusion * (visibility * color + emissive_color);
+    radiance = occlusion * visibility * radiance + emissive_color;
+    vec3 color = pow(radiance / (radiance + vec3(1.0)), vec3(1.0 / 2.2));
 
     float transmission = transmission_factor * texture(transmissionMap, texCoord).r;
     if (transmission > 0.0) {

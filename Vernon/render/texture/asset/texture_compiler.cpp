@@ -315,7 +315,9 @@ Layers nextMipLevel(const Layers &layers, bool volume, bool normal) {
 
 void appendEncoded(const cv::Mat &working, TextureFormat format, const TextureTexelLayout &layout,
                    std::vector<u8> &payload) {
-    cv::Mat value = working;
+    // `value` must not share `working`'s buffer before the merge: the caller downsamples `working` into the next
+    // mip level afterwards, so an in-place encode would compound the sRGB curve once per level.
+    cv::Mat value;
     if (format == TextureFormat::RGBA8SRGB) {
         std::vector<cv::Mat> planes;
         cv::split(working, planes);
@@ -323,6 +325,8 @@ void appendEncoded(const cv::Mat &working, TextureFormat format, const TextureTe
             planes[channel] = linearToSrgb(planes[channel]);
         }
         cv::merge(planes, value);
+    } else {
+        value = working;
     }
     cv::Mat encoded;
     switch (layout.data_type) {

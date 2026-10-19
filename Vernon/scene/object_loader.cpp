@@ -87,7 +87,7 @@ void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
                     ke(i++) = stof(value);
                 }
                 if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setSpecularColor(ke);
+                    mtl.sharedWrite()->setEmissiveColor(ke);
                 }
             } else if (value == "d") {
                 ss >> value;
@@ -113,7 +113,7 @@ void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
                 std::replace(value.begin(), value.end(), '\\', '/');
                 std::filesystem::path specular_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setSpecularMap(importTexture(specular_texture, TextureContent::Linear));
+                    mtl.sharedWrite()->setSpecularMap(importTexture(specular_texture, TextureContent::Color));
                 }
             } else if (value == "map_Bump") {
                 ss >> value;

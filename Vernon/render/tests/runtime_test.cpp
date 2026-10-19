@@ -1,5 +1,6 @@
 #include "arch/ui_system/window.h"
 #include "backends/runtime.h"
+#include "render/readback.h"
 #include "render/render_target.h"
 #include "render/texture/texture.h"
 #include "render/texture/texture_binding.h"
@@ -36,7 +37,7 @@ TEST(TextureRhiMappingTest, CoversEveryRhiImageTypeFormatAndUsage) {
         TextureFormat::RGBA8SRGB,      TextureFormat::R16Float,       TextureFormat::RGBA16Float,
         TextureFormat::R32Float,       TextureFormat::RGBA32Float,    TextureFormat::D32Float,
         TextureFormat::RGB8UNorm,      TextureFormat::RG32Float,      TextureFormat::RGB32Float,
-        TextureFormat::R11G11B10Float, TextureFormat::D32FloatS8UInt,
+        TextureFormat::R11G11B10Float, TextureFormat::D32FloatS8UInt, TextureFormat::R32UInt,
     };
     for (TextureFormat format : formats) {
         EXPECT_NE(textureRhiFormat(format), VERNON_RHI_FORMAT_UNDEFINED);
@@ -150,6 +151,122 @@ TEST(TextureStorageTest, VirtualStorageFailsExplicitlyByDimension) {
         ASSERT_FALSE(created);
         EXPECT_NE(created.unwrap_err().find("UnsupportedDimension"), std::string::npos);
     }
+}
+
+TEST(TextureStorageTest, ImportedStorageTracksTheAdoptedImageWithoutOwningIt) {
+    constexpr int test_window_size = 64;
+    backend::Runtime::shutdown();
+    MainWindow window("TextureImportedTest", test_window_size, test_window_size, 0);
+    ASSERT_TRUE(backend::Runtime::initialized());
+
+    ResidentTextureStorage owner(backend::Runtime::rhiDevice());
+    Texture2DDescriptor descriptor;
+    descriptor.size = {2, 2};
+    Texture2D owned;
+    ASSERT_TRUE(owned.createTexture(owner, descriptor, {}));
+    const DeviceTextureHandle image = owned.deviceHandle().unwrap();
+    const DeviceTextureViewHandle view = owned.deviceViewHandle().unwrap();
+
+    ImportedTextureStorage imported(backend::Runtime::rhiDevice());
+    EXPECT_FALSE(imported.create(textureCreateInfo(descriptor), {}, {}, false));
+    auto first = imported.adopt(image, view);
+    ASSERT_TRUE(first);
+    const StorageTextureHandle stale = first.unwrap();
+    EXPECT_TRUE(imported.valid(stale));
+    EXPECT_EQ(imported.deviceHandle(stale).unwrap().index, image.index);
+    EXPECT_EQ(imported.deviceHandle(stale).unwrap().generation, image.generation);
+    EXPECT_FALSE(imported.upload(stale, {}));
+    EXPECT_EQ(imported.activeResourceCount(), 1U);
+    EXPECT_TRUE(imported.validate());
+    imported.release(stale);
+    EXPECT_TRUE(imported.validate());
+    EXPECT_FALSE(imported.valid(stale));
+    EXPECT_EQ(imported.activeResourceCount(), 0U);
+    EXPECT_NE(vernonRhiDeviceIsImageValid(backend::Runtime::rhiDevice(), image), 0);
+
+    Texture2D adopted;
+    ASSERT_TRUE(adopted.adoptTexture(imported, descriptor, image, view));
+    ASSERT_TRUE(adopted.valid());
+    std::array<u8, 4> pixel{};
+    Texture2DUploadDescriptor upload;
+    upload.size = {1, 1};
+    upload.data = pixel.data();
+    EXPECT_FALSE(adopted.uploadTexture({&upload, 1}));
+
+    owned.releaseTexture();
+    owner.flush();
+    EXPECT_FALSE(adopted.valid());
+    EXPECT_FALSE(adopted.deviceHandle());
+    EXPECT_FALSE(imported.adopt(image, view));
+    adopted.releaseTexture();
+    EXPECT_TRUE(imported.validate());
+    EXPECT_EQ(imported.activeResourceCount(), 0U);
+    window.destroy();
+}
+
+TEST(TextureValueTest, UploadWritesOnlyItsRegionOfAnExistingTexture) {
+    constexpr int test_window_size = 64;
+    backend::Runtime::shutdown();
+    MainWindow window("TextureRegionUploadTest", test_window_size, test_window_size, 0);
+    ASSERT_TRUE(backend::Runtime::initialized());
+
+    ResidentTextureStorage storage(backend::Runtime::rhiDevice());
+    Texture2DDescriptor descriptor;
+    descriptor.size = {2, 2};
+    descriptor.usage = descriptor.usage | TextureUsage::TransferSource;
+    std::array<u8, 16> black{};
+    Texture2DUploadDescriptor full;
+    full.size = descriptor.size;
+    full.data = black.data();
+    Texture2D texture;
+    ASSERT_TRUE(texture.createTexture(storage, descriptor, {&full, 1}));
+
+    constexpr std::array<u8, 4> red{255, 0, 0, 255};
+    Texture2DUploadDescriptor region;
+    region.offset = {1, 0};
+    region.size = {1, 1};
+    region.data = red.data();
+    ASSERT_TRUE(texture.uploadTexture({&region, 1}));
+
+    auto captured = captureTexture(texture);
+    ASSERT_TRUE(captured) << captured.unwrap_err();
+    const cv::Mat &bgra = captured.unwrap();
+    EXPECT_EQ(bgra.at<cv::Vec4b>(0, 1), cv::Vec4b(0, 0, 255, 255));
+    EXPECT_EQ(bgra.at<cv::Vec4b>(0, 0), cv::Vec4b(0, 0, 0, 0));
+    EXPECT_EQ(bgra.at<cv::Vec4b>(1, 1), cv::Vec4b(0, 0, 0, 0));
+
+    region.offset = {2, 0};
+    EXPECT_FALSE(texture.uploadTexture({&region, 1}));
+    texture.releaseTexture();
+    EXPECT_FALSE(texture.uploadTexture({&region, 1}));
+    window.destroy();
+}
+
+TEST(TextureValueTest, CaptureShowsTwoChannelTexturesAsRedAndGreen) {
+    backend::Runtime::shutdown();
+    MainWindow window("TextureTwoChannelCaptureTest", 64, 64, 0);
+    ASSERT_TRUE(backend::Runtime::initialized());
+
+    ResidentTextureStorage storage(backend::Runtime::rhiDevice());
+    Texture2DDescriptor descriptor;
+    descriptor.size = {2, 1};
+    descriptor.format = TextureFormat::RG8UNorm;
+    descriptor.usage = descriptor.usage | TextureUsage::TransferSource;
+    constexpr std::array<u8, 4> red_then_green{255, 0, 0, 255};
+    Texture2DUploadDescriptor upload;
+    upload.size = descriptor.size;
+    upload.data = red_then_green.data();
+    upload.data_format = TextureDataFormat::RG;
+    Texture2D texture;
+    auto created = texture.createTexture(storage, descriptor, {&upload, 1});
+    ASSERT_TRUE(created) << created.unwrap_err();
+
+    auto captured = captureTexture(texture);
+    ASSERT_TRUE(captured) << captured.unwrap_err();
+    EXPECT_EQ(captured.unwrap().at<cv::Vec4b>(0, 0), cv::Vec4b(0, 0, 255, 255));
+    EXPECT_EQ(captured.unwrap().at<cv::Vec4b>(0, 1), cv::Vec4b(0, 255, 0, 255));
+    texture.releaseTexture();
+    window.destroy();
 }
 
 TEST(TextureCreateInfoTest, ShapeRulesFollowDimension) {

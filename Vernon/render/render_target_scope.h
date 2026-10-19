@@ -17,7 +17,8 @@ struct RenderColorAttachment {
     Texture2D texture;
     AttachmentLoadOperation load_operation{AttachmentLoadOperation::Preserve};
     AttachmentStoreOperation store_operation{AttachmentStoreOperation::Preserve};
-    std::array<f32, 4> clear_color{0.0F, 0.0F, 0.0F, 1.0F};
+    /// The texture format's component class selects the member: f32 for float and unorm, u32 for uint, i32 for sint.
+    VernonClearColor clear_color{{0.0F, 0.0F, 0.0F, 1.0F}};
 };
 
 struct RenderDepthStencilAttachment {

@@ -4,11 +4,13 @@
 #include "utils/common.hpp"
 #include "utils/graph.h"
 #include "utils/module.h"
+#include "utils/option.hpp"
 
 namespace vernon {
 
 enum class SystemExecTag { Start, Update, FixedUpdate };
 class SystemBase;
+class SystemGraph;
 
 struct FixedUpdateEvent {};
 struct UpdateEvent {};
@@ -32,9 +34,16 @@ public:
     virtual void fixedUpdate() {}
     /// \brief update function in each frame
     virtual void update() {}
+    /// \brief time of the current frame since the owning graph's first frame; time-dependent systems read it instead
+    /// of the wall clock so that a fixed frame step makes them deterministic
+    Duration frameTime() const { return frame_time_ != nullptr ? *frame_time_ : Duration{0}; }
 
 protected:
     Duration tick_interval{20ms};
+
+private:
+    friend class SystemGraph;
+    const Duration *frame_time_{nullptr};
 };
 
 class FunctionSystem : public SystemBase {
@@ -85,9 +94,13 @@ struct TickGroup {
 class SystemGraph : public utils::EventBundle {
 public:
     SystemGraph() : first_execute(true), need_sort(true) {}
+    // Systems point at frame_time, so the graph must stay where it was constructed.
+    SystemGraph(const SystemGraph &) = delete;
+    SystemGraph &operator=(const SystemGraph &) = delete;
     template <typename T, typename... Args> T *addSystem(Args &&...args) {
         systems.emplace_back(std::make_unique<T>(std::forward<Args>(args)...));
         T *node = dynamic_cast<T *>(systems.back().get());
+        node->frame_time_ = &frame_time;
         ptr_to_pos[node] = systems.size() - 1;
         graph.addNode(node);
         for (auto &input : node->inputs()) {
@@ -138,19 +151,23 @@ public:
             need_sort = false;
         }
         TimePoint cur_ts = std::chrono::high_resolution_clock::now();
-        if (first_execute) {
-            last_ts = cur_ts;
-            first_execute = false;
+        Duration elapsed{0};
+        if (!first_execute) {
+            elapsed = fixed_frame_step ? *fixed_frame_step : cur_ts - last_ts;
         }
-        Duration elapsed = cur_ts - last_ts;
+        first_execute = false;
+        last_ts = cur_ts;
+        frame_time += elapsed;
 
         fixedUpdate(elapsed);
         update();
-        // update last timestamp
-        last_ts = cur_ts;
     }
+    /// \brief advance every frame by `step` instead of the wall-clock time since the previous frame; `none` restores
+    /// the wall clock
+    void setFixedFrameStep(Option<Duration> step) { fixed_frame_step = step; }
     void reset() {
         first_execute = true;
+        frame_time = Duration{0};
         need_sort = true;
         graph.clear();
         systems.clear();
@@ -187,8 +204,9 @@ private:
     }
     bool first_execute;
     bool need_sort;
-    TimePoint cur_ts;
     TimePoint last_ts;
+    Duration frame_time{0};
+    Option<Duration> fixed_frame_step;
     std::unordered_map<double, TickGroup> tick_groups;
     utils::DirectedGraph<SystemBase *> graph;
     std::vector<std::unique_ptr<SystemBase>> systems;

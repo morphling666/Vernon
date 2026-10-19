@@ -64,19 +64,22 @@ Result<Unit, std::string> ProgramGraph::validateOwner(const std::shared_ptr<Prog
     return Ok(unit);
 }
 
-Result<ProgramNode, std::string> ProgramGraph::add(const ProgramAsset &asset) { return add(asset, nullptr); }
+Result<ProgramNode, std::string> ProgramGraph::add(const ProgramAsset &asset, std::string_view label) {
+    return add(asset, nullptr, label);
+}
 
-Result<ProgramNode, std::string> ProgramGraph::add(const ProgramAsset &asset, const ProgramVariant &variant) {
+Result<ProgramNode, std::string> ProgramGraph::add(const ProgramAsset &asset, const ProgramVariant &variant,
+                                                   std::string_view label) {
     const std::vector<VernonProgramSpecialization> values = variant.nativeSpecializations();
     VernonProgramVariantSelector selector{};
     selector.struct_size = sizeof(selector);
     selector.specializations = values.data();
     selector.specialization_count = values.size();
-    return add(asset, &selector);
+    return add(asset, &selector, label);
 }
 
-Result<ProgramNode, std::string> ProgramGraph::add(const ProgramAsset &asset,
-                                                   const VernonProgramVariantSelector *selector) {
+Result<ProgramNode, std::string>
+ProgramGraph::add(const ProgramAsset &asset, const VernonProgramVariantSelector *selector, std::string_view label) {
     if (asset.runtime_ != state_->runtime) {
         return Err("Program graph nodes must use the same runtime context");
     }
@@ -85,7 +88,8 @@ Result<ProgramNode, std::string> ProgramGraph::add(const ProgramAsset &asset,
         return Err(std::move(node_program).unwrap_err());
     }
     VernonProgramNodeId node{};
-    if (vernonRuntimeProgramGraphAddProgram(state_->handle, asset.bundle_, selector, &node) != VERNON_STATUS_OK) {
+    if (vernonRuntimeProgramGraphAddProgram(state_->handle, asset.bundle_, selector, {label.data(), label.size()},
+                                            &node) != VERNON_STATUS_OK) {
         return Err(runtimeError(state_->runtime->context(), "Failed to add Program graph node"));
     }
     state_->nodes.push_back(node);

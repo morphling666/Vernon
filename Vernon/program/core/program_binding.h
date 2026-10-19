@@ -16,7 +16,9 @@
 
 namespace vernon::program {
 
+class ProgramGraphicsPipeline;
 class ProgramInvocation;
+class ProgramSealedBindingSet;
 
 namespace binding_detail {
 Result<Unit, std::string> validateParameterSlots(const std::vector<ProgramParameter> &parameters);
@@ -90,6 +92,11 @@ public:
     }
 
     Result<Unit, std::string> validate() const;
+
+    /// Snapshots every bound parameter into an immutable set for `pipeline`, whose `program()` must be this set's
+    /// Program. Later binds and updates do not change the sealed set.
+    Result<std::shared_ptr<const ProgramSealedBindingSet>, std::string>
+    seal(std::shared_ptr<const ProgramGraphicsPipeline> pipeline) const;
 
 private:
     friend class ProgramInvocation;

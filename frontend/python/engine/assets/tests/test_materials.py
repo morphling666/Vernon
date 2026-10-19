@@ -12,6 +12,7 @@ GEOMETRY_KINDS = {
     f"{LIBRARY}.geometry:StaticMesh",
     f"{LIBRARY}.geometry:SkinnedMesh",
 }
+MASK = {"texture": "textures/white", "channel": "a", "cutoff": 0.5}
 
 
 def _material(**overrides) -> dict:
@@ -52,20 +53,25 @@ def test_builtin_materials_plan_one_bundle_per_context_and_surface():
         cooker.discover_materials([BUILTIN_MATERIALS])
     )
     assert [bundle.id for bundle in bundles] == [
+        f"programs/materials/additive/{_path_id(UNLIT)}",
         "programs/materials/depth",
         f"programs/materials/forward/{_path_id(DEFAULT_LIT)}",
         f"programs/materials/forward/{_path_id(UNLIT)}",
+        "programs/materials/masked_depth",
+        "programs/materials/masked_shadow",
+        "programs/materials/shadow",
         f"programs/materials/translucent/{_path_id(UNLIT)}",
     ]
 
 
-def test_masked_and_opaque_materials_share_the_forward_bundle(tmp_path):
-    mask = {"texture": "textures/white", "channel": "a", "cutoff": 0.5}
+def test_masked_and_opaque_share_forward_and_additive_gets_its_own_bundle(
+    tmp_path,
+):
     _write(tmp_path, "opaque", _material(id="materials/opaque"))
     _write(
         tmp_path,
         "masked",
-        _material(id="materials/masked", blend="masked", opacity_mask=mask),
+        _material(id="materials/masked", blend="masked", opacity_mask=MASK),
     )
     _write(tmp_path, "glow", _material(id="materials/glow", blend="additive"))
     materials = cooker.discover_materials([tmp_path])
@@ -74,10 +80,10 @@ def test_masked_and_opaque_materials_share_the_forward_bundle(tmp_path):
         f"programs/materials/additive/{_path_id(UNLIT)}",
         "programs/materials/depth",
         f"programs/materials/forward/{_path_id(UNLIT)}",
+        "programs/materials/masked_depth",
+        "programs/materials/masked_shadow",
+        "programs/materials/shadow",
     ]
-
-
-MASK = {"texture": "textures/white", "channel": "a", "cutoff": 0.5}
 
 
 @pytest.mark.parametrize(
@@ -149,16 +155,28 @@ def test_cooked_bundles_carry_one_variant_per_geometry_kind(tmp_path):
     assert {key["GEOMETRY"] for key in keys} == GEOMETRY_KINDS
     assert {key["MATERIAL"] for key in keys} == {DEFAULT_LIT}
 
-    depth = _variant_keys(by_id["programs/materials/depth"])
-    assert {key["GEOMETRY"] for key in depth} == GEOMETRY_KINDS
-    assert all("MATERIAL" not in key for key in depth)
+    for geometry_only in ("depth", "masked_depth", "shadow", "masked_shadow"):
+        keys = _variant_keys(by_id[f"programs/materials/{geometry_only}"])
+        assert {key["GEOMETRY"] for key in keys} == GEOMETRY_KINDS
+        assert all("MATERIAL" not in key for key in keys)
+    masked_depth = by_id["programs/materials/masked_depth"]
+    masked = masked_depth.read_text(encoding="utf-8")
+    for slot in (
+        "opacity_mask.constants",
+        "opacity_mask.texture",
+        "opacity_mask.sampler",
+        "object_data.constants",
+        "geometry.index_range",
+    ):
+        assert f'"path": "{slot}"' in masked
 
     reflection = forward.read_text(encoding="utf-8")
     for slot in (
         "material.params",
         "material.base_color_map",
         "material.base_color_sampler",
-        "draw",
+        "view",
+        "object_data.constants",
         "lighting",
         "geometry.index_range",
     ):

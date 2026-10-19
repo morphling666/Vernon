@@ -12,6 +12,7 @@
 
 namespace vernon::render {
 
+std::shared_ptr<TextureResource> storageTextureResource(TextureStorage &storage, StorageTextureHandle allocation);
 Result<std::shared_ptr<TextureResource>, std::string>
 createTextureResource(TextureStorage &storage, const TextureCreateInfo &info, const SamplerDescriptor3D &sampler,
                       TextureUploads uploads, bool generate_mipmaps);
@@ -83,16 +84,13 @@ public:
         if (!validTextureDescriptor(descriptor)) {
             return Err("Texture descriptor is invalid");
         }
-        if (uploads.count != 0 && uploads.uploads == nullptr) {
-            return Err("Texture upload batch has a null data pointer");
+        auto converted = storageUploads(uploads);
+        if (!converted) {
+            return Err(std::move(converted).unwrap_err());
         }
-        std::vector<TextureUpload> converted;
-        converted.reserve(uploads.count);
-        for (usize index = 0; index < uploads.count; ++index) {
-            converted.push_back(textureUpload(uploads.uploads[index]));
-        }
+        const std::vector<TextureUpload> &regions = converted.unwrap();
         auto created = createTextureResource(storage, textureCreateInfo(descriptor), samplerDescriptor3D(sampler),
-                                             TextureUploads{converted.data(), converted.size()}, generate_mipmaps);
+                                             TextureUploads{regions.data(), regions.size()}, generate_mipmaps);
         if (!created) {
             return Err(std::move(created).unwrap_err());
         }
@@ -123,12 +121,53 @@ public:
         return Ok(unit);
     }
 
+    Result<Unit, std::string> uploadTexture(TextureUploadBatch<Upload> uploads) {
+        if (resource_ == nullptr || resource_->owner == nullptr || !TextureStorage::isLive(resource_->owner)) {
+            return Err("Texture is not backed by a live storage allocation");
+        }
+        auto converted = storageUploads(uploads);
+        if (!converted) {
+            return Err(std::move(converted).unwrap_err());
+        }
+        const std::vector<TextureUpload> &regions = converted.unwrap();
+        return resource_->owner->upload(resource_->allocation, TextureUploads{regions.data(), regions.size()});
+    }
+
+    /// Adopts an image another owner created; `descriptor` must describe it, and the texture has no device sampler.
+    Result<Unit, std::string> adoptTexture(ImportedTextureStorage &storage, const Descriptor &descriptor,
+                                           DeviceTextureHandle image, DeviceTextureViewHandle view) {
+        if (!validTextureDescriptor(descriptor)) {
+            return Err("Texture descriptor is invalid");
+        }
+        auto adopted = storage.adopt(image, view);
+        if (!adopted) {
+            return Err(std::move(adopted).unwrap_err());
+        }
+        descriptor_ = descriptor;
+        default_sampler_ = defaultTextureSampler();
+        resource_ = storageTextureResource(storage, adopted.unwrap());
+        return Ok(unit);
+    }
+
     const Descriptor &descriptor() const { return descriptor_; }
     const Sampler &defaultSampler() const { return default_sampler_; }
 
 protected:
     Descriptor descriptor_{};
     Sampler default_sampler_{defaultTextureSampler()};
+
+private:
+    static Result<std::vector<TextureUpload>, std::string> storageUploads(TextureUploadBatch<Upload> uploads) {
+        if (uploads.count != 0 && uploads.uploads == nullptr) {
+            return Err("Texture upload batch has a null data pointer");
+        }
+        std::vector<TextureUpload> converted;
+        converted.reserve(uploads.count);
+        for (usize index = 0; index < uploads.count; ++index) {
+            converted.push_back(textureUpload(uploads.uploads[index]));
+        }
+        return Ok(std::move(converted));
+    }
 };
 
 template <int DIM = 2>

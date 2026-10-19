@@ -3,6 +3,7 @@
 
 #include "program/core/program_binding.h"
 #include "program/core/program_graph.h"
+#include "program/core/program_recording.h"
 
 #include <array>
 #include <limits>
@@ -13,14 +14,6 @@
 
 namespace vernon::program {
 
-struct ProgramIndexBinding {
-    VernonRhiBuffer buffer{};
-    usize byte_offset{};
-    usize byte_size{};
-    u32 index_count{};
-    std::shared_ptr<void> retained_resource;
-};
-
 enum class ProgramAttachmentLoadOperation : u8 { Clear, Preserve, Discard };
 enum class ProgramAttachmentStoreOperation : u8 { Preserve, Discard };
 
@@ -30,7 +23,8 @@ struct ProgramColorTargetBinding {
     std::array<u32, 2> extent{};
     ProgramAttachmentLoadOperation load_operation{ProgramAttachmentLoadOperation::Preserve};
     ProgramAttachmentStoreOperation store_operation{ProgramAttachmentStoreOperation::Preserve};
-    std::array<f32, 4> clear_color{0.0F, 0.0F, 0.0F, 1.0F};
+    /// The target format's component class selects the member: f32 for float and unorm, u32 for uint, i32 for sint.
+    VernonClearColor clear_color{{0.0F, 0.0F, 0.0F, 1.0F}};
     std::shared_ptr<void> retained_resource;
 };
 
@@ -46,11 +40,52 @@ struct ProgramDepthTargetBinding {
     std::shared_ptr<void> retained_resource;
 };
 
+/// Asynchronous invocations return once their work is submitted; retained pullbacks require Wait.
+enum class ProgramCompletion : u8 { Wait, Asynchronous };
+
 struct ProgramInvocationOptions {
     std::optional<u64> checkpoint_memory_budget;
     std::string checkpoint_policy;
     bool retain_program_pullback{};
     std::vector<ProgramNode> node_pullbacks;
+    ProgramCompletion completion{ProgramCompletion::Wait};
+    /// Times each scope on the device, read through `ProgramSubmission::scopeTimings`, so it requires Asynchronous.
+    bool timings{};
+};
+
+/// One run of consecutive Nodes timed on the device. Clocks of different device submissions are unrelated.
+struct ProgramScopeTiming {
+    VernonProgramNodeId first_node{};
+    u32 node_count{};
+    u32 device_submission{};
+    u64 begin_nanoseconds{};
+    u64 end_nanoseconds{};
+};
+
+/// The device work of one asynchronous invocation. Resources the invocation bound stay alive until it completes, so
+/// their owners may release them earlier. Destroying a pending submission waits for it.
+class ProgramSubmission {
+public:
+    ProgramSubmission(const ProgramSubmission &) = delete;
+    ProgramSubmission &operator=(const ProgramSubmission &) = delete;
+    ProgramSubmission(ProgramSubmission &&other) noexcept;
+    ProgramSubmission &operator=(ProgramSubmission &&other) noexcept;
+    ~ProgramSubmission();
+
+    /// Polls without blocking; a failed submission is not pending.
+    bool pending() const;
+    /// Blocks until the work completes and reports a device failure as an error.
+    Result<Unit, std::string> wait();
+    /// The timed scopes in execution order once the work completed; empty when the invocation did not request
+    /// `timings`, None when the device cannot time scopes.
+    Result<Option<std::vector<ProgramScopeTiming>>, std::string> scopeTimings() const;
+
+private:
+    friend class ProgramInvocation;
+    ProgramSubmission(SharedProgramRuntime runtime, VernonSubmission *submission);
+
+    SharedProgramRuntime runtime_;
+    VernonSubmission *submission_{};
 };
 
 struct PullbackApplyOptions {
@@ -90,12 +125,18 @@ public:
     bool hasPullback() const { return pullback_.has_value(); }
     Result<ProgramPullback, std::string> takePullback();
     Result<ProgramPullback, std::string> takeNodePullback(const ProgramNode &node);
+    /// The submission of an asynchronous invocation, taken once.
+    Result<ProgramSubmission, std::string> takeSubmission();
+    /// Counts of a graphics node the invocation recorded; None for a node that drew its bound draw command.
+    Option<ProgramGraphicsTelemetry> graphicsTelemetry(usize graphics_node = 0) const;
 
 private:
     friend class ProgramInvocation;
     std::optional<ProgramPullback> pullback_;
     std::vector<std::pair<VernonProgramNodeId, ProgramPullback>> node_pullbacks_;
+    std::vector<Option<ProgramGraphicsTelemetry>> graphics_telemetry_;
     std::shared_ptr<ProgramGraphState> graph_state_;
+    Option<ProgramSubmission> submission_;
 };
 
 class ProgramInvocation {
@@ -112,6 +153,8 @@ public:
     Result<Unit, std::string> setIndexRange(u32 count, usize byte_offset = 0, usize graphics_node = 0);
     Result<Unit, std::string> setVertexCount(u32 count, usize graphics_node = 0);
     Result<Unit, std::string> setInstanceCount(u32 count, usize graphics_node = 0);
+    /// Replaces the node's draw command with recorded draws, so the node's draw state must stay unset.
+    Result<Unit, std::string> record(ProgramGraphicsRecording recording, usize graphics_node = 0);
     Result<ProgramInvocationResult, std::string> invoke(const ProgramInvocationOptions &options = {});
 
 private:
@@ -135,10 +178,14 @@ private:
         std::shared_ptr<void> retained_index;
         u32 vertex_count{};
         u32 instance_count{1};
+        Option<ProgramGraphicsRecording> recording;
     };
 
     Result<std::vector<ProgramBindingSet::InvocationArgument>, std::string> invocationArguments();
     Result<GraphicsState *, std::string> graphicsState(usize graphics_node);
+    VernonStatus recordGraphics(VernonProgramInvocation *invocation, VernonProgramNodeId node,
+                                const ProgramGraphicsRecording &recording, std::vector<VernonGraphicsCommand> &commands,
+                                std::vector<VernonIndexBinding> &indices) const;
 
     const ProgramBindingSet &bindings_;
     std::array<u32, 3> grid_{1, 1, 1};

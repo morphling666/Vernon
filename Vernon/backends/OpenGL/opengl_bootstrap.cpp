@@ -2,28 +2,7 @@
 
 #include "backends/OpenGL/opengl_impl.h"
 
-#include <unordered_map>
-
 namespace vernon::backend::opengl {
-
-Option<OpenGLVersionInfo> queryVersionInfo() {
-    std::unordered_map<u32, u32> glsl_version_map = {
-        {200, 110}, {210, 120}, {300, 130}, {310, 140}, {320, 150} // From 330 gl version is equal to glsl version
-    };
-    GLint major = 0;
-    GLint minor = 0;
-    glGetIntegerv(GL_MAJOR_VERSION, &major);
-    glGetIntegerv(GL_MINOR_VERSION, &minor);
-
-    u32 gl_version = static_cast<u32>((major * 100) + (minor * 10));
-    u32 glsl_version = gl_version;
-    if (glsl_version_map.count(gl_version)) {
-        glsl_version = glsl_version_map[gl_version];
-    } else if (gl_version < 330) {
-        return none;
-    }
-    return OpenGLVersionInfo{gl_version, glsl_version, static_cast<u32>(major), static_cast<u32>(minor)};
-}
 
 Result<VernonRhiDevice, std::string> createRhiDevice(const OpenGLDeviceCreateInfo &info) {
     VernonOpenGLContextCallbacks callbacks{};

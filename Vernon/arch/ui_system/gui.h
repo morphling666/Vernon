@@ -6,6 +6,7 @@
 #include "menu_bar.h"
 #include "text.h"
 #include "tree_view.h"
+#include "ui_renderer.h"
 #include "window.h"
 
 namespace vernon {
@@ -110,6 +111,10 @@ public:
     bool processEvent(const void *raw_event);
     void update();
     void postUpdate();
+    /// `reader` receives the image of the next frame `postUpdate` draws into `viewport`'s window, top row first.
+    void captureNextFrame(ImGuiID viewport, UiRenderer::FrameReader reader) {
+        renderer_->captureNextFrame(viewport, std::move(reader));
+    }
 
     ~GUI();
 
@@ -131,12 +136,15 @@ private:
 
     Eigen::Vector2f dpi_{Eigen::Vector2f::Ones()};
     GUIConfig config_;
+    std::unique_ptr<UiRenderer> renderer_;
     std::chrono::time_point<std::chrono::high_resolution_clock> prev_timestamp;
     std::optional<std::chrono::time_point<std::chrono::high_resolution_clock>> cur_timestamp;
     long long fps_{0};
     bool done_{false};
     bool graphics_initialized_{false};
     bool window_destroyed_{false};
+    /// The last update began an ImGui frame, which is false while the main window is minimized.
+    bool frame_started_{false};
 };
 
 } // namespace vernon

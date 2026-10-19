@@ -2,6 +2,7 @@
 
 #include "backends/OpenGL/opengl_impl.h"
 
+#include "backends/rhi_error.h"
 #include "backends/runtime.h"
 
 namespace vernon::render {
@@ -34,10 +35,7 @@ struct GPUBufferObject::Resource {
 
 namespace {
 
-std::string rhiBufferError(VernonRhiDevice device, const char *fallback) {
-    const VernonStringView error = vernonRhiDeviceGetLastError(device);
-    return error.data != nullptr && error.size != 0 ? std::string(error.data, error.size) : fallback;
-}
+using backend::rhiLastError;
 
 u32 nativeBufferName(const GPUBufferObject &buffer) {
     if (!buffer.valid()) {
@@ -46,7 +44,7 @@ u32 nativeBufferName(const GPUBufferObject &buffer) {
     void *native = nullptr;
     const VernonRhiDevice device = backend::Runtime::rhiDevice();
     if (vernonRhiDeviceGetBufferNativeHandle(device, buffer.bufferHandle(), &native) != VERNON_RHI_STATUS_OK) {
-        utils::raw_panic(rhiBufferError(device, "VernonRHI failed to query an OpenGL buffer handle"));
+        utils::raw_panic(rhiLastError(device, "VernonRHI failed to query an OpenGL buffer handle"));
     }
     return static_cast<u32>(reinterpret_cast<uintptr_t>(native));
 }
@@ -117,14 +115,14 @@ void GPUBufferObject::initBufferObject(usize bytes, const void *src, bool) {
         resource->device = device;
         resource->buffer = {static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX), 0};
         if (vernonRhiDeviceCreateBuffer(device, &descriptor, &resource->buffer) != VERNON_RHI_STATUS_OK) {
-            utils::raw_panic(rhiBufferError(device, "VernonRHI failed to create a buffer"));
+            utils::raw_panic(rhiLastError(device, "VernonRHI failed to create a buffer"));
         }
         resource_ = std::move(resource);
         buffer_bytes_ = bytes;
     }
     if (src != nullptr &&
         vernonRhiDeviceUploadBuffer(resource_->device, resource_->buffer, 0, src, bytes) != VERNON_RHI_STATUS_OK) {
-        utils::raw_panic(rhiBufferError(resource_->device, "VernonRHI failed to upload a buffer"));
+        utils::raw_panic(rhiLastError(resource_->device, "VernonRHI failed to upload a buffer"));
     }
 }
 
@@ -133,7 +131,7 @@ void GPUBufferObject::orphanAndUpload(usize bytes, usize offset, const void *src
         return;
     }
     if (vernonRhiDeviceUploadBuffer(resource_->device, resource_->buffer, offset, src, bytes) != VERNON_RHI_STATUS_OK) {
-        utils::raw_panic(rhiBufferError(resource_->device, "VernonRHI failed to update a buffer"));
+        utils::raw_panic(rhiLastError(resource_->device, "VernonRHI failed to update a buffer"));
     }
 }
 

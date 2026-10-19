@@ -45,6 +45,17 @@ cd <build_dir>
 cmake --build . --config Release --target tests --parallel 4
 ```
 
+## GUI and GPU Programs over SSH (Windows)
+
+SSH commands on Windows run in session 0, whose desktop is never shown, so windows opened from SSH are
+invisible. To show an application or GPU test on the logged-in desktop, launch it through
+`scripts/run_on_desktop.ps1`; it streams output back and returns the program's exit code:
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\run_on_desktop.ps1 -TimeoutSeconds 60 windows_build\applications\robot_simulator\Release\Editor.exe
+powershell -ExecutionPolicy Bypass -File scripts\run_on_desktop.ps1 windows_build\Vernon\render\tests\Release\RenderUnitTests.exe --gtest_filter=CubeMap*
+```
+Options go before the program path; `-NoWait` leaves the program running on the desktop.
+
 ## Fuzz Testing(Only on MacOS)
 
 For complex data structures with `validate()`, write a libFuzzer fuzz target

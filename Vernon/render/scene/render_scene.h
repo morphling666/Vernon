@@ -1,6 +1,7 @@
 #ifndef VERNON_RENDER_SCENE_H
 #define VERNON_RENDER_SCENE_H
 
+#include "render/scene/generational_table.h"
 #include "utils/option.hpp"
 #include "utils/result.hpp"
 #include "utils/types.h"
@@ -12,18 +13,6 @@
 #include <vector>
 
 namespace vernon::render {
-
-/// Generational reference to a row of an Engine table. Generation 0 never names a live row.
-template <typename Tag> struct TableHandle {
-    u32 index{std::numeric_limits<u32>::max()};
-    u32 generation{0};
-
-    bool valid() const { return generation != 0; }
-    friend bool operator==(TableHandle left, TableHandle right) {
-        return left.index == right.index && left.generation == right.generation;
-    }
-    friend bool operator!=(TableHandle left, TableHandle right) { return !(left == right); }
-};
 
 struct RenderProxyTag;
 struct GeometryTag;

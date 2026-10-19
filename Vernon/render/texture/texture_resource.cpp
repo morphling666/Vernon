@@ -2,6 +2,13 @@
 
 namespace vernon::render {
 
+std::shared_ptr<TextureResource> storageTextureResource(TextureStorage &storage, StorageTextureHandle allocation) {
+    auto resource = std::make_shared<TextureResource>();
+    resource->owner = &storage;
+    resource->allocation = allocation;
+    return resource;
+}
+
 Result<std::shared_ptr<TextureResource>, std::string>
 createTextureResource(TextureStorage &storage, const TextureCreateInfo &info, const SamplerDescriptor3D &sampler,
                       TextureUploads uploads, bool generate_mipmaps) {
@@ -9,10 +16,7 @@ createTextureResource(TextureStorage &storage, const TextureCreateInfo &info, co
     if (!allocation) {
         return Err(std::move(allocation).unwrap_err());
     }
-    auto resource = std::make_shared<TextureResource>();
-    resource->owner = &storage;
-    resource->allocation = std::move(allocation).unwrap();
-    return Ok(std::move(resource));
+    return Ok(storageTextureResource(storage, allocation.unwrap()));
 }
 
 Result<DeviceTextureHandle, std::string> TextureTrait::deviceHandle() const {

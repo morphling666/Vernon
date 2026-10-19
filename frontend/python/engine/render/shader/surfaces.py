@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import vernon_dsl as vd
 
-from .shading import DefaultLit, Unlit, xyz
+from .common import xyz
+from .shading import DefaultLit, Unlit
 from .surface import SurfaceInputs
 
 

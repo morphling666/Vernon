@@ -13,9 +13,12 @@ Vernon rendering uses two independent lower layers:
 - `VernonRuntimeCore` owns ProgramAsset reflection and binding plans. Vernon
   connects it to VernonRHI through `VernonRuntimeRHIAdapter`.
 
-RenderGraph / RenderPass naming is retired in favor of a heterogeneous
-**ExecutionGraph** / **ExecutableNode** (graphics, compute, autodiff vjp, or
-module). See [execution/design.md](../execution/design.md). Material, Scene, and
+The legacy node graph is a heterogeneous **ExecutionGraph** /
+**ExecutableNode** (graphics, compute, autodiff vjp, or module); its
+`render::RenderGraph` wrapper is removed and RenderSystem holds the
+ExecutionGraph itself. See [execution/design.md](../execution/design.md). The
+name `RenderGraph` now belongs only to the frame's declarative pass and
+texture graph ([frame_graph.md](frame_graph.md) section 14). Material, Scene, and
 asset policy remain Engine systems and must not move into RHI or RuntimeCore.
 Engine resources hold VernonRHI generational handles directly, so Runtime
 programs and native Engine rendering share one allocation and state tracker.
@@ -139,9 +142,19 @@ reject stale handles.
 
 `TextureStorage` owns allocation policy and deferred release while talking to
 `VernonRhiDevice` directly for image, view, and sampler operations. Native
-OpenGL IDs remain a temporary compatibility escape hatch for ImGui and legacy
-bind paths. Cube kinds and arrays are resident only. Texture buffers remain on
+OpenGL IDs remain a temporary compatibility escape hatch for legacy bind
+paths. Cube kinds and arrays are resident only. Texture buffers remain on
 their explicit legacy OpenGL view path.
+
+`TextureStorage::upload` writes regions of a live allocation, validated
+against the info it was created with, and does not regenerate mips. It exists
+for ImGui's font atlas, whose updates mark rectangles of a texture that draws
+recorded in earlier frames still read; recreating the atlas per update would
+re-upload it whole and drop the sets that cache it. Virtual and imported
+storage reject it. `ImportedTextureStorage` adopts an RHI image and view
+another owner created (a surface image) and only forgets them on release; a
+handle is valid only while the device still reports the image alive, so a
+stale adoption cannot outlive the surface's present.
 
 All five dimensions use dimension-parameterized texture, upload, and sampler
 descriptors. Each `TextureUploadDescriptor` identifies one mip and array
@@ -189,6 +202,12 @@ level, precomputed assets publish their payload count, and runtime generation
 must opt into the full count and both transfer capabilities.
 Native IDs, readback, and texture buffers remain explicit temporary OpenGL
 compatibility paths.
+
+Color content (diffuse, albedo, emissive maps) is stored as `rgba8_srgb`, so
+the sampler decodes to linear light and filtering and mip averaging happen in
+linear space. Shaders must therefore not gamma-decode color maps again
+(`pow(texture(...), 2.2)`); the only encode is the final display transform.
+`linear` content keeps its stored values unchanged.
 
 ## Render targets
 
@@ -253,6 +272,50 @@ sampler objects while issuing required state binds per draw; CUDA and CPU retain
 validated tensor allocations while marshalling launch arguments per invocation.
 Binding sets must outlive invocations created from them.
 
+### Per-draw binding sets
+
+A recorded pass (architecture section 8.3) binds some parameters once per
+draw, which instance slot state cannot hold. `ProgramBindingSet` therefore
+also seals the parameters it has bound into a VernonRuntime binding set,
+validated by the same rules; there is no second binding API in the Engine.
+
+- A sealed set is immutable. `update` on the `ProgramBindingSet` produces a
+  new sealed set on the next seal; recordings that already reference the old
+  one keep it alive until their invocation completes. The Runtime keeps the
+  caller's host pointer instead of copying, so `seal` copies host values into
+  the sealed set and retains device resources.
+- `ProgramGraphicsPipeline` holds its pass and source executables, because
+  the Runtime refuses to destroy an executable a pipeline or set still uses.
+- Every parameter of a recorded node still needs an invocation binding: for
+  a per-draw parameter it is the recording's initial binding, used by draws
+  no set covers. The FrameGraph binds a set for every per-draw parameter of
+  every draw, so it binds Engine-owned placeholders (a degenerate mesh, zero
+  object constants, a default material) as initial bindings instead of
+  asking VernonDSL to allow unbound per-draw parameters, which would touch
+  the Runtime's boundary binding and pass materialization. The cost is that
+  a draw missing a set draws the placeholder instead of failing, so
+  `FrameGraph::validate()` checks set coverage itself. Revisit if the
+  placeholders grow with the number of pass or geometry kinds.
+- A recorded node leaves its draw state unset. Setting both is rejected
+  instead of letting the recording silently win.
+- Sets are owned by the data they describe: one per mesh section for its
+  geometry binding group, one per material instance for its material group.
+  They are created at load or on change, never per frame.
+- A set is matched to a pipeline by parameter name and reflection, so one
+  geometry set serves the depth, shadow and forward pipelines.
+- Per-draw values must live in a binding group. The compiler will give each
+  top-level group its own descriptor set, table or argument buffer, so a set
+  covering exactly one group binds as one native object. That compiler cut is
+  deferred until a renderer needs it; until then every set composes
+  per-parameter native state. An ungrouped
+  per-draw parameter shares set 0 with pass-wide bindings and forces the
+  Runtime to compose that set per draw. Object constants are therefore the
+  per-object `ObjectData` binding group, and the view-projection is in the
+  pass-wide `ViewConstants`.
+- Per-draw resources are read-only in the frame invocation. A buffer a frame
+  node writes, such as skinned positions, is bound to the pass as a
+  pass-wide parameter and indexed per draw, not put in a per-draw set.
+
 ## External shader artifacts
 
 New VernonDSL graphics assets use `ProgramProvider` and version-1 Program
@@ -297,13 +360,49 @@ Long-term attachment begin/end and pipeline state belong on Program + RHI, not
 ImmediateTargets or Engine `glEnable`. Display vs HDR alpha contract:
 [execution/design.md](../execution/design.md).
 
-## HDR scene alpha (interim)
+## HDR scene alpha and the display target
 
-Until Program-backed producers and/or an opaque display resolve land, the editor
-may still composite HDR `color(0)` via ImGui. Interim Engine workarounds (force
-alpha after the graph; restore blend/depth after CubeMap Program) are migration
-tax only — do not extend them. Target design is in
-[execution/design.md](../execution/design.md).
+`Scene::renderTarget()` color 0 keeps whatever alpha the passes blended; it is
+not opacity. After the ExecutionGraph, `RenderSystem` runs the
+`pipelines/display_resolve` Program, which copies RGB into
+`Scene::displayTarget()` (`RGBA8UNorm`) with a = 1. UI presents the display
+target only, because ImGui multiplies by texel alpha. Golden tests capture the
+HDR target, so translucent passes stay covered by the comparison.
+
+The resolve runs after the Scene immediate scope finishes and leaves its own
+framebuffer bound, so no consumer may inherit the framebuffer binding. Windows
+are VernonRHI surfaces that only `UiRenderer` writes: each frame its `imgui`
+pass clears an acquired surface image and draws ImGui into it, and the RHI's
+present blit is the only write to framebuffer 0
+([frame_graph.md](frame_graph.md) section 17).
+
+## ImGui renderer
+
+- `ImDrawIdx` is 32-bit through `IMGUI_USER_CONFIG`
+  (`arch/ui_system/imgui_config.h`), set by the root `CMakeLists.txt` for every
+  translation unit, because ImGui is a submodule whose `imconfig.h` is not
+  edited and a translation unit with another `ImDrawIdx` would break the ODR.
+- `ImTextureID` is the address of the shown texture's `TextureResource`. Every
+  holder of a key (the frame's registrations, ImGui's managed textures, a
+  window's cached set) also holds the resource, so an address cannot be reused
+  while a key for it is alive.
+- Texture sets are cached per window, not per renderer: a sealed set belongs
+  to one pipeline, and each window's graph conforms its own. A window drops a
+  cached set after a frame that did not draw it; draws already recorded retain
+  the set and its texture until their frame retires, so ImGui's
+  `WantDestroy` releases the atlas at once.
+- The renderer does not call `RenderPlatformWindowsDefault`: the SDL3
+  backend's `Platform_SwapBuffers` would swap secondary windows a second time
+  after the RHI present.
+
+Runtime draws set their own fixed-function state and leave it behind, while
+legacy Engine passes assume one baseline. `ImmediateTargets::establishDrawState`
+is the single definition of that baseline: `RenderSystem::update` calls it
+before the ExecutionGraph (the previous frame's Programs ran since) and a
+legacy pass calls it after each Program it invokes. It resets every state the
+Runtime GL adapter sets, through the non-indexed calls, so per-attachment
+blend and masks of a multiple-target pass are reset too. It is migration tax:
+new passes are Programs and need no baseline.
 
 ## RenderScene proxies
 
@@ -332,6 +431,257 @@ the section count appends a new span and leaves a hole, and the array is
 compacted once holes outnumber live entries. Spans therefore stay contiguous
 per proxy, which is the GPU table layout.
 
+## Frames in flight
+
+`FrameGraph` submits each frame asynchronously and keeps two pending, waiting
+for frame f - 2 before recording frame f (VernonDSL
+`pipelined_submission.md` section 14.3). The depth is fixed at two: one frame
+records on the CPU while the previous one runs on the GPU, and a third would
+only add latency. The Runtime retains every resource a pending frame bound,
+so the engine keeps no per-frame copies of buffers, sets or attachments, and
+consecutive frames share attachments in queue order. Rejected: engine-owned
+fences or per-frame resource rings, which would duplicate the Runtime's
+lifetime authority. `ProgramInvocationOptions::completion` selects the mode
+for any invocation, and `ProgramSubmission` is the RAII handle to its work.
+
+Every frame requests scope timings (VernonDSL `gpu_profiling.md`), and the
+wait for frame f - 2 reads them into `RenderGraphTelemetry::timings` as one
+span per graphics pass and one per run of consecutive compute passes, since
+the Runtime does not report which canonical nodes each compute pass became.
+The two timer edges per pass cost far less than a frame, so
+profiling needs no switch; devices without timers report no timings. A
+missing pass scope is an error, not a gap, because every pass always runs.
+Forward draws sit in one debug group per run of a material instance, labelled
+with its asset id; the depth pass has no groups, since its draws share a few
+pipelines and their material is only the mask. Timings are read from the
+submission, so they require asynchronous completion.
+
+## Render graph
+
+The frame is a generic `RenderGraph` on which features declare passes and
+textures (frame_graph.md section 14). The choices: passes are ordered by
+stage and insertion, not by a dependency sort, because several passes write
+the HDR color and their order has to be stated anyway; unused outputs are
+compile errors rather than culled passes, because the topology is compiled
+once from the settings; images stay bound rather than linked; and runs of
+compute passes are timed as one span until the Runtime reports which
+canonical nodes each graph node became.
+
+## Cascaded shadow maps
+
+The directional light's shadows on the fallback tier are cascaded shadow maps
+rendered by one recorded `shadow` node, the frame's first. All cascades share
+one `D32Float` atlas, two tiles per row; a cascade switch records a viewport,
+a scissor and the cascade's sealed `cascade.constants` set, so the node count
+does not depend on the cascade count. `ShadowSettings` (cascades, tile
+resolution) fix the atlas and are part of `FrameSettings`; the shaders are
+compiled for at most four.
+
+- **Splits:** the practical split scheme (Zhang et al. 2006, "Parallel-Split
+  Shadow Maps"), lambda 0.75 between logarithmic and uniform splits, over
+  [near, min(shadow distance, far)]. Each cascade after the first starts a
+  blend band (10% of the previous cascade's range) early, so the receivers
+  that cross-fade into it are inside it.
+- **Stable fitting** (Valient 2008, "Stable Rendering of Cascaded Shadow
+  Maps", ShaderX6): each cascade is the bounding sphere of its slice, fitted
+  in view space from the projection alone. `FrameView` keeps the view
+  rotation and the projection apart for this: a sphere fitted through an f32
+  view-projection picked up rotation rounding that resized cascades while the
+  camera turned. Radii are rounded up to 1/64 and the light basis depends on
+  the light direction only. Box centers snap to a world-anchored light-space
+  texel grid in f64, so camera motion moves casters by whole texels. Matrices
+  are camera-relative, so planet-scale positions never enter f32.
+- **Near plane:** scene-fitted instead of depth clamp (pancaking), because no
+  Runtime backend supports `rasterization.depth_clamp`. A caster drawn into a
+  cascade moves its near plane toward the light until it contains the
+  caster, by at most `FrameShadows::caster_distance` beyond the box; casters
+  further away do not draw into it. The cost is depth precision. Revisit
+  when the backends support depth clamp.
+- **Bias:** slope-scaled raster bias 2.0 with culling off, plus a receiver
+  normal offset of `normal_offset` texels of its cascade scaled by
+  (1 - n·l), clamped to at least 1/8. A surface facing the light has no depth
+  slope, so without the floor nothing would cover the rounding between the
+  receiver matrices and the rasterized caster depth, and the whole surface
+  would flip between lit and shadowed with the sun's angle.
+- **Filtering:** a 4x4 `texel_load` tent PCF, equal to the mean of a 3x3 grid
+  of bilinearly filtered comparisons, clamped to the cascade's tile. It is
+  hand-written because VernonDSL has no comparison samplers; hardware PCF
+  would take four filtered taps.
+- **Receivers:** visibility scales the direct radiance of the per-pixel
+  `Lighting` passed to `shade`, so the shading-model contract is unchanged.
+  Proxies opt in with `ProxyFlags::CastShadow` and `ReceiveShadow`; casters
+  outside the view still draw into the cascades they reach.
+
+## Object IDs
+
+The forward pass writes an `r32_uint` object ID at color location 1, next to
+the HDR color, so picking costs one more target write instead of a separate
+pass (VernonDSL `specs/program/integer_targets.md`). The ID is the proxy's
+slot index + 1, and 0 means no object, which is also the clear value. A proxy
+without `ProxyFlags::Selectable` writes 0, so it still occludes what is behind
+it but cannot be picked. The ID is an object constant, so a flags change
+rebuilds the object set like a transform change. The ID carries no
+generation: a reader resolves the slot to the proxy that holds it at readback,
+so a slot reused since the frame was rendered reads as its new proxy. The frame exposes the target as
+`FrameGraph::objectIds()`, and callers read it with `captureUIntTexels`;
+there is no pick query yet.
+
+## Translucency
+
+On the fallback tier, translucent and additive sections draw in one recorded
+`translucent` node after forward. They are sorted per section, farthest
+first, by the f64 squared distance from the camera to the proxy's
+world-bounds center, and sections at equal distance draw in ascending
+(proxy slot << 32 | section) order, so the order is deterministic. This is
+the standard per-object sort; intersecting or self-overlapping translucent
+surfaces can still composite out of order. Order-independent transparency
+(weighted blended OIT, McGuire and Bavoil 2013) is the high tier's choice and
+is not on this tier.
+
+- **Blend:** translucent composites with (SOURCE_ALPHA, ONE_MINUS_SOURCE_ALPHA)
+  and additive with (SOURCE_ALPHA, ONE). Alpha accumulates coverage with
+  (ONE, ONE_MINUS_SOURCE_ALPHA) in both.
+- **Depth:** tested LESS_EQUAL against the prepass depth and never written, so
+  opaque surfaces hide blended ones and blended surfaces never hide each other.
+- **Object IDs:** blended pipelines set write mask 0 on the ID target, so IDs
+  keep naming the nearest opaque or masked surface; this matches the high
+  tier, where the visibility buffer holds only opaque geometry. An integer
+  target cannot blend in any case.
+- **Shadows:** blended sections do not cast, and a proxy with only blended
+  sections does not extend the cascades' near planes. They receive shadows
+  through the same constants as forward.
+- **Always-cooked bundles:** the builtin `unlit_translucent` and
+  `unlit_additive` materials guarantee that both contexts are cooked for
+  `UnlitSurface`. The first is also the translucent node's own variant.
+
+## Atmosphere
+
+The `Atmosphere` sky is Hillaire 2020 ("A Scalable and Production Ready Sky
+and Atmosphere Rendering Technique", EGSR): Rayleigh and Mie scattering with
+exponential densities, an ozone tent, and an Earth-like default medium. Four
+compute LUTs, all `RGBA16Float`, are recomputed every frame:
+
+- **Transmittance** 256x64, parameterized as Bruneton and Neyret 2008 so
+  rays below the horizon are never stored; 40 midpoint steps.
+- **Multiple scattering** 32x32 over (sun cos zenith, height): the second
+  order with an isotropic phase, and every further order as the geometric
+  series 1 / (1 - f_ms). The sphere integral is split at the planet's
+  horizon, where the integrand jumps, into 8 sky rows (clustered toward it)
+  and 8 ground rows, times 8 azimuths.
+- **Sky view** 192x108 for the camera's height, with Hillaire's non-linear
+  latitude densest at the horizon so sky and ground never filter into each
+  other; 30 steps clustered at the camera.
+- **Aerial perspective** 32^3 froxels over the view; slice k ends
+  (k + 0.5)^2 / 32 * 4 km away, so slices are densest near the camera and the
+  last reaches about 124 km. Each slice integrates 4 sub-steps.
+
+Every march integrates each step energy-conservingly (Hillaire 2015, "Physically
+Based and Unified Volumetric Rendering in Frostbite"). Choices:
+
+- **Per-frame LUTs** rather than cached ones: their cost is far below a
+  frame, and a sun or medium change needs no invalidation logic.
+- **Camera above the atmosphere:** the view's LUTs only hold views from
+  inside it, so the sky node marches each pixel from where its ray enters.
+- **f64 host values:** the camera height and the sun's transmittance to
+  surfaces are formed on the host, because a difference of two planet radii
+  in f32 loses meters. Positions relative to the planet center are in
+  kilometers.
+- **Surfaces** receive the sun's radiance times its transmittance at the
+  camera's height, or at the ground below the camera when it is above the
+  atmosphere, since from orbit the surfaces it sees are on the ground. Clamping
+  to the top instead would light them with unattenuated sun. Per-pixel
+  transmittance would need
+  the transmittance LUT in every surface Program.
+- **The sun disk** is a uniform disk whose luminance is the transmitted
+  illuminance over its solid angle, 1 / (2 pi (1 - cos r)).
+- **Translucent surfaces** draw after the sky node, so aerial perspective
+  does not haze them. Applying it in the translucent contexts is the fix if
+  distant glass shows it.
+- **Sampling:** one bilinear sampler clamped on all three axes serves every
+  LUT, so the volume's last slice never blends with its first.
+- **GL 4.3:** the LUTs are storage images written by compute shaders, which
+  OpenGL has from 4.3. Drivers such as NVIDIA's create exactly the requested
+  core version, so the window asks for 4.6 down to 3.3 and takes the first
+  that succeeds.
+
+## Post-processing
+
+The FrameGraph's HDR color reaches the display target through two nodes: the
+`post` compute Module (`pipelines/post/process`) builds the bloom chain and
+adapts the exposure, and the `display` pipeline (`pipelines/post/display`)
+composites bloom, exposes, tone maps and dithers to `RGBA8UNorm`.
+
+- **Bloom** (Jimenez 2014, "Next Generation Post Processing in Call of Duty:
+  Advanced Warfare"): 6 `RGBA16Float` levels, level k sized
+  ceil(extent / 2^(k + 1)), so odd extents never lose an edge and no level
+  reaches zero. The downsample is the 13-tap filter of five overlapping
+  boxes; on level 0 the boxes are weighted by 1 / (1 + luma) (Karis 2013),
+  so a single bright texel cannot flicker through the chain. The upsample
+  adds a 3x3 tent of the coarser level into each level in place, so level 0
+  ends holding the sum of all six levels; display divides it by 6, so a
+  uniform image is unchanged by bloom, and lerps toward it by
+  `FramePost::bloom_intensity` (default 0.04). In-place accumulation needs no
+  second image per level.
+- **One Module, frame-owned levels:** the kernels are specialized by the
+  level's extent divisor, and the FrameGraph owns the level images and passes
+  each level's group count as a value, so a resize rebinds images and values
+  and never recooks or relinks.
+- **Metering:** a 128-bin histogram of log2 luminance over [-16, 16] of bloom
+  level 0, which is already low-passed and half resolution. Each workgroup
+  counts its tile in shared memory before one device atomic per bin. The
+  target is the mean log2 luminance of the texels ranked between
+  `low_fraction` (0.1) and `high_fraction` (0.9), so dark corners and
+  highlights do not drive it, as EV100 = log2 L + 3 (ISO 100, K = 12.5),
+  clamped to [`min_ev100`, `max_ev100`].
+- **Exposure** (Lagarde and de Rousiers 2014, "Moving Frostbite to PBR"):
+  scale = 2^(compensation - EV100) / 1.2. `ExposureMode::Fixed` uses
+  `fixed_ev100` and snaps to it.
+- **Eye adaptation:** EV100 approaches the target exponentially,
+  1 - exp(-dt * speed), with `speed_up` when the target is brighter and
+  `speed_down` when darker; the first frame snaps. The host passes the frame's
+  delta seconds, and 0 holds the adapted value, which makes frames
+  reproducible in tests.
+- **Exposure state** is one `RGBA32Float` texel the FrameGraph owns (adapted
+  EV100, scale, whether adapted). Post updates it in place and display loads
+  it. It is an image because VernonDSL links tensors between graph nodes only
+  through output boundaries and rejects writable aliasing between distinct
+  Storages, while one image bound to several nodes is ordered by node order
+  (frame_graph.md section 3). UE and HDRP keep their exposure in a 1x1
+  texture as well.
+- **Tone mapping:** AgX (Sobotka) through Wrensch's 2023 polynomial fit:
+  inset matrix, log2 encoding over [-12.47, 4.03] EV, the sixth-order
+  sigmoid, outset matrix. The fit's output is already display-encoded, so it
+  is written to the `RGBA8UNorm` target without a further power 2.2. Middle
+  grey 0.18 maps to 0.498. AgX was chosen over ACES fits because it
+  desaturates highlights toward white instead of skewing hues.
+- **Dither:** interleaved gradient noise (Jimenez 2014) of half an 8-bit step
+  either way breaks the bands quantization draws in the sky's gradients.
+- **GLSL:** both cook for GLSL 4.30, as every built-in pipeline does
+  (frame_graph.md section 16); the compute Module needs it anyway.
+
+`pipelines/display_resolve` remains the legacy `RenderSystem`'s resolve until
+the editor and Python graphs switch to the FrameGraph.
+
+## Image row order
+
+VernonDSL stores image row 0 at normalized device y = +1 on every target; the
+legacy OpenGL passes store their bottom row first. So:
+
+- `captureTexture`, `captureFloatTexels` and `captureUIntTexels` return
+  storage order, top row first for everything a VernonDSL Program renders.
+  `captureLegacyTexture`, and `captureRenderTarget` for legacy render
+  targets, flip what the legacy passes render. They are removed with those
+  passes.
+- Shadow receiver matrices map light-space up to a cascade tile's first row,
+  where the shadow pass rasterizes it.
+- `CubeMapEnvironmentPass` draws its Program into a legacy scene target, so
+  it negates the projection's y and writes in the legacy passes' row order.
+  The flip goes with the legacy path.
+- Rejected: a row-origin flag on `Texture2D` (hidden state that both kinds
+  of producer may write into one texture), and rendering the frame graph
+  bottom-first (against VernonDSL's convention, so every new fullscreen
+  pass would have to flip too).
+
 ## Materials
 
 Material and MaterialInstance are JSON assets beside the texture and cube-map
@@ -353,8 +703,9 @@ can drift.
 ### Cook partitioning
 
 A bundle is one (context, surface type) pair, with one variant per geometry
-kind. Contexts that do not read the surface, depth and later masked raster,
-are one bundle each, keyed by geometry kind only. Bundle ids follow from the
+kind. Contexts that do not read the surface, depth, shadow and their masked
+variants (`masked_depth`, `masked_shadow`), are one bundle each, keyed by
+geometry kind only. Bundle ids follow from the
 pair: `programs/materials/<context>/<identity with '.' and ':' as '/'>` and
 `programs/materials/<context>` for geometry-only contexts. C++ derives the id
 the same way, so there is no cooked index to go stale.
@@ -365,7 +716,8 @@ the same way, so there is no cooked index to go stale.
   bundle stays bounded.
 - The cooker enumerates contexts from the blends of the materials that use a
   surface: Opaque and Masked need `forward`, Translucent `translucent`,
-  Additive `additive`. `depth` is cooked whenever any material is.
+  Additive `additive`. The geometry-only contexts are cooked whenever any
+  material is, so the frame never depends on which blends the content uses.
 - A Program id may be mounted only once, yet the builtin materials and an
   application's content cook into separate roots. A content cook therefore
   names the builtin materials as `provided` (`--provided`, CMake
@@ -373,10 +725,9 @@ the same way, so there is no cooked index to go stale.
   and leaves them out, so a content material on a library surface reuses the
   builtin bundle and `depth` exists once.
 - Material bundles target GLSL 4.30 / GLSL ES 3.10 at least, because geometry
-  kinds pull vertices from storage buffers. The Engine window still asks for a
-  3.3 core context and relies on drivers returning a newer one; the phase-2
-  frame must request 4.3 explicitly. macOS OpenGL stops at 4.1 and cannot run
-  these Programs, which phase 4 (Metal) resolves.
+  kinds pull vertices from storage buffers, so OpenGL needs 4.3 (Atmosphere,
+  "GL 4.3"). macOS OpenGL stops at 4.1 and cannot run these Programs, which
+  phase 4 (Metal) resolves.
 
 ### C++ side
 
@@ -420,6 +771,16 @@ write, so it shades each pixel once and masked materials need no discard in
 the forward Program; the prepass alone clips them. `EQUAL` also holds under
 either clip-space depth convention, so the reverse-Z decision stays with the
 phase-2 frame. Translucent and additive test depth without writing it.
+
+Masked raster (`masked_depth`) is one Program per geometry kind, not per
+material: its `OpacityMask` binding group holds the standardized mask data,
+a one-hot channel selector and the cutoff as constants, so a material's
+`opacity_mask` is bound data and no surface code runs in the prepass. It
+samples the mask with the mask texture's own sampler, because the material
+schema gives the mask no sampler and the texture asset already owns one. It
+discards when the selected channel is below the cutoff. Materials whose
+opacity needs surface code would get their own raster Program (architecture
+section 6).
 `EQUAL` needs the prepass and forward Programs to produce bit-identical
 positions; VernonDSL marks every vertex position output `invariant` for this
 (VernonDSL `specs/compiler/design.md`), and both context templates compute it
@@ -428,8 +789,11 @@ with the same expression.
 Geometry binding groups carry their index range (`first_index`,
 `base_vertex`) and fetch from `vertex_index` starting at zero. HLSL
 `SV_VertexID` excludes the draw's first vertex while GLSL and SPIR-V include
-it, so a draw-offset contract would not be portable.
+it, so a draw-offset contract would not be portable. Recorded passes therefore
+draw mesh sections with a non-indexed `draw` of `index_count` vertices and
+the section's geometry set; `draw_indexed` is not used by material contexts.
 
-`DrawConstants` hold a camera-relative model matrix and a rotation-only
-view-projection, both computed on the CPU in f64 on the fallback tier, so
-planet-scale positions never reach the GPU as absolute f32.
+`ObjectConstants` and `ViewConstants` carry the f64 object origin and camera
+position as f32 high and low parts, and the view-projection is rotation-only,
+so planet-scale positions never reach the GPU as absolute f32
+(frame_graph.md section 4).

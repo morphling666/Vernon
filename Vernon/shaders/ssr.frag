@@ -112,9 +112,8 @@ float GetGBufferuShadow(vec2 uv) {
 }
 
 vec3 GetGBufferDiffuse(vec2 uv) {
-    vec3 diffuse = texture(uGDiffuse, uv).xyz;
-    diffuse = pow(diffuse, vec3(2.2));
-    return diffuse;
+    // The G-buffer stores linear albedo: the geometry pass samples rgba8_srgb color maps.
+    return texture(uGDiffuse, uv).xyz;
 }
 
 /*

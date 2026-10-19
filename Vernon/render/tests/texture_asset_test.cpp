@@ -188,6 +188,19 @@ TEST(TextureAssetTest, ColorMipsAverageLinearLightAndNormalMipsStayUnitLength) {
     EXPECT_NEAR(texel[2], 218, 2);
 }
 
+TEST(TextureAssetTest, UniformColorKeepsItsValueAcrossEveryMipLevel) {
+    TemporaryAssetRoot root;
+    root.writeImage("gray.png", solid(8, {128, 64, 200}));
+    nlohmann::json gray = manifest("textures/gray", "2d", "color");
+    gray["source"] = "gray.png";
+    auto data = compileManifest(root, root.writeJson("gray.texture.json", gray));
+    ASSERT_TRUE(data) << data.unwrap_err();
+    ASSERT_EQ(data.unwrap().info.mip_levels, 4U);
+    for (u32 mip = 0; mip < data.unwrap().info.mip_levels; ++mip) {
+        EXPECT_EQ(rgba8(data.unwrap(), mip, 0, 0, 0), (std::array<u8, 4>{200, 64, 128, 255})) << "mip " << mip;
+    }
+}
+
 TEST(TextureAssetTest, Compiles2DArrayLayersInManifestOrder) {
     TemporaryAssetRoot root;
     nlohmann::json json = manifest("textures/layers", "2d_array", "linear");

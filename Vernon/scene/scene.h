@@ -6,9 +6,9 @@
 #include "geometry/voronoi/delaunay3D.h"
 #include "procedual_generator/terrain.h"
 #include "render/camera.h"
+#include "render/executable_node.h"
 #include "render/light/light.h"
 #include "render/pass/render_group.h"
-#include "render/render_graph.h"
 #include "render/render_target.h"
 #include "scene/coordinator.h"
 #include "utils/container.h"
@@ -46,7 +46,11 @@ public:
     const std::string &name() const { return name_; }
     int width() const;
     int height() const;
+    /// HDR lighting target. Its alpha is whatever the passes blended and is not opacity.
     const render::RenderTarget &renderTarget() const { return render_target_; }
+    /// Opaque RGBA8 copy of renderTarget() color 0 (a = 1), resolved by RenderSystem after the render graph.
+    /// UI must present this target: ImGui multiplies by texel alpha.
+    const render::RenderTarget &displayTarget() const { return display_target_; }
     void resize(int width, int height);
 
     /// \brief add object which will be auto managed and rendered
@@ -159,6 +163,7 @@ private:
     std::string name_;
 
     render::RenderTarget render_target_;
+    render::RenderTarget display_target_;
     render::RenderContext render_context_;
     // renderers
     std::vector<std::unique_ptr<render::Renderer>> renderers_;

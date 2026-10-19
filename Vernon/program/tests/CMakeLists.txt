@@ -31,7 +31,24 @@ vernon_add_program_asset(
     opengl
     OUTPUT_DIRECTORY
     "${VERNON_PROGRAM_TEST_ASSET_ROOT}/opengl_triangle")
-target_link_libraries(ProgramGraphicsTests PRIVATE ProgramTestOpenGLTriangle)
+vernon_add_program_asset(
+    ProgramTestOpenGLRecordedOpaque
+    SOURCE
+    "${_vernon_test_programs}:recorded_opaque"
+    TARGET
+    opengl
+    OUTPUT_DIRECTORY
+    "${VERNON_PROGRAM_TEST_ASSET_ROOT}/opengl_recorded_opaque")
+vernon_add_program_asset(
+    ProgramTestOpenGLRecordedBlended
+    SOURCE
+    "${_vernon_test_programs}:recorded_blended"
+    TARGET
+    opengl
+    OUTPUT_DIRECTORY
+    "${VERNON_PROGRAM_TEST_ASSET_ROOT}/opengl_recorded_blended")
+target_link_libraries(ProgramGraphicsTests PRIVATE ProgramTestOpenGLTriangle ProgramTestOpenGLRecordedOpaque
+                                                   ProgramTestOpenGLRecordedBlended)
 
 # The cooker emits host CPU objects, which a cross build cannot link.
 if(NOT CMAKE_CROSSCOMPILING)

@@ -182,6 +182,8 @@ include_directories(Vernon)
 include_directories(Vernon/external/v-hacd/include)
 include_directories(Vernon/external/imgui)
 include_directories(Vernon/external/imgui/backends)
+# Every translation unit that includes imgui.h must see the same configuration.
+add_compile_definitions(IMGUI_USER_CONFIG="arch/ui_system/imgui_config.h")
 
 # external include
 include_directories(${eigen_SOURCE_DIR})
@@ -450,15 +452,67 @@ include(cmake/IncludeProgram.cmake)
 # Cooked built-ins mirror assets/builtin/ under the build tree; createEngineAssetConfig() mounts both roots, and
 # duplicate asset ids across them are rejected.
 set(VERNON_COOKED_ASSET_DIR "${CMAKE_BINARY_DIR}/assets")
-vernon_add_program_asset(
-    VernonBuiltinCubeMap
-    SOURCE
-    "${CMAKE_SOURCE_DIR}/frontend/python/engine/render/shader/cube_map.py:cube_map_asset"
-    TARGET
-    opengl
-    OUTPUT_DIRECTORY
-    "${VERNON_COOKED_ASSET_DIR}/builtin/shaders/cube_map")
-target_link_libraries(VCore PRIVATE VernonBuiltinCubeMap)
+set(VERNON_SHADER_LIBRARY "${CMAKE_SOURCE_DIR}/frontend/python/engine/render/shader")
+file(
+    GLOB
+    VERNON_SHADER_LIBRARY_SOURCES
+    CONFIGURE_DEPENDS
+    "${VERNON_SHADER_LIBRARY}/*.py")
+# Each entry is <target suffix>|<declaration under the shader library>|<directory under builtin/shaders>.
+foreach(
+    pipeline IN
+    ITEMS "CubeMap|cube_map.py:cube_map_asset|cube_map"
+          "DisplayResolve|display_resolve.py:display_resolve_asset|display_resolve"
+          "SkyCubeMap|sky.py:cube_map_sky_asset|sky/cube_map"
+          "SkyAtmosphere|sky.py:atmosphere_sky_asset|sky/atmosphere"
+          "SkyTransmittance|atmosphere.py:transmittance_asset|sky/transmittance"
+          "SkyMultiScattering|atmosphere.py:multi_scattering_asset|sky/multi_scattering"
+          "SkyView|atmosphere.py:sky_view_asset|sky/sky_view"
+          "SkyAerialPerspective|atmosphere.py:aerial_perspective_asset|sky/aerial_perspective"
+          "PostProcess|post.py:post_process_asset|post/process"
+          "PostDisplay|post.py:display_asset|post/display"
+          "EditorOutline|outline.py:outline_asset|editor/outline"
+          "EditorDebugLines|debug.py:debug_lines_asset|editor/debug_lines"
+          "EditorImGui|imgui.py:imgui_asset|editor/imgui")
+    string(
+        REPLACE "|"
+                ";"
+                pipeline
+                "${pipeline}")
+    list(
+        GET
+        pipeline
+        0
+        suffix)
+    list(
+        GET
+        pipeline
+        1
+        declaration)
+    list(
+        GET
+        pipeline
+        2
+        directory)
+    vernon_add_program_asset(
+        VernonBuiltin${suffix}
+        SOURCE
+        "${VERNON_SHADER_LIBRARY}/${declaration}"
+        TARGET
+        opengl
+        COOK_OPTIONS
+        # The fallback tier's OpenGL 4.3 has the storage buffers debug lines read, as materials.py's
+        # MINIMUM_TARGET_OPTIONS.
+        --opengl-version
+        430
+        OUTPUT_DIRECTORY
+        "${VERNON_COOKED_ASSET_DIR}/builtin/shaders/${directory}"
+        PYTHON_PATH
+        "${CMAKE_SOURCE_DIR}/frontend/python"
+        DEPENDS
+        ${VERNON_SHADER_LIBRARY_SOURCES})
+    target_link_libraries(VCore PRIVATE VernonBuiltin${suffix})
+endforeach()
 include(cmake/VernonMaterialPrograms.cmake)
 vernon_add_material_programs(
     VernonBuiltinMaterialPrograms
@@ -481,6 +535,7 @@ target_link_libraries(
     VCore
     PUBLIC VernonRenderScene
            VernonRenderMaterial
+           VernonRenderFrame
            VernonSerialization
            VernonTextureAssetFormat)
 target_compile_definitions(VCore PRIVATE VERNON_COOKED_ASSET_DIR="${VERNON_COOKED_ASSET_DIR}/")

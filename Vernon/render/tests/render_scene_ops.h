@@ -1,6 +1,7 @@
 #ifndef VERNON_RENDER_TESTS_RENDER_SCENE_OPS_H
 #define VERNON_RENDER_TESTS_RENDER_SCENE_OPS_H
 
+#include "render/scene/geometry_table.h"
 #include "render/scene/render_scene.h"
 
 #include <algorithm>
@@ -79,7 +80,18 @@ private:
         Consume,
         Stale,
         Invalid,
+        AddGeometry,
+        RemoveGeometry,
+        SetGeometryRow,
+        StaleGeometry,
+        InvalidGeometry,
         Count,
+    };
+
+    struct ModelGeometry {
+        GeometryHandle handle;
+        u64 revision{};
+        usize sections{};
     };
 
     static constexpr usize max_proxies = 192;
@@ -226,6 +238,16 @@ private:
             return stale(reader);
         case Op::Invalid:
             return invalid(reader);
+        case Op::AddGeometry:
+            return addGeometry(reader);
+        case Op::RemoveGeometry:
+            return removeGeometry(reader);
+        case Op::SetGeometryRow:
+            return setGeometryRow(reader);
+        case Op::StaleGeometry:
+            return staleGeometry(reader);
+        case Op::InvalidGeometry:
+            return invalidGeometry(reader);
         case Op::Count:
             break;
         }
@@ -349,6 +371,163 @@ private:
         return Ok(unit);
     }
 
+    static GeometryDesc geometryDesc(ByteReader &reader) {
+        auto mesh = std::make_shared<StaticMeshData>();
+        const u32 vertices = 1U + reader.byte() % 8U;
+        for (u32 vertex = 0; vertex < vertices; ++vertex) {
+            mesh->positions.insert(mesh->positions.end(), {reader.unit(), reader.unit(), reader.unit()});
+            mesh->normals.insert(mesh->normals.end(), {0.0F, 0.0F, 1.0F});
+            mesh->uvs.insert(mesh->uvs.end(), {reader.unit(), reader.unit()});
+        }
+        const u32 triangles = 1U + reader.byte() % 4U;
+        for (u32 corner = 0; corner < triangles * 3; ++corner) {
+            mesh->indices.push_back(reader.byte() % vertices);
+        }
+        GeometryDesc desc;
+        desc.mesh = std::move(mesh);
+        const u32 sections = 1U + reader.byte() % 3U;
+        for (u32 section = 0; section < sections; ++section) {
+            const u32 first = reader.byte() % triangles;
+            const u32 count = 1U + reader.byte() % (triangles - first);
+            desc.sections.push_back({first * 3, count * 3, 0});
+        }
+        return desc;
+    }
+
+    Option<usize> pickGeometry(ByteReader &reader) const {
+        if (geometries_.empty()) {
+            return none;
+        }
+        return static_cast<usize>(reader.word() % geometries_.size());
+    }
+
+    Result<Unit, std::string> addGeometry(ByteReader &reader) {
+        const GeometryDesc desc = geometryDesc(reader);
+        if (geometries_.size() >= max_proxies) {
+            return Ok(unit);
+        }
+        auto handle = geometry_.add(desc);
+        if (!handle) {
+            return fail("GeometryTable::add rejected a valid description: " + handle.unwrap_err());
+        }
+        if (std::find(stale_geometries_.begin(), stale_geometries_.end(), handle.unwrap()) != stale_geometries_.end()) {
+            return fail("GeometryTable::add reissued a stale handle");
+        }
+        geometries_.push_back(
+            {handle.unwrap(), geometry_.find(handle.unwrap()).unwrap().get().revision, desc.sections.size()});
+        return Ok(unit);
+    }
+
+    Result<Unit, std::string> removeGeometry(ByteReader &reader) {
+        const auto index = pickGeometry(reader);
+        if (!index) {
+            return Ok(unit);
+        }
+        if (!geometry_.remove(geometries_[*index].handle)) {
+            return fail("GeometryTable::remove rejected a live handle");
+        }
+        stale_geometries_.push_back(geometries_[*index].handle);
+        geometries_[*index] = geometries_.back();
+        geometries_.pop_back();
+        return Ok(unit);
+    }
+
+    Result<Unit, std::string> setGeometryRow(ByteReader &reader) {
+        const auto index = pickGeometry(reader);
+        const GeometryDesc desc = geometryDesc(reader);
+        if (!index) {
+            return Ok(unit);
+        }
+        ModelGeometry &model = geometries_[*index];
+        if (!geometry_.set(model.handle, desc)) {
+            return fail("GeometryTable::set rejected a valid description");
+        }
+        const u64 revision = geometry_.find(model.handle).unwrap().get().revision;
+        if (revision <= model.revision) {
+            return fail("GeometryTable::set did not advance the row revision");
+        }
+        model.revision = revision;
+        model.sections = desc.sections.size();
+        return Ok(unit);
+    }
+
+    Result<Unit, std::string> staleGeometry(ByteReader &reader) {
+        if (stale_geometries_.empty()) {
+            return Ok(unit);
+        }
+        const GeometryHandle handle = stale_geometries_[reader.word() % stale_geometries_.size()];
+        if (geometry_.contains(handle) || geometry_.find(handle) || geometry_.remove(handle) ||
+            geometry_.set(handle, geometryDesc(reader))) {
+            return fail("a stale geometry handle reached a live row");
+        }
+        return Ok(unit);
+    }
+
+    Result<Unit, std::string> invalidGeometry(ByteReader &reader) {
+        GeometryDesc desc = geometryDesc(reader);
+        auto mesh = std::make_shared<StaticMeshData>(*desc.mesh);
+        switch (reader.byte() % 8U) {
+        case 0:
+            desc.mesh = nullptr;
+            break;
+        case 1:
+            desc.sections.clear();
+            break;
+        case 2:
+            desc.sections.front().index_count = 2;
+            break;
+        case 3:
+            desc.sections.front().first_index = static_cast<u32>(mesh->indices.size());
+            break;
+        case 4:
+            desc.sections.front().base_vertex = mesh->vertexCount();
+            break;
+        case 5:
+            mesh->positions.front() = std::numeric_limits<f32>::infinity();
+            break;
+        case 6:
+            mesh->normals.pop_back();
+            break;
+        default:
+            mesh->indices.front() = mesh->vertexCount();
+            desc.sections = {{0, static_cast<u32>(mesh->indices.size()), 0}};
+            break;
+        }
+        if (desc.mesh != nullptr) {
+            desc.mesh = std::move(mesh);
+        }
+        const usize before = geometry_.size();
+        if (geometry_.add(desc) || geometry_.size() != before) {
+            return fail("GeometryTable::add accepted an invalid description");
+        }
+        if (const auto index = pickGeometry(reader)) {
+            const ModelGeometry &model = geometries_[*index];
+            if (geometry_.set(model.handle, desc) ||
+                geometry_.find(model.handle).unwrap().get().revision != model.revision) {
+                return fail("GeometryTable::set accepted an invalid description");
+            }
+        }
+        return Ok(unit);
+    }
+
+    Result<Unit, std::string> checkGeometry() const {
+        auto valid = geometry_.validate();
+        if (!valid) {
+            return fail("GeometryTable::validate: " + valid.unwrap_err());
+        }
+        if (geometry_.size() != geometries_.size()) {
+            return fail("geometry row count differs from the model");
+        }
+        for (const ModelGeometry &model : geometries_) {
+            const auto row = geometry_.find(model.handle);
+            if (!row || row.unwrap().get().revision != model.revision ||
+                row.unwrap().get().value.sections.size() != model.sections) {
+                return fail("geometry row differs from the model");
+            }
+        }
+        return Ok(unit);
+    }
+
     static bool contains(const ProxyBounds &bounds, const Eigen::Vector3d &point) {
         const Eigen::Vector3d offset = (point - bounds.center).cwiseAbs();
         const Eigen::Vector3d slack = bounds.extent.cast<f64>() * (1.0 + 1e-5) + Eigen::Vector3d::Constant(1e-3);
@@ -376,6 +555,10 @@ private:
         auto valid = scene_.validate();
         if (!valid) {
             return fail("validate: " + valid.unwrap_err());
+        }
+        auto geometry = checkGeometry();
+        if (!geometry) {
+            return geometry;
         }
         if (scene_.size() != model_.size()) {
             return fail("proxy count differs from the model");
@@ -462,6 +645,9 @@ private:
     std::vector<ModelProxy> model_;
     std::vector<RenderProxyHandle> stale_;
     std::vector<u32> expected_removed_;
+    GeometryTable geometry_;
+    std::vector<ModelGeometry> geometries_;
+    std::vector<GeometryHandle> stale_geometries_;
 };
 
 } // namespace vernon::render::testing

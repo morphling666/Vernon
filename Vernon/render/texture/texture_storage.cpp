@@ -1,5 +1,6 @@
 #include "texture_storage.h"
 
+#include "backends/rhi_error.h"
 #include "backends/runtime.h"
 
 #include <cassert>
@@ -10,7 +11,10 @@
 
 namespace vernon::render {
 
+using backend::rhiLastError;
+
 struct ResidentTextureStorage::Slot {
+    TextureCreateInfo info;
     DeviceTextureHandle device_handle;
     DeviceTextureViewHandle view_handle{static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX), 0};
     DeviceSamplerHandle sampler_handle{static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX), 0};
@@ -48,11 +52,6 @@ std::mutex &residentStorageMutex() {
 std::unordered_set<ResidentTextureStorage *> &residentStorages() {
     static std::unordered_set<ResidentTextureStorage *> storages;
     return storages;
-}
-
-std::string rhiLastError(VernonRhiDevice device, const char *fallback) {
-    const VernonStringView error = vernonRhiDeviceGetLastError(device);
-    return error.data != nullptr && error.size != 0 ? std::string(error.data, error.size) : fallback;
 }
 
 Result<DeviceTextureHandle, std::string> createRhiImage(VernonRhiDevice device, const TextureCreateInfo &info) {
@@ -321,12 +320,25 @@ Result<StorageTextureHandle, std::string> ResidentTextureStorage::create(const T
         state_->slots.push_back({});
     }
     Slot &new_slot = state_->slots[index];
+    new_slot.info = info;
     new_slot.device_handle = device_handle;
     new_slot.view_handle = view_handle;
     new_slot.sampler_handle = sampler_handle;
     new_slot.occupied = true;
     ++active_resource_count_;
     return Ok(StorageTextureHandle{index, new_slot.generation});
+}
+
+Result<Unit, std::string> ResidentTextureStorage::upload(StorageTextureHandle handle, TextureUploads uploads) {
+    const Slot *texture_slot = slot(handle);
+    if (texture_slot == nullptr) {
+        return Err("Stale resident texture allocation");
+    }
+    auto valid_uploads = validateUploads(texture_slot->info, uploads);
+    if (!valid_uploads) {
+        return valid_uploads;
+    }
+    return uploadRhiTexture(device_, texture_slot->device_handle, uploads);
 }
 
 void ResidentTextureStorage::release(StorageTextureHandle handle) {
@@ -430,6 +442,10 @@ VirtualTextureStorage::create(const TextureCreateInfo &info, const SamplerDescri
     return Err("Unsupported: virtual texture storage is not implemented");
 }
 
+Result<Unit, std::string> VirtualTextureStorage::upload(StorageTextureHandle, TextureUploads) {
+    return Err("Unsupported: virtual texture storage has no allocations");
+}
+
 Result<Unit, std::string> VirtualTextureStorage::bind(StorageTextureHandle, u32) const {
     return Err("Unsupported: virtual texture storage has no allocations");
 }
@@ -448,6 +464,74 @@ Result<DeviceSamplerHandle, std::string> VirtualTextureStorage::deviceSamplerHan
 
 Result<u64, std::string> VirtualTextureStorage::nativeHandle(StorageTextureHandle) const {
     return Err("Unsupported: virtual texture storage has no native handles");
+}
+
+const ImportedTextureStorage::Imported *ImportedTextureStorage::find(StorageTextureHandle handle) const {
+    const auto row = images_.find({handle.index, handle.generation});
+    return row ? &row->get().value : nullptr;
+}
+
+Result<StorageTextureHandle, std::string> ImportedTextureStorage::adopt(DeviceTextureHandle image,
+                                                                        DeviceTextureViewHandle view) {
+    if (vernonRhiDeviceIsImageValid(device_, image) == 0) {
+        return Err("Imported texture image is not a live image of the storage's device");
+    }
+    auto added = images_.add({image, view});
+    if (!added) {
+        return Err(std::move(added).unwrap_err());
+    }
+    return Ok(StorageTextureHandle{added.unwrap().index, added.unwrap().generation});
+}
+
+Result<StorageTextureHandle, std::string>
+ImportedTextureStorage::create(const TextureCreateInfo &, const SamplerDescriptor3D &, TextureUploads, bool) {
+    return Err("Unsupported: imported texture storage adopts images and creates none");
+}
+
+Result<Unit, std::string> ImportedTextureStorage::upload(StorageTextureHandle, TextureUploads) {
+    return Err("Unsupported: imported textures are written by their owner");
+}
+
+void ImportedTextureStorage::release(StorageTextureHandle handle) {
+    (void)images_.remove({handle.index, handle.generation});
+}
+
+Result<Unit, std::string> ImportedTextureStorage::bind(StorageTextureHandle, u32) const {
+    return Err("Unsupported: imported textures have no OpenGL binding");
+}
+
+Result<DeviceTextureHandle, std::string> ImportedTextureStorage::deviceHandle(StorageTextureHandle handle) const {
+    if (!valid(handle)) {
+        return Err("Stale imported texture allocation");
+    }
+    return Ok(find(handle)->image);
+}
+
+Result<DeviceTextureViewHandle, std::string>
+ImportedTextureStorage::deviceViewHandle(StorageTextureHandle handle) const {
+    if (!valid(handle)) {
+        return Err("Stale imported texture allocation");
+    }
+    return Ok(find(handle)->view);
+}
+
+Result<DeviceSamplerHandle, std::string> ImportedTextureStorage::deviceSamplerHandle(StorageTextureHandle) const {
+    return Err("Unsupported: imported textures have no sampler");
+}
+
+Result<u64, std::string> ImportedTextureStorage::nativeHandle(StorageTextureHandle) const {
+    return Err("Unsupported: imported textures have no native handle");
+}
+
+bool ImportedTextureStorage::valid(StorageTextureHandle handle) const {
+    const Imported *imported = find(handle);
+    return imported != nullptr && vernonRhiDeviceIsImageValid(device_, imported->image) != 0;
+}
+
+void ImportedTextureStorage::clear() {
+    while (!images_.rows().empty()) {
+        (void)images_.remove(images_.rows().back().handle);
+    }
 }
 
 namespace {

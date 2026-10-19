@@ -17,11 +17,11 @@ public:
     Result<Unit, std::string> begin(const ImmediateRenderingDescriptor &descriptor) override;
     Result<Unit, std::string> end() override;
     Result<Unit, std::string> resume() override;
+    Result<Unit, std::string> establishDrawState() override;
     bool active() const override { return !active_rendering_.empty(); }
 
     Result<Unit, std::string> copyDepth(VernonRhiImageView source, VernonRhiImageView destination, u32 width,
                                         u32 height) override;
-    Result<Unit, std::string> downloadDefaultSurface(u32 width, u32 height, void *destination, usize size) override;
 
 private:
     struct ActiveRendering {
@@ -35,7 +35,8 @@ private:
         std::vector<u32> discard_attachments;
     };
 
-    std::string lastError(const char *fallback) const;
+    ActiveRendering &pushRendering(u32 width, u32 height);
+    static void resetTargetState(u32 width, u32 height);
 
     VernonRhiDevice device_{};
     std::vector<ActiveRendering> active_rendering_;

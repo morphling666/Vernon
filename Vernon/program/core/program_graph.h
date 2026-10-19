@@ -5,6 +5,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -77,8 +78,10 @@ public:
     ProgramGraph(ProgramGraph &&) noexcept = default;
     ProgramGraph &operator=(ProgramGraph &&) noexcept = default;
 
-    Result<ProgramNode, std::string> add(const ProgramAsset &asset);
-    Result<ProgramNode, std::string> add(const ProgramAsset &asset, const ProgramVariant &variant);
+    /// `label` names the node in debug groups and diagnostics; empty names it after the asset id.
+    Result<ProgramNode, std::string> add(const ProgramAsset &asset, std::string_view label = {});
+    Result<ProgramNode, std::string> add(const ProgramAsset &asset, const ProgramVariant &variant,
+                                         std::string_view label = {});
     Result<ProgramGraphValue, std::string> createValue(const ProgramNodeBinding &source);
     Result<Unit, std::string> connect(const ProgramGraphValue &value, const ProgramNodeBinding &destination);
     Result<ProgramGraphStorage, std::string> createStorage(const ProgramNodeBinding &first_version);
@@ -90,7 +93,8 @@ public:
 
 private:
     explicit ProgramGraph(std::shared_ptr<ProgramGraphState> state);
-    Result<ProgramNode, std::string> add(const ProgramAsset &asset, const VernonProgramVariantSelector *selector);
+    Result<ProgramNode, std::string> add(const ProgramAsset &asset, const VernonProgramVariantSelector *selector,
+                                         std::string_view label);
     Result<Unit, std::string> validateOwner(const std::shared_ptr<ProgramGraphState> &owner) const;
 
     std::shared_ptr<ProgramGraphState> state_;

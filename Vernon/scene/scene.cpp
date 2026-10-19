@@ -5,7 +5,9 @@
 
 namespace vernon {
 
-Scene::Scene(std::string name) : name_(std::move(name)), render_target_(render::defaultResidentStorage()) {
+Scene::Scene(std::string name)
+    : name_(std::move(name)), render_target_(render::defaultResidentStorage()),
+      display_target_(render::defaultResidentStorage()) {
     if (!name_.length()) {
         name_ = "Scene";
     }
@@ -33,6 +35,12 @@ Scene::Scene(std::string name) : name_(std::move(name)), render_target_(render::
     if (!attached) {
         VERNON_PANIC("Failed to create Scene depth target: {}", attached.unwrap_err());
     }
+    render::Texture2DDescriptor display_descriptor = descriptor;
+    display_descriptor.format = render::TextureFormat::RGBA8UNorm;
+    attached = display_target_.attachColor(0, display_descriptor, sampler);
+    if (!attached) {
+        VERNON_PANIC("Failed to create Scene display target: {}", attached.unwrap_err());
+    }
 }
 
 int Scene::width() const { return static_cast<int>(render_target_.width()); }
@@ -46,6 +54,10 @@ void Scene::resize(int width, int height) {
     auto resized = render_target_.resize(static_cast<u32>(width), static_cast<u32>(height));
     if (!resized) {
         VERNON_PANIC("Failed to resize Scene render target: {}", resized.unwrap_err());
+    }
+    resized = display_target_.resize(static_cast<u32>(width), static_cast<u32>(height));
+    if (!resized) {
+        VERNON_PANIC("Failed to resize Scene display target: {}", resized.unwrap_err());
     }
 }
 

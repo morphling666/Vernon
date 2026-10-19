@@ -3,12 +3,14 @@
 #include "backends/OpenGL/opengl_bootstrap.h"
 #include "backends/runtime.h"
 #include "imgui.h"
-#include "imgui_impl_opengl3.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_internal.h"
 #include "logger/logger.h"
 
 #include <SDL3/SDL.h>
+
+#include <array>
+#include <utility>
 
 namespace vernon {
 
@@ -96,11 +98,8 @@ MainWindow::MainWindow(std::string name, int width, int height, GUIDisplayFlags 
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, info.major);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, info.minor);
 #else
-    // GL 3.3 Core + GLSL 330
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, info.major);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, info.minor);
 #endif
 
     // Create window with graphics context
@@ -123,7 +122,21 @@ MainWindow::MainWindow(std::string name, int width, int height, GUIDisplayFlags 
         VERNON_PANIC("Error: SDL_CreateWindow(): {}", SDL_GetError());
         return;
     }
+#if defined(IMGUI_IMPL_OPENGL_ES2) || defined(IMGUI_IMPL_OPENGL_ES3) || defined(__APPLE__)
     gl_context_ = SDL_GL_CreateContext(window_);
+#else
+    // Drivers such as NVIDIA's create exactly the core version requested, so the newest is asked for first: compute
+    // shaders, which the frame graph's atmosphere runs, need 4.3.
+    constexpr std::array<std::pair<int, int>, 5> core_versions{{{4, 6}, {4, 5}, {4, 4}, {4, 3}, {3, 3}}};
+    for (const auto &[major, minor] : core_versions) {
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, major);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, minor);
+        gl_context_ = SDL_GL_CreateContext(window_);
+        if (gl_context_ != nullptr) {
+            break;
+        }
+    }
+#endif
     if (gl_context_ == nullptr) {
         VERNON_PANIC("Error: SDL_GL_CreateContext(): {}", SDL_GetError());
         return;
@@ -143,18 +156,9 @@ MainWindow::MainWindow(std::string name, int width, int height, GUIDisplayFlags 
 #endif
 
     SDL_GL_MakeCurrent(window_, gl_context_);
-    SDL_GL_SetSwapInterval(0); // Enable vsync
     SDL_SetWindowPosition(window_, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     SDL_ShowWindow(window_);
 
-    // get the actual opengl version
-    info = backend::opengl::queryVersionInfo().value();
-#if defined(IMGUI_IMPL_OPENGL_ES2) || defined(IMGUI_IMPL_OPENGL_ES3)
-    glsl_version_ = "#version 300 es";
-    // glsl_version_ = utils::format("#version {} es", info.glsl_version);
-#else
-    glsl_version_ = utils::format("#version {}", info.glsl_version);
-#endif
     auto initialized = backend::Runtime::initialize(backend::DeviceBackend::OpenGL);
     if (!initialized) {
         VERNON_PANIC("Failed to initialize graphics runtime: {}", initialized.unwrap_err());

@@ -27,6 +27,9 @@ public:
 
     void addDependency(SystemBase *depender, SystemBase *dependee);
 
+    /// \brief see SystemGraph::setFixedFrameStep
+    void setFixedFrameStep(Option<Duration> step) { system_graph_.setFixedFrameStep(step); }
+
     void update();
 
     void run();

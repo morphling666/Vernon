@@ -134,6 +134,8 @@ std::string_view contextName(MaterialContext context) {
     switch (context) {
     case MaterialContext::Depth:
         return "depth";
+    case MaterialContext::MaskedDepth:
+        return "masked_depth";
     case MaterialContext::Forward:
         return "forward";
     case MaterialContext::Translucent:
@@ -144,13 +146,16 @@ std::string_view contextName(MaterialContext context) {
     return {};
 }
 
-bool contextReadsSurface(MaterialContext context) { return context != MaterialContext::Depth; }
+bool contextReadsSurface(MaterialContext context) {
+    return context != MaterialContext::Depth && context != MaterialContext::MaskedDepth;
+}
 
 std::vector<MaterialContext> requiredContexts(MaterialBlend blend) {
     switch (blend) {
     case MaterialBlend::Opaque:
-    case MaterialBlend::Masked:
         return {MaterialContext::Depth, MaterialContext::Forward};
+    case MaterialBlend::Masked:
+        return {MaterialContext::MaskedDepth, MaterialContext::Forward};
     case MaterialBlend::Translucent:
         return {MaterialContext::Translucent};
     case MaterialBlend::Additive:

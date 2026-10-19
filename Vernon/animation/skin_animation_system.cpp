@@ -71,15 +71,10 @@ void SkinAnimationSystem::update() {
         return;
     }
 
-    if (!started_) {
-        start_time_ = std::chrono::high_resolution_clock::now();
-        started_ = true;
+    if (!start_time_) {
+        start_time_ = frameTime();
     }
-
-    auto now = std::chrono::high_resolution_clock::now();
-    float elapsed = std::chrono::duration<float>(now - start_time_).count();
-
-    evaluateSkin(elapsed);
+    evaluateSkin(std::chrono::duration<float>(frameTime() - *start_time_).count());
 }
 
 enum ChannelMask : u8 { HasTranslation = 1, HasRotation = 2, HasScale = 4 };
@@ -168,6 +163,6 @@ void SkinAnimationSystem::evaluateSkin(float time_stamp) {
     }
 }
 
-void SkinAnimationSystem::reset() { started_ = false; }
+void SkinAnimationSystem::reset() { start_time_.reset(); }
 
 } // namespace vernon

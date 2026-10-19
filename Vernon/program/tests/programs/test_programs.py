@@ -82,6 +82,15 @@ def solid_fragment() -> vd.Vector[vd.f32, 4]:
     return vd.Vector([1.0, 0.25, 0.0, 1.0])
 
 
+@vd.fragment
+def tinted_fragment(
+    tint: Annotated[vd.Vector[vd.f32, 4], vd.uniform()],
+) -> vd.Vector[vd.f32, 4]:
+    return tint
+
+
+_color_target = vd.target_formats(colors={0: vd.rgba8_unorm})
+
 scale = vd.program_asset(id="tests/scale", program=scale_values)
 
 operators = vd.program_asset(
@@ -97,9 +106,32 @@ square = vd.program_asset(
 
 triangle = vd.program_asset(
     id="tests/triangle",
+    program=vd.pipeline(triangle_vertex, solid_fragment, targets=_color_target),
+)
+
+recorded_opaque = vd.program_asset(
+    id="tests/recorded_opaque",
+    program=vd.pipeline(
+        triangle_vertex, tinted_fragment, targets=_color_target
+    ),
+)
+
+recorded_blended = vd.program_asset(
+    id="tests/recorded_blended",
     program=vd.pipeline(
         triangle_vertex,
-        solid_fragment,
-        targets=vd.target_formats(colors={0: vd.rgba8_unorm}),
+        tinted_fragment,
+        state=vd.graphics_state(
+            color_blends={
+                0: vd.ColorBlendState(
+                    enabled=True,
+                    source_color=vd.BlendFactor.SOURCE_ALPHA,
+                    destination_color=vd.BlendFactor.ONE_MINUS_SOURCE_ALPHA,
+                    source_alpha=vd.BlendFactor.ONE,
+                    destination_alpha=vd.BlendFactor.ONE_MINUS_SOURCE_ALPHA,
+                )
+            }
+        ),
+        targets=_color_target,
     ),
 )

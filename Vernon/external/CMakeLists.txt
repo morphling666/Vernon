@@ -2,11 +2,20 @@ cmake_minimum_required(VERSION 3.11)
 
 project(external)
 
-file(GLOB IMGUI_SOURCE imgui/backends/imgui_impl_sdl3.cpp imgui/backends/imgui_impl_opengl3.cpp
-    imgui/imgui.cpp imgui/imgui_demo.cpp imgui/imgui_draw.cpp imgui/imgui_tables.cpp imgui/imgui_widgets.cpp)
+file(
+    GLOB
+    IMGUI_SOURCE
+    imgui/backends/imgui_impl_sdl3.cpp
+    imgui/imgui.cpp
+    imgui/imgui_demo.cpp
+    imgui/imgui_draw.cpp
+    imgui/imgui_tables.cpp
+    imgui/imgui_widgets.cpp)
 
-set(EXTERNAL_SOURCE ${IMGUI_SOURCE} PARENT_SCOPE)
+set(EXTERNAL_SOURCE
+    ${IMGUI_SOURCE}
+    PARENT_SCOPE)
 
-#add_library(external STATIC ${IMGUI_SOURCE})
-# add_library(external SHARED ${IMGUI_SOURCE})
-# target_link_libraries(external PUBLIC jsoncpp tinyxml2 ${OpenCV_LIBS} ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw)
+# add_library(external STATIC ${IMGUI_SOURCE}) add_library(external SHARED ${IMGUI_SOURCE})
+# target_link_libraries(external PUBLIC jsoncpp tinyxml2 ${OpenCV_LIBS} ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB}
+# ${CoreVideoLIB} glfw)

@@ -13,6 +13,13 @@ from typing import Annotated
 
 import vernon_dsl as vd
 
+from .common import xyz
+from .shadows import (
+    ShadowCascade,
+    ShadowConstants,
+    cascade_transform,
+    light_visibility,
+)
 from .surface import Lighting, SurfaceInputs
 
 MATERIAL = vd.specialization("MATERIAL", vd.type)
@@ -20,13 +27,57 @@ GEOMETRY = vd.specialization("GEOMETRY", vd.type)
 
 
 @vd.struct(shared=True)
-class DrawConstants:
+class ViewConstants:
     # View rotation times projection; the camera sits at the origin.
     view_projection: vd.Matrix[vd.f32, 4, 4]
-    # Model matrix with the camera position subtracted, computed in f64.
-    model: vd.Matrix[vd.f32, 4, 4]
-    # Inverse transpose of the model's upper 3x3, padded to 4x4.
+    # f64 camera position split into f32 high and low parts (xyz).
+    camera_high: vd.Vector[vd.f32, 4]
+    camera_low: vd.Vector[vd.f32, 4]
+
+
+@vd.struct(shared=True)
+class ObjectConstants:
+    # f64 object origin split into f32 high and low parts (xyz).
+    origin_high: vd.Vector[vd.f32, 4]
+    origin_low: vd.Vector[vd.f32, 4]
+    # Rotation and scale of the model matrix, padded to 4x4.
+    rotation_scale: vd.Matrix[vd.f32, 4, 4]
+    # Inverse transpose of rotation_scale's upper 3x3, padded to 4x4.
     normal_matrix: vd.Matrix[vd.f32, 4, 4]
+    # Render proxy slot + 1 for a selectable proxy, 0 for one that cannot be
+    # picked; 0 is also the ID target's clear value. The top bit is set for a
+    # selected proxy (outline.py's SELECTED).
+    object_id: vd.u32
+    # 1 when the directional light's shadows darken this object, else 0.
+    receive_shadows: vd.u32
+
+
+@vd.binding_group
+class ObjectData:
+    # A binding group so the per-draw object constants get their own native
+    # binding partition instead of sharing the pass-wide one.
+    constants: ObjectConstants
+
+
+@vd.func
+def camera_relative(
+    object_data: ObjectData,
+    view: ViewConstants,
+    position: vd.Vector[vd.f32, 3],
+) -> vd.Vector[vd.f32, 3]:
+    # Subtracting high and low parts separately keeps planet-scale origins
+    # out of f32 positions; only the small camera-relative offset is formed.
+    constants = object_data.constants
+    high = constants.origin_high - view.camera_high
+    low = constants.origin_low - view.camera_low
+    offset = vd.matmul(constants.rotation_scale, vd.Vector([position, 0.0]))
+    return vd.Vector(
+        [
+            offset[0] + (high[0] + low[0]),
+            offset[1] + (high[1] + low[1]),
+            offset[2] + (high[2] + low[2]),
+        ]
+    )
 
 
 @vd.struct
@@ -35,22 +86,35 @@ class SurfaceVaryings:
     view_position: vd.Vector[vd.f32, 3]
     normal: vd.Vector[vd.f32, 3]
     uv: vd.Vector[vd.f32, 2]
+    object_id: vd.u32
+    receive_shadows: vd.u32
+
+
+@vd.struct
+class SurfaceTargets:
+    color: vd.Vector[vd.f32, 4]
+    object_id: vd.u32
 
 
 @vd.vertex
 def surface_vertex(
     geometry: GEOMETRY,
-    draw: Annotated[DrawConstants, vd.uniform()],
+    object_data: ObjectData,
+    view: Annotated[ViewConstants, vd.uniform()],
     vertex_index: Annotated[vd.u32, vd.builtin("vertex_index")],
 ) -> SurfaceVaryings:
     vertex = geometry.fetch(vertex_index)
-    view = vd.matmul(draw.model, vd.Vector([vertex.position, 1.0]))
-    normal = vd.matmul(draw.normal_matrix, vd.Vector([vertex.normal, 0.0]))
+    position = camera_relative(object_data, view, vertex.position)
+    normal = vd.matmul(
+        object_data.constants.normal_matrix, vd.Vector([vertex.normal, 0.0])
+    )
     return SurfaceVaryings(
-        vd.matmul(draw.view_projection, view),
-        vd.Vector([view[0], view[1], view[2]]),
-        vd.Vector([normal[0], normal[1], normal[2]]),
+        vd.matmul(view.view_projection, vd.Vector([position, 1.0])),
+        position,
+        xyz(normal),
         vertex.uv,
+        object_data.constants.object_id,
+        object_data.constants.receive_shadows,
     )
 
 
@@ -59,26 +123,51 @@ def surface_fragment(
     view_position: Annotated[vd.Vector[vd.f32, 3], vd.varying()],
     normal: Annotated[vd.Vector[vd.f32, 3], vd.varying()],
     uv: Annotated[vd.Vector[vd.f32, 2], vd.varying()],
+    object_id: Annotated[vd.u32, vd.varying()],
+    receive_shadows: Annotated[vd.u32, vd.varying()],
     material: MATERIAL,
     lighting: Annotated[Lighting, vd.uniform()],
-) -> vd.Vector[vd.f32, 4]:
+    shadows: Annotated[ShadowConstants, vd.uniform()],
+    shadow_map: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=0, binding=0),
+    ],
+) -> SurfaceTargets:
+    geometric_normal = vd.normalize(normal)
     surface = material.surface(
-        SurfaceInputs(view_position, vd.normalize(normal), uv)
+        SurfaceInputs(view_position, geometric_normal, uv)
     )
-    return surface.shade(lighting, vd.normalize(view_position * -1.0))
+    visibility = 1.0
+    if receive_shadows != vd.u32(0):
+        visibility = light_visibility(
+            shadows,
+            shadow_map,
+            view_position,
+            geometric_normal,
+            xyz(lighting.direction),
+        )
+    # Shading models see the light that reaches this pixel.
+    incident = Lighting(
+        lighting.direction, lighting.radiance * visibility, lighting.ambient
+    )
+    return SurfaceTargets(
+        surface.shade(incident, vd.normalize(view_position * -1.0)),
+        object_id,
+    )
 
 
 @vd.vertex
 def depth_vertex(
     geometry: GEOMETRY,
-    draw: Annotated[DrawConstants, vd.uniform()],
+    object_data: ObjectData,
+    view: Annotated[ViewConstants, vd.uniform()],
     vertex_index: Annotated[vd.u32, vd.builtin("vertex_index")],
 ) -> Annotated[vd.Vector[vd.f32, 4], vd.builtin("position")]:
     # Must match surface_vertex's position expression exactly: forward tests
     # depth EQUAL against this prepass.
     vertex = geometry.fetch(vertex_index)
-    view = vd.matmul(draw.model, vd.Vector([vertex.position, 1.0]))
-    return vd.matmul(draw.view_projection, view)
+    position = camera_relative(object_data, view, vertex.position)
+    return vd.matmul(view.view_projection, vd.Vector([position, 1.0]))
 
 
 @vd.fragment
@@ -86,8 +175,104 @@ def depth_fragment() -> None:
     return
 
 
+@vd.struct(shared=True)
+class OpacityMaskConstants:
+    # One-hot selector of the mask channel (r, g, b, a).
+    channel: vd.Vector[vd.f32, 4]
+    cutoff: vd.f32
+
+
+@vd.binding_group
+class OpacityMask:
+    # The standardized opacity mask of a Masked material; the texture's own
+    # sampler samples it.
+    constants: OpacityMaskConstants
+    texture: vd.Texture["2d", vd.f32]  # noqa: F722
+    sampler: vd.Sampler
+
+
+@vd.struct
+class MaskedDepthVaryings:
+    position: Annotated[vd.Vector[vd.f32, 4], vd.builtin("position")]
+    uv: vd.Vector[vd.f32, 2]
+
+
+@vd.vertex
+def masked_depth_vertex(
+    geometry: GEOMETRY,
+    object_data: ObjectData,
+    view: Annotated[ViewConstants, vd.uniform()],
+    vertex_index: Annotated[vd.u32, vd.builtin("vertex_index")],
+) -> MaskedDepthVaryings:
+    # Must match surface_vertex's position expression exactly: forward tests
+    # depth EQUAL against this prepass.
+    vertex = geometry.fetch(vertex_index)
+    position = camera_relative(object_data, view, vertex.position)
+    return MaskedDepthVaryings(
+        vd.matmul(view.view_projection, vd.Vector([position, 1.0])),
+        vertex.uv,
+    )
+
+
+@vd.fragment
+def masked_depth_fragment(
+    uv: Annotated[vd.Vector[vd.f32, 2], vd.varying()],
+    opacity_mask: OpacityMask,
+) -> None:
+    texel = vd.texture_sample(opacity_mask.texture, opacity_mask.sampler, uv)
+    if vd.dot(texel, opacity_mask.constants.channel) < (
+        opacity_mask.constants.cutoff
+    ):
+        vd.discard_fragment()
+    return
+
+
+@vd.func
+def shadow_position(
+    object_data: ObjectData,
+    cascade: ShadowCascade,
+    view: ViewConstants,
+    shadows: ShadowConstants,
+    position: vd.Vector[vd.f32, 3],
+) -> vd.Vector[vd.f32, 4]:
+    return cascade_transform(
+        shadows.casters,
+        vd.i32(cascade.constants.index),
+        camera_relative(object_data, view, position),
+    )
+
+
+@vd.vertex
+def shadow_vertex(
+    geometry: GEOMETRY,
+    object_data: ObjectData,
+    cascade: ShadowCascade,
+    view: Annotated[ViewConstants, vd.uniform()],
+    shadows: Annotated[ShadowConstants, vd.uniform()],
+    vertex_index: Annotated[vd.u32, vd.builtin("vertex_index")],
+) -> Annotated[vd.Vector[vd.f32, 4], vd.builtin("position")]:
+    vertex = geometry.fetch(vertex_index)
+    return shadow_position(object_data, cascade, view, shadows, vertex.position)
+
+
+@vd.vertex
+def masked_shadow_vertex(
+    geometry: GEOMETRY,
+    object_data: ObjectData,
+    cascade: ShadowCascade,
+    view: Annotated[ViewConstants, vd.uniform()],
+    shadows: Annotated[ShadowConstants, vd.uniform()],
+    vertex_index: Annotated[vd.u32, vd.builtin("vertex_index")],
+) -> MaskedDepthVaryings:
+    vertex = geometry.fetch(vertex_index)
+    return MaskedDepthVaryings(
+        shadow_position(object_data, cascade, view, shadows, vertex.position),
+        vertex.uv,
+    )
+
+
 COLOR_TARGETS = vd.target_formats(
-    colors={0: vd.rgba16_float}, depth=vd.d32_float
+    colors={0: vd.rgba16_float, 1: vd.r32_uint}, depth=vd.d32_float
 )
 DEPTH_TARGETS = vd.target_formats(depth=vd.d32_float)
 CULL_BACK = vd.RasterizationState(cull_mode=vd.CullMode.BACK)
@@ -98,29 +283,44 @@ TEST_ONLY = vd.DepthStencilState(
 )
 
 
-def _blend(
+def _blended(
     source: vd.BlendFactor, destination: vd.BlendFactor
-) -> vd.ColorBlendState:
-    return vd.ColorBlendState(
-        enabled=True,
-        source_color=source,
-        destination_color=destination,
-        source_alpha=vd.BlendFactor.ONE,
-        destination_alpha=vd.BlendFactor.ONE_MINUS_SOURCE_ALPHA,
-    )
+) -> dict[int, vd.ColorBlendState]:
+    # The object ID target keeps the opaque pass's IDs: an integer target
+    # cannot blend, and IDs name the nearest opaque or masked surface.
+    return {
+        0: vd.ColorBlendState(
+            enabled=True,
+            source_color=source,
+            destination_color=destination,
+            source_alpha=vd.BlendFactor.ONE,
+            destination_alpha=vd.BlendFactor.ONE_MINUS_SOURCE_ALPHA,
+        ),
+        1: vd.ColorBlendState(write_mask=vd.ColorWrite(0)),
+    }
 
+
+FORWARD_STATE = vd.graphics_state(
+    rasterization=CULL_BACK,
+    depth_stencil=vd.DepthStencilState(
+        depth_test=True,
+        depth_write=False,
+        depth_compare=vd.CompareOperation.EQUAL,
+    ),
+)
+DEPTH_STATE = vd.graphics_state(
+    rasterization=CULL_BACK,
+    depth_stencil=vd.DepthStencilState(
+        depth_test=True,
+        depth_write=True,
+        depth_compare=vd.CompareOperation.LESS,
+    ),
+)
 
 forward = vd.pipeline(
     surface_vertex,
     surface_fragment,
-    state=vd.graphics_state(
-        rasterization=CULL_BACK,
-        depth_stencil=vd.DepthStencilState(
-            depth_test=True,
-            depth_write=False,
-            depth_compare=vd.CompareOperation.EQUAL,
-        ),
-    ),
+    state=FORWARD_STATE,
     targets=COLOR_TARGETS,
 )
 
@@ -130,12 +330,9 @@ translucent = vd.pipeline(
     state=vd.graphics_state(
         rasterization=CULL_BACK,
         depth_stencil=TEST_ONLY,
-        color_blends={
-            0: _blend(
-                vd.BlendFactor.SOURCE_ALPHA,
-                vd.BlendFactor.ONE_MINUS_SOURCE_ALPHA,
-            )
-        },
+        color_blends=_blended(
+            vd.BlendFactor.SOURCE_ALPHA, vd.BlendFactor.ONE_MINUS_SOURCE_ALPHA
+        ),
     ),
     targets=COLOR_TARGETS,
 )
@@ -146,9 +343,7 @@ additive = vd.pipeline(
     state=vd.graphics_state(
         rasterization=CULL_BACK,
         depth_stencil=TEST_ONLY,
-        color_blends={
-            0: _blend(vd.BlendFactor.SOURCE_ALPHA, vd.BlendFactor.ONE)
-        },
+        color_blends=_blended(vd.BlendFactor.SOURCE_ALPHA, vd.BlendFactor.ONE),
     ),
     targets=COLOR_TARGETS,
 )
@@ -156,14 +351,44 @@ additive = vd.pipeline(
 depth = vd.pipeline(
     depth_vertex,
     depth_fragment,
-    state=vd.graphics_state(
-        rasterization=CULL_BACK,
-        depth_stencil=vd.DepthStencilState(
-            depth_test=True,
-            depth_write=True,
-            depth_compare=vd.CompareOperation.LESS,
-        ),
+    state=DEPTH_STATE,
+    targets=DEPTH_TARGETS,
+)
+
+masked_depth = vd.pipeline(
+    masked_depth_vertex,
+    masked_depth_fragment,
+    state=DEPTH_STATE,
+    targets=DEPTH_TARGETS,
+)
+
+# Casters draw both faces, so open meshes cast. A d32_float constant bias unit
+# is a mantissa step of the primitive's largest depth, far below a texel's
+# depth span, so acne is fought with the slope bias and the receivers' normal
+# offset.
+SHADOW_STATE = vd.graphics_state(
+    rasterization=vd.RasterizationState(
+        cull_mode=vd.CullMode.NONE,
+        depth_bias_slope=2.0,
     ),
+    depth_stencil=vd.DepthStencilState(
+        depth_test=True,
+        depth_write=True,
+        depth_compare=vd.CompareOperation.LESS,
+    ),
+)
+
+shadow = vd.pipeline(
+    shadow_vertex,
+    depth_fragment,
+    state=SHADOW_STATE,
+    targets=DEPTH_TARGETS,
+)
+
+masked_shadow = vd.pipeline(
+    masked_shadow_vertex,
+    masked_depth_fragment,
+    state=SHADOW_STATE,
     targets=DEPTH_TARGETS,
 )
 
@@ -183,5 +408,8 @@ CONTEXTS = {
         Context("translucent", translucent, True),
         Context("additive", additive, True),
         Context("depth", depth, False),
+        Context("masked_depth", masked_depth, False),
+        Context("shadow", shadow, False),
+        Context("masked_shadow", masked_shadow, False),
     )
 }

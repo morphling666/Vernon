@@ -64,3 +64,26 @@ TEST(SystemTest, SystemGraph) {
         garph.execute();
     }
 }
+
+TEST(SystemTest, FixedFrameStepDrivesFrameTimeAndFixedUpdates) {
+    SystemGraph graph;
+    graph.setFixedFrameStep(Duration{0.25});
+    std::vector<double> frame_times;
+    int fixed_updates = 0;
+    FunctionSystem *system = nullptr;
+    system = graph.addSystem<FunctionSystem>([&]() { frame_times.push_back(system->frameTime().count()); },
+                                             SystemExecTag::Update);
+    system->setCallback([&]() { ++fixed_updates; }, SystemExecTag::FixedUpdate);
+    system->changeTickInterval(Duration{0.125});
+
+    for (int frame = 0; frame < 5; ++frame) {
+        graph.execute();
+    }
+    EXPECT_EQ(frame_times, (std::vector<double>{0.0, 0.25, 0.5, 0.75, 1.0}));
+    EXPECT_EQ(fixed_updates, 8);
+
+    graph.reset();
+    FunctionSystem *restarted = graph.addSystem<FunctionSystem>();
+    graph.execute();
+    EXPECT_EQ(restarted->frameTime().count(), 0.0);
+}

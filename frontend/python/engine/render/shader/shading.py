@@ -4,15 +4,11 @@ from __future__ import annotations
 
 import vernon_dsl as vd
 
+from .common import PI, xyz
 from .surface import Lighting
 
-INV_PI = 0.31830988618
+INV_PI = 1.0 / PI
 DIELECTRIC_F0 = 0.04
-
-
-@vd.func
-def xyz(value: vd.Vector[vd.f32, 4]) -> vd.Vector[vd.f32, 3]:
-    return vd.Vector([value[0], value[1], value[2]])
 
 
 @vd.struct

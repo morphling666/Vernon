@@ -1,6 +1,7 @@
 #ifndef VERNON_RENDER_TEXTURE_STORAGE_H
 #define VERNON_RENDER_TEXTURE_STORAGE_H
 
+#include "render/scene/generational_table.h"
 #include "utils/option.hpp"
 #include "utils/result.hpp"
 #include "utils/types.h"
@@ -44,6 +45,7 @@ enum class TextureFormat : u8 {
     RGB32Float,
     R11G11B10Float,
     D32FloatS8UInt,
+    R32UInt,
     Count,
 };
 enum class TextureDataFormat : u8 { R, RG, RGB, BGR, RGBA, BGRA, Depth, DepthStencil, Stencil, Count };
@@ -157,6 +159,8 @@ constexpr VernonRhiFormat textureRhiFormat(TextureFormat format) {
         return VERNON_RHI_FORMAT_R11G11B10_FLOAT;
     case TextureFormat::D32FloatS8UInt:
         return VERNON_RHI_FORMAT_D32_FLOAT_S8_UINT;
+    case TextureFormat::R32UInt:
+        return VERNON_RHI_FORMAT_R32_UINT;
     case TextureFormat::Count:
         return VERNON_RHI_FORMAT_UNDEFINED;
     }
@@ -625,7 +629,7 @@ struct StorageTextureHandle {
     }
 };
 
-enum class TextureStorageKind : u8 { Resident, Virtual };
+enum class TextureStorageKind : u8 { Resident, Virtual, Imported };
 
 class TextureStorage {
 public:
@@ -638,6 +642,8 @@ public:
     virtual Result<StorageTextureHandle, std::string> create(const TextureCreateInfo &info,
                                                              const SamplerDescriptor3D &sampler, TextureUploads uploads,
                                                              bool generate_mipmaps) = 0;
+    /// Writes regions of an existing allocation; mip levels are not regenerated.
+    virtual Result<Unit, std::string> upload(StorageTextureHandle handle, TextureUploads uploads) = 0;
     virtual void release(StorageTextureHandle handle) = 0;
     virtual Result<Unit, std::string> bind(StorageTextureHandle handle, u32 texture_unit) const = 0;
     virtual Result<DeviceTextureHandle, std::string> deviceHandle(StorageTextureHandle handle) const = 0;
@@ -688,6 +694,7 @@ public:
 
     Result<StorageTextureHandle, std::string> create(const TextureCreateInfo &info, const SamplerDescriptor3D &sampler,
                                                      TextureUploads uploads, bool generate_mipmaps) override;
+    Result<Unit, std::string> upload(StorageTextureHandle handle, TextureUploads uploads) override;
     void release(StorageTextureHandle handle) override;
     Result<Unit, std::string> bind(StorageTextureHandle handle, u32 texture_unit) const override;
     Result<DeviceTextureHandle, std::string> deviceHandle(StorageTextureHandle handle) const override;
@@ -717,6 +724,7 @@ public:
 
     Result<StorageTextureHandle, std::string> create(const TextureCreateInfo &info, const SamplerDescriptor3D &sampler,
                                                      TextureUploads uploads, bool generate_mipmaps) override;
+    Result<Unit, std::string> upload(StorageTextureHandle, TextureUploads) override;
     void release(StorageTextureHandle) override {}
     Result<Unit, std::string> bind(StorageTextureHandle, u32) const override;
     Result<DeviceTextureHandle, std::string> deviceHandle(StorageTextureHandle) const override;
@@ -729,6 +737,44 @@ public:
     void flush() override {}
     void clear() override {}
     usize activeResourceCount() const override { return 0; }
+};
+
+/// Images and views another owner creates and destroys, such as acquired surface images. Releasing an allocation only
+/// forgets the handles; an allocation stops being valid once its owner destroys the image.
+class ImportedTextureStorage final : public TextureStorage {
+public:
+    explicit ImportedTextureStorage(VernonRhiDevice device) : device_(device) {}
+
+    /// `view` must view the whole of `image`.
+    Result<StorageTextureHandle, std::string> adopt(DeviceTextureHandle image, DeviceTextureViewHandle view);
+
+    Result<StorageTextureHandle, std::string> create(const TextureCreateInfo &info, const SamplerDescriptor3D &sampler,
+                                                     TextureUploads uploads, bool generate_mipmaps) override;
+    Result<Unit, std::string> upload(StorageTextureHandle, TextureUploads) override;
+    void release(StorageTextureHandle handle) override;
+    Result<Unit, std::string> bind(StorageTextureHandle, u32) const override;
+    Result<DeviceTextureHandle, std::string> deviceHandle(StorageTextureHandle handle) const override;
+    Result<DeviceTextureViewHandle, std::string> deviceViewHandle(StorageTextureHandle handle) const override;
+    Result<DeviceSamplerHandle, std::string> deviceSamplerHandle(StorageTextureHandle) const override;
+    Result<u64, std::string> nativeHandle(StorageTextureHandle) const override;
+    bool valid(StorageTextureHandle handle) const override;
+    TextureStorageKind kind() const override { return TextureStorageKind::Imported; }
+    void flush() override {}
+    void clear() override;
+    usize activeResourceCount() const override { return images_.size(); }
+    Result<Unit, std::string> validate() const { return images_.validate(); }
+
+private:
+    struct Imported {
+        DeviceTextureHandle image{};
+        DeviceTextureViewHandle view{};
+    };
+    using Table = GenerationalTable<ImportedTextureStorage, Imported>;
+
+    const Imported *find(StorageTextureHandle handle) const;
+
+    VernonRhiDevice device_{};
+    Table images_;
 };
 
 /// Process-local storages bound to `backend::Runtime`. Lazily created on first

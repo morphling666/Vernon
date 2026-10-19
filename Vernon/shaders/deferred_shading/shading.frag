@@ -72,7 +72,8 @@ vec3 calcLightShading(vec3 pos_normal, vec3 shadingPos, vec3 view_dir, vec3 ka, 
 vec3 blinnPhong(vec3 pos_normal, vec3 shadingPos, vec2 texCoord) {
     vec3 view_dir = normalize(cameraPos - shadingPos);
     // ambient, diffuse and specular color
-    vec3 kd = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
+    // The G-buffer stores linear albedo: the geometry pass samples rgba8_srgb color maps.
+    vec3 kd = texture(albedoMap, texCoord).rgb;
     vec3 ka = 0.05 * kd;
     vec3 ks = vec3(0.0);
     // calc all lights shading

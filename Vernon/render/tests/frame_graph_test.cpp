@@ -1,0 +1,2268 @@
+#include "asset/asset_service.h"
+#include "backends/OpenGL/opengl_impl.h"
+#include "backends/runtime.h"
+#include "env.h"
+#include "program/core/program_graph.h"
+#include "program/core/program_invocation.h"
+#include "render/buffer.h"
+#include "render/frame/debug_draw.h"
+#include "render/frame/frame_graph.h"
+#include "render/frame/selection_outline.h"
+#include "render/material/asset/material_binding.h"
+#include "render/readback.h"
+#include "render/texture/asset/texture_asset_provider.h"
+#include "render/texture/texture.h"
+#include "render/texture/texture_binding.h"
+#include "render/texture/texture_storage.h"
+#include "tests/common.h"
+#include "utils/transform.hpp"
+
+#include <SDL3/SDL_video.h>
+#include <gtest/gtest.h>
+#include <opencv2/imgcodecs.hpp>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <limits>
+#include <map>
+#include <sstream>
+
+namespace vernon::render {
+namespace {
+
+using material::static_mesh_geometry;
+
+constexpr u32 extent = 32;
+constexpr usize depth_node = 0;
+constexpr usize forward_node = 1;
+constexpr usize display_node = 2;
+
+constexpr std::array<f32, 16> identity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
+/// Packs a Struct parameter in its reflected layout from leaf values given per field; f64 holds every u32 exactly.
+std::vector<u8> packStruct(const program::ProgramParameter &parameter,
+                           const std::map<std::string, std::vector<f64>> &fields) {
+    std::vector<u8> bytes(parameter.value_layout.byte_size);
+    for (const program::ProgramValueLeaf &leaf : parameter.value_layout.leaves) {
+        EXPECT_EQ(leaf.path.size(), 1U) << parameter.name;
+        const auto found = fields.find(leaf.path.front().field);
+        EXPECT_NE(found, fields.end()) << parameter.name << "." << leaf.path.front().field;
+        if (found == fields.end()) {
+            continue;
+        }
+        EXPECT_EQ(found->second.size(), leaf.scalar_count) << parameter.name << "." << leaf.path.front().field;
+        EXPECT_TRUE(leaf.dtype == VERNON_DATA_U32 || leaf.dtype == VERNON_DATA_F32);
+        for (u32 index = 0; index < leaf.scalar_count; ++index) {
+            u8 *target = bytes.data() + leaf.byte_offset + (index * 4);
+            if (leaf.dtype == VERNON_DATA_U32) {
+                const auto value = static_cast<u32>(found->second[index]);
+                std::memcpy(target, &value, sizeof(value));
+            } else {
+                const auto value = static_cast<f32>(found->second[index]);
+                std::memcpy(target, &value, sizeof(value));
+            }
+        }
+    }
+    return bytes;
+}
+
+std::vector<f64> scaled(f32 scale) {
+    std::vector<f64> matrix(identity.begin(), identity.end());
+    matrix[0] = scale;
+    matrix[5] = scale;
+    return matrix;
+}
+
+/// The bound-attachment frame of `specs/render/frame_graph.md`: depth prepass, forward with depth EQUAL and the
+/// display resolve as three unlinked nodes of one graph, sharing a depth and an HDR color image by binding.
+class FrameGraphLinkTest : public AppTestEnvironment {
+protected:
+    struct Object {
+        f32 scale{};
+        f32 depth{};
+        std::array<f32, 4> base_color{};
+        u32 id{};
+    };
+
+    void SetUp() override {
+        auto depth_asset = asset::AssetService::load<program::ProgramAsset>("programs/materials/depth");
+        ASSERT_TRUE(depth_asset) << depth_asset.unwrap_err();
+        depth_asset_ = std::move(depth_asset).unwrap();
+        auto lit = asset::AssetService::load<material::Material>("materials/default_lit");
+        ASSERT_TRUE(lit) << lit.unwrap_err();
+        lit_ = std::move(lit).unwrap();
+        auto forward_asset = asset::AssetService::load<program::ProgramAsset>(
+            material::materialProgramId(material::MaterialContext::Forward, lit_->surface()));
+        ASSERT_TRUE(forward_asset) << forward_asset.unwrap_err();
+        forward_asset_ = std::move(forward_asset).unwrap();
+        auto display_asset = asset::AssetService::load<program::ProgramAsset>("pipelines/display_resolve");
+        ASSERT_TRUE(display_asset) << display_asset.unwrap_err();
+        display_asset_ = std::move(display_asset).unwrap();
+
+        ASSERT_TRUE(depth_variant_.set("GEOMETRY", program::ProgramTypeValue{std::string(static_mesh_geometry)}));
+        ASSERT_TRUE(forward_variant_.set("GEOMETRY", program::ProgramTypeValue{std::string(static_mesh_geometry)}));
+        ASSERT_TRUE(forward_variant_.set("MATERIAL", program::ProgramTypeValue{lit_->surface()}));
+        auto depth_program = depth_asset_->resolve(depth_variant_);
+        ASSERT_TRUE(depth_program) << depth_program.unwrap_err();
+        depth_program_ = std::move(depth_program).unwrap();
+        auto forward_program = forward_asset_->resolve(forward_variant_);
+        ASSERT_TRUE(forward_program) << forward_program.unwrap_err();
+        forward_program_ = std::move(forward_program).unwrap();
+        auto display_program = display_asset_->resolve();
+        ASSERT_TRUE(display_program) << display_program.unwrap_err();
+        display_program_ = std::move(display_program).unwrap();
+
+        createMesh();
+        createTexture(hdr_color_, TextureFormat::RGBA16Float, TextureUsage::ColorAttachment | TextureUsage::Sampled);
+        createTexture(object_ids_, TextureFormat::R32UInt,
+                      TextureUsage::ColorAttachment | TextureUsage::TransferSource);
+        createTexture(scene_depth_, TextureFormat::D32Float, TextureUsage::DepthStencilAttachment);
+        createTexture(shadow_map_, TextureFormat::D32Float,
+                      TextureUsage::DepthStencilAttachment | TextureUsage::Sampled);
+        createTexture(display_, TextureFormat::RGBA8UNorm,
+                      TextureUsage::ColorAttachment | TextureUsage::TransferSource);
+    }
+
+    void createMesh() {
+        const auto stream = [](render::StreamBufferObject &buffer, const void *data, u32 stride, u32 count) {
+            AttributeStream attribute;
+            attribute.layout.stride = stride;
+            attribute.layout.count = count;
+            attribute.base_ptr = data;
+            buffer.createStreamBuffer(attribute);
+        };
+        stream(positions_, quad_positions.data(), 3 * sizeof(f32), 4);
+        stream(normals_, quad_normals.data(), 3 * sizeof(f32), 4);
+        stream(uvs_, quad_uvs.data(), 2 * sizeof(f32), 4);
+        stream(indices_, quad_indices.data(), sizeof(u32), 6);
+    }
+
+    static void createTexture(Texture2D &texture, TextureFormat format, TextureUsage usage) {
+        Texture2DDescriptor descriptor;
+        descriptor.size = {extent, extent};
+        descriptor.format = format;
+        descriptor.usage = usage;
+        ASSERT_TRUE(texture.createTexture(defaultResidentStorage(), descriptor, {}));
+    }
+
+    static program::ProgramBufferBinding table(const StreamBufferObject &buffer, VernonDataType dtype,
+                                               std::vector<u64> shape) {
+        program::ProgramBufferBinding binding;
+        binding.buffer = buffer.bufferHandle();
+        binding.dtype = dtype;
+        binding.shape = shape;
+        binding.byte_strides =
+            shape.size() == 2 ? std::vector<i64>{static_cast<i64>(shape[1] * 4), 4} : std::vector<i64>{4};
+        binding.byte_size = buffer.byteSize();
+        binding.retained_resource = std::make_shared<StreamBufferObject>(buffer);
+        return binding;
+    }
+
+    void bindGeometry(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
+                      const std::string &prefix) const {
+        const std::string name = prefix + "geometry.";
+        const auto range = packStruct(*program.findParameter("geometry.index_range"),
+                                      {{"first_index", {0.0F}}, {"base_vertex", {0.0F}}});
+        EXPECT_TRUE(bindings.bindValue(name + "index_range", range.data(), range.size()));
+        EXPECT_TRUE(bindings.bind(name + "positions", table(positions_, VERNON_DATA_F32, {4, 3})));
+        EXPECT_TRUE(bindings.bind(name + "normals", table(normals_, VERNON_DATA_F32, {4, 3})));
+        EXPECT_TRUE(bindings.bind(name + "uvs", table(uvs_, VERNON_DATA_F32, {4, 2})));
+        EXPECT_TRUE(bindings.bind(name + "indices", table(indices_, VERNON_DATA_U32, {6})));
+    }
+
+    static void bindObject(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
+                           const std::string &prefix, const Object &object) {
+        const auto constants = packStruct(*program.findParameter("object_data.constants"),
+                                          {{"origin_high", {0.0F, 0.0F, object.depth, 0.0F}},
+                                           {"origin_low", {0.0F, 0.0F, 0.0F, 0.0F}},
+                                           {"rotation_scale", scaled(object.scale)},
+                                           {"normal_matrix", scaled(1.0F / object.scale)},
+                                           {"object_id", {static_cast<f64>(object.id)}},
+                                           {"receive_shadows", {0.0}}});
+        EXPECT_TRUE(bindings.bindValue(prefix + "object_data.constants", constants.data(), constants.size()));
+    }
+
+    /// No cascades, so surfaces are fully lit and never read the shadow map.
+    void bindShadows(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
+                     const std::string &prefix) const {
+        const std::vector<u8> none(program.findParameter("shadows")->value_layout.byte_size);
+        EXPECT_TRUE(bindings.bindValue(prefix + "shadows", none.data(), none.size()));
+        auto source = programImageBinding(shadow_map_);
+        ASSERT_TRUE(source) << source.unwrap_err();
+        EXPECT_TRUE(bindings.bind(prefix + "shadow_map", source.unwrap()));
+    }
+
+    void bindMaterial(program::ProgramBindingSet &bindings, const std::string &prefix, const Object &object) {
+        nlohmann::json parameters = lit_->parameters();
+        parameters["params"]["base_color"] = object.base_color;
+        auto compiled = material::MaterialBindings::compile(*forward_program_, parameters);
+        ASSERT_TRUE(compiled) << compiled.unwrap_err();
+        for (const auto &value : compiled.unwrap().values()) {
+            EXPECT_TRUE(bindings.bindValue(prefix + value.parameter, value.bytes.data(), value.bytes.size()));
+        }
+        for (const auto &image : compiled.unwrap().images()) {
+            auto resolved = resources_.image(image.texture);
+            ASSERT_TRUE(resolved) << resolved.unwrap_err();
+            EXPECT_TRUE(bindings.bind(prefix + image.parameter, resolved.unwrap()));
+        }
+        for (const auto &sampler : compiled.unwrap().samplers()) {
+            auto resolved = resources_.sampler(sampler.descriptor);
+            ASSERT_TRUE(resolved) << resolved.unwrap_err();
+            EXPECT_TRUE(bindings.bind(prefix + sampler.parameter, resolved.unwrap()));
+        }
+    }
+
+    static void bindView(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
+                         const std::string &prefix) {
+        const auto view = packStruct(*program.findParameter("view"), {{"view_projection", scaled(1.0F)},
+                                                                      {"camera_high", {0.0F, 0.0F, 0.0F, 0.0F}},
+                                                                      {"camera_low", {0.0F, 0.0F, 0.0F, 0.0F}}});
+        EXPECT_TRUE(bindings.bindValue(prefix + "view", view.data(), view.size()));
+    }
+
+    static void bindLighting(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
+                             const std::string &prefix) {
+        // Ambient only, so a surface's output is its base color.
+        const auto lighting = packStruct(*program.findParameter("lighting"), {{"direction", {0.0F, 1.0F, 0.0F, 0.0F}},
+                                                                              {"radiance", {0.0F, 0.0F, 0.0F, 0.0F}},
+                                                                              {"ambient", {1.0F, 1.0F, 1.0F, 0.0F}}});
+        EXPECT_TRUE(bindings.bindValue(prefix + "lighting", lighting.data(), lighting.size()));
+    }
+
+    std::shared_ptr<const program::ProgramSealedBindingSet>
+    seal(const program::ProgramBindingSet &bindings,
+         const std::shared_ptr<const program::ProgramGraphicsPipeline> &pipeline) const {
+        auto sealed = bindings.seal(pipeline);
+        EXPECT_TRUE(sealed) << sealed.unwrap_err();
+        return sealed ? std::move(sealed).unwrap() : nullptr;
+    }
+
+    static constexpr std::array<f32, 12> quad_positions{-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0};
+    static constexpr std::array<f32, 12> quad_normals{0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1};
+    static constexpr std::array<f32, 8> quad_uvs{0, 0, 1, 0, 1, 1, 0, 1};
+    static constexpr std::array<u32, 6> quad_indices{0, 1, 2, 0, 2, 3};
+
+    asset::AssetHandle<program::ProgramAsset> depth_asset_;
+    asset::AssetHandle<program::ProgramAsset> forward_asset_;
+    asset::AssetHandle<program::ProgramAsset> display_asset_;
+    asset::AssetHandle<material::Material> lit_;
+    program::ProgramVariant depth_variant_;
+    program::ProgramVariant forward_variant_;
+    std::shared_ptr<program::ProgramExecutable> depth_program_;
+    std::shared_ptr<program::ProgramExecutable> forward_program_;
+    std::shared_ptr<program::ProgramExecutable> display_program_;
+    material::AssetMaterialResourceResolver resources_{backend::Runtime::rhiDevice()};
+    StreamBufferObject positions_;
+    StreamBufferObject normals_;
+    StreamBufferObject uvs_;
+    StreamBufferObject indices_;
+    Texture2D hdr_color_;
+    Texture2D object_ids_;
+    Texture2D scene_depth_;
+    Texture2D shadow_map_;
+    Texture2D display_;
+};
+
+TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
+    auto created = program::ProgramGraph::create(*depth_asset_);
+    ASSERT_TRUE(created) << created.unwrap_err();
+    program::ProgramGraph graph = std::move(created).unwrap();
+    auto depth = graph.add(*depth_asset_, depth_variant_);
+    ASSERT_TRUE(depth) << depth.unwrap_err();
+    auto forward = graph.add(*forward_asset_, forward_variant_);
+    ASSERT_TRUE(forward) << forward.unwrap_err();
+    auto display = graph.add(*display_asset_);
+    ASSERT_TRUE(display) << display.unwrap_err();
+    const std::array<std::pair<program::ProgramNode, const program::ProgramExecutable *>, 3> nodes{
+        {{depth.unwrap(), depth_program_.get()},
+         {forward.unwrap(), forward_program_.get()},
+         {display.unwrap(), display_program_.get()}}};
+    const std::array<std::string, 3> prefixes{"depth.", "forward.", "display."};
+    for (usize node = 0; node < nodes.size(); ++node) {
+        for (const program::ProgramParameter &parameter : nodes[node].second->parameters()) {
+            auto boundary = nodes[node].first.boundary(VERNON_PROGRAM_BOUNDARY_INPUT, parameter.name);
+            ASSERT_TRUE(boundary) << boundary.unwrap_err();
+            auto exported = graph.exportBoundary(boundary.unwrap(), prefixes[node] + parameter.name);
+            ASSERT_TRUE(exported) << exported.unwrap_err();
+        }
+    }
+    auto resolved = graph.resolve();
+    ASSERT_TRUE(resolved) << resolved.unwrap_err();
+    const std::shared_ptr<program::ProgramExecutable> frame = std::move(resolved).unwrap();
+    ASSERT_EQ(frame->graphicsNodeCount(), 3U);
+
+    auto depth_pipeline = program::ProgramGraphicsPipeline::create(frame, depth_node, depth_program_);
+    ASSERT_TRUE(depth_pipeline) << depth_pipeline.unwrap_err();
+    auto forward_pipeline = program::ProgramGraphicsPipeline::create(frame, forward_node, forward_program_);
+    ASSERT_TRUE(forward_pipeline) << forward_pipeline.unwrap_err();
+
+    // IDs above 2^24, which a float target could not hold exactly.
+    const Object far{1.0F, 0.6F, {0.25F, 0.5F, 0.75F, 1.0F}, (1U << 24U) + 1U};
+    const Object near{0.5F, 0.2F, {0.75F, 0.25F, 0.5F, 1.0F}, 0xFFFFFFFEU};
+
+    // The invocation binds every exported parameter; for per-draw ones it is the initial binding a draw falls
+    // back to when no set covers it.
+    program::ProgramBindingSet bindings(frame);
+    bindGeometry(bindings, *depth_program_, prefixes[depth_node]);
+    bindObject(bindings, *depth_program_, prefixes[depth_node], far);
+    bindView(bindings, *depth_program_, prefixes[depth_node]);
+    bindGeometry(bindings, *forward_program_, prefixes[forward_node]);
+    bindObject(bindings, *forward_program_, prefixes[forward_node], far);
+    bindView(bindings, *forward_program_, prefixes[forward_node]);
+    bindLighting(bindings, *forward_program_, prefixes[forward_node]);
+    bindShadows(bindings, *forward_program_, prefixes[forward_node]);
+    bindMaterial(bindings, prefixes[forward_node], far);
+    auto hdr_source = programImageBinding(hdr_color_);
+    ASSERT_TRUE(hdr_source) << hdr_source.unwrap_err();
+    ASSERT_TRUE(bindings.bind(prefixes[display_node] + "sceneColor", hdr_source.unwrap()));
+    auto complete = bindings.validate();
+    ASSERT_TRUE(complete) << complete.unwrap_err();
+
+    const auto sets = [&](const std::shared_ptr<const program::ProgramGraphicsPipeline> &pipeline,
+                          const program::ProgramExecutable &program, bool with_material) {
+        std::vector<std::shared_ptr<const program::ProgramSealedBindingSet>> geometry_and_objects;
+        program::ProgramBindingSet geometry(pipeline->program());
+        bindGeometry(geometry, program, "");
+        geometry_and_objects.push_back(seal(geometry, pipeline));
+        for (const Object &object : {far, near}) {
+            program::ProgramBindingSet per_object(pipeline->program());
+            bindObject(per_object, program, "", object);
+            if (with_material) {
+                bindMaterial(per_object, "", object);
+            }
+            geometry_and_objects.push_back(seal(per_object, pipeline));
+        }
+        return geometry_and_objects;
+    };
+    const auto depth_sets = sets(depth_pipeline.unwrap(), *depth_program_, false);
+    const auto forward_sets = sets(forward_pipeline.unwrap(), *forward_program_, true);
+
+    // Forward draws the far object first: where the near one covers it, the bound prepass depth fails its EQUAL test.
+    const auto record = [](const std::shared_ptr<const program::ProgramGraphicsPipeline> &pipeline,
+                           const std::vector<std::shared_ptr<const program::ProgramSealedBindingSet>> &object_sets) {
+        program::ProgramGraphicsRecording recording;
+        recording.bindPipeline(pipeline);
+        recording.bindSet(object_sets[0]);
+        for (usize object = 1; object < object_sets.size(); ++object) {
+            recording.bindSet(object_sets[object]);
+            recording.draw({static_cast<u32>(quad_indices.size())});
+        }
+        return recording;
+    };
+
+    program::ProgramInvocation invocation(bindings);
+    const auto view = [](const Texture2D &texture) {
+        auto handle = texture.deviceViewHandle();
+        EXPECT_TRUE(handle) << handle.unwrap_err();
+        return handle ? handle.unwrap() : VernonRhiImageView{};
+    };
+    for (const usize node : {depth_node, forward_node}) {
+        program::ProgramDepthTargetBinding depth_target;
+        depth_target.view = view(scene_depth_);
+        depth_target.extent = {extent, extent};
+        depth_target.depth_load_operation = node == depth_node ? program::ProgramAttachmentLoadOperation::Clear
+                                                               : program::ProgramAttachmentLoadOperation::Preserve;
+        depth_target.retained_resource = std::make_shared<Texture2D>(scene_depth_);
+        ASSERT_TRUE(invocation.depthTarget(std::move(depth_target), node));
+    }
+    program::ProgramColorTargetBinding hdr_target;
+    hdr_target.view = view(hdr_color_);
+    hdr_target.extent = {extent, extent};
+    hdr_target.load_operation = program::ProgramAttachmentLoadOperation::Clear;
+    hdr_target.clear_color = VernonClearColor{{0.0F, 0.0F, 0.0F, 0.0F}};
+    hdr_target.retained_resource = std::make_shared<Texture2D>(hdr_color_);
+    ASSERT_TRUE(invocation.target(std::move(hdr_target), forward_node));
+    program::ProgramColorTargetBinding id_target;
+    id_target.location = 1;
+    id_target.view = view(object_ids_);
+    id_target.extent = {extent, extent};
+    id_target.load_operation = program::ProgramAttachmentLoadOperation::Clear;
+    id_target.clear_color.u32[0] = 0;
+    id_target.retained_resource = std::make_shared<Texture2D>(object_ids_);
+    ASSERT_TRUE(invocation.target(std::move(id_target), forward_node));
+    program::ProgramColorTargetBinding display_target;
+    display_target.view = view(display_);
+    display_target.extent = {extent, extent};
+    display_target.retained_resource = std::make_shared<Texture2D>(display_);
+    ASSERT_TRUE(invocation.target(std::move(display_target), display_node));
+    ASSERT_TRUE(invocation.record(record(depth_pipeline.unwrap(), depth_sets), depth_node));
+    ASSERT_TRUE(invocation.record(record(forward_pipeline.unwrap(), forward_sets), forward_node));
+    ASSERT_TRUE(invocation.setVertexCount(3, display_node));
+    auto invoked = invocation.invoke();
+    ASSERT_TRUE(invoked) << invoked.unwrap_err();
+
+    for (const usize node : {depth_node, forward_node}) {
+        const auto telemetry = invoked.unwrap().graphicsTelemetry(node);
+        ASSERT_TRUE(telemetry.has_value()) << node;
+        EXPECT_EQ(telemetry->render_scopes, 1U) << node;
+        EXPECT_EQ(telemetry->draws, 2U) << node;
+    }
+
+    auto captured = captureTexture(display_);
+    ASSERT_TRUE(captured) << captured.unwrap_err();
+    const cv::Mat pixels = std::move(captured).unwrap();
+    const auto expectColor = [&](int row, int column, const Object &object) {
+        const cv::Vec4b pixel = pixels.at<cv::Vec4b>(row, column);
+        EXPECT_NEAR(pixel[2], object.base_color[0] * 255.0F, 2) << row << "," << column;
+        EXPECT_NEAR(pixel[1], object.base_color[1] * 255.0F, 2) << row << "," << column;
+        EXPECT_NEAR(pixel[0], object.base_color[2] * 255.0F, 2) << row << "," << column;
+    };
+    expectColor(extent / 2, extent / 2, near);
+    expectColor(2, 2, far);
+    expectColor(extent - 3, extent - 3, far);
+
+    auto ids = captureUIntTexels(object_ids_);
+    ASSERT_TRUE(ids) << ids.unwrap_err();
+    const auto id = [&](u32 row, u32 column) { return ids.unwrap()[(row * extent) + column]; };
+    EXPECT_EQ(id(extent / 2, extent / 2), near.id);
+    EXPECT_EQ(id(2, 2), far.id);
+    EXPECT_EQ(id(extent - 3, extent - 3), far.id);
+}
+
+/// Reads the triangles of an OBJ file with per-corner normals, fan-triangulating polygons and sharing a vertex
+/// between corners with the same position, uv and normal indices.
+std::shared_ptr<StaticMeshData> loadObj(const std::string &path) {
+    std::ifstream file(path);
+    EXPECT_TRUE(file.is_open()) << path;
+    std::vector<Eigen::Vector3f> positions;
+    std::vector<Eigen::Vector2f> uvs;
+    std::vector<Eigen::Vector3f> normals;
+    std::map<std::array<i64, 3>, u32> vertices;
+    auto mesh = std::make_shared<StaticMeshData>();
+    const auto corner = [&](const std::string &token) {
+        std::array<i64, 3> indices{0, 0, 0};
+        std::stringstream stream(token);
+        std::string part;
+        for (usize slot = 0; slot < indices.size() && std::getline(stream, part, '/'); ++slot) {
+            indices[slot] = part.empty() ? 0 : std::stoll(part);
+        }
+        const auto [found, inserted] = vertices.emplace(indices, mesh->vertexCount());
+        if (inserted) {
+            const Eigen::Vector3f &position = positions.at(indices[0] - 1);
+            const Eigen::Vector2f uv = indices[1] == 0 ? Eigen::Vector2f::Zero() : uvs.at(indices[1] - 1);
+            const Eigen::Vector3f &normal = normals.at(indices[2] - 1);
+            mesh->positions.insert(mesh->positions.end(), position.data(), position.data() + 3);
+            mesh->uvs.insert(mesh->uvs.end(), uv.data(), uv.data() + 2);
+            mesh->normals.insert(mesh->normals.end(), normal.data(), normal.data() + 3);
+        }
+        return found->second;
+    };
+    std::string line;
+    while (std::getline(file, line)) {
+        std::stringstream stream(line);
+        std::string kind;
+        stream >> kind;
+        if (kind == "v") {
+            Eigen::Vector3f value;
+            stream >> value.x() >> value.y() >> value.z();
+            positions.push_back(value);
+        } else if (kind == "vt") {
+            Eigen::Vector2f value;
+            stream >> value.x() >> value.y();
+            uvs.push_back(value);
+        } else if (kind == "vn") {
+            Eigen::Vector3f value;
+            stream >> value.x() >> value.y() >> value.z();
+            normals.push_back(value.normalized());
+        } else if (kind == "f") {
+            std::vector<u32> polygon;
+            std::string token;
+            while (stream >> token) {
+                polygon.push_back(corner(token));
+            }
+            for (usize index = 2; index < polygon.size(); ++index) {
+                mesh->indices.insert(mesh->indices.end(), {polygon[0], polygon[index - 1], polygon[index]});
+            }
+        }
+    }
+    return mesh;
+}
+
+GeometryDesc wholeMesh(std::shared_ptr<const StaticMeshData> mesh) {
+    GeometryDesc desc;
+    desc.sections = {{0, static_cast<u32>(mesh->indices.size()), 0}};
+    desc.mesh = std::move(mesh);
+    return desc;
+}
+
+/// The FrameGraph over the builtin floor and sphere models. Lighting is ambient only unless a test says otherwise,
+/// so a DefaultLit surface shows its base color and an Unlit one its color in the HDR color the post passes read.
+class FrameGraphTest : public AppTestEnvironment {
+protected:
+    using Color = Eigen::Vector3f;
+
+    static constexpr u32 size = 64;
+    static constexpr std::array<f32, 4> floor_color{0.25F, 0.5F, 0.75F, 1.0F};
+    static constexpr std::array<f32, 4> sphere_color{0.75F, 0.25F, 0.5F, 1.0F};
+
+    void SetUp() override {
+        const std::string models = vernon_base_dir + "assets/builtin/models/obj/";
+        floor_mesh_ = loadObj(models + "floor/floor.obj");
+        sphere_mesh_ = loadObj(models + "sphere/sphere.obj");
+        auto floor = geometry_.add(wholeMesh(floor_mesh_));
+        ASSERT_TRUE(floor) << floor.unwrap_err();
+        floor_ = floor.unwrap();
+        auto sphere = geometry_.add(wholeMesh(sphere_mesh_));
+        ASSERT_TRUE(sphere) << sphere.unwrap_err();
+        sphere_ = sphere.unwrap();
+        lit_ = addInstance("materials/default_lit", {{"params", {{"base_color", floor_color}}}});
+        unlit_ = addInstance("materials/unlit", {{"params", {{"color", sphere_color}}}});
+
+        Texture2DDescriptor descriptor;
+        descriptor.size = {size, size};
+        descriptor.format = TextureFormat::RGBA8UNorm;
+        descriptor.usage = TextureUsage::ColorAttachment | TextureUsage::TransferSource;
+        ASSERT_TRUE(display_.createTexture(defaultResidentStorage(), descriptor, {}));
+    }
+
+    void TearDown() override {
+        // The frame holds the textures of the assets in `scratch_`, so it goes first.
+        frame_.reset();
+        if (!scratch_.empty()) {
+            std::filesystem::remove_all(scratch_);
+        }
+    }
+
+    MaterialInstanceHandle addInstance(const std::string &parent, const nlohmann::json &overrides) {
+        auto loaded = asset::AssetService::load<material::MaterialInstance>(parent);
+        EXPECT_TRUE(loaded) << loaded.unwrap_err();
+        auto derived = material::MaterialInstance::derive(asset::AssetId("tests/" + std::to_string(++instances_)),
+                                                          *loaded.unwrap(), overrides);
+        EXPECT_TRUE(derived) << derived.unwrap_err();
+        auto added = materials_.add(std::make_shared<const material::MaterialInstance>(std::move(derived).unwrap()));
+        EXPECT_TRUE(added) << added.unwrap_err();
+        return added.unwrap();
+    }
+
+    /// The floor model lies in the xz plane facing +y; turned to face the camera, which looks down -z.
+    RenderProxyHandle addFloor(const Eigen::Vector3d &position, MaterialInstanceHandle material) {
+        ProxyTransform transform;
+        transform.translation = position;
+        transform.rotation = Eigen::AngleAxisf(utils::radians(90.0F), Eigen::Vector3f::UnitX());
+        return addProxy(floor_, {material}, transform);
+    }
+
+    /// The sphere scaled to unit radius.
+    RenderProxyHandle addSphere(const Eigen::Vector3d &position, MaterialInstanceHandle material) {
+        const Eigen::AlignedBox3f &bounds = geometry_.find(sphere_).unwrap().get().value.bounds;
+        ProxyTransform transform;
+        transform.translation = position - (bounds.center().cast<f64>() / (0.5 * bounds.sizes().maxCoeff()));
+        transform.scale = Eigen::Vector3f::Constant(2.0F / bounds.sizes().maxCoeff());
+        return addProxy(sphere_, {material}, transform);
+    }
+
+    /// A wall `distance` meters down -z from `camera` that covers a 60 degree view.
+    RenderProxyHandle addWall(const Eigen::Vector3d &camera, f64 distance, MaterialInstanceHandle material) {
+        const Eigen::AlignedBox3f &bounds = geometry_.find(floor_).unwrap().get().value.bounds;
+        ProxyTransform transform;
+        transform.translation = camera - Eigen::Vector3d(0.0, 0.0, distance);
+        transform.rotation = Eigen::AngleAxisf(utils::radians(90.0F), Eigen::Vector3f::UnitX());
+        transform.scale = Eigen::Vector3f::Constant(static_cast<f32>(2.0 * distance) / bounds.sizes().maxCoeff());
+        return addProxy(floor_, {material}, transform);
+    }
+
+    MaterialInstanceHandle unlitColor(const std::array<f32, 4> &color) {
+        return addInstance("materials/unlit", {{"params", {{"color", color}}}});
+    }
+
+    RenderProxyHandle addProxy(GeometryHandle geometry, std::vector<MaterialInstanceHandle> materials,
+                               const ProxyTransform &transform) {
+        RenderProxyDesc desc;
+        desc.geometry = geometry;
+        desc.section_materials = std::move(materials);
+        desc.local_bounds = geometry_.find(geometry).unwrap().get().value.bounds;
+        desc.transform = transform;
+        auto added = scene_.add(desc);
+        EXPECT_TRUE(added) << added.unwrap_err();
+        return added.unwrap();
+    }
+
+    void compile() {
+        auto compiled = FrameGraph::compile({{size, size}}, scene_, geometry_, materials_);
+        ASSERT_TRUE(compiled) << compiled.unwrap_err();
+        frame_ = std::move(compiled).unwrap();
+    }
+
+    /// Looks from `camera` down -z.
+    static FrameView cameraView(const Eigen::Vector3d &camera = Eigen::Vector3d::Zero()) {
+        FrameView view;
+        view.position = camera;
+        view.projection = utils::perspective(utils::radians(60.0F), 1.0F, 0.1F, 100.0F);
+        return view;
+    }
+
+    /// Renders, waits for the frame and checks every structure's invariants.
+    void renderAndFinish(const FrameView &view, const FrameLighting &lighting, const FramePost &post) {
+        auto rendered = frame_->render(view, lighting, post, display_);
+        EXPECT_TRUE(rendered) << rendered.unwrap_err();
+        auto finished = frame_->finish();
+        EXPECT_TRUE(finished) << finished.unwrap_err();
+        for (auto valid : {frame_->validate(), scene_.validate(), geometry_.validate(), materials_.validate()}) {
+            EXPECT_TRUE(valid) << valid.unwrap_err();
+        }
+    }
+
+    /// Renders and returns the HDR color, RGBA32F with row 0 at the top.
+    cv::Mat renderHdr(const FrameView &view, const FrameLighting &lighting, const FramePost &post = {}) {
+        renderAndFinish(view, lighting, post);
+        auto captured = captureFloatTexels(frame_->hdrColor());
+        EXPECT_TRUE(captured) << captured.unwrap_err();
+        return captured ? std::move(captured).unwrap() : cv::Mat(size, size, CV_32FC4, cv::Scalar::all(0.0));
+    }
+
+    /// Renders from `camera` and returns the HDR color.
+    cv::Mat render(const Eigen::Vector3d &camera = Eigen::Vector3d::Zero(), const FrameLighting &lighting = ambient()) {
+        return renderHdr(cameraView(camera), lighting);
+    }
+
+    /// Renders and returns the displayed image, BGRA8.
+    cv::Mat renderDisplay(const FrameView &view, const FrameLighting &lighting, const FramePost &post) {
+        renderAndFinish(view, lighting, post);
+        auto captured = captureTexture(display_);
+        EXPECT_TRUE(captured) << captured.unwrap_err();
+        return captured ? std::move(captured).unwrap() : cv::Mat(size, size, CV_8UC4, cv::Scalar::all(0.0));
+    }
+
+    static FrameLighting ambient() {
+        FrameLighting lighting;
+        lighting.ambient = Eigen::Vector3f::Ones();
+        return lighting;
+    }
+
+    /// The object IDs of the last rendered frame, indexed like the captured display.
+    std::vector<u32> objectIds() const {
+        auto ids = captureUIntTexels(frame_->objectIds());
+        EXPECT_TRUE(ids) << ids.unwrap_err();
+        return ids ? std::move(ids).unwrap() : std::vector<u32>(static_cast<usize>(size) * size);
+    }
+
+    static u32 idAt(const std::vector<u32> &ids, u32 row, u32 column) { return ids[(row * size) + column]; }
+
+    static Color texel(const cv::Mat &hdr, int row, int column) {
+        const auto value = hdr.at<cv::Vec4f>(row, column);
+        return {value[0], value[1], value[2]};
+    }
+
+    static void expectColor(const cv::Mat &hdr, int row, int column, const std::array<f32, 4> &color) {
+        ASSERT_TRUE(row >= 0 && row < hdr.rows && column >= 0 && column < hdr.cols) << row << "," << column;
+        const Color actual = texel(hdr, row, column);
+        for (Eigen::Index channel = 0; channel < 3; ++channel) {
+            EXPECT_NEAR(actual[channel], color[channel], 2.0F / 255.0F) << row << "," << column << " " << channel;
+        }
+    }
+
+    MaterialInstanceHandle addTranslucent(const std::array<f32, 4> &color) {
+        return addInstance("materials/unlit_translucent", {{"params", {{"color", color}}}});
+    }
+
+    /// An unlit `sphere_color` instance masked by a two-texel mask sampled nearest: red is 0 for u < 0.5, so the left
+    /// half of a floor quad is cut. Its ids are unique to this test, since every test mounts its own copy.
+    Result<MaterialInstanceHandle, std::string> addHalfMasked() {
+        const std::string suffix = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+        scratch_ = std::filesystem::temp_directory_path() / ("vernon_frame_graph_masked_" + suffix);
+        const std::filesystem::path textures = scratch_ / "textures";
+        const std::filesystem::path materials = scratch_ / "materials";
+        std::filesystem::create_directories(textures);
+        std::filesystem::create_directories(materials);
+        cv::Mat mask(1, 2, CV_8UC4, cv::Scalar(0, 0, 0, 255));
+        mask.at<cv::Vec4b>(0, 1) = cv::Vec4b(0, 0, 255, 255);
+        if (!cv::imwrite((textures / "half.png").string(), mask)) {
+            return Err("cannot write the mask image");
+        }
+        const std::string texture_id = "tests/textures/half_mask_" + suffix;
+        const std::string material_id = "tests/materials/half_masked_" + suffix;
+        const nlohmann::json nearest = {{"address_u", "repeat"},
+                                        {"address_v", "repeat"},
+                                        {"min_filter", "nearest"},
+                                        {"mag_filter", "nearest"},
+                                        {"mipmap_mode", "nearest"}};
+        std::ofstream(textures / "half.texture.json") << nlohmann::json{
+            {"schema_version", texture_manifest_version},
+            {"type", "texture"},
+            {"id", texture_id},
+            {"dimension", "2d"},
+            {"usage", "linear"},
+            {"source", "half.png"},
+            {"streaming", "resident"},
+            {"mips", {{"generate", false}}},
+            {"sampler", nearest}}.dump(2);
+        auto unlit = asset::AssetService::load<material::Material>("materials/unlit");
+        if (!unlit) {
+            return Err(std::move(unlit).unwrap_err());
+        }
+        nlohmann::json parameters = unlit.unwrap()->parameters();
+        parameters["params"]["color"] = sphere_color;
+        std::ofstream(materials / "half.material.json") << nlohmann::json{
+            {"schema_version", 1},
+            {"type", "material"},
+            {"id", material_id},
+            {"domain", "surface"},
+            {"blend", "masked"},
+            {"surface", unlit.unwrap()->surface()},
+            {"opacity_mask", {{"texture", texture_id}, {"channel", "r"}, {"cutoff", 0.5}}},
+            {"parameters", parameters}}.dump(2);
+        auto cooked = cookTextureAssets(textures, scratch_ / "cooked");
+        if (!cooked) {
+            return Err(std::move(cooked).unwrap_err());
+        }
+        for (const std::filesystem::path &mounted_root : {scratch_ / "cooked", materials}) {
+            auto mounted = asset::AssetService::mount(mounted_root);
+            if (!mounted) {
+                return Err(std::move(mounted).unwrap_err());
+            }
+        }
+        return Ok(addInstance(material_id, nlohmann::json::object()));
+    }
+
+    /// `source` composited over `destination` by the translucent blend.
+    static std::array<f32, 4> over(const std::array<f32, 4> &source, const std::array<f32, 4> &destination) {
+        std::array<f32, 4> result{0.0F, 0.0F, 0.0F, 1.0F};
+        for (usize channel = 0; channel < 3; ++channel) {
+            result[channel] = (source[channel] * source[3]) + (destination[channel] * (1.0F - source[3]));
+        }
+        return result;
+    }
+
+    /// The largest difference of any channel of any pixel, in the images' own units.
+    static f64 maxDifference(const cv::Mat &left, const cv::Mat &right) {
+        EXPECT_EQ(left.size(), right.size());
+        EXPECT_EQ(left.type(), right.type());
+        return left.size() == right.size() && left.type() == right.type() ? cv::norm(left, right, cv::NORM_INF)
+                                                                          : 1.0e30;
+    }
+
+    /// Mutations after the first frame must only rebuild mirrors: every pipeline stays.
+    void expectStableStructure(u64 pipeline_builds) const {
+        EXPECT_EQ(frame_->telemetry().scene.pipeline_builds, pipeline_builds);
+    }
+
+    /// The last rendered frame's counts of a graphics pass.
+    program::ProgramGraphicsTelemetry passTelemetry(std::string_view label) const {
+        const Option<FramePassTelemetry> found = frame_->telemetry().graph.pass(label);
+        EXPECT_TRUE(found) << label;
+        return found ? found->counts : program::ProgramGraphicsTelemetry{};
+    }
+
+    /// The spans cover exactly `expected`, in execution order, from the first pass's begin.
+    static void expectSpans(const FrameTimings &timings, const std::vector<std::vector<std::string>> &expected) {
+        ASSERT_EQ(timings.spans.size(), expected.size());
+        EXPECT_EQ(timings.spans.front().begin_nanoseconds, 0U);
+        for (usize span = 0; span < expected.size(); ++span) {
+            const FramePassTiming &timing = timings.spans[span];
+            EXPECT_EQ(timing.passes, expected[span]) << span;
+            EXPECT_LE(timing.begin_nanoseconds, timing.end_nanoseconds) << span;
+            if (span != 0) {
+                EXPECT_LE(timings.spans[span - 1].begin_nanoseconds, timing.begin_nanoseconds) << span;
+            }
+        }
+    }
+
+    RenderScene scene_;
+    GeometryTable geometry_;
+    MaterialInstanceTable materials_;
+    std::shared_ptr<StaticMeshData> floor_mesh_;
+    std::shared_ptr<StaticMeshData> sphere_mesh_;
+    GeometryHandle floor_;
+    GeometryHandle sphere_;
+    MaterialInstanceHandle lit_;
+    MaterialInstanceHandle unlit_;
+    u32 instances_{};
+    Texture2D display_;
+    std::unique_ptr<FrameGraph> frame_;
+    // Assets `addHalfMasked` wrote.
+    std::filesystem::path scratch_;
+};
+
+TEST_F(FrameGraphTest, DrawsBuiltinModelsWithEachSurface) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    addSphere({0.0, 0.0, -5.0}, unlit_);
+    compile();
+    const cv::Mat pixels = render();
+    expectColor(pixels, size / 2, size / 2, sphere_color);
+    expectColor(pixels, 2, 2, floor_color);
+    expectColor(pixels, size - 3, size - 3, floor_color);
+
+    const FrameTelemetry telemetry = frame_->telemetry();
+    for (const program::ProgramGraphicsTelemetry &pass : {passTelemetry("depth"), passTelemetry("forward")}) {
+        EXPECT_EQ(pass.render_scopes, 1U);
+        EXPECT_EQ(pass.draws, 2U);
+    }
+    EXPECT_EQ(passTelemetry("depth").pipeline_binds, 1U);
+    EXPECT_EQ(passTelemetry("forward").pipeline_binds, 2U);
+    // Both proxies cast into at least one cascade, all through one pipeline.
+    EXPECT_EQ(passTelemetry("shadow").render_scopes, 1U);
+    EXPECT_GE(passTelemetry("shadow").draws, 2U);
+    EXPECT_EQ(passTelemetry("shadow").pipeline_binds, 1U);
+    // Shadow, depth, the lit forward and the unlit translucent pipeline at link, the unlit forward one on first use.
+    EXPECT_EQ(telemetry.scene.pipeline_builds, 5U);
+    EXPECT_EQ(telemetry.scene.geometry_uploads, 2U);
+    EXPECT_EQ(telemetry.scene.material_set_builds, 2U);
+    EXPECT_EQ(telemetry.scene.object_set_builds, 2U);
+}
+
+TEST_F(FrameGraphTest, TelemetryTimesTheFrameEachRenderWaitedOn) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    compile();
+    constexpr u64 frames = 4;
+    for (u64 frame = 0; frame < frames; ++frame) {
+        auto rendered = frame_->render(cameraView(), ambient(), {}, display_);
+        ASSERT_TRUE(rendered) << rendered.unwrap_err();
+        const Option<FrameTimings> timings = frame_->telemetry().graph.timings;
+        if (frame < FrameGraph::frames_in_flight) {
+            EXPECT_FALSE(timings) << frame;
+        } else {
+            ASSERT_TRUE(timings) << frame;
+            EXPECT_EQ(timings->frame, frame - FrameGraph::frames_in_flight);
+        }
+    }
+    auto finished = frame_->finish();
+    ASSERT_TRUE(finished) << finished.unwrap_err();
+
+    const Option<FrameTimings> timings = frame_->telemetry().graph.timings;
+    ASSERT_TRUE(timings);
+    EXPECT_EQ(timings->frame, frames - 1);
+    expectSpans(*timings, {{"shadow"}, {"depth"}, {"forward"}, {"translucent"}, {"post"}, {"display"}});
+    EXPECT_EQ(timings->find("post"), &timings->spans[4]);
+    EXPECT_EQ(timings->find("sky"), nullptr);
+}
+
+/// The floor at z = -20 lit from +x+z, so a caster's shadow lands 1 unit toward -x per unit it stands in front of the
+/// floor; ambient alone leaves half the base color.
+class FrameGraphShadowTest : public FrameGraphTest {
+protected:
+    static constexpr std::array<f32, 4> shadowed{floor_color[0] * 0.5F, floor_color[1] * 0.5F, floor_color[2] * 0.5F,
+                                                 1.0F};
+    // The floor point at x = -3 seen from the origin.
+    static constexpr int shadow_column = 24;
+    static constexpr int lit_column = size - shadow_column;
+
+    static FrameLighting sunlight() {
+        FrameLighting lighting;
+        lighting.direction = Eigen::Vector3f(1.0F, 0.0F, 1.0F).normalized();
+        lighting.radiance = Eigen::Vector3f::Ones();
+        lighting.ambient = Eigen::Vector3f::Constant(0.5F);
+        return lighting;
+    }
+
+    static void expectLit(const cv::Mat &hdr, int row, int column) {
+        ASSERT_FALSE(hdr.empty());
+        EXPECT_GT(texel(hdr, row, column).z(), shadowed[2] + (20.0F / 255.0F)) << row << "," << column;
+    }
+};
+
+TEST_F(FrameGraphShadowTest, CasterDarkensTheDirectLightOnReceivers) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    addSphere({0.0, 0.0, -17.0}, unlit_);
+    compile();
+    const cv::Mat pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    expectColor(pixels, size / 2, shadow_column, shadowed);
+    expectLit(pixels, size / 2, lit_column);
+    expectLit(pixels, 4, shadow_column);
+    expectLit(pixels, size - 5, shadow_column);
+}
+
+TEST_F(FrameGraphShadowTest, ProxyFlagsAndTheShadowDistanceSwitchShadowsOff) {
+    const RenderProxyHandle floor = addFloor({0.0, 0.0, -20.0}, lit_);
+    const RenderProxyHandle sphere = addSphere({0.0, 0.0, -17.0}, unlit_);
+    compile();
+    expectColor(render(Eigen::Vector3d::Zero(), sunlight()), size / 2, shadow_column, shadowed);
+
+    ASSERT_TRUE(scene_.setFlags(floor, ProxyFlags::Visible | ProxyFlags::CastShadow));
+    expectLit(render(Eigen::Vector3d::Zero(), sunlight()), size / 2, shadow_column);
+    ASSERT_TRUE(scene_.setFlags(floor, ProxyFlags::Visible | ProxyFlags::ReceiveShadow));
+
+    ASSERT_TRUE(scene_.setFlags(sphere, ProxyFlags::Visible | ProxyFlags::ReceiveShadow));
+    expectLit(render(Eigen::Vector3d::Zero(), sunlight()), size / 2, shadow_column);
+    EXPECT_EQ(passTelemetry("shadow").draws, 0U);
+    ASSERT_TRUE(scene_.setFlags(sphere, ProxyFlags::Visible | ProxyFlags::CastShadow));
+
+    // The floor lies 20 units away, past a 10 unit shadow distance.
+    FrameLighting near_only = sunlight();
+    near_only.shadows.distance = 10.0F;
+    expectLit(render(Eigen::Vector3d::Zero(), near_only), size / 2, shadow_column);
+    expectColor(render(Eigen::Vector3d::Zero(), sunlight()), size / 2, shadow_column, shadowed);
+}
+
+TEST_F(FrameGraphShadowTest, BlendedSectionsCastNoShadow) {
+    const RenderProxyHandle floor = addFloor({0.0, 0.0, -20.0}, lit_);
+    ASSERT_TRUE(scene_.setFlags(floor, ProxyFlags::Visible | ProxyFlags::ReceiveShadow));
+    addSphere({0.0, 0.0, -17.0}, addTranslucent({1.0F, 1.0F, 1.0F, 0.5F}));
+    compile();
+    expectLit(render(Eigen::Vector3d::Zero(), sunlight()), size / 2, shadow_column);
+    EXPECT_EQ(passTelemetry("shadow").draws, 0U);
+    EXPECT_EQ(passTelemetry("translucent").draws, 1U);
+}
+
+TEST_F(FrameGraphShadowTest, MaskedCastersShadowOnlyWithWhatTheyKeep) {
+    auto masked = addHalfMasked();
+    ASSERT_TRUE(masked) << masked.unwrap_err();
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    addFloor({0.0, 0.0, -17.0}, masked.unwrap());
+    compile();
+    // Both columns see the floor through the hole. The light reaching x = -1.5 on it crosses the kept half at
+    // x = +1.5; the light reaching x = -7 crosses the hole at x = -4.
+    const cv::Mat pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    expectColor(pixels, size / 2, 28, shadowed);
+    expectLit(pixels, size / 2, 12);
+}
+
+TEST_F(FrameGraphShadowTest, CastersOutsideTheViewShadowWhatItSees) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    // Outside the view, and 15 units toward the light from the floor, so its shadow falls on the view's center.
+    addSphere({15.0, 0.0, -5.0}, unlit_);
+    compile();
+    const cv::Mat pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    EXPECT_GE(frame_->telemetry().scene.view_culled_proxies, 1U);
+    EXPECT_EQ(passTelemetry("forward").draws, 1U);
+    expectColor(pixels, size / 2, size / 2, shadowed);
+    expectLit(pixels, size / 2, lit_column);
+}
+
+TEST_F(FrameGraphShadowTest, ShadowsHoldAtPlanetScaleCameraPositions) {
+    const Eigen::Vector3d origin(6.4e6, -2.0e6, 1.5e6);
+    addFloor(origin + Eigen::Vector3d(0.0, 0.0, -20.0), lit_);
+    addSphere(origin + Eigen::Vector3d(0.0, 0.0, -17.0), unlit_);
+    compile();
+    const cv::Mat pixels = render(origin, sunlight());
+    expectColor(pixels, size / 2, shadow_column, shadowed);
+    expectLit(pixels, size / 2, lit_column);
+}
+
+TEST_F(FrameGraphShadowTest, ReceiversFacingTheLightDoNotShadowThemselves) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    compile();
+    // Lights tilted about x give the floor a depth gradient along the light's up axis, which a vertically mirrored
+    // shadow map compares against the wrong half of the floor. Facing the light, it has no depth slope at all.
+    for (const f32 tilt : {0.0F, 0.5F, -0.5F, 3.0F, -3.0F, 10.0F, -10.0F, 45.0F, -45.0F}) {
+        FrameLighting lighting = sunlight();
+        const f32 angle = utils::radians(tilt);
+        lighting.direction = Eigen::Vector3f(0.0F, std::sin(angle), std::cos(angle));
+        SCOPED_TRACE("tilt " + std::to_string(tilt));
+        const cv::Mat pixels = render(Eigen::Vector3d::Zero(), lighting);
+        for (const u32 row : {4U, size / 2, size - 5}) {
+            expectLit(pixels, static_cast<int>(row), size / 2);
+        }
+    }
+}
+
+TEST_F(FrameGraphShadowTest, RejectsShadowSettingsBeyondTheCompiledCascades) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    FrameSettings settings{{size, size}};
+    settings.shadows.cascades = max_shadow_cascades + 1;
+    auto compiled = FrameGraph::compile(settings, scene_, geometry_, materials_);
+    ASSERT_FALSE(compiled);
+    EXPECT_NE(compiled.unwrap_err().find("cascades"), std::string::npos);
+}
+
+TEST_F(FrameGraphShadowTest, FrameWithoutCascadesDrawsNoShadows) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    addSphere({0.0, 0.0, -17.0}, unlit_);
+    FrameSettings settings{{size, size}};
+    settings.shadows.cascades = 0;
+    auto compiled = FrameGraph::compile(settings, scene_, geometry_, materials_);
+    ASSERT_TRUE(compiled) << compiled.unwrap_err();
+    frame_ = std::move(compiled).unwrap();
+    expectLit(render(Eigen::Vector3d::Zero(), sunlight()), size / 2, shadow_column);
+    EXPECT_EQ(passTelemetry("shadow").draws, 0U);
+    EXPECT_EQ(passTelemetry("shadow").render_scopes, 1U);
+}
+
+void GLAD_API_PTR collectPushedGroup(GLenum /*source*/, GLenum type, GLuint /*id*/, GLenum /*severity*/, GLsizei length,
+                                     const GLchar *message, const void *groups) {
+    if (type == GL_DEBUG_TYPE_PUSH_GROUP) {
+        static_cast<std::vector<std::string> *>(const_cast<void *>(groups))->emplace_back(message, length);
+    }
+}
+
+TEST_F(FrameGraphTest, ForwardDrawsGroupByMaterialInstance) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    addSphere({-1.5, 0.0, -5.0}, lit_);
+    addSphere({1.5, 0.0, -5.0}, unlit_);
+    compile();
+    // The engine's GL loader resolves these only for GL 4.3 contexts; KHR_debug provides them on older ones.
+    const auto message_control =
+        reinterpret_cast<PFNGLDEBUGMESSAGECONTROLPROC>(SDL_GL_GetProcAddress("glDebugMessageControl"));
+    const auto message_callback =
+        reinterpret_cast<PFNGLDEBUGMESSAGECALLBACKPROC>(SDL_GL_GetProcAddress("glDebugMessageCallback"));
+    ASSERT_NE(message_control, nullptr);
+    ASSERT_NE(message_callback, nullptr);
+    std::vector<std::string> groups;
+    glEnable(GL_DEBUG_OUTPUT);
+    glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+    message_control(GL_DEBUG_SOURCE_APPLICATION, GL_DEBUG_TYPE_PUSH_GROUP, GL_DONT_CARE, 0, nullptr, GL_TRUE);
+    message_callback(collectPushedGroup, &groups);
+    (void)render();
+    message_callback(nullptr, nullptr);
+    glDisable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+    glDisable(GL_DEBUG_OUTPUT);
+
+    const auto forward = std::find(groups.begin(), groups.end(), "forward");
+    const auto translucent = std::find(groups.begin(), groups.end(), "translucent");
+    ASSERT_NE(forward, groups.end());
+    ASSERT_NE(translucent, groups.end());
+    EXPECT_EQ(std::count(groups.begin(), forward, "depth"), 1);
+    std::vector<std::string> materials(std::next(forward), translucent);
+    std::sort(materials.begin(), materials.end());
+    EXPECT_EQ(materials, (std::vector<std::string>{"tests/1", "tests/2"}));
+}
+
+TEST_F(FrameGraphTest, TableAndSceneChangesNeverRelink) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    compile();
+    (void)render();
+    const u64 pipeline_builds = frame_->telemetry().scene.pipeline_builds;
+    const u64 object_sets = frame_->telemetry().scene.object_set_builds;
+
+    const RenderProxyHandle sphere = addSphere({0.0, 0.0, -5.0}, unlit_);
+    (void)render();
+    EXPECT_EQ(frame_->telemetry().scene.object_set_builds, object_sets + 1);
+    EXPECT_EQ(passTelemetry("forward").draws, 2U);
+    expectStableStructure(pipeline_builds);
+
+    const MaterialInstanceHandle red =
+        addInstance("materials/default_lit", {{"params", {{"base_color", sphere_color}}}});
+    ASSERT_TRUE(scene_.setSectionMaterial(sphere, 0, red));
+    ASSERT_TRUE(materials_.remove(unlit_));
+    const u64 material_sets = frame_->telemetry().scene.material_set_builds;
+    expectColor(render(), size / 2, size / 2, sphere_color);
+    EXPECT_EQ(frame_->telemetry().scene.material_set_builds, material_sets + 1);
+    EXPECT_EQ(passTelemetry("forward").pipeline_binds, 1U);
+    expectStableStructure(pipeline_builds);
+
+    const u64 uploads = frame_->telemetry().scene.geometry_uploads;
+    ASSERT_TRUE(geometry_.set(sphere_, wholeMesh(sphere_mesh_)));
+    ProxyTransform moved = scene_.find(sphere).unwrap().get().transform;
+    moved.translation.x() += 20.0;
+    ASSERT_TRUE(scene_.setTransform(sphere, moved));
+    expectColor(render(), size / 2, size / 2, floor_color);
+    EXPECT_EQ(frame_->telemetry().scene.geometry_uploads, uploads + 1);
+    EXPECT_EQ(frame_->telemetry().scene.object_set_builds, object_sets + 2);
+    EXPECT_EQ(passTelemetry("forward").draws, 1U);
+    EXPECT_GE(frame_->telemetry().scene.view_culled_proxies, 1U);
+    expectStableStructure(pipeline_builds);
+
+    ASSERT_TRUE(scene_.remove(sphere));
+    ASSERT_TRUE(materials_.remove(red));
+    ASSERT_TRUE(geometry_.remove(sphere_));
+    (void)render();
+    EXPECT_EQ(passTelemetry("forward").draws, 1U);
+    expectStableStructure(pipeline_builds);
+
+    ASSERT_TRUE(frame_->resize({size / 2, size / 2}));
+    expectColor(render(), size / 4, size / 4, floor_color);
+    expectStableStructure(pipeline_builds);
+}
+
+TEST_F(FrameGraphTest, SectionsOfOneGeometryDrawLikeSeparateProxies) {
+    // One transform for every proxy, so the combined geometry can reproduce both: the floor faces the camera and the
+    // sphere's center lands 8 units in front of it.
+    const Eigen::AlignedBox3f &bounds = geometry_.find(sphere_).unwrap().get().value.bounds;
+    ProxyTransform transform;
+    transform.rotation = Eigen::AngleAxisf(utils::radians(90.0F), Eigen::Vector3f::UnitX());
+    transform.translation = Eigen::Vector3d(0.0, 0.0, -20.0) - (transform.rotation * bounds.center()).cast<f64>();
+    const Eigen::Vector3d camera(0.0, 0.0, -12.0);
+    addProxy(floor_, {lit_}, transform);
+    addProxy(sphere_, {unlit_}, transform);
+    compile();
+    const cv::Mat separate = render(camera);
+    expectColor(separate, size / 2, size / 2, sphere_color);
+    expectColor(separate, 2, 2, floor_color);
+
+    // The floor and sphere streams concatenated, the sphere section's indices relative to its base vertex.
+    auto combined = std::make_shared<StaticMeshData>(*floor_mesh_);
+    for (auto [target, source] :
+         {std::pair{&combined->positions, &sphere_mesh_->positions},
+          std::pair{&combined->normals, &sphere_mesh_->normals}, std::pair{&combined->uvs, &sphere_mesh_->uvs}}) {
+        target->insert(target->end(), source->begin(), source->end());
+    }
+    combined->indices.insert(combined->indices.end(), sphere_mesh_->indices.begin(), sphere_mesh_->indices.end());
+    GeometryDesc desc;
+    desc.mesh = combined;
+    desc.sections = {{0, static_cast<u32>(floor_mesh_->indices.size()), 0},
+                     {static_cast<u32>(floor_mesh_->indices.size()), static_cast<u32>(sphere_mesh_->indices.size()),
+                      floor_mesh_->vertexCount()}};
+    auto both = geometry_.add(desc);
+    ASSERT_TRUE(both) << both.unwrap_err();
+    while (!scene_.proxies().empty()) {
+        ASSERT_TRUE(scene_.remove(scene_.proxies().front().handle));
+    }
+    addProxy(both.unwrap(), {lit_, unlit_}, transform);
+    const cv::Mat sections = render(camera);
+    EXPECT_EQ(passTelemetry("forward").draws, 2U);
+    EXPECT_EQ(maxDifference(separate, sections), 0.0);
+}
+
+TEST_F(FrameGraphTest, MaskedSectionsShowWhatIsBehindTheirHoles) {
+    auto masked = addHalfMasked();
+    ASSERT_TRUE(masked) << masked.unwrap_err();
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    addFloor({0.0, 0.0, -10.0}, masked.unwrap());
+    compile();
+    const cv::Mat pixels = render();
+    for (const int row : {4, static_cast<int>(size / 2), static_cast<int>(size) - 5}) {
+        expectColor(pixels, row, 4, floor_color);
+        expectColor(pixels, row, size - 5, sphere_color);
+    }
+    EXPECT_EQ(passTelemetry("depth").draws, 2U);
+    EXPECT_EQ(passTelemetry("depth").pipeline_binds, 2U);
+    EXPECT_EQ(passTelemetry("forward").draws, 2U);
+}
+
+constexpr std::array<f32, 4> translucent_red{0.9F, 0.1F, 0.1F, 0.5F};
+constexpr std::array<f32, 4> translucent_blue{0.1F, 0.1F, 0.9F, 0.5F};
+
+TEST_F(FrameGraphTest, TranslucentSectionsCompositeBackToFront) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    const RenderProxyHandle near = addFloor({0.0, 0.0, -8.0}, addTranslucent(translucent_red));
+    const RenderProxyHandle far = addFloor({0.0, 0.0, -12.0}, addTranslucent(translucent_blue));
+    compile();
+    expectColor(render(), size / 2, size / 2, over(translucent_red, over(translucent_blue, floor_color)));
+    const FrameTelemetry telemetry = frame_->telemetry();
+    EXPECT_EQ(passTelemetry("depth").draws, 1U);
+    EXPECT_EQ(passTelemetry("forward").draws, 1U);
+    EXPECT_EQ(passTelemetry("translucent").render_scopes, 1U);
+    EXPECT_EQ(passTelemetry("translucent").draws, 2U);
+    EXPECT_EQ(passTelemetry("translucent").pipeline_binds, 1U);
+    const u64 pipeline_builds = telemetry.scene.pipeline_builds;
+
+    const ProxyTransform near_transform = scene_.find(near).unwrap().get().transform;
+    ASSERT_TRUE(scene_.setTransform(near, scene_.find(far).unwrap().get().transform));
+    ASSERT_TRUE(scene_.setTransform(far, near_transform));
+    expectColor(render(), size / 2, size / 2, over(translucent_blue, over(translucent_red, floor_color)));
+    expectStableStructure(pipeline_builds);
+
+    // Now opaque and in front, the red quad hides the blue one through its depth.
+    ASSERT_TRUE(scene_.setSectionMaterial(far, 0, lit_));
+    expectColor(render(), size / 2, size / 2, floor_color);
+    EXPECT_EQ(passTelemetry("translucent").draws, 1U);
+    EXPECT_EQ(passTelemetry("forward").draws, 2U);
+    expectStableStructure(pipeline_builds);
+}
+
+TEST_F(FrameGraphTest, TranslucentDrawsWriteNoDepthAndTieBreakBySlot) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    // Both bounds centers lie 10 units from the camera, so the lower slot draws first although it is nearer. Had it
+    // written depth, the farther quad would fail its depth test wherever the two overlap.
+    const RenderProxyHandle nearer = addFloor({6.0, 0.0, -8.0}, addTranslucent(translucent_blue));
+    const RenderProxyHandle farther = addFloor({0.0, 0.0, -10.0}, addTranslucent(translucent_red));
+    ASSERT_LT(nearer.index, farther.index);
+    compile();
+    const cv::Mat pixels = render();
+    for (const int column : {4, static_cast<int>(size / 2), static_cast<int>(size) - 5}) {
+        expectColor(pixels, size / 2, column, over(translucent_red, over(translucent_blue, floor_color)));
+    }
+}
+
+TEST_F(FrameGraphTest, AdditiveSectionsBrightenAndBlendedSectionsKeepObjectIds) {
+    const RenderProxyHandle floor = addFloor({0.0, 0.0, -20.0}, lit_);
+    constexpr std::array<f32, 4> glow{0.5F, 0.25F, 0.125F, 0.5F};
+    const RenderProxyHandle additive =
+        addFloor({0.0, 0.0, -10.0}, addInstance("materials/unlit_additive", {{"params", {{"color", glow}}}}));
+    const std::array<f32, 4> glass{sphere_color[0], sphere_color[1], sphere_color[2], 0.5F};
+    const RenderProxyHandle sphere = addSphere({0.0, 0.0, -5.0}, addTranslucent(glass));
+    for (const RenderProxyHandle proxy : {floor, additive, sphere}) {
+        ASSERT_TRUE(scene_.setFlags(proxy, ProxyFlags::Visible | ProxyFlags::Selectable));
+    }
+    compile();
+    const cv::Mat pixels = render();
+    std::array<f32, 4> brightened{0.0F, 0.0F, 0.0F, 1.0F};
+    for (usize channel = 0; channel < 3; ++channel) {
+        brightened[channel] = floor_color[channel] + (glow[channel] * glow[3]);
+    }
+    expectColor(pixels, 2, 2, brightened);
+    expectColor(pixels, size / 2, size / 2, over(glass, brightened));
+    EXPECT_EQ(passTelemetry("translucent").draws, 2U);
+    EXPECT_EQ(passTelemetry("translucent").pipeline_binds, 2U);
+
+    const std::vector<u32> ids = objectIds();
+    EXPECT_EQ(idAt(ids, size / 2, size / 2), floor.index + 1);
+    EXPECT_EQ(idAt(ids, 2, 2), floor.index + 1);
+}
+
+TEST_F(FrameGraphTest, EmptyFramesClearPreviousContent) {
+    compile();
+    expectColor(render(), size / 2, size / 2, {0.0F, 0.0F, 0.0F, 0.0F});
+    EXPECT_EQ(passTelemetry("forward").draws, 0U);
+
+    const RenderProxyHandle sphere = addSphere({0.0, 0.0, -5.0}, unlit_);
+    expectColor(render(), size / 2, size / 2, sphere_color);
+    ASSERT_TRUE(scene_.remove(sphere));
+    expectColor(render(), size / 2, size / 2, {0.0F, 0.0F, 0.0F, 0.0F});
+    EXPECT_EQ(passTelemetry("depth").draws, 0U);
+}
+
+TEST_F(FrameGraphTest, ObjectIdsNameTheNearestSelectableProxy) {
+    const RenderProxyHandle floor = addFloor({0.0, 0.0, -20.0}, lit_);
+    const RenderProxyHandle sphere = addSphere({0.0, 0.0, -5.0}, unlit_);
+    constexpr ProxyFlags selectable = ProxyFlags::Visible | ProxyFlags::Selectable;
+    ASSERT_TRUE(scene_.setFlags(floor, selectable));
+    ASSERT_TRUE(scene_.setFlags(sphere, selectable));
+    compile();
+    (void)render();
+    std::vector<u32> ids = objectIds();
+    EXPECT_EQ(idAt(ids, size / 2, size / 2), sphere.index + 1);
+    EXPECT_EQ(idAt(ids, 2, 2), floor.index + 1);
+    EXPECT_EQ(idAt(ids, size - 3, size - 3), floor.index + 1);
+
+    // A proxy that is not selectable still hides what is behind it.
+    const u64 object_sets = frame_->telemetry().scene.object_set_builds;
+    ASSERT_TRUE(scene_.setFlags(sphere, ProxyFlags::Visible));
+    (void)render();
+    EXPECT_EQ(frame_->telemetry().scene.object_set_builds, object_sets + 1);
+    ids = objectIds();
+    EXPECT_EQ(idAt(ids, size / 2, size / 2), 0U);
+    EXPECT_EQ(idAt(ids, 2, 2), floor.index + 1);
+
+    ASSERT_TRUE(scene_.remove(floor));
+    ASSERT_TRUE(scene_.remove(sphere));
+    (void)render();
+    ids = objectIds();
+    EXPECT_TRUE(std::all_of(ids.begin(), ids.end(), [](u32 id) { return id == 0; }));
+}
+
+TEST_F(FrameGraphTest, EngineDrawStateResetsWhatRuntimeDrawsLeave) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    compile();
+    (void)render();
+    // The flipped vertex y turns every declared counter-clockwise front face into GL_CW.
+    GLint front_face = 0;
+    glGetIntegerv(GL_FRONT_FACE, &front_face);
+    ASSERT_EQ(front_face, GL_CW);
+
+    auto established = backend::Runtime::immediate().establishDrawState();
+    ASSERT_TRUE(established) << established.unwrap_err();
+    glGetIntegerv(GL_FRONT_FACE, &front_face);
+    EXPECT_EQ(front_face, GL_CCW);
+    EXPECT_FALSE(glIsEnabled(GL_CULL_FACE));
+    EXPECT_FALSE(glIsEnabled(GL_SCISSOR_TEST));
+    EXPECT_FALSE(glIsEnabled(GL_STENCIL_TEST));
+    EXPECT_FALSE(glIsEnabled(GL_POLYGON_OFFSET_FILL));
+    EXPECT_TRUE(glIsEnabled(GL_DEPTH_TEST));
+    GLint depth_function = 0;
+    glGetIntegerv(GL_DEPTH_FUNC, &depth_function);
+    EXPECT_EQ(depth_function, GL_LESS);
+    GLboolean depth_write = GL_FALSE;
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &depth_write);
+    EXPECT_EQ(depth_write, GL_TRUE);
+    GLint program = -1;
+    GLint vertex_array = -1;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
+    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vertex_array);
+    EXPECT_EQ(program, 0);
+    EXPECT_EQ(vertex_array, 0);
+    // Draw buffer 1 held the forward pass's integer ID target, whose blend Runtime disabled.
+    for (GLuint buffer : {0U, 1U}) {
+        EXPECT_TRUE(glIsEnabledi(GL_BLEND, buffer)) << buffer;
+        std::array<GLboolean, 4> mask{};
+        glGetBooleani_v(GL_COLOR_WRITEMASK, buffer, mask.data());
+        EXPECT_TRUE(std::all_of(mask.begin(), mask.end(), [](GLboolean bit) { return bit == GL_TRUE; })) << buffer;
+        GLint source = 0;
+        GLint destination = 0;
+        glGetIntegeri_v(GL_BLEND_SRC_RGB, buffer, &source);
+        glGetIntegeri_v(GL_BLEND_DST_RGB, buffer, &destination);
+        EXPECT_EQ(source, GL_SRC_ALPHA) << buffer;
+        EXPECT_EQ(destination, GL_ONE_MINUS_SRC_ALPHA) << buffer;
+    }
+}
+
+TEST_F(FrameGraphTest, PlanetScalePositionsRenderLikeTheOrigin) {
+    // A directional light, so shading depends on the reconstructed normals and positions, not only on coverage.
+    FrameLighting lighting;
+    lighting.direction = Eigen::Vector3f(0.3F, 0.8F, 0.5F).normalized();
+    lighting.radiance = Eigen::Vector3f::Constant(0.8F);
+    lighting.ambient = Eigen::Vector3f::Constant(0.1F);
+    // Shadow texel grids are anchored in the world, so penumbrae sample them at a different phase here.
+    lighting.shadows.distance = 0.0F;
+    const auto image = [&](const Eigen::Vector3d &camera) {
+        scene_ = RenderScene();
+        addFloor(camera + Eigen::Vector3d(0.0, 0.0, -20.0), lit_);
+        addSphere(camera + Eigen::Vector3d(0.3, -1.3, -10.0), lit_);
+        compile();
+        return render(camera, lighting);
+    };
+    const cv::Mat origin = image(Eigen::Vector3d::Zero());
+    // 6371 km up, where an f32 coordinate is quantized to 0.5 m: without the low halves the sphere would land 0.3 m
+    // off its true height.
+    const cv::Mat planet = image({1000.37, 6371000.21, 1234.567});
+    EXPECT_LE(maxDifference(origin, planet), 1.0 / 255.0);
+}
+
+TEST_F(FrameGraphTest, EveryFrameInFlightShowsItsOwnLightingAndTransforms) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    const RenderProxyHandle sphere = addSphere({-1.5, 0.0, -5.0}, unlit_);
+    const ProxyTransform left = scene_.find(sphere).unwrap().get().transform;
+    compile();
+
+    // Frame f moves the sphere to the left or right, which rebuilds its object set and releases the previous one
+    // while that frame is pending, and binds its own ambient level. No frame is waited for until all are rendered;
+    // then each display must equal its frame rendered alone. The exposure is fixed, so no frame depends on another.
+    static constexpr u32 frames = 64;
+    constexpr int left_column = 15;
+    constexpr int right_column = 48;
+    FramePost post;
+    post.exposure.mode = ExposureMode::Fixed;
+    const auto ambient_level = [](u32 frame) { return static_cast<f32>(frame + 1) / static_cast<f32>(frames); };
+    const auto prepare = [&](u32 frame) {
+        ProxyTransform transform = left;
+        transform.translation.x() += frame % 2 != 0 ? 3.0 : 0.0;
+        EXPECT_TRUE(scene_.setTransform(sphere, transform));
+        FrameLighting lighting;
+        lighting.ambient = Eigen::Vector3f::Constant(ambient_level(frame));
+        return lighting;
+    };
+    std::vector<Texture2D> displays(frames);
+    const Texture2DDescriptor descriptor = display_.descriptor();
+    for (u32 frame = 0; frame < frames; ++frame) {
+        const FrameLighting lighting = prepare(frame);
+        ASSERT_TRUE(displays[frame].createTexture(defaultResidentStorage(), descriptor, {}));
+        auto rendered = frame_->render(cameraView(), lighting, post, displays[frame]);
+        ASSERT_TRUE(rendered) << rendered.unwrap_err();
+        auto valid = frame_->validate();
+        ASSERT_TRUE(valid) << valid.unwrap_err();
+    }
+    auto finished = frame_->finish();
+    ASSERT_TRUE(finished) << finished.unwrap_err();
+
+    for (u32 frame = 0; frame < frames; ++frame) {
+        SCOPED_TRACE("frame " + std::to_string(frame));
+        auto pipelined = captureTexture(displays[frame]);
+        ASSERT_TRUE(pipelined) << pipelined.unwrap_err();
+        const cv::Mat alone = renderDisplay(cameraView(), prepare(frame), post);
+        EXPECT_EQ(maxDifference(pipelined.unwrap(), alone), 0.0);
+        auto hdr = captureFloatTexels(frame_->hdrColor());
+        ASSERT_TRUE(hdr) << hdr.unwrap_err();
+        const f32 ambient = ambient_level(frame);
+        const std::array<f32, 4> lit_floor{floor_color[0] * ambient, floor_color[1] * ambient, floor_color[2] * ambient,
+                                           1.0F};
+        const bool right = frame % 2 != 0;
+        expectColor(hdr.unwrap(), size / 2, right ? right_column : left_column, sphere_color);
+        expectColor(hdr.unwrap(), size / 2, right ? left_column : right_column, lit_floor);
+    }
+}
+
+/// Skies over the default planet, whose surface passes through the origin with +y up. The sun's illuminance outside
+/// the atmosphere is 1 and there is no ambient light, so what the sky adds stands out.
+class FrameGraphSkyTest : public FrameGraphTest {
+protected:
+    void compileSky(SkyKind sky) {
+        FrameSettings settings{{size, size}};
+        settings.sky = sky;
+        auto compiled = FrameGraph::compile(settings, scene_, geometry_, materials_);
+        ASSERT_TRUE(compiled) << compiled.unwrap_err();
+        frame_ = std::move(compiled).unwrap();
+    }
+
+    /// Looks along `forward` with `up` toward row 0, over a vertical field of view of `fov` degrees.
+    static FrameView lookingAlong(const Eigen::Vector3d &position, const Eigen::Vector3f &forward,
+                                  const Eigen::Vector3f &up = Eigen::Vector3f::UnitY(), f32 fov = 60.0F) {
+        const Eigen::Vector3f back = -forward.normalized();
+        const Eigen::Vector3f right = up.cross(back).normalized();
+        FrameView view;
+        view.position = position;
+        view.view.block<1, 3>(0, 0) = right.transpose();
+        view.view.block<1, 3>(1, 0) = back.cross(right).transpose();
+        view.view.block<1, 3>(2, 0) = back.transpose();
+        view.projection = utils::perspective(utils::radians(fov), 1.0F, 1.0F, 2.0e5F);
+        return view;
+    }
+
+    /// The sun `elevation` degrees above the horizon toward `horizontal`.
+    static FrameLighting sunAt(f32 elevation, const Eigen::Vector3f &horizontal = -Eigen::Vector3f::UnitZ()) {
+        FrameLighting lighting;
+        const f32 angle = utils::radians(elevation);
+        lighting.direction = (horizontal.normalized() * std::cos(angle)) + (Eigen::Vector3f::UnitY() * std::sin(angle));
+        lighting.radiance = Eigen::Vector3f::Ones();
+        return lighting;
+    }
+
+    static void expectNear(const Color &actual, const Color &expected, f32 tolerance, const std::string &where) {
+        EXPECT_TRUE(actual.isApprox(expected, tolerance))
+            << where << ": " << actual.transpose() << " vs " << expected.transpose();
+    }
+
+    /// A cube map holding one color per face, in +x, -x, +y, -y, +z, -z order. Seamless filtering blends a face with
+    /// its neighbors within half a texel of its edges, so faces are wide enough for a 60 degree view's corners.
+    static TextureCubeMap uniformCubeMap(const std::array<Color, texture_cube_face_count> &colors) {
+        constexpr u32 face_size = 16;
+        TextureCubeMapDescriptor descriptor;
+        descriptor.size = {face_size};
+        descriptor.format = TextureFormat::RGBA32Float;
+        std::array<std::vector<f32>, texture_cube_face_count> texels;
+        std::array<TextureCubeUploadDescriptor, texture_cube_face_count> faces{};
+        for (usize face = 0; face < faces.size(); ++face) {
+            for (u32 texel = 0; texel < face_size * face_size; ++texel) {
+                texels[face].insert(texels[face].end(), {colors[face].x(), colors[face].y(), colors[face].z(), 1.0F});
+            }
+            faces[face].array_layer = static_cast<u32>(face);
+            faces[face].size = {face_size, face_size};
+            faces[face].data_type = TextureDataType::Float32;
+            faces[face].data = texels[face].data();
+        }
+        TextureCubeMap cube_map;
+        EXPECT_TRUE(cube_map.createTexture(defaultResidentStorage(), descriptor, {faces.data(), faces.size()}));
+        return cube_map;
+    }
+
+    static constexpr int center = size / 2;
+};
+
+TEST_F(FrameGraphSkyTest, CubeMapSkyShowsTheFaceEachViewRayLeavesThrough) {
+    const std::array<Color, texture_cube_face_count> faces{Color(1, 0, 0), Color(0, 1, 0), Color(0, 0, 1),
+                                                           Color(1, 1, 0), Color(0, 1, 1), Color(1, 0, 1)};
+    addSphere({0.0, 0.0, -5.0}, unlit_);
+    compileSky(SkyKind::CubeMap);
+    FrameLighting lighting = ambient();
+    lighting.sky.cube_map = uniformCubeMap(faces);
+    const Eigen::Vector3d origin = Eigen::Vector3d::Zero();
+    cv::Mat hdr = renderHdr(lookingAlong(origin, -Eigen::Vector3f::UnitZ()), lighting);
+    expectNear(texel(hdr, center, center), Color(sphere_color[0], sphere_color[1], sphere_color[2]), 1e-3F, "sphere");
+    constexpr int edge = static_cast<int>(size) - 3;
+    for (const auto [row, column] : {std::pair{2, 2}, std::pair{2, edge}, std::pair{edge, 2}}) {
+        expectNear(texel(hdr, row, column), faces[5], 1e-3F, "-z corner");
+    }
+    const std::array<std::pair<Eigen::Vector3f, usize>, 3> directions{
+        {{Eigen::Vector3f::UnitX(), 0}, {-Eigen::Vector3f::UnitX(), 1}, {Eigen::Vector3f::UnitZ(), 4}}};
+    for (const auto &[forward, face] : directions) {
+        hdr = renderHdr(lookingAlong(origin, forward), lighting);
+        expectNear(texel(hdr, center, center), faces[face], 1e-3F, "face " + std::to_string(face));
+    }
+    hdr = renderHdr(lookingAlong(origin, Eigen::Vector3f::UnitY(), Eigen::Vector3f::UnitZ()), lighting);
+    expectNear(texel(hdr, center, center), faces[2], 1e-3F, "+y");
+    hdr = renderHdr(lookingAlong(origin, -Eigen::Vector3f::UnitY(), Eigen::Vector3f::UnitZ()), lighting);
+    expectNear(texel(hdr, center, center), faces[3], 1e-3F, "-y");
+    // Wide enough that the image's edges look 60 degrees off -z: up is row 0 and right is the last column.
+    hdr = renderHdr(lookingAlong(origin, -Eigen::Vector3f::UnitZ(), Eigen::Vector3f::UnitY(), 120.0F), lighting);
+    expectNear(texel(hdr, 2, center), faces[2], 1e-3F, "top");
+    expectNear(texel(hdr, edge, center), faces[3], 1e-3F, "bottom");
+    expectNear(texel(hdr, center, 2), faces[1], 1e-3F, "left");
+    expectNear(texel(hdr, center, edge), faces[0], 1e-3F, "right");
+
+    const u64 pipeline_builds = frame_->telemetry().scene.pipeline_builds;
+
+    // Another cube map is rebound, never relinked.
+    const Color grey = Color::Constant(0.5F);
+    lighting.sky.cube_map = uniformCubeMap({grey, grey, grey, grey, grey, grey});
+    hdr = renderHdr(lookingAlong(origin, -Eigen::Vector3f::UnitZ()), lighting);
+    expectNear(texel(hdr, 2, 2), grey, 1e-3F, "swapped");
+    expectStableStructure(pipeline_builds);
+}
+
+TEST_F(FrameGraphSkyTest, CubeMapSkyRequiresACubeMap) {
+    compileSky(SkyKind::CubeMap);
+    auto rendered = frame_->render(cameraView(), ambient(), {}, display_);
+    ASSERT_FALSE(rendered);
+    EXPECT_NE(rendered.unwrap_err().find("cube map"), std::string::npos) << rendered.unwrap_err();
+}
+
+TEST_F(FrameGraphSkyTest, AtmosphereIsBlueOverheadAtNoonAndRedTowardTheSettingSun) {
+    compileSky(SkyKind::Atmosphere);
+    const Eigen::Vector3d ground(0.0, 2.0, 0.0);
+    const cv::Mat noon = renderHdr(lookingAlong(ground, Eigen::Vector3f::UnitY(), Eigen::Vector3f::UnitZ()), sunAt(60));
+    const Color zenith = texel(noon, center, center);
+    EXPECT_GT(zenith.z(), 1.5F * zenith.y()) << zenith.transpose();
+    EXPECT_GT(zenith.y(), 1.2F * zenith.x()) << zenith.transpose();
+    EXPECT_GT(zenith.x(), 0.0F) << zenith.transpose();
+
+    // Toward the sun, 10 degrees above the horizon while it sits on it.
+    const Eigen::Vector3f toward(0.0F, std::sin(utils::radians(10.0F)), -std::cos(utils::radians(10.0F)));
+    const cv::Mat sunset = renderHdr(lookingAlong(ground, toward), sunAt(1));
+    const Color glow = texel(sunset, center, center);
+    EXPECT_GT(glow.x(), glow.z()) << glow.transpose();
+    // The same direction at noon is bluer: the setting sun's light crossed far more air.
+    const Color day = texel(renderHdr(lookingAlong(ground, toward), sunAt(60)), center, center);
+    EXPECT_GT(day.z() / day.x(), 2.0F * glow.z() / glow.x()) << day.transpose() << " vs " << glow.transpose();
+}
+
+TEST_F(FrameGraphSkyTest, AtmosphereShowsTheSunDiskThroughItsTransmittance) {
+    compileSky(SkyKind::Atmosphere);
+    const Eigen::Vector3d ground(0.0, 2.0, 0.0);
+    const FrameLighting lighting = sunAt(30);
+    const cv::Mat hdr = renderHdr(lookingAlong(ground, lighting.direction, Eigen::Vector3f::UnitY(), 1.0F), lighting);
+    // The disk's luminance is the transmitted illuminance over its solid angle; the sky around it adds the rest.
+    const FrameSky sky;
+    const Eigen::Vector3d transmitted = sky.atmosphere.transmittanceToTop(2.0e-3, std::sin(utils::radians(30.0F))) /
+                                        (2.0 * EIGEN_PI * (1.0 - std::cos(sky.sun_angular_radius)));
+    const Color disk = texel(hdr, center, center);
+    const Color around = texel(hdr, 2, 2);
+    for (Eigen::Index channel = 0; channel < 3; ++channel) {
+        EXPECT_NEAR(disk[channel] - around[channel], transmitted[channel], 0.02 * transmitted[channel]) << channel;
+    }
+}
+
+TEST_F(FrameGraphSkyTest, AtmosphereSeenFromOrbitIsALimbAgainstBlackSpace) {
+    compileSky(SkyKind::Atmosphere);
+    // 2000 km up, looking 40 degrees below the horizontal through a 5 degree view: the atmosphere's top grazes
+    // 0.60 degrees above the view's center and the ground's horizon 0.47 degrees below it.
+    const FrameSky sky;
+    const f64 altitude = 2000.0;
+    const Eigen::Vector3d orbit(0.0, altitude * 1.0e3, 0.0);
+    const f32 pitch = utils::radians(40.0F);
+    const Eigen::Vector3f forward(0.0F, -std::sin(pitch), -std::cos(pitch));
+    const Eigen::Vector3f up(0.0F, std::cos(pitch), -std::sin(pitch));
+    FrameLighting lighting = sunAt(90);
+    const cv::Mat hdr = renderHdr(lookingAlong(orbit, forward, up, 5.0F), lighting);
+    const f64 radius = sky.atmosphere.bottom_radius + altitude;
+    const auto row_of = [&](f64 depression) {
+        const f64 offset = std::tan(depression - pitch) / std::tan(utils::radians(2.5));
+        return static_cast<int>(std::floor(center + (offset * center)));
+    };
+    const int top_row = row_of(std::acos(sky.atmosphere.top_radius / radius));
+    const int horizon_row = row_of(std::acos(sky.atmosphere.bottom_radius / radius));
+    ASSERT_LT(top_row + 3, horizon_row - 2);
+    for (int row = 0; row < top_row - 1; ++row) {
+        EXPECT_EQ(texel(hdr, row, center), Color::Zero()) << row;
+    }
+    const Color limb = texel(hdr, horizon_row - 2, center);
+    EXPECT_GT(limb.z(), limb.x()) << limb.transpose();
+    EXPECT_GT(limb.z(), 1e-3F) << limb.transpose();
+    // The sunlit ground below the horizon, seen through the whole atmosphere.
+    EXPECT_GT(texel(hdr, size - 3, center).minCoeff(), 1e-3F);
+}
+
+TEST_F(FrameGraphSkyTest, AerialPerspectiveHazesSurfacesWithTheirDistance) {
+    const Eigen::Vector3d camera(0.0, 2.0, 0.0);
+    const MaterialInstanceHandle black = unlitColor({0.0F, 0.0F, 0.0F, 1.0F});
+    const MaterialInstanceHandle white = unlitColor({1.0F, 1.0F, 1.0F, 1.0F});
+    const auto seen = [&](f64 distance, MaterialInstanceHandle material) {
+        scene_ = RenderScene();
+        addWall(camera, distance, material);
+        compileSky(SkyKind::Atmosphere);
+        return texel(renderHdr(lookingAlong(camera, -Eigen::Vector3f::UnitZ()), sunAt(45)), center, center);
+    };
+    // A black wall shows only the light scattered toward the camera in front of it, which grows with distance.
+    Color previous = Color::Zero();
+    for (const f64 distance : {200.0, 2000.0, 10000.0, 40000.0}) {
+        const Color haze = seen(distance, black);
+        EXPECT_GT(haze.z(), previous.z() * 1.5F) << distance << ": " << haze.transpose();
+        EXPECT_GT(haze.z(), haze.x()) << distance;
+        previous = haze;
+    }
+    // A white wall keeps the mean transmittance of the air in front of it.
+    const Color far_white = seen(40000.0, white) - seen(40000.0, black);
+    expectNear(far_white, Color::Constant(far_white.mean()), 2e-3F, "far white");
+    EXPECT_LT(far_white.mean(), 0.9F);
+    EXPECT_GT(far_white.mean(), 0.2F);
+    const Color near_white = seen(20.0, white) - seen(20.0, black);
+    expectNear(near_white, Color::Ones(), 2e-3F, "near white");
+}
+
+TEST_F(FrameGraphSkyTest, SurfacesReceiveTheSunlightTheAtmosphereTransmits) {
+    const Eigen::Vector3d camera(0.0, 2.0, 0.0);
+    const FrameView view = lookingAlong(camera, -Eigen::Vector3f::UnitZ());
+    // The wall faces +z, so the sun behind the camera lights it at every elevation below.
+    const auto lit = [&](SkyKind sky, f32 elevation) {
+        scene_ = RenderScene();
+        addWall(camera, 10.0, lit_);
+        compileSky(sky);
+        return texel(renderHdr(view, sunAt(elevation, Eigen::Vector3f::UnitZ())), center, center);
+    };
+    const FrameSky sky;
+    for (const f32 elevation : {60.0F, 3.0F}) {
+        const Color unattenuated = lit(SkyKind::None, elevation);
+        const Color attenuated = lit(SkyKind::Atmosphere, elevation);
+        const Eigen::Vector3f transmittance =
+            sky.atmosphere.transmittanceToTop(2.0e-3, std::sin(utils::radians(elevation))).cast<f32>();
+        // 10 m of air in front of the wall changes it by far less than the tolerance.
+        expectNear(attenuated, unattenuated.cwiseProduct(transmittance), 5e-3F,
+                   "elevation " + std::to_string(elevation));
+    }
+    const Color night = lit(SkyKind::Atmosphere, -10.0F);
+    EXPECT_LT(night.maxCoeff(), 1e-4F) << night.transpose();
+    EXPECT_GT(lit(SkyKind::None, -10.0F).minCoeff(), 0.05F);
+}
+
+TEST_F(FrameGraphSkyTest, SurfacesSeenFromOrbitReceiveTheSunlightReachingTheGround) {
+    // 2000 km up, with no air between the camera and the wall in front of it.
+    const Eigen::Vector3d camera(0.0, 2.0e6, 0.0);
+    const FrameView view = lookingAlong(camera, -Eigen::Vector3f::UnitZ());
+    const auto lit = [&](SkyKind sky) {
+        scene_ = RenderScene();
+        addWall(camera, 10.0, lit_);
+        compileSky(sky);
+        return texel(renderHdr(view, sunAt(30.0F, Eigen::Vector3f::UnitZ())), center, center);
+    };
+    const FrameSky sky;
+    const Eigen::Vector3f ground = sky.atmosphere.transmittanceToTop(0.0, std::sin(utils::radians(30.0F))).cast<f32>();
+    expectNear(lit(SkyKind::Atmosphere), lit(SkyKind::None).cwiseProduct(ground), 5e-3F, "orbit");
+}
+
+TEST_F(FrameGraphSkyTest, PlanetCenteredCoordinatesRenderLikeTheLocalFrame) {
+    const auto image = [&](const Eigen::Vector3d &planet_center, const Eigen::Vector3d &camera) {
+        scene_ = RenderScene();
+        addFloor(camera + Eigen::Vector3d(30.0, 0.0, -200.0), lit_);
+        compileSky(SkyKind::Atmosphere);
+        FrameLighting lighting = sunAt(20, Eigen::Vector3f(1.0F, 0.0F, 1.0F));
+        lighting.sky.planet_center = planet_center;
+        return renderHdr(lookingAlong(camera, Eigen::Vector3f(0.0F, 0.2F, -1.0F)), lighting);
+    };
+    const FrameSky sky;
+    const cv::Mat local = image(sky.planet_center, {0.0, 2.0, 0.0});
+    // The same place in a frame centered on the planet, where world coordinates in f32 would be off by up to 0.25 m.
+    const cv::Mat centered = image(Eigen::Vector3d::Zero(), {0.0, (sky.atmosphere.bottom_radius * 1.0e3) + 2.0, 0.0});
+    EXPECT_LE(maxDifference(local, centered), 1.0 / 255.0);
+}
+
+TEST_F(FrameGraphSkyTest, TimingsAndTelemetryCoverTheSkyPasses) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    compileSky(SkyKind::Atmosphere);
+    const FrameView view = lookingAlong({0.0, 2.0, 0.0}, -Eigen::Vector3f::UnitZ());
+    for (usize frame = 0; frame <= FrameGraph::frames_in_flight; ++frame) {
+        auto rendered = frame_->render(view, sunAt(30), {}, display_);
+        ASSERT_TRUE(rendered) << rendered.unwrap_err();
+    }
+    auto finished = frame_->finish();
+    ASSERT_TRUE(finished) << finished.unwrap_err();
+    const FrameTelemetry telemetry = frame_->telemetry();
+    ASSERT_TRUE(telemetry.graph.timings);
+    expectSpans(*telemetry.graph.timings, {{"transmittance", "multi_scattering", "sky_view", "aerial_perspective"},
+                                           {"shadow"},
+                                           {"depth"},
+                                           {"forward"},
+                                           {"sky"},
+                                           {"translucent"},
+                                           {"post"},
+                                           {"display"}});
+    // Sun and atmosphere changes are values: no pipeline is rebuilt.
+    const u64 pipeline_builds = telemetry.scene.pipeline_builds;
+    FrameLighting changed = sunAt(5);
+    changed.sky.atmosphere.rayleigh_scattering *= 2.0;
+    (void)renderHdr(view, changed);
+    expectStableStructure(pipeline_builds);
+}
+
+TEST_F(FrameGraphSkyTest, AtmosphereFramesRejectUnphysicalSkies) {
+    compileSky(SkyKind::Atmosphere);
+    FrameLighting lighting = sunAt(30);
+    lighting.sky.atmosphere.top_radius = lighting.sky.atmosphere.bottom_radius;
+    auto rendered = frame_->render(cameraView(), lighting, {}, display_);
+    ASSERT_FALSE(rendered);
+    EXPECT_NE(rendered.unwrap_err().find("radi"), std::string::npos) << rendered.unwrap_err();
+    lighting = sunAt(30);
+    lighting.sky.sun_angular_radius = 0.0;
+    rendered = frame_->render(cameraView(), lighting, {}, display_);
+    ASSERT_FALSE(rendered);
+    EXPECT_NE(rendered.unwrap_err().find("sun"), std::string::npos) << rendered.unwrap_err();
+}
+
+/// The displayed image of walls that fill the view. At the fixed EV100 -log2(1.2) the exposure scale is exactly 1, so
+/// the display shows AgX of the HDR color.
+class FrameGraphPostTest : public FrameGraphTest {
+protected:
+    static constexpr f32 unit_exposure_ev100 = -0.263034406F;
+
+    static FramePost fixedAt(f32 ev100) {
+        FramePost post;
+        post.exposure.mode = ExposureMode::Fixed;
+        post.exposure.fixed_ev100 = ev100;
+        return post;
+    }
+
+    MaterialInstanceHandle grey(f32 luminance) { return unlitColor({luminance, luminance, luminance, 1.0F}); }
+
+    cv::Mat display(const FramePost &post) { return renderDisplay(cameraView(), ambient(), post); }
+
+    /// The displayed red channel averaged over the image, which averages the dither out.
+    static f64 meanRed(const cv::Mat &pixels) { return cv::mean(pixels)[2]; }
+
+    static int red(const cv::Mat &pixels, int row, int column) { return pixels.at<cv::Vec4b>(row, column)[2]; }
+};
+
+TEST_F(FrameGraphPostTest, AgXShowsMiddleGreyAtHalfDitheredByLessThanAStep) {
+    addWall(Eigen::Vector3d::Zero(), 10.0, grey(0.18F));
+    compile();
+    const cv::Mat pixels = display(fixedAt(unit_exposure_ev100));
+    // Wrensch's fit maps 0.18 to 0.498, 126.9 of 255; half a step of dither either way rounds it to 126 or 127.
+    std::map<int, int> counts;
+    for (int row = 0; row < pixels.rows; ++row) {
+        for (int column = 0; column < pixels.cols; ++column) {
+            const cv::Vec4b pixel = pixels.at<cv::Vec4b>(row, column);
+            ++counts[pixel[2]];
+            EXPECT_LE(std::abs(pixel[2] - pixel[1]), 1) << row << "," << column;
+            EXPECT_LE(std::abs(pixel[2] - pixel[0]), 1) << row << "," << column;
+            EXPECT_EQ(pixel[3], 255) << row << "," << column;
+        }
+    }
+    EXPECT_EQ(counts.size(), 2U);
+    EXPECT_GT(counts[126], 0);
+    EXPECT_GT(counts[127], 0);
+}
+
+TEST_F(FrameGraphPostTest, AgXRisesMonotonicallyFromBlackToWhite) {
+    const RenderProxyHandle wall = addWall(Eigen::Vector3d::Zero(), 10.0, grey(0.0F));
+    compile();
+    const FramePost post = fixedAt(unit_exposure_ev100);
+    EXPECT_EQ(meanRed(display(post)), 0.0);
+    f64 previous = 0.0;
+    // AgX clamps to black below 2^-12.47; 2^-10 already shows about 4 of 255.
+    for (int stops = -10; stops <= 6; stops += 2) {
+        ASSERT_TRUE(scene_.setSectionMaterial(wall, 0, grey(std::ldexp(1.0F, stops))));
+        const f64 shown = meanRed(display(post));
+        EXPECT_GT(shown, previous) << stops;
+        previous = shown;
+    }
+    // 64 lies past AgX's 4.03 EV above middle grey, where the curve tops out just below 1.
+    EXPECT_GE(previous, 254.0);
+}
+
+TEST_F(FrameGraphPostTest, FixedExposureScalesTheSceneByWholeStops) {
+    const RenderProxyHandle wall = addWall(Eigen::Vector3d::Zero(), 10.0, grey(0.18F));
+    compile();
+    const cv::Mat at_two = display(fixedAt(2.0F));
+    FramePost compensated = fixedAt(3.0F);
+    compensated.exposure.compensation = 1.0F;
+    EXPECT_EQ(maxDifference(display(compensated), at_two), 0.0);
+    const cv::Mat at_three = display(fixedAt(3.0F));
+    EXPECT_LT(meanRed(at_three), meanRed(at_two) - 10.0);
+    // Twice the light one stop higher shows the same image.
+    ASSERT_TRUE(scene_.setSectionMaterial(wall, 0, grey(0.36F)));
+    EXPECT_LE(maxDifference(display(fixedAt(3.0F)), at_two), 1.0);
+}
+
+TEST_F(FrameGraphPostTest, AutoExposureMetersTheSceneAtOnceThenAdaptsOverTime) {
+    // Luminances at histogram bin centers, 2^-0.875 and 2^1.125, meter exactly to EV100 2.125 and 4.125.
+    const f32 dim = std::exp2(-0.875F);
+    const MaterialInstanceHandle dim_grey = grey(dim);
+    const MaterialInstanceHandle bright_grey = grey(4.0F * dim);
+    const RenderProxyHandle wall = addWall(Eigen::Vector3d::Zero(), 10.0, dim_grey);
+    compile();
+    FramePost automatic;
+    automatic.exposure.speed_up = 1.0F;
+    automatic.exposure.speed_down = 2.0F;
+    const auto expectExposedAt = [&](f32 delta_seconds, f32 ev100) {
+        SCOPED_TRACE("EV100 " + std::to_string(ev100));
+        automatic.delta_seconds = delta_seconds;
+        const cv::Mat metered = display(automatic);
+        // The Fixed frame leaves the adapted EV100 where the Auto frame took it.
+        EXPECT_LE(maxDifference(metered, display(fixedAt(ev100))), 1.0);
+    };
+    // The first frame takes the metered exposure however long it lasted.
+    expectExposedAt(1.0F, 2.125F);
+    ASSERT_TRUE(scene_.setSectionMaterial(wall, 0, bright_grey));
+    // Two stops brighter, adapting for ln 2 seconds at 1/s covers half of them; no time covers none.
+    expectExposedAt(std::log(2.0F), 3.125F);
+    expectExposedAt(0.0F, 3.125F);
+    ASSERT_TRUE(scene_.setSectionMaterial(wall, 0, dim_grey));
+    // Darkening adapts at 2/s.
+    expectExposedAt(0.5F * std::log(2.0F), 2.625F);
+    expectExposedAt(100.0F, 2.125F);
+}
+
+TEST_F(FrameGraphPostTest, BloomKeepsUniformScenesAndSpreadsBrightLight) {
+    const RenderProxyHandle wall = addWall(Eigen::Vector3d::Zero(), 10.0, grey(0.18F));
+    compile();
+    FramePost post = fixedAt(unit_exposure_ev100);
+    post.bloom_intensity = 0.0F;
+    const cv::Mat sharp = display(post);
+    post.bloom_intensity = 1.0F;
+    // Every level of a uniform scene holds its color, so their mean is the scene itself.
+    EXPECT_LE(maxDifference(display(post), sharp), 1.0);
+
+    // A small sphere 4 stops past AgX's white on black; the bloom must spread it evenly in every direction.
+    ASSERT_TRUE(scene_.remove(wall));
+    addSphere({0.0, 0.0, -30.0}, grey(256.0F));
+    post.bloom_intensity = 0.0F;
+    EXPECT_EQ(red(display(post), size / 2, (size / 2) + 8), 0);
+    post.bloom_intensity = 0.04F;
+    const cv::Mat glowing = display(post);
+    constexpr int center = size / 2;
+    const auto around = [&](int distance) {
+        const std::array<int, 4> taps{
+            red(glowing, center, center + distance), red(glowing, center, center - 1 - distance),
+            red(glowing, center + distance, center), red(glowing, center - 1 - distance, center)};
+        EXPECT_LE(*std::max_element(taps.begin(), taps.end()) - *std::min_element(taps.begin(), taps.end()), 2)
+            << distance;
+        return taps[0];
+    };
+    const int near = around(4);
+    const int middle = around(8);
+    const int far = around(16);
+    EXPECT_GT(near, middle);
+    EXPECT_GT(middle, far);
+    EXPECT_GT(far, 0);
+}
+
+TEST_F(FrameGraphPostTest, ResizedFramesPostProcessLikeFreshlyCompiledOnes) {
+    addSphere({0.0, 0.0, -30.0}, grey(256.0F));
+    compile();
+    const FramePost post = fixedAt(unit_exposure_ev100);
+    (void)display(post);
+    ASSERT_TRUE(frame_->resize({size / 2, size / 2}));
+    const cv::Mat resized = display(post);
+    auto compiled = FrameGraph::compile({{size / 2, size / 2}}, scene_, geometry_, materials_);
+    ASSERT_TRUE(compiled) << compiled.unwrap_err();
+    frame_ = std::move(compiled).unwrap();
+    EXPECT_EQ(maxDifference(display(post), resized), 0.0);
+}
+
+TEST_F(FrameGraphPostTest, RejectsPostSettingsOutsideTheirDomains) {
+    compile();
+    const std::array<std::pair<std::function<void(FramePost &)>, const char *>, 7> cases{{
+        {[](FramePost &post) { post.exposure.low_fraction = 0.9F; }, "fractions"},
+        {[](FramePost &post) { post.exposure.high_fraction = 1.5F; }, "fractions"},
+        {[](FramePost &post) { post.exposure.min_ev100 = 30.0F; }, "min_ev100"},
+        {[](FramePost &post) { post.exposure.speed_down = 0.0F; }, "speeds"},
+        {[](FramePost &post) { post.delta_seconds = -1.0F; }, "delta seconds"},
+        {[](FramePost &post) { post.exposure.compensation = std::numeric_limits<f32>::infinity(); }, "finite"},
+        {[](FramePost &post) { post.bloom_intensity = 2.0F; }, "bloom intensity"},
+    }};
+    for (const auto &[mutate, expected] : cases) {
+        FramePost post;
+        mutate(post);
+        auto rendered = frame_->render(cameraView(), ambient(), post, display_);
+        ASSERT_FALSE(rendered) << expected;
+        EXPECT_NE(rendered.unwrap_err().find(expected), std::string::npos) << rendered.unwrap_err();
+    }
+    auto finished = frame_->finish();
+    EXPECT_TRUE(finished) << finished.unwrap_err();
+}
+
+/// Copies the HDR color into the display target over what the display transform wrote, as an editor overlay would.
+class ResolveOverlay final : public FrameFeature {
+public:
+    Result<Unit, std::string> setup(RenderGraphBuilder &builder, const FrameTargets &targets) override {
+        builder.addPass({"overlay", FrameStage::Overlay, "pipelines/display_resolve", none, GraphPassKind::Bound, 3})
+            .texture("sceneColor", targets.hdr_color)
+            .color({0, targets.display, program::ProgramAttachmentLoadOperation::Preserve});
+        return Ok(unit);
+    }
+
+    Result<Unit, std::string> prepare(RenderGraph & /*graph*/, const FrameInputs & /*inputs*/) override {
+        return Ok(unit);
+    }
+};
+
+/// Writes a transmittance LUT of its own in the first stage, although it is added after every built-in pass.
+class PrecomputeProbe final : public FrameFeature {
+public:
+    Result<Unit, std::string> setup(RenderGraphBuilder &builder, const FrameTargets & /*targets*/) override {
+        const GraphTexture lut =
+            builder.createTexture({"probe_lut", TextureDimension::Texture2D, TextureFormat::RGBA16Float,
+                                   std::array<u32, 3>{transmittance_lut_extent[0], transmittance_lut_extent[1], 1},
+                                   TextureLifetime::Frame, true});
+        builder.addPass({"probe", FrameStage::Precompute, "pipelines/sky/transmittance"})
+            .value("medium")
+            .texture("lut", lut);
+        return Ok(unit);
+    }
+
+    Result<Unit, std::string> prepare(RenderGraph & /*graph*/, const FrameInputs & /*inputs*/) override {
+        return Ok(unit);
+    }
+};
+
+class FrameGraphExtensionTest : public FrameGraphTest {
+protected:
+    void compileWith(std::vector<std::shared_ptr<FrameFeature>> extensions) {
+        FrameSettings settings{{size, size}};
+        settings.extensions = std::move(extensions);
+        auto compiled = FrameGraph::compile(settings, scene_, geometry_, materials_);
+        ASSERT_TRUE(compiled) << compiled.unwrap_err();
+        frame_ = std::move(compiled).unwrap();
+    }
+};
+
+TEST_F(FrameGraphExtensionTest, OverlayPassDrawsOverTheDisplayTarget) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    addSphere({0.0, 0.0, -5.0}, unlit_);
+    compileWith({std::make_shared<ResolveOverlay>()});
+    const cv::Mat shown = renderDisplay(cameraView(), ambient(), {});
+    auto hdr = captureFloatTexels(frame_->hdrColor());
+    ASSERT_TRUE(hdr) << hdr.unwrap_err();
+    cv::Mat resolved;
+    hdr.unwrap().convertTo(resolved, CV_8UC4, 255.0);
+    cv::cvtColor(resolved, resolved, cv::COLOR_RGBA2BGRA);
+    // The resolve writes opaque alpha whatever the scene's.
+    std::vector<cv::Mat> channels;
+    cv::split(resolved, channels);
+    channels[3].setTo(255);
+    cv::merge(channels, resolved);
+    // Without the overlay the display shows the exposed AgX image, far from the scene's own color.
+    EXPECT_LE(maxDifference(shown, resolved), 1.0);
+    const Option<FrameTimings> timings = frame_->telemetry().graph.timings;
+    ASSERT_TRUE(timings);
+    expectSpans(*timings, {{"shadow"}, {"depth"}, {"forward"}, {"translucent"}, {"post"}, {"display"}, {"overlay"}});
+}
+
+TEST_F(FrameGraphExtensionTest, PassesOfAnEarlierStageRunFirstWhateverTheOrderTheyWereAdded) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    compileWith({std::make_shared<PrecomputeProbe>()});
+    renderAndFinish(cameraView(), ambient(), {});
+    const Option<FrameTimings> timings = frame_->telemetry().graph.timings;
+    ASSERT_TRUE(timings);
+    expectSpans(*timings, {{"probe"}, {"shadow"}, {"depth"}, {"forward"}, {"translucent"}, {"post"}, {"display"}});
+}
+
+TEST_F(FrameGraphExtensionTest, AFeatureServesOneFrameGraphAtATime) {
+    const auto overlay = std::make_shared<ResolveOverlay>();
+    compileWith({overlay});
+    FrameSettings settings{{size, size}};
+    settings.extensions = {overlay};
+    auto second = FrameGraph::compile(settings, scene_, geometry_, materials_);
+    ASSERT_FALSE(second);
+    EXPECT_NE(second.unwrap_err().find("one frame graph at a time"), std::string::npos) << second.unwrap_err();
+    frame_.reset();
+    compileWith({overlay});
+}
+
+TEST_F(FrameGraphExtensionTest, SelectionOutlineSurroundsTheVisiblePartOfSelectedProxies) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    const RenderProxyHandle sphere = addSphere({0.0, 0.0, -5.0}, unlit_);
+    constexpr ProxyFlags selectable = ProxyFlags::Visible | ProxyFlags::Selectable;
+    ASSERT_TRUE(scene_.setFlags(sphere, selectable | ProxyFlags::Selected));
+    FramePost post;
+    post.exposure.mode = ExposureMode::Fixed;
+    compile();
+    const cv::Mat plain = renderDisplay(cameraView(), ambient(), post);
+
+    constexpr OutlineStyle style{{1.0F, 0.0F, 1.0F, 1.0F}, 2};
+    const auto outline = std::make_shared<SelectionOutline>(style);
+    frame_.reset();
+    compileWith({outline});
+    const cv::Mat outlined = renderDisplay(cameraView(), ambient(), post);
+    const std::vector<u32> ids = objectIds();
+    EXPECT_EQ(idAt(ids, size / 2, size / 2), (sphere.index + 1) | selected_object_bit);
+    const auto selected = [&](int row, int column) {
+        return row >= 0 && row < static_cast<int>(size) && column >= 0 && column < static_cast<int>(size) &&
+               (idAt(ids, row, column) & selected_object_bit) != 0;
+    };
+    cv::Mat expected = plain.clone();
+    usize outline_pixels = 0;
+    const auto radius = static_cast<int>(style.width);
+    for (int row = 0; row < static_cast<int>(size); ++row) {
+        for (int column = 0; column < static_cast<int>(size); ++column) {
+            bool near = false;
+            for (int dy = -radius; dy <= radius; ++dy) {
+                for (int dx = -radius; dx <= radius; ++dx) {
+                    near = near || ((dx * dx) + (dy * dy) <= radius * radius && selected(row + dy, column + dx));
+                }
+            }
+            if (!selected(row, column) && near) {
+                auto &pixel = expected.at<cv::Vec4b>(row, column);
+                pixel = {255, 0, 255, pixel[3]};
+                ++outline_pixels;
+            }
+        }
+    }
+    EXPECT_GT(outline_pixels, 0U);
+    EXPECT_EQ(maxDifference(outlined, expected), 0.0);
+
+    ASSERT_TRUE(scene_.setFlags(sphere, selectable));
+    EXPECT_EQ(maxDifference(renderDisplay(cameraView(), ambient(), post), plain), 0.0);
+}
+
+TEST_F(FrameGraphExtensionTest, SelectionOutlineRejectsAStyleOutOfRange) {
+    const auto outline = std::make_shared<SelectionOutline>();
+    compileWith({outline});
+    for (const OutlineStyle style : {OutlineStyle{{1.0F, 0.0F, 1.0F, 1.0F}, 0},
+                                     OutlineStyle{{1.0F, 0.0F, 1.0F, 1.0F}, OutlineStyle::max_width + 1},
+                                     OutlineStyle{{1.5F, 0.0F, 1.0F, 1.0F}, 2}}) {
+        outline->setStyle(style);
+        auto rendered = frame_->render(cameraView(), ambient(), {}, display_);
+        ASSERT_FALSE(rendered);
+        EXPECT_NE(rendered.unwrap_err().find("outline"), std::string::npos) << rendered.unwrap_err();
+    }
+    outline->setStyle({});
+    renderAndFinish(cameraView(), ambient(), {});
+}
+
+class FrameGraphDebugDrawTest : public FrameGraphExtensionTest {
+protected:
+    static constexpr DebugColor red{1.0F, 0.0F, 0.0F, 1.0F};
+
+    void SetUp() override {
+        FrameGraphExtensionTest::SetUp();
+        post_.exposure.mode = ExposureMode::Fixed;
+        compileWith({debug_});
+        plain_ = display();
+    }
+
+    cv::Mat display() { return renderDisplay(cameraView(), ambient(), post_); }
+
+    /// The pixels where `shown` differs from the frame without lines; each must be exactly `red`.
+    std::vector<std::array<int, 2>> linePixels(const cv::Mat &shown) const {
+        std::vector<std::array<int, 2>> pixels;
+        for (int row = 0; row < shown.rows; ++row) {
+            for (int column = 0; column < shown.cols; ++column) {
+                const auto pixel = shown.at<cv::Vec4b>(row, column);
+                if (pixel != plain_.at<cv::Vec4b>(row, column)) {
+                    EXPECT_EQ(pixel, cv::Vec4b(0, 0, 255, plain_.at<cv::Vec4b>(row, column)[3]))
+                        << row << "," << column;
+                    pixels.push_back({row, column});
+                }
+            }
+        }
+        return pixels;
+    }
+
+    std::shared_ptr<DebugDraw> debug_ = std::make_shared<DebugDraw>();
+    FramePost post_;
+    cv::Mat plain_;
+};
+
+TEST_F(FrameGraphDebugDrawTest, TestedLinesHideBehindTheSceneAndOthersDrawOverIt) {
+    const RenderProxyHandle sphere = addSphere({0.0, 0.0, -5.0}, unlit_);
+    ASSERT_TRUE(scene_.setFlags(sphere, ProxyFlags::Visible | ProxyFlags::Selectable));
+    plain_ = display();
+    const std::vector<u32> ids = objectIds();
+    const auto onSphere = [&](const std::vector<std::array<int, 2>> &pixels) {
+        return std::count_if(pixels.begin(), pixels.end(), [&](const std::array<int, 2> &pixel) {
+            return idAt(ids, pixel[0], pixel[1]) == sphere.index + 1;
+        });
+    };
+    const Eigen::Vector3d from{-10.0, 0.0, -10.0};
+    const Eigen::Vector3d to{10.0, 0.0, -10.0};
+
+    debug_->line(from, to, red);
+    const std::vector<std::array<int, 2>> tested = linePixels(display());
+    EXPECT_GE(tested.size(), size / 2);
+    EXPECT_EQ(onSphere(tested), 0);
+
+    debug_->line(from, to, red, DebugDepth::AlwaysVisible);
+    const std::vector<std::array<int, 2>> visible = linePixels(display());
+    EXPECT_GT(onSphere(visible), 0);
+    EXPECT_GT(visible.size(), tested.size());
+
+    // Immediate: a frame without new lines draws none.
+    EXPECT_EQ(maxDifference(display(), plain_), 0.0);
+    EXPECT_EQ(passTelemetry("debug_lines").draws, 0U);
+}
+
+TEST_F(FrameGraphDebugDrawTest, BoxesAreTheTransformedBoundsEdges) {
+    ProxyTransform transform;
+    transform.translation = {0.0, 0.0, -5.0};
+    transform.rotation = Eigen::Quaternionf(Eigen::AngleAxisf(utils::radians(90.0F), Eigen::Vector3f::UnitZ()));
+    transform.scale = {0.5F, 1.0F, 1.0F};
+    // Scaled first, the 4 x 2 x 2 bounds become a 2 x 2 x 2 cube whatever the quarter turn about the view axis; rotated
+    // first, they would become 1 x 4 x 2. The cube's front face is at depth 4.
+    debug_->box(Eigen::AlignedBox3f(Eigen::Vector3f(-2.0F, -1.0F, -1.0F), Eigen::Vector3f(2.0F, 1.0F, 1.0F)), transform,
+                red, DebugDepth::AlwaysVisible);
+    EXPECT_EQ(debug_->pendingLines(), 12U);
+    const std::vector<std::array<int, 2>> pixels = linePixels(display());
+    EXPECT_EQ(debug_->pendingLines(), 0U);
+    EXPECT_EQ(passTelemetry("debug_lines").draws, 1U);
+    const Eigen::Vector4f corner = cameraView().viewProjection() * Eigen::Vector4f(1.0F, 1.0F, -4.0F, 1.0F);
+    const f32 half = corner.x() / corner.w() * static_cast<f32>(size) / 2.0F;
+    const f32 center = static_cast<f32>(size) / 2.0F;
+    ASSERT_FALSE(pixels.empty());
+    bool on_front_edge = false;
+    for (const auto &[row, column] : pixels) {
+        const f32 x = static_cast<f32>(column) + 0.5F - center;
+        const f32 y = static_cast<f32>(row) + 0.5F - center;
+        EXPECT_LE(std::max(std::abs(x), std::abs(y)), half + 1.0F) << row << "," << column;
+        on_front_edge = on_front_edge || (std::abs(std::abs(x) - half) <= 1.0F && std::abs(y) < half - 1.0F);
+    }
+    EXPECT_TRUE(on_front_edge);
+}
+
+TEST_F(FrameGraphDebugDrawTest, SpheresAreThreeCircles) {
+    debug_->sphere({0.0, 0.0, -5.0}, 1.0, red, DebugDepth::Tested, 16);
+    EXPECT_EQ(debug_->pendingLines(), 48U);
+    EXPECT_FALSE(linePixels(display()).empty());
+    EXPECT_EQ(debug_->pendingLines(), 0U);
+}
+
+TEST_F(FrameGraphDebugDrawTest, RejectsNonFiniteEndsAndColorsOutOfRange) {
+    debug_->line({0.0, 0.0, -5.0}, {std::nan(""), 0.0, -5.0}, red);
+    auto rendered = frame_->render(cameraView(), ambient(), post_, display_);
+    ASSERT_FALSE(rendered);
+    EXPECT_NE(rendered.unwrap_err().find("debug line 0 has a non-finite end"), std::string::npos)
+        << rendered.unwrap_err();
+    debug_->line({0.0, 0.0, -5.0}, {1.0, 0.0, -5.0}, red);
+    debug_->line({0.0, 0.0, -5.0}, {1.0, 0.0, -5.0}, {2.0F, 0.0F, 0.0F, 1.0F});
+    rendered = frame_->render(cameraView(), ambient(), post_, display_);
+    ASSERT_FALSE(rendered);
+    EXPECT_NE(rendered.unwrap_err().find("debug line 1 has a color channel outside [0, 1]"), std::string::npos)
+        << rendered.unwrap_err();
+    // Rejected lines are consumed with their frame.
+    EXPECT_EQ(maxDifference(display(), plain_), 0.0);
+}
+
+/// Declarations the render graph must reject, each beside the one change that makes it compile.
+class RenderGraphCompileTest : public AppTestEnvironment {
+protected:
+    static constexpr std::array<u32, 2> frame_extent{32, 32};
+
+    static GraphTexture lut(RenderGraphBuilder &builder, const char *name, std::array<u32, 2> size,
+                            bool exported = false) {
+        return builder.createTexture({name, TextureDimension::Texture2D, TextureFormat::RGBA16Float,
+                                      std::array<u32, 3>{size[0], size[1], 1}, TextureLifetime::Frame, exported});
+    }
+
+    static PassBuilder transmittance(RenderGraphBuilder &builder, GraphTexture written) {
+        return builder.addPass({"transmittance", FrameStage::Precompute, "pipelines/sky/transmittance"})
+            .value("medium")
+            .texture("lut", written);
+    }
+
+    static void multiScattering(RenderGraphBuilder &builder, GraphTexture transmittance_lut) {
+        builder.addPass({"multi_scattering", FrameStage::Precompute, "pipelines/sky/multi_scattering"})
+            .value("medium")
+            .texture("transmittance", transmittance_lut)
+            .sampler("lut_sampler", SamplerDescriptor3D{})
+            .texture("lut", lut(builder, "multi_scattering", multi_scattering_lut_extent, true));
+    }
+
+    static GraphTexture imported(RenderGraphBuilder &builder, const char *name, TextureFormat format) {
+        return builder.importTexture(name, TextureDimension::Texture2D, format);
+    }
+
+    /// The display pass, with its other inputs imported so that no pass needs to write them first.
+    static PassBuilder display(RenderGraphBuilder &builder, GraphTexture scene_color, GraphTexture target) {
+        return builder
+            .addPass({"display", FrameStage::Display, "pipelines/post/display", none, GraphPassKind::Bound, 3})
+            .value("post")
+            .texture("scene_color", scene_color)
+            .texture("bloom", imported(builder, "bloom", TextureFormat::RGBA16Float))
+            .sampler("linear", SamplerDescriptor3D{})
+            .texture("exposure", imported(builder, "exposure", TextureFormat::RGBA16Float))
+            .color({0, target, program::ProgramAttachmentLoadOperation::Discard});
+    }
+
+    static void expectCompiles(RenderGraphBuilder &&builder) {
+        auto compiled = std::move(builder).compile(frame_extent);
+        EXPECT_TRUE(compiled) << compiled.unwrap_err();
+    }
+
+    static void expectRejected(RenderGraphBuilder &&builder, std::initializer_list<const char *> named) {
+        auto compiled = std::move(builder).compile(frame_extent);
+        ASSERT_FALSE(compiled);
+        for (const char *name : named) {
+            EXPECT_NE(compiled.unwrap_err().find(name), std::string::npos) << compiled.unwrap_err();
+        }
+    }
+};
+
+TEST_F(RenderGraphCompileTest, RejectsAFrameTextureReadBeforeAnyPassWritesIt) {
+    {
+        RenderGraphBuilder builder;
+        multiScattering(builder, lut(builder, "transmittance", transmittance_lut_extent));
+        expectRejected(std::move(builder),
+                       {"pass multi_scattering", "texture transmittance", "before any pass writes it"});
+    }
+    RenderGraphBuilder builder;
+    const GraphTexture written = lut(builder, "transmittance", transmittance_lut_extent);
+    multiScattering(builder, written);
+    // Added after its reader but in the same stage, so it still runs after it.
+    transmittance(builder, written);
+    expectRejected(std::move(builder), {"pass multi_scattering", "before any pass writes it"});
+    RenderGraphBuilder ordered;
+    const GraphTexture first = lut(ordered, "transmittance", transmittance_lut_extent);
+    transmittance(ordered, first);
+    multiScattering(ordered, first);
+    expectCompiles(std::move(ordered));
+}
+
+TEST_F(RenderGraphCompileTest, RejectsAFrameTextureNoPassReadsUnlessItIsExported) {
+    {
+        RenderGraphBuilder builder;
+        transmittance(builder, lut(builder, "transmittance", transmittance_lut_extent));
+        expectRejected(std::move(builder), {"texture transmittance", "never read"});
+    }
+    RenderGraphBuilder builder;
+    transmittance(builder, lut(builder, "transmittance", transmittance_lut_extent, true));
+    expectCompiles(std::move(builder));
+}
+
+TEST_F(RenderGraphCompileTest, RejectsAPersistentTextureWithAFrameRelativeExtent) {
+    RenderGraphBuilder builder;
+    const GraphTexture state = builder.createTexture({"state", TextureDimension::Texture2D, TextureFormat::RGBA16Float,
+                                                      FrameRelative{}, TextureLifetime::Persistent});
+    transmittance(builder, state);
+    expectRejected(std::move(builder), {"texture state", "persistent"});
+}
+
+TEST_F(RenderGraphCompileTest, RejectsUndeclaredParametersAndDeclarationsNamingNone) {
+    {
+        RenderGraphBuilder builder;
+        builder.addPass({"transmittance", FrameStage::Precompute, "pipelines/sky/transmittance"})
+            .texture("lut", lut(builder, "transmittance", transmittance_lut_extent, true));
+        expectRejected(std::move(builder), {"pass transmittance", "'medium'", "does not declare"});
+    }
+    RenderGraphBuilder builder;
+    transmittance(builder, lut(builder, "transmittance", transmittance_lut_extent, true)).value("bogus");
+    expectRejected(std::move(builder), {"pass transmittance", "'bogus'", "lacks"});
+}
+
+TEST_F(RenderGraphCompileTest, RejectsAPassThatAttachesATextureTwiceOrAlsoBindsIt) {
+    {
+        RenderGraphBuilder builder;
+        const GraphTexture scene = imported(builder, "scene", TextureFormat::RGBA16Float);
+        display(builder, scene, scene);
+        expectRejected(std::move(builder), {"pass display", "'scene_color'", "texture scene", "also attaches"});
+    }
+    {
+        RenderGraphBuilder builder;
+        const GraphTexture target = imported(builder, "target", TextureFormat::RGBA8UNorm);
+        display(builder, imported(builder, "scene", TextureFormat::RGBA16Float), target)
+            .color({1, target, program::ProgramAttachmentLoadOperation::Discard});
+        expectRejected(std::move(builder), {"pass display", "attaches texture target twice"});
+    }
+    RenderGraphBuilder builder;
+    display(builder, imported(builder, "scene", TextureFormat::RGBA16Float),
+            imported(builder, "target", TextureFormat::RGBA8UNorm));
+    expectCompiles(std::move(builder));
+}
+
+TEST_F(RenderGraphCompileTest, RejectsPerDrawGroupsWithoutTheirSeparatorAndVolumeImports) {
+    {
+        RenderGraphBuilder builder;
+        transmittance(builder, lut(builder, "transmittance", transmittance_lut_extent, true)).perDraw("medium");
+        expectRejected(std::move(builder), {"pass transmittance", "'medium'", "must end in '.'"});
+    }
+    RenderGraphBuilder builder;
+    builder.importTexture("volume", TextureDimension::Texture3D, TextureFormat::RGBA16Float);
+    transmittance(builder, lut(builder, "transmittance", transmittance_lut_extent, true));
+    expectRejected(std::move(builder), {"imported texture volume", "is 3D"});
+}
+
+TEST_F(RenderGraphCompileTest, RejectsAGraphicsPassWhoseAttachmentsDifferInExtent) {
+    auto lit = asset::AssetService::load<material::Material>("materials/default_lit");
+    ASSERT_TRUE(lit) << lit.unwrap_err();
+    const std::string surface = lit.unwrap()->surface();
+    program::ProgramVariant shadow_variant;
+    ASSERT_TRUE(shadow_variant.set("GEOMETRY", program::ProgramTypeValue{std::string(static_mesh_geometry)}));
+    program::ProgramVariant forward_variant = shadow_variant;
+    ASSERT_TRUE(forward_variant.set("MATERIAL", program::ProgramTypeValue{surface}));
+    // Compile rejects the extents before it binds anything, so the placeholders never run.
+    const PlaceholderBinder unbound = [](program::ProgramBindingSet &, const program::ProgramExecutable &,
+                                         const std::string &) -> Result<Unit, std::string> { return Ok(unit); };
+    RenderGraphBuilder builder;
+    const GraphTexture shadow_map = builder.createTexture(
+        {"shadow_map", TextureDimension::Texture2D, TextureFormat::D32Float, std::array<u32, 3>{64, 64, 1}});
+    const auto frame = [&](const char *name, TextureFormat format, u32 divisor) {
+        return builder.createTexture(
+            {name, TextureDimension::Texture2D, format, FrameRelative{divisor}, TextureLifetime::Frame, true});
+    };
+    builder
+        .addPass({"shadow", FrameStage::Shadows, "programs/materials/shadow", shadow_variant, GraphPassKind::Recorded})
+        .perDraw("geometry.", unbound)
+        .perDraw("object_data.")
+        .perDraw("cascade.")
+        .value("view")
+        .value("shadows")
+        .depth({shadow_map});
+    builder
+        .addPass({"forward", FrameStage::Opaque,
+                  material::materialProgramId(material::MaterialContext::Forward, surface).string(), forward_variant,
+                  GraphPassKind::Recorded})
+        .perDraw("geometry.", unbound)
+        .perDraw("object_data.")
+        .perDraw("material.", unbound)
+        .value("view")
+        .value("lighting")
+        .value("shadows")
+        .texture("shadow_map", shadow_map)
+        .depth({frame("scene_depth", TextureFormat::D32Float, 1)})
+        .color({0, frame("hdr_color", TextureFormat::RGBA16Float, 1)})
+        .color({1, frame("object_ids", TextureFormat::R32UInt, 2)});
+    expectRejected(std::move(builder), {"pass forward", "different extents"});
+}
+
+} // namespace
+} // namespace vernon::render

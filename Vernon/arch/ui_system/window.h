@@ -51,7 +51,6 @@ public:
     MainWindow(std::string name, int width, int height, GUIDisplayFlags flags);
     SDL_Window *window() const { return window_; }
     SDL_GLContextState *glContext() const { return gl_context_; }
-    std::string glslVersion() const { return glsl_version_; }
 
     void updateElementPos() override;
     void updateElementSize() override;
@@ -64,7 +63,6 @@ private:
     GUIDisplayFlags display_flags_;
     SDL_Window *window_{nullptr};
     SDL_GLContextState *gl_context_{nullptr};
-    std::string glsl_version_;
     bool owns_graphics_runtime_{false};
 };
 

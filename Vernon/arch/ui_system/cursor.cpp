@@ -1,4 +1,5 @@
 #include "cursor.h"
+#include "arch/ui_system/ui_renderer.h"
 #include "asset/asset_service.h"
 #include "imgui.h"
 #include "logger/logger.h"
@@ -18,14 +19,13 @@ void MouseCursor::loadImage(const std::string &asset_id) {
         VERNON_PANIC("Failed to load cursor Texture2D '{}': {}", asset_id, loaded.unwrap_err());
     }
     texture_ = *std::move(loaded).unwrap();
-    utils::println("cursor texture id={}", texture_.textureId());
 }
 
 bool MouseCursor::begin() {
     if (texture_.valid()) {
         ImGui::SetMouseCursor(ImGuiMouseCursor_None);
         ImVec2 pos = ImGui::GetMousePos();
-        ImGui::GetForegroundDrawList()->AddImage(texture_.textureId(),
+        ImGui::GetForegroundDrawList()->AddImage(uiTexture(texture_),
                                                  ImVec2(pos.x - size_.x() / 2, pos.y - size_.y() / 2),
                                                  ImVec2(pos.x + size_.x() / 2, pos.y + size_.y() / 2));
     }

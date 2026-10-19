@@ -107,6 +107,25 @@ TEST_F(ForwardPassTest, ForwardPassWithAnimation) {
     setupSceneViewer(test_app, scene, "Forward + Animation");
     auto captured = runAndCapture(test_app, scene.renderTarget());
     goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/forward_animation.png");
+
+    // The translucent wings leave HDR alpha below 1; the display copy must stay opaque with the same RGB.
+    auto display = captureRenderTarget(scene.displayTarget());
+    ASSERT_TRUE(display) << display.unwrap_err();
+    std::vector<cv::Mat> hdr_channels;
+    std::vector<cv::Mat> display_channels;
+    cv::split(captured, hdr_channels);
+    cv::split(display.unwrap(), display_channels);
+    double hdr_min_alpha = 0.0;
+    cv::minMaxLoc(hdr_channels[3], &hdr_min_alpha);
+    EXPECT_LT(hdr_min_alpha, 255.0) << "the scene no longer exercises translucent HDR alpha";
+    EXPECT_EQ(cv::countNonZero(display_channels[3] != 255), 0);
+    for (int channel = 0; channel < 3; ++channel) {
+        cv::Mat difference;
+        cv::absdiff(hdr_channels[channel], display_channels[channel], difference);
+        double max_difference = 0.0;
+        cv::minMaxLoc(difference, nullptr, &max_difference);
+        EXPECT_LE(max_difference, 1.0) << "channel " << channel;
+    }
     // test_app.run();
 }
 

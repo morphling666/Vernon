@@ -200,6 +200,10 @@ Result<Unit, std::string> ProgramVariant::set(std::string name, ProgramTypeValue
                                    : Err("Program type specialization requires a type identity");
 }
 
+Result<Unit, std::string> ProgramVariant::set(std::string name, VernonTextureFormat value) {
+    return setValue(std::move(name), VERNON_PROGRAM_SPECIALIZATION_FORMAT, value);
+}
+
 std::vector<VernonProgramSpecialization> ProgramVariant::nativeSpecializations() const {
     std::vector<VernonProgramSpecialization> specializations;
     specializations.reserve(entries_.size());
@@ -221,6 +225,8 @@ std::vector<VernonProgramSpecialization> ProgramVariant::nativeSpecializations()
                     specialization.value.f32_value = value;
                 } else if constexpr (std::is_same_v<T, f64>) {
                     specialization.value.f64_value = value;
+                } else if constexpr (std::is_same_v<T, VernonTextureFormat>) {
+                    specialization.value.format_value = value;
                 } else {
                     specialization.value.type_value = {value.identity.data(), value.identity.size()};
                 }

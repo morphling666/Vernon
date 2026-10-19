@@ -92,7 +92,8 @@ Result<Unit, std::string> Runtime::initialize(DeviceBackend backend) {
     }
     runtime.rhi_device_ = std::move(created).unwrap();
     runtime.immediate_ = std::make_unique<opengl::ImmediateTargets>(runtime.rhi_device_);
-    VernonRuntimeContext *program_runtime = vernonRuntimeCreateForRhiDevice(VERNON_RUNTIME_OPENGL, runtime.rhi_device_);
+    VernonRuntimeContext *program_runtime =
+        vernonRuntimeCreateForRhiDevice(VERNON_RUNTIME_OPENGL, runtime.rhi_device_, nullptr);
     if (program_runtime == nullptr) {
         runtime.immediate_.reset();
         vernonRhiDestroyDevice(runtime.rhi_device_);

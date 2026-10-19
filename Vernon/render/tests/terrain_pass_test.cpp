@@ -172,7 +172,7 @@ inline Eigen::Matrix3f replayCameraRotation(const ReplayPacket &pkt) {
 //         Rectangle rect;
 //         rect.uv_min = Eigen::Vector2f(0, 1);
 //         rect.uv_max = Eigen::Vector2f(1, 0);
-//         painter.fillRectImage(rect, scene.renderTarget().color(0));
+//         painter.fillRectImage(rect, scene.displayTarget().color(0));
 //         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
 //         painter.fillRectText(text_rect, utils::format("fps: {}", gui->fps()));
 //     });
@@ -406,7 +406,7 @@ TEST_F(TerrainPassTest, PlanetTerrainGeneration) {
         Rectangle rect;
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene.renderTarget().color(0));
+        painter.fillRectImage(rect, scene.displayTarget().color(0));
         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
         painter.fillRectText(text_rect, utils::format("fps: {}", gui->fps()));
     });

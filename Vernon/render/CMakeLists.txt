@@ -38,13 +38,29 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_link_libraries(VernonTextureCooker PRIVATE VernonTextureAssetFormat)
 endif()
 
-add_library(VernonRenderScene STATIC scene/render_scene.cpp)
+add_library(VernonRenderScene STATIC scene/geometry_table.cpp scene/render_scene.cpp)
 target_include_directories(VernonRenderScene PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
 
 add_library(VernonRenderMaterial STATIC material/asset/material_asset.cpp material/asset/material_binding.cpp
                                         material/asset/material_provider.cpp)
 target_include_directories(VernonRenderMaterial PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
 target_link_libraries(VernonRenderMaterial PUBLIC VernonProgramCore VernonRenderDevice nlohmann_json::nlohmann_json)
+
+add_library(
+    VernonRenderFrame STATIC
+    frame/atmosphere.cpp
+    frame/cascaded_shadows.cpp
+    frame/debug_draw.cpp
+    frame/device_buffer.cpp
+    frame/frame_graph.cpp
+    frame/frame_values.cpp
+    frame/post_passes.cpp
+    frame/render_graph.cpp
+    frame/scene_passes.cpp
+    frame/selection_outline.cpp
+    frame/sky_passes.cpp)
+target_include_directories(VernonRenderFrame PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
+target_link_libraries(VernonRenderFrame PUBLIC VernonRenderMaterial VernonRenderScene)
 
 add_library(
     VernonRenderLegacyOpenGL STATIC

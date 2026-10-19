@@ -466,7 +466,7 @@ void RobotSim::sceneSetup() {
         Rectangle rect;
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene_.renderTarget().color(0));
+        painter.fillRectImage(rect, scene_.displayTarget().color(0));
         // painter.fillRectImage(rect, ao_pass->ssaoTexture());
         // painter.fillRectImage(rect, ao_pass->ssaoBlurTexture());
         // painter.fillRectImage(rect, gbuffer_pass->normalTexture());

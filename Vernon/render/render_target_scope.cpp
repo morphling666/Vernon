@@ -72,7 +72,7 @@ Result<RenderTargetScope, std::string> RenderTargetScope::begin(backend::Immedia
         target.final_state = VERNON_RHI_STATE_COLOR_ATTACHMENT;
         target.load_operation = nativeLoadOperation(source.load_operation);
         target.store_operation = nativeStoreOperation(source.store_operation);
-        std::copy(source.clear_color.begin(), source.clear_color.end(), target.clear_color);
+        target.clear_color = source.clear_color;
         colors.push_back(target);
     }
     VernonRhiDepthStencilAttachment depth{};
