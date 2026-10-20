@@ -5,7 +5,7 @@
 #include "geometry/surface_mesh/skin.h"
 #include "geometry/surface_mesh/surface_mesh.h"
 #include "primitive.h"
-#include "render/material/material.h"
+#include "render/material/asset/material_asset.h"
 
 namespace vernon {
 
@@ -14,6 +14,12 @@ struct MeshCompRayIntersection : public geometry::GeoRayIntersection {
 };
 
 struct MeshRefresh {};
+/// Published when a mesh group's material is set; materials never change in place.
+struct MaterialUpdate {};
+
+using MaterialRef = std::shared_ptr<const render::material::MaterialInstance>;
+/// Materials by mesh group; a group without one draws the default lit material.
+using GroupMaterials = std::unordered_map<std::string, MaterialRef>;
 
 /// \brief mesh component include geometry and material
 template <typename MeshTy> class SurfaceMeshComponent : public Primitive3f {
@@ -25,9 +31,7 @@ public:
         Primitive3f::operator=(comp);
         mesh_ = std::make_shared<MeshTy>(*comp.mesh_);
         skin_ = std::make_shared<SkinComponent>(*comp.skin_);
-        for (auto &mat : materials_) {
-            materials_[mat.first] = utils::makeCopyOnWrite<render::Material>(*comp.materials_.at(mat.first));
-        }
+        materials_ = comp.materials_;
         // notify add new data
         notifyAndSubscribe(true);
         return *this;
@@ -66,17 +70,16 @@ public:
         // notify add new data
         notifyAndSubscribe();
     }
-    void setMaterial(const utils::CopyOnWrite<render::Material> &material) {
+    /// Sets the material of every mesh group the mesh has now.
+    void setMaterial(const MaterialRef &material) {
         for (const auto &[name, _] : mesh_->meshGroups()) {
             materials_[name] = material;
         }
-        // notify add new data
-        notifyAndSubscribe();
+        publish(MaterialUpdate{});
     }
-    void setMaterial(const utils::CopyOnWrite<render::Material> &material, const std::string &group_name) {
+    void setMaterial(const MaterialRef &material, const std::string &group_name) {
         materials_[group_name] = material;
-        // notify add new data
-        notifyAndSubscribe();
+        publish(MaterialUpdate{});
     }
     void setSmoothLevel(int smooth_level, const std::string &group_name) {
         /// TODO: set smooth level
@@ -92,9 +95,7 @@ public:
     const SkinComponent *getSkin() const { return skin_.get(); }
     SkinComponent *getSkin() { return skin_.get(); }
 
-    const std::unordered_map<std::string, utils::CopyOnWrite<render::Material>> &materials() const {
-        return materials_;
-    }
+    const GroupMaterials &materials() const { return materials_; }
     Eigen::Vector3f center() const override { return frame().mapFromLocalToWorldPosition(mesh_->center()); }
 
     geometry::SphereBound3f getSphereBound() const override {
@@ -238,7 +239,7 @@ protected:
 private:
     std::shared_ptr<MeshTy> mesh_;
     std::shared_ptr<SkinComponent> skin_;
-    std::unordered_map<std::string, utils::CopyOnWrite<render::Material>> materials_;
+    GroupMaterials materials_;
 };
 
 using NonDeformableMeshComponent = SurfaceMeshComponent<geometry::NonDeformableMesh>;

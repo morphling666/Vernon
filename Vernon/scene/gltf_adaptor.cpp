@@ -2,6 +2,7 @@
 #include "asset/asset_service.h"
 #include "logger/logger.h"
 #include "render/texture/asset/texture_asset_provider.h"
+#include "scene/material_import.h"
 #include <unordered_map>
 #include <unordered_set>
 
@@ -21,7 +22,12 @@ const render::SamplerDescriptor2D &textureSampler(const GLTFData &data, int samp
 
 } // namespace
 
-render::Texture2D GLTFSceneAdaptor::importTexture(int image_source, int sampler_id, render::TextureContent content) {
+Option<render::material::MaterialTexture> GLTFSceneAdaptor::importTexture(int texture_id,
+                                                                          render::TextureContent content) {
+    if (texture_id == -1) {
+        return std::nullopt;
+    }
+    const int image_source = data_.gltfTexture[texture_id].source;
     if (image_source < 0 || static_cast<usize>(image_source) >= data_.gltfImage.size()) {
         VERNON_PANIC("glTF texture references an invalid image");
     }
@@ -31,20 +37,45 @@ render::Texture2D GLTFSceneAdaptor::importTexture(int image_source, int sampler_
         VERNON_PANIC("Failed to query Texture2DProvider: {}", texture_provider.unwrap_err());
     }
     auto &provider = texture_provider.unwrap().get();
+    const render::SamplerDescriptor2D &sampler = textureSampler(data_, data_.gltfTexture[texture_id].sampler);
     Result<asset::AssetHandle<render::Texture2D>, std::string> imported = Err("glTF image has no source");
     if (image.bufferView != -1) {
         const auto &view = data_.gltfBufferView[static_cast<usize>(image.bufferView)];
         const auto *encoded = reinterpret_cast<const u8 *>(
             data_.gltfBufferData[static_cast<usize>(view.buffer)].data() + view.byteOffset);
-        imported = provider.import(encoded, static_cast<usize>(view.byteLength), textureSampler(data_, sampler_id),
-                                   {content, false});
+        imported = provider.import(encoded, static_cast<usize>(view.byteLength), sampler, {content, false});
     } else if (!image.uri.empty()) {
-        imported = provider.import(image.uri, textureSampler(data_, sampler_id), {content, false});
+        imported = provider.import(image.uri, sampler, {content, false});
     }
-    if (!imported) {
-        VERNON_PANIC("Failed to import glTF Texture2D: {}", imported.unwrap_err());
+    return importedTexture(std::move(imported), sampler, image.uri.empty() ? "embedded glTF image" : image.uri);
+}
+
+MaterialRef GLTFSceneAdaptor::importMaterial(int material_id) {
+    render::material::LitMaterialDesc desc;
+    if (material_id == -1) {
+        // glTF's default material, which the description's defaults are.
+        return importedMaterial(render::material::makeLitMaterial(desc), "glTF default material");
     }
-    return *std::move(imported).unwrap();
+    const auto &material = data_.gltfMaterial[material_id];
+    desc.base_color = material.pbrMetallicRoughness.baseColorFactor;
+    desc.metallic = material.pbrMetallicRoughness.metallicFactor;
+    desc.roughness = material.pbrMetallicRoughness.roughnessFactor;
+    desc.emissive = material.emissiveFactor;
+    desc.occlusion_strength = material.occlusionTexture.strength;
+    desc.base_color_map = importTexture(material.pbrMetallicRoughness.baseColorTexture.index);
+    desc.metallic_roughness_map =
+        importTexture(material.pbrMetallicRoughness.metallicRoughnessTexture.index, render::TextureContent::Linear);
+    desc.normal_map = importTexture(material.normalTexture.index, render::TextureContent::Normal);
+    desc.occlusion_map = importTexture(material.occlusionTexture.index, render::TextureContent::Linear);
+    desc.emissive_map = importTexture(material.emissiveTexture.index);
+    // KHR_materials_transmission draws as alpha blending, the closest the lit material comes; clearcoat is dropped.
+    if (material.alphaMode == BLEND_MODE || material.transmission.transmissionFactor > 0.0F) {
+        desc.blend = render::material::MaterialBlend::Translucent;
+    } else if (material.alphaMode == MASK_MODE) {
+        desc.blend = render::material::MaterialBlend::Masked;
+        desc.alpha_cutoff = material.alphaCutoff;
+    }
+    return importedMaterial(render::material::makeLitMaterial(desc), material.name);
 }
 
 int GLTFSceneAdaptor::fillPositionData(int pos_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr,
@@ -431,94 +462,7 @@ void GLTFSceneAdaptor::recursiveNodeHandle(int node_id, Object *parent) {
             // update next mesh group base vid
             vid_base += vertex_num;
 
-            // material data fill
-            cout << "material data" << endl;
-            if (material_idx != -1) {
-                int norm_tex_id = data_.gltfMaterial[material_idx].normalTexture.index;
-                int base_color_id = data_.gltfMaterial[material_idx].pbrMetallicRoughness.baseColorTexture.index;
-                int metallic_roughness_id =
-                    data_.gltfMaterial[material_idx].pbrMetallicRoughness.metallicRoughnessTexture.index;
-                int emissive_tex_id = data_.gltfMaterial[material_idx].emissiveTexture.index;
-                int occlusion_tex_id = data_.gltfMaterial[material_idx].occlusionTexture.index;
-                auto pbr = utils::makeCopyOnWrite<render::PBRMaterial>(
-                    data_.gltfMaterial[material_idx].pbrMetallicRoughness.roughnessFactor,
-                    data_.gltfMaterial[material_idx].pbrMetallicRoughness.metallicFactor);
-                auto *pbr_material = pbr.sharedWrite();
-                pbr_material->setName(data_.gltfMaterial[material_idx].name);
-                pbr_material->setBaseColorFactor(data_.gltfMaterial[material_idx].pbrMetallicRoughness.baseColorFactor);
-                pbr_material->setEmissiveFactor(data_.gltfMaterial[material_idx].emissiveFactor);
-                pbr_material->setDoubleSided(data_.gltfMaterial[material_idx].doubleSided);
-                if (data_.gltfMaterial[material_idx].alphaMode == BLEND_MODE) {
-                    pbr_material->setRenderQueue(render::RenderQueue::Transparent);
-                } else if (data_.gltfMaterial[material_idx].alphaMode == MASK_MODE) {
-                    pbr_material->setAlphaCutoff(data_.gltfMaterial[material_idx].alphaCutoff);
-                }
-
-                if (norm_tex_id != -1) {
-                    int normSampler = data_.gltfTexture[norm_tex_id].sampler;
-                    int source = data_.gltfTexture[norm_tex_id].source;
-                    pbr_material->setNormalMap(importTexture(source, normSampler, render::TextureContent::Normal));
-                }
-                if (base_color_id != -1) {
-                    int albedo_sampler = data_.gltfTexture[base_color_id].sampler;
-                    int source = data_.gltfTexture[base_color_id].source;
-                    pbr_material->setAlbedoMap(importTexture(source, albedo_sampler));
-                }
-                if (metallic_roughness_id != -1) {
-                    int metallic_roughness_sampler = data_.gltfTexture[metallic_roughness_id].sampler;
-                    int source = data_.gltfTexture[metallic_roughness_id].source;
-                    pbr_material->setRoughnessMetallic(
-                        importTexture(source, metallic_roughness_sampler, render::TextureContent::Linear));
-                }
-                if (emissive_tex_id != -1) {
-                    int emissiveSampler = data_.gltfTexture[emissive_tex_id].sampler;
-                    int source = data_.gltfTexture[emissive_tex_id].source;
-                    pbr_material->setEmissiveMap(importTexture(source, emissiveSampler));
-                }
-                if (occlusion_tex_id != -1) {
-                    pbr_material->setStrength(data_.gltfMaterial[material_idx].occlusionTexture.strength);
-                    int occlusionSampler = data_.gltfTexture[occlusion_tex_id].sampler;
-                    int source = data_.gltfTexture[occlusion_tex_id].source;
-                    pbr_material->setOcclusionMap(
-                        importTexture(source, occlusionSampler, render::TextureContent::Linear));
-                }
-                const auto &cc = data_.gltfMaterial[material_idx].clearcoat;
-                if (cc.clearcoatFactor > 0.0f) {
-                    pbr_material->setClearcoatFactor(cc.clearcoatFactor);
-                    pbr_material->setClearcoatRoughness(cc.clearcoatRoughnessFactor);
-                    if (cc.clearcoatTexture.index != -1) {
-                        int tex_id = cc.clearcoatTexture.index;
-                        int sampler_id = data_.gltfTexture[tex_id].sampler;
-                        int source = data_.gltfTexture[tex_id].source;
-                        pbr_material->setClearcoatMap(
-                            importTexture(source, sampler_id, render::TextureContent::Linear));
-                    }
-                    if (cc.clearcoatNormalTexture.index != -1) {
-                        int tex_id = cc.clearcoatNormalTexture.index;
-                        int sampler_id = data_.gltfTexture[tex_id].sampler;
-                        int source = data_.gltfTexture[tex_id].source;
-                        pbr_material->setClearcoatNormalMap(
-                            importTexture(source, sampler_id, render::TextureContent::Normal));
-                    }
-                }
-                const auto &tr = data_.gltfMaterial[material_idx].transmission;
-                if (tr.transmissionFactor > 0.0f) {
-                    pbr_material->setTransmissionFactor(tr.transmissionFactor);
-                    pbr_material->setRenderQueue(render::RenderQueue::Transparent);
-                    if (tr.transmissionTexture.index != -1) {
-                        int tex_id = tr.transmissionTexture.index;
-                        int sampler_id = data_.gltfTexture[tex_id].sampler;
-                        int source = data_.gltfTexture[tex_id].source;
-                        pbr_material->setTransmissionMap(
-                            importTexture(source, sampler_id, render::TextureContent::Linear));
-                    }
-                }
-                mesh_comp->setMaterial(pbr, mesh_group_name);
-            } else {
-                // assign default material
-                auto pbr = utils::makeCopyOnWrite<render::PBRMaterial>();
-                mesh_comp->setMaterial(pbr, mesh_group_name);
-            }
+            mesh_comp->setMaterial(importMaterial(material_idx), mesh_group_name);
         }
         // commit change
         mesh->commitDescriptor();

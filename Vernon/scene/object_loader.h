@@ -2,26 +2,13 @@
 #define VERNON_OBJECT_LOADER_H
 
 #include "object.h"
-#include "render/material/material.h"
 #include <filesystem>
 #include <fstream>
 
 namespace vernon {
 
-namespace render {
-
-/// \brief .mtl file loader, include blinnphong and pbr material
-class MaterialLoader {
-public:
-    MaterialLoader(const std::filesystem::path &mtl_path);
-    std::unordered_map<std::string, MaterialCOW> &materials() { return mtls_; }
-
-private:
-    void parser(const std::filesystem::path &mtl_path);
-    std::unordered_map<std::string, MaterialCOW> mtls_;
-};
-
-} // namespace render
+/// The Phong materials of a .mtl file by name, as lit dielectrics.
+std::unordered_map<std::string, MaterialRef> loadMtlMaterials(const std::filesystem::path &mtl_path);
 
 /// \brief .obj file loader, include point, line, curve, surface and surface mesh
 class ObjectLoader {
@@ -44,8 +31,8 @@ public:
         std::vector<Eigen::Vector3f> vn_data;
         std::vector<Eigen::VectorXf> vt_data;
 
-        render::MaterialCOW cur_material;
-        std::unordered_map<std::string, render::MaterialCOW> materials;
+        MaterialRef cur_material;
+        std::unordered_map<std::string, MaterialRef> materials;
 
         std::shared_ptr<MeshTy> cur_mesh;
         SurfaceMeshComponent<MeshTy> *cur_mesh_comp = nullptr;
@@ -148,8 +135,7 @@ public:
                     if (path_.has_parent_path()) {
                         mtl_path = path_.parent_path().append(value);
                     }
-                    render::MaterialLoader mtl_loader(mtl_path);
-                    materials = mtl_loader.materials();
+                    materials = loadMtlMaterials(mtl_path);
                 } else if (value == "o") {
                     // object start
                     ss >> value;
@@ -165,7 +151,7 @@ public:
                     // reset smooth level
                     smooth_level = 0;
                     // reset material
-                    cur_material = render::MaterialCOW();
+                    cur_material = nullptr;
                 } else if (value == "g") {
                     // group start
                     ss >> value;
@@ -174,9 +160,6 @@ public:
                     continue;
                 }
             }
-        }
-        if (!cur_material && cur_mesh_comp) {
-            cur_mesh_comp->setMaterial(utils::makeCopyOnWrite<render::BlinnPhongMaterial>());
         }
         if (cur_mesh) {
             cur_mesh->commitDescriptor();

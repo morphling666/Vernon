@@ -72,7 +72,7 @@ Result<Unit, std::string> DebugDraw::setup(RenderGraphBuilder &builder, const Fr
     const PlaceholderBinder vertices = [this](program::ProgramBindingSet &bindings,
                                               const program::ProgramExecutable & /*program*/,
                                               const std::string &prefix) {
-        return bindings.bind(prefix + vertices_parameter, table(placeholder_, VERNON_DATA_F32, 1, vertex_floats));
+        return bindings.bind(prefix + vertices_parameter, table(placeholder_, VERNON_DATA_F32, {1, vertex_floats}));
     };
     pass_ = builder.addPass({"debug_lines", FrameStage::Overlay, debug_lines_program, none, GraphPassKind::Recorded})
                 .perDraw("lines.", vertices)
@@ -143,7 +143,7 @@ Result<program::ProgramGraphicsRecording, std::string> DebugDraw::record(const s
     }
     const u64 vertex_count = lines.size() * 2;
     program::ProgramBindingSet set(program_);
-    auto bound = set.bind(vertices_parameter, table(buffer.unwrap(), VERNON_DATA_F32, vertex_count, vertex_floats));
+    auto bound = set.bind(vertices_parameter, table(buffer.unwrap(), VERNON_DATA_F32, {vertex_count, vertex_floats}));
     if (!bound) {
         return Err(std::move(bound).unwrap_err());
     }

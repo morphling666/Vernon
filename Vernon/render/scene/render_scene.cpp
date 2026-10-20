@@ -30,6 +30,17 @@ Result<Unit, std::string> validateBounds(const Eigen::AlignedBox3f &bounds) {
     return Ok(unit);
 }
 
+Result<Unit, std::string> validatePose(const std::shared_ptr<const SkinPose> &pose) {
+    if (pose == nullptr) {
+        return Ok(unit);
+    }
+    if (pose->bones.empty() || pose->bones.size() % 16 != 0 ||
+        !std::all_of(pose->bones.begin(), pose->bones.end(), [](f32 value) { return std::isfinite(value); })) {
+        return Err("Render proxy pose must be finite 4x4 joint matrices");
+    }
+    return Ok(unit);
+}
+
 Result<Unit, std::string> validateFlags(ProxyFlags flags) {
     if ((flags & all_proxy_flags) != flags) {
         return Err("Render proxy flags contain unknown bits");
@@ -65,8 +76,9 @@ ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const Pr
 }
 
 Result<RenderProxyHandle, std::string> RenderScene::add(const RenderProxyDesc &desc) {
-    for (auto valid : {validateGeometry(desc.geometry, desc.section_materials), validateBounds(desc.local_bounds),
-                       validateTransform(desc.transform), validateFlags(desc.flags)}) {
+    for (auto valid :
+         {validateGeometry(desc.geometry, desc.section_materials), validatePose(desc.pose),
+          validateBounds(desc.local_bounds), validateTransform(desc.transform), validateFlags(desc.flags)}) {
         if (!valid) {
             return Err(std::move(valid).unwrap_err());
         }
@@ -90,6 +102,7 @@ Result<RenderProxyHandle, std::string> RenderScene::add(const RenderProxyDesc &d
     proxy.handle = {slot, slots_[slot].generation};
     proxy.geometry = desc.geometry;
     proxy.sections = sections.unwrap();
+    proxy.pose = desc.pose;
     proxy.local_bounds = desc.local_bounds;
     proxy.transform = desc.transform;
     proxy.previous_transform = desc.transform;
@@ -227,6 +240,25 @@ Result<Unit, std::string> RenderScene::setSectionMaterial(RenderProxyHandle hand
     }
     section_materials_[span.first + section] = material;
     markDirty(handle.index, ProxyDirty::Materials);
+    return Ok(unit);
+}
+
+Result<Unit, std::string> RenderScene::setPose(RenderProxyHandle handle, std::shared_ptr<const SkinPose> pose,
+                                               const Eigen::AlignedBox3f &local_bounds) {
+    for (auto valid : {validatePose(pose), validateBounds(local_bounds)}) {
+        if (!valid) {
+            return valid;
+        }
+    }
+    auto found = live(handle);
+    if (!found) {
+        return Err(std::move(found).unwrap_err());
+    }
+    RenderProxy &proxy = found.unwrap().get();
+    proxy.pose = std::move(pose);
+    proxy.local_bounds = local_bounds;
+    proxy.world_bounds = computeWorldBounds(local_bounds, proxy.transform);
+    markDirty(handle.index, ProxyDirty::Pose);
     return Ok(unit);
 }
 
@@ -382,8 +414,9 @@ Result<Unit, std::string> RenderScene::validate() const {
             slots_[proxy.handle.index].generation != proxy.handle.generation) {
             return Err("Render proxy handle does not round-trip through its slot");
         }
-        for (auto valid : {validateBounds(proxy.local_bounds), validateTransform(proxy.transform),
-                           validateTransform(proxy.previous_transform), validateFlags(proxy.flags)}) {
+        for (auto valid :
+             {validatePose(proxy.pose), validateBounds(proxy.local_bounds), validateTransform(proxy.transform),
+              validateTransform(proxy.previous_transform), validateFlags(proxy.flags)}) {
             if (!valid) {
                 return valid;
             }

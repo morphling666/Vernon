@@ -25,6 +25,9 @@ public:
 
     void removeSystem(SystemBase *system);
 
+    /// \brief destroy every system now, unlike removeSystem, which waits for the next update
+    void removeAllSystems() { system_graph_.reset(); }
+
     void addDependency(SystemBase *depender, SystemBase *dependee);
 
     /// \brief see SystemGraph::setFixedFrameStep

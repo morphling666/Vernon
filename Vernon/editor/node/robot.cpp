@@ -6,7 +6,6 @@
 #include "editor/module_lib.h"
 #include "physics_engine/kinematics/joint.h"
 #include "physics_engine/kinematics/link.h"
-#include "render/material/material.h"
 #include "robotics/robot.h"
 #include "scene/component/mesh_component.h"
 #include "scene/component/primitive.h"
@@ -41,88 +40,35 @@ void PrimitiveAdaptor::fillText(void *obj, GUI &gui, UIElement *elem, const Fiel
     }
 }
 
-void MaterialAdaptor::fillFloat(void *obj, GUI &gui, UIElement *elem, const Field &field) {
-    auto *material = static_cast<render::Material *>(obj);
-    if (field.name == "transparent") {
-        auto *input = static_cast<InputFloat1 *>(elem);
-        input->setValue(Eigen::Vector<float, 1>(0));
-    }
-    if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
-        if (field.name == "ni") {
-            auto *input = static_cast<InputFloat1 *>(elem);
-            input->setValue(Eigen::Vector<float, 1>(bl->Ni()));
-        } else if (field.name == "shininess") {
-            auto *input = static_cast<InputFloat1 *>(elem);
-            input->setValue(Eigen::Vector<float, 1>(bl->shininess()));
-        }
-    }
-}
-
-void MaterialAdaptor::fillColor2(void *obj, GUI &gui, UIElement *elem, const Field &field) {
-    auto *material = static_cast<render::Material *>(obj);
-    if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {
-        if (field.name == "roughness_metalic") {
-            auto *input = static_cast<ColorEdit2 *>(elem);
-            input->setValue(Eigen::Vector2f(pbr->roughness(), pbr->metallic()));
-        }
-    }
-}
-
-void MaterialAdaptor::fillColor3(void *obj, GUI &gui, UIElement *elem, const Field &field) {}
-
-void MaterialAdaptor::fillColor4(void *obj, GUI &gui, UIElement *elem, const Field &field) {
-    auto *material = static_cast<render::Material *>(obj);
-    // std::cout << "material tyoe id=" << typeid(*material).name() << std::endl;
-    if (auto *bl = dynamic_cast<render::BlinnPhongMaterial *>(material)) {
-        if (field.name == "diffusion") {
-            auto *input = static_cast<ColorEdit4 *>(elem);
-            Eigen::Vector4f diffuse(1, 1, 1, 1);
-            diffuse.segment<3>(0) = bl->diffuseColor();
-            input->setValue(std::move(diffuse));
-        } else if (field.name == "specular") {
-            auto *input = static_cast<ColorEdit4 *>(elem);
-            Eigen::Vector4f specular(1, 1, 1, 1);
-            specular.segment<3>(0) = bl->specularColor();
-            input->setValue(std::move(specular));
-        }
-    } else if (auto *pbr = dynamic_cast<render::PBRMaterial *>(material)) {
-        if (field.name == "albedo") {
-            auto *input = static_cast<ColorEdit4 *>(elem);
-            input->setValue(Eigen::Vector4f::Zero());
-        } else if (field.name == "specular") {
-            auto *input = static_cast<ColorEdit4 *>(elem);
-            input->setValue(Eigen::Vector4f::Zero());
-        }
-    }
-}
-
 void MeshAdaptor::fillDict(void *obj, GUI &gui, UIElement *elem, const Field &field) {
+    if (field.name != "materials") {
+        return;
+    }
     auto *prim = static_cast<Primitive3f *>(obj);
-    // std::cout << "mesh tyoe id=" << typeid(*prim).name() << std::endl;
-    if (field.name == "materials") {
-        Inspector insp;
-        if (auto *mesh = dynamic_cast<NonDeformableMeshComponent *>(prim)) {
-            for (const auto &mat : mesh->materials()) {
-                auto *material = const_cast<render::Material *>(mat.second.read());
-                auto *node = gui.buildElement<TreeNode>(mat.first, TreeNode::DefaultOpen | TreeNode::Framed);
-                elem->addChild(node);
-                insp.createUIElement(material, gui, node);
-            }
-        } else if (auto *mesh = dynamic_cast<DeformableMeshComponent *>(prim)) {
-            for (const auto &mat : mesh->materials()) {
-                auto *material = const_cast<render::Material *>(mat.second.read());
-                auto *node = gui.buildElement<TreeNode>(mat.first, TreeNode::DefaultOpen | TreeNode::Framed);
-                elem->addChild(node);
-                insp.createUIElement(material, gui, node);
-            }
-        } else if (auto *mesh = dynamic_cast<EditableMeshComponent *>(prim)) {
-            for (const auto &mat : mesh->materials()) {
-                auto *material = const_cast<render::Material *>(mat.second.read());
-                auto *node = gui.buildElement<TreeNode>(mat.first, TreeNode::DefaultOpen | TreeNode::Framed);
-                elem->addChild(node);
-                insp.createUIElement(material, gui, node);
-            }
+    const GroupMaterials *materials = nullptr;
+    if (auto *mesh = dynamic_cast<NonDeformableMeshComponent *>(prim)) {
+        materials = &mesh->materials();
+    } else if (auto *mesh = dynamic_cast<DeformableMeshComponent *>(prim)) {
+        materials = &mesh->materials();
+    } else if (auto *mesh = dynamic_cast<EditableMeshComponent *>(prim)) {
+        materials = &mesh->materials();
+    }
+    if (materials == nullptr) {
+        return;
+    }
+    // Material instances are immutable, so they show as text rather than as editable modules.
+    for (const auto &[group, material] : *materials) {
+        auto *node = gui.buildElement<TreeNode>(group, TreeNode::DefaultOpen | TreeNode::Framed);
+        elem->addChild(node);
+        if (material == nullptr) {
+            continue;
         }
+        auto *id = gui.buildElement<Text>("material");
+        id->setContent(utils::format("material: {}", material->material().id().string()));
+        node->addChild(id);
+        auto *parameters = gui.buildElement<Text>("parameters");
+        parameters->setContent(material->parameters().dump(2));
+        node->addChild(parameters);
     }
 }
 

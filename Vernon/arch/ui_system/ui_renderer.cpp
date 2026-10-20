@@ -162,7 +162,7 @@ Result<std::unique_ptr<WindowSurface>, std::string> WindowSurface::create(UiRend
                                                         const program::ProgramExecutable & /*program*/,
                                                         const std::string &prefix) {
         return bindings.bind(prefix + vertices_parameter,
-                             render::table(state.placeholder_vertices, VERNON_DATA_F32, 1, vertex_floats));
+                             render::table(state.placeholder_vertices, VERNON_DATA_F32, {1, vertex_floats}));
     };
     const render::PlaceholderBinder texture = [&state](program::ProgramBindingSet &bindings,
                                                        const program::ProgramExecutable & /*program*/,
@@ -387,8 +387,9 @@ Result<program::ProgramGraphicsRecording, std::string> WindowSurface::record(UiR
         return Err(std::move(index_buffer).unwrap_err());
     }
     program::ProgramBindingSet geometry(state.program);
-    auto bound = geometry.bind(vertices_parameter, render::table(vertex_buffer.unwrap(), VERNON_DATA_F32,
-                                                                 draw_data.TotalVtxCount, vertex_floats));
+    auto bound =
+        geometry.bind(vertices_parameter, render::table(vertex_buffer.unwrap(), VERNON_DATA_F32,
+                                                        {static_cast<u64>(draw_data.TotalVtxCount), vertex_floats}));
     if (!bound) {
         return Err(std::move(bound).unwrap_err());
     }
@@ -657,7 +658,7 @@ Result<Unit, std::string> UiRenderer::State::drawViewport(const ImGuiViewport &v
 UiRenderer::UiRenderer(std::unique_ptr<State> state) : state_(std::move(state)) {}
 
 Result<std::unique_ptr<UiRenderer>, std::string> UiRenderer::install(SDL_Window *main_window,
-                                                                     SDL_GLContextState *device_context) {
+                                                                     SDL_GLContextState *device_context, bool vsync) {
     ImGuiIO &io = ImGui::GetIO();
     if (io.BackendRendererUserData != nullptr) {
         return Err("The current ImGui context already has a renderer");
@@ -692,7 +693,8 @@ Result<std::unique_ptr<UiRenderer>, std::string> UiRenderer::install(SDL_Window 
     if (!created) {
         return Err(std::move(created).unwrap_err());
     }
-    auto main = WindowSurface::create(*state, main_window, VERNON_RHI_PRESENT_FIFO);
+    auto main =
+        WindowSurface::create(*state, main_window, vsync ? VERNON_RHI_PRESENT_FIFO : VERNON_RHI_PRESENT_IMMEDIATE);
     if (!main) {
         return Err(std::move(main).unwrap_err());
     }

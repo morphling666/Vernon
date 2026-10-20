@@ -138,8 +138,9 @@ GeometryDesc triangleGeometry(f32 x) {
     mesh->uvs.assign(8, 0.0F);
     mesh->indices = {0, 1, 2};
     GeometryDesc desc;
-    desc.mesh = std::move(mesh);
     desc.sections = {{0, 3, 0}};
+    EXPECT_TRUE(generateTangents(*mesh, desc.sections));
+    desc.mesh = std::move(mesh);
     return desc;
 }
 
@@ -181,6 +182,134 @@ TEST(GeometryTableTest, RejectsSectionsOutsideTheStreams) {
         EXPECT_FALSE(table.add(desc));
     }
     EXPECT_EQ(table.size(), 0U);
+}
+
+TEST(GeometryTableTest, TangentsFollowTheUvFrameOfEachSection) {
+    // The same triangle twice, the second section with u mirrored, plus a vertex no section draws.
+    StaticMeshData mesh;
+    mesh.positions = {0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 5, 5};
+    mesh.normals = {0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0};
+    mesh.uvs = {0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0};
+    mesh.indices = {0, 1, 2, 0, 1, 2};
+    const std::vector<GeometrySection> sections = {{0, 3, 0}, {3, 3, 3}};
+    ASSERT_TRUE(generateTangents(mesh, sections));
+    ASSERT_EQ(mesh.tangents.size(), 28U);
+    const auto tangent = [&](usize vertex) {
+        return Eigen::Vector4f(mesh.tangents[vertex * 4], mesh.tangents[(vertex * 4) + 1],
+                               mesh.tangents[(vertex * 4) + 2], mesh.tangents[(vertex * 4) + 3]);
+    };
+    for (usize vertex = 0; vertex < 3; ++vertex) {
+        EXPECT_TRUE(tangent(vertex).isApprox(Eigen::Vector4f(1, 0, 0, 1))) << tangent(vertex).transpose();
+        EXPECT_TRUE(tangent(vertex + 3).isApprox(Eigen::Vector4f(-1, 0, 0, -1))) << tangent(vertex + 3).transpose();
+    }
+    const Eigen::Vector4f undrawn = tangent(6);
+    EXPECT_NEAR(undrawn.head<3>().norm(), 1.0F, 1e-6F);
+    EXPECT_NEAR(undrawn.y(), 0.0F, 1e-6F);
+    EXPECT_EQ(std::abs(undrawn.w()), 1.0F);
+
+    GeometryTable table;
+    EXPECT_TRUE(table.add({GeometryKind::StaticMesh, std::make_shared<StaticMeshData>(mesh), sections}));
+    auto missing = std::make_shared<StaticMeshData>(mesh);
+    missing->tangents.clear();
+    auto unsigned_frame = std::make_shared<StaticMeshData>(mesh);
+    unsigned_frame->tangents[3] = 0.5F;
+    for (const auto &broken : {missing, unsigned_frame}) {
+        EXPECT_FALSE(table.add({GeometryKind::StaticMesh, broken, sections}));
+    }
+}
+
+/// The triangle of `triangleGeometry(0)` weighted to joints 2, {0, 2} and 0; the undrawn fourth vertex to joint 5.
+/// Unused influences name joint 1 with weight zero.
+GeometryDesc skinnedTriangle() {
+    GeometryDesc desc = triangleGeometry(0.0F);
+    desc.kind = GeometryKind::SkinnedMesh;
+    auto skin = std::make_shared<SkinStreams>();
+    skin->joints = {2, 1, 1, 1, 0, 2, 1, 1, 0, 1, 1, 1, 5, 1, 1, 1};
+    skin->weights = {1, 0, 0, 0, 0.5F, 0.5F, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+    desc.skin = std::move(skin);
+    return desc;
+}
+
+std::shared_ptr<const SkinPose> translatedJoints(const std::vector<Eigen::Vector3f> &offsets) {
+    auto pose = std::make_shared<SkinPose>();
+    for (const Eigen::Vector3f &offset : offsets) {
+        const Eigen::Matrix<f32, 4, 4, Eigen::RowMajor> bone = Eigen::Affine3f(Eigen::Translation3f(offset)).matrix();
+        pose->bones.insert(pose->bones.end(), bone.data(), bone.data() + 16);
+    }
+    return pose;
+}
+
+TEST(GeometryTableTest, SkinnedRowsBoundTheDrawnVerticesOfEachJoint) {
+    GeometryTable table;
+    auto handle = table.add(skinnedTriangle());
+    ASSERT_TRUE(handle) << handle.unwrap_err();
+    const Geometry &geometry = table.find(handle.unwrap()).unwrap().get().value;
+    ASSERT_EQ(geometry.jointCount(), 3U);
+    EXPECT_EQ(geometry.joint_bounds[0].min(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
+    EXPECT_EQ(geometry.joint_bounds[0].max(), Eigen::Vector3f(1.0F, 1.0F, 0.0F));
+    EXPECT_TRUE(geometry.joint_bounds[1].isEmpty());
+    EXPECT_EQ(geometry.joint_bounds[2].min(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
+    EXPECT_EQ(geometry.joint_bounds[2].max(), Eigen::Vector3f(1.0F, 0.0F, 0.0F));
+    EXPECT_TRUE(table.validate());
+
+    // Joint 1 weights nothing, so its far-away matrix must not widen the bounds.
+    auto posed = posedBounds(geometry, *translatedJoints({{10, 0, 0}, {0, 100, 0}, {0, 0, 0}}));
+    ASSERT_TRUE(posed) << posed.unwrap_err();
+    EXPECT_EQ(posed.unwrap().min(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
+    EXPECT_EQ(posed.unwrap().max(), Eigen::Vector3f(11.0F, 1.0F, 0.0F));
+    EXPECT_FALSE(posedBounds(geometry, *translatedJoints({{0, 0, 0}, {0, 0, 0}})));
+    auto still = table.add(triangleGeometry(0.0F));
+    ASSERT_TRUE(still) << still.unwrap_err();
+    EXPECT_FALSE(posedBounds(table.find(still.unwrap()).unwrap().get().value, *translatedJoints({{0, 0, 0}})));
+}
+
+TEST(GeometryTableTest, SkinStreamsNeedTheSkinnedKindAndConvexWeights) {
+    GeometryTable table;
+    GeometryDesc unskinned = skinnedTriangle();
+    unskinned.skin = nullptr;
+    GeometryDesc static_with_skin = skinnedTriangle();
+    static_with_skin.kind = GeometryKind::StaticMesh;
+    GeometryDesc heavy = skinnedTriangle();
+    auto heavy_skin = std::make_shared<SkinStreams>(*heavy.skin);
+    heavy_skin->weights[1] = 0.25F;
+    heavy.skin = heavy_skin;
+    GeometryDesc negative = skinnedTriangle();
+    auto negative_skin = std::make_shared<SkinStreams>(*negative.skin);
+    negative_skin->weights[4] = 1.5F;
+    negative_skin->weights[5] = -0.5F;
+    negative.skin = negative_skin;
+    GeometryDesc short_rows = skinnedTriangle();
+    auto short_skin = std::make_shared<SkinStreams>(*short_rows.skin);
+    short_skin->joints.resize(12);
+    short_rows.skin = short_skin;
+    for (const GeometryDesc &desc : {unskinned, static_with_skin, heavy, negative, short_rows}) {
+        EXPECT_FALSE(table.add(desc));
+    }
+    EXPECT_EQ(table.size(), 0U);
+}
+
+TEST(RenderSceneTest, PosesMoveTheBoundsAndPublishOnlyThePose) {
+    RenderScene scene;
+    RenderProxyDesc desc = unitProxy();
+    desc.pose = translatedJoints({{0, 0, 0}});
+    desc.transform = translated(5.0);
+    const RenderProxyHandle handle = scene.add(desc).unwrap();
+    (void)scene.consumeDelta();
+
+    const std::shared_ptr<const SkinPose> next = translatedJoints({{2, 0, 0}});
+    const Eigen::AlignedBox3f posed(Eigen::Vector3f(1, -1, -1), Eigen::Vector3f(3, 1, 1));
+    ASSERT_TRUE(scene.setPose(handle, next, posed));
+    const RenderProxy &proxy = scene.find(handle).unwrap().get();
+    EXPECT_EQ(proxy.pose, next);
+    EXPECT_EQ(proxy.world_bounds.center, Eigen::Vector3d(7.0, 0.0, 0.0));
+    EXPECT_EQ(dirtyOf(scene.consumeDelta(), handle), ProxyDirty::Pose);
+    EXPECT_TRUE(scene.validate());
+
+    auto partial = std::make_shared<SkinPose>(*next);
+    partial->bones.pop_back();
+    EXPECT_FALSE(scene.setPose(handle, partial, posed));
+    EXPECT_FALSE(scene.setPose(handle, next, Eigen::AlignedBox3f()));
+    EXPECT_EQ(scene.find(handle).unwrap().get().pose, next);
 }
 
 } // namespace

@@ -44,6 +44,8 @@ struct OpacityMask {
 class Material {
 public:
     static Result<Material, std::string> parse(const nlohmann::json &json);
+    /// This opaque material cut by `mask`, for masks that differ per use and so cannot be a material asset.
+    Result<Material, std::string> masked(asset::AssetId id, OpacityMask mask) const;
 
     const asset::AssetId &id() const { return id_; }
     MaterialDomain domain() const { return domain_; }

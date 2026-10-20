@@ -3,14 +3,9 @@
 
 #include "geometry/common/common.hpp"
 #include "geometry/common/spatial_hashing.h"
-#include "geometry/voronoi/delaunay3D.h"
-#include "procedual_generator/terrain.h"
 #include "render/camera.h"
-#include "render/executable_node.h"
 #include "render/light/light.h"
-#include "render/pass/render_group.h"
-#include "render/render_target.h"
-#include "scene/coordinator.h"
+#include "scene/object.h"
 #include "utils/container.h"
 
 namespace vernon {
@@ -20,17 +15,6 @@ enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
 using ObjectId = size_t;
 using LightId = size_t;
 using CameraId = size_t;
-
-/// \brief chunk-level info
-struct ComponentChunk {
-    AxisAlignedBound3f aabb;
-    std::unordered_set<Primitive3f *> components_;
-};
-
-struct ComponentChunks {
-    std::vector<ComponentChunk> chunks_;
-    usize version{0};
-};
 
 class Scene : public utils::EventBundle {
 public:
@@ -44,14 +28,6 @@ public:
 
     Scene(std::string name = "");
     const std::string &name() const { return name_; }
-    int width() const;
-    int height() const;
-    /// HDR lighting target. Its alpha is whatever the passes blended and is not opacity.
-    const render::RenderTarget &renderTarget() const { return render_target_; }
-    /// Opaque RGBA8 copy of renderTarget() color 0 (a = 1), resolved by RenderSystem after the render graph.
-    /// UI must present this target: ImGui multiplies by texel alpha.
-    const render::RenderTarget &displayTarget() const { return display_target_; }
-    void resize(int width, int height);
 
     /// \brief add object which will be auto managed and rendered
     void addObject(const std::shared_ptr<Object> &object, bool auto_tune = true);
@@ -63,8 +39,6 @@ public:
     const std::vector<std::shared_ptr<Object>> &getObjects() const;
     /// \brief get root objects which do not have parent in the scene
     std::vector<std::shared_ptr<Object>> getRootObjects() const;
-
-    render::RenderContext *renderContext() { return &render_context_; }
 
     const utils::BVHTree &bvh() const { return bvh_; }
 
@@ -105,20 +79,6 @@ public:
         active_camera = nullptr;
     }
 
-    /// \brief setup scene resources
-    void initScene();
-
-    Eigen::Vector3f NDCSpaceToWorldSpace(const Eigen::Vector3f &proj_vec) {
-        return active_camera->NDCSpaceToWorldSpace(proj_vec);
-    }
-    Eigen::Vector3f worldSpaceToNDCSpace(const Eigen::Vector3f &world_vec) {
-        return active_camera->worldSpaceToNDCSpace(world_vec);
-    }
-
-    Eigen::Vector3f getCurrentCursorPos() { return Eigen::Vector3f::Zero(); }
-
-    /// \brief generate LOD for current scene
-    void genLOD(int level);
     template <typename IntersectionType> void rayIntersect(const geometry::Ray3f &ray, IntersectionType &intersection) {
         static_assert(std::is_base_of_v<geometry::RayIntersectionf, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
@@ -140,15 +100,6 @@ public:
     /// \brief rebuild bvh when object update
     void bvhRebuild();
 
-    void dumpScreenPixels(int width, int height, u32 format, void *pixels);
-
-    render::SurfaceMeshRenderer *getMeshRenderer();
-
-    const ComponentChunks &getVisibleChunks() const { return visible_chunks_; }
-
-    Coordinator *getCoordinator() { return &coordinator_; }
-    ~Scene();
-
 private:
     /// \brief rebuild bvh and adjust camera parameter
     void autoTune();
@@ -162,13 +113,6 @@ private:
     };
     std::string name_;
 
-    render::RenderTarget render_target_;
-    render::RenderTarget display_target_;
-    render::RenderContext render_context_;
-    // renderers
-    std::vector<std::unique_ptr<render::Renderer>> renderers_;
-
-    Coordinator coordinator_;
     // objects
     std::vector<std::shared_ptr<Object>> objects_;
     std::unordered_map<const Object *, Index> object_to_index_;
@@ -176,8 +120,6 @@ private:
     std::unordered_map<Primitive3f *, Object *> flatten_components_;
     IDManager object_id_manager_;
 
-    // tetra
-    std::unique_ptr<geometry::Delaunay::Delaunay3D> tetra;
     // <id, camera>
     utils::Container<std::shared_ptr<Camera>> cameras;
     // <name, id>
@@ -186,13 +128,10 @@ private:
     std::shared_ptr<Camera> active_camera;
     // <id, light>
     utils::Container<std::shared_ptr<Light>> lights;
-    // std::unordered_map<int, std::unique_ptr<Light>> lights;
     // <name, id>
     std::unordered_map<std::string, LightId> light_name_to_id;
     // scene query strcuture
     utils::BVHTree bvh_;
-    // update only when camera/object update
-    ComponentChunks visible_chunks_;
 };
 
 } // namespace vernon

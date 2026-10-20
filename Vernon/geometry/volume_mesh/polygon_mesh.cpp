@@ -2,8 +2,6 @@
 #include "geometry/algorithm/marching_cubes.h"
 #include "logger/logger.h"
 #include "macro.h"
-// #include "render/mesh_render_pass.h"
-// #include "scene/assets.h"
 #include "utils/kdtree.h"
 
 #include <fstream>

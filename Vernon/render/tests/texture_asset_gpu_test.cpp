@@ -128,5 +128,36 @@ TEST_F(TextureAssetGpuTest, TransientImportsDecodeOncePerContentAndSampler) {
     EXPECT_EQ(resampled.unwrap()->defaultSampler(), nearest);
 }
 
+TEST_F(TextureAssetGpuTest, TransientImportsLoadByTheirIdUntilCleared) {
+    auto provider = AssetService::provider<render::Texture2DProvider>();
+    ASSERT_TRUE(provider) << provider.unwrap_err();
+    auto imported = provider.unwrap().get().import(sourceRoot() / "color.png");
+    ASSERT_TRUE(imported) << imported.unwrap_err();
+    render::SamplerDescriptor2D nearest;
+    nearest.min_filter = render::SamplerFilter::Nearest;
+    auto resampled = provider.unwrap().get().import(sourceRoot() / "color.png", nearest);
+    ASSERT_TRUE(resampled) << resampled.unwrap_err();
+    EXPECT_NE(imported.unwrap().id().string(), resampled.unwrap().id().string());
+    for (const AssetHandle<render::Texture2D> *handle : {&imported.unwrap(), &resampled.unwrap()}) {
+        auto loaded = AssetService::load<render::Texture2D>(handle->id());
+        ASSERT_TRUE(loaded) << loaded.unwrap_err();
+        EXPECT_EQ(loaded.unwrap().shared(), handle->shared());
+    }
+    EXPECT_TRUE(AssetService::validate());
+
+    ASSERT_TRUE(AssetService::clear<render::Texture2D>());
+    auto cleared = AssetService::load<render::Texture2D>(imported.unwrap().id());
+    ASSERT_FALSE(cleared);
+    EXPECT_NE(cleared.unwrap_err().find("Unknown texture asset id"), std::string::npos) << cleared.unwrap_err();
+}
+
+TEST_F(TextureAssetGpuTest, CookedTexturesCannotTakeTransientIds) {
+    writeManifest("color.texture.json",
+                  {{"id", std::string(render::transient_texture_prefix) + "color"}, {"source", "color.png"}});
+    auto mounted = cookAndMount();
+    ASSERT_FALSE(mounted);
+    EXPECT_NE(mounted.unwrap_err().find("uses the transient import prefix"), std::string::npos) << mounted.unwrap_err();
+}
+
 } // namespace
 } // namespace vernon::asset

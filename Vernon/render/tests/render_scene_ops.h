@@ -5,8 +5,10 @@
 #include "render/scene/render_scene.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -58,6 +60,7 @@ private:
         RenderProxyHandle handle;
         GeometryHandle geometry;
         std::vector<MaterialInstanceHandle> sections;
+        std::shared_ptr<const SkinPose> pose;
         Eigen::AlignedBox3f local_bounds;
         ProxyTransform transform;
         ProxyTransform previous;
@@ -77,6 +80,7 @@ private:
         SetLayerMask,
         SetGeometry,
         SetSectionMaterial,
+        SetPose,
         Consume,
         Stale,
         Invalid,
@@ -134,6 +138,19 @@ private:
     }
 
     static ProxyFlags flags(ByteReader &reader) { return static_cast<ProxyFlags>(reader.byte() & 0x3FU); }
+
+    /// Null, as for a static proxy, in one draw of five; else one to four joint matrices.
+    static std::shared_ptr<const SkinPose> pose(ByteReader &reader) {
+        const u32 joints = reader.byte() % 5U;
+        if (joints == 0) {
+            return nullptr;
+        }
+        auto result = std::make_shared<SkinPose>();
+        for (u32 value = 0; value < joints * 16; ++value) {
+            result->bones.push_back(reader.unit());
+        }
+        return result;
+    }
 
     Option<usize> pick(ByteReader &reader) const {
         if (model_.empty()) {
@@ -232,6 +249,22 @@ private:
             }
             return Ok(unit);
         }
+        case Op::SetPose: {
+            const auto index = pick(reader);
+            std::shared_ptr<const SkinPose> next = pose(reader);
+            const Eigen::AlignedBox3f next_bounds = bounds(reader);
+            if (!index) {
+                return Ok(unit);
+            }
+            ModelProxy &proxy = model_[*index];
+            if (!scene_.setPose(proxy.handle, next, next_bounds)) {
+                return fail("setPose rejected a valid pose");
+            }
+            proxy.pose = std::move(next);
+            proxy.local_bounds = next_bounds;
+            mark(proxy, ProxyDirty::Pose);
+            return Ok(unit);
+        }
         case Op::Consume:
             return consumeAndCheck();
         case Op::Stale:
@@ -259,6 +292,7 @@ private:
         desc.geometry = geometry(reader);
         desc.local_bounds = bounds(reader);
         desc.section_materials = sections(reader);
+        desc.pose = pose(reader);
         desc.transform = transform(reader);
         desc.flags = flags(reader);
         desc.layer_mask = reader.word();
@@ -277,6 +311,7 @@ private:
         proxy.handle = added;
         proxy.geometry = desc.geometry;
         proxy.sections = desc.section_materials;
+        proxy.pose = desc.pose;
         proxy.local_bounds = desc.local_bounds;
         proxy.transform = desc.transform;
         proxy.previous = desc.transform;
@@ -314,7 +349,8 @@ private:
         if (scene_.contains(handle) || scene_.find(handle) || scene_.sectionMaterial(handle, 0) ||
             scene_.remove(handle) || scene_.setTransform(handle, ProxyTransform{}) ||
             scene_.setFlags(handle, ProxyFlags::None) || scene_.setLayerMask(handle, 0) ||
-            scene_.setSectionMaterial(handle, 0, {0, 1})) {
+            scene_.setSectionMaterial(handle, 0, {0, 1}) ||
+            scene_.setPose(handle, nullptr, Eigen::AlignedBox3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones()))) {
             return fail("a stale handle reached a live proxy");
         }
         return Ok(unit);
@@ -325,7 +361,9 @@ private:
         desc.geometry = {0, 1};
         desc.section_materials = {{0, 1}};
         desc.local_bounds = Eigen::AlignedBox3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones());
-        const u8 kind = reader.byte() % 7U;
+        const u8 kind = reader.byte() % 8U;
+        auto broken_pose = std::make_shared<SkinPose>();
+        broken_pose->bones.assign(16, 0.0F);
         switch (kind) {
         case 0:
             desc.geometry = {};
@@ -345,8 +383,17 @@ private:
         case 5:
             desc.transform.rotation = Eigen::Quaternionf(2.0F, 0.0F, 0.0F, 0.0F);
             break;
-        default:
+        case 6:
             desc.flags = static_cast<ProxyFlags>(1U << 31U);
+            break;
+        default:
+            // Either a partial matrix or a non-finite element.
+            if ((reader.byte() & 1U) != 0U) {
+                broken_pose->bones.pop_back();
+            } else {
+                broken_pose->bones[5] = std::numeric_limits<f32>::quiet_NaN();
+            }
+            desc.pose = broken_pose;
             break;
         }
         const usize before = scene_.size();
@@ -367,6 +414,9 @@ private:
             if (scene_.setSectionMaterial(handle, 0, {})) {
                 return fail("setSectionMaterial accepted an invalid material");
             }
+            if (kind == 7 && scene_.setPose(handle, desc.pose, desc.local_bounds)) {
+                return fail("setPose accepted an invalid pose");
+            }
         }
         return Ok(unit);
     }
@@ -384,14 +434,41 @@ private:
             mesh->indices.push_back(reader.byte() % vertices);
         }
         GeometryDesc desc;
-        desc.mesh = std::move(mesh);
         const u32 sections = 1U + reader.byte() % 3U;
         for (u32 section = 0; section < sections; ++section) {
             const u32 first = reader.byte() % triangles;
             const u32 count = 1U + reader.byte() % (triangles - first);
             desc.sections.push_back({first * 3, count * 3, 0});
         }
+        // A failure leaves the tangents empty, so adding this valid description fails and reports it.
+        (void)generateTangents(*mesh, desc.sections);
+        if ((reader.byte() & 1U) != 0U) {
+            desc.kind = GeometryKind::SkinnedMesh;
+            desc.skin = skinStreams(reader, vertices);
+        }
+        desc.mesh = std::move(mesh);
         return desc;
+    }
+
+    /// Weights drawn per vertex and divided by their sum, as producers do.
+    static std::shared_ptr<SkinStreams> skinStreams(ByteReader &reader, u32 vertices) {
+        auto skin = std::make_shared<SkinStreams>();
+        for (u32 vertex = 0; vertex < vertices; ++vertex) {
+            std::array<f32, 4> weights{};
+            f32 sum = 0.0F;
+            for (f32 &weight : weights) {
+                weight = static_cast<f32>(reader.byte() % 4U);
+                sum += weight;
+            }
+            if (sum == 0.0F) {
+                weights[0] = sum = 1.0F;
+            }
+            for (const f32 weight : weights) {
+                skin->joints.push_back(reader.byte() % 6U);
+                skin->weights.push_back(weight / sum);
+            }
+        }
+        return skin;
     }
 
     Option<usize> pickGeometry(ByteReader &reader) const {
@@ -466,7 +543,9 @@ private:
     Result<Unit, std::string> invalidGeometry(ByteReader &reader) {
         GeometryDesc desc = geometryDesc(reader);
         auto mesh = std::make_shared<StaticMeshData>(*desc.mesh);
-        switch (reader.byte() % 8U) {
+        auto skin = std::make_shared<SkinStreams>(desc.skin != nullptr ? *desc.skin
+                                                                       : *skinStreams(reader, mesh->vertexCount()));
+        switch (reader.byte() % 12U) {
         case 0:
             desc.mesh = nullptr;
             break;
@@ -488,9 +567,30 @@ private:
         case 6:
             mesh->normals.pop_back();
             break;
-        default:
+        case 7:
+            mesh->tangents.assign(mesh->tangents.size(), 0.0F);
+            break;
+        case 8:
             mesh->indices.front() = mesh->vertexCount();
             desc.sections = {{0, static_cast<u32>(mesh->indices.size()), 0}};
+            break;
+        case 9:
+            // Skin streams on a kind that has none, or a skinned kind without them.
+            if (desc.kind == GeometryKind::SkinnedMesh) {
+                desc.skin = nullptr;
+            } else {
+                desc.skin = skin;
+            }
+            break;
+        case 10:
+            skin->weights.front() += 0.5F;
+            desc.kind = GeometryKind::SkinnedMesh;
+            desc.skin = skin;
+            break;
+        default:
+            skin->joints.pop_back();
+            desc.kind = GeometryKind::SkinnedMesh;
+            desc.skin = skin;
             break;
         }
         if (desc.mesh != nullptr) {
@@ -573,7 +673,8 @@ private:
                 proxy.local_bounds.min() != expected.local_bounds.min() ||
                 proxy.local_bounds.max() != expected.local_bounds.max() || proxy.transform != expected.transform ||
                 proxy.previous_transform != expected.previous || proxy.flags != expected.flags ||
-                proxy.layer_mask != expected.layer_mask || proxy.sections.count != expected.sections.size()) {
+                proxy.layer_mask != expected.layer_mask || proxy.sections.count != expected.sections.size() ||
+                proxy.pose != expected.pose) {
                 return fail("proxy state differs from the model");
             }
             for (u32 section = 0; section < expected.sections.size(); ++section) {

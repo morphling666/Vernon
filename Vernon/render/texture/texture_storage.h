@@ -645,11 +645,9 @@ public:
     /// Writes regions of an existing allocation; mip levels are not regenerated.
     virtual Result<Unit, std::string> upload(StorageTextureHandle handle, TextureUploads uploads) = 0;
     virtual void release(StorageTextureHandle handle) = 0;
-    virtual Result<Unit, std::string> bind(StorageTextureHandle handle, u32 texture_unit) const = 0;
     virtual Result<DeviceTextureHandle, std::string> deviceHandle(StorageTextureHandle handle) const = 0;
     virtual Result<DeviceTextureViewHandle, std::string> deviceViewHandle(StorageTextureHandle handle) const = 0;
     virtual Result<DeviceSamplerHandle, std::string> deviceSamplerHandle(StorageTextureHandle handle) const = 0;
-    virtual Result<u64, std::string> nativeHandle(StorageTextureHandle handle) const = 0;
     virtual bool valid(StorageTextureHandle handle) const = 0;
     virtual TextureStorageKind kind() const = 0;
     virtual void update() {}
@@ -670,10 +668,6 @@ struct TextureResource {
 
     TextureStorage *owner{nullptr};
     StorageTextureHandle allocation;
-
-    // Texture buffers remain an explicit OpenGL compatibility path.
-    u64 compatibility_native_handle{0};
-    std::function<void(u64)> compatibility_release;
 
     bool valid() const;
     ~TextureResource();
@@ -696,11 +690,9 @@ public:
                                                      TextureUploads uploads, bool generate_mipmaps) override;
     Result<Unit, std::string> upload(StorageTextureHandle handle, TextureUploads uploads) override;
     void release(StorageTextureHandle handle) override;
-    Result<Unit, std::string> bind(StorageTextureHandle handle, u32 texture_unit) const override;
     Result<DeviceTextureHandle, std::string> deviceHandle(StorageTextureHandle handle) const override;
     Result<DeviceTextureViewHandle, std::string> deviceViewHandle(StorageTextureHandle handle) const override;
     Result<DeviceSamplerHandle, std::string> deviceSamplerHandle(StorageTextureHandle handle) const override;
-    Result<u64, std::string> nativeHandle(StorageTextureHandle handle) const override;
     bool valid(StorageTextureHandle handle) const override;
     TextureStorageKind kind() const override { return TextureStorageKind::Resident; }
     void flush() override;
@@ -726,11 +718,9 @@ public:
                                                      TextureUploads uploads, bool generate_mipmaps) override;
     Result<Unit, std::string> upload(StorageTextureHandle, TextureUploads) override;
     void release(StorageTextureHandle) override {}
-    Result<Unit, std::string> bind(StorageTextureHandle, u32) const override;
     Result<DeviceTextureHandle, std::string> deviceHandle(StorageTextureHandle) const override;
     Result<DeviceTextureViewHandle, std::string> deviceViewHandle(StorageTextureHandle) const override;
     Result<DeviceSamplerHandle, std::string> deviceSamplerHandle(StorageTextureHandle) const override;
-    Result<u64, std::string> nativeHandle(StorageTextureHandle) const override;
     bool valid(StorageTextureHandle) const override { return false; }
     TextureStorageKind kind() const override { return TextureStorageKind::Virtual; }
     void update() override {}
@@ -752,11 +742,9 @@ public:
                                                      TextureUploads uploads, bool generate_mipmaps) override;
     Result<Unit, std::string> upload(StorageTextureHandle, TextureUploads) override;
     void release(StorageTextureHandle handle) override;
-    Result<Unit, std::string> bind(StorageTextureHandle, u32) const override;
     Result<DeviceTextureHandle, std::string> deviceHandle(StorageTextureHandle handle) const override;
     Result<DeviceTextureViewHandle, std::string> deviceViewHandle(StorageTextureHandle handle) const override;
     Result<DeviceSamplerHandle, std::string> deviceSamplerHandle(StorageTextureHandle) const override;
-    Result<u64, std::string> nativeHandle(StorageTextureHandle) const override;
     bool valid(StorageTextureHandle handle) const override;
     TextureStorageKind kind() const override { return TextureStorageKind::Imported; }
     void flush() override {}

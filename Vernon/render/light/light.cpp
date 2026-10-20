@@ -31,7 +31,6 @@ void PointLight::generateAttenuationGeometry(float limit_intensity) {
     sphere_creator.build(sphere.get());
     comp = addGeometryComponent<NonDeformableMeshComponent>("Attenuation Geometry");
     comp->setMesh(sphere);
-    comp->setMaterial(utils::makeCopyOnWrite<render::BlinnPhongMaterial>());
 }
 
 Eigen::Matrix4f PointLight::calcLightVPMatrix(const geometry::Frustum3f &field, int width, int height) {

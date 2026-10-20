@@ -17,6 +17,8 @@ struct GUIConfig {
     std::string ini_path;
     // saving rate
     float save_rate = -1;
+    // whether the main window waits for the display's refresh to present
+    bool vsync = true;
 };
 
 class GUI {

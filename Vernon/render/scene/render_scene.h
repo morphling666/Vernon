@@ -9,6 +9,7 @@
 #include <Eigen/Geometry>
 
 #include <limits>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -51,6 +52,7 @@ enum class ProxyDirty : u8 {
     Geometry = 1U << 2U,
     Materials = 1U << 3U,
     Flags = 1U << 4U,
+    Pose = 1U << 5U,
 };
 
 constexpr ProxyDirty operator|(ProxyDirty left, ProxyDirty right) {
@@ -79,10 +81,21 @@ struct ProxyBounds {
     Eigen::Vector3f extent{Eigen::Vector3f::Zero()};
 };
 
+/// Joint matrices of one skinned proxy, row-major 4x4 per joint, each taking a bind-pose vertex to the proxy's local
+/// space. Immutable once shared: a new pose is a new object, so consumers may key mirrors by its address while holding
+/// it.
+struct SkinPose {
+    std::vector<f32> bones;
+
+    u32 jointCount() const { return static_cast<u32>(bones.size() / 16); }
+};
+
 struct RenderProxyDesc {
     GeometryHandle geometry;
     // One material instance per geometry section, in section order.
     std::vector<MaterialInstanceHandle> section_materials;
+    /// Required exactly when the geometry is skinned; `local_bounds` are then the posed bounds.
+    std::shared_ptr<const SkinPose> pose;
     Eigen::AlignedBox3f local_bounds;
     ProxyTransform transform;
     ProxyFlags flags{ProxyFlags::Visible | ProxyFlags::CastShadow | ProxyFlags::ReceiveShadow};
@@ -98,6 +111,7 @@ struct RenderProxy {
     RenderProxyHandle handle;
     GeometryHandle geometry;
     SectionSpan sections;
+    std::shared_ptr<const SkinPose> pose;
     Eigen::AlignedBox3f local_bounds;
     ProxyTransform transform;
     // The transform at the last consumeDelta() boundary.
@@ -133,6 +147,9 @@ public:
                                           const std::vector<MaterialInstanceHandle> &section_materials);
     Result<Unit, std::string> setSectionMaterial(RenderProxyHandle handle, u32 section,
                                                  MaterialInstanceHandle material);
+    /// Poses a skinned proxy; `local_bounds` are the bounds under the new pose.
+    Result<Unit, std::string> setPose(RenderProxyHandle handle, std::shared_ptr<const SkinPose> pose,
+                                      const Eigen::AlignedBox3f &local_bounds);
 
     bool contains(RenderProxyHandle handle) const;
     ConstOptionRef<RenderProxy> find(RenderProxyHandle handle) const;

@@ -99,6 +99,8 @@ class Application:
         self._impl.run()
 
     def shutdown(self):
+        self._impl.shutdown()
+        self._systems.clear()
         self._ui = None
         self._impl = None
         print("app shutdown")

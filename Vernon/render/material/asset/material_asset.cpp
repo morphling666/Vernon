@@ -253,6 +253,26 @@ Result<Material, std::string> Material::parse(const nlohmann::json &json) {
     return Ok(std::move(material));
 }
 
+Result<Material, std::string> Material::masked(asset::AssetId id, OpacityMask mask) const {
+    if (blend_ != MaterialBlend::Opaque) {
+        return Err("material " + id_.string() + " is not opaque, so it has no masked variant");
+    }
+    for (const asset::AssetId *checked : {&id, &mask.texture}) {
+        auto valid = checked->validate();
+        if (!valid) {
+            return Err(std::move(valid).unwrap_err());
+        }
+    }
+    if (mask.channel > 3 || !(mask.cutoff >= 0.0F && mask.cutoff <= 1.0F)) {
+        return Err("opacity mask needs a channel in [0, 3] and a cutoff in [0, 1]");
+    }
+    Material material = *this;
+    material.id_ = std::move(id);
+    material.blend_ = MaterialBlend::Masked;
+    material.opacity_mask_ = std::move(mask);
+    return Ok(std::move(material));
+}
+
 Result<MaterialInstanceDesc, std::string> MaterialInstanceDesc::parse(const nlohmann::json &json) {
     auto header = checkHeader(json, "material_instance", {"schema_version", "type", "id", "parent", "parameters"});
     if (!header) {

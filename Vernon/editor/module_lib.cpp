@@ -8,7 +8,6 @@
 #include "env.h"
 #include "physics_engine/kinematics/joint.h"
 #include "physics_engine/kinematics/link.h"
-#include "render/material/material.h"
 #include "robotics/robot.h"
 #include "scene/component/box_collider.hpp"
 #include "scene/component/mesh_component.h"
@@ -28,7 +27,6 @@ const std::unordered_map<std::string, FieldUIType> ui_type_map = {
 
 void ModuleLib::loadBuiltin() {
     addFile({vernon_base_dir + "Vernon/editor/object.xml"});
-    addFile({vernon_base_dir + "Vernon/editor/material.xml"});
     // bind
     bindAdaptor<utils::Transform3f, TransformAdaptor>("Transform");
     bindAdaptor<Primitive3f, PrimitiveAdaptor>("Prmitive3f");
@@ -44,10 +42,6 @@ void ModuleLib::loadBuiltin() {
     bindAdaptor<physics::kinematics::FloatingJoint, ObjectAdaptor>("Object");
 
     bindAdaptor<robotics::Robot, ObjectAdaptor>("Object");
-
-    bindAdaptor<render::Material, MaterialAdaptor>("Material");
-    bindAdaptor<render::BlinnPhongMaterial, MaterialAdaptor>("BlinnPhongMaterial");
-    bindAdaptor<render::PBRMaterial, MaterialAdaptor>("PBRMaterial");
 
     bindAdaptor<BoxColliderComponent<float, 3>, PrimitiveAdaptor>("Prmitive3f");
     bindAdaptor<SphereColliderComponent<float, 3>, PrimitiveAdaptor>("Prmitive3f");

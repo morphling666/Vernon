@@ -85,6 +85,7 @@ class SurfaceVaryings:
     position: Annotated[vd.Vector[vd.f32, 4], vd.builtin("position")]
     view_position: vd.Vector[vd.f32, 3]
     normal: vd.Vector[vd.f32, 3]
+    tangent: vd.Vector[vd.f32, 4]
     uv: vd.Vector[vd.f32, 2]
     object_id: vd.u32
     receive_shadows: vd.u32
@@ -108,10 +109,17 @@ def surface_vertex(
     normal = vd.matmul(
         object_data.constants.normal_matrix, vd.Vector([vertex.normal, 0.0])
     )
+    # Tangents lie in the surface, so they transform like positions, not
+    # like normals.
+    tangent = vd.matmul(
+        object_data.constants.rotation_scale,
+        vd.Vector([xyz(vertex.tangent), 0.0]),
+    )
     return SurfaceVaryings(
         vd.matmul(view.view_projection, vd.Vector([position, 1.0])),
         position,
         xyz(normal),
+        vd.Vector([xyz(tangent), vertex.tangent[3]]),
         vertex.uv,
         object_data.constants.object_id,
         object_data.constants.receive_shadows,
@@ -122,6 +130,7 @@ def surface_vertex(
 def surface_fragment(
     view_position: Annotated[vd.Vector[vd.f32, 3], vd.varying()],
     normal: Annotated[vd.Vector[vd.f32, 3], vd.varying()],
+    tangent: Annotated[vd.Vector[vd.f32, 4], vd.varying()],
     uv: Annotated[vd.Vector[vd.f32, 2], vd.varying()],
     object_id: Annotated[vd.u32, vd.varying()],
     receive_shadows: Annotated[vd.u32, vd.varying()],
@@ -135,7 +144,7 @@ def surface_fragment(
 ) -> SurfaceTargets:
     geometric_normal = vd.normalize(normal)
     surface = material.surface(
-        SurfaceInputs(view_position, geometric_normal, uv)
+        SurfaceInputs(view_position, geometric_normal, tangent, uv)
     )
     visibility = 1.0
     if receive_shadows != vd.u32(0):

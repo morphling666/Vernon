@@ -93,6 +93,37 @@ TEST_F(SurfaceMeshTest, BuildMesh) {
     meshCheck(move_cooked_mesh, vertices, true);
 }
 
+TEST_F(SurfaceMeshTest, FacesWithoutAreaKeepNormalsFinite) {
+    NonDeformableMesh mesh;
+    auto *desc = mesh.getDescriptor();
+    const std::vector<Eigen::Vector3f> vertices{
+        Eigen::Vector3f(0, 0, 0),
+        Eigen::Vector3f(1, 0, 0),
+        Eigen::Vector3f(0, 1, 0),
+        // Collinear with vertex 0, so face {0, 3, 4} has no area.
+        Eigen::Vector3f(1, 1, 1),
+        Eigen::Vector3f(2, 2, 2),
+    };
+    for (int i = 0; i < vertices.size(); ++i) {
+        desc->addVertex(i, vertices[i]);
+    }
+    const FaceId lit = desc->addFace({0, 1, 2});
+    desc->addFace({0, 3, 4});
+    mesh.commitDescriptor();
+
+    const VertexAttrTag smooth_tag{VertexAttrTag::Normal};
+    const VertexAttrTag flat_tag{VertexAttrTag::Normal, 1};
+    for (const auto &fid : mesh.faceIndice()) {
+        for (const auto &vid : mesh.indexFace(fid).vertexIndice()) {
+            const VertexAttr attr = mesh.faceVertexAttr(fid, vid);
+            EXPECT_TRUE(attr.getAttr<f32>(smooth_tag).allFinite()) << "vertex " << vid;
+            EXPECT_TRUE(attr.getAttr<f32>(flat_tag).allFinite()) << "vertex " << vid;
+        }
+    }
+    // The face without area does not tilt the normal of the vertex it shares.
+    EXPECT_TRUE(mesh.faceVertexAttr(lit, 0).getAttr<f32>(smooth_tag).isApprox(Eigen::Vector3f::UnitZ()));
+}
+
 TEST(VertexAttrBufferTest, ReadWrite) {
     VertexAttrBuffer pos_buf(VertexAttrTag::Position);
     pos_buf.append<f32>(Eigen::Vector3f(1, 2, 3));

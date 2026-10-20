@@ -1,7 +1,6 @@
 #include "arch/ui_system/window.h"
 #include "backends/runtime.h"
 #include "render/readback.h"
-#include "render/render_target.h"
 #include "render/texture/texture.h"
 #include "render/texture/texture_binding.h"
 
@@ -90,7 +89,7 @@ TEST(BackendRuntimeTest, RhiOwnsTextureLifetimeAndRejectsStaleHandles) {
     storage.release(stale);
     storage.flush();
     EXPECT_FALSE(storage.valid(stale));
-    EXPECT_FALSE(storage.nativeHandle(stale));
+    EXPECT_FALSE(storage.deviceHandle(stale));
     EXPECT_EQ(vernonRhiDeviceIsImageValid(backend::Runtime::rhiDevice(), stale_device.unwrap()), 0);
 
     auto second = storage.create(info, {}, {&upload, 1}, false);
@@ -311,38 +310,6 @@ TEST(TextureCreateInfoTest, ShapeRulesFollowDimension) {
     }
 }
 
-TEST(RenderTargetTest, OwnsLogicalColorAndSampleableDepthAttachments) {
-    constexpr int test_window_size = 64;
-    backend::Runtime::shutdown();
-    MainWindow window("RenderTargetTest", test_window_size, test_window_size, 0);
-    ASSERT_TRUE(backend::Runtime::initialized());
-
-    ResidentTextureStorage storage(backend::Runtime::rhiDevice());
-    RenderTarget target(storage, 64, 32);
-
-    Texture2DDescriptor color;
-    color.format = TextureFormat::RGBA16Float;
-    ASSERT_TRUE(target.attachColor(2, color));
-    Texture2DDescriptor depth;
-    depth.format = TextureFormat::D32FloatS8UInt;
-    ASSERT_TRUE(target.attachDepth(depth));
-    ASSERT_TRUE(target.validate());
-
-    EXPECT_EQ(target.colorLocations(), std::vector<u32>({2}));
-    EXPECT_EQ(target.color(2).descriptor().size, (std::array<u32, 2>{64, 32}));
-    EXPECT_TRUE(textureUsageContains(target.depth().descriptor().usage, TextureUsage::DepthStencilAttachment));
-
-    const DeviceTextureHandle original_color = target.color(2).deviceHandle().unwrap();
-    ASSERT_TRUE(target.resize(16, 8));
-    ASSERT_TRUE(target.validate());
-    EXPECT_EQ(target.color(2).descriptor().size, (std::array<u32, 2>{16, 8}));
-    const DeviceTextureHandle resized_color = target.color(2).deviceHandle().unwrap();
-    EXPECT_TRUE(resized_color.index != original_color.index || resized_color.generation != original_color.generation);
-    EXPECT_FALSE(target.attachColor(0, depth));
-    EXPECT_FALSE(target.attachDepth(color));
-    window.destroy();
-}
-
 TEST(TextureValueTest, CopiesShareAllocationAndRecreateDetachesOneValue) {
     constexpr int test_window_size = 64;
     backend::Runtime::shutdown();
@@ -360,11 +327,11 @@ TEST(TextureValueTest, CopiesShareAllocationAndRecreateDetachesOneValue) {
     Texture2D first;
     ASSERT_TRUE(first.createTexture(storage, descriptor, {&upload, 1}));
     Texture2D copy = first;
-    EXPECT_EQ(first.textureId(), copy.textureId());
+    EXPECT_TRUE(first.deviceHandle().unwrap() == copy.deviceHandle().unwrap());
 
     ASSERT_TRUE(first.createTexture(storage, descriptor, {&upload, 1}));
-    EXPECT_NE(first.textureId(), copy.textureId());
     const DeviceTextureHandle detached = copy.deviceHandle().unwrap();
+    EXPECT_TRUE(first.deviceHandle().unwrap() != detached);
     copy.releaseTexture();
     storage.flush();
     EXPECT_EQ(vernonRhiDeviceIsImageValid(backend::Runtime::rhiDevice(), detached), 0);
@@ -475,8 +442,7 @@ TEST(TextureValueTest, LayeredTexturesUploadEveryLayerAndBindTheirDimension) {
     Texture2DArray layers;
     ASSERT_TRUE(layers.createTexture(storage, Texture2DArrayDescriptor{{2, 2}, layer_count},
                                      {layer_uploads.data(), layer_uploads.size()}));
-    ASSERT_TRUE(layers.dimension());
-    EXPECT_EQ(*layers.dimension(), TextureDimension::Texture2DArray);
+    EXPECT_EQ(layers.dimension(), TextureDimension::Texture2DArray);
     auto layers_binding = programImageBinding(layers);
     ASSERT_TRUE(layers_binding);
     EXPECT_EQ(layers_binding.unwrap().dimension, VERNON_TEXTURE_2D_ARRAY);

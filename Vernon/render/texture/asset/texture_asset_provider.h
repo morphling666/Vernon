@@ -8,6 +8,7 @@
 #include "render/texture/texture.h"
 
 #include <memory>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -54,20 +55,33 @@ private:
     std::unordered_map<u64, std::shared_ptr<TextureType>> resources_;
 };
 
+/// Ids of transient imports; cooked texture ids must not use it.
+inline constexpr std::string_view transient_texture_prefix = "transient/texture/";
+
 class Texture2DProvider final : public TextureAssetProvider<Texture2D> {
 public:
     using TextureAssetProvider<Texture2D>::TextureAssetProvider;
 
-    // Transient imports decode at runtime; they are the only texture path that does.
+    /// Transient imports decode at runtime; they are the only texture path that does. The returned id loads the same
+    /// resource until the provider is cleared, so materials can reference it like a cooked texture.
     Result<asset::AssetHandle<Texture2D>, std::string> import(const std::filesystem::path &source,
                                                               const SamplerDescriptor2D &sampler = {},
                                                               const TextureImportOptions &options = {});
     Result<asset::AssetHandle<Texture2D>, std::string> import(const u8 *encoded, usize byte_count,
                                                               const SamplerDescriptor2D &sampler = {},
                                                               const TextureImportOptions &options = {});
+    Result<asset::AssetHandle<Texture2D>, std::string> load(const asset::AssetId &asset_id) override;
+    Result<Unit, std::string> validate() const override;
+    void clear() override;
 
 private:
+    struct Import {
+        u64 content_hash{};
+        u64 resource_hash{};
+    };
+
     TextureCompiler compiler_;
+    std::unordered_map<std::string, Import> imports_;
 };
 
 using Texture3DProvider = TextureAssetProvider<Texture3D>;

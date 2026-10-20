@@ -1,16 +1,14 @@
 # Render and execution architecture (long-term)
 
-Status: proposed. Replaces the `RenderSystem` pass list, `MeshPreProcessor`,
-the deferred skeleton and `PlanetRenderPass`. Resource, Runtime and binding
-ownership stay as in [design.md](design.md);
-[../execution/design.md](../execution/design.md) keeps the ExecutionGraph
-vocabulary, and this document defines what it compiles to. VernonDSL is
-extended where the design needs it (section 12); its current contract is not
-treated as a limit.
+Status: phase 2 done; later phases proposed. Replaced the `RenderSystem` pass
+list, `MeshPreProcessor`, the deferred skeleton and `PlanetRenderPass`, all
+deleted. Resource, Runtime and binding ownership stay as in
+[design.md](design.md). VernonDSL is extended where the design needs it
+(section 12); its current contract is not treated as a limit.
 
 ## 1. Problem
 
-A frame today is `ShadowMapPass -> CubeMapEnvironmentPass -> ForwardPass`
+The legacy frame was `ShadowMapPass -> CubeMapEnvironmentPass -> ForwardPass`
 over CPU-built `MeshPreProcessor` batches:
 
 - Pass participation is hard-wired to `SurfaceMeshComponent`. Terrain has its
@@ -18,7 +16,7 @@ over CPU-built `MeshPreProcessor` batches:
   goes through forward lighting; every new geometry kind would repeat this.
 - `ForwardPass::resolveShader` switches on `MaterialKind`; materials upload
   legacy uniforms and decide nothing.
-- `RenderSystem` sets global GL state. Only the CubeMap pilot is a Program,
+- `RenderSystem` set global GL state. Only the CubeMap pilot was a Program,
   invoked alone, so nothing plans barriers or render scopes across passes.
 - CPU cost grows with object count: one CPU draw per batch, CPU culling.
   PCG planets put tens of thousands of instances in view.
@@ -142,7 +140,10 @@ every geometry kind is also a **cluster source**: content split into clusters
 of up to 128 triangles with bounds and normal cones. Cluster data is added in
 phase 5; until then (fallback tier, phases 1–4) each mesh section is drawn
 whole through the same fetch function, so materials and passes do not change
-when clusters arrive.
+when clusters arrive. Geometry kinds are a registry keyed by type identity,
+fed by mesh resources, loaded from cooked assets or built at runtime, rather
+than editing meshes ([../architecture.md](../architecture.md) sections 5
+and 6).
 
 | Geometry kind | Clusters | Fetch function |
 |---|---|---|
@@ -212,8 +213,10 @@ no Engine change.
   raster Programs few.
 - Composition is static specialization of library templates by type (E4);
   VernonDSL learns no material concept.
-- `ColorMaterial`, `BlinnPhongMaterial` and `PBRMaterial` map to `Unlit` and
-  `DefaultLit`; Blinn-Phong is dropped.
+- Components hold MaterialInstances. Importers map unlit colors to `Unlit`,
+  and Phong and PBR parameters to `DefaultLit` (Phong exponents become
+  microfacet roughness); Blinn-Phong shading is dropped (design.md,
+  "Surface materials built in code").
 
 ## 7. Pass participation
 
@@ -481,10 +484,11 @@ backend using the fallback tier, so the terrain viewer arrives early.
    `Vernon/wrapper/python/src/py_scene.cpp` on the FrameGraph. Delete legacy
    GLSL, `MeshPreProcessor`, the deferred passes and `RenderSystem` GL state.
    Gate: golden images; one render scope per pass; correct cross-material
-   translucency order.
+   translucency order. Done: the legacy pass goldens were ported to the
+   FrameGraph before the legacy path was deleted.
 3. **Terrain.** Terrain fetch function, height and layer-weight page arrays
-   (E5 arrays), `Terrain` shading model, `PlanetActor` proxies; delete
-   `PlanetRenderPass`; `applications/robot/terrain_viewer.py` renders baked
+   (E5 arrays), `Terrain` shading model, `PlanetActor` proxies
+   (`PlanetRenderPass` is already deleted); `applications/robot/terrain_viewer.py` renders baked
    PCG tiles. Gate: terrain lit and shadowed; terrain and site meshes shadow
    each other.
 4. **Vulkan and Metal backends** for the fallback tier (this also restores
@@ -535,22 +539,25 @@ specs) in `C:/Users/12825/VernonDSL`, consumed through
 `cmake/IncludeProgram.cmake`. Extensions from section 12 are specified and
 tested in VernonDSL first; Engine code uses them only after they land.
 
-Current code and its fate:
+Legacy code and its fate. Everything below except the cube-map pipeline is
+deleted; the entries that name a replacement say where its role went or will
+go.
 
-| Current | Fate |
+| Legacy | Fate |
 |---|---|
 | `Vernon/render/render_system.*`, `render_pass*`, `mesh_render_pass.*`, `render_target_scope.*` | replaced by `FrameGraph` (phase 2) |
-| `Vernon/render/execution_graph.*`, `executable_node.*` | only used by render code; folded into `FrameGraph` host scheduling (phase 2) |
+| `Vernon/render/execution_graph.*`, `executable_node.*`, `backend::ImmediateTargets` | replaced by `FrameGraph` host scheduling (phase 2) |
 | `pass/mesh_preprocessor.*`, `render_group.*` | replaced by RenderScene + recorded passes (phase 2) |
 | `pass/forward_shading.*`, `csm.*`, `bloom.*`, `outline_pass.*` | re-expressed as fallback-tier nodes (phase 2) |
-| `pass/coord_shading.*` (transform gizmo), `bound_renderer.*`, `collider_renderer.*` | editor recorded passes (phase 2) |
-| `pass/deferred_shading.*` | deleted (phase 2) |
-| `pass/IBL.*`, `material/pbr_precompute.*`, `material/brdf.*`, `render/prt.*` (spherical harmonics) | environment prefiltering and SH projection as compute nodes; SH math kept as a shared helper (phase 2) |
+| `pass/coord_shading.*` (transform gizmo) | ImGuizmo draws the gizmo in the UI (phase 2) |
+| `bound_renderer.*`, `collider_renderer.*` | editor recorded passes (phase 2) |
+| `pass/deferred_shading.*` | no replacement |
+| `pass/IBL.*`, `material/pbr_precompute.*`, `material/brdf.*`, `render/prt.*` (spherical harmonics) | environment prefiltering and SH projection return as compute nodes when image-based lighting is needed |
 | `pass/ssao.*` | compute node (phase 6) |
-| `pass/terrain_pass.*`, `PlanetRenderPass` | deleted (phase 3) |
-| `material/material.*` | replaced by material assets (phase 1) |
+| `pass/terrain_pass.*`, `PlanetRenderPass` | terrain geometry kind (phase 3) |
+| `material/material.*`, `MaterialLibraryProvider`, `MaterialLoader` | material assets and instances (phase 1, slice 5) |
+| `shader/library.py`, `blinnphong.py`, `glsl_generator.py`, `Shader`, `ShaderProvider` | VernonDSL Programs (phase 2) |
 | `frontend/python/engine/render/shader/cube_map.py` | kept: the reference DSL pipeline |
-| `shader/library.py`, `blinnphong.py`, `glsl_generator.py` | deleted with the legacy GLSL path (phase 2) |
 
 Working rules:
 

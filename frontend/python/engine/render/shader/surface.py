@@ -13,6 +13,9 @@ import vernon_dsl as vd
 class VertexInputs:
     position: vd.Vector[vd.f32, 3]
     normal: vd.Vector[vd.f32, 3]
+    # xyz: unit direction of increasing u, orthogonal to the normal. w: +1 or
+    # -1, so cross(normal, xyz) * w points toward increasing v.
+    tangent: vd.Vector[vd.f32, 4]
     uv: vd.Vector[vd.f32, 2]
 
 
@@ -20,6 +23,8 @@ class VertexInputs:
 class SurfaceInputs:
     position: vd.Vector[vd.f32, 3]
     normal: vd.Vector[vd.f32, 3]
+    # Interpolated, so neither unit length nor orthogonal to `normal`.
+    tangent: vd.Vector[vd.f32, 4]
     uv: vd.Vector[vd.f32, 2]
 
 

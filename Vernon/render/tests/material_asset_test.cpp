@@ -2,13 +2,17 @@
 #include "backends/runtime.h"
 #include "render/material/asset/material_binding.h"
 #include "render/material/asset/material_provider.h"
+#include "render/material/asset/surface_material.h"
 #include "tests/common.h"
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstring>
 #include <fstream>
+#include <utility>
 
 namespace vernon::render::material {
 namespace {
@@ -135,7 +139,12 @@ protected:
 
 TEST_F(MaterialProgramTest, BuiltinMaterialsBindEveryRequiredProgram) {
     AssetMaterialResourceResolver resources(backend::Runtime::rhiDevice());
-    for (const char *id : {"materials/default_lit", "materials/unlit", "materials/unlit_translucent"}) {
+    // Each material's count of texture maps, each with its own sampler.
+    for (const auto &[id, maps] :
+         std::array<std::pair<const char *, usize>, 4>{{{"materials/default_lit", 5},
+                                                        {"materials/default_lit_translucent", 5},
+                                                        {"materials/unlit", 1},
+                                                        {"materials/unlit_translucent", 1}}}) {
         const asset::AssetHandle<Material> material = builtin(id);
         for (std::string_view geometry : {static_mesh_geometry, skinned_mesh_geometry}) {
             for (MaterialContext context : requiredContexts(material->blend())) {
@@ -148,8 +157,8 @@ TEST_F(MaterialProgramTest, BuiltinMaterialsBindEveryRequiredProgram) {
                 auto compiled = MaterialBindings::compile(*program.unwrap(), material->parameters());
                 ASSERT_TRUE(compiled) << compiled.unwrap_err();
                 EXPECT_EQ(compiled.unwrap().values().size(), 1U);
-                EXPECT_EQ(compiled.unwrap().images().size(), 1U);
-                EXPECT_EQ(compiled.unwrap().samplers().size(), 1U);
+                EXPECT_EQ(compiled.unwrap().images().size(), maps);
+                EXPECT_EQ(compiled.unwrap().samplers().size(), maps);
                 program::ProgramBindingSet bindings(program.unwrap());
                 auto bound = bindMaterial(bindings, compiled.unwrap(), resources);
                 EXPECT_TRUE(bound) << bound.unwrap_err();
@@ -162,7 +171,12 @@ TEST_F(MaterialProgramTest, PacksStructParametersInTheReflectedLayout) {
     const asset::AssetHandle<Material> material = builtin("materials/default_lit");
     const auto program = forward(*material);
     nlohmann::json parameters = material->parameters();
-    parameters["params"] = {{"base_color", {0.25, 0.5, 0.75, 1.0}}, {"metallic", 1}, {"roughness", 0.125}};
+    parameters["params"] = {{"base_color", {0.25, 0.5, 0.75, 1.0}},
+                            {"emissive", {2.0, 4.0, 8.0}},
+                            {"metallic", 1},
+                            {"roughness", 0.125},
+                            {"normal_scale", 0.5},
+                            {"occlusion_strength", 0.75}};
     auto compiled = MaterialBindings::compile(*program, parameters);
     ASSERT_TRUE(compiled) << compiled.unwrap_err();
     const MaterialBindings::Value &value = compiled.unwrap().values().front();
@@ -187,7 +201,8 @@ TEST_F(MaterialProgramTest, ParametersMustMatchTheReflection) {
     const asset::AssetHandle<Material> material = builtin("materials/default_lit");
     const auto program = forward(*material);
     const std::vector<std::pair<std::function<void(nlohmann::json &)>, std::string>> cases = {
-        {[](nlohmann::json &json) { json["emissive"] = 1.0; }, "'emissive' names no field of the surface type"},
+        {[](nlohmann::json &json) { json["sheen_map"] = "textures/white"; },
+         "'sheen_map' names no field of the surface type"},
         {[](nlohmann::json &json) { json.erase("base_color_map"); }, "'base_color_map' is missing"},
         {[](nlohmann::json &json) { json["params"].erase("roughness"); }, "'params.roughness' is missing"},
         {[](nlohmann::json &json) { json["params"]["sheen"] = 1.0; }, "'params.sheen' is not a field"},
@@ -223,6 +238,117 @@ TEST_F(MaterialProgramTest, MissingProgramsNameTheBundle) {
     ASSERT_FALSE(variant);
     EXPECT_NE(variant.unwrap_err().find("has no variant for geometry content.terrain:Terrain"), std::string::npos)
         << variant.unwrap_err();
+}
+
+TEST_F(MaterialProgramTest, LitMaterialsDeriveFromTheBuiltinLitMaterials) {
+    SamplerDescriptor2D nearest;
+    nearest.address_modes = {SamplerAddressMode::ClampToEdge, SamplerAddressMode::MirroredRepeat};
+    nearest.min_filter = SamplerFilter::Nearest;
+    nearest.mipmap_mode = SamplerMipmapMode::Nearest;
+    nearest.max_anisotropy = 4.0F;
+    LitMaterialDesc desc;
+    desc.base_color = {0.5F, 0.25F, 1.0F, 0.5F};
+    desc.normal_map = MaterialTexture{asset::AssetId("textures/flat_normal"), nearest};
+    auto opaque = makeLitMaterial(desc);
+    ASSERT_TRUE(opaque) << opaque.unwrap_err();
+    EXPECT_EQ(opaque.unwrap().material().id().string(), "materials/default_lit");
+    EXPECT_EQ(opaque.unwrap().parameters()["params"]["base_color"], nlohmann::json({0.5, 0.25, 1.0, 0.5}));
+    EXPECT_EQ(opaque.unwrap().parameters()["normal_map"], "textures/flat_normal");
+    auto compiled = MaterialBindings::compile(*forward(opaque.unwrap().material()), opaque.unwrap().parameters());
+    ASSERT_TRUE(compiled) << compiled.unwrap_err();
+    const auto sampler = std::find_if(compiled.unwrap().samplers().begin(), compiled.unwrap().samplers().end(),
+                                      [](const auto &bound) { return bound.parameter == "material.normal_sampler"; });
+    ASSERT_NE(sampler, compiled.unwrap().samplers().end());
+    EXPECT_TRUE(sampler->descriptor == nearest);
+
+    auto same = makeLitMaterial(desc);
+    ASSERT_TRUE(same) << same.unwrap_err();
+    EXPECT_EQ(same.unwrap().id().string(), opaque.unwrap().id().string());
+    desc.roughness = 0.25F;
+    auto rougher = makeLitMaterial(desc);
+    ASSERT_TRUE(rougher) << rougher.unwrap_err();
+    EXPECT_NE(rougher.unwrap().id().string(), opaque.unwrap().id().string());
+
+    // The mask reads the map alone, so the base color's alpha of 0.5 doubles the cutoff.
+    desc.blend = MaterialBlend::Masked;
+    desc.alpha_cutoff = 0.25F;
+    desc.base_color_map = MaterialTexture{asset::AssetId("textures/flat_normal"), {}};
+    auto masked = makeLitMaterial(desc);
+    ASSERT_TRUE(masked) << masked.unwrap_err();
+    EXPECT_EQ(masked.unwrap().material().blend(), MaterialBlend::Masked);
+    EXPECT_EQ(masked.unwrap().material().surface(), default_lit_surface);
+    ASSERT_TRUE(masked.unwrap().material().opacityMask());
+    EXPECT_EQ(masked.unwrap().material().opacityMask()->texture.string(), "textures/flat_normal");
+    EXPECT_EQ(masked.unwrap().material().opacityMask()->channel, 3U);
+    EXPECT_FLOAT_EQ(masked.unwrap().material().opacityMask()->cutoff, 0.5F);
+
+    desc.blend = MaterialBlend::Translucent;
+    auto translucent = makeLitMaterial(desc);
+    ASSERT_TRUE(translucent) << translucent.unwrap_err();
+    EXPECT_EQ(translucent.unwrap().material().id().string(), "materials/default_lit_translucent");
+    desc.blend = MaterialBlend::Additive;
+    EXPECT_FALSE(makeLitMaterial(desc));
+}
+
+TEST_F(MaterialProgramTest, UnlitMaterialsDeriveFromTheBuiltinUnlitMaterials) {
+    UnlitMaterialDesc desc;
+    desc.color = {0.25F, 0.5F, 0.75F, 1.0F};
+    auto opaque = makeUnlitMaterial(desc);
+    ASSERT_TRUE(opaque) << opaque.unwrap_err();
+    EXPECT_EQ(opaque.unwrap().material().id().string(), "materials/unlit");
+    EXPECT_EQ(opaque.unwrap().parameters()["params"]["color"], nlohmann::json({0.25, 0.5, 0.75, 1.0}));
+    EXPECT_EQ(opaque.unwrap().parameters()["color_map"], "textures/white");
+
+    desc.color_map = MaterialTexture{asset::AssetId("textures/flat_normal"), {}};
+    auto mapped = makeUnlitMaterial(desc);
+    ASSERT_TRUE(mapped) << mapped.unwrap_err();
+    EXPECT_EQ(mapped.unwrap().parameters()["color_map"], "textures/flat_normal");
+    EXPECT_NE(mapped.unwrap().id().string(), opaque.unwrap().id().string());
+    auto compiled = MaterialBindings::compile(*forward(mapped.unwrap().material()), mapped.unwrap().parameters());
+    ASSERT_TRUE(compiled) << compiled.unwrap_err();
+
+    desc.blend = MaterialBlend::Translucent;
+    auto translucent = makeUnlitMaterial(desc);
+    ASSERT_TRUE(translucent) << translucent.unwrap_err();
+    EXPECT_EQ(translucent.unwrap().material().id().string(), "materials/unlit_translucent");
+    desc.blend = MaterialBlend::Additive;
+    auto additive = makeUnlitMaterial(desc);
+    ASSERT_TRUE(additive) << additive.unwrap_err();
+    EXPECT_EQ(additive.unwrap().material().id().string(), "materials/unlit_additive");
+    desc.blend = MaterialBlend::Masked;
+    EXPECT_FALSE(makeUnlitMaterial(desc));
+}
+
+TEST(SurfaceMaterialTest, BlinnPhongExponentsMapToMicrofacetRoughness) {
+    EXPECT_FLOAT_EQ(blinnPhongRoughness(0.0F), 1.0F);
+    // n = 30 gives alpha = sqrt(2 / 32) = 0.25, the square of roughness 0.5.
+    EXPECT_FLOAT_EQ(blinnPhongRoughness(30.0F), 0.5F);
+    EXPECT_LT(blinnPhongRoughness(1000.0F), blinnPhongRoughness(100.0F));
+    EXPECT_FLOAT_EQ(blinnPhongRoughness(-5.0F), 1.0F);
+
+    const LitMaterialDesc opaque = phongLitMaterial({0.25F, 0.5F, 0.75F, 1.0F}, 30.0F);
+    EXPECT_EQ(opaque.base_color, Eigen::Vector4f(0.25F, 0.5F, 0.75F, 1.0F));
+    EXPECT_EQ(opaque.metallic, 0.0F);
+    EXPECT_FLOAT_EQ(opaque.roughness, 0.5F);
+    EXPECT_EQ(opaque.blend, MaterialBlend::Opaque);
+    EXPECT_EQ(phongLitMaterial({1.0F, 1.0F, 1.0F, 0.5F}).blend, MaterialBlend::Translucent);
+}
+
+TEST_F(MaterialProgramTest, OnlyOpaqueMaterialsHaveMaskedVariants) {
+    const OpacityMask mask{asset::AssetId("textures/white"), 3, 0.5F};
+    auto masked = builtin("materials/default_lit")->masked(asset::AssetId("tests/masked"), mask);
+    ASSERT_TRUE(masked) << masked.unwrap_err();
+    EXPECT_EQ(masked.unwrap().id().string(), "tests/masked");
+    EXPECT_EQ(masked.unwrap().blend(), MaterialBlend::Masked);
+    EXPECT_EQ(masked.unwrap().parameters(), builtin("materials/default_lit")->parameters());
+
+    auto translucent = builtin("materials/unlit_translucent")->masked(asset::AssetId("tests/masked"), mask);
+    ASSERT_FALSE(translucent);
+    EXPECT_NE(translucent.unwrap_err().find("is not opaque"), std::string::npos) << translucent.unwrap_err();
+    auto overcut = builtin("materials/default_lit")
+                       ->masked(asset::AssetId("tests/masked"), {asset::AssetId("textures/white"), 3, 1.5F});
+    ASSERT_FALSE(overcut);
+    EXPECT_NE(overcut.unwrap_err().find("cutoff in [0, 1]"), std::string::npos) << overcut.unwrap_err();
 }
 
 class MaterialInstanceTest : public AppTestEnvironment {

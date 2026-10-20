@@ -1,4 +1,5 @@
 #include "arch/ecs/system.h"
+#include "arch/ui_system/application.h"
 #include <any>
 #include <functional>
 #include <gtest/gtest.h>
@@ -63,6 +64,22 @@ TEST(SystemTest, SystemGraph) {
     while (counter--) {
         garph.execute();
     }
+}
+
+TEST(SystemTest, RemovingAllSystemsDestroysThemWithoutAnotherUpdate) {
+    Application app;
+    auto state = std::make_shared<int>(0);
+    app.addSystem<FunctionSystem>([state]() {}, SystemExecTag::Update);
+    app.addSystem<FunctionSystem>([state]() {}, SystemExecTag::FixedUpdate);
+    EXPECT_EQ(state.use_count(), 3);
+
+    app.removeAllSystems();
+    EXPECT_EQ(state.use_count(), 1);
+
+    int updates = 0;
+    app.addSystem<FunctionSystem>([&updates]() { ++updates; }, SystemExecTag::Update);
+    app.update();
+    EXPECT_EQ(updates, 1);
 }
 
 TEST(SystemTest, FixedFrameStepDrivesFrameTimeAndFixedUpdates) {

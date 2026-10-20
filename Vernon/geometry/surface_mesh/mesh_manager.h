@@ -128,14 +128,12 @@ struct IndexFace {
         return face_area;
     }
     Eigen::Vector3f normal() const {
-        f32 face_area = 0;
         Eigen::Vector3f face_normal(0, 0, 0);
         for (const auto &tri : triangles) {
             face_normal += tri.area * tri.normal;
-            face_area += tri.area;
         }
-        // \integral_{face}{face.normal} = \sum{\integral_{tri}{tri.normal}} / face.area()
-        return (face_normal / face_area).normalized();
+        // The area-weighted mean of the triangles' normals; zero for a face without area.
+        return face_normal.normalized();
     }
     FaceId fid;
     std::vector<IndexTriangle> triangles;

@@ -21,6 +21,34 @@ Result<Unit, std::string> downloadImage(DeviceTextureHandle handle, const Vernon
     return Ok(unit);
 }
 
+Result<std::vector<u32>, std::string> downloadUIntRegion(const Texture2D &texture, u32 column, u32 row, u32 width,
+                                                         u32 height) {
+    if (texture.descriptor().format != TextureFormat::R32UInt) {
+        return Err("integer texel readback expects an R32UInt texture");
+    }
+    auto handle = texture.deviceHandle();
+    if (!handle) {
+        return Err(std::move(handle).unwrap_err());
+    }
+    VernonRhiImageDownloadDescriptor descriptor{};
+    descriptor.struct_size = sizeof(descriptor);
+    descriptor.aspect = VERNON_RHI_IMAGE_ASPECT_COLOR;
+    descriptor.offset_x = column;
+    descriptor.offset_y = row;
+    descriptor.width = width;
+    descriptor.height = height;
+    descriptor.depth = 1;
+    descriptor.destination_format = VERNON_RHI_IMAGE_DATA_RED;
+    descriptor.destination_type = VERNON_RHI_IMAGE_DATA_UINT32;
+    std::vector<u32> texels(static_cast<usize>(width) * height);
+    auto downloaded = downloadImage(handle.unwrap(), descriptor, texels.data(), texels.size() * sizeof(u32),
+                                    "VernonRHI failed to download an integer texture");
+    if (!downloaded) {
+        return Err(std::move(downloaded).unwrap_err());
+    }
+    return Ok(std::move(texels));
+}
+
 /// How a color format downloads: the RHI's data format and type, and the OpenCV type of the downloaded texels.
 struct ColorLayout {
     VernonRhiImageDataFormat data_format;
@@ -163,14 +191,6 @@ Result<cv::Mat, std::string> captureTexture(const Texture2D &texture) {
     return toBgra8(cv::Mat(height, width, CV_32FC1, pixels.data()));
 }
 
-Result<cv::Mat, std::string> captureLegacyTexture(const Texture2D &texture) {
-    auto captured = captureTexture(texture);
-    if (captured) {
-        cv::flip(captured.unwrap(), captured.unwrap(), 0);
-    }
-    return captured;
-}
-
 Result<cv::Mat, std::string> captureFloatTexels(const Texture2D &texture) {
     const auto &texture_descriptor = texture.descriptor();
     const auto layout = colorLayout(texture_descriptor.format);
@@ -187,35 +207,20 @@ Result<cv::Mat, std::string> captureFloatTexels(const Texture2D &texture) {
 }
 
 Result<std::vector<u32>, std::string> captureUIntTexels(const Texture2D &texture) {
-    const auto &texture_descriptor = texture.descriptor();
-    if (texture_descriptor.format != TextureFormat::R32UInt) {
-        return Err("captureUIntTexels expects an R32UInt texture");
-    }
-    auto handle = texture.deviceHandle();
-    if (!handle) {
-        return Err(std::move(handle).unwrap_err());
-    }
-    const u32 width = texture_descriptor.size[0];
-    const u32 height = texture_descriptor.size[1];
-    VernonRhiImageDownloadDescriptor descriptor{};
-    descriptor.struct_size = sizeof(descriptor);
-    descriptor.aspect = VERNON_RHI_IMAGE_ASPECT_COLOR;
-    descriptor.width = width;
-    descriptor.height = height;
-    descriptor.depth = 1;
-    descriptor.destination_format = VERNON_RHI_IMAGE_DATA_RED;
-    descriptor.destination_type = VERNON_RHI_IMAGE_DATA_UINT32;
-    std::vector<u32> texels(static_cast<usize>(width) * height);
-    auto downloaded = downloadImage(handle.unwrap(), descriptor, texels.data(), texels.size() * sizeof(u32),
-                                    "VernonRHI failed to download an integer texture");
-    if (!downloaded) {
-        return Err(std::move(downloaded).unwrap_err());
-    }
-    return Ok(std::move(texels));
+    const auto &size = texture.descriptor().size;
+    return downloadUIntRegion(texture, 0, 0, size[0], size[1]);
 }
 
-Result<cv::Mat, std::string> captureRenderTarget(const RenderTarget &target, u32 color_location) {
-    return captureLegacyTexture(target.color(color_location));
+Result<u32, std::string> captureUIntTexel(const Texture2D &texture, u32 column, u32 row) {
+    const auto &size = texture.descriptor().size;
+    if (column >= size[0] || row >= size[1]) {
+        return Err(utils::format("texel ({}, {}) lies outside a {}x{} texture", column, row, size[0], size[1]));
+    }
+    auto texel = downloadUIntRegion(texture, column, row, 1, 1);
+    if (!texel) {
+        return Err(std::move(texel).unwrap_err());
+    }
+    return Ok(texel.unwrap().front());
 }
 
 } // namespace vernon::render

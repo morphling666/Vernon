@@ -10,17 +10,18 @@ namespace vernon::render {
 struct FrameGraph::State {
     SkyKind sky{SkyKind::None};
     FrameTargets targets;
-    std::unique_ptr<RenderGraph> graph;
     std::shared_ptr<ScenePasses> scene;
     // The built-in features, then the extensions, in setup order.
     std::vector<std::shared_ptr<FrameFeature>> features;
+    // Destroyed first, which waits for the pending frames: their recordings hold binding sets that lease the
+    // features' Program executables, and an executable cannot be destroyed while a set made from it lives.
+    std::unique_ptr<RenderGraph> graph;
 
     State() = default;
     State(const State &) = delete;
     State &operator=(const State &) = delete;
 
     ~State() {
-        // Pending frames retain what they reference, so the features are free to serve another frame graph.
         for (const std::shared_ptr<FrameFeature> &feature : features) {
             feature->attached_ = false;
         }

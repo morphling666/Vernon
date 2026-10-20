@@ -1,13 +1,11 @@
 #include "urdf_loader.h"
-#include "asset/asset_service.h"
 #include "geometry/surface_mesh/box_mesh.h"
 #include "geometry/surface_mesh/capsule_mesh.h"
 #include "geometry/surface_mesh/cylinder_mesh.h"
 #include "geometry/surface_mesh/sphere_mesh.h"
-#include "render/texture/asset/texture_asset_provider.h"
 #include "robot.h"
 #include "scene/importer.h"
-// #include "scene/object_loader.h"
+#include "scene/material_import.h"
 #include "utils/common.hpp"
 #include "utils/format.hpp"
 #include <iostream>
@@ -55,7 +53,7 @@ void URDFLoader::urdfParser() {
 
 void URDFLoader::operator>>(Robot &robot) {
     robot.name() = name_;
-    std::unordered_map<std::string, render::MaterialCOW> materials;
+    std::unordered_map<std::string, MaterialRef> materials;
     for (auto it = links_.begin(); it != links_.end(); ++it) {
         std::cout << "name=" << it->first << std::endl;
         auto link = std::make_shared<physics::kinematics::Link>(it->first);
@@ -74,32 +72,16 @@ void URDFLoader::operator>>(Robot &robot) {
                 geo_name = visual.name.value();
             }
 
-            render::MaterialCOW material;
-            if (materials.count(visual.material.name)) {
-                material = materials[visual.material.name];
-            } else {
-                material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-                auto *mat = dynamic_cast<render::BlinnPhongMaterial *>(material.sharedWrite());
-                mat->setName(visual.material.name);
-                if (visual.material.rgba.has_value()) {
-                    Eigen::Vector4f rgba = visual.material.rgba.value();
-                    // URDF rgba.w is opacity (1 = opaque). BlinnPhongMaterial::d_ is the same.
-                    mat->setTransparency(rgba(3));
-                    std::cout << "color=" << rgba << std::endl;
-                    mat->setDiffuseColor(Eigen::Vector3f(rgba(0), rgba(1), rgba(2)));
-                } else if (visual.material.texture_path.has_value()) {
-                    auto provider = asset::AssetService::provider<render::Texture2DProvider>();
-                    if (!provider) {
-                        VERNON_PANIC("Failed to query Texture2DProvider: {}", provider.unwrap_err());
-                    }
-                    auto loaded = provider.unwrap().get().import(visual.material.texture_path.value(), {},
-                                                                 {render::TextureContent::Color, true});
-                    if (!loaded) {
-                        VERNON_PANIC("Failed to import URDF Texture2D: {}", loaded.unwrap_err());
-                    }
-                    mat->setDiffuseMap(*std::move(loaded).unwrap());
+            MaterialRef &material = materials[visual.material.name];
+            if (material == nullptr) {
+                // URDF rgba.w is opacity (1 = opaque).
+                render::material::LitMaterialDesc desc =
+                    render::material::phongLitMaterial(visual.material.rgba.value_or(Eigen::Vector4f::Ones()));
+                if (!visual.material.rgba.has_value() && visual.material.texture_path.has_value()) {
+                    desc.base_color_map =
+                        importTextureFile(visual.material.texture_path.value(), render::TextureContent::Color);
                 }
-                materials[visual.material.name] = material;
+                material = importedMaterial(render::material::makeLitMaterial(desc), visual.material.name);
             }
 
             std::cout << "geo type=" << geo_type << std::endl;

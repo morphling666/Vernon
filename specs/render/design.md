@@ -13,25 +13,24 @@ Vernon rendering uses two independent lower layers:
 - `VernonRuntimeCore` owns ProgramAsset reflection and binding plans. Vernon
   connects it to VernonRHI through `VernonRuntimeRHIAdapter`.
 
-The legacy node graph is a heterogeneous **ExecutionGraph** /
-**ExecutableNode** (graphics, compute, autodiff vjp, or module); its
-`render::RenderGraph` wrapper is removed and RenderSystem holds the
-ExecutionGraph itself. See [execution/design.md](../execution/design.md). The
-name `RenderGraph` now belongs only to the frame's declarative pass and
-texture graph ([frame_graph.md](frame_graph.md) section 14). Material, Scene, and
-asset policy remain Engine systems and must not move into RHI or RuntimeCore.
-Engine resources hold VernonRHI generational handles directly, so Runtime
-programs and native Engine rendering share one allocation and state tracker.
+Every frame is a [FrameGraph](frame_graph.md) of Program passes; the name
+`RenderGraph` belongs only to its declarative pass and texture graph
+(frame_graph.md section 14). Material, Scene, and asset policy remain Engine
+systems and must not move into RHI or RuntimeCore. Engine resources hold
+VernonRHI generational handles directly, so Runtime programs and Engine
+resources share one allocation and state tracker.
+
+The Engine issues no pipeline state of its own (`glEnable`, blend, depth,
+scissor, write masks, framebuffer scopes). That state is cooked into each
+Program and applied by the Runtime adapter on every draw, which claims state
+statelessly and restores nothing afterwards; any Engine draw outside a
+Program would inherit whatever the previous Program left.
 
 RuntimeCore depends only on its opaque `RuntimeDeviceProvider` SPI, not on
 VernonRHI. Other engines may implement that SPI with their own RHI or adopt
 VernonRHI and the official adapter.
 
-The optional `backend::ImmediateTargets` capability and context-owned
-VernonRuntime backends are migration sources, not parallel long-term
-abstractions. OpenGL implements immediate FBO scopes; other backends may leave
-the capability Unsupported until Engine passes move onto VernonRHI render
-passes. Engine texture storage talks to `VernonRhiDevice` directly; there is no
+Engine texture storage talks to `VernonRhiDevice` directly; there is no
 Engine `Device` resource CRUD layer. OpenGL moves first to preserve current
 Engine behavior; CUDA is compute-only, while D3D12 and Vulkan provide Compute
 and Graphics as RHI capability facets on one device. There is no Engine-side
@@ -40,8 +39,8 @@ ComputeDevice root.
 ## Engine Runtime
 
 `backend::Runtime` is the process-local Engine Runtime shared by graphics and
-compute Program paths. It owns the `VernonRhiDevice`, Program runtime context,
-and an optional `ImmediateTargets` capability. Its public header is
+compute Program paths. It owns the `VernonRhiDevice` and the Program runtime
+context. Its public header is
 backend-neutral; OpenGL bootstrap lives only in the Runtime `.cpp`.
 
 Render texture policy types (`TextureStorage`, resident/virtual implementations)
@@ -141,10 +140,9 @@ the allocation. Allocation and device handles use generations so reused slots
 reject stale handles.
 
 `TextureStorage` owns allocation policy and deferred release while talking to
-`VernonRhiDevice` directly for image, view, and sampler operations. Native
-OpenGL IDs remain a temporary compatibility escape hatch for legacy bind
-paths. Cube kinds and arrays are resident only. Texture buffers remain on
-their explicit legacy OpenGL view path.
+`VernonRhiDevice` directly for image, view, and sampler operations; textures
+expose only RHI handles, never native API names. Cube kinds and arrays are
+resident only.
 
 `TextureStorage::upload` writes regions of a live allocation, validated
 against the info it was created with, and does not regenerate mips. It exists
@@ -200,8 +198,6 @@ runtime mip generation additionally requires transfer source. Descriptors state
 their mip count explicitly: render targets and ordinary uploads default to one
 level, precomputed assets publish their payload count, and runtime generation
 must opt into the full count and both transfer capabilities.
-Native IDs, readback, and texture buffers remain explicit temporary OpenGL
-compatibility paths.
 
 Color content (diffuse, albedo, emissive maps) is stored as `rgba8_srgb`, so
 the sampler decodes to linear light and filtering and mip averaging happen in
@@ -209,39 +205,23 @@ linear space. Shaders must therefore not gamma-decode color maps again
 (`pow(texture(...), 2.2)`); the only encode is the final display transform.
 `linear` content keeps its stored values unchanged.
 
-## Render targets
+## Readback
 
-`RenderTarget` owns backend-neutral color and depth/stencil texture attachments.
-Color attachments use logical locations starting at zero; native framebuffer
-attachment enums never cross this boundary. Depth/stencil attachments are
-textures rather than renderbuffers so later Program nodes can sample or bind
-their image views. Resize recreates every attachment from its retained
-descriptor and sampler.
-
-Scene color stays HDR (`RGBA16Float`) for lighting and bloom. Immediate
-`backend::ImmediateTargets` scopes (used by `RenderTargetScope`; OpenGL
-implements them today) save and restore viewport/scissor so nested passes
-(shadow maps, bloom ping-pong) cannot leave a clipped parent target.
-`captureTexture` downloads the storage-native transfer layout required by
-VernonRHI, then quantizes to BGRA8 on the CPU for tests and tools; it does not
-ask the RHI to invent SDR conversions. Display-referred LDR resolve remains a
-follow-up attachment once tonemap is a first-class pass.
-
-`LegacyOpenGLFramebuffer` is a temporary adapter that materializes an OpenGL
-FBO for an existing `RenderTarget`. It owns no attachment policy and exists
-only for passes that still issue immediate OpenGL commands. Scene exposes its
-`RenderTarget` separately so Program invocation and readback do not depend on
-the legacy FBO wrapper.
+Frame attachments are FrameGraph textures (frame_graph.md); there is no
+Engine render-target or framebuffer type. `captureTexture` downloads the
+storage-native transfer layout required by VernonRHI, then quantizes to BGRA8
+on the CPU for tests and tools; it does not ask the RHI to invent SDR
+conversions.
 
 Runtime sampled-texture imports cross an explicit portability boundary:
 `TextureDimension` and sized color `TextureFormat` values are mapped by name to
 VernonRuntime dimensions and formats. Engine and runtime enum ordinals are
-independent; texture buffers, unsized formats, and depth formats are rejected.
+independent; unsized and depth formats are rejected.
 Resolved executables query Program Version 1 reflection:
 dimension must match, while format is checked only when the manifest declares
 the optional canonical `texture_format` constraint.
 OpenGL Program bindings pass VernonRHI image views and samplers without
-transferring ownership. Render targets pass image views through invocation
+transferring ownership. Frame attachments pass image views through invocation
 graphics controls, including floating-point scene attachments.
 
 ## Persistent Program bindings
@@ -318,10 +298,10 @@ validated by the same rules; there is no second binding API in the Engine.
 
 ## External shader artifacts
 
-New VernonDSL graphics assets use `ProgramProvider` and version-1 Program
-manifests. Their GLSL or SPIR-V files remain opaque to Vernon and are resolved,
-verified, and consumed by VernonRuntime. `ShaderProvider` executes only built-in
-or explicitly registered source and no longer scans `shader.json`.
+Every graphics asset is a VernonDSL Program loaded through `ProgramProvider`
+from a version-1 manifest; the Engine compiles no shader source. The GLSL or
+SPIR-V files remain opaque to Vernon and are resolved, verified, and consumed
+by VernonRuntime.
 
 Render integration fixtures under `Vernon/render/tests/assets/pipelines` are
 complete outputs produced by the external VernonDSL cooker. Vernon CMake only
@@ -330,18 +310,9 @@ assets. `ProgramProvider` ignores retired `*.pipeline.json`, `pipeline.bundle`,
 and `shader.json` files; the retained negative fixtures verify that discovery
 boundary.
 
-Completed:
-
-- `Shader` compiles source strings with `Result` diagnostics and preserves the
-  previous program when compilation or linking fails.
-- `ShaderProvider` registers generated source under a logical asset ID and
-  invalidates its cached handle when replacing that ID.
-- VernonDSL can explicitly target the GLSL version required by the active
-  OpenGL runtime.
-
 Program reflection and binding plans are parsed by VernonRuntime, not by
-Vernon. Engine adapters map buffers and textures to reflected slots and retain
-named uniforms only for legacy shaders. Manifest discovery and duplicate-ID
+Vernon. Engine adapters map buffers and textures to reflected slots. Manifest
+discovery and duplicate-ID
 behavior have non-GUI coverage; tests that require a real graphics context may
 still be run manually by the developer.
 
@@ -349,29 +320,15 @@ still be run manually by the developer.
 retain device allocations and copy host values into aligned owned storage.
 Eigen plain matrices preserve their native row/column strides in that copy.
 
-## Scene clear and ImmediateTargets begin
-
-`ImmediateTargets::begin` (legacy OpenGL escape hatch) replaces old
-`Framebuffer::bind` + `glClear`. LoadClear must disable scissor and force
-writable color/depth masks *before* clearing. `RenderColorAttachment::clear_color`
-defaults to `{0,0,0,1}` to match the former `glClearColor(0,0,0,1)`.
-
-Long-term attachment begin/end and pipeline state belong on Program + RHI, not
-ImmediateTargets or Engine `glEnable`. Display vs HDR alpha contract:
-[execution/design.md](../execution/design.md).
-
 ## HDR scene alpha and the display target
 
-`Scene::renderTarget()` color 0 keeps whatever alpha the passes blended; it is
-not opacity. After the ExecutionGraph, `RenderSystem` runs the
-`pipelines/display_resolve` Program, which copies RGB into
-`Scene::displayTarget()` (`RGBA8UNorm`) with a = 1. UI presents the display
-target only, because ImGui multiplies by texel alpha. Golden tests capture the
-HDR target, so translucent passes stay covered by the comparison.
+The frame's HDR color keeps whatever alpha the passes blended; it is not
+opacity. The display transform writes the `RGBA8UNorm` display image with
+a = 1, and UI presents only that image (`SceneViewport::display()`), because
+ImGui multiplies by texel alpha. `pipelines/display_resolve` is a plain HDR
+copy that the frame-graph tests use as an overlay feature.
 
-The resolve runs after the Scene immediate scope finishes and leaves its own
-framebuffer bound, so no consumer may inherit the framebuffer binding. Windows
-are VernonRHI surfaces that only `UiRenderer` writes: each frame its `imgui`
+Windows are VernonRHI surfaces that only `UiRenderer` writes: each frame its `imgui`
 pass clears an acquired surface image and draws ImGui into it, and the RHI's
 present blit is the only write to framebuffer 0
 ([frame_graph.md](frame_graph.md) section 17).
@@ -394,15 +351,6 @@ present blit is the only write to framebuffer 0
 - The renderer does not call `RenderPlatformWindowsDefault`: the SDL3
   backend's `Platform_SwapBuffers` would swap secondary windows a second time
   after the RHI present.
-
-Runtime draws set their own fixed-function state and leave it behind, while
-legacy Engine passes assume one baseline. `ImmediateTargets::establishDrawState`
-is the single definition of that baseline: `RenderSystem::update` calls it
-before the ExecutionGraph (the previous frame's Programs ran since) and a
-legacy pass calls it after each Program it invokes. It resets every state the
-Runtime GL adapter sets, through the non-indexed calls, so per-attachment
-blend and masks of a multiple-target pass are reset too. It is migration tax:
-new passes are Programs and need no baseline.
 
 ## RenderScene proxies
 
@@ -431,6 +379,53 @@ the section count appends a new span and leaves a hole, and the array is
 compacted once holes outnumber live entries. Spans therefore stay contiguous
 per proxy, which is the GPU table layout.
 
+## Scene render bridge
+
+`SceneRenderBridge` mirrors a `Scene`'s surface-mesh components into
+a RenderScene, GeometryTable and MaterialInstanceTable for the FrameGraph.
+Events only mark components dirty, and `synchronize` applies the marks once
+per frame, so a burst of edits uploads once. Rows are reference counted:
+one geometry row per `SurfaceMesh` (held by `shared_ptr`, so a freed mesh's
+address cannot alias a live entry) and one material row per content key
+(material id and merged parameters). A removed component's holdings are
+released at the next `synchronize`, after the frame that drew them.
+
+Components hold an immutable `MaterialInstance` per mesh group, so a material
+never changes in place. `setMaterial` publishes `MaterialUpdate`, not
+`MeshRefresh`, and a material change rebuilds no geometry. The bridge resolves
+a component's section materials and their content keys only after a
+`MaterialUpdate`, a mesh swap or a rebuild of its mesh; a group without a
+material draws `materials/default_lit`, loaded once. A component whose section
+keys are unchanged acquires, releases and looks up no material row, which keeps
+an idle frame's sync free of content keys and row hashing (4.6 ms to 0.26 ms at
+1000 boxes). Equal content shares one row whichever instance holds it. Not
+drawn: double-sided (the frame culls back faces), mirrored transforms'
+winding, point and spot lights.
+
+## Skinned meshes
+
+`GeometryKind::SkinnedMesh` is a static mesh plus four joint influences per
+vertex (glTF JOINTS_0 / WEIGHTS_0; later sets are dropped). Weights must be
+non-negative and sum to one within 1e-5; producers renormalize, since glTF
+quantizes them to 8 or 16 bits. The geometry is shared, so the pose lives on
+the proxy: an immutable `SkinPose` of row-major joint matrices that map bind
+pose into the proxy's local space. A consumer compares poses by pointer and
+holds the one it mirrors, so an unchanged pose costs no upload and a freed
+pose's address cannot alias a live one. `setPose` marks `ProxyDirty::Pose`.
+
+Posed bounds are the union of each joint's transformed box over the drawn
+vertices it weights. A skinned vertex is a convex combination of its joints'
+images, so the union contains it; per-joint boxes are computed once per
+geometry and joints that weight nothing are skipped.
+
+ScenePasses mirrors a pose as one bones buffer per new `SkinPose` and a
+sealed set per section binding the mesh, joints, weights and bones, rebuilt
+when the pose, the geometry handle or its revision changes. The bridge
+builds bones as inverse(mesh world) x joint world x inverse bind (glTF); the
+first factor cancels the proxy transform, which would otherwise apply the
+shared ancestors twice. A skinned mesh without a skin shows its bind pose
+through identity bones.
+
 ## Frames in flight
 
 `FrameGraph` submits each frame asynchronously and keeps two pending, waiting
@@ -443,6 +438,13 @@ consecutive frames share attachments in queue order. Rejected: engine-owned
 fences or per-frame resource rings, which would duplicate the Runtime's
 lifetime authority. `ProgramInvocationOptions::completion` selects the mode
 for any invocation, and `ProgramSubmission` is the RAII handle to its work.
+
+Programs are the exception: a pending frame's sealed sets lease the
+executables they were made from, and destroying an executable fails while
+such a set lives (VernonDSL `recorded_draws.md` section 4). A destroyed
+`FrameGraph` therefore waits for its pending frames before its features
+release their pipelines; the other order leaked the executables and kept the
+RHI device from being destroyed.
 
 Every frame requests scope timings (VernonDSL `gpu_profiling.md`), and the
 wait for frame f - 2 reads them into `RenderGraphTelemetry::timings` as one
@@ -523,8 +525,55 @@ it but cannot be picked. The ID is an object constant, so a flags change
 rebuilds the object set like a transform change. The ID carries no
 generation: a reader resolves the slot to the proxy that holds it at readback,
 so a slot reused since the frame was rendered reads as its new proxy. The frame exposes the target as
-`FrameGraph::objectIds()`, and callers read it with `captureUIntTexels`;
-there is no pick query yet.
+`FrameGraph::objectIds()`, and callers read it with `captureUIntTexel(s)`.
+A Selected proxy also sets `selected_object_bit` (bit 31), which the outline
+reads and a picker masks off.
+
+## Scene viewports
+
+`SceneViewport` (`scene/scene_viewport.h`) renders a `Scene` through a
+`SceneRenderBridge` and a FrameGraph with the cube-map sky and the caller's
+extension features. The editor (`EditorViewport`, which adds
+`SelectionOutline`) and the Python `PyScene` both draw through it.
+
+- **Look:** fixed exposure at EV100 0 and no bloom, so the viewport shows the
+  scene's radiance unadapted, as the scene-frame goldens do.
+- **Picking:** reads the object ID under the cursor from the last finished
+  frame, and the bridge maps the ID to the component's owning `Object`.
+  `Application::update` runs GUI events before the systems render, so a
+  click picks the frame on screen. Before the first frame, and after a
+  resize until the next one, nothing is picked, because the ID target holds
+  no frame of the current extent. Ray-cast selection was removed from the
+  editor: IDs match what is drawn, including skinned poses and masked
+  cut-outs, at no cost beyond the forward pass's second target.
+  `Scene::rayIntersect` stays for simulation queries.
+- **Python lifetime:** the scene's GPU state must be destroyed before the
+  window shuts the graphics runtime down, so a `PyScene` keeps its GUI's
+  `PyApplication` alive (pybind11 `keep_alive`). The application holds the
+  systems' Python callbacks, which reach the scene, and Python's collector
+  cannot see that cycle through C++. So `Application.shutdown` destroys every
+  system at once (`Application::removeAllSystems`), since `removeSystem`
+  applies only at the next update and none follows.
+- **Terrain** was deleted with the legacy path; phase 3 brings it back on
+  the FrameGraph.
+
+The editor adds:
+
+- **Selection:** a list of Objects, most recent last. Components of a
+  selected Object and of its descendants are Selected, so a group outlines
+  as one. Removing an Object deselects it and its descendants.
+- **Gizmo:** ImGuizmo (`editor/transform_gizmo.h`) instead of a recorded
+  pass. It draws into the viewport window's ImGui draw list, so the UI
+  renderer composites it with no frame pass, and it brings hover, drag and
+  axis constraints that `Coordinator` reimplemented. The pivot is the most
+  recently selected Object. An edit is applied as the world delta between the
+  manipulated and the original pivot matrix, rather than through ImGuizmo's
+  delta matrices: a rigid delta moves each selected root (one with no
+  selected ancestor) with `setWorldFrame`, so descendants follow once, and a
+  scale edit multiplies each root's local scale by the per-axis ratio of the
+  column lengths. ImGuizmo scales only in local axes. Mouse events precede
+  the paint that runs the gizmo, so the viewport yields the left button
+  while `ImGuizmo::IsOver()`, which reflects the last frame's hover or drag.
 
 ## Translucency
 
@@ -659,24 +708,14 @@ composites bloom, exposes, tone maps and dithers to `RGBA8UNorm`.
 - **GLSL:** both cook for GLSL 4.30, as every built-in pipeline does
   (frame_graph.md section 16); the compute Module needs it anyway.
 
-`pipelines/display_resolve` remains the legacy `RenderSystem`'s resolve until
-the editor and Python graphs switch to the FrameGraph.
-
 ## Image row order
 
-VernonDSL stores image row 0 at normalized device y = +1 on every target; the
-legacy OpenGL passes store their bottom row first. So:
+VernonDSL stores image row 0 at normalized device y = +1 on every target. So:
 
 - `captureTexture`, `captureFloatTexels` and `captureUIntTexels` return
-  storage order, top row first for everything a VernonDSL Program renders.
-  `captureLegacyTexture`, and `captureRenderTarget` for legacy render
-  targets, flip what the legacy passes render. They are removed with those
-  passes.
+  storage order, top row first.
 - Shadow receiver matrices map light-space up to a cascade tile's first row,
   where the shadow pass rasterizes it.
-- `CubeMapEnvironmentPass` draws its Program into a legacy scene target, so
-  it negates the projection's y and writes in the legacy passes' row order.
-  The flip goes with the legacy path.
 - Rejected: a row-origin flag on `Texture2D` (hidden state that both kinds
   of producer may write into one texture), and rendering the frame graph
   bottom-first (against VernonDSL's convention, so every new fullscreen
@@ -739,8 +778,16 @@ slot or leaf, so renaming a binding-group field breaks the material loudly
 instead of leaving a default. Geometry-only contexts compile no material
 parameters. Textures resolve through `AssetService` and samplers through a
 `SamplerCache` that shares one RHI sampler per descriptor; bindings retain
-both. Built-in materials reference `textures/white`, so a material without
-its own maps still binds every texture slot.
+both. Built-in materials reference neutral textures, `textures/white` and
+`textures/flat_normal`, so a material without its own maps still binds every
+texture slot.
+
+Imported models (glTF, OBJ, URDF) decode their images at runtime through
+`Texture2DProvider::import`. An import's id, `transient/texture/<hash>`, hashes
+the content, the import options and the sampler, the same inputs as the GPU
+resource it names, so one id never names two resources. The provider resolves
+the id until it is cleared, so a material instance references an imported
+image exactly like a cooked one. Cooked ids may not use the prefix.
 
 Instances chain: `parent` names a material or another instance, and loading
 resolves the chain once and caches the merged parameters. Instance and
@@ -749,6 +796,43 @@ overrides, so a proxy can reference either, and an id naming both is an error
 rather than a silent preference. Overrides cannot change blend, surface or
 opacity mask, which is what lets every instance of a material share its
 Programs.
+
+### Surface materials built in code
+
+Importers describe a material by factors and maps, not by an asset, so
+`makeLitMaterial` derives an instance from `materials/default_lit` or
+`materials/default_lit_translucent`, and `makeUnlitMaterial` from
+`materials/unlit` or its translucent or additive sibling (the siblings exist
+because blend is per material, not per instance). Instance ids are
+`transient/material_instance/<hash of parent and overrides>`, so equal
+descriptions share one id and a table row. The builders override every key
+of each sampler they set, so every built-in parent spells out complete sampler
+objects; instance merging rejects keys the parent lacks.
+
+Importers map onto these descriptions; there is no other material type.
+- glTF maps one to one. BLEND is translucent and MASK masked with its cutoff.
+  KHR_materials_transmission draws as translucent, the closest alpha blending
+  comes, and clearcoat is dropped. A primitive without a material gets glTF's
+  default material, which the lit description's defaults are (metallic and
+  roughness 1), not `default_lit`.
+- Phong sources (OBJ/MTL, Assimp's non-PBR materials, URDF colors) go through
+  `phongLitMaterial`: a dielectric with the diffuse color, opacity in alpha
+  (translucent below 1) and roughness = (2 / (n + 2))^(1/4). That maps the
+  Phong exponent n to the microfacet alpha sqrt(2 / (n + 2)) (Walter et al.
+  2007, "Microfacet Models for Refraction through Rough Surfaces"), with
+  alpha = roughness². A missing exponent is 32. Ambient, specular and
+  refraction terms have no counterpart and are dropped. Assimp's opacity is
+  `AI_MATKEY_OPACITY`; `TRANSPARENCYFACTOR` is its complement.
+- Textures import through `Texture2DProvider::import` and are referenced by
+  the returned id. An importer panics when a material it reads cannot be
+  built, as it does for its geometry.
+
+A masked lit material needs its own `opacity_mask` (the base color map and
+cutoff), which instances cannot override. `Material::masked` derives the
+in-memory material `transient/material/<hash of mask>` from the opaque one;
+its Programs are the opaque material's, because a mask changes only bound
+data. The mask samples the map alone, so the base color factor's alpha
+divides the cutoff instead of scaling the sample.
 
 ### Shading models
 
@@ -762,7 +846,26 @@ GGX distribution with alpha = roughness² (clamped at 1e-3), Schlick-GGX
 visibility with k = (roughness + 1)² / 8 for analytic lights, Schlick Fresnel
 with F0 = lerp(0.04, base color, metallic), and Lambert diffuse weighted by
 (1 - F)(1 - metallic). Ambient is a flat `Lighting.ambient` term until the
-phase-2 environment lighting replaces it.
+phase-2 environment lighting replaces it. Occlusion scales only the ambient
+term, because the shadow map already occludes the direct light, and emission
+adds after lighting.
+
+`DefaultLitSurface` takes glTF 2.0's metallic-roughness maps unchanged
+(roughness in green, metalness in blue, occlusion in red, emission and normal
+maps with their factors), so glTF imports map one to one and other importers
+convert to the format with the most content. Each map has its own sampler,
+because glTF gives each texture reference its own.
+
+Normal maps are in tangent space. Static meshes carry a per-vertex tangent
+with a bitangent sign (`StaticMeshData::tangents`), generated by Lengyel's
+method (2001, "Computing Tangent Space Basis Vectors for an Arbitrary Mesh"):
+per-triangle position derivatives along u and v summed per vertex,
+Gram-Schmidt against the normal, the sign from the v sum. The surface
+re-orthogonalizes the interpolated frame per pixel. MikkTSpace, the frame glTF
+normal maps are baked against, would match baked maps exactly on split
+vertices; Lengyel's method matches it on smooth, consistently mapped meshes
+and needs no dependency. Derivative-based frames were not an option, because
+VernonDSL has no fragment derivatives.
 
 ### Contexts
 

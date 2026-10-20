@@ -35,6 +35,9 @@ public:
     void removeSystem(PySystemHandle system);
     // void removePlugin(PySystemHandle plugin);
     void run();
+    /// Removes every system. Their Python callbacks may own objects that keep this application alive (a scene keeps
+    /// its GUI), so the application is freed only after this breaks that cycle.
+    void shutdown();
 
 private:
     Application app_;

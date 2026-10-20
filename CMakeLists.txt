@@ -182,6 +182,7 @@ include_directories(Vernon)
 include_directories(Vernon/external/v-hacd/include)
 include_directories(Vernon/external/imgui)
 include_directories(Vernon/external/imgui/backends)
+include_directories(Vernon/external/ImGuizmo/src)
 # Every translation unit that includes imgui.h must see the same configuration.
 add_compile_definitions(IMGUI_USER_CONFIG="arch/ui_system/imgui_config.h")
 
@@ -281,9 +282,6 @@ if(WIN32)
                VernonBackendOpenGL
                VernonProgramCore
                VernonBackendRuntime
-               VernonRenderGraph
-               VernonRenderLegacyOpenGL
-               VernonRenderPasses
                nlohmann_json::nlohmann_json
                NLopt::nlopt
                assimp::assimp
@@ -329,9 +327,6 @@ elseif(APPLE)
                    VernonBackendOpenGL
                    VernonProgramCore
                    VernonBackendRuntime
-                   VernonRenderGraph
-                   VernonRenderLegacyOpenGL
-                   VernonRenderPasses
                    nlohmann_json::nlohmann_json
                    NLopt::nlopt
                    assimp::assimp
@@ -370,9 +365,6 @@ elseif(APPLE)
                    VernonBackendOpenGL
                    VernonProgramCore
                    VernonBackendRuntime
-                   VernonRenderGraph
-                   VernonRenderLegacyOpenGL
-                   VernonRenderPasses
                    nlohmann_json::nlohmann_json
                    NLopt::nlopt
                    assimp::assimp
@@ -427,9 +419,6 @@ elseif(UNIX)
                VernonBackendOpenGL
                VernonProgramCore
                VernonBackendRuntime
-               VernonRenderGraph
-               VernonRenderLegacyOpenGL
-               VernonRenderPasses
                nlohmann_json::nlohmann_json
                NLopt::nlopt
                assimp::assimp
@@ -595,6 +584,7 @@ add_custom_target(
     DEPENDS UtilsUnitTests
             AssetUnitTests
             RenderUnitTests
+            RenderSceneTests
             ProgramUnitTests
             EditorModuleUnitTests
             LoggerUnitTests

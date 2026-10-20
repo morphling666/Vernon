@@ -9,6 +9,8 @@
 #include "imgui_internal.h"
 #include "logger/logger.h"
 
+#include "ImGuizmo.h"
+
 #include <SDL3/SDL.h>
 
 namespace vernon {
@@ -47,7 +49,7 @@ GUI::GUI(std::string name, int width, int height, const GUIConfig &config) : con
         VERNON_PANIC("Failed to initialize AssetService: {}", assets_initialized.unwrap_err());
     }
     // The renderer loads its Program through the AssetService.
-    auto renderer = UiRenderer::install(main_window->window(), main_window->glContext());
+    auto renderer = UiRenderer::install(main_window->window(), main_window->glContext(), config_.vsync);
     if (!renderer) {
         VERNON_PANIC("Failed to install the UI renderer: {}", renderer.unwrap_err());
     }
@@ -108,6 +110,7 @@ void GUI::update() {
     // Start the Dear ImGui frame
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
+    ImGuizmo::BeginFrame();
 
     // each loop check closed element
     for (auto &handle : closed_elem_) {

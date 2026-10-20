@@ -23,6 +23,10 @@ Result<Unit, std::string> TextureAssetProvider<TextureType>::mount(const std::fi
         return Err(std::move(scanned).unwrap_err());
     }
     for (const auto &[id, descriptor] : registry->descriptors()) {
+        if (id.compare(0, transient_texture_prefix.size(), transient_texture_prefix) == 0) {
+            return Err("Texture id '" + id + "' in " + descriptor.manifest_path.string() +
+                       " uses the transient import prefix");
+        }
         for (const auto &mounted : registries_) {
             if (const CookedTextureDescriptor *existing = mounted->find(id)) {
                 return Err("Duplicate texture id '" + id + "' in " + existing->manifest_path.string() + " and " +
@@ -97,8 +101,7 @@ template <typename TextureType> Result<Unit, std::string> TextureAssetProvider<T
         }
     }
     for (const auto &[hash, resource] : resources_) {
-        if (hash == 0 || resource == nullptr || !resource->valid() || !resource->dimension() ||
-            *resource->dimension() != dimension) {
+        if (hash == 0 || resource == nullptr || !resource->valid() || resource->dimension() != dimension) {
             return Err("Texture provider holds an invalid resource");
         }
         const TextureStorage *owner = resource->storageOwner();
@@ -138,15 +141,47 @@ Result<asset::AssetHandle<Texture2D>, std::string> Texture2DProvider::import(con
     const u64 content_hash = textureImportHash(encoded, byte_count, options);
     const SamplerDescriptor3D storage_sampler = samplerDescriptor3D(sampler);
     const u64 resource_hash = textureResourceHash(content_hash, TextureStreaming::Resident, storage_sampler);
-    asset::AssetId id("transient/texture/" + textureHashString(content_hash));
-    if (auto cached = cachedResource(resource_hash)) {
-        return Ok(asset::AssetHandle<Texture2D>(std::move(id), std::move(cached), content_hash));
+    asset::AssetId id(std::string(transient_texture_prefix) + textureHashString(resource_hash));
+    if (cachedResource(resource_hash) == nullptr) {
+        auto compiled = compiler_.compileImage(encoded, byte_count, options);
+        if (!compiled) {
+            return Err(std::move(compiled).unwrap_err());
+        }
+        auto uploaded = upload(id, compiled.unwrap(), storage_sampler, TextureStreaming::Resident, resource_hash);
+        if (!uploaded) {
+            return uploaded;
+        }
     }
-    auto compiled = compiler_.compileImage(encoded, byte_count, options);
-    if (!compiled) {
-        return Err(std::move(compiled).unwrap_err());
+    imports_.try_emplace(id.string(), Import{content_hash, resource_hash});
+    return load(id);
+}
+
+Result<asset::AssetHandle<Texture2D>, std::string> Texture2DProvider::load(const asset::AssetId &asset_id) {
+    const auto imported = imports_.find(asset_id.string());
+    if (imported == imports_.end()) {
+        return TextureAssetProvider<Texture2D>::load(asset_id);
     }
-    return upload(std::move(id), compiled.unwrap(), storage_sampler, TextureStreaming::Resident, resource_hash);
+    return Ok(asset::AssetHandle<Texture2D>(asset_id, cachedResource(imported->second.resource_hash),
+                                            imported->second.content_hash));
+}
+
+Result<Unit, std::string> Texture2DProvider::validate() const {
+    auto cooked = TextureAssetProvider<Texture2D>::validate();
+    if (!cooked) {
+        return cooked;
+    }
+    for (const auto &[id, imported] : imports_) {
+        if (id != std::string(transient_texture_prefix) + textureHashString(imported.resource_hash) ||
+            cachedResource(imported.resource_hash) == nullptr) {
+            return Err("Transient texture '" + id + "' does not name a resource the provider holds");
+        }
+    }
+    return Ok(unit);
+}
+
+void Texture2DProvider::clear() {
+    TextureAssetProvider<Texture2D>::clear();
+    imports_.clear();
 }
 
 } // namespace vernon::render

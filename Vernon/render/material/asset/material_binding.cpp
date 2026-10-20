@@ -241,6 +241,30 @@ Result<Enum, std::string> samplerField(const nlohmann::json &json, const char *k
     return Err(std::move(message));
 }
 
+constexpr std::array<std::pair<std::string_view, SamplerAddressMode>, 3> address_modes = {{
+    {"repeat", SamplerAddressMode::Repeat},
+    {"clamp_to_edge", SamplerAddressMode::ClampToEdge},
+    {"mirrored_repeat", SamplerAddressMode::MirroredRepeat},
+}};
+constexpr std::array<std::pair<std::string_view, SamplerFilter>, 2> filters = {{
+    {"nearest", SamplerFilter::Nearest},
+    {"linear", SamplerFilter::Linear},
+}};
+constexpr std::array<std::pair<std::string_view, SamplerMipmapMode>, 2> mipmap_modes = {{
+    {"nearest", SamplerMipmapMode::Nearest},
+    {"linear", SamplerMipmapMode::Linear},
+}};
+
+template <typename Enum, usize Size>
+std::string samplerName(Enum value, const std::array<std::pair<std::string_view, Enum>, Size> &names) {
+    for (const auto &[name, item] : names) {
+        if (item == value) {
+            return std::string(name);
+        }
+    }
+    return {};
+}
+
 /// Same fields and defaults as the `sampler` object of `*.texture.json`.
 Result<SamplerDescriptor2D, std::string> parseSampler(const nlohmann::json &json) {
     if (!json.is_object()) {
@@ -253,19 +277,6 @@ Result<SamplerDescriptor2D, std::string> parseSampler(const nlohmann::json &json
             return Err("has unknown sampler field '" + key + "'");
         }
     }
-    constexpr std::array<std::pair<std::string_view, SamplerAddressMode>, 3> address_modes = {{
-        {"repeat", SamplerAddressMode::Repeat},
-        {"clamp_to_edge", SamplerAddressMode::ClampToEdge},
-        {"mirrored_repeat", SamplerAddressMode::MirroredRepeat},
-    }};
-    constexpr std::array<std::pair<std::string_view, SamplerFilter>, 2> filters = {{
-        {"nearest", SamplerFilter::Nearest},
-        {"linear", SamplerFilter::Linear},
-    }};
-    constexpr std::array<std::pair<std::string_view, SamplerMipmapMode>, 2> mipmap_modes = {{
-        {"nearest", SamplerMipmapMode::Nearest},
-        {"linear", SamplerMipmapMode::Linear},
-    }};
     SamplerDescriptor2D sampler;
     for (usize axis = 0; axis < sampler.address_modes.size(); ++axis) {
         auto mode =
@@ -354,6 +365,17 @@ const nlohmann::json *groupMember(const nlohmann::json &parameters, const std::s
 }
 
 } // namespace
+
+nlohmann::json samplerJson(const SamplerDescriptor2D &sampler) {
+    return {
+        {"address_u", samplerName(sampler.address_modes[0], address_modes)},
+        {"address_v", samplerName(sampler.address_modes[1], address_modes)},
+        {"min_filter", samplerName(sampler.min_filter, filters)},
+        {"mag_filter", samplerName(sampler.mag_filter, filters)},
+        {"mipmap_mode", samplerName(sampler.mipmap_mode, mipmap_modes)},
+        {"max_anisotropy", sampler.max_anisotropy},
+    };
+}
 
 Result<std::shared_ptr<program::ProgramExecutable>, std::string>
 resolveMaterialProgram(MaterialContext context, const Material &material, std::string_view geometry) {

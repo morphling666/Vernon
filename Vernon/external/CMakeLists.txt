@@ -10,7 +10,8 @@ file(
     imgui/imgui_demo.cpp
     imgui/imgui_draw.cpp
     imgui/imgui_tables.cpp
-    imgui/imgui_widgets.cpp)
+    imgui/imgui_widgets.cpp
+    ImGuizmo/src/ImGuizmo.cpp)
 
 set(EXTERNAL_SOURCE
     ${IMGUI_SOURCE}

@@ -204,14 +204,12 @@ const SurfaceMeshDescriptor *SurfaceMesh::immutableDescriptor() const { return d
 
 Eigen::Vector3f SurfaceMesh::calcNormal(VertexId vid) const {
     Eigen::Vector3f normal(0, 0, 0);
-    float area = 0;
     for (const auto &fid : desc_->adjacentFaceIndice(vid)) {
         const IndexFace &index_face = proxy_.indexFace(fid);
-        float face_area = index_face.area();
-        normal += index_face.normal() * face_area;
-        area += face_area;
+        normal += index_face.normal() * index_face.area();
     }
-    return (normal / area).normalized();
+    // Zero for a vertex whose faces have no area, which no fragment interpolates.
+    return normal.normalized();
 }
 
 std::unordered_map<VertexId, Eigen::Vector3f> SurfaceMesh::calcNormals() const {

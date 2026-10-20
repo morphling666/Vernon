@@ -1,139 +1,83 @@
 #include "object_loader.h"
-#include "asset/asset_service.h"
 #include "logger/logger.h"
-#include "render/texture/asset/texture_asset_provider.h"
+#include "scene/material_import.h"
+
+#include <map>
 
 using namespace vernon::geometry;
 
 namespace vernon {
-namespace render {
 
 namespace {
-Texture2D importTexture(const std::filesystem::path &path, TextureContent content) {
-    auto provider = asset::AssetService::provider<Texture2DProvider>();
-    if (!provider) {
-        VERNON_PANIC("Failed to query Texture2DProvider: {}", provider.unwrap_err());
+
+Eigen::Vector3f readColor(std::stringstream &ss) {
+    Eigen::Vector3f color = Eigen::Vector3f::Zero();
+    std::string value;
+    for (int i = 0; i < 3 && ss >> value; ++i) {
+        color(i) = stof(value);
     }
-    auto imported = provider.unwrap().get().import(path, {}, {content, true});
-    if (!imported) {
-        VERNON_PANIC("Failed to import MTL Texture2D '{}': {}", path.string(), imported.unwrap_err());
-    }
-    return *std::move(imported).unwrap();
+    return color;
 }
+
+std::filesystem::path mapPath(const std::filesystem::path &mtl_path, std::string value) {
+    std::replace(value.begin(), value.end(), '\\', '/');
+    return mtl_path.parent_path().append(value);
+}
+
 } // namespace
 
-MaterialLoader::MaterialLoader(const std::filesystem::path &mtl_path) { parser(mtl_path); }
-
-void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
-    std::fstream mtl_stream(mtl_path);
+std::unordered_map<std::string, MaterialRef> loadMtlMaterials(const std::filesystem::path &mtl_path) {
+    std::unordered_map<std::string, MaterialRef> materials;
+    std::ifstream mtl_stream(mtl_path);
     if (!mtl_stream.is_open()) {
         VLogging.getLogger("Render").VWarning("material file {} open failed", mtl_path);
-        return;
+        return materials;
     }
+    struct Phong {
+        Eigen::Vector4f diffuse{Eigen::Vector4f::Ones()};
+        f32 exponent{32.0F};
+        Eigen::Vector3f emissive{Eigen::Vector3f::Zero()};
+        Option<render::material::MaterialTexture> diffuse_map;
+    };
+    std::map<std::string, Phong> phongs;
+    Phong *current = nullptr;
     std::string line;
-    std::string cur_mtl_name;
-    /// TODO: handle PBR extension
     while (getline(mtl_stream, line)) {
         std::string value;
         std::stringstream ss(line);
-        if (ss >> value) {
-            if (value == "newmtl") {
-                ss >> value;
-                std::cout << "newmtl:" << value << std::endl;
-                mtls_[value] = utils::makeCopyOnWrite<BlinnPhongMaterial>();
-                mtls_[value].sharedWrite()->setName(value);
-                cur_mtl_name = value;
-            } else if (value == "Ns") {
-                ss >> value;
-                if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setShininess(stof(value));
-                }
-            } else if (value == "Ni") {
-                ss >> value;
-                if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setNi(stof(value));
-                }
-            } else if (value == "Ka") {
-                int i = 0;
-                Eigen::Vector3f ka;
-                while (ss >> value) {
-                    ka(i++) = stof(value);
-                }
-                if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setAmbientColor(ka);
-                }
-            } else if (value == "Kd") {
-                int i = 0;
-                Eigen::Vector3f kd;
-                while (ss >> value) {
-                    kd(i++) = stof(value);
-                }
-                if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setDiffuseColor(kd);
-                }
-            } else if (value == "Ks") {
-                int i = 0;
-                Eigen::Vector3f ks;
-                while (ss >> value) {
-                    ks(i++) = stof(value);
-                }
-                if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setSpecularColor(ks);
-                }
-            } else if (value == "Ke") {
-                int i = 0;
-                Eigen::Vector3f ke;
-                while (ss >> value) {
-                    ke(i++) = stof(value);
-                }
-                if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setEmissiveColor(ke);
-                }
-            } else if (value == "d") {
-                ss >> value;
-                if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setTransparency(stof(value));
-                }
-            } else if (value == "illum") {
-                ss >> value;
-                if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setIllumModel(stoi(value));
-                }
-            } else if (value == "map_Kd") {
-                ss >> value;
-                // normalize path
-                std::replace(value.begin(), value.end(), '\\', '/');
-                std::filesystem::path diffuse_texture = mtl_path.parent_path().append(value);
-                if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setDiffuseMap(importTexture(diffuse_texture, TextureContent::Color));
-                }
-            } else if (value == "map_Ks") {
-                ss >> value;
-                // normalize path
-                std::replace(value.begin(), value.end(), '\\', '/');
-                std::filesystem::path specular_texture = mtl_path.parent_path().append(value);
-                if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setSpecularMap(importTexture(specular_texture, TextureContent::Color));
-                }
-            } else if (value == "map_Bump") {
-                ss >> value;
-                // normalize path
-                std::replace(value.begin(), value.end(), '\\', '/');
-                std::filesystem::path bump_texture = mtl_path.parent_path().append(value);
-                if (auto mtl = mtls_[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    /// TODO: add bump texture support
-                }
-            } else if (value == "#") {
-                // comment in mtl file, skip it
-            } else {
-                VLogging.getLogger("Render").VWarning(".mtl keyword {} do not support yet", value);
-            }
+        if (!(ss >> value) || value == "#") {
+            continue;
+        }
+        if (value == "newmtl") {
+            ss >> value;
+            current = &phongs[value];
+        } else if (current == nullptr) {
+            VLogging.getLogger("Render").VWarning(".mtl keyword {} precedes newmtl", value);
+        } else if (value == "Kd") {
+            current->diffuse.head<3>() = readColor(ss);
+        } else if (value == "d" && ss >> value) {
+            current->diffuse.w() = stof(value);
+        } else if (value == "Ns" && ss >> value) {
+            current->exponent = stof(value);
+        } else if (value == "Ke") {
+            current->emissive = readColor(ss);
+        } else if (value == "map_Kd" && ss >> value) {
+            current->diffuse_map = importTextureFile(mapPath(mtl_path, value), render::TextureContent::Color);
+        } else if (value == "Ka" || value == "Ks" || value == "Ni" || value == "illum" || value == "map_Ks" ||
+                   value == "map_Bump") {
+            // These Phong terms have no counterpart in the metallic-roughness model.
+        } else {
+            VLogging.getLogger("Render").VWarning(".mtl keyword {} do not support yet", value);
         }
     }
-    mtl_stream.close();
+    for (const auto &[name, phong] : phongs) {
+        render::material::LitMaterialDesc desc = render::material::phongLitMaterial(phong.diffuse, phong.exponent);
+        desc.emissive = phong.emissive;
+        desc.base_color_map = phong.diffuse_map;
+        materials[name] = importedMaterial(render::material::makeLitMaterial(desc), name);
+    }
+    return materials;
 }
-
-} // namespace render
 
 ObjectLoader::ObjectLoader(std::filesystem::path file_path) : path_(std::move(file_path)) {}
 

@@ -1,6 +1,5 @@
 #include "assimp_adaptor.h"
-#include "asset/asset_service.h"
-#include "render/texture/asset/texture_asset_provider.h"
+#include "scene/material_import.h"
 #include "utils/format.hpp"
 #include "utils/option.hpp"
 
@@ -12,113 +11,51 @@ namespace vernon {
 
 namespace {
 
-render::Texture2D importTexture(const std::filesystem::path &path, render::TextureContent content) {
-    auto provider = asset::AssetService::provider<render::Texture2DProvider>();
-    if (!provider) {
-        VERNON_PANIC("Failed to query Texture2DProvider: {}", provider.unwrap_err());
-    }
-    auto imported = provider.unwrap().get().import(path, {}, {content, true});
-    if (!imported) {
-        VERNON_PANIC("Failed to import material Texture2D '{}': {}", path.string(), imported.unwrap_err());
-    }
-    return *std::move(imported).unwrap();
-}
+using render::material::LitMaterialDesc;
+using render::material::MaterialTexture;
 
-Option<utils::CopyOnWrite<render::PBRMaterial>> getPBRMaterial(const std::filesystem::path &base_path,
-                                                               const aiMaterial *ai_mat) {
-    auto pbr = utils::makeCopyOnWrite<render::PBRMaterial>();
-    pbr.sharedWrite()->setName(ai_mat->GetName().C_Str());
-    aiColor4D base_color;
-    bool has_base_color = false;
-    bool has_metallic_roughtness = false;
-    if (ai_mat->Get(AI_MATKEY_BASE_COLOR, base_color) == AI_SUCCESS) {
-        pbr.sharedWrite()->setBaseColorFactor(Eigen::Vector4f(base_color.r, base_color.g, base_color.b, base_color.a));
-        has_base_color = true;
-    }
-    float metallic = 0.9;
-    if (ai_mat->Get(AI_MATKEY_METALLIC_FACTOR, metallic) == AI_SUCCESS) {
-        has_metallic_roughtness = true;
-    }
-    float roughness = 0.2;
-    if (ai_mat->Get(AI_MATKEY_ROUGHNESS_FACTOR, roughness) == AI_SUCCESS) {
-        has_metallic_roughtness = true;
-    }
-    pbr.sharedWrite()->setRoughnessMetallic(roughness, metallic);
-    aiString tex_path;
-    if (ai_mat->GetTexture(aiTextureType_BASE_COLOR, 0, &tex_path) == AI_SUCCESS) {
-        std::filesystem::path base_color_texture = base_path.parent_path().append(tex_path.C_Str());
-        pbr.sharedWrite()->setAlbedoMap(importTexture(base_color_texture, render::TextureContent::Color));
-        has_base_color = true;
-    }
-    if (ai_mat->GetTexture(aiTextureType_NORMALS, 0, &tex_path) == AI_SUCCESS) {
-        std::filesystem::path normal_texture = base_path.parent_path().append(tex_path.C_Str());
-        pbr.sharedWrite()->setNormalMap(importTexture(normal_texture, render::TextureContent::Normal));
-    }
-    if (has_base_color | has_metallic_roughtness) {
-        return pbr;
-    }
-    return std::nullopt;
-}
-
-utils::CopyOnWrite<render::BlinnPhongMaterial> fallbackBlinnPhongMaterial(const std::filesystem::path &base_path,
-                                                                          const aiMaterial *ai_mat) {
-    auto blinnphong = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-    blinnphong.sharedWrite()->setName(ai_mat->GetName().C_Str());
+/// A metallic-roughness material when the file gives any of its terms, else its Phong terms.
+MaterialRef importMaterial(const std::filesystem::path &base_path, const aiMaterial *ai_mat) {
+    const auto map = [&](aiTextureType type, render::TextureContent content) -> Option<MaterialTexture> {
+        aiString tex_path;
+        if (ai_mat->GetTexture(type, 0, &tex_path) != AI_SUCCESS) {
+            return std::nullopt;
+        }
+        return importTextureFile(base_path.parent_path().append(tex_path.C_Str()), content);
+    };
     aiColor4D color;
-    if (ai_mat->Get(AI_MATKEY_COLOR_DIFFUSE, color) == AI_SUCCESS) {
-        blinnphong.sharedWrite()->setDiffuseColor(Eigen::Vector3f(color.r, color.g, color.b));
+    LitMaterialDesc desc;
+    const bool has_base_color = ai_mat->Get(AI_MATKEY_BASE_COLOR, color) == AI_SUCCESS;
+    if (has_base_color) {
+        desc.base_color = Eigen::Vector4f(color.r, color.g, color.b, color.a);
     }
-    if (ai_mat->Get(AI_MATKEY_COLOR_SPECULAR, color) == AI_SUCCESS) {
-        blinnphong.sharedWrite()->setSpecularColor(Eigen::Vector3f(color.r, color.g, color.b));
+    desc.metallic = 0.9F;
+    desc.roughness = 0.2F;
+    const bool has_metallic = ai_mat->Get(AI_MATKEY_METALLIC_FACTOR, desc.metallic) == AI_SUCCESS;
+    const bool has_roughness = ai_mat->Get(AI_MATKEY_ROUGHNESS_FACTOR, desc.roughness) == AI_SUCCESS;
+    desc.base_color_map = map(aiTextureType_BASE_COLOR, render::TextureContent::Color);
+    if (!has_base_color && !has_metallic && !has_roughness && !desc.base_color_map) {
+        Eigen::Vector4f diffuse = Eigen::Vector4f::Ones();
+        if (ai_mat->Get(AI_MATKEY_COLOR_DIFFUSE, color) == AI_SUCCESS) {
+            diffuse.head<3>() = Eigen::Vector3f(color.r, color.g, color.b);
+        }
+        ai_mat->Get(AI_MATKEY_OPACITY, diffuse.w());
+        f32 shininess = 32.0F;
+        ai_mat->Get(AI_MATKEY_SHININESS, shininess);
+        desc = render::material::phongLitMaterial(diffuse, shininess);
+        if (ai_mat->Get(AI_MATKEY_COLOR_EMISSIVE, color) == AI_SUCCESS) {
+            desc.emissive = Eigen::Vector3f(color.r, color.g, color.b);
+        }
+        desc.base_color_map = map(aiTextureType_DIFFUSE, render::TextureContent::Color);
     }
-    if (ai_mat->Get(AI_MATKEY_COLOR_AMBIENT, color) == AI_SUCCESS) {
-        blinnphong.sharedWrite()->setAmbientColor(Eigen::Vector3f(color.r, color.g, color.b));
-    }
-    if (ai_mat->Get(AI_MATKEY_COLOR_EMISSIVE, color) == AI_SUCCESS) {
-        blinnphong.sharedWrite()->setEmissiveColor(Eigen::Vector3f(color.r, color.g, color.b));
-    }
-    if (ai_mat->Get(AI_MATKEY_COLOR_REFLECTIVE, color) == AI_SUCCESS) {
-        /// TODO: add reflective color
-    }
-    if (ai_mat->Get(AI_MATKEY_COLOR_TRANSPARENT, color) == AI_SUCCESS) {
-        /// TODO: add transparent color
-    }
-    float transprency = 0;
-    if (ai_mat->Get(AI_MATKEY_TRANSPARENCYFACTOR, transprency) == AI_SUCCESS) {
-        blinnphong.sharedWrite()->setTransparency(transprency);
-    }
-    float shininess = 0;
-    if (ai_mat->Get(AI_MATKEY_SHININESS, shininess) == AI_SUCCESS) {
-        blinnphong.sharedWrite()->setShininess(shininess);
-    }
-    float ior = 1.0f;
-    if (ai_mat->Get(AI_MATKEY_REFRACTI, ior) == AI_SUCCESS) {
-        blinnphong.sharedWrite()->setNi(ior);
-    }
-    aiString tex_path;
-    if (ai_mat->GetTexture(aiTextureType_DIFFUSE, 0, &tex_path) == AI_SUCCESS) {
-        std::filesystem::path diffuse_texture = base_path.parent_path().append(tex_path.C_Str());
-        blinnphong.sharedWrite()->setDiffuseMap(importTexture(diffuse_texture, render::TextureContent::Color));
-    }
-    if (ai_mat->GetTexture(aiTextureType_SPECULAR, 0, &tex_path) == AI_SUCCESS) {
-        std::filesystem::path specular_texture = base_path.parent_path().append(tex_path.C_Str());
-        blinnphong.sharedWrite()->setSpecularMap(importTexture(specular_texture, render::TextureContent::Color));
-    }
-    return blinnphong;
+    desc.normal_map = map(aiTextureType_NORMALS, render::TextureContent::Normal);
+    return importedMaterial(render::material::makeLitMaterial(desc), ai_mat->GetName().C_Str());
 }
 
 template <typename MeshTy>
 void assignMaterial(const std::filesystem::path &path, const aiMesh *ai_mesh, SurfaceMeshComponent<MeshTy> *mesh_comp,
                     const aiScene *ai_scene) {
-    int mat_idx = ai_mesh->mMaterialIndex;
-    const aiMaterial *ai_mat = ai_scene->mMaterials[mat_idx];
-    auto pbr = getPBRMaterial(path, ai_mat);
-    if (!pbr.has_value()) {
-        auto blinnphong = fallbackBlinnPhongMaterial(path, ai_mat);
-        mesh_comp->setMaterial(blinnphong);
-    } else {
-        mesh_comp->setMaterial(pbr.value());
-    }
+    mesh_comp->setMaterial(importMaterial(path, ai_scene->mMaterials[ai_mesh->mMaterialIndex]));
 }
 
 void buildSurfaceMesh(const aiMesh *ai_mesh, geometry::NonDeformableMesh *smesh) {

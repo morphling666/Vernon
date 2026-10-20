@@ -22,9 +22,10 @@ public:
     using FrameReader = std::function<void(const render::Texture2D &)>;
 
     /// Installs a renderer in the current ImGui context, whose SDL3 platform backend must be initialized.
-    /// `device_context` is the OpenGL context the RHI device runs on.
+    /// `device_context` is the OpenGL context the RHI device runs on. Without `vsync` the main window presents as soon
+    /// as it is drawn.
     static Result<std::unique_ptr<UiRenderer>, std::string> install(SDL_Window *main_window,
-                                                                    SDL_GLContextState *device_context);
+                                                                    SDL_GLContextState *device_context, bool vsync);
     UiRenderer(const UiRenderer &) = delete;
     UiRenderer &operator=(const UiRenderer &) = delete;
     /// Destroys the platform windows, the surfaces and the textures, then uninstalls itself.

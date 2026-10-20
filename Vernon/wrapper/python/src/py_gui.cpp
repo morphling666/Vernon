@@ -67,4 +67,9 @@ void PyApplication::removeSystem(PySystemHandle system) {
 
 void PyApplication::run() { app_.run(); }
 
+void PyApplication::shutdown() {
+    app_.removeAllSystems();
+    systems_.clear();
+}
+
 } // namespace vernon

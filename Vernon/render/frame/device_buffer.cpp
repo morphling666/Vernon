@@ -34,21 +34,26 @@ Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::upload(const vo
     return Ok(std::move(result));
 }
 
-program::ProgramBufferBinding table(const std::shared_ptr<DeviceBuffer> &buffer, VernonDataType dtype, u64 rows,
-                                    u64 columns) {
+program::ProgramBufferBinding table(const std::shared_ptr<DeviceBuffer> &buffer, VernonDataType dtype,
+                                    std::vector<u64> shape) {
     constexpr i64 element_bytes = 4;
     if (dtype != VERNON_DATA_F32 && dtype != VERNON_DATA_U32 && dtype != VERNON_DATA_I32) {
         utils::raw_panic("a device buffer table holds 4-byte elements");
     }
-    if (rows * std::max<u64>(columns, 1) * element_bytes > buffer->byteSize()) {
+    std::vector<i64> byte_strides(shape.size());
+    i64 stride = element_bytes;
+    for (usize axis = shape.size(); axis-- > 0;) {
+        byte_strides[axis] = stride;
+        stride *= static_cast<i64>(shape[axis]);
+    }
+    if (static_cast<u64>(stride) > buffer->byteSize()) {
         utils::raw_panic("a device buffer table does not fit in its buffer");
     }
     program::ProgramBufferBinding binding;
     binding.buffer = buffer->handle();
     binding.dtype = dtype;
-    binding.shape = columns == 0 ? std::vector<u64>{rows} : std::vector<u64>{rows, columns};
-    binding.byte_strides = columns == 0 ? std::vector<i64>{element_bytes}
-                                        : std::vector<i64>{static_cast<i64>(columns) * element_bytes, element_bytes};
+    binding.shape = std::move(shape);
+    binding.byte_strides = std::move(byte_strides);
     binding.byte_size = buffer->byteSize();
     binding.retained_resource = buffer;
     return binding;

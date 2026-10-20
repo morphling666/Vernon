@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import vernon_dsl as vd
 
+from .common import xyz
 from .surface import VertexInputs
 
 
@@ -24,11 +25,21 @@ def read3(
     return vd.Vector([table[row, 0], table[row, 1], table[row, 2]])
 
 
+@vd.func
+def read4(
+    table: vd.TensorView[vd.f32, (vd.dyn, 4), vd.read], row: vd.u32
+) -> vd.Vector[vd.f32, 4]:
+    return vd.Vector(
+        [table[row, 0], table[row, 1], table[row, 2], table[row, 3]]
+    )
+
+
 @vd.binding_group
 class StaticMesh:
     index_range: IndexRange
     positions: vd.TensorView[vd.f32, (vd.dyn, 3), vd.read]
     normals: vd.TensorView[vd.f32, (vd.dyn, 3), vd.read]
+    tangents: vd.TensorView[vd.f32, (vd.dyn, 4), vd.read]
     uvs: vd.TensorView[vd.f32, (vd.dyn, 2), vd.read]
     indices: vd.TensorView[vd.u32, (vd.dyn,), vd.read]
 
@@ -43,6 +54,7 @@ class StaticMesh:
         return VertexInputs(
             read3(self.positions, v),
             read3(self.normals, v),
+            read4(self.tangents, v),
             vd.Vector([self.uvs[v, 0], self.uvs[v, 1]]),
         )
 
@@ -116,6 +128,7 @@ class SkinnedMesh:
         return VertexInputs(
             self.skin(v, rest.position, 1.0),
             self.skin(v, rest.normal, 0.0),
+            vd.Vector([self.skin(v, xyz(rest.tangent), 0.0), rest.tangent[3]]),
             rest.uv,
         )
 

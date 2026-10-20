@@ -1,13 +1,19 @@
 #include "py_scene.h"
-#include "backends/runtime.h"
 #include "render/camera.h"
-#include "render/pass/csm.h"
-#include "render/pass/environment_pass.h"
-#include "render/pass/forward_shading.h"
-#include "render/pass/terrain_pass.h"
+#include "utils/format.hpp"
+
+#include <array>
+#include <stdexcept>
 
 namespace vernon {
-PyScene::PyScene(std::string name, PyGUI *py_gui) : scene_(std::move(name)), render_sys_(&scene_) {
+namespace {
+
+// The viewport's size until its window reports one.
+constexpr std::array<u32, 2> initial_viewport_extent{1280, 720};
+
+} // namespace
+
+PyScene::PyScene(std::string name, PyGUI *py_gui) : scene_(std::move(name)) {
     setupScene();
     setupUI(py_gui->getGUI());
 }
@@ -22,20 +28,14 @@ void PyScene::addCamera(PyCamera *camera) {
     scene_.activeCameraById(id);
 }
 
-void PyScene::addTerrain(PyPlanet *planet) {
-    // renderer_ = std::make_unique<render::PlanetRenderer>(&planet->getPlanet());
-    // planet_pass_ = render_sys_.buildRenderPass<render::PlanetRenderPass>(scene_.renderContext(), renderer_.get());
-
-    // render_sys_.addDependency(shading_pass_, planet_pass_);
+void PyScene::render() {
+    auto rendered = viewport_->render();
+    if (!rendered) {
+        throw std::runtime_error(rendered.unwrap_err());
+    }
 }
 
-void PyScene::updateAnchor(f64 lat, f64 lon, f64 alt) { planet_pass_->update(GlobalPosition{lat, lon, alt}); }
-
-void PyScene::render() { render_sys_.update(); }
-
 void PyScene::setupScene() {
-    scene_.initScene();
-
     std::shared_ptr<DirectionalLight> sun_light =
         std::make_shared<DirectionalLight>(Eigen::Vector3f(0, 1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
     scene_.addLight(sun_light);
@@ -46,40 +46,19 @@ void PyScene::setupScene() {
     PerspCameraParam param;
     param.eye = Eigen::Vector3f(0.0f, -2.0f, 0.0f);
     param.focus = Eigen::Vector3f(0, 0, 0);
-    param.width = scene_.width();
-    param.height = scene_.height();
+    param.width = static_cast<float>(initial_viewport_extent[0]);
+    param.height = static_cast<float>(initial_viewport_extent[1]);
     param.z_near = z_near;
     param.z_far = z_far;
     auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
     CameraId id = scene_.addCamera(default_camera);
     scene_.activeCameraById(id);
-    // setup render pass
-    // std::array<std::string, 6> faces{
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posx.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negx.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posy.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negy.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posz.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negz.jpg",
-    // };
-    render::MeshPreProcessor &prep = render_sys_.preprocessor();
-    // cubemap
-    cubemap_pass_ =
-        render_sys_.buildRenderPass<render::CubeMapEnvironmentPass>(scene_.renderContext(), "cubemaps/skybox");
-    shadow_pass_ =
-        render_sys_.buildRenderPass<render::ShadowMapPass>(scene_.renderContext(), sun_light.get(), &prep, 2048, 2048);
-    shading_pass_ = render_sys_.buildRenderPass<render::ForwardPass>(
-        scene_.renderContext(), &prep, shadow_pass_->lightVPPort(), shadow_pass_->shadowMapPort());
 
-    cubemap_pass_->prolog = [this]() {
-        auto resumed = backend::Runtime::immediate().resume();
-        if (!resumed) {
-            VERNON_PANIC("Failed to resume Scene render target: {}", resumed.unwrap_err());
-        }
-    };
-    render_sys_.addDependency(shadow_pass_, cubemap_pass_);
-    render_sys_.addDependency(cubemap_pass_, shading_pass_);
-    // render_sys_.addDependency(shadow_pass, shading_pass);
+    auto viewport = SceneViewport::create(scene_, initial_viewport_extent, "cubemaps/skybox");
+    if (!viewport) {
+        throw std::runtime_error(viewport.unwrap_err());
+    }
+    viewport_ = std::move(viewport).unwrap();
 }
 
 void PyScene::setupUI(GUI &gui) {
@@ -95,28 +74,16 @@ void PyScene::setupUI(GUI &gui) {
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene_.getActiveCamera());
         camera->setPerspective(M_PI / 4, width, height, camera->zNear(), camera->zFar());
-        Eigen::Vector2f resolution = event.new_size.cwiseProduct(gui.dpi());
-        scene_.resize(resolution.x(), resolution.y());
-        // gbuffer_pass->resize(resolution.x(), resolution.y());
-        // ao_pass->resize(resolution.x(), resolution.y());
+        const Eigen::Vector2f resolution = event.new_size.cwiseProduct(gui.dpi()).cwiseMax(1.0F);
+        auto resized = viewport_->resize({static_cast<u32>(resolution.x()), static_cast<u32>(resolution.y())});
+        if (!resized) {
+            VERNON_PANIC("Failed to resize the Python scene viewport: {}", resized.unwrap_err());
+        }
     });
     VisualEffect &win_visual = window->visual();
 
-    // Display the Scene render target.
     win_visual.addVisualCallback([this, &gui](const Painter &painter) {
-        Rectangle rect;
-        rect.uv_min = Eigen::Vector2f(0, 1);
-        rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene_.displayTarget().color(0));
-        // painter.fillRectImage(rect, ao_pass->ssaoTexture());
-        // painter.fillRectImage(rect, ao_pass->ssaoBlurTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->normalTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->positionTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->visibilityTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->depthTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->albedoTexture());
-        // painter.fillRectImage(rect, bloom_pass->bloomTexture());
-        // painter.fillRectImage(rect, scene_system->shadow_pass->getShadowTexture(0));
+        painter.fillRectImage(Rectangle(), viewport_->display());
         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
         painter.fillRectText(text_rect, utils::format("fps: {}", gui.fps()));
     });

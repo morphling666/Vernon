@@ -20,17 +20,13 @@ createTextureResource(TextureStorage &storage, const TextureCreateInfo &info, co
 class TextureTrait {
 public:
     bool valid() const { return resource_ != nullptr && resource_->valid(); }
-    u32 textureId() const;
     Result<DeviceTextureHandle, std::string> deviceHandle() const;
     Result<DeviceTextureViewHandle, std::string> deviceViewHandle() const;
     Result<DeviceSamplerHandle, std::string> deviceSamplerHandle() const;
 
-    void bindTexture(u32 texture_unit) const;
-    static void bindTexture(u32 texture_unit, u32 target_type, u32 texture_id);
     void releaseTexture() { resource_.reset(); }
 
-    /// None for compatibility textures adopted from raw OpenGL objects, which have no storage view.
-    Option<TextureDimension> dimension() const { return dimension_; }
+    TextureDimension dimension() const { return dimension_; }
     const std::shared_ptr<TextureResource> &resource() const { return resource_; }
     TextureStorage *storageOwner() const { return resource_ != nullptr ? resource_->owner : nullptr; }
     StorageTextureHandle storageHandle() const {
@@ -40,20 +36,16 @@ public:
     virtual ~TextureTrait() = default;
 
 protected:
-    TextureTrait() = default;
     explicit TextureTrait(TextureDimension dimension) : dimension_(dimension) {}
     TextureTrait(const TextureTrait &) = default;
     TextureTrait &operator=(const TextureTrait &) = default;
     TextureTrait(TextureTrait &&) noexcept = default;
     TextureTrait &operator=(TextureTrait &&) noexcept = default;
 
-    void adoptCompatibilityTexture(u32 texture_id, u32 texture_target);
-
     std::shared_ptr<TextureResource> resource_;
-    u32 compatibility_target_{};
 
 private:
-    Option<TextureDimension> dimension_;
+    TextureDimension dimension_;
 };
 
 /// Storage-backed texture of one dimension. `Descriptor` and `Upload` are the user-facing shape and region types;
@@ -232,17 +224,6 @@ using TextureCubeMap = TypedTexture<TextureCubeMapDescriptor, TextureCubeUploadD
 using Texture2DArray = TypedTexture<Texture2DArrayDescriptor, Texture2DArrayUploadDescriptor, SamplerDescriptor2D>;
 using TextureCubeArray =
     TypedTexture<TextureCubeArrayDescriptor, TextureCubeArrayUploadDescriptor, SamplerDescriptor3D>;
-
-class TextureBuffer : public TextureTrait {
-public:
-    TextureBuffer() = default;
-    TextureBuffer(const TextureBuffer &) = default;
-    TextureBuffer(TextureBuffer &&) noexcept = default;
-    TextureBuffer &operator=(const TextureBuffer &) = default;
-    TextureBuffer &operator=(TextureBuffer &&) noexcept = default;
-
-    void create(u32 buffer_id, u32 internal_format);
-};
 
 } // namespace vernon::render
 

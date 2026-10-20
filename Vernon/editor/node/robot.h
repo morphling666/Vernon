@@ -29,17 +29,6 @@ protected:
     void fillList(void *obj, GUI &gui, UIElement *elem, const Field &field) override;
 };
 
-class MaterialAdaptor : public InspectorAdaptor {
-public:
-    using InspectorAdaptor::InspectorAdaptor;
-
-protected:
-    void fillFloat(void *obj, GUI &gui, UIElement *elem, const Field &field) override;
-    void fillColor2(void *obj, GUI &gui, UIElement *elem, const Field &field) override;
-    void fillColor3(void *obj, GUI &gui, UIElement *elem, const Field &field) override;
-    void fillColor4(void *obj, GUI &gui, UIElement *elem, const Field &field) override;
-};
-
 class MeshAdaptor : public PrimitiveAdaptor {
 public:
     using PrimitiveAdaptor::PrimitiveAdaptor;

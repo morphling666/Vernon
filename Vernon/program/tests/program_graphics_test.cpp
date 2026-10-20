@@ -1,11 +1,9 @@
 #include "asset/asset_service.h"
-#include "backends/OpenGL/opengl_impl.h"
 #include "backends/runtime.h"
 #include "program/core/program_binding.h"
 #include "program/core/program_invocation.h"
 #include "program/core/program_provider.h"
-#include "render/pass/environment_pass.h"
-#include "render/render_pass.h"
+#include "render/frame/device_buffer.h"
 #include "render/texture/texture.h"
 #include "render/texture/texture_storage.h"
 #include "tests/common.h"
@@ -39,11 +37,9 @@ protected:
         ProgramGraphicsTest::SetUp();
         pass_ = resolveTestProgram("opengl_recorded_opaque", "tests/recorded_opaque");
         blended_ = resolveTestProgram("opengl_recorded_blended", "tests/recorded_blended");
-        render::AttributeStream stream;
-        stream.layout.stride = 2 * sizeof(f32);
-        stream.layout.count = 3;
-        stream.base_ptr = full_triangle.data();
-        vertices_.createStreamBuffer(stream);
+        auto vertices = render::DeviceBuffer::upload(full_triangle.data(), sizeof(full_triangle), alignof(f32));
+        ASSERT_TRUE(vertices) << vertices.unwrap_err();
+        vertices_ = std::move(vertices).unwrap();
         render::Texture2DDescriptor descriptor;
         descriptor.size = {16, 16};
         descriptor.format = render::TextureFormat::RGBA8UNorm;
@@ -51,15 +47,7 @@ protected:
         ASSERT_TRUE(target_.createTexture(render::defaultResidentStorage(), descriptor, {}));
     }
 
-    program::ProgramBufferBinding position() const {
-        program::ProgramBufferBinding binding;
-        binding.buffer = vertices_.bufferHandle();
-        binding.shape = {3, 2};
-        binding.byte_strides = {2 * sizeof(f32), sizeof(f32)};
-        binding.byte_size = vertices_.byteSize();
-        binding.retained_resource = std::make_shared<render::StreamBufferObject>(vertices_);
-        return binding;
-    }
+    program::ProgramBufferBinding position() const { return render::table(vertices_, VERNON_DATA_F32, {3, 2}); }
 
     std::shared_ptr<const program::ProgramSealedBindingSet>
     tintSet(const std::shared_ptr<const program::ProgramGraphicsPipeline> &pipeline, std::array<f32, 4> tint) const {
@@ -101,7 +89,7 @@ protected:
 
     std::shared_ptr<program::ProgramExecutable> pass_;
     std::shared_ptr<program::ProgramExecutable> blended_;
-    render::StreamBufferObject vertices_;
+    std::shared_ptr<render::DeviceBuffer> vertices_;
     render::Texture2D target_;
 };
 
@@ -241,12 +229,8 @@ TEST_F(ProgramGraphicsTest, LoadsAndInvokesGraphicsProgram) {
     ASSERT_TRUE(executable) << executable.unwrap_err();
 
     const std::array<float, 6> positions{-0.75F, -0.75F, 0.75F, -0.75F, 0.0F, 0.75F};
-    render::AttributeStream stream;
-    stream.layout.stride = 2 * sizeof(float);
-    stream.layout.count = 3;
-    stream.base_ptr = positions.data();
-    render::StreamBufferObject vertices;
-    vertices.createStreamBuffer(stream);
+    auto vertices = render::DeviceBuffer::upload(positions.data(), sizeof(positions), alignof(float));
+    ASSERT_TRUE(vertices) << vertices.unwrap_err();
 
     render::Texture2DDescriptor descriptor;
     descriptor.size = {32, 32};
@@ -256,14 +240,8 @@ TEST_F(ProgramGraphicsTest, LoadsAndInvokesGraphicsProgram) {
     ASSERT_TRUE(target.createTexture(render::defaultResidentStorage(), descriptor, {}));
 
     program::ProgramBindingSet bindings(executable.unwrap());
-    program::ProgramBufferBinding position;
-    position.buffer = vertices.bufferHandle();
-    position.dtype = VERNON_DATA_F32;
+    program::ProgramBufferBinding position = render::table(vertices.unwrap(), VERNON_DATA_F32, {3, 2});
     position.access = VERNON_ACCESS_READ;
-    position.shape = {3, 2};
-    position.byte_strides = {2 * sizeof(float), sizeof(float)};
-    position.byte_size = vertices.byteSize();
-    position.retained_resource = std::make_shared<render::StreamBufferObject>(vertices);
     ASSERT_TRUE(bindings.bind("position", position));
     ASSERT_TRUE(bindings.validate());
     ASSERT_FALSE(bindings.bind("missing", position));
@@ -294,30 +272,6 @@ TEST_F(ProgramGraphicsTest, LoadsAndInvokesGraphicsProgram) {
     // The triangle's base is along the bottom: row 0 is the top, at normalized device y = +1.
     EXPECT_GT(pixels.at<cv::Vec4b>(26, 6)[2], 200);
     EXPECT_LT(pixels.at<cv::Vec4b>(5, 6)[2], 50);
-}
-
-TEST_F(ProgramGraphicsTest, InvokesCookedCubeMapProgramThroughRenderPass) {
-    Scene scene("CubeMap Program integration");
-    scene.resize(64, 64);
-    PerspCameraParam parameters;
-    parameters.eye = Eigen::Vector3f(0.0F, 0.0F, 3.0F);
-    parameters.focus = Eigen::Vector3f::Zero();
-    parameters.width = 64.0F;
-    parameters.height = 64.0F;
-    auto camera = std::make_shared<PerspectiveCamera>(parameters);
-    const CameraId camera_id = scene.addCamera(camera);
-    scene.activeCameraById(camera_id);
-
-    render::CubeMapEnvironmentPass pass(scene.renderContext(), "cubemaps/skybox");
-    glViewport(0, 0, scene.width(), scene.height());
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    while (glGetError() != GL_NO_ERROR) {
-    }
-    pass.render();
-    EXPECT_EQ(glGetError(), GL_NO_ERROR);
-    ASSERT_TRUE(pass.setCubeMap("cubemaps/skybox"));
-    pass.render();
-    EXPECT_EQ(glGetError(), GL_NO_ERROR);
 }
 
 } // namespace

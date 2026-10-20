@@ -7,6 +7,8 @@
 #include "utils/types.h"
 #include "utils/utils.h"
 
+#include <algorithm>
+
 namespace vernon::geometry {
 
 /// \brief simplex, simplex-0 is point, simplex-1 is linesegemnt, simplex-2 is triangle,...
@@ -248,12 +250,19 @@ public:
     T area() const {
         Eigen::Vector<T, DIM> u = Simplex<T, 2, DIM>::data_.col(1) - Simplex<T, 2, DIM>::data_.col(0);
         Eigen::Vector<T, DIM> v = Simplex<T, 2, DIM>::data_.col(2) - Simplex<T, 2, DIM>::data_.col(0);
-        Eigen::Matrix<T, 2, 2> G;
-        G(0, 0) = u.dot(u);
-        G(0, 1) = u.dot(v);
-        G(1, 0) = v.dot(u);
-        G(1, 1) = v.dot(v);
-        return 0.5 * std::sqrt(G.determinant());
+        if constexpr (DIM == 2) {
+            return T(0.5) * std::abs((u.x() * v.y()) - (u.y() * v.x()));
+        } else if constexpr (DIM == 3) {
+            return T(0.5) * u.cross(v).norm();
+        } else {
+            Eigen::Matrix<T, 2, 2> G;
+            G(0, 0) = u.dot(u);
+            G(0, 1) = u.dot(v);
+            G(1, 0) = v.dot(u);
+            G(1, 1) = v.dot(v);
+            // The Gram determinant cancels catastrophically near degeneracy and can round below zero.
+            return T(0.5) * std::sqrt(std::max(G.determinant(), T(0)));
+        }
     }
 
 private:

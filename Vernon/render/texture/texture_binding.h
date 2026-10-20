@@ -28,17 +28,13 @@ constexpr VernonTextureDimension programTextureDimension(TextureDimension dimens
 
 /// Binds the texture's default view; the binding keeps the GPU allocation alive.
 inline Result<program::ProgramImageBinding, std::string> programImageBinding(const TextureTrait &texture) {
-    const Option<TextureDimension> dimension = texture.dimension();
-    if (!dimension) {
-        return Err("Compatibility textures cannot be bound to a Program");
-    }
     auto view = texture.deviceViewHandle();
     if (!view) {
         return Err(std::move(view).unwrap_err());
     }
     program::ProgramImageBinding binding;
     binding.view = view.unwrap();
-    binding.dimension = programTextureDimension(*dimension);
+    binding.dimension = programTextureDimension(texture.dimension());
     binding.retained_resource = texture.resource();
     return Ok(std::move(binding));
 }

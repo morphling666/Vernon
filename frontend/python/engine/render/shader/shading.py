@@ -17,6 +17,10 @@ class DefaultLit:
     metallic: vd.f32
     roughness: vd.f32
     normal: vd.Vector[vd.f32, 3]
+    # Fraction of the ambient light that reaches the surface; direct light is
+    # occluded by the shadow map instead.
+    occlusion: vd.f32
+    emissive: vd.Vector[vd.f32, 3]
     opacity: vd.f32
 
     @vd.func
@@ -56,8 +60,8 @@ class DefaultLit:
             * INV_PI
         )
         direct = (diffuse + specular) * xyz(lighting.radiance) * n_dot_l
-        ambient = xyz(lighting.ambient) * self.base_color
-        return vd.Vector([direct + ambient, self.opacity])
+        ambient = xyz(lighting.ambient) * self.base_color * self.occlusion
+        return vd.Vector([direct + ambient + self.emissive, self.opacity])
 
 
 @vd.struct

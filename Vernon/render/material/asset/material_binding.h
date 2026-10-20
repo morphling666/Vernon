@@ -15,6 +15,9 @@ namespace vernon::render::material {
 /// Prefix of the boundary slots the context templates give the surface binding group.
 inline constexpr std::string_view material_slot_prefix = "material.";
 
+/// The material sampler object that parses back to `sampler`.
+nlohmann::json samplerJson(const SamplerDescriptor2D &sampler);
+
 /// Loads the material Program of `context` and selects the variant for `geometry`, a geometry kind identity such as
 /// `static_mesh_geometry`.
 Result<std::shared_ptr<program::ProgramExecutable>, std::string>

@@ -1,6 +1,8 @@
 #include "geometry/common/common.hpp"
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 using namespace vernon::geometry;
 
 using Line3f = Line<float, 3>;
@@ -101,6 +103,17 @@ TEST(CommonPrimitiveTest, TriangleAreaNonRight) {
     Triangle3f tri(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(2, 0, 0), Eigen::Vector3f(1, 2, 0));
     float a = tri.area();
     EXPECT_NEAR(a, 2.f, k_tolerance);
+}
+
+TEST(CommonPrimitiveTest, CollinearTrianglesHaveZeroArea) {
+    for (int step = 1; step <= 64; ++step) {
+        const Eigen::Vector3f direction = Eigen::Vector3f(0.1F, 0.7F, 1.3F) * static_cast<float>(step) * 0.37F;
+        Triangle3f tri(Eigen::Vector3f(0.3F, -0.2F, 0.9F), Eigen::Vector3f(0.3F, -0.2F, 0.9F) + direction,
+                       Eigen::Vector3f(0.3F, -0.2F, 0.9F) + (direction * 2.9F));
+        const float a = tri.area();
+        EXPECT_TRUE(std::isfinite(a)) << "step " << step;
+        EXPECT_NEAR(a, 0.F, 1e-3F) << "step " << step;
+    }
 }
 
 // --- Simplex isDegenerate (extra cases) ---

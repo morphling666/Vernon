@@ -121,7 +121,7 @@ public:
         return node;
     }
     void removeSystem(SystemBase *system) {
-        enqueue([&, this]() {
+        enqueue([system, this]() {
             auto it = ptr_to_pos.find(system);
             if (it != ptr_to_pos.end()) {
                 size_t offset = it->second;
@@ -165,11 +165,16 @@ public:
     /// \brief advance every frame by `step` instead of the wall-clock time since the previous frame; `none` restores
     /// the wall clock
     void setFixedFrameStep(Option<Duration> step) { fixed_frame_step = step; }
+    /// \brief destroy every system now, and restart the frame time
     void reset() {
+        // Pending removals must not outlive the systems: a later system allocated at a freed address would match one.
+        flushAll();
         first_execute = true;
         frame_time = Duration{0};
         need_sort = true;
         graph.clear();
+        topo_sort.clear();
+        tick_groups.clear();
         systems.clear();
         ptr_to_pos.clear();
     }

@@ -2,6 +2,7 @@
 #define VERNON_SCENE_PLANET_ACTOR_H
 
 #include "procedual_generator/landscape.h"
+#include "render/texture/texture.h"
 
 namespace vernon {
 class Scene;

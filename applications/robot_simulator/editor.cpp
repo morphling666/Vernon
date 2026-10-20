@@ -2,8 +2,6 @@
 #include "arch/ui_system/dialog.h"
 #include "arch/ui_system/menu_bar.h"
 #include "arch/ui_system/tree_view.h"
-#include "asset/asset_service.h"
-#include "backends/runtime.h"
 #include "camera_control.h"
 #include "editor/module_lib.h"
 #include "editor/node/robot.h"
@@ -24,19 +22,12 @@
 #include "physics_engine/simulator.h"
 #include "procedual_generator/landscape.h"
 #include "quadruped/little_dog.h"
-#include "render/pass/bloom.h"
-#include "render/pass/bound_renderer.h"
-#include "render/pass/coord_shading.h"
-#include "render/pass/deferred_shading.h"
-#include "render/pass/environment_pass.h"
-#include "render/pass/outline_pass.h"
-#include "render/pass/ssao.h"
-#include "render/texture/asset/texture_asset_provider.h"
 #include "robotics/robot.h"
 #include "robotics/urdf_loader.h"
 #include "scene/component/mesh_component.h"
 #include "scene/gltf_adaptor.h"
 #include "scene/importer.h"
+#include "scene/material_import.h"
 #include "utils/format.hpp"
 #include <cstdlib>
 #include <memory>
@@ -46,67 +37,23 @@
 namespace vernon {
 namespace {
 
-render::Texture2D loadCheckerTexture() {
-    auto provider = asset::AssetService::provider<render::Texture2DProvider>();
-    if (!provider) {
-        VERNON_PANIC("Failed to query Texture2DProvider: {}", provider.unwrap_err());
-    }
-    auto loaded = provider.unwrap().get().import(vernon_base_dir + "assets/tests/models/gltf/cube/checker.png", {},
-                                                 {render::TextureContent::Color, true});
-    if (!loaded) {
-        VERNON_PANIC("Failed to import checker Texture2D: {}", loaded.unwrap_err());
-    }
-    return *std::move(loaded).unwrap();
+// The viewport's size until its window reports one.
+constexpr std::array<u32, 2> initial_viewport_extent{1280, 720};
+
+MaterialRef checkerTileMaterial() {
+    render::material::LitMaterialDesc desc = render::material::phongLitMaterial();
+    desc.base_color_map =
+        importTextureFile(vernon_base_dir + "assets/tests/models/gltf/cube/checker.png", render::TextureContent::Color);
+    return importedMaterial(render::material::makeLitMaterial(desc), "checker tile");
 }
 
 } // namespace
 
-EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light) : render::RenderSystem(scene) {
-    // setup render pass
-    // std::array<std::string, 6> faces{
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posx.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negx.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posy.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negy.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posz.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negz.jpg",
-    // };
-    render::MeshPreProcessor &prep = preprocessor();
-    // cubemap
-    auto *cubemap_pass = buildRenderPass<render::CubeMapEnvironmentPass>(scene->renderContext(), "cubemaps/skybox");
-    // std::shared_ptr<render::BloomPass> bloom_pass = render_graph.buildPass<render::BloomPass>(2048, 2048, 2);
-    // forward pass, shadow pass + cubmap pass shading pass
-    // shading_pass = scene->buildRenderPass<render::ForwardShading>(scene->renderContext(), scene->meshPass());
-    // shadow_pass = scene->buildRenderPass<render::CascadedShadowMapPass>(scene->renderContext(), scene->meshPass(),
-    //                                                                     sun_light, 2048, 2048);
-    shadow_pass_ = buildRenderPass<render::ShadowMapPass>(scene->renderContext(), sun_light, &prep, 2048, 2048);
-    shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), &prep, shadow_pass_->lightVPPort(),
-                                                         shadow_pass_->shadowMapPort());
-    // shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
-    // auto *bvh_pass = buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
-    // auto *coord_pass = buildRenderPass<render::CoordinatorRenderPass>(scene->renderContext(),
-    // scene->getCoordinator()); auto *outline_pass = buildRenderPass<render::OutlinePass>(scene->renderContext(),
-    // scene->getMeshPass());
-    //  shading_pass = scene->buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
-    //  std::shared_ptr<render::GeometryPass> gbuffer_pass =
-    //      render_graph.buildPass<render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
-    //  std::shared_ptr<render::LightingPass> light_pass =
-    //      render_graph.buildPass<render::LightingPass>(scene->renderContext(), gbuffer_pass, scene->framebuffer());
-    //  std::shared_ptr<render::SSAOPass> ao_pass = render_graph.buildPass<render::SSAOPass>(gbuffer_pass);
-    cubemap_pass->prolog = [this, scene]() {
-        // After shadow, rebind the Scene target (old path: framebuffer.bind()).
-        auto resumed = backend::Runtime::immediate().resume();
-        if (!resumed) {
-            VERNON_PANIC("Failed to resume Scene render target: {}", resumed.unwrap_err());
-        }
-    };
-
-    addDependency(shadow_pass_, cubemap_pass);
-    // addDependency(cubemap_pass, shading_pass);
-    addDependency(cubemap_pass, shading_pass_);
-    // addDependency(shading_pass_, bvh_pass);
-    // addDependency(shading_pass_, outline_pass);
-    // addDependency(shading_pass_, coord_pass);
+void ViewportSystem::update() {
+    auto rendered = viewport_->render();
+    if (!rendered) {
+        VERNON_PANIC("Failed to render the editor viewport: {}", rendered.unwrap_err());
+    }
 }
 
 SimulationSystem::SimulationSystem(Scene *scene) : scene_(scene) {}
@@ -141,7 +88,6 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     // CapsuleMeshCreator creator(0.2, 0.1);
     // creator.build(capsule_geo.get());
     // pen_geo_comp->setMesh(capsule_geo);
-    // pen_geo_comp->setMaterial(utils::makeCopyOnWrite<render::BlinnPhongMaterial>());
     // auto *pen_cld_comp = pen->addColliderComponent<CapsuleColliderComponent<float, 3>>();
     // auto capsule_cld = std::make_shared<geometry::CapsuleCollider3f>(0.2, 0.1);
     // pen_cld_comp->setCollider(capsule_cld);
@@ -174,9 +120,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     cld_comp->setCollider(cld);
     // auto *rigid_body = ground->setPhysicsBody<physics::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsBody<physics::Particle>(ground.get());
-    auto tile = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-    tile.sharedWrite()->setDiffuseMap(loadCheckerTexture());
-    plane_comp->setMaterial(tile);
+    plane_comp->setMaterial(checkerTileMaterial());
     // collidable but no update
     ground->freeze() = true;
     scene_->addObject(ground);
@@ -207,9 +151,9 @@ void SimulationSystem::fixedUpdate() {
 
 void SimulationSystem::update() {}
 
-RobotSim::RobotSim()
+RobotSim::RobotSim(bool vsync)
     : Application("Vernon", 1280, 720,
-                  GUIConfig{Resizable, vernon_base_dir + "applications/robot_simulator/imgui.ini"}),
+                  GUIConfig{Resizable, vernon_base_dir + "applications/robot_simulator/imgui.ini", -1, vsync}),
       fsm_(BaseState), scene_("Scene") {
     // imgui ini config setup
     GUI &gui = *getGUI();
@@ -369,6 +313,17 @@ RobotSim::RobotSim()
     toolbar_window->addChild(arrow_btn);
     toolbar_window->addChild(double_arrow_btn);
     toolbar_window->addChild(torus_btn);
+    for (const auto &[label, operation] :
+         {std::pair{"Move", GizmoOperation::Translate}, std::pair{"Rotate", GizmoOperation::Rotate},
+          std::pair{"Scale", GizmoOperation::Scale}}) {
+        auto *gizmo_btn = gui.buildElement<Button>(label);
+        gizmo_btn->subscribe<MouseEvent>([this, operation = operation](const MouseEvent &event) {
+            if (event.buttons == LeftButton) {
+                gizmo_.setOperation(operation);
+            }
+        });
+        toolbar_window->addChild(gizmo_btn);
+    }
 
     toolbar_window->addChild(menu_bar);
 
@@ -382,8 +337,6 @@ RobotSim::RobotSim()
 }
 
 void RobotSim::sceneSetup() {
-    scene_.initScene();
-
     std::shared_ptr<DirectionalLight> sun_light =
         std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
     scene_.addLight(sun_light);
@@ -404,8 +357,8 @@ void RobotSim::sceneSetup() {
     // param.focus = Eigen::Vector3f(0, 0, 0);
     param.eye = Eigen::Vector3f(0.0f, 2.0, 6.0);
     param.focus = Eigen::Vector3f(0, 1.0, 0);
-    param.width = scene_.width();
-    param.height = scene_.height();
+    param.width = static_cast<float>(initial_viewport_extent[0]);
+    param.height = static_cast<float>(initial_viewport_extent[1]);
     param.z_near = z_near;
     param.z_far = z_far;
     // auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
@@ -413,11 +366,13 @@ void RobotSim::sceneSetup() {
     CameraId id = scene_.addCamera(default_camera);
     scene_.activeCameraById(id);
 
-    // build system graph
-    render_system_ = addSystem<EditorRenderSystem>(&scene_, sun_light.get());
+    auto viewport = EditorViewport::create(scene_, initial_viewport_extent, "cubemaps/skybox");
+    if (!viewport) {
+        VERNON_PANIC("Failed to create the editor viewport: {}", viewport.unwrap_err());
+    }
+    viewport_system_ = addSystem<ViewportSystem>(std::move(viewport).unwrap());
     simulation_system_ = addSystem<SimulationSystem>(&scene_);
-    // make scene system update after simulation system
-    addDependency(simulation_system_, render_system_);
+    addDependency(simulation_system_, viewport_system_);
     // obj->addGeometry<geometry::BoxMesh>();
     // obj->addGeometry<geometry::SphereSurfaceMesh>();
     // obj->addGeometry<geometry::CapsuleMesh>(0.2, 1.0);
@@ -454,28 +409,23 @@ void RobotSim::sceneSetup() {
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene_.getActiveCamera());
         camera->setPerspective(M_PI / 4, width, height, camera->zNear(), camera->zFar());
-        Eigen::Vector2f resolution = event.new_size.cwiseProduct(getGUI()->dpi());
-        scene_.resize(resolution.x(), resolution.y());
-        // gbuffer_pass->resize(resolution.x(), resolution.y());
-        // ao_pass->resize(resolution.x(), resolution.y());
+        const Eigen::Vector2f resolution = event.new_size.cwiseProduct(getGUI()->dpi()).cwiseMax(1.0F);
+        auto resized =
+            viewport_system_->viewport().resize({static_cast<u32>(resolution.x()), static_cast<u32>(resolution.y())});
+        if (!resized) {
+            VERNON_PANIC("Failed to resize the editor viewport: {}", resized.unwrap_err());
+        }
     });
     VisualEffect &win_visual = visual_window_->visual();
 
-    // display framebuffer texture
     win_visual.addVisualCallback([this](const Painter &painter) {
-        Rectangle rect;
-        rect.uv_min = Eigen::Vector2f(0, 1);
-        rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene_.displayTarget().color(0));
-        // painter.fillRectImage(rect, ao_pass->ssaoTexture());
-        // painter.fillRectImage(rect, ao_pass->ssaoBlurTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->normalTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->positionTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->visibilityTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->depthTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->albedoTexture());
-        // painter.fillRectImage(rect, bloom_pass->bloomTexture());
-        // painter.fillRectImage(rect, scene_system->shadow_pass->getShadowTexture(0));
+        EditorViewport &viewport = viewport_system_->viewport();
+        painter.fillRectImage(Rectangle(), viewport.display());
+        if (fsm_.currentState() == BaseState) {
+            const Eigen::Vector2f &origin = visual_window_->globalPosition();
+            gizmo_.manipulate(*scene_.getActiveCamera(), viewport.selection(),
+                              Eigen::AlignedBox2f(origin, origin + visual_window_->size()));
+        }
         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
         painter.fillRectText(text_rect, utils::format("fps: {}", getGUI()->fps()));
     });
@@ -485,21 +435,6 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     // simulation_system->loadRobotDescriptionFile(path);
     // updateHierarchy();
     loadProject();
-    // SphereMeshCreator creator(0.2);
-    // auto mesh = std::make_shared<NonDeformableMesh>("Sphere instance");
-    // auto material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-    // creator.build(mesh.get());
-    // int grid_size = 20;
-    // for (int i = 0; i < grid_size; ++i) {
-    //     for (int j = 0; j < grid_size; ++j) {
-    //         auto obj = std::make_shared<Object>(utils::format("Object {}{}", i, j));
-    //         auto *comp = obj->addGeometryComponent<NonDeformableMeshComponent>(utils::format("Sphere {}{}", i, j));
-    //         comp->setMesh(mesh);
-    //         comp->translate(Eigen::Vector3f(-grid_size / 2 + i, 0, -grid_size / 2 + j));
-    //         comp->setMaterial(material);
-    //         scene_.addObject(obj);
-    //     }
-    // }
 }
 
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {
@@ -536,9 +471,7 @@ void RobotSim::loadProject() {
     cld_comp->setCollider(cld);
     // auto *rigid_body = ground->setPhysicsBody<physics::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsBody<physics::Particle>(ground.get());
-    auto tile = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-    tile.sharedWrite()->setDiffuseMap(loadCheckerTexture());
-    plane_comp->setMaterial(tile);
+    plane_comp->setMaterial(checkerTileMaterial());
     // // collidable but no update
     ground->freeze() = true;
 
@@ -555,8 +488,6 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         auto plane = std::make_shared<DeformableMesh>();
         creator.build(plane.get());
         comp->setMesh(plane);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
         break;
     }
     case BasicObjectType::MeshSphere: {
@@ -565,8 +496,6 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         auto sphere = std::make_shared<DeformableMesh>();
         creator.build(sphere.get());
         comp->setMesh(sphere);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
         break;
     }
     case BasicObjectType::MeshCone: {
@@ -575,8 +504,6 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         auto cone = std::make_shared<DeformableMesh>();
         creator.build(cone.get());
         comp->setMesh(cone);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
         break;
     }
     case BasicObjectType::MeshCube: {
@@ -585,8 +512,6 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         auto box = std::make_shared<DeformableMesh>();
         creator.build(box.get());
         comp->setMesh(box);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
         break;
     }
     case BasicObjectType::MeshCylinder: {
@@ -595,8 +520,6 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         auto cylinder = std::make_shared<DeformableMesh>();
         creator.build(cylinder.get());
         comp->setMesh(cylinder);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
         break;
     }
     case BasicObjectType::MeshCapsule: {
@@ -605,8 +528,6 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         auto capsule = std::make_shared<DeformableMesh>();
         creator.build(capsule.get());
         comp->setMesh(capsule);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
         break;
     }
     case BasicObjectType::MeshArrow: {
@@ -615,8 +536,6 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         auto arrow = std::make_shared<DeformableMesh>();
         creator.build(arrow.get());
         comp->setMesh(arrow);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
         break;
     }
     case BasicObjectType::MeshDoubleArrow: {
@@ -625,8 +544,6 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         auto double_arrow = std::make_shared<DeformableMesh>();
         creator.build(double_arrow.get());
         comp->setMesh(double_arrow);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
         break;
     }
     case BasicObjectType::MeshTorus: {
@@ -635,8 +552,6 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         auto torus = std::make_shared<DeformableMesh>();
         creator.build(torus.get());
         comp->setMesh(torus);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
         break;
     }
     default:
@@ -691,6 +606,9 @@ void RobotSim::updateHierarchy() {
 }
 
 RobotSimState RobotSim::mouseEventHandler(const MouseEvent &event) {
+    if (event.buttons == LeftButton && TransformGizmo::holdsMouse()) {
+        return BaseState;
+    }
     if (event.buttons == LeftButton) {
         if (event.modifiers == ControlModifier) {
             if (event.action == MousePress) {
@@ -798,60 +716,31 @@ RobotSimState RobotSim::keyboardEventHandler(const KeyboardEvent &event) {
     return BaseState;
 }
 
-void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
-    auto &camera = scene_.getActiveCamera();
-    Eigen::Vector3f ndc_pos;
-    ndc_pos.x() = (screen_pos.x() - (visual_window_->width() >> 1)) / (visual_window_->width() >> 1);
-    ndc_pos.y() = -(screen_pos.y() - (visual_window_->height() >> 1)) / (visual_window_->height() >> 1);
-    ndc_pos.z() = 1.0f;
-    Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
-    Eigen::Vector3f dir = (position - camera->position()).normalized();
-
-    geometry::Ray3f ray(camera->position(), dir);
-    if (dynamic_cast<OrthographicCamera *>(camera.get())) {
-        ray.position() = position - camera->zFar() * camera->direction();
-        ray.setDirection(camera->direction());
+Option<Object *> RobotSim::objectAt(const Eigen::Vector2f &screen_pos) {
+    const Eigen::Vector2f pixel = screen_pos.cwiseProduct(getGUI()->dpi());
+    if (pixel.x() < 0.0F || pixel.y() < 0.0F) {
+        return std::nullopt;
     }
-    std::cout << "ray position=" << ray.position() << std::endl;
-    std::cout << "ray dir=" << ray.direction() << std::endl;
-    ObjRayIntersection intersection;
-    intersection.info = ObjRayIntersection::FaceInfo;
-    scene_.rayIntersect(ray, intersection);
-    // clear selected group
-    selected_objects.clear();
-    if (intersection.is_hit) {
-        // add to selected group
-        std::cout << "hit comp:" << intersection.comp->name() << std::endl;
-        std::cout << "hit prim:" << intersection.obj->name() << std::endl;
-        std::cout << "hit face:" << intersection.getFaceInfo().unwrap() << std::endl;
-        selected_objects.insert(intersection.obj);
-        // create panel
-        createTreeNode(property_window_, intersection.obj);
+    auto picked = viewport_system_->viewport().pick({static_cast<u32>(pixel.x()), static_cast<u32>(pixel.y())});
+    if (!picked) {
+        VERNON_PANIC("Failed to pick in the editor viewport: {}", picked.unwrap_err());
+    }
+    return picked.unwrap();
+}
+
+void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
+    const Option<Object *> hit = objectAt(screen_pos);
+    viewport_system_->viewport().setSelection(hit ? std::vector<Object *>{*hit} : std::vector<Object *>{});
+    if (hit) {
+        createTreeNode(property_window_, *hit);
     }
 }
 
 void RobotSim::addToSelectObject(const Eigen::Vector2f &screen_pos) {
-    auto &camera = scene_.getActiveCamera();
-    Eigen::Vector3f ndc_pos;
-    ndc_pos.x() = (screen_pos.x() - (visual_window_->width() >> 1)) / (visual_window_->width() >> 1);
-    ndc_pos.y() = -(screen_pos.y() - (visual_window_->height() >> 1)) / (visual_window_->height() >> 1);
-    ndc_pos.z() = 1.0f;
-    Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
-    Eigen::Vector3f dir = (position - camera->position()).normalized();
-
-    geometry::Ray3f ray{camera->position(), dir};
-    if (dynamic_cast<OrthographicCamera *>(camera.get())) {
-        ray.position() = position - camera->zFar() * camera->direction();
-        ray.setDirection(camera->direction());
-    }
-
-    ObjRayIntersection intersection;
-    scene_.rayIntersect(ray, intersection);
-    if (intersection.is_hit) {
-        // append to selected group
-        selected_objects.insert(intersection.obj);
-        // only show the last hit node
-        createTreeNode(property_window_, intersection.obj);
+    const Option<Object *> hit = objectAt(screen_pos);
+    if (hit) {
+        viewport_system_->viewport().addToSelection(*hit);
+        createTreeNode(property_window_, *hit);
     }
 }
 
@@ -971,9 +860,7 @@ void RobotSim::simulatorBegin() { simulation_system_->simulatorBegin(); }
 
 void RobotSim::simulatorEnd() { simulation_system_->simulatorStop(); }
 
-void RobotSim::clearResource() {
-    // vernon::render::MaterialLibrary::instance().clearMaterialLibrary();
-}
+void RobotSim::clearResource() {}
 
 RobotSim::~RobotSim() { clearResource(); }
 

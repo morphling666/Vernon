@@ -214,7 +214,6 @@ Client::Client(const std::string &name)
 void Client::sceneSetup() {
     // init scene
     scene = std::make_unique<Scene>();
-    scene->initScene();
     // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
     scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
 

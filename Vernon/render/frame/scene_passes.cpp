@@ -34,10 +34,11 @@ constexpr const char *forward_material = "materials/default_lit";
 constexpr const char *translucent_material = "materials/unlit_translucent";
 
 constexpr const char *geometry_group = "geometry.";
+// The static mesh the SkinnedMesh binding group nests.
+constexpr const char *skinned_mesh_group = "geometry.mesh.";
 constexpr const char *object_group = "object_data.";
 constexpr const char *material_group = "material.";
 constexpr const char *cascade_group = "cascade.";
-constexpr const char *index_range = "geometry.index_range";
 constexpr const char *object_constants = "object_data.constants";
 constexpr const char *cascade_constants = "cascade.constants";
 constexpr const char *mask_constants = "opacity_mask.constants";
@@ -46,6 +47,8 @@ std::string_view geometryIdentity(GeometryKind kind) {
     switch (kind) {
     case GeometryKind::StaticMesh:
         return material::static_mesh_geometry;
+    case GeometryKind::SkinnedMesh:
+        return material::skinned_mesh_geometry;
     }
     return {};
 }
@@ -88,10 +91,12 @@ Result<program::ProgramVariant, std::string> programVariant(GeometryKind kind, c
     return Ok(std::move(variant));
 }
 
-/// Device streams of one mesh, bound under `geometry.*` with an optional prefix.
+/// Device streams of one mesh, bound under `group` (`geometry.`, or the nested mesh of a skinned one) after the pass's
+/// binding `prefix`.
 struct MeshBuffers {
     std::shared_ptr<DeviceBuffer> positions;
     std::shared_ptr<DeviceBuffer> normals;
+    std::shared_ptr<DeviceBuffer> tangents;
     std::shared_ptr<DeviceBuffer> uvs;
     std::shared_ptr<DeviceBuffer> indices;
     u64 vertices{};
@@ -103,9 +108,10 @@ struct MeshBuffers {
         buffers.index_count = mesh.indices.size();
         auto positions = upload(mesh.positions);
         auto normals = upload(mesh.normals);
+        auto tangents = upload(mesh.tangents);
         auto uvs = upload(mesh.uvs);
         auto indices = upload(mesh.indices);
-        for (auto *created : {&positions, &normals, &uvs}) {
+        for (auto *created : {&positions, &normals, &tangents, &uvs}) {
             if (!*created) {
                 return Err(std::move(*created).unwrap_err());
             }
@@ -115,33 +121,55 @@ struct MeshBuffers {
         }
         buffers.positions = std::move(positions).unwrap();
         buffers.normals = std::move(normals).unwrap();
+        buffers.tangents = std::move(tangents).unwrap();
         buffers.uvs = std::move(uvs).unwrap();
         buffers.indices = std::move(indices).unwrap();
         return Ok(std::move(buffers));
     }
 
     Result<Unit, std::string> bind(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
-                                   const std::string &prefix, const GeometrySection &section) const {
-        const program::ProgramParameter *range = program.findParameter(index_range);
+                                   const std::string &prefix, const std::string &group,
+                                   const GeometrySection &section) const {
+        const program::ProgramParameter *range = program.findParameter(group + "index_range");
         if (range == nullptr) {
-            return Err("geometry Program has no index range");
+            return Err("geometry Program has no index range under " + group);
         }
         auto packed = packStruct(*range, {{"first_index", {static_cast<f64>(section.first_index)}},
                                           {"base_vertex", {static_cast<f64>(section.base_vertex)}}});
         if (!packed) {
             return Err(std::move(packed).unwrap_err());
         }
-        const std::string group = prefix + geometry_group;
-        for (auto bound : {bindings.bindValue(prefix + index_range, packed.unwrap().data(), packed.unwrap().size()),
-                           bindings.bind(group + "positions", table(positions, VERNON_DATA_F32, vertices, 3)),
-                           bindings.bind(group + "normals", table(normals, VERNON_DATA_F32, vertices, 3)),
-                           bindings.bind(group + "uvs", table(uvs, VERNON_DATA_F32, vertices, 2)),
-                           bindings.bind(group + "indices", table(indices, VERNON_DATA_U32, index_count, 0))}) {
+        const std::string bound_group = prefix + group;
+        for (auto bound :
+             {bindings.bindValue(bound_group + "index_range", packed.unwrap().data(), packed.unwrap().size()),
+              bindings.bind(bound_group + "positions", table(positions, VERNON_DATA_F32, {vertices, 3})),
+              bindings.bind(bound_group + "normals", table(normals, VERNON_DATA_F32, {vertices, 3})),
+              bindings.bind(bound_group + "tangents", table(tangents, VERNON_DATA_F32, {vertices, 4})),
+              bindings.bind(bound_group + "uvs", table(uvs, VERNON_DATA_F32, {vertices, 2})),
+              bindings.bind(bound_group + "indices", table(indices, VERNON_DATA_U32, {index_count}))}) {
             if (!bound) {
                 return bound;
             }
         }
         return Ok(unit);
+    }
+};
+
+/// Device joint influences of one skinned mesh.
+struct SkinBuffers {
+    std::shared_ptr<DeviceBuffer> joints;
+    std::shared_ptr<DeviceBuffer> weights;
+
+    static Result<SkinBuffers, std::string> create(const SkinStreams &skin) {
+        auto joints = upload(skin.joints);
+        if (!joints) {
+            return Err(std::move(joints).unwrap_err());
+        }
+        auto weights = upload(skin.weights);
+        if (!weights) {
+            return Err(std::move(weights).unwrap_err());
+        }
+        return Ok(SkinBuffers{std::move(joints).unwrap(), std::move(weights).unwrap()});
     }
 };
 
@@ -303,7 +331,21 @@ struct ScenePasses::State {
         u64 revision{};
         GeometryKind kind{};
         std::vector<GeometrySection> sections;
+        u32 joint_count{};
         MeshBuffers buffers;
+        /// Present exactly for skinned meshes.
+        Option<SkinBuffers> skin;
+        /// Static meshes only: a skinned mesh's sets also bind its proxy's pose, so they live in `PoseMirror`.
+        std::vector<Sealed> section_sets;
+    };
+
+    /// The bones and per-section geometry sets of one skinned proxy, current while its pose, geometry handle and
+    /// geometry revision are the ones recorded here.
+    struct PoseMirror {
+        std::shared_ptr<const SkinPose> pose;
+        GeometryHandle geometry;
+        u64 geometry_revision{};
+        std::shared_ptr<DeviceBuffer> bones;
         std::vector<Sealed> section_sets;
     };
 
@@ -361,6 +403,8 @@ struct ScenePasses::State {
     std::vector<Option<GeometryMirror>> geometry_mirror;
     std::vector<Option<MaterialMirror>> material_mirror;
     std::vector<Sealed> object_sets;
+    // By proxy slot, like `object_sets`.
+    std::vector<Option<PoseMirror>> pose_mirror;
     // One per cascade of the settings; draws point into it, so it is never resized after link.
     std::vector<ShadowTile> shadow_tiles;
     CascadedShadows cascades;
@@ -482,6 +526,7 @@ struct ScenePasses::State {
         StaticMeshData mesh;
         mesh.positions = {0.0F, 0.0F, 0.0F};
         mesh.normals = {0.0F, 0.0F, 1.0F};
+        mesh.tangents = {1.0F, 0.0F, 0.0F, 1.0F};
         mesh.uvs = {0.0F, 0.0F};
         mesh.indices = {0};
         auto buffers = MeshBuffers::create(mesh);
@@ -493,9 +538,11 @@ struct ScenePasses::State {
                                             std::array<u32, 3>{shadow_atlas.extent[0], shadow_atlas.extent[1], 1},
                                             TextureLifetime::Frame, true});
         // Per-draw groups bind placeholders that every draw's sets override (frame_graph.md section 8, decision 1).
-        const PlaceholderBinder geometry_placeholder =
-            [this](program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
-                   const std::string &prefix) { return placeholder_mesh.bind(bindings, program, prefix, {}); };
+        const PlaceholderBinder geometry_placeholder = [this](program::ProgramBindingSet &bindings,
+                                                              const program::ProgramExecutable &program,
+                                                              const std::string &prefix) {
+            return placeholder_mesh.bind(bindings, program, prefix, geometry_group, {});
+        };
         const auto material_placeholder = [this](ScenePass pass) -> PlaceholderBinder {
             return [this, pass](program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
                                 const std::string &prefix) {
@@ -634,6 +681,9 @@ struct ScenePasses::State {
             if (slot < object_sets.size()) {
                 object_sets[slot].reset();
             }
+            if (slot < pose_mirror.size()) {
+                pose_mirror[slot].reset();
+            }
         }
         for (const ProxyUpdate &update : delta.updated) {
             if (!hasDirty(update.dirty, ProxyDirty::Added) && !hasDirty(update.dirty, ProxyDirty::Transform) &&
@@ -661,13 +711,28 @@ struct ScenePasses::State {
         if (!buffers) {
             return Err(std::move(buffers).unwrap_err());
         }
-        GeometryMirror mirror{row.handle, row.revision, row.value.kind, row.value.sections, std::move(buffers).unwrap(),
+        GeometryMirror mirror{row.handle,
+                              row.revision,
+                              row.value.kind,
+                              row.value.sections,
+                              row.value.jointCount(),
+                              std::move(buffers).unwrap(),
+                              none,
                               {}};
+        ++telemetry.geometry_uploads;
+        if (row.value.skin != nullptr) {
+            auto skin = SkinBuffers::create(*row.value.skin);
+            if (!skin) {
+                return Err(std::move(skin).unwrap_err());
+            }
+            mirror.skin = std::move(skin).unwrap();
+            return Ok(std::move(mirror));
+        }
         // One set per section, sealed for the depth pipeline; every color pipeline of the kind reads the same
         // `geometry.*` endpoints, so it serves them too.
         for (const GeometrySection &section : row.value.sections) {
             program::ProgramBindingSet set(pipeline.unwrap()->program);
-            auto bound = mirror.buffers.bind(set, *pipeline.unwrap()->program, "", section);
+            auto bound = mirror.buffers.bind(set, *pipeline.unwrap()->program, "", geometry_group, section);
             if (!bound) {
                 return Err(std::move(bound).unwrap_err());
             }
@@ -677,8 +742,70 @@ struct ScenePasses::State {
             }
             mirror.section_sets.push_back(std::move(sealed).unwrap());
         }
-        ++telemetry.geometry_uploads;
         return Ok(std::move(mirror));
+    }
+
+    /// A new bones buffer per pose: the sets retain the old one until the frames that read it retire.
+    Result<PoseMirror, std::string> mirrorPose(const RenderProxy &proxy, const GeometryMirror &mesh) {
+        if (proxy.pose == nullptr || proxy.pose->jointCount() < mesh.joint_count) {
+            return Err("skinned render proxy needs a pose of at least " + std::to_string(mesh.joint_count) + " joints");
+        }
+        auto pipeline = depthPipeline(GeometryKind::SkinnedMesh);
+        if (!pipeline) {
+            return Err(std::move(pipeline).unwrap_err());
+        }
+        auto bones = upload(proxy.pose->bones);
+        if (!bones) {
+            return Err(std::move(bones).unwrap_err());
+        }
+        PoseMirror mirror{proxy.pose, proxy.geometry, mesh.revision, std::move(bones).unwrap(), {}};
+        const program::ProgramExecutable &program = *pipeline.unwrap()->program;
+        const u64 vertices = mesh.buffers.vertices;
+        for (const GeometrySection &section : mesh.sections) {
+            program::ProgramBindingSet set(pipeline.unwrap()->program);
+            auto bound = mesh.buffers.bind(set, program, "", skinned_mesh_group, section);
+            if (!bound) {
+                return Err(std::move(bound).unwrap_err());
+            }
+            for (auto skin_bound :
+                 {set.bind("geometry.joints", table(mesh.skin->joints, VERNON_DATA_U32, {vertices, 4})),
+                  set.bind("geometry.weights", table(mesh.skin->weights, VERNON_DATA_F32, {vertices, 4})),
+                  set.bind("geometry.bones", table(mirror.bones, VERNON_DATA_F32, {proxy.pose->jointCount(), 4, 4}))}) {
+                if (!skin_bound) {
+                    return Err(std::move(skin_bound).unwrap_err());
+                }
+            }
+            auto sealed = seal(set, *pipeline.unwrap());
+            if (!sealed) {
+                return Err(std::move(sealed).unwrap_err());
+            }
+            mirror.section_sets.push_back(std::move(sealed).unwrap());
+        }
+        ++telemetry.pose_uploads;
+        return Ok(std::move(mirror));
+    }
+
+    /// The per-section geometry sets `proxy` draws with, bringing its pose mirror up to date first if it is skinned.
+    Result<const std::vector<Sealed> *, std::string> sectionSets(const RenderProxy &proxy, const GeometryMirror &mesh) {
+        if (mesh.kind != GeometryKind::SkinnedMesh) {
+            if (proxy.pose != nullptr) {
+                return Err("render proxy poses a geometry that is not skinned");
+            }
+            return Ok<const std::vector<Sealed> *>(&mesh.section_sets);
+        }
+        if (pose_mirror.size() <= proxy.handle.index) {
+            pose_mirror.resize(proxy.handle.index + 1);
+        }
+        Option<PoseMirror> &entry = pose_mirror[proxy.handle.index];
+        if (!entry || entry->pose != proxy.pose || entry->geometry != proxy.geometry ||
+            entry->geometry_revision != mesh.revision) {
+            auto mirrored = mirrorPose(proxy, mesh);
+            if (!mirrored) {
+                return Err(std::move(mirrored).unwrap_err());
+            }
+            entry = std::move(mirrored).unwrap();
+        }
+        return Ok<const std::vector<Sealed> *>(&entry->section_sets);
     }
 
     Result<MaterialMirror, std::string> mirrorMaterial(const MaterialInstanceTable::Row &row) {
@@ -812,6 +939,10 @@ struct ScenePasses::State {
                 return Err("render proxy has no object set; the scene delta was consumed elsewhere");
             }
             const Sealed &object = object_sets[proxy.handle.index];
+            auto geometry_sets = sectionSets(proxy, mesh);
+            if (!geometry_sets) {
+                return Err(std::move(geometry_sets).unwrap_err());
+            }
             section_materials.clear();
             bool has_opaque_section = false;
             for (u32 section = 0; section < proxy.sections.count; ++section) {
@@ -838,7 +969,7 @@ struct ScenePasses::State {
             for (u32 section = 0; section < proxy.sections.count; ++section) {
                 const MaterialMirror &material = *section_materials[section];
                 const u32 vertices = mesh.sections[section].index_count;
-                const Sealed &geometry_set = mesh.section_sets[section];
+                const Sealed &geometry_set = (*geometry_sets.unwrap())[section];
                 const material::Material &surface = material.instance->material();
                 if (colorPass(surface.blend()).pass == ScenePass::Translucent) {
                     if (in_view) {
@@ -989,7 +1120,9 @@ struct ScenePasses::State {
             if (!entry) {
                 continue;
             }
-            if (entry->handle.index != slot || entry->section_sets.size() != entry->sections.size() ||
+            const bool skinned = entry->kind == GeometryKind::SkinnedMesh;
+            if (entry->handle.index != slot || skinned != entry->skin.has_value() ||
+                entry->section_sets.size() != (skinned ? 0 : entry->sections.size()) ||
                 entry->buffers.positions == nullptr || entry->buffers.indices == nullptr) {
                 return Err("geometry mirror row is inconsistent");
             }
@@ -999,6 +1132,20 @@ struct ScenePasses::State {
             for (const Sealed &set : entry->section_sets) {
                 if (set == nullptr) {
                     return Err("geometry section has no binding set");
+                }
+                geometry_sets.insert(set.get());
+            }
+        }
+        for (const Option<PoseMirror> &entry : pose_mirror) {
+            if (!entry) {
+                continue;
+            }
+            if (entry->pose == nullptr || entry->bones == nullptr) {
+                return Err("pose mirror row has no pose or bones");
+            }
+            for (const Sealed &set : entry->section_sets) {
+                if (set == nullptr) {
+                    return Err("skinned geometry section has no binding set");
                 }
                 geometry_sets.insert(set.get());
             }

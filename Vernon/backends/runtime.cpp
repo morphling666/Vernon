@@ -1,7 +1,6 @@
 #include "backends/runtime.h"
 
 #include "backends/OpenGL/opengl_bootstrap.h"
-#include "backends/OpenGL/opengl_immediate.h"
 #include "backends/OpenGL/opengl_impl.h"
 #include "utils/format.hpp"
 
@@ -91,11 +90,9 @@ Result<Unit, std::string> Runtime::initialize(DeviceBackend backend) {
         return Err(std::move(created).unwrap_err());
     }
     runtime.rhi_device_ = std::move(created).unwrap();
-    runtime.immediate_ = std::make_unique<opengl::ImmediateTargets>(runtime.rhi_device_);
     VernonRuntimeContext *program_runtime =
         vernonRuntimeCreateForRhiDevice(VERNON_RUNTIME_OPENGL, runtime.rhi_device_, nullptr);
     if (program_runtime == nullptr) {
-        runtime.immediate_.reset();
         vernonRhiDestroyDevice(runtime.rhi_device_);
         runtime.rhi_device_ = {static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX), 0};
         runtime.owner_thread_ = {};
@@ -141,7 +138,6 @@ void Runtime::shutdown() {
     runtime.program_runtime_.reset();
     runtime.program_window_ = nullptr;
     runtime.program_gl_context_ = nullptr;
-    runtime.immediate_.reset();
     // A surviving device is leaked and makes the RHI device registry abort at process exit.
     if (vernonRhiDestroyDevice(runtime.rhi_device_) != VERNON_RHI_STATUS_OK) {
         utils::println("Runtime::shutdown: RHI device still owns child resources and was not destroyed");
@@ -158,13 +154,6 @@ VernonRhiDevice Runtime::rhiDevice() {
     assert(initialized());
     runtime.assertOwnerThread();
     return runtime.rhi_device_;
-}
-
-ImmediateTargets &Runtime::immediate() {
-    Runtime &runtime = instance();
-    assert(initialized() && runtime.immediate_ != nullptr);
-    runtime.assertOwnerThread();
-    return *runtime.immediate_;
 }
 
 VernonRuntimeContext &Runtime::programRuntime() {

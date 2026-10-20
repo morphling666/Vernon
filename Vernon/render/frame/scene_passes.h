@@ -17,6 +17,8 @@ struct SceneTelemetry {
     u64 geometry_uploads{};
     u64 material_set_builds{};
     u64 object_set_builds{};
+    /// Bones uploads of skinned proxies, one per new pose a drawn proxy shows.
+    u64 pose_uploads{};
     /// Visible proxies outside the view frustum, counted in every frame they are: they skip the depth and color passes
     /// but still draw into the shadow pass when they cast shadows.
     u64 view_culled_proxies{};
@@ -24,7 +26,7 @@ struct SceneTelemetry {
 
 /// The scene's cascaded shadow, depth prepass, forward opaque/masked and back-to-front translucent/additive passes.
 /// Device buffers, pipelines and binding sets are mirrors of the tables, rebuilt only when a row's revision or a
-/// proxy's transform changes.
+/// proxy's transform or pose changes.
 class ScenePasses final : public FrameFeature {
 public:
     /// The tables must outlive the feature. It consumes `scene`'s deltas, so it must be their only consumer.

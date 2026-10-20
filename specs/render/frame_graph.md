@@ -31,9 +31,10 @@ additive passes (section 11), sky (section 12), post (section 13), the render
 graph (section 14), outline (section 15), editor debug draw (section 16) and
 ImGui as a recorded pass (section 17).
 
-Out, in later work of phase 2: skinned meshes, the component-to-proxy bridge,
-and switching `RenderSystem`, the editor and `py_scene.cpp` to the
-FrameGraph. Legacy passes keep running until that switch.
+Added since, outside this document: skinned meshes, the component-to-proxy
+bridge and the scene viewports that the editor and `py_scene.cpp` draw
+through (design.md). `RenderSystem` and the legacy OpenGL passes are deleted;
+the FrameGraph is the only renderer.
 
 ## 2. Frame
 
@@ -58,8 +59,7 @@ display  graphics        samples hdr_color -> display target
   context templates declare) are images the FrameGraph owns. Each node binds
   them directly: depth and forward bind `scene_depth` in their render-pass
   controls with their own load operations, forward binds `hdr_color` as its
-  color attachment, and display binds it as `scene_color`. `Scene`'s
-  `D32FloatS8UInt` depth stays with the legacy passes.
+  color attachment, and display binds it as `scene_color`.
 - Depth and forward cannot fuse (different color attachments); forward and
   display cannot fuse (display samples forward's color). The expected
   telemetry is one render scope per node.
@@ -578,7 +578,9 @@ Windows:
   with `SDL_GL_SwapWindow` and report `SDL_GetWindowSizeInPixels`.
 - The main window presents `FIFO` and the others `IMMEDIATE`, so only the
   main window paces the frame, as the stock backends set swap interval 0 on
-  secondary windows.
+  secondary windows. `GUIConfig::vsync` off presents the main window
+  `IMMEDIATE` too, so frames are unpaced for measurement (the Editor's
+  `--no-vsync`).
 - Each frame a window acquires, draws and presents. A zero size skips its
   frame; `SURFACE_OUT_OF_DATE` configures it to the window's size and
   acquires again. Two images per window, so acquire never waits on the GPU
@@ -642,7 +644,6 @@ Textures:
   cursor) register for the frame through `uiTexture` and receive an ID. Each
   window caches a texture set per ID and drops it after a frame that does not
   draw it.
-- `TextureTrait::textureId()` no longer reaches ImGui.
 
 Capture: `GUI::captureNextFrame(viewport, reader)` hands `reader` the image of
 the next frame drawn into that viewport's window, after the `imgui` pass is
@@ -662,3 +663,25 @@ draws into framebuffer 0 except the RHI's present blit. The last three are
 `arch/tests/ui_renderer_test.cpp` and a source check. The golden's widgets
 render as before, but `AutoGen` still fails on its known reflected-field
 order, which predates this section.
+
+## 18. Frame cost
+
+Measured offscreen on OpenGL, Release, scenes of N lit boxes with shadows
+(about 3.9 draws per box across shadow, depth and forward), against the legacy
+GL renderer on the same scenes:
+
+| Boxes | Before | After | Legacy |
+| ----- | ------ | ----- | ------ |
+| 0     | 1.0 ms | 1.0 ms | 0.28 ms |
+| 100   | 13.3 ms | 7.4 ms | 0.45 ms |
+| 1000  | 122 ms | 50 ms | 3.4 ms |
+
+The Editor's 60 fps was vsync (`--no-vsync` lifts it). "Before" created a
+native binding set per recorded draw (about 30 µs each) and copied every set
+frame of a pass into every draw, which grew quadratically. VernonDSL now
+builds a sealed set's native state once (partial binding sets, VernonDSL
+`program/recorded_draws.md` section 13) and shares one argument record per
+pass. The remaining about 11 µs per draw is VernonDSL's per-draw planning
+and value filling, the OpenGL provider's per-draw retains and state lookups,
+and recording validation; the recorded-draws contract allows planning once
+per pass, which is the next step when draw counts matter.

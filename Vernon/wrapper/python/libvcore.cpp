@@ -253,11 +253,10 @@ PYBIND11_MODULE(libvcore, m) {
         .def("commitTile", &vn::PyPlanet::commitTile)
         .def("bakeAncestors", &vn::PyPlanet::bakeAncestors);
     py::class_<vn::PyScene>(m, "PyScene")
-        .def(py::init<std::string, vn::PyGUI *>())
+        // The scene's GPU state must go before the GUI's application shuts the graphics runtime down.
+        .def(py::init<std::string, vn::PyGUI *>(), py::keep_alive<1, 3>())
         .def("addObject", &vn::PyScene::addObject)
         .def("addCamera", &vn::PyScene::addCamera)
-        .def("addTerrain", &vn::PyScene::addTerrain)
-        .def("updateAnchor", &vn::PyScene::updateAnchor)
         .def("render", &vn::PyScene::render);
     py::class_<vn::PyGUI>(m, "PyGUI")
         .def(py::init<>())
@@ -281,10 +280,12 @@ PYBIND11_MODULE(libvcore, m) {
     py::class_<vn::PyWidget, vn::PyUIElement>(m, "PyWidget").def(py::init<std::string, vn::PyGUI *>());
     py::class_<vn::PyApplication>(m, "PyApplication")
         .def(py::init<>())
-        .def("addGUI", &vn::PyApplication::addGUI)
+        // The application owns the GUI that the PyGUI wraps.
+        .def("addGUI", &vn::PyApplication::addGUI, py::keep_alive<5, 1>())
         .def("addSystem", &vn::PyApplication::addSystem)
         .def("setUpdateCallback", &vn::PyApplication::setUpdateCallback)
         .def("setFixedUpdateCallback", &vn::PyApplication::setFixedUpdateCallback)
         .def("removeSystem", &vn::PyApplication::removeSystem)
-        .def("run", &vn::PyApplication::run);
+        .def("run", &vn::PyApplication::run)
+        .def("shutdown", &vn::PyApplication::shutdown);
 }

@@ -2,8 +2,9 @@
 #define VERNON_BACKENDS_RUNTIME_H
 
 #include "backends/backend.h"
-#include "backends/immediate.h"
 #include "program/core/program_runtime.h"
+#include "utils/result.hpp"
+#include "utils/types.h"
 
 #include <functional>
 #include <memory>
@@ -14,8 +15,8 @@
 namespace vernon::backend {
 
 /// Process-local Engine Runtime over VernonRHI: shared by graphics and compute
-/// Program paths. Owns the RHI device, Program runtime context, and optional
-/// ImmediateTargets. Does not own render texture storages.
+/// Program paths. Owns the RHI device and Program runtime context. Does not own
+/// render texture storages.
 class Runtime {
 public:
     using Hook = std::function<void()>;
@@ -32,7 +33,6 @@ public:
     static void addFrameEndHook(Hook hook);
 
     static VernonRhiDevice rhiDevice();
-    static ImmediateTargets &immediate();
     static VernonRuntimeContext &programRuntime();
     static program::SharedProgramRuntime programRuntimeState();
 
@@ -45,7 +45,6 @@ private:
 
     std::thread::id owner_thread_;
     VernonRhiDevice rhi_device_{static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX), 0};
-    std::unique_ptr<ImmediateTargets> immediate_;
     program::SharedProgramRuntime program_runtime_;
     void *program_window_{nullptr};
     void *program_gl_context_{nullptr};

@@ -60,6 +60,7 @@ def test_builtin_materials_plan_one_bundle_per_context_and_surface():
         "programs/materials/masked_depth",
         "programs/materials/masked_shadow",
         "programs/materials/shadow",
+        f"programs/materials/translucent/{_path_id(DEFAULT_LIT)}",
         f"programs/materials/translucent/{_path_id(UNLIT)}",
     ]
 

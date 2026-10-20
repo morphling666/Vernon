@@ -3,8 +3,8 @@
 
 #include "arch/ui_system/application.h"
 #include "editor/module_lib.h"
-#include "render/pass/forward_shading.h"
-#include "render/render_system.h"
+#include "editor/transform_gizmo.h"
+#include "editor/viewport.h"
 #include "scene/scene.h"
 
 namespace vernon {
@@ -19,14 +19,15 @@ class Robot;
 }
 enum RobotSimState { BaseState, InSimState };
 
-class SimulationSystem;
-class EditorRenderSystem : public render::RenderSystem {
+/// Renders the editor viewport once per frame, after the systems it depends on have moved the scene.
+class ViewportSystem : public SystemBase {
 public:
-    EditorRenderSystem(Scene *scene, DirectionalLight *sun_light);
+    explicit ViewportSystem(std::unique_ptr<EditorViewport> viewport) : viewport_(std::move(viewport)) {}
+    EditorViewport &viewport() { return *viewport_; }
+    void update() override;
 
 private:
-    render::ShadowMapPass *shadow_pass_{nullptr};
-    render::ForwardPass *shading_pass_{nullptr};
+    std::unique_ptr<EditorViewport> viewport_;
 };
 
 class SimulationSystem : public SystemBase {
@@ -52,7 +53,7 @@ private:
 
 class RobotSim : public Application {
 public:
-    RobotSim();
+    explicit RobotSim(bool vsync = true);
     /// \brief setup camera, light and render pass for scene
     void sceneSetup();
     /// \brief load .urdf, .sdf file to scene
@@ -87,6 +88,8 @@ private:
     RobotSimState mouseEventHandler(const MouseEvent &event);
     RobotSimState keyboardEventHandler(const KeyboardEvent &event);
 
+    /// The object drawn under `screen_pos`, a position in the viewport window.
+    Option<Object *> objectAt(const Eigen::Vector2f &screen_pos);
     void selectObject(const Eigen::Vector2f &screen_pos);
     void addToSelectObject(const Eigen::Vector2f &screen_pos);
 
@@ -107,17 +110,16 @@ private:
 
     FiniteStateMachine<RobotSimState> fsm_;
 
-    EditorRenderSystem *render_system_;
-    SimulationSystem *simulation_system_;
+    ViewportSystem *viewport_system_{nullptr};
+    SimulationSystem *simulation_system_{nullptr};
 
     Scene scene_;
 
     Inspector inspector_;
+    TransformGizmo gizmo_;
 
     Eigen::Vector2f prev_cursor_pos;
     Eigen::Vector2f cur_cursor_pos;
-
-    std::unordered_set<Object *> selected_objects;
 };
 
 } // namespace vernon

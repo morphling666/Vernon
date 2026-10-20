@@ -38,11 +38,14 @@ specs/assets/*
 !specs/render/
 specs/render/*
 !specs/render/design.md
+!specs/render/frame_graph.md
+!specs/render/architecture.md
 .vernon/
 **/.vernon/
 *.mov
 *.mp4
 *.program.json
+*_actual.png
 cmake-build-release-visual-studio
 cmake-build-debug-visual-studio
 cmake-build-debug

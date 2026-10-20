@@ -4,8 +4,8 @@
 #include "env.h"
 #include "program/core/program_graph.h"
 #include "program/core/program_invocation.h"
-#include "render/buffer.h"
 #include "render/frame/debug_draw.h"
+#include "render/frame/device_buffer.h"
 #include "render/frame/frame_graph.h"
 #include "render/frame/selection_outline.h"
 #include "render/material/asset/material_binding.h"
@@ -130,17 +130,16 @@ protected:
     }
 
     void createMesh() {
-        const auto stream = [](render::StreamBufferObject &buffer, const void *data, u32 stride, u32 count) {
-            AttributeStream attribute;
-            attribute.layout.stride = stride;
-            attribute.layout.count = count;
-            attribute.base_ptr = data;
-            buffer.createStreamBuffer(attribute);
+        const auto stream = [](std::shared_ptr<DeviceBuffer> &buffer, const auto &values) {
+            auto uploaded = DeviceBuffer::upload(values.data(), sizeof(values), alignof(f32));
+            ASSERT_TRUE(uploaded) << uploaded.unwrap_err();
+            buffer = std::move(uploaded).unwrap();
         };
-        stream(positions_, quad_positions.data(), 3 * sizeof(f32), 4);
-        stream(normals_, quad_normals.data(), 3 * sizeof(f32), 4);
-        stream(uvs_, quad_uvs.data(), 2 * sizeof(f32), 4);
-        stream(indices_, quad_indices.data(), sizeof(u32), 6);
+        stream(positions_, quad_positions);
+        stream(normals_, quad_normals);
+        stream(tangents_, quad_tangents);
+        stream(uvs_, quad_uvs);
+        stream(indices_, quad_indices);
     }
 
     static void createTexture(Texture2D &texture, TextureFormat format, TextureUsage usage) {
@@ -151,19 +150,6 @@ protected:
         ASSERT_TRUE(texture.createTexture(defaultResidentStorage(), descriptor, {}));
     }
 
-    static program::ProgramBufferBinding table(const StreamBufferObject &buffer, VernonDataType dtype,
-                                               std::vector<u64> shape) {
-        program::ProgramBufferBinding binding;
-        binding.buffer = buffer.bufferHandle();
-        binding.dtype = dtype;
-        binding.shape = shape;
-        binding.byte_strides =
-            shape.size() == 2 ? std::vector<i64>{static_cast<i64>(shape[1] * 4), 4} : std::vector<i64>{4};
-        binding.byte_size = buffer.byteSize();
-        binding.retained_resource = std::make_shared<StreamBufferObject>(buffer);
-        return binding;
-    }
-
     void bindGeometry(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
                       const std::string &prefix) const {
         const std::string name = prefix + "geometry.";
@@ -172,6 +158,7 @@ protected:
         EXPECT_TRUE(bindings.bindValue(name + "index_range", range.data(), range.size()));
         EXPECT_TRUE(bindings.bind(name + "positions", table(positions_, VERNON_DATA_F32, {4, 3})));
         EXPECT_TRUE(bindings.bind(name + "normals", table(normals_, VERNON_DATA_F32, {4, 3})));
+        EXPECT_TRUE(bindings.bind(name + "tangents", table(tangents_, VERNON_DATA_F32, {4, 4})));
         EXPECT_TRUE(bindings.bind(name + "uvs", table(uvs_, VERNON_DATA_F32, {4, 2})));
         EXPECT_TRUE(bindings.bind(name + "indices", table(indices_, VERNON_DATA_U32, {6})));
     }
@@ -245,6 +232,7 @@ protected:
 
     static constexpr std::array<f32, 12> quad_positions{-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0};
     static constexpr std::array<f32, 12> quad_normals{0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1};
+    static constexpr std::array<f32, 16> quad_tangents{1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1};
     static constexpr std::array<f32, 8> quad_uvs{0, 0, 1, 0, 1, 1, 0, 1};
     static constexpr std::array<u32, 6> quad_indices{0, 1, 2, 0, 2, 3};
 
@@ -258,10 +246,11 @@ protected:
     std::shared_ptr<program::ProgramExecutable> forward_program_;
     std::shared_ptr<program::ProgramExecutable> display_program_;
     material::AssetMaterialResourceResolver resources_{backend::Runtime::rhiDevice()};
-    StreamBufferObject positions_;
-    StreamBufferObject normals_;
-    StreamBufferObject uvs_;
-    StreamBufferObject indices_;
+    std::shared_ptr<DeviceBuffer> positions_;
+    std::shared_ptr<DeviceBuffer> normals_;
+    std::shared_ptr<DeviceBuffer> tangents_;
+    std::shared_ptr<DeviceBuffer> uvs_;
+    std::shared_ptr<DeviceBuffer> indices_;
     Texture2D hdr_color_;
     Texture2D object_ids_;
     Texture2D scene_depth_;
@@ -481,6 +470,8 @@ std::shared_ptr<StaticMeshData> loadObj(const std::string &path) {
             }
         }
     }
+    auto tangents = generateTangents(*mesh, {{0, static_cast<u32>(mesh->indices.size()), 0}});
+    EXPECT_TRUE(tangents) << tangents.unwrap_err();
     return mesh;
 }
 
@@ -665,9 +656,8 @@ protected:
     /// half of a floor quad is cut. Its ids are unique to this test, since every test mounts its own copy.
     Result<MaterialInstanceHandle, std::string> addHalfMasked() {
         const std::string suffix = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
-        scratch_ = std::filesystem::temp_directory_path() / ("vernon_frame_graph_masked_" + suffix);
-        const std::filesystem::path textures = scratch_ / "textures";
-        const std::filesystem::path materials = scratch_ / "materials";
+        const std::filesystem::path textures = scratch() / "textures";
+        const std::filesystem::path materials = scratch() / "materials";
         std::filesystem::create_directories(textures);
         std::filesystem::create_directories(materials);
         cv::Mat mask(1, 2, CV_8UC4, cv::Scalar(0, 0, 0, 255));
@@ -707,17 +697,45 @@ protected:
             {"surface", unlit.unwrap()->surface()},
             {"opacity_mask", {{"texture", texture_id}, {"channel", "r"}, {"cutoff", 0.5}}},
             {"parameters", parameters}}.dump(2);
-        auto cooked = cookTextureAssets(textures, scratch_ / "cooked");
+        auto cooked = cookTextureAssets(textures, scratch() / "cooked");
         if (!cooked) {
             return Err(std::move(cooked).unwrap_err());
         }
-        for (const std::filesystem::path &mounted_root : {scratch_ / "cooked", materials}) {
+        for (const std::filesystem::path &mounted_root : {scratch() / "cooked", materials}) {
             auto mounted = asset::AssetService::mount(mounted_root);
             if (!mounted) {
                 return Err(std::move(mounted).unwrap_err());
             }
         }
         return Ok(addInstance(material_id, nlohmann::json::object()));
+    }
+
+    /// A directory unique to this test, removed at teardown.
+    const std::filesystem::path &scratch() {
+        if (scratch_.empty()) {
+            const auto suffix = std::chrono::steady_clock::now().time_since_epoch().count();
+            scratch_ = std::filesystem::temp_directory_path() / ("vernon_frame_graph_" + std::to_string(suffix));
+            std::filesystem::create_directories(scratch_);
+        }
+        return scratch_;
+    }
+
+    /// Imports `bgr` as a transient texture and returns the id materials reference it by.
+    Result<std::string, std::string> importTexture(const std::string &name, const cv::Mat &bgr,
+                                                   TextureContent content) {
+        const std::filesystem::path path = scratch() / (name + ".png");
+        if (!cv::imwrite(path.string(), bgr)) {
+            return Err("cannot write " + path.string());
+        }
+        auto provider = asset::AssetService::provider<Texture2DProvider>();
+        if (!provider) {
+            return Err(std::move(provider).unwrap_err());
+        }
+        auto imported = provider.unwrap().get().import(path, {}, {content, false, false});
+        if (!imported) {
+            return Err(std::move(imported).unwrap_err());
+        }
+        return Ok(imported.unwrap().id().string());
     }
 
     /// `source` composited over `destination` by the translucent blend.
@@ -775,7 +793,7 @@ protected:
     u32 instances_{};
     Texture2D display_;
     std::unique_ptr<FrameGraph> frame_;
-    // Assets `addHalfMasked` wrote.
+    // Empty until `scratch` creates it.
     std::filesystem::path scratch_;
 };
 
@@ -830,6 +848,18 @@ TEST_F(FrameGraphTest, TelemetryTimesTheFrameEachRenderWaitedOn) {
     expectSpans(*timings, {{"shadow"}, {"depth"}, {"forward"}, {"translucent"}, {"post"}, {"display"}});
     EXPECT_EQ(timings->find("post"), &timings->spans[4]);
     EXPECT_EQ(timings->find("sky"), nullptr);
+}
+
+// A device object the destroyed frame graph leaked keeps Runtime::shutdown from destroying the RHI device, which
+// aborts the test process at exit.
+TEST_F(FrameGraphTest, DestroyingAFrameGraphWithFramesInFlightReleasesEverything) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    compile();
+    for (usize frame = 0; frame < FrameGraph::frames_in_flight; ++frame) {
+        auto rendered = frame_->render(cameraView(), ambient(), {}, display_);
+        ASSERT_TRUE(rendered) << rendered.unwrap_err();
+    }
+    frame_.reset();
 }
 
 /// The floor at z = -20 lit from +x+z, so a caster's shadow lands 1 unit toward -x per unit it stands in front of the
@@ -973,6 +1003,92 @@ TEST_F(FrameGraphShadowTest, FrameWithoutCascadesDrawsNoShadows) {
     EXPECT_EQ(passTelemetry("shadow").render_scopes, 1U);
 }
 
+/// The maps of DefaultLit, imported as transient textures, on a wall facing the camera.
+class FrameGraphSurfaceMapTest : public FrameGraphTest {
+protected:
+    void SetUp() override {
+        FrameGraphTest::SetUp();
+        wall_ = addFloor({0.0, 0.0, -20.0}, lit_);
+    }
+
+    MaterialInstanceHandle litWith(nlohmann::json overrides) {
+        overrides["params"]["base_color"] = floor_color;
+        return addInstance("materials/default_lit", overrides);
+    }
+
+    std::string imported(const std::string &name, const cv::Mat &bgr, TextureContent content) {
+        auto id = importTexture(name, bgr, content);
+        EXPECT_TRUE(id) << id.unwrap_err();
+        return id ? id.unwrap() : std::string();
+    }
+
+    /// The HDR color the wall shows with `material`.
+    cv::Mat renderWall(MaterialInstanceHandle material, const FrameLighting &lighting) {
+        EXPECT_TRUE(scene_.setSectionMaterial(wall_, 0, material));
+        return render(Eigen::Vector3d::Zero(), lighting);
+    }
+
+    RenderProxyHandle wall_;
+};
+
+TEST_F(FrameGraphSurfaceMapTest, NormalMapsTiltTheShadingNormalWithinTheUvFrame) {
+    // The wall's direction of increasing u in the world; the light comes from halfway between it and the wall normal.
+    const Eigen::Vector3f world_u =
+        Eigen::AngleAxisf(utils::radians(90.0F), Eigen::Vector3f::UnitX()) *
+        Eigen::Vector3f(floor_mesh_->tangents[0], floor_mesh_->tangents[1], floor_mesh_->tangents[2]);
+    FrameLighting lighting;
+    lighting.direction = (world_u + Eigen::Vector3f::UnitZ()).normalized();
+    lighting.radiance = Eigen::Vector3f::Ones();
+    // Tangent-space normals tilted 45 degrees toward +u and -u, encoded as BGR.
+    const auto tilted = [](f32 toward_u) {
+        const auto encode = [](f32 value) { return std::round(((value * 0.5F) + 0.5F) * 255.0F); };
+        const f32 component = std::sqrt(0.5F);
+        return cv::Mat(1, 1, CV_8UC3, cv::Scalar(encode(component), encode(0.0F), encode(toward_u * component)));
+    };
+    const MaterialInstanceHandle toward =
+        litWith({{"normal_map", imported("toward", tilted(1.0F), TextureContent::Normal)}});
+    const MaterialInstanceHandle away =
+        litWith({{"normal_map", imported("away", tilted(-1.0F), TextureContent::Normal)}});
+    compile();
+    const auto brightness = [&](MaterialInstanceHandle material) {
+        return texel(renderWall(material, lighting), size / 2, size / 2).sum();
+    };
+    const f32 flat = brightness(lit_);
+    EXPECT_GT(brightness(toward), flat * 1.2F);
+    EXPECT_LT(brightness(away), flat * 0.2F);
+}
+
+TEST_F(FrameGraphSurfaceMapTest, OcclusionDimsTheAmbientLightAndEmissionAddsToIt) {
+    constexpr f32 occlusion = 64.0F / 255.0F;
+    constexpr f32 strength = 0.5F;
+    constexpr std::array<f32, 3> emissive{0.5F, 0.25F, 0.0F};
+    const MaterialInstanceHandle material = litWith(
+        {{"params", {{"emissive", emissive}, {"occlusion_strength", strength}}},
+         {"occlusion_map", imported("occlusion", cv::Mat(1, 1, CV_8UC1, cv::Scalar(64)), TextureContent::Linear)}});
+    compile();
+    const f32 ambient_fraction = 1.0F + (strength * (occlusion - 1.0F));
+    std::array<f32, 4> expected{0.0F, 0.0F, 0.0F, 1.0F};
+    for (usize channel = 0; channel < 3; ++channel) {
+        expected[channel] = (floor_color[channel] * ambient_fraction) + emissive[channel];
+    }
+    expectColor(renderWall(material, ambient()), size / 2, size / 2, expected);
+}
+
+TEST_F(FrameGraphSurfaceMapTest, MetallicRoughnessMapScalesTheFactorsByItsBlueAndGreenChannels) {
+    // Blue 0 cancels the metallic factor and green 0.2 scales the roughness factor; red is not read.
+    const cv::Mat texel_bgr(1, 1, CV_8UC3, cv::Scalar(0, 51, 255));
+    const MaterialInstanceHandle mapped =
+        litWith({{"params", {{"metallic", 1.0}, {"roughness", 1.0}}},
+                 {"metallic_roughness_map", imported("metallic_roughness", texel_bgr, TextureContent::Linear)}});
+    const MaterialInstanceHandle factors = litWith({{"params", {{"metallic", 0.0}, {"roughness", 0.2}}}});
+    FrameLighting lighting;
+    lighting.direction = Eigen::Vector3f(0.3F, 0.2F, 1.0F).normalized();
+    lighting.radiance = Eigen::Vector3f::Ones();
+    lighting.ambient = Eigen::Vector3f::Constant(0.2F);
+    compile();
+    EXPECT_LT(maxDifference(renderWall(mapped, lighting), renderWall(factors, lighting)), 1.0e-3);
+}
+
 void GLAD_API_PTR collectPushedGroup(GLenum /*source*/, GLenum type, GLuint /*id*/, GLenum /*severity*/, GLsizei length,
                                      const GLchar *message, const void *groups) {
     if (type == GL_DEBUG_TYPE_PUSH_GROUP) {
@@ -1078,7 +1194,8 @@ TEST_F(FrameGraphTest, SectionsOfOneGeometryDrawLikeSeparateProxies) {
     auto combined = std::make_shared<StaticMeshData>(*floor_mesh_);
     for (auto [target, source] :
          {std::pair{&combined->positions, &sphere_mesh_->positions},
-          std::pair{&combined->normals, &sphere_mesh_->normals}, std::pair{&combined->uvs, &sphere_mesh_->uvs}}) {
+          std::pair{&combined->normals, &sphere_mesh_->normals},
+          std::pair{&combined->tangents, &sphere_mesh_->tangents}, std::pair{&combined->uvs, &sphere_mesh_->uvs}}) {
         target->insert(target->end(), source->begin(), source->end());
     }
     combined->indices.insert(combined->indices.end(), sphere_mesh_->indices.begin(), sphere_mesh_->indices.end());
@@ -1224,51 +1341,6 @@ TEST_F(FrameGraphTest, ObjectIdsNameTheNearestSelectableProxy) {
     (void)render();
     ids = objectIds();
     EXPECT_TRUE(std::all_of(ids.begin(), ids.end(), [](u32 id) { return id == 0; }));
-}
-
-TEST_F(FrameGraphTest, EngineDrawStateResetsWhatRuntimeDrawsLeave) {
-    addFloor({0.0, 0.0, -20.0}, lit_);
-    compile();
-    (void)render();
-    // The flipped vertex y turns every declared counter-clockwise front face into GL_CW.
-    GLint front_face = 0;
-    glGetIntegerv(GL_FRONT_FACE, &front_face);
-    ASSERT_EQ(front_face, GL_CW);
-
-    auto established = backend::Runtime::immediate().establishDrawState();
-    ASSERT_TRUE(established) << established.unwrap_err();
-    glGetIntegerv(GL_FRONT_FACE, &front_face);
-    EXPECT_EQ(front_face, GL_CCW);
-    EXPECT_FALSE(glIsEnabled(GL_CULL_FACE));
-    EXPECT_FALSE(glIsEnabled(GL_SCISSOR_TEST));
-    EXPECT_FALSE(glIsEnabled(GL_STENCIL_TEST));
-    EXPECT_FALSE(glIsEnabled(GL_POLYGON_OFFSET_FILL));
-    EXPECT_TRUE(glIsEnabled(GL_DEPTH_TEST));
-    GLint depth_function = 0;
-    glGetIntegerv(GL_DEPTH_FUNC, &depth_function);
-    EXPECT_EQ(depth_function, GL_LESS);
-    GLboolean depth_write = GL_FALSE;
-    glGetBooleanv(GL_DEPTH_WRITEMASK, &depth_write);
-    EXPECT_EQ(depth_write, GL_TRUE);
-    GLint program = -1;
-    GLint vertex_array = -1;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vertex_array);
-    EXPECT_EQ(program, 0);
-    EXPECT_EQ(vertex_array, 0);
-    // Draw buffer 1 held the forward pass's integer ID target, whose blend Runtime disabled.
-    for (GLuint buffer : {0U, 1U}) {
-        EXPECT_TRUE(glIsEnabledi(GL_BLEND, buffer)) << buffer;
-        std::array<GLboolean, 4> mask{};
-        glGetBooleani_v(GL_COLOR_WRITEMASK, buffer, mask.data());
-        EXPECT_TRUE(std::all_of(mask.begin(), mask.end(), [](GLboolean bit) { return bit == GL_TRUE; })) << buffer;
-        GLint source = 0;
-        GLint destination = 0;
-        glGetIntegeri_v(GL_BLEND_SRC_RGB, buffer, &source);
-        glGetIntegeri_v(GL_BLEND_DST_RGB, buffer, &destination);
-        EXPECT_EQ(source, GL_SRC_ALPHA) << buffer;
-        EXPECT_EQ(destination, GL_ONE_MINUS_SRC_ALPHA) << buffer;
-    }
 }
 
 TEST_F(FrameGraphTest, PlanetScalePositionsRenderLikeTheOrigin) {

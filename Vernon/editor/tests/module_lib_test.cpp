@@ -6,7 +6,6 @@
 #include "env.h"
 #include "physics_engine/kinematics/joint.h"
 #include "physics_engine/kinematics/link.h"
-#include "render/material/material.h"
 #include "scene/importer.h"
 #include "tests/common.h"
 

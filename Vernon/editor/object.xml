@@ -11,7 +11,7 @@
 </module>
 
 <module name="Mesh" extends="Prmitive3f">
-    <materials type="dict" name="Material" ref="material.xml"/>
+    <materials type="dict"/>
 </module>
 
 <module name="Object" extends="Prmitive3f">

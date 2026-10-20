@@ -6,8 +6,7 @@ else()
     set(VERNON_OPENGL_LOADER_INCLUDE OpenGL/gles3/include)
 endif()
 
-add_library(VernonBackendOpenGL STATIC ${VERNON_OPENGL_LOADER_SOURCE} OpenGL/opengl_bootstrap.cpp
-                                       OpenGL/opengl_immediate.cpp)
+add_library(VernonBackendOpenGL STATIC ${VERNON_OPENGL_LOADER_SOURCE} OpenGL/opengl_bootstrap.cpp)
 
 target_include_directories(VernonBackendOpenGL PUBLIC ${CMAKE_SOURCE_DIR}/Vernon
                                                       ${CMAKE_CURRENT_SOURCE_DIR}/${VERNON_OPENGL_LOADER_INCLUDE})

@@ -4,6 +4,7 @@
 #include "animation/skin_animation_system.h"
 #include "asset/asset_service.h"
 #include "gltf.h"
+#include "render/material/asset/surface_material.h"
 #include "render/texture/asset/texture_asset.h"
 #include "scene/scene.h"
 #include <memory>
@@ -32,8 +33,11 @@ public:
 private:
     const GLTFData &data_;
 
-    render::Texture2D importTexture(int image_source, int sampler_id,
-                                    render::TextureContent content = render::TextureContent::Color);
+    /// None for texture id -1, glTF's absent texture.
+    Option<render::material::MaterialTexture>
+    importTexture(int texture_id, render::TextureContent content = render::TextureContent::Color);
+    /// Material id -1 gives glTF's default material.
+    MaterialRef importMaterial(int material_id);
 
     void recursiveNodeHandle(int node_id, Object *parent = nullptr);
 

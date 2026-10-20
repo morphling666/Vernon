@@ -10,8 +10,6 @@ target_link_libraries(
     PRIVATE VCore
             VernonBackendOpenGL
             VernonBackendRuntime
-            VernonRenderLegacyOpenGL
-            VernonRenderPasses
             GTest::gtest_main)
 
 add_custom_target(ProgramUnitTests DEPENDS ProgramCoreUnitTests ProgramRuntimeTests ProgramGraphicsTests)
