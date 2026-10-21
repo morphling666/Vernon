@@ -15,22 +15,22 @@ namespace vernon {
 /// from an Assimp aiScene and inserts them into a Scene.
 class AssimpSceneAdaptor {
 public:
-    enum MeshKind { NonDeformableKind, DeformableKind, EditableKind };
+    AssimpSceneAdaptor(const aiScene *ai_scene, const std::filesystem::path &base_path,
+                       MeshDocument document = MeshDocument::Drop);
 
-    AssimpSceneAdaptor(const aiScene *ai_scene, const std::filesystem::path &base_path, MeshKind kind = DeformableKind);
-
-    void addToScene(Scene *scene);
+    Result<Unit, std::string> addToScene(Scene *scene);
 
     /// Build objects into a flat vector (legacy path used by Importer::operator>>)
-    void buildObjects(std::vector<std::shared_ptr<Object>> &objects);
+    Result<Unit, std::string> buildObjects(std::vector<std::shared_ptr<Object>> &objects);
 
 private:
-    void processNode(Scene *scene, const aiNode *node, Object *parent = nullptr);
-    void processNodeFlat(std::vector<std::shared_ptr<Object>> &objects, const aiNode *node, Object *parent = nullptr);
+    Result<Unit, std::string> processNode(Scene *scene, const aiNode *node, Object *parent = nullptr);
+    Result<Unit, std::string> processNodeFlat(std::vector<std::shared_ptr<Object>> &objects, const aiNode *node,
+                                              Object *parent = nullptr);
 
     const aiScene *ai_scene_;
     std::filesystem::path base_path_;
-    MeshKind kind_;
+    MeshDocument document_;
     int obj_num_{0};
 };
 

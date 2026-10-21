@@ -1,135 +1,139 @@
 #include "geometry/algorithm/quadric_error_metric.h"
-#include "geometry/surface_mesh/surface_mesh.h"
 #include <gtest/gtest.h>
 
 using namespace vernon::geometry;
 
 namespace {
 
-EditableMesh createOctahedronMesh() {
-    EditableMesh mesh;
-    mesh.addVertex(0, Eigen::Vector3f(0, 0, 1));
-    mesh.addVertex(1, Eigen::Vector3f(1, 0, 0));
-    mesh.addVertex(2, Eigen::Vector3f(0, 1, 0));
-    mesh.addVertex(3, Eigen::Vector3f(-1, 0, 0));
-    mesh.addVertex(4, Eigen::Vector3f(0, -1, 0));
-    mesh.addVertex(5, Eigen::Vector3f(0, 0, -1));
-
-    mesh.addFace(0, {0, 1, 2});
-    mesh.addFace(1, {0, 2, 3});
-    mesh.addFace(2, {0, 3, 4});
-    mesh.addFace(3, {0, 4, 1});
-    mesh.addFace(4, {5, 2, 1});
-    mesh.addFace(5, {5, 3, 2});
-    mesh.addFace(6, {5, 4, 3});
-    mesh.addFace(7, {5, 1, 4});
-
-    mesh.build();
-    return mesh;
+SurfaceMesh createMesh(const std::vector<Eigen::Vector3f> &positions,
+                       const std::vector<std::vector<vernon::u32>> &faces) {
+    std::vector<vernon::u32> face_sizes;
+    std::vector<PointIndex> corner_points;
+    for (const auto &face : faces) {
+        face_sizes.push_back(static_cast<vernon::u32>(face.size()));
+        for (vernon::u32 point : face) {
+            corner_points.emplace_back(point);
+        }
+    }
+    return SurfaceMesh::fromPolygons(positions, face_sizes, corner_points).expect("test faces are simple");
 }
 
-EditableMesh createDiamondMesh() {
-    EditableMesh mesh;
-    mesh.addVertex(0, Eigen::Vector3f(0, 0, 0));
-    mesh.addVertex(1, Eigen::Vector3f(2, 0, 0));
-    mesh.addVertex(2, Eigen::Vector3f(1, 1, 0));
-    mesh.addVertex(3, Eigen::Vector3f(3, 0.5f, 0));
-    mesh.addVertex(4, Eigen::Vector3f(1, -1, 0));
+SurfaceMesh createOctahedronMesh() {
+    return createMesh({{0, 0, 1}, {1, 0, 0}, {0, 1, 0}, {-1, 0, 0}, {0, -1, 0}, {0, 0, -1}},
+                      {{0, 1, 2}, {0, 2, 3}, {0, 3, 4}, {0, 4, 1}, {5, 2, 1}, {5, 3, 2}, {5, 4, 3}, {5, 1, 4}});
+}
 
-    mesh.addFace(0, {0, 1, 2});
-    mesh.addFace(1, {1, 3, 2});
-    mesh.addFace(2, {0, 4, 1});
-    mesh.addFace(3, {1, 4, 3});
+SurfaceMesh createDiamondMesh() {
+    return createMesh({{0, 0, 0}, {2, 0, 0}, {1, 1, 0}, {3, 0.5f, 0}, {1, -1, 0}},
+                      {{0, 1, 2}, {1, 3, 2}, {0, 4, 1}, {1, 4, 3}});
+}
 
-    mesh.build();
-    return mesh;
+void expectValid(const SurfaceMesh &mesh) {
+    auto valid = mesh.validate();
+    EXPECT_TRUE(valid) << valid.unwrap_err();
 }
 
 } // namespace
 
-TEST(QuadricErrorMetricTest, ConstructFromEditableMesh) {
-    EditableMesh mesh = createOctahedronMesh();
-    EXPECT_EQ(mesh.getDescriptor()->vertexNum(), 6);
-    EXPECT_EQ(mesh.getDescriptor()->faceNum(), 8);
+TEST(QuadricErrorMetricTest, ConstructionLeavesMeshUnchanged) {
+    SurfaceMesh mesh = createOctahedronMesh();
 
-    QuadricErrorMetric qem(mesh.getDescriptor());
+    QuadricErrorMetric qem(mesh);
 
-    EXPECT_EQ(mesh.getDescriptor()->vertexNum(), 6);
-    EXPECT_EQ(mesh.getDescriptor()->faceNum(), 8);
+    EXPECT_EQ(mesh.pointCount(), 6);
+    EXPECT_EQ(mesh.faceCount(), 8);
 }
 
 TEST(QuadricErrorMetricTest, SimplifyZeroNoChange) {
-    EditableMesh mesh = createOctahedronMesh();
-    QuadricErrorMetric qem(mesh.getDescriptor());
+    SurfaceMesh mesh = createOctahedronMesh();
+    QuadricErrorMetric qem(mesh);
 
     qem.simplify(0);
 
-    EXPECT_EQ(mesh.getDescriptor()->vertexNum(), 6);
-    EXPECT_EQ(mesh.getDescriptor()->faceNum(), 8);
+    EXPECT_EQ(mesh.pointCount(), 6);
+    EXPECT_EQ(mesh.faceCount(), 8);
 }
 
 TEST(QuadricErrorMetricTest, SimplifyOneContraction) {
-    EditableMesh mesh = createOctahedronMesh();
-    QuadricErrorMetric qem(mesh.getDescriptor());
-
-    size_t origVertices = mesh.getDescriptor()->vertexNum();
-    size_t origFaces = mesh.getDescriptor()->faceNum();
+    SurfaceMesh mesh = createOctahedronMesh();
+    QuadricErrorMetric qem(mesh);
 
     qem.simplify(1);
 
-    EXPECT_LT(mesh.getDescriptor()->vertexNum(), origVertices);
-    EXPECT_LT(mesh.getDescriptor()->faceNum(), origFaces);
-    EXPECT_EQ(mesh.getDescriptor()->vertexNum(), origVertices - 1);
+    EXPECT_EQ(mesh.pointCount(), 5);
+    // Collapsing an octahedron edge removes the two triangles on it.
+    EXPECT_EQ(mesh.faceCount(), 6);
+    expectValid(mesh);
 }
 
 TEST(QuadricErrorMetricTest, SimplifyToFaceCountNearTarget) {
-    EditableMesh mesh = createOctahedronMesh();
-    QuadricErrorMetric qem(mesh.getDescriptor());
+    SurfaceMesh mesh = createOctahedronMesh();
+    QuadricErrorMetric qem(mesh);
 
     qem.simplifyToFaceCount(6);
 
-    EXPECT_LE(mesh.getDescriptor()->faceNum(), 6u);
-    EXPECT_GT(mesh.getDescriptor()->faceNum(), 0u);
+    EXPECT_LE(mesh.faceCount(), 6u);
+    EXPECT_GT(mesh.faceCount(), 0u);
+    expectValid(mesh);
 }
 
 TEST(QuadricErrorMetricTest, SimplifyToFaceCountAlreadyBelow) {
-    EditableMesh mesh = createOctahedronMesh();
-    QuadricErrorMetric qem(mesh.getDescriptor());
+    SurfaceMesh mesh = createOctahedronMesh();
+    QuadricErrorMetric qem(mesh);
 
     qem.simplifyToFaceCount(100);
 
-    EXPECT_EQ(mesh.getDescriptor()->faceNum(), 8);
+    EXPECT_EQ(mesh.faceCount(), 8);
 }
 
-TEST(QuadricErrorMetricTest, SimplifyToErrorZeroThreshold) {
-    EditableMesh mesh = createOctahedronMesh();
-    QuadricErrorMetric qem(mesh.getDescriptor());
+TEST(QuadricErrorMetricTest, SimplifyToErrorZeroThresholdKeepsCurvedMesh) {
+    SurfaceMesh mesh = createOctahedronMesh();
+    QuadricErrorMetric qem(mesh);
 
     qem.simplifyToError(0.0f);
 
-    EXPECT_GT(mesh.getDescriptor()->vertexNum(), 0u);
+    // Every octahedron contraction moves a point off a face plane, so none is free.
+    EXPECT_EQ(mesh.pointCount(), 6);
 }
 
-TEST(QuadricErrorMetricTest, ConstructWithAggregationThreshold) {
-    EditableMesh mesh = createOctahedronMesh();
+TEST(QuadricErrorMetricTest, SimplifyToErrorContractsFreePairs) {
+    SurfaceMesh mesh = createDiamondMesh();
+    QuadricErrorMetric qem(mesh);
 
-    QuadricErrorMetric qem(mesh.getDescriptor(), 5.0f);
+    qem.simplifyToError(1e-6f);
 
-    qem.simplify(1);
+    // The diamond is planar, so every contraction is free and the connected mesh ends as one point.
+    EXPECT_EQ(mesh.pointCount(), 1);
+    EXPECT_EQ(mesh.faceCount(), 0);
+    expectValid(mesh);
+}
 
-    EXPECT_LT(mesh.getDescriptor()->vertexNum(), 6u);
+TEST(QuadricErrorMetricTest, AggregationJoinsDisjointComponents) {
+    // Two triangles whose nearest corners are 0.1 apart but share no edge.
+    auto create = [] {
+        return createMesh({{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1.1f, 0, 0}, {2, 0, 0}, {2, 1, 0}},
+                          {{0, 1, 2}, {3, 4, 5}});
+    };
+    SurfaceMesh edges_only = create();
+    QuadricErrorMetric(edges_only).simplify(100);
+    SurfaceMesh aggregated = create();
+    QuadricErrorMetric(aggregated, 0.2f).simplify(100);
+
+    // Edge contractions shrink each triangle to a point; only the aggregated pair crosses between them.
+    EXPECT_EQ(edges_only.pointCount(), 2);
+    EXPECT_EQ(aggregated.pointCount(), 1);
+    expectValid(edges_only);
+    expectValid(aggregated);
 }
 
 TEST(QuadricErrorMetricTest, SimplifyDiamondMesh) {
-    EditableMesh mesh = createDiamondMesh();
-    EXPECT_EQ(mesh.getDescriptor()->vertexNum(), 5);
-    EXPECT_EQ(mesh.getDescriptor()->faceNum(), 4);
-
-    QuadricErrorMetric qem(mesh.getDescriptor());
+    SurfaceMesh mesh = createDiamondMesh();
+    QuadricErrorMetric qem(mesh);
 
     qem.simplify(1);
 
-    EXPECT_EQ(mesh.getDescriptor()->vertexNum(), 4);
-    EXPECT_LT(mesh.getDescriptor()->faceNum(), 4u);
-    EXPECT_GT(mesh.getDescriptor()->faceNum(), 0u);
+    EXPECT_EQ(mesh.pointCount(), 4);
+    EXPECT_LT(mesh.faceCount(), 4u);
+    EXPECT_GT(mesh.faceCount(), 0u);
+    expectValid(mesh);
 }

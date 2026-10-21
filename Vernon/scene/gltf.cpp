@@ -347,6 +347,9 @@ void GLTFParser::parseJson(const std::filesystem::path &filename, const nlohmann
                 if (primitive[j].contains("material")) {
                     pri.material = primitive[j]["material"];
                 }
+                if (primitive[j].contains("mode")) {
+                    pri.mode = primitive[j]["mode"];
+                }
                 gm.primitives.emplace_back(pri);
             }
         }
@@ -433,6 +436,9 @@ void GLTFParser::parseJson(const std::filesystem::path &filename, const nlohmann
         }
         if (accessors[i].contains("count")) {
             ga.count = accessors[i]["count"];
+        }
+        if (accessors[i].contains("normalized")) {
+            ga.normalized = accessors[i]["normalized"];
         }
         if (accessors[i].contains("type")) {
             std::string data_type = accessors[i]["type"];

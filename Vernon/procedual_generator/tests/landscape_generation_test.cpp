@@ -16,7 +16,7 @@ constexpr f64 k_vector_tolerance = 1e-6;
 constexpr f32 k_repeated_mesh_size = 2.0F;
 constexpr u32 k_test_resolution_power = 2;
 constexpr u32 k_test_resolution = 1 << k_test_resolution_power;
-constexpr u32 k_max_meshes_per_chunk = k_max_meshes_per_terrain_chunk;
+constexpr u32 k_max_meshes_per_tile = k_max_meshes_per_terrain_tile;
 constexpr f32 k_mesh_only_height = 2.0F;
 constexpr f32 k_observed_height = 7.0F;
 constexpr f32 k_observed_confidence = 0.8F;
@@ -61,9 +61,9 @@ Eigen::Vector3d expectedCubeFacePoint(u32 face, f64 cube_u, f64 cube_v) {
     }
 }
 
-u32 countMeshes(const TerrainChunk &chunk) {
+u32 countMeshes(const TerrainTile &tile) {
     u32 count = 0;
-    for (const auto &entry : chunk.meshes) {
+    for (const auto &entry : tile.meshes) {
         count += static_cast<u32>(entry.second.size());
     }
     return count;
@@ -129,19 +129,19 @@ TEST(LandscapeGenerationTest, MeshOnlyCellsDoNotWriteTerrainSurfaceData) {
     std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
     cells.emplace(std::pair<u32, u32>{0, 0}, std::move(cell));
 
-    std::unordered_set<TerrainChunkId> indices;
+    std::unordered_set<TerrainTileId> indices;
     landscape->fromTerrainCells(cells, indices);
 
     EXPECT_FALSE(indices.empty());
-    const TerrainChunk &chunk = landscape->loadChunk(utils::QuadNodeIndex{2, 0, 0});
-    EXPECT_FLOAT_EQ(chunk.height_map(0, 0), 0.0F);
-    EXPECT_FLOAT_EQ(chunk.confidence(0, 0), 0.0F);
-    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), 0), k_test_dirt_default_weight);
-    ASSERT_EQ(chunk.meshes.at(std::pair<u32, u32>{0, 0}).size(), 1);
-    EXPECT_EQ(chunk.meshes.at(std::pair<u32, u32>{0, 0}).front().label, "custom_tree");
+    const TerrainTile &tile = landscape->loadTile(utils::QuadNodeIndex{2, 0, 0});
+    EXPECT_FLOAT_EQ(tile.height_map(0, 0), 0.0F);
+    EXPECT_FLOAT_EQ(tile.confidence(0, 0), 0.0F);
+    EXPECT_EQ(tile.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), 0), k_test_dirt_default_weight);
+    ASSERT_EQ(tile.meshes.at(std::pair<u32, u32>{0, 0}).size(), 1);
+    EXPECT_EQ(tile.meshes.at(std::pair<u32, u32>{0, 0}).front().label, "custom_tree");
 }
 
-TEST(LandscapeGenerationTest, DenseLayerWeightTileWritesCompleteLeafChunkWeights) {
+TEST(LandscapeGenerationTest, DenseLayerWeightTileWritesCompleteLeafTileWeights) {
     constexpr f64 earth_radius = 6371000.0;
     Planet planet(earth_radius, 3, k_test_resolution_power);
 
@@ -152,14 +152,14 @@ TEST(LandscapeGenerationTest, DenseLayerWeightTileWritesCompleteLeafChunkWeights
     weights(static_cast<u32>(TerrainLayerKind::Grass), k_dense_tile_pavement_col) = 0;
     weights(static_cast<u32>(TerrainLayerKind::Dirt), k_dense_tile_pavement_col) = 0;
 
-    std::unordered_map<u32, std::unordered_set<TerrainChunkId>> indices;
+    std::unordered_map<u32, std::unordered_set<TerrainTileId>> indices;
     planet.assignTileData(0, utils::QuadNodeIndex{2, 0, 0}, weights, Eigen::MatrixXf{}, indices);
 
     ASSERT_EQ(indices[0].size(), 1);
-    const TerrainChunk &chunk = planet.getLandscape(0)->loadChunk(utils::QuadNodeIndex{2, 0, 0});
-    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Grass), 0), k_dense_tile_grass_weight);
-    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), 0), k_dense_tile_dirt_weight);
-    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Pavement), k_dense_tile_pavement_col),
+    const TerrainTile &tile = planet.getLandscape(0)->loadTile(utils::QuadNodeIndex{2, 0, 0});
+    EXPECT_EQ(tile.layer_weight(static_cast<u32>(TerrainLayerKind::Grass), 0), k_dense_tile_grass_weight);
+    EXPECT_EQ(tile.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), 0), k_dense_tile_dirt_weight);
+    EXPECT_EQ(tile.layer_weight(static_cast<u32>(TerrainLayerKind::Pavement), k_dense_tile_pavement_col),
               k_test_dirt_default_weight);
 }
 
@@ -175,21 +175,21 @@ TEST(LandscapeGenerationTest, ObservedTerrainInfersUnknownHeightsOnlyWithoutConf
     std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
     cells.emplace(std::pair<u32, u32>{0, 0}, std::move(cell));
 
-    std::unordered_set<TerrainChunkId> indices;
+    std::unordered_set<TerrainTileId> indices;
     landscape->fromTerrainCells(cells, indices);
-    // Leaf inference is height-only (see inferTouchedTerrainChunks).
-    landscape->inferTouchedTerrainChunks(indices);
+    // Leaf inference is height-only (see inferTouchedTerrainTiles).
+    landscape->inferTouchedTerrainTiles(indices);
 
-    const TerrainChunk &chunk = landscape->loadChunk(utils::QuadNodeIndex{2, 0, 0});
+    const TerrainTile &tile = landscape->loadTile(utils::QuadNodeIndex{2, 0, 0});
     // Height floods to the unobserved neighbour, with confidence still 0.
-    EXPECT_FLOAT_EQ(chunk.height_map(1, 0), k_observed_height);
-    EXPECT_FLOAT_EQ(chunk.confidence(1, 0), 0.0F);
+    EXPECT_FLOAT_EQ(tile.height_map(1, 0), k_observed_height);
+    EXPECT_FLOAT_EQ(tile.confidence(1, 0), 0.0F);
 
     // Layers are NOT flooded from the observed Grass cell: height-only
-    // inference keeps the unobserved cell at the chunk's Dirt default.
+    // inference keeps the unobserved cell at the tile's Dirt default.
     const u32 inferred_col = 1;
-    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Grass), inferred_col), 0);
-    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), inferred_col), k_test_dirt_default_weight);
+    EXPECT_EQ(tile.layer_weight(static_cast<u32>(TerrainLayerKind::Grass), inferred_col), 0);
+    EXPECT_EQ(tile.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), inferred_col), k_test_dirt_default_weight);
 }
 
 TEST(LandscapeGenerationTest, ObservedTerrainOverwritesPreviouslyInferredCells) {
@@ -203,7 +203,7 @@ TEST(LandscapeGenerationTest, ObservedTerrainOverwritesPreviouslyInferredCells) 
     std::unordered_map<std::pair<u32, u32>, TerrainCell> seed_cells;
     seed_cells.emplace(std::pair<u32, u32>{0, 0}, std::move(seed_cell));
 
-    std::unordered_set<TerrainChunkId> indices;
+    std::unordered_set<TerrainTileId> indices;
     landscape->fromTerrainCells(seed_cells, indices);
 
     TerrainCell overwrite_cell;
@@ -214,33 +214,33 @@ TEST(LandscapeGenerationTest, ObservedTerrainOverwritesPreviouslyInferredCells) 
 
     landscape->fromTerrainCells(overwrite_cells, indices);
 
-    const TerrainChunk &chunk = landscape->loadChunk(utils::QuadNodeIndex{2, 0, 0});
-    EXPECT_FLOAT_EQ(chunk.height_map(1, 0), k_overwrite_height);
-    EXPECT_FLOAT_EQ(chunk.confidence(1, 0), k_overwrite_confidence);
+    const TerrainTile &tile = landscape->loadTile(utils::QuadNodeIndex{2, 0, 0});
+    EXPECT_FLOAT_EQ(tile.height_map(1, 0), k_overwrite_height);
+    EXPECT_FLOAT_EQ(tile.confidence(1, 0), k_overwrite_confidence);
 
     const u32 overwritten_col = 1;
-    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Sand), overwritten_col), 255);
-    EXPECT_EQ(chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Grass), overwritten_col), 0);
+    EXPECT_EQ(tile.layer_weight(static_cast<u32>(TerrainLayerKind::Sand), overwritten_col), 255);
+    EXPECT_EQ(tile.layer_weight(static_cast<u32>(TerrainLayerKind::Grass), overwritten_col), 0);
 }
 
-TEST(LandscapeGenerationTest, TerrainChunkSerializationPreservesLayerWeights) {
+TEST(LandscapeGenerationTest, TerrainTileSerializationPreservesLayerWeights) {
     constexpr u32 resolution = 2;
     constexpr u32 dirt_col = 0;
     constexpr u32 water_col = 1;
 
-    TerrainChunk chunk;
-    chunk.version = 1;
-    chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
-    chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
-    chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
-    chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), dirt_col) = k_test_dirt_default_weight;
-    chunk.layer_weight(static_cast<u32>(TerrainLayerKind::Water), water_col) = k_test_dirt_default_weight;
+    TerrainTile tile;
+    tile.version = 1;
+    tile.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
+    tile.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
+    tile.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
+    tile.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), dirt_col) = k_test_dirt_default_weight;
+    tile.layer_weight(static_cast<u32>(TerrainLayerKind::Water), water_col) = k_test_dirt_default_weight;
 
     BinarySerializer serializer;
-    serializer << chunk;
+    serializer << tile;
     BinaryDeserializer deserializer(serializer.str());
 
-    TerrainChunk restored;
+    TerrainTile restored;
     deserializer >> restored;
 
     EXPECT_EQ(restored.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), dirt_col), k_test_dirt_default_weight);
@@ -248,25 +248,25 @@ TEST(LandscapeGenerationTest, TerrainChunkSerializationPreservesLayerWeights) {
     EXPECT_EQ(restored.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), water_col), 0);
 }
 
-TEST(LandscapeGenerationTest, TerrainChunkSerializationRoundTripsMeshLabelsAndFieldIds) {
+TEST(LandscapeGenerationTest, TerrainTileSerializationRoundTripsMeshLabelsAndFieldIds) {
     constexpr u32 resolution = 2;
 
-    TerrainChunk chunk;
-    chunk.version = 7;
-    chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
-    chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
-    chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
-    chunk.layer_weight.row(static_cast<u32>(TerrainLayerKind::Dirt)).setConstant(k_test_dirt_default_weight);
-    chunk.meshes[{0, 0}].emplace_back(MeshMetaData{"tree_large_round_a", 1.25F, 0.5F});
-    chunk.meshes[{0, 1}].emplace_back(MeshMetaData{"tree_large_round_a", 0.75F, 1.5F});
-    chunk.meshes[{1, 0}].emplace_back(MeshMetaData{"user_defined_statue", 2.0F, 0.0F});
-    chunk.field_ids.insert(7);
+    TerrainTile tile;
+    tile.version = 7;
+    tile.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
+    tile.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
+    tile.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
+    tile.layer_weight.row(static_cast<u32>(TerrainLayerKind::Dirt)).setConstant(k_test_dirt_default_weight);
+    tile.meshes[{0, 0}].emplace_back(MeshMetaData{"tree_large_round_a", 1.25F, 0.5F});
+    tile.meshes[{0, 1}].emplace_back(MeshMetaData{"tree_large_round_a", 0.75F, 1.5F});
+    tile.meshes[{1, 0}].emplace_back(MeshMetaData{"user_defined_statue", 2.0F, 0.0F});
+    tile.field_ids.insert(7);
 
     BinarySerializer serializer;
-    serializer << chunk;
+    serializer << tile;
     BinaryDeserializer deserializer(serializer.str());
 
-    TerrainChunk restored;
+    TerrainTile restored;
     deserializer >> restored;
 
     ASSERT_EQ(restored.meshes.at(std::pair<u32, u32>{0, 0}).size(), 1);
@@ -325,16 +325,16 @@ TEST(LandscapeGenerationTest, PlanetAllocatesNumericSpawnFieldIdsAndStoresFields
         42,
         0.6F,
     };
-    std::unordered_map<u32, std::unordered_set<TerrainChunkId>> indices;
+    std::unordered_map<u32, std::unordered_set<TerrainTileId>> indices;
 
     const SpawnFieldId field_id = planet.addSpawnField(0, field, {{0, 0}, {k_test_resolution, 0}}, indices);
 
     const auto leaf_lod = planet.lodNum() - 1;
-    const TerrainChunk &first_chunk = planet.loadChunk(0, utils::QuadNodeIndex{leaf_lod, 0, 0});
-    const TerrainChunk &second_chunk = planet.loadChunk(0, utils::QuadNodeIndex{leaf_lod, 1, 0});
+    const TerrainTile &first_tile = planet.loadTile(0, utils::QuadNodeIndex{leaf_lod, 0, 0});
+    const TerrainTile &second_tile = planet.loadTile(0, utils::QuadNodeIndex{leaf_lod, 1, 0});
     EXPECT_EQ(field_id, 1U);
-    EXPECT_NE(first_chunk.field_ids.find(field_id), first_chunk.field_ids.end());
-    EXPECT_NE(second_chunk.field_ids.find(field_id), second_chunk.field_ids.end());
+    EXPECT_NE(first_tile.field_ids.find(field_id), first_tile.field_ids.end());
+    EXPECT_NE(second_tile.field_ids.find(field_id), second_tile.field_ids.end());
     SpawnFieldMetaData stored;
     ASSERT_TRUE(planet.loadSpawnField(field_id, stored));
     EXPECT_EQ(stored.category, "vegetation");
@@ -346,8 +346,8 @@ TEST(LandscapeGenerationTest, PlanetAllocatesNumericSpawnFieldIdsAndStoresFields
     const auto field_file_size_before_flush = fs::file_size(planet.getSpawnFieldStoragePath(field_id));
 
     std::vector<utils::QuadNodeIndex> changed;
-    for (const TerrainChunkId id : indices.at(0)) {
-        changed.emplace_back(planet.getChunkIndex(0, id));
+    for (const TerrainTileId id : indices.at(0)) {
+        changed.emplace_back(planet.getTileIndex(0, id));
     }
     planet.flush(0, changed);
     ASSERT_TRUE(fs::exists(planet.getSpawnFieldStoragePath(field_id)));
@@ -385,19 +385,19 @@ TEST(LandscapeGenerationTest, RepeatedMeshLabelInSameCellDoesNotDuplicateExistin
     std::unordered_map<std::pair<u32, u32>, TerrainCell> same_label_cells;
     same_label_cells.emplace(std::pair<u32, u32>{0, 0}, std::move(same_label_cell));
 
-    std::unordered_set<TerrainChunkId> indices;
+    std::unordered_set<TerrainTileId> indices;
     landscape->fromTerrainCells(cells, indices);
     indices.clear();
     landscape->fromTerrainCells(same_label_cells, indices);
 
-    const TerrainChunk &chunk = landscape->loadChunk(utils::QuadNodeIndex{2, 0, 0});
-    auto mesh_iter = chunk.meshes.find(std::pair<u32, u32>{0, 0});
-    ASSERT_NE(mesh_iter, chunk.meshes.end());
+    const TerrainTile &tile = landscape->loadTile(utils::QuadNodeIndex{2, 0, 0});
+    auto mesh_iter = tile.meshes.find(std::pair<u32, u32>{0, 0});
+    ASSERT_NE(mesh_iter, tile.meshes.end());
     EXPECT_EQ(mesh_iter->second.size(), 1);
     EXPECT_EQ(mesh_iter->second.front().label, "tree_large_round_a");
 }
 
-TEST(LandscapeGenerationTest, MeshCountDoesNotExceedChunkLimit) {
+TEST(LandscapeGenerationTest, MeshCountDoesNotExceedTileLimit) {
     constexpr f64 earth_radius = 6371000.0;
     Planet planet(earth_radius, 3, k_test_resolution_power);
     auto *landscape = planet.getLandscape(0);
@@ -411,25 +411,25 @@ TEST(LandscapeGenerationTest, MeshCountDoesNotExceedChunkLimit) {
             for (u32 label_idx = 0; label_idx < 256; ++label_idx) {
                 cell.second.emplace_back(MeshMetaData{"user_mesh_" + std::to_string(generated_meshes), 1.0F, 0.0F});
                 ++generated_meshes;
-                if (generated_meshes > k_max_meshes_per_chunk) {
+                if (generated_meshes > k_max_meshes_per_tile) {
                     break;
                 }
             }
             cells.emplace(std::pair<u32, u32>{row, col}, std::move(cell));
-            if (generated_meshes > k_max_meshes_per_chunk) {
+            if (generated_meshes > k_max_meshes_per_tile) {
                 break;
             }
         }
-        if (generated_meshes > k_max_meshes_per_chunk) {
+        if (generated_meshes > k_max_meshes_per_tile) {
             break;
         }
     }
 
-    std::unordered_set<TerrainChunkId> indices;
+    std::unordered_set<TerrainTileId> indices;
     landscape->fromTerrainCells(cells, indices);
 
-    const TerrainChunk &chunk = landscape->loadChunk(utils::QuadNodeIndex{2, 0, 0});
-    EXPECT_EQ(countMeshes(chunk), k_max_meshes_per_chunk);
+    const TerrainTile &tile = landscape->loadTile(utils::QuadNodeIndex{2, 0, 0});
+    EXPECT_EQ(countMeshes(tile), k_max_meshes_per_tile);
 }
 
 TEST(LandscapeGenerationTest, BakeAncestorsAveragesLeafQuadrantIntoParentCell) {
@@ -474,9 +474,9 @@ TEST(LandscapeGenerationTest, BakeAncestorsAveragesLeafQuadrantIntoParentCell) {
                 cells.emplace(std::pair<u32, u32>{grid_u, grid_v}, std::move(cell));
             }
         }
-        std::unordered_set<TerrainChunkId> indices;
+        std::unordered_set<TerrainTileId> indices;
         landscape->fromTerrainCells(cells, indices);
-        landscape->inferTouchedTerrainChunks(indices);
+        landscape->inferTouchedTerrainTiles(indices);
     }
 
     // Ask for the parent (lod=1) explicitly. Leaves at lod=2 should be
@@ -493,7 +493,7 @@ TEST(LandscapeGenerationTest, BakeAncestorsAveragesLeafQuadrantIntoParentCell) {
     EXPECT_EQ(baked.front().u_idx, 0U);
     EXPECT_EQ(baked.front().v_idx, 0U);
 
-    const TerrainChunk &parent = landscape->loadChunk(utils::QuadNodeIndex{1, 0, 0});
+    const TerrainTile &parent = landscape->loadTile(utils::QuadNodeIndex{1, 0, 0});
     EXPECT_EQ(parent.height_map.rows(), 2);
     EXPECT_EQ(parent.height_map.cols(), 2);
     // Each parent cell averages a single child's 4x4 block of constant
@@ -512,7 +512,7 @@ TEST(LandscapeGenerationTest, BakeAncestorsAveragesLeafQuadrantIntoParentCell) {
 
 TEST(LandscapeGenerationTest, BakeAncestorsSkipsAncestorWithoutAnyChild) {
     constexpr f64 earth_radius = 6371000.0;
-    // Use a per-test scratch dir so any chunk files written by sibling
+    // Use a per-test scratch dir so any tile files written by sibling
     // tests in this binary (which also bake at lod=1, u=0, v=0) don't
     // false-positive this test's "file should not exist" check.
     namespace fs = std::filesystem;
@@ -551,7 +551,7 @@ TEST(LandscapeGenerationTest, BakeAncestorsPersistsFreshnessAcrossReload) {
     // First Planet instance: populate leaves, bake ancestor, let it
     // flush to disk. The freshness signal goes into ancestor.version
     // (= sum(children.version) + 1) which is part of data.bin, so no
-    // sidecar is needed — the chunk file itself carries everything
+    // sidecar is needed — the tile file itself carries everything
     // the second instance below needs to skip its rebake.
     {
         Planet planet(earth_radius, 3, 2, scratch_root);
@@ -571,9 +571,9 @@ TEST(LandscapeGenerationTest, BakeAncestorsPersistsFreshnessAcrossReload) {
                     cells.emplace(std::pair<u32, u32>{grid_u, grid_v}, std::move(cell));
                 }
             }
-            std::unordered_set<TerrainChunkId> indices;
+            std::unordered_set<TerrainTileId> indices;
             landscape->fromTerrainCells(cells, indices);
-            landscape->inferTouchedTerrainChunks(indices);
+            landscape->inferTouchedTerrainTiles(indices);
             landscape->flush({utils::QuadNodeIndex{2, quad_u, quad_v}});
         }
         std::vector<utils::QuadNodeIndex> visible{utils::QuadNodeIndex{1, 0, 0}};
@@ -630,15 +630,15 @@ TEST(LandscapeGenerationTest, BakeAncestorsFloodFillsMissingChildQuadrants) {
             cells.emplace(std::pair<u32, u32>{internal_u, internal_v}, std::move(cell));
         }
     }
-    std::unordered_set<TerrainChunkId> indices;
+    std::unordered_set<TerrainTileId> indices;
     landscape->fromTerrainCells(cells, indices);
-    landscape->inferTouchedTerrainChunks(indices);
+    landscape->inferTouchedTerrainTiles(indices);
 
     std::vector<utils::QuadNodeIndex> visible{utils::QuadNodeIndex{1, 0, 0}};
     auto baked = landscape->bakeAncestors(visible);
     ASSERT_EQ(baked.size(), 1U);
 
-    const TerrainChunk &parent = landscape->loadChunk(utils::QuadNodeIndex{1, 0, 0});
+    const TerrainTile &parent = landscape->loadTile(utils::QuadNodeIndex{1, 0, 0});
     ASSERT_EQ(parent.height_map.rows(), 2);
     ASSERT_EQ(parent.height_map.cols(), 2);
     // The directly-baked cell (top-left quadrant of parent, fed by leaf
@@ -675,13 +675,13 @@ TEST(LandscapeGenerationTest, BakeAncestorsAggregatesChildMeshesAtGlobalKeys) {
     // → leaf_lod=2, leaf_res=4, max_lod=4. So a global cell key has
     // values in [0, 16) per axis. Each of the 4 sibling leaves under
     // lod-1 (0,0) gets k_meshes_per_leaf meshes — chosen high enough
-    // that 4 × k_meshes_per_leaf > k_max_meshes_per_terrain_chunk (15)
+    // that 4 × k_meshes_per_leaf > k_max_meshes_per_terrain_tile (15)
     // so the aggregated parent provably exceeds the per-leaf cap. If
     // the cap were (incorrectly) re-applied at the ancestor we'd see
     // a truncated count here.
     constexpr u32 k_meshes_per_leaf = 8;
     constexpr u32 k_expected_parent_meshes = 4 * k_meshes_per_leaf;
-    // static_assert(k_expected_parent_meshes > k_max_meshes_per_terrain_chunk,
+    // static_assert(k_expected_parent_meshes > k_max_meshes_per_terrain_tile,
     //               "test must exceed the per-leaf cap to prove ancestor isn't capped");
     Planet planet(earth_radius, 3, 2, scratch_root);
     auto *landscape = planet.getLandscape(0);
@@ -722,18 +722,18 @@ TEST(LandscapeGenerationTest, BakeAncestorsAggregatesChildMeshesAtGlobalKeys) {
                 "ancestor_mesh_" + std::to_string(child_idx) + "_" + std::to_string(mesh_idx), 1.0F, 0.0F});
             cells.emplace(keys.at(mesh_idx), std::move(cell));
         }
-        std::unordered_set<TerrainChunkId> indices;
+        std::unordered_set<TerrainTileId> indices;
         landscape->fromTerrainCells(cells, indices);
-        landscape->inferTouchedTerrainChunks(indices);
+        landscape->inferTouchedTerrainTiles(indices);
     }
 
     // Sanity: each leaf stores its meshes under the GLOBAL keys it came
-    // in with (not chunk-internal modulos).
+    // in with (not tile-internal modulos).
     for (u32 child_idx = 0; child_idx < 4; ++child_idx) {
         const u32 quad_u = child_idx / 2;
         const u32 quad_v = child_idx % 2;
         const auto leaf_index = utils::QuadNodeIndex{2, quad_u, quad_v};
-        const TerrainChunk &leaf = landscape->loadChunk(leaf_index);
+        const TerrainTile &leaf = landscape->loadTile(leaf_index);
         EXPECT_EQ(leaf.meshes.size(), k_meshes_per_leaf) << "leaf " << child_idx << " mesh count off";
     }
 
@@ -743,15 +743,15 @@ TEST(LandscapeGenerationTest, BakeAncestorsAggregatesChildMeshesAtGlobalKeys) {
 
     // The parent must contain ALL four leaves' meshes. Size alone is
     // a sufficient assertion here:
-    //   - k_expected_parent_meshes (32) > k_max_meshes_per_terrain_chunk
+    //   - k_expected_parent_meshes (32) > k_max_meshes_per_terrain_tile
     //     (15), so any erroneous re-application of the leaf cap on the
     //     ancestor would cut the size to <= 15.
     //   - Each global key the test inserts is unique across leaves
     //     (leaves cover disjoint global-cell rectangles), so size ==
     //     expected count implies every key landed exactly once.
-    const TerrainChunk &parent = landscape->loadChunk(utils::QuadNodeIndex{1, 0, 0});
+    const TerrainTile &parent = landscape->loadTile(utils::QuadNodeIndex{1, 0, 0});
     EXPECT_EQ(parent.meshes.size(), k_expected_parent_meshes)
-        << "ancestor should aggregate every child mesh; leaf cap " << k_max_meshes_per_terrain_chunk
+        << "ancestor should aggregate every child mesh; leaf cap " << k_max_meshes_per_terrain_tile
         << " must NOT apply here";
     fs::remove_all(scratch_root);
 }
@@ -760,12 +760,12 @@ TEST(LandscapeGenerationTest, BakeAncestorsRealisticVisibleSetBenchmark) {
     // Benchmark the production config (lod_num=17, resolution_power=8)
     // against the user-supplied realistic visibility shape
     // [13:1, 14:3, 15:0, 16:4]. lod-13 covers the same area as the
-    // lod-14 chunks (spatially overlapping), so its recursion bakes
+    // lod-14 tiles (spatially overlapping), so its recursion bakes
     // every chain ancestor; the explicit lod-14 entries then short-
     // circuit on the `visited` set, and the 4 lod-16 entries are
     // skipped by ensureFresh (leaves are refreshed by commit(), not
     // by bakeAncestors). Total expected bakes: 16 lod-15 + 4 lod-14
-    // + 1 lod-13 = 21 ancestor chunks for the cold-start run.
+    // + 1 lod-13 = 21 ancestor tiles for the cold-start run.
     //
     // Prints two numbers:
     //   - cold start: every chain ancestor stale, ~64 leaves loaded
@@ -802,7 +802,7 @@ TEST(LandscapeGenerationTest, BakeAncestorsRealisticVisibleSetBenchmark) {
 
     // Populate one observed cell per leaf for the 64 leaves under
     // lod-13 (0, 0). One cell is enough to trigger leaf.version=1 and
-    // make the bake produce real data (inferTouchedTerrainChunks
+    // make the bake produce real data (inferTouchedTerrainTiles
     // flood-fills the rest of the leaf from that single seed). Also
     // attach one mesh per leaf so the bake's mesh aggregation
     // path is exercised on every ancestor (otherwise the merge loop
@@ -818,14 +818,14 @@ TEST(LandscapeGenerationTest, BakeAncestorsRealisticVisibleSetBenchmark) {
             cells.emplace(std::pair<u32, u32>{grid_u, grid_v}, std::move(cell));
         }
     }
-    std::unordered_set<TerrainChunkId> indices;
+    std::unordered_set<TerrainTileId> indices;
     landscape->fromTerrainCells(cells, indices);
-    landscape->inferTouchedTerrainChunks(indices);
+    landscape->inferTouchedTerrainTiles(indices);
     // NOTE: don't call landscape->flush(all 64 leaves) here. With 64
     // leaves and LRU capacity 36, ~28 have already been evicted to
     // disk by the populate path itself (eviction calls
-    // writeChunkToStorage). For the still-in-memory leaves the bake
-    // can read them directly; for the evicted ones loadChunkFromStorage
+    // writeTileToStorage). For the still-in-memory leaves the bake
+    // can read them directly; for the evicted ones loadTileFromStorage
     // brings them back. Explicitly flushing an evicted index would
     // hit `quad_tree_.getNodeData` which default-constructs an empty
     // entry on miss and would clobber the real on-disk data — that's
@@ -865,22 +865,22 @@ TEST(LandscapeGenerationTest, BakeAncestorsRealisticVisibleSetBenchmark) {
     fs::remove_all(scratch_root);
 }
 
-// Splits writeChunkToStorage's cost into (a) serialize-to-buffer (CPU: the
-// element-by-element BinarySerializer over a leaf chunk's ~458k values) and
+// Splits writeTileToStorage's cost into (a) serialize-to-buffer (CPU: the
+// element-by-element BinarySerializer over a leaf tile's ~458k values) and
 // (b) the actual disk write (bulk ofstream of the blob + tmp->final rename,
-// matching writeChunkToStorage). Tells us which half to optimize.
+// matching writeTileToStorage). Tells us which half to optimize.
 TEST(LandscapeGenerationTest, SerializeVsDiskWriteBenchmark) {
     using clk = std::chrono::steady_clock;
     namespace fs = std::filesystem;
     constexpr u32 res = 256; // production leaf resolution (1 << res_pow=8)
     constexpr int iters = 50;
 
-    TerrainChunk chunk;
-    chunk.version = 1;
-    chunk.height_map = Eigen::MatrixXf::Random(res, res);
-    chunk.confidence = Eigen::MatrixXf::Random(res, res);
-    chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, res * res);
-    chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(255);
+    TerrainTile tile;
+    tile.version = 1;
+    tile.height_map = Eigen::MatrixXf::Random(res, res);
+    tile.confidence = Eigen::MatrixXf::Random(res, res);
+    tile.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, res * res);
+    tile.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(255);
 
     // (a) serialize-to-buffer only, no disk. data.bin = version + height_map +
     // layer_weight + meshes; conf.bin = confidence (mirrors the two writes).
@@ -889,10 +889,10 @@ TEST(LandscapeGenerationTest, SerializeVsDiskWriteBenchmark) {
     const auto s0 = clk::now();
     for (int i = 0; i < iters; ++i) {
         BinarySerializer bs;
-        bs << chunk;
+        bs << tile;
         data_blob = bs.str();
         BinarySerializer cs;
-        cs << chunk.confidence;
+        cs << tile.confidence;
         conf_blob = cs.str();
     }
     const auto s1 = clk::now();
@@ -900,14 +900,14 @@ TEST(LandscapeGenerationTest, SerializeVsDiskWriteBenchmark) {
         static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(s1 - s0).count()) / 1000.0 / iters;
 
     // (b) disk-write only: bulk-write the prebuilt blobs, tmp+rename like
-    // writeChunkToStorage. No fsync (the bake doesn't fsync either).
+    // writeTileToStorage. No fsync (the bake doesn't fsync either).
     auto dir = fs::temp_directory_path() / "vernon_ser_bench";
     fs::create_directories(dir);
     // Distinct file per iteration so this includes fresh-file creation +
-    // (on Windows) Defender's on-write scan — costs the per-chunk bake pays.
+    // (on Windows) Defender's on-write scan — costs the per-tile bake pays.
     const auto w0 = clk::now();
     for (int i = 0; i < iters; ++i) {
-        auto data_path = dir / utils::format("chunk{}.data.bin", i);
+        auto data_path = dir / utils::format("tile{}.data.bin", i);
         auto tmp_path = data_path;
         tmp_path += ".tmp";
         {
@@ -915,7 +915,7 @@ TEST(LandscapeGenerationTest, SerializeVsDiskWriteBenchmark) {
             f.write(data_blob.data(), static_cast<std::streamsize>(data_blob.size()));
         }
         {
-            std::ofstream f((dir / utils::format("chunk{}.conf.bin", i)).string(), std::ios::binary);
+            std::ofstream f((dir / utils::format("tile{}.conf.bin", i)).string(), std::ios::binary);
             f.write(conf_blob.data(), static_cast<std::streamsize>(conf_blob.size()));
         }
         std::error_code ec;
@@ -927,8 +927,8 @@ TEST(LandscapeGenerationTest, SerializeVsDiskWriteBenchmark) {
 
     std::cout << "[SER-BENCH] leaf res=" << res << " iters=" << iters << "\n"
               << "  data_blob=" << data_blob.size() << " B  conf_blob=" << conf_blob.size() << " B\n"
-              << "  serialize-to-buffer:  " << serialize_ms << " ms/chunk\n"
-              << "  disk-write (tmp+rename, 2 files): " << disk_ms << " ms/chunk\n";
+              << "  serialize-to-buffer:  " << serialize_ms << " ms/tile\n"
+              << "  disk-write (tmp+rename, 2 files): " << disk_ms << " ms/tile\n";
     fs::remove_all(dir);
     SUCCEED();
 }

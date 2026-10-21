@@ -377,27 +377,39 @@ nlohmann::json samplerJson(const SamplerDescriptor2D &sampler) {
     };
 }
 
+Result<program::ProgramVariant, std::string> materialProgramVariant(const GeometryIdentity &geometry,
+                                                                    const std::string *surface) {
+    program::ProgramVariant variant;
+    auto geometry_set = variant.set("GEOMETRY", program::ProgramTypeValue{std::string(geometry.geometry)});
+    if (!geometry_set) {
+        return Err(std::move(geometry_set).unwrap_err());
+    }
+    if (surface == nullptr) {
+        return Ok(std::move(variant));
+    }
+    for (auto set : {variant.set("MATERIAL", program::ProgramTypeValue{*surface}),
+                     variant.set("GEOMETRY_DATA", program::ProgramTypeValue{std::string(geometry.surface_data)})}) {
+        if (!set) {
+            return Err(std::move(set).unwrap_err());
+        }
+    }
+    return Ok(std::move(variant));
+}
+
 Result<std::shared_ptr<program::ProgramExecutable>, std::string>
-resolveMaterialProgram(MaterialContext context, const Material &material, std::string_view geometry) {
+resolveMaterialProgram(MaterialContext context, const Material &material, const GeometryIdentity &geometry) {
     const asset::AssetId id = materialProgramId(context, material.surface());
     auto asset = asset::AssetService::load<program::ProgramAsset>(id);
     if (!asset) {
         return Err("material " + material.id().string() + " needs Program " + id.string() + ": " + asset.unwrap_err());
     }
-    program::ProgramVariant variant;
-    auto geometry_set = variant.set("GEOMETRY", program::ProgramTypeValue{std::string(geometry)});
-    if (!geometry_set) {
-        return Err(std::move(geometry_set).unwrap_err());
+    auto variant = materialProgramVariant(geometry, contextReadsSurface(context) ? &material.surface() : nullptr);
+    if (!variant) {
+        return Err(std::move(variant).unwrap_err());
     }
-    if (contextReadsSurface(context)) {
-        auto surface_set = variant.set("MATERIAL", program::ProgramTypeValue{material.surface()});
-        if (!surface_set) {
-            return Err(std::move(surface_set).unwrap_err());
-        }
-    }
-    auto executable = asset.unwrap()->resolve(variant);
+    auto executable = asset.unwrap()->resolve(variant.unwrap());
     if (!executable) {
-        return Err("Program " + id.string() + " has no variant for geometry " + std::string(geometry) + ": " +
+        return Err("Program " + id.string() + " has no variant for geometry " + std::string(geometry.geometry) + ": " +
                    executable.unwrap_err());
     }
     return executable;
@@ -447,7 +459,9 @@ Result<MaterialBindings, std::string> MaterialBindings::compile(const program::P
             if (!valid) {
                 return Err("material parameter '" + path + "': " + valid.unwrap_err());
             }
-            bindings.images_.push_back({slot->name, std::move(texture)});
+            const VernonTextureDimension dimension =
+                slot->image_constraint ? slot->image_constraint->dimension : VERNON_TEXTURE_2D;
+            bindings.images_.push_back({slot->name, std::move(texture), dimension});
             break;
         }
         case VERNON_PROGRAM_SAMPLER: {
@@ -463,8 +477,11 @@ Result<MaterialBindings, std::string> MaterialBindings::compile(const program::P
     return Ok(std::move(bindings));
 }
 
-Result<program::ProgramImageBinding, std::string> AssetMaterialResourceResolver::image(const asset::AssetId &texture) {
-    auto loaded = asset::AssetService::load<Texture2D>(texture);
+namespace {
+
+template <typename TextureType>
+Result<program::ProgramImageBinding, std::string> loadedImage(const asset::AssetId &texture) {
+    auto loaded = asset::AssetService::load<TextureType>(texture);
     if (!loaded) {
         return Err("texture " + texture.string() + ": " + loaded.unwrap_err());
     }
@@ -473,6 +490,20 @@ Result<program::ProgramImageBinding, std::string> AssetMaterialResourceResolver:
         return Err("texture " + texture.string() + ": " + binding.unwrap_err());
     }
     return binding;
+}
+
+} // namespace
+
+Result<program::ProgramImageBinding, std::string>
+AssetMaterialResourceResolver::image(const asset::AssetId &texture, VernonTextureDimension dimension) {
+    switch (dimension) {
+    case VERNON_TEXTURE_2D:
+        return loadedImage<Texture2D>(texture);
+    case VERNON_TEXTURE_2D_ARRAY:
+        return loadedImage<Texture2DArray>(texture);
+    default:
+        return Err("texture " + texture.string() + ": materials bind only 2d and 2d_array textures");
+    }
 }
 
 Result<program::ProgramSamplerBinding, std::string>
@@ -496,7 +527,7 @@ Result<Unit, std::string> bindMaterial(program::ProgramBindingSet &bindings, con
         }
     }
     for (const MaterialBindings::Image &image : material.images()) {
-        auto resolved = resources.image(image.texture);
+        auto resolved = resources.image(image.texture, image.dimension);
         if (!resolved) {
             return Err(image.parameter + ": " + resolved.unwrap_err());
         }

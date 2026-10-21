@@ -1,8 +1,13 @@
 #include "object_loader.h"
 #include "logger/logger.h"
+#include "scene/imported_mesh.h"
 #include "scene/material_import.h"
 
+#include <charconv>
+#include <cstdlib>
+#include <fstream>
 #include <map>
+#include <sstream>
 
 using namespace vernon::geometry;
 
@@ -23,6 +28,38 @@ std::filesystem::path mapPath(const std::filesystem::path &mtl_path, std::string
     std::replace(value.begin(), value.end(), '\\', '/');
     return mtl_path.parent_path().append(value);
 }
+
+/// Up to `N` numbers of the rest of the line; missing ones stay 0.
+template <int N> Eigen::Matrix<f32, N, 1> readFloats(std::stringstream &ss) {
+    Eigen::Matrix<f32, N, 1> values = Eigen::Matrix<f32, N, 1>::Zero();
+    std::string value;
+    for (int i = 0; i < N && ss >> value; ++i) {
+        values(i) = std::strtof(value.c_str(), nullptr);
+    }
+    return values;
+}
+
+/// The element an OBJ index names among `count`: 1-based, or counting back from the latest when negative. None when
+/// the token is empty, not a number, or out of range.
+Option<usize> objIndex(const std::string &token, usize count) {
+    i64 value = 0;
+    const auto [end, error] = std::from_chars(token.data(), token.data() + token.size(), value);
+    if (token.empty() || error != std::errc() || end != token.data() + token.size()) {
+        return none;
+    }
+    const i64 index = value > 0 ? value - 1 : static_cast<i64>(count) + value;
+    if (value == 0 || index < 0 || index >= static_cast<i64>(count)) {
+        return none;
+    }
+    return static_cast<usize>(index);
+}
+
+/// An `o` block; its points are the OBJ positions its faces use, in first-use order.
+struct ObjBlock {
+    std::string name;
+    ImportedMesh mesh;
+    std::map<usize, u32> point_of;
+};
 
 } // namespace
 
@@ -80,5 +117,109 @@ std::unordered_map<std::string, MaterialRef> loadMtlMaterials(const std::filesys
 }
 
 ObjectLoader::ObjectLoader(std::filesystem::path file_path) : path_(std::move(file_path)) {}
+
+Result<std::vector<MeshComponent *>, std::string> ObjectLoader::loadMeshComponents(Object &object,
+                                                                                   MeshDocument document) {
+    std::ifstream file(path_);
+    if (!file.is_open()) {
+        return Err("cannot open " + path_.string());
+    }
+    std::vector<Eigen::Vector3f> positions;
+    std::vector<Eigen::Vector3f> normals;
+    std::vector<Eigen::Vector2f> uvs;
+    std::unordered_map<std::string, MaterialRef> materials;
+    std::vector<ObjBlock> blocks;
+    std::string object_name;
+    std::string material;
+    bool block_open = false;
+    std::string line;
+    for (usize line_number = 1; getline(file, line); ++line_number) {
+        std::stringstream ss(line);
+        std::string keyword;
+        if (!(ss >> keyword)) {
+            continue;
+        }
+        if (keyword == "v") {
+            positions.emplace_back(readFloats<3>(ss));
+        } else if (keyword == "vn") {
+            normals.emplace_back(readFloats<3>(ss));
+        } else if (keyword == "vt") {
+            uvs.emplace_back(readFloats<2>(ss));
+        } else if (keyword == "f") {
+            if (!block_open) {
+                blocks.push_back({object_name, {}, {}});
+                block_open = true;
+            }
+            ObjBlock &block = blocks.back();
+            std::vector<std::string> &slots = block.mesh.slot_names;
+            const usize slot = std::find(slots.begin(), slots.end(), material) - slots.begin();
+            if (slot == slots.size()) {
+                slots.push_back(material);
+            }
+            std::vector<ImportedMesh::Corner> face;
+            std::string corner;
+            while (ss >> corner) {
+                std::array<std::string, 3> tokens;
+                std::stringstream fields(corner);
+                for (std::string &token : tokens) {
+                    std::getline(fields, token, '/');
+                }
+                const Option<usize> position = objIndex(tokens[0], positions.size());
+                if (!position) {
+                    return Err(path_.string() + ":" + std::to_string(line_number) + ": face corner '" + corner +
+                               "' names no position");
+                }
+                const auto [point, added] =
+                    block.point_of.emplace(*position, static_cast<u32>(block.mesh.points.size()));
+                if (added) {
+                    block.mesh.points.push_back(positions[*position]);
+                }
+                ImportedMesh::Corner imported{point->second, none, none};
+                if (const Option<usize> uv = objIndex(tokens[1], uvs.size())) {
+                    imported.uv = uvs[*uv];
+                }
+                if (const Option<usize> normal = objIndex(tokens[2], normals.size())) {
+                    imported.normal = normals[*normal];
+                }
+                face.push_back(imported);
+            }
+            block.mesh.addFace(std::move(face), static_cast<u32>(slot));
+        } else if (keyword == "usemtl") {
+            material.clear();
+            ss >> material;
+        } else if (keyword == "mtllib") {
+            std::string value;
+            ss >> value;
+            materials = loadMtlMaterials(path_.has_parent_path() ? path_.parent_path().append(value) : value);
+        } else if (keyword == "o") {
+            object_name.clear();
+            ss >> object_name;
+            material.clear();
+            block_open = false;
+        }
+    }
+
+    std::vector<MeshComponent *> components;
+    for (ObjBlock &block : blocks) {
+        auto description = describeImportedMesh(block.mesh, path_.string() + " object '" + block.name + "'");
+        if (!description) {
+            return Err(std::move(description).unwrap_err());
+        }
+        auto *component = object.addGeometryComponent<MeshComponent>(block.name);
+        auto built = component->build(std::move(description).unwrap(), document);
+        if (!built) {
+            return Err(std::move(built).unwrap_err());
+        }
+        const std::vector<std::string> &slots = block.mesh.slot_names;
+        for (usize slot = 0; slot < slots.size(); ++slot) {
+            const auto found = materials.find(slots[slot]);
+            if (found != materials.end()) {
+                component->setMaterial(found->second, static_cast<u32>(slot));
+            }
+        }
+        components.push_back(component);
+    }
+    return Ok(std::move(components));
+}
 
 } // namespace vernon

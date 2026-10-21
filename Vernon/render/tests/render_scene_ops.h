@@ -37,6 +37,174 @@ private:
     usize position_{};
 };
 
+/// `mesh` with the corner columns every geometry kind reads: normals +z, tangents whose u runs along +x, uv0 zero.
+inline geometry::SurfaceMesh withCornerColumns(geometry::SurfaceMesh mesh) {
+    namespace attributes = geometry::attributes;
+    geometry::MeshAttributes &columns = mesh.attributes();
+    columns.writable(attributes::normal)
+        .expect("normals are a corner column")
+        .get()
+        .assign(mesh.cornerCount(), Eigen::Vector3f::UnitZ());
+    columns.writable(attributes::tangent)
+        .expect("tangents are a corner column")
+        .get()
+        .assign(mesh.cornerCount(), Eigen::Vector4f(1.0F, 0.0F, 0.0F, 1.0F));
+    columns.writable(attributes::uv0).expect("uv0 is a corner column");
+    return mesh;
+}
+
+/// One triangle at x..x+1 in material slot 0, plus an undrawn fourth point at (9, 9, 9).
+inline geometry::SurfaceMesh triangleMesh(f32 x) {
+    return withCornerColumns(
+        geometry::SurfaceMesh::fromPolygons({{x, 0, 0}, {x + 1, 0, 0}, {x, 1, 0}, {9, 9, 9}}, {3},
+                                            {geometry::PointIndex(0), geometry::PointIndex(1), geometry::PointIndex(2)})
+            .expect("one triangle"));
+}
+
+inline GeometryDesc triangleGeometry(f32 x, GeometryUsage usage = GeometryUsage::Static) {
+    return {GeometryKind::StaticMesh, std::make_shared<const geometry::SurfaceMesh>(triangleMesh(x)), usage};
+}
+
+/// Joint indices and weights per point, the weights divided by their sum as producers do.
+inline void addInfluences(ByteReader &reader, geometry::SurfaceMesh &mesh) {
+    namespace attributes = geometry::attributes;
+    std::vector<Eigen::Vector4i> &joints =
+        mesh.attributes().writable(attributes::joint_indices).expect("joints are a point column").get();
+    std::vector<Eigen::Vector4f> &weights =
+        mesh.attributes().writable(attributes::joint_weights).expect("weights are a point column").get();
+    for (u32 point = 0; point < mesh.pointCount(); ++point) {
+        Eigen::Vector4f weight;
+        for (u32 influence = 0; influence < 4; ++influence) {
+            weight[influence] = static_cast<f32>(reader.byte() % 4U);
+            joints[point][influence] = reader.byte() % 6;
+        }
+        if (weight.sum() == 0.0F) {
+            weight[0] = 1.0F;
+        }
+        weights[point] = weight / weight.sum();
+    }
+}
+
+/// The distinct material slots of the mesh's faces, which are its sections.
+inline usize sectionCount(const geometry::SurfaceMesh &mesh) {
+    const auto slots = mesh.attributes().get(geometry::attributes::material_slot);
+    if (!slots) {
+        return mesh.faceCount() == 0 ? 0 : 1;
+    }
+    std::vector<u32> distinct = slots->get();
+    std::sort(distinct.begin(), distinct.end());
+    return static_cast<usize>(std::unique(distinct.begin(), distinct.end()) - distinct.begin());
+}
+
+/// A valid mesh of three to eight points and one to four triangles over distinct points, each in one of three material
+/// slots, with drawn uvs; static, dynamic or skinned.
+inline GeometryDesc geometryDesc(ByteReader &reader) {
+    namespace attributes = geometry::attributes;
+    const u32 points = 3U + reader.byte() % 6U;
+    std::vector<Eigen::Vector3f> positions;
+    for (u32 point = 0; point < points; ++point) {
+        positions.emplace_back(reader.unit(), reader.unit(), reader.unit());
+    }
+    const u32 triangles = 1U + reader.byte() % 4U;
+    std::vector<geometry::PointIndex> corners;
+    for (u32 triangle = 0; triangle < triangles; ++triangle) {
+        const u32 a = reader.byte() % points;
+        const u32 b = (a + 1U + reader.byte() % (points - 1U)) % points;
+        u32 c = reader.byte() % points;
+        while (c == a || c == b) {
+            c = (c + 1U) % points;
+        }
+        corners.insert(corners.end(), {geometry::PointIndex(a), geometry::PointIndex(b), geometry::PointIndex(c)});
+    }
+    geometry::SurfaceMesh mesh = withCornerColumns(
+        geometry::SurfaceMesh::fromPolygons(std::move(positions), std::vector<u32>(triangles, 3U), corners)
+            .expect("triangles over distinct points"));
+    for (Eigen::Vector2f &uv : mesh.attributes().writable(attributes::uv0).expect("uv0 is a corner column").get()) {
+        uv = {reader.unit(), reader.unit()};
+    }
+    for (u32 &slot :
+         mesh.attributes().writable(attributes::material_slot).expect("material slots are a face column").get()) {
+        slot = reader.byte() % 3U;
+    }
+    GeometryDesc desc;
+    switch (reader.byte() % 3U) {
+    case 0:
+        desc.kind = GeometryKind::SkinnedMesh;
+        addInfluences(reader, mesh);
+        break;
+    case 1:
+        desc.usage = GeometryUsage::Dynamic;
+        break;
+    default:
+        break;
+    }
+    desc.mesh = std::make_shared<const geometry::SurfaceMesh>(std::move(mesh));
+    return desc;
+}
+
+/// Cube face `face` of six: an axis-aligned frame with a x b = normal.
+inline Eigen::Matrix3d cubeFace(u32 face) {
+    const Eigen::Vector3d normal = Eigen::Vector3d::Unit(face % 3) * (face < 3 ? 1.0 : -1.0);
+    const Eigen::Vector3d a = Eigen::Vector3d::Unit((face + 1) % 3);
+    Eigen::Matrix3d frame;
+    frame << a, normal.cross(a), normal;
+    return frame;
+}
+
+/// A valid patch of one to four cells per side within one cube face, at planet or unit scale.
+inline TerrainPatch terrainPatch(ByteReader &reader) {
+    TerrainPatch patch;
+    patch.face = cubeFace(reader.byte() % 6U);
+    patch.resolution = 1U + reader.byte() % 4U;
+    patch.extent = std::ldexp(1.0, -static_cast<i32>(reader.byte() % 8U));
+    patch.center = Eigen::Vector2d(reader.unit(), reader.unit()) * (1.0 - (patch.extent / 2.0));
+    patch.radius = (reader.byte() & 1U) != 0U ? 6.4e6 : 10.0;
+    const u32 side = patch.resolution + 1;
+    for (u32 vertex = 0; vertex < side * side; ++vertex) {
+        patch.heights.push_back(reader.unit() * 4.0F);
+    }
+    for (u32 cell = 0; cell < patch.resolution * patch.resolution; ++cell) {
+        patch.layer_weights.push_back({reader.byte(), reader.byte(), reader.byte(), reader.byte()});
+    }
+    patch.skirt_depth = static_cast<f32>(reader.byte() % 4U);
+    return patch;
+}
+
+/// A mesh row as `geometryDesc` makes, or in one of four a terrain patch.
+inline GeometryDesc tableRowDesc(ByteReader &reader) {
+    if (reader.byte() % 4U != 0U) {
+        return geometryDesc(reader);
+    }
+    GeometryDesc desc;
+    desc.kind = GeometryKind::Terrain;
+    desc.terrain = std::make_shared<const TerrainPatch>(terrainPatch(reader));
+    return desc;
+}
+
+inline usize sectionCount(const GeometryDesc &desc) { return desc.mesh != nullptr ? sectionCount(*desc.mesh) : 1; }
+
+/// The mesh of `geometry` with moved positions and uvs, on the same topology.
+inline std::shared_ptr<const geometry::SurfaceMesh> rewrittenMesh(ByteReader &reader, const Geometry &geometry) {
+    namespace attributes = geometry::attributes;
+    geometry::SurfaceMesh mesh = *geometry.mesh;
+    for (Eigen::Vector3f &position :
+         mesh.attributes().writable(attributes::position).expect("positions are a point column").get()) {
+        position = {reader.unit(), reader.unit(), reader.unit()};
+    }
+    for (Eigen::Vector2f &uv : mesh.attributes().writable(attributes::uv0).expect("uv0 is a corner column").get()) {
+        uv = {reader.unit(), reader.unit()};
+    }
+    return std::make_shared<const geometry::SurfaceMesh>(std::move(mesh));
+}
+
+/// `mesh` with one more triangle on its first three points, so its corners differ.
+inline std::shared_ptr<const geometry::SurfaceMesh> regrownMesh(const geometry::SurfaceMesh &mesh) {
+    geometry::SurfaceMesh grown = mesh;
+    grown.addFace({geometry::PointIndex(0), geometry::PointIndex(1), geometry::PointIndex(2)})
+        .expect("the first three points are distinct");
+    return std::make_shared<const geometry::SurfaceMesh>(std::move(grown));
+}
+
 /// Replays a byte stream as RenderScene operations against a model of the documented semantics.
 class RenderSceneOpRunner {
 public:
@@ -89,6 +257,7 @@ private:
         SetGeometryRow,
         StaleGeometry,
         InvalidGeometry,
+        WriteGeometry,
         Count,
     };
 
@@ -96,6 +265,8 @@ private:
         GeometryHandle handle;
         u64 revision{};
         usize sections{};
+        GeometryUsage usage{};
+        u64 writes{};
     };
 
     static constexpr usize max_proxies = 192;
@@ -281,6 +452,8 @@ private:
             return staleGeometry(reader);
         case Op::InvalidGeometry:
             return invalidGeometry(reader);
+        case Op::WriteGeometry:
+            return writeGeometryRow(reader);
         case Op::Count:
             break;
         }
@@ -421,56 +594,6 @@ private:
         return Ok(unit);
     }
 
-    static GeometryDesc geometryDesc(ByteReader &reader) {
-        auto mesh = std::make_shared<StaticMeshData>();
-        const u32 vertices = 1U + reader.byte() % 8U;
-        for (u32 vertex = 0; vertex < vertices; ++vertex) {
-            mesh->positions.insert(mesh->positions.end(), {reader.unit(), reader.unit(), reader.unit()});
-            mesh->normals.insert(mesh->normals.end(), {0.0F, 0.0F, 1.0F});
-            mesh->uvs.insert(mesh->uvs.end(), {reader.unit(), reader.unit()});
-        }
-        const u32 triangles = 1U + reader.byte() % 4U;
-        for (u32 corner = 0; corner < triangles * 3; ++corner) {
-            mesh->indices.push_back(reader.byte() % vertices);
-        }
-        GeometryDesc desc;
-        const u32 sections = 1U + reader.byte() % 3U;
-        for (u32 section = 0; section < sections; ++section) {
-            const u32 first = reader.byte() % triangles;
-            const u32 count = 1U + reader.byte() % (triangles - first);
-            desc.sections.push_back({first * 3, count * 3, 0});
-        }
-        // A failure leaves the tangents empty, so adding this valid description fails and reports it.
-        (void)generateTangents(*mesh, desc.sections);
-        if ((reader.byte() & 1U) != 0U) {
-            desc.kind = GeometryKind::SkinnedMesh;
-            desc.skin = skinStreams(reader, vertices);
-        }
-        desc.mesh = std::move(mesh);
-        return desc;
-    }
-
-    /// Weights drawn per vertex and divided by their sum, as producers do.
-    static std::shared_ptr<SkinStreams> skinStreams(ByteReader &reader, u32 vertices) {
-        auto skin = std::make_shared<SkinStreams>();
-        for (u32 vertex = 0; vertex < vertices; ++vertex) {
-            std::array<f32, 4> weights{};
-            f32 sum = 0.0F;
-            for (f32 &weight : weights) {
-                weight = static_cast<f32>(reader.byte() % 4U);
-                sum += weight;
-            }
-            if (sum == 0.0F) {
-                weights[0] = sum = 1.0F;
-            }
-            for (const f32 weight : weights) {
-                skin->joints.push_back(reader.byte() % 6U);
-                skin->weights.push_back(weight / sum);
-            }
-        }
-        return skin;
-    }
-
     Option<usize> pickGeometry(ByteReader &reader) const {
         if (geometries_.empty()) {
             return none;
@@ -479,7 +602,7 @@ private:
     }
 
     Result<Unit, std::string> addGeometry(ByteReader &reader) {
-        const GeometryDesc desc = geometryDesc(reader);
+        const GeometryDesc desc = tableRowDesc(reader);
         if (geometries_.size() >= max_proxies) {
             return Ok(unit);
         }
@@ -490,8 +613,8 @@ private:
         if (std::find(stale_geometries_.begin(), stale_geometries_.end(), handle.unwrap()) != stale_geometries_.end()) {
             return fail("GeometryTable::add reissued a stale handle");
         }
-        geometries_.push_back(
-            {handle.unwrap(), geometry_.find(handle.unwrap()).unwrap().get().revision, desc.sections.size()});
+        geometries_.push_back({handle.unwrap(), geometry_.find(handle.unwrap()).unwrap().get().revision,
+                               sectionCount(desc), desc.usage, 0});
         return Ok(unit);
     }
 
@@ -511,7 +634,7 @@ private:
 
     Result<Unit, std::string> setGeometryRow(ByteReader &reader) {
         const auto index = pickGeometry(reader);
-        const GeometryDesc desc = geometryDesc(reader);
+        const GeometryDesc desc = tableRowDesc(reader);
         if (!index) {
             return Ok(unit);
         }
@@ -524,7 +647,36 @@ private:
             return fail("GeometryTable::set did not advance the row revision");
         }
         model.revision = revision;
-        model.sections = desc.sections.size();
+        model.sections = sectionCount(desc);
+        model.usage = desc.usage;
+        model.writes = 0;
+        return Ok(unit);
+    }
+
+    /// A write keeps the revision and counts itself exactly on a Dynamic row; a topology change is rejected on every
+    /// row.
+    Result<Unit, std::string> writeGeometryRow(ByteReader &reader) {
+        const auto index = pickGeometry(reader);
+        if (!index) {
+            return Ok(unit);
+        }
+        ModelGeometry &model = geometries_[*index];
+        const Geometry &row = geometry_.find(model.handle).unwrap().get().value;
+        if (row.kind == GeometryKind::Terrain) {
+            if (geometry_.write(model.handle, std::make_shared<const geometry::SurfaceMesh>(triangleMesh(0.0F)))) {
+                return fail("GeometryTable::write accepted a mesh for a terrain row");
+            }
+            return Ok(unit);
+        }
+        std::shared_ptr<const geometry::SurfaceMesh> rewritten = rewrittenMesh(reader, row);
+        if (geometry_.write(model.handle, regrownMesh(*rewritten))) {
+            return fail("GeometryTable::write accepted a topology change");
+        }
+        const bool written = geometry_.write(model.handle, std::move(rewritten)).is_ok();
+        if (written != (model.usage == GeometryUsage::Dynamic)) {
+            return fail("GeometryTable::write succeeded on a static row or failed on a dynamic one");
+        }
+        model.writes += written ? 1U : 0U;
         return Ok(unit);
     }
 
@@ -533,68 +685,91 @@ private:
             return Ok(unit);
         }
         const GeometryHandle handle = stale_geometries_[reader.word() % stale_geometries_.size()];
+        const GeometryDesc desc = tableRowDesc(reader);
         if (geometry_.contains(handle) || geometry_.find(handle) || geometry_.remove(handle) ||
-            geometry_.set(handle, geometryDesc(reader))) {
+            geometry_.set(handle, desc) || geometry_.write(handle, desc.mesh)) {
             return fail("a stale geometry handle reached a live row");
         }
         return Ok(unit);
     }
 
     Result<Unit, std::string> invalidGeometry(ByteReader &reader) {
+        namespace attributes = geometry::attributes;
         GeometryDesc desc = geometryDesc(reader);
-        auto mesh = std::make_shared<StaticMeshData>(*desc.mesh);
-        auto skin = std::make_shared<SkinStreams>(desc.skin != nullptr ? *desc.skin
-                                                                       : *skinStreams(reader, mesh->vertexCount()));
-        switch (reader.byte() % 12U) {
+        geometry::SurfaceMesh mesh = *desc.mesh;
+        geometry::MeshAttributes &columns = mesh.attributes();
+        if (desc.kind != GeometryKind::SkinnedMesh) {
+            addInfluences(reader, mesh);
+        }
+        const u32 drawn = mesh.cornerPoint(geometry::CornerIndex(0)).value;
+        constexpr f32 infinity = std::numeric_limits<f32>::infinity();
+        TerrainPatch patch = terrainPatch(reader);
+        switch (reader.byte() % 17U) {
         case 0:
             desc.mesh = nullptr;
             break;
         case 1:
-            desc.sections.clear();
+            mesh.removeFaces(std::vector<u8>(mesh.faceCount(), 1), geometry::SurfaceMesh::Dangling::Keep)
+                .expect("removing every face");
             break;
         case 2:
-            desc.sections.front().index_count = 2;
+            columns.writable(attributes::position).unwrap().get().back().x() = infinity;
             break;
         case 3:
-            desc.sections.front().first_index = static_cast<u32>(mesh->indices.size());
+            columns.remove(attributes::normal.name).expect("the mesh has normals");
             break;
         case 4:
-            desc.sections.front().base_vertex = mesh->vertexCount();
+            columns.writable(attributes::normal).unwrap().get().front().y() = infinity;
             break;
         case 5:
-            mesh->positions.front() = std::numeric_limits<f32>::infinity();
+            columns.writable(attributes::tangent).unwrap().get().back().w() = 0.0F;
             break;
         case 6:
-            mesh->normals.pop_back();
+            columns.remove(attributes::uv0.name).expect("the mesh has uvs");
             break;
         case 7:
-            mesh->tangents.assign(mesh->tangents.size(), 0.0F);
+            columns.remove(attributes::joint_weights.name).expect("the mesh has weights");
+            desc.kind = GeometryKind::SkinnedMesh;
             break;
         case 8:
-            mesh->indices.front() = mesh->vertexCount();
-            desc.sections = {{0, static_cast<u32>(mesh->indices.size()), 0}};
+            columns.writable(attributes::joint_weights).unwrap().get()[drawn].x() += 0.5F;
+            desc.kind = GeometryKind::SkinnedMesh;
             break;
         case 9:
-            // Skin streams on a kind that has none, or a skinned kind without them.
-            if (desc.kind == GeometryKind::SkinnedMesh) {
-                desc.skin = nullptr;
-            } else {
-                desc.skin = skin;
-            }
+            desc.kind = GeometryKind::SkinnedMesh;
+            desc.usage = GeometryUsage::Dynamic;
             break;
         case 10:
-            skin->weights.front() += 0.5F;
+            columns.writable(attributes::joint_indices).unwrap().get()[drawn].y() = -1;
             desc.kind = GeometryKind::SkinnedMesh;
-            desc.skin = skin;
+            break;
+        case 11:
+            // A terrain is drawn from its patch alone.
+            desc.kind = GeometryKind::Terrain;
+            desc.terrain = std::make_shared<const TerrainPatch>(patch);
+            break;
+        case 12:
+            desc.terrain = std::make_shared<const TerrainPatch>(patch);
+            break;
+        case 13:
+            desc.kind = GeometryKind::Terrain;
+            desc.mesh = nullptr;
+            break;
+        case 14:
+            patch.heights.pop_back();
+            desc = {GeometryKind::Terrain, nullptr, GeometryUsage::Static, std::make_shared<const TerrainPatch>(patch)};
+            break;
+        case 15:
+            // A left-handed frame: its normal points into the sphere.
+            patch.face.col(1) = -patch.face.col(1);
+            desc = {GeometryKind::Terrain, nullptr, GeometryUsage::Static, std::make_shared<const TerrainPatch>(patch)};
             break;
         default:
-            skin->joints.pop_back();
-            desc.kind = GeometryKind::SkinnedMesh;
-            desc.skin = skin;
+            desc.kind = static_cast<GeometryKind>(3);
             break;
         }
         if (desc.mesh != nullptr) {
-            desc.mesh = std::move(mesh);
+            desc.mesh = std::make_shared<const geometry::SurfaceMesh>(std::move(mesh));
         }
         const usize before = geometry_.size();
         if (geometry_.add(desc) || geometry_.size() != before) {
@@ -621,7 +796,8 @@ private:
         for (const ModelGeometry &model : geometries_) {
             const auto row = geometry_.find(model.handle);
             if (!row || row.unwrap().get().revision != model.revision ||
-                row.unwrap().get().value.sections.size() != model.sections) {
+                row.unwrap().get().value.sections.size() != model.sections ||
+                row.unwrap().get().value.usage != model.usage || row.unwrap().get().value.writes != model.writes) {
                 return fail("geometry row differs from the model");
             }
         }

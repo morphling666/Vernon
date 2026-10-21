@@ -8,10 +8,7 @@ namespace physics {
 Cloth::Cloth() : PhysicsBody(PhysicsBodyType::Cloth), _elasticity(24.f), _mass(0.1), solver_type(IMPLICIT) {}
 
 void Cloth::prepare() {
-    // geometry::PolygonMesh *mesh = dynamic_cast<geometry::PolygonMesh *>(obj);
-    // mesh->getVertices(points);
     init_points = points;
-    // mesh->getNeighbourEdges(edges);
     for (auto it = points.begin(); it != points.end(); ++it) {
         velocity[it->first] = Eigen::Vector3f::Zero();
     }
@@ -55,13 +52,10 @@ void Cloth::update(float delta_t) {
 //     // }
 // }
 
-void Cloth::postprocessStatus() {
-    // dynamic_cast<geometry::PolygonMesh *>(obj)->updateVertex(points);
-}
+void Cloth::postprocessStatus() {}
 
 void Cloth::reset() {
     points = init_points;
-    // dynamic_cast<geometry::PolygonMesh *>(obj)->updateVertex(init_points);
     for (auto it = points.begin(); it != points.end(); ++it) {
         int i = it->first;
         velocity[i].setZero();

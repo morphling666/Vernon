@@ -28,10 +28,28 @@ Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::upload(const vo
         result->buffer_.index = static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX);
         return Err(rhiLastError(result->device_, "Failed to create a device buffer"));
     }
-    if (vernonRhiDeviceUploadBuffer(result->device_, result->buffer_, 0, data, byte_size) != VERNON_RHI_STATUS_OK) {
-        return Err(rhiLastError(result->device_, "Failed to upload a device buffer"));
+    auto written = result->write(data, byte_size);
+    if (!written) {
+        return Err(std::move(written).unwrap_err());
     }
     return Ok(std::move(result));
+}
+
+Result<Unit, std::string> DeviceBuffer::write(const void *data, usize byte_size) {
+    if (byte_size != byte_size_) {
+        return Err("A device buffer write must cover the whole buffer");
+    }
+    return write(0, data, byte_size);
+}
+
+Result<Unit, std::string> DeviceBuffer::write(usize byte_offset, const void *data, usize byte_size) {
+    if (byte_offset > byte_size_ || byte_size > byte_size_ - byte_offset) {
+        return Err("A device buffer write must lie inside the buffer");
+    }
+    if (vernonRhiDeviceUploadBuffer(device_, buffer_, byte_offset, data, byte_size) != VERNON_RHI_STATUS_OK) {
+        return Err(rhiLastError(device_, "Failed to write a device buffer"));
+    }
+    return Ok(unit);
 }
 
 program::ProgramBufferBinding table(const std::shared_ptr<DeviceBuffer> &buffer, VernonDataType dtype,

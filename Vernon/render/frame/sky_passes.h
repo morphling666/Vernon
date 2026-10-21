@@ -12,9 +12,11 @@ Result<Eigen::Vector3f, std::string> surfaceRadiance(SkyKind sky, const FrameVie
 /// aerial perspective read (design.md, "Atmosphere").
 class SkyPasses final : public FrameFeature {
 public:
-    /// `kind` is CubeMap or Atmosphere.
-    explicit SkyPasses(SkyKind kind) : kind_(kind) {}
+    /// `kind` is CubeMap or Atmosphere. The high tier's aerial perspective is a compute volume; the compatibility
+    /// tier's draws its slices into an atlas.
+    SkyPasses(SkyKind kind, FrameTier tier) : kind_(kind), tier_(tier) {}
 
+    FrameCapabilities requirements() const override;
     Result<Unit, std::string> setup(RenderGraphBuilder &builder, const FrameTargets &targets) override;
     Result<Unit, std::string> prepare(RenderGraph &graph, const FrameInputs &inputs) override;
 
@@ -22,6 +24,7 @@ private:
     Result<Unit, std::string> prepareAtmosphere(RenderGraph &graph, const FrameInputs &inputs);
 
     SkyKind kind_;
+    FrameTier tier_;
     GraphPass sky_;
     // Only an Atmosphere sky has the LUT passes.
     GraphPass transmittance_;

@@ -1,10 +1,15 @@
-#include "planet_actor.h"
-#include "component/mesh_component.h"
-#include "env.h"
-#include "gltf_adaptor.h"
-#include "scene.h"
+#include "scene/planet_actor.h"
 
-#include <unordered_map>
+#include "env.h"
+#include "logger/logger.h"
+#include "scene/gltf_adaptor.h"
+#include "scene/scene.h"
+#include "utils/transform.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <tuple>
+#include <unordered_set>
 
 namespace vernon {
 
@@ -70,224 +75,284 @@ f32 terrainMeshBaseScale(const std::string &label, const Eigen::Vector3f &aabb_s
     return spec->standard_extent_m / source_extent;
 }
 
+constexpr f32 min_skirt_depth = 5.0F;
+
+/// The height at tile uv (u, v) in [0, 1]^2 of per-cell `heights`, indexed (u, v): bilinear between cell centers and
+/// clamped to the edge cells, as a linear clamp-to-edge texture fetch would.
+f32 sampleTileHeight(const Eigen::MatrixXf &heights, f64 u, f64 v) {
+    const auto axis = [](f64 coordinate, Eigen::Index cells) {
+        const f64 texel = std::clamp((coordinate * static_cast<f64>(cells)) - 0.5, 0.0, static_cast<f64>(cells - 1));
+        const auto first = static_cast<Eigen::Index>(std::floor(texel));
+        return std::tuple{first, std::min<Eigen::Index>(first + 1, cells - 1), texel - static_cast<f64>(first)};
+    };
+    const auto [u0, u1, s] = axis(u, heights.rows());
+    const auto [v0, v1, t] = axis(v, heights.cols());
+    const f64 near = ((1.0 - s) * heights(u0, v0)) + (s * heights(u1, v0));
+    const f64 far = ((1.0 - s) * heights(u0, v1)) + (s * heights(u1, v1));
+    return static_cast<f32>(((1.0 - t) * near) + (t * far));
+}
+
+/// The face point (a, b) of the center of cell (u, v) on a face of `tiles` cells per side.
+Eigen::Vector2d cellCenter(f64 u, f64 v, f64 tiles) {
+    return {(((u + 0.5) / tiles) * 2.0) - 1.0, (((v + 0.5) / tiles) * 2.0) - 1.0};
+}
+
+std::string tileName(u32 fid, const utils::QuadNodeIndex &index) {
+    return "terrain f" + std::to_string(fid) + " l" + std::to_string(index.lod) + " u" + std::to_string(index.u_idx) +
+           " v" + std::to_string(index.v_idx);
+}
+
 } // namespace
 
-PlanetActor::PlanetActor(Planet *planet, Scene *scene) : planet_(planet), scene_(scene) {}
+Result<render::TerrainPatch, std::string> terrainTilePatch(const Planet &planet, u32 fid,
+                                                           const utils::QuadNodeIndex &index, const TerrainTile &tile) {
+    const Eigen::MatrixXf &cells = tile.height_map;
+    const auto resolution = static_cast<u32>(cells.rows());
+    if (resolution == 0 || cells.cols() != cells.rows() || tile.layer_weight.rows() != terrain_layer_num ||
+        tile.layer_weight.cols() != cells.size()) {
+        return Err(tileName(fid, index) + " lacks a square height map with a weight column per cell");
+    }
+    render::TerrainPatch patch;
+    const Eigen::Vector3d normal = planet.cubeFaceToXYZ<f64>(fid, 0.0, 0.0);
+    patch.face.col(0) = planet.cubeFaceToXYZ<f64>(fid, 1.0, 0.0) - normal;
+    patch.face.col(1) = planet.cubeFaceToXYZ<f64>(fid, 0.0, 1.0) - normal;
+    patch.face.col(2) = normal;
+    const f64 tiles = static_cast<f64>(1ULL << index.lod);
+    patch.center = cellCenter(index.u_idx, index.v_idx, tiles);
+    patch.extent = 2.0 / tiles;
+    patch.radius = planet.radius();
+    patch.resolution = resolution;
+    const f64 side = resolution;
+    patch.heights.reserve(static_cast<usize>(resolution + 1) * (resolution + 1));
+    for (u32 row = 0; row <= resolution; ++row) {
+        for (u32 column = 0; column <= resolution; ++column) {
+            patch.heights.push_back(sampleTileHeight(cells, column / side, row / side));
+        }
+    }
+    const auto weight = [&](TerrainLayerKind kind, Eigen::Index cell) {
+        return tile.layer_weight(static_cast<Eigen::Index>(kind), cell);
+    };
+    patch.layer_weights.resize(cells.size());
+    for (Eigen::Index cell = 0; cell < cells.size(); ++cell) {
+        patch.layer_weights[cell] = {weight(TerrainLayerKind::Pavement, cell), weight(TerrainLayerKind::Grass, cell),
+                                     weight(TerrainLayerKind::Sand, cell), weight(TerrainLayerKind::Water, cell)};
+    }
+    patch.skirt_depth = std::max(cells.maxCoeff() - cells.minCoeff(), min_skirt_depth);
+    return Ok(std::move(patch));
+}
 
-const PlanetActor::ChunkMap &PlanetActor::getChunks() const { return chunks_; }
+PlanetActor::PlanetActor(Planet *planet, Scene *scene, MaterialRef terrain_material)
+    : planet_(planet), scene_(scene), terrain_material_(std::move(terrain_material)) {}
 
-void PlanetActor::setChunkSelectionOverride(ChunkSelection chunks) { chunk_selection_override_ = std::move(chunks); }
+PlanetActor::~PlanetActor() {
+    for (auto &[key, entry] : tiles_) {
+        removeSites(entry);
+        scene_->removeObject(entry.terrain.object.get(), false);
+    }
+}
 
-void PlanetActor::clearChunkSelectionOverride() { chunk_selection_override_.clear(); }
+void PlanetActor::setTileSelectionOverride(TileSelection tiles) { tile_selection_override_ = std::move(tiles); }
 
-void PlanetActor::update(const GlobalPosition &anchor) {
-    chunks_.clear();
-    auto camera = scene_->getActiveCamera();
-    auto *persp_camera = dynamic_cast<PerspectiveCamera *>(camera.get());
-    Eigen::Vector3d unit_pos = anchor.gpsToUnit();
-    Eigen::Vector3d anchor_ecef = unit_pos * (anchor.altitude + planet_->radius());
-    enu_basis_ = anchor.getENUBasis();
+Option<Object *> PlanetActor::tileObject(u32 fid, const utils::QuadNodeIndex &index) const {
+    const auto found = tiles_.find({fid, planet_->getTileFlattenId(fid, index)});
+    if (found == tiles_.end()) {
+        return none;
+    }
+    return found->second.terrain.object.get();
+}
+
+std::vector<Object *> PlanetActor::siteObjects(u32 fid, const utils::QuadNodeIndex &index) const {
+    std::vector<Object *> objects;
+    const auto found = tiles_.find({fid, planet_->getTileFlattenId(fid, index)});
+    if (found != tiles_.end()) {
+        for (const Placed &site : found->second.sites) {
+            objects.push_back(site.object.get());
+        }
+    }
+    return objects;
+}
+
+Result<Unit, std::string> PlanetActor::update(const GlobalPosition &anchor) {
+    const Eigen::Matrix3d enu_basis = anchor.getENUBasis();
+    const Eigen::Vector3d anchor_ecef = anchor.gpsToUnit() * (anchor.altitude + planet_->radius());
+    std::unordered_map<u32, std::vector<TerrainTileId>> selected;
+    if (tile_selection_override_.empty()) {
+        const auto *camera = dynamic_cast<const PerspectiveCamera *>(scene_->getActiveCamera().get());
+        if (camera == nullptr) {
+            return Err(std::string("planet actor selects tiles for the scene's active camera, which is no "
+                                   "perspective camera"));
+        }
+        planet_->regionSelection(calculateTerrainCameraParam(*camera, anchor_ecef, enu_basis), selected);
+    } else {
+        for (const auto &[fid, index] : tile_selection_override_) {
+            selected[fid].push_back(planet_->getTileFlattenId(fid, index));
+        }
+    }
+    const bool moved = enu_basis != enu_basis_ || anchor_ecef != anchor_ecef_;
+    enu_basis_ = enu_basis;
     anchor_ecef_ = anchor_ecef;
 
-    camera_param_ = calculateTerrainCameraParam(*persp_camera, anchor_ecef, enu_basis_);
-    std::unordered_map<u32, std::vector<TerrainChunkId>> chunks;
-    if (chunk_selection_override_.empty()) {
-        planet_->regionSelection(camera_param_, chunks);
-    } else {
-        for (const auto &[fid, index] : chunk_selection_override_) {
-            chunks[fid].emplace_back(planet_->getChunkFlattenId(fid, index));
+    std::unordered_set<TileKey> keep;
+    for (const auto &[fid, ids] : selected) {
+        std::vector<utils::QuadNodeIndex> visible;
+        for (const TerrainTileId id : ids) {
+            visible.push_back(planet_->getTileIndex(fid, id));
+            keep.insert({fid, id});
+        }
+        if (auto *landscape = planet_->getLandscape(fid); landscape != nullptr) {
+            landscape->bakeAncestors(visible);
         }
     }
-
-    planet_->regionSelection(camera_param_, chunks);
-    // bake ancestors
-    std::cout << "bake ancestors" << std::endl;
-    for (auto &[fid, indices] : chunks) {
-        std::vector<utils::QuadNodeIndex> visible;
-        for (const auto &flatten_id : indices) {
-            visible.emplace_back(planet_->getChunkIndex(fid, flatten_id));
-        }
-        auto *landscape = planet_->getLandscape(fid);
-        if (landscape == nullptr) {
+    for (auto iter = tiles_.begin(); iter != tiles_.end();) {
+        if (keep.count(iter->first) != 0) {
+            ++iter;
             continue;
         }
-        auto fid_baked = landscape->bakeAncestors(visible);
+        removeSites(iter->second);
+        scene_->removeObject(iter->second.terrain.object.get(), false);
+        iter = tiles_.erase(iter);
     }
-    std::cout << "bake ancestors end" << std::endl;
-
-    for (const auto &[fid, chunk_ids] : chunks) {
-        for (const auto &flatten_id : chunk_ids) {
-            auto index = planet_->getChunkIndex(fid, flatten_id);
-            std::cout << "chunk idx, fid=" << fid << ",lod=" << index.lod << ",u=" << index.u_idx
-                      << ",v=" << index.v_idx << std::endl;
-            // if (index.lod != 13) {
-            //     continue;
-            // }
-            const TerrainChunk &chunk = planet_->loadChunk(fid, index);
-            std::cout << "spawn mesh" << std::endl;
-            spawnMeshes(fid, index, chunk);
-            // quantize
-            f32 height_min = chunk.height_map.minCoeff();
-            f32 height_max = chunk.height_map.maxCoeff();
-            f32 height_range = height_max - height_min;
-            if (std::abs(height_range) < 1e-6) {
-                // avoid divide zero
-                height_range = 1e-6;
-            }
-            u32 rows = chunk.height_map.rows();
-            u32 cols = chunk.height_map.cols();
-            Eigen::MatrixX<u8> height_map_u8 = Eigen::MatrixX<u8>::Zero(rows, cols);
-            for (u32 u_idx = 0; u_idx < rows; ++u_idx) {
-                for (u32 v_idx = 0; v_idx < cols; ++v_idx) {
-                    height_map_u8(u_idx, v_idx) =
-                        std::clamp<f32>((chunk.height_map(u_idx, v_idx) - height_min) / height_range, 0, 1) * 255;
+    for (const TileKey &key : keep) {
+        const auto &[fid, id] = key;
+        const utils::QuadNodeIndex index = planet_->getTileIndex(fid, id);
+        const TerrainTile &tile = planet_->loadTile(fid, index);
+        const auto [found, inserted] = tiles_.try_emplace(key);
+        TileEntry &entry = found->second;
+        if (inserted || entry.version != tile.version) {
+            auto built = buildTile(entry, fid, index, tile);
+            if (!built) {
+                if (inserted) {
+                    tiles_.erase(found);
                 }
+                return built;
             }
-            render::Texture2DDescriptor descriptor;
-            descriptor.format = render::TextureFormat::R8UNorm;
-            descriptor.size = {rows, cols};
-            descriptor.mip_levels = render::maximumTextureMipLevels(descriptor.size);
-            descriptor.usage = render::TextureUsage::Sampled | render::TextureUsage::TransferSource |
-                               render::TextureUsage::TransferDestination;
-            render::SamplerDescriptor2D sampler;
-            sampler.address_modes = {render::SamplerAddressMode::ClampToEdge, render::SamplerAddressMode::ClampToEdge};
-            // create heightmap
-            chunks_[index.lod][fid][flatten_id].height_map.createTexture(
-                descriptor, height_map_u8.data(), render::TextureDataFormat::R, render::TextureDataType::UInt8, sampler,
-                descriptor.mip_levels > 1);
-            // create mask map
-            Eigen::MatrixX<u8> water_mask = chunk.layer_weight.block(4, 0, 1, rows * cols);
-            chunks_[index.lod][fid][flatten_id].water_mask_map.createTexture(
-                descriptor, water_mask.data(), render::TextureDataFormat::R, render::TextureDataType::UInt8, sampler,
-                descriptor.mip_levels > 1);
-            // create layer weight map
-            Eigen::MatrixX<u8> layer_weight = chunk.layer_weight.block(0, 0, 4, rows * cols);
-            descriptor.format = render::TextureFormat::RGBA8UNorm;
-            chunks_[index.lod][fid][flatten_id].layer_weight_map.createTexture(
-                descriptor, layer_weight.data(), render::TextureDataFormat::RGBA, render::TextureDataType::UInt8,
-                sampler, descriptor.mip_levels > 1);
-            chunks_[index.lod][fid][flatten_id].height_min = height_min;
-            chunks_[index.lod][fid][flatten_id].height_max = height_max;
+        } else if (moved) {
+            place(entry.terrain);
+            for (const Placed &site : entry.sites) {
+                place(site);
+            }
+        }
+    }
+    return Ok(unit);
+}
 
-            chunks_[index.lod][fid][flatten_id].lod = index.lod;
-            chunks_[index.lod][fid][flatten_id].u_idx = index.u_idx;
-            chunks_[index.lod][fid][flatten_id].v_idx = index.v_idx;
+Result<Unit, std::string> PlanetActor::buildTile(TileEntry &entry, u32 fid, const utils::QuadNodeIndex &index,
+                                                 const TerrainTile &tile) {
+    auto patch = terrainTilePatch(*planet_, fid, index, tile);
+    if (!patch) {
+        return Err(std::move(patch).unwrap_err());
+    }
+    const auto shared = std::make_shared<const render::TerrainPatch>(std::move(patch).unwrap());
+    const bool added = entry.terrain.object == nullptr;
+    if (added) {
+        const std::string name = tileName(fid, index);
+        entry.terrain.object = std::make_shared<Object>(name);
+        entry.terrain.axes_ecef = Eigen::Matrix3d::Identity();
+        entry.component = entry.terrain.object->addGeometryComponent<TerrainComponent>(name);
+    }
+    auto set = entry.component->setPatch(shared);
+    if (!set) {
+        return set;
+    }
+    entry.terrain.origin_ecef = render::terrainPatchOrigin(*shared);
+    entry.version = tile.version;
+    place(entry.terrain);
+    if (added) {
+        entry.component->setMaterial(terrain_material_);
+        scene_->addObject(entry.terrain.object, false);
+    }
+    removeSites(entry);
+    spawnSites(entry, fid, index, tile);
+    return Ok(unit);
+}
 
-            // Double-precision per-chunk origin to eliminate float jitter.
-            // Absorbs the large (dir - anchor_dir)*R subtraction on the CPU so
-            // the GPU only sees small offsets relative to the chunk center.
-            f64 tiles_d = static_cast<f64>(1 << index.lod);
-            f64 a = ((index.u_idx + 0.5) / tiles_d) * 2.0 - 1.0;
-            f64 b = ((index.v_idx + 0.5) / tiles_d) * 2.0 - 1.0;
-            Eigen::Vector3d center_dir = planet_->cubeFaceToXYZ<f64>(fid, a, b).normalized();
-            Eigen::Vector3d center_ecef = center_dir * planet_->radius();
-            Eigen::Vector3f chunk_origin = (enu_basis_.transpose() * (center_ecef - anchor_ecef)).cast<float>();
-            chunks_[index.lod][fid][flatten_id].chunk_center_dir = center_dir.cast<float>().normalized();
-            chunks_[index.lod][fid][flatten_id].chunk_origin = chunk_origin;
-            chunks_[index.lod][fid][flatten_id].skirt_depth = std::max(height_max - height_min, 5.0f);
+void PlanetActor::spawnSites(TileEntry &entry, u32 fid, const utils::QuadNodeIndex &index, const TerrainTile &tile) {
+    // `tile.meshes` is keyed by the global cell of the finest grid, `resolutionPower` levels below the leaves,
+    // whatever the tile's own lod, so ancestors and leaves place a mesh identically.
+    const u32 finest_lod = planet_->lodNum() - 1 + planet_->resolutionPower();
+    const f64 tiles = static_cast<f64>(1ULL << finest_lod);
+    const f64 span = static_cast<f64>(1ULL << (finest_lod - index.lod));
+    const f64 start_u = index.u_idx * span;
+    const f64 start_v = index.v_idx * span;
+    for (const auto &[cell, metas] : tile.meshes) {
+        const f32 height = sampleTileHeight(tile.height_map, (cell.first + 0.5 - start_u) / span,
+                                            (cell.second + 0.5 - start_v) / span);
+        const Eigen::Vector2d point = cellCenter(cell.first, cell.second, tiles);
+        const Eigen::Vector3d up = planet_->cubeFaceToXYZ<f64>(fid, point.x(), point.y()).normalized();
+        const Eigen::Matrix3d enu = GlobalPosition::getENUBasisFromDirection(up);
+        for (const MeshMetaData &meta : metas) {
+            const SiteMesh *site = siteMesh(meta.label);
+            if (site == nullptr) {
+                continue;
+            }
+            auto object = std::make_shared<Object>(meta.label);
+            for (const SiteNode &node : site->nodes) {
+                auto *component = object->addGeometryComponent<MeshComponent>(node.name);
+                component->setMesh(node.mesh);
+                for (const auto &[slot, material] : node.materials) {
+                    component->setMaterial(material, slot);
+                }
+                const auto [translation, rotation, scale] = utils::decomposeTransform<f32, 3>(node.transform);
+                component->setRelativeFrame(translation, rotation);
+                component->setLocalScale(scale);
+            }
+            object->setLocalScale(Eigen::Vector3f::Constant(site->base_scale * std::max(0.01F, meta.size_scale)));
+            // Assets stand on +y and face +z (glTF); a site faces its yaw, counterclockwise from east.
+            const Eigen::Vector3d heading = (std::cos(meta.yaw) * enu.col(0)) + (std::sin(meta.yaw) * enu.col(1));
+            Placed placed{object, up * (planet_->radius() + height), Eigen::Matrix3d()};
+            placed.axes_ecef << up.cross(heading), up, heading;
+            place(placed);
+            scene_->addObject(object, false);
+            entry.sites.push_back(std::move(placed));
         }
     }
 }
 
-std::shared_ptr<Object> PlanetActor::resolveMesh(const std::string &label) {
+void PlanetActor::removeSites(TileEntry &entry) {
+    for (const Placed &site : entry.sites) {
+        scene_->removeObject(site.object.get(), false);
+    }
+    entry.sites.clear();
+}
+
+const PlanetActor::SiteMesh *PlanetActor::siteMesh(const std::string &label) {
     if (label.empty()) {
         return nullptr;
     }
-    std::string asset_path = vernon_base_dir + "applications/robot/assets/props/meshes/product/";
-    asset_path += terrainMeshFileName(label);
-    auto iter = mesh_instances_.find(asset_path);
-    if (iter == mesh_instances_.end()) {
-        GLTFParser parser(asset_path);
+    const std::string path =
+        vernon_base_dir + "applications/robot/assets/props/meshes/product/" + terrainMeshFileName(label);
+    const auto [found, inserted] = site_meshes_.try_emplace(path);
+    if (inserted) {
+        GLTFParser parser(path);
         GLTFSceneAdaptor adaptor(parser.data());
-        auto data = adaptor.buildAssetsData();
-        for (auto &node : data.nodes) {
-            if (node.second != nullptr) {
-                mesh_instances_[asset_path] = node.first;
-                return mesh_instances_[asset_path];
-            }
+        auto built = adaptor.buildAssetsData();
+        if (!built) {
+            VLogging.getLogger("Planet").VError("cannot load {}: {}", path, built.unwrap_err());
+            return nullptr;
         }
-        return nullptr;
-    }
-    // exist, create instance
-    std::cout << "create instance" << std::endl;
-    auto obj = iter->second;
-    std::shared_ptr<Object> instance_obj = std::make_shared<Object>();
-    auto *mesh_comp = instance_obj->addGeometryComponent<DeformableMeshComponent>();
-    obj->geometries().visit([&](auto &&comp) {
-        using GeoTy = std::remove_const_t<std::decay_t<decltype(comp)>>;
-        if constexpr (std::is_same_v<GeoTy, DeformableMeshComponent *>) {
-            mesh_comp->setMesh(comp->getMesh());
-            for (const auto &[name, material] : comp->materials()) {
-                mesh_comp->setMaterial(material, name);
-            }
-        }
-    });
-    return instance_obj;
-}
-
-void PlanetActor::spawnMeshes(u32 fid, const utils::QuadNodeIndex &index, const TerrainChunk &chunk) {
-    // chunk.meshes is keyed by GLOBAL cell index at the finest grid
-    // level (max_lod = leaf_lod + resolution_power), regardless of the
-    // chunk's own LOD. That keeps mesh world-position computation
-    // identical for leaves and ancestors and makes ancestor-bake's
-    // mesh merge a trivial concat (see bakeAncestorChunk).
-    const u32 resolution_power = planet_->resolutionPower();
-    const u32 leaf_lod = planet_->lodNum() - 1;
-    const u32 max_lod = leaf_lod + resolution_power;
-    const f64 tiles = static_cast<f64>(1ULL << max_lod);
-    // The chunk's heightmap is at its own (chunk-local) resolution. To
-    // sample the height under a mesh that lives at global cell `grid`,
-    // map the global key back to the chunk's internal grid:
-    //   - chunk covers global cells [start_u, start_u + span) per axis,
-    //     where start_u = index.u_idx * (1 << (max_lod - index.lod)).
-    //   - chunk has R_chunk cells per axis (R_chunk = leaf_res >>
-    //     (leaf_lod - index.lod)).
-    //   - each internal cell therefore covers `cells_per_internal`
-    //     global cells = (1 << (max_lod - index.lod)) / R_chunk.
-    const u32 lod_shift = max_lod - index.lod;
-    const u32 chunk_start_u_global = index.u_idx << lod_shift;
-    const u32 chunk_start_v_global = index.v_idx << lod_shift;
-    const u32 r_chunk = static_cast<u32>(chunk.height_map.rows());
-    const u32 cells_per_internal = (r_chunk == 0) ? 1U : ((1U << lod_shift) / r_chunk);
-    for (const auto &[grid, mesh_data] : chunk.meshes) {
-        const u32 internal_u_idx = (grid.first - chunk_start_u_global) / cells_per_internal;
-        const u32 internal_v_idx = (grid.second - chunk_start_v_global) / cells_per_internal;
-        const f32 height = chunk.height_map(internal_u_idx, internal_v_idx);
-        for (const auto &mesh : mesh_data) {
-            auto obj = resolveMesh(mesh.label);
-            if (obj == nullptr) {
+        SiteMesh site;
+        Eigen::AlignedBox3f bounds;
+        for (const auto &[object, component] : built.unwrap().nodes) {
+            if (component == nullptr || !component->mesh().valid()) {
                 continue;
             }
-            // scene_->addObject(obj);
-            std::cout << "height=" << height << std::endl;
-            std::cout << "obj origin=" << obj->relativeOrigin().transpose() << std::endl;
-            std::cout << "obj rotation=" << obj->relativeAxis() << std::endl;
-            obj->geometries().visit([&](auto &&comp) {
-                std::cout << "comp name=" << comp->name() << std::endl;
-                std::cout << "comp origin=" << comp->relativeOrigin().transpose() << std::endl;
-                std::cout << "comp rotation=" << comp->relativeAxis() << std::endl;
-            });
-
-            std::cout << "mesh lod=" << max_lod << std::endl;
-            const f64 a = ((static_cast<f64>(grid.first) + 0.5) / tiles) * 2.0 - 1.0;
-            const f64 b = ((static_cast<f64>(grid.second) + 0.5) / tiles) * 2.0 - 1.0;
-            Eigen::Vector3d mesh_dir = planet_->cubeFaceToXYZ<f64>(fid, a, b).normalized();
-            // Drop the mesh onto the depth-rebuilt terrain surface at its 2D
-            // cell. Placement only supplies the 2D footprint (east/north +
-            // label/size/yaw); the vertical position comes from the heightmap
-            // sampled above, never a baked-in global height.
-            Eigen::Vector3d mesh_ecef = mesh_dir * (planet_->radius() + height);
-            Eigen::Vector3f mesh_enu = (enu_basis_.transpose() * (mesh_ecef - anchor_ecef_)).cast<float>();
-            Eigen::AngleAxisf rot(M_PI, Eigen::Vector3f(0, 1, 0));
-            obj->setRelativeFrame(mesh_enu, rot.toRotationMatrix());
-            const auto aabb = obj->getAxisAlignedBound();
-            const f32 scale = terrainMeshBaseScale(mesh.label, aabb.size()) * std::max(0.01F, mesh.size_scale);
-            obj->setLocalScale(Eigen::Vector3f(scale, scale, scale));
-            std::cout << "mesh_enu=" << mesh_enu.transpose() << std::endl;
-            std::cout << "final origin=" << obj->relativeOrigin().transpose() << std::endl;
-            scene_->addObject(obj);
+            site.nodes.push_back(
+                {component->name(), component->mesh(), component->materials(), component->worldTransform()});
+            const geometry::AxisAlignedBound3f node_bounds = component->getAxisAlignedBound();
+            bounds.extend(node_bounds.minVertex());
+            bounds.extend(node_bounds.maxVertex());
         }
+        site.base_scale =
+            terrainMeshBaseScale(label, bounds.isEmpty() ? Eigen::Vector3f::Zero() : Eigen::Vector3f(bounds.sizes()));
+        found->second = std::move(site);
     }
+    return found->second ? &*found->second : nullptr;
+}
+
+void PlanetActor::place(const Placed &placed) const {
+    const Eigen::Vector3d origin = enu_basis_.transpose() * (placed.origin_ecef - anchor_ecef_);
+    const Eigen::Matrix3d axes = enu_basis_.transpose() * placed.axes_ecef;
+    placed.object->setRelativeFrame(origin.cast<f32>(), axes.cast<f32>());
 }
 
 } // namespace vernon

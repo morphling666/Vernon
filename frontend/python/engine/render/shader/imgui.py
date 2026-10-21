@@ -10,9 +10,6 @@ from typing import Annotated
 
 import vernon_dsl as vd
 
-# Floats per vertex in UiGeometry.vertices; ui_renderer.cpp's vertex_floats.
-VERTEX_FLOATS = 8
-
 
 @vd.struct(shared=True)
 class UiProjection:
@@ -23,9 +20,11 @@ class UiProjection:
 
 @vd.binding_group
 class UiGeometry:
-    # Per vertex: the position in display pixels (xy), the UV (xy) and the
-    # RGBA color over 255.
-    vertices: vd.TensorView[vd.f32, (vd.dyn, VERTEX_FLOATS), vd.read]
+    # In display pixels.
+    position: Annotated[vd.Vector[vd.f32, 2], vd.attribute()]
+    uv: Annotated[vd.Vector[vd.f32, 2], vd.attribute()]
+    # RGBA over 255.
+    color: Annotated[vd.Vector[vd.f32, 4], vd.attribute()]
 
 
 @vd.binding_group
@@ -45,17 +44,9 @@ class UiVaryings:
 def imgui_vertex(
     geometry: UiGeometry,
     projection: Annotated[UiProjection, vd.uniform()],
-    vertex_index: Annotated[vd.u32, vd.builtin("vertex_index")],
 ) -> UiVaryings:
-    v = geometry.vertices
-    i = vertex_index
-    position = vd.Vector([v[i, 0], v[i, 1]]) * projection.scale
-    clip = position + projection.translate
-    return UiVaryings(
-        vd.Vector([clip, 0.0, 1.0]),
-        vd.Vector([v[i, 2], v[i, 3]]),
-        vd.Vector([v[i, 4], v[i, 5], v[i, 6], v[i, 7]]),
-    )
+    clip = geometry.position * projection.scale + projection.translate
+    return UiVaryings(vd.Vector([clip, 0.0, 1.0]), geometry.uv, geometry.color)
 
 
 @vd.fragment

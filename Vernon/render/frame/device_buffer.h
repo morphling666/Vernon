@@ -26,6 +26,13 @@ public:
 
     VernonRhiBuffer handle() const { return buffer_; }
     usize byteSize() const { return byte_size_; }
+    /// Overwrites the whole buffer in queue order: work submitted before the write still reads the old contents.
+    Result<Unit, std::string> write(const void *data, usize byte_size);
+    template <typename T> Result<Unit, std::string> write(const std::vector<T> &values) {
+        return write(values.data(), values.size() * sizeof(T));
+    }
+    /// Overwrites bytes [byte_offset, byte_offset + byte_size) in queue order.
+    Result<Unit, std::string> write(usize byte_offset, const void *data, usize byte_size);
 
 private:
     DeviceBuffer(VernonRhiDevice device, usize byte_size) : device_(device), byte_size_(byte_size) {}

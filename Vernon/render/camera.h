@@ -1,6 +1,7 @@
 #ifndef VERNON_CAMERA_H
 #define VERNON_CAMERA_H
 
+#include "geometry/common/frustum.hpp"
 #include "scene/object.h"
 
 namespace vernon {

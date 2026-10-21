@@ -12,7 +12,8 @@
 namespace vernon {
 
 struct AssetsData {
-    std::vector<std::pair<std::shared_ptr<Object>, DeformableMeshComponent *>> nodes;
+    /// Every node, with its mesh component or null.
+    std::vector<std::pair<std::shared_ptr<Object>, MeshComponent *>> nodes;
     std::vector<std::shared_ptr<Skeleton>> skeletons;
     std::vector<AnimationClip> clips;
 };
@@ -20,11 +21,12 @@ struct AssetsData {
 /// materials) from a parsed GLTFParser and inserts them into a Scene.
 class GLTFSceneAdaptor {
 public:
-    explicit GLTFSceneAdaptor(const GLTFData &data) : data_(data) {}
+    explicit GLTFSceneAdaptor(const GLTFData &data, MeshDocument document = MeshDocument::Drop)
+        : data_(data), document_(document) {}
 
-    AssetsData buildAssetsData();
+    Result<AssetsData, std::string> buildAssetsData();
 
-    void addToScene(Scene *scene, SkinAnimationSystem *anim_sys = nullptr);
+    Result<Unit, std::string> addToScene(Scene *scene, SkinAnimationSystem *anim_sys = nullptr);
 
     /// Load only animation clips and remap channels to the existing Skeleton
     /// in anim_sys by matching joint names.
@@ -32,35 +34,29 @@ public:
 
 private:
     const GLTFData &data_;
+    MeshDocument document_;
 
     /// None for texture id -1, glTF's absent texture.
     Option<render::material::MaterialTexture>
     importTexture(int texture_id, render::TextureContent content = render::TextureContent::Color);
     /// Material id -1 gives glTF's default material.
     MaterialRef importMaterial(int material_id);
+    /// A component on `object` drawing mesh `mesh_id`, a material slot per primitive.
+    Result<MeshComponent *, std::string> importMesh(Object &object, int mesh_id);
 
-    void recursiveNodeHandle(int node_id, Object *parent = nullptr);
+    Result<Unit, std::string> recursiveNodeHandle(int node_id, Object *parent = nullptr);
 
     int findClosestCommonRoot(const std::vector<int> &joints) const;
     int findSkinRoot(int skin_idx) const;
-    void buildSkinComponent(int skin_idx, DeformableMeshComponent *mesh);
+    void buildSkinComponent(int skin_idx, MeshComponent *mesh);
 
-    int fillPositionData(int pos_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base);
-    void fillFaceIndex(int indices_idx, geometry::DeformableMesh *mesh,
-                       const std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base,
-                       const std::string &mesh_group_name);
-    void fillJointData(const std::vector<int> &joint_indices, int skin_idx,
-                       std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base);
-    void fillTexCoordData(const std::vector<int> &tex_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr,
-                          VertexId vid_base);
-    void fillNormalData(int norm_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr, VertexId vid_base);
-    void fillWeightData(const std::vector<int> &weight_idx, std::unordered_map<VertexId, VertexAttr> &vertex_attr,
-                        VertexId vid_base);
     void fillSkinInvBindMatrices(int skin_idx);
     void fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame);
     void fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame);
 
     // Adaptor state (temporary, used during addToScene)
+    // {material_id, material}
+    std::unordered_map<int, MaterialRef> materials_;
     // {node_id, skin_id}
     std::unordered_map<int, int> skin_map;
     // {skin_id, skin}
@@ -70,7 +66,7 @@ private:
     // {node_id, inv_bind}
     std::unordered_map<int, std::vector<Eigen::Matrix4f>> skin_invbind;
     // {node_id, {obj, mesh}}
-    std::unordered_map<int, std::pair<std::shared_ptr<Object>, DeformableMeshComponent *>> node_map;
+    std::unordered_map<int, std::pair<std::shared_ptr<Object>, MeshComponent *>> node_map;
     // {node_id, node_id}
     std::unordered_map<int, int> node_parent_;
 };

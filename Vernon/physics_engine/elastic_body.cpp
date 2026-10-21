@@ -10,14 +10,12 @@ ElasticBody::ElasticBody()
     : PhysicsBody(PhysicsBodyType::ElasticBody), _mass(1.0f), _gravity(9.8f), basic_elem(TRIANGULAR) {}
 
 void ElasticBody::prepare() {
-    // dynamic_cast<geometry::PolygonMesh *>(obj)->getVertices(particle);
     init_particle = particle;
     int size = particle.size();
     for (auto it = particle.begin(); it != particle.end(); ++it) {
         force[it->first] = Eigen::Vector3f(0.0f, -_mass * _gravity, 0.0f);
         velocity[it->first] = Eigen::Vector3f::Zero();
     }
-    // faces_index = dynamic_cast<geometry::PolygonMesh *>(obj)->getFaceIndex();
     size_t faces = faces_index.size();
     for (size_t i = 0; i < faces; ++i) {
         size_t vert_size = faces_index[i].size();
@@ -40,7 +38,6 @@ void ElasticBody::prepare() {
 
 void ElasticBody::reset() {
     particle = init_particle;
-    // dynamic_cast<geometry::PolygonMesh *>(obj)->updateVertex(init_particle);
     for (auto it = init_particle.begin(); it != init_particle.end(); ++it) {
         int i = it->first;
         velocity[i].setZero();
@@ -91,9 +88,7 @@ void ElasticBody::StVKSolver(float delta_t) {
     }
 }
 
-void ElasticBody::postprocessStatus() {
-    // dynamic_cast<geometry::PolygonMesh *>(obj)->updateVertex(particle);
-}
+void ElasticBody::postprocessStatus() {}
 
 // void ElasticBody::collide(const CollisionEvent &event, RigidBody &rigid_body) {
 //     float dampling = 1.0;

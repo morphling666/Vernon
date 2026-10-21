@@ -91,7 +91,8 @@ ProgramGraph -> ProgramExecutable -> Instance + per-frame Invocation
   |
 VernonRuntime scheduler   frame graph + physics + LLM + bake graphs, QoS
   |
-VernonRHI                 Vulkan, D3D12, Metal; OpenGL as a fallback tier
+VernonRHI                 Vulkan, D3D12, Metal, WebGPU; OpenGL and WebGL 2 for the
+                          compatibility tier
 ```
 
 Dependencies point down only. Program and RHI never include Engine types.
@@ -132,13 +133,16 @@ required for the 6371 km planet and costs two vector subtractions.
 
 ## 5. Geometry kinds and cluster sources
 
-A **geometry kind** is a DSL binding group holding the storage buffers it
-reads, with a **fetch function** method that produces a vertex from
-(section or cluster, vertex index) by pulling from those buffers. No fixed
-vertex-attribute layouts. On the high tier
+A **geometry kind** is a DSL binding group holding the buffers it reads,
+with a **fetch function** method that produces a vertex from (section or
+cluster, vertex index). On the high tier the fetch pulls from storage
+buffers, with no fixed vertex-attribute layouts. On the compatibility tier
+(section 8.2) it reads vertex attributes; the kind's cook selects the fetch
+by the target cook parameter, so materials and passes see one fetch
+signature on both tiers. On the high tier
 every geometry kind is also a **cluster source**: content split into clusters
 of up to 128 triangles with bounds and normal cones. Cluster data is added in
-phase 5; until then (fallback tier, phases 1–4) each mesh section is drawn
+phase 5; until then (compatibility tier, phases 1–4) each mesh section is drawn
 whole through the same fetch function, so materials and passes do not change
 when clusters arrive. Geometry kinds are a registry keyed by type identity,
 fed by mesh resources, loaded from cooked assets or built at runtime, rather
@@ -148,7 +152,7 @@ and 6).
 | Geometry kind | Clusters | Fetch function |
 |---|---|---|
 | Static mesh | cooked offline, cluster LOD hierarchy | decode quantized position/normal/UV |
-| Skinned mesh | cooked; positions rewritten each frame by a skinning compute node | read skinned position buffer (fallback tier: skin inline in the fetch) |
+| Skinned mesh | cooked; positions rewritten each frame by a skinning compute node | read skinned position buffer (compatibility tier: skin inline in the fetch from joint attributes and a uniform palette) |
 | Instanced foliage/props | static mesh clusters, many instances | static fetch + instance transform |
 | Terrain | procedural: one cluster per patch per LOD on the shared grid | map grid to cube-sphere face, displace from height page array |
 
@@ -188,7 +192,7 @@ no Engine change.
 
 - **Parameters are data.** A material instance is a row in a GPU table with
   bindless texture indices. Adding instances never creates Programs, nodes or
-  pipelines. Until bindless (E3), the fallback tier binds each instance's
+  pipelines. Until bindless (E3), the compatibility tier binds each instance's
   params Struct and textures through the binding group; with E3, typed
   handles let the params Struct hold the texture references and become the
   table row type.
@@ -238,7 +242,7 @@ count.
 
 ## 8. Frame pipeline
 
-### 8.1 High tier (Vulkan, D3D12, Metal)
+### 8.1 High tier (Vulkan, D3D12, Metal, WebGPU)
 
 ```text
 upload      GPUScene scatter of dirty records                  compute
@@ -309,25 +313,70 @@ render scale under TSR, shadow page budget, light-cluster resolution. The
 minimum Apple GPU family is fixed by E3 argument-buffer tier 2 and is pinned
 against Apple's Metal feature set tables when the Metal backend lands.
 
-### 8.2 Fallback tier (OpenGL only)
+### 8.2 Compatibility tier (OpenGL 3.3, OpenGL ES 3.0, WebGL 2)
 
 The same frame graph shape with: host-recorded draws instead of GPU
 culling, a forward opaque pass instead of visibility plus resolve (the
 forward Programs already exist for translucency), and CSM instead of virtual
 shadow maps. The forward opaque pass also writes the same 32-bit ID target as
 an extra color output, so picking and outline work identically on both tiers.
-The tier is chosen by Runtime capabilities at link time.
-Materials, geometry kinds and scene code are tier-independent; only the
-FrameGraph template differs.
 
-The fallback tier requires OpenGL 4.3 (storage buffers for vertex pulling,
-compute for atmosphere and light lists), which means Windows and Linux.
-macOS OpenGL stops at 4.1, so macOS development waits for the Metal backend
-(phase 4). It exists to keep development running on the
-current OpenGL backend through phases 1–3 and is retired once Vulkan and
-Metal reach high-tier parity; it is not a shipping mobile path.
+It is a shipping tier, not a development stopgap: the robot's Jetson Nano
+(Ubuntu 18.04) and other embedded Linux boards, Android devices without
+Vulkan, and browsers without WebGPU run it. Its floor is GLSL 330 / GLSL ES
+300, so it uses **no compute and no storage buffers**:
 
-### 8.3 Recorded passes
+- Geometry kinds fetch from vertex attributes (section 5).
+- Light lists are replaced by a bounded light array per draw.
+- Skinning runs in the vertex stage (section 5).
+- Every other compute pass either has a compatibility implementation or is
+  absent on this tier (section 8.3).
+
+Two tiers only. A third, GL 4.3 tier (compute and storage, no bindless or
+indirect) was rejected: it would add a frame template, cooked Program set and
+golden image set for desktop GL alone, which the high tier covers through
+Vulkan on the same hardware. Godot draws the same line: one OpenGL
+Compatibility renderer below its Vulkan-class renderers.
+
+### 8.3 Tier selection and tier-specific code
+
+- **Build options and macros decide only which backends are compiled in**
+  (Metal on Apple platforms, Vulkan where its SDK exists), never which
+  features run. One binary meets more than one tier (desktop GL on old and
+  new GPUs, a wasm build on WebGPU or WebGL 2), so the tier is a runtime
+  value.
+- **The tier is chosen once from device capabilities**, when the FrameGraph
+  links, with an override that forces the compatibility tier on a capable
+  device (tests, and a Jetson that prefers its GL driver).
+- **A tier is a FrameGraph template**: the list of frame features it
+  composes. Each feature declares the capabilities it needs (compute,
+  vertex-stage storage, indirect draw, bindless), and `FrameGraph::compile`
+  rejects a template with a feature its tier cannot run, so a mismatch fails
+  at compile rather than on a device. Passes contain no capability branches.
+- **Tier-specific Programs are cooked under `pipelines/<tier>/`** (and
+  `programs/<tier>/` once materials differ by tier, phase 6); a Program both
+  tiers run keeps its untiered id and cooks once, for the compatibility
+  floor, so no identical copy is cooked twice. Shared VernonDSL library code
+  (surfaces, shading models, sky math, tone mapping) is written once; only
+  entry points and geometry fetch differ. The Runtime never selects
+  variants.
+- **Each feature chooses, per tier, the implementation that is best there**:
+  one shared implementation when it is already the best on both tiers, a
+  tier-specific one (compute on the high tier, fragment passes on the
+  compatibility tier) when the tiers differ, or none. With two tiers a
+  feature has at most two implementations, and shared VernonDSL library
+  code keeps them from duplicating the math.
+- **A feature may be absent on the compatibility tier** when it really needs
+  compute. Absence is declared by the feature, not decided by a pass at run
+  time, and the feature also declares the default its outputs take when
+  absent (for example fixed exposure when auto exposure is absent), so
+  consumers never branch on whether it ran.
+- **Both tiers run on development machines**: the compatibility tier on a
+  real GL 3.3 core context, so GLSL 330 is exercised rather than emulated
+  (section 14). A frame golden the tiers render differently is kept under
+  `golden/compatibility/` with the same name; the others are shared.
+
+### 8.4 Recorded passes
 
 A **recorded pass** (E1, `VernonDSL/specs/program/recorded_draws.md`) is the
 only way geometry is drawn. It is one graphics node whose content is recorded
@@ -372,7 +421,7 @@ host) and tier template. `FrameGraph::compile()` emits one `ProgramGraph`:
   resource formats. Linked executables are cached by hash; relink is
   asynchronous and swaps at a frame boundary.
 - Per frame: bind view constants and the dirty-record upload, record each
-  pass (every draw on the fallback tier; translucency and one indirect draw
+  pass (every draw on the compatibility tier; translucency and one indirect draw
   per pipeline on the high tier), invoke, commit. Nothing else changes per
   frame on the CPU.
 - `FrameGraph::validate()` checks single producers for transients, export
@@ -466,14 +515,14 @@ GPU-driven tier, but nothing before phase 5 depends on them.
 
 Each phase keeps the build green and ends with a gate; later phases do not
 start on a failed gate. The first three phases run on the existing OpenGL
-backend using the fallback tier, so the terrain viewer arrives early.
+backend using the compatibility tier, so the terrain viewer arrives early.
 
 1. **Scene and materials as data.** RenderScene, proxies, flags,
    `validate()`; material assets with surface types; Engine shader
    library; E4 static specialization; E5 vertex pulling. The masked raster
    Program came with E12 in phase 2. Gate: material cook tests; proxy fuzz
    target.
-2. **Fallback-tier frame.** FrameGraph compiling to one ProgramGraph:
+2. **Compatibility-tier frame.** FrameGraph compiling to one ProgramGraph:
    host-recorded passes (E1), CSM, depth prepass with the
    masked raster Program (E12, the `masked_depth` context; done, see
    [frame_graph.md](frame_graph.md) section 6), forward opaque with ID output, sorted
@@ -486,20 +535,50 @@ backend using the fallback tier, so the terrain viewer arrives early.
    Gate: golden images; one render scope per pass; correct cross-material
    translucency order. Done: the legacy pass goldens were ported to the
    FrameGraph before the legacy path was deleted.
-3. **Terrain.** Terrain fetch function, height and layer-weight page arrays
+
+   2b. **Compatibility floor at GLSL 330** (section 8.2). Phase 2 cooked
+   every built-in pipeline for GLSL 4.30 and used compute for the sky LUTs
+   and post (bloom, metering) and vertex-stage storage for geometry fetch
+   and debug lines. The FrameGraph gains the per-tier templates and the
+   capability check; debug lines and the skinned kind's bones get
+   implementations without vertex-stage storage (geometry fetch already
+   binds the mesh columns as attributes, architecture.md section 10 step 3),
+   and each compute feature
+   gets a compatibility implementation or is declared absent there, with
+   its output defaults (section 8.3). Compatibility programs cook for GLSL
+   330 and GLSL ES 300. Gate: every frame golden on a GL 3.3 core context, with
+   golden images regenerated only on approval; the frame tests pass on the
+   Jetson Nano.
+   Status: the tiers, the capability check and every implementation are
+   done (design.md, "Atmosphere" and "Post-processing"; frame_graph.md
+   section 14). Bones read a texture and debug lines and ImGui read
+   attributes; the LUTs and bloom are fragment passes on both tiers; the
+   aerial perspective is a compute volume or a fragment atlas, and metering
+   is absent on the compatibility tier with fixed exposure in its place.
+   The frame tests run on a GL 3.3 core context as well (section 14) and
+   match the existing goldens, so no compatibility golden set was needed;
+   the Jetson run remains.
+3. **Terrain**, the third value of the `GeometryKind` enum (the registry
+   comes later, architecture.md section 10 step 7). Terrain fetch function, height and layer-weight page arrays
    (E5 arrays), `Terrain` shading model, `PlanetActor` proxies
    (`PlanetRenderPass` is already deleted); `applications/robot/terrain_viewer.py` renders baked
    PCG tiles. Gate: terrain lit and shadowed; terrain and site meshes shadow
    each other.
-4. **Vulkan and Metal backends** for the fallback tier (this also restores
-   macOS development). Gate: phase 2 and 3 images on both.
-5. **GPU-driven.** GPUScene, E2/E3/E6, cluster cooking, GPU terrain LOD,
+   Status: done (design.md, "Terrain"; scene/design.md, "Planet actor").
+   Pages are per-patch 2D textures; the page arrays move to phase 5 with
+   GPU terrain LOD.
+4. **Vulkan and Metal backends**, first running the compatibility-tier
+   frame (this also restores macOS development). Gate: phase 2 and 3 images
+   on both.
+5. **GPU-driven.** GPUScene, E2/E3/E6, cluster cooking, GPU terrain LOD
+   with E5 height and layer-weight page arrays,
    two-phase occlusion culling, GPU-generated indirect draws. Gate: identical images;
    CPU frame time flat from 1k to 100k instances.
-6. **High tier.** Visibility buffer, classification, resolve,
-   virtual shadow maps, TSR, SSAO as a compute node; tier selection by
-   capability. Gate: per-material
-   parity against the fallback tier; GPU time budget on reference scenes.
+6. **High tier.** Vertex pulling from the mesh columns in place (after a
+   measurement on skinned meshes), visibility buffer, classification, resolve,
+   virtual shadow maps, TSR, SSAO as a compute node, as the high-tier
+   template selected by capability (section 8.3). Gate: per-material
+   parity against the compatibility tier; GPU time budget on reference scenes.
 7. **Differentiable frame.** E11; pullback steps; antialias primitive.
    Gate: gradients match finite differences on a fixture scene; a
    material-fitting demo converges.
@@ -512,6 +591,17 @@ backend using the fallback tier, so the terrain viewer arrives early.
 - `validate()` on RenderScene, GPUScene mirrors and FrameGraph after
   mutations; fuzz targets (`*_fuzz_target.cpp`) for proxy churn and dirty
   uploads.
+- **A device matrix**, as VernonDSL's backend matrix: the rows of
+  `VERNON_TEST_DEVICES` (`cmake/VernonTestDevices.cmake`) are `opengl`, the
+  newest core context, and `opengl33`, capped at the compatibility floor.
+  `vernon_add_gpu_tests` registers each GPU test once per row as
+  `<test>@<device>`, run with `--vernon-device=<device>`, optionally narrowed
+  by a per-row filter (only the frame tests run on `opengl33`). The shared
+  GPU test main sets the process's device preference before any window
+  creates the device; a test that needs a capability the row lacks skips
+  through `VERNON_REQUIRE_DEVICE`. Vulkan and Metal become rows (phase 4).
+- A missing golden image fails and writes `<name>_actual.png`; goldens are
+  written only with `UPDATE_GOLDEN` set.
 - GPU culling verified against a CPU reference cull on recorded scenes.
 - Golden images per tier and backend with `assets/tests/models/`,
   `assets/builtin/models/` and a baked terrain tile fixture; cross-tier
@@ -548,7 +638,7 @@ go.
 | `Vernon/render/render_system.*`, `render_pass*`, `mesh_render_pass.*`, `render_target_scope.*` | replaced by `FrameGraph` (phase 2) |
 | `Vernon/render/execution_graph.*`, `executable_node.*`, `backend::ImmediateTargets` | replaced by `FrameGraph` host scheduling (phase 2) |
 | `pass/mesh_preprocessor.*`, `render_group.*` | replaced by RenderScene + recorded passes (phase 2) |
-| `pass/forward_shading.*`, `csm.*`, `bloom.*`, `outline_pass.*` | re-expressed as fallback-tier nodes (phase 2) |
+| `pass/forward_shading.*`, `csm.*`, `bloom.*`, `outline_pass.*` | re-expressed as compatibility-tier nodes (phase 2) |
 | `pass/coord_shading.*` (transform gizmo) | ImGuizmo draws the gizmo in the UI (phase 2) |
 | `bound_renderer.*`, `collider_renderer.*` | editor recorded passes (phase 2) |
 | `pass/deferred_shading.*` | no replacement |

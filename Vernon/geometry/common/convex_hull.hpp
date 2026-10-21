@@ -1,46 +1,64 @@
 #ifndef VERNON_CONVEX_HULL_H
 #define VERNON_CONVEX_HULL_H
 
+#include "geometry/common/common.hpp"
 #include "geometry/surface_mesh/surface_mesh.h"
+
+#include <memory>
 
 namespace vernon::geometry {
 
 /// TODO: fix collider implementation
 template <typename T, int DIM> class ConvexHull {
 public:
-    ConvexHull(EditableMesh *convex_mesh = nullptr) : mesh_(convex_mesh) {}
+    ConvexHull() = default;
+    explicit ConvexHull(SurfaceMesh hull)
+        : mesh_(std::make_shared<const SurfaceMesh>(withAdjacency(std::move(hull)))) {}
+
     /// \brief hx(dir) = max {x.dot(dir), x \in X}
     SupportVertex<DIM> getSupportVertex(const Eigen::Vector<T, DIM> &dir) const {
-        const BMesh &topo = mesh_->getDescriptor()->topo();
-        const BMeshVertex *vertex = topo.vertices().begin()->get();
-        if (last_support_vid_ != -1) {
-            vertex = topo.vertex(last_support_vid_);
-        }
-        // Hill-Climbing algorithm
-        T best = dir.dot(mesh_->vertex(vertex->vertex_id).template cast<T>());
+        PointIndex point = last_support_.valid() ? last_support_ : PointIndex(0);
+        // Hill climbing reaches the global maximum because the hull is convex.
+        T best = dir.dot(position(point));
+        const RadialEdgeAdjacency adjacency = mesh_->radialEdgeAdjacency().unwrap();
         bool improved = true;
-        VertexId vid = vertex->vertex_id;
         while (improved) {
             improved = false;
-            for (const auto &adj_vertex : vertex->disk_link.nodes()) {
-                T v = dir.dot(mesh_->vertex(adj_vertex.first->vertex_id).template cast<T>());
-                if (v > best) {
-                    best = v;
-                    vid = adj_vertex.first->vertex_id;
+            const PointIndex from = point;
+            for (const EdgeIndex edge : adjacency.pointEdges(from)) {
+                const PointIndex neighbor = mesh_->otherPoint(edge, from);
+                T value = dir.dot(position(neighbor));
+                if (value > best) {
+                    best = value;
+                    point = neighbor;
                     improved = true;
                 }
             }
         }
-        // update cache
-        last_support_vid_ = vid;
-        return SupportVertex<DIM>{best, mesh_->vertex(vid).template cast<double>(), vid};
+        last_support_ = point;
+        return SupportVertex<DIM>{best, position(point).template cast<double>(), static_cast<int>(point.value)};
     }
-    Eigen::Vector<T, DIM> center() const { return mesh_->center().cast<T>(); }
+    Eigen::Vector<T, DIM> center() const {
+        Eigen::Vector<T, DIM> sum = Eigen::Vector<T, DIM>::Zero();
+        for (const PointIndex point : mesh_->points()) {
+            sum += position(point);
+        }
+        return sum / static_cast<T>(mesh_->pointCount());
+    }
 
 private:
-    EditableMesh *mesh_{nullptr};
+    static SurfaceMesh withAdjacency(SurfaceMesh mesh) {
+        mesh.buildRadialEdgeAdjacency();
+        return mesh;
+    }
+
+    Eigen::Vector<T, DIM> position(PointIndex point) const {
+        return mesh_->positions()[point.value].template head<DIM>().template cast<T>();
+    }
+
+    std::shared_ptr<const SurfaceMesh> mesh_;
     // cache to accelerate support function calculation
-    mutable VertexId last_support_vid_{-1};
+    mutable PointIndex last_support_;
 };
 
 } // namespace vernon::geometry

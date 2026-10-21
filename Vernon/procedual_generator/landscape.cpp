@@ -130,7 +130,7 @@ void SpawnFieldMetaData::deserialize(BinaryDeserializer &deserializer) {
     deserializer >> min_spacing;
 }
 
-void TerrainChunk::serialize(BinarySerializer &serialier) const {
+void TerrainTile::serialize(BinarySerializer &serialier) const {
     serialier << version;
     serialier << height_map;
     serialier << layer_weight;
@@ -138,7 +138,7 @@ void TerrainChunk::serialize(BinarySerializer &serialier) const {
     serialier << field_ids;
 }
 
-void TerrainChunk::deserialize(BinaryDeserializer &deserializer) {
+void TerrainTile::deserialize(BinaryDeserializer &deserializer) {
     deserializer >> version;
     deserializer >> height_map;
     deserializer >> layer_weight;
@@ -276,10 +276,10 @@ u32 Landscape::resolutionPower() const { return resolution_power_; }
 bool Landscape::exceedCapacity() const { return occupied_num_ > capacity_; }
 
 /// \brief consume memory
-void Landscape::occupyChunkMemory(u32 num) { occupied_num_ += num; }
+void Landscape::occupyTileMemory(u32 num) { occupied_num_ += num; }
 
 /// \brief release memory
-void Landscape::releaseChunkMemory(u32 num) {
+void Landscape::releaseTileMemory(u32 num) {
     if (num >= occupied_num_) {
         occupied_num_ = 0;
     } else {
@@ -287,9 +287,9 @@ void Landscape::releaseChunkMemory(u32 num) {
     }
 }
 
-TerrainChunkMeta Landscape::estimateChunkMeta(u32 id, const utils::QuadNodeIndex &index) const {
+TerrainTileMeta Landscape::estimateTileMeta(u32 id, const utils::QuadNodeIndex &index) const {
     /// TODO: add correct estimate logic
-    TerrainChunkMeta meta;
+    TerrainTileMeta meta;
     return meta;
 }
 
@@ -297,18 +297,18 @@ std::filesystem::path Landscape::getStorageFolder(u32 id) const {
     return storage_path_ / utils::format("surface{}", id);
 }
 
-f64 Landscape::getChunkSize(u32 lod) const { return length_ / (1 << lod); }
+f64 Landscape::getTileSize(u32 lod) const { return length_ / (1 << lod); }
 
-utils::QuadNodeIndex Landscape::getChunkIndex(TerrainChunkId flatten_id) const {
-    return landscape_.getChunkIndex(flatten_id);
+utils::QuadNodeIndex Landscape::getTileIndex(TerrainTileId flatten_id) const {
+    return landscape_.getTileIndex(flatten_id);
 }
 
-TerrainChunkId Landscape::getChunkFlattenId(const utils::QuadNodeIndex &index) const {
-    return landscape_.getChunkFlattenId(index);
+TerrainTileId Landscape::getTileFlattenId(const utils::QuadNodeIndex &index) const {
+    return landscape_.getTileFlattenId(index);
 }
 
-void Landscape::regionSelection(const TerrainCameraParam &camera, std::vector<TerrainChunkId> &chunks) const {
-    landscape_.regionSelection(camera, chunks);
+void Landscape::regionSelection(const TerrainCameraParam &camera, std::vector<TerrainTileId> &tiles) const {
+    landscape_.regionSelection(camera, tiles);
 }
 
 Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::path storage_path)
@@ -324,14 +324,14 @@ Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::p
     /// w = q.normalized()
 }
 
-TerrainChunkMeta Planet::estimateChunkMeta(u32 id, const utils::QuadNodeIndex &index) const {
-    // Conservative fallback for unloaded robot-terrain chunks. Real chunk
+TerrainTileMeta Planet::estimateTileMeta(u32 id, const utils::QuadNodeIndex &index) const {
+    // Conservative fallback for unloaded robot-terrain tiles. Real tile
     // metadata should eventually be stored beside terrain data and used here.
     f64 min_height = -100.0;
     f64 max_height = 500.0;
     f64 base_error = 9000.0; // Everest scale
 
-    TerrainChunkMeta meta;
+    TerrainTileMeta meta;
     u32 tiles = (1 << index.lod);
 
     f64 u0 = static_cast<f64>(index.u_idx) / tiles;
@@ -451,7 +451,7 @@ void Planet::writeSpawnFieldToStorage(const SpawnFieldMetaData &field) const {
     }
 }
 
-void Planet::generateChunk(const GlobalPosition &gps) {
+void Planet::generateTile(const GlobalPosition &gps) {
     u32 leaf_lod = lodNum() - 1;
     u32 resolution = 1 << resolutionPower();
     auto [face, u_idx, v_idx] = Planet::mapToTile(gps.gpsToUnit(), leaf_lod);
@@ -516,16 +516,16 @@ void Planet::generateChunk(const GlobalPosition &gps) {
             height_map(i, j) = std::clamp(h, min_h, max_h);
         }
     }
-    landscape->addChunk(leaf_lod, u_idx, v_idx, std::move(height_map));
+    landscape->addTile(leaf_lod, u_idx, v_idx, std::move(height_map));
 }
 
-const TerrainChunk &Planet::loadChunk(u32 fid, const utils::QuadNodeIndex &index) const {
-    return landscapes_.at(fid)->loadChunk(index);
+const TerrainTile &Planet::loadTile(u32 fid, const utils::QuadNodeIndex &index) const {
+    return landscapes_.at(fid)->loadTile(index);
 }
 
 void Planet::assignTileData(u32 fid, const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
                             const Eigen::MatrixXf &height,
-                            std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices) {
+                            std::unordered_map<u32, std::unordered_set<TerrainTileId>> &indices) {
     if (fid >= landscapes_.size()) {
         return;
     }
@@ -534,7 +534,7 @@ void Planet::assignTileData(u32 fid, const utils::QuadNodeIndex &index, const Ei
 
 SpawnFieldId Planet::addSpawnField(u32 fid, const SpawnFieldMetaData &field,
                                    const std::unordered_set<std::pair<u32, u32>> &touched_global_cells,
-                                   std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices) {
+                                   std::unordered_map<u32, std::unordered_set<TerrainTileId>> &indices) {
     if (fid >= landscapes_.size() || touched_global_cells.empty()) {
         return 0;
     }
@@ -549,19 +549,19 @@ SpawnFieldId Planet::addSpawnField(u32 fid, const SpawnFieldMetaData &field,
     writeSpawnFieldToStorage(stored_field);
     const u32 leaf_lod = lod_num_ - 1;
     const u32 resolution = 1U << resolution_power_;
-    std::unordered_set<std::pair<u32, u32>> touched_leaf_chunks;
+    std::unordered_set<std::pair<u32, u32>> touched_leaf_tiles;
     for (const auto &[global_u, global_v] : touched_global_cells) {
-        touched_leaf_chunks.emplace(global_u / resolution, global_v / resolution);
+        touched_leaf_tiles.emplace(global_u / resolution, global_v / resolution);
     }
-    for (const auto &[leaf_u, leaf_v] : touched_leaf_chunks) {
+    for (const auto &[leaf_u, leaf_v] : touched_leaf_tiles) {
         landscapes_.at(fid)->addSpawnField(utils::QuadNodeIndex{leaf_lod, leaf_u, leaf_v}, stored_field.field_id,
                                            indices[fid]);
     }
     return stored_field.field_id;
 }
 
-void Planet::recordChunkFieldIds(u32 fid, const utils::QuadNodeIndex &index,
-                                 const std::unordered_set<SpawnFieldId> &field_ids) {
+void Planet::recordTileFieldIds(u32 fid, const utils::QuadNodeIndex &index,
+                                const std::unordered_set<SpawnFieldId> &field_ids) {
     (void)fid;
     (void)index;
     (void)field_ids;
@@ -575,10 +575,10 @@ f64 Planet::radius() const { return radius_; }
 
 bool Planet::exceedCapacity() const { return occupied_num_ > capacity_; }
 
-void Planet::occupyChunkMemory(u32 num) { occupied_num_ += num; }
+void Planet::occupyTileMemory(u32 num) { occupied_num_ += num; }
 
 /// \brief release memory
-void Planet::releaseChunkMemory(u32 num) {
+void Planet::releaseTileMemory(u32 num) {
     if (num >= occupied_num_) {
         occupied_num_ = 0;
     } else {
@@ -586,15 +586,15 @@ void Planet::releaseChunkMemory(u32 num) {
     }
 }
 
-utils::QuadNodeIndex Planet::getChunkIndex(u32 fid, TerrainChunkId flatten_id) const {
-    return landscapes_.at(fid)->getChunkIndex(flatten_id);
+utils::QuadNodeIndex Planet::getTileIndex(u32 fid, TerrainTileId flatten_id) const {
+    return landscapes_.at(fid)->getTileIndex(flatten_id);
 }
 
-TerrainChunkId Planet::getChunkFlattenId(u32 fid, const utils::QuadNodeIndex &index) const {
-    return landscapes_.at(fid)->getChunkFlattenId(index);
+TerrainTileId Planet::getTileFlattenId(u32 fid, const utils::QuadNodeIndex &index) const {
+    return landscapes_.at(fid)->getTileFlattenId(index);
 }
 
-Eigen::Vector3d Planet::getChunkCenter(u32 fid, const utils::QuadNodeIndex &index) const {
+Eigen::Vector3d Planet::getTileCenter(u32 fid, const utils::QuadNodeIndex &index) const {
     u32 tiles = (1 << index.lod);
 
     f64 u = static_cast<f64>(index.u_idx + 0.5) / tiles;
@@ -627,9 +627,9 @@ LandscapeNode<Planet> *Planet::getLandscape(u32 idx) {
 void Planet::flush(u32 fid, const std::vector<utils::QuadNodeIndex> &indices) { landscapes_.at(fid)->flush(indices); }
 
 void Planet::regionSelection(const TerrainCameraParam &camera,
-                             std::unordered_map<u32, std::vector<TerrainChunkId>> &chunks) const {
+                             std::unordered_map<u32, std::vector<TerrainTileId>> &tiles) const {
     for (u32 i = 0; i < 6; ++i) {
-        landscapes_.at(i)->regionSelection(camera, chunks[i]);
+        landscapes_.at(i)->regionSelection(camera, tiles[i]);
     }
 }
 
@@ -651,17 +651,17 @@ f64 Planet::sampleHeight(const Eigen::Vector3d &direction) const {
     u32 v_idx = std::clamp<u32>(static_cast<u32>(std::floor(v_tile)), 0, tiles - 1);
 
     utils::QuadNodeIndex index{leaf_lod, u_idx, v_idx};
-    const TerrainChunk &chunk = loadChunk(face, index);
+    const TerrainTile &tile = loadTile(face, index);
 
     f64 sub_u = u_tile - u_idx;
     f64 sub_v = v_tile - v_idx;
     sub_u = std::clamp(sub_u, 0.0, 1.0);
     sub_v = std::clamp(sub_v, 0.0, 1.0);
 
-    u32 rows = chunk.height_map.rows();
-    u32 cols = chunk.height_map.cols();
+    u32 rows = tile.height_map.rows();
+    u32 cols = tile.height_map.cols();
     if (rows < 2 || cols < 2) {
-        return rows > 0 && cols > 0 ? chunk.height_map(0, 0) : 0.0;
+        return rows > 0 && cols > 0 ? tile.height_map(0, 0) : 0.0;
     }
 
     f64 fi = sub_u * (rows - 1);
@@ -671,10 +671,10 @@ f64 Planet::sampleHeight(const Eigen::Vector3d &direction) const {
     f64 du = fi - i0;
     f64 dv = fj - j0;
 
-    f64 h00 = chunk.height_map(i0, j0);
-    f64 h10 = chunk.height_map(i0 + 1, j0);
-    f64 h01 = chunk.height_map(i0, j0 + 1);
-    f64 h11 = chunk.height_map(i0 + 1, j0 + 1);
+    f64 h00 = tile.height_map(i0, j0);
+    f64 h10 = tile.height_map(i0 + 1, j0);
+    f64 h01 = tile.height_map(i0, j0 + 1);
+    f64 h11 = tile.height_map(i0 + 1, j0 + 1);
 
     return (h00 * (1 - du) * (1 - dv)) + (h10 * du * (1 - dv)) + (h01 * (1 - du) * dv) + (h11 * du * dv);
 }

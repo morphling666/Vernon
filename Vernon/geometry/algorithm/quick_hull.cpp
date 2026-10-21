@@ -1,5 +1,8 @@
 #include "quick_hull.h"
 #include "geometry/algorithm/base.h"
+#include "geometry/common.h"
+
+#include <Eigen/Dense>
 
 namespace vernon {
 namespace geometry {
@@ -31,10 +34,10 @@ std::unordered_set<UndirectedEdge> findBoundry(std::unordered_map<int, std::vect
     return edges;
 }
 
-QuickHull::QuickHull(const SurfaceMesh &mesh) {
-    for (const auto &vid : mesh.vertexIndice()) {
-        vertices[vid] = mesh.vertex(vid).cast<double>();
-        unassigned_points.insert(vid);
+QuickHull::QuickHull(const std::vector<Eigen::Vector3d> &points) {
+    for (int i = 0; i < static_cast<int>(points.size()); ++i) {
+        vertices[i] = points[i];
+        unassigned_points.insert(i);
     }
 }
 
@@ -64,7 +67,7 @@ int QuickHull::furthestPoint(std::unordered_map<int, std::vector<int>> &convex_f
     return id;
 }
 
-void QuickHull::generate(SurfaceMeshDescriptor *desc) {
+SurfaceMesh QuickHull::generate() {
     std::vector<Eigen::Vector3d> tetra;
     std::vector<int> index;
     std::unordered_map<int, std::vector<int>> convex_faces;
@@ -167,20 +170,22 @@ void QuickHull::generate(SurfaceMeshDescriptor *desc) {
             }
         }
     }
-    for (auto it = convex_faces.begin(); it != convex_faces.end(); ++it) {
-        std::vector<int> &face_idx = it->second;
-        Eigen::Vector3f v1 = Eigen::Vector3f(convex_vertex[face_idx[0]].x(), convex_vertex[face_idx[0]].y(),
-                                             convex_vertex[face_idx[0]].z());
-        Eigen::Vector3f v2 = Eigen::Vector3f(convex_vertex[face_idx[1]].x(), convex_vertex[face_idx[1]].y(),
-                                             convex_vertex[face_idx[1]].z());
-        Eigen::Vector3f v3 = Eigen::Vector3f(convex_vertex[face_idx[2]].x(), convex_vertex[face_idx[2]].y(),
-                                             convex_vertex[face_idx[2]].z());
-        desc->addVertex(face_idx[0], v1);
-        desc->addVertex(face_idx[1], v2);
-        desc->addVertex(face_idx[2], v3);
-
-        desc->addFace(it->first, it->second);
+    std::vector<Eigen::Vector3f> positions;
+    std::vector<u32> face_sizes;
+    std::vector<PointIndex> corner_points;
+    std::unordered_map<int, PointIndex> hull_points;
+    for (const auto &[face_id, face] : convex_faces) {
+        for (int point : face) {
+            auto [iter, inserted] = hull_points.try_emplace(point, PointIndex(static_cast<u32>(positions.size())));
+            if (inserted) {
+                positions.push_back(convex_vertex[point].cast<float>());
+            }
+            corner_points.push_back(iter->second);
+        }
+        face_sizes.push_back(static_cast<u32>(face.size()));
     }
+    return SurfaceMesh::fromPolygons(std::move(positions), face_sizes, corner_points)
+        .expect("hull faces are triangles over distinct points");
 }
 
 } // namespace geometry

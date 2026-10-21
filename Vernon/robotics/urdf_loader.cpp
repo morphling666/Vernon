@@ -1,14 +1,13 @@
 #include "urdf_loader.h"
-#include "geometry/surface_mesh/box_mesh.h"
-#include "geometry/surface_mesh/capsule_mesh.h"
-#include "geometry/surface_mesh/cylinder_mesh.h"
-#include "geometry/surface_mesh/sphere_mesh.h"
+#include "geometry/surface_mesh/shapes.h"
+#include "logger/logger.h"
 #include "robot.h"
 #include "scene/importer.h"
 #include "scene/material_import.h"
 #include "utils/common.hpp"
 #include "utils/format.hpp"
 #include <iostream>
+#include <unordered_set>
 
 namespace vernon {
 namespace robotics {
@@ -84,69 +83,48 @@ void URDFLoader::operator>>(Robot &robot) {
                 material = importedMaterial(render::material::makeLitMaterial(desc), visual.material.name);
             }
 
-            std::cout << "geo type=" << geo_type << std::endl;
+            const Eigen::Matrix3f rotation = utils::getRotationFromEuler(visual.origin.rpy);
+            // URDF cylinders and capsules lie along z, the shapes along y.
+            const Eigen::Matrix3f y_to_z = Eigen::AngleAxisf(EIGEN_PI / 2, Eigen::Vector3f::UnitX()).toRotationMatrix();
+            const auto add_shape = [&](geometry::SurfaceMesh shape, const Eigen::Matrix3f &shape_rotation) {
+                auto *comp = link->addGeometryComponent<MeshComponent>(geo_name);
+                comp->build(std::move(shape)).expect("primitive shapes build");
+                comp->setRelativeFrame(visual.origin.xyz, shape_rotation);
+                comp->setMaterial(material);
+            };
             if (geo_type == "box") {
-                BoxMeshCreator creator(visual.geometry.box_size.value());
-                auto *comp = link->addGeometryComponent<DeformableMeshComponent>(std::move(geo_name));
-                auto box = std::make_shared<geometry::DeformableMesh>();
-                creator.build(box.get());
-                comp->setMesh(box);
-                comp->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
-                comp->setMaterial(material);
+                add_shape(geometry::boxMesh(visual.geometry.box_size.value()), rotation);
             } else if (geo_type == "cylinder") {
-                Eigen::Vector2f size = visual.geometry.cylinder_size.value();
-                CylinderMeshCreator creator(size.x(), size.y());
-                auto *comp = link->addGeometryComponent<DeformableMeshComponent>(std::move(geo_name));
-                auto cylinder = std::make_shared<geometry::DeformableMesh>();
-                creator.build(cylinder.get());
-                comp->setMesh(cylinder);
-                comp->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
-                comp->rotateInRefFrame(M_PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
-                                       utils::Transform3f::ImplUpdate);
-                comp->setMaterial(material);
+                const Eigen::Vector2f size = visual.geometry.cylinder_size.value();
+                add_shape(geometry::cylinderMesh(size.x(), size.y()), rotation * y_to_z);
             } else if (geo_type == "sphere") {
-                SphereMeshCreator creator(visual.geometry.sphere_radius.value());
-                auto *comp = link->addGeometryComponent<DeformableMeshComponent>(std::move(geo_name));
-                auto sphere = std::make_shared<geometry::DeformableMesh>();
-                creator.build(sphere.get());
-                comp->setMesh(sphere);
-                comp->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
-                comp->setMaterial(material);
+                add_shape(geometry::sphereMesh(static_cast<f32>(visual.geometry.sphere_radius.value())), rotation);
+            } else if (geo_type == "capsule") {
+                const Eigen::Vector2f size = visual.geometry.capsule_size.value();
+                add_shape(geometry::capsuleMesh(size.x(), size.y()), rotation * y_to_z);
             } else if (geo_type == "mesh") {
-                int pos;
                 std::filesystem::path path = visual.geometry.mesh_info.value().first;
                 if (path_.has_parent_path()) {
                     path = path_.parent_path().append(path.string());
                 }
+                std::unordered_set<const MeshComponent *> earlier;
+                link->geometries().visitOf<MeshComponent>(
+                    [&earlier](const MeshComponent *comp) { earlier.insert(comp); });
                 Importer importer(path);
                 std::vector<std::shared_ptr<Object>> objects(1, link);
-                importer >> objects;
-                link->geometries().visit([&visual, &geo_name, &material](auto &&comp) {
-                    comp->scaleInRefFrame(visual.geometry.mesh_info.value().second, utils::Frame3f{},
-                                          utils::Transform3f::ImplUpdate);
-                    comp->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
+                auto imported = importer >> objects;
+                if (!imported) {
+                    VLogging.getLogger("URDF").VError("cannot load {}: {}", path, imported.unwrap_err());
+                }
+                link->geometries().visitOf<MeshComponent>([&](MeshComponent *comp) {
+                    if (earlier.count(comp) != 0) {
+                        return;
+                    }
+                    comp->setLocalScale(visual.geometry.mesh_info.value().second);
+                    comp->setRelativeFrame(visual.origin.xyz, rotation);
                     comp->name() = geo_name;
                     comp->setMaterial(material);
                 });
-                // ObjectLoader loader(path);
-                // for (auto &comp : loader >> *link) {
-                //     comp->scaleInRefFrame(visual.geometry.mesh_info.value().second, utils::Frame3f{},
-                //                           utils::Transform3f::ImplUpdate);
-                //     comp->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
-                //     comp->name() = geo_name;
-                //     comp->setMaterial(material);
-                // }
-            } else if (geo_type == "capsule") {
-                Eigen::Vector2f size = visual.geometry.capsule_size.value();
-                CapsuleMeshCreator creator(size.x(), size.y());
-                auto *comp = link->addGeometryComponent<DeformableMeshComponent>(std::move(geo_name));
-                auto capsule = std::make_shared<geometry::DeformableMesh>();
-                creator.build(capsule.get());
-                comp->setMesh(capsule);
-                comp->setRelativeFrame(visual.origin.xyz, utils::getRotationFromEuler(visual.origin.rpy));
-                comp->rotateInRefFrame(M_PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
-                                       utils::Transform3f::ImplUpdate);
-                comp->setMaterial(material);
             }
             index++;
         }
@@ -189,16 +167,6 @@ void URDFLoader::operator>>(Robot &robot) {
                 comp->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler<float>(collider.origin.rpy));
             } else if (geo_type == "mesh") {
                 /// TODO: (xinyuy) use convexhull which decompose mesh
-                // int pos;
-                // std::string path = collider.geometry.mesh_info.value().first;
-                // if ((pos = urdf_path.find_last_of('/')) != std::string::npos) {
-                //     path = urdf_path.substr(0, pos) + '/' + path;
-                // }
-                // std::cout << "path=" << path << std::endl;
-                // std::shared_ptr<geometry::PolygonMesh> mesh = std::make_shared<geometry::PolygonMesh>(path);
-                // mesh->scale(collider.geometry.mesh_info.value().second);
-                // mesh->frame().setLocalCoordinate(collider.origin.xyz,
-                // utils::getRotationFromEuler(collider.origin.rpy)); mesh->name() = geo_name;
             } else if (geo_type == "capsule") {
                 Eigen::Vector2f size = collider.geometry.capsule_size.value();
                 /// TODO: support length, radius constructor

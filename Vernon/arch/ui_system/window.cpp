@@ -125,12 +125,16 @@ MainWindow::MainWindow(std::string name, int width, int height, GUIDisplayFlags 
 #if defined(IMGUI_IMPL_OPENGL_ES2) || defined(IMGUI_IMPL_OPENGL_ES3) || defined(__APPLE__)
     gl_context_ = SDL_GL_CreateContext(window_);
 #else
-    // Drivers such as NVIDIA's create exactly the core version requested, so the newest is asked for first: compute
-    // shaders, which the frame graph's atmosphere runs, need 4.3.
-    constexpr std::array<std::pair<int, int>, 5> core_versions{{{4, 6}, {4, 5}, {4, 4}, {4, 3}, {3, 3}}};
-    for (const auto &[major, minor] : core_versions) {
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, major);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, minor);
+    // Drivers such as NVIDIA's create exactly the core version requested, so the newest is asked for first: the frame
+    // graph's high tier needs the compute shaders of 4.3.
+    constexpr std::array<backend::ApiVersion, 5> core_versions{{{4, 6}, {4, 5}, {4, 4}, {4, 3}, {3, 3}}};
+    const Option<backend::ApiVersion> &max_version = backend::devicePreference().max_version;
+    for (const backend::ApiVersion &version : core_versions) {
+        if (max_version && !(version <= *max_version)) {
+            continue;
+        }
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, static_cast<int>(version.major));
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, static_cast<int>(version.minor));
         gl_context_ = SDL_GL_CreateContext(window_);
         if (gl_context_ != nullptr) {
             break;
@@ -159,7 +163,7 @@ MainWindow::MainWindow(std::string name, int width, int height, GUIDisplayFlags 
     SDL_SetWindowPosition(window_, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     SDL_ShowWindow(window_);
 
-    auto initialized = backend::Runtime::initialize(backend::DeviceBackend::OpenGL);
+    auto initialized = backend::Runtime::initialize(backend::devicePreference().backend);
     if (!initialized) {
         VERNON_PANIC("Failed to initialize graphics runtime: {}", initialized.unwrap_err());
         return;

@@ -8,10 +8,14 @@ BUILTIN_MATERIALS = cooker.ENGINE_ROOT / "assets" / "builtin" / "materials"
 LIBRARY = "frontend.python.engine.render.shader"
 DEFAULT_LIT = f"{LIBRARY}.surfaces:DefaultLitSurface"
 UNLIT = f"{LIBRARY}.surfaces:UnlitSurface"
-GEOMETRY_KINDS = {
-    f"{LIBRARY}.geometry:StaticMesh",
-    f"{LIBRARY}.geometry:SkinnedMesh",
+TERRAIN = f"{LIBRARY}.surfaces:TerrainSurface"
+MESH_DATA = f"{LIBRARY}.geometry:MeshSurfaceData"
+GEOMETRY_DATA = {
+    f"{LIBRARY}.geometry:StaticMesh": MESH_DATA,
+    f"{LIBRARY}.geometry:SkinnedMesh": MESH_DATA,
+    f"{LIBRARY}.geometry:Terrain": f"{LIBRARY}.geometry:TerrainSurfaceData",
 }
+GEOMETRY_KINDS = set(GEOMETRY_DATA)
 MASK = {"texture": "textures/white", "channel": "a", "cutoff": 0.5}
 
 
@@ -56,6 +60,7 @@ def test_builtin_materials_plan_one_bundle_per_context_and_surface():
         f"programs/materials/additive/{_path_id(UNLIT)}",
         "programs/materials/depth",
         f"programs/materials/forward/{_path_id(DEFAULT_LIT)}",
+        f"programs/materials/forward/{_path_id(TERRAIN)}",
         f"programs/materials/forward/{_path_id(UNLIT)}",
         "programs/materials/masked_depth",
         "programs/materials/masked_shadow",
@@ -153,13 +158,30 @@ def test_cooked_bundles_carry_one_variant_per_geometry_kind(tmp_path):
     }
     forward = by_id[cooker.bundle_id("forward", DEFAULT_LIT)]
     keys = _variant_keys(forward)
-    assert {key["GEOMETRY"] for key in keys} == GEOMETRY_KINDS
+    assert {key["GEOMETRY"]: key["GEOMETRY_DATA"] for key in keys} == (
+        GEOMETRY_DATA
+    )
     assert {key["MATERIAL"] for key in keys} == {DEFAULT_LIT}
 
     for geometry_only in ("depth", "masked_depth", "shadow", "masked_shadow"):
         keys = _variant_keys(by_id[f"programs/materials/{geometry_only}"])
         assert {key["GEOMETRY"] for key in keys} == GEOMETRY_KINDS
-        assert all("MATERIAL" not in key for key in keys)
+        assert all(
+            "MATERIAL" not in key and "GEOMETRY_DATA" not in key for key in keys
+        )
+
+    terrain = by_id[cooker.bundle_id("forward", TERRAIN)].read_text(
+        encoding="utf-8"
+    )
+    for slot in (
+        "material.layers",
+        "geometry_data.weights",
+        "geometry_data.layers",
+        "geometry.heights",
+        "geometry.patch",
+        "geometry.grid",
+    ):
+        assert f'"path": "{slot}"' in terrain
     masked_depth = by_id["programs/materials/masked_depth"]
     masked = masked_depth.read_text(encoding="utf-8")
     for slot in (
@@ -167,7 +189,7 @@ def test_cooked_bundles_carry_one_variant_per_geometry_kind(tmp_path):
         "opacity_mask.texture",
         "opacity_mask.sampler",
         "object_data.constants",
-        "geometry.index_range",
+        "geometry.position",
     ):
         assert f'"path": "{slot}"' in masked
 
@@ -179,7 +201,7 @@ def test_cooked_bundles_carry_one_variant_per_geometry_kind(tmp_path):
         "view",
         "object_data.constants",
         "lighting",
-        "geometry.index_range",
+        "geometry.position",
     ):
         assert f'"path": "{slot}"' in reflection
 
@@ -208,7 +230,7 @@ def test_content_surface_cooks_from_its_own_project(tmp_path):
         "from __future__ import annotations\n"
         "import vernon_dsl as vd\n"
         f"from {LIBRARY}.shading import Unlit\n"
-        f"from {LIBRARY}.surface import SurfaceInputs\n"
+        f"from {LIBRARY}.surface import GEOMETRY_DATA, SurfaceInputs\n"
         "@vd.struct(shared=True)\n"
         "class GlowParams:\n"
         "    color: vd.Vector[vd.f32, 4]\n"
@@ -216,7 +238,9 @@ def test_content_surface_cooks_from_its_own_project(tmp_path):
         "class Glow:\n"
         "    params: GlowParams\n"
         "    @vd.func\n"
-        "    def surface(self, inputs: SurfaceInputs) -> Unlit:\n"
+        "    def surface(\n"
+        "        self, inputs: SurfaceInputs, geometry: GEOMETRY_DATA\n"
+        "    ) -> Unlit:\n"
         "        c = self.params.color * (inputs.uv[0] + 0.5)\n"
         "        return Unlit(vd.Vector([c[0], c[1], c[2]]), c[3])\n",
         encoding="utf-8",

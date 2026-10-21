@@ -56,11 +56,11 @@ MATERIAL_KEYS = frozenset(
 )
 _IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
 TYPE_IDENTITY = re.compile(rf"{_IDENTIFIER}(\.{_IDENTIFIER})*:{_IDENTIFIER}")
-# Geometry kinds pull vertices from storage buffers, which GLSL has from
-# 4.30 and GLSL ES from 3.10.
+# Materials run on both frame tiers, so they cook at the compatibility tier's
+# GLSL 330 and GLSL ES 300.
 MINIMUM_TARGET_OPTIONS = {
-    "opengl": {"version": 430},
-    "opengles": {"version": 310},
+    "opengl": {"version": 330},
+    "opengles": {"version": 300},
 }
 
 ENGINE_ROOT = project_root(Path(__file__).resolve().parent)
@@ -262,8 +262,15 @@ def bundle_declaration(
         else resolve_surface(bundle.surface, project_roots)
     )
     variants = tuple(
-        {contexts.GEOMETRY: kind}
-        | ({} if surface is None else {contexts.MATERIAL: surface})
+        {contexts.GEOMETRY: kind.vertex}
+        | (
+            {}
+            if surface is None
+            else {
+                contexts.MATERIAL: surface,
+                contexts.GEOMETRY_DATA: kind.data,
+            }
+        )
         for kind in kinds
     )
     return vd.program_asset(

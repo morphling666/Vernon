@@ -67,8 +67,8 @@ are auto-discovered by CMake when `VERNON_ENABLE_FUZZER=ON`).
 Build and run fuzz targets:
 ```bash
 cmake -B fuzz_build -DVERNON_ENABLE_FUZZER=ON -DVERNON_ENABLE_SANITIZERS=ON
-cmake --build fuzz_build --target bmesh_fuzz_target
-./fuzz_build/Vernon/geometry/tests/bmesh_fuzz_target corpus/ -max_len=4096
+cmake --build fuzz_build --target surface_mesh_fuzz_target
+./fuzz_build/Vernon/geometry/tests/surface_mesh_fuzz_target corpus/ -max_len=4096
 ```
 
 ## Ambiguous Semantics

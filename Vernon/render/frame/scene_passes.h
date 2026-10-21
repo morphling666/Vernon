@@ -15,6 +15,10 @@ namespace vernon::render {
 struct SceneTelemetry {
     u64 pipeline_builds{};
     u64 geometry_uploads{};
+    /// In-place rewrites of a Dynamic geometry's existing buffers, one per frame that sees new `GeometryTable::write`s.
+    u64 geometry_writes{};
+    /// The bytes those rewrites uploaded: what changed since the buffers' contents, not the whole buffers.
+    u64 geometry_write_bytes{};
     u64 material_set_builds{};
     u64 object_set_builds{};
     /// Bones uploads of skinned proxies, one per new pose a drawn proxy shows.
@@ -26,7 +30,7 @@ struct SceneTelemetry {
 
 /// The scene's cascaded shadow, depth prepass, forward opaque/masked and back-to-front translucent/additive passes.
 /// Device buffers, pipelines and binding sets are mirrors of the tables, rebuilt only when a row's revision or a
-/// proxy's transform or pose changes.
+/// proxy's transform or pose changes; a Dynamic geometry's writes upload what changed into its buffers in place.
 class ScenePasses final : public FrameFeature {
 public:
     /// The tables must outlive the feature. It consumes `scene`'s deltas, so it must be their only consumer.

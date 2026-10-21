@@ -1,6 +1,7 @@
 #ifndef VERNON_LANDSCAPE_H
 #define VERNON_LANDSCAPE_H
 
+#include "geometry/common/frustum.hpp"
 #include "render/camera.h"
 #include "utils/format.hpp"
 #include "utils/parallel.h"
@@ -17,7 +18,7 @@
 
 namespace vernon {
 
-inline constexpr u32 k_max_meshes_per_terrain_chunk = 2000;
+inline constexpr u32 k_max_meshes_per_terrain_tile = 2000;
 using SpawnFieldId = u64;
 
 enum class TerrainLayerKind : u8 {
@@ -95,23 +96,23 @@ struct TerrainSurfaceCell {
 
 using TerrainCell = std::pair<std::vector<TerrainSurfaceCell>, std::vector<MeshMetaData>>;
 
-struct TerrainChunkMeta {
+struct TerrainTileMeta {
     SphereBound3d sp_bound;
     f32 geometric_error{0};
 };
 
-struct TerrainChunk {
+struct TerrainTile {
     void serialize(BinarySerializer &serialier) const;
     void deserialize(BinaryDeserializer &deserializer);
     // For leaves: monotone tick count, incremented once per touch in
-    // inferTouchedTerrainChunks.
+    // inferTouchedTerrainTiles.
     // For ancestors: set to sum(children.version) at bake time, so the
     // field itself encodes "the bake reflects exactly this children-sum".
     // Any subsequent child increment makes current_sum != ancestor.version
     // and triggers a rebake; the new version is strictly greater
     // (because under monotone-only updates current_sum can only grow),
     // which is all the iOS client needs for its
-    // `client_version >= chunk_version` cache-invalidation check.
+    // `client_version >= tile_version` cache-invalidation check.
     // No separate source_version field to keep in sync, no sidecar
     // file to maintain.
     u32 version{0};
@@ -121,12 +122,11 @@ struct TerrainChunk {
     Eigen::MatrixXf confidence;
     // [terrain_layer_num, resolution * resolution], each col store weight
     Eigen::MatrixX<u8> layer_weight;
-    TerrainChunkMeta meta_data;
+    TerrainTileMeta meta_data;
 };
 
-using TerrainChunkId = u64;
-using LandscapeTileIndex = utils::QuadNodeIndex;
 using TerrainTileId = u64;
+using LandscapeTileIndex = utils::QuadNodeIndex;
 
 struct PlanetTileIndex {
     u32 fid{0};
@@ -164,68 +164,68 @@ struct TerrainCameraParam {
 TerrainCameraParam calculateTerrainCameraParam(const PerspectiveCamera &camera, const Eigen::Vector3d &anchor_ecef,
                                                const Eigen::Matrix3d &enu_basis);
 
-enum class ChunkReside : u8 { None, InMemory, InStorage };
+enum class TileReside : u8 { None, InMemory, InStorage };
 
 /// \brief Landscape node on uv space
 template <typename PNode> class LandscapeNode {
 public:
     LandscapeNode(PNode *parent, u32 id = 0) : id_(id), parent_(parent), quad_tree_(parent->lodNum()) {}
 
-    void addChunk(u32 lod, u32 u_idx, u32 v_idx, Eigen::MatrixXf height_map) {
+    void addTile(u32 lod, u32 u_idx, u32 v_idx, Eigen::MatrixXf height_map) {
         u32 leaf_lod = quad_tree_.lodNum() - 1;
         u32 resolution_power = parent_->resolutionPower();
         u32 resolution = 1 << resolution_power;
         utils::QuadNodeIndex index{leaf_lod, u_idx, v_idx};
-        auto reside = hasChunk(index);
-        TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
-        if (reside == ChunkReside::None) {
+        auto reside = hasTile(index);
+        TerrainTileId flatten_id = quad_tree_.indexToFlattenId(index);
+        if (reside == TileReside::None) {
             // insert node
-            TerrainChunk chunk;
-            chunk.height_map = std::move(height_map);
-            chunk.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
-            chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
-            chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
-            chunk.meta_data = parent_->estimateChunkMeta(id_, index);
-            quad_tree_.insert(index, std::move(chunk));
+            TerrainTile tile;
+            tile.height_map = std::move(height_map);
+            tile.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
+            tile.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
+            tile.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
+            tile.meta_data = parent_->estimateTileMeta(id_, index);
+            quad_tree_.insert(index, std::move(tile));
             // update lru
             lruUpdate(flatten_id);
         }
     }
-    const TerrainChunk &loadChunk(const utils::QuadNodeIndex &index) {
-        auto reside = hasChunk(index);
+    const TerrainTile &loadTile(const utils::QuadNodeIndex &index) {
+        auto reside = hasTile(index);
         u32 resolution_power = parent_->resolutionPower();
         u32 leaf_res = 1 << resolution_power;
         u32 leaf_lod = quad_tree_.lodNum() - 1;
-        TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
-        if (reside == ChunkReside::None) {
-            // VERNON_PANIC("terrain chunk (lod{},u{},v{}) not exist", index.lod, index.u_idx, index.v_idx);
+        TerrainTileId flatten_id = quad_tree_.indexToFlattenId(index);
+        if (reside == TileReside::None) {
+            // VERNON_PANIC("terrain tile (lod{},u{},v{}) not exist", index.lod, index.u_idx, index.v_idx);
             u32 lod_res = leaf_res >> (leaf_lod - index.lod);
-            TerrainChunk chunk;
-            chunk.height_map = Eigen::MatrixXf::Random(lod_res, lod_res) * 4;
-            chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, lod_res * lod_res);
+            TerrainTile tile;
+            tile.height_map = Eigen::MatrixXf::Random(lod_res, lod_res) * 4;
+            tile.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, lod_res * lod_res);
             // use dirt as default
-            chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
-            chunk.meta_data = parent_->estimateChunkMeta(id_, index);
-            quad_tree_.insert(index, std::move(chunk));
+            tile.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
+            tile.meta_data = parent_->estimateTileMeta(id_, index);
+            quad_tree_.insert(index, std::move(tile));
             lruUpdate(flatten_id);
-        } else if (reside == ChunkReside::InStorage) {
-            loadChunkFromStorage(index);
+        } else if (reside == TileReside::InStorage) {
+            loadTileFromStorage(index);
             lruUpdate(flatten_id);
         }
         return quad_tree_.node(index).data;
     }
 
-    utils::QuadNodeIndex getChunkIndex(TerrainChunkId flatten_id) const {
+    utils::QuadNodeIndex getTileIndex(TerrainTileId flatten_id) const {
         return quad_tree_.flattenIdToIndex(flatten_id);
     }
 
-    TerrainChunkId getChunkFlattenId(const utils::QuadNodeIndex &index) const {
+    TerrainTileId getTileFlattenId(const utils::QuadNodeIndex &index) const {
         return quad_tree_.indexToFlattenId(index);
     }
 
     /// \brief Bake a frame's worth of per-cell terrain samples into the
-    /// landscape's leaf chunks. Updates the height map, confidence, and layer
-    /// weight at each touched cell, and records every touched chunk in
+    /// landscape's leaf tiles. Updates the height map, confidence, and layer
+    /// weight at each touched cell, and records every touched tile in
     /// \p indices for later flush.
     ///
     /// PERF NOTE: avoid (re)introducing scratch unordered_maps keyed on the
@@ -234,7 +234,7 @@ public:
     /// cost on Windows. The accumulators below are intentionally stack-local.
     /// See `doc/terrain_perf.md` for the full breakdown.
     void fromTerrainCells(const std::unordered_map<std::pair<u32, u32>, TerrainCell> &cells,
-                          std::unordered_set<TerrainChunkId> &indices) {
+                          std::unordered_set<TerrainTileId> &indices) {
         u32 leaf_lod = quad_tree_.lodNum() - 1;
         u32 resolution_power = parent_->resolutionPower();
         u32 resolution = 1 << resolution_power;
@@ -259,50 +259,50 @@ public:
             // `grid` is in global cell coordinates at the finest level
             // (max_lod = leaf_lod + resolution_power). Keep that as the
             // mesh-map key so the value is location-unambiguous across
-            // chunks — that's what makes ancestor-bake's mesh merge a
-            // trivial per-cell concat (see bakeAncestorChunk). Renderers
+            // tiles — that's what makes ancestor-bake's mesh merge a
+            // trivial per-cell concat (see bakeAncestorTile). Renderers
             // (planet_actor::spawnMeshes) can position a mesh directly
-            // from its key without needing to know which chunk it
+            // from its key without needing to know which tile it
             // belongs to.
             utils::QuadNodeIndex index{leaf_lod, u_idx, v_idx};
 
             bool update_terrain = has_terrain;
             bool update_mesh = !meshes.empty();
-            auto reside = hasChunk(index);
-            TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
-            if (reside == ChunkReside::None) {
-                TerrainChunk chunk;
-                chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
-                chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
-                chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
-                chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
-                chunk.meta_data = parent_->estimateChunkMeta(id_, index);
-                quad_tree_.insert(index, std::move(chunk));
+            auto reside = hasTile(index);
+            TerrainTileId flatten_id = quad_tree_.indexToFlattenId(index);
+            if (reside == TileReside::None) {
+                TerrainTile tile;
+                tile.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
+                tile.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
+                tile.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
+                tile.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
+                tile.meta_data = parent_->estimateTileMeta(id_, index);
+                quad_tree_.insert(index, std::move(tile));
                 // update lru
                 lruUpdate(flatten_id);
             } else {
-                if (reside == ChunkReside::InStorage) {
-                    loadChunkFromStorage(index);
+                if (reside == TileReside::InStorage) {
+                    loadTileFromStorage(index);
                     // update lru
                     lruUpdate(flatten_id);
                 } else {
                     auto iter = id_to_iter_[flatten_id];
                     lru_list_.splice(lru_list_.begin(), lru_list_, iter);
                 }
-                TerrainChunk &chunk = quad_tree_.getNodeData(index);
-                if (chunk.confidence(u_internal_idx, v_internal_idx) > 0.8f) {
+                TerrainTile &tile = quad_tree_.getNodeData(index);
+                if (tile.confidence(u_internal_idx, v_internal_idx) > 0.8f) {
                     // exceeded confidence bound, skip update height
                     update_terrain = false;
                 }
                 if (update_mesh) {
-                    auto mesh_iter = chunk.meshes.find(grid);
-                    if (mesh_iter != chunk.meshes.end() && mesh_iter->second.size() > 2) {
+                    auto mesh_iter = tile.meshes.find(grid);
+                    if (mesh_iter != tile.meshes.end() && mesh_iter->second.size() > 2) {
                         // exceeded mesh bound, skip update mesh
                         update_mesh = false;
                     }
                 }
             }
-            TerrainChunk &chunk = quad_tree_.getNodeData(index);
+            TerrainTile &tile = quad_tree_.getNodeData(index);
             // indice only update when mesh/terrain is updated
             if (update_terrain) {
                 indices.insert(flatten_id);
@@ -317,15 +317,15 @@ public:
                         break;
                     }
                 }
-                chunk.height_map(u_internal_idx, v_internal_idx) = height;
-                chunk.confidence(u_internal_idx, v_internal_idx) = conf;
+                tile.height_map(u_internal_idx, v_internal_idx) = height;
+                tile.confidence(u_internal_idx, v_internal_idx) = conf;
                 Eigen::VectorXf normalized_layer_weight = layer_weight / total_weight;
                 u32 col_idx = (v_internal_idx * resolution) + u_internal_idx;
                 // std::cout << "internal u:" << u_internal_idx << " v:" << v_internal_idx << std::endl;
                 // std::cout << "total_weight:" << total_weight << std::endl;
                 // std::cout << "layer_weight:" << layer_weight.transpose() << std::endl;
                 for (u32 row = 0; row < terrain_layer_num; ++row) {
-                    chunk.layer_weight(row, col_idx) = static_cast<u8>(255 * normalized_layer_weight(row));
+                    tile.layer_weight(row, col_idx) = static_cast<u8>(255 * normalized_layer_weight(row));
                 }
             }
             // Mesh writes are driven by OSM placement now (deterministic,
@@ -333,15 +333,15 @@ public:
             // It used to be hard-disabled while image-reconstructed meshes
             // were too noisy to keep; OSM-sourced meshes don't have that
             // problem. The per-cell dedupe + slot cap below still bound the
-            // count so a dense scatter can't blow up a chunk.
+            // count so a dense scatter can't blow up a tile.
             if (update_mesh) {
-                // Only touch chunk.meshes when there is something to add — this
+                // Only touch tile.meshes when there is something to add — this
                 // avoids millions of empty-vector insertions on terrain-only
                 // frames. Key is the global cell index (`grid`), not the
-                // chunk-internal index — see the comment near the index
+                // tile-internal index — see the comment near the index
                 // computation above.
-                auto &dst = chunk.meshes[grid];
-                u32 remaining_mesh_slots = remainingMeshSlots(chunk);
+                auto &dst = tile.meshes[grid];
+                u32 remaining_mesh_slots = remainingMeshSlots(tile);
                 bool inserted_mesh = remaining_mesh_slots > 0 && appendUniqueMeshes(dst, meshes, remaining_mesh_slots);
                 if (inserted_mesh) {
                     indices.insert(flatten_id);
@@ -350,7 +350,7 @@ public:
         }
     }
     void assignTileData(const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
-                        const Eigen::MatrixXf &height, std::unordered_set<TerrainChunkId> &indices) {
+                        const Eigen::MatrixXf &height, std::unordered_set<TerrainTileId> &indices) {
         const u32 leaf_lod = quad_tree_.lodNum() - 1;
         const u32 resolution = 1U << parent_->resolutionPower();
         if (index.lod != leaf_lod || weights.rows() != terrain_layer_num || weights.cols() != resolution * resolution) {
@@ -360,80 +360,80 @@ public:
         if (has_height && (height.rows() != resolution || height.cols() != resolution)) {
             return;
         }
-        TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
-        auto reside = hasChunk(index);
-        if (reside == ChunkReside::None) {
-            TerrainChunk chunk;
-            chunk.height_map = has_height ? height : Eigen::MatrixXf::Zero(resolution, resolution);
-            chunk.confidence = has_height ? Eigen::MatrixXf::Ones(resolution, resolution)
-                                          : Eigen::MatrixXf::Zero(resolution, resolution);
-            chunk.layer_weight = weights;
-            chunk.meta_data = parent_->estimateChunkMeta(id_, index);
-            quad_tree_.insert(index, std::move(chunk));
+        TerrainTileId flatten_id = quad_tree_.indexToFlattenId(index);
+        auto reside = hasTile(index);
+        if (reside == TileReside::None) {
+            TerrainTile tile;
+            tile.height_map = has_height ? height : Eigen::MatrixXf::Zero(resolution, resolution);
+            tile.confidence = has_height ? Eigen::MatrixXf::Ones(resolution, resolution)
+                                         : Eigen::MatrixXf::Zero(resolution, resolution);
+            tile.layer_weight = weights;
+            tile.meta_data = parent_->estimateTileMeta(id_, index);
+            quad_tree_.insert(index, std::move(tile));
             lruUpdate(flatten_id);
-        } else if (reside == ChunkReside::InStorage) {
-            loadChunkFromStorage(index);
+        } else if (reside == TileReside::InStorage) {
+            loadTileFromStorage(index);
             lruUpdate(flatten_id);
-            TerrainChunk &chunk = quad_tree_.getNodeData(index);
-            chunk.layer_weight = weights;
+            TerrainTile &tile = quad_tree_.getNodeData(index);
+            tile.layer_weight = weights;
             if (has_height) {
-                chunk.height_map = height;
-                chunk.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
+                tile.height_map = height;
+                tile.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
             }
         } else {
             lruUpdate(flatten_id);
-            TerrainChunk &chunk = quad_tree_.getNodeData(index);
-            chunk.layer_weight = weights;
+            TerrainTile &tile = quad_tree_.getNodeData(index);
+            tile.layer_weight = weights;
             if (has_height) {
-                chunk.height_map = height;
-                chunk.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
+                tile.height_map = height;
+                tile.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
             }
         }
         indices.insert(flatten_id);
     }
 
     void addSpawnField(const utils::QuadNodeIndex &index, SpawnFieldId field_id,
-                       std::unordered_set<TerrainChunkId> &indices) {
+                       std::unordered_set<TerrainTileId> &indices) {
         const u32 leaf_lod = quad_tree_.lodNum() - 1;
         const u32 resolution = 1U << parent_->resolutionPower();
         if (index.lod != leaf_lod || field_id == 0) {
             return;
         }
-        TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
-        auto reside = hasChunk(index);
-        if (reside == ChunkReside::None) {
-            TerrainChunk chunk;
-            chunk.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
-            chunk.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
-            chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
-            chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
-            chunk.meta_data = parent_->estimateChunkMeta(id_, index);
-            quad_tree_.insert(index, std::move(chunk));
-        } else if (reside == ChunkReside::InStorage) {
-            loadChunkFromStorage(index);
+        TerrainTileId flatten_id = quad_tree_.indexToFlattenId(index);
+        auto reside = hasTile(index);
+        if (reside == TileReside::None) {
+            TerrainTile tile;
+            tile.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
+            tile.confidence = Eigen::MatrixXf::Zero(resolution, resolution);
+            tile.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
+            tile.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
+            tile.meta_data = parent_->estimateTileMeta(id_, index);
+            quad_tree_.insert(index, std::move(tile));
+        } else if (reside == TileReside::InStorage) {
+            loadTileFromStorage(index);
         }
         lruUpdate(flatten_id);
 
-        TerrainChunk &chunk = quad_tree_.getNodeData(index);
-        const auto insert_result = chunk.field_ids.insert(field_id);
+        TerrainTile &tile = quad_tree_.getNodeData(index);
+        const auto insert_result = tile.field_ids.insert(field_id);
         if (!insert_result.second) {
             return;
         }
         indices.insert(flatten_id);
     }
 
-    void inferTouchedTerrainChunks(const std::unordered_set<TerrainChunkId> &touched_chunk_ids) {
-        for (const TerrainChunkId flatten_id : touched_chunk_ids) {
+    void inferTouchedTerrainTiles(const std::unordered_set<TerrainTileId> &touched_tile_ids) {
+        for (const TerrainTileId flatten_id : touched_tile_ids) {
             const utils::QuadNodeIndex index = quad_tree_.flattenIdToIndex(flatten_id);
             if (!quad_tree_.hasNode(index)) {
-                loadChunkFromStorage(index);
+                loadTileFromStorage(index);
                 lruUpdate(flatten_id);
             }
-            TerrainChunk &chunk = quad_tree_.getNodeData(index);
-            ++chunk.version;
+            TerrainTile &tile = quad_tree_.getNodeData(index);
+            ++tile.version;
             // Height only: OSM rasterization already authored layer_weight for
             // every covered leaf cell, so layers must not be flood-filled here.
-            inferUnobservedTerrain(chunk, /*infer_layers=*/false);
+            inferUnobservedTerrain(tile, /*infer_layers=*/false);
         }
     }
 
@@ -442,19 +442,19 @@ public:
         // std::cout << "flush fid=" << id_ << std::endl;
         // for (const auto &index : indices) {
         //     if (quad_tree_.hasNode(index)) {
-        //         writeChunkToStorage(index, quad_tree_.getNodeData(index));
+        //         writeTileToStorage(index, quad_tree_.getNodeData(index));
         //     }
         // }
         utils::parallelIndexFor(0, indices.size(), [&indices, this](int i) {
             if (quad_tree_.hasNode(indices[i])) {
-                writeChunkToStorage(indices[i], quad_tree_.getNodeData(indices[i]));
+                writeTileToStorage(indices[i], quad_tree_.getNodeData(indices[i]));
             }
         });
     }
 
     /// \brief Demand-driven ancestor LOD baking.
     ///
-    /// For each visible chunk index at lod < leaf_lod, walk down to the
+    /// For each visible tile index at lod < leaf_lod, walk down to the
     /// leaves, then rebake on the way back up any ancestor whose
     /// children's current version-sum has caught up with the value the
     /// ancestor's own `version` was set to at the last bake. That
@@ -473,7 +473,7 @@ public:
     ///   - CPU per stale ancestor: O(R_p^2) box filter, ~1 ms at R_p=128.
     ///   - Recursion: O(visible_count * 4^(leaf_lod - min_visible_lod))
     ///     in hashmap lookups + sum compares. Tiny in practice.
-    ///   - Disk I/O: one `writeChunkToStorage` per stale ancestor
+    ///   - Disk I/O: one `writeTileToStorage` per stale ancestor
     ///     (~256 KB data.bin + ~64 KB conf.bin + atomic rename on
     ///     data.bin). This is the bottleneck on Windows. Fully
     ///     up-to-date ancestors hit the version-vs-sum early-out and
@@ -482,7 +482,7 @@ public:
     ///     once the dead-lock TODO is fixed.
     std::vector<utils::QuadNodeIndex> bakeAncestors(const std::vector<utils::QuadNodeIndex> &visible) {
         std::vector<utils::QuadNodeIndex> baked;
-        std::unordered_set<TerrainChunkId> visited;
+        std::unordered_set<TerrainTileId> visited;
         u32 leaf_lod = quad_tree_.lodNum() - 1;
         u32 res_pow = parent_->resolutionPower();
         // Ancestor at lod L has resolution leaf_res >> (leaf_lod - L). We
@@ -500,8 +500,8 @@ public:
         return baked;
     }
 
-    void regionSelection(const TerrainCameraParam &camera, std::vector<TerrainChunkId> &chunks) const {
-        recursiveVisitNode(utils::QuadNodeIndex{0, 0, 0}, camera, chunks);
+    void regionSelection(const TerrainCameraParam &camera, std::vector<TerrainTileId> &tiles) const {
+        recursiveVisitNode(utils::QuadNodeIndex{0, 0, 0}, camera, tiles);
     }
     ~LandscapeNode() {
         if (handle_ != -1) {
@@ -514,7 +514,7 @@ public:
 
 private:
     static bool appendUniqueMeshes(std::vector<MeshMetaData> &dst, const std::vector<MeshMetaData> &meshes) {
-        return appendUniqueMeshes(dst, meshes, k_max_meshes_per_terrain_chunk);
+        return appendUniqueMeshes(dst, meshes, k_max_meshes_per_terrain_tile);
     }
 
     static bool appendUniqueMeshes(std::vector<MeshMetaData> &dst, const std::vector<MeshMetaData> &meshes,
@@ -536,35 +536,35 @@ private:
         return inserted_mesh;
     }
 
-    static u32 meshCount(const TerrainChunk &chunk) {
+    static u32 meshCount(const TerrainTile &tile) {
         u32 count = 0;
-        for (const auto &entry : chunk.meshes) {
+        for (const auto &entry : tile.meshes) {
             count += static_cast<u32>(entry.second.size());
         }
         return count;
     }
 
-    static u32 remainingMeshSlots(const TerrainChunk &chunk) {
-        u32 count = meshCount(chunk);
-        return count < k_max_meshes_per_terrain_chunk ? k_max_meshes_per_terrain_chunk - count : 0;
+    static u32 remainingMeshSlots(const TerrainTile &tile) {
+        u32 count = meshCount(tile);
+        return count < k_max_meshes_per_terrain_tile ? k_max_meshes_per_terrain_tile - count : 0;
     }
 
     // Flood unobserved cells (confidence == 0) from their nearest observed
     // neighbour. `infer_layers` selects what gets propagated:
     //
-    //   * Leaf commit (inferTouchedTerrainChunks) passes false — height only.
+    //   * Leaf commit (inferTouchedTerrainTiles) passes false — height only.
     //     layer_weight is authored densely up front by Python placement via
     //     assignTileData, so flooding layers would overwrite that authored
     //     data. Depth supplies height; Python placement supplies layers — the
     //     two are decoupled at the leaf level.
     //
-    //   * Ancestor downsample (bakeAncestorChunk) passes true — a parent cell
+    //   * Ancestor downsample (bakeAncestorTile) passes true — a parent cell
     //     covered by a MISSING child quadrant is stamped Dirt/zero-confidence,
     //     then this pass copies the layer (and height) of the nearest present
     //     quadrant so a partially-resident parent has no Dirt seams.
-    static void inferUnobservedTerrain(TerrainChunk &chunk, bool infer_layers = true) {
-        const u32 resolution = static_cast<u32>(chunk.height_map.rows());
-        if (resolution == 0 || chunk.height_map.cols() != chunk.height_map.rows()) {
+    static void inferUnobservedTerrain(TerrainTile &tile, bool infer_layers = true) {
+        const u32 resolution = static_cast<u32>(tile.height_map.rows());
+        if (resolution == 0 || tile.height_map.cols() != tile.height_map.rows()) {
             return;
         }
 
@@ -572,7 +572,7 @@ private:
         Eigen::MatrixX<u8> visited = Eigen::MatrixX<u8>::Zero(resolution, resolution);
         for (u32 v_idx = 0; v_idx < resolution; ++v_idx) {
             for (u32 u_idx = 0; u_idx < resolution; ++u_idx) {
-                if (chunk.confidence(u_idx, v_idx) > 0.0F) {
+                if (tile.confidence(u_idx, v_idx) > 0.0F) {
                     pending.emplace(u_idx, v_idx);
                     visited(u_idx, v_idx) = 1;
                 }
@@ -601,13 +601,13 @@ private:
                 }
                 const u32 dst_u = static_cast<u32>(neighbor_u);
                 const u32 dst_v = static_cast<u32>(neighbor_v);
-                if (visited(dst_u, dst_v) != 0 || chunk.confidence(dst_u, dst_v) > 0.0F) {
+                if (visited(dst_u, dst_v) != 0 || tile.confidence(dst_u, dst_v) > 0.0F) {
                     continue;
                 }
-                chunk.height_map(dst_u, dst_v) = chunk.height_map(src_u, src_v);
+                tile.height_map(dst_u, dst_v) = tile.height_map(src_u, src_v);
                 if (infer_layers) {
                     const u32 dst_col = (dst_v * resolution) + dst_u;
-                    chunk.layer_weight.col(dst_col) = chunk.layer_weight.col(src_col);
+                    tile.layer_weight.col(dst_col) = tile.layer_weight.col(src_col);
                 }
                 visited(dst_u, dst_v) = 1;
                 pending.emplace(dst_u, dst_v);
@@ -615,22 +615,22 @@ private:
         }
     }
 
-    void lruUpdate(TerrainChunkId flatten_id) {
+    void lruUpdate(TerrainTileId flatten_id) {
         // Idempotent: if the id is already tracked, just splice its
         // existing list entry to the front (no occupy, no evict). This
         // is the standard LRU "move to front" operation. The previous
         // implementation always emplaced + always called occupy, which:
         //   - left orphaned duplicate entries in lru_list_ when an
-        //     in-memory chunk was lruUpdate'd more than once,
+        //     in-memory tile was lruUpdate'd more than once,
         //   - double-counted occupied_num_, causing lruEvict to fire
         //     too eagerly,
         //   - caused lruEvict to pick a stale duplicate from the back
-        //     and erase the corresponding chunk from quad_tree_ even
+        //     and erase the corresponding tile from quad_tree_ even
         //     though callers might still hold raw pointers into it.
         //     The bake path collects child_data[i] = &child before
         //     calling ensureAncestorResident; without this fix, the
         //     subsequent eviction can destroy a live child and the
-        //     next deref in bakeAncestorChunk hits an access violation.
+        //     next deref in bakeAncestorTile hits an access violation.
         auto iter = id_to_iter_.find(flatten_id);
         if (iter != id_to_iter_.end()) {
             // splice doesn't invalidate iterators, so id_to_iter_'s
@@ -638,7 +638,7 @@ private:
             lru_list_.splice(lru_list_.begin(), lru_list_, iter->second);
             return;
         }
-        parent_->occupyChunkMemory();
+        parent_->occupyTileMemory();
         lru_list_.emplace_front(flatten_id);
         id_to_iter_[flatten_id] = lru_list_.begin();
         // lru evict
@@ -646,15 +646,15 @@ private:
     }
     void lruEvict() {
         while (parent_->exceedCapacity() && !lru_list_.empty()) {
-            // evict last chunk
-            TerrainChunkId id = lru_list_.back();
+            // evict last tile
+            TerrainTileId id = lru_list_.back();
             // write to bin
             const auto &index = quad_tree_.flattenIdToIndex(id);
-            TerrainChunk &chunk = quad_tree_.getNodeData(index);
+            TerrainTile &tile = quad_tree_.getNodeData(index);
 
-            writeChunkToStorage(index, chunk);
+            writeTileToStorage(index, tile);
 
-            parent_->releaseChunkMemory();
+            parent_->releaseTileMemory();
             quad_tree_.erase(index);
             id_to_iter_.erase(id);
             lru_list_.pop_back();
@@ -670,25 +670,25 @@ private:
     /// monotone-only update rule a child increment of +N grows
     /// current_sum by exactly +N, so the new ancestor.version is
     /// strictly greater than the old one — the iOS client's
-    /// `client_version >= chunk_version` re-fetch check fires
+    /// `client_version >= tile_version` re-fetch check fires
     /// naturally.
     ///
     /// This avoids a separate source_version field and src.bin
     /// sidecar that would otherwise need to be persisted alongside
-    /// every ancestor; the chunk's own `version` field (already in
+    /// every ancestor; the tile's own `version` field (already in
     /// data.bin) carries the entire freshness signal, so the state
     /// survives LRU eviction and process restarts for free. The
     /// trade-off is that ancestor versions jump by larger steps than
     /// leaf versions — which client doesn't care about because it
     /// treats version as an opaque monotone token.
-    void ensureFresh(const utils::QuadNodeIndex &index, u32 min_lod, std::unordered_set<TerrainChunkId> &visited,
+    void ensureFresh(const utils::QuadNodeIndex &index, u32 min_lod, std::unordered_set<TerrainTileId> &visited,
                      std::vector<utils::QuadNodeIndex> &baked) {
         u32 leaf_lod = quad_tree_.lodNum() - 1;
         if (index.lod >= leaf_lod) {
             // leaves are refreshed by commit(); nothing to recompute.
             return;
         }
-        TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
+        TerrainTileId flatten_id = quad_tree_.indexToFlattenId(index);
         if (!visited.insert(flatten_id).second) {
             return;
         }
@@ -708,7 +708,7 @@ private:
         }
 
         // Cheap pre-flight: read JUST the version u32 for each child and
-        // the ancestor itself, without paying for full chunk loads.
+        // the ancestor itself, without paying for full tile loads.
         // This is the steady-state fast path — when no child has
         // changed, the sum matches the ancestor's recorded version and
         // we return without ever touching the bake/disk-write path.
@@ -719,12 +719,12 @@ private:
         std::array<u32, 4> current_versions{0, 0, 0, 0};
         bool any_present = false;
         for (u32 i = 0; i < 4; ++i) {
-            current_versions[i] = readChunkVersion(children[i]);
+            current_versions[i] = readTileVersion(children[i]);
             // version == 0 doesn't necessarily mean "missing" (a
             // brand-new leaf has version 0 until inferTouched bumps
-            // it), so confirm with hasChunk before claiming any child
+            // it), so confirm with hasTile before claiming any child
             // is present.
-            if (current_versions[i] != 0 || hasChunk(children[i]) != ChunkReside::None) {
+            if (current_versions[i] != 0 || hasTile(children[i]) != TileReside::None) {
                 any_present = true;
             }
         }
@@ -742,9 +742,9 @@ private:
         // ++version itself, so we treat it as out of scope.
         const u32 current_sum = current_versions[0] + current_versions[1] + current_versions[2] + current_versions[3];
 
-        if (current_sum == readChunkVersion(index)) {
+        if (current_sum == readTileVersion(index)) {
             // Already reflects every child as-is — fast skip, zero
-            // full chunk load and zero in-memory materialization.
+            // full tile load and zero in-memory materialization.
             return;
         }
 
@@ -753,14 +753,14 @@ private:
         // ensureAncestorResident's eviction can't pull them out from
         // under our raw child_data pointers, then materialize the
         // ancestor itself.
-        std::array<const TerrainChunk *, 4> child_data{nullptr, nullptr, nullptr, nullptr};
+        std::array<const TerrainTile *, 4> child_data{nullptr, nullptr, nullptr, nullptr};
         for (u32 i = 0; i < 4; ++i) {
-            auto reside = hasChunk(children[i]);
-            if (reside == ChunkReside::None) {
+            auto reside = hasTile(children[i]);
+            if (reside == TileReside::None) {
                 continue;
             }
-            if (reside == ChunkReside::InStorage) {
-                loadChunkFromStorage(children[i]);
+            if (reside == TileReside::InStorage) {
+                loadTileFromStorage(children[i]);
             }
             // Safe to call unconditionally now that lruUpdate is
             // idempotent (splices in place if already tracked).
@@ -769,43 +769,43 @@ private:
         }
 
         ensureAncestorResident(index);
-        TerrainChunk &ancestor = quad_tree_.getNodeData(index);
-        bakeAncestorChunk(index, child_data);
+        TerrainTile &ancestor = quad_tree_.getNodeData(index);
+        bakeAncestorTile(index, child_data);
         // version IS the children-sum at last bake. We only ever land
         // here when current_sum differs from the recorded value, and
         // under monotone-only updates that means it grew — so version
         // also strictly grows, which is all the iOS client needs for
-        // its `client_version >= chunk_version` re-download check.
+        // its `client_version >= tile_version` re-download check.
         ancestor.version = current_sum;
-        writeChunkToStorage(index, ancestor);
+        writeTileToStorage(index, ancestor);
         baked.emplace_back(index);
     }
 
-    /// Make sure an ancestor chunk exists in memory at the right resolution
-    /// for its LOD. Brand-new chunks are zero-initialized with the Dirt
-    /// default layer (matching the loadChunk fallback policy, but without
+    /// Make sure an ancestor tile exists in memory at the right resolution
+    /// for its LOD. Brand-new tiles are zero-initialized with the Dirt
+    /// default layer (matching the loadTile fallback policy, but without
     /// the random-noise heightmap which would pollute the bake).
     void ensureAncestorResident(const utils::QuadNodeIndex &index) {
-        auto reside = hasChunk(index);
-        TerrainChunkId flatten_id = quad_tree_.indexToFlattenId(index);
-        if (reside == ChunkReside::InMemory) {
+        auto reside = hasTile(index);
+        TerrainTileId flatten_id = quad_tree_.indexToFlattenId(index);
+        if (reside == TileReside::InMemory) {
             return;
         }
-        if (reside == ChunkReside::InStorage) {
-            loadChunkFromStorage(index);
+        if (reside == TileReside::InStorage) {
+            loadTileFromStorage(index);
             lruUpdate(flatten_id);
             return;
         }
         u32 leaf_lod = quad_tree_.lodNum() - 1;
         u32 res_pow = parent_->resolutionPower();
         u32 lod_res = (1U << res_pow) >> (leaf_lod - index.lod);
-        TerrainChunk chunk;
-        chunk.height_map = Eigen::MatrixXf::Zero(lod_res, lod_res);
-        chunk.confidence = Eigen::MatrixXf::Zero(lod_res, lod_res);
-        chunk.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, lod_res * lod_res);
-        chunk.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
-        chunk.meta_data = parent_->estimateChunkMeta(id_, index);
-        quad_tree_.insert(index, std::move(chunk));
+        TerrainTile tile;
+        tile.height_map = Eigen::MatrixXf::Zero(lod_res, lod_res);
+        tile.confidence = Eigen::MatrixXf::Zero(lod_res, lod_res);
+        tile.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, lod_res * lod_res);
+        tile.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
+        tile.meta_data = parent_->estimateTileMeta(id_, index);
+        quad_tree_.insert(index, std::move(tile));
         lruUpdate(flatten_id);
     }
 
@@ -821,16 +821,16 @@ private:
     /// (If ALL 4 children are missing the post-pass is a no-op — the
     /// ancestor stays at Dirt default everywhere, which is correct.)
     ///
-    /// Ancestor meshes are AGGREGATED from the children with no per-chunk
-    /// cap (the `k_max_meshes_per_terrain_chunk` limit is a per-leaf
+    /// Ancestor meshes are AGGREGATED from the children with no per-tile
+    /// cap (the `k_max_meshes_per_terrain_tile` limit is a per-leaf
     /// transmission/rendering budget; ancestors are the union of their
     /// leaves' contributions and naturally grow with area). Because the
     /// mesh map is keyed by global cell index at max_lod, the four
     /// children own disjoint key sets — a per-cell merge is a straight
     /// move, no dedupe, no conflicts.
-    void bakeAncestorChunk(const utils::QuadNodeIndex &index, const std::array<const TerrainChunk *, 4> &child_data) {
-        TerrainChunk &parent_chunk = quad_tree_.getNodeData(index);
-        const u32 r_p = static_cast<u32>(parent_chunk.height_map.rows());
+    void bakeAncestorTile(const utils::QuadNodeIndex &index, const std::array<const TerrainTile *, 4> &child_data) {
+        TerrainTile &parent_tile = quad_tree_.getNodeData(index);
+        const u32 r_p = static_cast<u32>(parent_tile.height_map.rows());
         if (r_p == 0) {
             return;
         }
@@ -838,43 +838,43 @@ private:
         // Reset to drop any payload left over from a previous bake whose
         // source children may have since lost some content. We'll re-fill
         // from the current children below.
-        parent_chunk.meshes.clear();
-        parent_chunk.field_ids.clear();
+        parent_tile.meshes.clear();
+        parent_tile.field_ids.clear();
         for (u32 par_v = 0; par_v < r_p; ++par_v) {
             for (u32 par_u = 0; par_u < r_p; ++par_u) {
-                bakeAncestorCell(parent_chunk, child_data, r_p, half, par_u, par_v);
+                bakeAncestorCell(parent_tile, child_data, r_p, half, par_u, par_v);
             }
         }
         // Fill the holes left by missing children using the same flood-fill
         // used for leaves. Confidence is the BFS gate: cells where we got
         // real data above have confidence > 0 and seed the fill; cells we
         // stamped with the default have confidence == 0 and act as targets.
-        inferUnobservedTerrain(parent_chunk);
+        inferUnobservedTerrain(parent_tile);
         // Merge child meshes (keys are global cell indices → disjoint
         // across children → straight insert with no cap and no dedupe).
-        for (const TerrainChunk *child : child_data) {
+        for (const TerrainTile *child : child_data) {
             if (child == nullptr) {
                 continue;
             }
-            parent_chunk.meshes.insert(child->meshes.begin(), child->meshes.end());
-            parent_chunk.field_ids.insert(child->field_ids.begin(), child->field_ids.end());
+            parent_tile.meshes.insert(child->meshes.begin(), child->meshes.end());
+            parent_tile.field_ids.insert(child->field_ids.begin(), child->field_ids.end());
         }
     }
 
     static constexpr u8 k_dirt_default_weight = 255;
     static constexpr u32 k_box_filter_factor = 4;
 
-    static void stampDefaultCell(TerrainChunk &chunk, u32 par_u, u32 par_v, u32 r_p) {
-        chunk.height_map(par_u, par_v) = 0.0F;
-        chunk.confidence(par_u, par_v) = 0.0F;
+    static void stampDefaultCell(TerrainTile &tile, u32 par_u, u32 par_v, u32 r_p) {
+        tile.height_map(par_u, par_v) = 0.0F;
+        tile.confidence(par_u, par_v) = 0.0F;
         const u32 col = (par_v * r_p) + par_u;
-        chunk.layer_weight.col(col).setZero();
-        chunk.layer_weight(static_cast<u8>(TerrainLayerKind::Dirt), col) = k_dirt_default_weight;
+        tile.layer_weight.col(col).setZero();
+        tile.layer_weight(static_cast<u8>(TerrainLayerKind::Dirt), col) = k_dirt_default_weight;
     }
 
     /// Aggregate one parent cell from its source child. Split out to keep
     /// the outer loop short enough for clang-tidy cognitive-complexity.
-    static void bakeAncestorCell(TerrainChunk &parent_chunk, const std::array<const TerrainChunk *, 4> &child_data,
+    static void bakeAncestorCell(TerrainTile &parent_tile, const std::array<const TerrainTile *, 4> &child_data,
                                  u32 r_p, u32 half, u32 par_u, u32 par_v) {
         // half == 0 only if r_p == 1, which is excluded by min_lod.
         const u32 quad_u = (half == 0) ? 0 : (par_u / half);
@@ -883,9 +883,9 @@ private:
         //   [0]=(2u, 2v)   [1]=(2u, 2v+1)
         //   [2]=(2u+1, 2v) [3]=(2u+1, 2v+1)
         const u32 child_idx = (quad_u * 2) + quad_v;
-        const TerrainChunk *child = child_data.at(child_idx);
+        const TerrainTile *child = child_data.at(child_idx);
         if (child == nullptr) {
-            stampDefaultCell(parent_chunk, par_u, par_v, r_p);
+            stampDefaultCell(parent_tile, par_u, par_v, r_p);
             return;
         }
         const u32 par_u_local = par_u - (quad_u * half);
@@ -917,18 +917,18 @@ private:
             }
         }
         if (count == 0) {
-            stampDefaultCell(parent_chunk, par_u, par_v, r_p);
+            stampDefaultCell(parent_tile, par_u, par_v, r_p);
             return;
         }
         const f32 inv = 1.0F / static_cast<f32>(count);
-        parent_chunk.height_map(par_u, par_v) = sum_h * inv;
-        parent_chunk.confidence(par_u, par_v) = sum_c * inv;
+        parent_tile.height_map(par_u, par_v) = sum_h * inv;
+        parent_tile.confidence(par_u, par_v) = sum_c * inv;
         const u32 col = (par_v * r_p) + par_u;
         for (u32 k = 0; k < terrain_layer_num; ++k) {
-            parent_chunk.layer_weight(k, col) = static_cast<u8>(sum_w.at(k) / count);
+            parent_tile.layer_weight(k, col) = static_cast<u8>(sum_w.at(k) / count);
         }
     }
-    void writeChunkToStorage(const utils::QuadNodeIndex &index, const TerrainChunk &chunk) {
+    void writeTileToStorage(const utils::QuadNodeIndex &index, const TerrainTile &tile) {
         namespace fs = std::filesystem;
         auto folder = parent_->getStorageFolder(id_);
         auto data_path = folder / utils::format("lod{}_u{}_v{}.data.bin", index.lod, index.u_idx, index.v_idx);
@@ -938,10 +938,10 @@ private:
         data_tmp_path += ".tmp";
         // write data which should send to client
         StableSerializer serializer;
-        serializer.write(data_tmp_path.string(), chunk);
+        serializer.write(data_tmp_path.string(), tile);
         // write confidence
         serializer.reset();
-        serializer.write(conf_path.string(), chunk.confidence);
+        serializer.write(conf_path.string(), tile.confidence);
         // Windows quirk: if a reader currently holds data_path open
         // without FILE_SHARE_DELETE (which is Python open()'s default),
         // MoveFileEx with MOVEFILE_REPLACE_EXISTING fails with
@@ -955,7 +955,7 @@ private:
             ec.clear();
             fs::rename(data_tmp_path, data_path, ec);
             if (!ec) {
-                parent_->recordChunkFieldIds(id_, index, chunk.field_ids);
+                parent_->recordTileFieldIds(id_, index, tile.field_ids);
                 return;
             }
             if (attempt + 1 < max_attemps) {
@@ -963,33 +963,33 @@ private:
                 std::this_thread::sleep_for(std::chrono::milliseconds(1 << attempt));
             }
         }
-        std::cerr << "writeChunkToStorage: rename failed " << data_tmp_path << " -> " << data_path << ": "
+        std::cerr << "writeTileToStorage: rename failed " << data_tmp_path << " -> " << data_path << ": "
                   << ec.message() << std::endl;
         std::error_code rm_ec;
         fs::remove(data_tmp_path, rm_ec);
     }
-    ChunkReside hasChunk(const utils::QuadNodeIndex &index) const {
+    TileReside hasTile(const utils::QuadNodeIndex &index) const {
         if (quad_tree_.hasNode(index)) {
-            return ChunkReside::InMemory;
+            return TileReside::InMemory;
         }
         auto folder = parent_->getStorageFolder(id_);
         bool in_storage = std::filesystem::exists(
             folder / utils::format("lod{}_u{}_v{}.data.bin", index.lod, index.u_idx, index.v_idx));
-        return in_storage ? ChunkReside::InStorage : ChunkReside::None;
+        return in_storage ? TileReside::InStorage : TileReside::None;
     }
 
-    /// Read just the chunk's `version` field without paying for a full
-    /// load. Returns 0 if the chunk doesn't exist anywhere.
+    /// Read just the tile's `version` field without paying for a full
+    /// load. Returns 0 if the tile doesn't exist anywhere.
     ///
     /// The freshness check in ensureFresh only needs the four children's
     /// versions and the ancestor's version (4 u32s + 1 u32 per call).
-    /// A full loadChunkFromStorage on each evicted chunk would cost
+    /// A full loadTileFromStorage on each evicted tile would cost
     /// ~256 KB of I/O per leaf and ~144 KB per lod-15 ancestor — which
     /// is what dominates the steady-state "nothing changed" path.
-    /// This helper costs ~16 bytes per chunk instead (BinaryHeader + 4
+    /// This helper costs ~16 bytes per tile instead (BinaryHeader + 4
     /// bytes for the u32 version that's the first serialized field of
-    /// TerrainChunk; see TerrainChunk::serialize in landscape.cpp).
-    u32 readChunkVersion(const utils::QuadNodeIndex &index) const {
+    /// TerrainTile; see TerrainTile::serialize in landscape.cpp).
+    u32 readTileVersion(const utils::QuadNodeIndex &index) const {
         if (quad_tree_.hasNode(index)) {
             return quad_tree_.node(index).data.version;
         }
@@ -1000,7 +1000,7 @@ private:
             return 0;
         }
         // Skip BinaryHeader (magic + format-version + endian + size) so
-        // the next 4 bytes are TerrainChunk::version. The serializer
+        // the next 4 bytes are TerrainTile::version. The serializer
         // writes everything little-endian via toLittleEndian; on
         // Windows-x64 (the only target that hits this path today) the
         // host is also little-endian so a direct memcpy is correct.
@@ -1013,70 +1013,67 @@ private:
         return fromLittleEndian(version_le, !hostIsLittleEndian());
     }
     void recursiveVisitNode(const utils::QuadNodeIndex &index, const TerrainCameraParam &camera,
-                            std::vector<TerrainChunkId> &chunks) const {
+                            std::vector<TerrainTileId> &tiles) const {
         u32 leaf_lod = quad_tree_.lodNum() - 1;
-        TerrainChunk chunk;
+        TerrainTile tile;
         if (quad_tree_.hasNode(index)) {
-            chunk = quad_tree_.node(index).data;
+            tile = quad_tree_.node(index).data;
         } else {
             // Use default value, only need meta_data here
-            chunk.meta_data = parent_->estimateChunkMeta(id_, index);
+            tile.meta_data = parent_->estimateTileMeta(id_, index);
         }
         constexpr f32 base_sse = 4.0f;
 
         f32 sse_threshold = base_sse * (camera.screen_height / 1080.0f);
 
-        if (camera.frustum.checkRelation(chunk.meta_data.sp_bound) == ShapeRelation::Disjoint) {
+        if (camera.frustum.checkRelation(tile.meta_data.sp_bound) == ShapeRelation::Disjoint) {
             return;
         }
-        f64 distance = (chunk.meta_data.sp_bound.center() - camera.position_ecef).norm();
+        f64 distance = (tile.meta_data.sp_bound.center() - camera.position_ecef).norm();
         bool distance_near = distance < 1000 && index.lod >= leaf_lod - 1;
         if (distance < 300) {
             sse_threshold = sse_threshold * 0.1f;
         }
 
-        if ((computeSSE(chunk, camera) < sse_threshold || index.lod == leaf_lod) && distance_near) {
-            // push chunk id
-            std::cout << "sse_threshold=" << sse_threshold << std::endl;
-            std::cout << "distance=" << distance << ",lod=" << index.lod << std::endl;
-            chunks.emplace_back(quad_tree_.indexToFlattenId(index));
+        if ((computeSSE(tile, camera) < sse_threshold || index.lod == leaf_lod) && distance_near) {
+            tiles.emplace_back(quad_tree_.indexToFlattenId(index));
             return;
         }
         for (const auto &child : quad_tree_.children(index)) {
-            recursiveVisitNode(child, camera, chunks);
+            recursiveVisitNode(child, camera, tiles);
         }
     }
-    f32 computeSSE(const TerrainChunk &chunk, const TerrainCameraParam &camera) const {
-        f32 distance = (chunk.meta_data.sp_bound.center() - camera.position_ecef).norm();
-        f32 sse = (chunk.meta_data.geometric_error * camera.screen_height) / (distance * std::tan(camera.fov * 0.5f));
+    f32 computeSSE(const TerrainTile &tile, const TerrainCameraParam &camera) const {
+        f32 distance = (tile.meta_data.sp_bound.center() - camera.position_ecef).norm();
+        f32 sse = (tile.meta_data.geometric_error * camera.screen_height) / (distance * std::tan(camera.fov * 0.5f));
         return sse;
     }
 
-    TerrainChunk &loadChunkFromStorage(const utils::QuadNodeIndex &index) {
-        TerrainChunk chunk;
-        // write chunk to file
+    TerrainTile &loadTileFromStorage(const utils::QuadNodeIndex &index) {
+        TerrainTile tile;
+        // write tile to file
         StableDeserializer deserializer;
         auto folder = parent_->getStorageFolder(id_);
         auto data_path = folder / utils::format("lod{}_u{}_v{}.data.bin", index.lod, index.u_idx, index.v_idx);
         auto conf_path = folder / utils::format("lod{}_u{}_v{}.conf.bin", index.lod, index.u_idx, index.v_idx);
-        deserializer.read(data_path.string(), chunk);
-        deserializer.read(conf_path.string(), chunk.confidence);
-        chunk.meta_data = parent_->estimateChunkMeta(id_, index);
+        deserializer.read(data_path.string(), tile);
+        deserializer.read(conf_path.string(), tile.confidence);
+        tile.meta_data = parent_->estimateTileMeta(id_, index);
         // update quadtree
-        quad_tree_.insert(index, std::move(chunk));
+        quad_tree_.insert(index, std::move(tile));
         return quad_tree_.getNodeData(index);
     }
 
     u32 id_;
     PNode *parent_;
     std::atomic_bool finished_{false};
-    utils::QuadTree<TerrainChunk> quad_tree_;
+    utils::QuadTree<TerrainTile> quad_tree_;
     // for async write back data
     utils::TaskHandle handle_{-1};
     std::queue<utils::QuadNodeIndex> index_queue_;
     std::mutex node_mutex_;
-    std::unordered_map<TerrainChunkId, std::list<TerrainChunkId>::const_iterator> id_to_iter_;
-    std::list<TerrainChunkId> lru_list_;
+    std::unordered_map<TerrainTileId, std::list<TerrainTileId>::const_iterator> id_to_iter_;
+    std::list<TerrainTileId> lru_list_;
 };
 
 /// \brief heightmap based flatten terrian
@@ -1094,29 +1091,29 @@ public:
     bool exceedCapacity() const;
 
     /// \brief consume memory
-    void occupyChunkMemory(u32 num = 1);
+    void occupyTileMemory(u32 num = 1);
 
     /// \brief release memory
-    void releaseChunkMemory(u32 num = 1);
+    void releaseTileMemory(u32 num = 1);
 
-    TerrainChunkMeta estimateChunkMeta(u32 id, const utils::QuadNodeIndex &index) const;
+    TerrainTileMeta estimateTileMeta(u32 id, const utils::QuadNodeIndex &index) const;
 
     std::filesystem::path getStorageFolder(u32 id) const;
 
-    void recordChunkFieldIds(u32 fid, const utils::QuadNodeIndex &index,
-                             const std::unordered_set<SpawnFieldId> &field_ids) {
+    void recordTileFieldIds(u32 fid, const utils::QuadNodeIndex &index,
+                            const std::unordered_set<SpawnFieldId> &field_ids) {
         (void)fid;
         (void)index;
         (void)field_ids;
     }
 
-    f64 getChunkSize(u32 lod) const;
+    f64 getTileSize(u32 lod) const;
 
-    utils::QuadNodeIndex getChunkIndex(TerrainChunkId flatten_id) const;
+    utils::QuadNodeIndex getTileIndex(TerrainTileId flatten_id) const;
 
-    TerrainChunkId getChunkFlattenId(const utils::QuadNodeIndex &index) const;
+    TerrainTileId getTileFlattenId(const utils::QuadNodeIndex &index) const;
 
-    void regionSelection(const TerrainCameraParam &camera, std::vector<TerrainChunkId> &chunks) const;
+    void regionSelection(const TerrainCameraParam &camera, std::vector<TerrainTileId> &tiles) const;
 
 private:
     // length x length square
@@ -1143,33 +1140,33 @@ class Planet {
 public:
     Planet(f64 radius, u32 lod_num = 17, u32 resolution_power = 8, std::filesystem::path storage_path = "./");
 
-    void generateChunk(const GlobalPosition &gps);
-    const TerrainChunk &loadChunk(u32 fid, const utils::QuadNodeIndex &index) const;
+    void generateTile(const GlobalPosition &gps);
+    const TerrainTile &loadTile(u32 fid, const utils::QuadNodeIndex &index) const;
 
     void assignTileData(u32 fid, const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
                         const Eigen::MatrixXf &height,
-                        std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices);
+                        std::unordered_map<u32, std::unordered_set<TerrainTileId>> &indices);
     SpawnFieldId addSpawnField(u32 fid, const SpawnFieldMetaData &field,
                                const std::unordered_set<std::pair<u32, u32>> &touched_global_cells,
-                               std::unordered_map<u32, std::unordered_set<TerrainChunkId>> &indices);
+                               std::unordered_map<u32, std::unordered_set<TerrainTileId>> &indices);
 
     bool exceedCapacity() const;
 
     /// \brief consume memory
-    void occupyChunkMemory(u32 num = 1);
+    void occupyTileMemory(u32 num = 1);
 
     /// \brief release memory
-    void releaseChunkMemory(u32 num = 1);
+    void releaseTileMemory(u32 num = 1);
 
     u32 lodNum() const;
 
     u32 resolutionPower() const;
 
-    f64 getChunkSize(u32 lod) const;
+    f64 getTileSize(u32 lod) const;
 
     f64 radius() const;
 
-    TerrainChunkMeta estimateChunkMeta(u32 id, const utils::QuadNodeIndex &index) const;
+    TerrainTileMeta estimateTileMeta(u32 id, const utils::QuadNodeIndex &index) const;
 
     std::filesystem::path getStorageFolder(u32 id) const;
 
@@ -1179,14 +1176,14 @@ public:
 
     bool loadSpawnField(SpawnFieldId field_id, SpawnFieldMetaData &field) const;
 
-    void recordChunkFieldIds(u32 fid, const utils::QuadNodeIndex &index,
-                             const std::unordered_set<SpawnFieldId> &field_ids);
+    void recordTileFieldIds(u32 fid, const utils::QuadNodeIndex &index,
+                            const std::unordered_set<SpawnFieldId> &field_ids);
 
-    utils::QuadNodeIndex getChunkIndex(u32 fid, TerrainChunkId flatten_id) const;
+    utils::QuadNodeIndex getTileIndex(u32 fid, TerrainTileId flatten_id) const;
 
-    TerrainChunkId getChunkFlattenId(u32 fid, const utils::QuadNodeIndex &index) const;
+    TerrainTileId getTileFlattenId(u32 fid, const utils::QuadNodeIndex &index) const;
 
-    Eigen::Vector3d getChunkCenter(u32 fid, const utils::QuadNodeIndex &index) const;
+    Eigen::Vector3d getTileCenter(u32 fid, const utils::QuadNodeIndex &index) const;
 
     LandscapeNode<Planet> *getLandscape(u32 idx);
 
@@ -1199,11 +1196,11 @@ public:
     void flush(u32 fid, const std::vector<utils::QuadNodeIndex> &indices);
 
     void regionSelection(const TerrainCameraParam &camera,
-                         std::unordered_map<u32, std::vector<TerrainChunkId>> &chunks) const;
+                         std::unordered_map<u32, std::vector<TerrainTileId>> &tiles) const;
 
     /// Bilinear-interpolate the heightmap at a given ECEF direction (unit or non-unit).
-    /// Returns raw terrain height (same unit as heightmap values stored in chunks).
-    /// If the chunk hasn't been generated, loadChunk creates one with random data.
+    /// Returns raw terrain height (same unit as heightmap values stored in tiles).
+    /// If the tile hasn't been generated, loadTile creates one with random data.
     f64 sampleHeight(const Eigen::Vector3d &direction) const;
 
     static u32 directionToFace(const Eigen::Vector3d &direction);

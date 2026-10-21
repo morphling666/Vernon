@@ -5,8 +5,10 @@
 #include "render/frame/device_buffer.h"
 #include "render/frame/frame_values.h"
 #include "render/material/asset/material_binding.h"
+#include "render/texture/texture_binding.h"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <tuple>
 #include <unordered_set>
@@ -16,6 +18,7 @@
 namespace vernon::render {
 namespace {
 
+namespace attributes = geometry::attributes;
 using Sealed = std::shared_ptr<const program::ProgramSealedBindingSet>;
 
 enum class ScenePass : u8 { Shadow, Depth, Forward, Translucent };
@@ -42,15 +45,21 @@ constexpr const char *cascade_group = "cascade.";
 constexpr const char *object_constants = "object_data.constants";
 constexpr const char *cascade_constants = "cascade.constants";
 constexpr const char *mask_constants = "opacity_mask.constants";
+constexpr const char *terrain_patch_constants = "geometry.patch";
+constexpr const char *terrain_layer_constants = "geometry_data.layers";
+// geometry.py's `TerrainLayers.origin` wraps at this period, so layer textures tile seamlessly across patches.
+constexpr f64 terrain_layer_period = 1024.0;
 
-std::string_view geometryIdentity(GeometryKind kind) {
+const material::GeometryIdentity &geometryIdentity(GeometryKind kind) {
     switch (kind) {
     case GeometryKind::StaticMesh:
-        return material::static_mesh_geometry;
+        break;
     case GeometryKind::SkinnedMesh:
         return material::skinned_mesh_geometry;
+    case GeometryKind::Terrain:
+        return material::terrain_geometry;
     }
-    return {};
+    return material::static_mesh_geometry;
 }
 
 /// The pass a blend's sections shade in and the context whose Program they draw with.
@@ -76,102 +85,262 @@ std::string colorBundle(const material::Material &material) {
     return material::materialProgramId(colorPass(material.blend()).context, material.surface()).string();
 }
 
-Result<program::ProgramVariant, std::string> programVariant(GeometryKind kind, const std::string *surface) {
-    program::ProgramVariant variant;
-    auto geometry_set = variant.set("GEOMETRY", program::ProgramTypeValue{std::string(geometryIdentity(kind))});
-    if (!geometry_set) {
-        return Err(std::move(geometry_set).unwrap_err());
+constexpr u32 vertex_usage = VERNON_RHI_BUFFER_STORAGE | VERNON_RHI_BUFFER_VERTEX;
+
+/// One row per corner of `point_values`, the value of the corner's point.
+template <typename T>
+std::vector<T> gather(const std::vector<T> &point_values, const std::vector<geometry::PointIndex> &corner_points) {
+    std::vector<T> corners;
+    corners.reserve(corner_points.size());
+    for (const geometry::PointIndex point : corner_points) {
+        corners.push_back(point_values[point.value]);
     }
-    if (surface != nullptr) {
-        auto surface_set = variant.set("MATERIAL", program::ProgramTypeValue{*surface});
-        if (!surface_set) {
-            return Err(std::move(surface_set).unwrap_err());
-        }
-    }
-    return Ok(std::move(variant));
+    return corners;
 }
 
-/// Device streams of one mesh, bound under `group` (`geometry.`, or the nested mesh of a skinned one) after the pass's
-/// binding `prefix`.
-struct MeshBuffers {
-    std::shared_ptr<DeviceBuffer> positions;
-    std::shared_ptr<DeviceBuffer> normals;
-    std::shared_ptr<DeviceBuffer> tangents;
-    std::shared_ptr<DeviceBuffer> uvs;
-    std::shared_ptr<DeviceBuffer> indices;
-    u64 vertices{};
-    u64 index_count{};
+/// The indexed draw of `section` from a buffer of 32-bit triangle indices.
+program::ProgramIndexedDraw indexedDraw(const std::shared_ptr<DeviceBuffer> &indices, const GeometrySection &section) {
+    program::ProgramIndexBinding index{indices->handle(), 0, indices->byteSize(), section.index_count, indices};
+    return {std::move(index), section.first_index * sizeof(u32)};
+}
 
-    static Result<MeshBuffers, std::string> create(const StaticMeshData &mesh) {
-        MeshBuffers buffers;
-        buffers.vertices = mesh.vertexCount();
-        buffers.index_count = mesh.indices.size();
-        auto positions = upload(mesh.positions);
-        auto normals = upload(mesh.normals);
-        auto tangents = upload(mesh.tangents);
-        auto uvs = upload(mesh.uvs);
-        auto indices = upload(mesh.indices);
-        for (auto *created : {&positions, &normals, &tangents, &uvs}) {
-            if (!*created) {
-                return Err(std::move(*created).unwrap_err());
-            }
+/// Uploads the ranges of `attribute` written since `revision`, or all of it when those are unknown; counts the bytes.
+template <typename T>
+Result<Unit, std::string> writeChanged(DeviceBuffer &buffer, const geometry::MeshAttributes &store,
+                                       const geometry::Attribute<T> &attribute, u64 revision, u64 &bytes) {
+    const std::vector<T> &values = store.get(attribute).unwrap().get();
+    const Option<std::vector<geometry::ChangedRange>> changed = store.changedSince(attribute.name, revision);
+    if (!changed) {
+        bytes += values.size() * sizeof(T);
+        return buffer.write(values);
+    }
+    for (const geometry::ChangedRange &range : changed.unwrap()) {
+        const usize size = (range.last - range.first) * sizeof(T);
+        auto written = buffer.write(range.first * sizeof(T), values.data() + range.first, size);
+        if (!written) {
+            return written;
         }
-        if (!indices) {
-            return Err(std::move(indices).unwrap_err());
+        bytes += size;
+    }
+    return Ok(unit);
+}
+
+/// One mesh's columns as vertex attributes with a row per corner, bound under `group` (`geometry.`, or the nested mesh
+/// of a skinned one) after the pass's binding `prefix`: corner columns as they are and positions gathered from their
+/// points. Rows of corners that are not representatives are never read.
+struct MeshBuffers {
+    std::shared_ptr<DeviceBuffer> position;
+    std::shared_ptr<DeviceBuffer> normal;
+    std::shared_ptr<DeviceBuffer> tangent;
+    std::shared_ptr<DeviceBuffer> uv0;
+    std::shared_ptr<DeviceBuffer> indices;
+    u64 corners{};
+    /// What the buffers hold: the revisions of position, normal, tangent and uv0, and the indices.
+    std::array<u64, 4> revisions{};
+    std::vector<u32> uploaded_indices;
+
+    static Result<MeshBuffers, std::string> create(const Geometry &geometry) {
+        const geometry::SurfaceMesh &mesh = *geometry.mesh;
+        const geometry::MeshAttributes &store = mesh.attributes();
+        auto buffers = fromRows(
+            gather(mesh.positions(), mesh.cornerPoints()), store.get(attributes::normal).unwrap().get(),
+            store.get(attributes::tangent).unwrap().get(), store.get(attributes::uv0).unwrap().get(), geometry.indices);
+        if (buffers) {
+            buffers.unwrap().revisions = revisionsOf(store);
         }
-        buffers.positions = std::move(positions).unwrap();
-        buffers.normals = std::move(normals).unwrap();
-        buffers.tangents = std::move(tangents).unwrap();
-        buffers.uvs = std::move(uvs).unwrap();
-        buffers.indices = std::move(indices).unwrap();
-        return Ok(std::move(buffers));
+        return buffers;
     }
 
-    Result<Unit, std::string> bind(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
-                                   const std::string &prefix, const std::string &group,
-                                   const GeometrySection &section) const {
-        const program::ProgramParameter *range = program.findParameter(group + "index_range");
-        if (range == nullptr) {
-            return Err("geometry Program has no index range under " + group);
+    /// A single corner for the pass-wide placeholder binding, which every draw's set overrides.
+    static Result<MeshBuffers, std::string> placeholder() {
+        return fromRows({Eigen::Vector3f::Zero()}, {Eigen::Vector3f::UnitZ()},
+                        {Eigen::Vector4f(1.0F, 0.0F, 0.0F, 1.0F)}, {Eigen::Vector2f::Zero()}, {0});
+    }
+
+    /// Uploads what `geometry`, a write of the buffers' geometry, changed: the gathered positions whole when they
+    /// changed, the written ranges of the corner columns, and the indices when they differ. Device uploads are
+    /// queue-ordered, so frames submitted earlier still read the old rows. Returns the bytes uploaded.
+    Result<u64, std::string> update(const Geometry &geometry) {
+        const geometry::SurfaceMesh &mesh = *geometry.mesh;
+        const geometry::MeshAttributes &store = mesh.attributes();
+        u64 bytes = 0;
+        if (store.revision(attributes::position.name) != revisions[0]) {
+            const std::vector<Eigen::Vector3f> gathered = gather(mesh.positions(), mesh.cornerPoints());
+            auto written = position->write(gathered);
+            if (!written) {
+                return Err(std::move(written).unwrap_err());
+            }
+            bytes += gathered.size() * sizeof(Eigen::Vector3f);
         }
-        auto packed = packStruct(*range, {{"first_index", {static_cast<f64>(section.first_index)}},
-                                          {"base_vertex", {static_cast<f64>(section.base_vertex)}}});
-        if (!packed) {
-            return Err(std::move(packed).unwrap_err());
+        for (auto written : {writeChanged(*normal, store, attributes::normal, revisions[1], bytes),
+                             writeChanged(*tangent, store, attributes::tangent, revisions[2], bytes),
+                             writeChanged(*uv0, store, attributes::uv0, revisions[3], bytes)}) {
+            if (!written) {
+                return Err(std::move(written).unwrap_err());
+            }
         }
+        if (geometry.indices != uploaded_indices) {
+            auto written = indices->write(geometry.indices);
+            if (!written) {
+                return Err(std::move(written).unwrap_err());
+            }
+            bytes += geometry.indices.size() * sizeof(u32);
+            uploaded_indices = geometry.indices;
+        }
+        revisions = revisionsOf(store);
+        return Ok(bytes);
+    }
+
+    Result<Unit, std::string> bind(program::ProgramBindingSet &bindings, const std::string &prefix,
+                                   const std::string &group) const {
         const std::string bound_group = prefix + group;
-        for (auto bound :
-             {bindings.bindValue(bound_group + "index_range", packed.unwrap().data(), packed.unwrap().size()),
-              bindings.bind(bound_group + "positions", table(positions, VERNON_DATA_F32, {vertices, 3})),
-              bindings.bind(bound_group + "normals", table(normals, VERNON_DATA_F32, {vertices, 3})),
-              bindings.bind(bound_group + "tangents", table(tangents, VERNON_DATA_F32, {vertices, 4})),
-              bindings.bind(bound_group + "uvs", table(uvs, VERNON_DATA_F32, {vertices, 2})),
-              bindings.bind(bound_group + "indices", table(indices, VERNON_DATA_U32, {index_count}))}) {
+        for (auto bound : {bindings.bind(bound_group + "position", table(position, VERNON_DATA_F32, {corners, 3})),
+                           bindings.bind(bound_group + "normal", table(normal, VERNON_DATA_F32, {corners, 3})),
+                           bindings.bind(bound_group + "tangent", table(tangent, VERNON_DATA_F32, {corners, 4})),
+                           bindings.bind(bound_group + "uv0", table(uv0, VERNON_DATA_F32, {corners, 2}))}) {
             if (!bound) {
                 return bound;
             }
         }
         return Ok(unit);
     }
+
+    program::ProgramIndexedDraw draw(const GeometrySection &section) const { return indexedDraw(indices, section); }
+
+private:
+    static std::array<u64, 4> revisionsOf(const geometry::MeshAttributes &store) {
+        return {store.revision(attributes::position.name), store.revision(attributes::normal.name),
+                store.revision(attributes::tangent.name), store.revision(attributes::uv0.name)};
+    }
+
+    static Result<MeshBuffers, std::string> fromRows(const std::vector<Eigen::Vector3f> &positions,
+                                                     const std::vector<Eigen::Vector3f> &normals,
+                                                     const std::vector<Eigen::Vector4f> &tangents,
+                                                     const std::vector<Eigen::Vector2f> &uvs,
+                                                     const std::vector<u32> &triangle_indices) {
+        MeshBuffers buffers;
+        buffers.corners = positions.size();
+        buffers.uploaded_indices = triangle_indices;
+        auto position = upload(positions, vertex_usage);
+        auto normal = upload(normals, vertex_usage);
+        auto tangent = upload(tangents, vertex_usage);
+        auto uv0 = upload(uvs, vertex_usage);
+        auto indices = upload(triangle_indices, VERNON_RHI_BUFFER_INDEX);
+        for (auto *created : {&position, &normal, &tangent, &uv0, &indices}) {
+            if (!*created) {
+                return Err(std::move(*created).unwrap_err());
+            }
+        }
+        buffers.position = std::move(position).unwrap();
+        buffers.normal = std::move(normal).unwrap();
+        buffers.tangent = std::move(tangent).unwrap();
+        buffers.uv0 = std::move(uv0).unwrap();
+        buffers.indices = std::move(indices).unwrap();
+        return Ok(std::move(buffers));
+    }
 };
 
-/// Device joint influences of one skinned mesh.
+/// The joint influences of one skinned mesh's points, gathered to its corners like the positions.
 struct SkinBuffers {
     std::shared_ptr<DeviceBuffer> joints;
     std::shared_ptr<DeviceBuffer> weights;
 
-    static Result<SkinBuffers, std::string> create(const SkinStreams &skin) {
-        auto joints = upload(skin.joints);
+    static Result<SkinBuffers, std::string> create(const geometry::SurfaceMesh &mesh) {
+        const geometry::MeshAttributes &store = mesh.attributes();
+        auto joints =
+            upload(gather(store.get(attributes::joint_indices).unwrap().get(), mesh.cornerPoints()), vertex_usage);
         if (!joints) {
             return Err(std::move(joints).unwrap_err());
         }
-        auto weights = upload(skin.weights);
+        auto weights =
+            upload(gather(store.get(attributes::joint_weights).unwrap().get(), mesh.cornerPoints()), vertex_usage);
         if (!weights) {
             return Err(std::move(weights).unwrap_err());
         }
         return Ok(SkinBuffers{std::move(joints).unwrap(), std::move(weights).unwrap()});
     }
 };
+
+/// geometry.py's `SkinnedMesh.bones`: texel (row, joint) is that row of the joint's row-major matrix.
+Result<Texture2D, std::string> boneTexture(const SkinPose &pose) {
+    Texture2DDescriptor descriptor;
+    descriptor.size = {4, pose.jointCount()};
+    descriptor.format = TextureFormat::RGBA32Float;
+    Texture2DUploadDescriptor upload;
+    upload.size = descriptor.size;
+    upload.data_type = TextureDataType::Float32;
+    upload.data = pose.bones.data();
+    Texture2D bones;
+    auto created = bones.createTexture(defaultResidentStorage(), descriptor, {&upload, 1});
+    if (!created) {
+        return Err("bones of " + std::to_string(pose.jointCount()) + " joints: " + created.unwrap_err());
+    }
+    return Ok(std::move(bones));
+}
+
+/// The shared grid of one terrain resolution, bound as geometry.py's `Terrain.grid`.
+struct TerrainGridBuffers {
+    std::shared_ptr<DeviceBuffer> coordinates;
+    std::shared_ptr<DeviceBuffer> indices;
+    u64 vertex_count{};
+
+    static Result<TerrainGridBuffers, std::string> create(u32 resolution) {
+        const TerrainGrid grid = makeTerrainGrid(resolution);
+        auto coordinates = upload(grid.coordinates, vertex_usage);
+        if (!coordinates) {
+            return Err(std::move(coordinates).unwrap_err());
+        }
+        auto indices = upload(grid.indices, VERNON_RHI_BUFFER_INDEX);
+        if (!indices) {
+            return Err(std::move(indices).unwrap_err());
+        }
+        return Ok(
+            TerrainGridBuffers{std::move(coordinates).unwrap(), std::move(indices).unwrap(), grid.coordinates.size()});
+    }
+
+    program::ProgramIndexedDraw draw(const GeometrySection &section) const { return indexedDraw(indices, section); }
+};
+
+template <typename Texel>
+Result<Texture2D, std::string> patchTexture(const std::vector<Texel> &texels, u32 side, TextureFormat format,
+                                            TextureDataFormat data_format, TextureDataType data_type) {
+    Texture2DDescriptor descriptor;
+    descriptor.size = {side, side};
+    descriptor.format = format;
+    Texture2DUploadDescriptor upload;
+    upload.size = descriptor.size;
+    upload.data_format = data_format;
+    upload.data_type = data_type;
+    upload.data = texels.data();
+    Texture2D texture;
+    auto created = texture.createTexture(defaultResidentStorage(), descriptor, {&upload, 1});
+    if (!created) {
+        return Err("terrain patch texture of side " + std::to_string(side) + ": " + created.unwrap_err());
+    }
+    return Ok(std::move(texture));
+}
+
+StructFields terrainPatchFields(const TerrainPatch &patch, const TerrainHeightCodes &heights) {
+    return {{"face_a", xyz0(patch.face.col(0))},
+            {"face_b", xyz0(patch.face.col(1))},
+            {"face_normal", xyz0(patch.face.col(2))},
+            {"center_extent", {patch.center.x(), patch.center.y(), patch.extent, 0.0}},
+            {"radius", {patch.radius}},
+            {"skirt_depth", {patch.skirt_depth}},
+            {"height_min", {heights.min}},
+            {"height_max", {heights.max}},
+            {"resolution", {static_cast<f64>(patch.resolution)}}};
+}
+
+/// Layer coordinates are face coordinates scaled by the radius, so they run continuously across a face's patches.
+StructFields terrainLayerFields(const TerrainPatch &patch) {
+    const Eigen::Vector2d corner = (patch.center.array() - (patch.extent / 2.0)) * patch.radius;
+    const auto wrap = [](f64 value) {
+        const f64 wrapped = std::fmod(value, terrain_layer_period);
+        return wrapped < 0.0 ? wrapped + terrain_layer_period : wrapped;
+    };
+    return {{"origin", {wrap(corner.x()), wrap(corner.y())}}, {"extent", {patch.extent * patch.radius}}};
+}
 
 Result<std::vector<u8>, std::string> objectConstants(const program::ProgramParameter &parameter,
                                                      const RenderProxy &proxy) {
@@ -236,7 +405,7 @@ Result<Unit, std::string> bindMaterial(program::ProgramBindingSet &bindings, con
         }
     }
     for (const auto &image : compiled.unwrap().images()) {
-        auto resolved = resources.image(image.texture);
+        auto resolved = resources.image(image.texture, image.dimension);
         if (!resolved) {
             return Err(std::move(resolved).unwrap_err());
         }
@@ -276,7 +445,7 @@ Result<Unit, std::string> bindOpacityMask(program::ProgramBindingSet &bindings,
     if (!texture) {
         return Err("opacity mask texture " + mask.texture.string() + ": " + texture.unwrap_err());
     }
-    auto image = resources.image(mask.texture);
+    auto image = resources.image(mask.texture, VERNON_TEXTURE_2D);
     if (!image) {
         return Err(std::move(image).unwrap_err());
     }
@@ -326,27 +495,49 @@ struct ScenePasses::State {
 
     using PreparedPipeline = ConformedProgram;
 
+    /// One terrain patch's textures over the shared grid of its resolution.
+    struct TerrainMirror {
+        std::shared_ptr<const TerrainGridBuffers> grid;
+        Texture2D heights;
+        Texture2D weights;
+        /// The `geometry_data.*` set of the kind's color pipelines, sealed for the forward placeholder material's.
+        Sealed surface_data;
+    };
+
     struct GeometryMirror {
         GeometryHandle handle;
         u64 revision{};
+        /// The row's `Geometry::writes` the buffers hold.
+        u64 writes{};
         GeometryKind kind{};
         std::vector<GeometrySection> sections;
         u32 joint_count{};
-        MeshBuffers buffers;
+        /// Present exactly for the mesh kinds.
+        Option<MeshBuffers> buffers;
         /// Present exactly for skinned meshes.
         Option<SkinBuffers> skin;
-        /// Static meshes only: a skinned mesh's sets also bind its proxy's pose, so they live in `PoseMirror`.
-        std::vector<Sealed> section_sets;
+        /// Present exactly for terrain.
+        Option<TerrainMirror> terrain;
+        /// The geometry set every section draws with; not for skinned meshes, whose set also binds the proxy's pose
+        /// and so lives in `PoseMirror`.
+        Sealed set;
+
+        program::ProgramIndexedDraw draw(const GeometrySection &section) const {
+            return terrain ? terrain->grid->draw(section) : buffers->draw(section);
+        }
+
+        /// What the color passes bind for the kind's fragment-stage surface data; mesh kinds read none.
+        Sealed surfaceData() const { return terrain ? terrain->surface_data : nullptr; }
     };
 
-    /// The bones and per-section geometry sets of one skinned proxy, current while its pose, geometry handle and
-    /// geometry revision are the ones recorded here.
+    /// The bones and geometry set of one skinned proxy, current while its pose, geometry handle and geometry revision
+    /// are the ones recorded here.
     struct PoseMirror {
         std::shared_ptr<const SkinPose> pose;
         GeometryHandle geometry;
         u64 geometry_revision{};
-        std::shared_ptr<DeviceBuffer> bones;
-        std::vector<Sealed> section_sets;
+        Texture2D bones;
+        Sealed set;
     };
 
     struct MaterialMirror {
@@ -373,7 +564,9 @@ struct ScenePasses::State {
         Sealed material;
         Sealed geometry;
         Sealed object;
-        u32 vertices{};
+        /// The geometry's `surfaceData` in the color passes; null in the other passes.
+        Sealed geometry_data;
+        program::ProgramIndexedDraw indexed;
         /// The debug group of the material instance in the color passes; null in the other passes.
         const std::string *group{};
         /// The cascade a shadow pass draw renders into; null in the other passes.
@@ -401,6 +594,8 @@ struct ScenePasses::State {
 
     std::map<PipelineKey, PreparedPipeline> pipelines;
     std::vector<Option<GeometryMirror>> geometry_mirror;
+    // By resolution; patches share them, and the few resolutions a planet uses stay resident.
+    std::map<u32, std::shared_ptr<const TerrainGridBuffers>> terrain_grids;
     std::vector<Option<MaterialMirror>> material_mirror;
     std::vector<Sealed> object_sets;
     // By proxy slot, like `object_sets`.
@@ -434,13 +629,13 @@ struct ScenePasses::State {
         if (const auto found = pipelines.find(key); found != pipelines.end()) {
             return Ok<const PreparedPipeline *>(&found->second);
         }
-        auto variant = programVariant(kind, surface);
+        auto variant = material::materialProgramVariant(geometryIdentity(kind), surface);
         if (!variant) {
             return Err(std::move(variant).unwrap_err());
         }
         auto conformed = conformProgram(*graph, graphPass(pass), bundle, std::move(variant).unwrap());
         if (!conformed) {
-            return Err("geometry " + std::string(geometryIdentity(kind)) + ": " + conformed.unwrap_err());
+            return Err("geometry " + std::string(geometryIdentity(kind).geometry) + ": " + conformed.unwrap_err());
         }
         ++telemetry.pipeline_builds;
         const auto inserted = pipelines.emplace(key, std::move(conformed).unwrap());
@@ -490,7 +685,8 @@ struct ScenePasses::State {
     Result<GraphPassDesc, std::string> passDesc(ScenePass pass, FrameStage stage) const {
         const MaterialInstanceTable::Instance &placeholder = placeholder_materials[index(pass)];
         const material::Material *material = placeholder != nullptr ? &placeholder->material() : nullptr;
-        auto variant = programVariant(GeometryKind::StaticMesh, material != nullptr ? &material->surface() : nullptr);
+        auto variant = material::materialProgramVariant(material::static_mesh_geometry,
+                                                        material != nullptr ? &material->surface() : nullptr);
         if (!variant) {
             return Err(std::move(variant).unwrap_err());
         }
@@ -523,13 +719,7 @@ struct ScenePasses::State {
                 return loaded;
             }
         }
-        StaticMeshData mesh;
-        mesh.positions = {0.0F, 0.0F, 0.0F};
-        mesh.normals = {0.0F, 0.0F, 1.0F};
-        mesh.tangents = {1.0F, 0.0F, 0.0F, 1.0F};
-        mesh.uvs = {0.0F, 0.0F};
-        mesh.indices = {0};
-        auto buffers = MeshBuffers::create(mesh);
+        auto buffers = MeshBuffers::placeholder();
         if (!buffers) {
             return Err(std::move(buffers).unwrap_err());
         }
@@ -538,11 +728,9 @@ struct ScenePasses::State {
                                             std::array<u32, 3>{shadow_atlas.extent[0], shadow_atlas.extent[1], 1},
                                             TextureLifetime::Frame, true});
         // Per-draw groups bind placeholders that every draw's sets override (frame_graph.md section 8, decision 1).
-        const PlaceholderBinder geometry_placeholder = [this](program::ProgramBindingSet &bindings,
-                                                              const program::ProgramExecutable &program,
-                                                              const std::string &prefix) {
-            return placeholder_mesh.bind(bindings, program, prefix, geometry_group, {});
-        };
+        const PlaceholderBinder geometry_placeholder =
+            [this](program::ProgramBindingSet &bindings, const program::ProgramExecutable &,
+                   const std::string &prefix) { return placeholder_mesh.bind(bindings, prefix, geometry_group); };
         const auto material_placeholder = [this](ScenePass pass) -> PlaceholderBinder {
             return [this, pass](program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
                                 const std::string &prefix) {
@@ -702,50 +890,153 @@ struct ScenePasses::State {
         return Ok(unit);
     }
 
+    Result<std::shared_ptr<const TerrainGridBuffers>, std::string> terrainGrid(u32 resolution) {
+        if (const auto found = terrain_grids.find(resolution); found != terrain_grids.end()) {
+            return Ok(found->second);
+        }
+        auto created = TerrainGridBuffers::create(resolution);
+        if (!created) {
+            return Err(std::move(created).unwrap_err());
+        }
+        auto grid = std::make_shared<const TerrainGridBuffers>(std::move(created).unwrap());
+        terrain_grids.emplace(resolution, grid);
+        return Ok(std::move(grid));
+    }
+
+    /// Binds the patch's `geometry.*` endpoints into `set` of the terrain depth pipeline and seals its
+    /// `geometry_data.*` set.
+    Result<TerrainMirror, std::string> mirrorTerrain(const TerrainPatch &patch, const PreparedPipeline &depth,
+                                                     program::ProgramBindingSet &set) {
+        auto grid = terrainGrid(patch.resolution);
+        if (!grid) {
+            return Err(std::move(grid).unwrap_err());
+        }
+        const TerrainHeightCodes height_codes = encodeTerrainHeights(patch);
+        auto heights = patchTexture(height_codes.codes, patch.resolution + 1, TextureFormat::R8UNorm,
+                                    TextureDataFormat::R, TextureDataType::UInt8);
+        if (!heights) {
+            return Err(std::move(heights).unwrap_err());
+        }
+        auto weights = patchTexture(patch.layer_weights, patch.resolution, TextureFormat::RGBA8UNorm,
+                                    TextureDataFormat::RGBA, TextureDataType::UInt8);
+        if (!weights) {
+            return Err(std::move(weights).unwrap_err());
+        }
+        TerrainMirror mirror{std::move(grid).unwrap(), std::move(heights).unwrap(), std::move(weights).unwrap(),
+                             nullptr};
+        const program::ProgramParameter *constants = depth.program->findParameter(terrain_patch_constants);
+        if (constants == nullptr) {
+            return Err("terrain depth Program has no patch constants");
+        }
+        auto packed = packStruct(*constants, terrainPatchFields(patch, height_codes));
+        if (!packed) {
+            return Err(std::move(packed).unwrap_err());
+        }
+        auto height_image = programImageBinding(mirror.heights);
+        if (!height_image) {
+            return Err(std::move(height_image).unwrap_err());
+        }
+        const TerrainGridBuffers &shared = *mirror.grid;
+        for (auto bound :
+             {set.bind("geometry.grid", table(shared.coordinates, VERNON_DATA_F32, {shared.vertex_count, 3})),
+              set.bindValue(terrain_patch_constants, packed.unwrap().data(), packed.unwrap().size()),
+              set.bind("geometry.heights", height_image.unwrap())}) {
+            if (!bound) {
+                return Err(std::move(bound).unwrap_err());
+            }
+        }
+        auto color = colorPipeline(placeholder_materials[index(ScenePass::Forward)]->material(), GeometryKind::Terrain);
+        if (!color) {
+            return Err(std::move(color).unwrap_err());
+        }
+        const program::ProgramParameter *layers = color.unwrap()->program->findParameter(terrain_layer_constants);
+        if (layers == nullptr) {
+            return Err("terrain forward Program has no layer constants");
+        }
+        auto layer_packed = packStruct(*layers, terrainLayerFields(patch));
+        if (!layer_packed) {
+            return Err(std::move(layer_packed).unwrap_err());
+        }
+        auto weight_image = programImageBinding(mirror.weights);
+        if (!weight_image) {
+            return Err(std::move(weight_image).unwrap_err());
+        }
+        SamplerDescriptor2D clamped;
+        clamped.address_modes = {SamplerAddressMode::ClampToEdge, SamplerAddressMode::ClampToEdge};
+        auto sampler = resources->sampler(clamped);
+        if (!sampler) {
+            return Err(std::move(sampler).unwrap_err());
+        }
+        program::ProgramBindingSet data(color.unwrap()->program);
+        for (auto bound :
+             {data.bindValue(terrain_layer_constants, layer_packed.unwrap().data(), layer_packed.unwrap().size()),
+              data.bind("geometry_data.weights", weight_image.unwrap()),
+              data.bind("geometry_data.weight_sampler", sampler.unwrap())}) {
+            if (!bound) {
+                return Err(std::move(bound).unwrap_err());
+            }
+        }
+        auto sealed = seal(data, *color.unwrap());
+        if (!sealed) {
+            return Err(std::move(sealed).unwrap_err());
+        }
+        mirror.surface_data = std::move(sealed).unwrap();
+        return Ok(std::move(mirror));
+    }
+
     Result<GeometryMirror, std::string> mirrorGeometry(const GeometryTable::Row &row) {
         auto pipeline = depthPipeline(row.value.kind);
         if (!pipeline) {
             return Err(std::move(pipeline).unwrap_err());
         }
-        auto buffers = MeshBuffers::create(*row.value.mesh);
-        if (!buffers) {
-            return Err(std::move(buffers).unwrap_err());
-        }
         GeometryMirror mirror{row.handle,
                               row.revision,
+                              row.value.writes,
                               row.value.kind,
                               row.value.sections,
                               row.value.jointCount(),
-                              std::move(buffers).unwrap(),
                               none,
-                              {}};
+                              none,
+                              none,
+                              nullptr};
         ++telemetry.geometry_uploads;
-        if (row.value.skin != nullptr) {
-            auto skin = SkinBuffers::create(*row.value.skin);
-            if (!skin) {
-                return Err(std::move(skin).unwrap_err());
+        // Sealed for the depth pipeline; every color pipeline of the kind reads the same `geometry.*` endpoints, so
+        // it serves them too.
+        program::ProgramBindingSet set(pipeline.unwrap()->program);
+        if (row.value.kind == GeometryKind::Terrain) {
+            auto terrain = mirrorTerrain(*row.value.terrain, *pipeline.unwrap(), set);
+            if (!terrain) {
+                return Err(std::move(terrain).unwrap_err());
             }
-            mirror.skin = std::move(skin).unwrap();
-            return Ok(std::move(mirror));
-        }
-        // One set per section, sealed for the depth pipeline; every color pipeline of the kind reads the same
-        // `geometry.*` endpoints, so it serves them too.
-        for (const GeometrySection &section : row.value.sections) {
-            program::ProgramBindingSet set(pipeline.unwrap()->program);
-            auto bound = mirror.buffers.bind(set, *pipeline.unwrap()->program, "", geometry_group, section);
+            mirror.terrain = std::move(terrain).unwrap();
+        } else {
+            auto buffers = MeshBuffers::create(row.value);
+            if (!buffers) {
+                return Err(std::move(buffers).unwrap_err());
+            }
+            mirror.buffers = std::move(buffers).unwrap();
+            if (row.value.kind == GeometryKind::SkinnedMesh) {
+                auto skin = SkinBuffers::create(*row.value.mesh);
+                if (!skin) {
+                    return Err(std::move(skin).unwrap_err());
+                }
+                mirror.skin = std::move(skin).unwrap();
+                return Ok(std::move(mirror));
+            }
+            auto bound = mirror.buffers->bind(set, "", geometry_group);
             if (!bound) {
                 return Err(std::move(bound).unwrap_err());
             }
-            auto sealed = seal(set, *pipeline.unwrap());
-            if (!sealed) {
-                return Err(std::move(sealed).unwrap_err());
-            }
-            mirror.section_sets.push_back(std::move(sealed).unwrap());
         }
+        auto sealed = seal(set, *pipeline.unwrap());
+        if (!sealed) {
+            return Err(std::move(sealed).unwrap_err());
+        }
+        mirror.set = std::move(sealed).unwrap();
         return Ok(std::move(mirror));
     }
 
-    /// A new bones buffer per pose: the sets retain the old one until the frames that read it retire.
+    /// A new bones texture per pose: the sets retain the old one until the frames that read it retire.
     Result<PoseMirror, std::string> mirrorPose(const RenderProxy &proxy, const GeometryMirror &mesh) {
         if (proxy.pose == nullptr || proxy.pose->jointCount() < mesh.joint_count) {
             return Err("skinned render proxy needs a pose of at least " + std::to_string(mesh.joint_count) + " joints");
@@ -754,44 +1045,44 @@ struct ScenePasses::State {
         if (!pipeline) {
             return Err(std::move(pipeline).unwrap_err());
         }
-        auto bones = upload(proxy.pose->bones);
+        auto bones = boneTexture(*proxy.pose);
         if (!bones) {
             return Err(std::move(bones).unwrap_err());
         }
-        PoseMirror mirror{proxy.pose, proxy.geometry, mesh.revision, std::move(bones).unwrap(), {}};
-        const program::ProgramExecutable &program = *pipeline.unwrap()->program;
-        const u64 vertices = mesh.buffers.vertices;
-        for (const GeometrySection &section : mesh.sections) {
-            program::ProgramBindingSet set(pipeline.unwrap()->program);
-            auto bound = mesh.buffers.bind(set, program, "", skinned_mesh_group, section);
-            if (!bound) {
-                return Err(std::move(bound).unwrap_err());
-            }
-            for (auto skin_bound :
-                 {set.bind("geometry.joints", table(mesh.skin->joints, VERNON_DATA_U32, {vertices, 4})),
-                  set.bind("geometry.weights", table(mesh.skin->weights, VERNON_DATA_F32, {vertices, 4})),
-                  set.bind("geometry.bones", table(mirror.bones, VERNON_DATA_F32, {proxy.pose->jointCount(), 4, 4}))}) {
-                if (!skin_bound) {
-                    return Err(std::move(skin_bound).unwrap_err());
-                }
-            }
-            auto sealed = seal(set, *pipeline.unwrap());
-            if (!sealed) {
-                return Err(std::move(sealed).unwrap_err());
-            }
-            mirror.section_sets.push_back(std::move(sealed).unwrap());
+        PoseMirror mirror{proxy.pose, proxy.geometry, mesh.revision, std::move(bones).unwrap(), nullptr};
+        auto image = programImageBinding(mirror.bones);
+        if (!image) {
+            return Err(std::move(image).unwrap_err());
         }
+        const u64 corners = mesh.buffers->corners;
+        program::ProgramBindingSet set(pipeline.unwrap()->program);
+        auto bound = mesh.buffers->bind(set, "", skinned_mesh_group);
+        if (!bound) {
+            return Err(std::move(bound).unwrap_err());
+        }
+        for (auto skin_bound : {set.bind("geometry.joints", table(mesh.skin->joints, VERNON_DATA_I32, {corners, 4})),
+                                set.bind("geometry.weights", table(mesh.skin->weights, VERNON_DATA_F32, {corners, 4})),
+                                set.bind("geometry.bones", image.unwrap())}) {
+            if (!skin_bound) {
+                return Err(std::move(skin_bound).unwrap_err());
+            }
+        }
+        auto sealed = seal(set, *pipeline.unwrap());
+        if (!sealed) {
+            return Err(std::move(sealed).unwrap_err());
+        }
+        mirror.set = std::move(sealed).unwrap();
         ++telemetry.pose_uploads;
         return Ok(std::move(mirror));
     }
 
-    /// The per-section geometry sets `proxy` draws with, bringing its pose mirror up to date first if it is skinned.
-    Result<const std::vector<Sealed> *, std::string> sectionSets(const RenderProxy &proxy, const GeometryMirror &mesh) {
+    /// The geometry set `proxy` draws with, bringing its pose mirror up to date first if it is skinned.
+    Result<const Sealed *, std::string> geometrySet(const RenderProxy &proxy, const GeometryMirror &mesh) {
         if (mesh.kind != GeometryKind::SkinnedMesh) {
             if (proxy.pose != nullptr) {
                 return Err("render proxy poses a geometry that is not skinned");
             }
-            return Ok<const std::vector<Sealed> *>(&mesh.section_sets);
+            return Ok<const Sealed *>(&mesh.set);
         }
         if (pose_mirror.size() <= proxy.handle.index) {
             pose_mirror.resize(proxy.handle.index + 1);
@@ -805,7 +1096,7 @@ struct ScenePasses::State {
             }
             entry = std::move(mirrored).unwrap();
         }
-        return Ok<const std::vector<Sealed> *>(&entry->section_sets);
+        return Ok<const Sealed *>(&entry->set);
     }
 
     Result<MaterialMirror, std::string> mirrorMaterial(const MaterialInstanceTable::Row &row) {
@@ -870,11 +1161,33 @@ struct ScenePasses::State {
         return Ok(unit);
     }
 
+    /// Runs after `synchronize`, so every row has a mirror and only rows written since then differ in writes.
+    Result<Unit, std::string> writeDynamicGeometry() {
+        for (const GeometryTable::Row &row : geometry->rows()) {
+            GeometryMirror &mirror = *geometry_mirror[row.handle.index];
+            if (mirror.writes == row.value.writes) {
+                continue;
+            }
+            auto written = mirror.buffers->update(row.value);
+            if (!written) {
+                return Err(std::move(written).unwrap_err());
+            }
+            mirror.writes = row.value.writes;
+            ++telemetry.geometry_writes;
+            telemetry.geometry_write_bytes += written.unwrap();
+        }
+        return Ok(unit);
+    }
+
     Result<Unit, std::string> synchronizeTables() {
         auto geometry_synced = synchronize(geometry_mirror, *geometry,
                                            [this](const GeometryTable::Row &row) { return mirrorGeometry(row); });
         if (!geometry_synced) {
             return geometry_synced;
+        }
+        auto written = writeDynamicGeometry();
+        if (!written) {
+            return written;
         }
         return synchronize(material_mirror, *materials,
                            [this](const MaterialInstanceTable::Row &row) { return mirrorMaterial(row); });
@@ -911,10 +1224,13 @@ struct ScenePasses::State {
             "shadows", shadowFields(cascades, shadow_atlas, shadow_settings.resolution, shadows));
     }
 
-    Result<Unit, std::string> collectDraws(const FrameView &view) {
+    void clearDraws() {
         for (std::vector<Draw> &pass_draws : draws) {
             pass_draws.clear();
         }
+    }
+
+    Result<Unit, std::string> collectDraws(const FrameView &view) {
         const auto planes = frustumPlanes(view.viewProjection());
         for (const RenderProxy &proxy : scene->proxies()) {
             if (!hasFlags(proxy.flags, ProxyFlags::Visible)) {
@@ -939,10 +1255,11 @@ struct ScenePasses::State {
                 return Err("render proxy has no object set; the scene delta was consumed elsewhere");
             }
             const Sealed &object = object_sets[proxy.handle.index];
-            auto geometry_sets = sectionSets(proxy, mesh);
-            if (!geometry_sets) {
-                return Err(std::move(geometry_sets).unwrap_err());
+            auto found_set = geometrySet(proxy, mesh);
+            if (!found_set) {
+                return Err(std::move(found_set).unwrap_err());
             }
+            const Sealed &geometry_set = *found_set.unwrap();
             section_materials.clear();
             bool has_opaque_section = false;
             for (u32 section = 0; section < proxy.sections.count; ++section) {
@@ -968,8 +1285,7 @@ struct ScenePasses::State {
             }
             for (u32 section = 0; section < proxy.sections.count; ++section) {
                 const MaterialMirror &material = *section_materials[section];
-                const u32 vertices = mesh.sections[section].index_count;
-                const Sealed &geometry_set = (*geometry_sets.unwrap())[section];
+                const program::ProgramIndexedDraw indexed = mesh.draw(mesh.sections[section]);
                 const material::Material &surface = material.instance->material();
                 if (colorPass(surface.blend()).pass == ScenePass::Translucent) {
                     if (in_view) {
@@ -978,8 +1294,8 @@ struct ScenePasses::State {
                             return Err(std::move(blended).unwrap_err());
                         }
                         passDraws(ScenePass::Translucent)
-                            .push_back({blended.unwrap(), material.set, geometry_set, object, vertices,
-                                        &material.instance->id().string(), nullptr, offset.squaredNorm(),
+                            .push_back({blended.unwrap(), material.set, geometry_set, object, mesh.surfaceData(),
+                                        indexed, &material.instance->id().string(), nullptr, offset.squaredNorm(),
                                         (static_cast<u64>(proxy.handle.index) << 32U) | section});
                     }
                     continue;
@@ -994,7 +1310,7 @@ struct ScenePasses::State {
                     }
                     for (usize cast = 0; cast < cast_count; ++cast) {
                         passDraws(ScenePass::Shadow)
-                            .push_back({shadow.unwrap(), material.mask, geometry_set, object, vertices, nullptr,
+                            .push_back({shadow.unwrap(), material.mask, geometry_set, object, nullptr, indexed, nullptr,
                                         casts_into[cast]});
                     }
                 }
@@ -1009,9 +1325,10 @@ struct ScenePasses::State {
                 if (!forward) {
                     return Err(std::move(forward).unwrap_err());
                 }
-                passDraws(ScenePass::Depth).push_back({depth.unwrap(), material.mask, geometry_set, object, vertices});
+                passDraws(ScenePass::Depth)
+                    .push_back({depth.unwrap(), material.mask, geometry_set, object, nullptr, indexed});
                 passDraws(ScenePass::Forward)
-                    .push_back({forward.unwrap(), material.set, geometry_set, object, vertices,
+                    .push_back({forward.unwrap(), material.set, geometry_set, object, mesh.surfaceData(), indexed,
                                 &material.instance->id().string()});
             }
         }
@@ -1033,7 +1350,7 @@ struct ScenePasses::State {
         const std::string *group = nullptr;
         const ShadowTile *tile = nullptr;
         const Sealed no_set;
-        std::array<const program::ProgramSealedBindingSet *, 4> bound{};
+        std::array<const program::ProgramSealedBindingSet *, 5> bound{};
         for (const Draw &draw : pass_draws) {
             if (draw.tile != tile) {
                 tile = draw.tile;
@@ -1056,7 +1373,7 @@ struct ScenePasses::State {
                 recording.bindPipeline(pipeline->pipeline);
                 bound = {};
             }
-            const std::array<const Sealed *, 4> sets{&draw.material, &draw.geometry, &draw.object,
+            const std::array<const Sealed *, 5> sets{&draw.material, &draw.geometry, &draw.geometry_data, &draw.object,
                                                      tile != nullptr ? &tile->set : &no_set};
             for (usize slot = 0; slot < sets.size(); ++slot) {
                 if (*sets[slot] != nullptr && sets[slot]->get() != bound[slot]) {
@@ -1064,7 +1381,7 @@ struct ScenePasses::State {
                     bound[slot] = sets[slot]->get();
                 }
             }
-            recording.draw({draw.vertices});
+            recording.drawIndexed(draw.indexed);
         }
         if (group != nullptr) {
             recording.popDebugGroup();
@@ -1073,6 +1390,9 @@ struct ScenePasses::State {
     }
 
     Result<Unit, std::string> prepareFrame(const FrameInputs &inputs) {
+        // Draws hold the sets of the frame that collected them, which the steps below may remove; a frame that fails
+        // before collecting all of its draws keeps none.
+        clearDraws();
         // Removals and object sets come first: draws are collected from the mirrors these steps bring up to date.
         auto consumed = consumeScene();
         if (!consumed) {
@@ -1088,6 +1408,7 @@ struct ScenePasses::State {
         }
         auto collected = collectDraws(inputs.view);
         if (!collected) {
+            clearDraws();
             return collected;
         }
         auto shadow_values = updateShadowValues(inputs.lighting.shadows);
@@ -1108,47 +1429,61 @@ struct ScenePasses::State {
             return Err("scene passes are not linked");
         }
         std::array<std::unordered_set<const PreparedPipeline *>, scene_pass_count> pass_pipelines;
+        std::unordered_set<const PreparedPipeline *> terrain_pipelines;
         for (const auto &[key, pipeline] : pipelines) {
             if (pipeline.program == nullptr || pipeline.pipeline == nullptr) {
                 return Err("frame pipeline cache holds an unprepared pipeline");
             }
             pass_pipelines[index(key.pass)].insert(&pipeline);
+            if (key.kind == GeometryKind::Terrain) {
+                terrain_pipelines.insert(&pipeline);
+            }
+        }
+        for (const auto &[resolution, grid] : terrain_grids) {
+            if (grid == nullptr || grid->coordinates == nullptr || grid->indices == nullptr ||
+                grid->indices->byteSize() != terrainGridIndexCount(resolution) * sizeof(u32)) {
+                return Err("terrain grid of resolution " + std::to_string(resolution) + " is inconsistent");
+            }
         }
         std::unordered_set<const program::ProgramSealedBindingSet *> geometry_sets;
+        std::unordered_set<const program::ProgramSealedBindingSet *> surface_sets;
         for (usize slot = 0; slot < geometry_mirror.size(); ++slot) {
             const Option<GeometryMirror> &entry = geometry_mirror[slot];
             if (!entry) {
                 continue;
             }
             const bool skinned = entry->kind == GeometryKind::SkinnedMesh;
+            const bool terrain = entry->kind == GeometryKind::Terrain;
+            const bool buffers_valid = terrain ? !entry->buffers.has_value()
+                                               : entry->buffers.has_value() && entry->buffers->position != nullptr &&
+                                                     entry->buffers->indices != nullptr;
+            const bool terrain_valid = terrain
+                                           ? entry->terrain.has_value() && entry->terrain->grid != nullptr &&
+                                                 entry->terrain->heights.valid() && entry->terrain->weights.valid() &&
+                                                 entry->terrain->surface_data != nullptr
+                                           : !entry->terrain.has_value();
             if (entry->handle.index != slot || skinned != entry->skin.has_value() ||
-                entry->section_sets.size() != (skinned ? 0 : entry->sections.size()) ||
-                entry->buffers.positions == nullptr || entry->buffers.indices == nullptr) {
+                skinned != (entry->set == nullptr) || !buffers_valid || !terrain_valid) {
                 return Err("geometry mirror row is inconsistent");
             }
             if (pipelines.count({ScenePass::Depth, depth_bundle, entry->kind}) == 0) {
                 return Err("geometry kind has no prepared depth pipeline");
             }
-            for (const Sealed &set : entry->section_sets) {
-                if (set == nullptr) {
-                    return Err("geometry section has no binding set");
-                }
-                geometry_sets.insert(set.get());
+            if (entry->set != nullptr) {
+                geometry_sets.insert(entry->set.get());
+            }
+            if (terrain) {
+                surface_sets.insert(entry->terrain->surface_data.get());
             }
         }
         for (const Option<PoseMirror> &entry : pose_mirror) {
             if (!entry) {
                 continue;
             }
-            if (entry->pose == nullptr || entry->bones == nullptr) {
-                return Err("pose mirror row has no pose or bones");
+            if (entry->pose == nullptr || !entry->bones.valid() || entry->set == nullptr) {
+                return Err("pose mirror row has no pose, bones or geometry set");
             }
-            for (const Sealed &set : entry->section_sets) {
-                if (set == nullptr) {
-                    return Err("skinned geometry section has no binding set");
-                }
-                geometry_sets.insert(set.get());
-            }
+            geometry_sets.insert(entry->set.get());
         }
         std::unordered_set<const program::ProgramSealedBindingSet *> material_sets;
         std::unordered_set<const program::ProgramSealedBindingSet *> mask_sets;
@@ -1227,6 +1562,12 @@ struct ScenePasses::State {
                 if (geometry_sets.count(draw.geometry.get()) == 0 || live_objects.count(draw.object.get()) == 0 ||
                     !material_live) {
                     return Err("a recorded draw lacks a live geometry, object, material or mask set");
+                }
+                const bool reads_surface_data = color && terrain_pipelines.count(draw.pipeline) != 0;
+                if (reads_surface_data ? surface_sets.count(draw.geometry_data.get()) == 0
+                                       : draw.geometry_data != nullptr) {
+                    return Err(std::string("a ") + pass_labels[pass] +
+                               " draw must bind a live surface data set exactly when its geometry has one");
                 }
             }
         }

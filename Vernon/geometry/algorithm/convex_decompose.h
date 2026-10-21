@@ -30,7 +30,8 @@ public:
         bool find_best_plane{false};
     };
     ConvexDecomposition(const Parameters &params);
-    void decompose(const SurfaceMesh &mesh);
+    /// The convex pieces V-HACD splits the volume `mesh` encloses into, each a closed hull.
+    Result<std::vector<SurfaceMesh>, std::string> decompose(const SurfaceMesh &mesh) const;
 
 private:
     Parameters params_;

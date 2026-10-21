@@ -35,6 +35,9 @@ Result<std::vector<u8>, std::string> packStruct(const program::ProgramParameter 
             } else if (leaf.dtype == VERNON_DATA_U32) {
                 const auto value = static_cast<u32>(field->second[index]);
                 std::memcpy(target, &value, sizeof(value));
+            } else if (leaf.dtype == VERNON_DATA_I32) {
+                const auto value = static_cast<i32>(field->second[index]);
+                std::memcpy(target, &value, sizeof(value));
             } else {
                 return Err("parameter '" + parameter.name + "." + name + "' has a scalar type the frame does not pack");
             }
@@ -65,8 +68,9 @@ Result<Unit, std::string> setStruct(RenderGraph &graph, std::initializer_list<Gr
     return Ok(unit);
 }
 
-GraphPassDesc fullscreenPass(std::string label, FrameStage stage, std::string program) {
-    return {std::move(label), stage, std::move(program), none, GraphPassKind::Bound, 3};
+GraphPassDesc fullscreenPass(std::string label, FrameStage stage, std::string program,
+                             Option<program::ProgramVariant> variant) {
+    return {std::move(label), stage, std::move(program), std::move(variant), GraphPassKind::Bound, 3};
 }
 
 Result<ConformedProgram, std::string> conformProgram(const RenderGraph &graph, GraphPass pass, const std::string &id,

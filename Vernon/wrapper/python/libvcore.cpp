@@ -3,6 +3,7 @@
 #include "src/py_event.h"
 #include "src/py_gui.h"
 #include "src/py_landscape.h"
+#include "src/py_planet_actor.h"
 #include "src/py_robot.h"
 #include "src/py_scene.h"
 #include "src/py_ui_element.h"
@@ -258,6 +259,12 @@ PYBIND11_MODULE(libvcore, m) {
         .def("addObject", &vn::PyScene::addObject)
         .def("addCamera", &vn::PyScene::addCamera)
         .def("render", &vn::PyScene::render);
+    py::class_<vn::PyPlanetActor>(m, "PyPlanetActor")
+        // The planet and the scene must outlive the actor, which removes its objects from the scene when it goes.
+        .def(py::init<vn::PyPlanet *, vn::PyScene *>(), py::keep_alive<1, 2>(), py::keep_alive<1, 3>())
+        .def("update", &vn::PyPlanetActor::update)
+        .def("setTileSelection", &vn::PyPlanetActor::setTileSelection)
+        .def("tileCount", &vn::PyPlanetActor::tileCount);
     py::class_<vn::PyGUI>(m, "PyGUI")
         .def(py::init<>())
         .def("addChild", &vn::PyGUI::addChild)

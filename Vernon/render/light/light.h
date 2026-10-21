@@ -1,6 +1,8 @@
 #ifndef LIGHT_H
 #define LIGHT_H
 
+#include "geometry/common/bound.hpp"
+#include "geometry/common/frustum.hpp"
 #include "macro.h"
 #include "scene/object.h"
 
@@ -33,8 +35,6 @@ public:
         : PointLight(Eigen::Vector3f(0, 100, 100), Eigen::Vector3f(10000, 10000, 10000), attenuation) {}
     PointLight(const Eigen::Vector3f &position, const Eigen::Vector3f &intensity,
                const LightAttenuation &attenuation = LightAttenuation{});
-    NonDeformableMeshComponent *attenuationGeometry();
-    virtual void generateAttenuationGeometry(float limit_intensity);
     Eigen::Vector3f &position() { return _position; }
     Eigen::Vector3f &intensity() { return _intensity; }
     LightAttenuation &attenuation() { return attenuation_param; }
@@ -46,7 +46,6 @@ protected:
     Eigen::Vector3f _intensity;
     // see https://wiki.ogre3d.org/tiki-index.php?page=-Point+Light+Attenuation for information
     LightAttenuation attenuation_param;
-    NonDeformableMeshComponent *comp{nullptr};
 };
 
 class DirectionalLight : public Light {

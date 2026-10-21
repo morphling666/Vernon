@@ -5,13 +5,16 @@ list(
     EXCLUDE
     REGEX
     ".*_fuzz_target\\.cpp$")
-list(REMOVE_ITEM TEST_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/render_scene_test.cpp")
+list(
+    REMOVE_ITEM
+    TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/render_scene_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/terrain_patch_test.cpp")
 
 # Create an executable for the tests
 add_executable(RenderUnitTests ${TEST_SOURCES})
 
-# Link the test executable against GoogleTest and your target library (utils in this case)
-target_link_libraries(RenderUnitTests VCore GTest::gtest_main)
+target_link_libraries(RenderUnitTests PRIVATE VCore GTest::gtest)
 
 target_compile_definitions(RenderUnitTests
                            PRIVATE VERNON_RENDER_TEST_ASSET_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/assets/pipelines")
@@ -23,12 +26,14 @@ if(WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:osqp> $<TARGET_FILE_DIR:RenderUnitTests>)
 endif()
 
-add_executable(RenderSceneTests render_scene_test.cpp)
+add_executable(RenderSceneTests render_scene_test.cpp terrain_patch_test.cpp)
 target_link_libraries(RenderSceneTests PRIVATE VernonRenderScene GTest::gtest_main)
 
-# Add the tests to the CTest suite
-include(GoogleTest)
-gtest_discover_tests(RenderUnitTests)
+# Add the tests to the CTest suite. On the GL 3.3 device the frame runs the compatibility tier, so it runs the frame
+# tests.
+vernon_add_gpu_tests(
+    RenderUnitTests FILTER_opengl33
+    "FrameGraph*:RenderGraphCompileTest.*:SceneFrameTest.*:SceneRenderBridgeTest.*:SceneViewportTest.*")
 gtest_discover_tests(RenderSceneTests)
 
 # Fuzz targets (requires Clang with libFuzzer)

@@ -19,6 +19,7 @@ public:
     void addObject(PyObject *obj);
     void addCamera(PyCamera *camera);
     void render();
+    Scene &getScene() { return scene_; }
 
 private:
     void setupScene();

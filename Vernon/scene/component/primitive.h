@@ -1,10 +1,18 @@
 #ifndef VERNON_SCENE_PRIMITIVE_H
 #define VERNON_SCENE_PRIMITIVE_H
 
+#include "geometry/common/bound.hpp"
 #include "geometry/common/common.hpp"
-#include "geometry/common/frustum.hpp"
 #include "utils/event.h"
+#include "utils/rec_base.hpp"
 #include "utils/transform.hpp"
+#include "utils/type_trait.hpp"
+
+#include <memory>
+#include <string>
+#include <type_traits>
+#include <unordered_map>
+#include <variant>
 
 namespace vernon {
 
@@ -45,9 +53,6 @@ public:
     }
     const utils::Frame<T, DIM> &localFrame() const { return TransformBase::frame(); }
 
-    Eigen::Matrix<T, DIM + 1, DIM + 1> model() const {
-        return TransformBase::frame().getWorldTransform() * TransformBase::restFrame().getWorldTransform().inverse();
-    }
     void frameUpdate() override {
         // emit transform update
         publish(TransformUpdate{});
@@ -95,17 +100,6 @@ public:
         }
     }
 
-    void rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const {
-        for (auto &comp : container_) {
-            std::visit([&](auto &&arg) { arg->rayIntersection(ray, intersection); }, comp);
-        }
-    }
-    void regionSelection(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                         std::function<bool(geometry::ShapeRelation)> filter) const {
-        for (auto &comp : container_) {
-            std::visit([&](auto &&arg) { arg->regionSelection(region, relation, filter); }, comp);
-        }
-    }
     template <typename Func> void visit(Func &&func) {
         for (auto &comp : container_) {
             std::visit([&](auto &&arg) { std::forward<Func>(func)(arg.get()); }, comp);
@@ -117,6 +111,21 @@ public:
         for (auto &comp : container_) {
             std::visit([&](auto &&arg) { std::forward<Func>(func)(arg.get()); }, comp);
         }
+    }
+    /// Visits only the components of type `CompTy`.
+    template <typename CompTy, typename Func> void visitOf(Func &&func) {
+        visit([&](auto *comp) {
+            if constexpr (std::is_same_v<std::remove_pointer_t<decltype(comp)>, CompTy>) {
+                func(comp);
+            }
+        });
+    }
+    template <typename CompTy, typename Func> void visitOf(Func &&func) const {
+        visit([&](const auto *comp) {
+            if constexpr (std::is_same_v<std::remove_cv_t<std::remove_pointer_t<decltype(comp)>>, CompTy>) {
+                func(comp);
+            }
+        });
     }
 
 private:

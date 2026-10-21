@@ -4,6 +4,7 @@
 #include "render/frame/frame_values.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <string>
@@ -13,9 +14,19 @@ namespace vernon::render {
 namespace {
 
 constexpr const char *debug_lines_program = "pipelines/editor/debug_lines";
-constexpr const char *vertices_parameter = "lines.vertices";
-// debug.py's VERTEX_FLOATS: position (3), depth test (1), color (4).
-constexpr u64 vertex_floats = 8;
+constexpr const char *lines_group = "lines.";
+constexpr u32 vertex_usage = VERNON_RHI_BUFFER_STORAGE | VERNON_RHI_BUFFER_VERTEX;
+
+/// debug.py's `DebugLines` attributes, one dense buffer each.
+struct VertexColumn {
+    const char *field;
+    u64 width;
+};
+constexpr std::array<VertexColumn, 3> vertex_columns{{{"position", 3}, {"tested", 1}, {"color", 4}}};
+
+std::vector<u64> columnShape(const VertexColumn &column, u64 vertex_count) {
+    return column.width == 1 ? std::vector<u64>{vertex_count} : std::vector<u64>{vertex_count, column.width};
+}
 
 } // namespace
 
@@ -63,19 +74,26 @@ void DebugDraw::sphere(const Eigen::Vector3d &center, f64 radius, const DebugCol
 }
 
 Result<Unit, std::string> DebugDraw::setup(RenderGraphBuilder &builder, const FrameTargets &targets) {
-    auto placeholder = upload(std::vector<f32>(vertex_floats, 0.0F));
+    auto placeholder = upload(std::vector<f32>(4, 0.0F), vertex_usage);
     if (!placeholder) {
         return Err(std::move(placeholder).unwrap_err());
     }
     placeholder_ = std::move(placeholder).unwrap();
-    // Every frame's draw binds its own vertices over the placeholder.
+    // Every frame's draw binds its own vertices over the placeholder, which is wide enough for each column.
     const PlaceholderBinder vertices = [this](program::ProgramBindingSet &bindings,
                                               const program::ProgramExecutable & /*program*/,
-                                              const std::string &prefix) {
-        return bindings.bind(prefix + vertices_parameter, table(placeholder_, VERNON_DATA_F32, {1, vertex_floats}));
+                                              const std::string &prefix) -> Result<Unit, std::string> {
+        for (const VertexColumn &column : vertex_columns) {
+            auto bound = bindings.bind(prefix + lines_group + column.field,
+                                       table(placeholder_, VERNON_DATA_F32, columnShape(column, 1)));
+            if (!bound) {
+                return bound;
+            }
+        }
+        return Ok(unit);
     };
     pass_ = builder.addPass({"debug_lines", FrameStage::Overlay, debug_lines_program, none, GraphPassKind::Recorded})
-                .perDraw("lines.", vertices)
+                .perDraw(lines_group, vertices)
                 .value("view")
                 .texture("scene_depth", targets.scene_depth)
                 .color({0, targets.display, program::ProgramAttachmentLoadOperation::Preserve})
@@ -126,26 +144,32 @@ Result<program::ProgramGraphicsRecording, std::string> DebugDraw::record(const s
                    " lines per frame");
     }
     // Camera-relative in f64 first, so planet-scale positions keep their precision near the camera.
-    std::vector<f32> vertices;
-    vertices.reserve(lines.size() * 2 * vertex_floats);
+    const u64 vertex_count = lines.size() * 2;
+    std::array<std::vector<f32>, vertex_columns.size()> columns;
+    for (usize column = 0; column < columns.size(); ++column) {
+        columns[column].reserve(vertex_count * vertex_columns[column].width);
+    }
     for (const Line &line : lines) {
         for (const Eigen::Vector3d &end : {line.from, line.to}) {
             const Eigen::Vector3f relative = (end - camera).cast<f32>();
-            vertices.insert(vertices.end(),
-                            {relative.x(), relative.y(), relative.z(), line.depth == DebugDepth::Tested ? 1.0F : 0.0F});
-            vertices.insert(vertices.end(), line.color.begin(), line.color.end());
+            columns[0].insert(columns[0].end(), {relative.x(), relative.y(), relative.z()});
+            columns[1].push_back(line.depth == DebugDepth::Tested ? 1.0F : 0.0F);
+            columns[2].insert(columns[2].end(), line.color.begin(), line.color.end());
         }
     }
-    // A new buffer every frame: the set retains it until the frames that read it retire.
-    auto buffer = upload(vertices);
-    if (!buffer) {
-        return Err(std::move(buffer).unwrap_err());
-    }
-    const u64 vertex_count = lines.size() * 2;
+    // New buffers every frame: the set retains them until the frames that read them retire.
     program::ProgramBindingSet set(program_);
-    auto bound = set.bind(vertices_parameter, table(buffer.unwrap(), VERNON_DATA_F32, {vertex_count, vertex_floats}));
-    if (!bound) {
-        return Err(std::move(bound).unwrap_err());
+    for (usize column = 0; column < columns.size(); ++column) {
+        auto buffer = upload(columns[column], vertex_usage);
+        if (!buffer) {
+            return Err(std::move(buffer).unwrap_err());
+        }
+        auto bound =
+            set.bind(std::string(lines_group) + vertex_columns[column].field,
+                     table(buffer.unwrap(), VERNON_DATA_F32, columnShape(vertex_columns[column], vertex_count)));
+        if (!bound) {
+            return Err(std::move(bound).unwrap_err());
+        }
     }
     auto sealed = set.seal(pipeline_);
     if (!sealed) {

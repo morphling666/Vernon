@@ -168,13 +168,21 @@ void RigidBody::inferInertiaFromGeometry() {
     // auto-gen inertia
     Eigen::Matrix3f inertia(Eigen::Matrix3f::Zero());
     double mass = _inertia(3, 3);
-    _object->geometries().visit([this, &inertia, mass](auto &&geo) {
-        auto mesh = geo->getMesh();
-        const auto &vertex_indice = mesh->vertexIndice();
-        float mass_per_point = mass / vertex_indice.size();
-        Eigen::Vector3f center = mesh->center();
-        for (const auto &vid : vertex_indice) {
-            Eigen::Vector3f ri = mesh->vertex(vid) - center;
+    _object->geometries().visitOf<MeshComponent>([&inertia, mass](const MeshComponent *geo) {
+        const auto row = geo->mesh().row();
+        if (!row) {
+            return;
+        }
+        const std::vector<Eigen::Vector3f> &positions = row.unwrap().get().value.mesh->positions();
+        const Eigen::Map<const Eigen::Matrix3Xf> points(positions.empty() ? nullptr : positions.front().data(), 3,
+                                                        static_cast<Eigen::Index>(positions.size()));
+        if (points.cols() == 0) {
+            return;
+        }
+        const float mass_per_point = static_cast<float>(mass) / static_cast<float>(points.cols());
+        const Eigen::Vector3f center = points.rowwise().mean();
+        for (Eigen::Index point = 0; point < points.cols(); ++point) {
+            const Eigen::Vector3f ri = points.col(point) - center;
             inertia += mass_per_point * (ri.transpose() * ri * Eigen::Matrix3f::Identity() - ri * ri.transpose());
         }
     });

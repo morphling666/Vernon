@@ -49,14 +49,20 @@ struct GoldenTolerance {
     double mismatch_fraction{0.002};
 };
 
-/// Compares a captured image against a golden reference file.
-/// Creates the golden if missing; set UPDATE_GOLDEN=1 to overwrite existing goldens.
+/// Compares a captured image against a golden reference file. A missing golden fails, and a failing image is written
+/// beside the golden as <name>_actual.png for review; only UPDATE_GOLDEN=1 writes goldens, so none appears unreviewed.
 inline void goldenImageTest(const cv::Mat &actual, const std::string &golden_path, GoldenTolerance tolerance = {}) {
-    if (!std::filesystem::exists(golden_path) || shouldUpdateGolden()) {
+    const std::string actual_path = golden_path.substr(0, golden_path.rfind('.')) + "_actual.png";
+    if (shouldUpdateGolden()) {
         std::filesystem::create_directories(std::filesystem::path(golden_path).parent_path());
         cv::imwrite(golden_path, actual);
-        GTEST_LOG_(INFO) << "Golden reference " << (shouldUpdateGolden() ? "updated" : "created") << ": "
-                         << golden_path;
+        GTEST_LOG_(INFO) << "Golden reference written: " << golden_path;
+        return;
+    }
+    if (!std::filesystem::exists(golden_path)) {
+        std::filesystem::create_directories(std::filesystem::path(golden_path).parent_path());
+        cv::imwrite(actual_path, actual);
+        ADD_FAILURE() << "No golden " << golden_path << "; the image is at " << actual_path;
         return;
     }
     cv::Mat golden = cv::imread(golden_path, cv::IMREAD_UNCHANGED);
@@ -79,7 +85,6 @@ inline void goldenImageTest(const cv::Mat &actual, const std::string &golden_pat
     const double mismatch =
         static_cast<double>(cv::countNonZero(pixel_diff > tolerance.channel_tolerance)) / pixel_diff.total();
     if (mismatch > tolerance.mismatch_fraction) {
-        std::string actual_path = golden_path.substr(0, golden_path.rfind('.')) + "_actual.png";
         cv::imwrite(actual_path, compare);
     }
     EXPECT_LE(mismatch, tolerance.mismatch_fraction)

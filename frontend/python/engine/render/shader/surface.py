@@ -2,11 +2,18 @@
 
 Positions are camera-relative: the camera sits at the origin of the shading
 space, so the view direction is the normalized negated position.
+
+A geometry kind's surface data group (GEOMETRY_DATA) is what a surface reads
+from the geometry beyond SurfaceInputs. Every data group provides
+`layer_weights(uv) -> vec4`, the weights of layers 1 to 4 with layer 0 taking
+the remainder, and `layer_uv(uv) -> vec2`, the coordinates layers tile over.
 """
 
 from __future__ import annotations
 
 import vernon_dsl as vd
+
+GEOMETRY_DATA = vd.specialization("GEOMETRY_DATA", vd.type)
 
 
 @vd.struct

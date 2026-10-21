@@ -10,9 +10,14 @@ void PyGUI::update() { gui_->update(); }
 
 void PyGUI::postUpdate() { gui_->postUpdate(); }
 
-void PyGUI::setGUI(GUI *gui) { gui_ = gui; }
+void PyGUI::setGUI(GUI *gui, DockSpace *dock_space) {
+    gui_ = gui;
+    dock_space_ = dock_space;
+}
 
 GUI &PyGUI::getGUI() { return *gui_; }
+
+DockSpace &PyGUI::getDockSpace() { return *dock_space_; }
 
 class PySystem : public SystemBase {
 public:
@@ -29,9 +34,7 @@ private:
 
 void PyApplication::addGUI(std::string name, int width, int height, PyGUI *gui_wrapper) {
     GUI &gui = app_.addGUI(std::move(name), width, height);
-    // enable docking
-    gui.buildElement<DockSpace>();
-    gui_wrapper->setGUI(&gui);
+    gui_wrapper->setGUI(&gui, gui.buildDockSpace());
 }
 
 PySystemHandle PyApplication::addSystem(const py::list &deps, float tick) {

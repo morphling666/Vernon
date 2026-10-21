@@ -1,4 +1,4 @@
-# FrameGraph slice 1: opaque and masked fallback-tier frame
+# FrameGraph slice 1: opaque and masked compatibility-tier frame
 
 Status: implemented on OpenGL through section 17. First slice of phase 2 ([architecture.md](architecture.md)
 section 13). It builds the `FrameGraph` of architecture section 9 for the
@@ -118,22 +118,24 @@ Object sets then change only when the object moves or changes geometry, which
 `GeometryTable` (`render/scene/geometry_table.h`) is the table behind
 `GeometryHandle`, with the same generational slot scheme as `RenderScene`:
 
-- A geometry row is CPU data: a shared immutable mesh (positions, normals,
-  uvs, indices), its geometry kind, its sections (`first_index`,
-  `index_count`, `base_vertex`) and bounds over the referenced vertices.
-  Every content change issues a new row revision, unique over the table's
-  lifetime.
-- The device buffers and one sealed geometry set per section (the
-  `StaticMesh` group, including its `IndexRange`) are a `FrameGraph` mirror
-  keyed by slot and revision, so `VernonRenderScene` stays CPU-only and a
-  second frame (an editor viewport) can mirror the same table.
+- A geometry row is CPU data: a shared immutable `SurfaceMesh`, its geometry
+  kind and usage, the triangle indices of its faces as representative corners,
+  its sections (`first_index`, `index_count`, material `slot`, ascending by
+  slot) and bounds over the referenced points. Every `set` issues a new row
+  revision, unique over the table's lifetime; a Dynamic row's `write` keeps
+  the revision and counts in `writes`.
+- The device buffers and one sealed geometry set per row (the kind's vertex
+  group) are a `FrameGraph` mirror keyed by slot and revision, so
+  `VernonRenderScene` stays CPU-only and a second frame (an editor viewport)
+  can mirror the same table. Skinned rows get one set per proxy, because the
+  bones are per pose.
 - `GeometryTable::validate()` checks slot/generation consistency, revisions,
-  section ranges and bounds; `FrameGraph::validate()` checks that every
-  mirrored section has its set.
+  that each row is what `makeGeometry` makes of its mesh, and that only
+  Dynamic rows were written; `FrameGraph::validate()` checks that every
+  mirrored row has its set.
 - `MaterialInstanceTable` is the same scheme over shared
   `MaterialInstance`s; its sets are mirrored the same way.
-- Draws are non-indexed draws of `index_count` vertices (design.md,
-  Contexts).
+- Draws are indexed draws of a section's index range (design.md, Contexts).
 
 ## 6. Pipelines and sets
 
@@ -305,10 +307,11 @@ the opaque surface behind them; a translucent caster casts no shadow.
 The atmosphere model and its parameters are in design.md, "Atmosphere".
 
 ``text
-transmittance       compute   writes transmittance_lut        (Atmosphere only)
-multi_scattering    compute   writes multi_scattering_lut     (Atmosphere only)
-sky_view            compute   writes sky_view_lut             (Atmosphere only)
-aerial_perspective  compute   writes the aerial perspective volume (Atmosphere only)
+transmittance       graphics  draws transmittance_lut        (Atmosphere only)
+multi_scattering    graphics  draws multi_scattering_lut     (Atmosphere only)
+sky_view            graphics  draws sky_view_lut             (Atmosphere only)
+aerial_perspective  compute   writes the aerial perspective volume (Atmosphere, high tier)
+                    graphics  draws the aerial perspective atlas   (Atmosphere, compatibility tier)
 shadow, depth, forward        as in section 2
 sky                 graphics  samples scene_depth; hdr_color: load, blend, store   (CubeMap or Atmosphere)
 translucent, display          as in section 2
@@ -317,12 +320,14 @@ translucent, display          as in section 2
 - `FrameSettings::sky` (`None`, `CubeMap` or `Atmosphere`) chooses the
   nodes, so changing it recompiles the frame; `FrameSky` holds each kind's
   per-frame inputs, and each kind reads only its own.
-- Each LUT node is a kernel-only Module that returns nothing and writes the
-  image the FrameGraph binds to its `lut` or `volume` input. VernonDSL
-  publishes that write `in_place`, so the frame is still invoked
-  asynchronously. A LUT node's label is also the name of the parameter
-  through which later nodes sample its image, such as `sky.transmittance`.
-  Node order puts each LUT's write before its readers (section 3).
+- Each LUT pass draws one fullscreen triangle into its LUT, load Discard,
+  since it covers every texel. The high tier's aerial perspective is a
+  kernel-only Module writing the volume the FrameGraph binds to its `volume`
+  input, which VernonDSL publishes `in_place`, so the frame is still invoked
+  asynchronously. A LUT pass's label is also the name of the parameter
+  through which later passes sample its texture, such as
+  `sky.transmittance`. Pass order puts each LUT's write before its readers
+  (section 3).
 - The LUTs are recomputed every frame from the `medium`, `view` and `rays`
   values, so moving the sun or changing the medium updates values and never
   relinks.
@@ -335,12 +340,11 @@ translucent, display          as in section 2
 - Under `Atmosphere`, the radiance that `lighting` gives forward and
   translucent is the sun's, times its transmittance at the camera's height,
   computed on the host in f64.
-- The LUT passes are consecutive compute passes, so `FrameTimings` gives them
-  one span, from the first one's begin to the last one's end. The sky node is
-  a bound draw, so it has a timed span but no graphics telemetry.
+- Each LUT pass is a graphics pass and so a span of its own in
+  `FrameTimings`. The sky node is a bound draw, so it has a timed span but no
+  graphics telemetry.
 - `validate()` checks that the LUTs, the cube map and the sampler cache
-  exist exactly for the compiled sky kind, and that only the LUT nodes are
-  compute nodes.
+  exist exactly for the compiled sky kind.
 
 Gates, on OpenGL: a cube map sky shows each face toward its direction, with
 +y at the top of the image, and swapping the cube map rebinds it with zero
@@ -351,8 +355,10 @@ the day side lit; the haze in front of a black wall grows with distance, and
 a far white wall keeps the air's grey mean transmittance; lit surfaces take
 the transmitted sunlight and none at night; a planet-centered frame matches
 the same frame at the origin; timings run in node order, and sun and medium
-changes cause zero relinks; unphysical media are rejected. The CPU transmittance is checked in
-`atmosphere_test.cpp`, and the LUT kernels against float64 references in
+changes cause zero relinks; unphysical media are rejected; the compatibility
+tier's atlas hazes walls from 200 m to beyond the last slice within 0.4% of
+the high tier's volume. The CPU transmittance is checked in
+`atmosphere_test.cpp`, and the LUT Programs against float64 references in
 `test_atmosphere.py`.
 
 ## 13. Slice 5: post
@@ -361,22 +367,27 @@ The algorithms and their parameters are in design.md, "Post-processing".
 
 ``text
 ..., translucent              as in sections 2 and 12
-post                compute   samples hdr_color; writes bloom levels 0-5 and the exposure texel
+bloom_down0..5      graphics  draws bloom level k from hdr_color or level k - 1
+exposure            compute   meters bloom level 0; writes the exposure texel   (high tier)
+                    graphics  draws the fixed exposure into the texel           (compatibility tier)
+bloom_up4..0        graphics  adds level k + 1 into level k (load Preserve)
 display             graphics  samples hdr_color, bloom level 0 and the exposure texel -> display target
 ``
 
-- `post` is one compute Module with no outputs: its kernels write the images
-  the FrameGraph binds to `bloom0`..`bloom5` and `exposure`, published
-  `in_place` like the LUT nodes' writes. The histogram is a Module-local
-  tensor, so it never leaves the node.
-- The bloom levels are attachments: `resize` recreates and rebinds them with
-  `hdr_color`, and updates the group counts `groups0`..`groups5`, which are
-  values. The exposure texel is created once at compile, zeroed, and never
-  recreated, because it carries the adaptation from frame to frame.
+- The high tier's `exposure` is a compute Module with no outputs: its
+  kernels write the image the FrameGraph binds to `exposure`, published
+  `in_place` like the aerial perspective's write. The histogram is a
+  Module-local tensor, so it never leaves the node. It runs before the
+  upsamples, which add the coarser levels into the level it meters.
+- The bloom levels are frame-relative attachments: `resize` recreates and
+  rebinds them with `hdr_color`, and `prepare` sets the metering's
+  `level_size` and `groups` values from level 0. The exposure texel is
+  created once at compile, zeroed, and never recreated, because it carries
+  the adaptation from frame to frame.
 - `FramePost` holds the per-frame inputs: `FrameExposure`, the bloom
   intensity and the frame's delta seconds. `render` validates them and packs
   one `PostConstants` value for both nodes, so changing them never relinks.
-- `FrameTimings::find("post")` is the span of the post node's compute scope.
+- Every post pass is a span of its own in `FrameTimings`.
 - `validate()` checks every level's size against the extent and that the
   exposure texel and the sampler cache exist.
 
@@ -387,7 +398,8 @@ first frame at once, then adapts at its up and down speeds, and holds with a
 zero delta; bloom leaves a uniform scene unchanged and spreads a bright
 sphere symmetrically; a resized frame post-processes like a freshly compiled
 one; settings outside their domains are rejected; pipelined frames each show
-what they show when rendered alone.
+what they show when rendered alone; the compatibility tier exposes an Auto
+frame exactly as a Fixed one.
 
 ## 14. Render graph and frame features
 
@@ -410,6 +422,16 @@ the editor and applications add passes without editing the frame.
 - Features share only `FrameTargets`: `hdr_color`, `scene_depth`,
   `object_ids` and the imported display target. The textures a feature
   declares itself are its own.
+- Tiers (architecture.md section 8.3): `FrameSettings::tier` forces one; none
+  runs the high tier when the device reports compute and storage buffers,
+  else the compatibility tier, and a forced tier the device cannot run fails
+  the compile. The built-in features take the tier and choose their Programs
+  by it: tier-specific ones live under `pipelines/high/` and
+  `pipelines/compatibility/`, and Programs both tiers run keep their
+  untiered ids. A feature declares the capabilities its Programs need
+  (`FrameFeature::requirements`); the compile rejects one its tier lacks,
+  naming the feature's index and the capability, so no pass branches on
+  capabilities at run time.
 
 Textures:
 
@@ -421,8 +443,8 @@ Textures:
   never recreated.
 - Usage flags are derived from the declared accesses. A storage binding whose
   reflection has a sample result class other than NONE is also sampled by the
-  Program (image_resources.md section 3), so it gets `Sampled` too, as the
-  bloom levels do. An exported texture, which the caller reads after the
+  Program (image_resources.md section 3), so it gets `Sampled` too. An
+  exported texture, which the caller reads after the
   frame, also gets `TransferSource`.
 - An imported texture is supplied every frame, like the display target or
   `FrameSky::cube_map`. One bound as a Program parameter binds a zero
@@ -488,7 +510,10 @@ Gates, on OpenGL: every earlier gate holds through the built-in features; an
 extension feature adds an `Overlay` pass that draws over the display target
 with zero changes to the built-in code; a pass added to an earlier stage
 after a later one still runs first; and each compile check above rejects its
-case with an error naming the pass and texture.
+case with an error naming the pass and texture. On the `opengl33` test
+device (architecture.md section 14) every frame test runs the compatibility
+tier on a GL 3.3 core context against the same goldens, and the context
+stays within the device's version.
 
 ## 15. Selection outline
 
@@ -537,21 +562,22 @@ extension, added through `FrameSettings::extensions`.
   every frame anyway.
 - One recorded pass, `debug_lines` in the `Overlay` stage
   (`pipelines/editor/debug_lines`, line topology), draws over the display
-  target. Its per-draw group `lines.` binds one storage buffer of vertices,
-  pulled by `vertex_index` like the geometry kinds: camera-relative position
-  (made relative in f64 on the host, so planet-scale ends stay precise), a
-  depth-test flag, and the display-encoded color.
+  target. Its per-draw group `lines.` is a vertex group of three attribute
+  columns: camera-relative position (made relative in f64 on the host, so
+  planet-scale ends stay precise), a depth-test flag, and the
+  display-encoded color.
 - A tested line is discarded where its depth exceeds the scene depth's texel.
   Rejected: a depth attachment. The display target may have another extent
   than `scene_depth`, and a pass's attachments share one extent. Rejected:
   drawing into `hdr_color` before post-processing, which would expose and
   tonemap debug colors.
-- Each frame uploads a new vertex buffer; the sealed set retains it until the
-  frames reading it retire, so no frame in flight sees another's vertices.
-  Frames without lines record no draw.
-- Storage buffers in a vertex stage need GLSL 4.30, so every built-in
-  pipeline cooks for 4.30, the fallback tier's OpenGL 4.3 (section 8.2 of
-  architecture.md), as material Programs already do.
+- Each frame uploads new column buffers; the sealed set retains them until
+  the frames reading them retire, so no frame in flight sees another's
+  vertices. Frames without lines record no draw.
+- Attributes rather than storage buffers keep the Program at GLSL 330, so
+  both tiers draw lines with it. Every built-in Program both tiers run cooks
+  for GLSL 330; only the high tier's compute Programs (aerial perspective
+  volume, exposure metering) cook for 4.30.
 - `DeviceBuffer`, `upload` and `table` moved to `render/frame/device_buffer.h`,
   shared by the scene passes and debug draw.
 
@@ -607,10 +633,10 @@ Graph:
 
 Program and draws:
 
-- Vertices are pulled by `vertex_index` from a storage buffer, as in debug
-  draw. The host widens each `ImDrawVert` to eight floats (position, UV,
-  RGBA color over 255) while it concatenates the draw lists, because kernels
-  have no bit cast or shift to unpack the packed color. Indices are 32-bit
+- Vertices are attribute columns of the `geometry.` vertex group, as in debug
+  draw. The host widens each `ImDrawVert` to position, UV and RGBA color over
+  255 while it concatenates the draw lists, because kernels have no bit cast
+  or shift to unpack the packed color. Indices are 32-bit
   (`ImDrawIdx` is `unsigned int`), because VernonRuntime's index type is
   `u32` only.
 - One vertex buffer and one index buffer hold every draw list of a window's

@@ -10,12 +10,14 @@ namespace {
 
 // The viewport's size until its window reports one.
 constexpr std::array<u32, 2> initial_viewport_extent{1280, 720};
+constexpr const char *visualizer_window_name = "Visualizer";
 
 } // namespace
 
 PyScene::PyScene(std::string name, PyGUI *py_gui) : scene_(std::move(name)) {
     setupScene();
     setupUI(py_gui->getGUI());
+    py_gui->getDockSpace().dockWindow(visualizer_window_name);
 }
 
 PyScene::~PyScene() = default;
@@ -62,7 +64,7 @@ void PyScene::setupScene() {
 }
 
 void PyScene::setupUI(GUI &gui) {
-    Window *window = gui.buildElement<Window>("Visualizer");
+    Window *window = gui.buildElement<Window>(visualizer_window_name);
     window->hideTabBar() = true;
     // setup window handler
     window->addMouseEventHandler([this](const MouseEvent &event) { std::cout << "mouse event" << std::endl; });

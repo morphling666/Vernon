@@ -91,7 +91,7 @@ struct GLTFMaterial {
 };
 
 struct Attribute {
-    int POSITION;
+    int POSITION{-1};
     int NORMAL{-1};
     int TANGENT{-1};
     std::vector<int> TEXCOORD;
@@ -102,7 +102,8 @@ struct Attribute {
 
 struct GLTFPrimitive {
     Attribute attributes;
-    int indices;
+    /// -1 when the vertices draw in order.
+    int indices{-1};
     int material{-1};
     /* smae as OpenGL Draw
      0 POINTS
@@ -112,7 +113,7 @@ struct GLTFPrimitive {
      4 TRIANGLES
      5 TRIANGLE_STRIP
      6 TRIANGLE_FAN */
-    u32 mode;
+    u32 mode{4};
 };
 
 struct GLTFMesh {
@@ -139,8 +140,11 @@ enum AccessorDataType { SCALAR, VEC2, VEC3, VEC4, MAT2, MAT3, MAT4 };
 enum AccessorComponentType { BYTE, UNSIGNED_BYTE, SHORT, UNSIGNED_SHORT, UNSIGNED_INT, FLOAT };
 
 struct GLTFAccessor {
-    int bufferView;
+    /// -1 when every element is zero.
+    int bufferView{-1};
     AccessorComponentType componentType;
+    /// Integer components stand for [0, 1], or [-1, 1] when signed.
+    bool normalized{false};
     int count;
     Eigen::MatrixXd max_value;
     Eigen::MatrixXd min_value;

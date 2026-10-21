@@ -18,10 +18,14 @@ inline constexpr std::string_view material_slot_prefix = "material.";
 /// The material sampler object that parses back to `sampler`.
 nlohmann::json samplerJson(const SamplerDescriptor2D &sampler);
 
-/// Loads the material Program of `context` and selects the variant for `geometry`, a geometry kind identity such as
-/// `static_mesh_geometry`.
+/// The key of a material Program's variant for `geometry`, such as `static_mesh_geometry`, and for `surface` in the
+/// contexts that read it; null for those that do not.
+Result<program::ProgramVariant, std::string> materialProgramVariant(const GeometryIdentity &geometry,
+                                                                    const std::string *surface);
+
+/// Loads the material Program of `context` and selects the variant for `geometry`.
 Result<std::shared_ptr<program::ProgramExecutable>, std::string>
-resolveMaterialProgram(MaterialContext context, const Material &material, std::string_view geometry);
+resolveMaterialProgram(MaterialContext context, const Material &material, const GeometryIdentity &geometry);
 
 /// Material parameters checked against one Program's `material.*` slots: Struct and scalar fields as bytes in their
 /// reflected value layout, textures as asset ids, samplers as descriptors. Only for contexts that read the surface.
@@ -34,6 +38,8 @@ public:
     struct Image {
         std::string parameter;
         asset::AssetId texture;
+        /// The slot's reflected dimension, which decides the texture class the asset loads as.
+        VernonTextureDimension dimension{VERNON_TEXTURE_2D};
     };
     struct Sampler {
         std::string parameter;
@@ -57,7 +63,8 @@ private:
 
 class MaterialResourceResolver {
 public:
-    virtual Result<program::ProgramImageBinding, std::string> image(const asset::AssetId &texture) = 0;
+    virtual Result<program::ProgramImageBinding, std::string> image(const asset::AssetId &texture,
+                                                                    VernonTextureDimension dimension) = 0;
     virtual Result<program::ProgramSamplerBinding, std::string> sampler(const SamplerDescriptor2D &descriptor) = 0;
     virtual ~MaterialResourceResolver() = default;
 };
@@ -67,7 +74,9 @@ class AssetMaterialResourceResolver final : public MaterialResourceResolver {
 public:
     explicit AssetMaterialResourceResolver(VernonRhiDevice device) : samplers_(device) {}
 
-    Result<program::ProgramImageBinding, std::string> image(const asset::AssetId &texture) override;
+    /// Material textures are 2D textures or 2D texture arrays.
+    Result<program::ProgramImageBinding, std::string> image(const asset::AssetId &texture,
+                                                            VernonTextureDimension dimension) override;
     Result<program::ProgramSamplerBinding, std::string> sampler(const SamplerDescriptor2D &descriptor) override;
 
 private:

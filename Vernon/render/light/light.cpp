@@ -1,5 +1,4 @@
 #include "light.h"
-#include "geometry/surface_mesh/sphere_mesh.h"
 #include "logger/logger.h"
 #include <limits>
 
@@ -7,31 +6,7 @@ namespace vernon {
 
 PointLight::PointLight(const Eigen::Vector3f &position, const Eigen::Vector3f &intensity,
                        const LightAttenuation &attenuation)
-    : Light(LightType::POINT_LIGHT), _position(position), _intensity(intensity), attenuation_param(attenuation) {
-    generateAttenuationGeometry(5.0 / 256.0);
-    // generateAttenuationGeometry(1.4);
-}
-
-NonDeformableMeshComponent *PointLight::attenuationGeometry() { return comp; }
-
-// limit_I = I_max / (constant + linear * distance + quadratic * distance ^ 2), limit_I should be a small value
-// distance = -linear + sqrt(linear^2 - 4 * quadratic * (constant - I_max / limit_I)) / (2 * quadratic)
-void PointLight::generateAttenuationGeometry(float limit_intensity) {
-    float light_max = _intensity.maxCoeff();
-    float radius =
-        (-attenuation_param.linear +
-         std::sqrt(attenuation_param.linear * attenuation_param.linear -
-                   4 * attenuation_param.quadratic * (attenuation_param.constant - light_max / limit_intensity))) /
-        (2 * attenuation_param.quadratic);
-    utils::println("light max={}", light_max);
-    utils::println("position={}, radius={}", _position, radius);
-    // create attenuation geometry
-    SphereMeshCreator sphere_creator(radius, _position);
-    auto sphere = std::make_shared<NonDeformableMesh>();
-    sphere_creator.build(sphere.get());
-    comp = addGeometryComponent<NonDeformableMeshComponent>("Attenuation Geometry");
-    comp->setMesh(sphere);
-}
+    : Light(LightType::POINT_LIGHT), _position(position), _intensity(intensity), attenuation_param(attenuation) {}
 
 Eigen::Matrix4f PointLight::calcLightVPMatrix(const geometry::Frustum3f &field, int width, int height) {
     Eigen::Vector3f direction = field.center() - _position;

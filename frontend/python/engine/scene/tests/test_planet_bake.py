@@ -4,7 +4,7 @@ This is the heavy part of `VisionService.bake_osm_region`: the OSM fetch is a
 separate (cached/network) cost, but the *bake* itself is
 `Planet.place_osm_region`, which runs the pure-Python scatter
 (`scatter_region`) plus the native `addMesh`/`commit` marshalling. We want
-that to be fast, so this test builds a representative dense urban chunk and
+that to be fast, so this test builds a representative dense urban tile and
 reports a per-phase timing breakdown.
 
 Run it (with stdout shown) via:
@@ -52,8 +52,8 @@ def _line(kind, osm_id, tags, pts) -> GISFeature:
     return GISFeature(kind, "way", osm_id, tags, "line", coords)
 
 
-def _build_urban_chunk(grid: int) -> list[GISFeature]:
-    """A plausibly dense ~700 m chunk: building grid + roads + parks + water.
+def _build_urban_tile(grid: int) -> list[GISFeature]:
+    """A plausibly dense ~700 m tile: building grid + roads + parks + water.
 
     `grid` is the side of the building grid (grid*grid footprints). The other
     feature counts scale with it so the workload stays representative.
@@ -138,12 +138,12 @@ class PlaceOsmRegionPerfTest(unittest.TestCase):
         self._Planet = Planet
         self._iters = int(os.environ.get("VERNON_BAKE_ITERS", "5"))
         self._grid = int(os.environ.get("VERNON_BAKE_BUILDINGS", "18"))
-        self._features = _build_urban_chunk(self._grid)
+        self._features = _build_urban_tile(self._grid)
         self._tile_index = self._Planet.get_tile_index(_ANCHOR, 13)
 
     def _fresh_planet(self, parent: str):
         # Fresh planet (in its OWN storage subdir) per run so native buffers /
-        # on-disk chunk state don't accumulate across iterations and skew the
+        # on-disk tile state don't accumulate across iterations and skew the
         # timing. Sharing one storage dir across instances also crashes the
         # native side, so each planet must get a unique directory.
         storage = tempfile.mkdtemp(dir=parent)

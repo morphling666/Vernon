@@ -17,25 +17,6 @@ utils::BVHPrimitive getBVHPrimitive(Primitive3f *comp) {
     prim.handle = comp;
     prim.aabb = comp->getAxisAlignedBound();
     prim.centroid = comp->center();
-    prim.ray_intersection = [comp](const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) {
-        if (auto *mcomp = dynamic_cast<NonDeformableMeshComponent *>(comp)) {
-            mcomp->rayIntersection(ray, intersection);
-        } else if (auto *mcomp = dynamic_cast<DeformableMeshComponent *>(comp)) {
-            mcomp->rayIntersection(ray, intersection);
-        } else if (auto *mcomp = dynamic_cast<EditableMeshComponent *>(comp)) {
-            mcomp->rayIntersection(ray, intersection);
-        }
-    };
-    prim.region_selection = [comp](const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                                   std::function<bool(geometry::ShapeRelation)> filter) {
-        if (auto *mcomp = dynamic_cast<NonDeformableMeshComponent *>(comp)) {
-            mcomp->regionSelection(region, relation, std::move(filter));
-        } else if (auto *mcomp = dynamic_cast<DeformableMeshComponent *>(comp)) {
-            mcomp->regionSelection(region, relation, std::move(filter));
-        } else if (auto *mcomp = dynamic_cast<EditableMeshComponent *>(comp)) {
-            mcomp->regionSelection(region, relation, std::move(filter));
-        }
-    };
     return prim;
 }
 
@@ -43,12 +24,7 @@ void Scene::bvhRebuild() {
     int max_prim_size = std::min<int>(128, std::max<int>(1, flatten_components_.size() / 10));
     // Build bvh of scene
     bvh_.buildBVHTree(
-        flatten_components_.begin(), flatten_components_.end(),
-        [](auto iter) {
-            utils::BVHPrimitive prim;
-            Primitive3f *comp = iter->first;
-            return getBVHPrimitive(comp);
-        },
+        flatten_components_.begin(), flatten_components_.end(), [](auto iter) { return getBVHPrimitive(*iter); },
         utils::BVHTree::HLBVH, max_prim_size);
 }
 
@@ -128,14 +104,12 @@ std::vector<std::shared_ptr<Object>> Scene::getRootObjects() const {
 }
 
 void Scene::addFlattenComponents(Object *obj) {
-    obj->geometries().visit([&](auto &&comp) {
-        flatten_components_[comp] = obj;
-        // refit when transform happen
+    obj->geometries().visit([&](GeometryComponent *comp) {
+        flatten_components_.insert(comp);
         utils::EventBundle::connect<Primitive3f::TransformUpdate>(
-            comp, this, [this, comp](const Primitive3f::TransformUpdate &event) {
-                // refit bvh
-                bvh_.refitOne(getBVHPrimitive(comp));
-            });
+            comp, this, [this, comp](const Primitive3f::TransformUpdate &) { bvh_.refitOne(getBVHPrimitive(comp)); });
+        utils::EventBundle::connect<MeshRefresh>(
+            comp, this, [this, comp](const MeshRefresh &) { bvh_.refitOne(getBVHPrimitive(comp)); });
     });
     // recursive build
     for (auto *sub_obj : obj->objects()) {
@@ -144,8 +118,9 @@ void Scene::addFlattenComponents(Object *obj) {
 }
 
 void Scene::removeFlattenComponents(Object *obj) {
-    obj->geometries().visit([&](auto &&comp) {
+    obj->geometries().visit([&](GeometryComponent *comp) {
         utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(comp, this);
+        utils::EventBundle::disconnect<MeshRefresh>(comp, this);
         flatten_components_.erase(comp);
     });
     // recursive build

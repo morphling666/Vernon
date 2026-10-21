@@ -19,7 +19,7 @@ namespace {
 constexpr u64 fnv_offset = 14695981039346656037ULL;
 constexpr u64 fnv_prime = 1099511628211ULL;
 // Bump whenever compiled texels change for unchanged manifests and sources.
-constexpr u32 texture_compiler_version = 5;
+constexpr u32 texture_compiler_version = 6;
 constexpr std::array<const char *, texture_cube_face_count> cube_face_names = {
     "positive_x", "negative_x", "positive_y", "negative_y", "positive_z", "negative_z",
 };

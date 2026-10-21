@@ -44,21 +44,19 @@ void MeshAdaptor::fillDict(void *obj, GUI &gui, UIElement *elem, const Field &fi
     if (field.name != "materials") {
         return;
     }
-    auto *prim = static_cast<Primitive3f *>(obj);
-    const GroupMaterials *materials = nullptr;
-    if (auto *mesh = dynamic_cast<NonDeformableMeshComponent *>(prim)) {
-        materials = &mesh->materials();
-    } else if (auto *mesh = dynamic_cast<DeformableMeshComponent *>(prim)) {
-        materials = &mesh->materials();
-    } else if (auto *mesh = dynamic_cast<EditableMeshComponent *>(prim)) {
-        materials = &mesh->materials();
-    }
-    if (materials == nullptr) {
+    const auto *mesh = dynamic_cast<const MeshComponent *>(static_cast<Primitive3f *>(obj));
+    if (mesh == nullptr) {
         return;
     }
+    const auto row = mesh->mesh().row();
     // Material instances are immutable, so they show as text rather than as editable modules.
-    for (const auto &[group, material] : *materials) {
-        auto *node = gui.buildElement<TreeNode>(group, TreeNode::DefaultOpen | TreeNode::Framed);
+    for (const auto &[slot, material] : mesh->materials()) {
+        const std::vector<std::string> *names =
+            row ? &geometry::materialSlotNames(row.unwrap().get().value.mesh->attributes()) : nullptr;
+        const std::string slot_name = names != nullptr && slot < names->size() && !(*names)[slot].empty()
+                                          ? (*names)[slot]
+                                          : utils::format("slot {}", slot);
+        auto *node = gui.buildElement<TreeNode>(slot_name, TreeNode::DefaultOpen | TreeNode::Framed);
         elem->addChild(node);
         if (material == nullptr) {
             continue;
@@ -76,7 +74,7 @@ void ObjectAdaptor::fillList(void *obj, GUI &gui, UIElement *elem, const Field &
     auto *object = static_cast<Object *>(obj);
     if (field.name == "geometry") {
         Inspector insp;
-        object->geometries().visit([this, &insp, &gui, elem](auto &&comp) {
+        object->geometries().visitOf<MeshComponent>([this, &insp, &gui, elem](auto &&comp) {
             // create mesh component
             auto *node = gui.buildElement<TreeNode>(comp->name(), TreeNode::DefaultOpen | TreeNode::Framed);
             elem->addChild(node);

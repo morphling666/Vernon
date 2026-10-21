@@ -1,4 +1,4 @@
-"""The atmosphere LUT kernels against float64 references of the same
+"""The atmosphere LUT passes against float64 references of the same
 integrals (Hillaire 2020): exact geometry, fine quadrature, and analytic
 optical depths where they exist."""
 
@@ -22,7 +22,13 @@ OZONE_HALF_WIDTH = 15.0
 ALBEDO = 0.3
 CAMERA_HEIGHT = 0.5
 SUN_MU = 0.5
-USAGE = ("storage", "sampled", "transfer_source", "transfer_destination")
+LUT_USAGE = (
+    "color_attachment",
+    "sampled",
+    "transfer_source",
+    "transfer_destination",
+)
+VOLUME_USAGE = ("storage", "sampled", "transfer_source", "transfer_destination")
 
 
 def _vector(values) -> np.ndarray:
@@ -237,7 +243,7 @@ def _ray_lengths(origin, directions):
 
 
 def _texel_unit(index, size):
-    # The kernels' texel-to-unit map: texel centers span [0, 1] end to end.
+    # The LUTs' texel-to-unit map: texel centers span [0, 1] end to end.
     return index / (size - 1.0)
 
 
@@ -261,36 +267,101 @@ def _unit_to_texel(unit, size):
     return 0.5 / size + unit * (1.0 - 1.0 / size)
 
 
+class _TransmittanceLut(vd.Module):
+    def forward(
+        self,
+        medium: atm.AtmosphereMedium,
+        render_pass: vd.RenderPass,
+        draw: vd.DrawCommand,
+    ) -> None:
+        atm.transmittance_lut(medium=medium, render_pass=render_pass, draw=draw)
+
+
+class _MultiScatteringLut(vd.Module):
+    def forward(
+        self,
+        medium: atm.AtmosphereMedium,
+        transmittance: vd.Texture["2d", vd.f32],  # noqa: F722
+        lut_sampler: vd.Sampler,
+        render_pass: vd.RenderPass,
+        draw: vd.DrawCommand,
+    ) -> None:
+        atm.multi_scattering_lut(
+            medium=medium,
+            transmittance=transmittance,
+            lut_sampler=lut_sampler,
+            render_pass=render_pass,
+            draw=draw,
+        )
+
+
+class _SkyViewLut(vd.Module):
+    def forward(
+        self,
+        medium: atm.AtmosphereMedium,
+        view: atm.AtmosphereView,
+        transmittance: vd.Texture["2d", vd.f32],  # noqa: F722
+        multi_scattering: vd.Texture["2d", vd.f32],  # noqa: F722
+        lut_sampler: vd.Sampler,
+        render_pass: vd.RenderPass,
+        draw: vd.DrawCommand,
+    ) -> None:
+        atm.sky_view_lut(
+            medium=medium,
+            view=view,
+            transmittance=transmittance,
+            multi_scattering=multi_scattering,
+            lut_sampler=lut_sampler,
+            render_pass=render_pass,
+            draw=draw,
+        )
+
+
+def _lut(height, width):
+    return vd.Texture.zeros(
+        shape=(height, width), format=vd.rgba16_float, usage=LUT_USAGE
+    )
+
+
+def _drawing(lut):
+    # The fullscreen triangle covers the LUT; the target's extent is the
+    # viewport.
+    return (
+        vd.render_pass(
+            vd.RenderTarget.from_attachments(colors={0: lut}),
+            color=vd.clear((0.0, 0.0, 0.0, 0.0)),
+        ),
+        vd.draw(vertex_count=3),
+    )
+
+
 @pytest.fixture(scope="module")
 def luts():
     vd.init(arch=vd.vulkan)
     sampler = vd.sampler(address="clamp_to_edge")
-    transmittance = vd.Texture.zeros(
-        shape=(atm.TRANSMITTANCE_HEIGHT, atm.TRANSMITTANCE_WIDTH),
-        format=vd.rgba16_float,
-        usage=USAGE,
+    transmittance = _lut(atm.TRANSMITTANCE_HEIGHT, atm.TRANSMITTANCE_WIDTH)
+    multi_scattering = _lut(
+        atm.MULTI_SCATTERING_SIZE, atm.MULTI_SCATTERING_SIZE
     )
-    multi_scattering = vd.Texture.zeros(
-        shape=(atm.MULTI_SCATTERING_SIZE, atm.MULTI_SCATTERING_SIZE),
-        format=vd.rgba16_float,
-        usage=USAGE,
-    )
-    sky_view = vd.Texture.zeros(
-        shape=(atm.SKY_VIEW_HEIGHT, atm.SKY_VIEW_WIDTH),
-        format=vd.rgba16_float,
-        usage=USAGE,
-    )
+    sky_view = _lut(atm.SKY_VIEW_HEIGHT, atm.SKY_VIEW_WIDTH)
     size = atm.AERIAL_PERSPECTIVE_SIZE
     aerial = vd.Texture.zeros(
         shape=(size, size, size),
         format=vd.rgba16_float,
         dimension="3d",
-        usage=USAGE,
+        usage=VOLUME_USAGE,
     )
-    atm.TransmittanceLut()(MEDIUM, transmittance)
-    atm.MultiScatteringLut()(MEDIUM, transmittance, sampler, multi_scattering)
-    atm.SkyViewLut()(
-        MEDIUM, VIEW, transmittance, multi_scattering, sampler, sky_view
+    _TransmittanceLut()(MEDIUM, *_drawing(transmittance))
+    _MultiScatteringLut()(
+        MEDIUM, transmittance, sampler, *_drawing(multi_scattering)
+    )
+    _SkyViewLut()(
+        MEDIUM,
+        VIEW,
+        transmittance,
+        multi_scattering,
+        sampler,
+        *_drawing(sky_view),
     )
     atm.AerialPerspectiveVolume()(
         MEDIUM, VIEW, RAYS, transmittance, multi_scattering, sampler, aerial
@@ -397,8 +468,8 @@ def test_multi_scattering_matches_a_finer_reference(luts, texel) -> None:
     origin = np.array([0.0, r, 0.0])
     sun = np.array([np.sqrt(max(1.0 - sun_mu * sun_mu, 0.0)), sun_mu, 0.0])
     # A converged sphere quadrature, so the test also bounds the error of the
-    # kernel's 128 directions: Gauss-Legendre on each side of the horizon,
-    # with the sky side's nodes squared toward it as the kernel does.
+    # pass's 128 directions: Gauss-Legendre on each side of the horizon,
+    # with the sky side's nodes squared toward it as the pass does.
     horizon = -np.sqrt(height * (2.0 * BOTTOM + height)) / r
     nodes, weights = np.polynomial.legendre.leggauss(32)
     nodes, weights = (nodes + 1.0) / 2.0, weights / 2.0

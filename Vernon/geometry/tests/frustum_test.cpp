@@ -41,7 +41,19 @@ TEST(FrustumTest, CheckRelation) {
     SphereBound3f sphere_disjoint(1.0f, Vector3f(0.0f, 0.0f, 5.0f));
     EXPECT_EQ(region.checkRelation(sphere_disjoint), ShapeRelation::Disjoint);
 
-    // Test frustum center() (corners not set in this test, so center is default zero)
-    Eigen::Vector3f c = region.center();
-    EXPECT_TRUE(std::isfinite(c(0)) && std::isfinite(c(1)) && std::isfinite(c(2)));
+    // Corners not set in this test default to zero, so their center is the origin.
+    EXPECT_EQ(region.center(), Vector3f::Zero());
+}
+
+TEST(FrustumTest, CenterIsTheMeanOfTheCorners) {
+    Frustum3f region;
+    region.near_left_top = Vector3f(-1.0F, 1.0F, -1.0F);
+    region.near_left_bottom = Vector3f(-1.0F, -1.0F, -1.0F);
+    region.near_right_top = Vector3f(1.0F, 1.0F, -1.0F);
+    region.near_right_bottom = Vector3f(1.0F, -1.0F, -1.0F);
+    region.far_left_top = Vector3f(-3.0F, 5.0F, -9.0F);
+    region.far_left_bottom = Vector3f(-3.0F, -3.0F, -9.0F);
+    region.far_right_top = Vector3f(3.0F, 5.0F, -9.0F);
+    region.far_right_bottom = Vector3f(3.0F, -3.0F, -9.0F);
+    EXPECT_TRUE(region.center().isApprox(Vector3f(0.0F, 0.5F, -5.0F))) << region.center().transpose();
 }

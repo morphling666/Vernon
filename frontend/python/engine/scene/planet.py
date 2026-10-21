@@ -22,6 +22,7 @@ from engine.location.placement import (
 )
 from engine.pcg.domains.planet import directions_to_latlon
 from engine.scene.landscape import PointsCloud
+from engine.scene.scene import SceneSystem
 from engine.utils.serialization import Serialization
 
 
@@ -383,7 +384,7 @@ class Planet:
         non-leaf entry the C++ side walks down to the leaves and rebakes
         every ancestor whose source children versions have changed since
         the last bake. Synchronous: returns once all stale ancestors are
-        flushed to disk and visible to /get_chunks. The returned list
+        flushed to disk and visible to /get_tiles. The returned list
         names the ancestors that were actually rewritten this call.
         """
         if not visible:
@@ -541,3 +542,30 @@ class Planet:
         i = int(np.clip(u_norm * tiles, 0, tiles - 1))
         j = int(np.clip(v_norm * tiles, 0, tiles - 1))
         return (face, i, j)
+
+
+class PlanetActor:
+    """Draws the tiles of a planet selected for a scene's active camera
+    into the scene, each with the site meshes standing on it.
+
+    The scene is in meters in the east-north-up frame of the anchor last
+    passed to `update`. Selecting tiles bakes their stale ancestors into the
+    planet's storage, as the server does.
+    """
+
+    def __init__(self, planet: Planet, scene: SceneSystem):
+        self._impl = libvcore.PyPlanetActor(planet._impl, scene._impl)
+
+    def update(self, anchor: GlobalPosition) -> None:
+        self._impl.update(anchor.latitude, anchor.longitude, anchor.altitude)
+
+    def select(self, tiles: Sequence[TileIndex]) -> None:
+        """Draws `tiles` instead of those selected for the camera; no tiles
+        select for the camera again."""
+        self._impl.setTileSelection(
+            [(tile.fid, tile.lod, tile.u_idx, tile.v_idx) for tile in tiles]
+        )
+
+    @property
+    def tile_count(self) -> int:
+        return self._impl.tileCount()

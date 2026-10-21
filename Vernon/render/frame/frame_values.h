@@ -32,7 +32,8 @@ Result<Unit, std::string> setStruct(RenderGraph &graph, std::initializer_list<Gr
 inline bool inUnitRange(f32 value) { return value >= 0.0F && value <= 1.0F; }
 
 /// A Bound pass of the single triangle the fullscreen Programs' vertex stages generate to cover the target.
-GraphPassDesc fullscreenPass(std::string label, FrameStage stage, std::string program);
+GraphPassDesc fullscreenPass(std::string label, FrameStage stage, std::string program,
+                             Option<program::ProgramVariant> variant = none);
 
 /// A Program resolved and conformed to a recorded pass. The executable owns what it resolved, so the Program asset need
 /// not stay loaded.

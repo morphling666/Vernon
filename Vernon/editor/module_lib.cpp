@@ -31,9 +31,7 @@ void ModuleLib::loadBuiltin() {
     bindAdaptor<utils::Transform3f, TransformAdaptor>("Transform");
     bindAdaptor<Primitive3f, PrimitiveAdaptor>("Prmitive3f");
 
-    bindAdaptor<NonDeformableMeshComponent, MeshAdaptor>("Mesh");
-    bindAdaptor<DeformableMeshComponent, MeshAdaptor>("Mesh");
-    bindAdaptor<EditableMeshComponent, MeshAdaptor>("Mesh");
+    bindAdaptor<MeshComponent, MeshAdaptor>("Mesh");
 
     bindAdaptor<Object, ObjectAdaptor>("Object");
     bindAdaptor<physics::kinematics::Link, LinkAdaptor>("Link");

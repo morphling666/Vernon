@@ -71,17 +71,17 @@ template <typename T> struct Frustum3 {
     PlaneSurface<T, 3> top_plane;
     PlaneSurface<T, 3> near_plane;
     PlaneSurface<T, 3> far_plane;
-    // eight corner position
+    // eight corner position; Eigen leaves vectors uninitialized, so unset corners are zeroed here
     // near plane corner
-    Eigen::Vector3<T> near_left_top;
-    Eigen::Vector3<T> near_left_bottom;
-    Eigen::Vector3<T> near_right_top;
-    Eigen::Vector3<T> near_right_bottom;
+    Eigen::Vector3<T> near_left_top{Eigen::Vector3<T>::Zero()};
+    Eigen::Vector3<T> near_left_bottom{Eigen::Vector3<T>::Zero()};
+    Eigen::Vector3<T> near_right_top{Eigen::Vector3<T>::Zero()};
+    Eigen::Vector3<T> near_right_bottom{Eigen::Vector3<T>::Zero()};
     // far plane corner
-    Eigen::Vector3<T> far_left_top;
-    Eigen::Vector3<T> far_left_bottom;
-    Eigen::Vector3<T> far_right_top;
-    Eigen::Vector3<T> far_right_bottom;
+    Eigen::Vector3<T> far_left_top{Eigen::Vector3<T>::Zero()};
+    Eigen::Vector3<T> far_left_bottom{Eigen::Vector3<T>::Zero()};
+    Eigen::Vector3<T> far_right_top{Eigen::Vector3<T>::Zero()};
+    Eigen::Vector3<T> far_right_bottom{Eigen::Vector3<T>::Zero()};
 };
 
 using Frustum3f = Frustum3<float>;

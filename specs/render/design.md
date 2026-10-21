@@ -254,7 +254,7 @@ Binding sets must outlive invocations created from them.
 
 ### Per-draw binding sets
 
-A recorded pass (architecture section 8.3) binds some parameters once per
+A recorded pass (architecture section 8.4) binds some parameters once per
 draw, which instance slot state cannot hold. `ProgramBindingSet` therefore
 also seals the parameters it has bound into a VernonRuntime binding set,
 validated by the same rules; there is no second binding API in the Engine.
@@ -381,21 +381,25 @@ per proxy, which is the GPU table layout.
 
 ## Scene render bridge
 
-`SceneRenderBridge` mirrors a `Scene`'s surface-mesh components into
-a RenderScene, GeometryTable and MaterialInstanceTable for the FrameGraph.
+`SceneRenderBridge` mirrors a `Scene`'s geometry components (mesh and
+terrain, scene/design.md) into a RenderScene, GeometryTable and
+MaterialInstanceTable for the FrameGraph.
 Events only mark components dirty, and `synchronize` applies the marks once
 per frame, so a burst of edits uploads once. Rows are reference counted:
-one geometry row per `SurfaceMesh` (held by `shared_ptr`, so a freed mesh's
-address cannot alias a live entry) and one material row per content key
-(material id and merged parameters). A removed component's holdings are
-released at the next `synchronize`, after the frame that drew them.
+one geometry row per mesh resource (keyed by `MeshHandle`, whose copy keeps
+the resource alive, so a freed resource's id cannot alias a live entry) and
+one material row per content key (material id and merged parameters). Each
+`synchronize` compares a resource's registry revision and write count with
+the row: a new revision replaces the geometry, and a write is applied with
+`GeometryTable::write`. A removed component's holdings are released at the
+next `synchronize`, after the frame that drew them.
 
-Components hold an immutable `MaterialInstance` per mesh group, so a material
-never changes in place. `setMaterial` publishes `MaterialUpdate`, not
+Components hold an immutable `MaterialInstance` per material slot, so a
+material never changes in place. `setMaterial` publishes `MaterialUpdate`, not
 `MeshRefresh`, and a material change rebuilds no geometry. The bridge resolves
 a component's section materials and their content keys only after a
-`MaterialUpdate`, a mesh swap or a rebuild of its mesh; a group without a
-material draws `materials/default_lit`, loaded once. A component whose section
+`MaterialUpdate`, a mesh swap or a new revision of its mesh (writes keep the
+slots); a slot without a material draws `materials/default_lit`, loaded once. A component whose section
 keys are unchanged acquires, releases and looks up no material row, which keeps
 an idle frame's sync free of content keys and row hashing (4.6 ms to 0.26 ms at
 1000 boxes). Equal content shares one row whichever instance holds it. Not
@@ -418,13 +422,66 @@ vertices it weights. A skinned vertex is a convex combination of its joints'
 images, so the union contains it; per-joint boxes are computed once per
 geometry and joints that weight nothing are skipped.
 
-ScenePasses mirrors a pose as one bones buffer per new `SkinPose` and a
+ScenePasses mirrors a pose as one bones texture per new `SkinPose` and a
 sealed set per section binding the mesh, joints, weights and bones, rebuilt
 when the pose, the geometry handle or its revision changes. The bridge
 builds bones as inverse(mesh world) x joint world x inverse bind (glTF); the
 first factor cancels the proxy transform, which would otherwise apply the
 shared ancestors twice. A skinned mesh without a skin shows its bind pose
-through identity bones.
+through identity bones. The bones texture is `RGBA32Float`, 4 texels wide
+and one row per joint, each texel a matrix row, read with `texture_load`:
+the compatibility tier has no storage buffers in a vertex stage, and a
+texture serves both tiers with one Program.
+
+## Dynamic geometry
+
+`GeometryUsage::Dynamic` rows take `GeometryTable::write`: new streams of
+the same vertex and index counts and the same indices, under the same
+revision. A row's `writes` counter tells ScenePasses to rewrite the row's
+buffers in place; a new revision still allocates new ones. Device uploads
+(`vernonRhiDeviceUploadBuffer`) are queue-ordered, so frames submitted
+before a write read the old streams and one buffer set per row suffices.
+Rejected: one copy per frame in flight, which the queue order makes
+redundant. Only `StaticMesh` rows may be Dynamic, because a skinned mesh
+deforms through its pose. Proxies cache their local bounds, so a write that
+moves the bounds is followed by `RenderScene::setGeometry`.
+
+## Terrain
+
+`GeometryKind::Terrain` draws a `TerrainPatch` (`render/scene/terrain_patch.h`):
+one square of a cube-sphere face as a grid of `resolution` cells per side,
+displaced above the sphere, with a skirt hanging `skirt_depth` below its edges
+to hide cracks against coarser neighbours. The row has one section of slot 0.
+
+- **Positions are made on the device.** Every patch of one resolution draws
+  one shared grid whose vertices carry only (column, row, skirt); the vertex
+  stage (`geometry.py`'s `Terrain.fetch`) projects the face point onto the
+  sphere, adds the height and takes the normal and tangent from central
+  differences of neighbouring points. This is the deleted `terrain_pass`'s
+  scheme, so a patch uploads two small textures and no vertex buffer.
+- **Positions are relative to the patch center on the sphere**
+  (`terrainPatchOrigin`). The unit-direction difference is formed from the
+  small face offset instead of subtracting two directions, which would lose
+  about half a meter at Earth radius in f32. The proxy transform places the
+  origin, so the face matrix may stay in the planet's frame.
+- **Heights are R8UNorm**, one texel per grid vertex, quantized between the
+  patch's lowest and highest height (`TerrainHeightCodes`), as the old pass
+  did; chosen over R16 by user decision. A step is (max - min) / 255, so
+  steep patches are the coarsest; the extremes decode exactly.
+- **Layer weights are RGBA8**, one texel per grid cell, sampled bilinearly
+  over the patch's uv: layers 1 to 4; layer 0 takes what their sum leaves.
+  They are the kind's GEOMETRY_DATA (`TerrainSurfaceData`), a set bound per
+  draw, so the one terrain material instance is shared by every patch and
+  material rows do not multiply with patches.
+- **`TerrainSurface`** blends five layers of one `2d_array` texture by those
+  weights and returns DefaultLit. Its layer uv is the patch's surface
+  position in meters wrapped to [0, 1024), so layers whose tile size divides
+  1024 m tile seamlessly across patches while staying precise in f32.
+  Material image bindings take their dimension from the Program's
+  reflection, which is what lets a material bind an array.
+- **Pages are per-patch 2D textures** on the compatibility tier. Shared
+  height and weight page arrays (E5) need GPU-driven terrain LOD to pay off
+  and move to phase 5 (architecture.md section 10).
 
 ## Frames in flight
 
@@ -471,7 +528,7 @@ canonical nodes each graph node became.
 
 ## Cascaded shadow maps
 
-The directional light's shadows on the fallback tier are cascaded shadow maps
+The directional light's shadows on the compatibility tier are cascaded shadow maps
 rendered by one recorded `shadow` node, the frame's first. All cascades share
 one `D32Float` atlas, two tiles per row; a cascade switch records a viewport,
 a scissor and the cascade's sealed `cascade.constants` set, so the node count
@@ -554,8 +611,8 @@ extension features. The editor (`EditorViewport`, which adds
   cannot see that cycle through C++. So `Application.shutdown` destroys every
   system at once (`Application::removeAllSystems`), since `removeSystem`
   applies only at the next update and none follows.
-- **Terrain** was deleted with the legacy path; phase 3 brings it back on
-  the FrameGraph.
+- **Terrain** draws through the same bridge as any geometry component
+  ("Terrain"; scene/design.md, "Planet actor").
 
 The editor adds:
 
@@ -577,7 +634,7 @@ The editor adds:
 
 ## Translucency
 
-On the fallback tier, translucent and additive sections draw in one recorded
+On the compatibility tier, translucent and additive sections draw in one recorded
 `translucent` node after forward. They are sorted per section, farthest
 first, by the f64 squared distance from the camera to the proxy's
 world-bounds center, and sections at equal distance draw in ascending
@@ -648,17 +705,32 @@ Based and Unified Volumetric Rendering in Frostbite"). Choices:
   distant glass shows it.
 - **Sampling:** one bilinear sampler clamped on all three axes serves every
   LUT, so the volume's last slice never blends with its first.
-- **GL 4.3:** the LUTs are storage images written by compute shaders, which
-  OpenGL has from 4.3. Drivers such as NVIDIA's create exactly the requested
+- **LUTs as fragment passes:** transmittance, multiple scattering and sky
+  view each draw a fullscreen triangle into their LUT on both tiers, so one
+  Program serves both and needs neither compute nor storage images.
+- **Aerial perspective per tier:** the high tier writes the volume from a
+  compute kernel (`pipelines/high/sky/aerial_perspective`), one invocation
+  per froxel column. A fragment pass cannot write a 3D texture, so the
+  compatibility tier draws the slices as 32x32 tiles of a 256x128 atlas, 8
+  to a row (`pipelines/compatibility/sky/aerial_perspective`). Each atlas
+  texel marches its column through its own slice by the same per-slice
+  segments as the kernel, so both tiers hold the same sums, at about 16
+  times the march work (the mean slice count) on 32k texels. Its composite
+  (`pipelines/compatibility/sky/atmosphere`) filters between the two nearest
+  slices by hand and keeps each bilinear tap half a texel inside its tile.
+  Rejected: one pass per slice continuing the previous slice's sums, which is
+  32 passes a frame.
+- **Context version:** drivers such as NVIDIA's create exactly the requested
   core version, so the window asks for 4.6 down to 3.3 and takes the first
   that succeeds.
 
 ## Post-processing
 
-The FrameGraph's HDR color reaches the display target through two nodes: the
-`post` compute Module (`pipelines/post/process`) builds the bloom chain and
-adapts the exposure, and the `display` pipeline (`pipelines/post/display`)
-composites bloom, exposes, tone maps and dithers to `RGBA8UNorm`.
+The FrameGraph's HDR color reaches the display target through the bloom
+chain's fragment passes (`pipelines/post/bloom_downsample`,
+`pipelines/post/bloom_upsample`), the `exposure` pass, and the `display`
+pipeline (`pipelines/post/display`), which composites bloom, exposes, tone
+maps and dithers to `RGBA8UNorm`.
 
 - **Bloom** (Jimenez 2014, "Next Generation Post Processing in Call of Duty:
   Advanced Warfare"): 6 `RGBA16Float` levels, level k sized
@@ -671,11 +743,13 @@ composites bloom, exposes, tone maps and dithers to `RGBA8UNorm`.
   uniform image is unchanged by bloom, and lerps toward it by
   `FramePost::bloom_intensity` (default 0.04). In-place accumulation needs no
   second image per level.
-- **One Module, frame-owned levels:** the kernels are specialized by the
-  level's extent divisor, and the FrameGraph owns the level images and passes
-  each level's group count as a value, so a resize rebinds images and values
-  and never recooks or relinks.
-- **Metering:** a 128-bin histogram of log2 luminance over [-16, 16] of bloom
+- **One draw per level, frame-owned levels:** each downsample draws a level
+  from the one above it, level 0 from the HDR scene under the `karis`
+  specialization, and each upsample adds into its level, preserved, by
+  ONE/ONE blending. A pass's extent is its attachment's, and the levels are
+  frame-relative textures, so a resize rebinds and never recooks or relinks.
+  Both tiers run these passes.
+- **Metering** (high tier): a 128-bin histogram of log2 luminance over [-16, 16] of bloom
   level 0, which is already low-passed and half resolution. Each workgroup
   counts its tile in shared memory before one device atomic per bin. The
   target is the mean log2 luminance of the texels ranked between
@@ -685,14 +759,19 @@ composites bloom, exposes, tone maps and dithers to `RGBA8UNorm`.
 - **Exposure** (Lagarde and de Rousiers 2014, "Moving Frostbite to PBR"):
   scale = 2^(compensation - EV100) / 1.2. `ExposureMode::Fixed` uses
   `fixed_ev100` and snaps to it.
+- **Exposure on the compatibility tier:** metering needs compute and a
+  storage buffer, so the tier has none. Its exposure pass draws the fixed
+  EV100's state into the texel (`pipelines/compatibility/post/exposure`)
+  whatever `ExposureMode` asks; fixed exposure is what the absent feature
+  declares in its place (architecture.md section 8.3).
 - **Eye adaptation:** EV100 approaches the target exponentially,
   1 - exp(-dt * speed), with `speed_up` when the target is brighter and
   `speed_down` when darker; the first frame snaps. The host passes the frame's
   delta seconds, and 0 holds the adapted value, which makes frames
   reproducible in tests.
 - **Exposure state** is one `RGBA32Float` texel the FrameGraph owns (adapted
-  EV100, scale, whether adapted). Post updates it in place and display loads
-  it. It is an image because VernonDSL links tensors between graph nodes only
+  EV100, scale, whether adapted). The exposure pass updates it in place and
+  display loads it. It is an image because VernonDSL links tensors between graph nodes only
   through output boundaries and rejects writable aliasing between distinct
   Storages, while one image bound to several nodes is ordered by node order
   (frame_graph.md section 3). UE and HDRP keep their exposure in a 1x1
@@ -705,8 +784,9 @@ composites bloom, exposes, tone maps and dithers to `RGBA8UNorm`.
   desaturates highlights toward white instead of skewing hues.
 - **Dither:** interleaved gradient noise (Jimenez 2014) of half an 8-bit step
   either way breaks the bands quantization draws in the sky's gradients.
-- **GLSL:** both cook for GLSL 4.30, as every built-in pipeline does
-  (frame_graph.md section 16); the compute Module needs it anyway.
+- **GLSL:** the bloom, display and compatibility exposure Programs cook for
+  GLSL 330 like every Program both tiers run; only the high tier's metering
+  Module needs 4.30 (frame_graph.md section 16).
 
 ## Image row order
 
@@ -763,10 +843,10 @@ the same way, so there is no cooked index to go stale.
   `vernon_add_material_programs(... PROVIDED ...)`): it plans their bundles
   and leaves them out, so a content material on a library surface reuses the
   builtin bundle and `depth` exists once.
-- Material bundles target GLSL 4.30 / GLSL ES 3.10 at least, because geometry
-  kinds pull vertices from storage buffers, so OpenGL needs 4.3 (Atmosphere,
-  "GL 4.3"). macOS OpenGL stops at 4.1 and cannot run these Programs, which
-  phase 4 (Metal) resolves.
+- Geometry kinds fetch the mesh columns as vertex attributes and the skinned
+  kind reads its bones from a texture, so material bundles cook for GLSL 330
+  / GLSL ES 300 and serve both tiers (architecture.md section 8.3). Phase 6
+  adds high-tier bundles with vertex pulling.
 
 ### C++ side
 
@@ -856,11 +936,14 @@ maps with their factors), so glTF imports map one to one and other importers
 convert to the format with the most content. Each map has its own sampler,
 because glTF gives each texture reference its own.
 
-Normal maps are in tangent space. Static meshes carry a per-vertex tangent
-with a bitangent sign (`StaticMeshData::tangents`), generated by Lengyel's
-method (2001, "Computing Tangent Space Basis Vectors for an Arbitrary Mesh"):
-per-triangle position derivatives along u and v summed per vertex,
-Gram-Schmidt against the normal, the sign from the v sum. The surface
+Normal maps are in tangent space. Meshes carry a per-corner tangent with a
+bitangent sign (the `tangent` column, w = ±1), which producers supply:
+the render module validates tangents but never derives them, so it has one
+source of frames and no dependency on geometry. Mesh builds generate them
+with `geometry::GenerateTangents`, Lengyel's method (2001, "Computing Tangent
+Space Basis Vectors for an Arbitrary Mesh"): per-triangle position
+derivatives along u and v summed per vertex, Gram-Schmidt against the
+normal, the sign from the v sum. The surface
 re-orthogonalizes the interpolated frame per pixel. MikkTSpace, the frame glTF
 normal maps are baked against, would match baked maps exactly on split
 vertices; Lengyel's method matches it on smooth, consistently mapped meshes
@@ -889,12 +972,19 @@ positions; VernonDSL marks every vertex position output `invariant` for this
 (VernonDSL `specs/compiler/design.md`), and both context templates compute it
 with the same expression.
 
-Geometry binding groups carry their index range (`first_index`,
-`base_vertex`) and fetch from `vertex_index` starting at zero. HLSL
-`SV_VertexID` excludes the draw's first vertex while GLSL and SPIR-V include
-it, so a draw-offset contract would not be portable. Recorded passes therefore
-draw mesh sections with a non-indexed `draw` of `index_count` vertices and
-the section's geometry set; `draw_indexed` is not used by material contexts.
+Geometry kinds are vertex groups (VernonDSL `specs/runtime/binding_groups.md`):
+binding groups whose `attribute()` fields are vertex inputs bound from the
+group's set, so a context template reads `geometry.fetch()` and never sees
+`vertex_index`. A row binds one vertex per corner: point columns (position,
+joints, weights) gathered to corner order, corner columns (normal, tangent,
+uv0) as stored. Its index buffer names a representative corner for each
+triangle corner, so corners that would weld share one vertex-shader
+invocation. Recorded passes draw each section with `draw_indexed` over its
+index range and the row's geometry set; offsets stay in the index range, so
+no draw depends on how a backend counts `SV_VertexID` or `gl_VertexID`.
+A Dynamic row's `write` uploads only the ranges of the columns that
+`MeshAttributes::changedSince` reports since the mirrored mesh, and rewrites
+positions or indices only when they changed.
 
 `ObjectConstants` and `ViewConstants` carry the f64 object origin and camera
 position as f32 high and low parts, and the view-projection is rotation-only,

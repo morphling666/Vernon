@@ -3,10 +3,13 @@
 
 #include "component/collider_group.hpp"
 #include "component/mesh_component.h"
+#include "component/terrain_component.h"
 #include "physics_engine/physics_material.h"
 #include "scene/component/primitive.h"
 
 namespace vernon {
+
+using GeometryComponents = ComponentGroup<MeshComponent, TerrainComponent>;
 
 enum class BasicObjectType {
     MeshPlane,
@@ -64,10 +67,6 @@ public:
     const ColliderComponents3f &colliders() const { return colliders_; }
     const std::unordered_set<Object *> &objects() const { return objects_; }
 
-    void rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const;
-    void regionSelection(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                         std::function<bool(geometry::ShapeRelation)> filter) const;
-
     template <typename PM, typename... Args> PM *setPhysicsBody(Args &&...args) {
         physics_body_ = std::make_unique<PM>(std::forward<Args>(args)...);
         return dynamic_cast<PM *>(physics_body_.get());
@@ -89,10 +88,6 @@ protected:
     std::unique_ptr<physics::PhysicsBody> physics_body_;
     bool collidable_{true};
     bool freeze_{false};
-};
-
-struct ObjRayIntersection : public MeshCompRayIntersection {
-    Object *obj{nullptr};
 };
 
 } // namespace vernon

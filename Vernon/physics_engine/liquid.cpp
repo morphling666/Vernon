@@ -166,7 +166,6 @@ void Liquid::reset() {
     particle = init_particle;
     packet_id_usage.clear();
     packets.clear();
-    // dynamic_cast<geometry::PolygonMesh *>(obj)->updateVertex(particle);
 }
 
 float Liquid::evalPhi(float u, float v) {

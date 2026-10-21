@@ -1,6 +1,7 @@
 #ifndef VERNON_IMPORTER_H
 #define VERNON_IMPORTER_H
 
+#include "scene/component/mesh_component.h"
 #include "utils/result.hpp"
 #include <filesystem>
 
@@ -19,23 +20,22 @@ enum class MeshFileFormat { AUTO, OBJ, GLTF, STL, DAE, FBX };
 ///   others      -> Assimp::Importer + AssimpSceneAdaptor
 class Importer {
 public:
-    enum MeshKind { NonDeformableKind, DeformableKind, EditableKind };
     enum Flag { Triangulate = 1, FlipUV = 2 };
 
-    Importer(std::filesystem::path path, MeshKind kind = DeformableKind, MeshFileFormat format = MeshFileFormat::AUTO,
-             Flag flags = Triangulate);
+    Importer(std::filesystem::path path, MeshDocument document = MeshDocument::Drop,
+             MeshFileFormat format = MeshFileFormat::AUTO, Flag flags = Triangulate);
 
     /// Unified entry point: load the file and add all objects to the scene.
     /// For GLTF, optionally processes skeleton and animation data.
-    void addToScene(Scene *scene, SkinAnimationSystem *anim_sys = nullptr);
+    Result<Unit, std::string> addToScene(Scene *scene, SkinAnimationSystem *anim_sys = nullptr);
 
     /// Legacy flat-vector interface (does not use Scene graph for non-GLTF).
-    Result<bool, std::string> operator>>(std::vector<std::shared_ptr<Object>> &objects);
+    Result<Unit, std::string> operator>>(std::vector<std::shared_ptr<Object>> &objects);
 
 private:
     void resolveFormat();
 
-    MeshKind kind_;
+    MeshDocument document_;
     MeshFileFormat format_;
     Flag flags_;
     std::filesystem::path path_;

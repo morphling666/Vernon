@@ -46,7 +46,7 @@ const std::unordered_map<std::string, TerrainLayerKind> layer_kind_map = {
     {"lake", TerrainLayerKind::Water},
     {"swimming pool", TerrainLayerKind::Water},
     // (Gravel has no ADE20K source label — it's generated procedurally by
-    //  the chunk finalizer at Pavement<->Grass borders, under Water cells
+    //  the tile finalizer at Pavement<->Grass borders, under Water cells
     //  that border Dirt, and around Rock-mesh footprints.)
 };
 
@@ -264,7 +264,7 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commitImpl(const GlobalPos
     log_phase("meshes");
 
     // build planet
-    std::unordered_map<u32, std::unordered_set<TerrainChunkId>> fid_to_indices;
+    std::unordered_map<u32, std::unordered_set<TerrainTileId>> fid_to_indices;
     for (auto &[fid, terrain_cells] : cells) {
         // sort cell samples by height
         for (auto &[grid, cell] : terrain_cells) {
@@ -311,15 +311,15 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commitImpl(const GlobalPos
     }
     log_phase("spawnFields");
 
-    // involved chunks
+    // involved tiles
     std::vector<std::tuple<u32, u32, u32, u32>> data;
-    for (const auto &[fid, chunk_ids] : fid_to_indices) {
+    for (const auto &[fid, tile_ids] : fid_to_indices) {
         std::vector<utils::QuadNodeIndex> indices;
         // smooth unobserved data
-        planet_.getLandscape(fid)->inferTouchedTerrainChunks(chunk_ids);
-        log_phase("inferTouchedTerrainChunks");
-        for (const auto &flatten_id : chunk_ids) {
-            auto index = planet_.getChunkIndex(fid, flatten_id);
+        planet_.getLandscape(fid)->inferTouchedTerrainTiles(tile_ids);
+        log_phase("inferTouchedTerrainTiles");
+        for (const auto &flatten_id : tile_ids) {
+            auto index = planet_.getTileIndex(fid, flatten_id);
             data.emplace_back(std::tuple{fid, index.lod, index.u_idx, index.v_idx});
             indices.emplace_back(index);
         }

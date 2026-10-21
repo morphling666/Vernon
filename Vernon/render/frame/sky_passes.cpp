@@ -91,6 +91,11 @@ Result<Eigen::Vector3f, std::string> surfaceRadiance(SkyKind sky, const FrameVie
     return Ok(Eigen::Vector3f(lighting.radiance.cwiseProduct(transmittance.cast<f32>())));
 }
 
+FrameCapabilities SkyPasses::requirements() const {
+    // The high tier's aerial perspective volume is a compute pass.
+    return {kind_ == SkyKind::Atmosphere && tier_ == FrameTier::High, false};
+}
+
 Result<Unit, std::string> SkyPasses::setup(RenderGraphBuilder &builder, const FrameTargets &targets) {
     const GraphColorAttachment composite{0, targets.hdr_color, program::ProgramAttachmentLoadOperation::Preserve};
     // The sky samples the depth the opaque passes tested against and composites over their color.
@@ -110,19 +115,28 @@ Result<Unit, std::string> SkyPasses::setup(RenderGraphBuilder &builder, const Fr
     const GraphTexture transmittance = lut(builder, "transmittance", transmittance_lut_extent);
     const GraphTexture multi_scattering = lut(builder, "multi_scattering", multi_scattering_lut_extent);
     const GraphTexture sky_view = lut(builder, "sky_view", sky_view_lut_extent);
-    const GraphTexture aerial_perspective = builder.createTexture(
-        {"aerial_perspective", TextureDimension::Texture3D, TextureFormat::RGBA16Float, aerial_perspective_extent});
+    const bool high = tier_ == FrameTier::High;
+    const GraphTexture aerial_perspective =
+        high ? builder.createTexture({"aerial_perspective", TextureDimension::Texture3D, TextureFormat::RGBA16Float,
+                                      aerial_perspective_extent})
+             : lut(builder, "aerial_perspective", aerial_perspective_atlas_extent);
     const SamplerDescriptor3D linear = clampedLinearSampler();
-    transmittance_ = builder.addPass({"transmittance", FrameStage::Precompute, "pipelines/sky/transmittance"})
-                         .value("medium")
-                         .texture("lut", transmittance)
-                         .pass();
-    multi_scattering_ = builder.addPass({"multi_scattering", FrameStage::Precompute, "pipelines/sky/multi_scattering"})
-                            .value("medium")
-                            .texture("transmittance", transmittance)
-                            .sampler("lut_sampler", linear)
-                            .texture("lut", multi_scattering)
-                            .pass();
+    // Each LUT pass draws all of its LUT, so nothing it held before matters.
+    const auto drawn = [](GraphTexture lut) {
+        return GraphColorAttachment{0, lut, program::ProgramAttachmentLoadOperation::Discard};
+    };
+    transmittance_ =
+        builder.addPass(fullscreenPass("transmittance", FrameStage::Precompute, "pipelines/sky/transmittance"))
+            .value("medium")
+            .color(drawn(transmittance))
+            .pass();
+    multi_scattering_ =
+        builder.addPass(fullscreenPass("multi_scattering", FrameStage::Precompute, "pipelines/sky/multi_scattering"))
+            .value("medium")
+            .texture("transmittance", transmittance)
+            .sampler("lut_sampler", linear)
+            .color(drawn(multi_scattering))
+            .pass();
     const auto viewScattering = [&](GraphPassDesc desc) {
         PassBuilder pass = builder.addPass(std::move(desc));
         pass.value("medium")
@@ -132,14 +146,25 @@ Result<Unit, std::string> SkyPasses::setup(RenderGraphBuilder &builder, const Fr
             .sampler("lut_sampler", linear);
         return pass;
     };
-    sky_view_ =
-        viewScattering({"sky_view", FrameStage::Precompute, "pipelines/sky/sky_view"}).texture("lut", sky_view).pass();
-    aerial_perspective_ =
-        viewScattering({"aerial_perspective", FrameStage::Precompute, "pipelines/sky/aerial_perspective"})
-            .value("rays")
-            .texture("volume", aerial_perspective)
-            .pass();
-    sky_ = viewScattering(fullscreenPass("sky", FrameStage::Sky, "pipelines/sky/atmosphere"))
+    sky_view_ = viewScattering(fullscreenPass("sky_view", FrameStage::Precompute, "pipelines/sky/sky_view"))
+                    .color(drawn(sky_view))
+                    .pass();
+    if (high) {
+        aerial_perspective_ =
+            viewScattering({"aerial_perspective", FrameStage::Precompute, "pipelines/high/sky/aerial_perspective"})
+                .value("rays")
+                .texture("volume", aerial_perspective)
+                .pass();
+    } else {
+        aerial_perspective_ = viewScattering(fullscreenPass("aerial_perspective", FrameStage::Precompute,
+                                                            "pipelines/compatibility/sky/aerial_perspective"))
+                                  .value("rays")
+                                  .color(drawn(aerial_perspective))
+                                  .pass();
+    }
+    sky_ = viewScattering(
+               fullscreenPass("sky", FrameStage::Sky,
+                              high ? "pipelines/high/sky/atmosphere" : "pipelines/compatibility/sky/atmosphere"))
                .value("rays")
                .texture("scene_depth", targets.scene_depth)
                .texture("sky_view", sky_view)

@@ -141,14 +141,16 @@ TEST_F(MaterialProgramTest, BuiltinMaterialsBindEveryRequiredProgram) {
     AssetMaterialResourceResolver resources(backend::Runtime::rhiDevice());
     // Each material's count of texture maps, each with its own sampler.
     for (const auto &[id, maps] :
-         std::array<std::pair<const char *, usize>, 4>{{{"materials/default_lit", 5},
+         std::array<std::pair<const char *, usize>, 5>{{{"materials/default_lit", 5},
                                                         {"materials/default_lit_translucent", 5},
                                                         {"materials/unlit", 1},
-                                                        {"materials/unlit_translucent", 1}}}) {
+                                                        {"materials/unlit_translucent", 1},
+                                                        {"materials/terrain", 1}}}) {
         const asset::AssetHandle<Material> material = builtin(id);
-        for (std::string_view geometry : {static_mesh_geometry, skinned_mesh_geometry}) {
+        for (const GeometryIdentity &geometry : {static_mesh_geometry, skinned_mesh_geometry, terrain_geometry}) {
             for (MaterialContext context : requiredContexts(material->blend())) {
-                SCOPED_TRACE(std::string(id) + " " + std::string(contextName(context)) + " " + std::string(geometry));
+                SCOPED_TRACE(std::string(id) + " " + std::string(contextName(context)) + " " +
+                             std::string(geometry.geometry));
                 auto program = resolveMaterialProgram(context, *material, geometry);
                 ASSERT_TRUE(program) << program.unwrap_err();
                 if (!contextReadsSurface(context)) {
@@ -234,9 +236,10 @@ TEST_F(MaterialProgramTest, MissingProgramsNameTheBundle) {
         << missing.unwrap_err();
 
     const asset::AssetHandle<Material> lit = builtin("materials/default_lit");
-    auto variant = resolveMaterialProgram(MaterialContext::Forward, *lit, "content.terrain:Terrain");
+    constexpr GeometryIdentity unknown_geometry{"content.missing:Geometry", "content.missing:SurfaceData"};
+    auto variant = resolveMaterialProgram(MaterialContext::Forward, *lit, unknown_geometry);
     ASSERT_FALSE(variant);
-    EXPECT_NE(variant.unwrap_err().find("has no variant for geometry content.terrain:Terrain"), std::string::npos)
+    EXPECT_NE(variant.unwrap_err().find("has no variant for geometry content.missing:Geometry"), std::string::npos)
         << variant.unwrap_err();
 }
 

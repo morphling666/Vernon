@@ -1,7 +1,7 @@
 #ifndef VERNON_TESTS_VIEWPORT_SCENE_H
 #define VERNON_TESTS_VIEWPORT_SCENE_H
 
-#include "geometry/surface_mesh/plane_mesh.h"
+#include "geometry/surface_mesh/shapes.h"
 #include "render/material/asset/surface_material.h"
 #include "render/readback.h"
 #include "tests/common.h"
@@ -40,10 +40,9 @@ protected:
 
     static std::shared_ptr<Object> plane(const Eigen::Vector3f &position) {
         auto object = std::make_shared<Object>();
-        auto mesh = std::make_shared<geometry::NonDeformableMesh>();
-        geometry::PlaneMeshCreator(2.0F, 2.0F).build(mesh.get());
-        auto *component = object->addGeometryComponent<NonDeformableMeshComponent>();
-        component->setMesh(mesh);
+        auto *component = object->addGeometryComponent<MeshComponent>();
+        auto built = component->build(geometry::planeMesh(2.0F, 2.0F));
+        EXPECT_TRUE(built) << built.unwrap_err();
         render::material::UnlitMaterialDesc desc;
         desc.color = Eigen::Vector4f(0.25F, 0.5F, 0.75F, 1.0F);
         auto material = render::material::makeUnlitMaterial(desc);

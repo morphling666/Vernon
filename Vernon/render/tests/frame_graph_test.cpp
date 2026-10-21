@@ -1,5 +1,6 @@
 #include "asset/asset_service.h"
 #include "backends/OpenGL/opengl_impl.h"
+#include "backends/backend.h"
 #include "backends/runtime.h"
 #include "env.h"
 #include "program/core/program_graph.h"
@@ -7,6 +8,8 @@
 #include "render/frame/debug_draw.h"
 #include "render/frame/device_buffer.h"
 #include "render/frame/frame_graph.h"
+#include "render/frame/frame_values.h"
+#include "render/frame/post_passes.h"
 #include "render/frame/selection_outline.h"
 #include "render/material/asset/material_binding.h"
 #include "render/readback.h"
@@ -14,7 +17,9 @@
 #include "render/texture/texture.h"
 #include "render/texture/texture_binding.h"
 #include "render/texture/texture_storage.h"
+#include "scene/object_loader.h"
 #include "tests/common.h"
+#include "tests/test_device.h"
 #include "utils/transform.hpp"
 
 #include <SDL3/SDL_video.h>
@@ -105,9 +110,12 @@ protected:
         ASSERT_TRUE(display_asset) << display_asset.unwrap_err();
         display_asset_ = std::move(display_asset).unwrap();
 
-        ASSERT_TRUE(depth_variant_.set("GEOMETRY", program::ProgramTypeValue{std::string(static_mesh_geometry)}));
-        ASSERT_TRUE(forward_variant_.set("GEOMETRY", program::ProgramTypeValue{std::string(static_mesh_geometry)}));
-        ASSERT_TRUE(forward_variant_.set("MATERIAL", program::ProgramTypeValue{lit_->surface()}));
+        auto depth_variant = material::materialProgramVariant(static_mesh_geometry, nullptr);
+        ASSERT_TRUE(depth_variant) << depth_variant.unwrap_err();
+        depth_variant_ = std::move(depth_variant).unwrap();
+        auto forward_variant = material::materialProgramVariant(static_mesh_geometry, &lit_->surface());
+        ASSERT_TRUE(forward_variant) << forward_variant.unwrap_err();
+        forward_variant_ = std::move(forward_variant).unwrap();
         auto depth_program = depth_asset_->resolve(depth_variant_);
         ASSERT_TRUE(depth_program) << depth_program.unwrap_err();
         depth_program_ = std::move(depth_program).unwrap();
@@ -130,16 +138,17 @@ protected:
     }
 
     void createMesh() {
-        const auto stream = [](std::shared_ptr<DeviceBuffer> &buffer, const auto &values) {
-            auto uploaded = DeviceBuffer::upload(values.data(), sizeof(values), alignof(f32));
+        const auto stream = [](std::shared_ptr<DeviceBuffer> &buffer, const auto &values, u32 usage) {
+            auto uploaded = DeviceBuffer::upload(values.data(), sizeof(values), alignof(f32), usage);
             ASSERT_TRUE(uploaded) << uploaded.unwrap_err();
             buffer = std::move(uploaded).unwrap();
         };
-        stream(positions_, quad_positions);
-        stream(normals_, quad_normals);
-        stream(tangents_, quad_tangents);
-        stream(uvs_, quad_uvs);
-        stream(indices_, quad_indices);
+        constexpr u32 vertex = VERNON_RHI_BUFFER_STORAGE | VERNON_RHI_BUFFER_VERTEX;
+        stream(positions_, quad_positions, vertex);
+        stream(normals_, quad_normals, vertex);
+        stream(tangents_, quad_tangents, vertex);
+        stream(uvs_, quad_uvs, vertex);
+        stream(indices_, quad_indices, VERNON_RHI_BUFFER_INDEX);
     }
 
     static void createTexture(Texture2D &texture, TextureFormat format, TextureUsage usage) {
@@ -150,17 +159,16 @@ protected:
         ASSERT_TRUE(texture.createTexture(defaultResidentStorage(), descriptor, {}));
     }
 
-    void bindGeometry(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
-                      const std::string &prefix) const {
+    void bindGeometry(program::ProgramBindingSet &bindings, const std::string &prefix) const {
         const std::string name = prefix + "geometry.";
-        const auto range = packStruct(*program.findParameter("geometry.index_range"),
-                                      {{"first_index", {0.0F}}, {"base_vertex", {0.0F}}});
-        EXPECT_TRUE(bindings.bindValue(name + "index_range", range.data(), range.size()));
-        EXPECT_TRUE(bindings.bind(name + "positions", table(positions_, VERNON_DATA_F32, {4, 3})));
-        EXPECT_TRUE(bindings.bind(name + "normals", table(normals_, VERNON_DATA_F32, {4, 3})));
-        EXPECT_TRUE(bindings.bind(name + "tangents", table(tangents_, VERNON_DATA_F32, {4, 4})));
-        EXPECT_TRUE(bindings.bind(name + "uvs", table(uvs_, VERNON_DATA_F32, {4, 2})));
-        EXPECT_TRUE(bindings.bind(name + "indices", table(indices_, VERNON_DATA_U32, {6})));
+        EXPECT_TRUE(bindings.bind(name + "position", table(positions_, VERNON_DATA_F32, {4, 3})));
+        EXPECT_TRUE(bindings.bind(name + "normal", table(normals_, VERNON_DATA_F32, {4, 3})));
+        EXPECT_TRUE(bindings.bind(name + "tangent", table(tangents_, VERNON_DATA_F32, {4, 4})));
+        EXPECT_TRUE(bindings.bind(name + "uv0", table(uvs_, VERNON_DATA_F32, {4, 2})));
+    }
+
+    program::ProgramIndexedDraw quadDraw() const {
+        return {{indices_->handle(), 0, indices_->byteSize(), static_cast<u32>(quad_indices.size()), indices_}};
     }
 
     static void bindObject(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
@@ -194,7 +202,7 @@ protected:
             EXPECT_TRUE(bindings.bindValue(prefix + value.parameter, value.bytes.data(), value.bytes.size()));
         }
         for (const auto &image : compiled.unwrap().images()) {
-            auto resolved = resources_.image(image.texture);
+            auto resolved = resources_.image(image.texture, image.dimension);
             ASSERT_TRUE(resolved) << resolved.unwrap_err();
             EXPECT_TRUE(bindings.bind(prefix + image.parameter, resolved.unwrap()));
         }
@@ -298,10 +306,10 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
     // The invocation binds every exported parameter; for per-draw ones it is the initial binding a draw falls
     // back to when no set covers it.
     program::ProgramBindingSet bindings(frame);
-    bindGeometry(bindings, *depth_program_, prefixes[depth_node]);
+    bindGeometry(bindings, prefixes[depth_node]);
     bindObject(bindings, *depth_program_, prefixes[depth_node], far);
     bindView(bindings, *depth_program_, prefixes[depth_node]);
-    bindGeometry(bindings, *forward_program_, prefixes[forward_node]);
+    bindGeometry(bindings, prefixes[forward_node]);
     bindObject(bindings, *forward_program_, prefixes[forward_node], far);
     bindView(bindings, *forward_program_, prefixes[forward_node]);
     bindLighting(bindings, *forward_program_, prefixes[forward_node]);
@@ -317,7 +325,7 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
                           const program::ProgramExecutable &program, bool with_material) {
         std::vector<std::shared_ptr<const program::ProgramSealedBindingSet>> geometry_and_objects;
         program::ProgramBindingSet geometry(pipeline->program());
-        bindGeometry(geometry, program, "");
+        bindGeometry(geometry, "");
         geometry_and_objects.push_back(seal(geometry, pipeline));
         for (const Object &object : {far, near}) {
             program::ProgramBindingSet per_object(pipeline->program());
@@ -333,14 +341,14 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
     const auto forward_sets = sets(forward_pipeline.unwrap(), *forward_program_, true);
 
     // Forward draws the far object first: where the near one covers it, the bound prepass depth fails its EQUAL test.
-    const auto record = [](const std::shared_ptr<const program::ProgramGraphicsPipeline> &pipeline,
-                           const std::vector<std::shared_ptr<const program::ProgramSealedBindingSet>> &object_sets) {
+    const auto record = [&](const std::shared_ptr<const program::ProgramGraphicsPipeline> &pipeline,
+                            const std::vector<std::shared_ptr<const program::ProgramSealedBindingSet>> &object_sets) {
         program::ProgramGraphicsRecording recording;
         recording.bindPipeline(pipeline);
         recording.bindSet(object_sets[0]);
         for (usize object = 1; object < object_sets.size(); ++object) {
             recording.bindSet(object_sets[object]);
-            recording.draw({static_cast<u32>(quad_indices.size())});
+            recording.drawIndexed(quadDraw());
         }
         return recording;
     };
@@ -414,72 +422,58 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
     EXPECT_EQ(id(extent - 3, extent - 3), far.id);
 }
 
-/// Reads the triangles of an OBJ file with per-corner normals, fan-triangulating polygons and sharing a vertex
-/// between corners with the same position, uv and normal indices.
-std::shared_ptr<StaticMeshData> loadObj(const std::string &path) {
-    std::ifstream file(path);
-    EXPECT_TRUE(file.is_open()) << path;
+/// The mesh the mesh build makes of the one object of an OBJ file.
+std::shared_ptr<const geometry::SurfaceMesh> loadObj(const std::string &path) {
+    Object object;
+    auto loaded = ObjectLoader(path).loadMeshComponents(object);
+    EXPECT_TRUE(loaded) << loaded.unwrap_err();
+    if (!loaded || loaded.unwrap().size() != 1) {
+        ADD_FAILURE() << path << " does not hold exactly one object";
+        return std::make_shared<const geometry::SurfaceMesh>();
+    }
+    return loaded.unwrap().front()->mesh().row().unwrap().get().value.mesh;
+}
+
+GeometryDesc wholeMesh(std::shared_ptr<const geometry::SurfaceMesh> mesh) {
+    return {GeometryKind::StaticMesh, std::move(mesh)};
+}
+
+/// The faces of `first` in material slot 0 and those of `second` in slot 1, with their corner columns.
+std::shared_ptr<const geometry::SurfaceMesh> combine(const geometry::SurfaceMesh &first,
+                                                     const geometry::SurfaceMesh &second) {
+    namespace attributes = geometry::attributes;
     std::vector<Eigen::Vector3f> positions;
-    std::vector<Eigen::Vector2f> uvs;
+    std::vector<u32> face_sizes;
+    std::vector<geometry::PointIndex> corner_points;
     std::vector<Eigen::Vector3f> normals;
-    std::map<std::array<i64, 3>, u32> vertices;
-    auto mesh = std::make_shared<StaticMeshData>();
-    const auto corner = [&](const std::string &token) {
-        std::array<i64, 3> indices{0, 0, 0};
-        std::stringstream stream(token);
-        std::string part;
-        for (usize slot = 0; slot < indices.size() && std::getline(stream, part, '/'); ++slot) {
-            indices[slot] = part.empty() ? 0 : std::stoll(part);
-        }
-        const auto [found, inserted] = vertices.emplace(indices, mesh->vertexCount());
-        if (inserted) {
-            const Eigen::Vector3f &position = positions.at(indices[0] - 1);
-            const Eigen::Vector2f uv = indices[1] == 0 ? Eigen::Vector2f::Zero() : uvs.at(indices[1] - 1);
-            const Eigen::Vector3f &normal = normals.at(indices[2] - 1);
-            mesh->positions.insert(mesh->positions.end(), position.data(), position.data() + 3);
-            mesh->uvs.insert(mesh->uvs.end(), uv.data(), uv.data() + 2);
-            mesh->normals.insert(mesh->normals.end(), normal.data(), normal.data() + 3);
-        }
-        return found->second;
-    };
-    std::string line;
-    while (std::getline(file, line)) {
-        std::stringstream stream(line);
-        std::string kind;
-        stream >> kind;
-        if (kind == "v") {
-            Eigen::Vector3f value;
-            stream >> value.x() >> value.y() >> value.z();
-            positions.push_back(value);
-        } else if (kind == "vt") {
-            Eigen::Vector2f value;
-            stream >> value.x() >> value.y();
-            uvs.push_back(value);
-        } else if (kind == "vn") {
-            Eigen::Vector3f value;
-            stream >> value.x() >> value.y() >> value.z();
-            normals.push_back(value.normalized());
-        } else if (kind == "f") {
-            std::vector<u32> polygon;
-            std::string token;
-            while (stream >> token) {
-                polygon.push_back(corner(token));
-            }
-            for (usize index = 2; index < polygon.size(); ++index) {
-                mesh->indices.insert(mesh->indices.end(), {polygon[0], polygon[index - 1], polygon[index]});
+    std::vector<Eigen::Vector4f> tangents;
+    std::vector<Eigen::Vector2f> uvs;
+    std::vector<u32> slots;
+    for (const auto &[mesh, slot] : {std::pair{&first, 0U}, std::pair{&second, 1U}}) {
+        const auto offset = static_cast<u32>(positions.size());
+        positions.insert(positions.end(), mesh->positions().begin(), mesh->positions().end());
+        const std::vector<Eigen::Vector3f> &normal = mesh->attributes().get(attributes::normal)->get();
+        const std::vector<Eigen::Vector4f> &tangent = mesh->attributes().get(attributes::tangent)->get();
+        const std::vector<Eigen::Vector2f> &uv = mesh->attributes().get(attributes::uv0)->get();
+        for (const geometry::FaceIndex face : mesh->faces()) {
+            face_sizes.push_back(mesh->faceSize(face));
+            slots.push_back(slot);
+            for (const geometry::CornerIndex corner : mesh->faceCorners(face)) {
+                corner_points.emplace_back(offset + mesh->cornerPoint(corner).value);
+                normals.push_back(normal[corner.value]);
+                tangents.push_back(tangent[corner.value]);
+                uvs.push_back(uv[corner.value]);
             }
         }
     }
-    auto tangents = generateTangents(*mesh, {{0, static_cast<u32>(mesh->indices.size()), 0}});
-    EXPECT_TRUE(tangents) << tangents.unwrap_err();
-    return mesh;
-}
-
-GeometryDesc wholeMesh(std::shared_ptr<const StaticMeshData> mesh) {
-    GeometryDesc desc;
-    desc.sections = {{0, static_cast<u32>(mesh->indices.size()), 0}};
-    desc.mesh = std::move(mesh);
-    return desc;
+    geometry::SurfaceMesh mesh =
+        geometry::SurfaceMesh::fromPolygons(std::move(positions), face_sizes, corner_points).expect("two meshes");
+    geometry::MeshAttributes &columns = mesh.attributes();
+    columns.writable(attributes::normal).unwrap().get() = std::move(normals);
+    columns.writable(attributes::tangent).unwrap().get() = std::move(tangents);
+    columns.writable(attributes::uv0).unwrap().get() = std::move(uvs);
+    columns.writable(attributes::material_slot).unwrap().get() = std::move(slots);
+    return std::make_shared<const geometry::SurfaceMesh>(std::move(mesh));
 }
 
 /// The FrameGraph over the builtin floor and sphere models. Lighting is ambient only unless a test says otherwise,
@@ -574,8 +568,10 @@ protected:
         return added.unwrap();
     }
 
-    void compile() {
-        auto compiled = FrameGraph::compile({{size, size}}, scene_, geometry_, materials_);
+    void compile(Option<FrameTier> tier = none) {
+        FrameSettings settings{{size, size}};
+        settings.tier = tier;
+        auto compiled = FrameGraph::compile(settings, scene_, geometry_, materials_);
         ASSERT_TRUE(compiled) << compiled.unwrap_err();
         frame_ = std::move(compiled).unwrap();
     }
@@ -697,17 +693,28 @@ protected:
             {"surface", unlit.unwrap()->surface()},
             {"opacity_mask", {{"texture", texture_id}, {"channel", "r"}, {"cutoff", 0.5}}},
             {"parameters", parameters}}.dump(2);
+        auto cooked = cookAndMount(textures);
+        if (!cooked) {
+            return Err(std::move(cooked).unwrap_err());
+        }
+        auto mounted = asset::AssetService::mount(materials);
+        if (!mounted) {
+            return Err(std::move(mounted).unwrap_err());
+        }
+        return Ok(addInstance(material_id, nlohmann::json::object()));
+    }
+
+    /// Cooks the texture manifests under `textures` into this test's scratch directory and mounts them.
+    Result<Unit, std::string> cookAndMount(const std::filesystem::path &textures) {
         auto cooked = cookTextureAssets(textures, scratch() / "cooked");
         if (!cooked) {
             return Err(std::move(cooked).unwrap_err());
         }
-        for (const std::filesystem::path &mounted_root : {scratch() / "cooked", materials}) {
-            auto mounted = asset::AssetService::mount(mounted_root);
-            if (!mounted) {
-                return Err(std::move(mounted).unwrap_err());
-            }
+        auto mounted = asset::AssetService::mount(scratch() / "cooked");
+        if (!mounted) {
+            return Err(std::move(mounted).unwrap_err());
         }
-        return Ok(addInstance(material_id, nlohmann::json::object()));
+        return Ok(unit);
     }
 
     /// A directory unique to this test, removed at teardown.
@@ -767,6 +774,21 @@ protected:
         return found ? found->counts : program::ProgramGraphicsTelemetry{};
     }
 
+    /// `before`, PostPasses' spans, then `after`. Each bloom pass draws alone, and exposure runs between the
+    /// downsamples and the upsamples.
+    static std::vector<std::vector<std::string>> aroundPost(std::vector<std::vector<std::string>> before,
+                                                            const std::vector<std::vector<std::string>> &after) {
+        for (usize level = 0; level < PostPasses::bloom_levels; ++level) {
+            before.push_back({"bloom_down" + std::to_string(level)});
+        }
+        before.push_back({"exposure"});
+        for (usize level = PostPasses::bloom_levels - 1; level-- > 0;) {
+            before.push_back({"bloom_up" + std::to_string(level)});
+        }
+        before.insert(before.end(), after.begin(), after.end());
+        return before;
+    }
+
     /// The spans cover exactly `expected`, in execution order, from the first pass's begin.
     static void expectSpans(const FrameTimings &timings, const std::vector<std::vector<std::string>> &expected) {
         ASSERT_EQ(timings.spans.size(), expected.size());
@@ -784,8 +806,8 @@ protected:
     RenderScene scene_;
     GeometryTable geometry_;
     MaterialInstanceTable materials_;
-    std::shared_ptr<StaticMeshData> floor_mesh_;
-    std::shared_ptr<StaticMeshData> sphere_mesh_;
+    std::shared_ptr<const geometry::SurfaceMesh> floor_mesh_;
+    std::shared_ptr<const geometry::SurfaceMesh> sphere_mesh_;
     GeometryHandle floor_;
     GeometryHandle sphere_;
     MaterialInstanceHandle lit_;
@@ -845,8 +867,8 @@ TEST_F(FrameGraphTest, TelemetryTimesTheFrameEachRenderWaitedOn) {
     const Option<FrameTimings> timings = frame_->telemetry().graph.timings;
     ASSERT_TRUE(timings);
     EXPECT_EQ(timings->frame, frames - 1);
-    expectSpans(*timings, {{"shadow"}, {"depth"}, {"forward"}, {"translucent"}, {"post"}, {"display"}});
-    EXPECT_EQ(timings->find("post"), &timings->spans[4]);
+    expectSpans(*timings, aroundPost({{"shadow"}, {"depth"}, {"forward"}, {"translucent"}}, {{"display"}}));
+    EXPECT_EQ(timings->find("exposure"), &timings->spans[4 + PostPasses::bloom_levels]);
     EXPECT_EQ(timings->find("sky"), nullptr);
 }
 
@@ -1003,6 +1025,157 @@ TEST_F(FrameGraphShadowTest, FrameWithoutCascadesDrawsNoShadows) {
     EXPECT_EQ(passTelemetry("shadow").render_scopes, 1U);
 }
 
+TEST_F(FrameGraphShadowTest, AFailedFrameKeepsNoDrawsOfRemovedProxies) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    const RenderProxyHandle sphere = addSphere({0.0, 0.0, -17.0}, unlit_);
+    compile();
+    expectColor(render(Eigen::Vector3d::Zero(), sunlight()), size / 2, shadow_column, shadowed);
+    ASSERT_TRUE(scene_.remove(sphere));
+    // The removal is consumed before the frame's shadows are fitted, which a negative distance fails.
+    FrameLighting invalid = sunlight();
+    invalid.shadows.distance = -1.0F;
+    ASSERT_FALSE(frame_->render(cameraView(), invalid, {}, display_));
+    for (auto valid : {frame_->validate(), scene_.validate()}) {
+        EXPECT_TRUE(valid) << valid.unwrap_err();
+    }
+    expectLit(render(Eigen::Vector3d::Zero(), sunlight()), size / 2, shadow_column);
+}
+
+/// Terrain patches facing the camera on a planet large enough that a patch tens of meters across bends by well under
+/// a millimeter: a patch's face is the identity, so its normal is +z, and its proxy translation is where its center
+/// meets the sphere.
+class FrameGraphTerrainTest : public FrameGraphShadowTest {
+protected:
+    static constexpr f64 planet_radius = 6.4e6;
+    static constexpr u32 resolution = 8;
+
+    /// A patch `side` meters across whose every vertex stands `height` above the sphere.
+    static TerrainPatch flatPatch(f64 side, f32 height) {
+        TerrainPatch patch;
+        patch.extent = side / planet_radius;
+        patch.radius = planet_radius;
+        patch.resolution = resolution;
+        patch.heights.assign(static_cast<usize>(resolution + 1) * (resolution + 1), height);
+        patch.layer_weights.assign(static_cast<usize>(resolution) * resolution, {0, 0, 0, 0});
+        patch.skirt_depth = 0.0F;
+        return patch;
+    }
+
+    RenderProxyHandle addTerrain(TerrainPatch patch, const Eigen::Vector3d &center, MaterialInstanceHandle material) {
+        GeometryDesc desc;
+        desc.kind = GeometryKind::Terrain;
+        desc.terrain = std::make_shared<const TerrainPatch>(std::move(patch));
+        auto added = geometry_.add(desc);
+        EXPECT_TRUE(added) << added.unwrap_err();
+        ProxyTransform transform;
+        transform.translation = center;
+        return addProxy(added.unwrap(), {material}, transform);
+    }
+
+    /// The column that sees x meters right of the view's center on a plane `distance` meters away.
+    static int columnAt(f64 x, f64 distance) {
+        const f64 ndc = x / (distance * std::tan(static_cast<f64>(utils::radians(30.0F))));
+        return static_cast<int>((ndc + 1.0) * 0.5 * size);
+    }
+
+    /// A terrain instance whose layers are 4x4 texels of one linear color each, sampled nearest.
+    Result<MaterialInstanceHandle, std::string> addSolidLayers(const std::vector<std::array<u8, 3>> &colors) {
+        const std::string suffix = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+        const std::filesystem::path textures = scratch() / "layers";
+        std::filesystem::create_directories(textures);
+        nlohmann::json layers = nlohmann::json::array();
+        for (usize layer = 0; layer < colors.size(); ++layer) {
+            const std::array<u8, 3> &color = colors[layer];
+            const std::string name = "layer" + std::to_string(layer) + ".png";
+            if (!cv::imwrite((textures / name).string(),
+                             cv::Mat(4, 4, CV_8UC4, cv::Scalar(color[2], color[1], color[0], 255)))) {
+                return Err("cannot write " + name);
+            }
+            layers.push_back(name);
+        }
+        const std::string texture_id = "tests/textures/solid_layers_" + suffix;
+        std::ofstream(textures / "layers.texture.json")
+            << nlohmann::json{{"schema_version", texture_manifest_version},
+                              {"type", "texture"},
+                              {"id", texture_id},
+                              {"dimension", "2d_array"},
+                              {"usage", "linear"},
+                              {"layers", layers},
+                              {"streaming", "resident"},
+                              {"mips", {{"generate", false}}},
+                              {"sampler",
+                               {{"min_filter", "nearest"}, {"mag_filter", "nearest"}, {"mipmap_mode", "nearest"}}}}
+                   .dump(2);
+        auto mounted = cookAndMount(textures);
+        if (!mounted) {
+            return Err(std::move(mounted).unwrap_err());
+        }
+        return Ok(addInstance("materials/terrain", {{"layers", texture_id}}));
+    }
+};
+
+TEST_F(FrameGraphTerrainTest, FlatTerrainShadesLikeTheFloorItReplaces) {
+    const RenderProxyHandle floor = addFloor({0.0, 0.0, -20.0}, lit_);
+    compile();
+    const cv::Mat expected = render(Eigen::Vector3d::Zero(), sunlight());
+    ASSERT_TRUE(scene_.remove(floor));
+    addTerrain(flatPatch(40.0, 0.0F), {0.0, 0.0, -20.0}, lit_);
+    const cv::Mat terrain = render(Eigen::Vector3d::Zero(), sunlight());
+    EXPECT_LT(maxDifference(expected, terrain), 2.0 / 255.0);
+    EXPECT_EQ(passTelemetry("forward").draws, 1U);
+    EXPECT_GE(passTelemetry("shadow").draws, 1U);
+}
+
+TEST_F(FrameGraphTerrainTest, MeshesShadowTheTerrain) {
+    addTerrain(flatPatch(40.0, 0.0F), {0.0, 0.0, -20.0}, lit_);
+    addSphere({0.0, 0.0, -17.0}, unlit_);
+    compile();
+    const cv::Mat pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    expectColor(pixels, size / 2, shadow_column, shadowed);
+    expectLit(pixels, size / 2, lit_column);
+    expectLit(pixels, 4, shadow_column);
+    expectLit(pixels, size - 5, shadow_column);
+}
+
+TEST_F(FrameGraphTerrainTest, TerrainLiftedByItsHeightsShadowsMeshes) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    // The patch's proxy lies in the floor; only its heights stand it 3 m in front, where its shadow reaches x = -3. The
+    // corner sunk 5 m below the floor makes the heights decode from both their minimum and their range.
+    TerrainPatch lifted = flatPatch(2.0, 3.0F);
+    lifted.heights.front() = -5.0F;
+    addTerrain(std::move(lifted), {0.0, 0.0, -20.0}, unlit_);
+    compile();
+    const cv::Mat pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    expectColor(pixels, size / 2, size / 2, sphere_color);
+    expectColor(pixels, size / 2, shadow_column, shadowed);
+    expectLit(pixels, size / 2, lit_column);
+    expectLit(pixels, 4, shadow_column);
+    expectLit(pixels, size - 5, shadow_column);
+}
+
+TEST_F(FrameGraphTerrainTest, LayerWeightsSelectTheLayerEachCellShows) {
+    const std::vector<std::array<u8, 3>> colors{{64, 128, 192}, {255, 0, 0}, {192, 64, 128}, {0, 255, 0}, {0, 0, 255}};
+    auto terrain = addSolidLayers(colors);
+    ASSERT_TRUE(terrain) << terrain.unwrap_err();
+    // Layer 0 takes what the weights leave on the left half; the right half weights layer 2 fully.
+    TerrainPatch patch = flatPatch(40.0, 0.0F);
+    for (u32 row = 0; row < resolution; ++row) {
+        for (u32 column = resolution / 2; column < resolution; ++column) {
+            patch.layer_weights[(row * resolution) + column] = {0, 255, 0, 0};
+        }
+    }
+    addTerrain(std::move(patch), {0.0, 0.0, -20.0}, terrain.unwrap());
+    compile();
+    const cv::Mat pixels = render();
+    const auto color = [&](usize layer) {
+        return std::array<f32, 4>{colors[layer][0] / 255.0F, colors[layer][1] / 255.0F, colors[layer][2] / 255.0F,
+                                  1.0F};
+    };
+    // Weights blend linearly between cell centers, 2.5 m either side of the halves' border.
+    expectColor(pixels, size / 2, columnAt(-8.0, 20.0), color(0));
+    expectColor(pixels, size / 2, columnAt(8.0, 20.0), color(2));
+}
+
 /// The maps of DefaultLit, imported as transient textures, on a wall facing the camera.
 class FrameGraphSurfaceMapTest : public FrameGraphTest {
 protected:
@@ -1035,7 +1208,7 @@ TEST_F(FrameGraphSurfaceMapTest, NormalMapsTiltTheShadingNormalWithinTheUvFrame)
     // The wall's direction of increasing u in the world; the light comes from halfway between it and the wall normal.
     const Eigen::Vector3f world_u =
         Eigen::AngleAxisf(utils::radians(90.0F), Eigen::Vector3f::UnitX()) *
-        Eigen::Vector3f(floor_mesh_->tangents[0], floor_mesh_->tangents[1], floor_mesh_->tangents[2]);
+        floor_mesh_->attributes().get(geometry::attributes::tangent)->get().front().head<3>();
     FrameLighting lighting;
     lighting.direction = (world_u + Eigen::Vector3f::UnitZ()).normalized();
     lighting.radiance = Eigen::Vector3f::Ones();
@@ -1190,21 +1363,7 @@ TEST_F(FrameGraphTest, SectionsOfOneGeometryDrawLikeSeparateProxies) {
     expectColor(separate, size / 2, size / 2, sphere_color);
     expectColor(separate, 2, 2, floor_color);
 
-    // The floor and sphere streams concatenated, the sphere section's indices relative to its base vertex.
-    auto combined = std::make_shared<StaticMeshData>(*floor_mesh_);
-    for (auto [target, source] :
-         {std::pair{&combined->positions, &sphere_mesh_->positions},
-          std::pair{&combined->normals, &sphere_mesh_->normals},
-          std::pair{&combined->tangents, &sphere_mesh_->tangents}, std::pair{&combined->uvs, &sphere_mesh_->uvs}}) {
-        target->insert(target->end(), source->begin(), source->end());
-    }
-    combined->indices.insert(combined->indices.end(), sphere_mesh_->indices.begin(), sphere_mesh_->indices.end());
-    GeometryDesc desc;
-    desc.mesh = combined;
-    desc.sections = {{0, static_cast<u32>(floor_mesh_->indices.size()), 0},
-                     {static_cast<u32>(floor_mesh_->indices.size()), static_cast<u32>(sphere_mesh_->indices.size()),
-                      floor_mesh_->vertexCount()}};
-    auto both = geometry_.add(desc);
+    auto both = geometry_.add(wholeMesh(combine(*floor_mesh_, *sphere_mesh_)));
     ASSERT_TRUE(both) << both.unwrap_err();
     while (!scene_.proxies().empty()) {
         ASSERT_TRUE(scene_.remove(scene_.proxies().front().handle));
@@ -1312,6 +1471,54 @@ TEST_F(FrameGraphTest, EmptyFramesClearPreviousContent) {
     ASSERT_TRUE(scene_.remove(sphere));
     expectColor(render(), size / 2, size / 2, {0.0F, 0.0F, 0.0F, 0.0F});
     EXPECT_EQ(passTelemetry("depth").draws, 0U);
+}
+
+TEST_F(FrameGraphTest, DynamicGeometryWritesRewriteItsBuffersInPlace) {
+    GeometryDesc desc = wholeMesh(sphere_mesh_);
+    desc.usage = GeometryUsage::Dynamic;
+    const GeometryHandle dynamic = geometry_.add(desc).unwrap();
+    const Eigen::AlignedBox3f bounds = geometry_.find(dynamic).unwrap().get().value.bounds;
+    ProxyTransform transform;
+    transform.translation = Eigen::Vector3d(0.0, 0.0, -5.0) - bounds.center().cast<f64>();
+    const RenderProxyHandle proxy = addProxy(dynamic, {unlit_}, transform);
+    compile();
+    expectColor(render(), size / 2, size / 2, sphere_color);
+    const SceneTelemetry before = frame_->telemetry().scene;
+
+    // Each write is rendered, and returns the bytes its upload took.
+    const auto write = [&](const geometry::SurfaceMesh &mesh, const std::array<f32, 4> &center) {
+        const u64 bytes = frame_->telemetry().scene.geometry_write_bytes;
+        EXPECT_TRUE(geometry_.write(dynamic, std::make_shared<const geometry::SurfaceMesh>(mesh)));
+        EXPECT_TRUE(scene_.setGeometry(proxy, dynamic, geometry_.find(dynamic).unwrap().get().value.bounds, {unlit_}));
+        expectColor(render(), size / 2, size / 2, center);
+        EXPECT_EQ(passTelemetry("forward").draws, 1U);
+        return frame_->telemetry().scene.geometry_write_bytes - bytes;
+    };
+    const u64 corners = sphere_mesh_->cornerCount();
+    // Moved aside by one and a half widths, so the view's center shows the cleared background.
+    geometry::SurfaceMesh moved = *sphere_mesh_;
+    for (Eigen::Vector3f &position : moved.attributes().writable(geometry::attributes::position).unwrap().get()) {
+        position.x() += 1.5F * bounds.sizes().x();
+    }
+    EXPECT_EQ(write(moved, {0.0F, 0.0F, 0.0F, 0.0F}), corners * sizeof(Eigen::Vector3f));
+
+    // One point's corners take one new normal, so they keep sharing their vertices and only their rows upload.
+    geometry::SurfaceMesh turned = moved;
+    const geometry::PointIndex point = turned.cornerPoint(geometry::CornerIndex(0));
+    std::vector<u32> point_corners;
+    for (const geometry::CornerIndex corner : turned.corners()) {
+        if (turned.cornerPoint(corner) == point) {
+            point_corners.push_back(corner.value);
+        }
+    }
+    ASSERT_TRUE(turned.attributes().set(geometry::attributes::normal, point_corners,
+                                        std::vector<Eigen::Vector3f>(point_corners.size(), Eigen::Vector3f::UnitX())));
+    EXPECT_EQ(write(turned, {0.0F, 0.0F, 0.0F, 0.0F}), point_corners.size() * sizeof(Eigen::Vector3f));
+
+    // The original never held the turned normals' revision, so its normals upload whole with its positions.
+    EXPECT_EQ(write(*sphere_mesh_, sphere_color), corners * 2 * sizeof(Eigen::Vector3f));
+    EXPECT_EQ(frame_->telemetry().scene.geometry_writes, before.geometry_writes + 3);
+    EXPECT_EQ(frame_->telemetry().scene.geometry_uploads, before.geometry_uploads);
 }
 
 TEST_F(FrameGraphTest, ObjectIdsNameTheNearestSelectableProxy) {
@@ -1422,9 +1629,10 @@ TEST_F(FrameGraphTest, EveryFrameInFlightShowsItsOwnLightingAndTransforms) {
 /// the atmosphere is 1 and there is no ambient light, so what the sky adds stands out.
 class FrameGraphSkyTest : public FrameGraphTest {
 protected:
-    void compileSky(SkyKind sky) {
+    void compileSky(SkyKind sky, Option<FrameTier> tier = none) {
         FrameSettings settings{{size, size}};
         settings.sky = sky;
+        settings.tier = tier;
         auto compiled = FrameGraph::compile(settings, scene_, geometry_, materials_);
         ASSERT_TRUE(compiled) << compiled.unwrap_err();
         frame_ = std::move(compiled).unwrap();
@@ -1624,6 +1832,26 @@ TEST_F(FrameGraphSkyTest, AerialPerspectiveHazesSurfacesWithTheirDistance) {
     expectNear(near_white, Color::Ones(), 2e-3F, "near white");
 }
 
+TEST_F(FrameGraphSkyTest, CompatibilityTierAerialPerspectiveMatchesTheHighTiersVolume) {
+    VERNON_REQUIRE_DEVICE(supports_compute);
+    const Eigen::Vector3d camera(0.0, 2.0, 0.0);
+    const MaterialInstanceHandle grey = unlitColor({0.5F, 0.5F, 0.5F, 1.0F});
+    const auto hazed = [&](f64 distance, FrameTier tier) {
+        scene_ = RenderScene();
+        addWall(camera, distance, grey);
+        compileSky(SkyKind::Atmosphere, tier);
+        EXPECT_EQ(frame_->tier(), tier);
+        return renderHdr(lookingAlong(camera, -Eigen::Vector3f::UnitZ()), sunAt(45));
+    };
+    // From the first slice, through slices between their centers, to beyond the last slice's end at 124 km.
+    for (const f64 distance : {200.0, 2000.0, 10000.0, 40000.0, 150000.0}) {
+        const cv::Mat high = hazed(distance, FrameTier::High);
+        const cv::Mat compatibility = hazed(distance, FrameTier::Compatibility);
+        // A few RGBA16Float steps: both hold the same sums, but filter across slices at different precisions.
+        EXPECT_LE(cv::norm(high, compatibility, cv::NORM_INF), 0.004 * cv::norm(high, cv::NORM_INF)) << distance;
+    }
+}
+
 TEST_F(FrameGraphSkyTest, SurfacesReceiveTheSunlightTheAtmosphereTransmits) {
     const Eigen::Vector3d camera(0.0, 2.0, 0.0);
     const FrameView view = lookingAlong(camera, -Eigen::Vector3f::UnitZ());
@@ -1692,14 +1920,16 @@ TEST_F(FrameGraphSkyTest, TimingsAndTelemetryCoverTheSkyPasses) {
     ASSERT_TRUE(finished) << finished.unwrap_err();
     const FrameTelemetry telemetry = frame_->telemetry();
     ASSERT_TRUE(telemetry.graph.timings);
-    expectSpans(*telemetry.graph.timings, {{"transmittance", "multi_scattering", "sky_view", "aerial_perspective"},
-                                           {"shadow"},
-                                           {"depth"},
-                                           {"forward"},
-                                           {"sky"},
-                                           {"translucent"},
-                                           {"post"},
-                                           {"display"}});
+    expectSpans(*telemetry.graph.timings, aroundPost({{"transmittance"},
+                                                      {"multi_scattering"},
+                                                      {"sky_view"},
+                                                      {"aerial_perspective"},
+                                                      {"shadow"},
+                                                      {"depth"},
+                                                      {"forward"},
+                                                      {"sky"},
+                                                      {"translucent"}},
+                                                     {{"display"}}));
     // Sun and atmosphere changes are values: no pipeline is rebuilt.
     const u64 pipeline_builds = telemetry.scene.pipeline_builds;
     FrameLighting changed = sunAt(5);
@@ -1796,7 +2026,23 @@ TEST_F(FrameGraphPostTest, FixedExposureScalesTheSceneByWholeStops) {
     EXPECT_LE(maxDifference(display(fixedAt(3.0F)), at_two), 1.0);
 }
 
+TEST_F(FrameGraphPostTest, CompatibilityTierExposesAtTheFixedEv100InEitherMode) {
+    VERNON_REQUIRE_DEVICE(supports_compute);
+    addWall(Eigen::Vector3d::Zero(), 10.0, grey(0.18F));
+    compile();
+    const cv::Mat fixed = display(fixedAt(2.0F));
+    FramePost automatic = fixedAt(2.0F);
+    automatic.exposure.mode = ExposureMode::Auto;
+    automatic.delta_seconds = 100.0F;
+    // Given that long, the high tier adapts to the grey wall's metered EV100 near 0.5, far from the fixed 2.
+    EXPECT_GT(maxDifference(display(automatic), fixed), 10.0);
+    compile(FrameTier::Compatibility);
+    EXPECT_EQ(maxDifference(display(fixedAt(2.0F)), fixed), 0.0);
+    EXPECT_EQ(maxDifference(display(automatic), fixed), 0.0);
+}
+
 TEST_F(FrameGraphPostTest, AutoExposureMetersTheSceneAtOnceThenAdaptsOverTime) {
+    VERNON_REQUIRE_DEVICE(supports_compute);
     // Luminances at histogram bin centers, 2^-0.875 and 2^1.125, meter exactly to EV100 2.125 and 4.125.
     const f32 dim = std::exp2(-0.875F);
     const MaterialInstanceHandle dim_grey = grey(dim);
@@ -1917,9 +2163,23 @@ public:
             builder.createTexture({"probe_lut", TextureDimension::Texture2D, TextureFormat::RGBA16Float,
                                    std::array<u32, 3>{transmittance_lut_extent[0], transmittance_lut_extent[1], 1},
                                    TextureLifetime::Frame, true});
-        builder.addPass({"probe", FrameStage::Precompute, "pipelines/sky/transmittance"})
+        builder.addPass(fullscreenPass("probe", FrameStage::Precompute, "pipelines/sky/transmittance"))
             .value("medium")
-            .texture("lut", lut);
+            .color({0, lut, program::ProgramAttachmentLoadOperation::Discard});
+        return Ok(unit);
+    }
+
+    Result<Unit, std::string> prepare(RenderGraph & /*graph*/, const FrameInputs & /*inputs*/) override {
+        return Ok(unit);
+    }
+};
+
+/// Declares no passes but needs compute, as a feature with a compute pass does.
+class ComputeFeature final : public FrameFeature {
+public:
+    FrameCapabilities requirements() const override { return {true, false}; }
+
+    Result<Unit, std::string> setup(RenderGraphBuilder & /*builder*/, const FrameTargets & /*targets*/) override {
         return Ok(unit);
     }
 
@@ -1930,8 +2190,9 @@ public:
 
 class FrameGraphExtensionTest : public FrameGraphTest {
 protected:
-    void compileWith(std::vector<std::shared_ptr<FrameFeature>> extensions) {
+    void compileWith(std::vector<std::shared_ptr<FrameFeature>> extensions, Option<FrameTier> tier = none) {
         FrameSettings settings{{size, size}};
+        settings.tier = tier;
         settings.extensions = std::move(extensions);
         auto compiled = FrameGraph::compile(settings, scene_, geometry_, materials_);
         ASSERT_TRUE(compiled) << compiled.unwrap_err();
@@ -1958,7 +2219,8 @@ TEST_F(FrameGraphExtensionTest, OverlayPassDrawsOverTheDisplayTarget) {
     EXPECT_LE(maxDifference(shown, resolved), 1.0);
     const Option<FrameTimings> timings = frame_->telemetry().graph.timings;
     ASSERT_TRUE(timings);
-    expectSpans(*timings, {{"shadow"}, {"depth"}, {"forward"}, {"translucent"}, {"post"}, {"display"}, {"overlay"}});
+    expectSpans(*timings,
+                aroundPost({{"shadow"}, {"depth"}, {"forward"}, {"translucent"}}, {{"display"}, {"overlay"}}));
 }
 
 TEST_F(FrameGraphExtensionTest, PassesOfAnEarlierStageRunFirstWhateverTheOrderTheyWereAdded) {
@@ -1967,7 +2229,7 @@ TEST_F(FrameGraphExtensionTest, PassesOfAnEarlierStageRunFirstWhateverTheOrderTh
     renderAndFinish(cameraView(), ambient(), {});
     const Option<FrameTimings> timings = frame_->telemetry().graph.timings;
     ASSERT_TRUE(timings);
-    expectSpans(*timings, {{"probe"}, {"shadow"}, {"depth"}, {"forward"}, {"translucent"}, {"post"}, {"display"}});
+    expectSpans(*timings, aroundPost({{"probe"}, {"shadow"}, {"depth"}, {"forward"}, {"translucent"}}, {{"display"}}));
 }
 
 TEST_F(FrameGraphExtensionTest, AFeatureServesOneFrameGraphAtATime) {
@@ -1980,6 +2242,48 @@ TEST_F(FrameGraphExtensionTest, AFeatureServesOneFrameGraphAtATime) {
     EXPECT_NE(second.unwrap_err().find("one frame graph at a time"), std::string::npos) << second.unwrap_err();
     frame_.reset();
     compileWith({overlay});
+}
+
+TEST_F(FrameGraphExtensionTest, TheTierFollowsTheDeviceUnlessForced) {
+    const bool capable = test::testDeviceCapabilities().supports_compute != 0;
+    ASSERT_NO_FATAL_FAILURE(compileWith({}));
+    EXPECT_EQ(frame_->tier(), capable ? FrameTier::High : FrameTier::Compatibility);
+    ASSERT_NO_FATAL_FAILURE(compileWith({}, FrameTier::Compatibility));
+    EXPECT_EQ(frame_->tier(), FrameTier::Compatibility);
+    if (!capable) {
+        FrameSettings settings{{size, size}};
+        settings.tier = FrameTier::High;
+        auto rejected = FrameGraph::compile(settings, scene_, geometry_, materials_);
+        ASSERT_FALSE(rejected);
+        EXPECT_NE(rejected.unwrap_err().find("the high tier needs compute, storage buffers, which the device lacks"),
+                  std::string::npos)
+            << rejected.unwrap_err();
+    }
+}
+
+TEST_F(FrameGraphExtensionTest, TheDeviceStaysWithinTheTestDevicesVersion) {
+    const Option<backend::ApiVersion> &max_version = backend::devicePreference().max_version;
+    if (!max_version) {
+        GTEST_SKIP() << "the test device takes the newest version";
+    }
+    const VernonRuntimeCapabilities capabilities = test::testDeviceCapabilities();
+    EXPECT_TRUE((backend::ApiVersion{capabilities.api_version_major, capabilities.api_version_minor} <= *max_version))
+        << capabilities.api_version_major << "." << capabilities.api_version_minor;
+}
+
+TEST_F(FrameGraphExtensionTest, AFeatureNeedingWhatItsTierLacksIsRejected) {
+    FrameSettings settings{{size, size}};
+    settings.tier = FrameTier::Compatibility;
+    settings.extensions = {std::make_shared<ComputeFeature>()};
+    auto rejected = FrameGraph::compile(settings, scene_, geometry_, materials_);
+    ASSERT_FALSE(rejected);
+    // The scene and post features come first.
+    EXPECT_NE(rejected.unwrap_err().find("frame feature 2 needs compute, which the compatibility tier lacks"),
+              std::string::npos)
+        << rejected.unwrap_err();
+    ASSERT_NO_FATAL_FAILURE(compileWith({std::make_shared<ResolveOverlay>()}, FrameTier::Compatibility));
+    EXPECT_EQ(frame_->tier(), FrameTier::Compatibility);
+    renderAndFinish(cameraView(), ambient(), {});
 }
 
 TEST_F(FrameGraphExtensionTest, SelectionOutlineSurroundsTheVisiblePartOfSelectedProxies) {
@@ -2166,18 +2470,22 @@ protected:
                                       std::array<u32, 3>{size[0], size[1], 1}, TextureLifetime::Frame, exported});
     }
 
+    static GraphColorAttachment drawn(GraphTexture lut) {
+        return {0, lut, program::ProgramAttachmentLoadOperation::Discard};
+    }
+
     static PassBuilder transmittance(RenderGraphBuilder &builder, GraphTexture written) {
-        return builder.addPass({"transmittance", FrameStage::Precompute, "pipelines/sky/transmittance"})
+        return builder.addPass(fullscreenPass("transmittance", FrameStage::Precompute, "pipelines/sky/transmittance"))
             .value("medium")
-            .texture("lut", written);
+            .color(drawn(written));
     }
 
     static void multiScattering(RenderGraphBuilder &builder, GraphTexture transmittance_lut) {
-        builder.addPass({"multi_scattering", FrameStage::Precompute, "pipelines/sky/multi_scattering"})
+        builder.addPass(fullscreenPass("multi_scattering", FrameStage::Precompute, "pipelines/sky/multi_scattering"))
             .value("medium")
             .texture("transmittance", transmittance_lut)
             .sampler("lut_sampler", SamplerDescriptor3D{})
-            .texture("lut", lut(builder, "multi_scattering", multi_scattering_lut_extent, true));
+            .color(drawn(lut(builder, "multi_scattering", multi_scattering_lut_extent, true)));
     }
 
     static GraphTexture imported(RenderGraphBuilder &builder, const char *name, TextureFormat format) {
@@ -2252,8 +2560,8 @@ TEST_F(RenderGraphCompileTest, RejectsAPersistentTextureWithAFrameRelativeExtent
 TEST_F(RenderGraphCompileTest, RejectsUndeclaredParametersAndDeclarationsNamingNone) {
     {
         RenderGraphBuilder builder;
-        builder.addPass({"transmittance", FrameStage::Precompute, "pipelines/sky/transmittance"})
-            .texture("lut", lut(builder, "transmittance", transmittance_lut_extent, true));
+        builder.addPass(fullscreenPass("transmittance", FrameStage::Precompute, "pipelines/sky/transmittance"))
+            .color(drawn(lut(builder, "transmittance", transmittance_lut_extent, true)));
         expectRejected(std::move(builder), {"pass transmittance", "'medium'", "does not declare"});
     }
     RenderGraphBuilder builder;
@@ -2297,10 +2605,10 @@ TEST_F(RenderGraphCompileTest, RejectsAGraphicsPassWhoseAttachmentsDifferInExten
     auto lit = asset::AssetService::load<material::Material>("materials/default_lit");
     ASSERT_TRUE(lit) << lit.unwrap_err();
     const std::string surface = lit.unwrap()->surface();
-    program::ProgramVariant shadow_variant;
-    ASSERT_TRUE(shadow_variant.set("GEOMETRY", program::ProgramTypeValue{std::string(static_mesh_geometry)}));
-    program::ProgramVariant forward_variant = shadow_variant;
-    ASSERT_TRUE(forward_variant.set("MATERIAL", program::ProgramTypeValue{surface}));
+    auto shadow_variant = material::materialProgramVariant(static_mesh_geometry, nullptr);
+    ASSERT_TRUE(shadow_variant) << shadow_variant.unwrap_err();
+    auto forward_variant = material::materialProgramVariant(static_mesh_geometry, &surface);
+    ASSERT_TRUE(forward_variant) << forward_variant.unwrap_err();
     // Compile rejects the extents before it binds anything, so the placeholders never run.
     const PlaceholderBinder unbound = [](program::ProgramBindingSet &, const program::ProgramExecutable &,
                                          const std::string &) -> Result<Unit, std::string> { return Ok(unit); };
@@ -2312,7 +2620,8 @@ TEST_F(RenderGraphCompileTest, RejectsAGraphicsPassWhoseAttachmentsDifferInExten
             {name, TextureDimension::Texture2D, format, FrameRelative{divisor}, TextureLifetime::Frame, true});
     };
     builder
-        .addPass({"shadow", FrameStage::Shadows, "programs/materials/shadow", shadow_variant, GraphPassKind::Recorded})
+        .addPass({"shadow", FrameStage::Shadows, "programs/materials/shadow", shadow_variant.unwrap(),
+                  GraphPassKind::Recorded})
         .perDraw("geometry.", unbound)
         .perDraw("object_data.")
         .perDraw("cascade.")
@@ -2321,8 +2630,8 @@ TEST_F(RenderGraphCompileTest, RejectsAGraphicsPassWhoseAttachmentsDifferInExten
         .depth({shadow_map});
     builder
         .addPass({"forward", FrameStage::Opaque,
-                  material::materialProgramId(material::MaterialContext::Forward, surface).string(), forward_variant,
-                  GraphPassKind::Recorded})
+                  material::materialProgramId(material::MaterialContext::Forward, surface).string(),
+                  forward_variant.unwrap(), GraphPassKind::Recorded})
         .perDraw("geometry.", unbound)
         .perDraw("object_data.")
         .perDraw("material.", unbound)

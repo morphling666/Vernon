@@ -494,7 +494,7 @@ void deserialize(BinaryDeserializer &s, Eigen::Matrix<DataType, Rows, Cols> &obj
 
 /// \brief terrain data header
 struct BinaryHeader {
-    u32 magic{0x4E435456}; // 'VTCN' (Vernon Terrain Chunk)
+    u32 magic{0x4E435456}; // 'VTCN'; changing it invalidates every baked terrain tile
     u16 version{1};        // format version
     u16 endian{0};         // 0 = little, 1 = big
     u32 size{0};           // payload size (bytes)

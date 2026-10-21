@@ -22,8 +22,21 @@ enum class MaterialBlend : u8 { Opaque, Masked, Translucent, Additive };
 enum class MaterialContext : u8 { Depth, MaskedDepth, Forward, Translucent, Additive };
 
 inline constexpr std::string_view material_program_root = "programs/materials";
-inline constexpr std::string_view static_mesh_geometry = "frontend.python.engine.render.shader.geometry:StaticMesh";
-inline constexpr std::string_view skinned_mesh_geometry = "frontend.python.engine.render.shader.geometry:SkinnedMesh";
+
+/// The type identities of one of `geometry.py`'s GEOMETRY_KINDS: its vertex group, the GEOMETRY of every context,
+/// and its surface data group, the GEOMETRY_DATA of the contexts that read the surface.
+struct GeometryIdentity {
+    std::string_view geometry;
+    std::string_view surface_data;
+};
+
+inline constexpr GeometryIdentity static_mesh_geometry{"frontend.python.engine.render.shader.geometry:StaticMesh",
+                                                       "frontend.python.engine.render.shader.geometry:MeshSurfaceData"};
+inline constexpr GeometryIdentity skinned_mesh_geometry{
+    "frontend.python.engine.render.shader.geometry:SkinnedMesh",
+    "frontend.python.engine.render.shader.geometry:MeshSurfaceData"};
+inline constexpr GeometryIdentity terrain_geometry{"frontend.python.engine.render.shader.geometry:Terrain",
+                                                   "frontend.python.engine.render.shader.geometry:TerrainSurfaceData"};
 
 std::string_view contextName(MaterialContext context);
 bool contextReadsSurface(MaterialContext context);

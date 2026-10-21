@@ -1,5 +1,5 @@
 #include "asset/asset_service.h"
-#include "geometry/surface_mesh/plane_mesh.h"
+#include "geometry/surface_mesh/shapes.h"
 #include "geometry/surface_mesh/skin.h"
 #include "render/frame/frame_graph.h"
 #include "render/light/light.h"
@@ -7,6 +7,7 @@
 #include "render/readback.h"
 #include "render/texture/asset/texture_asset_provider.h"
 #include "render/texture/texture_storage.h"
+#include "scene/imported_mesh.h"
 #include "scene/scene_render_bridge.h"
 #include "tests/common.h"
 #include "utils/transform.hpp"
@@ -17,7 +18,7 @@
 #include <array>
 #include <chrono>
 #include <filesystem>
-#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace vernon {
@@ -58,24 +59,27 @@ protected:
         }
     }
 
-    template <typename Mesh = geometry::NonDeformableMesh>
-    SurfaceMeshComponent<Mesh> *addPlane(const Eigen::Vector3f &position, const MaterialRef &material) {
-        auto mesh = std::make_shared<Mesh>();
-        geometry::PlaneMeshCreator(2.0F, 2.0F).build(mesh.get());
-        return addPlane(position, material, mesh);
-    }
-
-    /// A null material leaves the plane's group without one.
-    template <typename Mesh>
-    SurfaceMeshComponent<Mesh> *addPlane(const Eigen::Vector3f &position, const MaterialRef &material,
-                                         const std::shared_ptr<Mesh> &mesh) {
+    /// An object with a component built from `mesh`; a null material leaves its slots without one.
+    static std::pair<std::shared_ptr<Object>, MeshComponent *>
+    meshObject(const Eigen::Vector3f &position, const MaterialRef &material,
+               geometry::SurfaceMesh mesh = geometry::planeMesh(2.0F, 2.0F), MeshDocument document = MeshDocument::Drop,
+               render::GeometryUsage usage = render::GeometryUsage::Static) {
         auto object = std::make_shared<Object>();
-        auto *component = object->addGeometryComponent<SurfaceMeshComponent<Mesh>>();
-        component->setMesh(mesh);
+        auto *component = object->addGeometryComponent<MeshComponent>();
+        auto built = component->build(std::move(mesh), document, usage);
+        EXPECT_TRUE(built) << built.unwrap_err();
         if (material != nullptr) {
             component->setMaterial(material);
         }
         object->translate(position);
+        return {object, component};
+    }
+
+    MeshComponent *addPlane(const Eigen::Vector3f &position, const MaterialRef &material,
+                            geometry::SurfaceMesh mesh = geometry::planeMesh(2.0F, 2.0F),
+                            MeshDocument document = MeshDocument::Drop,
+                            render::GeometryUsage usage = render::GeometryUsage::Static) {
+        auto [object, component] = meshObject(position, material, std::move(mesh), document, usage);
         scene_.addObject(object, false);
         objects_.push_back(object);
         return component;
@@ -180,25 +184,69 @@ protected:
 const Eigen::Vector4f red{0.75F, 0.25F, 0.5F, 1.0F};
 const Eigen::Vector4f blue{0.25F, 0.5F, 0.75F, 1.0F};
 
-/// The 2 m plane of `PlaneMeshCreator(2, 2)` with every vertex weighted fully to joint 1, so its skin needs two joints.
-class SkinnedQuadCreator : public geometry::SurfaceMeshCreator {
-    void buildMeshDesc(geometry::SurfaceMeshDescriptor *desc) override {
-        const std::array<Eigen::Vector3f, 4> corners{{{-1, 0, -1}, {-1, 0, 1}, {1, 0, 1}, {1, 0, -1}}};
-        std::vector<geometry::VertexId> ids;
-        std::unordered_map<geometry::VertexId, geometry::VertexAttr> attrs;
-        for (geometry::VertexId vertex = 0; vertex < 4; ++vertex) {
-            desc->addVertex(vertex, corners[vertex]);
-            geometry::VertexAttr &attr = attrs[vertex];
-            attr.setAttr<f32>(geometry::VertexAttrTag(geometry::VertexAttrTag::UV2), Eigen::Vector2f::Zero());
-            attr.setAttr<i32>(geometry::VertexAttrTag(geometry::VertexAttrTag::JointIndex),
-                              Eigen::Vector4i(1, 0, 0, 0));
-            attr.setAttr<f32>(geometry::VertexAttrTag(geometry::VertexAttrTag::JointWeight),
-                              Eigen::Vector4f(1, 0, 0, 0));
-            ids.push_back(vertex);
-        }
-        desc->addFace(ids, attrs);
+/// The 2 m plane of `planeMesh(2, 2)` with every point weighted fully to joint 1, so its skin needs two joints.
+geometry::SurfaceMesh skinnedQuad() {
+    ImportedMesh quad;
+    quad.points = {{-1, 0, -1}, {-1, 0, 1}, {1, 0, 1}, {1, 0, -1}};
+    quad.joints.assign(4, Eigen::Vector4i(1, 0, 0, 0));
+    quad.weights.assign(4, Eigen::Vector4f(1, 0, 0, 0));
+    quad.addFace({{0}, {1}, {2}, {3}}, 0);
+    auto described = describeImportedMesh(quad, "skinned quad");
+    EXPECT_TRUE(described) << described.unwrap_err();
+    return std::move(described).unwrap();
+}
+
+/// `mesh`'s mesh moved by `offset`.
+std::shared_ptr<const geometry::SurfaceMesh> translated(const MeshHandle &mesh, const Eigen::Vector3f &offset) {
+    geometry::SurfaceMesh moved = *mesh.row().unwrap().get().value.mesh;
+    for (Eigen::Vector3f &position : moved.attributes().writable(geometry::attributes::position).unwrap().get()) {
+        position += offset;
     }
-};
+    return std::make_shared<const geometry::SurfaceMesh>(std::move(moved));
+}
+
+/// A flat patch `side` meters across facing the camera on a planet large enough not to bend it visibly.
+std::shared_ptr<const render::TerrainPatch> facingPatch(f64 side) {
+    constexpr f64 planet_radius = 6.4e6;
+    constexpr u32 resolution = 4;
+    render::TerrainPatch patch;
+    patch.face.col(0) = Eigen::Vector3d::UnitX();
+    patch.face.col(1) = -Eigen::Vector3d::UnitZ();
+    patch.face.col(2) = Eigen::Vector3d::UnitY();
+    patch.extent = side / planet_radius;
+    patch.radius = planet_radius;
+    patch.resolution = resolution;
+    patch.heights.assign(static_cast<usize>(resolution + 1) * (resolution + 1), 0.0F);
+    patch.layer_weights.assign(static_cast<usize>(resolution) * resolution, {0, 0, 0, 0});
+    return std::make_shared<const render::TerrainPatch>(std::move(patch));
+}
+
+TEST_F(SceneRenderBridgeTest, TerrainComponentsDrawTheirPatchWhereTheirObjectsAre) {
+    auto object = std::make_shared<Object>();
+    auto *terrain = object->addGeometryComponent<TerrainComponent>("terrain");
+    auto set = terrain->setPatch(facingPatch(2.0));
+    ASSERT_TRUE(set) << set.unwrap_err();
+    terrain->setMaterial(unlitMaterial(red));
+    object->translate({-2.0F, 0.0F, 0.0F});
+    scene_.addObject(object, false);
+    cv::Mat hdr = render();
+    expectColor(hdr, center, center - offset, red.head<3>());
+    expectColor(hdr, center, center, Eigen::Vector3f::Zero());
+
+    const MeshHandle resource = terrain->mesh();
+    set = terrain->setPatch(facingPatch(8.0));
+    ASSERT_TRUE(set) << set.unwrap_err();
+    EXPECT_EQ(terrain->mesh(), resource);
+    hdr = render();
+    expectColor(hdr, center, center, red.head<3>());
+    EXPECT_EQ(bridge_->geometry().size(), 1U);
+
+    scene_.removeObject(object.get(), false);
+    synchronize();
+    EXPECT_EQ(bridge_->renderScene().size(), 0U);
+    EXPECT_EQ(bridge_->geometry().size(), 0U);
+    EXPECT_EQ(bridge_->materials().size(), 0U);
+}
 
 TEST_F(SceneRenderBridgeTest, ComponentsDrawTheirMaterialsWhereTheirObjectsAre) {
     addPlane({-2.0F, 0.0F, 0.0F}, unlitMaterial(red));
@@ -218,7 +266,7 @@ TEST_F(SceneRenderBridgeTest, ComponentsDrawTheirMaterialsWhereTheirObjectsAre) 
 TEST_F(SceneRenderBridgeTest, SharedMeshesAndMaterialsHoldOneRowUntilTheirLastUserLeaves) {
     const MaterialRef shared = litMaterial(blue);
     auto *first = addPlane({-2.0F, 0.0F, 0.0F}, shared);
-    addPlane({2.0F, 0.0F, 0.0F}, shared, first->getMesh());
+    addPlane({2.0F, 0.0F, 0.0F}, shared)->setMesh(first->mesh());
     addPlane({0.0F, 0.0F, 2.0F}, unlitMaterial(red));
     synchronize();
     EXPECT_EQ(bridge_->renderScene().size(), 3U);
@@ -262,32 +310,52 @@ TEST_F(SceneRenderBridgeTest, GroupsWithoutAMaterialDrawTheDefaultLitMaterial) {
     EXPECT_EQ(bridge_->materials().rows().begin()->value->id().string(), "materials/default_lit");
 }
 
-TEST_F(SceneRenderBridgeTest, DeformedVerticesReuploadTheGeometry) {
-    auto *component = addPlane<geometry::DeformableMesh>(Eigen::Vector3f::Zero(), litMaterial(blue));
+TEST_F(SceneRenderBridgeTest, DynamicWritesUpdateTheGeometryInPlace) {
+    auto *component = addPlane(Eigen::Vector3f::Zero(), litMaterial(blue), geometry::planeMesh(2.0F, 2.0F),
+                               MeshDocument::Drop, render::GeometryUsage::Dynamic);
     expectColor(render(), center, center, blue.head<3>());
+    const render::GeometryHandle geometry =
+        bridge_->renderScene().find(*bridge_->proxy(component)).unwrap().get().geometry;
+    const render::SceneTelemetry before = frame_->telemetry().scene;
 
-    component->translate({0.0F, 0.0F, 2.0F}, utils::Transform3f::ImplUpdate);
+    auto written = MeshRegistry::global().write(component->mesh(), translated(component->mesh(), {0.0F, 0.0F, 2.0F}));
+    ASSERT_TRUE(written) << written.unwrap_err();
     const cv::Mat hdr = render();
     expectColor(hdr, center, center, Eigen::Vector3f::Zero());
     expectColor(hdr, center + offset, center, blue.head<3>());
-    const render::GeometryHandle geometry =
-        bridge_->renderScene().find(*bridge_->proxy(component)).unwrap().get().geometry;
+    EXPECT_EQ(bridge_->renderScene().find(*bridge_->proxy(component)).unwrap().get().geometry, geometry);
     EXPECT_NEAR(bridge_->geometry().find(geometry).unwrap().get().value.bounds.center().z(), 2.0F, 1.0e-5F);
+    EXPECT_EQ(frame_->telemetry().scene.geometry_writes, before.geometry_writes + 1);
+    EXPECT_EQ(frame_->telemetry().scene.geometry_uploads, before.geometry_uploads);
+}
+
+TEST_F(SceneRenderBridgeTest, EditedDocumentsDrawTheirNewRevision) {
+    auto *component =
+        addPlane(Eigen::Vector3f::Zero(), litMaterial(blue), geometry::planeMesh(2.0F, 2.0F), MeshDocument::Keep);
+    expectColor(render(), center, center, blue.head<3>());
+    const u64 uploads = frame_->telemetry().scene.geometry_uploads;
+
+    auto edited = component->edit([](geometry::SurfaceMesh &mesh) -> Result<Unit, std::string> {
+        auto positions = mesh.attributes().writable(geometry::attributes::position);
+        if (!positions) {
+            return Err(std::move(positions).unwrap_err());
+        }
+        for (Eigen::Vector3f &position : positions.unwrap().get()) {
+            position.z() += 2.0F;
+        }
+        return Ok(unit);
+    });
+    ASSERT_TRUE(edited) << edited.unwrap_err();
+    const cv::Mat hdr = render();
+    expectColor(hdr, center, center, Eigen::Vector3f::Zero());
+    expectColor(hdr, center + offset, center, blue.head<3>());
+    EXPECT_GT(frame_->telemetry().scene.geometry_uploads, uploads);
+    EXPECT_EQ(bridge_->geometry().size(), 1U);
 }
 
 TEST_F(SceneRenderBridgeTest, SelectedObjectsAndTheirDescendantsAreSelectedAndPickByOwner) {
-    const auto plane = [](const Eigen::Vector3f &position) {
-        auto object = std::make_shared<Object>();
-        auto mesh = std::make_shared<geometry::NonDeformableMesh>();
-        geometry::PlaneMeshCreator(2.0F, 2.0F).build(mesh.get());
-        auto *component = object->addGeometryComponent<NonDeformableMeshComponent>();
-        component->setMesh(mesh);
-        component->setMaterial(unlitMaterial(red));
-        object->translate(position);
-        return object;
-    };
-    const std::shared_ptr<Object> parent = plane({-2.0F, 0.0F, 0.0F});
-    const std::shared_ptr<Object> child = plane({0.0F, 0.0F, 2.0F});
+    const std::shared_ptr<Object> parent = meshObject({-2.0F, 0.0F, 0.0F}, unlitMaterial(red)).first;
+    const std::shared_ptr<Object> child = meshObject({0.0F, 0.0F, 2.0F}, unlitMaterial(red)).first;
     parent->packIntoGroup(child.get());
     scene_.addObject(parent, false);
     objects_.push_back(child);
@@ -330,9 +398,7 @@ TEST_F(SceneRenderBridgeTest, SelectedObjectsAndTheirDescendantsAreSelectedAndPi
 }
 
 TEST_F(SceneRenderBridgeTest, SkinnedComponentsDrawWhereTheirJointsPlaceThem) {
-    auto mesh = std::make_shared<geometry::DeformableMesh>();
-    SkinnedQuadCreator().build(mesh.get());
-    auto *component = addPlane({-2.0F, 0.0F, 0.0F}, unlitMaterial(red), mesh);
+    auto *component = addPlane({-2.0F, 0.0F, 0.0F}, unlitMaterial(red), skinnedQuad());
     std::array<utils::Transform3f, 2> joints;
     joints[0].translate({0.0F, 0.0F, 50.0F});
     joints[1].translate({2.0F, 0.0F, 0.0F});
@@ -359,9 +425,7 @@ TEST_F(SceneRenderBridgeTest, SkinnedComponentsDrawWhereTheirJointsPlaceThem) {
 }
 
 TEST_F(SceneRenderBridgeTest, SkinnedMeshesWithoutASkinDrawInTheirBindPose) {
-    auto mesh = std::make_shared<geometry::DeformableMesh>();
-    SkinnedQuadCreator().build(mesh.get());
-    auto *component = addPlane({-2.0F, 0.0F, 0.0F}, litMaterial(blue), mesh);
+    auto *component = addPlane({-2.0F, 0.0F, 0.0F}, litMaterial(blue), skinnedQuad());
     const cv::Mat hdr = render();
     expectColor(hdr, center, center - offset, blue.head<3>());
     expectColor(hdr, center, center + offset, Eigen::Vector3f::Zero());

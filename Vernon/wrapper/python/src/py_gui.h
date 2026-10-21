@@ -13,11 +13,14 @@ public:
     bool shouldClose() const;
     void update();
     void postUpdate();
-    void setGUI(GUI *gui);
+    void setGUI(GUI *gui, DockSpace *dock_space);
     GUI &getGUI();
+    /// The dock space over the GUI's main window.
+    DockSpace &getDockSpace();
 
 private:
     GUI *gui_{nullptr};
+    DockSpace *dock_space_{nullptr};
 };
 
 using PySystemHandle = int;

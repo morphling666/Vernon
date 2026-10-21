@@ -39,14 +39,14 @@ public:
                   const std::vector<std::tuple<std::string, f64, f64, f64, std::string, std::string>> &spawn_types);
     void assignTileData(u32 fid, u32 lod, u32 u_idx, u32 v_idx, const Eigen::Ref<const Eigen::MatrixX<u8>> &weights,
                         const Eigen::Ref<const Eigen::MatrixXf> &height);
-    /// \brief get the chunks which need to be rendered [fid, lod, u_idx, v_idx]
+    /// \brief get the tiles which need to be rendered [fid, lod, u_idx, v_idx]
     std::vector<std::tuple<u32, u32, u32, u32>> commit(f64 lat, f64 lon, f64 alt);
     std::vector<std::tuple<u32, u32, u32, u32>> commitTile(f64 lat, f64 lon, f64 alt, u32 fid, u32 lod, u32 u_idx,
                                                            u32 v_idx);
 
-    /// \brief Demand-driven bake of ancestor LOD chunks the client wants.
+    /// \brief Demand-driven bake of ancestor LOD tiles the client wants.
     ///
-    /// `visible` lists (fid, lod, u_idx, v_idx) for chunks the client
+    /// `visible` lists (fid, lod, u_idx, v_idx) for tiles the client
     /// currently has in its visibility set. Leaf entries (lod == leaf_lod)
     /// and entries below the resolution floor are ignored. For everything
     /// else, walk down to the leaves and rebake any ancestor whose source

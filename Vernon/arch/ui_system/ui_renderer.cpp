@@ -14,6 +14,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <unordered_map>
@@ -24,11 +25,18 @@ namespace vernon {
 namespace {
 
 constexpr const char *imgui_program = "pipelines/editor/imgui";
-constexpr const char *vertices_parameter = "geometry.vertices";
+constexpr const char *geometry_group = "geometry.";
 constexpr const char *image_parameter = "texture.image";
 constexpr const char *sampler_parameter = "texture.sampler";
-// imgui.py's VERTEX_FLOATS: position (2), UV (2), color (4).
-constexpr u64 vertex_floats = 8;
+constexpr u32 vertex_usage = VERNON_RHI_BUFFER_STORAGE | VERNON_RHI_BUFFER_VERTEX;
+
+/// imgui.py's `UiGeometry` attributes, one dense buffer each.
+struct VertexColumn {
+    const char *field;
+    u64 width;
+};
+constexpr std::array<VertexColumn, 3> vertex_columns{{{"position", 2}, {"uv", 2}, {"color", 4}}};
+constexpr u64 placeholder_floats = 4;
 constexpr u32 surface_image_count = 2;
 constexpr VernonClearColor window_clear{{0.4F, 0.4F, 0.4F, 1.0F}};
 constexpr ImGuiBackendFlags renderer_flags = ImGuiBackendFlags_RendererHasVtxOffset |
@@ -160,9 +168,15 @@ Result<std::unique_ptr<WindowSurface>, std::string> WindowSurface::create(UiRend
     // Every draw binds its own geometry and texture sets over these.
     const render::PlaceholderBinder geometry = [&state](program::ProgramBindingSet &bindings,
                                                         const program::ProgramExecutable & /*program*/,
-                                                        const std::string &prefix) {
-        return bindings.bind(prefix + vertices_parameter,
-                             render::table(state.placeholder_vertices, VERNON_DATA_F32, {1, vertex_floats}));
+                                                        const std::string &prefix) -> Result<Unit, std::string> {
+        for (const VertexColumn &column : vertex_columns) {
+            auto bound = bindings.bind(prefix + geometry_group + column.field,
+                                       render::table(state.placeholder_vertices, VERNON_DATA_F32, {1, column.width}));
+            if (!bound) {
+                return bound;
+            }
+        }
+        return Ok(unit);
     };
     const render::PlaceholderBinder texture = [&state](program::ProgramBindingSet &bindings,
                                                        const program::ProgramExecutable & /*program*/,
@@ -182,7 +196,7 @@ Result<std::unique_ptr<WindowSurface>, std::string> WindowSurface::create(UiRend
         builder.importTexture("window", render::TextureDimension::Texture2D, render::TextureFormat::RGBA8UNorm);
     surface->pass_ =
         builder.addPass({"imgui", render::FrameStage::Overlay, imgui_program, none, render::GraphPassKind::Recorded})
-            .perDraw("geometry.", geometry)
+            .perDraw(geometry_group, geometry)
             .perDraw("texture.", texture)
             .value("projection")
             .color({0, surface->target_, program::ProgramAttachmentLoadOperation::Clear, window_clear})
@@ -364,34 +378,40 @@ Result<program::ProgramGraphicsRecording, std::string> WindowSurface::record(UiR
         dropUnusedSets();
         return Ok(std::move(recording));
     }
-    std::vector<f32> vertices;
-    vertices.reserve(static_cast<usize>(draw_data.TotalVtxCount) * vertex_floats);
+    const auto vertex_count = static_cast<u64>(draw_data.TotalVtxCount);
+    std::array<std::vector<f32>, vertex_columns.size()> columns;
+    for (usize column = 0; column < columns.size(); ++column) {
+        columns[column].reserve(vertex_count * vertex_columns[column].width);
+    }
     std::vector<u32> indices;
     indices.reserve(static_cast<usize>(draw_data.TotalIdxCount));
     for (const ImDrawList *list : draw_data.CmdLists) {
         for (const ImDrawVert &vertex : list->VtxBuffer) {
-            vertices.insert(vertices.end(),
-                            {vertex.pos.x, vertex.pos.y, vertex.uv.x, vertex.uv.y,
-                             colorChannel(vertex.col, IM_COL32_R_SHIFT), colorChannel(vertex.col, IM_COL32_G_SHIFT),
-                             colorChannel(vertex.col, IM_COL32_B_SHIFT), colorChannel(vertex.col, IM_COL32_A_SHIFT)});
+            columns[0].insert(columns[0].end(), {vertex.pos.x, vertex.pos.y});
+            columns[1].insert(columns[1].end(), {vertex.uv.x, vertex.uv.y});
+            columns[2].insert(columns[2].end(),
+                              {colorChannel(vertex.col, IM_COL32_R_SHIFT), colorChannel(vertex.col, IM_COL32_G_SHIFT),
+                               colorChannel(vertex.col, IM_COL32_B_SHIFT), colorChannel(vertex.col, IM_COL32_A_SHIFT)});
         }
         indices.insert(indices.end(), list->IdxBuffer.begin(), list->IdxBuffer.end());
     }
     // New buffers every frame: the sets and draws retain them until the frames that read them retire.
-    auto vertex_buffer = render::upload(vertices);
-    if (!vertex_buffer) {
-        return Err(std::move(vertex_buffer).unwrap_err());
+    program::ProgramBindingSet geometry(state.program);
+    for (usize column = 0; column < columns.size(); ++column) {
+        auto buffer = render::upload(columns[column], vertex_usage);
+        if (!buffer) {
+            return Err(std::move(buffer).unwrap_err());
+        }
+        auto bound = geometry.bind(
+            std::string(geometry_group) + vertex_columns[column].field,
+            render::table(buffer.unwrap(), VERNON_DATA_F32, {vertex_count, vertex_columns[column].width}));
+        if (!bound) {
+            return Err(std::move(bound).unwrap_err());
+        }
     }
     auto index_buffer = render::upload(indices, VERNON_RHI_BUFFER_INDEX);
     if (!index_buffer) {
         return Err(std::move(index_buffer).unwrap_err());
-    }
-    program::ProgramBindingSet geometry(state.program);
-    auto bound =
-        geometry.bind(vertices_parameter, render::table(vertex_buffer.unwrap(), VERNON_DATA_F32,
-                                                        {static_cast<u64>(draw_data.TotalVtxCount), vertex_floats}));
-    if (!bound) {
-        return Err(std::move(bound).unwrap_err());
     }
     auto sealed = geometry.seal(pipeline_);
     if (!sealed) {
@@ -680,7 +700,7 @@ Result<std::unique_ptr<UiRenderer>, std::string> UiRenderer::install(SDL_Window 
     }
     state->sampler.sampler = *sampler.unwrap();
     state->sampler.retained_resource = sampler.unwrap();
-    auto placeholder = render::upload(std::vector<f32>(vertex_floats, 0.0F));
+    auto placeholder = render::upload(std::vector<f32>(placeholder_floats, 0.0F), vertex_usage);
     if (!placeholder) {
         return Err(std::move(placeholder).unwrap_err());
     }

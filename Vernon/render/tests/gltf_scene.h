@@ -17,7 +17,8 @@ namespace vernon::render::testing {
 inline void loadGLTF(Scene &scene, SkinAnimationSystem *animation, const std::string &path) {
     GLTFParser parser(path);
     GLTFSceneAdaptor adaptor(parser.data());
-    adaptor.addToScene(&scene, animation);
+    auto added = adaptor.addToScene(&scene, animation);
+    ASSERT_TRUE(added) << added.unwrap_err();
 }
 
 /// Adds the file's animations to the skeletons already in the scene; its meshes are discarded.

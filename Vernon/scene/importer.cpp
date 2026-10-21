@@ -7,13 +7,26 @@
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
-#include <iostream>
 
-using namespace vernon::geometry;
 namespace vernon {
 
-Importer::Importer(std::filesystem::path path, MeshKind kind, MeshFileFormat format, Flag flags)
-    : kind_(kind), format_(format), flags_(flags), path_(std::move(path)) {}
+namespace {
+
+unsigned int assimpFlags(Importer::Flag flags) {
+    unsigned int internal_flags = aiProcess_GenNormals | aiProcess_JoinIdenticalVertices;
+    if (flags & Importer::Triangulate) {
+        internal_flags |= aiProcess_Triangulate;
+    }
+    if (flags & Importer::FlipUV) {
+        internal_flags |= aiProcess_FlipUVs;
+    }
+    return internal_flags;
+}
+
+} // namespace
+
+Importer::Importer(std::filesystem::path path, MeshDocument document, MeshFileFormat format, Flag flags)
+    : document_(document), format_(format), flags_(flags), path_(std::move(path)) {}
 
 void Importer::resolveFormat() {
     if (format_ != MeshFileFormat::AUTO) {
@@ -28,85 +41,53 @@ void Importer::resolveFormat() {
     // Leave as AUTO for Assimp fallback
 }
 
-void Importer::addToScene(Scene *scene, SkinAnimationSystem *anim_sys) {
+Result<Unit, std::string> Importer::addToScene(Scene *scene, SkinAnimationSystem *anim_sys) {
     resolveFormat();
 
     if (format_ == MeshFileFormat::GLTF) {
         GLTFParser parser(path_);
-        GLTFSceneAdaptor adaptor(parser.data());
-        adaptor.addToScene(scene, anim_sys);
-    } else if (format_ == MeshFileFormat::OBJ) {
-        // OBJ: use ObjectLoader then add objects to scene
-        ObjectLoader loader(path_);
+        GLTFSceneAdaptor adaptor(parser.data(), document_);
+        return adaptor.addToScene(scene, anim_sys);
+    }
+    if (format_ == MeshFileFormat::OBJ) {
         auto obj = std::make_shared<Object>();
-        if (kind_ == DeformableKind) {
-            loader.loadMeshComponents<DeformableMesh>(*obj);
-        } else if (kind_ == NonDeformableKind) {
-            loader.loadMeshComponents<NonDeformableMesh>(*obj);
-        } else if (kind_ == EditableKind) {
-            loader.loadMeshComponents<EditableMesh>(*obj);
+        auto loaded = ObjectLoader(path_).loadMeshComponents(*obj, document_);
+        if (!loaded) {
+            return Err(std::move(loaded).unwrap_err());
         }
         scene->addObject(obj);
-    } else {
-        Assimp::Importer importer;
-        unsigned int internal_flags = aiProcess_GenNormals | aiProcess_JoinIdenticalVertices;
-        if (flags_ & Triangulate) {
-            internal_flags |= aiProcess_Triangulate;
-        }
-        if (flags_ & FlipUV) {
-            internal_flags |= aiProcess_FlipUVs;
-        }
-
-        const aiScene *ai_scene = importer.ReadFile(path_.string().c_str(), internal_flags);
-        if (ai_scene == nullptr || ai_scene->mRootNode == nullptr) {
-            std::cerr << "Importer::addToScene error: " << importer.GetErrorString() << std::endl;
-            return;
-        }
-
-        auto assimp_kind = static_cast<AssimpSceneAdaptor::MeshKind>(kind_);
-        AssimpSceneAdaptor adaptor(ai_scene, path_, assimp_kind);
-        adaptor.addToScene(scene);
+        return Ok(unit);
     }
+    Assimp::Importer importer;
+    const aiScene *ai_scene = importer.ReadFile(path_.string().c_str(), assimpFlags(flags_));
+    if (ai_scene == nullptr || ai_scene->mRootNode == nullptr) {
+        return Err(std::string(importer.GetErrorString()));
+    }
+    return AssimpSceneAdaptor(ai_scene, path_, document_).addToScene(scene);
 }
 
-Result<bool, std::string> Importer::operator>>(std::vector<std::shared_ptr<Object>> &objects) {
+Result<Unit, std::string> Importer::operator>>(std::vector<std::shared_ptr<Object>> &objects) {
     resolveFormat();
 
     if (format_ == MeshFileFormat::OBJ) {
-        ObjectLoader loader(path_);
         if (objects.empty()) {
             objects.emplace_back(std::make_shared<Object>());
         }
-        if (kind_ == DeformableKind) {
-            loader.loadMeshComponents<DeformableMesh>(*objects[0]);
-        } else if (kind_ == NonDeformableKind) {
-            loader.loadMeshComponents<NonDeformableMesh>(*objects[0]);
-        } else if (kind_ == EditableKind) {
-            loader.loadMeshComponents<EditableMesh>(*objects[0]);
+        auto loaded = ObjectLoader(path_).loadMeshComponents(*objects[0], document_);
+        if (!loaded) {
+            return Err(std::move(loaded).unwrap_err());
         }
-    } else if (format_ == MeshFileFormat::GLTF) {
-        /// TODO: GLTF via operator>> is not supported; use addToScene instead
-    } else {
-        Assimp::Importer importer;
-        unsigned int internal_flags = aiProcess_GenNormals | aiProcess_JoinIdenticalVertices;
-        if (flags_ & Triangulate) {
-            internal_flags |= aiProcess_Triangulate;
-        }
-        if (flags_ & FlipUV) {
-            internal_flags |= aiProcess_FlipUVs;
-        }
-
-        const aiScene *ai_scene = importer.ReadFile(path_.string().c_str(), internal_flags);
-        if (ai_scene == nullptr || ai_scene->mRootNode == nullptr) {
-            return Err<std::string>(importer.GetErrorString());
-        }
-
-        auto assimp_kind = static_cast<AssimpSceneAdaptor::MeshKind>(kind_);
-        AssimpSceneAdaptor adaptor(ai_scene, path_, assimp_kind);
-        adaptor.buildObjects(objects);
+        return Ok(unit);
     }
-
-    return Ok(true);
+    if (format_ == MeshFileFormat::GLTF) {
+        return Err("glTF files load through Importer::addToScene, which keeps their node tree: " + path_.string());
+    }
+    Assimp::Importer importer;
+    const aiScene *ai_scene = importer.ReadFile(path_.string().c_str(), assimpFlags(flags_));
+    if (ai_scene == nullptr || ai_scene->mRootNode == nullptr) {
+        return Err(std::string(importer.GetErrorString()));
+    }
+    return AssimpSceneAdaptor(ai_scene, path_, document_).buildObjects(objects);
 }
 
 } // namespace vernon

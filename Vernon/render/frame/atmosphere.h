@@ -38,12 +38,15 @@ struct AtmosphereParameters {
     Eigen::Vector3d transmittanceToTop(f64 height, f64 mu) const;
 };
 
-/// The extents the sky Programs in frontend/python/engine/render/shader/atmosphere.py are cooked for: their launch
-/// grids cover exactly these texels.
+/// The extents the sky Programs in frontend/python/engine/render/shader/atmosphere.py are cooked for: their draws and
+/// launch grids cover exactly these texels.
 constexpr std::array<u32, 2> transmittance_lut_extent{256, 64};
 constexpr std::array<u32, 2> multi_scattering_lut_extent{32, 32};
 constexpr std::array<u32, 2> sky_view_lut_extent{192, 108};
+/// The high tier's aerial perspective volume.
 constexpr std::array<u32, 3> aerial_perspective_extent{32, 32, 32};
+/// The compatibility tier's: the volume's slices as 32 by 32 tiles, 8 to a row.
+constexpr std::array<u32, 2> aerial_perspective_atlas_extent{256, 128};
 
 } // namespace vernon::render
 

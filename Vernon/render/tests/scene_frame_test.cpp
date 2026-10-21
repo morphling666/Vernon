@@ -116,9 +116,10 @@ protected:
 
 private:
     Object *loadObj(const std::string &path) {
-        Importer importer(path, Importer::NonDeformableKind);
+        Importer importer(path);
         std::vector<std::shared_ptr<Object>> objects;
-        importer >> objects;
+        auto imported = importer >> objects;
+        EXPECT_TRUE(imported) << imported.unwrap_err();
         EXPECT_FALSE(objects.empty()) << path;
         for (const std::shared_ptr<Object> &object : objects) {
             scene_.addObject(object);

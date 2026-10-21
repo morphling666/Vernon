@@ -6,6 +6,7 @@
 #include "render/camera.h"
 #include "render/light/light.h"
 #include "scene/object.h"
+#include "utils/bvh.hpp"
 #include "utils/container.h"
 
 namespace vernon {
@@ -79,24 +80,6 @@ public:
         active_camera = nullptr;
     }
 
-    template <typename IntersectionType> void rayIntersect(const geometry::Ray3f &ray, IntersectionType &intersection) {
-        static_assert(std::is_base_of_v<geometry::RayIntersectionf, IntersectionType>,
-                      "IntersectionType should be derived from Intersection");
-        bvh_.rayIntersect(ray, intersection);
-        if constexpr (std::is_base_of_v<ObjRayIntersection, IntersectionType>) {
-            if (intersection.is_hit) {
-                intersection.obj = flatten_components_[intersection.comp];
-            }
-        }
-    }
-    template <typename RelationType>
-    void regionSelect(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relations,
-                      std::function<bool(geometry::ShapeRelation)> filter) {
-        static_assert(std::is_base_of_v<geometry::ShapeRelationResult, RelationType>,
-                      "RelationType should be derived from SurfaceRelation");
-        bvh_.regionSelect(region, relations, filter);
-    }
-
     /// \brief rebuild bvh when object update
     void bvhRebuild();
 
@@ -116,8 +99,8 @@ private:
     // objects
     std::vector<std::shared_ptr<Object>> objects_;
     std::unordered_map<const Object *, Index> object_to_index_;
-    // flatten recursive objects
-    std::unordered_map<Primitive3f *, Object *> flatten_components_;
+    // The geometry components of every object, nested ones included.
+    std::unordered_set<GeometryComponent *> flatten_components_;
     IDManager object_id_manager_;
 
     // <id, camera>

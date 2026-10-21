@@ -1,0 +1,80 @@
+#ifndef VERNON_RENDER_TERRAIN_PATCH_H
+#define VERNON_RENDER_TERRAIN_PATCH_H
+
+#include "utils/result.hpp"
+#include "utils/types.h"
+
+#include <Eigen/Geometry>
+
+#include <array>
+#include <string>
+#include <vector>
+
+namespace vernon::render {
+
+/// The largest grid a patch may have per side: its heights and weights are one texture each.
+inline constexpr u32 max_terrain_resolution = 1024;
+
+/// One square of a cube-sphere face drawn as a grid displaced above the sphere. Grid vertex (column, row) lies at face
+/// point (a, b) = center + (column / resolution - 1/2, row / resolution - 1/2) * extent, projected onto the sphere.
+struct TerrainPatch {
+    /// Columns: the face's a and b axes and its outward normal, orthonormal with a x b = normal. Face point (a, b) lies
+    /// along a * col(0) + b * col(1) + col(2).
+    Eigen::Matrix3d face = Eigen::Matrix3d::Identity();
+    /// The patch center (a, b); the patch lies within the face's [-1, 1] square.
+    Eigen::Vector2d center = Eigen::Vector2d::Zero();
+    /// The side length in a and in b.
+    f64 extent{};
+    f64 radius{};
+    /// Grid cells per side.
+    u32 resolution{};
+    /// The height above the sphere of grid vertex (column, row), at row * (resolution + 1) + column.
+    std::vector<f32> heights;
+    /// Per grid cell (column, row), at row * resolution + column: the weights of layers 1 to 4 of the terrain
+    /// material; layer 0 takes what their sum leaves.
+    std::vector<std::array<u8, 4>> layer_weights;
+    /// How far the skirt hanging from the patch's edges reaches below them, hiding cracks to coarser neighbours.
+    f32 skirt_depth{};
+};
+
+Result<Unit, std::string> validateTerrainPatch(const TerrainPatch &patch);
+
+/// The patch center's point on the sphere, in the planet frame the face axes are given in.
+Eigen::Vector3d terrainPatchOrigin(const TerrainPatch &patch);
+
+/// The point `height` above the sphere at grid coordinates (column, row), relative to `terrainPatchOrigin`: what
+/// geometry.py's `patch_point` computes on the device.
+Eigen::Vector3d terrainPatchPoint(const TerrainPatch &patch, f64 column, f64 row, f64 height);
+
+/// The heights the device draws: one 8-bit code per grid vertex, spanning the patch's lowest to highest height. A code
+/// decodes to min + code / 255 * (max - min), as geometry.py's `Terrain.height` does, so the extremes decode exactly.
+struct TerrainHeightCodes {
+    f32 min{};
+    f32 max{};
+    /// Indexed like `TerrainPatch::heights`.
+    std::vector<u8> codes;
+
+    f32 height(usize vertex) const;
+};
+
+TerrainHeightCodes encodeTerrainHeights(const TerrainPatch &patch);
+
+/// Bounds of the grid and its skirt at their decoded heights, relative to `terrainPatchOrigin`.
+Eigen::AlignedBox3f terrainPatchBounds(const TerrainPatch &patch);
+
+/// The grid every patch of one resolution draws. A vertex carries no position, only its (column, row, skirt)
+/// coordinates; the vertex stage places it from the patch's heights. The (resolution + 1)^2 grid vertices come row by
+/// row, then one skirt vertex below each edge vertex, counterclockwise from (0, 0). Triangles wind counterclockwise
+/// seen from outside the sphere.
+struct TerrainGrid {
+    std::vector<Eigen::Vector3f> coordinates;
+    std::vector<u32> indices;
+};
+
+TerrainGrid makeTerrainGrid(u32 resolution);
+
+u32 terrainGridIndexCount(u32 resolution);
+
+} // namespace vernon::render
+
+#endif

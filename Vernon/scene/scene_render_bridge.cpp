@@ -6,131 +6,14 @@
 #include "utils/transform.hpp"
 
 #include <algorithm>
-#include <array>
-#include <cstring>
-#include <tuple>
 
 namespace vernon {
 namespace {
 
-using geometry::VertexAttrTag;
 using render::material::MaterialInstance;
 
-struct BuiltMesh {
-    std::shared_ptr<render::StaticMeshData> data = std::make_shared<render::StaticMeshData>();
-    std::vector<render::GeometrySection> sections;
-    std::vector<std::string> groups;
-    // Null unless every group carries joint influences.
-    std::shared_ptr<render::SkinStreams> skin;
-};
-
-/// Appends a group's first four joint influences (glTF JOINTS_0 / WEIGHTS_0), renormalized, since importers quantize
-/// weights.
-Result<Unit, std::string> appendSkin(const geometry::PrimitiveAttrBuffer &buffer, usize count,
-                                     render::SkinStreams &skin, const std::string &group) {
-    const auto joints = buffer.attributeBuffer().find(VertexAttrTag(VertexAttrTag::JointIndex));
-    const auto weights = buffer.attributeBuffer().find(VertexAttrTag(VertexAttrTag::JointWeight));
-    if (joints->second.size() != count || weights->second.size() != count) {
-        return Err("mesh group '" + group + "' lacks joint influences for every vertex");
-    }
-    const auto *joint_rows = reinterpret_cast<const i32 *>(joints->second.data());
-    const auto *weight_rows = reinterpret_cast<const f32 *>(weights->second.data());
-    for (usize vertex = 0; vertex < count; ++vertex) {
-        const f32 sum = weight_rows[vertex * 4] + weight_rows[(vertex * 4) + 1] + weight_rows[(vertex * 4) + 2] +
-                        weight_rows[(vertex * 4) + 3];
-        if (!(sum > 0.0F)) {
-            return Err("mesh group '" + group + "' has a vertex without joint weights");
-        }
-        for (usize influence = vertex * 4; influence < (vertex * 4) + 4; ++influence) {
-            if (joint_rows[influence] < 0) {
-                return Err("mesh group '" + group + "' has a negative joint index");
-            }
-            skin.joints.push_back(static_cast<u32>(joint_rows[influence]));
-            skin.weights.push_back(weight_rows[influence] / sum);
-        }
-    }
-    return Ok(unit);
-}
-
-bool hasSkin(const geometry::PrimitiveAttrBuffer &buffer) {
-    const auto &streams = buffer.attributeBuffer();
-    return streams.count(VertexAttrTag(VertexAttrTag::JointIndex)) != 0 &&
-           streams.count(VertexAttrTag(VertexAttrTag::JointWeight)) != 0;
-}
-
-Result<Unit, std::string> appendStream(const geometry::PrimitiveAttrBuffer &buffer, const VertexAttrTag &tag, u32 width,
-                                       usize count, std::vector<f32> &stream, const std::string &group) {
-    const auto found = buffer.attributeBuffer().find(tag);
-    if (found == buffer.attributeBuffer().end() || found->second.size() != count || found->second.elemNum() != width) {
-        return Err("mesh group '" + group + "' lacks a " + std::to_string(width) + "-float stream for every vertex");
-    }
-    const usize offset = stream.size();
-    stream.resize(offset + (count * width));
-    std::memcpy(stream.data() + offset, found->second.data(), count * width * sizeof(f32));
-    return Ok(unit);
-}
-
-/// Every mesh group with triangles becomes a section; the group's own buffers are its vertex range.
-Result<BuiltMesh, std::string> buildMesh(const geometry::SurfaceMesh &mesh) {
-    std::vector<std::string> names;
-    for (const auto &[name, group] : mesh.meshGroups()) {
-        names.push_back(name);
-    }
-    std::sort(names.begin(), names.end());
-    BuiltMesh built;
-    render::StaticMeshData &data = *built.data;
-    for (const std::string &name : names) {
-        const geometry::SurfaceMeshAttrBuffer &buffer = mesh.attributeBuffer(name);
-        const std::vector<int> &indices = buffer.indexBuffer();
-        if (indices.empty()) {
-            continue;
-        }
-        const auto positions = buffer.attributeBuffer().find(VertexAttrTag(VertexAttrTag::Position));
-        if (positions == buffer.attributeBuffer().end()) {
-            return Err("mesh group '" + name + "' has no positions");
-        }
-        const usize count = positions->second.size();
-        const render::GeometrySection section{static_cast<u32>(data.indices.size()), static_cast<u32>(indices.size()),
-                                              data.vertexCount()};
-        const std::array<std::tuple<VertexAttrTag::Kind, u32, std::vector<f32> *>, 3> streams{{
-            {VertexAttrTag::Position, 3, &data.positions},
-            {VertexAttrTag::Normal, 3, &data.normals},
-            {VertexAttrTag::UV2, 2, &data.uvs},
-        }};
-        for (const auto &[kind, width, stream] : streams) {
-            auto appended = appendStream(buffer, VertexAttrTag(kind), width, count, *stream, name);
-            if (!appended) {
-                return Err(std::move(appended).unwrap_err());
-            }
-        }
-        if (built.sections.empty() && hasSkin(buffer)) {
-            built.skin = std::make_shared<render::SkinStreams>();
-        }
-        if ((built.skin != nullptr) != hasSkin(buffer)) {
-            return Err("mesh group '" + name + "' differs from the mesh's other groups in having joint influences");
-        }
-        if (built.skin != nullptr) {
-            auto skinned = appendSkin(buffer, count, *built.skin, name);
-            if (!skinned) {
-                return Err(std::move(skinned).unwrap_err());
-            }
-        }
-        for (const int index : indices) {
-            if (index < 0 || static_cast<usize>(index) >= count) {
-                return Err("mesh group '" + name + "' indexes past its vertices");
-            }
-            data.indices.push_back(static_cast<u32>(index));
-        }
-        built.sections.push_back(section);
-        built.groups.push_back(name);
-    }
-    if (!built.sections.empty()) {
-        auto tangents = render::generateTangents(data, built.sections);
-        if (!tangents) {
-            return Err(std::move(tangents).unwrap_err());
-        }
-    }
-    return Ok(std::move(built));
+render::GeometryDesc geometryDesc(const render::Geometry &geometry) {
+    return render::GeometryDesc{geometry.kind, geometry.mesh, geometry.usage, geometry.terrain};
 }
 
 render::ProxyTransform proxyTransform(const Eigen::Matrix4f &model) {
@@ -163,7 +46,7 @@ SceneRenderBridge::SceneRenderBridge(Scene &scene) {
     }
 }
 
-Option<render::RenderProxyHandle> SceneRenderBridge::proxy(const Primitive3f *component) const {
+Option<render::RenderProxyHandle> SceneRenderBridge::proxy(const GeometryComponent *component) const {
     const auto found = components_.find(component);
     return found != components_.end() ? found->second.holdings.proxy : std::nullopt;
 }
@@ -186,7 +69,7 @@ Option<Object *> SceneRenderBridge::objectAt(u32 object_id) const {
     return std::nullopt;
 }
 
-render::ProxyFlags SceneRenderBridge::proxyFlags(const Primitive3f &component) const {
+render::ProxyFlags SceneRenderBridge::proxyFlags(const GeometryComponent &component) const {
     const render::ProxyFlags flags = render::RenderProxyDesc{}.flags | render::ProxyFlags::Selectable;
     for (const utils::Transform3f *node = &component; node != nullptr; node = node->parent()) {
         if (selection_.count(node) != 0) {
@@ -197,20 +80,20 @@ render::ProxyFlags SceneRenderBridge::proxyFlags(const Primitive3f &component) c
 }
 
 void SceneRenderBridge::addObject(Object *object) {
-    object->geometries().visit([this, object](auto *component) { addComponent(component, object); });
+    object->geometries().visit([this, object](GeometryComponent *component) { addComponent(component, object); });
     for (Object *child : object->objects()) {
         addObject(child);
     }
 }
 
 void SceneRenderBridge::removeObject(Object *object) {
-    object->geometries().visit([this](auto *component) { removeComponent(component); });
+    object->geometries().visit([this](GeometryComponent *component) { removeComponent(component); });
     for (Object *child : object->objects()) {
         removeObject(child);
     }
 }
 
-template <typename Component> void SceneRenderBridge::addComponent(Component *component, Object *owner) {
+void SceneRenderBridge::addComponent(GeometryComponent *component, Object *owner) {
     const auto [found, inserted] = components_.try_emplace(component);
     if (!inserted) {
         return;
@@ -218,30 +101,18 @@ template <typename Component> void SceneRenderBridge::addComponent(Component *co
     ComponentEntry *entry = &found->second;
     entry->component = component;
     entry->owner = owner;
-    entry->mesh = [component]() -> std::shared_ptr<const geometry::SurfaceMesh> { return component->getMesh(); };
-    entry->skin = [component]() -> const SkinComponent * { return component->getSkin(); };
-    entry->materials = &component->materials();
-    utils::EventBundle::connect<MeshRefresh>(component, this,
-                                             [entry](const MeshRefresh &) { entry->geometry_dirty = true; });
     utils::EventBundle::connect<MaterialUpdate>(component, this,
                                                 [entry](const MaterialUpdate &) { entry->materials_dirty = true; });
-    utils::EventBundle::connect<geometry::SurfaceMesh::TopologyUpdate>(
-        component, this, [entry](const geometry::SurfaceMesh::TopologyUpdate &) { entry->geometry_dirty = true; });
-    utils::EventBundle::connect<geometry::SurfaceMesh::AttributeUpdate>(
-        component, this, [entry](const geometry::SurfaceMesh::AttributeUpdate &) { entry->geometry_dirty = true; });
     utils::EventBundle::connect<Primitive3f::TransformUpdate>(
         component, this, [entry](const Primitive3f::TransformUpdate &) { entry->transform_dirty = true; });
 }
 
-void SceneRenderBridge::removeComponent(Primitive3f *component) {
+void SceneRenderBridge::removeComponent(GeometryComponent *component) {
     const auto found = components_.find(component);
     if (found == components_.end()) {
         return;
     }
-    utils::EventBundle::disconnect<MeshRefresh>(component, this);
     utils::EventBundle::disconnect<MaterialUpdate>(component, this);
-    utils::EventBundle::disconnect<geometry::SurfaceMesh::TopologyUpdate>(component, this);
-    utils::EventBundle::disconnect<geometry::SurfaceMesh::AttributeUpdate>(component, this);
     utils::EventBundle::disconnect<Primitive3f::TransformUpdate>(component, this);
     retired_.push_back(std::move(found->second.holdings));
     components_.erase(found);
@@ -257,40 +128,40 @@ Result<Unit, std::string> SceneRenderBridge::synchronize() {
         }
     }
     for (auto &[component, entry] : components_) {
-        const std::shared_ptr<const geometry::SurfaceMesh> mesh = entry.mesh();
-        if (mesh.get() != entry.holdings.mesh) {
-            if (mesh != nullptr) {
-                acquireMesh(mesh);
-            }
-            auto released = releaseMesh(entry.holdings.mesh);
-            if (!released) {
-                return released;
-            }
-            entry.holdings.mesh = mesh.get();
-            entry.mesh_revision = 0;
-        } else if (entry.geometry_dirty && mesh != nullptr) {
-            meshes_.at(mesh.get()).dirty = true;
+        const MeshHandle &mesh = component->mesh();
+        if (mesh == entry.holdings.mesh) {
+            continue;
         }
-        entry.geometry_dirty = false;
+        if (mesh.valid()) {
+            auto acquired = acquireMesh(mesh);
+            if (!acquired) {
+                return acquired;
+            }
+        }
+        auto released = releaseMesh(entry.holdings.mesh);
+        if (!released) {
+            return released;
+        }
+        entry.holdings.mesh = mesh;
+        entry.mesh_revision = 0;
     }
-    std::vector<render::GeometryHandle> emptied;
-    auto rebuilt = rebuildMeshes(emptied);
-    if (!rebuilt) {
-        return rebuilt;
+    auto mirrored = mirrorMeshes();
+    if (!mirrored) {
+        return mirrored;
     }
 
     for (auto &[component, entry] : components_) {
-        const MeshEntry *mesh = entry.holdings.mesh != nullptr ? &meshes_.at(entry.holdings.mesh) : nullptr;
-        if (mesh == nullptr || !mesh->geometry) {
+        const MeshEntry *mesh = entry.holdings.mesh.valid() ? &meshes_.at(entry.holdings.mesh) : nullptr;
+        if (mesh == nullptr) {
             entry.sections.clear();
             entry.materials_dirty = true;
-        } else if (entry.materials_dirty || entry.sections_revision != mesh->revision) {
-            auto sections = resolveSections(entry, *mesh);
+        } else if (entry.materials_dirty || entry.sections_revision != mesh->source_revision) {
+            auto sections = resolveSections(entry, entry.holdings.mesh.row().unwrap().get().value);
             if (!sections) {
                 return Err(std::move(sections).unwrap_err());
             }
             entry.sections = std::move(sections).unwrap();
-            entry.sections_revision = mesh->revision;
+            entry.sections_revision = mesh->source_revision;
             entry.materials_dirty = false;
         }
         auto synchronized = synchronizeComponent(entry, mesh, entry.sections);
@@ -298,27 +169,23 @@ Result<Unit, std::string> SceneRenderBridge::synchronize() {
             return synchronized;
         }
     }
-    for (const render::GeometryHandle handle : emptied) {
-        auto removed = geometry_.remove(handle);
-        if (!removed) {
-            return removed;
-        }
-    }
     return Ok(unit);
 }
 
 Result<std::vector<SceneRenderBridge::SectionMaterial>, std::string>
-SceneRenderBridge::resolveSections(const ComponentEntry &entry, const MeshEntry &mesh) {
+SceneRenderBridge::resolveSections(const ComponentEntry &entry, const render::Geometry &geometry) {
     std::vector<SectionMaterial> sections;
-    for (const std::string &group : mesh.groups) {
-        const auto assigned = entry.materials->find(group);
-        MaterialRef instance = assigned != entry.materials->end() ? assigned->second : nullptr;
+    const SlotMaterials &materials = entry.component->materials();
+    for (const render::GeometrySection &section : geometry.sections) {
+        const u32 slot = section.slot;
+        const auto assigned = materials.find(slot);
+        MaterialRef instance = assigned != materials.end() ? assigned->second : nullptr;
         if (instance == nullptr) {
             if (default_material_ == nullptr) {
                 auto loaded = asset::AssetService::load<MaterialInstance>(asset::AssetId("materials/default_lit"));
                 if (!loaded) {
-                    return Err("component '" + entry.component->name() + "' group '" + group +
-                               "': " + loaded.unwrap_err());
+                    return Err("component '" + entry.component->name() + "' slot " + std::to_string(slot) + ": " +
+                               loaded.unwrap_err());
                 }
                 default_material_ = loaded.unwrap().shared();
             }
@@ -344,7 +211,7 @@ Result<Unit, std::string> SceneRenderBridge::synchronizeComponent(ComponentEntry
             }
         }
     }
-    if (mesh == nullptr || !mesh->geometry) {
+    if (mesh == nullptr) {
         if (held.proxy) {
             auto removed = proxies_.remove(*held.proxy);
             if (!removed) {
@@ -360,7 +227,7 @@ Result<Unit, std::string> SceneRenderBridge::synchronizeComponent(ComponentEntry
                 handles.push_back(material_rows_.at(section.key).handle);
             }
         }
-        const render::Geometry &geometry = geometry_.find(*mesh->geometry).unwrap().get().value;
+        const render::Geometry &geometry = geometry_.find(mesh->geometry).unwrap().get().value;
         auto pose = currentPose(entry, geometry);
         if (!pose) {
             return Err("component '" + entry.component->name() + "': " + pose.unwrap_err());
@@ -375,11 +242,11 @@ Result<Unit, std::string> SceneRenderBridge::synchronizeComponent(ComponentEntry
         }
         if (!held.proxy) {
             render::RenderProxyDesc desc;
-            desc.geometry = *mesh->geometry;
+            desc.geometry = mesh->geometry;
             desc.section_materials = handles;
             desc.pose = pose.unwrap();
             desc.local_bounds = bounds;
-            desc.transform = proxyTransform(entry.component->model());
+            desc.transform = proxyTransform(entry.component->worldTransform());
             desc.flags = proxyFlags(*entry.component);
             auto added = proxies_.add(desc);
             if (!added) {
@@ -388,7 +255,7 @@ Result<Unit, std::string> SceneRenderBridge::synchronizeComponent(ComponentEntry
             held.proxy = added.unwrap();
         } else {
             if (entry.mesh_revision != mesh->revision) {
-                auto set = proxies_.setGeometry(*held.proxy, *mesh->geometry, bounds, handles);
+                auto set = proxies_.setGeometry(*held.proxy, mesh->geometry, bounds, handles);
                 if (!set) {
                     return set;
                 }
@@ -404,7 +271,7 @@ Result<Unit, std::string> SceneRenderBridge::synchronizeComponent(ComponentEntry
                 }
             }
             if (entry.transform_dirty) {
-                auto set = proxies_.setTransform(*held.proxy, proxyTransform(entry.component->model()));
+                auto set = proxies_.setTransform(*held.proxy, proxyTransform(entry.component->worldTransform()));
                 if (!set) {
                     return set;
                 }
@@ -448,7 +315,7 @@ SceneRenderBridge::currentPose(const ComponentEntry &entry, const render::Geomet
     if (geometry.kind != render::GeometryKind::SkinnedMesh) {
         return Ok(std::shared_ptr<const render::SkinPose>());
     }
-    const SkinComponent *skin = entry.skin();
+    const SkinComponent *skin = entry.component->skin();
     const u32 joints = skin != nullptr ? skin->jointCount() : geometry.jointCount();
     if (joints < geometry.jointCount()) {
         return Err("skin '" + skin->name() + "' has " + std::to_string(joints) + " joints but the mesh weights " +
@@ -458,7 +325,7 @@ SceneRenderBridge::currentPose(const ComponentEntry &entry, const render::Geomet
     // glTF joint matrix: inverse(mesh world) * joint world * inverse bind. The proxy transform applies the mesh's
     // world transform, so without the first factor the shared ancestors would apply twice.
     const Eigen::Matrix4f mesh_from_world =
-        skin != nullptr ? Eigen::Matrix4f(entry.component->model().inverse()) : Eigen::Matrix4f::Identity();
+        skin != nullptr ? Eigen::Matrix4f(entry.component->worldTransform().inverse()) : Eigen::Matrix4f::Identity();
     for (u32 joint = 0; joint < joints; ++joint) {
         const Eigen::Matrix<f32, 4, 4, Eigen::RowMajor> bone =
             skin != nullptr ? Eigen::Matrix4f(mesh_from_world * skin->joints()[joint]->getWorldTransform() *
@@ -488,16 +355,23 @@ Result<Unit, std::string> SceneRenderBridge::release(const Holdings &holdings) {
     return releaseMesh(holdings.mesh);
 }
 
-void SceneRenderBridge::acquireMesh(const std::shared_ptr<const geometry::SurfaceMesh> &mesh) {
-    MeshEntry &entry = meshes_[mesh.get()];
-    if (entry.mesh == nullptr) {
-        entry.mesh = mesh;
+Result<Unit, std::string> SceneRenderBridge::acquireMesh(const MeshHandle &mesh) {
+    const auto found = meshes_.find(mesh);
+    if (found != meshes_.end()) {
+        ++found->second.users;
+        return Ok(unit);
     }
-    ++entry.users;
+    const MeshRow &row = mesh.row().expect("a valid mesh handle names a live resource").get();
+    auto added = geometry_.add(geometryDesc(row.value));
+    if (!added) {
+        return Err(std::move(added).unwrap_err());
+    }
+    meshes_.emplace(mesh, MeshEntry{added.unwrap(), row.revision, row.value.writes, 1, 1});
+    return Ok(unit);
 }
 
-Result<Unit, std::string> SceneRenderBridge::releaseMesh(const geometry::SurfaceMesh *mesh) {
-    if (mesh == nullptr) {
+Result<Unit, std::string> SceneRenderBridge::releaseMesh(const MeshHandle &mesh) {
+    if (!mesh.valid()) {
         return Ok(unit);
     }
     const auto found = meshes_.find(mesh);
@@ -507,53 +381,34 @@ Result<Unit, std::string> SceneRenderBridge::releaseMesh(const geometry::Surface
     if (--found->second.users > 0) {
         return Ok(unit);
     }
-    if (found->second.geometry) {
-        auto removed = geometry_.remove(*found->second.geometry);
-        if (!removed) {
-            return removed;
-        }
+    auto removed = geometry_.remove(found->second.geometry);
+    if (!removed) {
+        return removed;
     }
     meshes_.erase(found);
     return Ok(unit);
 }
 
-Result<Unit, std::string> SceneRenderBridge::rebuildMeshes(std::vector<render::GeometryHandle> &emptied) {
-    for (auto &[key, entry] : meshes_) {
-        if (!entry.dirty) {
-            continue;
-        }
-        auto built = buildMesh(*entry.mesh);
-        if (!built) {
-            return Err(std::move(built).unwrap_err());
-        }
-        BuiltMesh mesh = std::move(built).unwrap();
-        entry.groups = std::move(mesh.groups);
-        ++entry.revision;
-        entry.dirty = false;
-        if (mesh.sections.empty()) {
-            if (entry.geometry) {
-                emptied.push_back(*entry.geometry);
-                entry.geometry.reset();
-            }
-            continue;
-        }
-        render::GeometryDesc desc;
-        desc.kind = mesh.skin != nullptr ? render::GeometryKind::SkinnedMesh : render::GeometryKind::StaticMesh;
-        desc.mesh = std::move(mesh.data);
-        desc.sections = std::move(mesh.sections);
-        desc.skin = std::move(mesh.skin);
-        if (entry.geometry) {
-            auto set = geometry_.set(*entry.geometry, desc);
+Result<Unit, std::string> SceneRenderBridge::mirrorMeshes() {
+    for (auto &[mesh, entry] : meshes_) {
+        const MeshRow &row = mesh.row().expect("a held mesh handle keeps its resource live").get();
+        const render::Geometry &source = row.value;
+        if (row.revision != entry.source_revision) {
+            auto set = geometry_.set(entry.geometry, geometryDesc(source));
             if (!set) {
                 return set;
             }
-        } else {
-            auto added = geometry_.add(desc);
-            if (!added) {
-                return Err(std::move(added).unwrap_err());
+        } else if (source.writes != entry.source_writes) {
+            auto written = geometry_.write(entry.geometry, source.mesh);
+            if (!written) {
+                return written;
             }
-            entry.geometry = added.unwrap();
+        } else {
+            continue;
         }
+        entry.source_revision = row.revision;
+        entry.source_writes = source.writes;
+        ++entry.revision;
     }
     return Ok(unit);
 }
@@ -594,11 +449,11 @@ Result<Unit, std::string> SceneRenderBridge::validate() const {
             return valid;
         }
     }
-    std::unordered_map<const geometry::SurfaceMesh *, usize> mesh_users;
+    std::unordered_map<MeshHandle, usize> mesh_users;
     std::unordered_map<std::string, usize> material_users;
     usize proxies = 0;
     const auto count = [&](const Holdings &holdings) {
-        if (holdings.mesh != nullptr) {
+        if (holdings.mesh.valid()) {
             ++mesh_users[holdings.mesh];
         }
         for (const std::string &key : holdings.materials) {
@@ -613,20 +468,20 @@ Result<Unit, std::string> SceneRenderBridge::validate() const {
         }
         const std::string name = "component '" + component->name() + "'";
         const auto mesh = meshes_.find(entry.holdings.mesh);
-        if (mesh == meshes_.end() || !mesh->second.geometry) {
+        if (mesh == meshes_.end()) {
             return Err(name + " has a proxy without geometry");
         }
         auto proxy = proxies_.find(*entry.holdings.proxy);
         if (!proxy) {
             return Err(name + " holds a removed proxy");
         }
-        if (proxy.unwrap().get().geometry != *mesh->second.geometry ||
-            proxy.unwrap().get().sections.count != mesh->second.groups.size() ||
-            entry.holdings.materials.size() != mesh->second.groups.size()) {
+        const usize sections = entry.holdings.mesh.row().unwrap().get().value.sections.size();
+        if (proxy.unwrap().get().geometry != mesh->second.geometry || proxy.unwrap().get().sections.count != sections ||
+            entry.holdings.materials.size() != sections) {
             return Err(name + " has a proxy that disagrees with its mesh");
         }
         const bool skinned =
-            geometry_.find(*mesh->second.geometry).unwrap().get().value.kind == render::GeometryKind::SkinnedMesh;
+            geometry_.find(mesh->second.geometry).unwrap().get().value.kind == render::GeometryKind::SkinnedMesh;
         if (proxy.unwrap().get().pose != entry.pose || skinned != (entry.pose != nullptr)) {
             return Err(name + " must show its own pose exactly when its geometry is skinned");
         }
@@ -645,16 +500,12 @@ Result<Unit, std::string> SceneRenderBridge::validate() const {
     for (const Holdings &holdings : retired_) {
         count(holdings);
     }
-    usize geometries = 0;
-    for (const auto &[key, entry] : meshes_) {
-        if (entry.mesh.get() != key || entry.users == 0 || entry.users != mesh_users[key]) {
+    for (const auto &[mesh, entry] : meshes_) {
+        if (entry.users == 0 || entry.users != mesh_users[mesh]) {
             return Err("scene render bridge holds a mesh with a wrong user count");
         }
-        if (entry.geometry) {
-            ++geometries;
-            if (!geometry_.contains(*entry.geometry)) {
-                return Err("scene render bridge mesh names a removed geometry");
-            }
+        if (!geometry_.contains(entry.geometry)) {
+            return Err("scene render bridge mesh names a removed geometry");
         }
     }
     for (const auto &[key, entry] : material_rows_) {
@@ -663,7 +514,8 @@ Result<Unit, std::string> SceneRenderBridge::validate() const {
         }
     }
     if (mesh_users.size() != meshes_.size() || material_users.size() != material_rows_.size() ||
-        proxies != proxies_.size() || geometries != geometry_.size() || material_rows_.size() != materials_.size()) {
+        proxies != proxies_.size() || meshes_.size() != geometry_.size() ||
+        material_rows_.size() != materials_.size()) {
         return Err("scene render bridge tables hold rows no component holds");
     }
     return Ok(unit);

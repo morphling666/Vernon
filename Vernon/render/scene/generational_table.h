@@ -66,6 +66,15 @@ public:
         return Ok(unit);
     }
 
+    /// Replaces the value but keeps the revision, for a table whose rows count their own in-place updates.
+    Result<Unit, std::string> overwrite(Handle handle, T value) {
+        if (!contains(handle)) {
+            return Err("Table handle is stale or invalid");
+        }
+        rows_[slots_[handle.index].dense].value = std::move(value);
+        return Ok(unit);
+    }
+
     Result<Unit, std::string> remove(Handle handle) {
         if (!contains(handle)) {
             return Err("Table handle is stale or invalid");

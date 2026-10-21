@@ -10,6 +10,7 @@
 #include "render/scene/geometry_table.h"
 #include "render/scene/render_scene.h"
 #include "render/texture/texture.h"
+#include "utils/option.hpp"
 #include "utils/result.hpp"
 #include "utils/types.h"
 
@@ -26,6 +27,9 @@ struct FrameSettings {
     std::array<u32, 2> extent{};
     ShadowSettings shadows;
     SkyKind sky{SkyKind::None};
+    /// None runs the high tier where the device has its capabilities and the compatibility tier elsewhere. A tier the
+    /// device lacks the capabilities of fails the compile.
+    Option<FrameTier> tier;
     /// Features whose passes join the built-in ones, in stage order and then in this order
     /// (specs/render/frame_graph.md section 14).
     std::vector<std::shared_ptr<FrameFeature>> extensions;
@@ -36,8 +40,8 @@ struct FrameTelemetry {
     SceneTelemetry scene;
 };
 
-/// The fallback-tier frame of `specs/render/frame_graph.md`: the built-in scene, sky and post features and the
-/// settings' extensions, declared on one render graph.
+/// The frame of `specs/render/frame_graph.md`: the built-in scene, sky and post features of its tier and the settings'
+/// extensions, declared on one render graph.
 class FrameGraph {
 public:
     static constexpr usize frames_in_flight = RenderGraph::frames_in_flight;
@@ -54,8 +58,8 @@ public:
     Result<Unit, std::string> resize(std::array<u32, 2> extent);
     /// Records, invokes and commits the frame into `display`, an RGBA8 color attachment of any extent, and returns
     /// once it is submitted. At most `frames_in_flight` frames are pending: frame f waits for frame
-    /// f - frames_in_flight before recording and reports that frame's device failure. The caller may release or rewrite
-    /// what it passed as soon as this returns.
+    /// f - frames_in_flight before it is submitted and reports that frame's device failure. The caller may release or
+    /// rewrite what it passed as soon as this returns.
     Result<Unit, std::string> render(const FrameView &view, const FrameLighting &lighting, const FramePost &post,
                                      const Texture2D &display);
     /// Waits for every pending frame and reports the first that failed on the device.
@@ -73,6 +77,7 @@ public:
     const Texture2D &sceneDepth() const;
     /// D32Float atlas of `ShadowAtlas::layout(settings.shadows)`, written by the shadow pass.
     const Texture2D &shadowMap() const;
+    FrameTier tier() const;
     FrameTelemetry telemetry() const;
 
 private:

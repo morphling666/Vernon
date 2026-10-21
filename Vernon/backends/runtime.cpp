@@ -32,7 +32,16 @@ std::vector<Runtime::Hook> copyHooks(const std::vector<Runtime::Hook> &source) {
     return source;
 }
 
+DevicePreference &preferredDevice() {
+    static DevicePreference preference;
+    return preference;
+}
+
 } // namespace
+
+void setDevicePreference(const DevicePreference &preference) { preferredDevice() = preference; }
+
+const DevicePreference &devicePreference() { return preferredDevice(); }
 
 void Runtime::makeProgramContextCurrent(void *user_data) {
     auto *runtime = static_cast<program::ProgramRuntimeState *>(user_data);

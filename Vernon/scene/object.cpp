@@ -3,15 +3,6 @@
 
 namespace vernon {
 
-void Object::rayIntersection(const geometry::Ray3f &ray, geometry::RayIntersectionf &intersection) const {
-    geometries_.rayIntersection(ray, intersection);
-}
-
-void Object::regionSelection(const geometry::Frustum3f &region, geometry::ShapeRelationResult &relation,
-                             std::function<bool(geometry::ShapeRelation)> filter) const {
-    geometries_.regionSelection(region, relation, filter);
-}
-
 Eigen::Vector3f Object::center() const {
     Eigen::Vector3f center(0, 0, 0);
     geometries_.visit([&](auto &&comp) { center += comp->center(); });

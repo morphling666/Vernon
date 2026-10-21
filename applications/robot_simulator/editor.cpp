@@ -6,15 +6,7 @@
 #include "editor/module_lib.h"
 #include "editor/node/robot.h"
 #include "env.h"
-#include "geometry/algorithm/quadric_error_metric.h"
-#include "geometry/surface_mesh/arrow_mesh.h"
-#include "geometry/surface_mesh/box_mesh.h"
-#include "geometry/surface_mesh/capsule_mesh.h"
-#include "geometry/surface_mesh/cone_mesh.h"
-#include "geometry/surface_mesh/cylinder_mesh.h"
-#include "geometry/surface_mesh/plane_mesh.h"
-#include "geometry/surface_mesh/sphere_mesh.h"
-#include "geometry/surface_mesh/torus_mesh.h"
+#include "geometry/surface_mesh/shapes.h"
 #include "imgui.h"
 #include "logger/logger.h"
 #include "physics_engine/particle.h"
@@ -45,6 +37,15 @@ MaterialRef checkerTileMaterial() {
     desc.base_color_map =
         importTextureFile(vernon_base_dir + "assets/tests/models/gltf/cube/checker.png", render::TextureContent::Color);
     return importedMaterial(render::material::makeLitMaterial(desc), "checker tile");
+}
+
+/// A 10 m checker-tiled plane facing +z at `height`.
+void addGroundPlane(Object &ground, f32 height, std::string name = "") {
+    auto *plane = ground.addGeometryComponent<MeshComponent>(std::move(name));
+    plane->build(geometry::planeMesh(10.0F, 10.0F)).expect("primitive shapes build");
+    plane->setRelativeFrame(Eigen::Vector3f(0.0F, 0.0F, height),
+                            Eigen::AngleAxisf(EIGEN_PI / 2, Eigen::Vector3f::UnitX()).toRotationMatrix());
+    plane->setMaterial(checkerTileMaterial());
 }
 
 } // namespace
@@ -81,46 +82,15 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     // configuration(2) = 0;
     // configuration(3) = 0;
     robot->setStateVector(configuration, gv);
-    // rigidbody test
-    // std::shared_ptr<Object> pen = std::make_shared<Object>("pen");
-    // auto *pen_geo_comp = pen->addGeometryComponent<DeformableMeshComponent>();
-    // auto capsule_geo = std::make_shared<geometry::DeformableMesh>();
-    // CapsuleMeshCreator creator(0.2, 0.1);
-    // creator.build(capsule_geo.get());
-    // pen_geo_comp->setMesh(capsule_geo);
-    // auto *pen_cld_comp = pen->addColliderComponent<CapsuleColliderComponent<float, 3>>();
-    // auto capsule_cld = std::make_shared<geometry::CapsuleCollider3f>(0.2, 0.1);
-    // pen_cld_comp->setCollider(capsule_cld);
-    // auto *rigid = pen->setPhysicsBody<physics::RigidBody>(pen.get());
-    // rigid->setMass(10);
-    // Eigen::Matrix3d inertia(Eigen::Matrix3d::Identity());
-    // inertia.diagonal() = Eigen::Vector3d(0.271442, 0.271442, 0.0615385);
-    // rigid->setInertia(inertia);
-    // // rigid->inferInertiaFromGeometry();
-    // Eigen::Vector<double, 7> q(Eigen::Vector<double, 7>::Zero());
-    // q(0) = std::cos(M_PI / 6);
-    // q(1) = 0;
-    // q(2) = 0.5;
-    // q(3) = 0;
-    // rigid->updateConfiguration(physics::MotionVectord::Zero(), q);
-    // scene_->addObject(pen);
 
     // add plane as ground
     std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
-    auto plane = std::make_shared<DeformableMesh>();
-    PlaneMeshCreator plane_creator(10, 10);
-    plane_creator.build(plane.get());
-
-    auto *plane_comp = ground->addGeometryComponent<DeformableMeshComponent>();
-    plane_comp->setMesh(plane);
-    plane_comp->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), utils::Transform3f::ImplUpdate);
-    plane_comp->translate(Eigen::Vector3f(0, 0, -0.2), utils::Transform3f::FrameUpdate);
+    addGroundPlane(*ground, -0.2F);
     auto cld = std::make_shared<BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.2));
     auto *cld_comp = ground->addColliderComponent<BoxColliderComponent<float, 3>>();
     cld_comp->setCollider(cld);
     // auto *rigid_body = ground->setPhysicsBody<physics::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsBody<physics::Particle>(ground.get());
-    plane_comp->setMaterial(checkerTileMaterial());
     // collidable but no update
     ground->freeze() = true;
     scene_->addObject(ground);
@@ -373,11 +343,6 @@ void RobotSim::sceneSetup() {
     viewport_system_ = addSystem<ViewportSystem>(std::move(viewport).unwrap());
     simulation_system_ = addSystem<SimulationSystem>(&scene_);
     addDependency(simulation_system_, viewport_system_);
-    // obj->addGeometry<geometry::BoxMesh>();
-    // obj->addGeometry<geometry::SphereSurfaceMesh>();
-    // obj->addGeometry<geometry::CapsuleMesh>(0.2, 1.0);
-    // obj->addGeometry<geometry::PlaneMesh>(1.0, 1.0, 4, 4);
-    // scene->addObject(obj);
     // loadObjectFile(vernon_base_dir + "assets/models/trees/trees9.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
@@ -441,13 +406,19 @@ void RobotSim::loadSceneDescriptionFile(const std::string &path) {
     // load gltf scene
     GLTFParser parser(path);
     GLTFSceneAdaptor adaptor(parser.data());
-    adaptor.addToScene(&scene_);
+    auto added = adaptor.addToScene(&scene_);
+    if (!added) {
+        VLogging.getLogger("Editor").VError("cannot load {}: {}", path, added.unwrap_err());
+    }
 }
 
 void RobotSim::loadObjectFile(const std::string &path) {
     Importer importer(path);
     std::vector<std::shared_ptr<Object>> objects;
-    importer >> objects;
+    auto imported = importer >> objects;
+    if (!imported) {
+        VLogging.getLogger("Editor").VError("cannot load {}: {}", path, imported.unwrap_err());
+    }
     for (auto &obj : objects) {
         scene_.addObject(obj);
     }
@@ -458,20 +429,12 @@ void RobotSim::loadProject() {
     scene_.addObject(little_dog);
     // add plane as ground
     std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
-    auto plane = std::make_shared<DeformableMesh>("plane");
-    PlaneMeshCreator plane_creator(10, 10);
-    plane_creator.build(plane.get());
-
-    auto *plane_comp = ground->addGeometryComponent<DeformableMeshComponent>("plane_component");
-    plane_comp->setMesh(plane);
-    plane_comp->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), utils::Transform3f::ImplUpdate);
-    plane_comp->translate(Eigen::Vector3f(0, 0, -0.146), utils::Transform3f::FrameUpdate);
+    addGroundPlane(*ground, -0.146F, "plane_component");
     auto cld = std::make_shared<BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.146));
     auto *cld_comp = ground->addColliderComponent<BoxColliderComponent<float, 3>>("box_collider");
     cld_comp->setCollider(cld);
     // auto *rigid_body = ground->setPhysicsBody<physics::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsBody<physics::Particle>(ground.get());
-    plane_comp->setMaterial(checkerTileMaterial());
     // // collidable but no update
     ground->freeze() = true;
 
@@ -480,87 +443,40 @@ void RobotSim::loadProject() {
 }
 
 void RobotSim::createBasicGeometry(BasicObjectType type) {
-    std::shared_ptr<Object> object = std::make_shared<Object>();
+    geometry::SurfaceMesh shape;
     switch (type) {
-    case BasicObjectType::MeshPlane: {
-        PlaneMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto plane = std::make_shared<DeformableMesh>();
-        creator.build(plane.get());
-        comp->setMesh(plane);
+    case BasicObjectType::MeshPlane:
+        shape = geometry::planeMesh();
+        break;
+    case BasicObjectType::MeshSphere:
+        shape = geometry::sphereMesh();
+        break;
+    case BasicObjectType::MeshCone:
+        shape = geometry::coneMesh(0.2F);
+        break;
+    case BasicObjectType::MeshCube:
+        shape = geometry::boxMesh();
+        break;
+    case BasicObjectType::MeshCylinder:
+        shape = geometry::cylinderMesh();
+        break;
+    case BasicObjectType::MeshCapsule:
+        shape = geometry::capsuleMesh(1.0F, 0.2F);
+        break;
+    case BasicObjectType::MeshArrow:
+        shape = geometry::arrowMesh();
+        break;
+    case BasicObjectType::MeshDoubleArrow:
+        shape = geometry::doubleArrowMesh();
+        break;
+    case BasicObjectType::MeshTorus:
+        shape = geometry::torusMesh();
         break;
     }
-    case BasicObjectType::MeshSphere: {
-        SphereMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto sphere = std::make_shared<DeformableMesh>();
-        creator.build(sphere.get());
-        comp->setMesh(sphere);
-        break;
-    }
-    case BasicObjectType::MeshCone: {
-        ConeMeshCreator creator(0.2);
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto cone = std::make_shared<DeformableMesh>();
-        creator.build(cone.get());
-        comp->setMesh(cone);
-        break;
-    }
-    case BasicObjectType::MeshCube: {
-        BoxMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto box = std::make_shared<DeformableMesh>();
-        creator.build(box.get());
-        comp->setMesh(box);
-        break;
-    }
-    case BasicObjectType::MeshCylinder: {
-        CylinderMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto cylinder = std::make_shared<DeformableMesh>();
-        creator.build(cylinder.get());
-        comp->setMesh(cylinder);
-        break;
-    }
-    case BasicObjectType::MeshCapsule: {
-        CapsuleMeshCreator creator(1.0, 0.2);
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto capsule = std::make_shared<DeformableMesh>();
-        creator.build(capsule.get());
-        comp->setMesh(capsule);
-        break;
-    }
-    case BasicObjectType::MeshArrow: {
-        ArrowMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto arrow = std::make_shared<DeformableMesh>();
-        creator.build(arrow.get());
-        comp->setMesh(arrow);
-        break;
-    }
-    case BasicObjectType::MeshDoubleArrow: {
-        DoubleArrowMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto double_arrow = std::make_shared<DeformableMesh>();
-        creator.build(double_arrow.get());
-        comp->setMesh(double_arrow);
-        break;
-    }
-    case BasicObjectType::MeshTorus: {
-        TorusMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto torus = std::make_shared<DeformableMesh>();
-        creator.build(torus.get());
-        comp->setMesh(torus);
-        break;
-    }
-    default:
-        break;
-    }
-    if (object->geometries().size()) {
-        scene_.addObject(object);
-        updateHierarchy();
-    }
+    auto object = std::make_shared<Object>();
+    object->addGeometryComponent<MeshComponent>()->build(std::move(shape)).expect("primitive shapes build");
+    scene_.addObject(object);
+    updateHierarchy();
 }
 
 void RobotSim::createTreeNode(Window *parent, Primitive3f *prim) {

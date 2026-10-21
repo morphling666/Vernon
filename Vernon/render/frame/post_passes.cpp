@@ -11,15 +11,11 @@ namespace {
 
 // post.py's TILE.
 constexpr u32 post_tile = 16;
-constexpr std::array<const char *, PostPasses::bloom_levels> bloom_parameters{"bloom0", "bloom1", "bloom2",
-                                                                              "bloom3", "bloom4", "bloom5"};
-constexpr std::array<const char *, PostPasses::bloom_levels> group_parameters{"groups0", "groups1", "groups2",
-                                                                              "groups3", "groups4", "groups5"};
 
-/// Bloom level `level` is the extent halved level + 1 times, rounding up, as post.py's level_extent computes it.
+/// Bloom level `level` is the extent halved level + 1 times, rounding up, which equals halving level by level.
 constexpr u32 bloomDivisor(usize level) { return 2U << level; }
 
-/// The post kernels dispatch one workgroup per tile of a level, in a one-dimensional grid.
+/// The exposure histogram dispatches one workgroup per tile of the first level, in a one-dimensional grid.
 u32 tileGroups(const std::array<u32, 2> &level_extent) {
     return ((level_extent[0] + post_tile - 1) / post_tile) * ((level_extent[1] + post_tile - 1) / post_tile);
 }
@@ -54,11 +50,16 @@ Result<Unit, std::string> validatePost(const FramePost &post) {
 
 } // namespace
 
+FrameCapabilities PostPasses::requirements() const {
+    // The high tier's histogram accumulates in a storage buffer from a compute pass.
+    return tier_ == FrameTier::High ? FrameCapabilities{true, true} : FrameCapabilities{};
+}
+
 Result<Unit, std::string> PostPasses::setup(RenderGraphBuilder &builder, const FrameTargets &targets) {
-    // The post pass downsamples into the levels, then adds each coarser level into the next finer one in place, so
-    // level 0 ends holding the sum of all levels.
+    // The downsamples fill the levels, then each upsample adds the next coarser level onto a level, so level 0 ends
+    // holding the sum of all levels.
     for (usize level = 0; level < bloom_levels; ++level) {
-        bloom_[level] = builder.createTexture({bloom_parameters[level], TextureDimension::Texture2D,
+        bloom_[level] = builder.createTexture({"bloom" + std::to_string(level), TextureDimension::Texture2D,
                                                TextureFormat::RGBA16Float, FrameRelative{bloomDivisor(level)}});
     }
     // post.py's exposure state: the adapted EV100, the exposure scale it gives, and whether it was adapted yet. It
@@ -67,15 +68,45 @@ Result<Unit, std::string> PostPasses::setup(RenderGraphBuilder &builder, const F
         builder.createTexture({"exposure", TextureDimension::Texture2D, TextureFormat::RGBA32Float,
                                std::array<u32, 3>{1, 1, 1}, TextureLifetime::Persistent});
     const SamplerDescriptor3D linear = clampedLinearSampler();
-    PassBuilder post = builder.addPass({"post", FrameStage::PostProcess, "pipelines/post/process"});
-    post.value("post")
-        .texture("scene_color", targets.hdr_color)
-        .sampler("linear", linear)
-        .texture("exposure", exposure);
     for (usize level = 0; level < bloom_levels; ++level) {
-        post.texture(bloom_parameters[level], bloom_[level]).value(group_parameters[level]);
+        program::ProgramVariant variant;
+        auto karis = variant.set("karis", level == 0);
+        if (!karis) {
+            return karis;
+        }
+        builder
+            .addPass(fullscreenPass("bloom_down" + std::to_string(level), FrameStage::PostProcess,
+                                    "pipelines/post/bloom_downsample", std::move(variant)))
+            .texture("source", level == 0 ? targets.hdr_color : bloom_[level - 1])
+            .sampler("linear", linear)
+            .color({0, bloom_[level], program::ProgramAttachmentLoadOperation::Discard});
     }
-    post_ = post.pass();
+    if (tier_ == FrameTier::High) {
+        // Before the upsamples, which add the coarser levels into the level it reads.
+        exposure_ = builder.addPass({"exposure", FrameStage::PostProcess, "pipelines/high/post/exposure"})
+                        .value("post")
+                        .texture("level", bloom_.front())
+                        .value("level_size")
+                        .sampler("linear", linear)
+                        .texture("exposure", exposure)
+                        .value("groups")
+                        .pass();
+    } else {
+        exposure_ =
+            builder
+                .addPass(fullscreenPass("exposure", FrameStage::PostProcess, "pipelines/compatibility/post/exposure"))
+                .value("post")
+                .color({0, exposure, program::ProgramAttachmentLoadOperation::Discard})
+                .pass();
+    }
+    for (usize level = bloom_levels - 1; level-- > 0;) {
+        builder
+            .addPass(fullscreenPass("bloom_up" + std::to_string(level), FrameStage::PostProcess,
+                                    "pipelines/post/bloom_upsample"))
+            .texture("coarser", bloom_[level + 1])
+            .sampler("linear", linear)
+            .color({0, bloom_[level], program::ProgramAttachmentLoadOperation::Preserve});
+    }
     display_ = builder.addPass(fullscreenPass("display", FrameStage::Display, "pipelines/post/display"))
                    .value("post")
                    .texture("scene_color", targets.hdr_color)
@@ -94,10 +125,8 @@ Result<Unit, std::string> PostPasses::prepare(RenderGraph &graph, const FrameInp
         return valid;
     }
     const FrameExposure &exposure = post.exposure;
-    const std::array<u32, 2> extent = graph.extent();
-    auto values = setStruct(graph, {post_, display_}, "post",
-                            {{"extent", {static_cast<f64>(extent[0]), static_cast<f64>(extent[1])}},
-                             {"bloom_intensity", {post.bloom_intensity}},
+    auto values = setStruct(graph, {exposure_, display_}, "post",
+                            {{"bloom_intensity", {post.bloom_intensity}},
                              {"auto_exposure", {exposure.mode == ExposureMode::Auto ? 1.0 : 0.0}},
                              {"exposure_compensation", {exposure.compensation}},
                              {"fixed_ev100", {exposure.fixed_ev100}},
@@ -108,17 +137,16 @@ Result<Unit, std::string> PostPasses::prepare(RenderGraph &graph, const FrameInp
                              {"speed_up", {exposure.speed_up}},
                              {"speed_down", {exposure.speed_down}},
                              {"delta_seconds", {post.delta_seconds}}});
-    if (!values) {
+    if (!values || tier_ != FrameTier::High) {
         return values;
     }
-    for (usize level = 0; level < bloom_levels; ++level) {
-        const u32 groups = tileGroups(graph.texture2D(bloom_[level]).descriptor().size);
-        auto updated = graph.setValue(post_, group_parameters[level], &groups, sizeof(groups));
-        if (!updated) {
-            return updated;
-        }
+    const std::array<u32, 2> level_size = graph.texture2D(bloom_.front()).descriptor().size;
+    auto sized = graph.setValue(exposure_, "level_size", level_size.data(), sizeof(level_size));
+    if (!sized) {
+        return sized;
     }
-    return Ok(unit);
+    const u32 groups = tileGroups(level_size);
+    return graph.setValue(exposure_, "groups", &groups, sizeof(groups));
 }
 
 } // namespace vernon::render

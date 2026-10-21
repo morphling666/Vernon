@@ -1,0 +1,34 @@
+# The devices GPU test binaries run on, by the names Vernon/tests/test_device.cpp maps to the device each asks for.
+# "opengl" takes the newest core context the driver offers; "opengl33" caps it at 3.3, the compatibility tier's floor,
+# so the frame runs that tier on a real GL 3.3 context.
+set(VERNON_TEST_DEVICES opengl opengl33)
+
+include(GoogleTest)
+
+# Registers the tests of `target` once per test device, as <test>@<device>, each run with `--vernon-device=<device>`.
+# FILTER_<device> <gtest filter> narrows what a device runs. The target's main is the GPU test main, which selects the
+# device before any test creates it.
+function(vernon_add_gpu_tests target)
+    set(filter_keywords)
+    foreach(device IN LISTS VERNON_TEST_DEVICES)
+        list(APPEND filter_keywords FILTER_${device})
+    endforeach()
+    cmake_parse_arguments(
+        PARSE_ARGV
+        1
+        ARG
+        ""
+        "${filter_keywords}"
+        "")
+    target_link_libraries(${target} PRIVATE VernonGpuTestMain)
+    foreach(device IN LISTS VERNON_TEST_DEVICES)
+        set(filter "*")
+        if(DEFINED ARG_FILTER_${device})
+            set(filter "${ARG_FILTER_${device}}")
+        endif()
+        gtest_discover_tests(
+            ${target}
+            TEST_SUFFIX "@${device}" TEST_FILTER "${filter}"
+            EXTRA_ARGS "--vernon-device=${device}")
+    endforeach()
+endfunction()

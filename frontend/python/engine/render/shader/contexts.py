@@ -1,9 +1,10 @@
 """Context templates: pipelines specialized by a surface type (MATERIAL) and
-a geometry kind (GEOMETRY).
+a geometry kind (GEOMETRY, and GEOMETRY_DATA in the contexts that read the
+surface).
 
-A surface type provides `surface(SurfaceInputs)` returning a shading model
-with `shade(Lighting, view_direction)`. A geometry kind provides
-`fetch(vertex_index) -> VertexInputs`.
+A surface type provides `surface(SurfaceInputs, GEOMETRY_DATA)` returning a
+shading model with `shade(Lighting, view_direction)`. A geometry kind
+provides `fetch() -> VertexInputs`.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from .shadows import (
     cascade_transform,
     light_visibility,
 )
-from .surface import Lighting, SurfaceInputs
+from .surface import GEOMETRY_DATA, Lighting, SurfaceInputs
 
 MATERIAL = vd.specialization("MATERIAL", vd.type)
 GEOMETRY = vd.specialization("GEOMETRY", vd.type)
@@ -102,9 +103,8 @@ def surface_vertex(
     geometry: GEOMETRY,
     object_data: ObjectData,
     view: Annotated[ViewConstants, vd.uniform()],
-    vertex_index: Annotated[vd.u32, vd.builtin("vertex_index")],
 ) -> SurfaceVaryings:
-    vertex = geometry.fetch(vertex_index)
+    vertex = geometry.fetch()
     position = camera_relative(object_data, view, vertex.position)
     normal = vd.matmul(
         object_data.constants.normal_matrix, vd.Vector([vertex.normal, 0.0])
@@ -135,6 +135,7 @@ def surface_fragment(
     object_id: Annotated[vd.u32, vd.varying()],
     receive_shadows: Annotated[vd.u32, vd.varying()],
     material: MATERIAL,
+    geometry_data: GEOMETRY_DATA,
     lighting: Annotated[Lighting, vd.uniform()],
     shadows: Annotated[ShadowConstants, vd.uniform()],
     shadow_map: Annotated[
@@ -144,7 +145,8 @@ def surface_fragment(
 ) -> SurfaceTargets:
     geometric_normal = vd.normalize(normal)
     surface = material.surface(
-        SurfaceInputs(view_position, geometric_normal, tangent, uv)
+        SurfaceInputs(view_position, geometric_normal, tangent, uv),
+        geometry_data,
     )
     visibility = 1.0
     if receive_shadows != vd.u32(0):
@@ -170,11 +172,10 @@ def depth_vertex(
     geometry: GEOMETRY,
     object_data: ObjectData,
     view: Annotated[ViewConstants, vd.uniform()],
-    vertex_index: Annotated[vd.u32, vd.builtin("vertex_index")],
 ) -> Annotated[vd.Vector[vd.f32, 4], vd.builtin("position")]:
     # Must match surface_vertex's position expression exactly: forward tests
     # depth EQUAL against this prepass.
-    vertex = geometry.fetch(vertex_index)
+    vertex = geometry.fetch()
     position = camera_relative(object_data, view, vertex.position)
     return vd.matmul(view.view_projection, vd.Vector([position, 1.0]))
 
@@ -211,11 +212,10 @@ def masked_depth_vertex(
     geometry: GEOMETRY,
     object_data: ObjectData,
     view: Annotated[ViewConstants, vd.uniform()],
-    vertex_index: Annotated[vd.u32, vd.builtin("vertex_index")],
 ) -> MaskedDepthVaryings:
     # Must match surface_vertex's position expression exactly: forward tests
     # depth EQUAL against this prepass.
-    vertex = geometry.fetch(vertex_index)
+    vertex = geometry.fetch()
     position = camera_relative(object_data, view, vertex.position)
     return MaskedDepthVaryings(
         vd.matmul(view.view_projection, vd.Vector([position, 1.0])),
@@ -258,9 +258,8 @@ def shadow_vertex(
     cascade: ShadowCascade,
     view: Annotated[ViewConstants, vd.uniform()],
     shadows: Annotated[ShadowConstants, vd.uniform()],
-    vertex_index: Annotated[vd.u32, vd.builtin("vertex_index")],
 ) -> Annotated[vd.Vector[vd.f32, 4], vd.builtin("position")]:
-    vertex = geometry.fetch(vertex_index)
+    vertex = geometry.fetch()
     return shadow_position(object_data, cascade, view, shadows, vertex.position)
 
 
@@ -271,9 +270,8 @@ def masked_shadow_vertex(
     cascade: ShadowCascade,
     view: Annotated[ViewConstants, vd.uniform()],
     shadows: Annotated[ShadowConstants, vd.uniform()],
-    vertex_index: Annotated[vd.u32, vd.builtin("vertex_index")],
 ) -> MaskedDepthVaryings:
-    vertex = geometry.fetch(vertex_index)
+    vertex = geometry.fetch()
     return MaskedDepthVaryings(
         shadow_position(object_data, cascade, view, shadows, vertex.position),
         vertex.uv,

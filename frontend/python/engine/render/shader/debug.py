@@ -13,9 +13,6 @@ import vernon_dsl as vd
 
 from .screen import OVERLAY_BLENDS, OVERLAY_TARGETS, frame_texel
 
-# Floats per vertex in DebugLines.vertices; debug_draw.cpp's vertex_floats.
-VERTEX_FLOATS = 8
-
 
 @vd.struct(shared=True)
 class DebugView:
@@ -25,10 +22,13 @@ class DebugView:
 
 @vd.binding_group
 class DebugLines:
-    # Two vertices per line, each the camera-relative position in meters
-    # (xyz), 1 to test the scene depth or 0 to draw over it, and the
-    # display-encoded RGBA color.
-    vertices: vd.TensorView[vd.f32, (vd.dyn, VERTEX_FLOATS), vd.read]
+    # Two vertices per line.
+    # Camera-relative position in meters.
+    position: Annotated[vd.Vector[vd.f32, 3], vd.attribute()]
+    # 1 to test the scene depth, 0 to draw over it.
+    tested: Annotated[vd.f32, vd.attribute()]
+    # Display-encoded RGBA.
+    color: Annotated[vd.Vector[vd.f32, 4], vd.attribute()]
 
 
 @vd.struct
@@ -42,15 +42,12 @@ class DebugVaryings:
 def debug_line_vertex(
     lines: DebugLines,
     view: Annotated[DebugView, vd.uniform()],
-    vertex_index: Annotated[vd.u32, vd.builtin("vertex_index")],
 ) -> DebugVaryings:
-    v = lines.vertices
-    i = vertex_index
-    position = vd.Vector([v[i, 0], v[i, 1], v[i, 2], 1.0])
+    p = lines.position
     return DebugVaryings(
-        vd.matmul(view.view_projection, position),
-        vd.Vector([v[i, 4], v[i, 5], v[i, 6], v[i, 7]]),
-        vd.u32(1) if v[i, 3] > 0.5 else vd.u32(0),
+        vd.matmul(view.view_projection, vd.Vector([p[0], p[1], p[2], 1.0])),
+        lines.color,
+        vd.u32(1) if lines.tested > 0.5 else vd.u32(0),
     )
 
 

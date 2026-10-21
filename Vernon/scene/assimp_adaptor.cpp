@@ -1,4 +1,5 @@
 #include "assimp_adaptor.h"
+#include "scene/imported_mesh.h"
 #include "scene/material_import.h"
 #include "utils/format.hpp"
 #include "utils/option.hpp"
@@ -52,77 +53,49 @@ MaterialRef importMaterial(const std::filesystem::path &base_path, const aiMater
     return importedMaterial(render::material::makeLitMaterial(desc), ai_mat->GetName().C_Str());
 }
 
-template <typename MeshTy>
-void assignMaterial(const std::filesystem::path &path, const aiMesh *ai_mesh, SurfaceMeshComponent<MeshTy> *mesh_comp,
-                    const aiScene *ai_scene) {
-    mesh_comp->setMaterial(importMaterial(path, ai_scene->mMaterials[ai_mesh->mMaterialIndex]));
-}
-
-void buildSurfaceMesh(const aiMesh *ai_mesh, geometry::NonDeformableMesh *smesh) {
-    geometry::SurfaceMeshDescriptor *desc = smesh->getDescriptor();
-    std::unordered_map<VertexId, Eigen::Vector3f> vn_data;
+ImportedMesh importedMesh(const aiMesh *ai_mesh, const aiMaterial *ai_mat) {
+    ImportedMesh mesh;
     for (unsigned int v = 0; v < ai_mesh->mNumVertices; v++) {
-        const aiVector3D &vtx = ai_mesh->mVertices[v];
-        desc->addVertex(v, Eigen::Vector3f(vtx.x, vtx.y, vtx.z));
-        if (ai_mesh->HasNormals()) {
-            const aiVector3D &n = ai_mesh->mNormals[v];
-            vn_data[v] = Eigen::Vector3f(n.x, n.y, n.z);
-        }
+        const aiVector3D &vertex = ai_mesh->mVertices[v];
+        mesh.points.emplace_back(vertex.x, vertex.y, vertex.z);
     }
-
     for (unsigned int f = 0; f < ai_mesh->mNumFaces; f++) {
-        const aiFace &face = ai_mesh->mFaces[f];
-        std::vector<int> face_indices;
-        face_indices.reserve(3);
-        std::unordered_map<VertexId, VertexAttr> attrs;
-        for (unsigned int j = 0; j < face.mNumIndices; j++) {
-            int vid = face.mIndices[j];
-            for (u32 i = 0; i < AI_MAX_NUMBER_OF_TEXTURECOORDS; ++i) {
-                if (ai_mesh->HasTextureCoords(i)) {
-                    const aiVector3D &tex_coord = ai_mesh->mTextureCoords[i][vid];
-                    u32 dim = ai_mesh->mNumUVComponents[i];
-                    Eigen::VectorXf uv(dim);
-                    for (u32 d = 0; d < dim; ++d) {
-                        uv(d) = tex_coord[d];
-                    }
-                    u32 uv_id = (VertexAttrTag::UV1 & 0x000000ff) + dim - 1;
-                    auto kind = static_cast<VertexAttrTag::Kind>(dim << 24 | 1 << 16 |
-                                                                 static_cast<int>(DataType::F32) << 8 | uv_id);
-                    attrs[vid].setAttr<f32>(VertexAttrTag{kind, i}, uv);
-                }
-                attrs[vid].setAttr<f32>(VertexAttrTag{VertexAttrTag::Position}, smesh->vertex(vid));
-                attrs[vid].setAttr<f32>(VertexAttrTag{VertexAttrTag::Normal}, vn_data[vid]);
-                /// TODO: add color/tangent/bitangent attr
+        const aiFace &ai_face = ai_mesh->mFaces[f];
+        std::vector<ImportedMesh::Corner> face;
+        for (unsigned int j = 0; j < ai_face.mNumIndices; j++) {
+            const unsigned int vertex = ai_face.mIndices[j];
+            ImportedMesh::Corner corner{vertex, none, none};
+            if (ai_mesh->HasNormals()) {
+                const aiVector3D &normal = ai_mesh->mNormals[vertex];
+                corner.normal = Eigen::Vector3f(normal.x, normal.y, normal.z);
             }
-            face_indices.push_back(vid);
+            if (ai_mesh->HasTextureCoords(0)) {
+                const aiVector3D &uv = ai_mesh->mTextureCoords[0][vertex];
+                corner.uv = Eigen::Vector2f(uv.x, uv.y);
+            }
+            face.push_back(corner);
         }
-        desc->addFace(f, face_indices, attrs);
+        mesh.addFace(std::move(face), 0);
     }
-    smesh->commitDescriptor();
-    smesh->build();
+    mesh.slot_names.emplace_back(ai_mat->GetName().C_Str());
+    return mesh;
 }
 
-void buildMeshOnObject(Object *obj, const aiMesh *ai_mesh, const aiScene *ai_scene,
-                       const std::filesystem::path &base_path, AssimpSceneAdaptor::MeshKind kind) {
-    if (kind == AssimpSceneAdaptor::NonDeformableKind) {
-        auto *mesh_comp = obj->addGeometryComponent<NonDeformableMeshComponent>(ai_mesh->mName.C_Str());
-        auto smesh = std::make_shared<geometry::NonDeformableMesh>();
-        mesh_comp->setMesh(smesh);
-        buildSurfaceMesh(ai_mesh, smesh.get());
-        assignMaterial(base_path, ai_mesh, mesh_comp, ai_scene);
-    } else if (kind == AssimpSceneAdaptor::DeformableKind) {
-        auto *mesh_comp = obj->addGeometryComponent<DeformableMeshComponent>(ai_mesh->mName.C_Str());
-        auto smesh = std::make_shared<geometry::DeformableMesh>();
-        mesh_comp->setMesh(smesh);
-        buildSurfaceMesh(ai_mesh, smesh.get());
-        assignMaterial(base_path, ai_mesh, mesh_comp, ai_scene);
-    } else if (kind == AssimpSceneAdaptor::EditableKind) {
-        auto *mesh_comp = obj->addGeometryComponent<EditableMeshComponent>(ai_mesh->mName.C_Str());
-        auto smesh = std::make_shared<geometry::EditableMesh>();
-        mesh_comp->setMesh(smesh);
-        buildSurfaceMesh(ai_mesh, smesh.get());
-        assignMaterial(base_path, ai_mesh, mesh_comp, ai_scene);
+Result<Unit, std::string> buildMeshOnObject(Object *obj, const aiMesh *ai_mesh, const aiScene *ai_scene,
+                                            const std::filesystem::path &base_path, MeshDocument document) {
+    const aiMaterial *ai_mat = ai_scene->mMaterials[ai_mesh->mMaterialIndex];
+    const std::string source = base_path.string() + " mesh '" + ai_mesh->mName.C_Str() + "'";
+    auto description = describeImportedMesh(importedMesh(ai_mesh, ai_mat), source);
+    if (!description) {
+        return Err(std::move(description).unwrap_err());
     }
+    auto *mesh_comp = obj->addGeometryComponent<MeshComponent>(ai_mesh->mName.C_Str());
+    auto built = mesh_comp->build(std::move(description).unwrap(), document);
+    if (!built) {
+        return Err(source + ": " + std::move(built).unwrap_err());
+    }
+    mesh_comp->setMaterial(importMaterial(base_path, ai_mat));
+    return Ok(unit);
 }
 
 void applyNodeTransform(Object *obj, const aiNode *node, Object *parent) {
@@ -143,44 +116,60 @@ void applyNodeTransform(Object *obj, const aiNode *node, Object *parent) {
 
 } // anonymous namespace
 
-AssimpSceneAdaptor::AssimpSceneAdaptor(const aiScene *ai_scene, const std::filesystem::path &base_path, MeshKind kind)
-    : ai_scene_(ai_scene), base_path_(base_path), kind_(kind) {}
+AssimpSceneAdaptor::AssimpSceneAdaptor(const aiScene *ai_scene, const std::filesystem::path &base_path,
+                                       MeshDocument document)
+    : ai_scene_(ai_scene), base_path_(base_path), document_(document) {}
 
-void AssimpSceneAdaptor::addToScene(Scene *scene) {
+Result<Unit, std::string> AssimpSceneAdaptor::addToScene(Scene *scene) {
     aiNode *root_node = ai_scene_->mRootNode;
     // Skip the Assimp root node (often just a container)
     /// FIXME: root node may have transform that is not identity
     for (unsigned int i = 0; i < root_node->mNumChildren; i++) {
-        processNode(scene, root_node->mChildren[i]);
+        auto processed = processNode(scene, root_node->mChildren[i]);
+        if (!processed) {
+            return processed;
+        }
     }
+    return Ok(unit);
 }
 
-void AssimpSceneAdaptor::processNode(Scene *scene, const aiNode *node, Object *parent) {
+Result<Unit, std::string> AssimpSceneAdaptor::processNode(Scene *scene, const aiNode *node, Object *parent) {
     auto obj = std::make_shared<Object>(node->mName.C_Str());
 
     for (unsigned int i = 0; i < node->mNumMeshes; i++) {
         unsigned int mesh_idx = node->mMeshes[i];
         const aiMesh *ai_mesh = ai_scene_->mMeshes[mesh_idx];
-        buildMeshOnObject(obj.get(), ai_mesh, ai_scene_, base_path_, kind_);
+        auto built = buildMeshOnObject(obj.get(), ai_mesh, ai_scene_, base_path_, document_);
+        if (!built) {
+            return built;
+        }
     }
 
     applyNodeTransform(obj.get(), node, parent);
     scene->addObject(obj);
 
     for (unsigned int i = 0; i < node->mNumChildren; i++) {
-        processNode(scene, node->mChildren[i], obj.get());
+        auto processed = processNode(scene, node->mChildren[i], obj.get());
+        if (!processed) {
+            return processed;
+        }
     }
+    return Ok(unit);
 }
 
-void AssimpSceneAdaptor::buildObjects(std::vector<std::shared_ptr<Object>> &objects) {
+Result<Unit, std::string> AssimpSceneAdaptor::buildObjects(std::vector<std::shared_ptr<Object>> &objects) {
     aiNode *root_node = ai_scene_->mRootNode;
     for (unsigned int i = 0; i < root_node->mNumChildren; i++) {
-        processNodeFlat(objects, root_node->mChildren[i]);
+        auto processed = processNodeFlat(objects, root_node->mChildren[i]);
+        if (!processed) {
+            return processed;
+        }
     }
+    return Ok(unit);
 }
 
-void AssimpSceneAdaptor::processNodeFlat(std::vector<std::shared_ptr<Object>> &objects, const aiNode *node,
-                                         Object *parent) {
+Result<Unit, std::string> AssimpSceneAdaptor::processNodeFlat(std::vector<std::shared_ptr<Object>> &objects,
+                                                              const aiNode *node, Object *parent) {
     if (objects.size() == static_cast<size_t>(obj_num_)) {
         objects.emplace_back(std::make_shared<Object>(node->mName.C_Str()));
     }
@@ -189,14 +178,21 @@ void AssimpSceneAdaptor::processNodeFlat(std::vector<std::shared_ptr<Object>> &o
     for (unsigned int i = 0; i < node->mNumMeshes; i++) {
         unsigned int mesh_idx = node->mMeshes[i];
         const aiMesh *ai_mesh = ai_scene_->mMeshes[mesh_idx];
-        buildMeshOnObject(obj.get(), ai_mesh, ai_scene_, base_path_, kind_);
+        auto built = buildMeshOnObject(obj.get(), ai_mesh, ai_scene_, base_path_, document_);
+        if (!built) {
+            return built;
+        }
     }
 
     applyNodeTransform(obj.get(), node, parent);
 
     for (unsigned int i = 0; i < node->mNumChildren; i++) {
-        processNodeFlat(objects, node->mChildren[i], obj.get());
+        auto processed = processNodeFlat(objects, node->mChildren[i], obj.get());
+        if (!processed) {
+            return processed;
+        }
     }
+    return Ok(unit);
 }
 
 } // namespace vernon

@@ -7,7 +7,7 @@ import vernon_dsl as vd
 
 from .common import xyz
 from .shading import DefaultLit, Unlit
-from .surface import SurfaceInputs
+from .surface import GEOMETRY_DATA, SurfaceInputs
 
 
 @vd.struct(shared=True)
@@ -57,7 +57,9 @@ class DefaultLitSurface:
     emissive_sampler: vd.Sampler
 
     @vd.func
-    def surface(self, inputs: SurfaceInputs) -> DefaultLit:
+    def surface(
+        self, inputs: SurfaceInputs, geometry: GEOMETRY_DATA
+    ) -> DefaultLit:
         uv = inputs.uv
         params = self.params
         tint = (
@@ -99,7 +101,60 @@ class UnlitSurface:
     color_sampler: vd.Sampler
 
     @vd.func
-    def surface(self, inputs: SurfaceInputs) -> Unlit:
+    def surface(self, inputs: SurfaceInputs, geometry: GEOMETRY_DATA) -> Unlit:
         texel = vd.texture_sample(self.color_map, self.color_sampler, inputs.uv)
         tint = texel * self.params.color
         return Unlit(xyz(tint), tint[3])
+
+
+@vd.struct(shared=True)
+class TerrainParams:
+    # Meters per repeat of the layer textures; it should divide 1024 so the
+    # layers tile seamlessly across terrain patches (geometry.py).
+    tile_size: vd.f32
+    roughness: vd.f32
+
+
+@vd.func
+def layer_color(
+    layers: vd.Texture["2d_array", vd.f32],  # noqa: F722
+    sampler: vd.Sampler,
+    uv: vd.Vector[vd.f32, 2],
+    layer: vd.f32,
+) -> vd.Vector[vd.f32, 3]:
+    return xyz(vd.texture_sample(layers, sampler, vd.Vector([uv, layer])))
+
+
+@vd.binding_group
+class TerrainSurface:
+    params: TerrainParams
+    # One layer per terrain layer, in the order of the geometry's layer
+    # weights: layer 0 takes what layers 1 to 4 leave.
+    layers: vd.Texture["2d_array", vd.f32]  # noqa: F722
+    layer_sampler: vd.Sampler
+
+    @vd.func
+    def surface(
+        self, inputs: SurfaceInputs, geometry: GEOMETRY_DATA
+    ) -> DefaultLit:
+        weights = geometry.layer_weights(inputs.uv)
+        uv = geometry.layer_uv(inputs.uv) / self.params.tile_size
+        remainder = vd.clamp(
+            1.0 - (weights[0] + weights[1] + weights[2] + weights[3]), 0.0, 1.0
+        )
+        albedo = (
+            layer_color(self.layers, self.layer_sampler, uv, 0.0) * remainder
+            + layer_color(self.layers, self.layer_sampler, uv, 1.0) * weights[0]
+            + layer_color(self.layers, self.layer_sampler, uv, 2.0) * weights[1]
+            + layer_color(self.layers, self.layer_sampler, uv, 3.0) * weights[2]
+            + layer_color(self.layers, self.layer_sampler, uv, 4.0) * weights[3]
+        )
+        return DefaultLit(
+            albedo,
+            0.0,
+            self.params.roughness,
+            vd.normalize(inputs.normal),
+            1.0,
+            vd.Vector([0.0, 0.0, 0.0]),
+            1.0,
+        )

@@ -1,209 +1,214 @@
 #include "render/scene/geometry_table.h"
 
+#include "utils/common.hpp"
+
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <limits>
+#include <cstring>
+#include <map>
+#include <unordered_map>
 
 namespace vernon::render {
 namespace {
 
+namespace attributes = geometry::attributes;
+using geometry::CornerIndex;
+using geometry::FaceIndex;
+using geometry::SurfaceMesh;
+
 // The rounding of dividing four weights by their sum; producers renormalize quantized rows (glTF stores 8 or 16 bits).
 constexpr f32 skin_weight_tolerance = 1.0e-5F;
 
-bool finite(const std::vector<f32> &values) {
-    return std::all_of(values.begin(), values.end(), [](f32 value) { return std::isfinite(value); });
+template <typename T>
+Result<std::reference_wrapper<const std::vector<T>>, std::string> column(const SurfaceMesh &mesh,
+                                                                         const geometry::Attribute<T> &attribute) {
+    auto values = mesh.attributes().get(attribute);
+    if (!values) {
+        return Err("Geometry needs the mesh's " + geometry::describe(attribute.key()));
+    }
+    return Ok(values.unwrap());
 }
 
-Eigen::Vector3f row3(const std::vector<f32> &stream, u64 vertex) {
-    return {stream[vertex * 3], stream[(vertex * 3) + 1], stream[(vertex * 3) + 2]};
+template <typename Row> bool finite(const std::vector<Row> &rows) {
+    return std::all_of(rows.begin(), rows.end(), [](const Row &row) { return row.allFinite(); });
 }
 
-Eigen::Vector2f row2(const std::vector<f32> &stream, u64 vertex) {
-    return {stream[vertex * 2], stream[(vertex * 2) + 1]};
+/// The corner columns every geometry kind reads.
+struct CornerColumns {
+    const std::vector<Eigen::Vector3f> *normal{};
+    const std::vector<Eigen::Vector2f> *uv0{};
+    const std::vector<Eigen::Vector4f> *tangent{};
+};
+
+Result<CornerColumns, std::string> cornerColumns(const SurfaceMesh &mesh) {
+    auto normal = column(mesh, attributes::normal);
+    if (!normal) {
+        return Err(std::move(normal).unwrap_err());
+    }
+    auto uv0 = column(mesh, attributes::uv0);
+    if (!uv0) {
+        return Err(std::move(uv0).unwrap_err());
+    }
+    auto tangent = column(mesh, attributes::tangent);
+    if (!tangent) {
+        return Err(std::move(tangent).unwrap_err());
+    }
+    const CornerColumns columns{&normal.unwrap().get(), &uv0.unwrap().get(), &tangent.unwrap().get()};
+    if (!finite(mesh.positions()) || !finite(*columns.normal) || !finite(*columns.uv0) || !finite(*columns.tangent)) {
+        return Err("Geometry positions, normals, uvs and tangents must be finite");
+    }
+    if (std::any_of(columns.tangent->begin(), columns.tangent->end(),
+                    [](const Eigen::Vector4f &tangent) { return std::abs(tangent.w()) != 1.0F; })) {
+        return Err("Geometry tangent w must be +1 or -1");
+    }
+    return Ok(columns);
 }
 
-/// Every stream but the tangents, which are derived from the others.
-Result<Unit, std::string> validateSourceStreams(const StaticMeshData &mesh) {
-    if (mesh.positions.empty() || mesh.positions.size() % 3 != 0) {
-        return Err("Static mesh positions must be non-empty xyz rows");
-    }
-    const usize vertices = mesh.positions.size() / 3;
-    if (mesh.normals.size() != vertices * 3 || mesh.uvs.size() != vertices * 2) {
-        return Err("Static mesh normals and uvs must have one row per position");
-    }
-    if (vertices > std::numeric_limits<u32>::max()) {
-        return Err("Static mesh has more vertices than a u32 index addresses");
-    }
-    if (mesh.indices.empty()) {
-        return Err("Static mesh indices must be non-empty");
-    }
-    if (!finite(mesh.positions) || !finite(mesh.normals) || !finite(mesh.uvs)) {
-        return Err("Static mesh vertex streams must be finite");
-    }
-    return Ok(unit);
-}
+/// The joint influences of the points the faces reference.
+struct Influences {
+    const std::vector<Eigen::Vector4i> *joints{};
+    const std::vector<Eigen::Vector4f> *weights{};
+};
 
-Result<Unit, std::string> validateMesh(const StaticMeshData &mesh) {
-    auto sources = validateSourceStreams(mesh);
-    if (!sources) {
-        return sources;
+Result<Influences, std::string> influences(const SurfaceMesh &mesh) {
+    auto joints = column(mesh, attributes::joint_indices);
+    if (!joints) {
+        return Err(std::move(joints).unwrap_err());
     }
-    if (mesh.tangents.size() != static_cast<usize>(mesh.vertexCount()) * 4 || !finite(mesh.tangents)) {
-        return Err("Static mesh tangents must be finite xyzw rows, one per position");
+    auto weights = column(mesh, attributes::joint_weights);
+    if (!weights) {
+        return Err(std::move(weights).unwrap_err());
     }
-    for (usize sign = 3; sign < mesh.tangents.size(); sign += 4) {
-        if (std::abs(mesh.tangents[sign]) != 1.0F) {
-            return Err("Static mesh tangent w must be +1 or -1");
+    for (const geometry::PointIndex point : mesh.cornerPoints()) {
+        const Eigen::Vector4f &weight = weights.unwrap().get()[point.value];
+        if (!weight.allFinite() || (weight.array() < 0.0F).any() ||
+            (joints.unwrap().get()[point.value].array() < 0).any()) {
+            return Err("Skin weights must be finite and non-negative, and joint indices non-negative");
+        }
+        if (std::abs(weight.sum() - 1.0F) > skin_weight_tolerance) {
+            return Err("Skin weights of point " + std::to_string(point.value) + " sum to " +
+                       std::to_string(weight.sum()) + ", not one");
         }
     }
-    return Ok(unit);
+    return Ok(Influences{&joints.unwrap().get(), &weights.unwrap().get()});
 }
 
-Result<Unit, std::string> validateSkin(const SkinStreams &skin, u64 vertices) {
-    if (skin.joints.size() != vertices * 4 || skin.weights.size() != vertices * 4) {
-        return Err("Skin streams must have four joints and weights per vertex");
-    }
-    for (u64 vertex = 0; vertex < vertices; ++vertex) {
-        f32 sum = 0.0F;
-        for (u64 influence = vertex * 4; influence < (vertex * 4) + 4; ++influence) {
-            const f32 weight = skin.weights[influence];
-            if (!std::isfinite(weight) || weight < 0.0F) {
-                return Err("Skin weights must be finite and non-negative");
-            }
-            sum += weight;
-        }
-        if (std::abs(sum - 1.0F) > skin_weight_tolerance) {
-            return Err("Skin weights of vertex " + std::to_string(vertex) + " sum to " + std::to_string(sum) +
-                       ", not one");
-        }
-    }
-    return Ok(unit);
+u32 bits(f32 value) {
+    u32 result = 0;
+    std::memcpy(&result, &value, sizeof(result));
+    return result;
 }
 
-/// Calls `visit(corner, vertex)` for every corner of `section` after checking that it lies inside the streams.
-template <typename Visit>
-Result<Unit, std::string> visitSection(const StaticMeshData &mesh, const GeometrySection &section, Visit &&visit) {
-    if (section.index_count == 0 || section.index_count % 3 != 0) {
-        return Err("Geometry section must draw whole triangles");
-    }
-    if (section.first_index > mesh.indices.size() || section.index_count > mesh.indices.size() - section.first_index) {
-        return Err("Geometry section lies outside the index buffer");
-    }
-    const u64 vertices = mesh.vertexCount();
-    for (u32 corner = 0; corner < section.index_count; ++corner) {
-        const u64 vertex = static_cast<u64>(mesh.indices[section.first_index + corner]) + section.base_vertex;
-        if (vertex >= vertices) {
-            return Err("Geometry section references a vertex past the vertex streams");
+/// The point and the bit patterns of the corner's normal, uv0 and tangent.
+using CornerKey = std::array<u32, 10>;
+
+struct CornerKeyHash {
+    usize operator()(const CornerKey &key) const {
+        usize seed = 0;
+        for (const u32 value : key) {
+            hashCombine(seed, value);
         }
-        visit(corner, vertex);
+        return seed;
     }
-    return Ok(unit);
+};
+
+Result<Geometry, std::string> makeTerrain(const GeometryDesc &desc) {
+    if (desc.terrain == nullptr || desc.mesh != nullptr) {
+        return Err("Terrain geometry requires a patch and no mesh");
+    }
+    if (desc.usage != GeometryUsage::Static) {
+        return Err("Only a static mesh geometry can be dynamic");
+    }
+    auto valid = validateTerrainPatch(*desc.terrain);
+    if (!valid) {
+        return Err(std::move(valid).unwrap_err());
+    }
+    Geometry geometry;
+    geometry.kind = GeometryKind::Terrain;
+    geometry.sections = {{0, terrainGridIndexCount(desc.terrain->resolution), 0}};
+    geometry.bounds = terrainPatchBounds(*desc.terrain);
+    geometry.terrain = desc.terrain;
+    return Ok(std::move(geometry));
 }
 
 } // namespace
 
-Result<Unit, std::string> generateTangents(StaticMeshData &mesh, const std::vector<GeometrySection> &sections) {
-    auto sources = validateSourceStreams(mesh);
-    if (!sources) {
-        return sources;
-    }
-    const u64 vertices = mesh.vertexCount();
-    // Per vertex, the sums of the position derivatives along u and v of the triangles around it (Lengyel 2001).
-    std::vector<Eigen::Vector3f> along_u(vertices, Eigen::Vector3f::Zero());
-    std::vector<Eigen::Vector3f> along_v(vertices, Eigen::Vector3f::Zero());
-    std::array<u64, 3> triangle{};
-    for (const GeometrySection &section : sections) {
-        auto visited = visitSection(mesh, section, [&](u32 corner, u64 vertex) {
-            triangle[corner % 3] = vertex;
-            if (corner % 3 != 2) {
-                return;
-            }
-            const Eigen::Vector3f origin = row3(mesh.positions, triangle[0]);
-            const Eigen::Vector3f edge1 = row3(mesh.positions, triangle[1]) - origin;
-            const Eigen::Vector3f edge2 = row3(mesh.positions, triangle[2]) - origin;
-            const Eigen::Vector2f uv_origin = row2(mesh.uvs, triangle[0]);
-            const Eigen::Vector2f uv1 = row2(mesh.uvs, triangle[1]) - uv_origin;
-            const Eigen::Vector2f uv2 = row2(mesh.uvs, triangle[2]) - uv_origin;
-            const f32 determinant = (uv1.x() * uv2.y()) - (uv2.x() * uv1.y());
-            if (determinant == 0.0F) {
-                return;
-            }
-            const Eigen::Vector3f du = ((edge1 * uv2.y()) - (edge2 * uv1.y())) / determinant;
-            const Eigen::Vector3f dv = ((edge2 * uv1.x()) - (edge1 * uv2.x())) / determinant;
-            if (!du.allFinite() || !dv.allFinite()) {
-                return;
-            }
-            for (const u64 index : triangle) {
-                along_u[index] += du;
-                along_v[index] += dv;
-            }
-        });
-        if (!visited) {
-            return visited;
-        }
-    }
-    mesh.tangents.resize(vertices * 4);
-    for (u64 vertex = 0; vertex < vertices; ++vertex) {
-        const Eigen::Vector3f normal_row = row3(mesh.normals, vertex);
-        const Eigen::Vector3f normal =
-            normal_row.squaredNorm() > 0.0F ? normal_row.normalized() : Eigen::Vector3f::UnitZ();
-        Eigen::Vector3f tangent = along_u[vertex] - (normal * normal.dot(along_u[vertex]));
-        tangent =
-            tangent.squaredNorm() > std::numeric_limits<f32>::min() ? tangent.normalized() : normal.unitOrthogonal();
-        const f32 sign = normal.cross(tangent).dot(along_v[vertex]) < 0.0F ? -1.0F : 1.0F;
-        std::copy_n(tangent.data(), 3, mesh.tangents.begin() + static_cast<std::ptrdiff_t>(vertex * 4));
-        mesh.tangents[(vertex * 4) + 3] = sign;
-    }
-    return Ok(unit);
-}
-
 Result<Geometry, std::string> makeGeometry(const GeometryDesc &desc) {
+    if (desc.kind == GeometryKind::Terrain) {
+        return makeTerrain(desc);
+    }
     if (desc.kind != GeometryKind::StaticMesh && desc.kind != GeometryKind::SkinnedMesh) {
         return Err("Unknown geometry kind");
     }
-    if (desc.mesh == nullptr) {
-        return Err("Geometry requires a mesh");
+    if (desc.terrain != nullptr) {
+        return Err("Only a terrain geometry has a terrain patch");
     }
-    auto mesh = validateMesh(*desc.mesh);
-    if (!mesh) {
-        return Err(std::move(mesh).unwrap_err());
+    if (desc.mesh == nullptr || desc.mesh->faceCount() == 0) {
+        return Err("Geometry requires a mesh with faces");
     }
-    if ((desc.kind == GeometryKind::SkinnedMesh) != (desc.skin != nullptr)) {
-        return Err("Geometry has skin streams exactly when it is a skinned mesh");
+    if (desc.usage == GeometryUsage::Dynamic && desc.kind != GeometryKind::StaticMesh) {
+        return Err("Only a static mesh geometry can be dynamic");
     }
-    if (desc.skin != nullptr) {
-        auto skin = validateSkin(*desc.skin, desc.mesh->vertexCount());
-        if (!skin) {
-            return Err(std::move(skin).unwrap_err());
+    const SurfaceMesh &mesh = *desc.mesh;
+    auto corners = cornerColumns(mesh);
+    if (!corners) {
+        return Err(std::move(corners).unwrap_err());
+    }
+    Option<Influences> skin;
+    if (desc.kind == GeometryKind::SkinnedMesh) {
+        auto found = influences(mesh);
+        if (!found) {
+            return Err(std::move(found).unwrap_err());
         }
+        skin = std::move(found).unwrap();
     }
-    if (desc.sections.empty()) {
-        return Err("Geometry requires at least one section");
-    }
-    const StaticMeshData &data = *desc.mesh;
-    Geometry geometry{desc.kind, desc.mesh, desc.sections, desc.skin, {}, {}};
-    for (const GeometrySection &section : desc.sections) {
-        auto visited = visitSection(data, section, [&](u32, u64 vertex) {
-            const Eigen::Vector3f position = row3(data.positions, vertex);
-            geometry.bounds.extend(position);
-            if (desc.skin == nullptr) {
-                return;
-            }
-            for (u64 influence = vertex * 4; influence < (vertex * 4) + 4; ++influence) {
-                if (desc.skin->weights[influence] == 0.0F) {
-                    continue;
-                }
-                const u32 joint = desc.skin->joints[influence];
-                if (joint >= geometry.joint_bounds.size()) {
-                    geometry.joint_bounds.resize(joint + 1);
-                }
-                geometry.joint_bounds[joint].extend(position);
-            }
-        });
-        if (!visited) {
-            return Err(std::move(visited).unwrap_err());
+    std::vector<u32> face_slots(mesh.faceCount(), 0);
+    if (mesh.attributes().has(attributes::material_slot.name)) {
+        auto slots = column(mesh, attributes::material_slot);
+        if (!slots) {
+            return Err(std::move(slots).unwrap_err());
         }
+        face_slots = slots.unwrap().get();
+    }
+    std::map<u32, std::vector<FaceIndex>> slot_faces;
+    for (const FaceIndex face : mesh.faces()) {
+        slot_faces[face_slots[face.value]].push_back(face);
+    }
+
+    const CornerColumns &columns = corners.unwrap();
+    Geometry geometry{desc.kind, desc.mesh, {}, {}, {}, {}, desc.usage, 0};
+    std::unordered_map<CornerKey, u32, CornerKeyHash> representative;
+    for (const auto &[slot, faces] : slot_faces) {
+        const u32 first_index = static_cast<u32>(geometry.indices.size());
+        for (const FaceIndex face : faces) {
+            for (const std::array<CornerIndex, 3> &triangle : mesh.faceTriangles(face)) {
+                for (const CornerIndex corner : triangle) {
+                    const u32 point = mesh.cornerPoint(corner).value;
+                    const Eigen::Vector3f &n = (*columns.normal)[corner.value];
+                    const Eigen::Vector2f &t = (*columns.uv0)[corner.value];
+                    const Eigen::Vector4f &g = (*columns.tangent)[corner.value];
+                    const CornerKey key{point,       bits(n.x()), bits(n.y()), bits(n.z()), bits(t.x()),
+                                        bits(t.y()), bits(g.x()), bits(g.y()), bits(g.z()), bits(g.w())};
+                    geometry.indices.push_back(representative.emplace(key, corner.value).first->second);
+                    const Eigen::Vector3f &position = mesh.positions()[point];
+                    geometry.bounds.extend(position);
+                    if (!skin) {
+                        continue;
+                    }
+                    for (Eigen::Index influence = 0; influence < 4; ++influence) {
+                        if ((*skin->weights)[point][influence] == 0.0F) {
+                            continue;
+                        }
+                        const auto joint = static_cast<u32>((*skin->joints)[point][influence]);
+                        if (joint >= geometry.joint_bounds.size()) {
+                            geometry.joint_bounds.resize(joint + 1);
+                        }
+                        geometry.joint_bounds[joint].extend(position);
+                    }
+                }
+            }
+        }
+        geometry.sections.push_back({first_index, static_cast<u32>(geometry.indices.size()) - first_index, slot});
     }
     return Ok(std::move(geometry));
 }
@@ -251,25 +256,71 @@ Result<Unit, std::string> GeometryTable::set(GeometryHandle handle, const Geomet
     return rows_.replace(handle, std::move(geometry).unwrap());
 }
 
+Result<Unit, std::string> GeometryTable::write(GeometryHandle handle, std::shared_ptr<const SurfaceMesh> mesh) {
+    const ConstOptionRef<Row> row = rows_.find(handle);
+    if (!row) {
+        return Err("Table handle is stale or invalid");
+    }
+    auto geometry = writeGeometry(row->get().value, std::move(mesh));
+    if (!geometry) {
+        return Err(std::move(geometry).unwrap_err());
+    }
+    return rows_.overwrite(handle, std::move(geometry).unwrap());
+}
+
 Result<Unit, std::string> GeometryTable::validate() const {
     auto table = rows_.validate();
     if (!table) {
         return table;
     }
     for (const Row &row : rows_.rows()) {
-        auto rebuilt = makeGeometry({row.value.kind, row.value.mesh, row.value.sections, row.value.skin});
-        if (!rebuilt) {
-            return Err("Geometry row is invalid: " + rebuilt.unwrap_err());
+        auto valid = validateGeometry(row.value);
+        if (!valid) {
+            return Err("Geometry row is invalid: " + valid.unwrap_err());
         }
-        const auto same = [](const Eigen::AlignedBox3f &left, const Eigen::AlignedBox3f &right) {
-            return left.isEmpty() == right.isEmpty() &&
-                   (left.isEmpty() || (left.min() == right.min() && left.max() == right.max()));
-        };
-        const std::vector<Eigen::AlignedBox3f> &joints = rebuilt.unwrap().joint_bounds;
-        if (!same(rebuilt.unwrap().bounds, row.value.bounds) || joints.size() != row.value.joint_bounds.size() ||
-            !std::equal(joints.begin(), joints.end(), row.value.joint_bounds.begin(), same)) {
-            return Err("Geometry row bounds are stale");
-        }
+    }
+    return Ok(unit);
+}
+
+Result<Geometry, std::string> writeGeometry(const Geometry &current, std::shared_ptr<const SurfaceMesh> mesh) {
+    if (current.usage != GeometryUsage::Dynamic) {
+        return Err("Only a dynamic geometry can be written in place");
+    }
+    // Device mirrors gather points to corners and redo the gather only when the positions change, so a write must keep
+    // which point each corner has.
+    if (mesh == nullptr || mesh->cornerPoints() != current.mesh->cornerPoints()) {
+        return Err("A geometry write must keep the mesh's corners; a topology change is a new revision");
+    }
+    auto geometry = makeGeometry({current.kind, std::move(mesh), current.usage});
+    if (!geometry) {
+        return Err(std::move(geometry).unwrap_err());
+    }
+    if (geometry.unwrap().sections != current.sections) {
+        return Err("A geometry write must keep the sections; a material slot change is a new revision");
+    }
+    geometry.unwrap().writes = current.writes + 1;
+    return geometry;
+}
+
+Result<Unit, std::string> validateGeometry(const Geometry &geometry) {
+    auto rebuilt = makeGeometry({geometry.kind, geometry.mesh, geometry.usage, geometry.terrain});
+    if (!rebuilt) {
+        return Err(std::move(rebuilt).unwrap_err());
+    }
+    if (geometry.usage == GeometryUsage::Static && geometry.writes != 0) {
+        return Err("a static geometry was written in place");
+    }
+    if (rebuilt.unwrap().indices != geometry.indices || rebuilt.unwrap().sections != geometry.sections) {
+        return Err("its indices or sections are stale");
+    }
+    const auto same = [](const Eigen::AlignedBox3f &left, const Eigen::AlignedBox3f &right) {
+        return left.isEmpty() == right.isEmpty() &&
+               (left.isEmpty() || (left.min() == right.min() && left.max() == right.max()));
+    };
+    const std::vector<Eigen::AlignedBox3f> &joints = rebuilt.unwrap().joint_bounds;
+    if (!same(rebuilt.unwrap().bounds, geometry.bounds) || joints.size() != geometry.joint_bounds.size() ||
+        !std::equal(joints.begin(), joints.end(), geometry.joint_bounds.begin(), same)) {
+        return Err("its bounds are stale");
     }
     return Ok(unit);
 }

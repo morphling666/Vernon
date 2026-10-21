@@ -13,14 +13,6 @@ Skeleton::Skeleton() {}
 void Skeleton::addLink(const std::shared_ptr<Link> &link) {
     kinematic_graph_.addBone(link.get());
     links_[link->name()] = link;
-    if (link->colliders().empty()) {
-        int index = 0;
-        link->geometries().visit([&](auto &&geo) {
-            if (auto *comp = dynamic_cast<DeformableMeshComponent *>(geo)) {
-                ++index;
-            }
-        });
-    }
 }
 
 void Skeleton::addJoint(const std::shared_ptr<Joint> &joint) {
@@ -150,10 +142,9 @@ void Skeleton::finalize() {
                                             link->worldOrigin(), link->worldAxis(utils::AXIS_X),
                                             link->worldAxis(utils::AXIS_Y), link->worldAxis(utils::AXIS_Z));
         link->geometries().visit([](auto &&geo) {
-            geo->setRestFrame(geo->frame(), true);
-            VLogging.getLogger("link").VWarning(
-                "geometry name={} origin={},axis_x={},axis_y={},axis_z={}", geo->getMesh()->name(), geo->worldOrigin(),
-                geo->worldAxis(utils::AXIS_X), geo->worldAxis(utils::AXIS_Y), geo->worldAxis(utils::AXIS_Z));
+            VLogging.getLogger("link").VWarning("geometry name={} origin={},axis_x={},axis_y={},axis_z={}", geo->name(),
+                                                geo->worldOrigin(), geo->worldAxis(utils::AXIS_X),
+                                                geo->worldAxis(utils::AXIS_Y), geo->worldAxis(utils::AXIS_Z));
             // VLogging.getLogger("link").VWarning("world rotation={}, center={}", geo->frame().getWorldRotation(),
             //                                     geo->center());
         });

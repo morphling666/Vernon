@@ -15,6 +15,7 @@ from .atmosphere import (
     AtmosphereMedium,
     AtmosphereView,
     aerial_perspective_at,
+    aerial_perspective_atlas_at,
     ground_distance,
     lut_height,
     mean_transmittance,
@@ -54,20 +55,29 @@ def cube_map_sky_fragment(
     return color
 
 
-@vd.fragment
-def atmosphere_sky_fragment(
-    ndc: Annotated[vd.Vector[vd.f32, 2], vd.varying()],
-    medium: Annotated[AtmosphereMedium, vd.uniform()],
-    view: Annotated[AtmosphereView, vd.uniform()],
-    rays: Annotated[ScreenRays, vd.uniform()],
-    scene_depth: vd.Texture["2d", vd.f32],  # noqa: F722
+@vd.func
+def scene_distance(
+    rays: ScreenRays, ndc: vd.Vector[vd.f32, 2], depth: vd.f32
+) -> vd.f32:
+    # Kilometers from the camera to the scene pixel at stored depth `depth`.
+    return vd.norm(screen_point(rays, ndc, depth)) * 0.001
+
+
+@vd.func
+def atmosphere_composite(
+    ndc: vd.Vector[vd.f32, 2],
+    medium: AtmosphereMedium,
+    view: AtmosphereView,
+    rays: ScreenRays,
+    depth: vd.f32,
     transmittance: vd.Texture["2d", vd.f32],  # noqa: F722
     multi_scattering: vd.Texture["2d", vd.f32],  # noqa: F722
     sky_view: vd.Texture["2d", vd.f32],  # noqa: F722
-    aerial_perspective: vd.Texture["3d", vd.f32],  # noqa: F722
     lut_sampler: vd.Sampler,
+    aerial: vd.Vector[vd.f32, 4],
 ) -> vd.Vector[vd.f32, 4]:
-    depth = scene_depth_at(scene_depth, vd.fragment_coord())
+    # `aerial` is the tier's aerial perspective at a scene pixel, read only
+    # there and only from inside the atmosphere.
     direction = view_ray(rays, ndc)
     camera = xyz(view.camera)
     sun = xyz(view.sun_direction)
@@ -108,11 +118,7 @@ def atmosphere_sky_fragment(
                 to_space = result.transmittance
         luminance = luminance + to_space * sun_disk(view, direction)
     else:
-        distance = vd.norm(screen_point(rays, ndc, depth)) * 0.001
         if inside:
-            aerial = aerial_perspective_at(
-                aerial_perspective, lut_sampler, ndc, distance
-            )
             luminance = xyz(aerial)
             alpha = aerial[3]
         else:
@@ -125,12 +131,84 @@ def atmosphere_sky_fragment(
                 view.camera_height,
                 direction,
                 sun,
-                distance,
+                scene_distance(rays, ndc, depth),
                 vd.u32(0),
             )
             luminance = result.luminance
             alpha = mean_transmittance(result.transmittance)
     return vd.Vector([luminance * xyz(view.sun_illuminance), alpha])
+
+
+@vd.fragment
+def atmosphere_sky_fragment(
+    ndc: Annotated[vd.Vector[vd.f32, 2], vd.varying()],
+    medium: Annotated[AtmosphereMedium, vd.uniform()],
+    view: Annotated[AtmosphereView, vd.uniform()],
+    rays: Annotated[ScreenRays, vd.uniform()],
+    scene_depth: vd.Texture["2d", vd.f32],  # noqa: F722
+    transmittance: vd.Texture["2d", vd.f32],  # noqa: F722
+    multi_scattering: vd.Texture["2d", vd.f32],  # noqa: F722
+    sky_view: vd.Texture["2d", vd.f32],  # noqa: F722
+    aerial_perspective: vd.Texture["3d", vd.f32],  # noqa: F722
+    lut_sampler: vd.Sampler,
+) -> vd.Vector[vd.f32, 4]:
+    depth = scene_depth_at(scene_depth, vd.fragment_coord())
+    aerial = vd.Vector([0.0, 0.0, 0.0, 1.0])
+    if depth < 1.0:
+        aerial = aerial_perspective_at(
+            aerial_perspective,
+            lut_sampler,
+            ndc,
+            scene_distance(rays, ndc, depth),
+        )
+    return atmosphere_composite(
+        ndc,
+        medium,
+        view,
+        rays,
+        depth,
+        transmittance,
+        multi_scattering,
+        sky_view,
+        lut_sampler,
+        aerial,
+    )
+
+
+@vd.fragment
+def atmosphere_atlas_sky_fragment(
+    ndc: Annotated[vd.Vector[vd.f32, 2], vd.varying()],
+    medium: Annotated[AtmosphereMedium, vd.uniform()],
+    view: Annotated[AtmosphereView, vd.uniform()],
+    rays: Annotated[ScreenRays, vd.uniform()],
+    scene_depth: vd.Texture["2d", vd.f32],  # noqa: F722
+    transmittance: vd.Texture["2d", vd.f32],  # noqa: F722
+    multi_scattering: vd.Texture["2d", vd.f32],  # noqa: F722
+    sky_view: vd.Texture["2d", vd.f32],  # noqa: F722
+    aerial_perspective: vd.Texture["2d", vd.f32],  # noqa: F722
+    lut_sampler: vd.Sampler,
+) -> vd.Vector[vd.f32, 4]:
+    depth = scene_depth_at(scene_depth, vd.fragment_coord())
+    aerial = vd.Vector([0.0, 0.0, 0.0, 1.0])
+    if depth < 1.0:
+        aerial = aerial_perspective_atlas_at(
+            aerial_perspective,
+            lut_sampler,
+            ndc,
+            scene_distance(rays, ndc, depth),
+        )
+    return atmosphere_composite(
+        ndc,
+        medium,
+        view,
+        rays,
+        depth,
+        transmittance,
+        multi_scattering,
+        sky_view,
+        lut_sampler,
+        aerial,
+    )
 
 
 SKY_STATE = vd.graphics_state(
@@ -157,10 +235,20 @@ cube_map_sky_asset = vd.program_asset(
     variants=({},),
 )
 atmosphere_sky_asset = vd.program_asset(
-    id="pipelines/sky/atmosphere",
+    id="pipelines/high/sky/atmosphere",
     program=vd.pipeline(
         screen_vertex,
         atmosphere_sky_fragment,
+        state=SKY_STATE,
+        targets=SKY_TARGETS,
+    ),
+    variants=({},),
+)
+atmosphere_atlas_sky_asset = vd.program_asset(
+    id="pipelines/compatibility/sky/atmosphere",
+    program=vd.pipeline(
+        screen_vertex,
+        atmosphere_atlas_sky_fragment,
         state=SKY_STATE,
         targets=SKY_TARGETS,
     ),

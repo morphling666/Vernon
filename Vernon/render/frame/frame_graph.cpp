@@ -1,14 +1,26 @@
 #include "render/frame/frame_graph.h"
 
+#include "backends/runtime.h"
 #include "render/frame/post_passes.h"
 #include "render/frame/sky_passes.h"
 
+#include <string>
 #include <utility>
 
 namespace vernon::render {
 
+namespace {
+
+FrameCapabilities deviceCapabilities() {
+    const VernonRuntimeCapabilities device = vernonRuntimeGetContextCapabilities(&backend::Runtime::programRuntime());
+    return {device.supports_compute != 0, device.supports_storage_buffers != 0};
+}
+
+} // namespace
+
 struct FrameGraph::State {
     SkyKind sky{SkyKind::None};
+    FrameTier tier{FrameTier::High};
     FrameTargets targets;
     std::shared_ptr<ScenePasses> scene;
     // The built-in features, then the extensions, in setup order.
@@ -111,17 +123,33 @@ FrameGraph::~FrameGraph() = default;
 Result<std::unique_ptr<FrameGraph>, std::string> FrameGraph::compile(const FrameSettings &settings, RenderScene &scene,
                                                                      const GeometryTable &geometry,
                                                                      const MaterialInstanceTable &materials) {
+    const FrameCapabilities device = deviceCapabilities();
+    const FrameTier tier = settings.tier.value_or(
+        device.missing(FrameCapabilities::of(FrameTier::High)).empty() ? FrameTier::High : FrameTier::Compatibility);
+    const std::string lacking = device.missing(FrameCapabilities::of(tier));
+    if (!lacking.empty()) {
+        return Err(std::string("FrameGraph compile: the ") + frameTierName(tier) + " tier needs " + lacking +
+                   ", which the device lacks");
+    }
     auto state = std::make_unique<State>();
     state->sky = settings.sky;
+    state->tier = tier;
     state->scene = std::make_shared<ScenePasses>(scene, geometry, materials, settings.shadows);
     std::vector<std::shared_ptr<FrameFeature>> features{state->scene};
     if (settings.sky != SkyKind::None) {
-        features.push_back(std::make_shared<SkyPasses>(settings.sky));
+        features.push_back(std::make_shared<SkyPasses>(settings.sky, tier));
     }
-    features.push_back(std::make_shared<PostPasses>());
+    features.push_back(std::make_shared<PostPasses>(tier));
     features.insert(features.end(), settings.extensions.begin(), settings.extensions.end());
-    for (std::shared_ptr<FrameFeature> &feature : features) {
-        auto attached = state->attach(std::move(feature));
+    for (usize index = 0; index < features.size(); ++index) {
+        if (features[index] != nullptr) {
+            const std::string unmet = FrameCapabilities::of(tier).missing(features[index]->requirements());
+            if (!unmet.empty()) {
+                return Err("FrameGraph compile: frame feature " + std::to_string(index) + " needs " + unmet +
+                           ", which the " + frameTierName(tier) + " tier lacks");
+            }
+        }
+        auto attached = state->attach(std::move(features[index]));
         if (!attached) {
             return Err("FrameGraph compile: " + attached.unwrap_err());
         }
@@ -168,6 +196,8 @@ const Texture2D &FrameGraph::objectIds() const { return state_->graph->texture2D
 const Texture2D &FrameGraph::sceneDepth() const { return state_->graph->texture2D(state_->targets.scene_depth); }
 
 const Texture2D &FrameGraph::shadowMap() const { return state_->graph->texture2D(state_->scene->shadowMap()); }
+
+FrameTier FrameGraph::tier() const { return state_->tier; }
 
 FrameTelemetry FrameGraph::telemetry() const { return {state_->graph->telemetry(), state_->scene->telemetry()}; }
 

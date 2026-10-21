@@ -1,10 +1,10 @@
 """Post-processing: bloom, exposure and the display transform.
 
-The post Module runs after translucency. It builds the bloom chain from the
-HDR scene and adapts the exposure to a luminance histogram of the chain's
-first level. The display resolve then composites bloom, applies the exposure
-and AgX, and dithers to 8 bits. design.md, "Post-processing", records the
-algorithms and their parameters.
+After translucency, fragment passes build the bloom chain from the HDR scene
+and the exposure Module adapts the exposure to a luminance histogram of the
+chain's first level. The display resolve then composites bloom, applies the
+exposure and AgX, and dithers to 8 bits. design.md, "Post-processing",
+records the algorithms and their parameters.
 """
 
 from __future__ import annotations
@@ -26,16 +26,12 @@ LN2 = 0.6931471805599453
 # meter constant K = 12.5.
 EV100_OFFSET = 3.0
 
-# The extent divisor 2^(level + 1) of the bloom level a kernel writes.
-SCALE = vd.specialization("scale", vd.u32)
-BLOOM_VARIANTS = tuple(
-    {SCALE: 2 ** (level + 1)} for level in range(BLOOM_LEVELS)
-)
+# Whether a downsample reads the HDR scene, which only the first level does.
+KARIS = vd.specialization("karis", vd.bool)
 
 
 @vd.struct
 class PostConstants:
-    extent: vd.Vector[vd.u32, 2]
     bloom_intensity: vd.f32
     auto_exposure: vd.u32
     exposure_compensation: vd.f32
@@ -47,16 +43,6 @@ class PostConstants:
     speed_up: vd.f32
     speed_down: vd.f32
     delta_seconds: vd.f32
-
-
-@vd.func
-def level_extent(post: PostConstants, scale: vd.u32) -> vd.Vector[vd.u32, 2]:
-    # The host sizes the bloom images by the same rule. Rounding up equals
-    # halving level by level and never reaches zero.
-    bias = scale - vd.u32(1)
-    return vd.Vector(
-        [(post.extent[0] + bias) // scale, (post.extent[1] + bias) // scale]
-    )
 
 
 @vd.func
@@ -80,19 +66,6 @@ def texel_center(
 ) -> vd.Vector[vd.f32, 2]:
     return (vd.Vector([vd.f32(texel[0]), vd.f32(texel[1])]) + 0.5) / vd.Vector(
         [vd.f32(extent[0]), vd.f32(extent[1])]
-    )
-
-
-@vd.func
-def store_texel(
-    target: vd.Texture["2d", vd.rgba16_float, vd.write],  # noqa: F722
-    texel: vd.Vector[vd.u32, 2],
-    color: vd.Vector[vd.f32, 3],
-) -> None:
-    vd.texture_store(
-        target,
-        vd.Vector([vd.i32(texel[0]), vd.i32(texel[1])]),
-        vd.Vector([color, 1.0]),
     )
 
 
@@ -124,117 +97,89 @@ def karis_weight(box: vd.Vector[vd.f32, 3], weight: vd.f32) -> vd.f32:
     return weight / (1.0 + luminance(box))
 
 
-@vd.kernel(workgroup_size=(TILE, TILE, 1))
-def bloom_downsample_kernel(
-    post: PostConstants,
+@vd.fragment
+def bloom_downsample_fragment(
     source: vd.Texture["2d", vd.f32],  # noqa: F722
     linear: vd.Sampler,
-    target: vd.Texture["2d", vd.rgba16_float, vd.write],  # noqa: F722
-    group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
-    lane: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")],
-) -> None:
-    size = level_extent(post, SCALE)
-    texel = tile_texel(size, group[0], lane[0], lane[1])
-    if texel[0] < size[0] and texel[1] < size[1]:
-        if SCALE == 2:
-            source_size = post.extent
-        else:
-            source_size = level_extent(post, SCALE // 2)
-        center = texel_center(texel, size)
-        step = 1.0 / vd.Vector([vd.f32(source_size[0]), vd.f32(source_size[1])])
-        # Jimenez 2014: 13 bilinear taps, two source texels apart, forming
-        # five overlapping 2x2-texel boxes.
-        a = tap(source, linear, center, step, -2.0, -2.0)
-        b = tap(source, linear, center, step, 0.0, -2.0)
-        c = tap(source, linear, center, step, 2.0, -2.0)
-        d = tap(source, linear, center, step, -1.0, -1.0)
-        e = tap(source, linear, center, step, 1.0, -1.0)
-        f = tap(source, linear, center, step, -2.0, 0.0)
-        g = tap(source, linear, center, step, 0.0, 0.0)
-        h = tap(source, linear, center, step, 2.0, 0.0)
-        i = tap(source, linear, center, step, -1.0, 1.0)
-        j = tap(source, linear, center, step, 1.0, 1.0)
-        k = tap(source, linear, center, step, -2.0, 2.0)
-        m = tap(source, linear, center, step, 0.0, 2.0)
-        n = tap(source, linear, center, step, 2.0, 2.0)
-        inner = (d + e + i + j) * 0.25
-        upper_left = (a + b + f + g) * 0.25
-        upper_right = (b + c + g + h) * 0.25
-        lower_left = (f + g + k + m) * 0.25
-        lower_right = (g + h + m + n) * 0.25
-        if SCALE == 2:
-            w_inner = karis_weight(inner, 0.5)
-            w_upper_left = karis_weight(upper_left, 0.125)
-            w_upper_right = karis_weight(upper_right, 0.125)
-            w_lower_left = karis_weight(lower_left, 0.125)
-            w_lower_right = karis_weight(lower_right, 0.125)
-            color = (
-                inner * w_inner
-                + upper_left * w_upper_left
-                + upper_right * w_upper_right
-                + lower_left * w_lower_left
-                + lower_right * w_lower_right
-            ) / (
-                w_inner
-                + w_upper_left
-                + w_upper_right
-                + w_lower_left
-                + w_lower_right
-            )
-        else:
-            color = (
-                inner * 0.5
-                + (upper_left + upper_right + lower_left + lower_right) * 0.125
-            )
-        store_texel(target, texel, color)
+) -> vd.Vector[vd.f32, 4]:
+    # Each bloom pass draws its whole level, so the fragment's coordinate
+    # over the level's extent is its texel's center.
+    center = vd.fragment_coord().xy / vd.resolution()
+    source_size = vd.texture_size(source)
+    step = 1.0 / vd.Vector([vd.f32(source_size[0]), vd.f32(source_size[1])])
+    # Jimenez 2014: 13 bilinear taps, two source texels apart, forming five
+    # overlapping 2x2-texel boxes.
+    a = tap(source, linear, center, step, -2.0, -2.0)
+    b = tap(source, linear, center, step, 0.0, -2.0)
+    c = tap(source, linear, center, step, 2.0, -2.0)
+    d = tap(source, linear, center, step, -1.0, -1.0)
+    e = tap(source, linear, center, step, 1.0, -1.0)
+    f = tap(source, linear, center, step, -2.0, 0.0)
+    g = tap(source, linear, center, step, 0.0, 0.0)
+    h = tap(source, linear, center, step, 2.0, 0.0)
+    i = tap(source, linear, center, step, -1.0, 1.0)
+    j = tap(source, linear, center, step, 1.0, 1.0)
+    k = tap(source, linear, center, step, -2.0, 2.0)
+    m = tap(source, linear, center, step, 0.0, 2.0)
+    n = tap(source, linear, center, step, 2.0, 2.0)
+    inner = (d + e + i + j) * 0.25
+    upper_left = (a + b + f + g) * 0.25
+    upper_right = (b + c + g + h) * 0.25
+    lower_left = (f + g + k + m) * 0.25
+    lower_right = (g + h + m + n) * 0.25
+    if KARIS:
+        w_inner = karis_weight(inner, 0.5)
+        w_upper_left = karis_weight(upper_left, 0.125)
+        w_upper_right = karis_weight(upper_right, 0.125)
+        w_lower_left = karis_weight(lower_left, 0.125)
+        w_lower_right = karis_weight(lower_right, 0.125)
+        color = (
+            inner * w_inner
+            + upper_left * w_upper_left
+            + upper_right * w_upper_right
+            + lower_left * w_lower_left
+            + lower_right * w_lower_right
+        ) / (
+            w_inner
+            + w_upper_left
+            + w_upper_right
+            + w_lower_left
+            + w_lower_right
+        )
+    else:
+        color = (
+            inner * 0.5
+            + (upper_left + upper_right + lower_left + lower_right) * 0.125
+        )
+    return vd.Vector([color, 1.0])
 
 
-@vd.kernel(workgroup_size=(TILE, TILE, 1))
-def bloom_upsample_kernel(
-    post: PostConstants,
+@vd.fragment
+def bloom_upsample_fragment(
     coarser: vd.Texture["2d", vd.f32],  # noqa: F722
     linear: vd.Sampler,
-    target: vd.Texture["2d", vd.rgba16_float, vd.read_write],  # noqa: F722
-    group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
-    lane: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")],
-) -> None:
-    size = level_extent(post, SCALE)
-    texel = tile_texel(size, group[0], lane[0], lane[1])
-    if texel[0] < size[0] and texel[1] < size[1]:
-        center = texel_center(texel, size)
-        step = 1.0 / vd.Vector([vd.f32(size[0]), vd.f32(size[1])])
-        # A 3x3 tent of the coarser level one target texel wide; adding it
-        # to this level's downsample accumulates every coarser level.
-        blurred = (
-            (
-                tap(coarser, linear, center, step, -1.0, -1.0)
-                + tap(coarser, linear, center, step, 1.0, -1.0)
-                + tap(coarser, linear, center, step, -1.0, 1.0)
-                + tap(coarser, linear, center, step, 1.0, 1.0)
-            )
-            + (
-                tap(coarser, linear, center, step, 0.0, -1.0)
-                + tap(coarser, linear, center, step, -1.0, 0.0)
-                + tap(coarser, linear, center, step, 1.0, 0.0)
-                + tap(coarser, linear, center, step, 0.0, 1.0)
-            )
-            * 2.0
-            + tap(coarser, linear, center, step, 0.0, 0.0) * 4.0
-        ) * (1.0 / 16.0)
-        coordinate = vd.Vector([vd.i32(texel[0]), vd.i32(texel[1])])
-        current = vd.texture_load(target, coordinate)
-        vd.texture_store(
-            target,
-            coordinate,
-            vd.Vector(
-                [
-                    current[0] + blurred[0],
-                    current[1] + blurred[1],
-                    current[2] + blurred[2],
-                    1.0,
-                ]
-            ),
+) -> vd.Vector[vd.f32, 4]:
+    center = vd.fragment_coord().xy / vd.resolution()
+    step = 1.0 / vd.resolution()
+    # A 3x3 tent of the coarser level one target texel wide; blending it onto
+    # this level's downsample accumulates every coarser level.
+    blurred = (
+        (
+            tap(coarser, linear, center, step, -1.0, -1.0)
+            + tap(coarser, linear, center, step, 1.0, -1.0)
+            + tap(coarser, linear, center, step, -1.0, 1.0)
+            + tap(coarser, linear, center, step, 1.0, 1.0)
         )
+        + (
+            tap(coarser, linear, center, step, 0.0, -1.0)
+            + tap(coarser, linear, center, step, -1.0, 0.0)
+            + tap(coarser, linear, center, step, 1.0, 0.0)
+            + tap(coarser, linear, center, step, 0.0, 1.0)
+        )
+        * 2.0
+        + tap(coarser, linear, center, step, 0.0, 0.0) * 4.0
+    ) * (1.0 / 16.0)
+    return vd.Vector([blurred, 1.0])
 
 
 @vd.func
@@ -260,6 +205,7 @@ def bin_center_log2(index: vd.u32) -> vd.f32:
 def exposure_histogram_kernel(
     post: PostConstants,
     level: vd.Texture["2d", vd.f32],  # noqa: F722
+    size: vd.Vector[vd.u32, 2],
     linear: vd.Sampler,
     histogram: vd.TensorView[vd.u32, (HISTOGRAM_BINS,), vd.read_write],
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
@@ -272,7 +218,6 @@ def exposure_histogram_kernel(
     if flat < vd.u32(HISTOGRAM_BINS):
         bins[flat] = vd.u32(0)
     vd.workgroup_barrier()
-    size = level_extent(post, vd.u32(2))
     texel = tile_texel(size, group[0], lane[0], lane[1])
     if texel[0] < size[0] and texel[1] < size[1]:
         color = xyz(
@@ -284,6 +229,15 @@ def exposure_histogram_kernel(
         count = bins[flat]
         if count > vd.u32(0):
             vd.atomic_add(histogram, flat, count)
+
+
+@vd.func
+def exposure_state(post: PostConstants, ev100: vd.f32) -> vd.Vector[vd.f32, 4]:
+    # The exposure texel for an adapted `ev100`. Lagarde and de Rousiers
+    # 2014: the luminance that saturates the sensor is 1.2 * 2^EV100;
+    # compensation brightens by whole stops.
+    scale = vd.exp((post.exposure_compensation - ev100) * LN2) / 1.2
+    return vd.Vector([ev100, scale, 1.0, 0.0])
 
 
 @vd.kernel(workgroup_size=(1, 1, 1))
@@ -331,61 +285,35 @@ def exposure_kernel(
         adapted = state[0] + (target - state[0]) * (
             1.0 - vd.exp(post.delta_seconds * speed * -1.0)
         )
-    # Lagarde and de Rousiers 2014: the luminance that saturates the sensor
-    # is 1.2 * 2^EV100; compensation brightens by whole stops.
-    scale = vd.exp((post.exposure_compensation - adapted) * LN2) / 1.2
-    vd.texture_store(exposure, origin, vd.Vector([adapted, scale, 1.0, 0.0]))
+    vd.texture_store(exposure, origin, exposure_state(post, adapted))
 
 
-class PostProcess(vd.Module):
+class Exposure(vd.Module):
     def forward(
         self,
         post: PostConstants,
-        scene_color: vd.Texture["2d", vd.f32],  # noqa: F722
+        level: vd.Texture["2d", vd.f32],  # noqa: F722
+        level_size: vd.Vector[vd.u32, 2],
         linear: vd.Sampler,
-        bloom0: vd.Texture["2d", vd.rgba16_float, vd.read_write],  # noqa: F722
-        bloom1: vd.Texture["2d", vd.rgba16_float, vd.read_write],  # noqa: F722
-        bloom2: vd.Texture["2d", vd.rgba16_float, vd.read_write],  # noqa: F722
-        bloom3: vd.Texture["2d", vd.rgba16_float, vd.read_write],  # noqa: F722
-        bloom4: vd.Texture["2d", vd.rgba16_float, vd.read_write],  # noqa: F722
-        bloom5: vd.Texture["2d", vd.rgba16_float, vd.read_write],  # noqa: F722
         exposure: vd.Texture["2d", vd.rgba32_float, vd.read_write],  # noqa: F722
-        groups0: vd.u32,
-        groups1: vd.u32,
-        groups2: vd.u32,
-        groups3: vd.u32,
-        groups4: vd.u32,
-        groups5: vd.u32,
+        groups: vd.u32,
     ) -> None:
-        levels = [bloom0, bloom1, bloom2, bloom3, bloom4, bloom5]
-        groups = [groups0, groups1, groups2, groups3, groups4, groups5]
-        source = scene_color
-        for level in range(BLOOM_LEVELS):
-            bloom_downsample_kernel(
-                post,
-                source,
-                linear,
-                levels[level],
-                grid=(groups[level], 1, 1),
-                specializations=BLOOM_VARIANTS[level],
-            )
-            source = levels[level]
-        # The histogram reads the first level before the upsample adds the
-        # coarser levels into it.
+        # `level` is the bloom chain's first level before the upsamples add
+        # the coarser levels into it; `groups` counts its tiles.
         histogram = vd.zeros(dtype=vd.u32, shape=(HISTOGRAM_BINS,))
         exposure_histogram_kernel(
-            post, bloom0, linear, histogram, grid=(groups0, 1, 1)
+            post, level, level_size, linear, histogram, grid=(groups, 1, 1)
         )
         exposure_kernel(post, histogram, exposure, grid=(1, 1, 1))
-        for level in range(BLOOM_LEVELS - 2, -1, -1):
-            bloom_upsample_kernel(
-                post,
-                levels[level + 1],
-                linear,
-                levels[level],
-                grid=(groups[level], 1, 1),
-                specializations=BLOOM_VARIANTS[level],
-            )
+
+
+@vd.fragment
+def fixed_exposure_fragment(
+    post: Annotated[PostConstants, vd.uniform()],
+) -> vd.Vector[vd.f32, 4]:
+    # The compatibility tier has no histogram, so its exposure is always the
+    # fixed EV100 whatever `auto_exposure` asks.
+    return exposure_state(post, post.fixed_ev100)
 
 
 @vd.func
@@ -500,6 +428,46 @@ display_asset = vd.program_asset(
     ),
     variants=({},),
 )
-post_process_asset = vd.program_asset(
-    id="pipelines/post/process", program=PostProcess()
+BLOOM_TARGETS = vd.target_formats(colors={0: vd.rgba16_float})
+# Adds the upsampled coarser levels onto a level's own downsample.
+BLOOM_ADD = vd.graphics_state(
+    color_blends={
+        0: vd.ColorBlendState(
+            enabled=True,
+            source_color=vd.BlendFactor.ONE,
+            destination_color=vd.BlendFactor.ONE,
+            source_alpha=vd.BlendFactor.ZERO,
+            destination_alpha=vd.BlendFactor.ONE,
+        ),
+    },
+)
+
+bloom_downsample_asset = vd.program_asset(
+    id="pipelines/post/bloom_downsample",
+    program=vd.pipeline(
+        fullscreen_vertex, bloom_downsample_fragment, targets=BLOOM_TARGETS
+    ),
+    variants=({KARIS: True}, {KARIS: False}),
+)
+bloom_upsample_asset = vd.program_asset(
+    id="pipelines/post/bloom_upsample",
+    program=vd.pipeline(
+        fullscreen_vertex,
+        bloom_upsample_fragment,
+        state=BLOOM_ADD,
+        targets=BLOOM_TARGETS,
+    ),
+    variants=({},),
+)
+exposure_asset = vd.program_asset(
+    id="pipelines/high/post/exposure", program=Exposure()
+)
+fixed_exposure_asset = vd.program_asset(
+    id="pipelines/compatibility/post/exposure",
+    program=vd.pipeline(
+        fullscreen_vertex,
+        fixed_exposure_fragment,
+        targets=vd.target_formats(colors={0: vd.rgba32_float}),
+    ),
+    variants=({},),
 )

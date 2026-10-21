@@ -135,11 +135,13 @@ include(cmake/IncludeEigen.cmake)
 include(cmake/IncludeGTest.cmake)
 include(cmake/IncludeTinyxml2.cmake)
 include(cmake/IncludeOsqp.cmake)
+include(cmake/IncludeCDT.cmake)
 include(cmake/ConanEnv.cmake)
 
 include_eigen()
 include_tinyxml2()
 include_osqp()
+include_cdt()
 
 message(STATUS "toolchain file: ${CMAKE_TOOLCHAIN_FILE}")
 message(STATUS "prefix path: ${CMAKE_PREFIX_PATH}")
@@ -252,6 +254,7 @@ file(
     GLOB
     BASE_SOURCES
     Vernon/scene/*.cpp
+    Vernon/scene/component/*.cpp
     Vernon/env.cpp
     Vernon/animation/*.cpp
     Vernon/procedual_generator/*.cpp
@@ -447,22 +450,29 @@ file(
     VERNON_SHADER_LIBRARY_SOURCES
     CONFIGURE_DEPENDS
     "${VERNON_SHADER_LIBRARY}/*.py")
-# Each entry is <target suffix>|<declaration under the shader library>|<directory under builtin/shaders>.
+# Each entry is <target suffix>|<declaration under the shader library>|<directory under builtin/shaders>|<GLSL version>.
+# Programs both tiers run cook at the compatibility tier's GLSL 330; only the high tier's compute Programs need 430.
 foreach(
     pipeline IN
-    ITEMS "CubeMap|cube_map.py:cube_map_asset|cube_map"
-          "DisplayResolve|display_resolve.py:display_resolve_asset|display_resolve"
-          "SkyCubeMap|sky.py:cube_map_sky_asset|sky/cube_map"
-          "SkyAtmosphere|sky.py:atmosphere_sky_asset|sky/atmosphere"
-          "SkyTransmittance|atmosphere.py:transmittance_asset|sky/transmittance"
-          "SkyMultiScattering|atmosphere.py:multi_scattering_asset|sky/multi_scattering"
-          "SkyView|atmosphere.py:sky_view_asset|sky/sky_view"
-          "SkyAerialPerspective|atmosphere.py:aerial_perspective_asset|sky/aerial_perspective"
-          "PostProcess|post.py:post_process_asset|post/process"
-          "PostDisplay|post.py:display_asset|post/display"
-          "EditorOutline|outline.py:outline_asset|editor/outline"
-          "EditorDebugLines|debug.py:debug_lines_asset|editor/debug_lines"
-          "EditorImGui|imgui.py:imgui_asset|editor/imgui")
+    ITEMS
+        "CubeMap|cube_map.py:cube_map_asset|cube_map|330"
+        "DisplayResolve|display_resolve.py:display_resolve_asset|display_resolve|330"
+        "SkyCubeMap|sky.py:cube_map_sky_asset|sky/cube_map|330"
+        "SkyTransmittance|atmosphere.py:transmittance_asset|sky/transmittance|330"
+        "SkyMultiScattering|atmosphere.py:multi_scattering_asset|sky/multi_scattering|330"
+        "SkyView|atmosphere.py:sky_view_asset|sky/sky_view|330"
+        "HighSkyAtmosphere|sky.py:atmosphere_sky_asset|high/sky/atmosphere|330"
+        "HighSkyAerialPerspective|atmosphere.py:aerial_perspective_asset|high/sky/aerial_perspective|430"
+        "CompatibilitySkyAtmosphere|sky.py:atmosphere_atlas_sky_asset|compatibility/sky/atmosphere|330"
+        "CompatibilitySkyAerialPerspective|atmosphere.py:aerial_perspective_atlas_asset|compatibility/sky/aerial_perspective|330"
+        "PostBloomDownsample|post.py:bloom_downsample_asset|post/bloom_downsample|330"
+        "PostBloomUpsample|post.py:bloom_upsample_asset|post/bloom_upsample|330"
+        "HighPostExposure|post.py:exposure_asset|high/post/exposure|430"
+        "CompatibilityPostExposure|post.py:fixed_exposure_asset|compatibility/post/exposure|330"
+        "PostDisplay|post.py:display_asset|post/display|330"
+        "EditorOutline|outline.py:outline_asset|editor/outline|330"
+        "EditorDebugLines|debug.py:debug_lines_asset|editor/debug_lines|330"
+        "EditorImGui|imgui.py:imgui_asset|editor/imgui|330")
     string(
         REPLACE "|"
                 ";"
@@ -483,6 +493,11 @@ foreach(
         pipeline
         2
         directory)
+    list(
+        GET
+        pipeline
+        3
+        glsl_version)
     vernon_add_program_asset(
         VernonBuiltin${suffix}
         SOURCE
@@ -490,10 +505,8 @@ foreach(
         TARGET
         opengl
         COOK_OPTIONS
-        # The fallback tier's OpenGL 4.3 has the storage buffers debug lines read, as materials.py's
-        # MINIMUM_TARGET_OPTIONS.
         --opengl-version
-        430
+        ${glsl_version}
         OUTPUT_DIRECTORY
         "${VERNON_COOKED_ASSET_DIR}/builtin/shaders/${directory}"
         PYTHON_PATH
@@ -522,12 +535,14 @@ vernon_add_texture_assets(
 target_link_libraries(VCore PRIVATE VernonBuiltinTextures)
 target_link_libraries(
     VCore
-    PUBLIC VernonRenderScene
+    PUBLIC VernonSurfaceMesh
+           VernonRenderScene
            VernonRenderMaterial
            VernonRenderFrame
            VernonSerialization
            VernonTextureAssetFormat)
 target_compile_definitions(VCore PRIVATE VERNON_COOKED_ASSET_DIR="${VERNON_COOKED_ASSET_DIR}/")
+target_link_libraries(VCore PRIVATE CDT::CDT)
 
 add_subdirectory(applications/robot_simulator)
 # add_subdirectory(applications/game) add_subdirectory(applications/cache_model)
@@ -564,6 +579,8 @@ if(VERNON_ENABLE_SANITIZERS
         "ASAN_OPTIONS=detect_container_overflow=0")
 endif()
 
+include(cmake/VernonTestDevices.cmake)
+add_subdirectory(Vernon/tests)
 add_subdirectory(Vernon/utils/tests)
 add_subdirectory(Vernon/asset/tests)
 add_subdirectory(Vernon/logger/tests)
