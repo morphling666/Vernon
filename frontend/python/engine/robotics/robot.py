@@ -1,53 +1,53 @@
-from shlex import join
-import sys
-import os
-import argparse
 import numpy as np
 from engine.lib_loader import libvcore
+from engine.robotics.actuator import ActuatorManager
 from engine.robotics.joint import BaseJointType
 from engine.serializer import ParamField
-from engine.robotics.actuator import ActuatorManager
 
 
 class ArticulationSimBody:
     name = ParamField(default="", require=True, ui="Text")
 
-    def __init__(self, name):
+    def __init__(self, name, scene=None):
+        """Drawn in scene's world when given, else in an undrawn one."""
         self.name = name
-        self._impl = libvcore.PyRobot()
+        self._impl = libvcore.PyRobot(None if scene is None else scene._impl)
 
     def import_from_urdf(self, path, flag=BaseJointType.FixedBase):
         self._impl.importFromURDF(path, flag.value)
 
     @property
     def nq(self):
-        # configuration num
-        self._impl.configuration_num()
+        """The length of the configuration vector."""
+        return self._impl.configLength()
 
     @property
     def nv(self):
-        # configuration num
-        self._impl.degreeOfFreedom()
+        """The length of the generalized velocity vector."""
+        return self._impl.degreeOfFreedom()
 
     @property
     def dof(self):
-        self._impl.degreeOfFreedom()
+        return self._impl.degreeOfFreedom()
 
     def compute_joint_torque_regressor(self, q, v, vdot):
         return self._impl.computeJointTorqueRegressor(
             np.asfortranarray(q, dtype=np.float64),
             np.asfortranarray(v, dtype=np.float64),
-            np.asfortranarray(vdot, dtype=np.float64))
+            np.asfortranarray(vdot, dtype=np.float64),
+        )
 
 
 class ArticulationPhyxBody:
     name = ParamField(default="", require=True, ui="Text")
 
-    def __init__(self,
-                 name,
-                 actuator_manager: ActuatorManager = None,
-                 pose_manager=None,
-                 sensor_manager=None):
+    def __init__(
+        self,
+        name,
+        actuator_manager: ActuatorManager = None,
+        pose_manager=None,
+        sensor_manager=None,
+    ):
         self.name = name
         self._actuator_manager = actuator_manager
         self._pose_manager = pose_manager
@@ -74,7 +74,8 @@ class ArticulationPhyxBody:
 
     def get_joint_forces(self):
         return self.map_actuator_to_joint_forces(
-            self._actuator_manager.get_forces())
+            self._actuator_manager.get_forces()
+        )
 
     def get_actuator_states(self):
         return self._actuator_manager.get_states()
@@ -101,8 +102,11 @@ class Robot:
 
     def __init__(self, articulation):
         self.articulation = articulation
-        self._impl = self.articulation._impl if hasattr(self.articulation,
-                                                        "_impl") else None
+        self._impl = (
+            self.articulation._impl
+            if hasattr(self.articulation, "_impl")
+            else None
+        )
 
     def import_from_urdf(self, path, flag=BaseJointType.FixedBase):
         self.articulation.import_from_urdf(path, flag)

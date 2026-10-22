@@ -2,42 +2,51 @@
 #define EDITOR_H
 
 #include "arch/ui_system/application.h"
-#include "editor/module_lib.h"
+#include "arch/ui_system/menu_bar.h"
+#include "arch/ui_system/tree_view.h"
+#include "arch/ui_system/window.h"
+#include "editor/inspector.h"
 #include "editor/transform_gizmo.h"
 #include "editor/viewport.h"
-#include "scene/scene.h"
 #include "world/world.h"
 
 namespace vernon {
-namespace physics {
-class PhysicsSimulator;
-namespace kinematics {
-class Skeleton;
-}
-} // namespace physics
 namespace robotics {
 class Robot;
 }
 enum RobotSimState { BaseState, InSimState };
 
-/// Renders the editor viewport once per frame, after the systems it depends on have moved the scene.
+enum class BasicObjectType {
+    MeshPlane,
+    MeshCube,
+    MeshSphere,
+    MeshCylinder,
+    MeshCapsule,
+    MeshCone,
+    MeshArrow,
+    MeshDoubleArrow,
+    MeshTorus
+};
+
+/// Renders the editor viewport from `camera` once per frame, after the systems it depends on have moved the world.
 class ViewportSystem : public SystemBase {
 public:
-    explicit ViewportSystem(std::unique_ptr<EditorViewport> viewport) : viewport_(std::move(viewport)) {}
+    ViewportSystem(std::unique_ptr<EditorViewport> viewport, world::Entity camera)
+        : viewport_(std::move(viewport)), camera_(camera) {}
     EditorViewport &viewport() { return *viewport_; }
     void update() override;
 
 private:
     std::unique_ptr<EditorViewport> viewport_;
+    world::Entity camera_;
 };
 
+/// Steps the physics of `world`, which must outlive it, and lets each robot react to the contacts first.
 class SimulationSystem : public SystemBase {
 public:
-    SimulationSystem(Scene *scene);
-    void setScene(Scene *scene) { scene_ = scene; }
-    const std::unordered_map<std::string, robotics::Robot *> &robots() const { return robots_; }
-    void loadRobotDescriptionFile(const std::string &path);
-    void addRobot(robotics::Robot *robot);
+    explicit SimulationSystem(world::World &world);
+    ~SimulationSystem() override;
+    void addRobot(std::unique_ptr<robotics::Robot> robot);
     void simulatorBegin();
     void simulatorStop();
     void fixedUpdate() override;
@@ -45,17 +54,14 @@ public:
 
 private:
     bool start_{false};
-    std::unique_ptr<physics::PhysicsSimulator> sim_;
-    std::unordered_map<std::string, robotics::Robot *> robots_;
-    // std::unordered_map<std::string, std::shared_ptr<robotics::LinearQuadraticRegulator<physics::MultiBody>>>
-    //     _controller;
-    Scene *scene_{nullptr};
+    std::vector<std::unique_ptr<robotics::Robot>> robots_;
+    world::World *world_;
 };
 
 class RobotSim : public Application {
 public:
     explicit RobotSim(bool vsync = true);
-    /// \brief setup camera, light and render pass for scene
+    /// \brief setup camera, light and viewport for the world
     void sceneSetup();
     /// \brief load .urdf, .sdf file to scene
     /// \param path: file path to load
@@ -73,26 +79,28 @@ public:
     /// \param type: basic enum object type
     void createBasicGeometry(BasicObjectType type);
 
-    void clearResource();
-    ~RobotSim();
+    ~RobotSim() override;
 
 private:
-    void createTreeNode(Window *parent, Primitive3f *prim);
-    void recursiveBuildHierarchy(const Primitive3f *obj, TreeNode *parent_node);
+    void inspect(world::Entity entity);
+    void buildHierarchy(world::Entity entity, TreeNode *parent_node);
     void updateHierarchy();
     /// \brief base state handler
     RobotSimState mouseEventHandler(const MouseEvent &event);
     RobotSimState keyboardEventHandler(const KeyboardEvent &event);
 
-    /// The object drawn under `screen_pos`, a position in the viewport window.
-    Option<Object *> objectAt(const Eigen::Vector2f &screen_pos);
-    void selectObject(const Eigen::Vector2f &screen_pos);
-    void addToSelectObject(const Eigen::Vector2f &screen_pos);
+    /// The entity drawn under `screen_pos`, a position in the viewport window.
+    Option<world::Entity> entityAt(const Eigen::Vector2f &screen_pos);
+    void selectEntity(const Eigen::Vector2f &screen_pos);
+    void addToSelection(const Eigen::Vector2f &screen_pos);
 
-    void cameraPositionMove(Direction dir);
-    void cameraFocusMove(const Eigen::Vector2f &screen_pos);
-    void cameraViewScale(const Eigen::Vector2f &delta);
-    void cameraRotateByFocus(const Eigen::Vector2f &screen_pos);
+    /// Flies the camera along `axis`, one of its own, at a rate proportional to its focus distance.
+    void cameraFly(const Eigen::Vector3d &axis);
+    void cameraTurn(const Eigen::Vector2f &screen_pos);
+    void cameraDolly(const Eigen::Vector2f &delta);
+    void cameraOrbit(const Eigen::Vector2f &screen_pos);
+    /// The viewport window's size, in the units of mouse positions.
+    std::array<f64, 2> visualExtent() const;
     void openOptionMenu();
     void closeOptionMenu();
     void simulatorBegin();
@@ -109,10 +117,10 @@ private:
     ViewportSystem *viewport_system_{nullptr};
     SimulationSystem *simulation_system_{nullptr};
 
-    Scene scene_;
     world::World world_;
+    world::Entity camera_;
 
-    Inspector inspector_;
+    EntityInspector inspector_;
     TransformGizmo gizmo_;
 
     Eigen::Vector2f prev_cursor_pos;

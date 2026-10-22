@@ -16,8 +16,8 @@ class SimpleRobot(Robot):
     path = ParamField(default="", ui="Text")
     skeleton = ParamField(default=Skeleton(), ui="Widget")
 
-    def __init__(self, path):
-        super().__init__(ArticulationSimBody("Simple Robot"))
+    def __init__(self, path, scene=None):
+        super().__init__(ArticulationSimBody("Simple Robot", scene))
         self.path = path
         self.import_from_urdf(path=path)
 

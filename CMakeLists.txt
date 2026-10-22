@@ -255,7 +255,6 @@ file(
     GLOB
     BASE_SOURCES
     Vernon/scene/*.cpp
-    Vernon/scene/component/*.cpp
     Vernon/env.cpp
     Vernon/animation/*.cpp
     Vernon/procedual_generator/*.cpp

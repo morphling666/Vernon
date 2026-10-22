@@ -19,17 +19,17 @@ render::FramePost viewportPost() {
 
 } // namespace
 
-SceneViewport::SceneViewport(Scene &scene, render::TextureCubeMap sky)
-    : scene_(scene), sky_(std::move(sky)), bridge_(scene, tables_) {}
+SceneViewport::SceneViewport(world::World &world, render::TextureCubeMap sky)
+    : world_(world), sky_(std::move(sky)), bridge_(world, tables_) {}
 
 Result<std::unique_ptr<SceneViewport>, std::string>
-SceneViewport::create(Scene &scene, std::array<u32, 2> extent, const std::string &sky,
+SceneViewport::create(world::World &world, std::array<u32, 2> extent, const std::string &sky,
                       std::vector<std::shared_ptr<render::FrameFeature>> extensions) {
     auto loaded = asset::AssetService::load<render::TextureCubeMap>(sky);
     if (!loaded) {
         return Err("viewport sky '" + sky + "': " + loaded.unwrap_err());
     }
-    std::unique_ptr<SceneViewport> viewport(new SceneViewport(scene, *std::move(loaded).unwrap()));
+    std::unique_ptr<SceneViewport> viewport(new SceneViewport(world, *std::move(loaded).unwrap()));
     auto created = viewport->createDisplay(extent);
     if (!created) {
         return Err(std::move(created).unwrap_err());
@@ -70,18 +70,24 @@ Result<Unit, std::string> SceneViewport::resize(std::array<u32, 2> extent) {
     return frame_->resize(extent);
 }
 
-Result<Unit, std::string> SceneViewport::render() {
-    const std::shared_ptr<Camera> &camera = scene_.getActiveCamera();
-    if (camera == nullptr) {
-        return Err("the viewport's scene has no active camera");
+Result<Unit, std::string> SceneViewport::render(world::Entity camera) {
+    const std::array<u32, 2> size = extent();
+    auto view = frameView(world_, camera, static_cast<f64>(size[0]) / static_cast<f64>(size[1]));
+    if (!view) {
+        return Err("viewport " + view.unwrap_err());
     }
+    auto lighting = frameLighting(world_);
+    if (!lighting) {
+        return Err("viewport " + lighting.unwrap_err());
+    }
+    bridge_.collect();
     auto synchronized = tables_.synchronize();
     if (!synchronized) {
         return synchronized;
     }
-    render::FrameLighting lighting = frameLighting(scene_);
-    lighting.sky.cube_map = sky_;
-    auto rendered = frame_->render(frameView(*camera), lighting, viewportPost(), display_);
+    render::FrameLighting &lit = lighting.unwrap();
+    lit.sky.cube_map = sky_;
+    auto rendered = frame_->render(view.unwrap(), lit, viewportPost(), display_);
     if (!rendered) {
         return rendered;
     }
@@ -89,10 +95,10 @@ Result<Unit, std::string> SceneViewport::render() {
     return Ok(unit);
 }
 
-Result<Option<Object *>, std::string> SceneViewport::pick(std::array<u32, 2> pixel) {
+Result<Option<world::Entity>, std::string> SceneViewport::pick(std::array<u32, 2> pixel) {
     const std::array<u32, 2> size = extent();
     if (!rendered_ || pixel[0] >= size[0] || pixel[1] >= size[1]) {
-        return Ok(Option<Object *>());
+        return Ok(Option<world::Entity>());
     }
     auto finished = frame_->finish();
     if (!finished) {
@@ -102,11 +108,11 @@ Result<Option<Object *>, std::string> SceneViewport::pick(std::array<u32, 2> pix
     if (!id) {
         return Err(std::move(id).unwrap_err());
     }
-    return Ok(bridge_.objectAt(id.unwrap()));
+    return Ok(bridge_.entityAt(id.unwrap()));
 }
 
 Result<Unit, std::string> SceneViewport::validate() const {
-    for (auto valid : {tables_.validate(), bridge_.validate()}) {
+    for (auto valid : {tables_.validate(), world_.validate()}) {
         if (!valid) {
             return valid;
         }

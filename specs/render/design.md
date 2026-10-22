@@ -390,24 +390,21 @@ shaders. The shadow pipelines cull nothing, so mirrored proxies already cast.
 
 ## Scene render bridge
 
+Replaced in migration step 5 by derived proxies and record mirrors
+(scene/design.md, "Render records").
+
 `RenderTables` (`scene/render_tables.h`) holds the RenderScene,
 GeometryTable and MaterialInstanceTable a FrameGraph draws, and mirrors the
 items of `RenderSource`s into them. A source answers for each of its items:
-mesh, slot materials, proxy transform, selection, joint matrices. Two
-sources feed one set of tables, so the editor and Python draw their `Scene`
-and their world in one frame while consumers move to the world
-(world/design.md, "Migration slices"):
+mesh, slot materials, proxy transform, selection, joint matrices. Several
+sources may feed one set of tables; today the only one is
+`WorldRenderBridge`, which feeds the world's `MeshRenderer`s:
 
-- `WorldRenderBridge` feeds the world's `MeshRenderer`s. Change cursors on
-  `MeshRenderer` and `WorldFromLocal` mark materials and transforms. An
-  entity without a world transform has no proxy, so a renderer under an
-  unplaced parent appears once the parent is placed. Selection is
-  `Selected` on the entity or on an owner up its `OwnedBy` chain, and a skin
-  is a `Skin` of joint entities and inverse binds.
-- `SceneRenderBridge` feeds a `Scene`'s geometry components (mesh and
-  terrain, scene/design.md) from its events, and goes with `Scene`. Its
-  skinned meshes show their bind pose; skins and their animation exist only
-  on the world.
+- Change cursors on `MeshRenderer` and `WorldFromLocal` mark materials and
+  transforms. An entity without a world transform has no proxy, so a
+  renderer under an unplaced parent appears once the parent is placed.
+- Selection is `Selected` on the entity or on an owner up its `OwnedBy`
+  chain, and a skin is a `Skin` of joint entities and inverse binds.
 
 Sources only mark items dirty, and `synchronize` applies the marks once
 per frame, so a burst of edits uploads once. Meshes, selection and skin
@@ -615,22 +612,31 @@ reads and a picker masks off.
 
 ## Scene viewports
 
-`SceneViewport` (`scene/scene_viewport.h`) renders a `Scene` through
-`RenderTables` fed by a `SceneRenderBridge` and a FrameGraph with the cube-map sky and the caller's
-extension features. The editor (`EditorViewport`, which adds
-`SelectionOutline`) and the Python `PyScene` both draw through it.
+`SceneViewport` (`scene/scene_viewport.h`) renders a world through
+`RenderTables` fed by a `WorldRenderBridge`, and a FrameGraph with the
+cube-map sky and the caller's extension features. The editor
+(`EditorViewport`, which adds `SelectionOutline`) and the Python `PyScene`
+both draw through it.
+
+- **Camera and sun:** `render(camera)` draws from a `CameraLens` entity the
+  caller names, so a world may hold several cameras and the viewport owns
+  none. A camera looks down its local -Z, and the aspect ratio is the
+  display's, so a resize never has to reach the camera; the transform's scale
+  is ignored, so a camera under a scaled model sees what an unscaled one
+  would. A `Sunlight` entity lights along its local -Z, and `frameLighting`
+  rejects a second placed sun rather than pick one, because the frame draws
+  one; an unplaced sun lights nothing, as an unplaced renderer draws nothing.
 
 - **Look:** fixed exposure at EV100 0 and no bloom, so the viewport shows the
   scene's radiance unadapted, as the scene-frame goldens do.
 - **Picking:** reads the object ID under the cursor from the last finished
-  frame, and the bridge maps the ID to the component's owning `Object`.
+  frame, and the bridge maps the ID to the renderer entity that drew it.
   `Application::update` runs GUI events before the systems render, so a
   click picks the frame on screen. Before the first frame, and after a
   resize until the next one, nothing is picked, because the ID target holds
   no frame of the current extent. Ray-cast selection was removed from the
   editor: IDs match what is drawn, including skinned poses and masked
   cut-outs, at no cost beyond the forward pass's second target.
-  `Scene::rayIntersect` stays for simulation queries.
 - **Python lifetime:** the scene's GPU state must be destroyed before the
   window shuts the graphics runtime down, so a `PyScene` keeps its GUI's
   `PyApplication` alive (pybind11 `keep_alive`). The application holds the
@@ -638,26 +644,46 @@ extension features. The editor (`EditorViewport`, which adds
   cannot see that cycle through C++. So `Application.shutdown` destroys every
   system at once (`Application::removeAllSystems`), since `removeSystem`
   applies only at the next update and none follows.
+- **Python content** lives in the scene's world: a `PyPlanetActor` and a
+  `PyRobot` given the scene spawn their entities there and destroy them when
+  they go, so each keeps its scene alive (`keep_alive`). A `PyRobot` without
+  a scene has an undrawn world of its own.
 - **Terrain** draws through the same bridge as any geometry component
   ("Terrain"; scene/design.md, "Planet actor").
 
 The editor adds:
 
-- **Selection:** a list of Objects, most recent last. Components of a
-  selected Object and of its descendants are Selected, so a group outlines
-  as one. Removing an Object deselects it and its descendants.
+- **Selection:** a list of entities, most recent last, each tagged
+  `Selected`; the outline covers a selected entity and the entities it owns,
+  so a model outlines as one. A destroyed entity leaves the selection.
 - **Gizmo:** ImGuizmo (`editor/transform_gizmo.h`) instead of a recorded
   pass. It draws into the viewport window's ImGui draw list, so the UI
   renderer composites it with no frame pass, and it brings hover, drag and
   axis constraints that `Coordinator` reimplemented. The pivot is the most
-  recently selected Object. An edit is applied as the world delta between the
-  manipulated and the original pivot matrix, rather than through ImGuizmo's
-  delta matrices: a rigid delta moves each selected root (one with no
-  selected ancestor) with `setWorldFrame`, so descendants follow once, and a
-  scale edit multiplies each root's local scale by the per-axis ratio of the
+  recently selected entity, given to ImGuizmo relative to the camera, as the
+  frame's view is, so f32 holds only offsets from the camera at planet
+  scale. An edit is applied as the world delta between the manipulated and
+  the original pivot matrix, rather than through ImGuizmo's delta matrices: a
+  rigid delta moves each selected entity not placed, at any depth, in another
+  selected one, so the entities placed in it follow once, and a scale edit
+  multiplies each such entity's local scale by the per-axis ratio of the
   column lengths. ImGuizmo scales only in local axes. Mouse events precede
   the paint that runs the gizmo, so the viewport yields the left button
   while `ImGuizmo::IsOver()`, which reflects the last frame's hover or drag.
+- **Camera:** an ordinary camera entity with a `CameraRig` (focus distance
+  and up), so the controls (`editor/editor_camera.h`) are functions on the
+  world rather than a camera class. Turning (about the eye) and orbiting
+  (about the focus) are arcball drags in camera axes, followed by a
+  re-level that turns the camera about its view axis until its rows are
+  perpendicular to up. The level row keeps the sign of the turned row, so an
+  orbit over the pole goes on upside down instead of spinning half a turn.
+- **Inspector:** hand-written (`editor/inspector.h`) for the components the
+  editor knows: the name, the transform as editable translation,
+  roll-pitch-yaw degrees and scale, and read-only renderer slots, lens, sun,
+  joint, body inertia and articulation. Edited fields write the narrowest
+  transform kind (rigid for unit scales, a similarity for equal ones), so an
+  untouched robot link stays rigid. A generic inspector waits for the
+  generated bindings (migration step 6).
 
 ## Translucency
 

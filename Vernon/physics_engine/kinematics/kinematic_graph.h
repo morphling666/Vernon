@@ -27,7 +27,7 @@ public:
     void addBone(const std::string &name, const Eigen::Vector3d &origin = Eigen::Vector3d::Zero());
     /// `rest` is the joint's frame in its parent frame at the rest configuration.
     void addJoint(const std::string &name, const std::string &parent_bone, const std::string &child_bone,
-                  std::unique_ptr<JointParam> param, const JointPose &rest = {});
+                  JointParam param, const JointPose &rest = {});
     /// Numbers bones and joints from the base bone "world"; call after the last bone and joint are added.
     void finalize();
 
@@ -81,9 +81,9 @@ public:
         case kinematics::JointParamType::Revolute: {
             Eigen::Vector3<T> axis;
             if (jp->type() == kinematics::JointParamType::Revolute)
-                axis = static_cast<const kinematics::RevoluteJointParam *>(jp)->axis().template cast<T>();
+                axis = jp->as<kinematics::RevoluteJointParam>()->axis().template cast<T>();
             else
-                axis = static_cast<const kinematics::ContinuousJointParam *>(jp)->axis().template cast<T>();
+                axis = jp->as<kinematics::ContinuousJointParam>()->axis().template cast<T>();
             param.S.block(0, 0, 3, 1) = axis;
             Eigen::Matrix3<T> RqT = Eigen::AngleAxis<T>(q(config_idx), axis).toRotationMatrix().transpose();
             param.XJ.template block<3, 3>(0, 0) = RqT;
@@ -93,7 +93,7 @@ public:
             break;
         }
         case kinematics::JointParamType::Prismatic: {
-            auto *pp = static_cast<const kinematics::PrismaticJointParam *>(jp);
+            const auto *pp = jp->as<kinematics::PrismaticJointParam>();
             Eigen::Vector3<T> axis = pp->axis().template cast<T>();
             param.S.block(3, 0, 3, 1) = axis;
             Eigen::Vector3<T> d = q(config_idx) * axis;
@@ -138,13 +138,17 @@ public:
     /// Each joint's frame in its parent frame under configuration `q`, by joint id; entry 0, which names no joint, is
     /// the identity.
     std::vector<JointPose> localPoses(const Eigen::VectorXd &q) const;
+    /// Each joint's frame in the base bone's frame under configuration `q`, by joint id; entry 0 is the identity.
+    std::vector<JointPose> basePoses(const Eigen::VectorXd &q) const;
+    /// The joint's frame under `q` in its rest frame.
+    JointPose motion(int joint_id, const Eigen::VectorXd &q) const;
     std::pair<Eigen::VectorXd, Eigen::VectorXd> integration(const Eigen::VectorXd &q, const Eigen::VectorXd &gv,
                                                             const Eigen::VectorXd &dq, double dt) const;
 
 private:
     struct JointNode {
         int id{0};
-        std::unique_ptr<JointParam> param;
+        JointParam param;
         std::string parent_bone_name;
         std::string child_bone_name;
         JointPose rest;
@@ -152,8 +156,6 @@ private:
 
     void numbering();
     void buildMetaData();
-    /// The joint's frame under `q` in its rest frame.
-    JointPose motion(int joint_id, const Eigen::VectorXd &q) const;
 
     // node is bone, edge is joint
     utils::DirectedGraph<std::string, std::string> connect_graph_;

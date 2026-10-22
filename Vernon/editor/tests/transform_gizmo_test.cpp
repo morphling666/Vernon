@@ -1,57 +1,98 @@
 #include "editor/transform_gizmo.h"
 
+#include "scene/imported_scene.h"
+#include "scene/render_components.h"
+#include "scene/world_render_bridge.h"
+
 #include "imgui.h"
 
 #include "ImGuizmo.h"
 
 #include <gtest/gtest.h>
 
-#include <memory>
-
 namespace vernon {
 namespace {
 
+using Rigid = utils::RigidTransform<f64, 3>;
+
 constexpr float view_size = 512.0F;
 
-std::shared_ptr<Object> objectAt(const Eigen::Vector3f &position) {
-    auto object = std::make_shared<Object>();
-    object->translate(position);
-    return object;
+class TransformEntitiesTest : public testing::Test {
+protected:
+    void SetUp() override { world_.addView<TransformHierarchy>(); }
+
+    world::Entity at(const Eigen::Vector3d &position, world::Entity parent = {}) {
+        return spawnPart(world_, "part", parent, Rigid::from({}, position).unwrap());
+    }
+
+    Eigen::Matrix4d worldFromLocal(world::Entity entity) const {
+        return utils::matrix(world_.get<WorldFromLocal>(entity).expect("placed").get().transform);
+    }
+
+    const SpaceTransform &parentFromLocal(world::Entity entity) const {
+        return world_.get<ParentFromLocal>(entity).expect("placed").get().transform;
+    }
+
+    world::World world_;
+};
+
+TEST_F(TransformEntitiesTest, OnlyEntitiesOutsideOtherSelectedEntitiesMoveAndTheEntitiesInThemFollow) {
+    const world::Entity parent = at({1.0, 0.0, 0.0});
+    const world::Entity child = at({0.0, 1.0, 0.0}, parent);
+    const world::Entity other = at({0.0, 0.0, 5.0});
+    const Rigid motion = Rigid::from(utils::Rotation<f64, 3>::from(
+                                         Eigen::AngleAxisd(EIGEN_PI / 2, Eigen::Vector3d::UnitZ()).toRotationMatrix())
+                                         .unwrap(),
+                                     Eigen::Vector3d(2.0, 0.0, 0.0))
+                             .unwrap();
+
+    moveEntities(world_, {child, parent, other}, motion);
+    EXPECT_TRUE(worldFromLocal(parent).col(3).head<3>().isApprox(Eigen::Vector3d(2.0, 1.0, 0.0)));
+    EXPECT_TRUE(worldFromLocal(child).col(3).head<3>().isApprox(Eigen::Vector3d(1.0, 1.0, 0.0)));
+    EXPECT_TRUE(worldFromLocal(other).col(3).head<3>().isApprox(Eigen::Vector3d(2.0, 0.0, 5.0)));
+    EXPECT_TRUE((worldFromLocal(child).topLeftCorner<3, 3>().isApprox(motion.rotation().matrix())));
+    const auto child_local = transformAs<Rigid>(parentFromLocal(child));
+    ASSERT_TRUE(child_local) << "moving keeps a rigid transform rigid";
+    EXPECT_TRUE(child_local->get().translation().isApprox(Eigen::Vector3d(0.0, 1.0, 0.0)));
 }
 
-TEST(TransformObjectsTest, OnlyObjectsOutsideOtherSelectedObjectsMoveAndTheirDescendantsFollow) {
-    const auto parent = objectAt({1.0F, 0.0F, 0.0F});
-    const auto child = objectAt({0.0F, 1.0F, 0.0F});
-    parent->packIntoGroup(child.get());
-    const auto other = objectAt({0.0F, 0.0F, 5.0F});
-    const Eigen::Isometry3f motion = Eigen::Translation3f(2.0F, 0.0F, 0.0F) *
-                                     Eigen::AngleAxisf(static_cast<float>(M_PI / 2), Eigen::Vector3f::UnitZ());
-
-    moveObjects({child.get(), parent.get(), other.get()}, motion);
-    EXPECT_TRUE(parent->worldOrigin().isApprox(Eigen::Vector3f(2.0F, 1.0F, 0.0F)));
-    EXPECT_TRUE(child->worldOrigin().isApprox(Eigen::Vector3f(1.0F, 1.0F, 0.0F)));
-    EXPECT_TRUE(other->worldOrigin().isApprox(Eigen::Vector3f(2.0F, 0.0F, 5.0F)));
-    EXPECT_TRUE(child->worldAxis().isApprox(motion.rotation()));
-    EXPECT_TRUE(child->relativeOrigin().isApprox(Eigen::Vector3f(0.0F, 1.0F, 0.0F)));
+TEST_F(TransformEntitiesTest, AnEntityInAMovedParentsSpaceMovesAloneWhenItsParentIsNotSelected) {
+    const world::Entity parent = at({1.0, 0.0, 0.0});
+    const world::Entity child = at({0.0, 1.0, 0.0}, parent);
+    moveEntities(world_, {child}, Rigid::from({}, Eigen::Vector3d(0.0, 0.0, 3.0)).unwrap());
+    EXPECT_TRUE(worldFromLocal(parent).col(3).head<3>().isApprox(Eigen::Vector3d(1.0, 0.0, 0.0)));
+    EXPECT_TRUE(worldFromLocal(child).col(3).head<3>().isApprox(Eigen::Vector3d(1.0, 1.0, 3.0)));
+    EXPECT_EQ(world_.get<ParentFromLocal>(child).expect("placed").get().parent, parent);
 }
 
-TEST(TransformObjectsTest, ScalingMultipliesTheLocalScaleAndDescendantsFollow) {
-    const auto parent = objectAt(Eigen::Vector3f::Zero());
-    parent->setLocalScale({2.0F, 1.0F, 1.0F});
-    const auto child = objectAt({1.0F, 0.0F, 0.0F});
-    parent->packIntoGroup(child.get());
-    ASSERT_TRUE(child->worldOrigin().isApprox(Eigen::Vector3f(2.0F, 0.0F, 0.0F)));
+TEST_F(TransformEntitiesTest, ScalingMultipliesTheLocalScaleAndTheEntitiesInItFollow) {
+    const world::Entity parent = at(Eigen::Vector3d::Zero());
+    scaleEntities(world_, {parent}, {2.0, 1.0, 1.0});
+    const world::Entity child = at({1.0, 0.0, 0.0}, parent);
+    ASSERT_TRUE(worldFromLocal(child).col(3).head<3>().isApprox(Eigen::Vector3d(2.0, 0.0, 0.0)));
 
-    scaleObjects({parent.get(), child.get()}, {3.0F, 1.0F, 1.0F});
-    EXPECT_TRUE(parent->localScale().isApprox(Eigen::Vector3f(6.0F, 1.0F, 1.0F)));
-    EXPECT_TRUE(child->localScale().isApprox(Eigen::Vector3f::Ones()));
-    EXPECT_TRUE(child->worldOrigin().isApprox(Eigen::Vector3f(6.0F, 0.0F, 0.0F)));
+    scaleEntities(world_, {parent, child}, {3.0, 1.0, 1.0});
+    const auto scale = transformAs<utils::VectorScaleTransform<f64, 3>>(parentFromLocal(parent));
+    ASSERT_TRUE(scale) << "scaling twice stays a vector-scale transform";
+    EXPECT_TRUE(scale->get().scale().isApprox(Eigen::Vector3d(6.0, 1.0, 1.0)));
+    EXPECT_TRUE(std::holds_alternative<Rigid>(parentFromLocal(child)));
+    EXPECT_TRUE(worldFromLocal(child).col(3).head<3>().isApprox(Eigen::Vector3d(6.0, 0.0, 0.0)));
+
+    for (const Eigen::Vector3d &factors : {Eigen::Vector3d(0.0, 1.0, 1.0), Eigen::Vector3d(-1.0, 1.0, 1.0)}) {
+        scaleEntities(world_, {parent}, factors);
+        EXPECT_TRUE((transformAs<utils::VectorScaleTransform<f64, 3>>(parentFromLocal(parent))
+                         ->get()
+                         .scale()
+                         .isApprox(Eigen::Vector3d(6.0, 1.0, 1.0))))
+            << "a factor that is not positive leaves the scale: " << factors.transpose();
+    }
 }
 
 /// A headless ImGui context showing a 512 px view of the origin from 10 m up the z axis, with +x to the right.
-class TransformGizmoTest : public testing::Test {
+class TransformGizmoTest : public TransformEntitiesTest {
 protected:
     void SetUp() override {
+        TransformEntitiesTest::SetUp();
         previous_ = ImGui::GetCurrentContext();
         context_ = ImGui::CreateContext();
         ImGui::SetCurrentContext(context_);
@@ -62,12 +103,10 @@ protected:
         io.ConfigInputTrickleEventQueue = false;
         io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
 
-        PerspCameraParam param;
-        param.eye = Eigen::Vector3f(0.0F, 0.0F, 10.0F);
-        param.focus = Eigen::Vector3f::Zero();
-        param.width = view_size;
-        param.height = view_size;
-        camera_ = std::make_unique<PerspectiveCamera>(param, Eigen::Vector3f::UnitY());
+        camera_ = spawnPart(
+            world_, "camera", {},
+            cameraLookAt(Eigen::Vector3d(0.0, 0.0, 10.0), Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitY()).unwrap());
+        world_.set(camera_, CameraLens{}).unwrap();
     }
 
     void TearDown() override {
@@ -76,7 +115,7 @@ protected:
     }
 
     /// One ImGui frame with the mouse at `mouse` and the left button `down`, showing the gizmo of `selection`.
-    void frame(const std::vector<Object *> &selection, const ImVec2 &mouse, bool down) {
+    void frame(const std::vector<world::Entity> &selection, const ImVec2 &mouse, bool down) {
         ImGuiIO &io = ImGui::GetIO();
         io.AddMousePosEvent(mouse.x, mouse.y);
         io.AddMouseButtonEvent(ImGuiMouseButton_Left, down);
@@ -85,7 +124,7 @@ protected:
         ImGui::SetNextWindowPos(ImVec2(0.0F, 0.0F));
         ImGui::SetNextWindowSize(io.DisplaySize);
         ImGui::Begin("view", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
-        gizmo_.manipulate(*camera_, selection,
+        gizmo_.manipulate(world_, frameView(world_, camera_, 1.0).unwrap(), selection,
                           Eigen::AlignedBox2f(Eigen::Vector2f::Zero(), Eigen::Vector2f::Constant(view_size)));
         ImGui::End();
         ImGui::Render();
@@ -93,13 +132,13 @@ protected:
 
     ImGuiContext *previous_{nullptr};
     ImGuiContext *context_{nullptr};
-    std::unique_ptr<PerspectiveCamera> camera_;
+    world::Entity camera_;
     TransformGizmo gizmo_;
 };
 
 TEST_F(TransformGizmoTest, DraggingTheXHandleMovesTheSelectionAlongX) {
-    const auto object = objectAt(Eigen::Vector3f::Zero());
-    const std::vector<Object *> selection{object.get()};
+    const world::Entity part = at(Eigen::Vector3d::Zero());
+    const std::vector<world::Entity> selection{part};
     // On the x arrow, which starts a tenth of the gizmo's length off its center.
     const ImVec2 handle(view_size / 2 + 15.0F, view_size / 2);
 
@@ -118,9 +157,11 @@ TEST_F(TransformGizmoTest, DraggingTheXHandleMovesTheSelectionAlongX) {
     EXPECT_TRUE(TransformGizmo::holdsMouse());
     frame(selection, ImVec2(handle.x + 100.0F, handle.y + 40.0F), false);
 
-    EXPECT_GT(object->worldOrigin().x(), 0.5F);
-    EXPECT_NEAR(object->worldOrigin().y(), 0.0F, 1.0e-5F);
-    EXPECT_NEAR(object->worldOrigin().z(), 0.0F, 1.0e-5F);
+    const Eigen::Vector3d origin = worldFromLocal(part).col(3).head<3>();
+    EXPECT_GT(origin.x(), 0.5);
+    EXPECT_NEAR(origin.y(), 0.0, 1.0e-5);
+    EXPECT_NEAR(origin.z(), 0.0, 1.0e-5);
+    EXPECT_TRUE((worldFromLocal(part).topLeftCorner<3, 3>().isApprox(Eigen::Matrix3d::Identity(), 1.0e-6)));
 }
 
 TEST_F(TransformGizmoTest, WithoutASelectionItNeverHoldsTheMouse) {

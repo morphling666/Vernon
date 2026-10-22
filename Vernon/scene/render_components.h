@@ -34,6 +34,21 @@ struct Skin {
 /// Selects the proxies of the entity and of the entities it owns (`world::OwnedBy`), transitively.
 struct Selected {};
 
+/// A perspective camera where its entity's `WorldFromLocal` places it, looking down local -Z with local +Y toward the
+/// image's top row; the transform's scale is ignored. The viewport supplies the aspect ratio.
+struct CameraLens {
+    /// Vertical field of view in radians.
+    f64 vertical_fov{EIGEN_PI / 4};
+    f64 z_near{0.1};
+    f64 z_far{1000.0};
+};
+
+/// The sun: light of `radiance` from infinitely far away, travelling along its placed entity's local -Z. A frame
+/// draws one sun.
+struct Sunlight {
+    Eigen::Vector3f radiance{Eigen::Vector3f::Ones()};
+};
+
 } // namespace vernon
 
 #endif

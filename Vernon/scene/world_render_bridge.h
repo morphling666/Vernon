@@ -1,6 +1,8 @@
 #ifndef VERNON_SCENE_WORLD_RENDER_BRIDGE_H
 #define VERNON_SCENE_WORLD_RENDER_BRIDGE_H
 
+#include "render/frame/frame_inputs.h"
+#include "render/frame/frame_view.h"
 #include "scene/render_tables.h"
 #include "scene/transform_hierarchy.h"
 #include "world/world.h"
@@ -48,6 +50,18 @@ private:
     world::ChangeCursor<WorldFromLocal> transforms_;
     std::unordered_set<world::Entity> drawn_;
 };
+
+/// The pose of a camera (`CameraLens`) at `eye` looking at `focus`, with `up` toward the image's top row; an error
+/// when `eye` is `focus` or `up` lies along the view.
+Result<utils::RigidTransform<f64, 3>, std::string>
+cameraLookAt(const Eigen::Vector3d &eye, const Eigen::Vector3d &focus, const Eigen::Vector3d &up);
+
+/// The view of a placed entity's `CameraLens` for an image `aspect` times as wide as it is high.
+Result<render::FrameView, std::string> frameView(const world::World &world, world::Entity camera, f64 aspect);
+
+/// The direction and radiance of the world's placed `Sunlight`; none leaves the frame without a sun, and more than one
+/// is an error.
+Result<render::FrameLighting, std::string> frameLighting(world::World &world);
 
 } // namespace vernon
 

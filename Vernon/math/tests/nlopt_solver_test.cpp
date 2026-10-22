@@ -10,7 +10,6 @@
 #include "robotics/planning/mathematical_program.h"
 
 #include "env.h"
-#include "physics_engine/multibody.h"
 #include "robotics/robot.h"
 #include "robotics/urdf_loader.h"
 #include "tests/common.h"
@@ -35,7 +34,15 @@ TEST(NloptSolverTest, SetAlgorithm) {
     //                          "Unknown NLopt algorithm FOO_BAR");
 }
 
-class GeneralConstraintTest : public AppTestEnvironment {};
+class GeneralConstraintTest : public AppTestEnvironment {
+protected:
+    std::unique_ptr<Robot> spawnAcrobot() {
+        const URDFLoader loader(vernon_base_dir + "assets/builtin/robotics/urdf/acrobot/Acrobot.urdf");
+        return std::make_unique<Robot>(world_, loader.spawn(world_).expect("the Acrobot spawns"));
+    }
+
+    world::World world_;
+};
 
 bool isLinear(const std::vector<Eigen::VectorXd> &x_traj_sample, double tolerance = 1e-4) {
     if (x_traj_sample.size() < 2)
@@ -53,10 +60,7 @@ bool isLinear(const std::vector<Eigen::VectorXd> &x_traj_sample, double toleranc
 }
 
 TEST_F(GeneralConstraintTest, FiveStep) {
-
-    URDFLoader loader(vernon_base_dir + "assets/builtin/robotics/urdf/acrobot/Acrobot.urdf");
-    std::shared_ptr<Robot> robot = std::make_shared<Robot>();
-    loader >> *robot;
+    const std::unique_ptr<Robot> robot = spawnAcrobot();
     int dof = robot->degreeOfFreedom();
 
     // set start state
@@ -90,10 +94,7 @@ TEST_F(GeneralConstraintTest, FiveStep) {
 }
 
 TEST_F(GeneralConstraintTest, TrajTest) {
-
-    URDFLoader loader(vernon_base_dir + "assets/builtin/robotics/urdf/acrobot/Acrobot.urdf");
-    std::shared_ptr<Robot> robot = std::make_shared<Robot>();
-    loader >> *robot;
+    const std::unique_ptr<Robot> robot = spawnAcrobot();
     int dof = robot->degreeOfFreedom();
 
     // set start state

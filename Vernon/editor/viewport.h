@@ -2,7 +2,6 @@
 #define VERNON_EDITOR_VIEWPORT_H
 
 #include "scene/scene_viewport.h"
-#include "utils/event.h"
 #include "utils/option.hpp"
 #include "utils/result.hpp"
 
@@ -13,42 +12,43 @@
 
 namespace vernon {
 
-/// The editor's view of a scene: a scene viewport that outlines the selected objects. The scene must outlive it.
-class EditorViewport : public utils::EventBundle {
+/// The editor's view of a world: a scene viewport that outlines the selected entities and the entities they own. The
+/// world must outlive it.
+class EditorViewport {
 public:
-    /// `extent` is the display's size in pixels; `sky` names the cube map asset shown behind the scene.
-    static Result<std::unique_ptr<EditorViewport>, std::string> create(Scene &scene, std::array<u32, 2> extent,
+    /// `extent` is the display's size in pixels; `sky` names the cube map asset shown behind the world.
+    static Result<std::unique_ptr<EditorViewport>, std::string> create(world::World &world, std::array<u32, 2> extent,
                                                                        const std::string &sky);
     EditorViewport(const EditorViewport &) = delete;
     EditorViewport &operator=(const EditorViewport &) = delete;
 
     Result<Unit, std::string> resize(std::array<u32, 2> extent) { return viewport_->resize(extent); }
-    /// Applies the scene's changes and the selection, and renders a frame of the active camera into `display()`.
-    Result<Unit, std::string> render();
+    /// Applies the world's changes, the selection included, and renders a frame of `camera` into `display()`.
+    Result<Unit, std::string> render(world::Entity camera) { return viewport_->render(camera); }
     /// RGBA8, top row first.
     const render::Texture2D &display() const { return viewport_->display(); }
     std::array<u32, 2> extent() const { return viewport_->extent(); }
 
     /// See `SceneViewport::pick`.
-    Result<Option<Object *>, std::string> pick(std::array<u32, 2> pixel) { return viewport_->pick(pixel); }
+    Result<Option<world::Entity>, std::string> pick(std::array<u32, 2> pixel) { return viewport_->pick(pixel); }
 
-    /// The selected objects, the last selected last. An object removed from the scene leaves the selection with its
-    /// descendants.
-    const std::vector<Object *> &selection() const { return selection_; }
-    void setSelection(std::vector<Object *> objects);
-    /// Appends `object`, or moves it to the end if it is selected already.
-    void addToSelection(Object *object);
+    /// The selected entities that are alive, the last selected last: a destroyed entity leaves the selection.
+    std::vector<world::Entity> selection() const;
+    /// Selects the living ones of `entities`.
+    void setSelection(const std::vector<world::Entity> &entities);
+    /// Appends `entity`, or moves it to the end if it is selected already; a dead one is ignored.
+    void addToSelection(world::Entity entity);
 
     /// Checks the bridge and the frame graph against the tables as last synchronized.
     Result<Unit, std::string> validate() const { return viewport_->validate(); }
 
 private:
-    EditorViewport(Scene &scene, std::unique_ptr<SceneViewport> viewport);
+    EditorViewport(world::World &world, std::unique_ptr<SceneViewport> viewport);
 
-    void deselectRemoved(const Object &removed);
-
+    world::World &world_;
     std::unique_ptr<SceneViewport> viewport_;
-    std::vector<Object *> selection_;
+    // Each living entity here holds a `Selected`, which outlines it.
+    std::vector<world::Entity> selection_;
 };
 
 } // namespace vernon

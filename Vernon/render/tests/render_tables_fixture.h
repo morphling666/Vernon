@@ -2,15 +2,14 @@
 #define VERNON_RENDER_TESTS_RENDER_TABLES_FIXTURE_H
 
 #include "asset/asset_service.h"
-#include "render/camera.h"
 #include "render/frame/frame_graph.h"
+#include "render/frame/frame_view.h"
 #include "render/material/asset/surface_material.h"
 #include "render/readback.h"
 #include "render/texture/asset/texture_asset_provider.h"
 #include "render/texture/texture_storage.h"
 #include "scene/imported_mesh.h"
 #include "scene/render_tables.h"
-#include "scene/scene_render_bridge.h"
 #include "tests/common.h"
 
 #include <gtest/gtest.h>
@@ -34,13 +33,6 @@ protected:
     static constexpr int offset = 15;
 
     void SetUp() override {
-        PerspCameraParam param;
-        param.eye = Eigen::Vector3f(0.0F, 10.0F, 0.0F);
-        param.focus = Eigen::Vector3f::Zero();
-        param.width = static_cast<f32>(size);
-        param.height = static_cast<f32>(size);
-        camera_ = std::make_shared<PerspectiveCamera>(param, -Eigen::Vector3f::UnitZ());
-
         Texture2DDescriptor descriptor;
         descriptor.size = {size, size};
         descriptor.format = TextureFormat::RGBA8UNorm;
@@ -58,6 +50,8 @@ protected:
     virtual void collect() {}
     virtual Result<Unit, std::string> validateSource() const { return Ok(unit); }
     virtual FrameLighting lighting() { return {}; }
+    /// The source's camera, placed as the class comment describes.
+    virtual Result<FrameView, std::string> view() const = 0;
 
     void synchronize() {
         collect();
@@ -80,9 +74,14 @@ protected:
             }
             frame_ = std::move(compiled).unwrap();
         }
+        auto frame_view = view();
+        EXPECT_TRUE(frame_view) << frame_view.unwrap_err();
+        if (!frame_view) {
+            return {};
+        }
         FrameLighting frame_lighting = lighting();
         frame_lighting.ambient = Eigen::Vector3f::Ones();
-        auto rendered = frame_->render(vernon::frameView(*camera_), frame_lighting, {}, display_);
+        auto rendered = frame_->render(frame_view.unwrap(), frame_lighting, {}, display_);
         EXPECT_TRUE(rendered) << rendered.unwrap_err();
         auto finished = frame_->finish();
         EXPECT_TRUE(finished) << finished.unwrap_err();
@@ -187,7 +186,6 @@ protected:
         return std::make_shared<const TerrainPatch>(std::move(patch));
     }
 
-    std::shared_ptr<PerspectiveCamera> camera_;
     RenderTables tables_;
     std::unique_ptr<FrameGraph> frame_;
     Texture2D display_;

@@ -4,6 +4,7 @@
 #include "robotics/controller/linear_quadratic_regulator.h"
 #include "robotics/urdf_loader.h"
 #include "utils/format.hpp"
+#include "world/name.h"
 
 using namespace vernon;
 using namespace vernon::physics;
@@ -538,241 +539,140 @@ bool Locomotion::step(const MotionInputCommand &command, const std::bitset<foot_
     return true;
 }
 
-LittleDog::LittleDog() : locomotion_(this, 0.02, 1) {
-    robotics::URDFLoader loader(vernon_base_dir + "assets/builtin/robotics/urdf/littledog/LittleDog.urdf");
-    loader >> *this;
-    init_config_ = Eigen::VectorXd::Zero(configLength());
-    Eigen::VectorXd &config = init_config_;
-    config(0) = 1;
-    auto *mutibody = static_cast<physics::MultiBody *>(physics_body_.get());
-    std::pair<int, int> offset;
-    offset = mutibody->stateOffset("front_left_knee");
-    config(offset.first) = M_PI / 3;
-    offset = mutibody->stateOffset("front_left_hip_pitch");
-    config(offset.first) = -M_PI / 6;
-    offset = mutibody->stateOffset("front_right_knee");
-    config(offset.first) = M_PI / 3;
-    offset = mutibody->stateOffset("front_right_hip_pitch");
-    config(offset.first) = -M_PI / 6;
+namespace {
 
-    offset = mutibody->stateOffset("back_left_knee");
-    config(offset.first) = -M_PI / 3;
-    offset = mutibody->stateOffset("back_left_hip_pitch");
-    config(offset.first) = M_PI / 6;
-    offset = mutibody->stateOffset("back_right_knee");
-    config(offset.first) = -M_PI / 3;
-    offset = mutibody->stateOffset("back_right_hip_pitch");
-    config(offset.first) = M_PI / 6;
-    setStateVector(config, Eigen::VectorXd::Zero(degreeOfFreedom()));
+struct LegNames {
+    const char *hip;
+    const char *hip_pitch;
+    const char *knee;
+    const char *lower_leg;
+    const char *foot_center;
+    /// The standing knee angle; the hip pitch stands at minus half of it.
+    double rest_knee;
+};
+
+/// Indexed by FootId.
+const std::array<LegNames, foot_num> leg_names{{
+    {"front_left_hip", "front_left_hip_pitch", "front_left_knee", "front_left_lower_leg", "front_left_foot_center",
+     EIGEN_PI / 3},
+    {"front_right_hip", "front_right_hip_pitch", "front_right_knee", "front_right_lower_leg", "front_right_foot_center",
+     EIGEN_PI / 3},
+    {"back_left_hip", "back_left_hip_pitch", "back_left_knee", "back_left_lower_leg", "back_left_foot_center",
+     -EIGEN_PI / 3},
+    {"back_right_hip", "back_right_hip_pitch", "back_right_knee", "back_right_lower_leg", "back_right_foot_center",
+     -EIGEN_PI / 3},
+}};
+
+const LegNames &legNames(FootId id) { return leg_names.at(static_cast<int>(id)); }
+
+} // namespace
+
+LittleDog::LittleDog(world::World &world)
+    : Robot(world, robotics::URDFLoader(vernon_base_dir + "assets/builtin/robotics/urdf/littledog/LittleDog.urdf")
+                       .spawn(world)
+                       .expect("LittleDog's URDF spawns")),
+      locomotion_(this, 0.02, 1) {
+    init_config_ = articulation().q;
+    for (const LegNames &leg : leg_names) {
+        init_config_(stateOffset(leg.knee).first) = leg.rest_knee;
+        init_config_(stateOffset(leg.hip_pitch).first) = -leg.rest_knee / 2;
+    }
+    setStateVector(init_config_, Eigen::VectorXd::Zero(degreeOfFreedom()));
+}
+
+int LittleDog::linkBone(const std::string &name) const {
+    return part(name).and_then([&](world::Entity link) { return boneOf(link); }).expect("LittleDog has the link");
 }
 
 Eigen::Vector3d LittleDog::getHipLocation(FootId foot_id) const {
-    Eigen::Vector3d location;
-    const physics::kinematics::Joint *joint = nullptr;
-    switch (foot_id) {
-    case FootId::FrontLeft:
-        joint = getJoint("front_left_hip");
-        break;
-    case FootId::FrontRight:
-        joint = getJoint("front_right_hip");
-        break;
-    case FootId::BackLeft:
-        joint = getJoint("back_left_hip");
-        break;
-    case FootId::BackRight:
-        joint = getJoint("back_left_hip");
-        break;
-    }
-    VERNON_EXPECT(joint != nullptr, "foot id should be in range of 0 ~ 3.");
-    return joint->frame().worldOrigin().cast<double>();
+    return linkPose(jointBone(legNames(foot_id).hip)).translation();
 }
 
 Eigen::Vector3d LittleDog::getFootToePosition(FootId id) const {
-    const kinematics::RevoluteJoint *knee_joint = nullptr;
-    const kinematics::RevoluteJoint *hip_pitch_joint = nullptr;
-    const kinematics::RevoluteJoint *hip_roll_joint = nullptr;
-    robotics::ReferenceFrame ref_frame;
-    switch (id) {
-    case FootId::FrontLeft: {
-        ref_frame = getReferenceFrame("front_left_foot_center");
-        knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_left_knee"));
-        // hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_left_hip_pitch"));
-        // hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_left_hip_roll"));
-        break;
-    }
-    case FootId::FrontRight: {
-        ref_frame = getReferenceFrame("front_right_foot_center");
-        knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_right_knee"));
-        // hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_right_hip_pitch"));
-        // hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_right_hip_roll"));
-        break;
-    }
-    case FootId::BackLeft: {
-        ref_frame = getReferenceFrame("back_left_foot_center");
-        knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_left_knee"));
-        // hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_left_hip_pitch"));
-        // hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_left_hip_roll"));
-        break;
-    }
-    case FootId::BackRight: {
-        ref_frame = getReferenceFrame("back_right_foot_center");
-        knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_right_knee"));
-        // hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_right_hip_pitch"));
-        // hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_right_hip_roll"));
-        break;
-    }
-    default:
-        break;
-    }
-    return knee_joint->mapFromLocalToWorldPosition(ref_frame.xyz.cast<float>()).cast<double>();
+    const world::Entity foot_center = part(legNames(id).foot_center).expect("LittleDog has the foot frame");
+    return worldPose(foot_center).expect("the foot frame is posed").translation();
 }
 
 Option<FootId> LittleDog::getFootId(const std::string &foot_name) const {
-    if (foot_name == "front_left_lower_leg") {
-        return FootId::FrontLeft;
-    } else if (foot_name == "front_right_lower_leg") {
-        return FootId::FrontRight;
-    } else if (foot_name == "back_left_lower_leg") {
-        return FootId::BackLeft;
-    } else if (foot_name == "back_right_lower_leg") {
-        return FootId::BackRight;
+    for (int id = 0; id < foot_num; ++id) {
+        if (foot_name == leg_names[id].lower_leg) {
+            return static_cast<FootId>(id);
+        }
     }
-    return std::nullopt;
+    return none;
 }
 
 const std::array<Eigen::Vector3d, foot_num> &LittleDog::footPosition() const { return foot_pos_; }
 
-void LittleDog::update(const std::vector<ObjectCollision> &collisions) {
+void LittleDog::update(const std::vector<physics::ColliderContact> &contacts) {
     std::bitset<foot_num> cld_info;
-
-    for (auto &collision : collisions) {
-        utils::println("obj a={}, obj b={}", collision.sub_obj_a->name(), collision.sub_obj_b->name());
-        if (auto fid = getFootId(collision.sub_obj_a->name())) {
-            // for (auto &result : collision.results) {
-            //     if (result.second.collision()) {
-            //         foot_pos_.at(static_cast<int>(fid.value())) = result.second.witness_a.cast<double>();
-            //         utils::println("fid={}, foot pos={}", static_cast<int>(fid.value()),
-            //                        foot_pos_.at(static_cast<int>(fid.value())));
-            //     }
-            // }
-            cld_info[static_cast<int>(fid.value())] = true;
-        } else if (auto fid = getFootId(collision.sub_obj_b->name())) {
-            // for (auto &result : collision.results) {
-            //     if (result.second.collision()) {
-            //         foot_pos_.at(static_cast<int>(fid.value())) = result.second.witness_b.cast<double>();
-            //     }
-            // }
-            cld_info[static_cast<int>(fid.value())] = true;
+    for (const physics::ColliderContact &contact : contacts) {
+        for (const world::Entity collider : {contact.collider_a, contact.collider_b}) {
+            const Option<int> bone = boneOf(collider);
+            if (!bone) {
+                continue;
+            }
+            const auto name = world().get<world::Name>(articulation().links[*bone]);
+            if (!name) {
+                continue;
+            }
+            if (auto fid = getFootId(name->get().value)) {
+                cld_info[static_cast<int>(fid.value())] = true;
+            }
         }
     }
     for (int i = 0; i < foot_num; ++i) {
-        // utils::println("fid={}, foot toe pos={}", i, getFootToePosition(static_cast<FootId>(i)));
         foot_pos_[i] = getFootToePosition(static_cast<FootId>(i));
     }
 
-    auto *mutibody = static_cast<physics::MultiBody *>(physics_body_.get());
-
-    mutibody->updateCurrentState();
-
     MotionInputCommand cmd;
     cmd.kind = GaitKind::Standing;
-    // cmd.x_vel_cmd = 1.0;
-    // mutibody->generalizedForce().setZero();
     if (!locomotion_.step(cmd, cld_info)) {
-        mutibody->generalizedForce().setZero();
+        setInputForce(Eigen::VectorXd::Zero(degreeOfFreedom()));
     }
-    utils::println("gf = {}", mutibody->generalizedForce());
+    utils::println("gf = {}", articulation().tau);
 }
 
 void LittleDog::setFootGeneralizedForce(const std::unordered_map<int, Eigen::Vector3d> &force_map) {
-    auto *mutibody = static_cast<physics::MultiBody *>(physics_body_.get());
-    int dof = mutibody->degreeOfFreedom();
-    int config_len = configLength();
+    const int dof = degreeOfFreedom();
+    const int config_len = configLength();
+    const robotics::RobotDynamics dynamics = this->dynamics();
     Eigen::VectorXd reaction_generalized_force = Eigen::VectorXd::Zero(dof);
-    Eigen::VectorXd pd_force = Eigen::VectorXd::Zero(dof);
-    for (auto &id_force : force_map) {
-        int id = id_force.first;
-        FootId foot_id = static_cast<FootId>(id);
-        const Eigen::Vector3d &force = id_force.second;
-        const kinematics::RevoluteJoint *knee_joint = nullptr;
-        const kinematics::RevoluteJoint *hip_pitch_joint = nullptr;
-        const kinematics::RevoluteJoint *hip_roll_joint = nullptr;
-        switch (foot_id) {
-        case FootId::FrontLeft: {
-            knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_left_knee"));
-            hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_left_hip_pitch"));
-            hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_left_hip_roll"));
-            break;
-        }
-        case FootId::FrontRight: {
-            knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_right_knee"));
-            hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_right_hip_pitch"));
-            hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("front_right_hip_roll"));
-            break;
-        }
-        case FootId::BackLeft: {
-            knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_left_knee"));
-            hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_left_hip_pitch"));
-            hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_left_hip_roll"));
-            break;
-        }
-        case FootId::BackRight: {
-            knee_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_right_knee"));
-            hip_pitch_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_right_hip_pitch"));
-            hip_roll_joint = dynamic_cast<const kinematics::RevoluteJoint *>(getJoint("back_right_hip_roll"));
-            break;
-        }
-        default:
-            break;
-        }
-        // knee foot force
-        Eigen::Vector3d r_i =
-            knee_joint->frame().mapFromWorldToLocalPosition(foot_pos_[id].cast<float>()).cast<double>();
+    for (const auto &[id, force] : force_map) {
+        const int knee = jointBone(legNames(static_cast<FootId>(id)).knee);
+        const robotics::LinkPose knee_pose = linkPose(knee);
+        const Eigen::Vector3d r_i = knee_pose.inverse().mapPoint(foot_pos_[id]);
         Eigen::Vector<double, 6> knee_foot_force;
-        knee_foot_force.segment(3, 3) =
-            knee_joint->frame().mapFromWorldToLocalVector(force.cast<float>()).cast<double>();
+        knee_foot_force.segment(3, 3) = knee_pose.linear().transpose() * force;
         knee_foot_force.segment(0, 3) = utils::euclideanCross(r_i) * knee_foot_force.segment(3, 3);
-
-        const Eigen::MatrixXd &J = mutibody->jacobian(knee_joint->joint_id);
-        reaction_generalized_force += (J.transpose() * knee_foot_force);
+        reaction_generalized_force += dynamics.kinematics.Jacobi[knee].transpose() * knee_foot_force;
     }
-    // Eigen::MatrixXd Kp = Eigen::MatrixXd::Zero(dof, dof);
-    // Eigen::MatrixXd Kd = Eigen::MatrixXd::Zero(dof, dof);
-    // for (int i = 0; i < dof; ++i) {
-    //     Kp(i, i) = 100;
-    // }
-    // Kd.diagonal() = Eigen::VectorXd::Constant(10, dof);
+    const physics::Articulation &state = articulation();
     Eigen::VectorXd cfg = Eigen::VectorXd::Zero(dof);
     Eigen::VectorXd init_cfg = Eigen::VectorXd::Zero(dof);
-    double Kp = 0.4;
-    double Kd = 0.01;
-    Eigen::VectorXd gv = mutibody->generalizedVelocity();
-    Eigen::MatrixXd Mterm = Eigen::MatrixXd::Zero(dof, dof);
-    Mterm.block(6, 6, dof - 6, dof - 6) = mutibody->inertiaTerm().block(6, 6, dof - 6, dof - 6);
+    const double Kp = 0.4;
+    const double Kd = 0.01;
+    Eigen::VectorXd gv = state.v;
     gv.segment(0, 6).setZero();
-    // Eigen::Quaterniond quat(cur_cfg(0), cur_cfg(1), cur_cfg(2), cur_cfg(3));
-    // cfg.segment(0, 3) = utils::getEulerFromQuaternion(quat);
-    cfg.segment(6, dof - 6) = mutibody->configurationState().segment(7, config_len - 7);
+    cfg.segment(6, dof - 6) = state.q.segment(7, config_len - 7);
     init_cfg.segment(6, dof - 6) = init_config_.segment(7, config_len - 7);
-    pd_force = (Kd * (-gv) + Kp * (init_cfg - cfg));
-    mutibody->generalizedForce() = pd_force + mutibody->CTerm() - reaction_generalized_force;
-    mutibody->generalizedForce().segment(0, 6).setZero();
-    // mutibody->generalizedForce() = mutibody->CTerm();
-    // utils::println("pd_force={}", pd_force);
+    const Eigen::VectorXd pd_force = Kd * (-gv) + Kp * (init_cfg - cfg);
+    Eigen::VectorXd input = pd_force + dynamics.kinematics.tau - reaction_generalized_force;
+    input.segment(0, 6).setZero();
+    setInputForce(input);
 }
 
-Eigen::Vector3d LittleDog::bodyHeight() const { return getLink("body")->frame().worldOrigin().cast<double>(); }
+Eigen::Vector3d LittleDog::bodyHeight() const { return linkPose(linkBone("body")).translation(); }
 
 EstimatedState LittleDog::estimateCurrentState() const {
     Eigen::VectorXd x = getStateVector();
     int dof = degreeOfFreedom();
     int config_len = configLength();
-    Eigen::Matrix3d rbody = getLink("body")->frame().worldAxis().cast<double>();
+    Eigen::Matrix3d rbody = linkPose(linkBone("body")).linear();
     Eigen::Vector3d com = centerOfMass();
     Eigen::Vector3d rpy = rbody.eulerAngles(0, 1, 2);
     rpy(0) = 0;
     rpy(1) = 0;
-    // Eigen::Vector3d rpy(0, 0, 0);
     return EstimatedState{
         x.segment(0, config_len), x.segment(config_len, dof), std::move(rbody), com, com, std::move(rpy)};
 }

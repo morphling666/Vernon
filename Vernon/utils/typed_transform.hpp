@@ -17,6 +17,11 @@
 namespace vernon {
 namespace utils {
 
+template <typename T> constexpr T radians(T degrees) {
+    static_assert(std::is_floating_point_v<T>, "radians requires a floating-point angle");
+    return degrees * static_cast<T>(EIGEN_PI) / T(180);
+}
+
 enum class TransformError : u8 {
     InvalidRotation,
     NonFiniteTranslation,
@@ -83,6 +88,23 @@ public:
         }
         const Eigen::JacobiSVD<Matrix> svd(matrix, Eigen::ComputeFullU | Eigen::ComputeFullV);
         return from(svd.matrixU() * svd.matrixV().transpose());
+    }
+
+    /// Roll `rpy.x()` about x, then pitch `rpy.y()` about y, then yaw `rpy.z()` about z, in radians, all about the
+    /// fixed axes: Rz(yaw) Ry(pitch) Rx(roll), as URDF's `rpy`. Non-finite angles are an error.
+    template <int M = N, std::enable_if_t<M == 3, int> = 0>
+    [[nodiscard]] static Result<Rotation, TransformError> fromRollPitchYaw(const Eigen::Vector<T, 3> &rpy) {
+        const T cr = std::cos(rpy.x());
+        const T sr = std::sin(rpy.x());
+        const T cp = std::cos(rpy.y());
+        const T sp = std::sin(rpy.y());
+        const T cy = std::cos(rpy.z());
+        const T sy = std::sin(rpy.z());
+        Matrix matrix;
+        matrix << cy * cp, (cy * sp * sr) - (sy * cr), (cy * sp * cr) + (sy * sr), //
+            sy * cp, (sy * sp * sr) + (cy * cr), (sy * sp * cr) - (cy * sr),       //
+            -sp, cp * sr, cp * cr;
+        return from(std::move(matrix));
     }
 
     const Matrix &matrix() const { return matrix_; }

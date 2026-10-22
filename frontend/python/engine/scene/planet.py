@@ -545,7 +545,7 @@ class Planet:
 
 
 class PlanetActor:
-    """Draws the tiles of a planet selected for a scene's active camera
+    """Draws the tiles of a planet selected for a scene's camera
     into the scene, each with the site meshes standing on it.
 
     The scene is in meters in the east-north-up frame of the anchor last

@@ -1,7 +1,5 @@
 #include "scene/imported_scene.h"
 
-#include "scene/component/mesh_component.h"
-#include "scene/object.h"
 #include "world/name.h"
 #include "world/owned_by.h"
 
@@ -15,9 +13,6 @@ SpaceTransform ImportedScene::rootFromLocal(usize node) const {
     return transform;
 }
 
-namespace {
-
-/// An entity named `name` at `parent_from_local` in `parent`'s space, owned by `parent`; in world space for none.
 world::Entity spawnPart(world::World &world, std::string name, world::Entity parent, SpaceTransform parent_from_local) {
     const world::Entity entity = world.create();
     world.set(entity, world::Name{std::move(name)}).expect("a created entity is alive");
@@ -28,13 +23,14 @@ world::Entity spawnPart(world::World &world, std::string name, world::Entity par
     return entity;
 }
 
-} // namespace
-
-Result<SpawnedScene, std::string> spawn(world::World &world, const ImportedScene &scene) {
+Result<SpawnedScene, std::string> spawn(world::World &world, const ImportedScene &scene, world::Entity parent) {
+    if (parent.valid() && !world.alive(parent)) {
+        return Err("the parent " + world::describe(parent) + " of a spawned scene is not alive");
+    }
     SpawnedScene spawned;
     for (const ImportedNode &node : scene.nodes) {
-        spawned.nodes.push_back(spawnPart(world, node.name, node.parent ? spawned.nodes[*node.parent] : world::Entity{},
-                                          node.parent_from_local));
+        spawned.nodes.push_back(
+            spawnPart(world, node.name, node.parent ? spawned.nodes[*node.parent] : parent, node.parent_from_local));
     }
     for (usize index = 0; index < scene.nodes.size(); ++index) {
         for (const ImportedRenderer &renderer : scene.nodes[index].renderers) {
@@ -86,21 +82,6 @@ std::vector<AnimationClip> bindClips(const ImportedScene &scene,
         }
     }
     return clips;
-}
-
-std::vector<MeshComponent *> addMeshComponents(Object &object, const ImportedScene &scene) {
-    std::vector<MeshComponent *> components;
-    for (const ImportedNode &node : scene.nodes) {
-        for (const ImportedRenderer &renderer : node.renderers) {
-            auto *component = object.addGeometryComponent<MeshComponent>(renderer.name);
-            component->setMesh(renderer.mesh);
-            for (const auto &[slot, material] : renderer.materials) {
-                component->setMaterial(material, slot);
-            }
-            components.push_back(component);
-        }
-    }
-    return components;
 }
 
 } // namespace vernon

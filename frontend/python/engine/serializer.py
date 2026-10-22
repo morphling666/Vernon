@@ -1,5 +1,8 @@
 # serializer.py
 
+# Registers `gui.Widget` and `gui.Text`, which the inspector builds.
+import engine.ui_element  # noqa: F401
+
 
 class Serializer:
     _registry = {}
@@ -21,7 +24,7 @@ class Serializer:
 
     @classmethod
     def deserialize(cls, data, new_cls=None):
-        '''Deserialize data, when new_clss exist which means the class has been hot reload'''
+        """Deserialize data, when new_clss exist which means the class has been hot reload"""
 
         class_name = data.get("__class__")
         cls_data = data.get("__data__")
@@ -39,7 +42,6 @@ class Serializer:
 
 
 class ParamField:
-
     def __init__(self, default=None, require=False, **kwargs):
         self._require = require
         self._default = default
@@ -57,7 +59,7 @@ class ParamField:
     def __set__(self, obj, value):
         obj.__dict__[self._name] = value
         if hasattr(self, "on_change"):
-            getattr(self, "on_change")(obj, value)
+            self.on_change(obj, value)
 
     def parse_kwargs(self, **kwargs):
         for key in kwargs.keys():
@@ -66,7 +68,6 @@ class ParamField:
 
 
 class Inspector:
-
     @staticmethod
     def create_ui(obj, gui, parent_elem=None):
         if obj is None:
@@ -84,7 +85,7 @@ class Inspector:
                         widget = gui.Widget(name=attr_name)
                         parent_elem.add_child(widget)
                         Inspector.create_ui(val, gui, widget)
-                        print(f"(Nested Object) end")
+                        print("(Nested Object) end")
                     elif attr_value.ui == "Text":
                         text = gui.Text(content=f"{attr_name}: {val}")
                         updating = False
@@ -97,7 +98,7 @@ class Inspector:
                             text.set_content(str(v))
                             updating = False
 
-                        setattr(attr_value, "on_change", on_param_change)
+                        attr_value.on_change = on_param_change
                         parent_elem.add_child(text)
                     elif attr_value.ui == "Dict":
                         print(f"{attr_name} (Dict Object):")
@@ -105,4 +106,4 @@ class Inspector:
                             widget = gui.Widget(name=f"{attr_name}:{key}")
                             parent_elem.add_child(widget)
                             Inspector.create_ui(val[key], gui, widget)
-                        print(f"(Dict Object) end")
+                        print("(Dict Object) end")

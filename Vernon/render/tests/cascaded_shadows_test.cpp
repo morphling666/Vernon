@@ -1,5 +1,6 @@
 #include "render/frame/cascaded_shadows.h"
-#include "utils/transform.hpp"
+#include "render/frame/frame_view.h"
+#include "utils/typed_transform.hpp"
 
 #include <Eigen/Geometry>
 #include <Eigen/LU>
@@ -19,7 +20,7 @@ FrameView cameraView(const Eigen::Vector3d &position = Eigen::Vector3d::Zero(),
     FrameView view;
     view.position = position;
     view.view.topLeftCorner<3, 3>() = rotation.toRotationMatrix().transpose();
-    view.projection = utils::perspective(utils::radians(60.0F), 16.0F / 9.0F, near_plane, far_plane);
+    view.projection = render::perspective(utils::radians(60.0F), 16.0F / 9.0F, near_plane, far_plane);
     return view;
 }
 

@@ -1,10 +1,14 @@
 #include "urdf_loader.h"
 #include "geometry/surface_mesh/shapes.h"
 #include "logger/logger.h"
-#include "robot.h"
-#include "scene/component/mesh_component.h"
+#include "physics_engine/articulation.h"
+#include "physics_engine/physics_components.h"
+#include "scene/imported_scene.h"
 #include "scene/importer.h"
 #include "scene/material_import.h"
+#include "scene/mesh_build.h"
+#include "scene/render_components.h"
+#include "scene/transform_hierarchy.h"
 #include "utils/common.hpp"
 #include "utils/format.hpp"
 #include <iostream>
@@ -50,27 +54,139 @@ void URDFLoader::urdfParser() {
     }
 }
 
-void URDFLoader::operator>>(Robot &robot) {
-    robot.name() = name_;
+namespace {
+
+using physics::kinematics::JointPose;
+
+Result<JointPose, std::string> originPose(const URDFOrigin &origin) {
+    auto rotation = utils::Rotation<f64, 3>::fromRollPitchYaw(origin.rpy.cast<f64>());
+    if (!rotation) {
+        return Err(std::string("a URDF origin's rpy is not finite"));
+    }
+    auto pose = JointPose::from(std::move(rotation).unwrap(), origin.xyz.cast<f64>());
+    if (!pose) {
+        return Err(std::string("a URDF origin's xyz is not finite"));
+    }
+    return Ok(std::move(pose).unwrap());
+}
+
+/// The inertia about the center of mass along the link's axes, from the URDF's along the inertial origin's axes.
+Result<physics::BodyInertia, std::string> linkInertia(const URDFInertial &inertial) {
+    auto rotation = utils::Rotation<f64, 3>::fromRollPitchYaw(inertial.origin.rpy.cast<f64>());
+    if (!rotation) {
+        return Err(std::string("an inertial origin's rpy is not finite"));
+    }
+    const Eigen::Matrix3d &link_from_inertial = rotation.unwrap().matrix();
+    return Ok(physics::BodyInertia{inertial.mass,
+                                   link_from_inertial * inertial.inertia * link_from_inertial.transpose(),
+                                   inertial.origin.xyz.cast<f64>()});
+}
+
+Result<physics::kinematics::JointParam, std::string> jointParam(const URDFJoint &joint) {
+    using namespace physics::kinematics;
+    const Eigen::Vector3f axis = joint.axis.value_or(Eigen::Vector3f::UnitX());
+    JointLimit limit;
+    if (joint.limit) {
+        limit.lower = joint.limit->lower;
+        limit.upper = joint.limit->upper;
+        limit.effort = joint.limit->effort;
+        limit.velocity = joint.limit->velocity;
+    }
+    const URDFJoint::Dynamics dynamics = joint.dynamics.value_or(URDFJoint::Dynamics{});
+    if (joint.type == "fixed") {
+        return Ok(JointParam(FixedJointParam{}));
+    } else if (joint.type == "continuous") {
+        return Ok(JointParam(ContinuousJointParam(axis)));
+    } else if (joint.type == "revolute") {
+        return Ok(JointParam(RevoluteJointParam(axis, limit, dynamics.friction)));
+    } else if (joint.type == "prismatic") {
+        return Ok(JointParam(PrismaticJointParam(axis, limit, dynamics.damping)));
+    } else if (joint.type == "floating") {
+        return Ok(JointParam(FloatingJointParam{}));
+    } else if (joint.type == "planar") {
+        return Ok(JointParam(PlanarJointParam(axis)));
+    }
+    return Err("joint " + joint.name + " has an unknown type " + joint.type);
+}
+
+/// A collider's shape in its own space; none for a shape colliders do not cover.
+Option<physics::ColliderShape> colliderShape(const URDFGeometry &geometry) {
+    if (geometry.geo_type == "box") {
+        return physics::ColliderShape(geometry::Box3f(geometry.box_size.value()));
+    } else if (geometry.geo_type == "sphere") {
+        return physics::ColliderShape(geometry::Sphere3f(static_cast<f32>(geometry.sphere_radius.value())));
+    } else if (geometry.geo_type == "cylinder") {
+        /// TODO: use a true cylinder; a capsule stands in for it.
+        const Eigen::Vector2f size = geometry.cylinder_size.value();
+        return physics::ColliderShape(geometry::Capsule3f(size.x(), size.y()));
+    } else if (geometry.geo_type == "capsule") {
+        const Eigen::Vector2f size = geometry.capsule_size.value();
+        return physics::ColliderShape(geometry::Capsule3f(size.x(), size.y()));
+    }
+    /// TODO: (xinyuy) use convexhull which decompose mesh
+    return none;
+}
+
+} // namespace
+
+Result<world::Entity, std::string> URDFLoader::spawn(world::World &world) const {
+    const world::Entity root = spawnPart(world, name_, world::Entity{}, JointPose{});
+    if (auto spawned = spawnParts(world, root); spawned.is_err()) {
+        world.destroy(root).expect("a robot's root lives until it is spawned");
+        return Err(std::move(spawned).unwrap_err());
+    }
+    return Ok(root);
+}
+
+Result<Unit, std::string> URDFLoader::spawnParts(world::World &world, world::Entity root) const {
+    std::unordered_map<std::string, world::Entity> link_entities{{physics::kinematics::Skeleton::base_link, root}};
+    std::vector<world::Entity> links;
+    for (const auto &[name, link] : links_) {
+        if (name == physics::kinematics::Skeleton::base_link) {
+            continue;
+        }
+        auto inertia = linkInertia(link.inertial);
+        if (!inertia) {
+            return Err("link " + name + " of robot " + name_ + ": " + inertia.unwrap_err());
+        }
+        const world::Entity entity = spawnPart(world, name, root, JointPose{});
+        world.set(entity, std::move(inertia).unwrap()).expect("a new link is alive");
+        link_entities.emplace(name, entity);
+        links.push_back(entity);
+    }
+    const auto linkEntity = [&](const std::string &name) -> Result<world::Entity, std::string> {
+        const auto found = link_entities.find(name);
+        if (found == link_entities.end()) {
+            return Err("robot " + name_ + " has no link " + name);
+        }
+        return Ok(found->second);
+    };
+
+    for (const auto &[name, joint] : joints_) {
+        auto parent = linkEntity(joint.parent_name);
+        auto child = linkEntity(joint.child_name);
+        auto rest = originPose(joint.origin);
+        auto param = jointParam(joint);
+        if (parent.is_err() || child.is_err() || rest.is_err() || param.is_err()) {
+            return Err("joint " + name + ": " +
+                       (parent.is_err()  ? parent.unwrap_err()
+                        : child.is_err() ? child.unwrap_err()
+                        : rest.is_err()  ? rest.unwrap_err()
+                                         : param.unwrap_err()));
+        }
+        const world::Entity joint_entity = spawnPart(world, name, parent.unwrap(), rest.unwrap());
+        world.set(joint_entity, physics::Joint{std::move(param).unwrap()}).expect("a new joint is alive");
+        if (auto placed = world.set(child.unwrap(), ParentFromLocal{joint_entity, JointPose{}}); placed.is_err()) {
+            return Err("joint " + name + ": " + placed.unwrap_err());
+        }
+    }
+
     std::unordered_map<std::string, MaterialRef> materials;
-    for (auto it = links_.begin(); it != links_.end(); ++it) {
-        std::cout << "name=" << it->first << std::endl;
-        auto link = std::make_shared<physics::kinematics::Link>(it->first);
-        link->setMass(it->second.inertial.mass);
-        link->setInertia(it->second.inertial.inertia);
-        link->setRelativeFrame(it->second.inertial.origin.xyz,
-                               utils::getRotationFromEuler(it->second.inertial.origin.rpy));
-
+    for (const auto &[name, link] : links_) {
+        const world::Entity link_entity = link_entities.at(name);
         int index = 0;
-        for (auto &visual : it->second.visual) {
-            std::string &geo_type = visual.geometry.geo_type;
-            std::string geo_name;
-            if (!visual.name.has_value()) {
-                geo_name = utils::format("{}_{}", link->name(), index);
-            } else {
-                geo_name = visual.name.value();
-            }
-
+        for (const URDFVisual &visual : link.visual) {
+            const std::string geo_name = visual.name.value_or(utils::format("{}_{}", name, index++));
             MaterialRef &material = materials[visual.material.name];
             if (material == nullptr) {
                 // URDF rgba.w is opacity (1 = opaque).
@@ -82,27 +198,13 @@ void URDFLoader::operator>>(Robot &robot) {
                 }
                 material = importedMaterial(render::material::makeLitMaterial(desc), visual.material.name);
             }
+            auto pose = originPose(visual.origin);
+            if (pose.is_err()) {
+                return Err("visual " + geo_name + ": " + pose.unwrap_err());
+            }
 
-            const Eigen::Matrix3f rotation = utils::getRotationFromEuler(visual.origin.rpy);
-            // URDF cylinders and capsules lie along z, the shapes along y.
-            const Eigen::Matrix3f y_to_z = Eigen::AngleAxisf(EIGEN_PI / 2, Eigen::Vector3f::UnitX()).toRotationMatrix();
-            const auto add_shape = [&](geometry::SurfaceMesh shape, const Eigen::Matrix3f &shape_rotation) {
-                auto *comp = link->addGeometryComponent<MeshComponent>(geo_name);
-                comp->build(std::move(shape)).expect("primitive shapes build");
-                comp->setRelativeFrame(visual.origin.xyz, shape_rotation);
-                comp->setMaterial(material);
-            };
-            if (geo_type == "box") {
-                add_shape(geometry::boxMesh(visual.geometry.box_size.value()), rotation);
-            } else if (geo_type == "cylinder") {
-                const Eigen::Vector2f size = visual.geometry.cylinder_size.value();
-                add_shape(geometry::cylinderMesh(size.x(), size.y()), rotation * y_to_z);
-            } else if (geo_type == "sphere") {
-                add_shape(geometry::sphereMesh(static_cast<f32>(visual.geometry.sphere_radius.value())), rotation);
-            } else if (geo_type == "capsule") {
-                const Eigen::Vector2f size = visual.geometry.capsule_size.value();
-                add_shape(geometry::capsuleMesh(size.x(), size.y()), rotation * y_to_z);
-            } else if (geo_type == "mesh") {
+            const std::string &geo_type = visual.geometry.geo_type;
+            if (geo_type == "mesh") {
                 std::filesystem::path path = visual.geometry.mesh_info.value().first;
                 if (path_.has_parent_path()) {
                     path = path_.parent_path().append(path.string());
@@ -110,120 +212,89 @@ void URDFLoader::operator>>(Robot &robot) {
                 auto imported = importFile(path);
                 if (!imported) {
                     VLogging.getLogger("URDF").VError("cannot load {}: {}", path, imported.unwrap_err());
-                } else {
-                    for (MeshComponent *comp : addMeshComponents(*link, imported.unwrap())) {
-                        comp->setLocalScale(visual.geometry.mesh_info.value().second);
-                        comp->setRelativeFrame(visual.origin.xyz, rotation);
-                        comp->name() = geo_name;
-                        comp->setMaterial(material);
+                    continue;
+                }
+                auto scaled = utils::VectorScaleTransform<f64, 3>::from(
+                    pose.unwrap().rotation(), visual.geometry.mesh_info.value().second.cast<f64>(),
+                    pose.unwrap().translation());
+                if (!scaled) {
+                    return Err("visual " + geo_name + " has a mesh scale that is not invertible");
+                }
+                ImportedScene scene = std::move(imported).unwrap();
+                for (ImportedNode &node : scene.nodes) {
+                    for (ImportedRenderer &renderer : node.renderers) {
+                        if (const ConstOptionRef<MeshRow> row = renderer.mesh.row()) {
+                            for (const render::GeometrySection &section : row->get().value.sections) {
+                                renderer.materials[section.slot] = material;
+                            }
+                        }
                     }
                 }
+                const world::Entity placed = spawnPart(world, geo_name, link_entity, std::move(scaled).unwrap());
+                if (auto spawned = vernon::spawn(world, scene, placed); spawned.is_err()) {
+                    return Err("visual " + geo_name + ": " + spawned.unwrap_err());
+                }
+                continue;
             }
-            index++;
-        }
-        index = 0;
-        std::cout << "collider size=" << it->second.collision.size() << std::endl;
-        for (auto &collider : it->second.collision) {
-            std::string &geo_type = collider.geometry.geo_type;
-            std::string geo_name;
-            if (!collider.name.has_value()) {
-                geo_name = utils::format("{}_collider_{}", link->name(), index);
-            } else {
-                geo_name = collider.name.value();
-            }
-            std::cout << "collider name=" << geo_name << std::endl;
-            std::cout << "geo type=" << geo_type << std::endl;
-            if (geo_type == "box") {
-                auto box = std::make_shared<BoxCollider3f>(collider.geometry.box_size.value());
-                auto *comp = link->addColliderComponent<BoxColliderComponent<float, 3>>(std::move(geo_name));
-                comp->setCollider(box);
-                comp->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler<float>(collider.origin.rpy));
-            } else if (geo_type == "cylinder") {
-                /// TODO: use true cylinder collider, temporarily use capsule as a hack
-                Eigen::Vector2f size = collider.geometry.cylinder_size.value();
-                // // auto cylinder = link->addCollider<geometry::CylinderColliderf>(size.x(), size.y());
-                // auto cylinder = link->addColliderComponent<geometry::BoxCollider3f>(
-                //     Eigen::Vector3f{2 * size.y(), 2 * size.y(), size.x()});
-                // cylinder->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler(collider.origin.rpy));
-                // cylinder->name() = geo_name;
-                auto cylinder = std::make_shared<CapsuleCollider3f>(size.x(), size.y());
-                auto *comp = link->addColliderComponent<CapsuleColliderComponent<float, 3>>(std::move(geo_name));
-                comp->setCollider(cylinder);
-                comp->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler(collider.origin.rpy));
-                comp->rotateInRefFrame(M_PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
-                                       utils::Transform3f::ImplUpdate);
 
+            // URDF cylinders and capsules lie along z, the shapes along y.
+            const auto y_to_z = utils::Rotation<f64, 3>::from(
+                                    Eigen::AngleAxisd(EIGEN_PI / 2, Eigen::Vector3d::UnitX()).toRotationMatrix())
+                                    .expect("a quarter turn is a rotation");
+            Option<geometry::SurfaceMesh> shape;
+            JointPose shape_pose = pose.unwrap();
+            if (geo_type == "box") {
+                shape = geometry::boxMesh(visual.geometry.box_size.value());
+            } else if (geo_type == "cylinder") {
+                const Eigen::Vector2f size = visual.geometry.cylinder_size.value();
+                shape = geometry::cylinderMesh(size.x(), size.y());
+                shape_pose = shape_pose * JointPose::from(y_to_z, Eigen::Vector3d::Zero()).expect("finite");
             } else if (geo_type == "sphere") {
-                auto sphere = std::make_shared<SphereCollider3f>(collider.geometry.sphere_radius.value());
-                auto *comp = link->addColliderComponent<SphereColliderComponent<float, 3>>(std::move(geo_name));
-                comp->setCollider(sphere);
-                comp->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler<float>(collider.origin.rpy));
-            } else if (geo_type == "mesh") {
-                /// TODO: (xinyuy) use convexhull which decompose mesh
+                shape = geometry::sphereMesh(static_cast<f32>(visual.geometry.sphere_radius.value()));
             } else if (geo_type == "capsule") {
-                Eigen::Vector2f size = collider.geometry.capsule_size.value();
-                /// TODO: support length, radius constructor
-                auto capsule = std::make_shared<CapsuleCollider3f>(size.x(), size.y());
-                auto *comp = link->addColliderComponent<CapsuleColliderComponent<float, 3>>(std::move(geo_name));
-                comp->setCollider(capsule);
-                comp->setRelativeFrame(collider.origin.xyz, utils::getRotationFromEuler(collider.origin.rpy));
-                comp->rotateInRefFrame(M_PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), utils::Frame3f{},
-                                       utils::Transform3f::ImplUpdate);
+                const Eigen::Vector2f size = visual.geometry.capsule_size.value();
+                shape = geometry::capsuleMesh(size.x(), size.y());
+                shape_pose = shape_pose * JointPose::from(y_to_z, Eigen::Vector3d::Zero()).expect("finite");
             }
-            index++;
+            if (!shape) {
+                continue;
+            }
+            auto mesh = addMesh(std::move(*shape));
+            if (mesh.is_err()) {
+                return Err("visual " + geo_name + ": " + mesh.unwrap_err());
+            }
+            const world::Entity drawn = spawnPart(world, geo_name, link_entity, shape_pose);
+            world.set(drawn, MeshRenderer{mesh.unwrap(), {{0, material}}}).expect("a new part is alive");
         }
-        robot.addLink(link);
-    }
-    for (auto it = joints_.begin(); it != joints_.end(); ++it) {
-        std::shared_ptr<physics::kinematics::Joint> joint;
-        if (it->second.type == "fixed") {
-            joint = std::make_shared<physics::kinematics::FixedJoint>(it->first);
-        } else if (it->second.type == "continuous") {
-            auto cj = std::make_shared<physics::kinematics::ContinousJoint>(it->first, it->second.axis.value());
-            joint = cj;
-        } else if (it->second.type == "revolute") {
-            auto rj = std::make_shared<physics::kinematics::RevoluteJoint>(it->first, it->second.axis.value());
-            if (it->second.limit) {
-                rj->limit().lower = it->second.limit->lower;
-                rj->limit().upper = it->second.limit->upper;
-                rj->limit().effort = it->second.limit->effort;
-                rj->limit().velocity = it->second.limit->velocity;
+
+        index = 0;
+        for (const URDFCollision &collision : link.collision) {
+            const std::string geo_name = collision.name.value_or(utils::format("{}_collider_{}", name, index++));
+            auto shape = colliderShape(collision.geometry);
+            if (!shape) {
+                continue;
             }
-            if (it->second.dynamics) {
-                rj->friction() = it->second.dynamics->friction;
+            auto pose = originPose(collision.origin);
+            if (pose.is_err()) {
+                return Err("collider " + geo_name + ": " + pose.unwrap_err());
             }
-            joint = rj;
-        } else if (it->second.type == "prismatic") {
-            auto pj = std::make_shared<physics::kinematics::PrismaticJoint>(it->first, it->second.axis.value());
-            if (it->second.limit) {
-                pj->limit().lower = it->second.limit->lower;
-                pj->limit().upper = it->second.limit->upper;
-                pj->limit().effort = it->second.limit->effort;
-                pj->limit().velocity = it->second.limit->velocity;
-            }
-            if (it->second.dynamics) {
-                pj->damping() = it->second.dynamics->damping;
-            }
-            joint = pj;
-        } else if (it->second.type == "floating") {
-            joint = std::make_shared<physics::kinematics::FloatingJoint>(it->first);
-        } else if (it->second.type == "planar") {
-            joint = std::make_shared<physics::kinematics::PlanarJoint>(it->first, it->second.axis.value());
+            const world::Entity collider = spawnPart(world, geo_name, link_entity, pose.unwrap());
+            world.set(collider, physics::Collider{std::move(*shape), {}}).expect("a new part is alive");
         }
-        joint->setRelativeFrame(it->second.origin.xyz, utils::getRotationFromEuler(it->second.origin.rpy));
-        joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-        robot.addJoint(joint);
     }
-    // transmission
-    // for (auto &transmission : transmissions_) {
-    //     std::shared_ptr<physics::kinematics::Actuator> actuator;
-    //     robot.addActuator(actuator);
-    // }
-    // frame
-    for (auto &frame : frames_) {
-        robot.addReferenceFrame(ReferenceFrame{frame.first, frame.second.link, frame.second.xyz});
+
+    for (const auto &[name, frame] : frames_) {
+        auto link = linkEntity(frame.link);
+        if (link.is_err()) {
+            return Err("frame " + name + ": " + link.unwrap_err());
+        }
+        spawnPart(world, name, link.unwrap(), JointPose::from({}, frame.xyz).expect("a frame's xyz is finite"));
     }
-    robot.build();
+
+    if (auto articulated = physics::articulate(world, root, links); articulated.is_err()) {
+        return Err("robot " + name_ + ": " + articulated.unwrap_err());
+    }
+    return Ok(unit);
 }
 
 URDFLink URDFLoader::linkParser(tinyxml2::XMLElement *link_elem) {

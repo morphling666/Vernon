@@ -1,5 +1,6 @@
 #include "landscape.h"
 #include "utils/noise.h"
+#include "utils/typed_transform.hpp"
 #include <algorithm>
 #include <iomanip>
 #include <sstream>
@@ -195,24 +196,18 @@ Eigen::Matrix3d GlobalPosition::getENUBasisFromDirection(const Eigen::Vector3d &
     return basis;
 }
 
-TerrainCameraParam calculateTerrainCameraParam(const PerspectiveCamera &camera, const Eigen::Vector3d &anchor_ecef,
+TerrainCameraParam calculateTerrainCameraParam(const TerrainCamera &camera, const Eigen::Vector3d &anchor_ecef,
                                                const Eigen::Matrix3d &enu_basis) {
     TerrainCameraParam param;
-    Frustum3d region;
-    f64 fov = camera.fov();
-    f64 near_z = camera.zNear();
-    f64 far_z = camera.zFar();
+    geometry::Frustum3d region;
+    f64 fov = camera.vertical_fov;
+    f64 near_z = camera.z_near;
+    f64 far_z = camera.z_far;
     f64 half_h = far_z * std::tan(fov * 0.5);
-    f64 aspect = camera.width() / camera.height();
+    f64 aspect = camera.width / camera.height;
     f64 half_w = half_h * aspect;
-    // camera local frame
-    const auto &local_offset = camera.relativeOrigin();
-    // make sure it already align with ENU basis (often transform from slam to enu)
-    const auto &local_rotation = camera.relativeAxis();
-    // calculate global camera pose here
-    Eigen::Vector3d camera_offset_ecef = enu_basis * local_offset.cast<double>();
-    Eigen::Vector3d camera_pos_ecef = anchor_ecef + camera_offset_ecef;
-    Eigen::Matrix3d camera_global_rotation = enu_basis * local_rotation.cast<double>();
+    Eigen::Vector3d camera_pos_ecef = anchor_ecef + (enu_basis * camera.anchor_from_camera.translation());
+    Eigen::Matrix3d camera_global_rotation = enu_basis * camera.anchor_from_camera.rotation().matrix();
 
     Eigen::Vector3d dir = -camera_global_rotation.col(2);
     Eigen::Vector3d u = -camera_global_rotation.col(0);
@@ -248,17 +243,11 @@ TerrainCameraParam calculateTerrainCameraParam(const PerspectiveCamera &camera, 
     region.far_right_top = far_right_middle + half_h * v;
 
     param.frustum = std::move(region);
-    param.fov = fov;
+    param.fov = static_cast<f32>(fov);
     param.position_ecef = std::move(camera_pos_ecef);
     param.rotation_ecef = std::move(camera_global_rotation);
-    param.screen_width = camera.width();
-    param.screen_height = camera.height();
-    // std::cout << "fov=" << param.fov << std::endl;
-    // std::cout << "local rot=" << local_rotation << std::endl;
-    // std::cout << "position_ecef=" << param.position_ecef << std::endl;
-    // std::cout << "rotation_ecef=" << param.rotation_ecef << std::endl;
-    // std::cout << "screen_width=" << param.screen_width << std::endl;
-    // std::cout << "screen_height=" << param.screen_height << std::endl;
+    param.screen_width = static_cast<f32>(camera.width);
+    param.screen_height = static_cast<f32>(camera.height);
     return param;
 }
 
@@ -364,7 +353,7 @@ TerrainTileMeta Planet::estimateTileMeta(u32 id, const utils::QuadNodeIndex &ind
         f64 dist = (points[i] - center).norm();
         radius = dist > radius ? dist : radius;
     }
-    meta.sp_bound = SphereBound3d(radius, std::move(center));
+    meta.sp_bound = geometry::SphereBound3d(radius, std::move(center));
     meta.geometric_error = base_error / (1 << index.lod);
     return meta;
 }

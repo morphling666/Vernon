@@ -75,14 +75,14 @@ static std::pair<Eigen::VectorXd, Eigen::VectorXd> buildJointLimitBounds(const k
             continue;
         auto [cfg_off, dof_off] = kg.stateOffset(jid);
 
-        if (auto rev = dynamic_cast<const kinematics::RevoluteJointParam *>(jp)) {
+        if (const auto *rev = jp->as<kinematics::RevoluteJointParam>()) {
             const auto &lim = rev->limit();
             double pos_lb = lim.lower - config(cfg_off);
             double pos_ub = lim.upper - config(cfg_off);
             double vel = lim.velocity;
             lb(dof_off) = std::max(pos_lb, -vel);
             ub(dof_off) = std::min(pos_ub, vel);
-        } else if (auto pris = dynamic_cast<const kinematics::PrismaticJointParam *>(jp)) {
+        } else if (const auto *pris = jp->as<kinematics::PrismaticJointParam>()) {
             const auto &lim = pris->limit();
             double pos_lb = lim.lower - config(cfg_off);
             double pos_ub = lim.upper - config(cfg_off);

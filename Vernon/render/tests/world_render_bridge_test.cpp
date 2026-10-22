@@ -1,5 +1,6 @@
 #include "geometry/surface_mesh/shapes.h"
 #include "render_tables_fixture.h"
+#include "scene/imported_scene.h"
 #include "scene/mesh_build.h"
 #include "scene/world_render_bridge.h"
 #include "world/owned_by.h"
@@ -19,6 +20,10 @@ protected:
     void SetUp() override {
         RenderTablesTest::SetUp();
         world_.addView<TransformHierarchy>();
+        camera_ = spawnPart(
+            world_, "camera", {},
+            cameraLookAt(Eigen::Vector3d(0.0, 10.0, 0.0), Eigen::Vector3d::Zero(), -Eigen::Vector3d::UnitZ()).unwrap());
+        ASSERT_TRUE(world_.set(camera_, CameraLens{}));
         bridge_ = std::make_unique<WorldRenderBridge>(world_, tables_);
     }
 
@@ -28,6 +33,7 @@ protected:
         }
     }
     Result<Unit, std::string> validateSource() const override { return world_.validate(); }
+    Result<render::FrameView, std::string> view() const override { return frameView(world_, camera_, 1.0); }
 
     static MeshHandle meshOf(geometry::SurfaceMesh mesh, render::GeometryUsage usage = render::GeometryUsage::Static) {
         auto built = buildMesh(std::move(mesh), defaultMeshOperators(), usage);
@@ -63,6 +69,7 @@ protected:
     }
 
     world::World world_{world::WorldOptions{1}};
+    Entity camera_;
     std::unique_ptr<WorldRenderBridge> bridge_;
 };
 
@@ -319,6 +326,56 @@ TEST_F(WorldRenderBridgeTest, ImportedMapsAndBlendModesDraw) {
     expectColor(hdr, center, center - offset + 4, Eigen::Vector3f::Ones());
     expectColor(hdr, center, center + offset, blue.head<3>() * 0.5F);
     EXPECT_EQ(tables_.materials().size(), 2U);
+}
+
+utils::Rotation<f64, 3> about(const Eigen::Vector3d &axis, f64 radians) {
+    return utils::Rotation<f64, 3>::nearest(Eigen::AngleAxisd(radians, axis).toRotationMatrix()).unwrap();
+}
+
+TEST_F(WorldRenderBridgeTest, CamerasLookDownTheirLocalMinusZWhateverTheirScale) {
+    const Entity rig = world_.create();
+    ASSERT_TRUE(world_.emplace(rig, ParentFromLocal{{},
+                                                    utils::VectorScaleTransform<f64, 3>::from(
+                                                        about(Eigen::Vector3d::UnitY(), EIGEN_PI / 2),
+                                                        Eigen::Vector3d::Constant(3.0), Eigen::Vector3d(1.0, 0.0, 0.0))
+                                                        .unwrap()}));
+    const Entity camera = world_.create();
+    EXPECT_FALSE(frameView(world_, camera, 2.0));
+    ASSERT_TRUE(world_.emplace(camera, CameraLens{EIGEN_PI / 2, 1.0, 100.0}));
+    EXPECT_FALSE(frameView(world_, camera, 2.0)) << "an unplaced camera has no view";
+    ASSERT_TRUE(world_.emplace(camera, at({0.0, 0.0, 2.0}, rig)));
+
+    const auto view = frameView(world_, camera, 2.0);
+    ASSERT_TRUE(view) << view.unwrap_err();
+    EXPECT_TRUE(view.unwrap().position.isApprox(Eigen::Vector3d(7.0, 0.0, 0.0), 1e-12)) << view.unwrap().position;
+    const Eigen::Vector4f forward = view.unwrap().view * Eigen::Vector4f(-1.0F, 0.0F, 0.0F, 0.0F);
+    EXPECT_TRUE(forward.isApprox(Eigen::Vector4f(0.0F, 0.0F, -1.0F, 0.0F), 1e-6F)) << forward.transpose();
+    EXPECT_TRUE(view.unwrap().view.col(3).isApprox(Eigen::Vector4f::UnitW())) << "the view is camera-relative";
+    EXPECT_FLOAT_EQ(view.unwrap().projection(0, 0), 0.5F);
+    EXPECT_FLOAT_EQ(view.unwrap().projection(1, 1), 1.0F);
+}
+
+TEST_F(WorldRenderBridgeTest, TheSunLightsAlongItsLocalMinusZAndIsTheOnlyOne) {
+    const auto dark = frameLighting(world_);
+    ASSERT_TRUE(dark);
+    EXPECT_EQ(dark.unwrap().radiance, Eigen::Vector3f::Zero());
+
+    const Entity unplaced = world_.create();
+    ASSERT_TRUE(world_.emplace(unplaced, Sunlight{Eigen::Vector3f::Constant(5.0F)}));
+    const Entity sun = world_.create();
+    ASSERT_TRUE(world_.emplace(sun, Sunlight{Eigen::Vector3f::Constant(2.0F)}));
+    ASSERT_TRUE(
+        world_.emplace(sun, ParentFromLocal{{},
+                                            utils::RigidTransform<f64, 3>::from(
+                                                about(Eigen::Vector3d::UnitX(), -EIGEN_PI / 2), Eigen::Vector3d::Zero())
+                                                .unwrap()}));
+    const auto lit = frameLighting(world_);
+    ASSERT_TRUE(lit) << lit.unwrap_err();
+    EXPECT_TRUE(lit.unwrap().direction.isApprox(Eigen::Vector3f::UnitY(), 1e-6F)) << lit.unwrap().direction;
+    EXPECT_EQ(lit.unwrap().radiance, Eigen::Vector3f::Constant(2.0F));
+
+    ASSERT_TRUE(world_.emplace(unplaced, at(Eigen::Vector3d::Zero())));
+    EXPECT_FALSE(frameLighting(world_));
 }
 
 } // namespace

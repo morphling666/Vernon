@@ -1,5 +1,6 @@
 #include "utils/typed_transform.hpp"
 
+#include <Eigen/Geometry>
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -155,6 +156,37 @@ TEST(TypedTransformTest, InverseMatchesDeclaredResultType) {
     EXPECT_TRUE((similarity * similarity.inverse()).matrix().isApprox(Rigid{}.matrix(), 1e-12));
     EXPECT_TRUE((vector_scale.toAffine() * vector_scale.inverse()).matrix().isApprox(Rigid{}.matrix(), 1e-12));
     EXPECT_TRUE((affine * affine.inverse()).matrix().isApprox(Rigid{}.matrix(), 1e-12));
+}
+
+TEST(TypedTransformTest, RadiansScaleDegreesByPiOver180) {
+    EXPECT_DOUBLE_EQ(radians(180.0), EIGEN_PI);
+    EXPECT_DOUBLE_EQ(radians(90.0), EIGEN_PI / 2.0);
+    EXPECT_DOUBLE_EQ(radians(-45.0), -EIGEN_PI / 4.0);
+    EXPECT_FLOAT_EQ(radians(30.0F), static_cast<float>(EIGEN_PI) / 6.0F);
+}
+
+TEST(TypedTransformTest, RollPitchYawTurnsAboutFixedXThenYThenZ) {
+    using Rot3 = Rotation<T, 3>;
+    for (const Eigen::Vector3d &rpy : {Eigen::Vector3d(0.3, -0.7, 1.9), Eigen::Vector3d(-2.5, 1.2, -0.4),
+                                       Eigen::Vector3d(EIGEN_PI / 2.0, 0.0, 0.0), Eigen::Vector3d(0.0, 0.0, 0.0)}) {
+        const Eigen::Matrix3d expected = (Eigen::AngleAxisd(rpy.z(), Eigen::Vector3d::UnitZ()) *
+                                          Eigen::AngleAxisd(rpy.y(), Eigen::Vector3d::UnitY()) *
+                                          Eigen::AngleAxisd(rpy.x(), Eigen::Vector3d::UnitX()))
+                                             .toRotationMatrix();
+        auto turned = Rot3::fromRollPitchYaw(rpy);
+        ASSERT_TRUE(turned) << rpy.transpose();
+        EXPECT_TRUE(turned.unwrap().matrix().isApprox(expected, 1e-12)) << rpy.transpose();
+    }
+    // A quarter yaw takes +x to +y; a quarter pitch takes +z to +x; a quarter roll takes +y to +z.
+    EXPECT_TRUE((Rot3::fromRollPitchYaw({0.0, 0.0, EIGEN_PI / 2.0}).unwrap().matrix() * Eigen::Vector3d::UnitX())
+                    .isApprox(Eigen::Vector3d::UnitY(), 1e-12));
+    EXPECT_TRUE((Rot3::fromRollPitchYaw({0.0, EIGEN_PI / 2.0, 0.0}).unwrap().matrix() * Eigen::Vector3d::UnitZ())
+                    .isApprox(Eigen::Vector3d::UnitX(), 1e-12));
+    EXPECT_TRUE((Rot3::fromRollPitchYaw({EIGEN_PI / 2.0, 0.0, 0.0}).unwrap().matrix() * Eigen::Vector3d::UnitY())
+                    .isApprox(Eigen::Vector3d::UnitZ(), 1e-12));
+    for (const Eigen::Vector3d &rpy : {Eigen::Vector3d(0.0, NAN, 0.0), Eigen::Vector3d(INFINITY, 0.0, 0.0)}) {
+        EXPECT_EQ(Rot3::fromRollPitchYaw(rpy).unwrap_err(), TransformError::InvalidRotation) << rpy.transpose();
+    }
 }
 
 // NOLINTEND(readability-identifier-length, readability-magic-numbers)

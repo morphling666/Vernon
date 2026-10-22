@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import engine.ui_element  # noqa: F401  (registers gui.Window)
+import numpy as np
 from engine.application import Application
 from engine.lib_loader import libvcore
 from engine.scene.scene import SceneSystem
@@ -20,12 +22,16 @@ class SimpleApp(Application):
     def __init__(self):
         super().__init__()
         self.add_ui()
-        self.robot = SimpleRobot(little_dog_urdf_path)
+        self.scene_system = SceneSystem(self._ui)
+        self.scene_system.set_camera(
+            eye=np.array([1.0, -1.0, 0.6]),
+            focus=np.zeros(3),
+            up=np.array([0.0, 0.0, 1.0]),
+        )
+        self.robot = SimpleRobot(little_dog_urdf_path, self.scene_system)
         self.system = SimpleSystem(robot=self.robot)
         id = self.add_system(system=self.system)
         print(f"system id={id}")
-        self.scene_system = SceneSystem(self._ui)
-        self.scene_system.add_object(self.robot)
         self.add_system(self.scene_system, id)
         self.add_plugin(SimplePlugin(self.system))
 

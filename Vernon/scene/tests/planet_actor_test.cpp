@@ -1,6 +1,6 @@
 #include "scene/planet_actor.h"
-#include "scene/scene.h"
 #include "tests/common.h"
+#include "world/owned_by.h"
 
 #include <gtest/gtest.h>
 
@@ -13,6 +13,8 @@
 
 namespace vernon {
 namespace {
+
+using world::Entity;
 
 /// A planet 1 km in radius whose leaves are 4x4 cells: lod 3 leaves, two levels of cells below them.
 class PlanetActorTest : public AppTestEnvironment {
@@ -30,6 +32,7 @@ protected:
             ("vernon_planet_actor_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
         std::filesystem::create_directories(storage_);
         planet_ = std::make_unique<Planet>(radius, lods, resolution_power, storage_);
+        world_.addView<TransformHierarchy>();
     }
 
     void TearDown() override {
@@ -65,15 +68,32 @@ protected:
         return planet_->cubeFaceToXYZ<f64>(fid, a, b).normalized() * (radius + height);
     }
 
-    static const TerrainComponent *terrainOf(const Object *object) {
-        const TerrainComponent *found = nullptr;
-        object->geometries().visitOf<TerrainComponent>([&](const TerrainComponent *component) { found = component; });
-        return found;
+    Eigen::Matrix4d worldFromLocal(Entity entity) const {
+        return utils::matrix(world_.get<WorldFromLocal>(entity).expect("placed").get().transform);
+    }
+
+    const MeshHandle &terrainOf(Entity tile) const {
+        return world_.get<MeshRenderer>(tile).expect("a tile draws its patch").get().mesh;
+    }
+
+    static const render::TerrainPatch &patchOf(const MeshHandle &mesh) {
+        return *mesh.row().unwrap().get().value.terrain;
+    }
+
+    /// Whether `owner` owns `entity`, directly or through its owners.
+    bool owns(Entity owner, Entity entity) const {
+        for (auto owned = world_.get<world::OwnedBy>(entity); owned;
+             owned = world_.get<world::OwnedBy>(owned->get().owner)) {
+            if (owned->get().owner == owner) {
+                return true;
+            }
+        }
+        return false;
     }
 
     std::filesystem::path storage_;
     std::unique_ptr<Planet> planet_;
-    Scene scene_;
+    world::World world_;
     const GlobalPosition anchor_{10.0, 20.0, 3.0};
 };
 
@@ -113,53 +133,58 @@ TEST_F(PlanetActorTest, TilePatchesSampleTheCellsAtTheirVerticesAndCoverTheTile)
     }
 }
 
-TEST_F(PlanetActorTest, TilesStandWhereThePlanetPutsThemAroundTheAnchor) {
+TEST_F(PlanetActorTest, TilesStandWhereThePlanetPutsThemAroundTheAnchorWhichMovesOnlyTheRoot) {
     author(leaf, [](u32 u, u32 v) { return static_cast<f32>(u + v); });
-    PlanetActor actor(planet_.get(), &scene_, nullptr);
-    actor.setTileSelectionOverride({{fid, leaf}});
+    PlanetActor actor(planet_.get(), &world_, nullptr);
     const f64 tiles = 1U << leaf.lod;
     const f64 a = ((leaf.u_idx / tiles) * 2.0) - 1.0;
     const f64 b = ((leaf.v_idx / tiles) * 2.0) - 1.0;
 
     u64 revision = 0;
+    world::ChangeCursor<ParentFromLocal> cursor = world_.cursor<ParentFromLocal>();
     for (const GlobalPosition &anchor : {anchor_, GlobalPosition{11.0, 19.0, 0.0}}) {
-        ASSERT_TRUE(actor.update(anchor));
-        const Object *object = actor.tileObject(fid, leaf).expect("the selected tile is drawn");
-        const TerrainComponent *terrain = terrainOf(object);
-        ASSERT_NE(terrain, nullptr);
+        ASSERT_TRUE(actor.update(anchor, PlanetActor::TileSelection{{fid, leaf}}));
+        const Entity tile = actor.tileEntity(fid, leaf).expect("the selected tile is drawn");
         if (revision == 0) {
-            revision = terrain->mesh().row().unwrap().get().revision;
+            revision = terrainOf(tile).row().unwrap().get().revision;
+        } else {
+            EXPECT_EQ(world_.changes(cursor).changed, std::vector<Entity>{actor.root()});
         }
-        EXPECT_EQ(terrain->mesh().row().unwrap().get().revision, revision) << "moving the anchor rebuilds no patch";
-        const render::TerrainPatch &patch = *terrain->patch();
-        const Eigen::Vector3f local = render::terrainPatchPoint(patch, 0.0, 0.0, patch.heights.front()).cast<f32>();
-        const Eigen::Vector4f world = terrain->worldTransform() * local.homogeneous();
+        (void)world_.changes(cursor);
+        EXPECT_EQ(terrainOf(tile).row().unwrap().get().revision, revision) << "moving the anchor rebuilds no patch";
+        const render::TerrainPatch &patch = patchOf(terrainOf(tile));
+        const Eigen::Vector3d local = render::terrainPatchPoint(patch, 0.0, 0.0, patch.heights.front());
+        const Eigen::Vector4d world = worldFromLocal(tile) * local.homogeneous();
         const Eigen::Vector3d expected = anchored(anchor, surface(a, b, patch.heights.front()));
-        EXPECT_LT((world.head<3>().cast<f64>() - expected).norm(), 1.0e-3) << world.transpose();
+        EXPECT_LT((world.head<3>() - expected).norm(), 1.0e-6) << world.transpose();
     }
+    ASSERT_TRUE(actor.update(GlobalPosition{11.0, 19.0, 0.0}, PlanetActor::TileSelection{{fid, leaf}}));
+    EXPECT_TRUE(world_.changes(cursor).changed.empty());
 }
 
 TEST_F(PlanetActorTest, SelectionChangesAddAndRemoveOnlyTheTilesThatChanged) {
     const utils::QuadNodeIndex left{leaf.lod, leaf.u_idx - 1, leaf.v_idx};
     const utils::QuadNodeIndex right{leaf.lod, leaf.u_idx + 1, leaf.v_idx};
     {
-        PlanetActor actor(planet_.get(), &scene_, nullptr);
-        actor.setTileSelectionOverride({{fid, left}, {fid, leaf}});
-        ASSERT_TRUE(actor.update(anchor_));
-        EXPECT_EQ(scene_.getObjects().size(), 2U);
-        const Object *kept = actor.tileObject(fid, leaf).expect("the selected tile is drawn");
-        const u64 revision = terrainOf(kept)->mesh().row().unwrap().get().revision;
+        PlanetActor actor(planet_.get(), &world_, nullptr);
+        ASSERT_TRUE(actor.update(anchor_, PlanetActor::TileSelection{{fid, left}, {fid, leaf}}));
+        EXPECT_EQ(world_.size(), 3U);
+        const Entity gone = actor.tileEntity(fid, left).expect("the selected tile is drawn");
+        const Entity kept = actor.tileEntity(fid, leaf).expect("the selected tile is drawn");
+        const u64 revision = terrainOf(kept).row().unwrap().get().revision;
 
-        actor.setTileSelectionOverride({{fid, leaf}, {fid, right}});
-        ASSERT_TRUE(actor.update(anchor_));
+        ASSERT_TRUE(actor.update(anchor_, PlanetActor::TileSelection{{fid, leaf}, {fid, right}}));
         EXPECT_EQ(actor.tileCount(), 2U);
-        EXPECT_EQ(scene_.getObjects().size(), 2U);
-        EXPECT_FALSE(actor.tileObject(fid, left));
-        EXPECT_TRUE(actor.tileObject(fid, right));
-        EXPECT_EQ(actor.tileObject(fid, leaf).expect("still selected"), kept);
-        EXPECT_EQ(terrainOf(kept)->mesh().row().unwrap().get().revision, revision);
+        EXPECT_EQ(world_.size(), 3U);
+        EXPECT_FALSE(actor.tileEntity(fid, left));
+        EXPECT_FALSE(world_.alive(gone));
+        EXPECT_TRUE(actor.tileEntity(fid, right));
+        EXPECT_EQ(actor.tileEntity(fid, leaf).expect("still selected"), kept);
+        EXPECT_EQ(terrainOf(kept).row().unwrap().get().revision, revision);
+        auto valid = world_.validate();
+        EXPECT_TRUE(valid) << valid.unwrap_err();
     }
-    EXPECT_TRUE(scene_.getObjects().empty());
+    EXPECT_EQ(world_.size(), 0U);
 }
 
 TEST_F(PlanetActorTest, ChangedTilesAreRebuiltWithTheirSitesStandingOnThem) {
@@ -175,31 +200,89 @@ TEST_F(PlanetActorTest, ChangedTilesAreRebuiltWithTheirSitesStandingOnThem) {
     planet_->getLandscape(fid)->fromTerrainCells(cells, touched);
     author(leaf, [](u32, u32) { return 0.0F; });
 
-    PlanetActor actor(planet_.get(), &scene_, nullptr);
-    actor.setTileSelectionOverride({{fid, leaf}});
+    PlanetActor actor(planet_.get(), &world_, nullptr);
     const f64 finest = 1U << (leaf.lod + resolution_power);
     const f64 a = (((site_cell.first + 0.5) / finest) * 2.0) - 1.0;
     const f64 b = (((site_cell.second + 0.5) / finest) * 2.0) - 1.0;
+    Option<Entity> tile;
+    Option<Entity> old_site;
     for (const f32 height : {0.0F, 2.0F}) {
         if (height != 0.0F) {
             author(leaf, [height](u32, u32) { return height; });
         }
-        ASSERT_TRUE(actor.update(anchor_));
-        const std::vector<Object *> sites = actor.siteObjects(fid, leaf);
+        ASSERT_TRUE(actor.update(anchor_, PlanetActor::TileSelection{{fid, leaf}}));
+        const std::vector<Entity> sites = actor.siteEntities(fid, leaf);
         ASSERT_EQ(sites.size(), 1U);
-        EXPECT_EQ(scene_.getObjects().size(), 2U);
-        EXPECT_FALSE(sites.front()->geometries().empty());
-        EXPECT_FLOAT_EQ(terrainOf(actor.tileObject(fid, leaf).unwrap())->patch()->heights.front(), height);
+        const Entity site = sites.front();
+        if (tile) {
+            EXPECT_EQ(actor.tileEntity(fid, leaf).expect("still selected"), tile.expect("drawn before"));
+            EXPECT_FALSE(world_.alive(old_site.expect("stood before")));
+        }
+        tile = actor.tileEntity(fid, leaf);
+        old_site = site;
+        EXPECT_TRUE(owns(tile.expect("drawn"), site));
+        usize renderers = 0;
+        world_.each<MeshRenderer>(
+            [&](Entity entity, const MeshRenderer &) { renderers += owns(site, entity) ? 1 : 0; });
+        EXPECT_GT(renderers, 0U) << "the site draws its asset";
+        EXPECT_FLOAT_EQ(patchOf(terrainOf(tile.expect("drawn"))).heights.front(), height);
 
         // The site stands on the surface, upright, facing east at yaw 0.
         const Eigen::Vector3d up = planet_->cubeFaceToXYZ<f64>(fid, a, b).normalized();
         const Eigen::Matrix3d enu = anchor_.getENUBasis().transpose();
-        const Eigen::Vector3d origin = sites.front()->worldOrigin().cast<f64>();
-        EXPECT_LT((origin - anchored(anchor_, surface(a, b, height))).norm(), 1.0e-3) << origin.transpose();
+        const Eigen::Matrix4d pose = worldFromLocal(site);
+        const Eigen::Vector3d origin = pose.col(3).head<3>();
+        EXPECT_LT((origin - anchored(anchor_, surface(a, b, height))).norm(), 1.0e-6) << origin.transpose();
         const Eigen::Vector3d east = enu * GlobalPosition::getENUBasisFromDirection(up).col(0);
-        EXPECT_LT((sites.front()->worldAxis(utils::AXIS_Y).cast<f64>() - enu * up).norm(), 1.0e-5);
-        EXPECT_LT((sites.front()->worldAxis(utils::AXIS_Z).cast<f64>() - east).norm(), 1.0e-5);
+        EXPECT_LT((pose.col(1).head<3>().normalized() - enu * up).norm(), 1.0e-9);
+        EXPECT_LT((pose.col(2).head<3>().normalized() - east).norm(), 1.0e-9);
     }
+}
+
+TEST_F(PlanetActorTest, TheCameraSelectsTheTilesInItsView) {
+    // Above the bounds of the leaves around the anchor, which reach 500 m while unloaded, and near enough to them to
+    // select them.
+    const Eigen::Vector3d above(0.0, 0.0, 800.0);
+    PlanetActor actor(planet_.get(), &world_, nullptr);
+    TerrainCamera camera;
+    camera.anchor_from_camera = utils::RigidTransform<f64, 3>::from({}, above).expect("a finite pose");
+    ASSERT_TRUE(actor.update(anchor_, camera));
+    EXPECT_GT(actor.tileCount(), 0U) << "a camera looking down sees the ground";
+
+    camera.anchor_from_camera =
+        utils::RigidTransform<f64, 3>::from(
+            utils::Rotation<f64, 3>::from(Eigen::AngleAxisd(EIGEN_PI, Eigen::Vector3d::UnitX()).toRotationMatrix())
+                .expect("a rotation"),
+            above)
+            .expect("a finite pose");
+    ASSERT_TRUE(actor.update(anchor_, camera));
+    EXPECT_EQ(actor.tileCount(), 0U) << "a camera looking up sees the sky";
+}
+
+TEST_F(PlanetActorTest, AWorldCameraIsATerrainCameraInWorldSpace) {
+    const Entity mount =
+        spawnPart(world_, "mount", {}, utils::RigidTransform<f64, 3>::from({}, {1.0, 2.0, 3.0}).unwrap());
+    const auto turn =
+        utils::Rotation<f64, 3>::from(Eigen::AngleAxisd(EIGEN_PI / 2, Eigen::Vector3d::UnitX()).toRotationMatrix())
+            .expect("a rotation");
+    const Entity camera =
+        spawnPart(world_, "camera", mount, utils::RigidTransform<f64, 3>::from(turn, {0.0, 0.0, 4.0}).unwrap());
+    EXPECT_FALSE(terrainCamera(world_, camera, {640, 480})) << "an entity without a lens is no camera";
+    ASSERT_TRUE(world_.set(camera, CameraLens{0.5, 1.0, 50.0}));
+
+    auto made = terrainCamera(world_, camera, {640, 480});
+    ASSERT_TRUE(made) << made.unwrap_err();
+    const TerrainCamera &terrain = made.unwrap();
+    EXPECT_TRUE(terrain.anchor_from_camera.translation().isApprox(Eigen::Vector3d(1.0, 2.0, 7.0)));
+    EXPECT_TRUE(terrain.anchor_from_camera.rotation().matrix().isApprox(turn.matrix()));
+    EXPECT_EQ(terrain.vertical_fov, 0.5);
+    EXPECT_EQ(terrain.z_near, 1.0);
+    EXPECT_EQ(terrain.z_far, 50.0);
+    EXPECT_EQ(terrain.width, 640.0);
+    EXPECT_EQ(terrain.height, 480.0);
+
+    ASSERT_TRUE(world_.set(mount, ParentFromLocal{{}, utils::SimilarityTransform<f64, 3>::from({}, 2.0, {}).unwrap()}));
+    EXPECT_FALSE(terrainCamera(world_, camera, {640, 480})) << "a scaled camera has no terrain camera";
 }
 
 } // namespace

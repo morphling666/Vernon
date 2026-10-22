@@ -3,6 +3,7 @@
 #define VERNON_URDF_LOADER_H
 
 #include "tinyxml2.h"
+#include "world/world.h"
 
 #include <Eigen/Eigen>
 #include <filesystem>
@@ -12,15 +13,7 @@
 #include <vector>
 
 namespace vernon {
-
-namespace physics {
-namespace kinematics {
-class Skeleton;
-}
-} // namespace physics
 namespace robotics {
-
-class Robot;
 
 struct URDFMaterial {
     std::string name;
@@ -134,9 +127,15 @@ enum class RobotBaseType : std::uint8_t { FixedBase, FloatingBase };
 class URDFLoader {
 public:
     URDFLoader(std::filesystem::path file_path, RobotBaseType flag = RobotBaseType::FixedBase);
-    void operator>>(Robot &robot);
+    /// Places the robot in `world` and returns its root, the root of an articulation at rest in world space. Each URDF
+    /// link is an entity owned by the root, the link named `world` being the root itself; its visuals, colliders,
+    /// reference frames and the joints out of it are entities in its space, owned by it. A joint's child link sits in
+    /// the joint. On an error nothing of the robot is left in `world`.
+    Result<world::Entity, std::string> spawn(world::World &world) const;
 
 private:
+    /// Everything but the root, which owns all of it.
+    Result<Unit, std::string> spawnParts(world::World &world, world::Entity root) const;
     void urdfParser();
     URDFLink linkParser(tinyxml2::XMLElement *link_elem);
     URDFJoint jointParser(tinyxml2::XMLElement *joint_elem);

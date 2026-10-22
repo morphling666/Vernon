@@ -1,22 +1,51 @@
 #include "py_robot.h"
-#include "robotics/robot.h"
+#include "py_scene.h"
 #include "robotics/urdf_loader.h"
+#include "scene/transform_hierarchy.h"
+#include <stdexcept>
 
 namespace vernon {
 
-PyRobot::PyRobot() : PyObject("") { object_ = std::make_shared<robotics::Robot>(); }
+PyRobot::PyRobot(PyScene *scene) {
+    if (scene != nullptr) {
+        world_ = &scene->getWorld();
+        return;
+    }
+    own_world_ = std::make_unique<world::World>();
+    own_world_->addView<TransformHierarchy>();
+    world_ = own_world_.get();
+}
+
+PyRobot::~PyRobot() {
+    if (robot_ != nullptr && own_world_ == nullptr) {
+        const world::Entity root = robot_->root();
+        robot_.reset();
+        world_->destroy(root).expect("a robot's root lives until the robot goes");
+    }
+}
 
 void PyRobot::importFromURDF(const std::string &path, int flag) {
-    robotics::URDFLoader loader(path, static_cast<robotics::RobotBaseType>(flag));
-    auto *robot = static_cast<robotics::Robot *>(object_.get());
-    loader >> *robot;
+    if (robot_) {
+        throw std::runtime_error("the robot is already imported");
+    }
+    auto root = robotics::URDFLoader(path, static_cast<robotics::RobotBaseType>(flag)).spawn(*world_);
+    if (!root) {
+        throw std::runtime_error(root.unwrap_err());
+    }
+    robot_ = std::make_unique<robotics::Robot>(*world_, root.unwrap());
+}
+
+robotics::Robot &PyRobot::robot() {
+    if (!robot_) {
+        throw std::runtime_error("no robot is imported");
+    }
+    return *robot_;
 }
 
 Eigen::MatrixXd PyRobot::computeJointTorqueRegressor(const Eigen::Ref<const Eigen::VectorXd> &q,
                                                      const Eigen::Ref<const Eigen::VectorXd> &v,
                                                      const Eigen::Ref<const Eigen::VectorXd> &vdot) {
-    auto *robot = static_cast<robotics::Robot *>(object_.get());
-    return robot->computeJointTorqueRegressor(q, v, vdot);
+    return robot().computeJointTorqueRegressor(q, v, vdot);
 }
 
 } // namespace vernon

@@ -24,7 +24,7 @@ class TerrainViewer(Application):
         self.add_ui("TerrainViewer")
         self._scene = SceneSystem(self._ui)
         # The scene is in the anchor's east-north-up frame, so +z is up.
-        self._scene.add_camera(
+        self._scene.set_camera(
             eye, np.zeros(3), np.array([0.0, 0.0, 1.0]), far=20000.0
         )
         self.add_system(self._scene)

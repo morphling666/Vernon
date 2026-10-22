@@ -13,9 +13,6 @@
 
 namespace vernon {
 
-class MeshComponent;
-class Object;
-
 /// A mesh an imported node draws.
 struct ImportedRenderer {
     std::string name;
@@ -77,18 +74,20 @@ struct SpawnedScene {
     std::vector<AnimationClip> clips;
 };
 
+/// An entity named `name` at `parent_from_local` in `parent`'s space, owned by `parent`; in world space for none.
+/// `parent`, when given, must be alive.
+world::Entity spawnPart(world::World &world, std::string name, world::Entity parent, SpaceTransform parent_from_local);
+
 /// Places `scene` in `world`: an entity per node with its name and transform, owned by its parent node, and per
-/// renderer an entity at its node, owned by it, with a `MeshRenderer` and its `Skin`.
-Result<SpawnedScene, std::string> spawn(world::World &world, const ImportedScene &scene);
+/// renderer an entity at its node, owned by it, with a `MeshRenderer` and its `Skin`. The roots sit in `parent`'s space
+/// and are owned by it; in world space for none.
+Result<SpawnedScene, std::string> spawn(world::World &world, const ImportedScene &scene,
+                                        world::Entity parent = world::Entity{});
 
 /// `scene`'s clips, each channel bound to the joints `resolver` names in `skeletons`.
 std::vector<AnimationClip> bindClips(const ImportedScene &scene,
                                      const std::vector<std::shared_ptr<Skeleton>> &skeletons,
                                      const JointNameResolver &resolver = {});
-
-/// A mesh component on `object` per renderer of `scene`, each at the object's origin, for the consumers still on
-/// `Object`.
-std::vector<MeshComponent *> addMeshComponents(Object &object, const ImportedScene &scene);
 
 } // namespace vernon
 

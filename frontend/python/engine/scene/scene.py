@@ -4,15 +4,12 @@ from engine.system import System
 
 
 class SceneSystem(System):
-    def __init__(self, attach_gui, name=""):
-        """Scene name and default scene"""
+    def __init__(self, attach_gui):
+        """A world drawn into a viewer window from its camera, under a sun."""
         super().__init__()
-        self._impl = libvcore.PyScene(name, attach_gui._impl)
+        self._impl = libvcore.PyScene(attach_gui._impl)
 
-    def add_object(self, obj):
-        self._impl.addObject(obj._impl)
-
-    def add_camera(
+    def set_camera(
         self,
         eye: np.ndarray,
         focus: np.ndarray,
@@ -21,10 +18,8 @@ class SceneSystem(System):
         near: float = 0.1,
         far: float = 1000.0,
     ) -> None:
-        """Adds a perspective camera and makes it the active one."""
-        self._impl.addCamera(
-            libvcore.PyPerspectiveCamera(eye, focus, fov, near, far, up)
-        )
+        """Places the camera at eye looking at focus, up toward its top."""
+        self._impl.setCamera(eye, focus, up, fov, near, far)
 
     def update(self):
         self._impl.render()

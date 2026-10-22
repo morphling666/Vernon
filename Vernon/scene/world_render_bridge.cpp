@@ -1,41 +1,26 @@
 #include "scene/world_render_bridge.h"
 
-#include "utils/transform.hpp"
+#include "render/frame/frame_view.h"
 #include "world/owned_by.h"
 
-#include <type_traits>
+#include <string>
 
 namespace vernon {
 namespace {
 
 using world::Entity;
 
+utils::VectorScaleTransform<f64, 3> placement(const SpaceTransform &world_from_local) {
+    return utils::nearestVectorScale(world_from_local).expect("a world transform is invertible");
+}
+
+// Lossy for a shear, which a proxy's rotation and scale cannot hold.
 render::ProxyTransform proxyTransform(const SpaceTransform &transform) {
+    const utils::VectorScaleTransform<f64, 3> placed = placement(transform);
     render::ProxyTransform proxy;
-    std::visit(
-        [&proxy](const auto &value) {
-            using Kind = std::decay_t<decltype(value)>;
-            proxy.translation = value.translation();
-            if constexpr (std::is_same_v<Kind, utils::AffineTransform<f64, 3>>) {
-                // Lossy for a shear, which a proxy's rotation and scale cannot hold.
-                auto [translation, rotation, scale] = utils::decomposeTransform<f64, 3>(value.matrix());
-                // A mirror has a negative determinant, which no rotation has.
-                if (rotation.determinant() < 0.0) {
-                    rotation.col(0) *= -1.0;
-                    scale.x() *= -1.0;
-                }
-                proxy.rotation = Eigen::Quaternionf(rotation.cast<f32>()).normalized();
-                proxy.scale = scale.cast<f32>();
-            } else {
-                proxy.rotation = Eigen::Quaternionf(value.rotation().matrix().template cast<f32>()).normalized();
-                if constexpr (std::is_same_v<Kind, utils::SimilarityTransform<f64, 3>>) {
-                    proxy.scale = Eigen::Vector3f::Constant(static_cast<f32>(value.scale()));
-                } else if constexpr (std::is_same_v<Kind, utils::VectorScaleTransform<f64, 3>>) {
-                    proxy.scale = value.scale().template cast<f32>();
-                }
-            }
-        },
-        transform);
+    proxy.translation = placed.translation();
+    proxy.rotation = Eigen::Quaternionf(placed.rotation().matrix().cast<f32>()).normalized();
+    proxy.scale = placed.scale().cast<f32>();
     return proxy;
 }
 
@@ -148,5 +133,61 @@ Result<Option<std::vector<Eigen::Matrix4f>>, std::string> WorldRenderBridge::joi
 }
 
 std::string WorldRenderBridge::describe(u64 item) const { return world::describe(entityOf(item)); }
+
+Result<utils::RigidTransform<f64, 3>, std::string>
+cameraLookAt(const Eigen::Vector3d &eye, const Eigen::Vector3d &focus, const Eigen::Vector3d &up) {
+    constexpr f64 min_norm = 1.0e-9;
+    const Eigen::Vector3d back = eye - focus;
+    const Eigen::Vector3d right = up.cross(back);
+    if (!(back.norm() > min_norm) || !(right.norm() > min_norm * back.norm() * up.norm())) {
+        return Err(std::string("a camera needs a focus apart from its eye and an up off its view"));
+    }
+    Eigen::Matrix3d axes;
+    axes.col(2) = back.normalized();
+    axes.col(0) = right.normalized();
+    axes.col(1) = axes.col(2).cross(axes.col(0));
+    auto rotation = utils::Rotation<f64, 3>::from(axes);
+    if (!rotation) {
+        return Err(std::string("a camera's axes must be finite"));
+    }
+    auto pose = utils::RigidTransform<f64, 3>::from(std::move(rotation).unwrap(), eye);
+    if (!pose) {
+        return Err(std::string("a camera's eye must be finite"));
+    }
+    return Ok(std::move(pose).unwrap());
+}
+
+Result<render::FrameView, std::string> frameView(const world::World &world, Entity camera, f64 aspect) {
+    const auto lens = world.get<CameraLens>(camera);
+    if (!lens) {
+        return Err(world::describe(camera) + " has no camera lens");
+    }
+    const auto world_from_camera = world.get<WorldFromLocal>(camera);
+    if (!world_from_camera) {
+        return Err("camera " + world::describe(camera) + " is not placed");
+    }
+    const utils::VectorScaleTransform<f64, 3> placed = placement(world_from_camera->get().transform);
+    render::FrameView view;
+    view.position = placed.translation();
+    view.view.topLeftCorner<3, 3>() = placed.rotation().matrix().transpose().cast<f32>();
+    const CameraLens &optics = lens->get();
+    view.projection = render::perspective(static_cast<f32>(optics.vertical_fov), static_cast<f32>(aspect),
+                                          static_cast<f32>(optics.z_near), static_cast<f32>(optics.z_far));
+    return Ok(view);
+}
+
+Result<render::FrameLighting, std::string> frameLighting(world::World &world) {
+    render::FrameLighting lighting;
+    usize suns = 0;
+    world.each<Sunlight, WorldFromLocal>([&](Entity, const Sunlight &sun, const WorldFromLocal &world_from_sun) {
+        ++suns;
+        lighting.direction = placement(world_from_sun.transform).rotation().matrix().col(2).cast<f32>();
+        lighting.radiance = sun.radiance;
+    });
+    if (suns > 1) {
+        return Err("the world has " + std::to_string(suns) + " placed suns, and a frame draws one");
+    }
+    return Ok(lighting);
+}
 
 } // namespace vernon

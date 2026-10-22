@@ -2,12 +2,10 @@
 #include "gltf_scene.h"
 #include "render/frame/frame_graph.h"
 #include "render/frame/selection_outline.h"
-#include "render/light/light.h"
 #include "render/readback.h"
 #include "render/texture/texture_storage.h"
 #include "scene/importer.h"
 #include "scene/render_components.h"
-#include "scene/scene_render_bridge.h"
 #include "scene/world_render_bridge.h"
 #include "tests/common.h"
 
@@ -31,13 +29,10 @@ protected:
     static constexpr std::array<u32, 2> extent{512, 384};
 
     void SetUp() override {
-        PerspCameraParam param;
-        param.eye = Eigen::Vector3f(0.0F, 2.0F, 6.0F);
-        param.focus = Eigen::Vector3f(0.0F, 1.0F, 0.0F);
-        param.width = static_cast<f32>(extent[0]);
-        param.height = static_cast<f32>(extent[1]);
-        camera_ = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f::UnitY());
         world_.addView<TransformHierarchy>();
+        const Eigen::Vector3d eye(0.0, 2.0, 6.0);
+        camera_ = place(lookingAlong(eye, Eigen::Vector3d(0.0, 1.0, 0.0) - eye));
+        ASSERT_TRUE(world_.set(camera_, CameraLens{}));
         bridge_ = std::make_unique<WorldRenderBridge>(world_, tables_);
         animation_ = test_app.addSystem<SkinAnimationSystem>(world_);
 
@@ -51,8 +46,8 @@ protected:
     void TearDown() override { frame_.reset(); }
 
     void addSun(f32 radiance) {
-        scene_.addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0.0F, -1.0F, -1.0F),
-                                                           Eigen::Vector3f::Constant(radiance)));
+        const world::Entity sun = place(lookingAlong(Eigen::Vector3d::Zero(), Eigen::Vector3d(0.0, -1.0, -1.0)));
+        world_.set(sun, Sunlight{Eigen::Vector3f::Constant(radiance)}).expect("a new sun is alive");
     }
 
     /// Marry standing on the floor; returns Marry.
@@ -93,9 +88,15 @@ protected:
         render::FramePost post;
         post.exposure.mode = render::ExposureMode::Fixed;
         post.bloom_intensity = 0.0F;
-        render::FrameLighting lighting = frameLighting(scene_);
-        lighting.ambient = ambient;
-        auto rendered = frame_->render(frameView(*camera_), lighting, post, display_);
+        auto lighting = frameLighting(world_);
+        auto view = frameView(world_, camera_, static_cast<f64>(extent[0]) / extent[1]);
+        EXPECT_TRUE(lighting) << lighting.unwrap_err();
+        EXPECT_TRUE(view) << view.unwrap_err();
+        if (!lighting || !view) {
+            return {};
+        }
+        lighting.unwrap().ambient = ambient;
+        auto rendered = frame_->render(view.unwrap(), lighting.unwrap(), post, display_);
         EXPECT_TRUE(rendered) << rendered.unwrap_err();
         auto finished = frame_->finish();
         EXPECT_TRUE(finished) << finished.unwrap_err();
@@ -112,10 +113,8 @@ protected:
         goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/" + name);
     }
 
-    // Holds the sun.
-    Scene scene_;
-    std::shared_ptr<PerspectiveCamera> camera_;
     world::World world_{world::WorldOptions{1}};
+    world::Entity camera_;
     RenderTables tables_;
     std::unique_ptr<WorldRenderBridge> bridge_;
     SkinAnimationSystem *animation_{nullptr};
@@ -123,6 +122,21 @@ protected:
     render::Texture2D display_;
 
 private:
+    /// At `position` with local -Z along `forward` and local +Y as near world +Y as it can be.
+    static SpaceTransform lookingAlong(const Eigen::Vector3d &position, const Eigen::Vector3d &forward) {
+        const Eigen::Vector3d back = -forward.normalized();
+        const Eigen::Vector3d right = Eigen::Vector3d::UnitY().cross(back).normalized();
+        Eigen::Matrix3d axes;
+        axes << right, back.cross(right), back;
+        return utils::RigidTransform<f64, 3>::from(utils::Rotation<f64, 3>::nearest(axes).unwrap(), position).unwrap();
+    }
+
+    world::Entity place(SpaceTransform world_from_local) {
+        const world::Entity entity = world_.create();
+        world_.set(entity, ParentFromLocal{{}, std::move(world_from_local)}).expect("a new entity is alive");
+        return entity;
+    }
+
     /// The first node of the model file.
     world::Entity loadModel(const std::string &path) {
         auto imported = importFile(path);

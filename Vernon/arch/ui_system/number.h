@@ -17,6 +17,9 @@ public:
 
     void pushStyleSheet() override;
 
+    /// Called with the value whenever the user edits it.
+    std::function<void(const Eigen::Vector<float, DIM> &)> edit_handler;
+
 protected:
     NumberElement(std::string label, Eigen::Vector<float, DIM> value = Eigen::Vector<float, DIM>::Zero());
 

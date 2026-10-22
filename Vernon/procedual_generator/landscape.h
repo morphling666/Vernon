@@ -2,11 +2,11 @@
 #define VERNON_LANDSCAPE_H
 
 #include "geometry/common/frustum.hpp"
-#include "render/camera.h"
 #include "utils/format.hpp"
 #include "utils/parallel.h"
 #include "utils/quad_tree.h"
 #include "utils/serialization.h"
+#include "utils/typed_transform.hpp"
 #include "utils/types.h"
 #include <filesystem>
 #include <queue>
@@ -97,7 +97,7 @@ struct TerrainSurfaceCell {
 using TerrainCell = std::pair<std::vector<TerrainSurfaceCell>, std::vector<MeshMetaData>>;
 
 struct TerrainTileMeta {
-    SphereBound3d sp_bound;
+    geometry::SphereBound3d sp_bound;
     f32 geometric_error{0};
 };
 
@@ -151,7 +151,7 @@ struct GlobalPosition {
 };
 
 struct TerrainCameraParam {
-    Frustum3d frustum;
+    geometry::Frustum3d frustum;
     // Global precise
     Eigen::Vector3d position_ecef; // f64
     Eigen::Matrix3d rotation_ecef; // f64
@@ -161,7 +161,19 @@ struct TerrainCameraParam {
     f32 fov;
 };
 
-TerrainCameraParam calculateTerrainCameraParam(const PerspectiveCamera &camera, const Eigen::Vector3d &anchor_ecef,
+/// A perspective camera in an anchor's east-north-up frame, in meters, looking down its local -z with +y up.
+struct TerrainCamera {
+    utils::RigidTransform<f64, 3> anchor_from_camera;
+    /// Vertical field of view in radians.
+    f64 vertical_fov{EIGEN_PI / 4};
+    f64 z_near{0.1};
+    f64 z_far{1000.0};
+    /// The image size in pixels; the height sets the screen-space error tiles are refined to.
+    f64 width{1920.0};
+    f64 height{1080.0};
+};
+
+TerrainCameraParam calculateTerrainCameraParam(const TerrainCamera &camera, const Eigen::Vector3d &anchor_ecef,
                                                const Eigen::Matrix3d &enu_basis);
 
 enum class TileReside : u8 { None, InMemory, InStorage };
@@ -1026,7 +1038,7 @@ private:
 
         f32 sse_threshold = base_sse * (camera.screen_height / 1080.0f);
 
-        if (camera.frustum.checkRelation(tile.meta_data.sp_bound) == ShapeRelation::Disjoint) {
+        if (camera.frustum.checkRelation(tile.meta_data.sp_bound) == geometry::ShapeRelation::Disjoint) {
             return;
         }
         f64 distance = (tile.meta_data.sp_bound.center() - camera.position_ecef).norm();

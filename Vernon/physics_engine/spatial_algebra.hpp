@@ -1,7 +1,6 @@
 #ifndef SPATIAL_ALGEBRA_H
 #define SPATIAL_ALGEBRA_H
 
-#include "utils/transform.hpp"
 #include "utils/utils.h"
 
 namespace vernon {
@@ -72,56 +71,6 @@ template <typename T> SpatialMatrix<T> spatialTransformReverse(const SpatialMatr
     X_reverse.block(3, 3, 3, 3) = X.block(3, 3, 3, 3).transpose();
     return X_reverse;
 }
-
-template <typename T> struct SpatialTransform {
-    SpatialTransform(const utils::Frame3<T> &A, const utils::Frame3<T> &B) {
-        // r: origin of B in coordinate A
-        r = A.mapFromWorldToLocalPosition(B.worldOrigin());
-        E = B.getWorldRotation().transpose() * A.getWorldRotation();
-    }
-    // motion vector Pl¨ucker transform from A to B, X_A_to_B
-    SpatialMatrix<T> motionSpatialTransformAtoB() {
-        SpatialMatrix<T> X_A_to_B;
-        X_A_to_B.setZero();
-        X_A_to_B.block(0, 0, 3, 3) = E;
-        X_A_to_B.block(3, 0, 3, 3) = -E * utils::euclideanCross(r);
-        X_A_to_B.block(3, 3, 3, 3) = E;
-        return X_A_to_B;
-    }
-    // motion vector Pl¨ucker transform from B to A, X_B_to_A
-    SpatialMatrix<T> motionSpatialTransformBtoA() {
-        SpatialMatrix<T> X_B_to_A;
-        X_B_to_A.setZero();
-        X_B_to_A.block(0, 0, 3, 3) = E.transpose();
-        X_B_to_A.block(3, 0, 3, 3) = utils::euclideanCross(r) * E.transpose();
-        X_B_to_A.block(3, 3, 3, 3) = E.transpose();
-        return X_B_to_A;
-    }
-    // force vector Pl¨ucker transform from A to B, X_A_to_B_star
-    SpatialMatrix<T> forceSpatialTransformAtoB() {
-        SpatialMatrix<T> X_A_to_B_star;
-        X_A_to_B_star.setZero();
-        X_A_to_B_star.block(0, 0, 3, 3) = E;
-        X_A_to_B_star.block(0, 3, 3, 3) = -E * utils::euclideanCross(r);
-        X_A_to_B_star.block(3, 3, 3, 3) = E;
-        return X_A_to_B_star;
-    }
-    // force vector Pl¨ucker transform from B to A, X_B_to_A_star
-    SpatialMatrix<T> forceSpatialTransformBtoA() {
-        SpatialMatrix<T> X_B_to_A_star;
-        X_B_to_A_star.setZero();
-        X_B_to_A_star.block(0, 0, 3, 3) = E.transpose();
-        X_B_to_A_star.block(0, 3, 3, 3) = utils::euclideanCross(r) * E.transpose();
-        X_B_to_A_star.block(3, 3, 3, 3) = E.transpose();
-        return X_B_to_A_star;
-    }
-
-private:
-    // r define in coordinate A
-    Eigen::Vector3<T> r;
-    // rotation matrix from A to B
-    Eigen::Matrix3<T> E;
-};
 
 } // namespace physics
 } // namespace vernon

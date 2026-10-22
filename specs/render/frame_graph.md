@@ -686,9 +686,9 @@ Gate, on OpenGL: the editor window golden (`editor/tests`
 `module_lib_test`) holds within its tolerance; a secondary viewport presents
 its own image; a resize reconfigures without a failed frame; and nothing
 draws into framebuffer 0 except the RHI's present blit. The last three are
-`arch/tests/ui_renderer_test.cpp` and a source check. The golden's widgets
-render as before, but `AutoGen` still fails on its known reflected-field
-order, which predates this section.
+`arch/tests/ui_renderer_test.cpp` and a source check. The editor window
+golden was later deleted together with the reflection-driven `ModuleLib`
+inspector it captured.
 
 ## 18. Frame cost
 

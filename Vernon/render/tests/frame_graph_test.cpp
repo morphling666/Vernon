@@ -20,7 +20,7 @@
 #include "scene/object_loader.h"
 #include "tests/common.h"
 #include "tests/test_device.h"
-#include "utils/transform.hpp"
+#include "utils/typed_transform.hpp"
 
 #include <SDL3/SDL_video.h>
 #include <gtest/gtest.h>
@@ -579,7 +579,7 @@ protected:
     static FrameView cameraView(const Eigen::Vector3d &camera = Eigen::Vector3d::Zero()) {
         FrameView view;
         view.position = camera;
-        view.projection = utils::perspective(utils::radians(60.0F), 1.0F, 0.1F, 100.0F);
+        view.projection = render::perspective(utils::radians(60.0F), 1.0F, 0.1F, 100.0F);
         return view;
     }
 
@@ -1647,7 +1647,7 @@ protected:
         view.view.block<1, 3>(0, 0) = right.transpose();
         view.view.block<1, 3>(1, 0) = back.cross(right).transpose();
         view.view.block<1, 3>(2, 0) = back.transpose();
-        view.projection = utils::perspective(utils::radians(fov), 1.0F, 1.0F, 2.0e5F);
+        view.projection = render::perspective(utils::radians(fov), 1.0F, 1.0F, 2.0e5F);
         return view;
     }
 

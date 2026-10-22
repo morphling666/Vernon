@@ -4,7 +4,6 @@
 
 #include <gtest/gtest.h>
 
-#include <memory>
 #include <vector>
 
 namespace vernon {
@@ -12,7 +11,7 @@ namespace {
 
 using EditorViewportTest = ViewportSceneTest<EditorViewport>;
 
-TEST_F(EditorViewportTest, OutlinesOnlyTheSelectedObjects) {
+TEST_F(EditorViewportTest, OutlinesOnlyTheSelectedEntities) {
     const cv::Mat plain = display();
     viewport_->setSelection({left_});
     const cv::Mat outlined = display();
@@ -35,26 +34,28 @@ TEST_F(EditorViewportTest, OutlinesOnlyTheSelectedObjects) {
     EXPECT_EQ(pick(center - offset, center), left_);
 
     viewport_->setSelection({});
+    EXPECT_FALSE(world_.has<Selected>(left_));
     cv::Mat cleared;
     cv::absdiff(display(), plain, cleared);
     EXPECT_EQ(cv::countNonZero(cleared.reshape(1)), 0);
 }
 
-TEST_F(EditorViewportTest, RemovedObjectsLeaveTheSelectionWithTheirDescendants) {
-    const std::shared_ptr<Object> parent = plane({0.0F, 0.0F, 3.0F});
-    const std::shared_ptr<Object> child = plane({0.0F, 0.0F, 1.0F});
-    parent->packIntoGroup(child.get());
-    scene_.addObject(parent, false);
-    viewport_->setSelection({child.get(), right_});
+TEST_F(EditorViewportTest, DestroyedEntitiesLeaveTheSelectionWithTheEntitiesTheyOwn) {
+    const world::Entity parent = addPlane({0.0, 0.0, 3.0});
+    const world::Entity child = addPlane({0.0, 0.0, 1.0}, parent);
+    viewport_->setSelection({child, right_});
     viewport_->addToSelection(left_);
-    viewport_->addToSelection(child.get());
-    EXPECT_EQ(viewport_->selection(), (std::vector<Object *>{right_, left_, child.get()}));
+    viewport_->addToSelection(child);
+    EXPECT_EQ(viewport_->selection(), (std::vector<world::Entity>{right_, left_, child}));
+    EXPECT_TRUE(world_.has<Selected>(child));
     render();
 
-    scene_.removeObject(parent.get(), false);
-    EXPECT_EQ(viewport_->selection(), (std::vector<Object *>{right_, left_}));
-    scene_.removeObject(left_, false);
-    EXPECT_EQ(viewport_->selection(), std::vector<Object *>{right_});
+    ASSERT_TRUE(world_.destroy(parent));
+    EXPECT_EQ(viewport_->selection(), (std::vector<world::Entity>{right_, left_}));
+    ASSERT_TRUE(world_.destroy(left_));
+    EXPECT_EQ(viewport_->selection(), std::vector<world::Entity>{right_});
+    viewport_->addToSelection(left_);
+    EXPECT_EQ(viewport_->selection(), std::vector<world::Entity>{right_});
     render();
 }
 

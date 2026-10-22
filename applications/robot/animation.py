@@ -1,5 +1,6 @@
 import os
 
+import engine.ui_element  # noqa: F401  (registers gui.Window)
 import numpy as np
 from engine.application import Application
 from engine.system import System

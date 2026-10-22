@@ -25,7 +25,7 @@ void KinematicGraph::addBone(const std::string &name, const Eigen::Vector3d &ori
 }
 
 void KinematicGraph::addJoint(const std::string &name, const std::string &parent_bone, const std::string &child_bone,
-                              std::unique_ptr<JointParam> param, const JointPose &rest) {
+                              JointParam param, const JointPose &rest) {
     if (connect_graph_.node(child_bone) && connect_graph_.node(child_bone)->in_degree >= 1) {
         chord_joints_.insert(name);
     } else {
@@ -109,8 +109,8 @@ void KinematicGraph::buildMetaData() {
         joint_start_index_[i] = dof_idx;
         joint_config_start_index_[i] = config_idx;
         const JointNode &joint = joints_[joint_index_[i]];
-        dof_idx += joint.param->dof();
-        config_idx += joint.param->configLength();
+        dof_idx += joint.param.dof();
+        config_idx += joint.param.configLength();
         rest_[i] = joint.rest;
     }
     dof_ = dof_idx;
@@ -143,7 +143,7 @@ const JointParam *KinematicGraph::getJointParamById(int id) const {
     if (iter == joint_index_.end()) {
         return nullptr;
     }
-    return joints_.at(iter->second).param.get();
+    return &joints_.at(iter->second).param;
 }
 
 int KinematicGraph::parentBone(int bone_id) const {
@@ -221,12 +221,12 @@ JointPose KinematicGraph::motion(int joint_id, const Eigen::VectorXd &q) const {
     case JointParamType::Revolute:
     case JointParamType::Continuous: {
         const Eigen::Vector3d axis = jp->type() == JointParamType::Revolute
-                                         ? static_cast<const RevoluteJointParam *>(jp)->axis().cast<double>()
-                                         : static_cast<const ContinuousJointParam *>(jp)->axis().cast<double>();
+                                         ? jp->as<RevoluteJointParam>()->axis().cast<double>()
+                                         : jp->as<ContinuousJointParam>()->axis().cast<double>();
         return poseOf(rotationOf(Eigen::Quaterniond(Eigen::AngleAxisd(q(config_idx), axis))), Eigen::Vector3d::Zero());
     }
     case JointParamType::Prismatic: {
-        const Eigen::Vector3d axis = static_cast<const PrismaticJointParam *>(jp)->axis().cast<double>();
+        const Eigen::Vector3d axis = jp->as<PrismaticJointParam>()->axis().cast<double>();
         return poseOf({}, q(config_idx) * axis);
     }
     case JointParamType::Spherical:
@@ -259,6 +259,15 @@ std::vector<JointPose> KinematicGraph::localPoses(const Eigen::VectorXd &q) cons
     std::vector<JointPose> poses(boneCount());
     for (int j_id = 1; j_id < boneCount(); ++j_id) {
         poses[j_id] = rest_[j_id] * motion(j_id, q);
+    }
+    return poses;
+}
+
+std::vector<JointPose> KinematicGraph::basePoses(const Eigen::VectorXd &q) const {
+    std::vector<JointPose> poses = localPoses(q);
+    // Bones are numbered parents first, so a bone's parent is already composed.
+    for (int j_id = 1; j_id < boneCount(); ++j_id) {
+        poses[j_id] = poses[parentBone(j_id)] * poses[j_id];
     }
     return poses;
 }

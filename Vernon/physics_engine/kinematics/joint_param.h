@@ -4,7 +4,9 @@
 #include <Eigen/Eigen>
 #include <cstdint>
 #include <limits>
-#include <memory>
+#include <type_traits>
+#include <utility>
+#include <variant>
 
 namespace vernon {
 namespace physics {
@@ -24,32 +26,21 @@ struct JointLimit {
     double velocity{std::numeric_limits<double>::max()};
 };
 
-class JointParam {
+class FixedJointParam {
 public:
-    virtual ~JointParam() = default;
-    JointParamType type() const { return type_; }
-    int dof() const { return dof_; }
-    int configLength() const { return config_length_; }
-
-protected:
-    JointParam(JointParamType type, int dof, int config_length)
-        : type_(type), dof_(dof), config_length_(config_length) {}
-
-private:
-    JointParamType type_;
-    int dof_;
-    int config_length_;
+    static constexpr JointParamType type = JointParamType::Fixed;
+    static constexpr int dof = 0;
+    static constexpr int config_length = 0;
 };
 
-class FixedJointParam : public JointParam {
+class RevoluteJointParam {
 public:
-    FixedJointParam() : JointParam(JointParamType::Fixed, 0, 0) {}
-};
+    static constexpr JointParamType type = JointParamType::Revolute;
+    static constexpr int dof = 1;
+    static constexpr int config_length = 1;
 
-class RevoluteJointParam : public JointParam {
-public:
-    RevoluteJointParam(Eigen::Vector3f axis, JointLimit limit, double friction = 0.0)
-        : JointParam(JointParamType::Revolute, 1, 1), axis_(axis.normalized()), limit_(limit), friction_(friction) {}
+    explicit RevoluteJointParam(Eigen::Vector3f axis, JointLimit limit = {}, double friction = 0.0)
+        : axis_(axis.normalized()), limit_(limit), friction_(friction) {}
     const Eigen::Vector3f &axis() const { return axis_; }
     const JointLimit &limit() const { return limit_; }
     double friction() const { return friction_; }
@@ -60,20 +51,27 @@ private:
     double friction_;
 };
 
-class ContinuousJointParam : public JointParam {
+class ContinuousJointParam {
 public:
-    explicit ContinuousJointParam(Eigen::Vector3f axis)
-        : JointParam(JointParamType::Continuous, 1, 1), axis_(axis.normalized()) {}
+    static constexpr JointParamType type = JointParamType::Continuous;
+    static constexpr int dof = 1;
+    static constexpr int config_length = 1;
+
+    explicit ContinuousJointParam(Eigen::Vector3f axis) : axis_(axis.normalized()) {}
     const Eigen::Vector3f &axis() const { return axis_; }
 
 private:
     Eigen::Vector3f axis_;
 };
 
-class PrismaticJointParam : public JointParam {
+class PrismaticJointParam {
 public:
-    PrismaticJointParam(Eigen::Vector3f axis, JointLimit limit, double damping = 0.0)
-        : JointParam(JointParamType::Prismatic, 1, 1), axis_(axis.normalized()), limit_(limit), damping_(damping) {}
+    static constexpr JointParamType type = JointParamType::Prismatic;
+    static constexpr int dof = 1;
+    static constexpr int config_length = 1;
+
+    explicit PrismaticJointParam(Eigen::Vector3f axis, JointLimit limit = {}, double damping = 0.0)
+        : axis_(axis.normalized()), limit_(limit), damping_(damping) {}
     const Eigen::Vector3f &axis() const { return axis_; }
     const JointLimit &limit() const { return limit_; }
     double damping() const { return damping_; }
@@ -84,24 +82,57 @@ private:
     double damping_;
 };
 
-class PlanarJointParam : public JointParam {
+class PlanarJointParam {
 public:
-    explicit PlanarJointParam(Eigen::Vector3f normal)
-        : JointParam(JointParamType::Planar, 2, 2), normal_(normal.normalized()) {}
+    static constexpr JointParamType type = JointParamType::Planar;
+    static constexpr int dof = 2;
+    static constexpr int config_length = 2;
+
+    explicit PlanarJointParam(Eigen::Vector3f normal) : normal_(normal.normalized()) {}
     const Eigen::Vector3f &normal() const { return normal_; }
 
 private:
     Eigen::Vector3f normal_;
 };
 
-class SphericalJointParam : public JointParam {
+class SphericalJointParam {
 public:
-    SphericalJointParam() : JointParam(JointParamType::Spherical, 3, 4) {}
+    static constexpr JointParamType type = JointParamType::Spherical;
+    static constexpr int dof = 3;
+    static constexpr int config_length = 4;
 };
 
-class FloatingJointParam : public JointParam {
+class FloatingJointParam {
 public:
-    FloatingJointParam() : JointParam(JointParamType::Floating, 6, 7) {}
+    static constexpr JointParamType type = JointParamType::Floating;
+    static constexpr int dof = 6;
+    static constexpr int config_length = 7;
+};
+
+/// How a joint moves, as plain data a world component can hold.
+class JointParam {
+public:
+    using Kind = std::variant<FixedJointParam, RevoluteJointParam, ContinuousJointParam, PrismaticJointParam,
+                              PlanarJointParam, SphericalJointParam, FloatingJointParam>;
+
+    JointParam() = default;
+    template <typename T, typename = std::enable_if_t<std::is_constructible_v<Kind, T>>>
+    JointParam(T kind) : kind_(std::move(kind)) {}
+
+    JointParamType type() const {
+        return std::visit([](const auto &kind) { return std::decay_t<decltype(kind)>::type; }, kind_);
+    }
+    int dof() const {
+        return std::visit([](const auto &kind) { return std::decay_t<decltype(kind)>::dof; }, kind_);
+    }
+    int configLength() const {
+        return std::visit([](const auto &kind) { return std::decay_t<decltype(kind)>::config_length; }, kind_);
+    }
+    /// The parameters when the joint is a `T`; null otherwise.
+    template <typename T> const T *as() const { return std::get_if<T>(&kind_); }
+
+private:
+    Kind kind_;
 };
 
 } // namespace kinematics

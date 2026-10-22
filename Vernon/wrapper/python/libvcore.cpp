@@ -226,17 +226,12 @@ PYBIND11_MODULE(libvcore, m) {
         .def("subscribe", &vn::PyEventBundle::subscribe)
         .def("publish", &vn::PyEventBundle::publish)
         .def("unsubscribe", &vn::PyEventBundle::unsubscribe);
-    py::class_<vn::PyObject>(m, "PyObject").def(py::init<std::string>());
-    py::class_<vn::PyCamera>(m, "PyCamera").def(py::init<>());
-    py::class_<vn::PyPerspectiveCamera, vn::PyCamera>(m, "PyPerspectiveCamera")
-        .def(py::init<const Eigen::Ref<const Eigen::VectorXd> &, const Eigen::Ref<const Eigen::VectorXd> &, vn::f32,
-                      vn::f32, vn::f32, const Eigen::Ref<const Eigen::VectorXd> &>());
-    py::class_<vn::PyOrthographicCamera, vn::PyCamera>(m, "PyOrthographicCamera")
-        .def(py::init<const Eigen::Ref<const Eigen::VectorXd> &, const Eigen::Ref<const Eigen::VectorXd> &, vn::f32,
-                      vn::f32, vn::f32, vn::f32, vn::f32, vn::f32, const Eigen::Ref<const Eigen::VectorXd> &>());
-    py::class_<vn::PyRobot, vn::PyObject>(m, "PyRobot")
-        .def(py::init<>())
+    py::class_<vn::PyRobot>(m, "PyRobot")
+        // The scene must outlive the robot, which destroys its entities in the scene's world.
+        .def(py::init<vn::PyScene *>(), py::arg("scene") = nullptr, py::keep_alive<1, 2>())
         .def("importFromURDF", &vn::PyRobot::importFromURDF)
+        .def("degreeOfFreedom", &vn::PyRobot::degreeOfFreedom)
+        .def("configLength", &vn::PyRobot::configLength)
         .def("computeJointTorqueRegressor", &vn::PyRobot::computeJointTorqueRegressor);
     py::class_<vn::PyLandscape>(m, "PyLandscape")
         .def(py::init<vn::f64, vn::u32, vn::u32>())
@@ -255,12 +250,11 @@ PYBIND11_MODULE(libvcore, m) {
         .def("bakeAncestors", &vn::PyPlanet::bakeAncestors);
     py::class_<vn::PyScene>(m, "PyScene")
         // The scene's GPU state must go before the GUI's application shuts the graphics runtime down.
-        .def(py::init<std::string, vn::PyGUI *>(), py::keep_alive<1, 3>())
-        .def("addObject", &vn::PyScene::addObject)
-        .def("addCamera", &vn::PyScene::addCamera)
+        .def(py::init<vn::PyGUI *>(), py::keep_alive<1, 2>())
+        .def("setCamera", &vn::PyScene::setCamera)
         .def("render", &vn::PyScene::render);
     py::class_<vn::PyPlanetActor>(m, "PyPlanetActor")
-        // The planet and the scene must outlive the actor, which removes its objects from the scene when it goes.
+        // The planet and the scene must outlive the actor, which destroys its entities in the scene's world.
         .def(py::init<vn::PyPlanet *, vn::PyScene *>(), py::keep_alive<1, 2>(), py::keep_alive<1, 3>())
         .def("update", &vn::PyPlanetActor::update)
         .def("setTileSelection", &vn::PyPlanetActor::setTileSelection)

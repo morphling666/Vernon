@@ -1,5 +1,7 @@
 #include "py_scene.h"
-#include "render/camera.h"
+#include "scene/imported_scene.h"
+#include "scene/render_components.h"
+#include "scene/world_render_bridge.h"
 #include "utils/format.hpp"
 
 #include <array>
@@ -12,9 +14,18 @@ namespace {
 constexpr std::array<u32, 2> initial_viewport_extent{1280, 720};
 constexpr const char *visualizer_window_name = "Visualizer";
 
+utils::RigidTransform<f64, 3> lookAt(const Eigen::Vector3d &eye, const Eigen::Vector3d &focus,
+                                     const Eigen::Vector3d &up) {
+    auto pose = cameraLookAt(eye, focus, up);
+    if (!pose) {
+        throw std::runtime_error(pose.unwrap_err());
+    }
+    return std::move(pose).unwrap();
+}
+
 } // namespace
 
-PyScene::PyScene(std::string name, PyGUI *py_gui) : scene_(std::move(name)) {
+PyScene::PyScene(PyGUI *py_gui) {
     setupScene();
     setupUI(py_gui->getGUI());
     py_gui->getDockSpace().dockWindow(visualizer_window_name);
@@ -22,41 +33,29 @@ PyScene::PyScene(std::string name, PyGUI *py_gui) : scene_(std::move(name)) {
 
 PyScene::~PyScene() = default;
 
-void PyScene::addObject(PyObject *obj) { scene_.addObject(obj->getObject()); }
-
-void PyScene::addCamera(PyCamera *camera) {
-    // default actiavte in python scene
-    CameraId id = scene_.addCamera(camera->getCamera());
-    scene_.activeCameraById(id);
+void PyScene::setCamera(const Eigen::Vector3d &eye, const Eigen::Vector3d &focus, const Eigen::Vector3d &up, f64 fov,
+                        f64 near, f64 far) {
+    world_.set(camera_, ParentFromLocal{{}, lookAt(eye, focus, up)}).expect("the scene's camera is alive");
+    world_.set(camera_, CameraLens{fov, near, far}).expect("the scene's camera is alive");
 }
 
 void PyScene::render() {
-    auto rendered = viewport_->render();
+    auto rendered = viewport_->render(camera_);
     if (!rendered) {
         throw std::runtime_error(rendered.unwrap_err());
     }
 }
 
 void PyScene::setupScene() {
-    std::shared_ptr<DirectionalLight> sun_light =
-        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, 1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
-    scene_.addLight(sun_light);
+    world_.addView<TransformHierarchy>();
+    const world::Entity sun = spawnPart(
+        world_, "sun", {}, lookAt(Eigen::Vector3d::Zero(), Eigen::Vector3d(0, 1, -1), Eigen::Vector3d::UnitZ()));
+    world_.set(sun, Sunlight{Eigen::Vector3f::Constant(0.5F)}).expect("the sun is alive");
+    camera_ = spawnPart(world_, "camera", {},
+                        lookAt(Eigen::Vector3d(0, -2, 0), Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitZ()));
+    world_.set(camera_, CameraLens{}).expect("the camera is alive");
 
-    float z_near = 0.1f;
-    float z_far = 1000.0f;
-    // default camera
-    PerspCameraParam param;
-    param.eye = Eigen::Vector3f(0.0f, -2.0f, 0.0f);
-    param.focus = Eigen::Vector3f(0, 0, 0);
-    param.width = static_cast<float>(initial_viewport_extent[0]);
-    param.height = static_cast<float>(initial_viewport_extent[1]);
-    param.z_near = z_near;
-    param.z_far = z_far;
-    auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
-    CameraId id = scene_.addCamera(default_camera);
-    scene_.activeCameraById(id);
-
-    auto viewport = SceneViewport::create(scene_, initial_viewport_extent, "cubemaps/skybox");
+    auto viewport = SceneViewport::create(world_, initial_viewport_extent, "cubemaps/skybox");
     if (!viewport) {
         throw std::runtime_error(viewport.unwrap_err());
     }
@@ -72,10 +71,6 @@ void PyScene::setupUI(GUI &gui) {
     window->addWheelEventHandler([this](const WheelEvent &event) { std::cout << "wheel event" << std::endl; });
 
     window->subscribe<ResizeEvent>([this, &gui](const ResizeEvent &event) {
-        float width = event.new_size.x();
-        float height = event.new_size.y();
-        auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene_.getActiveCamera());
-        camera->setPerspective(M_PI / 4, width, height, camera->zNear(), camera->zFar());
         const Eigen::Vector2f resolution = event.new_size.cwiseProduct(gui.dpi()).cwiseMax(1.0F);
         auto resized = viewport_->resize({static_cast<u32>(resolution.x()), static_cast<u32>(resolution.y())});
         if (!resized) {

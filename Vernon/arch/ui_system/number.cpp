@@ -26,8 +26,8 @@ template <int DIM> void NumberElement<DIM>::publishEvents(bool is_update) {
         // begin
     }
 
-    if (is_update) {
-        // live update
+    if (is_update && edit_handler) {
+        edit_handler(value_);
     }
 
     if (ImGui::IsItemDeactivatedAfterEdit()) {

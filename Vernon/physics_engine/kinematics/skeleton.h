@@ -1,61 +1,40 @@
 #ifndef SKELETON_H
 #define SKELETON_H
 
-#include "joint.h"
 #include "kinematic_graph.h"
-#include "link.h"
-#include "transmission.h"
+#include "physics_engine/body_inertia.h"
 
 namespace vernon {
 namespace physics {
 namespace kinematics {
 
+/// A multibody's links as the bones of a kinematic graph, each with its inertia. Bone 0 is the massless base named
+/// `world`; `finalize` joins every link without a parent joint to it by a floating joint.
 class Skeleton {
 public:
+    inline static const std::string base_link{"world"};
+
     Skeleton();
 
     int degreeOfFreedom() const { return kinematic_graph_.degreeOfFreedom(); }
     int configLength() const { return kinematic_graph_.configLength(); }
 
-    void addLink(const std::shared_ptr<Link> &link);
-    void addJoint(const std::shared_ptr<Joint> &joint);
-    void addActuator(const std::shared_ptr<Actuator> &actuator);
+    /// The link's bone origin in the graph is its center of mass.
+    void addLink(const std::string &name, const BodyInertia &inertia);
+    /// `rest` is the joint's frame, which is also its child link's frame, in the parent link's frame at rest.
+    void addJoint(const std::string &name, const std::string &parent_link, const std::string &child_link,
+                  JointParam param, const JointPose &rest = {});
     void finalize();
-    /// Places every joint in its parent frame at configuration `q`.
-    void pose(const Eigen::VectorXd &q);
 
-    std::unordered_map<std::string, std::shared_ptr<Joint>> &joints() { return joints_; }
-    std::unordered_map<std::string, std::shared_ptr<Link>> &links() { return links_; }
+    [[nodiscard]] const BodyInertia &boneInertia(int bone_id) const { return bone_inertias_.at(bone_id); }
 
-    Joint *getJointByName(const std::string &name);
-    Joint *getJointById(int id);
-    Link *getLinkByName(const std::string &name);
-    Link *getLinkById(int id);
-
-    [[nodiscard]] const Joint *getJointByName(const std::string &name) const;
-    [[nodiscard]] const Joint *getJointById(int id) const;
-    [[nodiscard]] const Link *getLinkByName(const std::string &name) const;
-    [[nodiscard]] const Link *getLinkById(int id) const;
-
-    // Topology accessors (replace former public members)
-    const std::string &jointIndex(int id) const { return kinematic_graph_.jointName(id); }
-    const std::string &linkIndex(int id) const { return kinematic_graph_.boneName(id); }
-    int parentLink(int link_id) const { return kinematic_graph_.parentBone(link_id); }
-    const std::vector<int> &childrenLinks(int link_id) const { return kinematic_graph_.childBones(link_id); }
-    int predLinkOfJoint(int joint_id) const { return kinematic_graph_.predBoneOfJoint(joint_id); }
-    int succLinkOfJoint(int joint_id) const { return kinematic_graph_.succBoneOfJoint(joint_id); }
-    const utils::DirectedGraph<std::string, std::string> &connectGraph() const {
-        return kinematic_graph_.connectGraph();
-    }
-
-    KinematicGraph &kinematicGraph() { return kinematic_graph_; }
     const KinematicGraph &kinematicGraph() const { return kinematic_graph_; }
 
 private:
-    std::unordered_map<std::string, std::shared_ptr<Joint>> joints_;
-    std::unordered_map<std::string, std::shared_ptr<Link>> links_;
-    std::unordered_map<std::string, std::shared_ptr<Actuator>> actuators_;
     KinematicGraph kinematic_graph_;
+    std::unordered_map<std::string, BodyInertia> link_inertias_;
+    /// By bone id; filled by `finalize`, which numbers the bones.
+    std::vector<BodyInertia> bone_inertias_;
 };
 
 } // namespace kinematics

@@ -88,7 +88,8 @@ enum class FootId { FrontLeft, FrontRight, BackLeft, BackRight };
 /// \brief little dog, foot id 0~3 will be FL,FR, BL, BR
 class LittleDog : public robotics::Robot {
 public:
-    LittleDog();
+    /// Spawns the robot in `world`, which must outlive it.
+    explicit LittleDog(world::World &world);
     /// \brief hip location
     Eigen::Vector3d getHipLocation(FootId foot_id) const;
     Eigen::Vector3d getContact(FootId foot_id) const;
@@ -96,7 +97,7 @@ public:
 
     void setFootGeneralizedForce(const std::unordered_map<int, Eigen::Vector3d> &force_map);
 
-    void update(const std::vector<ObjectCollision> &collisions) override;
+    void update(const std::vector<physics::ColliderContact> &contacts) override;
 
     [[nodiscard]] const std::array<Eigen::Vector3d, foot_num> &footPosition() const;
     [[nodiscard]] EstimatedState estimateCurrentState() const;
@@ -107,6 +108,8 @@ public:
 
 private:
     [[nodiscard]] Option<FootId> getFootId(const std::string &foot_name) const;
+    /// The bone of the link named `name`.
+    [[nodiscard]] int linkBone(const std::string &name) const;
 
     Eigen::VectorXd init_config_;
     Locomotion locomotion_;

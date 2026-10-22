@@ -4,7 +4,7 @@
 #include "render/material/asset/surface_material.h"
 #include "render/texture/asset/texture_asset.h"
 #include "render/texture/texture.h"
-#include "scene/component/mesh_component.h"
+#include "scene/render_components.h"
 
 #include <filesystem>
 #include <string_view>

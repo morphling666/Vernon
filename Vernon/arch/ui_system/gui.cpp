@@ -2,7 +2,6 @@
 #include "arch/asset_bootstrap.h"
 #include "asset/asset_service.h"
 #include "backends/runtime.h"
-#include "editor/module_lib.h"
 #include "env.h"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
@@ -54,8 +53,6 @@ GUI::GUI(std::string name, int width, int height, const GUIConfig &config) : con
         VERNON_PANIC("Failed to install the UI renderer: {}", renderer.unwrap_err());
     }
     renderer_ = std::move(renderer).unwrap();
-    // load builtin module
-    ModuleLib::instance().loadBuiltin();
 
     // build cursor here
     buildElement<MouseCursor>(40, 40);

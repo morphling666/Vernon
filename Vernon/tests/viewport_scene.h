@@ -4,12 +4,14 @@
 #include "geometry/surface_mesh/shapes.h"
 #include "render/material/asset/surface_material.h"
 #include "render/readback.h"
+#include "scene/imported_scene.h"
+#include "scene/mesh_build.h"
+#include "scene/scene_viewport.h"
 #include "tests/common.h"
 
 #include <gtest/gtest.h>
 
 #include <memory>
-#include <vector>
 
 namespace vernon {
 
@@ -23,55 +25,52 @@ protected:
     static constexpr u32 offset = 15;
 
     void SetUp() override {
-        PerspCameraParam param;
-        param.eye = Eigen::Vector3f(0.0F, 10.0F, 0.0F);
-        param.focus = Eigen::Vector3f::Zero();
-        param.width = static_cast<f32>(size);
-        param.height = static_cast<f32>(size);
-        scene_.addCamera(std::make_shared<PerspectiveCamera>(param, -Eigen::Vector3f::UnitZ()));
-        auto created = Viewport::create(scene_, {size, size}, "cubemaps/skybox");
+        world_.addView<TransformHierarchy>();
+        camera_ = spawnPart(
+            world_, "camera", {},
+            cameraLookAt(Eigen::Vector3d(0.0, 10.0, 0.0), Eigen::Vector3d::Zero(), -Eigen::Vector3d::UnitZ()).unwrap());
+        ASSERT_TRUE(world_.set(camera_, CameraLens{}));
+        auto created = Viewport::create(world_, {size, size}, "cubemaps/skybox");
         ASSERT_TRUE(created) << created.unwrap_err();
         viewport_ = std::move(created).unwrap();
-        left_ = addPlane({-2.0F, 0.0F, 0.0F});
-        right_ = addPlane({2.0F, 0.0F, 0.0F});
+        left_ = addPlane({-2.0, 0.0, 0.0});
+        right_ = addPlane({2.0, 0.0, 0.0});
     }
 
     void TearDown() override { viewport_.reset(); }
 
-    static std::shared_ptr<Object> plane(const Eigen::Vector3f &position) {
-        auto object = std::make_shared<Object>();
-        auto *component = object->addGeometryComponent<MeshComponent>();
-        auto built = component->build(geometry::planeMesh(2.0F, 2.0F));
-        EXPECT_TRUE(built) << built.unwrap_err();
+    static MaterialRef planeMaterial() {
         render::material::UnlitMaterialDesc desc;
         desc.color = Eigen::Vector4f(0.25F, 0.5F, 0.75F, 1.0F);
         auto material = render::material::makeUnlitMaterial(desc);
         EXPECT_TRUE(material) << material.unwrap_err();
-        if (material) {
-            component->setMaterial(std::make_shared<const render::material::MaterialInstance>(material.unwrap()));
-        }
-        object->translate(position);
-        return object;
+        return material ? std::make_shared<const render::material::MaterialInstance>(material.unwrap()) : nullptr;
     }
 
-    Object *addPlane(const Eigen::Vector3f &position) {
-        objects_.push_back(plane(position));
-        scene_.addObject(objects_.back(), false);
-        return objects_.back().get();
+    /// An entity drawing a plane at `position` in `parent`'s space, owned by it; in world space for none.
+    world::Entity addPlane(const Eigen::Vector3d &position, world::Entity parent = {}) {
+        auto mesh = addMesh(geometry::planeMesh(2.0F, 2.0F));
+        EXPECT_TRUE(mesh) << mesh.unwrap_err();
+        const world::Entity entity =
+            spawnPart(world_, "plane", parent, utils::RigidTransform<f64, 3>::from({}, position).unwrap());
+        if (mesh) {
+            EXPECT_TRUE(world_.set(entity, MeshRenderer{std::move(mesh).unwrap(), {{0, planeMaterial()}}}));
+        }
+        return entity;
     }
 
     void render() {
-        auto rendered = viewport_->render();
+        auto rendered = viewport_->render(camera_);
         ASSERT_TRUE(rendered) << rendered.unwrap_err();
         auto valid = viewport_->validate();
         ASSERT_TRUE(valid) << valid.unwrap_err();
     }
 
-    /// Null where nothing is picked.
-    Object *pick(u32 column, u32 row) {
+    /// The entity drawn at the pixel; null where none was.
+    world::Entity pick(u32 column, u32 row) {
         auto picked = viewport_->pick({column, row});
         EXPECT_TRUE(picked) << picked.unwrap_err();
-        return picked ? picked.unwrap().value_or(nullptr) : nullptr;
+        return picked ? picked.unwrap().value_or(world::Entity{}) : world::Entity{};
     }
 
     cv::Mat display() {
@@ -81,11 +80,11 @@ protected:
         return captured ? std::move(captured).unwrap() : cv::Mat(size, size, CV_8UC4, cv::Scalar::all(0));
     }
 
-    Scene scene_;
+    world::World world_;
+    world::Entity camera_;
     std::unique_ptr<Viewport> viewport_;
-    std::vector<std::shared_ptr<Object>> objects_;
-    Object *left_{nullptr};
-    Object *right_{nullptr};
+    world::Entity left_;
+    world::Entity right_;
 };
 
 } // namespace vernon

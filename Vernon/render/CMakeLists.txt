@@ -64,8 +64,6 @@ target_include_directories(VernonRenderFrame PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
 target_link_libraries(VernonRenderFrame PUBLIC VernonRenderMaterial VernonRenderScene)
 
 set(RENDER_SOURCE
-    ${CMAKE_CURRENT_SOURCE_DIR}/camera.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/light/light.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/render_asset_providers.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/texture/asset/texture_asset_provider.cpp
     PARENT_SCOPE)

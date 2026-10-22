@@ -1,6 +1,4 @@
-#include "physics_engine/kinematics/joint.h"
 #include "physics_engine/kinematics/kinematic_graph.h"
-#include "physics_engine/kinematics/link.h"
 #include "physics_engine/kinematics/skeleton.h"
 #include "physics_engine/kinematics_result.h"
 #include <gtest/gtest.h>
@@ -10,114 +8,44 @@ using namespace vernon::physics::kinematics;
 
 namespace {
 
+BodyInertia unitLink(const Eigen::Vector3d &center) { return {1.0, Eigen::Matrix3d::Identity(), center}; }
+
+JointPose translation(const Eigen::Vector3d &offset) { return JointPose::from({}, offset).expect("finite"); }
+
 std::shared_ptr<Skeleton> makeFixedBaseTwoRevolute() {
     auto sk = std::make_shared<Skeleton>();
-    auto world = std::make_shared<Link>("world");
-    world->setInertia(Eigen::Matrix3d::Zero());
-    world->setMass(10);
-
-    auto link1 = std::make_shared<Link>("link1");
-    link1->setInertia(Eigen::Matrix3d::Identity());
-    link1->setMass(1.0);
-    link1->setRelativeFrame(Eigen::Vector3f(0, 0, -1));
-
-    auto link2 = std::make_shared<Link>("link2");
-    link2->setInertia(Eigen::Matrix3d::Identity());
-    link2->setMass(1.0);
-    link2->setRelativeFrame(Eigen::Vector3f(0, 0, -1));
-
-    auto j1 = std::make_shared<RevoluteJoint>("joint1", Eigen::Vector3f(0, 1, 0));
-    j1->setChildParentLink("link1", "world");
-    auto j2 = std::make_shared<RevoluteJoint>("joint2", Eigen::Vector3f(1, 0, 0));
-    j2->setRelativeFrame(Eigen::Vector3f(0, 0, -1));
-    j2->setChildParentLink("link2", "link1");
-
-    sk->addLink(world);
-    sk->addLink(link1);
-    sk->addLink(link2);
-    sk->addJoint(j1);
-    sk->addJoint(j2);
+    sk->addLink("link1", unitLink({0, 0, -1}));
+    sk->addLink("link2", unitLink({0, 0, -1}));
+    sk->addJoint("joint1", "world", "link1", RevoluteJointParam(Eigen::Vector3f(0, 1, 0)));
+    sk->addJoint("joint2", "link1", "link2", RevoluteJointParam(Eigen::Vector3f(1, 0, 0)), translation({0, 0, -1}));
     sk->finalize();
     return sk;
 }
 
 std::shared_ptr<Skeleton> makeChainWithFixedJoint() {
     auto sk = std::make_shared<Skeleton>();
-    auto world = std::make_shared<Link>("world");
-    world->setInertia(Eigen::Matrix3d::Zero());
-    world->setMass(1);
-
-    auto link1 = std::make_shared<Link>("link1");
-    link1->setInertia(Eigen::Matrix3d::Identity());
-    link1->setMass(1.0);
-    link1->setRelativeFrame(Eigen::Vector3f(0, 0, -1));
-
-    auto j1 = std::make_shared<FixedJoint>("fixed_joint");
-    j1->setChildParentLink("link1", "world");
-
-    sk->addLink(world);
-    sk->addLink(link1);
-    sk->addJoint(j1);
+    sk->addLink("link1", unitLink({0, 0, -1}));
+    sk->addJoint("fixed_joint", "world", "link1", FixedJointParam{});
     sk->finalize();
     return sk;
 }
 
 std::shared_ptr<Skeleton> makeSphericalChain() {
     auto sk = std::make_shared<Skeleton>();
-    auto world = std::make_shared<Link>("world");
-    world->setInertia(Eigen::Matrix3d::Zero());
-    world->setMass(10);
-
-    auto link1 = std::make_shared<Link>("link1");
-    link1->setInertia(Eigen::Matrix3d::Identity());
-    link1->setMass(1.0);
-    link1->setRelativeFrame(Eigen::Vector3f(0, 0, -0.5f));
-
-    auto j1 = std::make_shared<SphericalJoint>("ball");
-    j1->setChildParentLink("link1", "world");
-
-    sk->addLink(world);
-    sk->addLink(link1);
-    sk->addJoint(j1);
+    sk->addLink("link1", unitLink({0, 0, -0.5}));
+    sk->addJoint("ball", "world", "link1", SphericalJointParam{});
     sk->finalize();
     return sk;
 }
 
-// Shared parent so finalize() + setTransformParent pointers stay valid for the whole test process.
-vernon::Object g_floating_chain_anchor("floating_chain_anchor");
-
 std::shared_ptr<Skeleton> makeFloatingBaseTwoRevolute() {
     auto sk = std::make_shared<Skeleton>();
-    auto body = std::make_shared<Link>("body");
-    body->setInertia(Eigen::Matrix3d::Zero());
-    body->setMass(10);
-
-    auto link1 = std::make_shared<Link>("link1");
-    link1->setInertia(Eigen::Matrix3d::Identity());
-    link1->setMass(1.0);
-    link1->setRelativeFrame(Eigen::Vector3f(0, 0, -1));
-
-    auto link2 = std::make_shared<Link>("link2");
-    link2->setInertia(Eigen::Matrix3d::Identity());
-    link2->setMass(1.0);
-    link2->setRelativeFrame(Eigen::Vector3f(0, 0, -1));
-
-    auto joint1 = std::make_shared<RevoluteJoint>("joint1", Eigen::Vector3f(0, 1, 0));
-    joint1->setChildParentLink("link1", "body");
-    auto joint2 = std::make_shared<RevoluteJoint>("joint2", Eigen::Vector3f(1, 0, 0));
-    joint2->setRelativeFrame(Eigen::Vector3f(0, 0, -1));
-    joint2->setChildParentLink("link2", "link1");
-
-    sk->addLink(body);
-    sk->addLink(link1);
-    sk->addLink(link2);
-    sk->addJoint(joint1);
-    sk->addJoint(joint2);
+    sk->addLink("body", BodyInertia{10.0, Eigen::Matrix3d::Identity()});
+    sk->addLink("link1", unitLink({0, 0, -1}));
+    sk->addLink("link2", unitLink({0, 0, -1}));
+    sk->addJoint("joint1", "body", "link1", RevoluteJointParam(Eigen::Vector3f(0, 1, 0)));
+    sk->addJoint("joint2", "link1", "link2", RevoluteJointParam(Eigen::Vector3f(1, 0, 0)), translation({0, 0, -1}));
     sk->finalize();
-
-    // Same pattern as robotics::Robot::build: world link and base joint are siblings under one Object.
-    sk->getLinkById(0)->setTransformParent(&g_floating_chain_anchor);
-    sk->getJointById(1)->setTransformParent(&g_floating_chain_anchor);
     return sk;
 }
 
@@ -145,7 +73,7 @@ TEST(KinematicGraphTest, BoneOriginsAreTheLinksInTheirJointFrames) {
     }
 }
 
-TEST(KinematicGraphTest, LocalPosesComposeIntoTheForwardKinematicsFrames) {
+TEST(KinematicGraphTest, BasePosesAreTheForwardKinematicsFrames) {
     auto sk = makeFixedBaseTwoRevolute();
     const auto &kg = sk->kinematicGraph();
     Eigen::VectorXd q(2);
@@ -153,10 +81,8 @@ TEST(KinematicGraphTest, LocalPosesComposeIntoTheForwardKinematicsFrames) {
 
     const auto fk = kg.forwardKinematics(q, Eigen::VectorXd::Zero(kg.degreeOfFreedom()));
     const std::vector<JointPose> poses = kg.localPoses(q);
-    std::vector<JointPose> world(kg.boneCount());
+    const std::vector<JointPose> world = kg.basePoses(q);
     for (int i = 1; i < kg.boneCount(); ++i) {
-        const int parent = kg.parentBone(i);
-        world[i] = parent > 0 ? world[parent] * poses[i] : poses[i];
         // X[0][i] maps base motion into body i: its rotation block is the body's world rotation transposed, and its
         // lower block is -E * skew(r) for the body's world origin r.
         const Eigen::Matrix3d E = fk.X[0][i].block<3, 3>(0, 0);
@@ -304,7 +230,7 @@ TEST(KinematicGraphTest, FKResultTauZeroForKinematicsOnly) {
     auto &kg = sk->kinematicGraph();
 
     Eigen::VectorXd q(2);
-    q << M_PI / 4, -M_PI / 6;
+    q << EIGEN_PI / 4, -EIGEN_PI / 6;
     Eigen::VectorXd gv = Eigen::VectorXd::Zero(2);
 
     auto fk = kg.forwardKinematics(q, gv);
@@ -375,18 +301,14 @@ TEST(KinematicGraphTest, FloatingBasePoseMovesBody) {
     ASSERT_EQ(kg.degreeOfFreedom(), 8);
     ASSERT_EQ(kg.configLength(), 9);
 
-    Eigen::VectorXd q0 = kg.restConfiguration();
-    sk->pose(q0);
-    Eigen::Vector3f p0 = sk->getLinkByName("body")->frame().worldOrigin();
+    const int body = kg.succBoneOfJoint(kg.getJointId("world_base_joint_0"));
+    ASSERT_EQ(kg.boneName(body), "body");
+    Eigen::VectorXd q = kg.restConfiguration();
+    EXPECT_TRUE(kg.basePoses(q)[body].translation().isZero());
 
-    Eigen::VectorXd q1 = q0;
-    q1(4) = 0.5;
-    q1(5) = -0.25;
-    q1(6) = 1.0;
-    sk->pose(q1);
-    Eigen::Vector3f p1 = sk->getLinkByName("body")->frame().worldOrigin();
-
-    EXPECT_GT((p1 - p0).norm(), 1e-3f) << "floating-base translation in q should move body link in world frame";
+    q.segment<3>(4) << 0.5, -0.25, 1.0;
+    EXPECT_TRUE(kg.basePoses(q)[body].translation().isApprox(Eigen::Vector3d(0.5, -0.25, 1.0), 1e-12))
+        << "floating-base translation in q should move the body in the base frame";
 }
 
 TEST(KinematicGraphTest, IntegrationZeroDqNoChange) {
@@ -415,7 +337,7 @@ TEST(KinematicGraphTest, FKNonZeroConfigProducesDifferentTransforms) {
     auto fk_zero = kg.forwardKinematics(Eigen::VectorXd::Zero(kg.configLength()), gv);
 
     Eigen::VectorXd q_nonzero(2);
-    q_nonzero << M_PI / 4, M_PI / 6;
+    q_nonzero << EIGEN_PI / 4, EIGEN_PI / 6;
     auto fk_rot = kg.forwardKinematics(q_nonzero, gv);
 
     bool any_different = false;

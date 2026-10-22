@@ -7,47 +7,48 @@
 
 namespace vernon {
 
-EditorViewport::EditorViewport(Scene &scene, std::unique_ptr<SceneViewport> viewport) : viewport_(std::move(viewport)) {
-    utils::EventBundle::connect<Scene::RemoveObject>(
-        &scene, this, [this](const Scene::RemoveObject &event) { deselectRemoved(*event.obj); });
-}
+EditorViewport::EditorViewport(world::World &world, std::unique_ptr<SceneViewport> viewport)
+    : world_(world), viewport_(std::move(viewport)) {}
 
-Result<std::unique_ptr<EditorViewport>, std::string> EditorViewport::create(Scene &scene, std::array<u32, 2> extent,
-                                                                            const std::string &sky) {
-    auto viewport = SceneViewport::create(scene, extent, sky, {std::make_shared<render::SelectionOutline>()});
+Result<std::unique_ptr<EditorViewport>, std::string>
+EditorViewport::create(world::World &world, std::array<u32, 2> extent, const std::string &sky) {
+    auto viewport = SceneViewport::create(world, extent, sky, {std::make_shared<render::SelectionOutline>()});
     if (!viewport) {
         return Err("editor " + viewport.unwrap_err());
     }
-    return Ok(std::unique_ptr<EditorViewport>(new EditorViewport(scene, std::move(viewport).unwrap())));
+    return Ok(std::unique_ptr<EditorViewport>(new EditorViewport(world, std::move(viewport).unwrap())));
 }
 
-Result<Unit, std::string> EditorViewport::render() {
-    viewport_->bridge().setSelection(selection_);
-    return viewport_->render();
+std::vector<world::Entity> EditorViewport::selection() const {
+    std::vector<world::Entity> alive;
+    std::copy_if(selection_.begin(), selection_.end(), std::back_inserter(alive),
+                 [this](world::Entity entity) { return world_.alive(entity); });
+    return alive;
 }
 
-void EditorViewport::setSelection(std::vector<Object *> objects) {
+void EditorViewport::setSelection(const std::vector<world::Entity> &entities) {
+    for (const world::Entity entity : selection_) {
+        if (world_.alive(entity) && world_.has<Selected>(entity)) {
+            world_.remove<Selected>(entity).expect("the tag is there");
+        }
+    }
     selection_.clear();
-    for (Object *object : objects) {
-        addToSelection(object);
+    for (const world::Entity entity : entities) {
+        addToSelection(entity);
     }
 }
 
-void EditorViewport::addToSelection(Object *object) {
-    selection_.erase(std::remove(selection_.begin(), selection_.end(), object), selection_.end());
-    selection_.push_back(object);
-}
-
-void EditorViewport::deselectRemoved(const Object &removed) {
-    const auto under = [&removed](const Object *object) {
-        for (const utils::Transform3f *node = object; node != nullptr; node = node->parent()) {
-            if (node == &removed) {
-                return true;
-            }
-        }
-        return false;
-    };
-    selection_.erase(std::remove_if(selection_.begin(), selection_.end(), under), selection_.end());
+void EditorViewport::addToSelection(world::Entity entity) {
+    if (!world_.alive(entity)) {
+        return;
+    }
+    const auto found = std::find(selection_.begin(), selection_.end(), entity);
+    if (found != selection_.end()) {
+        selection_.erase(found);
+    } else {
+        world_.set(entity, Selected{}).expect("a living entity takes a tag");
+    }
+    selection_.push_back(entity);
 }
 
 } // namespace vernon

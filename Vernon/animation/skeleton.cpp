@@ -67,10 +67,9 @@ Result<Unit, std::string> Skeleton::build(const world::World &world, const std::
     for (const Joint &joint : joints) {
         const JointPose rest = jointPose(world, joint.entity, !joint.parent);
         if (joint.parent) {
-            kinematic_graph_.addJoint(joint.name, joints[*joint.parent].name, joint.name,
-                                      std::make_unique<SphericalJointParam>(), rest);
+            kinematic_graph_.addJoint(joint.name, joints[*joint.parent].name, joint.name, SphericalJointParam{}, rest);
         } else {
-            kinematic_graph_.addJoint(joint.name, "world", joint.name, std::make_unique<FloatingJointParam>(), rest);
+            kinematic_graph_.addJoint(joint.name, "world", joint.name, FloatingJointParam{}, rest);
         }
     }
     kinematic_graph_.finalize();
