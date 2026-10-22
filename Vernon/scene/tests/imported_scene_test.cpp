@@ -1,6 +1,9 @@
 #include "animation/skin_animation_system.h"
+#include "geometry/surface_mesh/shapes.h"
 #include "physics_engine/jacobian_ik_qp.h"
 #include "scene/imported_scene.h"
+#include "scene/mesh_build.h"
+#include "scene/render_records.h"
 #include "world/name.h"
 #include "world/owned_by.h"
 
@@ -72,8 +75,10 @@ TEST_F(ImportedSceneTest, SpawnPlacesNodesInTheirParentsAndRenderersAtTheirNodes
     scene.nodes.push_back(node("root", none, Rigid::from(about(Vector::UnitZ(), 0.3), Vector(1.0, 0.0, 0.0)).unwrap()));
     scene.nodes.push_back(
         node("child", 0, VectorScale::from({}, Vector::Constant(2.0), Vector(0.0, 1.0, 0.0)).unwrap()));
+    scene.meshes.push_back({"plane", buildGeometry(geometry::planeMesh(1.0F, 1.0F)).unwrap()});
     ImportedRenderer renderer;
     renderer.name = "skinned";
+    renderer.mesh = 0;
     renderer.skin = 0;
     scene.nodes[1].renderers.push_back(renderer);
     scene.skins.push_back({{0, 1}, {Eigen::Matrix4d::Identity()}});
@@ -94,7 +99,8 @@ TEST_F(ImportedSceneTest, SpawnPlacesNodesInTheirParentsAndRenderersAtTheirNodes
     ASSERT_EQ(parts.size(), 1U);
     const Entity drawn = parts.front();
     EXPECT_EQ(world_.get<world::Name>(drawn)->get().value, "skinned");
-    EXPECT_TRUE(world_.has<MeshRenderer>(drawn));
+    ASSERT_TRUE(world_.has<MeshRenderer>(drawn));
+    EXPECT_TRUE(Mesh::cast(world_, world_.get<MeshRenderer>(drawn)->get().mesh));
     EXPECT_EQ(world_.get<ParentFromLocal>(drawn)->get().parent, child);
     EXPECT_TRUE(placement(drawn).isApprox(utils::matrix(scene.rootFromLocal(1))));
     const Skin &skin = world_.get<Skin>(drawn)->get();

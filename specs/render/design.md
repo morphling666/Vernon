@@ -388,67 +388,130 @@ because rasterization is static Program state; it is deferred until assets
 need mirrors, and is best done as a DSL state variant sharing the compiled
 shaders. The shadow pipelines cull nothing, so mirrored proxies already cast.
 
-## Scene render bridge
-
-Replaced in migration step 5 by derived proxies and record mirrors
-(scene/design.md, "Render records").
+## Scene render tables
 
 `RenderTables` (`scene/render_tables.h`) holds the RenderScene,
-GeometryTable and MaterialInstanceTable a FrameGraph draws, and mirrors the
-items of `RenderSource`s into them. A source answers for each of its items:
-mesh, slot materials, proxy transform, selection, joint matrices. Several
-sources may feed one set of tables; today the only one is
-`WorldRenderBridge`, which feeds the world's `MeshRenderer`s:
+GeometryTable and MaterialInstanceTable a FrameGraph draws, mirroring a
+world's mesh and material records and its derived proxies one-to-one
+(scene/design.md, "Render records"). `synchronize` applies the world's
+changes once per frame, so a burst of edits uploads once. A changed mesh
+record is written into its row with `GeometryTable::write` when
+`checkWrite` accepts it and set as a new row otherwise; a material
+change rebuilds no geometry, and a slot without a material record draws
+`materials/default_lit`, loaded once. Not drawn: double-sided (the frame
+culls back faces), mirrored transforms' winding, point and spot lights.
 
-- Change cursors on `MeshRenderer` and `WorldFromLocal` mark materials and
-  transforms. An entity without a world transform has no proxy, so a
-  renderer under an unplaced parent appears once the parent is placed.
-- Selection is `Selected` on the entity or on an owner up its `OwnedBy`
-  chain, and a skin is a `Skin` of joint entities and inverse binds.
+## Geometry kinds
 
-Sources only mark items dirty, and `synchronize` applies the marks once
-per frame, so a burst of edits uploads once. Meshes, selection and skin
-poses are polled for every item. Rows are reference counted:
-one geometry row per mesh resource (keyed by `MeshHandle`, whose copy keeps
-the resource alive, so a freed resource's id cannot alias a live entry) and
-one material row per content key (material id and merged parameters). Each
-`synchronize` compares a resource's registry revision and write count with
-the row: a new revision replaces the geometry, and a write is applied with
-`GeometryTable::write`. A removed item's holdings are released at the
-next `synchronize`, after the frame that drew them, and a destroyed source
-removes all of its items.
+Roadmap step 7 (architecture.md section 6), built. A geometry kind is an
+entry of one process-wide registry instead of a value of an enum, so a new
+kind (point clouds, splats, a plugin's) adds an entry without editing
+`GeometryTable`, `RenderScene` or the scene passes. StaticMesh, SkinnedMesh
+and Terrain are its built-in entries, generalized from the three rather
+than designed from one; each registry (`NamedRegistry`) adds its built-ins
+when it is first used, so they are present before any lookup.
 
-Items hold an immutable `MaterialInstance` per material slot, so a
-material never changes in place, and a material change rebuilds no
-geometry. The tables resolve an item's section materials and their content
-keys only after its source marks its materials, a mesh swap or a new
-revision of its mesh (writes keep the slots); a slot without a material
-draws `materials/default_lit`, loaded once. An item whose section
-keys are unchanged acquires, releases and looks up no material row, which keeps
-an idle frame's sync free of content keys and row hashing (4.6 ms to 0.26 ms at
-1000 boxes). Equal content shares one row whichever instance holds it. Not
-drawn: double-sided (the frame culls back faces), mirrored transforms'
-winding, point and spot lights.
+- **Identity is the DSL vertex group.** An entry is keyed by its vertex
+  group's type identity (`frontend.python.engine.render.shader.geometry:
+  StaticMesh`) and names its surface data group; the pair is the
+  `GEOMETRY` variant of every material Program. `GEOMETRY_KINDS` in
+  `geometry.py` stays the list the cooker builds variants for. Rows and
+  keys hold a `GeometryKindId`, the address of the registered entry, so
+  comparing kinds compares pointers; `geometryKind(name)` finds one and
+  names an unregistered kind in its error, and a Program without the
+  kind's variant fails its pipeline preparation naming the kind.
+  `makeGeometry` refuses a kind that is not the registered entry of its
+  name (unregistered, or an impostor of a taken name), so validating a row
+  refuses it too. `material::GeometryIdentity` stays in the material
+  library, which does not link the scene library;
+  `geometryIdentity(kind)` in `geometry_kind_passes.h` converts.
+- **Two halves, one name.** The CPU half (`render/scene/geometry_kind.h`)
+  checks a description and derives a row: its sections, bind bounds and
+  payload; it says whether a row can be written in place, which instance
+  data a proxy of it needs and its bounds under that data, and which mesh
+  attributes cooking must produce (`mesh_build`'s requirements). The frame
+  half (`render/frame/geometry_kind_passes.h`) mirrors a row to the device
+  and binds it. They register separately under the same name because
+  `GeometryTable` must not depend on the frame graph; a row whose kind has
+  no frame half, or whose frame half makes no state, fails the frame's
+  synchronization naming the kind.
+- **Rows keep their input and a derived payload.** A description is the
+  kind, the usage and a kind-defined input (`MeshInput{mesh}`,
+  `TerrainInput{patch}`), with `meshGeometry`, `skinnedMeshGeometry` and
+  `terrainGeometry` making the built-in ones. `Geometry` keeps the kind,
+  the input, the sections, bind bounds, usage and write count, plus a
+  `GeometryPayload` the kind derives from the input and only it reads: the
+  representative-corner indices and, skinned, the per-joint bounds for the
+  mesh kinds; none for terrain. The input stays on the row so a
+  description is recoverable (`describe`) and validation rebuilds the row
+  from it and compares sections, bounds and payload (`samePayload`).
+  `inputAs<T>()` and `payloadAs<T>()` check the type before handing it
+  out; `geometryMesh` and `geometryPatch` read the built-in inputs.
+- **Writes in place are the kind's call.** `checkWrite` requires both rows
+  Dynamic and of one kind, then asks the kind; a kind that is not
+  `dynamic()` makes no Dynamic rows. StaticMesh is the only dynamic
+  built-in, accepting a mesh with the same corner points and sections.
+- **Proxies carry kind-defined instance data.** `RenderProxy::instance` is
+  a `std::shared_ptr<const GeometryInstance>` that validates itself, and
+  the kind's `instanceBounds` decides whether it is required: a kind
+  without instance data refuses one, SkinnedMesh requires a `SkinPose`.
+  It is immutable once shared, so mirrors and `DrawnProxy` comparison key
+  it by address, and a derivation reuses the previous pose when its bones
+  are equal. `setInstance` marks `ProxyDirty::Instance`. Deriving a
+  `SkinPose` from a `Skin` stays in the scene, which knows the component.
+- **The frame half owns its device state.** For each row it makes a
+  `GeometryRowMirror` that draws a section, returns the geometry set a
+  proxy draws with (built per proxy for kinds with instance data, as
+  SkinnedMesh's pose sets are), returns the color passes' surface data set,
+  takes a Dynamic row's writes in place and validates itself. State shared
+  across rows of a kind, such as terrain grids by resolution, lives in a
+  per-`ScenePasses` `GeometryKindState` the entry makes when a row of the
+  kind is first mirrored; it also drops the per-proxy mirrors of removed
+  proxies. The scene passes keep the pipelines, keyed by (pass, bundle,
+  kind id), the material and object sets, culling and draw order; a kind
+  reaches pipelines and the material resources through the
+  `GeometryPassContext` it is given. The entry declares whether its color
+  draws bind a surface data set, which the passes' validation checks each
+  row and draw against. `SceneTelemetry::instance_uploads` counts the
+  per-proxy sets built.
+- **A skinned proxy's set is current while its pose and its row's buffers
+  are.** The pose mirror holds both and compares them by address, so a new
+  revision of the row, which makes new buffers, rebuilds the set under an
+  unchanged pose, and neither address can be reused while it is compared.
+- **Cooking requirements move to the kind.** `buildMesh` still chooses
+  SkinnedMesh exactly when a mesh has joint influences, and resolves the
+  attributes the chosen kind requires. Matching a kind's optional extra
+  streams against the attributes a surface reads (architecture.md section
+  6) waits for the first kind with extra streams.
+
+Built in two slices, each leaving the suite green: (1) the CPU registry,
+kind-defined payloads and instance data, with the scene passes still
+branching on the three built-in ids; (2) the frame halves
+(`mesh_geometry_passes`, `terrain_geometry_passes`), deleting the per-kind
+members of the geometry mirror and the kind switches of the scene passes.
+The scene passes name StaticMesh only for their own variant: pass-wide
+placeholders and the material and object sets are shaped against it.
 
 ## Skinned meshes
 
-`GeometryKind::SkinnedMesh` is a static mesh plus four joint influences per
+The SkinnedMesh kind is a static mesh plus four joint influences per
 vertex (glTF JOINTS_0 / WEIGHTS_0; later sets are dropped). Weights must be
 non-negative and sum to one within 1e-5; producers renormalize, since glTF
 quantizes them to 8 or 16 bits. The geometry is shared, so the pose lives on
 the proxy: an immutable `SkinPose` of row-major joint matrices that map bind
 pose into the proxy's local space. A consumer compares poses by pointer and
 holds the one it mirrors, so an unchanged pose costs no upload and a freed
-pose's address cannot alias a live one. `setPose` marks `ProxyDirty::Pose`.
+pose's address cannot alias a live one. The pose is the proxy's instance
+(see "Geometry kinds").
 
 Posed bounds are the union of each joint's transformed box over the drawn
 vertices it weights. A skinned vertex is a convex combination of its joints'
 images, so the union contains it; per-joint boxes are computed once per
 geometry and joints that weight nothing are skipped.
 
-ScenePasses mirrors a pose as one bones texture per new `SkinPose` and a
-sealed set per section binding the mesh, joints, weights and bones, rebuilt
-when the pose, the geometry handle or its revision changes. The bridge
+The SkinnedMesh frame half mirrors a pose as one bones texture per new
+`SkinPose` and a sealed set per proxy binding the mesh, joints, weights and
+bones, rebuilt when the pose or the row's buffers change. `RenderProxies`
 builds bones as inverse(mesh world) x joint world x inverse bind (glTF); the
 first factor cancels the proxy transform, which would otherwise apply the
 shared ancestors twice. A skinned mesh without a skin shows its bind pose
@@ -472,7 +535,7 @@ moves the bounds is followed by `RenderScene::setGeometry`.
 
 ## Terrain
 
-`GeometryKind::Terrain` draws a `TerrainPatch` (`render/scene/terrain_patch.h`):
+The Terrain kind draws a `TerrainPatch` (`render/scene/terrain_patch.h`):
 one square of a cube-sphere face as a grid of `resolution` cells per side,
 displaced above the sphere, with a skirt hanging `skirt_depth` below its edges
 to hide cracks against coarser neighbours. The row has one section of slot 0.
@@ -613,13 +676,13 @@ reads and a picker masks off.
 ## Scene viewports
 
 `SceneViewport` (`scene/scene_viewport.h`) renders a world through
-`RenderTables` fed by a `WorldRenderBridge`, and a FrameGraph with the
+`RenderTables` over its records and proxies, and a FrameGraph with the
 cube-map sky and the caller's extension features. The editor
 (`EditorViewport`, which adds `SelectionOutline`) and the Python `PyScene`
 both draw through it.
 
-- **Camera and sun:** `render(camera)` draws from a `CameraLens` entity the
-  caller names, so a world may hold several cameras and the viewport owns
+- **Camera and sun:** `render(camera)` draws from a `Camera` (`CameraLens` and a
+  placement) the caller names, so a world may hold several cameras and the viewport owns
   none. A camera looks down its local -Z, and the aspect ratio is the
   display's, so a resize never has to reach the camera; the transform's scale
   is ignored, so a camera under a scaled model sees what an unscaled one
@@ -630,7 +693,7 @@ both draw through it.
 - **Look:** fixed exposure at EV100 0 and no bloom, so the viewport shows the
   scene's radiance unadapted, as the scene-frame goldens do.
 - **Picking:** reads the object ID under the cursor from the last finished
-  frame, and the bridge maps the ID to the renderer entity that drew it.
+  frame, and the tables map the ID to the renderer entity that drew it.
   `Application::update` runs GUI events before the systems render, so a
   click picks the frame on screen. Before the first frame, and after a
   resize until the next one, nothing is picked, because the ID target holds
@@ -648,7 +711,7 @@ both draw through it.
   `PyRobot` given the scene spawn their entities there and destroy them when
   they go, so each keeps its scene alive (`keep_alive`). A `PyRobot` without
   a scene has an undrawn world of its own.
-- **Terrain** draws through the same bridge as any geometry component
+- **Terrain** draws through the same tables as any mesh record
   ("Terrain"; scene/design.md, "Planet actor").
 
 The editor adds:

@@ -1,7 +1,10 @@
 #include "scene/imported_scene.h"
 
+#include "scene/render_records.h"
 #include "world/name.h"
 #include "world/owned_by.h"
+
+#include <algorithm>
 
 namespace vernon {
 
@@ -23,9 +26,58 @@ world::Entity spawnPart(world::World &world, std::string name, world::Entity par
     return entity;
 }
 
+Result<SpawnedResources, std::string> spawnResources(world::World &world, const ImportedScene &scene,
+                                                     world::Entity owner) {
+    if (owner.valid() && !world.alive(owner)) {
+        return Err("the owner " + world::describe(owner) + " of a scene's resources is not alive");
+    }
+    if (std::find(scene.materials.begin(), scene.materials.end(), nullptr) != scene.materials.end()) {
+        return Err(std::string("an imported scene has a null material"));
+    }
+    SpawnedResources spawned;
+    for (const ImportedGeometry &mesh : scene.meshes) {
+        spawned.meshes.push_back(
+            Mesh::spawn(world, mesh.name, owner, mesh.geometry).expect("the owner is alive").entity());
+    }
+    for (usize index = 0; index < scene.materials.size(); ++index) {
+        spawned.materials.push_back(
+            Material::spawn(world, "material " + std::to_string(index), owner, scene.materials[index])
+                .expect("the owner is alive and the material is not null")
+                .entity());
+    }
+    return Ok(std::move(spawned));
+}
+
 Result<SpawnedScene, std::string> spawn(world::World &world, const ImportedScene &scene, world::Entity parent) {
+    auto resources = spawnResources(world, scene, parent);
+    if (!resources) {
+        return Err(std::move(resources).unwrap_err());
+    }
+    auto spawned = spawn(world, scene, resources.unwrap(), parent);
+    if (!spawned) {
+        for (const auto *records : {&resources.unwrap().meshes, &resources.unwrap().materials}) {
+            for (const world::Entity record : *records) {
+                world.destroy(record).expect("a scene's records live until its spawn returns");
+            }
+        }
+    }
+    return spawned;
+}
+
+Result<SpawnedScene, std::string> spawn(world::World &world, const ImportedScene &scene,
+                                        const SpawnedResources &resources, world::Entity parent) {
     if (parent.valid() && !world.alive(parent)) {
         return Err("the parent " + world::describe(parent) + " of a spawned scene is not alive");
+    }
+    for (const ImportedNode &node : scene.nodes) {
+        for (const ImportedRenderer &renderer : node.renderers) {
+            const bool materials_exist =
+                std::all_of(renderer.materials.begin(), renderer.materials.end(),
+                            [&](const auto &slot) { return slot.second < resources.materials.size(); });
+            if (renderer.mesh >= resources.meshes.size() || !materials_exist) {
+                return Err("renderer '" + renderer.name + "' names a mesh or material without a record");
+            }
+        }
     }
     SpawnedScene spawned;
     for (const ImportedNode &node : scene.nodes) {
@@ -35,7 +87,11 @@ Result<SpawnedScene, std::string> spawn(world::World &world, const ImportedScene
     for (usize index = 0; index < scene.nodes.size(); ++index) {
         for (const ImportedRenderer &renderer : scene.nodes[index].renderers) {
             const world::Entity drawn = spawnPart(world, renderer.name, spawned.nodes[index], {});
-            world.set(drawn, MeshRenderer{renderer.mesh, renderer.materials}).expect("a new part is alive");
+            MeshRenderer drawing{resources.meshes[renderer.mesh], {}};
+            for (const auto &[slot, material] : renderer.materials) {
+                drawing.materials.emplace(slot, resources.materials[material]);
+            }
+            world.set(drawn, std::move(drawing)).expect("a new part is alive");
             if (renderer.skin) {
                 const ImportedSkin &imported = scene.skins[*renderer.skin];
                 Skin skin;

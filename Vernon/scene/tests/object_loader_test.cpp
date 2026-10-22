@@ -1,4 +1,5 @@
 #include "env.h"
+#include "render/scene/mesh_geometry.h"
 #include "scene/object_loader.h"
 #include "tests/common.h"
 
@@ -24,14 +25,16 @@ TEST_F(ObjectLoaderTest, ImportsARendererPerObjectWithItsMtlMaterial) {
     const std::array<std::string, 2> materials{"材质", "MC003_Kozakura_Mari"};
     for (usize index = 0; index < renderers.size(); ++index) {
         const ImportedRenderer &renderer = renderers[index];
-        const MeshRow &row = renderer.mesh.row().unwrap().get();
-        EXPECT_EQ(geometry::materialSlotNames(row.value.mesh->attributes()),
+        ASSERT_LT(renderer.mesh, scene.meshes.size());
+        const render::Geometry &geometry = scene.meshes[renderer.mesh].geometry;
+        EXPECT_EQ(geometry::materialSlotNames(render::geometryMesh(geometry)->attributes()),
                   std::vector<std::string>{materials[index]});
-        ASSERT_EQ(row.value.sections.size(), 1U);
-        EXPECT_EQ(row.value.sections.front().slot, 0U);
+        ASSERT_EQ(geometry.sections.size(), 1U);
+        EXPECT_EQ(geometry.sections.front().slot, 0U);
         const auto material = renderer.materials.find(0);
         ASSERT_NE(material, renderer.materials.end());
-        EXPECT_NE(material->second, nullptr);
+        ASSERT_LT(material->second, scene.materials.size());
+        EXPECT_NE(scene.materials[material->second], nullptr);
         EXPECT_FALSE(renderer.skin);
     }
 }

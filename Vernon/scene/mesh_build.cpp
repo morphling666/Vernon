@@ -3,6 +3,7 @@
 #include "geometry/algorithm/compute_normals.h"
 #include "geometry/algorithm/generate_tangents.h"
 #include "geometry/algorithm/unwrap_uvs.h"
+#include "render/scene/mesh_geometry.h"
 
 namespace vernon {
 namespace {
@@ -11,18 +12,10 @@ namespace attributes = geometry::attributes;
 using geometry::MeshRequirement;
 using geometry::SurfaceMesh;
 
-std::vector<MeshRequirement> requirements(render::GeometryKind kind) {
-    std::string consumer = "StaticMesh geometry";
-    std::vector<geometry::AttributeKey> keys{attributes::position.key(), attributes::normal.key(),
-                                             attributes::uv0.key(), attributes::tangent.key()};
-    if (kind == render::GeometryKind::SkinnedMesh) {
-        consumer = "SkinnedMesh geometry";
-        keys.push_back(attributes::joint_indices.key());
-        keys.push_back(attributes::joint_weights.key());
-    }
+std::vector<MeshRequirement> requirements(render::GeometryKindId kind) {
     std::vector<MeshRequirement> result;
-    for (geometry::AttributeKey &key : keys) {
-        result.push_back({std::move(key), consumer});
+    for (geometry::AttributeKey &key : kind->meshAttributes()) {
+        result.push_back({std::move(key), kind->name() + " geometry"});
     }
     return result;
 }
@@ -72,26 +65,27 @@ Result<render::GeometryDesc, std::string> buildMesh(SurfaceMesh mesh, const geom
     if (has_joints != mesh.attributes().has(attributes::joint_weights.name)) {
         return Err("a mesh has joint indices exactly when it has joint weights");
     }
-    const render::GeometryKind kind = has_joints ? render::GeometryKind::SkinnedMesh : render::GeometryKind::StaticMesh;
+    const render::GeometryKindId kind = has_joints ? render::skinnedMeshKind() : render::staticMeshKind();
     auto resolved = operators.resolve(mesh, requirements(kind));
     if (!resolved) {
         return Err(std::move(resolved).unwrap_err());
     }
-    if (kind == render::GeometryKind::SkinnedMesh) {
+    if (has_joints) {
         auto normalized = normalizeWeights(mesh);
         if (!normalized) {
             return Err(std::move(normalized).unwrap_err());
         }
     }
-    return Ok(render::GeometryDesc{kind, std::make_shared<const SurfaceMesh>(std::move(mesh)), usage});
+    return Ok(
+        render::GeometryDesc{kind, render::meshInput(std::make_shared<const SurfaceMesh>(std::move(mesh))), usage});
 }
 
-Result<MeshHandle, std::string> addMesh(SurfaceMesh mesh, render::GeometryUsage usage) {
+Result<render::Geometry, std::string> buildGeometry(SurfaceMesh mesh, render::GeometryUsage usage) {
     auto desc = buildMesh(std::move(mesh), defaultMeshOperators(), usage);
     if (!desc) {
         return Err(std::move(desc).unwrap_err());
     }
-    return MeshRegistry::global().add(desc.unwrap());
+    return render::makeGeometry(desc.unwrap());
 }
 
 } // namespace vernon

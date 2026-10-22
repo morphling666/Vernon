@@ -18,7 +18,11 @@ void PyPlanetActor::update(f64 lat, f64 lon, f64 alt) {
     const GlobalPosition anchor{lat, lon, alt};
     Result<Unit, std::string> updated = Ok(Unit{});
     if (tile_selection_.empty()) {
-        auto camera = terrainCamera(scene_->getWorld(), scene_->camera(), scene_->extent());
+        auto placed = Camera::cast(scene_->getWorld(), scene_->camera());
+        if (!placed) {
+            throw std::runtime_error(placed.unwrap_err());
+        }
+        auto camera = terrainCamera(placed.unwrap(), scene_->extent());
         if (!camera) {
             throw std::runtime_error(camera.unwrap_err());
         }

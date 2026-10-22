@@ -34,7 +34,13 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_link_libraries(VernonTextureCooker PRIVATE VernonTextureAssetFormat)
 endif()
 
-add_library(VernonRenderScene STATIC scene/geometry_table.cpp scene/render_scene.cpp scene/terrain_patch.cpp)
+add_library(
+    VernonRenderScene STATIC
+    scene/geometry_kind.cpp
+    scene/geometry_table.cpp
+    scene/mesh_geometry.cpp
+    scene/render_scene.cpp
+    scene/terrain_patch.cpp)
 target_include_directories(VernonRenderScene PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
 target_link_libraries(VernonRenderScene PUBLIC VernonSurfaceMesh)
 
@@ -55,11 +61,14 @@ add_library(
     frame/device_buffer.cpp
     frame/frame_graph.cpp
     frame/frame_values.cpp
+    frame/geometry_kind_passes.cpp
+    frame/mesh_geometry_passes.cpp
     frame/post_passes.cpp
     frame/render_graph.cpp
     frame/scene_passes.cpp
     frame/selection_outline.cpp
-    frame/sky_passes.cpp)
+    frame/sky_passes.cpp
+    frame/terrain_geometry_passes.cpp)
 target_include_directories(VernonRenderFrame PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
 target_link_libraries(VernonRenderFrame PUBLIC VernonRenderMaterial VernonRenderScene)
 

@@ -191,16 +191,19 @@ Option<render::material::MaterialTexture> GLTFImporter::importTexture(int textur
     return importedTexture(std::move(imported), sampler, image.uri.empty() ? "embedded glTF image" : image.uri);
 }
 
-MaterialRef GLTFImporter::importMaterial(int material_id) {
+usize GLTFImporter::importMaterial(int material_id) {
     const auto cached = materials_.find(material_id);
     if (cached != materials_.end()) {
         return cached->second;
     }
+    const auto add = [&](MaterialRef material) {
+        scene_.materials.push_back(std::move(material));
+        return materials_[material_id] = scene_.materials.size() - 1;
+    };
     render::material::LitMaterialDesc desc;
     if (material_id == -1) {
         // glTF's default material, which the description's defaults are.
-        return materials_[material_id] =
-                   importedMaterial(render::material::makeLitMaterial(desc), "glTF default material");
+        return add(importedMaterial(render::material::makeLitMaterial(desc), "glTF default material"));
     }
     const auto &material = data_.gltfMaterial[material_id];
     desc.base_color = material.pbrMetallicRoughness.baseColorFactor;
@@ -221,10 +224,31 @@ MaterialRef GLTFImporter::importMaterial(int material_id) {
         desc.blend = render::material::MaterialBlend::Masked;
         desc.alpha_cutoff = material.alphaCutoff;
     }
-    return materials_[material_id] = importedMaterial(render::material::makeLitMaterial(desc), material.name);
+    return add(importedMaterial(render::material::makeLitMaterial(desc), material.name));
 }
 
 Result<ImportedRenderer, std::string> GLTFImporter::importMesh(int mesh_id) {
+    const GLTFMesh &mesh = data_.gltfMesh[static_cast<usize>(mesh_id)];
+    ImportedRenderer renderer;
+    renderer.name = mesh.name;
+    const auto cached = meshes_.find(mesh_id);
+    if (cached != meshes_.end()) {
+        renderer.mesh = cached->second;
+    } else {
+        auto geometry = importGeometry(mesh_id);
+        if (!geometry) {
+            return Err(std::move(geometry).unwrap_err());
+        }
+        scene_.meshes.push_back(std::move(geometry).unwrap());
+        renderer.mesh = meshes_[mesh_id] = scene_.meshes.size() - 1;
+    }
+    for (usize slot = 0; slot < mesh.primitives.size(); ++slot) {
+        renderer.materials[static_cast<u32>(slot)] = importMaterial(mesh.primitives[slot].material);
+    }
+    return Ok(std::move(renderer));
+}
+
+Result<ImportedGeometry, std::string> GLTFImporter::importGeometry(int mesh_id) {
     const GLTFMesh &mesh = data_.gltfMesh[static_cast<usize>(mesh_id)];
     const std::string source = "glTF mesh '" + mesh.name + "'";
     const bool skinned =
@@ -328,17 +352,11 @@ Result<ImportedRenderer, std::string> GLTFImporter::importMesh(int mesh_id) {
             return Err(source + ": " + std::move(flat).unwrap_err());
         }
     }
-    auto added = addMesh(std::move(built));
-    if (!added) {
-        return Err(source + ": " + std::move(added).unwrap_err());
+    auto geometry = buildGeometry(std::move(built));
+    if (!geometry) {
+        return Err(source + ": " + std::move(geometry).unwrap_err());
     }
-    ImportedRenderer renderer;
-    renderer.name = mesh.name;
-    renderer.mesh = std::move(added).unwrap();
-    for (usize slot = 0; slot < mesh.primitives.size(); ++slot) {
-        renderer.materials[static_cast<u32>(slot)] = importMaterial(mesh.primitives[slot].material);
-    }
-    return Ok(std::move(renderer));
+    return Ok(ImportedGeometry{mesh.name, std::move(geometry).unwrap()});
 }
 
 Result<Unit, std::string> GLTFImporter::importNode(int node_id, Option<usize> parent) {

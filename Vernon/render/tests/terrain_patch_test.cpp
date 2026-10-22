@@ -31,8 +31,7 @@ TerrainPatch slopedPatch(u32 face, u32 resolution, Eigen::Vector2d center, f64 e
 }
 
 GeometryDesc terrainDesc(TerrainPatch patch) {
-    return {GeometryKind::Terrain, nullptr, GeometryUsage::Static,
-            std::make_shared<const TerrainPatch>(std::move(patch))};
+    return terrainGeometry(std::make_shared<const TerrainPatch>(std::move(patch)));
 }
 
 TEST(TerrainPatchTest, GridPointsLieAtTheirHeightAboveTheSphereAlongTheirFacePoint) {
@@ -128,8 +127,8 @@ TEST(GeometryTableTest, TerrainRowsDrawOneSectionOfTheirGridWithinTheirBounds) {
     const TerrainPatch patch = slopedPatch(2, 4, {-0.5, 0.25}, 0.25, earth_radius);
     const GeometryHandle handle = table.add(terrainDesc(patch)).unwrap();
     const Geometry &row = table.find(handle).unwrap().get().value;
-    EXPECT_EQ(row.kind, GeometryKind::Terrain);
-    EXPECT_TRUE(row.indices.empty());
+    EXPECT_EQ(row.kind, terrainKind());
+    EXPECT_EQ(row.payload, nullptr) << "a terrain draws the shared grid of its resolution";
     ASSERT_EQ(row.sections.size(), 1U);
     EXPECT_EQ(row.sections.front(), (GeometrySection{0, terrainGridIndexCount(4), 0}));
     const TerrainGrid grid = makeTerrainGrid(4);
@@ -142,9 +141,9 @@ TEST(GeometryTableTest, TerrainRowsDrawOneSectionOfTheirGridWithinTheirBounds) {
     }
     EXPECT_TRUE(table.validate());
 
-    EXPECT_FALSE(table.write(handle, testing::triangleGeometry(0.0F).mesh));
+    EXPECT_FALSE(table.write(handle, testing::triangleGeometry(0.0F).input));
     ASSERT_TRUE(table.set(handle, testing::triangleGeometry(0.0F)));
-    EXPECT_EQ(table.find(handle).unwrap().get().value.kind, GeometryKind::StaticMesh);
+    EXPECT_EQ(table.find(handle).unwrap().get().value.kind, staticMeshKind());
     EXPECT_TRUE(table.validate());
 }
 
@@ -152,16 +151,13 @@ TEST(GeometryTableTest, RejectsTerrainWithoutAValidPatchOrWithAMesh) {
     const TerrainPatch patch = slopedPatch(0, 2, {0.0, 0.0}, 0.5, 100.0);
     ASSERT_TRUE(makeGeometry(terrainDesc(patch)));
     std::vector<std::pair<const char *, GeometryDesc>> rejected;
-    GeometryDesc with_mesh = terrainDesc(patch);
-    with_mesh.mesh = testing::triangleGeometry(0.0F).mesh;
-    rejected.emplace_back("a mesh", with_mesh);
-    rejected.emplace_back("no patch", GeometryDesc{GeometryKind::Terrain, nullptr});
+    rejected.emplace_back("a mesh", GeometryDesc{terrainKind(), testing::triangleGeometry(0.0F).input});
+    rejected.emplace_back("no patch", terrainGeometry(nullptr));
+    rejected.emplace_back("no input", GeometryDesc{terrainKind(), nullptr});
     GeometryDesc dynamic = terrainDesc(patch);
     dynamic.usage = GeometryUsage::Dynamic;
     rejected.emplace_back("dynamic", dynamic);
-    GeometryDesc mesh_with_patch = testing::triangleGeometry(0.0F);
-    mesh_with_patch.terrain = terrainDesc(patch).terrain;
-    rejected.emplace_back("a mesh kind with a patch", mesh_with_patch);
+    rejected.emplace_back("a mesh kind with a patch", GeometryDesc{staticMeshKind(), terrainDesc(patch).input});
     const auto broken = [&](const char *name, auto &&edit) {
         TerrainPatch copy = patch;
         edit(copy);

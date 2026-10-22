@@ -1,8 +1,11 @@
 #include "asset/asset_service.h"
 #include "backends/runtime.h"
+#include "render/frame/geometry_kind_passes.h"
 #include "render/material/asset/material_binding.h"
 #include "render/material/asset/material_provider.h"
 #include "render/material/asset/surface_material.h"
+#include "render/scene/mesh_geometry.h"
+#include "render/scene/terrain_patch.h"
 #include "tests/common.h"
 
 #include <nlohmann/json.hpp>
@@ -126,7 +129,7 @@ protected:
     }
 
     static std::shared_ptr<program::ProgramExecutable> forward(const Material &material) {
-        auto program = resolveMaterialProgram(MaterialContext::Forward, material, static_mesh_geometry);
+        auto program = resolveMaterialProgram(MaterialContext::Forward, material, geometryIdentity(staticMeshKind()));
         EXPECT_TRUE(program) << (program ? "" : program.unwrap_err());
         return std::move(program).unwrap();
     }
@@ -147,7 +150,8 @@ TEST_F(MaterialProgramTest, BuiltinMaterialsBindEveryRequiredProgram) {
                                                         {"materials/unlit_translucent", 1},
                                                         {"materials/terrain", 1}}}) {
         const asset::AssetHandle<Material> material = builtin(id);
-        for (const GeometryIdentity &geometry : {static_mesh_geometry, skinned_mesh_geometry, terrain_geometry}) {
+        for (const GeometryKindId kind : {staticMeshKind(), skinnedMeshKind(), terrainKind()}) {
+            const GeometryIdentity geometry = geometryIdentity(kind);
             for (MaterialContext context : requiredContexts(material->blend())) {
                 SCOPED_TRACE(std::string(id) + " " + std::string(contextName(context)) + " " +
                              std::string(geometry.geometry));
@@ -229,7 +233,7 @@ TEST_F(MaterialProgramTest, MissingProgramsNameTheBundle) {
     nlohmann::json json = materialJson();
     json["surface"] = "content.missing:Surface";
     const Material material = parsed(json);
-    auto missing = resolveMaterialProgram(MaterialContext::Forward, material, static_mesh_geometry);
+    auto missing = resolveMaterialProgram(MaterialContext::Forward, material, geometryIdentity(staticMeshKind()));
     ASSERT_FALSE(missing);
     EXPECT_NE(missing.unwrap_err().find("needs Program programs/materials/forward/content/missing/Surface"),
               std::string::npos)

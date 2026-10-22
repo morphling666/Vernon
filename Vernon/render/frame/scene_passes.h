@@ -21,8 +21,9 @@ struct SceneTelemetry {
     u64 geometry_write_bytes{};
     u64 material_set_builds{};
     u64 object_set_builds{};
-    /// Bones uploads of skinned proxies, one per new pose a drawn proxy shows.
-    u64 pose_uploads{};
+    /// Geometry sets built for drawn proxies' instance data, one per new instance a drawn proxy shows (a skinned
+    /// proxy's bones upload).
+    u64 instance_uploads{};
     /// Visible proxies outside the view frustum, counted in every frame they are: they skip the depth and color passes
     /// but still draw into the shadow pass when they cast shadows.
     u64 view_culled_proxies{};

@@ -1,7 +1,7 @@
 #include "py_scene.h"
+#include "scene/frame_inputs.h"
 #include "scene/imported_scene.h"
-#include "scene/render_components.h"
-#include "scene/world_render_bridge.h"
+#include "scene/render_proxies.h"
 #include "utils/format.hpp"
 
 #include <array>
@@ -16,7 +16,7 @@ constexpr const char *visualizer_window_name = "Visualizer";
 
 utils::RigidTransform<f64, 3> lookAt(const Eigen::Vector3d &eye, const Eigen::Vector3d &focus,
                                      const Eigen::Vector3d &up) {
-    auto pose = cameraLookAt(eye, focus, up);
+    auto pose = Camera::lookAt(eye, focus, up);
     if (!pose) {
         throw std::runtime_error(pose.unwrap_err());
     }
@@ -48,6 +48,7 @@ void PyScene::render() {
 
 void PyScene::setupScene() {
     world_.addView<TransformHierarchy>();
+    world_.addView<RenderProxies>();
     const world::Entity sun = spawnPart(
         world_, "sun", {}, lookAt(Eigen::Vector3d::Zero(), Eigen::Vector3d(0, 1, -1), Eigen::Vector3d::UnitZ()));
     world_.set(sun, Sunlight{Eigen::Vector3f::Constant(0.5F)}).expect("the sun is alive");

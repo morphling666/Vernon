@@ -1,7 +1,7 @@
 #include "editor/editor_camera.h"
 
+#include "scene/frame_inputs.h"
 #include "scene/imported_scene.h"
-#include "scene/world_render_bridge.h"
 
 #include <algorithm>
 #include <cmath>
@@ -74,7 +74,7 @@ Rotation level(const Rotation &rotation, const Eigen::Vector3d &up) {
 Result<world::Entity, std::string> spawnEditorCamera(world::World &world, std::string name, const Eigen::Vector3d &eye,
                                                      const Eigen::Vector3d &focus, const Eigen::Vector3d &up,
                                                      CameraLens lens) {
-    auto pose = cameraLookAt(eye, focus, up);
+    auto pose = Camera::lookAt(eye, focus, up);
     if (!pose) {
         return Err(std::move(pose).unwrap_err());
     }

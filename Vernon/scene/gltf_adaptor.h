@@ -22,10 +22,11 @@ private:
     /// None for texture id -1, glTF's absent texture.
     Option<render::material::MaterialTexture>
     importTexture(int texture_id, render::TextureContent content = render::TextureContent::Color);
-    /// Material id -1 gives glTF's default material.
-    MaterialRef importMaterial(int material_id);
-    /// A renderer drawing mesh `mesh_id`, a material slot per primitive.
+    /// The index of the material in `ImportedScene::materials`; material id -1 gives glTF's default material.
+    usize importMaterial(int material_id);
+    /// A renderer drawing mesh `mesh_id`, a material slot per primitive. Nodes drawing one mesh share its import.
     Result<ImportedRenderer, std::string> importMesh(int mesh_id);
+    Result<ImportedGeometry, std::string> importGeometry(int mesh_id);
 
     Result<Unit, std::string> importNode(int node_id, Option<usize> parent);
     Result<Unit, std::string> importSkins();
@@ -37,8 +38,10 @@ private:
 
     const GLTFData &data_;
     ImportedScene scene_;
-    // {material_id, material}
-    std::unordered_map<int, MaterialRef> materials_;
+    // {glTF material, imported material}
+    std::unordered_map<int, usize> materials_;
+    // {glTF mesh, imported mesh}
+    std::unordered_map<int, usize> meshes_;
     // {glTF node, imported node}
     std::unordered_map<int, usize> nodes_;
     // {glTF node, glTF parent node}

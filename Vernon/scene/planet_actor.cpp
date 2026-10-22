@@ -4,7 +4,7 @@
 #include "geometry/common/bound.hpp"
 #include "logger/logger.h"
 #include "scene/gltf_adaptor.h"
-#include "scene/render_components.h"
+#include "scene/render_records.h"
 #include "scene/transform_hierarchy.h"
 
 #include <algorithm>
@@ -148,28 +148,24 @@ Result<render::TerrainPatch, std::string> terrainTilePatch(const Planet &planet,
     return Ok(std::move(patch));
 }
 
-Result<TerrainCamera, std::string> terrainCamera(const world::World &world, world::Entity camera,
-                                                 std::array<u32, 2> extent) {
-    const auto lens = world.get<CameraLens>(camera);
-    if (!lens) {
-        return Err(world::describe(camera) + " has no camera lens");
-    }
-    const auto world_from_camera = world.get<WorldFromLocal>(camera);
-    if (!world_from_camera) {
-        return Err("camera " + world::describe(camera) + " is not placed");
-    }
-    const auto rigid = transformAs<Rigid>(world_from_camera->get().transform);
+Result<TerrainCamera, std::string> terrainCamera(const Camera &camera, std::array<u32, 2> extent) {
+    const auto rigid = transformAs<Rigid>(camera.worldFromCamera());
     if (!rigid) {
-        return Err("camera " + world::describe(camera) + " is not placed rigidly");
+        return Err("camera " + world::describe(camera.entity()) + " is not placed rigidly");
     }
-    const CameraLens &optics = lens->get();
+    const CameraLens &optics = camera.lens();
     return Ok(TerrainCamera{rigid->get(), optics.vertical_fov, optics.z_near, optics.z_far, static_cast<f64>(extent[0]),
                             static_cast<f64>(extent[1])});
 }
 
 PlanetActor::PlanetActor(Planet *planet, world::World *world, MaterialRef terrain_material)
-    : planet_(planet), world_(world), terrain_material_(std::move(terrain_material)),
-      root_(spawnPart(*world_, "planet", {}, Rigid{})) {}
+    : planet_(planet), world_(world), root_(spawnPart(*world_, "planet", {}, Rigid{})) {
+    if (terrain_material != nullptr) {
+        terrain_material_ = Material::spawn(*world_, "terrain material", root_, std::move(terrain_material))
+                                .expect("the planet root is alive")
+                                .entity();
+    }
+}
 
 PlanetActor::~PlanetActor() { world_->destroy(root_).expect("the planet root stays alive"); }
 
@@ -264,34 +260,33 @@ Result<Unit, std::string> PlanetActor::buildTile(TileEntry &entry, u32 fid, cons
     if (!patch) {
         return Err(std::move(patch).unwrap_err());
     }
-    render::GeometryDesc desc;
-    desc.kind = render::GeometryKind::Terrain;
-    desc.terrain = std::make_shared<const render::TerrainPatch>(std::move(patch).unwrap());
-    const Eigen::Vector3d origin_ecef = render::terrainPatchOrigin(*desc.terrain);
+    const auto shared = std::make_shared<const render::TerrainPatch>(std::move(patch).unwrap());
+    auto geometry = render::makeGeometry(render::terrainGeometry(shared));
+    if (!geometry) {
+        return Err(tileName(fid, index) + ": " + geometry.unwrap_err());
+    }
+    const Eigen::Vector3d origin_ecef = render::terrainPatchOrigin(*shared);
     const Rigid planet_from_tile = Rigid::from({}, origin_ecef).expect("a patch origin is finite");
     if (entry.entity.valid()) {
-        const MeshHandle &mesh = world_->get<MeshRenderer>(entry.entity).expect("a tile draws its patch").get().mesh;
-        auto set = MeshRegistry::global().set(mesh, desc);
-        if (!set) {
-            return Err(tileName(fid, index) + ": " + set.unwrap_err());
-        }
+        const world::Entity mesh = world_->get<MeshRenderer>(entry.entity).expect("a tile draws its patch").get().mesh;
+        Mesh::cast(*world_, mesh)
+            .expect("a tile owns its patch")
+            .set(std::move(geometry).unwrap())
+            .expect("a patch stays static");
         world_->set(entry.entity, ParentFromLocal{root_, planet_from_tile}).expect("a tile takes its transform");
         for (const world::Entity site : entry.sites) {
             world_->destroy(site).expect("a tile's sites stay alive");
         }
         entry.sites.clear();
     } else {
-        auto mesh = MeshRegistry::global().add(desc);
-        if (!mesh) {
-            return Err(tileName(fid, index) + ": " + mesh.unwrap_err());
-        }
         entry.entity = spawnPart(*world_, tileName(fid, index), root_, planet_from_tile);
-        SlotMaterials materials;
-        if (terrain_material_ != nullptr) {
-            materials.emplace(0, terrain_material_);
+        const Mesh mesh = Mesh::spawn(*world_, tileName(fid, index), entry.entity, std::move(geometry).unwrap())
+                              .expect("a new tile is alive");
+        MeshRenderer renderer{mesh.entity(), {}};
+        if (terrain_material_.valid()) {
+            renderer.materials.emplace(0, terrain_material_);
         }
-        world_->set(entry.entity, MeshRenderer{std::move(mesh).unwrap(), std::move(materials)})
-            .expect("a tile takes its renderer");
+        world_->set(entry.entity, std::move(renderer)).expect("a tile takes its renderer");
     }
     entry.version = tile.version;
     spawnSites(entry, fid, index, tile, origin_ecef);
@@ -329,7 +324,7 @@ void PlanetActor::spawnSites(TileEntry &entry, u32 fid, const utils::QuadNodeInd
                     Eigen::Vector3d::Constant(scale), (up * (planet_->radius() + height)) - tile_origin_ecef)
                     .expect("a site's pose is finite");
             const world::Entity entity = spawnPart(*world_, meta.label, entry.entity, tile_from_site);
-            vernon::spawn(*world_, site->scene, entity).expect("a loaded site asset spawns");
+            vernon::spawn(*world_, site->scene, site->resources, entity).expect("a loaded site asset spawns");
             entry.sites.push_back(entity);
         }
     }
@@ -349,12 +344,18 @@ const PlanetActor::SiteMesh *PlanetActor::siteMesh(const std::string &label) {
             VLogging.getLogger("Planet").VError("cannot load {}: {}", path, imported.unwrap_err());
             return nullptr;
         }
-        SiteMesh site{std::move(imported).unwrap(), 1.0F};
+        SiteMesh site{std::move(imported).unwrap(), {}, 1.0F};
+        auto resources = spawnResources(*world_, site.scene, root_);
+        if (!resources) {
+            VLogging.getLogger("Planet").VError("cannot load {}: {}", path, resources.unwrap_err());
+            return nullptr;
+        }
+        site.resources = std::move(resources).unwrap();
         Eigen::AlignedBox3f bounds;
         for (usize index = 0; index < site.scene.nodes.size(); ++index) {
             const Eigen::Matrix4f transform = utils::matrix(site.scene.rootFromLocal(index)).cast<f32>();
             for (const ImportedRenderer &renderer : site.scene.nodes[index].renderers) {
-                const Eigen::AlignedBox3f local = renderer.mesh.row()->get().value.bounds;
+                const Eigen::AlignedBox3f local = site.scene.meshes[renderer.mesh].geometry.bounds;
                 if (!local.isEmpty()) {
                     const geometry::AxisAlignedBound3f node_bounds =
                         geometry::AxisAlignedBound3f(local.min(), local.max()).getTransformed(transform);

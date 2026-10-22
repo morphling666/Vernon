@@ -20,7 +20,7 @@ render::FramePost viewportPost() {
 } // namespace
 
 SceneViewport::SceneViewport(world::World &world, render::TextureCubeMap sky)
-    : world_(world), sky_(std::move(sky)), bridge_(world, tables_) {}
+    : world_(world), sky_(std::move(sky)), tables_(world) {}
 
 Result<std::unique_ptr<SceneViewport>, std::string>
 SceneViewport::create(world::World &world, std::array<u32, 2> extent, const std::string &sky,
@@ -72,22 +72,22 @@ Result<Unit, std::string> SceneViewport::resize(std::array<u32, 2> extent) {
 
 Result<Unit, std::string> SceneViewport::render(world::Entity camera) {
     const std::array<u32, 2> size = extent();
-    auto view = frameView(world_, camera, static_cast<f64>(size[0]) / static_cast<f64>(size[1]));
-    if (!view) {
-        return Err("viewport " + view.unwrap_err());
+    auto placed = Camera::cast(world_, camera);
+    if (!placed) {
+        return Err("viewport camera " + placed.unwrap_err());
     }
+    const render::FrameView view = placed.unwrap().frameView(static_cast<f64>(size[0]) / static_cast<f64>(size[1]));
     auto lighting = frameLighting(world_);
     if (!lighting) {
         return Err("viewport " + lighting.unwrap_err());
     }
-    bridge_.collect();
     auto synchronized = tables_.synchronize();
     if (!synchronized) {
         return synchronized;
     }
     render::FrameLighting &lit = lighting.unwrap();
     lit.sky.cube_map = sky_;
-    auto rendered = frame_->render(view.unwrap(), lit, viewportPost(), display_);
+    auto rendered = frame_->render(view, lit, viewportPost(), display_);
     if (!rendered) {
         return rendered;
     }
@@ -108,7 +108,7 @@ Result<Option<world::Entity>, std::string> SceneViewport::pick(std::array<u32, 2
     if (!id) {
         return Err(std::move(id).unwrap_err());
     }
-    return Ok(bridge_.entityAt(id.unwrap()));
+    return Ok(tables_.entityAt(id.unwrap()));
 }
 
 Result<Unit, std::string> SceneViewport::validate() const {

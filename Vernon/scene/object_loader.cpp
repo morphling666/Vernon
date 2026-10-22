@@ -202,25 +202,33 @@ Result<ImportedScene, std::string> importObj(const std::filesystem::path &path) 
     ImportedScene scene;
     ImportedNode &node = scene.nodes.emplace_back();
     node.name = path.stem().string();
+    // {mtl material name, imported material}
+    std::unordered_map<std::string, usize> imported_materials;
     for (ObjBlock &block : blocks) {
         const std::string source = path.string() + " object '" + block.name + "'";
         auto description = describeImportedMesh(block.mesh, source);
         if (!description) {
             return Err(std::move(description).unwrap_err());
         }
-        auto mesh = addMesh(std::move(description).unwrap());
-        if (!mesh) {
-            return Err(source + ": " + std::move(mesh).unwrap_err());
+        auto geometry = buildGeometry(std::move(description).unwrap());
+        if (!geometry) {
+            return Err(source + ": " + std::move(geometry).unwrap_err());
         }
         ImportedRenderer &renderer = node.renderers.emplace_back();
         renderer.name = block.name;
-        renderer.mesh = std::move(mesh).unwrap();
+        renderer.mesh = scene.meshes.size();
+        scene.meshes.push_back({block.name, std::move(geometry).unwrap()});
         const std::vector<std::string> &slots = block.mesh.slot_names;
         for (usize slot = 0; slot < slots.size(); ++slot) {
             const auto found = materials.find(slots[slot]);
-            if (found != materials.end()) {
-                renderer.materials[static_cast<u32>(slot)] = found->second;
+            if (found == materials.end()) {
+                continue;
             }
+            const auto [index, added] = imported_materials.try_emplace(found->first, scene.materials.size());
+            if (added) {
+                scene.materials.push_back(found->second);
+            }
+            renderer.materials[static_cast<u32>(slot)] = index->second;
         }
     }
     return Ok(std::move(scene));

@@ -1,5 +1,7 @@
 #include "render/scene/terrain_patch.h"
 
+#include "render/scene/builtin_geometry_kinds.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -35,6 +37,28 @@ std::vector<u32> edgeLoop(u32 resolution) {
     }
     return loop;
 }
+
+constexpr const char *terrain_name = "frontend.python.engine.render.shader.geometry:Terrain";
+
+class TerrainKind final : public GeometryKind {
+public:
+    TerrainKind() : GeometryKind(terrain_name, "frontend.python.engine.render.shader.geometry:TerrainSurfaceData") {}
+
+    Result<GeometryContent, std::string> make(const GeometryInput &input) const override {
+        const auto *terrain = dynamic_cast<const TerrainInput *>(&input);
+        if (terrain == nullptr || terrain->patch == nullptr) {
+            return Err(name() + " geometry is made of a TerrainInput with a patch");
+        }
+        auto valid = validateTerrainPatch(*terrain->patch);
+        if (!valid) {
+            return Err(std::move(valid).unwrap_err());
+        }
+        GeometryContent content;
+        content.sections = {{0, terrainGridIndexCount(terrain->patch->resolution), 0}};
+        content.bounds = terrainPatchBounds(*terrain->patch);
+        return Ok(std::move(content));
+    }
+};
 
 } // namespace
 
@@ -150,5 +174,25 @@ TerrainGrid makeTerrainGrid(u32 resolution) {
 }
 
 u32 terrainGridIndexCount(u32 resolution) { return 6 * resolution * (resolution + 4); }
+
+namespace detail {
+
+std::unique_ptr<const GeometryKind> makeTerrainKind() { return std::make_unique<TerrainKind>(); }
+
+} // namespace detail
+
+GeometryKindId terrainKind() {
+    static const GeometryKindId kind = geometryKind(terrain_name).expect("built-in kinds are registered");
+    return kind;
+}
+
+GeometryDesc terrainGeometry(std::shared_ptr<const TerrainPatch> patch) {
+    return {terrainKind(), std::make_shared<const TerrainInput>(std::move(patch)), GeometryUsage::Static};
+}
+
+std::shared_ptr<const TerrainPatch> geometryPatch(const Geometry &geometry) {
+    const auto input = geometry.inputAs<TerrainInput>();
+    return input ? input->get().patch : nullptr;
+}
 
 } // namespace vernon::render

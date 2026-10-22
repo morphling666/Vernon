@@ -2,7 +2,7 @@
 #define VERNON_SCENE_RENDER_COMPONENTS_H
 
 #include "render/material/asset/material_asset.h"
-#include "scene/mesh_registry.h"
+#include "render/scene/geometry_table.h"
 #include "world/entity.h"
 
 #include <Eigen/Core>
@@ -14,14 +14,25 @@
 namespace vernon {
 
 using MaterialRef = std::shared_ptr<const render::material::MaterialInstance>;
-/// Materials by material slot; a slot without one draws the default lit material.
-using SlotMaterials = std::map<u32, MaterialRef>;
 
-/// Draws a resource of `MeshRegistry` where the entity's `WorldFromLocal` places it, with a material per slot. An
-/// unplaced entity draws nothing.
+/// A mesh resource record: the geometry renderers naming the entity draw, as `render::makeGeometry` makes it. Its
+/// sections name their material slots, and the mesh's `material_slot_names` name those. Written through `Mesh`
+/// (scene/render_records.h).
+struct MeshResource {
+    render::Geometry geometry;
+};
+
+/// A material resource record: the instance renderers naming the entity draw a slot with; never null.
+struct MaterialResource {
+    MaterialRef instance;
+};
+
+/// Draws the mesh record `mesh` where the entity's `WorldFromLocal` places it, with a material record per slot. An
+/// unplaced entity, or one whose mesh is no record, draws nothing; a slot without a material record draws the default
+/// lit material.
 struct MeshRenderer {
-    MeshHandle mesh;
-    SlotMaterials materials;
+    world::Entity mesh;
+    std::map<u32, world::Entity> materials;
 };
 
 /// Poses the entity's SkinnedMesh renderer: joint i moves the vertices it weights by its world transform times

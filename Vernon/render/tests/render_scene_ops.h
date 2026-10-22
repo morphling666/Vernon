@@ -2,7 +2,9 @@
 #define VERNON_RENDER_TESTS_RENDER_SCENE_OPS_H
 
 #include "render/scene/geometry_table.h"
+#include "render/scene/mesh_geometry.h"
 #include "render/scene/render_scene.h"
+#include "render/scene/terrain_patch.h"
 
 #include <algorithm>
 #include <array>
@@ -62,7 +64,7 @@ inline geometry::SurfaceMesh triangleMesh(f32 x) {
 }
 
 inline GeometryDesc triangleGeometry(f32 x, GeometryUsage usage = GeometryUsage::Static) {
-    return {GeometryKind::StaticMesh, std::make_shared<const geometry::SurfaceMesh>(triangleMesh(x)), usage};
+    return meshGeometry(std::make_shared<const geometry::SurfaceMesh>(triangleMesh(x)), usage);
 }
 
 /// Joint indices and weights per point, the weights divided by their sum as producers do.
@@ -126,10 +128,10 @@ inline GeometryDesc geometryDesc(ByteReader &reader) {
          mesh.attributes().writable(attributes::material_slot).expect("material slots are a face column").get()) {
         slot = reader.byte() % 3U;
     }
-    GeometryDesc desc;
+    GeometryDesc desc{staticMeshKind(), nullptr, GeometryUsage::Static};
     switch (reader.byte() % 3U) {
     case 0:
-        desc.kind = GeometryKind::SkinnedMesh;
+        desc.kind = skinnedMeshKind();
         addInfluences(reader, mesh);
         break;
     case 1:
@@ -138,8 +140,14 @@ inline GeometryDesc geometryDesc(ByteReader &reader) {
     default:
         break;
     }
-    desc.mesh = std::make_shared<const geometry::SurfaceMesh>(std::move(mesh));
+    desc.input = meshInput(std::make_shared<const geometry::SurfaceMesh>(std::move(mesh)));
     return desc;
+}
+
+/// The mesh of a mesh kind's description; null for the other kinds.
+inline std::shared_ptr<const geometry::SurfaceMesh> descMesh(const GeometryDesc &desc) {
+    const auto *input = dynamic_cast<const MeshInput *>(desc.input.get());
+    return input != nullptr ? input->mesh : nullptr;
 }
 
 /// Cube face `face` of six: an axis-aligned frame with a x b = normal.
@@ -175,18 +183,18 @@ inline GeometryDesc tableRowDesc(ByteReader &reader) {
     if (reader.byte() % 4U != 0U) {
         return geometryDesc(reader);
     }
-    GeometryDesc desc;
-    desc.kind = GeometryKind::Terrain;
-    desc.terrain = std::make_shared<const TerrainPatch>(terrainPatch(reader));
-    return desc;
+    return terrainGeometry(std::make_shared<const TerrainPatch>(terrainPatch(reader)));
 }
 
-inline usize sectionCount(const GeometryDesc &desc) { return desc.mesh != nullptr ? sectionCount(*desc.mesh) : 1; }
+inline usize sectionCount(const GeometryDesc &desc) {
+    const std::shared_ptr<const geometry::SurfaceMesh> mesh = descMesh(desc);
+    return mesh != nullptr ? sectionCount(*mesh) : 1;
+}
 
 /// The mesh of `geometry` with moved positions and uvs, on the same topology.
 inline std::shared_ptr<const geometry::SurfaceMesh> rewrittenMesh(ByteReader &reader, const Geometry &geometry) {
     namespace attributes = geometry::attributes;
-    geometry::SurfaceMesh mesh = *geometry.mesh;
+    geometry::SurfaceMesh mesh = *geometryMesh(geometry);
     for (Eigen::Vector3f &position :
          mesh.attributes().writable(attributes::position).expect("positions are a point column").get()) {
         position = {reader.unit(), reader.unit(), reader.unit()};
@@ -228,7 +236,7 @@ private:
         RenderProxyHandle handle;
         GeometryHandle geometry;
         std::vector<MaterialInstanceHandle> sections;
-        std::shared_ptr<const SkinPose> pose;
+        std::shared_ptr<const GeometryInstance> instance;
         Eigen::AlignedBox3f local_bounds;
         ProxyTransform transform;
         ProxyTransform previous;
@@ -248,7 +256,7 @@ private:
         SetLayerMask,
         SetGeometry,
         SetSectionMaterial,
-        SetPose,
+        SetInstance,
         Consume,
         Stale,
         Invalid,
@@ -316,11 +324,11 @@ private:
         if (joints == 0) {
             return nullptr;
         }
-        auto result = std::make_shared<SkinPose>();
+        std::vector<f32> bones;
         for (u32 value = 0; value < joints * 16; ++value) {
-            result->bones.push_back(reader.unit());
+            bones.push_back(reader.unit());
         }
-        return result;
+        return std::make_shared<const SkinPose>(std::move(bones));
     }
 
     Option<usize> pick(ByteReader &reader) const {
@@ -420,20 +428,20 @@ private:
             }
             return Ok(unit);
         }
-        case Op::SetPose: {
+        case Op::SetInstance: {
             const auto index = pick(reader);
-            std::shared_ptr<const SkinPose> next = pose(reader);
+            std::shared_ptr<const GeometryInstance> next = pose(reader);
             const Eigen::AlignedBox3f next_bounds = bounds(reader);
             if (!index) {
                 return Ok(unit);
             }
             ModelProxy &proxy = model_[*index];
-            if (!scene_.setPose(proxy.handle, next, next_bounds)) {
-                return fail("setPose rejected a valid pose");
+            if (!scene_.setInstance(proxy.handle, next, next_bounds)) {
+                return fail("setInstance rejected a valid instance");
             }
-            proxy.pose = std::move(next);
+            proxy.instance = std::move(next);
             proxy.local_bounds = next_bounds;
-            mark(proxy, ProxyDirty::Pose);
+            mark(proxy, ProxyDirty::Instance);
             return Ok(unit);
         }
         case Op::Consume:
@@ -465,7 +473,7 @@ private:
         desc.geometry = geometry(reader);
         desc.local_bounds = bounds(reader);
         desc.section_materials = sections(reader);
-        desc.pose = pose(reader);
+        desc.instance = pose(reader);
         desc.transform = transform(reader);
         desc.flags = flags(reader);
         desc.layer_mask = reader.word();
@@ -484,7 +492,7 @@ private:
         proxy.handle = added;
         proxy.geometry = desc.geometry;
         proxy.sections = desc.section_materials;
-        proxy.pose = desc.pose;
+        proxy.instance = desc.instance;
         proxy.local_bounds = desc.local_bounds;
         proxy.transform = desc.transform;
         proxy.previous = desc.transform;
@@ -523,7 +531,8 @@ private:
             scene_.remove(handle) || scene_.setTransform(handle, ProxyTransform{}) ||
             scene_.setFlags(handle, ProxyFlags::None) || scene_.setLayerMask(handle, 0) ||
             scene_.setSectionMaterial(handle, 0, {0, 1}) ||
-            scene_.setPose(handle, nullptr, Eigen::AlignedBox3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones()))) {
+            scene_.setInstance(handle, nullptr,
+                               Eigen::AlignedBox3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones()))) {
             return fail("a stale handle reached a live proxy");
         }
         return Ok(unit);
@@ -535,8 +544,7 @@ private:
         desc.section_materials = {{0, 1}};
         desc.local_bounds = Eigen::AlignedBox3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones());
         const u8 kind = reader.byte() % 8U;
-        auto broken_pose = std::make_shared<SkinPose>();
-        broken_pose->bones.assign(16, 0.0F);
+        std::vector<f32> broken_bones(16, 0.0F);
         switch (kind) {
         case 0:
             desc.geometry = {};
@@ -562,11 +570,11 @@ private:
         default:
             // Either a partial matrix or a non-finite element.
             if ((reader.byte() & 1U) != 0U) {
-                broken_pose->bones.pop_back();
+                broken_bones.pop_back();
             } else {
-                broken_pose->bones[5] = std::numeric_limits<f32>::quiet_NaN();
+                broken_bones[5] = std::numeric_limits<f32>::quiet_NaN();
             }
-            desc.pose = broken_pose;
+            desc.instance = std::make_shared<const SkinPose>(std::move(broken_bones));
             break;
         }
         const usize before = scene_.size();
@@ -587,8 +595,8 @@ private:
             if (scene_.setSectionMaterial(handle, 0, {})) {
                 return fail("setSectionMaterial accepted an invalid material");
             }
-            if (kind == 7 && scene_.setPose(handle, desc.pose, desc.local_bounds)) {
-                return fail("setPose accepted an invalid pose");
+            if (kind == 7 && scene_.setInstance(handle, desc.instance, desc.local_bounds)) {
+                return fail("setInstance accepted an invalid instance");
             }
         }
         return Ok(unit);
@@ -662,17 +670,18 @@ private:
         }
         ModelGeometry &model = geometries_[*index];
         const Geometry &row = geometry_.find(model.handle).unwrap().get().value;
-        if (row.kind == GeometryKind::Terrain) {
-            if (geometry_.write(model.handle, std::make_shared<const geometry::SurfaceMesh>(triangleMesh(0.0F)))) {
+        if (row.kind == terrainKind()) {
+            if (geometry_.write(model.handle,
+                                meshInput(std::make_shared<const geometry::SurfaceMesh>(triangleMesh(0.0F))))) {
                 return fail("GeometryTable::write accepted a mesh for a terrain row");
             }
             return Ok(unit);
         }
         std::shared_ptr<const geometry::SurfaceMesh> rewritten = rewrittenMesh(reader, row);
-        if (geometry_.write(model.handle, regrownMesh(*rewritten))) {
+        if (geometry_.write(model.handle, meshInput(regrownMesh(*rewritten)))) {
             return fail("GeometryTable::write accepted a topology change");
         }
-        const bool written = geometry_.write(model.handle, std::move(rewritten)).is_ok();
+        const bool written = geometry_.write(model.handle, meshInput(std::move(rewritten))).is_ok();
         if (written != (model.usage == GeometryUsage::Dynamic)) {
             return fail("GeometryTable::write succeeded on a static row or failed on a dynamic one");
         }
@@ -687,7 +696,7 @@ private:
         const GeometryHandle handle = stale_geometries_[reader.word() % stale_geometries_.size()];
         const GeometryDesc desc = tableRowDesc(reader);
         if (geometry_.contains(handle) || geometry_.find(handle) || geometry_.remove(handle) ||
-            geometry_.set(handle, desc) || geometry_.write(handle, desc.mesh)) {
+            geometry_.set(handle, desc) || geometry_.write(handle, desc.input)) {
             return fail("a stale geometry handle reached a live row");
         }
         return Ok(unit);
@@ -696,17 +705,17 @@ private:
     Result<Unit, std::string> invalidGeometry(ByteReader &reader) {
         namespace attributes = geometry::attributes;
         GeometryDesc desc = geometryDesc(reader);
-        geometry::SurfaceMesh mesh = *desc.mesh;
+        geometry::SurfaceMesh mesh = *descMesh(desc);
         geometry::MeshAttributes &columns = mesh.attributes();
-        if (desc.kind != GeometryKind::SkinnedMesh) {
+        if (desc.kind != skinnedMeshKind()) {
             addInfluences(reader, mesh);
         }
         const u32 drawn = mesh.cornerPoint(geometry::CornerIndex(0)).value;
         constexpr f32 infinity = std::numeric_limits<f32>::infinity();
         TerrainPatch patch = terrainPatch(reader);
-        switch (reader.byte() % 17U) {
+        switch (reader.byte() % 18U) {
         case 0:
-            desc.mesh = nullptr;
+            desc.input = meshInput(nullptr);
             break;
         case 1:
             mesh.removeFaces(std::vector<u8>(mesh.faceCount(), 1), geometry::SurfaceMesh::Dangling::Keep)
@@ -729,47 +738,48 @@ private:
             break;
         case 7:
             columns.remove(attributes::joint_weights.name).expect("the mesh has weights");
-            desc.kind = GeometryKind::SkinnedMesh;
+            desc.kind = skinnedMeshKind();
             break;
         case 8:
             columns.writable(attributes::joint_weights).unwrap().get()[drawn].x() += 0.5F;
-            desc.kind = GeometryKind::SkinnedMesh;
+            desc.kind = skinnedMeshKind();
             break;
         case 9:
-            desc.kind = GeometryKind::SkinnedMesh;
+            desc.kind = skinnedMeshKind();
             desc.usage = GeometryUsage::Dynamic;
             break;
         case 10:
             columns.writable(attributes::joint_indices).unwrap().get()[drawn].y() = -1;
-            desc.kind = GeometryKind::SkinnedMesh;
+            desc.kind = skinnedMeshKind();
             break;
         case 11:
-            // A terrain is drawn from its patch alone.
-            desc.kind = GeometryKind::Terrain;
-            desc.terrain = std::make_shared<const TerrainPatch>(patch);
+            // Each kind takes its own input type.
+            desc.kind = terrainKind();
             break;
         case 12:
-            desc.terrain = std::make_shared<const TerrainPatch>(patch);
+            desc.input = terrainGeometry(std::make_shared<const TerrainPatch>(patch)).input;
             break;
         case 13:
-            desc.kind = GeometryKind::Terrain;
-            desc.mesh = nullptr;
+            desc = terrainGeometry(nullptr);
             break;
         case 14:
             patch.heights.pop_back();
-            desc = {GeometryKind::Terrain, nullptr, GeometryUsage::Static, std::make_shared<const TerrainPatch>(patch)};
+            desc = terrainGeometry(std::make_shared<const TerrainPatch>(patch));
             break;
         case 15:
             // A left-handed frame: its normal points into the sphere.
             patch.face.col(1) = -patch.face.col(1);
-            desc = {GeometryKind::Terrain, nullptr, GeometryUsage::Static, std::make_shared<const TerrainPatch>(patch)};
+            desc = terrainGeometry(std::make_shared<const TerrainPatch>(patch));
+            break;
+        case 16:
+            desc.input = nullptr;
             break;
         default:
-            desc.kind = static_cast<GeometryKind>(3);
+            desc.kind = nullptr;
             break;
         }
-        if (desc.mesh != nullptr) {
-            desc.mesh = std::make_shared<const geometry::SurfaceMesh>(std::move(mesh));
+        if (descMesh(desc) != nullptr) {
+            desc.input = meshInput(std::make_shared<const geometry::SurfaceMesh>(std::move(mesh)));
         }
         const usize before = geometry_.size();
         if (geometry_.add(desc) || geometry_.size() != before) {
@@ -850,7 +860,7 @@ private:
                 proxy.local_bounds.max() != expected.local_bounds.max() || proxy.transform != expected.transform ||
                 proxy.previous_transform != expected.previous || proxy.flags != expected.flags ||
                 proxy.layer_mask != expected.layer_mask || proxy.sections.count != expected.sections.size() ||
-                proxy.pose != expected.pose) {
+                proxy.instance != expected.instance) {
                 return fail("proxy state differs from the model");
             }
             for (u32 section = 0; section < expected.sections.size(); ++section) {

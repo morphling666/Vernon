@@ -31,11 +31,8 @@ target_link_libraries(RenderSceneTests PRIVATE VernonRenderScene GTest::gtest_ma
 
 # Add the tests to the CTest suite. On the GL 3.3 device the frame runs the compatibility tier, so it runs the frame
 # tests.
-vernon_add_gpu_tests(
-    RenderUnitTests
-    FILTER_opengl33
-    "FrameGraph*:RenderGraphCompileTest.*:SceneFrameTest.*:SceneRenderBridgeTest.*:SceneViewportTest.*:WorldRenderBridgeTest.*"
-)
+vernon_add_gpu_tests(RenderUnitTests FILTER_opengl33
+                     "FrameGraph*:RenderGraphCompileTest.*:RenderTablesTest.*:SceneFrameTest.*:SceneViewportTest.*")
 gtest_discover_tests(RenderSceneTests)
 
 # Fuzz targets (requires Clang with libFuzzer)

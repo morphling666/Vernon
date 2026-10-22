@@ -1,12 +1,14 @@
 #ifndef VERNON_RENDER_TERRAIN_PATCH_H
 #define VERNON_RENDER_TERRAIN_PATCH_H
 
+#include "render/scene/geometry_kind.h"
 #include "utils/result.hpp"
 #include "utils/types.h"
 
 #include <Eigen/Geometry>
 
 #include <array>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -74,6 +76,19 @@ struct TerrainGrid {
 TerrainGrid makeTerrainGrid(u32 resolution);
 
 u32 terrainGridIndexCount(u32 resolution);
+
+/// The input of the Terrain kind, whose row has one section of slot 0 drawing its grid and skirt and bounds relative
+/// to `terrainPatchOrigin`.
+struct TerrainInput : GeometryInput {
+    explicit TerrainInput(std::shared_ptr<const TerrainPatch> patch) : patch(std::move(patch)) {}
+
+    std::shared_ptr<const TerrainPatch> patch;
+};
+
+GeometryKindId terrainKind();
+GeometryDesc terrainGeometry(std::shared_ptr<const TerrainPatch> patch);
+/// The patch `geometry` was made of; null for a kind not made of a `TerrainInput`.
+std::shared_ptr<const TerrainPatch> geometryPatch(const Geometry &geometry);
 
 } // namespace vernon::render
 

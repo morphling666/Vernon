@@ -7,17 +7,26 @@
 #include "scene/transform_hierarchy.h"
 #include "world/world.h"
 
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace vernon {
 
+/// A mesh of an imported scene, as `render::makeGeometry` makes it.
+struct ImportedGeometry {
+    std::string name;
+    render::Geometry geometry;
+};
+
 /// A mesh an imported node draws.
 struct ImportedRenderer {
     std::string name;
-    MeshHandle mesh;
-    SlotMaterials materials;
+    /// An index into `ImportedScene::meshes`.
+    usize mesh{};
+    /// Indices into `ImportedScene::materials` by material slot; a slot without one draws the default lit material.
+    std::map<u32, usize> materials;
     /// The skin posing a SkinnedMesh, an index into `ImportedScene::skins`.
     Option<usize> skin;
 };
@@ -58,6 +67,8 @@ struct ImportedClip {
 
 /// A model file read independently of the object model it is placed in.
 struct ImportedScene {
+    std::vector<ImportedGeometry> meshes;
+    std::vector<MaterialRef> materials;
     std::vector<ImportedNode> nodes;
     std::vector<ImportedSkin> skins;
     std::vector<ImportedSkeleton> skeletons;
@@ -78,9 +89,24 @@ struct SpawnedScene {
 /// `parent`, when given, must be alive.
 world::Entity spawnPart(world::World &world, std::string name, world::Entity parent, SpaceTransform parent_from_local);
 
+/// The records of an imported scene's meshes and materials, in its order.
+struct SpawnedResources {
+    std::vector<world::Entity> meshes;
+    std::vector<world::Entity> materials;
+};
+
+/// A mesh record per mesh of `scene` and a material record per material, owned by `owner`; unowned for none.
+Result<SpawnedResources, std::string> spawnResources(world::World &world, const ImportedScene &scene,
+                                                     world::Entity owner);
+
 /// Places `scene` in `world`: an entity per node with its name and transform, owned by its parent node, and per
-/// renderer an entity at its node, owned by it, with a `MeshRenderer` and its `Skin`. The roots sit in `parent`'s space
-/// and are owned by it; in world space for none.
+/// renderer an entity at its node, owned by it, with a `MeshRenderer` naming `resources` and its `Skin`. The roots sit
+/// in `parent`'s space and are owned by it; in world space for none. A renderer's mesh and material indices index
+/// `resources`, which `spawnResources` makes of `scene`; scenes spawned from one set of resources share them.
+Result<SpawnedScene, std::string> spawn(world::World &world, const ImportedScene &scene,
+                                        const SpawnedResources &resources, world::Entity parent = world::Entity{});
+
+/// Places `scene` with resources of its own, owned by `parent`; unowned for none.
 Result<SpawnedScene, std::string> spawn(world::World &world, const ImportedScene &scene,
                                         world::Entity parent = world::Entity{});
 

@@ -4,138 +4,72 @@
 #include "render/material/material_instance_table.h"
 #include "render/scene/geometry_table.h"
 #include "render/scene/render_scene.h"
-#include "scene/render_components.h"
+#include "scene/render_proxies.h"
+#include "world/world.h"
 
-#include <memory>
 #include <string>
 #include <unordered_map>
-#include <vector>
+#include <unordered_set>
 
 namespace vernon {
 
-/// What a source of drawn items reports about each of them. `RenderTables::synchronize` reads every item it holds,
-/// so a source must answer for an item from its `add` until its `remove`.
-class RenderSource {
-public:
-    virtual ~RenderSource() = default;
-
-    virtual MeshHandle mesh(u64 item) const = 0;
-    virtual const SlotMaterials &materials(u64 item) const = 0;
-    virtual render::ProxyTransform transform(u64 item) const = 0;
-    virtual bool selected(u64 item) const = 0;
-    /// The `count` joint matrices posing the item's SkinnedMesh in its local space, none for its bind pose.
-    virtual Result<Option<std::vector<Eigen::Matrix4f>>, std::string> joints(u64 item, u32 count) const = 0;
-    virtual std::string describe(u64 item) const = 0;
-};
-
-/// The tables a `render::FrameGraph` draws, mirroring the items of its sources: a geometry per mesh resource the items
-/// draw, following its revisions and writes, a proxy per item, and a material instance row per distinct material.
-/// Sources add and remove their items and mark their materials and transforms changed; every `synchronize` compares
-/// each mesh with its resource, polls meshes, selection and skin poses, then applies what changed. Sources must
-/// outlive the items they add.
+/// The tables a `render::FrameGraph` draws, mirroring a world one-to-one: a geometry row per mesh record, a material
+/// instance row per material record and one for the default lit material, and a proxy per `DrawnProxy`. The world
+/// must derive the proxies (`RenderProxies`) and outlive the tables.
 class RenderTables {
 public:
-    struct Item {
-        const RenderSource *source{nullptr};
-        u64 id{};
+    explicit RenderTables(world::World &world);
+    RenderTables(const RenderTables &) = delete;
+    RenderTables &operator=(const RenderTables &) = delete;
 
-        friend bool operator==(const Item &left, const Item &right) {
-            return left.source == right.source && left.id == right.id;
-        }
-    };
-
-    void add(Item item);
-    /// The item's rows stay until the next `synchronize`, which no longer asks its source about it.
-    void remove(Item item);
-    void markMaterials(Item item);
-    void markMoved(Item item);
-
-    /// Applies the sources' changes since the previous call.
+    /// Applies the world's changes since the previous call; an error names a renderer that cannot draw.
     Result<Unit, std::string> synchronize();
 
     /// The frame graph drawing it must be the only consumer of its deltas.
     render::RenderScene &renderScene() { return proxies_; }
     const render::GeometryTable &geometry() const { return geometry_; }
     const render::MaterialInstanceTable &materials() const { return materials_; }
-    /// The proxy of an item, as of the last `synchronize`.
-    Option<render::RenderProxyHandle> proxy(Item item) const;
-    /// The item the frame drew where it wrote `object_id` into `FrameGraph::objectIds()`. A slot reused since that
+    /// The proxy of an entity's renderer, as of the last `synchronize`.
+    Option<render::RenderProxyHandle> proxy(world::Entity entity) const;
+    /// The entity the frame drew where it wrote `object_id` into `FrameGraph::objectIds()`. A slot reused since that
     /// frame resolves to its new holder, as of the last `synchronize`.
-    Option<Item> itemAt(u32 object_id) const;
+    Option<world::Entity> entityAt(u32 object_id) const;
 
-    /// Checks the tables, and that the reference counts of meshes and materials match the items and sections that
-    /// hold them.
+    /// Checks the tables, the world's proxies, and that the rows and proxies match the world's records and proxies
+    /// one-to-one, as of the last `synchronize`.
     Result<Unit, std::string> validate() const;
 
 private:
-    struct ItemHash {
-        usize operator()(const Item &item) const {
-            return std::hash<const void *>()(item.source) ^ (std::hash<u64>()(item.id) << 1);
-        }
-    };
-    struct MeshEntry {
-        render::GeometryHandle geometry;
-        // The registry revision and write count of the resource the geometry shows.
-        u64 source_revision{};
-        u64 source_writes{};
-        // Advances with every change of the geometry, writes included, so proxies take its new bounds.
-        u64 revision{};
-        usize users{};
-    };
-    struct MaterialEntry {
-        render::MaterialInstanceHandle handle;
-        usize users{};
-    };
-    /// What an item holds in the tables; removed items hand it over until the next synchronize.
-    struct Holdings {
-        MeshHandle mesh;
-        Option<render::RenderProxyHandle> proxy;
-        // Content keys of the section materials, in section order.
-        std::vector<std::string> materials;
-    };
-    struct SectionMaterial {
-        std::string key;
-        render::MaterialInstanceTable::Instance instance;
-    };
-    struct Entry {
-        Holdings holdings;
-        // The pose the proxy shows; null unless its geometry is skinned.
-        std::shared_ptr<const render::SkinPose> pose;
-        // The materials of the mesh's section slots, resolved when they or the slots last changed.
-        std::vector<SectionMaterial> sections;
-        // The mesh entry revision the proxy's geometry was last set from.
-        u64 mesh_revision{};
-        // The resource revision `sections` were resolved for; writes keep the slots.
-        u64 sections_revision{};
-        bool materials_dirty{true};
-        bool transform_dirty{false};
+    struct DrawnEntry {
+        render::RenderProxyHandle handle;
+        /// What the proxy was last set from.
+        DrawnProxy drawn;
     };
 
-    Result<Unit, std::string> release(const Holdings &holdings);
-    Result<Unit, std::string> acquireMesh(const MeshHandle &mesh);
-    Result<Unit, std::string> releaseMesh(const MeshHandle &mesh);
-    /// Brings each mesh entry's geometry to its resource's current revision and writes.
-    Result<Unit, std::string> mirrorMeshes();
-    /// The material the item assigns each of `geometry`'s section slots, or the default one.
-    Result<std::vector<SectionMaterial>, std::string> resolveSections(Item item, const render::Geometry &geometry);
-    Result<Unit, std::string> acquireMaterial(const SectionMaterial &material);
-    Result<Unit, std::string> releaseMaterial(const std::string &key);
-    Result<Unit, std::string> synchronizeEntry(Item item, Entry &entry, const MeshEntry *mesh);
-    /// The pose the item's skinned geometry shows now. The previous pose object when nothing moved, so an unchanged
-    /// pose uploads nothing.
-    Result<std::shared_ptr<const render::SkinPose>, std::string> currentPose(Item item, const Entry &entry,
-                                                                             const render::Geometry &geometry) const;
-    render::ProxyFlags proxyFlags(Item item) const;
+    Result<Unit, std::string> mirrorMeshes(const world::Changes &changes, std::unordered_set<world::Entity> &reset);
+    Result<Unit, std::string> mirrorMaterials(const world::Changes &changes);
+    Result<Unit, std::string> mirrorProxies(const world::Changes &changes,
+                                            const std::unordered_set<world::Entity> &reset);
+    Result<Unit, std::string> removeRows(const world::Changes &meshes, const world::Changes &materials);
+    /// The rows drawing each of a proxy's sections; the default lit material for null, loaded on first use.
+    Result<std::vector<render::MaterialInstanceHandle>, std::string> sectionRows(const DrawnProxy &drawn);
+    static render::ProxyFlags proxyFlags(const DrawnProxy &drawn);
 
+    world::World &world_;
+    world::ChangeCursor<MeshResource> mesh_records_;
+    world::ChangeCursor<MaterialResource> material_records_;
+    world::ChangeCursor<DrawnProxy> drawn_;
     render::RenderScene proxies_;
     render::GeometryTable geometry_;
     render::MaterialInstanceTable materials_;
-    std::unordered_map<Item, Entry, ItemHash> entries_;
-    std::unordered_map<MeshHandle, MeshEntry> meshes_;
-    std::unordered_map<std::string, MaterialEntry> material_rows_;
-    // Loaded on first use.
-    MaterialRef default_material_;
-    std::vector<Holdings> retired_;
+    std::unordered_map<world::Entity, render::GeometryHandle> mesh_rows_;
+    std::unordered_map<world::Entity, render::MaterialInstanceHandle> material_rows_;
+    Option<render::MaterialInstanceHandle> default_material_;
+    std::unordered_map<world::Entity, DrawnEntry> drawn_entries_;
+    // The entity of each proxy slot.
+    std::unordered_map<u32, world::Entity> slot_entities_;
+    // Per mesh record, the entities whose proxies draw it, so a changed row resets their geometry.
+    std::unordered_map<world::Entity, std::unordered_set<world::Entity>> mesh_proxies_;
 };
 
 } // namespace vernon

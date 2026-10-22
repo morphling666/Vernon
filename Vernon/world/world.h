@@ -526,6 +526,8 @@ public:
     /// Adds view `V`, built from this world and `args`, as the keeper of its derived components; defined in
     /// world/view.h.
     template <typename V, typename... Args> V &addView(Args &&...args);
+    /// Whether a view keeps derived component `T`.
+    template <typename T> bool derives() const { return view_of_.count(std::type_index(typeid(T))) != 0; }
 
     /// The tick of the latest change to a `T` row, 0 before the first.
     template <typename T> u64 modifiedAt() const {

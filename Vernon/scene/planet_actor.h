@@ -3,6 +3,7 @@
 
 #include "procedual_generator/landscape.h"
 #include "render/scene/terrain_patch.h"
+#include "scene/frame_inputs.h"
 #include "scene/imported_scene.h"
 #include "world/world.h"
 
@@ -21,10 +22,9 @@ namespace vernon {
 Result<render::TerrainPatch, std::string> terrainTilePatch(const Planet &planet, u32 fid,
                                                            const utils::QuadNodeIndex &index, const TerrainTile &tile);
 
-/// The terrain camera of the world's `camera`, a rigidly placed entity with a `CameraLens`, drawing an image of
-/// `extent` pixels. World space is the anchor's east-north-up frame, as `PlanetActor` keeps it.
-Result<TerrainCamera, std::string> terrainCamera(const world::World &world, world::Entity camera,
-                                                 std::array<u32, 2> extent);
+/// The terrain camera of `camera`, placed rigidly, drawing an image of `extent` pixels. World space is the anchor's
+/// east-north-up frame, as `PlanetActor` keeps it.
+Result<TerrainCamera, std::string> terrainCamera(const Camera &camera, std::array<u32, 2> extent);
 
 /// Keeps a world's terrain in step with the planet tiles selected around an anchor. World space is the east-north-up
 /// frame of the anchor last passed to `update`, in meters. The actor's root entity places planet coordinates in it, so
@@ -62,9 +62,11 @@ private:
         std::vector<world::Entity> sites;
         u32 version{};
     };
-    /// A site mesh asset and the scale bringing it to its label's standard size.
+    /// A site mesh asset, its records shared by every site drawing it, and the scale bringing it to its label's
+    /// standard size.
     struct SiteMesh {
         ImportedScene scene;
+        SpawnedResources resources;
         f32 base_scale{1.0F};
     };
 
@@ -79,8 +81,9 @@ private:
 
     Planet *planet_;
     world::World *world_;
-    MaterialRef terrain_material_;
     world::Entity root_;
+    // The record tiles draw with, owned by the root; null for the default lit material.
+    world::Entity terrain_material_;
     // The anchor the root places planet coordinates for; the root starts at the identity these describe.
     Eigen::Matrix3d enu_basis_ = Eigen::Matrix3d::Identity();
     Eigen::Vector3d anchor_ecef_ = Eigen::Vector3d::Zero();

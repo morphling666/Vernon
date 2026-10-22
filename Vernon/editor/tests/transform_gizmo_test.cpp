@@ -1,8 +1,8 @@
 #include "editor/transform_gizmo.h"
 
+#include "scene/frame_inputs.h"
 #include "scene/imported_scene.h"
 #include "scene/render_components.h"
-#include "scene/world_render_bridge.h"
 
 #include "imgui.h"
 
@@ -103,9 +103,10 @@ protected:
         io.ConfigInputTrickleEventQueue = false;
         io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
 
-        camera_ = spawnPart(
-            world_, "camera", {},
-            cameraLookAt(Eigen::Vector3d(0.0, 0.0, 10.0), Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitY()).unwrap());
+        camera_ =
+            spawnPart(world_, "camera", {},
+                      Camera::lookAt(Eigen::Vector3d(0.0, 0.0, 10.0), Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitY())
+                          .unwrap());
         world_.set(camera_, CameraLens{}).unwrap();
     }
 
@@ -124,7 +125,7 @@ protected:
         ImGui::SetNextWindowPos(ImVec2(0.0F, 0.0F));
         ImGui::SetNextWindowSize(io.DisplaySize);
         ImGui::Begin("view", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
-        gizmo_.manipulate(world_, frameView(world_, camera_, 1.0).unwrap(), selection,
+        gizmo_.manipulate(world_, Camera::cast(world_, camera_).unwrap().frameView(1.0), selection,
                           Eigen::AlignedBox2f(Eigen::Vector2f::Zero(), Eigen::Vector2f::Constant(view_size)));
         ImGui::End();
         ImGui::Render();

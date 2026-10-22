@@ -6,6 +6,7 @@
 #include "render/readback.h"
 #include "scene/imported_scene.h"
 #include "scene/mesh_build.h"
+#include "scene/render_records.h"
 #include "scene/scene_viewport.h"
 #include "tests/common.h"
 
@@ -26,9 +27,11 @@ protected:
 
     void SetUp() override {
         world_.addView<TransformHierarchy>();
+        world_.addView<RenderProxies>();
         camera_ = spawnPart(
             world_, "camera", {},
-            cameraLookAt(Eigen::Vector3d(0.0, 10.0, 0.0), Eigen::Vector3d::Zero(), -Eigen::Vector3d::UnitZ()).unwrap());
+            Camera::lookAt(Eigen::Vector3d(0.0, 10.0, 0.0), Eigen::Vector3d::Zero(), -Eigen::Vector3d::UnitZ())
+                .unwrap());
         ASSERT_TRUE(world_.set(camera_, CameraLens{}));
         auto created = Viewport::create(world_, {size, size}, "cubemaps/skybox");
         ASSERT_TRUE(created) << created.unwrap_err();
@@ -47,14 +50,17 @@ protected:
         return material ? std::make_shared<const render::material::MaterialInstance>(material.unwrap()) : nullptr;
     }
 
-    /// An entity drawing a plane at `position` in `parent`'s space, owned by it; in world space for none.
+    /// An entity drawing a plane at `position` in `parent`'s space, owned by it; in world space for none. It owns its
+    /// mesh and material records.
     world::Entity addPlane(const Eigen::Vector3d &position, world::Entity parent = {}) {
-        auto mesh = addMesh(geometry::planeMesh(2.0F, 2.0F));
-        EXPECT_TRUE(mesh) << mesh.unwrap_err();
         const world::Entity entity =
             spawnPart(world_, "plane", parent, utils::RigidTransform<f64, 3>::from({}, position).unwrap());
-        if (mesh) {
-            EXPECT_TRUE(world_.set(entity, MeshRenderer{std::move(mesh).unwrap(), {{0, planeMaterial()}}}));
+        auto geometry = buildGeometry(geometry::planeMesh(2.0F, 2.0F));
+        EXPECT_TRUE(geometry) << geometry.unwrap_err();
+        if (geometry) {
+            const Mesh mesh = Mesh::spawn(world_, "plane", entity, std::move(geometry).unwrap()).unwrap();
+            const Material material = Material::spawn(world_, "plane", entity, planeMaterial()).unwrap();
+            EXPECT_TRUE(world_.set(entity, MeshRenderer{mesh.entity(), {{0, material.entity()}}}));
         }
         return entity;
     }

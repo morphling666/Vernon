@@ -5,7 +5,8 @@
 #include "logger/logger.h"
 #include "physics_engine/articulation.h"
 #include "physics_engine/body_inertia.h"
-#include "scene/render_components.h"
+#include "render/scene/mesh_geometry.h"
+#include "scene/render_records.h"
 #include "scene/transform_hierarchy.h"
 #include "utils/format.hpp"
 #include "world/name.h"
@@ -54,13 +55,14 @@ Text *addText(GUI &gui, UIElement *parent, const std::string &label, std::string
 }
 
 /// A node per material slot of `renderer`, naming the slot and its material.
-void addRenderer(GUI &gui, UIElement *parent, const MeshRenderer &renderer) {
+void addRenderer(world::World &world, GUI &gui, UIElement *parent, const MeshRenderer &renderer) {
     auto *node = gui.buildElement<TreeNode>("renderer", TreeNode::DefaultOpen | TreeNode::Framed);
     parent->addChild(node);
-    const auto row = renderer.mesh.row();
-    const std::vector<std::string> *names = row && row->get().value.mesh != nullptr
-                                                ? &geometry::materialSlotNames(row->get().value.mesh->attributes())
-                                                : nullptr;
+    const auto mesh = Mesh::cast(world, renderer.mesh);
+    addText(gui, node, "mesh", "mesh: " + world::describe(renderer.mesh) + (mesh ? "" : " (no mesh record)"));
+    const geometry::SurfaceMesh *surface = mesh ? render::geometryMesh(mesh.unwrap().geometry()).get() : nullptr;
+    const std::vector<std::string> *names =
+        surface != nullptr ? &geometry::materialSlotNames(surface->attributes()) : nullptr;
     // Material instances are immutable, so they show as text rather than as editable fields.
     for (const auto &[slot, material] : renderer.materials) {
         const std::string slot_name = names != nullptr && slot < names->size() && !(*names)[slot].empty()
@@ -68,9 +70,10 @@ void addRenderer(GUI &gui, UIElement *parent, const MeshRenderer &renderer) {
                                           : utils::format("slot {}", slot);
         auto *slot_node = gui.buildElement<TreeNode>(slot_name, TreeNode::DefaultOpen | TreeNode::Framed);
         node->addChild(slot_node);
-        if (material != nullptr) {
-            addText(gui, slot_node, "material", utils::format("material: {}", material->material().id().string()));
-            addText(gui, slot_node, "parameters", material->parameters().dump(2));
+        if (const auto record = Material::cast(world, material)) {
+            const MaterialRef &instance = record.unwrap().instance();
+            addText(gui, slot_node, "material", utils::format("material: {}", instance->material().id().string()));
+            addText(gui, slot_node, "parameters", instance->parameters().dump(2));
         }
     }
 }
@@ -159,7 +162,7 @@ void EntityInspector::show(world::World &world, world::Entity entity, GUI &gui, 
         refresh();
     }
     if (const auto renderer = world.get<MeshRenderer>(entity)) {
-        addRenderer(gui, parent, renderer->get());
+        addRenderer(world, gui, parent, renderer->get());
     }
     if (const auto lens = world.get<CameraLens>(entity)) {
         addText(gui, parent, "camera",

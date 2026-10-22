@@ -3,16 +3,20 @@
 #include "backends/backend.h"
 #include "backends/runtime.h"
 #include "env.h"
+#include "probe_geometry_kind.h"
 #include "program/core/program_graph.h"
 #include "program/core/program_invocation.h"
 #include "render/frame/debug_draw.h"
 #include "render/frame/device_buffer.h"
 #include "render/frame/frame_graph.h"
 #include "render/frame/frame_values.h"
+#include "render/frame/geometry_kind_passes.h"
 #include "render/frame/post_passes.h"
 #include "render/frame/selection_outline.h"
 #include "render/material/asset/material_binding.h"
 #include "render/readback.h"
+#include "render/scene/mesh_geometry.h"
+#include "render/scene/terrain_patch.h"
 #include "render/texture/asset/texture_asset_provider.h"
 #include "render/texture/texture.h"
 #include "render/texture/texture_binding.h"
@@ -40,8 +44,6 @@
 
 namespace vernon::render {
 namespace {
-
-using material::static_mesh_geometry;
 
 constexpr u32 extent = 32;
 constexpr usize depth_node = 0;
@@ -84,6 +86,101 @@ std::vector<f64> scaled(f32 scale) {
     return matrix;
 }
 
+constexpr const char *unframed_name = "tests.frame_graph:Unframed";
+constexpr const char *stateless_name = "tests.frame_graph:Stateless";
+constexpr const char *counted_name = "tests.frame_graph:Counted";
+
+/// A kind registered without a frame half.
+GeometryKindId unframedKind() {
+    static const GeometryKindId kind =
+        registerGeometryKind(std::make_unique<testing::ProbeKind>(unframed_name)).expect("the unframed name is free");
+    return kind;
+}
+
+class StatelessPasses final : public GeometryKindPasses {
+public:
+    StatelessPasses() : GeometryKindPasses(stateless_name, false) {}
+
+    std::unique_ptr<GeometryKindState> makeState() const override { return nullptr; }
+};
+
+/// A kind whose frame half makes no state.
+GeometryKindId statelessKind() {
+    static const GeometryKindId kind = [] {
+        const GeometryKindId registered = registerGeometryKind(std::make_unique<testing::ProbeKind>(stateless_name))
+                                              .expect("the stateless name is free");
+        registerGeometryKindPasses(std::make_unique<StatelessPasses>()).expect("the stateless frame half is free");
+        return registered;
+    }();
+    return kind;
+}
+
+/// What the frame half of the counted kind was asked, over the whole test program.
+struct CountedCalls {
+    u32 mirrors{};
+    u32 removed_proxies{};
+};
+
+CountedCalls &countedCalls() {
+    static CountedCalls calls;
+    return calls;
+}
+
+class CountedMirror final : public GeometryRowMirror {
+public:
+    program::ProgramIndexedDraw draw(const GeometrySection &) const override { return {}; }
+
+    Result<const SealedSet *, std::string> geometrySet(const RenderProxy &, GeometryPassContext &) override {
+        return Err(std::string("counted rows draw nothing"));
+    }
+
+    Result<Unit, std::string> validate(LiveSets &) const override { return Ok(unit); }
+};
+
+class CountedState final : public GeometryKindState {
+public:
+    Result<std::unique_ptr<GeometryRowMirror>, std::string> mirror(const Geometry &, GeometryPassContext &) override {
+        ++countedCalls().mirrors;
+        return Ok<std::unique_ptr<GeometryRowMirror>>(std::make_unique<CountedMirror>());
+    }
+
+    void removeProxy(u32) override { ++countedCalls().removed_proxies; }
+};
+
+class CountedPasses final : public GeometryKindPasses {
+public:
+    CountedPasses() : GeometryKindPasses(counted_name, false) {}
+
+    std::unique_ptr<GeometryKindState> makeState() const override { return std::make_unique<CountedState>(); }
+};
+
+/// A kind registered with a frame half that counts what it is asked and draws nothing.
+GeometryKindId countedKind() {
+    static const GeometryKindId kind = [] {
+        const GeometryKindId registered =
+            registerGeometryKind(std::make_unique<testing::ProbeKind>(counted_name)).expect("the counted name is free");
+        registerGeometryKindPasses(std::make_unique<CountedPasses>()).expect("the counted frame half is free");
+        return registered;
+    }();
+    return kind;
+}
+
+TEST(GeometryKindPassesTest, EveryBuiltInKindHasAFrameHalfAndEachNameIsTakenOnce) {
+    for (const GeometryKindId kind : {staticMeshKind(), skinnedMeshKind(), terrainKind()}) {
+        auto passes = geometryKindPasses(kind->name());
+        ASSERT_TRUE(passes) << passes.unwrap_err();
+        EXPECT_EQ(passes.unwrap()->name(), kind->name());
+        EXPECT_EQ(passes.unwrap()->surfaceData(), kind == terrainKind()) << kind->name();
+    }
+    const GeometryKindId counted = countedKind();
+    EXPECT_EQ(geometryKindPasses(counted->name()).unwrap()->name(), counted->name());
+    EXPECT_FALSE(registerGeometryKindPasses(std::make_unique<CountedPasses>()));
+    EXPECT_FALSE(registerGeometryKindPasses(nullptr));
+    auto missing = geometryKindPasses(unframedKind()->name());
+    ASSERT_FALSE(missing);
+    EXPECT_NE(missing.unwrap_err().find(unframed_name), std::string::npos) << missing.unwrap_err();
+}
+
 /// The bound-attachment frame of `specs/render/frame_graph.md`: depth prepass, forward with depth EQUAL and the
 /// display resolve as three unlinked nodes of one graph, sharing a depth and an HDR color image by binding.
 class FrameGraphLinkTest : public AppTestEnvironment {
@@ -110,10 +207,10 @@ protected:
         ASSERT_TRUE(display_asset) << display_asset.unwrap_err();
         display_asset_ = std::move(display_asset).unwrap();
 
-        auto depth_variant = material::materialProgramVariant(static_mesh_geometry, nullptr);
+        auto depth_variant = material::materialProgramVariant(geometryIdentity(staticMeshKind()), nullptr);
         ASSERT_TRUE(depth_variant) << depth_variant.unwrap_err();
         depth_variant_ = std::move(depth_variant).unwrap();
-        auto forward_variant = material::materialProgramVariant(static_mesh_geometry, &lit_->surface());
+        auto forward_variant = material::materialProgramVariant(geometryIdentity(staticMeshKind()), &lit_->surface());
         ASSERT_TRUE(forward_variant) << forward_variant.unwrap_err();
         forward_variant_ = std::move(forward_variant).unwrap();
         auto depth_program = depth_asset_->resolve(depth_variant_);
@@ -430,12 +527,11 @@ std::shared_ptr<const geometry::SurfaceMesh> loadObj(const std::string &path) {
         ADD_FAILURE() << path << " does not hold exactly one object";
         return std::make_shared<const geometry::SurfaceMesh>();
     }
-    return loaded.unwrap().nodes.front().renderers.front().mesh.row().unwrap().get().value.mesh;
+    const ImportedScene &scene = loaded.unwrap();
+    return geometryMesh(scene.meshes[scene.nodes.front().renderers.front().mesh].geometry);
 }
 
-GeometryDesc wholeMesh(std::shared_ptr<const geometry::SurfaceMesh> mesh) {
-    return {GeometryKind::StaticMesh, std::move(mesh)};
-}
+GeometryDesc wholeMesh(std::shared_ptr<const geometry::SurfaceMesh> mesh) { return meshGeometry(std::move(mesh)); }
 
 /// The faces of `first` in material slot 0 and those of `second` in slot 1, with their corner columns.
 std::shared_ptr<const geometry::SurfaceMesh> combine(const geometry::SurfaceMesh &first,
@@ -1061,10 +1157,7 @@ protected:
     }
 
     RenderProxyHandle addTerrain(TerrainPatch patch, const Eigen::Vector3d &center, MaterialInstanceHandle material) {
-        GeometryDesc desc;
-        desc.kind = GeometryKind::Terrain;
-        desc.terrain = std::make_shared<const TerrainPatch>(std::move(patch));
-        auto added = geometry_.add(desc);
+        auto added = geometry_.add(terrainGeometry(std::make_shared<const TerrainPatch>(std::move(patch))));
         EXPECT_TRUE(added) << added.unwrap_err();
         ProxyTransform transform;
         transform.translation = center;
@@ -1347,6 +1440,38 @@ TEST_F(FrameGraphTest, TableAndSceneChangesNeverRelink) {
     expectStableStructure(pipeline_builds);
 }
 
+TEST_F(FrameGraphTest, RowsOfAKindWithoutAFrameHalfOrItsStateFailTheFrameNamingTheKind) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    compile();
+    (void)render();
+    for (const GeometryKindId kind : {unframedKind(), statelessKind()}) {
+        auto row = geometry_.add(testing::probeGeometry(kind));
+        ASSERT_TRUE(row) << row.unwrap_err();
+        auto rendered = frame_->render(cameraView(), ambient(), {}, display_);
+        ASSERT_FALSE(rendered) << kind->name();
+        EXPECT_NE(rendered.unwrap_err().find(kind->name()), std::string::npos) << rendered.unwrap_err();
+        ASSERT_TRUE(geometry_.remove(row.unwrap()));
+        expectColor(render(), size / 2, size / 2, floor_color);
+    }
+}
+
+TEST_F(FrameGraphTest, RegisteredFrameHalvesMirrorTheirKindsRowsAndHearOfRemovedProxies) {
+    const RenderProxyHandle floor = addFloor({0.0, 0.0, -20.0}, lit_);
+    compile();
+    const CountedCalls before = countedCalls();
+    auto row = geometry_.add(testing::probeGeometry(countedKind()));
+    ASSERT_TRUE(row) << row.unwrap_err();
+    (void)render();
+    (void)render();
+    EXPECT_EQ(countedCalls().mirrors, before.mirrors + 1) << "a row keeps its mirror until its revision changes";
+    ASSERT_TRUE(geometry_.set(row.unwrap(), testing::probeGeometry(countedKind())));
+    (void)render();
+    EXPECT_EQ(countedCalls().mirrors, before.mirrors + 2);
+    ASSERT_TRUE(scene_.remove(floor));
+    (void)render();
+    EXPECT_EQ(countedCalls().removed_proxies, before.removed_proxies + 1);
+}
+
 TEST_F(FrameGraphTest, SectionsOfOneGeometryDrawLikeSeparateProxies) {
     // One transform for every proxy, so the combined geometry can reproduce both: the floor faces the camera and the
     // sphere's center lands 8 units in front of it.
@@ -1487,7 +1612,7 @@ TEST_F(FrameGraphTest, DynamicGeometryWritesRewriteItsBuffersInPlace) {
     // Each write is rendered, and returns the bytes its upload took.
     const auto write = [&](const geometry::SurfaceMesh &mesh, const std::array<f32, 4> &center) {
         const u64 bytes = frame_->telemetry().scene.geometry_write_bytes;
-        EXPECT_TRUE(geometry_.write(dynamic, std::make_shared<const geometry::SurfaceMesh>(mesh)));
+        EXPECT_TRUE(geometry_.write(dynamic, meshInput(std::make_shared<const geometry::SurfaceMesh>(mesh))));
         EXPECT_TRUE(scene_.setGeometry(proxy, dynamic, geometry_.find(dynamic).unwrap().get().value.bounds, {unlit_}));
         expectColor(render(), size / 2, size / 2, center);
         EXPECT_EQ(passTelemetry("forward").draws, 1U);
@@ -2604,9 +2729,9 @@ TEST_F(RenderGraphCompileTest, RejectsAGraphicsPassWhoseAttachmentsDifferInExten
     auto lit = asset::AssetService::load<material::Material>("materials/default_lit");
     ASSERT_TRUE(lit) << lit.unwrap_err();
     const std::string surface = lit.unwrap()->surface();
-    auto shadow_variant = material::materialProgramVariant(static_mesh_geometry, nullptr);
+    auto shadow_variant = material::materialProgramVariant(geometryIdentity(staticMeshKind()), nullptr);
     ASSERT_TRUE(shadow_variant) << shadow_variant.unwrap_err();
-    auto forward_variant = material::materialProgramVariant(static_mesh_geometry, &surface);
+    auto forward_variant = material::materialProgramVariant(geometryIdentity(staticMeshKind()), &surface);
     ASSERT_TRUE(forward_variant) << forward_variant.unwrap_err();
     // Compile rejects the extents before it binds anything, so the placeholders never run.
     const PlaceholderBinder unbound = [](program::ProgramBindingSet &, const program::ProgramExecutable &,

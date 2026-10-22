@@ -4,9 +4,9 @@
 #include "render/frame/selection_outline.h"
 #include "render/readback.h"
 #include "render/texture/texture_storage.h"
+#include "scene/frame_inputs.h"
 #include "scene/importer.h"
-#include "scene/render_components.h"
-#include "scene/world_render_bridge.h"
+#include "scene/render_tables.h"
 #include "tests/common.h"
 
 #include <gtest/gtest.h>
@@ -23,17 +23,17 @@ using render::testing::loadAnimationOnly;
 using render::testing::loadGLTF;
 
 /// The scenes of the legacy forward, shadow and outline pass tests, spawned into a world and drawn by the frame graph
-/// through the world bridge from the legacy tests' camera.
+/// through the world's render tables from the legacy tests' camera.
 class SceneFrameTest : public AppTestEnvironment {
 protected:
     static constexpr std::array<u32, 2> extent{512, 384};
 
     void SetUp() override {
         world_.addView<TransformHierarchy>();
+        world_.addView<RenderProxies>();
         const Eigen::Vector3d eye(0.0, 2.0, 6.0);
         camera_ = place(lookingAlong(eye, Eigen::Vector3d(0.0, 1.0, 0.0) - eye));
         ASSERT_TRUE(world_.set(camera_, CameraLens{}));
-        bridge_ = std::make_unique<WorldRenderBridge>(world_, tables_);
         animation_ = test_app.addSystem<SkinAnimationSystem>(world_);
 
         render::Texture2DDescriptor descriptor;
@@ -72,7 +72,6 @@ protected:
         for (int frame = 0; frame < 5; ++frame) {
             test_app.update();
         }
-        bridge_->collect();
         auto synchronized = tables_.synchronize();
         EXPECT_TRUE(synchronized) << synchronized.unwrap_err();
         settings.extent = extent;
@@ -89,14 +88,15 @@ protected:
         post.exposure.mode = render::ExposureMode::Fixed;
         post.bloom_intensity = 0.0F;
         auto lighting = frameLighting(world_);
-        auto view = frameView(world_, camera_, static_cast<f64>(extent[0]) / extent[1]);
+        auto view = Camera::cast(world_, camera_);
         EXPECT_TRUE(lighting) << lighting.unwrap_err();
         EXPECT_TRUE(view) << view.unwrap_err();
         if (!lighting || !view) {
             return {};
         }
         lighting.unwrap().ambient = ambient;
-        auto rendered = frame_->render(view.unwrap(), lighting.unwrap(), post, display_);
+        auto rendered = frame_->render(view.unwrap().frameView(static_cast<f64>(extent[0]) / extent[1]),
+                                       lighting.unwrap(), post, display_);
         EXPECT_TRUE(rendered) << rendered.unwrap_err();
         auto finished = frame_->finish();
         EXPECT_TRUE(finished) << finished.unwrap_err();
@@ -115,8 +115,7 @@ protected:
 
     world::World world_{world::WorldOptions{1}};
     world::Entity camera_;
-    RenderTables tables_;
-    std::unique_ptr<WorldRenderBridge> bridge_;
+    RenderTables tables_{world_};
     SkinAnimationSystem *animation_{nullptr};
     std::unique_ptr<render::FrameGraph> frame_;
     render::Texture2D display_;
@@ -208,7 +207,7 @@ TEST_F(SceneFrameTest, AnimatedDragonWithTranslucentWings) {
     // The floor is mostly metallic, so without ambient light it reflects the sun away from the camera and shows black.
     const cv::Mat captured = render(shadowSettings(render::max_shadow_cascades, 2048), Eigen::Vector3f::Constant(0.5F));
     expectGolden(captured, "frame_animation.png");
-    EXPECT_GT(frame_->telemetry().scene.pose_uploads, 0U);
+    EXPECT_GT(frame_->telemetry().scene.instance_uploads, 0U);
     std::vector<cv::Mat> channels;
     cv::split(captured, channels);
     EXPECT_EQ(cv::countNonZero(channels[3] != 255), 0) << "the display must stay opaque behind translucent wings";
@@ -220,7 +219,7 @@ TEST_F(SceneFrameTest, WalkClipPosesTheMannequin) {
     animation_->setActiveClip(3);
     const cv::Mat captured = render({});
     expectGolden(captured, "frame_multi_animation.png");
-    EXPECT_GT(frame_->telemetry().scene.pose_uploads, 0U);
+    EXPECT_GT(frame_->telemetry().scene.instance_uploads, 0U);
 }
 
 TEST_F(SceneFrameTest, IkHoldsTheRightHandOnTheWalkCycle) {

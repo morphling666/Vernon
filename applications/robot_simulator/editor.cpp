@@ -11,13 +11,14 @@
 #include "procedual_generator/landscape.h"
 #include "quadruped/little_dog.h"
 #include "robotics/robot.h"
+#include "scene/frame_inputs.h"
 #include "scene/imported_scene.h"
 #include "scene/importer.h"
 #include "scene/material_import.h"
 #include "scene/mesh_build.h"
-#include "scene/render_components.h"
+#include "scene/render_proxies.h"
+#include "scene/render_records.h"
 #include "scene/transform_hierarchy.h"
-#include "scene/world_render_bridge.h"
 #include "utils/format.hpp"
 #include "world/name.h"
 #include "world/owned_by.h"
@@ -54,8 +55,12 @@ void spawnGround(world::World &world, f64 height) {
             Eigen::Vector3d(0, 0, height))
             .expect("the plane pose is finite");
     const world::Entity plane = spawnPart(world, "plane", ground, plane_pose);
-    auto mesh = addMesh(geometry::planeMesh(10.0F, 10.0F)).expect("primitive shapes build");
-    world.set(plane, MeshRenderer{mesh, {{0, checkerTileMaterial()}}}).expect("the plane is alive");
+    const Mesh mesh =
+        Mesh::spawn(world, "plane", plane, buildGeometry(geometry::planeMesh(10.0F, 10.0F)).expect("shapes build"))
+            .expect("the plane is alive");
+    const Material material =
+        Material::spawn(world, "checker tile", plane, checkerTileMaterial()).expect("the plane is alive");
+    world.set(plane, MeshRenderer{mesh.entity(), {{0, material.entity()}}}).expect("the plane is alive");
 }
 
 } // namespace
@@ -101,6 +106,7 @@ RobotSim::RobotSim(bool vsync)
                   GUIConfig{Resizable, vernon_base_dir + "applications/robot_simulator/imgui.ini", -1, vsync}),
       fsm_(BaseState) {
     world_.addView<TransformHierarchy>();
+    world_.addView<RenderProxies>();
     // imgui ini config setup
     GUI &gui = *getGUI();
     // fsm setup
@@ -282,7 +288,7 @@ void RobotSim::sceneSetup() {
     // The sun shines down and away from the camera.
     const world::Entity sun =
         spawnPart(world_, "sun", {},
-                  cameraLookAt(Eigen::Vector3d::Zero(), Eigen::Vector3d(0, 1, -1), Eigen::Vector3d::UnitZ())
+                  Camera::lookAt(Eigen::Vector3d::Zero(), Eigen::Vector3d(0, 1, -1), Eigen::Vector3d::UnitZ())
                       .expect("the sun's direction is not along up"));
     world_.set(sun, Sunlight{Eigen::Vector3f::Constant(0.5F)}).expect("the sun is alive");
     camera_ = spawnEditorCamera(world_, "camera", Eigen::Vector3d(0, -6, 2), Eigen::Vector3d(0, 0, 1),
@@ -337,8 +343,9 @@ void RobotSim::sceneSetup() {
         painter.fillRectImage(Rectangle(), viewport.display());
         if (fsm_.currentState() == BaseState) {
             const auto [width, height] = viewport.extent();
-            const render::FrameView view =
-                frameView(world_, camera_, static_cast<f64>(width) / height).expect("the editor camera is placed");
+            const render::FrameView view = Camera::cast(world_, camera_)
+                                               .expect("the editor camera is placed")
+                                               .frameView(static_cast<f64>(width) / height);
             const Eigen::Vector2f &origin = visual_window_->globalPosition();
             gizmo_.manipulate(world_, view, viewport.selection(),
                               Eigen::AlignedBox2f(origin, origin + visual_window_->size()));
@@ -400,8 +407,9 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         break;
     }
     const world::Entity entity = spawnPart(world_, "geometry", {}, utils::RigidTransform<f64, 3>{});
-    world_.set(entity, MeshRenderer{addMesh(std::move(shape)).expect("primitive shapes build"), {}})
-        .expect("a new part is alive");
+    const Mesh mesh = Mesh::spawn(world_, "geometry", entity, buildGeometry(std::move(shape)).expect("shapes build"))
+                          .expect("a new part is alive");
+    world_.set(entity, MeshRenderer{mesh.entity(), {}}).expect("a new part is alive");
     updateHierarchy();
 }
 
@@ -417,14 +425,17 @@ void RobotSim::buildHierarchy(world::Entity entity, TreeNode *parent_node) {
         }
     });
     for (const world::Entity part : world_.sources<world::OwnedBy>(entity)) {
-        buildHierarchy(part, node);
+        if (world_.has<ParentFromLocal>(part)) {
+            buildHierarchy(part, node);
+        }
     }
 }
 
 void RobotSim::updateHierarchy() {
     heirarchy_root_->closeChildren();
+    // Records are not placed, so the hierarchy shows the placed entities only.
     std::vector<world::Entity> roots;
-    world_.each<world::Name>([&](world::Entity entity, const world::Name &) {
+    world_.each<world::Name, ParentFromLocal>([&](world::Entity entity, const world::Name &, const ParentFromLocal &) {
         if (!world_.has<world::OwnedBy>(entity)) {
             roots.push_back(entity);
         }

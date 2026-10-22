@@ -3,461 +3,373 @@
 #include "asset/asset_service.h"
 #include "render/frame/frame_feature.h"
 
-#include <algorithm>
-
 namespace vernon {
 namespace {
 
 using render::material::MaterialInstance;
-
-render::GeometryDesc geometryDesc(const render::Geometry &geometry) {
-    return render::GeometryDesc{geometry.kind, geometry.mesh, geometry.usage, geometry.terrain};
-}
-
-std::string contentKey(const MaterialInstance &instance) {
-    return instance.material().id().string() + "\n" + instance.parameters().dump();
-}
+using world::Entity;
 
 } // namespace
 
-void RenderTables::add(Item item) { entries_.try_emplace(item); }
+RenderTables::RenderTables(world::World &world)
+    : world_(world), mesh_records_(world.cursor<MeshResource>()), material_records_(world.cursor<MaterialResource>()),
+      drawn_(world.cursor<DrawnProxy>()) {}
 
-void RenderTables::remove(Item item) {
-    const auto found = entries_.find(item);
-    if (found == entries_.end()) {
-        return;
-    }
-    retired_.push_back(std::move(found->second.holdings));
-    entries_.erase(found);
+Option<render::RenderProxyHandle> RenderTables::proxy(Entity entity) const {
+    const auto found = drawn_entries_.find(entity);
+    return found != drawn_entries_.end() ? Option<render::RenderProxyHandle>(found->second.handle) : none;
 }
 
-void RenderTables::markMaterials(Item item) {
-    const auto found = entries_.find(item);
-    if (found != entries_.end()) {
-        found->second.materials_dirty = true;
-    }
-}
-
-void RenderTables::markMoved(Item item) {
-    const auto found = entries_.find(item);
-    if (found != entries_.end()) {
-        found->second.transform_dirty = true;
-    }
-}
-
-Option<render::RenderProxyHandle> RenderTables::proxy(Item item) const {
-    const auto found = entries_.find(item);
-    return found != entries_.end() ? found->second.holdings.proxy : std::nullopt;
-}
-
-Option<RenderTables::Item> RenderTables::itemAt(u32 object_id) const {
+Option<Entity> RenderTables::entityAt(u32 object_id) const {
     const u32 id = object_id & ~render::selected_object_bit;
-    if (id == 0) {
-        return std::nullopt;
-    }
-    for (const auto &[item, entry] : entries_) {
-        if (entry.holdings.proxy && entry.holdings.proxy->index + 1 == id) {
-            return item;
-        }
-    }
-    return std::nullopt;
+    const auto found = id != 0 ? slot_entities_.find(id - 1) : slot_entities_.end();
+    return found != slot_entities_.end() ? Option<Entity>(found->second) : none;
 }
 
-render::ProxyFlags RenderTables::proxyFlags(Item item) const {
+render::ProxyFlags RenderTables::proxyFlags(const DrawnProxy &drawn) {
     const render::ProxyFlags flags = render::RenderProxyDesc{}.flags | render::ProxyFlags::Selectable;
-    return item.source->selected(item.id) ? flags | render::ProxyFlags::Selected : flags;
+    return drawn.selected ? flags | render::ProxyFlags::Selected : flags;
 }
 
 Result<Unit, std::string> RenderTables::synchronize() {
-    while (!retired_.empty()) {
-        const Holdings holdings = std::move(retired_.back());
-        retired_.pop_back();
-        auto released = release(holdings);
-        if (!released) {
-            return released;
-        }
+    if (!world_.derives<DrawnProxy>()) {
+        return Err(std::string("the world derives no render proxies; add the RenderProxies view"));
     }
-    for (auto &[item, entry] : entries_) {
-        MeshHandle mesh = item.source->mesh(item.id);
-        if (mesh == entry.holdings.mesh) {
-            continue;
-        }
-        if (mesh.valid()) {
-            auto acquired = acquireMesh(mesh);
-            if (!acquired) {
-                return acquired;
-            }
-        }
-        auto released = releaseMesh(entry.holdings.mesh);
-        if (!released) {
-            return released;
-        }
-        entry.holdings.mesh = std::move(mesh);
-        entry.mesh_revision = 0;
+    const world::Changes meshes = world_.changes(mesh_records_);
+    const world::Changes materials = world_.changes(material_records_);
+    const world::Changes drawn = world_.changes(drawn_);
+    // Rows of new and changed records first and rows of removed ones last, so no proxy ever names a removed row.
+    std::unordered_set<Entity> reset;
+    auto mirrored = mirrorMeshes(meshes, reset);
+    if (mirrored) {
+        mirrored = mirrorMaterials(materials);
     }
-    auto mirrored = mirrorMeshes();
+    if (mirrored) {
+        mirrored = mirrorProxies(drawn, reset);
+    }
+    if (mirrored) {
+        mirrored = removeRows(meshes, materials);
+    }
     if (!mirrored) {
         return mirrored;
     }
-
-    for (auto &[item, entry] : entries_) {
-        const MeshEntry *mesh = entry.holdings.mesh.valid() ? &meshes_.at(entry.holdings.mesh) : nullptr;
-        if (mesh == nullptr) {
-            entry.sections.clear();
-            entry.materials_dirty = true;
-        } else if (entry.materials_dirty || entry.sections_revision != mesh->source_revision) {
-            auto sections = resolveSections(item, entry.holdings.mesh.row().unwrap().get().value);
-            if (!sections) {
-                return Err(std::move(sections).unwrap_err());
-            }
-            entry.sections = std::move(sections).unwrap();
-            entry.sections_revision = mesh->source_revision;
-            entry.materials_dirty = false;
+    Option<std::string> undrawn;
+    world_.each<UndrawnProxy>([&](Entity, const UndrawnProxy &proxy) {
+        if (!undrawn) {
+            undrawn = proxy.reason;
         }
-        auto synchronized = synchronizeEntry(item, entry, mesh);
-        if (!synchronized) {
-            return synchronized;
+    });
+    if (undrawn) {
+        return Err(std::move(*undrawn));
+    }
+    return Ok(unit);
+}
+
+Result<Unit, std::string> RenderTables::mirrorMeshes(const world::Changes &changes, std::unordered_set<Entity> &reset) {
+    for (const auto *list : {&changes.added, &changes.changed}) {
+        for (const Entity entity : *list) {
+            const auto record = world_.get<MeshResource>(entity);
+            if (!record) {
+                continue;
+            }
+            const render::Geometry &geometry = record->get().geometry;
+            const auto row = mesh_rows_.find(entity);
+            if (row == mesh_rows_.end()) {
+                auto added = geometry_.add(render::describe(geometry));
+                if (!added) {
+                    return Err(world::describe(entity) + ": " + added.unwrap_err());
+                }
+                mesh_rows_.emplace(entity, added.unwrap());
+                continue;
+            }
+            const render::Geometry &current = geometry_.find(row->second).unwrap().get().value;
+            // A row its record can be written into keeps its device buffers.
+            auto mirrored = render::checkWrite(current, geometry)
+                                ? geometry_.write(row->second, geometry.input)
+                                : geometry_.set(row->second, render::describe(geometry));
+            if (!mirrored) {
+                return Err(world::describe(entity) + ": " + mirrored.unwrap_err());
+            }
+            const auto drawing = mesh_proxies_.find(entity);
+            if (drawing != mesh_proxies_.end()) {
+                reset.insert(drawing->second.begin(), drawing->second.end());
+            }
         }
     }
     return Ok(unit);
 }
 
-Result<std::vector<RenderTables::SectionMaterial>, std::string>
-RenderTables::resolveSections(Item item, const render::Geometry &geometry) {
-    std::vector<SectionMaterial> sections;
-    const SlotMaterials &materials = item.source->materials(item.id);
-    for (const render::GeometrySection &section : geometry.sections) {
-        const u32 slot = section.slot;
-        const auto assigned = materials.find(slot);
-        MaterialRef instance = assigned != materials.end() ? assigned->second : nullptr;
-        if (instance == nullptr) {
-            if (default_material_ == nullptr) {
-                auto loaded = asset::AssetService::load<MaterialInstance>(asset::AssetId("materials/default_lit"));
-                if (!loaded) {
-                    return Err(item.source->describe(item.id) + " slot " + std::to_string(slot) + ": " +
-                               loaded.unwrap_err());
-                }
-                default_material_ = loaded.unwrap().shared();
+Result<Unit, std::string> RenderTables::mirrorMaterials(const world::Changes &changes) {
+    for (const auto *list : {&changes.added, &changes.changed}) {
+        for (const Entity entity : *list) {
+            const auto record = world_.get<MaterialResource>(entity);
+            if (!record) {
+                continue;
             }
-            instance = default_material_;
+            const auto row = material_rows_.find(entity);
+            if (row == material_rows_.end()) {
+                auto added = materials_.add(record->get().instance);
+                if (!added) {
+                    return Err(world::describe(entity) + ": " + added.unwrap_err());
+                }
+                material_rows_.emplace(entity, added.unwrap());
+                continue;
+            }
+            auto set = materials_.set(row->second, record->get().instance);
+            if (!set) {
+                return Err(world::describe(entity) + ": " + set.unwrap_err());
+            }
         }
-        sections.push_back({contentKey(*instance), std::move(instance)});
     }
-    return Ok(std::move(sections));
+    return Ok(unit);
 }
 
-Result<Unit, std::string> RenderTables::synchronizeEntry(Item item, Entry &entry, const MeshEntry *mesh) {
-    Holdings &held = entry.holdings;
-    const std::vector<SectionMaterial> &sections = entry.sections;
-    const bool materials_changed =
-        !std::equal(sections.begin(), sections.end(), held.materials.begin(), held.materials.end(),
-                    [](const SectionMaterial &section, const std::string &key) { return section.key == key; });
-    // Acquired before the old ones are released, so a row both use survives.
-    if (materials_changed) {
-        for (const SectionMaterial &section : sections) {
-            auto acquired = acquireMaterial(section);
-            if (!acquired) {
-                return acquired;
+Result<std::vector<render::MaterialInstanceHandle>, std::string> RenderTables::sectionRows(const DrawnProxy &drawn) {
+    std::vector<render::MaterialInstanceHandle> rows;
+    for (const Entity material : drawn.section_materials) {
+        if (material.valid()) {
+            rows.push_back(material_rows_.at(material));
+            continue;
+        }
+        if (!default_material_) {
+            auto loaded = asset::AssetService::load<MaterialInstance>(asset::AssetId("materials/default_lit"));
+            if (!loaded) {
+                return Err("the default lit material: " + loaded.unwrap_err());
             }
-        }
-    }
-    if (mesh == nullptr) {
-        if (held.proxy) {
-            auto removed = proxies_.remove(*held.proxy);
-            if (!removed) {
-                return removed;
-            }
-            held.proxy.reset();
-        }
-        entry.pose.reset();
-    } else {
-        std::vector<render::MaterialInstanceHandle> handles;
-        if (!held.proxy || entry.mesh_revision != mesh->revision || materials_changed) {
-            for (const SectionMaterial &section : sections) {
-                handles.push_back(material_rows_.at(section.key).handle);
-            }
-        }
-        const render::Geometry &geometry = geometry_.find(mesh->geometry).unwrap().get().value;
-        auto pose = currentPose(item, entry, geometry);
-        if (!pose) {
-            return Err(item.source->describe(item.id) + ": " + pose.unwrap_err());
-        }
-        Eigen::AlignedBox3f bounds = geometry.bounds;
-        if (pose.unwrap() != nullptr) {
-            auto posed = render::posedBounds(geometry, *pose.unwrap());
-            if (!posed) {
-                return Err(std::move(posed).unwrap_err());
-            }
-            bounds = posed.unwrap();
-        }
-        if (!held.proxy) {
-            render::RenderProxyDesc desc;
-            desc.geometry = mesh->geometry;
-            desc.section_materials = handles;
-            desc.pose = pose.unwrap();
-            desc.local_bounds = bounds;
-            desc.transform = item.source->transform(item.id);
-            desc.flags = proxyFlags(item);
-            auto added = proxies_.add(desc);
+            auto added = materials_.add(loaded.unwrap().shared());
             if (!added) {
                 return Err(std::move(added).unwrap_err());
             }
-            held.proxy = added.unwrap();
-        } else {
-            if (entry.mesh_revision != mesh->revision) {
-                auto set = proxies_.setGeometry(*held.proxy, mesh->geometry, bounds, handles);
-                if (!set) {
-                    return set;
-                }
-            } else if (materials_changed) {
-                for (usize section = 0; section < sections.size(); ++section) {
-                    if (sections[section].key == held.materials[section]) {
-                        continue;
-                    }
-                    auto set = proxies_.setSectionMaterial(*held.proxy, static_cast<u32>(section), handles[section]);
-                    if (!set) {
-                        return set;
-                    }
-                }
-            }
-            if (entry.transform_dirty) {
-                auto set = proxies_.setTransform(*held.proxy, item.source->transform(item.id));
-                if (!set) {
-                    return set;
-                }
-            }
-            if (pose.unwrap() != entry.pose) {
-                auto set = proxies_.setPose(*held.proxy, pose.unwrap(), bounds);
-                if (!set) {
-                    return set;
-                }
-            }
-            const render::ProxyFlags flags = proxyFlags(item);
-            if (proxies_.find(*held.proxy).unwrap().get().flags != flags) {
-                auto set = proxies_.setFlags(*held.proxy, flags);
-                if (!set) {
-                    return set;
-                }
-            }
+            default_material_ = added.unwrap();
         }
-        entry.mesh_revision = mesh->revision;
-        entry.pose = std::move(pose).unwrap();
+        rows.push_back(*default_material_);
     }
-    entry.transform_dirty = false;
-    if (!materials_changed) {
-        return Ok(unit);
-    }
-    for (const std::string &key : held.materials) {
-        auto released = releaseMaterial(key);
-        if (!released) {
-            return released;
-        }
-    }
-    held.materials.clear();
-    for (const SectionMaterial &section : sections) {
-        held.materials.push_back(section.key);
-    }
-    return Ok(unit);
+    return Ok(std::move(rows));
 }
 
-Result<std::shared_ptr<const render::SkinPose>, std::string>
-RenderTables::currentPose(Item item, const Entry &entry, const render::Geometry &geometry) const {
-    if (geometry.kind != render::GeometryKind::SkinnedMesh) {
-        return Ok(std::shared_ptr<const render::SkinPose>());
-    }
-    auto joints = item.source->joints(item.id, geometry.jointCount());
-    if (!joints) {
-        return Err(std::move(joints).unwrap_err());
-    }
-    const Option<std::vector<Eigen::Matrix4f>> &matrices = joints.unwrap();
-    const usize count = matrices ? matrices->size() : geometry.jointCount();
-    std::vector<f32> bones(count * 16);
-    for (usize joint = 0; joint < count; ++joint) {
-        const Eigen::Matrix<f32, 4, 4, Eigen::RowMajor> bone =
-            matrices ? (*matrices)[joint] : Eigen::Matrix4f::Identity();
-        std::copy_n(bone.data(), 16, bones.begin() + static_cast<std::ptrdiff_t>(joint * 16));
-    }
-    if (entry.pose != nullptr && entry.pose->bones == bones) {
-        return Ok(entry.pose);
-    }
-    return Ok(std::shared_ptr<const render::SkinPose>(std::make_shared<render::SkinPose>(render::SkinPose{bones})));
-}
-
-Result<Unit, std::string> RenderTables::release(const Holdings &holdings) {
-    if (holdings.proxy) {
-        auto removed = proxies_.remove(*holdings.proxy);
+Result<Unit, std::string> RenderTables::mirrorProxies(const world::Changes &changes,
+                                                      const std::unordered_set<Entity> &reset) {
+    for (const Entity entity : changes.removed) {
+        const auto found = drawn_entries_.find(entity);
+        if (found == drawn_entries_.end()) {
+            continue;
+        }
+        auto removed = proxies_.remove(found->second.handle);
         if (!removed) {
             return removed;
         }
+        slot_entities_.erase(found->second.handle.index);
+        const auto drawing = mesh_proxies_.find(found->second.drawn.mesh);
+        drawing->second.erase(entity);
+        if (drawing->second.empty()) {
+            mesh_proxies_.erase(drawing);
+        }
+        drawn_entries_.erase(found);
     }
-    for (const std::string &key : holdings.materials) {
-        auto released = releaseMaterial(key);
-        if (!released) {
-            return released;
+
+    std::unordered_set<Entity> updated;
+    const auto update = [&](Entity entity, const DrawnProxy &drawn) -> Result<Unit, std::string> {
+        updated.insert(entity);
+        const render::GeometryHandle geometry = mesh_rows_.at(drawn.mesh);
+        const auto found = drawn_entries_.find(entity);
+        if (found == drawn_entries_.end()) {
+            auto rows = sectionRows(drawn);
+            if (!rows) {
+                return Err(std::move(rows).unwrap_err());
+            }
+            render::RenderProxyDesc desc;
+            desc.geometry = geometry;
+            desc.section_materials = std::move(rows).unwrap();
+            desc.instance = drawn.instance;
+            desc.local_bounds = drawn.local_bounds;
+            desc.transform = drawn.transform;
+            desc.flags = proxyFlags(drawn);
+            auto added = proxies_.add(desc);
+            if (!added) {
+                return Err(world::describe(entity) + ": " + added.unwrap_err());
+            }
+            slot_entities_[added.unwrap().index] = entity;
+            mesh_proxies_[drawn.mesh].insert(entity);
+            drawn_entries_.emplace(entity, DrawnEntry{added.unwrap(), drawn});
+            return Ok(unit);
+        }
+        DrawnEntry &entry = found->second;
+        const render::RenderProxyHandle handle = entry.handle;
+        const DrawnProxy &held = entry.drawn;
+        if (held.mesh != drawn.mesh) {
+            const auto drawing = mesh_proxies_.find(held.mesh);
+            drawing->second.erase(entity);
+            if (drawing->second.empty()) {
+                mesh_proxies_.erase(drawing);
+            }
+            mesh_proxies_[drawn.mesh].insert(entity);
+        }
+        Result<Unit, std::string> set = Ok(unit);
+        if (held.mesh != drawn.mesh || reset.count(entity) != 0 ||
+            held.section_materials.size() != drawn.section_materials.size()) {
+            auto rows = sectionRows(drawn);
+            if (!rows) {
+                return Err(std::move(rows).unwrap_err());
+            }
+            set = proxies_.setGeometry(handle, geometry, drawn.local_bounds, rows.unwrap());
+        } else if (held.section_materials != drawn.section_materials) {
+            auto rows = sectionRows(drawn);
+            if (!rows) {
+                return Err(std::move(rows).unwrap_err());
+            }
+            for (usize section = 0; set && section < drawn.section_materials.size(); ++section) {
+                if (held.section_materials[section] != drawn.section_materials[section]) {
+                    set = proxies_.setSectionMaterial(handle, static_cast<u32>(section), rows.unwrap()[section]);
+                }
+            }
+        }
+        if (set && held.transform != drawn.transform) {
+            set = proxies_.setTransform(handle, drawn.transform);
+        }
+        if (set && held.instance != drawn.instance) {
+            set = proxies_.setInstance(handle, drawn.instance, drawn.local_bounds);
+        }
+        if (set && held.selected != drawn.selected) {
+            set = proxies_.setFlags(handle, proxyFlags(drawn));
+        }
+        if (!set) {
+            return Err(world::describe(entity) + ": " + set.unwrap_err());
+        }
+        entry.drawn = drawn;
+        return Ok(unit);
+    };
+    for (const auto *list : {&changes.added, &changes.changed}) {
+        for (const Entity entity : *list) {
+            const auto drawn = world_.get<DrawnProxy>(entity);
+            if (!drawn) {
+                continue;
+            }
+            auto applied = update(entity, drawn->get());
+            if (!applied) {
+                return applied;
+            }
         }
     }
-    return releaseMesh(holdings.mesh);
-}
-
-Result<Unit, std::string> RenderTables::acquireMesh(const MeshHandle &mesh) {
-    const auto found = meshes_.find(mesh);
-    if (found != meshes_.end()) {
-        ++found->second.users;
-        return Ok(unit);
-    }
-    const MeshRow &row = mesh.row().expect("a valid mesh handle names a live resource").get();
-    auto added = geometry_.add(geometryDesc(row.value));
-    if (!added) {
-        return Err(std::move(added).unwrap_err());
-    }
-    meshes_.emplace(mesh, MeshEntry{added.unwrap(), row.revision, row.value.writes, 1, 1});
-    return Ok(unit);
-}
-
-Result<Unit, std::string> RenderTables::releaseMesh(const MeshHandle &mesh) {
-    if (!mesh.valid()) {
-        return Ok(unit);
-    }
-    const auto found = meshes_.find(mesh);
-    if (found == meshes_.end()) {
-        return Err("render tables release a mesh they do not hold");
-    }
-    if (--found->second.users > 0) {
-        return Ok(unit);
-    }
-    auto removed = geometry_.remove(found->second.geometry);
-    if (!removed) {
-        return removed;
-    }
-    meshes_.erase(found);
-    return Ok(unit);
-}
-
-Result<Unit, std::string> RenderTables::mirrorMeshes() {
-    for (auto &[mesh, entry] : meshes_) {
-        const MeshRow &row = mesh.row().expect("a held mesh handle keeps its resource live").get();
-        const render::Geometry &source = row.value;
-        if (row.revision != entry.source_revision) {
-            auto set = geometry_.set(entry.geometry, geometryDesc(source));
-            if (!set) {
-                return set;
-            }
-        } else if (source.writes != entry.source_writes) {
-            auto written = geometry_.write(entry.geometry, source.mesh);
-            if (!written) {
-                return written;
-            }
-        } else {
+    for (const Entity entity : reset) {
+        const auto found = drawn_entries_.find(entity);
+        if (found == drawn_entries_.end() || updated.count(entity) != 0) {
             continue;
         }
-        entry.source_revision = row.revision;
-        entry.source_writes = source.writes;
-        ++entry.revision;
+        auto rows = sectionRows(found->second.drawn);
+        if (!rows) {
+            return Err(std::move(rows).unwrap_err());
+        }
+        const DrawnProxy &held = found->second.drawn;
+        auto set =
+            proxies_.setGeometry(found->second.handle, mesh_rows_.at(held.mesh), held.local_bounds, rows.unwrap());
+        if (!set) {
+            return Err(world::describe(entity) + ": " + set.unwrap_err());
+        }
     }
     return Ok(unit);
 }
 
-Result<Unit, std::string> RenderTables::acquireMaterial(const SectionMaterial &material) {
-    const auto found = material_rows_.find(material.key);
-    if (found != material_rows_.end()) {
-        ++found->second.users;
-        return Ok(unit);
+Result<Unit, std::string> RenderTables::removeRows(const world::Changes &meshes, const world::Changes &materials) {
+    for (const Entity entity : meshes.removed) {
+        const auto row = mesh_rows_.find(entity);
+        if (row == mesh_rows_.end()) {
+            continue;
+        }
+        auto removed = geometry_.remove(row->second);
+        if (!removed) {
+            return removed;
+        }
+        mesh_rows_.erase(row);
     }
-    auto added = materials_.add(material.instance);
-    if (!added) {
-        return Err(std::move(added).unwrap_err());
+    for (const Entity entity : materials.removed) {
+        const auto row = material_rows_.find(entity);
+        if (row == material_rows_.end()) {
+            continue;
+        }
+        auto removed = materials_.remove(row->second);
+        if (!removed) {
+            return removed;
+        }
+        material_rows_.erase(row);
     }
-    material_rows_.emplace(material.key, MaterialEntry{added.unwrap(), 1});
-    return Ok(unit);
-}
-
-Result<Unit, std::string> RenderTables::releaseMaterial(const std::string &key) {
-    const auto found = material_rows_.find(key);
-    if (found == material_rows_.end()) {
-        return Err("render tables release a material they do not hold");
-    }
-    if (--found->second.users > 0) {
-        return Ok(unit);
-    }
-    auto removed = materials_.remove(found->second.handle);
-    if (!removed) {
-        return removed;
-    }
-    material_rows_.erase(found);
     return Ok(unit);
 }
 
 Result<Unit, std::string> RenderTables::validate() const {
-    for (auto valid : {proxies_.validate(), geometry_.validate(), materials_.validate()}) {
+    for (auto valid : {proxies_.validate(), geometry_.validate(), materials_.validate(), validateProxies(world_)}) {
         if (!valid) {
             return valid;
         }
     }
-    std::unordered_map<MeshHandle, usize> mesh_users;
-    std::unordered_map<std::string, usize> material_users;
-    usize proxies = 0;
-    const auto count = [&](const Holdings &holdings) {
-        if (holdings.mesh.valid()) {
-            ++mesh_users[holdings.mesh];
+    usize mesh_records = 0;
+    usize material_records = 0;
+    usize drawn = 0;
+    Result<Unit, std::string> valid = Ok(unit);
+    const auto fail = [&](std::string message) {
+        if (valid) {
+            valid = Err(std::move(message));
         }
-        for (const std::string &key : holdings.materials) {
-            ++material_users[key];
-        }
-        proxies += holdings.proxy ? 1 : 0;
     };
-    for (const auto &[item, entry] : entries_) {
-        count(entry.holdings);
-        if (!entry.holdings.proxy) {
-            continue;
+    world_.each<MeshResource>([&](Entity entity, const MeshResource &) {
+        ++mesh_records;
+        const auto row = mesh_rows_.find(entity);
+        if (row == mesh_rows_.end() || !geometry_.contains(row->second)) {
+            fail(world::describe(entity) + " is a mesh record without a geometry row");
         }
-        const std::string name = item.source->describe(item.id);
-        const auto mesh = meshes_.find(entry.holdings.mesh);
-        if (mesh == meshes_.end()) {
-            return Err(name + " has a proxy without geometry");
+    });
+    world_.each<MaterialResource>([&](Entity entity, const MaterialResource &record) {
+        ++material_records;
+        const auto row = material_rows_.find(entity);
+        if (row == material_rows_.end() || materials_.find(row->second).unwrap().get().value != record.instance) {
+            fail(world::describe(entity) + " is a material record without its material row");
         }
-        auto proxy = proxies_.find(*entry.holdings.proxy);
-        if (!proxy) {
-            return Err(name + " holds a removed proxy");
+    });
+    world_.each<DrawnProxy>([&](Entity entity, const DrawnProxy &record) {
+        ++drawn;
+        const auto found = drawn_entries_.find(entity);
+        if (found == drawn_entries_.end()) {
+            fail(world::describe(entity) + " draws no proxy");
+            return;
         }
-        const usize sections = entry.holdings.mesh.row().unwrap().get().value.sections.size();
-        if (proxy.unwrap().get().geometry != mesh->second.geometry || proxy.unwrap().get().sections.count != sections ||
-            entry.holdings.materials.size() != sections) {
-            return Err(name + " has a proxy that disagrees with its mesh");
+        const auto proxy = proxies_.find(found->second.handle);
+        const auto row = mesh_rows_.find(record.mesh);
+        if (!proxy || row == mesh_rows_.end() || proxy->get().geometry != row->second ||
+            proxy->get().sections.count != record.section_materials.size() ||
+            proxy->get().instance != record.instance || proxy->get().transform != record.transform ||
+            proxyFlags(record) != proxy->get().flags) {
+            fail(world::describe(entity) + " has a proxy that disagrees with what it draws");
+            return;
         }
-        const bool skinned =
-            geometry_.find(mesh->second.geometry).unwrap().get().value.kind == render::GeometryKind::SkinnedMesh;
-        if (proxy.unwrap().get().pose != entry.pose || skinned != (entry.pose != nullptr)) {
-            return Err(name + " must show its own pose exactly when its geometry is skinned");
-        }
-        for (usize section = 0; section < entry.holdings.materials.size(); ++section) {
-            const auto row = material_rows_.find(entry.holdings.materials[section]);
-            const Option<render::MaterialInstanceHandle> drawn =
-                proxies_.sectionMaterial(*entry.holdings.proxy, static_cast<u32>(section));
-            if (row == material_rows_.end() || !drawn || *drawn != row->second.handle) {
-                return Err(name + " section " + std::to_string(section) + " draws a material it does not hold");
+        for (usize section = 0; section < record.section_materials.size(); ++section) {
+            const Entity material = record.section_materials[section];
+            const auto material_row = material_rows_.find(material);
+            const Option<render::MaterialInstanceHandle> expected =
+                material.valid() ? (material_row != material_rows_.end()
+                                        ? Option<render::MaterialInstanceHandle>(material_row->second)
+                                        : none)
+                                 : default_material_;
+            const auto section_row = proxies_.sectionMaterial(found->second.handle, static_cast<u32>(section));
+            if (!expected || !section_row || *section_row != *expected) {
+                fail(world::describe(entity) + " section " + std::to_string(section) + " draws another material");
             }
         }
-    }
-    for (const Holdings &holdings : retired_) {
-        count(holdings);
-    }
-    for (const auto &[mesh, entry] : meshes_) {
-        if (entry.users == 0 || entry.users != mesh_users[mesh]) {
-            return Err("render tables hold a mesh with a wrong user count");
+        const auto slot = slot_entities_.find(found->second.handle.index);
+        if (slot == slot_entities_.end() || slot->second != entity) {
+            fail(world::describe(entity) + " is not the entity of its proxy's slot");
         }
-        if (!geometry_.contains(entry.geometry)) {
-            return Err("render tables' mesh names a removed geometry");
-        }
+    });
+    if (!valid) {
+        return valid;
     }
-    for (const auto &[key, entry] : material_rows_) {
-        if (entry.users == 0 || entry.users != material_users[key] || !materials_.contains(entry.handle)) {
-            return Err("render tables hold a material with a wrong user count");
-        }
+    usize mesh_users = 0;
+    for (const auto &[mesh, users] : mesh_proxies_) {
+        mesh_users += users.size();
     }
-    if (mesh_users.size() != meshes_.size() || material_users.size() != material_rows_.size() ||
-        proxies != proxies_.size() || meshes_.size() != geometry_.size() ||
-        material_rows_.size() != materials_.size()) {
-        return Err("render tables hold rows no item holds");
+    if (mesh_records != mesh_rows_.size() || mesh_rows_.size() != geometry_.size() ||
+        material_records != material_rows_.size() ||
+        materials_.size() != material_rows_.size() + (default_material_ ? 1 : 0) || drawn != drawn_entries_.size() ||
+        drawn != proxies_.size() || drawn != slot_entities_.size() || drawn != mesh_users) {
+        return Err(std::string("render tables hold rows or proxies the world does not"));
     }
     return Ok(unit);
 }

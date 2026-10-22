@@ -7,7 +7,7 @@
 #include "scene/importer.h"
 #include "scene/material_import.h"
 #include "scene/mesh_build.h"
-#include "scene/render_components.h"
+#include "scene/render_records.h"
 #include "scene/transform_hierarchy.h"
 #include "utils/common.hpp"
 #include "utils/format.hpp"
@@ -181,14 +181,15 @@ Result<Unit, std::string> URDFLoader::spawnParts(world::World &world, world::Ent
         }
     }
 
-    std::unordered_map<std::string, MaterialRef> materials;
+    // A record per URDF material, owned by the robot and drawn by every visual naming it.
+    std::unordered_map<std::string, world::Entity> materials;
     for (const auto &[name, link] : links_) {
         const world::Entity link_entity = link_entities.at(name);
         int index = 0;
         for (const URDFVisual &visual : link.visual) {
             const std::string geo_name = visual.name.value_or(utils::format("{}_{}", name, index++));
-            MaterialRef &material = materials[visual.material.name];
-            if (material == nullptr) {
+            world::Entity &material = materials[visual.material.name];
+            if (!material.valid()) {
                 // URDF rgba.w is opacity (1 = opaque).
                 render::material::LitMaterialDesc desc =
                     render::material::phongLitMaterial(visual.material.rgba.value_or(Eigen::Vector4f::Ones()));
@@ -196,7 +197,11 @@ Result<Unit, std::string> URDFLoader::spawnParts(world::World &world, world::Ent
                     desc.base_color_map =
                         importTextureFile(visual.material.texture_path.value(), render::TextureContent::Color);
                 }
-                material = importedMaterial(render::material::makeLitMaterial(desc), visual.material.name);
+                material =
+                    Material::spawn(world, visual.material.name, root,
+                                    importedMaterial(render::material::makeLitMaterial(desc), visual.material.name))
+                        .expect("the robot root is alive")
+                        .entity();
             }
             auto pose = originPose(visual.origin);
             if (pose.is_err()) {
@@ -220,18 +225,24 @@ Result<Unit, std::string> URDFLoader::spawnParts(world::World &world, world::Ent
                 if (!scaled) {
                     return Err("visual " + geo_name + " has a mesh scale that is not invertible");
                 }
+                // The URDF material replaces the file's on every section.
                 ImportedScene scene = std::move(imported).unwrap();
+                scene.materials.clear();
                 for (ImportedNode &node : scene.nodes) {
                     for (ImportedRenderer &renderer : node.renderers) {
-                        if (const ConstOptionRef<MeshRow> row = renderer.mesh.row()) {
-                            for (const render::GeometrySection &section : row->get().value.sections) {
-                                renderer.materials[section.slot] = material;
-                            }
+                        renderer.materials.clear();
+                        for (const render::GeometrySection &section : scene.meshes[renderer.mesh].geometry.sections) {
+                            renderer.materials[section.slot] = 0;
                         }
                     }
                 }
                 const world::Entity placed = spawnPart(world, geo_name, link_entity, std::move(scaled).unwrap());
-                if (auto spawned = vernon::spawn(world, scene, placed); spawned.is_err()) {
+                auto resources = spawnResources(world, scene, placed);
+                if (resources.is_err()) {
+                    return Err("visual " + geo_name + ": " + resources.unwrap_err());
+                }
+                resources.unwrap().materials = {material};
+                if (auto spawned = vernon::spawn(world, scene, resources.unwrap(), placed); spawned.is_err()) {
                     return Err("visual " + geo_name + ": " + spawned.unwrap_err());
                 }
                 continue;
@@ -259,12 +270,14 @@ Result<Unit, std::string> URDFLoader::spawnParts(world::World &world, world::Ent
             if (!shape) {
                 continue;
             }
-            auto mesh = addMesh(std::move(*shape));
-            if (mesh.is_err()) {
-                return Err("visual " + geo_name + ": " + mesh.unwrap_err());
+            auto geometry = buildGeometry(std::move(*shape));
+            if (geometry.is_err()) {
+                return Err("visual " + geo_name + ": " + geometry.unwrap_err());
             }
             const world::Entity drawn = spawnPart(world, geo_name, link_entity, shape_pose);
-            world.set(drawn, MeshRenderer{mesh.unwrap(), {{0, material}}}).expect("a new part is alive");
+            const Mesh mesh =
+                Mesh::spawn(world, geo_name, drawn, std::move(geometry).unwrap()).expect("a new part is alive");
+            world.set(drawn, MeshRenderer{mesh.entity(), {{0, material}}}).expect("a new part is alive");
         }
 
         index = 0;

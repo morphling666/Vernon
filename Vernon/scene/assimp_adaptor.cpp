@@ -82,22 +82,24 @@ ImportedMesh importedMesh(const aiMesh *ai_mesh, const aiMaterial *ai_mat) {
     return mesh;
 }
 
-Result<ImportedRenderer, std::string> importRenderer(const aiScene &ai_scene, const aiMesh *ai_mesh,
-                                                     const std::filesystem::path &base_path) {
+Result<ImportedRenderer, std::string> importRenderer(ImportedScene &scene, const aiScene &ai_scene,
+                                                     const aiMesh *ai_mesh, const std::filesystem::path &base_path) {
     const aiMaterial *ai_mat = ai_scene.mMaterials[ai_mesh->mMaterialIndex];
     const std::string source = base_path.string() + " mesh '" + ai_mesh->mName.C_Str() + "'";
     auto description = describeImportedMesh(importedMesh(ai_mesh, ai_mat), source);
     if (!description) {
         return Err(std::move(description).unwrap_err());
     }
-    auto mesh = addMesh(std::move(description).unwrap());
-    if (!mesh) {
-        return Err(source + ": " + std::move(mesh).unwrap_err());
+    auto geometry = buildGeometry(std::move(description).unwrap());
+    if (!geometry) {
+        return Err(source + ": " + std::move(geometry).unwrap_err());
     }
     ImportedRenderer renderer;
     renderer.name = ai_mesh->mName.C_Str();
-    renderer.mesh = std::move(mesh).unwrap();
-    renderer.materials[0] = importMaterial(base_path, ai_mat);
+    renderer.mesh = scene.meshes.size();
+    scene.meshes.push_back({renderer.name, std::move(geometry).unwrap()});
+    renderer.materials[0] = scene.materials.size();
+    scene.materials.push_back(importMaterial(base_path, ai_mat));
     return Ok(std::move(renderer));
 }
 
@@ -126,7 +128,7 @@ Result<Unit, std::string> importNode(ImportedScene &scene, const aiScene &ai_sce
     imported.parent = parent;
     imported.parent_from_local = std::move(transform).unwrap();
     for (unsigned int i = 0; i < node->mNumMeshes; i++) {
-        auto renderer = importRenderer(ai_scene, ai_scene.mMeshes[node->mMeshes[i]], base_path);
+        auto renderer = importRenderer(scene, ai_scene, ai_scene.mMeshes[node->mMeshes[i]], base_path);
         if (!renderer) {
             return Err(std::move(renderer).unwrap_err());
         }

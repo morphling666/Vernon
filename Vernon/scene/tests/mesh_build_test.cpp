@@ -2,8 +2,8 @@
 #include "geometry/algorithm/generate_tangents.h"
 #include "geometry/algorithm/unwrap_uvs.h"
 #include "geometry/tests/mesh_fixtures.h"
+#include "render/scene/mesh_geometry.h"
 #include "scene/mesh_build.h"
-#include "scene/mesh_registry.h"
 
 #include <gtest/gtest.h>
 
@@ -61,6 +61,10 @@ render::Geometry geometryOf(const render::GeometryDesc &desc) {
     return geometry ? std::move(geometry).unwrap() : render::Geometry{};
 }
 
+const render::MeshPayload &payloadOf(const render::Geometry &geometry) {
+    return geometry.payloadAs<render::MeshPayload>().expect("a mesh kind derives a MeshPayload").get();
+}
+
 TEST(MeshBuildTest, CreasesSplitTheCornersOfACube) {
     SurfaceMesh cube = geometry::fixtures::cube();
     auto &uvs = cube.attributes().writable(attributes::uv0).expect("a fresh attribute").get();
@@ -75,10 +79,10 @@ TEST(MeshBuildTest, CreasesSplitTheCornersOfACube) {
     auto built = buildMesh(cube, operators(false));
 
     ASSERT_TRUE(built) << built.unwrap_err();
-    EXPECT_EQ(built.unwrap().kind, render::GeometryKind::StaticMesh);
+    EXPECT_EQ(built.unwrap().kind, render::staticMeshKind());
     const render::Geometry geometry = geometryOf(built.unwrap());
-    EXPECT_EQ(distinct(geometry.indices), 24U);
-    EXPECT_EQ(geometry.indices.size(), 36U);
+    EXPECT_EQ(distinct(payloadOf(geometry).indices), 24U);
+    EXPECT_EQ(payloadOf(geometry).indices.size(), 36U);
     EXPECT_EQ(geometry.sections, (std::vector<render::GeometrySection>{{0, 36, 0}}));
     EXPECT_FALSE(cube.attributes().has(attributes::normal.name));
 }
@@ -95,8 +99,8 @@ TEST(MeshBuildTest, EqualCornersShareOneVertexPerPoint) {
 
     ASSERT_TRUE(built) << built.unwrap_err();
     const render::Geometry geometry = geometryOf(built.unwrap());
-    EXPECT_EQ(distinct(geometry.indices), face.pointCount());
-    EXPECT_EQ(geometry.indices.size(), 3 * triangles);
+    EXPECT_EQ(distinct(payloadOf(geometry).indices), face.pointCount());
+    EXPECT_EQ(payloadOf(geometry).indices.size(), 3 * triangles);
 }
 
 TEST(MeshBuildTest, MaterialSlotsBecomeAscendingSections) {
@@ -109,11 +113,9 @@ TEST(MeshBuildTest, MaterialSlotsBecomeAscendingSections) {
     auto built = buildMesh(mesh, operators(), render::GeometryUsage::Dynamic);
 
     ASSERT_TRUE(built) << built.unwrap_err();
-    EXPECT_EQ(geometryOf(built.unwrap()).sections, (std::vector<render::GeometrySection>{{0, 12, 2}, {12, 12, 5}}));
-    MeshRegistry registry;
-    auto added = registry.add(built.unwrap());
-    ASSERT_TRUE(added) << added.unwrap_err();
-    EXPECT_EQ(registry.find(added.unwrap()).unwrap().get().value.usage, render::GeometryUsage::Dynamic);
+    const render::Geometry geometry = geometryOf(built.unwrap());
+    EXPECT_EQ(geometry.sections, (std::vector<render::GeometrySection>{{0, 12, 2}, {12, 12, 5}}));
+    EXPECT_EQ(geometry.usage, render::GeometryUsage::Dynamic);
 }
 
 TEST(MeshBuildTest, JointWeightsAreDividedByTheirSum) {
@@ -123,8 +125,9 @@ TEST(MeshBuildTest, JointWeightsAreDividedByTheirSum) {
     auto built = buildMesh(mesh, operators());
 
     ASSERT_TRUE(built) << built.unwrap_err();
-    ASSERT_EQ(built.unwrap().kind, render::GeometryKind::SkinnedMesh);
-    const SurfaceMesh &skinned = *built.unwrap().mesh;
+    ASSERT_EQ(built.unwrap().kind, render::skinnedMeshKind());
+    const render::Geometry geometry = geometryOf(built.unwrap());
+    const SurfaceMesh &skinned = *render::geometryMesh(geometry);
     for (const Eigen::Vector4i &joints : skinned.attributes().get(attributes::joint_indices)->get()) {
         EXPECT_EQ(joints, Eigen::Vector4i(3, 1, 0, 0));
     }
@@ -133,7 +136,7 @@ TEST(MeshBuildTest, JointWeightsAreDividedByTheirSum) {
         EXPECT_FLOAT_EQ(weights[1], 0.75F);
     }
     EXPECT_EQ(mesh.attributes().get(attributes::joint_weights)->get().front(), Eigen::Vector4f(2.0F, 6.0F, 0.0F, 0.0F));
-    EXPECT_EQ(geometryOf(built.unwrap()).jointCount(), 4U);
+    EXPECT_EQ(payloadOf(geometry).jointCount(), 4U);
 }
 
 TEST(MeshBuildTest, RejectsInvalidJointInfluences) {

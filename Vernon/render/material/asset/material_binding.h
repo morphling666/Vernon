@@ -18,7 +18,7 @@ inline constexpr std::string_view material_slot_prefix = "material.";
 /// The material sampler object that parses back to `sampler`.
 nlohmann::json samplerJson(const SamplerDescriptor2D &sampler);
 
-/// The key of a material Program's variant for `geometry`, such as `static_mesh_geometry`, and for `surface` in the
+/// The key of a material Program's variant for `geometry`, such as a StaticMesh's, and for `surface` in the
 /// contexts that read it; null for those that do not.
 Result<program::ProgramVariant, std::string> materialProgramVariant(const GeometryIdentity &geometry,
                                                                     const std::string *surface);

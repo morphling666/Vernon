@@ -1,3 +1,4 @@
+#include "probe_geometry_kind.h"
 #include "render/scene/geometry_table.h"
 #include "render_scene_ops.h"
 
@@ -8,6 +9,10 @@
 namespace vernon::render {
 namespace {
 
+using testing::probeGeometry;
+using testing::ProbeInput;
+using testing::ProbeKind;
+using testing::ProbePayload;
 using testing::triangleGeometry;
 
 RenderProxyDesc unitProxy(u32 sections = 1) {
@@ -196,11 +201,16 @@ usize distinct(std::vector<u32> indices) {
     return static_cast<usize>(std::unique(indices.begin(), indices.end()) - indices.begin());
 }
 
+const MeshPayload &meshPayload(const Geometry &geometry) {
+    return geometry.payloadAs<MeshPayload>().expect("a mesh kind derives a MeshPayload").get();
+}
+
 TEST(GeometryTableTest, SectionsAscendBySlotAndCornersOfAPointShareAVertex) {
     geometry::SurfaceMesh mesh = twoSlotMesh();
-    auto made = makeGeometry({GeometryKind::StaticMesh, shared(mesh)});
+    auto made = makeGeometry(meshGeometry(shared(mesh)));
     ASSERT_TRUE(made) << made.unwrap_err();
     const Geometry &geometry = made.unwrap();
+    const std::vector<u32> &indices = meshPayload(geometry).indices;
     EXPECT_EQ(geometry.sections, (std::vector<GeometrySection>{{0, 3, 0}, {3, 6, 1}}));
     std::vector<geometry::CornerIndex> drawn;
     for (const geometry::FaceIndex face : {geometry::FaceIndex(1), geometry::FaceIndex(0)}) {
@@ -208,24 +218,114 @@ TEST(GeometryTableTest, SectionsAscendBySlotAndCornersOfAPointShareAVertex) {
             drawn.insert(drawn.end(), triangle.begin(), triangle.end());
         }
     }
-    ASSERT_EQ(geometry.indices.size(), drawn.size());
+    ASSERT_EQ(indices.size(), drawn.size());
     for (usize index = 0; index < drawn.size(); ++index) {
-        EXPECT_EQ(mesh.cornerPoint(geometry::CornerIndex(geometry.indices[index])), mesh.cornerPoint(drawn[index]));
+        EXPECT_EQ(mesh.cornerPoint(geometry::CornerIndex(indices[index])), mesh.cornerPoint(drawn[index]));
     }
-    EXPECT_EQ(distinct(geometry.indices), 5U);
+    EXPECT_EQ(distinct(indices), 5U);
 
     // The quad's corner at point 1 takes its own uv, so it no longer shares the triangle's vertex there.
     ASSERT_TRUE(mesh.attributes().set(geometry::attributes::uv0, 1, Eigen::Vector2f(1.0F, 0.0F)));
-    auto split = makeGeometry({GeometryKind::StaticMesh, shared(mesh)});
+    auto split = makeGeometry(meshGeometry(shared(mesh)));
     ASSERT_TRUE(split) << split.unwrap_err();
-    EXPECT_EQ(distinct(split.unwrap().indices), 6U);
+    EXPECT_EQ(distinct(meshPayload(split.unwrap()).indices), 6U);
+}
+
+constexpr const char *probe_name = "tests.render_scene:Probe";
+
+GeometryKindId probeKind() {
+    static const GeometryKindId kind =
+        registerGeometryKind(std::make_unique<ProbeKind>(probe_name)).expect("the probe name is free");
+    return kind;
+}
+
+TEST(GeometryKindTest, BuiltInsAreRegisteredUnderTheirVertexGroupsAndUnknownNamesAreErrors) {
+    for (const GeometryKindId kind : {staticMeshKind(), skinnedMeshKind(), terrainKind()}) {
+        auto found = geometryKind(kind->name());
+        ASSERT_TRUE(found) << found.unwrap_err();
+        EXPECT_EQ(found.unwrap(), kind);
+    }
+    EXPECT_EQ(staticMeshKind()->name(), "frontend.python.engine.render.shader.geometry:StaticMesh");
+    EXPECT_EQ(terrainKind()->surfaceData(), "frontend.python.engine.render.shader.geometry:TerrainSurfaceData");
+    auto unknown = geometryKind("content.missing:Geometry");
+    ASSERT_FALSE(unknown);
+    EXPECT_NE(unknown.unwrap_err().find("content.missing:Geometry"), std::string::npos) << unknown.unwrap_err();
+}
+
+TEST(GeometryKindTest, RegisteredKindsMakeRowsAndEachNameIsTakenOnce) {
+    const GeometryKindId probe = probeKind();
+    EXPECT_EQ(geometryKind(probe_name).unwrap(), probe);
+    const std::vector<GeometryKindId> kinds = geometryKinds();
+    EXPECT_NE(std::find(kinds.begin(), kinds.end(), probe), kinds.end());
+    EXPECT_FALSE(registerGeometryKind(std::make_unique<ProbeKind>(probe_name)));
+    EXPECT_FALSE(registerGeometryKind(nullptr));
+    EXPECT_EQ(geometryKind(probe_name).unwrap(), probe) << "a refused registration keeps the registered kind";
+
+    GeometryTable table;
+    auto handle = table.add(probeGeometry(probe));
+    ASSERT_TRUE(handle) << handle.unwrap_err();
+    EXPECT_EQ(table.find(handle.unwrap()).unwrap().get().value.sections, (std::vector<GeometrySection>{{0, 3, 0}}));
+    EXPECT_TRUE(table.validate());
+    GeometryDesc dynamic = probeGeometry(probe);
+    dynamic.usage = GeometryUsage::Dynamic;
+    EXPECT_FALSE(table.add(dynamic)) << "a kind that writes nothing in place has no Dynamic rows";
+}
+
+TEST(GeometryKindTest, OnlyTheRegisteredKindOfANameMakesRows) {
+    const ProbeKind stray("tests.render_scene:Stray");
+    auto made = makeGeometry(probeGeometry(&stray));
+    ASSERT_FALSE(made);
+    EXPECT_NE(made.unwrap_err().find("tests.render_scene:Stray"), std::string::npos) << made.unwrap_err();
+    const ProbeKind impostor(staticMeshKind()->name());
+    EXPECT_FALSE(makeGeometry(probeGeometry(&impostor)));
+    EXPECT_FALSE(makeGeometry(probeGeometry(nullptr)));
+}
+
+TEST(GeometryKindTest, KindsTakeOnlyTheirInputAndRowsHandOutOnlyTheirPayloadType) {
+    const GeometryDesc mesh = triangleGeometry(0.0F);
+    for (const GeometryDesc &mismatched :
+         {GeometryDesc{terrainKind(), mesh.input}, GeometryDesc{staticMeshKind(), std::make_shared<const ProbeInput>()},
+          GeometryDesc{probeKind(), mesh.input}}) {
+        auto made = makeGeometry(mismatched);
+        ASSERT_FALSE(made);
+        EXPECT_NE(made.unwrap_err().find(mismatched.kind->name()), std::string::npos) << made.unwrap_err();
+    }
+
+    const Geometry row = makeGeometry(mesh).unwrap();
+    EXPECT_TRUE(row.inputAs<MeshInput>());
+    EXPECT_FALSE(row.inputAs<TerrainInput>());
+    EXPECT_TRUE(row.payloadAs<MeshPayload>());
+    EXPECT_FALSE(row.payloadAs<ProbePayload>());
+    EXPECT_NE(geometryMesh(row), nullptr);
+    EXPECT_EQ(geometryPatch(row), nullptr);
+    const Geometry probe = makeGeometry(probeGeometry(probeKind())).unwrap();
+    EXPECT_FALSE(probe.payloadAs<MeshPayload>()) << "a kind deriving nothing has no payload";
+    EXPECT_EQ(geometryMesh(probe), nullptr);
+}
+
+TEST(GeometryKindTest, ValidationRebuildsThePayload) {
+    Geometry row = makeGeometry(triangleGeometry(0.0F)).unwrap();
+    ASSERT_TRUE(validateGeometry(row));
+    auto stale = std::make_shared<MeshPayload>(meshPayload(row));
+    std::reverse(stale->indices.begin(), stale->indices.end());
+    row.payload = stale;
+    auto valid = validateGeometry(row);
+    ASSERT_FALSE(valid);
+    EXPECT_NE(valid.unwrap_err().find("payload"), std::string::npos) << valid.unwrap_err();
+    row.payload = nullptr;
+    EXPECT_FALSE(validateGeometry(row));
+
+    Geometry probe = makeGeometry(probeGeometry(probeKind())).unwrap();
+    ASSERT_TRUE(validateGeometry(probe));
+    probe.payload = std::make_shared<ProbePayload>();
+    EXPECT_FALSE(validateGeometry(probe)) << "a kind deriving nothing has no payload to keep";
 }
 
 TEST(GeometryTableTest, RejectsMissingOrNonFiniteColumnsAndUnsignedTangents) {
     namespace attributes = geometry::attributes;
     const geometry::SurfaceMesh valid = testing::triangleMesh(0.0F);
     GeometryTable table;
-    EXPECT_TRUE(table.add({GeometryKind::StaticMesh, shared(valid)}));
+    EXPECT_TRUE(table.add(meshGeometry(shared(valid))));
     std::vector<geometry::SurfaceMesh> broken(5, valid);
     ASSERT_TRUE(broken[0].attributes().remove(attributes::tangent.name));
     ASSERT_TRUE(broken[1].attributes().set(attributes::tangent, 2, Eigen::Vector4f(1.0F, 0.0F, 0.0F, 0.5F)));
@@ -234,9 +334,9 @@ TEST(GeometryTableTest, RejectsMissingOrNonFiniteColumnsAndUnsignedTangents) {
                                            Eigen::Vector3f(0.0F, std::numeric_limits<f32>::quiet_NaN(), 1.0F)));
     ASSERT_TRUE(broken[4].removeFaces({1}, geometry::SurfaceMesh::Dangling::Keep));
     for (geometry::SurfaceMesh &mesh : broken) {
-        EXPECT_FALSE(table.add({GeometryKind::StaticMesh, shared(std::move(mesh))}));
+        EXPECT_FALSE(table.add(meshGeometry(shared(std::move(mesh)))));
     }
-    EXPECT_FALSE(table.add({GeometryKind::StaticMesh, nullptr}));
+    EXPECT_FALSE(table.add(meshGeometry(nullptr)));
     EXPECT_EQ(table.size(), 1U);
 }
 
@@ -252,15 +352,15 @@ geometry::SurfaceMesh skinnedTriangleMesh() {
     return mesh;
 }
 
-GeometryDesc skinnedTriangle() { return {GeometryKind::SkinnedMesh, shared(skinnedTriangleMesh())}; }
+GeometryDesc skinnedTriangle() { return skinnedMeshGeometry(shared(skinnedTriangleMesh())); }
 
 std::shared_ptr<const SkinPose> translatedJoints(const std::vector<Eigen::Vector3f> &offsets) {
-    auto pose = std::make_shared<SkinPose>();
+    std::vector<f32> bones;
     for (const Eigen::Vector3f &offset : offsets) {
         const Eigen::Matrix<f32, 4, 4, Eigen::RowMajor> bone = Eigen::Affine3f(Eigen::Translation3f(offset)).matrix();
-        pose->bones.insert(pose->bones.end(), bone.data(), bone.data() + 16);
+        bones.insert(bones.end(), bone.data(), bone.data() + 16);
     }
-    return pose;
+    return std::make_shared<const SkinPose>(std::move(bones));
 }
 
 TEST(GeometryTableTest, SkinnedRowsBoundTheDrawnPointsOfEachJoint) {
@@ -268,23 +368,35 @@ TEST(GeometryTableTest, SkinnedRowsBoundTheDrawnPointsOfEachJoint) {
     auto handle = table.add(skinnedTriangle());
     ASSERT_TRUE(handle) << handle.unwrap_err();
     const Geometry &geometry = table.find(handle.unwrap()).unwrap().get().value;
-    ASSERT_EQ(geometry.jointCount(), 3U);
-    EXPECT_EQ(geometry.joint_bounds[0].min(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
-    EXPECT_EQ(geometry.joint_bounds[0].max(), Eigen::Vector3f(1.0F, 1.0F, 0.0F));
-    EXPECT_TRUE(geometry.joint_bounds[1].isEmpty());
-    EXPECT_EQ(geometry.joint_bounds[2].min(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
-    EXPECT_EQ(geometry.joint_bounds[2].max(), Eigen::Vector3f(1.0F, 0.0F, 0.0F));
+    const std::vector<Eigen::AlignedBox3f> &joint_bounds = meshPayload(geometry).joint_bounds;
+    ASSERT_EQ(joint_bounds.size(), 3U);
+    EXPECT_EQ(joint_bounds[0].min(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
+    EXPECT_EQ(joint_bounds[0].max(), Eigen::Vector3f(1.0F, 1.0F, 0.0F));
+    EXPECT_TRUE(joint_bounds[1].isEmpty());
+    EXPECT_EQ(joint_bounds[2].min(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
+    EXPECT_EQ(joint_bounds[2].max(), Eigen::Vector3f(1.0F, 0.0F, 0.0F));
     EXPECT_TRUE(table.validate());
 
     // Joint 1 weights nothing, so its far-away matrix must not widen the bounds.
-    auto posed = posedBounds(geometry, *translatedJoints({{10, 0, 0}, {0, 100, 0}, {0, 0, 0}}));
+    const GeometryKind &skinned = *geometry.kind;
+    auto posed = skinned.instanceBounds(geometry, translatedJoints({{10, 0, 0}, {0, 100, 0}, {0, 0, 0}}).get());
     ASSERT_TRUE(posed) << posed.unwrap_err();
     EXPECT_EQ(posed.unwrap().min(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
     EXPECT_EQ(posed.unwrap().max(), Eigen::Vector3f(11.0F, 1.0F, 0.0F));
-    EXPECT_FALSE(posedBounds(geometry, *translatedJoints({{0, 0, 0}, {0, 0, 0}})));
+    EXPECT_FALSE(skinned.instanceBounds(geometry, translatedJoints({{0, 0, 0}, {0, 0, 0}}).get()));
+    EXPECT_FALSE(skinned.instanceBounds(geometry, nullptr)) << "a skinned mesh is drawn with a pose";
+}
+
+TEST(GeometryTableTest, KindsWithoutInstancesDrawTheirBindBoundsAndRefuseOne) {
+    GeometryTable table;
     auto still = table.add(triangleGeometry(0.0F));
     ASSERT_TRUE(still) << still.unwrap_err();
-    EXPECT_FALSE(posedBounds(table.find(still.unwrap()).unwrap().get().value, *translatedJoints({{0, 0, 0}})));
+    const Geometry &geometry = table.find(still.unwrap()).unwrap().get().value;
+    auto bounds = geometry.kind->instanceBounds(geometry, nullptr);
+    ASSERT_TRUE(bounds) << bounds.unwrap_err();
+    EXPECT_EQ(bounds.unwrap().min(), geometry.bounds.min());
+    EXPECT_EQ(bounds.unwrap().max(), geometry.bounds.max());
+    EXPECT_FALSE(geometry.kind->instanceBounds(geometry, translatedJoints({{0, 0, 0}}).get()));
 }
 
 TEST(GeometryTableTest, SkinnedRowsNeedJointColumnsAndConvexWeightsOfTheirDrawnPoints) {
@@ -296,7 +408,7 @@ TEST(GeometryTableTest, SkinnedRowsNeedJointColumnsAndConvexWeightsOfTheirDrawnP
     ASSERT_TRUE(broken[2].attributes().set(attributes::joint_weights, 1, Eigen::Vector4f(1.5F, -0.5F, 0, 0)));
     ASSERT_TRUE(broken[3].attributes().set(attributes::joint_indices, 2, Eigen::Vector4i(0, -1, 1, 1)));
     for (geometry::SurfaceMesh &mesh : broken) {
-        EXPECT_FALSE(table.add({GeometryKind::SkinnedMesh, shared(std::move(mesh))}));
+        EXPECT_FALSE(table.add(skinnedMeshGeometry(shared(std::move(mesh)))));
     }
     EXPECT_EQ(table.size(), 0U);
 }
@@ -307,7 +419,7 @@ TEST(GeometryTableTest, DynamicWritesKeepTheRevisionAndMoveTheBounds) {
     const GeometryHandle handle = table.add(desc).unwrap();
     const u64 revision = table.find(handle).unwrap().get().revision;
 
-    ASSERT_TRUE(table.write(handle, triangleGeometry(3.0F).mesh));
+    ASSERT_TRUE(table.write(handle, triangleGeometry(3.0F).input));
     const GeometryTable::Row &row = table.find(handle).unwrap().get();
     EXPECT_EQ(row.revision, revision);
     EXPECT_EQ(row.value.writes, 1U);
@@ -327,9 +439,10 @@ TEST(GeometryTableTest, WritesNeedADynamicRowOfTheSameCornersAndSections) {
     geometry::SurfaceMesh reslotted = testing::triangleMesh(0.0F);
     reslotted.attributes().writable(geometry::attributes::material_slot).expect("a face column").get().front() = 1;
 
-    EXPECT_FALSE(table.write(still, triangleGeometry(1.0F).mesh));
-    EXPECT_FALSE(table.write(dynamic, testing::regrownMesh(testing::triangleMesh(0.0F))));
-    EXPECT_FALSE(table.write(dynamic, shared(std::move(reslotted))));
+    EXPECT_FALSE(table.write(still, triangleGeometry(1.0F).input));
+    EXPECT_FALSE(table.write(dynamic, meshInput(testing::regrownMesh(testing::triangleMesh(0.0F)))));
+    EXPECT_FALSE(table.write(dynamic, meshInput(shared(std::move(reslotted)))));
+    EXPECT_FALSE(table.write(dynamic, meshInput(nullptr)));
     EXPECT_FALSE(table.write(dynamic, nullptr));
     EXPECT_EQ(table.find(dynamic).unwrap().get().value.writes, 0U);
 
@@ -339,28 +452,29 @@ TEST(GeometryTableTest, WritesNeedADynamicRowOfTheSameCornersAndSections) {
     EXPECT_TRUE(table.validate());
 }
 
-TEST(RenderSceneTest, PosesMoveTheBoundsAndPublishOnlyThePose) {
+TEST(RenderSceneTest, InstancesMoveTheBoundsAndPublishOnlyTheInstance) {
     RenderScene scene;
     RenderProxyDesc desc = unitProxy();
-    desc.pose = translatedJoints({{0, 0, 0}});
+    desc.instance = translatedJoints({{0, 0, 0}});
     desc.transform = translated(5.0);
     const RenderProxyHandle handle = scene.add(desc).unwrap();
     (void)scene.consumeDelta();
 
     const std::shared_ptr<const SkinPose> next = translatedJoints({{2, 0, 0}});
     const Eigen::AlignedBox3f posed(Eigen::Vector3f(1, -1, -1), Eigen::Vector3f(3, 1, 1));
-    ASSERT_TRUE(scene.setPose(handle, next, posed));
+    ASSERT_TRUE(scene.setInstance(handle, next, posed));
     const RenderProxy &proxy = scene.find(handle).unwrap().get();
-    EXPECT_EQ(proxy.pose, next);
+    EXPECT_EQ(proxy.instance, next);
     EXPECT_EQ(proxy.world_bounds.center, Eigen::Vector3d(7.0, 0.0, 0.0));
-    EXPECT_EQ(dirtyOf(scene.consumeDelta(), handle), ProxyDirty::Pose);
+    EXPECT_EQ(dirtyOf(scene.consumeDelta(), handle), ProxyDirty::Instance);
     EXPECT_TRUE(scene.validate());
 
-    auto partial = std::make_shared<SkinPose>(*next);
-    partial->bones.pop_back();
-    EXPECT_FALSE(scene.setPose(handle, partial, posed));
-    EXPECT_FALSE(scene.setPose(handle, next, Eigen::AlignedBox3f()));
-    EXPECT_EQ(scene.find(handle).unwrap().get().pose, next);
+    std::vector<f32> partial = next->bones;
+    partial.pop_back();
+    EXPECT_FALSE(scene.setInstance(handle, std::make_shared<const SkinPose>(std::move(partial)), posed))
+        << "an instance validates itself";
+    EXPECT_FALSE(scene.setInstance(handle, next, Eigen::AlignedBox3f()));
+    EXPECT_EQ(scene.find(handle).unwrap().get().instance, next);
 }
 
 } // namespace

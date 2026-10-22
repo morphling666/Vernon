@@ -4,7 +4,8 @@
 #include "render/frame/frame_feature.h"
 #include "render/frame/frame_graph.h"
 #include "render/texture/texture.h"
-#include "scene/world_render_bridge.h"
+#include "scene/frame_inputs.h"
+#include "scene/render_tables.h"
 #include "utils/option.hpp"
 #include "utils/result.hpp"
 
@@ -16,7 +17,8 @@
 namespace vernon {
 
 /// Renders a world's renderers from one of its cameras, lit by its sun, through a frame graph into a display image, in
-/// front of a cube-map sky, and picks the entity drawn at a pixel. The world must outlive it.
+/// front of a cube-map sky, and picks the entity drawn at a pixel. The world must outlive it and derive its proxies
+/// (`RenderProxies`).
 class SceneViewport {
 public:
     /// `extent` is the display's size in pixels; `sky` names the cube map asset shown behind the world; `extensions`
@@ -50,7 +52,6 @@ private:
     world::World &world_;
     render::TextureCubeMap sky_;
     RenderTables tables_;
-    WorldRenderBridge bridge_;
     // Declared after the tables it draws, so that it is destroyed first.
     std::unique_ptr<render::FrameGraph> frame_;
     render::Texture2D display_;
