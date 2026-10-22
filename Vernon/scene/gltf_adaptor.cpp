@@ -634,15 +634,35 @@ Result<Unit, std::string> GLTFImporter::importClips() {
                 return Err("glTF animation '" + animation.name + "': " + std::move(times).unwrap_err());
             }
             key_frame.timeStamp = std::move(times).unwrap();
+            if (std::adjacent_find(key_frame.timeStamp.begin(), key_frame.timeStamp.end(), std::greater_equal<>()) !=
+                key_frame.timeStamp.end()) {
+                return Err("glTF animation '" + animation.name + "' has key times that do not increase");
+            }
             const usize components = key_frame.channel == TransformChannel::Rotation ? 4 : 3;
             auto values = readAccessor<f32>(data_, sampler.output, components);
             if (!values) {
                 return Err("glTF animation '" + animation.name + "': " + std::move(values).unwrap_err());
             }
             const std::vector<f32> &numbers = values.unwrap();
-            for (usize first = 0; first + components <= numbers.size(); first += components) {
-                key_frame.transform.emplace_back(
-                    Eigen::Map<const Eigen::VectorXf>(numbers.data() + first, static_cast<Eigen::Index>(components)));
+            const bool cubic = key_frame.interpolation == InterpolationType::CubicSpline;
+            // A cubic spline stores (in-tangent, value, out-tangent) per key.
+            const usize per_key = cubic ? 3 : 1;
+            if (key_frame.timeStamp.empty() || numbers.size() != key_frame.timeStamp.size() * per_key * components) {
+                return Err(utils::format("glTF animation '{}' has {} key times and {} output numbers", animation.name,
+                                         key_frame.timeStamp.size(), numbers.size()));
+            }
+            const auto element = [&](usize index) {
+                return Eigen::VectorXf(Eigen::Map<const Eigen::VectorXf>(numbers.data() + index * components,
+                                                                         static_cast<Eigen::Index>(components)));
+            };
+            for (usize key = 0; key < key_frame.timeStamp.size(); ++key) {
+                if (cubic) {
+                    key_frame.in_tangent.push_back(element(3 * key));
+                    key_frame.transform.push_back(element(3 * key + 1));
+                    key_frame.out_tangent.push_back(element(3 * key + 2));
+                } else {
+                    key_frame.transform.push_back(element(key));
+                }
             }
             clip.channels.push_back({node->second, std::move(key_frame)});
         }

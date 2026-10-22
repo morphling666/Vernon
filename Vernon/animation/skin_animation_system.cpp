@@ -111,23 +111,10 @@ void SkinAnimationSystem::evaluateSkin(float time_stamp) {
     int frame_size = static_cast<int>(key_frames.size());
     for (int idx = 0; idx < frame_size; ++idx) {
         const auto &keyframe = key_frames[idx];
-        int ts_size = static_cast<int>(keyframe.timeStamp.size());
-        if (ts_size == 0) {
+        if (keyframe.timeStamp.empty()) {
             continue;
         }
-
-        auto upper = std::upper_bound(keyframe.timeStamp.begin(), keyframe.timeStamp.end(), time_stamp);
-        int next_idx = static_cast<int>(upper - keyframe.timeStamp.begin());
-        int prev_idx = std::max(0, next_idx - 1);
-        next_idx = std::min(next_idx, ts_size - 1);
-
-        float prev_ts = keyframe.timeStamp[prev_idx];
-        VectorXf prev_trans = keyframe.transform[prev_idx];
-        float next_ts = keyframe.timeStamp[next_idx];
-        VectorXf next_trans = keyframe.transform[next_idx];
-
-        Eigen::VectorXf transform = interpolationTransform(keyframe.interpolation, keyframe.channel, time_stamp,
-                                                           prev_ts, next_ts, prev_trans, next_trans);
+        const Eigen::VectorXf transform = sample(keyframe, time_stamp);
         // update joints for all skeletons
         for (const auto &[skeleton_id, joint_idx] : keyframe.joint_index) {
             AnimatedChannels &joint = updated_joints[skeletons_[skeleton_id]->getJoint(joint_idx)];

@@ -591,6 +591,7 @@ add_subdirectory(Vernon/program/tests)
 add_subdirectory(Vernon/robotics/tests)
 add_subdirectory(Vernon/arch/tests)
 add_subdirectory(Vernon/scene/tests)
+add_subdirectory(Vernon/animation/tests)
 add_subdirectory(Vernon/math/tests)
 add_subdirectory(Vernon/editor/tests)
 add_subdirectory(Vernon/procedual_generator/tests)
@@ -600,6 +601,7 @@ add_subdirectory(Vernon/world/tests)
 add_custom_target(
     tests
     DEPENDS UtilsUnitTests
+            AnimationUnitTests
             AssetUnitTests
             RenderUnitTests
             RenderSceneTests
