@@ -1,9 +1,5 @@
 file(GLOB TEST_SOURCES *.cpp)
-file(
-    GLOB
-    UTILS_SOURCES
-    ../*.cpp
-    ../../arch/ecs_old/*.cpp)
+file(GLOB UTILS_SOURCES ../*.cpp)
 
 # Create an executable for the tests
 add_executable(UtilsUnitTests ${TEST_SOURCES} ${UTILS_SOURCES})

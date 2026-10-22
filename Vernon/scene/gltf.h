@@ -227,7 +227,7 @@ struct GLTFData {
 };
 
 /// Parses .gltf / .glb files into GLTFData.
-/// Does not build engine-native objects -- use GLTFSceneAdaptor for that.
+/// Does not build engine-native objects -- use GLTFImporter for that.
 class GLTFParser {
 public:
     explicit GLTFParser(const std::filesystem::path &filename);

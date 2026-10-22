@@ -6,6 +6,7 @@
 #include "editor/transform_gizmo.h"
 #include "editor/viewport.h"
 #include "scene/scene.h"
+#include "world/world.h"
 
 namespace vernon {
 namespace physics {
@@ -60,13 +61,8 @@ public:
     /// \param path: file path to load
     void loadRobotDescriptionFile(const std::string &path);
 
-    /// \brief load .gltf, .glb file to scene
-    /// \param path: file path to load
-    void loadSceneDescriptionFile(const std::string &path);
-
-    /// \brief load .obj file to scene
-    /// \param path: file path to load
-    void loadObjectFile(const std::string &path);
+    /// Spawns the model file at `path` into the world.
+    void loadModelFile(const std::string &path);
 
     /// \brief load project file to scene
     /// \param path: file path to load
@@ -114,6 +110,7 @@ private:
     SimulationSystem *simulation_system_{nullptr};
 
     Scene scene_;
+    world::World world_;
 
     Inspector inspector_;
     TransformGizmo gizmo_;

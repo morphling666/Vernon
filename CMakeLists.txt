@@ -249,6 +249,7 @@ add_subdirectory(Vernon/math)
 add_subdirectory(Vernon/wrapper)
 add_subdirectory(Vernon/external)
 add_subdirectory(Vernon/editor)
+add_subdirectory(Vernon/world)
 
 file(
     GLOB
@@ -540,14 +541,14 @@ target_link_libraries(
            VernonRenderMaterial
            VernonRenderFrame
            VernonSerialization
-           VernonTextureAssetFormat)
+           VernonTextureAssetFormat
+           VernonWorld)
 target_compile_definitions(VCore PRIVATE VERNON_COOKED_ASSET_DIR="${VERNON_COOKED_ASSET_DIR}/")
 target_link_libraries(VCore PRIVATE CDT::CDT)
 
 add_subdirectory(applications/robot_simulator)
-# add_subdirectory(applications/game) add_subdirectory(applications/cache_model)
 
-# create target for Makefile, eg. make lib, make game and etc.
+# create target for Makefile, eg. make lib, make editor and etc.
 if(IS_DESKTOP)
     # desktop using pybind
     add_custom_target(lib DEPENDS libvcore)
@@ -557,7 +558,6 @@ else()
 endif()
 
 add_custom_target(veditor DEPENDS lib Editor)
-# add_custom_target(vgame DEPENDS lib Game) add_custom_target(cache_model DEPENDS CacheModel)
 include_gtest()
 
 enable_testing()
@@ -594,6 +594,7 @@ add_subdirectory(Vernon/scene/tests)
 add_subdirectory(Vernon/math/tests)
 add_subdirectory(Vernon/editor/tests)
 add_subdirectory(Vernon/procedual_generator/tests)
+add_subdirectory(Vernon/world/tests)
 
 # create tests target for Makefile
 add_custom_target(

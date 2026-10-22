@@ -20,9 +20,6 @@ using Rigid = RigidTransform<T, dimension>;
 using Similarity = SimilarityTransform<T, dimension>;
 using VectorScale = VectorScaleTransform<T, dimension>;
 using Affine = AffineTransform<T, dimension>;
-using Variant = TransformVariant<T, dimension>;
-using Node = FrameNode<T, dimension>;
-
 template <typename Transform, typename... Args> Transform makeTransform(Args &&...args) {
     return Transform::from(std::forward<Args>(args)...).unwrap();
 }
@@ -36,11 +33,71 @@ Rot rotation(T radians) {
 TEST(TypedTransformTest, RejectsValuesOutsideDeclaredManifold) {
     Matrix reflection = Matrix::Identity();
     reflection(0, 0) = -1;
-    const Vector negative_scale(1.0, -1.0);
     EXPECT_EQ(Rot::from(reflection).unwrap_err(), TransformError::InvalidRotation);
     EXPECT_EQ(Similarity::from(Rot{}, 0.0).unwrap_err(), TransformError::NonPositiveScale);
-    EXPECT_EQ(VectorScale::from(Rot{}, negative_scale).unwrap_err(), TransformError::NonPositiveScale);
-    EXPECT_EQ(Affine::from(reflection).unwrap_err(), TransformError::NonPositiveDeterminant);
+    EXPECT_EQ(Similarity::from(Rot{}, -1.0).unwrap_err(), TransformError::NonPositiveScale);
+    EXPECT_EQ(VectorScale::from(Rot{}, Vector(1.0, NAN)).unwrap_err(), TransformError::NonFiniteScale);
+    EXPECT_EQ(Affine::from((Matrix() << 1.0, NAN, 0.0, 1.0).finished()).unwrap_err(), TransformError::NonFiniteLinear);
+    // A zero scale has no inverse, so it is no affine map.
+    EXPECT_EQ(VectorScale::from(Rot{}, Vector(0.0, 2.0)).unwrap_err(), TransformError::ZeroScale);
+    EXPECT_EQ(VectorScale::from(Rot{}, Vector(1e-300, 2.0)).unwrap_err(), TransformError::ZeroScale);
+    EXPECT_EQ(Affine::from((Matrix() << 1.0, 2.0, 2.0, 4.0).finished()).unwrap_err(), TransformError::SingularLinear);
+    EXPECT_TRUE(VectorScale::from(Rot{}, Vector(1e-300, 1e-300)));
+}
+
+TEST(TypedTransformTest, NearestRotationDropsRoundingAndScale) {
+    const Matrix rounded = rotation(0.7).matrix().cast<float>().cast<T>();
+    ASSERT_FALSE(Rot::from(rounded));
+    EXPECT_TRUE(Rot::nearest(rounded).unwrap().matrix().isApprox(rotation(0.7).matrix(), 1e-6));
+    EXPECT_TRUE(Rot::nearest(rotation(0.7).matrix() * Vector(2.0, 0.5).asDiagonal())
+                    .unwrap()
+                    .matrix()
+                    .isApprox(rotation(0.7).matrix(), 1e-12));
+    Matrix reflection = Matrix::Identity();
+    reflection(0, 0) = -1;
+    EXPECT_EQ(Rot::nearest(reflection).unwrap_err(), TransformError::InvalidRotation);
+    EXPECT_EQ(Rot::nearest(Matrix::Zero()).unwrap_err(), TransformError::InvalidRotation);
+}
+
+TEST(TypedTransformTest, MirrorsKeepTheirMapWithCanonicalSigns) {
+    const VectorScale mirrored = makeTransform<VectorScale>(rotation(0.4), Vector(2.0, -3.0), Vector(1.0, 0.0));
+    EXPECT_TRUE(mirrored.validate());
+    EXPECT_EQ(mirrored.scale(), Vector(-2.0, 3.0));
+    EXPECT_TRUE(mirrored.linear().isApprox(rotation(0.4).matrix() * Vector(2.0, -3.0).asDiagonal(), 1e-12));
+    EXPECT_LT(mirrored.linear().determinant(), 0.0);
+    // Two mirrors are a rotation.
+    EXPECT_EQ(makeTransform<VectorScale>(rotation(0.4), Vector(-2.0, -3.0)).scale(), Vector(2.0, 3.0));
+
+    using Vector3 = Eigen::Vector3d;
+    const Rotation<T, 3> about =
+        makeTransform<Rotation<T, 3>>((Eigen::Matrix3d() << 0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0).finished());
+    const auto spatial = makeTransform<VectorScaleTransform<T, 3>>(about, Vector3(-1.0, -2.0, -3.0));
+    EXPECT_EQ(spatial.scale(), Vector3(-1.0, 2.0, 3.0));
+    EXPECT_TRUE(spatial.linear().isApprox(about.matrix() * Vector3(-1.0, -2.0, -3.0).asDiagonal(), 1e-12));
+    EXPECT_TRUE(spatial.validate());
+
+    const Affine reflection = makeTransform<Affine>((Matrix() << -1.0, 0.0, 0.0, 1.0).finished(), Vector(2.0, 0.0));
+    EXPECT_TRUE((reflection * reflection.inverse()).matrix().isApprox(Rigid{}.matrix(), 1e-12));
+    EXPECT_TRUE((mirrored.toAffine() * mirrored.inverse()).matrix().isApprox(Rigid{}.matrix(), 1e-12));
+}
+
+TEST(TypedTransformTest, NearestVectorScaleReadsTheChannelsOfAnyKind) {
+    const VectorScale mirrored = makeTransform<VectorScale>(rotation(0.4), Vector(2.0, -3.0), Vector(1.0, 5.0));
+    const TransformVariant<T, dimension> as_affine = mirrored.toAffine();
+    const VectorScale read = nearestVectorScale(as_affine).unwrap();
+    EXPECT_TRUE(read.rotation().matrix().isApprox(mirrored.rotation().matrix(), 1e-12));
+    EXPECT_TRUE(read.scale().isApprox(mirrored.scale(), 1e-12)) << read.scale();
+    EXPECT_EQ(read.translation(), mirrored.translation());
+
+    const TransformVariant<T, dimension> rigid = makeTransform<Rigid>(rotation(-0.3), Vector(2.0, 0.0));
+    EXPECT_TRUE(nearestVectorScale(rigid).unwrap().matrix().isApprox(matrix(rigid), 1e-12));
+    // A shear keeps the rotation nearest it and the scales it has along that rotation's axes.
+    const TransformVariant<T, dimension> sheared = makeTransform<Affine>((Matrix() << 1.0, 0.5, 0.0, 1.0).finished());
+    const VectorScale unsheared = nearestVectorScale(sheared).unwrap();
+    const Matrix polar = Rot::nearest((Matrix() << 1.0, 0.5, 0.0, 1.0).finished()).unwrap().matrix();
+    EXPECT_TRUE(unsheared.rotation().matrix().isApprox(polar, 1e-12));
+    EXPECT_TRUE(unsheared.scale().isApprox((polar.transpose() * (Matrix() << 1.0, 0.5, 0.0, 1.0).finished()).diagonal(),
+                                           1e-12));
 }
 
 TEST(TypedTransformTest, CompileTimeCompositionUsesConservativeClosure) {
@@ -98,84 +155,6 @@ TEST(TypedTransformTest, InverseMatchesDeclaredResultType) {
     EXPECT_TRUE((similarity * similarity.inverse()).matrix().isApprox(Rigid{}.matrix(), 1e-12));
     EXPECT_TRUE((vector_scale.toAffine() * vector_scale.inverse()).matrix().isApprox(Rigid{}.matrix(), 1e-12));
     EXPECT_TRUE((affine * affine.inverse()).matrix().isApprox(Rigid{}.matrix(), 1e-12));
-}
-
-TEST(TypedFrameGraphTest, RuntimeHierarchyPromotesWorldRelationship) {
-    Node root{makeTransform<Rigid>(rotation(0.2), Vector(1.0, 2.0))};                               // NOLINT
-    Node child{makeTransform<Similarity>(rotation(-0.1), 2.0, Vector(3.0, 0.0))};                   // NOLINT
-    Node grandchild{makeTransform<VectorScale>(rotation(0.3), Vector(2.0, 0.5), Vector(0.0, 4.0))}; // NOLINT
-
-    child.setParent(&root).unwrap();
-    grandchild.setParent(&child).unwrap();
-
-    EXPECT_TRUE(child.worldIs<Similarity>());
-    EXPECT_TRUE(grandchild.worldIs<VectorScale>());
-
-    child.setParentFromLocal( // NOLINTNEXTLINE
-        makeTransform<VectorScale>(rotation(-0.1), Vector(3.0, 0.5), Vector(3.0, 0.0)));
-
-    EXPECT_TRUE(child.worldIs<VectorScale>());
-    EXPECT_TRUE(grandchild.worldIs<Affine>());
-    EXPECT_TRUE(root.validateSubtree());
-}
-
-TEST(TypedFrameGraphTest, RuntimeReparentingRecomputesDescendants) {
-    Node rigid_root{makeTransform<Rigid>(rotation(0.2), Vector(1.0, 2.0))}; // NOLINT
-    Node affine_root(                                                       // NOLINTNEXTLINE
-        makeTransform<Affine>((Matrix() << 1.0, 0.4, 0.0, 1.0).finished(), Vector(-2.0, 1.0)));
-    Node child{makeTransform<Rigid>(rotation(-0.1), Vector(3.0, 0.0))};               // NOLINT
-    Node grandchild{makeTransform<Similarity>(rotation(0.3), 2.0, Vector(0.0, 4.0))}; // NOLINT
-
-    child.setParent(&rigid_root).unwrap();
-    grandchild.setParent(&child).unwrap();
-    EXPECT_TRUE(child.worldIs<Rigid>());
-    EXPECT_TRUE(grandchild.worldIs<Similarity>());
-
-    child.setParent(&affine_root).unwrap();
-    EXPECT_TRUE(child.worldIs<Affine>());
-    EXPECT_TRUE(grandchild.worldIs<Affine>());
-    EXPECT_TRUE(rigid_root.validateSubtree());
-    EXPECT_TRUE(affine_root.validateSubtree());
-}
-
-TEST(TypedFrameGraphTest, CoordinateTransformChangesRepresentationWithoutMovingPoint) {
-    Node frame_a{makeTransform<Rigid>(rotation(0.5), Vector(2.0, 1.0))};             // NOLINT
-    Node frame_b{makeTransform<Similarity>(rotation(-0.2), 1.5, Vector(-1.0, 3.0))}; // NOLINT
-
-    const Vector point_b(4.0, -2.0);
-    const Vector point_world = mapPoint(frame_b.worldFromLocal(), point_b);
-    const Variant a_from_b = coordinateTransform(frame_a, frame_b);
-    const Vector point_a = mapPoint(a_from_b, point_b);
-    const Vector reconstructed_world = mapPoint(frame_a.worldFromLocal(), point_a);
-
-    EXPECT_TRUE(reconstructed_world.isApprox(point_world, 1e-12));
-}
-
-TEST(TypedFrameGraphTest, RejectsCyclesAndMaintainsBidirectionalLinks) {
-    Node root;
-    Node child;
-    Node grandchild;
-    child.setParent(&root).unwrap();
-    grandchild.setParent(&child).unwrap();
-
-    const auto local_rigid = child.localAs<Rigid>();
-    ASSERT_TRUE(local_rigid);
-    EXPECT_EQ(&local_rigid.unwrap().get(), &std::get<Rigid>(child.parentFromLocal()));
-    EXPECT_FALSE(child.localAs<Affine>());
-
-    auto self_parent_result = root.setParent(&root);
-    ASSERT_TRUE(self_parent_result.is_err());
-    EXPECT_EQ(self_parent_result.unwrap_err(), FrameGraphError::SelfParent);
-
-    auto cycle_result = root.setParent(&grandchild);
-    ASSERT_TRUE(cycle_result.is_err());
-    EXPECT_EQ(cycle_result.unwrap_err(), FrameGraphError::CycleDetected);
-    EXPECT_TRUE(root.validateSubtree());
-
-    grandchild.setParent(&root).unwrap();
-    EXPECT_EQ(child.children().size(), 0);
-    EXPECT_EQ(root.children().size(), 2);
-    EXPECT_TRUE(root.validateSubtree());
 }
 
 // NOLINTEND(readability-identifier-length, readability-magic-numbers)

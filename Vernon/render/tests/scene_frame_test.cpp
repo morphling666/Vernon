@@ -6,7 +6,9 @@
 #include "render/readback.h"
 #include "render/texture/texture_storage.h"
 #include "scene/importer.h"
+#include "scene/render_components.h"
 #include "scene/scene_render_bridge.h"
+#include "scene/world_render_bridge.h"
 #include "tests/common.h"
 
 #include <gtest/gtest.h>
@@ -22,8 +24,8 @@ namespace {
 using render::testing::loadAnimationOnly;
 using render::testing::loadGLTF;
 
-/// The scenes of the legacy forward, shadow and outline pass tests, drawn by the frame graph through the scene bridge
-/// from the legacy tests' camera.
+/// The scenes of the legacy forward, shadow and outline pass tests, spawned into a world and drawn by the frame graph
+/// through the world bridge from the legacy tests' camera.
 class SceneFrameTest : public AppTestEnvironment {
 protected:
     static constexpr std::array<u32, 2> extent{512, 384};
@@ -35,9 +37,9 @@ protected:
         param.width = static_cast<f32>(extent[0]);
         param.height = static_cast<f32>(extent[1]);
         camera_ = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f::UnitY());
-        scene_.addCamera(camera_);
-        bridge_ = std::make_unique<SceneRenderBridge>(scene_);
-        animation_ = test_app.addSystem<SkinAnimationSystem>(&scene_);
+        world_.addView<TransformHierarchy>();
+        bridge_ = std::make_unique<WorldRenderBridge>(world_, tables_);
+        animation_ = test_app.addSystem<SkinAnimationSystem>(world_);
 
         render::Texture2DDescriptor descriptor;
         descriptor.size = extent;
@@ -54,30 +56,33 @@ protected:
     }
 
     /// Marry standing on the floor; returns Marry.
-    Object *loadMarryOnTheFloor() {
+    world::Entity loadMarryOnTheFloor() {
         const std::string models = vernon_base_dir + "assets/builtin/models/obj/";
-        Object *marry = loadObj(models + "marry/Marry.obj");
-        loadObj(models + "floor/floor.obj");
+        const world::Entity marry = loadModel(models + "marry/Marry.obj");
+        loadModel(models + "floor/floor.obj");
         return marry;
     }
 
     void loadMannequin() {
         const std::string models = vernon_base_dir + "assets/third_party/models/gltf/";
-        loadGLTF(scene_, animation_, models + "mannequin/mannequin.gltf");
-        loadAnimationOnly(scene_, animation_, models + "idle/idle.gltf");
-        loadAnimationOnly(scene_, animation_, models + "walk_forward/walk_forward.gltf");
+        loadGLTF(world_, *animation_, models + "mannequin/mannequin.gltf");
+        loadAnimationOnly(*animation_, models + "idle/idle.gltf");
+        loadAnimationOnly(*animation_, models + "walk_forward/walk_forward.gltf");
     }
+
+    void select(world::Entity entity) { world_.set(entity, Selected{}).expect("a loaded model is alive"); }
 
     /// Advances five frames, as the legacy tests did, and draws what they leave; BGRA8 with row 0 at the top.
     cv::Mat render(render::FrameSettings settings, const Eigen::Vector3f &ambient = Eigen::Vector3f::Zero()) {
         for (int frame = 0; frame < 5; ++frame) {
             test_app.update();
         }
-        auto synchronized = bridge_->synchronize();
+        bridge_->collect();
+        auto synchronized = tables_.synchronize();
         EXPECT_TRUE(synchronized) << synchronized.unwrap_err();
         settings.extent = extent;
         auto compiled =
-            render::FrameGraph::compile(settings, bridge_->renderScene(), bridge_->geometry(), bridge_->materials());
+            render::FrameGraph::compile(settings, tables_.renderScene(), tables_.geometry(), tables_.materials());
         EXPECT_TRUE(compiled) << compiled.unwrap_err();
         if (!compiled) {
             return {};
@@ -94,7 +99,7 @@ protected:
         EXPECT_TRUE(rendered) << rendered.unwrap_err();
         auto finished = frame_->finish();
         EXPECT_TRUE(finished) << finished.unwrap_err();
-        for (auto valid : {frame_->validate(), bridge_->validate()}) {
+        for (auto valid : {frame_->validate(), tables_.validate(), world_.validate()}) {
             EXPECT_TRUE(valid) << valid.unwrap_err();
         }
         auto captured = render::captureTexture(display_);
@@ -107,24 +112,27 @@ protected:
         goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/" + name);
     }
 
+    // Holds the sun.
     Scene scene_;
     std::shared_ptr<PerspectiveCamera> camera_;
-    std::unique_ptr<SceneRenderBridge> bridge_;
+    world::World world_{world::WorldOptions{1}};
+    RenderTables tables_;
+    std::unique_ptr<WorldRenderBridge> bridge_;
     SkinAnimationSystem *animation_{nullptr};
     std::unique_ptr<render::FrameGraph> frame_;
     render::Texture2D display_;
 
 private:
-    Object *loadObj(const std::string &path) {
-        Importer importer(path);
-        std::vector<std::shared_ptr<Object>> objects;
-        auto imported = importer >> objects;
+    /// The first node of the model file.
+    world::Entity loadModel(const std::string &path) {
+        auto imported = importFile(path);
         EXPECT_TRUE(imported) << imported.unwrap_err();
-        EXPECT_FALSE(objects.empty()) << path;
-        for (const std::shared_ptr<Object> &object : objects) {
-            scene_.addObject(object);
+        if (!imported) {
+            return {};
         }
-        return objects.empty() ? nullptr : objects.front().get();
+        auto spawned = spawn(world_, imported.unwrap());
+        EXPECT_TRUE(spawned) << spawned.unwrap_err();
+        return spawned ? spawned.unwrap().nodes.front() : world::Entity{};
     }
 };
 
@@ -170,19 +178,19 @@ render::FrameSettings outlineSettings(std::array<f32, 4> color) {
 
 TEST_F(SceneFrameTest, OutlinesTheSelectedObject) {
     addSun(0.5F);
-    bridge_->setSelection({loadMarryOnTheFloor()});
+    select(loadMarryOnTheFloor());
     expectGolden(render(outlineSettings({1.0F, 0.4F, 0.1F, 1.0F})), "frame_outline.png");
 }
 
 TEST_F(SceneFrameTest, OutlinesInTheStyleColor) {
     addSun(0.5F);
-    bridge_->setSelection({loadMarryOnTheFloor()});
+    select(loadMarryOnTheFloor());
     expectGolden(render(outlineSettings({1.0F, 0.0F, 0.0F, 1.0F})), "frame_outline_red.png");
 }
 
 TEST_F(SceneFrameTest, AnimatedDragonWithTranslucentWings) {
     addSun(1.0F);
-    loadGLTF(scene_, animation_, vernon_base_dir + "assets/third_party/models/gltf/black_dragon/scene.gltf");
+    loadGLTF(world_, *animation_, vernon_base_dir + "assets/third_party/models/gltf/black_dragon/scene.gltf");
     // The floor is mostly metallic, so without ambient light it reflects the sun away from the camera and shows black.
     const cv::Mat captured = render(shadowSettings(render::max_shadow_cascades, 2048), Eigen::Vector3f::Constant(0.5F));
     expectGolden(captured, "frame_animation.png");
@@ -207,7 +215,7 @@ TEST_F(SceneFrameTest, IkHoldsTheRightHandOnTheWalkCycle) {
     animation_->setActiveClip("www.characters3d.com | Walk Forward");
     auto *skeleton = animation_->getSkeleton(0);
     ASSERT_NE(skeleton, nullptr);
-    auto *ik = test_app.addSystem<render::testing::IKSystem>(skeleton);
+    auto *ik = test_app.addSystem<render::testing::IKSystem>(world_, skeleton);
     test_app.addDependency(animation_, ik);
     expectGolden(render({}), "frame_ik.png");
 }

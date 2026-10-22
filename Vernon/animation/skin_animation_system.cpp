@@ -1,5 +1,7 @@
 #include "skin_animation_system.h"
-#include "scene/scene.h"
+
+#include "scene/transform_hierarchy.h"
+
 #include <algorithm>
 #include <unordered_map>
 
@@ -7,7 +9,7 @@ using namespace Eigen;
 
 namespace vernon {
 
-SkinAnimationSystem::SkinAnimationSystem(Scene *scene) : scene_(scene) {}
+SkinAnimationSystem::SkinAnimationSystem(world::World &world) : world_(world) {}
 
 void SkinAnimationSystem::setSkeleton(std::vector<std::shared_ptr<Skeleton>> skeletons) {
     skeletons_ = std::move(skeletons);
@@ -64,7 +66,7 @@ bool SkinAnimationSystem::looping() const { return looping_; }
 void SkinAnimationSystem::setLooping(bool loop) { looping_ = loop; }
 
 void SkinAnimationSystem::update() {
-    if (scene_ == nullptr || skeletons_.empty() || clips_.empty()) {
+    if (skeletons_.empty() || clips_.empty()) {
         return;
     }
     if (active_clip_ < 0 || active_clip_ >= static_cast<int>(clips_.size())) {
@@ -77,14 +79,16 @@ void SkinAnimationSystem::update() {
     evaluateSkin(std::chrono::duration<float>(frameTime() - *start_time_).count());
 }
 
-enum ChannelMask : u8 { HasTranslation = 1, HasRotation = 2, HasScale = 4 };
+namespace {
 
-struct TransformTRS {
-    Eigen::Vector3f translation{Eigen::Vector3f::Zero()};
-    Eigen::Matrix3f rotation{Eigen::Matrix3f::Identity()};
-    Eigen::Vector3f scale{Eigen::Vector3f::Ones()};
-    u8 mask{0};
+/// The channels a clip sets on a joint at one time.
+struct AnimatedChannels {
+    Option<Eigen::Vector3d> translation;
+    Option<utils::Rotation<f64, 3>> rotation;
+    Option<Eigen::Vector3d> scale;
 };
+
+} // namespace
 
 void SkinAnimationSystem::evaluateSkin(float time_stamp) {
     const auto &clip = clips_[active_clip_];
@@ -103,8 +107,7 @@ void SkinAnimationSystem::evaluateSkin(float time_stamp) {
         }
     }
 
-    std::unordered_map<utils::Transform3f *, TransformTRS> updated_joints;
-    std::unordered_set<SkinComponent *> updated_skins;
+    std::unordered_map<world::Entity, AnimatedChannels> updated_joints;
     int frame_size = static_cast<int>(key_frames.size());
     for (int idx = 0; idx < frame_size; ++idx) {
         const auto &keyframe = key_frames[idx];
@@ -127,39 +130,34 @@ void SkinAnimationSystem::evaluateSkin(float time_stamp) {
                                                            prev_ts, next_ts, prev_trans, next_trans);
         // update joints for all skeletons
         for (const auto &[skeleton_id, joint_idx] : keyframe.joint_index) {
-            auto *skeleton = skeletons_[skeleton_id].get();
-            auto *joint = skeleton->getJoint(joint_idx);
+            AnimatedChannels &joint = updated_joints[skeletons_[skeleton_id]->getJoint(joint_idx)];
             switch (keyframe.channel) {
             case TransformChannel::Translation:
-                updated_joints[joint].translation = transform;
-                updated_joints[joint].mask |= HasTranslation;
+                joint.translation = transform.head<3>().cast<f64>();
                 break;
             case TransformChannel::Rotation: {
-                Eigen::Quaternionf quat(transform.w(), transform.x(), transform.y(), transform.z());
-                updated_joints[joint].rotation = quat.toRotationMatrix();
-                updated_joints[joint].mask |= HasRotation;
+                const Eigen::Quaterniond quat =
+                    Eigen::Quaterniond(transform.w(), transform.x(), transform.y(), transform.z()).normalized();
+                joint.rotation = utils::Rotation<f64, 3>::nearest(quat.toRotationMatrix())
+                                     .expect("a normalized quaternion is a rotation");
                 break;
             }
             case TransformChannel::Scale:
-                updated_joints[joint].scale = transform;
-                updated_joints[joint].mask |= HasScale;
+                joint.scale = transform.head<3>().cast<f64>();
                 break;
             }
-            const auto &skins = skeleton->skinsForJoint(joint_idx);
-            updated_skins.insert(skins.begin(), skins.end());
         }
     }
 
-    for (auto &[joint, trs] : updated_joints) {
-        Eigen::Vector3f origin = (trs.mask & HasTranslation) != 0 ? trs.translation : joint->relativeOrigin();
-        Eigen::Matrix3f axis = (trs.mask & HasRotation) != 0 ? trs.rotation : joint->relativeAxis();
-        joint->setRelativeFrame(origin, axis);
-        if ((trs.mask & HasScale) != 0) {
-            joint->setLocalScale(trs.scale);
-        }
-    }
-    for (auto *skin : updated_skins) {
-        skin->publish(SkinJointsUpdate{});
+    for (auto &[joint, animated] : updated_joints) {
+        ParentFromLocal local = world_.get<ParentFromLocal>(joint)->get();
+        const auto current =
+            utils::nearestVectorScale(local.transform).expect("an animated joint's transform is invertible");
+        local.transform = utils::VectorScaleTransform<f64, 3>::from(
+                              animated.rotation.value_or(current.rotation()), animated.scale.value_or(current.scale()),
+                              animated.translation.value_or(current.translation()))
+                              .expect("a clip keeps its joints invertible");
+        world_.set(joint, std::move(local)).expect("an animated joint is alive");
     }
 }
 

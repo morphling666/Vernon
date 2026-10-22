@@ -7,17 +7,35 @@
 namespace vernon {
 namespace physics {
 namespace kinematics {
+namespace {
+
+JointPose relativePose(const utils::Transform3f &transform) {
+    const auto rotation = utils::Rotation<f64, 3>::nearest(transform.relativeAxis().cast<f64>())
+                              .expect("a joint's relative axes are a rotation");
+    return JointPose::from(rotation, transform.relativeOrigin().cast<f64>()).expect("a joint's origin is finite");
+}
+
+} // namespace
 
 Skeleton::Skeleton() {}
 
 void Skeleton::addLink(const std::shared_ptr<Link> &link) {
-    kinematic_graph_.addBone(link.get());
+    kinematic_graph_.addBone(link->name(), link->relativeOrigin().cast<f64>());
     links_[link->name()] = link;
 }
 
 void Skeleton::addJoint(const std::shared_ptr<Joint> &joint) {
-    kinematic_graph_.addJoint(joint->parentLinkName(), joint->childLinkName(), joint->createJointParam(), joint.get());
+    kinematic_graph_.addJoint(joint->name(), joint->parentLinkName(), joint->childLinkName(), joint->createJointParam(),
+                              relativePose(*joint));
     joints_[joint->name()] = joint;
+}
+
+void Skeleton::pose(const Eigen::VectorXd &q) {
+    const std::vector<JointPose> poses = kinematic_graph_.localPoses(q);
+    for (int joint_id = 1; joint_id < kinematic_graph_.boneCount(); ++joint_id) {
+        const JointPose &pose = poses[joint_id];
+        getJointById(joint_id)->setRelativeFrame(pose.translation().cast<f32>(), pose.linear().cast<f32>());
+    }
 }
 
 void Skeleton::addActuator(const std::shared_ptr<Actuator> &actuator) { actuators_[actuator->name()] = actuator; }
@@ -76,7 +94,7 @@ void Skeleton::finalize() {
         links_["world"] = std::make_shared<Link>("world");
         links_["world"]->setMass(0);
         links_["world"]->setInertia(Eigen::Matrix3d::Zero());
-        kinematic_graph_.addBone(links_["world"].get());
+        kinematic_graph_.addBone("world");
     }
 
     // Add floating joints for root links
@@ -90,14 +108,14 @@ void Skeleton::finalize() {
                 std::string base_joint = "world_base_joint_" + std::to_string(idx);
                 joints_[base_joint] = std::make_shared<FloatingJoint>(base_joint);
                 joints_[base_joint]->setChildParentLink(root_name, base_link);
-                kinematic_graph_.addJoint(base_link, root_name, std::make_unique<FloatingJointParam>(),
-                                          joints_[base_joint].get());
+                kinematic_graph_.addJoint(base_joint, base_link, root_name, std::make_unique<FloatingJointParam>(),
+                                          relativePose(*joints_[base_joint]));
                 ++idx;
             }
         }
     }
 
-    kinematic_graph_.numbering();
+    kinematic_graph_.finalize();
     // Sync IDs assigned by KinematicGraph numbering to Skeleton-owned objects.
     int link_count = kinematic_graph_.boneCount();
     for (int i = 0; i < link_count; ++i) {
@@ -156,9 +174,6 @@ void Skeleton::finalize() {
                                                 cld->worldAxis(utils::AXIS_Z));
         });
     }
-
-    // Finalize graph after transform parenting/rest-frame wiring so rest transforms are correct.
-    kinematic_graph_.buildMetaData();
 
     VLogging.getLogger("Skeleton")
         .VDebug("Skeleton finalized: DOF={}, configLength={}", degreeOfFreedom(), configLength());

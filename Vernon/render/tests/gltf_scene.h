@@ -6,7 +6,7 @@
 #include "arch/ecs/system.h"
 #include "physics_engine/jacobian_ik_qp.h"
 #include "scene/gltf_adaptor.h"
-#include "scene/scene.h"
+#include "scene/transform_hierarchy.h"
 
 #include <gtest/gtest.h>
 
@@ -14,33 +14,46 @@
 
 namespace vernon::render::testing {
 
-inline void loadGLTF(Scene &scene, SkinAnimationSystem *animation, const std::string &path) {
+/// Spawns the file into `world`; its skeletons and clips go to `animation`.
+inline void loadGLTF(world::World &world, SkinAnimationSystem &animation, const std::string &path) {
     GLTFParser parser(path);
-    GLTFSceneAdaptor adaptor(parser.data());
-    auto added = adaptor.addToScene(&scene, animation);
-    ASSERT_TRUE(added) << added.unwrap_err();
+    auto imported = GLTFImporter(parser.data()).import();
+    ASSERT_TRUE(imported) << imported.unwrap_err();
+    auto spawned = spawn(world, imported.unwrap());
+    ASSERT_TRUE(spawned) << spawned.unwrap_err();
+    SpawnedScene scene = std::move(spawned).unwrap();
+    if (!scene.skeletons.empty()) {
+        animation.setSkeleton(std::move(scene.skeletons));
+        if (!scene.clips.empty()) {
+            animation.setAnimationClips(std::move(scene.clips));
+        }
+    }
 }
 
-/// Adds the file's animations to the skeletons already in the scene; its meshes are discarded.
-inline void loadAnimationOnly(Scene &scene, SkinAnimationSystem *animation, const std::string &path) {
+/// Adds the file's animations to the skeletons `animation` already plays; its meshes are discarded.
+inline void loadAnimationOnly(SkinAnimationSystem &animation, const std::string &path) {
     GLTFParser parser(path);
-    GLTFSceneAdaptor adaptor(parser.data());
-    adaptor.addAnimationsToScene(&scene, animation);
+    auto imported = GLTFImporter(parser.data()).import();
+    ASSERT_TRUE(imported) << imported.unwrap_err();
+    animation.addAnimationClips(bindClips(imported.unwrap(), animation.getSkeletons()));
 }
 
 /// Pulls the mannequin's right hand 1 cm toward +z each frame after the animation poses it.
 class IKSystem : public SystemBase {
 public:
-    explicit IKSystem(Skeleton *skeleton) : skeleton_(skeleton) {}
+    IKSystem(world::World &world, Skeleton *skeleton) : world_(world), skeleton_(skeleton) {}
 
     void update() override {
         const int hand_id = skeleton_->getJointId("characters3d.com___R_Hand");
         ASSERT_GE(hand_id, 0);
 
-        auto *hand = skeleton_->getJoint(hand_id);
-        ASSERT_NE(hand, nullptr);
+        const world::Entity hand = skeleton_->getJoint(hand_id);
+        ASSERT_TRUE(hand.valid());
+        const auto position = [&] {
+            return Eigen::Vector3d(utils::matrix(world_.get<WorldFromLocal>(hand)->get().transform).block<3, 1>(0, 3));
+        };
 
-        const Eigen::Vector3d initial = hand->frame().worldOrigin().cast<double>();
+        const Eigen::Vector3d initial = position();
         // Same as current animated pose: IK should converge immediately and hold the walk cycle.
         const Eigen::Vector3d target = initial + Eigen::Vector3d(0.0, 0.0, 0.01);
 
@@ -54,12 +67,12 @@ public:
         opt.step_scale = 0.7;
         opt.default_damping_squared = 1e-4;
         opt.position_tolerance = 1e-2;
-        skeleton_->solveIK({eff}, opt);
-        const Eigen::Vector3d final_pos = hand->frame().worldOrigin().cast<double>();
-        EXPECT_LT((final_pos - target).norm(), 1.5e-2);
+        skeleton_->solveIK(world_, {eff}, opt);
+        EXPECT_LT((position() - target).norm(), 1.5e-2);
     }
 
 private:
+    world::World &world_;
     Skeleton *skeleton_{nullptr};
 };
 

@@ -19,7 +19,7 @@ template <typename T> void MultibodyMinimalCoordinates<T>::setSkeleton(kinematic
     generalized_force.resize(DoF);
 
     C_term.resize(DoF);
-    configuration.setZero();
+    configuration = _skeleton->kinematicGraph().restConfiguration().template cast<T>();
     generalized_velocity.setZero();
     generalized_accelerate.setZero();
     generalized_force.setZero();
@@ -235,7 +235,7 @@ FKResult<T> MultibodyMinimalCoordinates<T>::forwardKinematics(const Eigen::Vecto
 MultiBody::MultiBody(kinematics::Skeleton *skeleton)
     : MultibodyMinimalCoordinates<double>(skeleton), PhysicsBody(PhysicsBodyType::MultiBody) {}
 
-void MultiBody::reset() { _skeleton->kinematicGraph().reset(); }
+void MultiBody::reset() { _skeleton->pose(_skeleton->kinematicGraph().restConfiguration()); }
 
 double MultiBody::mass() const {
     double m = 0;
@@ -273,7 +273,7 @@ Eigen::Vector3d MultiBody::centerOfMass() const {
 void MultiBody::updateConfiguration(const Eigen::VectorXd &gv, const Eigen::VectorXd &q) {
     generalized_velocity = gv;
     configuration = q;
-    _skeleton->kinematicGraph().updateConfiguration(gv, q);
+    _skeleton->pose(q);
 }
 
 std::pair<Eigen::VectorXd, Eigen::VectorXd> MultiBody::integration(const Eigen::VectorXd &q, const Eigen::VectorXd &gv,

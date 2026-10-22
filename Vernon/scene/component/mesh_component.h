@@ -11,7 +11,7 @@ namespace vernon {
 /// Whether a component built from a surface mesh keeps it as the document `MeshComponent::edit` changes.
 enum class MeshDocument : u8 { Drop, Keep };
 
-/// Draws a mesh resource, and for a skinned mesh the pose of its skin.
+/// Draws a mesh resource; a SkinnedMesh shows its bind pose.
 class MeshComponent : public GeometryComponent {
 public:
     explicit MeshComponent(std::string name = "") : GeometryComponent(std::move(name)) {}
@@ -31,12 +31,8 @@ public:
     /// Errors when the mesh names no slot `slot_name`.
     Result<Unit, std::string> setMaterial(const MaterialRef &material, const std::string &slot_name);
 
-    void setSkin(std::shared_ptr<SkinComponent> skin) { skin_ = std::move(skin); }
-    const SkinComponent *skin() const override { return skin_.get(); }
-
 private:
     Option<geometry::SurfaceMesh> document_;
-    std::shared_ptr<SkinComponent> skin_;
 };
 
 } // namespace vernon

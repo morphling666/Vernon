@@ -379,27 +379,54 @@ the section count appends a new span and leaves a hole, and the array is
 compacted once holes outnumber live entries. Spans therefore stay contiguous
 per proxy, which is the GPU table layout.
 
+A proxy's scale may be negative but not zero, since normals map by
+`rotation * scale^-1`. **Mirrored proxies do not draw yet**: an odd number of
+negative scales reverses the winding, and the depth and color pipelines cull
+back faces. Drawing them needs a clockwise-front-face copy of each culled
+pipeline, which VernonDSL can only give by cooking every such bundle twice,
+because rasterization is static Program state; it is deferred until assets
+need mirrors, and is best done as a DSL state variant sharing the compiled
+shaders. The shadow pipelines cull nothing, so mirrored proxies already cast.
+
 ## Scene render bridge
 
-`SceneRenderBridge` mirrors a `Scene`'s geometry components (mesh and
-terrain, scene/design.md) into a RenderScene, GeometryTable and
-MaterialInstanceTable for the FrameGraph.
-Events only mark components dirty, and `synchronize` applies the marks once
-per frame, so a burst of edits uploads once. Rows are reference counted:
+`RenderTables` (`scene/render_tables.h`) holds the RenderScene,
+GeometryTable and MaterialInstanceTable a FrameGraph draws, and mirrors the
+items of `RenderSource`s into them. A source answers for each of its items:
+mesh, slot materials, proxy transform, selection, joint matrices. Two
+sources feed one set of tables, so the editor and Python draw their `Scene`
+and their world in one frame while consumers move to the world
+(world/design.md, "Migration slices"):
+
+- `WorldRenderBridge` feeds the world's `MeshRenderer`s. Change cursors on
+  `MeshRenderer` and `WorldFromLocal` mark materials and transforms. An
+  entity without a world transform has no proxy, so a renderer under an
+  unplaced parent appears once the parent is placed. Selection is
+  `Selected` on the entity or on an owner up its `OwnedBy` chain, and a skin
+  is a `Skin` of joint entities and inverse binds.
+- `SceneRenderBridge` feeds a `Scene`'s geometry components (mesh and
+  terrain, scene/design.md) from its events, and goes with `Scene`. Its
+  skinned meshes show their bind pose; skins and their animation exist only
+  on the world.
+
+Sources only mark items dirty, and `synchronize` applies the marks once
+per frame, so a burst of edits uploads once. Meshes, selection and skin
+poses are polled for every item. Rows are reference counted:
 one geometry row per mesh resource (keyed by `MeshHandle`, whose copy keeps
 the resource alive, so a freed resource's id cannot alias a live entry) and
 one material row per content key (material id and merged parameters). Each
 `synchronize` compares a resource's registry revision and write count with
 the row: a new revision replaces the geometry, and a write is applied with
-`GeometryTable::write`. A removed component's holdings are released at the
-next `synchronize`, after the frame that drew them.
+`GeometryTable::write`. A removed item's holdings are released at the
+next `synchronize`, after the frame that drew them, and a destroyed source
+removes all of its items.
 
-Components hold an immutable `MaterialInstance` per material slot, so a
-material never changes in place. `setMaterial` publishes `MaterialUpdate`, not
-`MeshRefresh`, and a material change rebuilds no geometry. The bridge resolves
-a component's section materials and their content keys only after a
-`MaterialUpdate`, a mesh swap or a new revision of its mesh (writes keep the
-slots); a slot without a material draws `materials/default_lit`, loaded once. A component whose section
+Items hold an immutable `MaterialInstance` per material slot, so a
+material never changes in place, and a material change rebuilds no
+geometry. The tables resolve an item's section materials and their content
+keys only after its source marks its materials, a mesh swap or a new
+revision of its mesh (writes keep the slots); a slot without a material
+draws `materials/default_lit`, loaded once. An item whose section
 keys are unchanged acquires, releases and looks up no material row, which keeps
 an idle frame's sync free of content keys and row hashing (4.6 ms to 0.26 ms at
 1000 boxes). Equal content shares one row whichever instance holds it. Not
@@ -588,8 +615,8 @@ reads and a picker masks off.
 
 ## Scene viewports
 
-`SceneViewport` (`scene/scene_viewport.h`) renders a `Scene` through a
-`SceneRenderBridge` and a FrameGraph with the cube-map sky and the caller's
+`SceneViewport` (`scene/scene_viewport.h`) renders a `Scene` through
+`RenderTables` fed by a `SceneRenderBridge` and a FrameGraph with the cube-map sky and the caller's
 extension features. The editor (`EditorViewport`, which adds
 `SelectionOutline`) and the Python `PyScene` both draw through it.
 

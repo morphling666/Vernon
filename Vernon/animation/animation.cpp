@@ -1,5 +1,7 @@
 #include "animation.h"
 
+#include <Eigen/Geometry>
+
 namespace vernon {
 
 Eigen::VectorXf interpolationTransform(InterpolationType i_type, TransformChannel t_channel, float cur_fs,

@@ -20,7 +20,7 @@ render::FramePost viewportPost() {
 } // namespace
 
 SceneViewport::SceneViewport(Scene &scene, render::TextureCubeMap sky)
-    : scene_(scene), sky_(std::move(sky)), bridge_(scene) {}
+    : scene_(scene), sky_(std::move(sky)), bridge_(scene, tables_) {}
 
 Result<std::unique_ptr<SceneViewport>, std::string>
 SceneViewport::create(Scene &scene, std::array<u32, 2> extent, const std::string &sky,
@@ -38,8 +38,8 @@ SceneViewport::create(Scene &scene, std::array<u32, 2> extent, const std::string
     settings.extent = extent;
     settings.sky = render::SkyKind::CubeMap;
     settings.extensions = std::move(extensions);
-    auto compiled = render::FrameGraph::compile(settings, viewport->bridge_.renderScene(), viewport->bridge_.geometry(),
-                                                viewport->bridge_.materials());
+    auto compiled = render::FrameGraph::compile(settings, viewport->tables_.renderScene(), viewport->tables_.geometry(),
+                                                viewport->tables_.materials());
     if (!compiled) {
         return Err(std::move(compiled).unwrap_err());
     }
@@ -75,7 +75,7 @@ Result<Unit, std::string> SceneViewport::render() {
     if (camera == nullptr) {
         return Err("the viewport's scene has no active camera");
     }
-    auto synchronized = bridge_.synchronize();
+    auto synchronized = tables_.synchronize();
     if (!synchronized) {
         return synchronized;
     }
@@ -106,9 +106,10 @@ Result<Option<Object *>, std::string> SceneViewport::pick(std::array<u32, 2> pix
 }
 
 Result<Unit, std::string> SceneViewport::validate() const {
-    auto valid = bridge_.validate();
-    if (!valid) {
-        return valid;
+    for (auto valid : {tables_.validate(), bridge_.validate()}) {
+        if (!valid) {
+            return valid;
+        }
     }
     return frame_->validate();
 }

@@ -20,6 +20,10 @@ Result<Unit, std::string> validateTransform(const ProxyTransform &transform) {
     if (std::abs(transform.rotation.squaredNorm() - 1.0F) > 1e-3F) {
         return Err("Render proxy rotation must be a unit quaternion");
     }
+    // Normals are mapped by rotation * scale^-1.
+    if ((transform.scale.array() == 0.0F).any()) {
+        return Err("Render proxy scale must be non-zero");
+    }
     return Ok(unit);
 }
 

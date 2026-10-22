@@ -2,7 +2,6 @@
 #include "kinematics/kinematic_graph.h"
 #include "kinematics_result.h"
 #include "math/solvers/osqp_solver.h"
-#include "scene/object.h"
 #include "utils/option.hpp"
 #include <limits>
 
@@ -26,12 +25,7 @@ static Eigen::Vector3d trackedWorldPosition(const IKResult<double> &fk_result, i
 }
 
 static Eigen::Vector3d resolveLocalOffset(const kinematics::KinematicGraph &kg, const JacobianIkEffector &eff) {
-    if (eff.target == EffectorTarget::Bone) {
-        Object *bone = kg.getBoneById(eff.id);
-        if (bone)
-            return bone->relativeOrigin().cast<double>();
-    }
-    return Eigen::Vector3d::Zero();
+    return eff.target == EffectorTarget::Bone ? kg.boneOrigin(eff.id) : Eigen::Vector3d::Zero();
 }
 
 static Eigen::VectorXd extractDofFromConfig(const kinematics::KinematicGraph &kg, const Eigen::VectorXd &config) {
@@ -100,7 +94,7 @@ static std::pair<Eigen::VectorXd, Eigen::VectorXd> buildJointLimitBounds(const k
     return {lb, ub};
 }
 
-bool solveJacobianPositionIkQP(kinematics::KinematicGraph &kg, const std::vector<JacobianIkEffector> &effectors,
+bool solveJacobianPositionIkQP(const kinematics::KinematicGraph &kg, const std::vector<JacobianIkEffector> &effectors,
                                Eigen::VectorXd &configuration, const JacobianIkQPOptions &options) {
     if (effectors.empty()) {
         return true;
@@ -137,8 +131,6 @@ bool solveJacobianPositionIkQP(kinematics::KinematicGraph &kg, const std::vector
     }
 
     for (int iter = 0; iter < options.max_iterations; ++iter) {
-        kg.updateConfiguration(gv_zero, configuration);
-
         auto fk_result = kg.forwardKinematics(configuration, gv_zero);
 
         const int nrows = 3 * static_cast<int>(effectors.size());
@@ -189,7 +181,6 @@ bool solveJacobianPositionIkQP(kinematics::KinematicGraph &kg, const std::vector
         Eigen::VectorXd dq = result.x * options.step_scale;
         configuration = kg.integration(configuration, gv_zero, dq, 1.0).second;
     }
-    kg.updateConfiguration(gv_zero, configuration);
     auto fk_final = kg.forwardKinematics(configuration, gv_zero);
 
     Eigen::VectorXd final_err(3 * static_cast<int>(effectors.size()));

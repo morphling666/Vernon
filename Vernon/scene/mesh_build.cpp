@@ -86,4 +86,12 @@ Result<render::GeometryDesc, std::string> buildMesh(SurfaceMesh mesh, const geom
     return Ok(render::GeometryDesc{kind, std::make_shared<const SurfaceMesh>(std::move(mesh)), usage});
 }
 
+Result<MeshHandle, std::string> addMesh(SurfaceMesh mesh, render::GeometryUsage usage) {
+    auto desc = buildMesh(std::move(mesh), defaultMeshOperators(), usage);
+    if (!desc) {
+        return Err(std::move(desc).unwrap_err());
+    }
+    return MeshRegistry::global().add(desc.unwrap());
+}
+
 } // namespace vernon

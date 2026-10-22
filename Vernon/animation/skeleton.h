@@ -1,50 +1,62 @@
 #ifndef VERNON_SKELETON_H
 #define VERNON_SKELETON_H
 
-#include "geometry/surface_mesh/skin.h"
 #include "physics_engine/kinematics/kinematic_graph.h"
-#include <unordered_set>
+#include "world/world.h"
+
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace vernon {
-namespace physics {
 
+namespace physics {
 struct JacobianIkEffector;
 struct JacobianIkQPOptions;
 } // namespace physics
 
+/// The joints of a skinned hierarchy as a kinematic graph: a non-root joint is a spherical joint in its parent joint's
+/// space, and the root a floating joint in world space. Joints are entities whose `ParentFromLocal` the animation and
+/// IK write.
 class Skeleton {
 public:
+    struct Joint {
+        std::string name;
+        world::Entity entity;
+        /// Index into the joints `build` takes, whose entity must be this joint's spatial parent; none for the root.
+        Option<usize> parent;
+    };
+
     Skeleton();
 
-    void build(const std::unordered_map<Object *, Object *> &parent_map,
-               const std::unordered_map<Object *, std::unordered_set<SkinComponent *>> &skins);
+    /// `joints` lists parents first. Their current placement is the rest pose.
+    Result<Unit, std::string> build(const world::World &world, const std::vector<Joint> &joints);
 
+    /// Joint ids run from 1 to `jointCount()`.
     int jointCount() const;
+    /// -1 for a name no joint has.
     int getJointId(const std::string &name) const;
     const std::string &jointName(int index) const;
 
     physics::kinematics::KinematicGraph &kinematicGraph() { return kinematic_graph_; }
     const physics::kinematics::KinematicGraph &kinematicGraph() const { return kinematic_graph_; }
 
-    Object *getJoint(int joint_index) const;
-    const std::unordered_set<SkinComponent *> &skinsForJoint(int joint_index) const;
+    /// None for an id naming no joint.
+    world::Entity getJoint(int joint_index) const;
 
-    bool solveIK(const std::vector<physics::JacobianIkEffector> &effectors,
+    /// Moves the joints toward `effectors` from their current pose.
+    bool solveIK(world::World &world, const std::vector<physics::JacobianIkEffector> &effectors,
                  const physics::JacobianIkQPOptions &options);
 
 private:
-    /// Joint-space \c q aligned with Featherstone body-frame convention: relative rotation
-    /// \(R_{\mathrm{rel}} = R_{\mathrm{rest}} R_q\) (and floating translation \(p = p_{\mathrm{rest}} +
-    /// R_{\mathrm{rest}} t\)).
-    Eigen::VectorXd extractConfiguration() const;
-    /// Re-upload GPU bone matrices for every skin bound to this skeleton (after joint transforms change).
-    void publishSkinJointsUpdate();
+    /// Joint-space `q` aligned with the Featherstone body-frame convention: relative rotation R_rel = R_rest R_q, and
+    /// floating translation p = p_rest + R_rest t.
+    Eigen::VectorXd extractConfiguration(const world::World &world) const;
 
     physics::kinematics::KinematicGraph kinematic_graph_;
-    std::vector<std::pair<std::string, std::string>> deferred_joints_;
-    // {joint_index, skins}
-    std::unordered_map<i32, std::unordered_set<SkinComponent *>> skins_;
+    // By joint id; entry 0 names no joint.
+    std::vector<world::Entity> joints_;
+    std::vector<physics::kinematics::JointPose> rest_;
 };
 
 /// Resolves joint names between different hierarchies (for retargeting),

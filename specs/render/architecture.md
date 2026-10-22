@@ -568,8 +568,8 @@ backend using the compatibility tier, so the terrain viewer arrives early.
    Pages are per-patch 2D textures; the page arrays move to phase 5 with
    GPU terrain LOD.
 4. **Vulkan and Metal backends**, first running the compatibility-tier
-   frame (this also restores macOS development). Gate: phase 2 and 3 images
-   on both.
+   frame (this also restores macOS development). Follows engine steps 4, 5
+   and 7 (architecture.md section 10). Gate: phase 2 and 3 images on both.
 5. **GPU-driven.** GPUScene, E2/E3/E6, cluster cooking, GPU terrain LOD
    with E5 height and layer-weight page arrays,
    two-phase occlusion culling, GPU-generated indirect draws. Gate: identical images;

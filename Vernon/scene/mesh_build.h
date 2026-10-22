@@ -18,6 +18,10 @@ Result<render::GeometryDesc, std::string> buildMesh(geometry::SurfaceMesh mesh,
                                                     const geometry::MeshOperatorRegistry &operators,
                                                     render::GeometryUsage usage = render::GeometryUsage::Static);
 
+/// `mesh` built with `defaultMeshOperators()` into a new resource of `MeshRegistry::global()`.
+Result<MeshHandle, std::string> addMesh(geometry::SurfaceMesh mesh,
+                                        render::GeometryUsage usage = render::GeometryUsage::Static);
+
 } // namespace vernon
 
 #endif

@@ -1,12 +1,8 @@
 #ifndef VERNON_SCENE_GEOMETRY_COMPONENT_H
 #define VERNON_SCENE_GEOMETRY_COMPONENT_H
 
-#include "geometry/surface_mesh/skin.h"
 #include "primitive.h"
-#include "render/material/asset/material_asset.h"
-#include "scene/mesh_registry.h"
-
-#include <map>
+#include "scene/render_components.h"
 
 namespace vernon {
 
@@ -14,10 +10,6 @@ namespace vernon {
 struct MeshRefresh {};
 /// Published when a slot's material is set; materials never change in place.
 struct MaterialUpdate {};
-
-using MaterialRef = std::shared_ptr<const render::material::MaterialInstance>;
-/// Materials by material slot; a slot without one draws the default lit material.
-using SlotMaterials = std::map<u32, MaterialRef>;
 
 /// Draws a resource of `MeshRegistry` where the component's frame places it, with a material per slot. Transforms move
 /// only the frame: the content changes only through a new revision of the resource or a write to a Dynamic one, so
@@ -33,9 +25,6 @@ public:
     void setMaterial(const MaterialRef &material);
     void setMaterial(const MaterialRef &material, u32 slot);
     const SlotMaterials &materials() const { return materials_; }
-
-    /// The skin posing a SkinnedMesh resource; none poses it in its bind pose.
-    virtual const SkinComponent *skin() const { return nullptr; }
 
     /// What the resource is drawn with.
     Eigen::Matrix4f worldTransform() const { return frame().getWorldTransform(); }

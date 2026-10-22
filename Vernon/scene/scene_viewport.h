@@ -51,8 +51,9 @@ private:
 
     Scene &scene_;
     render::TextureCubeMap sky_;
+    RenderTables tables_;
     SceneRenderBridge bridge_;
-    // Declared after the bridge, whose tables it draws, so that it is destroyed first.
+    // Declared after the tables it draws, so that it is destroyed first.
     std::unique_ptr<render::FrameGraph> frame_;
     render::Texture2D display_;
     // Whether the object IDs hold a frame of the current extent.

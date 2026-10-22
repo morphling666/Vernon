@@ -32,7 +32,7 @@ struct JacobianIkQPOptions {
     bool enforce_joint_limits{true};
 };
 
-bool solveJacobianPositionIkQP(kinematics::KinematicGraph &kg, const std::vector<JacobianIkEffector> &effectors,
+bool solveJacobianPositionIkQP(const kinematics::KinematicGraph &kg, const std::vector<JacobianIkEffector> &effectors,
                                Eigen::VectorXd &configuration,
                                const JacobianIkQPOptions &options = JacobianIkQPOptions{});
 

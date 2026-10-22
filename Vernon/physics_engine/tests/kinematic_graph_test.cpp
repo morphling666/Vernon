@@ -135,24 +135,37 @@ TEST(KinematicGraphTest, FixedBaseTopology) {
     EXPECT_EQ(kg.jointCount(), 2);
 }
 
-TEST(KinematicGraphTest, BoneByIdReturnsValidObject) {
+TEST(KinematicGraphTest, BoneOriginsAreTheLinksInTheirJointFrames) {
     auto sk = makeFixedBaseTwoRevolute();
     const auto &kg = sk->kinematicGraph();
 
-    for (int i = 0; i < kg.boneCount(); ++i) {
-        EXPECT_NE(kg.getBoneById(i), nullptr) << "bone " << i << " should be non-null";
+    EXPECT_EQ(kg.boneOrigin(0), Eigen::Vector3d::Zero());
+    for (int i = 1; i < kg.boneCount(); ++i) {
+        EXPECT_EQ(kg.boneOrigin(i), Eigen::Vector3d(0.0, 0.0, -1.0)) << kg.boneName(i);
     }
 }
 
-TEST(KinematicGraphTest, BoneByNameMatchesByIdLookup) {
+TEST(KinematicGraphTest, LocalPosesComposeIntoTheForwardKinematicsFrames) {
     auto sk = makeFixedBaseTwoRevolute();
     const auto &kg = sk->kinematicGraph();
+    Eigen::VectorXd q(2);
+    q << 0.7, -0.4;
 
-    for (int i = 0; i < kg.boneCount(); ++i) {
-        const std::string &name = kg.boneName(i);
-        EXPECT_EQ(kg.getBoneByName(name), kg.getBoneById(i))
-            << "getBoneByName and getBoneById should agree for bone " << i;
+    const auto fk = kg.forwardKinematics(q, Eigen::VectorXd::Zero(kg.degreeOfFreedom()));
+    const std::vector<JointPose> poses = kg.localPoses(q);
+    std::vector<JointPose> world(kg.boneCount());
+    for (int i = 1; i < kg.boneCount(); ++i) {
+        const int parent = kg.parentBone(i);
+        world[i] = parent > 0 ? world[parent] * poses[i] : poses[i];
+        // X[0][i] maps base motion into body i: its rotation block is the body's world rotation transposed, and its
+        // lower block is -E * skew(r) for the body's world origin r.
+        const Eigen::Matrix3d E = fk.X[0][i].block<3, 3>(0, 0);
+        const Eigen::Matrix3d skew_r = -E.transpose() * fk.X[0][i].block<3, 3>(3, 0);
+        EXPECT_TRUE(world[i].linear().isApprox(E.transpose(), 1e-12)) << kg.jointName(i);
+        EXPECT_TRUE(world[i].translation().isApprox(Eigen::Vector3d(skew_r(2, 1), skew_r(0, 2), skew_r(1, 0)), 1e-12))
+            << kg.jointName(i) << ": " << world[i].translation().transpose();
     }
+    EXPECT_FALSE(world[2].translation().isApprox(poses[2].translation(), 1e-3)) << "the second joint must move";
 }
 
 TEST(KinematicGraphTest, JointParamNonNullAfterFinalize) {
@@ -356,23 +369,21 @@ TEST(KinematicGraphTest, IntegrationPreservesVectorSizes) {
     EXPECT_EQ(next_q.size(), kg.configLength());
 }
 
-TEST(KinematicGraphTest, FloatingBaseUpdateConfigurationMovesBody) {
+TEST(KinematicGraphTest, FloatingBasePoseMovesBody) {
     auto sk = makeFloatingBaseTwoRevolute();
     auto &kg = sk->kinematicGraph();
     ASSERT_EQ(kg.degreeOfFreedom(), 8);
     ASSERT_EQ(kg.configLength(), 9);
 
-    Eigen::VectorXd gv = Eigen::VectorXd::Zero(kg.degreeOfFreedom());
-    Eigen::VectorXd q0 = Eigen::VectorXd::Zero(kg.configLength());
-    q0(0) = 1.0;
-    kg.updateConfiguration(gv, q0);
+    Eigen::VectorXd q0 = kg.restConfiguration();
+    sk->pose(q0);
     Eigen::Vector3f p0 = sk->getLinkByName("body")->frame().worldOrigin();
 
     Eigen::VectorXd q1 = q0;
     q1(4) = 0.5;
     q1(5) = -0.25;
     q1(6) = 1.0;
-    kg.updateConfiguration(gv, q1);
+    sk->pose(q1);
     Eigen::Vector3f p1 = sk->getLinkByName("body")->frame().worldOrigin();
 
     EXPECT_GT((p1 - p0).norm(), 1e-3f) << "floating-base translation in q should move body link in world frame";

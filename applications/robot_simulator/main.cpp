@@ -1,5 +1,4 @@
 #include "editor.h"
-#include "env.h"
 
 #include <string_view>
 
@@ -10,7 +9,6 @@ int main(int argc, char **argv) {
             vsync = false;
         }
     }
-    vernon::World::createWorld("robot");
     vernon::RobotSim simulator(vsync);
     simulator.run();
     return 0;

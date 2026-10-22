@@ -1,6 +1,7 @@
 #include "assimp_adaptor.h"
 #include "scene/imported_mesh.h"
 #include "scene/material_import.h"
+#include "scene/mesh_build.h"
 #include "utils/format.hpp"
 #include "utils/option.hpp"
 
@@ -81,118 +82,80 @@ ImportedMesh importedMesh(const aiMesh *ai_mesh, const aiMaterial *ai_mat) {
     return mesh;
 }
 
-Result<Unit, std::string> buildMeshOnObject(Object *obj, const aiMesh *ai_mesh, const aiScene *ai_scene,
-                                            const std::filesystem::path &base_path, MeshDocument document) {
-    const aiMaterial *ai_mat = ai_scene->mMaterials[ai_mesh->mMaterialIndex];
+Result<ImportedRenderer, std::string> importRenderer(const aiScene &ai_scene, const aiMesh *ai_mesh,
+                                                     const std::filesystem::path &base_path) {
+    const aiMaterial *ai_mat = ai_scene.mMaterials[ai_mesh->mMaterialIndex];
     const std::string source = base_path.string() + " mesh '" + ai_mesh->mName.C_Str() + "'";
     auto description = describeImportedMesh(importedMesh(ai_mesh, ai_mat), source);
     if (!description) {
         return Err(std::move(description).unwrap_err());
     }
-    auto *mesh_comp = obj->addGeometryComponent<MeshComponent>(ai_mesh->mName.C_Str());
-    auto built = mesh_comp->build(std::move(description).unwrap(), document);
-    if (!built) {
-        return Err(source + ": " + std::move(built).unwrap_err());
+    auto mesh = addMesh(std::move(description).unwrap());
+    if (!mesh) {
+        return Err(source + ": " + std::move(mesh).unwrap_err());
     }
-    mesh_comp->setMaterial(importMaterial(base_path, ai_mat));
-    return Ok(unit);
+    ImportedRenderer renderer;
+    renderer.name = ai_mesh->mName.C_Str();
+    renderer.mesh = std::move(mesh).unwrap();
+    renderer.materials[0] = importMaterial(base_path, ai_mat);
+    return Ok(std::move(renderer));
 }
 
-void applyNodeTransform(Object *obj, const aiNode *node, Object *parent) {
-    const aiMatrix4x4 ai_transform = node->mTransformation;
-    Eigen::Matrix4f transform;
-    transform << ai_transform.a1, ai_transform.a2, ai_transform.a3, ai_transform.a4, ai_transform.b1, ai_transform.b2,
-        ai_transform.b3, ai_transform.b4, ai_transform.c1, ai_transform.c2, ai_transform.c3, ai_transform.c4,
-        ai_transform.d1, ai_transform.d2, ai_transform.d3, ai_transform.d4;
-
-    auto [t, r, s] = utils::decomposeTransform<float, 3>(transform);
-    /// set relative frame and scale
-    obj->setRelativeFrame(t, r);
-    obj->setLocalScale(s);
-    if (parent != nullptr) {
-        obj->setTransformParent(parent);
+Result<SpaceTransform, std::string> nodeTransform(const aiNode *node) {
+    const aiMatrix4x4 &ai_transform = node->mTransformation;
+    Eigen::Matrix3d linear;
+    linear << ai_transform.a1, ai_transform.a2, ai_transform.a3, ai_transform.b1, ai_transform.b2, ai_transform.b3,
+        ai_transform.c1, ai_transform.c2, ai_transform.c3;
+    const Eigen::Vector3d translation(ai_transform.a4, ai_transform.b4, ai_transform.c4);
+    auto transform = utils::AffineTransform<f64, 3>::from(linear, translation);
+    if (!transform) {
+        return Err(std::string("Assimp node '") + node->mName.C_Str() + "' has no invertible transform");
     }
+    return Ok(SpaceTransform(std::move(transform).unwrap()));
+}
+
+Result<Unit, std::string> importNode(ImportedScene &scene, const aiScene &ai_scene, const aiNode *node,
+                                     Option<usize> parent, const std::filesystem::path &base_path) {
+    auto transform = nodeTransform(node);
+    if (!transform) {
+        return Err(std::move(transform).unwrap_err());
+    }
+    const usize index = scene.nodes.size();
+    ImportedNode imported;
+    imported.name = node->mName.C_Str();
+    imported.parent = parent;
+    imported.parent_from_local = std::move(transform).unwrap();
+    for (unsigned int i = 0; i < node->mNumMeshes; i++) {
+        auto renderer = importRenderer(ai_scene, ai_scene.mMeshes[node->mMeshes[i]], base_path);
+        if (!renderer) {
+            return Err(std::move(renderer).unwrap_err());
+        }
+        imported.renderers.push_back(std::move(renderer).unwrap());
+    }
+    scene.nodes.push_back(std::move(imported));
+    for (unsigned int i = 0; i < node->mNumChildren; i++) {
+        auto child = importNode(scene, ai_scene, node->mChildren[i], index, base_path);
+        if (!child) {
+            return child;
+        }
+    }
+    return Ok(unit);
 }
 
 } // anonymous namespace
 
-AssimpSceneAdaptor::AssimpSceneAdaptor(const aiScene *ai_scene, const std::filesystem::path &base_path,
-                                       MeshDocument document)
-    : ai_scene_(ai_scene), base_path_(base_path), document_(document) {}
-
-Result<Unit, std::string> AssimpSceneAdaptor::addToScene(Scene *scene) {
-    aiNode *root_node = ai_scene_->mRootNode;
+Result<ImportedScene, std::string> importAssimpScene(const aiScene &ai_scene, const std::filesystem::path &base_path) {
+    ImportedScene scene;
     // Skip the Assimp root node (often just a container)
     /// FIXME: root node may have transform that is not identity
+    const aiNode *root_node = ai_scene.mRootNode;
     for (unsigned int i = 0; i < root_node->mNumChildren; i++) {
-        auto processed = processNode(scene, root_node->mChildren[i]);
-        if (!processed) {
-            return processed;
+        auto imported = importNode(scene, ai_scene, root_node->mChildren[i], none, base_path);
+        if (!imported) {
+            return Err(std::move(imported).unwrap_err());
         }
     }
-    return Ok(unit);
-}
-
-Result<Unit, std::string> AssimpSceneAdaptor::processNode(Scene *scene, const aiNode *node, Object *parent) {
-    auto obj = std::make_shared<Object>(node->mName.C_Str());
-
-    for (unsigned int i = 0; i < node->mNumMeshes; i++) {
-        unsigned int mesh_idx = node->mMeshes[i];
-        const aiMesh *ai_mesh = ai_scene_->mMeshes[mesh_idx];
-        auto built = buildMeshOnObject(obj.get(), ai_mesh, ai_scene_, base_path_, document_);
-        if (!built) {
-            return built;
-        }
-    }
-
-    applyNodeTransform(obj.get(), node, parent);
-    scene->addObject(obj);
-
-    for (unsigned int i = 0; i < node->mNumChildren; i++) {
-        auto processed = processNode(scene, node->mChildren[i], obj.get());
-        if (!processed) {
-            return processed;
-        }
-    }
-    return Ok(unit);
-}
-
-Result<Unit, std::string> AssimpSceneAdaptor::buildObjects(std::vector<std::shared_ptr<Object>> &objects) {
-    aiNode *root_node = ai_scene_->mRootNode;
-    for (unsigned int i = 0; i < root_node->mNumChildren; i++) {
-        auto processed = processNodeFlat(objects, root_node->mChildren[i]);
-        if (!processed) {
-            return processed;
-        }
-    }
-    return Ok(unit);
-}
-
-Result<Unit, std::string> AssimpSceneAdaptor::processNodeFlat(std::vector<std::shared_ptr<Object>> &objects,
-                                                              const aiNode *node, Object *parent) {
-    if (objects.size() == static_cast<size_t>(obj_num_)) {
-        objects.emplace_back(std::make_shared<Object>(node->mName.C_Str()));
-    }
-    auto obj = objects[obj_num_++];
-
-    for (unsigned int i = 0; i < node->mNumMeshes; i++) {
-        unsigned int mesh_idx = node->mMeshes[i];
-        const aiMesh *ai_mesh = ai_scene_->mMeshes[mesh_idx];
-        auto built = buildMeshOnObject(obj.get(), ai_mesh, ai_scene_, base_path_, document_);
-        if (!built) {
-            return built;
-        }
-    }
-
-    applyNodeTransform(obj.get(), node, parent);
-
-    for (unsigned int i = 0; i < node->mNumChildren; i++) {
-        auto processed = processNodeFlat(objects, node->mChildren[i], obj.get());
-        if (!processed) {
-            return processed;
-        }
-    }
-    return Ok(unit);
+    return Ok(std::move(scene));
 }
 
 } // namespace vernon

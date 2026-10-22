@@ -20,13 +20,10 @@ add_library(
 target_include_directories(VernonSurfaceMesh PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
 target_link_libraries(VernonSurfaceMesh PRIVATE CDT::CDT)
 
-set(SURFACE_MESH_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/surface_mesh/skin.cpp)
-
 set(GEOMETRY_SOURCE
     ${BASE_SOURCE}
     ${ALGORITHM_SOURCE}
     ${COMMON_SOURCE}
     ${DDG_SOURCE}
     ${MESH_SOURCE}
-    ${SURFACE_MESH_SOURCE}
     PARENT_SCOPE)

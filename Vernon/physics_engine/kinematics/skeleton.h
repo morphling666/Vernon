@@ -21,6 +21,8 @@ public:
     void addJoint(const std::shared_ptr<Joint> &joint);
     void addActuator(const std::shared_ptr<Actuator> &actuator);
     void finalize();
+    /// Places every joint in its parent frame at configuration `q`.
+    void pose(const Eigen::VectorXd &q);
 
     std::unordered_map<std::string, std::shared_ptr<Joint>> &joints() { return joints_; }
     std::unordered_map<std::string, std::shared_ptr<Link>> &links() { return links_; }

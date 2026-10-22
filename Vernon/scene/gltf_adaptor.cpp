@@ -5,6 +5,7 @@
 #include "render/texture/asset/texture_asset_provider.h"
 #include "scene/imported_mesh.h"
 #include "scene/material_import.h"
+#include "scene/mesh_build.h"
 #include "utils/format.hpp"
 #include <algorithm>
 #include <array>
@@ -163,8 +164,7 @@ primitiveTriangles(const GLTFData &data, const GLTFPrimitive &primitive, usize v
 
 } // namespace
 
-Option<render::material::MaterialTexture> GLTFSceneAdaptor::importTexture(int texture_id,
-                                                                          render::TextureContent content) {
+Option<render::material::MaterialTexture> GLTFImporter::importTexture(int texture_id, render::TextureContent content) {
     if (texture_id == -1) {
         return std::nullopt;
     }
@@ -191,7 +191,7 @@ Option<render::material::MaterialTexture> GLTFSceneAdaptor::importTexture(int te
     return importedTexture(std::move(imported), sampler, image.uri.empty() ? "embedded glTF image" : image.uri);
 }
 
-MaterialRef GLTFSceneAdaptor::importMaterial(int material_id) {
+MaterialRef GLTFImporter::importMaterial(int material_id) {
     const auto cached = materials_.find(material_id);
     if (cached != materials_.end()) {
         return cached->second;
@@ -224,7 +224,7 @@ MaterialRef GLTFSceneAdaptor::importMaterial(int material_id) {
     return materials_[material_id] = importedMaterial(render::material::makeLitMaterial(desc), material.name);
 }
 
-Result<MeshComponent *, std::string> GLTFSceneAdaptor::importMesh(Object &object, int mesh_id) {
+Result<ImportedRenderer, std::string> GLTFImporter::importMesh(int mesh_id) {
     const GLTFMesh &mesh = data_.gltfMesh[static_cast<usize>(mesh_id)];
     const std::string source = "glTF mesh '" + mesh.name + "'";
     const bool skinned =
@@ -328,155 +328,101 @@ Result<MeshComponent *, std::string> GLTFSceneAdaptor::importMesh(Object &object
             return Err(source + ": " + std::move(flat).unwrap_err());
         }
     }
-    auto *component = object.addGeometryComponent<MeshComponent>(mesh.name);
-    auto added = component->build(std::move(built), document_);
+    auto added = addMesh(std::move(built));
     if (!added) {
         return Err(source + ": " + std::move(added).unwrap_err());
     }
+    ImportedRenderer renderer;
+    renderer.name = mesh.name;
+    renderer.mesh = std::move(added).unwrap();
     for (usize slot = 0; slot < mesh.primitives.size(); ++slot) {
-        component->setMaterial(importMaterial(mesh.primitives[slot].material), static_cast<u32>(slot));
+        renderer.materials[static_cast<u32>(slot)] = importMaterial(mesh.primitives[slot].material);
     }
-    return Ok(component);
+    return Ok(std::move(renderer));
 }
 
-void GLTFSceneAdaptor::fillSkinInvBindMatrices(int skin_idx) {
-    int inv_bind_idx = data_.gltfSkin[skin_idx].inverseBindMatrices;
-    if (inv_bind_idx == -1) {
-        // may be not exist
-        return;
+Result<Unit, std::string> GLTFImporter::importNode(int node_id, Option<usize> parent) {
+    if (node_id < 0 || static_cast<usize>(node_id) >= data_.gltfNode.size()) {
+        return Err(utils::format("glTF node {} does not exist", node_id));
     }
-    int buffer_view = data_.gltfAccessor[inv_bind_idx].bufferView;
-    int buffer = data_.gltfBufferView[buffer_view].buffer;
-    int byte_stride = data_.gltfBufferView[buffer_view].byteStride;
-    size_t offset = data_.gltfAccessor[inv_bind_idx].byteOffset + data_.gltfBufferView[buffer_view].byteOffset;
-    assert(data_.gltfAccessor[inv_bind_idx].componentType == FLOAT);
-    auto *data = reinterpret_cast<const float *>(data_.gltfBufferData[buffer].data() + offset);
-    int stride = 16;
-    if (byte_stride != -1) {
-        stride = byte_stride / sizeof(float);
-    }
-
-    std::vector<Eigen::Matrix4f> inv_bind_matrices;
-    for (int idx = 0; idx < data_.gltfAccessor[inv_bind_idx].count; ++idx) {
-        if (data_.gltfAccessor[inv_bind_idx].type == MAT4) {
-            Eigen::Matrix4f mat;
-            for (int row = 0; row < 4; ++row) {
-                for (int col = 0; col < 4; ++col) {
-                    mat(col, row) = data[row * 4 + col];
-                }
-            }
-            inv_bind_matrices.emplace_back(mat);
-            data += stride;
-        }
-    }
-
-    skin_invbind[skin_idx] = std::move(inv_bind_matrices);
-}
-
-void GLTFSceneAdaptor::fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame) {
-    int input_buffer_view = data_.gltfAccessor[input_idx].bufferView;
-    int input_buffer = data_.gltfBufferView[input_buffer_view].buffer;
-    int input_byte_stride = data_.gltfBufferView[input_buffer_view].byteStride;
-    size_t input_offset = data_.gltfAccessor[input_idx].byteOffset + data_.gltfBufferView[input_buffer_view].byteOffset;
-    // cout << "input type=" << data_.gltfAccessor[input_idx].componentType << " "
-    //     << data_.gltfAccessor[input_idx].type << endl;
-    assert(data_.gltfAccessor[input_idx].componentType == FLOAT);
-    int stride = 1;
-    if (input_byte_stride != -1)
-        stride = input_byte_stride / sizeof(float);
-    const float *input_data = reinterpret_cast<const float *>(data_.gltfBufferData[input_buffer].data() + input_offset);
-    keyFrame.timeStamp.resize(data_.gltfAccessor[input_idx].count);
-    for (int l = 0; l < data_.gltfAccessor[input_idx].count; ++l) {
-        if (data_.gltfAccessor[input_idx].type == SCALAR) {
-            float timestamp = input_data[0];
-            keyFrame.timeStamp[l] = timestamp;
-            input_data += stride;
-            // cout << "frame=" << timestamp << endl;
-        }
-    }
-}
-
-void GLTFSceneAdaptor::fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame) {
-    int output_buffer_view = data_.gltfAccessor[output_idx].bufferView;
-    int output_buffer = data_.gltfBufferView[output_buffer_view].buffer;
-    int output_byte_stride = data_.gltfBufferView[output_buffer_view].byteStride;
-    size_t output_offset =
-        data_.gltfAccessor[output_idx].byteOffset + data_.gltfBufferView[output_buffer_view].byteOffset;
-    // cout << "output type=" << data_.gltfAccessor[output_idx].componentType << " "
-    //     << data_.gltfAccessor[output_idx].type << endl;
-    assert(data_.gltfAccessor[output_idx].componentType == FLOAT);
-
-    const float *output_data =
-        reinterpret_cast<const float *>(data_.gltfBufferData[output_buffer].data() + output_offset);
-    keyFrame.transform.resize(data_.gltfAccessor[output_idx].count);
-    for (int l = 0; l < data_.gltfAccessor[output_idx].count; ++l) {
-        int stride = 0;
-        if (data_.gltfAccessor[output_idx].type == VEC3) {
-            Vector3f output_frame(output_data[0], output_data[1], output_data[2]);
-            keyFrame.transform[l] = output_frame;
-            stride = 3;
-        } else if (data_.gltfAccessor[output_idx].type == VEC4) {
-            Vector4f output_frame(output_data[0], output_data[1], output_data[2], output_data[3]);
-            keyFrame.transform[l] = output_frame;
-            stride = 4;
-        }
-        // cout << "trans=" << keyFrame.transform[l] << endl;
-        if (output_byte_stride != -1)
-            stride = output_byte_stride / sizeof(float);
-        output_data += stride;
-    }
-}
-
-Result<Unit, std::string> GLTFSceneAdaptor::recursiveNodeHandle(int node_id, Object *parent) {
-    const GLTFNode &node = data_.gltfNode[node_id];
-    int node_size = node.children.size();
-
-    Eigen::Vector3f translation = node.translation.cast<f32>();
-    Eigen::Vector3f scale = node.scale.cast<f32>();
-    Eigen::Matrix3f rotation = node.rotation.toRotationMatrix().cast<f32>();
+    const GLTFNode &node = data_.gltfNode[static_cast<usize>(node_id)];
+    ImportedNode imported;
+    imported.name = node.name;
+    imported.parent = parent;
     if (node.kind == GLTFTransformKind::Matrix) {
-        // decompose
-        auto [t, r, s] = utils::decomposeTransform<float, 3>(node.transform.cast<f32>());
-        translation = std::move(t);
-        rotation = std::move(r);
-        scale = std::move(s);
+        auto transform =
+            utils::AffineTransform<f64, 3>::from(node.transform.block<3, 3>(0, 0), node.transform.block<3, 1>(0, 3));
+        if (!transform) {
+            return Err("glTF node '" + node.name + "' has no invertible matrix");
+        }
+        imported.parent_from_local = std::move(transform).unwrap();
+    } else {
+        auto rotation = utils::Rotation<f64, 3>::nearest(node.rotation.normalized().toRotationMatrix());
+        if (!rotation) {
+            return Err("glTF node '" + node.name + "' has no rotation");
+        }
+        auto transform =
+            utils::VectorScaleTransform<f64, 3>::from(std::move(rotation).unwrap(), node.scale, node.translation);
+        if (!transform) {
+            return Err("glTF node '" + node.name + "' has a zero or non-finite scale");
+        }
+        imported.parent_from_local = std::move(transform).unwrap();
     }
-    std::shared_ptr<Object> obj = std::make_shared<Object>(node.name);
-    obj->setRelativeFrame(translation, rotation);
-    obj->setLocalScale(scale);
-
-    MeshComponent *mesh_comp = nullptr;
     if (node.mesh_index != -1) {
-        auto imported = importMesh(*obj, node.mesh_index);
-        if (!imported) {
-            return Err(std::move(imported).unwrap_err());
+        auto renderer = importMesh(node.mesh_index);
+        if (!renderer) {
+            return Err(std::move(renderer).unwrap_err());
         }
-        mesh_comp = imported.unwrap();
-        if (node.skin != -1) {
-            fillSkinInvBindMatrices(node.skin);
-            skin_map[node_id] = node.skin;
-        }
+        imported.renderers.push_back(std::move(renderer).unwrap());
     }
-    // record (index, (obj, mesh)) mapping
-    node_map[node_id] = {obj, mesh_comp};
-    // update transform tree
-    if (parent != nullptr) {
-        obj->setTransformParent(parent);
-    }
-
-    // add child node
-    for (int i = 0; i < node_size; ++i) {
-        int child_id = node.children[i];
-        node_parent_[child_id] = node_id;
-        auto child = recursiveNodeHandle(child_id, obj.get());
-        if (!child) {
-            return child;
+    const usize index = scene_.nodes.size();
+    nodes_[node_id] = index;
+    scene_.nodes.push_back(std::move(imported));
+    for (const int child : node.children) {
+        node_parent_[child] = node_id;
+        auto handled = importNode(child, index);
+        if (!handled) {
+            return handled;
         }
     }
     return Ok(unit);
 }
 
-int GLTFSceneAdaptor::findClosestCommonRoot(const std::vector<int> &joints) const {
+Result<Unit, std::string> GLTFImporter::importSkins() {
+    for (int node_id = 0; node_id < static_cast<int>(data_.gltfNode.size()); ++node_id) {
+        const auto node = nodes_.find(node_id);
+        const int skin_id = data_.gltfNode[static_cast<usize>(node_id)].skin;
+        if (node == nodes_.end() || skin_id == -1 || scene_.nodes[node->second].renderers.empty()) {
+            continue;
+        }
+        if (skin_id < 0 || static_cast<usize>(skin_id) >= data_.gltfSkin.size()) {
+            return Err(utils::format("glTF skin {} does not exist", skin_id));
+        }
+        const auto [skin, added] = skins_.emplace(skin_id, scene_.skins.size());
+        if (added) {
+            const GLTFSkin &gltf_skin = data_.gltfSkin[static_cast<usize>(skin_id)];
+            ImportedSkin imported;
+            for (const int joint : gltf_skin.joints) {
+                imported.joints.push_back(nodes_.at(joint));
+            }
+            if (gltf_skin.inverseBindMatrices != -1) {
+                auto values = readAccessor<f64>(data_, gltf_skin.inverseBindMatrices, 16);
+                if (!values) {
+                    return Err("glTF skin '" + gltf_skin.name + "': " + std::move(values).unwrap_err());
+                }
+                const std::vector<f64> &numbers = values.unwrap();
+                for (usize first = 0; first + 16 <= numbers.size(); first += 16) {
+                    imported.inverse_binds.emplace_back(Eigen::Map<const Eigen::Matrix4d>(numbers.data() + first));
+                }
+            }
+            scene_.skins.push_back(std::move(imported));
+        }
+        scene_.nodes[node->second].renderers.front().skin = skin->second;
+    }
+    return Ok(unit);
+}
+
+int GLTFImporter::findClosestCommonRoot(const std::vector<int> &joints) const {
     // ancestors of first joint
     std::unordered_set<int> common;
     int node = joints[0];
@@ -514,7 +460,7 @@ int GLTFSceneAdaptor::findClosestCommonRoot(const std::vector<int> &joints) cons
     return root;
 }
 
-int GLTFSceneAdaptor::findSkinRoot(int skin_idx) const {
+int GLTFImporter::findSkinRoot(int skin_idx) const {
     int root = data_.gltfSkin[skin_idx].skeleton;
     if (root == -1 && !data_.gltfSkin[skin_idx].joints.empty()) {
         root = findClosestCommonRoot(data_.gltfSkin[skin_idx].joints);
@@ -522,327 +468,152 @@ int GLTFSceneAdaptor::findSkinRoot(int skin_idx) const {
     return root;
 }
 
-void GLTFSceneAdaptor::buildSkinComponent(int skin_idx, MeshComponent *mesh) {
-    auto iter = skin_components.find(skin_idx);
-    if (iter != skin_components.end()) {
-        // already build
-        mesh->setSkin(iter->second);
-        return;
-    }
-
-    int root_idx = findSkinRoot(skin_idx);
-    utils::Transform3f *skeleton = nullptr;
-    std::vector<utils::Transform3f *> joints;
-    for (const auto &node_id : data_.gltfSkin[skin_idx].joints) {
-        joints.emplace_back(node_map[node_id].first.get());
-    }
-
-    if (root_idx != -1) {
-        skeleton = node_map[root_idx].first.get();
-    }
-    if (!skin_invbind.count(skin_idx)) {
-        // may not give invbind
-        skin_components[skin_idx] =
-            std::make_shared<SkinComponent>(std::move(joints), skeleton, data_.gltfSkin[skin_idx].name);
-    } else {
-        skin_components[skin_idx] = std::make_shared<SkinComponent>(std::move(joints), skin_invbind[skin_idx], skeleton,
-                                                                    data_.gltfSkin[skin_idx].name);
-    }
-
-    // add joint to skin map
-    for (const auto &node_id : data_.gltfSkin[skin_idx].joints) {
-        joint_skin_map[node_id].insert(skin_components[skin_idx].get());
-    }
-    mesh->setSkin(skin_components[skin_idx]);
-}
-
-Result<AssetsData, std::string> GLTFSceneAdaptor::buildAssetsData() {
-    AssetsData assets_data;
-
-    // Process scenes: create Objects and attach per-skin SkinComponents
-    for (size_t i = 0; i < data_.gltfScene.size(); ++i) {
-        for (size_t j = 0; j < data_.gltfScene[i].nodes_index.size(); ++j) {
-            int node_idx = data_.gltfScene[i].nodes_index[j];
-            auto handled = recursiveNodeHandle(node_idx);
-            if (!handled) {
-                return Err(std::move(handled).unwrap_err());
-            }
-        }
-    }
-
-    // build skin data if exist
-    for (const auto &[node_id, skin_id] : skin_map) {
-        buildSkinComponent(skin_id, node_map[node_id].second);
-    }
-
-    // Build Skeleton from skins (if any) and register it.
+void GLTFImporter::importSkeletons() {
     // Algorithm:
     //   1. Find root per skin (findSkinRoot)
     //   2. Group skins by ancestor relationship + joint overlap
     //   3. Collect relevant nodes: upward (intermediates) + downward (end bones) + anim targets
-    //   4. Build JointHierarchy in DFS order
+    //   4. List the joints in DFS order, so each joint's parent is its parent node
 
-    std::vector<std::shared_ptr<Skeleton>> skeletons;
-    if (!data_.gltfSkin.empty()) {
-
-        // Collect animation target node indices
-        std::unordered_set<int> anim_targets;
-        for (const auto &anim : data_.gltfAnimation) {
-            for (const auto &channel : anim.channels) {
-                if (channel.node >= 0 && channel.node < static_cast<int>(data_.gltfNode.size())) {
-                    anim_targets.insert(channel.node);
-                }
+    // Collect animation target node indices
+    std::unordered_set<int> anim_targets;
+    for (const auto &anim : data_.gltfAnimation) {
+        for (const auto &channel : anim.channels) {
+            if (channel.node >= 0 && channel.node < static_cast<int>(data_.gltfNode.size())) {
+                anim_targets.insert(channel.node);
             }
         }
+    }
 
-        // Step 1: find root per skin
-        struct SkinGroup {
-            int root{-1};
-            std::unordered_set<int> joints;
-        };
-        std::vector<SkinGroup> groups;
+    // Step 1: find root per skin
+    struct SkinGroup {
+        int root{-1};
+        std::unordered_set<int> joints;
+    };
+    std::vector<SkinGroup> groups;
 
-        auto is_ancestor = [&](int ancestor, int descendant) -> bool {
-            int cur = descendant;
-            while (node_parent_.count(cur) != 0) {
-                cur = node_parent_.at(cur);
-                if (cur == ancestor) {
-                    return true;
-                }
+    auto is_ancestor = [&](int ancestor, int descendant) -> bool {
+        int cur = descendant;
+        while (node_parent_.count(cur) != 0) {
+            cur = node_parent_.at(cur);
+            if (cur == ancestor) {
+                return true;
             }
-            return false;
-        };
+        }
+        return false;
+    };
 
-        auto depth_of = [&](int node_idx) -> int {
-            int depth = 0;
-            int cur = node_idx;
-            while (node_parent_.count(cur) != 0) {
-                cur = node_parent_.at(cur);
-                ++depth;
-            }
-            return depth;
-        };
+    auto depth_of = [&](int node_idx) -> int {
+        int depth = 0;
+        int cur = node_idx;
+        while (node_parent_.count(cur) != 0) {
+            cur = node_parent_.at(cur);
+            ++depth;
+        }
+        return depth;
+    };
 
-        for (int skin_idx = 0; skin_idx < static_cast<int>(data_.gltfSkin.size()); ++skin_idx) {
-            const auto &skin = data_.gltfSkin[skin_idx];
-            if (skin.joints.empty()) {
+    for (int skin_idx = 0; skin_idx < static_cast<int>(data_.gltfSkin.size()); ++skin_idx) {
+        const auto &skin = data_.gltfSkin[skin_idx];
+        if (skin.joints.empty()) {
+            continue;
+        }
+        int root = findSkinRoot(skin_idx);
+        std::unordered_set<int> joint_set(skin.joints.begin(), skin.joints.end());
+
+        // Step 2: try to merge into an existing group
+        bool merged = false;
+        for (auto &group : groups) {
+            bool ancestor_related =
+                (group.root == root) || is_ancestor(group.root, root) || is_ancestor(root, group.root);
+            if (!ancestor_related) {
                 continue;
             }
-            int root = findSkinRoot(skin_idx);
-            std::unordered_set<int> joint_set(skin.joints.begin(), skin.joints.end());
-
-            // Step 2: try to merge into an existing group
-            bool merged = false;
-            for (auto &group : groups) {
-                bool ancestor_related =
-                    (group.root == root) || is_ancestor(group.root, root) || is_ancestor(root, group.root);
-                if (!ancestor_related) {
-                    continue;
-                }
-                // Check joint overlap
-                bool overlaps = false;
-                for (int jnt : joint_set) {
-                    if (group.joints.count(jnt)) {
-                        overlaps = true;
-                        break;
-                    }
-                }
-                if (overlaps || group.root == root) {
-                    group.joints.insert(joint_set.begin(), joint_set.end());
-                    if (depth_of(root) < depth_of(group.root)) {
-                        group.root = root;
-                    }
-                    merged = true;
+            // Check joint overlap
+            bool overlaps = false;
+            for (int jnt : joint_set) {
+                if (group.joints.count(jnt)) {
+                    overlaps = true;
                     break;
                 }
             }
-            if (!merged) {
-                groups.push_back({root, std::move(joint_set)});
+            if (overlaps || group.root == root) {
+                group.joints.insert(joint_set.begin(), joint_set.end());
+                if (depth_of(root) < depth_of(group.root)) {
+                    group.root = root;
+                }
+                merged = true;
+                break;
             }
         }
-
-        /// FIXME: Handle other groups, Use the first group (primary skeleton for this asset) now
-        if (!groups.empty()) {
-            for (const auto &group : groups) {
-                // create skeleton for this group
-                auto skeleton = std::make_shared<Skeleton>();
-                std::unordered_map<Object *, Object *> parent_map;
-                std::unordered_map<Object *, std::unordered_set<SkinComponent *>> skins;
-                // Step 3: collect relevant nodes
-                std::unordered_set<int> relevant;
-
-                // Pass 1 (upward): walk from each joint to root, mark intermediates
-                for (int jnt : group.joints) {
-                    int cur = jnt;
-                    while (cur != -1 && !relevant.count(cur)) {
-                        relevant.insert(cur);
-                        if (cur == group.root) {
-                            break;
-                        }
-                        auto pit = node_parent_.find(cur);
-                        cur = (pit != node_parent_.end()) ? pit->second : -1;
-                    }
-                }
-                relevant.insert(group.root);
-
-                // Pass 2 (downward): include mesh-less children of relevant nodes (end bones)
-                // and animation targets. Use a worklist to handle chains of end bones.
-                std::vector<int> worklist(relevant.begin(), relevant.end());
-                for (size_t wi = 0; wi < worklist.size(); ++wi) {
-                    int node_idx = worklist[wi];
-                    for (int child : data_.gltfNode[node_idx].children) {
-                        if (relevant.count(child)) {
-                            continue;
-                        }
-                        bool is_bone_like = (data_.gltfNode[child].mesh_index == -1);
-                        bool is_anim_target = anim_targets.count(child) > 0;
-                        if (is_bone_like || is_anim_target) {
-                            relevant.insert(child);
-                            worklist.push_back(child);
-                        }
-                    }
-                }
-
-                // Step 4: build parent-child relationship in DFS order from root
-                std::function<void(int, Object *)> build_dfs = [&](int node_idx, Object *parent) {
-                    if (!relevant.count(node_idx)) {
-                        return;
-                    }
-                    Object *node = node_map[node_idx].first.get();
-                    parent_map[node] = parent;
-                    skins[node].insert(joint_skin_map[node_idx].begin(), joint_skin_map[node_idx].end());
-
-                    for (int child : data_.gltfNode[node_idx].children) {
-                        build_dfs(child, node);
-                    }
-                };
-                build_dfs(group.root, nullptr);
-
-                skeleton->build(parent_map, skins);
-                skeletons.push_back(skeleton);
-            }
+        if (!merged) {
+            groups.push_back({root, std::move(joint_set)});
         }
     }
-    for (auto &[node_id, node] : node_map) {
-        assets_data.nodes.push_back(node);
-    }
-    if (!skeletons.empty()) {
 
-        // Build keyframes using joint indices into the Skeleton
-        std::vector<AnimationClip> anim_clips;
-        for (size_t i = 0; i < data_.gltfAnimation.size(); ++i) {
-            AnimationClip &clip = anim_clips.emplace_back();
-            clip.name = data_.gltfAnimation[i].name;
+    for (const auto &group : groups) {
+        // Step 3: collect relevant nodes
+        std::unordered_set<int> relevant;
 
-            for (size_t j = 0; j < data_.gltfAnimation[i].channels.size(); ++j) {
-                const auto &channel = data_.gltfAnimation[i].channels[j];
-                const auto &sampler = data_.gltfAnimation[i].samplers[channel.sampler];
+        // Pass 1 (upward): walk from each joint to root, mark intermediates
+        for (int jnt : group.joints) {
+            int cur = jnt;
+            while (cur != -1 && !relevant.count(cur)) {
+                relevant.insert(cur);
+                if (cur == group.root) {
+                    break;
+                }
+                auto pit = node_parent_.find(cur);
+                cur = (pit != node_parent_.end()) ? pit->second : -1;
+            }
+        }
+        relevant.insert(group.root);
 
-                if (channel.node < 0 || channel.node >= static_cast<int>(data_.gltfNode.size())) {
+        // Pass 2 (downward): include mesh-less children of relevant nodes (end bones)
+        // and animation targets. Use a worklist to handle chains of end bones.
+        std::vector<int> worklist(relevant.begin(), relevant.end());
+        for (size_t wi = 0; wi < worklist.size(); ++wi) {
+            int node_idx = worklist[wi];
+            for (int child : data_.gltfNode[node_idx].children) {
+                if (relevant.count(child)) {
                     continue;
                 }
-                // {skeleton_id, joint_idx}
-                std::unordered_map<i32, i32> joint_idx_map;
-                for (i32 skeleton_id = 0; skeleton_id < static_cast<i32>(skeletons.size()); ++skeleton_id) {
-                    const auto &skeleton = skeletons[skeleton_id];
-                    int joint_idx = skeleton->getJointId(data_.gltfNode[channel.node].name);
-                    if (joint_idx != -1) {
-                        joint_idx_map[skeleton_id] = joint_idx;
-                    }
+                bool is_bone_like = (data_.gltfNode[child].mesh_index == -1);
+                bool is_anim_target = anim_targets.count(child) > 0;
+                if (is_bone_like || is_anim_target) {
+                    relevant.insert(child);
+                    worklist.push_back(child);
                 }
-
-                KeyFrame key_frame;
-                key_frame.interpolation = sampler.interpolation;
-                fillAnimationSamperInputData(sampler.input, key_frame);
-                fillAnimationSamperOutputData(sampler.output, key_frame);
-                key_frame.joint_index = std::move(joint_idx_map);
-
-                if (channel.path == "translation") {
-                    key_frame.channel = TransformChannel::Translation;
-                } else if (channel.path == "scale") {
-                    key_frame.channel = TransformChannel::Scale;
-                } else if (channel.path == "rotation") {
-                    key_frame.channel = TransformChannel::Rotation;
-                } else {
-                    continue;
-                }
-
-                clip.key_frames.emplace_back(std::move(key_frame));
             }
         }
-        assets_data.skeletons = std::move(skeletons);
-        assets_data.clips = std::move(anim_clips);
+
+        // Step 4: list the joints parents first, in DFS order from the root
+        ImportedSkeleton skeleton;
+        std::function<void(int, Option<usize>)> build_dfs = [&](int node_idx, Option<usize> parent) {
+            if (!relevant.count(node_idx)) {
+                return;
+            }
+            const usize joint = skeleton.joints.size();
+            skeleton.joints.push_back({nodes_.at(node_idx), parent});
+            for (int child : data_.gltfNode[node_idx].children) {
+                build_dfs(child, joint);
+            }
+        };
+        build_dfs(group.root, none);
+        scene_.skeletons.push_back(std::move(skeleton));
     }
-    return Ok(std::move(assets_data));
 }
 
-Result<Unit, std::string> GLTFSceneAdaptor::addToScene(Scene *scene, SkinAnimationSystem *anim_sys) {
-    auto built = buildAssetsData();
-    if (!built) {
-        return Err(std::move(built).unwrap_err());
-    }
-    AssetsData assets = std::move(built).unwrap();
-    for (auto &[object, mesh] : assets.nodes) {
-        scene->addObject(object);
-    }
-    if (anim_sys != nullptr && !assets.skeletons.empty()) {
-        anim_sys->setSkeleton(assets.skeletons);
-        if (!assets.clips.empty()) {
-            anim_sys->setAnimationClips(std::move(assets.clips));
-        }
-    }
-    return Ok(unit);
-}
-
-void GLTFSceneAdaptor::addAnimationsToScene(Scene *scene, SkinAnimationSystem *anim_sys,
-                                            const JointNameResolver *resolver) {
-    if (anim_sys == nullptr || data_.gltfAnimation.empty()) {
-        return;
-    }
-
-    const auto &skeletons = anim_sys->getSkeletons();
-    if (skeletons.empty()) {
-        VLogging.getLogger("GLTF").VWarning("addAnimationsToScene: no skeleton set on SkinAnimationSystem");
-        return;
-    }
-
-    // Default resolver for exact-match when none provided
-    JointNameResolver default_resolver;
-    if (resolver == nullptr) {
-        resolver = &default_resolver;
-    }
-
-    // Build animation clips, resolving GLTF node names to skeleton joint indices
-    std::vector<AnimationClip> anim_clips;
-    for (size_t i = 0; i < data_.gltfAnimation.size(); ++i) {
-        AnimationClip &clip = anim_clips.emplace_back();
-        clip.name = data_.gltfAnimation[i].name;
-
-        for (size_t j = 0; j < data_.gltfAnimation[i].channels.size(); ++j) {
-            const auto &channel = data_.gltfAnimation[i].channels[j];
-            const auto &sampler = data_.gltfAnimation[i].samplers[channel.sampler];
-
-            if (channel.node < 0 || channel.node >= static_cast<int>(data_.gltfNode.size())) {
+Result<Unit, std::string> GLTFImporter::importClips() {
+    for (const GLTFAnimation &animation : data_.gltfAnimation) {
+        ImportedClip &clip = scene_.clips.emplace_back();
+        clip.name = animation.name;
+        for (const AnimationChannel &channel : animation.channels) {
+            const auto node = nodes_.find(channel.node);
+            if (node == nodes_.end()) {
                 continue;
             }
-
-            const std::string &anim_joint_name = data_.gltfNode[channel.node].name;
-
-            std::unordered_map<i32, i32> joint_idx_map;
-            for (i32 skeleton_id = 0; skeleton_id < static_cast<i32>(skeletons.size()); ++skeleton_id) {
-                const auto &skeleton = skeletons[skeleton_id];
-                int joint_idx = resolver->resolve(anim_joint_name, *skeleton);
-                if (joint_idx != -1) {
-                    joint_idx_map[skeleton_id] = joint_idx;
-                }
-            }
-
             KeyFrame key_frame;
-            key_frame.interpolation = sampler.interpolation;
-            fillAnimationSamperInputData(sampler.input, key_frame);
-            fillAnimationSamperOutputData(sampler.output, key_frame);
-            key_frame.joint_index = std::move(joint_idx_map);
-
             if (channel.path == "translation") {
                 key_frame.channel = TransformChannel::Translation;
             } else if (channel.path == "scale") {
@@ -852,14 +623,63 @@ void GLTFSceneAdaptor::addAnimationsToScene(Scene *scene, SkinAnimationSystem *a
             } else {
                 continue;
             }
-
-            clip.key_frames.emplace_back(std::move(key_frame));
+            if (channel.sampler < 0 || static_cast<usize>(channel.sampler) >= animation.samplers.size()) {
+                return Err(
+                    utils::format("glTF animation '{}' names a missing sampler {}", animation.name, channel.sampler));
+            }
+            const AnimationSampler &sampler = animation.samplers[static_cast<usize>(channel.sampler)];
+            key_frame.interpolation = sampler.interpolation;
+            auto times = readAccessor<f32>(data_, sampler.input, 1);
+            if (!times) {
+                return Err("glTF animation '" + animation.name + "': " + std::move(times).unwrap_err());
+            }
+            key_frame.timeStamp = std::move(times).unwrap();
+            const usize components = key_frame.channel == TransformChannel::Rotation ? 4 : 3;
+            auto values = readAccessor<f32>(data_, sampler.output, components);
+            if (!values) {
+                return Err("glTF animation '" + animation.name + "': " + std::move(values).unwrap_err());
+            }
+            const std::vector<f32> &numbers = values.unwrap();
+            for (usize first = 0; first + components <= numbers.size(); first += components) {
+                key_frame.transform.emplace_back(
+                    Eigen::Map<const Eigen::VectorXf>(numbers.data() + first, static_cast<Eigen::Index>(components)));
+            }
+            clip.channels.push_back({node->second, std::move(key_frame)});
         }
     }
+    return Ok(unit);
+}
 
-    if (!anim_clips.empty()) {
-        anim_sys->addAnimationClips(std::move(anim_clips));
+Result<ImportedScene, std::string> GLTFImporter::import() && {
+    for (const GLTFScene &scene : data_.gltfScene) {
+        for (const int node : scene.nodes_index) {
+            auto handled = importNode(node, none);
+            if (!handled) {
+                return Err(std::move(handled).unwrap_err());
+            }
+        }
     }
+    for (const GLTFSkin &skin : data_.gltfSkin) {
+        std::vector<int> nodes = skin.joints;
+        if (skin.skeleton != -1) {
+            nodes.push_back(skin.skeleton);
+        }
+        for (const int node : nodes) {
+            if (nodes_.count(node) == 0) {
+                return Err(utils::format("glTF skin '{}' names node {}, which no scene holds", skin.name, node));
+            }
+        }
+    }
+    auto skins = importSkins();
+    if (!skins) {
+        return Err(std::move(skins).unwrap_err());
+    }
+    importSkeletons();
+    auto clips = importClips();
+    if (!clips) {
+        return Err(std::move(clips).unwrap_err());
+    }
+    return Ok(std::move(scene_));
 }
 
 } // namespace vernon

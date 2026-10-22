@@ -2,7 +2,10 @@
 #include "logger/logger.h"
 #include "scene/imported_mesh.h"
 #include "scene/material_import.h"
+#include "scene/mesh_build.h"
 
+#include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstdlib>
 #include <fstream>
@@ -116,13 +119,10 @@ std::unordered_map<std::string, MaterialRef> loadMtlMaterials(const std::filesys
     return materials;
 }
 
-ObjectLoader::ObjectLoader(std::filesystem::path file_path) : path_(std::move(file_path)) {}
-
-Result<std::vector<MeshComponent *>, std::string> ObjectLoader::loadMeshComponents(Object &object,
-                                                                                   MeshDocument document) {
-    std::ifstream file(path_);
+Result<ImportedScene, std::string> importObj(const std::filesystem::path &path) {
+    std::ifstream file(path);
     if (!file.is_open()) {
-        return Err("cannot open " + path_.string());
+        return Err("cannot open " + path.string());
     }
     std::vector<Eigen::Vector3f> positions;
     std::vector<Eigen::Vector3f> normals;
@@ -166,7 +166,7 @@ Result<std::vector<MeshComponent *>, std::string> ObjectLoader::loadMeshComponen
                 }
                 const Option<usize> position = objIndex(tokens[0], positions.size());
                 if (!position) {
-                    return Err(path_.string() + ":" + std::to_string(line_number) + ": face corner '" + corner +
+                    return Err(path.string() + ":" + std::to_string(line_number) + ": face corner '" + corner +
                                "' names no position");
                 }
                 const auto [point, added] =
@@ -190,7 +190,7 @@ Result<std::vector<MeshComponent *>, std::string> ObjectLoader::loadMeshComponen
         } else if (keyword == "mtllib") {
             std::string value;
             ss >> value;
-            materials = loadMtlMaterials(path_.has_parent_path() ? path_.parent_path().append(value) : value);
+            materials = loadMtlMaterials(path.has_parent_path() ? path.parent_path().append(value) : value);
         } else if (keyword == "o") {
             object_name.clear();
             ss >> object_name;
@@ -199,27 +199,31 @@ Result<std::vector<MeshComponent *>, std::string> ObjectLoader::loadMeshComponen
         }
     }
 
-    std::vector<MeshComponent *> components;
+    ImportedScene scene;
+    ImportedNode &node = scene.nodes.emplace_back();
+    node.name = path.stem().string();
     for (ObjBlock &block : blocks) {
-        auto description = describeImportedMesh(block.mesh, path_.string() + " object '" + block.name + "'");
+        const std::string source = path.string() + " object '" + block.name + "'";
+        auto description = describeImportedMesh(block.mesh, source);
         if (!description) {
             return Err(std::move(description).unwrap_err());
         }
-        auto *component = object.addGeometryComponent<MeshComponent>(block.name);
-        auto built = component->build(std::move(description).unwrap(), document);
-        if (!built) {
-            return Err(std::move(built).unwrap_err());
+        auto mesh = addMesh(std::move(description).unwrap());
+        if (!mesh) {
+            return Err(source + ": " + std::move(mesh).unwrap_err());
         }
+        ImportedRenderer &renderer = node.renderers.emplace_back();
+        renderer.name = block.name;
+        renderer.mesh = std::move(mesh).unwrap();
         const std::vector<std::string> &slots = block.mesh.slot_names;
         for (usize slot = 0; slot < slots.size(); ++slot) {
             const auto found = materials.find(slots[slot]);
             if (found != materials.end()) {
-                component->setMaterial(found->second, static_cast<u32>(slot));
+                renderer.materials[static_cast<u32>(slot)] = found->second;
             }
         }
-        components.push_back(component);
     }
-    return Ok(std::move(components));
+    return Ok(std::move(scene));
 }
 
 } // namespace vernon

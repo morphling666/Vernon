@@ -2,12 +2,12 @@
 #include "geometry/surface_mesh/shapes.h"
 #include "logger/logger.h"
 #include "robot.h"
+#include "scene/component/mesh_component.h"
 #include "scene/importer.h"
 #include "scene/material_import.h"
 #include "utils/common.hpp"
 #include "utils/format.hpp"
 #include <iostream>
-#include <unordered_set>
 
 namespace vernon {
 namespace robotics {
@@ -107,24 +107,17 @@ void URDFLoader::operator>>(Robot &robot) {
                 if (path_.has_parent_path()) {
                     path = path_.parent_path().append(path.string());
                 }
-                std::unordered_set<const MeshComponent *> earlier;
-                link->geometries().visitOf<MeshComponent>(
-                    [&earlier](const MeshComponent *comp) { earlier.insert(comp); });
-                Importer importer(path);
-                std::vector<std::shared_ptr<Object>> objects(1, link);
-                auto imported = importer >> objects;
+                auto imported = importFile(path);
                 if (!imported) {
                     VLogging.getLogger("URDF").VError("cannot load {}: {}", path, imported.unwrap_err());
-                }
-                link->geometries().visitOf<MeshComponent>([&](MeshComponent *comp) {
-                    if (earlier.count(comp) != 0) {
-                        return;
+                } else {
+                    for (MeshComponent *comp : addMeshComponents(*link, imported.unwrap())) {
+                        comp->setLocalScale(visual.geometry.mesh_info.value().second);
+                        comp->setRelativeFrame(visual.origin.xyz, rotation);
+                        comp->name() = geo_name;
+                        comp->setMaterial(material);
                     }
-                    comp->setLocalScale(visual.geometry.mesh_info.value().second);
-                    comp->setRelativeFrame(visual.origin.xyz, rotation);
-                    comp->name() = geo_name;
-                    comp->setMaterial(material);
-                });
+                }
             }
             index++;
         }

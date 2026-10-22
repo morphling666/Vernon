@@ -7,14 +7,10 @@
 
 namespace vernon {
 
-class Scene;
-
-/// Drives per-frame keyframe evaluation for all objects that own a
-/// SkinComponent.  Uses a Skeleton asset to resolve joint indices to
-/// live scene joint pointers.
+/// Plays the active clip on the skeletons' joints, writing their `ParentFromLocal`.
 class SkinAnimationSystem : public SystemBase {
 public:
-    SkinAnimationSystem(Scene *scene);
+    explicit SkinAnimationSystem(world::World &world);
 
     void setSkeleton(std::vector<std::shared_ptr<Skeleton>> skeletons);
     Skeleton *getSkeleton(i32 id = 0) const;
@@ -39,7 +35,7 @@ public:
 private:
     void evaluateSkin(float time_stamp);
 
-    Scene *scene_{nullptr};
+    world::World &world_;
     std::vector<std::shared_ptr<Skeleton>> skeletons_;
     std::vector<AnimationClip> clips_;
     int active_clip_{0};

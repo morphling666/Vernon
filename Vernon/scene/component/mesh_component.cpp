@@ -14,12 +14,7 @@ void MeshComponent::setMesh(MeshHandle mesh) {
 Result<Unit, std::string> MeshComponent::build(geometry::SurfaceMesh mesh, MeshDocument document,
                                                render::GeometryUsage usage) {
     const bool keep = document == MeshDocument::Keep;
-    auto desc = keep ? buildMesh(mesh, defaultMeshOperators(), usage)
-                     : buildMesh(std::move(mesh), defaultMeshOperators(), usage);
-    if (!desc) {
-        return Err("mesh component '" + name() + "': " + desc.unwrap_err());
-    }
-    auto added = MeshRegistry::global().add(desc.unwrap());
+    auto added = keep ? addMesh(mesh, usage) : addMesh(std::move(mesh), usage);
     if (!added) {
         return Err("mesh component '" + name() + "': " + added.unwrap_err());
     }

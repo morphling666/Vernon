@@ -43,13 +43,7 @@ void Robot::build() {
     model_ = std::make_unique<physics::MultiBodyAutoDiff>(&skeleton_);
 
     int dof = skeleton_.degreeOfFreedom();
-    int config_len = skeleton_.configLength();
-    Eigen::VectorXd configuration = Eigen::VectorXd::Zero(config_len);
-    if (auto *floating_base = dynamic_cast<kinematics::FloatingJoint *>(base_joint)) {
-        // make the orientation of floating base joint is identity
-        configuration(0) = 1;
-    }
-    setStateVector(configuration, Eigen::VectorXd::Zero(dof));
+    setStateVector(skeleton_.kinematicGraph().restConfiguration(), Eigen::VectorXd::Zero(dof));
     /// TODO: consider the actuator number
     input_matrix_ = Eigen::MatrixXd::Identity(dof, dof);
 }

@@ -358,7 +358,7 @@ TEST(JacobianIkQPTest, FKResultInvariantsAfterIK) {
 
     Link *tip = sk->getLinkByName("link2");
     ASSERT_NE(tip, nullptr);
-    kg.updateConfiguration(gv, q);
+    sk->pose(q);
     Eigen::Vector3d target = tip->frame().worldOrigin().cast<double>();
 
     Eigen::VectorXd q_solve(2);
@@ -399,10 +399,9 @@ TEST(JacobianIkQPTest, IKWithKinematicGraphDirectly) {
     Link *tip = sk->getLinkByName("link2");
     ASSERT_NE(tip, nullptr);
 
-    Eigen::VectorXd gv = Eigen::VectorXd::Zero(2);
     Eigen::VectorXd q_goal(2);
     q_goal << 0.4, 0.3;
-    kg.updateConfiguration(gv, q_goal);
+    sk->pose(q_goal);
     Eigen::Vector3d target = tip->frame().worldOrigin().cast<double>();
 
     Eigen::VectorXd q(2);
@@ -423,7 +422,7 @@ TEST(JacobianIkQPTest, IKWithKinematicGraphDirectly) {
     bool converged = solveJacobianPositionIkQP(kg, {eff}, q, opt);
     EXPECT_TRUE(converged);
 
-    kg.updateConfiguration(gv, q);
+    sk->pose(q);
     Eigen::Vector3d end = tip->frame().worldOrigin().cast<double>();
     EXPECT_NEAR((end - target).norm(), 0.0, 8e-3);
 }

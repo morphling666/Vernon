@@ -92,6 +92,19 @@ TEST(RenderSceneTest, PreviousTransformSettlesOneFrameAfterMotionStops) {
     EXPECT_TRUE(scene.consumeDelta().updated.empty());
 }
 
+TEST(RenderSceneTest, RejectsZeroScalesButNotMirrors) {
+    RenderScene scene;
+    RenderProxyDesc desc = unitProxy();
+    desc.transform.scale = Eigen::Vector3f(-1.0F, 1.0F, 1.0F);
+    const RenderProxyHandle handle = scene.add(desc).unwrap();
+    ProxyTransform squashed;
+    squashed.scale = Eigen::Vector3f(1.0F, 0.0F, 1.0F);
+    EXPECT_FALSE(scene.setTransform(handle, squashed));
+    desc.transform = squashed;
+    EXPECT_FALSE(scene.add(desc));
+    EXPECT_TRUE(scene.validate());
+}
+
 TEST(RenderSceneTest, SectionCompactionRepublishesMovedSpans) {
     RenderScene scene;
     const RenderProxyHandle anchor = scene.add(unitProxy(2)).unwrap();

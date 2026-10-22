@@ -1,11 +1,17 @@
 #ifndef VERNON_ANIMATION_H
 #define VERNON_ANIMATION_H
 
-#include "geometry/surface_mesh/skin.h"
+#include "utils/types.h"
+
+#include <Eigen/Core>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace vernon {
 
 enum class InterpolationType : u8 { Linear, Step, CubicSpline };
+enum class TransformChannel : u8 { Translation, Scale, Rotation };
 
 struct KeyFrame {
     InterpolationType interpolation{InterpolationType::Linear};

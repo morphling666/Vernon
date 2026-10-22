@@ -4,123 +4,58 @@
 #include "render/camera.h"
 #include "render/frame/frame_inputs.h"
 #include "render/frame/frame_view.h"
-#include "render/material/material_instance_table.h"
-#include "render/scene/geometry_table.h"
-#include "render/scene/render_scene.h"
+#include "scene/render_tables.h"
 #include "scene/scene.h"
 
-#include <memory>
-#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
 namespace vernon {
 
-/// Mirrors the geometry components of a `Scene` into the tables a `render::FrameGraph` draws: a geometry per mesh or
-/// terrain resource the components draw, following its revisions and writes, a proxy per component placed by its world
-/// transform and posed by its skin, and a material instance row per distinct material. Component events mark materials
-/// and transforms changed, and every `synchronize` compares each mesh with its resource, then applies what changed. The
-/// scene must outlive the bridge.
-class SceneRenderBridge : public utils::EventBundle {
+/// Feeds the geometry components of a `Scene` into `RenderTables`: an item per component, placed by its world
+/// transform; skinned meshes show their bind pose. Component events mark materials and transforms changed. The scene
+/// and the tables must outlive the bridge, which removes its items when destroyed.
+class SceneRenderBridge : public utils::EventBundle, public RenderSource {
 public:
-    explicit SceneRenderBridge(Scene &scene);
+    SceneRenderBridge(Scene &scene, RenderTables &tables);
+    ~SceneRenderBridge() override;
+    SceneRenderBridge(const SceneRenderBridge &) = delete;
+    SceneRenderBridge &operator=(const SceneRenderBridge &) = delete;
 
-    /// Applies the scene's changes since the previous call.
-    Result<Unit, std::string> synchronize();
-
-    /// The frame graph drawing it must be the only consumer of its deltas.
-    render::RenderScene &renderScene() { return proxies_; }
-    const render::GeometryTable &geometry() const { return geometry_; }
-    const render::MaterialInstanceTable &materials() const { return materials_; }
-    /// The proxy of a component, as of the last `synchronize`.
+    /// The proxy of a component, as of the last `RenderTables::synchronize`.
     Option<render::RenderProxyHandle> proxy(const GeometryComponent *component) const;
-    /// From the next `synchronize` on, the proxies of the components of `objects` and of their descendants are
+    /// From the next synchronize on, the proxies of the components of `objects` and of their descendants are
     /// Selected and all others are not.
     void setSelection(const std::vector<Object *> &objects);
-    /// The object whose component the frame drew where it wrote `object_id` into `FrameGraph::objectIds()`. A slot
-    /// reused since that frame resolves to its new holder, as of the last `synchronize`.
+    /// The object whose component the frame drew where it wrote `object_id` into `FrameGraph::objectIds()`, as of
+    /// the last synchronize; none when another source drew it.
     Option<Object *> objectAt(u32 object_id) const;
 
-    /// Checks the tables, and that the reference counts of meshes and materials match the components and sections
-    /// that hold them.
+    /// Checks that each item is a geometry component of its owner.
     Result<Unit, std::string> validate() const;
 
-private:
-    struct MeshEntry {
-        render::GeometryHandle geometry;
-        // The registry revision and write count of the resource the geometry shows.
-        u64 source_revision{};
-        u64 source_writes{};
-        // Advances with every change of the geometry, writes included, so proxies take its new bounds.
-        u64 revision{};
-        usize users{};
-    };
-    struct MaterialEntry {
-        render::MaterialInstanceHandle handle;
-        usize users{};
-    };
-    /// What a component holds in the tables; components leaving the scene hand it over until the next synchronize.
-    struct Holdings {
-        MeshHandle mesh;
-        Option<render::RenderProxyHandle> proxy;
-        // Content keys of the section materials, in section order.
-        std::vector<std::string> materials;
-    };
-    struct SectionMaterial {
-        std::string key;
-        render::MaterialInstanceTable::Instance instance;
-    };
-    struct ComponentEntry {
-        const GeometryComponent *component{nullptr};
-        // The object whose geometry components hold it.
-        Object *owner{nullptr};
-        Holdings holdings;
-        // The pose the proxy shows; null unless its geometry is skinned.
-        std::shared_ptr<const render::SkinPose> pose;
-        // The materials of the mesh's section slots, resolved when they or the slots last changed.
-        std::vector<SectionMaterial> sections;
-        // The mesh entry revision the proxy's geometry was last set from.
-        u64 mesh_revision{};
-        // The resource revision `sections` were resolved for; writes keep the slots.
-        u64 sections_revision{};
-        bool materials_dirty{true};
-        bool transform_dirty{false};
-    };
+    MeshHandle mesh(u64 item) const override;
+    const SlotMaterials &materials(u64 item) const override;
+    render::ProxyTransform transform(u64 item) const override;
+    bool selected(u64 item) const override;
+    Result<Option<std::vector<Eigen::Matrix4f>>, std::string> joints(u64 item, u32 count) const override;
+    std::string describe(u64 item) const override;
 
+private:
     void addObject(Object *object);
     void removeObject(Object *object);
     void addComponent(GeometryComponent *component, Object *owner);
     void removeComponent(GeometryComponent *component);
 
-    Result<Unit, std::string> release(const Holdings &holdings);
-    Result<Unit, std::string> acquireMesh(const MeshHandle &mesh);
-    Result<Unit, std::string> releaseMesh(const MeshHandle &mesh);
-    /// Brings each mesh entry's geometry to its resource's current revision and writes.
-    Result<Unit, std::string> mirrorMeshes();
-    /// The material `entry`'s component assigns each of `geometry`'s section slots, or the default one.
-    Result<std::vector<SectionMaterial>, std::string> resolveSections(const ComponentEntry &entry,
-                                                                      const render::Geometry &geometry);
-    Result<Unit, std::string> acquireMaterial(const SectionMaterial &material);
-    Result<Unit, std::string> releaseMaterial(const std::string &key);
-    Result<Unit, std::string> synchronizeComponent(ComponentEntry &entry, const MeshEntry *mesh,
-                                                   const std::vector<SectionMaterial> &sections);
-    /// The pose `entry`'s skinned geometry shows now: its skin's joints, or the bind pose without a skin. The previous
-    /// pose object when nothing moved, so an unchanged pose uploads nothing.
-    Result<std::shared_ptr<const render::SkinPose>, std::string> currentPose(const ComponentEntry &entry,
-                                                                             const render::Geometry &geometry) const;
-    /// The flags of `component`'s proxy under the current selection.
-    render::ProxyFlags proxyFlags(const GeometryComponent &component) const;
+    static const GeometryComponent &component(u64 item) { return *reinterpret_cast<const GeometryComponent *>(item); }
+    RenderTables::Item item(const GeometryComponent *component) const {
+        return {this, reinterpret_cast<u64>(component)};
+    }
 
-    render::RenderScene proxies_;
-    render::GeometryTable geometry_;
-    render::MaterialInstanceTable materials_;
-    std::unordered_map<const GeometryComponent *, ComponentEntry> components_;
-    std::unordered_map<MeshHandle, MeshEntry> meshes_;
-    std::unordered_map<std::string, MaterialEntry> material_rows_;
-    // Loaded on first use.
-    MaterialRef default_material_;
-    std::vector<Holdings> retired_;
+    RenderTables &tables_;
+    // The object whose geometry components hold each component.
+    std::unordered_map<const GeometryComponent *, Object *> owners_;
     std::unordered_set<const utils::Transform3f *> selection_;
 };
 

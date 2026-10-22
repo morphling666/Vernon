@@ -32,14 +32,13 @@ TEST_F(EditorModuleTest, AutoGen) {
     wd->addChild(jnode);
     insp.createUIElement(&joint, *gui, jnode);
 
-    Importer importer(vernon_base_dir + "assets/builtin/models/obj/marry/Marry.obj");
-    std::vector<std::shared_ptr<Object>> objects;
-    importer >> objects;
-    for (auto &obj : objects) {
-        auto *onode = gui->buildElement<TreeNode>(obj->name(), TreeNode::DefaultOpen | TreeNode::Framed);
-        wd->addChild(onode);
-        insp.createUIElement(obj.get(), *gui, onode);
-    }
+    auto imported = importFile(vernon_base_dir + "assets/builtin/models/obj/marry/Marry.obj");
+    ASSERT_TRUE(imported) << imported.unwrap_err();
+    Object obj;
+    addMeshComponents(obj, imported.unwrap());
+    auto *onode = gui->buildElement<TreeNode>(obj.name(), TreeNode::DefaultOpen | TreeNode::Framed);
+    wd->addChild(onode);
+    insp.createUIElement(&obj, *gui, onode);
     auto captured = runAndCapture(test_app);
     goldenImageTest(captured, vernon_base_dir + "Vernon/editor/tests/golden/autogen.png");
 }

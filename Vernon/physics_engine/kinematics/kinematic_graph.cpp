@@ -1,38 +1,42 @@
 #include "kinematic_graph.h"
 #include "logger/logger.h"
-#include "scene/object.h"
 
 namespace vernon {
 namespace physics {
 namespace kinematics {
+namespace {
+
+utils::Rotation<f64, 3> rotationOf(const Eigen::Quaterniond &orientation) {
+    return utils::Rotation<f64, 3>::from(orientation.normalized().toRotationMatrix())
+        .expect("a unit quaternion is a rotation");
+}
+
+JointPose poseOf(const utils::Rotation<f64, 3> &rotation, const Eigen::Vector3d &translation) {
+    return JointPose::from(rotation, translation).expect("a joint motion is finite");
+}
+
+} // namespace
 
 KinematicGraph::KinematicGraph() {}
 
-void KinematicGraph::addBone(Object *obj) {
-    const std::string &name = obj->name();
+void KinematicGraph::addBone(const std::string &name, const Eigen::Vector3d &origin) {
     connect_graph_.addNode(name);
-    bones_[name] = obj;
+    bones_[name] = origin;
 }
 
-void KinematicGraph::addBone(const std::string &name) {
-    connect_graph_.addNode(name);
-    bones_[name] = nullptr;
-}
-
-void KinematicGraph::addJoint(const std::string &parent_bone, const std::string &child_bone,
-                              std::unique_ptr<JointParam> param, Object *joint_obj) {
-    const std::string &joint_name = joint_obj->name();
+void KinematicGraph::addJoint(const std::string &name, const std::string &parent_bone, const std::string &child_bone,
+                              std::unique_ptr<JointParam> param, const JointPose &rest) {
     if (connect_graph_.node(child_bone) && connect_graph_.node(child_bone)->in_degree >= 1) {
-        chord_joints_.insert(joint_name);
+        chord_joints_.insert(name);
     } else {
-        connect_graph_.addEdge(parent_bone, child_bone, joint_name);
+        connect_graph_.addEdge(parent_bone, child_bone, name);
     }
     JointNode node;
     node.param = std::move(param);
-    node.joint_obj = joint_obj;
     node.parent_bone_name = parent_bone;
     node.child_bone_name = child_bone;
-    joints_[joint_name] = std::move(node);
+    node.rest = rest;
+    joints_[name] = std::move(node);
 }
 
 void KinematicGraph::numbering() {
@@ -97,43 +101,20 @@ void KinematicGraph::buildMetaData() {
     config_length_ = 0;
     joint_start_index_.resize(num_bones, 0);
     joint_config_start_index_.resize(num_bones, 0);
-    rest_origin_.resize(num_bones);
-    rest_orient_.resize(num_bones);
+    rest_.resize(num_bones);
 
     int dof_idx = 0;
     int config_idx = 0;
     for (int i = 1; i < num_bones; ++i) {
         joint_start_index_[i] = dof_idx;
         joint_config_start_index_[i] = config_idx;
-        const std::string &j_name = joint_index_[i];
-        const JointParam *jp = joints_[j_name].param.get();
-        dof_idx += jp->dof();
-        config_idx += jp->configLength();
+        const JointNode &joint = joints_[joint_index_[i]];
+        dof_idx += joint.param->dof();
+        config_idx += joint.param->configLength();
+        rest_[i] = joint.rest;
     }
     dof_ = dof_idx;
     config_length_ = config_idx;
-
-    // Compute rest transforms from current Object frames
-    for (int i = 1; i < num_bones; ++i) {
-        int parent_idx = parent_bone_[i];
-        const std::string &j_name = joint_index_[i];
-        Object *joint_obj = joints_[j_name].joint_obj;
-
-        utils::Frame3f parent_frame;
-        if (parent_idx > 0) {
-            const std::string &parent_j_name = joint_index_[parent_idx];
-            Object *parent_joint_obj = joints_[parent_j_name].joint_obj;
-            parent_frame = parent_joint_obj->restFrame();
-        }
-
-        const utils::Frame3f &joint_frame = joint_obj->restFrame();
-
-        rest_origin_[i] = parent_frame.mapFromWorldToLocalPosition(joint_frame.worldOrigin()).cast<double>();
-        for (int dim = 0; dim < 3; ++dim) {
-            rest_orient_[i].col(dim) =
-                parent_frame.mapFromWorldToLocalVector(joint_frame.worldAxis(dim)).cast<double>();
-        }
-    }
 }
 
 void KinematicGraph::finalize() {
@@ -143,23 +124,9 @@ void KinematicGraph::finalize() {
     buildMetaData();
 }
 
-Object *KinematicGraph::getBoneById(int id) const {
-    auto iter = bone_index_.find(id);
-    if (iter != bone_index_.end()) {
-        return bones_.at(bone_index_.at(id));
-    }
-    return nullptr;
-}
-
-Object *KinematicGraph::getBoneByName(const std::string &name) const {
-    auto iter = bone_name_index_.find(name);
-    if (iter == bone_name_index_.end()) {
-        return nullptr;
-    }
-    return getBoneById(iter->second);
-}
-
 const std::string &KinematicGraph::boneName(int id) const { return bone_index_.at(id); }
+
+const Eigen::Vector3d &KinematicGraph::boneOrigin(int id) const { return bones_.at(bone_index_.at(id)); }
 
 const std::string &KinematicGraph::jointName(int id) const { return joint_index_.at(id); }
 
@@ -169,14 +136,6 @@ int KinematicGraph::getJointId(const std::string &name) const {
         return -1;
     }
     return iter->second.id;
-}
-
-Object *KinematicGraph::getJointById(int id) const {
-    auto iter = joint_index_.find(id);
-    if (iter == joint_index_.end()) {
-        return nullptr;
-    }
-    return joints_.at(iter->second).joint_obj;
 }
 
 const JointParam *KinematicGraph::getJointParamById(int id) const {
@@ -255,61 +214,53 @@ physics::IKResult<double> KinematicGraph::forwardKinematics(const Eigen::VectorX
     return result;
 }
 
-void KinematicGraph::reset() {
-    Object *base_link = getBoneById(0);
-    if (base_link) {
-        base_link->resetToRestFrame();
+JointPose KinematicGraph::motion(int joint_id, const Eigen::VectorXd &q) const {
+    const int config_idx = joint_config_start_index_[joint_id];
+    const JointParam *jp = getJointParamById(joint_id);
+    switch (jp->type()) {
+    case JointParamType::Revolute:
+    case JointParamType::Continuous: {
+        const Eigen::Vector3d axis = jp->type() == JointParamType::Revolute
+                                         ? static_cast<const RevoluteJointParam *>(jp)->axis().cast<double>()
+                                         : static_cast<const ContinuousJointParam *>(jp)->axis().cast<double>();
+        return poseOf(rotationOf(Eigen::Quaterniond(Eigen::AngleAxisd(q(config_idx), axis))), Eigen::Vector3d::Zero());
     }
-    Object *base_joint = getJointById(1);
-    if (base_joint) {
-        base_joint->resetToRestFrame();
+    case JointParamType::Prismatic: {
+        const Eigen::Vector3d axis = static_cast<const PrismaticJointParam *>(jp)->axis().cast<double>();
+        return poseOf({}, q(config_idx) * axis);
     }
+    case JointParamType::Spherical:
+    case JointParamType::Floating: {
+        const Eigen::Quaterniond orientation(q(config_idx), q(config_idx + 1), q(config_idx + 2), q(config_idx + 3));
+        const Eigen::Vector3d translation = jp->type() == JointParamType::Floating
+                                                ? Eigen::Vector3d(q.segment<3>(config_idx + 4))
+                                                : Eigen::Vector3d::Zero();
+        return poseOf(rotationOf(orientation), translation);
+    }
+    case JointParamType::Fixed:
+    case JointParamType::Planar:
+        break;
+    }
+    return {};
 }
 
-void KinematicGraph::updateConfiguration(const Eigen::VectorXd &gv, const Eigen::VectorXd &q) {
-    // reset to rest frame
-    reset();
-    // Apply configuration to each joint
-    int bone_num = bones_.size();
-    for (int j_id = 1; j_id < bone_num; ++j_id) {
-        int config_idx = joint_config_start_index_[j_id];
-        Object *joint_obj = getJointById(j_id);
-        const JointParam *jp = getJointParamById(j_id);
-        switch (jp->type()) {
-        case JointParamType::Revolute:
-        case JointParamType::Continuous: {
-            Eigen::Vector3f axis;
-            if (jp->type() == JointParamType::Revolute)
-                axis = static_cast<const RevoluteJointParam *>(jp)->axis();
-            else
-                axis = static_cast<const ContinuousJointParam *>(jp)->axis();
-            joint_obj->rotate(q(config_idx), axis);
-            break;
-        }
-        case JointParamType::Prismatic: {
-            auto *pp = static_cast<const PrismaticJointParam *>(jp);
-            joint_obj->translate(q(config_idx) * pp->axis());
-            break;
-        }
-        case JointParamType::Spherical: {
-            Eigen::Quaternionf orient(q(config_idx), q(config_idx + 1), q(config_idx + 2), q(config_idx + 3));
-            const Eigen::Matrix3f Rq = orient.toRotationMatrix();
-            joint_obj->rotate(Rq);
-            break;
-        }
-        case JointParamType::Floating: {
-            Eigen::Quaternionf orient(q(config_idx), q(config_idx + 1), q(config_idx + 2), q(config_idx + 3));
-            Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
-            transform.block<3, 3>(0, 0) = orient.toRotationMatrix();
-            transform.block<3, 1>(0, 3) = q.segment<3>(config_idx + 4).cast<float>();
-            joint_obj->homogeneousTransform(transform);
-            break;
-        }
-        case JointParamType::Fixed:
-        case JointParamType::Planar:
-            break;
+Eigen::VectorXd KinematicGraph::restConfiguration() const {
+    Eigen::VectorXd q = Eigen::VectorXd::Zero(config_length_);
+    for (int j_id = 1; j_id < boneCount(); ++j_id) {
+        const JointParamType type = getJointParamById(j_id)->type();
+        if (type == JointParamType::Spherical || type == JointParamType::Floating) {
+            q(joint_config_start_index_[j_id]) = 1.0;
         }
     }
+    return q;
+}
+
+std::vector<JointPose> KinematicGraph::localPoses(const Eigen::VectorXd &q) const {
+    std::vector<JointPose> poses(boneCount());
+    for (int j_id = 1; j_id < boneCount(); ++j_id) {
+        poses[j_id] = rest_[j_id] * motion(j_id, q);
+    }
+    return poses;
 }
 
 std::pair<Eigen::VectorXd, Eigen::VectorXd> KinematicGraph::integration(const Eigen::VectorXd &q,
@@ -321,7 +272,6 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> KinematicGraph::integration(const Ei
     int bone_num = bones_.size();
     for (int j_id = 1; j_id < bone_num; ++j_id) {
         int config_idx = joint_config_start_index_[j_id];
-        Object *joint_obj = getJointById(j_id);
         const JointParam *jp = getJointParamById(j_id);
         int start_idx = joint_start_index_[j_id];
 

@@ -4,6 +4,7 @@
 #include "joint_param.h"
 #include "physics_engine/kinematics_result.h"
 #include "utils/graph.h"
+#include "utils/typed_transform.hpp"
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -11,22 +12,23 @@
 #include <vector>
 
 namespace vernon {
-
-class Object;
-
 namespace physics {
 namespace kinematics {
 
+using JointPose = utils::RigidTransform<f64, 3>;
+
+/// Bones connected by joints. A bone moves with the joint into it: bone i's joint is joint i, whose frame is placed
+/// in the frame of its parent bone's joint, or of the base bone 0 for a joint out of it.
 class KinematicGraph {
 public:
     KinematicGraph();
 
-    void addBone(Object *obj);
-    void addBone(const std::string &name);
-    void addJoint(const std::string &parent_bone, const std::string &child_bone, std::unique_ptr<JointParam> param,
-                  Object *joint_obj = nullptr);
-    void numbering();
-    void buildMetaData();
+    /// `origin` is the bone's origin in its joint's frame, which effectors on the bone track.
+    void addBone(const std::string &name, const Eigen::Vector3d &origin = Eigen::Vector3d::Zero());
+    /// `rest` is the joint's frame in its parent frame at the rest configuration.
+    void addJoint(const std::string &name, const std::string &parent_bone, const std::string &child_bone,
+                  std::unique_ptr<JointParam> param, const JointPose &rest = {});
+    /// Numbers bones and joints from the base bone "world"; call after the last bone and joint are added.
     void finalize();
 
     int degreeOfFreedom() const { return dof_; }
@@ -34,11 +36,9 @@ public:
     int boneCount() const { return static_cast<int>(bones_.size()); }
     int jointCount() const { return joints_.size(); }
 
-    Object *getBoneById(int id) const;
-    Object *getBoneByName(const std::string &name) const;
     const std::string &boneName(int id) const;
+    const Eigen::Vector3d &boneOrigin(int id) const;
     const std::string &jointName(int id) const;
-    Object *getJointById(int id) const;
     int getJointId(const std::string &name) const;
     const JointParam *getJointParamById(int id) const;
 
@@ -52,13 +52,12 @@ public:
     std::pair<int, int> stateOffset(int joint_id) const;
 
     /// Tree transform XT(i): fixed spatial transform from parent body frame to
-    /// joint predecessor frame (Featherstone RBDA §4.1).  Precomputed from
-    /// rest_origin_ / rest_orient_ during buildMetaData().
+    /// joint predecessor frame (Featherstone RBDA §4.1), from the joint's rest pose.
     template <typename T> physics::SpatialMatrix<T> treeTransform(int joint_id) const {
         physics::SpatialMatrix<T> XT;
         XT.setZero();
-        Eigen::Matrix3<T> ET = rest_orient_[joint_id].transpose().template cast<T>();
-        Eigen::Vector3<T> pT = rest_origin_[joint_id].template cast<T>();
+        Eigen::Matrix3<T> ET = rest_[joint_id].linear().transpose().template cast<T>();
+        Eigen::Vector3<T> pT = rest_[joint_id].translation().template cast<T>();
         XT.template block<3, 3>(0, 0) = ET;
         XT.template block<3, 3>(3, 3) = ET;
         XT.template block<3, 3>(3, 0) = -ET * utils::euclideanCross<T>(pT);
@@ -134,24 +133,32 @@ public:
         return param;
     }
     physics::IKResult<double> forwardKinematics(const Eigen::VectorXd &q, const Eigen::VectorXd &gv) const;
-    void updateConfiguration(const Eigen::VectorXd &gv, const Eigen::VectorXd &q);
+    /// The configuration placing every joint at its rest pose: zero, with identity orientations.
+    Eigen::VectorXd restConfiguration() const;
+    /// Each joint's frame in its parent frame under configuration `q`, by joint id; entry 0, which names no joint, is
+    /// the identity.
+    std::vector<JointPose> localPoses(const Eigen::VectorXd &q) const;
     std::pair<Eigen::VectorXd, Eigen::VectorXd> integration(const Eigen::VectorXd &q, const Eigen::VectorXd &gv,
                                                             const Eigen::VectorXd &dq, double dt) const;
-    void reset();
 
 private:
     struct JointNode {
         int id{0};
         std::unique_ptr<JointParam> param;
-        Object *joint_obj{nullptr};
         std::string parent_bone_name;
         std::string child_bone_name;
+        JointPose rest;
     };
+
+    void numbering();
+    void buildMetaData();
+    /// The joint's frame under `q` in its rest frame.
+    JointPose motion(int joint_id, const Eigen::VectorXd &q) const;
 
     // node is bone, edge is joint
     utils::DirectedGraph<std::string, std::string> connect_graph_;
-    // {name, bone}
-    std::unordered_map<std::string, Object *> bones_;
+    // {name, origin}
+    std::unordered_map<std::string, Eigen::Vector3d> bones_;
     // {name, joint}
     std::unordered_map<std::string, JointNode> joints_;
 
@@ -174,8 +181,8 @@ private:
 
     std::vector<int> joint_start_index_;
     std::vector<int> joint_config_start_index_;
-    std::vector<Eigen::Vector3d> rest_origin_;
-    std::vector<Eigen::Matrix3d> rest_orient_;
+    // By joint id.
+    std::vector<JointPose> rest_;
     // constraint joints(closed-loop joints)
     std::unordered_set<std::string> chord_joints_;
 

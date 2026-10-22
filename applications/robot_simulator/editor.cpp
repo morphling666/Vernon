@@ -17,9 +17,9 @@
 #include "robotics/robot.h"
 #include "robotics/urdf_loader.h"
 #include "scene/component/mesh_component.h"
-#include "scene/gltf_adaptor.h"
 #include "scene/importer.h"
 #include "scene/material_import.h"
+#include "scene/transform_hierarchy.h"
 #include "utils/format.hpp"
 #include <cstdlib>
 #include <memory>
@@ -125,6 +125,7 @@ RobotSim::RobotSim(bool vsync)
     : Application("Vernon", 1280, 720,
                   GUIConfig{Resizable, vernon_base_dir + "applications/robot_simulator/imgui.ini", -1, vsync}),
       fsm_(BaseState), scene_("Scene") {
+    world_.addView<TransformHierarchy>();
     // imgui ini config setup
     GUI &gui = *getGUI();
     // bind little dog
@@ -176,12 +177,10 @@ RobotSim::RobotSim(bool vsync)
 
     file_browser->setSuffix(".obj;.stl;.gltf;.glb;.urdf;.sdf");
     file_browser->select_file_handler = [this](const std::string &path) {
-        if (path.find(".gltf") != std::string::npos || path.find(".glb") != std::string::npos) {
-            loadSceneDescriptionFile(path);
-        } else if (path.find(".urdf") != std::string::npos) {
+        if (path.find(".urdf") != std::string::npos) {
             loadRobotDescriptionFile(path);
         } else {
-            loadObjectFile(path);
+            loadModelFile(path);
         }
         updateHierarchy();
     };
@@ -343,26 +342,26 @@ void RobotSim::sceneSetup() {
     viewport_system_ = addSystem<ViewportSystem>(std::move(viewport).unwrap());
     simulation_system_ = addSystem<SimulationSystem>(&scene_);
     addDependency(simulation_system_, viewport_system_);
-    // loadObjectFile(vernon_base_dir + "assets/models/trees/trees9.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
-    // loadObjectFile(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/sphere/sphere.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/bunny.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/David328.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/Cat_head.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/Nefertiti_face.obj");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_hip_pitch_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_hip_roll_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_thigh_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_calf_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_ankle_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/base_link.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_hip_pitch_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_hip_roll_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_thigh_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_calf_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_ankle_1.stl");
+    // loadModelFile(vernon_base_dir + "assets/models/trees/trees9.obj");
+    // loadModelFile(vernon_base_dir + "assets/models/mary/Marry.obj");
+    // loadModelFile(vernon_base_dir + "assets/models/floor/floor.obj");
+    // loadModelFile(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj");
+    // loadModelFile(vernon_base_dir + "assets/models/sphere/sphere.obj");
+    // loadModelFile(vernon_base_dir + "assets/models/bunny.obj");
+    // loadModelFile(vernon_base_dir + "assets/models/David328.obj");
+    // loadModelFile(vernon_base_dir + "assets/models/Cat_head.obj");
+    // loadModelFile(vernon_base_dir + "assets/models/Nefertiti_face.obj");
+    // loadModelFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_hip_pitch_1.stl");
+    // loadModelFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_hip_roll_1.stl");
+    // loadModelFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_thigh_1.stl");
+    // loadModelFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_calf_1.stl");
+    // loadModelFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_ankle_1.stl");
+    // loadModelFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/base_link.stl");
+    // loadModelFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_hip_pitch_1.stl");
+    // loadModelFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_hip_roll_1.stl");
+    // loadModelFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_thigh_1.stl");
+    // loadModelFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_calf_1.stl");
+    // loadModelFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_ankle_1.stl");
 
     // setup window handler
     visual_window_->addMouseEventHandler([this](const MouseEvent &event) { fsm_.step<MouseEvent>(event); });
@@ -402,25 +401,11 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     loadProject();
 }
 
-void RobotSim::loadSceneDescriptionFile(const std::string &path) {
-    // load gltf scene
-    GLTFParser parser(path);
-    GLTFSceneAdaptor adaptor(parser.data());
-    auto added = adaptor.addToScene(&scene_);
-    if (!added) {
-        VLogging.getLogger("Editor").VError("cannot load {}: {}", path, added.unwrap_err());
-    }
-}
-
-void RobotSim::loadObjectFile(const std::string &path) {
-    Importer importer(path);
-    std::vector<std::shared_ptr<Object>> objects;
-    auto imported = importer >> objects;
-    if (!imported) {
-        VLogging.getLogger("Editor").VError("cannot load {}: {}", path, imported.unwrap_err());
-    }
-    for (auto &obj : objects) {
-        scene_.addObject(obj);
+void RobotSim::loadModelFile(const std::string &path) {
+    auto imported = importFile(path);
+    auto spawned = imported ? spawn(world_, imported.unwrap()) : Err(std::move(imported).unwrap_err());
+    if (!spawned) {
+        VLogging.getLogger("Editor").VError("cannot load {}: {}", path, spawned.unwrap_err());
     }
 }
 

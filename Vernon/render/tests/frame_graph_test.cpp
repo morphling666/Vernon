@@ -424,14 +424,13 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
 
 /// The mesh the mesh build makes of the one object of an OBJ file.
 std::shared_ptr<const geometry::SurfaceMesh> loadObj(const std::string &path) {
-    Object object;
-    auto loaded = ObjectLoader(path).loadMeshComponents(object);
+    auto loaded = importObj(path);
     EXPECT_TRUE(loaded) << loaded.unwrap_err();
-    if (!loaded || loaded.unwrap().size() != 1) {
+    if (!loaded || loaded.unwrap().nodes.front().renderers.size() != 1) {
         ADD_FAILURE() << path << " does not hold exactly one object";
         return std::make_shared<const geometry::SurfaceMesh>();
     }
-    return loaded.unwrap().front()->mesh().row().unwrap().get().value.mesh;
+    return loaded.unwrap().nodes.front().renderers.front().mesh.row().unwrap().get().value.mesh;
 }
 
 GeometryDesc wholeMesh(std::shared_ptr<const geometry::SurfaceMesh> mesh) {

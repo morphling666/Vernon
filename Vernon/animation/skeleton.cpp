@@ -1,79 +1,85 @@
 #include "skeleton.h"
+
 #include "physics_engine/jacobian_ik_qp.h"
-#include "scene/object.h"
+#include "scene/transform_hierarchy.h"
 
 using namespace vernon::physics::kinematics;
 
+namespace vernon {
 namespace {
 
-Eigen::Matrix4f parentWorldTransform(const vernon::physics::kinematics::KinematicGraph &kg, int child_bone_id,
-                                     bool use_rest_pose) {
-    const int parent_bone = kg.parentBone(child_bone_id);
-    if (parent_bone > 0) {
-        vernon::Object *parent = kg.getJointById(parent_bone);
-        if (parent != nullptr) {
-            return use_rest_pose ? parent->restFrame().getWorldTransform() : parent->getWorldTransform();
-        }
-    } else {
-        vernon::Object *world = kg.getBoneById(0);
-        if (world != nullptr) {
-            return use_rest_pose ? world->restFrame().getWorldTransform() : world->getWorldTransform();
-        }
-    }
-    return Eigen::Matrix4f::Identity();
+using world::Entity;
+
+/// The translation and rotation of a transform, without its scale.
+JointPose rigidPart(const SpaceTransform &transform) {
+    const auto channels = utils::nearestVectorScale(transform).expect("a joint's transform is invertible");
+    return JointPose::from(channels.rotation(), channels.translation()).expect("a joint's origin is finite");
 }
 
-/// \(T_{\mathrm{parent}}^{-1} T_{\mathrm{child}}\) in world: live pose or bind (\a use_rest_pose).
-Eigen::Matrix4f parentToChildTransform(const vernon::physics::kinematics::KinematicGraph &kg, int j_id,
-                                       bool use_rest_pose) {
-    vernon::Object *child = kg.getJointById(j_id);
-    if (child == nullptr) {
-        return Eigen::Matrix4f::Identity();
+/// Maps the joint's space to its parent joint's, or to world space for a root.
+SpaceTransform jointTransform(const world::World &world, Entity joint, bool root) {
+    const ParentFromLocal &local = world.get<ParentFromLocal>(joint)->get();
+    if (!root || !local.parent.valid()) {
+        return local.transform;
     }
-    const Eigen::Matrix4f Tp_w = parentWorldTransform(kg, j_id, use_rest_pose);
-    const Eigen::Matrix4f Tc_w = use_rest_pose ? child->restFrame().getWorldTransform() : child->getWorldTransform();
-    return Tp_w.inverse() * Tc_w;
+    return utils::compose(world.get<WorldFromLocal>(local.parent)->get().transform, local.transform);
 }
 
-/// Nearest rotation matrix (SO(3)) to \a m; strips non-uniform scale from Transform::getRelativeTransform()'s 3×3.
-Eigen::Matrix3f nearestRotation3f(const Eigen::Matrix3f &m) {
-    Eigen::JacobiSVD<Eigen::Matrix3f> svd(m, Eigen::ComputeFullU | Eigen::ComputeFullV);
-    Eigen::Matrix3f R = svd.matrixU() * svd.matrixV().transpose();
-    if (R.determinant() < 0.f) {
-        Eigen::Matrix3f U = svd.matrixU();
-        U.col(2) *= -1.f;
-        R = U * svd.matrixV().transpose();
+JointPose jointPose(const world::World &world, Entity joint, bool root) {
+    return rigidPart(jointTransform(world, joint, root));
+}
+
+void writeQuaternion(Eigen::VectorXd &config, int index, const Eigen::Matrix3d &rotation) {
+    Eigen::Quaterniond quat(rotation);
+    quat.normalize();
+    if (quat.w() < 0.0) {
+        quat.coeffs() *= -1.0;
     }
-    return R;
+    config(index) = quat.w();
+    config(index + 1) = quat.x();
+    config(index + 2) = quat.y();
+    config(index + 3) = quat.z();
 }
 
 } // namespace
-
-namespace vernon {
 
 Skeleton::Skeleton() {
     // bone 0
     kinematic_graph_.addBone("world");
 }
 
-void Skeleton::build(const std::unordered_map<Object *, Object *> &parent_map,
-                     const std::unordered_map<Object *, std::unordered_set<SkinComponent *>> &skins) {
-    for (auto &[child, parent] : parent_map) {
-        kinematic_graph_.addBone(child->name());
-        if (parent != nullptr) {
-            // child joint is spherical joint
-            kinematic_graph_.addJoint(parent->name(), child->name(), std::make_unique<SphericalJointParam>(), child);
-        } else {
-            // root joint is floating joint
-            kinematic_graph_.addJoint("world", child->name(), std::make_unique<FloatingJointParam>(), child);
+Result<Unit, std::string> Skeleton::build(const world::World &world, const std::vector<Joint> &joints) {
+    for (const Joint &joint : joints) {
+        const auto local = world.get<ParentFromLocal>(joint.entity);
+        if (!local) {
+            return Err("skeleton joint '" + joint.name + "' is not placed");
         }
-        child->setRestFrame(child->frame(), true);
+        if (joint.parent && local->get().parent != joints[*joint.parent].entity) {
+            return Err("skeleton joint '" + joint.name + "' is not in its parent joint's space");
+        }
+        if (!joint.parent && local->get().parent.valid() && !world.get<WorldFromLocal>(local->get().parent)) {
+            return Err("skeleton root '" + joint.name + "' sits in an unplaced space");
+        }
+    }
+    for (const Joint &joint : joints) {
+        kinematic_graph_.addBone(joint.name);
+    }
+    for (const Joint &joint : joints) {
+        const JointPose rest = jointPose(world, joint.entity, !joint.parent);
+        if (joint.parent) {
+            kinematic_graph_.addJoint(joint.name, joints[*joint.parent].name, joint.name,
+                                      std::make_unique<SphericalJointParam>(), rest);
+        } else {
+            kinematic_graph_.addJoint(joint.name, "world", joint.name, std::make_unique<FloatingJointParam>(), rest);
+        }
     }
     kinematic_graph_.finalize();
-    for (auto &[joint, skin] : skins) {
-        int joint_index = kinematic_graph_.getJointId(joint->name());
-        skins_[joint_index].insert(skin.begin(), skin.end());
+    joints_.assign(kinematic_graph_.boneCount(), Entity{});
+    for (const Joint &joint : joints) {
+        joints_[kinematic_graph_.getJointId(joint.name)] = joint.entity;
     }
+    rest_ = kinematic_graph_.localPoses(kinematic_graph_.restConfiguration());
+    return Ok(unit);
 }
 
 int Skeleton::jointCount() const { return kinematic_graph_.jointCount(); }
@@ -82,67 +88,33 @@ int Skeleton::getJointId(const std::string &name) const { return kinematic_graph
 
 const std::string &Skeleton::jointName(int index) const { return kinematic_graph_.jointName(index); }
 
-Object *Skeleton::getJoint(int joint_index) const { return kinematic_graph_.getJointById(joint_index); }
-
-const std::unordered_set<SkinComponent *> &Skeleton::skinsForJoint(int joint_index) const {
-    return skins_.at(joint_index);
+Entity Skeleton::getJoint(int joint_index) const {
+    return joint_index > 0 && joint_index < static_cast<int>(joints_.size()) ? joints_[joint_index] : Entity{};
 }
 
-Eigen::VectorXd Skeleton::extractConfiguration() const {
-    const physics::kinematics::KinematicGraph &kg = kinematic_graph_;
-    Eigen::VectorXd config = Eigen::VectorXd::Zero(kg.configLength());
-    const int bone_num = kg.boneCount();
-    for (int j_id = 1; j_id < bone_num; ++j_id) {
-        Object *child = kg.getJointById(j_id);
-        if (child == nullptr) {
-            continue;
-        }
-        // Joint-space delta uses parent→child frame: same convention as skinning / robot tree.
-        const Eigen::Matrix4f T_pc_curr = parentToChildTransform(kg, j_id, false);
-        const Eigen::Matrix4f T_pc_rest = parentToChildTransform(kg, j_id, true);
-        // getRelativeTransform() is Trans*Rot*Scale; the 3×3 block is R·diag(s), not a rotation. Using it inside
-        // T_rest^{-1}·T_curr poisons the quaternion; orthonormalize each side then build joint delta in SE(3).
-        const Eigen::Matrix3f R_curr = nearestRotation3f(T_pc_curr.block<3, 3>(0, 0));
-        const Eigen::Matrix3f R_rest = nearestRotation3f(T_pc_rest.block<3, 3>(0, 0));
-        // Featherstone body-frame: R_rel = R_rest * R_q ⇒ R_q = R_rest^T * R_curr.
-        const Eigen::Matrix3f R_joint = R_rest.transpose() * R_curr;
-        const Eigen::Vector3f p_curr = T_pc_curr.block<3, 1>(0, 3);
-        const Eigen::Vector3f p_rest = T_pc_rest.block<3, 1>(0, 3);
-
+Eigen::VectorXd Skeleton::extractConfiguration(const world::World &world) const {
+    const KinematicGraph &kg = kinematic_graph_;
+    Eigen::VectorXd config = kg.restConfiguration();
+    for (int j_id = 1; j_id < kg.boneCount(); ++j_id) {
         const JointParam *jp = kg.getJointParamById(j_id);
         if (jp == nullptr) {
             continue;
         }
+        const JointPose current = jointPose(world, joints_[j_id], kg.parentBone(j_id) == 0);
+        const Eigen::Matrix3d rest_rotation = rest_[j_id].rotation().matrix();
+        // Featherstone body-frame: R_rel = R_rest * R_q, so R_q = R_rest^T * R_curr.
+        const Eigen::Matrix3d joint_rotation = rest_rotation.transpose() * current.rotation().matrix();
         const int config_idx = kg.stateOffset(j_id).first;
         switch (jp->type()) {
-        case JointParamType::Spherical: {
-            Eigen::Quaternionf quat(R_joint);
-            quat.normalize();
-            if (quat.w() < 0.f) {
-                quat.coeffs() *= -1.f;
-            }
-            config(config_idx) = static_cast<double>(quat.w());
-            config(config_idx + 1) = static_cast<double>(quat.x());
-            config(config_idx + 2) = static_cast<double>(quat.y());
-            config(config_idx + 3) = static_cast<double>(quat.z());
+        case JointParamType::Spherical:
+            writeQuaternion(config, config_idx, joint_rotation);
             break;
-        }
-        case JointParamType::Floating: {
-            // Featherstone body-frame: R_rel = R_rest * R_q,
-            // p_rel = p_rest + R_rest * t_cfg  ⇒  t_cfg = R_rest^T * (p_curr - p_rest).
-            Eigen::Quaternionf quat(R_joint);
-            quat.normalize();
-            if (quat.w() < 0.f) {
-                quat.coeffs() *= -1.f;
-            }
-            const Eigen::Vector3f t_cfg = R_rest.transpose() * (p_curr - p_rest);
-            config(config_idx) = static_cast<double>(quat.w());
-            config(config_idx + 1) = static_cast<double>(quat.x());
-            config(config_idx + 2) = static_cast<double>(quat.y());
-            config(config_idx + 3) = static_cast<double>(quat.z());
-            config.segment<3>(config_idx + 4) = t_cfg.cast<double>();
+        case JointParamType::Floating:
+            // p_rel = p_rest + R_rest * t_cfg, so t_cfg = R_rest^T * (p_curr - p_rest).
+            writeQuaternion(config, config_idx, joint_rotation);
+            config.segment<3>(config_idx + 4) =
+                rest_rotation.transpose() * (current.translation() - rest_[j_id].translation());
             break;
-        }
         default:
             break;
         }
@@ -150,22 +122,24 @@ Eigen::VectorXd Skeleton::extractConfiguration() const {
     return config;
 }
 
-void Skeleton::publishSkinJointsUpdate() {
-    std::unordered_set<SkinComponent *> seen;
-    for (const auto &entry : skins_) {
-        for (SkinComponent *skin : entry.second) {
-            if (skin != nullptr && seen.insert(skin).second) {
-                skin->publish(SkinJointsUpdate{});
-            }
-        }
-    }
-}
-
-bool Skeleton::solveIK(const std::vector<physics::JacobianIkEffector> &effectors,
+bool Skeleton::solveIK(world::World &world, const std::vector<physics::JacobianIkEffector> &effectors,
                        const physics::JacobianIkQPOptions &options) {
-    Eigen::VectorXd config = extractConfiguration();
+    Eigen::VectorXd config = extractConfiguration(world);
     const bool ok = physics::solveJacobianPositionIkQP(kinematic_graph_, effectors, config, options);
-    publishSkinJointsUpdate();
+    const std::vector<JointPose> poses = kinematic_graph_.localPoses(config);
+    for (int j_id = 1; j_id < kinematic_graph_.boneCount(); ++j_id) {
+        const bool root = kinematic_graph_.parentBone(j_id) == 0;
+        const SpaceTransform current = jointTransform(world, joints_[j_id], root);
+        // What the transform has beyond its pose, such as a root's scale from the spaces above it, stays.
+        const SpaceTransform beyond_pose = utils::compose(SpaceTransform(rigidPart(current).inverse()), current);
+        SpaceTransform placed = utils::compose(SpaceTransform(poses[j_id]), beyond_pose);
+        ParentFromLocal local = world.get<ParentFromLocal>(joints_[j_id])->get();
+        if (root && local.parent.valid()) {
+            placed = utils::compose(utils::inverse(world.get<WorldFromLocal>(local.parent)->get().transform), placed);
+        }
+        local.transform = std::move(placed);
+        world.set(joints_[j_id], std::move(local)).expect("a skeleton joint is alive");
+    }
     return ok;
 }
 
@@ -197,7 +171,7 @@ int JointNameResolver::resolve(const std::string &source_name, const Skeleton &s
     }
 
     // 4. Try stripping prefixes on each target joint and compare
-    for (int joint = 0; joint < skeleton.jointCount(); ++joint) {
+    for (int joint = 1; joint <= skeleton.jointCount(); ++joint) {
         std::string stripped_target = stripPrefixes(skeleton.jointName(joint));
         if (stripped_target == stripped_source) {
             return joint;

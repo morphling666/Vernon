@@ -324,23 +324,26 @@ const PlanetActor::SiteMesh *PlanetActor::siteMesh(const std::string &label) {
     const auto [found, inserted] = site_meshes_.try_emplace(path);
     if (inserted) {
         GLTFParser parser(path);
-        GLTFSceneAdaptor adaptor(parser.data());
-        auto built = adaptor.buildAssetsData();
-        if (!built) {
-            VLogging.getLogger("Planet").VError("cannot load {}: {}", path, built.unwrap_err());
+        auto imported = GLTFImporter(parser.data()).import();
+        if (!imported) {
+            VLogging.getLogger("Planet").VError("cannot load {}: {}", path, imported.unwrap_err());
             return nullptr;
         }
+        const ImportedScene &scene = imported.unwrap();
         SiteMesh site;
         Eigen::AlignedBox3f bounds;
-        for (const auto &[object, component] : built.unwrap().nodes) {
-            if (component == nullptr || !component->mesh().valid()) {
-                continue;
+        for (usize index = 0; index < scene.nodes.size(); ++index) {
+            const Eigen::Matrix4f transform = utils::matrix(scene.rootFromLocal(index)).cast<f32>();
+            for (const ImportedRenderer &renderer : scene.nodes[index].renderers) {
+                site.nodes.push_back({renderer.name, renderer.mesh, renderer.materials, transform});
+                const Eigen::AlignedBox3f local = renderer.mesh.row()->get().value.bounds;
+                if (!local.isEmpty()) {
+                    const geometry::AxisAlignedBound3f node_bounds =
+                        geometry::AxisAlignedBound3f(local.min(), local.max()).getTransformed(transform);
+                    bounds.extend(node_bounds.minVertex());
+                    bounds.extend(node_bounds.maxVertex());
+                }
             }
-            site.nodes.push_back(
-                {component->name(), component->mesh(), component->materials(), component->worldTransform()});
-            const geometry::AxisAlignedBound3f node_bounds = component->getAxisAlignedBound();
-            bounds.extend(node_bounds.minVertex());
-            bounds.extend(node_bounds.maxVertex());
         }
         site.base_scale =
             terrainMeshBaseScale(label, bounds.isEmpty() ? Eigen::Vector3f::Zero() : Eigen::Vector3f(bounds.sizes()));
