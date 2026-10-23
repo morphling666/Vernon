@@ -2,7 +2,11 @@
 #define VERNON_PYTHON_GUI_H
 
 #include "arch/ui_system/application.h"
-#include "py_env.h"
+
+#include <nanobind/nanobind.h>
+
+#include <string>
+#include <unordered_map>
 
 namespace vernon {
 
@@ -24,30 +28,25 @@ private:
 };
 
 using PySystemHandle = int;
-using PyPluginHandle = int;
 class PySystem;
 
 class PyApplication {
 public:
     PyApplication() = default;
     void addGUI(std::string name, int width, int height, PyGUI *gui_wrapper);
-    // PyPluginHandle addPlugin(const py::list &deps, py::function create_ui);
-    PySystemHandle addSystem(const py::list &deps, float tick);
-    void setUpdateCallback(PySystemHandle system, py::function callback);
-    void setFixedUpdateCallback(PySystemHandle system, py::function callback);
+    PySystemHandle addSystem(const nanobind::list &deps, float tick);
+    void setUpdateCallback(PySystemHandle system, nanobind::callable callback);
+    void setFixedUpdateCallback(PySystemHandle system, nanobind::callable callback);
     void removeSystem(PySystemHandle system);
-    // void removePlugin(PySystemHandle plugin);
     void run();
-    /// Removes every system. Their Python callbacks may own objects that keep this application alive (a scene keeps
-    /// its GUI), so the application is freed only after this breaks that cycle.
+    /// Removes every system. Their Python callbacks may own objects that keep this application alive (a viewport
+    /// keeps the GUI its window is in), so the application is freed only after this breaks that cycle.
     void shutdown();
 
 private:
     Application app_;
     std::unordered_map<PySystemHandle, PySystem *> systems_;
-    // std::unordered_map<PyPluginHandle, py::function> create_ui_;
     PySystemHandle cur_system_id_{0};
-    // PyPluginHandle cur_plugin_id_{0};
 };
 
 } // namespace vernon

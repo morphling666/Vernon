@@ -1,6 +1,6 @@
 #include "gltf.h"
-#include "logger/logger.h"
 #include "utils/base64.h"
+#include "utils/format.hpp"
 
 using namespace std;
 using namespace Eigen;
@@ -666,7 +666,7 @@ void GLTFParser::parseJson(const std::filesystem::path &filename, const nlohmann
                 string bin_file = file_path.string() + "/" + raw_data;
                 ifstream bin(bin_file, ios::in | ios::binary);
                 if (!bin.is_open()) {
-                    VLogging.getLogger("GLTF").VError("bin file {} open failed!", bin_file);
+                    error_ = utils::format("cannot open buffer file {}", bin_file);
                     return;
                 }
                 char ch;
@@ -685,10 +685,18 @@ void GLTFParser::parseJson(const std::filesystem::path &filename, const nlohmann
     }
 }
 
+Result<GLTFData, std::string> GLTFParser::parse(const std::filesystem::path &filename) {
+    GLTFParser parser(filename);
+    if (parser.error_) {
+        return Err(std::move(*parser.error_));
+    }
+    return Ok(std::move(parser.data_));
+}
+
 GLTFParser::GLTFParser(const std::filesystem::path &filename) {
     fstream gltf(filename, std::ios::in | std::ios::binary);
     if (!gltf.is_open()) {
-        VLogging.getLogger("GLTF").VError("gltf file {} not found!", filename);
+        error_ = utils::format("cannot open {}", filename);
         return;
     }
     gltf.read((char *)&data_.header, sizeof(GLTFHeader));
@@ -702,7 +710,7 @@ GLTFParser::GLTFParser(const std::filesystem::path &filename) {
     nlohmann::json root;
     gltf >> root;
     if (gltf.fail()) {
-        VLogging.getLogger("GLTF").VError("parsing gltf file {} failed!", filename);
+        error_ = utils::format("cannot parse {}", filename);
         return;
     }
     parseJson(filename, root);

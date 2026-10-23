@@ -1,13 +1,35 @@
 import numpy as np
+from engine import api
 from engine.lib_loader import libvcore
 from engine.system import System
+
+# The viewport's size until its window reports one.
+_INITIAL_EXTENT = api.Extent(width=1280, height=720)
 
 
 class SceneSystem(System):
     def __init__(self, attach_gui):
         """A world drawn into a viewer window from its camera, under a sun."""
         super().__init__()
-        self._impl = libvcore.PyScene(attach_gui._impl)
+        self.world = api.world_create()
+        sun = api.spawn_part(
+            self.world,
+            "sun",
+            api.Entity(),
+            api.look_at([0, 0, 0], [0, 1, -1], [0, 0, 1]),
+        )
+        api.sunlight_set(
+            self.world, sun, api.Sunlight(radiance=[0.5, 0.5, 0.5])
+        )
+        self.camera = api.entity_create(self.world)
+        api.name_set_value(self.world, self.camera, "camera")
+        self.set_camera([0, -2, 0], [0, 0, 0], [0, 0, 1])
+        self.viewport = api.viewport_create(
+            self.world, _INITIAL_EXTENT, "cubemaps/skybox"
+        )
+        self._window = libvcore.PyViewportWindow(
+            "Visualizer", attach_gui._impl, self.viewport
+        )
 
     def set_camera(
         self,
@@ -19,7 +41,18 @@ class SceneSystem(System):
         far: float = 1000.0,
     ) -> None:
         """Places the camera at eye looking at focus, up toward its top."""
-        self._impl.setCamera(eye, focus, up, fov, near, far)
+        api.parent_from_local_set(
+            self.world,
+            self.camera,
+            api.ParentFromLocal(
+                parent=api.Entity(), transform=api.look_at(eye, focus, up)
+            ),
+        )
+        api.camera_lens_set(
+            self.world,
+            self.camera,
+            api.CameraLens(vertical_fov=fov, z_near=near, z_far=far),
+        )
 
     def update(self):
-        self._impl.render()
+        api.viewport_render(self.viewport, self.camera)

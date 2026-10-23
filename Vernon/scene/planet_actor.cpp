@@ -338,8 +338,8 @@ const PlanetActor::SiteMesh *PlanetActor::siteMesh(const std::string &label) {
         vernon_base_dir + "applications/robot/assets/props/meshes/product/" + terrainMeshFileName(label);
     const auto [found, inserted] = site_meshes_.try_emplace(path);
     if (inserted) {
-        GLTFParser parser(path);
-        auto imported = GLTFImporter(parser.data()).import();
+        auto imported =
+            GLTFParser::parse(path).and_then([](const GLTFData &data) { return GLTFImporter(data).import(); });
         if (!imported) {
             VLogging.getLogger("Planet").VError("cannot load {}: {}", path, imported.unwrap_err());
             return nullptr;

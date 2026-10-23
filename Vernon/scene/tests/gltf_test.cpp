@@ -48,8 +48,15 @@ GLTFData animatedNode(InterpolationType interpolation, const std::vector<f32> &t
 } // namespace
 
 TEST(GLTFTest, GLTFLoad) {
-    GLTFParser parser(vernon_base_dir + "assets/builtin/models/gltf/cave/cave.gltf");
-    EXPECT_FALSE(parser.data().gltfNode.empty());
+    auto parsed = GLTFParser::parse(vernon_base_dir + "assets/builtin/models/gltf/cave/cave.gltf");
+    ASSERT_TRUE(parsed) << parsed.unwrap_err();
+    EXPECT_FALSE(parsed.unwrap().gltfNode.empty());
+}
+
+TEST(GLTFTest, AMissingFileIsAnError) {
+    auto parsed = GLTFParser::parse(vernon_base_dir + "assets/tests/models/gltf/missing.gltf");
+    ASSERT_FALSE(parsed);
+    EXPECT_NE(parsed.unwrap_err().find("cannot open"), std::string::npos) << parsed.unwrap_err();
 }
 
 TEST(GLTFTest, CubicSplineOutputsHoldATangentValueTangentTriplePerKey) {

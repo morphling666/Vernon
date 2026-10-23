@@ -554,7 +554,9 @@ class PlanetActor:
     """
 
     def __init__(self, planet: Planet, scene: SceneSystem):
-        self._impl = libvcore.PyPlanetActor(planet._impl, scene._impl)
+        self._impl = libvcore.PyPlanetActor(
+            planet._impl, scene.world, scene.viewport, scene.camera
+        )
 
     def update(self, anchor: GlobalPosition) -> None:
         self._impl.update(anchor.latitude, anchor.longitude, anchor.altitude)

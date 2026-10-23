@@ -3,6 +3,8 @@
 
 #include "animation/animation.h"
 #include "render/texture/texture.h"
+#include "utils/option.hpp"
+#include "utils/result.hpp"
 #include <Eigen/Eigen>
 #include <filesystem>
 #include <fstream>
@@ -230,15 +232,17 @@ struct GLTFData {
 /// Does not build engine-native objects -- use GLTFImporter for that.
 class GLTFParser {
 public:
-    explicit GLTFParser(const std::filesystem::path &filename);
-
-    const GLTFData &data() const { return data_; }
+    /// The file's contents; a file that cannot be opened or parsed, or whose buffers cannot be read, is an error.
+    static Result<GLTFData, std::string> parse(const std::filesystem::path &filename);
 
 private:
+    explicit GLTFParser(const std::filesystem::path &filename);
+
     void parseBinaryFormat(const std::filesystem::path &filename, std::fstream &stream);
     void parseJson(const std::filesystem::path &filename, const nlohmann::json &root);
 
     GLTFData data_;
+    Option<std::string> error_;
 };
 
 } // namespace vernon

@@ -1,3 +1,4 @@
+#include "api/generated/vernon_api_python.h"
 #include "arch/ui_system/device_input.h"
 #include "src/py_asset.h"
 #include "src/py_event.h"
@@ -5,23 +6,24 @@
 #include "src/py_landscape.h"
 #include "src/py_planet_actor.h"
 #include "src/py_robot.h"
-#include "src/py_scene.h"
 #include "src/py_ui_element.h"
+#include "src/py_viewport_window.h"
 #include "utils/types.h"
-#include <pybind11/eigen.h>
-#include <pybind11/functional.h>
-#include <pybind11/pybind11.h>
-#include <pybind11/pytypes.h>
-#include <pybind11/stl.h>
+#include <nanobind/eigen/dense.h>
+#include <nanobind/nanobind.h>
+#include <nanobind/stl/function.h>
+#include <nanobind/stl/string.h>
+#include <nanobind/stl/tuple.h>
+#include <nanobind/stl/vector.h>
 
-namespace py = pybind11;
+namespace nb = nanobind;
 namespace vn = vernon;
 
-PYBIND11_MODULE(libvcore, m) {
-    m.def("validate_texture_asset", &vn::validateTextureAsset, py::arg("manifest_path"), py::arg("asset_root"),
-          py::call_guard<py::gil_scoped_release>());
+NB_MODULE(libvcore, m) {
+    m.def("validate_texture_asset", &vn::validateTextureAsset, nb::arg("manifest_path"), nb::arg("asset_root"),
+          nb::call_guard<nb::gil_scoped_release>());
 
-    py::enum_<vn::KeyboardModifier>(m, "KeyboardModifier")
+    nb::enum_<vn::KeyboardModifier>(m, "KeyboardModifier", nb::is_flag())
         .value("NoModifier", vn::NoModifier)
         .value("ShiftModifier", vn::ShiftModifier)
         .value("ControlModifier", vn::ControlModifier)
@@ -31,7 +33,7 @@ PYBIND11_MODULE(libvcore, m) {
         .value("NumLockModifier", vn::NumLockModifier)
         .export_values();
 
-    py::enum_<vn::Key>(m, "Key")
+    nb::enum_<vn::Key>(m, "Key")
         .value("Key_None", vn::Key_None)
         .value("Key_Tab", vn::Key_Tab)
         .value("Key_LeftArrow", vn::Key_LeftArrow)
@@ -190,14 +192,14 @@ PYBIND11_MODULE(libvcore, m) {
         .value("Key_COUNT", vn::Key_COUNT)
         .export_values();
 
-    py::enum_<vn::MouseButton>(m, "MouseButton")
+    nb::enum_<vn::MouseButton>(m, "MouseButton", nb::is_flag())
         .value("NoButton", vn::NoButton)
         .value("LeftButton", vn::LeftButton)
         .value("RightButton", vn::RightButton)
         .value("MiddleButton", vn::MiddleButton)
         .export_values();
 
-    py::enum_<vn::DeviceAction>(m, "DeviceAction")
+    nb::enum_<vn::DeviceAction>(m, "DeviceAction")
         .value("NoAction", vn::NoAction)
         .value("MousePress", vn::MousePress)
         .value("MouseMove", vn::MouseMove)
@@ -208,38 +210,40 @@ PYBIND11_MODULE(libvcore, m) {
         .value("ActionTrigger", vn::ActionTrigger)
         .export_values();
 
-    py::class_<vn::MouseEvent>(m, "MouseEvent")
-        .def_readonly("modifiers", &vn::MouseEvent::modifiers)
-        .def_readonly("buttons", &vn::MouseEvent::buttons)
-        .def_readonly("action", &vn::MouseEvent::action)
+    vn::api::python::bindGenerated(m.def_submodule("api", "The Engine C API."));
+
+    nb::class_<vn::MouseEvent>(m, "MouseEvent")
+        .def_ro("modifiers", &vn::MouseEvent::modifiers)
+        .def_ro("buttons", &vn::MouseEvent::buttons)
+        .def_ro("action", &vn::MouseEvent::action)
         .def("x", &vn::MouseEvent::x)
         .def("y", &vn::MouseEvent::y);
 
-    py::class_<vn::KeyboardEvent>(m, "KeyboardEvent")
-        .def_readonly("modifiers", &vn::KeyboardEvent::modifiers)
-        .def_readonly("key", &vn::KeyboardEvent::key)
-        .def_readonly("action", &vn::KeyboardEvent::action);
+    nb::class_<vn::KeyboardEvent>(m, "KeyboardEvent")
+        .def_ro("modifiers", &vn::KeyboardEvent::modifiers)
+        .def_ro("key", &vn::KeyboardEvent::key)
+        .def_ro("action", &vn::KeyboardEvent::action);
 
-    py::class_<vn::WheelEvent>(m, "WheelEvent").def("x", &vn::WheelEvent::x).def("y", &vn::WheelEvent::y);
-    py::class_<vn::PyEventBundle>(m, "PyEventBundle")
-        .def(py::init<>())
+    nb::class_<vn::WheelEvent>(m, "WheelEvent").def("x", &vn::WheelEvent::x).def("y", &vn::WheelEvent::y);
+    nb::class_<vn::PyEventBundle>(m, "PyEventBundle")
+        .def(nb::init<>())
         .def("subscribe", &vn::PyEventBundle::subscribe)
         .def("publish", &vn::PyEventBundle::publish)
         .def("unsubscribe", &vn::PyEventBundle::unsubscribe);
-    py::class_<vn::PyRobot>(m, "PyRobot")
-        // The scene must outlive the robot, which destroys its entities in the scene's world.
-        .def(py::init<vn::PyScene *>(), py::arg("scene") = nullptr, py::keep_alive<1, 2>())
-        .def("importFromURDF", &vn::PyRobot::importFromURDF)
+    nb::class_<vn::PyRobot>(m, "PyRobot")
+        // The world must outlive the robot, which destroys its entities in it.
+        .def(nb::init<const vn::api::python::World *>(), nb::arg("world").none() = nb::none(), nb::keep_alive<1, 2>())
+        .def("importFromURDF", &vn::PyRobot::importFromURDF, nb::arg("path"), nb::arg("flags") = 0)
         .def("degreeOfFreedom", &vn::PyRobot::degreeOfFreedom)
         .def("configLength", &vn::PyRobot::configLength)
         .def("computeJointTorqueRegressor", &vn::PyRobot::computeJointTorqueRegressor);
-    py::class_<vn::PyLandscape>(m, "PyLandscape")
-        .def(py::init<vn::f64, vn::u32, vn::u32>())
+    nb::class_<vn::PyLandscape>(m, "PyLandscape")
+        .def(nb::init<vn::f64, vn::u32, vn::u32>())
         .def("addPointsCloud", &vn::PyLandscape::addPointsCloud)
         .def("addMesh", &vn::PyLandscape::addMesh)
         .def("commit", &vn::PyLandscape::commit);
-    py::class_<vn::PyPlanet>(m, "PyPlanet")
-        .def(py::init<vn::f64, vn::u32, vn::u32, std::string>())
+    nb::class_<vn::PyPlanet>(m, "PyPlanet")
+        .def(nb::init<vn::f64, vn::u32, vn::u32, std::string>())
         .def("addPointsCloud", &vn::PyPlanet::addPointsCloud)
         .def("addMesh", &vn::PyPlanet::addMesh)
         .def("addMeshWithPayload", &vn::PyPlanet::addMeshWithPayload)
@@ -248,24 +252,22 @@ PYBIND11_MODULE(libvcore, m) {
         .def("commit", &vn::PyPlanet::commit)
         .def("commitTile", &vn::PyPlanet::commitTile)
         .def("bakeAncestors", &vn::PyPlanet::bakeAncestors);
-    py::class_<vn::PyScene>(m, "PyScene")
-        // The scene's GPU state must go before the GUI's application shuts the graphics runtime down.
-        .def(py::init<vn::PyGUI *>(), py::keep_alive<1, 2>())
-        .def("setCamera", &vn::PyScene::setCamera)
-        .def("render", &vn::PyScene::render);
-    py::class_<vn::PyPlanetActor>(m, "PyPlanetActor")
-        // The planet and the scene must outlive the actor, which destroys its entities in the scene's world.
-        .def(py::init<vn::PyPlanet *, vn::PyScene *>(), py::keep_alive<1, 2>(), py::keep_alive<1, 3>())
+    nb::class_<vn::PyPlanetActor>(m, "PyPlanetActor")
+        // The planet and the world must outlive the actor, which destroys its entities in the world.
+        .def(nb::init<vn::PyPlanet *, const vn::api::python::World &, const vn::api::python::Viewport &,
+                      VernonEngineEntity>(),
+             nb::arg("planet"), nb::arg("world"), nb::arg("viewport"), nb::arg("camera"), nb::keep_alive<1, 2>(),
+             nb::keep_alive<1, 3>())
         .def("update", &vn::PyPlanetActor::update)
         .def("setTileSelection", &vn::PyPlanetActor::setTileSelection)
         .def("tileCount", &vn::PyPlanetActor::tileCount);
-    py::class_<vn::PyGUI>(m, "PyGUI")
-        .def(py::init<>())
+    nb::class_<vn::PyGUI>(m, "PyGUI")
+        .def(nb::init<>())
         .def("addChild", &vn::PyGUI::addChild)
         .def("shouldClose", &vn::PyGUI::shouldClose)
         .def("update", &vn::PyGUI::update)
         .def("postUpdate", &vn::PyGUI::postUpdate);
-    py::class_<vn::PyUIElement>(m, "PyUIElement")
+    nb::class_<vn::PyUIElement>(m, "PyUIElement")
         .def("handle", &vn::PyUIElement::handle)
         .def("setMouseEventHandler", &vn::PyUIElement::setMouseEventHandler)
         .def("setKeyboardEventHandler", &vn::PyUIElement::setKeyboardEventHandler)
@@ -273,16 +275,21 @@ PYBIND11_MODULE(libvcore, m) {
         .def("addImage", &vn::PyUIElement::addImage)
         .def("addColor", &vn::PyUIElement::addColor)
         .def("clearVisual", &vn::PyUIElement::clearVisual);
-    py::class_<vn::PyText, vn::PyUIElement>(m, "PyText")
-        .def(py::init<std::string, vn::PyGUI *>())
+    nb::class_<vn::PyText, vn::PyUIElement>(m, "PyText")
+        .def(nb::init<std::string, vn::PyGUI *>())
         .def("setContent", &vn::PyText::setContent);
-    py::class_<vn::PyButton, vn::PyUIElement>(m, "PyButton").def(py::init<std::string, vn::PyGUI *>());
-    py::class_<vn::PyWindow, vn::PyUIElement>(m, "PyWindow").def(py::init<std::string, vn::PyGUI *>());
-    py::class_<vn::PyWidget, vn::PyUIElement>(m, "PyWidget").def(py::init<std::string, vn::PyGUI *>());
-    py::class_<vn::PyApplication>(m, "PyApplication")
-        .def(py::init<>())
+    nb::class_<vn::PyButton, vn::PyUIElement>(m, "PyButton").def(nb::init<std::string, vn::PyGUI *>());
+    nb::class_<vn::PyWindow, vn::PyUIElement>(m, "PyWindow").def(nb::init<std::string, vn::PyGUI *>());
+    nb::class_<vn::PyWidget, vn::PyUIElement>(m, "PyWidget").def(nb::init<std::string, vn::PyGUI *>());
+    nb::class_<vn::PyViewportWindow, vn::PyUIElement>(m, "PyViewportWindow")
+        // The window keeps the viewport it shows, and the viewport the GUI, so the viewport's GPU state goes before
+        // the GUI's application shuts the graphics runtime down.
+        .def(nb::init<std::string, vn::PyGUI *, const vn::api::python::Viewport &>(), nb::arg("name"), nb::arg("gui"),
+             nb::arg("viewport"), nb::keep_alive<1, 4>(), nb::keep_alive<4, 3>());
+    nb::class_<vn::PyApplication>(m, "PyApplication")
+        .def(nb::init<>())
         // The application owns the GUI that the PyGUI wraps.
-        .def("addGUI", &vn::PyApplication::addGUI, py::keep_alive<5, 1>())
+        .def("addGUI", &vn::PyApplication::addGUI, nb::keep_alive<5, 1>())
         .def("addSystem", &vn::PyApplication::addSystem)
         .def("setUpdateCallback", &vn::PyApplication::setUpdateCallback)
         .def("setFixedUpdateCallback", &vn::PyApplication::setFixedUpdateCallback)

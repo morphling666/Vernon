@@ -3,16 +3,16 @@
 
 namespace vernon {
 
-void PyUIElement::setMouseEventHandler(py::function callback) {
+void PyUIElement::setMouseEventHandler(nanobind::callable callback) {
     element_->subscribe<MouseEvent>([callback = std::move(callback)](const MouseEvent &event) { callback(event); });
 }
 
-void PyUIElement::setKeyboardEventHandler(py::function callback) {
+void PyUIElement::setKeyboardEventHandler(nanobind::callable callback) {
     element_->subscribe<KeyboardEvent>(
         [callback = std::move(callback)](const KeyboardEvent &event) { callback(event); });
 }
 
-void PyUIElement::setWheelEventHandler(py::function callback) {
+void PyUIElement::setWheelEventHandler(nanobind::callable callback) {
     element_->subscribe<WheelEvent>([callback = std::move(callback)](const WheelEvent &event) { callback(event); });
 }
 

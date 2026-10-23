@@ -1,28 +1,40 @@
 #include "py_planet_actor.h"
 
+#include "api/generated/vernon_api_cpp.h"
 #include "asset/asset_service.h"
 
 #include <stdexcept>
 
 namespace vernon {
 
-PyPlanetActor::PyPlanetActor(PyPlanet *planet, PyScene *scene) : scene_(scene) {
+PyPlanetActor::PyPlanetActor(PyPlanet *planet, const api::python::World &world, const api::python::Viewport &viewport,
+                             VernonEngineEntity camera)
+    : viewport_(viewport.handle().bits), camera_(api::fromC(camera)) {
+    auto found = api::worldTable().find(world.handle().bits, "world");
+    if (!found) {
+        throw std::runtime_error(found.unwrap_err().message);
+    }
+    world_ = &found.unwrap().get();
     auto material = asset::AssetService::load<render::material::MaterialInstance>(asset::AssetId("materials/terrain"));
     if (!material) {
         throw std::runtime_error(material.unwrap_err());
     }
-    actor_ = std::make_unique<PlanetActor>(&planet->getPlanet(), &scene->getWorld(), material.unwrap().shared());
+    actor_ = std::make_unique<PlanetActor>(&planet->getPlanet(), world_, material.unwrap().shared());
 }
 
 void PyPlanetActor::update(f64 lat, f64 lon, f64 alt) {
     const GlobalPosition anchor{lat, lon, alt};
     Result<Unit, std::string> updated = Ok(Unit{});
     if (tile_selection_.empty()) {
-        auto placed = Camera::cast(scene_->getWorld(), scene_->camera());
+        auto viewport = api::viewportTable().find(viewport_, "viewport");
+        if (!viewport) {
+            throw std::runtime_error(viewport.unwrap_err().message);
+        }
+        auto placed = Camera::cast(*world_, camera_);
         if (!placed) {
             throw std::runtime_error(placed.unwrap_err());
         }
-        auto camera = terrainCamera(placed.unwrap(), scene_->extent());
+        auto camera = terrainCamera(placed.unwrap(), viewport.unwrap().get().extent());
         if (!camera) {
             throw std::runtime_error(camera.unwrap_err());
         }

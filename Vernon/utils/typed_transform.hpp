@@ -33,6 +33,28 @@ enum class TransformError : u8 {
     SingularLinear,
 };
 
+inline const char *describe(TransformError error) {
+    switch (error) {
+    case TransformError::InvalidRotation:
+        return "the rotation is not orthonormal with determinant 1";
+    case TransformError::NonFiniteTranslation:
+        return "the translation is not finite";
+    case TransformError::NonFiniteScale:
+        return "the scale is not finite";
+    case TransformError::NonPositiveScale:
+        return "the scale is not positive";
+    case TransformError::ZeroScale:
+        return "a scale is zero";
+    case TransformError::NonFiniteLinear:
+        return "the linear map is not finite";
+    case TransformError::NonFiniteDeterminant:
+        return "the linear map's determinant is not finite";
+    case TransformError::SingularLinear:
+        return "the linear map is singular";
+    }
+    return "an unknown transform error";
+}
+
 template <typename T, int N> class AffineTransform;
 
 namespace detail {

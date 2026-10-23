@@ -1,14 +1,18 @@
 #include "py_robot.h"
-#include "py_scene.h"
+#include "api/generated/vernon_api_cpp.h"
 #include "robotics/urdf_loader.h"
 #include "scene/transform_hierarchy.h"
 #include <stdexcept>
 
 namespace vernon {
 
-PyRobot::PyRobot(PyScene *scene) {
-    if (scene != nullptr) {
-        world_ = &scene->getWorld();
+PyRobot::PyRobot(const api::python::World *world) {
+    if (world != nullptr) {
+        auto found = api::worldTable().find(world->handle().bits, "world");
+        if (!found) {
+            throw std::runtime_error(found.unwrap_err().message);
+        }
+        world_ = &found.unwrap().get();
         return;
     }
     own_world_ = std::make_unique<world::World>();

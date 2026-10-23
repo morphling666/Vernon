@@ -22,14 +22,14 @@ DockSpace &PyGUI::getDockSpace() { return *dock_space_; }
 class PySystem : public SystemBase {
 public:
     PySystem(Duration tick = 20ms) { tick_interval = tick; }
-    void setUpdateCallback(py::function callback) { update_callback_ = std::move(callback); }
-    void setFixedUpdateCallback(py::function callback) { fixed_update_callback_ = std::move(callback); }
+    void setUpdateCallback(nanobind::callable callback) { update_callback_ = std::move(callback); }
+    void setFixedUpdateCallback(nanobind::callable callback) { fixed_update_callback_ = std::move(callback); }
     void update() override { update_callback_(); }
     void fixedUpdate() override { fixed_update_callback_(); }
 
 private:
-    py::function update_callback_;
-    py::function fixed_update_callback_;
+    nanobind::callable update_callback_;
+    nanobind::callable fixed_update_callback_;
 };
 
 void PyApplication::addGUI(std::string name, int width, int height, PyGUI *gui_wrapper) {
@@ -37,23 +37,23 @@ void PyApplication::addGUI(std::string name, int width, int height, PyGUI *gui_w
     gui_wrapper->setGUI(&gui, gui.buildDockSpace());
 }
 
-PySystemHandle PyApplication::addSystem(const py::list &deps, float tick) {
+PySystemHandle PyApplication::addSystem(const nanobind::list &deps, float tick) {
     systems_[cur_system_id_] = app_.addSystem<PySystem>(Duration(tick));
-    for (const auto &handle : deps) {
-        int id = handle.cast<int>();
+    for (const nanobind::handle handle : deps) {
+        const int id = nanobind::cast<int>(handle);
         app_.addDependency(systems_[id], systems_[cur_system_id_]);
     }
     return cur_system_id_++;
 }
 
-void PyApplication::setUpdateCallback(PySystemHandle system, py::function callback) {
+void PyApplication::setUpdateCallback(PySystemHandle system, nanobind::callable callback) {
     auto iter = systems_.find(system);
     if (iter != systems_.end()) {
         iter->second->setUpdateCallback(std::move(callback));
     }
 }
 
-void PyApplication::setFixedUpdateCallback(PySystemHandle system, py::function callback) {
+void PyApplication::setFixedUpdateCallback(PySystemHandle system, nanobind::callable callback) {
     auto iter = systems_.find(system);
     if (iter != systems_.end()) {
         iter->second->setFixedUpdateCallback(std::move(callback));

@@ -12,8 +12,7 @@ namespace vernon {
 Result<ImportedScene, std::string> importFile(const std::filesystem::path &path) {
     const std::filesystem::path extension = path.extension();
     if (extension == ".gltf" || extension == ".glb") {
-        GLTFParser parser(path);
-        return GLTFImporter(parser.data()).import();
+        return GLTFParser::parse(path).and_then([](const GLTFData &data) { return GLTFImporter(data).import(); });
     }
     if (extension == ".obj") {
         return importObj(path);

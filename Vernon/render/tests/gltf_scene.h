@@ -5,7 +5,7 @@
 #include "animation/skin_animation_system.h"
 #include "arch/ecs/system.h"
 #include "physics_engine/jacobian_ik_qp.h"
-#include "scene/gltf_adaptor.h"
+#include "scene/importer.h"
 #include "scene/transform_hierarchy.h"
 
 #include <gtest/gtest.h>
@@ -16,8 +16,7 @@ namespace vernon::render::testing {
 
 /// Spawns the file into `world`; its skeletons and clips go to `animation`.
 inline void loadGLTF(world::World &world, SkinAnimationSystem &animation, const std::string &path) {
-    GLTFParser parser(path);
-    auto imported = GLTFImporter(parser.data()).import();
+    auto imported = importFile(path);
     ASSERT_TRUE(imported) << imported.unwrap_err();
     auto spawned = spawn(world, imported.unwrap());
     ASSERT_TRUE(spawned) << spawned.unwrap_err();
@@ -32,8 +31,7 @@ inline void loadGLTF(world::World &world, SkinAnimationSystem &animation, const 
 
 /// Adds the file's animations to the skeletons `animation` already plays; its meshes are discarded.
 inline void loadAnimationOnly(SkinAnimationSystem &animation, const std::string &path) {
-    GLTFParser parser(path);
-    auto imported = GLTFImporter(parser.data()).import();
+    auto imported = importFile(path);
     ASSERT_TRUE(imported) << imported.unwrap_err();
     animation.addAnimationClips(bindClips(imported.unwrap(), animation.getSkeletons()));
 }

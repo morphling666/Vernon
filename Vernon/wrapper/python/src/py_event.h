@@ -1,8 +1,12 @@
 #ifndef VERNON_PYTHON_EVENT_H
 #define VERNON_PYTHON_EVENT_H
 
-#include "py_env.h"
+#include <nanobind/nanobind.h>
+
+#include <functional>
 #include <queue>
+#include <string>
+#include <unordered_map>
 
 namespace vernon {
 
@@ -11,12 +15,12 @@ public:
     PyEventBundle() = default;
 
     /// \brief register event handler for target, if event happen, handler will be called
-    void subscribe(const std::string &event_name, std::function<void(const py::object &)> handler,
+    void subscribe(const std::string &event_name, std::function<void(const nanobind::object &)> handler,
                    PyEventBundle *target) {
         target_handler_[event_name][target] = std::move(handler);
     }
     /// \brief publish event, any target registered handler will be called
-    void publish(const std::string &event_name, const py::object &event) {
+    void publish(const std::string &event_name, const nanobind::object &event) {
         if (target_handler_.count(event_name)) {
             for (auto &handle : target_handler_[event_name]) {
                 handle.second(event);
@@ -44,7 +48,7 @@ public:
     }
 
 private:
-    std::unordered_map<std::string, std::unordered_map<PyEventBundle *, std::function<void(const py::object &)>>>
+    std::unordered_map<std::string, std::unordered_map<PyEventBundle *, std::function<void(const nanobind::object &)>>>
         target_handler_;
     std::queue<std::function<void()>> action_queue_;
 };

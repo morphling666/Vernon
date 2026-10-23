@@ -1,20 +1,19 @@
 #ifndef VERNON_PYTHON_ROBOT_H
 #define VERNON_PYTHON_ROBOT_H
 
+#include "api/generated/vernon_api_python.h"
 #include "robotics/robot.h"
 #include "world/world.h"
 #include <memory>
 
 namespace vernon {
 
-class PyScene;
-
-/// A robot in a scene's world, where it is drawn, or without a scene in an undrawn world of its own. Either way its
-/// URDF materials need the asset service a GUI starts. The scene must outlive the robot, which destroys its entities
-/// in the scene's world.
+/// A robot in a world, where viewports of it draw it, or without one in an undrawn world of its own. Either way its
+/// URDF materials need the asset service a GUI starts. The world must outlive the robot, which destroys its entities
+/// in it.
 class PyRobot {
 public:
-    explicit PyRobot(PyScene *scene = nullptr);
+    explicit PyRobot(const api::python::World *world = nullptr);
     ~PyRobot();
     PyRobot(const PyRobot &) = delete;
     PyRobot &operator=(const PyRobot &) = delete;
@@ -30,7 +29,7 @@ public:
 private:
     robotics::Robot &robot();
 
-    // Null when the robot is in a scene's world.
+    // Null when the robot is in a given world.
     std::unique_ptr<world::World> own_world_;
     world::World *world_;
     std::unique_ptr<robotics::Robot> robot_;

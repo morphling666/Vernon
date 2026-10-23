@@ -11,7 +11,7 @@ class ArticulationSimBody:
     def __init__(self, name, scene=None):
         """Drawn in scene's world when given, else in an undrawn one."""
         self.name = name
-        self._impl = libvcore.PyRobot(None if scene is None else scene._impl)
+        self._impl = libvcore.PyRobot(None if scene is None else scene.world)
 
     def import_from_urdf(self, path, flag=BaseJointType.FixedBase):
         self._impl.importFromURDF(path, flag.value)

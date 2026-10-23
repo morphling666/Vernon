@@ -151,7 +151,11 @@ find_package(OpenCV REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(NLopt CONFIG REQUIRED)
 find_package(assimp CONFIG REQUIRED)
-find_package(pybind11 REQUIRED)
+find_package(
+    Python 3
+    COMPONENTS Interpreter Development.Module
+    REQUIRED)
+find_package(nanobind CONFIG REQUIRED)
 find_package(symengine CONFIG REQUIRED)
 find_package(lua REQUIRED)
 find_package(sol2 REQUIRED)
@@ -298,17 +302,6 @@ if(WIN32)
                ${OPENGL_LIBRARIES})
 
     message(OPENGL_LIBRARIES="${OPENGL_LIBRARIES}")
-
-    if(IS_DESKTOP)
-        pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
-        target_link_libraries(libvcore PRIVATE VCore)
-        set_target_properties(
-            libvcore
-            PROPERTIES LIBRARY_OUTPUT_DIRECTORY_DEBUG ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-                       LIBRARY_OUTPUT_DIRECTORY_RELEASE ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-                       LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-                       LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
-    endif()
 elseif(APPLE)
     # link_directories(${IPOPT_LIBRARIES})
     add_library(
@@ -395,13 +388,6 @@ elseif(APPLE)
     message(STATUS "${tinyxml2_SOURCE_DIR}")
     message(STATUS "${googletest_SOURCE_DIR}")
     message(STATUS "${OpenCV_INCLUDE_DIRS}")
-
-    if(IS_DESKTOP)
-        pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
-        target_link_libraries(libvcore PRIVATE VCore)
-        set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY
-                                                  ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
-    endif()
 elseif(UNIX)
 
     add_library(
@@ -434,9 +420,6 @@ elseif(UNIX)
                ${OpenCV_LIBS}
                ${OPENGL_LIBRARIES})
     message(STATUS OPENGL_LIBRARIES="${OPENGL_LIBRARIES}")
-    pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
-    target_link_libraries(libvcore PUBLIC VCore)
-    set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
 endif()
 
 include(cmake/IncludeProgram.cmake)
@@ -545,14 +528,36 @@ target_link_libraries(
 target_compile_definitions(VCore PRIVATE VERNON_COOKED_ASSET_DIR="${VERNON_COOKED_ASSET_DIR}/")
 target_link_libraries(VCore PRIVATE CDT::CDT)
 
+add_subdirectory(Vernon/api)
 add_subdirectory(applications/robot_simulator)
+
+if(IS_DESKTOP)
+    # One module: a second copy of the engine would duplicate its registries. NB_STATIC links nanobind into it.
+    nanobind_add_module(
+        libvcore
+        NB_STATIC
+        ${WRAPPER_SOURCE}
+        ${BINDING_SOURCE}
+        Vernon/api/python_support.cpp
+        Vernon/api/generated/vernon_api_nanobind.cpp)
+    target_link_libraries(libvcore PRIVATE VernonApi)
+    foreach(
+        config IN
+        ITEMS DEBUG
+              RELEASE
+              RELWITHDEBINFO
+              MINSIZEREL)
+        set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY_${config}
+                                                  ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
+    endforeach()
+    set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
+endif()
 
 # create target for Makefile, eg. make lib, make editor and etc.
 if(IS_DESKTOP)
-    # desktop using pybind
     add_custom_target(lib DEPENDS libvcore)
 else()
-    # mobile,wasm should not use pybind
+    # Mobile and wasm builds have no Python module.
     add_custom_target(lib DEPENDS VCore)
 endif()
 
@@ -595,6 +600,7 @@ add_subdirectory(Vernon/math/tests)
 add_subdirectory(Vernon/editor/tests)
 add_subdirectory(Vernon/procedual_generator/tests)
 add_subdirectory(Vernon/world/tests)
+add_subdirectory(Vernon/api/tests)
 
 # create tests target for Makefile
 add_custom_target(
@@ -613,4 +619,5 @@ add_custom_target(
             RoboticsUnitTests
             SceneUnitTests
             MathUnitTests
-            ProcedualGeneratorUnitTests)
+            ProcedualGeneratorUnitTests
+            ApiUnitTests)
