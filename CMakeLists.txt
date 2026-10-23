@@ -424,8 +424,8 @@ endif()
 
 include(cmake/IncludeProgram.cmake)
 
-# Cooked built-ins mirror assets/builtin/ under the build tree; createEngineAssetConfig() mounts both roots, and
-# duplicate asset ids across them are rejected.
+# Cooked built-ins mirror assets/builtin/ under the build tree, the models in builtin_models/; createEngineAssetConfig()
+# mounts every root, and duplicate asset ids across them are rejected.
 set(VERNON_COOKED_ASSET_DIR "${CMAKE_BINARY_DIR}/assets")
 set(VERNON_SHADER_LIBRARY "${CMAKE_SOURCE_DIR}/frontend/python/engine/render/shader")
 file(
@@ -527,6 +527,40 @@ target_link_libraries(
            VernonWorld)
 target_compile_definitions(VCore PRIVATE VERNON_COOKED_ASSET_DIR="${VERNON_COOKED_ASSET_DIR}/")
 target_link_libraries(VCore PRIVATE CDT::CDT)
+
+if(NOT CMAKE_CROSSCOMPILING)
+    add_executable(VernonModelCooker Vernon/scene/tools/cook_models_main.cpp)
+    target_link_libraries(VernonModelCooker PRIVATE VCore)
+    if(WIN32)
+        add_custom_command(
+            TARGET VernonModelCooker
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:osqp> $<TARGET_FILE_DIR:VernonModelCooker>)
+    endif()
+    add_executable(VernonWorldBenchmark Vernon/scene/tools/world_benchmark_main.cpp)
+    target_link_libraries(VernonWorldBenchmark PRIVATE VCore)
+    if(WIN32)
+        add_custom_command(
+            TARGET VernonWorldBenchmark
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:osqp> $<TARGET_FILE_DIR:VernonWorldBenchmark>)
+    endif()
+endif()
+include(cmake/VernonModelAssets.cmake)
+# Its own root: the model cook prunes cooked textures, which the texture cook writes into builtin/.
+vernon_add_model_assets(
+    VernonBuiltinModels
+    SOURCE_ROOTS
+    "${CMAKE_SOURCE_DIR}/assets/builtin/models"
+    "${CMAKE_SOURCE_DIR}/assets/builtin/robotics/urdf"
+    OUTPUT_DIRECTORY
+    "${VERNON_COOKED_ASSET_DIR}/builtin_models"
+    MATERIAL_ROOTS
+    "${CMAKE_SOURCE_DIR}/assets/builtin")
+# What mounts the engine's built-in roots (createEngineAssetConfig) links this rather than VCore, so the models it
+# mounts are cooked first.
+add_library(VernonEngine INTERFACE)
+target_link_libraries(VernonEngine INTERFACE VCore VernonBuiltinModels)
 
 add_subdirectory(Vernon/api)
 add_subdirectory(applications/robot_simulator)

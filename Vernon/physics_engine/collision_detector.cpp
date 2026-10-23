@@ -1,6 +1,7 @@
 #include "collision_detector.h"
 #include "articulation.h"
 #include "geometry/common/spatial_hashing.h"
+#include "physics_traits.h"
 #include "scene/transform_hierarchy.h"
 
 namespace vernon {
@@ -18,10 +19,6 @@ struct Proxy {
             [](const auto &placed) { return *placed.bound().template get<geometry::SphereBound<f32, 3>>(); }, shape);
     }
 };
-
-bool isBody(const world::World &world, world::Entity entity) {
-    return world.has<RigidMotion>(entity) || world.has<PointMotion>(entity) || world.has<Articulation>(entity);
-}
 
 } // namespace
 
@@ -50,7 +47,8 @@ geometry::CollisionResult3f collide(const PlacedShape &a, const PlacedShape &b) 
 
 Option<world::Entity> colliderBody(const world::World &world, world::Entity collider) {
     world::Entity entity = collider;
-    while (!isBody(world, entity)) {
+    // Not `Body::cast`: the walk runs per collider per step, and a rejection builds a message.
+    while (!Body::admits(world, entity)) {
         const auto local = world.get<ParentFromLocal>(entity);
         if (!local || !world.alive(local->get().parent)) {
             return none;
@@ -63,17 +61,17 @@ Option<world::Entity> colliderBody(const world::World &world, world::Entity coll
 Result<std::vector<ColliderContact>, std::string> detectContacts(world::World &world) {
     std::vector<Proxy> proxies;
     Option<std::string> error;
-    world.each<Collider, WorldFromLocal>(
-        [&](world::Entity entity, const Collider &collider, const WorldFromLocal &world_from_local) {
-            const auto pose = transformAs<ColliderPose>(world_from_local.transform);
-            if (!pose) {
-                if (!error) {
-                    error = "collider " + world::describe(entity) + " is not placed by a rigid transform";
-                }
-                return;
+    PlacedCollider::each(world, [&](const PlacedCollider &placed) {
+        auto pose = placed.worldFromCollider();
+        if (!pose) {
+            if (!error) {
+                error = std::move(pose).unwrap_err();
             }
-            proxies.push_back({entity, colliderBody(world, entity), placeShape(collider, pose->get())});
-        });
+            return;
+        }
+        proxies.push_back(
+            {placed.entity(), colliderBody(world, placed.entity()), placeShape(placed.collider(), pose.unwrap())});
+    });
     if (error) {
         return Err(std::move(*error));
     }

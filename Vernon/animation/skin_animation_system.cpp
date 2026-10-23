@@ -33,6 +33,12 @@ void SkinAnimationSystem::addAnimationClips(std::vector<AnimationClip> clips) {
     clips_.insert(clips_.end(), std::make_move_iterator(clips.begin()), std::make_move_iterator(clips.end()));
 }
 
+AnimationClip *SkinAnimationSystem::findClip(const std::string &name) {
+    const auto found =
+        std::find_if(clips_.begin(), clips_.end(), [&](const AnimationClip &clip) { return clip.name == name; });
+    return found != clips_.end() ? &*found : nullptr;
+}
+
 int SkinAnimationSystem::clipCount() const { return static_cast<int>(clips_.size()); }
 
 int SkinAnimationSystem::activeClipIndex() const { return active_clip_; }
@@ -66,13 +72,10 @@ bool SkinAnimationSystem::looping() const { return looping_; }
 void SkinAnimationSystem::setLooping(bool loop) { looping_ = loop; }
 
 void SkinAnimationSystem::update() {
+    // The clip starts on the first frame there is one to play, not when the system does.
     if (skeletons_.empty() || clips_.empty()) {
         return;
     }
-    if (active_clip_ < 0 || active_clip_ >= static_cast<int>(clips_.size())) {
-        return;
-    }
-
     if (!start_time_) {
         start_time_ = frameTime();
     }
@@ -91,19 +94,16 @@ struct AnimatedChannels {
 } // namespace
 
 void SkinAnimationSystem::evaluateSkin(float time_stamp) {
+    if (skeletons_.empty() || active_clip_ < 0 || active_clip_ >= static_cast<int>(clips_.size())) {
+        return;
+    }
     const auto &clip = clips_[active_clip_];
     const auto &key_frames = clip.key_frames;
 
-    // compute clip duration and apply looping
-    if (looping_ && !key_frames.empty()) {
-        float duration = 0.0F;
-        for (const auto &key_frame : key_frames) {
-            if (!key_frame.timeStamp.empty()) {
-                duration = std::max(duration, key_frame.timeStamp.back());
-            }
-        }
-        if (duration > 0.0F) {
-            time_stamp = std::fmod(time_stamp, duration);
+    if (looping_) {
+        const float length = duration(clip);
+        if (length > 0.0F) {
+            time_stamp = std::fmod(time_stamp, length);
         }
     }
 

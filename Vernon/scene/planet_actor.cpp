@@ -1,9 +1,8 @@
 #include "scene/planet_actor.h"
 
 #include "env.h"
-#include "geometry/common/bound.hpp"
 #include "logger/logger.h"
-#include "scene/gltf_adaptor.h"
+#include "scene/model_asset_providers.h"
 #include "scene/render_records.h"
 #include "scene/transform_hierarchy.h"
 
@@ -79,21 +78,6 @@ f32 terrainMeshBaseScale(const std::string &label, const Eigen::Vector3f &aabb_s
 }
 
 constexpr f32 min_skirt_depth = 5.0F;
-
-/// The height at tile uv (u, v) in [0, 1]^2 of per-cell `heights`, indexed (u, v): bilinear between cell centers and
-/// clamped to the edge cells, as a linear clamp-to-edge texture fetch would.
-f32 sampleTileHeight(const Eigen::MatrixXf &heights, f64 u, f64 v) {
-    const auto axis = [](f64 coordinate, Eigen::Index cells) {
-        const f64 texel = std::clamp((coordinate * static_cast<f64>(cells)) - 0.5, 0.0, static_cast<f64>(cells - 1));
-        const auto first = static_cast<Eigen::Index>(std::floor(texel));
-        return std::tuple{first, std::min<Eigen::Index>(first + 1, cells - 1), texel - static_cast<f64>(first)};
-    };
-    const auto [u0, u1, s] = axis(u, heights.rows());
-    const auto [v0, v1, t] = axis(v, heights.cols());
-    const f64 near = ((1.0 - s) * heights(u0, v0)) + (s * heights(u1, v0));
-    const f64 far = ((1.0 - s) * heights(u0, v1)) + (s * heights(u1, v1));
-    return static_cast<f32>(((1.0 - t) * near) + (t * far));
-}
 
 /// The face point (a, b) of the center of cell (u, v) on a face of `tiles` cells per side.
 Eigen::Vector2d cellCenter(f64 u, f64 v, f64 tiles) {
@@ -180,6 +164,24 @@ Option<world::Entity> PlanetActor::tileEntity(u32 fid, const utils::QuadNodeInde
 std::vector<world::Entity> PlanetActor::siteEntities(u32 fid, const utils::QuadNodeIndex &index) const {
     const auto found = tiles_.find({fid, planet_->getTileFlattenId(fid, index)});
     return found != tiles_.end() ? found->second.sites : std::vector<world::Entity>{};
+}
+
+Result<f64, std::string> PlanetActor::groundHeight(f64 east, f64 north) const {
+    // A planet has a positive radius, so only an actor that never drew has its anchor at the planet's center.
+    if (anchor_ecef_.isZero()) {
+        return Err(std::string("the planet has drawn around no anchor yet"));
+    }
+    // The terrain is sampled along the direction through the point at the height the previous sample found; each
+    // sample shrinks the error by the terrain's slope times the distance from the anchor over the radius.
+    constexpr i32 samples = 2;
+    f64 height = 0.0;
+    for (i32 sample = 0; sample < samples; ++sample) {
+        const Eigen::Vector3d direction =
+            (anchor_ecef_ + (enu_basis_ * Eigen::Vector3d(east, north, height))).normalized();
+        const Eigen::Vector3d surface = direction * (planet_->radius() + planet_->sampleHeight(direction));
+        height = enu_basis_.col(2).dot(surface - anchor_ecef_);
+    }
+    return Ok(height);
 }
 
 Result<Unit, std::string> PlanetActor::update(const GlobalPosition &anchor, const TerrainCamera &camera) {
@@ -314,7 +316,9 @@ void PlanetActor::spawnSites(TileEntry &entry, u32 fid, const utils::QuadNodeInd
                 continue;
             }
             // Assets stand on +y and face +z (glTF); a site faces its yaw, counterclockwise from east.
-            const Eigen::Vector3d heading = (std::cos(meta.yaw) * enu.col(0)) + (std::sin(meta.yaw) * enu.col(1));
+            // In f32, cos and sin are a unit pair only to f32 rounding, too loose for a rotation.
+            const f64 yaw = meta.yaw;
+            const Eigen::Vector3d heading = (std::cos(yaw) * enu.col(0)) + (std::sin(yaw) * enu.col(1));
             Eigen::Matrix3d axes;
             axes << up.cross(heading), up, heading;
             const f64 scale = site->base_scale * std::max(0.01F, meta.size_scale);
@@ -324,7 +328,7 @@ void PlanetActor::spawnSites(TileEntry &entry, u32 fid, const utils::QuadNodeInd
                     Eigen::Vector3d::Constant(scale), (up * (planet_->radius() + height)) - tile_origin_ecef)
                     .expect("a site's pose is finite");
             const world::Entity entity = spawnPart(*world_, meta.label, entry.entity, tile_from_site);
-            vernon::spawn(*world_, site->scene, site->resources, entity).expect("a loaded site asset spawns");
+            vernon::spawn(*world_, *site->prefab, site->resources, entity).expect("a loaded site asset spawns");
             entry.sites.push_back(entity);
         }
     }
@@ -338,37 +342,34 @@ const PlanetActor::SiteMesh *PlanetActor::siteMesh(const std::string &label) {
         vernon_base_dir + "applications/robot/assets/props/meshes/product/" + terrainMeshFileName(label);
     const auto [found, inserted] = site_meshes_.try_emplace(path);
     if (inserted) {
-        auto imported =
-            GLTFParser::parse(path).and_then([](const GLTFData &data) { return GLTFImporter(data).import(); });
-        if (!imported) {
-            VLogging.getLogger("Planet").VError("cannot load {}: {}", path, imported.unwrap_err());
+        auto site = loadSiteMesh(path, label);
+        if (!site) {
+            VLogging.getLogger("Planet").VError("cannot load {}: {}", path, site.unwrap_err());
             return nullptr;
         }
-        SiteMesh site{std::move(imported).unwrap(), {}, 1.0F};
-        auto resources = spawnResources(*world_, site.scene, root_);
-        if (!resources) {
-            VLogging.getLogger("Planet").VError("cannot load {}: {}", path, resources.unwrap_err());
-            return nullptr;
-        }
-        site.resources = std::move(resources).unwrap();
-        Eigen::AlignedBox3f bounds;
-        for (usize index = 0; index < site.scene.nodes.size(); ++index) {
-            const Eigen::Matrix4f transform = utils::matrix(site.scene.rootFromLocal(index)).cast<f32>();
-            for (const ImportedRenderer &renderer : site.scene.nodes[index].renderers) {
-                const Eigen::AlignedBox3f local = site.scene.meshes[renderer.mesh].geometry.bounds;
-                if (!local.isEmpty()) {
-                    const geometry::AxisAlignedBound3f node_bounds =
-                        geometry::AxisAlignedBound3f(local.min(), local.max()).getTransformed(transform);
-                    bounds.extend(node_bounds.minVertex());
-                    bounds.extend(node_bounds.maxVertex());
-                }
-            }
-        }
-        site.base_scale =
-            terrainMeshBaseScale(label, bounds.isEmpty() ? Eigen::Vector3f::Zero() : Eigen::Vector3f(bounds.sizes()));
-        found->second = std::move(site);
+        found->second = std::move(site).unwrap();
     }
     return found->second ? &*found->second : nullptr;
+}
+
+Result<PlanetActor::SiteMesh, std::string> PlanetActor::loadSiteMesh(const std::string &path,
+                                                                     const std::string &label) {
+    auto prefab = importModel(path);
+    if (!prefab) {
+        return Err(std::move(prefab).unwrap_err());
+    }
+    auto bounds = restBounds(*prefab.unwrap());
+    if (!bounds) {
+        return Err(std::move(bounds).unwrap_err());
+    }
+    auto resources = spawnResources(*world_, *prefab.unwrap(), root_);
+    if (!resources) {
+        return Err(std::move(resources).unwrap_err());
+    }
+    const Eigen::AlignedBox3f &box = bounds.unwrap();
+    return Ok(
+        SiteMesh{prefab.unwrap(), std::move(resources).unwrap(),
+                 terrainMeshBaseScale(label, box.isEmpty() ? Eigen::Vector3f::Zero() : Eigen::Vector3f(box.sizes()))});
 }
 
 } // namespace vernon

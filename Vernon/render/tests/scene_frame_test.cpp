@@ -5,7 +5,9 @@
 #include "render/readback.h"
 #include "render/texture/texture_storage.h"
 #include "scene/frame_inputs.h"
-#include "scene/importer.h"
+#include "scene/mesh_build.h"
+#include "scene/model.h"
+#include "scene/model_asset_providers.h"
 #include "scene/render_tables.h"
 #include "tests/common.h"
 
@@ -138,12 +140,12 @@ private:
 
     /// The first node of the model file.
     world::Entity loadModel(const std::string &path) {
-        auto imported = importFile(path);
-        EXPECT_TRUE(imported) << imported.unwrap_err();
-        if (!imported) {
+        auto prefab = importModel(path);
+        EXPECT_TRUE(prefab) << prefab.unwrap_err();
+        if (!prefab) {
             return {};
         }
-        auto spawned = spawn(world_, imported.unwrap());
+        auto spawned = spawn(world_, *prefab.unwrap());
         EXPECT_TRUE(spawned) << spawned.unwrap_err();
         return spawned ? spawned.unwrap().nodes.front() : world::Entity{};
     }
@@ -231,6 +233,41 @@ TEST_F(SceneFrameTest, IkHoldsTheRightHandOnTheWalkCycle) {
     auto *ik = test_app.addSystem<render::testing::IKSystem>(world_, skeleton);
     test_app.addDependency(animation_, ik);
     expectGolden(render({}), "frame_ik.png");
+}
+
+TEST_F(SceneFrameTest, VertexColorsTintAMeshWithoutTextureCoordinates) {
+    using geometry::PointIndex;
+    // Facing the camera around the point it looks at: red corners on the left, blue on the right.
+    auto mesh = geometry::SurfaceMesh::fromPolygons({{-1, 0, 0}, {1, 0, 0}, {1, 2, 0}, {-1, 2, 0}}, {4},
+                                                    {PointIndex(0), PointIndex(1), PointIndex(2), PointIndex(3)});
+    ASSERT_TRUE(mesh) << mesh.unwrap_err();
+    const Eigen::Vector4f red(1, 0, 0, 1);
+    const Eigen::Vector4f blue(0, 0, 1, 1);
+    mesh.unwrap().attributes().writable(geometry::attributes::color0).expect("colors are a corner column").get() = {
+        red, blue, blue, red};
+    auto geometry = buildGeometry(std::move(mesh).unwrap());
+    ASSERT_TRUE(geometry) << geometry.unwrap_err();
+    ImportedScene scene;
+    scene.meshes.push_back({"quad", std::move(geometry).unwrap()});
+    scene.materials.push_back({"white", {}, {}});
+    ImportedNode &node = scene.nodes.emplace_back();
+    node.name = "quad";
+    node.renderers.push_back({"quad", 0, {{0, 0}}, none});
+    auto prefab = insertModel(scene, asset::AssetId("transient/model/tests/vertex_colored_quad"));
+    ASSERT_TRUE(prefab) << prefab.unwrap_err();
+    ASSERT_TRUE(spawn(world_, *prefab.unwrap()));
+
+    const cv::Mat captured = render({}, Eigen::Vector3f::Ones());
+    ASSERT_FALSE(captured.empty());
+    const int row = static_cast<int>(extent[1] / 2);
+    const int center = static_cast<int>(extent[0] / 2);
+    const cv::Vec4b left = captured.at<cv::Vec4b>(row, center - 30);
+    const cv::Vec4b right = captured.at<cv::Vec4b>(row, center + 30);
+    // BGRA, after a tonemap that desaturates: the side nearer the red corners leans red, the other mirrors it in blue.
+    EXPECT_GT(left[2] - left[0], 30) << left;
+    EXPECT_GT(right[0] - right[2], 30) << right;
+    EXPECT_NEAR(left[2], right[0], 4) << left << right;
+    EXPECT_NEAR(left[1], right[1], 12) << left << right;
 }
 
 } // namespace

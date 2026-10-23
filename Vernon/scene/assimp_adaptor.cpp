@@ -1,6 +1,5 @@
 #include "assimp_adaptor.h"
 #include "scene/imported_mesh.h"
-#include "scene/material_import.h"
 #include "scene/mesh_build.h"
 #include "utils/format.hpp"
 #include "utils/option.hpp"
@@ -14,19 +13,20 @@ namespace vernon {
 namespace {
 
 using render::material::LitMaterialDesc;
-using render::material::MaterialTexture;
 
 /// A metallic-roughness material when the file gives any of its terms, else its Phong terms.
-MaterialRef importMaterial(const std::filesystem::path &base_path, const aiMaterial *ai_mat) {
-    const auto map = [&](aiTextureType type, render::TextureContent content) -> Option<MaterialTexture> {
+ImportedMaterial importMaterial(const std::filesystem::path &base_path, const aiMaterial *ai_mat) {
+    const auto map = [&](aiTextureType type, render::TextureContent content) -> Option<ImportedTexture> {
         aiString tex_path;
         if (ai_mat->GetTexture(type, 0, &tex_path) != AI_SUCCESS) {
-            return std::nullopt;
+            return none;
         }
-        return importTextureFile(base_path.parent_path().append(tex_path.C_Str()), content);
+        return ImportedTexture::file(base_path.parent_path().append(tex_path.C_Str()), content);
     };
     aiColor4D color;
-    LitMaterialDesc desc;
+    ImportedMaterial imported;
+    imported.name = ai_mat->GetName().C_Str();
+    LitMaterialDesc &desc = imported.desc;
     const bool has_base_color = ai_mat->Get(AI_MATKEY_BASE_COLOR, color) == AI_SUCCESS;
     if (has_base_color) {
         desc.base_color = Eigen::Vector4f(color.r, color.g, color.b, color.a);
@@ -35,8 +35,8 @@ MaterialRef importMaterial(const std::filesystem::path &base_path, const aiMater
     desc.roughness = 0.2F;
     const bool has_metallic = ai_mat->Get(AI_MATKEY_METALLIC_FACTOR, desc.metallic) == AI_SUCCESS;
     const bool has_roughness = ai_mat->Get(AI_MATKEY_ROUGHNESS_FACTOR, desc.roughness) == AI_SUCCESS;
-    desc.base_color_map = map(aiTextureType_BASE_COLOR, render::TextureContent::Color);
-    if (!has_base_color && !has_metallic && !has_roughness && !desc.base_color_map) {
+    imported.maps.base_color = map(aiTextureType_BASE_COLOR, render::TextureContent::Color);
+    if (!has_base_color && !has_metallic && !has_roughness && !imported.maps.base_color) {
         Eigen::Vector4f diffuse = Eigen::Vector4f::Ones();
         if (ai_mat->Get(AI_MATKEY_COLOR_DIFFUSE, color) == AI_SUCCESS) {
             diffuse.head<3>() = Eigen::Vector3f(color.r, color.g, color.b);
@@ -48,10 +48,10 @@ MaterialRef importMaterial(const std::filesystem::path &base_path, const aiMater
         if (ai_mat->Get(AI_MATKEY_COLOR_EMISSIVE, color) == AI_SUCCESS) {
             desc.emissive = Eigen::Vector3f(color.r, color.g, color.b);
         }
-        desc.base_color_map = map(aiTextureType_DIFFUSE, render::TextureContent::Color);
+        imported.maps.base_color = map(aiTextureType_DIFFUSE, render::TextureContent::Color);
     }
-    desc.normal_map = map(aiTextureType_NORMALS, render::TextureContent::Normal);
-    return importedMaterial(render::material::makeLitMaterial(desc), ai_mat->GetName().C_Str());
+    imported.maps.normal = map(aiTextureType_NORMALS, render::TextureContent::Normal);
+    return imported;
 }
 
 ImportedMesh importedMesh(const aiMesh *ai_mesh, const aiMaterial *ai_mat) {
@@ -73,6 +73,10 @@ ImportedMesh importedMesh(const aiMesh *ai_mesh, const aiMaterial *ai_mat) {
             if (ai_mesh->HasTextureCoords(0)) {
                 const aiVector3D &uv = ai_mesh->mTextureCoords[0][vertex];
                 corner.uv = Eigen::Vector2f(uv.x, uv.y);
+            }
+            if (ai_mesh->HasVertexColors(0)) {
+                const aiColor4D &color = ai_mesh->mColors[0][vertex];
+                corner.color = Eigen::Vector4f(color.r, color.g, color.b, color.a);
             }
             face.push_back(corner);
         }
@@ -148,9 +152,15 @@ Result<Unit, std::string> importNode(ImportedScene &scene, const aiScene &ai_sce
 
 Result<ImportedScene, std::string> importAssimpScene(const aiScene &ai_scene, const std::filesystem::path &base_path) {
     ImportedScene scene;
-    // Skip the Assimp root node (often just a container)
-    /// FIXME: root node may have transform that is not identity
     const aiNode *root_node = ai_scene.mRootNode;
+    // Formats without a hierarchy (PLY, STL) put their meshes on the root itself.
+    if (root_node->mNumMeshes > 0 || !root_node->mTransformation.IsIdentity()) {
+        auto imported = importNode(scene, ai_scene, root_node, none, base_path);
+        if (!imported) {
+            return Err(std::move(imported).unwrap_err());
+        }
+        return Ok(std::move(scene));
+    }
     for (unsigned int i = 0; i < root_node->mNumChildren; i++) {
         auto imported = importNode(scene, ai_scene, root_node->mChildren[i], none, base_path);
         if (!imported) {

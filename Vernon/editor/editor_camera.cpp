@@ -1,6 +1,5 @@
 #include "editor/editor_camera.h"
 
-#include "scene/frame_inputs.h"
 #include "scene/imported_scene.h"
 
 #include <algorithm>
@@ -11,21 +10,6 @@ namespace {
 
 using Rigid = utils::RigidTransform<f64, 3>;
 using Rotation = utils::Rotation<f64, 3>;
-
-Rigid poseOf(const world::World &world, world::Entity camera) {
-    return transformAs<Rigid>(world.get<ParentFromLocal>(camera).expect("an editor camera is placed").get().transform)
-        .expect("an editor camera's pose is rigid")
-        .get();
-}
-
-const CameraRig &rigOf(const world::World &world, world::Entity camera) {
-    return world.get<CameraRig>(camera).expect("an editor camera has a rig").get();
-}
-
-void place(world::World &world, world::Entity camera, const Rotation &rotation, const Eigen::Vector3d &eye) {
-    world.set(camera, ParentFromLocal{{}, Rigid::from(rotation, eye).expect("an editor camera stays finite")})
-        .expect("an editor camera takes a pose");
-}
 
 /// The point of a virtual ball under pixel `pixel`, in camera axes: the ball fills the image, and a pixel off it maps
 /// to its rim.
@@ -71,9 +55,17 @@ Rotation level(const Rotation &rotation, const Eigen::Vector3d &up) {
 
 } // namespace
 
-Result<world::Entity, std::string> spawnEditorCamera(world::World &world, std::string name, const Eigen::Vector3d &eye,
-                                                     const Eigen::Vector3d &focus, const Eigen::Vector3d &up,
-                                                     CameraLens lens) {
+Result<Unit, std::string> EditorCamera::accepts(const Access &access) {
+    const ParentFromLocal &local = access.get<ParentFromLocal>();
+    if (local.parent.valid() || !transformAs<Rigid>(local.transform)) {
+        return Err(std::string("is not placed in world space by a rigid transform"));
+    }
+    return Ok(unit);
+}
+
+Result<EditorCamera, std::string> EditorCamera::spawn(world::World &world, std::string name, const Eigen::Vector3d &eye,
+                                                      const Eigen::Vector3d &focus, const Eigen::Vector3d &up,
+                                                      CameraLens lens) {
     auto pose = Camera::lookAt(eye, focus, up);
     if (!pose) {
         return Err(std::move(pose).unwrap_err());
@@ -81,45 +73,53 @@ Result<world::Entity, std::string> spawnEditorCamera(world::World &world, std::s
     const world::Entity camera = spawnPart(world, std::move(name), {}, std::move(pose).unwrap());
     world.set(camera, lens).expect("a new camera takes a lens");
     world.set(camera, CameraRig{(eye - focus).norm(), up.normalized()}).expect("a new camera takes a rig");
-    return Ok(camera);
+    return cast(world, camera);
 }
 
-void flyCamera(world::World &world, world::Entity camera, const Eigen::Vector3d &offset) {
-    const Rigid pose = poseOf(world, camera);
-    place(world, camera, pose.rotation(), pose.translation() + (pose.rotation().matrix() * offset));
+const Rigid &EditorCamera::pose() const {
+    return transformAs<Rigid>(get<ParentFromLocal>().transform).expect("an editor camera's pose is rigid").get();
 }
 
-void turnCamera(world::World &world, world::Entity camera, const Eigen::Vector2d &from, const Eigen::Vector2d &to,
-                const std::array<f64, 2> &extent) {
-    const Option<Rotation> turn = arcball(from, to, extent);
-    if (!turn) {
+void EditorCamera::place(const Rotation &rotation, const Eigen::Vector3d &eye) const {
+    world()
+        .set(entity(), ParentFromLocal{{}, Rigid::from(rotation, eye).expect("an editor camera stays finite")})
+        .expect("an editor camera takes a pose");
+}
+
+void EditorCamera::fly(const Eigen::Vector3d &offset) const {
+    const Rigid moved = pose();
+    place(moved.rotation(), moved.translation() + (moved.rotation().matrix() * offset));
+}
+
+void EditorCamera::turn(const Eigen::Vector2d &from, const Eigen::Vector2d &to,
+                        const std::array<f64, 2> &extent) const {
+    const Option<Rotation> turned = arcball(from, to, extent);
+    if (!turned) {
         return;
     }
-    const Rigid pose = poseOf(world, camera);
-    place(world, camera, level(pose.rotation() * *turn, rigOf(world, camera).up), pose.translation());
+    const Rigid moved = pose();
+    place(level(moved.rotation() * *turned, rig().up), moved.translation());
 }
 
-void orbitCamera(world::World &world, world::Entity camera, const Eigen::Vector2d &from, const Eigen::Vector2d &to,
-                 const std::array<f64, 2> &extent) {
-    const Option<Rotation> turn = arcball(from, to, extent);
-    if (!turn) {
+void EditorCamera::orbit(const Eigen::Vector2d &from, const Eigen::Vector2d &to,
+                         const std::array<f64, 2> &extent) const {
+    const Option<Rotation> turned = arcball(from, to, extent);
+    if (!turned) {
         return;
     }
-    const Rigid pose = poseOf(world, camera);
-    const CameraRig &rig = rigOf(world, camera);
-    const Eigen::Vector3d focus = pose.translation() - (pose.rotation().matrix().col(2) * rig.focus_distance);
-    const Rotation turned = level(pose.rotation() * *turn, rig.up);
-    place(world, camera, turned, focus + (turned.matrix().col(2) * rig.focus_distance));
+    const Rigid moved = pose();
+    const CameraRig &held = rig();
+    const Eigen::Vector3d focus = moved.translation() - (moved.rotation().matrix().col(2) * held.focus_distance);
+    const Rotation levelled = level(moved.rotation() * *turned, held.up);
+    place(levelled, focus + (levelled.matrix().col(2) * held.focus_distance));
 }
 
-void dollyCamera(world::World &world, world::Entity camera, f64 distance) {
-    CameraRig rig = rigOf(world, camera);
-    if (!(distance < rig.focus_distance)) {
+void EditorCamera::dolly(f64 distance) const {
+    if (!(distance < rig().focus_distance)) {
         return;
     }
-    rig.focus_distance -= distance;
-    flyCamera(world, camera, Eigen::Vector3d(0.0, 0.0, -distance));
-    world.set(camera, rig).expect("an editor camera takes its rig");
+    fly(Eigen::Vector3d(0.0, 0.0, -distance));
+    write<CameraRig>().focus_distance -= distance;
 }
 
 } // namespace vernon

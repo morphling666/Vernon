@@ -15,16 +15,18 @@ constexpr const char *mesh_geometry_group = "geometry.";
 
 /// One mesh's columns as vertex attributes with a row per corner, bound under `group` (`geometry.`, or the nested mesh
 /// of a skinned one) after the pass's binding `prefix`: corner columns as they are and positions gathered from their
-/// points. Rows of corners that are not representatives are never read.
+/// points, and color0 white for a mesh without it. Rows of corners that are not representatives are never read.
 struct MeshBuffers {
     std::shared_ptr<DeviceBuffer> position;
     std::shared_ptr<DeviceBuffer> normal;
     std::shared_ptr<DeviceBuffer> tangent;
     std::shared_ptr<DeviceBuffer> uv0;
+    std::shared_ptr<DeviceBuffer> color0;
     std::shared_ptr<DeviceBuffer> indices;
     u64 corners{};
-    /// What the buffers hold: the revisions of position, normal, tangent and uv0, and the indices.
-    std::array<u64, 4> revisions{};
+    /// What the buffers hold: the revisions of position, normal, tangent, uv0 and color0 (0 while the mesh has no
+    /// color0), and the indices.
+    std::array<u64, 5> revisions{};
     std::vector<u32> uploaded_indices;
 
     /// The buffers of a row of a mesh kind.
@@ -43,7 +45,8 @@ struct MeshBuffers {
     program::ProgramIndexedDraw draw(const GeometrySection &section) const { return indexedDraw(indices, section); }
 
     bool valid() const {
-        return position != nullptr && normal != nullptr && tangent != nullptr && uv0 != nullptr && indices != nullptr;
+        return position != nullptr && normal != nullptr && tangent != nullptr && uv0 != nullptr && color0 != nullptr &&
+               indices != nullptr;
     }
 };
 

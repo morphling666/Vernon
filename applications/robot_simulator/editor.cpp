@@ -13,9 +13,9 @@
 #include "robotics/robot.h"
 #include "scene/frame_inputs.h"
 #include "scene/imported_scene.h"
-#include "scene/importer.h"
-#include "scene/material_import.h"
 #include "scene/mesh_build.h"
+#include "scene/model.h"
+#include "scene/model_asset_providers.h"
 #include "scene/render_proxies.h"
 #include "scene/render_records.h"
 #include "scene/transform_hierarchy.h"
@@ -34,10 +34,11 @@ namespace {
 constexpr std::array<u32, 2> initial_viewport_extent{1280, 720};
 
 MaterialRef checkerTileMaterial() {
-    render::material::LitMaterialDesc desc = render::material::phongLitMaterial();
-    desc.base_color_map =
-        importTextureFile(vernon_base_dir + "assets/tests/models/gltf/cube/checker.png", render::TextureContent::Color);
-    return importedMaterial(render::material::makeLitMaterial(desc), "checker tile");
+    ImportedMaterial material{"checker tile", render::material::phongLitMaterial(), {}};
+    material.maps.base_color = ImportedTexture::file(vernon_base_dir + "assets/tests/models/gltf/cube/checker.png",
+                                                     render::TextureContent::Color);
+    return std::make_shared<const render::material::MaterialInstance>(
+        buildMaterial(material).expect("the checker tile builds"));
 }
 
 /// A static 10 m checker-tiled ground whose top faces +z at `height`.
@@ -291,9 +292,10 @@ void RobotSim::sceneSetup() {
                   Camera::lookAt(Eigen::Vector3d::Zero(), Eigen::Vector3d(0, 1, -1), Eigen::Vector3d::UnitZ())
                       .expect("the sun's direction is not along up"));
     world_.set(sun, Sunlight{Eigen::Vector3f::Constant(0.5F)}).expect("the sun is alive");
-    camera_ = spawnEditorCamera(world_, "camera", Eigen::Vector3d(0, -6, 2), Eigen::Vector3d(0, 0, 1),
-                                Eigen::Vector3d::UnitZ())
-                  .expect("the camera looks across up");
+    camera_ = EditorCamera::spawn(world_, "camera", Eigen::Vector3d(0, -6, 2), Eigen::Vector3d(0, 0, 1),
+                                  Eigen::Vector3d::UnitZ())
+                  .expect("the camera looks across up")
+                  .entity();
 
     auto viewport = EditorViewport::create(world_, initial_viewport_extent, "cubemaps/skybox");
     if (!viewport) {
@@ -363,9 +365,12 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
 }
 
 void RobotSim::loadModelFile(const std::string &path) {
-    auto imported = importFile(path);
-    auto spawned = imported ? spawn(world_, imported.unwrap()) : Err(std::move(imported).unwrap_err());
-    if (!spawned) {
+    auto prefab = importModel(path);
+    if (!prefab) {
+        VLogging.getLogger("Editor").VError("cannot load {}: {}", path, prefab.unwrap_err());
+        return;
+    }
+    if (auto spawned = spawn(world_, *prefab.unwrap()); !spawned) {
         VLogging.getLogger("Editor").VError("cannot load {}: {}", path, spawned.unwrap_err());
     }
 }
@@ -586,29 +591,29 @@ void RobotSim::addToSelection(const Eigen::Vector2f &screen_pos) {
 }
 
 void RobotSim::cameraFly(const Eigen::Vector3d &axis) {
-    const f64 focus_distance =
-        world_.get<CameraRig>(camera_).expect("the editor camera has a rig").get().focus_distance;
-    flyCamera(world_, camera_, axis * (focus_distance / static_cast<f64>(std::max<long long>(getGUI()->fps(), 1))));
+    const EditorCamera flown = camera();
+    flown.fly(axis * (flown.rig().focus_distance / static_cast<f64>(std::max<long long>(getGUI()->fps(), 1))));
 }
 
 void RobotSim::cameraTurn(const Eigen::Vector2f &screen_pos) {
     prev_cursor_pos = cur_cursor_pos;
     cur_cursor_pos = screen_pos;
-    turnCamera(world_, camera_, prev_cursor_pos.cast<f64>(), cur_cursor_pos.cast<f64>(), visualExtent());
+    camera().turn(prev_cursor_pos.cast<f64>(), cur_cursor_pos.cast<f64>(), visualExtent());
 }
 
 void RobotSim::cameraDolly(const Eigen::Vector2f &delta) {
     // A wheel notch moves a tenth of the way to the focus.
-    const f64 focus_distance =
-        world_.get<CameraRig>(camera_).expect("the editor camera has a rig").get().focus_distance;
-    dollyCamera(world_, camera_, 0.1 * delta.y() * focus_distance);
+    const EditorCamera dollied = camera();
+    dollied.dolly(0.1 * delta.y() * dollied.rig().focus_distance);
 }
 
 void RobotSim::cameraOrbit(const Eigen::Vector2f &screen_pos) {
     prev_cursor_pos = cur_cursor_pos;
     cur_cursor_pos = screen_pos;
-    orbitCamera(world_, camera_, prev_cursor_pos.cast<f64>(), cur_cursor_pos.cast<f64>(), visualExtent());
+    camera().orbit(prev_cursor_pos.cast<f64>(), cur_cursor_pos.cast<f64>(), visualExtent());
 }
+
+EditorCamera RobotSim::camera() { return EditorCamera::cast(world_, camera_).expect("the editor camera stays one"); }
 
 std::array<f64, 2> RobotSim::visualExtent() const {
     return {static_cast<f64>(visual_window_->width()), static_cast<f64>(visual_window_->height())};

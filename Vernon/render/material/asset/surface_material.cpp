@@ -58,44 +58,60 @@ Result<MaterialInstance, std::string> deriveContent(const MaterialInstance &base
 
 } // namespace
 
-Result<MaterialInstance, std::string> makeLitMaterial(const LitMaterialDesc &desc) {
+Result<LitMaterialRecipe, std::string> litMaterialRecipe(const LitMaterialDesc &desc) {
     if (desc.blend == MaterialBlend::Additive) {
         return Err("lit materials are opaque, masked or translucent");
     }
-    auto parent = loadParent(desc.blend == MaterialBlend::Translucent ? lit_translucent_material : lit_material);
+    LitMaterialRecipe recipe;
+    recipe.parent =
+        asset::AssetId(std::string(desc.blend == MaterialBlend::Translucent ? lit_translucent_material : lit_material));
+    if (desc.blend == MaterialBlend::Masked) {
+        // The mask samples the map alone, so the factor's alpha moves into the cutoff.
+        const f32 alpha = std::max(desc.base_color.w(), std::numeric_limits<f32>::min());
+        recipe.mask = OpacityMask{
+            asset::AssetId(desc.base_color_map ? desc.base_color_map->texture.string() : std::string(neutral_texture)),
+            3, std::clamp(desc.alpha_cutoff / alpha, 0.0F, 1.0F)};
+    }
+    recipe.overrides = {{"params",
+                         {{"base_color", array(desc.base_color)},
+                          {"emissive", array(desc.emissive)},
+                          {"metallic", desc.metallic},
+                          {"roughness", desc.roughness},
+                          {"normal_scale", desc.normal_scale},
+                          {"occlusion_strength", desc.occlusion_strength}}}};
+    overrideMap(recipe.overrides, "base_color", desc.base_color_map);
+    overrideMap(recipe.overrides, "metallic_roughness", desc.metallic_roughness_map);
+    overrideMap(recipe.overrides, "normal", desc.normal_map);
+    overrideMap(recipe.overrides, "occlusion", desc.occlusion_map);
+    overrideMap(recipe.overrides, "emissive", desc.emissive_map);
+    return Ok(std::move(recipe));
+}
+
+std::vector<asset::AssetId> litMaterialParents() {
+    return {asset::AssetId(std::string(lit_material)), asset::AssetId(std::string(lit_translucent_material))};
+}
+
+Result<MaterialInstance, std::string> makeLitMaterial(const LitMaterialDesc &desc) {
+    auto recipe = litMaterialRecipe(desc);
+    if (!recipe) {
+        return Err(std::move(recipe).unwrap_err());
+    }
+    auto parent = loadParent(recipe.unwrap().parent.string());
     if (!parent) {
         return parent;
     }
     MaterialInstance base = std::move(parent).unwrap();
-    if (desc.blend == MaterialBlend::Masked) {
-        // The mask samples the map alone, so the factor's alpha moves into the cutoff.
-        const f32 alpha = std::max(desc.base_color.w(), std::numeric_limits<f32>::min());
-        OpacityMask mask{
-            asset::AssetId(desc.base_color_map ? desc.base_color_map->texture.string() : std::string(neutral_texture)),
-            3, std::clamp(desc.alpha_cutoff / alpha, 0.0F, 1.0F)};
+    if (const Option<OpacityMask> &mask = recipe.unwrap().mask) {
         const asset::AssetId id =
-            contentId(transient_material_prefix, mask.texture.string() + "/" + std::to_string(mask.cutoff));
-        auto masked = base.material().masked(id, std::move(mask));
+            contentId(transient_material_prefix, mask->texture.string() + "/" + std::to_string(mask->cutoff));
+        auto masked = base.material().masked(id, *mask);
         if (!masked) {
             return Err(std::move(masked).unwrap_err());
         }
         base = MaterialInstance::of(
             asset::AssetHandle<Material>(id, std::make_shared<Material>(std::move(masked).unwrap())));
     }
-
-    nlohmann::json overrides = {{"params",
-                                 {{"base_color", array(desc.base_color)},
-                                  {"emissive", array(desc.emissive)},
-                                  {"metallic", desc.metallic},
-                                  {"roughness", desc.roughness},
-                                  {"normal_scale", desc.normal_scale},
-                                  {"occlusion_strength", desc.occlusion_strength}}}};
-    overrideMap(overrides, "base_color", desc.base_color_map);
-    overrideMap(overrides, "metallic_roughness", desc.metallic_roughness_map);
-    overrideMap(overrides, "normal", desc.normal_map);
-    overrideMap(overrides, "occlusion", desc.occlusion_map);
-    overrideMap(overrides, "emissive", desc.emissive_map);
-    return deriveContent(base, overrides);
+    return deriveContent(base, recipe.unwrap().overrides);
 }
 
 Result<MaterialInstance, std::string> makeUnlitMaterial(const UnlitMaterialDesc &desc) {

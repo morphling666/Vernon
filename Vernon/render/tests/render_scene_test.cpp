@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
 #include <random>
 
 namespace vernon::render {
@@ -229,6 +230,26 @@ TEST(GeometryTableTest, SectionsAscendBySlotAndCornersOfAPointShareAVertex) {
     auto split = makeGeometry(meshGeometry(shared(mesh)));
     ASSERT_TRUE(split) << split.unwrap_err();
     EXPECT_EQ(distinct(meshPayload(split.unwrap()).indices), 6U);
+}
+
+TEST(GeometryTableTest, CornersOfAPointWithOtherColorsTakeTheirOwnVertex) {
+    geometry::SurfaceMesh mesh = twoSlotMesh();
+    auto &colors = mesh.attributes().writable(geometry::attributes::color0).expect("colors are a corner column").get();
+    colors.assign(mesh.cornerCount(), Eigen::Vector4f::Ones());
+    auto white = makeGeometry(meshGeometry(shared(mesh)));
+    ASSERT_TRUE(white) << white.unwrap_err();
+    EXPECT_EQ(distinct(meshPayload(white.unwrap()).indices), 5U);
+
+    ASSERT_TRUE(mesh.attributes().set(geometry::attributes::color0, 1, Eigen::Vector4f(1.0F, 0.0F, 0.0F, 1.0F)));
+    auto split = makeGeometry(meshGeometry(shared(mesh)));
+    ASSERT_TRUE(split) << split.unwrap_err();
+    EXPECT_EQ(distinct(meshPayload(split.unwrap()).indices), 6U);
+
+    ASSERT_TRUE(mesh.attributes().set(geometry::attributes::color0, 1,
+                                      Eigen::Vector4f(std::numeric_limits<f32>::quiet_NaN(), 0.0F, 0.0F, 1.0F)));
+    auto broken = makeGeometry(meshGeometry(shared(mesh)));
+    ASSERT_FALSE(broken);
+    EXPECT_NE(broken.unwrap_err().find("colors must be finite"), std::string::npos) << broken.unwrap_err();
 }
 
 constexpr const char *probe_name = "tests.render_scene:Probe";

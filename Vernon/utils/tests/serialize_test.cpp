@@ -238,3 +238,46 @@ TEST(SerializeTest, MatrixSerializeColMajorByteLayout) {
     bd >> bytes_back;
     EXPECT_EQ(bytes, bytes_back);
 }
+
+TEST(SerializeTest, FailsOnBytesItCannotHoldInsteadOfReadingOn) {
+    BinarySerializer s;
+    s << std::vector<f64>{1.0, 2.0};
+    BinaryDeserializer whole(s.str());
+    std::vector<f64> values;
+    whole >> values;
+    EXPECT_FALSE(whole.failed());
+    EXPECT_EQ(values, (std::vector<f64>{1.0, 2.0}));
+
+    s.reset();
+    s << std::string("vernon");
+    std::string cut = s.str();
+    cut.pop_back();
+    BinaryDeserializer string_reader(cut);
+    std::string text;
+    string_reader >> text;
+    EXPECT_TRUE(string_reader.failed());
+
+    s.reset();
+    s << i32{1 << 30};
+    BinaryDeserializer vector_reader(s.str());
+    values.clear();
+    vector_reader >> values;
+    EXPECT_TRUE(vector_reader.failed());
+    EXPECT_TRUE(values.empty());
+
+    s.reset();
+    s << Eigen::Vector4f(1.F, 2.F, 3.F, 4.F);
+    BinaryDeserializer matrix_reader(s.str());
+    Eigen::Vector3f vector3 = Eigen::Vector3f::Zero();
+    matrix_reader >> vector3;
+    EXPECT_TRUE(matrix_reader.failed());
+    EXPECT_EQ(vector3, Eigen::Vector3f::Zero());
+
+    s.reset();
+    s << std::vector<i32>{1, 2} << std::vector<i32>{3};
+    BinaryDeserializer map_reader(s.str());
+    std::map<i32, i32> map;
+    map_reader >> map;
+    EXPECT_TRUE(map_reader.failed());
+    EXPECT_TRUE(map.empty());
+}

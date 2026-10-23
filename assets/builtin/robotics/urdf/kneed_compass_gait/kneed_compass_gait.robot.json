@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "type": "robot",
+  "id": "robots/kneed_compass_gait",
+  "source": "kneed_compass_gait.urdf"
+}

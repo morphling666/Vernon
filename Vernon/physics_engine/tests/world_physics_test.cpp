@@ -1,5 +1,6 @@
 #include "physics_engine/articulation.h"
 #include "physics_engine/collision_detector.h"
+#include "physics_engine/physics_traits.h"
 #include "physics_engine/simulation.h"
 #include "scene/transform_hierarchy.h"
 #include "world/name.h"
@@ -323,6 +324,89 @@ TEST_F(WorldPhysicsTest, ABodyMustHaveInertiaAndSitInWorldSpace) {
     const Entity nested = particle(Eigen::Vector3d::Zero());
     ASSERT_TRUE(world_.set(nested, ParentFromLocal{body, Rigid{}}));
     EXPECT_TRUE(simulate(world_, {}, 0.01).is_err());
+}
+
+TEST_F(WorldPhysicsTest, AFreeBodyIsOneKindWithMassPlacedRigidlyInWorldSpace) {
+    const auto rejection = [&](Entity entity) {
+        auto cast = FreeBody::cast(world_, entity);
+        return cast ? std::string() : std::move(cast).unwrap_err();
+    };
+    const Entity body = rigidBody(Eigen::Vector3d(1.0, 2.0, 3.0), 2.0);
+    ASSERT_TRUE(FreeBody::cast(world_, body));
+    EXPECT_TRUE(FreeBody::cast(world_, body).unwrap().rigid());
+    EXPECT_EQ(FreeBody::cast(world_, body).unwrap().worldFromBody().translation(), Eigen::Vector3d(1.0, 2.0, 3.0));
+    EXPECT_FALSE(FreeBody::cast(world_, particle(Eigen::Vector3d::Zero())).unwrap().rigid());
+
+    ASSERT_TRUE(world_.emplace(body, PointMotion{}));
+    EXPECT_NE(rejection(body).find("more than one of"), std::string::npos) << rejection(body);
+    ASSERT_TRUE(world_.remove<PointMotion>(body));
+    ASSERT_TRUE(world_.set(body, BodyInertia{0.0}));
+    EXPECT_NE(rejection(body).find("mass that is not positive"), std::string::npos) << rejection(body);
+    ASSERT_TRUE(world_.remove<BodyInertia>(body));
+    EXPECT_NE(rejection(body).find("has no " + world::typeName<BodyInertia>()), std::string::npos) << rejection(body);
+    ASSERT_TRUE(world_.set(body, BodyInertia{1.0}));
+
+    const Entity parent = place(Eigen::Vector3d::Zero());
+    ASSERT_TRUE(world_.set(body, ParentFromLocal{parent, Rigid{}}));
+    EXPECT_NE(rejection(body).find("not placed in world space"), std::string::npos) << rejection(body);
+    ASSERT_TRUE(world_.destroy(parent));
+    EXPECT_TRUE(FreeBody::cast(world_, body)) << rejection(body);
+    ASSERT_TRUE(world_.set(
+        body, ParentFromLocal{
+                  {}, utils::SimilarityTransform<f64, 3>::from(Rotation{}, 2.0, Eigen::Vector3d::Zero()).unwrap()}));
+    EXPECT_NE(rejection(body).find("not placed by a rigid transform"), std::string::npos) << rejection(body);
+    EXPECT_NE(rejection(place(Eigen::Vector3d::Zero())).find("has none of " + world::typeName<RigidMotion>()),
+              std::string::npos);
+}
+
+TEST_F(WorldPhysicsTest, AnArticulationRootMatchesItsModelAndKeepsZUp) {
+    const auto rejection = [&](Entity entity) {
+        auto cast = ArticulationRoot::cast(world_, entity);
+        return cast ? std::string() : std::move(cast).unwrap_err();
+    };
+    const Entity root = place(Eigen::Vector3d(0.0, 0.0, 1.0));
+    ASSERT_TRUE(articulate(world_, root, {link("bob", hinge("hinge", root))}));
+    ASSERT_TRUE(ArticulationRoot::cast(world_, root)) << rejection(root);
+    EXPECT_EQ(ArticulationRoot::cast(world_, root).unwrap().worldFromRoot().translation(),
+              Eigen::Vector3d(0.0, 0.0, 1.0));
+
+    const Rotation tilted =
+        Rotation::from(Eigen::AngleAxisd(0.3, Eigen::Vector3d::UnitX()).toRotationMatrix()).unwrap();
+    ASSERT_TRUE(world_.set(root, ParentFromLocal{{}, Rigid::from(tilted, Eigen::Vector3d::Zero()).unwrap()}));
+    EXPECT_NE(rejection(root).find("+z up"), std::string::npos) << rejection(root);
+    ASSERT_TRUE(world_.set(root, ParentFromLocal{{}, Rigid{}}));
+    ASSERT_TRUE(ArticulationRoot::cast(world_, root)) << rejection(root);
+
+    world_.write<Articulation>(root)->get().q.resize(0);
+    EXPECT_NE(rejection(root).find("does not match its model"), std::string::npos) << rejection(root);
+    world_.write<Articulation>(root)->get().model.reset();
+    EXPECT_NE(rejection(root).find("without a model"), std::string::npos) << rejection(root);
+    ASSERT_TRUE(world_.emplace(root, RigidMotion{}));
+    EXPECT_NE(rejection(root).find("more than one of"), std::string::npos) << rejection(root);
+    EXPECT_NE(rejection(rigidBody(Eigen::Vector3d::Zero())).find("has no " + world::typeName<Articulation>()),
+              std::string::npos);
+}
+
+TEST_F(WorldPhysicsTest, EveryBodyStepsAndTheFirstWrongOneFailsTheStep) {
+    const Entity body = rigidBody(Eigen::Vector3d(0.0, 0.0, 10.0));
+    const Entity mote = particle(Eigen::Vector3d(0.0, 0.0, 10.0));
+    step(0.1);
+    EXPECT_LT(world_.get<RigidMotion>(body)->get().linear_velocity.z(), 0.0);
+    EXPECT_LT(world_.get<PointMotion>(mote)->get().velocity.z(), 0.0);
+
+    ASSERT_TRUE(world_.emplace(mote, RigidMotion{}));
+    const auto stepped = simulate(world_, {}, 0.1);
+    ASSERT_TRUE(stepped.is_err());
+    EXPECT_EQ(stepped.unwrap_err().rfind("body " + world::describe(mote), 0), 0U) << stepped.unwrap_err();
+}
+
+TEST_F(WorldPhysicsTest, AColliderMovesWithTheNearestBodyAboveIt) {
+    const Entity root = place(Eigen::Vector3d::Zero());
+    const Entity bob = link("bob", hinge("hinge", root));
+    const Entity foot = place(Eigen::Vector3d::Zero(), place(Eigen::Vector3d::Zero(), bob));
+    ASSERT_TRUE(articulate(world_, root, {bob}));
+    EXPECT_EQ(colliderBody(world_, foot).value_or(Entity{}), root);
+    EXPECT_FALSE(colliderBody(world_, place(Eigen::Vector3d::Zero())));
 }
 
 } // namespace

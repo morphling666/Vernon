@@ -34,7 +34,7 @@ TEST_F(ObjectLoaderTest, ImportsARendererPerObjectWithItsMtlMaterial) {
         const auto material = renderer.materials.find(0);
         ASSERT_NE(material, renderer.materials.end());
         ASSERT_LT(material->second, scene.materials.size());
-        EXPECT_NE(scene.materials[material->second], nullptr);
+        EXPECT_EQ(scene.materials[material->second].name, materials[index]);
         EXPECT_FALSE(renderer.skin);
     }
 }

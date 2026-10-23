@@ -31,6 +31,11 @@ class SceneSystem(System):
             "Visualizer", attach_gui._impl, self.viewport
         )
 
+    @property
+    def window(self):
+        """The viewer window, whose handlers get input while it has focus."""
+        return self._window
+
     def set_camera(
         self,
         eye: np.ndarray,

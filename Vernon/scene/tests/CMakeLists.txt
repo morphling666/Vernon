@@ -10,7 +10,7 @@ list(
 add_executable(SceneUnitTests ${TEST_SOURCES})
 
 # Link the test executable against GoogleTest and your target library (utils in this case)
-target_link_libraries(SceneUnitTests VCore GTest::gtest_main)
+target_link_libraries(SceneUnitTests VernonEngine GTest::gtest_main)
 
 if(WIN32)
     add_custom_command(

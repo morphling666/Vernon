@@ -45,13 +45,17 @@ render::FrameView Camera::frameView(f64 aspect) const {
     return view;
 }
 
+Eigen::Vector3f Sun::direction() const {
+    return placement(get<WorldFromLocal>().transform).rotation().matrix().col(2).cast<f32>();
+}
+
 Result<render::FrameLighting, std::string> frameLighting(world::World &world) {
     render::FrameLighting lighting;
     usize suns = 0;
-    world.each<Sunlight, WorldFromLocal>([&](world::Entity, const Sunlight &sun, const WorldFromLocal &world_from_sun) {
+    Sun::each(world, [&](const Sun &sun) {
         ++suns;
-        lighting.direction = placement(world_from_sun.transform).rotation().matrix().col(2).cast<f32>();
-        lighting.radiance = sun.radiance;
+        lighting.direction = sun.direction();
+        lighting.radiance = sun.radiance();
     });
     if (suns > 1) {
         return Err("the world has " + std::to_string(suns) + " placed suns, and a frame draws one");

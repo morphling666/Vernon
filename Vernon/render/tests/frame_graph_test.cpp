@@ -245,6 +245,7 @@ protected:
         stream(normals_, quad_normals, vertex);
         stream(tangents_, quad_tangents, vertex);
         stream(uvs_, quad_uvs, vertex);
+        stream(colors_, quad_colors, vertex);
         stream(indices_, quad_indices, VERNON_RHI_BUFFER_INDEX);
     }
 
@@ -262,6 +263,7 @@ protected:
         EXPECT_TRUE(bindings.bind(name + "normal", table(normals_, VERNON_DATA_F32, {4, 3})));
         EXPECT_TRUE(bindings.bind(name + "tangent", table(tangents_, VERNON_DATA_F32, {4, 4})));
         EXPECT_TRUE(bindings.bind(name + "uv0", table(uvs_, VERNON_DATA_F32, {4, 2})));
+        EXPECT_TRUE(bindings.bind(name + "color0", table(colors_, VERNON_DATA_F32, {4, 4})));
     }
 
     program::ProgramIndexedDraw quadDraw() const {
@@ -339,6 +341,7 @@ protected:
     static constexpr std::array<f32, 12> quad_normals{0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1};
     static constexpr std::array<f32, 16> quad_tangents{1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1};
     static constexpr std::array<f32, 8> quad_uvs{0, 0, 1, 0, 1, 1, 0, 1};
+    static constexpr std::array<f32, 16> quad_colors{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
     static constexpr std::array<u32, 6> quad_indices{0, 1, 2, 0, 2, 3};
 
     asset::AssetHandle<program::ProgramAsset> depth_asset_;
@@ -355,6 +358,7 @@ protected:
     std::shared_ptr<DeviceBuffer> normals_;
     std::shared_ptr<DeviceBuffer> tangents_;
     std::shared_ptr<DeviceBuffer> uvs_;
+    std::shared_ptr<DeviceBuffer> colors_;
     std::shared_ptr<DeviceBuffer> indices_;
     Texture2D hdr_color_;
     Texture2D object_ids_;

@@ -1,5 +1,7 @@
 #include "material_asset.h"
 
+#include "asset/asset_document.h"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -9,6 +11,22 @@ namespace vernon::render::material {
 namespace {
 
 constexpr u32 material_schema_version = 1;
+
+constexpr std::array<std::pair<std::string_view, MaterialBlend>, 4> blend_names{{
+    {"opaque", MaterialBlend::Opaque},
+    {"masked", MaterialBlend::Masked},
+    {"translucent", MaterialBlend::Translucent},
+    {"additive", MaterialBlend::Additive},
+}};
+
+std::string blendName(MaterialBlend blend) {
+    for (const auto &[name, item] : blend_names) {
+        if (item == blend) {
+            return std::string(name);
+        }
+    }
+    return {};
+}
 
 template <typename Enum, usize Size>
 Result<Enum, std::string> parseName(const nlohmann::json &json, const char *key,
@@ -29,40 +47,6 @@ Result<Enum, std::string> parseName(const nlohmann::json &json, const char *key,
     return Err(std::move(message));
 }
 
-Result<asset::AssetId, std::string> parseAssetId(const nlohmann::json &json, const char *key) {
-    const auto found = json.find(key);
-    if (found == json.end() || !found->is_string()) {
-        return Err(std::string(key) + " must be an asset id");
-    }
-    asset::AssetId id(found->get<std::string>());
-    auto valid = id.validate();
-    if (!valid) {
-        return Err(std::string(key) + " must be an asset id: " + valid.unwrap_err());
-    }
-    return Ok(std::move(id));
-}
-
-Result<Unit, std::string> checkHeader(const nlohmann::json &json, std::string_view type,
-                                      std::initializer_list<std::string_view> keys) {
-    if (!json.is_object()) {
-        return Err(std::string(type) + " must be a JSON object");
-    }
-    for (const auto &[key, value] : json.items()) {
-        if (std::find(keys.begin(), keys.end(), key) == keys.end()) {
-            return Err("unknown " + std::string(type) + " key '" + key + "'");
-        }
-    }
-    const auto version = json.find("schema_version");
-    if (version == json.end() || !version->is_number_integer() || version->get<i64>() != material_schema_version) {
-        return Err("schema_version must be " + std::to_string(material_schema_version));
-    }
-    const auto found_type = json.find("type");
-    if (found_type == json.end() || !found_type->is_string() || found_type->get<std::string>() != type) {
-        return Err("type must be '" + std::string(type) + "'");
-    }
-    return Ok(unit);
-}
-
 Result<nlohmann::json, std::string> parseParameters(const nlohmann::json &json) {
     const auto found = json.find("parameters");
     if (found == json.end() || !found->is_object()) {
@@ -80,7 +64,7 @@ Result<OpacityMask, std::string> parseOpacityMask(const nlohmann::json &json) {
             return Err("unknown opacity_mask key '" + key + "'");
         }
     }
-    auto texture = parseAssetId(json, "texture");
+    auto texture = asset::parseAssetId(json, "texture");
     if (!texture) {
         return Err("opacity_mask." + texture.unwrap_err());
     }
@@ -194,13 +178,14 @@ bool validTypeIdentity(std::string_view identity) {
 }
 
 Result<Material, std::string> Material::parse(const nlohmann::json &json) {
-    auto header = checkHeader(
-        json, "material", {"schema_version", "type", "id", "domain", "blend", "surface", "parameters", "opacity_mask"});
+    auto header = asset::checkDocument(
+        json, "material", material_schema_version,
+        {"schema_version", "type", "id", "domain", "blend", "surface", "parameters", "opacity_mask"});
     if (!header) {
         return Err(std::move(header).unwrap_err());
     }
     Material material;
-    auto id = parseAssetId(json, "id");
+    auto id = asset::parseAssetId(json, "id");
     if (!id) {
         return Err(std::move(id).unwrap_err());
     }
@@ -219,13 +204,7 @@ Result<Material, std::string> Material::parse(const nlohmann::json &json) {
     if (material.domain_ != MaterialDomain::Surface) {
         return Err("domain '" + json.at("domain").get<std::string>() + "' has no material contexts yet");
     }
-    auto blend = parseName<MaterialBlend>(json, "blend",
-                                          std::array<std::pair<std::string_view, MaterialBlend>, 4>{{
-                                              {"opaque", MaterialBlend::Opaque},
-                                              {"masked", MaterialBlend::Masked},
-                                              {"translucent", MaterialBlend::Translucent},
-                                              {"additive", MaterialBlend::Additive},
-                                          }});
+    auto blend = parseName<MaterialBlend>(json, "blend", blend_names);
     if (!blend) {
         return Err(std::move(blend).unwrap_err());
     }
@@ -273,16 +252,43 @@ Result<Material, std::string> Material::masked(asset::AssetId id, OpacityMask ma
     return Ok(std::move(material));
 }
 
+nlohmann::ordered_json Material::json() const {
+    nlohmann::ordered_json json = {
+        {"schema_version", material_schema_version},
+        {"type", "material"},
+        {"id", id_.string()},
+        {"domain", "surface"},
+        {"blend", blendName(blend_)},
+        {"surface", surface_},
+        {"parameters", parameters_},
+    };
+    if (opacity_mask_) {
+        json["opacity_mask"] = {{"texture", opacity_mask_->texture.string()},
+                                {"channel", std::string(1, "rgba"[opacity_mask_->channel])},
+                                {"cutoff", opacity_mask_->cutoff}};
+    }
+    return json;
+}
+
+nlohmann::ordered_json MaterialInstanceDesc::json() const {
+    return {{"schema_version", material_schema_version},
+            {"type", "material_instance"},
+            {"id", id.string()},
+            {"parent", parent.string()},
+            {"parameters", parameters}};
+}
+
 Result<MaterialInstanceDesc, std::string> MaterialInstanceDesc::parse(const nlohmann::json &json) {
-    auto header = checkHeader(json, "material_instance", {"schema_version", "type", "id", "parent", "parameters"});
+    auto header = asset::checkDocument(json, "material_instance", material_schema_version,
+                                       {"schema_version", "type", "id", "parent", "parameters"});
     if (!header) {
         return Err(std::move(header).unwrap_err());
     }
-    auto id = parseAssetId(json, "id");
+    auto id = asset::parseAssetId(json, "id");
     if (!id) {
         return Err(std::move(id).unwrap_err());
     }
-    auto parent = parseAssetId(json, "parent");
+    auto parent = asset::parseAssetId(json, "parent");
     if (!parent) {
         return Err(std::move(parent).unwrap_err());
     }

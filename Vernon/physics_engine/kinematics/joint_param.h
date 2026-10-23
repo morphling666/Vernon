@@ -39,16 +39,14 @@ public:
     static constexpr int dof = 1;
     static constexpr int config_length = 1;
 
-    explicit RevoluteJointParam(Eigen::Vector3f axis, JointLimit limit = {}, double friction = 0.0)
-        : axis_(axis.normalized()), limit_(limit), friction_(friction) {}
+    explicit RevoluteJointParam(Eigen::Vector3f axis, JointLimit limit = {})
+        : axis_(axis.normalized()), limit_(limit) {}
     const Eigen::Vector3f &axis() const { return axis_; }
     const JointLimit &limit() const { return limit_; }
-    double friction() const { return friction_; }
 
 private:
     Eigen::Vector3f axis_;
     JointLimit limit_;
-    double friction_;
 };
 
 class ContinuousJointParam {
@@ -70,16 +68,14 @@ public:
     static constexpr int dof = 1;
     static constexpr int config_length = 1;
 
-    explicit PrismaticJointParam(Eigen::Vector3f axis, JointLimit limit = {}, double damping = 0.0)
-        : axis_(axis.normalized()), limit_(limit), damping_(damping) {}
+    explicit PrismaticJointParam(Eigen::Vector3f axis, JointLimit limit = {})
+        : axis_(axis.normalized()), limit_(limit) {}
     const Eigen::Vector3f &axis() const { return axis_; }
     const JointLimit &limit() const { return limit_; }
-    double damping() const { return damping_; }
 
 private:
     Eigen::Vector3f axis_;
     JointLimit limit_;
-    double damping_;
 };
 
 class PlanarJointParam {

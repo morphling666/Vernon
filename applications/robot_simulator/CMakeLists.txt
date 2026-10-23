@@ -14,7 +14,7 @@ file(GLOB QUADRUPED_SOURCES quadruped/*.cpp)
 
 add_executable(Editor ${BASE_SOURCES} ${QUADRUPED_SOURCES})
 
-target_link_libraries(Editor PRIVATE VCore)
+target_link_libraries(Editor PRIVATE VernonEngine)
 
 if(WIN32)
     add_custom_command(

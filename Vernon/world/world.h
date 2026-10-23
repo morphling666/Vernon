@@ -15,7 +15,6 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
-#include <typeindex>
 #include <typeinfo>
 #include <unordered_map>
 #include <unordered_set>
@@ -48,6 +47,26 @@ template <typename T> struct HasTypeName<T, std::void_t<decltype(T::type_name)>>
 
 template <typename T, typename = void> struct IsDerived : std::false_type {};
 template <typename T> struct IsDerived<T, std::void_t<decltype(T::derived)>> : std::bool_constant<T::derived> {};
+
+/// A type as a map key. `type_info::hash_code` hashes the type's name on every call on MSVC, so each binary computes
+/// it once per type; being of the name, it agrees across binaries, as does `type_info` equality.
+struct TypeKey {
+    const std::type_info *info;
+    usize hash;
+
+    bool operator==(const TypeKey &other) const { return hash == other.hash && *info == *other.info; }
+};
+
+struct TypeKeyHash {
+    usize operator()(const TypeKey &key) const noexcept { return key.hash; }
+};
+
+template <typename T> const TypeKey &typeKey() {
+    static const TypeKey key{&typeid(T), typeid(T).hash_code()};
+    return key;
+}
+
+template <typename V> using TypeMap = std::unordered_map<TypeKey, V, TypeKeyHash>;
 
 } // namespace detail
 
@@ -240,6 +259,12 @@ public:
     Changes read(u32 cursor, u64 tick) {
         const u64 last = cursor_reads_[cursor];
         Changes changes;
+        // Every row and removal is stamped no later than the table's latest change.
+        if (modified_ <= last) {
+            cursor_reads_[cursor] = tick;
+            trimRemovals();
+            return changes;
+        }
         std::unordered_set<Entity> removed;
         for (const auto &[entity, removed_at] : removed_) {
             if (removed_at > last && removed.insert(entity).second) {
@@ -473,25 +498,8 @@ public:
     template <typename... Ts, typename F> void each(F &&visit) {
         static_assert(sizeof...(Ts) > 0, "each needs a component type");
         refreshViews();
-        const std::array<const TableBase *, sizeof...(Ts)> tables{findTable<Ts>()...};
-        const TableBase *smallest = nullptr;
-        for (const TableBase *rows : tables) {
-            if (rows == nullptr) {
-                return;
-            }
-            if (smallest == nullptr || rows->size() < smallest->size()) {
-                smallest = rows;
-            }
-        }
-        const std::vector<Entity> &driving = smallest->entities();
-        const IterationScope scope(*this);
         const World &self = *this;
-        for (usize row = 0; row < driving.size(); ++row) {
-            const Entity entity = driving[row];
-            if (hasAll<Ts...>(entity)) {
-                visit(entity, *self.findTable<Ts>()->find(entity)...);
-            }
-        }
+        eachRow(visit, self.findTable<Ts>()...);
     }
 
     /// The entities whose relation `R` targets `target`, in the order they were linked.
@@ -527,7 +535,7 @@ public:
     /// world/view.h.
     template <typename V, typename... Args> V &addView(Args &&...args);
     /// Whether a view keeps derived component `T`.
-    template <typename T> bool derives() const { return view_of_.count(std::type_index(typeid(T))) != 0; }
+    template <typename T> bool derives() const { return viewOf<T>() != nullptr; }
 
     /// The tick of the latest change to a `T` row, 0 before the first.
     template <typename T> u64 modifiedAt() const {
@@ -597,11 +605,15 @@ private:
     /// Refreshes the view deriving `T` if it is stale.
     template <typename T> void current() const {
         if constexpr (is_derived_v<T>) {
-            const auto found = view_of_.find(std::type_index(typeid(T)));
-            if (found != view_of_.end()) {
-                refresh(*found->second);
+            if (ViewBase *view = viewOf<T>()) {
+                refresh(*view);
             }
         }
+    }
+
+    template <typename T> ViewBase *viewOf() const {
+        const auto found = view_of_.find(detail::typeKey<T>());
+        return found != view_of_.end() ? found->second : nullptr;
     }
 
     void refresh(ViewBase &view) const;
@@ -631,12 +643,29 @@ private:
         World &world_;
     };
 
+    /// Visits the entities in every table of `tables`; none while one is missing.
+    template <typename F, typename... Ts> void eachRow(F &visit, const Table<Ts> *...tables) {
+        if (((tables == nullptr) || ...)) {
+            return;
+        }
+        const TableBase *smallest = nullptr;
+        ((smallest = smallest == nullptr || tables->size() < smallest->size() ? tables : smallest), ...);
+        const std::vector<Entity> &driving = smallest->entities();
+        const IterationScope scope(*this);
+        for (usize row = 0; row < driving.size(); ++row) {
+            const Entity entity = driving[row];
+            if ((tables->contains(entity) && ...)) {
+                visit(entity, *tables->find(entity)...);
+            }
+        }
+    }
+
     template <typename T> Table<T> *findTable() {
-        const auto found = tables_.find(std::type_index(typeid(T)));
+        const auto found = tables_.find(detail::typeKey<T>());
         return found != tables_.end() ? static_cast<Table<T> *>(found->second.get()) : nullptr;
     }
     template <typename T> const Table<T> *findTable() const {
-        const auto found = tables_.find(std::type_index(typeid(T)));
+        const auto found = tables_.find(detail::typeKey<T>());
         return found != tables_.end() ? static_cast<const Table<T> *>(found->second.get()) : nullptr;
     }
     template <typename T> Table<T> &table() {
@@ -647,7 +676,7 @@ private:
         auto created = std::make_unique<Table<T>>();
         rows = created.get();
         order_.push_back(rows);
-        tables_.emplace(std::type_index(typeid(T)), std::move(created));
+        tables_.emplace(detail::typeKey<T>(), std::move(created));
         return *rows;
     }
 
@@ -687,7 +716,7 @@ private:
     u64 id_state_;
     // Every mutation stamps the current tick; each change read advances it.
     u64 tick_{1};
-    std::unordered_map<std::type_index, std::unique_ptr<TableBase>> tables_;
+    detail::TypeMap<std::unique_ptr<TableBase>> tables_;
     // Tables in creation order, so destroying and validating visit them deterministically.
     std::vector<TableBase *> order_;
     u32 iterating_{0};
@@ -697,8 +726,9 @@ private:
     bool destroying_{false};
     // After the tables, since views and trait indexes hold cursors into them and must be destroyed first.
     std::vector<std::unique_ptr<ViewBase>> views_;
-    std::unordered_map<std::type_index, ViewBase *> view_of_;
-    std::unordered_map<std::type_index, std::unique_ptr<TraitIndexBase>> traits_;
+    // The view deriving each derived type.
+    detail::TypeMap<ViewBase *> view_of_;
+    detail::TypeMap<std::unique_ptr<TraitIndexBase>> traits_;
 };
 
 template <typename T> Result<Unit, std::string> Table<T>::validate(const World &world, u64 tick) const {

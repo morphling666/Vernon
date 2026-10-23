@@ -147,3 +147,63 @@ Bootstrap order is `GraphicsRuntime`, `createEngineAssetConfig()`, then
 `AssetService::init(config)`. Shutdown destroys `AssetService` before
 `GraphicsRuntime`, keeping provider GPU resources inside the graphics runtime
 lifetime.
+
+# Model assets
+
+## Model cook
+
+An authored `*.model.json` (schema 1: id, source relative to the manifest)
+cooks, through the host tool `VernonModelCooker`, into the split assets
+(`specs/scene/design.md`): `<id>.vprefab`, the meshes, skeletons and
+animations under `<id>/`, one material instance per imported material, a
+masked material beside it when the material cuts by alpha, and each image as
+a cooked texture `<id>/textures/<leaf>`. The manifest has no `options` yet;
+they come with the first importer option.
+
+- Up to date means unchanged inputs, and the inputs are the cook and
+  artifact versions, the manifest, every file under the source's directory,
+  and the built-in lit materials. A model file references buffers, material
+  libraries and images by relative path, and parsing it to find them would
+  cost the import the check avoids; masked materials copy the lit parents'
+  parameters, so the parents are inputs too.
+- `<id>.<type>.cooked.json` lists the outputs and is written after them, so an
+  interrupted cook reads as stale. A model whose listed outputs are missing or
+  carry another content hash recooks.
+- Pruning runs after every model cooked and removes only cooked-model file
+  kinds, including cooked textures. A model cook output root is therefore
+  exclusive like a texture cook's, and both register in one overlap list.
+- Duplicate ids, and ids under another model's id, fail before anything is
+  written, as a model names its parts under its id.
+
+The driver is not model-specific. A `CookKind` gives a manifest suffix, a
+type and version (both hashed, so bumping either recooks only that kind), the
+file kinds it may write beyond the shared ones, and a parser turning a
+manifest into a `CookJob`: the id, the input directories, and the cook
+itself, which writes through a `CookWriter` (artifacts, JSON documents,
+materials with their textures, imported scenes). `*.robot.json` (id, URDF
+source, base, actuator groups; `specs/robotics/design.md`) is the second
+kind; its inputs are the URDF's directory and those of the meshes it names.
+The robotics module defines its kind, so scene does not depend on robotics,
+and the cooker binary takes every kind and any number of `--source-root`s,
+whose ids share one namespace and one output root.
+
+## Build dependency
+
+The cooker links VCore, and VCore links the cooked built-in Programs and
+textures, so VCore cannot depend on the built-in model cook. The cook output
+is its own mount root, `builtin_models/`, and the INTERFACE target
+`VernonEngine` (VCore plus the model cook) is what executables and modules
+that create an engine asset config link, which orders them after the cook.
+
+## Shared artifact and document providers
+
+Cooked binary assets of every module share `asset/artifact.h`: the 24-byte
+header (magic, version, content hash, body size), the decoder, and the
+read and write templates, with each type's `encode` and `decode` found beside
+the type. `ArtifactAssetProvider<T>` serves them by `<id><extension>`.
+Authored JSON assets share `asset/asset_document.h` (the `schema_version`,
+`type` and known-keys check, asset ids) and `DocumentAssetProvider<T>`. The
+physics module's `.vcollider` and `.vbody`, motors and physics materials use
+them without
+depending on scene, and the version lives per type, so changing the model
+encoding does not invalidate physics artifacts.

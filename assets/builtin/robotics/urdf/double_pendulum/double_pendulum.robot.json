@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "type": "robot",
+  "id": "robots/double_pendulum",
+  "source": "double_pendulum.urdf"
+}

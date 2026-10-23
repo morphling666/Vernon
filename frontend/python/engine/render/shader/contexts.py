@@ -88,6 +88,7 @@ class SurfaceVaryings:
     normal: vd.Vector[vd.f32, 3]
     tangent: vd.Vector[vd.f32, 4]
     uv: vd.Vector[vd.f32, 2]
+    color: vd.Vector[vd.f32, 4]
     object_id: vd.u32
     receive_shadows: vd.u32
 
@@ -121,6 +122,7 @@ def surface_vertex(
         xyz(normal),
         vd.Vector([xyz(tangent), vertex.tangent[3]]),
         vertex.uv,
+        vertex.color,
         object_data.constants.object_id,
         object_data.constants.receive_shadows,
     )
@@ -132,6 +134,7 @@ def surface_fragment(
     normal: Annotated[vd.Vector[vd.f32, 3], vd.varying()],
     tangent: Annotated[vd.Vector[vd.f32, 4], vd.varying()],
     uv: Annotated[vd.Vector[vd.f32, 2], vd.varying()],
+    color: Annotated[vd.Vector[vd.f32, 4], vd.varying()],
     object_id: Annotated[vd.u32, vd.varying()],
     receive_shadows: Annotated[vd.u32, vd.varying()],
     material: MATERIAL,
@@ -145,7 +148,7 @@ def surface_fragment(
 ) -> SurfaceTargets:
     geometric_normal = vd.normalize(normal)
     surface = material.surface(
-        SurfaceInputs(view_position, geometric_normal, tangent, uv),
+        SurfaceInputs(view_position, geometric_normal, tangent, uv, color),
         geometry_data,
     )
     visibility = 1.0
@@ -205,6 +208,9 @@ class OpacityMask:
 class MaskedDepthVaryings:
     position: Annotated[vd.Vector[vd.f32, 4], vd.builtin("position")]
     uv: vd.Vector[vd.f32, 2]
+    # The vertex color's alpha, which scales the mask as it scales the
+    # surface's alpha.
+    alpha: vd.f32
 
 
 @vd.vertex
@@ -220,16 +226,18 @@ def masked_depth_vertex(
     return MaskedDepthVaryings(
         vd.matmul(view.view_projection, vd.Vector([position, 1.0])),
         vertex.uv,
+        vertex.color[3],
     )
 
 
 @vd.fragment
 def masked_depth_fragment(
     uv: Annotated[vd.Vector[vd.f32, 2], vd.varying()],
+    alpha: Annotated[vd.f32, vd.varying()],
     opacity_mask: OpacityMask,
 ) -> None:
     texel = vd.texture_sample(opacity_mask.texture, opacity_mask.sampler, uv)
-    if vd.dot(texel, opacity_mask.constants.channel) < (
+    if vd.dot(texel, opacity_mask.constants.channel) * alpha < (
         opacity_mask.constants.cutoff
     ):
         vd.discard_fragment()
@@ -275,6 +283,7 @@ def masked_shadow_vertex(
     return MaskedDepthVaryings(
         shadow_position(object_data, cascade, view, shadows, vertex.position),
         vertex.uv,
+        vertex.color[3],
     )
 
 

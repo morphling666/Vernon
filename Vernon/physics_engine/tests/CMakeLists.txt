@@ -4,7 +4,7 @@ file(GLOB TEST_SOURCES *.cpp)
 add_executable(PhysicsUnitTests ${TEST_SOURCES})
 
 # Link the test executable against GoogleTest and your target library (utils in this case)
-target_link_libraries(PhysicsUnitTests VCore GTest::gtest_main)
+target_link_libraries(PhysicsUnitTests VernonEngine GTest::gtest_main)
 
 if(WIN32)
     add_custom_command(

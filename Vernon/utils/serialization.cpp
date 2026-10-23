@@ -29,6 +29,10 @@ template <> void serialize(BinarySerializer &s, const std::string &obj) {
 template <> void deserialize(BinaryDeserializer &s, std::string &obj) {
     int size = 0;
     s.readBytes(reinterpret_cast<char *>(&size), sizeof(int));
+    if (!s.expect(size, 1)) {
+        obj.clear();
+        return;
+    }
     obj.assign(size, '\0');
     if (size > 0) {
         s.readBytes(obj.data(), static_cast<std::size_t>(size));

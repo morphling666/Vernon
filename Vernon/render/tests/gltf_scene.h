@@ -4,8 +4,10 @@
 #include "animation/skeleton.h"
 #include "animation/skin_animation_system.h"
 #include "arch/ecs/system.h"
+#include "asset/asset_service.h"
 #include "physics_engine/jacobian_ik_qp.h"
-#include "scene/importer.h"
+#include "scene/model.h"
+#include "scene/model_asset_providers.h"
 #include "scene/transform_hierarchy.h"
 
 #include <gtest/gtest.h>
@@ -16,24 +18,30 @@ namespace vernon::render::testing {
 
 /// Spawns the file into `world`; its skeletons and clips go to `animation`.
 inline void loadGLTF(world::World &world, SkinAnimationSystem &animation, const std::string &path) {
-    auto imported = importFile(path);
-    ASSERT_TRUE(imported) << imported.unwrap_err();
-    auto spawned = spawn(world, imported.unwrap());
+    auto prefab = importModel(path);
+    ASSERT_TRUE(prefab) << prefab.unwrap_err();
+    auto spawned = spawn(world, *prefab.unwrap());
     ASSERT_TRUE(spawned) << spawned.unwrap_err();
-    SpawnedScene scene = std::move(spawned).unwrap();
+    SpawnedPrefab scene = std::move(spawned).unwrap();
     if (!scene.skeletons.empty()) {
-        animation.setSkeleton(std::move(scene.skeletons));
+        animation.setSkeleton(scene.kinematicSkeletons());
         if (!scene.clips.empty()) {
             animation.setAnimationClips(std::move(scene.clips));
         }
     }
 }
 
-/// Adds the file's animations to the skeletons `animation` already plays; its meshes are discarded.
+/// Adds the file's animations to the skeletons `animation` already plays; its meshes are not spawned.
 inline void loadAnimationOnly(SkinAnimationSystem &animation, const std::string &path) {
-    auto imported = importFile(path);
-    ASSERT_TRUE(imported) << imported.unwrap_err();
-    animation.addAnimationClips(bindClips(imported.unwrap(), animation.getSkeletons()));
+    auto prefab = importModel(path);
+    ASSERT_TRUE(prefab) << prefab.unwrap_err();
+    std::vector<AnimationClip> clips;
+    for (const asset::AssetId &id : prefab.unwrap()->animations) {
+        auto clip = asset::AssetService::load<AnimationAsset>(id);
+        ASSERT_TRUE(clip) << clip.unwrap_err();
+        clips.push_back(bindAnimation(*clip.unwrap(), animation.getSkeletons()));
+    }
+    animation.addAnimationClips(std::move(clips));
 }
 
 /// Pulls the mannequin's right hand 1 cm toward +z each frame after the animation poses it.

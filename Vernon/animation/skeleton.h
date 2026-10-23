@@ -23,7 +23,8 @@ public:
     struct Joint {
         std::string name;
         world::Entity entity;
-        /// Index into the joints `build` takes, whose entity must be this joint's spatial parent; none for the root.
+        /// Index into the joints `build` takes, whose entity must be above this joint's entity; none for the root. The
+        /// spaces between them, such as a joint's origin, are kept when the joint moves.
         Option<usize> parent;
     };
 

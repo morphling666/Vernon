@@ -34,7 +34,7 @@ Result<Unit, std::string> Mesh::set(render::Geometry geometry) const {
     if (geometry.usage != this->geometry().usage) {
         return Err(world::describe(entity()) + " keeps its usage across revisions");
     }
-    Aspect::write<MeshResource>().geometry = std::move(geometry);
+    Trait::write<MeshResource>().geometry = std::move(geometry);
     return Ok(unit);
 }
 
@@ -43,7 +43,7 @@ Result<Unit, std::string> Mesh::write(std::shared_ptr<const render::GeometryInpu
     if (!written) {
         return Err(world::describe(entity()) + ": " + written.unwrap_err());
     }
-    Aspect::write<MeshResource>().geometry = std::move(written).unwrap();
+    Trait::write<MeshResource>().geometry = std::move(written).unwrap();
     return Ok(unit);
 }
 

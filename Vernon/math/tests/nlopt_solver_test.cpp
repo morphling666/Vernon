@@ -11,7 +11,8 @@
 
 #include "env.h"
 #include "robotics/robot.h"
-#include "robotics/urdf_loader.h"
+#include "robotics/robot_assets.h"
+#include "scene/transform_hierarchy.h"
 #include "tests/common.h"
 
 using namespace vernon;
@@ -36,9 +37,12 @@ TEST(NloptSolverTest, SetAlgorithm) {
 
 class GeneralConstraintTest : public AppTestEnvironment {
 protected:
+    GeneralConstraintTest() { world_.addView<TransformHierarchy>(); }
+
     std::unique_ptr<Robot> spawnAcrobot() {
-        const URDFLoader loader(vernon_base_dir + "assets/builtin/robotics/urdf/acrobot/Acrobot.urdf");
-        return std::make_unique<Robot>(world_, loader.spawn(world_).expect("the Acrobot spawns"));
+        return std::make_unique<Robot>(
+            world_, spawnRobot(world_, vernon_base_dir + "assets/builtin/robotics/urdf/acrobot/Acrobot.urdf")
+                        .expect("the Acrobot spawns"));
     }
 
     world::World world_;

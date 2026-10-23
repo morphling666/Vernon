@@ -291,9 +291,9 @@ TEST(WorldDeathTest, EmplacingWhileIteratingPanics) {
                  "defer it");
 }
 
-class Creature : public Aspect<Creature, Health, const Name> {
+class Creature : public Trait<Creature, Reads<Health, const Name>> {
 public:
-    using Aspect::Aspect;
+    using Trait::Trait;
 
     static Creature spawn(World &world, std::string name, i32 points) {
         const Entity entity = world.create();
@@ -322,6 +322,18 @@ public:
     i32 missing() const { return 10 - get<Health>().points; }
 };
 
+struct Tag {};
+
+/// A wounded creature that is also tagged, taking the wounded test from its base.
+class TaggedPatient : public Trait<TaggedPatient, Reads<const Tag>, Wounded> {
+public:
+    using Trait::Trait;
+};
+
+static_assert(Creature::byPresence(), "a trait without accepts is decided by presence");
+static_assert(!Wounded::byPresence(), "a trait with accepts reads values");
+static_assert(!TaggedPatient::byPresence(), "a trait refining one with accepts reads values");
+
 struct A {
     i32 value{};
 };
@@ -331,14 +343,11 @@ struct D {};
 struct E {};
 
 /// An entity with A, B and C, and A's value 1, with or without D, but never with E.
-class Gadget : public Trait<Gadget, Reads<A, B, C, D, E>> {
+class Gadget : public Trait<Gadget, Reads<A, B, C, Optional<D>, Optional<E>>> {
 public:
     using Trait::Trait;
 
     static Result<Unit, std::string> accepts(const Access &access) {
-        if (!access.has<A, B, C>()) {
-            return Err(std::string("lacks A, B or C"));
-        }
         if (access.has<E>()) {
             return Err(std::string("has an E"));
         }
@@ -389,8 +398,7 @@ TEST_F(TraitTest, TraitsAcceptEntitiesByAnyRunTimeRule) {
     EXPECT_EQ(Gadget::cast(world_, with_e).unwrap_err(), describe(with_e) + " has an E");
     EXPECT_EQ(Gadget::cast(world_, other_value).unwrap_err(), describe(other_value) + " has an A other than 1");
     const Entity bare = world_.create();
-    EXPECT_EQ(Gadget::cast(world_, bare).unwrap_err(),
-              describe(bare) + " has none of the components " + typeName<Gadget>() + " reads");
+    EXPECT_EQ(Gadget::cast(world_, bare).unwrap_err(), describe(bare) + " has no " + typeName<A>());
 
     gadget.bump();
     EXPECT_EQ(gadget.get<A>().value, 2);
@@ -420,7 +428,34 @@ TEST_F(TraitTest, MembersFollowChangesToTheComponentsATraitReads) {
     EXPECT_TRUE(gadgets().empty());
 }
 
-TEST(WorldTest, AspectsViewEntitiesHavingTheirComponents) {
+/// An entity with a B, a C or both.
+class Part : public Trait<Part, Reads<AnyOf<B, C>>> {
+public:
+    using Trait::Trait;
+};
+
+TEST_F(TraitTest, AnyOfNeedsOneOfItsComponents) {
+    const Entity b = world_.create();
+    ASSERT_TRUE(world_.emplace(b, B{}));
+    const Entity both = make(1, false, false);
+    const Entity bare = world_.create();
+    ASSERT_TRUE(world_.emplace(bare, A{}));
+    EXPECT_TRUE(Part::cast(world_, b));
+    EXPECT_TRUE(Part::cast(world_, both));
+    EXPECT_EQ(Part::cast(world_, bare).unwrap_err(),
+              describe(bare) + " has none of " + typeName<B>() + ", " + typeName<C>());
+
+    std::vector<Entity> parts;
+    Part::each(world_, [&](const Part &part) { parts.push_back(part.entity()); });
+    EXPECT_EQ(sorted(parts), sorted({b, both}));
+    ASSERT_TRUE(world_.remove<B>(both));
+    ASSERT_TRUE(world_.remove<B>(b));
+    parts.clear();
+    Part::each(world_, [&](const Part &part) { parts.push_back(part.entity()); });
+    EXPECT_EQ(parts, std::vector<Entity>{both});
+}
+
+TEST(WorldTest, TraitsWithoutAcceptsViewEntitiesHavingTheirComponents) {
     World world({1});
     Creature cubit = Creature::spawn(world, "cubit", 3);
     const Entity rock = world.create();
@@ -459,6 +494,15 @@ TEST(WorldTest, RefiningTraitsNarrowTheirBaseAndInheritItsHelpers) {
     std::sort(wounded.begin(), wounded.end());
     EXPECT_EQ(wounded, (std::vector<std::string>{"cubit", "tank"}));
     EXPECT_EQ(Wounded::cast(world, cubit.entity()).unwrap().missing(), 7);
+
+    ASSERT_TRUE(world.emplace(cubit.entity(), Tag{}));
+    ASSERT_TRUE(world.emplace(tank.entity(), Tag{}));
+    EXPECT_EQ(TaggedPatient::cast(world, cubit.entity()).unwrap().missing(), 7);
+    ASSERT_TRUE(world.set(tank.entity(), Health{10}));
+    EXPECT_EQ(TaggedPatient::cast(world, tank.entity()).unwrap_err(), describe(tank.entity()) + " is unhurt");
+    std::vector<std::string> patients;
+    TaggedPatient::each(world, [&](const TaggedPatient &patient) { patients.push_back(patient.name()); });
+    EXPECT_EQ(patients, std::vector<std::string>{"cubit"});
 }
 
 struct Doubled {

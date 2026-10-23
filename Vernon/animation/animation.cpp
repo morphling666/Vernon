@@ -20,6 +20,16 @@ Eigen::Quaternionf quaternion(const Eigen::VectorXf &xyzw) {
 
 } // namespace
 
+float duration(const AnimationClip &clip) {
+    float length = 0.0F;
+    for (const KeyFrame &key_frame : clip.key_frames) {
+        if (!key_frame.timeStamp.empty()) {
+            length = std::max(length, key_frame.timeStamp.back());
+        }
+    }
+    return length;
+}
+
 Eigen::VectorXf sample(const KeyFrame &key_frame, float time) {
     const std::vector<float> &times = key_frame.timeStamp;
     const auto next = std::upper_bound(times.begin(), times.end(), time);
@@ -52,6 +62,34 @@ Eigen::VectorXf sample(const KeyFrame &key_frame, float time) {
         return Eigen::Vector4f(between.x(), between.y(), between.z(), between.w());
     }
     return from + t * (to - from);
+}
+
+Eigen::Vector3f removeRootMotion(AnimationClip &clip, i32 skeleton, i32 joint) {
+    for (KeyFrame &key_frame : clip.key_frames) {
+        const auto bound = key_frame.joint_index.find(skeleton);
+        if (key_frame.channel != TransformChannel::Translation || bound == key_frame.joint_index.end() ||
+            bound->second != joint || key_frame.timeStamp.size() < 2) {
+            continue;
+        }
+        const float start = key_frame.timeStamp.front();
+        const float span = key_frame.timeStamp.back() - start;
+        if (!(span > 0.0F)) {
+            continue;
+        }
+        const Eigen::VectorXf rate = (key_frame.transform.back() - key_frame.transform.front()) / span;
+        for (usize key = 0; key < key_frame.timeStamp.size(); ++key) {
+            key_frame.transform[key] -= rate * (key_frame.timeStamp[key] - start);
+        }
+        // Tangents are values per second, so the drift's slope comes off each.
+        for (Eigen::VectorXf &tangent : key_frame.in_tangent) {
+            tangent -= rate;
+        }
+        for (Eigen::VectorXf &tangent : key_frame.out_tangent) {
+            tangent -= rate;
+        }
+        return rate.head<3>();
+    }
+    return Eigen::Vector3f::Zero();
 }
 
 } // namespace vernon

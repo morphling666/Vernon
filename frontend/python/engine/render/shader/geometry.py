@@ -21,10 +21,13 @@ class StaticMesh:
     normal: Annotated[vd.Vector[vd.f32, 3], vd.attribute()]
     tangent: Annotated[vd.Vector[vd.f32, 4], vd.attribute()]
     uv0: Annotated[vd.Vector[vd.f32, 2], vd.attribute()]
+    color0: Annotated[vd.Vector[vd.f32, 4], vd.attribute()]
 
     @vd.func
     def fetch(self) -> VertexInputs:
-        return VertexInputs(self.position, self.normal, self.tangent, self.uv0)
+        return VertexInputs(
+            self.position, self.normal, self.tangent, self.uv0, self.color0
+        )
 
 
 @vd.func
@@ -99,6 +102,7 @@ class SkinnedMesh:
             self.skin(rest.normal, 0.0),
             vd.Vector([self.skin(xyz(rest.tangent), 0.0), rest.tangent[3]]),
             rest.uv,
+            rest.color,
         )
 
 
@@ -221,6 +225,7 @@ class Terrain:
             normal,
             vd.Vector([tangent, 1.0]),
             vd.Vector([self.grid[0] / cells, self.grid[1] / cells]),
+            vd.Vector([1.0, 1.0, 1.0, 1.0]),
         )
 
 

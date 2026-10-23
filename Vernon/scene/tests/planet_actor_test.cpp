@@ -163,6 +163,35 @@ TEST_F(PlanetActorTest, TilesStandWhereThePlanetPutsThemAroundTheAnchorWhichMove
     EXPECT_TRUE(world_.changes(cursor).changed.empty());
 }
 
+TEST_F(PlanetActorTest, TheGroundHeightIsTheDrawnTerrainBelowAWorldPoint) {
+    author(leaf, [](u32 u, u32 v) { return static_cast<f32>(u + (10 * v)); });
+    PlanetActor actor(planet_.get(), &world_, nullptr);
+    EXPECT_TRUE(actor.groundHeight(0.0, 0.0).is_err());
+
+    // Anchored 3 m above the sphere at grid vertex (1, 2), so the ground below the world origin is that vertex's.
+    const f64 tiles = 1U << leaf.lod;
+    const auto face = [&](u32 cell, u32 vertex) {
+        return (((cell + (vertex / static_cast<f64>(resolution))) / tiles) * 2.0) - 1.0;
+    };
+    const Eigen::Vector3d up = planet_->cubeFaceToXYZ<f64>(fid, face(leaf.u_idx, 1), face(leaf.v_idx, 2)).normalized();
+    const f64 degrees = 180.0 / EIGEN_PI;
+    const GlobalPosition anchor{std::asin(up.z()) * degrees, std::atan2(up.y(), up.x()) * degrees, 3.0};
+    ASSERT_TRUE(anchor.gpsToUnit().isApprox(up, 1e-12));
+    ASSERT_TRUE(actor.update(anchor, PlanetActor::TileSelection{{fid, leaf}}));
+    const render::TerrainPatch &patch = patchOf(actor.tileEntity(fid, leaf).expect("the selected tile is drawn"));
+    const auto vertex = [&](u32 column, u32 row) { return patch.heights[(row * (resolution + 1)) + column]; };
+    auto ground = actor.groundHeight(0.0, 0.0);
+    ASSERT_TRUE(ground) << ground.unwrap_err();
+    EXPECT_NEAR(ground.unwrap(), vertex(1, 2) - 3.0, 1e-6);
+
+    // Off the anchor, the ground lies below the world point of another vertex.
+    const Eigen::Vector3d other = anchored(anchor, surface(face(leaf.u_idx, 3), face(leaf.v_idx, 1), vertex(3, 1)));
+    ground = actor.groundHeight(other.x(), other.y());
+    ASSERT_TRUE(ground) << ground.unwrap_err();
+    // On this small planet a single sample, along the radial through the ground plane, misses by 3.6 cm.
+    EXPECT_NEAR(ground.unwrap(), other.z(), 5e-3);
+}
+
 TEST_F(PlanetActorTest, SelectionChangesAddAndRemoveOnlyTheTilesThatChanged) {
     const utils::QuadNodeIndex left{leaf.lod, leaf.u_idx - 1, leaf.v_idx};
     const utils::QuadNodeIndex right{leaf.lod, leaf.u_idx + 1, leaf.v_idx};
@@ -243,6 +272,35 @@ TEST_F(PlanetActorTest, ChangedTilesAreRebuiltWithTheirSitesStandingOnThem) {
         EXPECT_LT((pose.col(1).head<3>().normalized() - enu * up).norm(), 1.0e-9);
         EXPECT_LT((pose.col(2).head<3>().normalized() - east).norm(), 1.0e-9);
     }
+}
+
+TEST_F(PlanetActorTest, ASiteFacesItsYawCounterclockwiseFromEast) {
+    const std::pair<u32, u32> site_cell{(leaf.u_idx * resolution) + 1, (leaf.v_idx * resolution) + 1};
+    std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
+    MeshMetaData rock;
+    rock.label = "rock_small_a";
+    rock.size_scale = 1.0F;
+    // A yaw whose f32 cosine and sine are no unit pair to f64 precision, as a server-baked site had.
+    rock.yaw = 3.6614370346069336F;
+    cells[site_cell].second.push_back(rock);
+    std::unordered_set<TerrainTileId> touched;
+    planet_->getLandscape(fid)->fromTerrainCells(cells, touched);
+    author(leaf, [](u32, u32) { return 0.0F; });
+
+    PlanetActor actor(planet_.get(), &world_, nullptr);
+    ASSERT_TRUE(actor.update(anchor_, PlanetActor::TileSelection{{fid, leaf}}));
+    const std::vector<Entity> sites = actor.siteEntities(fid, leaf);
+    ASSERT_EQ(sites.size(), 1U);
+    const f64 finest = 1U << (leaf.lod + resolution_power);
+    const Eigen::Vector3d up = planet_
+                                   ->cubeFaceToXYZ<f64>(fid, (((site_cell.first + 0.5) / finest) * 2.0) - 1.0,
+                                                        (((site_cell.second + 0.5) / finest) * 2.0) - 1.0)
+                                   .normalized();
+    const Eigen::Matrix3d site_enu = GlobalPosition::getENUBasisFromDirection(up);
+    const f64 yaw = rock.yaw;
+    const Eigen::Vector3d heading =
+        anchor_.getENUBasis().transpose() * ((std::cos(yaw) * site_enu.col(0)) + (std::sin(yaw) * site_enu.col(1)));
+    EXPECT_LT((worldFromLocal(sites.front()).col(2).head<3>().normalized() - heading).norm(), 1.0e-9);
 }
 
 TEST_F(PlanetActorTest, TheCameraSelectsTheTilesInItsView) {

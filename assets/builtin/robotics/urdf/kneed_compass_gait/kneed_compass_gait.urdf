@@ -9,7 +9,7 @@
         <box size="10 1 .5" />
       </geometry>
       <material name="desert sand">
-        <color rgba="0.9297, 0.7930, 0.6758 1" />
+        <color rgba="0.9297 0.7930 0.6758 1" />
       </material>
     </visual>
   </link>
@@ -243,7 +243,7 @@ the masses are placed in the middle of the links
 <!-- Swing hip-->
   <transmission type="SimpleTransmission" name="swing_hip_trans">
     <actuator name="actuator_swing_hip" />
-    <joint name="stance_knee_joint" />
+    <joint name="body_to_swing_hip" />
     <mechanicalReduction>1</mechanicalReduction>
   </transmission>
 

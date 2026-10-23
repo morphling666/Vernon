@@ -9,7 +9,6 @@
 #include "robotics/controller/linear_quadratic_regulator.h"
 #include "robotics/planning/mathematical_program.h"
 #include "robotics/robot.h"
-#include "robotics/urdf_loader.h"
 #include "tests/common.h"
 #include "utils/utils.h"
 

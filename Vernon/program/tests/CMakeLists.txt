@@ -7,7 +7,7 @@ target_link_libraries(ProgramRuntimeTests PRIVATE VernonProgramCore GTest::gtest
 add_executable(ProgramGraphicsTests program_graphics_test.cpp)
 target_link_libraries(
     ProgramGraphicsTests
-    PRIVATE VCore
+    PRIVATE VernonEngine
             VernonBackendOpenGL
             VernonBackendRuntime
             GTest::gtest_main)

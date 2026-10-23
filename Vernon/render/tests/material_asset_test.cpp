@@ -90,6 +90,24 @@ TEST(MaterialAssetTest, RejectsSchemaErrors) {
     }
 }
 
+TEST(MaterialAssetTest, WrittenJsonParsesBackIntoTheSameAsset) {
+    nlohmann::json masked = materialJson();
+    masked["blend"] = "masked";
+    masked["opacity_mask"] = {{"texture", "textures/white"}, {"channel", "g"}, {"cutoff", 0.25}};
+    for (const nlohmann::json &json : {materialJson(), masked}) {
+        EXPECT_EQ(nlohmann::json(parsed(json).json()), json);
+    }
+
+    const nlohmann::json instance = {{"schema_version", 1},
+                                     {"type", "material_instance"},
+                                     {"id", "materials/test_instance"},
+                                     {"parent", "materials/test"},
+                                     {"parameters", {{"params", {{"color", {0.0, 1.0, 0.0, 1.0}}}}}}};
+    auto desc = MaterialInstanceDesc::parse(instance);
+    ASSERT_TRUE(desc) << desc.unwrap_err();
+    EXPECT_EQ(nlohmann::json(desc.unwrap().json()), instance);
+}
+
 TEST(MaterialAssetTest, ProgramIdsMatchTheCooker) {
     EXPECT_EQ(materialProgramId(MaterialContext::Forward, default_lit_surface).string(),
               "programs/materials/forward/frontend/python/engine/render/shader/surfaces/DefaultLitSurface");

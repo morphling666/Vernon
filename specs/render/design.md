@@ -1030,6 +1030,20 @@ its Programs are the opaque material's, because a mask changes only bound
 data. The mask samples the map alone, so the base color factor's alpha
 divides the cutoff instead of scaling the sample.
 
+### Vertex colors
+
+`color0` is glTF's `COLOR_0`: an optional linear RGBA corner column that
+multiplies the base color and alpha of `DefaultLitSurface` and the color of
+`UnlitSurface`, so a model shaded by vertex colors alone needs no uvs or
+textures. It is optional on the CPU, so meshes built in code and the many
+meshes without it carry no column; the frame binds a white stream for them,
+which makes the multiply exact and leaves every golden image unchanged.
+Representative corners key on it, so a point whose corners differ in color
+splits like a uv seam. The masked depth and shadow passes multiply the mask
+texel by the vertex alpha before the cutoff test, which is glTF's alpha
+(factor alpha folded into the cutoff, as above). Terrain has no column and
+feeds white.
+
 ### Shading models
 
 The shading model is the surface output Struct (`shading.py`): `DefaultLit`

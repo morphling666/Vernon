@@ -1,7 +1,8 @@
 #include "material_provider.h"
 
+#include "asset/asset_document.h"
+
 #include <algorithm>
-#include <fstream>
 #include <system_error>
 
 namespace vernon::render::material {
@@ -33,18 +34,6 @@ Result<std::vector<std::filesystem::path>, std::string> scan(const std::filesyst
     return Ok(std::move(files));
 }
 
-Result<nlohmann::json, std::string> readJson(const std::filesystem::path &path) {
-    std::ifstream input(path);
-    if (!input) {
-        return Err("Cannot open " + path.string());
-    }
-    nlohmann::json json = nlohmann::json::parse(input, nullptr, false);
-    if (json.is_discarded()) {
-        return Err(path.string() + ": invalid JSON");
-    }
-    return Ok(std::move(json));
-}
-
 } // namespace
 
 Result<Unit, std::string> MaterialAssetProvider::mount(const std::filesystem::path &asset_root) {
@@ -53,7 +42,7 @@ Result<Unit, std::string> MaterialAssetProvider::mount(const std::filesystem::pa
         return Err(std::move(files).unwrap_err());
     }
     for (const std::filesystem::path &file : files.unwrap()) {
-        auto json = readJson(file);
+        auto json = asset::readDocument(file);
         if (!json) {
             return Err(std::move(json).unwrap_err());
         }
@@ -93,7 +82,7 @@ Result<Unit, std::string> MaterialInstanceProvider::mount(const std::filesystem:
         return Err(std::move(files).unwrap_err());
     }
     for (const std::filesystem::path &file : files.unwrap()) {
-        auto json = readJson(file);
+        auto json = asset::readDocument(file);
         if (!json) {
             return Err(std::move(json).unwrap_err());
         }
@@ -169,6 +158,18 @@ Result<Unit, std::string> MaterialInstanceProvider::validate() const {
         }
     }
     return Ok(unit);
+}
+
+Result<asset::AssetHandle<MaterialInstance>, std::string> MaterialInstanceProvider::insert(MaterialInstance instance) {
+    const asset::AssetId id = instance.id();
+    if (descs_.count(id.string()) != 0 || asset::AssetService::load<Material>(id)) {
+        return Err("cannot insert " + id.string() + ", which a mounted asset is");
+    }
+    auto &stored = instances_[id.string()];
+    if (stored == nullptr) {
+        stored = std::make_shared<MaterialInstance>(std::move(instance));
+    }
+    return Ok(asset::AssetHandle<MaterialInstance>(id, stored));
 }
 
 void MaterialInstanceProvider::clear() {

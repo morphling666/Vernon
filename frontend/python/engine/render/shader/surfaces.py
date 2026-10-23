@@ -65,6 +65,7 @@ class DefaultLitSurface:
         tint = (
             vd.texture_sample(self.base_color_map, self.base_color_sampler, uv)
             * params.base_color
+            * inputs.color
         )
         metallic_roughness = vd.texture_sample(
             self.metallic_roughness_map, self.metallic_roughness_sampler, uv
@@ -103,7 +104,7 @@ class UnlitSurface:
     @vd.func
     def surface(self, inputs: SurfaceInputs, geometry: GEOMETRY_DATA) -> Unlit:
         texel = vd.texture_sample(self.color_map, self.color_sampler, inputs.uv)
-        tint = texel * self.params.color
+        tint = texel * self.params.color * inputs.color
         return Unlit(xyz(tint), tint[3])
 
 

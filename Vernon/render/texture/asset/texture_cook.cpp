@@ -2,6 +2,8 @@
 
 #include "render/texture/asset/texture_artifact.h"
 #include "render/texture/asset/texture_compiler.h"
+#include "utils/file_io.h"
+#include "utils/fnv_hash.h"
 
 #include <nlohmann/json.hpp>
 
@@ -15,17 +17,9 @@
 namespace vernon::render {
 namespace {
 
-constexpr u64 fnv_prime = 1099511628211ULL;
 // Artifacts are content-addressed in this directory next to their cooked manifests, so manifests with equal
 // content share one artifact.
 constexpr const char *artifact_directory = "artifacts";
-
-void mixHash(u64 &hash, u64 value) {
-    for (usize byte = 0; byte < sizeof(value); ++byte) {
-        hash ^= (value >> (byte * 8)) & 0xFFU;
-        hash *= fnv_prime;
-    }
-}
 
 bool endsWith(std::string_view text, std::string_view suffix) {
     return text.size() >= suffix.size() && text.substr(text.size() - suffix.size()) == suffix;
@@ -36,30 +30,15 @@ std::string manifestName(const std::filesystem::path &manifest, std::string_view
     return file.substr(0, file.size() - suffix.size());
 }
 
-Result<Unit, std::string> writeIfChanged(const std::filesystem::path &path, const std::string &contents) {
-    {
-        std::ifstream existing(path, std::ios::binary);
-        if (existing &&
-            std::string((std::istreambuf_iterator<char>(existing)), std::istreambuf_iterator<char>()) == contents) {
-            return Ok(unit);
-        }
-    }
-    std::ofstream output(path, std::ios::binary | std::ios::trunc);
-    if (!output.write(contents.data(), static_cast<std::streamsize>(contents.size()))) {
-        return Err("Cannot write cooked texture manifest: " + path.string());
-    }
-    return Ok(unit);
-}
-
-std::string cookedManifestJson(const TextureAssetDescriptor &descriptor, const std::string &artifact_uri,
-                               u64 content_hash) {
+std::string cookedManifestJson(const std::string &id, TextureDimension dimension, TextureStreaming streaming,
+                               const SamplerDescriptor3D &sampler, const std::string &artifact_uri, u64 content_hash) {
     const nlohmann::ordered_json json = {
         {"schema_version", cooked_texture_manifest_version},
         {"type", "texture"},
-        {"id", descriptor.id},
-        {"dimension", std::string(textureDimensionName(descriptor.dimension))},
-        {"streaming", std::string(textureStreamingName(descriptor.streaming))},
-        {"sampler", textureSamplerJson(descriptor.sampler)},
+        {"id", id},
+        {"dimension", std::string(textureDimensionName(dimension))},
+        {"streaming", std::string(textureStreamingName(streaming))},
+        {"sampler", textureSamplerJson(sampler)},
         {"artifacts", {{"uncompressed", {{"uri", artifact_uri}, {"content_hash", textureHashString(content_hash)}}}}},
     };
     return json.dump(2) + "\n";
@@ -124,7 +103,6 @@ struct PlannedCook {
     TextureAssetDescriptor descriptor;
     u64 content_hash{0};
     std::filesystem::path cooked_manifest;
-    std::filesystem::path artifact;
 };
 
 Result<std::vector<PlannedCook>, std::string> planCooks(const std::filesystem::path &source_root,
@@ -158,10 +136,7 @@ Result<std::vector<PlannedCook>, std::string> planCooks(const std::filesystem::p
         const std::string name = manifestName(manifest, texture_manifest_suffix);
         const u64 content_hash = textureContentHash(descriptor.unwrap());
         plans.push_back({std::move(descriptor).unwrap(), content_hash,
-                         (directory / (name + std::string(cooked_texture_manifest_suffix))).lexically_normal(),
-                         (directory / artifact_directory /
-                          (textureHashString(content_hash) + std::string(texture_artifact_extension)))
-                             .lexically_normal()});
+                         (directory / (name + std::string(cooked_texture_manifest_suffix))).lexically_normal()});
     }
     return Ok(std::move(plans));
 }
@@ -172,14 +147,14 @@ u64 CookedTextureDescriptor::resourceHash() const { return textureResourceHash(c
 
 u64 textureResourceHash(u64 content_hash, TextureStreaming streaming, const SamplerDescriptor3D &sampler) {
     u64 hash = content_hash;
-    mixHash(hash, static_cast<u64>(streaming));
+    utils::fnvValue(hash, static_cast<u64>(streaming));
     for (SamplerAddressMode mode : sampler.address_modes) {
-        mixHash(hash, static_cast<u64>(mode));
+        utils::fnvValue(hash, static_cast<u64>(mode));
     }
-    mixHash(hash, static_cast<u64>(sampler.min_filter));
-    mixHash(hash, static_cast<u64>(sampler.mag_filter));
-    mixHash(hash, static_cast<u64>(sampler.mipmap_mode));
-    mixHash(hash, static_cast<u64>(sampler.max_anisotropy * 256.0F));
+    utils::fnvValue(hash, static_cast<u64>(sampler.min_filter));
+    utils::fnvValue(hash, static_cast<u64>(sampler.mag_filter));
+    utils::fnvValue(hash, static_cast<u64>(sampler.mipmap_mode));
+    utils::fnvValue(hash, static_cast<u64>(sampler.max_anisotropy * 256.0F));
     return hash;
 }
 
@@ -201,6 +176,43 @@ Result<CookedTextureDescriptor, std::string> parseCookedTextureManifest(const st
     }
 }
 
+Result<WrittenTexture, std::string>
+writeCookedTexture(const std::filesystem::path &manifest, const std::string &id, TextureDimension dimension,
+                   TextureStreaming streaming, const SamplerDescriptor3D &sampler, u64 content_hash,
+                   const std::function<Result<TextureAssetData, std::string>()> &compile) {
+    WrittenTexture written;
+    written.manifest = manifest.lexically_normal();
+    written.artifact = (written.manifest.parent_path() / artifact_directory /
+                        (textureHashString(content_hash) + std::string(texture_artifact_extension)))
+                           .lexically_normal();
+    std::error_code error;
+    std::filesystem::create_directories(written.artifact.parent_path(), error);
+    if (error) {
+        return Err("Cannot create " + written.artifact.parent_path().string() + ": " + error.message());
+    }
+    auto existing = readTextureArtifactHash(written.artifact);
+    if (!existing || existing.unwrap() != content_hash) {
+        auto compiled = compile();
+        if (!compiled) {
+            return Err(std::move(compiled).unwrap_err());
+        }
+        auto artifact = writeTextureArtifact(compiled.unwrap(), written.artifact);
+        if (!artifact) {
+            return Err(std::move(artifact).unwrap_err());
+        }
+        written.compiled = true;
+    }
+    auto json = utils::writeFileIfChanged(
+        written.manifest,
+        cookedManifestJson(id, dimension, streaming, sampler,
+                           written.artifact.lexically_relative(written.manifest.parent_path()).generic_string(),
+                           content_hash));
+    if (!json) {
+        return Err(std::move(json).unwrap_err());
+    }
+    return Ok(std::move(written));
+}
+
 Result<TextureCookSummary, std::string> cookTextureAssets(const std::filesystem::path &source_root,
                                                           const std::filesystem::path &output_root) {
     if (!std::filesystem::is_directory(source_root)) {
@@ -215,36 +227,22 @@ Result<TextureCookSummary, std::string> cookTextureAssets(const std::filesystem:
     std::set<std::filesystem::path> produced;
     const TextureCompiler compiler;
     for (const PlannedCook &plan : planned.unwrap()) {
-        std::error_code error;
-        std::filesystem::create_directories(plan.artifact.parent_path(), error);
-        if (error) {
-            return Err("Cannot create " + plan.artifact.parent_path().string() + ": " + error.message());
+        const TextureAssetDescriptor &descriptor = plan.descriptor;
+        auto written =
+            writeCookedTexture(plan.cooked_manifest, descriptor.id, descriptor.dimension, descriptor.streaming,
+                               descriptor.sampler, plan.content_hash, [&]() -> Result<TextureAssetData, std::string> {
+                                   auto compiled = compiler.compile(descriptor);
+                                   if (!compiled) {
+                                       return Err(descriptor.manifest_path.string() + ": " + compiled.unwrap_err());
+                                   }
+                                   return compiled;
+                               });
+        if (!written) {
+            return Err(std::move(written).unwrap_err());
         }
-        const u64 content_hash = plan.content_hash;
-        auto existing = readTextureArtifactHash(plan.artifact);
-        if (existing && existing.unwrap() == content_hash) {
-            ++summary.up_to_date;
-        } else {
-            auto compiled = compiler.compile(plan.descriptor);
-            if (!compiled) {
-                return Err(plan.descriptor.manifest_path.string() + ": " + compiled.unwrap_err());
-            }
-            auto written = writeTextureArtifact(compiled.unwrap(), plan.artifact);
-            if (!written) {
-                return Err(std::move(written).unwrap_err());
-            }
-            ++summary.compiled;
-        }
-        auto manifest = writeIfChanged(
-            plan.cooked_manifest,
-            cookedManifestJson(plan.descriptor,
-                               plan.artifact.lexically_relative(plan.cooked_manifest.parent_path()).generic_string(),
-                               content_hash));
-        if (!manifest) {
-            return Err(std::move(manifest).unwrap_err());
-        }
-        produced.insert(plan.cooked_manifest);
-        produced.insert(plan.artifact);
+        ++(written.unwrap().compiled ? summary.compiled : summary.up_to_date);
+        produced.insert(written.unwrap().manifest);
+        produced.insert(written.unwrap().artifact);
     }
 
     if (!std::filesystem::exists(output_root)) {

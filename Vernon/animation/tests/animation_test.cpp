@@ -74,6 +74,42 @@ TEST(AnimationSampleTest, HoldsTheEndKeysAsUnitRotations) {
     EXPECT_TRUE(sample(turn, 5.0F).isApprox(aboutZ(quarter_turn), 1e-6F));
 }
 
+TEST(AnimationClipTest, AClipLastsUntilItsLatestKey) {
+    AnimationClip clip;
+    EXPECT_EQ(duration(clip), 0.0F);
+    clip.key_frames.push_back(keys(InterpolationType::Linear, TransformChannel::Rotation, {0.5F, 2.5F},
+                                   {aboutZ(0.0F), aboutZ(quarter_turn)}));
+    clip.key_frames.push_back(keys(InterpolationType::Linear, TransformChannel::Translation, {}, {}));
+    clip.key_frames.push_back(keys(InterpolationType::Step, TransformChannel::Translation, {0.0F, 1.0F},
+                                   {Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones()}));
+    EXPECT_EQ(duration(clip), 2.5F);
+}
+
+TEST(RootMotionTest, TheRootsDriftIsRemovedEvenlyAndReturnedPerSecond) {
+    // The hips of skeleton 1 bob while walking 2 m along z over 2 s; another joint's keys stay as they are.
+    KeyFrame hips =
+        keys(InterpolationType::CubicSpline, TransformChannel::Translation, {1.0F, 2.0F, 3.0F},
+             {Eigen::Vector3f(0.0F, 1.0F, 0.0F), Eigen::Vector3f(0.1F, 0.9F, 1.2F), Eigen::Vector3f(0.0F, 1.0F, 2.0F)});
+    hips.joint_index = {{1, 4}};
+    hips.in_tangent.assign(3, Eigen::Vector3f(0.0F, 0.0F, 1.0F));
+    hips.out_tangent.assign(3, Eigen::Vector3f(0.0F, 0.0F, 1.0F));
+    KeyFrame other = keys(InterpolationType::Linear, TransformChannel::Translation, {0.0F, 1.0F},
+                          {Eigen::Vector3f::Zero(), Eigen::Vector3f(5.0F, 0.0F, 0.0F)});
+    other.joint_index = {{1, 2}};
+    AnimationClip clip{"walk", {other, hips}};
+
+    const Eigen::Vector3f rate = removeRootMotion(clip, 1, 4);
+    EXPECT_TRUE(rate.isApprox(Eigen::Vector3f(0.0F, 0.0F, 1.0F))) << rate.transpose();
+    const KeyFrame &in_place = clip.key_frames[1];
+    EXPECT_TRUE(in_place.transform[1].isApprox(Eigen::Vector3f(0.1F, 0.9F, 0.2F))) << in_place.transform[1].transpose();
+    EXPECT_TRUE(in_place.transform[2].isApprox(in_place.transform[0]));
+    EXPECT_TRUE(in_place.out_tangent[0].isZero());
+    EXPECT_TRUE(in_place.in_tangent[2].isZero());
+    EXPECT_EQ(clip.key_frames[0].transform[1], Eigen::VectorXf(Eigen::Vector3f(5.0F, 0.0F, 0.0F)));
+
+    EXPECT_TRUE(removeRootMotion(clip, 0, 4).isZero()) << "skeleton 0 has no keys on joint 4";
+}
+
 // NOLINTEND(readability-magic-numbers)
 
 } // namespace

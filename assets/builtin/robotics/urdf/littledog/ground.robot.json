@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "type": "robot",
+  "id": "robots/littledog_ground",
+  "source": "ground.urdf"
+}

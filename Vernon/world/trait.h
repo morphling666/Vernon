@@ -3,7 +3,6 @@
 
 #include "world/world.h"
 
-#include <array>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -14,15 +13,73 @@
 
 namespace vernon::world {
 
-/// The components a trait reads; a `const` one is read-only through the trait.
-template <typename... Cs> struct Reads {};
+/// The components a trait reads, each one the trait needs unless wrapped; a `const` one is read-only through the trait.
+template <typename... Entries> struct Reads {};
+
+/// A component a trait reads when the entity has it, without needing it.
+template <typename C> struct Optional {};
+
+/// Components a trait needs at least one of.
+template <typename... Cs> struct AnyOf {};
 
 namespace detail {
 
-template <typename A, typename B> struct ConcatReads;
-template <typename... As, typename... Bs> struct ConcatReads<Reads<As...>, Reads<Bs...>> {
-    using type = Reads<As..., Bs...>;
+template <typename... Rs> struct ConcatReads {
+    using type = Reads<>;
 };
+template <typename... Cs> struct ConcatReads<Reads<Cs...>> {
+    using type = Reads<Cs...>;
+};
+template <typename... As, typename... Bs, typename... Rest> struct ConcatReads<Reads<As...>, Reads<Bs...>, Rest...> {
+    using type = typename ConcatReads<Reads<As..., Bs...>, Rest...>::type;
+};
+
+/// What one entry of `Reads` makes a trait read and need.
+template <typename E> struct Entry {
+    using Components = Reads<E>;
+    static constexpr bool needs = true;
+    static bool holds(const World &world, Entity entity) { return world.has<std::remove_const_t<E>>(entity); }
+    static std::string missing() { return "has no " + typeName<std::remove_const_t<E>>(); }
+};
+
+template <typename C> struct Entry<Optional<C>> {
+    using Components = Reads<C>;
+    static constexpr bool needs = false;
+    static bool holds(const World &, Entity) { return true; }
+    static std::string missing() { return {}; }
+};
+
+template <typename... Cs> struct Entry<AnyOf<Cs...>> {
+    static_assert(sizeof...(Cs) > 1, "AnyOf names more than one component");
+    using Components = Reads<Cs...>;
+    static constexpr bool needs = true;
+    static bool holds(const World &world, Entity entity) { return (world.has<std::remove_const_t<Cs>>(entity) || ...); }
+    static std::string missing() {
+        std::string names;
+        ((names += (names.empty() ? "" : ", ") + typeName<std::remove_const_t<Cs>>()), ...);
+        return "has none of " + names;
+    }
+};
+
+template <typename R> struct EntriesOf;
+template <typename... Es> struct EntriesOf<Reads<Es...>> {
+    using Components = typename ConcatReads<typename Entry<Es>::Components...>::type;
+    static constexpr bool needs_any = (Entry<Es>::needs || ...);
+
+    static bool holdAll(const World &world, Entity entity) { return (Entry<Es>::holds(world, entity) && ...); }
+
+    /// The first entry the entity lacks.
+    static Result<Unit, std::string> requireAll(const World &world, Entity entity) {
+        std::string missing;
+        if (((Entry<Es>::holds(world, entity) || (missing = Entry<Es>::missing(), false)) && ...)) {
+            return Ok(unit);
+        }
+        return Err(std::move(missing));
+    }
+};
+
+template <typename T, typename = void> struct HasAccepts : std::false_type {};
+template <typename T> struct HasAccepts<T, std::void_t<decltype(&T::accepts)>> : std::true_type {};
 
 template <typename T, typename R> struct ReadsType;
 template <typename T, typename... Cs>
@@ -58,8 +115,6 @@ public:
         return find<T>().expect("a trait reads a component its entity has").get();
     }
 
-    bool hasAny() const { return (world_.has<std::remove_const_t<Cs>>(entity_) || ...); }
-
 private:
     const World &world_;
     Entity entity_;
@@ -93,16 +148,21 @@ private:
 };
 
 /// A view of an entity as one kind of thing, holding that kind's behavior: an entity is a composition of components, a
-/// trait the polymorphism over it. `R` lists every component the trait reads and `Base` is the trait it refines.
-/// `Self` has `static Result<Unit, std::string> accepts(const Access &)`, any logic over the components it and its
-/// bases read and their values, returning why an entity is not one. An entity is a member when it has a component the
-/// trait reads and its bases and `accepts` take it. Because `accepts` reads nothing else, the world keeps each trait's
-/// members current from the changes to those components alone, and reports entering and leaving through
-/// `TraitCursor`. A trait holds its world and entity only, so it copies freely and keeps its state in components.
+/// trait the polymorphism over it. `R` lists the components the trait reads and `Base` is the trait it refines. An
+/// entity is a member when its base takes it, it has every component `R` needs, and, if `Self` has a public
+/// `static Result<Unit, std::string> accepts(const Access &)`, that takes it: any logic over the values of the
+/// components it and its bases read, returning why an entity is not one. Because membership reads nothing else, the
+/// world keeps each trait's members current from the changes to those components alone, and reports entering and
+/// leaving through `TraitCursor`. A trait holds its world and entity only, so it copies freely and keeps its state in
+/// components.
 template <typename Self, typename R, typename Base = TraitHandle> class Trait : public Base {
+    static_assert(!std::is_same_v<Base, TraitHandle> || detail::EntriesOf<R>::needs_any,
+                  "a trait refining no other needs a component, or it would take entities its index never sees");
+
 public:
     using Base::Base;
-    using AllReads = typename detail::ConcatReads<typename Base::AllReads, R>::type;
+    using AllReads =
+        typename detail::ConcatReads<typename Base::AllReads, typename detail::EntriesOf<R>::Components>::type;
     using Access = ReadView<AllReads>;
 
     /// Why the entity is not one, or nothing when it is.
@@ -110,17 +170,51 @@ public:
         if (!world.alive(entity)) {
             return Err(std::string("is not alive"));
         }
-        const Access access(world, entity);
-        if (!access.hasAny()) {
-            return Err("has none of the components " + typeName<Self>() + " reads");
-        }
         if constexpr (!std::is_same_v<Base, TraitHandle>) {
             auto base = Base::evaluate(world, entity);
             if (!base) {
                 return base;
             }
         }
-        return Self::accepts(access);
+        auto needed = detail::EntriesOf<R>::requireAll(world, entity);
+        if (!needed) {
+            return needed;
+        }
+        if constexpr (declaresAccepts()) {
+            return Self::accepts(Access(world, entity));
+        } else {
+            return Ok(unit);
+        }
+    }
+
+    /// Whether the entity is one: `evaluate` without building the reason.
+    static bool admits(const World &world, Entity entity) {
+        if (!world.alive(entity)) {
+            return false;
+        }
+        if constexpr (!std::is_same_v<Base, TraitHandle>) {
+            if (!Base::admits(world, entity)) {
+                return false;
+            }
+        }
+        if (!detail::EntriesOf<R>::holdAll(world, entity)) {
+            return false;
+        }
+        if constexpr (declaresAccepts()) {
+            return Self::accepts(Access(world, entity)).is_ok();
+        } else {
+            return true;
+        }
+    }
+
+    /// Whether which components an entity has decides its membership alone, so a changed value moves no entity in or
+    /// out: no trait up the chain has an `accepts`.
+    static constexpr bool byPresence() {
+        if constexpr (std::is_same_v<Base, TraitHandle>) {
+            return !declaresAccepts();
+        } else {
+            return !declaresAccepts() && Base::byPresence();
+        }
     }
 
     static Result<Self, std::string> cast(World &world, Entity entity) {
@@ -173,22 +267,19 @@ public:
             .expect("a trait's entity keeps the components its cast checked")
             .get();
     }
-};
 
-/// The trait of the entities having all of `Cs`: `class Body : public Aspect<Body, Collider, const RigidBody>`.
-template <typename Self, typename... Cs> class Aspect : public Trait<Self, Reads<Cs...>> {
-public:
-    using Trait<Self, Reads<Cs...>>::Trait;
-
-    static Result<Unit, std::string> accepts(const ReadView<Reads<Cs...>> &access) {
-        const std::array<std::pair<bool, std::string (*)()>, sizeof...(Cs)> listed{
-            std::pair{access.template has<std::remove_const_t<Cs>>(), &typeName<std::remove_const_t<Cs>>}...};
-        for (const auto &[present, name] : listed) {
-            if (!present) {
-                return Err("has no " + name());
-            }
+private:
+    /// Whether `Self` has an `accepts` of its own rather than none or its base's.
+    static constexpr bool declaresAccepts() {
+        if constexpr (!detail::HasAccepts<Self>::value) {
+            return false;
+        } else if constexpr (!detail::HasAccepts<Base>::value) {
+            return true;
+        } else if constexpr (!std::is_same_v<decltype(&Self::accepts), decltype(&Base::accepts)>) {
+            return true;
+        } else {
+            return &Self::accepts != &Base::accepts;
         }
-        return Ok(unit);
     }
 };
 
@@ -202,6 +293,9 @@ public:
         std::unordered_set<Entity> seen;
         const auto collect = [&](const Changes &changes) {
             for (const auto *list : {&changes.removed, &changes.added, &changes.changed}) {
+                if (Self::byPresence() && list == &changes.changed) {
+                    continue;
+                }
                 for (const Entity entity : *list) {
                     if (seen.insert(entity).second) {
                         touched.push_back(entity);
@@ -211,7 +305,7 @@ public:
         };
         std::apply([&](auto &...cursor) { (collect(world.changes(cursor)), ...); }, cursors_);
         for (const Entity entity : touched) {
-            const bool member = Self::evaluate(world, entity).is_ok();
+            const bool member = Self::admits(world, entity);
             const auto found = rows_.find(entity);
             if (member && found == rows_.end()) {
                 rows_.emplace(entity, static_cast<u32>(members_.size()));
@@ -311,10 +405,9 @@ private:
 };
 
 template <typename Self> TraitIndex<Self> &World::traitIndex() {
-    const std::type_index key(typeid(Self));
-    auto found = traits_.find(key);
+    auto found = traits_.find(detail::typeKey<Self>());
     if (found == traits_.end()) {
-        found = traits_.emplace(key, std::make_unique<TraitIndex<Self>>(*this)).first;
+        found = traits_.emplace(detail::typeKey<Self>(), std::make_unique<TraitIndex<Self>>(*this)).first;
     }
     return static_cast<TraitIndex<Self> &>(*found->second);
 }

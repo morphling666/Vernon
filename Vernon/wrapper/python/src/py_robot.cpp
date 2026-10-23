@@ -1,6 +1,6 @@
 #include "py_robot.h"
 #include "api/generated/vernon_api_cpp.h"
-#include "robotics/urdf_loader.h"
+#include "robotics/robot_assets.h"
 #include "scene/transform_hierarchy.h"
 #include <stdexcept>
 
@@ -32,7 +32,10 @@ void PyRobot::importFromURDF(const std::string &path, int flag) {
     if (robot_) {
         throw std::runtime_error("the robot is already imported");
     }
-    auto root = robotics::URDFLoader(path, static_cast<robotics::RobotBaseType>(flag)).spawn(*world_);
+    // Matches `BaseJointType` in engine/robotics/joint.py.
+    constexpr int floating_base = 1;
+    const robotics::RobotOptions options{flag == floating_base ? JointType::Free : JointType::Fixed};
+    auto root = robotics::spawnRobot(*world_, path, options);
     if (!root) {
         throw std::runtime_error(root.unwrap_err());
     }

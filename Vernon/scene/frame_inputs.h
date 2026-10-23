@@ -10,9 +10,9 @@
 namespace vernon {
 
 /// A placed camera: an entity with a `CameraLens` and a `WorldFromLocal`.
-class Camera : public world::Aspect<Camera, const CameraLens, const WorldFromLocal> {
+class Camera : public world::Trait<Camera, world::Reads<const CameraLens, const WorldFromLocal>> {
 public:
-    using Aspect::Aspect;
+    using Trait::Trait;
 
     /// The pose of a camera at `eye` looking at `focus`, with `up` toward the image's top row; an error when `eye` is
     /// `focus` or `up` lies along the view.
@@ -25,8 +25,17 @@ public:
     render::FrameView frameView(f64 aspect) const;
 };
 
-/// The direction and radiance of the world's placed `Sunlight`; none leaves the frame without a sun, and more than one
-/// is an error.
+/// A placed sun: an entity with a `Sunlight` and a `WorldFromLocal`.
+class Sun : public world::Trait<Sun, world::Reads<const Sunlight, const WorldFromLocal>> {
+public:
+    using Trait::Trait;
+
+    /// Toward the sun: its local +Z in world space.
+    Eigen::Vector3f direction() const;
+    const Eigen::Vector3f &radiance() const { return get<Sunlight>().radiance; }
+};
+
+/// The direction and radiance of the world's `Sun`; none leaves the frame without a sun, and more than one is an error.
 Result<render::FrameLighting, std::string> frameLighting(world::World &world);
 
 } // namespace vernon

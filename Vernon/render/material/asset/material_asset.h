@@ -51,6 +51,8 @@ public:
     static Result<Material, std::string> parse(const nlohmann::json &json);
     /// This opaque material cut by `mask`, for masks that differ per use and so cannot be a material asset.
     Result<Material, std::string> masked(asset::AssetId id, OpacityMask mask) const;
+    /// The `*.material.json` that parses into this material.
+    nlohmann::ordered_json json() const;
 
     const asset::AssetId &id() const { return id_; }
     MaterialDomain domain() const { return domain_; }
@@ -75,6 +77,8 @@ struct MaterialInstanceDesc {
     nlohmann::json parameters = nlohmann::json::object();
 
     static Result<MaterialInstanceDesc, std::string> parse(const nlohmann::json &json);
+    /// The `*.material_instance.json` that parses into this description.
+    nlohmann::ordered_json json() const;
 };
 
 /// A material with the overrides of an instance chain applied. Instances never change the blend, surface or opacity

@@ -6,7 +6,7 @@ add_library(
     impl/world_impl.cpp
     transform_abi.cpp)
 target_include_directories(VernonApi PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
-target_link_libraries(VernonApi PUBLIC VCore)
+target_link_libraries(VernonApi PUBLIC VernonEngine)
 
 # Rewrites the generated files from the schema; the ApiGeneratedUpToDate test fails while they differ.
 add_custom_target(

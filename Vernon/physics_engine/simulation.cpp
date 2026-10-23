@@ -3,10 +3,12 @@
 #include "constraint.h"
 #include "geometry/common/common.hpp"
 #include "multibody.h"
+#include "physics_traits.h"
 #include "scene/transform_hierarchy.h"
 #include "utils/utils.h"
 
 #include <algorithm>
+#include <array>
 #include <numeric>
 #include <unordered_map>
 
@@ -24,8 +26,12 @@ struct ArticulatedTerms {
     std::shared_ptr<const kinematics::Skeleton> model;
     ColliderPose world_from_root;
     std::unordered_map<world::Entity, int> bone_of;
+    /// With the joints' armature, and their damping times the time step, on the diagonal: damping acts on the velocity
+    /// at the step's end, which keeps it stable however large it is.
     Eigen::MatrixXd mass;
     Eigen::VectorXd bias;
+    /// Each velocity coordinate with dry friction, by its index in the articulation's velocity, and its friction loss.
+    std::vector<std::pair<int, f64>> dry_friction;
     std::vector<ColliderPose> world_from_links;
     /// Maps the velocity to each link's, as angular then linear at the link's origin, along the link's axes.
     std::vector<Eigen::MatrixXd> link_jacobians;
@@ -36,7 +42,7 @@ enum class BodyKind { Rigid, Point, Articulated };
 /// A body's slice of its cluster's state. A rigid body's configuration is its orientation quaternion as (w, x, y, z),
 /// then the position of its center of mass; its velocity is angular, then that of its center of mass, both along world
 /// axes. A particle's are the position and velocity of its center of mass. An articulation's are as in its model.
-struct Body {
+struct BodyState {
     world::Entity entity;
     BodyKind kind{BodyKind::Rigid};
     BodyInertia inertia;
@@ -72,7 +78,7 @@ struct Body {
     int linearVelocityStart() const { return velocity_start + (kind == BodyKind::Rigid ? 3 : 0); }
 };
 
-Eigen::Matrix3d orientationOf(const Body &body, const Eigen::VectorXd &q) {
+Eigen::Matrix3d orientationOf(const BodyState &body, const Eigen::VectorXd &q) {
     if (body.kind == BodyKind::Point) {
         return body.orientation.matrix();
     }
@@ -80,10 +86,10 @@ Eigen::Matrix3d orientationOf(const Body &body, const Eigen::VectorXd &q) {
     return Eigen::Quaterniond(c(0), c(1), c(2), c(3)).normalized().toRotationMatrix();
 }
 
-Eigen::Vector3d centerOf(const Body &body, const Eigen::VectorXd &q) { return q.segment<3>(body.positionStart()); }
+Eigen::Vector3d centerOf(const BodyState &body, const Eigen::VectorXd &q) { return q.segment<3>(body.positionStart()); }
 
 /// The world pose of a rigid body's or particle's frame, or of an articulation's link `bone`.
-ColliderPose poseOf(const Body &body, const Eigen::VectorXd &q, int bone = 0) {
+ColliderPose poseOf(const BodyState &body, const Eigen::VectorXd &q, int bone = 0) {
     if (body.kind == BodyKind::Articulated) {
         const ArticulatedTerms &terms = *body.articulated;
         return terms.world_from_root *
@@ -95,7 +101,7 @@ ColliderPose poseOf(const Body &body, const Eigen::VectorXd &q, int bone = 0) {
         .expect("a body's position stays finite");
 }
 
-Eigen::MatrixXd massBlock(const Body &body, const Eigen::VectorXd &q) {
+Eigen::MatrixXd massBlock(const BodyState &body, const Eigen::VectorXd &q) {
     if (body.kind == BodyKind::Articulated) {
         return body.articulated->mass;
     }
@@ -108,7 +114,7 @@ Eigen::MatrixXd massBlock(const Body &body, const Eigen::VectorXd &q) {
 }
 
 /// The gyroscopic, Coriolis and gravity terms of the equations of motion, which the applied force works against.
-Eigen::VectorXd biasForce(const Body &body, const Eigen::VectorXd &q, const Eigen::VectorXd &v) {
+Eigen::VectorXd biasForce(const BodyState &body, const Eigen::VectorXd &q, const Eigen::VectorXd &v) {
     if (body.kind == BodyKind::Articulated) {
         return body.articulated->bias;
     }
@@ -124,7 +130,7 @@ Eigen::VectorXd biasForce(const Body &body, const Eigen::VectorXd &q, const Eige
 }
 
 /// Maps the body's velocity to that of the world point `point` moving with it, or with its link `bone`.
-Eigen::MatrixXd pointJacobian(const Body &body, const Eigen::VectorXd &q, int bone, const Eigen::Vector3d &point) {
+Eigen::MatrixXd pointJacobian(const BodyState &body, const Eigen::VectorXd &q, int bone, const Eigen::Vector3d &point) {
     switch (body.kind) {
     case BodyKind::Point:
         return Eigen::Matrix3d::Identity();
@@ -148,7 +154,7 @@ Eigen::MatrixXd pointJacobian(const Body &body, const Eigen::VectorXd &q, int bo
 
 /// Writes into `next_q` and `next_v` the configuration and velocity `time_step` after `q`, where the velocity `v0`
 /// becomes `v`. Only an articulation's velocity changes, re-expressed in its joints' moved frames.
-void integrate(const Body &body, const Eigen::VectorXd &q, const Eigen::VectorXd &v0, const Eigen::VectorXd &v,
+void integrate(const BodyState &body, const Eigen::VectorXd &q, const Eigen::VectorXd &v0, const Eigen::VectorXd &v,
                f64 time_step, Eigen::VectorXd &next_q, Eigen::VectorXd &next_v) {
     if (body.kind == BodyKind::Articulated) {
         const auto velocity = [&](const Eigen::VectorXd &all) {
@@ -242,24 +248,12 @@ public:
 
 private:
     Result<Unit, std::string> loadBodies() {
-        Option<std::string> error;
-        std::vector<std::pair<world::Entity, BodyKind>> found;
-        world_.each<RigidMotion>(
-            [&](world::Entity entity, const RigidMotion &) { found.emplace_back(entity, BodyKind::Rigid); });
-        world_.each<PointMotion>(
-            [&](world::Entity entity, const PointMotion &) { found.emplace_back(entity, BodyKind::Point); });
-        world_.each<Articulation>(
-            [&](world::Entity entity, const Articulation &) { found.emplace_back(entity, BodyKind::Articulated); });
-        for (const auto &[entity, kind] : found) {
-            const int kinds = int(world_.has<RigidMotion>(entity)) + int(world_.has<PointMotion>(entity)) +
-                              int(world_.has<Articulation>(entity));
-            if (kinds > 1) {
-                return Err("body " + world::describe(entity) +
-                           " is more than one of a rigid body, a particle and an articulation");
-            }
-            auto body = kind == BodyKind::Articulated ? loadArticulation(entity) : loadBody(entity, kind);
+        std::vector<world::Entity> found;
+        Body::each(world_, [&](const Body &body) { found.push_back(body.entity()); });
+        for (const world::Entity entity : found) {
+            auto body = world_.has<Articulation>(entity) ? loadArticulation(entity) : loadBody(entity);
             if (body.is_err()) {
-                return Err(std::move(body).unwrap_err());
+                return Err("body " + std::move(body).unwrap_err());
             }
             index_.emplace(entity, bodies_.size());
             bodies_.push_back(std::move(body).unwrap());
@@ -268,7 +262,7 @@ private:
     }
 
     /// Appends a body's state of `config_size` and `velocity_size` entries, uninitialized.
-    void reserve(Body &body, int config_size, int velocity_size) {
+    void reserve(BodyState &body, int config_size, int velocity_size) {
         body.config_start = static_cast<int>(q_.size());
         body.velocity_start = static_cast<int>(v_.size());
         q_.conservativeResize(q_.size() + config_size);
@@ -276,30 +270,17 @@ private:
         force_.conservativeResize(force_.size() + velocity_size);
     }
 
-    Result<Body, std::string> loadArticulation(world::Entity root) {
-        const std::string articulation = "articulation " + world::describe(root);
-        const Articulation &state = world_.get<Articulation>(root)->get();
-        if (!state.model) {
-            return Err(articulation + " has no model");
+    Result<BodyState, std::string> loadArticulation(world::Entity entity) {
+        auto root = ArticulationRoot::cast(world_, entity);
+        if (!root) {
+            return Err(std::move(root).unwrap_err());
         }
+        const Articulation &state = root.unwrap().state();
         const kinematics::KinematicGraph &graph = state.model->kinematicGraph();
-        if (static_cast<int>(state.links.size()) != graph.boneCount() || state.q.size() != graph.configLength() ||
-            state.v.size() != graph.degreeOfFreedom() || state.tau.size() != graph.degreeOfFreedom()) {
-            return Err(articulation + " does not match its model");
-        }
-        const auto world_from_local = world_.get<WorldFromLocal>(root);
-        const auto world_from_root =
-            world_from_local ? transformAs<ColliderPose>(world_from_local->get().transform) : none;
-        if (!world_from_root) {
-            return Err(articulation + " is not placed by a rigid transform");
-        }
-        if ((world_from_root->get().linear().col(2) - Eigen::Vector3d::UnitZ()).norm() > 1e-9) {
-            return Err(articulation + " does not keep +z up");
-        }
 
         auto terms = std::make_shared<ArticulatedTerms>();
         terms->model = state.model;
-        terms->world_from_root = world_from_root->get();
+        terms->world_from_root = root.unwrap().worldFromRoot();
         const std::vector<kinematics::JointPose> root_from_links = graph.basePoses(state.q);
         for (int bone = 0; bone < graph.boneCount(); ++bone) {
             terms->bone_of.emplace(state.links[bone], bone);
@@ -311,44 +292,88 @@ private:
         terms->mass = dynamics.calcInertiaTerm(kinematics.X, kinematics.joint_param, state.q);
         terms->bias = std::move(kinematics.tau);
         terms->link_jacobians = std::move(kinematics.Jacobi);
+        Eigen::VectorXd force = state.tau;
+        if (auto joints = loadJoints(state, *terms, force); joints.is_err()) {
+            return Err(std::move(joints).unwrap_err());
+        }
 
-        Body body{root, BodyKind::Articulated};
+        BodyState body{entity, BodyKind::Articulated};
         body.articulated = std::move(terms);
         reserve(body, body.configSize(), body.velocitySize());
         q_.segment(body.config_start, body.configSize()) = state.q;
         v_.segment(body.velocity_start, body.velocitySize()) = state.v;
-        force_.segment(body.velocity_start, body.velocitySize()) = state.tau;
+        force_.segment(body.velocity_start, body.velocitySize()) = force;
         return Ok(std::move(body));
     }
 
-    Result<Body, std::string> loadBody(world::Entity entity, BodyKind kind) {
-        const auto inertia = world_.get<BodyInertia>(entity);
-        if (!inertia) {
-            return Err("body " + world::describe(entity) + " has no inertia");
+    /// Adds each joint's armature and damping to the articulation's mass, its damping, spring and actuator to `force`,
+    /// and collects its dry friction.
+    Result<Unit, std::string> loadJoints(const Articulation &state, ArticulatedTerms &terms, Eigen::VectorXd &force) {
+        const kinematics::KinematicGraph &graph = state.model->kinematicGraph();
+        for (int bone = 1; bone < graph.boneCount(); ++bone) {
+            const world::Entity entity = state.joints[bone];
+            if (!entity.valid()) {
+                continue;
+            }
+            const std::string described = "joint " + world::describe(entity);
+            const auto joint = world_.get<Joint>(entity);
+            if (!joint) {
+                return Err(described + " is no longer a joint");
+            }
+            const JointDynamics &dynamics = joint->get().dynamics;
+            const std::array<f64, 4> passive{dynamics.damping, dynamics.frictionloss, dynamics.stiffness,
+                                             dynamics.armature};
+            if (!std::all_of(passive.begin(), passive.end(),
+                             [](f64 value) { return std::isfinite(value) && value >= 0.0; }) ||
+                !std::isfinite(dynamics.springref)) {
+                return Err(described + " has damping, friction loss, stiffness or armature that is negative or not " +
+                           "finite, or a spring reference that is not finite");
+            }
+            const auto actuator = world_.get<Actuator>(entity);
+            const int dof = graph.getJointParamById(bone)->dof();
+            if ((dynamics.stiffness != 0.0 || actuator) && dof != 1) {
+                return Err(described + " has a spring or an actuator but more or fewer than one degree of freedom");
+            }
+            const auto [config, velocity] = graph.stateOffset(bone);
+            for (int index = velocity; index < velocity + dof; ++index) {
+                terms.mass(index, index) += dynamics.armature + time_step_ * dynamics.damping;
+                force(index) -= dynamics.damping * state.v(index);
+                if (dynamics.frictionloss > 0.0) {
+                    terms.dry_friction.emplace_back(index, dynamics.frictionloss);
+                }
+            }
+            if (dof != 1) {
+                continue;
+            }
+            force(velocity) -= dynamics.stiffness * (state.q(config) - dynamics.springref);
+            if (actuator) {
+                const f64 motor = motorForce(actuator->get(), state.q(config), state.v(velocity));
+                force(velocity) += actuator->get().gear * motor;
+                motor_forces_.emplace_back(entity, motor);
+            }
         }
-        if (!(inertia->get().mass > 0.0)) {
-            return Err("body " + world::describe(entity) + " has a mass that is not positive");
-        }
-        const auto local = world_.get<ParentFromLocal>(entity);
-        if (!local || world_.alive(local->get().parent)) {
-            return Err("body " + world::describe(entity) + " is not placed in world space");
-        }
-        const auto pose = transformAs<ColliderPose>(local->get().transform);
-        if (!pose) {
-            return Err("body " + world::describe(entity) + " is not placed by a rigid transform");
-        }
+        return Ok(unit);
+    }
 
-        Body body{entity, kind, inertia->get(), pose->get().rotation()};
+    Result<BodyState, std::string> loadBody(world::Entity entity) {
+        auto free_body = FreeBody::cast(world_, entity);
+        if (!free_body) {
+            return Err(std::move(free_body).unwrap_err());
+        }
+        const FreeBody &found = free_body.unwrap();
+        const ColliderPose &pose = found.worldFromBody();
+
+        BodyState body{entity, found.rigid() ? BodyKind::Rigid : BodyKind::Point, found.inertia(), pose.rotation()};
         reserve(body, body.configSize(), body.velocitySize());
-        q_.segment<3>(body.positionStart()) = pose->get().mapPoint(body.inertia.center);
-        if (kind == BodyKind::Rigid) {
-            const Eigen::Quaterniond orientation(pose->get().linear());
+        q_.segment<3>(body.positionStart()) = pose.mapPoint(body.inertia.center);
+        if (found.rigid()) {
+            const Eigen::Quaterniond orientation(pose.linear());
             q_.segment<4>(body.config_start) << orientation.w(), orientation.x(), orientation.y(), orientation.z();
-            const RigidMotion &motion = world_.get<RigidMotion>(entity)->get();
+            const RigidMotion &motion = found.get<RigidMotion>();
             v_.segment<6>(body.velocity_start) << motion.angular_velocity, motion.linear_velocity;
             force_.segment<6>(body.velocity_start) << motion.torque, motion.force;
         } else {
-            const PointMotion &motion = world_.get<PointMotion>(entity)->get();
+            const PointMotion &motion = found.get<PointMotion>();
             v_.segment<3>(body.velocity_start) = motion.velocity;
             force_.segment<3>(body.velocity_start) = motion.force;
         }
@@ -356,23 +381,23 @@ private:
     }
 
     Result<ContactSide, std::string> makeSide(world::Entity collider, const Option<world::Entity> &body) {
-        const auto shape = world_.get<Collider>(collider);
-        const auto world_from_local = world_.get<WorldFromLocal>(collider);
-        if (!shape || !world_from_local) {
-            return Err("contact collider " + world::describe(collider) + " is not a placed collider");
+        auto placed = PlacedCollider::cast(world_, collider);
+        if (!placed) {
+            return Err("contact collider " + std::move(placed).unwrap_err());
         }
-        const auto world_from_collider = transformAs<ColliderPose>(world_from_local->get().transform);
+        auto world_from_collider = placed.unwrap().worldFromCollider();
         if (!world_from_collider) {
-            return Err("collider " + world::describe(collider) + " is not placed by a rigid transform");
+            return Err(std::move(world_from_collider).unwrap_err());
         }
+        const Collider *shape = &placed.unwrap().collider();
         if (!body) {
-            return Ok(ContactSide{none, 0, &shape->get(), world_from_collider->get()});
+            return Ok(ContactSide{none, 0, shape, world_from_collider.unwrap()});
         }
         const auto found = index_.find(*body);
         if (found == index_.end()) {
             return Err("contact body " + world::describe(*body) + " is not a body");
         }
-        const Body &moving = bodies_[found->second];
+        const BodyState &moving = bodies_[found->second];
         int bone = 0;
         if (moving.kind == BodyKind::Articulated) {
             auto link = linkOf(moving, collider);
@@ -382,13 +407,12 @@ private:
             bone = *link;
         }
         const ColliderPose world_from_body = poseOf(moving, q_, bone);
-        return Ok(
-            ContactSide{found->second, bone, &shape->get(), world_from_body.inverse() * world_from_collider->get()});
+        return Ok(ContactSide{found->second, bone, shape, world_from_body.inverse() * world_from_collider.unwrap()});
     }
 
     /// The link of an articulation that `collider` moves with: its nearest spatial ancestor, itself included, among the
     /// links.
-    Option<int> linkOf(const Body &articulation, world::Entity collider) const {
+    Option<int> linkOf(const BodyState &articulation, world::Entity collider) const {
         const auto &bone_of = articulation.articulated->bone_of;
         for (world::Entity entity = collider; world_.alive(entity);) {
             if (const auto found = bone_of.find(entity); found != bone_of.end()) {
@@ -463,12 +487,14 @@ private:
     /// A cluster's bodies with their state gathered into vectors of its own. `sources[i]` is the step's index of
     /// `bodies[i]`, and `local` maps it back.
     struct ClusterState {
-        std::vector<Body> bodies;
+        std::vector<BodyState> bodies;
         std::vector<usize> sources;
         Eigen::VectorXd q;
         Eigen::VectorXd v;
         Eigen::VectorXd force;
         std::unordered_map<usize, usize> local;
+        /// The articulations' dry friction, by index in the cluster's velocity.
+        std::vector<std::pair<int, f64>> dry_friction;
     };
 
     ClusterState gather(const Cluster &cluster) const {
@@ -476,7 +502,7 @@ private:
         int config_length = 0;
         int dof = 0;
         for (const usize source : cluster.bodies) {
-            Body body = bodies_[source];
+            BodyState body = bodies_[source];
             state.local.emplace(source, state.bodies.size());
             state.sources.push_back(source);
             body.config_start = config_length;
@@ -489,21 +515,26 @@ private:
         state.v.resize(dof);
         state.force.resize(dof);
         for (usize i = 0; i < state.bodies.size(); ++i) {
-            const Body &from = bodies_[state.sources[i]];
-            const Body &to = state.bodies[i];
+            const BodyState &from = bodies_[state.sources[i]];
+            const BodyState &to = state.bodies[i];
             state.q.segment(to.config_start, to.configSize()) = q_.segment(from.config_start, from.configSize());
             state.v.segment(to.velocity_start, to.velocitySize()) =
                 v_.segment(from.velocity_start, from.velocitySize());
             state.force.segment(to.velocity_start, to.velocitySize()) =
                 force_.segment(from.velocity_start, from.velocitySize());
+            if (to.kind == BodyKind::Articulated) {
+                for (const auto &[index, frictionloss] : to.articulated->dry_friction) {
+                    state.dry_friction.emplace_back(to.velocity_start + index, frictionloss);
+                }
+            }
         }
         return state;
     }
 
     void scatter(const ClusterState &state, const Eigen::VectorXd &q, const Eigen::VectorXd &v) {
         for (usize i = 0; i < state.bodies.size(); ++i) {
-            const Body &from = state.bodies[i];
-            const Body &to = bodies_[state.sources[i]];
+            const BodyState &from = state.bodies[i];
+            const BodyState &to = bodies_[state.sources[i]];
             q_.segment(to.config_start, to.configSize()) = q.segment(from.config_start, from.configSize());
             v_.segment(to.velocity_start, to.velocitySize()) = v.segment(from.velocity_start, from.velocitySize());
         }
@@ -511,7 +542,7 @@ private:
 
     static Eigen::MatrixXd massMatrix(const ClusterState &state, const Eigen::VectorXd &q) {
         Eigen::MatrixXd mass = Eigen::MatrixXd::Zero(state.v.size(), state.v.size());
-        for (const Body &body : state.bodies) {
+        for (const BodyState &body : state.bodies) {
             mass.block(body.velocity_start, body.velocity_start, body.velocitySize(), body.velocitySize()) =
                 massBlock(body, q);
         }
@@ -520,7 +551,7 @@ private:
 
     static Eigen::VectorXd bias(const ClusterState &state, const Eigen::VectorXd &q, const Eigen::VectorXd &v) {
         Eigen::VectorXd result(state.v.size());
-        for (const Body &body : state.bodies) {
+        for (const BodyState &body : state.bodies) {
             result.segment(body.velocity_start, body.velocitySize()) = biasForce(body, q, v);
         }
         return result;
@@ -530,7 +561,7 @@ private:
     std::pair<Eigen::VectorXd, Eigen::VectorXd> integrated(const ClusterState &state, const Eigen::VectorXd &v) const {
         Eigen::VectorXd next_q = state.q;
         Eigen::VectorXd next_v = v;
-        for (const Body &body : state.bodies) {
+        for (const BodyState &body : state.bodies) {
             integrate(body, state.q, state.v, v, time_step_, next_q, next_v);
         }
         return {std::move(next_q), std::move(next_v)};
@@ -558,7 +589,7 @@ private:
             if (!side.body) {
                 return;
             }
-            const Body &body = state.bodies[state.local.at(*side.body)];
+            const BodyState &body = state.bodies[state.local.at(*side.body)];
             rows.middleCols(body.velocity_start, body.velocitySize()) +=
                 sign * directions * pointJacobian(body, q, side.bone, witness.cast<f64>());
         };
@@ -567,10 +598,11 @@ private:
         return {static_cast<f64>(result.distance), rows.row(0), rows.bottomRows(2)};
     }
 
-    /// The next configuration and velocity under the cluster's contacts, by non-smooth Newton iterations on the
-    /// Fischer-Burmeister form of the contact and friction complementarity conditions.
-    std::pair<Eigen::VectorXd, Eigen::VectorXd> solveContacts(const ClusterState &state,
-                                                              const std::vector<ContactConstraint> &contacts) const {
+    /// The next configuration and velocity under the cluster's contacts and joint dry friction, by non-smooth Newton
+    /// iterations on the Fischer-Burmeister form of their complementarity conditions. The multipliers are the contacts'
+    /// normal forces, then their friction pairs, then the joints' dry friction forces.
+    std::pair<Eigen::VectorXd, Eigen::VectorXd> solveConstraints(const ClusterState &state,
+                                                                 const std::vector<ContactConstraint> &contacts) const {
         constexpr f64 step_length = 0.25;
         constexpr f64 regularization = 1e-6;
         constexpr f64 tolerance = 1e-2;
@@ -579,11 +611,18 @@ private:
         const f64 h = time_step_;
         const int dof = static_cast<int>(state.v.size());
         const int n = static_cast<int>(contacts.size());
-        const int rows = 3 * n;
+        const int m = static_cast<int>(state.dry_friction.size());
+        const int rows = 3 * n + m;
 
         Eigen::VectorXd friction(n);
         for (int j = 0; j < n; ++j) {
             friction(j) = contacts[j].friction;
+        }
+        Eigen::MatrixXd joint_rows = Eigen::MatrixXd::Zero(m, dof);
+        Eigen::VectorXd frictionloss(m);
+        for (int k = 0; k < m; ++k) {
+            joint_rows(k, state.dry_friction[k].first) = 1.0;
+            frictionloss(k) = state.dry_friction[k].second;
         }
         Eigen::VectorXd lambda = Eigen::VectorXd::Zero(rows);
         Eigen::VectorXd v = Eigen::VectorXd::Zero(dof);
@@ -602,13 +641,17 @@ private:
                 friction_rows.middleRows(2 * j, 2) = contact.friction;
             }
             const Eigen::VectorXd lambda_n = lambda.head(n);
-            const Eigen::VectorXd lambda_f = lambda.tail(2 * n);
+            const Eigen::VectorXd lambda_f = lambda.segment(n, 2 * n);
+            const Eigen::VectorXd lambda_j = lambda.tail(m);
             const Eigen::MatrixXd normal_effective = normal_rows * mass_inverse * normal_rows.transpose();
             const Eigen::MatrixXd friction_effective = friction_rows * mass_inverse * friction_rows.transpose();
             const Eigen::VectorXd normal_r = h * h * normal_effective.diagonal();
             const Eigen::VectorXd friction_r = h * friction_effective.diagonal();
+            const Eigen::VectorXd joint_r = h * (joint_rows * mass_inverse * joint_rows.transpose()).diagonal();
             const Eigen::VectorXd w =
                 FischerBurmeister::evalfrictionW(friction_rows * v, lambda_f, friction, lambda_n, friction_r);
+            const Eigen::VectorXd joint_w =
+                FischerBurmeister::evalBoxFrictionW(joint_rows * v, lambda_j, frictionloss, joint_r);
             // A contact that can bear no friction force has its friction rows reduced to lambda_f = 0: they neither
             // see nor push the velocity. Keeping them coupled would make the contact stick.
             Eigen::MatrixXd sliding = Eigen::MatrixXd::Identity(2 * n, 2 * n);
@@ -622,14 +665,17 @@ private:
 
             Eigen::MatrixXd jacobian(rows, dof);
             jacobian.topRows(n) = FischerBurmeister::contactPartialQ(distance, lambda_n, normal_rows, normal_r);
-            jacobian.bottomRows(2 * n) = friction_rows;
+            jacobian.middleRows(n, 2 * n) = friction_rows;
+            jacobian.bottomRows(m) = joint_rows;
             Eigen::MatrixXd compliance = Eigen::MatrixXd::Zero(rows, rows);
             compliance.topLeftCorner(n, n).diagonal() =
                 FischerBurmeister::contactPartialLambda(distance, lambda_n, normal_r) / (h * h);
-            compliance.bottomRightCorner(2 * n, 2 * n) = sliding / h;
+            compliance.block(n, n, 2 * n, 2 * n) = sliding / h;
+            compliance.bottomRightCorner(m, m).diagonal() = joint_w / h;
             Eigen::VectorXd residual(rows);
             residual.head(n) = FischerBurmeister::eval(distance, lambda_n, normal_r) / h;
-            residual.tail(2 * n) = friction_rows * v + sliding * lambda_f;
+            residual.segment(n, 2 * n) = friction_rows * v + sliding * lambda_f;
+            residual.tail(m) = joint_rows * v + joint_w.cwiseProduct(lambda_j);
 
             const Eigen::VectorXd force = state.force - bias(state, q, bias_velocity);
             const Eigen::VectorXd free_velocity = state.v + h * mass_inverse * force;
@@ -652,19 +698,19 @@ private:
 
     void solve(const Cluster &cluster) {
         const ClusterState state = gather(cluster);
-        if (cluster.contacts.empty()) {
+        if (cluster.contacts.empty() && state.dry_friction.empty()) {
             const Eigen::VectorXd acceleration =
                 massMatrix(state, state.q).ldlt().solve(state.force - bias(state, state.q, state.v));
             const auto [q, v] = integrated(state, state.v + time_step_ * acceleration);
             scatter(state, q, v);
             return;
         }
-        const auto [q, v] = solveContacts(state, cluster.contacts);
+        const auto [q, v] = solveConstraints(state, cluster.contacts);
         scatter(state, q, v);
     }
 
     Result<Unit, std::string> store() {
-        for (const Body &body : bodies_) {
+        for (const BodyState &body : bodies_) {
             switch (body.kind) {
             case BodyKind::Rigid: {
                 RigidMotion &motion = world_.write<RigidMotion>(body.entity)->get();
@@ -696,12 +742,17 @@ private:
                 return placed;
             }
         }
+        for (const auto &[entity, force] : motor_forces_) {
+            world_.write<Actuator>(entity)->get().force = force;
+        }
         return Ok(unit);
     }
 
     world::World &world_;
     f64 time_step_;
-    std::vector<Body> bodies_;
+    /// Each actuator's motor force this step, written once the step succeeds.
+    std::vector<std::pair<world::Entity, f64>> motor_forces_;
+    std::vector<BodyState> bodies_;
     std::unordered_map<world::Entity, usize> index_;
     Eigen::VectorXd q_;
     Eigen::VectorXd v_;

@@ -1,6 +1,7 @@
 #include "texture_asset.h"
 
 #include "render/texture/asset/texture_artifact.h"
+#include "utils/fnv_hash.h"
 
 #include <nlohmann/json.hpp>
 
@@ -16,8 +17,9 @@
 namespace vernon::render {
 namespace {
 
-constexpr u64 fnv_offset = 14695981039346656037ULL;
-constexpr u64 fnv_prime = 1099511628211ULL;
+using utils::fnvBytes;
+using utils::fnvValue;
+
 // Bump whenever compiled texels change for unchanged manifests and sources.
 constexpr u32 texture_compiler_version = 6;
 constexpr std::array<const char *, texture_cube_face_count> cube_face_names = {
@@ -112,16 +114,6 @@ bool isWithin(const std::filesystem::path &path, const std::filesystem::path &ro
                             : !relative.is_absolute() && *relative.begin() != "..";
 }
 
-void hashBytes(u64 &hash, const void *data, usize size) {
-    const auto *bytes = static_cast<const u8 *>(data);
-    for (usize index = 0; index < size; ++index) {
-        hash ^= bytes[index];
-        hash *= fnv_prime;
-    }
-}
-
-template <typename T> void hashValue(u64 &hash, T value) { hashBytes(hash, &value, sizeof(value)); }
-
 std::string lowerExtension(const std::filesystem::path &path) {
     std::string extension = path.extension().string();
     std::transform(extension.begin(), extension.end(), extension.begin(),
@@ -130,15 +122,10 @@ std::string lowerExtension(const std::filesystem::path &path) {
 }
 
 void hashFile(u64 &hash, const std::filesystem::path &path) {
-    std::ifstream source(path, std::ios::binary);
-    std::array<char, 64 * 1024> buffer{};
-    while (source) {
-        source.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
-        hashBytes(hash, buffer.data(), static_cast<usize>(source.gcount()));
-    }
+    utils::fnvFile(hash, path);
     const std::string extension = path.extension().string();
-    hashValue(hash, static_cast<u64>(extension.size()));
-    hashBytes(hash, extension.data(), extension.size());
+    fnvValue(hash, static_cast<u64>(extension.size()));
+    fnvBytes(hash, extension.data(), extension.size());
 }
 
 class ManifestReader {
@@ -469,24 +456,24 @@ Result<TextureAssetDescriptor, std::string> parseTextureManifest(const std::file
 }
 
 u64 textureContentHash(const TextureAssetDescriptor &descriptor) {
-    u64 hash = fnv_offset;
-    hashValue(hash, texture_compiler_version);
-    hashValue(hash, static_cast<u8>(descriptor.dimension));
-    hashValue(hash, static_cast<u8>(descriptor.content));
-    hashValue(hash, static_cast<u8>(descriptor.format ? static_cast<u8>(*descriptor.format) + 1U : 0U));
-    hashValue(hash, static_cast<u8>(descriptor.flip_y));
-    hashValue(hash, static_cast<u8>(descriptor.generate_mips));
-    hashValue(hash, descriptor.min_mip_size);
-    hashValue(hash, descriptor.tiles[0]);
-    hashValue(hash, descriptor.tiles[1]);
-    hashValue(hash, descriptor.cube_size);
-    hashValue(hash, static_cast<u64>(descriptor.images.size()));
+    u64 hash = utils::fnv_offset;
+    fnvValue(hash, texture_compiler_version);
+    fnvValue(hash, static_cast<u8>(descriptor.dimension));
+    fnvValue(hash, static_cast<u8>(descriptor.content));
+    fnvValue(hash, static_cast<u8>(descriptor.format ? static_cast<u8>(*descriptor.format) + 1U : 0U));
+    fnvValue(hash, static_cast<u8>(descriptor.flip_y));
+    fnvValue(hash, static_cast<u8>(descriptor.generate_mips));
+    fnvValue(hash, descriptor.min_mip_size);
+    fnvValue(hash, descriptor.tiles[0]);
+    fnvValue(hash, descriptor.tiles[1]);
+    fnvValue(hash, descriptor.cube_size);
+    fnvValue(hash, static_cast<u64>(descriptor.images.size()));
     for (const auto &image : descriptor.images) {
         hashFile(hash, image);
     }
-    hashValue(hash, static_cast<u64>(descriptor.cubes.size()));
+    fnvValue(hash, static_cast<u64>(descriptor.cubes.size()));
     for (const auto &cube : descriptor.cubes) {
-        hashValue(hash, static_cast<u8>(cube.equirect.empty()));
+        fnvValue(hash, static_cast<u8>(cube.equirect.empty()));
         if (!cube.equirect.empty()) {
             hashFile(hash, cube.equirect);
         }
@@ -498,12 +485,12 @@ u64 textureContentHash(const TextureAssetDescriptor &descriptor) {
 }
 
 u64 textureImportHash(const u8 *encoded, usize byte_count, const TextureImportOptions &options) {
-    u64 hash = fnv_offset;
-    hashValue(hash, texture_compiler_version);
-    hashValue(hash, static_cast<u8>(options.content));
-    hashValue(hash, static_cast<u8>(options.flip_y));
-    hashValue(hash, static_cast<u8>(options.generate_mips));
-    hashBytes(hash, encoded, byte_count);
+    u64 hash = utils::fnv_offset;
+    fnvValue(hash, texture_compiler_version);
+    fnvValue(hash, static_cast<u8>(options.content));
+    fnvValue(hash, static_cast<u8>(options.flip_y));
+    fnvValue(hash, static_cast<u8>(options.generate_mips));
+    fnvBytes(hash, encoded, byte_count);
     return hash;
 }
 

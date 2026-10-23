@@ -568,6 +568,11 @@ class PlanetActor:
             [(tile.fid, tile.lod, tile.u_idx, tile.v_idx) for tile in tiles]
         )
 
+    def ground_height(self, east: float, north: float) -> float:
+        """The height where the vertical line through scene point (east,
+        north) meets the terrain; raises before the first `update`."""
+        return self._impl.groundHeight(east, north)
+
     @property
     def tile_count(self) -> int:
         return self._impl.tileCount()

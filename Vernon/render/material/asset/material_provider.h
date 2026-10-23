@@ -37,6 +37,11 @@ public:
     void clear() override;
     void shutdown() override { clear(); }
 
+    /// Makes an instance built in code loadable by its id until cleared, such as one an import derives. Its id may
+    /// name no mounted material or instance; an instance already inserted under it is kept, as built instance ids
+    /// follow from their content.
+    Result<asset::AssetHandle<MaterialInstance>, std::string> insert(MaterialInstance instance);
+
 private:
     Result<std::shared_ptr<MaterialInstance>, std::string> resolve(const asset::AssetId &asset_id,
                                                                    std::vector<std::string> &chain);

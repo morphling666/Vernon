@@ -2,6 +2,7 @@
 
 #include "asset/asset_service.h"
 #include "render/frame/frame_feature.h"
+#include "scene/render_records.h"
 
 namespace vernon {
 namespace {
@@ -310,18 +311,18 @@ Result<Unit, std::string> RenderTables::validate() const {
             valid = Err(std::move(message));
         }
     };
-    world_.each<MeshResource>([&](Entity entity, const MeshResource &) {
+    Mesh::each(world_, [&](const Mesh &mesh) {
         ++mesh_records;
-        const auto row = mesh_rows_.find(entity);
+        const auto row = mesh_rows_.find(mesh.entity());
         if (row == mesh_rows_.end() || !geometry_.contains(row->second)) {
-            fail(world::describe(entity) + " is a mesh record without a geometry row");
+            fail(world::describe(mesh.entity()) + " is a mesh record without a geometry row");
         }
     });
-    world_.each<MaterialResource>([&](Entity entity, const MaterialResource &record) {
+    Material::each(world_, [&](const Material &material) {
         ++material_records;
-        const auto row = material_rows_.find(entity);
-        if (row == material_rows_.end() || materials_.find(row->second).unwrap().get().value != record.instance) {
-            fail(world::describe(entity) + " is a material record without its material row");
+        const auto row = material_rows_.find(material.entity());
+        if (row == material_rows_.end() || materials_.find(row->second).unwrap().get().value != material.instance()) {
+            fail(world::describe(material.entity()) + " is a material record without its material row");
         }
     });
     world_.each<DrawnProxy>([&](Entity entity, const DrawnProxy &record) {

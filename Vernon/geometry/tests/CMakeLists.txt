@@ -1,12 +1,16 @@
-
 file(GLOB TEST_SOURCES *.cpp)
-list(FILTER TEST_SOURCES EXCLUDE REGEX ".*_fuzz_target\\.cpp$")
+list(
+    FILTER
+    TEST_SOURCES
+    EXCLUDE
+    REGEX
+    ".*_fuzz_target\\.cpp$")
 
 # Create an executable for the tests
 add_executable(GeometryUnitTests ${TEST_SOURCES})
 
 # Link the test executable against GoogleTest and your target library (utils in this case)
-target_link_libraries(GeometryUnitTests VCore GTest::gtest_main)
+target_link_libraries(GeometryUnitTests VernonEngine GTest::gtest_main)
 
 # Add the tests to the CTest suite
 include(GoogleTest)

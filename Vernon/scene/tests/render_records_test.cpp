@@ -1,8 +1,9 @@
 #include "geometry/surface_mesh/shapes.h"
 #include "render/material/asset/surface_material.h"
 #include "render/scene/mesh_geometry.h"
-#include "scene/imported_scene.h"
 #include "scene/mesh_build.h"
+#include "scene/model.h"
+#include "scene/model_asset_providers.h"
 #include "scene/render_proxies.h"
 #include "scene/render_records.h"
 #include "tests/common.h"
@@ -198,15 +199,17 @@ TEST_F(RenderRecordsTest, JointMovesReposeTheirSkinsAndNothingElse) {
 TEST_F(RenderRecordsTest, ImportedScenesSpawnRecordsTheirParentOwns) {
     ImportedScene scene;
     scene.meshes.push_back({"plane", geometryOf(geometry::planeMesh(2.0F, 2.0F))});
-    scene.materials.push_back(unlit());
+    scene.materials.push_back({"lit", {}, {}});
     ImportedNode node;
     node.name = "node";
     node.parent_from_local = Rigid{};
     node.renderers.push_back({"plane", 0, {{0, 0}}, none});
     node.renderers.push_back({"plane again", 0, {{0, 0}}, none});
     scene.nodes.push_back(node);
+    auto prefab = insertModel(scene, asset::AssetId("tests/records/plane"));
+    ASSERT_TRUE(prefab) << prefab.unwrap_err();
     const Entity parent = spawnPart(world_, "parent", {}, Rigid{});
-    auto spawned = spawn(world_, scene, parent);
+    auto spawned = spawn(world_, *prefab.unwrap(), parent);
     ASSERT_TRUE(spawned) << spawned.unwrap_err();
 
     usize meshes = 0;

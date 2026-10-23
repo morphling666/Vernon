@@ -63,8 +63,11 @@ Result<SurfaceMesh, std::string> describeImportedMesh(const ImportedMesh &mesh, 
 
     const bool has_normals = std::any_of(mesh.corners.begin(), mesh.corners.end(),
                                          [](const ImportedMesh::Corner &corner) { return corner.normal.has_value(); });
+    const bool has_colors = std::any_of(mesh.corners.begin(), mesh.corners.end(),
+                                        [](const ImportedMesh::Corner &corner) { return corner.color.has_value(); });
     std::vector<Eigen::Vector2f> uvs(description.cornerCount());
     std::vector<Eigen::Vector3f> normals(has_normals ? description.cornerCount() : 0);
+    std::vector<Eigen::Vector4f> colors(has_colors ? description.cornerCount() : 0);
     for (const FaceIndex face : description.faces()) {
         const Eigen::Vector3f flat = description.faceNormal(face).normalized();
         for (const geometry::CornerIndex corner : description.faceCorners(face)) {
@@ -73,6 +76,9 @@ Result<SurfaceMesh, std::string> describeImportedMesh(const ImportedMesh &mesh, 
             if (has_normals) {
                 normals[corner.value] = imported.normal.value_or(flat).normalized();
             }
+            if (has_colors) {
+                colors[corner.value] = imported.color.value_or(Eigen::Vector4f::Ones());
+            }
         }
     }
     geometry::MeshAttributes &columns = description.attributes();
@@ -80,6 +86,9 @@ Result<SurfaceMesh, std::string> describeImportedMesh(const ImportedMesh &mesh, 
     columns.writable(attributes::material_slot).expect("a fresh mesh has no material slots").get() = std::move(slots);
     if (has_normals) {
         columns.writable(attributes::normal).expect("a fresh mesh has no normals").get() = std::move(normals);
+    }
+    if (has_colors) {
+        columns.writable(attributes::color0).expect("a fresh mesh has no colors").get() = std::move(colors);
     }
     if (!mesh.joints.empty()) {
         columns.writable(attributes::joint_indices).expect("a fresh mesh has no joints").get() = mesh.joints;

@@ -2,7 +2,7 @@ file(GLOB TEST_SOURCES *.cpp)
 
 add_executable(AnimationUnitTests ${TEST_SOURCES})
 
-target_link_libraries(AnimationUnitTests VCore GTest::gtest_main)
+target_link_libraries(AnimationUnitTests VernonEngine GTest::gtest_main)
 
 if(WIN32)
     add_custom_command(

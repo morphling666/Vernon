@@ -9,8 +9,9 @@
 
 namespace vernon::render {
 
-/// The input of the mesh kinds. They read the mesh's position, normal, tangent and uv0 (tangent w +1 or -1); a
-/// SkinnedMesh also reads its joint indices and weights, whose weights must be non-negative and sum to one per point.
+/// The input of the mesh kinds. They read the mesh's position, normal, tangent and uv0 (tangent w +1 or -1), and
+/// color0 when it has one; a SkinnedMesh also reads its joint indices and weights, whose weights must be non-negative
+/// and sum to one per point.
 /// Faces are drawn as `SurfaceMesh::faceTriangles`, one section per `material_slot`.
 struct MeshInput : GeometryInput {
     explicit MeshInput(std::shared_ptr<const geometry::SurfaceMesh> mesh) : mesh(std::move(mesh)) {}
@@ -20,7 +21,8 @@ struct MeshInput : GeometryInput {
 
 struct MeshPayload : GeometryPayload {
     /// The triangles of every section in section order, as representative corners: corners at one point with equal
-    /// normal, uv0 and tangent share one of them, so they share one vertex-shader invocation as a welded vertex would.
+    /// normal, uv0, tangent and color0 share one of them, so they share one vertex-shader invocation as a welded
+    /// vertex would.
     std::vector<u32> indices;
     /// Per joint up to the highest one a face's points weight, the bind-pose bounds of the points it weights; empty
     /// for joints that weight none. Empty for a StaticMesh.

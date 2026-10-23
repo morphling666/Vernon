@@ -5,6 +5,7 @@
 #include "arch/ui_system/menu_bar.h"
 #include "arch/ui_system/tree_view.h"
 #include "arch/ui_system/window.h"
+#include "editor/editor_camera.h"
 #include "editor/inspector.h"
 #include "editor/transform_gizmo.h"
 #include "editor/viewport.h"
@@ -99,6 +100,7 @@ private:
     void cameraTurn(const Eigen::Vector2f &screen_pos);
     void cameraDolly(const Eigen::Vector2f &delta);
     void cameraOrbit(const Eigen::Vector2f &screen_pos);
+    EditorCamera camera();
     /// The viewport window's size, in the units of mouse positions.
     std::array<f64, 2> visualExtent() const;
     void openOptionMenu();

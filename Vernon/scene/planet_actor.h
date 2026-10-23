@@ -4,7 +4,7 @@
 #include "procedual_generator/landscape.h"
 #include "render/scene/terrain_patch.h"
 #include "scene/frame_inputs.h"
-#include "scene/imported_scene.h"
+#include "scene/model.h"
 #include "world/world.h"
 
 #include <array>
@@ -51,6 +51,11 @@ public:
 
     world::Entity root() const { return root_; }
     usize tileCount() const { return tiles_.size(); }
+    /// The world height where the vertical line through world point (`east`, `north`) meets the terrain: the leaf tile
+    /// there as its patch draws it, in the frame of the anchor last drawn around. It is found to within the terrain's
+    /// slope squared times the square of the point's distance from the anchor over the planet's radius. A coarser tile
+    /// drawn instead, and the 8-bit heights the device decodes, can stand off it by a fraction of their cells' relief.
+    Result<f64, std::string> groundHeight(f64 east, f64 north) const;
     /// The entity of a drawn tile.
     Option<world::Entity> tileEntity(u32 fid, const utils::QuadNodeIndex &index) const;
     /// The site mesh entities standing on a drawn tile.
@@ -62,10 +67,10 @@ private:
         std::vector<world::Entity> sites;
         u32 version{};
     };
-    /// A site mesh asset, its records shared by every site drawing it, and the scale bringing it to its label's
-    /// standard size.
+    /// A site prefab, its records shared by every site drawing it, and the scale bringing it to its label's standard
+    /// size.
     struct SiteMesh {
-        ImportedScene scene;
+        asset::AssetHandle<PrefabAsset> prefab;
         SpawnedResources resources;
         f32 base_scale{1.0F};
     };
@@ -78,6 +83,7 @@ private:
                     const Eigen::Vector3d &tile_origin_ecef);
     /// None when the label's asset does not load, which is logged once.
     const SiteMesh *siteMesh(const std::string &label);
+    Result<SiteMesh, std::string> loadSiteMesh(const std::string &path, const std::string &label);
 
     Planet *planet_;
     world::World *world_;

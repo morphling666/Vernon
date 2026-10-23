@@ -14,7 +14,7 @@ list(
 # Create an executable for the tests
 add_executable(RenderUnitTests ${TEST_SOURCES})
 
-target_link_libraries(RenderUnitTests PRIVATE VCore GTest::gtest)
+target_link_libraries(RenderUnitTests PRIVATE VernonEngine GTest::gtest)
 
 target_compile_definitions(RenderUnitTests
                            PRIVATE VERNON_RENDER_TEST_ASSET_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/assets/pipelines")

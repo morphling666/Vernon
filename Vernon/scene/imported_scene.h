@@ -2,14 +2,17 @@
 #define VERNON_SCENE_IMPORTED_SCENE_H
 
 #include "animation/animation.h"
-#include "animation/skeleton.h"
+#include "render/material/asset/surface_material.h"
+#include "render/texture/asset/texture_asset.h"
 #include "scene/render_components.h"
 #include "scene/transform_hierarchy.h"
 #include "world/world.h"
 
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace vernon {
@@ -18,6 +21,38 @@ namespace vernon {
 struct ImportedGeometry {
     std::string name;
     render::Geometry geometry;
+};
+
+/// An image a material samples: a cooked texture, an image file, or an encoded image such as one a glTF buffer holds.
+struct ImportedTexture {
+    using EncodedImage = std::shared_ptr<const std::vector<u8>>;
+
+    std::variant<asset::AssetId, std::filesystem::path, EncodedImage> source;
+    /// How an image file or encoded image becomes texels; a cooked texture was cooked with its own.
+    render::TextureImportOptions options;
+    render::SamplerDescriptor2D sampler;
+
+    /// An image file whose rows run top to bottom, sampled with the default sampler.
+    static ImportedTexture file(std::filesystem::path path, render::TextureContent content);
+
+    /// The source for messages.
+    std::string describe() const;
+};
+
+/// A metallic-roughness material whose maps are images not yet imported.
+struct ImportedMaterial {
+    struct Maps {
+        Option<ImportedTexture> base_color;
+        Option<ImportedTexture> metallic_roughness;
+        Option<ImportedTexture> normal;
+        Option<ImportedTexture> occlusion;
+        Option<ImportedTexture> emissive;
+    };
+
+    std::string name;
+    /// Everything but the maps, which `maps` replaces when the material is built.
+    render::material::LitMaterialDesc desc;
+    Maps maps;
 };
 
 /// A mesh an imported node draws.
@@ -65,55 +100,23 @@ struct ImportedClip {
     std::vector<Channel> channels;
 };
 
-/// A model file read independently of the object model it is placed in.
+/// A model file read independently of the object model it is placed in and of graphics; `splitScene` splits it into
+/// model assets.
 struct ImportedScene {
     std::vector<ImportedGeometry> meshes;
-    std::vector<MaterialRef> materials;
+    std::vector<ImportedMaterial> materials;
     std::vector<ImportedNode> nodes;
     std::vector<ImportedSkin> skins;
     std::vector<ImportedSkeleton> skeletons;
     std::vector<ImportedClip> clips;
 
-    /// Maps node `node`'s space to the space of its root.
-    SpaceTransform rootFromLocal(usize node) const;
-};
-
-/// What `spawn` placed: an entity per node, in node order, and the skeletons and clips animating them.
-struct SpawnedScene {
-    std::vector<world::Entity> nodes;
-    std::vector<std::shared_ptr<Skeleton>> skeletons;
-    std::vector<AnimationClip> clips;
+    /// Every index names an element that exists, every parent precedes its child, and every mesh is a mesh input.
+    Result<Unit, std::string> validate() const;
 };
 
 /// An entity named `name` at `parent_from_local` in `parent`'s space, owned by `parent`; in world space for none.
 /// `parent`, when given, must be alive.
 world::Entity spawnPart(world::World &world, std::string name, world::Entity parent, SpaceTransform parent_from_local);
-
-/// The records of an imported scene's meshes and materials, in its order.
-struct SpawnedResources {
-    std::vector<world::Entity> meshes;
-    std::vector<world::Entity> materials;
-};
-
-/// A mesh record per mesh of `scene` and a material record per material, owned by `owner`; unowned for none.
-Result<SpawnedResources, std::string> spawnResources(world::World &world, const ImportedScene &scene,
-                                                     world::Entity owner);
-
-/// Places `scene` in `world`: an entity per node with its name and transform, owned by its parent node, and per
-/// renderer an entity at its node, owned by it, with a `MeshRenderer` naming `resources` and its `Skin`. The roots sit
-/// in `parent`'s space and are owned by it; in world space for none. A renderer's mesh and material indices index
-/// `resources`, which `spawnResources` makes of `scene`; scenes spawned from one set of resources share them.
-Result<SpawnedScene, std::string> spawn(world::World &world, const ImportedScene &scene,
-                                        const SpawnedResources &resources, world::Entity parent = world::Entity{});
-
-/// Places `scene` with resources of its own, owned by `parent`; unowned for none.
-Result<SpawnedScene, std::string> spawn(world::World &world, const ImportedScene &scene,
-                                        world::Entity parent = world::Entity{});
-
-/// `scene`'s clips, each channel bound to the joints `resolver` names in `skeletons`.
-std::vector<AnimationClip> bindClips(const ImportedScene &scene,
-                                     const std::vector<std::shared_ptr<Skeleton>> &skeletons,
-                                     const JointNameResolver &resolver = {});
 
 } // namespace vernon
 

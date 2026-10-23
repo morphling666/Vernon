@@ -1,5 +1,6 @@
 #include "api/generated/vernon_api_python.h"
 #include "arch/ui_system/device_input.h"
+#include "src/py_animated_model.h"
 #include "src/py_asset.h"
 #include "src/py_event.h"
 #include "src/py_gui.h"
@@ -260,7 +261,18 @@ NB_MODULE(libvcore, m) {
              nb::keep_alive<1, 3>())
         .def("update", &vn::PyPlanetActor::update)
         .def("setTileSelection", &vn::PyPlanetActor::setTileSelection)
-        .def("tileCount", &vn::PyPlanetActor::tileCount);
+        .def("tileCount", &vn::PyPlanetActor::tileCount)
+        .def("groundHeight", &vn::PyPlanetActor::groundHeight, nb::arg("east"), nb::arg("north"));
+    nb::class_<vn::PyAnimatedModel>(m, "PyAnimatedModel")
+        // The world must outlive the model, whose skeletons pose its entities.
+        .def(nb::init<const vn::api::python::World &, const std::string &, VernonEngineEntity>(), nb::arg("world"),
+             nb::arg("path"), nb::arg("parent"), nb::keep_alive<1, 2>())
+        .def("addAnimations", &vn::PyAnimatedModel::addAnimations, nb::arg("path"))
+        .def("clipNames", &vn::PyAnimatedModel::clipNames)
+        .def("clipDuration", &vn::PyAnimatedModel::clipDuration, nb::arg("name"))
+        .def("play", &vn::PyAnimatedModel::play, nb::arg("name"), nb::arg("loop") = true)
+        .def("removeRootMotion", &vn::PyAnimatedModel::removeRootMotion, nb::arg("clip"), nb::arg("joint"))
+        .def("update", &vn::PyAnimatedModel::update, nb::arg("seconds"));
     nb::class_<vn::PyGUI>(m, "PyGUI")
         .def(nb::init<>())
         .def("addChild", &vn::PyGUI::addChild)

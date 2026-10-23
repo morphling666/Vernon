@@ -1,4 +1,7 @@
 #include "arch/asset_bootstrap.h"
+#include "render/material/asset/material_asset.h"
+#include "scene/model_asset_providers.h"
+#include "tests/common.h"
 #include <filesystem>
 #include <gtest/gtest.h>
 
@@ -26,6 +29,41 @@ TEST(AssetBootstrapTest, ExactlyOneBuiltinRootHoldsEachCookedTexture) {
             }
         }
         EXPECT_EQ(roots_with_texture, 1) << manifest;
+    }
+}
+
+TEST(AssetBootstrapTest, ExactlyOneBuiltinRootHoldsEachCookedModel) {
+    for (const char *prefab :
+         {"models/floor.vprefab", "models/sphere.vprefab", "models/marry.vprefab", "models/ball.vprefab"}) {
+        int roots_with_model = 0;
+        for (const auto &root : engineBuiltinAssetRoots()) {
+            if (std::filesystem::exists(root / prefab)) {
+                ++roots_with_model;
+            }
+        }
+        EXPECT_EQ(roots_with_model, 1) << prefab;
+    }
+}
+
+class BuiltinModelsTest : public AppTestEnvironment {};
+
+TEST_F(BuiltinModelsTest, LoadWithTheirMeshesAndMaterials) {
+    for (const char *id : {"models/floor", "models/sphere", "models/marry", "models/ball"}) {
+        auto prefab = asset::AssetService::load<PrefabAsset>(id);
+        ASSERT_TRUE(prefab) << prefab.unwrap_err();
+        usize renderers = 0;
+        for (const PrefabAsset::Node &node : prefab.unwrap()->nodes) {
+            for (const PrefabAsset::Renderer &renderer : node.renderers) {
+                ++renderers;
+                auto mesh = asset::AssetService::load<MeshAsset>(renderer.mesh);
+                ASSERT_TRUE(mesh) << mesh.unwrap_err();
+                for (const auto &[slot, material] : mesh.unwrap()->materials) {
+                    auto instance = asset::AssetService::load<render::material::MaterialInstance>(material);
+                    EXPECT_TRUE(instance) << id << " slot " << slot << ": " << instance.unwrap_err();
+                }
+            }
+        }
+        EXPECT_GT(renderers, 0U) << id;
     }
 }
 

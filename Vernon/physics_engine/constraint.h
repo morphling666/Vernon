@@ -154,21 +154,28 @@ public:
         int contact_num = lambda_n.size();
         Eigen::VectorXd w(contact_num);
         for (int i = 0; i < contact_num; ++i) {
-            double scale_factor = r.segment(2 * i, 2).norm();
-            double a = Dq_dot.segment(2 * i, 2).norm();
-            double b = mu(i) * lambda_n(i) - lambda_f.segment(2 * i, 2).norm();
-            double fb_val = FischerBurmeister::eval(a, b, scale_factor);
-            double Dq_dot_next = a - fb_val;
-            double lambda_f_next = lambda_f.segment(2 * i, 2).norm() + fb_val / scale_factor;
-            w(i) = Dq_dot_next / (lambda_f_next + 1e-10);
-            // double numerator = std::sqrt(a * a + scale_factor * scale_factor * b * b) - scale_factor * b;
-            // double denominator =
-            //     a * a + scale_factor * mu(i) * lambda_n(i) - std::sqrt(a * a + scale_factor * scale_factor * b * b);
-            // w(i) = scale_factor * numerator / (denominator + 1e-10);
-            // std::cout << "w(i)=" << scale_factor * numerator / (denominator + 1e-10) << std::endl;
-            // std::cout << "w(i) cur=" << w(i) << std::endl;
+            w(i) = frictionW(Dq_dot.segment(2 * i, 2).norm(), lambda_f.segment(2 * i, 2).norm(), mu(i) * lambda_n(i),
+                             r.segment(2 * i, 2).norm());
         }
         return w;
+    }
+    /// `evalfrictionW` for one-dimensional friction, whose force `lambda` is bounded by `|lambda| <= bound` rather than
+    /// by a normal force: a joint's dry friction.
+    static Eigen::VectorXd evalBoxFrictionW(const Eigen::VectorXd &velocity, const Eigen::VectorXd &lambda,
+                                            const Eigen::VectorXd &bound, const Eigen::VectorXd &r) {
+        Eigen::VectorXd w(lambda.size());
+        for (int i = 0; i < lambda.size(); ++i) {
+            w(i) = frictionW(std::abs(velocity(i)), std::abs(lambda(i)), bound(i), r(i));
+        }
+        return w;
+    }
+
+private:
+    /// The ratio of the sliding speed to the friction force magnitude at the Fischer-Burmeister projection of a
+    /// friction block sliding at `speed` under force `force` of bound `bound`.
+    static double frictionW(double speed, double force, double bound, double r) {
+        double fb_val = FischerBurmeister::eval(speed, bound - force, r);
+        return (speed - fb_val) / (force + fb_val / r + 1e-10);
     }
 };
 

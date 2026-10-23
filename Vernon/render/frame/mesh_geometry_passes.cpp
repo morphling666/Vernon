@@ -51,16 +51,24 @@ Result<Unit, std::string> writeChanged(DeviceBuffer &buffer, const geometry::Mes
     return Ok(unit);
 }
 
-std::array<u64, 4> revisionsOf(const geometry::MeshAttributes &store) {
+std::array<u64, 5> revisionsOf(const geometry::MeshAttributes &store) {
     return {store.revision(attributes::position.name), store.revision(attributes::normal.name),
-            store.revision(attributes::tangent.name), store.revision(attributes::uv0.name)};
+            store.revision(attributes::tangent.name), store.revision(attributes::uv0.name),
+            store.revision(attributes::color0.name)};
 }
 
-Result<MeshBuffers, std::string> fromRows(const std::vector<Eigen::Vector3f> &positions,
-                                          const std::vector<Eigen::Vector3f> &normals,
-                                          const std::vector<Eigen::Vector4f> &tangents,
-                                          const std::vector<Eigen::Vector2f> &uvs,
-                                          const std::vector<u32> &triangle_indices) {
+/// The mesh's color0, or white corners for a mesh without it.
+std::vector<Eigen::Vector4f> cornerColors(const geometry::SurfaceMesh &mesh) {
+    if (auto colors = mesh.attributes().get(attributes::color0)) {
+        return colors.unwrap().get();
+    }
+    return std::vector<Eigen::Vector4f>(mesh.cornerCount(), Eigen::Vector4f::Ones());
+}
+
+Result<MeshBuffers, std::string>
+fromRows(const std::vector<Eigen::Vector3f> &positions, const std::vector<Eigen::Vector3f> &normals,
+         const std::vector<Eigen::Vector4f> &tangents, const std::vector<Eigen::Vector2f> &uvs,
+         const std::vector<Eigen::Vector4f> &colors, const std::vector<u32> &triangle_indices) {
     MeshBuffers buffers;
     buffers.corners = positions.size();
     buffers.uploaded_indices = triangle_indices;
@@ -68,8 +76,9 @@ Result<MeshBuffers, std::string> fromRows(const std::vector<Eigen::Vector3f> &po
     auto normal = upload(normals, vertex_buffer_usage);
     auto tangent = upload(tangents, vertex_buffer_usage);
     auto uv0 = upload(uvs, vertex_buffer_usage);
+    auto color0 = upload(colors, vertex_buffer_usage);
     auto indices = upload(triangle_indices, VERNON_RHI_BUFFER_INDEX);
-    for (auto *created : {&position, &normal, &tangent, &uv0, &indices}) {
+    for (auto *created : {&position, &normal, &tangent, &uv0, &color0, &indices}) {
         if (!*created) {
             return Err(std::move(*created).unwrap_err());
         }
@@ -78,6 +87,7 @@ Result<MeshBuffers, std::string> fromRows(const std::vector<Eigen::Vector3f> &po
     buffers.normal = std::move(normal).unwrap();
     buffers.tangent = std::move(tangent).unwrap();
     buffers.uv0 = std::move(uv0).unwrap();
+    buffers.color0 = std::move(color0).unwrap();
     buffers.indices = std::move(indices).unwrap();
     return Ok(std::move(buffers));
 }
@@ -335,7 +345,7 @@ Result<MeshBuffers, std::string> MeshBuffers::create(const Geometry &geometry) {
     const geometry::MeshAttributes &store = mesh.attributes();
     auto buffers = fromRows(gather(mesh.positions(), mesh.cornerPoints()), store.get(attributes::normal).unwrap().get(),
                             store.get(attributes::tangent).unwrap().get(), store.get(attributes::uv0).unwrap().get(),
-                            meshIndices(geometry));
+                            cornerColors(mesh), meshIndices(geometry));
     if (buffers) {
         buffers.unwrap().revisions = revisionsOf(store);
     }
@@ -344,7 +354,7 @@ Result<MeshBuffers, std::string> MeshBuffers::create(const Geometry &geometry) {
 
 Result<MeshBuffers, std::string> MeshBuffers::placeholder() {
     return fromRows({Eigen::Vector3f::Zero()}, {Eigen::Vector3f::UnitZ()}, {Eigen::Vector4f(1.0F, 0.0F, 0.0F, 1.0F)},
-                    {Eigen::Vector2f::Zero()}, {0});
+                    {Eigen::Vector2f::Zero()}, {Eigen::Vector4f::Ones()}, {0});
 }
 
 Result<u64, std::string> MeshBuffers::update(const Geometry &geometry) {
@@ -362,6 +372,20 @@ Result<u64, std::string> MeshBuffers::update(const Geometry &geometry) {
     for (auto written : {writeChanged(*normal, store, attributes::normal, revisions[1], bytes),
                          writeChanged(*tangent, store, attributes::tangent, revisions[2], bytes),
                          writeChanged(*uv0, store, attributes::uv0, revisions[3], bytes)}) {
+        if (!written) {
+            return Err(std::move(written).unwrap_err());
+        }
+    }
+    // A color0 the mesh gained is written whole, as no range log reaches revision 0; one it lost turns white.
+    if (store.revision(attributes::color0.name) != revisions[4]) {
+        Result<Unit, std::string> written = Ok(unit);
+        if (store.has(attributes::color0.name)) {
+            written = writeChanged(*color0, store, attributes::color0, revisions[4], bytes);
+        } else {
+            const std::vector<Eigen::Vector4f> white = cornerColors(mesh);
+            bytes += white.size() * sizeof(Eigen::Vector4f);
+            written = color0->write(white);
+        }
         if (!written) {
             return Err(std::move(written).unwrap_err());
         }
@@ -385,7 +409,8 @@ Result<Unit, std::string> MeshBuffers::bind(program::ProgramBindingSet &bindings
     for (auto bound : {bindings.bind(bound_group + "position", table(position, VERNON_DATA_F32, {corners, 3})),
                        bindings.bind(bound_group + "normal", table(normal, VERNON_DATA_F32, {corners, 3})),
                        bindings.bind(bound_group + "tangent", table(tangent, VERNON_DATA_F32, {corners, 4})),
-                       bindings.bind(bound_group + "uv0", table(uv0, VERNON_DATA_F32, {corners, 2}))}) {
+                       bindings.bind(bound_group + "uv0", table(uv0, VERNON_DATA_F32, {corners, 2})),
+                       bindings.bind(bound_group + "color0", table(color0, VERNON_DATA_F32, {corners, 4}))}) {
         if (!bound) {
             return bound;
         }

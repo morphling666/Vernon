@@ -24,6 +24,9 @@ class VertexInputs:
     # -1, so cross(normal, xyz) * w points toward increasing v.
     tangent: vd.Vector[vd.f32, 4]
     uv: vd.Vector[vd.f32, 2]
+    # Linear RGBA multiplying the surface's base color and alpha, as glTF's
+    # COLOR_0; white for geometry without vertex colors.
+    color: vd.Vector[vd.f32, 4]
 
 
 @vd.struct
@@ -33,6 +36,7 @@ class SurfaceInputs:
     # Interpolated, so neither unit length nor orthogonal to `normal`.
     tangent: vd.Vector[vd.f32, 4]
     uv: vd.Vector[vd.f32, 2]
+    color: vd.Vector[vd.f32, 4]
 
 
 @vd.struct(shared=True)

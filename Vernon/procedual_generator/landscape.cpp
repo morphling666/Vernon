@@ -4,7 +4,9 @@
 #include <algorithm>
 #include <iomanip>
 #include <sstream>
+#include <tuple>
 #include <unordered_map>
+#include <utility>
 
 using namespace vernon::geometry;
 
@@ -622,50 +624,36 @@ void Planet::regionSelection(const TerrainCameraParam &camera,
     }
 }
 
+f32 sampleTileHeight(const Eigen::MatrixXf &heights, f64 u, f64 v) {
+    const auto axis = [](f64 coordinate, Eigen::Index cells) {
+        const f64 texel = std::clamp((coordinate * static_cast<f64>(cells)) - 0.5, 0.0, static_cast<f64>(cells - 1));
+        const auto first = static_cast<Eigen::Index>(std::floor(texel));
+        return std::tuple{first, std::min<Eigen::Index>(first + 1, cells - 1), texel - static_cast<f64>(first)};
+    };
+    const auto [u0, u1, s] = axis(u, heights.rows());
+    const auto [v0, v1, t] = axis(v, heights.cols());
+    const f64 near = ((1.0 - s) * heights(u0, v0)) + (s * heights(u1, v0));
+    const f64 far = ((1.0 - s) * heights(u0, v1)) + (s * heights(u1, v1));
+    return static_cast<f32>(((1.0 - t) * near) + (t * far));
+}
+
 f64 Planet::sampleHeight(const Eigen::Vector3d &direction) const {
-    u32 face = directionToFace(direction);
+    const u32 face = directionToFace(direction);
     const Eigen::Vector2d cube_uv = directionToCubeFaceUV(face, direction);
-    const f64 cu = cube_uv.x();
-    const f64 cv = cube_uv.y();
-
-    f64 u_norm = (cu + 1.0) * 0.5;
-    f64 v_norm = (cv + 1.0) * 0.5;
-
-    u32 leaf_lod = lodNum() - 1;
-    u32 tiles = 1 << leaf_lod;
-
-    f64 u_tile = u_norm * tiles;
-    f64 v_tile = v_norm * tiles;
-    u32 u_idx = std::clamp<u32>(static_cast<u32>(std::floor(u_tile)), 0, tiles - 1);
-    u32 v_idx = std::clamp<u32>(static_cast<u32>(std::floor(v_tile)), 0, tiles - 1);
-
-    utils::QuadNodeIndex index{leaf_lod, u_idx, v_idx};
-    const TerrainTile &tile = loadTile(face, index);
-
-    f64 sub_u = u_tile - u_idx;
-    f64 sub_v = v_tile - v_idx;
-    sub_u = std::clamp(sub_u, 0.0, 1.0);
-    sub_v = std::clamp(sub_v, 0.0, 1.0);
-
-    u32 rows = tile.height_map.rows();
-    u32 cols = tile.height_map.cols();
-    if (rows < 2 || cols < 2) {
-        return rows > 0 && cols > 0 ? tile.height_map(0, 0) : 0.0;
+    const u32 leaf_lod = lodNum() - 1;
+    const u32 tiles = 1U << leaf_lod;
+    const auto tile_of = [&](f64 coordinate) {
+        const f64 at = (coordinate + 1.0) * 0.5 * tiles;
+        const u32 index = std::min(static_cast<u32>(std::max(std::floor(at), 0.0)), tiles - 1);
+        return std::pair{index, std::clamp(at - index, 0.0, 1.0)};
+    };
+    const auto [u_idx, u] = tile_of(cube_uv.x());
+    const auto [v_idx, v] = tile_of(cube_uv.y());
+    const TerrainTile &tile = loadTile(face, utils::QuadNodeIndex{leaf_lod, u_idx, v_idx});
+    if (tile.height_map.size() == 0) {
+        return 0.0;
     }
-
-    f64 fi = sub_u * (rows - 1);
-    f64 fj = sub_v * (cols - 1);
-    u32 i0 = std::min<u32>(static_cast<u32>(std::floor(fi)), rows - 2);
-    u32 j0 = std::min<u32>(static_cast<u32>(std::floor(fj)), cols - 2);
-    f64 du = fi - i0;
-    f64 dv = fj - j0;
-
-    f64 h00 = tile.height_map(i0, j0);
-    f64 h10 = tile.height_map(i0 + 1, j0);
-    f64 h01 = tile.height_map(i0, j0 + 1);
-    f64 h11 = tile.height_map(i0 + 1, j0 + 1);
-
-    return (h00 * (1 - du) * (1 - dv)) + (h10 * du * (1 - dv)) + (h01 * (1 - du) * dv) + (h11 * du * dv);
+    return sampleTileHeight(tile.height_map, u, v);
 }
 
 u32 Planet::directionToFace(const Eigen::Vector3d &direction) {

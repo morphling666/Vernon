@@ -9,7 +9,7 @@
 namespace vernon {
 
 /// The Phong materials of a .mtl file by name, as lit dielectrics.
-std::unordered_map<std::string, MaterialRef> loadMtlMaterials(const std::filesystem::path &mtl_path);
+std::unordered_map<std::string, ImportedMaterial> loadMtlMaterials(const std::filesystem::path &mtl_path);
 
 /// A .obj file as one node named after the file, with a renderer per `o` block that has faces. Each `usemtl` material
 /// is a slot named after it; a face before any is in an unnamed slot without material.

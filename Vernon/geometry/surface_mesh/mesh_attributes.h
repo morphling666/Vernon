@@ -71,6 +71,9 @@ inline constexpr Attribute<Eigen::Vector3f> normal{"normal", AttributeDomain::Co
 /// points toward increasing v
 inline constexpr Attribute<Eigen::Vector4f> tangent{"tangent", AttributeDomain::Corner};
 inline constexpr Attribute<Eigen::Vector2f> uv0{"uv0", AttributeDomain::Corner};
+/// \brief linear RGBA that multiplies the material's base color and alpha, as glTF's COLOR_0 does; a mesh without it
+/// draws as if it were white
+inline constexpr Attribute<Eigen::Vector4f> color0{"color0", AttributeDomain::Corner};
 /// \brief the section a face draws in, and so its material
 inline constexpr Attribute<u32> material_slot{"material_slot", AttributeDomain::Face};
 /// \brief the name of each material slot, by the value `material_slot` holds; slots past the end and empty names are

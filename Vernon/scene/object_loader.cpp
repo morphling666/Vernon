@@ -1,7 +1,6 @@
 #include "object_loader.h"
 #include "logger/logger.h"
 #include "scene/imported_mesh.h"
-#include "scene/material_import.h"
 #include "scene/mesh_build.h"
 
 #include <algorithm>
@@ -66,8 +65,8 @@ struct ObjBlock {
 
 } // namespace
 
-std::unordered_map<std::string, MaterialRef> loadMtlMaterials(const std::filesystem::path &mtl_path) {
-    std::unordered_map<std::string, MaterialRef> materials;
+std::unordered_map<std::string, ImportedMaterial> loadMtlMaterials(const std::filesystem::path &mtl_path) {
+    std::unordered_map<std::string, ImportedMaterial> materials;
     std::ifstream mtl_stream(mtl_path);
     if (!mtl_stream.is_open()) {
         VLogging.getLogger("Render").VWarning("material file {} open failed", mtl_path);
@@ -77,7 +76,7 @@ std::unordered_map<std::string, MaterialRef> loadMtlMaterials(const std::filesys
         Eigen::Vector4f diffuse{Eigen::Vector4f::Ones()};
         f32 exponent{32.0F};
         Eigen::Vector3f emissive{Eigen::Vector3f::Zero()};
-        Option<render::material::MaterialTexture> diffuse_map;
+        Option<ImportedTexture> diffuse_map;
     };
     std::map<std::string, Phong> phongs;
     Phong *current = nullptr;
@@ -102,7 +101,7 @@ std::unordered_map<std::string, MaterialRef> loadMtlMaterials(const std::filesys
         } else if (value == "Ke") {
             current->emissive = readColor(ss);
         } else if (value == "map_Kd" && ss >> value) {
-            current->diffuse_map = importTextureFile(mapPath(mtl_path, value), render::TextureContent::Color);
+            current->diffuse_map = ImportedTexture::file(mapPath(mtl_path, value), render::TextureContent::Color);
         } else if (value == "Ka" || value == "Ks" || value == "Ni" || value == "illum" || value == "map_Ks" ||
                    value == "map_Bump") {
             // These Phong terms have no counterpart in the metallic-roughness model.
@@ -111,10 +110,11 @@ std::unordered_map<std::string, MaterialRef> loadMtlMaterials(const std::filesys
         }
     }
     for (const auto &[name, phong] : phongs) {
-        render::material::LitMaterialDesc desc = render::material::phongLitMaterial(phong.diffuse, phong.exponent);
-        desc.emissive = phong.emissive;
-        desc.base_color_map = phong.diffuse_map;
-        materials[name] = importedMaterial(render::material::makeLitMaterial(desc), name);
+        ImportedMaterial &material = materials[name];
+        material.name = name;
+        material.desc = render::material::phongLitMaterial(phong.diffuse, phong.exponent);
+        material.desc.emissive = phong.emissive;
+        material.maps.base_color = phong.diffuse_map;
     }
     return materials;
 }
@@ -125,9 +125,10 @@ Result<ImportedScene, std::string> importObj(const std::filesystem::path &path) 
         return Err("cannot open " + path.string());
     }
     std::vector<Eigen::Vector3f> positions;
+    std::vector<Option<Eigen::Vector4f>> position_colors;
     std::vector<Eigen::Vector3f> normals;
     std::vector<Eigen::Vector2f> uvs;
-    std::unordered_map<std::string, MaterialRef> materials;
+    std::unordered_map<std::string, ImportedMaterial> materials;
     std::vector<ObjBlock> blocks;
     std::string object_name;
     std::string material;
@@ -141,6 +142,16 @@ Result<ImportedScene, std::string> importObj(const std::filesystem::path &path) 
         }
         if (keyword == "v") {
             positions.emplace_back(readFloats<3>(ss));
+            // The MeshLab, ZBrush and Blender extension appends r g b to a position; a lone fourth number is the
+            // rational weight, which meshes ignore.
+            std::vector<f32> rest;
+            for (std::string value; ss >> value;) {
+                rest.push_back(std::strtof(value.c_str(), nullptr));
+            }
+            Option<Eigen::Vector4f> &color = position_colors.emplace_back();
+            if (rest.size() >= 3) {
+                color = Eigen::Vector4f(rest[0], rest[1], rest[2], 1.0F);
+            }
         } else if (keyword == "vn") {
             normals.emplace_back(readFloats<3>(ss));
         } else if (keyword == "vt") {
@@ -174,7 +185,7 @@ Result<ImportedScene, std::string> importObj(const std::filesystem::path &path) 
                 if (added) {
                     block.mesh.points.push_back(positions[*position]);
                 }
-                ImportedMesh::Corner imported{point->second, none, none};
+                ImportedMesh::Corner imported{point->second, none, none, position_colors[*position]};
                 if (const Option<usize> uv = objIndex(tokens[1], uvs.size())) {
                     imported.uv = uvs[*uv];
                 }

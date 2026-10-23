@@ -2,6 +2,7 @@
 #include "scene/transform_hierarchy.h"
 #include "world/name.h"
 
+#include <algorithm>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -9,6 +10,34 @@ namespace vernon {
 namespace physics {
 
 using kinematics::Skeleton;
+
+f64 motorForce(const Actuator &actuator, f64 position, f64 velocity) {
+    const MotorAsset &motor = actuator.motor;
+    const f64 control = actuator.control_range
+                            ? std::clamp(actuator.control, actuator.control_range->lower, actuator.control_range->upper)
+                            : actuator.control;
+    const f64 length = actuator.gear * position;
+    const f64 speed = actuator.gear * velocity;
+    f64 force = control;
+    switch (motor.control) {
+    case MotorControl::Torque:
+        break;
+    case MotorControl::Position:
+        force = motor.kp * (control - length) - motor.kv * speed;
+        break;
+    case MotorControl::Velocity:
+        force = motor.kv * (control - speed);
+        break;
+    }
+    f64 lower = -motor.effort_limit;
+    f64 upper = motor.effort_limit;
+    if (motor.dc) {
+        const f64 back = speed / motor.dc->velocity_limit;
+        upper = std::clamp(motor.dc->saturation_effort * (1.0 - back), 0.0, upper);
+        lower = std::clamp(motor.dc->saturation_effort * (-1.0 - back), lower, 0.0);
+    }
+    return std::clamp(force, lower, upper);
+}
 
 Result<Unit, std::string> articulate(world::World &world, world::Entity root, const std::vector<world::Entity> &links) {
     const std::string articulation = "articulation " + world::describe(root);

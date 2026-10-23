@@ -43,6 +43,8 @@ struct CornerColumns {
     const std::vector<Eigen::Vector3f> *normal{};
     const std::vector<Eigen::Vector2f> *uv0{};
     const std::vector<Eigen::Vector4f> *tangent{};
+    /// Null for a mesh without vertex colors.
+    const std::vector<Eigen::Vector4f> *color0{};
 };
 
 Result<CornerColumns, std::string> cornerColumns(const SurfaceMesh &mesh) {
@@ -58,9 +60,13 @@ Result<CornerColumns, std::string> cornerColumns(const SurfaceMesh &mesh) {
     if (!tangent) {
         return Err(std::move(tangent).unwrap_err());
     }
-    const CornerColumns columns{&normal.unwrap().get(), &uv0.unwrap().get(), &tangent.unwrap().get()};
-    if (!finite(mesh.positions()) || !finite(*columns.normal) || !finite(*columns.uv0) || !finite(*columns.tangent)) {
-        return Err("Geometry positions, normals, uvs and tangents must be finite");
+    CornerColumns columns{&normal.unwrap().get(), &uv0.unwrap().get(), &tangent.unwrap().get()};
+    if (auto color0 = mesh.attributes().get(attributes::color0)) {
+        columns.color0 = &color0.unwrap().get();
+    }
+    if (!finite(mesh.positions()) || !finite(*columns.normal) || !finite(*columns.uv0) || !finite(*columns.tangent) ||
+        (columns.color0 != nullptr && !finite(*columns.color0))) {
+        return Err("Geometry positions, normals, uvs, tangents and colors must be finite");
     }
     if (std::any_of(columns.tangent->begin(), columns.tangent->end(),
                     [](const Eigen::Vector4f &tangent) { return std::abs(tangent.w()) != 1.0F; })) {
@@ -104,8 +110,8 @@ u32 bits(f32 value) {
     return result;
 }
 
-/// The point and the bit patterns of the corner's normal, uv0 and tangent.
-using CornerKey = std::array<u32, 10>;
+/// The point and the bit patterns of the corner's normal, uv0, tangent and color0.
+using CornerKey = std::array<u32, 14>;
 
 struct CornerKeyHash {
     usize operator()(const CornerKey &key) const {
@@ -174,8 +180,11 @@ public:
                         const Eigen::Vector3f &n = (*columns.normal)[corner.value];
                         const Eigen::Vector2f &t = (*columns.uv0)[corner.value];
                         const Eigen::Vector4f &g = (*columns.tangent)[corner.value];
+                        const Eigen::Vector4f c =
+                            columns.color0 != nullptr ? (*columns.color0)[corner.value] : Eigen::Vector4f::Ones();
                         const CornerKey key{point,       bits(n.x()), bits(n.y()), bits(n.z()), bits(t.x()),
-                                            bits(t.y()), bits(g.x()), bits(g.y()), bits(g.z()), bits(g.w())};
+                                            bits(t.y()), bits(g.x()), bits(g.y()), bits(g.z()), bits(g.w()),
+                                            bits(c.x()), bits(c.y()), bits(c.z()), bits(c.w())};
                         payload->indices.push_back(representative.emplace(key, corner.value).first->second);
                         const Eigen::Vector3f &position = mesh.positions()[point];
                         content.bounds.extend(position);

@@ -9,9 +9,9 @@
 namespace vernon {
 
 /// A mesh record, an entity with a `MeshResource`. Its writers keep the geometry what `render::makeGeometry` makes.
-class Mesh : public world::Aspect<Mesh, MeshResource> {
+class Mesh : public world::Trait<Mesh, world::Reads<MeshResource>> {
 public:
-    using Aspect::Aspect;
+    using Trait::Trait;
 
     /// A record named `name` holding `geometry`, owned by `owner` (`world::OwnedBy`) when one is given, which must be
     /// alive.
@@ -27,9 +27,9 @@ public:
 };
 
 /// A material record, an entity with a `MaterialResource`.
-class Material : public world::Aspect<Material, MaterialResource> {
+class Material : public world::Trait<Material, world::Reads<MaterialResource>> {
 public:
-    using Aspect::Aspect;
+    using Trait::Trait;
 
     /// A record named `name` holding `instance`, which must not be null, owned by `owner` when one is given.
     static Result<Material, std::string> spawn(world::World &world, std::string name, world::Entity owner,

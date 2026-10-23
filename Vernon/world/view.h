@@ -5,7 +5,6 @@
 
 #include <memory>
 #include <type_traits>
-#include <typeindex>
 #include <utility>
 
 namespace vernon::world {
@@ -81,7 +80,7 @@ template <typename V, typename... Args> V &World::addView(Args &&...args) {
     V &view = *created;
     detail::forEachOutput(typename V::Derives{}, [&](auto tag) {
         using Output = typename decltype(tag)::type;
-        if (!view_of_.emplace(std::type_index(typeid(Output)), &view).second) {
+        if (!view_of_.emplace(detail::typeKey<Output>(), &view).second) {
             VERNON_PANIC("{} is already derived by another view", typeName<Output>());
         }
     });

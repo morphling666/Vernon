@@ -1,8 +1,9 @@
 #ifndef VERNON_EDITOR_EDITOR_CAMERA_H
 #define VERNON_EDITOR_EDITOR_CAMERA_H
 
+#include "scene/frame_inputs.h"
 #include "scene/render_components.h"
-#include "world/world.h"
+#include "world/trait.h"
 
 #include <Eigen/Core>
 
@@ -18,21 +19,33 @@ struct CameraRig {
     Eigen::Vector3d up{Eigen::Vector3d::UnitZ()};
 };
 
-/// A world-space camera named `name` at `eye` looking at `focus` with `up` toward the image's top row, taking `lens`.
-Result<world::Entity, std::string> spawnEditorCamera(world::World &world, std::string name, const Eigen::Vector3d &eye,
-                                                     const Eigen::Vector3d &focus, const Eigen::Vector3d &up,
-                                                     CameraLens lens = {});
+/// A camera the editor flies: a `Camera` with a `CameraRig`, placed in world space by a rigid `ParentFromLocal`.
+class EditorCamera : public world::Trait<EditorCamera, world::Reads<CameraRig, const ParentFromLocal>, Camera> {
+public:
+    using Trait::Trait;
 
-/// Moves the camera, and its focus, by `offset` along its own axes.
-void flyCamera(world::World &world, world::Entity camera, const Eigen::Vector3d &offset);
-/// Turns the camera about its eye as an arcball dragged from pixel `from` to `to` of an image of `extent` pixels.
-void turnCamera(world::World &world, world::Entity camera, const Eigen::Vector2d &from, const Eigen::Vector2d &to,
-                const std::array<f64, 2> &extent);
-/// Turns the camera about its focus as an arcball dragged from pixel `from` to `to` of an image of `extent` pixels.
-void orbitCamera(world::World &world, world::Entity camera, const Eigen::Vector2d &from, const Eigen::Vector2d &to,
-                 const std::array<f64, 2> &extent);
-/// Moves the camera `distance` toward its focus; a move onto or past the focus is ignored.
-void dollyCamera(world::World &world, world::Entity camera, f64 distance);
+    static Result<Unit, std::string> accepts(const Access &access);
+
+    /// A camera named `name` at `eye` looking at `focus` with `up` toward the image's top row, taking `lens`.
+    static Result<EditorCamera, std::string> spawn(world::World &world, std::string name, const Eigen::Vector3d &eye,
+                                                   const Eigen::Vector3d &focus, const Eigen::Vector3d &up,
+                                                   CameraLens lens = {});
+
+    const CameraRig &rig() const { return get<CameraRig>(); }
+
+    /// Moves the camera, and its focus, by `offset` along its own axes.
+    void fly(const Eigen::Vector3d &offset) const;
+    /// Turns the camera about its eye as an arcball dragged from pixel `from` to `to` of an image of `extent` pixels.
+    void turn(const Eigen::Vector2d &from, const Eigen::Vector2d &to, const std::array<f64, 2> &extent) const;
+    /// Turns the camera about its focus as an arcball dragged from pixel `from` to `to` of an image of `extent` pixels.
+    void orbit(const Eigen::Vector2d &from, const Eigen::Vector2d &to, const std::array<f64, 2> &extent) const;
+    /// Moves the camera `distance` toward its focus; a move onto or past the focus is ignored.
+    void dolly(f64 distance) const;
+
+private:
+    const utils::RigidTransform<f64, 3> &pose() const;
+    void place(const utils::Rotation<f64, 3> &rotation, const Eigen::Vector3d &eye) const;
+};
 
 } // namespace vernon
 

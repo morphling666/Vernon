@@ -2,13 +2,16 @@
 
 #include "backends/runtime.h"
 #include "env.h"
+#include "physics_engine/physics_assets.h"
 #include "program/core/program_provider.h"
 #include "render/render_asset_providers.h"
+#include "scene/model_asset_providers.h"
 
 namespace vernon {
 
 std::vector<std::filesystem::path> engineBuiltinAssetRoots() {
-    return {vernon_base_dir + "assets/builtin/", std::string(VERNON_COOKED_ASSET_DIR) + "builtin/"};
+    return {vernon_base_dir + "assets/builtin/", std::string(VERNON_COOKED_ASSET_DIR) + "builtin/",
+            std::string(VERNON_COOKED_ASSET_DIR) + "builtin_models/"};
 }
 
 Result<asset::AssetServiceConfig, std::string> createEngineAssetConfig() {
@@ -26,6 +29,12 @@ Result<asset::AssetServiceConfig, std::string> createEngineAssetConfig() {
         });
     if (!program_providers) {
         return Err(std::move(program_providers).unwrap_err());
+    }
+    if (auto scene_providers = addSceneAssetProviders(config); !scene_providers) {
+        return Err(std::move(scene_providers).unwrap_err());
+    }
+    if (auto physics_providers = physics::addPhysicsAssetProviders(config); !physics_providers) {
+        return Err(std::move(physics_providers).unwrap_err());
     }
     config.mounts = engineBuiltinAssetRoots();
     return Ok(std::move(config));

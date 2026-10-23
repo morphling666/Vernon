@@ -43,8 +43,21 @@ struct UnlitMaterialDesc {
     MaterialBlend blend{MaterialBlend::Opaque};
 };
 
-/// Derives the description from `materials/default_lit`, or from `materials/default_lit_translucent` when it is
-/// translucent. Ids follow from the content, so equal descriptions give instances with equal ids.
+/// How a lit material derives from the built-in lit materials, as an import builds it in memory and a cook writes it.
+struct LitMaterialRecipe {
+    /// `materials/default_lit`, or `materials/default_lit_translucent` when translucent.
+    asset::AssetId parent;
+    /// Present for a masked material, which is the opaque parent cut by it.
+    Option<OpacityMask> mask;
+    /// The instance's overrides of the parent's (or the masked material's) parameters.
+    nlohmann::json overrides;
+};
+
+Result<LitMaterialRecipe, std::string> litMaterialRecipe(const LitMaterialDesc &desc);
+/// The built-in materials a `LitMaterialRecipe` derives from.
+std::vector<asset::AssetId> litMaterialParents();
+/// The recipe of `desc` as an instance. Ids follow from the content, so equal descriptions give instances with equal
+/// ids.
 Result<MaterialInstance, std::string> makeLitMaterial(const LitMaterialDesc &desc);
 /// Derives the description from `materials/unlit` or its translucent or additive sibling, with ids as
 /// `makeLitMaterial`'s.

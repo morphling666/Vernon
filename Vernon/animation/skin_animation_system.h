@@ -19,6 +19,9 @@ public:
     void setAnimationClips(std::vector<AnimationClip> clips);
     void addAnimationClips(std::vector<AnimationClip> clips);
 
+    const std::vector<AnimationClip> &clips() const { return clips_; }
+    /// The first clip named `name`; null when there is none.
+    AnimationClip *findClip(const std::string &name);
     int clipCount() const;
     int activeClipIndex() const;
     const std::string &activeClipName() const;
@@ -32,9 +35,11 @@ public:
 
     void reset();
 
-private:
+    /// Poses the skeletons' joints `time_stamp` seconds into the active clip, wrapped by its duration when looping. A
+    /// player outside a system graph, which has no frame time, keeps its own clock and calls this.
     void evaluateSkin(float time_stamp);
 
+private:
     world::World &world_;
     std::vector<std::shared_ptr<Skeleton>> skeletons_;
     std::vector<AnimationClip> clips_;

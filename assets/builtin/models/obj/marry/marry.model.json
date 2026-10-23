@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "type": "model",
+  "id": "models/marry",
+  "source": "Marry.obj"
+}

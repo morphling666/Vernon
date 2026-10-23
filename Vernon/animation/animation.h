@@ -32,9 +32,18 @@ struct AnimationClip {
     std::vector<KeyFrame> key_frames;
 };
 
+/// The time of the clip's last key: where it ends, and wraps when looping. Zero for a clip with no keys.
+float duration(const AnimationClip &clip);
+
 /// The channel's value at `time` as glTF samples it, held at the first key before it and at the last key after it; a
 /// rotation comes out as a unit quaternion. The key frame must have at least one key.
 Eigen::VectorXf sample(const KeyFrame &key_frame, float time);
+
+/// Removes from `clip` the drift between the first and last keys of the translation it keys on joint `joint` of
+/// skeleton `skeleton`, spread evenly over their time, so the clip loops in place. Returns the drift per second it
+/// removed, in the joint's parent space: the root motion a character moves by instead. Zero when the clip keys no such
+/// translation over a positive time.
+Eigen::Vector3f removeRootMotion(AnimationClip &clip, i32 skeleton, i32 joint);
 
 } // namespace vernon
 

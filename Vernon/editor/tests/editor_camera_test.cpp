@@ -11,17 +11,17 @@ class EditorCameraTest : public testing::Test {
 protected:
     void SetUp() override {
         world_.addView<TransformHierarchy>();
-        camera_ = spawnEditorCamera(world_, "camera", eye_, focus_, Eigen::Vector3d::UnitZ()).unwrap();
+        camera_ = EditorCamera::spawn(world_, "camera", eye_, focus_, Eigen::Vector3d::UnitZ()).unwrap().entity();
     }
+
+    EditorCamera camera() { return EditorCamera::cast(world_, camera_).expect("an editor camera stays one"); }
 
     Eigen::Matrix4d pose() const {
         return utils::matrix(world_.get<WorldFromLocal>(camera_).expect("placed").get().transform);
     }
     Eigen::Vector3d eye() const { return pose().col(3).head<3>(); }
     /// Where the camera looks, at its focus distance.
-    Eigen::Vector3d focus() const {
-        return eye() - (pose().col(2).head<3>() * world_.get<CameraRig>(camera_).expect("a rig").get().focus_distance);
-    }
+    Eigen::Vector3d focus() { return eye() - (pose().col(2).head<3>() * camera().rig().focus_distance); }
 
     void expectLevel() const {
         EXPECT_NEAR(pose().col(0).head<3>().dot(Eigen::Vector3d::UnitZ()), 0.0, 1.0e-9) << "rows stay level";
@@ -40,19 +40,39 @@ TEST_F(EditorCameraTest, ASpawnedCameraLooksAtItsFocusUpright) {
     EXPECT_TRUE(focus().isApprox(focus_));
     EXPECT_TRUE((-pose().col(2).head<3>()).isApprox((focus_ - eye_).normalized()));
     expectLevel();
-    EXPECT_FALSE(spawnEditorCamera(world_, "camera", eye_, eye_, Eigen::Vector3d::UnitZ()));
-    EXPECT_FALSE(spawnEditorCamera(world_, "camera", Eigen::Vector3d::UnitZ(), Eigen::Vector3d::Zero(),
-                                   Eigen::Vector3d::UnitZ()));
+    EXPECT_FALSE(EditorCamera::spawn(world_, "camera", eye_, eye_, Eigen::Vector3d::UnitZ()));
+    EXPECT_FALSE(EditorCamera::spawn(world_, "camera", Eigen::Vector3d::UnitZ(), Eigen::Vector3d::Zero(),
+                                     Eigen::Vector3d::UnitZ()));
+}
+
+TEST_F(EditorCameraTest, AnEditorCameraIsARiggedCameraInWorldSpace) {
+    const auto rejection = [&] {
+        auto cast = EditorCamera::cast(world_, camera_);
+        return cast ? std::string() : std::move(cast).unwrap_err();
+    };
+    const world::Entity parent = world_.create();
+    ASSERT_TRUE(world_.set(parent, ParentFromLocal{{}, utils::RigidTransform<f64, 3>{}}));
+    const SpaceTransform pose = world_.get<ParentFromLocal>(camera_)->get().transform;
+    ASSERT_TRUE(world_.set(camera_, ParentFromLocal{parent, pose}));
+    EXPECT_NE(rejection().find("not placed in world space"), std::string::npos) << rejection();
+    ASSERT_TRUE(world_.set(camera_, ParentFromLocal{{}, pose}));
+    ASSERT_TRUE(EditorCamera::cast(world_, camera_)) << rejection();
+
+    ASSERT_TRUE(world_.remove<CameraLens>(camera_));
+    EXPECT_NE(rejection().find("has no vernon:CameraLens"), std::string::npos) << rejection();
+    ASSERT_TRUE(world_.set(camera_, CameraLens{}));
+    ASSERT_TRUE(world_.remove<CameraRig>(camera_));
+    EXPECT_NE(rejection().find("has no " + world::typeName<CameraRig>()), std::string::npos) << rejection();
 }
 
 TEST_F(EditorCameraTest, FlyingMovesTheCameraAndItsFocusAlongItsAxes) {
-    flyCamera(world_, camera_, {1.0, 0.0, 0.0});
+    camera().fly({1.0, 0.0, 0.0});
     EXPECT_TRUE(eye().isApprox(eye_ + Eigen::Vector3d::UnitX()));
     EXPECT_TRUE(focus().isApprox(focus_ + Eigen::Vector3d::UnitX()));
 }
 
 TEST_F(EditorCameraTest, OrbitingKeepsTheFocusAndTheDistanceToIt) {
-    orbitCamera(world_, camera_, {100.0, 50.0}, {140.0, 30.0}, extent_);
+    camera().orbit({100.0, 50.0}, {140.0, 30.0}, extent_);
     EXPECT_TRUE(focus().isApprox(focus_));
     EXPECT_NEAR((eye() - focus_).norm(), (eye_ - focus_).norm(), 1.0e-9);
     EXPECT_GT((eye() - eye_).norm(), 0.1);
@@ -61,8 +81,8 @@ TEST_F(EditorCameraTest, OrbitingKeepsTheFocusAndTheDistanceToIt) {
 
 TEST_F(EditorCameraTest, OrbitingOverThePoleGoesOnUpsideDown) {
     // Each drag from the image's center to its top edge turns the view a quarter turn up.
-    orbitCamera(world_, camera_, {100.0, 50.0}, {100.0, 0.0}, extent_);
-    orbitCamera(world_, camera_, {100.0, 50.0}, {100.0, 0.0}, extent_);
+    camera().orbit({100.0, 50.0}, {100.0, 0.0}, extent_);
+    camera().orbit({100.0, 50.0}, {100.0, 0.0}, extent_);
     EXPECT_TRUE(focus().isApprox(focus_));
     EXPECT_TRUE(eye().isApprox(focus_ + (focus_ - eye_)));
     EXPECT_NEAR(pose().col(0).head<3>().dot(Eigen::Vector3d::UnitZ()), 0.0, 1.0e-9) << "rows stay level";
@@ -70,23 +90,23 @@ TEST_F(EditorCameraTest, OrbitingOverThePoleGoesOnUpsideDown) {
 }
 
 TEST_F(EditorCameraTest, TurningKeepsTheEyeAndTurnsTheView) {
-    turnCamera(world_, camera_, {100.0, 50.0}, {140.0, 30.0}, extent_);
+    camera().turn({100.0, 50.0}, {140.0, 30.0}, extent_);
     EXPECT_TRUE(eye().isApprox(eye_));
     EXPECT_GT((focus() - focus_).norm(), 0.1);
     expectLevel();
     const Eigen::Matrix4d turned = pose();
-    turnCamera(world_, camera_, {100.0, 50.0}, {100.0, 50.0}, extent_);
+    camera().turn({100.0, 50.0}, {100.0, 50.0}, extent_);
     EXPECT_TRUE(pose().isApprox(turned)) << "no drag turns nothing";
 }
 
 TEST_F(EditorCameraTest, DollyingApproachesTheFocusWithoutReachingIt) {
     const f64 distance = (eye_ - focus_).norm();
-    dollyCamera(world_, camera_, 1.0);
+    camera().dolly(1.0);
     EXPECT_TRUE(focus().isApprox(focus_));
     EXPECT_NEAR((eye() - focus_).norm(), distance - 1.0, 1.0e-9);
-    dollyCamera(world_, camera_, distance);
+    camera().dolly(distance);
     EXPECT_NEAR((eye() - focus_).norm(), distance - 1.0, 1.0e-9);
-    dollyCamera(world_, camera_, -2.0);
+    camera().dolly(-2.0);
     EXPECT_NEAR((eye() - focus_).norm(), distance + 1.0, 1.0e-9);
 }
 

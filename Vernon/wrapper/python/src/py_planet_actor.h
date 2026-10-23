@@ -23,6 +23,8 @@ public:
     /// for the camera again.
     void setTileSelection(const std::vector<std::tuple<u32, u32, u32, u32>> &tiles);
     usize tileCount() const { return actor_->tileCount(); }
+    /// `PlanetActor::groundHeight`.
+    f64 groundHeight(f64 east, f64 north) const;
 
 private:
     world::World *world_;

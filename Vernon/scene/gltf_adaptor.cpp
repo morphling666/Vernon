@@ -1,10 +1,7 @@
 #include "gltf_adaptor.h"
-#include "asset/asset_service.h"
 #include "geometry/algorithm/compute_normals.h"
 #include "logger/logger.h"
-#include "render/texture/asset/texture_asset_provider.h"
 #include "scene/imported_mesh.h"
-#include "scene/material_import.h"
 #include "scene/mesh_build.h"
 #include "utils/format.hpp"
 #include <algorithm>
@@ -12,6 +9,7 @@
 #include <cstring>
 #include <functional>
 #include <numeric>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -164,67 +162,94 @@ primitiveTriangles(const GLTFData &data, const GLTFPrimitive &primitive, usize v
 
 } // namespace
 
-Option<render::material::MaterialTexture> GLTFImporter::importTexture(int texture_id, render::TextureContent content) {
+Result<Option<ImportedTexture>, std::string> GLTFImporter::importTexture(int texture_id,
+                                                                         render::TextureContent content) {
     if (texture_id == -1) {
-        return std::nullopt;
+        return Ok(Option<ImportedTexture>());
     }
-    const int image_source = data_.gltfTexture[texture_id].source;
-    if (image_source < 0 || static_cast<usize>(image_source) >= data_.gltfImage.size()) {
-        VERNON_PANIC("glTF texture references an invalid image");
+    if (texture_id < 0 || static_cast<usize>(texture_id) >= data_.gltfTexture.size()) {
+        return Err(utils::format("glTF texture {} does not exist", texture_id));
     }
-    const auto &image = data_.gltfImage[static_cast<usize>(image_source)];
-    auto texture_provider = asset::AssetService::provider<render::Texture2DProvider>();
-    if (!texture_provider) {
-        VERNON_PANIC("Failed to query Texture2DProvider: {}", texture_provider.unwrap_err());
+    const GLTFTexture &texture = data_.gltfTexture[static_cast<usize>(texture_id)];
+    if (texture.source < 0 || static_cast<usize>(texture.source) >= data_.gltfImage.size()) {
+        return Err(utils::format("glTF texture {} references an invalid image", texture_id));
     }
-    auto &provider = texture_provider.unwrap().get();
-    const render::SamplerDescriptor2D &sampler = textureSampler(data_, data_.gltfTexture[texture_id].sampler);
-    Result<asset::AssetHandle<render::Texture2D>, std::string> imported = Err("glTF image has no source");
+    const GLTFImage &image = data_.gltfImage[static_cast<usize>(texture.source)];
+    ImportedTexture imported;
+    imported.options = {content, false};
+    imported.sampler = textureSampler(data_, texture.sampler);
     if (image.bufferView != -1) {
-        const auto &view = data_.gltfBufferView[static_cast<usize>(image.bufferView)];
-        const auto *encoded = reinterpret_cast<const u8 *>(
-            data_.gltfBufferData[static_cast<usize>(view.buffer)].data() + view.byteOffset);
-        imported = provider.import(encoded, static_cast<usize>(view.byteLength), sampler, {content, false});
+        ImportedTexture::EncodedImage &encoded = images_[texture.source];
+        if (!encoded) {
+            if (static_cast<usize>(image.bufferView) >= data_.gltfBufferView.size()) {
+                return Err(utils::format("glTF image {} names a missing buffer view", texture.source));
+            }
+            const GLTFBufferView &view = data_.gltfBufferView[static_cast<usize>(image.bufferView)];
+            if (view.buffer < 0 || static_cast<usize>(view.buffer) >= data_.gltfBufferData.size() ||
+                view.byteOffset + view.byteLength > data_.gltfBufferData[static_cast<usize>(view.buffer)].size()) {
+                return Err(utils::format("glTF image {} runs past its buffer", texture.source));
+            }
+            const auto begin = data_.gltfBufferData[static_cast<usize>(view.buffer)].begin() +
+                               static_cast<std::ptrdiff_t>(view.byteOffset);
+            encoded =
+                std::make_shared<const std::vector<u8>>(begin, begin + static_cast<std::ptrdiff_t>(view.byteLength));
+        }
+        imported.source = encoded;
     } else if (!image.uri.empty()) {
-        imported = provider.import(image.uri, sampler, {content, false});
+        imported.source = std::filesystem::path(image.uri);
+    } else {
+        return Err(utils::format("glTF image {} has no source", texture.source));
     }
-    return importedTexture(std::move(imported), sampler, image.uri.empty() ? "embedded glTF image" : image.uri);
+    return Ok(Option<ImportedTexture>(std::move(imported)));
 }
 
-usize GLTFImporter::importMaterial(int material_id) {
+Result<usize, std::string> GLTFImporter::importMaterial(int material_id) {
     const auto cached = materials_.find(material_id);
     if (cached != materials_.end()) {
-        return cached->second;
+        return Ok(cached->second);
     }
-    const auto add = [&](MaterialRef material) {
-        scene_.materials.push_back(std::move(material));
-        return materials_[material_id] = scene_.materials.size() - 1;
-    };
-    render::material::LitMaterialDesc desc;
+    ImportedMaterial imported;
     if (material_id == -1) {
         // glTF's default material, which the description's defaults are.
-        return add(importedMaterial(render::material::makeLitMaterial(desc), "glTF default material"));
+        imported.name = "glTF default material";
+    } else {
+        if (material_id < 0 || static_cast<usize>(material_id) >= data_.gltfMaterial.size()) {
+            return Err(utils::format("glTF material {} does not exist", material_id));
+        }
+        const GLTFMaterial &material = data_.gltfMaterial[static_cast<usize>(material_id)];
+        render::material::LitMaterialDesc &desc = imported.desc;
+        imported.name = material.name;
+        desc.base_color = material.pbrMetallicRoughness.baseColorFactor;
+        desc.metallic = material.pbrMetallicRoughness.metallicFactor;
+        desc.roughness = material.pbrMetallicRoughness.roughnessFactor;
+        desc.emissive = material.emissiveFactor;
+        desc.occlusion_strength = material.occlusionTexture.strength;
+        // KHR_materials_transmission draws as alpha blending, the closest the lit material comes; clearcoat is dropped.
+        if (material.alphaMode == BLEND_MODE || material.transmission.transmissionFactor > 0.0F) {
+            desc.blend = render::material::MaterialBlend::Translucent;
+        } else if (material.alphaMode == MASK_MODE) {
+            desc.blend = render::material::MaterialBlend::Masked;
+            desc.alpha_cutoff = material.alphaCutoff;
+        }
+        const std::array<std::tuple<int, render::TextureContent, Option<ImportedTexture> *>, 5> maps{{
+            {material.pbrMetallicRoughness.baseColorTexture.index, render::TextureContent::Color,
+             &imported.maps.base_color},
+            {material.pbrMetallicRoughness.metallicRoughnessTexture.index, render::TextureContent::Linear,
+             &imported.maps.metallic_roughness},
+            {material.normalTexture.index, render::TextureContent::Normal, &imported.maps.normal},
+            {material.occlusionTexture.index, render::TextureContent::Linear, &imported.maps.occlusion},
+            {material.emissiveTexture.index, render::TextureContent::Color, &imported.maps.emissive},
+        }};
+        for (const auto &[texture, content, map] : maps) {
+            auto read = importTexture(texture, content);
+            if (!read) {
+                return Err("glTF material '" + material.name + "': " + read.unwrap_err());
+            }
+            *map = std::move(read).unwrap();
+        }
     }
-    const auto &material = data_.gltfMaterial[material_id];
-    desc.base_color = material.pbrMetallicRoughness.baseColorFactor;
-    desc.metallic = material.pbrMetallicRoughness.metallicFactor;
-    desc.roughness = material.pbrMetallicRoughness.roughnessFactor;
-    desc.emissive = material.emissiveFactor;
-    desc.occlusion_strength = material.occlusionTexture.strength;
-    desc.base_color_map = importTexture(material.pbrMetallicRoughness.baseColorTexture.index);
-    desc.metallic_roughness_map =
-        importTexture(material.pbrMetallicRoughness.metallicRoughnessTexture.index, render::TextureContent::Linear);
-    desc.normal_map = importTexture(material.normalTexture.index, render::TextureContent::Normal);
-    desc.occlusion_map = importTexture(material.occlusionTexture.index, render::TextureContent::Linear);
-    desc.emissive_map = importTexture(material.emissiveTexture.index);
-    // KHR_materials_transmission draws as alpha blending, the closest the lit material comes; clearcoat is dropped.
-    if (material.alphaMode == BLEND_MODE || material.transmission.transmissionFactor > 0.0F) {
-        desc.blend = render::material::MaterialBlend::Translucent;
-    } else if (material.alphaMode == MASK_MODE) {
-        desc.blend = render::material::MaterialBlend::Masked;
-        desc.alpha_cutoff = material.alphaCutoff;
-    }
-    return add(importedMaterial(render::material::makeLitMaterial(desc), material.name));
+    scene_.materials.push_back(std::move(imported));
+    return Ok(materials_[material_id] = scene_.materials.size() - 1);
 }
 
 Result<ImportedRenderer, std::string> GLTFImporter::importMesh(int mesh_id) {
@@ -243,7 +268,11 @@ Result<ImportedRenderer, std::string> GLTFImporter::importMesh(int mesh_id) {
         renderer.mesh = meshes_[mesh_id] = scene_.meshes.size() - 1;
     }
     for (usize slot = 0; slot < mesh.primitives.size(); ++slot) {
-        renderer.materials[static_cast<u32>(slot)] = importMaterial(mesh.primitives[slot].material);
+        auto material = importMaterial(mesh.primitives[slot].material);
+        if (!material) {
+            return Err(std::move(material).unwrap_err());
+        }
+        renderer.materials[static_cast<u32>(slot)] = material.unwrap();
     }
     return Ok(std::move(renderer));
 }
@@ -267,6 +296,8 @@ Result<ImportedGeometry, std::string> GLTFImporter::importGeometry(int mesh_id) 
         // Every stream read below must hold one element per vertex.
         std::vector<f32> normals;
         std::vector<f32> uvs;
+        std::vector<f32> colors;
+        usize color_components = 0;
         std::vector<u32> joints;
         std::vector<f32> weights;
         const auto read = [&](auto &out, int id, usize components) -> Result<Unit, std::string> {
@@ -286,6 +317,17 @@ Result<ImportedGeometry, std::string> GLTFImporter::importGeometry(int mesh_id) 
         }
         if (streams && !attributes.TEXCOORD.empty()) {
             streams = read(uvs, attributes.TEXCOORD.front(), 2);
+        }
+        if (streams && !attributes.COLOR.empty()) {
+            const int id = attributes.COLOR.front();
+            color_components = id >= 0 && static_cast<usize>(id) < data_.gltfAccessor.size()
+                                   ? elementComponents(data_.gltfAccessor[static_cast<usize>(id)].type)
+                                   : 4;
+            if (color_components == 3 || color_components == 4) {
+                streams = read(colors, id, color_components);
+            } else {
+                streams = Err(utils::format("glTF accessor {} holds colors of neither 3 nor 4 components", id));
+            }
         }
         if (streams && !attributes.JOINTS.empty() && !attributes.WEIGHTS.empty()) {
             streams = read(joints, attributes.JOINTS.front(), 4);
@@ -329,6 +371,11 @@ Result<ImportedGeometry, std::string> GLTFImporter::importGeometry(int mesh_id) 
                 }
                 if (!uvs.empty()) {
                     corner.uv = Eigen::Vector2f(uvs[2 * vertex], uvs[2 * vertex + 1]);
+                }
+                if (!colors.empty()) {
+                    const f32 *color = colors.data() + (color_components * vertex);
+                    corner.color =
+                        Eigen::Vector4f(color[0], color[1], color[2], color_components == 4 ? color[3] : 1.0F);
                 }
                 face.push_back(corner);
             }

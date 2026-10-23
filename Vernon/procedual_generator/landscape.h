@@ -125,6 +125,10 @@ struct TerrainTile {
     TerrainTileMeta meta_data;
 };
 
+/// The height at tile uv (u, v) in [0, 1]^2 of per-cell `heights`, indexed (u, v): bilinear between cell centers and
+/// clamped to the edge cells, as a linear clamp-to-edge texture fetch would. Terrain patches draw a tile so.
+f32 sampleTileHeight(const Eigen::MatrixXf &heights, f64 u, f64 v);
+
 using TerrainTileId = u64;
 using LandscapeTileIndex = utils::QuadNodeIndex;
 
@@ -1210,9 +1214,8 @@ public:
     void regionSelection(const TerrainCameraParam &camera,
                          std::unordered_map<u32, std::vector<TerrainTileId>> &tiles) const;
 
-    /// Bilinear-interpolate the heightmap at a given ECEF direction (unit or non-unit).
-    /// Returns raw terrain height (same unit as heightmap values stored in tiles).
-    /// If the tile hasn't been generated, loadTile creates one with random data.
+    /// The terrain height above the sphere toward ECEF `direction` (unit or not): the leaf tile there sampled by
+    /// `sampleTileHeight`, as its patch draws it. A leaf that was never generated loads as `loadTile` makes it.
     f64 sampleHeight(const Eigen::Vector3d &direction) const;
 
     static u32 directionToFace(const Eigen::Vector3d &direction);

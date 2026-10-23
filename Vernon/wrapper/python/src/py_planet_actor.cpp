@@ -47,6 +47,14 @@ void PyPlanetActor::update(f64 lat, f64 lon, f64 alt) {
     }
 }
 
+f64 PyPlanetActor::groundHeight(f64 east, f64 north) const {
+    auto height = actor_->groundHeight(east, north);
+    if (!height) {
+        throw std::runtime_error(height.unwrap_err());
+    }
+    return height.unwrap();
+}
+
 void PyPlanetActor::setTileSelection(const std::vector<std::tuple<u32, u32, u32, u32>> &tiles) {
     tile_selection_.clear();
     for (const auto &[fid, lod, u_idx, v_idx] : tiles) {

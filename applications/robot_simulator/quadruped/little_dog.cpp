@@ -2,7 +2,7 @@
 #include "env.h"
 #include "math/solvers/osqp_solver.h"
 #include "robotics/controller/linear_quadratic_regulator.h"
-#include "robotics/urdf_loader.h"
+#include "robotics/robot_assets.h"
 #include "utils/format.hpp"
 #include "world/name.h"
 
@@ -568,9 +568,9 @@ const LegNames &legNames(FootId id) { return leg_names.at(static_cast<int>(id));
 } // namespace
 
 LittleDog::LittleDog(world::World &world)
-    : Robot(world, robotics::URDFLoader(vernon_base_dir + "assets/builtin/robotics/urdf/littledog/LittleDog.urdf")
-                       .spawn(world)
-                       .expect("LittleDog's URDF spawns")),
+    : Robot(world,
+            robotics::spawnRobot(world, vernon_base_dir + "assets/builtin/robotics/urdf/littledog/LittleDog.urdf")
+                .expect("LittleDog's URDF spawns")),
       locomotion_(this, 0.02, 1) {
     init_config_ = articulation().q;
     for (const LegNames &leg : leg_names) {

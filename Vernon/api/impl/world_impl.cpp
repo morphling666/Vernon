@@ -1,7 +1,8 @@
 #include "api/generated/vernon_api_cpp.h"
 #include "scene/frame_inputs.h"
 #include "scene/imported_scene.h"
-#include "scene/importer.h"
+#include "scene/model.h"
+#include "scene/model_asset_providers.h"
 #include "scene/render_proxies.h"
 #include "utils/format.hpp"
 
@@ -54,11 +55,11 @@ Result<world::Entity, std::string> importModel(world::World &world, std::string_
     if (!required) {
         return Err(std::move(required).unwrap_err());
     }
-    auto imported = importFile(std::string(path));
-    if (!imported) {
-        return Err(utils::format("cannot import {}: {}", path, imported.unwrap_err()));
+    auto prefab = vernon::importModel(std::string(path));
+    if (!prefab) {
+        return Err(utils::format("cannot import {}: {}", path, prefab.unwrap_err()));
     }
-    auto spawned = spawn(world, imported.unwrap(), parent);
+    auto spawned = spawn(world, *prefab.unwrap(), parent);
     if (!spawned) {
         return Err(std::move(spawned).unwrap_err());
     }

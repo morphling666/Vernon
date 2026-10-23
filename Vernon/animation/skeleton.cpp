@@ -16,17 +16,34 @@ JointPose rigidPart(const SpaceTransform &transform) {
     return JointPose::from(channels.rotation(), channels.translation()).expect("a joint's origin is finite");
 }
 
-/// Maps the joint's space to its parent joint's, or to world space for a root.
-SpaceTransform jointTransform(const world::World &world, Entity joint, bool root) {
+/// Maps `space` to the space of `ancestor`, through the spaces between them; none when `ancestor` is not above it.
+Option<SpaceTransform> spaceIn(const world::World &world, Entity ancestor, Entity space) {
+    SpaceTransform transform = utils::RigidTransform<f64, 3>{};
+    while (space != ancestor) {
+        const auto local = space.valid() ? world.get<ParentFromLocal>(space) : none;
+        if (!local) {
+            return none;
+        }
+        transform = utils::compose(local->get().transform, transform);
+        space = local->get().parent;
+    }
+    return transform;
+}
+
+/// Maps the joint's space to its parent joint's, or to world space for a root (no parent joint).
+SpaceTransform jointTransform(const world::World &world, Entity joint, Entity parent_joint) {
     const ParentFromLocal &local = world.get<ParentFromLocal>(joint)->get();
-    if (!root || !local.parent.valid()) {
+    if (parent_joint.valid()) {
+        return utils::compose(*spaceIn(world, parent_joint, local.parent), local.transform);
+    }
+    if (!local.parent.valid()) {
         return local.transform;
     }
     return utils::compose(world.get<WorldFromLocal>(local.parent)->get().transform, local.transform);
 }
 
-JointPose jointPose(const world::World &world, Entity joint, bool root) {
-    return rigidPart(jointTransform(world, joint, root));
+JointPose jointPose(const world::World &world, Entity joint, Entity parent_joint) {
+    return rigidPart(jointTransform(world, joint, parent_joint));
 }
 
 void writeQuaternion(Eigen::VectorXd &config, int index, const Eigen::Matrix3d &rotation) {
@@ -54,8 +71,8 @@ Result<Unit, std::string> Skeleton::build(const world::World &world, const std::
         if (!local) {
             return Err("skeleton joint '" + joint.name + "' is not placed");
         }
-        if (joint.parent && local->get().parent != joints[*joint.parent].entity) {
-            return Err("skeleton joint '" + joint.name + "' is not in its parent joint's space");
+        if (joint.parent && !spaceIn(world, joints[*joint.parent].entity, local->get().parent)) {
+            return Err("skeleton joint '" + joint.name + "' is not under its parent joint");
         }
         if (!joint.parent && local->get().parent.valid() && !world.get<WorldFromLocal>(local->get().parent)) {
             return Err("skeleton root '" + joint.name + "' sits in an unplaced space");
@@ -65,7 +82,7 @@ Result<Unit, std::string> Skeleton::build(const world::World &world, const std::
         kinematic_graph_.addBone(joint.name);
     }
     for (const Joint &joint : joints) {
-        const JointPose rest = jointPose(world, joint.entity, !joint.parent);
+        const JointPose rest = jointPose(world, joint.entity, joint.parent ? joints[*joint.parent].entity : Entity{});
         if (joint.parent) {
             kinematic_graph_.addJoint(joint.name, joints[*joint.parent].name, joint.name, SphericalJointParam{}, rest);
         } else {
@@ -99,7 +116,7 @@ Eigen::VectorXd Skeleton::extractConfiguration(const world::World &world) const 
         if (jp == nullptr) {
             continue;
         }
-        const JointPose current = jointPose(world, joints_[j_id], kg.parentBone(j_id) == 0);
+        const JointPose current = jointPose(world, joints_[j_id], joints_[kg.parentBone(j_id)]);
         const Eigen::Matrix3d rest_rotation = rest_[j_id].rotation().matrix();
         // Featherstone body-frame: R_rel = R_rest * R_q, so R_q = R_rest^T * R_curr.
         const Eigen::Matrix3d joint_rotation = rest_rotation.transpose() * current.rotation().matrix();
@@ -127,13 +144,15 @@ bool Skeleton::solveIK(world::World &world, const std::vector<physics::JacobianI
     const bool ok = physics::solveJacobianPositionIkQP(kinematic_graph_, effectors, config, options);
     const std::vector<JointPose> poses = kinematic_graph_.localPoses(config);
     for (int j_id = 1; j_id < kinematic_graph_.boneCount(); ++j_id) {
-        const bool root = kinematic_graph_.parentBone(j_id) == 0;
-        const SpaceTransform current = jointTransform(world, joints_[j_id], root);
+        const Entity parent_joint = joints_[kinematic_graph_.parentBone(j_id)];
+        const SpaceTransform current = jointTransform(world, joints_[j_id], parent_joint);
         // What the transform has beyond its pose, such as a root's scale from the spaces above it, stays.
         const SpaceTransform beyond_pose = utils::compose(SpaceTransform(rigidPart(current).inverse()), current);
         SpaceTransform placed = utils::compose(SpaceTransform(poses[j_id]), beyond_pose);
         ParentFromLocal local = world.get<ParentFromLocal>(joints_[j_id])->get();
-        if (root && local.parent.valid()) {
+        if (parent_joint.valid()) {
+            placed = utils::compose(utils::inverse(*spaceIn(world, parent_joint, local.parent)), placed);
+        } else if (local.parent.valid()) {
             placed = utils::compose(utils::inverse(world.get<WorldFromLocal>(local.parent)->get().transform), placed);
         }
         local.transform = std::move(placed);
