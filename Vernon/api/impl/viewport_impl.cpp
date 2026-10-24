@@ -30,7 +30,7 @@ Result<VernonEngineExtent, std::string> viewportExtent(SceneViewport &viewport) 
 }
 
 Result<Unit, std::string> viewportRender(SceneViewport &viewport, world::Entity camera) {
-    return viewport.render(camera);
+    return viewport.render(viewport.world(), camera);
 }
 
 Result<world::Entity, std::string> viewportPick(SceneViewport &viewport, u32 column, u32 row) {

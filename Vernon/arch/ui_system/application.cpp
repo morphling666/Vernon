@@ -8,14 +8,8 @@ Application::Application(std::string name, int width, int height, const GUIConfi
 
 #ifdef __EMSCRIPTEN__
     EMSCRIPTEN_MAINLOOP_BEGIN {
-        if (gui_) {
-            gui_->update();
-        }
-
-        system_graph_.execute();
-
-        if (gui_) {
-            gui_->postUpdate();
+        if (auto updated = update(); updated.is_err()) {
+            VERNON_PANIC("{}", updated.unwrap_err());
         }
     }
     EMSCRIPTEN_MAINLOOP_END
@@ -28,12 +22,6 @@ GUI &Application::addGUI(std::string name, int width, int height, const GUIConfi
     return *gui_;
 }
 
-void Application::removeSystem(SystemBase *system) { system_graph_.removeSystem(system); }
-
-void Application::addDependency(SystemBase *depender, SystemBase *dependee) {
-    system_graph_.addDependency(depender, dependee);
-}
-
 bool Application::shouldClose() const {
     if (gui_) {
         return gui_->shouldClose();
@@ -41,26 +29,34 @@ bool Application::shouldClose() const {
     return false;
 }
 
-void Application::update() {
+Result<Unit, std::string> Application::update() {
     if (gui_) {
         gui_->update();
     }
 
-    system_graph_.execute();
+    const TimePoint now = std::chrono::high_resolution_clock::now();
+    // The first update starts the clock, so it advances nothing even under a fixed frame step.
+    const Duration step = !last_update_ ? Duration{0} : fixed_frame_step_ ? *fixed_frame_step_ : now - *last_update_;
+    last_update_ = now;
+    auto ran = schedule_.run(step);
 
     if (gui_) {
         gui_->postUpdate();
     }
+    return ran;
 }
 
-void Application::run() {
+Result<Unit, std::string> Application::run() {
     while (!shouldClose()) {
-        update();
+        if (auto updated = update(); updated.is_err()) {
+            return updated;
+        }
     }
+    return Ok(unit);
 }
 
 Application::~Application() {
-    system_graph_.reset();
+    schedule_.clear();
     gui_.reset();
 }
 

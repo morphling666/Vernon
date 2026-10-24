@@ -66,14 +66,11 @@ void spawnGround(world::World &world, f64 height) {
 
 } // namespace
 
-void ViewportSystem::update() {
-    auto rendered = viewport_->render(camera_);
-    if (!rendered) {
-        VERNON_PANIC("Failed to render the editor viewport: {}", rendered.unwrap_err());
-    }
+Result<Unit, std::string> ViewportSystem::run(const Context &world, const world::Clock &) {
+    return viewport_->render(world, camera_);
 }
 
-SimulationSystem::SimulationSystem(world::World &world) : world_(&world) {}
+SimulationSystem::SimulationSystem(world::World &) {}
 
 SimulationSystem::~SimulationSystem() = default;
 
@@ -83,24 +80,19 @@ void SimulationSystem::simulatorBegin() { start_ = true; }
 
 void SimulationSystem::simulatorStop() { start_ = false; }
 
-void SimulationSystem::fixedUpdate() {
+Result<Unit, std::string> SimulationSystem::run(world::World &world, const world::Clock &clock) {
     if (!start_) {
-        return;
+        return Ok(unit);
     }
-    auto contacts = physics::detectContacts(*world_);
+    auto contacts = physics::detectContacts(world);
     if (!contacts) {
-        VERNON_PANIC("Failed to detect contacts: {}", contacts.unwrap_err());
+        return Err("failed to detect contacts: " + contacts.unwrap_err());
     }
     for (auto &robot : robots_) {
         robot->update(contacts.unwrap());
     }
-    auto stepped = physics::simulate(*world_, contacts.unwrap(), tickInterval().count());
-    if (!stepped) {
-        VERNON_PANIC("Failed to simulate: {}", stepped.unwrap_err());
-    }
+    return physics::simulate(world, contacts.unwrap(), clock.step.count());
 }
-
-void SimulationSystem::update() {}
 
 RobotSim::RobotSim(bool vsync)
     : Application("Vernon", 1280, 720,
@@ -301,9 +293,11 @@ void RobotSim::sceneSetup() {
     if (!viewport) {
         VERNON_PANIC("Failed to create the editor viewport: {}", viewport.unwrap_err());
     }
-    viewport_system_ = addSystem<ViewportSystem>(std::move(viewport).unwrap(), camera_);
-    simulation_system_ = addSystem<SimulationSystem>(world_);
-    addDependency(simulation_system_, viewport_system_);
+    viewport_system_ = &schedule()
+                            .add<ViewportSystem>(world_, std::move(viewport).unwrap(), camera_)
+                            .expect("the editor viewport reads views the world has")
+                            .get();
+    simulation_system_ = &schedule().add<SimulationSystem>(world_).expect("the simulation is a barrier").get();
     // loadModelFile(vernon_base_dir + "assets/models/trees/trees9.obj");
     // loadModelFile(vernon_base_dir + "assets/models/mary/Marry.obj");
     // loadModelFile(vernon_base_dir + "assets/models/floor/floor.obj");
@@ -647,6 +641,6 @@ void RobotSim::simulatorBegin() { simulation_system_->simulatorBegin(); }
 void RobotSim::simulatorEnd() { simulation_system_->simulatorStop(); }
 
 // The systems draw and simulate the world, so they must go before it does.
-RobotSim::~RobotSim() { removeAllSystems(); }
+RobotSim::~RobotSim() { schedule().clear(); }
 
 } // namespace vernon

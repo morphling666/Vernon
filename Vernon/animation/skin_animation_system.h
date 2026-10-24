@@ -3,14 +3,15 @@
 
 #include "animation/animation.h"
 #include "animation/skeleton.h"
-#include "arch/ecs/system.h"
+#include "scene/transform_hierarchy.h"
+#include "world/schedule.h"
 
 namespace vernon {
 
 /// Plays the active clip on the skeletons' joints, writing their `ParentFromLocal`.
-class SkinAnimationSystem : public SystemBase {
+class SkinAnimationSystem : public world::System<SkinAnimationSystem, world::Reads<>, world::Writes<ParentFromLocal>> {
 public:
-    explicit SkinAnimationSystem(world::World &world);
+    explicit SkinAnimationSystem(world::World &);
 
     void setSkeleton(std::vector<std::shared_ptr<Skeleton>> skeletons);
     Skeleton *getSkeleton(i32 id = 0) const;
@@ -31,16 +32,15 @@ public:
     bool looping() const;
     void setLooping(bool loop);
 
-    void update() override;
+    Result<Unit, std::string> run(const Context &world, const world::Clock &clock);
 
     void reset();
 
     /// Poses the skeletons' joints `time_stamp` seconds into the active clip, wrapped by its duration when looping. A
-    /// player outside a system graph, which has no frame time, keeps its own clock and calls this.
-    void evaluateSkin(float time_stamp);
+    /// player outside a schedule keeps its own clock and calls this.
+    void evaluateSkin(const Context &world, float time_stamp);
 
 private:
-    world::World &world_;
     std::vector<std::shared_ptr<Skeleton>> skeletons_;
     std::vector<AnimationClip> clips_;
     int active_clip_{0};

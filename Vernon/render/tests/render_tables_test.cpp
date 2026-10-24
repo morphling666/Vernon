@@ -63,9 +63,9 @@ protected:
     }
 
     void synchronize() {
-        auto synchronized = tables_.synchronize();
+        auto synchronized = tables_.synchronize(world_);
         ASSERT_TRUE(synchronized) << synchronized.unwrap_err();
-        for (auto valid : {tables_.validate(), world_.validate()}) {
+        for (auto valid : {tables_.validate(world_), world_.validate()}) {
             ASSERT_TRUE(valid) << valid.unwrap_err();
         }
     }
@@ -533,11 +533,11 @@ TEST_F(RenderTablesTest, SkinnedRenderersDrawWhereTheirJointsPlaceThem) {
     expectColor(hdr, center + offset, center, Eigen::Vector3f::Zero());
 
     ASSERT_TRUE(world_.destroy(joints[1]));
-    auto synchronized = tables_.synchronize();
+    auto synchronized = tables_.synchronize(world_);
     ASSERT_FALSE(synchronized);
     EXPECT_NE(synchronized.unwrap_err().find("is not placed"), std::string::npos) << synchronized.unwrap_err();
     EXPECT_FALSE(tables_.proxy(entity));
-    auto valid = tables_.validate();
+    auto valid = tables_.validate(world_);
     EXPECT_TRUE(valid) << valid.unwrap_err();
 }
 
@@ -583,7 +583,7 @@ TEST_F(RenderTablesTest, ImportedMapsAndBlendModesDraw) {
 TEST_F(RenderTablesTest, TablesOfAWorldDerivingNoProxiesRefuseToSynchronize) {
     world::World bare;
     RenderTables tables(bare);
-    auto synchronized = tables.synchronize();
+    auto synchronized = tables.synchronize(bare);
     ASSERT_FALSE(synchronized);
     EXPECT_NE(synchronized.unwrap_err().find("RenderProxies"), std::string::npos) << synchronized.unwrap_err();
 }

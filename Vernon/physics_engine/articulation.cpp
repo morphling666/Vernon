@@ -120,7 +120,8 @@ Result<Unit, std::string> articulate(world::World &world, world::Entity root, co
     return poseLinks(world, root);
 }
 
-Result<Unit, std::string> poseLinks(world::World &world, world::Entity root) {
+Result<Unit, std::string>
+poseLinks(world::Access<world::Reads<const Articulation>, world::Writes<ParentFromLocal>> world, world::Entity root) {
     const auto articulation = world.get<Articulation>(root);
     if (!articulation) {
         return Err(world::describe(root) + " is not the root of an articulation");

@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 #define VERNON_ENGINE_API_VERSION 0
-#define VERNON_ENGINE_API_SCHEMA_HASH "e4217394dbbc4b6a2991f91772172a4d7f0d779dbb592ec2a9db26c8532bbe51"
+#define VERNON_ENGINE_API_SCHEMA_HASH "d6f16ee33f25b7ee885e9739f212a7b769fe8ca09bf46947d40d8efa1e50b8b1"
 
 /* Every function returns a status; after a failure, vernon_engine_v0_last_error reads why. */
 typedef enum VernonEngineStatus {
@@ -155,7 +155,7 @@ VernonEngineStatus vernon_engine_v0_spawn_part(VernonEngineWorld world, VernonEn
                                                const VernonEngineTransform *parent_from_local, VernonEngineEntity *out);
 
 /* Places the model file's nodes, each an entity owned by its parent node, with their meshes and materials; the roots
- * sit in parent's space and are owned by it. Returns the first root. Animations are not played. Effects: io. */
+ * sit in parent's space and are owned by it. Returns the first root. Animations are not played. Effects: write. */
 VernonEngineStatus vernon_engine_v0_import_model(VernonEngineWorld world, VernonEngineStr path,
                                                  VernonEngineEntity parent, VernonEngineEntity *out);
 

@@ -49,10 +49,11 @@ Eigen::Vector3f Sun::direction() const {
     return placement(get<WorldFromLocal>().transform).rotation().matrix().col(2).cast<f32>();
 }
 
-Result<render::FrameLighting, std::string> frameLighting(world::World &world) {
+Result<render::FrameLighting, std::string>
+frameLighting(world::Access<world::Reads<const Sunlight, const WorldFromLocal>> world) {
     render::FrameLighting lighting;
     usize suns = 0;
-    Sun::each(world, [&](const Sun &sun) {
+    world.each<Sun>([&](const Sun &sun) {
         ++suns;
         lighting.direction = sun.direction();
         lighting.radiance = sun.radiance();

@@ -13,6 +13,7 @@
 #include <nanobind/eigen/dense.h>
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/function.h>
+#include <nanobind/stl/optional.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/tuple.h>
 #include <nanobind/stl/vector.h>
@@ -298,14 +299,34 @@ NB_MODULE(libvcore, m) {
         // the GUI's application shuts the graphics runtime down.
         .def(nb::init<std::string, vn::PyGUI *, const vn::api::python::Viewport &>(), nb::arg("name"), nb::arg("gui"),
              nb::arg("viewport"), nb::keep_alive<1, 4>(), nb::keep_alive<4, 3>());
+    nb::enum_<vn::world::Phase>(m, "Phase")
+        .value("Fixed", vn::world::Phase::Fixed)
+        .value("Frame", vn::world::Phase::Frame)
+        .value("Present", vn::world::Phase::Present);
+    nb::class_<vn::PySystemDeclaration>(m, "PySystemDeclaration")
+        .def(nb::init<>())
+        .def_rw("name", &vn::PySystemDeclaration::name)
+        .def_rw("phase", &vn::PySystemDeclaration::phase)
+        .def_rw("fixed_step", &vn::PySystemDeclaration::fixed_step)
+        .def_rw("reads", &vn::PySystemDeclaration::reads)
+        .def_rw("writes", &vn::PySystemDeclaration::writes)
+        .def_rw("structural", &vn::PySystemDeclaration::structural)
+        .def_rw("sets", &vn::PySystemDeclaration::sets)
+        .def_rw("after", &vn::PySystemDeclaration::after)
+        .def_rw("before", &vn::PySystemDeclaration::before);
     nb::class_<vn::PyApplication>(m, "PyApplication")
         .def(nb::init<>())
         // The application owns the GUI that the PyGUI wraps.
         .def("addGUI", &vn::PyApplication::addGUI, nb::keep_alive<5, 1>())
-        .def("addSystem", &vn::PyApplication::addSystem)
-        .def("setUpdateCallback", &vn::PyApplication::setUpdateCallback)
-        .def("setFixedUpdateCallback", &vn::PyApplication::setFixedUpdateCallback)
+        .def("addSystem", &vn::PyApplication::addSystem, nb::arg("declaration"), nb::arg("world").none(),
+             nb::arg("run"))
+        .def("setRun", &vn::PyApplication::setRun)
+        .def("setFixedStep", &vn::PyApplication::setFixedStep)
         .def("removeSystem", &vn::PyApplication::removeSystem)
+        .def("orderSets", &vn::PyApplication::orderSets)
+        .def("runIf", &vn::PyApplication::runIf, nb::arg("target"), nb::arg("declaration"), nb::arg("world").none(),
+             nb::arg("condition"))
+        .def("update", &vn::PyApplication::update)
         .def("run", &vn::PyApplication::run)
         .def("shutdown", &vn::PyApplication::shutdown);
 }

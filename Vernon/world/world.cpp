@@ -120,6 +120,16 @@ void World::refresh(ViewBase &view) const {
     view.refreshed_ = self.tick_++;
 }
 
+Option<std::vector<std::string>> World::derivationInputs(std::string_view type) const {
+    for (const auto &view : views_) {
+        const std::vector<std::string> outputs = view->outputs();
+        if (std::find(outputs.begin(), outputs.end(), type) != outputs.end()) {
+            return view->inputs();
+        }
+    }
+    return none;
+}
+
 bool World::alive(Entity entity) const {
     return entity.valid() && entity.index < slots_.size() && slots_[entity.index].alive &&
            slots_[entity.index].generation == entity.generation;

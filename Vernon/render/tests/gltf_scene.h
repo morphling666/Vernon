@@ -3,7 +3,6 @@
 
 #include "animation/skeleton.h"
 #include "animation/skin_animation_system.h"
-#include "arch/ecs/system.h"
 #include "asset/asset_service.h"
 #include "physics_engine/jacobian_ik_qp.h"
 #include "scene/model.h"
@@ -45,18 +44,20 @@ inline void loadAnimationOnly(SkinAnimationSystem &animation, const std::string 
 }
 
 /// Pulls the mannequin's right hand 1 cm toward +z each frame after the animation poses it.
-class IKSystem : public SystemBase {
+class IKSystem : public world::System<IKSystem, world::Reads<const WorldFromLocal>, world::Writes<ParentFromLocal>> {
 public:
-    IKSystem(world::World &world, Skeleton *skeleton) : world_(world), skeleton_(skeleton) {}
+    using After = world::After<SkinAnimationSystem>;
 
-    void update() override {
+    IKSystem(world::World &, Skeleton *skeleton) : skeleton_(skeleton) {}
+
+    Result<Unit, std::string> run(const Context &world, const world::Clock &) {
         const int hand_id = skeleton_->getJointId("characters3d.com___R_Hand");
-        ASSERT_GE(hand_id, 0);
-
         const world::Entity hand = skeleton_->getJoint(hand_id);
-        ASSERT_TRUE(hand.valid());
+        if (!hand.valid()) {
+            return Err(std::string("the mannequin has no right hand"));
+        }
         const auto position = [&] {
-            return Eigen::Vector3d(utils::matrix(world_.get<WorldFromLocal>(hand)->get().transform).block<3, 1>(0, 3));
+            return Eigen::Vector3d(utils::matrix(world.get<WorldFromLocal>(hand)->get().transform).block<3, 1>(0, 3));
         };
 
         const Eigen::Vector3d initial = position();
@@ -73,12 +74,12 @@ public:
         opt.step_scale = 0.7;
         opt.default_damping_squared = 1e-4;
         opt.position_tolerance = 1e-2;
-        skeleton_->solveIK(world_, {eff}, opt);
+        skeleton_->solveIK(world, {eff}, opt);
         EXPECT_LT((position() - target).norm(), 1.5e-2);
+        return Ok(unit);
     }
 
 private:
-    world::World &world_;
     Skeleton *skeleton_{nullptr};
 };
 

@@ -30,9 +30,8 @@ class SimpleApp(Application):
         )
         self.robot = SimpleRobot(little_dog_urdf_path, self.scene_system)
         self.system = SimpleSystem(robot=self.robot)
-        id = self.add_system(system=self.system)
-        print(f"system id={id}")
-        self.add_system(self.scene_system, id)
+        self.add_system(self.system)
+        self.add_system(self.scene_system)
         self.add_plugin(SimplePlugin(self.system))
 
 

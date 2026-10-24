@@ -12,9 +12,11 @@ from engine.application import Application
 from engine.robotics.joint import BaseJointType
 from engine.robotics.robot import ArticulationSimBody
 from engine.scene.scene import SceneSystem
+from engine.system import Clock
 
 _URDF_DIR = Path(__file__).resolve().parents[5] / "assets/builtin/robotics/urdf"
 _ACROBOT = str(_URDF_DIR / "acrobot/Acrobot.urdf")
+_FRAME = Clock(time=0.0, step=0.0)
 
 
 class RobotTest(unittest.TestCase):
@@ -56,13 +58,13 @@ class RobotTest(unittest.TestCase):
         body = ArticulationSimBody("acrobot", scene)
         body.import_from_urdf(_ACROBOT)
         self.assertEqual(body.dof, 2)
-        scene.update()
+        scene.run(_FRAME)
         del body
         gc.collect()
-        scene.update()
+        scene.run(_FRAME)
         another = ArticulationSimBody("acrobot", scene)
         another.import_from_urdf(_ACROBOT)
-        scene.update()
+        scene.run(_FRAME)
 
 
 if __name__ == "__main__":

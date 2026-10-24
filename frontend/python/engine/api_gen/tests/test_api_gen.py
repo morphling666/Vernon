@@ -75,6 +75,10 @@ def test_the_engine_schema_parses():
             "names a result",
         ),
         (
+            '@function(effects="write")\ndef reset() -> None: ...\n',
+            "takes no world",
+        ),
+        (
             '@function(effects="slow")\ndef count() -> u32: ...\n',
             "effects is one of",
         ),

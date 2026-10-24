@@ -15,7 +15,8 @@ namespace physics {
 /// An entity the simulation moves: one with a `RigidMotion`, a `PointMotion` or an `Articulation`. Which one, and
 /// whether the rest of it is right, is `FreeBody`'s or `ArticulationRoot`'s to say, so an entity with two of them is
 /// still a body and fails there.
-class Body : public world::Trait<Body, world::Reads<world::AnyOf<RigidMotion, PointMotion, Articulation>>> {
+class Body
+    : public world::Trait<Body, world::Reads<world::AnyOf<const RigidMotion, const PointMotion, const Articulation>>> {
 public:
     using Trait::Trait;
 };

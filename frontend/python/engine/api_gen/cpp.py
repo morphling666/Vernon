@@ -117,6 +117,11 @@ def emit_header(api: Api, source: str) -> str:
         out.append(
             f"HandleTable<{owned.cpp}> &{camel(snake(owned.name))}Table();\n"
         )
+    out.append(
+        "\n/// The component the schema names `name`, as a system declares "
+        "it; none for a name no component has.\n"
+        "Option<BoundComponent> boundComponent(std::string_view name);\n"
+    )
     out.append(f"\n}} // namespace {NS}\n\nnamespace {NS}::impl {{\n\n")
     for function in api.functions:
         params = ", ".join(
@@ -227,10 +232,31 @@ def _require_results(body: _Body, function: Function) -> None:
         body.require("out")
 
 
-def _impl_body(function: Function) -> _Body:
+def _allow(body: _Body, check: str) -> None:
+    """Refuses the call when the running system's declaration does not
+    allow it."""
+    body.add(f"auto allowed = vernon::world::{check};")
+    body.fail("allowed")
+
+
+def _allow_effects(
+    body: _Body, api: Api, function: Function, args: list[str]
+) -> None:
+    if function.effects == "io":
+        _allow(body, "checkEffect()")
+    elif function.effects == "write":
+        world = api.entity_handle().within
+        index = next(
+            i for i, p in enumerate(function.params) if p.type.handle is world
+        )
+        _allow(body, f"checkStructural({args[index]})")
+
+
+def _impl_body(api: Api, function: Function) -> _Body:
     body = _Body()
     _require_results(body, function)
     args = [_input(body, p) for p in function.params]
+    _allow_effects(body, api, function, args)
     body.add(
         f"auto result = {NS}::impl::{impl_name(function)}({', '.join(args)});"
     )
@@ -245,6 +271,7 @@ def _destroy_body(api: Api, function: Function) -> _Body:
     body = _Body()
     body.add(f'auto found = {table(owned)}.find({name}.bits, "{name}");')
     body.propagate("found")
+    _allow(body, "checkEffect()")
     for dependent in api.dependents(owned):
         body.add(f"{table(dependent)}.eraseChildren({name}.bits);")
     body.add(f"{table(owned)}.erase({name}.bits);")
@@ -300,6 +327,8 @@ def _component_body(api: Api, function: Function) -> _Body:
         body.require("size")
     rows, key = _row(body, api, function)
     kind = function.kind
+    check = "checkRead" if kind in ("get", "get_field", "has") else "checkWrite"
+    _allow(body, f"{check}({rows}, vernon::world::typeName<{cpp}>())")
     if kind == "has":
         body.add(f"*out = {rows}.has<{cpp}>({key});")
         body.add(f"return {NS}::ok();")
@@ -393,6 +422,7 @@ def emit_thunks(api: Api, source: str) -> str:
         '#include "api/generated/vernon_api.h"\n',
         '#include "api/generated/vernon_api_cpp.h"\n',
         "".join(f'#include "{h}"\n' for h in convert_headers),
+        '#include "world/schedule.h"\n',
         "\n#include <cstddef>\n#include <string>\n#include <string_view>\n",
         "#include <type_traits>\n#include <utility>\n\n",
         "namespace {\n\n",
@@ -410,6 +440,17 @@ def emit_thunks(api: Api, source: str) -> str:
             f'("{owned.name}");\n'
             "    return *table;\n}\n\n"
         )
+    out.append(
+        "Option<BoundComponent> boundComponent(std::string_view name) {\n"
+    )
+    for component in api.components:
+        derived = "true" if component.derived else "false"
+        out.append(
+            f'    if (name == "{component.name}") {{\n'
+            f"        return BoundComponent{{vernon::world::typeName<"
+            f"{component.cpp}>(), {derived}}};\n    }}\n"
+        )
+    out.append("    return none;\n}\n\n")
     out.append(f"}} // namespace {NS}\n\n")
     for function in api.all_functions:
         if function.kind == "last_error":
@@ -420,7 +461,7 @@ def emit_thunks(api: Api, source: str) -> str:
                 "buffer, capacity, size);"
             )
         elif function.kind == "impl":
-            body = _impl_body(function)
+            body = _impl_body(api, function)
         elif function.kind == "destroy":
             body = _destroy_body(api, function)
         else:

@@ -66,7 +66,7 @@ protected:
     }
 
     void render() {
-        auto rendered = viewport_->render(camera_);
+        auto rendered = viewport_->render(world_, camera_);
         ASSERT_TRUE(rendered) << rendered.unwrap_err();
         auto valid = viewport_->validate();
         ASSERT_TRUE(valid) << valid.unwrap_err();

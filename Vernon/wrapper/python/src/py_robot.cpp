@@ -1,5 +1,6 @@
 #include "py_robot.h"
 #include "api/generated/vernon_api_cpp.h"
+#include "py_allowed.h"
 #include "robotics/robot_assets.h"
 #include "scene/transform_hierarchy.h"
 #include <stdexcept>
@@ -32,6 +33,7 @@ void PyRobot::importFromURDF(const std::string &path, int flag) {
     if (robot_) {
         throw std::runtime_error("the robot is already imported");
     }
+    requireAllowed(world::checkStructural(*world_));
     // Matches `BaseJointType` in engine/robotics/joint.py.
     constexpr int floating_base = 1;
     const robotics::RobotOptions options{flag == floating_base ? JointType::Free : JointType::Fixed};

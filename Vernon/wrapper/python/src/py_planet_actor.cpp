@@ -1,4 +1,5 @@
 #include "py_planet_actor.h"
+#include "py_allowed.h"
 
 #include "api/generated/vernon_api_cpp.h"
 #include "asset/asset_service.h"
@@ -15,6 +16,7 @@ PyPlanetActor::PyPlanetActor(PyPlanet *planet, const api::python::World &world, 
         throw std::runtime_error(found.unwrap_err().message);
     }
     world_ = &found.unwrap().get();
+    requireAllowed(world::checkStructural(*world_));
     auto material = asset::AssetService::load<render::material::MaterialInstance>(asset::AssetId("materials/terrain"));
     if (!material) {
         throw std::runtime_error(material.unwrap_err());
@@ -23,6 +25,7 @@ PyPlanetActor::PyPlanetActor(PyPlanet *planet, const api::python::World &world, 
 }
 
 void PyPlanetActor::update(f64 lat, f64 lon, f64 alt) {
+    requireAllowed(world::checkStructural(*world_));
     const GlobalPosition anchor{lat, lon, alt};
     Result<Unit, std::string> updated = Ok(Unit{});
     if (tile_selection_.empty()) {

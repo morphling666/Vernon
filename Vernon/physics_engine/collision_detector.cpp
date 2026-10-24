@@ -45,10 +45,10 @@ geometry::CollisionResult3f collide(const PlacedShape &a, const PlacedShape &b) 
     return std::visit([](const auto &left, const auto &right) { return left.collisionDetection(right); }, a, b);
 }
 
-Option<world::Entity> colliderBody(const world::World &world, world::Entity collider) {
+Option<world::Entity> colliderBody(BodyLookup world, world::Entity collider) {
     world::Entity entity = collider;
     // Not `Body::cast`: the walk runs per collider per step, and a rejection builds a message.
-    while (!Body::admits(world, entity)) {
+    while (!world.admits<Body>(entity)) {
         const auto local = world.get<ParentFromLocal>(entity);
         if (!local || !world.alive(local->get().parent)) {
             return none;
@@ -58,10 +58,10 @@ Option<world::Entity> colliderBody(const world::World &world, world::Entity coll
     return entity;
 }
 
-Result<std::vector<ColliderContact>, std::string> detectContacts(world::World &world) {
+Result<std::vector<ColliderContact>, std::string> detectContacts(ContactScan world) {
     std::vector<Proxy> proxies;
     Option<std::string> error;
-    PlacedCollider::each(world, [&](const PlacedCollider &placed) {
+    world.each<PlacedCollider>([&](const PlacedCollider &placed) {
         auto pose = placed.worldFromCollider();
         if (!pose) {
             if (!error) {

@@ -1,5 +1,6 @@
 #include "editor.h"
 
+#include <iostream>
 #include <string_view>
 
 int main(int argc, char **argv) {
@@ -10,6 +11,9 @@ int main(int argc, char **argv) {
         }
     }
     vernon::RobotSim simulator(vsync);
-    simulator.run();
+    if (auto ran = simulator.run(); ran.is_err()) {
+        std::cerr << ran.unwrap_err() << '\n';
+        return 1;
+    }
     return 0;
 }

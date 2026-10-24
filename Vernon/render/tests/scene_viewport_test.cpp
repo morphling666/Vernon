@@ -26,8 +26,8 @@ TEST_F(SceneViewportTest, PicksTheEntityDrawnAtAPixel) {
 
 TEST_F(SceneViewportTest, RendersOnlyFromAPlacedCamera) {
     ASSERT_TRUE(world_.remove<ParentFromLocal>(camera_));
-    EXPECT_FALSE(viewport_->render(camera_));
-    EXPECT_FALSE(viewport_->render(left_));
+    EXPECT_FALSE(viewport_->render(world_, camera_));
+    EXPECT_FALSE(viewport_->render(world_, left_));
 }
 
 TEST_F(SceneViewportTest, ResizingRendersAtTheNewExtent) {

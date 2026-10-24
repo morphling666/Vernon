@@ -24,7 +24,9 @@ public:
 
     Result<Unit, std::string> resize(std::array<u32, 2> extent) { return viewport_->resize(extent); }
     /// Applies the world's changes, the selection included, and renders a frame of `camera` into `display()`.
-    Result<Unit, std::string> render(world::Entity camera) { return viewport_->render(camera); }
+    Result<Unit, std::string> render(SceneViewport::Source source, world::Entity camera) {
+        return viewport_->render(source, camera);
+    }
     /// RGBA8, top row first.
     const render::Texture2D &display() const { return viewport_->display(); }
     std::array<u32, 2> extent() const { return viewport_->extent(); }

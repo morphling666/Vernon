@@ -1,5 +1,22 @@
 from engine.hot_reload import HotReload
 from engine.lib_loader import libvcore
+from engine.system import Clock, System
+
+
+def _runner(system: System):
+    return lambda time, step: system.run(Clock(time, step))
+
+
+def _named(target) -> str:
+    """A set's name, or a system class's."""
+    return target if isinstance(target, str) else target.__qualname__
+
+
+def _declaration(reads=(), writes=()):
+    declaration = libvcore.PySystemDeclaration()
+    declaration.reads = [component.__name__ for component in reads]
+    declaration.writes = [component.__name__ for component in writes]
+    return declaration
 
 
 class GUI:
@@ -67,23 +84,45 @@ class Application:
             self.add_ui()
         self._plugin.append(plugin)
 
-    def add_system(self, system, *args):
-        deps = []
-        for arg in args:
-            deps.append(arg)
-        handle = self._impl.addSystem(deps, system.tick_interval)
+    def add_system(self, system: System) -> int:
+        """Adds the system to the schedule by its declaration; raises when it
+        conflicts with the systems added before it."""
+        declaration = _declaration(system.reads, system.writes)
+        declaration.name = type(system).__qualname__
+        declaration.phase = system.phase
+        declaration.fixed_step = system.fixed_step
+        declaration.structural = system.structural
+        declaration.sets = list(system.sets)
+        declaration.after = [_named(other) for other in system.after]
+        declaration.before = [_named(other) for other in system.before]
+        handle = self._impl.addSystem(
+            declaration, system.world, _runner(system)
+        )
         self._systems[handle] = system
-        self._impl.setUpdateCallback(handle, system.update)
-        self._impl.setFixedUpdateCallback(handle, system.fixed_update)
         return handle
 
     def remove_system(self, handle):
         self._impl.removeSystem(handle)
+        self._systems.pop(handle, None)
+
+    def order_sets(self, *sets: str) -> None:
+        """Orders the sets one after another, each system of a set before
+        each of the next; raises when that closes a cycle."""
+        self._impl.orderSets(list(sets))
+
+    def run_if(self, target, condition, world=None, reads=()) -> None:
+        """Runs the system class or set `target` only while `condition()`
+        returns true. The condition reads only the `reads` components of
+        `world`, and runs after the systems writing them."""
+        self._impl.runIf(_named(target), _declaration(reads), world, condition)
+
+    def set_fixed_step(self, handle, step: float) -> None:
+        """Changes a fixed system's step, in seconds, from its last step on."""
+        self._impl.setFixedStep(handle, step)
 
     def reload_system(self, handle, system):
         self._systems[handle] = system
-        self._impl.setUpdateCallback(handle, system.update)
-        self._impl.setFixedUpdateCallback(handle, system.fixed_update)
+        self._impl.setRun(handle, _runner(system))
 
     def hot_reload(self):
         if not HotReload._reloading:
@@ -91,6 +130,10 @@ class Application:
                 system = self.hot_reload_sys[handle]
                 self.hot_reload_sys[handle] = HotReload.getLatest(system)
                 self.reload_system(handle, self.hot_reload_sys[handle])
+
+    def update(self) -> None:
+        """Runs one frame; raises when a system fails, naming it."""
+        self._impl.update()
 
     def run(self):
         # create ui before loop

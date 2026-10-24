@@ -226,7 +226,7 @@ f64 combinedFriction(const ContactMaterial &a, const ContactMaterial &b) {
 
 class Step {
 public:
-    Step(world::World &world, f64 time_step) : world_(world), time_step_(time_step) {}
+    Step(SimulationAccess world, f64 time_step) : world_(world), time_step_(time_step) {}
 
     Result<Unit, std::string> run(const std::vector<ColliderContact> &contacts) {
         if (auto loaded = loadBodies(); loaded.is_err()) {
@@ -249,7 +249,7 @@ public:
 private:
     Result<Unit, std::string> loadBodies() {
         std::vector<world::Entity> found;
-        Body::each(world_, [&](const Body &body) { found.push_back(body.entity()); });
+        world_.each<Body>([&](const Body &body) { found.push_back(body.entity()); });
         for (const world::Entity entity : found) {
             auto body = world_.has<Articulation>(entity) ? loadArticulation(entity) : loadBody(entity);
             if (body.is_err()) {
@@ -271,7 +271,7 @@ private:
     }
 
     Result<BodyState, std::string> loadArticulation(world::Entity entity) {
-        auto root = ArticulationRoot::cast(world_, entity);
+        auto root = world_.cast<ArticulationRoot>(entity);
         if (!root) {
             return Err(std::move(root).unwrap_err());
         }
@@ -356,7 +356,7 @@ private:
     }
 
     Result<BodyState, std::string> loadBody(world::Entity entity) {
-        auto free_body = FreeBody::cast(world_, entity);
+        auto free_body = world_.cast<FreeBody>(entity);
         if (!free_body) {
             return Err(std::move(free_body).unwrap_err());
         }
@@ -381,7 +381,7 @@ private:
     }
 
     Result<ContactSide, std::string> makeSide(world::Entity collider, const Option<world::Entity> &body) {
-        auto placed = PlacedCollider::cast(world_, collider);
+        auto placed = world_.cast<PlacedCollider>(collider);
         if (!placed) {
             return Err("contact collider " + std::move(placed).unwrap_err());
         }
@@ -748,7 +748,7 @@ private:
         return Ok(unit);
     }
 
-    world::World &world_;
+    SimulationAccess world_;
     f64 time_step_;
     /// Each actuator's motor force this step, written once the step succeeds.
     std::vector<std::pair<world::Entity, f64>> motor_forces_;
@@ -761,7 +761,8 @@ private:
 
 } // namespace
 
-Result<Unit, std::string> simulate(world::World &world, const std::vector<ColliderContact> &contacts, f64 time_step) {
+Result<Unit, std::string> simulate(SimulationAccess world, const std::vector<ColliderContact> &contacts,
+                                   f64 time_step) {
     if (!(time_step > 0.0)) {
         return Err(std::string("a simulation step must be positive"));
     }

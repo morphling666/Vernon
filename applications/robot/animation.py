@@ -3,26 +3,33 @@ import os
 import engine.ui_element  # noqa: F401  (registers gui.Window)
 import numpy as np
 from engine.application import Application
-from engine.system import System
+from engine.system import Clock, Phase, System
 
 
 class Animation(System):
+    """Shows the next pair of eyes in the window each second."""
+
+    phase = Phase.Present
+
     def __init__(self, window, path):
-        super().__init__(1)
+        super().__init__()
         self.eyes = []
         self.eyes.append(path + "googly-a.png")
         self.eyes.append(path + "googly-b.png")
         self.eyes.append(path + "googly-c.png")
         self.eyes.append(path + "googly-d.png")
         self.eyes.append(path + "googly-e.png")
-        self._time_stamp = 0
+        self._shown = None
         self._window = window
         # self._window.add_color(np.array([87 / 255, 178 / 255, 222 / 255]))
         # self._window.add_image(self.eyes[0], np.array([0.0, 0.0]),
         #                        np.array([1.0, 1.0]))
 
-    def fixed_update(self):
-        idx = self._time_stamp % len(self.eyes)
+    def run(self, clock: Clock) -> None:
+        idx = int(clock.time) % len(self.eyes)
+        if idx == self._shown:
+            return
+        self._shown = idx
         self._window.clear_visual()
         self._window.add_color(np.array([87 / 255, 178 / 255, 222 / 255]))
         self._window.add_image(
@@ -31,8 +38,6 @@ class Animation(System):
         self._window.add_image(
             self.eyes[idx], np.array([0.7, 0.1]), np.array([1.0, 0.9])
         )
-
-        self._time_stamp += 1
 
 
 class TestApp(Application):

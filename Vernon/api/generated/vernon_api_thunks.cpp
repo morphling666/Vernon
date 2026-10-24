@@ -2,6 +2,7 @@
 #include "api/generated/vernon_api.h"
 #include "api/generated/vernon_api_cpp.h"
 #include "api/transform_abi.h"
+#include "world/schedule.h"
 
 #include <cstddef>
 #include <string>
@@ -82,6 +83,28 @@ HandleTable<vernon::SceneViewport> &viewportTable() {
     return *table;
 }
 
+Option<BoundComponent> boundComponent(std::string_view name) {
+    if (name == "Name") {
+        return BoundComponent{vernon::world::typeName<vernon::world::Name>(), false};
+    }
+    if (name == "OwnedBy") {
+        return BoundComponent{vernon::world::typeName<vernon::world::OwnedBy>(), false};
+    }
+    if (name == "ParentFromLocal") {
+        return BoundComponent{vernon::world::typeName<vernon::ParentFromLocal>(), false};
+    }
+    if (name == "WorldFromLocal") {
+        return BoundComponent{vernon::world::typeName<vernon::WorldFromLocal>(), true};
+    }
+    if (name == "CameraLens") {
+        return BoundComponent{vernon::world::typeName<vernon::CameraLens>(), false};
+    }
+    if (name == "Sunlight") {
+        return BoundComponent{vernon::world::typeName<vernon::Sunlight>(), false};
+    }
+    return none;
+}
+
 } // namespace vernon::api
 
 extern "C" VernonEngineStatus vernon_engine_v0_last_error(char *buffer, uint64_t capacity, uint64_t *size) {
@@ -97,6 +120,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_world_create(VernonEngineWorld *o
     return vernon::api::call([&]() -> vernon::api::Outcome {
         if (out == nullptr) {
             return vernon::api::nullArgument("out");
+        }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
         }
         auto result = vernon::api::impl::worldCreate();
         if (!result) {
@@ -116,6 +143,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_entity_create(VernonEngineWorld w
         if (!world_object) {
             return vernon::Err(std::move(world_object).unwrap_err());
         }
+        auto allowed = vernon::world::checkStructural(world_object.unwrap().get());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto result = vernon::api::impl::entityCreate(world_object.unwrap().get());
         if (!result) {
             return vernon::api::failed(std::move(result).unwrap_err());
@@ -130,6 +161,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_entity_destroy(VernonEngineWorld 
         auto world_object = vernon::api::worldTable().find(world.bits, "world");
         if (!world_object) {
             return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        auto allowed = vernon::world::checkStructural(world_object.unwrap().get());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
         }
         auto result = vernon::api::impl::entityDestroy(world_object.unwrap().get(), vernon::api::fromC(entity));
         if (!result) {
@@ -219,6 +254,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_spawn_part(VernonEngineWorld worl
         if (!parent_from_local_value) {
             return vernon::api::invalidArgument("parent_from_local", parent_from_local_value.unwrap_err());
         }
+        auto allowed = vernon::world::checkStructural(world_object.unwrap().get());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto result = vernon::api::impl::spawnPart(world_object.unwrap().get(), name_value.unwrap(),
                                                    vernon::api::fromC(parent), parent_from_local_value.unwrap());
         if (!result) {
@@ -242,6 +281,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_import_model(VernonEngineWorld wo
         auto path_value = vernon::api::fromC(path);
         if (!path_value) {
             return vernon::api::invalidArgument("path", path_value.unwrap_err());
+        }
+        auto allowed = vernon::world::checkStructural(world_object.unwrap().get());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
         }
         auto result = vernon::api::impl::importModel(world_object.unwrap().get(), path_value.unwrap(),
                                                      vernon::api::fromC(parent));
@@ -296,6 +339,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_viewport_create(VernonEngineWorld
         if (!sky_value) {
             return vernon::api::invalidArgument("sky", sky_value.unwrap_err());
         }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto result = vernon::api::impl::viewportCreate(world_object.unwrap().get(), *extent, sky_value.unwrap());
         if (!result) {
             return vernon::api::failed(std::move(result).unwrap_err());
@@ -314,6 +361,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_viewport_resize(VernonEngineViewp
         }
         if (extent == nullptr) {
             return vernon::api::nullArgument("extent");
+        }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
         }
         auto result = vernon::api::impl::viewportResize(viewport_object.unwrap().get(), *extent);
         if (!result) {
@@ -348,6 +399,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_viewport_render(VernonEngineViewp
         if (!viewport_object) {
             return vernon::Err(std::move(viewport_object).unwrap_err());
         }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto result = vernon::api::impl::viewportRender(viewport_object.unwrap().get(), vernon::api::fromC(camera));
         if (!result) {
             return vernon::api::failed(std::move(result).unwrap_err());
@@ -366,6 +421,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_viewport_pick(VernonEngineViewpor
         if (!viewport_object) {
             return vernon::Err(std::move(viewport_object).unwrap_err());
         }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto result = vernon::api::impl::viewportPick(viewport_object.unwrap().get(), column, row);
         if (!result) {
             return vernon::api::failed(std::move(result).unwrap_err());
@@ -381,6 +440,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_world_destroy(VernonEngineWorld w
         if (!found) {
             return vernon::Err(std::move(found).unwrap_err());
         }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         vernon::api::viewportTable().eraseChildren(world.bits);
         vernon::api::worldTable().erase(world.bits);
         return vernon::api::ok();
@@ -392,6 +455,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_viewport_destroy(VernonEngineView
         auto found = vernon::api::viewportTable().find(viewport.bits, "viewport");
         if (!found) {
             return vernon::Err(std::move(found).unwrap_err());
+        }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
         }
         vernon::api::viewportTable().erase(viewport.bits);
         return vernon::api::ok();
@@ -410,6 +477,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_name_get_value(VernonEngineWorld 
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::world::Name>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto found = rows.get<vernon::world::Name>(key);
         if (!found) {
             return vernon::api::missing(rows, key, "vernon:Name");
@@ -428,6 +499,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_name_set_value(VernonEngineWorld 
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::world::Name>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto existing = rows.get<vernon::world::Name>(key);
         vernon::world::Name row = existing ? existing->get() : vernon::world::Name{};
         auto value_value = vernon::api::fromC(value);
@@ -454,6 +529,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_name_has(VernonEngineWorld world,
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::world::Name>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         *out = rows.has<vernon::world::Name>(key);
         return vernon::api::ok();
     });
@@ -467,6 +546,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_name_remove(VernonEngineWorld wor
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::world::Name>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto removed = rows.remove<vernon::world::Name>(key);
         if (!removed) {
             return vernon::api::failed(std::move(removed).unwrap_err());
@@ -487,6 +570,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_owned_by_get(VernonEngineWorld wo
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::world::OwnedBy>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto found = rows.get<vernon::world::OwnedBy>(key);
         if (!found) {
             return vernon::api::missing(rows, key, "vernon:OwnedBy");
@@ -511,6 +598,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_owned_by_set(VernonEngineWorld wo
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::world::OwnedBy>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto existing = rows.get<vernon::world::OwnedBy>(key);
         vernon::world::OwnedBy row = existing ? existing->get() : vernon::world::OwnedBy{};
         row.owner = vernon::api::fromC(value->owner);
@@ -534,6 +625,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_owned_by_has(VernonEngineWorld wo
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::world::OwnedBy>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         *out = rows.has<vernon::world::OwnedBy>(key);
         return vernon::api::ok();
     });
@@ -547,6 +642,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_owned_by_remove(VernonEngineWorld
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::world::OwnedBy>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto removed = rows.remove<vernon::world::OwnedBy>(key);
         if (!removed) {
             return vernon::api::failed(std::move(removed).unwrap_err());
@@ -567,6 +666,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_parent_from_local_get(VernonEngin
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::ParentFromLocal>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto found = rows.get<vernon::ParentFromLocal>(key);
         if (!found) {
             return vernon::api::missing(rows, key, "vernon:ParentFromLocal");
@@ -592,6 +695,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_parent_from_local_set(VernonEngin
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::ParentFromLocal>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto existing = rows.get<vernon::ParentFromLocal>(key);
         vernon::ParentFromLocal row = existing ? existing->get() : vernon::ParentFromLocal{};
         row.parent = vernon::api::fromC(value->parent);
@@ -620,6 +727,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_parent_from_local_has(VernonEngin
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::ParentFromLocal>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         *out = rows.has<vernon::ParentFromLocal>(key);
         return vernon::api::ok();
     });
@@ -634,6 +745,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_parent_from_local_remove(VernonEn
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::ParentFromLocal>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto removed = rows.remove<vernon::ParentFromLocal>(key);
         if (!removed) {
             return vernon::api::failed(std::move(removed).unwrap_err());
@@ -654,6 +769,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_world_from_local_get(VernonEngine
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::WorldFromLocal>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto found = rows.get<vernon::WorldFromLocal>(key);
         if (!found) {
             return vernon::api::missing(rows, key, "WorldFromLocal");
@@ -678,6 +797,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_world_from_local_has(VernonEngine
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::WorldFromLocal>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         *out = rows.has<vernon::WorldFromLocal>(key);
         return vernon::api::ok();
     });
@@ -695,6 +818,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_camera_lens_get(VernonEngineWorld
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::CameraLens>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto found = rows.get<vernon::CameraLens>(key);
         if (!found) {
             return vernon::api::missing(rows, key, "vernon:CameraLens");
@@ -721,6 +848,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_camera_lens_set(VernonEngineWorld
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::CameraLens>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto existing = rows.get<vernon::CameraLens>(key);
         vernon::CameraLens row = existing ? existing->get() : vernon::CameraLens{};
         row.vertical_fov = value->vertical_fov;
@@ -746,6 +877,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_camera_lens_has(VernonEngineWorld
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::CameraLens>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         *out = rows.has<vernon::CameraLens>(key);
         return vernon::api::ok();
     });
@@ -759,6 +894,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_camera_lens_remove(VernonEngineWo
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::CameraLens>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto removed = rows.remove<vernon::CameraLens>(key);
         if (!removed) {
             return vernon::api::failed(std::move(removed).unwrap_err());
@@ -779,6 +918,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_sunlight_get(VernonEngineWorld wo
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::Sunlight>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto found = rows.get<vernon::Sunlight>(key);
         if (!found) {
             return vernon::api::missing(rows, key, "vernon:Sunlight");
@@ -803,6 +946,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_sunlight_set(VernonEngineWorld wo
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::Sunlight>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto existing = rows.get<vernon::Sunlight>(key);
         vernon::Sunlight row = existing ? existing->get() : vernon::Sunlight{};
         row.radiance = vernon::api::fromC(value->radiance);
@@ -826,6 +973,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_sunlight_has(VernonEngineWorld wo
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::Sunlight>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         *out = rows.has<vernon::Sunlight>(key);
         return vernon::api::ok();
     });
@@ -839,6 +990,10 @@ extern "C" VernonEngineStatus vernon_engine_v0_sunlight_remove(VernonEngineWorld
         }
         vernon::world::World &rows = world_object.unwrap().get();
         const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::Sunlight>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
         auto removed = rows.remove<vernon::Sunlight>(key);
         if (!removed) {
             return vernon::api::failed(std::move(removed).unwrap_err());

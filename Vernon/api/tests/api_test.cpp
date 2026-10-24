@@ -1,12 +1,17 @@
 #include "api/api_runtime.h"
 #include "api/generated/vernon_api.h"
+#include "api/generated/vernon_api_cpp.h"
 #include "env.h"
 #include "tests/common.h"
+#include "world/schedule.h"
 
 #include <gtest/gtest.h>
 
+#include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace vernon::api {
 namespace {
@@ -208,6 +213,83 @@ TEST_F(ApiWorldTest, TransformsOfNoKindAreRejected) {
     const VernonEngineTransform identity = translation(0.0, 0.0, 0.0);
     EXPECT_EQ(vernon_engine_v0_spawn_part(world_, toC("part"), dead, &identity, &entity), VERNON_ENGINE_STATUS_FAILED);
     EXPECT_TRUE(contains(lastErrorMessage(), "parent: ")) << lastErrorMessage();
+}
+
+/// A system declared as a binding declares one, running `body` on its world.
+class CallingSystem : public world::SystemBase {
+public:
+    CallingSystem(world::SystemDeclaration declaration, std::function<void()> body)
+        : declaration_(std::move(declaration)), body_(std::move(body)) {}
+
+    world::SystemDeclaration declaration() const override { return declaration_; }
+    Result<Unit, std::string> execute(world::World *, const world::Clock &) override {
+        body_();
+        return Ok(unit);
+    }
+
+private:
+    world::SystemDeclaration declaration_;
+    std::function<void()> body_;
+};
+
+TEST(ApiTest, ComponentsAreBoundByTheirSchemaNames) {
+    const auto placed = boundComponent("ParentFromLocal");
+    ASSERT_TRUE(placed);
+    EXPECT_EQ(placed->type, "vernon:ParentFromLocal");
+    EXPECT_FALSE(placed->derived);
+    const auto derived = boundComponent("WorldFromLocal");
+    ASSERT_TRUE(derived);
+    EXPECT_TRUE(derived->derived);
+    EXPECT_FALSE(boundComponent("vernon:ParentFromLocal"));
+}
+
+TEST_F(ApiWorldTest, ARunningSystemCallsOnlyWhatItDeclares) {
+    const VernonEngineEntity entity = create();
+    world::World &rows = worldTable().find(world_.bits, "world").unwrap().get();
+    const std::string placed = boundComponent("ParentFromLocal")->type;
+    world::SystemDeclaration declared;
+    declared.name = "Placer";
+    declared.reads = {placed};
+    declared.writes = {placed};
+
+    struct Call {
+        VernonEngineStatus status;
+        std::string error;
+    };
+    std::vector<Call> calls;
+    const auto record = [&](VernonEngineStatus status) {
+        calls.push_back({status, status == VERNON_ENGINE_STATUS_OK ? std::string() : lastErrorMessage()});
+    };
+    const auto body = [&] {
+        const VernonEngineParentFromLocal local{VernonEngineEntity{0}, translation(1.0, 0.0, 0.0)};
+        record(vernon_engine_v0_parent_from_local_set(world_, entity, &local));
+        bool alive = false;
+        record(vernon_engine_v0_entity_alive(world_, entity, &alive));
+        const VernonEngineCameraLens lens{0.5, 0.1, 10.0};
+        record(vernon_engine_v0_camera_lens_set(world_, entity, &lens));
+        VernonEngineCameraLens read{};
+        record(vernon_engine_v0_camera_lens_get(world_, entity, &read));
+        VernonEngineEntity created{};
+        record(vernon_engine_v0_entity_create(world_, &created));
+        VernonEngineWorld another{};
+        record(vernon_engine_v0_world_create(&another));
+    };
+    world::Schedule schedule;
+    auto added = schedule.add(std::make_unique<CallingSystem>(declared, body), &rows);
+    ASSERT_TRUE(added) << added.unwrap_err();
+    ASSERT_TRUE(schedule.run(Duration{0.0}));
+
+    ASSERT_EQ(calls.size(), 6U);
+    EXPECT_EQ(calls[0].status, VERNON_ENGINE_STATUS_OK) << calls[0].error;
+    EXPECT_EQ(calls[1].status, VERNON_ENGINE_STATUS_OK) << calls[1].error;
+    EXPECT_TRUE(contains(calls[2].error, "Placer writes vernon:CameraLens without declaring it")) << calls[2].error;
+    EXPECT_TRUE(contains(calls[3].error, "Placer reads vernon:CameraLens without declaring it")) << calls[3].error;
+    EXPECT_TRUE(contains(calls[4].error, "is not structural")) << calls[4].error;
+    EXPECT_TRUE(contains(calls[5].error, "acts outside the process")) << calls[5].error;
+
+    // Outside a system's run, every call is allowed.
+    const VernonEngineCameraLens lens{0.5, 0.1, 10.0};
+    ASSERT_OK(vernon_engine_v0_camera_lens_set(world_, entity, &lens));
 }
 
 TEST(ApiTest, LookAtPlacesARigidCamera) {

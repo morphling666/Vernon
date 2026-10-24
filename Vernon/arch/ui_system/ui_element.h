@@ -1,9 +1,10 @@
 #ifndef VERNON_WIDGET_H
 #define VERNON_WIDGET_H
 
-#include "arch/ecs/system.h"
 #include "style_sheet.h"
+#include "utils/common.hpp"
 #include "utils/event.h"
+#include "utils/option.hpp"
 
 #include <Eigen/Eigen>
 #include <functional>

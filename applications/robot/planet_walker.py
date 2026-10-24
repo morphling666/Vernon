@@ -8,7 +8,6 @@ right-dragging looks around. Click the view first to focus it.
 """
 
 import argparse
-import time
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +19,7 @@ from engine.location.osm_gis import GlobalPosition
 from engine.scene.animated_model import AnimatedModel
 from engine.scene.planet import Planet, PlanetActor
 from engine.scene.scene import SceneSystem
-from engine.system import System
+from engine.system import Clock, System
 
 TERRAIN_DATA = Path(__file__).resolve().parent / "terrain_data"
 LOD_NUM = 17
@@ -379,12 +378,14 @@ class FlyingCamera:
 class WalkSystem(System):
     """Steps the walker and the camera each frame, and reselects the terrain
     tiles for the camera once it has moved. F switches between following the
-    walker and flying free."""
+    walker and flying free. Reselecting spawns and destroys tiles."""
+
+    structural = True
 
     def __init__(
         self, scene: SceneSystem, actor: PlanetActor, anchor: GlobalPosition
     ) -> None:
-        super().__init__()
+        super().__init__(scene.world)
         self._scene = scene
         self._actor = actor
         self._anchor = anchor
@@ -393,14 +394,12 @@ class WalkSystem(System):
         self._walker = Walker(scene, actor)
         self._follow = FollowCamera(scene, actor, self._walker)
         self._flying = None
-        self._last = time.perf_counter()
         self._selected_eye = self._follow.eye.copy()
-        self._selected_at = self._last
+        self._selected_at = 0.0
 
-    def update(self) -> None:
-        now = time.perf_counter()
-        step = min(now - self._last, MAX_STEP)
-        self._last = now
+    def run(self, clock: Clock) -> None:
+        now = clock.time
+        step = min(clock.step, MAX_STEP)
         if self._keys.take_press(libvcore.Key.Key_F):
             self._flying = (
                 FlyingCamera(
@@ -444,8 +443,8 @@ class PlanetWalker(Application):
         self._actor = PlanetActor(self._planet, self._scene)
         self._actor.update(anchor)
         self._walk = WalkSystem(self._scene, self._actor, anchor)
-        # The walk poses the scene before the scene renders it.
-        self.add_system(self._scene, self.add_system(self._walk))
+        self.add_system(self._walk)
+        self.add_system(self._scene)
 
 
 def main() -> None:

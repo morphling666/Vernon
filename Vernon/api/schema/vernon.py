@@ -194,7 +194,7 @@ def spawn_part(
     world space and unowned for none."""
 
 
-@function(effects="io")
+@function(effects="write")
 def import_model(world: World, path: Str, parent: Entity) -> Entity:
     """Places the model file's nodes, each an entity owned by its parent
     node, with their meshes and materials; the roots sit in parent's space

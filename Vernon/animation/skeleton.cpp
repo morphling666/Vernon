@@ -1,7 +1,6 @@
 #include "skeleton.h"
 
 #include "physics_engine/jacobian_ik_qp.h"
-#include "scene/transform_hierarchy.h"
 
 using namespace vernon::physics::kinematics;
 
@@ -9,6 +8,7 @@ namespace vernon {
 namespace {
 
 using world::Entity;
+using Pose = Skeleton::Pose;
 
 /// The translation and rotation of a transform, without its scale.
 JointPose rigidPart(const SpaceTransform &transform) {
@@ -17,7 +17,7 @@ JointPose rigidPart(const SpaceTransform &transform) {
 }
 
 /// Maps `space` to the space of `ancestor`, through the spaces between them; none when `ancestor` is not above it.
-Option<SpaceTransform> spaceIn(const world::World &world, Entity ancestor, Entity space) {
+Option<SpaceTransform> spaceIn(const Pose &world, Entity ancestor, Entity space) {
     SpaceTransform transform = utils::RigidTransform<f64, 3>{};
     while (space != ancestor) {
         const auto local = space.valid() ? world.get<ParentFromLocal>(space) : none;
@@ -31,7 +31,7 @@ Option<SpaceTransform> spaceIn(const world::World &world, Entity ancestor, Entit
 }
 
 /// Maps the joint's space to its parent joint's, or to world space for a root (no parent joint).
-SpaceTransform jointTransform(const world::World &world, Entity joint, Entity parent_joint) {
+SpaceTransform jointTransform(const Pose &world, Entity joint, Entity parent_joint) {
     const ParentFromLocal &local = world.get<ParentFromLocal>(joint)->get();
     if (parent_joint.valid()) {
         return utils::compose(*spaceIn(world, parent_joint, local.parent), local.transform);
@@ -42,7 +42,7 @@ SpaceTransform jointTransform(const world::World &world, Entity joint, Entity pa
     return utils::compose(world.get<WorldFromLocal>(local.parent)->get().transform, local.transform);
 }
 
-JointPose jointPose(const world::World &world, Entity joint, Entity parent_joint) {
+JointPose jointPose(const Pose &world, Entity joint, Entity parent_joint) {
     return rigidPart(jointTransform(world, joint, parent_joint));
 }
 
@@ -65,7 +65,7 @@ Skeleton::Skeleton() {
     kinematic_graph_.addBone("world");
 }
 
-Result<Unit, std::string> Skeleton::build(const world::World &world, const std::vector<Joint> &joints) {
+Result<Unit, std::string> Skeleton::build(Pose world, const std::vector<Joint> &joints) {
     for (const Joint &joint : joints) {
         const auto local = world.get<ParentFromLocal>(joint.entity);
         if (!local) {
@@ -108,7 +108,7 @@ Entity Skeleton::getJoint(int joint_index) const {
     return joint_index > 0 && joint_index < static_cast<int>(joints_.size()) ? joints_[joint_index] : Entity{};
 }
 
-Eigen::VectorXd Skeleton::extractConfiguration(const world::World &world) const {
+Eigen::VectorXd Skeleton::extractConfiguration(Pose world) const {
     const KinematicGraph &kg = kinematic_graph_;
     Eigen::VectorXd config = kg.restConfiguration();
     for (int j_id = 1; j_id < kg.boneCount(); ++j_id) {
@@ -138,7 +138,7 @@ Eigen::VectorXd Skeleton::extractConfiguration(const world::World &world) const 
     return config;
 }
 
-bool Skeleton::solveIK(world::World &world, const std::vector<physics::JacobianIkEffector> &effectors,
+bool Skeleton::solveIK(Posing world, const std::vector<physics::JacobianIkEffector> &effectors,
                        const physics::JacobianIkQPOptions &options) {
     Eigen::VectorXd config = extractConfiguration(world);
     const bool ok = physics::solveJacobianPositionIkQP(kinematic_graph_, effectors, config, options);

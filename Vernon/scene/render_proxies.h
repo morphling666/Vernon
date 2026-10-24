@@ -46,8 +46,8 @@ struct UndrawnProxy {
 class RenderProxies
     : public world::View<
           RenderProxies,
-          world::Inputs<MeshRenderer, WorldFromLocal, MeshResource, MaterialResource, Skin, Selected, world::OwnedBy>,
-          world::Outputs<DrawnProxy, UndrawnProxy>> {
+          world::Reads<MeshRenderer, WorldFromLocal, MeshResource, MaterialResource, Skin, Selected, world::OwnedBy>,
+          world::Writes<DrawnProxy, UndrawnProxy>> {
 public:
     explicit RenderProxies(world::World &world);
 
@@ -61,10 +61,10 @@ private:
         std::vector<world::Entity> joints;
     };
 
-    void reindex(const world::World &world, world::Entity renderer);
+    void reindex(const Context &world, world::Entity renderer);
     void unindex(world::Entity renderer);
     /// Adds the renderers among `entity` and what it owns, transitively, to `dirty`.
-    void addOwned(const world::World &world, world::Entity entity, std::unordered_set<world::Entity> &dirty) const;
+    void addOwned(const Context &world, world::Entity entity, std::unordered_set<world::Entity> &dirty) const;
 
     world::ChangeCursor<MeshRenderer> renderers_;
     world::ChangeCursor<WorldFromLocal> transforms_;
@@ -83,9 +83,14 @@ private:
 /// The proxy transform of a world transform; lossy for a shear, which a proxy's rotation and scale cannot hold.
 render::ProxyTransform proxyTransform(const SpaceTransform &world_from_local);
 
+/// What a proxy is derived from.
+using ProxyInputs =
+    world::Access<world::Reads<const MeshRenderer, const WorldFromLocal, const MeshResource, const MaterialResource,
+                               const Skin, const Selected, const world::OwnedBy>>;
+
 /// What `entity`'s renderer draws now: none when it draws nothing, an error when it would draw but cannot. `previous`
 /// is the proxy it last drew, whose instance is kept when the new one is equal.
-Result<Option<DrawnProxy>, std::string> deriveProxy(const world::World &world, world::Entity entity,
+Result<Option<DrawnProxy>, std::string> deriveProxy(ProxyInputs world, world::Entity entity,
                                                     const DrawnProxy *previous = nullptr);
 
 /// Checks that every renderer holds what `deriveProxy` derives now, and nothing else does.

@@ -12,7 +12,7 @@
 namespace vernon {
 
 /// A model file spawned into a world under a parent entity, posed by the clips it plays on its skeletons. It keeps its
-/// own clock, advanced by `update`, since Python systems run outside the engine's system graph. The world must outlive
+/// own clock, advanced by `update` from the Python system playing it. The world must outlive
 /// it; its entities belong to the parent, which destroys them.
 class PyAnimatedModel {
 public:

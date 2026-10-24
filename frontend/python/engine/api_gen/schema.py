@@ -339,6 +339,7 @@ class _Parser:
             raise SchemaError(
                 f"{self.filename}: components need one handle within the world"
             )
+        within_worlds = [h.within for h in within]
         for owned in api.owned_handles:
             if owned.depends_on is None:
                 continue
@@ -356,6 +357,16 @@ class _Parser:
                             f"{owned.name} without the "
                             f"{owned.depends_on.name} it depends on"
                         )
+        for function in api.functions:
+            if function.effects == "write" and not any(
+                p.type.handle is world
+                for p in function.params
+                for world in within_worlds
+            ):
+                raise SchemaError(
+                    f"{self.filename}: write function {function.name} "
+                    "takes no world"
+                )
         symbols: set[str] = set()
         for function in api.all_functions:
             if function.name in symbols:

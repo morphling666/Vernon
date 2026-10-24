@@ -4,29 +4,31 @@ from queue import Queue
 
 import uvicorn
 from engine.application import Application
-from engine.system import System
+from engine.system import Clock, Phase, System
 from fastapi import FastAPI, Request
 
 
 class RobotExecutor(System):
+    """Steps the controller on the robot's joint states each fixed step."""
+
+    phase = Phase.Fixed
+    structural = True
+
     def __init__(self, robot, controller, observer=None):
-        super().__init__(0.02)
+        super().__init__()
         self._robot = robot
         self._observer = observer
         self._controller = controller
         self._last_ts = None  # Add this line to store the last timestamp
 
-    def fixed_update(self):
+    def run(self, clock: Clock) -> None:
         current_ts = time.time()
         if self._last_ts is not None:
             gap_ms = (current_ts - self._last_ts) * 1000
-            print(f"Time gap since last fixed_update: {gap_ms:.3f} ms")
+            print(f"Time gap since the last step: {gap_ms:.3f} ms")
 
         cmd = self._controller.step(self._robot.get_joint_states())
         self._robot.set_joint_cmd(cmd)
-
-    # def update(self):
-    #     pass
 
 
 # 全局命令队列
@@ -58,14 +60,7 @@ class WebSystem(System):
         self._web_thread.start()
         self._last_ts = None  # Add this line to store the last timestamp
 
-    # def fixed_update(self):
-    #     current_ts = time.time()
-    #     if self._last_ts is not None:
-    #         gap_ms = (current_ts - self._last_ts) * 1000
-    #         print(f"Web Time gap since last fixed_update: {gap_ms:.3f} ms")
-    #     self._last_ts = current_ts
-
-    def update(self):
+    def run(self, clock: Clock) -> None:
         # recieve cmd here
         if self._terminate:
             return

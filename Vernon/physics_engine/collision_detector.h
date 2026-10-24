@@ -1,10 +1,12 @@
 #ifndef VERNON_PHYSICS_COLLISION_DETECTOR_H
 #define VERNON_PHYSICS_COLLISION_DETECTOR_H
 
+#include "articulation.h"
 #include "geometry/common/capsule_collider.hpp"
 #include "physics_components.h"
+#include "scene/transform_hierarchy.h"
 #include "utils/typed_transform.hpp"
-#include "world/world.h"
+#include "world/access.h"
 
 #include <string>
 #include <variant>
@@ -26,7 +28,11 @@ geometry::CollisionResult3f collide(const PlacedShape &a, const PlacedShape &b);
 /// The body `collider` moves with: its nearest spatial ancestor, itself included, with a `RigidMotion`, a `PointMotion`
 /// or an `Articulation`. None for a static collider. An articulation's links are one body, so they never collide with
 /// one another.
-Option<world::Entity> colliderBody(const world::World &world, world::Entity collider);
+/// What finds a collider's body.
+using BodyLookup =
+    world::Access<world::Reads<const RigidMotion, const PointMotion, const Articulation, const ParentFromLocal>>;
+
+Option<world::Entity> colliderBody(BodyLookup world, world::Entity collider);
 
 /// Two touching colliders. A body is none for a static collider; the contact's normal points from `collider_b` to
 /// `collider_a`.
@@ -38,9 +44,13 @@ struct ColliderContact {
     geometry::CollisionResult3f result;
 };
 
+/// What contacts are found from.
+using ContactScan = world::Access<world::Reads<const Collider, const WorldFromLocal, const RigidMotion,
+                                               const PointMotion, const Articulation, const ParentFromLocal>>;
+
 /// Every touching pair of placed colliders that belong to different bodies and are not both static. A placed collider
 /// whose world transform is not rigid is an error.
-Result<std::vector<ColliderContact>, std::string> detectContacts(world::World &world);
+Result<std::vector<ColliderContact>, std::string> detectContacts(ContactScan world);
 
 } // namespace physics
 } // namespace vernon

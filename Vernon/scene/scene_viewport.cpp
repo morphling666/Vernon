@@ -70,18 +70,18 @@ Result<Unit, std::string> SceneViewport::resize(std::array<u32, 2> extent) {
     return frame_->resize(extent);
 }
 
-Result<Unit, std::string> SceneViewport::render(world::Entity camera) {
+Result<Unit, std::string> SceneViewport::render(Source source, world::Entity camera) {
     const std::array<u32, 2> size = extent();
-    auto placed = Camera::cast(world_, camera);
+    auto placed = source.cast<Camera>(camera);
     if (!placed) {
         return Err("viewport camera " + placed.unwrap_err());
     }
     const render::FrameView view = placed.unwrap().frameView(static_cast<f64>(size[0]) / static_cast<f64>(size[1]));
-    auto lighting = frameLighting(world_);
+    auto lighting = frameLighting(source);
     if (!lighting) {
         return Err("viewport " + lighting.unwrap_err());
     }
-    auto synchronized = tables_.synchronize();
+    auto synchronized = tables_.synchronize(source);
     if (!synchronized) {
         return synchronized;
     }
@@ -112,7 +112,7 @@ Result<Option<world::Entity>, std::string> SceneViewport::pick(std::array<u32, 2
 }
 
 Result<Unit, std::string> SceneViewport::validate() const {
-    for (auto valid : {tables_.validate(), world_.validate()}) {
+    for (auto valid : {tables_.validate(world_), world_.validate()}) {
         if (!valid) {
             return valid;
         }

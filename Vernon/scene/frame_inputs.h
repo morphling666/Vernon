@@ -5,7 +5,7 @@
 #include "render/frame/frame_view.h"
 #include "scene/render_components.h"
 #include "scene/transform_hierarchy.h"
-#include "world/trait.h"
+#include "world/access.h"
 
 namespace vernon {
 
@@ -36,7 +36,8 @@ public:
 };
 
 /// The direction and radiance of the world's `Sun`; none leaves the frame without a sun, and more than one is an error.
-Result<render::FrameLighting, std::string> frameLighting(world::World &world);
+Result<render::FrameLighting, std::string>
+frameLighting(world::Access<world::Reads<const Sunlight, const WorldFromLocal>> world);
 
 } // namespace vernon
 

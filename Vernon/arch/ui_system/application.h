@@ -2,6 +2,7 @@
 #define VERNON_APPLICATION_H
 
 #include "gui.h"
+#include "world/schedule.h"
 
 namespace vernon {
 
@@ -19,29 +20,26 @@ public:
 
     [[nodiscard]] virtual bool shouldClose() const;
 
-    template <typename T, typename... Args> T *addSystem(Args &&...args) {
-        return system_graph_.addSystem<T>(std::forward<Args>(args)...);
-    }
+    /// The systems each update runs, between the GUI's frame and its presentation.
+    world::Schedule &schedule() { return schedule_; }
 
-    void removeSystem(SystemBase *system);
+    /// Advances every update by `step` instead of the wall-clock time since the previous one; `none` restores the wall
+    /// clock.
+    void setFixedFrameStep(Option<Duration> step) { fixed_frame_step_ = step; }
 
-    /// \brief destroy every system now, unlike removeSystem, which waits for the next update
-    void removeAllSystems() { system_graph_.reset(); }
+    /// One frame: the GUI's, then the schedule's run, which fails when a system does.
+    Result<Unit, std::string> update();
 
-    void addDependency(SystemBase *depender, SystemBase *dependee);
-
-    /// \brief see SystemGraph::setFixedFrameStep
-    void setFixedFrameStep(Option<Duration> step) { system_graph_.setFixedFrameStep(step); }
-
-    void update();
-
-    void run();
+    /// Updates until the application should close or an update fails.
+    Result<Unit, std::string> run();
 
     virtual ~Application();
 
 private:
-    SystemGraph system_graph_;
     std::unique_ptr<GUI> gui_;
+    world::Schedule schedule_;
+    Option<Duration> fixed_frame_step_;
+    Option<TimePoint> last_update_;
 };
 
 } // namespace vernon

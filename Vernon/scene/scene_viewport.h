@@ -21,6 +21,11 @@ namespace vernon {
 /// (`RenderProxies`).
 class SceneViewport {
 public:
+    /// What a frame reads.
+    using Inputs = world::Reads<const CameraLens, const WorldFromLocal, const Sunlight, const MeshResource,
+                                const MaterialResource, const DrawnProxy, const UndrawnProxy>;
+    using Source = world::Access<Inputs>;
+
     /// `extent` is the display's size in pixels; `sky` names the cube map asset shown behind the world; `extensions`
     /// are added to the frame graph's built-in features.
     static Result<std::unique_ptr<SceneViewport>, std::string>
@@ -30,9 +35,9 @@ public:
     SceneViewport &operator=(const SceneViewport &) = delete;
 
     Result<Unit, std::string> resize(std::array<u32, 2> extent);
-    /// Applies the world's changes and renders a frame of `camera`, a placed entity with a `CameraLens`, at the
+    /// Applies the changes to its world and renders a frame of `camera`, a placed entity with a `CameraLens`, at the
     /// display's aspect into `display()`.
-    Result<Unit, std::string> render(world::Entity camera);
+    Result<Unit, std::string> render(Source source, world::Entity camera);
     /// RGBA8, top row first.
     const render::Texture2D &display() const { return display_; }
     std::array<u32, 2> extent() const;
@@ -43,6 +48,9 @@ public:
 
     /// Checks the tables, the world and the frame graph against the tables as last synchronized.
     Result<Unit, std::string> validate() const;
+
+    /// The world it renders.
+    world::World &world() const { return world_; }
 
 private:
     SceneViewport(world::World &world, render::TextureCubeMap sky);

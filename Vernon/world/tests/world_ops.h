@@ -73,20 +73,21 @@ struct Mirrored {
     i32 points{};
 };
 
-class Mirroring : public View<Mirroring, Inputs<Health>, Outputs<Mirrored>> {
+class Mirroring : public View<Mirroring, Reads<Health>, Writes<Mirrored>> {
 public:
     explicit Mirroring(World &world) : health_(world.cursor<Health>()) {}
 
     void update(Context &context) {
         const Changes changes = context.changes(health_);
         for (const Entity entity : changes.removed) {
-            if (context.world().alive(entity) && !context.world().has<Health>(entity)) {
-                context.remove<Mirrored>(entity);
+            if (context.alive(entity) && !context.has<Health>(entity)) {
+                context.remove<Mirrored>(entity).expect("a view writes the outputs of living entities");
             }
         }
         for (const auto *list : {&changes.added, &changes.changed}) {
             for (const Entity entity : *list) {
-                context.set(entity, Mirrored{context.world().get<Health>(entity)->get().points});
+                context.set(entity, Mirrored{context.get<Health>(entity)->get().points})
+                    .expect("a view writes the outputs of living entities");
             }
         }
     }

@@ -254,7 +254,7 @@
     },
     {
       "doc": "Places the model file's nodes, each an entity owned by its parent node, with their meshes and materials; the roots sit in parent's space and are owned by it. Returns the first root. Animations are not played.",
-      "effects": "io",
+      "effects": "write",
       "name": "import_model",
       "params": [
         {
@@ -827,7 +827,7 @@
       "within": null
     }
   ],
-  "schema_hash": "e4217394dbbc4b6a2991f91772172a4d7f0d779dbb592ec2a9db26c8532bbe51",
+  "schema_hash": "d6f16ee33f25b7ee885e9739f212a7b769fe8ca09bf46947d40d8efa1e50b8b1",
   "structs": [
     {
       "align": 8,

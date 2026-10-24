@@ -2,7 +2,6 @@ file(
     GLOB
     TEST_SOURCES
     asset_bootstrap_test.cpp
-    system_test.cpp
     ui_renderer_test.cpp)
 
 # Create an executable for the tests

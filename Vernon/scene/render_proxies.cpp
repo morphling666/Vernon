@@ -21,7 +21,7 @@ bool sameProxy(const DrawnProxy &left, const DrawnProxy &right) {
            sameBounds(left.local_bounds, right.local_bounds) && left.selected == right.selected;
 }
 
-bool selected(const world::World &world, Entity entity) {
+bool selected(world::Access<world::Reads<const Selected, const world::OwnedBy>> world, Entity entity) {
     for (Entity at = entity; at.valid();) {
         if (world.has<Selected>(at)) {
             return true;
@@ -33,8 +33,8 @@ bool selected(const world::World &world, Entity entity) {
 }
 
 /// The joint matrices posing `entity`'s skinned `geometry` in its local space, identities without a `Skin`.
-Result<std::vector<f32>, std::string> poseBones(const world::World &world, Entity entity,
-                                                const SpaceTransform &world_from_local,
+Result<std::vector<f32>, std::string> poseBones(world::Access<world::Reads<const Skin, const WorldFromLocal>> world,
+                                                Entity entity, const SpaceTransform &world_from_local,
                                                 const render::Geometry &geometry) {
     const u32 count =
         geometry.payloadAs<render::MeshPayload>().expect("a skinned mesh derives a MeshPayload").get().jointCount();
@@ -84,8 +84,7 @@ render::ProxyTransform proxyTransform(const SpaceTransform &world_from_local) {
     return proxy;
 }
 
-Result<Option<DrawnProxy>, std::string> deriveProxy(const world::World &world, Entity entity,
-                                                    const DrawnProxy *previous) {
+Result<Option<DrawnProxy>, std::string> deriveProxy(ProxyInputs world, Entity entity, const DrawnProxy *previous) {
     const auto renderer = world.get<MeshRenderer>(entity);
     const auto world_from_local = world.get<WorldFromLocal>(entity);
     const auto resource = renderer ? world.get<MeshResource>(renderer->get().mesh) : none;
@@ -130,7 +129,6 @@ RenderProxies::RenderProxies(world::World &world)
       selected_(world.cursor<Selected>()), owners_(world.cursor<world::OwnedBy>()) {}
 
 void RenderProxies::update(Context &context) {
-    const world::World &world = context.world();
     // In the order the changes list them, so proxies are derived, and later mirrored, deterministically.
     std::vector<Entity> dirty;
     std::unordered_set<Entity> seen;
@@ -157,7 +155,7 @@ void RenderProxies::update(Context &context) {
 
     // Reindexed before the record and joint changes are mapped to their users, which must include new renderers.
     const auto reindexed = [&](Entity entity) {
-        reindex(world, entity);
+        reindex(context, entity);
         mark(entity);
     };
     changed(context.changes(renderers_), reindexed);
@@ -172,8 +170,8 @@ void RenderProxies::update(Context &context) {
     changed(context.changes(materials_), [&](Entity entity) { users(material_users_, entity); });
     std::unordered_set<Entity> owned;
     const auto selection = [&](Entity entity) {
-        if (world.alive(entity)) {
-            addOwned(world, entity, owned);
+        if (context.alive(entity)) {
+            addOwned(context, entity, owned);
         }
     };
     changed(context.changes(selected_), selection);
@@ -184,26 +182,26 @@ void RenderProxies::update(Context &context) {
     std::for_each(sorted_owned.begin(), sorted_owned.end(), mark);
 
     for (const Entity entity : dirty) {
-        if (!world.alive(entity)) {
+        if (!context.alive(entity)) {
             continue;
         }
-        const auto previous = world.get<DrawnProxy>(entity);
-        auto derived = deriveProxy(world, entity, previous ? &previous->get() : nullptr);
+        const auto previous = context.get<DrawnProxy>(entity);
+        auto derived = deriveProxy(context, entity, previous ? &previous->get() : nullptr);
         if (!derived) {
-            context.remove<DrawnProxy>(entity);
-            context.set(entity, UndrawnProxy{std::move(derived).unwrap_err()});
+            context.remove<DrawnProxy>(entity).expect("a dirty renderer is alive");
+            context.set(entity, UndrawnProxy{std::move(derived).unwrap_err()}).expect("a dirty renderer is alive");
             continue;
         }
-        context.remove<UndrawnProxy>(entity);
+        context.remove<UndrawnProxy>(entity).expect("a dirty renderer is alive");
         if (derived.unwrap()) {
-            context.set(entity, std::move(*derived.unwrap()));
+            context.set(entity, std::move(*derived.unwrap())).expect("a dirty renderer is alive");
         } else {
-            context.remove<DrawnProxy>(entity);
+            context.remove<DrawnProxy>(entity).expect("a dirty renderer is alive");
         }
     }
 }
 
-void RenderProxies::reindex(const world::World &world, Entity renderer) {
+void RenderProxies::reindex(const Context &world, Entity renderer) {
     unindex(renderer);
     const auto drawn = world.get<MeshRenderer>(renderer);
     if (!drawn) {
@@ -245,7 +243,7 @@ void RenderProxies::unindex(Entity renderer) {
     uses_.erase(found);
 }
 
-void RenderProxies::addOwned(const world::World &world, Entity entity, std::unordered_set<Entity> &dirty) const {
+void RenderProxies::addOwned(const Context &world, Entity entity, std::unordered_set<Entity> &dirty) const {
     if (uses_.count(entity) != 0) {
         dirty.insert(entity);
     }

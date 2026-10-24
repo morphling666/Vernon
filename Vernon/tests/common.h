@@ -20,12 +20,12 @@ protected:
 /// Runs the application for N frames and captures the last frame of `viewport`'s window, by default the main window.
 inline cv::Mat runAndCapture(Application &app, int num_frames = 5, ImGuiID viewport = ImGui::GetMainViewport()->ID) {
     for (int i = 1; i < num_frames; ++i) {
-        app.update();
+        app.update().expect("the application's systems run");
     }
     Option<Result<cv::Mat, std::string>> captured;
     app.getGUI()->captureNextFrame(
         viewport, [&captured](const render::Texture2D &image) { captured = render::captureTexture(image); });
-    app.update();
+    app.update().expect("the application's systems run");
     if (!captured) {
         VERNON_PANIC("Viewport {} drew no frame to capture", viewport);
     }

@@ -13,7 +13,7 @@ using world::Entity;
 } // namespace
 
 RenderTables::RenderTables(world::World &world)
-    : world_(world), mesh_records_(world.cursor<MeshResource>()), material_records_(world.cursor<MaterialResource>()),
+    : mesh_records_(world.cursor<MeshResource>()), material_records_(world.cursor<MaterialResource>()),
       drawn_(world.cursor<DrawnProxy>()) {}
 
 Option<render::RenderProxyHandle> RenderTables::proxy(Entity entity) const {
@@ -32,21 +32,21 @@ render::ProxyFlags RenderTables::proxyFlags(const DrawnProxy &drawn) {
     return drawn.selected ? flags | render::ProxyFlags::Selected : flags;
 }
 
-Result<Unit, std::string> RenderTables::synchronize() {
-    if (!world_.derives<DrawnProxy>()) {
+Result<Unit, std::string> RenderTables::synchronize(Source world) {
+    if (!world.derives<DrawnProxy>()) {
         return Err(std::string("the world derives no render proxies; add the RenderProxies view"));
     }
-    const world::Changes meshes = world_.changes(mesh_records_);
-    const world::Changes materials = world_.changes(material_records_);
-    const world::Changes drawn = world_.changes(drawn_);
+    const world::Changes meshes = world.changes(mesh_records_);
+    const world::Changes materials = world.changes(material_records_);
+    const world::Changes drawn = world.changes(drawn_);
     // Rows of new and changed records first and rows of removed ones last, so no proxy ever names a removed row.
     std::unordered_set<Entity> reset;
-    auto mirrored = mirrorMeshes(meshes, reset);
+    auto mirrored = mirrorMeshes(world, meshes, reset);
     if (mirrored) {
-        mirrored = mirrorMaterials(materials);
+        mirrored = mirrorMaterials(world, materials);
     }
     if (mirrored) {
-        mirrored = mirrorProxies(drawn, reset);
+        mirrored = mirrorProxies(world, drawn, reset);
     }
     if (mirrored) {
         mirrored = removeRows(meshes, materials);
@@ -55,7 +55,7 @@ Result<Unit, std::string> RenderTables::synchronize() {
         return mirrored;
     }
     Option<std::string> undrawn;
-    world_.each<UndrawnProxy>([&](Entity, const UndrawnProxy &proxy) {
+    world.each<UndrawnProxy>([&](Entity, const UndrawnProxy &proxy) {
         if (!undrawn) {
             undrawn = proxy.reason;
         }
@@ -66,10 +66,11 @@ Result<Unit, std::string> RenderTables::synchronize() {
     return Ok(unit);
 }
 
-Result<Unit, std::string> RenderTables::mirrorMeshes(const world::Changes &changes, std::unordered_set<Entity> &reset) {
+Result<Unit, std::string> RenderTables::mirrorMeshes(Source world, const world::Changes &changes,
+                                                     std::unordered_set<Entity> &reset) {
     for (const auto *list : {&changes.added, &changes.changed}) {
         for (const Entity entity : *list) {
-            const auto record = world_.get<MeshResource>(entity);
+            const auto record = world.get<MeshResource>(entity);
             if (!record) {
                 continue;
             }
@@ -100,10 +101,10 @@ Result<Unit, std::string> RenderTables::mirrorMeshes(const world::Changes &chang
     return Ok(unit);
 }
 
-Result<Unit, std::string> RenderTables::mirrorMaterials(const world::Changes &changes) {
+Result<Unit, std::string> RenderTables::mirrorMaterials(Source world, const world::Changes &changes) {
     for (const auto *list : {&changes.added, &changes.changed}) {
         for (const Entity entity : *list) {
-            const auto record = world_.get<MaterialResource>(entity);
+            const auto record = world.get<MaterialResource>(entity);
             if (!record) {
                 continue;
             }
@@ -148,7 +149,7 @@ Result<std::vector<render::MaterialInstanceHandle>, std::string> RenderTables::s
     return Ok(std::move(rows));
 }
 
-Result<Unit, std::string> RenderTables::mirrorProxies(const world::Changes &changes,
+Result<Unit, std::string> RenderTables::mirrorProxies(Source world, const world::Changes &changes,
                                                       const std::unordered_set<Entity> &reset) {
     for (const Entity entity : changes.removed) {
         const auto found = drawn_entries_.find(entity);
@@ -241,7 +242,7 @@ Result<Unit, std::string> RenderTables::mirrorProxies(const world::Changes &chan
     };
     for (const auto *list : {&changes.added, &changes.changed}) {
         for (const Entity entity : *list) {
-            const auto drawn = world_.get<DrawnProxy>(entity);
+            const auto drawn = world.get<DrawnProxy>(entity);
             if (!drawn) {
                 continue;
             }
@@ -296,8 +297,8 @@ Result<Unit, std::string> RenderTables::removeRows(const world::Changes &meshes,
     return Ok(unit);
 }
 
-Result<Unit, std::string> RenderTables::validate() const {
-    for (auto valid : {proxies_.validate(), geometry_.validate(), materials_.validate(), validateProxies(world_)}) {
+Result<Unit, std::string> RenderTables::validate(world::World &world) const {
+    for (auto valid : {proxies_.validate(), geometry_.validate(), materials_.validate(), validateProxies(world)}) {
         if (!valid) {
             return valid;
         }
@@ -311,21 +312,21 @@ Result<Unit, std::string> RenderTables::validate() const {
             valid = Err(std::move(message));
         }
     };
-    Mesh::each(world_, [&](const Mesh &mesh) {
+    Mesh::each(world, [&](const Mesh &mesh) {
         ++mesh_records;
         const auto row = mesh_rows_.find(mesh.entity());
         if (row == mesh_rows_.end() || !geometry_.contains(row->second)) {
             fail(world::describe(mesh.entity()) + " is a mesh record without a geometry row");
         }
     });
-    Material::each(world_, [&](const Material &material) {
+    Material::each(world, [&](const Material &material) {
         ++material_records;
         const auto row = material_rows_.find(material.entity());
         if (row == material_rows_.end() || materials_.find(row->second).unwrap().get().value != material.instance()) {
             fail(world::describe(material.entity()) + " is a material record without its material row");
         }
     });
-    world_.each<DrawnProxy>([&](Entity entity, const DrawnProxy &record) {
+    world.each<DrawnProxy>([&](Entity entity, const DrawnProxy &record) {
         ++drawn;
         const auto found = drawn_entries_.find(entity);
         if (found == drawn_entries_.end()) {

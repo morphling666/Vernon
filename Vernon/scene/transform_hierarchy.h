@@ -46,7 +46,7 @@ template <typename Kind> ConstOptionRef<Kind> transformAs(const SpaceTransform &
 /// Keeps every `WorldFromLocal` the composition of the `ParentFromLocal`s up the spatial parents. An entity is placed,
 /// having a world transform, when it has a parent-from-local transform and its parent, if it has one, is placed.
 class TransformHierarchy
-    : public world::View<TransformHierarchy, world::Inputs<ParentFromLocal>, world::Outputs<WorldFromLocal>> {
+    : public world::View<TransformHierarchy, world::Reads<ParentFromLocal>, world::Writes<WorldFromLocal>> {
 public:
     explicit TransformHierarchy(world::World &world);
 
@@ -56,14 +56,14 @@ public:
 
 private:
     static void recompute(Context &context, world::Entity entity, const Option<SpaceTransform> &world_from_parent);
-    static Option<SpaceTransform> worldFromParent(const world::World &world, world::Entity entity);
+    static Option<SpaceTransform> worldFromParent(const Context &context, world::Entity entity);
 
     world::ChangeCursor<ParentFromLocal> locals_;
 };
 
 /// Maps `source`'s local space to `destination`'s; none unless both have a world transform.
-Option<SpaceTransform> destinationFromSource(const world::World &world, world::Entity destination,
-                                             world::Entity source);
+Option<SpaceTransform> destinationFromSource(world::Access<world::Reads<const WorldFromLocal>> world,
+                                             world::Entity destination, world::Entity source);
 
 } // namespace vernon
 

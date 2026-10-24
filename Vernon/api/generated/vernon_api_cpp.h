@@ -23,6 +23,9 @@ HandleTable<vernon::world::World> &worldTable();
 /// The live Viewports.
 HandleTable<vernon::SceneViewport> &viewportTable();
 
+/// The component the schema names `name`, as a system declares it; none for a name no component has.
+Option<BoundComponent> boundComponent(std::string_view name);
+
 } // namespace vernon::api
 
 namespace vernon::api::impl {

@@ -1,7 +1,5 @@
 #include "skin_animation_system.h"
 
-#include "scene/transform_hierarchy.h"
-
 #include <algorithm>
 #include <unordered_map>
 
@@ -9,7 +7,7 @@ using namespace Eigen;
 
 namespace vernon {
 
-SkinAnimationSystem::SkinAnimationSystem(world::World &world) : world_(world) {}
+SkinAnimationSystem::SkinAnimationSystem(world::World &) {}
 
 void SkinAnimationSystem::setSkeleton(std::vector<std::shared_ptr<Skeleton>> skeletons) {
     skeletons_ = std::move(skeletons);
@@ -71,15 +69,16 @@ bool SkinAnimationSystem::looping() const { return looping_; }
 
 void SkinAnimationSystem::setLooping(bool loop) { looping_ = loop; }
 
-void SkinAnimationSystem::update() {
+Result<Unit, std::string> SkinAnimationSystem::run(const Context &world, const world::Clock &clock) {
     // The clip starts on the first frame there is one to play, not when the system does.
     if (skeletons_.empty() || clips_.empty()) {
-        return;
+        return Ok(unit);
     }
     if (!start_time_) {
-        start_time_ = frameTime();
+        start_time_ = clock.time;
     }
-    evaluateSkin(std::chrono::duration<float>(frameTime() - *start_time_).count());
+    evaluateSkin(world, std::chrono::duration<float>(clock.time - *start_time_).count());
+    return Ok(unit);
 }
 
 namespace {
@@ -93,7 +92,7 @@ struct AnimatedChannels {
 
 } // namespace
 
-void SkinAnimationSystem::evaluateSkin(float time_stamp) {
+void SkinAnimationSystem::evaluateSkin(const Context &world, float time_stamp) {
     if (skeletons_.empty() || active_clip_ < 0 || active_clip_ >= static_cast<int>(clips_.size())) {
         return;
     }
@@ -137,14 +136,14 @@ void SkinAnimationSystem::evaluateSkin(float time_stamp) {
     }
 
     for (auto &[joint, animated] : updated_joints) {
-        ParentFromLocal local = world_.get<ParentFromLocal>(joint)->get();
+        ParentFromLocal local = world.get<ParentFromLocal>(joint)->get();
         const auto current =
             utils::nearestVectorScale(local.transform).expect("an animated joint's transform is invertible");
         local.transform = utils::VectorScaleTransform<f64, 3>::from(
                               animated.rotation.value_or(current.rotation()), animated.scale.value_or(current.scale()),
                               animated.translation.value_or(current.translation()))
                               .expect("a clip keeps its joints invertible");
-        world_.set(joint, std::move(local)).expect("an animated joint is alive");
+        world.set(joint, std::move(local)).expect("an animated joint is alive");
     }
 }
 

@@ -2,7 +2,8 @@
 #define VERNON_SKELETON_H
 
 #include "physics_engine/kinematics/kinematic_graph.h"
-#include "world/world.h"
+#include "scene/transform_hierarchy.h"
+#include "world/access.h"
 
 #include <string>
 #include <unordered_map>
@@ -20,6 +21,9 @@ struct JacobianIkQPOptions;
 /// IK write.
 class Skeleton {
 public:
+    using Pose = world::Access<world::Reads<const ParentFromLocal, const WorldFromLocal>>;
+    using Posing = world::Access<world::Reads<const WorldFromLocal>, world::Writes<ParentFromLocal>>;
+
     struct Joint {
         std::string name;
         world::Entity entity;
@@ -31,7 +35,7 @@ public:
     Skeleton();
 
     /// `joints` lists parents first. Their current placement is the rest pose.
-    Result<Unit, std::string> build(const world::World &world, const std::vector<Joint> &joints);
+    Result<Unit, std::string> build(Pose world, const std::vector<Joint> &joints);
 
     /// Joint ids run from 1 to `jointCount()`.
     int jointCount() const;
@@ -46,13 +50,13 @@ public:
     world::Entity getJoint(int joint_index) const;
 
     /// Moves the joints toward `effectors` from their current pose.
-    bool solveIK(world::World &world, const std::vector<physics::JacobianIkEffector> &effectors,
+    bool solveIK(Posing world, const std::vector<physics::JacobianIkEffector> &effectors,
                  const physics::JacobianIkQPOptions &options);
 
 private:
     /// Joint-space `q` aligned with the Featherstone body-frame convention: relative rotation R_rel = R_rest R_q, and
     /// floating translation p = p_rest + R_rest t.
-    Eigen::VectorXd extractConfiguration(const world::World &world) const;
+    Eigen::VectorXd extractConfiguration(Pose world) const;
 
     physics::kinematics::KinematicGraph kinematic_graph_;
     // By joint id; entry 0 names no joint.

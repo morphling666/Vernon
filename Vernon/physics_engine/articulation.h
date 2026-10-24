@@ -3,8 +3,9 @@
 
 #include "kinematics/skeleton.h"
 #include "motor.h"
+#include "scene/transform_hierarchy.h"
 #include "utils/interval.h"
-#include "world/world.h"
+#include "world/access.h"
 
 #include <memory>
 #include <string>
@@ -72,7 +73,8 @@ struct Articulation {
 Result<Unit, std::string> articulate(world::World &world, world::Entity root, const std::vector<world::Entity> &links);
 
 /// Places each link of the articulation at `root` in its joint, or in the root, under the articulation's configuration.
-Result<Unit, std::string> poseLinks(world::World &world, world::Entity root);
+Result<Unit, std::string>
+poseLinks(world::Access<world::Reads<const Articulation>, world::Writes<ParentFromLocal>> world, world::Entity root);
 
 } // namespace physics
 } // namespace vernon

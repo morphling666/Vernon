@@ -515,7 +515,7 @@ struct Quadrupled {
     i32 points{};
 };
 
-class Doubling : public View<Doubling, Inputs<Health>, Outputs<Doubled>> {
+class Doubling : public View<Doubling, Reads<Health>, Writes<Doubled>> {
 public:
     explicit Doubling(World &world) : health_(world.cursor<Health>()) {}
 
@@ -523,13 +523,14 @@ public:
         ++updates;
         const Changes changes = context.changes(health_);
         for (const Entity entity : changes.removed) {
-            if (context.world().alive(entity) && !context.world().has<Health>(entity)) {
-                context.remove<Doubled>(entity);
+            if (context.alive(entity) && !context.has<Health>(entity)) {
+                context.remove<Doubled>(entity).expect("a view writes the outputs of living entities");
             }
         }
         for (const auto *list : {&changes.added, &changes.changed}) {
             for (const Entity entity : *list) {
-                context.set(entity, Doubled{2 * context.world().get<Health>(entity)->get().points});
+                context.set(entity, Doubled{2 * context.get<Health>(entity)->get().points})
+                    .expect("a view writes the outputs of living entities");
             }
         }
     }
@@ -540,7 +541,7 @@ private:
     ChangeCursor<Health> health_;
 };
 
-class Quadrupling : public View<Quadrupling, Inputs<Doubled>, Outputs<Quadrupled>> {
+class Quadrupling : public View<Quadrupling, Reads<Doubled>, Writes<Quadrupled>> {
 public:
     explicit Quadrupling(World &world) : doubled_(world.cursor<Doubled>()) {}
 
@@ -548,7 +549,8 @@ public:
         const Changes changes = context.changes(doubled_);
         for (const auto *list : {&changes.added, &changes.changed}) {
             for (const Entity entity : *list) {
-                context.set(entity, Quadrupled{2 * context.world().get<Doubled>(entity)->get().points});
+                context.set(entity, Quadrupled{2 * context.get<Doubled>(entity)->get().points})
+                    .expect("a view writes the outputs of living entities");
             }
         }
     }

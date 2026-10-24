@@ -9,6 +9,7 @@
 #include "editor/inspector.h"
 #include "editor/transform_gizmo.h"
 #include "editor/viewport.h"
+#include "world/schedule.h"
 #include "world/world.h"
 
 namespace vernon {
@@ -29,34 +30,37 @@ enum class BasicObjectType {
     MeshTorus
 };
 
-/// Renders the editor viewport from `camera` once per frame, after the systems it depends on have moved the world.
-class ViewportSystem : public SystemBase {
+/// Renders the editor viewport from `camera` once per frame, after the other systems have moved the world.
+class ViewportSystem : public world::System<ViewportSystem, SceneViewport::Inputs> {
 public:
-    ViewportSystem(std::unique_ptr<EditorViewport> viewport, world::Entity camera)
+    static constexpr world::Phase phase = world::Phase::Present;
+
+    ViewportSystem(world::World &, std::unique_ptr<EditorViewport> viewport, world::Entity camera)
         : viewport_(std::move(viewport)), camera_(camera) {}
     EditorViewport &viewport() { return *viewport_; }
-    void update() override;
+    Result<Unit, std::string> run(const Context &world, const world::Clock &);
 
 private:
     std::unique_ptr<EditorViewport> viewport_;
     world::Entity camera_;
 };
 
-/// Steps the physics of `world`, which must outlive it, and lets each robot react to the contacts first.
-class SimulationSystem : public SystemBase {
+/// Steps the physics of its world and lets each robot react to the contacts first. A robot's controller may reach any
+/// of the world, so the system is structural.
+class SimulationSystem : public world::System<SimulationSystem, world::Structural> {
 public:
-    explicit SimulationSystem(world::World &world);
+    static constexpr world::Phase phase = world::Phase::Fixed;
+
+    explicit SimulationSystem(world::World &);
     ~SimulationSystem() override;
     void addRobot(std::unique_ptr<robotics::Robot> robot);
     void simulatorBegin();
     void simulatorStop();
-    void fixedUpdate() override;
-    void update() override;
+    Result<Unit, std::string> run(world::World &world, const world::Clock &clock);
 
 private:
     bool start_{false};
     std::vector<std::unique_ptr<robotics::Robot>> robots_;
-    world::World *world_;
 };
 
 class RobotSim : public Application {

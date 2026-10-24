@@ -1,17 +1,20 @@
 import numpy as np
 from engine import api
 from engine.lib_loader import libvcore
-from engine.system import System
+from engine.system import Clock, Phase, System
 
 # The viewport's size until its window reports one.
 _INITIAL_EXTENT = api.Extent(width=1280, height=720)
 
 
 class SceneSystem(System):
+    """A world drawn into a viewer window from its camera, under a sun, once
+    the frame's other systems have moved it."""
+
+    phase = Phase.Present
+
     def __init__(self, attach_gui):
-        """A world drawn into a viewer window from its camera, under a sun."""
-        super().__init__()
-        self.world = api.world_create()
+        super().__init__(api.world_create())
         sun = api.spawn_part(
             self.world,
             "sun",
@@ -59,5 +62,5 @@ class SceneSystem(System):
             api.CameraLens(vertical_fov=fov, z_near=near, z_far=far),
         )
 
-    def update(self):
+    def run(self, clock: Clock) -> None:
         api.viewport_render(self.viewport, self.camera)

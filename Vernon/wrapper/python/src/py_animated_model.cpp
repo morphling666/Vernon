@@ -1,4 +1,5 @@
 #include "py_animated_model.h"
+#include "py_allowed.h"
 
 #include "api/generated/vernon_api_cpp.h"
 #include "asset/asset_service.h"
@@ -30,6 +31,7 @@ asset::AssetHandle<PrefabAsset> importOrThrow(const std::string &path) {
 
 PyAnimatedModel::PyAnimatedModel(const api::python::World &world, const std::string &path, VernonEngineEntity parent)
     : world_(&worldOf(world)), animation_(*world_) {
+    requireAllowed(world::checkStructural(*world_));
     const world::Entity under = api::fromC(parent);
     if (!world_->alive(under)) {
         throw std::runtime_error("the parent of " + path + " is not alive");
@@ -80,8 +82,9 @@ void PyAnimatedModel::play(const std::string &name, bool loop) {
     }
     animation_.setActiveClip(name);
     animation_.setLooping(loop);
+    requireAllowed(world::checkWrite(*world_, world::typeName<ParentFromLocal>()));
     time_ = 0.0;
-    animation_.evaluateSkin(0.0F);
+    animation_.evaluateSkin(*world_, 0.0F);
 }
 
 Eigen::Vector3f PyAnimatedModel::removeRootMotion(const std::string &clip, const std::string &joint) {
@@ -100,8 +103,9 @@ Eigen::Vector3f PyAnimatedModel::removeRootMotion(const std::string &clip, const
 }
 
 void PyAnimatedModel::update(f64 seconds) {
+    requireAllowed(world::checkWrite(*world_, world::typeName<ParentFromLocal>()));
     time_ += seconds;
-    animation_.evaluateSkin(static_cast<float>(time_));
+    animation_.evaluateSkin(*world_, static_cast<float>(time_));
 }
 
 } // namespace vernon

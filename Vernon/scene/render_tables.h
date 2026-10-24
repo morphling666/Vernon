@@ -18,12 +18,17 @@ namespace vernon {
 /// must derive the proxies (`RenderProxies`) and outlive the tables.
 class RenderTables {
 public:
+    /// What the tables mirror.
+    using Source =
+        world::Access<world::Reads<const MeshResource, const MaterialResource, const DrawnProxy, const UndrawnProxy>>;
+
     explicit RenderTables(world::World &world);
     RenderTables(const RenderTables &) = delete;
     RenderTables &operator=(const RenderTables &) = delete;
 
-    /// Applies the world's changes since the previous call; an error names a renderer that cannot draw.
-    Result<Unit, std::string> synchronize();
+    /// Applies the changes to the world the tables were made from since the previous call; an error names a renderer
+    /// that cannot draw.
+    Result<Unit, std::string> synchronize(Source world);
 
     /// The frame graph drawing it must be the only consumer of its deltas.
     render::RenderScene &renderScene() { return proxies_; }
@@ -37,7 +42,7 @@ public:
 
     /// Checks the tables, the world's proxies, and that the rows and proxies match the world's records and proxies
     /// one-to-one, as of the last `synchronize`.
-    Result<Unit, std::string> validate() const;
+    Result<Unit, std::string> validate(world::World &world) const;
 
 private:
     struct DrawnEntry {
@@ -46,16 +51,16 @@ private:
         DrawnProxy drawn;
     };
 
-    Result<Unit, std::string> mirrorMeshes(const world::Changes &changes, std::unordered_set<world::Entity> &reset);
-    Result<Unit, std::string> mirrorMaterials(const world::Changes &changes);
-    Result<Unit, std::string> mirrorProxies(const world::Changes &changes,
+    Result<Unit, std::string> mirrorMeshes(Source world, const world::Changes &changes,
+                                           std::unordered_set<world::Entity> &reset);
+    Result<Unit, std::string> mirrorMaterials(Source world, const world::Changes &changes);
+    Result<Unit, std::string> mirrorProxies(Source world, const world::Changes &changes,
                                             const std::unordered_set<world::Entity> &reset);
     Result<Unit, std::string> removeRows(const world::Changes &meshes, const world::Changes &materials);
     /// The rows drawing each of a proxy's sections; the default lit material for null, loaded on first use.
     Result<std::vector<render::MaterialInstanceHandle>, std::string> sectionRows(const DrawnProxy &drawn);
     static render::ProxyFlags proxyFlags(const DrawnProxy &drawn);
 
-    world::World &world_;
     world::ChangeCursor<MeshResource> mesh_records_;
     world::ChangeCursor<MaterialResource> material_records_;
     world::ChangeCursor<DrawnProxy> drawn_;

@@ -486,7 +486,7 @@ TEST_F(ModelAssetsTest, AnimationsKeepTheChannelsTheyDoNotAnimate) {
     SkinAnimationSystem animation(world_);
     animation.setSkeleton(placed.kinematicSkeletons());
     animation.setAnimationClips(std::move(placed.clips));
-    animation.update();
+    animation.evaluateSkin(world_, 0.0F);
 
     const Eigen::Quaterniond turn(Eigen::AngleAxisd(1.0, Vector::UnitX()));
     const VectorScale expected = VectorScale::from(Rotation::from(turn.toRotationMatrix()).unwrap(),

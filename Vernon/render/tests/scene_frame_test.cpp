@@ -36,7 +36,9 @@ protected:
         const Eigen::Vector3d eye(0.0, 2.0, 6.0);
         camera_ = place(lookingAlong(eye, Eigen::Vector3d(0.0, 1.0, 0.0) - eye));
         ASSERT_TRUE(world_.set(camera_, CameraLens{}));
-        animation_ = test_app.addSystem<SkinAnimationSystem>(world_);
+        auto animation = test_app.schedule().add<SkinAnimationSystem>(world_);
+        ASSERT_TRUE(animation) << animation.unwrap_err();
+        animation_ = &animation.unwrap().get();
 
         render::Texture2DDescriptor descriptor;
         descriptor.size = extent;
@@ -72,9 +74,10 @@ protected:
     /// Advances five frames, as the legacy tests did, and draws what they leave; BGRA8 with row 0 at the top.
     cv::Mat render(render::FrameSettings settings, const Eigen::Vector3f &ambient = Eigen::Vector3f::Zero()) {
         for (int frame = 0; frame < 5; ++frame) {
-            test_app.update();
+            auto updated = test_app.update();
+            EXPECT_TRUE(updated) << updated.unwrap_err();
         }
-        auto synchronized = tables_.synchronize();
+        auto synchronized = tables_.synchronize(world_);
         EXPECT_TRUE(synchronized) << synchronized.unwrap_err();
         settings.extent = extent;
         auto compiled =
@@ -102,7 +105,7 @@ protected:
         EXPECT_TRUE(rendered) << rendered.unwrap_err();
         auto finished = frame_->finish();
         EXPECT_TRUE(finished) << finished.unwrap_err();
-        for (auto valid : {frame_->validate(), tables_.validate(), world_.validate()}) {
+        for (auto valid : {frame_->validate(), tables_.validate(world_), world_.validate()}) {
             EXPECT_TRUE(valid) << valid.unwrap_err();
         }
         auto captured = render::captureTexture(display_);
@@ -230,8 +233,8 @@ TEST_F(SceneFrameTest, IkHoldsTheRightHandOnTheWalkCycle) {
     animation_->setActiveClip("www.characters3d.com | Walk Forward");
     auto *skeleton = animation_->getSkeleton(0);
     ASSERT_NE(skeleton, nullptr);
-    auto *ik = test_app.addSystem<render::testing::IKSystem>(world_, skeleton);
-    test_app.addDependency(animation_, ik);
+    auto ik = test_app.schedule().add<render::testing::IKSystem>(world_, skeleton);
+    ASSERT_TRUE(ik) << ik.unwrap_err();
     expectGolden(render({}), "frame_ik.png");
 }
 

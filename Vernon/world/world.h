@@ -400,6 +400,9 @@ private:
     /// Whether an input changed after `refreshed`.
     virtual bool stale(const World &world, u64 refreshed) const = 0;
     virtual void refresh(World &world) = 0;
+    /// The type names of the view's inputs and of its outputs.
+    virtual std::vector<std::string> inputs() const = 0;
+    virtual std::vector<std::string> outputs() const = 0;
 
     u64 refreshed_{0};
     bool refreshing_{false};
@@ -413,8 +416,8 @@ public:
 
 template <typename Self> class TraitIndex;
 template <typename Self> class TraitCursor;
-template <typename... Outputs> class ViewContext;
-template <typename Self, typename In, typename Out> class View;
+template <typename R, typename W> class Access;
+template <typename Self, typename R, typename W> class View;
 template <typename Self, typename Reads, typename Base> class Trait;
 
 /// The entities that became and stopped being members of a trait since a cursor last read, net of what happened in
@@ -536,6 +539,8 @@ public:
     template <typename V, typename... Args> V &addView(Args &&...args);
     /// Whether a view keeps derived component `T`.
     template <typename T> bool derives() const { return viewOf<T>() != nullptr; }
+    /// The type names of the inputs of the view deriving the type named `type`; none when no view derives it.
+    Option<std::vector<std::string>> derivationInputs(std::string_view type) const;
 
     /// The tick of the latest change to a `T` row, 0 before the first.
     template <typename T> u64 modifiedAt() const {
@@ -552,8 +557,8 @@ public:
     Result<Unit, std::string> validate() const;
 
 private:
-    template <typename... Outputs> friend class ViewContext;
-    template <typename Self, typename In, typename Out> friend class View;
+    template <typename R, typename W> friend class Access;
+    template <typename Self, typename R, typename W> friend class View;
     template <typename Self, typename Reads, typename Base> friend class Trait;
 
     template <typename T> Result<Unit, std::string> emplaceRow(Entity entity, T value) {

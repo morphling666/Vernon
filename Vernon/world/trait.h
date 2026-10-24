@@ -133,9 +133,11 @@ public:
     TraitHandle(Token, World &world, Entity entity) : world_(&world), entity_(entity) {}
 
     Entity entity() const { return entity_; }
-    World &world() const { return *world_; }
 
 protected:
+    /// Only the trait's own members reach the world, through the components it declares.
+    World &world() const { return *world_; }
+
     template <typename Self> static Self view(World &world, Entity entity) {
         static_assert(std::is_base_of_v<TraitHandle, Self>, "a trait derives from Trait");
         static_assert(sizeof(Self) == sizeof(TraitHandle), "a trait keeps its state in components, not in members");

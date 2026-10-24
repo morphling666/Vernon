@@ -30,7 +30,7 @@ from engine.render.camera import CVCamera
 from engine.scene.landscape import PointsCloud
 from engine.scene.planet import Planet, TileIndex
 from engine.scene.planet_sink import PlanetSink, partition_of
-from engine.system import System
+from engine.system import Clock, System
 from engine.utils.transform import Transform3D
 from fastapi import FastAPI, HTTPException, Request, Response
 from transformers import (
@@ -472,7 +472,7 @@ class VisionSystem(System):
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         # Shared Manager dict: { user_id: {"visible": [(fid, lod, u, v), ...],
         # "ts": float} }. Written by the FastAPI process on every /get_tiles
-        # poll, read here at the top of update() to decide which ancestor LOD
+        # poll, read here at the top of run() to decide which ancestor LOD
         # tiles need rebaking. None means "no demand channel wired" — the
         # engine then only refreshes leaves (matches the pre-IPC behavior).
         self.visible_state = visible_state
@@ -938,7 +938,7 @@ class VisionSystem(System):
                 union.add((int(fid), int(lod), int(u_idx), int(v_idx)))
         return list(union)
 
-    def update(self):
+    def run(self, clock: Clock) -> None:
         tiles_changed = self._handle_packet()
 
         # One partition per tick keeps frames and demand polls flowing

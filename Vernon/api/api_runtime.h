@@ -31,6 +31,12 @@ struct Failure {
 
 using Outcome = Result<Unit, Failure>;
 
+/// A component as a system declares it: the type name schedules order systems by, and whether a view derives it.
+struct BoundComponent {
+    std::string type;
+    bool derived{false};
+};
+
 inline Ok<Unit> ok() { return Ok(unit); }
 Err<Failure> nullArgument(std::string_view param);
 Err<Failure> invalidArgument(std::string_view param, std::string_view why);
