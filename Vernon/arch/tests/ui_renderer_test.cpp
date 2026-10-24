@@ -14,9 +14,13 @@ constexpr float floating_offset = 32.0F;
 constexpr ImVec2 floating_size{160.0F, 120.0F};
 
 /// A red ImGui window over the main window that ImGui must still give its own platform window.
-class FloatingWindow : public UIElement {
+class FloatingWindow : public world::System<FloatingWindow, world::Reads<>> {
 public:
-    bool begin() override {
+    static constexpr world::Phase phase = world::Phase::Present;
+
+    explicit FloatingWindow(world::World &) {}
+
+    Result<Unit, std::string> run(const Context &, const world::Clock &) {
         const ImGuiViewport *main = ImGui::GetMainViewport();
         ImGuiWindowClass window_class;
         window_class.ViewportFlagsOverrideSet = ImGuiViewportFlags_NoAutoMerge;
@@ -28,9 +32,9 @@ public:
         ImGui::GetWindowDrawList()->AddRectFilled(origin, {origin.x + floating_size.x, origin.y + floating_size.y},
                                                   IM_COL32(255, 0, 0, 255));
         viewport_ = ImGui::GetWindowViewport()->ID;
-        return true;
+        ImGui::End();
+        return Ok(unit);
     }
-    void end() override { ImGui::End(); }
 
     ImGuiID viewport() const { return viewport_; }
 
@@ -44,13 +48,16 @@ std::array<int, 2> pixelSize(SDL_Window *window) {
     return size;
 }
 
-class UiRendererTest : public AppTestEnvironment {};
+class UiRendererTest : public AppTestEnvironment {
+protected:
+    world::World world_;
+};
 
 TEST_F(UiRendererTest, SecondaryViewportPresentsItsOwnImage) {
-    auto *floating = test_app.getGUI()->buildElement<FloatingWindow>();
+    const FloatingWindow &floating = test_app.schedule().add<FloatingWindow>(world_).unwrap().get();
     runAndCapture(test_app, 2);
     ASSERT_EQ(ImGui::GetPlatformIO().Viewports.Size, 2);
-    const ImGuiViewport *viewport = ImGui::FindViewportByID(floating->viewport());
+    const ImGuiViewport *viewport = ImGui::FindViewportByID(floating.viewport());
     ASSERT_NE(viewport, ImGui::GetMainViewport());
     ASSERT_NE(viewport->RendererUserData, nullptr);
 

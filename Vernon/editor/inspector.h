@@ -1,9 +1,13 @@
 #ifndef VERNON_EDITOR_INSPECTOR_H
 #define VERNON_EDITOR_INSPECTOR_H
 
-#include "arch/ui_system/gui.h"
-#include "arch/ui_system/number.h"
-#include "world/world.h"
+#include "arch/ui_system/ui.h"
+#include "physics_engine/articulation.h"
+#include "physics_engine/body_inertia.h"
+#include "scene/render_components.h"
+#include "scene/transform_hierarchy.h"
+#include "world/access.h"
+#include "world/name.h"
 
 #include <Eigen/Core>
 
@@ -21,29 +25,23 @@ struct TransformFields {
 
 /// The fields of `entity`'s transform; none when it has none. An affine transform shows its nearest vector-scale
 /// fields, and loses its shear when they are written back.
-Option<TransformFields> transformFields(const world::World &world, world::Entity entity);
+Option<TransformFields> transformFields(world::Access<world::Reads<const ParentFromLocal>> world, world::Entity entity);
 /// Gives `entity` the transform of `fields`, in its parent's space, of the narrowest kind: rigid for unit scales and a
 /// similarity for equal ones. A zero scale is an error that leaves the transform as it was.
 Result<Unit, std::string> setTransformFields(world::World &world, world::Entity entity, const TransformFields &fields);
 
-/// Shows an entity's name and components, and edits its transform.
-class EntityInspector {
-public:
-    /// Replaces `parent`'s children with `entity`'s fields in `world`, which must outlive them.
-    void show(world::World &world, world::Entity entity, GUI &gui, UIElement *parent);
-    /// Shows the inspected entity's transform as it is now; call once per frame.
-    void refresh();
-
-private:
-    void writeTransform();
-
-    world::World *world_{nullptr};
-    world::Entity entity_;
-    // Null while the inspected entity has no transform.
-    InputFloat<3> *translation_{nullptr};
-    InputFloat<3> *rotation_{nullptr};
-    InputFloat<3> *scale_{nullptr};
+/// The inspector's message when the user edits an entity's transform.
+struct TransformEdited {
+    world::Entity entity;
+    TransformFields fields;
 };
+
+using InspectorReads = world::Reads<const world::Name, const ParentFromLocal, const MeshRenderer, const MeshResource,
+                                    const MaterialResource, const CameraLens, const Sunlight, const physics::Joint,
+                                    const physics::BodyInertia, const physics::Articulation>;
+
+/// Shows `entity`'s name and components, its transform as fields whose edits are `TransformEdited`.
+void inspect(world::Access<InspectorReads> world, ui::Ui &ui, world::Entity entity);
 
 } // namespace vernon
 

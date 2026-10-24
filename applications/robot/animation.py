@@ -1,58 +1,50 @@
 import os
 
-import engine.ui_element  # noqa: F401  (registers gui.Window)
 import numpy as np
+from engine import api
 from engine.application import Application
-from engine.system import Clock, Phase, System
+from engine.system import Clock
+from engine.view import View
+
+BACKGROUND = np.array([87 / 255, 178 / 255, 222 / 255, 1.0])
 
 
-class Animation(System):
+class Animation(View):
     """Shows the next pair of eyes in the window each second."""
 
-    phase = Phase.Present
-
-    def __init__(self, window, path):
-        super().__init__()
-        self.eyes = []
-        self.eyes.append(path + "googly-a.png")
-        self.eyes.append(path + "googly-b.png")
-        self.eyes.append(path + "googly-c.png")
-        self.eyes.append(path + "googly-d.png")
-        self.eyes.append(path + "googly-e.png")
-        self._shown = None
-        self._window = window
-        # self._window.add_color(np.array([87 / 255, 178 / 255, 222 / 255]))
-        # self._window.add_image(self.eyes[0], np.array([0.0, 0.0]),
-        #                        np.array([1.0, 1.0]))
+    def __init__(self, world, gui, path):
+        super().__init__(world, gui)
+        self.eyes = [
+            path + f"googly-{letter}.png"
+            for letter in ("a", "b", "c", "d", "e")
+        ]
+        self._time = 0.0
 
     def run(self, clock: Clock) -> None:
-        idx = int(clock.time) % len(self.eyes)
-        if idx == self._shown:
-            return
-        self._shown = idx
-        self._window.clear_visual()
-        self._window.add_color(np.array([87 / 255, 178 / 255, 222 / 255]))
-        self._window.add_image(
-            self.eyes[idx], np.array([0.0, 0.1]), np.array([0.3, 0.9])
-        )
-        self._window.add_image(
-            self.eyes[idx], np.array([0.7, 0.1]), np.array([1.0, 0.9])
-        )
+        self._time = clock.time
+        super().run(clock)
+
+    def view(self, ui) -> None:
+        eye = self.eyes[int(self._time) % len(self.eyes)]
+        with ui.window("Robot"):
+            ui.fill(BACKGROUND)
+            ui.image(eye, np.array([0.0, 0.1]), np.array([0.3, 0.9]))
+            ui.image(eye, np.array([0.7, 0.1]), np.array([1.0, 0.9]))
 
 
 class TestApp(Application):
     def __init__(self, name) -> None:
         super().__init__()
         self.name = name
-        self.add_ui(800, 480)
-        self.window = self._ui.Window(name="Robot")
-        anime = Animation(
-            self.window, os.path.join(os.path.dirname(__file__), "eyes/PNG/")
+        gui = self.add_ui(name, 800, 480)
+        self.world = api.world_create()
+        self.add_system(
+            Animation(
+                self.world,
+                gui,
+                os.path.join(os.path.dirname(__file__), "eyes/PNG/"),
+            )
         )
-        self.add_system(anime)
-
-    def is_terminate(self):
-        return self.web_sys.is_closed()
 
 
 if __name__ == "__main__":

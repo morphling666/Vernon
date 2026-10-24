@@ -1,22 +1,17 @@
 #ifndef DEVICE_INPUT_H
 #define DEVICE_INPUT_H
 
-#include "utils/fsm.h"
-
-#include <Eigen/Eigen>
-#include <functional>
-#include <unordered_map>
-
 namespace vernon {
 
+/// Flags: the modifiers held together are or-ed.
 enum KeyboardModifier {
-    NoModifier,
-    ShiftModifier,
-    ControlModifier,
-    AltModifier,
-    SuperModifier,
-    CapsLockModifier,
-    NumLockModifier
+    NoModifier = 0,
+    ShiftModifier = 1 << 0,
+    ControlModifier = 1 << 1,
+    AltModifier = 1 << 2,
+    SuperModifier = 1 << 3,
+    CapsLockModifier = 1 << 4,
+    NumLockModifier = 1 << 5
 };
 
 enum Key : int {
@@ -243,49 +238,6 @@ enum Key : int {
 // };
 
 enum MouseButton { NoButton, LeftButton = Key_MouseLeft, RightButton, MiddleButton };
-
-enum DeviceAction : uint32_t {
-    NoAction,
-    MousePress,
-    MouseMove,
-    MouseRelease,
-    KeyPress,
-    KeyRelease,
-    WheelMove,
-    ActionTrigger
-};
-
-struct MouseEvent {
-    float x() const { return position.x(); }
-    float y() const { return position.y(); }
-    KeyboardModifier modifiers;
-    MouseButton buttons;
-    DeviceAction action;
-    Eigen::Vector2f position;
-};
-
-struct KeyboardEvent {
-    KeyboardModifier modifiers;
-    Key key;
-    DeviceAction action;
-};
-
-struct WheelEvent {
-    float x() const { return offset.x(); }
-    float y() const { return offset.y(); }
-    Eigen::Vector2f offset;
-};
-
-struct TriggerEvent {
-    bool trigger;
-};
-
-struct CommandEvent {
-    CommandEvent(uint32_t cmd_offset) : cmd_id(cmd_offset) {
-        // encoding = static_cast<uint64_t>(ActionTrigger + cmd_offset) << 32;
-    }
-    uint32_t cmd_id;
-};
 
 } // namespace vernon
 

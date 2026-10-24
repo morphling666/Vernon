@@ -8,6 +8,7 @@
 
 #include <Eigen/Geometry>
 
+#include <variant>
 #include <vector>
 
 namespace vernon {
@@ -22,24 +23,22 @@ void moveEntities(world::World &world, const std::vector<world::Entity> &entitie
 /// which must be positive; the entities placed in them follow.
 void scaleEntities(world::World &world, const std::vector<world::Entity> &entities, const Eigen::Vector3d &factors);
 
-/// Handles that translate and rotate the selection in world axes, or scale it along its own axes, pivoted at the last
-/// selected entity.
-class TransformGizmo {
-public:
-    GizmoOperation operation() const { return operation_; }
-    void setOperation(GizmoOperation operation) { operation_ = operation; }
-
-    /// Draws the handles into the current ImGui window over `rect`, the screen rectangle showing `view`, and applies
-    /// their drag to the placed entities of `selection`. Call once per ImGui frame, after the view's image is drawn.
-    void manipulate(world::World &world, const render::FrameView &view, const std::vector<world::Entity> &selection,
-                    const Eigen::AlignedBox2f &rect) const;
-    /// Whether the mouse was over a handle in the last frame or is dragging one: the view must then leave the mouse
-    /// to the gizmo.
-    static bool holdsMouse();
-
-private:
-    GizmoOperation operation_{GizmoOperation::Translate};
+/// A frame's drag of the gizmo's handles: a rigid world-space motion, or factors of local scale.
+struct GizmoDrag {
+    std::variant<utils::RigidTransform<f64, 3>, Eigen::Vector3d> change;
 };
+
+/// Moves or scales `entities` by `drag`, as `moveEntities` or `scaleEntities`.
+void dragEntities(world::World &world, const std::vector<world::Entity> &entities, const GizmoDrag &drag);
+
+/// Draws handles at `world_from_pivot` into the current ImGui window over `rect`, the screen rectangle showing `view`:
+/// they translate and rotate in world axes, or scale along the pivot's own axes. Returns their drag this frame. Call
+/// once per ImGui frame, after the view's image is drawn.
+Option<GizmoDrag> manipulateGizmo(GizmoOperation operation, const SpaceTransform &world_from_pivot,
+                                  const render::FrameView &view, const Eigen::AlignedBox2f &rect);
+/// Whether the mouse was over a handle in the last frame or is dragging one: the view must then leave the mouse to the
+/// gizmo.
+bool gizmoHoldsMouse();
 
 } // namespace vernon
 

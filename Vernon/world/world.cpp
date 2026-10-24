@@ -44,7 +44,7 @@ Result<Unit, std::string> World::destroy(Entity entity) {
         return Err(describe(entity) + " is not alive to destroy");
     }
     requireNotIterating("destroy");
-    refreshViews();
+    refreshDerivations();
     destroying_ = true;
     std::vector<Entity> doomed{entity};
     std::unordered_set<Entity> dooming{entity};
@@ -101,30 +101,31 @@ Result<Unit, std::string> World::destroy(Entity entity) {
     return Ok(unit);
 }
 
-void World::refreshViews() const {
-    for (const auto &view : views_) {
-        refresh(*view);
+void World::refreshDerivations() const {
+    for (const auto &derivation : derivations_) {
+        refresh(*derivation);
     }
 }
 
-void World::refresh(ViewBase &view) const {
-    if (iterating_ != 0 || destroying_ || view.refreshing_ || !view.stale(*this, view.refreshed_)) {
+void World::refresh(DerivationBase &derivation) const {
+    if (iterating_ != 0 || destroying_ || derivation.refreshing_ || !derivation.stale(*this, derivation.refreshed_)) {
         return;
     }
-    // A view is a cache of its inputs, so refreshing it on a const read changes nothing a reader can tell apart.
+    // Derived components are a cache of their inputs, so refreshing them on a const read changes nothing a reader can
+    // tell apart.
     World &self = const_cast<World &>(*this);
-    view.refreshing_ = true;
-    view.refresh(self);
-    view.refreshing_ = false;
+    derivation.refreshing_ = true;
+    derivation.refresh(self);
+    derivation.refreshing_ = false;
     // Advancing past the refresh tick makes every later change to an input newer than it.
-    view.refreshed_ = self.tick_++;
+    derivation.refreshed_ = self.tick_++;
 }
 
 Option<std::vector<std::string>> World::derivationInputs(std::string_view type) const {
-    for (const auto &view : views_) {
-        const std::vector<std::string> outputs = view->outputs();
+    for (const auto &derivation : derivations_) {
+        const std::vector<std::string> outputs = derivation->outputs();
         if (std::find(outputs.begin(), outputs.end(), type) != outputs.end()) {
-            return view->inputs();
+            return derivation->inputs();
         }
     }
     return none;
@@ -241,6 +242,12 @@ Result<Unit, std::string> World::validate() const {
     }
     for (const TableBase *rows : order_) {
         auto valid = rows->validate(*this, tick_);
+        if (!valid) {
+            return valid;
+        }
+    }
+    for (const auto &[name, queue] : event_queues_) {
+        auto valid = queue->validate(name);
         if (!valid) {
             return valid;
         }

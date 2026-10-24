@@ -23,8 +23,8 @@ using Rigid = utils::RigidTransform<f64, 3>;
 class RenderRecordsTest : public AppTestEnvironment {
 protected:
     void SetUp() override {
-        world_.addView<TransformHierarchy>();
-        world_.addView<RenderProxies>();
+        world_.addDerivation<TransformHierarchy>();
+        world_.addDerivation<RenderProxies>();
     }
 
     void TearDown() override { expectValid(); }

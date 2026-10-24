@@ -1,13 +1,12 @@
 from pathlib import Path
 
-import engine.ui_element  # noqa: F401  (registers gui.Window)
 import numpy as np
 from engine.application import Application
-from engine.lib_loader import libvcore
 from engine.scene.scene import SceneSystem
 from engine.serializer import Inspector
+from engine.view import View
 
-from simple_system import SimpleRobot, SimpleSystem, TestEvent
+from simple_system import EventPrinter, SimpleRobot, SimpleSystem
 
 repository_root = Path(__file__).resolve().parents[2]
 riolu_urdf_path = str(
@@ -29,30 +28,24 @@ class SimpleApp(Application):
             up=np.array([0.0, 0.0, 1.0]),
         )
         self.robot = SimpleRobot(little_dog_urdf_path, self.scene_system)
-        self.system = SimpleSystem(robot=self.robot)
+        world = self.scene_system.world
+        self.system = SimpleSystem(robot=self.robot, world=world)
         self.add_system(self.system)
+        self.add_system(EventPrinter(world))
         self.add_system(self.scene_system)
-        self.add_plugin(SimplePlugin(self.system))
+        self.add_system(RobotViewer(world, self._ui, self.system))
 
 
-class SimplePlugin:
-    def __init__(self, system):
+class RobotViewer(View):
+    """A window showing the robot's fields."""
+
+    def __init__(self, world, gui, system):
+        super().__init__(world, gui)
         self.system = system
 
-    def create_ui(self, gui):
-        window = gui.Window(name="Robot Viewer")
-
-        def mouse_track(event: libvcore.MouseEvent):
-            print(f"x={event.x()}, y={event.y()}")
-
-        window.set_mouse_event_handler(mouse_track)
-
-        def handle_event(event: TestEvent):
-            print(f"event value={event.value}")
-
-        window.subscribe(TestEvent, handle_event, self.system)
-
-        Inspector.create_ui(self.system._robot, gui, window)
+    def view(self, ui) -> None:
+        with ui.window("Robot Viewer"):
+            Inspector.view(self.system._robot, ui)
 
 
 with SimpleApp() as app:

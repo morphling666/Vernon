@@ -3,8 +3,8 @@
 
 #include "scene/render_components.h"
 #include "scene/transform_hierarchy.h"
+#include "world/derivation.h"
 #include "world/owned_by.h"
-#include "world/view.h"
 
 #include <memory>
 #include <string>
@@ -44,7 +44,7 @@ struct UndrawnProxy {
 /// change can affect, found through reverse indices of the records and joints they name and the owners they inherit
 /// selection from.
 class RenderProxies
-    : public world::View<
+    : public world::Derivation<
           RenderProxies,
           world::Reads<MeshRenderer, WorldFromLocal, MeshResource, MaterialResource, Skin, Selected, world::OwnedBy>,
           world::Writes<DrawnProxy, UndrawnProxy>> {

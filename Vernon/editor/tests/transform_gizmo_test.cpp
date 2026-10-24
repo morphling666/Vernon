@@ -19,7 +19,7 @@ constexpr float view_size = 512.0F;
 
 class TransformEntitiesTest : public testing::Test {
 protected:
-    void SetUp() override { world_.addView<TransformHierarchy>(); }
+    void SetUp() override { world_.addDerivation<TransformHierarchy>(); }
 
     world::Entity at(const Eigen::Vector3d &position, world::Entity parent = {}) {
         return spawnPart(world_, "part", parent, Rigid::from({}, position).unwrap());
@@ -115,8 +115,9 @@ protected:
         ImGui::SetCurrentContext(previous_);
     }
 
-    /// One ImGui frame with the mouse at `mouse` and the left button `down`, showing the gizmo of `selection`.
-    void frame(const std::vector<world::Entity> &selection, const ImVec2 &mouse, bool down) {
+    /// One ImGui frame with the mouse at `mouse` and the left button `down`, showing translation handles on `part`, if
+    /// any, and moving it by their drag.
+    void frame(Option<world::Entity> part, const ImVec2 &mouse, bool down) {
         ImGuiIO &io = ImGui::GetIO();
         io.AddMousePosEvent(mouse.x, mouse.y);
         io.AddMouseButtonEvent(ImGuiMouseButton_Left, down);
@@ -125,8 +126,15 @@ protected:
         ImGui::SetNextWindowPos(ImVec2(0.0F, 0.0F));
         ImGui::SetNextWindowSize(io.DisplaySize);
         ImGui::Begin("view", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
-        gizmo_.manipulate(world_, Camera::cast(world_, camera_).unwrap().frameView(1.0), selection,
-                          Eigen::AlignedBox2f(Eigen::Vector2f::Zero(), Eigen::Vector2f::Constant(view_size)));
+        if (part) {
+            const Option<GizmoDrag> drag = manipulateGizmo(
+                GizmoOperation::Translate, world_.get<WorldFromLocal>(*part).expect("placed").get().transform,
+                Camera::cast(world_, camera_).unwrap().frameView(1.0),
+                Eigen::AlignedBox2f(Eigen::Vector2f::Zero(), Eigen::Vector2f::Constant(view_size)));
+            if (drag) {
+                dragEntities(world_, {*part}, *drag);
+            }
+        }
         ImGui::End();
         ImGui::Render();
     }
@@ -134,29 +142,27 @@ protected:
     ImGuiContext *previous_{nullptr};
     ImGuiContext *context_{nullptr};
     world::Entity camera_;
-    TransformGizmo gizmo_;
 };
 
 TEST_F(TransformGizmoTest, DraggingTheXHandleMovesTheSelectionAlongX) {
     const world::Entity part = at(Eigen::Vector3d::Zero());
-    const std::vector<world::Entity> selection{part};
     // On the x arrow, which starts a tenth of the gizmo's length off its center.
     const ImVec2 handle(view_size / 2 + 15.0F, view_size / 2);
 
     const ImVec2 away(20.0F, 20.0F);
     for (int warmup = 0; warmup < 3; ++warmup) {
-        frame(selection, away, false);
+        frame(part, away, false);
     }
-    EXPECT_FALSE(TransformGizmo::holdsMouse());
+    EXPECT_FALSE(gizmoHoldsMouse());
     for (int hover = 0; hover < 2; ++hover) {
-        frame(selection, handle, false);
+        frame(part, handle, false);
     }
-    EXPECT_TRUE(TransformGizmo::holdsMouse());
+    EXPECT_TRUE(gizmoHoldsMouse());
 
-    frame(selection, handle, true);
-    frame(selection, ImVec2(handle.x + 100.0F, handle.y + 40.0F), true);
-    EXPECT_TRUE(TransformGizmo::holdsMouse());
-    frame(selection, ImVec2(handle.x + 100.0F, handle.y + 40.0F), false);
+    frame(part, handle, true);
+    frame(part, ImVec2(handle.x + 100.0F, handle.y + 40.0F), true);
+    EXPECT_TRUE(gizmoHoldsMouse());
+    frame(part, ImVec2(handle.x + 100.0F, handle.y + 40.0F), false);
 
     const Eigen::Vector3d origin = worldFromLocal(part).col(3).head<3>();
     EXPECT_GT(origin.x(), 0.5);
@@ -165,12 +171,12 @@ TEST_F(TransformGizmoTest, DraggingTheXHandleMovesTheSelectionAlongX) {
     EXPECT_TRUE((worldFromLocal(part).topLeftCorner<3, 3>().isApprox(Eigen::Matrix3d::Identity(), 1.0e-6)));
 }
 
-TEST_F(TransformGizmoTest, WithoutASelectionItNeverHoldsTheMouse) {
+TEST_F(TransformGizmoTest, UndrawnItNeverHoldsTheMouse) {
     const ImVec2 center(view_size / 2, view_size / 2);
     for (int hover = 0; hover < 3; ++hover) {
-        frame({}, center, false);
+        frame(none, center, false);
     }
-    EXPECT_FALSE(TransformGizmo::holdsMouse());
+    EXPECT_FALSE(gizmoHoldsMouse());
 }
 
 } // namespace

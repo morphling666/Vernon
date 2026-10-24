@@ -6,6 +6,7 @@
 #include "utils/format.hpp"
 #include <filesystem>
 #include <gtest/gtest.h>
+#include <opencv2/opencv.hpp>
 
 namespace vernon {
 

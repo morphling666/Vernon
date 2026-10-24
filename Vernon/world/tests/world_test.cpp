@@ -1,6 +1,6 @@
+#include "world/derivation.h"
 #include "world/owned_by.h"
 #include "world/trait.h"
-#include "world/view.h"
 #include "world/world.h"
 
 #include <gtest/gtest.h>
@@ -515,7 +515,7 @@ struct Quadrupled {
     i32 points{};
 };
 
-class Doubling : public View<Doubling, Reads<Health>, Writes<Doubled>> {
+class Doubling : public Derivation<Doubling, Reads<Health>, Writes<Doubled>> {
 public:
     explicit Doubling(World &world) : health_(world.cursor<Health>()) {}
 
@@ -524,13 +524,13 @@ public:
         const Changes changes = context.changes(health_);
         for (const Entity entity : changes.removed) {
             if (context.alive(entity) && !context.has<Health>(entity)) {
-                context.remove<Doubled>(entity).expect("a view writes the outputs of living entities");
+                context.remove<Doubled>(entity).expect("a derivation writes the outputs of living entities");
             }
         }
         for (const auto *list : {&changes.added, &changes.changed}) {
             for (const Entity entity : *list) {
                 context.set(entity, Doubled{2 * context.get<Health>(entity)->get().points})
-                    .expect("a view writes the outputs of living entities");
+                    .expect("a derivation writes the outputs of living entities");
             }
         }
     }
@@ -541,7 +541,7 @@ private:
     ChangeCursor<Health> health_;
 };
 
-class Quadrupling : public View<Quadrupling, Reads<Doubled>, Writes<Quadrupled>> {
+class Quadrupling : public Derivation<Quadrupling, Reads<Doubled>, Writes<Quadrupled>> {
 public:
     explicit Quadrupling(World &world) : doubled_(world.cursor<Doubled>()) {}
 
@@ -550,7 +550,7 @@ public:
         for (const auto *list : {&changes.added, &changes.changed}) {
             for (const Entity entity : *list) {
                 context.set(entity, Quadrupled{2 * context.get<Doubled>(entity)->get().points})
-                    .expect("a view writes the outputs of living entities");
+                    .expect("a derivation writes the outputs of living entities");
             }
         }
     }
@@ -561,9 +561,9 @@ private:
 
 i32 doubled(const World &world, Entity entity) { return world.get<Doubled>(entity)->get().points; }
 
-TEST(WorldTest, ViewsKeepTheirOutputsCurrentWithoutBeingScheduled) {
+TEST(WorldTest, DerivationsKeepTheirOutputsCurrentWithoutBeingScheduled) {
     World world({1});
-    Doubling &doubling = world.addView<Doubling>();
+    Doubling &doubling = world.addDerivation<Doubling>();
     const Entity entity = world.create();
     ASSERT_TRUE(world.emplace(entity, Health{3}));
     EXPECT_EQ(doubled(world, entity), 6);
@@ -579,9 +579,9 @@ TEST(WorldTest, ViewsKeepTheirOutputsCurrentWithoutBeingScheduled) {
     expectValid(world);
 }
 
-TEST(WorldTest, ViewsReadDuringAnIterationAreAsOfItsStart) {
+TEST(WorldTest, DerivedComponentsReadDuringAnIterationAreAsOfItsStart) {
     World world({1});
-    world.addView<Doubling>();
+    world.addDerivation<Doubling>();
     const Entity first = world.create();
     const Entity second = world.create();
     ASSERT_TRUE(world.emplace(first, Health{1}));
@@ -594,10 +594,10 @@ TEST(WorldTest, ViewsReadDuringAnIterationAreAsOfItsStart) {
     EXPECT_EQ(doubled(world, second), 24);
 }
 
-TEST(WorldTest, ViewsOfViewsRefreshTheirInputsFirst) {
+TEST(WorldTest, DerivationsOfDerivedComponentsRefreshTheirInputsFirst) {
     World world({1});
-    world.addView<Quadrupling>();
-    world.addView<Doubling>();
+    world.addDerivation<Quadrupling>();
+    world.addDerivation<Doubling>();
     const Entity entity = world.create();
     ASSERT_TRUE(world.emplace(entity, Health{1}));
     EXPECT_EQ(world.get<Quadrupled>(entity)->get().points, 4);
@@ -605,10 +605,10 @@ TEST(WorldTest, ViewsOfViewsRefreshTheirInputsFirst) {
     EXPECT_EQ(world.get<Quadrupled>(entity)->get().points, 12);
 }
 
-TEST(WorldDeathTest, ADerivedComponentHasOneView) {
+TEST(WorldDeathTest, ADerivedComponentHasOneDerivation) {
     World world({1});
-    world.addView<Doubling>();
-    EXPECT_DEATH(world.addView<Doubling>(), "already derived");
+    world.addDerivation<Doubling>();
+    EXPECT_DEATH(world.addDerivation<Doubling>(), "already derived");
 }
 
 } // namespace

@@ -1,5 +1,6 @@
 #include "py_animated_model.h"
 #include "py_allowed.h"
+#include "py_world.h"
 
 #include "api/generated/vernon_api_cpp.h"
 #include "asset/asset_service.h"
@@ -10,14 +11,6 @@
 
 namespace vernon {
 namespace {
-
-world::World &worldOf(const api::python::World &world) {
-    auto found = api::worldTable().find(world.handle().bits, "world");
-    if (!found) {
-        throw std::runtime_error(found.unwrap_err().message);
-    }
-    return found.unwrap().get();
-}
 
 asset::AssetHandle<PrefabAsset> importOrThrow(const std::string &path) {
     auto prefab = importModel(path);

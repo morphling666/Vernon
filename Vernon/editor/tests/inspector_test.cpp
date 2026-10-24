@@ -14,7 +14,7 @@ using VectorScale = utils::VectorScaleTransform<f64, 3>;
 class InspectorTest : public testing::Test {
 protected:
     void SetUp() override {
-        world_.addView<TransformHierarchy>();
+        world_.addDerivation<TransformHierarchy>();
         parent_ = spawnPart(world_, "parent", {}, Rigid::from({}, Eigen::Vector3d(0.0, 0.0, 1.0)).unwrap());
         part_ = spawnPart(world_, "part", parent_, Rigid::from({}, Eigen::Vector3d(1.0, 2.0, 3.0)).unwrap());
     }

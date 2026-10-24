@@ -18,7 +18,7 @@ using Rigid = utils::RigidTransform<f64, 3>;
 
 class WorldPhysicsTest : public ::testing::Test {
 protected:
-    WorldPhysicsTest() { world_.addView<TransformHierarchy>(); }
+    WorldPhysicsTest() { world_.addDerivation<TransformHierarchy>(); }
 
     Entity place(const Eigen::Vector3d &position, Entity parent = {}) {
         const Entity entity = world_.create();

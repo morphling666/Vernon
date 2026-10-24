@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
 from engine.lib_loader import libvcore
-from engine.utils.event import EventBundle
 
 Phase = libvcore.Phase
 
@@ -15,34 +14,80 @@ class Clock:
     step: float
 
 
-class System(EventBundle):
+class Event:
+    """Base of the events systems publish and read: things that happen, as a
+    swing hitting, rather than facts, which are components. An event lives in
+    its system's world until every system reading it has read it, and is
+    named by its class's `__qualname__`."""
+
+
+# The events the engine publishes, kept as native values, with the cursor
+# class reading each.
+_ENGINE_EVENTS = {libvcore.ViewportInput: libvcore.ViewportInputCursor}
+
+
+def is_event(read) -> bool:
+    """Whether a system's read is of events rather than of a component."""
+    return read in _ENGINE_EVENTS or (
+        isinstance(read, type) and issubclass(read, Event)
+    )
+
+
+def event_name(event_type: type) -> str:
+    """The name systems declare reading and publishing `event_type` by."""
+    if event_type in _ENGINE_EVENTS:
+        return event_type.event_name
+    return event_type.__qualname__
+
+
+def open_cursor(world, event_type: type):
+    """A cursor over the events of `event_type` published on `world` from
+    now on."""
+    if event_type in _ENGINE_EVENTS:
+        return _ENGINE_EVENTS[event_type](world)
+    return libvcore.EventCursor(world, event_type.__qualname__)
+
+
+class System:
     """What the application's schedule runs: `run(clock)` once per fixed step
     for a `Phase.Fixed` system, once per frame for `Phase.Frame` and
     `Phase.Present` ones.
 
     A subclass declares, as class attributes, its `phase`, the components of
     its `world` it `reads` and `writes`, as `engine.api` component classes,
-    whether it is `structural` (it creates or destroys entities, so it reaches
-    every component of its world, or of every world without one, and lists
-    none), the `sets` it is in, by name, and the system classes or set names
-    it runs `after` and `before`. A fixed system may set its
+    the `Event` classes it reads (in `reads`) and `publishes`, whether it is
+    `structural` (it creates or destroys entities, so it reaches every
+    component and event of its world, or of every world without one, and
+    lists none), the `sets` it is in, by name, and the system classes or set
+    names it runs `after` and `before`. A fixed system may set its
     `fixed_step` in seconds, also per instance before it is added; None takes
     the application's, and `Application.set_fixed_step` changes it later.
-    The schedule orders systems by these declarations, and the engine raises
-    when a running system reaches past them."""
+    The schedule orders systems by these declarations, publishers before the
+    readers of their events, and the engine raises when a running system
+    reaches past them."""
 
     phase = Phase.Frame
     fixed_step = None
     reads = ()
     writes = ()
+    publishes = ()
     structural = False
     sets = ()
     after = ()
     before = ()
 
     def __init__(self, world=None):
-        super().__init__()
         self.world = world
+        # The cursors over the events it reads, opened when it is added.
+        self._cursors = {}
 
     def run(self, clock: Clock) -> None:
         pass
+
+    def publish(self, event: Event) -> None:
+        libvcore.publishEvent(self.world, type(event).__qualname__, event)
+
+    def events(self, event_type: type) -> list:
+        """The events of `event_type` published since this system last read
+        them, in the order published."""
+        return self._cursors[event_type].read()

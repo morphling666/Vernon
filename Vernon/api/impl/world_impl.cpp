@@ -20,8 +20,8 @@ Result<Unit, std::string> requireParent(const world::World &world, world::Entity
 
 Result<std::unique_ptr<world::World>, std::string> worldCreate() {
     auto world = std::make_unique<world::World>();
-    world->addView<TransformHierarchy>();
-    world->addView<RenderProxies>();
+    world->addDerivation<TransformHierarchy>();
+    world->addDerivation<RenderProxies>();
     return Ok(std::move(world));
 }
 

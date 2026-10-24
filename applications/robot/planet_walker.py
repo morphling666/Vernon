@@ -13,13 +13,13 @@ from pathlib import Path
 import numpy as np
 from engine import api
 from engine.application import Application
-from engine.lib_loader import libvcore
 from engine.location.local_frame import EARTH_RADIUS_M
 from engine.location.osm_gis import GlobalPosition
 from engine.scene.animated_model import AnimatedModel
 from engine.scene.planet import Planet, PlanetActor
 from engine.scene.scene import SceneSystem
-from engine.system import Clock, System
+from engine.system import Clock, System, open_cursor
+from engine.view import Key, MouseButton, ViewportInput
 
 TERRAIN_DATA = Path(__file__).resolve().parent / "terrain_data"
 LOD_NUM = 17
@@ -94,21 +94,19 @@ def _rigid(rotation: np.ndarray, translation: np.ndarray) -> api.Transform:
 
 
 class Keys:
-    """The keys held down in a window while it has focus. The window
-    reports a held key as pressed every frame."""
+    """The keys held down in the viewer while it has focus, as its
+    `ViewportInput`s of a frame report them."""
 
-    def __init__(self, window) -> None:
+    def __init__(self) -> None:
         self._held: set = set()
         self._pressed: set = set()
-        window.setKeyboardEventHandler(self._on_key)
 
-    def _on_key(self, event) -> None:
-        if event.action == libvcore.DeviceAction.KeyPress:
-            if event.key not in self._held:
-                self._pressed.add(event.key)
-            self._held.add(event.key)
-        elif event.action == libvcore.DeviceAction.KeyRelease:
-            self._held.discard(event.key)
+    def update(self, inputs: list) -> None:
+        """Takes a frame's inputs; without any, the viewer lost focus and
+        nothing is held."""
+        self._held = set(inputs[-1].keys_down) if inputs else set()
+        for viewed in inputs:
+            self._pressed.update(viewed.keys_pressed)
 
     def axis(self, negative, positive) -> float:
         return float(positive in self._held) - float(negative in self._held)
@@ -158,11 +156,10 @@ class Walker:
         return np.array([-np.sin(self.heading), np.cos(self.heading), 0.0])
 
     def update(self, keys: Keys, step: float) -> None:
-        key = libvcore.Key
-        turn = keys.axis(key.Key_RightArrow, key.Key_LeftArrow)
+        turn = keys.axis(Key.Key_RightArrow, Key.Key_LeftArrow)
         self.heading += turn * TURN_RATE * step
         # A press in the air is dropped, not kept for the landing.
-        jump = keys.take_press(key.Key_Space)
+        jump = keys.take_press(Key.Key_Space)
         if self._airborne:
             self._fly(step)
         else:
@@ -172,9 +169,8 @@ class Walker:
         self._place()
 
     def _walk(self, keys: Keys, turn: float, jump: bool, step: float) -> None:
-        key = libvcore.Key
-        forward = keys.held(key.Key_UpArrow)
-        running = keys.held(key.Key_LeftShift, key.Key_RightShift)
+        forward = keys.held(Key.Key_UpArrow)
+        running = keys.held(Key.Key_LeftShift, Key.Key_RightShift)
         speed = (RUN_SPEED if running else WALK_SPEED) if forward else 0.0
         self.moving = forward
         if jump:
@@ -223,32 +219,19 @@ class Walker:
 
 
 class Mouse:
-    """The right-button drag and the wheel turns a window got since they
+    """The right-button drag and the wheel turns the viewer got since they
     were last taken."""
 
-    def __init__(self, window) -> None:
-        self._last = None
+    def __init__(self) -> None:
         self._drag = np.zeros(2)
         self._wheel = 0.0
-        window.setMouseEventHandler(self._on_mouse)
-        window.setWheelEventHandler(self._on_wheel)
 
-    def _on_mouse(self, event) -> None:
-        if not event.buttons & libvcore.MouseButton.RightButton:
-            return
-        point = np.array([event.x(), event.y()])
-        if event.action == libvcore.DeviceAction.MouseMove and (
-            self._last is not None
-        ):
-            self._drag += point - self._last
-        self._last = (
-            None
-            if event.action == libvcore.DeviceAction.MouseRelease
-            else point
-        )
-
-    def _on_wheel(self, event) -> None:
-        self._wheel += event.y()
+    def update(self, inputs: list) -> None:
+        right = MouseButton.RightButton
+        for viewed in inputs:
+            if viewed.down(right) and not viewed.pressed(right):
+                self._drag += np.asarray(viewed.pointer_delta)
+            self._wheel += float(viewed.wheel[1])
 
     def take_drag(self) -> np.ndarray:
         drag, self._drag = self._drag, np.zeros(2)
@@ -364,13 +347,13 @@ class FlyingCamera:
         right /= np.linalg.norm(right)
         speed = FLY_SPEED * (
             FAST_FACTOR
-            if keys.held(libvcore.Key.Key_LeftCtrl, libvcore.Key.Key_RightCtrl)
+            if keys.held(Key.Key_LeftCtrl, Key.Key_RightCtrl)
             else 1.0
         )
         self.eye += (
-            forward * keys.axis(libvcore.Key.Key_S, libvcore.Key.Key_W)
-            + right * keys.axis(libvcore.Key.Key_A, libvcore.Key.Key_D)
-            + _UP * keys.axis(libvcore.Key.Key_Q, libvcore.Key.Key_E)
+            forward * keys.axis(Key.Key_S, Key.Key_W)
+            + right * keys.axis(Key.Key_A, Key.Key_D)
+            + _UP * keys.axis(Key.Key_Q, Key.Key_E)
         ) * (speed * step)
         self._scene.set_camera(self.eye, self.eye + forward, _UP, far=20000.0)
 
@@ -389,8 +372,10 @@ class WalkSystem(System):
         self._scene = scene
         self._actor = actor
         self._anchor = anchor
-        self._keys = Keys(scene.window)
-        self._mouse = Mouse(scene.window)
+        # Structural, it lists no read, so it opens its cursor itself.
+        self._inputs = open_cursor(scene.world, ViewportInput)
+        self._keys = Keys()
+        self._mouse = Mouse()
         self._walker = Walker(scene, actor)
         self._follow = FollowCamera(scene, actor, self._walker)
         self._flying = None
@@ -400,7 +385,14 @@ class WalkSystem(System):
     def run(self, clock: Clock) -> None:
         now = clock.time
         step = min(clock.step, MAX_STEP)
-        if self._keys.take_press(libvcore.Key.Key_F):
+        inputs = [
+            viewed
+            for viewed in self._inputs.read()
+            if viewed.key == self._scene.name
+        ]
+        self._keys.update(inputs)
+        self._mouse.update(inputs)
+        if self._keys.take_press(Key.Key_F):
             self._flying = (
                 FlyingCamera(
                     self._scene, self._follow.eye, self._follow.orientation

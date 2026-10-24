@@ -43,8 +43,11 @@ struct Skin {
     std::vector<Eigen::Matrix4d> inverse_binds;
 };
 
-/// Selects the proxies of the entity and of the entities it owns (`world::OwnedBy`), transitively.
-struct Selected {};
+/// Selects the proxies of the entity and of the entities it owns (`world::OwnedBy`), transitively. An entity selected
+/// later has a greater `order`.
+struct Selected {
+    u64 order{0};
+};
 
 /// A perspective camera where its entity's `WorldFromLocal` places it, looking down local -Z with local +Y toward the
 /// image's top row; the transform's scale is ignored. The viewport supplies the aspect ratio.

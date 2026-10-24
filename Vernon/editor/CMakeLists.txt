@@ -7,6 +7,7 @@ file(
     BASE_SOURCE
     editor_camera.cpp
     inspector.cpp
+    selection.cpp
     transform_gizmo.cpp
     viewport.cpp)
 

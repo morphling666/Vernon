@@ -1,5 +1,5 @@
-#ifndef VERNON_WORLD_VIEW_H
-#define VERNON_WORLD_VIEW_H
+#ifndef VERNON_WORLD_DERIVATION_H
+#define VERNON_WORLD_DERIVATION_H
 
 #include "world/access.h"
 #include "world/world.h"
@@ -16,13 +16,13 @@ namespace vernon::world {
 /// scheduled before every reader. `Self::update(Context &)` brings the outputs up to date with every change to the
 /// inputs since its previous update, reading them through cursors its constructor, which takes the world, opens. Its
 /// context reads only the inputs and the outputs, so every component an update depends on is one whose change makes
-/// the view stale. The world calls it when a read of an output, or the start of an iteration or destroy, finds an input
-/// changed since; an input may be another view's output, which refreshes first.
-template <typename Self, typename R, typename W> class View;
+/// the derivation stale. The world calls it when a read of an output, or the start of an iteration or destroy, finds an
+/// input changed since; an input may be another derivation's output, which refreshes first.
+template <typename Self, typename R, typename W> class Derivation;
 
 template <typename Self, typename... Is, typename... Os>
-class View<Self, Reads<Is...>, Writes<Os...>> : public ViewBase {
-    static_assert((is_derived_v<Os> && ...), "a view's outputs are derived components");
+class Derivation<Self, Reads<Is...>, Writes<Os...>> : public DerivationBase {
+    static_assert((is_derived_v<Os> && ...), "a derivation's outputs are derived components");
 
 public:
     using Context = Access<Reads<Is...>, Writes<Os...>>;
@@ -53,18 +53,18 @@ template <typename... Os, typename F> void forEachOutput(Writes<Os...>, F &&visi
 
 } // namespace detail
 
-template <typename V, typename... Args> V &World::addView(Args &&...args) {
-    static_assert(std::is_base_of_v<ViewBase, V>, "a view derives from View");
-    auto created = std::make_unique<V>(*this, std::forward<Args>(args)...);
-    V &view = *created;
-    detail::forEachOutput(typename V::Derives{}, [&](auto tag) {
+template <typename D, typename... Args> D &World::addDerivation(Args &&...args) {
+    static_assert(std::is_base_of_v<DerivationBase, D>, "a derivation derives from Derivation");
+    auto created = std::make_unique<D>(*this, std::forward<Args>(args)...);
+    D &derivation = *created;
+    detail::forEachOutput(typename D::Derives{}, [&](auto tag) {
         using Output = typename decltype(tag)::type;
-        if (!view_of_.emplace(detail::typeKey<Output>(), &view).second) {
-            VERNON_PANIC("{} is already derived by another view", typeName<Output>());
+        if (!derivation_of_.emplace(detail::typeKey<Output>(), &derivation).second) {
+            VERNON_PANIC("{} is already derived by another derivation", typeName<Output>());
         }
     });
-    views_.push_back(std::move(created));
-    return view;
+    derivations_.push_back(std::move(created));
+    return derivation;
 }
 
 } // namespace vernon::world

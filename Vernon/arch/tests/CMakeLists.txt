@@ -2,7 +2,8 @@ file(
     GLOB
     TEST_SOURCES
     asset_bootstrap_test.cpp
-    ui_renderer_test.cpp)
+    ui_renderer_test.cpp
+    ui_test.cpp)
 
 # Create an executable for the tests
 add_executable(ArchUnitTests ${TEST_SOURCES})

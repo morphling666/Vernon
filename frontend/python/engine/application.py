@@ -1,6 +1,6 @@
 from engine.hot_reload import HotReload
 from engine.lib_loader import libvcore
-from engine.system import Clock, System
+from engine.system import Clock, System, event_name, is_event, open_cursor
 
 
 def _runner(system: System):
@@ -14,58 +14,27 @@ def _named(target) -> str:
 
 def _declaration(reads=(), writes=()):
     declaration = libvcore.PySystemDeclaration()
-    declaration.reads = [component.__name__ for component in reads]
+    declaration.reads = [read.__name__ for read in reads if not is_event(read)]
+    declaration.event_reads = [
+        event_name(read) for read in reads if is_event(read)
+    ]
     declaration.writes = [component.__name__ for component in writes]
     return declaration
 
 
 class GUI:
-    _ui_lib = set()
+    """The application's main window, which views build into."""
 
     def __init__(self):
         self._impl = libvcore.PyGUI()
 
-    def add_child(self, parent, child):
-        self._impl.addChild(parent.handle(), child.handle())
-
-    def load_style_sheet(self, elem, path):
-        """local css for each elem"""
-        self._impl.loadStyleSheet(elem._handle, path)
-
-    def load_style_sheet(self, path):
-        """global css"""
-        self._impl.loadStyleSheet(path)
-
-    def update(self):
-        self._impl.update()
-
-    def post_update(self):
-        self._impl.postUpdate()
-
     def is_closed(self):
         return self._impl.shouldClose()
-
-    @classmethod
-    def register(cls, elem_cls):
-
-        def build_element(gui, **kwargs):
-            elem = elem_cls(**kwargs)
-            return elem_cls.build_element(gui, elem, **kwargs)
-
-        class_name = elem_cls.__name__
-        print(f"register={class_name}")
-        setattr(cls, class_name, build_element)
-
-        if class_name not in cls._ui_lib:
-            cls._ui_lib.add(class_name)
-
-        return elem_cls
 
 
 class Application:
     def __init__(self):
         self._systems = {}
-        self._plugin = []
         self._ui = None
         self._impl = libvcore.PyApplication()
 
@@ -79,11 +48,6 @@ class Application:
             return self._ui.is_closed()
         return False
 
-    def add_plugin(self, plugin):
-        if self._ui is None:
-            self.add_ui()
-        self._plugin.append(plugin)
-
     def add_system(self, system: System) -> int:
         """Adds the system to the schedule by its declaration; raises when it
         conflicts with the systems added before it."""
@@ -91,6 +55,9 @@ class Application:
         declaration.name = type(system).__qualname__
         declaration.phase = system.phase
         declaration.fixed_step = system.fixed_step
+        declaration.publishes = [
+            event_name(event) for event in system.publishes
+        ]
         declaration.structural = system.structural
         declaration.sets = list(system.sets)
         declaration.after = [_named(other) for other in system.after]
@@ -98,12 +65,21 @@ class Application:
         handle = self._impl.addSystem(
             declaration, system.world, _runner(system)
         )
+        # addSystem refuses a system reading events on no world.
+        system._cursors = {
+            read: open_cursor(system.world, read)
+            for read in system.reads
+            if is_event(read)
+        }
         self._systems[handle] = system
         return handle
 
     def remove_system(self, handle):
         self._impl.removeSystem(handle)
-        self._systems.pop(handle, None)
+        removed = self._systems.pop(handle, None)
+        if removed is not None:
+            # A cursor left open would keep its events for ever.
+            removed._cursors = {}
 
     def order_sets(self, *sets: str) -> None:
         """Orders the sets one after another, each system of a set before
@@ -121,6 +97,7 @@ class Application:
         self._impl.setFixedStep(handle, step)
 
     def reload_system(self, handle, system):
+        system._cursors = self._systems[handle]._cursors
         self._systems[handle] = system
         self._impl.setRun(handle, _runner(system))
 
@@ -136,13 +113,12 @@ class Application:
         self._impl.update()
 
     def run(self):
-        # create ui before loop
-        for plugin in self._plugin:
-            plugin.create_ui(self._ui)
         self._impl.run()
 
     def shutdown(self):
         self._impl.shutdown()
+        for system in self._systems.values():
+            system._cursors = {}
         self._systems.clear()
         self._ui = None
         self._impl = None

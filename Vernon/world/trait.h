@@ -230,7 +230,7 @@ public:
     /// Calls `visit(Self)` for every member as of the call. Like `World::each`, emplacing, removing and destroying wait
     /// for `defer`.
     template <typename F> static void each(World &world, F &&visit) {
-        world.refreshViews();
+        world.refreshDerivations();
         TraitIndex<Self> &index = world.template traitIndex<Self>();
         index.flush(world);
         const std::vector<Entity> members = index.members();

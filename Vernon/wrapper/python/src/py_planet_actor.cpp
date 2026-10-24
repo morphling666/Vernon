@@ -1,5 +1,6 @@
 #include "py_planet_actor.h"
 #include "py_allowed.h"
+#include "py_world.h"
 
 #include "api/generated/vernon_api_cpp.h"
 #include "asset/asset_service.h"
@@ -11,11 +12,7 @@ namespace vernon {
 PyPlanetActor::PyPlanetActor(PyPlanet *planet, const api::python::World &world, const api::python::Viewport &viewport,
                              VernonEngineEntity camera)
     : viewport_(viewport.handle().bits), camera_(api::fromC(camera)) {
-    auto found = api::worldTable().find(world.handle().bits, "world");
-    if (!found) {
-        throw std::runtime_error(found.unwrap_err().message);
-    }
-    world_ = &found.unwrap().get();
+    world_ = &worldOf(world);
     requireAllowed(world::checkStructural(*world_));
     auto material = asset::AssetService::load<render::material::MaterialInstance>(asset::AssetId("materials/terrain"));
     if (!material) {

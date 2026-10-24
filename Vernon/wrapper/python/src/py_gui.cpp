@@ -1,4 +1,6 @@
 #include "py_gui.h"
+#include "py_events.h"
+#include "py_world.h"
 
 #include "api/generated/vernon_api_cpp.h"
 
@@ -7,22 +9,14 @@
 
 namespace vernon {
 
-void PyGUI::addChild(UIElementHandle parent, UIElementHandle child) { gui_->buildDependency(child, parent); }
+bool PyGUI::shouldClose() const { return gui_ != nullptr && gui_->shouldClose(); }
 
-bool PyGUI::shouldClose() const { return gui_->shouldClose(); }
-
-void PyGUI::update() { gui_->update(); }
-
-void PyGUI::postUpdate() { gui_->postUpdate(); }
-
-void PyGUI::setGUI(GUI *gui, DockSpace *dock_space) {
-    gui_ = gui;
-    dock_space_ = dock_space;
+GUI &PyGUI::getGUI() {
+    if (gui_ == nullptr) {
+        throw std::logic_error("the GUI was not added to an application");
+    }
+    return *gui_;
 }
-
-GUI &PyGUI::getGUI() { return *gui_; }
-
-DockSpace &PyGUI::getDockSpace() { return *dock_space_; }
 
 namespace {
 
@@ -37,8 +31,15 @@ Result<world::SystemDeclaration, std::string> declared(const PySystemDeclaration
     declaration.sets = python.sets;
     declaration.after = python.after;
     declaration.before = python.before;
-    if (python.structural && !(python.reads.empty() && python.writes.empty())) {
-        return Err(python.name + " is structural, so it reaches every component and lists none");
+    if (python.structural &&
+        !(python.reads.empty() && python.writes.empty() && python.event_reads.empty() && python.publishes.empty())) {
+        return Err(python.name + " is structural, so it reaches every component and event and lists none");
+    }
+    for (const std::string &name : python.event_reads) {
+        declaration.reads.push_back(pyEventName(name));
+    }
+    for (const std::string &name : python.publishes) {
+        declaration.publishes.push_back(pyEventName(name));
     }
     for (const std::string &name : python.writes) {
         const auto bound = api::boundComponent(name);
@@ -46,7 +47,7 @@ Result<world::SystemDeclaration, std::string> declared(const PySystemDeclaration
             return Err(python.name + " writes " + name + ", which no component of the API is named");
         }
         if (bound->derived) {
-            return Err(python.name + " writes " + name + ", which only the view deriving it writes");
+            return Err(python.name + " writes " + name + ", which only the derivation deriving it writes");
         }
         declaration.writes.push_back(bound->type);
         declaration.reads.push_back(bound->type);
@@ -67,16 +68,7 @@ Result<world::SystemDeclaration, std::string> declared(const PySystemDeclaration
     return Ok(std::move(declaration));
 }
 
-world::World *resolved(const api::python::World *world) {
-    if (world == nullptr) {
-        return nullptr;
-    }
-    auto found = api::worldTable().find(world->handle().bits, "world");
-    if (!found) {
-        throw std::runtime_error(found.unwrap_err().message);
-    }
-    return &found.unwrap().get();
-}
+world::World *resolved(const api::python::World *world) { return world != nullptr ? &worldOf(*world) : nullptr; }
 
 } // namespace
 
@@ -104,8 +96,9 @@ private:
 };
 
 void PyApplication::addGUI(std::string name, int width, int height, PyGUI *gui_wrapper) {
-    GUI &gui = app_.addGUI(std::move(name), width, height);
-    gui_wrapper->setGUI(&gui, gui.buildDockSpace());
+    GUIConfig config;
+    config.dock_space = true;
+    gui_wrapper->setGUI(&app_.addGUI(std::move(name), width, height, config));
 }
 
 PySystemHandle PyApplication::addSystem(const PySystemDeclaration &declaration, const api::python::World *world,

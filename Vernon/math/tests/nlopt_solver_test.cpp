@@ -37,7 +37,7 @@ TEST(NloptSolverTest, SetAlgorithm) {
 
 class GeneralConstraintTest : public AppTestEnvironment {
 protected:
-    GeneralConstraintTest() { world_.addView<TransformHierarchy>(); }
+    GeneralConstraintTest() { world_.addDerivation<TransformHierarchy>(); }
 
     std::unique_ptr<Robot> spawnAcrobot() {
         return std::make_unique<Robot>(

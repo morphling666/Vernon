@@ -10,7 +10,7 @@
 
 namespace vernon::world {
 
-/// The components a view or system writes; it reads them too.
+/// The components a derivation or system writes; it reads them too.
 template <typename... Cs> struct Writes {};
 
 namespace detail {
@@ -23,13 +23,32 @@ template <typename T, typename W> struct InWrites;
 template <typename T, typename... Cs>
 struct InWrites<T, Writes<Cs...>> : std::bool_constant<(std::is_same_v<T, Cs> || ...)> {};
 
-template <typename... Ts> std::vector<std::string> typeNames() { return {typeName<std::remove_const_t<Ts>>()...}; }
+template <typename T> struct IsEvents : std::false_type {};
+template <typename T> struct IsEvents<Events<T>> : std::true_type {};
+
+template <typename T> std::string accessName() {
+    using Plain = std::remove_const_t<T>;
+    if constexpr (IsEvents<Plain>::value) {
+        return eventName<typename Plain::Event>();
+    } else {
+        return typeName<Plain>();
+    }
+}
+
+template <typename... Ts> std::vector<std::string> typeNames() { return {accessName<Ts>()...}; }
+
+/// The names of the entries of `Ts` that are events, or that are not.
+template <bool events, typename... Ts> std::vector<std::string> namesWhere() {
+    std::vector<std::string> names;
+    ((IsEvents<std::remove_const_t<Ts>>::value == events ? names.push_back(accessName<Ts>()) : void()), ...);
+    return names;
+}
 
 } // namespace detail
 
-/// The part of a world a view, a system or a helper they call may touch, checked at compile time: it reads the
+/// The part of a world a derivation, a system or a helper they call may touch, checked at compile time: it reads the
 /// components `Reads` and `Writes` list and writes those `Writes` lists. It converts to any access reading and writing
-/// no more, so a helper declares what it touches by the access it takes. Only a view's access writes derived
+/// no more, so a helper declares what it touches by the access it takes. Only a derivation's access writes derived
 /// components. The world must outlive it.
 template <typename R, typename W = Writes<>> class Access;
 
@@ -45,7 +64,8 @@ public:
 
     // NOLINTNEXTLINE(google-explicit-constructor): any code holding the world may call a helper declaring its access.
     Access(World &world) : world_(&world) {
-        static_assert(!(is_derived_v<Ws> || ...), "a derived component is written only through its view's access");
+        static_assert(!(is_derived_v<Ws> || ...),
+                      "a derived component is written only through its derivation's access");
     }
 
     template <typename R2, typename W2>
@@ -56,15 +76,23 @@ public:
         return Access<R2, W2>(typename Access<R2, W2>::Token{}, *world_);
     }
 
-    /// The type names this access reads, the written ones included.
-    static std::vector<std::string> readNames() { return detail::typeNames<Rs..., Ws...>(); }
-    static std::vector<std::string> writeNames() { return detail::typeNames<Ws...>(); }
+    /// The type names this access reads, the written components included, and the event names it reads.
+    static std::vector<std::string> readNames() {
+        std::vector<std::string> names = detail::typeNames<Rs...>();
+        for (std::string &name : detail::namesWhere<false, Ws...>()) {
+            names.push_back(std::move(name));
+        }
+        return names;
+    }
+    /// The components this access writes, and the event names it publishes.
+    static std::vector<std::string> writeNames() { return detail::namesWhere<false, Ws...>(); }
+    static std::vector<std::string> publishNames() { return detail::namesWhere<true, Ws...>(); }
 
     bool alive(Entity entity) const { return world_->alive(entity); }
     Option<StableId> id(Entity entity) const { return world_->id(entity); }
     Option<Entity> find(StableId stable) const { return world_->find(stable); }
 
-    /// Whether a view of the world keeps derived component `T`.
+    /// Whether a derivation of the world keeps derived component `T`.
     template <typename T> bool derives() const {
         static_assert(reads<T>, "the access does not read this component");
         return world_->template derives<T>();
@@ -102,6 +130,17 @@ public:
     template <typename T> Changes changes(ChangeCursor<T> &cursor) const {
         static_assert(reads<T>, "the access does not read this component");
         return world_->changes(cursor);
+    }
+
+    /// See `World::events`.
+    template <typename T, typename F> usize events(EventCursor<T> &cursor, F &&visit) const {
+        static_assert(detail::ReadsType<Events<T>, Reads<Rs...>>::value, "the access does not read these events");
+        return world_->events(cursor, std::forward<F>(visit));
+    }
+
+    template <typename T> void publish(T event) const {
+        static_assert(writes<Events<T>>, "the access does not publish these events");
+        world_->publish(std::move(event));
     }
 
     template <typename Self> TraitChanges changes(TraitCursor<Self> &cursor) const {
@@ -144,7 +183,7 @@ public:
 
 private:
     template <typename, typename> friend class Access;
-    template <typename, typename, typename> friend class View;
+    template <typename, typename, typename> friend class Derivation;
 
     struct Token {};
     Access(Token, World &world) : world_(&world) {}

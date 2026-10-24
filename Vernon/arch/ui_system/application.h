@@ -2,6 +2,7 @@
 #define VERNON_APPLICATION_H
 
 #include "gui.h"
+#include "macro.h"
 #include "world/schedule.h"
 
 namespace vernon {
@@ -20,14 +21,14 @@ public:
 
     [[nodiscard]] virtual bool shouldClose() const;
 
-    /// The systems each update runs, between the GUI's frame and its presentation.
+    /// The systems each update runs, inside the GUI's frame, so its views draw into it.
     world::Schedule &schedule() { return schedule_; }
 
     /// Advances every update by `step` instead of the wall-clock time since the previous one; `none` restores the wall
     /// clock.
     void setFixedFrameStep(Option<Duration> step) { fixed_frame_step_ = step; }
 
-    /// One frame: the GUI's, then the schedule's run, which fails when a system does.
+    /// One frame: the schedule's run inside the GUI's frame; fails when a system does.
     Result<Unit, std::string> update();
 
     /// Updates until the application should close or an update fails.

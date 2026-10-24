@@ -2,21 +2,20 @@
 #define EDITOR_H
 
 #include "arch/ui_system/application.h"
-#include "arch/ui_system/menu_bar.h"
-#include "arch/ui_system/tree_view.h"
-#include "arch/ui_system/window.h"
-#include "editor/editor_camera.h"
+#include "arch/ui_system/view.h"
 #include "editor/inspector.h"
 #include "editor/transform_gizmo.h"
 #include "editor/viewport.h"
+#include "world/owned_by.h"
 #include "world/schedule.h"
 #include "world/world.h"
+
+#include <string>
 
 namespace vernon {
 namespace robotics {
 class Robot;
 }
-enum RobotSimState { BaseState, InSimState };
 
 enum class BasicObjectType {
     MeshPlane,
@@ -28,6 +27,32 @@ enum class BasicObjectType {
     MeshArrow,
     MeshDoubleArrow,
     MeshTorus
+};
+
+/// What the editor's view shows and its systems change, on the editor's own entity.
+struct EditorState {
+    GizmoOperation gizmo{GizmoOperation::Translate};
+    /// While simulating the editor takes no edits, and the viewport's keys only stop the simulation.
+    bool simulating{false};
+};
+
+/// The messages of the editor's view.
+struct CreateShape {
+    BasicObjectType type;
+};
+/// A model file to spawn, or a robot description to simulate.
+struct OpenFile {
+    std::string path;
+};
+struct SelectEntity {
+    world::Entity entity;
+};
+struct SetGizmo {
+    GizmoOperation operation;
+};
+/// The gizmo's drag of the selection.
+struct GizmoDragged {
+    GizmoDrag drag;
 };
 
 /// Renders the editor viewport from `camera` once per frame, after the other systems have moved the world.
@@ -45,92 +70,76 @@ private:
     world::Entity camera_;
 };
 
-/// Steps the physics of its world and lets each robot react to the contacts first. A robot's controller may reach any
-/// of the world, so the system is structural.
+/// Applies the messages of the editor's view and the input of its viewport: it spawns shapes and models, edits and
+/// selects entities, flies the camera, and starts and stops the simulation. It spawns, so it is structural.
+class EditorSystem : public world::System<EditorSystem, world::Structural> {
+public:
+    EditorSystem(world::World &world, EditorViewport &viewport, world::Entity camera, world::Entity editor);
+    Result<Unit, std::string> run(world::World &world, const world::Clock &clock);
+
+private:
+    Result<Unit, std::string> viewportInput(world::World &world, const ui::ViewportInput &input, f64 step);
+    /// The entity drawn under the input's pointer.
+    Result<Option<world::Entity>, std::string> entityAt(const ui::ViewportInput &input);
+
+    EditorViewport &viewport_;
+    world::Entity camera_;
+    world::Entity editor_;
+    world::EventCursor<ui::ViewportInput> inputs_;
+    world::EventCursor<CreateShape> shapes_;
+    world::EventCursor<OpenFile> files_;
+    world::EventCursor<SelectEntity> selections_;
+    world::EventCursor<SetGizmo> gizmos_;
+    world::EventCursor<GizmoDragged> drags_;
+    world::EventCursor<TransformEdited> edits_;
+};
+
+/// Steps the physics of its world while the editor simulates, and lets each robot react to the contacts first. It
+/// loads the robot of an opened description. A robot's controller may reach any of the world, so it is structural.
 class SimulationSystem : public world::System<SimulationSystem, world::Structural> {
 public:
     static constexpr world::Phase phase = world::Phase::Fixed;
 
-    explicit SimulationSystem(world::World &);
+    SimulationSystem(world::World &world, world::Entity editor);
     ~SimulationSystem() override;
-    void addRobot(std::unique_ptr<robotics::Robot> robot);
-    void simulatorBegin();
-    void simulatorStop();
     Result<Unit, std::string> run(world::World &world, const world::Clock &clock);
 
 private:
-    bool start_{false};
+    world::Entity editor_;
+    world::EventCursor<OpenFile> files_;
     std::vector<std::unique_ptr<robotics::Robot>> robots_;
+};
+
+using EditorViewReads =
+    world::Reads<const EditorState, const Selected, const world::Name, const world::OwnedBy, const ParentFromLocal,
+                 const WorldFromLocal, const MeshRenderer, const MeshResource, const MaterialResource, const CameraLens,
+                 const Sunlight, const physics::Joint, const physics::BodyInertia, const physics::Articulation>;
+
+/// The editor's windows: the toolbar and its menus, the scene hierarchy, the asset browser, the selected entity's
+/// properties, and the viewport with the gizmo of the selection.
+class EditorView : public ui::View<EditorView, EditorViewReads> {
+public:
+    EditorView(world::World &world, ui::Host &host, const EditorViewport &viewport, world::Entity camera,
+               world::Entity editor)
+        : View(world, host), viewport_(viewport), camera_(camera), editor_(editor) {}
+    Result<Unit, std::string> view(const Context &world, ui::Ui &ui);
+
+private:
+    void viewport(const Context &world, ui::Ui &ui, const EditorState &state,
+                  const std::vector<world::Entity> &selected);
+
+    const EditorViewport &viewport_;
+    world::Entity camera_;
+    world::Entity editor_;
 };
 
 class RobotSim : public Application {
 public:
     explicit RobotSim(bool vsync = true);
-    /// \brief setup camera, light and viewport for the world
-    void sceneSetup();
-    /// \brief load .urdf, .sdf file to scene
-    /// \param path: file path to load
-    void loadRobotDescriptionFile(const std::string &path);
-
-    /// Spawns the model file at `path` into the world.
-    void loadModelFile(const std::string &path);
-
-    /// \brief load project file to scene
-    /// \param path: file path to load
-    /// TODO: add vernon specific project description file, now we default use little dog
-    void loadProject();
-
-    /// \brief load basic geometry(Plane, Sphere, Cube, Cone, Cylinder, Curve, Arrow and DoubleArrow) to scene
-    /// \param type: basic enum object type
-    void createBasicGeometry(BasicObjectType type);
-
     ~RobotSim() override;
 
 private:
-    void inspect(world::Entity entity);
-    void buildHierarchy(world::Entity entity, TreeNode *parent_node);
-    void updateHierarchy();
-    /// \brief base state handler
-    RobotSimState mouseEventHandler(const MouseEvent &event);
-    RobotSimState keyboardEventHandler(const KeyboardEvent &event);
-
-    /// The entity drawn under `screen_pos`, a position in the viewport window.
-    Option<world::Entity> entityAt(const Eigen::Vector2f &screen_pos);
-    void selectEntity(const Eigen::Vector2f &screen_pos);
-    void addToSelection(const Eigen::Vector2f &screen_pos);
-
-    /// Flies the camera along `axis`, one of its own, at a rate proportional to its focus distance.
-    void cameraFly(const Eigen::Vector3d &axis);
-    void cameraTurn(const Eigen::Vector2f &screen_pos);
-    void cameraDolly(const Eigen::Vector2f &delta);
-    void cameraOrbit(const Eigen::Vector2f &screen_pos);
-    EditorCamera camera();
-    /// The viewport window's size, in the units of mouse positions.
-    std::array<f64, 2> visualExtent() const;
-    void openOptionMenu();
-    void closeOptionMenu();
-    void simulatorBegin();
-    void simulatorEnd();
-
-    Window *visual_window_{nullptr};
-    Window *property_window_{nullptr};
-    PopupMenu *menu_{nullptr};
-    // scene hierarchy tree
-    TreeNode *heirarchy_root_{nullptr};
-
-    FiniteStateMachine<RobotSimState> fsm_;
-
-    ViewportSystem *viewport_system_{nullptr};
-    SimulationSystem *simulation_system_{nullptr};
-
     world::World world_;
-    world::Entity camera_;
-
-    EntityInspector inspector_;
-    TransformGizmo gizmo_;
-
-    Eigen::Vector2f prev_cursor_pos;
-    Eigen::Vector2f cur_cursor_pos;
 };
 
 } // namespace vernon

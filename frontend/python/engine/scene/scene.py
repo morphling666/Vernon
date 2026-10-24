@@ -1,20 +1,22 @@
 import numpy as np
 from engine import api
-from engine.lib_loader import libvcore
-from engine.system import Clock, Phase, System
+from engine.application import GUI
+from engine.view import View, ViewportInput
 
 # The viewport's size until its window reports one.
 _INITIAL_EXTENT = api.Extent(width=1280, height=720)
 
 
-class SceneSystem(System):
-    """A world drawn into a viewer window from its camera, under a sun, once
-    the frame's other systems have moved it."""
+class SceneSystem(View):
+    """A world drawn from its camera, under a sun, into the viewport window
+    `name`, once the frame's other systems have moved it. The window's
+    `ViewportInput`s, keyed by `name`, go to its world."""
 
-    phase = Phase.Present
+    reads = (ViewportInput,)
 
-    def __init__(self, attach_gui):
-        super().__init__(api.world_create())
+    def __init__(self, gui: GUI, name: str = "Visualizer"):
+        super().__init__(api.world_create(), gui)
+        self.name = name
         sun = api.spawn_part(
             self.world,
             "sun",
@@ -30,14 +32,7 @@ class SceneSystem(System):
         self.viewport = api.viewport_create(
             self.world, _INITIAL_EXTENT, "cubemaps/skybox"
         )
-        self._window = libvcore.PyViewportWindow(
-            "Visualizer", attach_gui._impl, self.viewport
-        )
-
-    @property
-    def window(self):
-        """The viewer window, whose handlers get input while it has focus."""
-        return self._window
+        gui._impl.outlive(self.viewport)
 
     def set_camera(
         self,
@@ -62,5 +57,16 @@ class SceneSystem(System):
             api.CameraLens(vertical_fov=fov, z_near=near, z_far=far),
         )
 
-    def run(self, clock: Clock) -> None:
+    def view(self, ui) -> None:
+        for viewed in self.events(ViewportInput):
+            width, height = viewed.extent()
+            extent = api.viewport_extent(self.viewport)
+            if viewed.key == self.name and (
+                (width, height) != (extent.width, extent.height)
+            ):
+                api.viewport_resize(
+                    self.viewport, api.Extent(width=width, height=height)
+                )
         api.viewport_render(self.viewport, self.camera)
+        with ui.window(self.name, tab_bar=False, dock=True):
+            ui.viewport(self.name, self.viewport, f"fps: {ui.fps():.0f}")

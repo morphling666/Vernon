@@ -10,7 +10,7 @@ namespace {
 class EditorCameraTest : public testing::Test {
 protected:
     void SetUp() override {
-        world_.addView<TransformHierarchy>();
+        world_.addDerivation<TransformHierarchy>();
         camera_ = EditorCamera::spawn(world_, "camera", eye_, focus_, Eigen::Vector3d::UnitZ()).unwrap().entity();
     }
 

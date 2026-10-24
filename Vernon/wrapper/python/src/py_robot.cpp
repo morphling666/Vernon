@@ -1,6 +1,7 @@
 #include "py_robot.h"
 #include "api/generated/vernon_api_cpp.h"
 #include "py_allowed.h"
+#include "py_world.h"
 #include "robotics/robot_assets.h"
 #include "scene/transform_hierarchy.h"
 #include <stdexcept>
@@ -9,15 +10,11 @@ namespace vernon {
 
 PyRobot::PyRobot(const api::python::World *world) {
     if (world != nullptr) {
-        auto found = api::worldTable().find(world->handle().bits, "world");
-        if (!found) {
-            throw std::runtime_error(found.unwrap_err().message);
-        }
-        world_ = &found.unwrap().get();
+        world_ = &worldOf(*world);
         return;
     }
     own_world_ = std::make_unique<world::World>();
-    own_world_->addView<TransformHierarchy>();
+    own_world_->addDerivation<TransformHierarchy>();
     world_ = own_world_.get();
 }
 

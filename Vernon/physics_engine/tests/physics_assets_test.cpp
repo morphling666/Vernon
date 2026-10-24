@@ -320,7 +320,7 @@ protected:
     PhysicsAssetsTest() {
         const auto suffix = std::chrono::steady_clock::now().time_since_epoch().count();
         root_ = std::filesystem::temp_directory_path() / ("vernon_physics_assets_" + std::to_string(suffix));
-        world_.addView<TransformHierarchy>();
+        world_.addDerivation<TransformHierarchy>();
     }
     PhysicsAssetsTest(const PhysicsAssetsTest &) = delete;
     PhysicsAssetsTest &operator=(const PhysicsAssetsTest &) = delete;

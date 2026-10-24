@@ -1,8 +1,8 @@
 #ifndef VERNON_WORLD_TESTS_WORLD_OPS_H
 #define VERNON_WORLD_TESTS_WORLD_OPS_H
 
+#include "world/derivation.h"
 #include "world/trait.h"
-#include "world/view.h"
 #include "world/world.h"
 
 #include <algorithm>
@@ -73,7 +73,7 @@ struct Mirrored {
     i32 points{};
 };
 
-class Mirroring : public View<Mirroring, Reads<Health>, Writes<Mirrored>> {
+class Mirroring : public Derivation<Mirroring, Reads<Health>, Writes<Mirrored>> {
 public:
     explicit Mirroring(World &world) : health_(world.cursor<Health>()) {}
 
@@ -81,13 +81,13 @@ public:
         const Changes changes = context.changes(health_);
         for (const Entity entity : changes.removed) {
             if (context.alive(entity) && !context.has<Health>(entity)) {
-                context.remove<Mirrored>(entity).expect("a view writes the outputs of living entities");
+                context.remove<Mirrored>(entity).expect("a derivation writes the outputs of living entities");
             }
         }
         for (const auto *list : {&changes.added, &changes.changed}) {
             for (const Entity entity : *list) {
                 context.set(entity, Mirrored{context.get<Health>(entity)->get().points})
-                    .expect("a view writes the outputs of living entities");
+                    .expect("a derivation writes the outputs of living entities");
             }
         }
     }
@@ -112,10 +112,10 @@ private:
 /// Replays a byte stream as world operations against a model of every entity's components, and of the `Health` changes
 /// a cursor must report: destroying cascades down `Parent`, unlinks `Watches` and detaches `Follows`, relations reject
 /// dead targets and `Parent` cycles, a read reports what was added, written and removed since the previous one, and
-/// the `Healthy` members and `Mirrored` view stay current with no call to keep them so.
+/// the `Healthy` members and the `Mirrored` derived components stay current with no call to keep them so.
 class WorldOpRunner {
 public:
-    WorldOpRunner() { world_.addView<Mirroring>(); }
+    WorldOpRunner() { world_.addDerivation<Mirroring>(); }
 
     Result<Unit, std::string> run(const u8 *data, usize size) {
         ByteReader reader(data, size);

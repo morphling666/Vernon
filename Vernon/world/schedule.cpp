@@ -49,7 +49,7 @@ struct WorldReads {
     std::vector<std::string> types;
 };
 
-/// `reads` with, for each derived type, the inputs of its view, transitively.
+/// `reads` with, for each derived type, the inputs of its derivation, transitively.
 std::vector<std::string> expanded(const World *world, std::vector<std::string> reads) {
     for (usize at = 0; world != nullptr && at < reads.size(); ++at) {
         if (auto inputs = world->derivationInputs(reads[at])) {
@@ -69,7 +69,7 @@ Result<Unit, std::string> checkDerived(const SystemDeclaration &declared, const 
     }
     for (const std::string &type : declared.derived) {
         if (!world->derivationInputs(type)) {
-            return Err(declared.name + " reads " + type + ", which no view of its world derives");
+            return Err(declared.name + " reads " + type + ", which no derivation of its world derives");
         }
     }
     return Ok(unit);
@@ -125,8 +125,13 @@ Result<std::reference_wrapper<SystemBase>, std::string> Schedule::insert(std::un
             declared.reads.push_back(written);
         }
     }
-    if (declared.phase == Phase::Present && (declared.structural || !declared.writes.empty())) {
-        return Err(declared.name + " is a present system, which writes no component and creates no entity");
+    if (declared.phase == Phase::Present &&
+        (declared.structural || !declared.writes.empty() || !declared.publishes.empty())) {
+        return Err(declared.name +
+                   " is a present system, which writes no component, publishes no event and creates no " + "entity");
+    }
+    if (declared.structural && !declared.publishes.empty()) {
+        return Err(declared.name + " is structural, so it publishes every event and lists none");
     }
     if (declared.fixed_step && declared.phase != Phase::Fixed) {
         return Err(declared.name + " declares a fixed step but runs in the " + std::string(phaseName(declared.phase)) +
@@ -177,7 +182,7 @@ Result<Unit, std::string> Schedule::runIf(std::string target, SystemDeclaration 
         return Err(std::string("run conditions are added between runs, not during one"));
     }
     declaration.name = "the condition on " + target;
-    if (declaration.structural || !declaration.writes.empty()) {
+    if (declaration.structural || !declaration.writes.empty() || !declaration.publishes.empty()) {
         return Err(declaration.name + " writes, but a run condition only reads");
     }
     if (auto checked = checkDerived(declaration, world); !checked) {
@@ -299,7 +304,7 @@ Result<std::vector<usize>, std::string> Schedule::plan(const std::vector<Entry *
                                               (between->world == nullptr || between->world == world);
                                    });
             };
-            // The first type `writer` writes that `reader` reads on the writer's world.
+            // The first type `writer` writes, or event name it publishes, that `reader` reads on the writer's world.
             const auto written = [&](const Entry &writer, usize reader) -> Option<std::string> {
                 if (writer.world == nullptr || barred(writer.world)) {
                     return none;
@@ -308,6 +313,9 @@ Result<std::vector<usize>, std::string> Schedule::plan(const std::vector<Entry *
                     if (read.world == writer.world) {
                         if (auto type = common(writer.declaration.writes, read.types)) {
                             return type;
+                        }
+                        if (auto name = common(writer.declaration.publishes, read.types)) {
+                            return name;
                         }
                     }
                 }
@@ -524,7 +532,8 @@ bool unrestricted(const RunningSystem &running, const World &world) {
     return running.declaration->structural && (running.world == nullptr || running.world == &world);
 }
 
-Result<Unit, std::string> checkDeclared(const World &world, std::string_view type, bool write) {
+Result<Unit, std::string> checkDeclared(const World &world, std::string_view type,
+                                        std::vector<std::string> SystemDeclaration::*list, std::string_view verb) {
     if (!running_system || unrestricted(*running_system, world)) {
         return Ok(unit);
     }
@@ -532,8 +541,8 @@ Result<Unit, std::string> checkDeclared(const World &world, std::string_view typ
     if (running_system->world != &world) {
         return Err(declared.name + " reaches a world it does not run on");
     }
-    if (!contains(write ? declared.writes : declared.reads, type)) {
-        return Err(declared.name + (write ? " writes " : " reads ") + std::string(type) + " without declaring it");
+    if (!contains(declared.*list, type)) {
+        return Err(declared.name + " " + std::string(verb) + " " + std::string(type) + " without declaring it");
     }
     return Ok(unit);
 }
@@ -541,11 +550,15 @@ Result<Unit, std::string> checkDeclared(const World &world, std::string_view typ
 } // namespace
 
 Result<Unit, std::string> checkRead(const World &world, std::string_view type) {
-    return checkDeclared(world, type, false);
+    return checkDeclared(world, type, &SystemDeclaration::reads, "reads");
 }
 
 Result<Unit, std::string> checkWrite(const World &world, std::string_view type) {
-    return checkDeclared(world, type, true);
+    return checkDeclared(world, type, &SystemDeclaration::writes, "writes");
+}
+
+Result<Unit, std::string> checkPublish(const World &world, std::string_view name) {
+    return checkDeclared(world, name, &SystemDeclaration::publishes, "publishes");
 }
 
 Result<Unit, std::string> checkStructural(const World &world) {

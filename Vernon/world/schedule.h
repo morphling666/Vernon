@@ -50,7 +50,9 @@ struct SystemDeclaration {
     Option<Duration> fixed_step;
     std::vector<std::string> reads;
     std::vector<std::string> writes;
-    /// The derived types among `reads`, each of which a view of the system's world must derive.
+    /// The event names it publishes; reads lists those it reads. Systems publishing one name do not conflict.
+    std::vector<std::string> publishes;
+    /// The derived types among `reads`, each of which a derivation of the system's world must derive.
     std::vector<std::string> derived;
     bool structural{false};
     /// The sets the system is in.
@@ -113,8 +115,8 @@ template <typename... Cs> std::vector<std::string> derivedNames(Reads<Cs...>) {
 /// the components `R` and `W` list and writes those of `W`, facts only. With `R` being `Structural`, `run` takes the
 /// whole `World &` instead. `Self` may declare `static constexpr Phase phase`, `Frame` by default, `using In`, `After`
 /// and `Before`; a `Fixed` one may pass its step to the constructor, the schedule's by default. A
-/// schedule builds it from its world and the arguments `add` passes, so its constructor opens its cursors as a view's
-/// does.
+/// schedule builds it from its world and the arguments `add` passes, so its constructor opens its cursors as a
+/// derivation's does.
 template <typename Self, typename R, typename W = Writes<>> class System : public SystemBase {
 public:
     using Context = std::conditional_t<std::is_same_v<R, Structural>, World, Access<R, W>>;
@@ -133,6 +135,7 @@ public:
         } else {
             declared.reads = Context::readNames();
             declared.writes = Context::writeNames();
+            declared.publishes = Context::publishNames();
             declared.derived = detail::derivedNames(R{});
         }
         declared.sets = detail::names(typename detail::InOf<Self>::type{});
@@ -167,7 +170,7 @@ struct ScheduleOptions {
 
 /// Runs systems on their worlds over time, in an order derived from what they declare: within a phase, explicit orders
 /// (`After`, `Before`, `orderSets`) first, then a system writing a type runs before every system reading it, reading a
-/// derived type reading its view's inputs and a system reading what its run conditions read, and systems nothing
+/// derived type reading its derivation's inputs and a system reading what its run conditions read, and systems nothing
 /// orders run in the order added. A world is used by one schedule at a time.
 class Schedule {
 public:
@@ -177,7 +180,7 @@ public:
     ~Schedule();
 
     /// Adds system `S`, built from `world` and `args`, to run on `world`. Fails, adding nothing, when it reads a
-    /// derived type no view of the world derives, or when it writes a type another system of its phase writes, or
+    /// derived type no derivation of the world derives, or when it writes a type another system of its phase writes, or
     /// closes a cycle, unless `After` orders them; the message names the systems.
     template <typename S, typename... Args>
     Result<std::reference_wrapper<S>, std::string> add(World &world, Args &&...args) {
@@ -212,7 +215,7 @@ public:
     /// Runs the system or set `Target`, including systems added later, only while `condition`, a pure function over
     /// an `Access<R>` of `world`, holds, each time one of its systems would run; a skipped `Fixed` system's step is
     /// consumed. The condition orders as one more read of each system it guards. Fails, adding nothing, when it reads
-    /// a derived type no view of `world` derives, or its reads close a cycle.
+    /// a derived type no derivation of `world` derives, or its reads close a cycle.
     template <typename Target, typename R, typename F> Result<Unit, std::string> runIf(World &world, F condition) {
         using Context = Access<R, Writes<>>;
         SystemDeclaration declaration;
@@ -288,6 +291,8 @@ Option<RunningSystem> runningSystem();
 /// is structural on that world.
 Result<Unit, std::string> checkRead(const World &world, std::string_view type);
 Result<Unit, std::string> checkWrite(const World &world, std::string_view type);
+/// Whether the running system, if any, may publish the events named `name` on `world`.
+Result<Unit, std::string> checkPublish(const World &world, std::string_view name);
 /// Whether the running system, if any, may create and destroy entities of `world`: it is structural on that world.
 Result<Unit, std::string> checkStructural(const World &world);
 /// Whether the running system, if any, may act outside the process: it is a present or structural system.

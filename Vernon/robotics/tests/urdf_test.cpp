@@ -77,7 +77,7 @@ RobotSources primitiveSources() {
 
 class URDFTest : public AppTestEnvironment {
 protected:
-    URDFTest() { world_.addView<TransformHierarchy>(); }
+    URDFTest() { world_.addDerivation<TransformHierarchy>(); }
 
     std::unique_ptr<Robot> spawn(const std::filesystem::path &path) {
         auto root = spawnRobot(world_, path);

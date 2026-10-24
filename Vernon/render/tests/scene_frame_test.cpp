@@ -31,8 +31,8 @@ protected:
     static constexpr std::array<u32, 2> extent{512, 384};
 
     void SetUp() override {
-        world_.addView<TransformHierarchy>();
-        world_.addView<RenderProxies>();
+        world_.addDerivation<TransformHierarchy>();
+        world_.addDerivation<RenderProxies>();
         const Eigen::Vector3d eye(0.0, 2.0, 6.0);
         camera_ = place(lookingAlong(eye, Eigen::Vector3d(0.0, 1.0, 0.0) - eye));
         ASSERT_TRUE(world_.set(camera_, CameraLens{}));

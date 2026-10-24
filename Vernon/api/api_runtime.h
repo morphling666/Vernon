@@ -31,7 +31,7 @@ struct Failure {
 
 using Outcome = Result<Unit, Failure>;
 
-/// A component as a system declares it: the type name schedules order systems by, and whether a view derives it.
+/// A component as a system declares it: the type name schedules order systems by, and whether a derivation derives it.
 struct BoundComponent {
     std::string type;
     bool derived{false};

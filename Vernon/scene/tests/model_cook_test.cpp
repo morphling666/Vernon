@@ -73,7 +73,7 @@ void addModel(const TemporaryRoot &source, const std::string &directory, const s
 
 class ModelCookTest : public ::testing::Test {
 protected:
-    ModelCookTest() { world_.addView<TransformHierarchy>(); }
+    ModelCookTest() { world_.addDerivation<TransformHierarchy>(); }
 
     void SetUp() override {
         asset::AssetServiceConfig config;

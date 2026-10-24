@@ -91,17 +91,18 @@ void scaleEntities(world::World &world, const std::vector<world::Entity> &entiti
     }
 }
 
-void TransformGizmo::manipulate(world::World &world, const render::FrameView &view,
-                                const std::vector<world::Entity> &selection, const Eigen::AlignedBox2f &rect) const {
-    if (selection.empty() || !world.alive(selection.back())) {
-        return;
+void dragEntities(world::World &world, const std::vector<world::Entity> &entities, const GizmoDrag &drag) {
+    if (const auto *motion = std::get_if<Rigid>(&drag.change)) {
+        moveEntities(world, entities, *motion);
+    } else {
+        scaleEntities(world, entities, std::get<Eigen::Vector3d>(drag.change));
     }
-    const auto world_from_pivot = world.get<WorldFromLocal>(selection.back());
-    if (!world_from_pivot) {
-        return;
-    }
+}
+
+Option<GizmoDrag> manipulateGizmo(GizmoOperation operation, const SpaceTransform &world_from_pivot,
+                                  const render::FrameView &view, const Eigen::AlignedBox2f &rect) {
     // The view is camera-relative, so the handles are too: f32 then only holds offsets from the camera.
-    Eigen::Matrix4d camera_from_pivot = utils::matrix(world_from_pivot->get().transform);
+    Eigen::Matrix4d camera_from_pivot = utils::matrix(world_from_pivot);
     camera_from_pivot.block<3, 1>(0, 3) -= view.position;
     const Eigen::Matrix4f pivot = camera_from_pivot.cast<f32>();
     Eigen::Matrix4f moved = pivot;
@@ -109,33 +110,34 @@ void TransformGizmo::manipulate(world::World &world, const render::FrameView &vi
     ImGuizmo::SetRect(rect.min().x(), rect.min().y(), rect.sizes().x(), rect.sizes().y());
     ImGuizmo::SetOrthographic(false);
     // Scale handles always work in the pivot's own axes; translation and rotation in world axes.
-    if (!ImGuizmo::Manipulate(view.view.data(), view.projection.data(), imguizmoOperation(operation_), ImGuizmo::WORLD,
+    if (!ImGuizmo::Manipulate(view.view.data(), view.projection.data(), imguizmoOperation(operation), ImGuizmo::WORLD,
                               moved.data())) {
-        return;
+        return none;
     }
-    if (operation_ == GizmoOperation::Scale) {
-        scaleEntities(world, selection,
-                      moved.topLeftCorner<3, 3>()
-                          .colwise()
-                          .norm()
-                          .transpose()
-                          .cwiseQuotient(pivot.topLeftCorner<3, 3>().colwise().norm().transpose())
-                          .cast<f64>());
-        return;
+    if (operation == GizmoOperation::Scale) {
+        const Eigen::Vector3d factors = moved.topLeftCorner<3, 3>()
+                                            .colwise()
+                                            .norm()
+                                            .transpose()
+                                            .cwiseQuotient(pivot.topLeftCorner<3, 3>().colwise().norm().transpose())
+                                            .cast<f64>();
+        return GizmoDrag{factors};
     }
     const Eigen::Matrix4d delta = moved.cast<f64>() * pivot.cast<f64>().inverse();
     auto rotation = utils::Rotation<f64, 3>::nearest(delta.topLeftCorner<3, 3>());
     if (!rotation) {
-        return;
+        return none;
     }
     // A motion about the camera is the same rotation about the world origin, translated by what it does to the camera.
     const Eigen::Vector3d translation =
         delta.block<3, 1>(0, 3) + view.position - (rotation.unwrap().matrix() * view.position);
-    if (auto motion = Rigid::from(std::move(rotation).unwrap(), translation)) {
-        moveEntities(world, selection, motion.unwrap());
+    auto motion = Rigid::from(std::move(rotation).unwrap(), translation);
+    if (!motion) {
+        return none;
     }
+    return GizmoDrag{std::move(motion).unwrap()};
 }
 
-bool TransformGizmo::holdsMouse() { return ImGuizmo::IsOver(); }
+bool gizmoHoldsMouse() { return ImGuizmo::IsOver(); }
 
 } // namespace vernon

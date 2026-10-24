@@ -1,9 +1,9 @@
 from engine.robotics.robot import ArticulationSimBody, Robot
 from engine.serializer import ParamField
-from engine.system import Clock, Phase, System
+from engine.system import Clock, Event, Phase, System
 
 
-class TestEvent:
+class TestEvent(Event):
     def __init__(self, value):
         self.value = value
 
@@ -25,9 +25,10 @@ class SimpleRobot(Robot):
 # @HotReload.register
 class SimpleSystem(System):
     phase = Phase.Fixed
+    publishes = (TestEvent,)
 
-    def __init__(self, robot):
-        super().__init__()
+    def __init__(self, robot, world):
+        super().__init__(world)
         self._num = 0
         self._robot = robot
         self._name = self._robot.name
@@ -36,3 +37,14 @@ class SimpleSystem(System):
         self._num += 1
         self.publish(TestEvent(self._num))
         self._robot.name = f"{self._name}_{self._num}"
+
+
+class EventPrinter(System):
+    """Prints the events the simple system publishes, once per frame."""
+
+    phase = Phase.Present
+    reads = (TestEvent,)
+
+    def run(self, clock: Clock) -> None:
+        for event in self.events(TestEvent):
+            print(f"event value={event.value}")

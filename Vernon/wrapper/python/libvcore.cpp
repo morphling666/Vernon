@@ -2,16 +2,16 @@
 #include "arch/ui_system/device_input.h"
 #include "src/py_animated_model.h"
 #include "src/py_asset.h"
-#include "src/py_event.h"
+#include "src/py_events.h"
 #include "src/py_gui.h"
 #include "src/py_landscape.h"
 #include "src/py_planet_actor.h"
 #include "src/py_robot.h"
-#include "src/py_ui_element.h"
-#include "src/py_viewport_window.h"
+#include "src/py_ui.h"
 #include "utils/types.h"
 #include <nanobind/eigen/dense.h>
 #include <nanobind/nanobind.h>
+#include <nanobind/stl/array.h>
 #include <nanobind/stl/function.h>
 #include <nanobind/stl/optional.h>
 #include <nanobind/stl/string.h>
@@ -201,37 +201,65 @@ NB_MODULE(libvcore, m) {
         .value("MiddleButton", vn::MiddleButton)
         .export_values();
 
-    nb::enum_<vn::DeviceAction>(m, "DeviceAction")
-        .value("NoAction", vn::NoAction)
-        .value("MousePress", vn::MousePress)
-        .value("MouseMove", vn::MouseMove)
-        .value("MouseRelease", vn::MouseRelease)
-        .value("KeyPress", vn::KeyPress)
-        .value("KeyRelease", vn::KeyRelease)
-        .value("WheelMove", vn::WheelMove)
-        .value("ActionTrigger", vn::ActionTrigger)
-        .export_values();
-
     vn::api::python::bindGenerated(m.def_submodule("api", "The Engine C API."));
 
-    nb::class_<vn::MouseEvent>(m, "MouseEvent")
-        .def_ro("modifiers", &vn::MouseEvent::modifiers)
-        .def_ro("buttons", &vn::MouseEvent::buttons)
-        .def_ro("action", &vn::MouseEvent::action)
-        .def("x", &vn::MouseEvent::x)
-        .def("y", &vn::MouseEvent::y);
-
-    nb::class_<vn::KeyboardEvent>(m, "KeyboardEvent")
-        .def_ro("modifiers", &vn::KeyboardEvent::modifiers)
-        .def_ro("key", &vn::KeyboardEvent::key)
-        .def_ro("action", &vn::KeyboardEvent::action);
-
-    nb::class_<vn::WheelEvent>(m, "WheelEvent").def("x", &vn::WheelEvent::x).def("y", &vn::WheelEvent::y);
-    nb::class_<vn::PyEventBundle>(m, "PyEventBundle")
-        .def(nb::init<>())
-        .def("subscribe", &vn::PyEventBundle::subscribe)
-        .def("publish", &vn::PyEventBundle::publish)
-        .def("unsubscribe", &vn::PyEventBundle::unsubscribe);
+    nb::class_<vn::ui::ViewportInput>(m, "ViewportInput")
+        .def_ro("key", &vn::ui::ViewportInput::key)
+        .def_ro("size", &vn::ui::ViewportInput::size)
+        .def_ro("scale", &vn::ui::ViewportInput::scale)
+        .def_ro("pointer", &vn::ui::ViewportInput::pointer)
+        .def_ro("pointer_delta", &vn::ui::ViewportInput::pointer_delta)
+        .def_ro("modifiers", &vn::ui::ViewportInput::modifiers)
+        .def_ro("wheel", &vn::ui::ViewportInput::wheel)
+        .def_ro("keys_down", &vn::ui::ViewportInput::keys_down)
+        .def_ro("keys_pressed", &vn::ui::ViewportInput::keys_pressed)
+        .def_ro("keys_released", &vn::ui::ViewportInput::keys_released)
+        .def("extent", &vn::ui::ViewportInput::extent)
+        .def("down", &vn::ui::ViewportInput::down, nb::arg("button"))
+        .def("pressed", &vn::ui::ViewportInput::pressed, nb::arg("button"))
+        .def("released", &vn::ui::ViewportInput::released, nb::arg("button"))
+        .def("key_down", &vn::ui::ViewportInput::keyDown, nb::arg("key"))
+        .def("key_pressed", &vn::ui::ViewportInput::keyPressed, nb::arg("key"))
+        .def("key_released", &vn::ui::ViewportInput::keyReleased, nb::arg("key"))
+        // The name Python systems declare reading them by.
+        .def_prop_ro_static("event_name", [](nb::handle) { return vn::world::typeName<vn::ui::ViewportInput>(); });
+    nb::class_<vn::PyViewportInputCursor>(m, "ViewportInputCursor")
+        .def(nb::init<const vn::api::python::World &>(), nb::arg("world"))
+        .def("read", &vn::PyViewportInputCursor::read);
+    nb::class_<vn::PyScope>(m, "UiScope")
+        .def("__enter__", &vn::PyScope::enter)
+        .def("__exit__", [](vn::PyScope &scope, nb::args) { scope.exit(); });
+    nb::class_<vn::PyUi>(m, "Ui")
+        // The builder draws into the GUI's host and queues messages for the world.
+        .def(nb::init<vn::PyGUI &, const vn::api::python::World &>(), nb::arg("gui"), nb::arg("world"),
+             nb::keep_alive<1, 2>(), nb::keep_alive<1, 3>())
+        // A scope closes its container through the builder, so it keeps the builder.
+        .def(
+            "window",
+            [](vn::PyUi &ui, const std::string &title, bool title_bar, bool tab_bar, bool scrollbar, bool menu_bar,
+               bool dock) {
+                return ui.window(title, vn::ui::WindowOptions{title_bar, tab_bar, scrollbar, menu_bar, dock});
+            },
+            nb::arg("title"), nb::arg("title_bar") = true, nb::arg("tab_bar") = true, nb::arg("scrollbar") = true,
+            nb::arg("menu_bar") = false, nb::arg("dock") = false, nb::keep_alive<0, 1>())
+        .def("panel", &vn::PyUi::panel, nb::arg("key"), nb::keep_alive<0, 1>())
+        .def("tree", &vn::PyUi::tree, nb::arg("key"), nb::arg("label"), nb::arg("open") = true,
+             nb::arg("framed") = false, nb::arg("leaf") = false, nb::arg("selected") = false,
+             nb::arg("clicked") = nb::none(), nb::keep_alive<0, 1>())
+        .def("menu_bar", &vn::PyUi::menuBar, nb::keep_alive<0, 1>())
+        .def("menu", &vn::PyUi::menu, nb::arg("label"), nb::keep_alive<0, 1>())
+        .def("menu_item", &vn::PyUi::menuItem, nb::arg("label"), nb::arg("shortcut") = "",
+             nb::arg("chosen") = nb::none())
+        .def("text", &vn::PyUi::text, nb::arg("content"))
+        .def("button", &vn::PyUi::button, nb::arg("key"), nb::arg("label"), nb::arg("clicked"))
+        .def("input_float3", &vn::PyUi::inputFloat3, nb::arg("key"), nb::arg("label"), nb::arg("value"),
+             nb::arg("edited"))
+        .def("viewport", &vn::PyUi::viewport, nb::arg("key"), nb::arg("viewport"), nb::arg("overlay") = "",
+             nb::arg("pointer_taken") = false)
+        .def("image", &vn::PyUi::image, nb::arg("asset"), nb::arg("min"), nb::arg("max"))
+        .def("fill", &vn::PyUi::fill, nb::arg("color"))
+        .def("same_line", &vn::PyUi::sameLine)
+        .def("fps", &vn::PyUi::fps);
     nb::class_<vn::PyRobot>(m, "PyRobot")
         // The world must outlive the robot, which destroys its entities in it.
         .def(nb::init<const vn::api::python::World *>(), nb::arg("world").none() = nb::none(), nb::keep_alive<1, 2>())
@@ -276,33 +304,17 @@ NB_MODULE(libvcore, m) {
         .def("update", &vn::PyAnimatedModel::update, nb::arg("seconds"));
     nb::class_<vn::PyGUI>(m, "PyGUI")
         .def(nb::init<>())
-        .def("addChild", &vn::PyGUI::addChild)
         .def("shouldClose", &vn::PyGUI::shouldClose)
-        .def("update", &vn::PyGUI::update)
-        .def("postUpdate", &vn::PyGUI::postUpdate);
-    nb::class_<vn::PyUIElement>(m, "PyUIElement")
-        .def("handle", &vn::PyUIElement::handle)
-        .def("setMouseEventHandler", &vn::PyUIElement::setMouseEventHandler)
-        .def("setKeyboardEventHandler", &vn::PyUIElement::setKeyboardEventHandler)
-        .def("setWheelEventHandler", &vn::PyUIElement::setWheelEventHandler)
-        .def("addImage", &vn::PyUIElement::addImage)
-        .def("addColor", &vn::PyUIElement::addColor)
-        .def("clearVisual", &vn::PyUIElement::clearVisual);
-    nb::class_<vn::PyText, vn::PyUIElement>(m, "PyText")
-        .def(nb::init<std::string, vn::PyGUI *>())
-        .def("setContent", &vn::PyText::setContent);
-    nb::class_<vn::PyButton, vn::PyUIElement>(m, "PyButton").def(nb::init<std::string, vn::PyGUI *>());
-    nb::class_<vn::PyWindow, vn::PyUIElement>(m, "PyWindow").def(nb::init<std::string, vn::PyGUI *>());
-    nb::class_<vn::PyWidget, vn::PyUIElement>(m, "PyWidget").def(nb::init<std::string, vn::PyGUI *>());
-    nb::class_<vn::PyViewportWindow, vn::PyUIElement>(m, "PyViewportWindow")
-        // The window keeps the viewport it shows, and the viewport the GUI, so the viewport's GPU state goes before
-        // the GUI's application shuts the graphics runtime down.
-        .def(nb::init<std::string, vn::PyGUI *, const vn::api::python::Viewport &>(), nb::arg("name"), nb::arg("gui"),
-             nb::arg("viewport"), nb::keep_alive<1, 4>(), nb::keep_alive<4, 3>());
+        // A viewport's GPU state must go before the GUI's application shuts the graphics runtime down.
+        .def("outlive", [](vn::PyGUI &, nb::handle) {}, nb::arg("resource"), nb::keep_alive<2, 1>());
     nb::enum_<vn::world::Phase>(m, "Phase")
         .value("Fixed", vn::world::Phase::Fixed)
         .value("Frame", vn::world::Phase::Frame)
         .value("Present", vn::world::Phase::Present);
+    m.def("publishEvent", &vn::publishEvent, nb::arg("world"), nb::arg("name"), nb::arg("event"));
+    nb::class_<vn::PyEventCursor>(m, "EventCursor")
+        .def(nb::init<const vn::api::python::World &, const std::string &>(), nb::arg("world"), nb::arg("name"))
+        .def("read", &vn::PyEventCursor::read);
     nb::class_<vn::PySystemDeclaration>(m, "PySystemDeclaration")
         .def(nb::init<>())
         .def_rw("name", &vn::PySystemDeclaration::name)
@@ -310,6 +322,8 @@ NB_MODULE(libvcore, m) {
         .def_rw("fixed_step", &vn::PySystemDeclaration::fixed_step)
         .def_rw("reads", &vn::PySystemDeclaration::reads)
         .def_rw("writes", &vn::PySystemDeclaration::writes)
+        .def_rw("event_reads", &vn::PySystemDeclaration::event_reads)
+        .def_rw("publishes", &vn::PySystemDeclaration::publishes)
         .def_rw("structural", &vn::PySystemDeclaration::structural)
         .def_rw("sets", &vn::PySystemDeclaration::sets)
         .def_rw("after", &vn::PySystemDeclaration::after)

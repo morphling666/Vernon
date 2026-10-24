@@ -2,7 +2,7 @@
 #define VERNON_SCENE_TRANSFORM_HIERARCHY_H
 
 #include "utils/typed_transform.hpp"
-#include "world/view.h"
+#include "world/derivation.h"
 #include "world/world.h"
 
 #include <string_view>
@@ -46,7 +46,7 @@ template <typename Kind> ConstOptionRef<Kind> transformAs(const SpaceTransform &
 /// Keeps every `WorldFromLocal` the composition of the `ParentFromLocal`s up the spatial parents. An entity is placed,
 /// having a world transform, when it has a parent-from-local transform and its parent, if it has one, is placed.
 class TransformHierarchy
-    : public world::View<TransformHierarchy, world::Reads<ParentFromLocal>, world::Writes<WorldFromLocal>> {
+    : public world::Derivation<TransformHierarchy, world::Reads<ParentFromLocal>, world::Writes<WorldFromLocal>> {
 public:
     explicit TransformHierarchy(world::World &world);
 

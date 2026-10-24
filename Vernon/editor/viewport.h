@@ -8,11 +8,10 @@
 #include <array>
 #include <memory>
 #include <string>
-#include <vector>
 
 namespace vernon {
 
-/// The editor's view of a world: a scene viewport that outlines the selected entities and the entities they own. The
+/// The editor's view of a world: a scene viewport that outlines the `Selected` entities and the entities they own. The
 /// world must outlive it.
 class EditorViewport {
 public:
@@ -34,23 +33,13 @@ public:
     /// See `SceneViewport::pick`.
     Result<Option<world::Entity>, std::string> pick(std::array<u32, 2> pixel) { return viewport_->pick(pixel); }
 
-    /// The selected entities that are alive, the last selected last: a destroyed entity leaves the selection.
-    std::vector<world::Entity> selection() const;
-    /// Selects the living ones of `entities`.
-    void setSelection(const std::vector<world::Entity> &entities);
-    /// Appends `entity`, or moves it to the end if it is selected already; a dead one is ignored.
-    void addToSelection(world::Entity entity);
-
     /// Checks the bridge and the frame graph against the tables as last synchronized.
     Result<Unit, std::string> validate() const { return viewport_->validate(); }
 
 private:
-    EditorViewport(world::World &world, std::unique_ptr<SceneViewport> viewport);
+    explicit EditorViewport(std::unique_ptr<SceneViewport> viewport);
 
-    world::World &world_;
     std::unique_ptr<SceneViewport> viewport_;
-    // Each living entity here holds a `Selected`, which outlines it.
-    std::vector<world::Entity> selection_;
 };
 
 } // namespace vernon

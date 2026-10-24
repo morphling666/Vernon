@@ -23,7 +23,7 @@ Rotation about(const Vector &axis, f64 radians) {
 
 class TransformHierarchyTest : public ::testing::Test {
 protected:
-    TransformHierarchyTest() { world_.addView<TransformHierarchy>(); }
+    TransformHierarchyTest() { world_.addDerivation<TransformHierarchy>(); }
 
     Entity spawn(SpaceTransform parent_from_local, Entity parent = {}) {
         const Entity entity = world_.create();

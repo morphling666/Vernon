@@ -141,7 +141,7 @@ SkeletonAsset leg() {
 
 class ModelAssetsTest : public ::testing::Test {
 protected:
-    ModelAssetsTest() { world_.addView<TransformHierarchy>(); }
+    ModelAssetsTest() { world_.addDerivation<TransformHierarchy>(); }
 
     void SetUp() override {
         asset::AssetServiceConfig config;

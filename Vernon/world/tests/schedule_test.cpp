@@ -1,5 +1,5 @@
+#include "world/derivation.h"
 #include "world/schedule.h"
-#include "world/view.h"
 #include "world/world.h"
 
 #include <gtest/gtest.h>
@@ -24,7 +24,7 @@ struct Boosted {
     i32 points{};
 };
 
-class Boosting : public View<Boosting, Reads<Vigor>, Writes<Boosted>> {
+class Boosting : public Derivation<Boosting, Reads<Vigor>, Writes<Boosted>> {
 public:
     explicit Boosting(World &world) : vigor_(world.cursor<Vigor>()) {}
 
@@ -171,6 +171,45 @@ private:
     std::function<void(World *)> body_;
 };
 
+struct Hit {
+    i32 strength{};
+};
+
+template <i32 Strength> class Swinging : public System<Swinging<Strength>, Reads<>, Writes<Events<Hit>>> {
+public:
+    using Context = typename System<Swinging<Strength>, Reads<>, Writes<Events<Hit>>>::Context;
+    explicit Swinging(World &) {}
+    Result<Unit, std::string> run(Context &context, const Clock &) {
+        context.publish(Hit{Strength});
+        return Ok(unit);
+    }
+};
+
+class FixedSwinging : public System<FixedSwinging, Reads<>, Writes<Events<Hit>>> {
+public:
+    static constexpr Phase phase = Phase::Fixed;
+    explicit FixedSwinging(World &) : System(Duration{0.25}) {}
+    Result<Unit, std::string> run(Context &context, const Clock &) {
+        context.publish(Hit{9});
+        return Ok(unit);
+    }
+};
+
+template <i32 Tag> class HitCounting : public System<HitCounting<Tag>, Reads<const Events<Hit>>> {
+public:
+    using Context = typename System<HitCounting<Tag>, Reads<const Events<Hit>>>::Context;
+    HitCounting(World &world, std::vector<i32> &seen) : hits_(world.eventCursor<Hit>()), seen_(&seen) {}
+    Result<Unit, std::string> run(Context &context, const Clock &) {
+        context.events(hits_, [this](const Hit &hit) { seen_->push_back(hit.strength); });
+        return Ok(unit);
+    }
+
+private:
+    EventCursor<Hit> hits_;
+    std::vector<i32> *seen_;
+};
+using HitCounter = HitCounting<0>;
+
 template <typename S> std::string ran(f64 time) { return typeName<S>() + "@" + std::to_string(time); }
 
 TEST(ScheduleTest, WritersRunBeforeReadersWhateverTheOrderAdded) {
@@ -183,9 +222,9 @@ TEST(ScheduleTest, WritersRunBeforeReadersWhateverTheOrderAdded) {
     EXPECT_EQ(log, (Log{ran<VigorWriter>(0.5), ran<VigorReader>(0.5)}));
 }
 
-TEST(ScheduleTest, ReadingADerivedTypeReadsItsViewsInputs) {
+TEST(ScheduleTest, ReadingADerivedTypeReadsItsDerivationsInputs) {
     World world({1});
-    world.addView<Boosting>();
+    world.addDerivation<Boosting>();
     Schedule schedule;
     Log log;
     ASSERT_TRUE(schedule.add<BoostedReader>(world, log));
@@ -194,14 +233,14 @@ TEST(ScheduleTest, ReadingADerivedTypeReadsItsViewsInputs) {
               (std::vector<std::string>{typeName<VigorWriter>(), typeName<BoostedReader>()}));
 }
 
-TEST(ScheduleTest, ADerivedReadNeedsAViewDerivingIt) {
+TEST(ScheduleTest, ADerivedReadNeedsADerivationDerivingIt) {
     World world({1});
     Schedule schedule;
     Log log;
     auto added = schedule.add<BoostedReader>(world, log);
     ASSERT_FALSE(added);
-    EXPECT_EQ(added.unwrap_err(),
-              typeName<BoostedReader>() + " reads " + typeName<Boosted>() + ", which no view of its world derives");
+    EXPECT_EQ(added.unwrap_err(), typeName<BoostedReader>() + " reads " + typeName<Boosted>() +
+                                      ", which no derivation of its world derives");
     EXPECT_TRUE(schedule.order(Phase::Frame).empty());
 }
 
@@ -417,6 +456,93 @@ TEST(ScheduleTest, ARunConditionIsCheckedAsAReadOnlySystem) {
     EXPECT_EQ(refused.unwrap_err(), condition + " writes, but a run condition only reads");
 }
 
+TEST(EventsTest, EventsAreKeptUntilEveryOpenCursorReadThem) {
+    World world({1});
+    world.publish(Hit{0});
+    auto first = world.eventCursor<Hit>();
+    std::vector<i32> seen;
+    const auto record = [&](const Hit &hit) { seen.push_back(hit.strength); };
+    {
+        auto second = world.eventCursor<Hit>();
+        world.publish(Hit{1});
+        world.publish(Hit{2});
+        EXPECT_EQ(world.events(first, record), 2U);
+        ASSERT_TRUE(world.validate());
+        // An event published while reading comes in the next read.
+        world.events(second, [&](const Hit &hit) {
+            record(hit);
+            if (hit.strength == 1) {
+                world.publish(Hit{3});
+            }
+        });
+        EXPECT_EQ(world.events(second, record), 1U);
+        ASSERT_TRUE(world.validate());
+    }
+    EXPECT_EQ(world.events(first, record), 1U);
+    EXPECT_EQ(seen, (std::vector<i32>{1, 2, 1, 2, 3, 3}));
+    EXPECT_TRUE(world.validate());
+}
+
+TEST(ScheduleTest, PublishersRunBeforeTheReadersOfTheirEvents) {
+    World world({1});
+    Schedule schedule;
+    std::vector<i32> seen;
+    ASSERT_TRUE(schedule.add<HitCounter>(world, seen));
+    ASSERT_TRUE(schedule.add<Swinging<1>>(world));
+    ASSERT_TRUE(schedule.add<Swinging<2>>(world));
+    ASSERT_TRUE(schedule.add<FixedSwinging>(world));
+    EXPECT_EQ(schedule.order(Phase::Frame),
+              (std::vector<std::string>{typeName<Swinging<1>>(), typeName<Swinging<2>>(), typeName<HitCounter>()}));
+    ASSERT_TRUE(schedule.run(Duration{0.5}));
+    EXPECT_EQ(seen, (std::vector<i32>{9, 9, 1, 2}));
+}
+
+TEST(ScheduleTest, AReaderARunConditionSkipsKeepsItsEvents) {
+    World world({1});
+    Schedule schedule;
+    std::vector<i32> seen;
+    std::vector<i32> seen_by_other;
+    bool armed = false;
+    ASSERT_TRUE(schedule.add<HitCounter>(world, seen));
+    ASSERT_TRUE(schedule.add<HitCounting<1>>(world, seen_by_other));
+    ASSERT_TRUE(schedule.add<Swinging<1>>(world));
+    ASSERT_TRUE((schedule.runIf<HitCounter, Reads<>>(world, [&](const auto &) { return armed; })));
+    ASSERT_TRUE(schedule.run(Duration{0.1}));
+    EXPECT_TRUE(seen.empty());
+    EXPECT_EQ(seen_by_other, (std::vector<i32>{1}));
+    armed = true;
+    ASSERT_TRUE(schedule.run(Duration{0.1}));
+    EXPECT_EQ(seen, (std::vector<i32>{1, 1}));
+    EXPECT_TRUE(world.validate());
+}
+
+TEST(ScheduleTest, PublishingTakesADeclaration) {
+    World world({1});
+    Schedule schedule;
+    SystemDeclaration declaration;
+    declaration.name = "Swinger";
+    const std::string hits = eventName<Hit>();
+    std::vector<std::string> outcomes;
+    ASSERT_TRUE(schedule.add(std::make_unique<Declared>(declaration,
+                                                        [&](World *on) {
+                                                            auto published = checkPublish(*on, hits);
+                                                            outcomes.push_back(published ? "ok"
+                                                                                         : published.unwrap_err());
+                                                        }),
+                             &world));
+    declaration.name = "DeclaredSwinger";
+    declaration.publishes = {hits};
+    ASSERT_TRUE(schedule.add(std::make_unique<Declared>(declaration,
+                                                        [&](World *on) {
+                                                            auto published = checkPublish(*on, hits);
+                                                            outcomes.push_back(published ? "ok"
+                                                                                         : published.unwrap_err());
+                                                        }),
+                             &world));
+    ASSERT_TRUE(schedule.run(Duration{0.1}));
+    EXPECT_EQ(outcomes, (std::vector<std::string>{"Swinger publishes " + hits + " without declaring it", "ok"}));
+}
+
 TEST(ScheduleTest, AFailingSystemStopsTheRunNamingIt) {
     World world({1});
     Schedule schedule;
@@ -523,7 +649,8 @@ TEST(ScheduleTest, APresentSystemWritesNothing) {
     Schedule schedule;
     auto added = schedule.add(std::make_unique<Declared>(declared, [](World *) {}), &world);
     ASSERT_FALSE(added);
-    EXPECT_EQ(added.unwrap_err(), "sink is a present system, which writes no component and creates no entity");
+    EXPECT_EQ(added.unwrap_err(),
+              "sink is a present system, which writes no component, publishes no event and creates no entity");
 }
 
 } // namespace

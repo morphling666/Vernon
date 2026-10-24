@@ -41,8 +41,8 @@ protected:
     static constexpr int offset = 15;
 
     void SetUp() override {
-        world_.addView<TransformHierarchy>();
-        world_.addView<RenderProxies>();
+        world_.addDerivation<TransformHierarchy>();
+        world_.addDerivation<RenderProxies>();
         camera_ = spawnPart(
             world_, "camera", {},
             Camera::lookAt(Eigen::Vector3d(0.0, 10.0, 0.0), Eigen::Vector3d::Zero(), -Eigen::Vector3d::UnitZ())

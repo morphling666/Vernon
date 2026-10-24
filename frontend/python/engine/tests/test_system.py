@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 from engine import api
 from engine.application import Application
-from engine.system import Clock, Phase, System
+from engine.system import Clock, Event, Phase, System
 
 _PLACED = api.ParentFromLocal(
     parent=api.Entity(),
@@ -62,6 +62,23 @@ class Misnamed(_Calling):
 
 class Paced(_Calling):
     fixed_step = 0.1
+
+
+class Ping(Event):
+    def __init__(self, value):
+        self.value = value
+
+
+class Pinger(_Calling):
+    publishes = (Ping,)
+
+
+class Listener(_Calling):
+    reads = (Ping,)
+
+
+def _ping(system):
+    system.publish(Ping(len(system.log)))
 
 
 class Steering(_Calling):
@@ -135,6 +152,26 @@ class SystemTest(unittest.TestCase):
         )
         with self.assertRaisesRegex(
             RuntimeError, "reads vernon:CameraLens without declaring it"
+        ):
+            self.app.update()
+
+    def test_publishers_run_before_the_readers_of_their_events(self):
+        heard = []
+
+        def listen(system):
+            heard.extend(event.value for event in system.events(Ping))
+
+        self.app.add_system(self.system(Listener, listen))
+        self.app.add_system(self.system(Pinger, _ping))
+        self.app.update()
+        self.app.update()
+        self.assertEqual(self.log, ["Pinger", "Listener"] * 2)
+        self.assertEqual(heard, [1, 3])
+
+    def test_publishing_takes_a_declaration(self):
+        self.app.add_system(self.system(Listener, _ping))
+        with self.assertRaisesRegex(
+            RuntimeError, "publishes events:Ping without declaring it"
         ):
             self.app.update()
 

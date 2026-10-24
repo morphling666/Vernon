@@ -1,5 +1,6 @@
 #include "editor/viewport.h"
 
+#include "editor/selection.h"
 #include "tests/viewport_scene.h"
 
 #include <gtest/gtest.h>
@@ -13,7 +14,7 @@ using EditorViewportTest = ViewportSceneTest<EditorViewport>;
 
 TEST_F(EditorViewportTest, OutlinesOnlyTheSelectedEntities) {
     const cv::Mat plain = display();
-    viewport_->setSelection({left_});
+    select(world_, {left_});
     const cv::Mat outlined = display();
 
     cv::Mat difference;
@@ -33,7 +34,7 @@ TEST_F(EditorViewportTest, OutlinesOnlyTheSelectedEntities) {
     EXPECT_GT(outline, 0U);
     EXPECT_EQ(pick(center - offset, center), left_);
 
-    viewport_->setSelection({});
+    select(world_, {});
     EXPECT_FALSE(world_.has<Selected>(left_));
     cv::Mat cleared;
     cv::absdiff(display(), plain, cleared);
@@ -43,19 +44,18 @@ TEST_F(EditorViewportTest, OutlinesOnlyTheSelectedEntities) {
 TEST_F(EditorViewportTest, DestroyedEntitiesLeaveTheSelectionWithTheEntitiesTheyOwn) {
     const world::Entity parent = addPlane({0.0, 0.0, 3.0});
     const world::Entity child = addPlane({0.0, 0.0, 1.0}, parent);
-    viewport_->setSelection({child, right_});
-    viewport_->addToSelection(left_);
-    viewport_->addToSelection(child);
-    EXPECT_EQ(viewport_->selection(), (std::vector<world::Entity>{right_, left_, child}));
-    EXPECT_TRUE(world_.has<Selected>(child));
+    select(world_, {child, right_});
+    addToSelection(world_, left_);
+    addToSelection(world_, child);
+    EXPECT_EQ(selection(world_), (std::vector<world::Entity>{right_, left_, child}));
     render();
 
     ASSERT_TRUE(world_.destroy(parent));
-    EXPECT_EQ(viewport_->selection(), (std::vector<world::Entity>{right_, left_}));
+    EXPECT_EQ(selection(world_), (std::vector<world::Entity>{right_, left_}));
     ASSERT_TRUE(world_.destroy(left_));
-    EXPECT_EQ(viewport_->selection(), std::vector<world::Entity>{right_});
-    viewport_->addToSelection(left_);
-    EXPECT_EQ(viewport_->selection(), std::vector<world::Entity>{right_});
+    EXPECT_EQ(selection(world_), std::vector<world::Entity>{right_});
+    addToSelection(world_, left_);
+    EXPECT_EQ(selection(world_), std::vector<world::Entity>{right_});
     render();
 }
 

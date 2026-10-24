@@ -74,7 +74,7 @@ TEST(SkeletonAssetJointTest, OnlyAnAxialJointHasASpring) {
 /// A unit mass sliding along world x, where gravity does not act, on a prismatic joint out of a root at the origin.
 class JointDynamicsTest : public ::testing::Test {
 protected:
-    JointDynamicsTest() { world_.addView<TransformHierarchy>(); }
+    JointDynamicsTest() { world_.addDerivation<TransformHierarchy>(); }
 
     Entity place(Entity parent = {}) {
         const Entity entity = world_.create();

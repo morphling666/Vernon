@@ -1,8 +1,5 @@
 # serializer.py
 
-# Registers `gui.Widget` and `gui.Text`, which the inspector builds.
-import engine.ui_element  # noqa: F401
-
 
 class Serializer:
     _registry = {}
@@ -58,8 +55,6 @@ class ParamField:
 
     def __set__(self, obj, value):
         obj.__dict__[self._name] = value
-        if hasattr(self, "on_change"):
-            self.on_change(obj, value)
 
     def parse_kwargs(self, **kwargs):
         for key in kwargs.keys():
@@ -69,41 +64,26 @@ class ParamField:
 
 class Inspector:
     @staticmethod
-    def create_ui(obj, gui, parent_elem=None):
+    def view(obj, ui, key: str = "") -> None:
+        """Shows the `ParamField`s of `obj` as they are now with the
+        `libvcore.Ui` builder `ui`: a "Text" field as text, a "Widget" one as
+        a tree of its object's fields and a "Dict" one as a tree per entry.
+        `key` keys the trees apart from the inspector's others."""
         if obj is None:
-            # some member maybe None
             return
         for cls in reversed(obj.__class__.__mro__):
             for attr_name, attr_value in cls.__dict__.items():
-                if isinstance(attr_value, ParamField):
-                    val = getattr(obj, attr_name)
-                    print(
-                        f"attr name={attr_name}, attr_value={attr_value}, val={val}"
-                    )
-                    if attr_value.ui == "Widget":
-                        print(f"{attr_name} (Nested Object):")
-                        widget = gui.Widget(name=attr_name)
-                        parent_elem.add_child(widget)
-                        Inspector.create_ui(val, gui, widget)
-                        print("(Nested Object) end")
-                    elif attr_value.ui == "Text":
-                        text = gui.Text(content=f"{attr_name}: {val}")
-                        updating = False
-
-                        def on_param_change(o, v):
-                            nonlocal updating
-                            if updating:
-                                return
-                            updating = True
-                            text.set_content(str(v))
-                            updating = False
-
-                        attr_value.on_change = on_param_change
-                        parent_elem.add_child(text)
-                    elif attr_value.ui == "Dict":
-                        print(f"{attr_name} (Dict Object):")
-                        for key in val.keys():
-                            widget = gui.Widget(name=f"{attr_name}:{key}")
-                            parent_elem.add_child(widget)
-                            Inspector.create_ui(val[key], gui, widget)
-                        print("(Dict Object) end")
+                if not isinstance(attr_value, ParamField):
+                    continue
+                val = getattr(obj, attr_name)
+                field_key = f"{key}/{attr_name}"
+                if attr_value.ui == "Widget":
+                    with ui.tree(field_key, attr_name):
+                        Inspector.view(val, ui, field_key)
+                elif attr_value.ui == "Text":
+                    ui.text(f"{attr_name}: {val}")
+                elif attr_value.ui == "Dict":
+                    for entry in val.keys():
+                        entry_key = f"{field_key}:{entry}"
+                        with ui.tree(entry_key, f"{attr_name}:{entry}"):
+                            Inspector.view(val[entry], ui, entry_key)

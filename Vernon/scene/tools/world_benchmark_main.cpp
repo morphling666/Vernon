@@ -35,11 +35,11 @@ void place(World &world, Entity entity, Entity parent, Rigid parent_from_local) 
 }
 
 /// Roots with `children_per_root` children each, a collider on every `collider_every`th entity, one camera and one sun,
-/// under the views the editor adds.
+/// under the derivations the editor adds.
 void build(Scene &scene, usize entities) {
     World &world = scene.world;
-    world.addView<vernon::TransformHierarchy>();
-    world.addView<vernon::RenderProxies>();
+    world.addDerivation<vernon::TransformHierarchy>();
+    world.addDerivation<vernon::RenderProxies>();
     usize made = 0;
     const auto collide = [&](Entity entity) {
         if (made++ % collider_every == 0) {
@@ -92,7 +92,7 @@ void frame(Scene &scene, usize movers, f64 time, Timings &timings) {
             .expect("a root moves");
     }
     timings.move += since(start);
-    world.refreshViews();
+    world.refreshDerivations();
     timings.views += since(start);
     vernon::frameLighting(world).expect("the world has one sun");
     timings.suns += since(start);

@@ -1,15 +1,7 @@
 #include "editor/inspector.h"
 
-#include "arch/ui_system/text.h"
-#include "arch/ui_system/tree_view.h"
-#include "logger/logger.h"
-#include "physics_engine/articulation.h"
-#include "physics_engine/body_inertia.h"
 #include "render/scene/mesh_geometry.h"
-#include "scene/render_records.h"
-#include "scene/transform_hierarchy.h"
 #include "utils/format.hpp"
-#include "world/name.h"
 
 #include <Eigen/Geometry>
 
@@ -47,20 +39,12 @@ std::string vectorText(const Eigen::Vector3d &value) {
     return utils::format("({:.3f}, {:.3f}, {:.3f})", value.x(), value.y(), value.z());
 }
 
-Text *addText(GUI &gui, UIElement *parent, const std::string &label, std::string content) {
-    auto *text = gui.buildElement<Text>(label);
-    text->setContent(std::move(content));
-    parent->addChild(text);
-    return text;
-}
-
 /// A node per material slot of `renderer`, naming the slot and its material.
-void addRenderer(world::World &world, GUI &gui, UIElement *parent, const MeshRenderer &renderer) {
-    auto *node = gui.buildElement<TreeNode>("renderer", TreeNode::DefaultOpen | TreeNode::Framed);
-    parent->addChild(node);
-    const auto mesh = Mesh::cast(world, renderer.mesh);
-    addText(gui, node, "mesh", "mesh: " + world::describe(renderer.mesh) + (mesh ? "" : " (no mesh record)"));
-    const geometry::SurfaceMesh *surface = mesh ? render::geometryMesh(mesh.unwrap().geometry()).get() : nullptr;
+void showRenderer(world::Access<InspectorReads> world, ui::Ui &ui, const MeshRenderer &renderer) {
+    const ui::Ui::Scope node = ui.tree("renderer", "renderer", ui::TreeOptions{true, true});
+    const auto mesh = world.get<MeshResource>(renderer.mesh);
+    ui.text("mesh: " + world::describe(renderer.mesh) + (mesh ? "" : " (no mesh record)"));
+    const geometry::SurfaceMesh *surface = mesh ? render::geometryMesh(mesh->get().geometry).get() : nullptr;
     const std::vector<std::string> *names =
         surface != nullptr ? &geometry::materialSlotNames(surface->attributes()) : nullptr;
     // Material instances are immutable, so they show as text rather than as editable fields.
@@ -68,19 +52,36 @@ void addRenderer(world::World &world, GUI &gui, UIElement *parent, const MeshRen
         const std::string slot_name = names != nullptr && slot < names->size() && !(*names)[slot].empty()
                                           ? (*names)[slot]
                                           : utils::format("slot {}", slot);
-        auto *slot_node = gui.buildElement<TreeNode>(slot_name, TreeNode::DefaultOpen | TreeNode::Framed);
-        node->addChild(slot_node);
-        if (const auto record = Material::cast(world, material)) {
-            const MaterialRef &instance = record.unwrap().instance();
-            addText(gui, slot_node, "material", utils::format("material: {}", instance->material().id().string()));
-            addText(gui, slot_node, "parameters", instance->parameters().dump(2));
+        const ui::Ui::Scope slot_node = ui.tree(utils::format("slot {}", slot), slot_name, ui::TreeOptions{true, true});
+        if (const auto record = world.get<MaterialResource>(material)) {
+            const MaterialRef &instance = record->get().instance;
+            ui.text(utils::format("material: {}", instance->material().id().string()));
+            ui.text(instance->parameters().dump(2));
         }
+    }
+}
+
+/// Fields for the translation, rotation and scale of `entity`'s transform, now `fields`.
+void showTransform(ui::Ui &ui, world::Entity entity, const TransformFields &fields) {
+    const ui::Ui::Scope node = ui.tree("transform", "transform", ui::TreeOptions{true, true});
+    for (Eigen::Vector3d TransformFields::*field :
+         {&TransformFields::translation, &TransformFields::rotation, &TransformFields::scale}) {
+        const char *label = field == &TransformFields::translation ? "translation"
+                            : field == &TransformFields::rotation  ? "rotation"
+                                                                   : "scale";
+        ui.inputFloat3(label, label, (fields.*field).cast<f32>(),
+                       [entity, fields, field](const Eigen::Vector3f &value) {
+                           TransformEdited edited{entity, fields};
+                           edited.fields.*field = value.cast<f64>();
+                           return ui::Message(edited);
+                       });
     }
 }
 
 } // namespace
 
-Option<TransformFields> transformFields(const world::World &world, world::Entity entity) {
+Option<TransformFields> transformFields(world::Access<world::Reads<const ParentFromLocal>> world,
+                                        world::Entity entity) {
     const auto placed = world.get<ParentFromLocal>(entity);
     if (!placed) {
         return none;
@@ -143,70 +144,36 @@ Result<Unit, std::string> setTransformFields(world::World &world, world::Entity 
     return world.set(entity, ParentFromLocal{parent, std::move(transform).unwrap()});
 }
 
-void EntityInspector::show(world::World &world, world::Entity entity, GUI &gui, UIElement *parent) {
-    parent->closeChildren();
-    world_ = &world;
-    entity_ = entity;
-    translation_ = rotation_ = scale_ = nullptr;
+void inspect(world::Access<InspectorReads> world, ui::Ui &ui, world::Entity entity) {
+    if (!world.alive(entity)) {
+        return;
+    }
     const auto name = world.get<world::Name>(entity);
-    addText(gui, parent, "name", "name: " + (name ? name->get().value : world::describe(entity)));
-    if (transformFields(world, entity)) {
-        auto *transform = gui.buildElement<TreeNode>("transform", TreeNode::DefaultOpen | TreeNode::Framed);
-        parent->addChild(transform);
-        for (InputFloat3 **field : {&translation_, &rotation_, &scale_}) {
-            const char *label = field == &translation_ ? "translation" : field == &rotation_ ? "rotation" : "scale";
-            *field = gui.buildElement<InputFloat3>(label);
-            (*field)->edit_handler = [this](const Eigen::Vector3f &) { writeTransform(); };
-            transform->addChild(*field);
-        }
-        refresh();
+    ui.text("name: " + (name ? name->get().value : world::describe(entity)));
+    if (const Option<TransformFields> fields = transformFields(world, entity)) {
+        showTransform(ui, entity, *fields);
     }
     if (const auto renderer = world.get<MeshRenderer>(entity)) {
-        addRenderer(world, gui, parent, renderer->get());
+        showRenderer(world, ui, renderer->get());
     }
     if (const auto lens = world.get<CameraLens>(entity)) {
-        addText(gui, parent, "camera",
-                utils::format("camera: {:.1f} degrees high, {} to {} m", lens->get().vertical_fov * degrees_per_radian,
+        ui.text(utils::format("camera: {:.1f} degrees high, {} to {} m", lens->get().vertical_fov * degrees_per_radian,
                               lens->get().z_near, lens->get().z_far));
     }
     if (const auto sun = world.get<Sunlight>(entity)) {
-        addText(gui, parent, "sun", "sun: radiance " + vectorText(sun->get().radiance.cast<f64>()));
+        ui.text("sun: radiance " + vectorText(sun->get().radiance.cast<f64>()));
     }
     if (const auto joint = world.get<physics::Joint>(entity)) {
-        addText(gui, parent, "joint",
-                utils::format("joint: {}, {} degrees of freedom", jointTypeName(joint->get().param.type()),
+        ui.text(utils::format("joint: {}, {} degrees of freedom", jointTypeName(joint->get().param.type()),
                               joint->get().param.dof()));
     }
     if (const auto inertia = world.get<physics::BodyInertia>(entity)) {
-        addText(gui, parent, "body",
-                utils::format("body: {:.3f} kg, center of mass {}", inertia->get().mass,
+        ui.text(utils::format("body: {:.3f} kg, center of mass {}", inertia->get().mass,
                               vectorText(inertia->get().center)));
     }
     if (const auto articulation = world.get<physics::Articulation>(entity)) {
-        addText(gui, parent, "articulation",
-                utils::format("articulation: {} links, {} coordinates", articulation->get().links.size(),
+        ui.text(utils::format("articulation: {} links, {} coordinates", articulation->get().links.size(),
                               articulation->get().q.size()));
-    }
-}
-
-void EntityInspector::refresh() {
-    if (translation_ == nullptr || !world_->alive(entity_)) {
-        return;
-    }
-    if (const Option<TransformFields> fields = transformFields(*world_, entity_)) {
-        translation_->setValue(fields->translation.cast<f32>());
-        rotation_->setValue(fields->rotation.cast<f32>());
-        scale_->setValue(fields->scale.cast<f32>());
-    }
-}
-
-void EntityInspector::writeTransform() {
-    TransformFields fields;
-    fields.translation = translation_->value().cast<f64>();
-    fields.rotation = rotation_->value().cast<f64>();
-    fields.scale = scale_->value().cast<f64>();
-    if (auto written = setTransformFields(*world_, entity_, fields); !written) {
-        VLogging.getLogger("Editor").VWarning("{}", written.unwrap_err());
     }
 }
 

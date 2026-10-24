@@ -34,7 +34,7 @@ protected:
             ("vernon_planet_actor_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
         std::filesystem::create_directories(storage_);
         planet_ = std::make_unique<Planet>(radius, lods, resolution_power, storage_);
-        world_.addView<TransformHierarchy>();
+        world_.addDerivation<TransformHierarchy>();
     }
 
     void TearDown() override {

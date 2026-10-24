@@ -5,7 +5,6 @@
 #include "env.h"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
-#include "imgui_internal.h"
 #include "logger/logger.h"
 
 #include "ImGuizmo.h"
@@ -14,11 +13,8 @@
 
 namespace vernon {
 
-GUI::GUI(std::string name, int width, int height, const GUIConfig &config) : config_(config) {
-    // root window which handle is -1, default as parent of all elements
-    element_map_[-1] = std::make_unique<MainWindow>(std::move(name), width, height, config.flags);
-    MainWindow *main_window = static_cast<MainWindow *>(element_map_[-1].get());
-    main_window->attachGUI(this);
+GUI::GUI(const std::string &name, int width, int height, const GUIConfig &config)
+    : main_window_(name, width, height, config.flags), config_(config) {
     // Setup Dear ImGui context
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -29,7 +25,6 @@ GUI::GUI(std::string name, int width, int height, const GUIConfig &config) : con
     io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
     // Setup Dear ImGui style
     ImGui::StyleColorsDark();
-    // ImGui::StyleColorsLight();
     // When viewports are enabled we tweak WindowRounding/WindowBg so platform windows can look identical to regular
     // ones.
     ImGuiStyle &style = ImGui::GetStyle();
@@ -37,7 +32,7 @@ GUI::GUI(std::string name, int width, int height, const GUIConfig &config) : con
         style.WindowRounding = 0.0f;
         style.Colors[ImGuiCol_WindowBg].w = 1.0f;
     }
-    ImGui_ImplSDL3_InitForOpenGL(main_window->window(), main_window->glContext());
+    ImGui_ImplSDL3_InitForOpenGL(main_window_.window(), main_window_.glContext());
     io.Fonts->AddFontFromFileTTF((vernon_base_dir + "Vernon/external/imgui/misc/fonts/DroidSans.ttf").data(), 16.0f);
     auto asset_config = createEngineAssetConfig();
     if (!asset_config) {
@@ -48,37 +43,23 @@ GUI::GUI(std::string name, int width, int height, const GUIConfig &config) : con
         VERNON_PANIC("Failed to initialize AssetService: {}", assets_initialized.unwrap_err());
     }
     // The renderer loads its Program through the AssetService.
-    auto renderer = UiRenderer::install(main_window->window(), main_window->glContext(), config_.vsync);
+    auto renderer = UiRenderer::install(main_window_.window(), main_window_.glContext(), config_.vsync);
     if (!renderer) {
         VERNON_PANIC("Failed to install the UI renderer: {}", renderer.unwrap_err());
     }
     renderer_ = std::move(renderer).unwrap();
-
-    // build cursor here
-    buildElement<MouseCursor>(40, 40);
 
 #ifdef __EMSCRIPTEN__
     // For an Emscripten build we are disabling file-system access, so let's not attempt to do a fopen() of the
     // imgui.ini file. You may manually call LoadIniSettingsFromMemory() to load settings from your own storage.
     io.IniFilename = nullptr;
 #else
-    io.IniFilename = config_.ini_path.c_str();
+    io.IniFilename = config_.ini_path.empty() ? nullptr : config_.ini_path.c_str();
 #endif
     if (config_.save_rate > 0) {
         io.IniSavingRate = config_.save_rate;
     }
-    graphics_initialized_ = true;
 }
-
-MouseCursor &GUI::getCursor() { return *(static_cast<MouseCursor *>(element_map_[0].get())); }
-
-const MainWindow &GUI::mainWindow() const { return *static_cast<const MainWindow *>(element_map_.at(-1).get()); }
-
-int GUI::width() const { return mainWindow().width(); }
-
-int GUI::height() const { return mainWindow().height(); }
-
-bool GUI::shouldClose() const { return done_; }
 
 bool GUI::processEvent(const void *raw_event) {
     const auto *event = static_cast<const SDL_Event *>(raw_event);
@@ -87,55 +68,50 @@ bool GUI::processEvent(const void *raw_event) {
         done_ = true;
     }
     if (event->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
-        event->window.windowID == SDL_GetWindowID(mainWindow().window())) {
+        event->window.windowID == SDL_GetWindowID(main_window_.window())) {
         done_ = true;
     }
     return done_;
 }
 
-void GUI::update() {
+void GUI::beginFrame() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         processEvent(&event);
     }
     frame_started_ = false;
-    if (SDL_GetWindowFlags(mainWindow().window()) & SDL_WINDOW_MINIMIZED) {
+    if (SDL_GetWindowFlags(main_window_.window()) & SDL_WINDOW_MINIMIZED) {
         SDL_Delay(10);
         return;
     }
 
-    // Start the Dear ImGui frame
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
     ImGuizmo::BeginFrame();
-
-    // each loop check closed element
-    for (auto &handle : closed_elem_) {
-        destroy(handle);
+    Option<u32> dock_space;
+    if (config_.dock_space) {
+        dock_space = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
     }
-    closed_elem_.clear();
-    // start update ui elements
-    update(mainWindow().handle());
-
-    ImGui::Render();
     frame_started_ = true;
 
-    bool first_time = !cur_timestamp.has_value();
-    if (!first_time) {
-        prev_timestamp = cur_timestamp.value();
+    const auto now = std::chrono::high_resolution_clock::now();
+    if (last_frame_) {
+        fps_ = static_cast<long long>(std::chrono::seconds(1) / (now - *last_frame_));
     }
-    cur_timestamp = std::chrono::high_resolution_clock::now();
-    if (!first_time) {
-        fps_ = (1s / (cur_timestamp.value() - prev_timestamp));
-    }
+    last_frame_ = now;
+    host_.beginFrame(dock_space, static_cast<f64>(fps_));
 }
 
-void GUI::postUpdate() {
+void GUI::endFrame() {
+    if (host_.framed()) {
+        host_.endFrame();
+    }
     ImGuiIO &io = ImGui::GetIO();
     dpi_.x() = io.DisplayFramebufferScale.x;
     dpi_.y() = io.DisplayFramebufferScale.y;
     // ImGui asserts that platform windows update at most once per frame, so a skipped frame updates and draws none.
     if (frame_started_) {
+        ImGui::Render();
         // Creates and destroys the platform windows, and with them their surfaces, before any viewport draws.
         if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
             ImGui::UpdatePlatformWindows();
@@ -148,69 +124,13 @@ void GUI::postUpdate() {
     backend::Runtime::flush();
 }
 
-void GUI::update(UIElementHandle cur_handle) {
-    if (element_map_[cur_handle]->styleSheet().visible) {
-        element_map_[cur_handle]->pushStyleSheet();
-        if (element_map_[cur_handle]->begin()) {
-            auto iter = children_map_.find(cur_handle);
-            if (iter != children_map_.end()) {
-                for (const auto &handle : iter->second) {
-                    update(handle);
-                }
-            }
-            element_map_[cur_handle]->end();
-        }
-        element_map_[cur_handle]->popStyleSheet();
-    }
-}
-
-void GUI::pushClosedElement(UIElementHandle handle) {
-    if (handle != -1) {
-        // only close central managed elements
-        closed_elem_.push_back(handle);
-    }
-}
-
-void GUI::destroy(UIElementHandle cur_handle) {
-    if (children_map_.count(cur_handle)) {
-        std::list<UIElementHandle> children = children_map_[cur_handle];
-        for (auto &handle : children) {
-            destroy(handle);
-        }
-        // children_element[cur_handle].clear();
-        children_map_.erase(cur_handle);
-    }
-    element_map_[cur_handle]->destroy();
-    element_map_.erase(cur_handle);
-    if (parent_map_.count(cur_handle)) {
-        UIElementHandle hd = parent_map_[cur_handle];
-        for (auto it = children_map_[hd].begin(); it != children_map_[hd].end(); ++it) {
-            if (*it == cur_handle) {
-                children_map_[hd].erase(it);
-                break;
-            }
-        }
-        parent_map_.erase(cur_handle);
-    }
-}
-
-GUI::~GUI() { destroy(); }
-
-void GUI::destroy() {
-    if (window_destroyed_) {
-        return;
-    }
-    // Cleanup
-    // [If using SDL_MAIN_USE_CALLBACKS: all code below would likely be your SDL_AppQuit() function]
-    if (graphics_initialized_) {
-        renderer_.reset();
-        asset::AssetService::destroy();
-        ImGui_ImplSDL3_Shutdown();
-        ImGui::DestroyContext();
-        graphics_initialized_ = false;
-    }
-    destroy(mainWindow().handle());
-    window_destroyed_ = true;
+GUI::~GUI() {
+    // The host's images and the renderer go before the assets and the graphics runtime they came from.
+    host_ = ui::Host();
+    renderer_.reset();
+    asset::AssetService::destroy();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext();
 }
 
 } // namespace vernon

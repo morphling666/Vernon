@@ -13,21 +13,17 @@
 
 namespace vernon {
 
+/// The GUI of a `PyApplication`, which Python views build into.
 class PyGUI {
 public:
     PyGUI() = default;
-    void addChild(UIElementHandle parent, UIElementHandle child);
     bool shouldClose() const;
-    void update();
-    void postUpdate();
-    void setGUI(GUI *gui, DockSpace *dock_space);
+    void setGUI(GUI *gui) { gui_ = gui; }
+    /// Raises before `PyApplication::addGUI` gave it one.
     GUI &getGUI();
-    /// The dock space over the GUI's main window.
-    DockSpace &getDockSpace();
 
 private:
     GUI *gui_{nullptr};
-    DockSpace *dock_space_{nullptr};
 };
 
 using PySystemHandle = int;
@@ -41,6 +37,9 @@ struct PySystemDeclaration {
     std::optional<f64> fixed_step;
     std::vector<std::string> reads;
     std::vector<std::string> writes;
+    /// The Python events it reads and publishes, by name.
+    std::vector<std::string> event_reads;
+    std::vector<std::string> publishes;
     bool structural{false};
     std::vector<std::string> sets;
     /// Systems by name, or sets.
@@ -72,8 +71,8 @@ public:
     void update();
     /// Updates until the GUI closes; raises when a system fails, naming it.
     void run();
-    /// Removes every system. Their Python callbacks may own objects that keep this application alive (a viewport
-    /// keeps the GUI its window is in), so the application is freed only after this breaks that cycle.
+    /// Removes every system. Their Python callbacks may own objects that keep this application alive (a view keeps
+    /// the GUI it builds into), so the application is freed only after this breaks that cycle.
     void shutdown();
 
 private:

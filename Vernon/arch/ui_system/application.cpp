@@ -31,7 +31,7 @@ bool Application::shouldClose() const {
 
 Result<Unit, std::string> Application::update() {
     if (gui_) {
-        gui_->update();
+        gui_->beginFrame();
     }
 
     const TimePoint now = std::chrono::high_resolution_clock::now();
@@ -41,7 +41,7 @@ Result<Unit, std::string> Application::update() {
     auto ran = schedule_.run(step);
 
     if (gui_) {
-        gui_->postUpdate();
+        gui_->endFrame();
     }
     return ran;
 }
