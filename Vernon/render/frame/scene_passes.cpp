@@ -747,8 +747,17 @@ struct ScenePasses::State final : GeometryPassContext {
         }
     }
 
+    /// The shadow, depth and forward passes record a draw for every candidate whatever the view, and culling only sets
+    /// a culled draw's instance count to 0, so their recordings change only with the scene and replay their stored
+    /// commands. Translucent draws are ordered by the view, so that pass records only the visible ones.
     Result<Unit, std::string> collectDraws(const FrameView &view) {
         const auto planes = frustumPlanes(view.viewProjection());
+        const auto culled = [](program::ProgramIndexedDraw draw, bool drawn) {
+            if (!drawn) {
+                draw.instance_count = 0;
+            }
+            return draw;
+        };
         for (const RenderProxy &proxy : scene->proxies()) {
             if (!hasFlags(proxy.flags, ProxyFlags::Visible)) {
                 continue;
@@ -757,9 +766,6 @@ struct ScenePasses::State final : GeometryPassContext {
             const bool in_view = intersects(planes, offset.cast<f32>(), proxy.world_bounds.extent);
             if (!in_view) {
                 ++telemetry.view_culled_proxies;
-                if (!hasFlags(proxy.flags, ProxyFlags::CastShadow)) {
-                    continue;
-                }
             }
             if (!geometry->contains(proxy.geometry)) {
                 return Err("render proxy references a geometry that is not in the geometry table");
@@ -790,13 +796,13 @@ struct ScenePasses::State final : GeometryPassContext {
             }
             // Blended sections cast no shadow, so they must not pull the cascades' near planes either. Casters
             // outside the view still shadow what it sees.
-            std::array<const ShadowTile *, max_shadow_cascades> casts_into{};
-            usize cast_count = 0;
-            if (hasFlags(proxy.flags, ProxyFlags::CastShadow) && has_opaque_section) {
+            const bool casts = hasFlags(proxy.flags, ProxyFlags::CastShadow) && has_opaque_section;
+            std::array<bool, max_shadow_cascades> casts_into{};
+            if (casts) {
                 for (usize cascade = 0; cascade < cascades.cascades.size(); ++cascade) {
-                    if (cascades.castsInto(cascades.cascades[cascade], proxy.world_bounds)) {
+                    casts_into[cascade] = cascades.castsInto(cascades.cascades[cascade], proxy.world_bounds);
+                    if (casts_into[cascade]) {
                         cascades.includeCaster(cascade, proxy.world_bounds);
-                        casts_into[cast_count++] = &shadow_tiles[cascade];
                     }
                 }
             }
@@ -817,7 +823,7 @@ struct ScenePasses::State final : GeometryPassContext {
                     }
                     continue;
                 }
-                if (cast_count != 0) {
+                if (casts) {
                     // The mask set is sealed for the masked depth pipeline; the masked shadow Program reads the same
                     // `opacity_mask.*` endpoints, so it serves that pipeline too.
                     auto shadow =
@@ -825,14 +831,11 @@ struct ScenePasses::State final : GeometryPassContext {
                     if (!shadow) {
                         return Err(std::move(shadow).unwrap_err());
                     }
-                    for (usize cast = 0; cast < cast_count; ++cast) {
+                    for (usize cascade = 0; cascade < cascades.cascades.size(); ++cascade) {
                         passDraws(ScenePass::Shadow)
-                            .push_back({shadow.unwrap(), material.mask, geometry_set, object, nullptr, indexed, nullptr,
-                                        casts_into[cast]});
+                            .push_back({shadow.unwrap(), material.mask, geometry_set, object, nullptr,
+                                        culled(indexed, casts_into[cascade]), nullptr, &shadow_tiles[cascade]});
                     }
-                }
-                if (!in_view) {
-                    continue;
                 }
                 auto depth = material.mask != nullptr ? maskedDepthPipeline(mesh.kind) : depthPipeline(mesh.kind);
                 if (!depth) {
@@ -843,10 +846,11 @@ struct ScenePasses::State final : GeometryPassContext {
                     return Err(std::move(forward).unwrap_err());
                 }
                 passDraws(ScenePass::Depth)
-                    .push_back({depth.unwrap(), material.mask, geometry_set, object, nullptr, indexed});
+                    .push_back(
+                        {depth.unwrap(), material.mask, geometry_set, object, nullptr, culled(indexed, in_view)});
                 passDraws(ScenePass::Forward)
-                    .push_back({forward.unwrap(), material.set, geometry_set, object, mesh.row->surfaceData(), indexed,
-                                &material.instance->id().string()});
+                    .push_back({forward.unwrap(), material.set, geometry_set, object, mesh.row->surfaceData(),
+                                culled(indexed, in_view), &material.instance->id().string()});
             }
         }
         // Shadow draws group by tile first: each tile switch sets the viewport and scissor.

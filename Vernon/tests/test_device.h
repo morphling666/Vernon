@@ -1,6 +1,7 @@
 #ifndef VERNON_TESTS_TEST_DEVICE_H
 #define VERNON_TESTS_TEST_DEVICE_H
 
+#include "backends/backend.h"
 #include "utils/result.hpp"
 #include "utils/types.h"
 
@@ -17,6 +18,23 @@ Result<Unit, std::string> selectTestDevice(int &argc, char **argv);
 
 /// What VernonRuntime reports of the device the Runtime created.
 VernonRuntimeCapabilities testDeviceCapabilities();
+
+/// Changes the device preference for the devices created during its lifetime, then restores it. A fixture holds it in
+/// a base listed before the one that creates the window, which creates the device.
+class ScopedDevicePreference {
+public:
+    template <typename Edit> explicit ScopedDevicePreference(Edit edit) : saved_(backend::devicePreference()) {
+        backend::DevicePreference changed = saved_;
+        edit(changed);
+        backend::setDevicePreference(changed);
+    }
+    ~ScopedDevicePreference() { backend::setDevicePreference(saved_); }
+    ScopedDevicePreference(const ScopedDevicePreference &) = delete;
+    ScopedDevicePreference &operator=(const ScopedDevicePreference &) = delete;
+
+private:
+    backend::DevicePreference saved_;
+};
 
 } // namespace vernon::test
 

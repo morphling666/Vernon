@@ -140,6 +140,18 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
             [](VernonEngineSunlight &self, const vernon::api::python::Vec3 &value) {
                 self.radiance = vernon::api::python::toVec3f(value);
             });
+    nb::class_<VernonEngineTimeControl>(
+        module, "TimeControl",
+        "How the game clock of the schedule pointed at the entity follows the real clock: by scale times the real "
+        "step, or not at all while paused. The schedule reads it at the start of each run.")
+        .def(
+            "__init__",
+            [](VernonEngineTimeControl *self, vernon::f64 scale, bool paused) {
+                new (self) VernonEngineTimeControl{scale, paused};
+            },
+            nb::kw_only(), nb::arg("scale"), nb::arg("paused"))
+        .def_rw("scale", &VernonEngineTimeControl::scale, "Not negative.")
+        .def_rw("paused", &VernonEngineTimeControl::paused);
 
     module.def(
         "world_create",
@@ -427,4 +439,33 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
             vernon::api::python::check(vernon_engine_v0_sunlight_remove(world.handle(), entity));
         },
         nb::arg("world"), nb::arg("entity"), "Removes the entity's Sunlight if it has one.");
+    module.def(
+        "time_control_get",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            VernonEngineTimeControl out{};
+            vernon::api::python::check(vernon_engine_v0_time_control_get(world.handle(), entity, &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("entity"), "The entity's TimeControl.");
+    module.def(
+        "time_control_set",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity, const VernonEngineTimeControl &value) {
+            vernon::api::python::check(vernon_engine_v0_time_control_set(world.handle(), entity, &value));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("value"),
+        "Sets the entity's TimeControl, adding it with defaults for any other field.");
+    module.def(
+        "time_control_has",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            bool out{};
+            vernon::api::python::check(vernon_engine_v0_time_control_has(world.handle(), entity, &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("entity"), "Whether the entity has a TimeControl.");
+    module.def(
+        "time_control_remove",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            vernon::api::python::check(vernon_engine_v0_time_control_remove(world.handle(), entity));
+        },
+        nb::arg("world"), nb::arg("entity"), "Removes the entity's TimeControl if it has one.");
 }

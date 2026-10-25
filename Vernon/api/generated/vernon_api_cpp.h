@@ -10,6 +10,7 @@
 #include "world/entity.h"
 #include "world/name.h"
 #include "world/owned_by.h"
+#include "world/schedule.h"
 #include "world/world.h"
 
 #include <memory>

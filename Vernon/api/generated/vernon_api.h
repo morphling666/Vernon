@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 #define VERNON_ENGINE_API_VERSION 0
-#define VERNON_ENGINE_API_SCHEMA_HASH "d6f16ee33f25b7ee885e9739f212a7b769fe8ca09bf46947d40d8efa1e50b8b1"
+#define VERNON_ENGINE_API_SCHEMA_HASH "8084a388db13de5aaead01e127ad26ac8b77b73af67ed8cb06e68ee2a7d402d3"
 
 /* Every function returns a status; after a failure, vernon_engine_v0_last_error reads why. */
 typedef enum VernonEngineStatus {
@@ -126,6 +126,14 @@ typedef struct VernonEngineCameraLens {
 typedef struct VernonEngineSunlight {
     VernonEngineVec3f radiance;
 } VernonEngineSunlight;
+
+/* How the game clock of the schedule pointed at the entity follows the real clock: by scale times the real step, or not
+ * at all while paused. The schedule reads it at the start of each run. */
+typedef struct VernonEngineTimeControl {
+    /* Not negative. */
+    double scale;
+    bool paused;
+} VernonEngineTimeControl;
 
 /* The message of the calling thread's last failed call. Effects: read. */
 VernonEngineStatus vernon_engine_v0_last_error(char *buffer, uint64_t capacity, uint64_t *size);
@@ -265,6 +273,20 @@ VernonEngineStatus vernon_engine_v0_sunlight_has(VernonEngineWorld world, Vernon
 
 /* Removes the entity's Sunlight if it has one. Effects: write. */
 VernonEngineStatus vernon_engine_v0_sunlight_remove(VernonEngineWorld world, VernonEngineEntity entity);
+
+/* The entity's TimeControl. Effects: read. */
+VernonEngineStatus vernon_engine_v0_time_control_get(VernonEngineWorld world, VernonEngineEntity entity,
+                                                     VernonEngineTimeControl *out);
+
+/* Sets the entity's TimeControl, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_time_control_set(VernonEngineWorld world, VernonEngineEntity entity,
+                                                     const VernonEngineTimeControl *value);
+
+/* Whether the entity has a TimeControl. Effects: read. */
+VernonEngineStatus vernon_engine_v0_time_control_has(VernonEngineWorld world, VernonEngineEntity entity, bool *out);
+
+/* Removes the entity's TimeControl if it has one. Effects: write. */
+VernonEngineStatus vernon_engine_v0_time_control_remove(VernonEngineWorld world, VernonEngineEntity entity);
 
 #ifdef __cplusplus
 }

@@ -17,6 +17,8 @@ struct OpenGLDeviceCreateInfo {
     void (*make_current)(void *user_data){};
     void *(*get_proc_address)(void *user_data, const char *name){};
     void *callback_user_data{};
+    /// VernonRhiDeviceFlagBits.
+    u32 flags{};
 };
 
 Result<VernonRhiDevice, std::string> createRhiDevice(const OpenGLDeviceCreateInfo &info);

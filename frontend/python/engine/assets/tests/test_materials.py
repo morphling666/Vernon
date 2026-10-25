@@ -133,8 +133,8 @@ def test_duplicate_material_ids_are_rejected(tmp_path):
     ("surface", "message"),
     [
         (f"{LIBRARY}.missing:Surface", "not a module under any project root"),
-        (f"{LIBRARY}.surfaces:Missing", "is not a binding group"),
-        (f"{LIBRARY}.shading:DefaultLit", "is not a binding group"),
+        (f"{LIBRARY}.surfaces:Missing", "is not a params class"),
+        (f"{LIBRARY}.shading:DefaultLit", "is not a params class"),
         (f"{LIBRARY}.geometry:StaticMesh", "has no surface"),
     ],
 )
@@ -228,15 +228,16 @@ def test_content_surface_cooks_from_its_own_project(tmp_path):
     )
     (project / "content" / "glow.py").write_text(
         "from __future__ import annotations\n"
+        "from typing import Annotated\n"
         "import vernon_dsl as vd\n"
         f"from {LIBRARY}.shading import Unlit\n"
         f"from {LIBRARY}.surface import GEOMETRY_DATA, SurfaceInputs\n"
         "@vd.struct(shared=True)\n"
         "class GlowParams:\n"
         "    color: vd.Vector[vd.f32, 4]\n"
-        "@vd.binding_group\n"
+        "@vd.params\n"
         "class Glow:\n"
-        "    params: GlowParams\n"
+        "    params: Annotated[GlowParams, vd.uniform(set=3)]\n"
         "    @vd.func\n"
         "    def surface(\n"
         "        self, inputs: SurfaceInputs, geometry: GEOMETRY_DATA\n"

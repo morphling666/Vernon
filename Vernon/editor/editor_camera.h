@@ -39,6 +39,9 @@ public:
     void turn(const Eigen::Vector2d &from, const Eigen::Vector2d &to, const std::array<f64, 2> &extent) const;
     /// Turns the camera about its focus as an arcball dragged from pixel `from` to `to` of an image of `extent` pixels.
     void orbit(const Eigen::Vector2d &from, const Eigen::Vector2d &to, const std::array<f64, 2> &extent) const;
+    /// Turns the camera `angle` radians about the line through its focus along the rig's up, counterclockwise seen
+    /// from above.
+    void circle(f64 angle) const;
     /// Moves the camera `distance` toward its focus; a move onto or past the focus is ignored.
     void dolly(f64 distance) const;
 

@@ -383,8 +383,9 @@ class WalkSystem(System):
         self._selected_at = 0.0
 
     def run(self, clock: Clock) -> None:
-        now = clock.time
+        now = clock.real_time
         step = min(clock.step, MAX_STEP)
+        real_step = min(clock.real_step, MAX_STEP)
         inputs = [
             viewed
             for viewed in self._inputs.read()
@@ -402,10 +403,10 @@ class WalkSystem(System):
             )
         self._walker.update(self._keys, step)
         if self._flying is None:
-            self._follow.update(self._mouse, step)
+            self._follow.update(self._mouse, real_step)
             eye = self._follow.eye
         else:
-            self._flying.update(self._keys, self._mouse, step)
+            self._flying.update(self._keys, self._mouse, real_step)
             eye = self._flying.eye
         if now - self._selected_at >= RESELECT_INTERVAL and not np.array_equal(
             eye, self._selected_eye
@@ -416,9 +417,11 @@ class WalkSystem(System):
 
 
 class PlanetWalker(Application):
-    def __init__(self, anchor: GlobalPosition, storage: Path) -> None:
+    def __init__(
+        self, anchor: GlobalPosition, storage: Path, vsync: bool = True
+    ) -> None:
         super().__init__()
-        self.add_ui("PlanetWalker")
+        self.add_ui("PlanetWalker", vsync=vsync)
         self._scene = SceneSystem(self._ui)
         # The scene is in the anchor's east-north-up frame, so +z is up. The
         # first tiles are selected from behind the anchor, before the ground
@@ -448,9 +451,11 @@ def main() -> None:
     parser.add_argument("--lon", type=float, required=True)
     parser.add_argument("--alt", type=float, default=0.0)
     parser.add_argument("--storage", type=Path, default=TERRAIN_DATA)
+    parser.add_argument("--no-vsync", action="store_true")
+
     args = parser.parse_args()
     anchor = GlobalPosition(args.lat, args.lon, args.alt)
-    with PlanetWalker(anchor, args.storage) as app:
+    with PlanetWalker(anchor, args.storage, not args.no_vsync) as app:
         app.run()
 
 

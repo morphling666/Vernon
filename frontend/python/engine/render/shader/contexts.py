@@ -53,11 +53,11 @@ class ObjectConstants:
     receive_shadows: vd.u32
 
 
-@vd.binding_group
+@vd.params
 class ObjectData:
-    # A binding group so the per-draw object constants get their own native
-    # binding partition instead of sharing the pass-wide one.
-    constants: ObjectConstants
+    # Set 1 gives the per-draw object constants their own native binding
+    # partition instead of sharing the pass-wide one.
+    constants: Annotated[ObjectConstants, vd.uniform(set=1)]
 
 
 @vd.func
@@ -195,13 +195,16 @@ class OpacityMaskConstants:
     cutoff: vd.f32
 
 
-@vd.binding_group
+@vd.params
 class OpacityMask:
     # The standardized opacity mask of a Masked material; the texture's own
     # sampler samples it.
-    constants: OpacityMaskConstants
-    texture: vd.Texture["2d", vd.f32]  # noqa: F722
-    sampler: vd.Sampler
+    constants: Annotated[OpacityMaskConstants, vd.uniform(set=3)]
+    texture: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    sampler: Annotated[vd.Sampler, vd.resource(set=3)]
 
 
 @vd.struct

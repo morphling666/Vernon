@@ -1,5 +1,6 @@
 """Python systems in an application's schedule, without graphics."""
 
+import time
 import unittest
 
 import numpy as np
@@ -89,6 +90,26 @@ class PathPlanner(_Calling):
     sets = ("Planning",)
 
 
+class Pauser(System):
+    """Records its clocks, and pauses the game from its second run on."""
+
+    writes = (api.TimeControl,)
+
+    def __init__(self, world, entity):
+        super().__init__(world)
+        self.entity = entity
+        self.clocks = []
+
+    def run(self, clock: Clock) -> None:
+        self.clocks.append(clock)
+        if len(self.clocks) >= 2:
+            api.time_control_set(
+                self.world,
+                self.entity,
+                api.TimeControl(scale=1.0, paused=True),
+            )
+
+
 def _place(system):
     api.parent_from_local_set(system.world, system.entity, _PLACED)
 
@@ -167,6 +188,31 @@ class SystemTest(unittest.TestCase):
         self.app.update()
         self.assertEqual(self.log, ["Pinger", "Listener"] * 2)
         self.assertEqual(heard, [1, 3])
+
+    def test_pausing_stops_the_game_clock_from_the_next_frame(self):
+        api.time_control_set(
+            self.world,
+            self.entity,
+            api.TimeControl(scale=1.0, paused=False),
+        )
+        self.app.set_time_control(self.world, self.entity)
+        pauser = Pauser(self.world, self.entity)
+        self.app.add_system(pauser)
+        for _ in range(3):
+            self.app.update()
+            time.sleep(0.01)
+        first, second, paused = pauser.clocks
+        self.assertEqual(first.step, 0.0)
+        self.assertGreater(second.step, 0.0)
+        self.assertEqual(second.step, second.real_step)
+        self.assertEqual(paused.step, 0.0)
+        self.assertEqual(paused.time, second.time)
+        self.assertGreater(paused.real_step, 0.0)
+
+    def test_a_time_control_takes_a_living_entity(self):
+        api.entity_destroy(self.world, self.entity)
+        with self.assertRaisesRegex(ValueError, "is not alive"):
+            self.app.set_time_control(self.world, self.entity)
 
     def test_publishing_takes_a_declaration(self):
         self.app.add_system(self.system(Listener, _ping))

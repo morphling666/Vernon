@@ -380,79 +380,16 @@ Result<Unit, std::string> ProgramInvocation::setInstanceCount(u32 count, usize g
     return Ok(unit);
 }
 
-Result<Unit, std::string> ProgramInvocation::record(ProgramGraphicsRecording recording, usize graphics_node) {
-    auto state = graphicsState(graphics_node);
+Result<Unit, std::string> ProgramInvocation::bindRecording(std::shared_ptr<ProgramRecording> recording) {
+    if (recording == nullptr || recording->instance_ != bindings_.instance_) {
+        return Err("Program recording belongs to another binding set");
+    }
+    auto state = graphicsState(recording->graphicsNode());
     if (!state) {
         return Err(std::move(state).unwrap_err());
     }
-    const VernonProgramNodeId node = bindings_.program_->graphicsControls(graphics_node)->node;
-    for (const ProgramGraphicsRecording::Command &command : recording.commands_) {
-        if (command.kind == VERNON_GRAPHICS_COMMAND_BIND_PIPELINE && command.pipeline != nullptr &&
-            (command.pipeline->pass() != bindings_.program_ || command.pipeline->node() != node)) {
-            return Err("Program graphics recording binds a pipeline prepared for another node");
-        }
-        if (command.kind == VERNON_GRAPHICS_COMMAND_BIND_SET && command.set == nullptr) {
-            return Err("Program graphics recording binds a null binding set");
-        }
-    }
     state.unwrap()->recording = std::move(recording);
     return Ok(unit);
-}
-
-VernonStatus ProgramInvocation::recordGraphics(VernonProgramInvocation *invocation, VernonProgramNodeId node,
-                                               const ProgramGraphicsRecording &recording,
-                                               std::vector<VernonGraphicsCommand> &commands,
-                                               std::vector<VernonIndexBinding> &indices) const {
-    commands.reserve(recording.commands_.size());
-    indices.reserve(recording.commands_.size());
-    for (const ProgramGraphicsRecording::Command &source : recording.commands_) {
-        VernonGraphicsCommand &command = commands.emplace_back();
-        command.kind = source.kind;
-        switch (source.kind) {
-        case VERNON_GRAPHICS_COMMAND_BIND_PIPELINE:
-            command.pipeline = source.pipeline != nullptr ? source.pipeline->native() : nullptr;
-            break;
-        case VERNON_GRAPHICS_COMMAND_BIND_SET:
-            command.binding_set = source.set->native();
-            break;
-        case VERNON_GRAPHICS_COMMAND_SET_VIEWPORT:
-        case VERNON_GRAPHICS_COMMAND_SET_SCISSOR:
-            std::copy(source.rect.begin(), source.rect.end(), command.rect);
-            break;
-        case VERNON_GRAPHICS_COMMAND_SET_STENCIL_REFERENCE:
-            command.stencil_reference = source.stencil_reference;
-            break;
-        case VERNON_GRAPHICS_COMMAND_DRAW:
-            command.draw.struct_size = sizeof(VernonDrawCommand);
-            if (source.indexed_draw) {
-                const ProgramIndexedDraw &indexed = *source.indexed_draw;
-                VernonIndexBinding &index = indices.emplace_back();
-                index.type = VERNON_INDEX_U32;
-                index.offset = indexed.first_index_byte_offset;
-                index.index_count = indexed.index.index_count;
-                index.base_vertex = indexed.base_vertex;
-                if (vernonRuntimeReferenceRhiBuffer(bindings_.runtime_, indexed.index.buffer, indexed.index.byte_offset,
-                                                    indexed.index.byte_size, &index.resource) != VERNON_STATUS_OK) {
-                    return VERNON_STATUS_INVALID_ARGUMENT;
-                }
-                command.draw.index_binding = &index;
-                command.draw.instance_count = indexed.instance_count;
-                command.draw.first_instance = indexed.first_instance;
-            } else {
-                command.draw.vertex_count = source.draw.vertex_count;
-                command.draw.instance_count = source.draw.instance_count;
-                command.draw.first_instance = source.draw.first_instance;
-            }
-            break;
-        case VERNON_GRAPHICS_COMMAND_PUSH_DEBUG_GROUP:
-        case VERNON_GRAPHICS_COMMAND_INSERT_DEBUG_MARKER:
-            command.label = {source.label.data(), source.label.size()};
-            break;
-        case VERNON_GRAPHICS_COMMAND_POP_DEBUG_GROUP:
-            break;
-        }
-    }
-    return vernonRuntimeProgramInvocationRecordGraphics(invocation, node, commands.data(), commands.size(), nullptr, 0);
 }
 
 Result<std::vector<ProgramBindingSet::InvocationArgument>, std::string> ProgramInvocation::invocationArguments() {
@@ -579,9 +516,6 @@ Result<ProgramInvocationResult, std::string> ProgramInvocation::invoke(const Pro
         VernonDynamicState dynamic{};
         std::vector<u64> render_identity;
         std::array<u64, 7> draw_identity{};
-        std::vector<VernonGraphicsCommand> commands;
-        // Reserved up front: `commands` point into it.
-        std::vector<VernonIndexBinding> recorded_indices;
     };
     std::vector<NativeGraphicsPayload> native_graphics;
     native_graphics.reserve(graphics_.size());
@@ -662,8 +596,7 @@ Result<ProgramInvocationResult, std::string> ProgramInvocation::invoke(const Pro
                                                                     &dynamic_token, &payload.dynamic);
         }
         if (status == VERNON_STATUS_OK && state.recording) {
-            status = recordGraphics(invocation, controls->node, *state.recording, payload.commands,
-                                    payload.recorded_indices);
+            status = vernonRuntimeProgramInvocationBindRecording(invocation, state.recording->recording_);
         }
     }
 

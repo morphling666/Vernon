@@ -42,7 +42,7 @@ class Affine:
     offset: vd.f32
 
 
-@vd.binding_group
+@vd.params
 class Scaled:
     affine: Affine
 
@@ -51,7 +51,7 @@ class Scaled:
         return x * self.affine.scale + self.affine.offset
 
 
-@vd.binding_group
+@vd.params
 class Clamped:
     limit: vd.f32
 

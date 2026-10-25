@@ -84,7 +84,7 @@ public:
 private:
     Result<Unit, std::string> execute(world::World *, const world::Clock &clock) override {
         try {
-            run_(clock.time.count(), clock.step.count());
+            run_(clock.time.count(), clock.step.count(), clock.real_time.count(), clock.real_step.count());
         } catch (const std::exception &error) {
             return Err(std::string(error.what()));
         }
@@ -95,9 +95,10 @@ private:
     nanobind::callable run_;
 };
 
-void PyApplication::addGUI(std::string name, int width, int height, PyGUI *gui_wrapper) {
+void PyApplication::addGUI(std::string name, int width, int height, PyGUI *gui_wrapper, bool vsync) {
     GUIConfig config;
     config.dock_space = true;
+    config.vsync = vsync;
     gui_wrapper->setGUI(&app_.addGUI(std::move(name), width, height, config));
 }
 
@@ -156,6 +157,12 @@ void PyApplication::runIf(std::string target, const PySystemDeclaration &declara
     if (auto added = app_.schedule().runIf(std::move(target), std::move(reads).unwrap(), reads_on, std::move(test));
         added.is_err()) {
         throw std::invalid_argument(added.unwrap_err());
+    }
+}
+
+void PyApplication::setTimeControl(const api::python::World &world, VernonEngineEntity entity) {
+    if (auto set = app_.schedule().setTimeControl(worldOf(world), api::fromC(entity)); set.is_err()) {
+        throw std::invalid_argument(set.unwrap_err());
     }
 }
 

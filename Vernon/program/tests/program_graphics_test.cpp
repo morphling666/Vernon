@@ -58,13 +58,25 @@ protected:
         return std::move(sealed).unwrap();
     }
 
-    // Clears the target to black, draws the recording into it and returns the center pixel (BGRA).
-    cv::Vec4b render(program::ProgramGraphicsRecording recording, program::ProgramGraphicsTelemetry &telemetry) {
-        // Every parameter has an invocation binding; for per-draw ones it is the recording's initial binding.
-        program::ProgramBindingSet bindings(pass_);
+    // Every parameter has an invocation binding; for per-draw ones it is the recording's initial binding.
+    void bindInitial(program::ProgramBindingSet &bindings) const {
         EXPECT_TRUE(bindings.bind("position", position()));
         const std::array<f32, 4> initial_tint{0.0F, 0.0F, 1.0F, 1.0F};
         EXPECT_TRUE(bindings.bindValue("tint", initial_tint.data(), sizeof(initial_tint)));
+    }
+
+    // Clears the target to black, draws the recording into it and returns the center pixel (BGRA).
+    cv::Vec4b render(program::ProgramGraphicsRecording recording, program::ProgramGraphicsTelemetry &telemetry) {
+        program::ProgramBindingSet bindings(pass_);
+        bindInitial(bindings);
+        auto recorded = program::ProgramRecording::create(bindings);
+        EXPECT_TRUE(recorded) << recorded.unwrap_err();
+        EXPECT_TRUE(recorded.unwrap()->record(std::move(recording)));
+        return render(bindings, recorded.unwrap(), telemetry);
+    }
+
+    cv::Vec4b render(const program::ProgramBindingSet &bindings, std::shared_ptr<program::ProgramRecording> recording,
+                     program::ProgramGraphicsTelemetry &telemetry) {
         program::ProgramInvocation invocation(bindings);
         auto view = target_.deviceViewHandle();
         EXPECT_TRUE(view) << view.unwrap_err();
@@ -74,7 +86,7 @@ protected:
         color.load_operation = program::ProgramAttachmentLoadOperation::Clear;
         color.retained_resource = std::make_shared<render::Texture2D>(target_);
         EXPECT_TRUE(invocation.target(std::move(color)));
-        EXPECT_TRUE(invocation.record(std::move(recording)));
+        EXPECT_TRUE(invocation.bindRecording(std::move(recording)));
         auto invoked = invocation.invoke();
         EXPECT_TRUE(invoked) << invoked.unwrap_err();
         if (invoked) {
@@ -136,6 +148,56 @@ TEST_F(RecordedPassTest, InterleavedPipelinesFollowRecordingOrder) {
     EXPECT_EQ(red_over_blended[0], 0);
 }
 
+TEST_F(RecordedPassTest, RecordingPersistsAcrossInvocationsUntilItsCommandsChange) {
+    auto opaque = program::ProgramGraphicsPipeline::create(pass_);
+    ASSERT_TRUE(opaque) << opaque.unwrap_err();
+    auto blended = program::ProgramGraphicsPipeline::create(pass_, 0, blended_);
+    ASSERT_TRUE(blended) << blended.unwrap_err();
+    const auto opaque_pipeline = opaque.unwrap();
+    const auto blended_pipeline = blended.unwrap();
+    program::ProgramBindingSet geometry_bindings(pass_);
+    ASSERT_TRUE(geometry_bindings.bind("position", position()));
+    auto geometry = geometry_bindings.seal(opaque_pipeline);
+    ASSERT_TRUE(geometry) << geometry.unwrap_err();
+    const auto red = tintSet(opaque_pipeline, {1.0F, 0.0F, 0.0F, 1.0F});
+    const auto half_green = tintSet(blended_pipeline, {0.0F, 1.0F, 0.0F, 0.5F});
+    const auto record = [&](bool opaque_first) {
+        program::ProgramGraphicsRecording recording;
+        for (const bool draw_opaque : {opaque_first, !opaque_first}) {
+            recording.bindPipeline(draw_opaque ? opaque_pipeline : blended_pipeline);
+            recording.bindSet(geometry.unwrap());
+            recording.bindSet(draw_opaque ? red : half_green);
+            recording.draw({3});
+        }
+        return recording;
+    };
+
+    program::ProgramBindingSet bindings(pass_);
+    bindInitial(bindings);
+    auto created = program::ProgramRecording::create(bindings);
+    ASSERT_TRUE(created) << created.unwrap_err();
+    const std::shared_ptr<program::ProgramRecording> recording = created.unwrap();
+    ASSERT_TRUE(recording->record(record(true)));
+    program::ProgramGraphicsTelemetry telemetry;
+    const cv::Vec4b blended_over_red = render(bindings, recording, telemetry);
+    EXPECT_NEAR(blended_over_red[1], 128, 2);
+    EXPECT_EQ(render(bindings, recording, telemetry), blended_over_red);
+    EXPECT_EQ(telemetry.draws, 2U);
+    ASSERT_TRUE(recording->record(record(true)));
+    EXPECT_EQ(render(bindings, recording, telemetry), blended_over_red);
+    ASSERT_TRUE(recording->record(record(false)));
+    const cv::Vec4b red_over_blended = render(bindings, recording, telemetry);
+    EXPECT_EQ(red_over_blended[2], 255);
+    EXPECT_EQ(red_over_blended[1], 0);
+
+    program::ProgramBindingSet other(pass_);
+    bindInitial(other);
+    program::ProgramInvocation foreign(other);
+    auto bound = foreign.bindRecording(recording);
+    ASSERT_FALSE(bound);
+    EXPECT_EQ(bound.unwrap_err(), "Program recording belongs to another binding set");
+}
+
 TEST_F(RecordedPassTest, DebugLabelsLeaveDrawsUnchangedAndMustBalance) {
     auto created = program::ProgramGraphicsPipeline::create(pass_);
     ASSERT_TRUE(created) << created.unwrap_err();
@@ -178,7 +240,10 @@ TEST_F(RecordedPassTest, DebugLabelsLeaveDrawsUnchangedAndMustBalance) {
     color.view = view.unwrap();
     color.extent = target_.descriptor().size;
     ASSERT_TRUE(invocation.target(std::move(color)));
-    ASSERT_TRUE(invocation.record(record(true, false)));
+    auto unbalanced = program::ProgramRecording::create(bindings);
+    ASSERT_TRUE(unbalanced) << unbalanced.unwrap_err();
+    ASSERT_TRUE(unbalanced.unwrap()->record(record(true, false)));
+    ASSERT_TRUE(invocation.bindRecording(unbalanced.unwrap()));
     auto invoked = invocation.invoke();
     ASSERT_FALSE(invoked);
     EXPECT_NE(invoked.unwrap_err().find("PROGRAM_RECORDING_INVALID"), std::string::npos) << invoked.unwrap_err();
@@ -205,7 +270,9 @@ TEST_F(RecordedPassTest, RejectsMisuseBeforeTheRuntime) {
     color.view = view.unwrap();
     color.extent = target_.descriptor().size;
     ASSERT_TRUE(invocation.target(std::move(color)));
-    ASSERT_TRUE(invocation.record({}));
+    auto empty = program::ProgramRecording::create(pass_bindings);
+    ASSERT_TRUE(empty) << empty.unwrap_err();
+    ASSERT_TRUE(invocation.bindRecording(empty.unwrap()));
     ASSERT_TRUE(invocation.setVertexCount(3));
     program::ProgramInvocationOptions timed;
     timed.timings = true;

@@ -114,6 +114,15 @@ void EditorCamera::orbit(const Eigen::Vector2d &from, const Eigen::Vector2d &to,
     place(levelled, focus + (levelled.matrix().col(2) * held.focus_distance));
 }
 
+void EditorCamera::circle(f64 angle) const {
+    const Rigid moved = pose();
+    const CameraRig &held = rig();
+    const Eigen::Vector3d focus = moved.translation() - (moved.rotation().matrix().col(2) * held.focus_distance);
+    const Eigen::Matrix3d turn = Eigen::AngleAxisd(angle, held.up).toRotationMatrix();
+    place(Rotation::nearest(turn * moved.rotation().matrix()).expect("a turned rotation"),
+          focus + (turn * (moved.translation() - focus)));
+}
+
 void EditorCamera::dolly(f64 distance) const {
     if (!(distance < rig().focus_distance)) {
         return;

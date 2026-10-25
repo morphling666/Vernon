@@ -97,6 +97,14 @@ class Sunlight:
     def __init__(self, *, radiance: Sequence[float]) -> None: ...
     radiance: list[float]
 
+class TimeControl:
+    """How the game clock of the schedule pointed at the entity follows the
+    real clock: by scale times the real step, or not at all while paused. The
+    schedule reads it at the start of each run."""
+    def __init__(self, *, scale: float, paused: bool) -> None: ...
+    scale: float
+    paused: bool
+
 def world_create() -> World:
     """An empty world."""
 
@@ -222,3 +230,16 @@ def sunlight_has(world: World, entity: Entity) -> bool:
 
 def sunlight_remove(world: World, entity: Entity) -> None:
     """Removes the entity's Sunlight if it has one."""
+
+def time_control_get(world: World, entity: Entity) -> TimeControl:
+    """The entity's TimeControl."""
+
+def time_control_set(world: World, entity: Entity, value: TimeControl) -> None:
+    """Sets the entity's TimeControl, adding it with defaults for any other
+    field."""
+
+def time_control_has(world: World, entity: Entity) -> bool:
+    """Whether the entity has a TimeControl."""
+
+def time_control_remove(world: World, entity: Entity) -> None:
+    """Removes the entity's TimeControl if it has one."""

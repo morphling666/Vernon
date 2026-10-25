@@ -89,6 +89,13 @@ TEST_F(EditorCameraTest, OrbitingOverThePoleGoesOnUpsideDown) {
     EXPECT_LT(pose().col(1).head<3>().dot(Eigen::Vector3d::UnitZ()), 0.0) << "the image is upside down";
 }
 
+TEST_F(EditorCameraTest, CirclingTurnsTheCameraAboutItsFocusAlongUp) {
+    camera().circle(0.5 * EIGEN_PI);
+    EXPECT_TRUE(focus().isApprox(focus_));
+    EXPECT_TRUE(eye().isApprox(Eigen::Vector3d(6.0, 0.0, 2.0))) << eye().transpose();
+    expectLevel();
+}
+
 TEST_F(EditorCameraTest, TurningKeepsTheEyeAndTurnsTheView) {
     camera().turn({100.0, 50.0}, {140.0, 30.0}, extent_);
     EXPECT_TRUE(eye().isApprox(eye_));

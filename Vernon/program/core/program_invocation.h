@@ -153,8 +153,9 @@ public:
     Result<Unit, std::string> setIndexRange(u32 count, usize byte_offset = 0, usize graphics_node = 0);
     Result<Unit, std::string> setVertexCount(u32 count, usize graphics_node = 0);
     Result<Unit, std::string> setInstanceCount(u32 count, usize graphics_node = 0);
-    /// Replaces the node's draw command with recorded draws, so the node's draw state must stay unset.
-    Result<Unit, std::string> record(ProgramGraphicsRecording recording, usize graphics_node = 0);
+    /// Replaces the recording's node's draw command with its draws, so that node's draw state must stay unset. The
+    /// recording must belong to this invocation's binding set.
+    Result<Unit, std::string> bindRecording(std::shared_ptr<ProgramRecording> recording);
     Result<ProgramInvocationResult, std::string> invoke(const ProgramInvocationOptions &options = {});
 
 private:
@@ -178,14 +179,11 @@ private:
         std::shared_ptr<void> retained_index;
         u32 vertex_count{};
         u32 instance_count{1};
-        Option<ProgramGraphicsRecording> recording;
+        std::shared_ptr<ProgramRecording> recording;
     };
 
     Result<std::vector<ProgramBindingSet::InvocationArgument>, std::string> invocationArguments();
     Result<GraphicsState *, std::string> graphicsState(usize graphics_node);
-    VernonStatus recordGraphics(VernonProgramInvocation *invocation, VernonProgramNodeId node,
-                                const ProgramGraphicsRecording &recording, std::vector<VernonGraphicsCommand> &commands,
-                                std::vector<VernonIndexBinding> &indices) const;
 
     const ProgramBindingSet &bindings_;
     std::array<u32, 3> grid_{1, 1, 1};

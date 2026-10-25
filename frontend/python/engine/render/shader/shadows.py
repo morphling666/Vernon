@@ -7,6 +7,8 @@ matrices. See specs/render/design.md, "Cascaded shadow maps".
 
 from __future__ import annotations
 
+from typing import Annotated
+
 import vernon_dsl as vd
 
 from .common import xyz
@@ -45,10 +47,11 @@ class CascadeConstants:
     index: vd.u32
 
 
-@vd.binding_group
+@vd.params
 class ShadowCascade:
-    # The per-draw cascade a shadow pass draw renders into.
-    constants: CascadeConstants
+    # The per-draw cascade a shadow pass draw renders into, in set 4 so each
+    # cascade's binding set binds only it.
+    constants: Annotated[CascadeConstants, vd.uniform(set=4)]
 
 
 @vd.func

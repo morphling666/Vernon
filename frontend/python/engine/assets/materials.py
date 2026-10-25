@@ -185,7 +185,7 @@ def discover_materials(roots: Iterable[Path]) -> list[Material]:
 def _import_project_module(name: str, root: Path):
     # Library and content modules are imported by their project-module name
     # only: a second import under another name would duplicate every Struct
-    # and binding group they declare.
+    # and params class they declare.
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     return importlib.import_module(name)
@@ -206,9 +206,9 @@ def resolve_surface(identity: str, project_roots: Sequence[Path]) -> type:
             continue
         module = _import_project_module(module_name, Path(root).resolve())
         surface = getattr(module, class_name, None)
-        if surface is None or not vd.types.is_binding_group(surface):
+        if surface is None or not vd.types.is_params(surface):
             raise MaterialCookError(
-                f"surface {identity!r} is not a binding group"
+                f"surface {identity!r} is not a params class"
             )
         if not callable(getattr(surface, "surface", None)):
             raise MaterialCookError(

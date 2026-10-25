@@ -92,6 +92,8 @@ public:
     }
 
     Result<Unit, std::string> validate() const;
+    /// The runtime instance's binding counters; an update that leaves a Value's bytes unchanged is reused.
+    Option<VernonProgramBindingTelemetry> telemetry() const;
 
     /// Snapshots every bound parameter into an immutable set for `pipeline`, whose `program()` must be this set's
     /// Program. Later binds and updates do not change the sealed set.
@@ -100,6 +102,7 @@ public:
 
 private:
     friend class ProgramInvocation;
+    friend class ProgramRecording;
 
     template <typename Scalar> static constexpr VernonDataType scalarDataType() {
         if constexpr (std::is_same_v<Scalar, bool>) {

@@ -91,6 +91,10 @@ Result<Unit, std::string> Runtime::initialize(DeviceBackend backend) {
     create_info.callback_user_data = program_state.get();
     create_info.make_current = &Runtime::makeProgramContextCurrent;
     create_info.get_proc_address = &Runtime::programOpenGLProcAddress;
+    const DevicePreference &preference = devicePreference();
+    create_info.flags = (preference.validation ? VERNON_RHI_DEVICE_VALIDATION : 0U) |
+                        (preference.labels ? VERNON_RHI_DEVICE_LABELS : 0U) |
+                        (preference.owns_debug_output ? VERNON_RHI_DEVICE_OPENGL_OWNS_DEBUG_OUTPUT : 0U);
     auto created = opengl::createRhiDevice(create_info);
     if (!created) {
         runtime.owner_thread_ = {};

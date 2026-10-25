@@ -20,7 +20,7 @@ class DebugView:
     view_projection: vd.Matrix[vd.f32, 4, 4]
 
 
-@vd.binding_group
+@vd.params
 class DebugLines:
     # Two vertices per line.
     # Camera-relative position in meters.

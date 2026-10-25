@@ -583,6 +583,106 @@ TEST(ScheduleTest, ClearingRestartsTheClock) {
     EXPECT_EQ(log.back(), ran<VigorReader>(0.25));
 }
 
+/// Keeps the clock of its last run, and pauses the game clock of `control` when told to.
+class Pauser : public System<Pauser, Reads<>, Writes<TimeControl>> {
+public:
+    Pauser(World &, Entity control, Clock &seen, bool &pause) : control_(control), seen_(&seen), pause_(&pause) {}
+
+    Result<Unit, std::string> run(Context &context, const Clock &clock) {
+        *seen_ = clock;
+        if (*pause_) {
+            TimeControl control = context.get<TimeControl>(control_)->get();
+            control.paused = true;
+            return context.set(control_, control);
+        }
+        return Ok(unit);
+    }
+
+private:
+    Entity control_;
+    Clock *seen_;
+    bool *pause_;
+};
+
+TEST(ScheduleTest, TheGameClockFollowsItsTimeControl) {
+    World world({1});
+    const Entity control = world.create();
+    ASSERT_TRUE(world.set(control, TimeControl{0.5, false}));
+    Schedule schedule(ScheduleOptions{Duration{0.25}, 8});
+    ASSERT_TRUE(schedule.setTimeControl(world, control));
+    Log log;
+    ASSERT_TRUE(schedule.add<Stepper>(world, log));
+    ASSERT_TRUE(schedule.add<VigorReader>(world, log));
+    ASSERT_TRUE(schedule.run(Duration{1.0}));
+    EXPECT_EQ(log, (Log{ran<Stepper>(0.25), ran<Stepper>(0.5), ran<VigorReader>(0.5)}));
+    log.clear();
+
+    ASSERT_TRUE(world.set(control, TimeControl{0.5, true}));
+    ASSERT_TRUE(schedule.run(Duration{1.0}));
+    EXPECT_EQ(log, (Log{ran<VigorReader>(0.5)}));
+    EXPECT_EQ(schedule.clock().step.count(), 0.0);
+    EXPECT_EQ(schedule.clock().real_step.count(), 1.0);
+    log.clear();
+
+    // Resuming keeps the scale and steps nothing the pause held.
+    ASSERT_TRUE(world.set(control, TimeControl{0.5, false}));
+    ASSERT_TRUE(schedule.run(Duration{0.5}));
+    EXPECT_EQ(log, (Log{ran<Stepper>(0.75), ran<VigorReader>(0.75)}));
+    EXPECT_EQ(schedule.clock().real_time.count(), 2.5);
+}
+
+TEST(ScheduleTest, ASystemPausingTheGameClockPausesItFromTheNextRun) {
+    World world({1});
+    const Entity control = world.create();
+    ASSERT_TRUE(world.set(control, TimeControl{}));
+    Schedule schedule(ScheduleOptions{Duration{0.25}, 8});
+    ASSERT_TRUE(schedule.setTimeControl(world, control));
+    Log log;
+    Clock seen;
+    bool pause = true;
+    ASSERT_TRUE(schedule.add<Stepper>(world, log));
+    ASSERT_TRUE(schedule.add<Pauser>(world, control, seen, pause));
+    ASSERT_TRUE(schedule.run(Duration{0.25}));
+    EXPECT_EQ(log, (Log{ran<Stepper>(0.25)}));
+    EXPECT_EQ(seen.step.count(), 0.25);
+    log.clear();
+
+    pause = false;
+    ASSERT_TRUE(schedule.run(Duration{0.5}));
+    EXPECT_TRUE(log.empty());
+    EXPECT_EQ(seen.time.count(), 0.25);
+    EXPECT_EQ(seen.step.count(), 0.0);
+    EXPECT_EQ(seen.real_time.count(), 0.75);
+    EXPECT_EQ(seen.real_step.count(), 0.5);
+}
+
+TEST(ScheduleTest, AnUnreadableTimeControlFailsTheRunRunningNothing) {
+    World world({1});
+    const Entity control = world.create();
+    Schedule schedule;
+    Log log;
+    ASSERT_TRUE(schedule.add<VigorReader>(world, log));
+    ASSERT_TRUE(schedule.setTimeControl(world, control));
+    auto missing = schedule.run(Duration{0.5});
+    ASSERT_FALSE(missing);
+    EXPECT_EQ(missing.unwrap_err(), "the time control's entity is dead or holds no TimeControl");
+
+    ASSERT_TRUE(world.set(control, TimeControl{-1.0, false}));
+    auto negative = schedule.run(Duration{0.5});
+    ASSERT_FALSE(negative);
+    EXPECT_EQ(negative.unwrap_err(), "the time scale -1.000000 is negative or not finite");
+    EXPECT_TRUE(log.empty());
+    EXPECT_EQ(schedule.clock().real_time.count(), 0.0);
+
+    ASSERT_TRUE(world.destroy(control));
+    EXPECT_FALSE(schedule.setTimeControl(world, control));
+    // Clearing forgets the time control, so the game clock follows the real one again.
+    schedule.clear();
+    ASSERT_TRUE(schedule.add<VigorReader>(world, log));
+    ASSERT_TRUE(schedule.run(Duration{0.5}));
+    EXPECT_EQ(log, (Log{ran<VigorReader>(0.5)}));
+}
+
 TEST(ScheduleTest, RunTimeChecksFollowTheRunningSystemsDeclaration) {
     World world({1});
     World other({2});

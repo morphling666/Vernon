@@ -279,19 +279,28 @@ validated by the same rules; there is no second binding API in the Engine.
 - A recorded node leaves its draw state unset. Setting both is rejected
   instead of letting the recording silently win.
 - Sets are owned by the data they describe: one per mesh section for its
-  geometry binding group, one per material instance for its material group.
+  geometry params, one per material instance for its surface params.
   They are created at load or on change, never per frame.
 - A set is matched to a pipeline by parameter name and reflection, so one
   geometry set serves the depth, shadow and forward pipelines.
-- Per-draw values must live in a binding group. The compiler will give each
-  top-level group its own descriptor set, table or argument buffer, so a set
-  covering exactly one group binds as one native object. That compiler cut is
-  deferred until a renderer needs it; until then every set composes
-  per-parameter native state. An ungrouped
-  per-draw parameter shares set 0 with pass-wide bindings and forces the
-  Runtime to compose that set per draw. Object constants are therefore the
-  per-object `ObjectData` binding group, and the view-projection is in the
-  pass-wide `ViewConstants`.
+- Shader leaves declare their native group by update frequency
+  (`uniform(set=N)`, `resource(set=N)`; VernonDSL
+  `specs/runtime/binding_groups.md` section 3):
+
+  | Set | Owner | Leaves |
+  |---|---|---|
+  | 0 | pass | view, lighting, shadow constants, shadow atlas |
+  | 1 | object | `ObjectData` |
+  | 2 | geometry | skinning bones, terrain patch and heights, terrain surface data |
+  | 3 | material | surface params and maps, `OpacityMask` |
+  | 4 | shadow cascade | `ShadowCascade` |
+
+  A binding set covering exactly one of these binds as one native object.
+  A per-draw leaf left in set 0 shares it with pass-wide bindings and forces
+  the Runtime to compose set 0 per draw. The cascade has its own set rather
+  than joining the object set because each shadow pass draw binds one
+  cascade set per cascade, while the object set is shared across passes.
+  Vertex attributes belong to no set.
 - Per-draw resources are read-only in the frame invocation. A buffer a frame
   node writes, such as skinned positions, is bound to the pass as a
   pass-wide parameter and indexed per draw, not put in a per-draw set.
@@ -601,6 +610,104 @@ Forward draws sit in one debug group per run of a material instance, labelled
 with its asset id; the depth pass has no groups, since its draws share a few
 pipelines and their material is only the mask. Timings are read from the
 submission, so they require asynchronous completion.
+
+## Rendering performance architecture
+
+Measured on the Editor drawing 1000 boxes (OpenGL, NVIDIA, no vsync): 7.6 ms
+per frame on the CPU, of which 5.7 ms is Runtime Execute, 1.0 ms
+`scene.prepare` and 0.4 ms UI; the GPU takes 1.8 ms, 1.5 ms of it the 4000
+shadow draws. The driver calls that draw and bind take about 0.1 ms, so the
+RHI abstraction itself is not the limit: the costs are per-command
+validation and reference counting, per-Execute rebuilding, diagnostics that
+wait for the driver thread, and drawing each object separately.
+
+Order, each step measured on this scene and on the cave and acrobot scene
+before the next starts:
+
+1. **Diagnostics off the hot path** (VernonDSL
+   `specs/runtime/hot_path_diagnostics.md`): no `glGetError`, query creation
+   or debug groups per frame. The Editor creates its device with `LABELS`
+   only under `--labels`, for capture tools.
+   Done. Against the same build run with `--validation`, which restores the
+   per-operation checks and labels: 1000 boxes 7.9 to 6.8 ms per frame
+   (Execute 5.9 to 5.0 ms, GPU 1.8 to 1.2 ms, the shadow pass 1.5 to 1.0 ms
+   without its debug groups); cave and acrobot 2.8 to 2.1 ms (Execute 1.8 to
+   1.2 ms). Engine test processes that install their own GL debug callback
+   clear `DevicePreference::owns_debug_output`.
+2. **Stored plans with packet batches** (VernonDSL
+   `specs/runtime/stored_plans.md`): a steady-state Execute builds nothing,
+   allocates nothing and looks the device up once per batch.
+   Packet batches are done: Runtime Core records each Execute into one
+   provider batch per RHI encode callback, and the adapters resolve objects,
+   retain, collect writes and drop labels once per batch. 1000 boxes 6.8 to
+   4.9 ms per frame (Execute 5.0 to 2.7 ms); cave and acrobot 2.1 to 1.6 ms
+   (Execute 1.2 to 0.8 ms). Next: binding revisions with dynamic offsets, then
+   the stored plan and its cache. Revisions come first because the passes
+   rebind their per-frame values (view, lighting, shadows) every frame: while
+   a group's identity is its binding, those groups are remade every frame and
+   a stored plan's signature would change every frame.
+   Stored graphics scopes (VernonDSL `stored_plans.md` section 12) replay each
+   rendering scope's packet batch. Culling is draw payload, not recording
+   structure: the shadow, depth and forward passes record every candidate
+   draw whatever the view (every Visible proxy, and every caster once per
+   cascade), and a culled draw has an instance count of 0.
+   `ProgramRecording::record` sends a recording that differs only in draw
+   values and dynamic state as `SetCommand` edits, so a moving view keeps the
+   recordings' structure and replays the stored scopes with patched payload.
+   Translucent draws stay view-culled, because their back-to-front order
+   depends on the view. The same recordings serve step 3's compute culling,
+   which writes the counts on the GPU. With 1000 boxes and the camera
+   orbiting at 90 degrees per second, Execute went from 1.73 ms (p95 4.8 ms)
+   to 0.76 ms (p95 1.1 ms); a static view stays at 0.51 ms, and cave and
+   acrobot measure 0.53 ms. Culled draws still bind their sets.
+3. **Batched scene drawing** (below, on VernonDSL
+   `specs/program/indirect_draws.md`): draws per pass become one multi-draw
+   per pipeline, material set and cascade.
+4. **Parallel encoding** on Vulkan, D3D12 and Metal, only if a profile after
+   step 3 shows encoding on the critical path.
+
+Gates for a steady-state frame: no plan builds, group creations, heap
+allocations in Execute or per-frame GL object creations; device lookups
+proportional to batches. Expected result, estimated from the profile shares
+and not yet measured: about 1 ms CPU and 0.5 ms GPU for this scene.
+
+### Batched scene drawing
+
+- **Object data moves to a table.** The GPUScene mirror, indexed by proxy
+  slot (RenderScene proxies above), becomes a device instance table that
+  vertex stages read by row. A moved proxy rewrites its row; today it
+  reseals its object set, which changes the recording's structure.
+  Per-object sealed sets are removed.
+- **Shared mesh pools.** Static mesh sections are suballocated from shared
+  vertex and index buffers per vertex group, so sections of one pool draw
+  through one index binding with per-record `first_index` and
+  `base_vertex`.
+- **Batches.** A batch is the draws of one pass with the same pipeline,
+  material set and mesh pool. Its argument records and its draw-row table
+  (draw index to instance row) live in persistent buffers that
+  `consumeDelta()` updates by slot, so an unchanged scene uploads nothing.
+  Recordings then hold one `draw_indexed_indirect` per batch, and a frame
+  that only moves objects edits no recording.
+- **Shadow cascades** keep one atlas and one node: per cascade, a viewport,
+  scissor and cascade set, then the batches of that cascade. Per-cascade
+  culling selects records on the CPU first; a compute culling Node that
+  writes the records and the count replaces it once the scene is large
+  enough for CPU culling to show in the profile.
+- **Translucency** stays per object, because it is sorted back to front
+  across pipelines.
+- **Skinned meshes and terrain** keep their own geometry sets until their
+  vertex groups are pooled; they batch per mesh.
+- **ImGui** uploads its vertices and indices each frame into invocation-owned
+  buffers through the Program's upload transfer instead of creating buffers.
+  The bytes are stored-plan payload and the stored plan's submission slots
+  keep frames in flight apart (VernonDSL `stored_plans.md` sections 2 and
+  5), so the engine keeps no ring of its own (Frames in flight above). The
+  buffers grow by powers of two, so only growth changes the plan's
+  structure.
+
+Rejected: editing recordings per moved object before batching. Batching
+removes per-object sets, so incremental edits of per-object draws would be
+deleted with them.
 
 ## Render graph
 
@@ -921,9 +1028,9 @@ VernonDSL stores image row 0 at normalized device y = +1 on every target. So:
 
 Material and MaterialInstance are JSON assets beside the texture and cube-map
 conventions (`*.material.json`, `*.material_instance.json`). `surface` is the
-DSL type identity of a surface binding group, `<module relative to its
+DSL type identity of a surface params class, `<module relative to its
 pyproject root>:<Class>`, the same string a cooked variant key carries.
-`parameters` mirrors the binding group: a Struct field is an object, a
+`parameters` mirrors the params class: a Struct field is an object, a
 numeric leaf a number or nested row-major array, a texture an asset id and a
 sampler a sampler object in the `*.texture.json` schema. A Material gives
 every field; an instance overrides any subset, merged by object path.
@@ -970,7 +1077,7 @@ the same way, so there is no cooked index to go stale.
 mount so a broken asset fails at startup) and `MaterialInstance`.
 `MaterialBindings::compile` is strict in both directions: every `material.*`
 slot needs a parameter, and every parameter key and Struct member needs a
-slot or leaf, so renaming a binding-group field breaks the material loudly
+slot or leaf, so renaming a params field breaks the material loudly
 instead of leaving a default. Geometry-only contexts compile no material
 parameters. Textures resolve through `AssetService` and samplers through a
 `SamplerCache` that shares one RHI sampler per descriptor; bindings retain
@@ -1089,7 +1196,7 @@ either clip-space depth convention, so the reverse-Z decision stays with the
 phase-2 frame. Translucent and additive test depth without writing it.
 
 Masked raster (`masked_depth`) is one Program per geometry kind, not per
-material: its `OpacityMask` binding group holds the standardized mask data,
+material: its `OpacityMask` params hold the standardized mask data,
 a one-hot channel selector and the cutoff as constants, so a material's
 `opacity_mask` is bound data and no surface code runs in the prepass. It
 samples the mask with the mask texture's own sampler, because the material
@@ -1102,9 +1209,9 @@ positions; VernonDSL marks every vertex position output `invariant` for this
 (VernonDSL `specs/compiler/design.md`), and both context templates compute it
 with the same expression.
 
-Geometry kinds are vertex groups (VernonDSL `specs/runtime/binding_groups.md`):
-binding groups whose `attribute()` fields are vertex inputs bound from the
-group's set, so a context template reads `geometry.fetch()` and never sees
+Geometry kinds are params classes (VernonDSL `specs/runtime/binding_groups.md`)
+whose `attribute()` fields are vertex inputs bound from the geometry's
+binding set, so a context template reads `geometry.fetch()` and never sees
 `vertex_index`. A row binds one vertex per corner: point columns (position,
 joints, weights) gathered to corner order, corner columns (normal, tangent,
 uv0) as stored. Its index buffer names a representative corner for each

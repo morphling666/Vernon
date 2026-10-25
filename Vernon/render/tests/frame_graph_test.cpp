@@ -443,15 +443,19 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
 
     // Forward draws the far object first: where the near one covers it, the bound prepass depth fails its EQUAL test.
     const auto record = [&](const std::shared_ptr<const program::ProgramGraphicsPipeline> &pipeline,
-                            const std::vector<std::shared_ptr<const program::ProgramSealedBindingSet>> &object_sets) {
-        program::ProgramGraphicsRecording recording;
-        recording.bindPipeline(pipeline);
-        recording.bindSet(object_sets[0]);
+                            const std::vector<std::shared_ptr<const program::ProgramSealedBindingSet>> &object_sets,
+                            usize node) {
+        program::ProgramGraphicsRecording commands;
+        commands.bindPipeline(pipeline);
+        commands.bindSet(object_sets[0]);
         for (usize object = 1; object < object_sets.size(); ++object) {
-            recording.bindSet(object_sets[object]);
-            recording.drawIndexed(quadDraw());
+            commands.bindSet(object_sets[object]);
+            commands.drawIndexed(quadDraw());
         }
-        return recording;
+        auto recording = program::ProgramRecording::create(bindings, node);
+        EXPECT_TRUE(recording) << recording.unwrap_err();
+        EXPECT_TRUE(recording.unwrap()->record(std::move(commands)));
+        return recording.unwrap();
     };
 
     program::ProgramInvocation invocation(bindings);
@@ -489,8 +493,8 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
     display_target.extent = {extent, extent};
     display_target.retained_resource = std::make_shared<Texture2D>(display_);
     ASSERT_TRUE(invocation.target(std::move(display_target), display_node));
-    ASSERT_TRUE(invocation.record(record(depth_pipeline.unwrap(), depth_sets), depth_node));
-    ASSERT_TRUE(invocation.record(record(forward_pipeline.unwrap(), forward_sets), forward_node));
+    ASSERT_TRUE(invocation.bindRecording(record(depth_pipeline.unwrap(), depth_sets, depth_node)));
+    ASSERT_TRUE(invocation.bindRecording(record(forward_pipeline.unwrap(), forward_sets, forward_node)));
     ASSERT_TRUE(invocation.setVertexCount(3, display_node));
     auto invoked = invocation.invoke();
     ASSERT_TRUE(invoked) << invoked.unwrap_err();
@@ -1075,6 +1079,33 @@ TEST_F(FrameGraphShadowTest, CastersOutsideTheViewShadowWhatItSees) {
     expectLit(pixels, size / 2, lit_column);
 }
 
+TEST_F(FrameGraphShadowTest, MovingTheViewKeepsTheStructureOfTheOpaqueRecordings) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    addSphere({0.0, 0.0, -17.0}, unlit_);
+    // Outside the view from the origin, and inside it from x = 15, where the first sphere is outside.
+    addSphere({15.0, 0.0, -5.0}, unlit_);
+    compile();
+    const auto restructures = [&] {
+        std::vector<u64> counts;
+        for (const std::string_view label : {"shadow", "depth", "forward"}) {
+            const Option<FramePassTelemetry> pass = frame_->telemetry().graph.pass(label);
+            counts.push_back(pass ? pass->recording_restructures : 0);
+        }
+        return counts;
+    };
+    expectColor(render(Eigen::Vector3d::Zero(), sunlight()), size / 2, shadow_column, shadowed);
+    EXPECT_EQ(passTelemetry("forward").draws, 2U);
+    const std::vector<u64> first = restructures();
+    EXPECT_EQ(first, (std::vector<u64>{1, 1, 1}));
+    const u64 culled = frame_->telemetry().scene.view_culled_proxies;
+    render({15.0, 0.0, 0.0}, sunlight());
+    EXPECT_GT(frame_->telemetry().scene.view_culled_proxies, culled);
+    EXPECT_EQ(restructures(), first);
+    expectColor(render(Eigen::Vector3d::Zero(), sunlight()), size / 2, shadow_column, shadowed);
+    EXPECT_EQ(passTelemetry("forward").draws, 2U);
+    EXPECT_EQ(restructures(), first);
+}
+
 TEST_F(FrameGraphShadowTest, ShadowsHoldAtPlanetScaleCameraPositions) {
     const Eigen::Vector3d origin(6.4e6, -2.0e6, 1.5e6);
     addFloor(origin + Eigen::Vector3d(0.0, 0.0, -20.0), lit_);
@@ -1365,7 +1396,17 @@ void GLAD_API_PTR collectPushedGroup(GLenum /*source*/, GLenum type, GLuint /*id
     }
 }
 
-TEST_F(FrameGraphTest, ForwardDrawsGroupByMaterialInstance) {
+/// A device that sends debug groups to GL and leaves the context's debug output to the test's callback.
+struct LabelledDevice {
+    test::ScopedDevicePreference preference{[](backend::DevicePreference &device) {
+        device.labels = true;
+        device.owns_debug_output = false;
+    }};
+};
+
+class FrameGraphLabelTest : private LabelledDevice, public FrameGraphTest {};
+
+TEST_F(FrameGraphLabelTest, ForwardDrawsGroupByMaterialInstance) {
     addFloor({0.0, 0.0, -20.0}, lit_);
     addSphere({-1.5, 0.0, -5.0}, lit_);
     addSphere({1.5, 0.0, -5.0}, unlit_);

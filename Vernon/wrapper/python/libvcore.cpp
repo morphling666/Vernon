@@ -340,6 +340,7 @@ NB_MODULE(libvcore, m) {
         .def("orderSets", &vn::PyApplication::orderSets)
         .def("runIf", &vn::PyApplication::runIf, nb::arg("target"), nb::arg("declaration"), nb::arg("world").none(),
              nb::arg("condition"))
+        .def("setTimeControl", &vn::PyApplication::setTimeControl)
         .def("update", &vn::PyApplication::update)
         .def("run", &vn::PyApplication::run)
         .def("shutdown", &vn::PyApplication::shutdown);

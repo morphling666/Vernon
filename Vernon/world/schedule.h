@@ -19,11 +19,23 @@ namespace vernon::world {
 /// once per run, then `Present` systems, which write no component, push the world out of the process.
 enum class Phase : u8 { Fixed, Frame, Present };
 
-/// A schedule's time as a system sees it: `time` is what the current step brings the world to, since the schedule's
-/// first run, and `step` its length, the fixed step for a `Fixed` system and the run's step otherwise.
+/// A schedule's time as a system sees it, since its first run. `time` is the game time the current step brings the
+/// world to and `step` its length, the fixed step for a `Fixed` system and the run's game step otherwise; gameplay
+/// reads them. `real_time` and `real_step` are the run's on the real clock, which pausing and the time scale leave
+/// alone.
 struct Clock {
     Duration time{0};
     Duration step{0};
+    Duration real_time{0};
+    Duration real_step{0};
+};
+
+/// How a schedule's game clock follows its real one: by `scale` times the real step, or not at all while `paused`.
+struct TimeControl {
+    static constexpr std::string_view type_name = "vernon:TimeControl";
+
+    f64 scale{1.0};
+    bool paused{false};
 };
 
 /// Orders a system after the systems or sets `Ss` of its phase, as a member `using After = world::After<Ss...>`, a set
@@ -207,6 +219,10 @@ public:
     /// Changes the step of the `Fixed` system, from its last step on, also from within a run.
     Result<Unit, std::string> setFixedStep(const SystemBase &system, Duration step);
 
+    /// Makes the game clock follow the `TimeControl` of `entity`, read at the start of each run; until then it follows
+    /// the real clock.
+    Result<Unit, std::string> setTimeControl(const World &world, Entity entity);
+
     /// Orders the sets `Ss` one after another: each system of a set, in every phase, before each of the next. Fails,
     /// ordering nothing, when that closes a cycle with the orders already given.
     template <typename... Ss> Result<Unit, std::string> orderSets() { return orderSets({typeName<Ss>()...}); }
@@ -232,10 +248,11 @@ public:
     Result<Unit, std::string> runIf(std::string target, SystemDeclaration declaration, World *world,
                                     std::function<Result<bool, std::string>(World *)> condition);
 
-    /// Advances the clock by `step`: runs each `Fixed` system once per whole step of its own the time since its last
-    /// run holds, up to `max_fixed_steps`, the steps of all of them in the order of their times and, at one time, in
-    /// the phase's order; then the `Frame` systems, then the `Present` ones. Stops at the first system that fails,
-    /// naming it.
+    /// Advances the real clock by `step` and the game clock as its `TimeControl` says: runs each `Fixed` system once
+    /// per whole step of its own the game time since its last run holds, up to `max_fixed_steps`, the steps of all of
+    /// them in the order of their times and, at one time, in the phase's order; then the `Frame` systems, then the
+    /// `Present` ones. Fails, running nothing, when the `TimeControl` cannot be read or its scale is negative or not
+    /// finite, and stops at the first system that fails, naming it.
     Result<Unit, std::string> run(Duration step);
 
     /// The names of the systems of `phase` in the order they run.
@@ -260,6 +277,8 @@ private:
     Result<Unit, std::string> replan();
     Result<std::vector<usize>, std::string> plan(const std::vector<Entry *> &systems) const;
     bool explicitlyBefore(const Entry &first, const Entry &second) const;
+    /// The factor of the real step the game clock advances by this run.
+    Result<f64, std::string> gameScale() const;
     Result<Unit, std::string> runFixed();
     Result<Unit, std::string> runPhase(Phase phase, const Clock &clock);
     Result<Unit, std::string> runEntry(Entry &entry, const Clock &clock);
@@ -268,6 +287,11 @@ private:
 
     ScheduleOptions options_;
     Clock clock_;
+    struct TimeSource {
+        const World *world;
+        Entity entity;
+    };
+    Option<TimeSource> time_control_;
     // In the order added.
     std::vector<std::unique_ptr<Entry>> systems_;
     std::vector<Condition> conditions_;

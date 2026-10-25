@@ -67,8 +67,8 @@ this document, so maturity grows without the foundation changing.
    depends on settings and on the set of *Programs* (geometry kinds, shading
    models), not on objects, material instances or visibility. Relink happens
    at load or settings change, never because the scene changed.
-5. **Materials are Engine assets whose code is DSL binding groups.** VernonDSL
-   has no material concept; it provides binding groups and Structs with
+5. **Materials are Engine assets whose code is DSL params classes.** VernonDSL
+   has no material concept; it provides params classes and Structs with
    methods, generic helpers and
    static specialization. The Engine defines what a material is.
 6. **Differentiable by construction where it is meaningful.** Rasterization
@@ -133,7 +133,7 @@ required for the 6371 km planet and costs two vector subtractions.
 
 ## 5. Geometry kinds and cluster sources
 
-A **geometry kind** is a DSL binding group holding the buffers it reads,
+A **geometry kind** is a DSL params class holding the buffers it reads,
 with a **fetch function** method that produces a vertex from (section or
 cluster, vertex index). On the high tier the fetch pulls from storage
 buffers, with no fixed vertex-attribute layouts. On the compatibility tier
@@ -173,11 +173,11 @@ semantics, but selection runs on the GPU from the height pages.
 Material (Engine asset, *.material.json)
   domain:        Surface | Decal | PostProcess | UI
   blend:         Opaque | Masked | Translucent | Additive
-  surface type:  type identity of a DSL @vd.binding_group: a params Struct
+  surface type:  type identity of a DSL @vd.params: a params Struct
                  (the parameter schema), its textures and samplers, and
                  method surface(SurfaceInputs) -> surface output Struct
   opacity_mask:  standardized (texture + channel + cutoff) for Masked
-  parameters:    values for every binding-group field, mirroring its shape
+  parameters:    values for every params field, mirroring its shape
 
 MaterialInstance (Engine asset, *.material_instance.json)
   material + parameter overrides; one row in the GPUScene material table
@@ -193,10 +193,10 @@ no Engine change.
 - **Parameters are data.** A material instance is a row in a GPU table with
   bindless texture indices. Adding instances never creates Programs, nodes or
   pipelines. Until bindless (E3), the compatibility tier binds each instance's
-  params Struct and textures through the binding group; with E3, typed
+  params Struct and textures through the params class; with E3, typed
   handles let the params Struct hold the texture references and become the
   table row type.
-- **Surface code is a DSL binding group** in the Engine shader library
+- **Surface code is a DSL params class** in the Engine shader library
   (`frontend/python/engine/render/shader/`) or in content. Most materials are
   parameter sets of a few library surface types (DefaultLit, Terrain,
   Foliage, Water, Unlit). Custom surface types are allowed and cost one
@@ -490,9 +490,9 @@ stable names, not an order; the phase column is the order.
 
 | Id | Extension | Needed for | Phase |
 |---|---|---|---|
-| E4 | Static specialization (`VernonDSL/specs/language/static_specialization.md`): static branches and `When` predicates for every specialization kind, binding groups, typed method resolution, type-valued specializations | surface types x contexts, geometry kinds | 1 |
+| E4 | Static specialization (`VernonDSL/specs/language/static_specialization.md`): static branches and `When` predicates for every specialization kind, params classes, typed method resolution, type-valued specializations | surface types x contexts, geometry kinds | 1 |
 | E5 (vertex pulling) | Graphics-stage storage-buffer reads (`VernonDSL/specs/program/graphics_storage_reads.md`) | fetch functions | 1 |
-| E1 | Recorded draws (`VernonDSL/specs/program/recorded_draws.md`): a graphics node is a pass whose pipelines, sealed binding sets and draws are recorded per invocation; native binding partitions per binding group | every geometry pass | 2 |
+| E1 | Recorded draws (`VernonDSL/specs/program/recorded_draws.md`): a graphics node is a pass whose pipelines, sealed binding sets and draws are recorded per invocation; native binding partitions per set | every geometry pass | 2 |
 | E5 (part) | Integer render targets, MRT ID output, interpolation qualifiers (`VernonDSL/specs/program/integer_targets.md`) | picking IDs | 2 |
 | E12 | Fragment discard (`VernonDSL/specs/program/fragment_discard.md`) | masked raster | 2 |
 | E13 | Pipelined submission: Execute returns after submit for in-place device plans (`VernonDSL/specs/runtime/pipelined_submission.md`) | frames in flight, E8 timing readback | 2 |

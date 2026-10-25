@@ -111,10 +111,21 @@ TEST(ProgramRuntimeTest, ResolvesTypeVariantsAndBindsStructValues) {
     const std::array<float, 2> halve{0.5F, 0.0F};
     ASSERT_TRUE(bindings.updateValue("operator.affine", halve.data(), sizeof(halve)));
     EXPECT_FALSE(bindings.update("operator.affine", 1.0F));
+    const u64 reused_before_change = bindings.telemetry().unwrap().reuse_count;
     ProgramInvocation second(bindings);
     second.setComputeGrid(3);
     ASSERT_TRUE(second.invoke());
     EXPECT_EQ(values, (std::array<float, 3>{1.5F, 2.5F, 3.5F}));
+    const u64 reused_after_change = bindings.telemetry().unwrap().reuse_count;
+
+    ASSERT_TRUE(bindings.updateValue("operator.affine", halve.data(), sizeof(halve)));
+    ProgramInvocation unchanged(bindings);
+    unchanged.setComputeGrid(3);
+    ASSERT_TRUE(unchanged.invoke());
+    EXPECT_EQ(values, (std::array<float, 3>{0.75F, 1.25F, 1.75F}));
+    EXPECT_GT(bindings.telemetry().unwrap().reuse_count - reused_after_change,
+              reused_after_change - reused_before_change);
+    values = {1.5F, 2.5F, 3.5F};
 
     ProgramVariant clamped_variant;
     ASSERT_TRUE(clamped_variant.set("OPERATOR", ProgramTypeValue{module + "Clamped"}));

@@ -29,11 +29,13 @@ enum class BasicObjectType {
     MeshTorus
 };
 
-/// What the editor's view shows and its systems change, on the editor's own entity.
+/// What the editor's view shows and its systems change, on the editor's own entity. The entity's `TimeControl` runs
+/// the game clock while the editor simulates and pauses it while it edits; while simulating the editor takes no edits,
+/// and the viewport's keys only stop the simulation.
 struct EditorState {
     GizmoOperation gizmo{GizmoOperation::Translate};
-    /// While simulating the editor takes no edits, and the viewport's keys only stop the simulation.
-    bool simulating{false};
+    /// Radians per second of the real clock the camera circles its focus by, whether or not the editor simulates.
+    f64 orbit_speed{};
 };
 
 /// The messages of the editor's view.
@@ -70,19 +72,37 @@ private:
     world::Entity camera_;
 };
 
-/// Applies the messages of the editor's view and the input of its viewport: it spawns shapes and models, edits and
-/// selects entities, flies the camera, and starts and stops the simulation. It spawns, so it is structural.
-class EditorSystem : public world::System<EditorSystem, world::Structural> {
+/// Steps the physics of its world on the game clock, and lets each robot react to the contacts first. A robot's
+/// controller may reach any of the world, so it is structural.
+class SimulationSystem : public world::System<SimulationSystem, world::Structural> {
 public:
-    EditorSystem(world::World &world, EditorViewport &viewport, world::Entity camera, world::Entity editor);
+    static constexpr world::Phase phase = world::Phase::Fixed;
+
+    explicit SimulationSystem(world::World &);
+    ~SimulationSystem() override;
+    void add(std::unique_ptr<robotics::Robot> robot);
     Result<Unit, std::string> run(world::World &world, const world::Clock &clock);
 
 private:
-    Result<Unit, std::string> viewportInput(world::World &world, const ui::ViewportInput &input, f64 step);
+    std::vector<std::unique_ptr<robotics::Robot>> robots_;
+};
+
+/// Applies the messages of the editor's view and the input of its viewport: it spawns shapes and models, loads the
+/// robot of an opened description into the simulation, edits and selects entities, flies the camera on the real clock,
+/// and starts and stops the simulation. It spawns, so it is structural.
+class EditorSystem : public world::System<EditorSystem, world::Structural> {
+public:
+    EditorSystem(world::World &world, EditorViewport &viewport, SimulationSystem &simulation, world::Entity camera,
+                 world::Entity editor);
+    Result<Unit, std::string> run(world::World &world, const world::Clock &clock);
+
+private:
+    Result<Unit, std::string> viewportInput(world::World &world, const ui::ViewportInput &input, f64 real_step);
     /// The entity drawn under the input's pointer.
     Result<Option<world::Entity>, std::string> entityAt(const ui::ViewportInput &input);
 
     EditorViewport &viewport_;
+    SimulationSystem &simulation_;
     world::Entity camera_;
     world::Entity editor_;
     world::EventCursor<ui::ViewportInput> inputs_;
@@ -94,26 +114,11 @@ private:
     world::EventCursor<TransformEdited> edits_;
 };
 
-/// Steps the physics of its world while the editor simulates, and lets each robot react to the contacts first. It
-/// loads the robot of an opened description. A robot's controller may reach any of the world, so it is structural.
-class SimulationSystem : public world::System<SimulationSystem, world::Structural> {
-public:
-    static constexpr world::Phase phase = world::Phase::Fixed;
-
-    SimulationSystem(world::World &world, world::Entity editor);
-    ~SimulationSystem() override;
-    Result<Unit, std::string> run(world::World &world, const world::Clock &clock);
-
-private:
-    world::Entity editor_;
-    world::EventCursor<OpenFile> files_;
-    std::vector<std::unique_ptr<robotics::Robot>> robots_;
-};
-
 using EditorViewReads =
-    world::Reads<const EditorState, const Selected, const world::Name, const world::OwnedBy, const ParentFromLocal,
-                 const WorldFromLocal, const MeshRenderer, const MeshResource, const MaterialResource, const CameraLens,
-                 const Sunlight, const physics::Joint, const physics::BodyInertia, const physics::Articulation>;
+    world::Reads<const EditorState, const world::TimeControl, const Selected, const world::Name, const world::OwnedBy,
+                 const ParentFromLocal, const WorldFromLocal, const MeshRenderer, const MeshResource,
+                 const MaterialResource, const CameraLens, const Sunlight, const physics::Joint,
+                 const physics::BodyInertia, const physics::Articulation>;
 
 /// The editor's windows: the toolbar and its menus, the scene hierarchy, the asset browser, the selected entity's
 /// properties, and the viewport with the gizmo of the selection.
@@ -125,7 +130,7 @@ public:
     Result<Unit, std::string> view(const Context &world, ui::Ui &ui);
 
 private:
-    void viewport(const Context &world, ui::Ui &ui, const EditorState &state,
+    void viewport(const Context &world, ui::Ui &ui, const EditorState &state, bool simulating,
                   const std::vector<world::Entity> &selected);
 
     const EditorViewport &viewport_;
@@ -138,8 +143,16 @@ public:
     explicit RobotSim(bool vsync = true);
     ~RobotSim() override;
 
+    /// Opens the file in the next update, as the Assets browser does.
+    void open(std::string path) { world_.publish(OpenFile{std::move(path)}); }
+    /// Starts or stops the simulation from the next update, as Y and U do.
+    void simulate(bool on);
+    /// Circles the camera about its focus at `speed` radians per second of the real clock from the next update.
+    void orbit(f64 speed);
+
 private:
     world::World world_;
+    world::Entity editor_;
 };
 
 } // namespace vernon

@@ -18,7 +18,7 @@ class UiProjection:
     translate: vd.Vector[vd.f32, 2]
 
 
-@vd.binding_group
+@vd.params
 class UiGeometry:
     # In display pixels.
     position: Annotated[vd.Vector[vd.f32, 2], vd.attribute()]
@@ -27,10 +27,14 @@ class UiGeometry:
     color: Annotated[vd.Vector[vd.f32, 4], vd.attribute()]
 
 
-@vd.binding_group
+@vd.params
 class UiTexture:
-    image: vd.Texture["2d", vd.f32]  # noqa: F722
-    sampler: vd.Sampler
+    # Set 1: the texture changes per draw, the projection once per pass.
+    image: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=1),
+    ]
+    sampler: Annotated[vd.Sampler, vd.resource(set=1)]
 
 
 @vd.struct

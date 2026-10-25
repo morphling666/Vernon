@@ -40,6 +40,9 @@ static_assert(offsetof(VernonEngineCameraLens, z_near) == 8);
 static_assert(offsetof(VernonEngineCameraLens, z_far) == 16);
 static_assert(sizeof(VernonEngineSunlight) == 12 && alignof(VernonEngineSunlight) == 4);
 static_assert(offsetof(VernonEngineSunlight, radiance) == 0);
+static_assert(sizeof(VernonEngineTimeControl) == 16 && alignof(VernonEngineTimeControl) == 8);
+static_assert(offsetof(VernonEngineTimeControl, scale) == 0);
+static_assert(offsetof(VernonEngineTimeControl, paused) == 8);
 static_assert(vernon::world::Name::type_name == std::string_view("vernon:Name"));
 static_assert(!vernon::world::is_derived_v<vernon::world::Name>);
 static_assert(std::is_default_constructible_v<vernon::world::Name>);
@@ -66,6 +69,11 @@ static_assert(vernon::Sunlight::type_name == std::string_view("vernon:Sunlight")
 static_assert(!vernon::world::is_derived_v<vernon::Sunlight>);
 static_assert(std::is_default_constructible_v<vernon::Sunlight>);
 static_assert(std::is_same_v<decltype(vernon::Sunlight::radiance), Eigen::Vector3f>);
+static_assert(vernon::world::TimeControl::type_name == std::string_view("vernon:TimeControl"));
+static_assert(!vernon::world::is_derived_v<vernon::world::TimeControl>);
+static_assert(std::is_default_constructible_v<vernon::world::TimeControl>);
+static_assert(std::is_same_v<decltype(vernon::world::TimeControl::scale), vernon::f64>);
+static_assert(std::is_same_v<decltype(vernon::world::TimeControl::paused), bool>);
 
 } // namespace
 
@@ -101,6 +109,9 @@ Option<BoundComponent> boundComponent(std::string_view name) {
     }
     if (name == "Sunlight") {
         return BoundComponent{vernon::world::typeName<vernon::Sunlight>(), false};
+    }
+    if (name == "TimeControl") {
+        return BoundComponent{vernon::world::typeName<vernon::world::TimeControl>(), false};
     }
     return none;
 }
@@ -995,6 +1006,104 @@ extern "C" VernonEngineStatus vernon_engine_v0_sunlight_remove(VernonEngineWorld
             return vernon::api::failed(std::move(allowed).unwrap_err());
         }
         auto removed = rows.remove<vernon::Sunlight>(key);
+        if (!removed) {
+            return vernon::api::failed(std::move(removed).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_time_control_get(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                VernonEngineTimeControl *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::world::TimeControl>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto found = rows.get<vernon::world::TimeControl>(key);
+        if (!found) {
+            return vernon::api::missing(rows, key, "vernon:TimeControl");
+        }
+        const vernon::world::TimeControl &row = found->get();
+        VernonEngineTimeControl result{};
+        result.scale = row.scale;
+        result.paused = row.paused;
+        *out = result;
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_time_control_set(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                const VernonEngineTimeControl *value) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (value == nullptr) {
+            return vernon::api::nullArgument("value");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::world::TimeControl>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto existing = rows.get<vernon::world::TimeControl>(key);
+        vernon::world::TimeControl row = existing ? existing->get() : vernon::world::TimeControl{};
+        row.scale = value->scale;
+        row.paused = value->paused;
+        auto written = rows.set(key, std::move(row));
+        if (!written) {
+            return vernon::api::failed(std::move(written).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_time_control_has(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                bool *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::world::TimeControl>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        *out = rows.has<vernon::world::TimeControl>(key);
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_time_control_remove(VernonEngineWorld world, VernonEngineEntity entity) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::world::TimeControl>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto removed = rows.remove<vernon::world::TimeControl>(key);
         if (!removed) {
             return vernon::api::failed(std::move(removed).unwrap_err());
         }

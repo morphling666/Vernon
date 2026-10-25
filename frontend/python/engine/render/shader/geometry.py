@@ -1,5 +1,5 @@
-"""Geometry kinds: a vertex group whose `fetch()` assembles one vertex, and
-the surface data group the fragment stage hands to the surface (surface.py).
+"""Geometry kinds: vertex params whose `fetch()` assembles one vertex, and
+the surface data params the fragment stage hands to the surface (surface.py).
 Mesh kinds read the mesh columns bound as vertex attributes, one row per
 corner (geometry_table.h); terrain displaces a shared grid from a height
 page."""
@@ -15,7 +15,7 @@ from .common import xyz
 from .surface import VertexInputs
 
 
-@vd.binding_group
+@vd.params
 class StaticMesh:
     position: Annotated[vd.Vector[vd.f32, 3], vd.attribute()]
     normal: Annotated[vd.Vector[vd.f32, 3], vd.attribute()]
@@ -60,14 +60,17 @@ def bone_transform(
     )
 
 
-@vd.binding_group
+@vd.params
 class SkinnedMesh:
     mesh: StaticMesh
     joints: Annotated[vd.Vector[vd.i32, 4], vd.attribute()]
     weights: Annotated[vd.Vector[vd.f32, 4], vd.attribute()]
     # RGBA32F, 4 texels wide and one row per joint: the joint's row-major
     # matrix, read without filtering so the vertex stage needs no storage.
-    bones: vd.Texture["2d", vd.f32]  # noqa: F722
+    bones: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=2),
+    ]
 
     @vd.func
     def skin(
@@ -106,7 +109,7 @@ class SkinnedMesh:
         )
 
 
-@vd.binding_group
+@vd.params
 class MeshSurfaceData:
     # A mesh is one layer and tiles it over its own uv.
     @vd.func
@@ -173,16 +176,19 @@ def patch_point(
     return shift * patch.radius + (c + d) * (height / point_length)
 
 
-@vd.binding_group
+@vd.params
 class Terrain:
     # (column, row, skirt) of a vertex of the shared grid; skirt is 1 for the
     # skirt vertices hanging below an edge vertex and 0 on the grid.
     grid: Annotated[vd.Vector[vd.f32, 3], vd.attribute()]
-    patch: TerrainPatch
+    patch: Annotated[TerrainPatch, vd.uniform(set=2)]
     # R8 UNorm, one texel per grid vertex: texel (column, row) codes its
     # height above the sphere between the patch's height_min and height_max
     # (terrain_patch.h's TerrainHeightCodes).
-    heights: vd.Texture["2d", vd.f32]  # noqa: F722
+    heights: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=2),
+    ]
 
     @vd.func
     def height(self, column: vd.f32, row: vd.f32) -> vd.f32:
@@ -239,13 +245,16 @@ class TerrainLayers:
     extent: vd.f32
 
 
-@vd.binding_group
+@vd.params
 class TerrainSurfaceData:
-    layers: TerrainLayers
+    layers: Annotated[TerrainLayers, vd.uniform(set=2)]
     # RGBA8 over the patch's uv, one texel per grid cell: the weights of
     # layers 1 to 4.
-    weights: vd.Texture["2d", vd.f32]  # noqa: F722
-    weight_sampler: vd.Sampler
+    weights: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=2),
+    ]
+    weight_sampler: Annotated[vd.Sampler, vd.resource(set=2)]
 
     @vd.func
     def layer_weights(self, uv: vd.Vector[vd.f32, 2]) -> vd.Vector[vd.f32, 4]:
@@ -259,7 +268,7 @@ class TerrainSurfaceData:
 @dataclass(frozen=True)
 class GeometryKind:
     vertex: type
-    # The surface data group the kind's fragment stage reads.
+    # The surface data params the kind's fragment stage reads.
     data: type
 
 

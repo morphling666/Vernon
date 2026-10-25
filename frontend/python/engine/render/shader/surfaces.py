@@ -1,7 +1,9 @@
-"""Library surface types: binding groups that turn parameters into a shading
-model's surface output."""
+"""Library surface types: params that turn material parameters into a shading
+model's surface output. Every surface leaf is in set 3, the material set."""
 
 from __future__ import annotations
+
+from typing import Annotated
 
 import vernon_dsl as vd
 
@@ -38,23 +40,38 @@ def mapped_normal(
     )
 
 
-@vd.binding_group
+@vd.params
 class DefaultLitSurface:
     # The maps follow glTF 2.0's metallic-roughness model: roughness in the
     # metallic-roughness map's green channel, metalness in its blue channel,
     # occlusion in the occlusion map's red channel, and a tangent-space
     # normal map.
-    params: DefaultLitParams
-    base_color_map: vd.Texture["2d", vd.f32]  # noqa: F722
-    base_color_sampler: vd.Sampler
-    metallic_roughness_map: vd.Texture["2d", vd.f32]  # noqa: F722
-    metallic_roughness_sampler: vd.Sampler
-    normal_map: vd.Texture["2d", vd.f32]  # noqa: F722
-    normal_sampler: vd.Sampler
-    occlusion_map: vd.Texture["2d", vd.f32]  # noqa: F722
-    occlusion_sampler: vd.Sampler
-    emissive_map: vd.Texture["2d", vd.f32]  # noqa: F722
-    emissive_sampler: vd.Sampler
+    params: Annotated[DefaultLitParams, vd.uniform(set=3)]
+    base_color_map: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    base_color_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
+    metallic_roughness_map: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    metallic_roughness_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
+    normal_map: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    normal_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
+    occlusion_map: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    occlusion_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
+    emissive_map: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    emissive_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
 
     @vd.func
     def surface(
@@ -95,11 +112,14 @@ class UnlitParams:
     color: vd.Vector[vd.f32, 4]
 
 
-@vd.binding_group
+@vd.params
 class UnlitSurface:
-    params: UnlitParams
-    color_map: vd.Texture["2d", vd.f32]  # noqa: F722
-    color_sampler: vd.Sampler
+    params: Annotated[UnlitParams, vd.uniform(set=3)]
+    color_map: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    color_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
 
     @vd.func
     def surface(self, inputs: SurfaceInputs, geometry: GEOMETRY_DATA) -> Unlit:
@@ -126,13 +146,16 @@ def layer_color(
     return xyz(vd.texture_sample(layers, sampler, vd.Vector([uv, layer])))
 
 
-@vd.binding_group
+@vd.params
 class TerrainSurface:
-    params: TerrainParams
+    params: Annotated[TerrainParams, vd.uniform(set=3)]
     # One layer per terrain layer, in the order of the geometry's layer
     # weights: layer 0 takes what layers 1 to 4 leave.
-    layers: vd.Texture["2d_array", vd.f32]  # noqa: F722
-    layer_sampler: vd.Sampler
+    layers: Annotated[
+        vd.Texture["2d_array", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    layer_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
 
     @vd.func
     def surface(

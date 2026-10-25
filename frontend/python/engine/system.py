@@ -7,11 +7,16 @@ Phase = libvcore.Phase
 
 @dataclass(frozen=True)
 class Clock:
-    """A schedule's time as a system sees it, in seconds: `time` is what the
-    current step brings the world to, and `step` its length."""
+    """A schedule's time as a system sees it, in seconds: `time` is the game
+    time the current step brings the world to, and `step` its length, which
+    gameplay reads; `real_time` and `real_step` are on the real clock, which
+    pausing and the time scale leave alone, for what follows the person, as
+    a camera does."""
 
     time: float
     step: float
+    real_time: float
+    real_step: float
 
 
 class Event:

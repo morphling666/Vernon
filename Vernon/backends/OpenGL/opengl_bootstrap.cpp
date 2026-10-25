@@ -16,7 +16,7 @@ Result<VernonRhiDevice, std::string> createRhiDevice(const OpenGLDeviceCreateInf
     glGetIntegerv(GL_MINOR_VERSION, &minor);
     callbacks.api_version_major = static_cast<uint16_t>(major);
     callbacks.api_version_minor = static_cast<uint16_t>(minor);
-    const VernonRhiDevice device = vernonRhiCreateOpenGLDevice(&callbacks, 0);
+    const VernonRhiDevice device = vernonRhiCreateOpenGLDevice(&callbacks, 0, info.flags);
     if (device.index == VERNON_RHI_INVALID_HANDLE_INDEX) {
         return Err("Failed to initialize the Engine OpenGL RHI device");
     }

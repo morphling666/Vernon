@@ -4,7 +4,9 @@ from engine.system import Clock, System, event_name, is_event, open_cursor
 
 
 def _runner(system: System):
-    return lambda time, step: system.run(Clock(time, step))
+    return lambda time, step, real_time, real_step: system.run(
+        Clock(time, step, real_time, real_step)
+    )
 
 
 def _named(target) -> str:
@@ -38,9 +40,11 @@ class Application:
         self._ui = None
         self._impl = libvcore.PyApplication()
 
-    def add_ui(self, name: str = "gui", width=1280, height=720) -> GUI:
+    def add_ui(
+        self, name: str = "gui", width=1280, height=720, vsync=True
+    ) -> GUI:
         self._ui = GUI()
-        self._impl.addGUI(name, width, height, self._ui._impl)
+        self._impl.addGUI(name, width, height, self._ui._impl, vsync)
         return self._ui
 
     def is_terminate(self) -> bool:
@@ -95,6 +99,12 @@ class Application:
     def set_fixed_step(self, handle, step: float) -> None:
         """Changes a fixed system's step, in seconds, from its last step on."""
         self._impl.setFixedStep(handle, step)
+
+    def set_time_control(self, world, entity) -> None:
+        """Makes the game clock follow the `api.TimeControl` of `entity`,
+        read at the start of each frame, so writing it pauses or scales the
+        game from the next frame; raises when the entity is not alive."""
+        self._impl.setTimeControl(world, entity)
 
     def reload_system(self, handle, system):
         system._cursors = self._systems[handle]._cursors

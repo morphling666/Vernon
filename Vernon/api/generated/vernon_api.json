@@ -102,6 +102,26 @@
       ],
       "name": "Sunlight",
       "type_name": "vernon:Sunlight"
+    },
+    {
+      "derived": false,
+      "doc": "How the game clock of the schedule pointed at the entity follows the real clock: by scale times the real step, or not at all while paused. The schedule reads it at the start of each run.",
+      "fields": [
+        {
+          "doc": "Not negative.",
+          "name": "scale",
+          "offset": 0,
+          "type": "f64"
+        },
+        {
+          "doc": "",
+          "name": "paused",
+          "offset": 8,
+          "type": "bool"
+        }
+      ],
+      "name": "TimeControl",
+      "type_name": "vernon:TimeControl"
     }
   ],
   "enums": [
@@ -802,6 +822,78 @@
       ],
       "result": null,
       "symbol": "vernon_engine_v0_sunlight_remove"
+    },
+    {
+      "doc": "The entity's TimeControl.",
+      "effects": "read",
+      "name": "time_control_get",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": "TimeControl",
+      "symbol": "vernon_engine_v0_time_control_get"
+    },
+    {
+      "doc": "Sets the entity's TimeControl, adding it with defaults for any other field.",
+      "effects": "write",
+      "name": "time_control_set",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        },
+        {
+          "name": "value",
+          "type": "TimeControl"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_time_control_set"
+    },
+    {
+      "doc": "Whether the entity has a TimeControl.",
+      "effects": "read",
+      "name": "time_control_has",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": "bool",
+      "symbol": "vernon_engine_v0_time_control_has"
+    },
+    {
+      "doc": "Removes the entity's TimeControl if it has one.",
+      "effects": "write",
+      "name": "time_control_remove",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_time_control_remove"
     }
   ],
   "handles": [
@@ -827,7 +919,7 @@
       "within": null
     }
   ],
-  "schema_hash": "d6f16ee33f25b7ee885e9739f212a7b769fe8ca09bf46947d40d8efa1e50b8b1",
+  "schema_hash": "8084a388db13de5aaead01e127ad26ac8b77b73af67ed8cb06e68ee2a7d402d3",
   "structs": [
     {
       "align": 8,
@@ -980,6 +1072,26 @@
       ],
       "name": "Sunlight",
       "size": 12
+    },
+    {
+      "align": 8,
+      "doc": "How the game clock of the schedule pointed at the entity follows the real clock: by scale times the real step, or not at all while paused. The schedule reads it at the start of each run.",
+      "fields": [
+        {
+          "doc": "Not negative.",
+          "name": "scale",
+          "offset": 0,
+          "type": "f64"
+        },
+        {
+          "doc": "",
+          "name": "paused",
+          "offset": 8,
+          "type": "bool"
+        }
+      ],
+      "name": "TimeControl",
+      "size": 16
     }
   ],
   "version": 0

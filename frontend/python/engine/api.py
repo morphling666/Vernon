@@ -7,7 +7,7 @@ from engine.lib_loader import libvcore
 
 _native = libvcore.api
 
-SCHEMA_HASH = "d6f16ee33f25b7ee885e9739f212a7b769fe8ca09bf46947d40d8efa1e50b8b1"
+SCHEMA_HASH = "8084a388db13de5aaead01e127ad26ac8b77b73af67ed8cb06e68ee2a7d402d3"
 if _native.SCHEMA_HASH != SCHEMA_HASH:
     raise ImportError(
         "libvcore implements Engine C API schema "
@@ -27,6 +27,7 @@ ParentFromLocal = _native.ParentFromLocal
 WorldFromLocal = _native.WorldFromLocal
 CameraLens = _native.CameraLens
 Sunlight = _native.Sunlight
+TimeControl = _native.TimeControl
 world_create = _native.world_create
 entity_create = _native.entity_create
 entity_destroy = _native.entity_destroy
@@ -63,3 +64,7 @@ sunlight_get = _native.sunlight_get
 sunlight_set = _native.sunlight_set
 sunlight_has = _native.sunlight_has
 sunlight_remove = _native.sunlight_remove
+time_control_get = _native.time_control_get
+time_control_set = _native.time_control_set
+time_control_has = _native.time_control_has
+time_control_remove = _native.time_control_remove

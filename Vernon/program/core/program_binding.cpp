@@ -214,8 +214,10 @@ Result<Unit, std::string> ProgramBindingSet::bindOwnedValue(const std::string &n
             return Err("Program parameter update layout does not match: " + name);
         }
     }
-    std::memcpy(record.host_value.data(), data, byte_size);
-    ++record.identity.revision;
+    if (std::memcmp(record.host_value.data(), data, byte_size) != 0) {
+        std::memcpy(record.host_value.data(), data, byte_size);
+        ++record.identity.revision;
+    }
     return validateMutation();
 }
 
@@ -268,8 +270,10 @@ Result<Unit, std::string> ProgramBindingSet::updateValue(const std::string &name
     if (data == nullptr || !record.reflected_value_layout || record.argument.tensor.byte_size != byte_size) {
         return Err("Program parameter cannot be updated with the supplied Value: " + name);
     }
-    std::memcpy(record.host_value.data(), data, byte_size);
-    ++record.identity.revision;
+    if (std::memcmp(record.host_value.data(), data, byte_size) != 0) {
+        std::memcpy(record.host_value.data(), data, byte_size);
+        ++record.identity.revision;
+    }
     return validateMutation();
 }
 
@@ -295,6 +299,15 @@ Result<Unit, std::string> ProgramBindingSet::bind(const std::string &name, const
     }
     auto result = bindTensor(*parameter, tensor);
     return result ? validateMutation() : result;
+}
+
+Option<VernonProgramBindingTelemetry> ProgramBindingSet::telemetry() const {
+    VernonProgramBindingTelemetry telemetry{};
+    telemetry.struct_size = sizeof(telemetry);
+    if (instance_ == nullptr || vernonRuntimeProgramInstanceGetTelemetry(instance_, &telemetry) != VERNON_STATUS_OK) {
+        return none;
+    }
+    return telemetry;
 }
 
 Result<Unit, std::string> ProgramBindingSet::validateMutation() const {

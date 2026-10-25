@@ -141,22 +141,34 @@ Result<Unit, std::string> ViewportSystem::run(const Context &world, const world:
     return viewport_->render(world, camera_);
 }
 
-EditorSystem::EditorSystem(world::World &world, EditorViewport &viewport, world::Entity camera, world::Entity editor)
-    : viewport_(viewport), camera_(camera), editor_(editor), inputs_(world.eventCursor<ui::ViewportInput>()),
-      shapes_(world.eventCursor<CreateShape>()), files_(world.eventCursor<OpenFile>()),
-      selections_(world.eventCursor<SelectEntity>()), gizmos_(world.eventCursor<SetGizmo>()),
-      drags_(world.eventCursor<GizmoDragged>()), edits_(world.eventCursor<TransformEdited>()) {}
+EditorSystem::EditorSystem(world::World &world, EditorViewport &viewport, SimulationSystem &simulation,
+                           world::Entity camera, world::Entity editor)
+    : viewport_(viewport), simulation_(simulation), camera_(camera), editor_(editor),
+      inputs_(world.eventCursor<ui::ViewportInput>()), shapes_(world.eventCursor<CreateShape>()),
+      files_(world.eventCursor<OpenFile>()), selections_(world.eventCursor<SelectEntity>()),
+      gizmos_(world.eventCursor<SetGizmo>()), drags_(world.eventCursor<GizmoDragged>()),
+      edits_(world.eventCursor<TransformEdited>()) {}
 
 Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Clock &clock) {
+    if (const f64 speed = world.get<EditorState>(editor_).expect("the editor keeps its state").get().orbit_speed;
+        speed != 0.0) {
+        EditorCamera::cast(world, camera_)
+            .expect("the editor camera stays one")
+            .circle(speed * clock.real_step.count());
+    }
     Result<Unit, std::string> handled = Ok(unit);
     world.events(inputs_, [&](const ui::ViewportInput &input) {
         if (handled) {
-            handled = viewportInput(world, input, clock.step.count());
+            handled = viewportInput(world, input, clock.real_step.count());
         }
     });
     world.events(shapes_, [&](const CreateShape &shape) { createShape(world, shape.type); });
     world.events(files_, [&](const OpenFile &file) {
-        if (!isRobotDescription(file.path)) {
+        // TODO: load the opened description; every description loads the little dog for now.
+        if (isRobotDescription(file.path)) {
+            simulation_.add(std::make_unique<LittleDog>(world));
+            spawnGround(world, -0.146);
+        } else {
             loadModelFile(world, file.path);
         }
     });
@@ -175,17 +187,18 @@ Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Cl
     return handled;
 }
 
-Result<Unit, std::string> EditorSystem::viewportInput(world::World &world, const ui::ViewportInput &input, f64 step) {
+Result<Unit, std::string> EditorSystem::viewportInput(world::World &world, const ui::ViewportInput &input,
+                                                      f64 real_step) {
     if (input.extent() != viewport_.extent()) {
         if (auto resized = viewport_.resize(input.extent()); !resized) {
             return Err("failed to resize the editor viewport: " + resized.unwrap_err());
         }
     }
-    EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
-    if (state.simulating || input.keyPressed(Key_Y)) {
+    world::TimeControl time = world.get<world::TimeControl>(editor_).expect("the editor keeps the time").get();
+    if (!time.paused || input.keyPressed(Key_Y)) {
         if (input.keyPressed(Key_U) || input.keyPressed(Key_Y)) {
-            state.simulating = input.keyPressed(Key_Y);
-            world.set(editor_, state).expect("the editor is alive");
+            time.paused = !input.keyPressed(Key_Y);
+            world.set(editor_, time).expect("the editor is alive");
         }
         return Ok(unit);
     }
@@ -200,7 +213,7 @@ Result<Unit, std::string> EditorSystem::viewportInput(world::World &world, const
                                     {Key_Q, {0, 1, 0}},
                                     {Key_E, {0, -1, 0}}}) {
         if (input.keyDown(key)) {
-            camera.fly(axis * focus * step);
+            camera.fly(axis * focus * real_step);
         }
     }
 
@@ -247,22 +260,13 @@ Result<Option<world::Entity>, std::string> EditorSystem::entityAt(const ui::View
     return picked;
 }
 
-SimulationSystem::SimulationSystem(world::World &world, world::Entity editor)
-    : editor_(editor), files_(world.eventCursor<OpenFile>()) {}
+SimulationSystem::SimulationSystem(world::World &) {}
 
 SimulationSystem::~SimulationSystem() = default;
 
+void SimulationSystem::add(std::unique_ptr<robotics::Robot> robot) { robots_.push_back(std::move(robot)); }
+
 Result<Unit, std::string> SimulationSystem::run(world::World &world, const world::Clock &clock) {
-    // TODO: load the opened description; every description loads the little dog for now.
-    world.events(files_, [&](const OpenFile &file) {
-        if (isRobotDescription(file.path)) {
-            robots_.push_back(std::make_unique<LittleDog>(world));
-            spawnGround(world, -0.146);
-        }
-    });
-    if (!world.get<EditorState>(editor_).expect("the editor keeps its state").get().simulating) {
-        return Ok(unit);
-    }
     auto contacts = physics::detectContacts(world);
     if (!contacts) {
         return Err("failed to detect contacts: " + contacts.unwrap_err());
@@ -275,6 +279,7 @@ Result<Unit, std::string> SimulationSystem::run(world::World &world, const world
 
 Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
     const EditorState &state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+    const bool simulating = !world.get<world::TimeControl>(editor_).expect("the editor keeps the time").get().paused;
 
     ui::WindowOptions toolbar_options;
     toolbar_options.title_bar = false;
@@ -314,7 +319,7 @@ Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
             ui.button(label, label, SetGizmo{operation});
             ui.sameLine();
         }
-        ui.text(state.simulating ? "simulating (U stops)" : "editing (Y simulates)");
+        ui.text(simulating ? "simulating (U stops)" : "editing (Y simulates)");
     }
 
     ui::WindowOptions hierarchy_options;
@@ -347,11 +352,11 @@ Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
         }
     }
 
-    viewport(world, ui, state, selected);
+    viewport(world, ui, state, simulating, selected);
     return Ok(unit);
 }
 
-void EditorView::viewport(const Context &world, ui::Ui &ui, const EditorState &state,
+void EditorView::viewport(const Context &world, ui::Ui &ui, const EditorState &state, bool simulating,
                           const std::vector<world::Entity> &selected) {
     ui::WindowOptions options;
     options.tab_bar = false;
@@ -360,7 +365,7 @@ void EditorView::viewport(const Context &world, ui::Ui &ui, const EditorState &s
     viewport_options.overlay = utils::format("fps: {:.0f}", ui.fps());
     viewport_options.pointer_taken = gizmoHoldsMouse();
     const Option<Eigen::AlignedBox2f> rect = ui.viewport("Visualizer", viewport_.display(), viewport_options);
-    if (!rect || state.simulating || selected.empty()) {
+    if (!rect || simulating || selected.empty()) {
         return;
     }
     const auto pivot = world.get<WorldFromLocal>(selected.back());
@@ -392,7 +397,10 @@ RobotSim::RobotSim(bool vsync)
                                      .expect("the camera looks across up")
                                      .entity();
     const world::Entity editor = world_.create();
+    editor_ = editor;
     world_.set(editor, EditorState{}).expect("the editor is alive");
+    world_.set(editor, world::TimeControl{1.0, true}).expect("the editor is alive");
+    schedule().setTimeControl(world_, editor).expect("the editor is alive");
 
     auto viewport = EditorViewport::create(world_, initial_viewport_extent, "cubemaps/skybox");
     if (!viewport) {
@@ -403,8 +411,8 @@ RobotSim::RobotSim(bool vsync)
                                           .expect("the editor viewport reads views the world has")
                                           .get()
                                           .viewport();
-    schedule().add<EditorSystem>(world_, editor_viewport, camera, editor).expect("the editor is a barrier");
-    schedule().add<SimulationSystem>(world_, editor).expect("the simulation is a barrier");
+    SimulationSystem &simulation = schedule().add<SimulationSystem>(world_).expect("the simulation is a barrier");
+    schedule().add<EditorSystem>(world_, editor_viewport, simulation, camera, editor).expect("the editor is a barrier");
     schedule()
         .add<EditorView>(world_, getGUI()->host(), editor_viewport, camera, editor)
         .expect("the editor's view reads views the world has");
@@ -412,5 +420,17 @@ RobotSim::RobotSim(bool vsync)
 
 // The systems draw and simulate the world, so they must go before it does.
 RobotSim::~RobotSim() { schedule().clear(); }
+
+void RobotSim::simulate(bool on) {
+    world::TimeControl time = world_.get<world::TimeControl>(editor_).expect("the editor keeps the time").get();
+    time.paused = !on;
+    world_.set(editor_, time).expect("the editor is alive");
+}
+
+void RobotSim::orbit(f64 speed) {
+    EditorState state = world_.get<EditorState>(editor_).expect("the editor keeps its state").get();
+    state.orbit_speed = speed;
+    world_.set(editor_, state).expect("the editor is alive");
+}
 
 } // namespace vernon

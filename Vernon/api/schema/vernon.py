@@ -155,6 +155,21 @@ class Sunlight:
     radiance: Vec3f
 
 
+@component(
+    "vernon:TimeControl",
+    cpp="vernon::world::TimeControl",
+    header="world/schedule.h",
+)
+class TimeControl:
+    """How the game clock of the schedule pointed at the entity follows the
+    real clock: by scale times the real step, or not at all while paused.
+    The schedule reads it at the start of each run."""
+
+    scale: f64
+    """Not negative."""
+    paused: bool
+
+
 @function(effects="io")
 def world_create() -> World:
     """An empty world."""

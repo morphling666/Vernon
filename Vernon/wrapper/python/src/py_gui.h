@@ -50,10 +50,10 @@ struct PySystemDeclaration {
 class PyApplication {
 public:
     PyApplication() = default;
-    void addGUI(std::string name, int width, int height, PyGUI *gui_wrapper);
-    /// Adds a system calling `run(time, step)` on `world`, none for a system reaching no world. Raises when its
-    /// declaration names a component the schema does not, or the schedule refuses it. The API functions it calls
-    /// refuse what it does not declare.
+    void addGUI(std::string name, int width, int height, PyGUI *gui_wrapper, bool vsync);
+    /// Adds a system calling `run(time, step, real_time, real_step)` on `world`, none for a system reaching no world.
+    /// Raises when its declaration names a component the schema does not, or the schedule refuses it. The API functions
+    /// it calls refuse what it does not declare.
     PySystemHandle addSystem(const PySystemDeclaration &declaration, const api::python::World *world,
                              nanobind::callable run);
     /// Replaces what the system calls, keeping its declaration.
@@ -67,10 +67,13 @@ public:
     /// `world` it reads, and nothing else. Raises when the schedule refuses it.
     void runIf(std::string target, const PySystemDeclaration &declaration, const api::python::World *world,
                nanobind::callable condition);
+    /// Makes the game clock follow the `TimeControl` of `entity`; raises when the entity is not alive.
+    void setTimeControl(const api::python::World &world, VernonEngineEntity entity);
     /// One frame; raises when a system fails, naming it.
     void update();
     /// Updates until the GUI closes; raises when a system fails, naming it.
     void run();
+
     /// Removes every system. Their Python callbacks may own objects that keep this application alive (a view keeps
     /// the GUI it builds into), so the application is freed only after this breaks that cycle.
     void shutdown();

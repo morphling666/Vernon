@@ -94,6 +94,8 @@ struct GraphPassDesc {
 struct FramePassTelemetry {
     std::string pass;
     program::ProgramGraphicsTelemetry counts;
+    /// A recorded pass's recordings since the graph compiled that changed more than draw values and dynamic state.
+    u64 recording_restructures{};
 };
 
 /// Device time of one graphics pass, or of a run of consecutive compute passes: the Runtime times scopes by canonical
@@ -195,7 +197,8 @@ public:
     conform(GraphPass pass, const std::shared_ptr<program::ProgramExecutable> &program) const;
     Result<Unit, std::string> setValue(GraphPass pass, const std::string &parameter, const void *data, usize byte_size);
     Result<Unit, std::string> setValue(GraphPass pass, const std::string &parameter, const std::vector<u8> &bytes);
-    /// Required once every frame for every recorded pass.
+    /// Replaces the draws of a recorded pass, which every later frame draws until the next `record`; required before
+    /// the first frame. Runtime validates a recording once per `record`, so record only when the draws change.
     Result<Unit, std::string> record(GraphPass pass, program::ProgramGraphicsRecording recording);
     /// Required every frame for every imported texture.
     Result<Unit, std::string> provide(GraphTexture texture, const Texture2D &image);
@@ -207,7 +210,7 @@ public:
     /// Invokes the frame and returns once it is submitted. At most `frames_in_flight` frames are pending: frame f
     /// first waits for frame f - frames_in_flight and reports that frame's device failure.
     Result<Unit, std::string> invoke();
-    /// Drops this frame's recordings and supplied imports, for a frame abandoned before `invoke`.
+    /// Drops this frame's supplied imports, for a frame abandoned before `invoke`.
     void discard();
     /// Waits for every pending frame and reports the first that failed on the device.
     Result<Unit, std::string> finish();

@@ -24,6 +24,14 @@ struct DevicePreference {
     DeviceBackend backend{DeviceBackend::OpenGL};
     /// The newest API version the device may be created with; none takes the newest the driver offers.
     Option<ApiVersion> max_version;
+    /// Checks native errors around every operation, attributing each to its operation; otherwise an error fails the
+    /// next completed submission.
+    bool validation{};
+    /// Sends debug groups and markers to the native API, for capture tools.
+    bool labels{};
+    /// Lets the device collect driver errors through the GL context's debug output. A process that installs its own
+    /// debug callback must clear it.
+    bool owns_debug_output{true};
 };
 
 void setDevicePreference(const DevicePreference &preference);

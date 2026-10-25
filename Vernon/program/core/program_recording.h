@@ -103,7 +103,7 @@ public:
     void insertDebugMarker(std::string label);
 
 private:
-    friend class ProgramInvocation;
+    friend class ProgramRecording;
 
     struct Command {
         VernonGraphicsCommandKind kind{};
@@ -116,7 +116,56 @@ private:
         std::string label;
     };
 
+    /// Equal but for what Runtime's SetCommand replaces: rects, stencil references and the values of a draw that
+    /// keeps whether it is indexed and its index buffer.
+    static bool sameStructure(const Command &left, const Command &right);
+    static bool sameCommand(const Command &left, const Command &right);
+
     std::vector<Command> commands_;
+};
+
+/// The recorded draws of one graphics node, kept across the invocations of one `ProgramBindingSet` that draw it
+/// (VernonDSL `specs/runtime/stored_plans.md` section 4). Runtime validates the commands at the first invocation after
+/// `record`, so a recording left unchanged across frames is validated once.
+class ProgramRecording {
+public:
+    static Result<std::shared_ptr<ProgramRecording>, std::string> create(const ProgramBindingSet &bindings,
+                                                                         usize graphics_node = 0);
+
+    ProgramRecording(const ProgramRecording &) = delete;
+    ProgramRecording &operator=(const ProgramRecording &) = delete;
+    ~ProgramRecording();
+
+    /// Replaces the commands; on failure none remain. Commands that differ from the current ones only in draw values
+    /// and dynamic state, such as instance counts that cull draws, keep Runtime's validation and the commands it
+    /// stored, and replace only those values. Must not overlap an invocation that draws the recording, while submitted
+    /// invocations keep drawing what they were submitted with.
+    Result<Unit, std::string> record(ProgramGraphicsRecording recording);
+
+    usize graphicsNode() const { return graphics_node_; }
+    /// The `record`s that changed more than draw values and dynamic state, each of which Runtime validates again.
+    u64 restructures() const { return restructures_; }
+
+private:
+    friend class ProgramInvocation;
+
+    ProgramRecording(std::shared_ptr<ProgramExecutable> program, VernonRuntimeContext *runtime,
+                     const VernonProgramInstance *instance, usize graphics_node, VernonProgramNodeId node,
+                     VernonGraphicsRecording *recording);
+
+    /// `command` points into `index`.
+    Result<Unit, std::string> native(const ProgramGraphicsRecording::Command &source, VernonGraphicsCommand &command,
+                                     VernonIndexBinding &index) const;
+
+    std::shared_ptr<ProgramExecutable> program_;
+    VernonRuntimeContext *runtime_{};
+    const VernonProgramInstance *instance_{};
+    usize graphics_node_{};
+    VernonProgramNodeId node_{};
+    VernonGraphicsRecording *recording_{};
+    u64 restructures_{};
+    // Keeps the pipelines, sets and index buffers the native commands name alive.
+    ProgramGraphicsRecording commands_;
 };
 
 struct ProgramGraphicsTelemetry {

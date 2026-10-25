@@ -399,6 +399,33 @@ void Schedule::clear() {
     conditions_.clear();
     set_orders_.clear();
     clock_ = Clock{};
+    time_control_ = none;
+}
+
+Result<Unit, std::string> Schedule::setTimeControl(const World &world, Entity entity) {
+    if (running_) {
+        return Err(std::string("the time control is set between runs, not during one"));
+    }
+    if (!world.alive(entity)) {
+        return Err(std::string("the time control's entity is not alive"));
+    }
+    time_control_ = TimeSource{&world, entity};
+    return Ok(unit);
+}
+
+Result<f64, std::string> Schedule::gameScale() const {
+    if (!time_control_) {
+        return Ok(1.0);
+    }
+    auto control = time_control_->world->get<TimeControl>(time_control_->entity);
+    if (!control) {
+        return Err(std::string("the time control's entity is dead or holds no TimeControl"));
+    }
+    const TimeControl &read = control->get();
+    if (!std::isfinite(read.scale) || read.scale < 0.0) {
+        return Err("the time scale " + std::to_string(read.scale) + " is negative or not finite");
+    }
+    return Ok(read.paused ? 0.0 : read.scale);
 }
 
 Result<Unit, std::string> Schedule::setFixedStep(const SystemBase &system, Duration step) {
@@ -425,9 +452,15 @@ Result<Unit, std::string> Schedule::run(Duration step) {
     if (running_) {
         return Err(std::string("a schedule runs from within one of its systems"));
     }
+    auto scale = gameScale();
+    if (!scale) {
+        return Err(std::move(scale).unwrap_err());
+    }
     running_ = true;
-    clock_.time += step;
-    clock_.step = step;
+    clock_.real_time += step;
+    clock_.real_step = step;
+    clock_.step = scale.unwrap() * step;
+    clock_.time += clock_.step;
     Result<Unit, std::string> outcome = runFixed();
     if (outcome) {
         outcome = runPhase(Phase::Frame, clock_);
@@ -459,7 +492,7 @@ Result<Unit, std::string> Schedule::runFixed() {
         if (next == nullptr) {
             break;
         }
-        const Clock clock{next->nextStepTime(), next->fixed_step};
+        const Clock clock{next->nextStepTime(), next->fixed_step, clock_.real_time, clock_.real_step};
         ++next->steps;
         ++next->steps_this_run;
         auto ran = runEntry(*next, clock);

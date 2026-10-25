@@ -304,7 +304,8 @@ struct RenderGraph::State {
         /// The ordinal among the graphics nodes, which names the pass to pipelines, targets, recordings and telemetry.
         Option<usize> graphics;
         std::vector<TextureAccess> accesses;
-        Option<program::ProgramGraphicsRecording> recording;
+        /// What every frame draws; created by the first `record`.
+        std::shared_ptr<program::ProgramRecording> recording;
     };
 
     struct PendingFrame {
@@ -920,6 +921,7 @@ struct RenderGraph::State {
             return Err(name + " timings are unreadable: " + timings.unwrap_err());
         }
         telemetry.timings = timings.unwrap();
+
         return Ok(unit);
     }
 
@@ -964,19 +966,15 @@ struct RenderGraph::State {
     }
 
     Result<Unit, std::string> invoke() {
-        // All taken before any check, so a frame that fails leaves none of its recordings or imports to the next one.
-        std::vector<Option<program::ProgramGraphicsRecording>> recordings;
-        for (PassState &pass : passes) {
-            recordings.push_back(std::exchange(pass.recording, none));
-        }
+        // All taken before any check, so a frame that fails leaves none of its imports to the next one.
         std::vector<Option<Image>> provided;
         for (TextureState &texture : textures) {
             provided.push_back(std::exchange(texture.provided, none));
         }
         for (usize index = 0; index < passes.size(); ++index) {
             const GraphPassDesc &desc = passes[index].declaration.desc;
-            if (desc.kind == GraphPassKind::Recorded && !recordings[index]) {
-                return Err("pass " + desc.label + " was not recorded for this frame");
+            if (desc.kind == GraphPassKind::Recorded && passes[index].recording == nullptr) {
+                return Err("pass " + desc.label + " has not been recorded");
             }
         }
         for (usize index = 0; index < textures.size(); ++index) {
@@ -1000,24 +998,26 @@ struct RenderGraph::State {
             }
         }
         program::ProgramInvocation invocation(*bindings);
-        for (const usize index : order) {
-            const PassState &pass = passes[index];
-            if (!pass.graphics) {
-                continue;
-            }
-            auto size = attachmentExtent(pass, provided);
-            if (!size) {
-                return Err(std::move(size).unwrap_err());
-            }
-            auto targeted = target(invocation, pass, provided, *size.unwrap());
-            if (!targeted) {
-                return targeted;
-            }
-            auto drawn = pass.declaration.desc.kind == GraphPassKind::Recorded
-                             ? invocation.record(std::move(*recordings[index]), *pass.graphics)
-                             : invocation.setVertexCount(pass.declaration.desc.vertices, *pass.graphics);
-            if (!drawn) {
-                return drawn;
+        {
+            for (const usize index : order) {
+                const PassState &pass = passes[index];
+                if (!pass.graphics) {
+                    continue;
+                }
+                auto size = attachmentExtent(pass, provided);
+                if (!size) {
+                    return Err(std::move(size).unwrap_err());
+                }
+                auto targeted = target(invocation, pass, provided, *size.unwrap());
+                if (!targeted) {
+                    return targeted;
+                }
+                auto drawn = pass.declaration.desc.kind == GraphPassKind::Recorded
+                                 ? invocation.bindRecording(pass.recording)
+                                 : invocation.setVertexCount(pass.declaration.desc.vertices, *pass.graphics);
+                if (!drawn) {
+                    return drawn;
+                }
             }
         }
         program::ProgramInvocationOptions options;
@@ -1039,7 +1039,8 @@ struct RenderGraph::State {
                 continue;
             }
             if (const auto measured = invoked.unwrap().graphicsTelemetry(*pass.graphics)) {
-                telemetry.passes.push_back({pass.declaration.desc.label, *measured});
+                telemetry.passes.push_back({pass.declaration.desc.label, *measured,
+                                            pass.recording != nullptr ? pass.recording->restructures() : 0});
             }
         }
         return Ok(unit);
@@ -1186,11 +1187,14 @@ Result<Unit, std::string> RenderGraph::record(GraphPass pass, program::ProgramGr
     if (state.declaration.desc.kind != GraphPassKind::Recorded) {
         return Err("pass " + state.declaration.desc.label + " is not a recorded pass");
     }
-    if (state.recording) {
-        return Err("pass " + state.declaration.desc.label + " was already recorded for this frame");
+    if (state.recording == nullptr) {
+        auto created = program::ProgramRecording::create(*state_->bindings, *state.graphics);
+        if (!created) {
+            return Err(std::move(created).unwrap_err());
+        }
+        state.recording = std::move(created).unwrap();
     }
-    state.recording = std::move(recording);
-    return Ok(unit);
+    return state.recording->record(std::move(recording));
 }
 
 namespace {
@@ -1243,9 +1247,6 @@ const Texture2D &RenderGraph::texture2D(GraphTexture texture) const {
 Result<Unit, std::string> RenderGraph::invoke() { return state_->invoke(); }
 
 void RenderGraph::discard() {
-    for (State::PassState &pass : state_->passes) {
-        pass.recording.reset();
-    }
     for (State::TextureState &texture : state_->textures) {
         texture.provided.reset();
     }
