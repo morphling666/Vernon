@@ -162,61 +162,6 @@ void ProgramGraphicsRecording::insertDebugMarker(std::string label) {
     commands_.push_back(std::move(command));
 }
 
-bool ProgramGraphicsRecording::sameStructure(const Command &left, const Command &right) {
-    if (left.kind != right.kind) {
-        return false;
-    }
-    switch (left.kind) {
-    case VERNON_GRAPHICS_COMMAND_BIND_PIPELINE:
-        return left.pipeline == right.pipeline;
-    case VERNON_GRAPHICS_COMMAND_BIND_SET:
-        return left.set == right.set;
-    case VERNON_GRAPHICS_COMMAND_DRAW:
-        if (left.indexed_draw.has_value() != right.indexed_draw.has_value()) {
-            return false;
-        }
-        if (left.indexed_draw) {
-            const ProgramIndexBinding &a = left.indexed_draw->index;
-            const ProgramIndexBinding &b = right.indexed_draw->index;
-            return a.buffer.index == b.buffer.index && a.buffer.generation == b.buffer.generation &&
-                   a.byte_offset == b.byte_offset && a.byte_size == b.byte_size &&
-                   a.retained_resource == b.retained_resource;
-        }
-        return true;
-    case VERNON_GRAPHICS_COMMAND_PUSH_DEBUG_GROUP:
-    case VERNON_GRAPHICS_COMMAND_INSERT_DEBUG_MARKER:
-        return left.label == right.label;
-    default:
-        return true;
-    }
-}
-
-bool ProgramGraphicsRecording::sameCommand(const Command &left, const Command &right) {
-    if (!sameStructure(left, right)) {
-        return false;
-    }
-    switch (left.kind) {
-    case VERNON_GRAPHICS_COMMAND_SET_VIEWPORT:
-    case VERNON_GRAPHICS_COMMAND_SET_SCISSOR:
-        return left.rect == right.rect;
-    case VERNON_GRAPHICS_COMMAND_SET_STENCIL_REFERENCE:
-        return left.stencil_reference == right.stencil_reference;
-    case VERNON_GRAPHICS_COMMAND_DRAW:
-        if (left.indexed_draw) {
-            const ProgramIndexedDraw &a = *left.indexed_draw;
-            const ProgramIndexedDraw &b = *right.indexed_draw;
-            return a.index.index_count == b.index.index_count &&
-                   a.first_index_byte_offset == b.first_index_byte_offset && a.base_vertex == b.base_vertex &&
-                   a.instance_count == b.instance_count && a.first_instance == b.first_instance;
-        }
-        return left.draw.vertex_count == right.draw.vertex_count &&
-               left.draw.instance_count == right.draw.instance_count &&
-               left.draw.first_instance == right.draw.first_instance;
-    default:
-        return true;
-    }
-}
-
 ProgramRecording::ProgramRecording(std::shared_ptr<ProgramExecutable> program, VernonRuntimeContext *runtime,
                                    const VernonProgramInstance *instance, usize graphics_node, VernonProgramNodeId node,
                                    VernonGraphicsRecording *recording)
@@ -300,29 +245,7 @@ Result<Unit, std::string> ProgramRecording::native(const ProgramGraphicsRecordin
 }
 
 Result<Unit, std::string> ProgramRecording::record(ProgramGraphicsRecording recording) {
-    const std::vector<ProgramGraphicsRecording::Command> &current = commands_.commands_;
     const std::vector<ProgramGraphicsRecording::Command> &next = recording.commands_;
-    if (std::equal(current.begin(), current.end(), next.begin(), next.end(), ProgramGraphicsRecording::sameStructure)) {
-        // Replacing only draw values and dynamic state keeps Runtime's validation and the commands it stored.
-        for (usize at = 0; at < next.size(); ++at) {
-            if (ProgramGraphicsRecording::sameCommand(current[at], next[at])) {
-                continue;
-            }
-            VernonGraphicsCommand command;
-            VernonIndexBinding index;
-            auto converted = native(next[at], command, index);
-            if (converted && vernonRuntimeGraphicsRecordingSetCommand(recording_, at, &command) != VERNON_STATUS_OK) {
-                converted = Err(runtimeError(runtime_, "Failed to update a Program graphics command"));
-            }
-            if (!converted) {
-                vernonRuntimeGraphicsRecordingReset(recording_);
-                commands_ = {};
-                return converted;
-            }
-        }
-        commands_ = std::move(recording);
-        return Ok(unit);
-    }
     if (vernonRuntimeGraphicsRecordingReset(recording_) != VERNON_STATUS_OK) {
         return Err(runtimeError(runtime_, "Failed to reset Program graphics recording"));
     }
@@ -340,7 +263,32 @@ Result<Unit, std::string> ProgramRecording::record(ProgramGraphicsRecording reco
         return Err(runtimeError(runtime_, "Failed to record Program graphics commands"));
     }
     commands_ = std::move(recording);
-    ++restructures_;
+    ++records_;
+    return Ok(unit);
+}
+
+Result<Unit, std::string> ProgramRecording::setDraw(usize command, ProgramIndexedDraw draw) {
+    std::vector<ProgramGraphicsRecording::Command> &commands = commands_.commands_;
+    if (command >= commands.size() || commands[command].kind != VERNON_GRAPHICS_COMMAND_DRAW ||
+        !commands[command].indexed_draw) {
+        return Err("Program graphics command " + std::to_string(command) + " is not an indexed draw");
+    }
+    if (!sameIndexRange(draw.index, commands[command].indexed_draw->index)) {
+        return Err("Program graphics draw " + std::to_string(command) + " cannot change its index binding");
+    }
+    ProgramGraphicsRecording::Command replacement;
+    replacement.kind = VERNON_GRAPHICS_COMMAND_DRAW;
+    replacement.indexed_draw = std::move(draw);
+    VernonGraphicsCommand native_command;
+    VernonIndexBinding index;
+    auto converted = native(replacement, native_command, index);
+    if (!converted) {
+        return converted;
+    }
+    if (vernonRuntimeGraphicsRecordingSetCommand(recording_, command, &native_command) != VERNON_STATUS_OK) {
+        return Err(runtimeError(runtime_, "Failed to update a Program graphics draw"));
+    }
+    commands[command] = std::move(replacement);
     return Ok(unit);
 }
 

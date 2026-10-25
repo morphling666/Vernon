@@ -54,6 +54,26 @@ ImTextureID textureKey(const render::Texture2D &texture) {
 
 f32 colorChannel(ImU32 color, u32 shift) { return static_cast<f32>((color >> shift) & 0xFFU) / 255.0F; }
 
+/// Writes `values` over the start of `buffer` in queue order, so frames already submitted still read what they were
+/// submitted with. Values that do not fit replace it with a buffer of at least twice its size, which the sets and draws
+/// of earlier frames keep alive while they need it.
+template <typename T>
+Result<Unit, std::string> stream(std::shared_ptr<render::DeviceBuffer> &buffer, const std::vector<T> &values,
+                                 u32 usage) {
+    const usize byte_size = values.size() * sizeof(T);
+    if (buffer != nullptr && buffer->byteSize() >= byte_size) {
+        return buffer->write(0, values.data(), byte_size);
+    }
+    std::vector<T> grown(std::max(values.size(), buffer != nullptr ? 2 * buffer->byteSize() / sizeof(T) : 0));
+    std::copy(values.begin(), values.end(), grown.begin());
+    auto uploaded = render::upload(grown, usage);
+    if (!uploaded) {
+        return Err(std::move(uploaded).unwrap_err());
+    }
+    buffer = std::move(uploaded).unwrap();
+    return Ok(unit);
+}
+
 class WindowSurface;
 
 } // namespace
@@ -144,6 +164,9 @@ private:
     std::shared_ptr<const program::ProgramGraphicsPipeline> pipeline_;
     /// Sealed for `pipeline_`, so each window seals its own.
     std::unordered_map<ImTextureID, CachedSet> texture_sets_;
+    /// Each frame's vertices by column and indices, written with `stream`.
+    std::array<std::shared_ptr<render::DeviceBuffer>, vertex_columns.size()> vertex_buffers_;
+    std::shared_ptr<render::DeviceBuffer> index_buffer_;
 };
 
 Result<std::unique_ptr<WindowSurface>, std::string> WindowSurface::create(UiRenderer::State &state, SDL_Window *window,
@@ -395,23 +418,22 @@ Result<program::ProgramGraphicsRecording, std::string> WindowSurface::record(UiR
         }
         indices.insert(indices.end(), list->IdxBuffer.begin(), list->IdxBuffer.end());
     }
-    // New buffers every frame: the sets and draws retain them until the frames that read them retire.
     program::ProgramBindingSet geometry(state.program);
     for (usize column = 0; column < columns.size(); ++column) {
-        auto buffer = render::upload(columns[column], vertex_usage);
-        if (!buffer) {
-            return Err(std::move(buffer).unwrap_err());
+        auto streamed = stream(vertex_buffers_[column], columns[column], vertex_usage);
+        if (!streamed) {
+            return Err(std::move(streamed).unwrap_err());
         }
         auto bound = geometry.bind(
             std::string(geometry_group) + vertex_columns[column].field,
-            render::table(buffer.unwrap(), VERNON_DATA_F32, {vertex_count, vertex_columns[column].width}));
+            render::table(vertex_buffers_[column], VERNON_DATA_F32, {vertex_count, vertex_columns[column].width}));
         if (!bound) {
             return Err(std::move(bound).unwrap_err());
         }
     }
-    auto index_buffer = render::upload(indices, VERNON_RHI_BUFFER_INDEX);
-    if (!index_buffer) {
-        return Err(std::move(index_buffer).unwrap_err());
+    auto streamed = stream(index_buffer_, indices, VERNON_RHI_BUFFER_INDEX);
+    if (!streamed) {
+        return Err(std::move(streamed).unwrap_err());
     }
     auto sealed = geometry.seal(pipeline_);
     if (!sealed) {
@@ -421,9 +443,9 @@ Result<program::ProgramGraphicsRecording, std::string> WindowSurface::record(UiR
     recording.bindSet(std::move(sealed).unwrap());
 
     program::ProgramIndexBinding index;
-    index.buffer = index_buffer.unwrap()->handle();
-    index.byte_size = index_buffer.unwrap()->byteSize();
-    index.retained_resource = index_buffer.unwrap();
+    index.buffer = index_buffer_->handle();
+    index.byte_size = indices.size() * sizeof(u32);
+    index.retained_resource = index_buffer_;
     const ImVec2 origin = draw_data.DisplayPos;
     const ImVec2 scale = draw_data.FramebufferScale;
     ImTextureID bound_texture = ImTextureID_Invalid;

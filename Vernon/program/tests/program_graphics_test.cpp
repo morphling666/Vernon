@@ -12,6 +12,7 @@
 
 #include <array>
 #include <filesystem>
+#include <vector>
 
 namespace vernon {
 namespace {
@@ -196,6 +197,58 @@ TEST_F(RecordedPassTest, RecordingPersistsAcrossInvocationsUntilItsCommandsChang
     auto bound = foreign.bindRecording(recording);
     ASSERT_FALSE(bound);
     EXPECT_EQ(bound.unwrap_err(), "Program recording belongs to another binding set");
+}
+
+TEST_F(RecordedPassTest, SetDrawReplacesTheValuesOfOneDrawWithoutRecording) {
+    auto created = program::ProgramGraphicsPipeline::create(pass_);
+    ASSERT_TRUE(created) << created.unwrap_err();
+    const auto pipeline = created.unwrap();
+    program::ProgramBindingSet geometry_bindings(pass_);
+    ASSERT_TRUE(geometry_bindings.bind("position", position()));
+    auto geometry = geometry_bindings.seal(pipeline);
+    ASSERT_TRUE(geometry) << geometry.unwrap_err();
+    const std::vector<u32> triangle_indices{0, 1, 2};
+    auto indices = render::upload(triangle_indices, VERNON_RHI_BUFFER_INDEX);
+    ASSERT_TRUE(indices) << indices.unwrap_err();
+    auto other_indices = render::upload(triangle_indices, VERNON_RHI_BUFFER_INDEX);
+    ASSERT_TRUE(other_indices) << other_indices.unwrap_err();
+    const auto indexed = [](const std::shared_ptr<render::DeviceBuffer> &buffer, u32 instances) {
+        program::ProgramIndexedDraw draw{{buffer->handle(), 0, buffer->byteSize(), 3, buffer}};
+        draw.instance_count = instances;
+        return draw;
+    };
+    program::ProgramGraphicsRecording commands;
+    commands.bindPipeline(pipeline);
+    commands.bindSet(geometry.unwrap());
+    commands.bindSet(tintSet(pipeline, {1.0F, 0.0F, 0.0F, 1.0F}));
+    const usize draw = commands.size();
+    commands.drawIndexed(indexed(indices.unwrap(), 1));
+
+    program::ProgramBindingSet bindings(pass_);
+    bindInitial(bindings);
+    auto recorded = program::ProgramRecording::create(bindings);
+    ASSERT_TRUE(recorded) << recorded.unwrap_err();
+    const std::shared_ptr<program::ProgramRecording> recording = recorded.unwrap();
+    ASSERT_TRUE(recording->record(std::move(commands)));
+    program::ProgramGraphicsTelemetry telemetry;
+    const cv::Vec4b red = render(bindings, recording, telemetry);
+    EXPECT_EQ(red[2], 255);
+    EXPECT_EQ(telemetry.draws, 1U);
+
+    ASSERT_TRUE(recording->setDraw(draw, indexed(indices.unwrap(), 0)));
+    EXPECT_EQ(render(bindings, recording, telemetry)[2], 0);
+    EXPECT_EQ(telemetry.draws, 0U);
+    ASSERT_TRUE(recording->setDraw(draw, indexed(indices.unwrap(), 1)));
+    EXPECT_EQ(render(bindings, recording, telemetry), red);
+    EXPECT_EQ(recording->records(), 1U);
+
+    auto not_a_draw = recording->setDraw(draw - 1, indexed(indices.unwrap(), 0));
+    ASSERT_FALSE(not_a_draw);
+    EXPECT_EQ(not_a_draw.unwrap_err(), "Program graphics command 2 is not an indexed draw");
+    auto moved = recording->setDraw(draw, indexed(other_indices.unwrap(), 0));
+    ASSERT_FALSE(moved);
+    EXPECT_EQ(moved.unwrap_err(), "Program graphics draw 3 cannot change its index binding");
+    EXPECT_EQ(render(bindings, recording, telemetry), red);
 }
 
 TEST_F(RecordedPassTest, DebugLabelsLeaveDrawsUnchangedAndMustBalance) {

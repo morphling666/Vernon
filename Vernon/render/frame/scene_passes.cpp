@@ -236,6 +236,12 @@ struct ScenePasses::State final : GeometryPassContext {
         std::unique_ptr<GeometryKindState> state;
     };
 
+    /// The pipelines a material's sections of one geometry kind draw with, by pass; each is prepared on first use.
+    struct KindPipelines {
+        GeometryKindId kind{};
+        std::array<const PreparedPipeline *, scene_pass_count> passes{};
+    };
+
     struct MaterialMirror {
         MaterialInstanceHandle handle;
         u64 revision{};
@@ -245,6 +251,7 @@ struct ScenePasses::State final : GeometryPassContext {
         SealedSet set;
         // The `opacity_mask.*` set of the masked depth pipeline; null unless the blend is Masked.
         SealedSet mask;
+        std::vector<KindPipelines> kind_pipelines;
     };
 
     /// The atlas tile of one cascade and the set selecting its caster matrix.
@@ -253,15 +260,17 @@ struct ScenePasses::State final : GeometryPassContext {
         std::array<u32, 4> viewport{};
     };
 
-    /// One section in one pass. In the shadow and depth passes the material slot holds the mask set, null for opaque
-    /// sections.
+    /// One section in one pass. Sets are named, not held: their mirrors hold them through the frame that collects the
+    /// draw, and the pass's recording holds those of the draws it was recorded from, so no other set shares their
+    /// addresses while a recorded draw is compared. In the shadow and depth passes the material slot holds the mask
+    /// set, null for opaque sections.
     struct Draw {
         const PreparedPipeline *pipeline{};
-        SealedSet material;
-        SealedSet geometry;
-        SealedSet object;
+        const program::ProgramSealedBindingSet *material{};
+        const program::ProgramSealedBindingSet *geometry{};
+        const program::ProgramSealedBindingSet *object{};
         /// The geometry's `surfaceData` in the color passes; null in the other passes.
-        SealedSet geometry_data;
+        const program::ProgramSealedBindingSet *geometry_data{};
         program::ProgramIndexedDraw indexed;
         /// The debug group of the material instance in the color passes; null in the other passes.
         const std::string *group{};
@@ -277,6 +286,25 @@ struct ScenePasses::State final : GeometryPassContext {
     static bool backToFront(const Draw &left, const Draw &right) {
         return std::make_tuple(-left.distance, left.sequence) < std::make_tuple(-right.distance, right.sequence);
     }
+
+    /// Equal sequences of such draws record equal commands but for the draws' values, which `setDraw` replaces.
+    static bool sameStructure(const Draw &left, const Draw &right) {
+        return left.pipeline == right.pipeline && left.material == right.material && left.geometry == right.geometry &&
+               left.object == right.object && left.geometry_data == right.geometry_data && left.group == right.group &&
+               left.tile == right.tile && program::sameIndexRange(left.indexed.index, right.indexed.index);
+    }
+
+    static bool sameValues(const program::ProgramIndexedDraw &left, const program::ProgramIndexedDraw &right) {
+        return left.index.index_count == right.index.index_count &&
+               left.first_index_byte_offset == right.first_index_byte_offset && left.base_vertex == right.base_vertex &&
+               left.instance_count == right.instance_count && left.first_instance == right.first_instance;
+    }
+
+    /// The draws a pass's recording was recorded from, in recording order, and the command of each.
+    struct RecordedPass {
+        std::vector<Draw> draws;
+        std::vector<usize> commands;
+    };
 
     RenderScene *scene{};
     const GeometryTable *geometry{};
@@ -298,9 +326,12 @@ struct ScenePasses::State final : GeometryPassContext {
     // One per cascade of the settings; draws point into it, so it is never resized after link.
     std::vector<ShadowTile> shadow_tiles;
     CascadedShadows cascades;
-    std::array<std::vector<Draw>, scene_pass_count> draws;
+    // Scratch of each frame: its draws, compared with `recorded` before the pass records them.
+    std::array<std::vector<Draw>, scene_pass_count> collected;
+    // None until the pass records, and after a frame fails to prepare.
+    std::array<Option<RecordedPass>, scene_pass_count> recorded;
     // Scratch of collectDraws: the mirror of each section of the proxy being collected.
-    std::vector<const MaterialMirror *> section_materials;
+    std::vector<MaterialMirror *> section_materials;
 
     std::unique_ptr<material::AssetMaterialResourceResolver> resources;
     // The color passes' placeholders; null for the shadow and depth passes, which have no `material.*` parameters.
@@ -308,9 +339,14 @@ struct ScenePasses::State final : GeometryPassContext {
     MeshBuffers placeholder_mesh;
     SceneTelemetry telemetry;
 
-    std::vector<Draw> &passDraws(ScenePass pass) { return draws[index(pass)]; }
+    std::vector<Draw> &passDraws(ScenePass pass) { return collected[index(pass)]; }
 
-    const std::vector<Draw> &passDraws(ScenePass pass) const { return draws[index(pass)]; }
+    /// The draws the pass's recording was recorded from; none before it records.
+    const std::vector<Draw> &recordedDraws(ScenePass pass) const {
+        static const std::vector<Draw> none;
+        const Option<RecordedPass> &entry = recorded[index(pass)];
+        return entry ? entry->draws : none;
+    }
 
     GraphPass graphPass(ScenePass pass) const { return passes[index(pass)]; }
 
@@ -364,6 +400,39 @@ struct ScenePasses::State final : GeometryPassContext {
     Result<const PreparedPipeline *, std::string> colorPipeline(const material::Material &material,
                                                                 GeometryKindId kind) {
         return prepare(colorPass(material.blend()).pass, colorBundle(material), kind, &material.surface());
+    }
+
+    /// The pipeline `material`'s sections of `kind` draw with in `pass`, which is their color pass or a pass they cast
+    /// or prepass depth in.
+    Result<const PreparedPipeline *, std::string> sectionPipeline(MaterialMirror &material, GeometryKindId kind,
+                                                                  ScenePass pass) {
+        auto entry = std::find_if(material.kind_pipelines.begin(), material.kind_pipelines.end(),
+                                  [&](const KindPipelines &pipelines) { return pipelines.kind == kind; });
+        if (entry == material.kind_pipelines.end()) {
+            entry = material.kind_pipelines.insert(entry, {kind, {}});
+        }
+        const PreparedPipeline *&cached = entry->passes[index(pass)];
+        if (cached != nullptr) {
+            return Ok(cached);
+        }
+        const bool masked = material.mask != nullptr;
+        Result<const PreparedPipeline *, std::string> prepared = Ok<const PreparedPipeline *>(nullptr);
+        switch (pass) {
+        case ScenePass::Shadow:
+            prepared = masked ? maskedShadowPipeline(kind) : shadowPipeline(kind);
+            break;
+        case ScenePass::Depth:
+            prepared = masked ? maskedDepthPipeline(kind) : depthPipeline(kind);
+            break;
+        case ScenePass::Forward:
+        case ScenePass::Translucent:
+            prepared = colorPipeline(material.instance->material(), kind);
+            break;
+        }
+        if (prepared) {
+            cached = prepared.unwrap();
+        }
+        return prepared;
     }
 
     Result<Unit, std::string> loadPlaceholderMaterial(ScenePass pass, const char *id) {
@@ -741,16 +810,14 @@ struct ScenePasses::State final : GeometryPassContext {
             "shadows", shadowFields(cascades, shadow_atlas, shadow_settings.resolution, shadows));
     }
 
-    void clearDraws() {
-        for (std::vector<Draw> &pass_draws : draws) {
+    /// The shadow, depth and forward passes draw every candidate whatever the view, and culling only sets a culled
+    /// draw's instance count to 0, so their draws keep their structure until the scene changes and the passes replace
+    /// only the instance counts that change. Translucent draws are ordered by the view, so that pass draws only the
+    /// visible ones.
+    Result<Unit, std::string> collectDraws(const FrameView &view) {
+        for (std::vector<Draw> &pass_draws : collected) {
             pass_draws.clear();
         }
-    }
-
-    /// The shadow, depth and forward passes record a draw for every candidate whatever the view, and culling only sets
-    /// a culled draw's instance count to 0, so their recordings change only with the scene and replay their stored
-    /// commands. Translucent draws are ordered by the view, so that pass records only the visible ones.
-    Result<Unit, std::string> collectDraws(const FrameView &view) {
         const auto planes = frustumPlanes(view.viewProjection());
         const auto culled = [](program::ProgramIndexedDraw draw, bool drawn) {
             if (!drawn) {
@@ -777,12 +844,13 @@ struct ScenePasses::State final : GeometryPassContext {
             if (proxy.handle.index >= object_sets.size() || object_sets[proxy.handle.index] == nullptr) {
                 return Err("render proxy has no object set; the scene delta was consumed elsewhere");
             }
-            const SealedSet &object = object_sets[proxy.handle.index];
+            const program::ProgramSealedBindingSet *object = object_sets[proxy.handle.index].get();
             auto found_set = mesh.row->geometrySet(proxy, *this);
             if (!found_set) {
                 return Err(std::move(found_set).unwrap_err());
             }
-            const SealedSet &geometry_set = *found_set.unwrap();
+            const program::ProgramSealedBindingSet *geometry_set = found_set.unwrap()->get();
+            const program::ProgramSealedBindingSet *surface_data = mesh.row->surfaceData().get();
             section_materials.clear();
             bool has_opaque_section = false;
             for (u32 section = 0; section < proxy.sections.count; ++section) {
@@ -790,7 +858,7 @@ struct ScenePasses::State final : GeometryPassContext {
                 if (!materials->contains(handle)) {
                     return Err("render proxy section references a material instance that is not in the table");
                 }
-                const MaterialMirror &material = *material_mirror[handle.index];
+                MaterialMirror &material = *material_mirror[handle.index];
                 section_materials.push_back(&material);
                 has_opaque_section |= colorPass(material.instance->material().blend()).pass == ScenePass::Forward;
             }
@@ -807,18 +875,18 @@ struct ScenePasses::State final : GeometryPassContext {
                 }
             }
             for (u32 section = 0; section < proxy.sections.count; ++section) {
-                const MaterialMirror &material = *section_materials[section];
+                MaterialMirror &material = *section_materials[section];
                 const program::ProgramIndexedDraw indexed = mesh.row->draw(mesh.sections[section]);
-                const material::Material &surface = material.instance->material();
-                if (colorPass(surface.blend()).pass == ScenePass::Translucent) {
+                const std::string *group = &material.instance->id().string();
+                if (colorPass(material.instance->material().blend()).pass == ScenePass::Translucent) {
                     if (in_view) {
-                        auto blended = colorPipeline(surface, mesh.kind);
+                        auto blended = sectionPipeline(material, mesh.kind, ScenePass::Translucent);
                         if (!blended) {
                             return Err(std::move(blended).unwrap_err());
                         }
                         passDraws(ScenePass::Translucent)
-                            .push_back({blended.unwrap(), material.set, geometry_set, object, mesh.row->surfaceData(),
-                                        indexed, &material.instance->id().string(), nullptr, offset.squaredNorm(),
+                            .push_back({blended.unwrap(), material.set.get(), geometry_set, object, surface_data,
+                                        indexed, group, nullptr, offset.squaredNorm(),
                                         (static_cast<u64>(proxy.handle.index) << 32U) | section});
                     }
                     continue;
@@ -826,38 +894,37 @@ struct ScenePasses::State final : GeometryPassContext {
                 if (casts) {
                     // The mask set is sealed for the masked depth pipeline; the masked shadow Program reads the same
                     // `opacity_mask.*` endpoints, so it serves that pipeline too.
-                    auto shadow =
-                        material.mask != nullptr ? maskedShadowPipeline(mesh.kind) : shadowPipeline(mesh.kind);
+                    auto shadow = sectionPipeline(material, mesh.kind, ScenePass::Shadow);
                     if (!shadow) {
                         return Err(std::move(shadow).unwrap_err());
                     }
                     for (usize cascade = 0; cascade < cascades.cascades.size(); ++cascade) {
                         passDraws(ScenePass::Shadow)
-                            .push_back({shadow.unwrap(), material.mask, geometry_set, object, nullptr,
+                            .push_back({shadow.unwrap(), material.mask.get(), geometry_set, object, nullptr,
                                         culled(indexed, casts_into[cascade]), nullptr, &shadow_tiles[cascade]});
                     }
                 }
-                auto depth = material.mask != nullptr ? maskedDepthPipeline(mesh.kind) : depthPipeline(mesh.kind);
+                auto depth = sectionPipeline(material, mesh.kind, ScenePass::Depth);
                 if (!depth) {
                     return Err(std::move(depth).unwrap_err());
                 }
-                auto forward = colorPipeline(surface, mesh.kind);
+                auto forward = sectionPipeline(material, mesh.kind, ScenePass::Forward);
                 if (!forward) {
                     return Err(std::move(forward).unwrap_err());
                 }
                 passDraws(ScenePass::Depth)
                     .push_back(
-                        {depth.unwrap(), material.mask, geometry_set, object, nullptr, culled(indexed, in_view)});
+                        {depth.unwrap(), material.mask.get(), geometry_set, object, nullptr, culled(indexed, in_view)});
                 passDraws(ScenePass::Forward)
-                    .push_back({forward.unwrap(), material.set, geometry_set, object, mesh.row->surfaceData(),
-                                culled(indexed, in_view), &material.instance->id().string()});
+                    .push_back({forward.unwrap(), material.set.get(), geometry_set, object, surface_data,
+                                culled(indexed, in_view), group});
             }
         }
         // Shadow draws group by tile first: each tile switch sets the viewport and scissor.
         for (const ScenePass pass : {ScenePass::Shadow, ScenePass::Depth, ScenePass::Forward}) {
             std::sort(passDraws(pass).begin(), passDraws(pass).end(), [](const Draw &left, const Draw &right) {
-                return std::make_tuple(left.tile, left.pipeline, left.material.get(), left.geometry.get()) <
-                       std::make_tuple(right.tile, right.pipeline, right.material.get(), right.geometry.get());
+                return std::make_tuple(left.tile, left.pipeline, left.material, left.geometry) <
+                       std::make_tuple(right.tile, right.pipeline, right.material, right.geometry);
             });
         }
         std::sort(passDraws(ScenePass::Translucent).begin(), passDraws(ScenePass::Translucent).end(), backToFront);
@@ -865,13 +932,14 @@ struct ScenePasses::State final : GeometryPassContext {
     }
 
     /// A pipeline switch rebinds every set, so no draw depends on which sets the Runtime keeps across the switch.
-    static program::ProgramGraphicsRecording record(const std::vector<Draw> &pass_draws) {
+    /// `commands` receives the command of each draw.
+    static program::ProgramGraphicsRecording record(const std::vector<Draw> &pass_draws, std::vector<usize> &commands) {
         program::ProgramGraphicsRecording recording;
         const PreparedPipeline *pipeline = nullptr;
         const std::string *group = nullptr;
         const ShadowTile *tile = nullptr;
-        const SealedSet no_set;
         std::array<const program::ProgramSealedBindingSet *, 5> bound{};
+        commands.clear();
         for (const Draw &draw : pass_draws) {
             if (draw.tile != tile) {
                 tile = draw.tile;
@@ -894,14 +962,16 @@ struct ScenePasses::State final : GeometryPassContext {
                 recording.bindPipeline(pipeline->pipeline);
                 bound = {};
             }
-            const std::array<const SealedSet *, 5> sets{&draw.material, &draw.geometry, &draw.geometry_data,
-                                                        &draw.object, tile != nullptr ? &tile->set : &no_set};
+            const std::array<const program::ProgramSealedBindingSet *, 5> sets{
+                draw.material, draw.geometry, draw.geometry_data, draw.object,
+                tile != nullptr ? tile->set.get() : nullptr};
             for (usize slot = 0; slot < sets.size(); ++slot) {
-                if (*sets[slot] != nullptr && sets[slot]->get() != bound[slot]) {
-                    recording.bindSet(*sets[slot]);
-                    bound[slot] = sets[slot]->get();
+                if (sets[slot] != nullptr && sets[slot] != bound[slot]) {
+                    recording.bindSet(sets[slot]->shared_from_this());
+                    bound[slot] = sets[slot];
                 }
             }
+            commands.push_back(recording.size());
             recording.drawIndexed(draw.indexed);
         }
         if (group != nullptr) {
@@ -910,10 +980,55 @@ struct ScenePasses::State final : GeometryPassContext {
         return recording;
     }
 
+    /// Replaces only the values of the draws that changed while the collected draws keep the structure of those the
+    /// pass recorded, and records them otherwise.
+    Result<Unit, std::string> recordPass(usize pass) {
+        std::vector<Draw> &next = collected[pass];
+        Option<RecordedPass> &current = recorded[pass];
+        if (current &&
+            std::equal(current->draws.begin(), current->draws.end(), next.begin(), next.end(), sameStructure)) {
+            for (usize at = 0; at < next.size(); ++at) {
+                if (sameValues(current->draws[at].indexed, next[at].indexed)) {
+                    continue;
+                }
+                auto edited = graph->setDraw(passes[pass], current->commands[at], next[at].indexed);
+                if (!edited) {
+                    return edited;
+                }
+            }
+            current->draws.swap(next);
+            return Ok(unit);
+        }
+        RecordedPass made;
+        auto recording = record(next, made.commands);
+        // A failed record leaves the recording no commands.
+        current.reset();
+        auto recorded_pass = graph->record(passes[pass], std::move(recording));
+        if (!recorded_pass) {
+            return recorded_pass;
+        }
+        made.draws.swap(next);
+        current = std::move(made);
+        return Ok(unit);
+    }
+
+    /// A frame that fails leaves recordings the mirrors may no longer match, so its passes record again.
     Result<Unit, std::string> prepareFrame(const FrameInputs &inputs) {
-        // Draws hold the sets of the frame that collected them, which the steps below may remove; a frame that fails
-        // before collecting all of its draws keeps none.
-        clearDraws();
+        auto prepared = prepareDraws(inputs);
+        if (!prepared) {
+            forgetDraws();
+        }
+        return prepared;
+    }
+
+    void forgetDraws() {
+        for (usize pass = 0; pass < scene_pass_count; ++pass) {
+            collected[pass].clear();
+            recorded[pass].reset();
+        }
+    }
+
+    Result<Unit, std::string> prepareDraws(const FrameInputs &inputs) {
         // Removals and object sets come first: draws are collected from the mirrors these steps bring up to date.
         auto consumed = consumeScene();
         if (!consumed) {
@@ -927,19 +1042,18 @@ struct ScenePasses::State final : GeometryPassContext {
         if (!values) {
             return values;
         }
-        auto collected = collectDraws(inputs.view);
-        if (!collected) {
-            clearDraws();
-            return collected;
+        auto drawn = collectDraws(inputs.view);
+        if (!drawn) {
+            return drawn;
         }
         auto shadow_values = updateShadowValues(inputs.lighting.shadows);
         if (!shadow_values) {
             return shadow_values;
         }
         for (usize pass = 0; pass < scene_pass_count; ++pass) {
-            auto recorded = graph->record(passes[pass], record(draws[pass]));
-            if (!recorded) {
-                return recorded;
+            auto recorded_pass = recordPass(pass);
+            if (!recorded_pass) {
+                return recorded_pass;
             }
         }
         return Ok(unit);
@@ -1019,6 +1133,14 @@ struct ScenePasses::State final : GeometryPassContext {
                            " lacks a set sealed for the prepared pipeline of its blend's color pass");
             }
             material_sets.insert(entry->set.get());
+            for (const KindPipelines &kind : entry->kind_pipelines) {
+                for (usize pass = 0; pass < scene_pass_count; ++pass) {
+                    const PreparedPipeline *cached = kind.passes[pass];
+                    if (cached != nullptr && pass_pipelines[pass].count(cached) == 0) {
+                        return Err("material " + entry->instance->id().string() + " caches a pipeline of another pass");
+                    }
+                }
+            }
         }
         std::unordered_set<const program::ProgramSealedBindingSet *> live_objects;
         for (const SealedSet &set : object_sets) {
@@ -1041,37 +1163,45 @@ struct ScenePasses::State final : GeometryPassContext {
                 return Err("shadow tile has no cascade set");
             }
         }
-        for (const Draw &draw : passDraws(ScenePass::Shadow)) {
+        for (const Draw &draw : recordedDraws(ScenePass::Shadow)) {
             if (draw.tile == nullptr || draw.tile < shadow_tiles.data() ||
                 draw.tile >= shadow_tiles.data() + cascades.cascades.size()) {
                 return Err("a shadow draw renders into no cascade of the last frame");
             }
         }
         // A draw missing a set would silently draw a placeholder (decision 1), so coverage is checked here.
-        if (passDraws(ScenePass::Depth).size() != passDraws(ScenePass::Forward).size()) {
+        if (recordedDraws(ScenePass::Depth).size() != recordedDraws(ScenePass::Forward).size()) {
             return Err("every opaque and masked section must draw in both the depth and the forward pass");
         }
-        const std::vector<Draw> &translucent = passDraws(ScenePass::Translucent);
+        const std::vector<Draw> &translucent = recordedDraws(ScenePass::Translucent);
         if (!std::is_sorted(translucent.begin(), translucent.end(), backToFront)) {
             return Err("translucent draws must be recorded back to front");
         }
         for (usize pass = 0; pass < scene_pass_count; ++pass) {
+            const Option<RecordedPass> &entry = recorded[pass];
+            if (!entry) {
+                continue;
+            }
+            if (entry->commands.size() != entry->draws.size() ||
+                std::adjacent_find(entry->commands.begin(), entry->commands.end(), std::greater_equal<>{}) !=
+                    entry->commands.end()) {
+                return Err(std::string("the ") + pass_labels[pass] +
+                           " pass must know the command of each recorded draw, in recording order");
+            }
             const bool color = pass == index(ScenePass::Forward) || pass == index(ScenePass::Translucent);
-            for (const Draw &draw : draws[pass]) {
+            for (const Draw &draw : entry->draws) {
                 const bool material_live =
-                    color ? material_sets.count(draw.material.get()) != 0
-                          : (masked_pipelines.count(draw.pipeline) != 0 ? mask_sets.count(draw.material.get()) != 0
+                    color ? material_sets.count(draw.material) != 0
+                          : (masked_pipelines.count(draw.pipeline) != 0 ? mask_sets.count(draw.material) != 0
                                                                         : draw.material == nullptr);
                 if (pass_pipelines[pass].count(draw.pipeline) == 0) {
                     return Err(std::string("a ") + pass_labels[pass] + " draw uses a pipeline of another pass");
                 }
-                if (geometry_sets.count(draw.geometry.get()) == 0 || live_objects.count(draw.object.get()) == 0 ||
-                    !material_live) {
+                if (geometry_sets.count(draw.geometry) == 0 || live_objects.count(draw.object) == 0 || !material_live) {
                     return Err("a recorded draw lacks a live geometry, object, material or mask set");
                 }
                 const bool reads_surface_data = color && surface_pipelines.count(draw.pipeline) != 0;
-                if (reads_surface_data ? surface_sets.count(draw.geometry_data.get()) == 0
-                                       : draw.geometry_data != nullptr) {
+                if (reads_surface_data ? surface_sets.count(draw.geometry_data) == 0 : draw.geometry_data != nullptr) {
                     return Err(std::string("a ") + pass_labels[pass] +
                                " draw must bind a live surface data set exactly when its geometry has one");
                 }

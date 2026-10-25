@@ -1040,7 +1040,7 @@ struct RenderGraph::State {
             }
             if (const auto measured = invoked.unwrap().graphicsTelemetry(*pass.graphics)) {
                 telemetry.passes.push_back({pass.declaration.desc.label, *measured,
-                                            pass.recording != nullptr ? pass.recording->restructures() : 0});
+                                            pass.recording != nullptr ? pass.recording->records() : 0});
             }
         }
         return Ok(unit);
@@ -1195,6 +1195,14 @@ Result<Unit, std::string> RenderGraph::record(GraphPass pass, program::ProgramGr
         state.recording = std::move(created).unwrap();
     }
     return state.recording->record(std::move(recording));
+}
+
+Result<Unit, std::string> RenderGraph::setDraw(GraphPass pass, usize command, program::ProgramIndexedDraw draw) {
+    State::PassState &state = state_->pass(pass);
+    if (state.recording == nullptr) {
+        return Err("pass " + state.declaration.desc.label + " has no recording");
+    }
+    return state.recording->setDraw(command, std::move(draw));
 }
 
 namespace {

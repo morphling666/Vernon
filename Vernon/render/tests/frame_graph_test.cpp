@@ -1085,25 +1085,25 @@ TEST_F(FrameGraphShadowTest, MovingTheViewKeepsTheStructureOfTheOpaqueRecordings
     // Outside the view from the origin, and inside it from x = 15, where the first sphere is outside.
     addSphere({15.0, 0.0, -5.0}, unlit_);
     compile();
-    const auto restructures = [&] {
+    const auto records = [&] {
         std::vector<u64> counts;
         for (const std::string_view label : {"shadow", "depth", "forward"}) {
             const Option<FramePassTelemetry> pass = frame_->telemetry().graph.pass(label);
-            counts.push_back(pass ? pass->recording_restructures : 0);
+            counts.push_back(pass ? pass->recording_records : 0);
         }
         return counts;
     };
     expectColor(render(Eigen::Vector3d::Zero(), sunlight()), size / 2, shadow_column, shadowed);
     EXPECT_EQ(passTelemetry("forward").draws, 2U);
-    const std::vector<u64> first = restructures();
+    const std::vector<u64> first = records();
     EXPECT_EQ(first, (std::vector<u64>{1, 1, 1}));
     const u64 culled = frame_->telemetry().scene.view_culled_proxies;
-    render({15.0, 0.0, 0.0}, sunlight());
+    expectColor(render({15.0, 0.0, 0.0}, sunlight()), size / 2, size / 2, sphere_color);
     EXPECT_GT(frame_->telemetry().scene.view_culled_proxies, culled);
-    EXPECT_EQ(restructures(), first);
+    EXPECT_EQ(records(), first);
     expectColor(render(Eigen::Vector3d::Zero(), sunlight()), size / 2, shadow_column, shadowed);
     EXPECT_EQ(passTelemetry("forward").draws, 2U);
-    EXPECT_EQ(restructures(), first);
+    EXPECT_EQ(records(), first);
 }
 
 TEST_F(FrameGraphShadowTest, ShadowsHoldAtPlanetScaleCameraPositions) {

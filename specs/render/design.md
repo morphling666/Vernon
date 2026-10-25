@@ -651,15 +651,27 @@ before the next starts:
    structure: the shadow, depth and forward passes record every candidate
    draw whatever the view (every Visible proxy, and every caster once per
    cascade), and a culled draw has an instance count of 0.
-   `ProgramRecording::record` sends a recording that differs only in draw
-   values and dynamic state as `SetCommand` edits, so a moving view keeps the
-   recordings' structure and replays the stored scopes with patched payload.
+   ScenePasses keeps, per pass, the draws its recording was recorded from and
+   the command of each. A frame whose sorted draws keep their structure
+   (pipeline, set identities, tile, debug group, index range) sends only the
+   changed draw values through `ProgramRecording::setDraw`, Runtime's
+   `SetCommand`; any other change records the pass again. Comparing draws
+   rather than recordings is the choice: building a recording every frame
+   to diff it cost more than the frame's culling (about 1 ms of 1.2 ms
+   `prepare` for 1000 boxes, mostly command copies, allocation and set
+   reference counts), while a draw names its sets by address, which stays
+   unique because the recording holds every set it binds. `record` itself no
+   longer diffs. So a moving view keeps the recordings' structure and
+   replays the stored scopes with patched payload.
    Translucent draws stay view-culled, because their back-to-front order
    depends on the view. The same recordings serve step 3's compute culling,
    which writes the counts on the GPU. With 1000 boxes and the camera
    orbiting at 90 degrees per second, Execute went from 1.73 ms (p95 4.8 ms)
    to 0.76 ms (p95 1.1 ms); a static view stays at 0.51 ms, and cave and
-   acrobot measure 0.53 ms. Culled draws still bind their sets.
+   acrobot measure 0.53 ms. Culled draws still bind their sets. Comparing
+   draws took `ScenePasses::prepare` from 32% to 8% of the orbiting editor's
+   main-thread samples (WPR sampling, about 1.2 to 0.25 ms per frame); what
+   remains is collection, chiefly sorting the draws.
 3. **Batched scene drawing** (below, on VernonDSL
    `specs/program/indirect_draws.md`): draws per pass become one multi-draw
    per pipeline, material set and cascade.

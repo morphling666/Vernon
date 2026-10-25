@@ -94,8 +94,8 @@ struct GraphPassDesc {
 struct FramePassTelemetry {
     std::string pass;
     program::ProgramGraphicsTelemetry counts;
-    /// A recorded pass's recordings since the graph compiled that changed more than draw values and dynamic state.
-    u64 recording_restructures{};
+    /// A recorded pass's `record`s since the graph compiled, each of which Runtime validates again.
+    u64 recording_records{};
 };
 
 /// Device time of one graphics pass, or of a run of consecutive compute passes: the Runtime times scopes by canonical
@@ -200,6 +200,8 @@ public:
     /// Replaces the draws of a recorded pass, which every later frame draws until the next `record`; required before
     /// the first frame. Runtime validates a recording once per `record`, so record only when the draws change.
     Result<Unit, std::string> record(GraphPass pass, program::ProgramGraphicsRecording recording);
+    /// `ProgramRecording::setDraw` of the pass's recording: draws whose values alone change need no `record`.
+    Result<Unit, std::string> setDraw(GraphPass pass, usize command, program::ProgramIndexedDraw draw);
     /// Required every frame for every imported texture.
     Result<Unit, std::string> provide(GraphTexture texture, const Texture2D &image);
     Result<Unit, std::string> provide(GraphTexture texture, const TextureCubeMap &image);

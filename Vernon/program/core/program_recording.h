@@ -39,9 +39,9 @@ private:
     VernonGraphicsPipeline *pipeline_{};
 };
 
-/// Immutable per-draw bindings produced by `ProgramBindingSet::seal`. Host values are copied at seal; device
-/// resources are referenced and retained.
-class ProgramSealedBindingSet {
+/// Immutable per-draw bindings produced by `ProgramBindingSet::seal`, which shares it. Host values are copied at seal;
+/// device resources are referenced and retained.
+class ProgramSealedBindingSet : public std::enable_shared_from_this<ProgramSealedBindingSet> {
 public:
     ProgramSealedBindingSet(const ProgramSealedBindingSet &) = delete;
     ProgramSealedBindingSet &operator=(const ProgramSealedBindingSet &) = delete;
@@ -67,6 +67,13 @@ struct ProgramIndexBinding {
     u32 index_count{};
     std::shared_ptr<void> retained_resource;
 };
+
+/// Whether both bind the same range of the same index buffer; the index count is a value of the draw.
+inline bool sameIndexRange(const ProgramIndexBinding &left, const ProgramIndexBinding &right) {
+    return left.buffer.index == right.buffer.index && left.buffer.generation == right.buffer.generation &&
+           left.byte_offset == right.byte_offset && left.byte_size == right.byte_size &&
+           left.retained_resource == right.retained_resource;
+}
 
 struct ProgramDraw {
     u32 vertex_count{};
@@ -102,6 +109,9 @@ public:
     void popDebugGroup();
     void insertDebugMarker(std::string label);
 
+    /// The commands recorded so far, which is the index of the next one.
+    usize size() const { return commands_.size(); }
+
 private:
     friend class ProgramRecording;
 
@@ -115,11 +125,6 @@ private:
         Option<ProgramIndexedDraw> indexed_draw;
         std::string label;
     };
-
-    /// Equal but for what Runtime's SetCommand replaces: rects, stencil references and the values of a draw that
-    /// keeps whether it is indexed and its index buffer.
-    static bool sameStructure(const Command &left, const Command &right);
-    static bool sameCommand(const Command &left, const Command &right);
 
     std::vector<Command> commands_;
 };
@@ -136,15 +141,17 @@ public:
     ProgramRecording &operator=(const ProgramRecording &) = delete;
     ~ProgramRecording();
 
-    /// Replaces the commands; on failure none remain. Commands that differ from the current ones only in draw values
-    /// and dynamic state, such as instance counts that cull draws, keep Runtime's validation and the commands it
-    /// stored, and replace only those values. Must not overlap an invocation that draws the recording, while submitted
-    /// invocations keep drawing what they were submitted with.
+    /// Replaces the commands, which Runtime validates again; on failure none remain. Neither this nor `setDraw` may
+    /// overlap an invocation that draws the recording, while submitted invocations keep drawing what they were
+    /// submitted with.
     Result<Unit, std::string> record(ProgramGraphicsRecording recording);
+    /// Replaces the values of the indexed draw `command`, such as an instance count that culls it, keeping Runtime's
+    /// validation and the commands it stored. The draw must keep its index binding; on failure it keeps its values.
+    Result<Unit, std::string> setDraw(usize command, ProgramIndexedDraw draw);
 
     usize graphicsNode() const { return graphics_node_; }
-    /// The `record`s that changed more than draw values and dynamic state, each of which Runtime validates again.
-    u64 restructures() const { return restructures_; }
+    /// The `record`s so far.
+    u64 records() const { return records_; }
 
 private:
     friend class ProgramInvocation;
@@ -163,7 +170,7 @@ private:
     usize graphics_node_{};
     VernonProgramNodeId node_{};
     VernonGraphicsRecording *recording_{};
-    u64 restructures_{};
+    u64 records_{};
     // Keeps the pipelines, sets and index buffers the native commands name alive.
     ProgramGraphicsRecording commands_;
 };
