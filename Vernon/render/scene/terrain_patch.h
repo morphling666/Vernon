@@ -17,9 +17,20 @@ namespace vernon::render {
 /// The largest grid a patch may have per side: its heights and weights are one texture each.
 inline constexpr u32 max_terrain_resolution = 1024;
 
-/// One square of a cube-sphere face drawn as a grid displaced above the sphere. Grid vertex (column, row) lies at face
-/// point (a, b) = center + (column / resolution - 1/2, row / resolution - 1/2) * extent, projected onto the sphere.
+/// The surface a patch's grid is displaced above.
+enum class TerrainSurface : u8 {
+    /// Face point (a, b) is projected onto the sphere of `TerrainPatch::radius`.
+    Sphere,
+    /// Face point (a, b) lies at (a * col(0) + b * col(1)) * `TerrainPatch::radius`, on the plane through the face
+    /// frame's origin normal to col(2).
+    Plane,
+};
+
+/// One square of a cube-sphere face, or of a plane, drawn as a grid displaced above its surface. Grid vertex (column,
+/// row) lies at face point (a, b) = center + (column / resolution - 1/2, row / resolution - 1/2) * extent, placed on
+/// the surface.
 struct TerrainPatch {
+    TerrainSurface surface{TerrainSurface::Sphere};
     /// Columns: the face's a and b axes and its outward normal, orthonormal with a x b = normal. Face point (a, b) lies
     /// along a * col(0) + b * col(1) + col(2).
     Eigen::Matrix3d face = Eigen::Matrix3d::Identity();
@@ -27,10 +38,11 @@ struct TerrainPatch {
     Eigen::Vector2d center = Eigen::Vector2d::Zero();
     /// The side length in a and in b.
     f64 extent{};
+    /// The sphere's radius, or on a plane the meters per unit of a and of b.
     f64 radius{};
     /// Grid cells per side.
     u32 resolution{};
-    /// The height above the sphere of grid vertex (column, row), at row * (resolution + 1) + column.
+    /// The height above the surface of grid vertex (column, row), at row * (resolution + 1) + column.
     std::vector<f32> heights;
     /// Per grid cell (column, row), at row * resolution + column: the weights of layers 1 to 4 of the terrain
     /// material; layer 0 takes what their sum leaves.
@@ -41,10 +53,10 @@ struct TerrainPatch {
 
 Result<Unit, std::string> validateTerrainPatch(const TerrainPatch &patch);
 
-/// The patch center's point on the sphere, in the planet frame the face axes are given in.
+/// The patch center's point on its surface, in the frame the face axes are given in.
 Eigen::Vector3d terrainPatchOrigin(const TerrainPatch &patch);
 
-/// The point `height` above the sphere at grid coordinates (column, row), relative to `terrainPatchOrigin`: what
+/// The point `height` above the surface at grid coordinates (column, row), relative to `terrainPatchOrigin`: what
 /// geometry.py's `patch_point` computes on the device.
 Eigen::Vector3d terrainPatchPoint(const TerrainPatch &patch, f64 column, f64 row, f64 height);
 

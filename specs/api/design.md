@@ -129,7 +129,10 @@ boundary. The engine adds:
   the last error as it was, so reading the last error retries the same way.
 - **Effects.** Component reads are `read` and writes `write`; functions
   declare theirs, and the generator rejects a `pure` function taking a
-  `World`, and a `write` function not taking one. While a schedule runs a
+  `World`, and a `write` function taking neither a `World` nor a handle
+  that depends on one; through such a handle the thunk checks the world
+  its C++ object gives by `world()`, so every world-dependent handle type
+  exposes one. While a schedule runs a
   system, the thunks check each call's effects against its declaration
   (world/design.md, "Systems and schedules"). Region effects over
   component columns (architecture.md section 11) refine this when compiled
@@ -137,14 +140,14 @@ boundary. The engine adds:
 
 ## Handles
 
-- **Owned handles** (`World`, `Viewport`) index a handle table in the API
-  runtime, 32 bits of slot and 32 of generation, so a stale or destroyed
-  handle is `INVALID_HANDLE`, never a dangling pointer.
+- **Owned handles** (`World`, `Viewport`, `Terrain`, `Animator`) index a handle table in
+  the API runtime, 32 bits of slot and 32 of generation, so a stale or
+  destroyed handle is `INVALID_HANDLE`, never a dangling pointer.
   `vernon_engine_v0_<name>_destroy` frees one; destroying a world first
-  destroys the viewports drawing it. The table has a `validate()` (free
-  list, generations, no live object in a free slot) that the API tests call
-  after each mutation. Tables are leaked at process exit, so no static
-  destructor order matters.
+  destroys the viewports drawing it and the terrains and animators in it. The table has a
+  `validate()` (free list, generations, no live object in a free slot) that
+  the API tests call after each mutation. Tables are leaked at process exit,
+  so no static destructor order matters.
 - **Graphics shutdown destroys the viewports left.** The device refuses to
   shut down while GPU resources live, and a viewport a caller never
   destroyed (or a Python object collected after the application) would
@@ -201,6 +204,12 @@ which world/design.md left to serialization:
   each member's value, so a reordered C++ enum is a compile error; members
   map by name, `snake_case` in the schema to `PascalCase` in C++. Scene
   files save the member name, as for other enums.
+- **`Path` is a `Str` naming a file.** It is a string in C, C++ and Python;
+  only the scene codec differs, writing it relative to the scene file's
+  directory (`writePath`) and resolving it against it (`readPathField`).
+  A builtin type rather than a field option, since the schema declares
+  fields by annotation only; it replaced a hand-written special case for
+  `PrefabInstance.path`.
 - Writes go through `World::set`, so relations keep their cycle and policy
   checks. Derived components are declared `derived=True` (checked against
   `world::is_derived_v`) and get only `get` and `has`, and are never saved.

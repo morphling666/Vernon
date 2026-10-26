@@ -33,6 +33,8 @@ std::string label(const world::World &world, world::Entity part) {
     }
     return label;
 }
+} // namespace
+
 Result<asset::AssetHandle<PrefabAsset>, std::string> prefabOf(const PrefabInstance &instance) {
     if (instance.asset.empty() == instance.path.empty()) {
         return Err(std::string("a prefab instance names either an asset or a path"));
@@ -45,6 +47,8 @@ Result<asset::AssetHandle<PrefabAsset>, std::string> prefabOf(const PrefabInstan
     }
     return importModel(instance.path);
 }
+
+namespace {
 
 // Paths the parts that spawning made under `instance`, those it owned `before` aside. A node part's path is the names
 // down the ownership from the instance, an index after a name its earlier siblings share and for no name. A record is
@@ -177,6 +181,7 @@ Result<std::map<std::string, world::Entity>, std::string> spawnInstance(world::W
         }
         return Err(utils::format("{}: {}", named, parts.unwrap_err()));
     }
+    world.set(instance, PrefabSkeletons{spawned.unwrap().kinematicSkeletons()}).expect("the instance is alive");
     return parts;
 }
 

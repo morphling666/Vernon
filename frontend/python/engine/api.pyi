@@ -29,6 +29,16 @@ class Viewport:
     """Renders a world from one of its cameras, lit by its sun, into a
     display image, and picks the entity drawn at a pixel."""
 
+class Terrain:
+    """Draws an entity's PlanetTerrain or Landscape with the tiles a camera
+    selects, as entities owned by it that scene files do not save. Destroying
+    it destroys the tiles."""
+
+class Animator:
+    """Plays the clips of a prefab instance's model on the skeletons of its
+    parts, on a clock of its own. Once the parts are spawned again, as
+    loading a scene does, it poses nothing."""
+
 class TransformKind(enum.Enum):
     """The kind of a Transform: the narrowest one representing it."""
 
@@ -141,6 +151,38 @@ class PrefabInstance:
     def __init__(self, *, fixed_base: bool) -> None: ...
     fixed_base: bool
 
+class PlanetTerrain:
+    """Places a planet's terrain around an anchor in the entity's space, the
+    anchor's east-north-up frame in meters. A Terrain draws it; a scene file
+    saves only this, not the tiles."""
+    def __init__(
+        self,
+        *,
+        radius: float,
+        lod_count: int,
+        resolution_power: int,
+        latitude: float,
+        longitude: float,
+        altitude: float,
+    ) -> None: ...
+    radius: float
+    lod_count: int
+    resolution_power: int
+    latitude: float
+    longitude: float
+    altitude: float
+
+class Landscape:
+    """Places a flat square terrain on the xy plane of the entity's space,
+    centered on its origin with +z up, in meters: the ground most games stand
+    on. A Terrain draws it; a scene file saves only this, not the tiles."""
+    def __init__(
+        self, *, length: float, lod_count: int, resolution_power: int
+    ) -> None: ...
+    length: float
+    lod_count: int
+    resolution_power: int
+
 def world_create() -> World:
     """An empty world."""
 
@@ -203,6 +245,36 @@ def viewport_render(viewport: Viewport, camera: Entity) -> None:
 def viewport_pick(viewport: Viewport, column: int, row: int) -> Entity:
     """The entity drawn at the pixel in the last rendered frame; none outside
     the display or where nothing was drawn."""
+
+def terrain_create(world: World, entity: Entity) -> Terrain:
+    """A terrain drawing the entity's PlanetTerrain or Landscape, with the
+    "materials/terrain" asset; draws no tile before an update. Needs the
+    asset service an application starts."""
+
+def terrain_update(terrain: Terrain, camera: Entity, extent: Extent) -> None:
+    """Draws the tiles selected for camera, a CameraLens placed rigidly in
+    the terrain entity's space, drawing extent pixels. It reads the component
+    again: a planet's new anchor moves the terrain, and any other change
+    builds it anew."""
+
+def terrain_ground_height(terrain: Terrain, east: float, north: float) -> float:
+    """The height in the entity's space of the terrain below its point (east,
+    north); for a planet, an error before the first update."""
+
+def animator_create(world: World, instance: Entity) -> Animator:
+    """The animator of instance, a prefab instance import_model made or a
+    scene file loaded, its model's clips bound to its skeletons by joint
+    name. Needs the asset service an application starts."""
+
+def animator_clip_duration(animator: Animator, name: str) -> float:
+    """The seconds the first clip named name lasts."""
+
+def animator_play(animator: Animator, name: str, loop: bool) -> None:
+    """Plays the first clip named name from its start, looping it or holding
+    its last pose."""
+
+def animator_update(animator: Animator, seconds: float) -> None:
+    """Advances the playing clip by seconds and poses the skeletons."""
 
 def name_get_value(world: World, entity: Entity) -> str:
     """The value of the entity's Name."""
@@ -385,3 +457,47 @@ def prefab_instance_has(world: World, entity: Entity) -> bool:
 
 def prefab_instance_remove(world: World, entity: Entity) -> None:
     """Removes the entity's PrefabInstance if it has one."""
+
+def planet_terrain_get(world: World, entity: Entity) -> PlanetTerrain:
+    """The entity's PlanetTerrain."""
+
+def planet_terrain_set(
+    world: World, entity: Entity, value: PlanetTerrain
+) -> None:
+    """Sets the entity's PlanetTerrain, adding it with defaults for any other
+    field."""
+
+def planet_terrain_get_storage(world: World, entity: Entity) -> str:
+    """The storage of the entity's PlanetTerrain."""
+
+def planet_terrain_set_storage(
+    world: World, entity: Entity, storage: str
+) -> None:
+    """Sets the storage of the entity's PlanetTerrain, adding it with
+    defaults for any other field."""
+
+def planet_terrain_has(world: World, entity: Entity) -> bool:
+    """Whether the entity has a PlanetTerrain."""
+
+def planet_terrain_remove(world: World, entity: Entity) -> None:
+    """Removes the entity's PlanetTerrain if it has one."""
+
+def landscape_get(world: World, entity: Entity) -> Landscape:
+    """The entity's Landscape."""
+
+def landscape_set(world: World, entity: Entity, value: Landscape) -> None:
+    """Sets the entity's Landscape, adding it with defaults for any other
+    field."""
+
+def landscape_get_storage(world: World, entity: Entity) -> str:
+    """The storage of the entity's Landscape."""
+
+def landscape_set_storage(world: World, entity: Entity, storage: str) -> None:
+    """Sets the storage of the entity's Landscape, adding it with defaults
+    for any other field."""
+
+def landscape_has(world: World, entity: Entity) -> bool:
+    """Whether the entity has a Landscape."""
+
+def landscape_remove(world: World, entity: Entity) -> None:
+    """Removes the entity's Landscape if it has one."""

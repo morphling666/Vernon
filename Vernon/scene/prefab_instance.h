@@ -1,10 +1,13 @@
 #ifndef VERNON_SCENE_PREFAB_INSTANCE_H
 #define VERNON_SCENE_PREFAB_INSTANCE_H
 
+#include "animation/skeleton.h"
 #include "world/entity.h"
 
+#include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace vernon {
 
@@ -19,6 +22,12 @@ struct PrefabInstance {
     std::string path;
     /// Whether an imported URDF's base is fixed rather than free.
     bool fixed_base{false};
+};
+
+/// The kinematic skeletons over the bones spawning a prefab instance made, in the prefab's order, which its clips bind
+/// to. It is replaced whenever the parts are spawned again, and like them is not saved.
+struct PrefabSkeletons {
+    std::vector<std::shared_ptr<Skeleton>> skeletons;
 };
 
 /// Tags an entity that spawning `instance` made. Its path, the chain of names down the ownership from the instance,

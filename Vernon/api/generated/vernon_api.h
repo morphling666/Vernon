@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 #define VERNON_ENGINE_API_VERSION 0
-#define VERNON_ENGINE_API_SCHEMA_HASH "e03f24f69ce193e57cec0233099eab050155e75035107026e54cb8bf7d158cb7"
+#define VERNON_ENGINE_API_SCHEMA_HASH "9d03fd7c14e9e04aab8ff044f4637aa10644525ca8b39b2512b1c242309bc467"
 
 /* Every function returns a status; after a failure, vernon_engine_v0_last_error reads why. */
 typedef enum VernonEngineStatus {
@@ -66,6 +66,18 @@ typedef struct VernonEngineEntity {
 typedef struct VernonEngineViewport {
     uint64_t bits;
 } VernonEngineViewport;
+
+/* Draws an entity's PlanetTerrain or Landscape with the tiles a camera selects, as entities owned by it that scene
+ * files do not save. Destroying it destroys the tiles. Zero names none. */
+typedef struct VernonEngineTerrain {
+    uint64_t bits;
+} VernonEngineTerrain;
+
+/* Plays the clips of a prefab instance's model on the skeletons of its parts, on a clock of its own. Once the parts are
+ * spawned again, as loading a scene does, it poses nothing. Zero names none. */
+typedef struct VernonEngineAnimator {
+    uint64_t bits;
+} VernonEngineAnimator;
 
 /* The kind of a Transform: the narrowest one representing it. */
 typedef enum VernonEngineTransformKind {
@@ -169,6 +181,34 @@ typedef struct VernonEnginePrefabInstance {
     bool fixed_base;
 } VernonEnginePrefabInstance;
 
+/* Places a planet's terrain around an anchor in the entity's space, the anchor's east-north-up frame in meters. A
+ * Terrain draws it; a scene file saves only this, not the tiles. */
+typedef struct VernonEnginePlanetTerrain {
+    /* The sphere's radius in meters. */
+    double radius;
+    /* How many levels of detail the tiles have. */
+    uint32_t lod_count;
+    /* A tile has 2 to this power cells along each side. */
+    uint32_t resolution_power;
+    /* The anchor's latitude in degrees. */
+    double latitude;
+    /* The anchor's longitude in degrees. */
+    double longitude;
+    /* The anchor's altitude in meters. */
+    double altitude;
+} VernonEnginePlanetTerrain;
+
+/* Places a flat square terrain on the xy plane of the entity's space, centered on its origin with +z up, in meters: the
+ * ground most games stand on. A Terrain draws it; a scene file saves only this, not the tiles. */
+typedef struct VernonEngineLandscape {
+    /* The square's side in meters. */
+    double length;
+    /* How many levels of detail the tiles have. */
+    uint32_t lod_count;
+    /* A tile has 2 to this power cells along each side. */
+    uint32_t resolution_power;
+} VernonEngineLandscape;
+
 /* A key and its value. */
 typedef struct VernonEngineEntry_u32_Entity {
     uint32_t key;
@@ -256,11 +296,49 @@ VernonEngineStatus vernon_engine_v0_viewport_render(VernonEngineViewport viewpor
 VernonEngineStatus vernon_engine_v0_viewport_pick(VernonEngineViewport viewport, uint32_t column, uint32_t row,
                                                   VernonEngineEntity *out);
 
-/* Destroys the World and first every Viewport of it; a destroyed handle is an error. Effects: io. */
+/* A terrain drawing the entity's PlanetTerrain or Landscape, with the "materials/terrain" asset; draws no tile before
+ * an update. Needs the asset service an application starts. Effects: write. */
+VernonEngineStatus vernon_engine_v0_terrain_create(VernonEngineWorld world, VernonEngineEntity entity,
+                                                   VernonEngineTerrain *out);
+
+/* Draws the tiles selected for camera, a CameraLens placed rigidly in the terrain entity's space, drawing extent
+ * pixels. It reads the component again: a planet's new anchor moves the terrain, and any other change builds it anew.
+ * Effects: write. */
+VernonEngineStatus vernon_engine_v0_terrain_update(VernonEngineTerrain terrain, VernonEngineEntity camera,
+                                                   const VernonEngineExtent *extent);
+
+/* The height in the entity's space of the terrain below its point (east, north); for a planet, an error before the
+ * first update. Effects: read. */
+VernonEngineStatus vernon_engine_v0_terrain_ground_height(VernonEngineTerrain terrain, double east, double north,
+                                                          double *out);
+
+/* The animator of instance, a prefab instance import_model made or a scene file loaded, its model's clips bound to its
+ * skeletons by joint name. Needs the asset service an application starts. Effects: io. */
+VernonEngineStatus vernon_engine_v0_animator_create(VernonEngineWorld world, VernonEngineEntity instance,
+                                                    VernonEngineAnimator *out);
+
+/* The seconds the first clip named name lasts. Effects: read. */
+VernonEngineStatus vernon_engine_v0_animator_clip_duration(VernonEngineAnimator animator, VernonEngineStr name,
+                                                           double *out);
+
+/* Plays the first clip named name from its start, looping it or holding its last pose. Effects: write. */
+VernonEngineStatus vernon_engine_v0_animator_play(VernonEngineAnimator animator, VernonEngineStr name, bool loop);
+
+/* Advances the playing clip by seconds and poses the skeletons. Effects: write. */
+VernonEngineStatus vernon_engine_v0_animator_update(VernonEngineAnimator animator, double seconds);
+
+/* Destroys the World and first every Viewport of it and first every Terrain of it and first every Animator of it; a
+ * destroyed handle is an error. Effects: io. */
 VernonEngineStatus vernon_engine_v0_world_destroy(VernonEngineWorld world);
 
 /* Destroys the Viewport; a destroyed handle is an error. Effects: io. */
 VernonEngineStatus vernon_engine_v0_viewport_destroy(VernonEngineViewport viewport);
+
+/* Destroys the Terrain; a destroyed handle is an error. Effects: io. */
+VernonEngineStatus vernon_engine_v0_terrain_destroy(VernonEngineTerrain terrain);
+
+/* Destroys the Animator; a destroyed handle is an error. Effects: io. */
+VernonEngineStatus vernon_engine_v0_animator_destroy(VernonEngineAnimator animator);
 
 /* The value of the entity's Name. Effects: read. */
 VernonEngineStatus vernon_engine_v0_name_get_value(VernonEngineWorld world, VernonEngineEntity entity, char *buffer,
@@ -443,6 +521,50 @@ VernonEngineStatus vernon_engine_v0_prefab_instance_has(VernonEngineWorld world,
 
 /* Removes the entity's PrefabInstance if it has one. Effects: write. */
 VernonEngineStatus vernon_engine_v0_prefab_instance_remove(VernonEngineWorld world, VernonEngineEntity entity);
+
+/* The entity's PlanetTerrain. Effects: read. */
+VernonEngineStatus vernon_engine_v0_planet_terrain_get(VernonEngineWorld world, VernonEngineEntity entity,
+                                                       VernonEnginePlanetTerrain *out);
+
+/* Sets the entity's PlanetTerrain, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_planet_terrain_set(VernonEngineWorld world, VernonEngineEntity entity,
+                                                       const VernonEnginePlanetTerrain *value);
+
+/* The storage of the entity's PlanetTerrain. Effects: read. */
+VernonEngineStatus vernon_engine_v0_planet_terrain_get_storage(VernonEngineWorld world, VernonEngineEntity entity,
+                                                               char *buffer, uint64_t capacity, uint64_t *size);
+
+/* Sets the storage of the entity's PlanetTerrain, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_planet_terrain_set_storage(VernonEngineWorld world, VernonEngineEntity entity,
+                                                               VernonEngineStr storage);
+
+/* Whether the entity has a PlanetTerrain. Effects: read. */
+VernonEngineStatus vernon_engine_v0_planet_terrain_has(VernonEngineWorld world, VernonEngineEntity entity, bool *out);
+
+/* Removes the entity's PlanetTerrain if it has one. Effects: write. */
+VernonEngineStatus vernon_engine_v0_planet_terrain_remove(VernonEngineWorld world, VernonEngineEntity entity);
+
+/* The entity's Landscape. Effects: read. */
+VernonEngineStatus vernon_engine_v0_landscape_get(VernonEngineWorld world, VernonEngineEntity entity,
+                                                  VernonEngineLandscape *out);
+
+/* Sets the entity's Landscape, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_landscape_set(VernonEngineWorld world, VernonEngineEntity entity,
+                                                  const VernonEngineLandscape *value);
+
+/* The storage of the entity's Landscape. Effects: read. */
+VernonEngineStatus vernon_engine_v0_landscape_get_storage(VernonEngineWorld world, VernonEngineEntity entity,
+                                                          char *buffer, uint64_t capacity, uint64_t *size);
+
+/* Sets the storage of the entity's Landscape, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_landscape_set_storage(VernonEngineWorld world, VernonEngineEntity entity,
+                                                          VernonEngineStr storage);
+
+/* Whether the entity has a Landscape. Effects: read. */
+VernonEngineStatus vernon_engine_v0_landscape_has(VernonEngineWorld world, VernonEngineEntity entity, bool *out);
+
+/* Removes the entity's Landscape if it has one. Effects: write. */
+VernonEngineStatus vernon_engine_v0_landscape_remove(VernonEngineWorld world, VernonEngineEntity entity);
 
 #ifdef __cplusplus
 }

@@ -328,6 +328,42 @@ def test_enums_of_a_cpp_type_convert_by_value_in_components():
     assert "void writeValue(SceneWriter &out, ns::Shape value);" in codecs
 
 
+def test_path_fields_are_strings_that_scene_files_relocate():
+    api = parse(
+        """
+        @component("t:Placed", cpp="P", header="p.h")
+        class Placed:
+            file: Path
+            label: Str
+        """
+    )
+    (component,) = api.components
+    assert [m.type.kind for m in component.fields] == ["str", "str"]
+    codecs = scene.emit(api, "test")
+    assert "writePath(out, row.file);" in codecs
+    assert "writeValue(out, row.label);" in codecs
+    assert 'readPathField(in, value, "file", row.file)' in codecs
+    assert 'readField(in, value, "label", row.label)' in codecs
+
+
+def test_a_write_through_a_world_dependent_handle_checks_its_world():
+    api = parse(
+        """
+        View = handle(
+            "View", owned=True, depends_on=World, cpp="V", header="v.h"
+        )
+
+        @function(effects="io")
+        def view_create(world: World) -> View: ...
+
+        @function(effects="write")
+        def view_step(view: View) -> None: ...
+        """
+    )
+    thunks = cpp.emit_thunks(api, "test")
+    assert "checkStructural(view_object.unwrap().get().world())" in thunks
+
+
 def test_c_parameters_pass_large_values_by_pointer():
     api = parse(
         """

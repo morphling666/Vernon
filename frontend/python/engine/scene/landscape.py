@@ -2,7 +2,6 @@ from dataclasses import dataclass, field
 from typing import Dict
 
 import numpy as np
-from engine.lib_loader import libvcore
 
 
 @dataclass
@@ -37,18 +36,3 @@ class PointsCloud:
             self.terrain[label] = Points(world_pos, confidence)
             return
         self._merge_points(existing, world_pos, confidence)
-
-
-class Landscape:
-    def __init__(
-        self, length: float, lod_num: int = 17, resolution_power: int = 8
-    ):
-        self._impl = libvcore.PyLandscape(length, lod_num, resolution_power)
-
-    def generate_tiles(self, points_cloud: PointsCloud):
-        """
-        Parse the terrain point cloud into the depth-derived heightmap.
-        """
-        self._impl.generateTerrain(
-            points_cloud.terrain.world_pos, points_cloud.terrain.confidence
-        )

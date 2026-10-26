@@ -17,6 +17,19 @@ namespace {
 constexpr const char *k_spawn_fields_folder = "spawn_fields";
 constexpr const char *k_planet_ids_file = "planet_ids.bin";
 
+// Conservative bounds of a tile not loaded yet. Real tile metadata should eventually be stored beside terrain data and
+// used instead.
+constexpr f64 k_unloaded_min_height = -100.0;
+constexpr f64 k_unloaded_max_height = 500.0;
+constexpr f64 k_unloaded_base_error = 9000.0; // Everest scale
+
+/// The leaf tile, of `tiles` per side, at `fraction` in [0, 1] of its axis, and the point's fraction across it.
+std::pair<u32, f64> leafTileOf(f64 fraction, u32 tiles) {
+    const f64 cell = fraction * tiles;
+    const u32 index = std::min(static_cast<u32>(std::max(std::floor(cell), 0.0)), tiles - 1);
+    return {index, std::clamp(cell - index, 0.0, 1.0)};
+}
+
 std::string fieldFilename(SpawnFieldId field_id) {
     std::ostringstream out;
     out << std::setw(16) << std::setfill('0') << field_id;
@@ -253,10 +266,29 @@ TerrainCameraParam calculateTerrainCameraParam(const TerrainCamera &camera, cons
     return param;
 }
 
-Landscape::Landscape(f64 length, u32 lod_num, u32 resolution_power, Eigen::Vector3d normal,
-                     std::filesystem::path storage_path)
-    : length_(length), normal_(std::move(normal)), lod_num_(lod_num), resolution_power_(resolution_power),
-      storage_path_(std::move(storage_path)), landscape_(this) {}
+Landscape::Landscape(f64 length, u32 lod_num, u32 resolution_power, std::filesystem::path storage_path)
+    : length_(length), lod_num_(lod_num), resolution_power_(resolution_power), storage_path_(std::move(storage_path)),
+      landscape_(std::make_unique<LandscapeNode<Landscape>>(this)) {}
+
+const TerrainTile &Landscape::loadTile(const utils::QuadNodeIndex &index) const { return landscape_->loadTile(index); }
+
+LandscapeNode<Landscape> *Landscape::getLandscape() { return landscape_.get(); }
+
+Eigen::MatrixXf Landscape::unbakedHeights(u32 resolution) const {
+    return Eigen::MatrixXf::Zero(resolution, resolution);
+}
+
+f64 Landscape::sampleHeight(f64 x, f64 y) const {
+    const u32 leaf_lod = lodNum() - 1;
+    const u32 tiles = 1U << leaf_lod;
+    const auto [u_idx, u] = leafTileOf((x / length_) + 0.5, tiles);
+    const auto [v_idx, v] = leafTileOf((y / length_) + 0.5, tiles);
+    const TerrainTile &tile = loadTile(utils::QuadNodeIndex{leaf_lod, u_idx, v_idx});
+    if (tile.height_map.size() == 0) {
+        return 0.0;
+    }
+    return sampleTileHeight(tile.height_map, u, v);
+}
 
 f64 Landscape::length() const { return length_; }
 
@@ -278,9 +310,14 @@ void Landscape::releaseTileMemory(u32 num) {
     }
 }
 
-TerrainTileMeta Landscape::estimateTileMeta(u32 id, const utils::QuadNodeIndex &index) const {
-    /// TODO: add correct estimate logic
+TerrainTileMeta Landscape::estimateTileMeta(u32 /*id*/, const utils::QuadNodeIndex &index) const {
+    const f64 side = getTileSize(index.lod);
+    const Eigen::Vector3d low((-length_ / 2.0) + (index.u_idx * side), (-length_ / 2.0) + (index.v_idx * side),
+                              k_unloaded_min_height);
+    const Eigen::Vector3d high = low + Eigen::Vector3d(side, side, k_unloaded_max_height - k_unloaded_min_height);
     TerrainTileMeta meta;
+    meta.sp_bound = geometry::SphereBound3d((high - low).norm() / 2.0, (low + high) / 2.0);
+    meta.geometric_error = k_unloaded_base_error / (1 << index.lod);
     return meta;
 }
 
@@ -291,15 +328,15 @@ std::filesystem::path Landscape::getStorageFolder(u32 id) const {
 f64 Landscape::getTileSize(u32 lod) const { return length_ / (1 << lod); }
 
 utils::QuadNodeIndex Landscape::getTileIndex(TerrainTileId flatten_id) const {
-    return landscape_.getTileIndex(flatten_id);
+    return landscape_->getTileIndex(flatten_id);
 }
 
 TerrainTileId Landscape::getTileFlattenId(const utils::QuadNodeIndex &index) const {
-    return landscape_.getTileFlattenId(index);
+    return landscape_->getTileFlattenId(index);
 }
 
 void Landscape::regionSelection(const TerrainCameraParam &camera, std::vector<TerrainTileId> &tiles) const {
-    landscape_.regionSelection(camera, tiles);
+    landscape_->regionSelection(camera, tiles);
 }
 
 Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::path storage_path)
@@ -316,11 +353,9 @@ Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::p
 }
 
 TerrainTileMeta Planet::estimateTileMeta(u32 id, const utils::QuadNodeIndex &index) const {
-    // Conservative fallback for unloaded robot-terrain tiles. Real tile
-    // metadata should eventually be stored beside terrain data and used here.
-    f64 min_height = -100.0;
-    f64 max_height = 500.0;
-    f64 base_error = 9000.0; // Everest scale
+    const f64 min_height = k_unloaded_min_height;
+    const f64 max_height = k_unloaded_max_height;
+    const f64 base_error = k_unloaded_base_error;
 
     TerrainTileMeta meta;
     u32 tiles = (1 << index.lod);
@@ -514,6 +549,10 @@ const TerrainTile &Planet::loadTile(u32 fid, const utils::QuadNodeIndex &index) 
     return landscapes_.at(fid)->loadTile(index);
 }
 
+Eigen::MatrixXf Planet::unbakedHeights(u32 resolution) const {
+    return Eigen::MatrixXf::Random(resolution, resolution) * 4;
+}
+
 void Planet::assignTileData(u32 fid, const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
                             const Eigen::MatrixXf &height,
                             std::unordered_map<u32, std::unordered_set<TerrainTileId>> &indices) {
@@ -642,13 +681,8 @@ f64 Planet::sampleHeight(const Eigen::Vector3d &direction) const {
     const Eigen::Vector2d cube_uv = directionToCubeFaceUV(face, direction);
     const u32 leaf_lod = lodNum() - 1;
     const u32 tiles = 1U << leaf_lod;
-    const auto tile_of = [&](f64 coordinate) {
-        const f64 at = (coordinate + 1.0) * 0.5 * tiles;
-        const u32 index = std::min(static_cast<u32>(std::max(std::floor(at), 0.0)), tiles - 1);
-        return std::pair{index, std::clamp(at - index, 0.0, 1.0)};
-    };
-    const auto [u_idx, u] = tile_of(cube_uv.x());
-    const auto [v_idx, v] = tile_of(cube_uv.y());
+    const auto [u_idx, u] = leafTileOf((cube_uv.x() + 1.0) * 0.5, tiles);
+    const auto [v_idx, v] = leafTileOf((cube_uv.y() + 1.0) * 0.5, tiles);
     const TerrainTile &tile = loadTile(face, utils::QuadNodeIndex{leaf_lod, u_idx, v_idx});
     if (tile.height_map.size() == 0) {
         return 0.0;

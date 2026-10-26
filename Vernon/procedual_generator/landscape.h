@@ -217,7 +217,7 @@ public:
             // VERNON_PANIC("terrain tile (lod{},u{},v{}) not exist", index.lod, index.u_idx, index.v_idx);
             u32 lod_res = leaf_res >> (leaf_lod - index.lod);
             TerrainTile tile;
-            tile.height_map = Eigen::MatrixXf::Random(lod_res, lod_res) * 4;
+            tile.height_map = parent_->unbakedHeights(lod_res);
             tile.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, lod_res * lod_res);
             // use dirt as default
             tile.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
@@ -1093,12 +1093,24 @@ private:
 };
 
 /// \brief heightmap based flatten terrian
+/// A square terrain `length` meters across on the plane z = 0 of its own frame, centered on its origin: tile (lod, u,
+/// v) covers x from -length / 2 + u * getTileSize(lod) and y likewise from v. A tile never baked is flat.
 class Landscape {
 public:
     /// \brief length is square length, lod_num means terrain support LOD0-LOD_{lod_num-1}, resolution is the heightmap
     /// resoltion will be 1<<resolution_power
-    Landscape(f64 length, u32 lod_num = 17, u32 resolution_power = 8, Eigen::Vector3d normal = Eigen::Vector3d(0, 0, 1),
-              std::filesystem::path storage_path = "./");
+    Landscape(f64 length, u32 lod_num = 17, u32 resolution_power = 8, std::filesystem::path storage_path = "./");
+
+    const TerrainTile &loadTile(const utils::QuadNodeIndex &index) const;
+
+    LandscapeNode<Landscape> *getLandscape();
+
+    /// The heights of a tile of `resolution` cells per side that was never baked.
+    Eigen::MatrixXf unbakedHeights(u32 resolution) const;
+
+    /// The terrain height at point (x, y) of the landscape's frame, clamped to its square: the leaf tile there sampled
+    /// by `sampleTileHeight`, as its patch draws it.
+    f64 sampleHeight(f64 x, f64 y) const;
 
     f64 length() const;
     u32 lodNum() const;
@@ -1138,9 +1150,8 @@ private:
     u32 resolution_power_;
     u32 capacity_{96};
     u32 occupied_num_{0};
-    Eigen::Vector3d normal_;
     std::filesystem::path storage_path_;
-    LandscapeNode<Landscape> landscape_;
+    std::unique_ptr<LandscapeNode<Landscape>> landscape_;
 };
 
 /// \brief sphere-based planet
@@ -1158,6 +1169,9 @@ public:
 
     void generateTile(const GlobalPosition &gps);
     const TerrainTile &loadTile(u32 fid, const utils::QuadNodeIndex &index) const;
+
+    /// The heights of a tile of `resolution` cells per side that was never generated: noise of a few meters.
+    Eigen::MatrixXf unbakedHeights(u32 resolution) const;
 
     void assignTileData(u32 fid, const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
                         const Eigen::MatrixXf &height,

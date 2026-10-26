@@ -191,7 +191,7 @@
           "doc": "A model or URDF file the prefab is imported from.",
           "name": "path",
           "offset": null,
-          "type": "Str"
+          "type": "Path"
         },
         {
           "doc": "Whether an imported URDF's base is fixed rather than free.",
@@ -202,6 +202,88 @@
       ],
       "name": "PrefabInstance",
       "type_name": "vernon:PrefabInstance"
+    },
+    {
+      "derived": false,
+      "doc": "Places a planet's terrain around an anchor in the entity's space, the anchor's east-north-up frame in meters. A Terrain draws it; a scene file saves only this, not the tiles.",
+      "fields": [
+        {
+          "doc": "The folder the planet keeps its generated tiles in, holding only recently used ones in memory.",
+          "name": "storage",
+          "offset": null,
+          "type": "Path"
+        },
+        {
+          "doc": "The sphere's radius in meters.",
+          "name": "radius",
+          "offset": 0,
+          "type": "f64"
+        },
+        {
+          "doc": "How many levels of detail the tiles have.",
+          "name": "lod_count",
+          "offset": 8,
+          "type": "u32"
+        },
+        {
+          "doc": "A tile has 2 to this power cells along each side.",
+          "name": "resolution_power",
+          "offset": 12,
+          "type": "u32"
+        },
+        {
+          "doc": "The anchor's latitude in degrees.",
+          "name": "latitude",
+          "offset": 16,
+          "type": "f64"
+        },
+        {
+          "doc": "The anchor's longitude in degrees.",
+          "name": "longitude",
+          "offset": 24,
+          "type": "f64"
+        },
+        {
+          "doc": "The anchor's altitude in meters.",
+          "name": "altitude",
+          "offset": 32,
+          "type": "f64"
+        }
+      ],
+      "name": "PlanetTerrain",
+      "type_name": "vernon:PlanetTerrain"
+    },
+    {
+      "derived": false,
+      "doc": "Places a flat square terrain on the xy plane of the entity's space, centered on its origin with +z up, in meters: the ground most games stand on. A Terrain draws it; a scene file saves only this, not the tiles.",
+      "fields": [
+        {
+          "doc": "The folder the landscape keeps its baked tiles in, holding only recently used ones in memory.",
+          "name": "storage",
+          "offset": null,
+          "type": "Path"
+        },
+        {
+          "doc": "The square's side in meters.",
+          "name": "length",
+          "offset": 0,
+          "type": "f64"
+        },
+        {
+          "doc": "How many levels of detail the tiles have.",
+          "name": "lod_count",
+          "offset": 8,
+          "type": "u32"
+        },
+        {
+          "doc": "A tile has 2 to this power cells along each side.",
+          "name": "resolution_power",
+          "offset": 12,
+          "type": "u32"
+        }
+      ],
+      "name": "Landscape",
+      "type_name": "vernon:Landscape"
     }
   ],
   "containers": [
@@ -592,7 +674,138 @@
       "symbol": "vernon_engine_v0_viewport_pick"
     },
     {
-      "doc": "Destroys the World and first every Viewport of it; a destroyed handle is an error.",
+      "doc": "A terrain drawing the entity's PlanetTerrain or Landscape, with the \"materials/terrain\" asset; draws no tile before an update. Needs the asset service an application starts.",
+      "effects": "write",
+      "name": "terrain_create",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": "Terrain",
+      "symbol": "vernon_engine_v0_terrain_create"
+    },
+    {
+      "doc": "Draws the tiles selected for camera, a CameraLens placed rigidly in the terrain entity's space, drawing extent pixels. It reads the component again: a planet's new anchor moves the terrain, and any other change builds it anew.",
+      "effects": "write",
+      "name": "terrain_update",
+      "params": [
+        {
+          "name": "terrain",
+          "type": "Terrain"
+        },
+        {
+          "name": "camera",
+          "type": "Entity"
+        },
+        {
+          "name": "extent",
+          "type": "Extent"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_terrain_update"
+    },
+    {
+      "doc": "The height in the entity's space of the terrain below its point (east, north); for a planet, an error before the first update.",
+      "effects": "read",
+      "name": "terrain_ground_height",
+      "params": [
+        {
+          "name": "terrain",
+          "type": "Terrain"
+        },
+        {
+          "name": "east",
+          "type": "f64"
+        },
+        {
+          "name": "north",
+          "type": "f64"
+        }
+      ],
+      "result": "f64",
+      "symbol": "vernon_engine_v0_terrain_ground_height"
+    },
+    {
+      "doc": "The animator of instance, a prefab instance import_model made or a scene file loaded, its model's clips bound to its skeletons by joint name. Needs the asset service an application starts.",
+      "effects": "io",
+      "name": "animator_create",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "instance",
+          "type": "Entity"
+        }
+      ],
+      "result": "Animator",
+      "symbol": "vernon_engine_v0_animator_create"
+    },
+    {
+      "doc": "The seconds the first clip named name lasts.",
+      "effects": "read",
+      "name": "animator_clip_duration",
+      "params": [
+        {
+          "name": "animator",
+          "type": "Animator"
+        },
+        {
+          "name": "name",
+          "type": "Str"
+        }
+      ],
+      "result": "f64",
+      "symbol": "vernon_engine_v0_animator_clip_duration"
+    },
+    {
+      "doc": "Plays the first clip named name from its start, looping it or holding its last pose.",
+      "effects": "write",
+      "name": "animator_play",
+      "params": [
+        {
+          "name": "animator",
+          "type": "Animator"
+        },
+        {
+          "name": "name",
+          "type": "Str"
+        },
+        {
+          "name": "loop",
+          "type": "bool"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_animator_play"
+    },
+    {
+      "doc": "Advances the playing clip by seconds and poses the skeletons.",
+      "effects": "write",
+      "name": "animator_update",
+      "params": [
+        {
+          "name": "animator",
+          "type": "Animator"
+        },
+        {
+          "name": "seconds",
+          "type": "f64"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_animator_update"
+    },
+    {
+      "doc": "Destroys the World and first every Viewport of it and first every Terrain of it and first every Animator of it; a destroyed handle is an error.",
       "effects": "io",
       "name": "world_destroy",
       "params": [
@@ -616,6 +829,32 @@
       ],
       "result": null,
       "symbol": "vernon_engine_v0_viewport_destroy"
+    },
+    {
+      "doc": "Destroys the Terrain; a destroyed handle is an error.",
+      "effects": "io",
+      "name": "terrain_destroy",
+      "params": [
+        {
+          "name": "terrain",
+          "type": "Terrain"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_terrain_destroy"
+    },
+    {
+      "doc": "Destroys the Animator; a destroyed handle is an error.",
+      "effects": "io",
+      "name": "animator_destroy",
+      "params": [
+        {
+          "name": "animator",
+          "type": "Animator"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_animator_destroy"
     },
     {
       "doc": "The value of the entity's Name.",
@@ -1465,7 +1704,7 @@
           "type": "Entity"
         }
       ],
-      "result": "Str",
+      "result": "Path",
       "symbol": "vernon_engine_v0_prefab_instance_get_path"
     },
     {
@@ -1483,7 +1722,7 @@
         },
         {
           "name": "path",
-          "type": "Str"
+          "type": "Path"
         }
       ],
       "result": null,
@@ -1522,6 +1761,226 @@
       ],
       "result": null,
       "symbol": "vernon_engine_v0_prefab_instance_remove"
+    },
+    {
+      "doc": "The entity's PlanetTerrain.",
+      "effects": "read",
+      "name": "planet_terrain_get",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": "PlanetTerrain",
+      "symbol": "vernon_engine_v0_planet_terrain_get"
+    },
+    {
+      "doc": "Sets the entity's PlanetTerrain, adding it with defaults for any other field.",
+      "effects": "write",
+      "name": "planet_terrain_set",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        },
+        {
+          "name": "value",
+          "type": "PlanetTerrain"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_planet_terrain_set"
+    },
+    {
+      "doc": "The storage of the entity's PlanetTerrain.",
+      "effects": "read",
+      "name": "planet_terrain_get_storage",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": "Path",
+      "symbol": "vernon_engine_v0_planet_terrain_get_storage"
+    },
+    {
+      "doc": "Sets the storage of the entity's PlanetTerrain, adding it with defaults for any other field.",
+      "effects": "write",
+      "name": "planet_terrain_set_storage",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        },
+        {
+          "name": "storage",
+          "type": "Path"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_planet_terrain_set_storage"
+    },
+    {
+      "doc": "Whether the entity has a PlanetTerrain.",
+      "effects": "read",
+      "name": "planet_terrain_has",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": "bool",
+      "symbol": "vernon_engine_v0_planet_terrain_has"
+    },
+    {
+      "doc": "Removes the entity's PlanetTerrain if it has one.",
+      "effects": "write",
+      "name": "planet_terrain_remove",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_planet_terrain_remove"
+    },
+    {
+      "doc": "The entity's Landscape.",
+      "effects": "read",
+      "name": "landscape_get",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": "Landscape",
+      "symbol": "vernon_engine_v0_landscape_get"
+    },
+    {
+      "doc": "Sets the entity's Landscape, adding it with defaults for any other field.",
+      "effects": "write",
+      "name": "landscape_set",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        },
+        {
+          "name": "value",
+          "type": "Landscape"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_landscape_set"
+    },
+    {
+      "doc": "The storage of the entity's Landscape.",
+      "effects": "read",
+      "name": "landscape_get_storage",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": "Path",
+      "symbol": "vernon_engine_v0_landscape_get_storage"
+    },
+    {
+      "doc": "Sets the storage of the entity's Landscape, adding it with defaults for any other field.",
+      "effects": "write",
+      "name": "landscape_set_storage",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        },
+        {
+          "name": "storage",
+          "type": "Path"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_landscape_set_storage"
+    },
+    {
+      "doc": "Whether the entity has a Landscape.",
+      "effects": "read",
+      "name": "landscape_has",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": "bool",
+      "symbol": "vernon_engine_v0_landscape_has"
+    },
+    {
+      "doc": "Removes the entity's Landscape if it has one.",
+      "effects": "write",
+      "name": "landscape_remove",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_landscape_remove"
     }
   ],
   "handles": [
@@ -1545,9 +2004,23 @@
       "name": "Viewport",
       "owned": true,
       "within": null
+    },
+    {
+      "depends_on": "World",
+      "doc": "Draws an entity's PlanetTerrain or Landscape with the tiles a camera selects, as entities owned by it that scene files do not save. Destroying it destroys the tiles.",
+      "name": "Terrain",
+      "owned": true,
+      "within": null
+    },
+    {
+      "depends_on": "World",
+      "doc": "Plays the clips of a prefab instance's model on the skeletons of its parts, on a clock of its own. Once the parts are spawned again, as loading a scene does, it poses nothing.",
+      "name": "Animator",
+      "owned": true,
+      "within": null
     }
   ],
-  "schema_hash": "e03f24f69ce193e57cec0233099eab050155e75035107026e54cb8bf7d158cb7",
+  "schema_hash": "9d03fd7c14e9e04aab8ff044f4637aa10644525ca8b39b2512b1c242309bc467",
   "structs": [
     {
       "align": 8,
@@ -1762,6 +2235,76 @@
       ],
       "name": "PrefabInstance",
       "size": 1
+    },
+    {
+      "align": 8,
+      "doc": "Places a planet's terrain around an anchor in the entity's space, the anchor's east-north-up frame in meters. A Terrain draws it; a scene file saves only this, not the tiles.",
+      "fields": [
+        {
+          "doc": "The sphere's radius in meters.",
+          "name": "radius",
+          "offset": 0,
+          "type": "f64"
+        },
+        {
+          "doc": "How many levels of detail the tiles have.",
+          "name": "lod_count",
+          "offset": 8,
+          "type": "u32"
+        },
+        {
+          "doc": "A tile has 2 to this power cells along each side.",
+          "name": "resolution_power",
+          "offset": 12,
+          "type": "u32"
+        },
+        {
+          "doc": "The anchor's latitude in degrees.",
+          "name": "latitude",
+          "offset": 16,
+          "type": "f64"
+        },
+        {
+          "doc": "The anchor's longitude in degrees.",
+          "name": "longitude",
+          "offset": 24,
+          "type": "f64"
+        },
+        {
+          "doc": "The anchor's altitude in meters.",
+          "name": "altitude",
+          "offset": 32,
+          "type": "f64"
+        }
+      ],
+      "name": "PlanetTerrain",
+      "size": 40
+    },
+    {
+      "align": 8,
+      "doc": "Places a flat square terrain on the xy plane of the entity's space, centered on its origin with +z up, in meters: the ground most games stand on. A Terrain draws it; a scene file saves only this, not the tiles.",
+      "fields": [
+        {
+          "doc": "The square's side in meters.",
+          "name": "length",
+          "offset": 0,
+          "type": "f64"
+        },
+        {
+          "doc": "How many levels of detail the tiles have.",
+          "name": "lod_count",
+          "offset": 8,
+          "type": "u32"
+        },
+        {
+          "doc": "A tile has 2 to this power cells along each side.",
+          "name": "resolution_power",
+          "offset": 12,
+          "type": "u32"
+        }
+      ],
+      "name": "Landscape",
+      "size": 16
     }
   ],
   "version": 0

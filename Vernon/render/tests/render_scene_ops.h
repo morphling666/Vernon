@@ -160,7 +160,7 @@ inline Eigen::Matrix3d cubeFace(u32 face) {
     return frame;
 }
 
-/// A valid patch of one to four cells per side within one cube face, at planet or unit scale.
+/// A valid patch of one to four cells per side within one cube face, at planet or unit scale, on a sphere or a plane.
 inline TerrainPatch terrainPatch(ByteReader &reader) {
     TerrainPatch patch;
     patch.face = cubeFace(reader.byte() % 6U);
@@ -168,6 +168,7 @@ inline TerrainPatch terrainPatch(ByteReader &reader) {
     patch.extent = std::ldexp(1.0, -static_cast<i32>(reader.byte() % 8U));
     patch.center = Eigen::Vector2d(reader.unit(), reader.unit()) * (1.0 - (patch.extent / 2.0));
     patch.radius = (reader.byte() & 1U) != 0U ? 6.4e6 : 10.0;
+    patch.surface = (reader.byte() & 1U) != 0U ? TerrainSurface::Plane : TerrainSurface::Sphere;
     const u32 side = patch.resolution + 1;
     for (u32 vertex = 0; vertex < side * side; ++vertex) {
         patch.heights.push_back(reader.unit() * 4.0F);

@@ -15,13 +15,14 @@ from engine import api
 from engine.application import Application
 from engine.location.local_frame import EARTH_RADIUS_M
 from engine.location.osm_gis import GlobalPosition
-from engine.scene.animated_model import AnimatedModel
-from engine.scene.planet import Planet, PlanetActor
 from engine.scene.scene import SceneSystem
 from engine.system import Clock, System, open_cursor
 from engine.view import Key, MouseButton, ViewportInput
 
 TERRAIN_DATA = Path(__file__).resolve().parent / "terrain_data"
+# Where the tiles in TERRAIN_DATA are baked, in Shanghai's Pudong.
+BAKED_LATITUDE = 31.185
+BAKED_LONGITUDE = 121.63
 LOD_NUM = 17
 RESOLUTION_POWER = 8
 
@@ -121,21 +122,48 @@ class Keys:
         return pressed
 
 
+def spawn_terrain(
+    world: api.World, anchor: GlobalPosition, storage: Path
+) -> api.Entity:
+    """The scene's PlanetTerrain around anchor, at the origin, keeping the
+    planet's tiles in storage."""
+    terrain = api.spawn_part(
+        world, "terrain", api.Entity(), _rigid(np.eye(3), np.zeros(3))
+    )
+    api.planet_terrain_set(
+        world,
+        terrain,
+        api.PlanetTerrain(
+            radius=EARTH_RADIUS_M,
+            lod_count=LOD_NUM,
+            resolution_power=RESOLUTION_POWER,
+            latitude=anchor.latitude,
+            longitude=anchor.longitude,
+            altitude=anchor.altitude,
+        ),
+    )
+    api.planet_terrain_set_storage(world, terrain, str(storage))
+    return terrain
+
+
 class Walker:
     """A human on the ground, steered by the arrow keys: it walks or runs at
     the speed its clips step at, turns, and jumps on Space."""
 
-    def __init__(self, scene: SceneSystem, actor: PlanetActor) -> None:
+    def __init__(self, scene: SceneSystem, terrain: api.Terrain) -> None:
         self._world = scene.world
-        self._actor = actor
+        self._terrain = terrain
         self.entity = api.entity_create(self._world)
         api.name_set_value(self._world, self.entity, "walker")
-        self.position = np.array([0.0, 0.0, actor.ground_height(0.0, 0.0)])
+        self.position = np.array([0.0, 0.0, self._ground(0.0, 0.0)])
         self.heading = 0.0
         # A skeleton binds only in a placed space.
         self._place()
-        self._model = AnimatedModel(self._world, HUMAN, self.entity)
-        self._jump_start = self._model.clip_duration(JUMP_START)
+        human = api.import_model(self._world, str(HUMAN), self.entity)
+        self._animator = api.animator_create(self._world, human)
+        self._jump_start = api.animator_clip_duration(
+            self._animator, JUMP_START
+        )
         self._clip = ""
         self._loop = True
         self._rate = 1.0
@@ -146,9 +174,12 @@ class Walker:
         self.moving = False
         self._play(IDLE)
 
+    def _ground(self, east: float, north: float) -> float:
+        return api.terrain_ground_height(self._terrain, east, north)
+
     def _play(self, clip: str, loop: bool = True, rate: float = 1.0) -> None:
         if (clip, loop) != (self._clip, self._loop):
-            self._model.play(clip, loop)
+            api.animator_play(self._animator, clip, loop)
             self._clip, self._loop, self._clip_time = clip, loop, 0.0
         self._rate = rate
 
@@ -165,7 +196,7 @@ class Walker:
         else:
             self._walk(keys, turn, jump, step)
         self._clip_time += step * self._rate
-        self._model.update(step * self._rate)
+        api.animator_update(self._animator, step * self._rate)
         self._place()
 
     def _walk(self, keys: Keys, turn: float, jump: bool, step: float) -> None:
@@ -191,12 +222,12 @@ class Walker:
         else:
             self._play(IDLE)
         self.position[:2] += self._forward()[:2] * speed * step
-        self.position[2] = self._actor.ground_height(*self.position[:2])
+        self.position[2] = self._ground(*self.position[:2])
 
     def _fly(self, step: float) -> None:
         self._velocity[2] -= GRAVITY * step
         self.position += self._velocity * step
-        ground = self._actor.ground_height(*self.position[:2])
+        ground = self._ground(*self.position[:2])
         if self.position[2] <= ground:
             self.position[2] = ground
             self._airborne = False
@@ -265,9 +296,11 @@ class FollowCamera:
     wheel zooms, and once left alone it swings in behind the walker as it
     moves. It stays above the ground."""
 
-    def __init__(self, scene: SceneSystem, actor: PlanetActor, walker) -> None:
+    def __init__(
+        self, scene: SceneSystem, terrain: api.Terrain, walker
+    ) -> None:
         self._scene = scene
-        self._actor = actor
+        self._terrain = terrain
         self._walker = walker
         self._yaw = walker.heading
         self._pitch = FOLLOW_PITCH
@@ -281,7 +314,7 @@ class FollowCamera:
 
     def _eye(self) -> np.ndarray:
         eye = self._focus - _view(self._yaw, self._pitch) * self._distance
-        ground = self._actor.ground_height(*eye[:2])
+        ground = api.terrain_ground_height(self._terrain, *eye[:2])
         eye[2] = max(eye[2], ground + CAMERA_CLEARANCE)
         return eye
 
@@ -358,6 +391,13 @@ class FlyingCamera:
         self._scene.set_camera(self.eye, self.eye + forward, _UP, far=20000.0)
 
 
+def reselect(scene: SceneSystem, terrain: api.Terrain) -> None:
+    """Draws the tiles selected for the scene's camera."""
+    api.terrain_update(
+        terrain, scene.camera, api.viewport_extent(scene.viewport)
+    )
+
+
 class WalkSystem(System):
     """Steps the walker and the camera each frame, and reselects the terrain
     tiles for the camera once it has moved. F switches between following the
@@ -365,19 +405,16 @@ class WalkSystem(System):
 
     structural = True
 
-    def __init__(
-        self, scene: SceneSystem, actor: PlanetActor, anchor: GlobalPosition
-    ) -> None:
+    def __init__(self, scene: SceneSystem, terrain: api.Terrain) -> None:
         super().__init__(scene.world)
         self._scene = scene
-        self._actor = actor
-        self._anchor = anchor
+        self._terrain = terrain
         # Structural, it lists no read, so it opens its cursor itself.
         self._inputs = open_cursor(scene.world, ViewportInput)
         self._keys = Keys()
         self._mouse = Mouse()
-        self._walker = Walker(scene, actor)
-        self._follow = FollowCamera(scene, actor, self._walker)
+        self._walker = Walker(scene, terrain)
+        self._follow = FollowCamera(scene, terrain, self._walker)
         self._flying = None
         self._selected_eye = self._follow.eye.copy()
         self._selected_at = 0.0
@@ -411,7 +448,7 @@ class WalkSystem(System):
         if now - self._selected_at >= RESELECT_INTERVAL and not np.array_equal(
             eye, self._selected_eye
         ):
-            self._actor.update(self._anchor)
+            reselect(self._scene, self._terrain)
             self._selected_eye = eye.copy()
             self._selected_at = now
 
@@ -432,12 +469,12 @@ class PlanetWalker(Application):
             _UP,
             far=20000.0,
         )
-        self._planet = Planet(
-            EARTH_RADIUS_M, LOD_NUM, RESOLUTION_POWER, str(storage)
+        self._terrain = api.terrain_create(
+            self._scene.world,
+            spawn_terrain(self._scene.world, anchor, storage),
         )
-        self._actor = PlanetActor(self._planet, self._scene)
-        self._actor.update(anchor)
-        self._walk = WalkSystem(self._scene, self._actor, anchor)
+        reselect(self._scene, self._terrain)
+        self._walk = WalkSystem(self._scene, self._terrain)
         self.add_system(self._walk)
         self.add_system(self._scene)
 
@@ -447,8 +484,8 @@ def main() -> None:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--lat", type=float, required=True)
-    parser.add_argument("--lon", type=float, required=True)
+    parser.add_argument("--lat", type=float, default=BAKED_LATITUDE)
+    parser.add_argument("--lon", type=float, default=BAKED_LONGITUDE)
     parser.add_argument("--alt", type=float, default=0.0)
     parser.add_argument("--storage", type=Path, default=TERRAIN_DATA)
     parser.add_argument("--no-vsync", action="store_true")

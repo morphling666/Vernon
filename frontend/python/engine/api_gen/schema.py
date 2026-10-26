@@ -404,7 +404,8 @@ class _Parser:
                         )
         for function in api.functions:
             if function.effects == "write" and not any(
-                p.type.handle is world
+                p.type.handle is not None
+                and world in (p.type.handle, p.type.handle.depends_on)
                 for p in function.params
                 for world in within_worlds
             ):

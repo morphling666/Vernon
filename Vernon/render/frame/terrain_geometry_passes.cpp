@@ -65,7 +65,8 @@ StructFields terrainPatchFields(const TerrainPatch &patch, const TerrainHeightCo
             {"skirt_depth", {patch.skirt_depth}},
             {"height_min", {heights.min}},
             {"height_max", {heights.max}},
-            {"resolution", {static_cast<f64>(patch.resolution)}}};
+            {"resolution", {static_cast<f64>(patch.resolution)}},
+            {"plane", {patch.surface == TerrainSurface::Plane ? 1.0 : 0.0}}};
 }
 
 /// Layer coordinates are face coordinates scaled by the radius, so they run continuously across a face's patches.

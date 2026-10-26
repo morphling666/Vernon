@@ -3,6 +3,8 @@
 #include "api/generated/vernon_api.h"
 #include "api/scene_file.h"
 #include "api/transform_abi.h"
+#include "scene/landscape_terrain.h"
+#include "scene/planet_terrain.h"
 #include "scene/prefab_instance.h"
 #include "scene/procedural_mesh.h"
 #include "scene/render_components.h"
@@ -487,7 +489,7 @@ const std::vector<SceneComponent> &sceneComponents() {
                 out.field("asset");
                 writeValue(out, row.asset);
                 out.field("path");
-                writeValue(out, row.path);
+                writePath(out, row.path);
                 out.field("fixed_base");
                 writeValue(out, row.fixed_base);
                 out.end();
@@ -502,7 +504,7 @@ const std::vector<SceneComponent> &sceneComponents() {
                 if (auto read = readField(in, value, "asset", row.asset); !read) {
                     return read;
                 }
-                if (auto read = readField(in, value, "path", row.path); !read) {
+                if (auto read = readPathField(in, value, "path", row.path); !read) {
                     return read;
                 }
                 if (auto read = readField(in, value, "fixed_base", row.fixed_base); !read) {
@@ -511,6 +513,100 @@ const std::vector<SceneComponent> &sceneComponents() {
                 return in.set(world, entity, std::move(row));
             },
             [](world::World &world, world::Entity entity) { return world.remove<vernon::PrefabInstance>(entity); },
+        },
+        SceneComponent{
+            "vernon:PlanetTerrain",
+            [](const world::World &world, world::Entity entity) { return world.has<vernon::PlanetTerrain>(entity); },
+            [](SceneWriter &out, const world::World &world, world::Entity entity) {
+                const vernon::PlanetTerrain &row = world.get<vernon::PlanetTerrain>(entity)->get();
+                out.beginObject();
+                out.field("storage");
+                writePath(out, row.storage);
+                out.field("radius");
+                writeValue(out, row.radius);
+                out.field("lod_count");
+                writeValue(out, row.lod_count);
+                out.field("resolution_power");
+                writeValue(out, row.resolution_power);
+                out.field("latitude");
+                writeValue(out, row.latitude);
+                out.field("longitude");
+                writeValue(out, row.longitude);
+                out.field("altitude");
+                writeValue(out, row.altitude);
+                out.end();
+            },
+            [](SceneReader &in, const nlohmann::json &value, world::World &world,
+               world::Entity entity) -> Result<Unit, std::string> {
+                vernon::PlanetTerrain row{};
+                auto fields = in.expectFields(
+                    value, {"storage", "radius", "lod_count", "resolution_power", "latitude", "longitude", "altitude"});
+                if (!fields) {
+                    return fields;
+                }
+                if (auto read = readPathField(in, value, "storage", row.storage); !read) {
+                    return read;
+                }
+                if (auto read = readField(in, value, "radius", row.radius); !read) {
+                    return read;
+                }
+                if (auto read = readField(in, value, "lod_count", row.lod_count); !read) {
+                    return read;
+                }
+                if (auto read = readField(in, value, "resolution_power", row.resolution_power); !read) {
+                    return read;
+                }
+                if (auto read = readField(in, value, "latitude", row.latitude); !read) {
+                    return read;
+                }
+                if (auto read = readField(in, value, "longitude", row.longitude); !read) {
+                    return read;
+                }
+                if (auto read = readField(in, value, "altitude", row.altitude); !read) {
+                    return read;
+                }
+                return in.set(world, entity, std::move(row));
+            },
+            [](world::World &world, world::Entity entity) { return world.remove<vernon::PlanetTerrain>(entity); },
+        },
+        SceneComponent{
+            "vernon:Landscape",
+            [](const world::World &world, world::Entity entity) { return world.has<vernon::LandscapeTerrain>(entity); },
+            [](SceneWriter &out, const world::World &world, world::Entity entity) {
+                const vernon::LandscapeTerrain &row = world.get<vernon::LandscapeTerrain>(entity)->get();
+                out.beginObject();
+                out.field("storage");
+                writePath(out, row.storage);
+                out.field("length");
+                writeValue(out, row.length);
+                out.field("lod_count");
+                writeValue(out, row.lod_count);
+                out.field("resolution_power");
+                writeValue(out, row.resolution_power);
+                out.end();
+            },
+            [](SceneReader &in, const nlohmann::json &value, world::World &world,
+               world::Entity entity) -> Result<Unit, std::string> {
+                vernon::LandscapeTerrain row{};
+                auto fields = in.expectFields(value, {"storage", "length", "lod_count", "resolution_power"});
+                if (!fields) {
+                    return fields;
+                }
+                if (auto read = readPathField(in, value, "storage", row.storage); !read) {
+                    return read;
+                }
+                if (auto read = readField(in, value, "length", row.length); !read) {
+                    return read;
+                }
+                if (auto read = readField(in, value, "lod_count", row.lod_count); !read) {
+                    return read;
+                }
+                if (auto read = readField(in, value, "resolution_power", row.resolution_power); !read) {
+                    return read;
+                }
+                return in.set(world, entity, std::move(row));
+            },
+            [](world::World &world, world::Entity entity) { return world.remove<vernon::LandscapeTerrain>(entity); },
         },
     };
     return components;

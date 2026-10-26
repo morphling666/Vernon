@@ -109,6 +109,10 @@ def _enum_codecs(enum: Enum) -> str:
     )
 
 
+def _is_path(t: Type) -> bool:
+    return t.builtin is not None and t.builtin.name == "Path"
+
+
 def _write_field(member: Field) -> str:
     value = f"value.{member.name}"
     if _converted(member.type) is not None:
@@ -130,8 +134,9 @@ def _read_fields(fields: list[Field], target: str, c_struct: bool) -> str:
         if converted is not None:
             out.append(f"{converted} {local}{{}};\n")
         read = local if converted is not None else f"{target}.{member.name}"
+        reader = "readPathField" if _is_path(member.type) else "readField"
         out.append(
-            f'if (auto read = readField(in, value, "{member.name}", {read}); '
+            f'if (auto read = {reader}(in, value, "{member.name}", {read}); '
             "!read) { return read; }\n"
         )
         if converted is not None:
@@ -196,7 +201,9 @@ def _declarations(enums: list[Enum], structs: list[Struct]) -> str:
 def _descriptor(component: Component) -> str:
     cpp = component.cpp
     writes = "".join(
-        f'out.field("{m.name}");\nwriteValue(out, row.{m.name});\n'
+        f'out.field("{m.name}");\n'
+        f"{'writePath' if _is_path(m.type) else 'writeValue'}"
+        f"(out, row.{m.name});\n"
         for m in component.fields
     )
     return (

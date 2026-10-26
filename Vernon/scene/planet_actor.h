@@ -1,11 +1,7 @@
 #ifndef VERNON_SCENE_PLANET_ACTOR_H
 #define VERNON_SCENE_PLANET_ACTOR_H
 
-#include "procedual_generator/landscape.h"
-#include "render/scene/terrain_patch.h"
-#include "scene/frame_inputs.h"
-#include "scene/model.h"
-#include "world/world.h"
+#include "scene/terrain_tiles.h"
 
 #include <array>
 #include <memory>
@@ -22,39 +18,37 @@ namespace vernon {
 Result<render::TerrainPatch, std::string> terrainTilePatch(const Planet &planet, u32 fid,
                                                            const utils::QuadNodeIndex &index, const TerrainTile &tile);
 
-/// The terrain camera of `camera`, placed rigidly, drawing an image of `extent` pixels. World space is the anchor's
-/// east-north-up frame, as `PlanetActor` keeps it.
-Result<TerrainCamera, std::string> terrainCamera(const Camera &camera, std::array<u32, 2> extent);
-
-/// Keeps a world's terrain in step with the planet tiles selected around an anchor. World space is the east-north-up
-/// frame of the anchor last passed to `update`, in meters. The actor's root entity places planet coordinates in it, so
-/// a tile entity, drawing its patch by a `MeshRenderer`, and the site entities its tile owns keep their planet poses
-/// and only the root moves with the anchor. The planet and the world must outlive the actor, and the world must place
-/// entities (`TransformHierarchy`).
+/// Keeps a world's terrain in step with the planet tiles selected around an anchor. The terrain space, the parent's
+/// local space or world space without one, is the east-north-up frame of the anchor last passed to `update`, in meters.
+/// The actor's root entity, owned by the parent and tagged `Transient` so scene files never save tiles, places planet
+/// coordinates in it, so a tile entity, drawing its patch by a `MeshRenderer`, and the site entities its tile owns keep
+/// their planet poses and only the root moves with the anchor. The planet and the world must outlive the actor, and
+/// the world must place entities (`TransformHierarchy`).
 class PlanetActor {
 public:
     using TileKey = std::pair<u32, TerrainTileId>;
     using TileSelection = std::vector<std::pair<u32, utils::QuadNodeIndex>>;
 
-    /// Tiles draw `terrain_material`; a null one draws the default lit material.
-    PlanetActor(Planet *planet, world::World *world, MaterialRef terrain_material);
+    /// Tiles draw `terrain_material`; a null one draws the default lit material. `parent`, when given, must be alive.
+    PlanetActor(Planet *planet, world::World *world, world::Entity parent, MaterialRef terrain_material);
     PlanetActor(const PlanetActor &) = delete;
     PlanetActor &operator=(const PlanetActor &) = delete;
-    /// Destroys its root, and with it every tile and site.
+    /// Destroys its root, and with it every tile and site, unless destroying the parent already did.
     ~PlanetActor();
 
-    /// Draws the tiles selected for `camera` around `anchor`. Tiles no longer selected are destroyed with their site
-    /// meshes, new ones are spawned, and a selected tile whose version changed is rebuilt.
+    /// Draws the tiles selected for `camera`, placed in terrain space, around `anchor`. Tiles no longer selected are
+    /// destroyed with their site meshes, new ones are spawned, and a selected tile whose version changed is rebuilt.
     Result<Unit, std::string> update(const GlobalPosition &anchor, const TerrainCamera &camera);
     /// Draws `tiles` around `anchor`, as the camera overload does for the tiles it selects.
     Result<Unit, std::string> update(const GlobalPosition &anchor, const TileSelection &tiles);
 
     world::Entity root() const { return root_; }
     usize tileCount() const { return tiles_.size(); }
-    /// The world height where the vertical line through world point (`east`, `north`) meets the terrain: the leaf tile
-    /// there as its patch draws it, in the frame of the anchor last drawn around. It is found to within the terrain's
-    /// slope squared times the square of the point's distance from the anchor over the planet's radius. A coarser tile
-    /// drawn instead, and the 8-bit heights the device decodes, can stand off it by a fraction of their cells' relief.
+    /// The height where the vertical line through terrain-space point (`east`, `north`) meets the terrain: the leaf
+    /// tile there as its patch draws it, in the frame of the anchor last drawn around. It is found to within the
+    /// terrain's slope squared times the square of the point's distance from the anchor over the planet's radius. A
+    /// coarser tile drawn instead, and the 8-bit heights the device decodes, can stand off it by a fraction of their
+    /// cells' relief.
     Result<f64, std::string> groundHeight(f64 east, f64 north) const;
     /// The entity of a drawn tile.
     Option<world::Entity> tileEntity(u32 fid, const utils::QuadNodeIndex &index) const;
@@ -87,6 +81,7 @@ private:
 
     Planet *planet_;
     world::World *world_;
+    world::Entity parent_;
     world::Entity root_;
     // The record tiles draw with, owned by the root; null for the default lit material.
     world::Entity terrain_material_;

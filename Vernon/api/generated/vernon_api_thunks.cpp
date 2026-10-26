@@ -29,6 +29,8 @@ static_assert(static_cast<vernon::i64>(vernon::MeshShape::DoubleArrow) == 8);
 static_assert(sizeof(VernonEngineWorld) == 8);
 static_assert(sizeof(VernonEngineEntity) == 8);
 static_assert(sizeof(VernonEngineViewport) == 8);
+static_assert(sizeof(VernonEngineTerrain) == 8);
+static_assert(sizeof(VernonEngineAnimator) == 8);
 static_assert(sizeof(VernonEngineTransform) == 208 && alignof(VernonEngineTransform) == 8);
 static_assert(offsetof(VernonEngineTransform, kind) == 0);
 static_assert(offsetof(VernonEngineTransform, rotation) == 8);
@@ -61,6 +63,17 @@ static_assert(offsetof(VernonEngineTimeControl, scale) == 0);
 static_assert(offsetof(VernonEngineTimeControl, paused) == 8);
 static_assert(sizeof(VernonEnginePrefabInstance) == 1 && alignof(VernonEnginePrefabInstance) == 1);
 static_assert(offsetof(VernonEnginePrefabInstance, fixed_base) == 0);
+static_assert(sizeof(VernonEnginePlanetTerrain) == 40 && alignof(VernonEnginePlanetTerrain) == 8);
+static_assert(offsetof(VernonEnginePlanetTerrain, radius) == 0);
+static_assert(offsetof(VernonEnginePlanetTerrain, lod_count) == 8);
+static_assert(offsetof(VernonEnginePlanetTerrain, resolution_power) == 12);
+static_assert(offsetof(VernonEnginePlanetTerrain, latitude) == 16);
+static_assert(offsetof(VernonEnginePlanetTerrain, longitude) == 24);
+static_assert(offsetof(VernonEnginePlanetTerrain, altitude) == 32);
+static_assert(sizeof(VernonEngineLandscape) == 16 && alignof(VernonEngineLandscape) == 8);
+static_assert(offsetof(VernonEngineLandscape, length) == 0);
+static_assert(offsetof(VernonEngineLandscape, lod_count) == 8);
+static_assert(offsetof(VernonEngineLandscape, resolution_power) == 12);
 static_assert(sizeof(VernonEngineSpan_Entry_u32_Entity) == 16 && alignof(VernonEngineSpan_Entry_u32_Entity) == 8);
 static_assert(sizeof(VernonEngineEntry_u32_Entity) == 16 && alignof(VernonEngineEntry_u32_Entity) == 8);
 static_assert(offsetof(VernonEngineEntry_u32_Entity, value) == 8);
@@ -117,6 +130,23 @@ static_assert(std::is_default_constructible_v<vernon::PrefabInstance>);
 static_assert(std::is_same_v<decltype(vernon::PrefabInstance::asset), std::string>);
 static_assert(std::is_same_v<decltype(vernon::PrefabInstance::path), std::string>);
 static_assert(std::is_same_v<decltype(vernon::PrefabInstance::fixed_base), bool>);
+static_assert(vernon::PlanetTerrain::type_name == std::string_view("vernon:PlanetTerrain"));
+static_assert(!vernon::world::is_derived_v<vernon::PlanetTerrain>);
+static_assert(std::is_default_constructible_v<vernon::PlanetTerrain>);
+static_assert(std::is_same_v<decltype(vernon::PlanetTerrain::storage), std::string>);
+static_assert(std::is_same_v<decltype(vernon::PlanetTerrain::radius), vernon::f64>);
+static_assert(std::is_same_v<decltype(vernon::PlanetTerrain::lod_count), vernon::u32>);
+static_assert(std::is_same_v<decltype(vernon::PlanetTerrain::resolution_power), vernon::u32>);
+static_assert(std::is_same_v<decltype(vernon::PlanetTerrain::latitude), vernon::f64>);
+static_assert(std::is_same_v<decltype(vernon::PlanetTerrain::longitude), vernon::f64>);
+static_assert(std::is_same_v<decltype(vernon::PlanetTerrain::altitude), vernon::f64>);
+static_assert(vernon::LandscapeTerrain::type_name == std::string_view("vernon:Landscape"));
+static_assert(!vernon::world::is_derived_v<vernon::LandscapeTerrain>);
+static_assert(std::is_default_constructible_v<vernon::LandscapeTerrain>);
+static_assert(std::is_same_v<decltype(vernon::LandscapeTerrain::storage), std::string>);
+static_assert(std::is_same_v<decltype(vernon::LandscapeTerrain::length), vernon::f64>);
+static_assert(std::is_same_v<decltype(vernon::LandscapeTerrain::lod_count), vernon::u32>);
+static_assert(std::is_same_v<decltype(vernon::LandscapeTerrain::resolution_power), vernon::u32>);
 
 } // namespace
 
@@ -131,6 +161,18 @@ HandleTable<vernon::world::World> &worldTable() {
 HandleTable<vernon::SceneViewport> &viewportTable() {
     // Never destroyed: objects left at exit are leaked rather than destroyed after what they need.
     static auto *table = new HandleTable<vernon::SceneViewport>("Viewport");
+    return *table;
+}
+
+HandleTable<vernon::Terrain> &terrainTable() {
+    // Never destroyed: objects left at exit are leaked rather than destroyed after what they need.
+    static auto *table = new HandleTable<vernon::Terrain>("Terrain");
+    return *table;
+}
+
+HandleTable<vernon::api::Animator> &animatorTable() {
+    // Never destroyed: objects left at exit are leaked rather than destroyed after what they need.
+    static auto *table = new HandleTable<vernon::api::Animator>("Animator");
     return *table;
 }
 
@@ -167,6 +209,12 @@ Option<BoundComponent> boundComponent(std::string_view name) {
     }
     if (name == "PrefabInstance") {
         return BoundComponent{vernon::world::typeName<vernon::PrefabInstance>(), false};
+    }
+    if (name == "PlanetTerrain") {
+        return BoundComponent{vernon::world::typeName<vernon::PlanetTerrain>(), false};
+    }
+    if (name == "Landscape") {
+        return BoundComponent{vernon::world::typeName<vernon::LandscapeTerrain>(), false};
     }
     return none;
 }
@@ -544,6 +592,158 @@ extern "C" VernonEngineStatus vernon_engine_v0_viewport_pick(VernonEngineViewpor
     });
 }
 
+extern "C" VernonEngineStatus vernon_engine_v0_terrain_create(VernonEngineWorld world, VernonEngineEntity entity,
+                                                              VernonEngineTerrain *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        auto allowed = vernon::world::checkStructural(world_object.unwrap().get());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto result = vernon::api::impl::terrainCreate(world_object.unwrap().get(), vernon::api::fromC(entity));
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
+        *out = VernonEngineTerrain{vernon::api::terrainTable().insert(std::move(result).unwrap(), world.bits)};
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_terrain_update(VernonEngineTerrain terrain, VernonEngineEntity camera,
+                                                              const VernonEngineExtent *extent) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto terrain_object = vernon::api::terrainTable().find(terrain.bits, "terrain");
+        if (!terrain_object) {
+            return vernon::Err(std::move(terrain_object).unwrap_err());
+        }
+        if (extent == nullptr) {
+            return vernon::api::nullArgument("extent");
+        }
+        auto allowed = vernon::world::checkStructural(terrain_object.unwrap().get().world());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto result =
+            vernon::api::impl::terrainUpdate(terrain_object.unwrap().get(), vernon::api::fromC(camera), *extent);
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_terrain_ground_height(VernonEngineTerrain terrain, double east,
+                                                                     double north, double *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto terrain_object = vernon::api::terrainTable().find(terrain.bits, "terrain");
+        if (!terrain_object) {
+            return vernon::Err(std::move(terrain_object).unwrap_err());
+        }
+        auto result = vernon::api::impl::terrainGroundHeight(terrain_object.unwrap().get(), east, north);
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
+        *out = std::move(result).unwrap();
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_animator_create(VernonEngineWorld world, VernonEngineEntity instance,
+                                                               VernonEngineAnimator *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto result = vernon::api::impl::animatorCreate(world_object.unwrap().get(), vernon::api::fromC(instance));
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
+        *out = VernonEngineAnimator{vernon::api::animatorTable().insert(std::move(result).unwrap(), world.bits)};
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_animator_clip_duration(VernonEngineAnimator animator,
+                                                                      VernonEngineStr name, double *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto animator_object = vernon::api::animatorTable().find(animator.bits, "animator");
+        if (!animator_object) {
+            return vernon::Err(std::move(animator_object).unwrap_err());
+        }
+        auto name_value = vernon::api::fromC(name);
+        if (!name_value) {
+            return vernon::api::invalidArgument("name", name_value.unwrap_err());
+        }
+        auto result = vernon::api::impl::animatorClipDuration(animator_object.unwrap().get(), name_value.unwrap());
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
+        *out = std::move(result).unwrap();
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_animator_play(VernonEngineAnimator animator, VernonEngineStr name,
+                                                             bool loop) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto animator_object = vernon::api::animatorTable().find(animator.bits, "animator");
+        if (!animator_object) {
+            return vernon::Err(std::move(animator_object).unwrap_err());
+        }
+        auto name_value = vernon::api::fromC(name);
+        if (!name_value) {
+            return vernon::api::invalidArgument("name", name_value.unwrap_err());
+        }
+        auto allowed = vernon::world::checkStructural(animator_object.unwrap().get().world());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto result = vernon::api::impl::animatorPlay(animator_object.unwrap().get(), name_value.unwrap(), loop);
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_animator_update(VernonEngineAnimator animator, double seconds) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto animator_object = vernon::api::animatorTable().find(animator.bits, "animator");
+        if (!animator_object) {
+            return vernon::Err(std::move(animator_object).unwrap_err());
+        }
+        auto allowed = vernon::world::checkStructural(animator_object.unwrap().get().world());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto result = vernon::api::impl::animatorUpdate(animator_object.unwrap().get(), seconds);
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
 extern "C" VernonEngineStatus vernon_engine_v0_world_destroy(VernonEngineWorld world) {
     return vernon::api::call([&]() -> vernon::api::Outcome {
         auto found = vernon::api::worldTable().find(world.bits, "world");
@@ -555,6 +755,8 @@ extern "C" VernonEngineStatus vernon_engine_v0_world_destroy(VernonEngineWorld w
             return vernon::api::failed(std::move(allowed).unwrap_err());
         }
         vernon::api::viewportTable().eraseChildren(world.bits);
+        vernon::api::terrainTable().eraseChildren(world.bits);
+        vernon::api::animatorTable().eraseChildren(world.bits);
         vernon::api::worldTable().erase(world.bits);
         return vernon::api::ok();
     });
@@ -571,6 +773,36 @@ extern "C" VernonEngineStatus vernon_engine_v0_viewport_destroy(VernonEngineView
             return vernon::api::failed(std::move(allowed).unwrap_err());
         }
         vernon::api::viewportTable().erase(viewport.bits);
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_terrain_destroy(VernonEngineTerrain terrain) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto found = vernon::api::terrainTable().find(terrain.bits, "terrain");
+        if (!found) {
+            return vernon::Err(std::move(found).unwrap_err());
+        }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        vernon::api::terrainTable().erase(terrain.bits);
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_animator_destroy(VernonEngineAnimator animator) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto found = vernon::api::animatorTable().find(animator.bits, "animator");
+        if (!found) {
+            return vernon::Err(std::move(found).unwrap_err());
+        }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        vernon::api::animatorTable().erase(animator.bits);
         return vernon::api::ok();
     });
 }
@@ -1819,6 +2051,321 @@ extern "C" VernonEngineStatus vernon_engine_v0_prefab_instance_remove(VernonEngi
             return vernon::api::failed(std::move(allowed).unwrap_err());
         }
         auto removed = rows.remove<vernon::PrefabInstance>(key);
+        if (!removed) {
+            return vernon::api::failed(std::move(removed).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_planet_terrain_get(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                  VernonEnginePlanetTerrain *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::PlanetTerrain>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto found = rows.get<vernon::PlanetTerrain>(key);
+        if (!found) {
+            return vernon::api::missing(rows, key, "vernon:PlanetTerrain");
+        }
+        const vernon::PlanetTerrain &row = found->get();
+        VernonEnginePlanetTerrain result{};
+        result.radius = row.radius;
+        result.lod_count = row.lod_count;
+        result.resolution_power = row.resolution_power;
+        result.latitude = row.latitude;
+        result.longitude = row.longitude;
+        result.altitude = row.altitude;
+        *out = result;
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_planet_terrain_set(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                  const VernonEnginePlanetTerrain *value) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (value == nullptr) {
+            return vernon::api::nullArgument("value");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::PlanetTerrain>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto existing = rows.get<vernon::PlanetTerrain>(key);
+        vernon::PlanetTerrain row = existing ? existing->get() : vernon::PlanetTerrain{};
+        row.radius = value->radius;
+        row.lod_count = value->lod_count;
+        row.resolution_power = value->resolution_power;
+        row.latitude = value->latitude;
+        row.longitude = value->longitude;
+        row.altitude = value->altitude;
+        auto written = rows.set(key, std::move(row));
+        if (!written) {
+            return vernon::api::failed(std::move(written).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_planet_terrain_get_storage(VernonEngineWorld world,
+                                                                          VernonEngineEntity entity, char *buffer,
+                                                                          uint64_t capacity, uint64_t *size) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (size == nullptr) {
+            return vernon::api::nullArgument("size");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::PlanetTerrain>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto found = rows.get<vernon::PlanetTerrain>(key);
+        if (!found) {
+            return vernon::api::missing(rows, key, "vernon:PlanetTerrain");
+        }
+        const vernon::PlanetTerrain &row = found->get();
+        return vernon::api::writeStr(row.storage, buffer, capacity, size);
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_planet_terrain_set_storage(VernonEngineWorld world,
+                                                                          VernonEngineEntity entity,
+                                                                          VernonEngineStr storage) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::PlanetTerrain>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto existing = rows.get<vernon::PlanetTerrain>(key);
+        vernon::PlanetTerrain row = existing ? existing->get() : vernon::PlanetTerrain{};
+        auto storage_value = vernon::api::fromC(storage);
+        if (!storage_value) {
+            return vernon::api::invalidArgument("storage", storage_value.unwrap_err());
+        }
+        row.storage = std::string(storage_value.unwrap());
+        auto written = rows.set(key, std::move(row));
+        if (!written) {
+            return vernon::api::failed(std::move(written).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_planet_terrain_has(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                  bool *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::PlanetTerrain>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        *out = rows.has<vernon::PlanetTerrain>(key);
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_planet_terrain_remove(VernonEngineWorld world,
+                                                                     VernonEngineEntity entity) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::PlanetTerrain>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto removed = rows.remove<vernon::PlanetTerrain>(key);
+        if (!removed) {
+            return vernon::api::failed(std::move(removed).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_landscape_get(VernonEngineWorld world, VernonEngineEntity entity,
+                                                             VernonEngineLandscape *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::LandscapeTerrain>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto found = rows.get<vernon::LandscapeTerrain>(key);
+        if (!found) {
+            return vernon::api::missing(rows, key, "vernon:Landscape");
+        }
+        const vernon::LandscapeTerrain &row = found->get();
+        VernonEngineLandscape result{};
+        result.length = row.length;
+        result.lod_count = row.lod_count;
+        result.resolution_power = row.resolution_power;
+        *out = result;
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_landscape_set(VernonEngineWorld world, VernonEngineEntity entity,
+                                                             const VernonEngineLandscape *value) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (value == nullptr) {
+            return vernon::api::nullArgument("value");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::LandscapeTerrain>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto existing = rows.get<vernon::LandscapeTerrain>(key);
+        vernon::LandscapeTerrain row = existing ? existing->get() : vernon::LandscapeTerrain{};
+        row.length = value->length;
+        row.lod_count = value->lod_count;
+        row.resolution_power = value->resolution_power;
+        auto written = rows.set(key, std::move(row));
+        if (!written) {
+            return vernon::api::failed(std::move(written).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_landscape_get_storage(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                     char *buffer, uint64_t capacity, uint64_t *size) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (size == nullptr) {
+            return vernon::api::nullArgument("size");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::LandscapeTerrain>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto found = rows.get<vernon::LandscapeTerrain>(key);
+        if (!found) {
+            return vernon::api::missing(rows, key, "vernon:Landscape");
+        }
+        const vernon::LandscapeTerrain &row = found->get();
+        return vernon::api::writeStr(row.storage, buffer, capacity, size);
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_landscape_set_storage(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                     VernonEngineStr storage) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::LandscapeTerrain>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto existing = rows.get<vernon::LandscapeTerrain>(key);
+        vernon::LandscapeTerrain row = existing ? existing->get() : vernon::LandscapeTerrain{};
+        auto storage_value = vernon::api::fromC(storage);
+        if (!storage_value) {
+            return vernon::api::invalidArgument("storage", storage_value.unwrap_err());
+        }
+        row.storage = std::string(storage_value.unwrap());
+        auto written = rows.set(key, std::move(row));
+        if (!written) {
+            return vernon::api::failed(std::move(written).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_landscape_has(VernonEngineWorld world, VernonEngineEntity entity,
+                                                             bool *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::LandscapeTerrain>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        *out = rows.has<vernon::LandscapeTerrain>(key);
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_landscape_remove(VernonEngineWorld world, VernonEngineEntity entity) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::LandscapeTerrain>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto removed = rows.remove<vernon::LandscapeTerrain>(key);
         if (!removed) {
             return vernon::api::failed(std::move(removed).unwrap_err());
         }

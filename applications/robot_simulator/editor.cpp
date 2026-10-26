@@ -76,6 +76,13 @@ void createShape(world::World &world, const ProceduralMesh &shape) {
     world.set(entity, MeshRenderer{mesh.unwrap().entity(), {}}).expect("a new part is alive");
 }
 
+void createTerrain(world::World &world, std::string storage) {
+    const world::Entity entity = spawnPart(world, "terrain", {}, utils::RigidTransform<f64, 3>{});
+    LandscapeTerrain terrain;
+    terrain.storage = std::move(storage);
+    world.set(entity, std::move(terrain)).expect("a new part is alive");
+}
+
 bool isSceneFile(const std::string &path) {
     return path.size() > scene_file_suffix.size() &&
            path.compare(path.size() - scene_file_suffix.size(), scene_file_suffix.size(), scene_file_suffix) == 0;
@@ -123,15 +130,49 @@ Result<Unit, std::string> ViewportSystem::run(const Context &world, const world:
     return viewport_->render(world, camera_);
 }
 
+Result<Unit, std::string> TerrainSystem::run(world::World &world, const world::Clock &) {
+    for (auto drawn = terrains_.begin(); drawn != terrains_.end();) {
+        if (world.alive(drawn->first) && holdsTerrain(world, drawn->first)) {
+            ++drawn;
+        } else {
+            drawn = terrains_.erase(drawn);
+        }
+    }
+    for (const world::Entity entity : terrainEntities(world)) {
+        Drawn &drawn = terrains_[entity];
+        Result<Unit, std::string> updated = Ok(unit);
+        if (drawn.terrain == nullptr) {
+            auto made = Terrain::create(world, entity);
+            if (made) {
+                drawn.terrain = std::move(made).unwrap();
+            } else {
+                updated = Err(std::move(made).unwrap_err());
+            }
+        }
+        if (drawn.terrain != nullptr) {
+            updated = drawn.terrain->update(camera_, viewport_.extent());
+        }
+        if (updated) {
+            drawn.error.clear();
+        } else if (updated.unwrap_err() != drawn.error) {
+            drawn.error = updated.unwrap_err();
+            VLogging.getLogger("Editor").VError("cannot draw the terrain of {}: {}", world::describe(entity),
+                                                drawn.error);
+        }
+    }
+    return Ok(unit);
+}
+
 EditorSystem::EditorSystem(world::World &world, EditorViewport &viewport, SimulationSystem &simulation,
                            world::Entity camera, world::Entity editor)
     : viewport_(viewport), simulation_(simulation), camera_(camera), editor_(editor),
       inputs_(world.eventCursor<ui::ViewportInput>()), shapes_(world.eventCursor<CreateShape>()),
-      files_(world.eventCursor<OpenFile>()), saves_(world.eventCursor<SaveScene>()),
-      saves_as_(world.eventCursor<SaveSceneAs>()), save_as_edits_(world.eventCursor<SaveAsEdited>()),
-      save_as_closes_(world.eventCursor<CloseSaveAs>()), demos_(world.eventCursor<OpenDemo>()),
-      selections_(world.eventCursor<SelectEntity>()), gizmos_(world.eventCursor<SetGizmo>()),
-      drags_(world.eventCursor<GizmoDragged>()), edits_(world.eventCursor<TransformEdited>()) {}
+      terrains_(world.eventCursor<CreateTerrain>()), files_(world.eventCursor<OpenFile>()),
+      saves_(world.eventCursor<SaveScene>()), saves_as_(world.eventCursor<SaveSceneAs>()),
+      save_as_edits_(world.eventCursor<SaveAsEdited>()), save_as_closes_(world.eventCursor<CloseSaveAs>()),
+      demos_(world.eventCursor<OpenDemo>()), selections_(world.eventCursor<SelectEntity>()),
+      gizmos_(world.eventCursor<SetGizmo>()), drags_(world.eventCursor<GizmoDragged>()),
+      edits_(world.eventCursor<TransformEdited>()) {}
 
 Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Clock &clock) {
     if (const f64 speed = world.get<EditorState>(editor_).expect("the editor keeps its state").get().orbit_speed;
@@ -147,6 +188,7 @@ Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Cl
         }
     });
     world.events(shapes_, [&](const CreateShape &shape) { createShape(world, shape.mesh); });
+    world.events(terrains_, [&](const CreateTerrain &terrain) { createTerrain(world, terrain.storage); });
     world.events(files_, [&](const OpenFile &file) { open(world, file.path); });
     world.events(saves_, [&](const SaveScene &) {
         EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
@@ -376,6 +418,8 @@ Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
             ui.button(label, label, CreateShape{shape});
             ui.sameLine();
         }
+        ui.button("Terrain", "Terrain", CreateTerrain{vernon_base_dir + "applications/robot/terrain_data"});
+        ui.sameLine();
         for (const auto &[label, operation] :
              {std::pair{"Move", GizmoOperation::Translate}, std::pair{"Rotate", GizmoOperation::Rotate},
               std::pair{"Scale", GizmoOperation::Scale}}) {
@@ -489,6 +533,7 @@ RobotSim::RobotSim(bool vsync)
                                           .viewport();
     SimulationSystem &simulation = schedule().add<SimulationSystem>(world_).expect("the simulation is a barrier");
     schedule().add<EditorSystem>(world_, editor_viewport, simulation, camera, editor).expect("the editor is a barrier");
+    schedule().add<TerrainSystem>(world_, editor_viewport, camera).expect("the terrains are a barrier");
     schedule()
         .add<EditorView>(world_, getGUI()->host(), editor_viewport, camera, editor)
         .expect("the editor's view reads views the world has");

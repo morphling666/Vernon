@@ -1,9 +1,12 @@
 add_library(
     VernonApi STATIC
+    animator.cpp
     api_runtime.cpp
     generated/vernon_api_scene.cpp
     generated/vernon_api_thunks.cpp
+    impl/animator_impl.cpp
     impl/scene_impl.cpp
+    impl/terrain_impl.cpp
     impl/viewport_impl.cpp
     impl/world_impl.cpp
     prefab_instance.cpp

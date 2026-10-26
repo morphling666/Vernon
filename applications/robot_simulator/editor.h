@@ -6,12 +6,16 @@
 #include "editor/inspector.h"
 #include "editor/transform_gizmo.h"
 #include "editor/viewport.h"
+#include "scene/landscape_terrain.h"
 #include "scene/procedural_mesh.h"
+#include "scene/terrain.h"
 #include "world/owned_by.h"
 #include "world/schedule.h"
 #include "world/world.h"
 
+#include <memory>
 #include <string>
+#include <unordered_map>
 
 namespace vernon {
 namespace robotics {
@@ -34,6 +38,10 @@ struct EditorState {
 /// The messages of the editor's view.
 struct CreateShape {
     ProceduralMesh mesh;
+};
+/// A landscape at the origin keeping its tiles in the `storage` folder.
+struct CreateTerrain {
+    std::string storage;
 };
 /// A model or URDF file to place as a prefab instance, or a scene file to open in place of the saved entities.
 struct OpenFile {
@@ -94,9 +102,29 @@ private:
     std::vector<std::unique_ptr<robotics::Robot>> robots_;
 };
 
-/// Applies the messages of the editor's view and the input of its viewport: it spawns shapes and prefab instances,
-/// opens and saves scene files, spawns the demo robot into the simulation, edits and selects entities, flies the camera
-/// on the real clock, and starts and stops the simulation. It spawns, so it is structural.
+/// Draws every entity's terrain component with the tiles the editor camera selects, through a `Terrain` it keeps per
+/// entity until the entity or its component is gone. It logs each error a terrain meets once until the terrain draws
+/// again. Terrains spawn their tiles, so it is structural.
+class TerrainSystem : public world::System<TerrainSystem, world::Structural> {
+public:
+    TerrainSystem(world::World &, const EditorViewport &viewport, world::Entity camera)
+        : viewport_(viewport), camera_(camera) {}
+    Result<Unit, std::string> run(world::World &world, const world::Clock &);
+
+private:
+    struct Drawn {
+        std::unique_ptr<Terrain> terrain;
+        std::string error;
+    };
+
+    const EditorViewport &viewport_;
+    world::Entity camera_;
+    std::unordered_map<world::Entity, Drawn> terrains_;
+};
+
+/// Applies the messages of the editor's view and the input of its viewport: it spawns shapes, terrains and prefab
+/// instances, opens and saves scene files, spawns the demo robot into the simulation, edits and selects entities, flies
+/// the camera on the real clock, and starts and stops the simulation. It spawns, so it is structural.
 class EditorSystem : public world::System<EditorSystem, world::Structural> {
 public:
     EditorSystem(world::World &world, EditorViewport &viewport, SimulationSystem &simulation, world::Entity camera,
@@ -118,6 +146,7 @@ private:
     world::Entity editor_;
     world::EventCursor<ui::ViewportInput> inputs_;
     world::EventCursor<CreateShape> shapes_;
+    world::EventCursor<CreateTerrain> terrains_;
     world::EventCursor<OpenFile> files_;
     world::EventCursor<SaveScene> saves_;
     world::EventCursor<SaveSceneAs> saves_as_;
@@ -165,6 +194,8 @@ public:
     void simulate(bool on);
     /// Circles the camera about its focus at `speed` radians per second of the real clock from the next update.
     void orbit(f64 speed);
+    /// The edited world, into which the view publishes its messages.
+    world::World &world() { return world_; }
 
 private:
     world::World world_;

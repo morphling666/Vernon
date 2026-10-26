@@ -4,6 +4,7 @@
 #include "logger/logger.h"
 #include "scene/model_asset_providers.h"
 #include "scene/render_records.h"
+#include "scene/terrain_tiles.h"
 #include "scene/transform_hierarchy.h"
 
 #include <algorithm>
@@ -77,13 +78,6 @@ f32 terrainMeshBaseScale(const std::string &label, const Eigen::Vector3f &aabb_s
     return spec->standard_extent_m / source_extent;
 }
 
-constexpr f32 min_skirt_depth = 5.0F;
-
-/// The face point (a, b) of the center of cell (u, v) on a face of `tiles` cells per side.
-Eigen::Vector2d cellCenter(f64 u, f64 v, f64 tiles) {
-    return {(((u + 0.5) / tiles) * 2.0) - 1.0, (((v + 0.5) / tiles) * 2.0) - 1.0};
-}
-
 std::string tileName(u32 fid, const utils::QuadNodeIndex &index) {
     return "terrain f" + std::to_string(fid) + " l" + std::to_string(index.lod) + " u" + std::to_string(index.u_idx) +
            " v" + std::to_string(index.v_idx);
@@ -97,61 +91,32 @@ Eigen::Vector3d anchorEcef(const GlobalPosition &anchor, f64 radius) {
 
 Result<render::TerrainPatch, std::string> terrainTilePatch(const Planet &planet, u32 fid,
                                                            const utils::QuadNodeIndex &index, const TerrainTile &tile) {
-    const Eigen::MatrixXf &cells = tile.height_map;
-    const auto resolution = static_cast<u32>(cells.rows());
-    if (resolution == 0 || cells.cols() != cells.rows() || tile.layer_weight.rows() != terrain_layer_num ||
-        tile.layer_weight.cols() != cells.size()) {
-        return Err(tileName(fid, index) + " lacks a square height map with a weight column per cell");
+    auto cells = terrainTileCells(tileName(fid, index), tile);
+    if (!cells) {
+        return Err(std::move(cells).unwrap_err());
     }
-    render::TerrainPatch patch;
+    render::TerrainPatch patch = std::move(cells).unwrap();
     const Eigen::Vector3d normal = planet.cubeFaceToXYZ<f64>(fid, 0.0, 0.0);
     patch.face.col(0) = planet.cubeFaceToXYZ<f64>(fid, 1.0, 0.0) - normal;
     patch.face.col(1) = planet.cubeFaceToXYZ<f64>(fid, 0.0, 1.0) - normal;
     patch.face.col(2) = normal;
     const f64 tiles = static_cast<f64>(1ULL << index.lod);
-    patch.center = cellCenter(index.u_idx, index.v_idx, tiles);
+    patch.center = terrainCellCenter(index.u_idx, index.v_idx, tiles);
     patch.extent = 2.0 / tiles;
     patch.radius = planet.radius();
-    patch.resolution = resolution;
-    const f64 side = resolution;
-    patch.heights.reserve(static_cast<usize>(resolution + 1) * (resolution + 1));
-    for (u32 row = 0; row <= resolution; ++row) {
-        for (u32 column = 0; column <= resolution; ++column) {
-            patch.heights.push_back(sampleTileHeight(cells, column / side, row / side));
-        }
-    }
-    const auto weight = [&](TerrainLayerKind kind, Eigen::Index cell) {
-        return tile.layer_weight(static_cast<Eigen::Index>(kind), cell);
-    };
-    patch.layer_weights.resize(cells.size());
-    for (Eigen::Index cell = 0; cell < cells.size(); ++cell) {
-        patch.layer_weights[cell] = {weight(TerrainLayerKind::Pavement, cell), weight(TerrainLayerKind::Grass, cell),
-                                     weight(TerrainLayerKind::Sand, cell), weight(TerrainLayerKind::Water, cell)};
-    }
-    patch.skirt_depth = std::max(cells.maxCoeff() - cells.minCoeff(), min_skirt_depth);
     return Ok(std::move(patch));
 }
 
-Result<TerrainCamera, std::string> terrainCamera(const Camera &camera, std::array<u32, 2> extent) {
-    const auto rigid = transformAs<Rigid>(camera.worldFromCamera());
-    if (!rigid) {
-        return Err("camera " + world::describe(camera.entity()) + " is not placed rigidly");
-    }
-    const CameraLens &optics = camera.lens();
-    return Ok(TerrainCamera{rigid->get(), optics.vertical_fov, optics.z_near, optics.z_far, static_cast<f64>(extent[0]),
-                            static_cast<f64>(extent[1])});
+PlanetActor::PlanetActor(Planet *planet, world::World *world, world::Entity parent, MaterialRef terrain_material)
+    : planet_(planet), world_(world), parent_(parent), root_(spawnTerrainRoot(*world_, "planet", parent)) {
+    terrain_material_ = spawnTerrainMaterial(*world_, root_, std::move(terrain_material));
 }
 
-PlanetActor::PlanetActor(Planet *planet, world::World *world, MaterialRef terrain_material)
-    : planet_(planet), world_(world), root_(spawnPart(*world_, "planet", {}, Rigid{})) {
-    if (terrain_material != nullptr) {
-        terrain_material_ = Material::spawn(*world_, "terrain material", root_, std::move(terrain_material))
-                                .expect("the planet root is alive")
-                                .entity();
+PlanetActor::~PlanetActor() {
+    if (world_->alive(root_)) {
+        world_->destroy(root_).expect("the planet root is alive");
     }
 }
-
-PlanetActor::~PlanetActor() { world_->destroy(root_).expect("the planet root stays alive"); }
 
 Option<world::Entity> PlanetActor::tileEntity(u32 fid, const utils::QuadNodeIndex &index) const {
     const auto found = tiles_.find({fid, planet_->getTileFlattenId(fid, index)});
@@ -212,7 +177,7 @@ Result<Unit, std::string> PlanetActor::draw(const GlobalPosition &anchor,
         if (!anchor_from_planet) {
             return Err(std::string("the planet anchor is not finite"));
         }
-        world_->set(root_, ParentFromLocal{{}, std::move(anchor_from_planet).unwrap()})
+        world_->set(root_, ParentFromLocal{parent_, std::move(anchor_from_planet).unwrap()})
             .expect("the planet root takes a transform");
         enu_basis_ = enu_basis;
         anchor_ecef_ = anchor_ecef;
@@ -262,36 +227,20 @@ Result<Unit, std::string> PlanetActor::buildTile(TileEntry &entry, u32 fid, cons
     if (!patch) {
         return Err(std::move(patch).unwrap_err());
     }
-    const auto shared = std::make_shared<const render::TerrainPatch>(std::move(patch).unwrap());
-    auto geometry = render::makeGeometry(render::terrainGeometry(shared));
-    if (!geometry) {
-        return Err(tileName(fid, index) + ": " + geometry.unwrap_err());
+    const bool rebuilt = entry.entity.valid();
+    auto origin_ecef = drawTerrainTile(*world_, root_, terrain_material_, tileName(fid, index),
+                                       std::move(patch).unwrap(), entry.entity);
+    if (!origin_ecef) {
+        return Err(std::move(origin_ecef).unwrap_err());
     }
-    const Eigen::Vector3d origin_ecef = render::terrainPatchOrigin(*shared);
-    const Rigid planet_from_tile = Rigid::from({}, origin_ecef).expect("a patch origin is finite");
-    if (entry.entity.valid()) {
-        const world::Entity mesh = world_->get<MeshRenderer>(entry.entity).expect("a tile draws its patch").get().mesh;
-        Mesh::cast(*world_, mesh)
-            .expect("a tile owns its patch")
-            .set(std::move(geometry).unwrap())
-            .expect("a patch stays static");
-        world_->set(entry.entity, ParentFromLocal{root_, planet_from_tile}).expect("a tile takes its transform");
+    if (rebuilt) {
         for (const world::Entity site : entry.sites) {
             world_->destroy(site).expect("a tile's sites stay alive");
         }
         entry.sites.clear();
-    } else {
-        entry.entity = spawnPart(*world_, tileName(fid, index), root_, planet_from_tile);
-        const Mesh mesh = Mesh::spawn(*world_, tileName(fid, index), entry.entity, std::move(geometry).unwrap())
-                              .expect("a new tile is alive");
-        MeshRenderer renderer{mesh.entity(), {}};
-        if (terrain_material_.valid()) {
-            renderer.materials.emplace(0, terrain_material_);
-        }
-        world_->set(entry.entity, std::move(renderer)).expect("a tile takes its renderer");
     }
     entry.version = tile.version;
-    spawnSites(entry, fid, index, tile, origin_ecef);
+    spawnSites(entry, fid, index, tile, origin_ecef.unwrap());
     return Ok(unit);
 }
 
@@ -307,7 +256,7 @@ void PlanetActor::spawnSites(TileEntry &entry, u32 fid, const utils::QuadNodeInd
     for (const auto &[cell, metas] : tile.meshes) {
         const f32 height = sampleTileHeight(tile.height_map, (cell.first + 0.5 - start_u) / span,
                                             (cell.second + 0.5 - start_v) / span);
-        const Eigen::Vector2d point = cellCenter(cell.first, cell.second, tiles);
+        const Eigen::Vector2d point = terrainCellCenter(cell.first, cell.second, tiles);
         const Eigen::Vector3d up = planet_->cubeFaceToXYZ<f64>(fid, point.x(), point.y()).normalized();
         const Eigen::Matrix3d enu = GlobalPosition::getENUBasisFromDirection(up);
         for (const MeshMetaData &meta : metas) {

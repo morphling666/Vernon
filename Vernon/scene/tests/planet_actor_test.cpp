@@ -1,4 +1,5 @@
 #include "render/scene/terrain_patch.h"
+#include "scene/landscape_actor.h"
 #include "scene/planet_actor.h"
 #include "scene/render_records.h"
 #include "tests/common.h"
@@ -134,7 +135,7 @@ TEST_F(PlanetActorTest, TilePatchesSampleTheCellsAtTheirVerticesAndCoverTheTile)
 
 TEST_F(PlanetActorTest, TilesStandWhereThePlanetPutsThemAroundTheAnchorWhichMovesOnlyTheRoot) {
     author(leaf, [](u32 u, u32 v) { return static_cast<f32>(u + v); });
-    PlanetActor actor(planet_.get(), &world_, nullptr);
+    PlanetActor actor(planet_.get(), &world_, {}, nullptr);
     const f64 tiles = 1U << leaf.lod;
     const f64 a = ((leaf.u_idx / tiles) * 2.0) - 1.0;
     const f64 b = ((leaf.v_idx / tiles) * 2.0) - 1.0;
@@ -165,7 +166,7 @@ TEST_F(PlanetActorTest, TilesStandWhereThePlanetPutsThemAroundTheAnchorWhichMove
 
 TEST_F(PlanetActorTest, TheGroundHeightIsTheDrawnTerrainBelowAWorldPoint) {
     author(leaf, [](u32 u, u32 v) { return static_cast<f32>(u + (10 * v)); });
-    PlanetActor actor(planet_.get(), &world_, nullptr);
+    PlanetActor actor(planet_.get(), &world_, {}, nullptr);
     EXPECT_TRUE(actor.groundHeight(0.0, 0.0).is_err());
 
     // Anchored 3 m above the sphere at grid vertex (1, 2), so the ground below the world origin is that vertex's.
@@ -196,7 +197,7 @@ TEST_F(PlanetActorTest, SelectionChangesAddAndRemoveOnlyTheTilesThatChanged) {
     const utils::QuadNodeIndex left{leaf.lod, leaf.u_idx - 1, leaf.v_idx};
     const utils::QuadNodeIndex right{leaf.lod, leaf.u_idx + 1, leaf.v_idx};
     {
-        PlanetActor actor(planet_.get(), &world_, nullptr);
+        PlanetActor actor(planet_.get(), &world_, {}, nullptr);
         ASSERT_TRUE(actor.update(anchor_, PlanetActor::TileSelection{{fid, left}, {fid, leaf}}));
         // The root, and per tile its entity and the mesh record it owns.
         EXPECT_EQ(world_.size(), 5U);
@@ -235,7 +236,7 @@ TEST_F(PlanetActorTest, ChangedTilesAreRebuiltWithTheirSitesStandingOnThem) {
     planet_->getLandscape(fid)->fromTerrainCells(cells, touched);
     author(leaf, [](u32, u32) { return 0.0F; });
 
-    PlanetActor actor(planet_.get(), &world_, nullptr);
+    PlanetActor actor(planet_.get(), &world_, {}, nullptr);
     const f64 finest = 1U << (leaf.lod + resolution_power);
     const f64 a = (((site_cell.first + 0.5) / finest) * 2.0) - 1.0;
     const f64 b = (((site_cell.second + 0.5) / finest) * 2.0) - 1.0;
@@ -287,7 +288,7 @@ TEST_F(PlanetActorTest, ASiteFacesItsYawCounterclockwiseFromEast) {
     planet_->getLandscape(fid)->fromTerrainCells(cells, touched);
     author(leaf, [](u32, u32) { return 0.0F; });
 
-    PlanetActor actor(planet_.get(), &world_, nullptr);
+    PlanetActor actor(planet_.get(), &world_, {}, nullptr);
     ASSERT_TRUE(actor.update(anchor_, PlanetActor::TileSelection{{fid, leaf}}));
     const std::vector<Entity> sites = actor.siteEntities(fid, leaf);
     ASSERT_EQ(sites.size(), 1U);
@@ -303,11 +304,31 @@ TEST_F(PlanetActorTest, ASiteFacesItsYawCounterclockwiseFromEast) {
     EXPECT_LT((worldFromLocal(sites.front()).col(2).head<3>().normalized() - heading).norm(), 1.0e-9);
 }
 
+TEST_F(PlanetActorTest, ALandscapeTileDrawsOverTheSquareItCoversInItsParentsSpace) {
+    const std::filesystem::path storage = std::filesystem::temp_directory_path() / "vernon_landscape_actor_test";
+    std::filesystem::remove_all(storage);
+    // Leaves are 250 m; the camera stands over leaf (5, 2), which covers x in [250, 500] and y in [-500, -250].
+    Landscape landscape(2000.0, 4, 2, storage);
+    const Entity ground =
+        spawnPart(world_, "ground", {}, utils::RigidTransform<f64, 3>::from({}, {5.0, 0.0, 0.0}).unwrap());
+    LandscapeActor actor(&landscape, &world_, ground, nullptr);
+    TerrainCamera camera;
+    camera.anchor_from_camera =
+        utils::RigidTransform<f64, 3>::from({}, Eigen::Vector3d(300.0, -450.0, 600.0)).expect("a finite pose");
+    ASSERT_TRUE(actor.update(camera));
+    const Option<Entity> tile = actor.tileEntity(utils::QuadNodeIndex{3, 5, 2});
+    ASSERT_TRUE(tile) << "the leaf under the camera is drawn";
+    EXPECT_LT((worldFromLocal(*tile).col(3).head<3>() - Eigen::Vector3d(380.0, -375.0, 0.0)).norm(), 1.0e-9);
+    const render::TerrainPatch &patch = patchOf(*tile);
+    EXPECT_EQ(patch.surface, render::TerrainSurface::Plane);
+    EXPECT_NEAR(render::terrainPatchPoint(patch, 0.0, 0.0, 0.0).x(), -125.0, 1.0e-9) << "a patch spans its tile";
+}
+
 TEST_F(PlanetActorTest, TheCameraSelectsTheTilesInItsView) {
     // Above the bounds of the leaves around the anchor, which reach 500 m while unloaded, and near enough to them to
     // select them.
     const Eigen::Vector3d above(0.0, 0.0, 800.0);
-    PlanetActor actor(planet_.get(), &world_, nullptr);
+    PlanetActor actor(planet_.get(), &world_, {}, nullptr);
     TerrainCamera camera;
     camera.anchor_from_camera = utils::RigidTransform<f64, 3>::from({}, above).expect("a finite pose");
     ASSERT_TRUE(actor.update(anchor_, camera));
@@ -323,7 +344,7 @@ TEST_F(PlanetActorTest, TheCameraSelectsTheTilesInItsView) {
     EXPECT_EQ(actor.tileCount(), 0U) << "a camera looking up sees the sky";
 }
 
-TEST_F(PlanetActorTest, AWorldCameraIsATerrainCameraInWorldSpace) {
+TEST_F(PlanetActorTest, ACameraIsATerrainCameraWhereItIsPlacedInTerrainSpace) {
     const Entity mount =
         spawnPart(world_, "mount", {}, utils::RigidTransform<f64, 3>::from({}, {1.0, 2.0, 3.0}).unwrap());
     const auto turn =
@@ -331,12 +352,10 @@ TEST_F(PlanetActorTest, AWorldCameraIsATerrainCameraInWorldSpace) {
             .expect("a rotation");
     const Entity camera =
         spawnPart(world_, "camera", mount, utils::RigidTransform<f64, 3>::from(turn, {0.0, 0.0, 4.0}).unwrap());
-    EXPECT_FALSE(Camera::cast(world_, camera)) << "an entity without a lens is no camera";
+    EXPECT_FALSE(terrainCamera(world_, camera, {}, {640, 480})) << "an entity without a lens is no camera";
     ASSERT_TRUE(world_.set(camera, CameraLens{0.5, 1.0, 50.0}));
-    const auto lensed = Camera::cast(world_, camera);
-    ASSERT_TRUE(lensed) << lensed.unwrap_err();
 
-    auto made = terrainCamera(lensed.unwrap(), {640, 480});
+    auto made = terrainCamera(world_, camera, {}, {640, 480});
     ASSERT_TRUE(made) << made.unwrap_err();
     const TerrainCamera &terrain = made.unwrap();
     EXPECT_TRUE(terrain.anchor_from_camera.translation().isApprox(Eigen::Vector3d(1.0, 2.0, 7.0)));
@@ -347,9 +366,14 @@ TEST_F(PlanetActorTest, AWorldCameraIsATerrainCameraInWorldSpace) {
     EXPECT_EQ(terrain.width, 640.0);
     EXPECT_EQ(terrain.height, 480.0);
 
-    ASSERT_TRUE(world_.set(mount, ParentFromLocal{{}, utils::SimilarityTransform<f64, 3>::from({}, 2.0, {}).unwrap()}));
-    EXPECT_FALSE(terrainCamera(lensed.unwrap(), {640, 480})) << "a scaled camera has no terrain camera";
-}
+    auto in_mount = terrainCamera(world_, camera, mount, {640, 480});
+    ASSERT_TRUE(in_mount) << in_mount.unwrap_err();
+    EXPECT_TRUE(in_mount.unwrap().anchor_from_camera.translation().isApprox(Eigen::Vector3d(0.0, 0.0, 4.0)));
+    EXPECT_TRUE(in_mount.unwrap().anchor_from_camera.rotation().matrix().isApprox(turn.matrix()));
+    EXPECT_FALSE(terrainCamera(world_, camera, world_.create(), {640, 480})) << "an unplaced space places no camera";
 
+    ASSERT_TRUE(world_.set(mount, ParentFromLocal{{}, utils::SimilarityTransform<f64, 3>::from({}, 2.0, {}).unwrap()}));
+    EXPECT_FALSE(terrainCamera(world_, camera, {}, {640, 480})) << "a scaled camera has no terrain camera";
+}
 } // namespace
 } // namespace vernon

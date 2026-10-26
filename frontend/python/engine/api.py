@@ -7,7 +7,7 @@ from engine.lib_loader import libvcore
 
 _native = libvcore.api
 
-SCHEMA_HASH = "e03f24f69ce193e57cec0233099eab050155e75035107026e54cb8bf7d158cb7"
+SCHEMA_HASH = "9d03fd7c14e9e04aab8ff044f4637aa10644525ca8b39b2512b1c242309bc467"
 if _native.SCHEMA_HASH != SCHEMA_HASH:
     raise ImportError(
         "libvcore implements Engine C API schema "
@@ -19,6 +19,8 @@ VernonError = _native.VernonError
 World = _native.World
 Entity = _native.Entity
 Viewport = _native.Viewport
+Terrain = _native.Terrain
+Animator = _native.Animator
 TransformKind = _native.TransformKind
 MeshShape = _native.MeshShape
 Transform = _native.Transform
@@ -32,6 +34,8 @@ MeshRenderer = _native.MeshRenderer
 ProceduralMesh = _native.ProceduralMesh
 TimeControl = _native.TimeControl
 PrefabInstance = _native.PrefabInstance
+PlanetTerrain = _native.PlanetTerrain
+Landscape = _native.Landscape
 world_create = _native.world_create
 entity_create = _native.entity_create
 entity_destroy = _native.entity_destroy
@@ -48,6 +52,13 @@ viewport_resize = _native.viewport_resize
 viewport_extent = _native.viewport_extent
 viewport_render = _native.viewport_render
 viewport_pick = _native.viewport_pick
+terrain_create = _native.terrain_create
+terrain_update = _native.terrain_update
+terrain_ground_height = _native.terrain_ground_height
+animator_create = _native.animator_create
+animator_clip_duration = _native.animator_clip_duration
+animator_play = _native.animator_play
+animator_update = _native.animator_update
 name_get_value = _native.name_get_value
 name_set_value = _native.name_set_value
 name_has = _native.name_has
@@ -98,3 +109,15 @@ prefab_instance_get_path = _native.prefab_instance_get_path
 prefab_instance_set_path = _native.prefab_instance_set_path
 prefab_instance_has = _native.prefab_instance_has
 prefab_instance_remove = _native.prefab_instance_remove
+planet_terrain_get = _native.planet_terrain_get
+planet_terrain_set = _native.planet_terrain_set
+planet_terrain_get_storage = _native.planet_terrain_get_storage
+planet_terrain_set_storage = _native.planet_terrain_set_storage
+planet_terrain_has = _native.planet_terrain_has
+planet_terrain_remove = _native.planet_terrain_remove
+landscape_get = _native.landscape_get
+landscape_set = _native.landscape_set
+landscape_get_storage = _native.landscape_get_storage
+landscape_set_storage = _native.landscape_set_storage
+landscape_has = _native.landscape_has
+landscape_remove = _native.landscape_remove

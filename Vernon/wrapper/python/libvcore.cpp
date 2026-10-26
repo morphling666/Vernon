@@ -1,11 +1,9 @@
 #include "api/generated/vernon_api_python.h"
 #include "arch/ui_system/device_input.h"
-#include "src/py_animated_model.h"
 #include "src/py_asset.h"
 #include "src/py_events.h"
 #include "src/py_gui.h"
 #include "src/py_landscape.h"
-#include "src/py_planet_actor.h"
 #include "src/py_robot.h"
 #include "src/py_ui.h"
 #include "utils/types.h"
@@ -267,41 +265,22 @@ NB_MODULE(libvcore, m) {
         .def("degreeOfFreedom", &vn::PyRobot::degreeOfFreedom)
         .def("configLength", &vn::PyRobot::configLength)
         .def("computeJointTorqueRegressor", &vn::PyRobot::computeJointTorqueRegressor);
-    nb::class_<vn::PyLandscape>(m, "PyLandscape")
-        .def(nb::init<vn::f64, vn::u32, vn::u32>())
-        .def("addPointsCloud", &vn::PyLandscape::addPointsCloud)
-        .def("addMesh", &vn::PyLandscape::addMesh)
-        .def("commit", &vn::PyLandscape::commit);
     nb::class_<vn::PyPlanet>(m, "PyPlanet")
         .def(nb::init<vn::f64, vn::u32, vn::u32, std::string>())
         .def("addPointsCloud", &vn::PyPlanet::addPointsCloud)
         .def("addMesh", &vn::PyPlanet::addMesh)
-        .def("addMeshWithPayload", &vn::PyPlanet::addMeshWithPayload)
+        .def("addMeshWithPayload",
+             [](vn::PyPlanet &planet, const std::string &label, const std::string &archetype,
+                const Eigen::Ref<const Eigen::VectorXd> &center, vn::f64 size_scale, vn::f64 yaw,
+                const nb::bytes &payload) {
+                 planet.addMeshWithPayload(label, archetype, center, size_scale, yaw,
+                                           std::string(payload.c_str(), payload.size()));
+             })
         .def("addSpawnField", &vn::PyPlanet::addSpawnField)
         .def("assignTileData", &vn::PyPlanet::assignTileData)
         .def("commit", &vn::PyPlanet::commit)
         .def("commitTile", &vn::PyPlanet::commitTile)
         .def("bakeAncestors", &vn::PyPlanet::bakeAncestors);
-    nb::class_<vn::PyPlanetActor>(m, "PyPlanetActor")
-        // The planet and the world must outlive the actor, which destroys its entities in the world.
-        .def(nb::init<vn::PyPlanet *, const vn::api::python::World &, const vn::api::python::Viewport &,
-                      VernonEngineEntity>(),
-             nb::arg("planet"), nb::arg("world"), nb::arg("viewport"), nb::arg("camera"), nb::keep_alive<1, 2>(),
-             nb::keep_alive<1, 3>())
-        .def("update", &vn::PyPlanetActor::update)
-        .def("setTileSelection", &vn::PyPlanetActor::setTileSelection)
-        .def("tileCount", &vn::PyPlanetActor::tileCount)
-        .def("groundHeight", &vn::PyPlanetActor::groundHeight, nb::arg("east"), nb::arg("north"));
-    nb::class_<vn::PyAnimatedModel>(m, "PyAnimatedModel")
-        // The world must outlive the model, whose skeletons pose its entities.
-        .def(nb::init<const vn::api::python::World &, const std::string &, VernonEngineEntity>(), nb::arg("world"),
-             nb::arg("path"), nb::arg("parent"), nb::keep_alive<1, 2>())
-        .def("addAnimations", &vn::PyAnimatedModel::addAnimations, nb::arg("path"))
-        .def("clipNames", &vn::PyAnimatedModel::clipNames)
-        .def("clipDuration", &vn::PyAnimatedModel::clipDuration, nb::arg("name"))
-        .def("play", &vn::PyAnimatedModel::play, nb::arg("name"), nb::arg("loop") = true)
-        .def("removeRootMotion", &vn::PyAnimatedModel::removeRootMotion, nb::arg("clip"), nb::arg("joint"))
-        .def("update", &vn::PyAnimatedModel::update, nb::arg("seconds"));
     nb::class_<vn::PyGUI>(m, "PyGUI")
         .def(nb::init<>())
         .def("shouldClose", &vn::PyGUI::shouldClose)

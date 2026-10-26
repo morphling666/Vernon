@@ -694,13 +694,23 @@ asset changes every scene placing it.
   nodes, skeletons and records are made under it and owned by it. Each
   entity spawning made is a part of the instance, which scene files do not
   save: loading spawns the instance again.
+- **An animator poses an instance's skeletons while they last.** Spawning
+  sets the runtime-only `PrefabSkeletons` (no type name, never saved) on the
+  instance; `animator_create(world, instance)` binds the prefab's clips to
+  those skeletons and keeps them. Each play or update checks the instance
+  still holds the same skeletons, so a respawn (a scene load, a reimport)
+  makes the animator an error instead of posing skeletons no longer drawn.
+  Chosen over an animation component (clip playback state is not scene
+  content yet) and over the old Python `AnimatedModel`, which owned its
+  meshes outside the world.
 - **The source** is a cooked asset id, or an import source (a file path and
   the import options) for `import_model` and `spawnRobot`, whose prefabs are
   transient. Loading imports it again. A cooked id is preferred where one
   exists, since an import source depends on the importer's version.
-- **Import paths are relative to the scene file**: `writeSceneFile` writes
-  an instance's path relative to the file's directory, relating canonical
-  paths (`std::filesystem::relative`) since Windows spells one place with
+- **File paths are relative to the scene file**: `writeSceneFile` writes
+  every `Path` field (an instance's model, a terrain's storage folder)
+  relative to the file's directory, relating canonical paths
+  (`std::filesystem::relative`) since Windows spells one place with
   differently cased drive letters, and keeps it absolute on another root;
   `readSceneFile` resolves a relative one against the file's directory. In
   a world the path stays as spawned. Chosen over paths relative to the
@@ -743,6 +753,37 @@ asset changes every scene placing it.
   camera is transient, and the LittleDog demo (Demo menu) spawns its robot
   and checker ground transient, because the walking controller and the
   ground's material have no saved source.
+- **A terrain saves where its tiles are, never the tiles.** `PlanetTerrain`
+  names the planet (storage folder, radius, levels, resolution) and the
+  anchor (latitude, longitude, altitude); a `Terrain` runtime object draws
+  it as a transient `PlanetActor` root owned by the entity, so the entity's
+  transform places the anchor's east-north-up frame. The planet holds only
+  recently used tiles in memory (LRU) and spills the rest to the storage
+  folder, so Earth-sized terrain cannot be a scene's content; the folder is
+  the asset. A `Terrain` rereads the component on each update: an anchor
+  edit moves the root, a planet edit builds the planet anew. Chosen over a
+  terrain system inside the world (the planet is not a component), and over
+  a prefab-like instance (tiles change with the camera, not on load). The
+  editor's `TerrainSystem` keeps one `Terrain` per terrain entity and
+  updates it from the editor camera.
+- **A terrain kind is a component and a backend; `Terrain` knows neither.**
+  `Terrain` (`scene/terrain.h`) picks the `TerrainBackend` of the one
+  terrain component its entity holds from a list in `terrain.cpp`, the only
+  place naming the kinds; each kind's file (`planet_terrain`,
+  `landscape_terrain`) holds its component, its private backend and how it
+  rebuilds on a field change. Kinds share tile drawing (`terrain_tiles.h`)
+  and differ in their actor: `PlanetActor` places cube-sphere patches
+  around an anchor, `LandscapeActor` places `TerrainSurface::Plane` patches
+  in the entity's own frame. A future kind (a sculpted mesh terrain, as
+  Unreal's) adds a component, a backend and one list entry, and the editor
+  and API handle are unchanged. Chosen over one class switching on the
+  component, which every new kind would have to reopen.
+- **`Landscape` is the flat default ground.** A square of `length` meters
+  on the entity's xy plane; tiles never baked are flat (a planet's are a
+  few meters of noise), and it keeps baked tiles in its storage folder's
+  `surface0` like a planet's faces, so the editor's Terrain button points
+  it at `applications/robot/terrain_data` without a new folder. The server still bakes tiles into
+  the folder through Python's `PyPlanet`, which draws nothing.
 
 ## Validation
 

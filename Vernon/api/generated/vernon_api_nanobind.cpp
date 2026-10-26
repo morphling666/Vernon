@@ -35,6 +35,14 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
     nb::class_<vernon::api::python::Viewport>(module, "Viewport",
                                               "Renders a world from one of its cameras, lit by its sun, into a display "
                                               "image, and picks the entity drawn at a pixel.");
+    nb::class_<vernon::api::python::Terrain>(
+        module, "Terrain",
+        "Draws an entity's PlanetTerrain or Landscape with the tiles a camera selects, as entities owned by it that "
+        "scene files do not save. Destroying it destroys the tiles.");
+    nb::class_<vernon::api::python::Animator>(
+        module, "Animator",
+        "Plays the clips of a prefab instance's model on the skeletons of its parts, on a clock of its own. Once the "
+        "parts are spawned again, as loading a scene does, it poses nothing.");
     nb::enum_<VernonEngineTransformKind>(module, "TransformKind",
                                          "The kind of a Transform: the narrowest one representing it.")
         .value("rigid", VERNON_ENGINE_TRANSFORM_KIND_RIGID)
@@ -202,6 +210,40 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
             nb::kw_only(), nb::arg("fixed_base"))
         .def_rw("fixed_base", &VernonEnginePrefabInstance::fixed_base,
                 "Whether an imported URDF's base is fixed rather than free.");
+    nb::class_<VernonEnginePlanetTerrain>(
+        module, "PlanetTerrain",
+        "Places a planet's terrain around an anchor in the entity's space, the anchor's east-north-up frame in meters. "
+        "A Terrain draws it; a scene file saves only this, not the tiles.")
+        .def(
+            "__init__",
+            [](VernonEnginePlanetTerrain *self, vernon::f64 radius, vernon::u32 lod_count, vernon::u32 resolution_power,
+               vernon::f64 latitude, vernon::f64 longitude, vernon::f64 altitude) {
+                new (self)
+                    VernonEnginePlanetTerrain{radius, lod_count, resolution_power, latitude, longitude, altitude};
+            },
+            nb::kw_only(), nb::arg("radius"), nb::arg("lod_count"), nb::arg("resolution_power"), nb::arg("latitude"),
+            nb::arg("longitude"), nb::arg("altitude"))
+        .def_rw("radius", &VernonEnginePlanetTerrain::radius, "The sphere's radius in meters.")
+        .def_rw("lod_count", &VernonEnginePlanetTerrain::lod_count, "How many levels of detail the tiles have.")
+        .def_rw("resolution_power", &VernonEnginePlanetTerrain::resolution_power,
+                "A tile has 2 to this power cells along each side.")
+        .def_rw("latitude", &VernonEnginePlanetTerrain::latitude, "The anchor's latitude in degrees.")
+        .def_rw("longitude", &VernonEnginePlanetTerrain::longitude, "The anchor's longitude in degrees.")
+        .def_rw("altitude", &VernonEnginePlanetTerrain::altitude, "The anchor's altitude in meters.");
+    nb::class_<VernonEngineLandscape>(
+        module, "Landscape",
+        "Places a flat square terrain on the xy plane of the entity's space, centered on its origin with +z up, in "
+        "meters: the ground most games stand on. A Terrain draws it; a scene file saves only this, not the tiles.")
+        .def(
+            "__init__",
+            [](VernonEngineLandscape *self, vernon::f64 length, vernon::u32 lod_count, vernon::u32 resolution_power) {
+                new (self) VernonEngineLandscape{length, lod_count, resolution_power};
+            },
+            nb::kw_only(), nb::arg("length"), nb::arg("lod_count"), nb::arg("resolution_power"))
+        .def_rw("length", &VernonEngineLandscape::length, "The square's side in meters.")
+        .def_rw("lod_count", &VernonEngineLandscape::lod_count, "How many levels of detail the tiles have.")
+        .def_rw("resolution_power", &VernonEngineLandscape::resolution_power,
+                "A tile has 2 to this power cells along each side.");
 
     module.def(
         "world_create",
@@ -344,6 +386,68 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
         nb::arg("viewport"), nb::arg("column"), nb::arg("row"),
         "The entity drawn at the pixel in the last rendered frame; none outside the display or where nothing was "
         "drawn.");
+    module.def(
+        "terrain_create",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            VernonEngineTerrain out{};
+            vernon::api::python::check(vernon_engine_v0_terrain_create(world.handle(), entity, &out));
+            return vernon::api::python::Terrain(out);
+        },
+        nb::arg("world"), nb::arg("entity"), nb::keep_alive<0, 1>(),
+        "A terrain drawing the entity's PlanetTerrain or Landscape, with the \"materials/terrain\" asset; draws no "
+        "tile before an update. Needs the asset service an application starts.");
+    module.def(
+        "terrain_update",
+        [](const vernon::api::python::Terrain &terrain, VernonEngineEntity camera, const VernonEngineExtent &extent) {
+            vernon::api::python::check(vernon_engine_v0_terrain_update(terrain.handle(), camera, &extent));
+        },
+        nb::arg("terrain"), nb::arg("camera"), nb::arg("extent"),
+        "Draws the tiles selected for camera, a CameraLens placed rigidly in the terrain entity's space, drawing "
+        "extent pixels. It reads the component again: a planet's new anchor moves the terrain, and any other change "
+        "builds it anew.");
+    module.def(
+        "terrain_ground_height",
+        [](const vernon::api::python::Terrain &terrain, vernon::f64 east, vernon::f64 north) {
+            double out{};
+            vernon::api::python::check(vernon_engine_v0_terrain_ground_height(terrain.handle(), east, north, &out));
+            return out;
+        },
+        nb::arg("terrain"), nb::arg("east"), nb::arg("north"),
+        "The height in the entity's space of the terrain below its point (east, north); for a planet, an error before "
+        "the first update.");
+    module.def(
+        "animator_create",
+        [](const vernon::api::python::World &world, VernonEngineEntity instance) {
+            VernonEngineAnimator out{};
+            vernon::api::python::check(vernon_engine_v0_animator_create(world.handle(), instance, &out));
+            return vernon::api::python::Animator(out);
+        },
+        nb::arg("world"), nb::arg("instance"), nb::keep_alive<0, 1>(),
+        "The animator of instance, a prefab instance import_model made or a scene file loaded, its model's clips bound "
+        "to its skeletons by joint name. Needs the asset service an application starts.");
+    module.def(
+        "animator_clip_duration",
+        [](const vernon::api::python::Animator &animator, std::string_view name) {
+            double out{};
+            vernon::api::python::check(
+                vernon_engine_v0_animator_clip_duration(animator.handle(), vernon::api::python::toC(name), &out));
+            return out;
+        },
+        nb::arg("animator"), nb::arg("name"), "The seconds the first clip named name lasts.");
+    module.def(
+        "animator_play",
+        [](const vernon::api::python::Animator &animator, std::string_view name, bool loop) {
+            vernon::api::python::check(
+                vernon_engine_v0_animator_play(animator.handle(), vernon::api::python::toC(name), loop));
+        },
+        nb::arg("animator"), nb::arg("name"), nb::arg("loop"),
+        "Plays the first clip named name from its start, looping it or holding its last pose.");
+    module.def(
+        "animator_update",
+        [](const vernon::api::python::Animator &animator, vernon::f64 seconds) {
+            vernon::api::python::check(vernon_engine_v0_animator_update(animator.handle(), seconds));
+        },
+        nb::arg("animator"), nb::arg("seconds"), "Advances the playing clip by seconds and poses the skeletons.");
     module.def(
         "name_get_value",
         [](const vernon::api::python::World &world, VernonEngineEntity entity) {
@@ -739,4 +843,94 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
             vernon::api::python::check(vernon_engine_v0_prefab_instance_remove(world.handle(), entity));
         },
         nb::arg("world"), nb::arg("entity"), "Removes the entity's PrefabInstance if it has one.");
+    module.def(
+        "planet_terrain_get",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            VernonEnginePlanetTerrain out{};
+            vernon::api::python::check(vernon_engine_v0_planet_terrain_get(world.handle(), entity, &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("entity"), "The entity's PlanetTerrain.");
+    module.def(
+        "planet_terrain_set",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity, const VernonEnginePlanetTerrain &value) {
+            vernon::api::python::check(vernon_engine_v0_planet_terrain_set(world.handle(), entity, &value));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("value"),
+        "Sets the entity's PlanetTerrain, adding it with defaults for any other field.");
+    module.def(
+        "planet_terrain_get_storage",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            return vernon::api::python::readStr([&](char *buffer, uint64_t capacity, uint64_t *size) {
+                return vernon_engine_v0_planet_terrain_get_storage(world.handle(), entity, buffer, capacity, size);
+            });
+        },
+        nb::arg("world"), nb::arg("entity"), "The storage of the entity's PlanetTerrain.");
+    module.def(
+        "planet_terrain_set_storage",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity, std::string_view storage) {
+            vernon::api::python::check(
+                vernon_engine_v0_planet_terrain_set_storage(world.handle(), entity, vernon::api::python::toC(storage)));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("storage"),
+        "Sets the storage of the entity's PlanetTerrain, adding it with defaults for any other field.");
+    module.def(
+        "planet_terrain_has",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            bool out{};
+            vernon::api::python::check(vernon_engine_v0_planet_terrain_has(world.handle(), entity, &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("entity"), "Whether the entity has a PlanetTerrain.");
+    module.def(
+        "planet_terrain_remove",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            vernon::api::python::check(vernon_engine_v0_planet_terrain_remove(world.handle(), entity));
+        },
+        nb::arg("world"), nb::arg("entity"), "Removes the entity's PlanetTerrain if it has one.");
+    module.def(
+        "landscape_get",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            VernonEngineLandscape out{};
+            vernon::api::python::check(vernon_engine_v0_landscape_get(world.handle(), entity, &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("entity"), "The entity's Landscape.");
+    module.def(
+        "landscape_set",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity, const VernonEngineLandscape &value) {
+            vernon::api::python::check(vernon_engine_v0_landscape_set(world.handle(), entity, &value));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("value"),
+        "Sets the entity's Landscape, adding it with defaults for any other field.");
+    module.def(
+        "landscape_get_storage",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            return vernon::api::python::readStr([&](char *buffer, uint64_t capacity, uint64_t *size) {
+                return vernon_engine_v0_landscape_get_storage(world.handle(), entity, buffer, capacity, size);
+            });
+        },
+        nb::arg("world"), nb::arg("entity"), "The storage of the entity's Landscape.");
+    module.def(
+        "landscape_set_storage",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity, std::string_view storage) {
+            vernon::api::python::check(
+                vernon_engine_v0_landscape_set_storage(world.handle(), entity, vernon::api::python::toC(storage)));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("storage"),
+        "Sets the storage of the entity's Landscape, adding it with defaults for any other field.");
+    module.def(
+        "landscape_has",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            bool out{};
+            vernon::api::python::check(vernon_engine_v0_landscape_has(world.handle(), entity, &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("entity"), "Whether the entity has a Landscape.");
+    module.def(
+        "landscape_remove",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            vernon::api::python::check(vernon_engine_v0_landscape_remove(world.handle(), entity));
+        },
+        nb::arg("world"), nb::arg("entity"), "Removes the entity's Landscape if it has one.");
 }

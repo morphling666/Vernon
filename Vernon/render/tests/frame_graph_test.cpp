@@ -1291,6 +1291,22 @@ TEST_F(FrameGraphTerrainTest, FlatTerrainShadesLikeTheFloorItReplaces) {
     EXPECT_GE(passTelemetry("shadow").draws, 1U);
 }
 
+TEST_F(FrameGraphTerrainTest, APlanePatchShadesLikeTheFloorItReplaces) {
+    const RenderProxyHandle floor = addFloor({0.0, 0.0, -20.0}, lit_);
+    compile();
+    const cv::Mat expected = render(Eigen::Vector3d::Zero(), sunlight());
+    ASSERT_TRUE(scene_.remove(floor));
+    // On a sphere of this radius the patch would bow by meters.
+    TerrainPatch patch = flatPatch(40.0, 0.0F);
+    patch.surface = TerrainSurface::Plane;
+    patch.radius = 40.0;
+    patch.extent = 1.0;
+    patch.center = {0.25, -0.25};
+    addTerrain(std::move(patch), {0.0, 0.0, -20.0}, lit_);
+    const cv::Mat terrain = render(Eigen::Vector3d::Zero(), sunlight());
+    EXPECT_LT(maxDifference(expected, terrain), 2.0 / 255.0);
+}
+
 TEST_F(FrameGraphTerrainTest, MeshesShadowTheTerrain) {
     addTerrain(flatPatch(40.0, 0.0F), {0.0, 0.0, -20.0}, lit_);
     addSphere({0.0, 0.0, -17.0}, unlit_);

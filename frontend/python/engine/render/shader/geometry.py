@@ -139,6 +139,9 @@ class TerrainPatch:
     height_max: vd.f32
     # Grid cells per side; the grid has resolution + 1 vertices per side.
     resolution: vd.i32
+    # 1 for a patch on a plane, where face point (a, b) lies at
+    # (a * face_a + b * face_b) * radius; 0 on the sphere of `radius`.
+    plane: vd.u32
 
 
 @vd.func
@@ -148,8 +151,8 @@ def patch_point(
     row: vd.f32,
     height: vd.f32,
 ) -> vd.Vector[vd.f32, 3]:
-    # The point `height` above the sphere at a grid vertex, relative to the
-    # patch center's point on the sphere. The difference of the two unit
+    # The point `height` above the surface at a grid vertex, relative to the
+    # patch center's point on it. On the sphere, the difference of the two unit
     # directions is formed from the small face offset `d` rather than by
     # subtracting them, which would lose about half a meter at Earth radius.
     cells = vd.f32(patch.resolution)
@@ -173,7 +176,10 @@ def patch_point(
     shift = d / point_length - c * (
         growth / ((point_length + center_length) * point_length * center_length)
     )
-    return shift * patch.radius + (c + d) * (height / point_length)
+    point = shift * patch.radius + (c + d) * (height / point_length)
+    if patch.plane != vd.u32(0):
+        point = d * patch.radius + xyz(patch.face_normal) * height
+    return point
 
 
 @vd.params

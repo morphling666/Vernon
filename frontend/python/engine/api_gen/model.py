@@ -37,6 +37,9 @@ BUILTINS = {
         Builtin("f32", "scalar", "float", "vernon::f32", 4, 4, "float"),
         Builtin("f64", "scalar", "double", "vernon::f64", 8, 8, "float"),
         Builtin("Str", "str", C_PREFIX + "Str", "std::string", 16, 8, "str"),
+        # A Str everywhere but in scene files, which write it relative to
+        # their directory and resolve it against it on reading.
+        Builtin("Path", "str", C_PREFIX + "Str", "std::string", 16, 8, "str"),
         Builtin(
             "Vec3f",
             "vector",

@@ -947,3 +947,52 @@ TEST(LandscapeGenerationTest, ConvertsEnuPointToEcefWithoutApplyingCameraPoseAga
 
     expectVectorNear(anchor.localToEcef(earth_radius, enu_point), expected, k_vector_tolerance);
 }
+
+TEST(LandscapeTest, ATileNeverBakedIsFlat) {
+    const std::filesystem::path storage = std::filesystem::temp_directory_path() / "vernon_landscape_flat_test";
+    std::filesystem::remove_all(storage);
+    const Landscape landscape(1000.0, 4, k_test_resolution_power, storage);
+    for (const utils::QuadNodeIndex &index : {utils::QuadNodeIndex{3, 5, 2}, utils::QuadNodeIndex{1, 1, 0}}) {
+        const TerrainTile &tile = landscape.loadTile(index);
+        const u32 resolution = k_test_resolution >> (3 - index.lod);
+        ASSERT_EQ(tile.height_map.rows(), resolution);
+        EXPECT_TRUE(tile.height_map.isZero());
+    }
+    EXPECT_EQ(landscape.sampleHeight(-120.0, 470.0), 0.0);
+}
+
+TEST(LandscapeTest, AHeightIsSampledFromTheLeafTileUnderThePointAsItsPatchDrawsIt) {
+    const std::filesystem::path storage = std::filesystem::temp_directory_path() / "vernon_landscape_sample_test";
+    std::filesystem::remove_all(storage);
+    Landscape landscape(800.0, 3, k_test_resolution_power, storage);
+    // Leaves are 200 m; leaf (1, 2) covers x in [-200, 0] and y in [0, 200], and its cells rise along u.
+    Eigen::MatrixXf heights(k_test_resolution, k_test_resolution);
+    for (u32 u = 0; u < k_test_resolution; ++u) {
+        heights.row(u).setConstant(static_cast<f32>(u) * 10.0F);
+    }
+    landscape.getLandscape()->addTile(2, 1, 2, heights);
+    EXPECT_FLOAT_EQ(landscape.sampleHeight(-100.0, 100.0), sampleTileHeight(heights, 0.5, 0.5));
+    EXPECT_FLOAT_EQ(landscape.sampleHeight(-175.0, 30.0), 0.0F) << "below the first cell's center it clamps";
+    EXPECT_EQ(landscape.sampleHeight(100.0, 100.0), 0.0) << "a neighbour never baked is flat";
+}
+
+TEST(LandscapeTest, ACameraAboveTheSquareSelectsTilesAroundIt) {
+    const std::filesystem::path storage = std::filesystem::temp_directory_path() / "vernon_landscape_select_test";
+    std::filesystem::remove_all(storage);
+    const Landscape landscape(4000.0, 6, k_test_resolution_power, storage);
+    TerrainCamera camera;
+    camera.anchor_from_camera =
+        utils::RigidTransform<f64, 3>::from({}, Eigen::Vector3d(500.0, -300.0, 600.0)).expect("a finite pose");
+    std::vector<TerrainTileId> tiles;
+    landscape.regionSelection(calculateTerrainCameraParam(camera, Eigen::Vector3d::Zero(), Eigen::Matrix3d::Identity()),
+                              tiles);
+    ASSERT_FALSE(tiles.empty()) << "a camera looking down sees the ground";
+    const f64 side = landscape.getTileSize(landscape.lodNum() - 1);
+    for (const TerrainTileId id : tiles) {
+        const utils::QuadNodeIndex index = landscape.getTileIndex(id);
+        const f64 tile_side = landscape.getTileSize(index.lod);
+        const Eigen::Vector2d center((-2000.0 + ((index.u_idx + 0.5) * tile_side)),
+                                     (-2000.0 + ((index.v_idx + 0.5) * tile_side)));
+        EXPECT_LT((center - Eigen::Vector2d(500.0, -300.0)).norm(), 1000.0 + side) << "tiles are selected near it";
+    }
+}

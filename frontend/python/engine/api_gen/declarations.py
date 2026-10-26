@@ -18,6 +18,8 @@ u64 = _Type("u64")
 f32 = _Type("f32")
 f64 = _Type("f64")
 Str = _Type("Str")
+Path = _Type("Path")
+"""A `Str` naming a file, which scene files write relative to themselves."""
 Vec3f = _Type("Vec3f")
 Vec3d = _Type("Vec3d")
 Mat3d = _Type("Mat3d")
@@ -46,6 +48,7 @@ TYPE_NAMES = (
     "f32",
     "f64",
     "Str",
+    "Path",
     "Vec3f",
     "Vec3d",
     "Mat3d",

@@ -86,19 +86,25 @@ Result<Unit, std::string> validateTerrainPatch(const TerrainPatch &patch) {
         return Err("Terrain patch heights must be finite and its skirt depth non-negative");
     }
     const f32 lowest = *std::min_element(patch.heights.begin(), patch.heights.end()) - patch.skirt_depth;
-    if (!(patch.radius + lowest > 0.0)) {
+    if (patch.surface == TerrainSurface::Sphere && !(patch.radius + lowest > 0.0)) {
         return Err("Terrain patch reaches below the sphere's center");
     }
     return Ok(unit);
 }
 
 Eigen::Vector3d terrainPatchOrigin(const TerrainPatch &patch) {
+    if (patch.surface == TerrainSurface::Plane) {
+        return (patch.face.leftCols<2>() * patch.center) * patch.radius;
+    }
     return facePoint(patch, patch.center.x(), patch.center.y()).normalized() * patch.radius;
 }
 
 Eigen::Vector3d terrainPatchPoint(const TerrainPatch &patch, f64 column, f64 row, f64 height) {
     const f64 cells = patch.resolution;
     const Eigen::Vector2d offset = (Eigen::Vector2d(column, row) / cells).array() - 0.5;
+    if (patch.surface == TerrainSurface::Plane) {
+        return (patch.face.leftCols<2>() * (offset * patch.extent) * patch.radius) + (patch.face.col(2) * height);
+    }
     const Eigen::Vector2d point = patch.center + (offset * patch.extent);
     return (facePoint(patch, point.x(), point.y()).normalized() * (patch.radius + height)) - terrainPatchOrigin(patch);
 }

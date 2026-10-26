@@ -286,6 +286,17 @@ void writeValue(SceneWriter &out, u64 value) { out.literal(token(value)); }
 void writeValue(SceneWriter &out, f32 value) { writeFloat(out, value); }
 void writeValue(SceneWriter &out, f64 value) { writeFloat(out, value); }
 void writeValue(SceneWriter &out, const std::string &value) { out.string(value); }
+
+void writePath(SceneWriter &out, const std::string &path) {
+    if (path.empty() || out.directory().empty()) {
+        out.string(path);
+        return;
+    }
+    std::error_code error;
+    const std::filesystem::path relative = std::filesystem::relative(path, out.directory(), error);
+    out.string(
+        (error || relative.empty() ? std::filesystem::absolute(path).lexically_normal() : relative).generic_string());
+}
 void writeValue(SceneWriter &out, const Eigen::Vector3f &value) { writeInline(out, value); }
 void writeValue(SceneWriter &out, const Eigen::Vector3d &value) { writeInline(out, value); }
 
@@ -347,6 +358,15 @@ Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value
     }
     out = value.get<std::string>();
     return Ok(unit);
+}
+
+Result<Unit, std::string> readPathField(SceneReader &in, const nlohmann::json &object, std::string_view name,
+                                        std::string &out) {
+    auto read = readField(in, object, name, out);
+    if (read && !out.empty() && !in.directory().empty() && std::filesystem::path(out).is_relative()) {
+        out = (in.directory() / out).lexically_normal().generic_string();
+    }
+    return read;
 }
 
 Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, Eigen::Vector3f &out) {
@@ -559,18 +579,13 @@ bool placed(const world::World &world, world::Entity instance, const std::unorde
 
 // Spawns the instance's parts, adds them to `loaded`, destroys those the file destroyed, and queues the file's edits
 // of the others.
-Result<Unit, std::string> spawnLoaded(world::World &world, SceneReader &in, const std::filesystem::path &directory,
-                                      const PendingInstance &instance,
+Result<Unit, std::string> spawnLoaded(world::World &world, SceneReader &in, const PendingInstance &instance,
                                       std::unordered_map<world::StableId, world::Entity> &loaded,
                                       std::vector<PendingComponent> &pending,
                                       std::unordered_set<world::StableId> &waiting) {
     const world::Entity entity = loaded.at(instance.id);
     in.beginComponents(instance.id);
-    PrefabInstance source = world.get<PrefabInstance>(entity).expect("an instance holds its prefab").get();
-    if (!directory.empty() && !source.path.empty() && std::filesystem::path(source.path).is_relative()) {
-        source.path = (directory / source.path).lexically_normal().generic_string();
-        world.set(entity, std::move(source)).expect("a loaded entity is alive");
-    }
+
     auto spawned = spawnInstance(world, entity);
     if (!spawned) {
         return Err(in.error(spawned.unwrap_err()));
@@ -621,24 +636,6 @@ Result<Unit, std::string> spawnLoaded(world::World &world, SceneReader &in, cons
     return Ok(unit);
 }
 
-// Writes `instance` naming its file relative to `directory`, where it can: a file on another root stays absolute.
-void savePrefabInstance(SceneWriter &out, const SceneComponent &component, PrefabInstance instance,
-                        const std::filesystem::path &directory) {
-    if (!instance.path.empty()) {
-        // Relating the canonical paths, as one place has spellings differing in case on Windows.
-        std::error_code error;
-        const std::filesystem::path relative = std::filesystem::relative(instance.path, directory, error);
-        instance.path =
-            (error || relative.empty() ? std::filesystem::absolute(instance.path).lexically_normal() : relative)
-                .generic_string();
-    }
-    // The component's codec reads it from a world; an instance refers to no entity, so any world holds it.
-    world::World holder;
-    const world::Entity held = holder.create();
-    holder.set(held, std::move(instance)).expect("a new entity is alive");
-    component.save(out, holder, held);
-}
-
 } // namespace
 
 Result<std::string, std::string> saveScene(const world::World &world, const std::filesystem::path &directory) {
@@ -666,7 +663,7 @@ Result<std::string, std::string> saveScene(const world::World &world, const std:
         }
     }
 
-    SceneWriter out(world, ids);
+    SceneWriter out(world, ids, directory);
     out.beginObject();
     out.field("format");
     out.string(scene_format);
@@ -688,11 +685,7 @@ Result<std::string, std::string> saveScene(const world::World &world, const std:
                 continue;
             }
             out.field(component.type_name);
-            if (component.type_name == PrefabInstance::type_name && !directory.empty()) {
-                savePrefabInstance(out, component, world.get<PrefabInstance>(entity)->get(), directory);
-            } else {
-                component.save(out, world, entity);
-            }
+            component.save(out, world, entity);
         }
         out.end();
         if (world.has<PrefabInstance>(entity)) {
@@ -725,7 +718,7 @@ Result<Unit, std::string> loadScene(world::World &world, std::string_view text,
         return Err(utils::format("not JSON: {}", error.what()));
     }
     std::unordered_map<world::StableId, world::Entity> loaded;
-    SceneReader in(loaded);
+    SceneReader in(loaded, directory);
     auto top = in.expectFields(file, {"format", "version", "entities"});
     if (!top) {
         return top;
@@ -825,7 +818,7 @@ Result<Unit, std::string> loadScene(world::World &world, std::string_view text,
                 unspawned.push_back(instance);
                 continue;
             }
-            auto spawned = spawnLoaded(world, in, directory, instance, loaded, pending, waiting);
+            auto spawned = spawnLoaded(world, in, instance, loaded, pending, waiting);
             if (!spawned) {
                 return spawned;
             }

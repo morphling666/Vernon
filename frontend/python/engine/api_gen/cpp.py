@@ -349,11 +349,20 @@ def _allow_effects(
     if function.effects == "io":
         _allow(body, "checkEffect()")
     elif function.effects == "write":
+        # Without the world, the world of a handle depending on it, which
+        # the handle's C++ type gives by world().
         world = api.entity_handle().within
-        index = next(
-            i for i, p in enumerate(function.params) if p.type.handle is world
-        )
-        _allow(body, f"checkStructural({args[index]})")
+        handles = [p.type.handle for p in function.params]
+        if world in handles:
+            target = args[handles.index(world)]
+        else:
+            index = next(
+                i
+                for i, h in enumerate(handles)
+                if h is not None and h.depends_on is world
+            )
+            target = f"{args[index]}.world()"
+        _allow(body, f"checkStructural({target})")
 
 
 def _impl_body(api: Api, function: Function) -> _Body:

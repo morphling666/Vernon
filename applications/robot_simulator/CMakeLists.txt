@@ -5,16 +5,15 @@ project(
     VERSION 0.1
     LANGUAGES CXX)
 
-file(
-    GLOB
-    BASE_SOURCES
-    editor.cpp
-    main.cpp)
 file(GLOB QUADRUPED_SOURCES quadruped/*.cpp)
 
-add_executable(Editor ${BASE_SOURCES} ${QUADRUPED_SOURCES})
+# The editor's systems and view, which the tests build an editor of.
+add_library(RobotSimulator STATIC ${QUADRUPED_SOURCES} editor.cpp)
+target_include_directories(RobotSimulator PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(RobotSimulator PUBLIC VernonApi)
 
-target_link_libraries(Editor PRIVATE VernonApi)
+add_executable(Editor main.cpp)
+target_link_libraries(Editor PRIVATE RobotSimulator)
 
 if(WIN32)
     add_custom_command(

@@ -4,6 +4,7 @@ from engine.api_gen.declarations import (
     List,
     Map,
     Mat3d,
+    Path,
     Str,
     Vec3d,
     Vec3f,
@@ -48,6 +49,28 @@ Viewport = handle(
 )
 """Renders a world from one of its cameras, lit by its sun, into a display
 image, and picks the entity drawn at a pixel."""
+
+Terrain = handle(
+    "Terrain",
+    owned=True,
+    depends_on=World,
+    cpp="vernon::Terrain",
+    header="scene/terrain.h",
+)
+"""Draws an entity's PlanetTerrain or Landscape with the tiles a camera
+selects, as entities owned by it that scene files do not save. Destroying
+it destroys the tiles."""
+
+Animator = handle(
+    "Animator",
+    owned=True,
+    depends_on=World,
+    cpp="vernon::api::Animator",
+    header="api/animator.h",
+)
+"""Plays the clips of a prefab instance's model on the skeletons of its
+parts, on a clock of its own. Once the parts are spawned again, as loading
+a scene does, it poses nothing."""
 
 
 @enum
@@ -249,10 +272,59 @@ class PrefabInstance:
 
     asset: Str
     """A cooked prefab's asset id."""
-    path: Str
+    path: Path
     """A model or URDF file the prefab is imported from."""
     fixed_base: bool
     """Whether an imported URDF's base is fixed rather than free."""
+
+
+@component(
+    "vernon:PlanetTerrain",
+    cpp="vernon::PlanetTerrain",
+    header="scene/planet_terrain.h",
+)
+class PlanetTerrain:
+    """Places a planet's terrain around an anchor in the entity's space,
+    the anchor's east-north-up frame in meters. A Terrain draws it; a scene
+    file saves only this, not the tiles."""
+
+    storage: Path
+    """The folder the planet keeps its generated tiles in, holding only
+    recently used ones in memory."""
+    radius: f64
+    """The sphere's radius in meters."""
+    lod_count: u32
+    """How many levels of detail the tiles have."""
+    resolution_power: u32
+    """A tile has 2 to this power cells along each side."""
+    latitude: f64
+    """The anchor's latitude in degrees."""
+    longitude: f64
+    """The anchor's longitude in degrees."""
+    altitude: f64
+    """The anchor's altitude in meters."""
+
+
+@component(
+    "vernon:Landscape",
+    cpp="vernon::LandscapeTerrain",
+    header="scene/landscape_terrain.h",
+)
+class Landscape:
+    """Places a flat square terrain on the xy plane of the entity's space,
+    centered on its origin with +z up, in meters: the ground most games
+    stand on. A Terrain draws it; a scene file saves only this, not the
+    tiles."""
+
+    storage: Path
+    """The folder the landscape keeps its baked tiles in, holding only
+    recently used ones in memory."""
+    length: f64
+    """The square's side in meters."""
+    lod_count: u32
+    """How many levels of detail the tiles have."""
+    resolution_power: u32
+    """A tile has 2 to this power cells along each side."""
 
 
 @function(effects="io")
@@ -346,3 +418,47 @@ def viewport_render(viewport: Viewport, camera: Entity) -> None:
 def viewport_pick(viewport: Viewport, column: u32, row: u32) -> Entity:
     """The entity drawn at the pixel in the last rendered frame; none
     outside the display or where nothing was drawn."""
+
+
+@function(effects="write")
+def terrain_create(world: World, entity: Entity) -> Terrain:
+    """A terrain drawing the entity's PlanetTerrain or Landscape, with the
+    "materials/terrain" asset; draws no tile before an update. Needs the
+    asset service an application starts."""
+
+
+@function(effects="write")
+def terrain_update(terrain: Terrain, camera: Entity, extent: Extent) -> None:
+    """Draws the tiles selected for camera, a CameraLens placed rigidly in
+    the terrain entity's space, drawing extent pixels. It reads the
+    component again: a planet's new anchor moves the terrain, and any other
+    change builds it anew."""
+
+
+@function(effects="read")
+def terrain_ground_height(terrain: Terrain, east: f64, north: f64) -> f64:
+    """The height in the entity's space of the terrain below its point
+    (east, north); for a planet, an error before the first update."""
+
+
+@function(effects="io")
+def animator_create(world: World, instance: Entity) -> Animator:
+    """The animator of instance, a prefab instance import_model made or a
+    scene file loaded, its model's clips bound to its skeletons by joint
+    name. Needs the asset service an application starts."""
+
+
+@function(effects="read")
+def animator_clip_duration(animator: Animator, name: Str) -> f64:
+    """The seconds the first clip named name lasts."""
+
+
+@function(effects="write")
+def animator_play(animator: Animator, name: Str, loop: bool) -> None:
+    """Plays the first clip named name from its start, looping it or
+    holding its last pose."""
+
+
+@function(effects="write")
+def animator_update(animator: Animator, seconds: f64) -> None:
+    """Advances the playing clip by seconds and poses the skeletons."""

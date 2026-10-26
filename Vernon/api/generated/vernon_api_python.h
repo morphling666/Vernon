@@ -9,6 +9,8 @@ namespace vernon::api::python {
 
 using World = Owned<VernonEngineWorld, &vernon_engine_v0_world_destroy>;
 using Viewport = Owned<VernonEngineViewport, &vernon_engine_v0_viewport_destroy>;
+using Terrain = Owned<VernonEngineTerrain, &vernon_engine_v0_terrain_destroy>;
+using Animator = Owned<VernonEngineAnimator, &vernon_engine_v0_animator_destroy>;
 
 /// Adds the generated classes and functions to `module`.
 void bindGenerated(nanobind::module_ &module);

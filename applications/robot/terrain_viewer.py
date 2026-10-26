@@ -4,16 +4,18 @@ import argparse
 from pathlib import Path
 
 import numpy as np
+from engine import api
 from engine.application import Application
-from engine.location.local_frame import EARTH_RADIUS_M
 from engine.location.osm_gis import GlobalPosition
-from engine.scene.planet import Planet, PlanetActor
 from engine.scene.scene import SceneSystem
 
-# Where server_app.py bakes its planet, with its lod count and resolution.
-TERRAIN_DATA = Path(__file__).resolve().parent / "terrain_data"
-LOD_NUM = 17
-RESOLUTION_POWER = 8
+from planet_walker import (
+    BAKED_LATITUDE,
+    BAKED_LONGITUDE,
+    TERRAIN_DATA,
+    reselect,
+    spawn_terrain,
+)
 
 
 class TerrainViewer(Application):
@@ -28,18 +30,17 @@ class TerrainViewer(Application):
             eye, np.zeros(3), np.array([0.0, 0.0, 1.0]), far=20000.0
         )
         self.add_system(self._scene)
-        self._planet = Planet(
-            EARTH_RADIUS_M, LOD_NUM, RESOLUTION_POWER, str(storage)
+        self._terrain = api.terrain_create(
+            self._scene.world,
+            spawn_terrain(self._scene.world, anchor, storage),
         )
-        self._actor = PlanetActor(self._planet, self._scene)
-        self._actor.update(anchor)
-        print(f"drawing {self._actor.tile_count} tiles")
+        reselect(self._scene, self._terrain)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--lat", type=float, required=True)
-    parser.add_argument("--lon", type=float, required=True)
+    parser.add_argument("--lat", type=float, default=BAKED_LATITUDE)
+    parser.add_argument("--lon", type=float, default=BAKED_LONGITUDE)
     parser.add_argument("--alt", type=float, default=0.0)
     parser.add_argument("--storage", type=Path, default=TERRAIN_DATA)
     parser.add_argument(

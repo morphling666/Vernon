@@ -2,12 +2,16 @@
 #ifndef VERNON_API_GENERATED_VERNON_API_CPP_H
 #define VERNON_API_GENERATED_VERNON_API_CPP_H
 
+#include "api/animator.h"
 #include "api/api_runtime.h"
 #include "api/generated/vernon_api.h"
+#include "scene/landscape_terrain.h"
+#include "scene/planet_terrain.h"
 #include "scene/prefab_instance.h"
 #include "scene/procedural_mesh.h"
 #include "scene/render_components.h"
 #include "scene/scene_viewport.h"
+#include "scene/terrain.h"
 #include "scene/transform_hierarchy.h"
 #include "world/entity.h"
 #include "world/name.h"
@@ -27,6 +31,10 @@ namespace vernon::api {
 HandleTable<vernon::world::World> &worldTable();
 /// The live Viewports.
 HandleTable<vernon::SceneViewport> &viewportTable();
+/// The live Terrains.
+HandleTable<vernon::Terrain> &terrainTable();
+/// The live Animators.
+HandleTable<vernon::api::Animator> &animatorTable();
 
 /// The component the schema names `name`, as a system declares it; none for a name no component has.
 Option<BoundComponent> boundComponent(std::string_view name);
@@ -94,6 +102,27 @@ Result<vernon::Unit, std::string> viewportRender(vernon::SceneViewport &viewport
 /// The entity drawn at the pixel in the last rendered frame; none outside the display or where nothing was drawn.
 Result<vernon::world::Entity, std::string> viewportPick(vernon::SceneViewport &viewport, vernon::u32 column,
                                                         vernon::u32 row);
+/// A terrain drawing the entity's PlanetTerrain or Landscape, with the "materials/terrain" asset; draws no tile before
+/// an update. Needs the asset service an application starts.
+Result<std::unique_ptr<vernon::Terrain>, std::string> terrainCreate(vernon::world::World &world,
+                                                                    vernon::world::Entity entity);
+/// Draws the tiles selected for camera, a CameraLens placed rigidly in the terrain entity's space, drawing extent
+/// pixels. It reads the component again: a planet's new anchor moves the terrain, and any other change builds it anew.
+Result<vernon::Unit, std::string> terrainUpdate(vernon::Terrain &terrain, vernon::world::Entity camera,
+                                                const VernonEngineExtent &extent);
+/// The height in the entity's space of the terrain below its point (east, north); for a planet, an error before the
+/// first update.
+Result<vernon::f64, std::string> terrainGroundHeight(vernon::Terrain &terrain, vernon::f64 east, vernon::f64 north);
+/// The animator of instance, a prefab instance import_model made or a scene file loaded, its model's clips bound to its
+/// skeletons by joint name. Needs the asset service an application starts.
+Result<std::unique_ptr<vernon::api::Animator>, std::string> animatorCreate(vernon::world::World &world,
+                                                                           vernon::world::Entity instance);
+/// The seconds the first clip named name lasts.
+Result<vernon::f64, std::string> animatorClipDuration(vernon::api::Animator &animator, std::string_view name);
+/// Plays the first clip named name from its start, looping it or holding its last pose.
+Result<vernon::Unit, std::string> animatorPlay(vernon::api::Animator &animator, std::string_view name, bool loop);
+/// Advances the playing clip by seconds and poses the skeletons.
+Result<vernon::Unit, std::string> animatorUpdate(vernon::api::Animator &animator, vernon::f64 seconds);
 
 } // namespace vernon::api::impl
 

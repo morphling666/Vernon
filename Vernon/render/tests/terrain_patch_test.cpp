@@ -53,6 +53,25 @@ TEST(TerrainPatchTest, GridPointsLieAtTheirHeightAboveTheSphereAlongTheirFacePoi
     }
 }
 
+TEST(TerrainPatchTest, PlaneGridPointsLieAtTheirHeightAboveThePlaneAlongTheirFacePoint) {
+    TerrainPatch patch = slopedPatch(2, 8, {0.25, -0.5}, 0.125, 1000.0);
+    patch.surface = TerrainSurface::Plane;
+    for (f32 &height : patch.heights) {
+        height -= 2000.0F;
+    }
+    ASSERT_TRUE(validateTerrainPatch(patch)) << "a plane has no center to reach below";
+    const Eigen::Vector3d origin = terrainPatchOrigin(patch);
+    EXPECT_TRUE(origin.isApprox(patch.face * Eigen::Vector3d(250.0, -500.0, 0.0)));
+    for (const auto &[column, row] : std::array<std::pair<f64, f64>, 3>{{{0.0, 0.0}, {8.0, 3.0}, {2.0, 8.0}}}) {
+        const f64 height = 100.0 + column;
+        const Eigen::Vector2d face_point =
+            patch.center + (Eigen::Vector2d(column, row) / 8.0 - Eigen::Vector2d::Constant(0.5)) * patch.extent;
+        const Eigen::Vector3d expected =
+            patch.face * Eigen::Vector3d(face_point.x() * 1000.0, face_point.y() * 1000.0, height);
+        EXPECT_LT((origin + terrainPatchPoint(patch, column, row, height) - expected).norm(), 1.0e-9);
+    }
+}
+
 TEST(TerrainPatchTest, HeightCodesSpanThePatchsHeightsAndDecodeWithinHalfAStep) {
     TerrainPatch patch = slopedPatch(0, 8, {0.0, 0.0}, 0.25, earth_radius);
     const TerrainHeightCodes encoded = encodeTerrainHeights(patch);

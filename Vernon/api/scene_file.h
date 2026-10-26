@@ -52,8 +52,10 @@ private:
 /// Writes one scene file. A value no file can hold is kept as the first error, naming the entity and the field.
 class SceneWriter {
 public:
-    explicit SceneWriter(const world::World &world, const std::unordered_map<world::Entity, world::StableId> &saved)
-        : world_(world), saved_(saved) {}
+    /// `directory` is the scene file's, which `Path` fields are written relative to; empty writes them as given.
+    explicit SceneWriter(const world::World &world, const std::unordered_map<world::Entity, world::StableId> &saved,
+                         std::filesystem::path directory = {})
+        : world_(world), saved_(saved), directory_(std::move(directory)) {}
 
     void beginObject();
     void beginArray(bool inline_elements);
@@ -70,10 +72,12 @@ public:
     void fail(std::string_view why);
     const Option<std::string> &error() const { return error_; }
     std::string finish() { return json_.finish(); }
+    const std::filesystem::path &directory() const { return directory_; }
 
 private:
     const world::World &world_;
     const std::unordered_map<world::Entity, world::StableId> &saved_;
+    std::filesystem::path directory_;
     JsonWriter json_;
     // One per open container; the field or element being written in it.
     std::vector<std::string> path_;
@@ -85,7 +89,10 @@ private:
 /// Reads one scene file, resolving saved ids to the entities loading made for them.
 class SceneReader {
 public:
-    explicit SceneReader(const std::unordered_map<world::StableId, world::Entity> &loaded) : loaded_(loaded) {}
+    /// `directory` is the scene file's, which relative `Path` fields are resolved against; empty reads them as given.
+    explicit SceneReader(const std::unordered_map<world::StableId, world::Entity> &loaded,
+                         std::filesystem::path directory = {})
+        : loaded_(loaded), directory_(std::move(directory)) {}
 
     /// Names the entity whose components follow, as an error's subject.
     void beginComponents(world::StableId entity) {
@@ -104,6 +111,7 @@ public:
     Result<world::Entity, std::string> entity(world::StableId id);
     /// Whether an id was unresolved since the last call.
     bool takeUnresolved() { return std::exchange(unresolved_, false); }
+    const std::filesystem::path &directory() const { return directory_; }
 
     template <typename T> Result<Unit, std::string> set(world::World &world, world::Entity entity, T value) {
         auto set = world.set(entity, std::move(value));
@@ -115,6 +123,7 @@ public:
 
 private:
     const std::unordered_map<world::StableId, world::Entity> &loaded_;
+    std::filesystem::path directory_;
     std::vector<std::string> path_;
     world::StableId entity_{0};
     bool unresolved_{false};
@@ -133,6 +142,9 @@ void writeValue(SceneWriter &out, const Eigen::Vector3d &value);
 /// Rows.
 void writeValue(SceneWriter &out, const Eigen::Matrix3d &value);
 void writeValue(SceneWriter &out, world::Entity value);
+/// A `Path` field: relative to the writer's directory, relating canonical paths as Windows spells one place with
+/// differently cased drive letters, and absolute on another root.
+void writePath(SceneWriter &out, const std::string &path);
 
 Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, bool &out);
 Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, i32 &out);
@@ -180,6 +192,10 @@ Result<Unit, std::string> readField(SceneReader &in, const nlohmann::json &objec
     }
     return read;
 }
+
+/// Reads `Path` field `name`, resolving a relative path against the reader's directory.
+Result<Unit, std::string> readPathField(SceneReader &in, const nlohmann::json &object, std::string_view name,
+                                        std::string &out);
 
 template <typename T>
 Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, std::vector<T> &out) {
