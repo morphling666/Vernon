@@ -225,6 +225,27 @@ void Ui::inputFloat3(std::string_view key, std::string_view label, const Eigen::
     }
 }
 
+void Ui::inputText(std::string_view key, std::string_view label, const std::string &value,
+                   const std::function<Message(const std::string &)> &edited) {
+    if (!showing()) {
+        return;
+    }
+    std::string editing = value;
+    // ImGui writes into the buffer up to its capacity and asks through the callback to grow it.
+    const auto resize = [](ImGuiInputTextCallbackData *data) {
+        if (data->EventFlag == ImGuiInputTextFlags_CallbackResize) {
+            auto *text = static_cast<std::string *>(data->UserData);
+            text->resize(static_cast<usize>(data->BufTextLen));
+            data->Buf = text->data();
+        }
+        return 0;
+    };
+    if (ImGui::InputText(keyed(label, key).c_str(), editing.data(), editing.capacity() + 1,
+                         ImGuiInputTextFlags_CallbackResize, resize, &editing)) {
+        queue(edited(editing));
+    }
+}
+
 Option<Eigen::AlignedBox2f> Ui::viewport(std::string_view key, const render::Texture2D &image,
                                          const ViewportOptions &options) {
     if (!showing()) {
@@ -338,7 +359,11 @@ void Ui::fileBrowser(std::string_view key, const std::filesystem::path &root, co
          entry.increment(error)) {
         if (entry->is_directory(error)) {
             directories.push_back(*entry);
-        } else if (std::find(suffixes.begin(), suffixes.end(), entry->path().extension().string()) != suffixes.end()) {
+        } else if (const std::string name = entry->path().filename().string();
+                   std::any_of(suffixes.begin(), suffixes.end(), [&](const std::string &suffix) {
+                       return name.size() > suffix.size() &&
+                              name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0;
+                   })) {
             files.push_back(entry->path());
         }
     }

@@ -71,9 +71,11 @@ def handle(
     return _Type(name)
 
 
-def enum(cls):
-    """A u32 enum whose members are class attributes set to integers."""
-    return cls
+def enum(cls=None, *, cpp: str = "", header: str = ""):
+    """A u32 enum whose members are class attributes set to integers; that
+    of C++ enum `cpp` when given, whose members are the names in PascalCase
+    with the same values."""
+    return cls if cls is not None else (lambda inner: inner)
 
 
 def struct(cls=None, *, cpp: str = "", header: str = "", convert: str = ""):

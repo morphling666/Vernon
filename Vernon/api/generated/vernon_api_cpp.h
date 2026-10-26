@@ -4,6 +4,8 @@
 
 #include "api/api_runtime.h"
 #include "api/generated/vernon_api.h"
+#include "scene/prefab_instance.h"
+#include "scene/procedural_mesh.h"
 #include "scene/render_components.h"
 #include "scene/scene_viewport.h"
 #include "scene/transform_hierarchy.h"
@@ -29,6 +31,23 @@ HandleTable<vernon::SceneViewport> &viewportTable();
 /// The component the schema names `name`, as a system declares it; none for a name no component has.
 Option<BoundComponent> boundComponent(std::string_view name);
 
+inline Result<vernon::MeshShape, std::string> fromC(VernonEngineMeshShape value) {
+    switch (value) {
+    case VERNON_ENGINE_MESH_SHAPE_PLANE:
+    case VERNON_ENGINE_MESH_SHAPE_BOX:
+    case VERNON_ENGINE_MESH_SHAPE_SPHERE:
+    case VERNON_ENGINE_MESH_SHAPE_CYLINDER:
+    case VERNON_ENGINE_MESH_SHAPE_CONE:
+    case VERNON_ENGINE_MESH_SHAPE_CAPSULE:
+    case VERNON_ENGINE_MESH_SHAPE_TORUS:
+    case VERNON_ENGINE_MESH_SHAPE_ARROW:
+    case VERNON_ENGINE_MESH_SHAPE_DOUBLE_ARROW:
+        return Ok(static_cast<vernon::MeshShape>(value));
+    }
+    return Err(std::to_string(static_cast<i64>(value)) + " is no mesh shape");
+}
+inline VernonEngineMeshShape toC(vernon::MeshShape value) { return static_cast<VernonEngineMeshShape>(value); }
+
 } // namespace vernon::api
 
 namespace vernon::api::impl {
@@ -49,10 +68,16 @@ Result<vernon::world::Entity, std::string> entityFind(vernon::world::World &worl
 Result<vernon::world::Entity, std::string> spawnPart(vernon::world::World &world, std::string_view name,
                                                      vernon::world::Entity parent,
                                                      const vernon::SpaceTransform &parent_from_local);
-/// Places the model file's nodes, each an entity owned by its parent node, with their meshes and materials; the roots
-/// sit in parent's space and are owned by it. Returns the first root. Animations are not played.
+/// A prefab instance of the model file, named as the file, in parent's space and owned by it: its nodes are entities
+/// owned by what they are attached to, with their meshes and materials, and the roots sit in the instance's space. A
+/// URDF file is a simulated robot with a free base. Animations are not played.
 Result<vernon::world::Entity, std::string> importModel(vernon::world::World &world, std::string_view path,
                                                        vernon::world::Entity parent);
+/// Writes the world's entities, but those tagged Transient and what they own, with their saved components to the scene
+/// file at path.
+Result<vernon::Unit, std::string> sceneSave(vernon::world::World &world, std::string_view path);
+/// A world of the entities the scene file at path holds, keeping their ids, with their saved components.
+Result<std::unique_ptr<vernon::world::World>, std::string> sceneLoad(std::string_view path);
 /// The rigid transform placing a camera at eye looking at focus, with up toward the image's top row.
 Result<vernon::SpaceTransform, std::string> lookAt(const Eigen::Vector3d &eye, const Eigen::Vector3d &focus,
                                                    const Eigen::Vector3d &up);

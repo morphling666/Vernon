@@ -16,6 +16,16 @@ namespace {
 
 static_assert(sizeof(VernonEngineStatus) == 4);
 static_assert(sizeof(VernonEngineTransformKind) == 4);
+static_assert(sizeof(VernonEngineMeshShape) == 4);
+static_assert(static_cast<vernon::i64>(vernon::MeshShape::Plane) == 0);
+static_assert(static_cast<vernon::i64>(vernon::MeshShape::Box) == 1);
+static_assert(static_cast<vernon::i64>(vernon::MeshShape::Sphere) == 2);
+static_assert(static_cast<vernon::i64>(vernon::MeshShape::Cylinder) == 3);
+static_assert(static_cast<vernon::i64>(vernon::MeshShape::Cone) == 4);
+static_assert(static_cast<vernon::i64>(vernon::MeshShape::Capsule) == 5);
+static_assert(static_cast<vernon::i64>(vernon::MeshShape::Torus) == 6);
+static_assert(static_cast<vernon::i64>(vernon::MeshShape::Arrow) == 7);
+static_assert(static_cast<vernon::i64>(vernon::MeshShape::DoubleArrow) == 8);
 static_assert(sizeof(VernonEngineWorld) == 8);
 static_assert(sizeof(VernonEngineEntity) == 8);
 static_assert(sizeof(VernonEngineViewport) == 8);
@@ -42,9 +52,20 @@ static_assert(offsetof(VernonEngineCameraLens, z_near) == 8);
 static_assert(offsetof(VernonEngineCameraLens, z_far) == 16);
 static_assert(sizeof(VernonEngineSunlight) == 12 && alignof(VernonEngineSunlight) == 4);
 static_assert(offsetof(VernonEngineSunlight, radiance) == 0);
+static_assert(sizeof(VernonEngineMeshRenderer) == 8 && alignof(VernonEngineMeshRenderer) == 8);
+static_assert(offsetof(VernonEngineMeshRenderer, mesh) == 0);
+static_assert(sizeof(VernonEngineProceduralMesh) == 4 && alignof(VernonEngineProceduralMesh) == 4);
+static_assert(offsetof(VernonEngineProceduralMesh, shape) == 0);
 static_assert(sizeof(VernonEngineTimeControl) == 16 && alignof(VernonEngineTimeControl) == 8);
 static_assert(offsetof(VernonEngineTimeControl, scale) == 0);
 static_assert(offsetof(VernonEngineTimeControl, paused) == 8);
+static_assert(sizeof(VernonEnginePrefabInstance) == 1 && alignof(VernonEnginePrefabInstance) == 1);
+static_assert(offsetof(VernonEnginePrefabInstance, fixed_base) == 0);
+static_assert(sizeof(VernonEngineSpan_Entry_u32_Entity) == 16 && alignof(VernonEngineSpan_Entry_u32_Entity) == 8);
+static_assert(sizeof(VernonEngineEntry_u32_Entity) == 16 && alignof(VernonEngineEntry_u32_Entity) == 8);
+static_assert(offsetof(VernonEngineEntry_u32_Entity, value) == 8);
+static_assert(sizeof(VernonEngineSpan_f32) == 16 && alignof(VernonEngineSpan_f32) == 8);
+static_assert(sizeof(VernonEngineSpan_Transform) == 16 && alignof(VernonEngineSpan_Transform) == 8);
 static_assert(vernon::world::Name::type_name == std::string_view("vernon:Name"));
 static_assert(!vernon::world::is_derived_v<vernon::world::Name>);
 static_assert(std::is_default_constructible_v<vernon::world::Name>);
@@ -71,11 +92,31 @@ static_assert(vernon::Sunlight::type_name == std::string_view("vernon:Sunlight")
 static_assert(!vernon::world::is_derived_v<vernon::Sunlight>);
 static_assert(std::is_default_constructible_v<vernon::Sunlight>);
 static_assert(std::is_same_v<decltype(vernon::Sunlight::radiance), Eigen::Vector3f>);
+static_assert(vernon::MeshRenderer::type_name == std::string_view("vernon:MeshRenderer"));
+static_assert(!vernon::world::is_derived_v<vernon::MeshRenderer>);
+static_assert(std::is_default_constructible_v<vernon::MeshRenderer>);
+static_assert(std::is_same_v<decltype(vernon::MeshRenderer::mesh), vernon::world::Entity>);
+static_assert(std::is_same_v<decltype(vernon::MeshRenderer::materials), std::map<vernon::u32, vernon::world::Entity>>);
+static_assert(vernon::ProceduralMesh::type_name == std::string_view("vernon:ProceduralMesh"));
+static_assert(!vernon::world::is_derived_v<vernon::ProceduralMesh>);
+static_assert(std::is_default_constructible_v<vernon::ProceduralMesh>);
+static_assert(std::is_same_v<decltype(vernon::ProceduralMesh::shape), vernon::MeshShape>);
+static_assert(std::is_same_v<decltype(vernon::ProceduralMesh::parameters), std::vector<vernon::f32>>);
+static_assert(vernon::MeshInstances::type_name == std::string_view("vernon:MeshInstances"));
+static_assert(!vernon::world::is_derived_v<vernon::MeshInstances>);
+static_assert(std::is_default_constructible_v<vernon::MeshInstances>);
+static_assert(std::is_same_v<decltype(vernon::MeshInstances::transforms), std::vector<vernon::SpaceTransform>>);
 static_assert(vernon::world::TimeControl::type_name == std::string_view("vernon:TimeControl"));
 static_assert(!vernon::world::is_derived_v<vernon::world::TimeControl>);
 static_assert(std::is_default_constructible_v<vernon::world::TimeControl>);
 static_assert(std::is_same_v<decltype(vernon::world::TimeControl::scale), vernon::f64>);
 static_assert(std::is_same_v<decltype(vernon::world::TimeControl::paused), bool>);
+static_assert(vernon::PrefabInstance::type_name == std::string_view("vernon:PrefabInstance"));
+static_assert(!vernon::world::is_derived_v<vernon::PrefabInstance>);
+static_assert(std::is_default_constructible_v<vernon::PrefabInstance>);
+static_assert(std::is_same_v<decltype(vernon::PrefabInstance::asset), std::string>);
+static_assert(std::is_same_v<decltype(vernon::PrefabInstance::path), std::string>);
+static_assert(std::is_same_v<decltype(vernon::PrefabInstance::fixed_base), bool>);
 
 } // namespace
 
@@ -112,8 +153,20 @@ Option<BoundComponent> boundComponent(std::string_view name) {
     if (name == "Sunlight") {
         return BoundComponent{vernon::world::typeName<vernon::Sunlight>(), false};
     }
+    if (name == "MeshRenderer") {
+        return BoundComponent{vernon::world::typeName<vernon::MeshRenderer>(), false};
+    }
+    if (name == "ProceduralMesh") {
+        return BoundComponent{vernon::world::typeName<vernon::ProceduralMesh>(), false};
+    }
+    if (name == "MeshInstances") {
+        return BoundComponent{vernon::world::typeName<vernon::MeshInstances>(), false};
+    }
     if (name == "TimeControl") {
         return BoundComponent{vernon::world::typeName<vernon::world::TimeControl>(), false};
+    }
+    if (name == "PrefabInstance") {
+        return BoundComponent{vernon::world::typeName<vernon::PrefabInstance>(), false};
     }
     return none;
 }
@@ -305,6 +358,50 @@ extern "C" VernonEngineStatus vernon_engine_v0_import_model(VernonEngineWorld wo
             return vernon::api::failed(std::move(result).unwrap_err());
         }
         *out = vernon::api::toC(std::move(result).unwrap());
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_scene_save(VernonEngineWorld world, VernonEngineStr path) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        auto path_value = vernon::api::fromC(path);
+        if (!path_value) {
+            return vernon::api::invalidArgument("path", path_value.unwrap_err());
+        }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto result = vernon::api::impl::sceneSave(world_object.unwrap().get(), path_value.unwrap());
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_scene_load(VernonEngineStr path, VernonEngineWorld *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto path_value = vernon::api::fromC(path);
+        if (!path_value) {
+            return vernon::api::invalidArgument("path", path_value.unwrap_err());
+        }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto result = vernon::api::impl::sceneLoad(path_value.unwrap());
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
+        *out = VernonEngineWorld{vernon::api::worldTable().insert(std::move(result).unwrap(), 0)};
         return vernon::api::ok();
     });
 }
@@ -1015,6 +1112,417 @@ extern "C" VernonEngineStatus vernon_engine_v0_sunlight_remove(VernonEngineWorld
     });
 }
 
+extern "C" VernonEngineStatus vernon_engine_v0_mesh_renderer_get(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                 VernonEngineMeshRenderer *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::MeshRenderer>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto found = rows.get<vernon::MeshRenderer>(key);
+        if (!found) {
+            return vernon::api::missing(rows, key, "vernon:MeshRenderer");
+        }
+        const vernon::MeshRenderer &row = found->get();
+        VernonEngineMeshRenderer result{};
+        result.mesh = vernon::api::toC(row.mesh);
+        *out = result;
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_mesh_renderer_set(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                 const VernonEngineMeshRenderer *value) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (value == nullptr) {
+            return vernon::api::nullArgument("value");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::MeshRenderer>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto existing = rows.get<vernon::MeshRenderer>(key);
+        vernon::MeshRenderer row = existing ? existing->get() : vernon::MeshRenderer{};
+        row.mesh = vernon::api::fromC(value->mesh);
+        auto written = rows.set(key, std::move(row));
+        if (!written) {
+            return vernon::api::failed(std::move(written).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_mesh_renderer_get_materials(VernonEngineWorld world,
+                                                                           VernonEngineEntity entity,
+                                                                           VernonEngineEntry_u32_Entity *buffer,
+                                                                           uint64_t capacity, uint64_t *size) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (size == nullptr) {
+            return vernon::api::nullArgument("size");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::MeshRenderer>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto found = rows.get<vernon::MeshRenderer>(key);
+        if (!found) {
+            return vernon::api::missing(rows, key, "vernon:MeshRenderer");
+        }
+        const vernon::MeshRenderer &row = found->get();
+        return vernon::api::writeMap(row.materials, buffer, capacity, size,
+                                     [](const vernon::world::Entity &value) { return vernon::api::toC(value); });
+    });
+}
+
+extern "C" VernonEngineStatus
+vernon_engine_v0_mesh_renderer_set_materials(VernonEngineWorld world, VernonEngineEntity entity,
+                                             VernonEngineSpan_Entry_u32_Entity materials) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::MeshRenderer>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto existing = rows.get<vernon::MeshRenderer>(key);
+        vernon::MeshRenderer row = existing ? existing->get() : vernon::MeshRenderer{};
+        auto materials_value = vernon::api::fromCMap<std::map<vernon::u32, vernon::world::Entity>>(
+            materials, [](const VernonEngineEntity &value) { return vernon::api::fromC(value); });
+        if (!materials_value) {
+            return vernon::api::invalidArgument("materials", materials_value.unwrap_err());
+        }
+        row.materials = std::move(materials_value.unwrap());
+        auto written = rows.set(key, std::move(row));
+        if (!written) {
+            return vernon::api::failed(std::move(written).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_mesh_renderer_has(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                 bool *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::MeshRenderer>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        *out = rows.has<vernon::MeshRenderer>(key);
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_mesh_renderer_remove(VernonEngineWorld world,
+                                                                    VernonEngineEntity entity) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::MeshRenderer>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto removed = rows.remove<vernon::MeshRenderer>(key);
+        if (!removed) {
+            return vernon::api::failed(std::move(removed).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_procedural_mesh_get(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                   VernonEngineProceduralMesh *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::ProceduralMesh>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto found = rows.get<vernon::ProceduralMesh>(key);
+        if (!found) {
+            return vernon::api::missing(rows, key, "vernon:ProceduralMesh");
+        }
+        const vernon::ProceduralMesh &row = found->get();
+        VernonEngineProceduralMesh result{};
+        result.shape = vernon::api::toC(row.shape);
+        *out = result;
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_procedural_mesh_set(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                   const VernonEngineProceduralMesh *value) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (value == nullptr) {
+            return vernon::api::nullArgument("value");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::ProceduralMesh>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto existing = rows.get<vernon::ProceduralMesh>(key);
+        vernon::ProceduralMesh row = existing ? existing->get() : vernon::ProceduralMesh{};
+        auto shape_value = vernon::api::fromC(value->shape);
+        if (!shape_value) {
+            return vernon::api::invalidArgument("value.shape", shape_value.unwrap_err());
+        }
+        row.shape = shape_value.unwrap();
+        auto written = rows.set(key, std::move(row));
+        if (!written) {
+            return vernon::api::failed(std::move(written).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_procedural_mesh_get_parameters(VernonEngineWorld world,
+                                                                              VernonEngineEntity entity, float *buffer,
+                                                                              uint64_t capacity, uint64_t *size) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (size == nullptr) {
+            return vernon::api::nullArgument("size");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::ProceduralMesh>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto found = rows.get<vernon::ProceduralMesh>(key);
+        if (!found) {
+            return vernon::api::missing(rows, key, "vernon:ProceduralMesh");
+        }
+        const vernon::ProceduralMesh &row = found->get();
+        return vernon::api::writeList(row.parameters, buffer, capacity, size, vernon::api::Same{});
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_procedural_mesh_set_parameters(VernonEngineWorld world,
+                                                                              VernonEngineEntity entity,
+                                                                              VernonEngineSpan_f32 parameters) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::ProceduralMesh>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto existing = rows.get<vernon::ProceduralMesh>(key);
+        vernon::ProceduralMesh row = existing ? existing->get() : vernon::ProceduralMesh{};
+        auto parameters_value = vernon::api::fromCList<std::vector<vernon::f32>>(parameters, vernon::api::Same{});
+        if (!parameters_value) {
+            return vernon::api::invalidArgument("parameters", parameters_value.unwrap_err());
+        }
+        row.parameters = std::move(parameters_value.unwrap());
+        auto written = rows.set(key, std::move(row));
+        if (!written) {
+            return vernon::api::failed(std::move(written).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_procedural_mesh_has(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                   bool *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::ProceduralMesh>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        *out = rows.has<vernon::ProceduralMesh>(key);
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_procedural_mesh_remove(VernonEngineWorld world,
+                                                                      VernonEngineEntity entity) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::ProceduralMesh>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto removed = rows.remove<vernon::ProceduralMesh>(key);
+        if (!removed) {
+            return vernon::api::failed(std::move(removed).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_mesh_instances_get_transforms(VernonEngineWorld world,
+                                                                             VernonEngineEntity entity,
+                                                                             VernonEngineTransform *buffer,
+                                                                             uint64_t capacity, uint64_t *size) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (size == nullptr) {
+            return vernon::api::nullArgument("size");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::MeshInstances>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto found = rows.get<vernon::MeshInstances>(key);
+        if (!found) {
+            return vernon::api::missing(rows, key, "vernon:MeshInstances");
+        }
+        const vernon::MeshInstances &row = found->get();
+        return vernon::api::writeList(row.transforms, buffer, capacity, size,
+                                      [](const vernon::SpaceTransform &value) { return vernon::api::toC(value); });
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_mesh_instances_set_transforms(VernonEngineWorld world,
+                                                                             VernonEngineEntity entity,
+                                                                             VernonEngineSpan_Transform transforms) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::MeshInstances>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto existing = rows.get<vernon::MeshInstances>(key);
+        vernon::MeshInstances row = existing ? existing->get() : vernon::MeshInstances{};
+        auto transforms_value = vernon::api::fromCList<std::vector<vernon::SpaceTransform>>(
+            transforms, [](const VernonEngineTransform &value) { return vernon::api::fromC(value); });
+        if (!transforms_value) {
+            return vernon::api::invalidArgument("transforms", transforms_value.unwrap_err());
+        }
+        row.transforms = std::move(transforms_value.unwrap());
+        auto written = rows.set(key, std::move(row));
+        if (!written) {
+            return vernon::api::failed(std::move(written).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_mesh_instances_has(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                  bool *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::MeshInstances>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        *out = rows.has<vernon::MeshInstances>(key);
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_mesh_instances_remove(VernonEngineWorld world,
+                                                                     VernonEngineEntity entity) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::MeshInstances>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto removed = rows.remove<vernon::MeshInstances>(key);
+        if (!removed) {
+            return vernon::api::failed(std::move(removed).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
 extern "C" VernonEngineStatus vernon_engine_v0_time_control_get(VernonEngineWorld world, VernonEngineEntity entity,
                                                                 VernonEngineTimeControl *out) {
     return vernon::api::call([&]() -> vernon::api::Outcome {
@@ -1106,6 +1614,211 @@ extern "C" VernonEngineStatus vernon_engine_v0_time_control_remove(VernonEngineW
             return vernon::api::failed(std::move(allowed).unwrap_err());
         }
         auto removed = rows.remove<vernon::world::TimeControl>(key);
+        if (!removed) {
+            return vernon::api::failed(std::move(removed).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_prefab_instance_get(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                   VernonEnginePrefabInstance *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::PrefabInstance>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto found = rows.get<vernon::PrefabInstance>(key);
+        if (!found) {
+            return vernon::api::missing(rows, key, "vernon:PrefabInstance");
+        }
+        const vernon::PrefabInstance &row = found->get();
+        VernonEnginePrefabInstance result{};
+        result.fixed_base = row.fixed_base;
+        *out = result;
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_prefab_instance_set(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                   const VernonEnginePrefabInstance *value) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (value == nullptr) {
+            return vernon::api::nullArgument("value");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::PrefabInstance>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto existing = rows.get<vernon::PrefabInstance>(key);
+        vernon::PrefabInstance row = existing ? existing->get() : vernon::PrefabInstance{};
+        row.fixed_base = value->fixed_base;
+        auto written = rows.set(key, std::move(row));
+        if (!written) {
+            return vernon::api::failed(std::move(written).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_prefab_instance_get_asset(VernonEngineWorld world,
+                                                                         VernonEngineEntity entity, char *buffer,
+                                                                         uint64_t capacity, uint64_t *size) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (size == nullptr) {
+            return vernon::api::nullArgument("size");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::PrefabInstance>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto found = rows.get<vernon::PrefabInstance>(key);
+        if (!found) {
+            return vernon::api::missing(rows, key, "vernon:PrefabInstance");
+        }
+        const vernon::PrefabInstance &row = found->get();
+        return vernon::api::writeStr(row.asset, buffer, capacity, size);
+    });
+}
+
+extern "C" VernonEngineStatus
+vernon_engine_v0_prefab_instance_set_asset(VernonEngineWorld world, VernonEngineEntity entity, VernonEngineStr asset) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::PrefabInstance>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto existing = rows.get<vernon::PrefabInstance>(key);
+        vernon::PrefabInstance row = existing ? existing->get() : vernon::PrefabInstance{};
+        auto asset_value = vernon::api::fromC(asset);
+        if (!asset_value) {
+            return vernon::api::invalidArgument("asset", asset_value.unwrap_err());
+        }
+        row.asset = std::string(asset_value.unwrap());
+        auto written = rows.set(key, std::move(row));
+        if (!written) {
+            return vernon::api::failed(std::move(written).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_prefab_instance_get_path(VernonEngineWorld world,
+                                                                        VernonEngineEntity entity, char *buffer,
+                                                                        uint64_t capacity, uint64_t *size) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (size == nullptr) {
+            return vernon::api::nullArgument("size");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::PrefabInstance>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto found = rows.get<vernon::PrefabInstance>(key);
+        if (!found) {
+            return vernon::api::missing(rows, key, "vernon:PrefabInstance");
+        }
+        const vernon::PrefabInstance &row = found->get();
+        return vernon::api::writeStr(row.path, buffer, capacity, size);
+    });
+}
+
+extern "C" VernonEngineStatus
+vernon_engine_v0_prefab_instance_set_path(VernonEngineWorld world, VernonEngineEntity entity, VernonEngineStr path) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::PrefabInstance>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto existing = rows.get<vernon::PrefabInstance>(key);
+        vernon::PrefabInstance row = existing ? existing->get() : vernon::PrefabInstance{};
+        auto path_value = vernon::api::fromC(path);
+        if (!path_value) {
+            return vernon::api::invalidArgument("path", path_value.unwrap_err());
+        }
+        row.path = std::string(path_value.unwrap());
+        auto written = rows.set(key, std::move(row));
+        if (!written) {
+            return vernon::api::failed(std::move(written).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_prefab_instance_has(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                   bool *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkRead(rows, vernon::world::typeName<vernon::PrefabInstance>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        *out = rows.has<vernon::PrefabInstance>(key);
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_prefab_instance_remove(VernonEngineWorld world,
+                                                                      VernonEngineEntity entity) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        vernon::world::World &rows = world_object.unwrap().get();
+        const vernon::world::Entity key = vernon::api::fromC(entity);
+        auto allowed = vernon::world::checkWrite(rows, vernon::world::typeName<vernon::PrefabInstance>());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto removed = rows.remove<vernon::PrefabInstance>(key);
         if (!removed) {
             return vernon::api::failed(std::move(removed).unwrap_err());
         }

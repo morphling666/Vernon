@@ -5,8 +5,10 @@ from __future__ import annotations
 from engine.api_gen.c_header import all_structs, declaration, spaced
 from engine.api_gen.model import (
     C_PREFIX,
+    MACRO_PREFIX,
     Api,
     Component,
+    Enum,
     Field,
     Function,
     Handle,
@@ -14,6 +16,7 @@ from engine.api_gen.model import (
     Type,
     camel,
     snake,
+    upper,
 )
 
 NS = "vernon::api"
@@ -31,7 +34,7 @@ def element_type(t: Type) -> str:
     if kind == "handle":
         return t.handle.cpp
     if kind == "enum":
-        return t.c
+        return t.enum.cpp or t.c
     return t.struct.cpp or t.c
 
 
@@ -55,7 +58,7 @@ def param_type(t: Type) -> str:
     if kind == "handle":
         return f"{t.handle.cpp} &" if t.handle.owned else t.handle.cpp
     if kind == "enum":
-        return t.c
+        return t.enum.cpp or t.c
     return f"const {t.struct.cpp or t.c} &"
 
 
@@ -77,7 +80,7 @@ def result_type(t: Type | None) -> str:
             else t.handle.cpp
         )
     if kind == "enum":
-        return t.c
+        return t.enum.cpp or t.c
     return t.struct.cpp or t.c
 
 
@@ -92,12 +95,20 @@ def member_type(t: Type) -> str:
         return "std::string"
     if kind == "handle":
         return t.handle.cpp
+    if kind == "enum":
+        return t.enum.cpp
     return t.struct.cpp
+
+
+def _of_cpp_type(t: Type) -> bool:
+    return (t.kind == "struct" and bool(t.struct.cpp)) or (
+        t.kind == "enum" and bool(t.enum.cpp)
+    )
 
 
 def fallible(t: Type) -> bool:
     """Whether converting a C value of `t` to C++ can fail."""
-    return t.kind == "str" or (t.kind == "struct" and bool(t.struct.cpp))
+    return t.kind == "str" or _of_cpp_type(t)
 
 
 def converts(t: Type) -> bool:
@@ -105,7 +116,7 @@ def converts(t: Type) -> bool:
     return (
         t.kind in ("str", "vector")
         or (t.kind == "handle" and not t.handle.owned)
-        or (t.kind == "struct" and bool(t.struct.cpp))
+        or _of_cpp_type(t)
     )
 
 
@@ -154,12 +165,30 @@ def headers(api: Api) -> list[str]:
     found = []
     for item in (
         [h.header for h in api.handles]
+        + [e.header for e in api.enums]
         + [s.header for s in api.structs]
         + [c.header for c in api.components]
     ):
         if item and item not in found:
             found.append(item)
     return found
+
+
+def _enum_conversions(enum: Enum) -> str:
+    c = f"{C_PREFIX}{enum.name}"
+    cases = "".join(
+        f"case {MACRO_PREFIX}_{upper(enum.name)}_{name.upper()}:\n"
+        for name, _ in enum.members
+    )
+    return (
+        f"\ninline Result<{enum.cpp}, std::string> fromC({c} value) {{\n"
+        f"switch (value) {{\n{cases}return Ok(static_cast<{enum.cpp}>(value));"
+        "\n}\n"
+        f'return Err(std::to_string(static_cast<i64>(value)) + " is no '
+        f'{snake(enum.name).replace("_", " ")}");\n}}\n'
+        f"inline {c} toC({enum.cpp} value) {{ return static_cast<{c}>(value); "
+        "}\n"
+    )
 
 
 def emit_header(api: Api, source: str) -> str:
@@ -184,6 +213,9 @@ def emit_header(api: Api, source: str) -> str:
         "it; none for a name no component has.\n"
         "Option<BoundComponent> boundComponent(std::string_view name);\n"
     )
+    for enum in api.enums:
+        if enum.cpp:
+            out.append(_enum_conversions(enum))
     out.append(f"\n}} // namespace {NS}\n\nnamespace {NS}::impl {{\n\n")
     for function in api.functions:
         params = ", ".join(
@@ -454,6 +486,13 @@ def _checks(api: Api) -> list[str]:
     lines.append(f"static_assert(sizeof({C_PREFIX}Status) == 4);")
     for enum in api.enums:
         lines.append(f"static_assert(sizeof({C_PREFIX}{enum.name}) == 4);")
+        for name, value in enum.members:
+            if enum.cpp:
+                member = enum.cpp_member(name)
+                lines.append(
+                    f"static_assert(static_cast<vernon::i64>({member}) "
+                    f"== {value});"
+                )
     for handle in api.handles:
         lines.append(f"static_assert(sizeof({C_PREFIX}{handle.name}) == 8);")
     for struct in all_structs(api):

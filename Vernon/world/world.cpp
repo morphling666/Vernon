@@ -143,6 +143,26 @@ Option<StableId> World::id(Entity entity) const {
     return slots_[entity.index].id;
 }
 
+Result<Unit, std::string> World::setId(Entity entity, StableId id) {
+    if (!alive(entity)) {
+        return Err(describe(entity) + " is not alive to take an id");
+    }
+    if (id == 0) {
+        return Err(std::string("an entity's stable id must be nonzero"));
+    }
+    Slot &slot = slots_[entity.index];
+    if (slot.id == id) {
+        return Ok(unit);
+    }
+    if (ids_.count(id) != 0) {
+        return Err("stable id " + std::to_string(id) + " already names an entity");
+    }
+    ids_.erase(slot.id);
+    ids_.emplace(id, entity.index);
+    slot.id = id;
+    return Ok(unit);
+}
+
 Option<Entity> World::find(StableId id) const {
     const auto found = ids_.find(id);
     if (found == ids_.end()) {

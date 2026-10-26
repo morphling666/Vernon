@@ -199,6 +199,8 @@ TEST_F(UiTest, AFileBrowserWalksIntoAndOutOfDirectoriesAndPublishesTheChosenFile
     ASSERT_TRUE(std::filesystem::create_directories(root / "sub", error)) << error.message();
     std::ofstream(root / "sub" / "model.obj") << "o model\n";
     std::ofstream(root / "notes.txt") << "not a model\n";
+    std::ofstream(root / "sub" / "room.scene.json") << "{}\n";
+    std::ofstream(root / "sub" / "a.json") << "{}\n";
 
     world::World world;
     world::EventCursor<Chosen> chosen = world.eventCursor<Chosen>();
@@ -209,7 +211,7 @@ TEST_F(UiTest, AFileBrowserWalksIntoAndOutOfDirectoriesAndPublishesTheChosenFile
         ImGui::SetNextWindowSize(ImVec2(window_size, window_size));
         if (auto window = ui.window("Files")) {
             first_row = ImGui::GetCursorScreenPos();
-            ui.fileBrowser("files", root, {".obj"},
+            ui.fileBrowser("files", root, {".obj", ".scene.json"},
                            [](const std::filesystem::path &path) { return Message(Chosen{path.string()}); });
         }
     };
@@ -228,7 +230,11 @@ TEST_F(UiTest, AFileBrowserWalksIntoAndOutOfDirectoriesAndPublishesTheChosenFile
     click(1);
     std::vector<Chosen> files = read(world, chosen);
     ASSERT_EQ(files.size(), 1U);
-    EXPECT_EQ(std::filesystem::path(files.front().path), root / "sub" / "model.obj");
+    EXPECT_EQ(std::filesystem::path(files.front().path), root / "sub" / "model.obj") << "a.json ends in no suffix";
+    click(2);
+    files = read(world, chosen);
+    ASSERT_EQ(files.size(), 1U);
+    EXPECT_EQ(std::filesystem::path(files.front().path), root / "sub" / "room.scene.json");
 
     click(0);
     click(1);
@@ -236,6 +242,44 @@ TEST_F(UiTest, AFileBrowserWalksIntoAndOutOfDirectoriesAndPublishesTheChosenFile
     click(1);
     EXPECT_EQ(read(world, chosen).size(), 1U);
     std::filesystem::remove_all(root, error);
+}
+
+struct Typed {
+    std::string text;
+};
+
+TEST_F(UiTest, ATextInputPublishesTheTextAfterEachChange) {
+    world::World world;
+    world::EventCursor<Typed> typed = world.eventCursor<Typed>();
+    std::string text = "scenes/a";
+    ImVec2 field;
+    const auto build = [&] {
+        Ui ui(host_, world);
+        ImGui::SetNextWindowPos(ImVec2(0.0F, 0.0F));
+        ImGui::SetNextWindowSize(ImVec2(window_size, window_size));
+        if (auto window = ui.window("Text")) {
+            ui.inputText("path", "Path", text, [](const std::string &edited) { return Message(Typed{edited}); });
+            field = ImGui::GetItemRectMin();
+        }
+    };
+
+    frame(ImVec2(-1.0F, -1.0F), false, build);
+    const ImVec2 inside(field.x + 4.0F, field.y + 4.0F);
+    frame(inside, false, build);
+    frame(inside, true, build);
+    frame(inside, false, build);
+    EXPECT_TRUE(read(world, typed).empty()) << "focusing the field changes nothing";
+
+    // Typed past the text's capacity, so the buffer grows.
+    const std::string typed_tail = "/a_name_longer_than_any_small_string_buffer.scene.json";
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_End, true);
+    frame(inside, false, build);
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_End, false);
+    ImGui::GetIO().AddInputCharactersUTF8(typed_tail.c_str());
+    frame(inside, false, build);
+    std::vector<Typed> edits = read(world, typed);
+    ASSERT_FALSE(edits.empty());
+    EXPECT_EQ(edits.back().text, "scenes/a" + typed_tail);
 }
 
 TEST_F(UiTest, InsideAClosedTreeAndOutsideAFrameNothingIsBuilt) {

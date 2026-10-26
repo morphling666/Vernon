@@ -99,7 +99,11 @@ public:
 
     /// Checks that `value` is an object of exactly the fields `names`.
     Result<Unit, std::string> expectFields(const nlohmann::json &value, std::initializer_list<std::string_view> names);
-    Result<world::Entity, std::string> entity(world::StableId id) const;
+    /// The entity loaded for `id`. An id loading has not made yet is an error that `takeUnresolved` then reports, as
+    /// it may name a prefab part that a later step spawns.
+    Result<world::Entity, std::string> entity(world::StableId id);
+    /// Whether an id was unresolved since the last call.
+    bool takeUnresolved() { return std::exchange(unresolved_, false); }
 
     template <typename T> Result<Unit, std::string> set(world::World &world, world::Entity entity, T value) {
         auto set = world.set(entity, std::move(value));
@@ -113,6 +117,7 @@ private:
     const std::unordered_map<world::StableId, world::Entity> &loaded_;
     std::vector<std::string> path_;
     world::StableId entity_{0};
+    bool unresolved_{false};
 };
 
 void writeValue(SceneWriter &out, bool value);
@@ -227,17 +232,23 @@ struct SceneComponent {
     void (*save)(SceneWriter &out, const world::World &world, world::Entity entity);
     Result<Unit, std::string> (*load)(SceneReader &in, const nlohmann::json &value, world::World &world,
                                       world::Entity entity);
+    Result<Unit, std::string> (*remove)(world::World &world, world::Entity entity);
 };
 
 /// The components the schema declares with a type name, in declaration order; generated.
 const std::vector<SceneComponent> &sceneComponents();
 
-/// The scene file of the world's entities but those tagged `Transient`, by id, with their saved components.
-Result<std::string, std::string> saveScene(const world::World &world);
-/// Adds the entities of scene file `text`, keeping their ids, with their components. On failure the world holds the
-/// entities read before the error.
-Result<Unit, std::string> loadScene(world::World &world, std::string_view text);
+/// The scene file of the world's entities but those tagged `Transient`, by id, with their saved components. A prefab
+/// instance's parts are not written: the instance holds what differs from spawning its prefab afresh. A prefab
+/// instance's file is written relative to `directory` unless it is empty.
+Result<std::string, std::string> saveScene(const world::World &world, const std::filesystem::path &directory = {});
+/// Adds the entities of scene file `text`, keeping their ids, with their components, spawning each prefab instance's
+/// parts and applying its edits to them; a relative file of an instance is taken from `directory` unless it is empty.
+/// On failure the world holds what was read before the error.
+Result<Unit, std::string> loadScene(world::World &world, std::string_view text,
+                                    const std::filesystem::path &directory = {});
 
+/// Saves to the file at `path`, prefab instances naming their files relative to its directory.
 Result<Unit, std::string> writeSceneFile(const world::World &world, const std::filesystem::path &path);
 Result<Unit, std::string> readSceneFile(world::World &world, const std::filesystem::path &path);
 

@@ -85,6 +85,9 @@ public:
 
     bool alive(Entity entity) const;
     Option<StableId> id(Entity entity) const;
+    /// Gives the entity `id` in place of its own; `id` must be nonzero and unused. For ids that follow from where an
+    /// entity was made rather than from the id stream, such as a prefab part's.
+    Result<Unit, std::string> setId(Entity entity, StableId id);
     Option<Entity> find(StableId id) const;
     /// The living entities, in index order.
     std::vector<Entity> entities() const;

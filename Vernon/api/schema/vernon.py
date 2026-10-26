@@ -1,6 +1,8 @@
 """The Engine C API: worlds, entities, their core components, viewports."""
 
 from engine.api_gen.declarations import (
+    List,
+    Map,
     Mat3d,
     Str,
     Vec3d,
@@ -8,6 +10,7 @@ from engine.api_gen.declarations import (
     api,
     component,
     enum,
+    f32,
     f64,
     function,
     handle,
@@ -156,6 +159,69 @@ class Sunlight:
 
 
 @component(
+    "vernon:MeshRenderer",
+    cpp="vernon::MeshRenderer",
+    header="scene/render_components.h",
+)
+class MeshRenderer:
+    """Draws the mesh record mesh where the entity's WorldFromLocal places
+    it, with a material record per slot. An unplaced entity, or one whose
+    mesh is no record, draws nothing; a slot without a material record draws
+    the default lit material."""
+
+    mesh: Entity
+    materials: Map[u32, Entity]
+    """By slot."""
+
+
+@enum(cpp="vernon::MeshShape", header="scene/procedural_mesh.h")
+class MeshShape:
+    """A generator of procedural mesh geometry."""
+
+    plane = 0
+    box = 1
+    sphere = 2
+    cylinder = 3
+    cone = 4
+    capsule = 5
+    torus = 6
+    arrow = 7
+    double_arrow = 8
+
+
+@component(
+    "vernon:ProceduralMesh",
+    cpp="vernon::ProceduralMesh",
+    header="scene/procedural_mesh.h",
+)
+class ProceduralMesh:
+    """What a mesh record's geometry is generated from; loading a scene
+    builds the geometry of each record that has one. Setting it does not
+    rebuild the geometry."""
+
+    shape: MeshShape
+    parameters: List[f32]
+    """The generator's sizes in order, each finite and positive: a plane's
+    width and depth, a box's size, a sphere's radius, a cylinder's or
+    capsule's length and radius, a cone's radius and height, a torus's inner
+    and outer radius, and an arrow's shaft length, shaft radius, head length
+    and head radius."""
+
+
+@component(
+    "vernon:MeshInstances",
+    cpp="vernon::MeshInstances",
+    header="scene/render_components.h",
+)
+class MeshInstances:
+    """Draws the entity's renderer once per transform, each relative to the
+    entity's WorldFromLocal, instead of once at it; no transforms draw
+    nothing. Every instance shares the renderer's materials."""
+
+    transforms: List[Transform]
+
+
+@component(
     "vernon:TimeControl",
     cpp="vernon::world::TimeControl",
     header="world/schedule.h",
@@ -168,6 +234,25 @@ class TimeControl:
     scale: f64
     """Not negative."""
     paused: bool
+
+
+@component(
+    "vernon:PrefabInstance",
+    cpp="vernon::PrefabInstance",
+    header="scene/prefab_instance.h",
+)
+class PrefabInstance:
+    """Places a prefab: what spawning it made under the entity are its
+    parts, which a scene file does not save but spawns again on loading,
+    keeping its edits to them. import_model makes one; setting it spawns
+    nothing. Exactly one of asset and path is set."""
+
+    asset: Str
+    """A cooked prefab's asset id."""
+    path: Str
+    """A model or URDF file the prefab is imported from."""
+    fixed_base: bool
+    """Whether an imported URDF's base is fixed rather than free."""
 
 
 @function(effects="io")
@@ -211,10 +296,23 @@ def spawn_part(
 
 @function(effects="write")
 def import_model(world: World, path: Str, parent: Entity) -> Entity:
-    """Places the model file's nodes, each an entity owned by its parent
-    node, with their meshes and materials; the roots sit in parent's space
-    and are owned by it. Returns the first root. Animations are not
-    played."""
+    """A prefab instance of the model file, named as the file, in parent's
+    space and owned by it: its nodes are entities owned by what they are
+    attached to, with their meshes and materials, and the roots sit in the
+    instance's space. A URDF file is a simulated robot with a free base.
+    Animations are not played."""
+
+
+@function(effects="io")
+def scene_save(world: World, path: Str) -> None:
+    """Writes the world's entities, but those tagged Transient and what they
+    own, with their saved components to the scene file at path."""
+
+
+@function(effects="io")
+def scene_load(path: Str) -> World:
+    """A world of the entities the scene file at path holds, keeping their
+    ids, with their saved components."""
 
 
 @function(effects="pure")

@@ -195,6 +195,12 @@ which world/design.md left to serialization:
   overload lookup inside them: a struct's `fromC` is declared in its convert
   header after the runtime, where a template cannot find it. Python takes
   and returns lists and dicts.
+- **Enums of a C++ type.** `@enum(cpp=..., header=...)` binds a schema enum
+  to an engine `enum class` (`MeshShape`), so components may hold it. The
+  generated `fromC`/`toC` convert by value and the thunks `static_assert`
+  each member's value, so a reordered C++ enum is a compile error; members
+  map by name, `snake_case` in the schema to `PascalCase` in C++. Scene
+  files save the member name, as for other enums.
 - Writes go through `World::set`, so relations keep their cycle and policy
   checks. Derived components are declared `derived=True` (checked against
   `world::is_derived_v`) and get only `get` and `has`, and are never saved.

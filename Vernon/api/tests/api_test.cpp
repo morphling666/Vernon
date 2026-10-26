@@ -197,6 +197,41 @@ TEST_F(ApiWorldTest, PartsArePlacedInTheirParentsSpace) {
     EXPECT_FALSE(alive(child));
 }
 
+TEST_F(ApiWorldTest, ContainerFieldsReadBackThroughTheirAccessors) {
+    const VernonEngineEntity entity = create();
+    const VernonEngineEntity mesh = create();
+    const VernonEngineEntity material = create();
+    const VernonEngineMeshRenderer renderer{mesh};
+    ASSERT_OK(vernon_engine_v0_mesh_renderer_set(world_, entity, &renderer));
+    const std::array<VernonEngineEntry_u32_Entity, 2> entries{{{3, material}, {1, mesh}}};
+    ASSERT_OK(vernon_engine_v0_mesh_renderer_set_materials(world_, entity, {entries.data(), entries.size()}));
+    std::array<VernonEngineEntry_u32_Entity, 2> materials{};
+    u64 size = 0;
+    EXPECT_STATUS(vernon_engine_v0_mesh_renderer_get_materials(world_, entity, materials.data(), 1, &size),
+                  VERNON_ENGINE_STATUS_BUFFER_TOO_SMALL);
+    EXPECT_EQ(size, 2U);
+    ASSERT_OK(vernon_engine_v0_mesh_renderer_get_materials(world_, entity, materials.data(), materials.size(), &size));
+    EXPECT_EQ(materials[0].key, 1U);
+    EXPECT_EQ(materials[1].key, 3U);
+    EXPECT_EQ(materials[1].value.bits, material.bits);
+    VernonEngineMeshRenderer read{};
+    ASSERT_OK(vernon_engine_v0_mesh_renderer_get(world_, entity, &read));
+    EXPECT_EQ(read.mesh.bits, mesh.bits);
+
+    const std::array<VernonEngineTransform, 2> transforms{translation(1.0, 0.0, 0.0), translation(0.0, 2.0, 0.0)};
+    ASSERT_OK(vernon_engine_v0_mesh_instances_set_transforms(world_, entity, {transforms.data(), transforms.size()}));
+    std::array<VernonEngineTransform, 2> read_transforms{};
+    ASSERT_OK(vernon_engine_v0_mesh_instances_get_transforms(world_, entity, read_transforms.data(),
+                                                             read_transforms.size(), &size));
+    EXPECT_EQ(size, 2U);
+    EXPECT_EQ(read_transforms[1].translation.y, 2.0);
+    VernonEngineTransform unknown = translation(0.0, 0.0, 0.0);
+    unknown.kind = static_cast<VernonEngineTransformKind>(9);
+    EXPECT_STATUS(vernon_engine_v0_mesh_instances_set_transforms(world_, entity, {&unknown, 1}),
+                  VERNON_ENGINE_STATUS_INVALID_ARGUMENT);
+    EXPECT_TRUE(contains(lastErrorMessage(), "element 0")) << lastErrorMessage();
+}
+
 TEST_F(ApiWorldTest, TransformsOfNoKindAreRejected) {
     VernonEngineTransform singular = translation(0.0, 0.0, 0.0);
     singular.rotation = VernonEngineMat3d{};
@@ -218,21 +253,9 @@ TEST_F(ApiWorldTest, TransformsOfNoKindAreRejected) {
     EXPECT_TRUE(contains(lastErrorMessage(), "parent: ")) << lastErrorMessage();
 }
 
-// Spans and entries as the generator declares them for `List[Transform]`, `List[bool]` and `Map[u32, Entity]`.
-struct TransformSpan {
-    const VernonEngineTransform *data;
-    u64 size;
-};
+// The span the generator would declare for `List[bool]`, which no function takes.
 struct FlagSpan {
     const bool *data;
-    u64 size;
-};
-struct MaterialEntry {
-    u32 key;
-    VernonEngineEntity value;
-};
-struct MaterialSpan {
-    const MaterialEntry *data;
     u64 size;
 };
 
@@ -243,15 +266,17 @@ TEST(ApiSpanTest, ListsConvertEachElementAndNameTheOneThatFails) {
     unknown.kind = static_cast<VernonEngineTransformKind>(9);
     const std::array<VernonEngineTransform, 2> transforms{translation(1.0, 2.0, 3.0), unknown};
 
-    auto first = fromCList<std::vector<SpaceTransform>>(TransformSpan{transforms.data(), 1}, transformFromC);
+    auto first =
+        fromCList<std::vector<SpaceTransform>>(VernonEngineSpan_Transform{transforms.data(), 1}, transformFromC);
     ASSERT_TRUE(first) << first.unwrap_err();
     ASSERT_EQ(first.unwrap().size(), 1U);
     EXPECT_EQ(toC(first.unwrap()[0]).translation.y, 2.0);
 
-    auto both = fromCList<std::vector<SpaceTransform>>(TransformSpan{transforms.data(), 2}, transformFromC);
+    auto both =
+        fromCList<std::vector<SpaceTransform>>(VernonEngineSpan_Transform{transforms.data(), 2}, transformFromC);
     ASSERT_FALSE(both);
     EXPECT_EQ(both.unwrap_err(), "element 1: 9 is no transform kind");
-    auto null = fromCList<std::vector<SpaceTransform>>(TransformSpan{nullptr, 2}, transformFromC);
+    auto null = fromCList<std::vector<SpaceTransform>>(VernonEngineSpan_Transform{nullptr, 2}, transformFromC);
     ASSERT_FALSE(null);
     EXPECT_EQ(null.unwrap_err(), "null data of 2 elements");
     auto none = fromCList<std::vector<bool>>(FlagSpan{nullptr, 0}, Same{});
@@ -281,17 +306,19 @@ TEST(ApiSpanTest, AShortListBufferStoresTheSizeNeeded) {
 TEST(ApiSpanTest, MapsRefuseRepeatedKeysAndAreWrittenInKeyOrder) {
     const VernonEngineEntity first{(1ULL << 32) | 5};
     const VernonEngineEntity second{(2ULL << 32) | 7};
-    const std::array<MaterialEntry, 3> entries{{{2, first}, {0, second}, {2, second}}};
+    const std::array<VernonEngineEntry_u32_Entity, 3> entries{{{2, first}, {0, second}, {2, second}}};
     const auto entity_from_c = [](const VernonEngineEntity &value) { return fromC(value); };
 
-    auto materials = fromCMap<std::map<u32, world::Entity>>(MaterialSpan{entries.data(), 2}, entity_from_c);
+    auto materials =
+        fromCMap<std::map<u32, world::Entity>>(VernonEngineSpan_Entry_u32_Entity{entries.data(), 2}, entity_from_c);
     ASSERT_TRUE(materials) << materials.unwrap_err();
     ASSERT_EQ(materials.unwrap().size(), 2U);
-    auto repeated = fromCMap<std::map<u32, world::Entity>>(MaterialSpan{entries.data(), 3}, entity_from_c);
+    auto repeated =
+        fromCMap<std::map<u32, world::Entity>>(VernonEngineSpan_Entry_u32_Entity{entries.data(), 3}, entity_from_c);
     ASSERT_FALSE(repeated);
     EXPECT_EQ(repeated.unwrap_err(), "entry 2 repeats key 2");
 
-    std::array<MaterialEntry, 2> written{};
+    std::array<VernonEngineEntry_u32_Entity, 2> written{};
     u64 size = 0;
     ASSERT_TRUE(writeMap(materials.unwrap(), written.data(), written.size(), &size,
                          [](world::Entity value) { return toC(value); }));

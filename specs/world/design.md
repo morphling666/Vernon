@@ -661,11 +661,16 @@ robot.add<ActuatorSink>(motors);                  // Present: reads committed co
 - `Entity` fields are saved as the target's id; a reference to an entity
   that is not saved is an error naming both.
 - Entities tagged `Transient` (`PlanetActor` tiles and sites, editor
-  helpers) and types without a `type_name` are not saved.
+  helpers), what they own, and types without a `type_name` are not saved.
+  Ownership carries it because a transient robot or ground is a tree of
+  owned entities, all of which go with it.
 - Mesh and material resources are records (scene/design.md, "Render
   records"), so a saved `MeshRenderer` names its records by id. A mesh record
-  saves its source (an asset path and mesh name, or a shape and its
-  parameters), and one without a source is a save error naming the entity.
+  saves its source, and one without a source is a save error naming the
+  entity. A prefab instance's records are its parts, spawned again on
+  loading; any other record's source is a `ProceduralMesh` (a shape and its
+  generator's sizes), whose geometry loading builds after every component
+  is read.
 - The file is `{"format": "vernon.scene", "version": 1, "entities": [...]}`,
   each entity `{"id", "components"}`. Structs are saved as their C value
   structs (api/design.md), every field written, so a `Transform` writes the
@@ -683,8 +688,9 @@ A spawned prefab (a model or robot asset, scene/design.md) is saved as a
 reference to its asset, not as the entities spawning made, so editing the
 asset changes every scene placing it.
 
-- `spawn` makes one instance entity under the parent, holding
-  `PrefabInstance{source}` and placed by its `ParentFromLocal`; the prefab's
+- `spawnInstance` (api module, as it reaches the physics and robotics
+  importers) spawns under an entity holding `PrefabInstance{source}`,
+  placed by its `ParentFromLocal`; `import_model` makes one. The prefab's
   nodes, skeletons and records are made under it and owned by it. Each
   entity spawning made is a part of the instance, which scene files do not
   save: loading spawns the instance again.
@@ -692,20 +698,51 @@ asset changes every scene placing it.
   the import options) for `import_model` and `spawnRobot`, whose prefabs are
   transient. Loading imports it again. A cooked id is preferred where one
   exists, since an import source depends on the importer's version.
-- **Parts keep derived ids**: a part's id is a hash of its instance's id and
-  the part's path in the prefab (the node, bone or record name chain), so a
-  saved entity referring to a part (a camera on a gripper link) resolves
-  after loading, and two loads derive the same ids. A part path the asset no
-  longer has is a load error naming the referring entity.
-- **Overrides**: saving compares each part's saved components with what the
-  asset spawns and writes, under the instance, only the components that
-  differ, keyed by part path; loading applies them after spawning. An
-  override whose part path is gone is a load error naming it.
+- **Import paths are relative to the scene file**: `writeSceneFile` writes
+  an instance's path relative to the file's directory, relating canonical
+  paths (`std::filesystem::relative`) since Windows spells one place with
+  differently cased drive letters, and keeps it absolute on another root;
+  `readSceneFile` resolves a relative one against the file's directory. In
+  a world the path stays as spawned. Chosen over paths relative to the
+  project root, so a scene and the models beside it move together.
+- **Parts keep derived ids**: a part's id is a hash (FNV-1a, then the
+  splitmix64 finalizer) of its instance's id and the part's path, so a saved
+  entity referring to a part (a camera on a gripper link) resolves after
+  loading, and two loads derive the same ids. A reference to a part the
+  asset no longer has is a load error naming the referring entity.
+- **Part paths**: a node or bone part's path is the chain of names down the
+  ownership from the instance, with `#k` after a name its k earlier
+  siblings share and `#k` alone for an unnamed part. Records are pathed by
+  their first use, `<renderer path>:mesh` or `<renderer path>:material<slot>`
+  for the first renderer in path order drawing them, because records are
+  named by asset id, and an import's ids hash where the file is and, through
+  `std::hash`, differ between standard libraries.
+- **Overrides**: saving spawns the instance afresh in a scratch world, at
+  the instance's world pose, and compares each part's saved components with
+  the fresh part's. Under the instance's `"parts"` it writes, keyed by part
+  path, only the components that differ, `null` for one the part lost, and
+  `null` for a destroyed part (the outermost only, as what it owned goes
+  with it). Loading applies them after spawning; an override whose part
+  path is gone is a load error naming it.
+- **Load order**: an instance spawns once its `ParentFromLocal` and those of
+  the entities whose space it is in have loaded, since a simulated part
+  takes its world pose when spawned; a component referring to an id no
+  entity has yet waits until a later instance spawns, and loading fails
+  with its error when nothing more can spawn.
 - Runtime state (joint positions, velocities, animation time) is not saved;
   a loaded instance starts at rest. Resuming a simulation is a snapshot's
-  job (architecture.md section 7.4).
+  job (architecture.md section 7.4). A free body's pose is its
+  `ParentFromLocal`, though, so a body moved by hand or by simulation saves
+  as an override of where it is.
 - Chosen over saving the spawned entities flat, which duplicates the asset
   in every scene and loses the link that lets asset edits propagate.
+- The editor (applications/robot_simulator) opens a model or URDF from its
+  asset browser as an instance (a URDF passively simulated), and opens a
+  `.scene.json` in place of what scene files save: it destroys the entities
+  neither transient nor owned, with what they own, then loads the file. Its
+  camera is transient, and the LittleDog demo (Demo menu) spawns its robot
+  and checker ground transient, because the walking controller and the
+  ground's material have no saved source.
 
 ## Validation
 

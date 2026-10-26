@@ -1,6 +1,8 @@
 """The Engine C API's Python binding, without graphics."""
 
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 from engine import api
@@ -45,6 +47,33 @@ class ApiTest(unittest.TestCase):
                 api.entity_find(self.world, api.entity_id(self.world, entity))
             ],
             "part",
+        )
+
+    def test_a_saved_scene_loads_its_entities_by_id(self):
+        sun = api.spawn_part(
+            self.world, "sun", api.Entity(), _translation(0.0, 0.0, 5.0)
+        )
+        part = api.spawn_part(self.world, "panel", sun, _translation(1, 0, 0))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sky.scene.json"
+            api.scene_save(self.world, str(path))
+            saved = path.read_bytes()
+            loaded = api.scene_load(str(path))
+            api.scene_save(loaded, str(path))
+            self.assertEqual(path.read_bytes(), saved)
+
+            path.write_text('{"format": "vernon.scene"}', encoding="utf-8")
+            with self.assertRaisesRegex(api.VernonError, "missing field"):
+                api.scene_load(str(path))
+        loaded_part = api.entity_find(loaded, api.entity_id(self.world, part))
+        self.assertEqual(api.name_get_value(loaded, loaded_part), "panel")
+        self.assertEqual(
+            api.owned_by_get(loaded, loaded_part).owner,
+            api.entity_find(loaded, api.entity_id(self.world, sun)),
+        )
+        self.assertEqual(
+            api.world_from_local_get(loaded, loaded_part).transform.translation,
+            [1.0, 0.0, 5.0],
         )
 
     def test_an_entity_lives_in_its_own_world(self):
@@ -111,6 +140,23 @@ class ApiTest(unittest.TestCase):
         api.camera_lens_remove(self.world, entity)
         self.assertFalse(api.camera_lens_has(self.world, entity))
         self.assertTrue(api.sunlight_has(self.world, entity))
+
+    def test_container_fields_read_back_as_lists_and_dicts(self):
+        entity = api.entity_create(self.world)
+        mesh = api.entity_create(self.world)
+        material = api.entity_create(self.world)
+        api.mesh_renderer_set(self.world, entity, api.MeshRenderer(mesh=mesh))
+        api.mesh_renderer_set_materials(self.world, entity, {4: material})
+        self.assertEqual(
+            api.mesh_renderer_get_materials(self.world, entity), {4: material}
+        )
+        self.assertEqual(api.mesh_renderer_get(self.world, entity).mesh, mesh)
+        api.mesh_instances_set_transforms(
+            self.world, entity, [_translation(1, 0, 0), _translation(0, 3, 0)]
+        )
+        transforms = api.mesh_instances_get_transforms(self.world, entity)
+        self.assertEqual(len(transforms), 2)
+        np.testing.assert_allclose(transforms[1].translation, [0, 3, 0])
 
 
 if __name__ == "__main__":

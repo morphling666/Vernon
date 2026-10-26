@@ -3,6 +3,8 @@
 #include "api/generated/vernon_api.h"
 #include "api/scene_file.h"
 #include "api/transform_abi.h"
+#include "scene/prefab_instance.h"
+#include "scene/procedural_mesh.h"
 #include "scene/render_components.h"
 #include "scene/transform_hierarchy.h"
 #include "utils/format.hpp"
@@ -18,6 +20,10 @@ namespace vernon::api {
 
 void writeValue(SceneWriter &out, VernonEngineTransformKind value);
 Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, VernonEngineTransformKind &out);
+void writeValue(SceneWriter &out, VernonEngineMeshShape value);
+Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, VernonEngineMeshShape &out);
+void writeValue(SceneWriter &out, vernon::MeshShape value);
+Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, vernon::MeshShape &out);
 void writeValue(SceneWriter &out, const VernonEngineTransform &value);
 Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, VernonEngineTransform &out);
 void writeValue(SceneWriter &out, const vernon::SpaceTransform &value);
@@ -62,6 +68,97 @@ Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value
         }
     }
     return Err(in.error("expected one of \"rigid\", \"similarity\", \"vector_scale\", \"affine\""));
+}
+
+void writeValue(SceneWriter &out, vernon::MeshShape value) {
+    writeValue(out, static_cast<VernonEngineMeshShape>(value));
+}
+
+Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, vernon::MeshShape &out) {
+    VernonEngineMeshShape read_value{};
+    auto read = readValue(in, value, read_value);
+    if (!read) {
+        return read;
+    }
+    out = static_cast<vernon::MeshShape>(read_value);
+    return Ok(unit);
+}
+
+void writeValue(SceneWriter &out, VernonEngineMeshShape value) {
+    switch (value) {
+    case VERNON_ENGINE_MESH_SHAPE_PLANE:
+        out.string("plane");
+        return;
+    case VERNON_ENGINE_MESH_SHAPE_BOX:
+        out.string("box");
+        return;
+    case VERNON_ENGINE_MESH_SHAPE_SPHERE:
+        out.string("sphere");
+        return;
+    case VERNON_ENGINE_MESH_SHAPE_CYLINDER:
+        out.string("cylinder");
+        return;
+    case VERNON_ENGINE_MESH_SHAPE_CONE:
+        out.string("cone");
+        return;
+    case VERNON_ENGINE_MESH_SHAPE_CAPSULE:
+        out.string("capsule");
+        return;
+    case VERNON_ENGINE_MESH_SHAPE_TORUS:
+        out.string("torus");
+        return;
+    case VERNON_ENGINE_MESH_SHAPE_ARROW:
+        out.string("arrow");
+        return;
+    case VERNON_ENGINE_MESH_SHAPE_DOUBLE_ARROW:
+        out.string("double_arrow");
+        return;
+    }
+    out.fail(utils::format("{} is no MeshShape", static_cast<i64>(value)));
+}
+
+Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, VernonEngineMeshShape &out) {
+    if (value.is_string()) {
+        const std::string &name = value.get_ref<const std::string &>();
+        if (name == "plane") {
+            out = VERNON_ENGINE_MESH_SHAPE_PLANE;
+            return Ok(unit);
+        }
+        if (name == "box") {
+            out = VERNON_ENGINE_MESH_SHAPE_BOX;
+            return Ok(unit);
+        }
+        if (name == "sphere") {
+            out = VERNON_ENGINE_MESH_SHAPE_SPHERE;
+            return Ok(unit);
+        }
+        if (name == "cylinder") {
+            out = VERNON_ENGINE_MESH_SHAPE_CYLINDER;
+            return Ok(unit);
+        }
+        if (name == "cone") {
+            out = VERNON_ENGINE_MESH_SHAPE_CONE;
+            return Ok(unit);
+        }
+        if (name == "capsule") {
+            out = VERNON_ENGINE_MESH_SHAPE_CAPSULE;
+            return Ok(unit);
+        }
+        if (name == "torus") {
+            out = VERNON_ENGINE_MESH_SHAPE_TORUS;
+            return Ok(unit);
+        }
+        if (name == "arrow") {
+            out = VERNON_ENGINE_MESH_SHAPE_ARROW;
+            return Ok(unit);
+        }
+        if (name == "double_arrow") {
+            out = VERNON_ENGINE_MESH_SHAPE_DOUBLE_ARROW;
+            return Ok(unit);
+        }
+    }
+    return Err(in.error("expected one of \"plane\", \"box\", \"sphere\", \"cylinder\", \"cone\", \"capsule\", "
+                        "\"torus\", \"arrow\", \"double_arrow\""));
 }
 
 void writeValue(SceneWriter &out, const VernonEngineTransform &value) {
@@ -155,6 +252,7 @@ const std::vector<SceneComponent> &sceneComponents() {
                 }
                 return in.set(world, entity, std::move(row));
             },
+            [](world::World &world, world::Entity entity) { return world.remove<vernon::world::Name>(entity); },
         },
         SceneComponent{
             "vernon:OwnedBy",
@@ -178,6 +276,7 @@ const std::vector<SceneComponent> &sceneComponents() {
                 }
                 return in.set(world, entity, std::move(row));
             },
+            [](world::World &world, world::Entity entity) { return world.remove<vernon::world::OwnedBy>(entity); },
         },
         SceneComponent{
             "vernon:ParentFromLocal",
@@ -206,6 +305,7 @@ const std::vector<SceneComponent> &sceneComponents() {
                 }
                 return in.set(world, entity, std::move(row));
             },
+            [](world::World &world, world::Entity entity) { return world.remove<vernon::ParentFromLocal>(entity); },
         },
         SceneComponent{
             "vernon:CameraLens",
@@ -239,6 +339,7 @@ const std::vector<SceneComponent> &sceneComponents() {
                 }
                 return in.set(world, entity, std::move(row));
             },
+            [](world::World &world, world::Entity entity) { return world.remove<vernon::CameraLens>(entity); },
         },
         SceneComponent{
             "vernon:Sunlight",
@@ -262,6 +363,89 @@ const std::vector<SceneComponent> &sceneComponents() {
                 }
                 return in.set(world, entity, std::move(row));
             },
+            [](world::World &world, world::Entity entity) { return world.remove<vernon::Sunlight>(entity); },
+        },
+        SceneComponent{
+            "vernon:MeshRenderer",
+            [](const world::World &world, world::Entity entity) { return world.has<vernon::MeshRenderer>(entity); },
+            [](SceneWriter &out, const world::World &world, world::Entity entity) {
+                const vernon::MeshRenderer &row = world.get<vernon::MeshRenderer>(entity)->get();
+                out.beginObject();
+                out.field("mesh");
+                writeValue(out, row.mesh);
+                out.field("materials");
+                writeValue(out, row.materials);
+                out.end();
+            },
+            [](SceneReader &in, const nlohmann::json &value, world::World &world,
+               world::Entity entity) -> Result<Unit, std::string> {
+                vernon::MeshRenderer row{};
+                auto fields = in.expectFields(value, {"mesh", "materials"});
+                if (!fields) {
+                    return fields;
+                }
+                if (auto read = readField(in, value, "mesh", row.mesh); !read) {
+                    return read;
+                }
+                if (auto read = readField(in, value, "materials", row.materials); !read) {
+                    return read;
+                }
+                return in.set(world, entity, std::move(row));
+            },
+            [](world::World &world, world::Entity entity) { return world.remove<vernon::MeshRenderer>(entity); },
+        },
+        SceneComponent{
+            "vernon:ProceduralMesh",
+            [](const world::World &world, world::Entity entity) { return world.has<vernon::ProceduralMesh>(entity); },
+            [](SceneWriter &out, const world::World &world, world::Entity entity) {
+                const vernon::ProceduralMesh &row = world.get<vernon::ProceduralMesh>(entity)->get();
+                out.beginObject();
+                out.field("shape");
+                writeValue(out, row.shape);
+                out.field("parameters");
+                writeValue(out, row.parameters);
+                out.end();
+            },
+            [](SceneReader &in, const nlohmann::json &value, world::World &world,
+               world::Entity entity) -> Result<Unit, std::string> {
+                vernon::ProceduralMesh row{};
+                auto fields = in.expectFields(value, {"shape", "parameters"});
+                if (!fields) {
+                    return fields;
+                }
+                if (auto read = readField(in, value, "shape", row.shape); !read) {
+                    return read;
+                }
+                if (auto read = readField(in, value, "parameters", row.parameters); !read) {
+                    return read;
+                }
+                return in.set(world, entity, std::move(row));
+            },
+            [](world::World &world, world::Entity entity) { return world.remove<vernon::ProceduralMesh>(entity); },
+        },
+        SceneComponent{
+            "vernon:MeshInstances",
+            [](const world::World &world, world::Entity entity) { return world.has<vernon::MeshInstances>(entity); },
+            [](SceneWriter &out, const world::World &world, world::Entity entity) {
+                const vernon::MeshInstances &row = world.get<vernon::MeshInstances>(entity)->get();
+                out.beginObject();
+                out.field("transforms");
+                writeValue(out, row.transforms);
+                out.end();
+            },
+            [](SceneReader &in, const nlohmann::json &value, world::World &world,
+               world::Entity entity) -> Result<Unit, std::string> {
+                vernon::MeshInstances row{};
+                auto fields = in.expectFields(value, {"transforms"});
+                if (!fields) {
+                    return fields;
+                }
+                if (auto read = readField(in, value, "transforms", row.transforms); !read) {
+                    return read;
+                }
+                return in.set(world, entity, std::move(row));
+            },
+            [](world::World &world, world::Entity entity) { return world.remove<vernon::MeshInstances>(entity); },
         },
         SceneComponent{
             "vernon:TimeControl",
@@ -292,6 +476,41 @@ const std::vector<SceneComponent> &sceneComponents() {
                 }
                 return in.set(world, entity, std::move(row));
             },
+            [](world::World &world, world::Entity entity) { return world.remove<vernon::world::TimeControl>(entity); },
+        },
+        SceneComponent{
+            "vernon:PrefabInstance",
+            [](const world::World &world, world::Entity entity) { return world.has<vernon::PrefabInstance>(entity); },
+            [](SceneWriter &out, const world::World &world, world::Entity entity) {
+                const vernon::PrefabInstance &row = world.get<vernon::PrefabInstance>(entity)->get();
+                out.beginObject();
+                out.field("asset");
+                writeValue(out, row.asset);
+                out.field("path");
+                writeValue(out, row.path);
+                out.field("fixed_base");
+                writeValue(out, row.fixed_base);
+                out.end();
+            },
+            [](SceneReader &in, const nlohmann::json &value, world::World &world,
+               world::Entity entity) -> Result<Unit, std::string> {
+                vernon::PrefabInstance row{};
+                auto fields = in.expectFields(value, {"asset", "path", "fixed_base"});
+                if (!fields) {
+                    return fields;
+                }
+                if (auto read = readField(in, value, "asset", row.asset); !read) {
+                    return read;
+                }
+                if (auto read = readField(in, value, "path", row.path); !read) {
+                    return read;
+                }
+                if (auto read = readField(in, value, "fixed_base", row.fixed_base); !read) {
+                    return read;
+                }
+                return in.set(world, entity, std::move(row));
+            },
+            [](world::World &world, world::Entity entity) { return world.remove<vernon::PrefabInstance>(entity); },
         },
     };
     return components;

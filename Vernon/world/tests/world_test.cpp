@@ -86,6 +86,23 @@ TEST(WorldTest, StableIdsFollowTheSeedAndLoadedIdsAreKept) {
     expectValid(left);
 }
 
+TEST(WorldTest, AnEntityTakesAnUnusedIdInPlaceOfItsOwn) {
+    World world({7});
+    const Entity first = world.create();
+    const Entity second = world.create();
+    const StableId drawn = *world.id(first);
+    ASSERT_TRUE(world.setId(first, 99));
+    EXPECT_EQ(*world.id(first), 99U);
+    EXPECT_EQ(*world.find(99), first);
+    EXPECT_FALSE(world.find(drawn));
+    EXPECT_TRUE(world.setId(first, 99));
+    EXPECT_FALSE(world.setId(second, 99));
+    EXPECT_FALSE(world.setId(second, 0));
+    ASSERT_TRUE(world.destroy(second));
+    EXPECT_FALSE(world.setId(second, 100));
+    expectValid(world);
+}
+
 TEST(WorldTest, ComponentsAreTypedValuesOfLivingEntities) {
     World world({1});
     const Entity entity = world.create();

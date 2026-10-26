@@ -87,6 +87,13 @@ class Enum:
     name: str
     members: list[tuple[str, int]]
     doc: str
+    cpp: str = ""
+    header: str = ""
+
+    def cpp_member(self, name: str) -> str:
+        return f"{self.cpp}::" + "".join(
+            p.capitalize() for p in name.split("_")
+        )
 
 
 @dataclass

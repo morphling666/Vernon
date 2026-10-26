@@ -1,4 +1,6 @@
 #include "editor.h"
+#include "api/prefab_instance.h"
+#include "api/scene_file.h"
 #include "editor/editor_camera.h"
 #include "editor/selection.h"
 #include "env.h"
@@ -13,7 +15,6 @@
 #include "scene/imported_scene.h"
 #include "scene/mesh_build.h"
 #include "scene/model.h"
-#include "scene/model_asset_providers.h"
 #include "scene/render_proxies.h"
 #include "scene/render_records.h"
 #include "utils/format.hpp"
@@ -29,7 +30,8 @@ namespace {
 // The viewport's size until its window reports one.
 constexpr std::array<u32, 2> initial_viewport_extent{1280, 720};
 
-const std::string robot_description_suffix = ".urdf";
+const std::string scene_file_suffix = ".scene.json";
+const std::string untitled_scene = "scenes/untitled.scene.json";
 
 MaterialRef checkerTileMaterial() {
     ImportedMaterial material{"checker tile", render::material::phongLitMaterial(), {}};
@@ -39,9 +41,10 @@ MaterialRef checkerTileMaterial() {
         buildMaterial(material).expect("the checker tile builds"));
 }
 
-/// A static 10 m checker-tiled ground whose top faces +z at `height`.
+/// A static 10 m checker-tiled ground whose top faces +z at `height`, transient.
 void spawnGround(world::World &world, f64 height) {
     const world::Entity ground = spawnPart(world, "ground", world::Entity{}, utils::RigidTransform<f64, 3>{});
+    world.set(ground, world::Transient{}).expect("the ground is alive");
     world
         .set(ground, physics::Collider{geometry::Box3f(Eigen::Vector3f(10, 10, 4),
                                                        Eigen::Vector3f(0, 0, static_cast<f32>(height) - 2.0F)),
@@ -62,57 +65,35 @@ void spawnGround(world::World &world, f64 height) {
     world.set(plane, MeshRenderer{mesh.entity(), {{0, material.entity()}}}).expect("the plane is alive");
 }
 
-/// Spawns the model file at `path` into the world.
-void loadModelFile(world::World &world, const std::string &path) {
-    auto prefab = importModel(path);
-    if (!prefab) {
-        VLogging.getLogger("Editor").VError("cannot load {}: {}", path, prefab.unwrap_err());
+void createShape(world::World &world, const ProceduralMesh &shape) {
+    const world::Entity entity = spawnPart(world, "geometry", {}, utils::RigidTransform<f64, 3>{});
+    auto mesh = spawnProceduralMesh(world, "geometry", entity, shape);
+    if (!mesh) {
+        world.destroy(entity).expect("a new part is alive");
+        VLogging.getLogger("Editor").VError("cannot create the shape: {}", mesh.unwrap_err());
         return;
     }
-    if (auto spawned = spawn(world, *prefab.unwrap()); !spawned) {
-        VLogging.getLogger("Editor").VError("cannot load {}: {}", path, spawned.unwrap_err());
-    }
+    world.set(entity, MeshRenderer{mesh.unwrap().entity(), {}}).expect("a new part is alive");
 }
 
-void createShape(world::World &world, BasicObjectType type) {
-    geometry::SurfaceMesh shape;
-    switch (type) {
-    case BasicObjectType::MeshPlane:
-        shape = geometry::planeMesh();
-        break;
-    case BasicObjectType::MeshSphere:
-        shape = geometry::sphereMesh();
-        break;
-    case BasicObjectType::MeshCone:
-        shape = geometry::coneMesh(0.2F);
-        break;
-    case BasicObjectType::MeshCube:
-        shape = geometry::boxMesh();
-        break;
-    case BasicObjectType::MeshCylinder:
-        shape = geometry::cylinderMesh();
-        break;
-    case BasicObjectType::MeshCapsule:
-        shape = geometry::capsuleMesh(1.0F, 0.2F);
-        break;
-    case BasicObjectType::MeshArrow:
-        shape = geometry::arrowMesh();
-        break;
-    case BasicObjectType::MeshDoubleArrow:
-        shape = geometry::doubleArrowMesh();
-        break;
-    case BasicObjectType::MeshTorus:
-        shape = geometry::torusMesh();
-        break;
-    }
-    const world::Entity entity = spawnPart(world, "geometry", {}, utils::RigidTransform<f64, 3>{});
-    const Mesh mesh = Mesh::spawn(world, "geometry", entity, buildGeometry(std::move(shape)).expect("shapes build"))
-                          .expect("a new part is alive");
-    world.set(entity, MeshRenderer{mesh.entity(), {}}).expect("a new part is alive");
+bool isSceneFile(const std::string &path) {
+    return path.size() > scene_file_suffix.size() &&
+           path.compare(path.size() - scene_file_suffix.size(), scene_file_suffix.size(), scene_file_suffix) == 0;
 }
 
-bool isRobotDescription(const std::string &path) {
-    return std::filesystem::path(path).extension().string() == robot_description_suffix;
+/// Destroys what a scene file saves, the entities neither transient nor owned, with what they own.
+void clearScene(world::World &world) {
+    std::vector<world::Entity> saved;
+    for (const world::Entity entity : world.entities()) {
+        if (!world.has<world::Transient>(entity) && !world.has<world::OwnedBy>(entity)) {
+            saved.push_back(entity);
+        }
+    }
+    for (const world::Entity entity : saved) {
+        if (world.alive(entity)) {
+            world.destroy(entity).expect("a saved entity is alive");
+        }
+    }
 }
 
 /// A tree node per placed entity under `entity`, which is placed, through `world::OwnedBy`.
@@ -146,9 +127,11 @@ EditorSystem::EditorSystem(world::World &world, EditorViewport &viewport, Simula
                            world::Entity camera, world::Entity editor)
     : viewport_(viewport), simulation_(simulation), camera_(camera), editor_(editor),
       inputs_(world.eventCursor<ui::ViewportInput>()), shapes_(world.eventCursor<CreateShape>()),
-      files_(world.eventCursor<OpenFile>()), selections_(world.eventCursor<SelectEntity>()),
-      gizmos_(world.eventCursor<SetGizmo>()), drags_(world.eventCursor<GizmoDragged>()),
-      edits_(world.eventCursor<TransformEdited>()) {}
+      files_(world.eventCursor<OpenFile>()), saves_(world.eventCursor<SaveScene>()),
+      saves_as_(world.eventCursor<SaveSceneAs>()), save_as_edits_(world.eventCursor<SaveAsEdited>()),
+      save_as_closes_(world.eventCursor<CloseSaveAs>()), demos_(world.eventCursor<OpenDemo>()),
+      selections_(world.eventCursor<SelectEntity>()), gizmos_(world.eventCursor<SetGizmo>()),
+      drags_(world.eventCursor<GizmoDragged>()), edits_(world.eventCursor<TransformEdited>()) {}
 
 Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Clock &clock) {
     if (const f64 speed = world.get<EditorState>(editor_).expect("the editor keeps its state").get().orbit_speed;
@@ -163,21 +146,54 @@ Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Cl
             handled = viewportInput(world, input, clock.real_step.count());
         }
     });
-    world.events(shapes_, [&](const CreateShape &shape) { createShape(world, shape.type); });
-    world.events(files_, [&](const OpenFile &file) {
-        // TODO: load the opened description; every description loads the little dog for now.
-        if (isRobotDescription(file.path)) {
-            simulation_.add(std::make_unique<LittleDog>(world));
-            spawnGround(world, -0.146);
-        } else {
-            loadModelFile(world, file.path);
+    world.events(shapes_, [&](const CreateShape &shape) { createShape(world, shape.mesh); });
+    world.events(files_, [&](const OpenFile &file) { open(world, file.path); });
+    world.events(saves_, [&](const SaveScene &) {
+        EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+        if (!state.scene_file) {
+            state.saving_as = untitled_scene;
+            setState(world, std::move(state));
+        } else if (auto saved = save(world, *state.scene_file); !saved) {
+            VLogging.getLogger("Editor").VError("{}", saved.unwrap_err());
         }
+    });
+    world.events(saves_as_, [&](const SaveSceneAs &) {
+        EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+        state.saving_as = state.scene_file.value_or(untitled_scene);
+        setState(world, std::move(state));
+    });
+    world.events(save_as_edits_, [&](const SaveAsEdited &edited) {
+        EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+        state.saving_as = edited.path;
+        setState(world, std::move(state));
+    });
+    world.events(save_as_closes_, [&](const CloseSaveAs &closed) {
+        EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+        if (!state.saving_as) {
+            return;
+        }
+        if (closed.save) {
+            // A failed save keeps the window, so the path can be corrected.
+            if (auto saved = save(world, *state.saving_as); !saved) {
+                VLogging.getLogger("Editor").VError("{}", saved.unwrap_err());
+                return;
+            }
+            state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+        }
+        state.saving_as = none;
+        setState(world, std::move(state));
+    });
+    world.events(demos_, [&](const OpenDemo &) {
+        auto dog = std::make_unique<LittleDog>(world);
+        world.set(dog->root(), world::Transient{}).expect("the robot is alive");
+        simulation_.add(std::move(dog));
+        spawnGround(world, -0.146);
     });
     world.events(selections_, [&](const SelectEntity &selected) { select(world, {selected.entity}); });
     world.events(gizmos_, [&](const SetGizmo &gizmo) {
         EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
         state.gizmo = gizmo.operation;
-        world.set(editor_, state).expect("the editor is alive");
+        setState(world, std::move(state));
     });
     world.events(drags_, [&](const GizmoDragged &dragged) { dragEntities(world, selection(world), dragged.drag); });
     world.events(edits_, [&](const TransformEdited &edited) {
@@ -186,6 +202,48 @@ Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Cl
         }
     });
     return handled;
+}
+
+void EditorSystem::open(world::World &world, const std::string &path) {
+    if (!isSceneFile(path)) {
+        if (auto spawned = api::spawnFileInstance(world, path, world::Entity{}); !spawned) {
+            VLogging.getLogger("Editor").VError("cannot open {}: {}", path, spawned.unwrap_err());
+        }
+        return;
+    }
+    clearScene(world);
+    EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+    state.scene_file = none;
+    if (auto read = api::readSceneFile(world, path); !read) {
+        VLogging.getLogger("Editor").VError("{}", read.unwrap_err());
+    } else {
+        state.scene_file = path;
+    }
+    setState(world, std::move(state));
+}
+
+Result<Unit, std::string> EditorSystem::save(world::World &world, const std::string &path) {
+    std::filesystem::path file(path);
+    if (file.is_relative()) {
+        file = std::filesystem::path(vernon_base_dir) / file;
+    }
+    std::error_code error;
+    std::filesystem::create_directories(file.parent_path(), error);
+    if (error) {
+        return Err(utils::format("cannot make the directory of {}: {}", file.string(), error.message()));
+    }
+    auto written = api::writeSceneFile(world, file);
+    if (!written) {
+        return written;
+    }
+    EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+    state.scene_file = file.lexically_normal().generic_string();
+    setState(world, std::move(state));
+    return Ok(unit);
+}
+
+void EditorSystem::setState(world::World &world, EditorState state) {
+    world.set(editor_, std::move(state)).expect("the editor is alive");
 }
 
 Result<Unit, std::string> EditorSystem::viewportInput(world::World &world, const ui::ViewportInput &input,
@@ -290,9 +348,8 @@ Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
     if (const ui::Ui::Scope toolbar = ui.window("ToolBar", toolbar_options)) {
         if (const ui::Ui::Scope menu_bar = ui.menuBar()) {
             if (const ui::Ui::Scope file = ui.menu("File")) {
-                ui.menuItem("Open", "Ctrl+O", none);
-                ui.menuItem("Save", "Ctrl+S", none);
-                ui.menuItem("Save as", "", none);
+                ui.menuItem("Save", "", ui::Message(SaveScene{}));
+                ui.menuItem("Save as", "", ui::Message(SaveSceneAs{}));
             }
             {
                 const ui::Ui::Scope edit = ui.menu("Edit");
@@ -300,18 +357,23 @@ Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
             {
                 const ui::Ui::Scope view = ui.menu("View");
             }
+            if (const ui::Ui::Scope demo = ui.menu("Demo")) {
+                ui.menuItem("LittleDog", "", ui::Message(OpenDemo{}));
+            }
             if (const ui::Ui::Scope help = ui.menu("Help")) {
                 ui.menuItem("Version", "", none);
             }
         }
-        for (const auto &[label, type] :
-             {std::pair{"Cube", BasicObjectType::MeshCube}, std::pair{"Sphere", BasicObjectType::MeshSphere},
-              std::pair{"Plane", BasicObjectType::MeshPlane}, std::pair{"Cylinder", BasicObjectType::MeshCylinder},
-              std::pair{"Capsule", BasicObjectType::MeshCapsule}, std::pair{"Cone", BasicObjectType::MeshCone},
-              std::pair{"Arrow", BasicObjectType::MeshArrow},
-              std::pair{"DoubleArrow", BasicObjectType::MeshDoubleArrow},
-              std::pair{"Torus", BasicObjectType::MeshTorus}}) {
-            ui.button(label, label, CreateShape{type});
+        for (const auto &[label, shape] :
+             {std::pair{"Cube", proceduralMesh(MeshShape::Box)}, std::pair{"Sphere", proceduralMesh(MeshShape::Sphere)},
+              std::pair{"Plane", proceduralMesh(MeshShape::Plane)},
+              std::pair{"Cylinder", proceduralMesh(MeshShape::Cylinder)},
+              std::pair{"Capsule", proceduralMesh(MeshShape::Capsule)},
+              std::pair{"Cone", ProceduralMesh{MeshShape::Cone, {0.2F, 1.0F}}},
+              std::pair{"Arrow", proceduralMesh(MeshShape::Arrow)},
+              std::pair{"DoubleArrow", proceduralMesh(MeshShape::DoubleArrow)},
+              std::pair{"Torus", proceduralMesh(MeshShape::Torus)}}) {
+            ui.button(label, label, CreateShape{shape});
             ui.sameLine();
         }
         for (const auto &[label, operation] :
@@ -342,7 +404,8 @@ Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
     }
 
     if (const ui::Ui::Scope assets = ui.window("Assets")) {
-        ui.fileBrowser("Browser", vernon_base_dir, {".obj", ".stl", ".gltf", ".glb", ".urdf", ".sdf"},
+        ui.fileBrowser("Browser", vernon_base_dir,
+                       {".obj", ".stl", ".gltf", ".glb", ".urdf", ".sdf", scene_file_suffix},
                        [](const std::filesystem::path &path) { return ui::Message(OpenFile{path.string()}); });
     }
 
@@ -350,6 +413,16 @@ Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
     if (const ui::Ui::Scope property = ui.window("Property")) {
         if (!selected.empty()) {
             inspect(world, ui, selected.back());
+        }
+    }
+
+    if (state.saving_as) {
+        if (const ui::Ui::Scope window = ui.window("Save Scene As")) {
+            ui.inputText("path", "Path", *state.saving_as,
+                         [](const std::string &path) { return ui::Message(SaveAsEdited{path}); });
+            ui.button("save", "Save", CloseSaveAs{true});
+            ui.sameLine();
+            ui.button("cancel", "Cancel", CloseSaveAs{false});
         }
     }
 
@@ -397,6 +470,7 @@ RobotSim::RobotSim(bool vsync)
                                                      Eigen::Vector3d(0, 0, 1), Eigen::Vector3d::UnitZ())
                                      .expect("the camera looks across up")
                                      .entity();
+    world_.set(camera, world::Transient{}).expect("the camera is alive");
     const world::Entity editor = world_.create();
     editor_ = editor;
     world_.set(editor, world::Transient{}).expect("the editor is alive");

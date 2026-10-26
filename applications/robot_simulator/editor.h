@@ -6,6 +6,7 @@
 #include "editor/inspector.h"
 #include "editor/transform_gizmo.h"
 #include "editor/viewport.h"
+#include "scene/procedural_mesh.h"
 #include "world/owned_by.h"
 #include "world/schedule.h"
 #include "world/world.h"
@@ -17,18 +18,6 @@ namespace robotics {
 class Robot;
 }
 
-enum class BasicObjectType {
-    MeshPlane,
-    MeshCube,
-    MeshSphere,
-    MeshCylinder,
-    MeshCapsule,
-    MeshCone,
-    MeshArrow,
-    MeshDoubleArrow,
-    MeshTorus
-};
-
 /// What the editor's view shows and its systems change, on the editor's own entity. The entity's `TimeControl` runs
 /// the game clock while the editor simulates and pauses it while it edits; while simulating the editor takes no edits,
 /// and the viewport's keys only stop the simulation.
@@ -36,16 +25,34 @@ struct EditorState {
     GizmoOperation gizmo{GizmoOperation::Translate};
     /// Radians per second of the real clock the camera circles its focus by, whether or not the editor simulates.
     f64 orbit_speed{};
+    /// The scene file Save writes, once the scene was opened from or saved to one.
+    Option<std::string> scene_file;
+    /// The path the Save as window edits, while it shows; a relative one is under the project's directory.
+    Option<std::string> saving_as;
 };
 
 /// The messages of the editor's view.
 struct CreateShape {
-    BasicObjectType type;
+    ProceduralMesh mesh;
 };
-/// A model file to spawn, or a robot description to simulate.
+/// A model or URDF file to place as a prefab instance, or a scene file to open in place of the saved entities.
 struct OpenFile {
     std::string path;
 };
+/// Writes the scene to its file, or asks for one as `SaveSceneAs` does.
+struct SaveScene {};
+/// Shows the Save as window.
+struct SaveSceneAs {};
+struct SaveAsEdited {
+    std::string path;
+};
+/// Closes the Save as window, writing the scene to its path when `save`.
+struct CloseSaveAs {
+    bool save;
+};
+/// Spawns the walking LittleDog on a checker ground. Its controller and its ground's material have no saved source,
+/// so both are transient.
+struct OpenDemo {};
 struct SelectEntity {
     world::Entity entity;
 };
@@ -87,9 +94,9 @@ private:
     std::vector<std::unique_ptr<robotics::Robot>> robots_;
 };
 
-/// Applies the messages of the editor's view and the input of its viewport: it spawns shapes and models, loads the
-/// robot of an opened description into the simulation, edits and selects entities, flies the camera on the real clock,
-/// and starts and stops the simulation. It spawns, so it is structural.
+/// Applies the messages of the editor's view and the input of its viewport: it spawns shapes and prefab instances,
+/// opens and saves scene files, spawns the demo robot into the simulation, edits and selects entities, flies the camera
+/// on the real clock, and starts and stops the simulation. It spawns, so it is structural.
 class EditorSystem : public world::System<EditorSystem, world::Structural> {
 public:
     EditorSystem(world::World &world, EditorViewport &viewport, SimulationSystem &simulation, world::Entity camera,
@@ -97,6 +104,10 @@ public:
     Result<Unit, std::string> run(world::World &world, const world::Clock &clock);
 
 private:
+    void open(world::World &world, const std::string &path);
+    /// Writes the scene to `path`, a relative one under the project's directory, and makes it the scene's file.
+    Result<Unit, std::string> save(world::World &world, const std::string &path);
+    void setState(world::World &world, EditorState state);
     Result<Unit, std::string> viewportInput(world::World &world, const ui::ViewportInput &input, f64 real_step);
     /// The entity drawn under the input's pointer.
     Result<Option<world::Entity>, std::string> entityAt(const ui::ViewportInput &input);
@@ -108,6 +119,11 @@ private:
     world::EventCursor<ui::ViewportInput> inputs_;
     world::EventCursor<CreateShape> shapes_;
     world::EventCursor<OpenFile> files_;
+    world::EventCursor<SaveScene> saves_;
+    world::EventCursor<SaveSceneAs> saves_as_;
+    world::EventCursor<SaveAsEdited> save_as_edits_;
+    world::EventCursor<CloseSaveAs> save_as_closes_;
+    world::EventCursor<OpenDemo> demos_;
     world::EventCursor<SelectEntity> selections_;
     world::EventCursor<SetGizmo> gizmos_;
     world::EventCursor<GizmoDragged> drags_;
@@ -143,7 +159,7 @@ public:
     explicit RobotSim(bool vsync = true);
     ~RobotSim() override;
 
-    /// Opens the file in the next update, as the Assets browser does.
+    /// Opens the model, URDF or scene file in the next update, as the Assets browser does.
     void open(std::string path) { world_.publish(OpenFile{std::move(path)}); }
     /// Starts or stops the simulation from the next update, as Y and U do.
     void simulate(bool on);

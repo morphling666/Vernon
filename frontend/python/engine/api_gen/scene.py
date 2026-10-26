@@ -80,7 +80,22 @@ def _enum_codecs(enum: Enum) -> str:
         for name, _ in enum.members
     )
     expected = ", ".join(f'\\"{name}\\"' for name, _ in enum.members)
-    return (
+    # The C++ enum's members equal the C enum's (vernon_api_thunks.cpp
+    # asserts it), and reading the C enum accepts only its members.
+    wrapper = ""
+    if enum.cpp:
+        wrapper = (
+            f"void writeValue(SceneWriter &out, {enum.cpp} value) "
+            f"{{ writeValue(out, static_cast<{c}>(value)); }}\n\n"
+            "Result<Unit, std::string> readValue(SceneReader &in, "
+            f"{JSON}value, {enum.cpp} &out) {{\n"
+            f"{c} read_value{{}};\n"
+            "auto read = readValue(in, value, read_value);\n"
+            "if (!read) { return read; }\n"
+            f"out = static_cast<{enum.cpp}>(read_value);\n"
+            "return Ok(unit);\n}\n\n"
+        )
+    return wrapper + (
         f"void writeValue(SceneWriter &out, {c} value) {{\n"
         f"switch (value) {{\n{cases}}}\n"
         f'out.fail(utils::format("{{}} is no {enum.name}", '
@@ -157,12 +172,12 @@ def _struct_codecs(struct: Struct) -> str:
 def _declarations(enums: list[Enum], structs: list[Struct]) -> str:
     out = []
     for enum in enums:
-        c = f"{C_PREFIX}{enum.name}"
-        out.append(f"void writeValue(SceneWriter &out, {c} value);\n")
-        out.append(
-            f"Result<Unit, std::string> readValue(SceneReader &in, "
-            f"{JSON}value, {c} &out);\n"
-        )
+        for t in [f"{C_PREFIX}{enum.name}"] + ([enum.cpp] if enum.cpp else []):
+            out.append(f"void writeValue(SceneWriter &out, {t} value);\n")
+            out.append(
+                f"Result<Unit, std::string> readValue(SceneReader &in, "
+                f"{JSON}value, {t} &out);\n"
+            )
     for struct in structs:
         names = [f"{C_PREFIX}{struct.name}"]
         if struct.cpp:
@@ -196,7 +211,9 @@ def _descriptor(component: Component) -> str:
         "world::Entity entity) -> Result<Unit, std::string> {\n"
         f"{cpp} row{{}};\n"
         + _read_fields(component.fields, "row", c_struct=False)
-        + "return in.set(world, entity, std::move(row));\n},\n},\n"
+        + "return in.set(world, entity, std::move(row));\n},\n"
+        "[](world::World &world, world::Entity entity) { "
+        f"return world.remove<{cpp}>(entity); }},\n}},\n"
     )
 
 
@@ -204,7 +221,8 @@ def emit(api: Api, source: str) -> str:
     enums, structs = reachable(api)
     includes: list[str] = []
     for item in (
-        [s.convert for s in structs]
+        [e.header for e in enums]
+        + [s.convert for s in structs]
         + [s.header for s in structs]
         + [c.header for c in saved(api)]
     ):

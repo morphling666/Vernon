@@ -173,6 +173,9 @@ public:
     /// Three numbers the user edits; `edited` makes the message from the edited value.
     void inputFloat3(std::string_view key, std::string_view label, const Eigen::Vector3f &value,
                      const std::function<Message(const Eigen::Vector3f &)> &edited);
+    /// A line of text the user edits; `edited` makes the message from the text after each change.
+    void inputText(std::string_view key, std::string_view label, const std::string &value,
+                   const std::function<Message(const std::string &)> &edited);
     /// `image`, filling the rest of its window, whose input goes to the view's world as `ViewportInput`s keyed by
     /// `key`; an invalid image shows nothing but still takes input. A press on it holds it until every button is up.
     /// Returns the screen rectangle it fills; none while hidden. It is no ImGui item, so elements drawn over it with
@@ -186,8 +189,8 @@ public:
     /// Puts the next element on the line of the last one.
     void sameLine();
     /// Buttons for the parent and subdirectories of a directory the user walks, starting at `root`, and for its files
-    /// with one of `suffixes` (as ".obj"); `chosen` makes the message from a clicked file's path. The host keeps the
-    /// directory shown by `key`.
+    /// whose names end in one of `suffixes` (as ".obj" or ".scene.json"); `chosen` makes the message from a clicked
+    /// file's path. The host keeps the directory shown by `key`.
     void fileBrowser(std::string_view key, const std::filesystem::path &root, const std::vector<std::string> &suffixes,
                      const std::function<Message(const std::filesystem::path &)> &chosen);
 

@@ -33,6 +33,8 @@ struct MaterialResource {
 /// unplaced entity, or one whose mesh is no record, draws nothing; a slot without a material record draws the default
 /// lit material.
 struct MeshRenderer {
+    static constexpr std::string_view type_name = "vernon:MeshRenderer";
+
     world::Entity mesh;
     std::map<u32, world::Entity> materials;
 };
@@ -40,6 +42,8 @@ struct MeshRenderer {
 /// Draws the entity's renderer once per transform, each relative to the entity's `WorldFromLocal`, instead of once at
 /// it; no transforms draw nothing. Every instance shares the renderer's materials and selection.
 struct MeshInstances {
+    static constexpr std::string_view type_name = "vernon:MeshInstances";
+
     std::vector<SpaceTransform> transforms;
 };
 

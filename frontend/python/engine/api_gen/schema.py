@@ -218,7 +218,8 @@ class _Parser:
         )
         doc = _class_doc(node)
         if kind == "enum":
-            self.enum(node, doc)
+            call = decorator if isinstance(decorator, ast.Call) else None
+            self.enum(node, call, doc)
         elif kind == "struct":
             call = decorator if isinstance(decorator, ast.Call) else None
             self.struct(node, call, doc)
@@ -227,7 +228,7 @@ class _Parser:
         else:
             raise self.error(node, f"{node.name}: unknown decorator")
 
-    def enum(self, node: ast.ClassDef, doc: str) -> None:
+    def enum(self, node: ast.ClassDef, call: ast.Call | None, doc: str) -> None:
         members = []
         for item in _body(node):
             if _docstring(item) is not None:
@@ -243,7 +244,13 @@ class _Parser:
             members.append((item.targets[0].id, item.value.value))
         if not members:
             raise self.error(node, f"enum {node.name} has no members")
-        declared = Enum(node.name, members, doc)
+        cpp = header = ""
+        if call is not None:
+            cpp = _keyword(self, call, "cpp", str, default="")
+            header = _keyword(self, call, "header", str, default="")
+        if bool(cpp) != bool(header):
+            raise self.error(node, f"{node.name}: cpp and header come together")
+        declared = Enum(node.name, members, doc, cpp, header)
         self.enums.append(declared)
         self.declare(node, node.name, Type(node.name, enum=declared))
 
@@ -311,7 +318,7 @@ class _Parser:
                 raise self.error(
                     node,
                     f"{node.name}.{member.name}: a component field holds "
-                    "builtins, handles and structs of a C++ type",
+                    "builtins, handles, and enums and structs of a C++ type",
                 )
         self.components.append(
             Component(
@@ -422,7 +429,9 @@ def _parts(t: Type) -> list[Type]:
 
 
 def _has_cpp_type(t: Type) -> bool:
-    return t.kind != "enum" and not (t.kind == "struct" and not t.struct.cpp)
+    if t.kind == "enum":
+        return bool(t.enum.cpp)
+    return not (t.kind == "struct" and not t.struct.cpp)
 
 
 def _class_doc(node: ast.ClassDef | ast.FunctionDef) -> str:

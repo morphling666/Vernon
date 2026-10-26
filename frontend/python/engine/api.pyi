@@ -37,6 +37,19 @@ class TransformKind(enum.Enum):
     vector_scale = 2
     affine = 3
 
+class MeshShape(enum.Enum):
+    """A generator of procedural mesh geometry."""
+
+    plane = 0
+    box = 1
+    sphere = 2
+    cylinder = 3
+    cone = 4
+    capsule = 5
+    torus = 6
+    arrow = 7
+    double_arrow = 8
+
 class Transform:
     """A transform between two spaces, mapping p to linear * p + translation.
     Fields its kind does not use are zero when read and ignored when written."""
@@ -97,6 +110,21 @@ class Sunlight:
     def __init__(self, *, radiance: Sequence[float]) -> None: ...
     radiance: list[float]
 
+class MeshRenderer:
+    """Draws the mesh record mesh where the entity's WorldFromLocal places
+    it, with a material record per slot. An unplaced entity, or one whose
+    mesh is no record, draws nothing; a slot without a material record draws
+    the default lit material."""
+    def __init__(self, *, mesh: Entity) -> None: ...
+    mesh: Entity
+
+class ProceduralMesh:
+    """What a mesh record's geometry is generated from; loading a scene
+    builds the geometry of each record that has one. Setting it does not
+    rebuild the geometry."""
+    def __init__(self, *, shape: MeshShape) -> None: ...
+    shape: MeshShape
+
 class TimeControl:
     """How the game clock of the schedule pointed at the entity follows the
     real clock: by scale times the real step, or not at all while paused. The
@@ -104,6 +132,14 @@ class TimeControl:
     def __init__(self, *, scale: float, paused: bool) -> None: ...
     scale: float
     paused: bool
+
+class PrefabInstance:
+    """Places a prefab: what spawning it made under the entity are its parts,
+    which a scene file does not save but spawns again on loading, keeping its
+    edits to them. import_model makes one; setting it spawns nothing. Exactly
+    one of asset and path is set."""
+    def __init__(self, *, fixed_base: bool) -> None: ...
+    fixed_base: bool
 
 def world_create() -> World:
     """An empty world."""
@@ -131,9 +167,19 @@ def spawn_part(
     world space and unowned for none."""
 
 def import_model(world: World, path: str, parent: Entity) -> Entity:
-    """Places the model file's nodes, each an entity owned by its parent
-    node, with their meshes and materials; the roots sit in parent's space
-    and are owned by it. Returns the first root. Animations are not played."""
+    """A prefab instance of the model file, named as the file, in parent's
+    space and owned by it: its nodes are entities owned by what they are
+    attached to, with their meshes and materials, and the roots sit in the
+    instance's space. A URDF file is a simulated robot with a free base.
+    Animations are not played."""
+
+def scene_save(world: World, path: str) -> None:
+    """Writes the world's entities, but those tagged Transient and what they
+    own, with their saved components to the scene file at path."""
+
+def scene_load(path: str) -> World:
+    """A world of the entities the scene file at path holds, keeping their
+    ids, with their saved components."""
 
 def look_at(
     eye: Sequence[float], focus: Sequence[float], up: Sequence[float]
@@ -231,6 +277,73 @@ def sunlight_has(world: World, entity: Entity) -> bool:
 def sunlight_remove(world: World, entity: Entity) -> None:
     """Removes the entity's Sunlight if it has one."""
 
+def mesh_renderer_get(world: World, entity: Entity) -> MeshRenderer:
+    """The entity's MeshRenderer."""
+
+def mesh_renderer_set(
+    world: World, entity: Entity, value: MeshRenderer
+) -> None:
+    """Sets the entity's MeshRenderer, adding it with defaults for any other
+    field."""
+
+def mesh_renderer_get_materials(
+    world: World, entity: Entity
+) -> dict[int, Entity]:
+    """The materials of the entity's MeshRenderer."""
+
+def mesh_renderer_set_materials(
+    world: World, entity: Entity, materials: dict[int, Entity]
+) -> None:
+    """Sets the materials of the entity's MeshRenderer, adding it with
+    defaults for any other field."""
+
+def mesh_renderer_has(world: World, entity: Entity) -> bool:
+    """Whether the entity has a MeshRenderer."""
+
+def mesh_renderer_remove(world: World, entity: Entity) -> None:
+    """Removes the entity's MeshRenderer if it has one."""
+
+def procedural_mesh_get(world: World, entity: Entity) -> ProceduralMesh:
+    """The entity's ProceduralMesh."""
+
+def procedural_mesh_set(
+    world: World, entity: Entity, value: ProceduralMesh
+) -> None:
+    """Sets the entity's ProceduralMesh, adding it with defaults for any
+    other field."""
+
+def procedural_mesh_get_parameters(world: World, entity: Entity) -> list[float]:
+    """The parameters of the entity's ProceduralMesh."""
+
+def procedural_mesh_set_parameters(
+    world: World, entity: Entity, parameters: Sequence[float]
+) -> None:
+    """Sets the parameters of the entity's ProceduralMesh, adding it with
+    defaults for any other field."""
+
+def procedural_mesh_has(world: World, entity: Entity) -> bool:
+    """Whether the entity has a ProceduralMesh."""
+
+def procedural_mesh_remove(world: World, entity: Entity) -> None:
+    """Removes the entity's ProceduralMesh if it has one."""
+
+def mesh_instances_get_transforms(
+    world: World, entity: Entity
+) -> list[Transform]:
+    """The transforms of the entity's MeshInstances."""
+
+def mesh_instances_set_transforms(
+    world: World, entity: Entity, transforms: Sequence[Transform]
+) -> None:
+    """Sets the transforms of the entity's MeshInstances, adding it with
+    defaults for any other field."""
+
+def mesh_instances_has(world: World, entity: Entity) -> bool:
+    """Whether the entity has a MeshInstances."""
+
+def mesh_instances_remove(world: World, entity: Entity) -> None:
+    """Removes the entity's MeshInstances if it has one."""
+
 def time_control_get(world: World, entity: Entity) -> TimeControl:
     """The entity's TimeControl."""
 
@@ -243,3 +356,32 @@ def time_control_has(world: World, entity: Entity) -> bool:
 
 def time_control_remove(world: World, entity: Entity) -> None:
     """Removes the entity's TimeControl if it has one."""
+
+def prefab_instance_get(world: World, entity: Entity) -> PrefabInstance:
+    """The entity's PrefabInstance."""
+
+def prefab_instance_set(
+    world: World, entity: Entity, value: PrefabInstance
+) -> None:
+    """Sets the entity's PrefabInstance, adding it with defaults for any
+    other field."""
+
+def prefab_instance_get_asset(world: World, entity: Entity) -> str:
+    """The asset of the entity's PrefabInstance."""
+
+def prefab_instance_set_asset(world: World, entity: Entity, asset: str) -> None:
+    """Sets the asset of the entity's PrefabInstance, adding it with defaults
+    for any other field."""
+
+def prefab_instance_get_path(world: World, entity: Entity) -> str:
+    """The path of the entity's PrefabInstance."""
+
+def prefab_instance_set_path(world: World, entity: Entity, path: str) -> None:
+    """Sets the path of the entity's PrefabInstance, adding it with defaults
+    for any other field."""
+
+def prefab_instance_has(world: World, entity: Entity) -> bool:
+    """Whether the entity has a PrefabInstance."""
+
+def prefab_instance_remove(world: World, entity: Entity) -> None:
+    """Removes the entity's PrefabInstance if it has one."""

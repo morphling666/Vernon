@@ -41,6 +41,16 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
         .value("similarity", VERNON_ENGINE_TRANSFORM_KIND_SIMILARITY)
         .value("vector_scale", VERNON_ENGINE_TRANSFORM_KIND_VECTOR_SCALE)
         .value("affine", VERNON_ENGINE_TRANSFORM_KIND_AFFINE);
+    nb::enum_<VernonEngineMeshShape>(module, "MeshShape", "A generator of procedural mesh geometry.")
+        .value("plane", VERNON_ENGINE_MESH_SHAPE_PLANE)
+        .value("box", VERNON_ENGINE_MESH_SHAPE_BOX)
+        .value("sphere", VERNON_ENGINE_MESH_SHAPE_SPHERE)
+        .value("cylinder", VERNON_ENGINE_MESH_SHAPE_CYLINDER)
+        .value("cone", VERNON_ENGINE_MESH_SHAPE_CONE)
+        .value("capsule", VERNON_ENGINE_MESH_SHAPE_CAPSULE)
+        .value("torus", VERNON_ENGINE_MESH_SHAPE_TORUS)
+        .value("arrow", VERNON_ENGINE_MESH_SHAPE_ARROW)
+        .value("double_arrow", VERNON_ENGINE_MESH_SHAPE_DOUBLE_ARROW);
     nb::class_<VernonEngineTransform>(module, "Transform",
                                       "A transform between two spaces, mapping p to linear * p + translation. Fields "
                                       "its kind does not use are zero when read and ignored when written.")
@@ -146,6 +156,27 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
             [](VernonEngineSunlight &self, const vernon::api::python::Vec3 &value) {
                 self.radiance = vernon::api::python::toVec3f(value);
             });
+    nb::class_<VernonEngineMeshRenderer>(
+        module, "MeshRenderer",
+        "Draws the mesh record mesh where the entity's WorldFromLocal places it, with a material record per slot. An "
+        "unplaced entity, or one whose mesh is no record, draws nothing; a slot without a material record draws the "
+        "default lit material.")
+        .def(
+            "__init__",
+            [](VernonEngineMeshRenderer *self, VernonEngineEntity mesh) { new (self) VernonEngineMeshRenderer{mesh}; },
+            nb::kw_only(), nb::arg("mesh"))
+        .def_rw("mesh", &VernonEngineMeshRenderer::mesh);
+    nb::class_<VernonEngineProceduralMesh>(
+        module, "ProceduralMesh",
+        "What a mesh record's geometry is generated from; loading a scene builds the geometry of each record that has "
+        "one. Setting it does not rebuild the geometry.")
+        .def(
+            "__init__",
+            [](VernonEngineProceduralMesh *self, VernonEngineMeshShape shape) {
+                new (self) VernonEngineProceduralMesh{shape};
+            },
+            nb::kw_only(), nb::arg("shape"))
+        .def_rw("shape", &VernonEngineProceduralMesh::shape);
     nb::class_<VernonEngineTimeControl>(
         module, "TimeControl",
         "How the game clock of the schedule pointed at the entity follows the real clock: by scale times the real "
@@ -158,6 +189,19 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
             nb::kw_only(), nb::arg("scale"), nb::arg("paused"))
         .def_rw("scale", &VernonEngineTimeControl::scale, "Not negative.")
         .def_rw("paused", &VernonEngineTimeControl::paused);
+    nb::class_<VernonEnginePrefabInstance>(
+        module, "PrefabInstance",
+        "Places a prefab: what spawning it made under the entity are its parts, which a scene file does not save but "
+        "spawns again on loading, keeping its edits to them. import_model makes one; setting it spawns nothing. "
+        "Exactly one of asset and path is set.")
+        .def(
+            "__init__",
+            [](VernonEnginePrefabInstance *self, bool fixed_base) {
+                new (self) VernonEnginePrefabInstance{fixed_base};
+            },
+            nb::kw_only(), nb::arg("fixed_base"))
+        .def_rw("fixed_base", &VernonEnginePrefabInstance::fixed_base,
+                "Whether an imported URDF's base is fixed rather than free.");
 
     module.def(
         "world_create",
@@ -226,8 +270,26 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
             return out;
         },
         nb::arg("world"), nb::arg("path"), nb::arg("parent"),
-        "Places the model file's nodes, each an entity owned by its parent node, with their meshes and materials; the "
-        "roots sit in parent's space and are owned by it. Returns the first root. Animations are not played.");
+        "A prefab instance of the model file, named as the file, in parent's space and owned by it: its nodes are "
+        "entities owned by what they are attached to, with their meshes and materials, and the roots sit in the "
+        "instance's space. A URDF file is a simulated robot with a free base. Animations are not played.");
+    module.def(
+        "scene_save",
+        [](const vernon::api::python::World &world, std::string_view path) {
+            vernon::api::python::check(vernon_engine_v0_scene_save(world.handle(), vernon::api::python::toC(path)));
+        },
+        nb::arg("world"), nb::arg("path"),
+        "Writes the world's entities, but those tagged Transient and what they own, with their saved components to the "
+        "scene file at path.");
+    module.def(
+        "scene_load",
+        [](std::string_view path) {
+            VernonEngineWorld out{};
+            vernon::api::python::check(vernon_engine_v0_scene_load(vernon::api::python::toC(path), &out));
+            return vernon::api::python::World(out);
+        },
+        nb::arg("path"),
+        "A world of the entities the scene file at path holds, keeping their ids, with their saved components.");
     module.def(
         "look_at",
         [](const vernon::api::python::Vec3 &eye, const vernon::api::python::Vec3 &focus,
@@ -446,6 +508,147 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
         },
         nb::arg("world"), nb::arg("entity"), "Removes the entity's Sunlight if it has one.");
     module.def(
+        "mesh_renderer_get",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            VernonEngineMeshRenderer out{};
+            vernon::api::python::check(vernon_engine_v0_mesh_renderer_get(world.handle(), entity, &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("entity"), "The entity's MeshRenderer.");
+    module.def(
+        "mesh_renderer_set",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity, const VernonEngineMeshRenderer &value) {
+            vernon::api::python::check(vernon_engine_v0_mesh_renderer_set(world.handle(), entity, &value));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("value"),
+        "Sets the entity's MeshRenderer, adding it with defaults for any other field.");
+    module.def(
+        "mesh_renderer_get_materials",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            auto items = vernon::api::python::readList<VernonEngineEntry_u32_Entity>(
+                [&](VernonEngineEntry_u32_Entity *buffer, uint64_t capacity, uint64_t *size) {
+                    return vernon_engine_v0_mesh_renderer_get_materials(world.handle(), entity, buffer, capacity, size);
+                });
+            std::map<vernon::u32, VernonEngineEntity> values;
+            for (const auto &item : items) {
+                values.emplace(item.key, item.value);
+            }
+            return values;
+        },
+        nb::arg("world"), nb::arg("entity"), "The materials of the entity's MeshRenderer.");
+    module.def(
+        "mesh_renderer_set_materials",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity,
+           const std::map<vernon::u32, VernonEngineEntity> &materials) {
+            const auto materials_items = vernon::api::python::toItems<VernonEngineEntry_u32_Entity>(
+                materials, [](const std::pair<const vernon::u32, VernonEngineEntity> &entry) {
+                    return VernonEngineEntry_u32_Entity{entry.first, entry.second};
+                });
+            vernon::api::python::check(vernon_engine_v0_mesh_renderer_set_materials(
+                world.handle(), entity, VernonEngineSpan_Entry_u32_Entity{materials_items.get(), materials.size()}));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("materials"),
+        "Sets the materials of the entity's MeshRenderer, adding it with defaults for any other field.");
+    module.def(
+        "mesh_renderer_has",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            bool out{};
+            vernon::api::python::check(vernon_engine_v0_mesh_renderer_has(world.handle(), entity, &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("entity"), "Whether the entity has a MeshRenderer.");
+    module.def(
+        "mesh_renderer_remove",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            vernon::api::python::check(vernon_engine_v0_mesh_renderer_remove(world.handle(), entity));
+        },
+        nb::arg("world"), nb::arg("entity"), "Removes the entity's MeshRenderer if it has one.");
+    module.def(
+        "procedural_mesh_get",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            VernonEngineProceduralMesh out{};
+            vernon::api::python::check(vernon_engine_v0_procedural_mesh_get(world.handle(), entity, &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("entity"), "The entity's ProceduralMesh.");
+    module.def(
+        "procedural_mesh_set",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity,
+           const VernonEngineProceduralMesh &value) {
+            vernon::api::python::check(vernon_engine_v0_procedural_mesh_set(world.handle(), entity, &value));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("value"),
+        "Sets the entity's ProceduralMesh, adding it with defaults for any other field.");
+    module.def(
+        "procedural_mesh_get_parameters",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            auto items = vernon::api::python::readList<float>([&](float *buffer, uint64_t capacity, uint64_t *size) {
+                return vernon_engine_v0_procedural_mesh_get_parameters(world.handle(), entity, buffer, capacity, size);
+            });
+            return items;
+        },
+        nb::arg("world"), nb::arg("entity"), "The parameters of the entity's ProceduralMesh.");
+    module.def(
+        "procedural_mesh_set_parameters",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity,
+           const std::vector<vernon::f32> &parameters) {
+            const auto parameters_items =
+                vernon::api::python::toItems<float>(parameters, [](const vernon::f32 &value) { return value; });
+            vernon::api::python::check(vernon_engine_v0_procedural_mesh_set_parameters(
+                world.handle(), entity, VernonEngineSpan_f32{parameters_items.get(), parameters.size()}));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("parameters"),
+        "Sets the parameters of the entity's ProceduralMesh, adding it with defaults for any other field.");
+    module.def(
+        "procedural_mesh_has",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            bool out{};
+            vernon::api::python::check(vernon_engine_v0_procedural_mesh_has(world.handle(), entity, &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("entity"), "Whether the entity has a ProceduralMesh.");
+    module.def(
+        "procedural_mesh_remove",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            vernon::api::python::check(vernon_engine_v0_procedural_mesh_remove(world.handle(), entity));
+        },
+        nb::arg("world"), nb::arg("entity"), "Removes the entity's ProceduralMesh if it has one.");
+    module.def(
+        "mesh_instances_get_transforms",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            auto items = vernon::api::python::readList<VernonEngineTransform>([&](VernonEngineTransform *buffer,
+                                                                                  uint64_t capacity, uint64_t *size) {
+                return vernon_engine_v0_mesh_instances_get_transforms(world.handle(), entity, buffer, capacity, size);
+            });
+            return items;
+        },
+        nb::arg("world"), nb::arg("entity"), "The transforms of the entity's MeshInstances.");
+    module.def(
+        "mesh_instances_set_transforms",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity,
+           const std::vector<VernonEngineTransform> &transforms) {
+            const auto transforms_items = vernon::api::python::toItems<VernonEngineTransform>(
+                transforms, [](const VernonEngineTransform &value) { return value; });
+            vernon::api::python::check(vernon_engine_v0_mesh_instances_set_transforms(
+                world.handle(), entity, VernonEngineSpan_Transform{transforms_items.get(), transforms.size()}));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("transforms"),
+        "Sets the transforms of the entity's MeshInstances, adding it with defaults for any other field.");
+    module.def(
+        "mesh_instances_has",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            bool out{};
+            vernon::api::python::check(vernon_engine_v0_mesh_instances_has(world.handle(), entity, &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("entity"), "Whether the entity has a MeshInstances.");
+    module.def(
+        "mesh_instances_remove",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            vernon::api::python::check(vernon_engine_v0_mesh_instances_remove(world.handle(), entity));
+        },
+        nb::arg("world"), nb::arg("entity"), "Removes the entity's MeshInstances if it has one.");
+    module.def(
         "time_control_get",
         [](const vernon::api::python::World &world, VernonEngineEntity entity) {
             VernonEngineTimeControl out{};
@@ -474,4 +677,66 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
             vernon::api::python::check(vernon_engine_v0_time_control_remove(world.handle(), entity));
         },
         nb::arg("world"), nb::arg("entity"), "Removes the entity's TimeControl if it has one.");
+    module.def(
+        "prefab_instance_get",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            VernonEnginePrefabInstance out{};
+            vernon::api::python::check(vernon_engine_v0_prefab_instance_get(world.handle(), entity, &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("entity"), "The entity's PrefabInstance.");
+    module.def(
+        "prefab_instance_set",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity,
+           const VernonEnginePrefabInstance &value) {
+            vernon::api::python::check(vernon_engine_v0_prefab_instance_set(world.handle(), entity, &value));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("value"),
+        "Sets the entity's PrefabInstance, adding it with defaults for any other field.");
+    module.def(
+        "prefab_instance_get_asset",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            return vernon::api::python::readStr([&](char *buffer, uint64_t capacity, uint64_t *size) {
+                return vernon_engine_v0_prefab_instance_get_asset(world.handle(), entity, buffer, capacity, size);
+            });
+        },
+        nb::arg("world"), nb::arg("entity"), "The asset of the entity's PrefabInstance.");
+    module.def(
+        "prefab_instance_set_asset",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity, std::string_view asset) {
+            vernon::api::python::check(
+                vernon_engine_v0_prefab_instance_set_asset(world.handle(), entity, vernon::api::python::toC(asset)));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("asset"),
+        "Sets the asset of the entity's PrefabInstance, adding it with defaults for any other field.");
+    module.def(
+        "prefab_instance_get_path",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            return vernon::api::python::readStr([&](char *buffer, uint64_t capacity, uint64_t *size) {
+                return vernon_engine_v0_prefab_instance_get_path(world.handle(), entity, buffer, capacity, size);
+            });
+        },
+        nb::arg("world"), nb::arg("entity"), "The path of the entity's PrefabInstance.");
+    module.def(
+        "prefab_instance_set_path",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity, std::string_view path) {
+            vernon::api::python::check(
+                vernon_engine_v0_prefab_instance_set_path(world.handle(), entity, vernon::api::python::toC(path)));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("path"),
+        "Sets the path of the entity's PrefabInstance, adding it with defaults for any other field.");
+    module.def(
+        "prefab_instance_has",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            bool out{};
+            vernon::api::python::check(vernon_engine_v0_prefab_instance_has(world.handle(), entity, &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("entity"), "Whether the entity has a PrefabInstance.");
+    module.def(
+        "prefab_instance_remove",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            vernon::api::python::check(vernon_engine_v0_prefab_instance_remove(world.handle(), entity));
+        },
+        nb::arg("world"), nb::arg("entity"), "Removes the entity's PrefabInstance if it has one.");
 }

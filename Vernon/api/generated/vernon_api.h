@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 #define VERNON_ENGINE_API_VERSION 0
-#define VERNON_ENGINE_API_SCHEMA_HASH "8cc747dcdebd042e4e063ae9b515528a0bd4a2fd74bf31af982cf61c3ef246a5"
+#define VERNON_ENGINE_API_SCHEMA_HASH "e03f24f69ce193e57cec0233099eab050155e75035107026e54cb8bf7d158cb7"
 
 /* Every function returns a status; after a failure, vernon_engine_v0_last_error reads why. */
 typedef enum VernonEngineStatus {
@@ -75,6 +75,19 @@ typedef enum VernonEngineTransformKind {
     VERNON_ENGINE_TRANSFORM_KIND_AFFINE = 3,
 } VernonEngineTransformKind;
 
+/* A generator of procedural mesh geometry. */
+typedef enum VernonEngineMeshShape {
+    VERNON_ENGINE_MESH_SHAPE_PLANE = 0,
+    VERNON_ENGINE_MESH_SHAPE_BOX = 1,
+    VERNON_ENGINE_MESH_SHAPE_SPHERE = 2,
+    VERNON_ENGINE_MESH_SHAPE_CYLINDER = 3,
+    VERNON_ENGINE_MESH_SHAPE_CONE = 4,
+    VERNON_ENGINE_MESH_SHAPE_CAPSULE = 5,
+    VERNON_ENGINE_MESH_SHAPE_TORUS = 6,
+    VERNON_ENGINE_MESH_SHAPE_ARROW = 7,
+    VERNON_ENGINE_MESH_SHAPE_DOUBLE_ARROW = 8,
+} VernonEngineMeshShape;
+
 /* A transform between two spaces, mapping p to linear * p + translation. Fields its kind does not use are zero when
  * read and ignored when written. */
 typedef struct VernonEngineTransform {
@@ -127,6 +140,19 @@ typedef struct VernonEngineSunlight {
     VernonEngineVec3f radiance;
 } VernonEngineSunlight;
 
+/* Draws the mesh record mesh where the entity's WorldFromLocal places it, with a material record per slot. An unplaced
+ * entity, or one whose mesh is no record, draws nothing; a slot without a material record draws the default lit
+ * material. */
+typedef struct VernonEngineMeshRenderer {
+    VernonEngineEntity mesh;
+} VernonEngineMeshRenderer;
+
+/* What a mesh record's geometry is generated from; loading a scene builds the geometry of each record that has one.
+ * Setting it does not rebuild the geometry. */
+typedef struct VernonEngineProceduralMesh {
+    VernonEngineMeshShape shape;
+} VernonEngineProceduralMesh;
+
 /* How the game clock of the schedule pointed at the entity follows the real clock: by scale times the real step, or not
  * at all while paused. The schedule reads it at the start of each run. */
 typedef struct VernonEngineTimeControl {
@@ -134,6 +160,38 @@ typedef struct VernonEngineTimeControl {
     double scale;
     bool paused;
 } VernonEngineTimeControl;
+
+/* Places a prefab: what spawning it made under the entity are its parts, which a scene file does not save but spawns
+ * again on loading, keeping its edits to them. import_model makes one; setting it spawns nothing. Exactly one of asset
+ * and path is set. */
+typedef struct VernonEnginePrefabInstance {
+    /* Whether an imported URDF's base is fixed rather than free. */
+    bool fixed_base;
+} VernonEnginePrefabInstance;
+
+/* A key and its value. */
+typedef struct VernonEngineEntry_u32_Entity {
+    uint32_t key;
+    VernonEngineEntity value;
+} VernonEngineEntry_u32_Entity;
+
+/* Borrowed for the call; data may be null for size 0. */
+typedef struct VernonEngineSpan_Entry_u32_Entity {
+    const VernonEngineEntry_u32_Entity *data;
+    uint64_t size;
+} VernonEngineSpan_Entry_u32_Entity;
+
+/* Borrowed for the call; data may be null for size 0. */
+typedef struct VernonEngineSpan_f32 {
+    const float *data;
+    uint64_t size;
+} VernonEngineSpan_f32;
+
+/* Borrowed for the call; data may be null for size 0. */
+typedef struct VernonEngineSpan_Transform {
+    const VernonEngineTransform *data;
+    uint64_t size;
+} VernonEngineSpan_Transform;
 
 /* The message of the calling thread's last failed call. Effects: read. */
 VernonEngineStatus vernon_engine_v0_last_error(char *buffer, uint64_t capacity, uint64_t *size);
@@ -162,10 +220,18 @@ VernonEngineStatus vernon_engine_v0_entity_find(VernonEngineWorld world, uint64_
 VernonEngineStatus vernon_engine_v0_spawn_part(VernonEngineWorld world, VernonEngineStr name, VernonEngineEntity parent,
                                                const VernonEngineTransform *parent_from_local, VernonEngineEntity *out);
 
-/* Places the model file's nodes, each an entity owned by its parent node, with their meshes and materials; the roots
- * sit in parent's space and are owned by it. Returns the first root. Animations are not played. Effects: write. */
+/* A prefab instance of the model file, named as the file, in parent's space and owned by it: its nodes are entities
+ * owned by what they are attached to, with their meshes and materials, and the roots sit in the instance's space. A
+ * URDF file is a simulated robot with a free base. Animations are not played. Effects: write. */
 VernonEngineStatus vernon_engine_v0_import_model(VernonEngineWorld world, VernonEngineStr path,
                                                  VernonEngineEntity parent, VernonEngineEntity *out);
+
+/* Writes the world's entities, but those tagged Transient and what they own, with their saved components to the scene
+ * file at path. Effects: io. */
+VernonEngineStatus vernon_engine_v0_scene_save(VernonEngineWorld world, VernonEngineStr path);
+
+/* A world of the entities the scene file at path holds, keeping their ids, with their saved components. Effects: io. */
+VernonEngineStatus vernon_engine_v0_scene_load(VernonEngineStr path, VernonEngineWorld *out);
 
 /* The rigid transform placing a camera at eye looking at focus, with up toward the image's top row. Effects: pure. */
 VernonEngineStatus vernon_engine_v0_look_at(const VernonEngineVec3d *eye, const VernonEngineVec3d *focus,
@@ -274,6 +340,66 @@ VernonEngineStatus vernon_engine_v0_sunlight_has(VernonEngineWorld world, Vernon
 /* Removes the entity's Sunlight if it has one. Effects: write. */
 VernonEngineStatus vernon_engine_v0_sunlight_remove(VernonEngineWorld world, VernonEngineEntity entity);
 
+/* The entity's MeshRenderer. Effects: read. */
+VernonEngineStatus vernon_engine_v0_mesh_renderer_get(VernonEngineWorld world, VernonEngineEntity entity,
+                                                      VernonEngineMeshRenderer *out);
+
+/* Sets the entity's MeshRenderer, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_mesh_renderer_set(VernonEngineWorld world, VernonEngineEntity entity,
+                                                      const VernonEngineMeshRenderer *value);
+
+/* The materials of the entity's MeshRenderer. Effects: read. */
+VernonEngineStatus vernon_engine_v0_mesh_renderer_get_materials(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                VernonEngineEntry_u32_Entity *buffer, uint64_t capacity,
+                                                                uint64_t *size);
+
+/* Sets the materials of the entity's MeshRenderer, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_mesh_renderer_set_materials(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                VernonEngineSpan_Entry_u32_Entity materials);
+
+/* Whether the entity has a MeshRenderer. Effects: read. */
+VernonEngineStatus vernon_engine_v0_mesh_renderer_has(VernonEngineWorld world, VernonEngineEntity entity, bool *out);
+
+/* Removes the entity's MeshRenderer if it has one. Effects: write. */
+VernonEngineStatus vernon_engine_v0_mesh_renderer_remove(VernonEngineWorld world, VernonEngineEntity entity);
+
+/* The entity's ProceduralMesh. Effects: read. */
+VernonEngineStatus vernon_engine_v0_procedural_mesh_get(VernonEngineWorld world, VernonEngineEntity entity,
+                                                        VernonEngineProceduralMesh *out);
+
+/* Sets the entity's ProceduralMesh, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_procedural_mesh_set(VernonEngineWorld world, VernonEngineEntity entity,
+                                                        const VernonEngineProceduralMesh *value);
+
+/* The parameters of the entity's ProceduralMesh. Effects: read. */
+VernonEngineStatus vernon_engine_v0_procedural_mesh_get_parameters(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                   float *buffer, uint64_t capacity, uint64_t *size);
+
+/* Sets the parameters of the entity's ProceduralMesh, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_procedural_mesh_set_parameters(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                   VernonEngineSpan_f32 parameters);
+
+/* Whether the entity has a ProceduralMesh. Effects: read. */
+VernonEngineStatus vernon_engine_v0_procedural_mesh_has(VernonEngineWorld world, VernonEngineEntity entity, bool *out);
+
+/* Removes the entity's ProceduralMesh if it has one. Effects: write. */
+VernonEngineStatus vernon_engine_v0_procedural_mesh_remove(VernonEngineWorld world, VernonEngineEntity entity);
+
+/* The transforms of the entity's MeshInstances. Effects: read. */
+VernonEngineStatus vernon_engine_v0_mesh_instances_get_transforms(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                  VernonEngineTransform *buffer, uint64_t capacity,
+                                                                  uint64_t *size);
+
+/* Sets the transforms of the entity's MeshInstances, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_mesh_instances_set_transforms(VernonEngineWorld world, VernonEngineEntity entity,
+                                                                  VernonEngineSpan_Transform transforms);
+
+/* Whether the entity has a MeshInstances. Effects: read. */
+VernonEngineStatus vernon_engine_v0_mesh_instances_has(VernonEngineWorld world, VernonEngineEntity entity, bool *out);
+
+/* Removes the entity's MeshInstances if it has one. Effects: write. */
+VernonEngineStatus vernon_engine_v0_mesh_instances_remove(VernonEngineWorld world, VernonEngineEntity entity);
+
 /* The entity's TimeControl. Effects: read. */
 VernonEngineStatus vernon_engine_v0_time_control_get(VernonEngineWorld world, VernonEngineEntity entity,
                                                      VernonEngineTimeControl *out);
@@ -287,6 +413,36 @@ VernonEngineStatus vernon_engine_v0_time_control_has(VernonEngineWorld world, Ve
 
 /* Removes the entity's TimeControl if it has one. Effects: write. */
 VernonEngineStatus vernon_engine_v0_time_control_remove(VernonEngineWorld world, VernonEngineEntity entity);
+
+/* The entity's PrefabInstance. Effects: read. */
+VernonEngineStatus vernon_engine_v0_prefab_instance_get(VernonEngineWorld world, VernonEngineEntity entity,
+                                                        VernonEnginePrefabInstance *out);
+
+/* Sets the entity's PrefabInstance, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_prefab_instance_set(VernonEngineWorld world, VernonEngineEntity entity,
+                                                        const VernonEnginePrefabInstance *value);
+
+/* The asset of the entity's PrefabInstance. Effects: read. */
+VernonEngineStatus vernon_engine_v0_prefab_instance_get_asset(VernonEngineWorld world, VernonEngineEntity entity,
+                                                              char *buffer, uint64_t capacity, uint64_t *size);
+
+/* Sets the asset of the entity's PrefabInstance, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_prefab_instance_set_asset(VernonEngineWorld world, VernonEngineEntity entity,
+                                                              VernonEngineStr asset);
+
+/* The path of the entity's PrefabInstance. Effects: read. */
+VernonEngineStatus vernon_engine_v0_prefab_instance_get_path(VernonEngineWorld world, VernonEngineEntity entity,
+                                                             char *buffer, uint64_t capacity, uint64_t *size);
+
+/* Sets the path of the entity's PrefabInstance, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_prefab_instance_set_path(VernonEngineWorld world, VernonEngineEntity entity,
+                                                             VernonEngineStr path);
+
+/* Whether the entity has a PrefabInstance. Effects: read. */
+VernonEngineStatus vernon_engine_v0_prefab_instance_has(VernonEngineWorld world, VernonEngineEntity entity, bool *out);
+
+/* Removes the entity's PrefabInstance if it has one. Effects: write. */
+VernonEngineStatus vernon_engine_v0_prefab_instance_remove(VernonEngineWorld world, VernonEngineEntity entity);
 
 #ifdef __cplusplus
 }

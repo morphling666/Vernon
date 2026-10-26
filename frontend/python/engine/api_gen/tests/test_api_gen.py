@@ -1,7 +1,15 @@
 import textwrap
 
 import pytest
-from engine.api_gen import c_header, cpp, declarations, manifest, python, schema
+from engine.api_gen import (
+    c_header,
+    cpp,
+    declarations,
+    manifest,
+    python,
+    scene,
+    schema,
+)
 from engine.api_gen.generate import REPO_ROOT, SCHEMA
 from engine.api_gen.model import BUILTINS
 
@@ -88,6 +96,7 @@ def test_the_engine_schema_parses():
             "is no declared type",
         ),
         ("@enum\nclass World:\n    a = 0\n", "declared twice"),
+        ('@enum(cpp="K")\nclass K:\n    a = 0\n', "come together"),
         (
             'View = handle("View", owned=True, depends_on=World, cpp="V",'
             ' header="v.h")\n'
@@ -288,6 +297,35 @@ def test_containers_map_to_standard_containers():
         "def near(world: World, points: Sequence[Sequence[float]]) -> "
         "dict[int, Entity]:"
     ) in stubs
+
+
+def test_enums_of_a_cpp_type_convert_by_value_in_components():
+    api = parse(
+        """
+        @enum(cpp="ns::Shape", header="shape.h")
+        class Shape:
+            plane = 0
+            double_arrow = 3
+
+        @component("t:Shaped", cpp="S", header="s.h")
+        class Shaped:
+            shape: Shape
+        """
+    )
+    thunks = cpp.emit_thunks(api, "test")
+    assert (
+        "static_assert(static_cast<vernon::i64>(ns::Shape::DoubleArrow) == 3);"
+    ) in thunks
+    assert "decltype(S::shape), ns::Shape>" in thunks
+    header = cpp.emit_header(api, "test")
+    assert '#include "shape.h"' in header
+    assert (
+        "case VERNON_ENGINE_SHAPE_PLANE:\n"
+        "case VERNON_ENGINE_SHAPE_DOUBLE_ARROW:\n"
+        "return Ok(static_cast<ns::Shape>(value));"
+    ) in header
+    codecs = scene.emit(api, "test")
+    assert "void writeValue(SceneWriter &out, ns::Shape value);" in codecs
 
 
 def test_c_parameters_pass_large_values_by_pointer():

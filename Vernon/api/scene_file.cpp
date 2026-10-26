@@ -1,6 +1,11 @@
 #include "api/scene_file.h"
 
+#include "api/prefab_instance.h"
+#include "scene/procedural_mesh.h"
+#include "scene/render_components.h"
+#include "scene/transform_hierarchy.h"
 #include "utils/format.hpp"
+#include "world/owned_by.h"
 #include "world/transient.h"
 
 #include <algorithm>
@@ -261,12 +266,13 @@ Result<Unit, std::string> SceneReader::expectFields(const nlohmann::json &value,
     return Ok(unit);
 }
 
-Result<world::Entity, std::string> SceneReader::entity(world::StableId id) const {
+Result<world::Entity, std::string> SceneReader::entity(world::StableId id) {
     if (id == 0) {
         return Ok(world::Entity{});
     }
     const auto found = loaded_.find(id);
     if (found == loaded_.end()) {
+        unresolved_ = true;
         return Err(error(utils::format("refers to entity {}, which the file does not hold", id)));
     }
     return Ok(found->second);
@@ -381,17 +387,283 @@ Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value
     return Ok(unit);
 }
 
-Result<std::string, std::string> saveScene(const world::World &world) {
+namespace {
+
+// Whether the entity or an entity owning it is tagged `Transient`.
+bool transient(const world::World &world, world::Entity entity) {
+    while (entity.valid()) {
+        if (world.has<world::Transient>(entity)) {
+            return true;
+        }
+        auto owned = world.get<world::OwnedBy>(entity);
+        entity = owned ? owned->get().owner : world::Entity{};
+    }
+    return false;
+}
+// The parts of each instance in `world`, by path.
+std::unordered_map<world::Entity, std::map<std::string, world::Entity>> partsByInstance(const world::World &world) {
+    std::unordered_map<world::Entity, std::map<std::string, world::Entity>> parts;
+    for (const world::Entity entity : world.entities()) {
+        if (auto part = world.get<PrefabPart>(entity)) {
+            parts[part->get().instance].emplace(part->get().path, entity);
+        }
+    }
+    return parts;
+}
+
+// The text of `entity`'s `component`; none when it refers to an entity `ids` lacks.
+Option<std::string> componentText(const world::World &world,
+                                  const std::unordered_map<world::Entity, world::StableId> &ids,
+                                  const SceneComponent &component, world::Entity entity) {
+    SceneWriter out(world, ids);
+    out.beginObject();
+    out.field(component.type_name);
+    component.save(out, world, entity);
+    out.end();
+    if (out.error()) {
+        return none;
+    }
+    return out.finish();
+}
+
+// A part as the instance holds it: destroyed, or with the components that differ from a fresh spawn's, each written
+// or, when the fresh part has it and this one not, removed.
+struct PartEdit {
+    std::string path;
+    world::StableId id{0};
+    world::Entity part;
+    bool destroyed{false};
+    std::vector<std::pair<const SceneComponent *, bool>> components;
+};
+
+Result<std::vector<PartEdit>, std::string> partEdits(const world::World &world,
+                                                     const std::unordered_map<world::Entity, world::StableId> &ids,
+                                                     world::Entity instance,
+                                                     const std::map<std::string, world::Entity> &parts) {
+    const world::StableId id = *world.id(instance);
+    world::World fresh_world;
+    fresh_world.addDerivation<TransformHierarchy>();
+    const world::Entity fresh = fresh_world.create(id).expect("an empty world has every id unused");
+    // Simulated parts leave the instance for world space where spawning finds them, so the fresh instance sits where
+    // this one does.
+    if (auto pose = world.get<WorldFromLocal>(instance)) {
+        fresh_world.set(fresh, ParentFromLocal{world::Entity{}, pose->get().transform}).expect("fresh is alive");
+    }
+    fresh_world.set(fresh, world.get<PrefabInstance>(instance)->get()).expect("fresh is alive");
+    auto spawned = spawnInstance(fresh_world, fresh);
+    if (!spawned) {
+        return Err(utils::format("entity {}: cannot spawn its prefab to compare its parts with: {}", id,
+                                 spawned.unwrap_err()));
+    }
+    const std::map<std::string, world::Entity> &fresh_parts = spawned.unwrap();
+    std::unordered_map<world::Entity, world::StableId> fresh_ids{{fresh, id}};
+    for (const auto &[path, part] : fresh_parts) {
+        fresh_ids.emplace(part, *fresh_world.id(part));
+    }
+    for (const auto &[path, part] : parts) {
+        if (fresh_parts.count(path) == 0) {
+            return Err(utils::format("entity {}: its part \"{}\" is not in its prefab", id, path));
+        }
+    }
+    std::vector<PartEdit> edits;
+    for (const auto &[path, fresh_part] : fresh_parts) {
+        PartEdit edit{path, *fresh_world.id(fresh_part)};
+        const auto found = parts.find(path);
+        if (found == parts.end()) {
+            // Destroying a part destroys what it owns, so only the outermost destroyed part is written.
+            const world::Entity owner = fresh_world.get<world::OwnedBy>(fresh_part)->get().owner;
+            if (owner == fresh || parts.count(fresh_world.get<PrefabPart>(owner)->get().path) != 0) {
+                edit.destroyed = true;
+                edits.push_back(std::move(edit));
+            }
+            continue;
+        }
+        edit.part = found->second;
+        for (const SceneComponent &component : sceneComponents()) {
+            const bool has = component.has(world, edit.part);
+            const bool had = component.has(fresh_world, fresh_part);
+            if (!has && !had) {
+                continue;
+            }
+            if (has && had) {
+                const Option<std::string> text = componentText(world, ids, component, edit.part);
+                const Option<std::string> fresh_text = componentText(fresh_world, fresh_ids, component, fresh_part);
+                if (text && fresh_text && *text == *fresh_text) {
+                    continue;
+                }
+            }
+            edit.components.emplace_back(&component, !has);
+        }
+        if (!edit.components.empty()) {
+            edits.push_back(std::move(edit));
+        }
+    }
+    return Ok(std::move(edits));
+}
+
+void writeEdits(SceneWriter &out, const world::World &world, const std::vector<PartEdit> &edits) {
+    out.field("parts");
+    out.beginObject();
+    for (const PartEdit &edit : edits) {
+        out.field(edit.path);
+        if (edit.destroyed) {
+            out.literal("null");
+            continue;
+        }
+        out.beginObject();
+        out.beginComponents(edit.id);
+        for (const auto &[component, removed] : edit.components) {
+            out.field(component->type_name);
+            if (removed) {
+                out.literal("null");
+            } else {
+                component->save(out, world, edit.part);
+            }
+        }
+        out.end();
+    }
+    out.end();
+}
+
+// One component of one entity to load, or to remove when `value` is null.
+struct PendingComponent {
+    world::StableId entity;
+    const SceneComponent *component;
+    const nlohmann::json *value;
+    std::string error;
+};
+
+struct PendingInstance {
+    world::StableId id;
+    const nlohmann::json *parts;
+};
+
+// Whether the component says where its entity is or what it spawns.
+bool places(const PendingComponent &pending) {
+    return pending.component->type_name == ParentFromLocal::type_name ||
+           pending.component->type_name == PrefabInstance::type_name;
+}
+
+// Whether the instance and the entities whose space it is in have their place loaded, so spawning finds the instance
+// where the file has it. `waiting` holds the entities with a pending component that `places`.
+bool placed(const world::World &world, world::Entity instance, const std::unordered_set<world::StableId> &waiting) {
+    for (world::Entity entity = instance; entity.valid();) {
+        if (waiting.count(*world.id(entity)) != 0) {
+            return false;
+        }
+        auto parent = world.get<ParentFromLocal>(entity);
+        entity = parent ? parent->get().parent : world::Entity{};
+    }
+    return true;
+}
+
+// Spawns the instance's parts, adds them to `loaded`, destroys those the file destroyed, and queues the file's edits
+// of the others.
+Result<Unit, std::string> spawnLoaded(world::World &world, SceneReader &in, const std::filesystem::path &directory,
+                                      const PendingInstance &instance,
+                                      std::unordered_map<world::StableId, world::Entity> &loaded,
+                                      std::vector<PendingComponent> &pending,
+                                      std::unordered_set<world::StableId> &waiting) {
+    const world::Entity entity = loaded.at(instance.id);
+    in.beginComponents(instance.id);
+    PrefabInstance source = world.get<PrefabInstance>(entity).expect("an instance holds its prefab").get();
+    if (!directory.empty() && !source.path.empty() && std::filesystem::path(source.path).is_relative()) {
+        source.path = (directory / source.path).lexically_normal().generic_string();
+        world.set(entity, std::move(source)).expect("a loaded entity is alive");
+    }
+    auto spawned = spawnInstance(world, entity);
+    if (!spawned) {
+        return Err(in.error(spawned.unwrap_err()));
+    }
+    const std::map<std::string, world::Entity> &parts = spawned.unwrap();
+    if (instance.parts != nullptr) {
+        in.push("parts");
+        if (!instance.parts->is_object()) {
+            return Err(in.error("expected an object"));
+        }
+        for (const auto &[path, edit] : instance.parts->items()) {
+            const auto found = parts.find(path);
+            if (found == parts.end()) {
+                return Err(in.error(utils::format("its prefab has no part \"{}\"", path)));
+            }
+            if (edit.is_null()) {
+                world.destroy(found->second).expect("a spawned part is alive");
+                continue;
+            }
+            in.push("." + path);
+            if (!edit.is_object()) {
+                return Err(in.error("expected an object or null"));
+            }
+            const Option<world::StableId> part = world.id(found->second);
+            if (!part) {
+                in.pop();
+                continue;
+            }
+            for (const auto &item : edit.items()) {
+                const SceneComponent *component = findComponent(item.key());
+                if (component == nullptr) {
+                    return Err(in.error(utils::format("unknown component type \"{}\"", item.key())));
+                }
+                pending.push_back({*part, component, &item.value(), {}});
+                if (places(pending.back())) {
+                    waiting.insert(pending.back().entity);
+                }
+            }
+            in.pop();
+        }
+        in.pop();
+    }
+    for (const auto &[path, part] : parts) {
+        if (world.alive(part)) {
+            loaded.emplace(*world.id(part), part);
+        }
+    }
+    return Ok(unit);
+}
+
+// Writes `instance` naming its file relative to `directory`, where it can: a file on another root stays absolute.
+void savePrefabInstance(SceneWriter &out, const SceneComponent &component, PrefabInstance instance,
+                        const std::filesystem::path &directory) {
+    if (!instance.path.empty()) {
+        // Relating the canonical paths, as one place has spellings differing in case on Windows.
+        std::error_code error;
+        const std::filesystem::path relative = std::filesystem::relative(instance.path, directory, error);
+        instance.path =
+            (error || relative.empty() ? std::filesystem::absolute(instance.path).lexically_normal() : relative)
+                .generic_string();
+    }
+    // The component's codec reads it from a world; an instance refers to no entity, so any world holds it.
+    world::World holder;
+    const world::Entity held = holder.create();
+    holder.set(held, std::move(instance)).expect("a new entity is alive");
+    component.save(out, holder, held);
+}
+
+} // namespace
+
+Result<std::string, std::string> saveScene(const world::World &world, const std::filesystem::path &directory) {
+    const auto parts = partsByInstance(world);
     std::vector<std::pair<world::StableId, world::Entity>> saved;
     for (const world::Entity entity : world.entities()) {
-        if (!world.has<world::Transient>(entity)) {
-            saved.emplace_back(*world.id(entity), entity);
+        if (transient(world, entity) || world.has<PrefabPart>(entity)) {
+            continue;
         }
+        if (world.has<MeshResource>(entity) && !world.has<ProceduralMesh>(entity)) {
+            return Err(utils::format("entity {}: a mesh record without a ProceduralMesh has no source to save",
+                                     *world.id(entity)));
+        }
+        saved.emplace_back(*world.id(entity), entity);
     }
     std::sort(saved.begin(), saved.end(), [](const auto &left, const auto &right) { return left.first < right.first; });
     std::unordered_map<world::Entity, world::StableId> ids;
     for (const auto &[id, entity] : saved) {
         ids.emplace(entity, id);
+        const auto found = parts.find(entity);
+        if (found != parts.end()) {
+            for (const auto &[path, part] : found->second) {
+                ids.emplace(part, *world.id(part));
+            }
+        }
     }
 
     SceneWriter out(world, ids);
@@ -412,12 +684,28 @@ Result<std::string, std::string> saveScene(const world::World &world) {
         out.beginObject();
         out.beginComponents(id);
         for (const SceneComponent &component : sceneComponents()) {
-            if (component.has(world, entity)) {
-                out.field(component.type_name);
+            if (!component.has(world, entity)) {
+                continue;
+            }
+            out.field(component.type_name);
+            if (component.type_name == PrefabInstance::type_name && !directory.empty()) {
+                savePrefabInstance(out, component, world.get<PrefabInstance>(entity)->get(), directory);
+            } else {
                 component.save(out, world, entity);
             }
         }
         out.end();
+        if (world.has<PrefabInstance>(entity)) {
+            const auto found = parts.find(entity);
+            static const std::map<std::string, world::Entity> no_parts;
+            auto edits = partEdits(world, ids, entity, found != parts.end() ? found->second : no_parts);
+            if (!edits) {
+                return Err(std::move(edits).unwrap_err());
+            }
+            if (!edits.unwrap().empty()) {
+                writeEdits(out, world, edits.unwrap());
+            }
+        }
         out.end();
     }
     out.end();
@@ -428,7 +716,8 @@ Result<std::string, std::string> saveScene(const world::World &world) {
     return Ok(out.finish());
 }
 
-Result<Unit, std::string> loadScene(world::World &world, std::string_view text) {
+Result<Unit, std::string> loadScene(world::World &world, std::string_view text,
+                                    const std::filesystem::path &directory) {
     nlohmann::json file;
     try {
         file = nlohmann::json::parse(text.begin(), text.end());
@@ -453,16 +742,20 @@ Result<Unit, std::string> loadScene(world::World &world, std::string_view text) 
         return Err("entities: expected an array");
     }
     // Every entity exists before any component is read, so references resolve in any order.
-    std::vector<std::pair<world::StableId, const nlohmann::json *>> components;
-    components.reserve(entities.size());
+    std::vector<PendingComponent> pending;
+    std::vector<PendingInstance> instances;
     for (usize index = 0; index < entities.size(); ++index) {
+        const nlohmann::json &entity = entities[index];
+        in.beginComponents(0);
         in.push("entities[" + std::to_string(index) + "]");
-        auto fields = in.expectFields(entities[index], {"id", "components"});
+        const bool edits = entity.is_object() && entity.contains("parts");
+        auto fields = edits ? in.expectFields(entity, {"id", "components", "parts"})
+                            : in.expectFields(entity, {"id", "components"});
         if (!fields) {
             return fields;
         }
         world::StableId id = 0;
-        auto read = readField(in, entities[index], "id", id);
+        auto read = readField(in, entity, "id", id);
         if (!read) {
             return read;
         }
@@ -474,32 +767,80 @@ Result<Unit, std::string> loadScene(world::World &world, std::string_view text) 
             return Err(in.error(created.unwrap_err()));
         }
         loaded.emplace(id, created.unwrap());
-        components.emplace_back(id, &entities[index]["components"]);
         in.pop();
-    }
-    for (const auto &[id, object] : components) {
         in.beginComponents(id);
-        if (!object->is_object()) {
+        const nlohmann::json &components = entity["components"];
+        if (!components.is_object()) {
             return Err(in.error("components: expected an object"));
         }
-        for (const auto &item : object->items()) {
+        for (const auto &item : components.items()) {
             const SceneComponent *component = findComponent(item.key());
             if (component == nullptr) {
                 return Err(in.error(utils::format("unknown component type \"{}\"", item.key())));
             }
-            in.push(item.key());
-            auto read = component->load(in, item.value(), world, loaded.at(id));
-            if (!read) {
-                return read;
-            }
-            in.pop();
+            pending.push_back({id, component, &item.value(), {}});
+        }
+        if (components.contains(std::string(PrefabInstance::type_name))) {
+            instances.push_back({id, edits ? &entity["parts"] : nullptr});
+        } else if (edits) {
+            return Err(in.error("parts: only a prefab instance has parts"));
         }
     }
-    return Ok(unit);
+    // An instance spawns once its place is loaded, as simulated parts take their world pose when spawned; a component
+    // referring to a part waits until the part's instance spawns.
+    while (!pending.empty() || !instances.empty()) {
+        bool progressed = false;
+        std::vector<PendingComponent> unresolved;
+        for (PendingComponent &component : pending) {
+            // Absent for a part the file destroys, with what it owns.
+            const auto found = loaded.find(component.entity);
+            if (found == loaded.end()) {
+                continue;
+            }
+            const world::Entity entity = found->second;
+            in.beginComponents(component.entity);
+            in.push(std::string(component.component->type_name));
+            auto read = component.value->is_null() ? component.component->remove(world, entity)
+                                                   : component.component->load(in, *component.value, world, entity);
+            if (!read) {
+                if (!in.takeUnresolved()) {
+                    return read;
+                }
+                component.error = std::move(read).unwrap_err();
+                unresolved.push_back(std::move(component));
+                continue;
+            }
+            progressed = true;
+        }
+        pending = std::move(unresolved);
+        std::unordered_set<world::StableId> waiting;
+        for (const PendingComponent &component : pending) {
+            if (places(component)) {
+                waiting.insert(component.entity);
+            }
+        }
+        std::vector<PendingInstance> unspawned;
+        for (const PendingInstance &instance : instances) {
+            if (!placed(world, loaded.at(instance.id), waiting)) {
+                unspawned.push_back(instance);
+                continue;
+            }
+            auto spawned = spawnLoaded(world, in, directory, instance, loaded, pending, waiting);
+            if (!spawned) {
+                return spawned;
+            }
+            progressed = true;
+        }
+        instances = std::move(unspawned);
+        // Without progress something waits, and an instance waits only on a pending component.
+        if (!progressed) {
+            return Err(pending.front().error);
+        }
+    }
+    return buildProceduralMeshes(world);
 }
-
 Result<Unit, std::string> writeSceneFile(const world::World &world, const std::filesystem::path &path) {
-    auto text = saveScene(world);
+    auto text = saveScene(world, std::filesystem::absolute(path).parent_path());
     if (!text) {
         return Err(utils::format("cannot save {}: {}", path.string(), text.unwrap_err()));
     }
@@ -519,7 +860,7 @@ Result<Unit, std::string> readSceneFile(world::World &world, const std::filesyst
     }
     std::ostringstream text;
     text << file.rdbuf();
-    auto loaded = loadScene(world, text.str());
+    auto loaded = loadScene(world, text.str(), std::filesystem::absolute(path).parent_path());
     if (!loaded) {
         return Err(utils::format("{}: {}", path.string(), loaded.unwrap_err()));
     }
