@@ -20,19 +20,27 @@ struct SceneTelemetry {
     /// The bytes those rewrites uploaded: what changed since the buffers' contents, not the whole buffers.
     u64 geometry_write_bytes{};
     u64 material_set_builds{};
-    u64 object_set_builds{};
-    /// Geometry sets built for drawn proxies' instance data, one per new instance a drawn proxy shows (a skinned
+    /// Instance rows written for proxies added, moved or given other flags.
+    u64 instance_writes{};
+    /// Rebuilds of who draws together, one per frame whose scene or tables changed it.
+    u64 batch_builds{};
+    /// Sets sealed for a range of a pass's instance row lists.
+    u64 instance_set_builds{};
+    /// Geometry sets built for drawn proxies' kind data, one per new kind data a drawn proxy shows (a skinned
     /// proxy's bones upload).
-    u64 instance_uploads{};
-    /// Visible proxies outside the view frustum, counted in every frame they are: their depth and opaque color draws
-    /// draw no instances and they are not drawn translucent, but they still draw into the shadow pass when they cast
-    /// shadows.
+    u64 kind_data_uploads{};
+    /// Visible proxies outside the view frustum, counted in every frame they are: their depth and opaque color batches
+    /// draw none of their instances and they are not drawn translucent, but they still draw into the shadow pass when
+    /// they cast shadows.
     u64 view_culled_proxies{};
+    /// Instances outside the view frustum of proxies with instances whose bounds reach into it, counted the same way.
+    u64 view_culled_instances{};
 };
 
 /// The scene's cascaded shadow, depth prepass, forward opaque/masked and back-to-front translucent/additive passes.
 /// Device buffers, pipelines and binding sets are mirrors of the tables, rebuilt only when a row's revision or a
-/// proxy's transform or pose changes; a Dynamic geometry's writes upload what changed into its buffers in place.
+/// proxy's pose changes; a Dynamic geometry's writes upload what changed into its buffers in place. Each proxy is an
+/// instance row, and the sections that share their sets and index range draw as one instanced draw per pass.
 class ScenePasses final : public FrameFeature {
 public:
     /// The tables must outlive the feature. It consumes `scene`'s deltas, so it must be their only consumer.

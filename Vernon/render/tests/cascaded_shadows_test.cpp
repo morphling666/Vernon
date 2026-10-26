@@ -143,6 +143,19 @@ TEST(CascadedShadowsTest, PlanetScaleCamerasKeepSubTexelPrecision) {
     EXPECT_NEAR(texel.y(), cascade.tile[1] + half - (half * local.dot(fitted.basis.up) / cascade.radius), 1e-2);
 }
 
+/// Whether bounds lie in front of every plane of the volume, in f64.
+bool castsInto(const CullVolume &volume, const ProxyBounds &bounds) {
+    for (usize plane = 0; plane < volume.normals.size(); ++plane) {
+        const Eigen::Vector3d normal = volume.normals[plane].cast<f64>();
+        if (normal.dot(bounds.center - volume.origin) + normal.cwiseAbs().dot(bounds.extent.cast<f64>()) +
+                volume.offsets[plane] <
+            0.0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 TEST(CascadedShadowsTest, CastersTowardTheLightExtendTheNearPlaneUpToTheCasterDistance) {
     FrameShadows shadows;
     shadows.caster_distance = 50.0F;
@@ -154,12 +167,12 @@ TEST(CascadedShadowsTest, CastersTowardTheLightExtendTheNearPlaneUpToTheCasterDi
     };
 
     const ProxyBounds inside = bounds(0.0);
-    EXPECT_TRUE(fitted.castsInto(original, inside));
+    EXPECT_TRUE(castsInto(fitted.casterVolume(original, 1), inside));
     fitted.includeCaster(0, inside);
     EXPECT_EQ(fitted.cascades[0].near, original.radius);
 
     const ProxyBounds above = bounds(original.radius + 20.0);
-    EXPECT_TRUE(fitted.castsInto(original, above));
+    EXPECT_TRUE(castsInto(fitted.casterVolume(original, 1), above));
     fitted.includeCaster(0, above);
     const f64 furthest = original.radius + 20.0 + toward.cwiseAbs().dot(Eigen::Vector3d::Constant(0.5));
     EXPECT_NEAR(fitted.cascades[0].near, furthest, 1e-9);
@@ -168,16 +181,16 @@ TEST(CascadedShadowsTest, CastersTowardTheLightExtendTheNearPlaneUpToTheCasterDi
     EXPECT_NEAR(transform(extended.caster, original.center - (toward * extended.radius)).z(), 1.0F, 1e-5F);
 
     const ProxyBounds far_above = bounds(original.radius + 80.0);
-    EXPECT_FALSE(fitted.castsInto(original, far_above));
+    EXPECT_FALSE(castsInto(fitted.casterVolume(original, 1), far_above));
     const ProxyBounds straddling = bounds(original.radius + 50.25);
-    EXPECT_TRUE(fitted.castsInto(original, straddling));
+    EXPECT_TRUE(castsInto(fitted.casterVolume(original, 1), straddling));
     fitted.includeCaster(0, straddling);
     EXPECT_EQ(fitted.cascades[0].near, original.radius + 50.0);
 
-    EXPECT_FALSE(fitted.castsInto(original, bounds(-original.radius - 1.0)));
+    EXPECT_FALSE(castsInto(fitted.casterVolume(original, 1), bounds(-original.radius - 1.0)));
     const ProxyBounds beside{original.center + (fitted.basis.right * (original.radius + 1.0)),
                              Eigen::Vector3f::Constant(0.5F)};
-    EXPECT_FALSE(fitted.castsInto(original, beside));
+    EXPECT_FALSE(castsInto(fitted.casterVolume(original, 1), beside));
 }
 
 TEST(CascadedShadowsTest, ZeroDistanceOrBeyondTheFarPlaneFitsAccordingly) {

@@ -5,10 +5,12 @@
 #include "world/schedule.h"
 
 #include <cstddef>
+#include <map>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace {
 

@@ -22,6 +22,8 @@ from engine.api_gen.model import (
 )
 
 DECLARATIONS_MODULE = "engine.api_gen.declarations"
+INTEGER_KEYS = ("i32", "u32", "i64", "u64")
+CONTAINERS = ("List", "Map")
 
 
 class SchemaError(Exception):
@@ -119,12 +121,51 @@ class _Parser:
             self.types[name] = declared
 
     def resolve(self, node: ast.expr) -> Type:
+        if (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in CONTAINERS
+        ):
+            return self.container(node, node.value.id)
         if isinstance(node, ast.Name):
             if node.id in BUILTINS:
                 return Type(node.id, builtin=BUILTINS[node.id])
             if node.id in self.types:
                 return self.types[node.id]
         raise self.error(node, f"{ast.unparse(node)} is no declared type")
+
+    def container(self, node: ast.Subscript, name: str) -> Type:
+        """`List[T]` or `Map[K, V]`: of fixed-size values other than owned
+        handles, keyed by integers, so a map's order is the same in every
+        process."""
+        args = node.slice.elts if isinstance(node.slice, ast.Tuple) else []
+        if name == "List" and not isinstance(node.slice, ast.Tuple):
+            element = self.element(node, self.resolve(node.slice))
+            return Type(f"List[{element.name}]", element=element)
+        if name == "Map" and len(args) == 2:
+            key = self.element(node, self.resolve(args[0]))
+            if key.kind != "scalar" or key.name not in INTEGER_KEYS:
+                raise self.error(
+                    node, f"{ast.unparse(node)}: a map key is an integer"
+                )
+            element = self.element(node, self.resolve(args[1]))
+            return Type(
+                f"Map[{key.name}, {element.name}]", element=element, key=key
+            )
+        raise self.error(
+            node, f"expected List[T] or Map[K, V], not {ast.unparse(node)}"
+        )
+
+    def element(self, node: ast.Subscript, element: Type) -> Type:
+        if not element.fixed or (
+            element.kind == "handle" and element.handle.owned
+        ):
+            raise self.error(
+                node,
+                f"{ast.unparse(node)}: elements are fixed-size values, not "
+                "owned handles",
+            )
+        return element
 
     def handle(self, node: ast.Assign, doc: str) -> None:
         call = node.value
@@ -266,14 +307,11 @@ class _Parser:
             )
         fields = self.fields(node)
         for member in fields:
-            kind = member.type.kind
-            if kind == "enum" or (
-                kind == "struct" and not member.type.struct.cpp
-            ):
+            if not all(_has_cpp_type(t) for t in _parts(member.type)):
                 raise self.error(
                     node,
-                    f"{node.name}.{member.name}: a component field is a "
-                    "builtin, a handle or a struct of a C++ type",
+                    f"{node.name}.{member.name}: a component field holds "
+                    "builtins, handles and structs of a C++ type",
                 )
         self.components.append(
             Component(
@@ -374,6 +412,17 @@ class _Parser:
                     f"{self.filename}: {function.name} is declared twice"
                 )
             symbols.add(function.name)
+
+
+def _parts(t: Type) -> list[Type]:
+    """`t`, or a container's key and element types."""
+    if t.kind in ("list", "map"):
+        return [p for p in (t.key, t.element) if p is not None]
+    return [t]
+
+
+def _has_cpp_type(t: Type) -> bool:
+    return t.kind != "enum" and not (t.kind == "struct" and not t.struct.cpp)
 
 
 def _class_doc(node: ast.ClassDef | ast.FunctionDef) -> str:

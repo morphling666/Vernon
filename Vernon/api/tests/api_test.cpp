@@ -1,13 +1,16 @@
 #include "api/api_runtime.h"
 #include "api/generated/vernon_api.h"
 #include "api/generated/vernon_api_cpp.h"
+#include "api/transform_abi.h"
 #include "env.h"
 #include "tests/common.h"
 #include "world/schedule.h"
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -213,6 +216,90 @@ TEST_F(ApiWorldTest, TransformsOfNoKindAreRejected) {
     const VernonEngineTransform identity = translation(0.0, 0.0, 0.0);
     EXPECT_EQ(vernon_engine_v0_spawn_part(world_, toC("part"), dead, &identity, &entity), VERNON_ENGINE_STATUS_FAILED);
     EXPECT_TRUE(contains(lastErrorMessage(), "parent: ")) << lastErrorMessage();
+}
+
+// Spans and entries as the generator declares them for `List[Transform]`, `List[bool]` and `Map[u32, Entity]`.
+struct TransformSpan {
+    const VernonEngineTransform *data;
+    u64 size;
+};
+struct FlagSpan {
+    const bool *data;
+    u64 size;
+};
+struct MaterialEntry {
+    u32 key;
+    VernonEngineEntity value;
+};
+struct MaterialSpan {
+    const MaterialEntry *data;
+    u64 size;
+};
+
+Result<SpaceTransform, std::string> transformFromC(const VernonEngineTransform &value) { return fromC(value); }
+
+TEST(ApiSpanTest, ListsConvertEachElementAndNameTheOneThatFails) {
+    VernonEngineTransform unknown = translation(0.0, 0.0, 0.0);
+    unknown.kind = static_cast<VernonEngineTransformKind>(9);
+    const std::array<VernonEngineTransform, 2> transforms{translation(1.0, 2.0, 3.0), unknown};
+
+    auto first = fromCList<std::vector<SpaceTransform>>(TransformSpan{transforms.data(), 1}, transformFromC);
+    ASSERT_TRUE(first) << first.unwrap_err();
+    ASSERT_EQ(first.unwrap().size(), 1U);
+    EXPECT_EQ(toC(first.unwrap()[0]).translation.y, 2.0);
+
+    auto both = fromCList<std::vector<SpaceTransform>>(TransformSpan{transforms.data(), 2}, transformFromC);
+    ASSERT_FALSE(both);
+    EXPECT_EQ(both.unwrap_err(), "element 1: 9 is no transform kind");
+    auto null = fromCList<std::vector<SpaceTransform>>(TransformSpan{nullptr, 2}, transformFromC);
+    ASSERT_FALSE(null);
+    EXPECT_EQ(null.unwrap_err(), "null data of 2 elements");
+    auto none = fromCList<std::vector<bool>>(FlagSpan{nullptr, 0}, Same{});
+    ASSERT_TRUE(none);
+    EXPECT_TRUE(none.unwrap().empty());
+}
+
+TEST(ApiSpanTest, AShortListBufferStoresTheSizeNeeded) {
+    const std::vector<bool> flags{true, false, true};
+    std::array<bool, 3> buffer{};
+    u64 size = 0;
+    auto short_buffer = writeList(flags, buffer.data(), 2, &size, Same{});
+    ASSERT_FALSE(short_buffer);
+    EXPECT_EQ(short_buffer.unwrap_err().status, VERNON_ENGINE_STATUS_BUFFER_TOO_SMALL);
+    EXPECT_EQ(size, 3U);
+    EXPECT_EQ(buffer, (std::array<bool, 3>{}));
+    auto null = writeList(flags, static_cast<bool *>(nullptr), 3, &size, Same{});
+    ASSERT_FALSE(null);
+    EXPECT_EQ(null.unwrap_err().status, VERNON_ENGINE_STATUS_INVALID_ARGUMENT);
+
+    ASSERT_TRUE(writeList(flags, buffer.data(), 3, &size, Same{}));
+    EXPECT_EQ(buffer, (std::array<bool, 3>{true, false, true}));
+    ASSERT_TRUE(writeList(std::vector<bool>{}, static_cast<bool *>(nullptr), 0, &size, Same{}));
+    EXPECT_EQ(size, 0U);
+}
+
+TEST(ApiSpanTest, MapsRefuseRepeatedKeysAndAreWrittenInKeyOrder) {
+    const VernonEngineEntity first{(1ULL << 32) | 5};
+    const VernonEngineEntity second{(2ULL << 32) | 7};
+    const std::array<MaterialEntry, 3> entries{{{2, first}, {0, second}, {2, second}}};
+    const auto entity_from_c = [](const VernonEngineEntity &value) { return fromC(value); };
+
+    auto materials = fromCMap<std::map<u32, world::Entity>>(MaterialSpan{entries.data(), 2}, entity_from_c);
+    ASSERT_TRUE(materials) << materials.unwrap_err();
+    ASSERT_EQ(materials.unwrap().size(), 2U);
+    auto repeated = fromCMap<std::map<u32, world::Entity>>(MaterialSpan{entries.data(), 3}, entity_from_c);
+    ASSERT_FALSE(repeated);
+    EXPECT_EQ(repeated.unwrap_err(), "entry 2 repeats key 2");
+
+    std::array<MaterialEntry, 2> written{};
+    u64 size = 0;
+    ASSERT_TRUE(writeMap(materials.unwrap(), written.data(), written.size(), &size,
+                         [](world::Entity value) { return toC(value); }));
+    EXPECT_EQ(size, 2U);
+    EXPECT_EQ(written[0].key, 0U);
+    EXPECT_EQ(written[0].value.bits, second.bits);
+    EXPECT_EQ(written[1].key, 2U);
+    EXPECT_EQ(written[1].value.bits, first.bits);
 }
 
 /// A system declared as a binding declares one, running `body` on its world.

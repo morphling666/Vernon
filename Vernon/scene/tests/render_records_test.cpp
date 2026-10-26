@@ -137,6 +137,34 @@ TEST_F(RenderRecordsTest, RenderersOfNoRecordOrNoPlaceDeriveNothing) {
     expectValid();
 }
 
+TEST_F(RenderRecordsTest, MeshInstancesDrawRelativeToTheirEntityAndNoneDrawNothing) {
+    const Entity parent = spawnPart(world_, "parent", {}, at({0.0, 5.0, 0.0}));
+    const Entity entity = renderer(mesh(), {}, parent);
+    EXPECT_TRUE(drawn(entity).instances.empty());
+
+    const auto sheared = utils::AffineTransform<f64, 3>::from(
+                             (Eigen::Matrix3d() << 2.0, 1.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 4.0).finished(),
+                             Eigen::Vector3d(0.0, 0.0, 1.0))
+                             .unwrap();
+    ASSERT_TRUE(world_.set(entity, MeshInstances{{at({1.0, 0.0, 0.0}), sheared}}));
+    const std::vector<render::ProxyTransform> &instances = drawn(entity).instances;
+    ASSERT_EQ(instances.size(), 2U);
+    EXPECT_EQ(instances[0].translation, Eigen::Vector3d(1.0, 0.0, 0.0)) << "relative to the entity";
+    EXPECT_EQ(instances[1].translation, Eigen::Vector3d(0.0, 0.0, 1.0));
+    EXPECT_EQ(instances[1].scale, utils::nearestVectorScale(SpaceTransform(sheared)).unwrap().scale().cast<f32>())
+        << "a shear is dropped";
+    EXPECT_EQ(drawn(entity).transform.translation, Eigen::Vector3d(0.0, 5.0, 0.0));
+
+    ASSERT_TRUE(world_.set(parent, ParentFromLocal{{}, at({0.0, 7.0, 0.0})}));
+    EXPECT_EQ(drawn(entity).instances.size(), 2U) << "moving the entity keeps its instances";
+
+    ASSERT_TRUE(world_.set(entity, MeshInstances{}));
+    EXPECT_FALSE(world_.has<DrawnProxy>(entity));
+    EXPECT_FALSE(world_.has<UndrawnProxy>(entity));
+    ASSERT_TRUE(world_.remove<MeshInstances>(entity));
+    EXPECT_TRUE(drawn(entity).instances.empty());
+}
+
 TEST_F(RenderRecordsTest, SelectionFollowsOwnership) {
     const Entity mesh_record = mesh();
     const Entity owner = renderer(mesh_record);
@@ -166,21 +194,21 @@ TEST_F(RenderRecordsTest, SelectionFollowsOwnership) {
 
 TEST_F(RenderRecordsTest, JointMovesReposeTheirSkinsAndNothingElse) {
     const Entity entity = renderer(mesh(skinnedPlane()));
-    ASSERT_NE(dynamic_cast<const render::SkinPose *>(drawn(entity).instance.get()), nullptr)
+    ASSERT_NE(dynamic_cast<const render::SkinPose *>(drawn(entity).kind_data.get()), nullptr)
         << "a skinned mesh without a skin draws its bind pose";
     const std::array<Entity, 2> joints{spawnPart(world_, "root joint", {}, Rigid{}),
                                        spawnPart(world_, "joint", {}, at({2.0, 0.0, 0.0}))};
     const Entity unrelated = spawnPart(world_, "unrelated", {}, Rigid{});
     ASSERT_TRUE(world_.set(entity, Skin{{joints[0], joints[1]}, {}}));
-    const std::shared_ptr<const render::GeometryInstance> posed = drawn(entity).instance;
+    const std::shared_ptr<const render::GeometryKindData> posed = drawn(entity).kind_data;
     EXPECT_TRUE(drawn(entity).local_bounds.center().isApprox(Eigen::Vector3f(2.0F, 0.0F, 0.0F)));
 
     ASSERT_TRUE(world_.set(unrelated, ParentFromLocal{{}, at({5.0, 0.0, 0.0})}));
     ASSERT_TRUE(world_.set(joints[0], ParentFromLocal{{}, Rigid{}}));
-    EXPECT_EQ(drawn(entity).instance, posed) << "equal matrices keep the pose";
+    EXPECT_EQ(drawn(entity).kind_data, posed) << "equal matrices keep the pose";
 
     ASSERT_TRUE(world_.set(joints[1], ParentFromLocal{{}, at({0.0, 0.0, 2.0})}));
-    EXPECT_NE(drawn(entity).instance, posed);
+    EXPECT_NE(drawn(entity).kind_data, posed);
     EXPECT_TRUE(drawn(entity).local_bounds.center().isApprox(Eigen::Vector3f(0.0F, 0.0F, 2.0F)));
 
     world_.write<Skin>(entity)->get().joints = {joints[0]};

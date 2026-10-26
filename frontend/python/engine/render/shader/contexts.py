@@ -36,49 +36,121 @@ class ViewConstants:
     camera_low: vd.Vector[vd.f32, 4]
 
 
-@vd.struct(shared=True)
-class ObjectConstants:
-    # f64 object origin split into f32 high and low parts (xyz).
-    origin_high: vd.Vector[vd.f32, 4]
-    origin_low: vd.Vector[vd.f32, 4]
-    # Rotation and scale of the model matrix, padded to 4x4.
-    rotation_scale: vd.Matrix[vd.f32, 4, 4]
-    # Inverse transpose of rotation_scale's upper 3x3, padded to 4x4.
-    normal_matrix: vd.Matrix[vd.f32, 4, 4]
+@vd.struct
+class InstanceData:
+    # f64 instance origin split into f32 high and low parts.
+    origin_high: vd.Vector[vd.f32, 3]
+    origin_low: vd.Vector[vd.f32, 3]
+    # The rows of the model matrix's rotation and scale.
+    row0: vd.Vector[vd.f32, 3]
+    row1: vd.Vector[vd.f32, 3]
+    row2: vd.Vector[vd.f32, 3]
     # Render proxy slot + 1 for a selectable proxy, 0 for one that cannot be
     # picked; 0 is also the ID target's clear value. The top bit is set for a
     # selected proxy (outline.py's SELECTED).
     object_id: vd.u32
-    # 1 when the directional light's shadows darken this object, else 0.
+    # 1 when the directional light's shadows darken this instance, else 0.
     receive_shadows: vd.u32
 
 
 @vd.params
-class ObjectData:
-    # Set 1 gives the per-draw object constants their own native binding
-    # partition instead of sharing the pass-wide one.
-    constants: Annotated[ObjectConstants, vd.uniform(set=1)]
+class Instances:
+    # The instance's row of the instance table (instance_table.h). Each
+    # batch binds its own range of the row lists culling writes, so a draw
+    # covers only the visible instances without copying their data.
+    row: Annotated[vd.u32, vd.attribute(divisor=1)]
+    # RGBA32F with 256 rows per texture line: texels 0 to 4 of a row hold
+    # origin_high, origin_low and the rows of rotation-scale (xyz).
+    transforms: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=1),
+    ]
+    # R32UI with 256 rows per texture line: texels 0 and 1 of a row hold
+    # object_id and receive_shadows.
+    ids: Annotated[
+        vd.Texture["2d", vd.u32],  # noqa: F722
+        vd.resource(set=1),
+    ]
+
+    @vd.func
+    def fetch(self) -> InstanceData:
+        line = vd.i32(self.row // vd.u32(256))
+        first = vd.i32(self.row % vd.u32(256))
+        floats = first * vd.i32(5)
+        uints = first * vd.i32(2)
+        return InstanceData(
+            xyz(vd.texture_load(self.transforms, vd.Vector([floats, line]))),
+            xyz(
+                vd.texture_load(
+                    self.transforms, vd.Vector([floats + vd.i32(1), line])
+                )
+            ),
+            xyz(
+                vd.texture_load(
+                    self.transforms, vd.Vector([floats + vd.i32(2), line])
+                )
+            ),
+            xyz(
+                vd.texture_load(
+                    self.transforms, vd.Vector([floats + vd.i32(3), line])
+                )
+            ),
+            xyz(
+                vd.texture_load(
+                    self.transforms, vd.Vector([floats + vd.i32(4), line])
+                )
+            ),
+            vd.texture_load(self.ids, vd.Vector([uints, line]))[0],
+            vd.texture_load(self.ids, vd.Vector([uints + vd.i32(1), line]))[0],
+        )
+
+
+@vd.func
+def rotate_scale(
+    instance: InstanceData, value: vd.Vector[vd.f32, 3]
+) -> vd.Vector[vd.f32, 3]:
+    return vd.Vector(
+        [
+            vd.dot(instance.row0, value),
+            vd.dot(instance.row1, value),
+            vd.dot(instance.row2, value),
+        ]
+    )
+
+
+@vd.func
+def transform_normal(
+    instance: InstanceData, normal: vd.Vector[vd.f32, 3]
+) -> vd.Vector[vd.f32, 3]:
+    # The cofactor matrix, whose rows are these cross products, is the
+    # inverse transpose times the determinant; undoing a negative
+    # determinant's sign keeps the normal's direction once normalized.
+    cofactor0 = vd.cross(instance.row1, instance.row2)
+    cofactor1 = vd.cross(instance.row2, instance.row0)
+    cofactor2 = vd.cross(instance.row0, instance.row1)
+    result = vd.Vector(
+        [
+            vd.dot(cofactor0, normal),
+            vd.dot(cofactor1, normal),
+            vd.dot(cofactor2, normal),
+        ]
+    )
+    if vd.dot(instance.row0, cofactor0) < 0.0:
+        result = result * -1.0
+    return result
 
 
 @vd.func
 def camera_relative(
-    object_data: ObjectData,
+    instance: InstanceData,
     view: ViewConstants,
     position: vd.Vector[vd.f32, 3],
 ) -> vd.Vector[vd.f32, 3]:
     # Subtracting high and low parts separately keeps planet-scale origins
     # out of f32 positions; only the small camera-relative offset is formed.
-    constants = object_data.constants
-    high = constants.origin_high - view.camera_high
-    low = constants.origin_low - view.camera_low
-    offset = vd.matmul(constants.rotation_scale, vd.Vector([position, 0.0]))
-    return vd.Vector(
-        [
-            offset[0] + (high[0] + low[0]),
-            offset[1] + (high[1] + low[1]),
-            offset[2] + (high[2] + low[2]),
-        ]
-    )
+    high = instance.origin_high - xyz(view.camera_high)
+    low = instance.origin_low - xyz(view.camera_low)
+    return rotate_scale(instance, position) + (high + low)
 
 
 @vd.struct
@@ -102,29 +174,24 @@ class SurfaceTargets:
 @vd.vertex
 def surface_vertex(
     geometry: GEOMETRY,
-    object_data: ObjectData,
+    instances: Instances,
     view: Annotated[ViewConstants, vd.uniform()],
 ) -> SurfaceVaryings:
     vertex = geometry.fetch()
-    position = camera_relative(object_data, view, vertex.position)
-    normal = vd.matmul(
-        object_data.constants.normal_matrix, vd.Vector([vertex.normal, 0.0])
-    )
+    instance = instances.fetch()
+    position = camera_relative(instance, view, vertex.position)
     # Tangents lie in the surface, so they transform like positions, not
     # like normals.
-    tangent = vd.matmul(
-        object_data.constants.rotation_scale,
-        vd.Vector([xyz(vertex.tangent), 0.0]),
-    )
+    tangent = rotate_scale(instance, xyz(vertex.tangent))
     return SurfaceVaryings(
         vd.matmul(view.view_projection, vd.Vector([position, 1.0])),
         position,
-        xyz(normal),
-        vd.Vector([xyz(tangent), vertex.tangent[3]]),
+        transform_normal(instance, vertex.normal),
+        vd.Vector([tangent, vertex.tangent[3]]),
         vertex.uv,
         vertex.color,
-        object_data.constants.object_id,
-        object_data.constants.receive_shadows,
+        instance.object_id,
+        instance.receive_shadows,
     )
 
 
@@ -173,13 +240,13 @@ def surface_fragment(
 @vd.vertex
 def depth_vertex(
     geometry: GEOMETRY,
-    object_data: ObjectData,
+    instances: Instances,
     view: Annotated[ViewConstants, vd.uniform()],
 ) -> Annotated[vd.Vector[vd.f32, 4], vd.builtin("position")]:
     # Must match surface_vertex's position expression exactly: forward tests
     # depth EQUAL against this prepass.
     vertex = geometry.fetch()
-    position = camera_relative(object_data, view, vertex.position)
+    position = camera_relative(instances.fetch(), view, vertex.position)
     return vd.matmul(view.view_projection, vd.Vector([position, 1.0]))
 
 
@@ -219,13 +286,13 @@ class MaskedDepthVaryings:
 @vd.vertex
 def masked_depth_vertex(
     geometry: GEOMETRY,
-    object_data: ObjectData,
+    instances: Instances,
     view: Annotated[ViewConstants, vd.uniform()],
 ) -> MaskedDepthVaryings:
     # Must match surface_vertex's position expression exactly: forward tests
     # depth EQUAL against this prepass.
     vertex = geometry.fetch()
-    position = camera_relative(object_data, view, vertex.position)
+    position = camera_relative(instances.fetch(), view, vertex.position)
     return MaskedDepthVaryings(
         vd.matmul(view.view_projection, vd.Vector([position, 1.0])),
         vertex.uv,
@@ -249,7 +316,7 @@ def masked_depth_fragment(
 
 @vd.func
 def shadow_position(
-    object_data: ObjectData,
+    instances: Instances,
     cascade: ShadowCascade,
     view: ViewConstants,
     shadows: ShadowConstants,
@@ -258,33 +325,33 @@ def shadow_position(
     return cascade_transform(
         shadows.casters,
         vd.i32(cascade.constants.index),
-        camera_relative(object_data, view, position),
+        camera_relative(instances.fetch(), view, position),
     )
 
 
 @vd.vertex
 def shadow_vertex(
     geometry: GEOMETRY,
-    object_data: ObjectData,
+    instances: Instances,
     cascade: ShadowCascade,
     view: Annotated[ViewConstants, vd.uniform()],
     shadows: Annotated[ShadowConstants, vd.uniform()],
 ) -> Annotated[vd.Vector[vd.f32, 4], vd.builtin("position")]:
     vertex = geometry.fetch()
-    return shadow_position(object_data, cascade, view, shadows, vertex.position)
+    return shadow_position(instances, cascade, view, shadows, vertex.position)
 
 
 @vd.vertex
 def masked_shadow_vertex(
     geometry: GEOMETRY,
-    object_data: ObjectData,
+    instances: Instances,
     cascade: ShadowCascade,
     view: Annotated[ViewConstants, vd.uniform()],
     shadows: Annotated[ShadowConstants, vd.uniform()],
 ) -> MaskedDepthVaryings:
     vertex = geometry.fetch()
     return MaskedDepthVaryings(
-        shadow_position(object_data, cascade, view, shadows, vertex.position),
+        shadow_position(instances, cascade, view, shadows, vertex.position),
         vertex.uv,
         vertex.color[3],
     )

@@ -53,7 +53,7 @@ Result<Unit, std::string> DeviceBuffer::write(usize byte_offset, const void *dat
 }
 
 program::ProgramBufferBinding table(const std::shared_ptr<DeviceBuffer> &buffer, VernonDataType dtype,
-                                    std::vector<u64> shape) {
+                                    std::vector<u64> shape, usize byte_offset) {
     constexpr i64 element_bytes = 4;
     if (dtype != VERNON_DATA_F32 && dtype != VERNON_DATA_U32 && dtype != VERNON_DATA_I32) {
         utils::raw_panic("a device buffer table holds 4-byte elements");
@@ -64,7 +64,7 @@ program::ProgramBufferBinding table(const std::shared_ptr<DeviceBuffer> &buffer,
         byte_strides[axis] = stride;
         stride *= static_cast<i64>(shape[axis]);
     }
-    if (static_cast<u64>(stride) > buffer->byteSize()) {
+    if (byte_offset > buffer->byteSize() || static_cast<u64>(stride) > buffer->byteSize() - byte_offset) {
         utils::raw_panic("a device buffer table does not fit in its buffer");
     }
     program::ProgramBufferBinding binding;
@@ -72,7 +72,8 @@ program::ProgramBufferBinding table(const std::shared_ptr<DeviceBuffer> &buffer,
     binding.dtype = dtype;
     binding.shape = std::move(shape);
     binding.byte_strides = std::move(byte_strides);
-    binding.byte_size = buffer->byteSize();
+    binding.byte_offset = byte_offset;
+    binding.byte_size = buffer->byteSize() - byte_offset;
     binding.retained_resource = buffer;
     return binding;
 }

@@ -18,8 +18,8 @@ STATUSES = (
     ("invalid_argument", "A null pointer, or a value that is no C++ value."),
     (
         "buffer_too_small",
-        "A string result longer than the buffer; its size is stored and the"
-        " last error is kept.",
+        "A string or list result longer than the buffer; its size is stored"
+        " and the last error is kept.",
     ),
     ("failed", "The engine refused the call; the last error says why."),
     ("internal", "An unexpected failure inside the engine."),
@@ -33,8 +33,9 @@ def comment(doc: str, indent: str = "") -> str:
 def c_params(function: Function) -> list[tuple[str, str]]:
     """(type, name) of each C parameter, the result's out-parameters last.
 
-    Scalars, enums, handles and strings pass by value, other structs by
-    `const` pointer. A string result is written to a caller buffer.
+    Scalars, enums, handles, strings and spans pass by value, other structs
+    by `const` pointer. A string, list or map result is written to a caller
+    buffer, its capacity and size counted in bytes, elements or entries.
     """
     params = []
     for param in function.params:
@@ -49,6 +50,12 @@ def c_params(function: Function) -> list[tuple[str, str]]:
 def result_params(result: Type | None) -> list[tuple[str, str]]:
     if result is None:
         return []
+    if result.kind in ("list", "map"):
+        return [
+            (f"{result.item_c} *", "buffer"),
+            ("uint64_t", "capacity"),
+            ("uint64_t *", "size"),
+        ]
     if result.kind == "str":
         return [
             ("char *", "buffer"),
@@ -74,6 +81,15 @@ def all_structs(api: Api) -> list[Struct]:
     return list(api.structs) + [
         c.value for c in api.components if c.value is not None
     ]
+
+
+def _struct(struct: Struct) -> str:
+    out = [comment(struct.doc), f"typedef struct {C_PREFIX}{struct.name} {{\n"]
+    for member in struct.fields:
+        out.append(comment(member.doc, "    "))
+        out.append(f"    {member.type.c} {member.name};\n")
+    out.append(f"}} {C_PREFIX}{struct.name};\n\n")
+    return "".join(out)
 
 
 def emit(api: Api, schema_hash: str, source: str) -> str:
@@ -122,12 +138,16 @@ def emit(api: Api, schema_hash: str, source: str) -> str:
             )
         out.append(f"}} {p}{enum.name};\n\n")
     for struct in all_structs(api):
-        out.append(comment(struct.doc))
-        out.append(f"typedef struct {p}{struct.name} {{\n")
-        for member in struct.fields:
-            out.append(comment(member.doc, "    "))
-            out.append(f"    {member.type.c} {member.name};\n")
-        out.append(f"}} {p}{struct.name};\n\n")
+        out.append(_struct(struct))
+    for container in api.containers:
+        if container.kind == "map":
+            out.append(_struct(container.entry))
+        out.append(
+            comment("Borrowed for the call; data may be null for size 0.")
+        )
+        out.append(f"typedef struct {container.c} {{\n")
+        out.append(f"    const {container.item_c} *data;\n    uint64_t size;\n")
+        out.append(f"}} {container.c};\n\n")
     for function in api.all_functions:
         out.append(comment(f"{function.doc} Effects: {function.effects}."))
         out.append(declaration(api, function) + ";\n\n")

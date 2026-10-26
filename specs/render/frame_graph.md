@@ -97,20 +97,23 @@ the forward `DefaultLitSurface` bundle. The display node is
 
 ## 4. Constants
 
-View and object constants are separate, following architecture section
-4.2, so a camera move changes no object's constants and re-seals no
+View constants and instance data are separate, following architecture
+section 4.2, so a camera move rewrites no instance row and re-seals no
 per-draw set:
 
 - `ViewConstants` (pass-wide, bound per frame): the rotation-only
   view-projection and the camera position as f32 high and low parts.
-- `ObjectConstants` (per draw, in the object's set): the object origin as f32
-  high and low parts, the rotation-scale matrix, and the normal matrix.
+- `InstanceData` (a row of the instance table, read through contexts.py's
+  `Instances`): the object origin as f32 high and low parts, the
+  rotation-scale rows, the pick id and whether it receives shadows. Normals
+  use the cofactor matrix of rotation-scale (design.md "Batched scene
+  drawing").
 - The vertex template forms `(origin_high - camera_high) + (origin_low -
   camera_low) + R * p`, so planet-scale positions never become absolute f32.
   Both `depth_vertex` and `surface_vertex` keep one shared expression,
   because forward tests `EQUAL` against the prepass.
 
-Object sets then change only when the object moves or changes geometry, which
+A move or flag change then rewrites only the proxy's row, which
 `RenderScene::consumeDelta()` already reports.
 
 ## 5. GeometryTable
@@ -147,14 +150,16 @@ All caches live in `FrameGraph` and are dropped together on relink.
 | geometry set | (geometry row, section) | geometry add | row revision |
 | material set | (material instance, color pass of its blend) | instance add | row revision |
 | mask set | material instance, Masked only | instance add | row revision |
-| object set | proxy slot | proxy add | Transform dirty |
+| instance row | proxy slot | proxy add | Transform or Flags dirty |
+| batches | pass, cascade, section key | membership change | add, removal, Geometry, Materials, Instance, Visible or CastShadow change |
+| instance set | pass, depth pipeline of the kind, row-list offset | first batch at that offset | table growth, row-list growth, unused for a frame |
 
 - A set is sealed against one pipeline and reused by every pipeline whose
-  endpoints correspond: geometry and object sets are sealed for the depth
+  endpoints correspond: geometry and instance sets are sealed for the depth
   pipeline of their kind and serve every forward pipeline too, and one
   material set serves every geometry kind of its surface.
-- Object sets hold only `ObjectConstants`; a geometry or material change
-  leaves them alone because those are separate sets.
+- Each pass draws one instanced draw per batch over its range of the row
+  lists, which culling fills each frame (design.md "Batched scene drawing").
 - Recording order in both passes: (pipeline, material or mask set,
   geometry). Sets are sticky, so consecutive draws rebind only what changed.
 - Opaque and masked sections draw. A masked section draws in the depth pass
@@ -167,25 +172,27 @@ All caches live in `FrameGraph` and are dropped together on relink.
   never discards and masked and opaque materials of a surface share it.
 - The `masked_depth` Program conforms to the depth node by adding only
   per-draw `opacity_mask.*` parameters (recorded_draws.md section 4), so
-  masked raster adds pipelines, not nodes, and geometry and object sets
+  masked raster adds pipelines, not nodes, and geometry and instance sets
   serve both depth pipelines.
 - Translucent and additive sections draw in neither pass (section 11).
   `validate()` reports a material without a set sealed for the prepared
   pipeline of its blend's color pass, a masked material without a mask set
   or another blend with one, a depth draw whose mask set does not match its
   pipeline, a draw whose pipeline belongs to another node, and depth and
-  forward draw counts that differ.
+  forward batches whose members or drawn instances differ in total.
 
 ## 7. Per-frame loop
 
-1. `consumeDelta()`; apply removals, then rebuild the object sets of updated
-   proxies.
+1. `consumeDelta()`; release removed proxies' rows, write the rows of added,
+   moved or reflagged proxies, and mark the batches stale on membership
+   changes. The table uploads its dirty lines, and stale batches rebuild.
 2. Bring the geometry and material mirrors up to the tables' revisions,
    then update `ViewConstants` and `Lighting` in place. The placeholders
    (section 8) and `display.scene_color` are bound at compile and resize; the
    attachments and the display target are invocation targets.
-3. Record the depth and forward passes from the visible proxies (CPU frustum
-   test on world bounds; GPU culling is phase 5).
+3. Record the depth and forward passes from the visible proxies (the view
+   and cascade caster volumes culled in one walk of the SIMD R-tree over world
+   bounds, design.md "Chunked culling"; GPU culling is phase 5).
 4. Wait for frame f - 2, then invoke once asynchronously, commit, and keep the
    submission in a ring of two. Nothing else is submitted for the frame.
    `finish()` waits for both pending frames.
@@ -214,12 +221,13 @@ the Runtime's own bounds limit only its resources.
 1. **Placeholder initial bindings.** The Runtime requires every Program
    parameter of an invocation to be bound, and for a per-draw parameter that
    binding is the recording's initial value (`recorded_draws.md` section 3).
-   The frame has no meaningful initial geometry, object or material, so
+   The frame has no meaningful initial geometry, instances or material, so
    `FrameGraph` owns placeholders, created and bound on each pass node at
    compile: a degenerate `StaticMesh` (one vertex, one index; the
    RHI rejects zero-size buffers),
-   zero `ObjectConstants`, and a default `DefaultLitSurface` instance. The
-   recorder binds geometry, object and (forward) material sets before every
+   a one-row instance table with its row list, and a default
+   `DefaultLitSurface` instance. The recorder binds geometry, instance and
+   (forward) material sets before every
    draw, and `FrameGraph::validate()` checks that coverage, because a draw
    missing a set would otherwise draw the placeholder instead of failing.
    Rejected for now: a VernonDSL Runtime change letting such parameters stay
@@ -291,7 +299,8 @@ The ordering and blending rules are in design.md, "Translucency".
 - Blended sections skip the depth and shadow passes, and a proxy with only
   blended sections does not extend the cascades. In view, they are recorded
   back to front, so pipelines and material debug groups change per draw;
-  geometry and object sets are those of the depth pass.
+  geometry sets are those of the depth pass, and each run of equal sections
+  draws as one instanced draw over its rows of the translucent row list.
 - `validate()` checks that translucent draws are sorted.
 
 Gates, on OpenGL: two overlapping translucent quads composite in depth
@@ -524,8 +533,8 @@ feature. It is not built in: an application adds it through
 - The selection travels in the ID target. The forward pass already writes
   the proxy slot + 1 of each selectable proxy; the top bit
   (`selected_object_bit`, outline.py's `SELECTED`) is set when the proxy is
-  `Selected`. Changing the selection rebuilds that proxy's object set, as any
-  flag change does, and never relinks. Readers of the ID mask the bit off.
+  `Selected`. Changing the selection rewrites that proxy's instance row, as
+  any flag change does, and never relinks. Readers of the ID mask the bit off.
 - One bound fullscreen pass, `outline` in the `Overlay` stage
   (`pipelines/editor/outline`), loads the IDs and blends the outline color
   over the display target (load Preserve). A pixel outside the selection is

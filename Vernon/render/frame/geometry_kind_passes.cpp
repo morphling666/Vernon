@@ -46,8 +46,8 @@ Result<const GeometryKindPasses *, std::string> geometryKindPasses(std::string_v
 }
 
 Result<const SealedSet *, std::string> sharedGeometrySet(const RenderProxy &proxy, const SealedSet &set) {
-    if (proxy.instance != nullptr) {
-        return Err(std::string("render proxy has an instance its geometry's kind draws without"));
+    if (proxy.kind_data != nullptr) {
+        return Err(std::string("render proxy has kind data its geometry's kind draws without"));
     }
     return Ok(&set);
 }

@@ -14,11 +14,12 @@ bool sameBounds(const Eigen::AlignedBox3f &left, const Eigen::AlignedBox3f &righ
            (left.isEmpty() || (left.min() == right.min() && left.max() == right.max()));
 }
 
-// Instances compare by address: a derivation keeps the previous instance when it is equal.
+// Kind data compares by address: a derivation keeps the previous kind data when it is equal.
 bool sameProxy(const DrawnProxy &left, const DrawnProxy &right) {
     return left.mesh == right.mesh && left.section_materials == right.section_materials &&
-           left.transform == right.transform && left.instance == right.instance &&
-           sameBounds(left.local_bounds, right.local_bounds) && left.selected == right.selected;
+           left.transform == right.transform && left.instances == right.instances &&
+           left.kind_data == right.kind_data && sameBounds(left.local_bounds, right.local_bounds) &&
+           left.selected == right.selected;
 }
 
 bool selected(world::Access<world::Reads<const Selected, const world::OwnedBy>> world, Entity entity) {
@@ -74,9 +75,9 @@ Result<std::vector<f32>, std::string> poseBones(world::Access<world::Reads<const
 
 } // namespace
 
-render::ProxyTransform proxyTransform(const SpaceTransform &world_from_local) {
+render::ProxyTransform proxyTransform(const SpaceTransform &transform) {
     const utils::VectorScaleTransform<f64, 3> placed =
-        utils::nearestVectorScale(world_from_local).expect("a world transform is invertible");
+        utils::nearestVectorScale(transform).expect("a space transform is invertible");
     render::ProxyTransform proxy;
     proxy.translation = placed.translation();
     proxy.rotation = Eigen::Quaternionf(placed.rotation().matrix().cast<f32>()).normalized();
@@ -91,9 +92,18 @@ Result<Option<DrawnProxy>, std::string> deriveProxy(ProxyInputs world, Entity en
     if (!renderer || !world_from_local || !resource) {
         return Ok(Option<DrawnProxy>());
     }
+    const auto placed = world.get<MeshInstances>(entity);
+    if (placed && placed->get().transforms.empty()) {
+        return Ok(Option<DrawnProxy>());
+    }
     const render::Geometry &geometry = resource->get().geometry;
     DrawnProxy proxy;
     proxy.mesh = renderer->get().mesh;
+    if (placed) {
+        for (const SpaceTransform &instance : placed->get().transforms) {
+            proxy.instances.push_back(proxyTransform(instance));
+        }
+    }
     for (const render::GeometrySection &section : geometry.sections) {
         const auto assigned = renderer->get().materials.find(section.slot);
         const bool recorded =
@@ -107,14 +117,14 @@ Result<Option<DrawnProxy>, std::string> deriveProxy(ProxyInputs world, Entity en
             return Err(world::describe(entity) + ": " + bones.unwrap_err());
         }
         const auto *held =
-            previous != nullptr ? dynamic_cast<const render::SkinPose *>(previous->instance.get()) : nullptr;
+            previous != nullptr ? dynamic_cast<const render::SkinPose *>(previous->kind_data.get()) : nullptr;
         if (held != nullptr && held->bones == bones.unwrap()) {
-            proxy.instance = previous->instance;
+            proxy.kind_data = previous->kind_data;
         } else {
-            proxy.instance = std::make_shared<const render::SkinPose>(std::move(bones).unwrap());
+            proxy.kind_data = std::make_shared<const render::SkinPose>(std::move(bones).unwrap());
         }
     }
-    auto bounds = geometry.kind->instanceBounds(geometry, proxy.instance.get());
+    auto bounds = geometry.kind->kindDataBounds(geometry, proxy.kind_data.get());
     if (!bounds) {
         return Err(world::describe(entity) + ": " + bounds.unwrap_err());
     }
@@ -124,9 +134,10 @@ Result<Option<DrawnProxy>, std::string> deriveProxy(ProxyInputs world, Entity en
 }
 
 RenderProxies::RenderProxies(world::World &world)
-    : renderers_(world.cursor<MeshRenderer>()), transforms_(world.cursor<WorldFromLocal>()),
-      meshes_(world.cursor<MeshResource>()), materials_(world.cursor<MaterialResource>()), skins_(world.cursor<Skin>()),
-      selected_(world.cursor<Selected>()), owners_(world.cursor<world::OwnedBy>()) {}
+    : renderers_(world.cursor<MeshRenderer>()), instances_(world.cursor<MeshInstances>()),
+      transforms_(world.cursor<WorldFromLocal>()), meshes_(world.cursor<MeshResource>()),
+      materials_(world.cursor<MaterialResource>()), skins_(world.cursor<Skin>()), selected_(world.cursor<Selected>()),
+      owners_(world.cursor<world::OwnedBy>()) {}
 
 void RenderProxies::update(Context &context) {
     // In the order the changes list them, so proxies are derived, and later mirrored, deterministically.
@@ -159,6 +170,11 @@ void RenderProxies::update(Context &context) {
         mark(entity);
     };
     changed(context.changes(renderers_), reindexed);
+    changed(context.changes(instances_), [&](Entity entity) {
+        if (uses_.count(entity) != 0) {
+            mark(entity);
+        }
+    });
     changed(context.changes(skins_), reindexed);
     changed(context.changes(transforms_), [&](Entity entity) {
         if (uses_.count(entity) != 0) {

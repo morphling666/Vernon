@@ -13,9 +13,11 @@
 #include "world/schedule.h"
 #include "world/world.h"
 
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace vernon::api {
 

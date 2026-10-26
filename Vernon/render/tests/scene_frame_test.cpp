@@ -212,7 +212,7 @@ TEST_F(SceneFrameTest, AnimatedDragonWithTranslucentWings) {
     // The floor is mostly metallic, so without ambient light it reflects the sun away from the camera and shows black.
     const cv::Mat captured = render(shadowSettings(render::max_shadow_cascades, 2048), Eigen::Vector3f::Constant(0.5F));
     expectGolden(captured, "frame_animation.png");
-    EXPECT_GT(frame_->telemetry().scene.instance_uploads, 0U);
+    EXPECT_GT(frame_->telemetry().scene.kind_data_uploads, 0U);
     std::vector<cv::Mat> channels;
     cv::split(captured, channels);
     EXPECT_EQ(cv::countNonZero(channels[3] != 255), 0) << "the display must stay opaque behind translucent wings";
@@ -224,7 +224,7 @@ TEST_F(SceneFrameTest, WalkClipPosesTheMannequin) {
     animation_->setActiveClip(3);
     const cv::Mat captured = render({});
     expectGolden(captured, "frame_multi_animation.png");
-    EXPECT_GT(frame_->telemetry().scene.instance_uploads, 0U);
+    EXPECT_GT(frame_->telemetry().scene.kind_data_uploads, 0U);
 }
 
 TEST_F(SceneFrameTest, IkHoldsTheRightHandOnTheWalkCycle) {

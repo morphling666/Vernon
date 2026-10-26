@@ -107,6 +107,11 @@ protected:
         return texels;
     }
 
+    Entity pickedEntity(u32 object_id) const {
+        const auto picked = tables_.pick(object_id);
+        return picked ? picked->entity : Entity{};
+    }
+
     static void expectColor(const cv::Mat &hdr, int row, int column, const Eigen::Vector3f &color) {
         ASSERT_FALSE(hdr.empty());
         const auto texel = hdr.at<cv::Vec4f>(row, column);
@@ -445,6 +450,39 @@ TEST_F(RenderTablesTest, NewGeometryDrawsInItsRow) {
     EXPECT_EQ(tables_.geometry().size(), 1U);
 }
 
+TEST_F(RenderTablesTest, MeshInstancesDrawAndPickEachInstance) {
+    const Entity entity = addRenderer({0.0, 0.0, 2.0}, plane(), materialOf(unlit(red)));
+    const auto placedAt = [](const Eigen::Vector3d &position) {
+        return SpaceTransform(utils::RigidTransform<f64, 3>::from({}, position).unwrap());
+    };
+    ASSERT_TRUE(world_.emplace(
+        entity, MeshInstances{{placedAt({-2.0, 0.0, -2.0}), placedAt({2.0, 0.0, -2.0}), placedAt({0.0, 0.0, 0.0})}}));
+    const std::array<std::array<int, 2>, 4> pixels{
+        {{center, center - offset}, {center, center + offset}, {center + offset, center}, {center, center}}};
+    const std::array<u32, 4> drawn = objectIds(pixels);
+    for (u32 instance = 0; instance < 3; ++instance) {
+        const auto picked = tables_.pick(drawn[instance]);
+        ASSERT_TRUE(picked) << instance;
+        EXPECT_EQ(picked->entity, entity);
+        EXPECT_EQ(picked->instance, instance);
+    }
+    EXPECT_EQ(drawn[3], 0U);
+
+    // Moving instances keeps their ids.
+    ASSERT_TRUE(world_.set(
+        entity, MeshInstances{{placedAt({-2.0, 0.0, -2.0}), placedAt({2.0, 0.0, -2.0}), placedAt({0.0, 0.0, -2.0})}}));
+    const std::array<u32, 4> moved = objectIds(pixels);
+    EXPECT_EQ(moved[0], drawn[0]);
+    EXPECT_EQ(moved[1], drawn[1]);
+    EXPECT_EQ(moved[2], 0U);
+    EXPECT_EQ(moved[3], drawn[2]);
+
+    ASSERT_TRUE(world_.set(entity, MeshInstances{}));
+    EXPECT_EQ(objectIds(pixels), (std::array<u32, 4>{}));
+    EXPECT_FALSE(tables_.proxy(entity));
+    EXPECT_FALSE(tables_.pick(drawn[0]));
+}
+
 TEST_F(RenderTablesTest, TerrainRenderersDrawTheirPatch) {
     const Mesh terrain = Mesh::spawn(world_, "terrain", {}, facingPatch(2.0)).unwrap();
     addRenderer({-2.0, 0.0, 0.0}, terrain.entity(), materialOf(unlit(red)));
@@ -468,11 +506,11 @@ TEST_F(RenderTablesTest, SelectedEntitiesAndWhatTheyOwnAreSelectedAndPick) {
         {{center, center - offset}, {center + offset, center - offset}, {center, center + offset}, {center, center}}};
 
     const std::array<u32, 4> drawn = objectIds(pixels);
-    EXPECT_EQ(tables_.entityAt(drawn[0]).value_or(Entity{}), owner);
-    EXPECT_EQ(tables_.entityAt(drawn[1]).value_or(Entity{}), part);
-    EXPECT_EQ(tables_.entityAt(drawn[2]).value_or(Entity{}), other);
+    EXPECT_EQ(pickedEntity(drawn[0]), owner);
+    EXPECT_EQ(pickedEntity(drawn[1]), part);
+    EXPECT_EQ(pickedEntity(drawn[2]), other);
     EXPECT_EQ(drawn[3], 0U);
-    EXPECT_FALSE(tables_.entityAt(drawn[3]));
+    EXPECT_FALSE(tables_.pick(drawn[3]));
     for (const u32 id : drawn) {
         EXPECT_EQ(id & render::selected_object_bit, 0U);
     }
@@ -482,7 +520,7 @@ TEST_F(RenderTablesTest, SelectedEntitiesAndWhatTheyOwnAreSelectedAndPick) {
     EXPECT_EQ(selected[0], drawn[0] | render::selected_object_bit);
     EXPECT_EQ(selected[1], drawn[1] | render::selected_object_bit);
     EXPECT_EQ(selected[2], drawn[2]);
-    EXPECT_EQ(tables_.entityAt(selected[1]).value_or(Entity{}), part);
+    EXPECT_EQ(pickedEntity(selected[1]), part);
 
     // A part leaving its owner leaves its selection; joining a selected owner takes it.
     ASSERT_TRUE(world_.remove<world::OwnedBy>(part));
@@ -513,17 +551,17 @@ TEST_F(RenderTablesTest, SkinnedRenderersDrawWhereTheirJointsPlaceThem) {
     EXPECT_FLOAT_EQ(proxyOf(entity).local_bounds.sizes().z(), 2.0F);
 
     // Moving an entity no skin names keeps the pose, which uploads nothing.
-    const u64 uploads = frame_->telemetry().scene.instance_uploads;
+    const u64 uploads = frame_->telemetry().scene.kind_data_uploads;
     ASSERT_TRUE(world_.set(camera_, ParentFromLocal{world_.get<ParentFromLocal>(camera_)->get()}));
     hdr = render();
     expectColor(hdr, center, center + offset, red.head<3>());
-    EXPECT_EQ(frame_->telemetry().scene.instance_uploads, uploads);
+    EXPECT_EQ(frame_->telemetry().scene.kind_data_uploads, uploads);
 
     ASSERT_TRUE(world_.set(joints[1], at({0.0, 0.0, 2.0})));
     hdr = render();
     expectColor(hdr, center, center + offset, Eigen::Vector3f::Zero());
     expectColor(hdr, center + offset, center, red.head<3>());
-    EXPECT_GT(frame_->telemetry().scene.instance_uploads, uploads);
+    EXPECT_GT(frame_->telemetry().scene.kind_data_uploads, uploads);
 
     // The inverse bind takes the joint's placement out, so the quad draws at the world origin.
     world_.write<Skin>(entity)->get().inverse_binds = {
@@ -548,8 +586,8 @@ TEST_F(RenderTablesTest, SkinnedMeshesWithoutASkinDrawInTheirBindPose) {
     expectColor(hdr, center, center - offset, blue.head<3>());
     expectColor(hdr, center, center + offset, Eigen::Vector3f::Zero());
     EXPECT_EQ(tables_.geometry().find(proxyOf(entity).geometry).unwrap().get().value.kind, render::skinnedMeshKind());
-    const std::shared_ptr<const render::GeometryInstance> instance = proxyOf(entity).instance;
-    const auto *pose = dynamic_cast<const render::SkinPose *>(instance.get());
+    const std::shared_ptr<const render::GeometryKindData> kind_data = proxyOf(entity).kind_data;
+    const auto *pose = dynamic_cast<const render::SkinPose *>(kind_data.get());
     ASSERT_NE(pose, nullptr);
     EXPECT_EQ(pose->jointCount(), 2U);
 
@@ -558,7 +596,7 @@ TEST_F(RenderTablesTest, SkinnedMeshesWithoutASkinDrawInTheirBindPose) {
     ASSERT_TRUE(moved) << moved.unwrap_err();
     ASSERT_TRUE(Mesh::cast(world_, mesh).unwrap().set(std::move(moved).unwrap()));
     hdr = render();
-    EXPECT_EQ(proxyOf(entity).instance, instance);
+    EXPECT_EQ(proxyOf(entity).kind_data, kind_data);
     expectColor(hdr, center, center + offset, blue.head<3>());
     expectColor(hdr, center, center - offset, Eigen::Vector3f::Zero());
 }

@@ -36,9 +36,14 @@ public:
     const render::MaterialInstanceTable &materials() const { return materials_; }
     /// The proxy of an entity's renderer, as of the last `synchronize`.
     Option<render::RenderProxyHandle> proxy(world::Entity entity) const;
-    /// The entity the frame drew where it wrote `object_id` into `FrameGraph::objectIds()`. A slot reused since that
-    /// frame resolves to its new holder, as of the last `synchronize`.
-    Option<world::Entity> entityAt(u32 object_id) const;
+    /// What the frame drew where it wrote `object_id` into `FrameGraph::objectIds()`: the entity and the index of the
+    /// instance among its `MeshInstances`, 0 without them. An id reused since that frame resolves to its new holder, as
+    /// of the last `synchronize`.
+    struct Picked {
+        world::Entity entity;
+        u32 instance{};
+    };
+    Option<Picked> pick(u32 object_id) const;
 
     /// Checks the tables, the world's proxies, and that the rows and proxies match the world's records and proxies
     /// one-to-one, as of the last `synchronize`.

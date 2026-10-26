@@ -22,11 +22,13 @@ struct DrawnProxy {
     /// The material record of each of the mesh's sections, in section order; null for the default lit material.
     std::vector<world::Entity> section_materials;
     render::ProxyTransform transform;
+    /// Of the entity's `MeshInstances`, relative to `transform`; none without them.
+    std::vector<render::ProxyTransform> instances;
     /// What the mesh's kind draws the renderer with: for a SkinnedMesh the `render::SkinPose` of its `Skin`, its bind
-    /// pose without one; null for the kinds that take none. Replaced only when it changes, so an unchanged instance
+    /// pose without one; null for the kinds that take none. Replaced only when it changes, so unchanged kind data
     /// uploads nothing.
-    std::shared_ptr<const render::GeometryInstance> instance;
-    /// The kind's bounds of the mesh under the instance (`render::GeometryKind::instanceBounds`).
+    std::shared_ptr<const render::GeometryKindData> kind_data;
+    /// The kind's bounds of the mesh under the kind data (`render::GeometryKind::kindDataBounds`).
     Eigen::AlignedBox3f local_bounds;
     /// Whether the entity or an owner up its `world::OwnedBy` chain is `Selected`.
     bool selected{false};
@@ -43,11 +45,10 @@ struct UndrawnProxy {
 /// Keeps every renderer's `DrawnProxy` or `UndrawnProxy` current. Each update re-derives only the renderers an input
 /// change can affect, found through reverse indices of the records and joints they name and the owners they inherit
 /// selection from.
-class RenderProxies
-    : public world::Derivation<
-          RenderProxies,
-          world::Reads<MeshRenderer, WorldFromLocal, MeshResource, MaterialResource, Skin, Selected, world::OwnedBy>,
-          world::Writes<DrawnProxy, UndrawnProxy>> {
+class RenderProxies : public world::Derivation<RenderProxies,
+                                               world::Reads<MeshRenderer, MeshInstances, WorldFromLocal, MeshResource,
+                                                            MaterialResource, Skin, Selected, world::OwnedBy>,
+                                               world::Writes<DrawnProxy, UndrawnProxy>> {
 public:
     explicit RenderProxies(world::World &world);
 
@@ -67,6 +68,7 @@ private:
     void addOwned(const Context &world, world::Entity entity, std::unordered_set<world::Entity> &dirty) const;
 
     world::ChangeCursor<MeshRenderer> renderers_;
+    world::ChangeCursor<MeshInstances> instances_;
     world::ChangeCursor<WorldFromLocal> transforms_;
     world::ChangeCursor<MeshResource> meshes_;
     world::ChangeCursor<MaterialResource> materials_;
@@ -80,16 +82,17 @@ private:
     std::unordered_map<world::Entity, std::unordered_set<world::Entity>> joint_users_;
 };
 
-/// The proxy transform of a world transform; lossy for a shear, which a proxy's rotation and scale cannot hold.
-render::ProxyTransform proxyTransform(const SpaceTransform &world_from_local);
+/// The proxy transform of a world or instance transform; lossy for a shear, which a proxy's rotation and scale cannot
+/// hold.
+render::ProxyTransform proxyTransform(const SpaceTransform &transform);
 
 /// What a proxy is derived from.
 using ProxyInputs =
-    world::Access<world::Reads<const MeshRenderer, const WorldFromLocal, const MeshResource, const MaterialResource,
-                               const Skin, const Selected, const world::OwnedBy>>;
+    world::Access<world::Reads<const MeshRenderer, const MeshInstances, const WorldFromLocal, const MeshResource,
+                               const MaterialResource, const Skin, const Selected, const world::OwnedBy>>;
 
 /// What `entity`'s renderer draws now: none when it draws nothing, an error when it would draw but cannot. `previous`
-/// is the proxy it last drew, whose instance is kept when the new one is equal.
+/// is the proxy it last drew, whose kind data is kept when the new data is equal.
 Result<Option<DrawnProxy>, std::string> deriveProxy(ProxyInputs world, world::Entity entity,
                                                     const DrawnProxy *previous = nullptr);
 

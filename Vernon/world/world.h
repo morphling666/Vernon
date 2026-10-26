@@ -86,6 +86,8 @@ public:
     bool alive(Entity entity) const;
     Option<StableId> id(Entity entity) const;
     Option<Entity> find(StableId id) const;
+    /// The living entities, in index order.
+    std::vector<Entity> entities() const;
     usize size() const { return ids_.size(); }
     u64 tick() const { return tick_; }
 

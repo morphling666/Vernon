@@ -48,9 +48,10 @@ Result<std::shared_ptr<DeviceBuffer>, std::string> upload(const std::vector<T> &
     return DeviceBuffer::upload(values.data(), values.size() * sizeof(T), alignof(T), usage);
 }
 
-/// Binds `buffer` as a dense row-major tensor of 4-byte `dtype` elements. The tensor must fit in the buffer.
+/// Binds `buffer` from `byte_offset` on as a dense row-major tensor of 4-byte `dtype` elements. The tensor must fit
+/// in the buffer.
 program::ProgramBufferBinding table(const std::shared_ptr<DeviceBuffer> &buffer, VernonDataType dtype,
-                                    std::vector<u64> shape);
+                                    std::vector<u64> shape, usize byte_offset = 0);
 
 } // namespace vernon::render
 

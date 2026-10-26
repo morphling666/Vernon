@@ -400,24 +400,24 @@ TEST(GeometryTableTest, SkinnedRowsBoundTheDrawnPointsOfEachJoint) {
 
     // Joint 1 weights nothing, so its far-away matrix must not widen the bounds.
     const GeometryKind &skinned = *geometry.kind;
-    auto posed = skinned.instanceBounds(geometry, translatedJoints({{10, 0, 0}, {0, 100, 0}, {0, 0, 0}}).get());
+    auto posed = skinned.kindDataBounds(geometry, translatedJoints({{10, 0, 0}, {0, 100, 0}, {0, 0, 0}}).get());
     ASSERT_TRUE(posed) << posed.unwrap_err();
     EXPECT_EQ(posed.unwrap().min(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
     EXPECT_EQ(posed.unwrap().max(), Eigen::Vector3f(11.0F, 1.0F, 0.0F));
-    EXPECT_FALSE(skinned.instanceBounds(geometry, translatedJoints({{0, 0, 0}, {0, 0, 0}}).get()));
-    EXPECT_FALSE(skinned.instanceBounds(geometry, nullptr)) << "a skinned mesh is drawn with a pose";
+    EXPECT_FALSE(skinned.kindDataBounds(geometry, translatedJoints({{0, 0, 0}, {0, 0, 0}}).get()));
+    EXPECT_FALSE(skinned.kindDataBounds(geometry, nullptr)) << "a skinned mesh is drawn with a pose";
 }
 
-TEST(GeometryTableTest, KindsWithoutInstancesDrawTheirBindBoundsAndRefuseOne) {
+TEST(GeometryTableTest, KindsWithoutKindDataDrawTheirBindBoundsAndRefuseAny) {
     GeometryTable table;
     auto still = table.add(triangleGeometry(0.0F));
     ASSERT_TRUE(still) << still.unwrap_err();
     const Geometry &geometry = table.find(still.unwrap()).unwrap().get().value;
-    auto bounds = geometry.kind->instanceBounds(geometry, nullptr);
+    auto bounds = geometry.kind->kindDataBounds(geometry, nullptr);
     ASSERT_TRUE(bounds) << bounds.unwrap_err();
     EXPECT_EQ(bounds.unwrap().min(), geometry.bounds.min());
     EXPECT_EQ(bounds.unwrap().max(), geometry.bounds.max());
-    EXPECT_FALSE(geometry.kind->instanceBounds(geometry, translatedJoints({{0, 0, 0}}).get()));
+    EXPECT_FALSE(geometry.kind->kindDataBounds(geometry, translatedJoints({{0, 0, 0}}).get()));
 }
 
 TEST(GeometryTableTest, SkinnedRowsNeedJointColumnsAndConvexWeightsOfTheirDrawnPoints) {
@@ -473,29 +473,86 @@ TEST(GeometryTableTest, WritesNeedADynamicRowOfTheSameCornersAndSections) {
     EXPECT_TRUE(table.validate());
 }
 
-TEST(RenderSceneTest, InstancesMoveTheBoundsAndPublishOnlyTheInstance) {
+TEST(RenderSceneTest, KindDataMovesTheBoundsAndPublishesOnlyTheKindData) {
     RenderScene scene;
     RenderProxyDesc desc = unitProxy();
-    desc.instance = translatedJoints({{0, 0, 0}});
+    desc.kind_data = translatedJoints({{0, 0, 0}});
     desc.transform = translated(5.0);
     const RenderProxyHandle handle = scene.add(desc).unwrap();
     (void)scene.consumeDelta();
 
     const std::shared_ptr<const SkinPose> next = translatedJoints({{2, 0, 0}});
     const Eigen::AlignedBox3f posed(Eigen::Vector3f(1, -1, -1), Eigen::Vector3f(3, 1, 1));
-    ASSERT_TRUE(scene.setInstance(handle, next, posed));
+    ASSERT_TRUE(scene.setKindData(handle, next, posed));
     const RenderProxy &proxy = scene.find(handle).unwrap().get();
-    EXPECT_EQ(proxy.instance, next);
+    EXPECT_EQ(proxy.kind_data, next);
     EXPECT_EQ(proxy.world_bounds.center, Eigen::Vector3d(7.0, 0.0, 0.0));
-    EXPECT_EQ(dirtyOf(scene.consumeDelta(), handle), ProxyDirty::Instance);
+    EXPECT_EQ(dirtyOf(scene.consumeDelta(), handle), ProxyDirty::KindData);
     EXPECT_TRUE(scene.validate());
 
     std::vector<f32> partial = next->bones;
     partial.pop_back();
-    EXPECT_FALSE(scene.setInstance(handle, std::make_shared<const SkinPose>(std::move(partial)), posed))
-        << "an instance validates itself";
-    EXPECT_FALSE(scene.setInstance(handle, next, Eigen::AlignedBox3f()));
-    EXPECT_EQ(scene.find(handle).unwrap().get().instance, next);
+    EXPECT_FALSE(scene.setKindData(handle, std::make_shared<const SkinPose>(std::move(partial)), posed))
+        << "kind data validates itself";
+    EXPECT_FALSE(scene.setKindData(handle, next, Eigen::AlignedBox3f()));
+    EXPECT_EQ(scene.find(handle).unwrap().get().kind_data, next);
+}
+
+TEST(RenderSceneTest, InstancesBoundTheProxyAndEachHoldsAPickId) {
+    RenderScene scene;
+    RenderProxyDesc desc = unitProxy();
+    desc.transform = translated(5.0);
+    desc.instances = {translated(-2.0), translated(2.0)};
+    const RenderProxyHandle handle = scene.add(desc).unwrap();
+    const RenderProxyHandle single = scene.add(unitProxy()).unwrap();
+    (void)scene.consumeDelta();
+    const auto proxy = [&]() -> const RenderProxy & { return scene.find(handle).unwrap().get(); };
+    const auto resolved = [&](u32 pick_id) {
+        return scene.resolvePick(pick_id).value_or(std::make_pair(RenderProxyHandle{}, ~0U));
+    };
+    EXPECT_EQ(proxy().world_bounds.center, Eigen::Vector3d(5.0, 0.0, 0.0));
+    EXPECT_EQ(proxy().world_bounds.extent, Eigen::Vector3f(3.0F, 1.0F, 1.0F));
+    const std::vector<u32> ids = proxy().pick_ids;
+    ASSERT_EQ(ids.size(), 2U);
+    ASSERT_EQ(scene.find(single).unwrap().get().pick_ids.size(), 1U);
+    for (u32 instance = 0; instance < 2; ++instance) {
+        EXPECT_EQ(resolved(ids[instance]), std::make_pair(handle, instance));
+    }
+
+    // Moving instances keeps their ids and publishes only them.
+    ASSERT_TRUE(scene.setInstances(handle, {translated(-4.0), translated(2.0)}));
+    EXPECT_EQ(proxy().pick_ids, ids);
+    EXPECT_EQ(proxy().world_bounds.center, Eigen::Vector3d(4.0, 0.0, 0.0));
+    EXPECT_EQ(dirtyOf(scene.consumeDelta(), handle), ProxyDirty::Instances);
+
+    ASSERT_TRUE(scene.setInstances(handle, {translated(-4.0), translated(2.0), translated(8.0)}));
+    ASSERT_EQ(proxy().pick_ids.size(), 3U);
+    EXPECT_EQ(proxy().pick_ids[0], ids[0]);
+    EXPECT_EQ(proxy().pick_ids[1], ids[1]);
+    EXPECT_EQ(resolved(proxy().pick_ids[2]), std::make_pair(handle, 2U));
+    EXPECT_TRUE(scene.validate());
+
+    // Without instances the proxy draws once, at its transform, under its first id.
+    const u32 freed = proxy().pick_ids[1];
+    ASSERT_TRUE(scene.setInstances(handle, {}));
+    EXPECT_EQ(proxy().pick_ids, std::vector<u32>{ids[0]});
+    EXPECT_EQ(proxy().world_bounds.center, Eigen::Vector3d(5.0, 0.0, 0.0));
+    EXPECT_EQ(proxy().world_bounds.extent, Eigen::Vector3f(1.0F, 1.0F, 1.0F));
+    EXPECT_FALSE(scene.resolvePick(freed));
+    EXPECT_TRUE(scene.validate());
+
+    ProxyTransform flat;
+    flat.scale.y() = 0.0F;
+    EXPECT_FALSE(scene.setInstances(handle, {translated(1.0), flat}));
+    EXPECT_TRUE(proxy().instances.empty());
+
+    const RenderProxyHandle reused = scene.add(unitProxy()).unwrap();
+    const std::vector<u32> &reused_ids = scene.find(reused).unwrap().get().pick_ids;
+    ASSERT_EQ(reused_ids.size(), 1U);
+    EXPECT_LT(reused_ids[0], 4U) << "freed pick ids are handed out again";
+    ASSERT_TRUE(scene.remove(handle));
+    EXPECT_FALSE(scene.resolvePick(ids[0]));
+    EXPECT_TRUE(scene.validate());
 }
 
 } // namespace

@@ -36,11 +36,21 @@ Result<Unit, std::string> validateBounds(const Eigen::AlignedBox3f &bounds) {
     return Ok(unit);
 }
 
-Result<Unit, std::string> validateInstance(const std::shared_ptr<const GeometryInstance> &instance) {
-    if (instance == nullptr) {
+Result<Unit, std::string> validateKindData(const std::shared_ptr<const GeometryKindData> &kind_data) {
+    if (kind_data == nullptr) {
         return Ok(unit);
     }
-    return instance->validate();
+    return kind_data->validate();
+}
+
+Result<Unit, std::string> validateInstances(const std::vector<ProxyTransform> &instances) {
+    for (const ProxyTransform &instance : instances) {
+        auto valid = validateTransform(instance);
+        if (!valid) {
+            return Err("Render proxy instance: " + valid.unwrap_err());
+        }
+    }
+    return Ok(unit);
 }
 
 Result<Unit, std::string> validateFlags(ProxyFlags flags) {
@@ -67,26 +77,65 @@ Result<Unit, std::string> validateGeometry(GeometryHandle geometry,
 
 } // namespace
 
-ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const ProxyTransform &transform) {
-    const Eigen::Matrix3f linear = transform.rotation.toRotationMatrix() * transform.scale.asDiagonal();
+InstancePlacement placeInstance(const ProxyTransform &proxy, const ProxyTransform &relative) {
+    const Eigen::Matrix3f proxy_linear = proxy.rotation.toRotationMatrix() * proxy.scale.asDiagonal();
+    InstancePlacement placement;
+    placement.translation = proxy.translation + (proxy_linear.cast<f64>() * relative.translation);
+    placement.linear = proxy_linear * relative.rotation.toRotationMatrix() * relative.scale.asDiagonal();
+    return placement;
+}
+
+ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const InstancePlacement &placement) {
     const Eigen::Vector3f local_center = local_bounds.center();
     const Eigen::Vector3f half_size = local_bounds.sizes() * 0.5F;
     ProxyBounds bounds;
-    bounds.center = transform.translation + (linear * local_center).cast<f64>();
-    bounds.extent = linear.cwiseAbs() * half_size;
+    bounds.center = placement.translation + (placement.linear * local_center).cast<f64>();
+    bounds.extent = placement.linear.cwiseAbs() * half_size;
+    return bounds;
+}
+
+ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const ProxyTransform &transform) {
+    return computeWorldBounds(local_bounds, placeInstance(transform, ProxyTransform{}));
+}
+
+ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const ProxyTransform &transform,
+                               const std::vector<ProxyTransform> &instances) {
+    if (instances.empty()) {
+        return computeWorldBounds(local_bounds, transform);
+    }
+    Eigen::Vector3d min = Eigen::Vector3d::Constant(std::numeric_limits<f64>::infinity());
+    Eigen::Vector3d max = -min;
+    for (const ProxyTransform &instance : instances) {
+        const ProxyBounds bounds = computeWorldBounds(local_bounds, placeInstance(transform, instance));
+        min = min.cwiseMin(bounds.center - bounds.extent.cast<f64>());
+        max = max.cwiseMax(bounds.center + bounds.extent.cast<f64>());
+    }
+    ProxyBounds bounds;
+    bounds.center = (min + max) / 2.0;
+    for (Eigen::Index axis = 0; axis < 3; ++axis) {
+        const f64 half = (max[axis] - min[axis]) / 2.0;
+        f32 extent = static_cast<f32>(half);
+        if (static_cast<f64>(extent) < half) {
+            extent = std::nextafter(extent, std::numeric_limits<f32>::infinity());
+        }
+        bounds.extent[axis] = extent;
+    }
     return bounds;
 }
 
 Result<RenderProxyHandle, std::string> RenderScene::add(const RenderProxyDesc &desc) {
-    for (auto valid :
-         {validateGeometry(desc.geometry, desc.section_materials), validateInstance(desc.instance),
-          validateBounds(desc.local_bounds), validateTransform(desc.transform), validateFlags(desc.flags)}) {
+    for (auto valid : {validateGeometry(desc.geometry, desc.section_materials), validateKindData(desc.kind_data),
+                       validateBounds(desc.local_bounds), validateTransform(desc.transform),
+                       validateInstances(desc.instances), validateFlags(desc.flags)}) {
         if (!valid) {
             return Err(std::move(valid).unwrap_err());
         }
     }
     if (free_head_ == npos && slots_.size() >= npos) {
         return Err("Render scene slot table is full");
+    }
+    if (desc.instances.size() > max_pick_ids || !pickRoom(std::max<u32>(1, desc.instances.size()), 0)) {
+        return Err("Render scene pick id space is full");
     }
     auto sections = appendSections(desc.section_materials);
     if (!sections) {
@@ -104,13 +153,15 @@ Result<RenderProxyHandle, std::string> RenderScene::add(const RenderProxyDesc &d
     proxy.handle = {slot, slots_[slot].generation};
     proxy.geometry = desc.geometry;
     proxy.sections = sections.unwrap();
-    proxy.instance = desc.instance;
+    proxy.kind_data = desc.kind_data;
     proxy.local_bounds = desc.local_bounds;
     proxy.transform = desc.transform;
     proxy.previous_transform = desc.transform;
-    proxy.world_bounds = computeWorldBounds(desc.local_bounds, desc.transform);
+    proxy.instances = desc.instances;
+    proxy.world_bounds = computeWorldBounds(desc.local_bounds, desc.transform, desc.instances);
     proxy.flags = desc.flags;
     proxy.layer_mask = desc.layer_mask;
+    resizePicks(proxy, proxy.instanceCount());
     slots_[slot].dense = static_cast<u32>(proxies_.size());
     proxies_.push_back(proxy);
     markDirty(slot, ProxyDirty::Added);
@@ -129,6 +180,7 @@ Result<Unit, std::string> RenderScene::remove(RenderProxyHandle handle) {
     clearDirty(handle.index);
     const u32 dense = slot.dense;
     releaseSections(proxies_[dense].sections);
+    resizePicks(proxies_[dense], 0);
     if (dense + 1 != proxies_.size()) {
         proxies_[dense] = std::move(proxies_.back());
         slots_[proxies_[dense].handle.index].dense = dense;
@@ -164,7 +216,7 @@ Result<Unit, std::string> RenderScene::setTransform(RenderProxyHandle handle, co
         proxy.previous_transform = proxy.transform;
     }
     proxy.transform = transform;
-    proxy.world_bounds = computeWorldBounds(proxy.local_bounds, transform);
+    proxy.world_bounds = computeWorldBounds(proxy.local_bounds, transform, proxy.instances);
     markDirty(handle.index, ProxyDirty::Transform);
     return Ok(unit);
 }
@@ -219,7 +271,7 @@ Result<Unit, std::string> RenderScene::setGeometry(RenderProxyHandle handle, Geo
     proxy.geometry = geometry;
     proxy.sections = span;
     proxy.local_bounds = local_bounds;
-    proxy.world_bounds = computeWorldBounds(local_bounds, proxy.transform);
+    proxy.world_bounds = computeWorldBounds(local_bounds, proxy.transform, proxy.instances);
     markDirty(handle.index, ProxyDirty::Geometry | ProxyDirty::Materials);
     if (dead_sections_ >= min_section_compaction && dead_sections_ > section_materials_.size() - dead_sections_) {
         compactSections();
@@ -245,10 +297,10 @@ Result<Unit, std::string> RenderScene::setSectionMaterial(RenderProxyHandle hand
     return Ok(unit);
 }
 
-Result<Unit, std::string> RenderScene::setInstance(RenderProxyHandle handle,
-                                                   std::shared_ptr<const GeometryInstance> instance,
+Result<Unit, std::string> RenderScene::setKindData(RenderProxyHandle handle,
+                                                   std::shared_ptr<const GeometryKindData> kind_data,
                                                    const Eigen::AlignedBox3f &local_bounds) {
-    for (auto valid : {validateInstance(instance), validateBounds(local_bounds)}) {
+    for (auto valid : {validateKindData(kind_data), validateBounds(local_bounds)}) {
         if (!valid) {
             return valid;
         }
@@ -258,11 +310,65 @@ Result<Unit, std::string> RenderScene::setInstance(RenderProxyHandle handle,
         return Err(std::move(found).unwrap_err());
     }
     RenderProxy &proxy = found.unwrap().get();
-    proxy.instance = std::move(instance);
+    proxy.kind_data = std::move(kind_data);
     proxy.local_bounds = local_bounds;
-    proxy.world_bounds = computeWorldBounds(local_bounds, proxy.transform);
-    markDirty(handle.index, ProxyDirty::Instance);
+    proxy.world_bounds = computeWorldBounds(local_bounds, proxy.transform, proxy.instances);
+    markDirty(handle.index, ProxyDirty::KindData);
     return Ok(unit);
+}
+
+Result<Unit, std::string> RenderScene::setInstances(RenderProxyHandle handle, std::vector<ProxyTransform> instances) {
+    auto valid = validateInstances(instances);
+    if (!valid) {
+        return valid;
+    }
+    auto found = live(handle);
+    if (!found) {
+        return Err(std::move(found).unwrap_err());
+    }
+    RenderProxy &proxy = found.unwrap().get();
+    if (instances.size() > max_pick_ids || !pickRoom(std::max<u32>(1, instances.size()), proxy.instanceCount())) {
+        return Err("Render scene pick id space is full");
+    }
+    proxy.instances = std::move(instances);
+    proxy.world_bounds = computeWorldBounds(proxy.local_bounds, proxy.transform, proxy.instances);
+    resizePicks(proxy, proxy.instanceCount());
+    markDirty(handle.index, ProxyDirty::Instances);
+    return Ok(unit);
+}
+
+Option<std::pair<RenderProxyHandle, u32>> RenderScene::resolvePick(u32 pick_id) const {
+    if (pick_id >= picks_.size() || picks_[pick_id].slot == npos) {
+        return none;
+    }
+    const Pick &pick = picks_[pick_id];
+    return std::make_pair(proxies_[slots_[pick.slot].dense].handle, pick.instance);
+}
+
+bool RenderScene::pickRoom(u32 count, u32 released) const {
+    return static_cast<u64>(live_picks_) - released + count <= max_pick_ids;
+}
+
+void RenderScene::resizePicks(RenderProxy &proxy, u32 count) {
+    while (proxy.pick_ids.size() > count) {
+        Pick &pick = picks_[proxy.pick_ids.back()];
+        pick = {npos, 0, free_pick_};
+        free_pick_ = proxy.pick_ids.back();
+        proxy.pick_ids.pop_back();
+        --live_picks_;
+    }
+    while (proxy.pick_ids.size() < count) {
+        u32 id = free_pick_;
+        if (id != npos) {
+            free_pick_ = picks_[id].next_free;
+        } else {
+            id = static_cast<u32>(picks_.size());
+            picks_.emplace_back();
+        }
+        picks_[id] = {proxy.handle.index, static_cast<u32>(proxy.pick_ids.size()), npos};
+        proxy.pick_ids.push_back(id);
+        ++live_picks_;
+    }
 }
 
 bool RenderScene::contains(RenderProxyHandle handle) const {
@@ -409,6 +515,7 @@ Result<Unit, std::string> RenderScene::validate() const {
         return Err("Render scene slot accounting is inconsistent");
     }
 
+    usize held_picks = 0;
     std::vector<SectionSpan> spans;
     spans.reserve(proxies_.size());
     for (usize dense = 0; dense < proxies_.size(); ++dense) {
@@ -417,9 +524,9 @@ Result<Unit, std::string> RenderScene::validate() const {
             slots_[proxy.handle.index].generation != proxy.handle.generation) {
             return Err("Render proxy handle does not round-trip through its slot");
         }
-        for (auto valid :
-             {validateInstance(proxy.instance), validateBounds(proxy.local_bounds), validateTransform(proxy.transform),
-              validateTransform(proxy.previous_transform), validateFlags(proxy.flags)}) {
+        for (auto valid : {validateKindData(proxy.kind_data), validateBounds(proxy.local_bounds),
+                           validateTransform(proxy.transform), validateTransform(proxy.previous_transform),
+                           validateInstances(proxy.instances), validateFlags(proxy.flags)}) {
             if (!valid) {
                 return valid;
             }
@@ -433,10 +540,20 @@ Result<Unit, std::string> RenderScene::validate() const {
                 return Err("Render proxy section has no material instance");
             }
         }
-        const ProxyBounds bounds = computeWorldBounds(proxy.local_bounds, proxy.transform);
+        const ProxyBounds bounds = computeWorldBounds(proxy.local_bounds, proxy.transform, proxy.instances);
         if (bounds.center != proxy.world_bounds.center || bounds.extent != proxy.world_bounds.extent) {
             return Err("Render proxy world bounds are stale");
         }
+        if (proxy.pick_ids.size() != proxy.instanceCount()) {
+            return Err("Render proxy must hold one pick id per instance");
+        }
+        for (u32 instance = 0; instance < proxy.pick_ids.size(); ++instance) {
+            const u32 id = proxy.pick_ids[instance];
+            if (id >= picks_.size() || picks_[id].slot != proxy.handle.index || picks_[id].instance != instance) {
+                return Err("Render proxy pick id must resolve to its instance");
+            }
+        }
+        held_picks += proxy.pick_ids.size();
         const ProxyDirty dirty = slots_[proxy.handle.index].dirty;
         if (hasDirty(dirty, ProxyDirty::Added) && proxy.previous_transform != proxy.transform) {
             return Err("Unpublished render proxy has a previous transform");
@@ -453,6 +570,15 @@ Result<Unit, std::string> RenderScene::validate() const {
     }
     if (live_sections + dead_sections_ != section_materials_.size()) {
         return Err("Render scene section accounting is inconsistent");
+    }
+    usize free_picks = 0;
+    for (u32 id = free_pick_; id != npos; id = picks_[id].next_free) {
+        if (id >= picks_.size() || picks_[id].slot != npos || ++free_picks > picks_.size()) {
+            return Err("Render scene pick id free list is corrupt");
+        }
+    }
+    if (held_picks != live_picks_ || live_picks_ + free_picks != picks_.size() || live_picks_ > max_pick_ids) {
+        return Err("Render scene pick id accounting is inconsistent");
     }
 
     if (dirty_slots_.size() != dirty_count) {

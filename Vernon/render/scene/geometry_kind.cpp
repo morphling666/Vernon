@@ -25,10 +25,10 @@ bool GeometryKind::samePayload(const GeometryPayload *left, const GeometryPayloa
     return left == nullptr && right == nullptr;
 }
 
-Result<Eigen::AlignedBox3f, std::string> GeometryKind::instanceBounds(const Geometry &geometry,
-                                                                      const GeometryInstance *instance) const {
-    if (instance != nullptr) {
-        return Err(name() + " geometry is drawn without an instance");
+Result<Eigen::AlignedBox3f, std::string> GeometryKind::kindDataBounds(const Geometry &geometry,
+                                                                      const GeometryKindData *kind_data) const {
+    if (kind_data != nullptr) {
+        return Err(name() + " geometry is drawn without kind data");
     }
     return Ok(geometry.bounds);
 }

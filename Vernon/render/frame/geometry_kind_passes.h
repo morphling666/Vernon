@@ -40,8 +40,8 @@ public:
     /// same `geometry_data.*` endpoints, so a surface data set sealed for it serves them all.
     virtual Result<const ConformedProgram *, std::string> forwardPipeline(GeometryKindId kind) = 0;
     virtual material::MaterialResourceResolver &materialResources() = 0;
-    /// Counts a geometry set built for one proxy's instance data.
-    virtual void countInstanceUpload() = 0;
+    /// Counts a geometry set built for one proxy's kind data.
+    virtual void countKindDataUpload() = 0;
 };
 
 /// One geometry row on the device.
@@ -49,7 +49,7 @@ class GeometryRowMirror {
 public:
     virtual ~GeometryRowMirror() = default;
     virtual program::ProgramIndexedDraw draw(const GeometrySection &section) const = 0;
-    /// The geometry set `proxy`, a proxy of the row, draws with; kinds with instance data build one per proxy.
+    /// The geometry set `proxy`, a proxy of the row, draws with; kinds with kind data build one per proxy.
     virtual Result<const SealedSet *, std::string> geometrySet(const RenderProxy &proxy,
                                                                GeometryPassContext &context) = 0;
     /// The `geometry_data.*` set of the color passes; null for kinds whose surfaces read none.
@@ -60,7 +60,7 @@ public:
     virtual Result<Unit, std::string> validate(LiveSets &geometry_sets) const = 0;
 };
 
-/// What a frame half keeps in one ScenePasses: the state its rows share, and per-proxy mirrors of instance data.
+/// What a frame half keeps in one ScenePasses: the state its rows share, and per-proxy mirrors of kind data.
 class GeometryKindState {
 public:
     virtual ~GeometryKindState() = default;
@@ -98,7 +98,7 @@ registerGeometryKindPasses(std::unique_ptr<const GeometryKindPasses> passes);
 /// The frame half registered under `name`.
 Result<const GeometryKindPasses *, std::string> geometryKindPasses(std::string_view name);
 
-/// The set every proxy of a row of a kind without instance data draws with.
+/// The set every proxy of a row of a kind without kind data draws with.
 Result<const SealedSet *, std::string> sharedGeometrySet(const RenderProxy &proxy, const SealedSet &set);
 
 } // namespace vernon::render

@@ -7,7 +7,7 @@ from engine.lib_loader import libvcore
 
 _native = libvcore.api
 
-SCHEMA_HASH = "8084a388db13de5aaead01e127ad26ac8b77b73af67ed8cb06e68ee2a7d402d3"
+SCHEMA_HASH = "8cc747dcdebd042e4e063ae9b515528a0bd4a2fd74bf31af982cf61c3ef246a5"
 if _native.SCHEMA_HASH != SCHEMA_HASH:
     raise ImportError(
         "libvcore implements Engine C API schema "

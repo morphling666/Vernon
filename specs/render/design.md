@@ -290,7 +290,7 @@ validated by the same rules; there is no second binding API in the Engine.
   | Set | Owner | Leaves |
   |---|---|---|
   | 0 | pass | view, lighting, shadow constants, shadow atlas |
-  | 1 | object | `ObjectData` |
+  | 1 | instances | the instance table textures of `Instances` |
   | 2 | geometry | skinning bones, terrain patch and heights, terrain surface data |
   | 3 | material | surface params and maps, `OpacityMask` |
   | 4 | shadow cascade | `ShadowCascade` |
@@ -298,8 +298,9 @@ validated by the same rules; there is no second binding API in the Engine.
   A binding set covering exactly one of these binds as one native object.
   A per-draw leaf left in set 0 shares it with pass-wide bindings and forces
   the Runtime to compose set 0 per draw. The cascade has its own set rather
-  than joining the object set because each shadow pass draw binds one
-  cascade set per cascade, while the object set is shared across passes.
+  than joining the instance set because each shadow pass draw binds one
+  cascade set per cascade, while an instance set serves every batch of its
+  pass that starts at its offset.
   Vertex attributes belong to no set.
 - Per-draw resources are read-only in the frame invocation. A buffer a frame
   node writes, such as skinned positions, is bound to the pass as a
@@ -460,28 +461,29 @@ when it is first used, so they are present before any lookup.
   Dynamic and of one kind, then asks the kind; a kind that is not
   `dynamic()` makes no Dynamic rows. StaticMesh is the only dynamic
   built-in, accepting a mesh with the same corner points and sections.
-- **Proxies carry kind-defined instance data.** `RenderProxy::instance` is
-  a `std::shared_ptr<const GeometryInstance>` that validates itself, and
-  the kind's `instanceBounds` decides whether it is required: a kind
-  without instance data refuses one, SkinnedMesh requires a `SkinPose`.
+- **Proxies carry kind-defined data.** `RenderProxy::kind_data` is
+  a `std::shared_ptr<const GeometryKindData>` that validates itself, and
+  the kind's `kindDataBounds` decides whether it is required: a kind
+  without kind data refuses any, SkinnedMesh requires a `SkinPose`.
   It is immutable once shared, so mirrors and `DrawnProxy` comparison key
   it by address, and a derivation reuses the previous pose when its bones
-  are equal. `setInstance` marks `ProxyDirty::Instance`. Deriving a
+  are equal. `setKindData` marks `ProxyDirty::KindData`. Deriving a
   `SkinPose` from a `Skin` stays in the scene, which knows the component.
 - **The frame half owns its device state.** For each row it makes a
   `GeometryRowMirror` that draws a section, returns the geometry set a
-  proxy draws with (built per proxy for kinds with instance data, as
+  proxy draws with (built per proxy for kinds with kind data, as
   SkinnedMesh's pose sets are), returns the color passes' surface data set,
   takes a Dynamic row's writes in place and validates itself. State shared
   across rows of a kind, such as terrain grids by resolution, lives in a
   per-`ScenePasses` `GeometryKindState` the entry makes when a row of the
   kind is first mirrored; it also drops the per-proxy mirrors of removed
   proxies. The scene passes keep the pipelines, keyed by (pass, bundle,
-  kind id), the material and object sets, culling and draw order; a kind
+  kind id), the material sets, the instance table and batches, culling and
+  draw order; a kind
   reaches pipelines and the material resources through the
   `GeometryPassContext` it is given. The entry declares whether its color
   draws bind a surface data set, which the passes' validation checks each
-  row and draw against. `SceneTelemetry::instance_uploads` counts the
+  row and draw against. `SceneTelemetry::kind_data_uploads` counts the
   per-proxy sets built.
 - **A skinned proxy's set is current while its pose and its row's buffers
   are.** The pose mirror holds both and compares them by address, so a new
@@ -499,7 +501,7 @@ branching on the three built-in ids; (2) the frame halves
 (`mesh_geometry_passes`, `terrain_geometry_passes`), deleting the per-kind
 members of the geometry mirror and the kind switches of the scene passes.
 The scene passes name StaticMesh only for their own variant: pass-wide
-placeholders and the material and object sets are shaped against it.
+placeholders and the material and instance sets are shaped against it.
 
 ## Skinned meshes
 
@@ -510,7 +512,7 @@ quantizes them to 8 or 16 bits. The geometry is shared, so the pose lives on
 the proxy: an immutable `SkinPose` of row-major joint matrices that map bind
 pose into the proxy's local space. A consumer compares poses by pointer and
 holds the one it mirrors, so an unchanged pose costs no upload and a freed
-pose's address cannot alias a live one. The pose is the proxy's instance
+pose's address cannot alias a live one. The pose is the proxy's kind data
 (see "Geometry kinds").
 
 Posed bounds are the union of each joint's transformed box over the drawn
@@ -672,9 +674,9 @@ before the next starts:
    draws took `ScenePasses::prepare` from 32% to 8% of the orbiting editor's
    main-thread samples (WPR sampling, about 1.2 to 0.25 ms per frame); what
    remains is collection, chiefly sorting the draws.
-3. **Batched scene drawing** (below, on VernonDSL
-   `specs/program/indirect_draws.md`): draws per pass become one multi-draw
-   per pipeline, material set and cascade.
+3. **Batched scene drawing** (below): one instanced draw per pipeline,
+   material set, geometry and cascade, with culling writing the row indices
+   instances read.
 4. **Parallel encoding** on Vulkan, D3D12 and Metal, only if a profile after
    step 3 shows encoding on the critical path.
 
@@ -685,41 +687,249 @@ and not yet measured: about 1 ms CPU and 0.5 ms GPU for this scene.
 
 ### Batched scene drawing
 
-- **Object data moves to a table.** The GPUScene mirror, indexed by proxy
-  slot (RenderScene proxies above), becomes a device instance table that
-  vertex stages read by row. A moved proxy rewrites its row; today it
-  reseals its object set, which changes the recording's structure.
-  Per-object sealed sets are removed.
-- **Shared mesh pools.** Static mesh sections are suballocated from shared
-  vertex and index buffers per vertex group, so sections of one pool draw
-  through one index binding with per-record `first_index` and
-  `base_vertex`.
-- **Batches.** A batch is the draws of one pass with the same pipeline,
-  material set and mesh pool. Its argument records and its draw-row table
-  (draw index to instance row) live in persistent buffers that
-  `consumeDelta()` updates by slot, so an unchanged scene uploads nothing.
-  Recordings then hold one `draw_indexed_indirect` per batch, and a frame
-  that only moves objects edits no recording.
-- **Shadow cascades** keep one atlas and one node: per cascade, a viewport,
-  scissor and cascade set, then the batches of that cascade. Per-cascade
-  culling selects records on the CPU first; a compute culling Node that
-  writes the records and the count replaces it once the scene is large
-  enough for CPU culling to show in the profile.
-- **Translucency** stays per object, because it is sorted back to front
-  across pipelines.
-- **Skinned meshes and terrain** keep their own geometry sets until their
-  vertex groups are pooled; they batch per mesh.
-- **ImGui** uploads its vertices and indices each frame into invocation-owned
-  buffers through the Program's upload transfer instead of creating buffers.
-  The bytes are stored-plan payload and the stored plan's submission slots
-  keep frames in flight apart (VernonDSL `stored_plans.md` sections 2 and
-  5), so the engine keeps no ring of its own (Frames in flight above). The
-  buffers grow by powers of two, so only growth changes the plan's
-  structure.
+Instances are drawn with plain instanced draws: one `drawIndexed` per batch
+with an instance count. Culling selects which instances a draw covers
+without copying their data: each instance reads its row index from a
+per-instance attribute, and the scene Programs fetch the row from an
+instance table. The indirection is Vernon's DSL code, not a compiler
+feature, because whether to copy or index instance data, and how rows are
+laid out, are renderer choices.
 
-Rejected: editing recordings per moved object before batching. Batching
-removes per-object sets, so incremental edits of per-object draws would be
-deleted with them.
+- **Instance tables.** Per-object sealed sets (`object_sets`,
+  `ObjectConstants` as a set-1 uniform) are removed. An `InstanceTable`
+  holds rows in an `RGBA32Float` texture and an `R32Uint` texture, read
+  with `texture_load` as the bones texture of "Skinned meshes" is, which
+  works on every tier. The built-in layout is origin high and low and the
+  three rows of rotation-scale as float texels, and the pick id and flags
+  (receives shadows) as integer texels; integer fields need no bit casts.
+  The normal matrix is not stored: the vertex stage transforms normals by
+  the cofactor matrix of rotation-scale, the inverse transpose times the
+  determinant, which keeps their direction through normalization once a
+  negative determinant's sign is undone.
+- **Row indices are a per-instance attribute.** `contexts.py` declares an
+  `Instances` params with `row: Annotated[vd.u32, vd.attribute(divisor=1)]`,
+  the two table textures, and `fetch()` returning the instance's data, as a
+  geometry kind's `fetch()` returns its vertex. The row attribute's buffer
+  holds the index lists culling writes; each batch binds its own range of it
+  by byte offset, so no draw needs a base instance, which OpenGL ES 3.0 and
+  WebGL2 lack. An instance set binds the row buffer from its offset to the
+  buffer's end, which the Runtime accepts because an instance input may hold
+  more records than a draw reads (VernonDSL `specs/program/recorded_draws.md`);
+  the draw count then changes through `setDraw` alone. Sets are sealed for
+  each geometry kind's depth pipeline, since kinds place vertex attributes
+  in different slots, and cached per pass by (kind, offset); a set no draw
+  used in a frame is dropped.
+- **Custom per-instance data is more columns.** A geometry kind or a
+  surface extends the layout with further texels (tint, wind phase, a
+  texture layer) and reads them through the same `fetch()`. A fragment stage
+  that needs one receives it as a flat varying. Instanced draws that never
+  cull may still use ordinary divisor attributes directly.
+- **Tables per layout.** Rows of one layout live in one table: slots from a
+  free list, CPU staging, and the dirty rows uploaded once per frame. Growth
+  doubles the texture height and replaces the textures, which reseals the
+  table's set and records the passes again; nothing else changes a table's
+  textures. A layout is part of the batch key rather than optional columns
+  of one wide table, which would cost every instance the widest row and
+  couple unrelated content.
+- **Proxies own instances.** An ordinary proxy owns one instance made from
+  its transform. An instanced proxy (PCG scatters, foliage, terrain patches)
+  owns many, each with its transform and custom columns, grouped by position
+  into clusters of at most 64 whose bounds culling tests first. Manual
+  instancing is a proxy owning many instances and automatic instancing is a
+  batch merging the instances of many proxies: one mechanism, not two paths.
+  What a proxy carries for its geometry kind (a `GeometryKindData` such as
+  `SkinPose`) is `RenderProxy::kind_data`, since an instance is a row.
+- **Batches.** A batch key is (pass, cascade, pipeline, material set,
+  geometry set, index range, table). Membership follows scene deltas: adding
+  or removing an instance, or changing its geometry, materials or flags,
+  changes membership and records the passes again; moving instances only
+  rewrites their rows. Each batch owns a range of its pass's index-list
+  buffer sized to its members, so offsets, and with them the recording's
+  sets, stay put while membership does.
+- **Culling writes index lists.** Each frame, CPU culling writes the visible
+  rows of every batch into its range and sets the draw's instance count
+  through `setDraw`; a culled batch has count 0, and an unchanged range is
+  not written. Depth and forward cull against one view but keep their own
+  ranges, because their keys differ: opaque depth batches key on the opacity
+  mask, not the material, so sections of different materials draw together
+  there. Each shadow cascade has its own ranges. 1000 boxes become 6 draws (depth,
+  forward and four cascades) and 4 bytes per visible instance per range. On
+  the high tier a compute culling Node writes the same lists, then also
+  indirect records and counts, once CPU culling shows in the profile; the
+  table may move to a storage TensorView there, still behind `fetch()`.
+- **Picking names instances.** The scene gives every instance a pick id,
+  which the ID target stores with the selected bit on top (Object IDs
+  below), so a pick resolves to (proxy, instance). Selecting a proxy
+  rewrites the flag in its rows.
+- **Translucency** sorts instances back to front across pipelines, writes
+  them in that order into the translucent pass's index lists, and draws each
+  run of instances with one batch key as one draw.
+- **Terrain** is one proxy whose instances are its patches; its layout adds
+  the face basis, center and extent, height range and a texture layer.
+  Height and weight textures move into texture arrays per resolution (core
+  since GL 3.0), allocated by layer from a free list and grown by doubling
+  with a GPU copy of the existing layers, because a fixed budget would fail
+  when planet streaming exceeds it. Every patch of one resolution then draws
+  once per pass.
+- **Skinned meshes** share one pose table, the bones texture of "Skinned
+  meshes" with every pose in it: a column names the first row of an
+  instance's pose, so proxies of one mesh batch together.
+- **ImGui** writes its vertices and indices each frame into buffers each
+  window keeps, instead of creating buffers (6.6% of the orbiting editor's
+  main thread). `DeviceBuffer::write` is queue-ordered, so frames in flight
+  keep reading what they were submitted with and the engine keeps no ring
+  of its own. A frame that does not fit replaces the buffer with one at
+  least twice its size, so only growth changes the recordings' index
+  bindings.
+
+Rejected: gathering the visible instances' data into contiguous ranges every
+frame, which costs bandwidth in visible instances times row size times
+passes, and needs base instance or one buffer per range; a compiler-made
+instance index binding that lowers divisor attributes to indexed loads,
+which would put a renderer policy into the compiler and cost every
+instanced draw storage usage or texture mirrors; a manual-instancing path
+beside per-object draws, which would duplicate culling, batching and
+picking; and editing recordings per moved object, which rows make
+unnecessary.
+
+Built in this order, each step leaving the suite green and the golden images
+unchanged: (1) instance tables and batches for static meshes with one
+instance per proxy, removing the per-object sets; (2) instanced proxies:
+the scene API, the ECS component, clusters and picking by instance;
+(3) terrain on texture arrays; (4) skinned meshes on the pose table. Until
+step 4 a skinned proxy's pose is per-proxy geometry data, so a pose change
+rebuilds the batches like a geometry change. Mesh
+pools with indirect multi-draw, and material parameter tables, change the
+batch key in later steps, not this model.
+
+Measured after step 1 on the orbiting 1000 boxes (WPR sampling of the
+editor's main thread): `ScenePasses` fell from 8% to 3.8%, chiefly culling
+and cascade fitting, with recording at 0.14% and instance uploads below
+0.1%. The frame is no longer bound by scene drawing: the editor's hierarchy
+panel listing every entity takes 17.5%, the Runtime's submission encoding
+15.5% and its invocation values 5.5%.
+
+### Instanced proxies
+
+Step 2 of "Batched scene drawing": a proxy owns a list of instances.
+
+- **Scene API.** `RenderProxyDesc::instances` lists instance transforms
+  relative to the proxy transform; an empty list is one instance at the
+  proxy. `setInstances` replaces the list, marking `ProxyDirty::Instances`,
+  and the instances its count keeps keep their pick ids. There is no span
+  rewrite: scatters are regenerated whole, and a list costs its local tree
+  one bulk build either way. Relative transforms make an entity move its
+  whole scatter; rows store the f64 composition, so moving a proxy rewrites
+  its rows, which is cheaper than a second transform fetch in every vertex.
+  World bounds are the union of the instances' bounds, rounded outward to f32.
+- **Culling** tests instances, not proxies, through the two levels of the
+  chunked culling below; a proxy of one instance is one scene entry.
+- **Memberships and rows.** A batch lists its members, (proxy, pass) entries
+  found through a per-(proxy, volume) range of memberships, and reserves
+  room for every instance of them. Culling a proxy fills each member's
+  batch with the rows of the instances its local tree reports, so a batch's
+  draw covers visible instances, not visible proxies. Translucent instances
+  sort one by one. A count change rebuilds batches, since the room changes;
+  moving instances only rewrites rows and rebuilds the local tree.
+- **Pick ids name instances.** The scene allocates every instance a pick id
+  from one id space with a free list, independent of instance-table rows,
+  which belong to a layout's table (terrain gets its own in step 3). The ID
+  target stores id + 1 with the selected bit on top, and the scene resolves
+  an id to (proxy, instance). Selection stays per entity: `Selected` sets the
+  bit in every row of the proxy, and a pick of any instance selects the
+  entity.
+- **ECS.** A `MeshInstances { transforms }` component beside `MeshRenderer`
+  carries the instances relative to the entity's `WorldFromLocal`; without
+  it the renderer draws one instance. `RenderTables` resolves a pick to
+  (entity, instance index). Importers and PCG spawn fields are later
+  consumers of the same component.
+
+### Chunked culling
+
+Every instance is culled by one structure built from flat SIMD loops, with
+just enough hierarchy to skip what a view cannot see: a SIMD R-tree.
+
+- **Tree.** Leaves are chunks of at most 64 entries storing their bounds as
+  structure-of-arrays f32 min and max corners; internal nodes have up to 8
+  children whose bounds are stored the same way. Every node has an f64
+  origin its contents are relative to, and planes move into a node's space
+  in f64 once per node (`d + n . (origin - volume origin)`), so the loops are
+  f32 and planet positions keep their precision. Corners round outward and
+  each plane test allows `8 eps (|d| + |n|_1 reach)` for the f32 rounding,
+  `reach` bounding the node's coordinates, so a cull may report an entry
+  within rounding of a volume but never misses one.
+- **Updates.** An entry is inserted down the child whose bounds grow least
+  and a full node splits along the axis and position of least overlap, then
+  least area (R*-tree, Beckmann et al. 1990); a leaf left with fewer than 16
+  entries is dissolved and its entries reinserted. Many entries added at
+  once are bulk loaded top down: the leaves are split into 8 groups by
+  bisecting along the longest axis of the entry centers, recursively, so
+  every leaf holds within one of the same count (as Sort-Tile-Recursive
+  packing, Leutenegger et al. 1997, without its partly filled last tiles).
+  A moved entry rewrites its slot; while it stays inside its leaf's lane in
+  the parent nothing else changes, so the ancestors stay bounding but loose,
+  never past a box they once fit exactly. A move past that lane refits the
+  ancestors, stopping at the first lane that does not change, and one that
+  would grow the lane's area by more than a quarter is reinserted instead.
+  Leaves stay full and tight at any density, which a
+  fixed grid cannot do, and nothing is ever rebuilt whole. Nodes come from
+  free lists, so a steady state allocates nothing.
+- **Two levels.** The scene tree holds an entry per proxy. A proxy of more
+  than one instance also owns a bulk-loaded tree over its instances in its
+  local space, as ray tracers split top and bottom levels: moving the
+  entity moves one scene entry, and culling enters the local tree with the
+  volumes that reach the proxy, moved into that space. A moved plane's
+  offset gains slack for the f32 proxy rotation and scale, scaled by the
+  local tree's reach, so the local cull may only over-report.
+  `SceneTelemetry::view_culled_instances` counts the instances it rejects.
+- **Leaf kernel.** A chunk against up to 8 volumes: fixed-size loops over
+  the 64 lanes testing the corner furthest along each plane, branch-free,
+  written for the compilers to vectorize (SSE, AVX2, NEON), with no
+  intrinsics or library.
+- **Many volumes in one walk.** The view frustum and each shadow cascade's
+  caster volume, all given as planes, are culled together: a node carries
+  the mask of volumes it may intersect and, per volume, the planes it lies
+  fully inside, which its children inherit and skip (Assarsson and Moller,
+  "Optimized View Frustum Culling Algorithms for Bounding Boxes", 2000). A
+  node fully inside a volume accepts all its entries untested. Entries carry
+  classes (drawn, casts shadows) and a volume tests only its classes, with
+  each node holding the union of its entries' classes.
+- **Output.** Per volume, the list of visible entries, in tree order. Batches
+  fill their row lists from those lists through each proxy's memberships,
+  so a frame costs in what is visible, not in what is batched.
+- **The GPU path.** The high tier uploads the same leaf arrays and culls them
+  in a compute Node, adding two-phase occlusion against a depth pyramid
+  (Haar and Aaltonen, "GPU-Driven Rendering Pipelines", SIGGRAPH 2015),
+  which frustum culling cannot replace in dense scenes.
+
+Chosen over flat arrays alone (Frostbite, "Culling the Battlefield", 2011;
+Unreal's CPU primitive culling), whose cost grows with the whole world, a
+million planet instances costing milliseconds over five volumes; over a
+per-entry dynamic BVH (Box2D, Bullet's dbvt, Godot 4's `DynamicBVH`), whose
+deep pointer walk and per-move upkeep cost more than flat loops whenever much
+is visible; and over a loose grid assigning chunks by cell, whose chunks run
+nearly empty where entries are sparse. With everything visible it costs the
+flat loop plus one node test per 64 entries; with little visible, it walks a
+few wide nodes. The claim is checked by `VernonWorldBenchmark` scenes (1k
+boxes, 100k scattered instances, a million planet instances while orbiting,
+200 moving robots) against a flat baseline, which is the same leaf kernel
+over every leaf. Measured (`VernonWorldBenchmark cull`, Release, one view
+and four cascades, both report the same lists):
+
+| scene | entries | build | cull | flat |
+| --- | --- | --- | --- | --- |
+| boxes1k | 1k | 0.1 ms | 4 us | 18 us |
+| scatter100k | 100k | 22 ms | 46 us | 1.65 ms |
+| planet1m | 1M | 268 ms | 0.37 ms | 16.9 ms |
+| robots200 | 10.2k | 2 ms | 23 us | 173 us |
+
+The 200 robots' moves cost 19 us a frame, about 0.1 us each.
+
+In the orbiting editor on 1000 boxes (WPR, main thread), `ScenePasses` is
+4.9%: the tree's cull is 0.6%, and filling the batches' rows from the
+visible lists is 2.7%, of which cascade fitting (`includeCaster`) is 0.7%.
+What remains scales with visible entries times their memberships, which is
+the output the draws read.
 
 ## Render graph
 
@@ -784,8 +994,8 @@ the HDR color, so picking costs one more target write instead of a separate
 pass (VernonDSL `specs/program/integer_targets.md`). The ID is the proxy's
 slot index + 1, and 0 means no object, which is also the clear value. A proxy
 without `ProxyFlags::Selectable` writes 0, so it still occludes what is behind
-it but cannot be picked. The ID is an object constant, so a flags change
-rebuilds the object set like a transform change. The ID carries no
+it but cannot be picked. The ID is an instance column, so a flags change
+rewrites the proxy's row like a transform change. The ID carries no
 generation: a reader resolves the slot to the proxy that holds it at readback,
 so a slot reused since the frame was rendered reads as its new proxy. The frame exposes the target as
 `FrameGraph::objectIds()`, and callers read it with `captureUIntTexel(s)`.
@@ -1235,7 +1445,7 @@ A Dynamic row's `write` uploads only the ranges of the columns that
 `MeshAttributes::changedSince` reports since the mirrored mesh, and rewrites
 positions or indices only when they changed.
 
-`ObjectConstants` and `ViewConstants` carry the f64 object origin and camera
+Instance rows and `ViewConstants` carry the f64 object origin and camera
 position as f32 high and low parts, and the view-projection is rotation-only,
 so planet-scale positions never reach the GPU as absolute f32
 (frame_graph.md section 4).

@@ -1,7 +1,7 @@
 import textwrap
 
 import pytest
-from engine.api_gen import c_header, declarations, schema
+from engine.api_gen import c_header, cpp, declarations, manifest, python, schema
 from engine.api_gen.generate import REPO_ROOT, SCHEMA
 from engine.api_gen.model import BUILTINS
 
@@ -20,6 +20,7 @@ def parse(body: str):
 
 def test_the_declarations_name_every_builtin():
     assert set(declarations.TYPE_NAMES) == set(BUILTINS)
+    assert declarations.CONTAINER_NAMES == schema.CONTAINERS
 
 
 def test_the_engine_schema_parses():
@@ -59,7 +60,7 @@ def test_the_engine_schema_parses():
             "@enum\nclass K:\n    a = 0\n"
             '@component("t:C", cpp="C", header="c.h")\n'
             "class C:\n    kind: K\n",
-            "a component field is",
+            "a component field holds",
         ),
         (
             '@function(effects="pure")\ndef count(world: World) -> u32: ...\n',
@@ -94,6 +95,42 @@ def test_the_engine_schema_parses():
             "without the World it depends on",
         ),
         ("print(1)\n", "expected one api"),
+        (
+            '@function(effects="read")\ndef names(world: World) -> List[Str]:'
+            " ...\n",
+            "elements are fixed-size",
+        ),
+        (
+            '@function(effects="read")\ndef worlds() -> List[World]: ...\n',
+            "not owned handles",
+        ),
+        (
+            '@function(effects="read")\n'
+            "def masses(world: World) -> Map[f64, u32]: ...\n",
+            "a map key is an integer",
+        ),
+        (
+            '@function(effects="read")\n'
+            "def parents(world: World) -> Map[Entity, Entity]: ...\n",
+            "a map key is an integer",
+        ),
+        (
+            '@function(effects="read")\n'
+            "def ids(world: World) -> Map[u32]: ...\n",
+            r"expected List\[T\] or Map\[K, V\]",
+        ),
+        (
+            '@function(effects="read")\n'
+            "def ids(world: World) -> List[List[u32]]: ...\n",
+            "elements are fixed-size",
+        ),
+        ("@struct\nclass S:\n    ids: List[u32]\n", "fixed-size"),
+        (
+            "@enum\nclass K:\n    a = 0\n"
+            '@component("t:C", cpp="C", header="c.h")\n'
+            "class C:\n    kinds: Map[u32, K]\n",
+            "a component field holds",
+        ),
     ],
 )
 def test_the_parser_rejects(source, message):
@@ -177,6 +214,80 @@ def test_components_get_accessors_by_kind():
         "placed_get",
         "placed_has",
     ]
+
+
+CONTAINERS = """
+@component("t:Instances", cpp="I", header="i.h")
+class Instances:
+    offsets: List[Vec3d]
+    materials: Map[u32, Entity]
+
+@function(effects="read")
+def near(world: World, points: List[Vec3d]) -> Map[u32, Entity]: ...
+"""
+
+
+def test_container_fields_are_reached_by_field_accessors():
+    api = parse(CONTAINERS)
+    (component,) = api.components
+    assert component.value is None
+    names = [f.name for f in api.all_functions if f.component is component]
+    assert names == [
+        "instances_get_offsets",
+        "instances_set_offsets",
+        "instances_get_materials",
+        "instances_set_materials",
+        "instances_has",
+        "instances_remove",
+    ]
+    assert [t.name for t in api.containers] == [
+        "List[Vec3d]",
+        "Map[u32, Entity]",
+    ]
+
+
+def test_spans_pass_by_value_and_results_fill_a_caller_buffer():
+    api = parse(CONTAINERS)
+    near = next(f for f in api.functions if f.name == "near")
+    assert c_header.c_params(near) == [
+        ("VernonEngineWorld", "world"),
+        ("VernonEngineSpan_Vec3d", "points"),
+        ("VernonEngineEntry_u32_Entity *", "buffer"),
+        ("uint64_t", "capacity"),
+        ("uint64_t *", "size"),
+    ]
+    header = c_header.emit(api, "hash", "test")
+    assert (
+        "typedef struct VernonEngineEntry_u32_Entity {\n"
+        "    uint32_t key;\n    VernonEngineEntity value;\n"
+    ) in header
+    assert (
+        "    const VernonEngineEntry_u32_Entity *data;\n    uint64_t size;\n"
+        "} VernonEngineSpan_Entry_u32_Entity;"
+    ) in header
+    (entry,) = manifest.describe(api)["containers"][1:]
+    assert (entry["entry"]["size"], entry["entry"]["align"]) == (16, 8)
+    assert [f["offset"] for f in entry["entry"]["fields"]] == [0, 8]
+
+
+def test_containers_map_to_standard_containers():
+    api = parse(CONTAINERS)
+    near = next(f for f in api.functions if f.name == "near")
+    assert cpp.param_type(near.params[1].type) == (
+        "const std::vector<Eigen::Vector3d> &"
+    )
+    assert cpp.result_type(near.result) == "std::map<vernon::u32, E>"
+    thunks = cpp.emit_thunks(api, "test")
+    assert "row.materials = std::move(materials_value.unwrap());" in thunks
+    assert (
+        "static_assert(std::is_same_v<decltype(I::offsets), "
+        "std::vector<Eigen::Vector3d>>);"
+    ) in thunks
+    stubs = python.emit_stubs(api, "test")
+    assert (
+        "def near(world: World, points: Sequence[Sequence[float]]) -> "
+        "dict[int, Entity]:"
+    ) in stubs
 
 
 def test_c_parameters_pass_large_values_by_pointer():

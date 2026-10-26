@@ -11,6 +11,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace vernon::render {
@@ -52,7 +53,8 @@ enum class ProxyDirty : u8 {
     Geometry = 1U << 2U,
     Materials = 1U << 3U,
     Flags = 1U << 4U,
-    Instance = 1U << 5U,
+    KindData = 1U << 5U,
+    Instances = 1U << 6U,
 };
 
 constexpr ProxyDirty operator|(ProxyDirty left, ProxyDirty right) {
@@ -81,17 +83,28 @@ struct ProxyBounds {
     Eigen::Vector3f extent{Eigen::Vector3f::Zero()};
 };
 
-struct GeometryInstance;
+/// Where an instance draws: its geometry's positions p map to `linear * p + translation` in world space.
+struct InstancePlacement {
+    Eigen::Vector3d translation{Eigen::Vector3d::Zero()};
+    Eigen::Matrix3f linear{Eigen::Matrix3f::Identity()};
+};
+
+struct GeometryKindData;
+
+/// Pick ids name instances; the ID target stores id + 1 below `selected_object_bit` (frame_feature.h).
+inline constexpr u32 max_pick_ids = (1U << 31U) - 1;
 
 struct RenderProxyDesc {
     GeometryHandle geometry;
     // One material instance per geometry section, in section order.
     std::vector<MaterialInstanceHandle> section_materials;
-    /// What the geometry's kind draws the proxy with, null for kinds that take none; `local_bounds` are then the
-    /// kind's bounds of the instance (`GeometryKind::instanceBounds`).
-    std::shared_ptr<const GeometryInstance> instance;
+    /// What the geometry's kind draws every instance of the proxy with, null for kinds that take none;
+    /// `local_bounds` are then the kind's bounds of the geometry under it (`GeometryKind::kindDataBounds`).
+    std::shared_ptr<const GeometryKindData> kind_data;
     Eigen::AlignedBox3f local_bounds;
     ProxyTransform transform;
+    /// The instances drawn, relative to `transform`; none draws one instance at `transform`.
+    std::vector<ProxyTransform> instances;
     ProxyFlags flags{ProxyFlags::Visible | ProxyFlags::CastShadow | ProxyFlags::ReceiveShadow};
     u32 layer_mask{std::numeric_limits<u32>::max()};
 };
@@ -105,14 +118,25 @@ struct RenderProxy {
     RenderProxyHandle handle;
     GeometryHandle geometry;
     SectionSpan sections;
-    std::shared_ptr<const GeometryInstance> instance;
+    std::shared_ptr<const GeometryKindData> kind_data;
     Eigen::AlignedBox3f local_bounds;
     ProxyTransform transform;
     // The transform at the last consumeDelta() boundary.
     ProxyTransform previous_transform;
+    /// As in `RenderProxyDesc`.
+    std::vector<ProxyTransform> instances;
+    /// The pick id of each instance drawn, `instanceCount()` of them.
+    std::vector<u32> pick_ids;
+    /// Of every instance.
     ProxyBounds world_bounds;
     ProxyFlags flags{ProxyFlags::None};
     u32 layer_mask{};
+
+    u32 instanceCount() const { return instances.empty() ? 1 : static_cast<u32>(instances.size()); }
+    /// The transform of instance `index` relative to the proxy's.
+    ProxyTransform instanceTransform(u32 index) const {
+        return instances.empty() ? ProxyTransform{} : instances[index];
+    }
 };
 
 struct ProxyUpdate {
@@ -141,13 +165,17 @@ public:
                                           const std::vector<MaterialInstanceHandle> &section_materials);
     Result<Unit, std::string> setSectionMaterial(RenderProxyHandle handle, u32 section,
                                                  MaterialInstanceHandle material);
-    /// Replaces the instance the proxy is drawn with; `local_bounds` are the bounds under the new instance.
-    Result<Unit, std::string> setInstance(RenderProxyHandle handle, std::shared_ptr<const GeometryInstance> instance,
+    /// Replaces the kind data the proxy is drawn with; `local_bounds` are the bounds under the new data.
+    Result<Unit, std::string> setKindData(RenderProxyHandle handle, std::shared_ptr<const GeometryKindData> kind_data,
                                           const Eigen::AlignedBox3f &local_bounds);
+    /// Replaces the proxy's instances. While the count stays, every instance keeps its pick id.
+    Result<Unit, std::string> setInstances(RenderProxyHandle handle, std::vector<ProxyTransform> instances);
 
     bool contains(RenderProxyHandle handle) const;
     ConstOptionRef<RenderProxy> find(RenderProxyHandle handle) const;
     Option<MaterialInstanceHandle> sectionMaterial(RenderProxyHandle handle, u32 section) const;
+    /// The proxy and instance index holding `pick_id`; none for an id no instance holds.
+    Option<std::pair<RenderProxyHandle, u32>> resolvePick(u32 pick_id) const;
     const std::vector<RenderProxy> &proxies() const { return proxies_; }
     usize size() const { return proxies_.size(); }
     /// Number of slot rows a mirror table needs.
@@ -167,7 +195,18 @@ private:
         ProxyDirty dirty{ProxyDirty::None};
     };
 
+    /// An instance's place in the pick id space, or the next free id.
+    struct Pick {
+        u32 slot{npos};
+        u32 instance{};
+        u32 next_free{npos};
+    };
+
     Result<std::reference_wrapper<RenderProxy>, std::string> live(RenderProxyHandle handle);
+    /// Whether the pick id space holds `count` more ids once `released` are freed.
+    bool pickRoom(u32 count, u32 released) const;
+    /// Gives the proxy `count` pick ids, keeping the ids of the instances below both counts.
+    void resizePicks(RenderProxy &proxy, u32 count);
     Result<SectionSpan, std::string> appendSections(const std::vector<MaterialInstanceHandle> &materials);
     void markDirty(u32 slot, ProxyDirty bits);
     void clearDirty(u32 slot);
@@ -183,9 +222,18 @@ private:
     std::vector<RenderProxyHandle> settling_;
     std::vector<MaterialInstanceHandle> section_materials_;
     usize dead_sections_{};
+    std::vector<Pick> picks_;
+    u32 free_pick_{npos};
+    u32 live_picks_{};
 };
 
+/// The placement of an instance at `relative` to a proxy at `proxy`, composed in f64 for the translation.
+InstancePlacement placeInstance(const ProxyTransform &proxy, const ProxyTransform &relative);
+ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const InstancePlacement &placement);
 ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const ProxyTransform &transform);
+/// The bounds of every instance of a proxy, rounded outward.
+ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const ProxyTransform &transform,
+                               const std::vector<ProxyTransform> &instances);
 
 } // namespace vernon::render
 

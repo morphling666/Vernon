@@ -57,11 +57,13 @@ add_library(
     VernonRenderFrame STATIC
     frame/atmosphere.cpp
     frame/cascaded_shadows.cpp
+    frame/cull_tree.cpp
     frame/debug_draw.cpp
     frame/device_buffer.cpp
     frame/frame_graph.cpp
     frame/frame_values.cpp
     frame/geometry_kind_passes.cpp
+    frame/instance_table.cpp
     frame/mesh_geometry_passes.cpp
     frame/post_passes.cpp
     frame/render_graph.cpp

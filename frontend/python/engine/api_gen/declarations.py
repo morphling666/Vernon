@@ -22,6 +22,20 @@ Vec3f = _Type("Vec3f")
 Vec3d = _Type("Vec3d")
 Mat3d = _Type("Mat3d")
 
+
+class _Container:
+    def __init__(self, name: str):
+        self.name = name
+
+    def __getitem__(self, item: object) -> _Type:
+        return _Type(self.name)
+
+
+List = _Container("List")
+"""`List[T]`: a sequence of fixed-size values."""
+Map = _Container("Map")
+"""`Map[K, V]`: integer keys, each with a fixed-size value."""
+
 # `bool` is Python's own.
 TYPE_NAMES = (
     "bool",
@@ -36,6 +50,8 @@ TYPE_NAMES = (
     "Vec3d",
     "Mat3d",
 )
+# Subscripted, never types themselves.
+CONTAINER_NAMES = ("List", "Map")
 
 
 def api(name: str, *, version: int) -> None:

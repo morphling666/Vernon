@@ -31,15 +31,6 @@ applications/robot_simulator/imgui.ini
 scripts/source_file.yaml
 .idea
 .cursor
-specs/*
-!specs/assets/
-specs/assets/*
-!specs/assets/design.md
-!specs/render/
-specs/render/*
-!specs/render/design.md
-!specs/render/frame_graph.md
-!specs/render/architecture.md
 .vernon/
 **/.vernon/
 *.mov

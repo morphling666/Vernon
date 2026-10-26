@@ -11,6 +11,7 @@
 #include "render/frame/frame_graph.h"
 #include "render/frame/frame_values.h"
 #include "render/frame/geometry_kind_passes.h"
+#include "render/frame/instance_table.h"
 #include "render/frame/post_passes.h"
 #include "render/frame/selection_outline.h"
 #include "render/material/asset/material_binding.h"
@@ -77,13 +78,6 @@ std::vector<u8> packStruct(const program::ProgramParameter &parameter,
         }
     }
     return bytes;
-}
-
-std::vector<f64> scaled(f32 scale) {
-    std::vector<f64> matrix(identity.begin(), identity.end());
-    matrix[0] = scale;
-    matrix[5] = scale;
-    return matrix;
 }
 
 constexpr const char *unframed_name = "tests.frame_graph:Unframed";
@@ -270,16 +264,26 @@ protected:
         return {{indices_->handle(), 0, indices_->byteSize(), static_cast<u32>(quad_indices.size()), indices_}};
     }
 
-    static void bindObject(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
-                           const std::string &prefix, const Object &object) {
-        const auto constants = packStruct(*program.findParameter("object_data.constants"),
-                                          {{"origin_high", {0.0F, 0.0F, object.depth, 0.0F}},
-                                           {"origin_low", {0.0F, 0.0F, 0.0F, 0.0F}},
-                                           {"rotation_scale", scaled(object.scale)},
-                                           {"normal_matrix", scaled(1.0F / object.scale)},
-                                           {"object_id", {static_cast<f64>(object.id)}},
-                                           {"receive_shadows", {0.0}}});
-        EXPECT_TRUE(bindings.bindValue(prefix + "object_data.constants", constants.data(), constants.size()));
+    /// Binds one instance: a row of the fixture's instance table, scaled in x and y and pushed back to the depth.
+    void bindObject(program::ProgramBindingSet &bindings, const std::string &prefix, const Object &object) {
+        const u32 row = instances_.allocate();
+        std::array<f32, 20> floats{};
+        floats[2] = object.depth;
+        floats[8] = object.scale;
+        floats[13] = object.scale;
+        floats[18] = 1.0F;
+        const std::array<u32, 2> uints{object.id, 0};
+        instances_.write(row, floats.data(), uints.data());
+        ASSERT_TRUE(instances_.flush());
+        auto rows = DeviceBuffer::upload(&row, sizeof(row), alignof(u32), vertex_buffer_usage);
+        ASSERT_TRUE(rows) << rows.unwrap_err();
+        auto transforms = programImageBinding(instances_.floats());
+        ASSERT_TRUE(transforms) << transforms.unwrap_err();
+        auto ids = programImageBinding(instances_.uints());
+        ASSERT_TRUE(ids) << ids.unwrap_err();
+        EXPECT_TRUE(bindings.bind(prefix + "instances.row", table(rows.unwrap(), VERNON_DATA_U32, {1})));
+        EXPECT_TRUE(bindings.bind(prefix + "instances.transforms", transforms.unwrap()));
+        EXPECT_TRUE(bindings.bind(prefix + "instances.ids", ids.unwrap()));
     }
 
     /// No cascades, so surfaces are fully lit and never read the shadow map.
@@ -314,9 +318,10 @@ protected:
 
     static void bindView(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
                          const std::string &prefix) {
-        const auto view = packStruct(*program.findParameter("view"), {{"view_projection", scaled(1.0F)},
-                                                                      {"camera_high", {0.0F, 0.0F, 0.0F, 0.0F}},
-                                                                      {"camera_low", {0.0F, 0.0F, 0.0F, 0.0F}}});
+        const auto view =
+            packStruct(*program.findParameter("view"), {{"view_projection", {identity.begin(), identity.end()}},
+                                                        {"camera_high", {0.0F, 0.0F, 0.0F, 0.0F}},
+                                                        {"camera_low", {0.0F, 0.0F, 0.0F, 0.0F}}});
         EXPECT_TRUE(bindings.bindValue(prefix + "view", view.data(), view.size()));
     }
 
@@ -354,6 +359,7 @@ protected:
     std::shared_ptr<program::ProgramExecutable> forward_program_;
     std::shared_ptr<program::ProgramExecutable> display_program_;
     material::AssetMaterialResourceResolver resources_{backend::Runtime::rhiDevice()};
+    InstanceTable instances_{5, 2};
     std::shared_ptr<DeviceBuffer> positions_;
     std::shared_ptr<DeviceBuffer> normals_;
     std::shared_ptr<DeviceBuffer> tangents_;
@@ -408,10 +414,10 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
     // back to when no set covers it.
     program::ProgramBindingSet bindings(frame);
     bindGeometry(bindings, prefixes[depth_node]);
-    bindObject(bindings, *depth_program_, prefixes[depth_node], far);
+    bindObject(bindings, prefixes[depth_node], far);
     bindView(bindings, *depth_program_, prefixes[depth_node]);
     bindGeometry(bindings, prefixes[forward_node]);
-    bindObject(bindings, *forward_program_, prefixes[forward_node], far);
+    bindObject(bindings, prefixes[forward_node], far);
     bindView(bindings, *forward_program_, prefixes[forward_node]);
     bindLighting(bindings, *forward_program_, prefixes[forward_node]);
     bindShadows(bindings, *forward_program_, prefixes[forward_node]);
@@ -422,15 +428,14 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
     auto complete = bindings.validate();
     ASSERT_TRUE(complete) << complete.unwrap_err();
 
-    const auto sets = [&](const std::shared_ptr<const program::ProgramGraphicsPipeline> &pipeline,
-                          const program::ProgramExecutable &program, bool with_material) {
+    const auto sets = [&](const std::shared_ptr<const program::ProgramGraphicsPipeline> &pipeline, bool with_material) {
         std::vector<std::shared_ptr<const program::ProgramSealedBindingSet>> geometry_and_objects;
         program::ProgramBindingSet geometry(pipeline->program());
         bindGeometry(geometry, "");
         geometry_and_objects.push_back(seal(geometry, pipeline));
         for (const Object &object : {far, near}) {
             program::ProgramBindingSet per_object(pipeline->program());
-            bindObject(per_object, program, "", object);
+            bindObject(per_object, "", object);
             if (with_material) {
                 bindMaterial(per_object, "", object);
             }
@@ -438,8 +443,8 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
         }
         return geometry_and_objects;
     };
-    const auto depth_sets = sets(depth_pipeline.unwrap(), *depth_program_, false);
-    const auto forward_sets = sets(forward_pipeline.unwrap(), *forward_program_, true);
+    const auto depth_sets = sets(depth_pipeline.unwrap(), false);
+    const auto forward_sets = sets(forward_pipeline.unwrap(), true);
 
     // Forward draws the far object first: where the near one covers it, the bound prepass depth fails its EQUAL test.
     const auto record = [&](const std::shared_ptr<const program::ProgramGraphicsPipeline> &pipeline,
@@ -946,7 +951,7 @@ TEST_F(FrameGraphTest, DrawsBuiltinModelsWithEachSurface) {
     EXPECT_EQ(telemetry.scene.pipeline_builds, 5U);
     EXPECT_EQ(telemetry.scene.geometry_uploads, 2U);
     EXPECT_EQ(telemetry.scene.material_set_builds, 2U);
-    EXPECT_EQ(telemetry.scene.object_set_builds, 2U);
+    EXPECT_EQ(telemetry.scene.instance_writes, 2U);
 }
 
 TEST_F(FrameGraphTest, TelemetryTimesTheFrameEachRenderWaitedOn) {
@@ -1076,6 +1081,39 @@ TEST_F(FrameGraphShadowTest, CastersOutsideTheViewShadowWhatItSees) {
     EXPECT_GE(frame_->telemetry().scene.view_culled_proxies, 1U);
     EXPECT_EQ(passTelemetry("forward").draws, 1U);
     expectColor(pixels, size / 2, size / 2, shadowed);
+    expectLit(pixels, size / 2, lit_column);
+}
+
+TEST_F(FrameGraphShadowTest, InstancesCullOneByOneAndThoseOutsideTheViewStillShadowIt) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    const RenderProxyHandle spheres = addSphere({0.0, 0.0, -17.0}, unlit_);
+    ASSERT_TRUE(scene_.setFlags(spheres, scene_.find(spheres).unwrap().get().flags | ProxyFlags::Selectable));
+    const f64 scale = scene_.find(spheres).unwrap().get().transform.scale.x();
+    const auto shifted = [&](const Eigen::Vector3d &offset) {
+        ProxyTransform instance;
+        instance.translation = offset / scale;
+        return instance;
+    };
+    // The second is outside the view, and its shadow falls on the floor at x = +3; the third is far from both.
+    ASSERT_TRUE(scene_.setInstances(
+        spheres, {shifted(Eigen::Vector3d::Zero()), shifted({18.0, 0.0, 12.0}), shifted({-60.0, 0.0, 0.0})}));
+    compile();
+    cv::Mat pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    const u64 culled = frame_->telemetry().scene.view_culled_instances;
+    pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    EXPECT_EQ(frame_->telemetry().scene.view_culled_instances - culled, 2U);
+    expectColor(pixels, size / 2, shadow_column, shadowed);
+    expectColor(pixels, size / 2, lit_column, shadowed);
+    expectLit(pixels, 4, lit_column);
+
+    const u32 id = idAt(objectIds(), size / 2, size / 2);
+    ASSERT_NE(id, 0U);
+    EXPECT_EQ(scene_.resolvePick(id - 1).value_or(std::make_pair(RenderProxyHandle{}, ~0U)),
+              std::make_pair(spheres, 0U));
+
+    ASSERT_TRUE(scene_.setInstances(spheres, {shifted(Eigen::Vector3d::Zero())}));
+    pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    expectColor(pixels, size / 2, shadow_column, shadowed);
     expectLit(pixels, size / 2, lit_column);
 }
 
@@ -1443,11 +1481,11 @@ TEST_F(FrameGraphTest, TableAndSceneChangesNeverRelink) {
     compile();
     (void)render();
     const u64 pipeline_builds = frame_->telemetry().scene.pipeline_builds;
-    const u64 object_sets = frame_->telemetry().scene.object_set_builds;
+    const u64 instance_writes = frame_->telemetry().scene.instance_writes;
 
     const RenderProxyHandle sphere = addSphere({0.0, 0.0, -5.0}, unlit_);
     (void)render();
-    EXPECT_EQ(frame_->telemetry().scene.object_set_builds, object_sets + 1);
+    EXPECT_EQ(frame_->telemetry().scene.instance_writes, instance_writes + 1);
     EXPECT_EQ(passTelemetry("forward").draws, 2U);
     expectStableStructure(pipeline_builds);
 
@@ -1468,7 +1506,7 @@ TEST_F(FrameGraphTest, TableAndSceneChangesNeverRelink) {
     ASSERT_TRUE(scene_.setTransform(sphere, moved));
     expectColor(render(), size / 2, size / 2, floor_color);
     EXPECT_EQ(frame_->telemetry().scene.geometry_uploads, uploads + 1);
-    EXPECT_EQ(frame_->telemetry().scene.object_set_builds, object_sets + 2);
+    EXPECT_EQ(frame_->telemetry().scene.instance_writes, instance_writes + 2);
     EXPECT_EQ(passTelemetry("forward").draws, 1U);
     EXPECT_GE(frame_->telemetry().scene.view_culled_proxies, 1U);
     expectStableStructure(pipeline_builds);
@@ -1582,11 +1620,12 @@ TEST_F(FrameGraphTest, TranslucentSectionsCompositeBackToFront) {
     expectColor(render(), size / 2, size / 2, over(translucent_blue, over(translucent_red, floor_color)));
     expectStableStructure(pipeline_builds);
 
-    // Now opaque and in front, the red quad hides the blue one through its depth.
+    // Now opaque and in front, the red quad hides the blue one through its depth. It shares the floor's geometry and
+    // material, so both draw as one batch.
     ASSERT_TRUE(scene_.setSectionMaterial(far, 0, lit_));
     expectColor(render(), size / 2, size / 2, floor_color);
     EXPECT_EQ(passTelemetry("translucent").draws, 1U);
-    EXPECT_EQ(passTelemetry("forward").draws, 2U);
+    EXPECT_EQ(passTelemetry("forward").draws, 1U);
     expectStableStructure(pipeline_builds);
 }
 
@@ -1602,6 +1641,26 @@ TEST_F(FrameGraphTest, TranslucentDrawsWriteNoDepthAndTieBreakBySlot) {
     for (const int column : {4, static_cast<int>(size / 2), static_cast<int>(size) - 5}) {
         expectColor(pixels, size / 2, column, over(translucent_red, over(translucent_blue, floor_color)));
     }
+}
+
+TEST_F(FrameGraphTest, AdjacentEqualTranslucentSectionsDrawAsOneRun) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    const MaterialInstanceHandle blue = addTranslucent(translucent_blue);
+    addFloor({0.0, 0.0, -12.0}, blue);
+    const RenderProxyHandle middle = addFloor({0.0, 0.0, -10.0}, blue);
+    const RenderProxyHandle near = addFloor({0.0, 0.0, -8.0}, addTranslucent(translucent_red));
+    compile();
+    expectColor(render(), size / 2, size / 2,
+                over(translucent_red, over(translucent_blue, over(translucent_blue, floor_color))));
+    EXPECT_EQ(passTelemetry("translucent").draws, 2U);
+
+    // Between the blue quads, the red one splits their run.
+    const ProxyTransform middle_transform = scene_.find(middle).unwrap().get().transform;
+    ASSERT_TRUE(scene_.setTransform(middle, scene_.find(near).unwrap().get().transform));
+    ASSERT_TRUE(scene_.setTransform(near, middle_transform));
+    expectColor(render(), size / 2, size / 2,
+                over(translucent_blue, over(translucent_red, over(translucent_blue, floor_color))));
+    EXPECT_EQ(passTelemetry("translucent").draws, 3U);
 }
 
 TEST_F(FrameGraphTest, AdditiveSectionsBrightenAndBlendedSectionsKeepObjectIds) {
@@ -1704,10 +1763,10 @@ TEST_F(FrameGraphTest, ObjectIdsNameTheNearestSelectableProxy) {
     EXPECT_EQ(idAt(ids, size - 3, size - 3), floor.index + 1);
 
     // A proxy that is not selectable still hides what is behind it.
-    const u64 object_sets = frame_->telemetry().scene.object_set_builds;
+    const u64 instance_writes = frame_->telemetry().scene.instance_writes;
     ASSERT_TRUE(scene_.setFlags(sphere, ProxyFlags::Visible));
     (void)render();
-    EXPECT_EQ(frame_->telemetry().scene.object_set_builds, object_sets + 1);
+    EXPECT_EQ(frame_->telemetry().scene.instance_writes, instance_writes + 1);
     ids = objectIds();
     EXPECT_EQ(idAt(ids, size / 2, size / 2), 0U);
     EXPECT_EQ(idAt(ids, 2, 2), floor.index + 1);
@@ -1717,6 +1776,70 @@ TEST_F(FrameGraphTest, ObjectIdsNameTheNearestSelectableProxy) {
     (void)render();
     ids = objectIds();
     EXPECT_TRUE(std::all_of(ids.begin(), ids.end(), [](u32 id) { return id == 0; }));
+}
+
+TEST_F(FrameGraphTest, ProxiesOfOneGeometryAndMaterialDrawAsOneBatch) {
+    constexpr ProxyFlags selectable = ProxyFlags::Visible | ProxyFlags::Selectable;
+    // 8 units away, a unit sphere covers about 14 columns; these lie 3 units apart, centered on columns 11, 32 and 53.
+    std::vector<RenderProxyHandle> spheres;
+    for (const f64 x : {-3.0, 0.0, 3.0}) {
+        spheres.push_back(addSphere({x, 0.0, -8.0}, unlit_));
+        ASSERT_TRUE(scene_.setFlags(spheres.back(), selectable));
+    }
+    compile();
+    const auto records = [&] {
+        std::vector<u64> counts;
+        for (const std::string_view label : {"depth", "forward"}) {
+            const Option<FramePassTelemetry> pass = frame_->telemetry().graph.pass(label);
+            counts.push_back(pass ? pass->recording_records : 0);
+        }
+        return counts;
+    };
+    constexpr std::array<f32, 4> background{0.0F, 0.0F, 0.0F, 0.0F};
+    const cv::Mat pixels = render();
+    std::vector<u32> ids = objectIds();
+    for (usize index = 0; index < spheres.size(); ++index) {
+        const auto column = static_cast<int>(11 + (21 * index));
+        expectColor(pixels, size / 2, column, sphere_color);
+        EXPECT_EQ(idAt(ids, size / 2, column), spheres[index].index + 1) << index;
+    }
+    expectColor(pixels, size / 2, 21, background);
+    EXPECT_EQ(passTelemetry("depth").draws, 1U);
+    EXPECT_EQ(passTelemetry("forward").draws, 1U);
+    const SceneTelemetry before = frame_->telemetry().scene;
+    const std::vector<u64> first = records();
+
+    // Raised by 2.5 units, the last sphere centers on row 15; only its row is rewritten.
+    ProxyTransform raised = scene_.find(spheres[2]).unwrap().get().transform;
+    raised.translation.y() += 2.5;
+    ASSERT_TRUE(scene_.setTransform(spheres[2], raised));
+    cv::Mat moved = render();
+    expectColor(moved, size / 2, 53, background);
+    expectColor(moved, 15, 53, sphere_color);
+    expectColor(moved, size / 2, 11, sphere_color);
+    EXPECT_EQ(passTelemetry("forward").draws, 1U);
+    EXPECT_EQ(frame_->telemetry().scene.instance_writes, before.instance_writes + 1);
+    EXPECT_EQ(frame_->telemetry().scene.batch_builds, before.batch_builds);
+    EXPECT_EQ(records(), first);
+
+    // From x = 4 the first sphere's bounds leave the view, so the drawn rows start at the second, now on column 4.
+    const u64 culled = frame_->telemetry().scene.view_culled_proxies;
+    moved = render({4.0, 0.0, 0.0});
+    ids = objectIds();
+    expectColor(moved, size / 2, 4, sphere_color);
+    expectColor(moved, 15, 25, sphere_color);
+    EXPECT_EQ(idAt(ids, size / 2, 4), spheres[1].index + 1);
+    EXPECT_EQ(idAt(ids, 15, 25), spheres[2].index + 1);
+    EXPECT_GT(frame_->telemetry().scene.view_culled_proxies, culled);
+    EXPECT_EQ(passTelemetry("forward").draws, 1U);
+    EXPECT_EQ(frame_->telemetry().scene.batch_builds, before.batch_builds);
+    EXPECT_EQ(records(), first);
+
+    // Every sphere culled draws nothing through the same recordings.
+    expectColor(render({30.0, 0.0, 0.0}), size / 2, size / 2, background);
+    EXPECT_EQ(passTelemetry("forward").draws, 0U);
+    EXPECT_EQ(records(), first);
+    expectStableStructure(before.pipeline_builds);
 }
 
 TEST_F(FrameGraphTest, PlanetScalePositionsRenderLikeTheOrigin) {
@@ -2471,7 +2594,8 @@ TEST_F(FrameGraphExtensionTest, SelectionOutlineSurroundsTheVisiblePartOfSelecte
     compileWith({outline});
     const cv::Mat outlined = renderDisplay(cameraView(), ambient(), post);
     const std::vector<u32> ids = objectIds();
-    EXPECT_EQ(idAt(ids, size / 2, size / 2), (sphere.index + 1) | selected_object_bit);
+    EXPECT_EQ(idAt(ids, size / 2, size / 2),
+              (scene_.find(sphere).unwrap().get().pick_ids[0] + 1) | selected_object_bit);
     const auto selected = [&](int row, int column) {
         return row >= 0 && row < static_cast<int>(size) && column >= 0 && column < static_cast<int>(size) &&
                (idAt(ids, row, column) & selected_object_bit) != 0;
@@ -2792,7 +2916,7 @@ TEST_F(RenderGraphCompileTest, RejectsAGraphicsPassWhoseAttachmentsDifferInExten
         .addPass({"shadow", FrameStage::Shadows, "programs/materials/shadow", shadow_variant.unwrap(),
                   GraphPassKind::Recorded})
         .perDraw("geometry.", unbound)
-        .perDraw("object_data.")
+        .perDraw("instances.", unbound)
         .perDraw("cascade.")
         .value("view")
         .value("shadows")
@@ -2802,7 +2926,7 @@ TEST_F(RenderGraphCompileTest, RejectsAGraphicsPassWhoseAttachmentsDifferInExten
                   material::materialProgramId(material::MaterialContext::Forward, surface).string(),
                   forward_variant.unwrap(), GraphPassKind::Recorded})
         .perDraw("geometry.", unbound)
-        .perDraw("object_data.")
+        .perDraw("instances.", unbound)
         .perDraw("material.", unbound)
         .value("view")
         .value("lighting")

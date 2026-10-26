@@ -139,16 +139,21 @@ class Component:
 
 @dataclass(frozen=True)
 class Type:
-    """A builtin, or a handle, enum or struct declared earlier."""
+    """A builtin, a handle, enum or struct declared earlier, or a `List` of
+    `element`s or `Map` from `key`s to `element`s."""
 
     name: str
     builtin: Builtin | None = None
     handle: Handle | None = field(default=None, compare=False)
     enum: Enum | None = field(default=None, compare=False)
     struct: Struct | None = field(default=None, compare=False)
+    element: Type | None = field(default=None, compare=False)
+    key: Type | None = field(default=None, compare=False)
 
     @property
     def kind(self) -> str:
+        if self.element is not None:
+            return "list" if self.key is None else "map"
         if self.builtin is not None:
             return self.builtin.kind
         if self.handle is not None:
@@ -159,13 +164,41 @@ class Type:
 
     @property
     def c(self) -> str:
+        if self.kind == "list":
+            return f"{C_PREFIX}Span_{self.element.name}"
+        if self.kind == "map":
+            return f"{C_PREFIX}Span_{self.entry.name}"
         if self.builtin is not None:
             return self.builtin.c
         return C_PREFIX + self.name
 
     @property
+    def entry(self) -> Struct:
+        """The C struct of one of a map's entries."""
+        return layout(
+            Struct(
+                f"Entry_{self.key.name}_{self.element.name}",
+                [
+                    Field("key", self.key, ""),
+                    Field("value", self.element, ""),
+                ],
+                "",
+                "",
+                "",
+                "A key and its value.",
+            )
+        )
+
+    @property
+    def item_c(self) -> str:
+        """The C type of a list's elements or a map's entries."""
+        if self.kind == "map":
+            return C_PREFIX + self.entry.name
+        return self.element.c
+
+    @property
     def fixed(self) -> bool:
-        return self.kind != "str"
+        return self.kind not in ("str", "list", "map")
 
     @property
     def by_pointer(self) -> bool:
@@ -235,6 +268,16 @@ class Api:
     @property
     def owned_handles(self) -> list[Handle]:
         return [h for h in self.handles if h.owned]
+
+    @property
+    def containers(self) -> list[Type]:
+        """Each distinct list and map type, in order of first use."""
+        found: dict[str, Type] = {}
+        for function in self.all_functions:
+            for t in [p.type for p in function.params] + [function.result]:
+                if t is not None and t.kind in ("list", "map"):
+                    found.setdefault(t.name, t)
+        return list(found.values())
 
     @property
     def all_functions(self) -> list[Function]:

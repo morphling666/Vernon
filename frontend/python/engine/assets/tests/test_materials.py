@@ -188,7 +188,9 @@ def test_cooked_bundles_carry_one_variant_per_geometry_kind(tmp_path):
         "opacity_mask.constants",
         "opacity_mask.texture",
         "opacity_mask.sampler",
-        "object_data.constants",
+        "instances.row",
+        "instances.transforms",
+        "instances.ids",
         "geometry.position",
     ):
         assert f'"path": "{slot}"' in masked
@@ -199,7 +201,9 @@ def test_cooked_bundles_carry_one_variant_per_geometry_kind(tmp_path):
         "material.base_color_map",
         "material.base_color_sampler",
         "view",
-        "object_data.constants",
+        "instances.row",
+        "instances.transforms",
+        "instances.ids",
         "lighting",
         "geometry.position",
     ):

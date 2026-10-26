@@ -26,6 +26,19 @@ def _field(member: Field) -> dict:
     }
 
 
+def _container(t: Type) -> dict:
+    """A span type; a map's also lays out its entry struct."""
+    described = {"name": t.name, "c": t.c, "item": t.item_c}
+    if t.kind == "map":
+        entry = t.entry
+        described["entry"] = {
+            "size": entry.size,
+            "align": entry.align,
+            "fields": [_field(f) for f in entry.fields],
+        }
+    return described
+
+
 def describe(api: Api) -> dict:
     return {
         "api": api.name,
@@ -59,6 +72,7 @@ def describe(api: Api) -> dict:
             }
             for s in all_structs(api)
         ],
+        "containers": [_container(t) for t in api.containers],
         "components": [
             {
                 "name": c.name,

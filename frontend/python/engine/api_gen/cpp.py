@@ -23,9 +23,29 @@ def table(handle: Handle) -> str:
     return f"{NS}::{camel(snake(handle.name))}Table()"
 
 
+def element_type(t: Type) -> str:
+    """The C++ type of a container's keys or elements."""
+    kind = t.kind
+    if kind in ("scalar", "vector"):
+        return t.builtin.cpp
+    if kind == "handle":
+        return t.handle.cpp
+    if kind == "enum":
+        return t.c
+    return t.struct.cpp or t.c
+
+
+def container_type(t: Type) -> str:
+    if t.kind == "list":
+        return f"std::vector<{element_type(t.element)}>"
+    return f"std::map<{element_type(t.key)}, {element_type(t.element)}>"
+
+
 def param_type(t: Type) -> str:
     """How `vernon::api::impl` takes a parameter."""
     kind = t.kind
+    if kind in ("list", "map"):
+        return f"const {container_type(t)} &"
     if kind == "scalar":
         return t.builtin.cpp
     if kind == "str":
@@ -44,6 +64,8 @@ def result_type(t: Type | None) -> str:
     if t is None:
         return "vernon::Unit"
     kind = t.kind
+    if kind in ("list", "map"):
+        return container_type(t)
     if kind in ("scalar", "vector"):
         return t.builtin.cpp
     if kind == "str":
@@ -62,6 +84,8 @@ def result_type(t: Type | None) -> str:
 def member_type(t: Type) -> str:
     """The C++ type a component field's member must have."""
     kind = t.kind
+    if kind in ("list", "map"):
+        return container_type(t)
     if kind in ("scalar", "vector"):
         return t.builtin.cpp
     if kind == "str":
@@ -82,6 +106,43 @@ def converts(t: Type) -> bool:
         t.kind in ("str", "vector")
         or (t.kind == "handle" and not t.handle.owned)
         or (t.kind == "struct" and bool(t.struct.cpp))
+    )
+
+
+def _from_c_element(t: Type) -> str:
+    """The conversion of a C key or element to C++."""
+    if converts(t):
+        return f"[](const {t.c} &value) {{ return {NS}::fromC(value); }}"
+    return f"{NS}::Same{{}}"
+
+
+def _to_c_element(t: Type) -> str:
+    """The conversion of a C++ key or element to C."""
+    if converts(t):
+        return (
+            f"[](const {element_type(t)} &value) {{ return {NS}::toC(value); }}"
+        )
+    return f"{NS}::Same{{}}"
+
+
+def _read_container(t: Type, span: str) -> str:
+    """The `Result` of reading C++ container `t` from C span `span`."""
+    reader = "fromCList" if t.kind == "list" else "fromCMap"
+    return (
+        f"{NS}::{reader}<{container_type(t)}>({span}, "
+        f"{_from_c_element(t.element)})"
+    )
+
+
+def _write(t: Type, value: str) -> str:
+    """The outcome of writing variable-size C++ `value` of `t` to the
+    caller buffer."""
+    if t.kind == "str":
+        return f"{NS}::writeStr({value}, buffer, capacity, size)"
+    writer = "writeList" if t.kind == "list" else "writeMap"
+    return (
+        f"{NS}::{writer}({value}, buffer, capacity, size, "
+        f"{_to_c_element(t.element)})"
     )
 
 
@@ -109,7 +170,8 @@ def emit_header(api: Api, source: str) -> str:
         '#include "api/api_runtime.h"\n',
         '#include "api/generated/vernon_api.h"\n',
         "".join(f'#include "{h}"\n' for h in headers(api)),
-        "\n#include <memory>\n#include <string>\n#include <string_view>\n\n",
+        "\n#include <map>\n#include <memory>\n#include <string>\n"
+        "#include <string_view>\n#include <vector>\n\n",
         f"namespace {NS} {{\n\n",
     ]
     for owned in api.owned_handles:
@@ -166,7 +228,13 @@ class _Body:
 
     def convert(self, name: str, expression: str, label: str) -> str:
         """Converts fallibly; the converted value's expression."""
-        self.add(f"auto {name} = {NS}::fromC({expression});")
+        return self.checked(name, f"{NS}::fromC({expression})", label)
+
+    def checked(self, name: str, result: str, label: str) -> str:
+        """Keeps the `Result` expression `result` as `name`, refusing the
+        call as an invalid `label` when it holds an error; its value's
+        expression."""
+        self.add(f"auto {name} = {result};")
         self.add(
             f'if (!{name}) {{ return {NS}::invalidArgument("{label}", '
             f"{name}.unwrap_err()); }}"
@@ -188,6 +256,10 @@ def _input(body: _Body, param: Param) -> str:
         )
         body.propagate(found)
         return f"{found}.unwrap().get()"
+    if t.kind in ("list", "map"):
+        return body.checked(
+            f"{param.name}_value", _read_container(t, param.name), param.name
+        )
     if fallible(t):
         return body.convert(f"{param.name}_value", c_value, param.name)
     if converts(t):
@@ -201,8 +273,8 @@ def _store(body: _Body, function: Function, value: str) -> None:
     if t is None:
         body.add(f"return {NS}::ok();")
         return
-    if t.kind == "str":
-        body.add(f"return {NS}::writeStr({value}, buffer, capacity, size);")
+    if not t.fixed:
+        body.add(f"return {_write(t, value)};")
         return
     if t.kind == "handle" and t.handle.owned:
         parent = "0"
@@ -226,7 +298,7 @@ def _require_results(body: _Body, function: Function) -> None:
     t = function.result
     if t is None:
         return
-    if t.kind == "str":
+    if not t.fixed:
         body.require("size")
     else:
         body.require("out")
@@ -305,7 +377,12 @@ def _to_c(member: Field, value: str) -> str:
 def _assign_from_c(body: _Body, member: Field, source: str, label: str) -> None:
     """Assigns C field `source` to the C++ row's member."""
     t = member.type
-    if fallible(t):
+    if t.kind in ("list", "map"):
+        converted = body.checked(
+            f"{member.name}_value", _read_container(t, source), label
+        )
+        body.add(f"row.{member.name} = std::move({converted});")
+    elif fallible(t):
         converted = body.convert(f"{member.name}_value", source, label)
         if t.kind == "str":
             converted = f"std::string({converted})"
@@ -350,10 +427,8 @@ def _component_body(api: Api, function: Function) -> _Body:
             body.add("*out = result;")
             body.add(f"return {NS}::ok();")
         else:
-            body.add(
-                f"return {NS}::writeStr(row.{function.field.name}, "
-                "buffer, capacity, size);"
-            )
+            member = function.field
+            body.add(f"return {_write(member.type, f'row.{member.name}')};")
     else:
         body.add(f"auto existing = {rows}.get<{cpp}>({key});")
         body.add(f"{cpp} row = existing ? existing->get() : {cpp}{{}};")
@@ -392,6 +467,20 @@ def _checks(api: Api) -> list[str]:
                 f"static_assert(offsetof({c}, {member.name}) == "
                 f"{member.offset});"
             )
+    for container in api.containers:
+        c = container.c
+        lines.append(f"static_assert(sizeof({c}) == 16 && alignof({c}) == 8);")
+        if container.kind == "map":
+            entry = container.entry
+            e = f"{C_PREFIX}{entry.name}"
+            lines.append(
+                f"static_assert(sizeof({e}) == {entry.size} && "
+                f"alignof({e}) == {entry.align});"
+            )
+            lines.append(
+                f"static_assert(offsetof({e}, value) == "
+                f"{entry.fields[1].offset});"
+            )
     for component in api.components:
         cpp = component.cpp
         if component.type_name:
@@ -423,7 +512,8 @@ def emit_thunks(api: Api, source: str) -> str:
         '#include "api/generated/vernon_api_cpp.h"\n',
         "".join(f'#include "{h}"\n' for h in convert_headers),
         '#include "world/schedule.h"\n',
-        "\n#include <cstddef>\n#include <string>\n#include <string_view>\n",
+        "\n#include <cstddef>\n#include <map>\n#include <string>\n"
+        "#include <string_view>\n#include <vector>\n",
         "#include <type_traits>\n#include <utility>\n\n",
         "namespace {\n\n",
         "\n".join(_checks(api)),

@@ -7,10 +7,12 @@
 #include <nanobind/nanobind.h>
 
 #include <array>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace vernon::api::python {
 
@@ -71,6 +73,31 @@ template <typename Call> std::string readStr(Call &&call) {
     check(status);
     value.resize(size);
     return value;
+}
+
+/// The list result of `call(buffer, capacity, size)`, asked for its size first.
+template <typename Item, typename Call> std::vector<Item> readList(Call &&call) {
+    u64 size = 0;
+    VernonEngineStatus status = call(nullptr, 0, &size);
+    // Not a vector, which has no contiguous storage for `bool`.
+    std::unique_ptr<Item[]> buffer;
+    if (status == VERNON_ENGINE_STATUS_BUFFER_TOO_SMALL) {
+        buffer = std::make_unique<Item[]>(size);
+        status = call(buffer.get(), size, &size);
+    }
+    check(status);
+    return std::vector<Item>(buffer.get(), buffer.get() + size);
+}
+
+/// The C items of `values`, each converted by `convert`, contiguous for a span.
+template <typename Item, typename Values, typename Convert>
+std::unique_ptr<Item[]> toItems(const Values &values, Convert convert) {
+    auto items = std::make_unique<Item[]>(values.size());
+    usize index = 0;
+    for (const auto &value : values) {
+        items[index++] = convert(value);
+    }
+    return items;
 }
 
 VernonEngineVec3d toVec3d(const Vec3 &value);

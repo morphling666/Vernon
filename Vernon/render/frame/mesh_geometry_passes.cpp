@@ -195,7 +195,7 @@ Result<Texture2D, std::string> boneTexture(const SkinPose &pose) {
 /// The bones and geometry set of one skinned proxy, current while its pose and its row's buffers are the ones held
 /// here. Holding both keeps their addresses from being reused while they are compared.
 struct PoseMirror {
-    std::shared_ptr<const GeometryInstance> instance;
+    std::shared_ptr<const GeometryKindData> kind_data;
     std::shared_ptr<const SkinnedBuffers> buffers;
     Texture2D bones;
     SealedSet set;
@@ -217,7 +217,7 @@ public:
             if (!entry) {
                 continue;
             }
-            if (entry->instance == nullptr || entry->buffers == nullptr || !entry->bones.valid() ||
+            if (entry->kind_data == nullptr || entry->buffers == nullptr || !entry->bones.valid() ||
                 entry->set == nullptr) {
                 return Err(std::string("pose mirror row has no pose, buffers, bones or geometry set"));
             }
@@ -234,7 +234,7 @@ public:
             poses_.resize(proxy.handle.index + 1);
         }
         Option<PoseMirror> &entry = poses_[proxy.handle.index];
-        if (!entry || entry->instance != proxy.instance || entry->buffers != buffers) {
+        if (!entry || entry->kind_data != proxy.kind_data || entry->buffers != buffers) {
             auto mirrored = mirrorPose(proxy, buffers, context);
             if (!mirrored) {
                 return Err(std::move(mirrored).unwrap_err());
@@ -249,7 +249,7 @@ private:
     static Result<PoseMirror, std::string> mirrorPose(const RenderProxy &proxy,
                                                       const std::shared_ptr<const SkinnedBuffers> &buffers,
                                                       GeometryPassContext &context) {
-        const auto *pose = dynamic_cast<const SkinPose *>(proxy.instance.get());
+        const auto *pose = dynamic_cast<const SkinPose *>(proxy.kind_data.get());
         if (pose == nullptr || pose->jointCount() < buffers->joint_count) {
             return Err("skinned render proxy needs a pose of at least " + std::to_string(buffers->joint_count) +
                        " joints");
@@ -262,7 +262,7 @@ private:
         if (!bones) {
             return Err(std::move(bones).unwrap_err());
         }
-        PoseMirror mirror{proxy.instance, buffers, std::move(bones).unwrap(), nullptr};
+        PoseMirror mirror{proxy.kind_data, buffers, std::move(bones).unwrap(), nullptr};
         auto image = programImageBinding(mirror.bones);
         if (!image) {
             return Err(std::move(image).unwrap_err());
@@ -285,7 +285,7 @@ private:
             return Err(std::move(sealed).unwrap_err());
         }
         mirror.set = std::move(sealed).unwrap();
-        context.countInstanceUpload();
+        context.countKindDataUpload();
         return Ok(std::move(mirror));
     }
 

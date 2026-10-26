@@ -1,6 +1,7 @@
 #ifndef VERNON_RENDER_FRAME_CASCADED_SHADOWS_H
 #define VERNON_RENDER_FRAME_CASCADED_SHADOWS_H
 
+#include "render/frame/cull_tree.h"
 #include "render/frame/frame_view.h"
 #include "render/scene/render_scene.h"
 #include "utils/result.hpp"
@@ -91,9 +92,9 @@ struct CascadedShadows {
     f64 caster_distance{};
     std::vector<ShadowCascade> cascades;
 
-    /// Whether a caster with these world bounds can shadow a receiver of `cascade`: it overlaps the box sideways, is
-    /// not entirely behind it, and is not entirely beyond `caster_distance` toward the light.
-    bool castsInto(const ShadowCascade &cascade, const ProxyBounds &bounds) const;
+    /// The volume of the casters that can shadow a receiver of `cascade`, testing entries of `classes`: the cascade's
+    /// box sideways, from its far side toward the light up to `caster_distance` beyond the box.
+    CullVolume casterVolume(const ShadowCascade &cascade, u8 classes) const;
     /// Moves the near plane of cascade `index` toward the light until it contains `bounds`, by at most
     /// `caster_distance` beyond the box, and recomputes the cascade's matrices.
     void includeCaster(usize index, const ProxyBounds &bounds);

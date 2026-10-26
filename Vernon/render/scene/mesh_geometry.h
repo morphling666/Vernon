@@ -32,9 +32,9 @@ struct MeshPayload : GeometryPayload {
     u32 jointCount() const { return static_cast<u32>(joint_bounds.size()); }
 };
 
-/// The instance of a SkinnedMesh: joint matrices, row-major 4x4 per joint, each taking a bind-pose vertex to the
+/// The kind data of a SkinnedMesh: joint matrices, row-major 4x4 per joint, each taking a bind-pose vertex to the
 /// proxy's local space.
-struct SkinPose : GeometryInstance {
+struct SkinPose : GeometryKindData {
     explicit SkinPose(std::vector<f32> bones) : bones(std::move(bones)) {}
 
     std::vector<f32> bones;

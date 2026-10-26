@@ -44,11 +44,11 @@ struct GeometryPayload {
     virtual ~GeometryPayload() = default;
 };
 
-/// Per-proxy data a kind draws with, such as a skin pose. Immutable once shared: a new instance is a new object, so
+/// Per-proxy data a kind draws with, such as a skin pose. Immutable once shared: new data is a new object, so
 /// consumers may key mirrors by its address while holding it.
-struct GeometryInstance {
-    virtual ~GeometryInstance() = default;
-    /// Checks what the instance holds, whatever geometry it is drawn with.
+struct GeometryKindData {
+    virtual ~GeometryKindData() = default;
+    /// Checks what the data holds, whatever geometry it is drawn with.
     virtual Result<Unit, std::string> validate() const = 0;
 };
 
@@ -118,10 +118,10 @@ public:
     virtual Result<Unit, std::string> checkWrite(const Geometry &current, const Geometry &next) const;
     /// Whether two payloads `make` derived are equal; either may be null.
     virtual bool samePayload(const GeometryPayload *left, const GeometryPayload *right) const;
-    /// Local bounds of `geometry` drawn with `instance`, after checking that the instance fits the geometry. By
-    /// default a kind takes no instance and draws its bind-pose bounds.
-    virtual Result<Eigen::AlignedBox3f, std::string> instanceBounds(const Geometry &geometry,
-                                                                    const GeometryInstance *instance) const;
+    /// Local bounds of `geometry` drawn with `kind_data`, after checking that the data fits the geometry. By
+    /// default a kind takes no kind data and draws its bind-pose bounds.
+    virtual Result<Eigen::AlignedBox3f, std::string> kindDataBounds(const Geometry &geometry,
+                                                                    const GeometryKindData *kind_data) const;
     /// The mesh attributes an input of this kind reads, for producers that cook meshes; empty for kinds not made of
     /// a mesh.
     virtual std::vector<geometry::AttributeKey> meshAttributes() const { return {}; }

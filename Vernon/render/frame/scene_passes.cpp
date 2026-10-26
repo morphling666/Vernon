@@ -2,12 +2,15 @@
 
 #include "asset/asset_service.h"
 #include "backends/runtime.h"
+#include "render/frame/cull_tree.h"
 #include "render/frame/device_buffer.h"
 #include "render/frame/frame_values.h"
 #include "render/frame/geometry_kind_passes.h"
+#include "render/frame/instance_table.h"
 #include "render/frame/mesh_geometry_passes.h"
 #include "render/material/asset/material_binding.h"
 #include "render/scene/mesh_geometry.h"
+#include "render/texture/texture_binding.h"
 
 #include <algorithm>
 #include <functional>
@@ -35,10 +38,9 @@ constexpr const char *masked_depth_bundle = "programs/materials/masked_depth";
 constexpr const char *forward_material = "materials/default_lit";
 constexpr const char *translucent_material = "materials/unlit_translucent";
 
-constexpr const char *object_group = "object_data.";
+constexpr const char *instance_group = "instances.";
 constexpr const char *material_group = "material.";
 constexpr const char *cascade_group = "cascade.";
-constexpr const char *object_constants = "object_data.constants";
 constexpr const char *cascade_constants = "cascade.constants";
 constexpr const char *mask_constants = "opacity_mask.constants";
 
@@ -65,21 +67,84 @@ std::string colorBundle(const material::Material &material) {
     return material::materialProgramId(colorPass(material.blend()).context, material.surface()).string();
 }
 
-Result<std::vector<u8>, std::string> objectConstants(const program::ProgramParameter &parameter,
-                                                     const RenderProxy &proxy) {
-    const ProxyTransform &transform = proxy.transform;
-    const Eigen::Matrix3f linear = transform.rotation.toRotationMatrix() * transform.scale.asDiagonal();
-    const Eigen::Matrix3f normal = transform.rotation.toRotationMatrix() * transform.scale.cwiseInverse().asDiagonal();
-    auto [high, low] = splitHighLow(transform.translation);
-    const u32 object_id = (hasFlags(proxy.flags, ProxyFlags::Selectable) ? proxy.handle.index + 1 : 0) |
-                          (hasFlags(proxy.flags, ProxyFlags::Selected) ? selected_object_bit : 0);
-    const f64 receive_shadows = hasFlags(proxy.flags, ProxyFlags::ReceiveShadow) ? 1.0 : 0.0;
-    return packStruct(parameter, {{"origin_high", std::move(high)},
-                                  {"origin_low", std::move(low)},
-                                  {"rotation_scale", paddedRowMajor(linear)},
-                                  {"normal_matrix", paddedRowMajor(normal)},
-                                  {"object_id", {static_cast<f64>(object_id)}},
-                                  {"receive_shadows", {receive_shadows}}});
+// contexts.py's `Instances`: origin high, origin low and the rows of rotation-scale; the object ID and whether the
+// instance receives shadows.
+constexpr u32 instance_float_texels = 5;
+constexpr u32 instance_uint_texels = 2;
+// What decides a proxy's batches rather than only its row.
+constexpr ProxyFlags batch_flags = ProxyFlags::Visible | ProxyFlags::CastShadow;
+// The cull classes of proxies batched as visible, and of those of them that cast shadows.
+constexpr u8 cull_drawn = 1;
+constexpr u8 cull_casts = 2;
+
+void writeInstance(InstanceTable &table, u32 row, const RenderProxy &proxy, u32 instance) {
+    const InstancePlacement placement = placeInstance(proxy.transform, proxy.instanceTransform(instance));
+    const Eigen::Matrix3f &linear = placement.linear;
+    const auto [high, low] = splitHighLow(placement.translation);
+    std::array<f32, instance_float_texels * 4> floats{};
+    for (usize axis = 0; axis < 3; ++axis) {
+        floats[axis] = static_cast<f32>(high[axis]);
+        floats[4 + axis] = static_cast<f32>(low[axis]);
+        for (usize column = 0; column < 3; ++column) {
+            floats[8 + (axis * 4) + column] =
+                linear(static_cast<Eigen::Index>(axis), static_cast<Eigen::Index>(column));
+        }
+    }
+    const std::array<u32, instance_uint_texels> uints{
+        (hasFlags(proxy.flags, ProxyFlags::Selectable) ? proxy.pick_ids[instance] + 1 : 0) |
+            (hasFlags(proxy.flags, ProxyFlags::Selected) ? selected_object_bit : 0),
+        hasFlags(proxy.flags, ProxyFlags::ReceiveShadow) ? 1U : 0U};
+    table.write(row, floats.data(), uints.data());
+}
+
+/// `volume` in the space of a proxy at `proxy`, for bounds there whose coordinates are at most `reach` in magnitude.
+/// The planes take a slack covering the f32 rounding of their normals and of the proxy's linear map, so a cull in that
+/// space still misses nothing a cull of the placed bounds would report.
+CullVolume localVolume(const CullVolume &volume, const ProxyTransform &proxy, f64 reach) {
+    const Eigen::Matrix3d linear = (proxy.rotation.toRotationMatrix() * proxy.scale.asDiagonal()).cast<f64>();
+    CullVolume local;
+    local.classes = volume.classes;
+    for (usize plane = 0; plane < volume.normals.size(); ++plane) {
+        const Eigen::Vector3d normal = volume.normals[plane].cast<f64>();
+        const Eigen::Vector3d exact = linear.transpose() * normal;
+        local.normals[plane] = exact.cast<f32>();
+        const f64 rounding =
+            (local.normals[plane].cast<f64>() - exact).cwiseAbs().sum() +
+            (4.0 * std::numeric_limits<f32>::epsilon() * (linear.cwiseAbs().transpose() * normal.cwiseAbs()).sum());
+        local.offsets[plane] =
+            volume.offsets[plane] + normal.dot(proxy.translation - volume.origin) + (rounding * reach);
+    }
+    return local;
+}
+
+/// Bounds in a proxy's space placed by the proxy's transform.
+ProxyBounds placeBounds(const ProxyBounds &local, const ProxyTransform &proxy) {
+    const Eigen::Matrix3f linear = proxy.rotation.toRotationMatrix() * proxy.scale.asDiagonal();
+    return {proxy.translation + (linear.cast<f64>() * local.center), linear.cwiseAbs() * local.extent};
+}
+
+/// Binds the `instances.*` group: `table`'s textures and `rows`'s row lists from element `offset` to their end.
+Result<Unit, std::string> bindInstances(program::ProgramBindingSet &bindings, const std::string &prefix,
+                                        const InstanceTable &table, const std::shared_ptr<DeviceBuffer> &rows,
+                                        u32 offset) {
+    auto floats = programImageBinding(table.floats());
+    if (!floats) {
+        return Err(std::move(floats).unwrap_err());
+    }
+    auto uints = programImageBinding(table.uints());
+    if (!uints) {
+        return Err(std::move(uints).unwrap_err());
+    }
+    const u64 count = (rows->byteSize() / sizeof(u32)) - offset;
+    for (auto bound :
+         {bindings.bind(prefix + "instances.row", render::table(rows, VERNON_DATA_U32, {count}, offset * sizeof(u32))),
+          bindings.bind(prefix + "instances.transforms", floats.unwrap()),
+          bindings.bind(prefix + "instances.ids", uints.unwrap())}) {
+        if (!bound) {
+            return bound;
+        }
+    }
+    return Ok(unit);
 }
 
 /// The `shadows` constants of the shadow and color passes. Cascades past the fitted ones are never selected.
@@ -186,23 +251,6 @@ Result<Unit, std::string> bindOpacityMask(program::ProgramBindingSet &bindings,
     return Ok(unit);
 }
 
-/// Gribb-Hartmann planes of a clip-space frustum (OpenGL depth range, which also contains a zero-to-one range).
-std::array<Eigen::Vector4f, 6> frustumPlanes(const Eigen::Matrix4f &view_projection) {
-    const Eigen::Vector4f x = view_projection.row(0);
-    const Eigen::Vector4f y = view_projection.row(1);
-    const Eigen::Vector4f z = view_projection.row(2);
-    const Eigen::Vector4f w = view_projection.row(3);
-    return {w + x, w - x, w + y, w - y, w + z, w - z};
-}
-
-bool intersects(const std::array<Eigen::Vector4f, 6> &planes, const Eigen::Vector3f &center,
-                const Eigen::Vector3f &extent) {
-    return std::all_of(planes.begin(), planes.end(), [&](const Eigen::Vector4f &plane) {
-        const Eigen::Vector3f normal = plane.head<3>();
-        return normal.dot(center) + normal.cwiseAbs().dot(extent) + plane.w() >= 0.0F;
-    });
-}
-
 } // namespace
 
 struct ScenePasses::State final : GeometryPassContext {
@@ -260,15 +308,16 @@ struct ScenePasses::State final : GeometryPassContext {
         std::array<u32, 4> viewport{};
     };
 
-    /// One section in one pass. Sets are named, not held: their mirrors hold them through the frame that collects the
-    /// draw, and the pass's recording holds those of the draws it was recorded from, so no other set shares their
-    /// addresses while a recorded draw is compared. In the shadow and depth passes the material slot holds the mask
-    /// set, null for opaque sections.
+    /// The instances of one section key in one pass. Sets are named, not held: their mirrors hold them through the
+    /// frame that collects the draw, and the pass's recording holds those of the draws it was recorded from, so no
+    /// other set shares their addresses while a recorded draw is compared. In the shadow and depth passes the material
+    /// slot holds the mask set, null for opaque sections.
     struct Draw {
         const PreparedPipeline *pipeline{};
         const program::ProgramSealedBindingSet *material{};
         const program::ProgramSealedBindingSet *geometry{};
-        const program::ProgramSealedBindingSet *object{};
+        /// The table and the range of the pass's row lists the instances read; null in a batch until it is collected.
+        const program::ProgramSealedBindingSet *instances{};
         /// The geometry's `surfaceData` in the color passes; null in the other passes.
         const program::ProgramSealedBindingSet *geometry_data{};
         program::ProgramIndexedDraw indexed;
@@ -276,10 +325,57 @@ struct ScenePasses::State final : GeometryPassContext {
         const std::string *group{};
         /// The cascade a shadow pass draw renders into; null in the other passes.
         const ShadowTile *tile{};
-        /// Translucent pass only: the squared distance from the camera to the proxy's bounds center, and
-        /// (proxy slot << 32 | section), which orders sections of equal distance.
+        /// Translucent pass only: the squared distance from the camera to the bounds center of the draw's farthest
+        /// proxy, and (proxy slot << 32 | section) of that proxy, which orders sections of equal distance.
         f64 distance{};
         u64 sequence{};
+    };
+
+    /// The members of a draw, proxies whose sections share its pipeline, sets and index range. `offset` is the first
+    /// element of its range of the pass's row lists, which holds a row per member; culling writes the visible
+    /// members' rows at its start.
+    struct Batch {
+        Draw draw;
+        /// The depth pipeline of the geometry's kind, which the batch's instance set is sealed against.
+        const PreparedPipeline *seal{};
+        /// Its memberships; the rows of their instances, which its range of the row lists holds room for; and of the
+        /// frame being collected, how many of those are visible.
+        u32 members{};
+        u32 room{};
+        u32 visible{};
+        u32 offset{};
+        /// The shadow pass's cascade; 0 in the other passes.
+        u32 cascade{};
+    };
+
+    /// A batch of a pass a proxy joins, or for the translucent pass, a translucent member.
+    struct Membership {
+        u32 pass{};
+        u32 index{};
+    };
+
+    /// A translucent section of a proxy; each frame draws the visible ones back to front, one draw per run of equal
+    /// draws.
+    struct TranslucentMember {
+        Draw draw;
+        const PreparedPipeline *seal{};
+        u32 proxy{};
+    };
+
+    struct CachedSet {
+        SealedSet set;
+        bool used{};
+    };
+
+    /// A pass's instance row lists on the device and the sets binding ranges of them. A set binds its range up to the
+    /// buffer's end, so it depends only on the sealing pipeline and the range's offset.
+    struct PassRows {
+        std::vector<Batch> batches;
+        std::vector<u32> rows;
+        /// What the buffer holds.
+        std::vector<u32> uploaded;
+        std::shared_ptr<DeviceBuffer> buffer;
+        std::map<std::pair<const PreparedPipeline *, u32>, CachedSet> sets;
     };
 
     /// Farthest first, so each blended surface composites over everything behind it.
@@ -290,9 +386,33 @@ struct ScenePasses::State final : GeometryPassContext {
     /// Equal sequences of such draws record equal commands but for the draws' values, which `setDraw` replaces.
     static bool sameStructure(const Draw &left, const Draw &right) {
         return left.pipeline == right.pipeline && left.material == right.material && left.geometry == right.geometry &&
-               left.object == right.object && left.geometry_data == right.geometry_data && left.group == right.group &&
-               left.tile == right.tile && program::sameIndexRange(left.indexed.index, right.indexed.index);
+               left.instances == right.instances && left.geometry_data == right.geometry_data &&
+               left.group == right.group && left.tile == right.tile &&
+               program::sameIndexRange(left.indexed.index, right.indexed.index);
     }
+
+    /// Whether the sections draw with one draw: equal in everything but their instances.
+    static bool sameSection(const Draw &left, const Draw &right) {
+        const auto &a = left.indexed;
+        const auto &b = right.indexed;
+        return left.pipeline == right.pipeline && left.material == right.material && left.geometry == right.geometry &&
+               left.geometry_data == right.geometry_data && left.group == right.group && left.tile == right.tile &&
+               program::sameIndexRange(a.index, b.index) && a.index.index_count == b.index.index_count &&
+               a.first_index_byte_offset == b.first_index_byte_offset && a.base_vertex == b.base_vertex;
+    }
+
+    /// Orders batches as they record: by tile first, since each tile switch sets the viewport and scissor, then so
+    /// that consecutive draws rebind few sets.
+    struct SectionOrder {
+        static auto key(const Draw &draw) {
+            const auto &index = draw.indexed.index;
+            return std::make_tuple(draw.tile, draw.pipeline, draw.material, draw.geometry, draw.geometry_data,
+                                   draw.group, index.buffer.index, index.buffer.generation, index.byte_offset,
+                                   index.byte_size, index.retained_resource.get(), index.index_count,
+                                   draw.indexed.first_index_byte_offset, draw.indexed.base_vertex);
+        }
+        bool operator()(const Draw &left, const Draw &right) const { return key(left) < key(right); }
+    };
 
     static bool sameValues(const program::ProgramIndexedDraw &left, const program::ProgramIndexedDraw &right) {
         return left.index.index_count == right.index.index_count &&
@@ -322,7 +442,39 @@ struct ScenePasses::State final : GeometryPassContext {
     std::map<GeometryKindId, KindState> kind_states;
     std::vector<Option<GeometryMirror>> geometry_mirror;
     std::vector<Option<MaterialMirror>> material_mirror;
-    std::vector<SealedSet> object_sets;
+    InstanceTable instances{instance_float_texels, instance_uint_texels};
+    // By proxy slot: the instance row of each of the proxy's instances, and the flags of `batch_flags` they were last
+    // written with.
+    std::vector<std::vector<u32>> proxy_rows;
+    std::vector<ProxyFlags> row_flags;
+    // Set by every change to what draws together: proxies added, removed or given other geometry, materials, flags
+    // of `batch_flags` or kind data, and mirrors rebuilt or dropped, which replaces sets the batches name.
+    bool batches_stale{true};
+    std::array<PassRows, scene_pass_count> pass_rows;
+    std::vector<TranslucentMember> translucent;
+    // The rows of the translucent members' instances, which the translucent pass's row lists hold room for.
+    u32 translucent_room{};
+    // The world bounds of every proxy by slot, classed as last batched: `cull_drawn` for visible proxies, with
+    // `cull_casts` for those with an opaque or masked section that casts shadows.
+    CullTree cull_tree;
+    u32 drawn_proxies{};
+    // As last batched, by proxy slot and cull volume (0 the view, 1 + c the casters of cascade c), the memberships the
+    // volume seeing the proxy fills: `memberships` from `membership_begin[slot * cullVolumes() + volume]` to the next.
+    std::vector<u32> membership_begin;
+    std::vector<Membership> memberships;
+    // By proxy slot, as its rows were last written.
+    std::vector<ProxyTransform> proxy_transforms;
+    // By proxy slot, for proxies of more than one instance: a tree of their instances' bounds in the proxy's space,
+    // indexed by instance, and the largest magnitude of a coordinate in it.
+    std::vector<std::unique_ptr<CullTree>> local_trees;
+    std::vector<f64> local_reach;
+    // Scratch of collectDraws: the volumes, and for proxies with a local tree, the volumes that see the proxy.
+    std::vector<CullVolume> cull_volumes;
+    CullLists visible_lists;
+    std::vector<u8> instanced_volumes;
+    std::vector<u32> instanced_visible;
+    std::vector<CullVolume> local_volumes;
+    CullLists local_lists;
     // One per cascade of the settings; draws point into it, so it is never resized after link.
     std::vector<ShadowTile> shadow_tiles;
     CascadedShadows cascades;
@@ -330,13 +482,24 @@ struct ScenePasses::State final : GeometryPassContext {
     std::array<std::vector<Draw>, scene_pass_count> collected;
     // None until the pass records, and after a frame fails to prepare.
     std::array<Option<RecordedPass>, scene_pass_count> recorded;
-    // Scratch of collectDraws: the mirror of each section of the proxy being collected.
+    // Scratch of buildBatches: the mirror of each section of the proxy being batched.
     std::vector<MaterialMirror *> section_materials;
+    /// An instance of a translucent member the view sees, at its squared distance from the camera.
+    struct VisibleTranslucent {
+        const TranslucentMember *member{};
+        f64 distance{};
+        u32 row{};
+    };
+    // Scratch of collectDraws, back to front.
+    std::vector<VisibleTranslucent> visible_translucent;
 
     std::unique_ptr<material::AssetMaterialResourceResolver> resources;
     // The color passes' placeholders; null for the shadow and depth passes, which have no `material.*` parameters.
     std::array<MaterialInstanceTable::Instance, scene_pass_count> placeholder_materials;
     MeshBuffers placeholder_mesh;
+    // The `instances.*` placeholders: one zero row and a row list naming it.
+    InstanceTable placeholder_instances{instance_float_texels, instance_uint_texels};
+    std::shared_ptr<DeviceBuffer> placeholder_rows;
     SceneTelemetry telemetry;
 
     std::vector<Draw> &passDraws(ScenePass pass) { return collected[index(pass)]; }
@@ -349,10 +512,6 @@ struct ScenePasses::State final : GeometryPassContext {
     }
 
     GraphPass graphPass(ScenePass pass) const { return passes[index(pass)]; }
-
-    const PreparedPipeline &depthPassPipeline() const {
-        return pipelines.at({ScenePass::Depth, depth_bundle, staticMeshKind()});
-    }
 
     Result<const PreparedPipeline *, std::string> prepare(ScenePass pass, const std::string &bundle,
                                                           GeometryKindId kind, const std::string *surface) {
@@ -383,7 +542,7 @@ struct ScenePasses::State final : GeometryPassContext {
 
     material::MaterialResourceResolver &materialResources() override { return *resources; }
 
-    void countInstanceUpload() override { ++telemetry.instance_uploads; }
+    void countKindDataUpload() override { ++telemetry.kind_data_uploads; }
 
     Result<const PreparedPipeline *, std::string> maskedDepthPipeline(GeometryKindId kind) {
         return prepare(ScenePass::Depth, masked_depth_bundle, kind, nullptr);
@@ -489,6 +648,19 @@ struct ScenePasses::State final : GeometryPassContext {
             return Err(std::move(buffers).unwrap_err());
         }
         placeholder_mesh = std::move(buffers).unwrap();
+        const u32 placeholder_row = placeholder_instances.allocate();
+        const std::array<f32, instance_float_texels * 4> zero_floats{};
+        const std::array<u32, instance_uint_texels> zero_uints{};
+        placeholder_instances.write(placeholder_row, zero_floats.data(), zero_uints.data());
+        auto placeholder_table = placeholder_instances.flush();
+        if (!placeholder_table) {
+            return Err(std::move(placeholder_table).unwrap_err());
+        }
+        auto rows = upload(std::vector<u32>{placeholder_row}, vertex_buffer_usage);
+        if (!rows) {
+            return Err(std::move(rows).unwrap_err());
+        }
+        placeholder_rows = std::move(rows).unwrap();
         shadow_map = builder.createTexture({"shadow_map", TextureDimension::Texture2D, TextureFormat::D32Float,
                                             std::array<u32, 3>{shadow_atlas.extent[0], shadow_atlas.extent[1], 1},
                                             TextureLifetime::Frame, true});
@@ -496,6 +668,11 @@ struct ScenePasses::State final : GeometryPassContext {
         const PlaceholderBinder geometry_placeholder =
             [this](program::ProgramBindingSet &bindings, const program::ProgramExecutable &,
                    const std::string &prefix) { return placeholder_mesh.bind(bindings, prefix, mesh_geometry_group); };
+        const PlaceholderBinder instance_placeholder = [this](program::ProgramBindingSet &bindings,
+                                                              const program::ProgramExecutable &,
+                                                              const std::string &prefix) {
+            return bindInstances(bindings, prefix, placeholder_instances, placeholder_rows, 0);
+        };
         const auto material_placeholder = [this](ScenePass pass) -> PlaceholderBinder {
             return [this, pass](program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
                                 const std::string &prefix) {
@@ -511,7 +688,9 @@ struct ScenePasses::State final : GeometryPassContext {
                 return Err(std::move(desc).unwrap_err());
             }
             PassBuilder declared = builder.addPass(std::move(desc).unwrap());
-            declared.perDraw(mesh_geometry_group, geometry_placeholder).perDraw(object_group).value("view");
+            declared.perDraw(mesh_geometry_group, geometry_placeholder)
+                .perDraw(instance_group, instance_placeholder)
+                .value("view");
             using Load = program::ProgramAttachmentLoadOperation;
             switch (pass) {
             case ScenePass::Shadow:
@@ -570,7 +749,7 @@ struct ScenePasses::State final : GeometryPassContext {
 
     Result<Unit, std::string> linked(RenderGraph &linked_graph) {
         graph = &linked_graph;
-        // The passes' own variants: object sets and placeholders are sealed and shaped against them.
+        // The passes' own variants: placeholders are sealed and shaped against them.
         auto depth = depthPipeline(staticMeshKind());
         if (!depth) {
             return Err(std::move(depth).unwrap_err());
@@ -589,67 +768,130 @@ struct ScenePasses::State final : GeometryPassContext {
         if (!tiles) {
             return tiles;
         }
-        // Every proxy gets its object set now, so the pending delta carries nothing the mirrors lack.
+        // Every proxy gets its row and bounds now, so the pending delta carries nothing they lack.
+        std::vector<CullTree::Entry> entries;
+        entries.reserve(scene->proxies().size());
         for (const RenderProxy &proxy : scene->proxies()) {
-            auto bound = bindObject(proxy);
-            if (!bound) {
-                return bound;
-            }
+            writeRows(proxy);
+            placeInstances(proxy);
+            entries.push_back({proxy.handle.index, proxy.world_bounds, 0});
         }
+        cull_tree.build(entries);
         (void)scene->consumeDelta();
+        batches_stale = true;
         return synchronizeTables();
     }
 
-    Result<Unit, std::string> bindObject(const RenderProxy &proxy) {
-        const PreparedPipeline &pipeline = depthPassPipeline();
-        const program::ProgramParameter *parameter = pipeline.program->findParameter(object_constants);
-        if (parameter == nullptr) {
-            return Err("depth Program has no object constants");
+    /// Gives the proxy a row per instance and writes them.
+    void writeRows(const RenderProxy &proxy) {
+        const u32 slot = proxy.handle.index;
+        if (proxy_rows.size() <= slot) {
+            proxy_rows.resize(slot + 1);
+            row_flags.resize(slot + 1);
+            proxy_transforms.resize(slot + 1);
         }
-        auto constants = objectConstants(*parameter, proxy);
-        if (!constants) {
-            return Err(std::move(constants).unwrap_err());
+        proxy_transforms[slot] = proxy.transform;
+        std::vector<u32> &rows = proxy_rows[slot];
+        while (rows.size() > proxy.instanceCount()) {
+            instances.release(rows.back());
+            rows.pop_back();
         }
-        program::ProgramBindingSet set(pipeline.program);
-        auto bound = set.bindValue(object_constants, constants.unwrap().data(), constants.unwrap().size());
-        if (!bound) {
-            return bound;
+        while (rows.size() < proxy.instanceCount()) {
+            rows.push_back(instances.allocate());
         }
-        auto sealed = sealSet(set, pipeline);
-        if (!sealed) {
-            return Err(std::move(sealed).unwrap_err());
+        for (u32 instance = 0; instance < rows.size(); ++instance) {
+            writeInstance(instances, rows[instance], proxy, instance);
         }
-        if (object_sets.size() <= proxy.handle.index) {
-            object_sets.resize(proxy.handle.index + 1);
-        }
-        object_sets[proxy.handle.index] = std::move(sealed).unwrap();
-        ++telemetry.object_set_builds;
-        return Ok(unit);
+        row_flags[slot] = proxy.flags & batch_flags;
+        telemetry.instance_writes += rows.size();
     }
 
-    /// Object sets depend only on the transform and the selectable flag: geometry and materials are separate sets.
+    /// Builds the tree of the proxy's instances in its space, when it has more than one.
+    void placeInstances(const RenderProxy &proxy) {
+        const u32 slot = proxy.handle.index;
+        if (local_trees.size() <= slot) {
+            local_trees.resize(slot + 1);
+            local_reach.resize(slot + 1);
+        }
+        if (proxy.instances.size() < 2) {
+            local_trees[slot].reset();
+            return;
+        }
+        std::vector<CullTree::Entry> entries;
+        entries.reserve(proxy.instances.size());
+        f64 reach = 0.0;
+        for (u32 instance = 0; instance < proxy.instances.size(); ++instance) {
+            const ProxyBounds bounds = computeWorldBounds(proxy.local_bounds, proxy.instances[instance]);
+            reach = std::max(reach, (bounds.center.cwiseAbs() + bounds.extent.cast<f64>()).maxCoeff());
+            entries.push_back({instance, bounds, cull_drawn | cull_casts});
+        }
+        if (local_trees[slot] == nullptr) {
+            local_trees[slot] = std::make_unique<CullTree>();
+        }
+        local_trees[slot]->build(entries);
+        local_reach[slot] = reach;
+    }
+
+    /// The view and the casters of each cascade of the settings.
+    u32 cullVolumes() const { return 1 + static_cast<u32>(shadow_tiles.size()); }
+
+    /// A proxy enters the tree unclassed; batching classes it.
+    void placeInTree(const RenderProxy &proxy) {
+        if (cull_tree.contains(proxy.handle.index)) {
+            cull_tree.move(proxy.handle.index, proxy.world_bounds);
+        } else {
+            cull_tree.insert({proxy.handle.index, proxy.world_bounds, 0});
+        }
+    }
+
+    /// Rows hold the transform and flags only: geometry, materials and kind data change batches, not rows.
     Result<Unit, std::string> consumeScene() {
         const RenderSceneDelta delta = scene->consumeDelta();
         for (const u32 slot : delta.removed_slots) {
-            if (slot < object_sets.size()) {
-                object_sets[slot].reset();
+            if (slot < proxy_rows.size()) {
+                for (const u32 row : proxy_rows[slot]) {
+                    instances.release(row);
+                }
+                proxy_rows[slot].clear();
+            }
+            if (slot < local_trees.size()) {
+                local_trees[slot].reset();
+            }
+            if (cull_tree.contains(slot)) {
+                cull_tree.remove(slot);
             }
             for (auto &[kind, entry] : kind_states) {
                 entry.state->removeProxy(slot);
             }
+            batches_stale = true;
         }
         for (const ProxyUpdate &update : delta.updated) {
-            if (!hasDirty(update.dirty, ProxyDirty::Added) && !hasDirty(update.dirty, ProxyDirty::Transform) &&
-                !hasDirty(update.dirty, ProxyDirty::Flags)) {
-                continue;
-            }
             const ConstOptionRef<RenderProxy> proxy = scene->find(update.handle);
             if (!proxy) {
                 return Err("scene delta updates a proxy the scene does not hold");
             }
-            auto bound = bindObject(proxy->get());
-            if (!bound) {
-                return bound;
+            const u32 slot = update.handle.index;
+            const bool flags = hasDirty(update.dirty, ProxyDirty::Flags);
+            const bool added = hasDirty(update.dirty, ProxyDirty::Added);
+            const bool instances_changed = hasDirty(update.dirty, ProxyDirty::Instances);
+            // Batches hold room for every instance, so a changed count changes them.
+            const bool count_changed = instances_changed && (slot >= proxy_rows.size() ||
+                                                             proxy_rows[slot].size() != proxy->get().instanceCount());
+            if (added || count_changed || hasDirty(update.dirty, ProxyDirty::Geometry) ||
+                hasDirty(update.dirty, ProxyDirty::Materials) || hasDirty(update.dirty, ProxyDirty::KindData) ||
+                (flags && (slot >= row_flags.size() || row_flags[slot] != (proxy->get().flags & batch_flags)))) {
+                batches_stale = true;
+            }
+            if (added || instances_changed || hasDirty(update.dirty, ProxyDirty::Transform) || flags) {
+                writeRows(proxy->get());
+            }
+            const bool local_bounds =
+                hasDirty(update.dirty, ProxyDirty::Geometry) || hasDirty(update.dirty, ProxyDirty::KindData);
+            if (added || instances_changed || local_bounds) {
+                placeInstances(proxy->get());
+            }
+            if (added || instances_changed || local_bounds || hasDirty(update.dirty, ProxyDirty::Transform)) {
+                placeInTree(proxy->get());
             }
         }
         return Ok(unit);
@@ -724,13 +966,15 @@ struct ScenePasses::State final : GeometryPassContext {
         return Ok(std::move(mirror));
     }
 
+    /// Sets `changed` when it drops or rebuilds a mirror.
     template <typename Mirror, typename Table, typename Build>
-    static Result<Unit, std::string> synchronize(std::vector<Option<Mirror>> &mirror, const Table &table,
+    static Result<Unit, std::string> synchronize(std::vector<Option<Mirror>> &mirror, const Table &table, bool &changed,
                                                  Build &&build) {
         mirror.resize(std::max(mirror.size(), table.slotCapacity()));
         for (Option<Mirror> &entry : mirror) {
             if (entry && !table.contains(entry->handle)) {
                 entry.reset();
+                changed = true;
             }
         }
         for (const auto &row : table.rows()) {
@@ -743,6 +987,7 @@ struct ScenePasses::State final : GeometryPassContext {
                 return Err(std::move(built).unwrap_err());
             }
             entry = std::move(built).unwrap();
+            changed = true;
         }
         return Ok(unit);
     }
@@ -766,7 +1011,7 @@ struct ScenePasses::State final : GeometryPassContext {
     }
 
     Result<Unit, std::string> synchronizeTables() {
-        auto geometry_synced = synchronize(geometry_mirror, *geometry,
+        auto geometry_synced = synchronize(geometry_mirror, *geometry, batches_stale,
                                            [this](const GeometryTable::Row &row) { return mirrorGeometry(row); });
         if (!geometry_synced) {
             return geometry_synced;
@@ -775,7 +1020,7 @@ struct ScenePasses::State final : GeometryPassContext {
         if (!written) {
             return written;
         }
-        return synchronize(material_mirror, *materials,
+        return synchronize(material_mirror, *materials, batches_stale,
                            [this](const MaterialInstanceTable::Row &row) { return mirrorMaterial(row); });
     }
 
@@ -810,29 +1055,67 @@ struct ScenePasses::State final : GeometryPassContext {
             "shadows", shadowFields(cascades, shadow_atlas, shadow_settings.resolution, shadows));
     }
 
-    /// The shadow, depth and forward passes draw every candidate whatever the view, and culling only sets a culled
-    /// draw's instance count to 0, so their draws keep their structure until the scene changes and the passes replace
-    /// only the instance counts that change. Translucent draws are ordered by the view, so that pass draws only the
-    /// visible ones.
-    Result<Unit, std::string> collectDraws(const FrameView &view) {
-        for (std::vector<Draw> &pass_draws : collected) {
-            pass_draws.clear();
+    /// Makes the pass's row lists hold `count` rows, replacing the buffer with one at least twice as large when they do
+    /// not; the sets of the old buffer go with it.
+    Result<Unit, std::string> sizeRows(PassRows &rows, usize count) {
+        if (count == 0 || (rows.buffer != nullptr && rows.rows.size() >= count)) {
+            return Ok(unit);
         }
-        const auto planes = frustumPlanes(view.viewProjection());
-        const auto culled = [](program::ProgramIndexedDraw draw, bool drawn) {
-            if (!drawn) {
-                draw.instance_count = 0;
+        rows.rows.assign(std::max(count, rows.rows.size() * 2), 0);
+        auto buffer = upload(rows.rows, vertex_buffer_usage);
+        if (!buffer) {
+            return Err("instance row lists: " + buffer.unwrap_err());
+        }
+        rows.buffer = std::move(buffer).unwrap();
+        rows.uploaded = rows.rows;
+        rows.sets.clear();
+        return Ok(unit);
+    }
+
+    /// Who draws together: every visible proxy's sections join the batch of their section key in each pass they draw
+    /// in, or the translucent members. The shadow, depth and forward batches draw whatever the view, with an instance
+    /// count of 0 when none of their members is visible, so their draws keep their structure until membership changes.
+    Result<Unit, std::string> buildBatches() {
+        std::array<std::map<Draw, usize, SectionOrder>, scene_pass_count> keyed;
+        for (PassRows &rows : pass_rows) {
+            rows.batches.clear();
+        }
+        translucent.clear();
+        drawn_proxies = 0;
+        // Memberships keyed by slot and cull volume, naming batches by their index before ordering.
+        std::vector<std::pair<u32, Membership>> joined;
+        const u32 volumes = cullVolumes();
+        translucent_room = 0;
+        const auto add = [&](ScenePass pass, const Draw &draw, const PreparedPipeline *seal, const RenderProxy &member,
+                             u32 cascade) {
+            const u32 proxy = member.handle.index;
+            std::vector<Batch> &batches = pass_rows[index(pass)].batches;
+            const auto inserted = keyed[index(pass)].emplace(draw, batches.size());
+            if (inserted.second) {
+                batches.push_back({draw, seal, 0, 0, 0, 0, cascade});
             }
-            return draw;
+            ++batches[inserted.first->second].members;
+            batches[inserted.first->second].room += member.instanceCount();
+            const u32 volume = pass == ScenePass::Shadow ? 1 + cascade : 0;
+            joined.push_back({(proxy * volumes) + volume,
+                              {static_cast<u32>(index(pass)), static_cast<u32>(inserted.first->second)}});
+        };
+        const auto classify = [&](u32 slot, u8 classes) {
+            if (cull_tree.classes(slot) != classes) {
+                cull_tree.setClasses(slot, classes);
+            }
         };
         for (const RenderProxy &proxy : scene->proxies()) {
+            const u32 slot = proxy.handle.index;
+            if (!cull_tree.contains(slot)) {
+                return Err("render proxy has no cull bounds; the scene delta was consumed elsewhere");
+            }
             if (!hasFlags(proxy.flags, ProxyFlags::Visible)) {
+                classify(slot, 0);
                 continue;
             }
-            const Eigen::Vector3d offset = proxy.world_bounds.center - view.position;
-            const bool in_view = intersects(planes, offset.cast<f32>(), proxy.world_bounds.extent);
-            if (!in_view) {
-                ++telemetry.view_culled_proxies;
+            if (slot >= proxy_rows.size() || proxy_rows[slot].size() != proxy.instanceCount()) {
+                return Err("render proxy has no instance rows; the scene delta was consumed elsewhere");
             }
             if (!geometry->contains(proxy.geometry)) {
                 return Err("render proxy references a geometry that is not in the geometry table");
@@ -841,10 +1124,10 @@ struct ScenePasses::State final : GeometryPassContext {
             if (mesh.sections.size() != proxy.sections.count) {
                 return Err("render proxy section count differs from its geometry's sections");
             }
-            if (proxy.handle.index >= object_sets.size() || object_sets[proxy.handle.index] == nullptr) {
-                return Err("render proxy has no object set; the scene delta was consumed elsewhere");
+            auto seal = depthPipeline(mesh.kind);
+            if (!seal) {
+                return Err(std::move(seal).unwrap_err());
             }
-            const program::ProgramSealedBindingSet *object = object_sets[proxy.handle.index].get();
             auto found_set = mesh.row->geometrySet(proxy, *this);
             if (!found_set) {
                 return Err(std::move(found_set).unwrap_err());
@@ -862,33 +1145,27 @@ struct ScenePasses::State final : GeometryPassContext {
                 section_materials.push_back(&material);
                 has_opaque_section |= colorPass(material.instance->material().blend()).pass == ScenePass::Forward;
             }
-            // Blended sections cast no shadow, so they must not pull the cascades' near planes either. Casters
-            // outside the view still shadow what it sees.
+            // Blended sections cast no shadow, so they must not pull the cascades' near planes either.
             const bool casts = hasFlags(proxy.flags, ProxyFlags::CastShadow) && has_opaque_section;
-            std::array<bool, max_shadow_cascades> casts_into{};
-            if (casts) {
-                for (usize cascade = 0; cascade < cascades.cascades.size(); ++cascade) {
-                    casts_into[cascade] = cascades.castsInto(cascades.cascades[cascade], proxy.world_bounds);
-                    if (casts_into[cascade]) {
-                        cascades.includeCaster(cascade, proxy.world_bounds);
-                    }
-                }
-            }
+            classify(slot, casts ? cull_drawn | cull_casts : cull_drawn);
+            ++drawn_proxies;
             for (u32 section = 0; section < proxy.sections.count; ++section) {
                 MaterialMirror &material = *section_materials[section];
                 const program::ProgramIndexedDraw indexed = mesh.row->draw(mesh.sections[section]);
                 const std::string *group = &material.instance->id().string();
                 if (colorPass(material.instance->material().blend()).pass == ScenePass::Translucent) {
-                    if (in_view) {
-                        auto blended = sectionPipeline(material, mesh.kind, ScenePass::Translucent);
-                        if (!blended) {
-                            return Err(std::move(blended).unwrap_err());
-                        }
-                        passDraws(ScenePass::Translucent)
-                            .push_back({blended.unwrap(), material.set.get(), geometry_set, object, surface_data,
-                                        indexed, group, nullptr, offset.squaredNorm(),
-                                        (static_cast<u64>(proxy.handle.index) << 32U) | section});
+                    auto blended = sectionPipeline(material, mesh.kind, ScenePass::Translucent);
+                    if (!blended) {
+                        return Err(std::move(blended).unwrap_err());
                     }
+                    joined.push_back(
+                        {slot * volumes,
+                         {static_cast<u32>(index(ScenePass::Translucent)), static_cast<u32>(translucent.size())}});
+                    translucent_room += proxy.instanceCount();
+                    translucent.push_back({{blended.unwrap(), material.set.get(), geometry_set, nullptr, surface_data,
+                                            indexed, group, nullptr, 0.0, (static_cast<u64>(slot) << 32U) | section},
+                                           seal.unwrap(),
+                                           slot});
                     continue;
                 }
                 if (casts) {
@@ -898,10 +1175,11 @@ struct ScenePasses::State final : GeometryPassContext {
                     if (!shadow) {
                         return Err(std::move(shadow).unwrap_err());
                     }
-                    for (usize cascade = 0; cascade < cascades.cascades.size(); ++cascade) {
-                        passDraws(ScenePass::Shadow)
-                            .push_back({shadow.unwrap(), material.mask.get(), geometry_set, object, nullptr,
-                                        culled(indexed, casts_into[cascade]), nullptr, &shadow_tiles[cascade]});
+                    for (u32 cascade = 0; cascade < shadow_tiles.size(); ++cascade) {
+                        add(ScenePass::Shadow,
+                            {shadow.unwrap(), material.mask.get(), geometry_set, nullptr, nullptr, indexed, nullptr,
+                             &shadow_tiles[cascade]},
+                            seal.unwrap(), proxy, cascade);
                     }
                 }
                 auto depth = sectionPipeline(material, mesh.kind, ScenePass::Depth);
@@ -912,22 +1190,238 @@ struct ScenePasses::State final : GeometryPassContext {
                 if (!forward) {
                     return Err(std::move(forward).unwrap_err());
                 }
-                passDraws(ScenePass::Depth)
-                    .push_back(
-                        {depth.unwrap(), material.mask.get(), geometry_set, object, nullptr, culled(indexed, in_view)});
-                passDraws(ScenePass::Forward)
-                    .push_back({forward.unwrap(), material.set.get(), geometry_set, object, surface_data,
-                                culled(indexed, in_view), group});
+                add(ScenePass::Depth, {depth.unwrap(), material.mask.get(), geometry_set, nullptr, nullptr, indexed},
+                    seal.unwrap(), proxy, 0);
+                add(ScenePass::Forward,
+                    {forward.unwrap(), material.set.get(), geometry_set, nullptr, surface_data, indexed, group},
+                    seal.unwrap(), proxy, 0);
             }
         }
-        // Shadow draws group by tile first: each tile switch sets the viewport and scissor.
+        std::array<std::vector<u32>, scene_pass_count> order_of;
         for (const ScenePass pass : {ScenePass::Shadow, ScenePass::Depth, ScenePass::Forward}) {
-            std::sort(passDraws(pass).begin(), passDraws(pass).end(), [](const Draw &left, const Draw &right) {
-                return std::make_tuple(left.tile, left.pipeline, left.material, left.geometry) <
-                       std::make_tuple(right.tile, right.pipeline, right.material, right.geometry);
-            });
+            PassRows &rows = pass_rows[index(pass)];
+            std::vector<Batch> ordered;
+            ordered.reserve(rows.batches.size());
+            order_of[index(pass)].resize(rows.batches.size());
+            u32 offset = 0;
+            for (const auto &entry : keyed[index(pass)]) {
+                Batch &batch = rows.batches[entry.second];
+                batch.offset = offset;
+                offset += batch.room;
+                order_of[index(pass)][entry.second] = static_cast<u32>(ordered.size());
+                ordered.push_back(std::move(batch));
+            }
+            rows.batches.swap(ordered);
+            auto sized = sizeRows(rows, offset);
+            if (!sized) {
+                return sized;
+            }
         }
-        std::sort(passDraws(ScenePass::Translucent).begin(), passDraws(ScenePass::Translucent).end(), backToFront);
+        membership_begin.assign((static_cast<usize>(cull_tree.capacity()) * volumes) + 1, 0);
+        for (const auto &entry : joined) {
+            ++membership_begin[entry.first + 1];
+        }
+        for (usize key = 1; key < membership_begin.size(); ++key) {
+            membership_begin[key] += membership_begin[key - 1];
+        }
+        memberships.resize(joined.size());
+        std::vector<u32> cursor(membership_begin.begin(), membership_begin.end() - 1);
+        for (auto &[key, membership] : joined) {
+            if (membership.pass != index(ScenePass::Translucent)) {
+                membership.index = order_of[membership.pass][membership.index];
+            }
+            memberships[cursor[key]++] = membership;
+        }
+        auto sized = sizeRows(pass_rows[index(ScenePass::Translucent)], translucent_room);
+        if (!sized) {
+            return sized;
+        }
+        batches_stale = false;
+        ++telemetry.batch_builds;
+        return Ok(unit);
+    }
+
+    /// The set of the instances `seal`'s kind draws from `offset` on in the pass's row lists.
+    Result<const program::ProgramSealedBindingSet *, std::string>
+    instanceSet(PassRows &rows, const PreparedPipeline &seal, u32 offset) {
+        CachedSet &cached = rows.sets[{&seal, offset}];
+        cached.used = true;
+        if (cached.set != nullptr) {
+            return Ok(cached.set.get());
+        }
+        program::ProgramBindingSet set(seal.program);
+        auto bound = bindInstances(set, "", instances, rows.buffer, offset);
+        if (!bound) {
+            return Err(std::move(bound).unwrap_err());
+        }
+        auto sealed = sealSet(set, seal);
+        if (!sealed) {
+            return Err(std::move(sealed).unwrap_err());
+        }
+        cached.set = std::move(sealed).unwrap();
+        ++telemetry.instance_set_builds;
+        return Ok(cached.set.get());
+    }
+
+    /// Uploads the span of the row lists that differs from what the buffer holds.
+    Result<Unit, std::string> uploadRows(PassRows &rows) {
+        const auto first = std::mismatch(rows.rows.begin(), rows.rows.end(), rows.uploaded.begin()).first;
+        if (first == rows.rows.end()) {
+            return Ok(unit);
+        }
+        const auto last = std::mismatch(rows.rows.rbegin(), rows.rows.rend(), rows.uploaded.rbegin()).first.base();
+        const auto begin = static_cast<usize>(first - rows.rows.begin());
+        const auto end = static_cast<usize>(last - rows.rows.begin());
+        auto written = rows.buffer->write(begin * sizeof(u32), rows.rows.data() + begin, (end - begin) * sizeof(u32));
+        if (!written) {
+            return written;
+        }
+        std::copy(first, last, rows.uploaded.begin() + static_cast<std::ptrdiff_t>(begin));
+        return Ok(unit);
+    }
+
+    /// Culls the proxies against the view and the casters of each cascade in one walk of the cull tree, writes each
+    /// batch's visible members' rows at the start of its range and collects its draw with that instance count, so the
+    /// frame costs in what is visible rather than in what is batched. Translucent members visible in the view draw
+    /// back to front, one draw per run of equal sections, so that pass's structure follows the view.
+    Result<Unit, std::string> collectDraws(const FrameView &view) {
+        for (std::vector<Draw> &pass_draws : collected) {
+            pass_draws.clear();
+        }
+        cull_volumes.clear();
+        cull_volumes.push_back(frustumVolume(view.viewProjection(), view.position, cull_drawn));
+        // Casters outside the view still shadow what it sees.
+        for (const ShadowCascade &cascade : cascades.cascades) {
+            cull_volumes.push_back(cascades.casterVolume(cascade, cull_casts));
+        }
+        for (std::vector<u32> &list : visible_lists) {
+            list.clear();
+        }
+        auto culled = cull_tree.cull(cull_volumes, visible_lists);
+        if (!culled) {
+            return Err(std::move(culled).unwrap_err());
+        }
+        for (PassRows &rows : pass_rows) {
+            for (Batch &batch : rows.batches) {
+                batch.visible = 0;
+            }
+        }
+        const u32 volumes = cullVolumes();
+        visible_translucent.clear();
+        // Fills the batches and translucent members `volume` sees an instance of a proxy in, `bounds` being the
+        // instance's world bounds.
+        const auto fill = [&](u32 slot, usize volume, u32 instance, const ProxyBounds &bounds) {
+            if (volume > 0) {
+                cascades.includeCaster(volume - 1, bounds);
+            }
+            const u32 row = proxy_rows[slot][instance];
+            const usize key = (static_cast<usize>(slot) * volumes) + volume;
+            for (u32 member = membership_begin[key]; member < membership_begin[key + 1]; ++member) {
+                const Membership &membership = memberships[member];
+                if (membership.pass == index(ScenePass::Translucent)) {
+                    visible_translucent.push_back(
+                        {&translucent[membership.index], (bounds.center - view.position).squaredNorm(), row});
+                    continue;
+                }
+                PassRows &rows = pass_rows[membership.pass];
+                Batch &batch = rows.batches[membership.index];
+                rows.rows[batch.offset + batch.visible++] = row;
+            }
+        };
+        instanced_volumes.resize(cull_tree.capacity());
+        instanced_visible.clear();
+        for (usize volume = 0; volume < cull_volumes.size(); ++volume) {
+            for (const u32 slot : visible_lists[volume]) {
+                if (slot < local_trees.size() && local_trees[slot] != nullptr) {
+                    if (instanced_volumes[slot] == 0) {
+                        instanced_visible.push_back(slot);
+                    }
+                    instanced_volumes[slot] |= static_cast<u8>(1U << volume);
+                    continue;
+                }
+                fill(slot, volume, 0, cull_tree.bounds(slot));
+            }
+        }
+        // A proxy of many instances culls them in its own tree, against the volumes that see the proxy.
+        for (const u32 slot : instanced_visible) {
+            const ProxyTransform &transform = proxy_transforms[slot];
+            std::array<usize, max_cull_volumes> volume_of{};
+            local_volumes.clear();
+            for (usize volume = 0; volume < cull_volumes.size(); ++volume) {
+                if ((instanced_volumes[slot] & (1U << volume)) != 0) {
+                    volume_of[local_volumes.size()] = volume;
+                    local_volumes.push_back(localVolume(cull_volumes[volume], transform, local_reach[slot]));
+                }
+            }
+            instanced_volumes[slot] = 0;
+            for (std::vector<u32> &list : local_lists) {
+                list.clear();
+            }
+            const CullTree &tree = *local_trees[slot];
+            auto local_culled = tree.cull(local_volumes, local_lists);
+            if (!local_culled) {
+                return Err(std::move(local_culled).unwrap_err());
+            }
+            for (usize local = 0; local < local_volumes.size(); ++local) {
+                for (const u32 instance : local_lists[local]) {
+                    fill(slot, volume_of[local], instance, placeBounds(tree.bounds(instance), transform));
+                }
+                if (volume_of[local] == 0) {
+                    telemetry.view_culled_instances += tree.size() - local_lists[local].size();
+                }
+            }
+        }
+        telemetry.view_culled_proxies += drawn_proxies - visible_lists[0].size();
+        for (const ScenePass pass : {ScenePass::Shadow, ScenePass::Depth, ScenePass::Forward}) {
+            PassRows &rows = pass_rows[index(pass)];
+            for (const Batch &batch : rows.batches) {
+                auto set = instanceSet(rows, *batch.seal, batch.offset);
+                if (!set) {
+                    return Err(std::move(set).unwrap_err());
+                }
+                Draw &draw = passDraws(pass).emplace_back(batch.draw);
+                draw.instances = set.unwrap();
+                draw.indexed.instance_count = batch.visible;
+            }
+        }
+        std::sort(visible_translucent.begin(), visible_translucent.end(),
+                  [](const VisibleTranslucent &left, const VisibleTranslucent &right) {
+                      return std::make_tuple(-left.distance, left.member->draw.sequence, left.row) <
+                             std::make_tuple(-right.distance, right.member->draw.sequence, right.row);
+                  });
+        PassRows &blended = pass_rows[index(ScenePass::Translucent)];
+        std::vector<Draw> &runs = passDraws(ScenePass::Translucent);
+        u32 written = 0;
+        for (const VisibleTranslucent &visible : visible_translucent) {
+            const TranslucentMember *member = visible.member;
+            if (!runs.empty() && sameSection(runs.back(), member->draw)) {
+                ++runs.back().indexed.instance_count;
+            } else {
+                auto set = instanceSet(blended, *member->seal, written);
+                if (!set) {
+                    return Err(std::move(set).unwrap_err());
+                }
+                Draw &draw = runs.emplace_back(member->draw);
+                draw.instances = set.unwrap();
+                draw.indexed.instance_count = 1;
+                draw.distance = visible.distance;
+            }
+            blended.rows[written++] = visible.row;
+        }
+        for (PassRows &rows : pass_rows) {
+            auto uploaded = uploadRows(rows);
+            if (!uploaded) {
+                return uploaded;
+            }
+            for (auto entry = rows.sets.begin(); entry != rows.sets.end();) {
+                if (entry->second.used) {
+                    entry->second.used = false;
+                    ++entry;
+                } else {
+                    entry = rows.sets.erase(entry);
+                }
+            }
+        }
         return Ok(unit);
     }
 
@@ -963,7 +1457,7 @@ struct ScenePasses::State final : GeometryPassContext {
                 bound = {};
             }
             const std::array<const program::ProgramSealedBindingSet *, 5> sets{
-                draw.material, draw.geometry, draw.geometry_data, draw.object,
+                draw.material, draw.geometry, draw.geometry_data, draw.instances,
                 tile != nullptr ? tile->set.get() : nullptr};
             for (usize slot = 0; slot < sets.size(); ++slot) {
                 if (sets[slot] != nullptr && sets[slot] != bound[slot]) {
@@ -1026,10 +1520,12 @@ struct ScenePasses::State final : GeometryPassContext {
             collected[pass].clear();
             recorded[pass].reset();
         }
+        batches_stale = true;
     }
 
     Result<Unit, std::string> prepareDraws(const FrameInputs &inputs) {
-        // Removals and object sets come first: draws are collected from the mirrors these steps bring up to date.
+        // Removals and rows come first: batches are built from the mirrors these steps bring up to date, and
+        // instance sets bind the textures the flush leaves.
         auto consumed = consumeScene();
         if (!consumed) {
             return consumed;
@@ -1037,6 +1533,21 @@ struct ScenePasses::State final : GeometryPassContext {
         auto synchronized = synchronizeTables();
         if (!synchronized) {
             return synchronized;
+        }
+        auto flushed = instances.flush();
+        if (!flushed) {
+            return Err(std::move(flushed).unwrap_err());
+        }
+        if (flushed.unwrap()) {
+            for (PassRows &rows : pass_rows) {
+                rows.sets.clear();
+            }
+        }
+        if (batches_stale) {
+            auto built = buildBatches();
+            if (!built) {
+                return built;
+            }
         }
         auto values = updateFrameValues(inputs);
         if (!values) {
@@ -1054,6 +1565,55 @@ struct ScenePasses::State final : GeometryPassContext {
             auto recorded_pass = recordPass(pass);
             if (!recorded_pass) {
                 return recorded_pass;
+            }
+        }
+        return Ok(unit);
+    }
+
+    /// Every batch has one membership per member and every translucent member one, each in the range of a proxy with
+    /// a row and of the cull volume that sees the batch: the view for the depth, forward and translucent passes, the
+    /// casters of the batch's cascade for the shadow pass.
+    Result<Unit, std::string> validateMemberships() const {
+        if (batches_stale) {
+            return Ok(unit);
+        }
+        const u32 volumes = cullVolumes();
+        if (membership_begin.empty() || (membership_begin.size() - 1) % volumes != 0 ||
+            membership_begin.back() != memberships.size() ||
+            !std::is_sorted(membership_begin.begin(), membership_begin.end())) {
+            return Err("proxy memberships must be ranges by slot and cull volume");
+        }
+        std::array<std::vector<u32>, scene_pass_count> joined;
+        for (usize pass = 0; pass < scene_pass_count; ++pass) {
+            joined[pass].assign(
+                pass == index(ScenePass::Translucent) ? translucent.size() : pass_rows[pass].batches.size(), 0);
+        }
+        for (usize key = 0; key + 1 < membership_begin.size(); ++key) {
+            const usize slot = key / volumes;
+            const usize volume = key % volumes;
+            for (u32 member = membership_begin[key]; member < membership_begin[key + 1]; ++member) {
+                const Membership &membership = memberships[member];
+                if (membership.pass >= scene_pass_count || membership.index >= joined[membership.pass].size() ||
+                    slot >= proxy_rows.size() || proxy_rows[slot].empty()) {
+                    return Err("a proxy membership names no batch or no proxy with a row");
+                }
+                const bool shadow = membership.pass == index(ScenePass::Shadow);
+                if ((volume > 0) != shadow ||
+                    (shadow && pass_rows[membership.pass].batches[membership.index].cascade + 1 != volume) ||
+                    (membership.pass == index(ScenePass::Translucent) && translucent[membership.index].proxy != slot)) {
+                    return Err("a proxy membership must belong to its cull volume and proxy");
+                }
+                ++joined[membership.pass][membership.index];
+            }
+        }
+        for (usize pass = 0; pass < scene_pass_count; ++pass) {
+            for (usize joined_index = 0; joined_index < joined[pass].size(); ++joined_index) {
+                const u32 expected =
+                    pass == index(ScenePass::Translucent) ? 1 : pass_rows[pass].batches[joined_index].members;
+                if (joined[pass][joined_index] != expected) {
+                    return Err(std::string("the ") + pass_labels[pass] +
+                               " pass's batches must have one membership per member");
+                }
             }
         }
         return Ok(unit);
@@ -1142,11 +1702,85 @@ struct ScenePasses::State final : GeometryPassContext {
                 }
             }
         }
-        std::unordered_set<const program::ProgramSealedBindingSet *> live_objects;
-        for (const SealedSet &set : object_sets) {
-            if (set != nullptr) {
-                live_objects.insert(set.get());
+        auto table_valid = instances.validate();
+        if (!table_valid) {
+            return table_valid;
+        }
+        usize rows_held = 0;
+        for (const std::vector<u32> &rows : proxy_rows) {
+            for (const u32 row : rows) {
+                if (!instances.live(row)) {
+                    return Err("a render proxy's instance row is not live");
+                }
             }
+            rows_held += rows.size();
+        }
+        if (rows_held != instances.liveRows()) {
+            return Err("every live instance row must belong to one render proxy");
+        }
+        for (const RenderProxy &proxy : scene->proxies()) {
+            const u32 slot = proxy.handle.index;
+            if (slot >= proxy_rows.size() || proxy_rows[slot].size() != proxy.instanceCount() ||
+                proxy_transforms[slot] != proxy.transform) {
+                return Err("a render proxy must have a row per instance, written at its transform");
+            }
+            const CullTree *local = slot < local_trees.size() ? local_trees[slot].get() : nullptr;
+            if ((local != nullptr) != (proxy.instances.size() > 1) ||
+                (local != nullptr && local->size() != proxy.instances.size())) {
+                return Err("a render proxy of many instances must have a tree of them, and only such a proxy");
+            }
+            if (local != nullptr) {
+                auto local_valid = local->validate();
+                if (!local_valid) {
+                    return local_valid;
+                }
+            }
+        }
+        std::unordered_set<const program::ProgramSealedBindingSet *> live_instances;
+        std::array<usize, scene_pass_count> members{};
+        for (usize pass = 0; pass < scene_pass_count; ++pass) {
+            const PassRows &rows = pass_rows[pass];
+            if (rows.rows.size() != rows.uploaded.size() ||
+                (rows.buffer != nullptr ? rows.buffer->byteSize() != rows.rows.size() * sizeof(u32)
+                                        : !rows.rows.empty())) {
+                return Err(std::string("the ") + pass_labels[pass] + " pass's row lists must match their buffer");
+            }
+            for (const auto &[key, cached] : rows.sets) {
+                if (cached.set == nullptr || pass_pipelines[index(ScenePass::Depth)].count(key.first) == 0) {
+                    return Err("an instance set must be sealed for a depth pipeline");
+                }
+                live_instances.insert(cached.set.get());
+            }
+            for (const Batch &batch : rows.batches) {
+                if (batch.offset != members[pass] || batch.members == 0 || batch.room < batch.members ||
+                    batch.visible > batch.room || pass_pipelines[index(ScenePass::Depth)].count(batch.seal) == 0) {
+                    return Err(std::string("the ") + pass_labels[pass] +
+                               " pass's batches must have members and tile its row lists in order");
+                }
+                members[pass] += batch.room;
+            }
+            if (members[pass] > rows.rows.size()) {
+                return Err(std::string("the ") + pass_labels[pass] + " pass's batches overrun its row lists");
+            }
+        }
+        if (translucent_room > pass_rows[index(ScenePass::Translucent)].rows.size()) {
+            return Err("the translucent members overrun the translucent pass's row lists");
+        }
+        for (const TranslucentMember &member : translucent) {
+            if (member.proxy >= proxy_rows.size() || proxy_rows[member.proxy].empty() || member.seal == nullptr) {
+                return Err("a translucent member has no instance row");
+            }
+        }
+        auto tree_valid = cull_tree.validate();
+        if (!tree_valid) {
+            return tree_valid;
+        }
+        if (cull_tree.size() != scene->proxies().size()) {
+            return Err("the cull tree must hold every render proxy's bounds");
+        }
+        auto memberships_valid = validateMemberships();
+        if (!memberships_valid) {
+            return memberships_valid;
         }
         std::unordered_set<const PreparedPipeline *> masked_pipelines;
         for (const auto &[key, pipeline] : pipelines) {
@@ -1165,12 +1799,21 @@ struct ScenePasses::State final : GeometryPassContext {
         }
         for (const Draw &draw : recordedDraws(ScenePass::Shadow)) {
             if (draw.tile == nullptr || draw.tile < shadow_tiles.data() ||
-                draw.tile >= shadow_tiles.data() + cascades.cascades.size()) {
-                return Err("a shadow draw renders into no cascade of the last frame");
+                draw.tile >= shadow_tiles.data() + shadow_tiles.size() ||
+                (draw.tile >= shadow_tiles.data() + cascades.cascades.size() && draw.indexed.instance_count != 0)) {
+                return Err("a shadow draw draws into no cascade of the last frame");
             }
         }
         // A draw missing a set would silently draw a placeholder (decision 1), so coverage is checked here.
-        if (recordedDraws(ScenePass::Depth).size() != recordedDraws(ScenePass::Forward).size()) {
+        const auto drawn = [this](ScenePass pass) {
+            usize instances_drawn = 0;
+            for (const Draw &draw : recordedDraws(pass)) {
+                instances_drawn += draw.indexed.instance_count;
+            }
+            return instances_drawn;
+        };
+        if (members[index(ScenePass::Depth)] != members[index(ScenePass::Forward)] ||
+            drawn(ScenePass::Depth) != drawn(ScenePass::Forward)) {
             return Err("every opaque and masked section must draw in both the depth and the forward pass");
         }
         const std::vector<Draw> &translucent = recordedDraws(ScenePass::Translucent);
@@ -1197,8 +1840,9 @@ struct ScenePasses::State final : GeometryPassContext {
                 if (pass_pipelines[pass].count(draw.pipeline) == 0) {
                     return Err(std::string("a ") + pass_labels[pass] + " draw uses a pipeline of another pass");
                 }
-                if (geometry_sets.count(draw.geometry) == 0 || live_objects.count(draw.object) == 0 || !material_live) {
-                    return Err("a recorded draw lacks a live geometry, object, material or mask set");
+                if (geometry_sets.count(draw.geometry) == 0 || live_instances.count(draw.instances) == 0 ||
+                    !material_live) {
+                    return Err("a recorded draw lacks a live geometry, instance, material or mask set");
                 }
                 const bool reads_surface_data = color && surface_pipelines.count(draw.pipeline) != 0;
                 if (reads_surface_data ? surface_sets.count(draw.geometry_data) == 0 : draw.geometry_data != nullptr) {

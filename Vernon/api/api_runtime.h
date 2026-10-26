@@ -15,6 +15,8 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace vernon::world {
@@ -71,6 +73,105 @@ template <typename Body> VernonEngineStatus call(Body &&body) noexcept {
 
 /// Writes `value` to a caller buffer of `capacity` bytes, storing its size; a short buffer stores the size and fails.
 Outcome writeStr(std::string_view value, char *buffer, u64 capacity, u64 *size);
+
+/// The conversion of a key or element whose C and C++ types are one type.
+struct Same {
+    template <typename T> T operator()(const T &value) const { return value; }
+};
+
+namespace detail {
+
+template <typename T> struct IsResult : std::false_type {};
+template <typename T, typename E> struct IsResult<Result<T, E>> : std::true_type {};
+
+/// `convert(item)`, whether the conversion returns the value or a `Result` of it.
+template <typename Value, typename Convert, typename Item>
+Result<Value, std::string> convertItem(Convert &convert, const Item &item) {
+    auto converted = convert(item);
+    if constexpr (IsResult<decltype(converted)>::value) {
+        if (!converted) {
+            return Err(std::move(converted).unwrap_err());
+        }
+        return Ok(Value(std::move(converted).unwrap()));
+    } else {
+        return Ok(Value(std::move(converted)));
+    }
+}
+
+} // namespace detail
+
+/// The container of a C span's elements, each converted by `convert`; an error names the element.
+template <typename Container, typename Span, typename Convert>
+Result<Container, std::string> fromCList(const Span &span, Convert convert) {
+    if (span.data == nullptr && span.size != 0) {
+        return Err(utils::format("null data of {} elements", span.size));
+    }
+    Container values;
+    values.reserve(span.size);
+    for (u64 index = 0; index < span.size; ++index) {
+        auto value = detail::convertItem<typename Container::value_type>(convert, span.data[index]);
+        if (!value) {
+            return Err(utils::format("element {}: {}", index, value.unwrap_err()));
+        }
+        values.push_back(std::move(value).unwrap());
+    }
+    return Ok(std::move(values));
+}
+
+/// The map of a C span's entries, each value converted by `convert`; a repeated key is an error.
+template <typename Map, typename Span, typename Convert>
+Result<Map, std::string> fromCMap(const Span &span, Convert convert) {
+    if (span.data == nullptr && span.size != 0) {
+        return Err(utils::format("null data of {} entries", span.size));
+    }
+    Map entries;
+    for (u64 index = 0; index < span.size; ++index) {
+        const auto &entry = span.data[index];
+        auto value = detail::convertItem<typename Map::mapped_type>(convert, entry.value);
+        if (!value) {
+            return Err(utils::format("entry {}: {}", index, value.unwrap_err()));
+        }
+        if (!entries.emplace(entry.key, std::move(value).unwrap()).second) {
+            return Err(utils::format("entry {} repeats key {}", index, entry.key));
+        }
+    }
+    return Ok(std::move(entries));
+}
+
+/// Writes `values`, each converted by `convert`, to a caller buffer of `capacity` elements, storing their number; a
+/// short buffer stores the number and fails.
+template <typename Container, typename Item, typename Convert>
+Outcome writeList(const Container &values, Item *buffer, u64 capacity, u64 *size, Convert convert) {
+    *size = values.size();
+    if (capacity < values.size()) {
+        return Err(Failure{VERNON_ENGINE_STATUS_BUFFER_TOO_SMALL, {}});
+    }
+    if (!values.empty() && buffer == nullptr) {
+        return nullArgument("buffer");
+    }
+    u64 index = 0;
+    for (const auto &value : values) {
+        buffer[index++] = convert(value);
+    }
+    return ok();
+}
+
+/// Writes the entries of `entries` in key order, each value converted by `convert`, like `writeList`.
+template <typename Map, typename Entry, typename Convert>
+Outcome writeMap(const Map &entries, Entry *buffer, u64 capacity, u64 *size, Convert convert) {
+    *size = entries.size();
+    if (capacity < entries.size()) {
+        return Err(Failure{VERNON_ENGINE_STATUS_BUFFER_TOO_SMALL, {}});
+    }
+    if (!entries.empty() && buffer == nullptr) {
+        return nullArgument("buffer");
+    }
+    u64 index = 0;
+    for (const auto &entry : entries) {
+        buffer[index++] = Entry{entry.first, convert(entry.second)};
+    }
+    return ok();
+}
 
 /// The objects behind owned handles of one type. A handle's bits are its slot's generation above its slot index, so a
 /// stale handle names no object, and no handle is zero. An object may record the handle of a parent it is destroyed

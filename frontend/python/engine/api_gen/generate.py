@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from engine.api_gen import c_header, cpp, manifest, python, schema
+from engine.api_gen import c_header, cpp, manifest, python, scene, schema
 from engine.api_gen.model import Api
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -23,6 +23,7 @@ def render_raw(api: Api, source: str) -> dict[Path, str]:
         GENERATED / "vernon_api.h": c_header.emit(api, schema_hash, source),
         GENERATED / "vernon_api_cpp.h": cpp.emit_header(api, source),
         GENERATED / "vernon_api_thunks.cpp": cpp.emit_thunks(api, source),
+        GENERATED / "vernon_api_scene.cpp": scene.emit(api, source),
         GENERATED / "vernon_api_python.h": python.emit_header(api, source),
         GENERATED / "vernon_api_nanobind.cpp": python.emit_binding(
             api, schema_hash, source

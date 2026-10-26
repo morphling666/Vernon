@@ -3,6 +3,7 @@
 
 #include "render/material/asset/material_asset.h"
 #include "render/scene/geometry_table.h"
+#include "scene/transform_hierarchy.h"
 #include "world/entity.h"
 
 #include <Eigen/Core>
@@ -34,6 +35,12 @@ struct MaterialResource {
 struct MeshRenderer {
     world::Entity mesh;
     std::map<u32, world::Entity> materials;
+};
+
+/// Draws the entity's renderer once per transform, each relative to the entity's `WorldFromLocal`, instead of once at
+/// it; no transforms draw nothing. Every instance shares the renderer's materials and selection.
+struct MeshInstances {
+    std::vector<SpaceTransform> transforms;
 };
 
 /// Poses the entity's SkinnedMesh renderer: joint i moves the vertices it weights by its world transform times

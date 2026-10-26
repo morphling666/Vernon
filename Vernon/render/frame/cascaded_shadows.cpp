@@ -149,16 +149,19 @@ ShadowAtlas ShadowAtlas::layout(const ShadowSettings &settings) {
     return atlas;
 }
 
-bool CascadedShadows::castsInto(const ShadowCascade &cascade, const ProxyBounds &bounds) const {
-    const Eigen::Vector3d offset = bounds.center - cascade.center;
-    const Eigen::Vector3d extent = bounds.extent.cast<f64>();
-    const auto reach = [&](const Eigen::Vector3d &axis) { return axis.cwiseAbs().dot(extent); };
-    const f64 toward_light = offset.dot(basis.toward_light);
-    const f64 depth_reach = reach(basis.toward_light);
-    return std::abs(offset.dot(basis.right)) <= cascade.radius + reach(basis.right) &&
-           std::abs(offset.dot(basis.up)) <= cascade.radius + reach(basis.up) &&
-           toward_light + depth_reach >= -cascade.radius &&
-           toward_light - depth_reach <= cascade.radius + caster_distance;
+CullVolume CascadedShadows::casterVolume(const ShadowCascade &cascade, u8 classes) const {
+    const std::array<Eigen::Vector3d, 6> normals{basis.right, -basis.right,       basis.up,
+                                                 -basis.up,   basis.toward_light, -basis.toward_light};
+    const std::array<f64, 6> offsets{cascade.radius, cascade.radius, cascade.radius,
+                                     cascade.radius, cascade.radius, cascade.radius + caster_distance};
+    CullVolume volume;
+    volume.origin = cascade.center;
+    volume.classes = classes;
+    for (usize plane = 0; plane < normals.size(); ++plane) {
+        volume.normals[plane] = normals[plane].cast<f32>();
+        volume.offsets[plane] = offsets[plane];
+    }
+    return volume;
 }
 
 void CascadedShadows::includeCaster(usize index, const ProxyBounds &bounds) {

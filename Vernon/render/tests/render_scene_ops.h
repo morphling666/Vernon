@@ -13,6 +13,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace vernon::render::testing {
@@ -236,12 +237,14 @@ private:
         RenderProxyHandle handle;
         GeometryHandle geometry;
         std::vector<MaterialInstanceHandle> sections;
-        std::shared_ptr<const GeometryInstance> instance;
+        std::shared_ptr<const GeometryKindData> kind_data;
         Eigen::AlignedBox3f local_bounds;
         ProxyTransform transform;
         ProxyTransform previous;
         ProxyFlags flags{};
         u32 layer_mask{};
+        std::vector<ProxyTransform> instances;
+        std::vector<u32> pick_ids;
         ProxyDirty dirty{ProxyDirty::None};
         bool moved{};
         bool needs_settle{};
@@ -256,7 +259,8 @@ private:
         SetLayerMask,
         SetGeometry,
         SetSectionMaterial,
-        SetInstance,
+        SetKindData,
+        SetInstances,
         Consume,
         Stale,
         Invalid,
@@ -314,6 +318,16 @@ private:
             }
         }
         return result;
+    }
+
+    /// None, drawing the proxy once, in one draw of five; else one to four instances.
+    static std::vector<ProxyTransform> instances(ByteReader &reader) {
+        std::vector<ProxyTransform> placed(reader.byte() % 5U);
+        for (ProxyTransform &instance : placed) {
+            instance = transform(reader);
+            instance.translation = instance.translation.cwiseMax(-100.0).cwiseMin(100.0);
+        }
+        return placed;
     }
 
     static ProxyFlags flags(ByteReader &reader) { return static_cast<ProxyFlags>(reader.byte() & 0x3FU); }
@@ -428,22 +442,24 @@ private:
             }
             return Ok(unit);
         }
-        case Op::SetInstance: {
+        case Op::SetKindData: {
             const auto index = pick(reader);
-            std::shared_ptr<const GeometryInstance> next = pose(reader);
+            std::shared_ptr<const GeometryKindData> next = pose(reader);
             const Eigen::AlignedBox3f next_bounds = bounds(reader);
             if (!index) {
                 return Ok(unit);
             }
             ModelProxy &proxy = model_[*index];
-            if (!scene_.setInstance(proxy.handle, next, next_bounds)) {
-                return fail("setInstance rejected a valid instance");
+            if (!scene_.setKindData(proxy.handle, next, next_bounds)) {
+                return fail("setKindData rejected valid kind data");
             }
-            proxy.instance = std::move(next);
+            proxy.kind_data = std::move(next);
             proxy.local_bounds = next_bounds;
-            mark(proxy, ProxyDirty::Instance);
+            mark(proxy, ProxyDirty::KindData);
             return Ok(unit);
         }
+        case Op::SetInstances:
+            return setInstances(reader);
         case Op::Consume:
             return consumeAndCheck();
         case Op::Stale:
@@ -473,8 +489,9 @@ private:
         desc.geometry = geometry(reader);
         desc.local_bounds = bounds(reader);
         desc.section_materials = sections(reader);
-        desc.instance = pose(reader);
+        desc.kind_data = pose(reader);
         desc.transform = transform(reader);
+        desc.instances = instances(reader);
         desc.flags = flags(reader);
         desc.layer_mask = reader.word();
         if (model_.size() >= max_proxies) {
@@ -492,15 +509,39 @@ private:
         proxy.handle = added;
         proxy.geometry = desc.geometry;
         proxy.sections = desc.section_materials;
-        proxy.instance = desc.instance;
+        proxy.kind_data = desc.kind_data;
         proxy.local_bounds = desc.local_bounds;
         proxy.transform = desc.transform;
         proxy.previous = desc.transform;
         proxy.flags = desc.flags;
         proxy.layer_mask = desc.layer_mask;
+        proxy.instances = desc.instances;
+        proxy.pick_ids = scene_.find(added).unwrap().get().pick_ids;
         proxy.dirty = ProxyDirty::Added;
         proxy.section_first = scene_.find(added).unwrap().get().sections.first;
         model_.push_back(proxy);
+        return Ok(unit);
+    }
+
+    /// The instances an instance count keeps hold their pick ids; the scene hands out the rest.
+    Result<Unit, std::string> setInstances(ByteReader &reader) {
+        const auto index = pick(reader);
+        std::vector<ProxyTransform> next = instances(reader);
+        if (!index) {
+            return Ok(unit);
+        }
+        ModelProxy &proxy = model_[*index];
+        if (!scene_.setInstances(proxy.handle, next)) {
+            return fail("setInstances rejected valid instances");
+        }
+        const std::vector<u32> &held = scene_.find(proxy.handle).unwrap().get().pick_ids;
+        const usize kept = std::min(held.size(), proxy.pick_ids.size());
+        if (!std::equal(proxy.pick_ids.begin(), proxy.pick_ids.begin() + kept, held.begin())) {
+            return fail("setInstances changed the pick id of a kept instance");
+        }
+        proxy.instances = std::move(next);
+        proxy.pick_ids = held;
+        mark(proxy, ProxyDirty::Instances);
         return Ok(unit);
     }
 
@@ -531,8 +572,9 @@ private:
             scene_.remove(handle) || scene_.setTransform(handle, ProxyTransform{}) ||
             scene_.setFlags(handle, ProxyFlags::None) || scene_.setLayerMask(handle, 0) ||
             scene_.setSectionMaterial(handle, 0, {0, 1}) ||
-            scene_.setInstance(handle, nullptr,
-                               Eigen::AlignedBox3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones()))) {
+            scene_.setKindData(handle, nullptr,
+                               Eigen::AlignedBox3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones())) ||
+            scene_.setInstances(handle, {})) {
             return fail("a stale handle reached a live proxy");
         }
         return Ok(unit);
@@ -543,7 +585,7 @@ private:
         desc.geometry = {0, 1};
         desc.section_materials = {{0, 1}};
         desc.local_bounds = Eigen::AlignedBox3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones());
-        const u8 kind = reader.byte() % 8U;
+        const u8 kind = reader.byte() % 9U;
         std::vector<f32> broken_bones(16, 0.0F);
         switch (kind) {
         case 0:
@@ -567,6 +609,10 @@ private:
         case 6:
             desc.flags = static_cast<ProxyFlags>(1U << 31U);
             break;
+        case 7:
+            desc.instances.resize(1U + reader.byte() % 3U);
+            desc.instances.back().scale.y() = 0.0F;
+            break;
         default:
             // Either a partial matrix or a non-finite element.
             if ((reader.byte() & 1U) != 0U) {
@@ -574,7 +620,7 @@ private:
             } else {
                 broken_bones[5] = std::numeric_limits<f32>::quiet_NaN();
             }
-            desc.instance = std::make_shared<const SkinPose>(std::move(broken_bones));
+            desc.kind_data = std::make_shared<const SkinPose>(std::move(broken_bones));
             break;
         }
         const usize before = scene_.size();
@@ -595,8 +641,11 @@ private:
             if (scene_.setSectionMaterial(handle, 0, {})) {
                 return fail("setSectionMaterial accepted an invalid material");
             }
-            if (kind == 7 && scene_.setInstance(handle, desc.instance, desc.local_bounds)) {
-                return fail("setInstance accepted an invalid instance");
+            if (kind == 7 && scene_.setInstances(handle, desc.instances)) {
+                return fail("setInstances accepted a zero-scale instance");
+            }
+            if (kind == 8 && scene_.setKindData(handle, desc.kind_data, desc.local_bounds)) {
+                return fail("setKindData accepted invalid kind data");
             }
         }
         return Ok(unit);
@@ -820,18 +869,25 @@ private:
         return (offset.array() <= slack.array()).all();
     }
 
-    static bool tight(const ProxyBounds &bounds, const Eigen::AlignedBox3f &local, const ProxyTransform &transform) {
-        const Eigen::Matrix3d linear =
-            transform.rotation.toRotationMatrix().cast<f64>() * transform.scale.cast<f64>().asDiagonal();
+    static Eigen::Matrix3d linear(const ProxyTransform &transform) {
+        return transform.rotation.toRotationMatrix().cast<f64>() * transform.scale.cast<f64>().asDiagonal();
+    }
+
+    static bool tight(const ProxyBounds &bounds, const Eigen::AlignedBox3f &local, const ProxyTransform &transform,
+                      const std::vector<ProxyTransform> &instances) {
+        const std::vector<ProxyTransform> once{ProxyTransform{}};
         Eigen::Vector3d max_offset = Eigen::Vector3d::Zero();
-        for (u32 corner = 0; corner < 8; ++corner) {
-            const Eigen::Vector3d point =
-                transform.translation +
-                linear * local.corner(static_cast<Eigen::AlignedBox3f::CornerType>(corner)).cast<f64>();
-            if (!contains(bounds, point)) {
-                return false;
+        for (const ProxyTransform &instance : instances.empty() ? once : instances) {
+            for (u32 corner = 0; corner < 8; ++corner) {
+                const Eigen::Vector3d relative =
+                    instance.translation +
+                    linear(instance) * local.corner(static_cast<Eigen::AlignedBox3f::CornerType>(corner)).cast<f64>();
+                const Eigen::Vector3d point = transform.translation + linear(transform) * relative;
+                if (!contains(bounds, point)) {
+                    return false;
+                }
+                max_offset = max_offset.cwiseMax((point - bounds.center).cwiseAbs());
             }
-            max_offset = max_offset.cwiseMax((point - bounds.center).cwiseAbs());
         }
         const Eigen::Vector3d slack = bounds.extent.cast<f64>() * 1e-4 + Eigen::Vector3d::Constant(1e-3);
         return ((bounds.extent.cast<f64>() - max_offset).array() <= slack.array()).all();
@@ -849,6 +905,7 @@ private:
         if (scene_.size() != model_.size()) {
             return fail("proxy count differs from the model");
         }
+        std::unordered_set<u32> held_picks;
         for (ModelProxy &expected : model_) {
             const auto found = scene_.find(expected.handle);
             if (!found) {
@@ -860,7 +917,7 @@ private:
                 proxy.local_bounds.max() != expected.local_bounds.max() || proxy.transform != expected.transform ||
                 proxy.previous_transform != expected.previous || proxy.flags != expected.flags ||
                 proxy.layer_mask != expected.layer_mask || proxy.sections.count != expected.sections.size() ||
-                proxy.instance != expected.instance) {
+                proxy.kind_data != expected.kind_data) {
                 return fail("proxy state differs from the model");
             }
             for (u32 section = 0; section < expected.sections.size(); ++section) {
@@ -872,13 +929,29 @@ private:
             if (scene_.sectionMaterial(expected.handle, proxy.sections.count)) {
                 return fail("section lookup past the end succeeded");
             }
-            if (!tight(proxy.world_bounds, proxy.local_bounds, proxy.transform)) {
+            if (!tight(proxy.world_bounds, proxy.local_bounds, proxy.transform, proxy.instances)) {
                 return fail("world bounds do not tightly enclose the transformed local bounds");
             }
+            if (proxy.instances != expected.instances || proxy.pick_ids != expected.pick_ids) {
+                return fail("instances or pick ids differ from the model");
+            }
+            for (u32 instance = 0; instance < expected.pick_ids.size(); ++instance) {
+                const auto picked = scene_.resolvePick(expected.pick_ids[instance]);
+                if (!picked || picked->first != expected.handle || picked->second != instance) {
+                    return fail("a pick id does not resolve to its instance");
+                }
+            }
+            held_picks.insert(expected.pick_ids.begin(), expected.pick_ids.end());
             // Section compaction moves spans; a moved span must be re-published.
             if (proxy.sections.first != expected.section_first) {
                 expected.section_first = proxy.sections.first;
                 mark(expected, ProxyDirty::Materials);
+            }
+        }
+        const u32 pick_end = held_picks.empty() ? 0 : *std::max_element(held_picks.begin(), held_picks.end()) + 1;
+        for (u32 id = 0; id < pick_end + 8; ++id) {
+            if (scene_.resolvePick(id).has_value() != (held_picks.count(id) != 0)) {
+                return fail("a pick id must resolve exactly when a live instance holds it");
             }
         }
         return Ok(unit);

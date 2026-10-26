@@ -17,6 +17,7 @@
 #include "scene/render_proxies.h"
 #include "scene/render_records.h"
 #include "utils/format.hpp"
+#include "world/transient.h"
 #include <filesystem>
 #include <memory>
 #include <utility>
@@ -398,6 +399,7 @@ RobotSim::RobotSim(bool vsync)
                                      .entity();
     const world::Entity editor = world_.create();
     editor_ = editor;
+    world_.set(editor, world::Transient{}).expect("the editor is alive");
     world_.set(editor, EditorState{}).expect("the editor is alive");
     world_.set(editor, world::TimeControl{1.0, true}).expect("the editor is alive");
     schedule().setTimeControl(world_, editor).expect("the editor is alive");

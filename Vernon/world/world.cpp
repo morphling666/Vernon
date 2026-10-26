@@ -151,6 +151,17 @@ Option<Entity> World::find(StableId id) const {
     return Entity{found->second, slots_[found->second].generation};
 }
 
+std::vector<Entity> World::entities() const {
+    std::vector<Entity> living;
+    living.reserve(ids_.size());
+    for (u32 index = 0; index < slots_.size(); ++index) {
+        if (slots_[index].alive) {
+            living.push_back(Entity{index, slots_[index].generation});
+        }
+    }
+    return living;
+}
+
 void World::defer(std::function<void(World &)> action) {
     if (iterating_ == 0) {
         action(*this);

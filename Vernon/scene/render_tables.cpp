@@ -21,10 +21,16 @@ Option<render::RenderProxyHandle> RenderTables::proxy(Entity entity) const {
     return found != drawn_entries_.end() ? Option<render::RenderProxyHandle>(found->second.handle) : none;
 }
 
-Option<Entity> RenderTables::entityAt(u32 object_id) const {
+Option<RenderTables::Picked> RenderTables::pick(u32 object_id) const {
     const u32 id = object_id & ~render::selected_object_bit;
-    const auto found = id != 0 ? slot_entities_.find(id - 1) : slot_entities_.end();
-    return found != slot_entities_.end() ? Option<Entity>(found->second) : none;
+    if (id == 0) {
+        return none;
+    }
+    const auto picked = proxies_.resolvePick(id - 1);
+    if (!picked) {
+        return none;
+    }
+    return Picked{slot_entities_.at(picked->first.index), picked->second};
 }
 
 render::ProxyFlags RenderTables::proxyFlags(const DrawnProxy &drawn) {
@@ -182,9 +188,10 @@ Result<Unit, std::string> RenderTables::mirrorProxies(Source world, const world:
             render::RenderProxyDesc desc;
             desc.geometry = geometry;
             desc.section_materials = std::move(rows).unwrap();
-            desc.instance = drawn.instance;
+            desc.kind_data = drawn.kind_data;
             desc.local_bounds = drawn.local_bounds;
             desc.transform = drawn.transform;
+            desc.instances = drawn.instances;
             desc.flags = proxyFlags(drawn);
             auto added = proxies_.add(desc);
             if (!added) {
@@ -228,8 +235,11 @@ Result<Unit, std::string> RenderTables::mirrorProxies(Source world, const world:
         if (set && held.transform != drawn.transform) {
             set = proxies_.setTransform(handle, drawn.transform);
         }
-        if (set && held.instance != drawn.instance) {
-            set = proxies_.setInstance(handle, drawn.instance, drawn.local_bounds);
+        if (set && held.instances != drawn.instances) {
+            set = proxies_.setInstances(handle, drawn.instances);
+        }
+        if (set && held.kind_data != drawn.kind_data) {
+            set = proxies_.setKindData(handle, drawn.kind_data, drawn.local_bounds);
         }
         if (set && held.selected != drawn.selected) {
             set = proxies_.setFlags(handle, proxyFlags(drawn));
@@ -337,8 +347,8 @@ Result<Unit, std::string> RenderTables::validate(world::World &world) const {
         const auto row = mesh_rows_.find(record.mesh);
         if (!proxy || row == mesh_rows_.end() || proxy->get().geometry != row->second ||
             proxy->get().sections.count != record.section_materials.size() ||
-            proxy->get().instance != record.instance || proxy->get().transform != record.transform ||
-            proxyFlags(record) != proxy->get().flags) {
+            proxy->get().kind_data != record.kind_data || proxy->get().transform != record.transform ||
+            proxy->get().instances != record.instances || proxyFlags(record) != proxy->get().flags) {
             fail(world::describe(entity) + " has a proxy that disagrees with what it draws");
             return;
         }

@@ -108,7 +108,7 @@ Result<Option<world::Entity>, std::string> SceneViewport::pick(std::array<u32, 2
     if (!id) {
         return Err(std::move(id).unwrap_err());
     }
-    return Ok(tables_.entityAt(id.unwrap()));
+    return Ok(tables_.pick(id.unwrap()).map([](const RenderTables::Picked &picked) { return picked.entity; }));
 }
 
 Result<Unit, std::string> SceneViewport::validate() const {

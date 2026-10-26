@@ -258,9 +258,9 @@ class SkinnedMeshKind final : public MeshKind {
 public:
     SkinnedMeshKind() : MeshKind(skinned_mesh_name, true) {}
 
-    Result<Eigen::AlignedBox3f, std::string> instanceBounds(const Geometry &geometry,
-                                                            const GeometryInstance *instance) const override {
-        const auto *pose = dynamic_cast<const SkinPose *>(instance);
+    Result<Eigen::AlignedBox3f, std::string> kindDataBounds(const Geometry &geometry,
+                                                            const GeometryKindData *kind_data) const override {
+        const auto *pose = dynamic_cast<const SkinPose *>(kind_data);
         if (pose == nullptr) {
             return Err(name() + " geometry is drawn with a SkinPose");
         }

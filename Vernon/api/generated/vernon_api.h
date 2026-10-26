@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 #define VERNON_ENGINE_API_VERSION 0
-#define VERNON_ENGINE_API_SCHEMA_HASH "8084a388db13de5aaead01e127ad26ac8b77b73af67ed8cb06e68ee2a7d402d3"
+#define VERNON_ENGINE_API_SCHEMA_HASH "8cc747dcdebd042e4e063ae9b515528a0bd4a2fd74bf31af982cf61c3ef246a5"
 
 /* Every function returns a status; after a failure, vernon_engine_v0_last_error reads why. */
 typedef enum VernonEngineStatus {
@@ -20,7 +20,7 @@ typedef enum VernonEngineStatus {
     VERNON_ENGINE_STATUS_INVALID_HANDLE = 1,
     /* A null pointer, or a value that is no C++ value. */
     VERNON_ENGINE_STATUS_INVALID_ARGUMENT = 2,
-    /* A string result longer than the buffer; its size is stored and the last error is kept. */
+    /* A string or list result longer than the buffer; its size is stored and the last error is kept. */
     VERNON_ENGINE_STATUS_BUFFER_TOO_SMALL = 3,
     /* The engine refused the call; the last error says why. */
     VERNON_ENGINE_STATUS_FAILED = 4,
