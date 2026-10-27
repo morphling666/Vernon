@@ -1,6 +1,6 @@
 #include "collision_detector.h"
 #include "articulation.h"
-#include "geometry/common/spatial_hashing.h"
+#include "geometry/common/bound_tree.hpp"
 #include "physics_traits.h"
 #include "scene/transform_hierarchy.h"
 
@@ -8,41 +8,46 @@ namespace vernon {
 namespace physics {
 namespace {
 
-/// A placed collider as the spatial hash sees it.
 struct Proxy {
     world::Entity collider;
     Option<world::Entity> body;
-    PlacedShape shape;
-
-    geometry::SphereBound<f32, 3> getSphereBound() const {
-        return std::visit(
-            [](const auto &placed) { return *placed.bound().template get<geometry::SphereBound<f32, 3>>(); }, shape);
-    }
+    const ColliderShape *shape;
+    ColliderPose world_from_collider;
 };
+
+/// The shape's world bound; none for a plane, which has none.
+Option<geometry::AxisAlignedBound3d> worldBound(const ColliderShape &shape, const ColliderPose &world_from_collider) {
+    return std::visit(
+        [&](const auto &placed) -> Option<geometry::AxisAlignedBound3d> {
+            if constexpr (std::is_same_v<std::decay_t<decltype(placed)>, geometry::PlaneSurface3f>) {
+                return none;
+            } else {
+                const geometry::AxisAlignedBound3d local = placed.aabb().template cast<f64>();
+                return geometry::AxisAlignedBound3d::fromCenter(world_from_collider.mapPoint(local.center()),
+                                                                world_from_collider.linear().cwiseAbs() *
+                                                                    local.halfExtent());
+            }
+        },
+        shape);
+}
 
 } // namespace
 
-PlacedShape placeShape(const Collider &collider, const ColliderPose &world_from_collider) {
-    const auto place = [&](const Eigen::Vector3f &point) -> Eigen::Vector3f {
-        return world_from_collider.mapPoint(point.cast<f64>()).cast<f32>();
-    };
+std::vector<geometry::ContactManifoldd> contacts(const ColliderShape &a, const ColliderPose &world_from_a,
+                                                 const ColliderShape &b, const ColliderPose &world_from_b) {
     return std::visit(
-        [&](const auto &shape) -> PlacedShape {
-            using Shape = std::decay_t<decltype(shape)>;
-            if constexpr (std::is_same_v<Shape, geometry::Sphere3f>) {
-                return geometry::SphereCollider3f(shape.radius(), place(shape.center()));
-            } else if constexpr (std::is_same_v<Shape, geometry::Box3f>) {
-                return geometry::BoxCollider3f(shape.size(), place(shape.center()),
-                                               (world_from_collider.linear() * shape.orient().cast<f64>()).cast<f32>());
+        [&](const auto &left, const auto &right) -> std::vector<geometry::ContactManifoldd> {
+            if constexpr (geometry::is_collidable<std::decay_t<decltype(left)>, std::decay_t<decltype(right)>>) {
+                return geometry::contacts(left, world_from_a, right, world_from_b);
             } else {
-                return geometry::CapsuleCollider3f(place(shape.startPoint()), place(shape.endPoint()), shape.radius());
+                return {};
             }
         },
-        collider.shape);
+        a, b);
 }
 
-geometry::CollisionResult3f collide(const PlacedShape &a, const PlacedShape &b) {
-    return std::visit([](const auto &left, const auto &right) { return left.collisionDetection(right); }, a, b);
+bool movable(const ColliderShape &shape) {
+    return std::visit([](const auto &held) { return geometry::is_convex_shape<std::decay_t<decltype(held)>>; }, shape);
 }
 
 Option<world::Entity> colliderBody(BodyLookup world, world::Entity collider) {
@@ -62,35 +67,63 @@ Result<std::vector<ColliderContact>, std::string> detectContacts(ContactScan wor
     std::vector<Proxy> proxies;
     Option<std::string> error;
     world.each<PlacedCollider>([&](const PlacedCollider &placed) {
-        auto pose = placed.worldFromCollider();
-        if (!pose) {
-            if (!error) {
-                error = std::move(pose).unwrap_err();
-            }
+        if (error) {
             return;
         }
-        proxies.push_back(
-            {placed.entity(), colliderBody(world, placed.entity()), placeShape(placed.collider(), pose.unwrap())});
+        auto pose = placed.worldFromCollider();
+        if (!pose) {
+            error = std::move(pose).unwrap_err();
+            return;
+        }
+        const Option<world::Entity> body = colliderBody(world, placed.entity());
+        if (body && !movable(placed.collider().shape)) {
+            error = "collider " + world::describe(placed.entity()) + " moves with body " + world::describe(*body) +
+                    ", but a plane, triangle mesh or heightmap must be static";
+            return;
+        }
+        proxies.push_back({placed.entity(), body, &placed.collider().shape, pose.unwrap()});
     });
     if (error) {
         return Err(std::move(*error));
     }
 
-    // A fresh hash each call: bodies have moved since the last one.
-    SpatialHashing3f<Proxy> hashing;
-    hashing.buildSptialHashing(proxies.begin(), proxies.end(), [](Proxy &proxy) { return &proxy; });
-    std::vector<ColliderContact> contacts;
-    for (const auto &[a, b] : hashing.broadPhaseCollisionDetection()) {
-        // An empty entity stands for no body, so two static colliders also match.
-        if (a->body.value_or(world::Entity{}) == b->body.value_or(world::Entity{})) {
-            continue;
-        }
-        geometry::CollisionResult3f result = collide(a->shape, b->shape);
-        if (result.collision()) {
-            contacts.push_back({a->collider, b->collider, a->body, b->body, std::move(result)});
+    std::vector<usize> bounded;
+    std::vector<geometry::AxisAlignedBound3d> bounds;
+    std::vector<usize> planes;
+    for (usize i = 0; i < proxies.size(); ++i) {
+        if (auto bound = worldBound(*proxies[i].shape, proxies[i].world_from_collider)) {
+            bounded.push_back(i);
+            bounds.push_back(*bound);
+        } else {
+            planes.push_back(i);
         }
     }
-    return Ok(std::move(contacts));
+    std::vector<ColliderContact> found;
+    const auto test = [&](const Proxy &a, const Proxy &b) {
+        // An empty entity stands for no body, so two static colliders also match.
+        if (a.body.value_or(world::Entity{}) == b.body.value_or(world::Entity{})) {
+            return;
+        }
+        for (geometry::ContactManifoldd &manifold :
+             contacts(*a.shape, a.world_from_collider, *b.shape, b.world_from_collider)) {
+            found.push_back({a.collider, b.collider, a.body, b.body, std::move(manifold)});
+        }
+    };
+    // A fresh tree each call: bodies have moved since the last one.
+    const geometry::BoundTree3d tree(bounds);
+    for (u32 item = 0; item < bounded.size(); ++item) {
+        tree.query(bounds[item], [&](u32 other) {
+            if (other > item) {
+                test(proxies[bounded[item]], proxies[bounded[other]]);
+            }
+        });
+    }
+    for (const usize plane : planes) {
+        for (const usize other : bounded) {
+            test(proxies[plane], proxies[other]);
+        }
+    }
+    return Ok(std::move(found));
 }
 
 } // namespace physics

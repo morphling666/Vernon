@@ -9,16 +9,11 @@ namespace {
 
 using world::Entity;
 
-bool sameBounds(const Eigen::AlignedBox3f &left, const Eigen::AlignedBox3f &right) {
-    return left.isEmpty() == right.isEmpty() &&
-           (left.isEmpty() || (left.min() == right.min() && left.max() == right.max()));
-}
-
 // Kind data compares by address: a derivation keeps the previous kind data when it is equal.
 bool sameProxy(const DrawnProxy &left, const DrawnProxy &right) {
     return left.mesh == right.mesh && left.section_materials == right.section_materials &&
            left.transform == right.transform && left.instances == right.instances &&
-           left.kind_data == right.kind_data && sameBounds(left.local_bounds, right.local_bounds) &&
+           left.kind_data == right.kind_data && left.local_bounds == right.local_bounds &&
            left.selected == right.selected;
 }
 

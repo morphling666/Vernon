@@ -1,10 +1,12 @@
 #include "robotics/robot_assets.h"
 
 #include "asset/asset_document.h"
+#include "geometry/algorithm/convex_decompose.h"
 #include "geometry/surface_mesh/shapes.h"
 #include "logger/logger.h"
 #include "physics_engine/prefab_physics.h"
 #include "render/material/asset/material_provider.h"
+#include "render/scene/mesh_geometry.h"
 #include "scene/importer.h"
 #include "scene/mesh_build.h"
 #include "scene/model.h"
@@ -13,6 +15,7 @@
 #include "utils/format.hpp"
 #include "world/owned_by.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -232,6 +235,15 @@ private:
                     return Err("collision " + name + " of link " + link.name + ": " + added.unwrap_err());
                 }
             }
+            if (options_.collision_from_visuals && link.collisions.empty()) {
+                for (usize index = 0; index < link.visuals.size(); ++index) {
+                    const Model::Visual &visual = link.visuals[index];
+                    const std::string name = utils::format("{}_visual_collision_{}", link.name, index);
+                    if (auto added = this->collision(link.name, name, {none, visual.origin, visual.geometry}); !added) {
+                        return Err("collision " + name + " of link " + link.name + ": " + added.unwrap_err());
+                    }
+                }
+            }
         }
         return Ok(unit);
     }
@@ -401,28 +413,98 @@ private:
         return Ok(unit);
     }
 
+    /// Every surface the mesh file draws as one mesh, placed by its nodes and scaled as the collision is.
+    Result<geometry::SurfaceMesh, std::string> collisionSurface(const Model::Mesh &mesh) {
+        auto scene = sources_.import(mesh.file);
+        if (!scene) {
+            return Err(std::move(scene).unwrap_err());
+        }
+        const ImportedScene &imported = scene.unwrap();
+        std::vector<Eigen::Vector3f> positions;
+        std::vector<u32> face_sizes;
+        std::vector<geometry::PointIndex> corners;
+        for (usize node = 0; node < imported.nodes.size(); ++node) {
+            for (const ImportedRenderer &renderer : imported.nodes[node].renderers) {
+                const auto input = imported.meshes[renderer.mesh].geometry.inputAs<render::MeshInput>();
+                if (!input) {
+                    return Err(mesh.file.string() + " draws a collision mesh that is not a surface mesh");
+                }
+                const geometry::SurfaceMesh &surface = *input->get().mesh;
+                const u32 first = static_cast<u32>(positions.size());
+                for (const Eigen::Vector3f &position : surface.positions()) {
+                    Eigen::Vector3d point = position.cast<f64>();
+                    for (Option<usize> at = node; at; at = imported.nodes[*at].parent) {
+                        point = utils::mapPoint(imported.nodes[*at].parent_from_local, point);
+                    }
+                    positions.push_back(mesh.scale.cwiseProduct(point).cast<f32>());
+                }
+                for (const geometry::FaceIndex face : surface.faces()) {
+                    u32 size = 0;
+                    for (const geometry::CornerIndex corner : surface.faceCorners(face)) {
+                        corners.push_back(geometry::PointIndex(first + surface.cornerPoint(corner).value));
+                        ++size;
+                    }
+                    face_sizes.push_back(size);
+                }
+            }
+        }
+        return geometry::SurfaceMesh::fromPolygons(std::move(positions), face_sizes, std::move(corners));
+    }
+
+    /// The convex pieces standing in for a mesh collision. A flat mesh is thickened to 1 mm or 1% of its size,
+    /// whichever is more.
+    Result<geometry::ConvexPieces, std::string> meshPieces(const Model::Mesh &mesh) {
+        auto surface = collisionSurface(mesh);
+        if (!surface) {
+            return Err(std::move(surface).unwrap_err());
+        }
+        geometry::AxisAlignedBound3f bound;
+        for (const Eigen::Vector3f &position : surface.unwrap().positions()) {
+            bound.Union(position);
+        }
+        geometry::ConvexDecomposition options;
+        options.min_thickness = std::max(1e-3, 1e-2 * static_cast<f64>(bound.sizes().maxCoeff()));
+        auto pieces = geometry::convexDecompose(surface.unwrap(), options);
+        if (!pieces) {
+            return Err(mesh.file.string() + ": " + std::move(pieces).unwrap_err());
+        }
+        return pieces;
+    }
+
     Result<Unit, std::string> collision(const std::string &link, const std::string &name,
                                         const Model::Collision &collision) {
         auto pose = originPose(collision.origin);
         if (!pose) {
             return Err(std::move(pose).unwrap_err());
         }
-        Option<physics::ColliderShape> shape;
+        std::vector<physics::ColliderShape> shapes;
         if (const auto *box = std::get_if<Model::Box>(&collision.geometry)) {
-            shape = geometry::Box3f(box->size.cast<f32>());
+            shapes.emplace_back(geometry::Box3f(box->size.cast<f32>()));
         } else if (const auto *sphere = std::get_if<Model::Sphere>(&collision.geometry)) {
-            shape = geometry::Sphere3f(static_cast<f32>(sphere->radius));
+            shapes.emplace_back(geometry::Sphere3f(static_cast<f32>(sphere->radius)));
         } else if (const auto *cylinder = std::get_if<Model::Cylinder>(&collision.geometry)) {
-            /// TODO: use a true cylinder; a capsule stands in for it.
-            shape = geometry::Capsule3f(static_cast<f32>(cylinder->length), static_cast<f32>(cylinder->radius));
+            shapes.emplace_back(
+                geometry::Cylinderf(static_cast<f32>(cylinder->length), static_cast<f32>(cylinder->radius)));
         } else if (const auto *capsule = std::get_if<Model::Capsule>(&collision.geometry)) {
-            shape = geometry::Capsule3f(static_cast<f32>(capsule->length), static_cast<f32>(capsule->radius));
+            shapes.emplace_back(
+                geometry::Capsule3f(static_cast<f32>(capsule->length), static_cast<f32>(capsule->radius)));
         } else {
-            robot_.warnings.push_back("collision " + name + " of link " + link +
-                                      " is a mesh, which colliders do not cover; it is left out");
-            return Ok(unit);
+            auto pieces = meshPieces(std::get<Model::Mesh>(collision.geometry));
+            if (!pieces) {
+                return Err(std::move(pieces).unwrap_err());
+            }
+            if (const Option<f64> thickness = pieces.unwrap().thickened) {
+                robot_.warnings.push_back(utils::format(
+                    "collision {} of link {} is a flat mesh; it is thickened to {} m", name, link, *thickness));
+            }
+            for (geometry::ConvexHullf &hull : pieces.unwrap().hulls) {
+                shapes.emplace_back(std::move(hull));
+            }
         }
-        physics::ColliderAsset collider{{{*shape, pose.unwrap(), none}}};
+        physics::ColliderAsset collider;
+        for (physics::ColliderShape &shape : shapes) {
+            collider.shapes.push_back({std::move(shape), pose.unwrap(), none});
+        }
         if (auto valid = collider.validate(); !valid) {
             return Err(std::move(valid).unwrap_err());
         }
@@ -631,8 +713,9 @@ Result<RobotManifest, std::string> RobotManifest::parse(const std::filesystem::p
         return fail(document.unwrap_err());
     }
     const nlohmann::json &json = document.unwrap();
-    if (auto header = asset::checkDocument(json, "robot", robot_manifest_version,
-                                           {"schema_version", "type", "id", "source", "base", "actuators"});
+    if (auto header = asset::checkDocument(
+            json, "robot", robot_manifest_version,
+            {"schema_version", "type", "id", "source", "base", "collision_from_visuals", "actuators"});
         !header) {
         return fail(header.unwrap_err());
     }
@@ -656,6 +739,12 @@ Result<RobotManifest, std::string> RobotManifest::parse(const std::filesystem::p
         } else if (*base != "free") {
             return fail("base must be 'free' or 'fixed'");
         }
+    }
+    if (const auto from_visuals = json.find("collision_from_visuals"); from_visuals != json.end()) {
+        if (!from_visuals->is_boolean()) {
+            return fail("collision_from_visuals must be a boolean");
+        }
+        manifest.options.collision_from_visuals = from_visuals->get<bool>();
     }
     if (auto groups = takeGroups(json, manifest.actuators); !groups) {
         return fail(groups.unwrap_err());
@@ -733,7 +822,8 @@ Result<asset::AssetHandle<PrefabAsset>, std::string> importRobot(const std::file
     std::error_code error;
     const std::filesystem::path canonical = std::filesystem::weakly_canonical(path, error);
     const std::string key = (error ? path.lexically_normal() : canonical).generic_string() + "|" +
-                            std::to_string(static_cast<u32>(options.base));
+                            std::to_string(static_cast<u32>(options.base)) + "|" +
+                            std::to_string(static_cast<u32>(options.collision_from_visuals));
     const asset::AssetId id("transient/robot/" + std::to_string(std::hash<std::string>{}(key)));
     if (auto imported = asset::AssetService::load<PrefabAsset>(id)) {
         return imported;

@@ -757,6 +757,13 @@ laid out, are renderer choices.
   the high tier a compute culling Node writes the same lists, then also
   indirect records and counts, once CPU culling shows in the profile; the
   table may move to a storage TensorView there, still behind `fetch()`.
+- **Culling uses the geometry types.** World bounds are
+  `geometry::AxisAlignedBound3d` (f64 min/max, so planet-scale positions keep
+  precision) and a cull volume is a `geometry::Frustum3d` (six outward planes,
+  Gribb-Hartmann from the view-projection, shifted by the eye) plus the draw
+  classes it accepts. Only `CullTree` narrows a plane to f32 relative to a
+  node's origin for its SIMD loop, widening the margin by the rounding of the
+  normal, so no second box or plane type exists outside it.
 - **Picking names instances.** The scene gives every instance a pick id,
   which the ID target stores with the selected bit on top (Object IDs
   below), so a pick resolves to (proxy, instance). Selecting a proxy

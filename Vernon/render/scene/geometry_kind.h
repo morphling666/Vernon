@@ -1,6 +1,7 @@
 #ifndef VERNON_RENDER_GEOMETRY_KIND_H
 #define VERNON_RENDER_GEOMETRY_KIND_H
 
+#include "geometry/common/bound.hpp"
 #include "geometry/surface_mesh/mesh_attributes.h"
 #include "utils/option.hpp"
 #include "utils/result.hpp"
@@ -69,7 +70,7 @@ struct Geometry {
     std::shared_ptr<const GeometryInput> input;
     std::vector<GeometrySection> sections;
     /// Bind-pose bounds of what the sections draw, in the space the kind's vertex stage places them in.
-    Eigen::AlignedBox3f bounds;
+    geometry::AxisAlignedBound3f bounds;
     GeometryUsage usage{GeometryUsage::Static};
     /// The `GeometryTable::write`s since the row's revision; always 0 for a Static row.
     u64 writes{};
@@ -91,7 +92,7 @@ private:
 /// The common fields a kind derives from an input.
 struct GeometryContent {
     std::vector<GeometrySection> sections;
-    Eigen::AlignedBox3f bounds;
+    geometry::AxisAlignedBound3f bounds;
     std::shared_ptr<const GeometryPayload> payload;
 };
 
@@ -120,8 +121,8 @@ public:
     virtual bool samePayload(const GeometryPayload *left, const GeometryPayload *right) const;
     /// Local bounds of `geometry` drawn with `kind_data`, after checking that the data fits the geometry. By
     /// default a kind takes no kind data and draws its bind-pose bounds.
-    virtual Result<Eigen::AlignedBox3f, std::string> kindDataBounds(const Geometry &geometry,
-                                                                    const GeometryKindData *kind_data) const;
+    virtual Result<geometry::AxisAlignedBound3f, std::string> kindDataBounds(const Geometry &geometry,
+                                                                             const GeometryKindData *kind_data) const;
     /// The mesh attributes an input of this kind reads, for producers that cook meshes; empty for kinds not made of
     /// a mesh.
     virtual std::vector<geometry::AttributeKey> meshAttributes() const { return {}; }

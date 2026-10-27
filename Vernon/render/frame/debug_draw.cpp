@@ -38,15 +38,13 @@ void DebugDraw::line(const Eigen::Vector3d &from, const Eigen::Vector3d &to, con
     lines_.push_back({from, to, color, depth});
 }
 
-void DebugDraw::box(const Eigen::AlignedBox3f &bounds, const ProxyTransform &transform, const DebugColor &color,
-                    DebugDepth depth) {
+void DebugDraw::box(const geometry::AxisAlignedBound3f &bounds, const ProxyTransform &transform,
+                    const DebugColor &color, DebugDepth depth) {
+    const std::array<Eigen::Vector3f, 8> local_corners = bounds.getCorners();
     std::array<Eigen::Vector3d, 8> corners;
     for (u32 corner = 0; corner < corners.size(); ++corner) {
-        const Eigen::Vector3f local((corner & 1U) != 0 ? bounds.max().x() : bounds.min().x(),
-                                    (corner & 2U) != 0 ? bounds.max().y() : bounds.min().y(),
-                                    (corner & 4U) != 0 ? bounds.max().z() : bounds.min().z());
-        corners[corner] =
-            transform.translation + (transform.rotation * local.cwiseProduct(transform.scale)).cast<f64>();
+        corners[corner] = transform.translation +
+                          (transform.rotation * local_corners[corner].cwiseProduct(transform.scale)).cast<f64>();
     }
     // Corners are numbered by their bits (x, y, z); an edge joins two corners that differ in one bit.
     for (u32 corner = 0; corner < corners.size(); ++corner) {

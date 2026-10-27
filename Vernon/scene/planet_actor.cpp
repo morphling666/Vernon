@@ -315,10 +315,10 @@ Result<PlanetActor::SiteMesh, std::string> PlanetActor::loadSiteMesh(const std::
     if (!resources) {
         return Err(std::move(resources).unwrap_err());
     }
-    const Eigen::AlignedBox3f &box = bounds.unwrap();
+    const geometry::AxisAlignedBound3f &box = bounds.unwrap();
     return Ok(
         SiteMesh{prefab.unwrap(), std::move(resources).unwrap(),
-                 terrainMeshBaseScale(label, box.isEmpty() ? Eigen::Vector3f::Zero() : Eigen::Vector3f(box.sizes()))});
+                 terrainMeshBaseScale(label, !box.valid() ? Eigen::Vector3f::Zero() : Eigen::Vector3f(box.sizes()))});
 }
 
 } // namespace vernon

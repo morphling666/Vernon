@@ -130,7 +130,7 @@ protected:
             const Option<GizmoDrag> drag = manipulateGizmo(
                 GizmoOperation::Translate, world_.get<WorldFromLocal>(*part).expect("placed").get().transform,
                 Camera::cast(world_, camera_).unwrap().frameView(1.0),
-                Eigen::AlignedBox2f(Eigen::Vector2f::Zero(), Eigen::Vector2f::Constant(view_size)));
+                geometry::AxisAlignedBound2f(Eigen::Vector2f::Zero(), Eigen::Vector2f::Constant(view_size)));
             if (drag) {
                 dragEntities(world_, {*part}, *drag);
             }

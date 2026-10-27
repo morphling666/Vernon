@@ -2,6 +2,7 @@
 #define VERNON_ARCH_UI_SYSTEM_UI_H
 
 #include "arch/ui_system/device_input.h"
+#include "geometry/common/bound.hpp"
 #include "render/texture/texture.h"
 #include "world/world.h"
 
@@ -180,8 +181,8 @@ public:
     /// `key`; an invalid image shows nothing but still takes input. A press on it holds it until every button is up.
     /// Returns the screen rectangle it fills; none while hidden. It is no ImGui item, so elements drawn over it with
     /// ImGui directly, such as a gizmo, take the pointer as over an empty window.
-    Option<Eigen::AlignedBox2f> viewport(std::string_view key, const render::Texture2D &image,
-                                         const ViewportOptions &options = {});
+    Option<geometry::AxisAlignedBound2f> viewport(std::string_view key, const render::Texture2D &image,
+                                                  const ViewportOptions &options = {});
     /// The image asset `asset` over the fractions `min` to `max` of the window's content region.
     void image(const std::string &asset, const Eigen::Vector2f &min, const Eigen::Vector2f &max);
     /// Fills the window's content region with `color`, red, green, blue and alpha in [0, 1].

@@ -179,7 +179,11 @@ private:
             if (shapes == shapes_at_.end()) {
                 return Err(std::string("its density fills no collider"));
             }
-            inertia = fillInertia(density->value, shapes->second);
+            auto filled = fillInertia(density->value, shapes->second);
+            if (!filled) {
+                return Err(std::move(filled).unwrap_err());
+            }
+            inertia = std::move(filled).unwrap();
         } else {
             inertia = std::get<BodyInertia>(asset.unwrap()->mass);
         }

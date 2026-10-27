@@ -1,15 +1,15 @@
 #ifndef VERNON_SPHERE_H
 #define VERNON_SPHERE_H
 
-#include "common.hpp"
+#include "bound.hpp"
 
 namespace vernon {
 namespace geometry {
 
+/// \brief A ball about its local origin; a pose places it.
 template <typename T, int DIM> class Sphere {
 public:
-    Sphere(T radius, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero())
-        : center_(std::move(center)), radius_(radius) {}
+    explicit Sphere(T radius) : radius_(radius) {}
     /// Surface area of n-sphere (boundary of n-ball). Gamma(z) generalizes factorial:
     /// Gamma(n)=(n-1)! for integer n; Gamma(1/2)=sqrt(pi); Gamma(z+1)=z*Gamma(z).
     /// 2D: n/2=1, Gamma(1)=1 -> S_2 = 2*pi*r (circle circumference).
@@ -17,56 +17,44 @@ public:
     /// S_n = (2 * pi^(n/2) / Gamma(n/2)) * r^(n-1)
     T surfaceArea() const {
         const T n_half = static_cast<T>(DIM) / 2;
-        return (2 * std::pow(static_cast<T>(M_PI), n_half) * std::pow(radius_, static_cast<T>(DIM - 1))) /
+        return (2 * std::pow(static_cast<T>(EIGEN_PI), n_half) * std::pow(radius_, static_cast<T>(DIM - 1))) /
                std::tgamma(n_half);
     }
     /// Volume of n-ball. 2D: V_2 = pi*r^2 (disk). 3D: Gamma(5/2)=3*sqrt(pi)/4 -> V_3 = (4/3)*pi*r^3.
     /// V_n = (pi^(n/2) / Gamma(n/2 + 1)) * r^n
     T volume() const {
         const T n_half = static_cast<T>(DIM) / 2;
-        return std::pow(static_cast<T>(M_PI), n_half) * std::pow(radius_, static_cast<T>(DIM)) /
+        return std::pow(static_cast<T>(EIGEN_PI), n_half) * std::pow(radius_, static_cast<T>(DIM)) /
                std::tgamma(n_half + 1);
     }
     bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = utils::epsilon<T>()) const {
-        return (point - center_).norm() < (radius_ + tolerance);
+        return point.norm() < (radius_ + tolerance);
     }
-    /// \brief closest point on sphere relative to point
+    /// \brief the surface point nearest `point` and the outward normal there; any axis for the center
     ClosestPoint<T, DIM> closestPointOnSurface(const Eigen::Vector<T, DIM> &point) const {
-        Eigen::Vector<T, DIM> q;
-        Eigen::Vector<T, DIM> dir = point - center_;
-        Eigen::Vector<T, DIM> dir_norm = dir.normalized();
-        T epi = utils::epsilon<T>();
-        if (dir.isZero(epi)) {
-            // collide with center, select any direction
-            dir_norm.setZero();
-            dir_norm(0) = 1;
+        Eigen::Vector<T, DIM> direction = point.normalized();
+        if (point.isZero(utils::epsilon<T>())) {
+            direction = Eigen::Vector<T, DIM>::UnitX();
         }
-        return ClosestPoint<T, DIM>{center_ + radius_ * dir_norm, dir_norm};
+        return ClosestPoint<T, DIM>{radius_ * direction, direction};
     }
-    /// \brief closest point on(in) sphere relative to point, external point will be clamp to sphere surface,
-    /// internal point's closest point is itself
+    /// \brief an outside point's nearest surface point and normal; an inside point is its own, with a zero direction
     ClosestPoint<T, DIM> closestPointInVolume(const Eigen::Vector<T, DIM> &point) const {
-        Eigen::Vector<T, DIM> q;
-        Eigen::Vector<T, DIM> dir = point - center_;
-        T epi = utils::epsilon<T>();
-        if (dir.isZero(epi) || dir.norm() < (radius_ + epi)) {
-            // internal point
+        if (point.norm() < (radius_ + utils::epsilon<T>())) {
             return ClosestPoint<T, DIM>{point, Eigen::Vector<T, DIM>::Zero()};
         }
-        return ClosestPoint<T, DIM>{center_ + radius_ * dir.normalized(), dir.normalized()};
+        return ClosestPoint<T, DIM>{radius_ * point.normalized(), point.normalized()};
     }
-    /// \brief point to center distance, less than radius is internal sphere, larger than radius is extenal sphere
-    T signedDistance(const Eigen::Vector<T, DIM> &point) const { return (point - center_).norm() - radius_; }
-    /// \brief hx(dir) = max {x.dot(dir), x \in X}
-    SupportVertex<DIM> getSupportVertex(const Eigen::Vector<T, DIM> &dir) const {
-        Eigen::Vector<T, DIM> pos = center_ + (dir.normalized() * radius_);
-        return SupportVertex<DIM>{pos.dot(dir), pos.template cast<double>()};
+    /// \brief negative inside
+    T signedDistance(const Eigen::Vector<T, DIM> &point) const { return point.norm() - radius_; }
+    AxisAlignedBound<T, DIM> aabb() const {
+        return AxisAlignedBound<T, DIM>::fromCenter(Eigen::Vector<T, DIM>::Zero(),
+                                                    Eigen::Vector<T, DIM>::Constant(radius_));
     }
+    SphereBound<T, DIM> sphereBound() const { return SphereBound<T, DIM>(radius_, Eigen::Vector<T, DIM>::Zero()); }
     T radius() const { return radius_; }
-    const Eigen::Vector<T, DIM> &center() const { return center_; }
 
-protected:
-    Eigen::Vector<T, DIM> center_;
+private:
     T radius_;
 };
 

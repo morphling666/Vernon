@@ -33,11 +33,17 @@ struct NodePlane {
     f32 margin{};
 };
 
+/// The frustum's planes face outward; a node plane faces inward, so a point p of the node is inside where
+/// `normal . p + offset >= 0`.
 NodePlane nodePlane(const CullVolume &volume, usize plane, const Eigen::Vector3d &origin, f32 reach) {
-    const Eigen::Vector3f &normal = volume.normals[plane];
-    const f64 offset = volume.offsets[plane] + normal.cast<f64>().dot(origin - volume.origin);
+    const geometry::PlaneSurface3d &outward = volume.frustum.planes[plane];
+    const Eigen::Vector3f normal = (-outward.normal).cast<f32>();
+    const f64 offset = outward.distance - outward.normal.dot(origin);
+    // the f32 normal's rounding moves the plane by at most its error times the reach
+    const f64 rounding = (normal.cast<f64>() + outward.normal).cwiseAbs().sum() * reach;
     const f64 bound = std::abs(offset) + (static_cast<f64>(normal.cwiseAbs().sum()) * reach);
-    return {normal, static_cast<f32>(offset), static_cast<f32>(8.0 * std::numeric_limits<f32>::epsilon() * bound)};
+    return {normal, static_cast<f32>(offset),
+            static_cast<f32>((8.0 * std::numeric_limits<f32>::epsilon() * bound) + rounding)};
 }
 
 u8 volumesOf(u8 classes, const std::vector<CullVolume> &volumes) {
@@ -74,31 +80,34 @@ void cornerDistances(const NodePlane &plane, const std::array<f32, Lanes> &min_x
 
 /// Splits boxes into two groups of at least `min_fill` by the R* split: the axis of least summed margin, then the
 /// distribution of least overlap, then of least area. Returns whether each box goes to the second group.
-template <typename Box> std::vector<bool> rstarSplit(const std::vector<Box> &boxes, u32 min_fill) {
+std::vector<bool> rstarSplit(const std::vector<geometry::AxisAlignedBound3d> &boxes, u32 min_fill) {
     const usize count = boxes.size();
-    const auto margin = [](const Box &box) { return (box.max - box.min).sum(); };
-    const auto overlap = [](const Box &left, const Box &right) {
-        const Eigen::Vector3d extent = left.max.cwiseMin(right.max) - left.min.cwiseMax(right.min);
+    const auto margin = [](const geometry::AxisAlignedBound3d &box) {
+        return (box.maxVertex() - box.minVertex()).sum();
+    };
+    const auto overlap = [](const geometry::AxisAlignedBound3d &left, const geometry::AxisAlignedBound3d &right) {
+        const Eigen::Vector3d extent =
+            left.maxVertex().cwiseMin(right.maxVertex()) - left.minVertex().cwiseMax(right.minVertex());
         return extent.minCoeff() <= 0.0 ? 0.0 : extent.prod();
     };
     std::vector<u32> order(count);
-    std::vector<Box> prefix(count);
-    std::vector<Box> suffix(count);
+    std::vector<geometry::AxisAlignedBound3d> prefix(count);
+    std::vector<geometry::AxisAlignedBound3d> suffix(count);
     const auto sweep = [&](u32 axis, bool by_max) {
         std::iota(order.begin(), order.end(), 0U);
         std::sort(order.begin(), order.end(), [&](u32 left, u32 right) {
-            const f64 a = by_max ? boxes[left].max[axis] : boxes[left].min[axis];
-            const f64 b = by_max ? boxes[right].max[axis] : boxes[right].min[axis];
+            const f64 a = by_max ? boxes[left].maxVertex()[axis] : boxes[left].minVertex()[axis];
+            const f64 b = by_max ? boxes[right].maxVertex()[axis] : boxes[right].minVertex()[axis];
             return a != b ? a < b : left < right;
         });
-        Box running;
+        geometry::AxisAlignedBound3d running;
         for (usize index = 0; index < count; ++index) {
-            running.extend(boxes[order[index]]);
+            running.Union(boxes[order[index]]);
             prefix[index] = running;
         }
-        running = Box{};
+        running = geometry::AxisAlignedBound3d{};
         for (usize index = count; index-- > 0;) {
-            running.extend(boxes[order[index]]);
+            running.Union(boxes[order[index]]);
             suffix[index] = running;
         }
     };
@@ -124,7 +133,7 @@ template <typename Box> std::vector<bool> rstarSplit(const std::vector<Box> &box
         sweep(best_axis, by_max);
         for (usize split = min_fill; split + min_fill <= count; ++split) {
             const f64 shared = overlap(prefix[split - 1], suffix[split]);
-            const f64 area = prefix[split - 1].area() + suffix[split].area();
+            const f64 area = prefix[split - 1].surfaceArea() + suffix[split].surfaceArea();
             if (shared < best_overlap || (shared == best_overlap && area < best_area)) {
                 best_overlap = shared;
                 best_area = area;
@@ -139,22 +148,6 @@ template <typename Box> std::vector<bool> rstarSplit(const std::vector<Box> &box
 
 } // namespace
 
-CullVolume frustumVolume(const Eigen::Matrix4f &view_projection, const Eigen::Vector3d &origin, u8 classes) {
-    const Eigen::Vector4f x = view_projection.row(0);
-    const Eigen::Vector4f y = view_projection.row(1);
-    const Eigen::Vector4f z = view_projection.row(2);
-    const Eigen::Vector4f w = view_projection.row(3);
-    const std::array<Eigen::Vector4f, 6> planes{w + x, w - x, w + y, w - y, w + z, w - z};
-    CullVolume volume;
-    volume.origin = origin;
-    volume.classes = classes;
-    for (usize plane = 0; plane < planes.size(); ++plane) {
-        volume.normals[plane] = planes[plane].head<3>();
-        volume.offsets[plane] = planes[plane].w();
-    }
-    return volume;
-}
-
 struct CullTree::Walk {
     /// The volumes the node may intersect.
     u8 active{};
@@ -162,30 +155,21 @@ struct CullTree::Walk {
     std::array<u8, max_cull_volumes> planes{};
 };
 
-f64 CullTree::Box::area() const {
-    const Eigen::Vector3d extent = (max - min).cwiseMax(0.0);
-    return 2.0 * ((extent.x() * extent.y()) + (extent.y() * extent.z()) + (extent.z() * extent.x()));
-}
-
-CullTree::Box CullTree::entryBox(const ProxyBounds &bounds) {
-    const Eigen::Vector3d extent = bounds.extent.cast<f64>();
-    return {bounds.center - extent, bounds.center + extent};
-}
-
 template <u32 Lanes>
-CullTree::Box CullTree::laneBox(const Columns<Lanes> &lanes, u32 lane, const Eigen::Vector3d &origin) {
+geometry::AxisAlignedBound3d CullTree::laneBox(const Columns<Lanes> &lanes, u32 lane, const Eigen::Vector3d &origin) {
     return {origin + Eigen::Vector3d(lanes.min_x[lane], lanes.min_y[lane], lanes.min_z[lane]),
             origin + Eigen::Vector3d(lanes.max_x[lane], lanes.max_y[lane], lanes.max_z[lane])};
 }
 
 template <u32 Lanes>
-void CullTree::writeLane(Columns<Lanes> &lanes, u32 lane, const Box &box, const Eigen::Vector3d &origin, u8 classes) {
-    lanes.min_x[lane] = roundDown(box.min.x() - origin.x());
-    lanes.min_y[lane] = roundDown(box.min.y() - origin.y());
-    lanes.min_z[lane] = roundDown(box.min.z() - origin.z());
-    lanes.max_x[lane] = roundUp(box.max.x() - origin.x());
-    lanes.max_y[lane] = roundUp(box.max.y() - origin.y());
-    lanes.max_z[lane] = roundUp(box.max.z() - origin.z());
+void CullTree::writeLane(Columns<Lanes> &lanes, u32 lane, const geometry::AxisAlignedBound3d &box,
+                         const Eigen::Vector3d &origin, u8 classes) {
+    lanes.min_x[lane] = roundDown(box.minVertex().x() - origin.x());
+    lanes.min_y[lane] = roundDown(box.minVertex().y() - origin.y());
+    lanes.min_z[lane] = roundDown(box.minVertex().z() - origin.z());
+    lanes.max_x[lane] = roundUp(box.maxVertex().x() - origin.x());
+    lanes.max_y[lane] = roundUp(box.maxVertex().y() - origin.y());
+    lanes.max_z[lane] = roundUp(box.maxVertex().z() - origin.z());
     lanes.classes[lane] = classes;
 }
 
@@ -238,17 +222,17 @@ void CullTree::freeBranch(u32 branch) {
     free_branches_.push_back(branch);
 }
 
-CullTree::Box CullTree::nodeBox(u32 child) const {
-    Box box;
+geometry::AxisAlignedBound3d CullTree::nodeBox(u32 child) const {
+    geometry::AxisAlignedBound3d box;
     if ((child & leaf_bit) != 0) {
         const Leaf &leaf = leaves_[child & ~leaf_bit];
         for (u32 lane = 0; lane < leaf.count; ++lane) {
-            box.extend(laneBox(leaf.lanes, lane, leaf.origin));
+            box.Union(laneBox(leaf.lanes, lane, leaf.origin));
         }
     } else {
         const Branch &branch = branches_[child];
         for (u32 lane = 0; lane < branch.count; ++lane) {
-            box.extend(laneBox(branch.lanes, lane, branch.origin));
+            box.Union(laneBox(branch.lanes, lane, branch.origin));
         }
     }
     return box;
@@ -339,9 +323,9 @@ u32 CullTree::buildNode(std::vector<Entry> &entries, usize first_leaf, u32 leaf_
     const auto bound = [&](usize leaf) { return leaf * total / total_leaves; };
     const usize first = bound(first_leaf);
     const usize end = bound(first_leaf + leaf_count);
-    Box box;
+    geometry::AxisAlignedBound3d box;
     for (usize index = first; index < end; ++index) {
-        box.extend(entryBox(entries[index].bounds));
+        box.Union(entries[index].bounds);
     }
     if (leaf_count == 1) {
         const u32 leaf = allocateLeaf();
@@ -364,17 +348,17 @@ u32 CullTree::buildNode(std::vector<Entry> &entries, usize first_leaf, u32 leaf_
         const usize begin = bound(group_first);
         const usize middle = bound(group_first + left_count);
         const usize stop = bound(group_first + group_count);
-        Box centers;
+        geometry::AxisAlignedBound3d centers;
         for (usize index = begin; index < stop; ++index) {
-            centers.extend({entries[index].bounds.center, entries[index].bounds.center});
+            centers.Union(entries[index].bounds.center());
         }
         Eigen::Index axis = 0;
-        (centers.max - centers.min).maxCoeff(&axis);
+        (centers.maxVertex() - centers.minVertex()).maxCoeff(&axis);
         std::nth_element(
             entries.begin() + static_cast<std::ptrdiff_t>(begin), entries.begin() + static_cast<std::ptrdiff_t>(middle),
             entries.begin() + static_cast<std::ptrdiff_t>(stop), [&](const Entry &left, const Entry &right) {
-                return left.bounds.center[axis] != right.bounds.center[axis]
-                           ? left.bounds.center[axis] < right.bounds.center[axis]
+                return left.bounds.center()[axis] != right.bounds.center()[axis]
+                           ? left.bounds.center()[axis] < right.bounds.center()[axis]
                            : left.id < right.id;
             });
         self(self, group_first, left_count, left_parts);
@@ -397,7 +381,7 @@ u32 CullTree::buildNode(std::vector<Entry> &entries, usize first_leaf, u32 leaf_
 void CullTree::placeInLeaf(u32 leaf, const Entry &entry) {
     Leaf &target = leaves_[leaf];
     const u32 lane = target.count++;
-    writeLane(target.lanes, lane, entryBox(entry.bounds), target.origin, entry.classes);
+    writeLane(target.lanes, lane, entry.bounds, target.origin, entry.classes);
     target.ids[lane] = entry.id;
     entries_[entry.id] = {leaf, lane, entry.bounds, entry.classes};
 }
@@ -412,13 +396,13 @@ void CullTree::insert(const Entry &entry) {
     ++size_;
     if (root_ == npos) {
         const u32 leaf = allocateLeaf();
-        leaves_[leaf].origin = entry.bounds.center;
+        leaves_[leaf].origin = entry.bounds.center();
         placeInLeaf(leaf, entry);
         rewriteReach(leaf | leaf_bit);
         root_ = leaf | leaf_bit;
         return;
     }
-    const u32 leaf = chooseLeaf(entryBox(entry.bounds));
+    const u32 leaf = chooseLeaf(entry.bounds);
     if (leaves_[leaf].count < leaf_capacity) {
         placeInLeaf(leaf, entry);
         refitUp(leaf | leaf_bit);
@@ -427,7 +411,7 @@ void CullTree::insert(const Entry &entry) {
     }
 }
 
-u32 CullTree::chooseLeaf(const Box &box) const {
+u32 CullTree::chooseLeaf(const geometry::AxisAlignedBound3d &box) const {
     u32 node = root_;
     while ((node & leaf_bit) == 0) {
         const Branch &branch = branches_[node];
@@ -435,10 +419,10 @@ u32 CullTree::chooseLeaf(const Box &box) const {
         f64 best_growth = infinity;
         f64 best_area = infinity;
         for (u32 lane = 0; lane < branch.count; ++lane) {
-            Box lane_box = laneBox(branch.lanes, lane, branch.origin);
-            const f64 area = lane_box.area();
-            lane_box.extend(box);
-            const f64 growth = lane_box.area() - area;
+            geometry::AxisAlignedBound3d lane_box = laneBox(branch.lanes, lane, branch.origin);
+            const f64 area = lane_box.surfaceArea();
+            lane_box.Union(box);
+            const f64 growth = lane_box.surfaceArea() - area;
             if (growth < best_growth || (growth == best_growth && area < best_area)) {
                 best = lane;
                 best_growth = growth;
@@ -458,16 +442,16 @@ void CullTree::splitLeaf(u32 leaf, const Entry &extra) {
         members.push_back({id, entries_[id].bounds, entries_[id].classes});
     }
     members.push_back(extra);
-    std::vector<Box> boxes;
+    std::vector<geometry::AxisAlignedBound3d> boxes;
     boxes.reserve(members.size());
     for (const Entry &member : members) {
-        boxes.push_back(entryBox(member.bounds));
+        boxes.push_back(member.bounds);
     }
     const std::vector<bool> second = rstarSplit(boxes, min_leaf_entries);
-    Box first_box;
-    Box second_box;
+    geometry::AxisAlignedBound3d first_box;
+    geometry::AxisAlignedBound3d second_box;
     for (usize index = 0; index < members.size(); ++index) {
-        (second[index] ? second_box : first_box).extend(boxes[index]);
+        (second[index] ? second_box : first_box).Union(boxes[index]);
     }
     const u32 sibling = allocateLeaf();
     Leaf &kept = leaves_[leaf];
@@ -500,8 +484,8 @@ void CullTree::insertChild(u32 branch, u32 child) {
 void CullTree::attachSibling(u32 node, u32 sibling) {
     const u32 parent = parentOf(node);
     if (parent == npos) {
-        Box box = nodeBox(node);
-        box.extend(nodeBox(sibling));
+        geometry::AxisAlignedBound3d box = nodeBox(node);
+        box.Union(nodeBox(sibling));
         const u32 root = allocateBranch();
         branches_[root].origin = box.center();
         insertChild(root, node);
@@ -521,16 +505,16 @@ void CullTree::splitBranch(u32 branch, u32 extra) {
     std::vector<u32> members(branches_[branch].children.begin(),
                              branches_[branch].children.begin() + branches_[branch].count);
     members.push_back(extra);
-    std::vector<Box> boxes;
+    std::vector<geometry::AxisAlignedBound3d> boxes;
     boxes.reserve(members.size());
     for (const u32 member : members) {
         boxes.push_back(nodeBox(member));
     }
     const std::vector<bool> second = rstarSplit(boxes, min_branch_split);
-    Box first_box;
-    Box second_box;
+    geometry::AxisAlignedBound3d first_box;
+    geometry::AxisAlignedBound3d second_box;
     for (usize index = 0; index < members.size(); ++index) {
-        (second[index] ? second_box : first_box).extend(boxes[index]);
+        (second[index] ? second_box : first_box).Union(boxes[index]);
     }
     const u32 sibling = allocateBranch();
     Branch &kept = branches_[branch];
@@ -646,13 +630,13 @@ void CullTree::remove(u32 id) {
     }
 }
 
-void CullTree::move(u32 id, const ProxyBounds &bounds) {
+void CullTree::move(u32 id, const geometry::AxisAlignedBound3d &bounds) {
     if (!contains(id)) {
         utils::raw_panic("a cull tree moves an entry it does not hold");
     }
     const Location location = entries_[id];
     Leaf &leaf = leaves_[location.leaf];
-    writeLane(leaf.lanes, location.lane, entryBox(bounds), leaf.origin, location.classes);
+    writeLane(leaf.lanes, location.lane, bounds, leaf.origin, location.classes);
     entries_[id].bounds = bounds;
     for (const auto *column : {&leaf.lanes.min_x, &leaf.lanes.min_y, &leaf.lanes.min_z, &leaf.lanes.max_x,
                                &leaf.lanes.max_y, &leaf.lanes.max_z}) {
@@ -664,14 +648,15 @@ void CullTree::move(u32 id, const ProxyBounds &bounds) {
     // A move inside the parent lane leaves the ancestors bounding the leaf, if no longer tightly: lanes only stay
     // loose up to a box they once fit exactly, since a move past one refits it.
     const Branch &parent = branches_[leaf.parent];
-    const Box bound = laneBox(parent.lanes, leaf.slot, parent.origin);
-    const Box lane = laneBox(leaf.lanes, location.lane, leaf.origin);
-    if ((lane.min.array() >= bound.min.array()).all() && (lane.max.array() <= bound.max.array()).all()) {
+    const geometry::AxisAlignedBound3d bound = laneBox(parent.lanes, leaf.slot, parent.origin);
+    const geometry::AxisAlignedBound3d lane = laneBox(leaf.lanes, location.lane, leaf.origin);
+    if ((lane.minVertex().array() >= bound.minVertex().array()).all() &&
+        (lane.maxVertex().array() <= bound.maxVertex().array()).all()) {
         return;
     }
-    Box grown = bound;
-    grown.extend(lane);
-    if (grown.area() > 1.25 * bound.area()) {
+    geometry::AxisAlignedBound3d grown = bound;
+    grown.Union(lane);
+    if (grown.surfaceArea() > 1.25 * bound.surfaceArea()) {
         remove(id);
         insert({id, bounds, location.classes});
         return;
@@ -847,11 +832,11 @@ void CullTree::testLeaf(const Leaf &leaf, const Walk &state, const std::vector<C
 
 Result<Unit, std::string> CullTree::validateNode(u32 node, u32 parent, u32 slot, u32 &entries, u32 &nodes) const {
     ++nodes;
-    const auto contains_box = [](const Box &outer, const Box &inner) {
+    const auto contains_box = [](const geometry::AxisAlignedBound3d &outer, const geometry::AxisAlignedBound3d &inner) {
         const auto tolerance = [](f64 value) { return 1.0e-9 * (1.0 + std::abs(value)); };
         for (Eigen::Index axis = 0; axis < 3; ++axis) {
-            if (inner.min[axis] < outer.min[axis] - tolerance(outer.min[axis]) ||
-                inner.max[axis] > outer.max[axis] + tolerance(outer.max[axis])) {
+            if (inner.minVertex()[axis] < outer.minVertex()[axis] - tolerance(outer.minVertex()[axis]) ||
+                inner.maxVertex()[axis] > outer.maxVertex()[axis] + tolerance(outer.maxVertex()[axis])) {
                 return false;
             }
         }
@@ -882,7 +867,7 @@ Result<Unit, std::string> CullTree::validateNode(u32 node, u32 parent, u32 slot,
                 entries_[id].classes != leaf.lanes.classes[lane]) {
                 return Err("cull tree entry locations must match the leaf lanes holding them");
             }
-            if (!contains_box(laneBox(leaf.lanes, lane, leaf.origin), entryBox(entries_[id].bounds))) {
+            if (!contains_box(laneBox(leaf.lanes, lane, leaf.origin), entries_[id].bounds)) {
                 return Err("cull tree leaf lane must contain its entry's bounds");
             }
         }

@@ -50,7 +50,10 @@ TEST(QuickHullTest, SupportVertexClimbsBeyondTheOneRing) {
         points.emplace_back(std::cos(angle), std::sin(angle), 1.0);
     }
     geometry::SurfaceMesh hull = geometry::QuickHull(points).generate();
-    geometry::ConvexHull<double, 3> convex(hull);
+    geometry::ConvexHulld convex(hull);
+    ASSERT_TRUE(convex.validate().is_ok());
+    // the caps' triangles join into two facets, each a ring of every cap point
+    EXPECT_EQ(convex.supportingFace(Eigen::Vector3d::UnitZ()).vertices.size(), static_cast<std::size_t>(sides));
 
     for (int i = 0; i < 2 * sides; ++i) {
         const double angle = 2.0 * EIGEN_PI * (i * 7 % (2 * sides)) / (2 * sides) + 0.01;
@@ -59,6 +62,6 @@ TEST(QuickHullTest, SupportVertexClimbsBeyondTheOneRing) {
         for (const Eigen::Vector3f &position : hull.positions()) {
             expected = std::max(expected, dir.dot(position.cast<double>()));
         }
-        EXPECT_NEAR(convex.getSupportVertex(dir).result, expected, 1e-6) << "direction " << i;
+        EXPECT_NEAR(convex.support(dir).pos.dot(dir), expected, 1e-6) << "direction " << i;
     }
 }

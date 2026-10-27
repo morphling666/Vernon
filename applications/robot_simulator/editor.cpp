@@ -41,13 +41,13 @@ MaterialRef checkerTileMaterial() {
         buildMaterial(material).expect("the checker tile builds"));
 }
 
-/// A static 10 m checker-tiled ground whose top faces +z at `height`, transient.
+/// A static ground plane facing +z at `height`, drawn as a 10 m checker-tiled square, transient.
 void spawnGround(world::World &world, f64 height) {
     const world::Entity ground = spawnPart(world, "ground", world::Entity{}, utils::RigidTransform<f64, 3>{});
     world.set(ground, world::Transient{}).expect("the ground is alive");
     world
-        .set(ground, physics::Collider{geometry::Box3f(Eigen::Vector3f(10, 10, 4),
-                                                       Eigen::Vector3f(0, 0, static_cast<f32>(height) - 2.0F)),
+        .set(ground, physics::Collider{geometry::PlaneSurface3f(Eigen::Vector3f(0, 0, static_cast<f32>(height)),
+                                                                Eigen::Vector3f::UnitZ()),
                                        {}})
         .expect("the ground is alive");
     const auto plane_pose =
@@ -482,7 +482,7 @@ void EditorView::viewport(const Context &world, ui::Ui &ui, const EditorState &s
     ui::ViewportOptions viewport_options;
     viewport_options.overlay = utils::format("fps: {:.0f}", ui.fps());
     viewport_options.pointer_taken = gizmoHoldsMouse();
-    const Option<Eigen::AlignedBox2f> rect = ui.viewport("Visualizer", viewport_.display(), viewport_options);
+    const Option<geometry::AxisAlignedBound2f> rect = ui.viewport("Visualizer", viewport_.display(), viewport_options);
     if (!rect || simulating || selected.empty()) {
         return;
     }

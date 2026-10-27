@@ -77,8 +77,8 @@ void expectSame(const MeshAsset &loaded, const MeshAsset &original) {
     EXPECT_EQ(loaded.geometry.kind, original.geometry.kind);
     EXPECT_EQ(loaded.geometry.usage, original.geometry.usage);
     EXPECT_EQ(loaded.geometry.sections, original.geometry.sections);
-    EXPECT_EQ(loaded.geometry.bounds.min(), original.geometry.bounds.min());
-    EXPECT_EQ(loaded.geometry.bounds.max(), original.geometry.bounds.max());
+    EXPECT_EQ(loaded.geometry.bounds.minVertex(), original.geometry.bounds.minVertex());
+    EXPECT_EQ(loaded.geometry.bounds.maxVertex(), original.geometry.bounds.maxVertex());
     EXPECT_TRUE(drawn(loaded.geometry) == drawn(original.geometry));
     const SurfaceMesh &mesh = *render::geometryMesh(loaded.geometry);
     const SurfaceMesh &source = *render::geometryMesh(original.geometry);

@@ -41,8 +41,8 @@ TEST(ProceduralMeshTest, OnlyRecordsWithoutGeometryAreBuilt) {
     ASSERT_TRUE(world.set(loaded, ProceduralMesh{MeshShape::Sphere, {2.0F}}));
     ASSERT_TRUE(world.set(built.entity(), ProceduralMesh{MeshShape::Sphere, {2.0F}}));
     ASSERT_TRUE(buildProceduralMeshes(world));
-    EXPECT_FLOAT_EQ(Mesh::cast(world, loaded).unwrap().geometry().bounds.max().x(), 2.0F);
-    EXPECT_FLOAT_EQ(built.geometry().bounds.max().x(), 0.5F);
+    EXPECT_FLOAT_EQ(Mesh::cast(world, loaded).unwrap().geometry().bounds.maxVertex().x(), 2.0F);
+    EXPECT_FLOAT_EQ(built.geometry().bounds.maxVertex().x(), 0.5F);
 
     const world::Entity broken = world.create();
     ASSERT_TRUE(world.set(broken, ProceduralMesh{MeshShape::Sphere, {}}));

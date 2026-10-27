@@ -19,15 +19,23 @@ using Entries = std::map<u32, CullTree::Entry>;
 
 /// The f64 signed distance, in meters, of the bounds' corner furthest along each plane, at the plane that cuts the
 /// most.
-f64 exactDistance(const CullVolume &volume, const ProxyBounds &bounds) {
+f64 exactDistance(const CullVolume &volume, const geometry::AxisAlignedBound3d &bounds) {
     f64 worst = std::numeric_limits<f64>::infinity();
-    for (usize plane = 0; plane < 6; ++plane) {
-        const Eigen::Vector3d normal = volume.normals[plane].cast<f64>();
-        const f64 distance = normal.dot(bounds.center - volume.origin) +
-                             normal.cwiseAbs().dot(bounds.extent.cast<f64>()) + volume.offsets[plane];
-        worst = std::min(worst, distance / normal.norm());
+    for (const geometry::PlaneSurface3d &plane : volume.frustum.planes) {
+        const f64 distance =
+            plane.distance - plane.normal.dot(bounds.center()) + plane.normal.cwiseAbs().dot(bounds.halfExtent());
+        worst = std::min(worst, distance / plane.normal.norm());
     }
     return worst;
+}
+
+geometry::AxisAlignedBound3d box(const Eigen::Vector3d &center, const Eigen::Vector3d &half_extent) {
+    return geometry::AxisAlignedBound3d::fromCenter(center, half_extent);
+}
+
+/// The frustum of a view-projection that maps positions relative to `origin`.
+CullVolume viewVolume(const Eigen::Matrix4f &view_projection, const Eigen::Vector3d &origin, u8 classes) {
+    return {geometry::Frustum3d::fromViewProjection(view_projection.cast<f64>()).translated(origin), classes};
 }
 
 /// Checks that every list of `visible` reports each entry the exact test puts more than `tolerance` inside its volume,
@@ -79,11 +87,10 @@ protected:
     }
 
     /// Mostly small boxes with a few large ones, so leaves and branches overlap the way scene bounds do.
-    ProxyBounds bounds(const Eigen::Vector3d &center, f64 half_size) {
+    geometry::AxisAlignedBound3d bounds(const Eigen::Vector3d &center, f64 half_size) {
         const f64 size = uniform(0.0, 1.0) < 0.05 ? uniform(5.0, 40.0) : uniform(0.05, 3.0);
-        return {point(center, half_size),
-                Eigen::Vector3f(static_cast<f32>(size * uniform(0.2, 1.0)), static_cast<f32>(size * uniform(0.2, 1.0)),
-                                static_cast<f32>(size * uniform(0.2, 1.0)))};
+        const Eigen::Vector3d at = point(center, half_size);
+        return box(at, Eigen::Vector3d(size * uniform(0.2, 1.0), size * uniform(0.2, 1.0), size * uniform(0.2, 1.0)));
     }
 
     u8 classes() { return static_cast<u8>(1U + (random_() % 3U)); }
@@ -101,7 +108,7 @@ protected:
         const Eigen::Matrix4f projection =
             perspective(static_cast<f32>(uniform(0.5, 1.6)), static_cast<f32>(uniform(0.5, 2.0)), 0.1F,
                         static_cast<f32>(uniform(20.0, 300.0)));
-        return frustumVolume(projection * view, point(center, half_size), volume_classes);
+        return viewVolume(projection * view, point(center, half_size), volume_classes);
     }
 
     std::mt19937 random_{7};
@@ -147,13 +154,13 @@ TEST_F(CullTreeTest, RandomEditsKeepTheTreeValidAndItsCullsExact) {
             entries.erase(id);
             operation = "remove";
         } else if (choice < 7) {
-            ProxyBounds moved = entries[id].bounds;
-            moved.center = point(moved.center, 2.0);
+            geometry::AxisAlignedBound3d moved = entries[id].bounds;
+            moved = box(point(moved.center(), 2.0), moved.halfExtent());
             tree.move(id, moved);
             entries[id].bounds = moved;
             operation = "nudge";
         } else if (choice < 9) {
-            const ProxyBounds moved = bounds(center, 150.0);
+            const geometry::AxisAlignedBound3d moved = bounds(center, 150.0);
             tree.move(id, moved);
             entries[id].bounds = moved;
             operation = "teleport";
@@ -202,15 +209,15 @@ TEST_F(CullTreeTest, NodesInsideAVolumeAreReportedWithoutTestingTheirEntries) {
     Entries entries;
     for (u32 id = 0; id < 4096; ++id) {
         const CullTree::Entry entry{id,
-                                    {point(Eigen::Vector3d(0.0, 0.0, -100.0), 20.0), Eigen::Vector3f::Constant(0.1F)},
+                                    box(point(Eigen::Vector3d(0.0, 0.0, -100.0), 20.0), Eigen::Vector3d::Constant(0.1)),
                                     static_cast<u8>(1U + (id % 2U))};
         built.push_back(entry);
         entries[id] = entry;
     }
     CullTree tree;
     tree.build(built);
-    const CullVolume all = frustumVolume(perspective(1.5F, 1.0F, 0.1F, 1000.0F), Eigen::Vector3d::Zero(), 3);
-    const CullVolume odd = frustumVolume(perspective(1.5F, 1.0F, 0.1F, 1000.0F), Eigen::Vector3d::Zero(), 2);
+    const CullVolume all = viewVolume(perspective(1.5F, 1.0F, 0.1F, 1000.0F), Eigen::Vector3d::Zero(), 3);
+    const CullVolume odd = viewVolume(perspective(1.5F, 1.0F, 0.1F, 1000.0F), Eigen::Vector3d::Zero(), 2);
     CullLists visible;
     auto culled = tree.cull({all, odd}, visible);
     ASSERT_TRUE(culled) << culled.unwrap_err();
@@ -223,7 +230,7 @@ TEST_F(CullTreeTest, NodesInsideAVolumeAreReportedWithoutTestingTheirEntries) {
     // Half the entries lie left of the camera's view: only leaves cut by its left plane test their entries.
     Eigen::Matrix4f view = Eigen::Matrix4f::Identity();
     view.topLeftCorner<3, 3>() = Eigen::AngleAxisf(0.75F, Eigen::Vector3f::UnitY()).toRotationMatrix().transpose();
-    const CullVolume half = frustumVolume(perspective(1.5F, 1.0F, 0.1F, 1000.0F) * view, Eigen::Vector3d::Zero(), 3);
+    const CullVolume half = viewVolume(perspective(1.5F, 1.0F, 0.1F, 1000.0F) * view, Eigen::Vector3d::Zero(), 3);
     CullLists half_visible;
     culled = tree.cull({half}, half_visible);
     ASSERT_TRUE(culled) << culled.unwrap_err();
@@ -237,14 +244,14 @@ TEST_F(CullTreeTest, PlanetScaleBoundsCullAtCentimeterBoxes) {
     std::vector<CullTree::Entry> built;
     Entries entries;
     for (u32 id = 0; id < 3000; ++id) {
-        const CullTree::Entry entry{id, {point(surface, 60.0), Eigen::Vector3f::Constant(0.01F)}, 1};
+        const CullTree::Entry entry{id, box(point(surface, 60.0), Eigen::Vector3d::Constant(0.01)), 1};
         built.push_back(entry);
         entries[id] = entry;
     }
     CullTree tree;
     tree.build(built);
     for (u32 id = 3000; id < 3500; ++id) {
-        const CullTree::Entry entry{id, {point(surface, 60.0), Eigen::Vector3f::Constant(0.01F)}, 1};
+        const CullTree::Entry entry{id, box(point(surface, 60.0), Eigen::Vector3d::Constant(0.01)), 1};
         tree.insert(entry);
         entries[id] = entry;
     }
@@ -257,9 +264,9 @@ TEST_F(CullTreeTest, PlanetScaleBoundsCullAtCentimeterBoxes) {
 
 TEST_F(CullTreeTest, CullsRejectMoreVolumesThanTheyTrack) {
     CullTree tree;
-    tree.insert({0, {Eigen::Vector3d::Zero(), Eigen::Vector3f::Ones()}, 1});
-    const std::vector<CullVolume> volumes(
-        max_cull_volumes + 1, frustumVolume(perspective(1.0F, 1.0F, 0.1F, 10.0F), Eigen::Vector3d::Zero(), 1));
+    tree.insert({0, box(Eigen::Vector3d::Zero(), Eigen::Vector3d::Ones()), 1});
+    const std::vector<CullVolume> volumes(max_cull_volumes + 1,
+                                          viewVolume(perspective(1.0F, 1.0F, 0.1F, 10.0F), Eigen::Vector3d::Zero(), 1));
     CullLists visible;
     EXPECT_FALSE(tree.cull(volumes, visible));
     EXPECT_FALSE(tree.cullFlat(volumes, visible));

@@ -344,11 +344,27 @@ wind the way its faces do and the tangent frame is right-handed.
 
 ## Convex decomposition
 
-`ConvexDecomposition` runs V-HACD 4 on the points and `faceTriangles` of a
-SurfaceMesh and turns each hull's points into a SurfaceMesh with
-`QuickHull`, so physics consumes the same type every other producer emits. V-HACD's own hull triangles are not used: QuickHull
-gives polygonal hull faces and a manifold result `validate()` accepts. A
-mesh without faces, or one V-HACD yields no hull for, is an error.
+`convexDecompose(mesh, options)` turns a SurfaceMesh into the validated
+`ConvexHullf` pieces a collider holds, so no caller rebuilds or rechecks
+hulls. The options are only those with a collision meaning; V-HACD's other
+knobs (fill mode, shrink-wrap, recursion depth, edge length) keep its
+defaults, and options out of V-HACD's ranges are an error rather than
+undefined.
+
+- **One tolerance decides both splits.** A closed mesh filling all but
+  `max_volume_error` (default 0.1) of its hull is that hull, without
+  voxelizing; otherwise V-HACD 4 runs with the same value as its own
+  stopping error, so a piece it keeps whole would also have been kept whole
+  here. Defaults: 16 pieces, 100000 voxels, 64 points a piece.
+- **Only closed meshes reach V-HACD.** An open mesh encloses no volume to
+  compare, and V-HACD's flood fill leaks through holes, so it is its hull.
+- **A flat mesh is thickened only on request.** When the hull bounds no
+  volume and `min_thickness` is set, the points are spread to it along the
+  principal axes thinner than it, and the result says so; a solid hull is
+  never spread, however thin.
+- V-HACD's own triangles are not used: each piece's points go through
+  `QuickHull`, whose triangles `ConvexHull` joins into facets, and pieces
+  that bound no volume (V-HACD slivers) are dropped.
 
 ## Discrete exterior calculus
 
@@ -360,10 +376,27 @@ implicitly.
 
 ## Convex hull support function
 
-`ConvexHull::getSupportVertex` hill-climbs over point neighbours through the
-hull mesh's `RadialEdgeAdjacency`, starting from the previous support point; on a convex polytope a local maximum of
-the dot product is the global one. The BMesh version never moved to the
-better neighbour, so it only searched the one-ring of its starting vertex.
+`ConvexHull::support` hill-climbs from point 0 over the hull's compressed
+point adjacency, moving while a neighbour lies farther along the direction;
+on a convex polytope a local maximum of the dot product is the global one.
+
+## Convex hull facets
+
+- **Face normals are summed in double** over each face's fan, from the points
+  the hull stores. A hull over a finely sampled outline (a glider fin: a
+  plate millimetres thick under a curved rim) has sliver faces, and a float
+  cross product tilts their normals by 1e-4, putting hull points outside
+  their own planes.
+- **Coplanar faces join into facets by distance, not angle.** Two face sets
+  join across an edge when every point of the absorbed set lies within
+  1e-5 of the hull's size (at least 1) of the surviving root face's plane;
+  `validate()` checks facets against ten times that. An angle threshold let
+  a gently curved rim chain into a facet millimetres out of plane, and
+  rejected tiny faces that are flat within tolerance at any angle.
+- A feature inside a facet is the facet's first face, so a box-shaped hull
+  names the same faces a box does, and its supporting face is the whole
+  facet polygon: QuickHull triangulates, and a triangle would clip a
+  resting box to 3 points.
 
 ## Mesh operators and requirement resolution
 
@@ -483,3 +516,104 @@ that hold a source, with one source per component pinned in the Poisson
 system; distances are shifted so the nearest source is 0, and other
 components get +infinity. Points are always dense, so the operators are
 built on the mesh itself and distances index its points directly.
+
+## Bounds and convex collision
+
+- **Bounds are standalone value types.** `AxisAlignedBound` stores its two
+  corners only and `SphereBound` its center and radius; neither derives from
+  a shape. They are the bound type everywhere (BVH, culling, UI rects);
+  `Eigen::AlignedBox` is not used beside them.
+- **Shapes are local; a collider is a shape plus a pose.** Sphere, box,
+  capsule, cylinder and convex hull are centered in their own frame with no
+  placement inside them, and triangle mesh, heightmap and plane are in
+  their own frame too. `collide(a, pose_a, b, pose_b)` and
+  `contacts(a, pose_a, b, pose_b, max_distance)` take rigid poses and work
+  in A's frame in double through `RelativePose` (B's rotation and
+  translation relative to A), so world coordinates far from the origin
+  never meet float shape data, and results map back through `pose_a`.
+  Baking a placement into each shape duplicated the transform in every
+  shape type and made moving a body rebuild its shapes.
+- **No collider classes or dispatch table.** The pair functions are free
+  overloads: sphere and capsule pairs have closed forms in
+  `collision/*_vs_*.hpp`, a plane against a convex shape uses its support,
+  and every other convex pair (box-box included) goes through
+  `convexCollision`. Callers that hold a variant visit it, and the overload
+  set is the dispatch.
+- **One `CollisionResult`.** `normal` is the unit direction A moves to
+  separate (from B toward A), `distance` is negative when overlapping, and
+  `witness_b = witness_a - distance * normal` in both cases. Each side carries
+  an optional `Feature` (vertex, edge or face plus its id), so a contact
+  tells vertex-face from edge-edge. Smooth shapes report none.
+- **Feature ids are the polytope's own numbering.** A box corner is the bit
+  mask of its positive local axes; an edge runs along axis a and is
+  a * 2^(DIM-1) plus the other corner bits packed in axis order; a 3D face is
+  2a + side. A hull uses its mesh's point, edge and face indices, a feature
+  inside a facet being the facet's first face. A feature
+  is the smallest one holding the support vertices that carry weight in the
+  final simplex.
+- **GJK** (Gilbert, Johnson and Keerthi 1988) uses the signed-volume distance
+  subalgorithm (Montanari, Petrinic and Barbieri 2017): barycentric weights
+  from signed areas or volumes, and only the faces opposite non-positive
+  weights are searched. The simplex is a fixed array. GJK runs in double for
+  float shapes. It stops when the support no longer improves by 1e-12
+  relatively, on a repeated point, or when a step fails to get nearer (it
+  keeps the previous simplex). It reports overlap when the nearest point is
+  within 1e-9 of the size of the Minkowski difference, or when the simplex
+  fills the space.
+- **Margins.** A sphere is a point core grown by its radius and a capsule a
+  segment core, so GJK and EPA see only polytopes, and the margins are
+  subtracted from the core distance afterwards.
+- **EPA** (van den Bergen 2001) keeps a convex polytope by removing every
+  facet the new support point sees and joining the rim of the hole to it. It
+  stops when the support gains less than 1e-9 of the size along the nearest
+  facet's normal, or when rounding would leave the origin outside a new facet
+  (then it keeps the previous facet). Only EPA's normal and depth are used. In
+  a flat face of A - B, the nearest facet is one triangle of that face, which
+  need not hold the origin's projection, so weights on it give wrong
+  witnesses. Instead, A is moved along the normal by the depth plus 1e-3 of
+  the size, and GJK on the separated pair gives the deepest points and
+  their features: moving along a face normal keeps the nearest point on the
+  same face.
+- **Flat A - B.** When the overlapping simplex cannot grow to full
+  dimension, the sets only touch: the distance is 0 (before margins) and
+  the normal is the direction across the flat difference.
+
+## Contact manifolds
+
+- **Up to four points per manifold, from clipping the supporting faces.**
+  The deepest contact of a convex pair gives the normal; each shape's
+  supporting face along it (a polygon, segment or point) is found in A's
+  frame, the face more aligned with the normal is the reference, and
+  Sutherland-Hodgman clipping of the other against its side planes gives
+  the candidates, projected onto the reference plane. Points within
+  `max_distance` are kept, each with its geometric feature on both sides.
+  The deepest contact joins them when none reaches as deep. A one-point
+  manifold cannot hold a box flat, and the solver uses every point.
+- **Reduction** keeps the deepest point, the one farthest from it, and the
+  points spanning the largest area on either side of the line between
+  them (Jolt's `PruneContactPoints`, without its rotation weighting).
+- **Surfaces are one-sided and made of triangles.** A triangle mesh and a
+  heightmap (Z-up, rows along y, columns along x) test B against every
+  triangle whose bound meets B's, and each triangle carries an active bit
+  per edge: an edge is active when it is a border or its faces bend
+  convexly by more than acos(0.996) (Jolt's active edges), and a vertex
+  when either edge of the triangle meeting it is. A
+  contact on an inactive feature takes the triangle's outward normal and
+  is measured from B's deepest point along it, so a box sliding across
+  coplanar triangles never catches on the shared edge. Manifolds whose
+  normals agree within 0.9998 merge, keeping shared points once.
+- **Non-convex shapes are static.** Plane, triangle mesh and heightmap
+  meet only convex shapes: concave against concave has no contacts.
+
+## Bound tree
+
+`BoundTree` is a static BVH over item bounds: binary, split by the surface
+area heuristic over 12 centroid bins, at most 4 items per leaf, nodes stored
+depth first so the first child follows its parent. Physics rebuilds it from
+the colliders' world bounds every step and queries each bound; unbounded
+planes are tested against every bounded collider. Against the render
+`CullTree` (a dynamic 8-wide R-tree with 64-entry leaves, queried 8 boxes per
+walk), building took the same time and box queries were 3 to 10 times
+faster for 200 to 20000 boxes, sparse or dense, so the broadphase uses the
+static tree. `CullTree` keeps culling, where entries persist across frames
+and volumes are frusta.

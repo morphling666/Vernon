@@ -1,5 +1,6 @@
 #include "geometry/algorithm/bijective_parameterization.h"
 #include "geometry/algorithm/unwrap_uvs.h"
+#include "geometry/common/bound.hpp"
 #include "mesh_fixtures.h"
 #include <gtest/gtest.h>
 
@@ -159,7 +160,7 @@ TEST(UnwrapUVsTest, PacksSeparateChartsWithoutOverlapInsideTheUnitSquare) {
     ASSERT_TRUE(unwrap(mesh));
 
     const auto &uv0 = mesh.attributes().get(attributes::uv0).unwrap().get();
-    std::array<Eigen::AlignedBox2f, 2> boxes;
+    std::array<geometry::AxisAlignedBound2f, 2> boxes;
     std::array<f64, 2> areas{0.0, 0.0};
     for (FaceIndex face : mesh.faces()) {
         const usize chart = mesh.cornerPoint(mesh.faceFirst(face)).value >= first_chart_points ? 1 : 0;
@@ -171,10 +172,10 @@ TEST(UnwrapUVsTest, PacksSeparateChartsWithoutOverlapInsideTheUnitSquare) {
         for (CornerIndex corner : corners) {
             EXPECT_GE(uv0[corner.value].minCoeff(), 0.0F);
             EXPECT_LE(uv0[corner.value].maxCoeff(), 1.0F + 1e-6F);
-            boxes[chart].extend(uv0[corner.value]);
+            boxes[chart].Union(Eigen::Vector2f(uv0[corner.value]));
         }
     }
-    EXPECT_FALSE(boxes[0].intersects(boxes[1]));
+    EXPECT_FALSE(boxes[0].boundIntersection(boxes[1]));
     EXPECT_NEAR(areas[1] / areas[0], 4.0, 1e-2);
 }
 

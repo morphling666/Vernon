@@ -21,6 +21,9 @@ inline constexpr std::string_view robot_manifest_suffix = ".robot.json";
 /// (a floating base) or a fixed one.
 struct RobotOptions {
     JointType base{JointType::Free};
+    /// A link with visuals but no collision collides with its visuals' geometry. URDF leaves a link out of contact by
+    /// giving it no collision, so this is for robots described by their visuals alone.
+    bool collision_from_visuals{false};
 };
 
 /// Drives the revolute and prismatic joints whose whole names match `joints`, an ECMAScript regular expression, with

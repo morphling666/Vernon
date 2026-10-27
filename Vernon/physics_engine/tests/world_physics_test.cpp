@@ -98,8 +98,9 @@ TEST_F(WorldPhysicsTest, OverlappingBodiesTouchAlongTheNormalSeparatingThem) {
     EXPECT_EQ(contact.body_a.value_or(Entity{}), contact.collider_a);
     EXPECT_EQ(contact.body_b.value_or(Entity{}), contact.collider_b);
     const Eigen::Vector3d b_to_a = (pose(contact.collider_a).translation() - pose(contact.collider_b).translation());
-    EXPECT_GT(contact.result.contact->normal.cast<f64>().dot(b_to_a), 0.0);
-    EXPECT_NEAR(contact.result.contact->penetration, 0.2, 1e-5);
+    EXPECT_GT(contact.manifold.normal.dot(b_to_a), 0.0);
+    ASSERT_EQ(contact.manifold.points.size(), 1u);
+    EXPECT_NEAR(contact.manifold.deepest(), -0.2, 1e-5);
 }
 
 TEST_F(WorldPhysicsTest, AColliderMovesWithTheBodyAboveItAndAStaticOneWithNone) {
@@ -194,6 +195,82 @@ TEST_F(WorldPhysicsTest, ABallComesToRestOnStaticGround) {
     EXPECT_LT(world_.get<RigidMotion>(ball)->get().linear_velocity.norm(), 0.1);
 }
 
+TEST_F(WorldPhysicsTest, ABoxTouchesTheGroundAtItsFourCorners) {
+    collide(place(Eigen::Vector3d(0.0, 0.0, -0.5)), geometry::Box3f(Eigen::Vector3f(10.0f, 10.0f, 1.0f)));
+    collide(rigidBody(Eigen::Vector3d(0.0, 0.0, 0.49)), geometry::Box3f(Eigen::Vector3f::Ones()));
+
+    const std::vector<ColliderContact> found = contacts();
+    ASSERT_EQ(found.size(), 1u);
+    EXPECT_EQ(found.front().manifold.points.size(), 4u);
+}
+
+TEST_F(WorldPhysicsTest, AHeightmapOrMeshOrPlaneOnABodyIsAnError) {
+    const Entity body = rigidBody(Eigen::Vector3d::Zero());
+    collide(body, geometry::Heightmapf(Eigen::MatrixXf::Zero(2, 2), Eigen::Vector2f::Ones()));
+    EXPECT_TRUE(detectContacts(world_).is_err());
+}
+
+/// Drops a unit cube 1 cm onto `ground` and lets it settle: it must come to rest flat on its face, not rock on a
+/// corner.
+class RestingBoxTest : public WorldPhysicsTest {
+protected:
+    void expectRestsFlat(ColliderShape ground, const Eigen::Vector3d &ground_at, ColliderShape shape, f64 rest_height) {
+        collide(place(ground_at), std::move(ground));
+        const Entity box = rigidBody(Eigen::Vector3d(0.0, 0.0, rest_height + 0.01));
+        world_.write<BodyInertia>(box)->get().rotational = Eigen::Matrix3d::Identity() / 6.0;
+        collide(box, std::move(shape));
+        for (int i = 0; i < 200; ++i) {
+            step(0.01);
+        }
+        EXPECT_NEAR(pose(box).translation().z(), rest_height, 0.01);
+        EXPECT_TRUE(pose(box).linear().isApprox(Eigen::Matrix3d::Identity(), 1e-3)) << pose(box).linear();
+        EXPECT_LT(world_.get<RigidMotion>(box)->get().linear_velocity.norm(), 0.05);
+        EXPECT_LT(world_.get<RigidMotion>(box)->get().angular_velocity.norm(), 0.05);
+    }
+};
+
+TEST_F(RestingBoxTest, OnABox) {
+    expectRestsFlat(geometry::Box3f(Eigen::Vector3f(10.0f, 10.0f, 1.0f)), Eigen::Vector3d(0.0, 0.0, -0.5),
+                    geometry::Box3f(Eigen::Vector3f::Ones()), 0.5);
+}
+
+TEST_F(RestingBoxTest, OnAPlane) {
+    expectRestsFlat(geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()),
+                    Eigen::Vector3d::Zero(), geometry::Box3f(Eigen::Vector3f::Ones()), 0.5);
+}
+
+TEST_F(RestingBoxTest, OnAHeightmapAcrossItsCells) {
+    // 0.25 m cells: the box's face spans many triangles and their flat edges, none of which may tip it
+    expectRestsFlat(geometry::Heightmapf(Eigen::MatrixXf::Zero(21, 21), Eigen::Vector2f::Constant(0.25f)),
+                    Eigen::Vector3d(0.1, 0.05, 0.0), geometry::Box3f(Eigen::Vector3f::Ones()), 0.5);
+}
+
+TEST_F(RestingBoxTest, OnATriangleMesh) {
+    std::vector<Eigen::Vector3f> positions;
+    std::vector<geometry::PointIndex> corners;
+    for (int row = 0; row <= 4; ++row) {
+        for (int col = 0; col <= 4; ++col) {
+            positions.emplace_back(static_cast<f32>(col) - 2.0f, static_cast<f32>(row) - 2.0f, 0.0f);
+        }
+    }
+    for (u32 row = 0; row < 4; ++row) {
+        for (u32 col = 0; col < 4; ++col) {
+            const u32 corner = row * 5 + col;
+            for (const u32 point : {corner, corner + 1, corner + 6, corner + 5}) {
+                corners.emplace_back(point);
+            }
+        }
+    }
+    auto mesh = geometry::SurfaceMesh::fromPolygons(positions, std::vector<u32>(16, 4), corners);
+    ASSERT_TRUE(mesh);
+    expectRestsFlat(geometry::TriangleMeshf(std::move(mesh).unwrap()), Eigen::Vector3d(0.3, 0.2, 0.0),
+                    geometry::Box3f(Eigen::Vector3f::Ones()), 0.5);
+}
+
+TEST_F(RestingBoxTest, ACylinderStandsOnItsCap) {
+    expectRestsFlat(geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()),
+                    Eigen::Vector3d::Zero(), geometry::Cylinderf(1.0f, 0.4f), 0.5);
+}
 TEST_F(WorldPhysicsTest, FrictionTurnsASlidingBallToRolling) {
     collide(place(Eigen::Vector3d(0.0, 0.0, -0.5)), geometry::Box3f(Eigen::Vector3f(10.0f, 10.0f, 1.0f)));
     // A solid ball: 2/5 m r^2 is the 0.1 m `rigidBody` gives it.

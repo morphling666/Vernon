@@ -37,50 +37,26 @@ public:
         HyperPlane<T, DIM>::distance = HyperPlane<T, DIM>::normal.dot(point);
     }
 
+    /// \brief Contain when the volume lies wholly on the negative side, Disjoint when wholly on the positive side.
     ShapeRelation checkRelation(const AxisAlignedBound<T, DIM> &box) const {
-        const Eigen::Vector<T, DIM> &center = box.center();
-        // Calculate half-extents (distance from center to max vertex)
-        Eigen::Vector<T, DIM> extents = box.maxVertex() - box.center();
-        // Calculate projection radius: sum of extents projected onto plane normal
-        // This gives the maximum distance from center to any box vertex along the normal
-        T r = 0;
-        for (int i = 0; i < DIM; ++i) {
-            r += extents(i) * std::abs(HyperPlane<T, DIM>::normal(i));
-        }
-
-        T dist = HyperPlane<T, DIM>::signedDistance(center);
-        // If |dist| <= r, the box intersects the plane
-        if (std::abs(dist) <= r) {
-            return ShapeRelation::Intersect;
-        } else if (dist > r) {
-            // If dist > r, box is entirely on positive side (Disjoint from plane's perspective)
-            return ShapeRelation::Disjoint;
-        }
-        // If dist < -r, box is entirely on negative side (Contain - plane contains box on negative side)
-        return ShapeRelation::Contain;
+        const T reach = box.halfExtent().dot(HyperPlane<T, DIM>::normal.cwiseAbs());
+        return relation(offset(box.center()), reach);
     }
     ShapeRelation checkRelation(const SphereBound<T, DIM> &sphere) const {
-        const Eigen::Vector<T, DIM> &center = sphere.center();
-        T radius = sphere.radius();
-        T dist = HyperPlane<T, DIM>::signedDistance(center);
-        // If |dist| <= r, the sphere intersects the plane
-        if (std::abs(dist) <= radius) {
-            return ShapeRelation::Intersect;
-        } else if (dist > radius) {
-            // If dist > r, sphere is entirely on positive side (Disjoint from plane's perspective)
-            return ShapeRelation::Disjoint;
-        }
-        // If dist < -r, sphere is entirely on negative side (Contain - plane contains sphere on negative side)
-        return ShapeRelation::Contain;
+        return relation(offset(sphere.center()), sphere.radius() * HyperPlane<T, DIM>::normal.norm());
     }
-    ShapeRelation checkRelation(const Eigen::Vector<T, DIM> &position) const {
-        T dist = HyperPlane<T, DIM>::signedDistance(position);
-        if (dist < 0) {
-            return ShapeRelation::Contain;
-        } else if (dist > 0) {
+    ShapeRelation checkRelation(const Eigen::Vector<T, DIM> &position) const { return relation(offset(position), 0); }
+
+private:
+    /// \brief the signed distance scaled by the normal's length
+    T offset(const Eigen::Vector<T, DIM> &point) const {
+        return HyperPlane<T, DIM>::normal.dot(point) - HyperPlane<T, DIM>::distance;
+    }
+    static ShapeRelation relation(T offset, T reach) {
+        if (offset > reach) {
             return ShapeRelation::Disjoint;
         }
-        return ShapeRelation::Intersect;
+        return offset < -reach ? ShapeRelation::Contain : ShapeRelation::Intersect;
     }
 };
 

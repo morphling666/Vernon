@@ -1,3 +1,4 @@
+#include "geometry/algorithm/quick_hull.h"
 #include "physics_engine/articulation.h"
 #include "physics_engine/physics_assets.h"
 #include "physics_engine/physics_traits.h"
@@ -60,11 +61,12 @@ ColliderAsset thighCollider() {
 
 ColliderAsset footCollider() { return {{{geometry::Box3f(Eigen::Vector3f(0.2F, 0.1F, 0.05F)), Rigid{}, none}}}; }
 
-/// A box turned about z within its shape and turned about y by its pose.
+/// A box its pose turns about y, then about z, and raises off its node.
 ColliderAsset crateCollider() {
-    const Eigen::Matrix3f turned = Eigen::AngleAxisf(0.3F, Eigen::Vector3f::UnitZ()).toRotationMatrix();
-    return {{{geometry::Box3f(Eigen::Vector3f(0.4F, 0.3F, 0.2F), Eigen::Vector3f(0.0F, 0.0F, 0.1F), turned),
-              pose(0.1, Eigen::Vector3d::UnitY(), {0.05, 0.0, 0.0}), none}}};
+    return {
+        {{geometry::Box3f(Eigen::Vector3f(0.4F, 0.3F, 0.2F)),
+          pose(0.1, Eigen::Vector3d::UnitY(), {0.05, 0.0, 0.0}) * pose(0.3, Eigen::Vector3d::UnitZ(), {0.0, 0.0, 0.1}),
+          none}}};
 }
 
 constexpr f64 crate_density = 500.0;
@@ -234,17 +236,11 @@ bool inside(const Shape &shape, const Eigen::Vector3d &world_point) {
     return std::visit(
         [&](const auto &value) {
             using Kind = std::decay_t<decltype(value)>;
-            if constexpr (std::is_same_v<Kind, geometry::Sphere3f>) {
-                return (point - value.center().template cast<f64>()).norm() <= value.radius();
-            } else if constexpr (std::is_same_v<Kind, geometry::Box3f>) {
-                const Eigen::Vector3d local =
-                    value.orient().template cast<f64>().transpose() * (point - value.center().template cast<f64>());
-                return (local.cwiseAbs().array() <= value.size().template cast<f64>().array() / 2.0).all();
+            if constexpr (std::is_same_v<Kind, geometry::Sphere3f> || std::is_same_v<Kind, geometry::Box3f> ||
+                          std::is_same_v<Kind, geometry::Capsule3f> || std::is_same_v<Kind, geometry::Cylinderf>) {
+                return value.contain(point.cast<f32>(), 0.0F);
             } else {
-                const Eigen::Vector3d start = value.startPoint().template cast<f64>();
-                const Eigen::Vector3d axis = value.endPoint().template cast<f64>() - start;
-                const f64 along = std::clamp((point - start).dot(axis) / axis.squaredNorm(), 0.0, 1.0);
-                return (point - start - along * axis).norm() <= value.radius();
+                return false;
             }
         },
         shape.shape);
@@ -279,14 +275,16 @@ BodyInertia voxelInertia(f64 density, const std::vector<Shape> &shapes, f64 exte
 }
 
 TEST(FillInertiaTest, DensityFillsEachShapeWherePosesPutThem) {
-    const Eigen::Matrix3f turned = Eigen::AngleAxisf(0.7F, Eigen::Vector3f(1.0F, 1.0F, 0.0F).normalized()).matrix();
     const std::vector<Shape> shapes = {
-        {geometry::Sphere3f(0.12F, Eigen::Vector3f(0.0F, 0.1F, 0.0F)),
-         pose(0.0, Eigen::Vector3d::UnitX(), {0.3, 0.0, 0.0}), none},
-        {geometry::Box3f(Eigen::Vector3f(0.3F, 0.2F, 0.1F), Eigen::Vector3f(0.0F, 0.0F, 0.05F), turned),
-         pose(0.5, Eigen::Vector3d::UnitZ(), {-0.25, 0.0, 0.2}), none},
-        {geometry::Capsule3f(Eigen::Vector3f(0.0F, -0.1F, 0.0F), Eigen::Vector3f(0.0F, 0.1F, 0.0F), 0.1F),
-         pose(0.6, Eigen::Vector3d::UnitX(), {0.0, -0.05, -0.3}), none}};
+        {geometry::Sphere3f(0.12F), pose(0.0, Eigen::Vector3d::UnitX(), {0.3, 0.1, 0.0}), none},
+        {geometry::Box3f(Eigen::Vector3f(0.3F, 0.2F, 0.1F)),
+         pose(0.5, Eigen::Vector3d::UnitZ(), {-0.25, 0.0, 0.2}) *
+             pose(0.7, Eigen::Vector3d(1.0, 1.0, 0.0).normalized(), {0.0, 0.0, 0.05}),
+         none},
+        {geometry::Capsule3f(0.2F, 0.1F),
+         pose(0.6, Eigen::Vector3d::UnitX(), {0.0, -0.05, -0.3}) * pose(-EIGEN_PI / 2, Eigen::Vector3d::UnitX(), {}),
+         none},
+        {geometry::Cylinderf(0.2F, 0.08F), pose(0.3, Eigen::Vector3d::UnitY(), {0.25, 0.25, 0.25}), none}};
     for (usize index = 0; index < shapes.size(); ++index) {
         for (usize other = index + 1; other < shapes.size(); ++other) {
             const BodyInertia apart = voxelInertia(1.0, {shapes[index], shapes[other]}, 0.5, 64);
@@ -296,7 +294,7 @@ TEST(FillInertiaTest, DensityFillsEachShapeWherePosesPutThem) {
         }
     }
 
-    const BodyInertia filled = fillInertia(800.0, shapes);
+    const BodyInertia filled = fillInertia(800.0, shapes).unwrap();
     const BodyInertia voxels = voxelInertia(800.0, shapes, 0.5, 200);
     EXPECT_NEAR(filled.mass, voxels.mass, 0.01 * voxels.mass);
     EXPECT_LT((filled.center - voxels.center).norm(), 2e-3);
@@ -304,7 +302,7 @@ TEST(FillInertiaTest, DensityFillsEachShapeWherePosesPutThem) {
         << filled.rotational << "\n\n"
         << voxels.rotational;
     for (const Shape &shape : shapes) {
-        const BodyInertia one = fillInertia(800.0, {shape});
+        const BodyInertia one = fillInertia(800.0, {shape}).unwrap();
         const BodyInertia expected = voxelInertia(800.0, {shape}, 0.5, 200);
         EXPECT_NEAR(one.mass, expected.mass, 0.01 * expected.mass) << "shape " << shape.shape.index();
         EXPECT_LT((one.rotational - expected.rotational).norm(), 0.02 * expected.rotational.norm())
@@ -312,7 +310,95 @@ TEST(FillInertiaTest, DensityFillsEachShapeWherePosesPutThem) {
             << one.rotational << "\n\n"
             << expected.rotational;
     }
-    EXPECT_EQ(fillInertia(800.0, {}).mass, 0.0);
+    EXPECT_EQ(fillInertia(800.0, {}).unwrap().mass, 0.0);
+}
+
+geometry::ConvexHullf boxHull(const Eigen::Vector3d &size) {
+    std::vector<Eigen::Vector3d> corners;
+    for (u32 corner = 0; corner < 8; ++corner) {
+        corners.push_back(size.cwiseProduct(Eigen::Vector3d(
+            (corner & 1) != 0 ? 0.5 : -0.5, (corner & 2) != 0 ? 0.5 : -0.5, (corner & 4) != 0 ? 0.5 : -0.5)));
+    }
+    return geometry::ConvexHullf(geometry::QuickHull(corners).generate());
+}
+
+TEST(FillInertiaTest, AHullOfABoxWeighsAsTheBoxAndSurfacesHoldNoDensity) {
+    const Rigid placed = pose(0.4, Eigen::Vector3d(1.0, 2.0, 3.0).normalized(), {0.1, -0.2, 0.3});
+    const BodyInertia hull = fillInertia(700.0, {{boxHull({0.3, 0.2, 0.1}), placed, none}}).unwrap();
+    const BodyInertia box =
+        fillInertia(700.0, {{geometry::Box3f(Eigen::Vector3f(0.3F, 0.2F, 0.1F)), placed, none}}).unwrap();
+    EXPECT_NEAR(hull.mass, box.mass, 1e-6 * box.mass);
+    EXPECT_LT((hull.center - box.center).norm(), 1e-6);
+    EXPECT_LT((hull.rotational - box.rotational).norm(), 1e-5 * box.rotational.norm());
+
+    const std::vector<ColliderShape> surfaces = {
+        geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()),
+        geometry::Heightmapf(Eigen::MatrixXf::Zero(2, 2), Eigen::Vector2f::Ones())};
+    for (const ColliderShape &surface : surfaces) {
+        const auto filled = fillInertia(700.0, {{surface, Rigid{}, none}});
+        ASSERT_TRUE(filled.is_err());
+        EXPECT_NE(filled.unwrap_err().find("cannot fill"), std::string::npos);
+    }
+}
+
+TEST(PhysicsAssetValidateTest, HullsMeshesHeightmapsAndPlanesMustBeWellFormed) {
+    const auto valid = [](ColliderShape shape) {
+        return ColliderAsset{{{std::move(shape), Rigid{}, none}}}.validate();
+    };
+    EXPECT_TRUE(valid(boxHull({1.0, 1.0, 1.0})));
+    EXPECT_TRUE(valid(geometry::Cylinderf(1.0F, 0.2F)));
+    EXPECT_FALSE(valid(geometry::Cylinderf(0.0F, 0.2F)));
+    EXPECT_TRUE(valid(geometry::Heightmapf(Eigen::MatrixXf::Zero(2, 3), Eigen::Vector2f::Ones())));
+    EXPECT_FALSE(valid(geometry::Heightmapf(Eigen::MatrixXf::Zero(1, 3), Eigen::Vector2f::Ones())));
+    EXPECT_FALSE(valid(geometry::Heightmapf(Eigen::MatrixXf::Zero(2, 2), Eigen::Vector2f(1.0F, 0.0F))));
+    geometry::PlaneSurface3f slanted;
+    slanted.normal = Eigen::Vector3f(1.0F, 1.0F, 0.0F);
+    EXPECT_FALSE(valid(slanted));
+    // an open surface is no hull
+    const std::vector<Eigen::Vector3f> square{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}};
+    const std::vector<geometry::PointIndex> corners{geometry::PointIndex(0), geometry::PointIndex(1),
+                                                    geometry::PointIndex(2), geometry::PointIndex(3)};
+    auto open = geometry::SurfaceMesh::fromPolygons(square, {4}, corners);
+    ASSERT_TRUE(open);
+    EXPECT_FALSE(valid(geometry::ConvexHullf(open.unwrap())));
+    EXPECT_TRUE(valid(geometry::TriangleMeshf(open.unwrap())));
+}
+
+TEST(PhysicsAssetValidateTest, EveryShapeKindRoundTripsThroughItsArtifact) {
+    Eigen::MatrixXf heights(2, 3);
+    heights << 0.0F, 0.5F, 1.0F, -1.0F, 0.25F, 2.0F;
+    const std::vector<Eigen::Vector3f> square{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}};
+    const std::vector<geometry::PointIndex> corners{geometry::PointIndex(0), geometry::PointIndex(1),
+                                                    geometry::PointIndex(2), geometry::PointIndex(3)};
+    ColliderAsset collider{
+        {{geometry::Cylinderf(1.0F, 0.2F), Rigid{}, none},
+         {boxHull({0.3, 0.2, 0.1}), Rigid{}, none},
+         {geometry::PlaneSurface3f(Eigen::Vector3f(0, 0, 2), Eigen::Vector3f::UnitY()), Rigid{}, none},
+         {geometry::TriangleMeshf(geometry::SurfaceMesh::fromPolygons(square, {4}, corners).unwrap()), Rigid{}, none},
+         {geometry::Heightmapf(heights, Eigen::Vector2f(0.5F, 2.0F)), Rigid{}, none}}};
+    BinarySerializer out;
+    ASSERT_TRUE(encode(out, collider));
+    ArtifactDecoder in{BinaryDeserializer(out.str()), {}};
+    ColliderAsset decoded;
+    decode(in, decoded);
+    ASSERT_FALSE(in.failed()) << in.error();
+    ASSERT_EQ(decoded.shapes.size(), collider.shapes.size());
+    ASSERT_TRUE(decoded.validate());
+
+    const auto &cylinder = std::get<geometry::Cylinderf>(decoded.shapes[0].shape);
+    EXPECT_EQ(cylinder.length(), 1.0F);
+    EXPECT_EQ(cylinder.radius(), 0.2F);
+    const auto &hull = std::get<geometry::ConvexHullf>(decoded.shapes[1].shape);
+    EXPECT_EQ(hull.positions(), std::get<geometry::ConvexHullf>(collider.shapes[1].shape).positions());
+    const auto &plane = std::get<geometry::PlaneSurface3f>(decoded.shapes[2].shape);
+    EXPECT_EQ(plane.normal, Eigen::Vector3f::UnitY());
+    EXPECT_EQ(plane.distance, 0.0F);
+    const auto &mesh = std::get<geometry::TriangleMeshf>(decoded.shapes[3].shape);
+    EXPECT_EQ(mesh.triangleCount(), 2U);
+    EXPECT_EQ(mesh.mesh().positions(), square);
+    const auto &heightmap = std::get<geometry::Heightmapf>(decoded.shapes[4].shape);
+    EXPECT_EQ(heightmap.heights(), heights);
+    EXPECT_EQ(heightmap.cellSize(), Eigen::Vector2f(0.5F, 2.0F));
 }
 
 class PhysicsAssetsTest : public ::testing::Test {
@@ -450,7 +536,7 @@ TEST_F(PhysicsAssetsTest, ArtifactsKeepEveryShapeAndMass) {
     }
     const auto &capsule = std::get<geometry::Capsule3f>(collider.shapes[0].shape);
     EXPECT_EQ(capsule.radius(), 0.05F);
-    EXPECT_EQ(capsule.direction(), Eigen::Vector3f(0.0F, 0.0F, 0.3F));
+    EXPECT_EQ(capsule.length(), 0.3F);
     EXPECT_EQ(std::get<geometry::Sphere3f>(collider.shapes[1].shape).radius(), 0.08F);
 
     auto crate = readArtifact<ColliderAsset>(root_ / "props/crate.vcollider");
@@ -459,8 +545,8 @@ TEST_F(PhysicsAssetsTest, ArtifactsKeepEveryShapeAndMass) {
     const ColliderAsset expected_crate = crateCollider();
     const auto &expected_box = std::get<geometry::Box3f>(expected_crate.shapes[0].shape);
     EXPECT_EQ(box.size(), expected_box.size());
-    EXPECT_EQ(box.center(), expected_box.center());
-    EXPECT_EQ(box.orient(), expected_box.orient());
+    EXPECT_TRUE(crate.unwrap().shapes[0].pose.linear().isApprox(expected_crate.shapes[0].pose.linear()));
+    EXPECT_TRUE(crate.unwrap().shapes[0].pose.translation().isApprox(expected_crate.shapes[0].pose.translation()));
 
     auto thigh = readArtifact<BodyAsset>(root_ / "robots/leg/thigh.vbody");
     ASSERT_TRUE(thigh) << thigh.unwrap_err();
@@ -605,7 +691,7 @@ TEST_F(PhysicsAssetsTest, NodeBodiesLeaveTheirParentsAsFreeBodiesAndCollidersAlo
     auto free_body = FreeBody::cast(world_, crate);
     ASSERT_TRUE(free_body) << free_body.unwrap_err();
     EXPECT_TRUE(free_body.unwrap().rigid());
-    const BodyInertia filled = fillInertia(crate_density, crateCollider().shapes);
+    const BodyInertia filled = fillInertia(crate_density, crateCollider().shapes).unwrap();
     EXPECT_GT(filled.mass, 0.0);
     EXPECT_EQ(free_body.unwrap().inertia().mass, filled.mass);
     EXPECT_EQ(free_body.unwrap().inertia().rotational, filled.rotational);

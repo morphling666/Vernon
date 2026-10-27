@@ -29,8 +29,15 @@ collider components are gone. A rigid body or particle is an entity with `BodyIn
 `PointMotion`; it sits in world space so its pose is its `ParentFromLocal`. A rigid body turns about its center of
 mass, so its solver position is the center of mass and its entity origin follows at `-R * center` from it. A
 `Collider` is its own entity, a spatial descendant of the body it moves with, so one link can carry several colliders
-next to its meshes; a collider with no body above it is static. Contacts come from `detectContacts`, which rebuilds the spatial hash each call
-because bodies move between calls; the old collision system built it once and missed moved objects.
+next to its meshes; a collider with no body above it is static. Contacts come from `detectContacts`, which rebuilds
+its `BoundTree` over the colliders' world bounds each call because bodies move between calls (specs/geometry,
+"Bound tree").
+
+A collider's shapes are local shapes, each with a pose in the collider's frame: sphere, box, capsule, cylinder,
+convex hull, plane, triangle mesh and heightmap (`ColliderShape`). Plane, triangle mesh and heightmap are concave or
+unbounded, so they bear no density and may not sit on a body: `detectContacts` and `fillInertia` report them there.
+URDF cylinders stay cylinders, and a URDF mesh collision becomes convex pieces (specs/robotics, "Mesh collisions
+become convex pieces"). The collider artifact is version 2, which tags all eight shape kinds.
 
 The kinds are traits (`physics_traits.h`). `Body` is any entity with a `RigidMotion`, `PointMotion` or `Articulation`
 and accepts every one, so an entity with two of them is still visited and fails as `FreeBody` (a rigid body or
@@ -47,7 +54,11 @@ by semi-implicit Euler. It fixes what the old solver got wrong:
 
 - A rigid body's linear velocity is its center of mass's, along world axes, and contact rows map it to the contact
   point through the lever arm; the old rows treated it as the velocity at the world origin.
-- Contacts are re-evaluated at each iterate's configuration, from where each collider sits on its body.
+- Each contact pair gives a manifold of up to four points, and every point is a constraint. A point's rows are
+  linearized from the witnesses found at the start of the step, and its gap after the step is
+  `distance + h * normal_row * v`, so the solver never collides shapes again. Carrying the witnesses along as points
+  of the bodies was wrong: on a rolling sphere or cylinder the touching point slides over the body, a carried point
+  lags behind it by `r * omega * h`, and the normal force on that lever spun a sliding ball up past rolling.
 - A contact that can bear no friction force, because its friction coefficient or normal impulse is zero, has its
   friction impulse held at zero; the old solver made such a contact stick.
 - Particles fall under gravity, and friction comes from the colliders' `ContactMaterial`: the dynamic friction

@@ -20,7 +20,7 @@ RenderProxyDesc unitProxy(u32 sections = 1) {
     RenderProxyDesc desc;
     desc.geometry = {0, 1};
     desc.section_materials.assign(sections, MaterialInstanceHandle{0, 1});
-    desc.local_bounds = Eigen::AlignedBox3f(Eigen::Vector3f::Constant(-1.0F), Eigen::Vector3f::Constant(1.0F));
+    desc.local_bounds = geometry::AxisAlignedBound3f(Eigen::Vector3f::Constant(-1.0F), Eigen::Vector3f::Constant(1.0F));
     return desc;
 }
 
@@ -143,13 +143,13 @@ TEST(RenderSceneTest, WorldBoundsKeepPlanetScalePrecision) {
     transform.translation = Eigen::Vector3d(6378137.25, -6378137.5, 1.0);
     transform.rotation = Eigen::Quaternionf(Eigen::AngleAxisf(0.5F, Eigen::Vector3f::UnitZ()));
     transform.scale = Eigen::Vector3f(2.0F, 1.0F, 1.0F);
-    const Eigen::AlignedBox3f local(Eigen::Vector3f(0.0F, 0.0F, 0.0F), Eigen::Vector3f(1.0F, 2.0F, 3.0F));
-    const ProxyBounds bounds = computeWorldBounds(local, transform);
+    const geometry::AxisAlignedBound3f local(Eigen::Vector3f(0.0F, 0.0F, 0.0F), Eigen::Vector3f(1.0F, 2.0F, 3.0F));
+    const geometry::AxisAlignedBound3d bounds = computeWorldBounds(local, transform);
     const Eigen::Vector3d center =
         transform.translation +
         (transform.rotation.toRotationMatrix() * transform.scale.asDiagonal() * local.center()).cast<f64>();
-    EXPECT_NEAR((bounds.center - center).norm(), 0.0, 1e-6);
-    EXPECT_NEAR(bounds.extent.z(), 1.5F, 1e-6F);
+    EXPECT_NEAR((bounds.center() - center).norm(), 0.0, 1e-6);
+    EXPECT_NEAR(bounds.halfExtent().z(), 1.5, 1e-6);
 }
 
 TEST(GeometryTableTest, RevisionsChangeWithContentAndSlotReuse) {
@@ -175,9 +175,9 @@ TEST(GeometryTableTest, BoundsCoverOnlyReferencedPoints) {
     GeometryTable table;
     auto handle = table.add(triangleGeometry(1.0F));
     ASSERT_TRUE(handle) << handle.unwrap_err();
-    const Eigen::AlignedBox3f &bounds = table.find(handle.unwrap()).unwrap().get().value.bounds;
-    EXPECT_EQ(bounds.min(), Eigen::Vector3f(1.0F, 0.0F, 0.0F));
-    EXPECT_EQ(bounds.max(), Eigen::Vector3f(2.0F, 1.0F, 0.0F));
+    const geometry::AxisAlignedBound3f &bounds = table.find(handle.unwrap()).unwrap().get().value.bounds;
+    EXPECT_EQ(bounds.minVertex(), Eigen::Vector3f(1.0F, 0.0F, 0.0F));
+    EXPECT_EQ(bounds.maxVertex(), Eigen::Vector3f(2.0F, 1.0F, 0.0F));
 }
 
 std::shared_ptr<const geometry::SurfaceMesh> shared(geometry::SurfaceMesh mesh) {
@@ -389,21 +389,21 @@ TEST(GeometryTableTest, SkinnedRowsBoundTheDrawnPointsOfEachJoint) {
     auto handle = table.add(skinnedTriangle());
     ASSERT_TRUE(handle) << handle.unwrap_err();
     const Geometry &geometry = table.find(handle.unwrap()).unwrap().get().value;
-    const std::vector<Eigen::AlignedBox3f> &joint_bounds = meshPayload(geometry).joint_bounds;
+    const std::vector<geometry::AxisAlignedBound3f> &joint_bounds = meshPayload(geometry).joint_bounds;
     ASSERT_EQ(joint_bounds.size(), 3U);
-    EXPECT_EQ(joint_bounds[0].min(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
-    EXPECT_EQ(joint_bounds[0].max(), Eigen::Vector3f(1.0F, 1.0F, 0.0F));
-    EXPECT_TRUE(joint_bounds[1].isEmpty());
-    EXPECT_EQ(joint_bounds[2].min(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
-    EXPECT_EQ(joint_bounds[2].max(), Eigen::Vector3f(1.0F, 0.0F, 0.0F));
+    EXPECT_EQ(joint_bounds[0].minVertex(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
+    EXPECT_EQ(joint_bounds[0].maxVertex(), Eigen::Vector3f(1.0F, 1.0F, 0.0F));
+    EXPECT_FALSE(joint_bounds[1].valid());
+    EXPECT_EQ(joint_bounds[2].minVertex(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
+    EXPECT_EQ(joint_bounds[2].maxVertex(), Eigen::Vector3f(1.0F, 0.0F, 0.0F));
     EXPECT_TRUE(table.validate());
 
     // Joint 1 weights nothing, so its far-away matrix must not widen the bounds.
     const GeometryKind &skinned = *geometry.kind;
     auto posed = skinned.kindDataBounds(geometry, translatedJoints({{10, 0, 0}, {0, 100, 0}, {0, 0, 0}}).get());
     ASSERT_TRUE(posed) << posed.unwrap_err();
-    EXPECT_EQ(posed.unwrap().min(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
-    EXPECT_EQ(posed.unwrap().max(), Eigen::Vector3f(11.0F, 1.0F, 0.0F));
+    EXPECT_EQ(posed.unwrap().minVertex(), Eigen::Vector3f(0.0F, 0.0F, 0.0F));
+    EXPECT_EQ(posed.unwrap().maxVertex(), Eigen::Vector3f(11.0F, 1.0F, 0.0F));
     EXPECT_FALSE(skinned.kindDataBounds(geometry, translatedJoints({{0, 0, 0}, {0, 0, 0}}).get()));
     EXPECT_FALSE(skinned.kindDataBounds(geometry, nullptr)) << "a skinned mesh is drawn with a pose";
 }
@@ -415,8 +415,8 @@ TEST(GeometryTableTest, KindsWithoutKindDataDrawTheirBindBoundsAndRefuseAny) {
     const Geometry &geometry = table.find(still.unwrap()).unwrap().get().value;
     auto bounds = geometry.kind->kindDataBounds(geometry, nullptr);
     ASSERT_TRUE(bounds) << bounds.unwrap_err();
-    EXPECT_EQ(bounds.unwrap().min(), geometry.bounds.min());
-    EXPECT_EQ(bounds.unwrap().max(), geometry.bounds.max());
+    EXPECT_EQ(bounds.unwrap().minVertex(), geometry.bounds.minVertex());
+    EXPECT_EQ(bounds.unwrap().maxVertex(), geometry.bounds.maxVertex());
     EXPECT_FALSE(geometry.kind->kindDataBounds(geometry, translatedJoints({{0, 0, 0}}).get()));
 }
 
@@ -444,8 +444,8 @@ TEST(GeometryTableTest, DynamicWritesKeepTheRevisionAndMoveTheBounds) {
     const GeometryTable::Row &row = table.find(handle).unwrap().get();
     EXPECT_EQ(row.revision, revision);
     EXPECT_EQ(row.value.writes, 1U);
-    EXPECT_EQ(row.value.bounds.min(), Eigen::Vector3f(3.0F, 0.0F, 0.0F));
-    EXPECT_EQ(row.value.bounds.max(), Eigen::Vector3f(4.0F, 1.0F, 0.0F));
+    EXPECT_EQ(row.value.bounds.minVertex(), Eigen::Vector3f(3.0F, 0.0F, 0.0F));
+    EXPECT_EQ(row.value.bounds.maxVertex(), Eigen::Vector3f(4.0F, 1.0F, 0.0F));
     EXPECT_TRUE(table.validate());
 
     ASSERT_TRUE(table.set(handle, desc));
@@ -482,11 +482,11 @@ TEST(RenderSceneTest, KindDataMovesTheBoundsAndPublishesOnlyTheKindData) {
     (void)scene.consumeDelta();
 
     const std::shared_ptr<const SkinPose> next = translatedJoints({{2, 0, 0}});
-    const Eigen::AlignedBox3f posed(Eigen::Vector3f(1, -1, -1), Eigen::Vector3f(3, 1, 1));
+    const geometry::AxisAlignedBound3f posed(Eigen::Vector3f(1, -1, -1), Eigen::Vector3f(3, 1, 1));
     ASSERT_TRUE(scene.setKindData(handle, next, posed));
     const RenderProxy &proxy = scene.find(handle).unwrap().get();
     EXPECT_EQ(proxy.kind_data, next);
-    EXPECT_EQ(proxy.world_bounds.center, Eigen::Vector3d(7.0, 0.0, 0.0));
+    EXPECT_EQ(proxy.world_bounds.center(), Eigen::Vector3d(7.0, 0.0, 0.0));
     EXPECT_EQ(dirtyOf(scene.consumeDelta(), handle), ProxyDirty::KindData);
     EXPECT_TRUE(scene.validate());
 
@@ -494,7 +494,7 @@ TEST(RenderSceneTest, KindDataMovesTheBoundsAndPublishesOnlyTheKindData) {
     partial.pop_back();
     EXPECT_FALSE(scene.setKindData(handle, std::make_shared<const SkinPose>(std::move(partial)), posed))
         << "kind data validates itself";
-    EXPECT_FALSE(scene.setKindData(handle, next, Eigen::AlignedBox3f()));
+    EXPECT_FALSE(scene.setKindData(handle, next, geometry::AxisAlignedBound3f()));
     EXPECT_EQ(scene.find(handle).unwrap().get().kind_data, next);
 }
 
@@ -510,8 +510,8 @@ TEST(RenderSceneTest, InstancesBoundTheProxyAndEachHoldsAPickId) {
     const auto resolved = [&](u32 pick_id) {
         return scene.resolvePick(pick_id).value_or(std::make_pair(RenderProxyHandle{}, ~0U));
     };
-    EXPECT_EQ(proxy().world_bounds.center, Eigen::Vector3d(5.0, 0.0, 0.0));
-    EXPECT_EQ(proxy().world_bounds.extent, Eigen::Vector3f(3.0F, 1.0F, 1.0F));
+    EXPECT_EQ(proxy().world_bounds.center(), Eigen::Vector3d(5.0, 0.0, 0.0));
+    EXPECT_EQ(proxy().world_bounds.halfExtent(), Eigen::Vector3d(3.0, 1.0, 1.0));
     const std::vector<u32> ids = proxy().pick_ids;
     ASSERT_EQ(ids.size(), 2U);
     ASSERT_EQ(scene.find(single).unwrap().get().pick_ids.size(), 1U);
@@ -522,7 +522,7 @@ TEST(RenderSceneTest, InstancesBoundTheProxyAndEachHoldsAPickId) {
     // Moving instances keeps their ids and publishes only them.
     ASSERT_TRUE(scene.setInstances(handle, {translated(-4.0), translated(2.0)}));
     EXPECT_EQ(proxy().pick_ids, ids);
-    EXPECT_EQ(proxy().world_bounds.center, Eigen::Vector3d(4.0, 0.0, 0.0));
+    EXPECT_EQ(proxy().world_bounds.center(), Eigen::Vector3d(4.0, 0.0, 0.0));
     EXPECT_EQ(dirtyOf(scene.consumeDelta(), handle), ProxyDirty::Instances);
 
     ASSERT_TRUE(scene.setInstances(handle, {translated(-4.0), translated(2.0), translated(8.0)}));
@@ -536,8 +536,8 @@ TEST(RenderSceneTest, InstancesBoundTheProxyAndEachHoldsAPickId) {
     const u32 freed = proxy().pick_ids[1];
     ASSERT_TRUE(scene.setInstances(handle, {}));
     EXPECT_EQ(proxy().pick_ids, std::vector<u32>{ids[0]});
-    EXPECT_EQ(proxy().world_bounds.center, Eigen::Vector3d(5.0, 0.0, 0.0));
-    EXPECT_EQ(proxy().world_bounds.extent, Eigen::Vector3f(1.0F, 1.0F, 1.0F));
+    EXPECT_EQ(proxy().world_bounds.center(), Eigen::Vector3d(5.0, 0.0, 0.0));
+    EXPECT_EQ(proxy().world_bounds.halfExtent(), Eigen::Vector3d(1.0, 1.0, 1.0));
     EXPECT_FALSE(scene.resolvePick(freed));
     EXPECT_TRUE(scene.validate());
 

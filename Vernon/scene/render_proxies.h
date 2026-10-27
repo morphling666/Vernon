@@ -29,7 +29,7 @@ struct DrawnProxy {
     /// uploads nothing.
     std::shared_ptr<const render::GeometryKindData> kind_data;
     /// The kind's bounds of the mesh under the kind data (`render::GeometryKind::kindDataBounds`).
-    Eigen::AlignedBox3f local_bounds;
+    geometry::AxisAlignedBound3f local_bounds;
     /// Whether the entity or an owner up its `world::OwnedBy` chain is `Selected`.
     bool selected{false};
 };

@@ -29,8 +29,8 @@ Result<Unit, std::string> validateTransform(const ProxyTransform &transform) {
     return Ok(unit);
 }
 
-Result<Unit, std::string> validateBounds(const Eigen::AlignedBox3f &bounds) {
-    if (bounds.isEmpty() || !bounds.min().allFinite() || !bounds.max().allFinite()) {
+Result<Unit, std::string> validateBounds(const geometry::AxisAlignedBound3f &bounds) {
+    if (!bounds.valid() || !bounds.minVertex().allFinite() || !bounds.maxVertex().allFinite()) {
         return Err("Render proxy local bounds must be finite and non-empty");
     }
     return Ok(unit);
@@ -85,40 +85,27 @@ InstancePlacement placeInstance(const ProxyTransform &proxy, const ProxyTransfor
     return placement;
 }
 
-ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const InstancePlacement &placement) {
-    const Eigen::Vector3f local_center = local_bounds.center();
-    const Eigen::Vector3f half_size = local_bounds.sizes() * 0.5F;
-    ProxyBounds bounds;
-    bounds.center = placement.translation + (placement.linear * local_center).cast<f64>();
-    bounds.extent = placement.linear.cwiseAbs() * half_size;
-    return bounds;
+geometry::AxisAlignedBound3d computeWorldBounds(const geometry::AxisAlignedBound3f &local_bounds,
+                                                const InstancePlacement &placement) {
+    const Eigen::Vector3d center = placement.translation + (placement.linear * local_bounds.center()).cast<f64>();
+    const Eigen::Vector3d half = (placement.linear.cwiseAbs() * local_bounds.halfExtent()).cast<f64>();
+    return geometry::AxisAlignedBound3d::fromCenter(center, half);
 }
 
-ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const ProxyTransform &transform) {
+geometry::AxisAlignedBound3d computeWorldBounds(const geometry::AxisAlignedBound3f &local_bounds,
+                                                const ProxyTransform &transform) {
     return computeWorldBounds(local_bounds, placeInstance(transform, ProxyTransform{}));
 }
 
-ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const ProxyTransform &transform,
-                               const std::vector<ProxyTransform> &instances) {
+geometry::AxisAlignedBound3d computeWorldBounds(const geometry::AxisAlignedBound3f &local_bounds,
+                                                const ProxyTransform &transform,
+                                                const std::vector<ProxyTransform> &instances) {
     if (instances.empty()) {
         return computeWorldBounds(local_bounds, transform);
     }
-    Eigen::Vector3d min = Eigen::Vector3d::Constant(std::numeric_limits<f64>::infinity());
-    Eigen::Vector3d max = -min;
+    geometry::AxisAlignedBound3d bounds;
     for (const ProxyTransform &instance : instances) {
-        const ProxyBounds bounds = computeWorldBounds(local_bounds, placeInstance(transform, instance));
-        min = min.cwiseMin(bounds.center - bounds.extent.cast<f64>());
-        max = max.cwiseMax(bounds.center + bounds.extent.cast<f64>());
-    }
-    ProxyBounds bounds;
-    bounds.center = (min + max) / 2.0;
-    for (Eigen::Index axis = 0; axis < 3; ++axis) {
-        const f64 half = (max[axis] - min[axis]) / 2.0;
-        f32 extent = static_cast<f32>(half);
-        if (static_cast<f64>(extent) < half) {
-            extent = std::nextafter(extent, std::numeric_limits<f32>::infinity());
-        }
-        bounds.extent[axis] = extent;
+        bounds.Union(computeWorldBounds(local_bounds, placeInstance(transform, instance)));
     }
     return bounds;
 }
@@ -246,7 +233,7 @@ Result<Unit, std::string> RenderScene::setLayerMask(RenderProxyHandle handle, u3
 }
 
 Result<Unit, std::string> RenderScene::setGeometry(RenderProxyHandle handle, GeometryHandle geometry,
-                                                   const Eigen::AlignedBox3f &local_bounds,
+                                                   const geometry::AxisAlignedBound3f &local_bounds,
                                                    const std::vector<MaterialInstanceHandle> &section_materials) {
     for (auto valid : {validateGeometry(geometry, section_materials), validateBounds(local_bounds)}) {
         if (!valid) {
@@ -299,7 +286,7 @@ Result<Unit, std::string> RenderScene::setSectionMaterial(RenderProxyHandle hand
 
 Result<Unit, std::string> RenderScene::setKindData(RenderProxyHandle handle,
                                                    std::shared_ptr<const GeometryKindData> kind_data,
-                                                   const Eigen::AlignedBox3f &local_bounds) {
+                                                   const geometry::AxisAlignedBound3f &local_bounds) {
     for (auto valid : {validateKindData(kind_data), validateBounds(local_bounds)}) {
         if (!valid) {
             return valid;
@@ -540,8 +527,9 @@ Result<Unit, std::string> RenderScene::validate() const {
                 return Err("Render proxy section has no material instance");
             }
         }
-        const ProxyBounds bounds = computeWorldBounds(proxy.local_bounds, proxy.transform, proxy.instances);
-        if (bounds.center != proxy.world_bounds.center || bounds.extent != proxy.world_bounds.extent) {
+        const geometry::AxisAlignedBound3d bounds =
+            computeWorldBounds(proxy.local_bounds, proxy.transform, proxy.instances);
+        if (bounds != proxy.world_bounds) {
             return Err("Render proxy world bounds are stale");
         }
         if (proxy.pick_ids.size() != proxy.instanceCount()) {

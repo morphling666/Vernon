@@ -231,8 +231,10 @@ TEST_F(SceneFileTest, AProceduralMeshRecordLoadsWithItsGeometry) {
     ASSERT_TRUE(read) << read.unwrap_err();
     const world::Entity record = *loaded.find(*world_.id(mesh.entity()));
     ASSERT_TRUE(loaded.has<MeshResource>(record));
-    EXPECT_TRUE(Mesh::cast(loaded, record).unwrap().geometry().bounds.isApprox(mesh.geometry().bounds));
-    EXPECT_FLOAT_EQ(mesh.geometry().bounds.max().y(), 2.0F);
+    const auto &loaded_bounds = Mesh::cast(loaded, record).unwrap().geometry().bounds;
+    EXPECT_TRUE(loaded_bounds.minVertex().isApprox(mesh.geometry().bounds.minVertex()));
+    EXPECT_TRUE(loaded_bounds.maxVertex().isApprox(mesh.geometry().bounds.maxVertex()));
+    EXPECT_FLOAT_EQ(mesh.geometry().bounds.maxVertex().y(), 2.0F);
     EXPECT_EQ(saveScene(loaded).unwrap(), text.unwrap());
 
     EXPECT_EQ(loadError(replaced(text.unwrap(), "\"shape\": \"cone\"", "\"shape\": \"sphere\"")),

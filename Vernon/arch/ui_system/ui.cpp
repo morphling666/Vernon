@@ -246,15 +246,15 @@ void Ui::inputText(std::string_view key, std::string_view label, const std::stri
     }
 }
 
-Option<Eigen::AlignedBox2f> Ui::viewport(std::string_view key, const render::Texture2D &image,
-                                         const ViewportOptions &options) {
+Option<geometry::AxisAlignedBound2f> Ui::viewport(std::string_view key, const render::Texture2D &image,
+                                                  const ViewportOptions &options) {
     if (!showing()) {
         return none;
     }
     const ImGuiIO &io = ImGui::GetIO();
     const Eigen::Vector2f origin = vector2(ImGui::GetCursorScreenPos());
     const Eigen::Vector2f size = vector2(ImGui::GetContentRegionAvail()).cwiseMax(1.0F);
-    const Eigen::AlignedBox2f rect(origin, origin + size);
+    const geometry::AxisAlignedBound2f rect(origin, origin + size);
     if (image.valid()) {
         ImGui::GetWindowDrawList()->AddImage(uiTexture(image), imVec2(origin), imVec2(origin + size));
     }
@@ -267,7 +267,7 @@ Option<Eigen::AlignedBox2f> Ui::viewport(std::string_view key, const render::Tex
 
     const std::string name(key);
     constexpr usize buttons = 3;
-    const bool hovered = ImGui::IsWindowHovered() && rect.contains(vector2(io.MousePos));
+    const bool hovered = ImGui::IsWindowHovered() && rect.inBound(vector2(io.MousePos), 0.0F);
     const bool any_clicked =
         std::any_of(io.MouseClicked, io.MouseClicked + buttons, [](bool clicked) { return clicked; });
     const bool any_down = std::any_of(io.MouseDown, io.MouseDown + buttons, [](bool down) { return down; });

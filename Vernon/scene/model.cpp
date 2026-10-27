@@ -455,7 +455,7 @@ Result<SpawnedPrefab, std::string> spawn(world::World &world, const PrefabAsset 
     return Ok(std::move(spawned));
 }
 
-Result<Eigen::AlignedBox3f, std::string> restBounds(const PrefabAsset &prefab) {
+Result<geometry::AxisAlignedBound3f, std::string> restBounds(const PrefabAsset &prefab) {
     auto loading = loadPrefab(prefab);
     if (!loading) {
         return Err(std::move(loading).unwrap_err());
@@ -477,7 +477,7 @@ Result<Eigen::AlignedBox3f, std::string> restBounds(const PrefabAsset &prefab) {
         }
     };
     placeSkeletonsAt(none);
-    Eigen::AlignedBox3f bounds;
+    geometry::AxisAlignedBound3f bounds;
     for (usize index = 0; index < prefab.nodes.size(); ++index) {
         const PrefabAsset::Node &node = prefab.nodes[index];
         SpaceTransform at = identity();
@@ -494,13 +494,9 @@ Result<Eigen::AlignedBox3f, std::string> restBounds(const PrefabAsset &prefab) {
         placeSkeletonsAt(index);
         const Eigen::Matrix4f placement = utils::matrix(node_placement.back()).cast<f32>();
         for (const PrefabAsset::Renderer &renderer : node.renderers) {
-            const Eigen::AlignedBox3f &local = loaded.meshes.at(renderer.mesh.string())->geometry.bounds;
-            if (local.isEmpty()) {
-                continue;
-            }
-            for (int corner = 0; corner < 8; ++corner) {
-                const Eigen::Vector3f point = local.corner(static_cast<Eigen::AlignedBox3f::CornerType>(corner));
-                bounds.extend((placement * point.homogeneous()).head<3>());
+            const geometry::AxisAlignedBound3f &local = loaded.meshes.at(renderer.mesh.string())->geometry.bounds;
+            if (local.valid()) {
+                bounds.Union(local.getTransformed(placement));
             }
         }
     }

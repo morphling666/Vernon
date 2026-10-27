@@ -75,11 +75,11 @@ std::optional<std::tuple<f32, f32, f32, f32>> PyUi::viewport(const std::string &
     ui::ViewportOptions options;
     options.overlay = overlay;
     options.pointer_taken = pointer_taken;
-    const Option<Eigen::AlignedBox2f> rect = ui_.viewport(key, found.unwrap().get().display(), options);
+    const Option<geometry::AxisAlignedBound2f> rect = ui_.viewport(key, found.unwrap().get().display(), options);
     if (!rect) {
         return std::nullopt;
     }
-    return std::tuple{rect->min().x(), rect->min().y(), rect->max().x(), rect->max().y()};
+    return std::tuple{rect->minVertex().x(), rect->minVertex().y(), rect->maxVertex().x(), rect->maxVertex().y()};
 }
 
 void PyUi::image(const std::string &asset, const Eigen::Vector2f &min, const Eigen::Vector2f &max) {

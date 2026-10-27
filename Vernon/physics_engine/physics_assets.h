@@ -34,7 +34,7 @@ struct ColliderAsset {
     };
     std::vector<Shape> shapes;
 
-    /// There is a shape, and every shape is finite with positive extents.
+    /// There is a shape, and every shape is finite with positive extents, and a hull, mesh or heightmap well formed.
     Result<Unit, std::string> validate() const;
 };
 
@@ -51,10 +51,11 @@ struct BodyAsset {
     Result<Unit, std::string> validate() const;
 };
 
-/// The inertia of `density` filling `shapes`, each where its pose puts it; where shapes overlap, both count.
-BodyInertia fillInertia(f64 density, const std::vector<ColliderAsset::Shape> &shapes);
+/// The inertia of `density` filling `shapes`, each where its pose puts it; where shapes overlap, both count. A shape
+/// that bounds no volume is an error.
+Result<BodyInertia, std::string> fillInertia(f64 density, const std::vector<ColliderAsset::Shape> &shapes);
 
-inline constexpr u16 physics_artifact_version = 1;
+inline constexpr u16 physics_artifact_version = 2;
 
 Result<Unit, std::string> encode(BinarySerializer &out, const ColliderAsset &collider);
 void decode(ArtifactDecoder &in, ColliderAsset &collider);

@@ -239,7 +239,7 @@ private:
         GeometryHandle geometry;
         std::vector<MaterialInstanceHandle> sections;
         std::shared_ptr<const GeometryKindData> kind_data;
-        Eigen::AlignedBox3f local_bounds;
+        geometry::AxisAlignedBound3f local_bounds;
         ProxyTransform transform;
         ProxyTransform previous;
         ProxyFlags flags{};
@@ -297,7 +297,7 @@ private:
         return materials;
     }
 
-    static Eigen::AlignedBox3f bounds(ByteReader &reader) {
+    static geometry::AxisAlignedBound3f bounds(ByteReader &reader) {
         const Eigen::Vector3f min(reader.unit() * 10.0F, reader.unit() * 10.0F, reader.unit() * 10.0F);
         const Eigen::Vector3f size(0.01F + static_cast<f32>(reader.byte()) * 0.1F,
                                    0.01F + static_cast<f32>(reader.byte()) * 0.1F,
@@ -410,7 +410,7 @@ private:
         case Op::SetGeometry: {
             const auto index = pick(reader);
             const GeometryHandle next_geometry = geometry(reader);
-            const Eigen::AlignedBox3f next_bounds = bounds(reader);
+            const geometry::AxisAlignedBound3f next_bounds = bounds(reader);
             const std::vector<MaterialInstanceHandle> next_sections = sections(reader);
             if (!index) {
                 return Ok(unit);
@@ -446,7 +446,7 @@ private:
         case Op::SetKindData: {
             const auto index = pick(reader);
             std::shared_ptr<const GeometryKindData> next = pose(reader);
-            const Eigen::AlignedBox3f next_bounds = bounds(reader);
+            const geometry::AxisAlignedBound3f next_bounds = bounds(reader);
             if (!index) {
                 return Ok(unit);
             }
@@ -574,7 +574,7 @@ private:
             scene_.setFlags(handle, ProxyFlags::None) || scene_.setLayerMask(handle, 0) ||
             scene_.setSectionMaterial(handle, 0, {0, 1}) ||
             scene_.setKindData(handle, nullptr,
-                               Eigen::AlignedBox3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones())) ||
+                               geometry::AxisAlignedBound3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones())) ||
             scene_.setInstances(handle, {})) {
             return fail("a stale handle reached a live proxy");
         }
@@ -585,7 +585,7 @@ private:
         RenderProxyDesc desc;
         desc.geometry = {0, 1};
         desc.section_materials = {{0, 1}};
-        desc.local_bounds = Eigen::AlignedBox3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones());
+        desc.local_bounds = geometry::AxisAlignedBound3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones());
         const u8 kind = reader.byte() % 9U;
         std::vector<f32> broken_bones(16, 0.0F);
         switch (kind) {
@@ -599,7 +599,7 @@ private:
             desc.section_materials.push_back({});
             break;
         case 3:
-            desc.local_bounds = Eigen::AlignedBox3f();
+            desc.local_bounds = geometry::AxisAlignedBound3f();
             break;
         case 4:
             desc.transform.translation.x() = std::numeric_limits<f64>::quiet_NaN();
@@ -864,9 +864,9 @@ private:
         return Ok(unit);
     }
 
-    static bool contains(const ProxyBounds &bounds, const Eigen::Vector3d &point) {
-        const Eigen::Vector3d offset = (point - bounds.center).cwiseAbs();
-        const Eigen::Vector3d slack = bounds.extent.cast<f64>() * (1.0 + 1e-5) + Eigen::Vector3d::Constant(1e-3);
+    static bool contains(const geometry::AxisAlignedBound3d &bounds, const Eigen::Vector3d &point) {
+        const Eigen::Vector3d offset = (point - bounds.center()).cwiseAbs();
+        const Eigen::Vector3d slack = bounds.halfExtent() * (1.0 + 1e-5) + Eigen::Vector3d::Constant(1e-3);
         return (offset.array() <= slack.array()).all();
     }
 
@@ -874,24 +874,22 @@ private:
         return transform.rotation.toRotationMatrix().cast<f64>() * transform.scale.cast<f64>().asDiagonal();
     }
 
-    static bool tight(const ProxyBounds &bounds, const Eigen::AlignedBox3f &local, const ProxyTransform &transform,
-                      const std::vector<ProxyTransform> &instances) {
+    static bool tight(const geometry::AxisAlignedBound3d &bounds, const geometry::AxisAlignedBound3f &local,
+                      const ProxyTransform &transform, const std::vector<ProxyTransform> &instances) {
         const std::vector<ProxyTransform> once{ProxyTransform{}};
         Eigen::Vector3d max_offset = Eigen::Vector3d::Zero();
         for (const ProxyTransform &instance : instances.empty() ? once : instances) {
-            for (u32 corner = 0; corner < 8; ++corner) {
-                const Eigen::Vector3d relative =
-                    instance.translation +
-                    linear(instance) * local.corner(static_cast<Eigen::AlignedBox3f::CornerType>(corner)).cast<f64>();
+            for (const Eigen::Vector3f &corner : local.getCorners()) {
+                const Eigen::Vector3d relative = instance.translation + linear(instance) * corner.cast<f64>();
                 const Eigen::Vector3d point = transform.translation + linear(transform) * relative;
                 if (!contains(bounds, point)) {
                     return false;
                 }
-                max_offset = max_offset.cwiseMax((point - bounds.center).cwiseAbs());
+                max_offset = max_offset.cwiseMax((point - bounds.center()).cwiseAbs());
             }
         }
-        const Eigen::Vector3d slack = bounds.extent.cast<f64>() * 1e-4 + Eigen::Vector3d::Constant(1e-3);
-        return ((bounds.extent.cast<f64>() - max_offset).array() <= slack.array()).all();
+        const Eigen::Vector3d slack = bounds.halfExtent() * 1e-4 + Eigen::Vector3d::Constant(1e-3);
+        return ((bounds.halfExtent() - max_offset).array() <= slack.array()).all();
     }
 
     Result<Unit, std::string> check() {
@@ -914,8 +912,7 @@ private:
             }
             const RenderProxy &proxy = found.unwrap().get();
             if (proxy.handle != expected.handle || proxy.geometry != expected.geometry ||
-                proxy.local_bounds.min() != expected.local_bounds.min() ||
-                proxy.local_bounds.max() != expected.local_bounds.max() || proxy.transform != expected.transform ||
+                proxy.local_bounds != expected.local_bounds || proxy.transform != expected.transform ||
                 proxy.previous_transform != expected.previous || proxy.flags != expected.flags ||
                 proxy.layer_mask != expected.layer_mask || proxy.sections.count != expected.sections.size() ||
                 proxy.kind_data != expected.kind_data) {

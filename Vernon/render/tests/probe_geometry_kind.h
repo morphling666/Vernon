@@ -22,7 +22,7 @@ public:
         }
         GeometryContent content;
         content.sections = {{0, 3, 0}};
-        content.bounds = Eigen::AlignedBox3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones());
+        content.bounds = geometry::AxisAlignedBound3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::Ones());
         return Ok(std::move(content));
     }
 };

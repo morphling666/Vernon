@@ -127,17 +127,18 @@ TerrainHeightCodes encodeTerrainHeights(const TerrainPatch &patch) {
     return encoded;
 }
 
-Eigen::AlignedBox3f terrainPatchBounds(const TerrainPatch &patch) {
+geometry::AxisAlignedBound3f terrainPatchBounds(const TerrainPatch &patch) {
     const TerrainHeightCodes encoded = encodeTerrainHeights(patch);
-    Eigen::AlignedBox3f bounds;
+    geometry::AxisAlignedBound3f bounds;
     const u32 side = patch.resolution + 1;
     for (u32 row = 0; row < side; ++row) {
         for (u32 column = 0; column < side; ++column) {
             const f64 height = encoded.height(gridVertex(patch.resolution, column, row));
-            bounds.extend(terrainPatchPoint(patch, column, row, height).cast<f32>());
+            bounds.Union(Eigen::Vector3f(terrainPatchPoint(patch, column, row, height).cast<f32>()));
             const bool edge = row == 0 || column == 0 || row == patch.resolution || column == patch.resolution;
             if (edge) {
-                bounds.extend(terrainPatchPoint(patch, column, row, height - patch.skirt_depth).cast<f32>());
+                bounds.Union(
+                    Eigen::Vector3f(terrainPatchPoint(patch, column, row, height - patch.skirt_depth).cast<f32>()));
             }
         }
     }

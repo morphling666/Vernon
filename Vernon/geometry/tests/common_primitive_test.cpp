@@ -157,6 +157,19 @@ TEST(CommonPrimitiveTest, LineSegmentClosestPointsBetweenSegments) {
     EXPECT_NEAR(dist, 1.f, k_tolerance);
 }
 
+TEST(CommonPrimitiveTest, CrossingSegmentsMeetWhereTheyCross) {
+    const LineSegment3f across_x(Eigen::Vector3f(-1, 0, 0), Eigen::Vector3f(1, 0, 0));
+    const LineSegment3f across_y(Eigen::Vector3f(0.5F, -1, 1), Eigen::Vector3f(0.5F, 3, 1));
+    const LineSegment3f closest = across_x.closestPointsBetweenSegments(across_y);
+    EXPECT_TRUE(closest.vertex(0).isApprox(Eigen::Vector3f(0.5F, 0, 0)));
+    EXPECT_TRUE(closest.vertex(1).isApprox(Eigen::Vector3f(0.5F, 0, 1)));
+    // past the end of one segment the nearest point clamps to that end
+    const LineSegment3f beyond(Eigen::Vector3f(2, -1, 1), Eigen::Vector3f(2, 1, 1));
+    const LineSegment3f clamped = across_x.closestPointsBetweenSegments(beyond);
+    EXPECT_TRUE(clamped.vertex(0).isApprox(Eigen::Vector3f(1, 0, 0)));
+    EXPECT_TRUE(clamped.vertex(1).isApprox(Eigen::Vector3f(2, 0, 1)));
+}
+
 // --- getTBFromN ---
 TEST(CommonPrimitiveTest, GetTBFromN) {
     Eigen::Vector3f n(0, 0, 1);
@@ -178,17 +191,4 @@ TEST(CommonPrimitiveTest, GetOrthogonalVectors) {
         EXPECT_NEAR(v.norm(), 1.f, k_tolerance);
     }
     EXPECT_NEAR(ortho[0].dot(ortho[1]), 0.f, k_tolerance);
-}
-
-// --- SupportVertex operator== ---
-TEST(CommonPrimitiveTest, SupportVertexEquality) {
-    SupportVertex<3> a;
-    a.pos << 1, 0, 0;
-    a.result = 1.0;
-    SupportVertex<3> b;
-    b.pos << 1, 0, 0;
-    b.result = 1.0;
-    EXPECT_TRUE(a == b);
-    b.pos(1) = 1;
-    EXPECT_FALSE(a == b);
 }

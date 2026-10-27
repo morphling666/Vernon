@@ -66,10 +66,7 @@ Result<Unit, std::string> validateGeometry(const Geometry &geometry) {
     if (expected.sections != geometry.sections) {
         return Err(std::string("its sections are stale"));
     }
-    const bool same_bounds = expected.bounds.isEmpty() == geometry.bounds.isEmpty() &&
-                             (expected.bounds.isEmpty() || (expected.bounds.min() == geometry.bounds.min() &&
-                                                            expected.bounds.max() == geometry.bounds.max()));
-    if (!same_bounds) {
+    if (expected.bounds != geometry.bounds) {
         return Err(std::string("its bounds are stale"));
     }
     if (!geometry.kind->samePayload(expected.payload.get(), geometry.payload.get())) {

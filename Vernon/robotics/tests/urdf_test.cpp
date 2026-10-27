@@ -4,6 +4,7 @@
 #include "physics_engine/prefab_physics.h"
 #include "robotics/robot.h"
 #include "robotics/robot_assets.h"
+#include "scene/importer.h"
 #include "scene/transform_hierarchy.h"
 #include "tests/common.h"
 #include "world/name.h"
@@ -75,6 +76,14 @@ RobotSources primitiveSources() {
             }};
 }
 
+/// Imports the model files a robot's mesh collisions name.
+RobotSources modelSources() {
+    return {[](const ImportedMaterial &) -> Result<asset::AssetId, std::string> {
+                return Ok(asset::AssetId("tests/material"));
+            },
+            [](const std::filesystem::path &path) { return importFile(path); }};
+}
+
 class URDFTest : public AppTestEnvironment {
 protected:
     URDFTest() { world_.addDerivation<TransformHierarchy>(); }
@@ -85,12 +94,19 @@ protected:
         return root ? std::make_unique<Robot>(world_, root.unwrap()) : nullptr;
     }
 
-    Result<RobotAssets, std::string> split(const std::string &urdf, const std::vector<ActuatorGroup> &groups = {}) {
-        auto model = UrdfModel::read(root_.write("robot.urdf", urdf));
+    Result<RobotAssets, std::string> split(const std::string &urdf, const std::vector<ActuatorGroup> &groups = {},
+                                           const RobotSources &sources = primitiveSources()) {
+        return splitFile(root_.write("robot.urdf", urdf), groups, sources);
+    }
+
+    static Result<RobotAssets, std::string> splitFile(const std::filesystem::path &path,
+                                                      const std::vector<ActuatorGroup> &groups,
+                                                      const RobotSources &sources) {
+        auto model = UrdfModel::read(path);
         if (!model) {
             return Err(std::move(model).unwrap_err());
         }
-        return splitRobot(model.unwrap(), asset::AssetId("tests/robot"), {}, groups, primitiveSources());
+        return splitRobot(model.unwrap(), asset::AssetId("tests/robot"), {}, groups, sources);
     }
 
     TemporaryRoot root_;
@@ -114,6 +130,22 @@ TEST_F(URDFTest, BuiltinRobotsSpawn) {
           "undamped_cartpole/undamped_cartpole.urdf", "vibrating_pendulum/vibrating_pendulum.urdf"}) {
         SCOPED_TRACE(file);
         EXPECT_NE(spawn(urdf_dir + file), nullptr);
+    }
+}
+
+TEST_F(URDFTest, TheGlidersThinCurvedMeshesAllBecomeValidHulls) {
+    // Its fins are plates a few millimetres thick under finely sampled outlines, whose hulls have sliver faces.
+    auto robot = splitFile(urdf_dir + "glider/glider.urdf", {}, modelSources());
+    ASSERT_TRUE(robot) << robot.unwrap_err();
+    for (const std::string &warning : robot.unwrap().warnings) {
+        EXPECT_EQ(warning.find("convex hull"), std::string::npos) << warning;
+    }
+    ASSERT_EQ(robot.unwrap().colliders.size(), 8U);
+    for (const auto &[id, collider] : robot.unwrap().colliders) {
+        const auto *hull = std::get_if<geometry::ConvexHullf>(&collider.shapes[0].shape);
+        ASSERT_NE(hull, nullptr) << id.string();
+        auto valid = hull->validate();
+        EXPECT_TRUE(valid) << id.string() << ": " << valid.unwrap_err();
     }
 }
 
@@ -151,14 +183,15 @@ TEST_F(URDFTest, CollidersLieAlongTheirURDFAxes) {
     EXPECT_EQ(robot->boneOf(*collider).expect("the collider is in a link"), robot->jointBone("shoulder"));
     const auto shape = world_.get<physics::Collider>(*collider);
     ASSERT_TRUE(shape);
-    const auto *capsule = std::get_if<geometry::Capsule3f>(&shape->get().shape);
-    ASSERT_NE(capsule, nullptr);
-    EXPECT_FLOAT_EQ(capsule->radius(), 0.05F);
+    const auto *cylinder = std::get_if<geometry::Cylinderf>(&shape->get().shape);
+    ASSERT_NE(cylinder, nullptr);
+    EXPECT_FLOAT_EQ(cylinder->radius(), 0.05F);
+    EXPECT_FLOAT_EQ(cylinder->length(), 1.1F);
 
     const LinkPose pose = robot->worldPose(*collider).expect("the collider is posed");
     EXPECT_TRUE(pose.translation().isApprox(Eigen::Vector3d(0.0, 0.15, -0.5), 1e-6));
-    const Eigen::Vector3d axis = pose.linear() * capsule->direction().cast<f64>();
-    EXPECT_TRUE(axis.isApprox(Eigen::Vector3d(0.0, 0.0, 1.1), 1e-6)) << axis.transpose();
+    const Eigen::Vector3d axis = pose.linear() * Eigen::Vector3d::UnitZ();
+    EXPECT_TRUE(axis.isApprox(Eigen::Vector3d::UnitZ(), 1e-6)) << axis.transpose();
 }
 
 TEST_F(URDFTest, InertialRpyRotatesTheInertiaIntoTheLinkAxes) {
@@ -306,21 +339,137 @@ TEST_F(URDFTest, ActuatorGroupsDriveTheJointsTheyMatch) {
     EXPECT_NE(twice.unwrap_err().find("joint hip_b matches actuator groups"), std::string::npos) << twice.unwrap_err();
 }
 
-TEST_F(URDFTest, MeshCollisionsAndFixedTransmissionsAreLeftOutWithWarnings) {
+TEST_F(URDFTest, MeshCollisionsBecomeConvexPiecesAndFlatOnesAreThickened) {
+    root_.write("rock.obj", "v -0.5 -0.5 -0.5\nv 0.5 -0.5 -0.5\nv 0.5 0.5 -0.5\nv -0.5 0.5 -0.5\n"
+                            "v -0.5 -0.5 0.5\nv 0.5 -0.5 0.5\nv 0.5 0.5 0.5\nv -0.5 0.5 0.5\nv 0 0 0\n"
+                            "f 1 4 3 2\nf 5 6 7 8\nf 1 2 6 5\nf 2 3 7 6\nf 3 4 8 7\nf 4 1 5 8\n");
+    root_.write("sheet.obj", "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n");
+    // an L-shaped prism, filling 3 of its hull's 3.5
+    root_.write("ell.obj", "v 0 0 0\nv 2 0 0\nv 2 1 0\nv 1 1 0\nv 1 2 0\nv 0 2 0\n"
+                           "v 0 0 1\nv 2 0 1\nv 2 1 1\nv 1 1 1\nv 1 2 1\nv 0 2 1\n"
+                           "f 1 6 5 4 3 2\nf 7 8 9 10 11 12\nf 1 2 8 7\nf 2 3 9 8\nf 3 4 10 9\nf 4 5 11 10\n"
+                           "f 5 6 12 11\nf 6 1 7 12\n");
     auto robot = split(R"(<?xml version="1.0"?>
 <robot name="rock">
-  <link name="base"><collision><geometry><mesh filename="rock.obj"/></geometry></collision></link>
+  <link name="base">
+    <collision name="rock"><geometry><mesh filename="rock.obj" scale="1 2 3"/></geometry></collision>
+    <collision name="sheet"><geometry><mesh filename="sheet.obj"/></geometry></collision>
+    <collision name="ell"><geometry><mesh filename="ell.obj"/></geometry></collision>
+  </link>
   <link name="top"/>
   <joint name="weld" type="fixed"><parent link="base"/><child link="top"/></joint>
   <transmission><joint name="weld"/><actuator name="weld_motor"/></transmission>
 </robot>
-)");
+)",
+                       {}, modelSources());
     ASSERT_TRUE(robot) << robot.unwrap_err();
-    EXPECT_TRUE(robot.unwrap().prefab.collisions.empty());
+    const auto &colliders = robot.unwrap().colliders;
+    ASSERT_EQ(colliders.size(), 3U);
+    const auto hulls = [&](usize collider) {
+        std::vector<const geometry::ConvexHullf *> found;
+        for (const physics::ColliderAsset::Shape &shape : colliders[collider].second.shapes) {
+            found.push_back(std::get_if<geometry::ConvexHullf>(&shape.shape));
+            EXPECT_NE(found.back(), nullptr);
+        }
+        return found;
+    };
+
+    const auto rock = hulls(0);
+    ASSERT_EQ(rock.size(), 1U);
+    ASSERT_NE(rock[0], nullptr);
+    EXPECT_TRUE(rock[0]->validate());
+    // the point inside the cube is no hull point
+    EXPECT_EQ(rock[0]->positions().size(), 8U);
+    EXPECT_TRUE(rock[0]->aabb().maxVertex().isApprox(Eigen::Vector3f(0.5F, 1.0F, 1.5F)));
+
+    const auto sheet = hulls(1);
+    ASSERT_EQ(sheet.size(), 1U);
+    ASSERT_NE(sheet[0], nullptr);
+    EXPECT_TRUE(sheet[0]->validate());
+    // 1% of the square's largest principal extent, between its side and its diagonal
+    const Eigen::Vector3f sheet_size = sheet[0]->aabb().sizes();
+    EXPECT_GE(sheet_size.z(), 0.01F - 1e-5F);
+    EXPECT_LE(sheet_size.z(), 0.0142F);
+    EXPECT_NEAR(sheet_size.x(), 1.0F, 1e-4F);
+
+    const auto ell = hulls(2);
+    ASSERT_GE(ell.size(), 2U);
+    const auto covered = [&](const Eigen::Vector3f &point) {
+        return std::any_of(ell.begin(), ell.end(), [&](const geometry::ConvexHullf *piece) {
+            return piece != nullptr && piece->contain(point, 0.0F);
+        });
+    };
+    for (const geometry::ConvexHullf *piece : ell) {
+        ASSERT_NE(piece, nullptr);
+        EXPECT_TRUE(piece->validate());
+    }
+    EXPECT_TRUE(covered(Eigen::Vector3f(0.5F, 0.5F, 0.5F)));
+    EXPECT_TRUE(covered(Eigen::Vector3f(1.5F, 0.5F, 0.5F)));
+    EXPECT_TRUE(covered(Eigen::Vector3f(0.5F, 1.5F, 0.5F)));
+    EXPECT_FALSE(covered(Eigen::Vector3f(1.5F, 1.5F, 0.5F))) << "the notch is filled";
+
     EXPECT_TRUE(robot.unwrap().prefab.actuators.empty());
     ASSERT_EQ(robot.unwrap().warnings.size(), 2U);
-    EXPECT_NE(robot.unwrap().warnings[0].find("is a mesh"), std::string::npos) << robot.unwrap().warnings[0];
+    EXPECT_NE(robot.unwrap().warnings[0].find("sheet"), std::string::npos) << robot.unwrap().warnings[0];
+    EXPECT_NE(robot.unwrap().warnings[0].find("thickened"), std::string::npos) << robot.unwrap().warnings[0];
     EXPECT_NE(robot.unwrap().warnings[1].find("weld"), std::string::npos) << robot.unwrap().warnings[1];
+}
+
+TEST_F(URDFTest, LinksWithoutCollisionsCollideWithTheirVisualsOnlyWhenAsked) {
+    const std::string urdf = R"(<?xml version="1.0"?>
+<robot name="shown">
+  <link name="body">
+    <visual><origin xyz="0 0 1"/><geometry><box size="1 2 3"/></geometry></visual>
+    <visual><geometry><sphere radius="0.5"/></geometry></visual>
+  </link>
+  <link name="foot">
+    <visual><geometry><box size="1 1 1"/></geometry></visual>
+    <collision name="sole"><geometry><sphere radius="0.1"/></geometry></collision>
+  </link>
+  <joint name="ankle" type="fixed"><parent link="body"/><child link="foot"/></joint>
+</robot>
+)";
+    auto strict = split(urdf);
+    ASSERT_TRUE(strict) << strict.unwrap_err();
+    ASSERT_EQ(strict.unwrap().prefab.collisions.size(), 1U);
+    EXPECT_EQ(strict.unwrap().prefab.collisions[0].name, "sole");
+
+    auto model = UrdfModel::read(root_.write("shown.urdf", urdf));
+    ASSERT_TRUE(model) << model.unwrap_err();
+    RobotOptions options;
+    options.collision_from_visuals = true;
+    auto shown = splitRobot(model.unwrap(), asset::AssetId("tests/robot"), options, {}, primitiveSources());
+    ASSERT_TRUE(shown) << shown.unwrap_err();
+    const auto &collisions = shown.unwrap().prefab.collisions;
+    ASSERT_EQ(collisions.size(), 3U);
+    EXPECT_EQ(collisions[0].name, "body_visual_collision_0");
+    EXPECT_EQ(collisions[1].name, "body_visual_collision_1");
+    // the foot has a collision of its own, so its visual stays only a visual
+    EXPECT_EQ(collisions[2].name, "sole");
+    const physics::ColliderAsset &box = shown.unwrap().colliders[0].second;
+    ASSERT_NE(std::get_if<geometry::Box3f>(&box.shapes[0].shape), nullptr);
+    EXPECT_TRUE(box.shapes[0].pose.translation().isApprox(Eigen::Vector3d(0.0, 0.0, 1.0)));
+}
+
+TEST_F(URDFTest, TheManifestAsksForCollisionsFromVisuals) {
+    root_.write("robot.urdf", legs_urdf);
+    const auto manifest = [&](const nlohmann::json &from_visuals) {
+        nlohmann::json json{{"schema_version", 1}, {"type", "robot"}, {"id", "tests/legs"}, {"source", "robot.urdf"}};
+        if (!from_visuals.is_null()) {
+            json["collision_from_visuals"] = from_visuals;
+        }
+        return RobotManifest::parse(root_.write("legs.robot.json", json.dump()));
+    };
+    auto plain = manifest(nullptr);
+    ASSERT_TRUE(plain) << plain.unwrap_err();
+    EXPECT_FALSE(plain.unwrap().options.collision_from_visuals);
+    auto asked = manifest(true);
+    ASSERT_TRUE(asked) << asked.unwrap_err();
+    EXPECT_TRUE(asked.unwrap().options.collision_from_visuals);
+    auto wrong = manifest("yes");
+    ASSERT_FALSE(wrong);
+    EXPECT_NE(wrong.unwrap_err().find("collision_from_visuals must be a boolean"), std::string::npos)
+        << wrong.unwrap_err();
 }
 
 TEST_F(URDFTest, CookedRobotsSpawnAsTheirURDFs) {

@@ -35,7 +35,7 @@ public:
     void line(const Eigen::Vector3d &from, const Eigen::Vector3d &to, const DebugColor &color,
               DebugDepth depth = DebugDepth::Tested);
     /// The twelve edges of `bounds` under `transform`, as a proxy's local bounds are placed.
-    void box(const Eigen::AlignedBox3f &bounds, const ProxyTransform &transform, const DebugColor &color,
+    void box(const geometry::AxisAlignedBound3f &bounds, const ProxyTransform &transform, const DebugColor &color,
              DebugDepth depth = DebugDepth::Tested);
     /// Three great circles about the axes, `segments` lines each.
     void sphere(const Eigen::Vector3d &center, f64 radius, const DebugColor &color,

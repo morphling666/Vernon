@@ -1,62 +1,43 @@
 #ifndef VERNON_GEOMETRY_COLLISION_CAPSULE_VS_CAPSULE_HPP
 #define VERNON_GEOMETRY_COLLISION_CAPSULE_VS_CAPSULE_HPP
 
-#include "geometry/common/capsule_collider.hpp"
+#include "geometry/collision/convex_core.hpp"
 
 namespace vernon::geometry {
 
 template <typename T, int DIM>
-CollisionResult<T, DIM> collisionDetectionImpl(const CapsuleCollider<T, DIM> &cld_a,
-                                               const CapsuleCollider<T, DIM> &cld_b) {
-    CollisionResult<T, DIM> result;
-    T penetration = std::numeric_limits<T>::max();
-    T epislon = utils::epsilon<T>();
-
-    const LineSegment<T, DIM> &line1 = cld_a.middleLine();
-    const LineSegment<T, DIM> &line2 = cld_b.middleLine();
-    LineSegment<T, DIM> ps = line1.closestPointsBetweenSegments(line2);
-
-    const Eigen::Vector<T, DIM> &closest1 = ps.vertex(0);
-    const Eigen::Vector<T, DIM> &closest2 = ps.vertex(1);
-    Eigen::Vector<T, DIM> diff = closest2 - closest1;
-    T radius1 = cld_a.radius();
-    T radius2 = cld_b.radius();
-    T distance = diff.norm();
-    Eigen::Vector<T, DIM> diff_norm = diff.normalized();
-    T total_radius = radius1 + radius2;
-    if (distance < total_radius) {
-        Contact<T, DIM> ct;
-        ct.penetration = total_radius - distance;
-        if (diff.isZero(epislon)) {
-            if (line1.parallel(line2)) {
-                // pick any vector perpendicular to the (parallel) capsule axes
-                Eigen::Vector<T, DIM> p = line1.vertex(0) - line1.vertex(1);
-                int i;
-                for (i = 0; i < DIM; ++i) {
-                    if (std::abs(p(i)) > 1e-4)
-                        break;
-                }
-                int j = (i + 1) % DIM;
-                diff_norm.setZero();
-                diff_norm(i) = -p(j);
-                diff_norm(j) = p(i);
-                diff_norm = diff_norm.normalized();
-            } else {
-                diff_norm = (line1.vertex(0) - line1.vertex(1)).cross(line2.vertex(0) - line2.vertex(1)).normalized();
+CollisionResult<double, DIM> collide(const Capsule<T, DIM> &a, const Capsule<T, DIM> &b,
+                                     const RelativePose<DIM> &b_in_a) {
+    using Vector = Eigen::Vector<double, DIM>;
+    const LineSegment<double, DIM> axis_a(a.startPoint().template cast<double>(), a.endPoint().template cast<double>());
+    const LineSegment<double, DIM> axis_b(b_in_a.point(b.startPoint().template cast<double>()),
+                                          b_in_a.point(b.endPoint().template cast<double>()));
+    const LineSegment<double, DIM> closest = axis_a.closestPointsBetweenSegments(axis_b);
+    const Vector on_a = closest.vertex(0);
+    const Vector on_b = closest.vertex(1);
+    const Vector offset = on_a - on_b;
+    const double length = offset.norm();
+    const Vector direction_a = axis_a.vertex(1) - axis_a.vertex(0);
+    Vector normal;
+    if (length > utils::epsilon<double>()) {
+        normal = offset / length;
+    } else {
+        // crossing axes separate along their common perpendicular, parallel ones across their direction
+        normal = anyPerpendicular<double, DIM>(direction_a);
+        if constexpr (DIM == 3) {
+            const Vector across = direction_a.cross(Vector(axis_b.vertex(1) - axis_b.vertex(0)));
+            if (!across.isZero(utils::epsilon<double>())) {
+                normal = across.normalized();
             }
         }
-        ct.normal = -diff_norm;
-        ct.contact_point = (closest1 + closest2) / 2;
-        result.distance = -ct.penetration;
-        result.contact = std::move(ct);
-        result.witness_a = closest1 + radius1 * diff_norm;
-        result.witness_b = closest2 - radius2 * diff_norm;
-    } else {
-        result.distance = distance - total_radius;
-        result.witness_a = closest1 + radius1 * diff_norm;
-        result.witness_b = closest2 - radius2 * diff_norm;
     }
-
+    CollisionResult<double, DIM> result;
+    result.normal = normal;
+    result.distance = length - a.radius() - b.radius();
+    result.witness_a = on_a - (a.radius() * normal);
+    result.witness_b = on_b + (b.radius() * normal);
+    result.feature_a = none;
+    result.feature_b = none;
     return result;
 }
 

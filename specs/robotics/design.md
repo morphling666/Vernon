@@ -80,7 +80,19 @@ robot-specific; the same structure serves a ragdoll and a plain crate.
   actuator whose gear is its `mechanicalReduction`. URDF has no gains, so
   gains come only from the manifest. The cook writes the skeleton, a collider
   and a body per link, mesh assets (deduplicated by content), materials and
-  the prefab placing them.
+  the prefab placing them. `collision_from_visuals` (IsaacLab's option of
+  that name, off by default) gives a link with visuals and no collision its
+  visuals' geometry as collisions; off, URDF's own meaning holds, where a
+  link without collisions is out of contact (LittleDog collides only by its
+  feet).
+- **Mesh collisions become convex pieces**, on moving and static links alike,
+  since a moving triangle mesh has no contacts against another concave shape
+  and costs a test per triangle. `convexDecompose` (specs/geometry, "Convex
+  decomposition") gives a nearly convex mesh its single hull, as Drake and
+  MuJoCo do, and splits a concave one into one collider of several shapes,
+  computed once when the robot is cooked. A flat mesh is thickened to 1 mm
+  or 1% of its largest extent, whichever is more, with a warning: V-HACD
+  cannot split a volume a sheet does not enclose.
 - **Actuator groups are strict.** A group's expression must match whole joint
   names (`std::regex_match`, ECMAScript); a group matching nothing and a
   joint matched by two groups are errors, as a typo would otherwise leave a

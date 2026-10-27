@@ -231,32 +231,12 @@ TerrainCameraParam calculateTerrainCameraParam(const TerrainCamera &camera, cons
     Eigen::Vector3d far_dist = far_z * dir;
     const Eigen::Vector3d &position = camera_pos_ecef;
 
-    region.near_plane = {position + near_z * dir, -dir};
-    region.far_plane = {position + far_z * dir, dir};
-    region.right_plane = {position, -v.cross(far_dist - half_w * u)};
-    region.left_plane = {position, v.cross(far_dist + half_w * u)};
-    region.top_plane = {position, -u.cross(far_dist + half_h * v)};
-    region.bottom_plane = {position, u.cross(far_dist - half_h * v)};
-    // corner position
-    f64 near_half_h = near_z * std::tan(fov * 0.5);
-    f64 near_half_w = near_half_h * aspect;
-    // near 4 corner position
-    Eigen::Vector3d near_middle = position + near_z * dir;
-    Eigen::Vector3d near_left_middle = near_middle + near_half_w * u;
-    Eigen::Vector3d near_right_middle = near_middle - near_half_w * u;
-    region.near_left_bottom = near_left_middle - near_half_h * v;
-    region.near_left_top = near_left_middle + near_half_h * v;
-    region.near_right_bottom = near_right_middle - near_half_h * v;
-    region.near_right_top = near_right_middle + near_half_h * v;
-    // far 4 corner position
-    Eigen::Vector3d far_middle = position + far_z * dir;
-    Eigen::Vector3d far_left_middle = far_middle + half_w * u;
-    Eigen::Vector3d far_right_middle = far_middle - half_w * u;
-    region.far_left_bottom = far_left_middle - half_h * v;
-    region.far_left_top = far_left_middle + half_h * v;
-    region.far_right_bottom = far_right_middle - half_h * v;
-    region.far_right_top = far_right_middle + half_h * v;
-
+    region.planes = {geometry::PlaneSurface3d(position, v.cross(far_dist + half_w * u)),
+                     geometry::PlaneSurface3d(position, -v.cross(far_dist - half_w * u)),
+                     geometry::PlaneSurface3d(position, u.cross(far_dist - half_h * v)),
+                     geometry::PlaneSurface3d(position, -u.cross(far_dist + half_h * v)),
+                     geometry::PlaneSurface3d(position + near_z * dir, -dir),
+                     geometry::PlaneSurface3d(position + far_z * dir, dir)};
     param.frustum = std::move(region);
     param.fov = static_cast<f32>(fov);
     param.position_ecef = std::move(camera_pos_ecef);

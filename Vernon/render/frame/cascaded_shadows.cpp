@@ -155,19 +155,19 @@ CullVolume CascadedShadows::casterVolume(const ShadowCascade &cascade, u8 classe
     const std::array<f64, 6> offsets{cascade.radius, cascade.radius, cascade.radius,
                                      cascade.radius, cascade.radius, cascade.radius + caster_distance};
     CullVolume volume;
-    volume.origin = cascade.center;
     volume.classes = classes;
     for (usize plane = 0; plane < normals.size(); ++plane) {
-        volume.normals[plane] = normals[plane].cast<f32>();
-        volume.offsets[plane] = offsets[plane];
+        // `normals` face into the box, each plane `offsets` from its center
+        volume.frustum.planes[plane] =
+            geometry::PlaneSurface3d(cascade.center - (normals[plane] * offsets[plane]), -normals[plane]);
     }
     return volume;
 }
 
-void CascadedShadows::includeCaster(usize index, const ProxyBounds &bounds) {
+void CascadedShadows::includeCaster(usize index, const geometry::AxisAlignedBound3d &bounds) {
     ShadowCascade &cascade = cascades[index];
-    const Eigen::Vector3d offset = bounds.center - cascade.center;
-    const f64 furthest = offset.dot(basis.toward_light) + basis.toward_light.cwiseAbs().dot(bounds.extent.cast<f64>());
+    const Eigen::Vector3d offset = bounds.center() - cascade.center;
+    const f64 furthest = offset.dot(basis.toward_light) + basis.toward_light.cwiseAbs().dot(bounds.halfExtent());
     const f64 near = std::min(furthest, cascade.radius + caster_distance);
     if (near > cascade.near) {
         cascade.near = near;

@@ -100,14 +100,14 @@ void dragEntities(world::World &world, const std::vector<world::Entity> &entitie
 }
 
 Option<GizmoDrag> manipulateGizmo(GizmoOperation operation, const SpaceTransform &world_from_pivot,
-                                  const render::FrameView &view, const Eigen::AlignedBox2f &rect) {
+                                  const render::FrameView &view, const geometry::AxisAlignedBound2f &rect) {
     // The view is camera-relative, so the handles are too: f32 then only holds offsets from the camera.
     Eigen::Matrix4d camera_from_pivot = utils::matrix(world_from_pivot);
     camera_from_pivot.block<3, 1>(0, 3) -= view.position;
     const Eigen::Matrix4f pivot = camera_from_pivot.cast<f32>();
     Eigen::Matrix4f moved = pivot;
     ImGuizmo::SetDrawlist();
-    ImGuizmo::SetRect(rect.min().x(), rect.min().y(), rect.sizes().x(), rect.sizes().y());
+    ImGuizmo::SetRect(rect.minVertex().x(), rect.minVertex().y(), rect.sizes().x(), rect.sizes().y());
     ImGuizmo::SetOrthographic(false);
     // Scale handles always work in the pivot's own axes; translation and rotation in world axes.
     if (!ImGuizmo::Manipulate(view.view.data(), view.projection.data(), imguizmoOperation(operation), ImGuizmo::WORLD,

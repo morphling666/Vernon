@@ -3,6 +3,7 @@
 
 #include "animation/animation.h"
 #include "animation/skeleton.h"
+#include "geometry/common/bound.hpp"
 #include "scene/imported_scene.h"
 #include "scene/model_assets.h"
 
@@ -87,7 +88,7 @@ void despawn(world::World &world, const PrefabAsset &prefab, const SpawnedPrefab
 void destroyResources(world::World &world, const SpawnedResources &resources);
 
 /// The bounds of what `prefab` draws in its rest pose, in the space of its parent; empty if it draws nothing.
-Result<Eigen::AlignedBox3f, std::string> restBounds(const PrefabAsset &prefab);
+Result<geometry::AxisAlignedBound3f, std::string> restBounds(const PrefabAsset &prefab);
 
 } // namespace vernon
 

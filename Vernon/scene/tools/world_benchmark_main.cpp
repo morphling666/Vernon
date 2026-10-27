@@ -128,11 +128,12 @@ using vernon::f32;
 using vernon::u32;
 using vernon::u64;
 using vernon::u8;
+using vernon::geometry::AxisAlignedBound3d;
+using vernon::geometry::Frustum3d;
 using vernon::render::CullLists;
 using vernon::render::CullStats;
 using vernon::render::CullTree;
 using vernon::render::CullVolume;
-using vernon::render::ProxyBounds;
 
 constexpr u8 drawn = 1;
 constexpr u8 casts_shadows = 2;
@@ -159,8 +160,8 @@ CullVolume viewVolume(const Eigen::Vector3d &eye, const Eigen::Vector3d &target,
     view.block<1, 3>(0, 0) = right.cast<f32>().transpose();
     view.block<1, 3>(1, 0) = up.cast<f32>().transpose();
     view.block<1, 3>(2, 0) = -forward.cast<f32>().transpose();
-    return vernon::render::frustumVolume(vernon::render::perspective(1.0F, 16.0F / 9.0F, 0.1F, z_far) * view, eye,
-                                         drawn);
+    const Eigen::Matrix4f view_projection = vernon::render::perspective(1.0F, 16.0F / 9.0F, 0.1F, z_far) * view;
+    return {Frustum3d::fromViewProjection(view_projection.cast<f64>()).translated(eye), drawn};
 }
 
 /// The casters of a cascade around `center` for light travelling along `light`: the box of half-width `radius` across
@@ -169,13 +170,13 @@ CullVolume casterVolume(const Eigen::Vector3d &center, const Eigen::Vector3d &li
     const Eigen::Vector3d right = perpendicular(light);
     const Eigen::Vector3d up = light.cross(right);
     CullVolume volume;
-    volume.origin = center;
     volume.classes = casts_shadows;
+    // the inward normals of the box's faces, each face `offsets` from the center
     const std::array<Eigen::Vector3d, 6> normals{right, -right, up, -up, -light, light};
     const std::array<f64, 6> offsets{radius, radius, radius, radius, radius, radius + caster_distance};
     for (usize plane = 0; plane < 6; ++plane) {
-        volume.normals[plane] = normals[plane].cast<f32>();
-        volume.offsets[plane] = offsets[plane];
+        volume.frustum.planes[plane] =
+            vernon::geometry::PlaneSurface3d(center - (normals[plane] * offsets[plane]), -normals[plane]);
     }
     return volume;
 }
@@ -193,9 +194,9 @@ std::vector<CullVolume> viewAndCascades(const Eigen::Vector3d &eye, const Eigen:
     return volumes;
 }
 
-ProxyBounds box(std::mt19937 &random, const Eigen::Vector3d &center, f64 small, f64 large) {
-    const f32 size = static_cast<f32>(std::uniform_real_distribution<f64>(small, large)(random));
-    return {center, Eigen::Vector3f(size, 0.7F * size, 1.3F * size)};
+AxisAlignedBound3d box(std::mt19937 &random, const Eigen::Vector3d &center, f64 small, f64 large) {
+    const f64 size = std::uniform_real_distribution<f64>(small, large)(random);
+    return AxisAlignedBound3d::fromCenter(center, Eigen::Vector3d(size, 0.7 * size, 1.3 * size));
 }
 
 std::vector<CullScene> cullScenes() {
@@ -206,7 +207,8 @@ std::vector<CullScene> cullScenes() {
         CullScene scene{"boxes1k"};
         for (u32 id = 0; id < 1000; ++id) {
             const Eigen::Vector3d center(3.0 * (id % 10), 3.0 * ((id / 10) % 10), 3.0 * (id / 100));
-            scene.entries.push_back({id, {center, Eigen::Vector3f::Constant(0.5F)}, drawn | casts_shadows});
+            scene.entries.push_back(
+                {id, AxisAlignedBound3d::fromCenter(center, Eigen::Vector3d::Constant(0.5)), drawn | casts_shadows});
         }
         scene.volumes = viewAndCascades({-10.0, -12.0, 15.0}, {13.5, 13.5, 13.5}, 200.0F, 80.0);
         scenes.push_back(std::move(scene));
@@ -306,8 +308,9 @@ void cullBenchmark() {
         for (usize frame = 0; frame < frames; ++frame) {
             start = Clock::now();
             for (u32 id = 0; id < scene.movers; ++id) {
-                ProxyBounds &bounds = scene.entries[id].bounds;
-                bounds.center += Eigen::Vector3d(step(random), step(random), 0.0);
+                AxisAlignedBound3d &bounds = scene.entries[id].bounds;
+                const Eigen::Vector3d offset(step(random), step(random), 0.0);
+                bounds = AxisAlignedBound3d(bounds.minVertex() + offset, bounds.maxVertex() + offset);
                 tree.move(id, bounds);
             }
             move_us += since(start);

@@ -98,31 +98,29 @@ void writeInstance(InstanceTable &table, u32 row, const RenderProxy &proxy, u32 
 }
 
 /// `volume` in the space of a proxy at `proxy`, for bounds there whose coordinates are at most `reach` in magnitude.
-/// The planes take a slack covering the f32 rounding of their normals and of the proxy's linear map, so a cull in that
-/// space still misses nothing a cull of the placed bounds would report.
+/// The planes take a slack covering the f32 rounding of the proxy's linear map, so a cull in that space still misses
+/// nothing a cull of the placed bounds would report.
 CullVolume localVolume(const CullVolume &volume, const ProxyTransform &proxy, f64 reach) {
     const Eigen::Matrix3d linear = (proxy.rotation.toRotationMatrix() * proxy.scale.asDiagonal()).cast<f64>();
     CullVolume local;
     local.classes = volume.classes;
-    for (usize plane = 0; plane < volume.normals.size(); ++plane) {
-        const Eigen::Vector3d normal = volume.normals[plane].cast<f64>();
-        const Eigen::Vector3d exact = linear.transpose() * normal;
-        local.normals[plane] = exact.cast<f32>();
+    for (usize plane = 0; plane < volume.frustum.planes.size(); ++plane) {
+        const geometry::PlaneSurface3d &world = volume.frustum.planes[plane];
+        geometry::PlaneSurface3d &moved = local.frustum.planes[plane];
+        moved.normal = linear.transpose() * world.normal;
         const f64 rounding =
-            (local.normals[plane].cast<f64>() - exact).cwiseAbs().sum() +
-            (4.0 * std::numeric_limits<f32>::epsilon() * (linear.cwiseAbs().transpose() * normal.cwiseAbs()).sum());
-        local.offsets[plane] =
-            volume.offsets[plane] + normal.dot(proxy.translation - volume.origin) + (rounding * reach);
+            4.0 * std::numeric_limits<f32>::epsilon() * (linear.cwiseAbs().transpose() * world.normal.cwiseAbs()).sum();
+        moved.distance = world.distance - world.normal.dot(proxy.translation) + (rounding * reach);
     }
     return local;
 }
 
 /// Bounds in a proxy's space placed by the proxy's transform.
-ProxyBounds placeBounds(const ProxyBounds &local, const ProxyTransform &proxy) {
-    const Eigen::Matrix3f linear = proxy.rotation.toRotationMatrix() * proxy.scale.asDiagonal();
-    return {proxy.translation + (linear.cast<f64>() * local.center), linear.cwiseAbs() * local.extent};
+geometry::AxisAlignedBound3d placeBounds(const geometry::AxisAlignedBound3d &local, const ProxyTransform &proxy) {
+    const Eigen::Matrix3d linear = (proxy.rotation.toRotationMatrix() * proxy.scale.asDiagonal()).cast<f64>();
+    return geometry::AxisAlignedBound3d::fromCenter(proxy.translation + (linear * local.center()),
+                                                    linear.cwiseAbs() * local.halfExtent());
 }
-
 /// Binds the `instances.*` group: `table`'s textures and `rows`'s row lists from element `offset` to their end.
 Result<Unit, std::string> bindInstances(program::ProgramBindingSet &bindings, const std::string &prefix,
                                         const InstanceTable &table, const std::shared_ptr<DeviceBuffer> &rows,
@@ -821,8 +819,9 @@ struct ScenePasses::State final : GeometryPassContext {
         entries.reserve(proxy.instances.size());
         f64 reach = 0.0;
         for (u32 instance = 0; instance < proxy.instances.size(); ++instance) {
-            const ProxyBounds bounds = computeWorldBounds(proxy.local_bounds, proxy.instances[instance]);
-            reach = std::max(reach, (bounds.center.cwiseAbs() + bounds.extent.cast<f64>()).maxCoeff());
+            const geometry::AxisAlignedBound3d bounds =
+                computeWorldBounds(proxy.local_bounds, proxy.instances[instance]);
+            reach = std::max(reach, bounds.minVertex().cwiseAbs().cwiseMax(bounds.maxVertex().cwiseAbs()).maxCoeff());
             entries.push_back({instance, bounds, cull_drawn | cull_casts});
         }
         if (local_trees[slot] == nullptr) {
@@ -1289,7 +1288,9 @@ struct ScenePasses::State final : GeometryPassContext {
             pass_draws.clear();
         }
         cull_volumes.clear();
-        cull_volumes.push_back(frustumVolume(view.viewProjection(), view.position, cull_drawn));
+        cull_volumes.push_back(
+            {geometry::Frustum3d::fromViewProjection(view.viewProjection().cast<f64>()).translated(view.position),
+             cull_drawn});
         // Casters outside the view still shadow what it sees.
         for (const ShadowCascade &cascade : cascades.cascades) {
             cull_volumes.push_back(cascades.casterVolume(cascade, cull_casts));
@@ -1310,7 +1311,7 @@ struct ScenePasses::State final : GeometryPassContext {
         visible_translucent.clear();
         // Fills the batches and translucent members `volume` sees an instance of a proxy in, `bounds` being the
         // instance's world bounds.
-        const auto fill = [&](u32 slot, usize volume, u32 instance, const ProxyBounds &bounds) {
+        const auto fill = [&](u32 slot, usize volume, u32 instance, const geometry::AxisAlignedBound3d &bounds) {
             if (volume > 0) {
                 cascades.includeCaster(volume - 1, bounds);
             }
@@ -1320,7 +1321,7 @@ struct ScenePasses::State final : GeometryPassContext {
                 const Membership &membership = memberships[member];
                 if (membership.pass == index(ScenePass::Translucent)) {
                     visible_translucent.push_back(
-                        {&translucent[membership.index], (bounds.center - view.position).squaredNorm(), row});
+                        {&translucent[membership.index], (bounds.center() - view.position).squaredNorm(), row});
                     continue;
                 }
                 PassRows &rows = pass_rows[membership.pass];

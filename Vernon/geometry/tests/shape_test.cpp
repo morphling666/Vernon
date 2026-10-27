@@ -29,7 +29,7 @@ TEST(ShapeTest, Plane) {
     // boundry case
     geometry::AxisAlignedBound3f aabb4(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1));
     geometry::ShapeRelation relation4 = plane.checkRelation(aabb4);
-    EXPECT_EQ(static_cast<int>(relation4), static_cast<int>(geometry::ShapeRelation::Disjoint));
+    EXPECT_EQ(static_cast<int>(relation4), static_cast<int>(geometry::ShapeRelation::Intersect));
     // 4. Test relation with point
     geometry::ShapeRelation relation5 = plane.checkRelation(Eigen::Vector3f(1, 1, 1));
     EXPECT_EQ(static_cast<int>(relation5), static_cast<int>(geometry::ShapeRelation::Disjoint));

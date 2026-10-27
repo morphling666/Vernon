@@ -4,7 +4,12 @@
 #include "body_inertia.h"
 #include "geometry/common/box.hpp"
 #include "geometry/common/capsule.hpp"
+#include "geometry/common/convex_hull.hpp"
+#include "geometry/common/cylinder.hpp"
+#include "geometry/common/heightmap.hpp"
+#include "geometry/common/plane.hpp"
 #include "geometry/common/sphere.hpp"
+#include "geometry/common/triangle_mesh.hpp"
 #include "physics_material.h"
 #include "utils/types.h"
 
@@ -14,7 +19,12 @@
 namespace vernon {
 namespace physics {
 
-using ColliderShape = std::variant<geometry::Sphere3f, geometry::Box3f, geometry::Capsule3f>;
+/// Every shape sits in its collider's local space. The convex ones (sphere, box, capsule, cylinder, convex hull) may
+/// move with a body; a plane, whose solid side is below it, a triangle mesh and a heightmap bound no volume and must be
+/// static.
+using ColliderShape =
+    std::variant<geometry::Sphere3f, geometry::Box3f, geometry::Capsule3f, geometry::Cylinderf, geometry::ConvexHullf,
+                 geometry::PlaneSurface3f, geometry::TriangleMeshf, geometry::Heightmapf>;
 
 /// A collision shape in its entity's local space, which a rigid transform must place. It moves with its entity's
 /// nearest spatial ancestor that is a body, itself included; with no such ancestor it is static.

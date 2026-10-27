@@ -1,6 +1,7 @@
 #ifndef VERNON_RENDER_SCENE_H
 #define VERNON_RENDER_SCENE_H
 
+#include "geometry/common/bound.hpp"
 #include "render/scene/generational_table.h"
 #include "utils/option.hpp"
 #include "utils/result.hpp"
@@ -77,12 +78,6 @@ struct ProxyTransform {
     friend bool operator!=(const ProxyTransform &left, const ProxyTransform &right) { return !(left == right); }
 };
 
-/// World-space axis-aligned bounds; the center is f64 so planet-scale positions keep their precision.
-struct ProxyBounds {
-    Eigen::Vector3d center{Eigen::Vector3d::Zero()};
-    Eigen::Vector3f extent{Eigen::Vector3f::Zero()};
-};
-
 /// Where an instance draws: its geometry's positions p map to `linear * p + translation` in world space.
 struct InstancePlacement {
     Eigen::Vector3d translation{Eigen::Vector3d::Zero()};
@@ -101,7 +96,7 @@ struct RenderProxyDesc {
     /// What the geometry's kind draws every instance of the proxy with, null for kinds that take none;
     /// `local_bounds` are then the kind's bounds of the geometry under it (`GeometryKind::kindDataBounds`).
     std::shared_ptr<const GeometryKindData> kind_data;
-    Eigen::AlignedBox3f local_bounds;
+    geometry::AxisAlignedBound3f local_bounds;
     ProxyTransform transform;
     /// The instances drawn, relative to `transform`; none draws one instance at `transform`.
     std::vector<ProxyTransform> instances;
@@ -119,7 +114,7 @@ struct RenderProxy {
     GeometryHandle geometry;
     SectionSpan sections;
     std::shared_ptr<const GeometryKindData> kind_data;
-    Eigen::AlignedBox3f local_bounds;
+    geometry::AxisAlignedBound3f local_bounds;
     ProxyTransform transform;
     // The transform at the last consumeDelta() boundary.
     ProxyTransform previous_transform;
@@ -128,7 +123,7 @@ struct RenderProxy {
     /// The pick id of each instance drawn, `instanceCount()` of them.
     std::vector<u32> pick_ids;
     /// Of every instance.
-    ProxyBounds world_bounds;
+    geometry::AxisAlignedBound3d world_bounds;
     ProxyFlags flags{ProxyFlags::None};
     u32 layer_mask{};
 
@@ -161,13 +156,13 @@ public:
     Result<Unit, std::string> setFlags(RenderProxyHandle handle, ProxyFlags flags);
     Result<Unit, std::string> setLayerMask(RenderProxyHandle handle, u32 layer_mask);
     Result<Unit, std::string> setGeometry(RenderProxyHandle handle, GeometryHandle geometry,
-                                          const Eigen::AlignedBox3f &local_bounds,
+                                          const geometry::AxisAlignedBound3f &local_bounds,
                                           const std::vector<MaterialInstanceHandle> &section_materials);
     Result<Unit, std::string> setSectionMaterial(RenderProxyHandle handle, u32 section,
                                                  MaterialInstanceHandle material);
     /// Replaces the kind data the proxy is drawn with; `local_bounds` are the bounds under the new data.
     Result<Unit, std::string> setKindData(RenderProxyHandle handle, std::shared_ptr<const GeometryKindData> kind_data,
-                                          const Eigen::AlignedBox3f &local_bounds);
+                                          const geometry::AxisAlignedBound3f &local_bounds);
     /// Replaces the proxy's instances. While the count stays, every instance keeps its pick id.
     Result<Unit, std::string> setInstances(RenderProxyHandle handle, std::vector<ProxyTransform> instances);
 
@@ -229,11 +224,14 @@ private:
 
 /// The placement of an instance at `relative` to a proxy at `proxy`, composed in f64 for the translation.
 InstancePlacement placeInstance(const ProxyTransform &proxy, const ProxyTransform &relative);
-ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const InstancePlacement &placement);
-ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const ProxyTransform &transform);
-/// The bounds of every instance of a proxy, rounded outward.
-ProxyBounds computeWorldBounds(const Eigen::AlignedBox3f &local_bounds, const ProxyTransform &transform,
-                               const std::vector<ProxyTransform> &instances);
+geometry::AxisAlignedBound3d computeWorldBounds(const geometry::AxisAlignedBound3f &local_bounds,
+                                                const InstancePlacement &placement);
+geometry::AxisAlignedBound3d computeWorldBounds(const geometry::AxisAlignedBound3f &local_bounds,
+                                                const ProxyTransform &transform);
+/// The bounds of every instance of a proxy.
+geometry::AxisAlignedBound3d computeWorldBounds(const geometry::AxisAlignedBound3f &local_bounds,
+                                                const ProxyTransform &transform,
+                                                const std::vector<ProxyTransform> &instances);
 
 } // namespace vernon::render
 

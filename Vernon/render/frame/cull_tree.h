@@ -1,6 +1,7 @@
 #ifndef VERNON_RENDER_FRAME_CULL_TREE_H
 #define VERNON_RENDER_FRAME_CULL_TREE_H
 
+#include "geometry/common/frustum.hpp"
 #include "render/scene/render_scene.h"
 #include "utils/result.hpp"
 #include "utils/types.h"
@@ -16,17 +17,11 @@ namespace vernon::render {
 
 constexpr usize max_cull_volumes = 8;
 
-/// A convex volume: the points p with `normals[i] . (p - origin) + offsets[i] >= 0` for every plane. Normals need not
-/// be unit length. A volume tests the entries whose classes share a bit with `classes`.
+/// A world-space frustum that tests the entries whose classes share a bit with `classes`.
 struct CullVolume {
-    Eigen::Vector3d origin{Eigen::Vector3d::Zero()};
-    std::array<Eigen::Vector3f, 6> normals{};
-    std::array<f64, 6> offsets{};
+    geometry::Frustum3d frustum;
     u8 classes{};
 };
-
-/// The volume of a clip-space frustum (OpenGL depth range) whose view-projection maps positions relative to `origin`.
-CullVolume frustumVolume(const Eigen::Matrix4f &view_projection, const Eigen::Vector3d &origin, u8 classes);
 
 /// Per volume, the ids of the entries whose bounds may intersect it; a call appends to them.
 using CullLists = std::array<std::vector<u32>, max_cull_volumes>;
@@ -52,7 +47,7 @@ public:
 
     struct Entry {
         u32 id{};
-        ProxyBounds bounds;
+        geometry::AxisAlignedBound3d bounds;
         u8 classes{};
     };
 
@@ -60,7 +55,7 @@ public:
     void build(const std::vector<Entry> &entries);
     void insert(const Entry &entry);
     /// Moves a present entry; one that would grow its leaf's area by more than a quarter is reinserted.
-    void move(u32 id, const ProxyBounds &bounds);
+    void move(u32 id, const geometry::AxisAlignedBound3d &bounds);
     void setClasses(u32 id, u8 classes);
     void remove(u32 id);
     void clear();
@@ -70,7 +65,7 @@ public:
     /// One past the largest id the tree has held.
     u32 capacity() const { return static_cast<u32>(entries_.size()); }
     /// The bounds and classes of a present entry.
-    const ProxyBounds &bounds(u32 id) const { return entries_[id].bounds; }
+    const geometry::AxisAlignedBound3d &bounds(u32 id) const { return entries_[id].bounds; }
     u8 classes(u32 id) const { return entries_[id].classes; }
 
     /// Appends to `visible[v]` the entries that may intersect `volumes[v]`, in tree order.
@@ -123,29 +118,17 @@ private:
     struct Location {
         u32 leaf{npos};
         u32 lane{};
-        ProxyBounds bounds;
+        geometry::AxisAlignedBound3d bounds;
         u8 classes{};
-    };
-
-    /// World bounds in f64, as min and max corners.
-    struct Box {
-        Eigen::Vector3d min{Eigen::Vector3d::Constant(std::numeric_limits<f64>::infinity())};
-        Eigen::Vector3d max{Eigen::Vector3d::Constant(-std::numeric_limits<f64>::infinity())};
-
-        void extend(const Box &other) {
-            min = min.cwiseMin(other.min);
-            max = max.cwiseMax(other.max);
-        }
-        f64 area() const;
-        Eigen::Vector3d center() const { return (min + max) / 2.0; }
     };
 
     struct Walk;
 
-    static Box entryBox(const ProxyBounds &bounds);
-    template <u32 Lanes> static Box laneBox(const Columns<Lanes> &lanes, u32 lane, const Eigen::Vector3d &origin);
     template <u32 Lanes>
-    static void writeLane(Columns<Lanes> &lanes, u32 lane, const Box &box, const Eigen::Vector3d &origin, u8 classes);
+    static geometry::AxisAlignedBound3d laneBox(const Columns<Lanes> &lanes, u32 lane, const Eigen::Vector3d &origin);
+    template <u32 Lanes>
+    static void writeLane(Columns<Lanes> &lanes, u32 lane, const geometry::AxisAlignedBound3d &box,
+                          const Eigen::Vector3d &origin, u8 classes);
     template <u32 Lanes> static f32 laneReach(const Columns<Lanes> &lanes, u32 count);
 
     u32 allocateLeaf();
@@ -153,7 +136,7 @@ private:
     void freeLeaf(u32 leaf);
     void freeBranch(u32 branch);
 
-    Box nodeBox(u32 child) const;
+    geometry::AxisAlignedBound3d nodeBox(u32 child) const;
     u8 nodeClasses(u32 child) const;
     u32 &parentOf(u32 child);
     u32 &slotOf(u32 child);
@@ -163,7 +146,7 @@ private:
 
     u32 buildNode(std::vector<Entry> &entries, usize first_leaf, u32 leaf_count, u32 total_leaves);
     void placeInLeaf(u32 leaf, const Entry &entry);
-    u32 chooseLeaf(const Box &box) const;
+    u32 chooseLeaf(const geometry::AxisAlignedBound3d &box) const;
     void splitLeaf(u32 leaf, const Entry &extra);
     void insertChild(u32 branch, u32 child);
     void splitBranch(u32 branch, u32 extra);

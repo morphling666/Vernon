@@ -2,7 +2,6 @@
 #define TETRAHEDRAL_MESH_H
 
 #include "geometry/common.h"
-#include "geometry/shape.hpp"
 #include "utils/utils.h"
 
 namespace vernon {

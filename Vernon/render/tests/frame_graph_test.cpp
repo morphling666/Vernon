@@ -643,7 +643,7 @@ protected:
 
     /// The sphere scaled to unit radius.
     RenderProxyHandle addSphere(const Eigen::Vector3d &position, MaterialInstanceHandle material) {
-        const Eigen::AlignedBox3f &bounds = geometry_.find(sphere_).unwrap().get().value.bounds;
+        const geometry::AxisAlignedBound3f &bounds = geometry_.find(sphere_).unwrap().get().value.bounds;
         ProxyTransform transform;
         transform.translation = position - (bounds.center().cast<f64>() / (0.5 * bounds.sizes().maxCoeff()));
         transform.scale = Eigen::Vector3f::Constant(2.0F / bounds.sizes().maxCoeff());
@@ -652,7 +652,7 @@ protected:
 
     /// A wall `distance` meters down -z from `camera` that covers a 60 degree view.
     RenderProxyHandle addWall(const Eigen::Vector3d &camera, f64 distance, MaterialInstanceHandle material) {
-        const Eigen::AlignedBox3f &bounds = geometry_.find(floor_).unwrap().get().value.bounds;
+        const geometry::AxisAlignedBound3f &bounds = geometry_.find(floor_).unwrap().get().value.bounds;
         ProxyTransform transform;
         transform.translation = camera - Eigen::Vector3d(0.0, 0.0, distance);
         transform.rotation = Eigen::AngleAxisf(utils::radians(90.0F), Eigen::Vector3f::UnitX());
@@ -1574,7 +1574,7 @@ TEST_F(FrameGraphTest, RegisteredFrameHalvesMirrorTheirKindsRowsAndHearOfRemoved
 TEST_F(FrameGraphTest, SectionsOfOneGeometryDrawLikeSeparateProxies) {
     // One transform for every proxy, so the combined geometry can reproduce both: the floor faces the camera and the
     // sphere's center lands 8 units in front of it.
-    const Eigen::AlignedBox3f &bounds = geometry_.find(sphere_).unwrap().get().value.bounds;
+    const geometry::AxisAlignedBound3f &bounds = geometry_.find(sphere_).unwrap().get().value.bounds;
     ProxyTransform transform;
     transform.rotation = Eigen::AngleAxisf(utils::radians(90.0F), Eigen::Vector3f::UnitX());
     transform.translation = Eigen::Vector3d(0.0, 0.0, -20.0) - (transform.rotation * bounds.center()).cast<f64>();
@@ -1721,7 +1721,7 @@ TEST_F(FrameGraphTest, DynamicGeometryWritesRewriteItsBuffersInPlace) {
     GeometryDesc desc = wholeMesh(sphere_mesh_);
     desc.usage = GeometryUsage::Dynamic;
     const GeometryHandle dynamic = geometry_.add(desc).unwrap();
-    const Eigen::AlignedBox3f bounds = geometry_.find(dynamic).unwrap().get().value.bounds;
+    const geometry::AxisAlignedBound3f bounds = geometry_.find(dynamic).unwrap().get().value.bounds;
     ProxyTransform transform;
     transform.translation = Eigen::Vector3d(0.0, 0.0, -5.0) - bounds.center().cast<f64>();
     const RenderProxyHandle proxy = addProxy(dynamic, {unlit_}, transform);
@@ -2725,8 +2725,8 @@ TEST_F(FrameGraphDebugDrawTest, BoxesAreTheTransformedBoundsEdges) {
     transform.scale = {0.5F, 1.0F, 1.0F};
     // Scaled first, the 4 x 2 x 2 bounds become a 2 x 2 x 2 cube whatever the quarter turn about the view axis; rotated
     // first, they would become 1 x 4 x 2. The cube's front face is at depth 4.
-    debug_->box(Eigen::AlignedBox3f(Eigen::Vector3f(-2.0F, -1.0F, -1.0F), Eigen::Vector3f(2.0F, 1.0F, 1.0F)), transform,
-                red, DebugDepth::AlwaysVisible);
+    debug_->box(geometry::AxisAlignedBound3f(Eigen::Vector3f(-2.0F, -1.0F, -1.0F), Eigen::Vector3f(2.0F, 1.0F, 1.0F)),
+                transform, red, DebugDepth::AlwaysVisible);
     EXPECT_EQ(debug_->pendingLines(), 12U);
     const std::vector<std::array<int, 2>> pixels = linePixels(display());
     EXPECT_EQ(debug_->pendingLines(), 0U);

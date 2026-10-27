@@ -74,7 +74,7 @@ struct TerrainHeightCodes {
 TerrainHeightCodes encodeTerrainHeights(const TerrainPatch &patch);
 
 /// Bounds of the grid and its skirt at their decoded heights, relative to `terrainPatchOrigin`.
-Eigen::AlignedBox3f terrainPatchBounds(const TerrainPatch &patch);
+geometry::AxisAlignedBound3f terrainPatchBounds(const TerrainPatch &patch);
 
 /// The grid every patch of one resolution draws. A vertex carries no position, only its (column, row, skirt)
 /// coordinates; the vertex stage places it from the patch's heights. The (resolution + 1)^2 grid vertices come row by

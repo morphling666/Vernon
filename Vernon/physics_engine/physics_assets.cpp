@@ -61,67 +61,135 @@ Result<Unit, std::string> takeName(const nlohmann::json &json, const char *key,
 
 bool nonNegative(f64 value) { return std::isfinite(value) && value >= 0.0; }
 
-Result<Unit, std::string> validateShape(const ColliderShape &shape) {
-    const bool valid = std::visit(
-        [](const auto &value) {
-            using Shape = std::decay_t<decltype(value)>;
-            if constexpr (std::is_same_v<Shape, geometry::Sphere3f>) {
-                return std::isfinite(value.radius()) && value.radius() > 0.0F && value.center().allFinite();
-            } else if constexpr (std::is_same_v<Shape, geometry::Box3f>) {
-                return value.size().allFinite() && (value.size().array() > 0.0F).all() && value.center().allFinite() &&
-                       value.orient().allFinite();
-            } else {
-                return std::isfinite(value.radius()) && value.radius() > 0.0F && value.startPoint().allFinite() &&
-                       value.endPoint().allFinite();
-            }
-        },
-        shape);
-    if (!valid) {
-        return Err(std::string("a collider's shape must be finite with positive extents"));
-    }
-    return Ok(unit);
+bool positive(f32 value) { return std::isfinite(value) && value > 0.0F; }
+
+bool finiteMesh(const geometry::SurfaceMesh &mesh) {
+    return std::all_of(mesh.positions().begin(), mesh.positions().end(),
+                       [](const Eigen::Vector3f &position) { return position.allFinite(); });
 }
 
-/// A uniformly dense shape's mass, and its rotational inertia about its center, both in the shape's space.
-BodyInertia shapeInertia(const ColliderShape &shape, f64 density) {
+Result<Unit, std::string> validateShape(const ColliderShape &shape) {
+    const auto invalid = [](const char *why) { return Result<Unit, std::string>(Err(std::string(why))); };
     return std::visit(
-        [density](const auto &value) {
+        [&](const auto &value) -> Result<Unit, std::string> {
+            using Shape = std::decay_t<decltype(value)>;
+            bool extents = true;
+            if constexpr (std::is_same_v<Shape, geometry::Sphere3f>) {
+                extents = positive(value.radius());
+            } else if constexpr (std::is_same_v<Shape, geometry::Box3f>) {
+                extents = value.size().allFinite() && (value.size().array() > 0.0F).all();
+            } else if constexpr (std::is_same_v<Shape, geometry::Capsule3f>) {
+                extents = positive(value.radius()) && std::isfinite(value.length()) && value.length() >= 0.0F;
+            } else if constexpr (std::is_same_v<Shape, geometry::Cylinderf>) {
+                extents = positive(value.radius()) && positive(value.length());
+            } else if constexpr (std::is_same_v<Shape, geometry::ConvexHullf>) {
+                if (!finiteMesh(value.mesh())) {
+                    return invalid("a collider's convex hull must be finite");
+                }
+                if (auto valid = value.validate(); !valid) {
+                    return Err("a collider's convex hull is not one: " + std::move(valid).unwrap_err());
+                }
+            } else if constexpr (std::is_same_v<Shape, geometry::PlaneSurface3f>) {
+                if (!value.normal.allFinite() || std::abs(value.normal.norm() - 1.0F) > 1e-4F ||
+                    !std::isfinite(value.distance)) {
+                    return invalid("a collider's plane must have a finite unit normal and offset");
+                }
+            } else if constexpr (std::is_same_v<Shape, geometry::TriangleMeshf>) {
+                if (value.triangleCount() == 0 || !finiteMesh(value.mesh())) {
+                    return invalid("a collider's triangle mesh must have finite triangles");
+                }
+                if (auto valid = value.validate(); !valid) {
+                    return valid;
+                }
+            } else {
+                if (value.rows() < 2 || value.cols() < 2 || !value.heights().allFinite() ||
+                    !value.cellSize().allFinite() || (value.cellSize().array() <= 0.0F).any()) {
+                    return invalid("a collider's heightmap must have at least 2 by 2 finite heights over positive "
+                                   "cells");
+                }
+            }
+            if (!extents) {
+                return invalid("a collider's shape must be finite with positive extents");
+            }
+            return Ok(unit);
+        },
+        shape);
+}
+
+/// The mass of `density` filling a closed polyhedron, from the signed tetrahedra its faces' fans span with the origin,
+/// each of which holds the second moment `volume / 20 (a aᵀ + b bᵀ + c cᵀ + s sᵀ)`, s = a + b + c.
+BodyInertia polyhedronInertia(const geometry::SurfaceMesh &mesh, f64 density) {
+    f64 volume = 0.0;
+    Eigen::Vector3d first = Eigen::Vector3d::Zero();
+    Eigen::Matrix3d second = Eigen::Matrix3d::Zero();
+    for (const geometry::FaceIndex face : mesh.faces()) {
+        std::vector<Eigen::Vector3d> loop;
+        for (const geometry::CornerIndex corner : mesh.faceCorners(face)) {
+            loop.push_back(mesh.positions()[mesh.cornerPoint(corner).value].cast<f64>());
+        }
+        for (usize i = 1; i + 1 < loop.size(); ++i) {
+            const Eigen::Vector3d &a = loop[0];
+            const Eigen::Vector3d &b = loop[i];
+            const Eigen::Vector3d &c = loop[i + 1];
+            const f64 part = a.dot(b.cross(c)) / 6.0;
+            const Eigen::Vector3d sum = a + b + c;
+            volume += part;
+            first += part * sum / 4.0;
+            second += part / 20.0 * (a * a.transpose() + b * b.transpose() + c * c.transpose() + sum * sum.transpose());
+        }
+    }
+    BodyInertia inertia;
+    inertia.mass = density * volume;
+    inertia.center = first / volume;
+    const Eigen::Matrix3d about_origin = density * (second.trace() * Eigen::Matrix3d::Identity() - second);
+    inertia.rotational = about_origin - inertia.mass * (inertia.center.squaredNorm() * Eigen::Matrix3d::Identity() -
+                                                        inertia.center * inertia.center.transpose());
+    return inertia;
+}
+
+/// A uniformly dense shape's mass, and its rotational inertia about its center, both in the shape's space; none for a
+/// shape that bounds no volume.
+Option<BodyInertia> shapeInertia(const ColliderShape &shape, f64 density) {
+    return std::visit(
+        [density](const auto &value) -> Option<BodyInertia> {
             using Shape = std::decay_t<decltype(value)>;
             BodyInertia inertia;
             if constexpr (std::is_same_v<Shape, geometry::Sphere3f>) {
                 const f64 radius = value.radius();
                 inertia.mass = density * 4.0 / 3.0 * EIGEN_PI * radius * radius * radius;
                 inertia.rotational = Eigen::Matrix3d::Identity() * 0.4 * inertia.mass * radius * radius;
-                inertia.center = value.center().template cast<f64>();
             } else if constexpr (std::is_same_v<Shape, geometry::Box3f>) {
                 const Eigen::Vector3d size = value.size().template cast<f64>();
                 const Eigen::Vector3d squared = size.cwiseProduct(size);
                 inertia.mass = density * size.prod();
-                const Eigen::Vector3d moments =
-                    inertia.mass / 12.0 *
-                    Eigen::Vector3d(squared.y() + squared.z(), squared.x() + squared.z(), squared.x() + squared.y());
-                const Eigen::Matrix3d axes = value.orient().template cast<f64>();
-                inertia.rotational = axes * moments.asDiagonal() * axes.transpose();
-                inertia.center = value.center().template cast<f64>();
-            } else {
-                // A cylinder between the end points capped by two hemispheres, each with its center of mass
-                // `3 radius / 8` beyond its end point.
+                inertia.rotational =
+                    (inertia.mass / 12.0 *
+                     Eigen::Vector3d(squared.y() + squared.z(), squared.x() + squared.z(), squared.x() + squared.y()))
+                        .asDiagonal();
+            } else if constexpr (std::is_same_v<Shape, geometry::Capsule3f>) {
+                // A cylinder along z capped by two hemispheres, each with its center of mass `3 radius / 8` beyond
+                // its end of the axis.
                 const f64 radius = value.radius();
-                const Eigen::Vector3d start = value.startPoint().template cast<f64>();
-                const Eigen::Vector3d end = value.endPoint().template cast<f64>();
-                const f64 length = (end - start).norm();
+                const f64 length = value.length();
                 const f64 cylinder = density * EIGEN_PI * radius * radius * length;
                 const f64 caps = density * 4.0 / 3.0 * EIGEN_PI * radius * radius * radius;
                 const f64 axial = cylinder * radius * radius / 2.0 + caps * 0.4 * radius * radius;
                 const f64 transverse =
                     cylinder * (length * length / 12.0 + radius * radius / 4.0) +
                     caps * (0.4 * radius * radius + length * length / 4.0 + 3.0 * length * radius / 8.0);
-                const Eigen::Vector3d axis =
-                    length > 0.0 ? Eigen::Vector3d((end - start) / length) : Eigen::Vector3d::UnitZ();
                 inertia.mass = cylinder + caps;
+                inertia.rotational = Eigen::Vector3d(transverse, transverse, axial).asDiagonal();
+            } else if constexpr (std::is_same_v<Shape, geometry::Cylinderf>) {
+                const f64 radius = value.radius();
+                const f64 length = value.length();
+                inertia.mass = density * EIGEN_PI * radius * radius * length;
+                const f64 transverse = inertia.mass * (3.0 * radius * radius + length * length) / 12.0;
                 inertia.rotational =
-                    Eigen::Matrix3d::Identity() * transverse + (axial - transverse) * axis * axis.transpose();
-                inertia.center = (start + end) / 2.0;
+                    Eigen::Vector3d(transverse, transverse, inertia.mass * radius * radius / 2.0).asDiagonal();
+            } else if constexpr (std::is_same_v<Shape, geometry::ConvexHullf>) {
+                inertia = polyhedronInertia(value.mesh(), density);
+            } else {
+                return none;
             }
             return inertia;
         },
@@ -129,9 +197,59 @@ BodyInertia shapeInertia(const ColliderShape &shape, f64 density) {
 }
 
 /// Tags of `ColliderShape`, in its alternatives' order.
-enum class ShapeTag : u8 { Sphere, Box, Capsule };
+enum class ShapeTag : u8 { Sphere, Box, Capsule, Cylinder, ConvexHull, Plane, TriangleMesh, Heightmap };
 /// Tags of `BodyAsset::mass`, in its alternatives' order.
 enum class MassTag : u8 { Inertia, Density };
+
+void putMesh(BinarySerializer &out, const geometry::SurfaceMesh &mesh) {
+    putCount(out, mesh.positions().size());
+    for (const Eigen::Vector3f &position : mesh.positions()) {
+        out << position;
+    }
+    std::vector<u32> sizes;
+    std::vector<u32> corners;
+    for (const geometry::FaceIndex face : mesh.faces()) {
+        u32 size = 0;
+        for (const geometry::CornerIndex corner : mesh.faceCorners(face)) {
+            corners.push_back(mesh.cornerPoint(corner).value);
+            ++size;
+        }
+        sizes.push_back(size);
+    }
+    putCount(out, sizes.size());
+    for (const u32 size : sizes) {
+        out << size;
+    }
+    putCount(out, corners.size());
+    for (const u32 corner : corners) {
+        out << corner;
+    }
+}
+
+/// The mesh `putMesh` wrote; an empty one when the bytes are no mesh, with `in` failed.
+geometry::SurfaceMesh takeMesh(ArtifactDecoder &in) {
+    std::vector<Eigen::Vector3f> positions;
+    for (usize i = 0, count = in.count(); i < count && !in.failed(); ++i) {
+        positions.push_back(in.take<Eigen::Vector3f>());
+    }
+    std::vector<u32> sizes;
+    for (usize i = 0, count = in.count(); i < count && !in.failed(); ++i) {
+        sizes.push_back(in.take<u32>());
+    }
+    std::vector<geometry::PointIndex> corners;
+    for (usize i = 0, count = in.count(); i < count && !in.failed(); ++i) {
+        corners.emplace_back(in.take<u32>());
+    }
+    if (in.failed()) {
+        return {};
+    }
+    auto mesh = geometry::SurfaceMesh::fromPolygons(std::move(positions), sizes, corners);
+    if (!mesh) {
+        in.fail("a collider's mesh is not a surface: " + std::move(mesh).unwrap_err());
+        return {};
+    }
+    return std::move(mesh).unwrap();
+}
 
 void putShape(BinarySerializer &out, const ColliderShape &shape) {
     out << static_cast<u8>(shape.index());
@@ -139,12 +257,26 @@ void putShape(BinarySerializer &out, const ColliderShape &shape) {
         [&](const auto &value) {
             using Shape = std::decay_t<decltype(value)>;
             if constexpr (std::is_same_v<Shape, geometry::Sphere3f>) {
-                out << value.radius() << Eigen::Vector3f(value.center());
+                out << value.radius();
             } else if constexpr (std::is_same_v<Shape, geometry::Box3f>) {
-                out << Eigen::Vector3f(value.size()) << Eigen::Vector3f(value.center())
-                    << Eigen::Matrix3f(value.orient());
+                out << Eigen::Vector3f(value.size());
+            } else if constexpr (std::is_same_v<Shape, geometry::Capsule3f> ||
+                                 std::is_same_v<Shape, geometry::Cylinderf>) {
+                out << value.length() << value.radius();
+            } else if constexpr (std::is_same_v<Shape, geometry::PlaneSurface3f>) {
+                out << Eigen::Vector3f(value.normal) << value.distance;
+            } else if constexpr (std::is_same_v<Shape, geometry::Heightmapf>) {
+                putCount(out, static_cast<usize>(value.rows()));
+                putCount(out, static_cast<usize>(value.cols()));
+                out << Eigen::Vector2f(value.cellSize());
+                putCount(out, static_cast<usize>(value.rows() * value.cols()));
+                for (int row = 0; row < value.rows(); ++row) {
+                    for (int col = 0; col < value.cols(); ++col) {
+                        out << value.heights()(row, col);
+                    }
+                }
             } else {
-                out << value.radius() << Eigen::Vector3f(value.startPoint()) << Eigen::Vector3f(value.endPoint());
+                putMesh(out, value.mesh());
             }
         },
         shape);
@@ -152,21 +284,50 @@ void putShape(BinarySerializer &out, const ColliderShape &shape) {
 
 ColliderShape takeShape(ArtifactDecoder &in) {
     const auto tag = static_cast<ShapeTag>(in.take<u8>());
-    if (tag == ShapeTag::Sphere) {
-        const auto radius = in.take<f32>();
-        return geometry::Sphere3f(radius, in.take<Eigen::Vector3f>());
+    switch (tag) {
+    case ShapeTag::Sphere:
+        return geometry::Sphere3f(in.take<f32>());
+    case ShapeTag::Box:
+        return geometry::Box3f(in.take<Eigen::Vector3f>());
+    case ShapeTag::Capsule: {
+        const auto length = in.take<f32>();
+        return geometry::Capsule3f(length, in.take<f32>());
     }
-    if (tag == ShapeTag::Box) {
-        const auto size = in.take<Eigen::Vector3f>();
-        const auto center = in.take<Eigen::Vector3f>();
-        return geometry::Box3f(size, center, in.take<Eigen::Matrix3f>());
+    case ShapeTag::Cylinder: {
+        const auto length = in.take<f32>();
+        return geometry::Cylinderf(length, in.take<f32>());
     }
-    if (tag == ShapeTag::Capsule) {
-        const auto radius = in.take<f32>();
-        const auto start = in.take<Eigen::Vector3f>();
-        return geometry::Capsule3f(start, in.take<Eigen::Vector3f>(), radius);
+    case ShapeTag::ConvexHull:
+        return geometry::ConvexHullf(takeMesh(in));
+    case ShapeTag::Plane: {
+        geometry::PlaneSurface3f plane;
+        plane.normal = in.take<Eigen::Vector3f>();
+        plane.distance = in.take<f32>();
+        return plane;
     }
-    in.fail("a collider's shape is of no known kind");
+    case ShapeTag::TriangleMesh:
+        return geometry::TriangleMeshf(takeMesh(in));
+    case ShapeTag::Heightmap: {
+        const usize rows = in.count();
+        const usize cols = in.count();
+        const auto cell_size = in.take<Eigen::Vector2f>();
+        const usize count = in.count();
+        if (in.failed() || count != rows * cols) {
+            in.fail("a collider's heightmap holds the wrong number of heights");
+            break;
+        }
+        Eigen::MatrixXf heights(rows, cols);
+        for (usize row = 0; row < rows; ++row) {
+            for (usize col = 0; col < cols; ++col) {
+                heights(static_cast<Eigen::Index>(row), static_cast<Eigen::Index>(col)) = in.take<f32>();
+            }
+        }
+        return geometry::Heightmapf(std::move(heights), cell_size);
+    }
+    default:
+        in.fail("a collider's shape is of no known kind");
+        break;
+    }
     return geometry::Sphere3f(1.0F);
 }
 
@@ -235,11 +396,15 @@ Result<Unit, std::string> BodyAsset::validate() const {
     return Ok(unit);
 }
 
-BodyInertia fillInertia(f64 density, const std::vector<ColliderAsset::Shape> &shapes) {
+Result<BodyInertia, std::string> fillInertia(f64 density, const std::vector<ColliderAsset::Shape> &shapes) {
     std::vector<BodyInertia> placed;
     BodyInertia total;
     for (const ColliderAsset::Shape &shape : shapes) {
-        BodyInertia part = shapeInertia(shape.shape, density);
+        Option<BodyInertia> filled = shapeInertia(shape.shape, density);
+        if (!filled) {
+            return Err(std::string("a density cannot fill a plane, triangle mesh or heightmap"));
+        }
+        BodyInertia part = *filled;
         const Eigen::Matrix3d rotation = shape.pose.rotation().matrix();
         part.center = rotation * part.center + shape.pose.translation();
         part.rotational = rotation * part.rotational * rotation.transpose();
@@ -248,7 +413,7 @@ BodyInertia fillInertia(f64 density, const std::vector<ColliderAsset::Shape> &sh
         placed.push_back(std::move(part));
     }
     if (total.mass <= 0.0) {
-        return BodyInertia{};
+        return Ok(BodyInertia{});
     }
     total.center /= total.mass;
     for (const BodyInertia &part : placed) {
@@ -256,7 +421,7 @@ BodyInertia fillInertia(f64 density, const std::vector<ColliderAsset::Shape> &sh
         total.rotational += part.rotational + part.mass * (offset.squaredNorm() * Eigen::Matrix3d::Identity() -
                                                            offset * offset.transpose());
     }
-    return total;
+    return Ok(std::move(total));
 }
 
 Result<Unit, std::string> encode(BinarySerializer &out, const ColliderAsset &collider) {

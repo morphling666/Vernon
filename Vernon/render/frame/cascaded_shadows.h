@@ -97,7 +97,7 @@ struct CascadedShadows {
     CullVolume casterVolume(const ShadowCascade &cascade, u8 classes) const;
     /// Moves the near plane of cascade `index` toward the light until it contains `bounds`, by at most
     /// `caster_distance` beyond the box, and recomputes the cascade's matrices.
-    void includeCaster(usize index, const ProxyBounds &bounds);
+    void includeCaster(usize index, const geometry::AxisAlignedBound3d &bounds);
 };
 
 /// Fits the cascades of one frame (see specs/render/design.md, "Cascaded shadow maps"). No cascades when the frame has

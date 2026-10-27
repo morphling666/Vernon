@@ -1,6 +1,7 @@
 #ifndef VERNON_EDITOR_TRANSFORM_GIZMO_H
 #define VERNON_EDITOR_TRANSFORM_GIZMO_H
 
+#include "geometry/common/bound.hpp"
 #include "render/frame/frame_view.h"
 #include "scene/transform_hierarchy.h"
 #include "utils/types.h"
@@ -35,7 +36,7 @@ void dragEntities(world::World &world, const std::vector<world::Entity> &entitie
 /// they translate and rotate in world axes, or scale along the pivot's own axes. Returns their drag this frame. Call
 /// once per ImGui frame, after the view's image is drawn.
 Option<GizmoDrag> manipulateGizmo(GizmoOperation operation, const SpaceTransform &world_from_pivot,
-                                  const render::FrameView &view, const Eigen::AlignedBox2f &rect);
+                                  const render::FrameView &view, const geometry::AxisAlignedBound2f &rect);
 /// Whether the mouse was over a handle in the last frame or is dragging one: the view must then leave the mouse to the
 /// gizmo.
 bool gizmoHoldsMouse();

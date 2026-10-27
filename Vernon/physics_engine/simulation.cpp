@@ -180,19 +180,23 @@ void integrate(const BodyState &body, const Eigen::VectorXd &q, const Eigen::Vec
     next_v.segment(body.velocity_start, body.velocitySize()) = v.segment(body.velocity_start, body.velocitySize());
 }
 
-/// One collider of a contact. With a body, `placement` is the collider relative to the body's frame, or to its link
-/// `bone` on an articulation; without one, it is the collider in world space.
+/// One collider of a contact point: the body it moves with, if any, its link `bone` on an articulation, and its
+/// witness point in world space at the start of the step.
 struct ContactSide {
     Option<usize> body;
     int bone{0};
     const Collider *collider{nullptr};
-    ColliderPose placement;
+    Eigen::Vector3d point;
 };
 
-/// A contact held at the normal and friction directions it was found with while the solver moves the bodies.
+/// A contact point linearized at the start of the step: its rows act on the witness points found then, and its gap
+/// after the step is `distance + h * normal_row * v`. The witnesses must not be carried along as points of the bodies,
+/// since on a rolling curved surface the touching point slides over the body, and a carried point would lag behind
+/// it and lever the normal force into a spurious torque.
 struct ContactConstraint {
     ContactSide a;
     ContactSide b;
+    f64 distance{0.0};
     /// From `b` to `a`.
     Eigen::Vector3d normal;
     Eigen::Vector3d tangent;
@@ -234,11 +238,9 @@ public:
         }
         std::vector<ContactConstraint> constraints;
         for (const ColliderContact &contact : contacts) {
-            auto constraint = makeConstraint(contact);
-            if (constraint.is_err()) {
-                return Err(std::move(constraint).unwrap_err());
+            if (auto made = makeConstraints(contact, constraints); made.is_err()) {
+                return made;
             }
-            constraints.push_back(std::move(constraint).unwrap());
         }
         for (Cluster &cluster : clusters(std::move(constraints))) {
             solve(cluster);
@@ -380,18 +382,16 @@ private:
         return Ok(std::move(body));
     }
 
-    Result<ContactSide, std::string> makeSide(world::Entity collider, const Option<world::Entity> &body) {
+    /// \brief the side of `collider` touching at the world point `point`
+    Result<ContactSide, std::string> makeSide(world::Entity collider, const Option<world::Entity> &body,
+                                              const Eigen::Vector3d &point) {
         auto placed = world_.cast<PlacedCollider>(collider);
         if (!placed) {
             return Err("contact collider " + std::move(placed).unwrap_err());
         }
-        auto world_from_collider = placed.unwrap().worldFromCollider();
-        if (!world_from_collider) {
-            return Err(std::move(world_from_collider).unwrap_err());
-        }
         const Collider *shape = &placed.unwrap().collider();
         if (!body) {
-            return Ok(ContactSide{none, 0, shape, world_from_collider.unwrap()});
+            return Ok(ContactSide{none, 0, shape, point});
         }
         const auto found = index_.find(*body);
         if (found == index_.end()) {
@@ -406,8 +406,7 @@ private:
             }
             bone = *link;
         }
-        const ColliderPose world_from_body = poseOf(moving, q_, bone);
-        return Ok(ContactSide{found->second, bone, shape, world_from_body.inverse() * world_from_collider.unwrap()});
+        return Ok(ContactSide{found->second, bone, shape, point});
     }
 
     /// The link of an articulation that `collider` moves with: its nearest spatial ancestor, itself included, among the
@@ -427,30 +426,33 @@ private:
         return none;
     }
 
-    Result<ContactConstraint, std::string> makeConstraint(const ColliderContact &contact) {
+    /// \brief one constraint per point of the contact's manifold
+    Result<Unit, std::string> makeConstraints(const ColliderContact &contact, std::vector<ContactConstraint> &out) {
         const std::string pair =
             "colliders " + world::describe(contact.collider_a) + " and " + world::describe(contact.collider_b);
-        if (!contact.result.contact) {
+        if (contact.manifold.points.empty() || contact.manifold.deepest() > 0.0) {
             return Err(pair + " do not touch");
         }
         if (!contact.body_a && !contact.body_b) {
             return Err(pair + " are both static");
         }
-        auto a = makeSide(contact.collider_a, contact.body_a);
-        if (a.is_err()) {
-            return Err(std::move(a).unwrap_err());
+        const Eigen::Vector3d normal = contact.manifold.normal.normalized();
+        const auto [tangent, bitangent] = geometry::getOrthogonalVectors<f64, 3>(normal);
+        for (const geometry::ContactPointd &point : contact.manifold.points) {
+            auto a = makeSide(contact.collider_a, contact.body_a, point.witness_a);
+            if (a.is_err()) {
+                return Err(std::move(a).unwrap_err());
+            }
+            auto b = makeSide(contact.collider_b, contact.body_b, point.witness_b);
+            if (b.is_err()) {
+                return Err(std::move(b).unwrap_err());
+            }
+            ContactConstraint constraint{
+                std::move(a).unwrap(), std::move(b).unwrap(), point.distance, normal, tangent, bitangent};
+            constraint.friction = combinedFriction(constraint.a.collider->material, constraint.b.collider->material);
+            out.push_back(std::move(constraint));
         }
-        auto b = makeSide(contact.collider_b, contact.body_b);
-        if (b.is_err()) {
-            return Err(std::move(b).unwrap_err());
-        }
-        ContactConstraint constraint{std::move(a).unwrap(), std::move(b).unwrap()};
-        constraint.normal = contact.result.contact->normal.cast<f64>().normalized();
-        const auto [tangent, bitangent] = geometry::getOrthogonalVectors<f64, 3>(constraint.normal);
-        constraint.tangent = tangent;
-        constraint.bitangent = bitangent;
-        constraint.friction = combinedFriction(constraint.a.collider->material, constraint.b.collider->material);
-        return Ok(std::move(constraint));
+        return Ok(unit);
     }
 
     /// Groups the bodies the contacts join; a body no contact touches is a cluster of its own.
@@ -567,35 +569,22 @@ private:
         return {std::move(next_q), std::move(next_v)};
     }
 
-    struct ContactRows {
-        f64 distance{0.0};
-        Eigen::RowVectorXd normal;
-        Eigen::MatrixXd friction;
-    };
-
-    /// The contact's signed distance and its normal and friction rows at configuration `q`.
-    static ContactRows evaluate(const ClusterState &state, const Eigen::VectorXd &q, const ContactConstraint &contact) {
-        const auto world_from_collider = [&](const ContactSide &side) {
-            return side.body ? poseOf(state.bodies[state.local.at(*side.body)], q, side.bone) * side.placement
-                             : side.placement;
-        };
-        const geometry::CollisionResult3f result =
-            collide(placeShape(*contact.a.collider, world_from_collider(contact.a)),
-                    placeShape(*contact.b.collider, world_from_collider(contact.b)));
+    /// The contact's normal, tangent and bitangent rows at the start of the step.
+    static Eigen::MatrixXd contactRows(const ClusterState &state, const ContactConstraint &contact) {
         Eigen::Matrix3d directions;
         directions << contact.normal.transpose(), contact.tangent.transpose(), contact.bitangent.transpose();
         Eigen::MatrixXd rows = Eigen::MatrixXd::Zero(3, state.v.size());
-        const auto add = [&](const ContactSide &side, const Eigen::Vector3f &witness, f64 sign) {
+        const auto add = [&](const ContactSide &side, f64 sign) {
             if (!side.body) {
                 return;
             }
             const BodyState &body = state.bodies[state.local.at(*side.body)];
             rows.middleCols(body.velocity_start, body.velocitySize()) +=
-                sign * directions * pointJacobian(body, q, side.bone, witness.cast<f64>());
+                sign * directions * pointJacobian(body, state.q, side.bone, side.point);
         };
-        add(contact.a, result.witness_a, 1.0);
-        add(contact.b, result.witness_b, -1.0);
-        return {static_cast<f64>(result.distance), rows.row(0), rows.bottomRows(2)};
+        add(contact.a, 1.0);
+        add(contact.b, -1.0);
+        return rows;
     }
 
     /// The next configuration and velocity under the cluster's contacts and joint dry friction, by non-smooth Newton
@@ -624,6 +613,15 @@ private:
             joint_rows(k, state.dry_friction[k].first) = 1.0;
             frictionloss(k) = state.dry_friction[k].second;
         }
+        Eigen::VectorXd start_distance(n);
+        Eigen::MatrixXd normal_rows(n, dof);
+        Eigen::MatrixXd contact_friction_rows(2 * n, dof);
+        for (int j = 0; j < n; ++j) {
+            const Eigen::MatrixXd contact = contactRows(state, contacts[j]);
+            start_distance(j) = contacts[j].distance;
+            normal_rows.row(j) = contact.row(0);
+            contact_friction_rows.middleRows(2 * j, 2) = contact.bottomRows(2);
+        }
         Eigen::VectorXd lambda = Eigen::VectorXd::Zero(rows);
         Eigen::VectorXd v = Eigen::VectorXd::Zero(dof);
         Eigen::VectorXd q = state.q;
@@ -631,15 +629,8 @@ private:
         for (int i = 0;; ++i) {
             const Eigen::MatrixXd mass = massMatrix(state, q);
             const Eigen::MatrixXd mass_inverse = mass.inverse();
-            Eigen::VectorXd distance(n);
-            Eigen::MatrixXd normal_rows(n, dof);
-            Eigen::MatrixXd friction_rows(2 * n, dof);
-            for (int j = 0; j < n; ++j) {
-                ContactRows contact = evaluate(state, q, contacts[j]);
-                distance(j) = contact.distance;
-                normal_rows.row(j) = contact.normal;
-                friction_rows.middleRows(2 * j, 2) = contact.friction;
-            }
+            const Eigen::VectorXd distance = start_distance + h * normal_rows * v;
+            Eigen::MatrixXd friction_rows = contact_friction_rows;
             const Eigen::VectorXd lambda_n = lambda.head(n);
             const Eigen::VectorXd lambda_f = lambda.segment(n, 2 * n);
             const Eigen::VectorXd lambda_j = lambda.tail(m);

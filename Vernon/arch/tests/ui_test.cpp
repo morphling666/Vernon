@@ -111,7 +111,7 @@ TEST_F(UiTest, AClickedButtonPublishesItsMessageIntoItsViewsWorldAfterTheFrame) 
 TEST_F(UiTest, AViewportReportsItsSizeOnceAndThePointerFromItsCornerWhileHovered) {
     world::World world;
     world::EventCursor<ViewportInput> inputs = world.eventCursor<ViewportInput>();
-    Option<Eigen::AlignedBox2f> shown;
+    Option<geometry::AxisAlignedBound2f> shown;
     const auto build = [&] {
         Ui ui(host_, world);
         ImGui::SetNextWindowPos(ImVec2(0.0F, 0.0F));
@@ -139,7 +139,7 @@ TEST_F(UiTest, AViewportReportsItsSizeOnceAndThePointerFromItsCornerWhileHovered
     frame(ImVec2(-1.0F, -1.0F), false, build);
     EXPECT_TRUE(read(world, inputs).empty());
 
-    const ImVec2 inside(shown->min().x() + 10.0F, shown->min().y() + 20.0F);
+    const ImVec2 inside(shown->minVertex().x() + 10.0F, shown->minVertex().y() + 20.0F);
     frame(inside, false, build);
     frame(inside, true, build);
     const std::vector<ViewportInput> hovered = read(world, inputs);

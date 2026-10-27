@@ -156,7 +156,7 @@ TEST(GeometryTableTest, TerrainRowsDrawOneSectionOfTheirGridWithinTheirBounds) {
         const f64 height = drawn.height((static_cast<usize>(vertex.y()) * 5) + static_cast<usize>(vertex.x()));
         const Eigen::Vector3f point =
             terrainPatchPoint(patch, vertex.x(), vertex.y(), height - (vertex.z() * patch.skirt_depth)).cast<f32>();
-        EXPECT_TRUE(row.bounds.contains(point)) << point.transpose();
+        EXPECT_TRUE(row.bounds.inBound(point, 0.0F)) << point.transpose();
     }
     EXPECT_TRUE(table.validate());
 

@@ -123,11 +123,6 @@ struct CornerKeyHash {
     }
 };
 
-bool sameBox(const Eigen::AlignedBox3f &left, const Eigen::AlignedBox3f &right) {
-    return left.isEmpty() == right.isEmpty() &&
-           (left.isEmpty() || (left.min() == right.min() && left.max() == right.max()));
-}
-
 class MeshKind : public GeometryKind {
 public:
     MeshKind(std::string geometry, bool skinned)
@@ -187,7 +182,7 @@ public:
                                             bits(c.x()), bits(c.y()), bits(c.z()), bits(c.w())};
                         payload->indices.push_back(representative.emplace(key, corner.value).first->second);
                         const Eigen::Vector3f &position = mesh.positions()[point];
-                        content.bounds.extend(position);
+                        content.bounds.Union(position);
                         if (!skin) {
                             continue;
                         }
@@ -199,7 +194,7 @@ public:
                             if (joint >= payload->joint_bounds.size()) {
                                 payload->joint_bounds.resize(joint + 1);
                             }
-                            payload->joint_bounds[joint].extend(position);
+                            payload->joint_bounds[joint].Union(position);
                         }
                     }
                 }
@@ -214,9 +209,7 @@ public:
         const auto *first = dynamic_cast<const MeshPayload *>(left);
         const auto *second = dynamic_cast<const MeshPayload *>(right);
         return first != nullptr && second != nullptr && first->indices == second->indices &&
-               first->joint_bounds.size() == second->joint_bounds.size() &&
-               std::equal(first->joint_bounds.begin(), first->joint_bounds.end(), second->joint_bounds.begin(),
-                          sameBox);
+               first->joint_bounds == second->joint_bounds;
     }
 
     std::vector<geometry::AttributeKey> meshAttributes() const override {
@@ -258,8 +251,8 @@ class SkinnedMeshKind final : public MeshKind {
 public:
     SkinnedMeshKind() : MeshKind(skinned_mesh_name, true) {}
 
-    Result<Eigen::AlignedBox3f, std::string> kindDataBounds(const Geometry &geometry,
-                                                            const GeometryKindData *kind_data) const override {
+    Result<geometry::AxisAlignedBound3f, std::string> kindDataBounds(const Geometry &geometry,
+                                                                     const GeometryKindData *kind_data) const override {
         const auto *pose = dynamic_cast<const SkinPose *>(kind_data);
         if (pose == nullptr) {
             return Err(name() + " geometry is drawn with a SkinPose");
@@ -268,23 +261,19 @@ public:
         if (!payload) {
             return Err(name() + " geometry has no mesh payload");
         }
-        const std::vector<Eigen::AlignedBox3f> &joint_bounds = payload->get().joint_bounds;
+        const std::vector<geometry::AxisAlignedBound3f> &joint_bounds = payload->get().joint_bounds;
         if (pose->jointCount() < joint_bounds.size()) {
             return Err("Pose has " + std::to_string(pose->jointCount()) + " joints but the geometry weights " +
                        std::to_string(joint_bounds.size()));
         }
-        Eigen::AlignedBox3f bounds;
+        geometry::AxisAlignedBound3f bounds;
         for (u32 joint = 0; joint < joint_bounds.size(); ++joint) {
-            const Eigen::AlignedBox3f &box = joint_bounds[joint];
-            if (box.isEmpty()) {
+            const geometry::AxisAlignedBound3f &box = joint_bounds[joint];
+            if (!box.valid()) {
                 continue;
             }
             const Eigen::Map<const Eigen::Matrix<f32, 4, 4, Eigen::RowMajor>> bone(pose->bones.data() + (joint * 16));
-            // Corners of an affine image of a box bound it exactly, so the eight transformed corners suffice.
-            for (u32 corner = 0; corner < 8; ++corner) {
-                const Eigen::Vector3f point = box.corner(static_cast<Eigen::AlignedBox3f::CornerType>(corner));
-                bounds.extend((bone.topLeftCorner<3, 3>() * point) + bone.topRightCorner<3, 1>());
-            }
+            bounds.Union(box.getTransformed(Eigen::Matrix4f(bone)));
         }
         return Ok(bounds);
     }

@@ -1,156 +1,99 @@
 #ifndef VERNON_CYLINDER_H
 #define VERNON_CYLINDER_H
 
-#include "common.hpp"
+#include "bound.hpp"
 
 namespace vernon {
 namespace geometry {
 
-/// TODO: not fully functional ready
-/// \brief only have 3d version
+/// \brief A solid cylinder `length` long along the local z axis with `radius`, centered on the local origin; a pose
+/// places it.
 template <typename T> class Cylinder {
 public:
-    Cylinder(T length, T radius) : middle_line_(Eigen::Vector3<T>::Zero(), Eigen::Vector3<T>::Zero()), radius_(radius) {
-        Eigen::Vector3<T> start_point = middle_line_.vertex(0);
-        Eigen::Vector3<T> end_point = middle_line_.vertex(1);
-        start_point(2) -= length / 2;
-        end_point(2) += length / 2;
-        middle_line_ = LineSegment<T, 3>(std::move(start_point), std::move(end_point));
-    }
-    Cylinder(Eigen::Vector3<T> start_point, Eigen::Vector3<T> end_point, T radius)
-        : middle_line_(std::move(start_point), std::move(end_point)), radius_(radius) {}
+    /// \brief the cap's supporting face is a regular polygon of this many corners inscribed in it
+    static constexpr int cap_corners = 8;
+
+    Cylinder(T length, T radius) : length_(length), radius_(radius) {}
+
     bool contain(const Eigen::Vector3<T> &point, T tolerance = utils::epsilon<T>()) const {
-        Eigen::Vector3<T> q1 = middle_line_.closestPointOnSegment(point);
-        Eigen::Vector3<T> q2 = middle_line_.toLine().closestPointOnLine(point);
-        // should between top and bottom
-        if ((q1 - q2).norm() < tolerance) {
-            T dist = (point - q1).norm();
-            // proj distance should less than radius
-            if (dist < radius_ + tolerance) {
-                return true;
-            }
-        }
-        return false;
+        return signedDistance(point) < tolerance;
     }
-    /// \brief closest point on cyliner relative to point
+    /// \brief negative inside
+    T signedDistance(const Eigen::Vector3<T> &point) const {
+        const Eigen::Vector2<T> outside(point.template head<2>().norm() - radius_, std::abs(point.z()) - (length_ / 2));
+        return std::min(outside.maxCoeff(), T(0)) + outside.cwiseMax(T(0)).norm();
+    }
+    /// \brief the surface point nearest `point` and the outward normal there
     ClosestPoint<T, 3> closestPointOnSurface(const Eigen::Vector3<T> &point) const {
-        Eigen::Vector3<T> q1 = middle_line_.closestPointOnSegment(point);
-        Eigen::Vector3<T> q2 = middle_line_.toLine().closestPointOnLine(point);
-        T epi = utils::epsilon<T>();
-        Eigen::Vector3<T> dir = point - q2;
-        T dist = dir.norm();
-        Eigen::Vector3<T> dir_norm = dir.normalized();
-        // zero distance
-        if (dist < epi) {
-            // select one direction which orth to line
-            Eigen::Vector3<T> ab = middle_line_.vertex(0) - middle_line_.vertex(1);
-            dir_norm(0) = ab(1);
-            dir_norm(1) = -ab(0);
-            dir_norm(2) = 0;
-            dir_norm = dir_norm.normalized();
+        const T half = length_ / 2;
+        const T radial = point.template head<2>().norm();
+        const Eigen::Vector2<T> across = radial > utils::epsilon<T>()
+                                             ? Eigen::Vector2<T>(point.template head<2>() / radial)
+                                             : Eigen::Vector2<T>(Eigen::Vector2<T>::UnitX());
+        if (!contain(point, 0)) {
+            const Eigen::Vector3<T> clamped(across.x() * std::min(radial, radius_),
+                                            across.y() * std::min(radial, radius_), std::clamp(point.z(), -half, half));
+            return ClosestPoint<T, 3>{clamped, (point - clamped).normalized()};
         }
-        Eigen::Vector3<T> line_dir = q1 - q2;
-        T line_dist = line_dir.norm();
-        // between top and bottom case
-        if (line_dist < epi) {
-            // if proj distance larger than radius
-            if (dist > radius_) {
-                return ClosestPoint<T, 3>{q1 + dir_norm * radius_, dir_norm};
-            }
-            // parallel dist
-            Eigen::Vector3<T> para_pos = middle_line_.vertex(0);
-            T para_dist = (para_pos - q1).norm();
-            T d1 = (middle_line_.vertex(1) - q1).norm();
-            if (d1 < para_dist) {
-                para_dist = d1;
-                para_pos = middle_line_.vertex(1);
-            }
-            T orth_dist = radius_ - dist;
-            // orth dist less than para dist
-            if (orth_dist < para_dist) {
-                return ClosestPoint<T, 3>{q1 + dir_norm * radius_, dir_norm};
-            }
-            line_dir = para_pos - q1;
-            return ClosestPoint<T, 3>{q1 + dir_norm * dist + line_dir, line_dir.normalized()};
+        const T side = point.z() >= 0 ? T(1) : T(-1);
+        if (radius_ - radial < half - std::abs(point.z())) {
+            const Eigen::Vector3<T> normal(across.x(), across.y(), 0);
+            return ClosestPoint<T, 3>{Eigen::Vector3<T>(across.x() * radius_, across.y() * radius_, point.z()), normal};
         }
-        // if proj distance larger than radius
-        if (dist > radius_) {
-            Eigen::Vector3<T> closest = q2 + dir_norm * radius_ + line_dir;
-            return ClosestPoint<T, 3>{closest, (point - closest).normalized()};
-        }
-        return ClosestPoint<T, 3>{q1 + dir_norm * dist + line_dir, line_dir.normalized()};
+        return ClosestPoint<T, 3>{Eigen::Vector3<T>(point.x(), point.y(), side * half), Eigen::Vector3<T>(0, 0, side)};
     }
-    /// \brief closest point on(in) cyliner relative to point, external point will be clamp to cyliner surface,
-    /// internal point's closest point is itself
+    /// \brief an outside point's nearest surface point and normal; an inside point is its own, with a zero direction
     ClosestPoint<T, 3> closestPointInVolume(const Eigen::Vector3<T> &point) const {
-        // in volume, closest point is itself
         if (contain(point)) {
             return ClosestPoint<T, 3>{point, Eigen::Vector3<T>::Zero()};
         }
         return closestPointOnSurface(point);
     }
-    /// \brief external is positive, internal is negative
-    T signedDistance(const Eigen::Vector3<T> &point) const {
-        Eigen::Vector3<T> q1 = middle_line_.closestPointOnSegment(point);
-        Eigen::Vector3<T> q2 = middle_line_.toLine().closestPointOnLine(point);
-        T epi = utils::epsilon<T>();
-        Eigen::Vector3<T> dir = point - q2;
-        T dist = dir.norm();
-        Eigen::Vector3<T> dir_norm = dir.normalized();
-        // zero distance
-        if (dist < epi) {
-            // select one direction which orth to line
-            Eigen::Vector3<T> ab = middle_line_.vertex(0) - middle_line_.vertex(1);
-            dir_norm(0) = ab(1);
-            dir_norm(1) = -ab(0);
-            dir_norm(2) = 0;
-            dir_norm = dir_norm.normalized();
+    SupportPoint<T, 3> support(const Eigen::Vector3<T> &dir) const {
+        const T radial = dir.template head<2>().norm();
+        Eigen::Vector3<T> point(0, 0, dir.z() >= 0 ? length_ / 2 : -length_ / 2);
+        if (radial > 0) {
+            point.template head<2>() = dir.template head<2>() * (radius_ / radial);
         }
-        Eigen::Vector3<T> line_dir = q1 - q2;
-        T line_dist = line_dir.norm();
-        // between top and bottom case
-        if (line_dist < epi) {
-            // if proj distance larger than radius
-            if (dist > radius_) {
-                return dist - radius_;
-            }
-            // parallel dist
-            Eigen::Vector3<T> para_pos = middle_line_.vertex(0);
-            T para_dist = (para_pos - q1).norm();
-            T d1 = (middle_line_.vertex(1) - q1).norm();
-            if (d1 < para_dist) {
-                para_dist = d1;
-                para_pos = middle_line_.vertex(1);
-            }
-            T orth_dist = radius_ - dist;
-            // orth dist less than para dist
-            if (orth_dist < para_dist) {
-                return -orth_dist;
-            }
-            line_dir = para_pos - q1;
-            return -line_dir.norm();
-        }
-        // if proj distance larger than radius
-        if (dist > radius_) {
-            return dist - radius_;
-        }
-        return line_dist;
+        return SupportPoint<T, 3>{point, none};
     }
-    Eigen::Vector3<T> direction() const { return middle_line_.vertex(1) - middle_line_.vertex(0); }
-    Eigen::Vector3<T> center() const { return (middle_line_.vertex(0) + middle_line_.vertex(1)) / 2; }
-    const auto startPoint() const { return middle_line_.vertex(0); }
-    const auto endPoint() const { return middle_line_.vertex(1); }
-    const LineSegment<T, 3> &middleLine() const { return middle_line_; }
+    /// \brief a curved surface names no features
+    Option<Feature> feature(const std::array<u32, 3> &, usize) const { return none; }
+    /// \brief Toward the axis, the cap as an inscribed polygon ccw seen from outside; across it, the side's line
+    /// segment; otherwise the support point.
+    SupportingFace<T> supportingFace(const Eigen::Vector3<T> &dir) const {
+        constexpr T cap_cosine = static_cast<T>(0.995);
+        constexpr T side_cosine = static_cast<T>(0.1);
+        const T cosine = dir.z() / dir.norm();
+        SupportingFace<T> face;
+        if (std::abs(cosine) >= cap_cosine) {
+            const T side = cosine > 0 ? T(1) : T(-1);
+            for (int i = 0; i < cap_corners; ++i) {
+                const T angle = side * 2 * static_cast<T>(EIGEN_PI) * static_cast<T>(i) / cap_corners;
+                face.add(Eigen::Vector3<T>(radius_ * std::cos(angle), radius_ * std::sin(angle), side * length_ / 2));
+            }
+        } else if (std::abs(cosine) <= side_cosine) {
+            const Eigen::Vector3<T> rim = support(Eigen::Vector3<T>(dir.x(), dir.y(), 0)).pos;
+            face.add(Eigen::Vector3<T>(rim.x(), rim.y(), -length_ / 2));
+            face.add(Eigen::Vector3<T>(rim.x(), rim.y(), length_ / 2));
+        } else {
+            face.add(support(dir).pos);
+        }
+        return face;
+    }
+    T volume() const { return static_cast<T>(EIGEN_PI) * radius_ * radius_ * length_; }
+    AxisAlignedBound3<T> aabb() const {
+        const Eigen::Vector3<T> reach(radius_, radius_, length_ / 2);
+        return AxisAlignedBound3<T>(-reach, reach);
+    }
+    SphereBound3<T> sphereBound() const {
+        return SphereBound3<T>(Eigen::Vector2<T>(radius_, length_ / 2).norm(), Eigen::Vector3<T>::Zero());
+    }
+    T length() const { return length_; }
     T radius() const { return radius_; }
-    auto startPoint() { return middle_line_.vertex(0); }
-    auto endPoint() { return middle_line_.vertex(1); }
-    LineSegment<T, 3> &middleLine() { return middle_line_; }
-    T &radius() { return radius_; }
-    T length() const { return middle_line_.length(); }
 
-protected:
-    // Medial line segment
-    LineSegment<T, 3> middle_line_;
+private:
+    T length_;
     T radius_;
 };
 

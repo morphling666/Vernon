@@ -26,7 +26,7 @@ struct MeshPayload : GeometryPayload {
     std::vector<u32> indices;
     /// Per joint up to the highest one a face's points weight, the bind-pose bounds of the points it weights; empty
     /// for joints that weight none. Empty for a StaticMesh.
-    std::vector<Eigen::AlignedBox3f> joint_bounds;
+    std::vector<geometry::AxisAlignedBound3f> joint_bounds;
 
     /// The joints a pose must provide.
     u32 jointCount() const { return static_cast<u32>(joint_bounds.size()); }
