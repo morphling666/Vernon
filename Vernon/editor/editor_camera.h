@@ -33,8 +33,13 @@ public:
 
     const CameraRig &rig() const { return get<CameraRig>(); }
 
+    /// Puts the camera at `eye` looking at `focus` with the rig's up toward the image's top row; an error when `eye` is
+    /// `focus` or the up lies along the view.
+    Result<Unit, std::string> look(const Eigen::Vector3d &eye, const Eigen::Vector3d &focus) const;
     /// Moves the camera, and its focus, by `offset` along its own axes.
     void fly(const Eigen::Vector3d &offset) const;
+    /// Moves the camera, and its focus, by `offset` in world space.
+    void shift(const Eigen::Vector3d &offset) const;
     /// Turns the camera about its eye as an arcball dragged from pixel `from` to `to` of an image of `extent` pixels.
     void turn(const Eigen::Vector2d &from, const Eigen::Vector2d &to, const std::array<f64, 2> &extent) const;
     /// Turns the camera about its focus as an arcball dragged from pixel `from` to `to` of an image of `extent` pixels.

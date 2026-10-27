@@ -50,6 +50,13 @@ struct PointMotion {
     Eigen::Vector3d force{Eigen::Vector3d::Zero()};
 };
 
+/// How long a body has been still, which the simulation keeps: a group of touching bodies, each still for
+/// `rest_time`, sleeps, and the simulation leaves it be until a moving body joins it, one of them is pushed, given a
+/// velocity or, as an articulation, driven, or it loses its contacts. Removing it wakes the body.
+struct Rest {
+    f64 still_for{0.0};
+};
+
 } // namespace physics
 } // namespace vernon
 

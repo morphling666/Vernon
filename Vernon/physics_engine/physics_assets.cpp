@@ -350,7 +350,7 @@ kinematics::JointPose takePose(ArtifactDecoder &in) {
 
 Result<Unit, std::string> PhysicsMaterialAsset::validate() const {
     if (!nonNegative(material.static_friction) || !nonNegative(material.dynamic_friction) ||
-        !nonNegative(material.rolling_friction)) {
+        !nonNegative(material.rolling_friction) || !nonNegative(material.torsional_friction)) {
         return Err(std::string("a physics material's frictions must be finite and not negative"));
     }
     if (!nonNegative(material.restitution) || material.restitution > 1.0) {
@@ -472,10 +472,11 @@ void decode(ArtifactDecoder &in, BodyAsset &body) {
 }
 
 Result<std::pair<asset::AssetId, PhysicsMaterialAsset>, std::string> parsePhysicsMaterial(const nlohmann::json &json) {
-    if (auto header = asset::checkDocument(json, "physics_material", physics_document_version,
-                                           {"schema_version", "type", "id", "static_friction", "dynamic_friction",
-                                            "rolling_friction", "restitution", "contact_stiffness", "contact_damping",
-                                            "friction_combine", "restitution_combine"});
+    if (auto header =
+            asset::checkDocument(json, "physics_material", physics_document_version,
+                                 {"schema_version", "type", "id", "static_friction", "dynamic_friction",
+                                  "rolling_friction", "torsional_friction", "restitution", "contact_stiffness",
+                                  "contact_damping", "friction_combine", "restitution_combine"});
         !header) {
         return Err(std::move(header).unwrap_err());
     }
@@ -488,6 +489,7 @@ Result<std::pair<asset::AssetId, PhysicsMaterialAsset>, std::string> parsePhysic
     for (auto taken : {takeNumber(json, "static_friction", material.static_friction),
                        takeNumber(json, "dynamic_friction", material.dynamic_friction),
                        takeNumber(json, "rolling_friction", material.rolling_friction),
+                       takeNumber(json, "torsional_friction", material.torsional_friction),
                        takeNumber(json, "restitution", material.restitution),
                        takeNumber(json, "contact_stiffness", material.contact_stiffness),
                        takeNumber(json, "contact_damping", material.contact_damping),

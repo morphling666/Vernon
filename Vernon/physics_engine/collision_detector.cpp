@@ -34,11 +34,11 @@ Option<geometry::AxisAlignedBound3d> worldBound(const ColliderShape &shape, cons
 } // namespace
 
 std::vector<geometry::ContactManifoldd> contacts(const ColliderShape &a, const ColliderPose &world_from_a,
-                                                 const ColliderShape &b, const ColliderPose &world_from_b) {
+                                                 const ColliderShape &b, const ColliderPose &world_from_b, f64 margin) {
     return std::visit(
         [&](const auto &left, const auto &right) -> std::vector<geometry::ContactManifoldd> {
             if constexpr (geometry::is_collidable<std::decay_t<decltype(left)>, std::decay_t<decltype(right)>>) {
-                return geometry::contacts(left, world_from_a, right, world_from_b);
+                return geometry::contacts(left, world_from_a, right, world_from_b, margin);
             } else {
                 return {};
             }
@@ -63,7 +63,10 @@ Option<world::Entity> colliderBody(BodyLookup world, world::Entity collider) {
     return entity;
 }
 
-Result<std::vector<ColliderContact>, std::string> detectContacts(ContactScan world) {
+Result<std::vector<ColliderContact>, std::string> detectContacts(ContactScan world, f64 margin) {
+    if (!(margin >= 0.0)) {
+        return Err(std::string("a contact margin must not be negative"));
+    }
     std::vector<Proxy> proxies;
     Option<std::string> error;
     world.each<PlacedCollider>([&](const PlacedCollider &placed) {
@@ -93,7 +96,9 @@ Result<std::vector<ColliderContact>, std::string> detectContacts(ContactScan wor
     for (usize i = 0; i < proxies.size(); ++i) {
         if (auto bound = worldBound(*proxies[i].shape, proxies[i].world_from_collider)) {
             bounded.push_back(i);
-            bounds.push_back(*bound);
+            // Each bound grows by half the margin, so that two overlap when their shapes are within it.
+            bounds.push_back(geometry::AxisAlignedBound3d::fromCenter(
+                bound->center(), bound->halfExtent() + Eigen::Vector3d::Constant(0.5 * margin)));
         } else {
             planes.push_back(i);
         }
@@ -105,7 +110,7 @@ Result<std::vector<ColliderContact>, std::string> detectContacts(ContactScan wor
             return;
         }
         for (geometry::ContactManifoldd &manifold :
-             contacts(*a.shape, a.world_from_collider, *b.shape, b.world_from_collider)) {
+             contacts(*a.shape, a.world_from_collider, *b.shape, b.world_from_collider, margin)) {
             found.push_back({a.collider, b.collider, a.body, b.body, std::move(manifold)});
         }
     };

@@ -4,8 +4,10 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <functional>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace vernon::world {
@@ -93,6 +95,16 @@ class Stepper : public Logged<Stepper, Reads<>, Writes<Armor>> {
 public:
     static constexpr Phase phase = Phase::Fixed;
     using Logged::Logged;
+};
+class SlowStepper : public Logged<SlowStepper, Reads<>, Writes<Armor>> {
+public:
+    static constexpr Phase phase = Phase::Fixed;
+    using Logged::Logged;
+
+    Result<Unit, std::string> run(System<SlowStepper, Reads<>, Writes<Armor>>::Context &context, const Clock &clock) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        return Logged::run(context, clock);
+    }
 };
 class Controller : public Logged<Controller, Reads<const Armor>, Writes<Vigor>> {
 public:
@@ -326,6 +338,21 @@ TEST(ScheduleTest, FixedSystemsRunOncePerWholeStepUpToTheBound) {
     log.clear();
     ASSERT_TRUE(schedule.run(Duration{0.1}));
     EXPECT_EQ(log, (Log{ran<VigorReader>(11.1), ran<Presenter>(11.1)}));
+}
+
+TEST(ScheduleTest, FixedStepsBeyondTheBudgetAreDroppedNotOwed) {
+    World world({1});
+    ScheduleOptions options{Duration{0.25}, 8};
+    options.fixed_budget = Duration{0.005};
+    Schedule schedule(options);
+    Log log;
+    ASSERT_TRUE(schedule.add<SlowStepper>(world, log));
+    // A second holds 4 steps; the first one spends the budget.
+    ASSERT_TRUE(schedule.run(Duration{1.0}));
+    EXPECT_EQ(log, (Log{ran<SlowStepper>(0.25)}));
+    log.clear();
+    ASSERT_TRUE(schedule.run(Duration{0.25}));
+    EXPECT_EQ(log, (Log{ran<SlowStepper>(1.25)}));
 }
 
 TEST(ScheduleTest, FixedSystemsStepAtTheirOwnRatesInTheOrderOfTheirTimes) {

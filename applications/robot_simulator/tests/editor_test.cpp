@@ -3,6 +3,8 @@
 #include "api/scene_file.h"
 #include "env.h"
 #include "physics_engine/articulation.h"
+#include "physics_engine/physics_components.h"
+#include "scene/planet_terrain.h"
 #include "scene/prefab_instance.h"
 #include "scene/procedural_mesh.h"
 #include "world/name.h"
@@ -254,6 +256,73 @@ TEST_F(EditorTest, ATerrainDrawsAroundTheCameraAndItsSceneSavesOnlyWhereItsTiles
     ASSERT_TRUE(world().destroy(terrains.front()));
     step();
     EXPECT_TRUE(with<LandscapeTerrain>().empty());
+}
+
+TEST_F(EditorTest, TheFallingBodiesDemoDrawsEveryBodyAndSavesNone) {
+    publish(OpenBodyDrop{});
+    step();
+    EXPECT_EQ(with<physics::RigidMotion>().size(), 72U);
+    EXPECT_EQ(with<physics::PointMotion>().size(), 100U);
+    EXPECT_EQ(with<physics::Articulation>().size(), 5U);
+    // Each collider but the ground's draws a visual below it.
+    usize colliders = 0;
+    world().each<physics::Collider>([&](world::Entity, const physics::Collider &) { ++colliders; });
+    EXPECT_EQ(with<MeshRenderer>().size(), colliders) << "the plane draws the ground, a visual each other collider";
+
+    const std::filesystem::path file = directory_ / "drop.scene.json";
+    publish(SaveSceneAs{});
+    publish(SaveAsEdited{file.string()});
+    publish(CloseSaveAs{true});
+    step();
+    const std::string text = read(file);
+    for (const char *transient : {"\"falling bodies\"", "\"cube\"", "\"particle\"", "\"chain\"", "\"table\""}) {
+        EXPECT_EQ(text.find(transient), std::string::npos) << transient << " is transient\n" << text;
+    }
+
+    editor_->simulate(true);
+    step(240);
+    EXPECT_EQ(with<physics::RigidMotion>().size(), 72U) << "the drop simulates and settles keeping every body";
+}
+
+TEST_F(EditorTest, ThePlanetDemoStandsLittleDogOnTheTerrainOnceItDrawsAndWalksItThere) {
+    publish(OpenDemo{DemoGround::Planet});
+    step();
+    ASSERT_EQ(with<PlanetTerrain>().size(), 1U);
+    for (int frame = 0; frame < 300 && with<robotics::LocomotionCommand>().empty(); ++frame) {
+        step();
+    }
+    const std::vector<world::Entity> dogs = with<robotics::LocomotionCommand>();
+    ASSERT_EQ(dogs.size(), 1U) << "the dog stands once the terrain has drawn";
+    std::vector<world::Entity> patches;
+    world().each<physics::Collider>([&](world::Entity entity, const physics::Collider &collider) {
+        if (std::get_if<geometry::Heightmapf>(&collider.shape) != nullptr) {
+            patches.push_back(entity);
+        }
+    });
+    ASSERT_EQ(patches.size(), 1U) << "the dog stands on a patch of the terrain";
+    EXPECT_TRUE(world().has<world::Transient>(patches.front()));
+    const auto height = [&] {
+        const f64 ground = utils::mapPoint(world().get<WorldFromLocal>(patches.front())->get().transform,
+                                           Eigen::Vector3d::Zero().eval())
+                               .z();
+        return world().get<physics::Articulation>(dogs.front())->get().q(6) - ground;
+    };
+    const f64 standing = height();
+    EXPECT_GT(standing, 0.1);
+
+    editor_->simulate(true);
+    // The view publishes a frame's input after the editor ran, which reads it the frame after.
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_2, true);
+    step();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_2, false);
+    step();
+    ASSERT_EQ(world().get<robotics::LocomotionCommand>(dogs.front())->get().gait, robotics::GaitKind::Trot);
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_W, true);
+    step(90);
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_W, false);
+    const physics::Articulation &walked = world().get<physics::Articulation>(dogs.front())->get();
+    EXPECT_GT(walked.q(4), 0.2) << "W walks the dog forward, east";
+    EXPECT_NEAR(height(), standing, 0.05) << "the dog keeps its height over the terrain";
 }
 
 TEST_F(EditorTest, ATransformEditPlacesTheEntityAndAZeroScaleLeavesIt) {

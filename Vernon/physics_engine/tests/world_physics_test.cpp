@@ -64,22 +64,23 @@ protected:
         return entity;
     }
 
-    /// A hinge about y named `name`, resting at `position` in `parent`.
-    Entity hinge(const std::string &name, Entity parent, const Eigen::Vector3d &position = Eigen::Vector3d::Zero()) {
+    /// A hinge about y named `name`, resting at `position` in `parent`, its range `limit`.
+    Entity hinge(const std::string &name, Entity parent, const Eigen::Vector3d &position = Eigen::Vector3d::Zero(),
+                 kinematics::JointLimit limit = {}) {
         const Entity entity = place(position, parent);
         EXPECT_TRUE(world_.emplace(entity, world::Name{name}));
-        EXPECT_TRUE(world_.emplace(entity, Joint{kinematics::RevoluteJointParam(Eigen::Vector3f::UnitY())}));
+        EXPECT_TRUE(world_.emplace(entity, Joint{kinematics::RevoluteJointParam(Eigen::Vector3f::UnitY(), limit)}));
         return entity;
     }
 
-    std::vector<ColliderContact> contacts() {
-        auto found = detectContacts(world_);
+    std::vector<ColliderContact> contacts(f64 margin = 0.0) {
+        auto found = detectContacts(world_, margin);
         EXPECT_TRUE(found) << found.unwrap_err();
         return found ? std::move(found).unwrap() : std::vector<ColliderContact>{};
     }
 
     void step(f64 time_step) {
-        const auto stepped = simulate(world_, contacts(), time_step);
+        const auto stepped = simulate(world_, contacts(contactMargin(time_step)), time_step);
         ASSERT_TRUE(stepped) << stepped.unwrap_err();
     }
 
@@ -138,7 +139,7 @@ TEST_F(WorldPhysicsTest, AColliderPlacedByANonRigidTransformIsAnError) {
                     {}, utils::SimilarityTransform<f64, 3>::from(Rotation{}, 2.0, Eigen::Vector3d::Zero()).unwrap()}));
     collide(scaled, geometry::Sphere3f(0.5f));
 
-    EXPECT_TRUE(detectContacts(world_).is_err());
+    EXPECT_TRUE(detectContacts(world_, 0.0).is_err());
 }
 
 TEST_F(WorldPhysicsTest, AFreeBodyFallsUnderGravityAndItsForceActsForOneStep) {
@@ -207,7 +208,7 @@ TEST_F(WorldPhysicsTest, ABoxTouchesTheGroundAtItsFourCorners) {
 TEST_F(WorldPhysicsTest, AHeightmapOrMeshOrPlaneOnABodyIsAnError) {
     const Entity body = rigidBody(Eigen::Vector3d::Zero());
     collide(body, geometry::Heightmapf(Eigen::MatrixXf::Zero(2, 2), Eigen::Vector2f::Ones()));
-    EXPECT_TRUE(detectContacts(world_).is_err());
+    EXPECT_TRUE(detectContacts(world_, 0.0).is_err());
 }
 
 /// Drops a unit cube 1 cm onto `ground` and lets it settle: it must come to rest flat on its face, not rock on a
@@ -271,6 +272,82 @@ TEST_F(RestingBoxTest, ACylinderStandsOnItsCap) {
     expectRestsFlat(geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()),
                     Eigen::Vector3d::Zero(), geometry::Cylinderf(1.0f, 0.4f), 0.5);
 }
+TEST_F(WorldPhysicsTest, SpinAndRollingFrictionStopACylinderCirclingOnItsRim) {
+    collide(place(Eigen::Vector3d::Zero()),
+            geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+    // A wooden cylinder 0.25 m long and 0.1 m in radius lands on its rim spinning, and would circle on it as Euler's
+    // disk does for seconds without either friction.
+    const auto drop = [&](f64 friction, f64 x) {
+        ContactMaterial material;
+        material.rolling_friction = friction;
+        material.torsional_friction = friction;
+        const Eigen::Vector3d at(x, 0.0, 0.4);
+        const Entity body = place(at);
+        const f64 mass = 400.0 * EIGEN_PI * 0.01 * 0.25;
+        const f64 across = mass * (3.0 * 0.01 + 0.0625) / 12.0;
+        EXPECT_TRUE(
+            world_.emplace(body, BodyInertia{mass, Eigen::Vector3d(across, across, mass * 0.005).asDiagonal()}));
+        EXPECT_TRUE(world_.emplace(body, RigidMotion{Eigen::Vector3d(1.0, 0.5, 2.0)}));
+        const Rotation tilted =
+            Rotation::from(Eigen::AngleAxisd(2.8, Eigen::Vector3d::UnitX()).toRotationMatrix()).unwrap();
+        EXPECT_TRUE(world_.set(body, ParentFromLocal{{}, Rigid::from(tilted, at).unwrap()}));
+        collide(body, geometry::Cylinderf(0.25f, 0.1f), material);
+        return body;
+    };
+    const Entity braked = drop(0.002, 0.0);
+    const Entity free = drop(0.0, 3.0);
+    for (int i = 0; i < 3000; ++i) {
+        step(0.001);
+    }
+    const auto speed = [&](Entity body) {
+        const RigidMotion &motion = world_.get<RigidMotion>(body)->get();
+        return motion.angular_velocity.norm() + motion.linear_velocity.norm();
+    };
+    EXPECT_EQ(speed(braked), 0.0) << "it came to rest and sleeps";
+    EXPECT_GT(speed(free), 0.1);
+}
+
+TEST_F(WorldPhysicsTest, ABodyAtRestSleepsUntilPushedOrHit) {
+    collide(place(Eigen::Vector3d(0.0, 0.0, -0.5)), geometry::Box3f(Eigen::Vector3f(10.0f, 10.0f, 1.0f)));
+    const Entity box = rigidBody(Eigen::Vector3d(0.0, 0.0, 0.5));
+    collide(box, geometry::Box3f(Eigen::Vector3f::Ones()));
+    const auto velocity = [&] {
+        const RigidMotion &motion = world_.get<RigidMotion>(box)->get();
+        return (Eigen::Matrix<f64, 6, 1>() << motion.angular_velocity, motion.linear_velocity).finished();
+    };
+    const auto sleepsWithin = [&](int steps) {
+        for (int i = 0; i < steps; ++i) {
+            step(0.01);
+            if (velocity().isZero(0.0)) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    ASSERT_TRUE(sleepsWithin(100));
+    EXPECT_GE(world_.get<Rest>(box)->get().still_for, rest_time);
+    const Eigen::Vector3d asleep_at = pose(box).translation();
+    for (int i = 0; i < 10; ++i) {
+        step(0.01);
+    }
+    EXPECT_EQ(pose(box).translation(), asleep_at);
+
+    world_.write<RigidMotion>(box)->get().force = Eigen::Vector3d(0.0, 0.0, 50.0);
+    step(0.01);
+    EXPECT_GT(velocity()(5), 0.0) << "a push wakes it";
+    ASSERT_TRUE(sleepsWithin(200));
+
+    const Entity ball = rigidBody(Eigen::Vector3d(0.0, 0.0, 1.5));
+    collide(ball, geometry::Sphere3f(0.25f));
+    bool woke = false;
+    for (int i = 0; i < 100 && !woke; ++i) {
+        step(0.01);
+        woke = !velocity().isZero(0.0);
+    }
+    EXPECT_TRUE(woke) << "a body landing on it wakes it";
+}
+
 TEST_F(WorldPhysicsTest, FrictionTurnsASlidingBallToRolling) {
     collide(place(Eigen::Vector3d(0.0, 0.0, -0.5)), geometry::Box3f(Eigen::Vector3f(10.0f, 10.0f, 1.0f)));
     // A solid ball: 2/5 m r^2 is the 0.1 m `rigidBody` gives it.
@@ -359,6 +436,169 @@ TEST_F(WorldPhysicsTest, AnArticulationComesToRestOnStaticGround) {
     }
     EXPECT_NEAR(worldPose(body).translation().z(), 0.5, 0.02);
     EXPECT_LT(world_.get<Articulation>(root)->get().v.norm(), 0.1);
+}
+
+TEST_F(WorldPhysicsTest, AFreeLinkTumblingAboutItsOffsetCenterFallsStraightAndKeepsItsSpin) {
+    const Entity root = place(Eigen::Vector3d(0.0, 0.0, 10.0));
+    const Eigen::Vector3d center(0.2, 0.0, 0.0);
+    const Entity body = place(Eigen::Vector3d::Zero(), root);
+    ASSERT_TRUE(world_.emplace(body, world::Name{"body"}));
+    ASSERT_TRUE(world_.emplace(body, BodyInertia{1.0, Eigen::Vector3d(1e-3, 5e-3, 5e-3).asDiagonal(), center}));
+    ASSERT_TRUE(articulate(world_, root, {body}));
+    // Spinning about y through the center of mass: the floating joint's twist is angular then linear, in the link's
+    // frame at its origin, which circles the still center.
+    const Eigen::Vector3d spin(0.0, 10.0, 0.0);
+    Articulation state = world_.get<Articulation>(root)->get();
+    state.v.head<3>() = spin;
+    state.v.segment<3>(3) = -spin.cross(center);
+    ASSERT_TRUE(world_.set(root, state));
+
+    for (int i = 0; i < 1000; ++i) {
+        step(0.001);
+    }
+    // Free fall moves the center of mass straight down whatever the spin; turning the twist twice, once by the bias
+    // and once on re-expressing it, would swing the center about and pump energy into the spin. Stepping the origin
+    // along its tangent as it circles the center drifts the center by (w h)^2 r / 2 a step, a centimeter here.
+    const Eigen::Vector3d at = worldPose(body).linear() * center + worldPose(body).translation();
+    EXPECT_NEAR(at.x(), 0.2, 0.02);
+    EXPECT_NEAR(at.y(), 0.0, 1e-9);
+    EXPECT_NEAR(world_.get<Articulation>(root)->get().v.head<3>().norm(), 10.0, 1e-6);
+}
+
+TEST_F(WorldPhysicsTest, AJointStopHoldsItsLinkAtTheLimit) {
+    const Entity root = place(Eigen::Vector3d::Zero());
+    kinematics::JointLimit limit;
+    limit.lower = -0.2;
+    limit.upper = 0.2;
+    const Entity pivot = hinge("hinge", root, Eigen::Vector3d(0.0, 0.0, 3.0), limit);
+    ASSERT_TRUE(articulate(world_, root, {link("bob", pivot, Eigen::Vector3d(0.0, 0.0, -1.0))}));
+    // Free, it would swing out to about 0.64 rad.
+    world_.write<Articulation>(root)->get().v(0) = 2.0;
+
+    f64 widest = 0.0;
+    for (int i = 0; i < 2000; ++i) {
+        step(1e-3);
+        widest = std::max(widest, std::abs(world_.get<Articulation>(root)->get().q(0)));
+    }
+    EXPECT_LT(widest, 0.2 + 1e-3);
+    EXPECT_GT(widest, 0.2 - 1e-3);
+}
+
+TEST_F(WorldPhysicsTest, ACompliantBallSinksByItsWeightOverItsStiffness) {
+    collide(place(Eigen::Vector3d(0.0, 0.0, -0.5)), geometry::Box3f(Eigen::Vector3f(10.0f, 10.0f, 1.0f)));
+    const Entity ball = rigidBody(Eigen::Vector3d(0.0, 0.0, 0.5));
+    ContactMaterial soft;
+    soft.contact_stiffness = 1000.0;
+    soft.contact_damping = 50.0;
+    collide(ball, geometry::Sphere3f(0.5f), soft);
+
+    for (int i = 0; i < 2000; ++i) {
+        step(1e-3);
+    }
+    EXPECT_NEAR(pose(ball).translation().z(), 0.5 - gravity_acc / soft.contact_stiffness, 2e-4);
+}
+
+TEST_F(WorldPhysicsTest, AFastBallLandsWithinAStepWithoutBouncing) {
+    collide(place(Eigen::Vector3d(0.0, 0.0, -0.5)), geometry::Box3f(Eigen::Vector3f(10.0f, 10.0f, 1.0f)));
+    const Entity ball = rigidBody(Eigen::Vector3d(0.0, 0.0, 1.0));
+    collide(ball, geometry::Sphere3f(0.5f));
+    world_.write<RigidMotion>(ball)->get().linear_velocity = Eigen::Vector3d(0.0, 0.0, -8.0);
+
+    f64 lowest = 1.0;
+    f64 rising = 0.0;
+    for (int i = 0; i < 50; ++i) {
+        step(0.01);
+        lowest = std::min(lowest, pose(ball).translation().z());
+        rising = std::max(rising, world_.get<RigidMotion>(ball)->get().linear_velocity.z());
+    }
+    EXPECT_GT(lowest, 0.5 - 1e-3);
+    EXPECT_LT(rising, 0.05);
+}
+
+TEST_F(WorldPhysicsTest, ABallBouncesByItsRestitutionOnlyAboveTheBounceSpeed) {
+    ContactMaterial bouncy;
+    bouncy.restitution = 0.5;
+    collide(place(Eigen::Vector3d(0.0, 0.0, -0.5)), geometry::Box3f(Eigen::Vector3f(10.0f, 10.0f, 1.0f)), bouncy);
+    const auto rising = [&](f64 speed) {
+        const Entity ball = rigidBody(Eigen::Vector3d(0.0, 0.0, 0.52));
+        collide(ball, geometry::Sphere3f(0.5f), bouncy);
+        world_.write<RigidMotion>(ball)->get().linear_velocity = Eigen::Vector3d(0.0, 0.0, -speed);
+        f64 fastest = 0.0;
+        for (int i = 0; i < 30; ++i) {
+            step(0.005);
+            fastest = std::max(fastest, world_.get<RigidMotion>(ball)->get().linear_velocity.z());
+        }
+        EXPECT_TRUE(world_.destroy(ball));
+        return fastest;
+    };
+    EXPECT_NEAR(rising(4.0), 0.5 * (4.0 + gravity_acc * 0.005), 0.1);
+    EXPECT_LT(rising(0.5 * bounce_speed), 0.05);
+}
+
+TEST_F(WorldPhysicsTest, RollingFrictionStopsARollingBallWhereItsWorkTakesItsEnergy) {
+    ContactMaterial rubber;
+    rubber.rolling_friction = 0.02;
+    collide(place(Eigen::Vector3d(0.0, 0.0, -0.5)), geometry::Box3f(Eigen::Vector3f(20.0f, 20.0f, 1.0f)), rubber);
+    // A solid ball: 2/5 m r^2 is the 0.1 m `rigidBody` gives it.
+    const Entity ball = rigidBody(Eigen::Vector3d(0.0, 0.0, 0.5));
+    collide(ball, geometry::Sphere3f(0.5f), rubber);
+    RigidMotion &motion = world_.write<RigidMotion>(ball)->get();
+    motion.linear_velocity = Eigen::Vector3d(1.0, 0.0, 0.0);
+    motion.angular_velocity = Eigen::Vector3d(0.0, 2.0, 0.0);
+
+    for (int i = 0; i < 500; ++i) {
+        step(0.01);
+    }
+    EXPECT_LT(world_.get<RigidMotion>(ball)->get().linear_velocity.norm(), still_speed);
+    // The rolling torque mu_r m g decelerates the rolling ball at mu_r g / (r (1 + 2/5)).
+    const f64 deceleration = 0.02 * gravity_acc / (0.5 * 1.4);
+    EXPECT_NEAR(pose(ball).translation().x(), 1.0 / (2.0 * deceleration), 0.15);
+}
+
+TEST_F(WorldPhysicsTest, TorsionalFrictionStopsASpinningBallAndNoneKeepsItSpinning) {
+    const auto spin = [&](f64 torsional, f64 at) {
+        ContactMaterial material;
+        material.torsional_friction = torsional;
+        collide(place(Eigen::Vector3d(at, 0.0, -0.5)), geometry::Box3f(Eigen::Vector3f(2.0f, 2.0f, 1.0f)), material);
+        const Entity ball = rigidBody(Eigen::Vector3d(at, 0.0, 0.5));
+        collide(ball, geometry::Sphere3f(0.5f), material);
+        world_.write<RigidMotion>(ball)->get().angular_velocity = Eigen::Vector3d(0.0, 0.0, 2.0);
+        return ball;
+    };
+    const Entity braked = spin(0.01, 0.0);
+    const Entity free = spin(0.0, 10.0);
+    // The torque mu_s m g stops the spin of 2 rad/s, against the inertia 0.1, within 2 s.
+    for (int i = 0; i < 300; ++i) {
+        step(0.01);
+    }
+    EXPECT_LT(world_.get<RigidMotion>(braked)->get().angular_velocity.norm(), still_spin);
+    EXPECT_NEAR(world_.get<RigidMotion>(free)->get().angular_velocity.z(), 2.0, 0.02);
+}
+
+TEST_F(WorldPhysicsTest, CollidersWithinTheMarginTouchAndANegativeMarginIsAnError) {
+    collide(rigidBody(Eigen::Vector3d(0.0, 0.0, 0.0)), geometry::Sphere3f(0.5f));
+    collide(rigidBody(Eigen::Vector3d(1.05, 0.0, 0.0)), geometry::Sphere3f(0.5f));
+
+    EXPECT_TRUE(contacts().empty());
+    const std::vector<ColliderContact> found = contacts(0.1);
+    ASSERT_EQ(found.size(), 1u);
+    EXPECT_NEAR(found.front().manifold.deepest(), 0.05, 1e-5);
+    EXPECT_TRUE(contacts(0.04).empty());
+    EXPECT_TRUE(detectContacts(world_, -0.1).is_err());
+}
+
+TEST_F(WorldPhysicsTest, ArticulateStartsAFloatingLinkWhereItIsPlacedInTheRoot) {
+    const Entity root = place(Eigen::Vector3d(0.0, 0.0, 1.0));
+    const Entity body = link("body", root);
+    const Eigen::Matrix3d tilt = Eigen::AngleAxisd(0.4, Eigen::Vector3d(1.0, 2.0, 0.0).normalized()).toRotationMatrix();
+    const Rigid placed = Rigid::from(Rotation::from(tilt).unwrap(), Eigen::Vector3d(0.5, -0.2, 0.3)).unwrap();
+    ASSERT_TRUE(world_.set(body, ParentFromLocal{root, placed}));
+    const Entity hip = hinge("hip", body, Eigen::Vector3d(0.1, 0.0, 0.0));
+    const Entity leg = link("leg", hip);
+
+    ASSERT_TRUE(articulate(world_, root, {body, leg}));
+    EXPECT_TRUE(pose(body).linear().isApprox(tilt, 1e-12));
+    EXPECT_TRUE(pose(body).translation().isApprox(placed.translation(), 1e-12));
 }
 
 TEST_F(WorldPhysicsTest, ArticulateNeedsNamedLinksWithInertiaBelowTheRoot) {

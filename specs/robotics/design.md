@@ -83,8 +83,8 @@ robot-specific; the same structure serves a ragdoll and a plain crate.
   the prefab placing them. `collision_from_visuals` (IsaacLab's option of
   that name, off by default) gives a link with visuals and no collision its
   visuals' geometry as collisions; off, URDF's own meaning holds, where a
-  link without collisions is out of contact (LittleDog collides only by its
-  feet).
+  link without collisions is out of contact (LittleDog collides by its
+  lower legs, and by the box its body was given so a fall lands on it).
 - **Mesh collisions become convex pieces**, on moving and static links alike,
   since a moving triangle mesh has no contacts against another concave shape
   and costs a test per triangle. `convexDecompose` (specs/geometry, "Convex
@@ -123,6 +123,31 @@ robot-specific; the same structure serves a ragdoll and a plain crate.
   assets into the providers, returning the prefab already there when loaded
   twice. `spawnRobot` makes the root own the meshes and materials it spawned,
   so despawning it frees them.
-- **Mesh colliders are skipped** with a cook warning; only boxes, spheres and
-  capsules collide until convex decomposition exists. Cylinders collide as
-  capsules of the same radius and length until a cylinder shape exists.
+
+## Quadruped locomotion
+
+`Locomotion` ports MIT Cheetah-Software's `ConvexMPCLocomotion` with its convex MPC (Di Carlo et al., "Dynamic
+Locomotion in the MIT Cheetah 3 Through Convex Model-Predictive Control", IROS 2018) and its gaits by their names. The
+body is one rigid body pushed at the feet, its rotation linearized about the current yaw, so the horizon's states are
+affine in the forces; the QP is condensed onto the forces alone, each in its friction pyramid, and solved by OSQP. A
+standing leg applies `J^T f` of its planned force, a swinging leg tracks its swing by Cartesian stiffness, and
+footholds are Raibert's with MIT's capture-point and yaw-rate terms. There is no whole-body controller, MIT's optional
+layer over the MPC. The controller runs at the simulation's 1 ms step and replans each segment; the editor sub-steps a
+frame into steps of at most 1 ms, since the actuators are explicit torques and the passive dog diverges at 20 ms steps.
+
+LittleDog's tuning, against MIT's Mini Cheetah (9 kg on 0.4 m legs, LittleDog 2.9 kg on 0.17 m ones):
+
+- Its motors are torque motors with a 3 N m effort limit and a 0.0005 kg m^2 rotor inertia, giving each joint
+  armature. The URDF has neither; both are estimates for a small geared servo.
+- It stands with the front knees at -1.3 rad and the back at 1.3, the knees pointing the way the URDF's ranges
+  extend, with the hips at half of that opposite so each foot is under its hip. Bent the other way, the stops at
+  1.0 rad leave a swing no room to lift its foot (Pronk failed); bent less, a leg reaching down a slope straightens
+  and flips its knee through the singularity.
+- The MPC's x and y position weights are 4: the back right hip sits 3 mm off symmetric, and at 2 the stance crept
+  1.3 cm toward it in 2 s, while at 8 and above the trot over hills rolls over.
+- 20 ms segments, `max_force` 40 N, `force_weight` 1e-4, swing height 3 cm, swing stiffness (300, 300, 150) N/m with
+  damping 3 N s/m, stance joint damping 0.02 N m s, and MIT's clamps on the planned position's lead (5 cm) and the
+  foothold's velocity terms (10 cm) scaled down from its 10 cm and 30 cm.
+
+A quadruped spawns with its feet on the ground under it (`GroundHeight`), so it stands on uneven ground without
+dropping, and on a planet it walks on a ground patch (specs/physics_engine, "Ground patches").

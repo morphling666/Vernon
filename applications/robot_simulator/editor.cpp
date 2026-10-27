@@ -1,6 +1,7 @@
 #include "editor.h"
 #include "api/prefab_instance.h"
 #include "api/scene_file.h"
+#include "demo_scenes.h"
 #include "editor/editor_camera.h"
 #include "editor/selection.h"
 #include "env.h"
@@ -9,16 +10,20 @@
 #include "physics_engine/collision_detector.h"
 #include "physics_engine/physics_components.h"
 #include "physics_engine/simulation.h"
-#include "quadruped/little_dog.h"
+#include "robotics/locomotion/quadruped.h"
 #include "robotics/robot.h"
 #include "scene/frame_inputs.h"
 #include "scene/imported_scene.h"
 #include "scene/mesh_build.h"
 #include "scene/model.h"
+#include "scene/planet_terrain.h"
 #include "scene/render_proxies.h"
 #include "scene/render_records.h"
 #include "utils/format.hpp"
 #include "world/transient.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <filesystem>
 #include <memory>
 #include <utility>
@@ -32,38 +37,6 @@ constexpr std::array<u32, 2> initial_viewport_extent{1280, 720};
 
 const std::string scene_file_suffix = ".scene.json";
 const std::string untitled_scene = "scenes/untitled.scene.json";
-
-MaterialRef checkerTileMaterial() {
-    ImportedMaterial material{"checker tile", render::material::phongLitMaterial(), {}};
-    material.maps.base_color = ImportedTexture::file(vernon_base_dir + "assets/tests/models/gltf/cube/checker.png",
-                                                     render::TextureContent::Color);
-    return std::make_shared<const render::material::MaterialInstance>(
-        buildMaterial(material).expect("the checker tile builds"));
-}
-
-/// A static ground plane facing +z at `height`, drawn as a 10 m checker-tiled square, transient.
-void spawnGround(world::World &world, f64 height) {
-    const world::Entity ground = spawnPart(world, "ground", world::Entity{}, utils::RigidTransform<f64, 3>{});
-    world.set(ground, world::Transient{}).expect("the ground is alive");
-    world
-        .set(ground, physics::Collider{geometry::PlaneSurface3f(Eigen::Vector3f(0, 0, static_cast<f32>(height)),
-                                                                Eigen::Vector3f::UnitZ()),
-                                       {}})
-        .expect("the ground is alive");
-    const auto plane_pose =
-        utils::RigidTransform<f64, 3>::from(
-            utils::Rotation<f64, 3>::from(Eigen::AngleAxisd(EIGEN_PI / 2, Eigen::Vector3d::UnitX()).toRotationMatrix())
-                .expect("a quarter turn is a rotation"),
-            Eigen::Vector3d(0, 0, height))
-            .expect("the plane pose is finite");
-    const world::Entity plane = spawnPart(world, "plane", ground, plane_pose);
-    const Mesh mesh =
-        Mesh::spawn(world, "plane", plane, buildGeometry(geometry::planeMesh(10.0F, 10.0F)).expect("shapes build"))
-            .expect("the plane is alive");
-    const Material material =
-        Material::spawn(world, "checker tile", plane, checkerTileMaterial()).expect("the plane is alive");
-    world.set(plane, MeshRenderer{mesh.entity(), {{0, material.entity()}}}).expect("the plane is alive");
-}
 
 void createShape(world::World &world, const ProceduralMesh &shape) {
     const world::Entity entity = spawnPart(world, "geometry", {}, utils::RigidTransform<f64, 3>{});
@@ -81,6 +54,19 @@ void createTerrain(world::World &world, std::string storage) {
     LandscapeTerrain terrain;
     terrain.storage = std::move(storage);
     world.set(entity, std::move(terrain)).expect("a new part is alive");
+}
+
+/// A transient planet terrain at the origin around the anchor its baked tiles in `applications/robot/terrain_data` were
+/// made for, so terrain space is world space.
+world::Entity spawnPlanet(world::World &world) {
+    const world::Entity entity = spawnPart(world, "planet", {}, utils::RigidTransform<f64, 3>{});
+    world.set(entity, world::Transient{}).expect("a new part is alive");
+    PlanetTerrain planet;
+    planet.storage = vernon_base_dir + "applications/robot/terrain_data";
+    planet.latitude = 31.185;
+    planet.longitude = 121.63;
+    world.set(entity, std::move(planet)).expect("a new part is alive");
+    return entity;
 }
 
 bool isSceneFile(const std::string &path) {
@@ -163,16 +149,24 @@ Result<Unit, std::string> TerrainSystem::run(world::World &world, const world::C
     return Ok(unit);
 }
 
+Result<f64, std::string> TerrainSystem::groundHeight(world::Entity terrain, f64 east, f64 north) const {
+    const auto drawn = terrains_.find(terrain);
+    if (drawn == terrains_.end() || drawn->second.terrain == nullptr) {
+        return Err(world::describe(terrain) + " draws no terrain");
+    }
+    return drawn->second.terrain->groundHeight(east, north);
+}
+
 EditorSystem::EditorSystem(world::World &world, EditorViewport &viewport, SimulationSystem &simulation,
-                           world::Entity camera, world::Entity editor)
-    : viewport_(viewport), simulation_(simulation), camera_(camera), editor_(editor),
+                           const TerrainSystem &terrains, world::Entity camera, world::Entity editor)
+    : viewport_(viewport), simulation_(simulation), drawn_terrains_(terrains), camera_(camera), editor_(editor),
       inputs_(world.eventCursor<ui::ViewportInput>()), shapes_(world.eventCursor<CreateShape>()),
       terrains_(world.eventCursor<CreateTerrain>()), files_(world.eventCursor<OpenFile>()),
       saves_(world.eventCursor<SaveScene>()), saves_as_(world.eventCursor<SaveSceneAs>()),
       save_as_edits_(world.eventCursor<SaveAsEdited>()), save_as_closes_(world.eventCursor<CloseSaveAs>()),
-      demos_(world.eventCursor<OpenDemo>()), selections_(world.eventCursor<SelectEntity>()),
-      gizmos_(world.eventCursor<SetGizmo>()), drags_(world.eventCursor<GizmoDragged>()),
-      edits_(world.eventCursor<TransformEdited>()) {}
+      demos_(world.eventCursor<OpenDemo>()), body_drops_(world.eventCursor<OpenBodyDrop>()),
+      selections_(world.eventCursor<SelectEntity>()), gizmos_(world.eventCursor<SetGizmo>()),
+      drags_(world.eventCursor<GizmoDragged>()), edits_(world.eventCursor<TransformEdited>()) {}
 
 Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Clock &clock) {
     if (const f64 speed = world.get<EditorState>(editor_).expect("the editor keeps its state").get().orbit_speed;
@@ -225,12 +219,23 @@ Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Cl
         state.saving_as = none;
         setState(world, std::move(state));
     });
-    world.events(demos_, [&](const OpenDemo &) {
-        auto dog = std::make_unique<LittleDog>(world);
-        world.set(dog->root(), world::Transient{}).expect("the robot is alive");
-        simulation_.add(std::move(dog));
-        spawnGround(world, -0.146);
+    world.events(demos_, [&](const OpenDemo &demo) {
+        if (demo.ground == DemoGround::Plane) {
+            spawnGround(world, 0.0);
+            spawnDemoDog(world, [](const Eigen::Vector2d &) { return 0.0; }, nullptr);
+        } else {
+            planet_demo_ = spawnPlanet(world);
+        }
     });
+    world.events(body_drops_, [&](const OpenBodyDrop &) {
+        spawnGround(world, 0.0);
+        spawnBodyDrop(world);
+        EditorCamera::cast(world, camera_)
+            .expect("the editor camera stays one")
+            .look(Eigen::Vector3d(5.5, -6.5, 4.0), Eigen::Vector3d(0, 0, 0.3))
+            .expect("the demo camera looks down at the drop");
+    });
+    standOnPlanet(world);
     world.events(selections_, [&](const SelectEntity &selected) { select(world, {selected.entity}); });
     world.events(gizmos_, [&](const SetGizmo &gizmo) {
         EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
@@ -243,7 +248,70 @@ Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Cl
             VLogging.getLogger("Editor").VWarning("{}", written.unwrap_err());
         }
     });
+    follow(world);
     return handled;
+}
+
+void EditorSystem::follow(world::World &world) {
+    const std::vector<robotics::Robot *> robots = simulation_.robots();
+    if (robots.empty()) {
+        followed_ = none;
+        return;
+    }
+    const Eigen::Vector3d at = robots.front()->centerOfMass();
+    if (followed_) {
+        EditorCamera::cast(world, camera_).expect("the editor camera stays one").shift(at - *followed_);
+    }
+    followed_ = at;
+}
+
+void EditorSystem::spawnDemoDog(world::World &world, robotics::GroundHeight ground,
+                                std::unique_ptr<physics::GroundPatch> patch) {
+    auto dog =
+        robotics::Quadruped::spawn(world, robotics::littleDog(), Eigen::Vector2d::Zero(), 0.0, std::move(ground));
+    if (!dog) {
+        VLogging.getLogger("Editor").VError("cannot open the demo: {}", dog.unwrap_err());
+        return;
+    }
+    world.set(dog.unwrap()->root(), world::Transient{}).expect("the robot is alive");
+    if (patch != nullptr) {
+        world.set(patch->entity(), world::Transient{}).expect("the ground patch is alive");
+    }
+    const Eigen::Vector3d at = dog.unwrap()->state().position;
+    simulation_.add(std::move(dog).unwrap(), std::move(patch));
+    EditorCamera::cast(world, camera_)
+        .expect("the editor camera stays one")
+        .look(at + Eigen::Vector3d(-0.6, -0.9, 0.33), at)
+        .expect("the demo camera looks down at the dog");
+    followed_ = none;
+}
+
+void EditorSystem::standOnPlanet(world::World &world) {
+    if (!planet_demo_) {
+        return;
+    }
+    const world::Entity planet = *planet_demo_;
+    if (!world.alive(planet)) {
+        planet_demo_ = none;
+        return;
+    }
+    if (!drawn_terrains_.groundHeight(planet, 0.0, 0.0)) {
+        return;
+    }
+    planet_demo_ = none;
+    auto patch = physics::GroundPatch::spawn(
+        world,
+        [&terrains = drawn_terrains_, planet](const Eigen::Vector2d &point) {
+            return terrains.groundHeight(planet, point.x(), point.y());
+        },
+        Eigen::Vector2d::Zero());
+    if (!patch) {
+        VLogging.getLogger("Editor").VError("cannot open the demo: {}", patch.unwrap_err());
+        return;
+    }
+    const physics::GroundPatch *ground = patch.unwrap().get();
+    spawnDemoDog(
+        world, [ground](const Eigen::Vector2d &point) { return ground->height(point); }, std::move(patch).unwrap());
 }
 
 void EditorSystem::open(world::World &world, const std::string &path) {
@@ -301,6 +369,7 @@ Result<Unit, std::string> EditorSystem::viewportInput(world::World &world, const
             time.paused = !input.keyPressed(Key_Y);
             world.set(editor_, time).expect("the editor is alive");
         }
+        command(world, input);
         return Ok(unit);
     }
 
@@ -347,6 +416,32 @@ Result<Unit, std::string> EditorSystem::viewportInput(world::World &world, const
     return Ok(unit);
 }
 
+void EditorSystem::command(world::World &world, const ui::ViewportInput &input) {
+    constexpr f64 forward_speed = 0.4;
+    constexpr f64 side_speed = 0.2;
+    constexpr f64 turn_rate = 1.0;
+    const auto axis = [&](Key positive, Key negative) {
+        return (input.keyDown(positive) ? 1.0 : 0.0) - (input.keyDown(negative) ? 1.0 : 0.0);
+    };
+    const std::array<Key, robotics::gait_kinds.size()> gait_keys{Key_1, Key_2, Key_3, Key_4, Key_5,    Key_6,
+                                                                 Key_7, Key_8, Key_9, Key_0, Key_Minus};
+    for (const auto &robot : simulation_.robots()) {
+        auto command = world.get<robotics::LocomotionCommand>(robot->root());
+        if (!command) {
+            continue;
+        }
+        robotics::LocomotionCommand next = command->get();
+        next.velocity = Eigen::Vector2d(forward_speed * axis(Key_W, Key_S), side_speed * axis(Key_A, Key_D));
+        next.yaw_rate = turn_rate * axis(Key_Q, Key_E);
+        for (usize i = 0; i < gait_keys.size(); ++i) {
+            if (input.keyPressed(gait_keys[i])) {
+                next.gait = robotics::gait_kinds[i];
+            }
+        }
+        world.set(robot->root(), next).expect("a simulated robot is alive");
+    }
+}
+
 Result<Option<world::Entity>, std::string> EditorSystem::entityAt(const ui::ViewportInput &input) {
     const Eigen::Vector2f pixel = input.pointer.cwiseProduct(input.scale);
     const std::array<u32, 2> extent = viewport_.extent();
@@ -365,17 +460,48 @@ SimulationSystem::SimulationSystem(world::World &) {}
 
 SimulationSystem::~SimulationSystem() = default;
 
-void SimulationSystem::add(std::unique_ptr<robotics::Robot> robot) { robots_.push_back(std::move(robot)); }
+void SimulationSystem::add(std::unique_ptr<robotics::Robot> robot, std::unique_ptr<physics::GroundPatch> ground) {
+    simulated_.push_back({std::move(ground), std::move(robot), {}});
+}
+
+std::vector<robotics::Robot *> SimulationSystem::robots() const {
+    std::vector<robotics::Robot *> robots;
+    robots.reserve(simulated_.size());
+    for (const Simulated &simulated : simulated_) {
+        robots.push_back(simulated.robot.get());
+    }
+    return robots;
+}
 
 Result<Unit, std::string> SimulationSystem::run(world::World &world, const world::Clock &clock) {
-    auto contacts = physics::detectContacts(world);
-    if (!contacts) {
-        return Err("failed to detect contacts: " + contacts.unwrap_err());
+    for (Simulated &simulated : simulated_) {
+        if (simulated.ground == nullptr) {
+            continue;
+        }
+        auto followed = simulated.ground->follow(simulated.robot->centerOfMass().head<2>());
+        if (followed) {
+            simulated.error.clear();
+        } else if (followed.unwrap_err() != simulated.error) {
+            simulated.error = followed.unwrap_err();
+            VLogging.getLogger("Editor").VWarning("the ground under a robot stays behind: {}", simulated.error);
+        }
     }
-    for (auto &robot : robots_) {
-        robot->update(contacts.unwrap());
+    const f64 duration = clock.step.count();
+    const auto steps = static_cast<int>(std::ceil(duration / max_step - 1e-9));
+    const f64 step = duration / std::max(steps, 1);
+    for (int i = 0; i < steps; ++i) {
+        auto contacts = physics::detectContacts(world, physics::contactMargin(step));
+        if (!contacts) {
+            return Err("failed to detect contacts: " + contacts.unwrap_err());
+        }
+        for (Simulated &simulated : simulated_) {
+            simulated.robot->update(contacts.unwrap(), step);
+        }
+        if (auto simulated = physics::simulate(world, contacts.unwrap(), step); !simulated) {
+            return simulated;
+        }
     }
-    return physics::simulate(world, contacts.unwrap(), clock.step.count());
+    return Ok(unit);
 }
 
 Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
@@ -400,7 +526,9 @@ Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
                 const ui::Ui::Scope view = ui.menu("View");
             }
             if (const ui::Ui::Scope demo = ui.menu("Demo")) {
-                ui.menuItem("LittleDog", "", ui::Message(OpenDemo{}));
+                ui.menuItem("LittleDog", "", ui::Message(OpenDemo{DemoGround::Plane}));
+                ui.menuItem("LittleDog on the planet", "", ui::Message(OpenDemo{DemoGround::Planet}));
+                ui.menuItem("Falling bodies", "", ui::Message(OpenBodyDrop{}));
             }
             if (const ui::Ui::Scope help = ui.menu("Help")) {
                 ui.menuItem("Version", "", none);
@@ -521,6 +649,8 @@ RobotSim::RobotSim(bool vsync)
     world_.set(editor, EditorState{}).expect("the editor is alive");
     world_.set(editor, world::TimeControl{1.0, true}).expect("the editor is alive");
     schedule().setTimeControl(world_, editor).expect("the editor is alive");
+    // Half a 60 Hz frame; a scene too heavy to simulate in real time then plays in slow motion at a steady frame rate.
+    schedule().setFixedBudget(Duration{0.008});
 
     auto viewport = EditorViewport::create(world_, initial_viewport_extent, "cubemaps/skybox");
     if (!viewport) {
@@ -532,8 +662,11 @@ RobotSim::RobotSim(bool vsync)
                                           .get()
                                           .viewport();
     SimulationSystem &simulation = schedule().add<SimulationSystem>(world_).expect("the simulation is a barrier");
-    schedule().add<EditorSystem>(world_, editor_viewport, simulation, camera, editor).expect("the editor is a barrier");
-    schedule().add<TerrainSystem>(world_, editor_viewport, camera).expect("the terrains are a barrier");
+    const TerrainSystem &terrains =
+        schedule().add<TerrainSystem>(world_, editor_viewport, camera).expect("the terrains are a barrier").get();
+    schedule()
+        .add<EditorSystem>(world_, editor_viewport, simulation, terrains, camera, editor)
+        .expect("the editor is a barrier");
     schedule()
         .add<EditorView>(world_, getGUI()->host(), editor_viewport, camera, editor)
         .expect("the editor's view reads views the world has");

@@ -1,6 +1,7 @@
 #include "schedule.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 namespace vernon::world {
@@ -480,6 +481,11 @@ Result<Unit, std::string> Schedule::runFixed() {
     }
     // Steps ending within this tolerance of one another are at one time, and run in the phase's order.
     constexpr f64 same_time = 1e-9;
+    const auto start = std::chrono::steady_clock::now();
+    const auto spent = [&] {
+        return options_.fixed_budget && std::chrono::duration<f64>(std::chrono::steady_clock::now() - start).count() >=
+                                            options_.fixed_budget->count();
+    };
     while (true) {
         Entry *next = nullptr;
         for (Entry *entry : fixed) {
@@ -498,6 +504,9 @@ Result<Unit, std::string> Schedule::runFixed() {
         auto ran = runEntry(*next, clock);
         if (!ran) {
             return ran;
+        }
+        if (spent()) {
+            break;
         }
     }
     for (Entry *entry : fixed) {

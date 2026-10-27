@@ -223,7 +223,8 @@ TEST_F(URDFTest, LittleDogFloatsWithFeetOnItsLowerLegs) {
     int colliders = 0;
     world_.each<physics::Collider>(
         [&](world::Entity entity, const physics::Collider &) { colliders += robot->boneOf(entity) ? 1 : 0; });
-    EXPECT_EQ(colliders, 8);
+    // Its body box, and a capsule and a foot sphere on each lower leg.
+    EXPECT_EQ(colliders, 9);
     const world::Entity foot = robot->part("front_left_foot_center").expect("the foot frame spawns");
     const world::Entity leg = robot->part("front_left_lower_leg").expect("the leg spawns");
     EXPECT_EQ(robot->boneOf(foot).expect("the foot frame is in a link"), robot->boneOf(leg).expect("a link"));

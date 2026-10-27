@@ -47,22 +47,66 @@ non-rigid transform and reports it from `worldFromCollider`. Rigid bodies and pa
 check is shared. `colliderBody` walks with `Body::Access::hasAny` rather than `Body::cast`, which builds a rejection
 message at every ancestor of every collider each step.
 
-`simulate` ports the non-smooth Newton solver of Macklin et al., "Non-Smooth Newton Methods for Deformable
-Multi-Body Dynamics" (TOG 2019), keeping its Fischer-Burmeister contact rows, step length 0.25, regularization 1e-6,
-convergence at 1e-2 and 200-iteration cap. Bodies joined by contacts form a cluster solved together; the rest step
-by semi-implicit Euler. It fixes what the old solver got wrong:
+`simulate` solves each step with SAP, the convex formulation of compliant contact of Castro, Permenter and Han, "An
+Unconstrained Convex Formulation of Compliant Contact" (IEEE TRO 2022), as Drake does. It replaced a port of Macklin et
+al., "Non-Smooth Newton Methods for Deformable Multi-Body Dynamics" (TOG 2019), whose Fischer-Burmeister rows scaled
+the contact forces apart from the momentum balance, whose fixed 0.25 step and update-size test stopped short of a
+solution, and which had no joint limits: an articulated robot under load never came to rest, and LittleDog kept
+hopping after a gait's impacts. SAP's step is the unique minimum of a strictly convex cost, so Newton with an exact line
+search always converges, and its constraints are the regularized ones MuJoCo also uses, which is what sim-to-real
+transfer is tuned against. Bodies joined by contacts, and articulations with joint stops or dry friction, form clusters
+solved together; the rest step by semi-implicit Euler.
 
-- A rigid body's linear velocity is its center of mass's, along world axes, and contact rows map it to the contact
-  point through the lever arm; the old rows treated it as the velocity at the world origin.
-- Each contact pair gives a manifold of up to four points, and every point is a constraint. A point's rows are
-  linearized from the witnesses found at the start of the step, and its gap after the step is
-  `distance + h * normal_row * v`, so the solver never collides shapes again. Carrying the witnesses along as points
-  of the bodies was wrong: on a rolling sphere or cylinder the touching point slides over the body, a carried point
-  lags behind it by `r * omega * h`, and the normal force on that lever spun a sliding ball up past rolling.
-- A contact that can bear no friction force, because its friction coefficient or normal impulse is zero, has its
-  friction impulse held at zero; the old solver made such a contact stick.
-- Particles fall under gravity, and friction comes from the colliders' `ContactMaterial`: the dynamic friction
-  combined by the later of the two `friction_combine` modes (Average < Min < Max < Multiply), not a fixed 0.5.
+- Clusters sleep, as in Box2D: a cluster resting on contacts whose every body has been still (under 0.01 m/s and
+  0.035 rad/s, an articulation each coordinate under 0.01) for 0.5 s, kept in `Rest`, is not solved and its bodies are
+  written nothing, so neither the transform hierarchy nor the renderer sees them change. A moving body joining the
+  cluster, a force, torque, `tau` or actuator, a velocity written from outside or losing every contact wakes it.
+  Settled scenes were otherwise paying the fixed per-cluster cost (gather, dense LDLT, the constraints) for 180
+  clusters a step. The schedule's `fixed_budget` complements it for scenes that stay awake: an editor frame stops
+  taking fixed steps once they used its budget and drops the rest, rather than owe more time each late frame.
+- Awake clusters (eight or more) are solved on the task graph's workers, costliest first from a shared counter rather
+  than `parallelFor`'s equal static chunks, since one pile can cost as much as a hundred lone particles. Clusters
+  share no body and write disjoint slices of the step's state, so results match the serial solve exactly. Loading
+  bodies, building contacts and storing stay serial: they read and write the world.
+- A constraint keeps its rows only on the one or two bodies it acts on, so `J^T G J` adds a few body-sized blocks to
+  the cluster's dense Hessian instead of a full product, and the Delassus operator uses each body's inverse mass
+  block, the mass matrix being block diagonal by body. The Hessian is still factored whole: the coupling between the
+  bodies of a pile is exact.
+
+- The cost is `1/2 |v - v*|_A^2` plus each constraint's regularized cost of its velocity `J v`: `A` is the mass matrix
+  with armature and `h * damping` on its diagonal and `v*` the velocity free of constraints. Its gradient is the
+  momentum balance, its Hessian `A + J^T G J`. Newton steps are line-searched exactly (safeguarded Newton on the cost's
+  slope, a step of at most 1.5), and the step converges when `|D grad| <= 1e-14 + 1e-6 max(|D A v|, |D J^T gamma|)`
+  with `D = diag(A)^(-1/2)`, within 100 iterations.
+- A contact point is a friction cone whose impulse is `R^(-1)(v_hat - J v)` projected onto the cone in the norm of
+  `R`, analytic in its three regions (sticking, sliding, apart). A rigid contact is near-rigid (SAP's `beta = 1`): its
+  normal regularization is `beta^2 / (4 pi^2)` of the Delassus operator's normal diagonal, as stiff as the step
+  resolves, and its dissipation time `beta h / pi` damps it critically. Each direction takes its own Delassus
+  diagonal; their trace mean made a light link on a heavy articulation too soft. Friction regularizes at `1e-3` of the
+  tangential diagonal, so a sticking contact creeps at most that share of the velocity it holds back.
+- A compliant contact (`contact_stiffness > 0`) uses `R = 1 / (h k (h + tau))` when that is softer than near-rigid,
+  resting at `m g / k`. Two materials' stiffnesses combine in series, a rigid one adding nothing, and their
+  dissipation times `damping / stiffness` add, as in Drake.
+- SAP is inelastic, so restitution is a target velocity: a rigid contact closing within the step faster than
+  `bounce_speed` (1 m/s, Box2D's) aims its normal at `e` times the approach of the free velocity, raised by the
+  near-rigid regularization's shortfall `s / (1 + s)`, which is exact at a lone contact. Slower contacts stay
+  inelastic, so resting and walking contacts never chatter; compliant contacts get their bounce from their damping.
+  The default restitution is 0.
+- Rolling and torsional friction (meters: torque per newton of normal force) add rows on the relative angular
+  velocity about the tangents and the normal to the contact's cone, which becomes MuJoCo's elliptic cone
+  `|(f_i / mu_i)| <= f_n` (condim 4 and 6). Each such row is regularized by `R_t mu_t^2 / mu_i^2`, MuJoCo's choice,
+  which makes the cone circular in the `R`-norm, so the projection stays analytic in any number of friction rows.
+  The cost is that spin and rolling share the sliding friction's budget and vanish where it is 0. Particles have no
+  such rows.
+- Contacts are speculative: `detectContacts` reports pairs within a margin, `contactMargin(h)` being the distance a
+  10 m/s approach covers in a step, and a point's target velocity `-distance / (h + tau)` lets its gap close in exactly
+  the step. Without the margin a fast body sank a step's travel into the ground before any contact existed and was
+  pushed back out bouncing.
+- A rigid body's linear velocity is its center of mass's, and contact rows map it to the point through the lever arm.
+  A manifold gives up to four points, each linearized from the witnesses found at the step's start, so the solver
+  never collides shapes again; carrying the witnesses along as body points made a rolling ball's contact lag behind
+  it by `r * omega * h` and spun it up. Friction is the colliders' dynamic friction, combined by the later of their
+  `friction_combine` modes (Average < Min < Max < Multiply), which also combine the rolling and torsional frictions.
 
 ## Articulations
 
@@ -86,6 +130,14 @@ the renderer and controllers all read the same state.
 - The articulation's mass matrix, bias force and link Jacobians are evaluated once at the step's start and held over
   the solver's iterates, because the generalized velocities are expressed in the joint frames at that configuration;
   `KinematicGraph::integration` then re-expresses floating and spherical velocities in the moved frames.
+- A floating joint's velocity is its link's twist in the link's frame (Featherstone, `S = I`). Re-expressing it holds
+  the link origin's world velocity, which turns the linear part by `-w x v` exactly over the step, so the bias the
+  solver uses is the inverse dynamics at that acceleration, `C + M (0, -w x v)`, rather than `C`. With plain `C` the
+  turn is applied twice, which pumped energy into any link whose center of mass is off its origin: a tumbling chain
+  landing on a body bounced higher than it fell. Dropping the re-expression instead would leave the turn to the
+  explicit step and grow `|v|` by `sqrt(1 + (w h)^2)` a step.
+- `articulate` starts a link hanging from the root's floating joint at the link's placement in the root, read into
+  that joint's `q`; it used to reset the link to the root's frame, a trap for a tilted start.
 - The root is the model's massless base, rigid and with +z up, since the model's gravity acts along its base's -z.
 - An articulation's links are one body to the contact detector and never collide with each other.
 
@@ -103,12 +155,14 @@ integrator rather than a split explicit pass, so they stay consistent with conta
   is clamped (control range, effort limit, DC saturation), which an implicit servo could not honor; a stiff servo needs
   a small enough step, as Isaac Lab's explicit actuators do. Only revolute and prismatic joints have springs, as
   MuJoCo's ball joints need a quaternion spring that does not exist yet, and only they have actuators.
-- `frictionloss` is a box constraint `|lambda| <= frictionloss` on the joint's velocity, solved with the contacts by
-  the same non-smooth Newton iterations through a one-dimensional Fischer-Burmeister friction block. A viscous or
-  smoothed stand-in would creep under a holding load and chatter when stiff; the constraint sticks exactly. A
-  cluster with dry friction therefore takes the Newton path even without contacts.
+- `frictionloss` is an interval constraint `|lambda| <= h * frictionloss` on the joint's velocity, in the same SAP
+  solve as the contacts and regularized like friction. A viscous or smoothed stand-in would creep without bound under
+  a holding load and chatter when stiff; the constraint creeps only at its regularization. An articulation with dry
+  friction is therefore solved even without contacts.
 
-Joint limits (`JointLimit`) are not enforced yet.
+A revolute or prismatic joint's range (`JointLimit` lower and upper) is a one-sided constraint at each finite end,
+near-rigid and speculative like a contact: every step carries it, and its target velocity lets the joint run freely
+until the gap to the stop would close within the step.
 
 A collider entity is named after its prefab collision when it has one shape and `<collision>_<i>` when it has
 several, so a URDF collision keeps its name. `spawnSimulated` spawns a prefab with its physics and, when the physics
@@ -117,5 +171,14 @@ fails, despawns the prefab and its resources, so a rejected robot leaves nothing
 The URDF split puts each link's frame on its joint and rotates the URDF inertia, given along the inertial origin's
 `rpy` axes, into the link's axes as `R I R^T`. The old loader used the inertial frame as the link's frame instead.
 Capsule and cylinder colliders lie along their shape's z axis as URDF specifies; the old loader turned them a further
-quarter turn about x, laying them along y. Cylinders still collide as capsules.
+quarter turn about x, laying them along y.
 
+## Ground patches
+
+A planet's terrain is drawn as level-of-detail tiles in planet space and is far too large to collide with whole, so a
+robot walks on a `GroundPatch`: a static 4 m heightmap collider of 0.1 m cells sampled from the ground's height, which
+moves under the robot again once it strays 1 m from the patch's center. The heights are relative to the patch's
+center because the heightmap is single precision and a planet's surface lies kilometers from the origin. A patch
+samples the drawn terrain, so the planet demo stands the robot only once the terrain under it has drawn, and the
+robot spawns at the ground's height under its feet rather than at a fixed one, so it does not drop onto uneven
+ground.

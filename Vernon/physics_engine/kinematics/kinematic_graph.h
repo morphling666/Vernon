@@ -142,6 +142,9 @@ public:
     std::vector<JointPose> basePoses(const Eigen::VectorXd &q) const;
     /// The joint's frame under `q` in its rest frame.
     JointPose motion(int joint_id, const Eigen::VectorXd &q) const;
+    /// The velocity `gv + dq` and the configuration it reaches from `q` over `dt`, semi-implicitly. A floating joint's
+    /// velocity, its body's twist in the body's frame, is re-expressed in the moved frame, which holds its world
+    /// velocity: the rate its coordinates gain from the frame's turn is applied here, exactly, and not by the dynamics.
     std::pair<Eigen::VectorXd, Eigen::VectorXd> integration(const Eigen::VectorXd &q, const Eigen::VectorXd &gv,
                                                             const Eigen::VectorXd &dq, double dt) const;
 

@@ -72,8 +72,8 @@ public:
     Eigen::MatrixXd computeJointTorqueRegressor(const Eigen::VectorXd &q, const Eigen::VectorXd &v,
                                                 const Eigen::VectorXd &v_dot);
 
-    /// Runs the robot's controller on the contacts found before the next step.
-    virtual void update(const std::vector<physics::ColliderContact> &contacts) {}
+    /// Runs the robot's controller on the contacts found before the next step, `time_step` seconds long.
+    virtual void update(const std::vector<physics::ColliderContact> &, f64) {}
 
     double mass() const;
     /// About the center of mass, along world axes.

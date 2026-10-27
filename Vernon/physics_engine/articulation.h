@@ -68,8 +68,9 @@ struct Articulation {
 
 /// Makes `root` the root of an articulation of `links`, at rest. Each link has a `world::Name`, unique among the links,
 /// and a `BodyInertia`. A link's spatial parent is either a `Joint` entity, itself below `root` or another link, or
-/// `root`, from which the link hangs by a floating joint. Joint names are unique and each joint moves one link. The
-/// joints' rest poses are read here; moving a joint entity later does not change the model.
+/// `root`, from which the link hangs by a floating joint, starting where the link is placed in the root. Joint names
+/// are unique and each joint moves one link. The joints' rest poses are read here; moving a joint entity later does not
+/// change the model.
 Result<Unit, std::string> articulate(world::World &world, world::Entity root, const std::vector<world::Entity> &links);
 
 /// Places each link of the articulation at `root` in its joint, or in the root, under the articulation's configuration.

@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "type": "motor",
+  "id": "robots/littledog/joint_motor",
+  "control": "torque",
+  "effort_limit": 3.0,
+  "rotor_inertia": 0.0005
+}

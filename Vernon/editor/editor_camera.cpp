@@ -86,9 +86,26 @@ void EditorCamera::place(const Rotation &rotation, const Eigen::Vector3d &eye) c
         .expect("an editor camera takes a pose");
 }
 
+Result<Unit, std::string> EditorCamera::look(const Eigen::Vector3d &eye, const Eigen::Vector3d &focus) const {
+    auto looking = Camera::lookAt(eye, focus, rig().up);
+    if (!looking) {
+        return Err(std::move(looking).unwrap_err());
+    }
+    place(looking.unwrap().rotation(), eye);
+    CameraRig rig = this->rig();
+    rig.focus_distance = (eye - focus).norm();
+    world().set(entity(), rig).expect("an editor camera takes a rig");
+    return Ok(unit);
+}
+
 void EditorCamera::fly(const Eigen::Vector3d &offset) const {
     const Rigid moved = pose();
     place(moved.rotation(), moved.translation() + (moved.rotation().matrix() * offset));
+}
+
+void EditorCamera::shift(const Eigen::Vector3d &offset) const {
+    const Rigid moved = pose();
+    place(moved.rotation(), moved.translation() + offset);
 }
 
 void EditorCamera::turn(const Eigen::Vector2d &from, const Eigen::Vector2d &to,

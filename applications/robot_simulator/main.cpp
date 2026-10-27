@@ -10,8 +10,8 @@
 
 namespace {
 
-constexpr std::string_view usage = "usage: Editor [--no-vsync] [--open <file>]... [--simulate] "
-                                   "[--orbit <degrees per second>] [--labels] [--validation]";
+constexpr std::string_view usage = "usage: Editor [--no-vsync] [--open <file>]... [--demo <dog|planet|bodies>] "
+                                   "[--simulate] [--orbit <degrees per second>] [--labels] [--validation]";
 
 } // namespace
 
@@ -20,6 +20,7 @@ int main(int argc, char **argv) {
     bool simulate = false;
     double orbit = 0.0;
     std::vector<std::string> opened;
+    std::string demo;
     vernon::backend::DevicePreference device = vernon::backend::devicePreference();
     for (int arg = 1; arg < argc; ++arg) {
         const std::string_view option(argv[arg]);
@@ -34,6 +35,8 @@ int main(int argc, char **argv) {
             simulate = true;
         } else if (option == "--open" && has_value) {
             opened.emplace_back(argv[++arg]);
+        } else if (option == "--demo" && has_value) {
+            demo = argv[++arg];
         } else if (option == "--orbit" && has_value) {
             orbit = std::strtod(argv[++arg], nullptr) * EIGEN_PI / 180.0;
         } else {
@@ -45,6 +48,16 @@ int main(int argc, char **argv) {
     vernon::RobotSim simulator(vsync);
     for (std::string &path : opened) {
         simulator.open(std::move(path));
+    }
+    if (demo == "dog") {
+        simulator.world().publish(vernon::OpenDemo{vernon::DemoGround::Plane});
+    } else if (demo == "planet") {
+        simulator.world().publish(vernon::OpenDemo{vernon::DemoGround::Planet});
+    } else if (demo == "bodies") {
+        simulator.world().publish(vernon::OpenBodyDrop{});
+    } else if (!demo.empty()) {
+        std::cerr << usage << '\n';
+        return 2;
     }
     simulator.simulate(simulate);
     simulator.orbit(orbit);

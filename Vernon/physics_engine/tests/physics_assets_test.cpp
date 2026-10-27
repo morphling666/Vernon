@@ -103,9 +103,9 @@ nlohmann::json servoJson() {
 }
 
 nlohmann::json rubberJson() {
-    return {{"schema_version", 1},       {"type", "physics_material"},  {"id", "materials/rubber"},
-            {"static_friction", 1.2},    {"dynamic_friction", 0.9},     {"restitution", 0.6},
-            {"friction_combine", "max"}, {"restitution_combine", "min"}};
+    return {{"schema_version", 1},        {"type", "physics_material"}, {"id", "materials/rubber"},
+            {"static_friction", 1.2},     {"dynamic_friction", 0.9},    {"restitution", 0.6},
+            {"torsional_friction", 0.01}, {"friction_combine", "max"},  {"restitution_combine", "min"}};
 }
 
 /// Each case changes a valid `json` so `parse` must fail with a message holding its text.
@@ -179,6 +179,7 @@ TEST(PhysicsDocumentTest, PhysicsMaterialsParseTheirContactResponse) {
     EXPECT_EQ(material.static_friction, 1.2);
     EXPECT_EQ(material.dynamic_friction, 0.9);
     EXPECT_EQ(material.rolling_friction, ContactMaterial{}.rolling_friction);
+    EXPECT_EQ(material.torsional_friction, 0.01);
     EXPECT_EQ(material.restitution, 0.6);
     EXPECT_EQ(material.friction_combine, ContactMaterial::Max);
     EXPECT_EQ(material.restitution_combine, ContactMaterial::Min);
@@ -186,6 +187,7 @@ TEST(PhysicsDocumentTest, PhysicsMaterialsParseTheirContactResponse) {
     expectRejected(rubberJson(), parsePhysicsMaterial,
                    {{[](nlohmann::json &json) { json["restitution"] = 1.5; }, "restitution must lie in [0, 1]"},
                     {[](nlohmann::json &json) { json["static_friction"] = -0.1; }, "frictions"},
+                    {[](nlohmann::json &json) { json["torsional_friction"] = -0.1; }, "frictions"},
                     {[](nlohmann::json &json) { json["contact_damping"] = -1.0; }, "contact stiffness and damping"},
                     {[](nlohmann::json &json) { json["friction_combine"] = "sum"; }, "friction_combine must be one of"},
                     {[](nlohmann::json &json) { json["density"] = 1.0; }, "unknown physics_material key 'density'"}});

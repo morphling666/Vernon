@@ -71,6 +71,28 @@ TEST_F(EditorCameraTest, FlyingMovesTheCameraAndItsFocusAlongItsAxes) {
     EXPECT_TRUE(focus().isApprox(focus_ + Eigen::Vector3d::UnitX()));
 }
 
+TEST_F(EditorCameraTest, ShiftingMovesTheCameraAndItsFocusInWorldSpace) {
+    const Eigen::Matrix3d view = pose().topLeftCorner(3, 3);
+    camera().shift({0.5, 1.0, -0.25});
+    EXPECT_TRUE(eye().isApprox(eye_ + Eigen::Vector3d(0.5, 1.0, -0.25)));
+    EXPECT_TRUE(focus().isApprox(focus_ + Eigen::Vector3d(0.5, 1.0, -0.25)));
+    const Eigen::Matrix3d shifted = pose().topLeftCorner(3, 3);
+    EXPECT_TRUE(shifted.isApprox(view)) << "the view keeps its direction";
+}
+
+TEST_F(EditorCameraTest, LookingPutsTheCameraAtAnEyeFocusedOnAPoint) {
+    const Eigen::Vector3d eye(-0.6, -0.9, 0.45);
+    const Eigen::Vector3d focus(0.0, 0.0, 0.12);
+    ASSERT_TRUE(camera().look(eye, focus));
+    EXPECT_TRUE(this->eye().isApprox(eye));
+    EXPECT_TRUE(this->focus().isApprox(focus));
+    expectLevel();
+    const Eigen::Matrix4d looking = pose();
+    EXPECT_FALSE(camera().look(eye, eye));
+    EXPECT_FALSE(camera().look(Eigen::Vector3d::UnitZ(), Eigen::Vector3d::Zero()));
+    EXPECT_TRUE(pose().isApprox(looking)) << "a failed look leaves the camera";
+}
+
 TEST_F(EditorCameraTest, OrbitingKeepsTheFocusAndTheDistanceToIt) {
     camera().orbit({100.0, 50.0}, {140.0, 30.0}, extent_);
     EXPECT_TRUE(focus().isApprox(focus_));

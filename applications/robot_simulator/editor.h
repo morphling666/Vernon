@@ -6,6 +6,8 @@
 #include "editor/inspector.h"
 #include "editor/transform_gizmo.h"
 #include "editor/viewport.h"
+#include "physics_engine/ground_patch.h"
+#include "robotics/locomotion/locomotion.h"
 #include "scene/landscape_terrain.h"
 #include "scene/procedural_mesh.h"
 #include "scene/terrain.h"
@@ -24,7 +26,8 @@ class Robot;
 
 /// What the editor's view shows and its systems change, on the editor's own entity. The entity's `TimeControl` runs
 /// the game clock while the editor simulates and pauses it while it edits; while simulating the editor takes no edits,
-/// and the viewport's keys only stop the simulation.
+/// and the viewport's keys stop the simulation and command the walking robots: W/S forward and back, A/D left and
+/// right, Q/E turn left and right, and 1-9, 0 and - choose the gait in `robotics::gait_kinds` order.
 struct EditorState {
     GizmoOperation gizmo{GizmoOperation::Translate};
     /// Radians per second of the real clock the camera circles its focus by, whether or not the editor simulates.
@@ -58,9 +61,19 @@ struct SaveAsEdited {
 struct CloseSaveAs {
     bool save;
 };
-/// Spawns the walking LittleDog on a checker ground. Its controller and its ground's material have no saved source,
-/// so both are transient.
-struct OpenDemo {};
+enum class DemoGround : u8 {
+    /// A checker plane at height 0.
+    Plane,
+    /// The planet's terrain around the anchor its tiles were baked for, under the world's origin.
+    Planet,
+};
+/// Spawns LittleDog walking by convex MPC at the origin on `ground`; on the planet it stands once the terrain has drawn
+/// around the origin. The dog, its controller and its ground have no saved source, so all are transient.
+struct OpenDemo {
+    DemoGround ground{DemoGround::Plane};
+};
+/// Drops rigid bodies, particles and articulations on a checker plane (`spawnBodyDrop`), all transient.
+struct OpenBodyDrop {};
 struct SelectEntity {
     world::Entity entity;
 };
@@ -87,19 +100,33 @@ private:
     world::Entity camera_;
 };
 
-/// Steps the physics of its world on the game clock, and lets each robot react to the contacts first. A robot's
-/// controller may reach any of the world, so it is structural.
+/// Steps the physics of its world on the game clock in steps of at most `max_step` seconds, and lets each robot react
+/// to the contacts before each. A robot standing on a ground patch has the patch follow its center of mass each fixed
+/// step, logging each error that meets once until the patch follows again. A robot's controller may reach any of the
+/// world, so it is structural.
 class SimulationSystem : public world::System<SimulationSystem, world::Structural> {
 public:
     static constexpr world::Phase phase = world::Phase::Fixed;
+    /// Joint servos of small robots stay stable at a millisecond.
+    static constexpr f64 max_step = 0.001;
 
     explicit SimulationSystem(world::World &);
     ~SimulationSystem() override;
-    void add(std::unique_ptr<robotics::Robot> robot);
+    /// Simulates `robot`, standing on `ground` when there is one.
+    void add(std::unique_ptr<robotics::Robot> robot, std::unique_ptr<physics::GroundPatch> ground = nullptr);
+    /// The simulated robots, in the order added.
+    std::vector<robotics::Robot *> robots() const;
     Result<Unit, std::string> run(world::World &world, const world::Clock &clock);
 
 private:
-    std::vector<std::unique_ptr<robotics::Robot>> robots_;
+    struct Simulated {
+        // A robot's controller may sample its ground, so the robot is declared after it to be destroyed first.
+        std::unique_ptr<physics::GroundPatch> ground;
+        std::unique_ptr<robotics::Robot> robot;
+        std::string error;
+    };
+
+    std::vector<Simulated> simulated_;
 };
 
 /// Draws every entity's terrain component with the tiles the editor camera selects, through a `Terrain` it keeps per
@@ -110,6 +137,9 @@ public:
     TerrainSystem(world::World &, const EditorViewport &viewport, world::Entity camera)
         : viewport_(viewport), camera_(camera) {}
     Result<Unit, std::string> run(world::World &world, const world::Clock &);
+    /// The height in `terrain`'s space of its terrain below its point (`east`, `north`); an error until the terrain
+    /// has drawn.
+    Result<f64, std::string> groundHeight(world::Entity terrain, f64 east, f64 north) const;
 
 private:
     struct Drawn {
@@ -127,8 +157,11 @@ private:
 /// the camera on the real clock, and starts and stops the simulation. It spawns, so it is structural.
 class EditorSystem : public world::System<EditorSystem, world::Structural> {
 public:
-    EditorSystem(world::World &world, EditorViewport &viewport, SimulationSystem &simulation, world::Entity camera,
-                 world::Entity editor);
+    // A terrain it spawns draws on the same frame.
+    using Before = world::Before<TerrainSystem>;
+
+    EditorSystem(world::World &world, EditorViewport &viewport, SimulationSystem &simulation,
+                 const TerrainSystem &terrains, world::Entity camera, world::Entity editor);
     Result<Unit, std::string> run(world::World &world, const world::Clock &clock);
 
 private:
@@ -137,11 +170,21 @@ private:
     Result<Unit, std::string> save(world::World &world, const std::string &path);
     void setState(world::World &world, EditorState state);
     Result<Unit, std::string> viewportInput(world::World &world, const ui::ViewportInput &input, f64 real_step);
+    /// Commands the simulated robots that take a `robotics::LocomotionCommand` by the keys `EditorState` lists.
+    void command(world::World &world, const ui::ViewportInput &input);
+    /// Moves the camera as far as the first simulated robot moved since the last follow.
+    void follow(world::World &world);
+    /// Spawns the demo's LittleDog standing at the origin on `ground`, simulated on `patch` when there is one, and
+    /// looks at it.
+    void spawnDemoDog(world::World &world, robotics::GroundHeight ground, std::unique_ptr<physics::GroundPatch> patch);
+    /// Stands the demo's LittleDog on the planet `planet_demo_` once its terrain has drawn.
+    void standOnPlanet(world::World &world);
     /// The entity drawn under the input's pointer.
     Result<Option<world::Entity>, std::string> entityAt(const ui::ViewportInput &input);
 
     EditorViewport &viewport_;
     SimulationSystem &simulation_;
+    const TerrainSystem &drawn_terrains_;
     world::Entity camera_;
     world::Entity editor_;
     world::EventCursor<ui::ViewportInput> inputs_;
@@ -153,10 +196,15 @@ private:
     world::EventCursor<SaveAsEdited> save_as_edits_;
     world::EventCursor<CloseSaveAs> save_as_closes_;
     world::EventCursor<OpenDemo> demos_;
+    world::EventCursor<OpenBodyDrop> body_drops_;
     world::EventCursor<SelectEntity> selections_;
     world::EventCursor<SetGizmo> gizmos_;
     world::EventCursor<GizmoDragged> drags_;
     world::EventCursor<TransformEdited> edits_;
+    /// Where `follow` last found the followed robot's center of mass.
+    Option<Eigen::Vector3d> followed_;
+    /// The planet terrain the demo's LittleDog waits to stand on.
+    Option<world::Entity> planet_demo_;
 };
 
 using EditorViewReads =

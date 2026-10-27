@@ -178,6 +178,10 @@ struct ScheduleOptions {
     Duration fixed_step{0.02};
     /// The most steps one `Fixed` system takes in one run; its time beyond them is dropped rather than spiral.
     u32 max_fixed_steps{8};
+    /// The wall-clock time one run may spend on `Fixed` steps: once they took it, no further step starts and the rest
+    /// of the run's time is dropped, so a simulation slower than real time slows down instead of spiralling (each
+    /// late frame owing more steps). The first due step always runs. `none` keeps runs independent of the wall clock.
+    Option<Duration> fixed_budget;
 };
 
 /// Runs systems on their worlds over time, in an order derived from what they declare: within a phase, explicit orders
@@ -218,6 +222,9 @@ public:
 
     /// Changes the step of the `Fixed` system, from its last step on, also from within a run.
     Result<Unit, std::string> setFixedStep(const SystemBase &system, Duration step);
+
+    /// Changes `ScheduleOptions::fixed_budget`, also from within a run.
+    void setFixedBudget(Option<Duration> budget) { options_.fixed_budget = budget; }
 
     /// Makes the game clock follow the `TimeControl` of `entity`, read at the start of each run; until then it follows
     /// the real clock.

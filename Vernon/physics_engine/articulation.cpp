@@ -112,7 +112,18 @@ Result<Unit, std::string> articulate(world::World &world, world::Entity root, co
         built.links[bone] = by_name.at(graph.boneName(bone));
         if (const auto found = joint_of.find(built.links[bone]); found != joint_of.end()) {
             built.joints[bone] = found->second;
+            continue;
         }
+        const auto placed =
+            transformAs<kinematics::JointPose>(world.get<ParentFromLocal>(built.links[bone])->get().transform);
+        if (!placed) {
+            return Err("link " + world::describe(built.links[bone]) + " of " + articulation +
+                       " is not placed by a rigid transform");
+        }
+        const Eigen::Quaterniond orientation(placed->get().linear());
+        const int start = graph.stateOffset(bone).first;
+        built.q.segment<4>(start) << orientation.w(), orientation.x(), orientation.y(), orientation.z();
+        built.q.segment<3>(start + 4) = placed->get().translation();
     }
     if (auto set = world.set(root, std::move(built)); set.is_err()) {
         return set;
