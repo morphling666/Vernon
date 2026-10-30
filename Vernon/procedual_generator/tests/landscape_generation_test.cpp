@@ -2,7 +2,9 @@
 
 #include <array>
 #include <chrono>
+#include <fstream>
 #include <gtest/gtest.h>
+#include <iterator>
 
 using namespace vernon;
 
@@ -1044,6 +1046,116 @@ TEST(LandscapeTest, AHeightIsSampledFromTheLeafTileUnderThePointAsItsPatchDrawsI
     EXPECT_FLOAT_EQ(landscape.sampleHeight(-100.0, 100.0), sampleTileHeight(heights, 0.5, 0.5));
     EXPECT_FLOAT_EQ(landscape.sampleHeight(-175.0, 30.0), 0.0F) << "below the first cell's center it clamps";
     EXPECT_EQ(landscape.sampleHeight(100.0, 100.0), 0.0) << "a neighbour never baked is flat";
+}
+
+TEST(LandscapeTest, APointMapsToTheCellUnderItClampedToTheSquare) {
+    const std::filesystem::path storage = std::filesystem::temp_directory_path() / "vernon_landscape_cell_test";
+    std::filesystem::remove_all(storage);
+    const Landscape landscape(800.0, 3, k_test_resolution_power, storage);
+    // Lod 2 cells are 200 m, from x = -400.
+    EXPECT_EQ(landscape.mapToCell(-399.0, 399.0, 2), (std::pair<u32, u32>{0, 3}));
+    EXPECT_EQ(landscape.mapToCell(0.0, -0.5, 2), (std::pair<u32, u32>{2, 1}));
+    EXPECT_EQ(landscape.mapToCell(-900.0, 400.0, 2), (std::pair<u32, u32>{0, 3})) << "beyond the square it clamps";
+}
+
+TEST(LandscapeTest, SpawnFieldsAreStoredOnceAndListedOnTheLeavesTheyTouchAcrossSessions) {
+    namespace fs = std::filesystem;
+    const fs::path storage = fs::temp_directory_path() / "vernon_landscape_spawn_field_test";
+    fs::remove_all(storage);
+    SpawnFieldMetaData field{0, "vegetation", "park", {SpawnFieldPoint{0, 0, 0}}, 3.5F, 7U, {}, 1.0F, 4, 0.5F};
+    SpawnFieldId field_id = 0;
+    {
+        Landscape landscape(800.0, 3, k_test_resolution_power, storage);
+        std::unordered_set<TerrainTileId> indices;
+        field_id = landscape.addSpawnField(field, {{0, 0}, {k_test_resolution, 1}}, indices);
+        EXPECT_EQ(field_id, 1U);
+        EXPECT_EQ(indices.size(), 2U) << "its cells lie on leaves (0, 0) and (1, 0)";
+        for (const utils::QuadNodeIndex &leaf : {utils::QuadNodeIndex{2, 0, 0}, utils::QuadNodeIndex{2, 1, 0}}) {
+            EXPECT_TRUE(landscape.loadTile(leaf).field_ids.count(field_id) == 1);
+        }
+        std::vector<utils::QuadNodeIndex> changed;
+        for (const TerrainTileId id : indices) {
+            changed.emplace_back(landscape.getTileIndex(id));
+        }
+        landscape.flush(changed);
+    }
+    Landscape restored(800.0, 3, k_test_resolution_power, storage);
+    const Option<SpawnFieldMetaData> stored = restored.loadSpawnField(field_id);
+    ASSERT_TRUE(stored.has_value());
+    EXPECT_EQ(stored->region_kind, "park");
+    EXPECT_TRUE(restored.loadTile(utils::QuadNodeIndex{2, 1, 0}).field_ids.count(field_id) == 1);
+    EXPECT_FALSE(restored.loadSpawnField(field_id + 1).has_value());
+    std::unordered_set<TerrainTileId> indices;
+    EXPECT_EQ(restored.addSpawnField(field, {{0, 0}}, indices), 2U) << "ids keep counting after a restart";
+    fs::remove_all(storage);
+}
+
+TEST(LandscapeTest, AssignedTileDataIsWrittenAndReloaded) {
+    namespace fs = std::filesystem;
+    const fs::path storage = fs::temp_directory_path() / "vernon_landscape_tile_data_test";
+    fs::remove_all(storage);
+    const utils::QuadNodeIndex leaf{2, 3, 1};
+    Eigen::MatrixX<u8> weights = Eigen::MatrixX<u8>::Zero(terrain_layer_num, k_test_resolution * k_test_resolution);
+    weights.row(static_cast<u32>(TerrainLayerKind::Grass)).setConstant(k_dense_tile_grass_weight);
+    const Eigen::MatrixXf heights = Eigen::MatrixXf::Constant(k_test_resolution, k_test_resolution, 3.0F);
+    {
+        Landscape landscape(800.0, 3, k_test_resolution_power, storage);
+        std::unordered_set<TerrainTileId> indices;
+        landscape.assignTileData(leaf, weights, heights, {}, indices);
+        ASSERT_EQ(indices.size(), 1U);
+        landscape.flush({leaf});
+    }
+    ASSERT_TRUE(fs::exists(storage / "surface0" / "lod2_u3_v1.data.bin"));
+    const Landscape restored(800.0, 3, k_test_resolution_power, storage);
+    const TerrainTile &tile = restored.loadTile(leaf);
+    EXPECT_EQ(tile.layer_weight(static_cast<u32>(TerrainLayerKind::Grass), 0), k_dense_tile_grass_weight);
+    EXPECT_TRUE(tile.height_map.isApproxToConstant(3.0F));
+    fs::remove_all(storage);
+}
+
+TEST(LandscapeTest, ATileEvictedUnchangedIsRewrittenWithTheSameBytes) {
+    namespace fs = std::filesystem;
+    const fs::path storage = fs::temp_directory_path() / "vernon_landscape_evict_test";
+    fs::remove_all(storage);
+    // 256 leaves at lod 4, more than the cache holds, so a sweep over them all evicts and writes every one. Leaves of
+    // 32^2 cells hold enough entries for hash order to differ from insertion order.
+    constexpr u32 resolution_power = 5;
+    constexpr u32 resolution = 1U << resolution_power;
+    Landscape landscape(800.0, 5, resolution_power, storage);
+    const auto sweep = [&landscape] {
+        for (u32 u = 0; u < 16; ++u) {
+            for (u32 v = 0; v < 16; ++v) {
+                landscape.loadTile(utils::QuadNodeIndex{4, u, v});
+            }
+        }
+    };
+    // Meshes on every cell of leaf (3, 1), whose cell map then holds them in hash order.
+    std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
+    for (u32 u = 0; u < resolution; ++u) {
+        for (u32 v = 0; v < resolution; ++v) {
+            MeshMetaData mesh;
+            mesh.label = "rock_" + std::to_string(u) + "_" + std::to_string(v);
+            mesh.size_scale = 1.0F;
+            cells[{(3 * resolution) + u, resolution + v}].second.push_back(mesh);
+        }
+    }
+    std::unordered_set<TerrainTileId> indices;
+    landscape.getLandscape()->fromTerrainCells(cells, indices);
+    const utils::QuadNodeIndex leaf{4, 3, 1};
+    landscape.flush({leaf});
+    const auto bytes = [&storage] {
+        std::ifstream file(storage / "surface0" / "lod4_u3_v1.data.bin", std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(file), {});
+    };
+    const std::string written = bytes();
+    ASSERT_FALSE(written.empty());
+
+    // Read back into a new cell map, then evicted unchanged: its write must reproduce the file.
+    sweep();
+    EXPECT_EQ(landscape.loadTile(leaf).meshes.size(), resolution * resolution);
+    sweep();
+    EXPECT_EQ(bytes(), written);
+    fs::remove_all(storage);
 }
 
 TEST(LandscapeTest, ACameraAboveTheSquareSelectsTilesAroundIt) {

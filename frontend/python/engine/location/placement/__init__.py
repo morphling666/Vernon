@@ -46,9 +46,6 @@ from engine.location.placement.layer_weights import (
     _context_base_weights as _context_base_weights,
 )
 from engine.location.placement.layer_weights import (
-    _leaf_tile_cell_centers as _leaf_tile_cell_centers,
-)
-from engine.location.placement.layer_weights import (
     _normalize_layer_weights as _normalize_layer_weights,
 )
 from engine.location.placement.layer_weights import (
@@ -58,6 +55,7 @@ from engine.location.placement.layer_weights import (
     semantic_region_weights as semantic_region_weights,
 )
 from engine.location.placement.models import *  # noqa: F403
+from engine.location.placement.occupancy import *  # noqa: F403
 from engine.location.placement.osm_semantics import *  # noqa: F403
 from engine.location.placement.policies import *  # noqa: F403
 from engine.location.placement.raster import *  # noqa: F403
@@ -68,10 +66,9 @@ from engine.location.placement.raster import (
     _rasterize_direct_region_layers as _rasterize_direct_region_layers,
 )
 from engine.location.placement.region_map import *  # noqa: F403
+from engine.location.placement.registries import RuleSet as RuleSet
 from engine.location.placement.registries import (
-    get_boundary_rules,
-    get_region_rules,
-    get_transition_rules,
+    builtin_rules as builtin_rules,
 )
 from engine.location.placement.scatter import *  # noqa: F403
 from engine.location.placement.scatter import (
@@ -79,6 +76,10 @@ from engine.location.placement.scatter import (
 )
 from engine.location.placement.scatter import (
     _seed_from_id as _seed_from_id,
+)
+from engine.location.placement.tiles import *  # noqa: F403
+from engine.location.placement.tiles import (
+    _leaf_tile_cell_centers as _leaf_tile_cell_centers,
 )
 
 _PRIVATE_EXPORTS = [
@@ -105,10 +106,6 @@ _PRIVATE_EXPORTS = [
     "_area_mesh_budgets",
     "_seed_from_id",
 ]
-
-TRANSITION_RULES = get_transition_rules()
-BOUNDARY_RULES = get_boundary_rules()
-REGION_RULES = get_region_rules()
 
 __all__ = [
     name

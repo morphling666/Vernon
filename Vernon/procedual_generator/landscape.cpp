@@ -37,7 +37,91 @@ std::string fieldFilename(SpawnFieldId field_id) {
     return out.str();
 }
 
+/// Writes through a temporary file, so a reader never sees half a file.
+template <typename T> void writeAtomically(const std::filesystem::path &path, const T &value) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::create_directories(path.parent_path(), ec);
+    const auto tmp_path = path.string() + ".tmp";
+    StableSerializer serializer;
+    serializer.write(tmp_path, value);
+    fs::rename(tmp_path, path, ec);
+    if (ec) {
+        fs::remove(path, ec);
+        ec.clear();
+        fs::rename(tmp_path, path, ec);
+    }
+}
+
+/// The leaves, of `resolution` cells across, holding finest-grid `cells`.
+std::unordered_set<std::pair<u32, u32>> leavesOf(const std::unordered_set<std::pair<u32, u32>> &cells, u32 resolution) {
+    std::unordered_set<std::pair<u32, u32>> leaves;
+    for (const auto &[global_u, global_v] : cells) {
+        leaves.emplace(global_u / resolution, global_v / resolution);
+    }
+    return leaves;
+}
+
 } // namespace
+
+SpawnFieldStore::SpawnFieldStore(std::filesystem::path storage_path) : storage_path_(std::move(storage_path)) {
+    loadIds();
+}
+
+SpawnFieldId SpawnFieldStore::store(const SpawnFieldMetaData &field) {
+    SpawnFieldMetaData stored_field = field;
+    if (stored_field.field_id == 0) {
+        stored_field.field_id = next_field_id_;
+        ++next_field_id_;
+        writeIds();
+    }
+    if (auto existing = load(stored_field.field_id)) {
+        stored_field = std::move(*existing);
+    }
+    write(stored_field);
+    return stored_field.field_id;
+}
+
+Option<SpawnFieldMetaData> SpawnFieldStore::load(SpawnFieldId field_id) const {
+    if (field_id == 0) {
+        return none;
+    }
+    const auto field_path = path(field_id);
+    if (!std::filesystem::exists(field_path)) {
+        return none;
+    }
+    SpawnFieldMetaData field;
+    StableDeserializer deserializer;
+    deserializer.read(field_path.string(), field);
+    if (field.field_id != field_id) {
+        return none;
+    }
+    return field;
+}
+
+std::filesystem::path SpawnFieldStore::folder() const { return storage_path_ / k_spawn_fields_folder; }
+
+std::filesystem::path SpawnFieldStore::path(SpawnFieldId field_id) const { return folder() / fieldFilename(field_id); }
+
+void SpawnFieldStore::loadIds() {
+    const auto path = storage_path_ / k_planet_ids_file;
+    if (!std::filesystem::exists(path)) {
+        return;
+    }
+    StableDeserializer deserializer;
+    deserializer.read(path.string(), next_field_id_);
+    if (next_field_id_ == 0) {
+        next_field_id_ = 1;
+    }
+}
+
+void SpawnFieldStore::writeIds() const { writeAtomically(storage_path_ / k_planet_ids_file, next_field_id_); }
+
+void SpawnFieldStore::write(const SpawnFieldMetaData &field) const {
+    if (field.field_id != 0) {
+        writeAtomically(path(field.field_id), field);
+    }
+}
 
 const std::array<Eigen::Matrix3i, 6> Planet::permutation_matrix_ = [] {
     std::array<Eigen::Matrix3i, 6> matrices;
@@ -253,7 +337,7 @@ TerrainCameraParam calculateTerrainCameraParam(const TerrainCamera &camera, cons
 
 Landscape::Landscape(f64 length, u32 lod_num, u32 resolution_power, std::filesystem::path storage_path)
     : length_(length), lod_num_(lod_num), resolution_power_(resolution_power), storage_path_(std::move(storage_path)),
-      landscape_(std::make_unique<LandscapeNode<Landscape>>(this)) {}
+      spawn_fields_(storage_path_), landscape_(std::make_unique<LandscapeNode<Landscape>>(this)) {}
 
 const TerrainTile &Landscape::loadTile(const utils::QuadNodeIndex &index) const { return landscape_->loadTile(index); }
 
@@ -274,6 +358,39 @@ f64 Landscape::sampleHeight(f64 x, f64 y) const {
     }
     return sampleTileHeight(tile.height_map, u, v);
 }
+
+std::pair<u32, u32> Landscape::mapToCell(f64 x, f64 y, u32 level) const {
+    const u32 cells = 1U << level;
+    return {leafTileOf((x / length_) + 0.5, cells).first, leafTileOf((y / length_) + 0.5, cells).first};
+}
+
+void Landscape::assignTileData(const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
+                               const Eigen::MatrixXf &height, const Eigen::MatrixX<u8> &water,
+                               std::unordered_set<TerrainTileId> &indices) {
+    landscape_->assignTileData(index, weights, height, water, indices);
+}
+
+SpawnFieldId Landscape::addSpawnField(const SpawnFieldMetaData &field,
+                                      const std::unordered_set<std::pair<u32, u32>> &touched_global_cells,
+                                      std::unordered_set<TerrainTileId> &indices) {
+    if (touched_global_cells.empty()) {
+        return 0;
+    }
+    const SpawnFieldId field_id = spawn_fields_.store(field);
+    const u32 leaf_lod = lod_num_ - 1;
+    for (const auto &[leaf_u, leaf_v] : leavesOf(touched_global_cells, 1U << resolution_power_)) {
+        landscape_->addSpawnField(utils::QuadNodeIndex{leaf_lod, leaf_u, leaf_v}, field_id, indices);
+    }
+    return field_id;
+}
+
+Option<SpawnFieldMetaData> Landscape::loadSpawnField(SpawnFieldId field_id) const {
+    return spawn_fields_.load(field_id);
+}
+
+const SpawnFieldStore &Landscape::spawnFields() const { return spawn_fields_; }
+
+void Landscape::flush(const std::vector<utils::QuadNodeIndex> &indices) { landscape_->flush(indices); }
 
 f64 Landscape::length() const { return length_; }
 
@@ -325,12 +442,12 @@ void Landscape::regionSelection(const TerrainCameraParam &camera, std::vector<Te
 }
 
 Planet::Planet(f64 radius, u32 lod_num, u32 resolution_power, std::filesystem::path storage_path)
-    : radius_(radius), lod_num_(lod_num), resolution_power_(resolution_power), storage_path_(std::move(storage_path)) {
+    : radius_(radius), lod_num_(lod_num), resolution_power_(resolution_power), storage_path_(std::move(storage_path)),
+      spawn_fields_(storage_path_) {
 
     for (i32 i = 0; i < 6; ++i) {
         landscapes_[i] = std::make_unique<LandscapeNode<Planet>>(this, i);
     }
-    loadPlanetIdsFromStorage();
     /// NOTE: Take cube face u,v as a,b, [-1,1]x[-1,1],
     /// sphere as uv, q is a direction of sphere, w is unit direction
     /// q = P*[u v 1] = P*[f_u(a, b), f_v(a, b), 1]
@@ -382,84 +499,19 @@ TerrainTileMeta Planet::estimateTileMeta(u32 id, const utils::QuadNodeIndex &ind
 
 std::filesystem::path Planet::getStorageFolder(u32 id) const { return storage_path_ / utils::format("face{}", id); }
 
-std::filesystem::path Planet::getSpawnFieldsStorageFolder() const { return storage_path_ / k_spawn_fields_folder; }
+std::filesystem::path Planet::getSpawnFieldsStorageFolder() const { return spawn_fields_.folder(); }
 
 std::filesystem::path Planet::getSpawnFieldStoragePath(SpawnFieldId field_id) const {
-    return getSpawnFieldsStorageFolder() / fieldFilename(field_id);
-}
-
-void Planet::loadPlanetIdsFromStorage() {
-    const auto path = storage_path_ / k_planet_ids_file;
-    if (!std::filesystem::exists(path)) {
-        return;
-    }
-    StableDeserializer deserializer;
-    deserializer.read(path.string(), next_field_id_);
-    if (next_field_id_ == 0) {
-        next_field_id_ = 1;
-    }
-}
-
-void Planet::writePlanetIdsToStorage() const {
-    namespace fs = std::filesystem;
-    std::error_code ec;
-    fs::create_directories(storage_path_, ec);
-    const auto path = storage_path_ / k_planet_ids_file;
-    const auto tmp_path = path.string() + ".tmp";
-    StableSerializer serializer;
-    serializer.write(tmp_path, next_field_id_);
-    fs::rename(tmp_path, path, ec);
-    if (ec) {
-        fs::remove(path, ec);
-        ec.clear();
-        fs::rename(tmp_path, path, ec);
-    }
-}
-
-SpawnFieldId Planet::allocateSpawnFieldId() {
-    const SpawnFieldId field_id = next_field_id_;
-    ++next_field_id_;
-    writePlanetIdsToStorage();
-    return field_id;
-}
-
-bool Planet::readSpawnFieldFromStorage(SpawnFieldId field_id, SpawnFieldMetaData &field) const {
-    if (field_id == 0) {
-        return false;
-    }
-    const auto path = getSpawnFieldStoragePath(field_id);
-    if (!std::filesystem::exists(path)) {
-        return false;
-    }
-    StableDeserializer deserializer;
-    deserializer.read(path.string(), field);
-    if (field.field_id != field_id) {
-        return false;
-    }
-    return true;
+    return spawn_fields_.path(field_id);
 }
 
 bool Planet::loadSpawnField(SpawnFieldId field_id, SpawnFieldMetaData &field) const {
-    return readSpawnFieldFromStorage(field_id, field);
-}
-
-void Planet::writeSpawnFieldToStorage(const SpawnFieldMetaData &field) const {
-    namespace fs = std::filesystem;
-    if (field.field_id == 0) {
-        return;
+    auto stored = spawn_fields_.load(field_id);
+    if (!stored) {
+        return false;
     }
-    const auto path = getSpawnFieldStoragePath(field.field_id);
-    std::error_code ec;
-    fs::create_directories(path.parent_path(), ec);
-    const auto tmp_path = path.string() + ".tmp";
-    StableSerializer serializer;
-    serializer.write(tmp_path, field);
-    fs::rename(tmp_path, path, ec);
-    if (ec) {
-        fs::remove(path, ec);
-        ec.clear();
-        fs::rename(tmp_path, path, ec);
-    }
+    field = std::move(*stored);
+    return true;
 }
 
 void Planet::generateTile(const GlobalPosition &gps) {
@@ -553,30 +605,15 @@ SpawnFieldId Planet::addSpawnField(u32 fid, const SpawnFieldMetaData &field,
     if (fid >= landscapes_.size() || touched_global_cells.empty()) {
         return 0;
     }
-    SpawnFieldMetaData stored_field = field;
-    if (stored_field.field_id == 0) {
-        stored_field.field_id = allocateSpawnFieldId();
-    }
-    SpawnFieldMetaData existing_field;
-    if (readSpawnFieldFromStorage(stored_field.field_id, existing_field)) {
-        stored_field = std::move(existing_field);
-    }
-    writeSpawnFieldToStorage(stored_field);
+    const SpawnFieldId field_id = spawn_fields_.store(field);
     const u32 leaf_lod = lod_num_ - 1;
-    const u32 resolution = 1U << resolution_power_;
-    std::unordered_set<std::pair<u32, u32>> touched_leaf_tiles;
-    for (const auto &[global_u, global_v] : touched_global_cells) {
-        touched_leaf_tiles.emplace(global_u / resolution, global_v / resolution);
+    for (const auto &[leaf_u, leaf_v] : leavesOf(touched_global_cells, 1U << resolution_power_)) {
+        landscapes_.at(fid)->addSpawnField(utils::QuadNodeIndex{leaf_lod, leaf_u, leaf_v}, field_id, indices[fid]);
     }
-    for (const auto &[leaf_u, leaf_v] : touched_leaf_tiles) {
-        landscapes_.at(fid)->addSpawnField(utils::QuadNodeIndex{leaf_lod, leaf_u, leaf_v}, stored_field.field_id,
-                                           indices[fid]);
-    }
-    return stored_field.field_id;
+    return field_id;
 }
 
-void Planet::recordTileFieldIds(u32 fid, const utils::QuadNodeIndex &index,
-                                const std::unordered_set<SpawnFieldId> &field_ids) {
+void Planet::recordTileFieldIds(u32 fid, const utils::QuadNodeIndex &index, const std::set<SpawnFieldId> &field_ids) {
     (void)fid;
     (void)index;
     (void)field_ids;

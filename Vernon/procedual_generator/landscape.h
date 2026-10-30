@@ -11,7 +11,9 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <map>
 #include <queue>
+#include <set>
 #include <string>
 #include <system_error>
 #include <unordered_map>
@@ -129,8 +131,10 @@ struct TerrainTile {
     // No separate source_version field to keep in sync, no sidecar
     // file to maintain.
     u32 version{0};
-    std::unordered_map<std::pair<u32, u32>, std::vector<MeshMetaData>> meshes;
-    std::unordered_set<SpawnFieldId> field_ids;
+    // Ordered so a tile serializes to the same bytes however its entries were inserted: the cache writes every tile
+    // it evicts, and in hash order an unchanged tile read back would re-save to different bytes.
+    std::map<std::pair<u32, u32>, std::vector<MeshMetaData>> meshes;
+    std::set<SpawnFieldId> field_ids;
     Eigen::MatrixXf height_map;
     Eigen::MatrixXf confidence;
     // [terrain_layer_num, resolution * resolution], each col store weight
@@ -1141,6 +1145,31 @@ private:
     std::list<TerrainTileId> lru_list_;
 };
 
+/// A world's spawn fields, stored apart from its tiles: a tile keeps only the ids of the fields over it, a field's data
+/// is written once under `storage_path/spawn_fields`, and ids stay unique across sessions through `planet_ids.bin`.
+class SpawnFieldStore {
+public:
+    explicit SpawnFieldStore(std::filesystem::path storage_path);
+
+    /// Stores `field` under a fresh id when it has none. A field already stored under its id keeps what was stored,
+    /// so a rebake does not rewrite a field others may have read. Returns the field's id.
+    SpawnFieldId store(const SpawnFieldMetaData &field);
+
+    Option<SpawnFieldMetaData> load(SpawnFieldId field_id) const;
+
+    std::filesystem::path folder() const;
+
+    std::filesystem::path path(SpawnFieldId field_id) const;
+
+private:
+    void loadIds();
+    void writeIds() const;
+    void write(const SpawnFieldMetaData &field) const;
+
+    std::filesystem::path storage_path_;
+    SpawnFieldId next_field_id_{1};
+};
+
 /// \brief heightmap based flatten terrian
 /// A square terrain `length` meters across on the plane z = 0 of its own frame, centered on its origin: tile (lod, u,
 /// v) covers x from -length / 2 + u * getTileSize(lod) and y likewise from v. A tile never baked is flat.
@@ -1161,6 +1190,25 @@ public:
     /// by `sampleTileHeight`, as its patch draws it.
     f64 sampleHeight(f64 x, f64 y) const;
 
+    /// The cell (u, v) of lod `level`'s grid at point (x, y) of the landscape's frame, clamped to its square.
+    std::pair<u32, u32> mapToCell(f64 x, f64 y, u32 level) const;
+
+    /// `water` is a leaf's `TerrainTile::water`; empty leaves all its cells dry.
+    void assignTileData(const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
+                        const Eigen::MatrixXf &height, const Eigen::MatrixX<u8> &water,
+                        std::unordered_set<TerrainTileId> &indices);
+
+    /// Stores `field` and lists it on the leaves holding `touched_global_cells`, cells of the finest grid.
+    SpawnFieldId addSpawnField(const SpawnFieldMetaData &field,
+                               const std::unordered_set<std::pair<u32, u32>> &touched_global_cells,
+                               std::unordered_set<TerrainTileId> &indices);
+
+    Option<SpawnFieldMetaData> loadSpawnField(SpawnFieldId field_id) const;
+
+    const SpawnFieldStore &spawnFields() const;
+
+    void flush(const std::vector<utils::QuadNodeIndex> &indices);
+
     f64 length() const;
     u32 lodNum() const;
     u32 resolutionPower() const;
@@ -1177,8 +1225,7 @@ public:
 
     std::filesystem::path getStorageFolder(u32 id) const;
 
-    void recordTileFieldIds(u32 fid, const utils::QuadNodeIndex &index,
-                            const std::unordered_set<SpawnFieldId> &field_ids) {
+    void recordTileFieldIds(u32 fid, const utils::QuadNodeIndex &index, const std::set<SpawnFieldId> &field_ids) {
         (void)fid;
         (void)index;
         (void)field_ids;
@@ -1200,6 +1247,7 @@ private:
     u32 capacity_{96};
     u32 occupied_num_{0};
     std::filesystem::path storage_path_;
+    SpawnFieldStore spawn_fields_;
     std::unique_ptr<LandscapeNode<Landscape>> landscape_;
 };
 
@@ -1258,8 +1306,7 @@ public:
 
     bool loadSpawnField(SpawnFieldId field_id, SpawnFieldMetaData &field) const;
 
-    void recordTileFieldIds(u32 fid, const utils::QuadNodeIndex &index,
-                            const std::unordered_set<SpawnFieldId> &field_ids);
+    void recordTileFieldIds(u32 fid, const utils::QuadNodeIndex &index, const std::set<SpawnFieldId> &field_ids);
 
     utils::QuadNodeIndex getTileIndex(u32 fid, TerrainTileId flatten_id) const;
 
@@ -1298,11 +1345,6 @@ public:
 private:
     static Eigen::Vector3d directionToCubeFaceLocal(u32 face, const Eigen::Vector3d &direction);
     static Eigen::Vector2d directionToCubeFaceUV(u32 face, const Eigen::Vector3d &direction);
-    void loadPlanetIdsFromStorage();
-    void writePlanetIdsToStorage() const;
-    SpawnFieldId allocateSpawnFieldId();
-    bool readSpawnFieldFromStorage(SpawnFieldId field_id, SpawnFieldMetaData &field) const;
-    void writeSpawnFieldToStorage(const SpawnFieldMetaData &field) const;
     /// \brief [a, b] to [u, v]
     std::pair<f64, f64> tangentWarpFunction(f64 a, f64 b) const;
     /// \brief [u, v] to [a, b]
@@ -1313,7 +1355,7 @@ private:
     u32 capacity_{96};
     u32 occupied_num_{0};
     std::filesystem::path storage_path_;
-    SpawnFieldId next_field_id_{1};
+    SpawnFieldStore spawn_fields_;
     // cube-sphere
     std::array<std::unique_ptr<LandscapeNode<Planet>>, 6> landscapes_;
     static const std::array<Eigen::Matrix3i, 6> permutation_matrix_;

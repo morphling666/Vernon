@@ -19,10 +19,12 @@ from engine.location.placement import (
     RegionMap,
     RuntimeSpawnField,
     SemanticRegion,
+    empty_occupancy,
     register_mesh,
 )
 from engine.pcg.module import Module
 from engine.scene.planet import Planet, TileIndex
+from engine.scene.world import TileRegion
 from engine.utils.serialization import F32, I32, Serialization
 
 
@@ -229,6 +231,8 @@ class PlanetSpawnFieldBridgeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             planet._storage_path = Path(directory)
             planet._radius = 6371000.0
+            planet._lod_num = 17
+            planet._resolution_power = 8
             planet.region_cache = OrderedDict()
             planet._max_region_cache_entries = 1
             frame = LocalFrame(GlobalPosition(30.0, 120.0, 0.0), planet._radius)
@@ -276,20 +280,22 @@ class PlanetSpawnFieldBridgeTest(unittest.TestCase):
             )
             region_b = RegionMap([], frame, generic)
 
-            planet._remember_region_map(tile_a, region_a)
-            planet._remember_region_map(tile_b, region_b)
+            planet._remember_tile_region(
+                tile_a, TileRegion(region_a, ctx.claims.close())
+            )
+            planet._remember_tile_region(
+                tile_b, TileRegion(region_b, empty_occupancy(region_b))
+            )
 
             self.assertNotIn(tile_a, planet.region_cache)
             footprint_path = planet._footprint_cache_path(tile_a)
             self.assertTrue(footprint_path.exists())
             self.assertTrue(planet._footprint_commit_path(tile_a).exists())
 
-            reloaded = planet.load_region_map([], tile_a)
+            reloaded = planet.load_tile_region([], tile_a).occupancy
 
-            self.assertEqual(reloaded.footprint_index.count, 1)
-            self.assertEqual(
-                reloaded.footprint_index.footprints[0].label, "cached_tree"
-            )
+            self.assertEqual(reloaded.count, 1)
+            self.assertEqual(reloaded.footprints[0].label, "cached_tree")
 
 
 if __name__ == "__main__":

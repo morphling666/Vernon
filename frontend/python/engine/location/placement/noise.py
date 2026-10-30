@@ -38,9 +38,23 @@ def face_meters(
     """A leaf's cell centers in meters along its cube face, u fastest, as
     layer weight columns run. A finest cell's side is taken at the face's
     center, where the face's [-1, 1] spans 2 radii."""
+    return grid_meters(
+        leaf_u, leaf_v, lod_num, resolution_power, 2.0 * radius_m
+    )
+
+
+def grid_meters(
+    leaf_u: int,
+    leaf_v: int,
+    lod_num: int,
+    resolution_power: int,
+    span_m: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """A leaf's cell centers in meters from the corner of a square chart
+    `span_m` across, u fastest, as layer weight columns run."""
     resolution = 1 << resolution_power
     max_lod = lod_num - 1 + resolution_power
-    cell_m = 2.0 * radius_m / float(1 << max_lod)
+    cell_m = span_m / float(1 << max_lod)
     cells = np.arange(resolution, dtype=np.float64) + 0.5
     uu, vv = np.meshgrid(
         (leaf_u * resolution + cells) * cell_m,

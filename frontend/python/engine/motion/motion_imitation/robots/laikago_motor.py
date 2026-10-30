@@ -13,15 +13,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """Motor model for laikago."""
-import os
+
 import inspect
+import os
 
 currentdir = os.path.dirname(
-    os.path.abspath(inspect.getfile(inspect.currentframe())))
+    os.path.abspath(inspect.getfile(inspect.currentframe()))
+)
 parentdir = os.path.dirname(os.path.dirname(currentdir))
 os.sys.path.insert(0, parentdir)
 
 import collections
+
 import numpy as np
 
 from motion_imitation.robots import robot_config
@@ -50,13 +53,15 @@ class LaikagoMotorModel(object):
     (desired_motor_angle, position_gain, desired_motor_velocity, velocity_gain,
     torque).
 
-  """
+    """
 
-    def __init__(self,
-                 kp=60,
-                 kd=1,
-                 torque_limits=None,
-                 motor_control_mode=robot_config.MotorControlMode.POSITION):
+    def __init__(
+        self,
+        kp=60,
+        kd=1,
+        torque_limits=None,
+        motor_control_mode=robot_config.MotorControlMode.POSITION,
+    ):
         self._kp = kp
         self._kd = kd
         self._torque_limits = torque_limits
@@ -71,22 +76,22 @@ class LaikagoMotorModel(object):
     def set_strength_ratios(self, ratios):
         """Set the strength of each motors relative to the default value.
 
-    Args:
-      ratios: The relative strength of motor output. A numpy array ranging from
-        0.0 to 1.0.
-    """
+        Args:
+          ratios: The relative strength of motor output. A numpy array ranging from
+            0.0 to 1.0.
+        """
         self._strength_ratios = ratios
 
     def set_motor_gains(self, kp, kd):
         """Set the gains of all motors.
 
-    These gains are PD gains for motor positional control. kp is the
-    proportional gain and kd is the derivative gain.
+        These gains are PD gains for motor positional control. kp is the
+        proportional gain and kd is the derivative gain.
 
-    Args:
-      kp: proportional gain of the motors.
-      kd: derivative gain of the motors.
-    """
+        Args:
+          kp: proportional gain of the motors.
+          kd: derivative gain of the motors.
+        """
         self._kp = kp
         self._kd = kd
 
@@ -102,33 +107,42 @@ class LaikagoMotorModel(object):
     def get_viscous_dampling(self):
         return 0.0
 
-    def convert_to_torque(self, motor_commands, motor_angle, motor_velocity,
-                          true_motor_velocity, motor_control_mode):
+    def convert_to_torque(
+        self,
+        motor_commands,
+        motor_angle,
+        motor_velocity,
+        true_motor_velocity,
+        motor_control_mode,
+    ):
         """Convert the commands (position control or torque control) to torque.
 
-    Args:
-      motor_commands: The desired motor angle if the motor is in position
-        control mode. The pwm signal if the motor is in torque control mode.
-      motor_angle: The motor angle observed at the current time step. It is
-        actually the true motor angle observed a few milliseconds ago (pd
-        latency).
-      motor_velocity: The motor velocity observed at the current time step, it
-        is actually the true motor velocity a few milliseconds ago (pd latency).
-      true_motor_velocity: The true motor velocity. The true velocity is used to
-        compute back EMF voltage and viscous damping.
-      motor_control_mode: A MotorControlMode enum.
+        Args:
+          motor_commands: The desired motor angle if the motor is in position
+            control mode. The pwm signal if the motor is in torque control mode.
+          motor_angle: The motor angle observed at the current time step. It is
+            actually the true motor angle observed a few milliseconds ago (pd
+            latency).
+          motor_velocity: The motor velocity observed at the current time step, it
+            is actually the true motor velocity a few milliseconds ago (pd latency).
+          true_motor_velocity: The true motor velocity. The true velocity is used to
+            compute back EMF voltage and viscous damping.
+          motor_control_mode: A MotorControlMode enum.
 
-    Returns:
-      actual_torque: The torque that needs to be applied to the motor.
-      observed_torque: The torque observed by the sensor.
-    """
+        Returns:
+          actual_torque: The torque that needs to be applied to the motor.
+          observed_torque: The torque observed by the sensor.
+        """
         del true_motor_velocity
         if not motor_control_mode:
             motor_control_mode = self._motor_control_mode
 
         if motor_control_mode is robot_config.MotorControlMode.PWM:
-            raise ValueError("{} is not a supported motor control mode".format(
-                motor_control_mode))
+            raise ValueError(
+                "{} is not a supported motor control mode".format(
+                    motor_control_mode
+                )
+            )
 
         # No processing for motor torques
         if motor_control_mode is robot_config.MotorControlMode.TORQUE:
@@ -153,25 +167,30 @@ class LaikagoMotorModel(object):
             kp = motor_commands[POSITION_GAIN_INDEX::MOTOR_COMMAND_DIMENSION]
             kd = motor_commands[VELOCITY_GAIN_INDEX::MOTOR_COMMAND_DIMENSION]
             desired_motor_angles = motor_commands[
-                POSITION_INDEX::MOTOR_COMMAND_DIMENSION]
+                POSITION_INDEX::MOTOR_COMMAND_DIMENSION
+            ]
             desired_motor_velocities = motor_commands[
-                VELOCITY_INDEX::MOTOR_COMMAND_DIMENSION]
+                VELOCITY_INDEX::MOTOR_COMMAND_DIMENSION
+            ]
             additional_torques = motor_commands[
-                TORQUE_INDEX::MOTOR_COMMAND_DIMENSION]
+                TORQUE_INDEX::MOTOR_COMMAND_DIMENSION
+            ]
         else:
             print("Undefined motor_control_mode=", motor_control_mode)
             exit()
-        motor_torques = -1 * (kp *
-                              (motor_angle - desired_motor_angles)) - kd * (
-                                  motor_velocity -
-                                  desired_motor_velocities) + additional_torques
+        motor_torques = (
+            -1 * (kp * (motor_angle - desired_motor_angles))
+            - kd * (motor_velocity - desired_motor_velocities)
+            + additional_torques
+        )
         motor_torques = self._strength_ratios * motor_torques
         if self._torque_limits is not None:
             if len(self._torque_limits) != len(motor_torques):
                 raise ValueError(
                     "Torque limits dimension does not match the number of motors."
                 )
-            motor_torques = np.clip(motor_torques, -1.0 * self._torque_limits,
-                                    self._torque_limits)
+            motor_torques = np.clip(
+                motor_torques, -1.0 * self._torque_limits, self._torque_limits
+            )
 
         return motor_torques, motor_torques

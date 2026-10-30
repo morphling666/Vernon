@@ -8,10 +8,10 @@ from engine.location.placement import (
     GENERIC_REGION,
     MeshFootprint,
     PlacedMesh,
-    PlacementConfig,
     PlacementContext,
     RegionMap,
     SemanticRegion,
+    empty_occupancy,
     footprints_overlap,
     mesh_footprint,
     register_mesh,
@@ -19,8 +19,10 @@ from engine.location.placement import (
 )
 from engine.location.placement.buildings import BUILDING_ARCHETYPE
 from engine.location.placement.policies import PlacementPolicyContext
+from engine.scene.world import TileRegion
 
 import game_runtime
+from placement_content import load_placement_content
 
 _ANCHOR = GlobalPosition(30.0, 120.0, 0.0)
 _FRAME = LocalFrame(_ANCHOR, EARTH_RADIUS_M)
@@ -57,15 +59,18 @@ def _water_feature() -> GISFeature:
 
 
 class _FakePlanet:
-    def __init__(self, region: RegionMap):
-        self.region = region
+    def __init__(self, region: RegionMap, occupancy=None):
+        self.tile_region = TileRegion(
+            region,
+            empty_occupancy(region) if occupancy is None else occupancy,
+        )
         self.region_cache = OrderedDict()
 
     def get_tile_index(self, anchor: GlobalPosition, lod: int):
         return game_runtime.Planet.get_tile_index(anchor, lod)
 
-    def load_region_map(self, features, tile):
-        return self.region
+    def load_tile_region(self, features, tile):
+        return self.tile_region
 
 
 class _FakeOsmService:
@@ -118,7 +123,9 @@ class RobotGameplayDemoTest(unittest.TestCase):
         region = RegionMap([_square_feature()], _FRAME, self._generic_region())
         semantic = next(iter(region.semantic_regions))
         return PlacementPolicyContext(
-            placement=PlacementContext(region, PlacementConfig(), _CLIP_BOUNDS),
+            placement=PlacementContext(
+                region, load_placement_content(), _CLIP_BOUNDS
+            ),
             semantic=semantic,
         )
 
@@ -144,7 +151,9 @@ class RobotGameplayDemoTest(unittest.TestCase):
             s for s in region.semantic_regions if s.feature.osm_id == 1001
         )
         ctx = PlacementPolicyContext(
-            placement=PlacementContext(region, PlacementConfig(), _CLIP_BOUNDS),
+            placement=PlacementContext(
+                region, load_placement_content(), _CLIP_BOUNDS
+            ),
             semantic=park,
         )
 
@@ -214,7 +223,7 @@ class RobotGameplayDemoTest(unittest.TestCase):
         road_region = RegionMap([road], _FRAME, region.generic_region)
         region.semantic_regions.extend(road_region.semantic_regions)
         region._rebuild_spatial_index()
-        ctx = PlacementContext(region, PlacementConfig())
+        ctx = PlacementContext(region, load_placement_content())
         blocked_mesh = PlacedMesh(
             label="blocked",
             center=np.array([30.0, 0.0], dtype=np.float64),
@@ -234,7 +243,7 @@ class RobotGameplayDemoTest(unittest.TestCase):
             blocked_footprint,
         )
         orchestrator = game_runtime.GameplayOrchestrator(
-            _FakePlanet(region), _FakeOsmService([])
+            _FakePlanet(region, ctx.claims.close()), _FakeOsmService([])
         )
         definition = game_runtime.load_npc_definition("shopkeeper_mika")
 

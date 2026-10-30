@@ -155,8 +155,8 @@ Result<RoadShape, std::string> decodeRoad(std::string_view payload) {
         return Err(std::string("the road payload is cut short"));
     }
     const Vec3 anchor(*ax, *ay, *az);
-    if (!anchor.allFinite() || std::abs(anchor.norm() - 1.0) > 1e-6) {
-        return Err(std::string("the road's anchor is not a unit direction"));
+    if (!anchor.allFinite()) {
+        return Err(std::string("the road's anchor is not finite"));
     }
     const auto vertices = readList<f32>(reader);
     const auto triangles = readList<i32>(reader);
@@ -229,15 +229,6 @@ Result<RoadShape, std::string> decodeRoad(std::string_view payload) {
 
 namespace {
 
-/// The plane a road's points lie on; roads.py's `_tangent_basis` matches it.
-Vec3 eastOf(const Vec3 &up) {
-    Vec3 east = Vec3::UnitZ().cross(up);
-    if (east.norm() < 1e-12) {
-        east = Vec3::UnitX();
-    }
-    return east.normalized();
-}
-
 /// Per point of a polyline, the unit direction along it: a segment's at the ends, the mean of both inside.
 std::vector<Vec2> directions(const std::vector<Vec2> &points) {
     const usize n = points.size();
@@ -253,29 +244,31 @@ std::vector<Vec2> directions(const std::vector<Vec2> &points) {
 
 } // namespace
 
-RoadMeshBuilder::RoadMeshBuilder(RoadGround ground) : ground_(std::move(ground)) {
-    const Vec3 up = ground_.origin.norm() > epsilon ? ground_.origin.normalized() : Vec3::UnitZ();
-    const Vec3 east = eastOf(up);
-    uv_plane_ = Plane{up, east, up.cross(east)};
-}
+RoadMeshBuilder::RoadMeshBuilder(RoadGround ground)
+    : ground_(std::move(ground)), uv_plane_(ground_.surface->tangentPlane(ground_.origin)) {}
 
 Vec3 RoadMeshBuilder::point(const Plane &plane, const Vec2 &p, f64 height) const {
-    const Vec3 dir = (plane.up + ((plane.east * p.x()) + (plane.north * p.y())) / ground_.radius).normalized();
-    return (dir * (ground_.radius + height)) - ground_.origin;
+    return ground_.surface->lift(ground_.surface->planeFoot(plane, p), height) - ground_.origin;
+}
+
+Vec3 RoadMeshBuilder::upAt(const Vec3 &p) const {
+    return ground_.surface->up(ground_.surface->footOf(p + ground_.origin));
 }
 
 f64 RoadMeshBuilder::groundAt(const Plane &plane, const Vec2 &p) const {
-    return ground_.height((plane.up + ((plane.east * p.x()) + (plane.north * p.y())) / ground_.radius).normalized());
+    return ground_.height(ground_.surface->planeFoot(plane, p));
 }
 
 f64 RoadMeshBuilder::roadAt(const Plane &plane, const Vec2 &p, f64 grade) const {
     return std::max(groundAt(plane, p), grade) + road_lift;
 }
 
-void RoadMeshBuilder::add(const RoadShape &road) {
-    const Vec3 up = road.anchor.normalized();
-    const Vec3 east = eastOf(up);
-    const Plane plane{up, east, up.cross(east)};
+Result<Unit, std::string> RoadMeshBuilder::add(const RoadShape &road) {
+    auto anchored = ground_.surface->anchorPlane(road.anchor);
+    if (!anchored) {
+        return Err(std::move(anchored).unwrap_err());
+    }
+    const Plane plane = std::move(anchored).unwrap();
     for (const RoadTriangle &triangle : road.triangles) {
         const f64 rise = surfaceRise(triangle.surface);
         const bool walkable_deck = triangle.deck && triangle.surface != RoadSurface::Marking;
@@ -346,6 +339,7 @@ void RoadMeshBuilder::add(const RoadShape &road) {
     for (const RoadLine &road_line : road.lines) {
         line(plane, road_line);
     }
+    return Ok(unit);
 }
 
 void RoadMeshBuilder::line(const Plane &plane, const RoadLine &road_line) {
@@ -421,7 +415,7 @@ void RoadMeshBuilder::line(const Plane &plane, const RoadLine &road_line) {
             const Vec3 from = point(plane, rail[i], top[i]);
             const Vec3 to = point(plane, rail[i + 1], top[i + 1]);
             if (drop && (to - from).norm() > epsilon) {
-                railings_.push_back({from, to, (0.5 * (from + to) + ground_.origin).normalized()});
+                railings_.push_back({from, to, upAt(0.5 * (from + to))});
             }
         }
         break;
@@ -434,7 +428,7 @@ void RoadMeshBuilder::line(const Plane &plane, const RoadLine &road_line) {
             const Vec3 from = point(plane, rail[i], top[i]);
             const Vec3 to = point(plane, rail[i + 1], top[i + 1]);
             if ((to - from).norm() > epsilon) {
-                railings_.push_back({from, to, (0.5 * (from + to) + ground_.origin).normalized()});
+                railings_.push_back({from, to, upAt(0.5 * (from + to))});
             }
         }
         break;

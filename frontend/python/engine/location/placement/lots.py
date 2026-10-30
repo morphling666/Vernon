@@ -301,8 +301,8 @@ class LotPlanner:
             boxes.append((point - BLOCKER_GAP_M, point + BLOCKER_GAP_M))
             neighbours.append(False)
         query = _lot_footprint(center, yaw, lo, hi)
-        if self.ctx.footprint_index.count > 0:
-            for placed in self.ctx.footprint_index.overlapping(query):
+        if self.ctx.claims.count > 0:
+            for placed in self.ctx.claims.overlapping(query):
                 if placed.label == "building" and np.allclose(
                     placed.center, center
                 ):
@@ -343,7 +343,7 @@ class LotPlanner:
             front_fence, rest_fence = LotFence.HEDGE, LotFence.HEDGE
         else:
             front_fence, rest_fence = LotFence.PICKET, LotFence.HEDGE
-        register_mesh(self.ctx, mesh, _lot_footprint(center, yaw, lo, hi))
+        self.ctx.claims.reserve(_lot_footprint(center, yaw, lo, hi))
         lot = np.array([lo[0], lo[1], hi[0], hi[1]], dtype=np.float32)
         return dataclasses.replace(
             mesh,
@@ -369,7 +369,7 @@ def _owns(ctx: PlacementContext, center: np.ndarray) -> bool:
 
 
 def _near_large_building(ctx: PlacementContext, center: np.ndarray) -> bool:
-    if ctx.footprint_index.count == 0:
+    if ctx.claims.count == 0:
         return False
     reach = MeshFootprint(
         label="", center=center, radius=LARGE_BUILDING_REACH_M, yaw=0.0
@@ -378,19 +378,20 @@ def _near_large_building(ctx: PlacementContext, center: np.ndarray) -> bool:
         placed.label == "building"
         and placed.box_size is not None
         and float(np.prod(placed.box_size)) > LARGE_BUILDING_M2
-        for placed in ctx.footprint_index.overlapping(reach)
+        for placed in ctx.claims.overlapping(reach)
     )
 
 
 def infill_residential_houses(
-    ctx: PlacementContext, planner: LotPlanner, cap: int
+    ctx: PlacementContext, planner: LotPlanner
 ) -> list[PlacedMesh]:
     """Houses with lots along both sides of residential streets, and of
     bigger streets through residential landuse, wherever the frontage is
     free: clear of every other region and of the buildings and lots placed
-    already. Each faces its street, set back behind a front garden.
+    already. Each faces its street, set back behind a front garden. As many
+    as `ctx.claims` have budget for.
     """
-    if cap <= 0:
+    if ctx.claims.full:
         return []
     residential = ctx.region.selection([SemanticKind.RESIDENTIAL])
     others = ctx.region.selection([SemanticKind.RESIDENTIAL], but=True)
@@ -419,7 +420,9 @@ def infill_residential_houses(
             left = np.array([-along[1], along[0]])
             for hand in (1.0, -1.0):
                 t = 4.0
-                while t < length - 4.0 and len(houses) < cap:
+                # Checked before each house: its lot is reserved before the
+                # house claims, so a spent budget must stop it first.
+                while t < length - 4.0 and not ctx.claims.full:
                     placed = _try_frontage_house(
                         ctx,
                         planner,
@@ -506,7 +509,7 @@ def _try_frontage_house(
         yaw=float(plan.yaw),
         box_size=size,
     )
-    if ctx.footprint_index.overlaps(footprint):
+    if ctx.claims.overlaps(footprint):
         return None
     # A house of its own making stands only with its garden.
     dressed = planner.plan(mesh)

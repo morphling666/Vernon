@@ -3,13 +3,12 @@ import inspect
 import os
 import sys
 import uuid
-import types
-from watchdog.observers import Observer
+
 from watchdog.events import FileSystemEventHandler
+from watchdog.observers import Observer
 
 
 class HotReloadHandler(FileSystemEventHandler):
-
     def on_modified(self, event):
         if event.is_directory or not event.src_path.endswith(".py"):
             return
@@ -18,21 +17,24 @@ class HotReloadHandler(FileSystemEventHandler):
         keys = HotReload._file_to_class.get(filepath)
         print(f"key len={len(keys)}")
         HotReload._reloading = True
-        for (module_name, class_name) in keys:
+        for module_name, class_name in keys:
             print(f"[hot_reload] Reloading {module_name}.{class_name}")
             try:
                 old_module = sys.modules.get(module_name)
                 new_module = importlib.reload(old_module)
 
                 new_class = getattr(new_module, class_name)
-                HotReload._registry[(module_name,
-                                     class_name)]["module"] = new_module
-                HotReload._registry[(module_name,
-                                     class_name)]["class"] = new_class
+                HotReload._registry[(module_name, class_name)]["module"] = (
+                    new_module
+                )
+                HotReload._registry[(module_name, class_name)]["class"] = (
+                    new_class
+                )
 
                 # Replace instances
-                instances = HotReload._registry[(module_name,
-                                                 class_name)]["instances"]
+                instances = HotReload._registry[(module_name, class_name)][
+                    "instances"
+                ]
 
                 for uuid in instances.keys():
                     try:
@@ -85,7 +87,7 @@ class HotReload:
                 "file": filepath,
                 "module": module,
                 "class": target_cls,
-                "instances": {}
+                "instances": {},
             }
 
         cls._file_to_class.setdefault(filepath, set()).add(key)
@@ -113,15 +115,20 @@ class HotReload:
 
     @classmethod
     def _wrap_constructor(cls, target_cls, key):
-        orig_new = target_cls.__new__ if '__new__' in target_cls.__dict__ else object.__new__
+        orig_new = (
+            target_cls.__new__
+            if "__new__" in target_cls.__dict__
+            else object.__new__
+        )
 
         @staticmethod
         def rewrite_new(cls_, *args, **kwargs):
             instance = orig_new(cls_, *args, **kwargs)
             if not HotReload._reloading:
                 instance._unique_uuid = uuid.uuid4().hex
-                cls._registry[key]["instances"][
-                    instance._unique_uuid] = instance
+                cls._registry[key]["instances"][instance._unique_uuid] = (
+                    instance
+                )
             return instance
 
         target_cls.__new__ = rewrite_new

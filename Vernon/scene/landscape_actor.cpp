@@ -29,11 +29,15 @@ landscapeTilePatch(const Landscape &landscape, const utils::QuadNodeIndex &index
     return Ok(std::move(patch));
 }
 
+std::string LandscapeTerrainSource::tileName(u32 /*chart*/, const utils::QuadNodeIndex &index) const {
+    return landscapeTileName(index);
+}
+
 LandscapeActor::LandscapeActor(Landscape *landscape, world::World *world, world::Entity parent,
                                MaterialRef terrain_material)
-    : landscape_(landscape), world_(world), root_(spawnTerrainRoot(*world_, "landscape", parent)) {
-    terrain_material_ = spawnTerrainMaterial(*world_, root_, std::move(terrain_material));
-}
+    : landscape_(landscape), world_(world), root_(spawnTerrainRoot(*world_, "landscape", parent)),
+      terrain_material_(spawnTerrainMaterial(*world_, root_, std::move(terrain_material))), source_(*landscape),
+      tiles_(source_, *world_, root_, terrain_material_) {}
 
 LandscapeActor::~LandscapeActor() {
     if (world_->alive(root_)) {
@@ -42,11 +46,11 @@ LandscapeActor::~LandscapeActor() {
 }
 
 Option<world::Entity> LandscapeActor::tileEntity(const utils::QuadNodeIndex &index) const {
-    const auto found = tiles_.find(landscape_->getTileFlattenId(index));
-    if (found == tiles_.end()) {
-        return none;
-    }
-    return found->second.entity;
+    return tiles_.tileEntity({0, landscape_->getTileFlattenId(index)});
+}
+
+std::vector<world::Entity> LandscapeActor::siteEntities(const utils::QuadNodeIndex &index) const {
+    return tiles_.siteEntities({0, landscape_->getTileFlattenId(index)});
 }
 
 Result<Unit, std::string> LandscapeActor::update(const TerrainCamera &camera) {
@@ -58,37 +62,22 @@ Result<Unit, std::string> LandscapeActor::update(const TerrainCamera &camera) {
     for (const TerrainTileId id : selected) {
         visible.push_back(landscape_->getTileIndex(id));
     }
+    return draw(visible, camera.anchor_from_camera.translation());
+}
+
+Result<Unit, std::string> LandscapeActor::update(const std::vector<utils::QuadNodeIndex> &tiles,
+                                                 const Eigen::Vector3d &eye) {
+    return draw(tiles, eye);
+}
+
+Result<Unit, std::string> LandscapeActor::draw(const std::vector<utils::QuadNodeIndex> &visible,
+                                               const Eigen::Vector3d &eye) {
     landscape_->getLandscape()->bakeAncestors(visible);
-    const std::unordered_set<TerrainTileId> keep(selected.begin(), selected.end());
-    for (auto iter = tiles_.begin(); iter != tiles_.end();) {
-        if (keep.count(iter->first) != 0) {
-            ++iter;
-            continue;
-        }
-        world_->destroy(iter->second.entity).expect("the landscape's tiles stay alive");
-        iter = tiles_.erase(iter);
+    std::unordered_set<DressedTiles::Key> keep;
+    for (const utils::QuadNodeIndex &index : visible) {
+        keep.insert({0, landscape_->getTileFlattenId(index)});
     }
-    for (const TerrainTileId id : keep) {
-        const utils::QuadNodeIndex index = landscape_->getTileIndex(id);
-        const TerrainTile &tile = landscape_->loadTile(index);
-        const auto [found, inserted] = tiles_.try_emplace(id);
-        TileEntry &entry = found->second;
-        if (!inserted && entry.version == tile.version) {
-            continue;
-        }
-        auto patch = landscapeTilePatch(*landscape_, index, tile);
-        auto drawn = patch ? drawTerrainTile(*world_, root_, terrain_material_, landscapeTileName(index),
-                                             std::move(patch).unwrap(), entry.entity)
-                           : Result<Eigen::Vector3d, std::string>(Err(std::move(patch).unwrap_err()));
-        if (!drawn) {
-            if (inserted) {
-                tiles_.erase(found);
-            }
-            return Err(std::move(drawn).unwrap_err());
-        }
-        entry.version = tile.version;
-    }
-    return Ok(unit);
+    return tiles_.draw(keep, eye);
 }
 
 } // namespace vernon

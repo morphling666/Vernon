@@ -15,16 +15,12 @@
 
 import gym
 import numpy as np
-
 from stable_baselines.common.vec_env import VecEnv
 
 
-def traj_segment_generator(policy,
-                           env,
-                           horizon,
-                           reward_giver=None,
-                           gail=False,
-                           callback=None):
+def traj_segment_generator(
+    policy, env, horizon, reward_giver=None, gail=False, callback=None
+):
     """
     Compute target value using TD(lambda) estimator, and advantage with GAE(lambda)
     :param policy: (MLPPolicy) the policy
@@ -49,8 +45,9 @@ def traj_segment_generator(policy,
             or stop early (triggered by the callback)
     """
     # Check when using GAIL
-    assert not (gail and reward_giver
-                is None), "You must pass a reward giver when using GAIL"
+    assert not (gail and reward_giver is None), (
+        "You must pass a reward giver when using GAIL"
+    )
 
     # Initialize state variables
     step = 0
@@ -67,12 +64,12 @@ def traj_segment_generator(policy,
 
     # Initialize history arrays
     observations = np.array([observation for _ in range(horizon)])
-    true_rewards = np.zeros(horizon, 'float32')
-    rewards = np.zeros(horizon, 'float32')
-    vpreds = np.zeros(horizon, 'float32')
-    nextvpreds = np.zeros(horizon, 'float32')
-    episode_starts = np.zeros(horizon, 'bool')
-    dones = np.zeros(horizon, 'bool')
+    true_rewards = np.zeros(horizon, "float32")
+    rewards = np.zeros(horizon, "float32")
+    vpreds = np.zeros(horizon, "float32")
+    nextvpreds = np.zeros(horizon, "float32")
+    episode_starts = np.zeros(horizon, "bool")
+    dones = np.zeros(horizon, "bool")
     actions = np.array([action for _ in range(horizon)])
     states = policy.initial_state
     episode_start = True  # marks if we're on first timestep of an episode
@@ -82,7 +79,8 @@ def traj_segment_generator(policy,
 
     while True:
         action, vpred, states, info = policy.step(
-            observation.reshape(-1, *observation.shape), states, done)
+            observation.reshape(-1, *observation.shape), states, done
+        )
         # Slight weirdness here because we need value function at time T
         # before returning segment [0, T-1] so we get the correct
         # terminal value
@@ -92,7 +90,8 @@ def traj_segment_generator(policy,
                 last_vpred = 0.0
             else:
                 last_vpred = policy.value(
-                    observation.reshape(-1, *observation.shape), states, done)
+                    observation.reshape(-1, *observation.shape), states, done
+                )
                 last_vpred = last_vpred[0]
             nextvpreds[i] = last_vpred
 
@@ -110,10 +109,11 @@ def traj_segment_generator(policy,
                 "ep_lens": ep_lens,
                 "ep_true_rets": ep_true_rets,
                 "total_timestep": current_it_len,
-                'continue_training': True
+                "continue_training": True,
             }
             _, vpred, _, info = policy.step(
-                observation.reshape(-1, *observation.shape))
+                observation.reshape(-1, *observation.shape)
+            )
             # Be careful!!! if you change the downstream algorithm to aggregate
             # several of these batches, then be sure to do a deepcopy
             ep_rets = []
@@ -135,8 +135,9 @@ def traj_segment_generator(policy,
         clipped_action = action
         # Clip the actions to avoid out of bound error
         if isinstance(env.action_space, gym.spaces.Box):
-            clipped_action = np.clip(action, env.action_space.low,
-                                     env.action_space.high)
+            clipped_action = np.clip(
+                action, env.action_space.low, env.action_space.high
+            )
 
         if gail:
             reward = reward_giver.get_reward(observation, clipped_action[0])
@@ -161,7 +162,7 @@ def traj_segment_generator(policy,
                     "ep_lens": ep_lens,
                     "ep_true_rets": ep_true_rets,
                     "total_timestep": current_it_len,
-                    'continue_training': False
+                    "continue_training": False,
                 }
                 return
 
@@ -180,16 +181,17 @@ def traj_segment_generator(policy,
                 last_vpred = 0.0
             else:
                 last_vpred = policy.value(
-                    observation.reshape(-1, *observation.shape), states, done)
+                    observation.reshape(-1, *observation.shape), states, done
+                )
                 last_vpred = last_vpred[0]
             nextvpreds[i] = last_vpred
 
             # Retrieve unnormalized reward if using Monitor wrapper
-            maybe_ep_info = info.get('episode')
+            maybe_ep_info = info.get("episode")
             if maybe_ep_info is not None:
                 if not gail:
-                    cur_ep_ret = maybe_ep_info['r']
-                cur_ep_true_ret = maybe_ep_info['r']
+                    cur_ep_ret = maybe_ep_info["r"]
+                cur_ep_true_ret = maybe_ep_info["r"]
 
             ep_rets.append(cur_ep_ret)
             ep_true_rets.append(cur_ep_true_ret)

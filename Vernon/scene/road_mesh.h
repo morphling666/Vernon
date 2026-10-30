@@ -2,6 +2,7 @@
 #define VERNON_SCENE_ROAD_MESH_H
 
 #include "geometry/surface_mesh/surface_mesh.h"
+#include "scene/terrain_surface.h"
 #include "utils/types.h"
 
 #include <array>
@@ -57,19 +58,20 @@ struct RoadLine {
     bool raised{};
     /// How far along its way a centre line starts, so dashes run on across chunks.
     f64 along{};
-    /// x, y on the site's plane and the grade line's height above the sphere.
+    /// x, y on the site's plane and the grade line's height above the datum.
     std::vector<Eigen::Vector3d> points;
 };
 
-/// A road site: a chunk of a region's road areas, in meters east (x) and north (y) on the plane tangent to the sphere
-/// at `anchor`, with east the unit z axis cross the anchor and north the anchor cross east. A point (x, y) on the
-/// plane projects back onto the sphere along its ray from the centre, exactly as the server projected it, so chunks
-/// anchored apart still meet. Heights are the grade line's: the ground's base relief, lifted on bridges and their
-/// ramps.
+/// A road site: a chunk of a region's road areas, in meters east (x) and north (y) on the plane touching the terrain
+/// at `anchor` (`TerrainSurface::anchorPlane`). On a sphere east is the unit z axis cross the anchor and north the
+/// anchor cross east, and a point (x, y) on the plane projects back onto the sphere along its ray from the centre,
+/// exactly as the server projected it, so chunks anchored apart still meet. Heights are the grade line's: the ground's
+/// base relief, lifted on bridges and their ramps.
 struct RoadShape {
-    /// The unit direction from the planet's centre to the anchor.
+    /// The anchor as the terrain's surface keys it: on a sphere the unit direction from its centre, on a landscape its
+    /// point, z 0.
     Eigen::Vector3d anchor = Eigen::Vector3d::UnitZ();
-    /// x, y on the plane and height above the sphere.
+    /// x, y on the plane and height above the datum.
     std::vector<Eigen::Vector3d> vertices;
     /// Counterclockwise seen from above.
     std::vector<RoadTriangle> triangles;
@@ -79,11 +81,11 @@ struct RoadShape {
 /// The road a payload codes; why it is malformed otherwise.
 Result<RoadShape, std::string> decodeRoad(std::string_view payload);
 
-/// Where road meshes stand: the ground's height above the sphere along a unit direction, and the frame vertices are
-/// placed in, planet (ECEF) coordinates less `origin`.
+/// Where road meshes stand: the terrain's surface, the ground's height above its datum at a foot of it, and the frame
+/// vertices are placed in, the surface's coordinates less `origin`. The surface must outlive the builder.
 struct RoadGround {
-    std::function<f64(const Eigen::Vector3d &direction)> height;
-    f64 radius{};
+    const TerrainSurface *surface{};
+    std::function<f64(const Eigen::Vector3d &foot)> height;
     Eigen::Vector3d origin = Eigen::Vector3d::Zero();
 };
 
@@ -94,7 +96,7 @@ struct RoadRailing {
     Eigen::Vector3d up;
 };
 
-/// A bridge deck's walkable top, in planet coordinates.
+/// A bridge deck's walkable top, in the surface's coordinates.
 using RoadDeckTriangle = std::array<Eigen::Vector3d, 3>;
 
 /// Grows road sites into one mesh, so a tile draws its roads in a draw per slot. Faces carry flat normals, uvs, colors
@@ -104,7 +106,8 @@ class RoadMeshBuilder {
 public:
     explicit RoadMeshBuilder(RoadGround ground);
 
-    void add(const RoadShape &road);
+    /// Adds `road`; why it lies on no plane of the ground's surface otherwise, adding nothing.
+    Result<Unit, std::string> add(const RoadShape &road);
     /// The railings along the decks added, to instance `road_railing_label` along.
     const std::vector<RoadRailing> &railings() const { return railings_; }
     /// The tops of the decks added.
@@ -113,12 +116,7 @@ public:
     Result<geometry::SurfaceMesh, std::string> finish() &&;
 
 private:
-    /// A road's plane: its anchor's direction, east and north.
-    struct Plane {
-        Eigen::Vector3d up;
-        Eigen::Vector3d east;
-        Eigen::Vector3d north;
-    };
+    using Plane = SurfacePlane;
 
     void line(const Plane &plane, const RoadLine &line);
     /// A wall along `base` from `top` down to `bottom` per point, facing its right.
@@ -129,6 +127,8 @@ private:
     void stripe(const Plane &plane, const Eigen::Vector2d &a, const Eigen::Vector2d &b, f64 za, f64 zb, f64 half);
 
     Eigen::Vector3d point(const Plane &plane, const Eigen::Vector2d &p, f64 height) const;
+    /// The surface's up under builder-frame point `p`.
+    Eigen::Vector3d upAt(const Eigen::Vector3d &p) const;
     f64 groundAt(const Plane &plane, const Eigen::Vector2d &p) const;
     /// The height a road surface stands at over `p`, whose grade line is `grade` high.
     f64 roadAt(const Plane &plane, const Eigen::Vector2d &p, f64 grade) const;
@@ -137,7 +137,7 @@ private:
               u32 slot);
 
     RoadGround ground_;
-    /// The tangent plane at `ground_.origin`, which uvs are laid on.
+    /// The plane touching the surface under `ground_.origin`, which uvs are laid on.
     Plane uv_plane_;
     std::vector<RoadRailing> railings_;
     std::vector<RoadDeckTriangle> decks_;

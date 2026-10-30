@@ -14,9 +14,7 @@
 # limitations under the License.
 """A simple locomotion task and termination condition."""
 
-from __future__ import absolute_import
-from __future__ import division
-from __future__ import print_function
+from __future__ import absolute_import, division, print_function
 
 import numpy as np
 
@@ -46,9 +44,9 @@ class SimpleForwardTask(object):
     def done(self, env):
         """Checks if the episode is over.
 
-       If the robot base becomes unstable (based on orientation), the episode
-       terminates early.
-    """
+        If the robot base becomes unstable (based on orientation), the episode
+        terminates early.
+        """
         rot_quat = env.robot.GetBaseOrientation()
         rot_mat = env.pybullet_client.getMatrixFromQuaternion(rot_quat)
         return rot_mat[-1] < 0.85

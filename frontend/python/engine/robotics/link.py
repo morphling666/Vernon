@@ -1,5 +1,5 @@
-from engine.serializer import ParamField
 import numpy as np
+from engine.serializer import ParamField
 
 
 class Link:

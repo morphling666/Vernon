@@ -6,24 +6,24 @@ As a basic debug tool, this script allows you to execute the same action
 simultaneouly. Make sure to put the real robbot on rack before testing.
 """
 
-from absl import app
-from absl import logging
-import numpy as np
 import time
-from tqdm import tqdm
+
+import numpy as np
 import pybullet  # pytype:disable=import-error
 import pybullet_data
+from absl import app, logging
 from pybullet_utils import bullet_client
+from tqdm import tqdm
 
-from motion_imitation.robots import a1_robot
-from motion_imitation.robots import robot_config
+from motion_imitation.robots import a1_robot, robot_config
 
 FREQ = 0.5
 
 
 def main(_):
     logging.info(
-        "WARNING: this code executes low-level controller on the robot.")
+        "WARNING: this code executes low-level controller on the robot."
+    )
     logging.info("Make sure the robot is hang on rack before proceeding.")
     input("Press enter to continue...")
 
@@ -35,11 +35,12 @@ def main(_):
     # Move the motors slowly to initial position
     robot.ReceiveObservation()
     current_motor_angle = np.array(robot.GetMotorAngles())
-    desired_motor_angle = np.array([0., 0.9, -1.8] * 4)
+    desired_motor_angle = np.array([0.0, 0.9, -1.8] * 4)
     for t in tqdm(range(300)):
-        blend_ratio = np.minimum(t / 200., 1)
-        action = (1 - blend_ratio
-                 ) * current_motor_angle + blend_ratio * desired_motor_angle
+        blend_ratio = np.minimum(t / 200.0, 1)
+        action = (
+            1 - blend_ratio
+        ) * current_motor_angle + blend_ratio * desired_motor_angle
         robot.Step(action, robot_config.MotorControlMode.POSITION)
         time.sleep(0.005)
 
@@ -47,7 +48,7 @@ def main(_):
     for t in tqdm(range(1000)):
         angle_hip = 0.9 + 0.2 * np.sin(2 * np.pi * FREQ * 0.01 * t)
         angle_calf = -2 * angle_hip
-        action = np.array([0., angle_hip, angle_calf] * 4)
+        action = np.array([0.0, angle_hip, angle_calf] * 4)
         robot.Step(action, robot_config.MotorControlMode.POSITION)
         time.sleep(0.007)
         # print(robot.GetFootContacts())
@@ -56,5 +57,5 @@ def main(_):
     robot.Terminate()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     app.run(main)

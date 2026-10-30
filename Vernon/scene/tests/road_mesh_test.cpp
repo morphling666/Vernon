@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <map>
 
 namespace vernon {
@@ -84,8 +85,18 @@ RoadLine line(RoadLineKind kind, std::vector<Vec3> points, bool raised = false, 
     return RoadLine{kind, raised, along, std::move(points)};
 }
 
+/// A sphere of `radius`, as a planet's surface keys its points.
+const Planet &sphere() {
+    static const Planet planet(radius, 2, 1, std::filesystem::temp_directory_path() / "vernon_road_mesh_test");
+    return planet;
+}
+const SphereSurface &sphereSurface() {
+    static const SphereSurface surface(sphere());
+    return surface;
+}
+
 RoadGround flat(f64 height = 0.0) {
-    return RoadGround{[height](const Vec3 &) { return height; }, radius, anchor * radius};
+    return RoadGround{&sphereSurface(), [height](const Vec3 &) { return height; }, anchor * radius};
 }
 
 /// The anchor's tangent plane, as road_mesh.cpp and roads.py lay it.
@@ -137,7 +148,8 @@ Grown grow(const std::vector<RoadShape> &roads, RoadGround ground) {
     const Vec3 origin = ground.origin;
     RoadMeshBuilder builder(std::move(ground));
     for (const RoadShape &road : roads) {
-        builder.add(road);
+        auto added = builder.add(road);
+        EXPECT_TRUE(added) << added.unwrap_err();
     }
     Grown grown{{}, builder.railings(), builder.decks()};
     auto mesh = std::move(builder).finish();
@@ -192,9 +204,57 @@ TEST(RoadMeshTest, RejectsMalformedPayloads) {
     RoadShape lone = good;
     lone.lines.push_back(line(RoadLineKind::Edge, {{0.0, 0.0, 0.0}}));
     EXPECT_FALSE(decodeRoad(encode(lone)));
-    RoadShape off_anchor = good;
-    off_anchor.anchor = Vec3(1.0, 1.0, 0.0);
-    EXPECT_FALSE(decodeRoad(encode(off_anchor)));
+    RoadShape lost = good;
+    lost.anchor = Vec3(std::nan(""), 0.0, 1.0);
+    EXPECT_FALSE(decodeRoad(encode(lost)));
+}
+
+TEST(RoadMeshTest, AnAnchorIsLaidOnlyOnTheSurfaceItKeys) {
+    // A sphere keys an anchor by its unit direction, a landscape by its point; each takes only its own.
+    RoadShape off_sphere = square({0.0, 0.0}, {1.0, 1.0}, 0.0, RoadSurface::Minor, false, Vec3(1.0, 1.0, 0.0));
+    ASSERT_TRUE(decodeRoad(encode(off_sphere))) << "decoding leaves the anchor to the surface";
+    RoadMeshBuilder on_sphere(flat());
+    EXPECT_FALSE(on_sphere.add(off_sphere));
+    EXPECT_TRUE(on_sphere.add(square({0.0, 0.0}, {1.0, 1.0}, 0.0, RoadSurface::Minor)));
+
+    const PlaneSurface plane(100.0);
+    RoadMeshBuilder on_plane(RoadGround{&plane, [](const Vec3 &) { return 0.0; }, Vec3::Zero()});
+    EXPECT_FALSE(on_plane.add(square({0.0, 0.0}, {1.0, 1.0}, 0.0, RoadSurface::Minor))) << "a direction is no point";
+    EXPECT_FALSE(on_plane.add(square({0.0, 0.0}, {1.0, 1.0}, 0.0, RoadSurface::Minor, false, Vec3(60.0, 0.0, 0.0))))
+        << "the point lies off the landscape";
+    EXPECT_TRUE(on_plane.add(off_sphere));
+}
+
+TEST(RoadMeshTest, ALandscapesRoadStandsAtItsAnchorOnTheGroundWithXAndYItsEastAndNorth) {
+    const PlaneSurface plane(1000.0);
+    const Vec3 at(120.0, -40.0, 0.0);
+    const Vec3 origin(100.0, -50.0, 0.0);
+    const auto ground = [](const Vec3 &foot) { return 0.01 * foot.x(); };
+    RoadShape road = square({0.0, 0.0}, {4.0, 2.0}, 0.0, RoadSurface::Major, false, at);
+    road.lines.push_back(line(RoadLineKind::DeckEdge, {{0.0, 0.0, 3.0}, {4.0, 0.0, 3.0}}));
+    RoadMeshBuilder builder(RoadGround{&plane, ground, origin});
+    ASSERT_TRUE(builder.add(road));
+    ASSERT_FALSE(builder.railings().empty());
+    for (const RoadRailing &railing : builder.railings()) {
+        EXPECT_TRUE(railing.up.isApprox(Vec3::UnitZ()));
+    }
+    auto mesh = std::move(builder).finish();
+    ASSERT_TRUE(mesh) << mesh.unwrap_err();
+    usize tops = 0;
+    for (const Face &face : faces(mesh.unwrap(), origin)) {
+        if (face.normal.z() < 0.9) {
+            continue;
+        }
+        ++tops;
+        for (const Vec3 &p : face.points) {
+            EXPECT_GE(p.x(), at.x() - 1e-3);
+            EXPECT_LE(p.x(), at.x() + 4.0 + 1e-3);
+            EXPECT_GE(p.y(), at.y() - 1e-3);
+            EXPECT_LE(p.y(), at.y() + 2.0 + 1e-3);
+            EXPECT_NEAR(p.z(), ground(p) + 0.06, 1e-3) << "the road stands on the ground under it";
+        }
+    }
+    EXPECT_GT(tops, 0U);
 }
 
 TEST(RoadMeshTest, ARoadStandsOnTheHigherOfTheGroundAndItsGrade) {
@@ -225,8 +285,8 @@ TEST(RoadMeshTest, ARoadFollowsCurvedGroundBetweenTheServersVerticesWithoutCrack
         const Vec2 p = plane.project(direction);
         return 0.16 * (1.0 - (std::pow(p.x() - 4.0, 2.0) + std::pow(p.y() - 4.0, 2.0)) / 32.0);
     };
-    const Grown grown =
-        grow({square({0.0, 0.0}, {8.0, 8.0}, 0.0, RoadSurface::Minor)}, RoadGround{bowed, radius, anchor * radius});
+    const Grown grown = grow({square({0.0, 0.0}, {8.0, 8.0}, 0.0, RoadSurface::Minor)},
+                             RoadGround{&sphereSurface(), bowed, anchor * radius});
     // Every edge is shared by two faces or lies on the square's outline.
     std::map<std::pair<std::array<i64, 2>, std::array<i64, 2>>, usize> edges;
     const auto key = [&](const Vec3 &p) {

@@ -4,19 +4,15 @@ from collections.abc import Callable, Iterable
 
 import numpy as np
 
-from engine.location.local_frame import LocalFrame
+from engine.location.local_frame import Frame
 from engine.location.osm_gis import GISFeature
 from engine.location.placement.config import PlacementConfig
-from engine.location.placement.footprint import MeshFootprintIndex
 from engine.location.placement.models import (
     LayerType,
-    MeshFootprint,
     SemanticRegion,
 )
 from engine.location.placement.osm_semantics import (
-    _layer_type_of,
     _polygon_rings,
-    _semantic_kind_of,
     _waterway_half_width_meters,
 )
 from engine.location.placement.road_profiles import road_reach_m
@@ -69,13 +65,28 @@ def _region_index(regions: list[SemanticRegion]) -> RegionIndex:
     )
 
 
+def _shape(semantic: SemanticRegion) -> np.ndarray | None:
+    return semantic.ring if semantic.ring is not None else semantic.line
+
+
+def _boxes_overlap(
+    a_lo: np.ndarray, a_hi: np.ndarray, b_lo: np.ndarray, b_hi: np.ndarray
+) -> bool:
+    return not (
+        a_hi[0] < b_lo[0]
+        or a_lo[0] > b_hi[0]
+        or a_hi[1] < b_lo[1]
+        or a_lo[1] > b_hi[1]
+    )
+
+
 class RegionMap:
     """View of the OSM features in local `frame` meters."""
 
     def __init__(
         self,
         features: list[GISFeature],
-        frame: LocalFrame,
+        frame: Frame,
         generic_region: SemanticRegion,
         cfg: PlacementConfig | None = None,
     ):
@@ -83,12 +94,9 @@ class RegionMap:
         self.cfg = cfg or PlacementConfig()
         self.generic_region = generic_region
         self.semantic_regions: list[SemanticRegion] = []
-        self.footprint_index = MeshFootprintIndex(
-            (generic_region.bounds_min, generic_region.bounds_max)
-        )
 
         for feature in features:
-            layer_type = _layer_type_of(feature)
+            layer_type = self.cfg.osm_kinds.layer_of(feature)
             if layer_type == LayerType.ROAD:
                 local = self.frame.to_local(feature.coordinates)
                 if local.shape[0] >= 2:
@@ -127,7 +135,7 @@ class RegionMap:
             if not rings:
                 continue
             outer = max(rings, key=lambda r: r.shape[0])
-            semantic_kind = _semantic_kind_of(feature, self.cfg)
+            semantic_kind = self.cfg.osm_kinds.kind_of(feature)
             if semantic_kind is not None:
                 self.semantic_regions.append(
                     SemanticRegion(
@@ -139,75 +147,6 @@ class RegionMap:
 
         self._rebuild_spatial_index()
 
-    def serialize_footprints(self, path) -> None:
-        footprints = self.footprint_index.footprints
-        centers = np.zeros((len(footprints), 2), dtype=np.float64)
-        radii = np.zeros((len(footprints),), dtype=np.float64)
-        yaws = np.zeros((len(footprints),), dtype=np.float64)
-        box_sizes = np.zeros((len(footprints), 2), dtype=np.float64)
-        has_box = np.zeros((len(footprints),), dtype=bool)
-        for idx, footprint in enumerate(footprints):
-            centers[idx] = footprint.center
-            radii[idx] = footprint.radius
-            yaws[idx] = footprint.yaw
-            if footprint.box_size is not None:
-                box_sizes[idx] = footprint.box_size
-                has_box[idx] = True
-        labels = np.asarray(
-            [footprint.label for footprint in footprints], dtype=np.str_
-        )
-        np.savez_compressed(
-            path,
-            version=np.array([1], dtype=np.int32),
-            grid_size=np.array(
-                [self.footprint_index.grid_size], dtype=np.int32
-            ),
-            bounds_min=self.generic_region.bounds_min,
-            bounds_max=self.generic_region.bounds_max,
-            centers=centers,
-            radii=radii,
-            yaws=yaws,
-            box_sizes=box_sizes,
-            has_box=has_box,
-            labels=labels,
-        )
-
-    def load_footprints(self, path) -> None:
-        with np.load(path, allow_pickle=False) as data:
-            version = int(data["version"][0])
-            if version != 1:
-                raise ValueError(
-                    f"unsupported footprint cache version: {version}"
-                )
-            grid_size = int(data["grid_size"][0])
-            bounds = (
-                np.asarray(data["bounds_min"], dtype=np.float64),
-                np.asarray(data["bounds_max"], dtype=np.float64),
-            )
-            index = MeshFootprintIndex(bounds, grid_size)
-            centers = np.asarray(data["centers"], dtype=np.float64)
-            radii = np.asarray(data["radii"], dtype=np.float64)
-            yaws = np.asarray(data["yaws"], dtype=np.float64)
-            box_sizes = np.asarray(data["box_sizes"], dtype=np.float64)
-            has_box = np.asarray(data["has_box"], dtype=bool)
-            labels = np.asarray(data["labels"], dtype=np.str_)
-            for idx, label in enumerate(labels):
-                index.insert(
-                    MeshFootprint(
-                        label=str(label),
-                        center=centers[idx].copy(),
-                        radius=float(radii[idx]),
-                        yaw=float(yaws[idx]),
-                        box_size=(
-                            box_sizes[idx].copy()
-                            if bool(has_box[idx])
-                            else None
-                        ),
-                    )
-                )
-            index.validate()
-            self.footprint_index = index
-
     def _rebuild_spatial_index(self) -> None:
         """Indexes the semantic regions for the exclusion queries; after any
         change to them."""
@@ -217,6 +156,43 @@ class RegionMap:
         }
         self._selections: dict[tuple, np.ndarray] = {}
         self._clip = _region_index([self.generic_region])
+
+    def __fingerprint__(self):
+        return (self.generic_region, self.semantic_regions)
+
+    def window(self, lo: np.ndarray, hi: np.ndarray) -> RegionMap:
+        """The map of the regions whose ground (a line's with its buffer)
+        reaches box [`lo`, `hi`]; regions without geometry stay. Keeps the
+        generic region."""
+        local = RegionMap.__new__(RegionMap)
+        local.frame = self.frame
+        local.cfg = self.cfg
+        local.generic_region = self.generic_region
+        local.semantic_regions = []
+        for semantic in self.semantic_regions:
+            shape = _shape(semantic)
+            if shape is None or (
+                shape.shape[0] > 0
+                and _boxes_overlap(
+                    semantic.bounds_min, semantic.bounds_max, lo, hi
+                )
+            ):
+                local.semantic_regions.append(semantic)
+        local._rebuild_spatial_index()
+        return local
+
+    def kinds_within(self, lo: np.ndarray, hi: np.ndarray) -> set[str]:
+        """The kinds of the regions whose ring or centre line reaches box
+        [`lo`, `hi`], and of those without geometry."""
+        kinds = set()
+        for semantic in self.semantic_regions:
+            shape = _shape(semantic)
+            if shape is None or (
+                shape.shape[0] > 0
+                and _boxes_overlap(shape.min(axis=0), shape.max(axis=0), lo, hi)
+            ):
+                kinds.add(semantic.kind)
+        return kinds
 
     def _shape_of(self, region: SemanticRegion) -> tuple[RegionIndex, int]:
         if region is self.generic_region:

@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from engine.location.local_frame import LocalFrame
+from engine.location.local_frame import Frame
 from engine.planar import Area, Lines
 from engine.utils.serialization import F32, F64, I32, U8, Serialization
 
@@ -78,12 +78,13 @@ _STYLE_SURFACE = {
 @dataclass(frozen=True)
 class RoadPayload:
     payload_version: I32
-    # The unit direction from the planet's centre to the anchor.
+    # The anchor, as the surface drawing it keys planes: on a planet the
+    # unit direction from its centre, on a landscape its point at height 0.
     anchor_x: F64
     anchor_y: F64
     anchor_z: F64
-    # x, y on the anchor's tangent plane and the height above the sphere,
-    # per vertex.
+    # x, y on the anchor's tangent plane and the height above the datum
+    # (sphere or landscape plane), per vertex.
     vertices: list[F32]
     # Three vertex indices per triangle, counterclockwise seen from above.
     triangles: list[I32]
@@ -95,39 +96,6 @@ class RoadPayload:
     line_sizes: list[I32]
     line_kinds: list[U8]
     line_alongs: list[F32]
-
-
-def _tangent_basis(up: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """road_mesh.cpp's plane: east the z axis cross up, north up cross east."""
-    east = np.cross(np.array([0.0, 0.0, 1.0]), up)
-    if np.linalg.norm(east) < 1e-12:
-        east = np.array([1.0, 0.0, 0.0])
-    east = east / np.linalg.norm(east)
-    return east, np.cross(up, east)
-
-
-def local_directions(frame: LocalFrame, en: np.ndarray) -> np.ndarray:
-    """The exact inverse of `LocalFrame.to_local`: unit directions from the
-    planet's centre."""
-    r = frame.radius_m
-    height = np.sqrt(r * r - np.sum(en * en, axis=1))
-    points = en @ frame.basis[:, :2].T + height[:, None] * frame.up
-    return points / r
-
-
-class _Plane:
-    """A site anchor's tangent plane, which its points are sent on."""
-
-    def __init__(self, frame: LocalFrame, anchor: np.ndarray):
-        self._frame = frame
-        self.up = local_directions(frame, anchor.reshape(1, 2))[0]
-        self.east, self.north = _tangent_basis(self.up)
-
-    def points(self, en: np.ndarray) -> np.ndarray:
-        d = local_directions(self._frame, en)
-        q = d / (d @ self.up)[:, None] - self.up
-        r = self._frame.radius_m
-        return np.column_stack([r * (q @ self.east), r * (q @ self.north)])
 
 
 def _lines(lines: Lines) -> list[np.ndarray]:
@@ -167,7 +135,7 @@ def _along_of(
 
 def road_sites(
     areas: RoadAreas,
-    frame: LocalFrame,
+    frame: Frame,
     owned: np.ndarray | None,
     base: Callable[[np.ndarray], np.ndarray],
 ) -> list[PlacedMesh]:
@@ -179,7 +147,7 @@ def road_sites(
 
 def sites_of(
     queries: list[tuple[RoadAreas, np.ndarray | None]],
-    frame: LocalFrame,
+    frame: Frame,
     base: Callable[[np.ndarray], np.ndarray],
 ) -> list[list[PlacedMesh]]:
     """`road_sites` per (areas, owned), every site's heights read at once:
@@ -272,7 +240,7 @@ class LeafRoads:
     the region's without roads attached."""
 
     network: RoadNetwork
-    frame: LocalFrame
+    frame: Frame
     fields: SurfaceFields
     meshes: bool
 
@@ -456,10 +424,10 @@ def _bind_heights(pieces: list[_Welded], base) -> None:
 
 
 def _payload(
-    frame: LocalFrame, anchor: np.ndarray, welded: list[_Welded]
+    frame: Frame, anchor: np.ndarray, welded: list[_Welded]
 ) -> RoadPayload:
     """One site's payload of its layers' chunks."""
-    plane = _Plane(frame, anchor)
+    plane = frame.site_plane(anchor)
     vertices, triangles, surfaces, lines, line_points = [], [], [], [], []
     for w in welded:
         triangles += [len(vertices) // 3 + i for i in w.triangles]
@@ -482,9 +450,9 @@ def _payload(
         lines += w.chunk.lines
     return RoadPayload(
         payload_version=ROAD_PAYLOAD_VERSION,
-        anchor_x=float(plane.up[0]),
-        anchor_y=float(plane.up[1]),
-        anchor_z=float(plane.up[2]),
+        anchor_x=float(plane.anchor[0]),
+        anchor_y=float(plane.anchor[1]),
+        anchor_z=float(plane.anchor[2]),
         vertices=vertices,
         triangles=triangles,
         surfaces=surfaces,

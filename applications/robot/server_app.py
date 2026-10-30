@@ -30,7 +30,7 @@ from engine.pcg.domains.planet import PlanetDomain
 from engine.render.camera import CVCamera
 from engine.scene.landscape import PointsCloud
 from engine.scene.planet import Planet, TileIndex
-from engine.scene.planet_sink import PlanetSink, partition_of
+from engine.scene.tile_sink import TileSink, partition_of
 from engine.system import Clock, System
 from engine.utils.transform import Transform3D
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -744,7 +744,7 @@ class VisionSystem(System):
             f"[osm] tile {cache_key} -> {len(result.features)} features "
             f"({'cached' if result.was_cached else 'fetched'})"
         )
-        sink = PlanetSink(
+        sink = TileSink(
             self.planet,
             self.pcg_world.domain,
             result.features,

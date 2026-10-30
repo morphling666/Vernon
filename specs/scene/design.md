@@ -133,13 +133,61 @@ The three planned slices (proxies, mesh records, material records) landed
 together, since the bridge served all three and keeping it for one slice
 would have meant porting it twice.
 
+## Tile worlds (engine/scene/world.py, procedual_generator/landscape.h)
+
+`Planet` and `FlatWorld` are two `TileWorld`s: the OSM bake, region cache,
+footprint caches, payload serialization and ancestor bakes are written once
+in the base, and each world gives its frame, `Tile`, native commit, storage
+folder and pcg domain mapping. `TileIndex.fid` is the chart: the cube face
+on a planet, always 0 flat.
+- Native records are shared too: `PyTerrainRecords` holds the mesh, spawn
+  field and tile data submission, and `PyPlanet` and `PyLandscape` add only
+  their commit. The flat commit returns the touched leaves as
+  `(0, lod, u, v)` so the Python side handles both alike.
+- Spawn fields are stored by `SpawnFieldStore`, which both `Planet` and
+  `Landscape` own. A field is written once under `spawn_fields/` and listed
+  on every leaf it touches, ids persisting across sessions. Before it,
+  `Landscape` had no spawn fields, so flat dressing could not commit.
+- Storage folders differ (`face{f}` and `surface{f}`), so a planet and a
+  flat world can share a storage root without colliding.
+- **A tile's meshes and field ids are ordered containers** (`std::map`,
+  `std::set`). The tile cache writes every tile it evicts, keeping memory
+  bounded at Earth scale, and a tile read back held its hash map in another
+  order, so an unchanged tile re-saved to different bytes and viewing baked
+  terrain rewrote it. Ordering lives in the tile, not the serializer, as
+  `BTreeMap` does in Rust: the serializer writes containers as iterated. A
+  tile holds at most 2000 meshes, so tree lookups cost little; a dense
+  per-cell array would not do, as a leaf has 65536 cells.
+
+## Dressed tiles (scene/dressed_tiles.h, scene/terrain_surface.h)
+
+`PlanetActor` and `LandscapeActor` draw tiles, sites, buildings, kit
+modules, roads, railings, decks and ground cover through one
+`DressedTiles`, over a `TerrainSource` (the world's tiles, spawn fields and
+ground height) and its `TerrainSurface` (the datum's geometry).
+- **A surface is geometry only.** A foot is a datum point: the unit
+  direction on a `SphereSurface`, (x, y, 0) on a `PlaneSurface`. Up, the
+  east-north-up axes, lifting by a height, a chart's foot at face coordinates
+  and the tile under a foot are all the dressing asks, so it never branches
+  on the world. The sphere's arithmetic is the old actor's, operation for
+  operation, so planet drawing stayed pixel-identical apart from wind and
+  water animation.
+- **Road planes are keyed by the payload anchor**, which the surface
+  validates (`anchorPlane`): a unit direction on the sphere, a point inside
+  the landscape with z 0 on the plane. A plane point goes to its foot by
+  `planeFoot`, so planes anchored apart meet exactly on both.
+- **`setFrame(basis, origin)`** maps surface points into the root's space
+  as basis^T (p - origin): the anchor's ENU frame for a planet, identity for
+  a landscape, whose tiles are already in its parent's space.
+
 ## Planet actor
 
 `PlanetActor` (`scene/planet_actor.h`) mirrors a `Planet`'s selected terrain
 tiles and their PCG site meshes into a world. Each `update` selects tiles
 around the anchor, for a `TerrainCamera` (`regionSelection`) or as a given
 list, bakes ancestors, destroys tiles no longer selected with their sites,
-and rebuilds new tiles and tiles whose version changed.
+and rebuilds new tiles and tiles whose version changed. `LandscapeActor`
+does the same for a `Landscape`, its chart 0.
 
 - **The camera is a plain value**, a rigid pose in the anchor's
   east-north-up frame with its lens and image size, so tile selection

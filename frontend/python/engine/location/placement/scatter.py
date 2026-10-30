@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -17,11 +18,12 @@ from engine.location.placement.models import (
     SemanticKind,
     SemanticRegion,
 )
-from engine.location.placement.region_map import RegionMap
-from engine.location.placement.registries import (
-    get_boundary_rules,
-    get_region_rules,
+from engine.location.placement.occupancy import (
+    Claims,
+    Occupancy,
+    empty_occupancy,
 )
+from engine.location.placement.region_map import RegionMap
 from engine.pcg.module import Module
 
 
@@ -84,141 +86,237 @@ def _budgeted_semantic_regions(
     ]
 
 
+@dataclass
+class Placed:
+    meshes: list[PlacedMesh]
+    spawn_fields: list[RuntimeSpawnField]
+    # `reserved` and then every placed mesh's footprint, in placement order;
+    # runtime spawns keep clear of them.
+    occupancy: Occupancy
+
+
+@dataclass
+class Stage:
+    """What a placement stage placed, and the occupancy after it."""
+
+    meshes: list[PlacedMesh]
+    spawn_fields: list[RuntimeSpawnField]
+    occupancy: Occupancy
+
+
+@dataclass
+class Gardens:
+    """The houses among `buildings` with their lots, the infill `houses`,
+    and the occupancy after both."""
+
+    buildings: list[PlacedMesh]
+    houses: list[PlacedMesh]
+    occupancy: Occupancy
+
+
+def _context(
+    region: RegionMap, cfg: PlacementConfig, claims: Claims
+) -> PlacementContext:
+    generic = region.generic_region
+    return PlacementContext(
+        region,
+        cfg,
+        clip_bounds=(generic.bounds_min, generic.bounds_max),
+        claims=claims,
+    )
+
+
+class AreaBudgets(Module):
+    """`budget` meshes shared among `regions` by area."""
+
+    def forward(self, regions: list[SemanticRegion], budget: int) -> list[int]:
+        return _area_mesh_budgets(regions, budget)
+
+
+class Buildings(Module):
+    """Traced OSM buildings, up to `budget` and `cfg.max_buildings`."""
+
+    def __init__(self, cfg: PlacementConfig):
+        self.cfg = cfg
+
+    def forward(
+        self, region: RegionMap, occupancy: Occupancy, budget: int
+    ) -> Stage:
+        rule = self.cfg.rules.region.get(SemanticKind.BUILDING)
+        claims = occupancy.open(min(budget, self.cfg.max_buildings))
+        ctx = _context(region, self.cfg, claims)
+        meshes: list[PlacedMesh] = []
+        if rule is not None:
+            for semantic in region.semantic_regions:
+                if claims.full:
+                    break
+                if semantic.kind == SemanticKind.BUILDING:
+                    meshes.extend(rule.place(ctx, semantic)[0])
+        return Stage(meshes, [], claims.close())
+
+
+class Lots(Module):
+    """Gardens for the houses among `buildings`, then houses with gardens
+    along empty residential streets, up to `cfg.max_infill_houses`. Lots
+    wait for every traced building, so they never keep one out."""
+
+    def __init__(self, cfg: PlacementConfig):
+        self.cfg = cfg
+
+    def forward(
+        self,
+        region: RegionMap,
+        buildings: list[PlacedMesh],
+        occupancy: Occupancy,
+    ) -> Gardens:
+        claims = occupancy.open(self.cfg.max_infill_houses)
+        planner = LotPlanner(_context(region, self.cfg, claims))
+        buildings = [planner.plan(mesh) for mesh in buildings]
+        houses = (
+            infill_residential_houses(planner.ctx, planner)
+            if SemanticKind.BUILDING in self.cfg.rules.region
+            else []
+        )
+        return Gardens(buildings, houses, claims.close())
+
+
+class Regions(Module):
+    """Each region's rule, within the region's area share of `budget`."""
+
+    def __init__(self, cfg: PlacementConfig):
+        self.cfg = cfg
+        self.budgets = AreaBudgets()
+
+    def forward(
+        self, region: RegionMap, occupancy: Occupancy, budget: int
+    ) -> Stage:
+        rules = self.cfg.rules.region
+        budgeted = _budgeted_semantic_regions(region, rules)
+        shares = {
+            semantic.feature.osm_id: share
+            for share, semantic in zip(
+                self.budgets(budgeted, max(budget, 0)), budgeted, strict=True
+            )
+        }
+        meshes: list[PlacedMesh] = []
+        spawn_fields: list[RuntimeSpawnField] = []
+        for semantic in region.semantic_regions:
+            if semantic.kind == SemanticKind.BUILDING:
+                continue
+            rule = rules.get(semantic.kind)
+            if rule is None:
+                continue
+            share = shares.get(semantic.feature.osm_id)
+            left = budget - len(meshes)
+            claims = occupancy.open(left if share is None else min(share, left))
+            placed, fields = rule.place(
+                _context(region, self.cfg, claims), semantic, share
+            )
+            occupancy = claims.close()
+            meshes.extend(placed)
+            spawn_fields.extend(fields)
+            if len(meshes) >= budget:
+                break
+        return Stage(meshes, spawn_fields, occupancy)
+
+
+class Boundaries(Module):
+    """Bands along region edges by their kinds' boundary rules, up to
+    `budget`."""
+
+    def __init__(self, cfg: PlacementConfig):
+        self.cfg = cfg
+
+    def forward(
+        self, region: RegionMap, occupancy: Occupancy, budget: int
+    ) -> Stage:
+        rules = self.cfg.rules.boundary
+        meshes: list[PlacedMesh] = []
+        spawn_fields: list[RuntimeSpawnField] = []
+        for semantic in region.semantic_regions:
+            if len(meshes) >= budget:
+                break
+            rule = rules.get(semantic.kind)
+            if rule is None:
+                continue
+            claims = occupancy.open(budget - len(meshes))
+            placed, fields = rule.place(
+                _context(region, self.cfg, claims), semantic
+            )
+            occupancy = claims.close()
+            meshes.extend(placed)
+            spawn_fields.extend(fields)
+        return Stage(meshes, spawn_fields, occupancy)
+
+
+class Fill(Module):
+    """The generic rule over the whole region, up to `budget`."""
+
+    def __init__(self, cfg: PlacementConfig):
+        self.cfg = cfg
+
+    def forward(
+        self, region: RegionMap, occupancy: Occupancy, budget: int
+    ) -> Stage:
+        rule = self.cfg.rules.region.get(GENERIC_REGION)
+        if rule is None or budget <= 0:
+            return Stage([], [], occupancy)
+        claims = occupancy.open(budget)
+        meshes, spawn_fields = rule.place(
+            _context(region, self.cfg, claims), region.generic_region, budget
+        )
+        return Stage(meshes, spawn_fields, claims.close())
+
+
 class Placement(Module):
     """A region's meshes and spawn fields from its rules, in visual priority
     order: traced buildings, gardens and infill houses, region rules within
-    their area budgets, boundaries, then the generic fill.
+    their area budgets, boundaries, then the generic fill. Each stage keeps
+    clear of the occupancy the one before returns, starting from the
+    `reserved` footprints (pcg structures).
 
-    `reserved` footprints (pcg structures) are registered before any rule
-    runs, so every mesh keeps clear of them. Placed footprints are recorded
-    in the region's `footprint_index`, which the runtime spawns read back.
+    Buildings, region rules and boundaries share `cfg.max_region_meshes`;
+    the fill has `cfg.max_fill_meshes` and infill houses their own cap.
     """
 
-    def __init__(
-        self,
-        cfg: PlacementConfig,
-        region_rules: dict | None = None,
-        boundary_rules: dict | None = None,
-    ):
+    def __init__(self, cfg: PlacementConfig):
         self.cfg = cfg
-        self.region_rules = (
-            get_region_rules() if region_rules is None else region_rules
-        )
-        self.boundary_rules = (
-            get_boundary_rules() if boundary_rules is None else boundary_rules
-        )
+        self.buildings = Buildings(cfg)
+        self.lots = Lots(cfg)
+        self.regions = Regions(cfg)
+        self.boundaries = Boundaries(cfg)
+        self.fill = Fill(cfg)
 
     def forward(
         self, region: RegionMap, reserved: Sequence[MeshFootprint] = ()
-    ) -> tuple[list[PlacedMesh], list[RuntimeSpawnField]]:
-        return _place(
-            region, self.cfg, self.region_rules, self.boundary_rules, reserved
+    ) -> Placed:
+        cap = max(int(self.cfg.max_region_meshes), 0)
+        occupancy = empty_occupancy(region).claimed(reserved)
+        buildings = self.buildings(region, occupancy, cap)
+        gardens = self.lots(region, buildings.meshes, buildings.occupancy)
+        cap -= len(gardens.buildings)
+        regions = self.regions(region, gardens.occupancy, cap)
+        cap -= len(regions.meshes)
+        boundaries = self.boundaries(region, regions.occupancy, cap)
+        fill = self.fill(
+            region,
+            boundaries.occupancy,
+            max(int(self.cfg.max_fill_meshes), 0),
         )
-
-
-def _place(
-    region: RegionMap,
-    cfg: PlacementConfig,
-    region_rules: dict,
-    boundary_rules: dict,
-    reserved: Sequence[MeshFootprint],
-) -> tuple[list[PlacedMesh], list[RuntimeSpawnField]]:
-    generic_region = region.generic_region
-    clip_bounds = (generic_region.bounds_min, generic_region.bounds_max)
-    region_mesh_cap = max(int(cfg.max_region_meshes), 0)
-    fill_mesh_cap = max(int(cfg.max_fill_meshes), 0)
-    meshes: list[PlacedMesh] = []
-    spawn_fields = []
-    ctx = PlacementContext(
-        region,
-        cfg,
-        clip_bounds=clip_bounds,
-    )
-    for footprint in reserved:
-        ctx.footprint_index.insert(footprint)
-
-    building_count = 0
-    building_rule = region_rules.get(SemanticKind.BUILDING)
-    if building_rule is not None and region_mesh_cap > 0:
-        for semantic in region.semantic_regions:
-            if semantic.kind != SemanticKind.BUILDING:
-                continue
-            if building_count >= cfg.max_buildings:
-                break
-            new_buildings, _ = building_rule.place(ctx, semantic)
-            building_count += sum(
-                1 for mesh in new_buildings if mesh.label == "building"
-            )
-            meshes.extend(new_buildings)
-            if len(meshes) >= region_mesh_cap:
-                meshes = meshes[:region_mesh_cap]
-                break
-
-    # Gardens, then houses along empty residential streets, before any scatter
-    # so it keeps out of both; lots wait for every traced building so they
-    # never keep one out.
-    lots = LotPlanner(ctx)
-    meshes = [lots.plan(mesh) for mesh in meshes]
-    infill = (
-        infill_residential_houses(ctx, lots, cfg.max_infill_houses)
-        if building_rule is not None
-        else []
-    )
-
-    remaining_region_budget = max(region_mesh_cap - len(meshes), 0)
-    budgeted_regions = _budgeted_semantic_regions(region, region_rules)
-    region_budgets = _area_mesh_budgets(
-        budgeted_regions, remaining_region_budget
-    )
-    region_budget_by_osm_id = {
-        semantic.feature.osm_id: budget
-        for budget, semantic in zip(
-            region_budgets, budgeted_regions, strict=True
+        meshes = [
+            *gardens.buildings,
+            *regions.meshes,
+            *boundaries.meshes,
+            *fill.meshes,
+            *gardens.houses,
+        ]
+        road_starts, road_ends, _ = region.line_segments(SemanticKind.ROAD)
+        return Placed(
+            grow_scattered_houses(meshes, road_starts, road_ends),
+            [
+                *regions.spawn_fields,
+                *boundaries.spawn_fields,
+                *fill.spawn_fields,
+            ],
+            fill.occupancy,
         )
-    }
-
-    for semantic in region.semantic_regions:
-        if semantic.kind == SemanticKind.BUILDING:
-            continue
-        rule = region_rules.get(semantic.kind)
-        if rule is None:
-            continue
-        region_budget = region_budget_by_osm_id.get(semantic.feature.osm_id)
-        new_region_meshes, new_spawn_fields = rule.place(
-            ctx, semantic, region_budget
-        )
-        spawn_fields.extend(new_spawn_fields)
-        if region_budget is not None:
-            new_region_meshes = new_region_meshes[:region_budget]
-        meshes.extend(new_region_meshes)
-        if len(meshes) >= region_mesh_cap:
-            meshes = meshes[:region_mesh_cap]
-            break
-
-    if len(meshes) < region_mesh_cap:
-        for semantic in region.semantic_regions:
-            rule = boundary_rules.get(semantic.kind)
-            if rule is None:
-                continue
-            new_meshes, new_spawn_fields = rule.place(ctx, semantic)
-            spawn_fields.extend(new_spawn_fields)
-            meshes.extend(new_meshes)
-            if len(meshes) >= region_mesh_cap:
-                meshes = meshes[:region_mesh_cap]
-                break
-
-    generic_rule = region_rules.get(GENERIC_REGION)
-    if generic_rule is not None and fill_mesh_cap > 0:
-        new_meshes, new_spawn_fields = generic_rule.place(
-            ctx, region.generic_region, fill_mesh_cap
-        )
-        spawn_fields.extend(new_spawn_fields)
-        meshes.extend(new_meshes)
-        total_cap = region_mesh_cap + fill_mesh_cap
-        if len(meshes) > total_cap:
-            meshes = meshes[:total_cap]
-    meshes.extend(infill)
-
-    road_starts, road_ends, _ = region.line_segments(SemanticKind.ROAD)
-    meshes = grow_scattered_houses(meshes, road_starts, road_ends)
-    return meshes, spawn_fields

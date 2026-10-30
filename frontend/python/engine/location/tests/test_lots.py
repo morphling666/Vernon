@@ -5,7 +5,7 @@ import struct
 import numpy as np
 from engine.location.local_frame import EARTH_RADIUS_M, LocalFrame
 from engine.location.osm_gis import GISFeature, GlobalPosition
-from engine.location.placement import PlacementConfig, scatter_region
+from engine.location.placement import scatter_region
 from engine.location.placement.buildings import BUILDING_ARCHETYPE, BuildingKind
 from engine.location.placement.footprint import footprints_overlap
 from engine.location.placement.lots import (
@@ -18,6 +18,7 @@ from engine.location.placement.lots import (
     front_side,
 )
 from engine.location.placement.models import GENERIC_REGION, SemanticRegion
+from engine.location.testing import content_config
 from engine.utils.serialization import Serialization
 
 _FRAME = LocalFrame(GlobalPosition(30.0, 120.0, 0.0), EARTH_RADIUS_M)
@@ -58,7 +59,9 @@ def _scatter(features, cfg=None):
         GISFeature(GENERIC_REGION, "synthetic", 0, {}, "polygon", []),
         ring=ring,
     )
-    return scatter_region(features, _FRAME, cfg, generic_region=generic)
+    return scatter_region(
+        features, _FRAME, cfg or content_config(), generic_region=generic
+    )
 
 
 def _houses(result):
@@ -136,7 +139,7 @@ def test_houses_get_lots_clear_of_the_road_and_each_other_and_the_payload_carrie
         )
         for i in range(5)
     ]
-    traced_only = PlacementConfig()
+    traced_only = content_config()
     traced_only.max_infill_houses = 0
     result = _scatter([residential, road, *houses], traced_only)
     traced = _houses(result)
@@ -245,7 +248,7 @@ def test_empty_residential_streets_fill_with_houses_facing_them():
             assert not footprints_overlap(lots[i], lots[j])
     assert not any(m.label == "simple_cottage" for m in result.meshes)
 
-    capped = PlacementConfig()
+    capped = content_config()
     capped.max_infill_houses = 3
     assert (
         len(

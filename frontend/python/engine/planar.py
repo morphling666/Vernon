@@ -8,4 +8,7 @@ RoadLayer = libvcore.planar.RoadLayer
 RoadPlan = libvcore.planar.RoadPlan
 simplify = libvcore.planar.simplify
 
+# An area's content for pcg fingerprints (engine.pcg.content).
+Area.__fingerprint__ = lambda self: self.rings()
+
 __all__ = ["Area", "Lines", "RoadLayer", "RoadPlan", "simplify"]

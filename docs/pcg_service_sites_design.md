@@ -473,8 +473,8 @@ Guarantees:
   is emitted exactly once world-wide.
 - P also returns the halo sites: neighbors' sites whose footprint reaches
   within `r` of P. They are bit-identical to the neighbors' own results. P
-  reserves their footprints in its own `PlacementContext`, so L3 dressing
-  never overlaps a neighbor's site across the border.
+  reserves their footprints in the occupancy its placement starts from, so
+  L3 dressing never overlaps a neighbor's site across the border.
 - Overrides apply last, in a fixed order: aliases (published key), then
   remove, then move (≤ `max_move_m`). Emission uses the final position.
 
@@ -553,8 +553,8 @@ bake_partition(world, partition):
   sink.commit(partition, manifest)        # manifest written last, as today's marker
 ```
 
-Ordering constraint: structure reservations must enter `PlacementContext`
-before any L3 rule runs. Otherwise dressing can occupy the only valid site
+Ordering constraint: structure reservations must be in the occupancy
+placement starts from, before any L3 rule runs. Otherwise dressing can occupy the only valid site
 spot.
 
 **Sinks:**
@@ -717,7 +717,8 @@ Rendering uses Pillow.
   (pytest).
 - **App tests:**
   - world and spec YAML validate against their schemas;
-  - every `footprint_label` exists in `placement_assets.yaml`;
+  - every `footprint_label` exists in the robot's
+    `assets/placement/assets.yaml`;
   - residential polygons yield no shopkeepers;
   - payloads round-trip through serialization.
 
@@ -958,8 +959,8 @@ gate.
     manifest), `FootprintRealizer`, and `verify_recompute`.
     `BakeSink.reserve` carries structure footprints. `scatter_region(...,
     reserved=)` registers them before any L3 rule runs.
-  - `scene/planet_sink.py`: `PlanetSink` converts records into the tile's
-    `Planet.local_frame` and commits through `place_osm_region(structures=,
+  - `scene/tile_sink.py`: `TileSink` converts records into the tile's
+    `local_frame` of a `TileWorld` (`Planet` or `FlatWorld`) and commits through `place_osm_region(structures=,
     reserved=)`. The manifest JSON is the bake marker, stored under
     `terrain_data/pcg_manifests/`.
   - One projection: `location/local_frame.py` (sphere tangent plane, 6371 km)

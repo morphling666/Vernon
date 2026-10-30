@@ -8,7 +8,6 @@ from pathlib import Path
 
 import yaml
 from engine.location.osm_source import register_osm_sources
-from engine.location.placement import PlacementConfig
 from engine.pcg.bake import SiteRealizer
 from engine.pcg.graphs import (
     CellsMemo,
@@ -18,6 +17,8 @@ from engine.pcg.graphs import (
 )
 from engine.pcg.overrides import load_overrides
 from engine.pcg.world import World, WorldFactories, parse_world
+
+from placement_content import PLACEMENT_ASSETS, load_placement_content
 
 from .payloads import load_npc_definition, register_site_payloads
 from .realizers import SERVICE_NPC, ServiceNpcRealizer
@@ -48,7 +49,7 @@ def load_world_config(
 
 def check_content(spec: SitesSpec) -> None:
     """Every kind's realizer, structure asset and NPC definition exists."""
-    assets = PlacementConfig().theme_library.assets
+    assets = load_placement_content().theme_library.assets
     errors = []
     for site in spec.sites:
         if site.realizer != SERVICE_NPC:
@@ -57,7 +58,7 @@ def check_content(spec: SitesSpec) -> None:
         if site.footprint_label and site.footprint_label not in assets:
             errors.append(
                 f"{site.kind}: footprint_label {site.footprint_label!r} is "
-                "not in placement_assets.yaml"
+                f"not in {PLACEMENT_ASSETS}"
             )
         for key in ("service", "npc"):
             if key not in site.params:

@@ -263,9 +263,9 @@
 # # 断开连接
 # p.disconnect()
 
+
 import pybullet as p
 import pybullet_data
-import time
 
 # 初始化物理引擎
 p.connect(p.GUI)
@@ -276,9 +276,12 @@ p.setPhysicsEngineParameter(deterministicOverlappingPairs=1)
 # 加载地面和机器人
 p.setGravity(0, 0, -9.8)
 plane_id = p.loadURDF("plane.urdf")
-robot_id = p.loadURDF("laikago/laikago.urdf", [0, 0, 0.5],
-                      p.getQuaternionFromEuler([0, 0, 0]),
-                      flags=p.URDF_USE_INERTIA_FROM_FILE)
+robot_id = p.loadURDF(
+    "laikago/laikago.urdf",
+    [0, 0, 0.5],
+    p.getQuaternionFromEuler([0, 0, 0]),
+    flags=p.URDF_USE_INERTIA_FROM_FILE,
+)
 
 # 初始化关节状态
 num_joints = p.getNumJoints(robot_id)
@@ -299,10 +302,12 @@ joint_velocities = [
 joint_accelerations = [0.0] * num_joints
 
 # 构造完整状态向量
-full_positions = list(base_position) + list(
-    base_orientation_euler) + joint_positions
-full_velocities = list(base_linear_velocity) + list(
-    base_angular_velocity) + joint_velocities
+full_positions = (
+    list(base_position) + list(base_orientation_euler) + joint_positions
+)
+full_velocities = (
+    list(base_linear_velocity) + list(base_angular_velocity) + joint_velocities
+)
 full_accelerations = [0.0] * len(full_positions)
 
 # 调试输入
@@ -312,8 +317,9 @@ print(f"Full Accelerations: {full_accelerations}")
 
 # 调用逆动力学
 try:
-    Cterm = p.calculateInverseDynamics(robot_id, joint_positions,
-                                       joint_velocities, joint_accelerations)
+    Cterm = p.calculateInverseDynamics(
+        robot_id, joint_positions, joint_velocities, joint_accelerations
+    )
     print("逆动力学计算成功！")
     print("关节力矩:", Cterm)
 except Exception as e:

@@ -269,19 +269,17 @@ NB_MODULE(libvcore, m) {
         .def("degreeOfFreedom", &vn::PyRobot::degreeOfFreedom)
         .def("configLength", &vn::PyRobot::configLength)
         .def("computeJointTorqueRegressor", &vn::PyRobot::computeJointTorqueRegressor);
-    nb::class_<vn::PyPlanet>(m, "PyPlanet")
-        .def(nb::init<vn::f64, vn::u32, vn::u32, std::string>())
-        .def("addPointsCloud", &vn::PyPlanet::addPointsCloud)
-        .def("addMesh", &vn::PyPlanet::addMesh)
+    nb::class_<vn::PyTerrainRecords>(m, "PyTerrainRecords")
+        .def("addMesh", &vn::PyTerrainRecords::addMesh)
         .def("addMeshWithPayload",
-             [](vn::PyPlanet &planet, const std::string &label, const std::string &archetype,
+             [](vn::PyTerrainRecords &records, const std::string &label, const std::string &archetype,
                 const Eigen::Ref<const Eigen::VectorXd> &center, vn::f64 size_scale, vn::f64 yaw,
                 const nb::bytes &payload) {
-                 planet.addMeshWithPayload(label, archetype, center, size_scale, yaw,
-                                           std::string(payload.c_str(), payload.size()));
+                 records.addMeshWithPayload(label, archetype, center, size_scale, yaw,
+                                            std::string(payload.c_str(), payload.size()));
              })
         .def("addSpawnField",
-             [](vn::PyPlanet &planet, const std::string &category, const std::string &region_kind,
+             [](vn::PyTerrainRecords &records, const std::string &category, const std::string &region_kind,
                 const Eigen::Ref<const Eigen::MatrixXd> &points, vn::f64 radius_m, vn::u32 seed, vn::f64 density,
                 vn::i32 max_count, vn::f64 min_spacing,
                 const std::vector<std::tuple<std::string, vn::f64, vn::f64, vn::f64, std::string, nb::bytes>>
@@ -292,13 +290,20 @@ NB_MODULE(libvcore, m) {
                      types.emplace_back(label, weight, scale_min, scale_max, archetype,
                                         std::string(payload.c_str(), payload.size()));
                  }
-                 planet.addSpawnField(category, region_kind, points, radius_m, seed, density, max_count, min_spacing,
-                                      types);
+                 records.addSpawnField(category, region_kind, points, radius_m, seed, density, max_count, min_spacing,
+                                       types);
              })
-        .def("assignTileData", &vn::PyPlanet::assignTileData)
+        .def("assignTileData", &vn::PyTerrainRecords::assignTileData);
+    nb::class_<vn::PyPlanet, vn::PyTerrainRecords>(m, "PyPlanet")
+        .def(nb::init<vn::f64, vn::u32, vn::u32, std::string>())
+        .def("addPointsCloud", &vn::PyPlanet::addPointsCloud)
         .def("commit", &vn::PyPlanet::commit)
         .def("commitTile", &vn::PyPlanet::commitTile)
         .def("bakeAncestors", &vn::PyPlanet::bakeAncestors);
+    nb::class_<vn::PyLandscape, vn::PyTerrainRecords>(m, "PyLandscape")
+        .def(nb::init<vn::f64, vn::u32, vn::u32, std::string>())
+        .def("commit", &vn::PyLandscape::commit)
+        .def("bakeAncestors", &vn::PyLandscape::bakeAncestors);
     nb::class_<vn::PyGUI>(m, "PyGUI")
         .def(nb::init<>())
         .def("shouldClose", &vn::PyGUI::shouldClose)

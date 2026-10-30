@@ -1,39 +1,43 @@
 """Estimates base velocity for A1 robot from accelerometer readings."""
+
 import numpy as np
 from filterpy.kalman import KalmanFilter
+
 from motion_imitation.utilities.moving_window_filter import MovingWindowFilter
 
 
 class VelocityEstimator:
     """Estimates base velocity of A1 robot.
 
-  The velocity estimator consists of 2 parts:
-  1) A state estimator for CoM velocity.
+    The velocity estimator consists of 2 parts:
+    1) A state estimator for CoM velocity.
 
-  Two sources of information are used:
-  The integrated reading of accelerometer and the velocity estimation from
-  contact legs. The readings are fused together using a Kalman Filter.
+    Two sources of information are used:
+    The integrated reading of accelerometer and the velocity estimation from
+    contact legs. The readings are fused together using a Kalman Filter.
 
-  2) A moving average filter to smooth out velocity readings
-  """
+    2) A moving average filter to smooth out velocity readings
+    """
 
-    def __init__(self,
-                 robot,
-                 accelerometer_variance=0.1,
-                 sensor_variance=0.1,
-                 initial_variance=0.1,
-                 moving_window_filter_size=120):
+    def __init__(
+        self,
+        robot,
+        accelerometer_variance=0.1,
+        sensor_variance=0.1,
+        initial_variance=0.1,
+        moving_window_filter_size=120,
+    ):
         """Initiates the velocity estimator.
 
-    See filterpy documentation in the link below for more details.
-    https://filterpy.readthedocs.io/en/latest/kalman/KalmanFilter.html
+        See filterpy documentation in the link below for more details.
+        https://filterpy.readthedocs.io/en/latest/kalman/KalmanFilter.html
 
-    Args:
-      robot: the robot class for velocity estimation.
-      accelerometer_variance: noise estimation for accelerometer reading.
-      sensor_variance: noise estimation for motor velocity reading.
-      initial_covariance: covariance estimation of initial state.
-    """
+        Args:
+          robot: the robot class for velocity estimation.
+          accelerometer_variance: noise estimation for accelerometer reading.
+          sensor_variance: noise estimation for motor velocity reading.
+          initial_covariance: covariance estimation of initial state.
+        """
         self.robot = robot
 
         self.filter = KalmanFilter(dim_x=3, dim_z=3, dim_u=3)
@@ -49,11 +53,14 @@ class VelocityEstimator:
 
         self._window_size = moving_window_filter_size
         self.moving_window_filter_x = MovingWindowFilter(
-            window_size=self._window_size)
+            window_size=self._window_size
+        )
         self.moving_window_filter_y = MovingWindowFilter(
-            window_size=self._window_size)
+            window_size=self._window_size
+        )
         self.moving_window_filter_z = MovingWindowFilter(
-            window_size=self._window_size)
+            window_size=self._window_size
+        )
         self._estimated_velocity = np.zeros(3)
         self._last_timestamp = 0
 
@@ -61,19 +68,22 @@ class VelocityEstimator:
         self.filter.x = np.zeros(3)
         self.filter.P = np.eye(3) * self._initial_variance
         self.moving_window_filter_x = MovingWindowFilter(
-            window_size=self._window_size)
+            window_size=self._window_size
+        )
         self.moving_window_filter_y = MovingWindowFilter(
-            window_size=self._window_size)
+            window_size=self._window_size
+        )
         self.moving_window_filter_z = MovingWindowFilter(
-            window_size=self._window_size)
+            window_size=self._window_size
+        )
         self._last_timestamp = 0
 
     def _compute_delta_time(self, robot_state):
-        if self._last_timestamp == 0.:
+        if self._last_timestamp == 0.0:
             # First timestamp received, return an estimated delta_time.
             delta_time_s = self.robot.time_step
         else:
-            delta_time_s = (robot_state.tick - self._last_timestamp) / 1000.
+            delta_time_s = (robot_state.tick - self._last_timestamp) / 1000.0
         self._last_timestamp = robot_state.tick
         return delta_time_s
 
@@ -83,9 +93,10 @@ class VelocityEstimator:
         sensor_acc = np.array(robot_state.imu.accelerometer)
         base_orientation = self.robot.GetBaseOrientation()
         rot_mat = self.robot.pybullet_client.getMatrixFromQuaternion(
-            base_orientation)
+            base_orientation
+        )
         rot_mat = np.array(rot_mat).reshape((3, 3))
-        calibrated_acc = rot_mat.dot(sensor_acc) + np.array([0., 0., -9.8])
+        calibrated_acc = rot_mat.dot(sensor_acc) + np.array([0.0, 0.0, -9.8])
         self.filter.predict(u=calibrated_acc * delta_time_s)
 
         # Correct estimation using contact legs
@@ -95,13 +106,14 @@ class VelocityEstimator:
             if foot_contact[leg_id]:
                 jacobian = self.robot.ComputeJacobian(leg_id)
                 # Only pick the jacobian related to joint motors
-                joint_velocities = self.robot.motor_velocities[leg_id *
-                                                               3:(leg_id + 1) *
-                                                               3]
+                joint_velocities = self.robot.motor_velocities[
+                    leg_id * 3 : (leg_id + 1) * 3
+                ]
                 leg_velocity_in_base_frame = jacobian.dot(joint_velocities)
                 base_velocity_in_base_frame = -leg_velocity_in_base_frame[:3]
                 observed_velocities.append(
-                    rot_mat.dot(base_velocity_in_base_frame))
+                    rot_mat.dot(base_velocity_in_base_frame)
+                )
 
         if observed_velocities:
             observed_velocities = np.mean(observed_velocities, axis=0)

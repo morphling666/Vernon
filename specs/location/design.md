@@ -22,6 +22,45 @@
   footprint caches and cached region maps are then deterministic and share
   one frame; runtime code converts the user's lat/lon into that frame.
 
+## Frames and tiles (local_frame.py, placement/tiles.py)
+
+Dressing runs on planets and on flat terrain through two small interfaces,
+so no placement code branches on the world.
+- A `Frame` is what placement asks of a projection: `to_local` /
+  `to_latlon` for OSM features, `noise_coords(en)` for the relief and
+  vegetation noise, and `site_plane(anchor)` for road chunk vertices.
+  `LocalFrame` is the sphere's; `FlatFrame` is the flat world's.
+  - `noise_coords` returns `(space, x, y)`: the cube face and face meters on
+    a planet, chart 0 and landscape meters when flat. Noise keyed to them is
+    continuous across partitions in both worlds. On a planet it is computed
+    per face exactly as `base_relief` did, so planet tiles stayed bit for
+    bit.
+  - A road site on a planet is the tangent plane at its anchor
+    (road_mesh.cpp's basis); flat, it is the ground plane with z up.
+  - A site plane's `anchor` is what the payload sends and the native
+    `TerrainSurface` keys the plane by: the unit direction on a planet,
+    the point in the centered native `Landscape`'s meters (z 0) flat. A
+    flat anchor sent as (0, 0, 1) put every road at the landscape center.
+- Flat landscape meters run from the landscape's min corner, as pcg's
+  `FlatDomain` does; the native `Landscape` is centered, so `FlatWorld`
+  shifts by L/2 at the native boundary only.
+- A `FlatFrame` may carry a `LocalFrame` projection at a reference point so
+  OSM features load onto flat terrain. It is a tangent plane, so it holds
+  only near that point; without one, flat dressing runs on synthetic
+  features.
+- pcg's flat sources project lat/lon through the same tangent plane
+  (`FlatGeoReference`, `FlatOsm`), not an equirectangular map: the two
+  differ by ~0.4 m 2 km out at Shanghai's latitude, which would shift sites
+  off the roads the dressing lays. `FlatOsm` (flat_osm.py) lays real OSM
+  on a landscape from the planet tile store: it reads every lod-13 tile
+  under the landscape once, drops records reaching past it, and gives pcg
+  its features and each partition its records and neighbours' highways,
+  as the planet's tile cache does.
+- A `Tile` (`PlanetTile`, `FlatTile`) is a tile's grid: its ring, generic
+  region, leaves, leaf rings, leaf cell centers and leaf noise coordinates.
+  Subclasses give only `grid_to_local` and the grid's span in meters, so
+  rings and cells are built by the same code in both worlds.
+
 ## Dressing modules (placement/dressing.py)
 
 - L3 dressing is a composition of pcg modules (specs/pcg/design.md):
@@ -37,17 +76,63 @@
   `scatter_region`'s `defer_roads` and `context` flags. Neighbour highways
   are a `Dressing` input.
 - The leaves reuse the partition's `RegionMap` instead of rebuilding it
-  from the features. They read its semantic regions, never its footprint
-  index.
-- Known impurity: `Placement` records placed footprints in the region's
-  `footprint_index`, and the runtime spawns read them back from the cached
-  region map. An explicit occupancy output is the next step.
+  from the features.
+- Occupancy is data, not region state:
+  - `RegionMap` is semantics only.
+  - `Placement` is a chain of stage modules (`buildings`, `lots`,
+    `regions`, `boundaries`, `fill`). Each takes the `Occupancy` the one
+    before returns and returns its own, starting from the `reserved`
+    footprints, so what a stage keeps clear of is its input and the
+    priority order reads off `Placement.forward`.
+  - A stage writes through `Claims` (`occupancy.open(budget)`), which
+    `PlacementContext` carries. `open` hands the native index over rather
+    than copying it, so the occupancy it was called on is spent and raises
+    when read; `copy` branches. A memoized stage must not return one, as a
+    second memo hit would hand out a spent value.
+  - `TileWorld` caches each tile as a `TileRegion(region, occupancy)`.
+    Runtime spawns open that occupancy and store back what they close.
+  - Eviction saves the occupancy to the same `.npz` format as before, so
+    existing footprint caches still load.
+- Budgets are enforced when a mesh claims its footprint, not by slicing
+  lists after a stage: `Claims.place` refuses once the stage's budget is
+  spent, and policies stop at `claims.full`. Slicing kept the claims of
+  the meshes it dropped, invisible meshes that blocked later stages and
+  runtime spawns (59 and 193 region meshes in two lod13 partitions). A
+  mesh counts when it claims; one a policy returns without claiming is
+  not budgeted. Area shares are their own module (`regions.budgets`).
 - Road attachment is copy-on-write (`SurfaceFields.with_roads`). This is
   equivalent to the old in-place attach because `base_relief` reads only the
   water field.
 - Verified against a copy of the pre-module pipeline: identical
   `tile_identity` reports on three lod13 partitions (same tiles, same
   diffs), and the same 4.0 s of dressing on the densest partition.
+- The leaves are leaf-grid modules (placement/leaves.py: `ground`, `roads`,
+  `fields`, `vegetation`, `paint`, `relief` under `LeafTiles`). A `Leaf` is a
+  `Cell` bounded by its soft sample centers. `RegionMap` and `MeshInfluences`
+  are `Windowed`, so the ground gets each leaf's regions and meshes cut by
+  the runtime instead of a hand-set margin.
+  - The ground's halo is `max(halo, context_m, cfg.rules.reach_m(cfg))`.
+    Each rule declares `reach_m`, its farthest band: the building apron, a
+    boundary's band, bank or shoulder, or the park-road transition radius.
+  - A leaf's base ground is chosen from the region kinds within `context_m`
+    (24 m) of it, an explicit parameter, so it does not depend on the halo.
+  - The park-road transition buffers each road by its own width. It used to
+    take the widest road near the leaf, which depended on what the window
+    held. That change moved the weights of a few leaves: 8x8 sample blocks,
+    max delta 49/255, heights unchanged.
+- Placement operators: policies yield `Proposal(mesh, owner, inside,
+  clear)`, and `claim(ctx, proposals, limit)` is the one place that checks a
+  proposal is inside its region and clear, then claims its footprint
+  against the stage budget. The policies (anchor cluster, open gap, field
+  scatter, the residential, water and road bands) and the robot's NPC spawn
+  only propose.
+- Inspection: `applications/robot/inspect_dressing.py` bakes one planet or
+  flat partition into a scratch directory with digests and capture on. It
+  writes each stage's timing, digest and output shape, and a mosaic per leaf
+  stage (leaf_images.py). The flat golden test
+  (`tests/goldens/flat_dressing_stages.<platform>.json`) pins each stage's
+  digest per platform, since native float results are only reproducible
+  where they were pinned.
 
 ## App placement policies
 
@@ -58,7 +143,38 @@
   which app code had run (it broke engine tests run after robot tests). They
   are code, not YAML: `PlacementConfig.load` rejects them as globals.
 - The robot builds one config (`game_runtime.placement_config()`) and passes
-  it to every bake's `PlanetSink`.
+  it to every bake's `TileSink`.
+
+## Placement content lives in the app
+
+- The engine ships placement code and tuning globals (`placement.yaml`), but
+  no content:
+  - A bare `PlacementConfig()` has an empty theme library.
+  - The robot's kit assets and theme recipes are in
+    `applications/robot/assets/placement/{assets,themes}.yaml`, loaded by
+    `placement_content.load_placement_content()`.
+  - `PlacementConfig.load(asset_path=, theme_path=)` takes a path or a list of
+    paths, layered in order. Later files override earlier entries, so a game
+    can extend a base kit.
+- The rule tables (region, boundary and transition rules) are a frozen
+  `RuleSet` field on the config, not module-level registries. Swapping a rule
+  is `cfg.rules = cfg.rules.with_region(kind, rule)`, which affects that
+  config only. The built-in tables are explicit dicts in each rule module
+  (`build_*_rules`), not decorator registrations, so the table reads in one
+  place.
+- OSM tag mapping is `cfg.osm_kinds` (`OsmKinds`: tag to layer, tag value
+  to semantic kind), with the engine's `OSM_KINDS` as the default. An app
+  maps its own tags with `with_area(tag, value, kind)`. Footprint shapes per
+  category are `cfg.footprint_specs`, defaulting to `FOOTPRINT_SPECS`.
+- A boundary band whose kind has no theme stays bare instead of failing, so a
+  partial theme set still bakes.
+- `mesh_footprint` takes `cfg`. A footprint's radius comes from the asset
+  table, so there is no process-wide default library to fall back on.
+- Engine tests use a frozen fixture copy of the robot content
+  (`engine/location/tests/data/`, via `engine.location.testing.content_config`).
+  Robot content can therefore change without moving engine test expectations.
+- The robot content is byte-identical to the old engine defaults. Bakes are
+  identical to the pre-move pipeline (same `tile_identity` report).
 
 ## Placement query performance
 
@@ -83,7 +199,7 @@
   - Placed footprints work the same way: `FootprintIndex`
     (`footprint_index.h`) holds them in grid cells and does the exact
     disc/box overlap test, so a candidate is one call
-    (`MeshFootprintIndex.overlaps`/`overlapping`) instead of a Python loop
+    (`Occupancy.overlaps`/`overlapping`) instead of a Python loop
     over cell neighbours (0.8 s down to 0.7 s). `footprints_overlap` stays
     as the Python reference the tests compare against.
   - Both are `libvcore.placement_index`, re-exported as

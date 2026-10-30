@@ -1,4 +1,5 @@
-"""Walks a human over the terrain the server baked around a GPS anchor.
+"""Walks a human over the terrain the server baked around a GPS anchor, or
+with --flat over the flat landscape flat_bake.py lays the same OSM on.
 
 The arrow keys steer the human: up walks, Shift with up runs, left and right
 turn, and Space jumps. The camera follows behind it: dragging with the right
@@ -25,6 +26,12 @@ BAKED_LATITUDE = 31.185
 BAKED_LONGITUDE = 121.63
 LOD_NUM = 17
 RESOLUTION_POWER = 8
+# The flat landscape flat_bake.py lays the same OSM on, centered on the baked
+# anchor: partitions of 1 km at lod 3, leaves of 128 m of 0.5 m cells.
+FLAT_TERRAIN_DATA = Path(__file__).resolve().parent / "flat_terrain_data"
+FLAT_LENGTH_M = 8192.0
+FLAT_LOD_NUM = 7
+FLAT_PARTITION_LOD = 3
 
 SKY = "cubemaps/stylized_sky"
 # From surfaces toward the sun, high in the south-west, and its warm radiance.
@@ -172,6 +179,26 @@ def spawn_terrain(
         ),
     )
     api.planet_terrain_set_storage(world, terrain, str(storage))
+    return terrain
+
+
+def spawn_flat_terrain(world: api.World, storage: Path) -> api.Entity:
+    """The scene's Landscape centered at the origin, keeping its tiles in
+    storage; its x and y are east and north of the anchor it was baked
+    around."""
+    terrain = api.spawn_part(
+        world, "terrain", api.Entity(), _rigid(np.eye(3), np.zeros(3))
+    )
+    api.landscape_set(
+        world,
+        terrain,
+        api.Landscape(
+            length=FLAT_LENGTH_M,
+            lod_count=FLAT_LOD_NUM,
+            resolution_power=RESOLUTION_POWER,
+        ),
+    )
+    api.landscape_set_storage(world, terrain, str(storage))
     return terrain
 
 
@@ -493,8 +520,16 @@ class WalkSystem(System):
 
 
 class PlanetWalker(Application):
+    """Walks the planet around `anchor`, or with `flat` the flat landscape
+    in `storage`, whose center is its anchor."""
+
     def __init__(
-        self, anchor: GlobalPosition, storage: Path, vsync: bool = True
+        self,
+        anchor: GlobalPosition,
+        storage: Path,
+        vsync: bool = True,
+        *,
+        flat: bool = False,
     ) -> None:
         super().__init__()
         self.add_ui("PlanetWalker", vsync=vsync)
@@ -508,10 +543,12 @@ class PlanetWalker(Application):
             _UP,
             far=20000.0,
         )
-        self._terrain = api.terrain_create(
-            self._scene.world,
-            spawn_terrain(self._scene.world, anchor, storage),
+        terrain = (
+            spawn_flat_terrain(self._scene.world, storage)
+            if flat
+            else spawn_terrain(self._scene.world, anchor, storage)
         )
+        self._terrain = api.terrain_create(self._scene.world, terrain)
         reselect(self._scene, self._terrain)
         self._walk = WalkSystem(self._scene, self._terrain)
         self.add_system(self._walk)
@@ -526,12 +563,20 @@ def main() -> None:
     parser.add_argument("--lat", type=float, default=BAKED_LATITUDE)
     parser.add_argument("--lon", type=float, default=BAKED_LONGITUDE)
     parser.add_argument("--alt", type=float, default=0.0)
-    parser.add_argument("--storage", type=Path, default=TERRAIN_DATA)
+    parser.add_argument("--storage", type=Path)
+    parser.add_argument(
+        "--flat",
+        action="store_true",
+        help="walk the flat landscape flat_bake.py baked, not the planet",
+    )
     parser.add_argument("--no-vsync", action="store_true")
 
     args = parser.parse_args()
     anchor = GlobalPosition(args.lat, args.lon, args.alt)
-    with PlanetWalker(anchor, args.storage, not args.no_vsync) as app:
+    storage = args.storage or (FLAT_TERRAIN_DATA if args.flat else TERRAIN_DATA)
+    with PlanetWalker(
+        anchor, storage, not args.no_vsync, flat=args.flat
+    ) as app:
         app.run()
 
 

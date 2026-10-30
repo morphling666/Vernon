@@ -1,7 +1,8 @@
 """L3 dressing as eager pcg modules (engine.pcg.module).
 
-`Scatter` dresses a region in one piece; `Dressing` dresses a planet
-partition and bakes its leaf tiles, each leaf building its own road areas.
+`Scatter` dresses a region in one piece; `Dressing` dresses a partition,
+a planet's or a flat landscape's (tiles.py), and bakes its leaf tiles, each
+leaf building its own road areas.
 Both share the stages below, so swapping one (`dressing.placement =
 MyPlacement(cfg)`) changes every bake that uses it.
 """
@@ -13,16 +14,15 @@ from functools import partial
 
 import numpy as np
 
-from engine.location.local_frame import LocalFrame
+from engine.location.local_frame import Frame
 from engine.location.osm_gis import GISFeature
 from engine.location.placement.config import PlacementConfig
-from engine.location.placement.layer_weights import PlanetTile, bake_leaves
+from engine.location.placement.leaves import LeafTiles
 from engine.location.placement.models import (
     MeshFootprint,
     PlacedMesh,
     PlacementResult,
     SemanticRegion,
-    TileData,
 )
 from engine.location.placement.region_map import RegionMap
 from engine.location.placement.road_areas import build_road_areas
@@ -30,6 +30,7 @@ from engine.location.placement.road_network import RoadNetwork
 from engine.location.placement.roads import LeafRoads, road_sites
 from engine.location.placement.scatter import Placement
 from engine.location.placement.surface_fields import SurfaceFields, base_relief
+from engine.location.placement.tiles import Tile
 from engine.pcg.module import Module
 
 
@@ -42,7 +43,7 @@ class Semantics(Module):
     def forward(
         self,
         features: list[GISFeature],
-        frame: LocalFrame,
+        frame: Frame,
         generic_region: SemanticRegion,
     ) -> RegionMap:
         return RegionMap(features, frame, generic_region, self.cfg)
@@ -73,21 +74,6 @@ class Network(Module):
         return RoadNetwork.from_region(region, context, base, water=water)
 
 
-class LeafTiles(Module):
-    """A planet tile's leaves: layer weights, relief and water, with each
-    leaf's own road areas and road meshes when `roads` are given."""
-
-    def forward(
-        self,
-        region: RegionMap,
-        meshes: list[PlacedMesh],
-        tile: PlanetTile,
-        fields: SurfaceFields,
-        roads: LeafRoads | None = None,
-    ) -> list[TileData]:
-        return bake_leaves(region, meshes, tile, fields, roads)
-
-
 class _Dress(Module):
     """The stages `Scatter` and `Dressing` share."""
 
@@ -102,17 +88,17 @@ class _Dress(Module):
     def _dress(
         self,
         features: list[GISFeature],
-        frame: LocalFrame,
+        frame: Frame,
         generic_region: SemanticRegion,
         reserved: Sequence[MeshFootprint],
         context: Sequence[tuple[np.ndarray, dict]],
     ):
         region = self.semantics(features, frame, generic_region)
-        meshes, spawn_fields = self.placement(region, reserved)
+        placed = self.placement(region, reserved)
         fields = self.surface(region)
         base = partial(base_relief, frame, fields)
         network = self.network(region, base, fields.water, context)
-        return region, meshes, spawn_fields, fields, network, base
+        return region, placed, fields, network, base
 
 
 class Scatter(_Dress):
@@ -123,28 +109,33 @@ class Scatter(_Dress):
     def forward(
         self,
         features: list[GISFeature],
-        frame: LocalFrame,
+        frame: Frame,
         generic_region: SemanticRegion,
         reserved: Sequence[MeshFootprint] = (),
     ) -> PlacementResult:
-        region, meshes, spawn_fields, fields, network, base = self._dress(
+        region, placed, fields, network, base = self._dress(
             features, frame, generic_region, reserved, ()
         )
         areas = build_road_areas(network)
         areas.bind_heights(base)
         fields = fields.with_roads(areas)
+        meshes = placed.meshes
         if self.road_meshes:
-            meshes.extend(road_sites(areas, frame, generic_region.ring, base))
+            meshes = [
+                *meshes,
+                *road_sites(areas, frame, generic_region.ring, base),
+            ]
         return PlacementResult(
             meshes=meshes,
-            spawn_fields=spawn_fields,
+            spawn_fields=placed.spawn_fields,
             region_map=region,
             surface_fields=fields,
+            occupancy=placed.occupancy,
         )
 
 
 class Dressing(_Dress):
-    """A planet partition's dressing around its `structures` (pcg sites,
+    """A partition's dressing around its `structures` (pcg sites,
     already placed, whose `reserved` footprints dressing keeps clear of),
     with its leaf tiles. `context` are the neighbouring partitions'
     features, whose highways the road network sees."""
@@ -156,14 +147,14 @@ class Dressing(_Dress):
     def forward(
         self,
         features: list[GISFeature],
-        frame: LocalFrame,
-        tile: PlanetTile,
+        frame: Frame,
+        tile: Tile,
         *,
         structures: Sequence[PlacedMesh] = (),
         reserved: Sequence[MeshFootprint] = (),
         context: Sequence[GISFeature] = (),
     ) -> PlacementResult:
-        region, meshes, spawn_fields, fields, network, _ = self._dress(
+        region, placed, fields, network, _ = self._dress(
             features,
             frame,
             tile.generic_region(frame),
@@ -171,19 +162,20 @@ class Dressing(_Dress):
             _context_highways(features, frame, context),
         )
         roads = LeafRoads(network, frame, fields, self.road_meshes)
-        meshes = [*structures, *meshes]
+        meshes = [*structures, *placed.meshes]
         return PlacementResult(
             meshes=meshes,
             tile_data=self.tiles(region, meshes, tile, fields, roads),
-            spawn_fields=spawn_fields,
+            spawn_fields=placed.spawn_fields,
             region_map=region,
             surface_fields=fields,
+            occupancy=placed.occupancy,
         )
 
 
 def _context_highways(
     features: list[GISFeature],
-    frame: LocalFrame,
+    frame: Frame,
     context: Sequence[GISFeature],
 ) -> list[tuple[np.ndarray, dict]]:
     own = {feature.osm_id for feature in features}
@@ -199,7 +191,7 @@ def _context_highways(
 
 def scatter_region(
     features: list[GISFeature],
-    frame: LocalFrame,
+    frame: Frame,
     cfg: PlacementConfig | None = None,
     *,
     generic_region: SemanticRegion,

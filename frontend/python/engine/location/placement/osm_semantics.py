@@ -1,14 +1,25 @@
+"""How OSM tags become layer types and semantic kinds: `OsmKinds`, a value
+on `PlacementConfig` (`cfg.osm_kinds`) whose default, `OSM_KINDS`, is the
+engine's reading of OSM. An app maps more tags, or maps them differently,
+with `with_area`."""
+
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from types import MappingProxyType
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from engine.location.osm_gis import GISFeature
-from engine.location.placement.config import PlacementConfig
 from engine.location.placement.models import LayerType, SemanticKind
 
-_LANDUSE_SEMANTIC = {
+if TYPE_CHECKING:
+    from engine.location.placement.config import PlacementConfig
+
+_LANDUSE_KINDS = {
     "allotments": SemanticKind.GARDEN,
     "brownfield": SemanticKind.GENERIC_LANDUSE,
     "cemetery": SemanticKind.CEMETERY,
@@ -28,7 +39,7 @@ _LANDUSE_SEMANTIC = {
     "village_green": SemanticKind.GRASS,
     "vineyard": SemanticKind.ORCHARD,
 }
-_LEISURE_SEMANTIC = {
+_LEISURE_KINDS = {
     "garden": SemanticKind.GARDEN,
     "golf_course": SemanticKind.GRASS,
     "nature_reserve": SemanticKind.FOREST,
@@ -36,7 +47,7 @@ _LEISURE_SEMANTIC = {
     "pitch": SemanticKind.GRASS,
     "playground": SemanticKind.PARK,
 }
-_NATURAL_SEMANTIC = {
+_NATURAL_KINDS = {
     "grassland": SemanticKind.GRASS,
     "heath": SemanticKind.SCRUB,
     "scrub": SemanticKind.SCRUB,
@@ -49,7 +60,7 @@ _NATURAL_SEMANTIC = {
 # Broad OSM tag groups by source layer. These intentionally stay richer than
 # the current terrain layer output so later mesh-cluster and asset routing can
 # dispatch from normalized tags without adding more top-level GIS layers.
-LAYER_TYPE_TAGS: dict[LayerType, dict[str, set[str]]] = {
+_LAYER_TAGS: dict[LayerType, dict[str, set[str]]] = {
     LayerType.ROAD: {
         "kind": {"road"},
         "highway": {
@@ -135,6 +146,90 @@ LAYER_TYPE_TAGS: dict[LayerType, dict[str, set[str]]] = {
 }
 
 
+@dataclass(frozen=True)
+class OsmKinds:
+    """`layers`: a feature's layer type is the first, in BUILDING, ROAD,
+    WATER, LANDUSE order, with its `kind` or a tag value in the layer's
+    groups. `areas`: an area's semantic kind by the first of these tags
+    (landuse, then leisure, then natural by default) whose value is
+    mapped."""
+
+    layers: Mapping[LayerType, Mapping[str, frozenset[str]]]
+    areas: tuple[tuple[str, Mapping[str, str]], ...]
+
+    def __post_init__(self) -> None:
+        layers = {
+            layer: MappingProxyType(
+                {key: frozenset(v) for key, v in groups.items()}
+            )
+            for layer, groups in self.layers.items()
+        }
+        areas = tuple(
+            (tag, MappingProxyType(dict(kinds))) for tag, kinds in self.areas
+        )
+        object.__setattr__(self, "layers", MappingProxyType(layers))
+        object.__setattr__(self, "areas", areas)
+
+    def layer_of(self, feature: GISFeature) -> LayerType | None:
+        kind = str(feature.kind).strip().lower()
+        tags = {str(k).strip().lower(): v for k, v in feature.tags.items()}
+        for layer in _LAYER_ORDER:
+            for key, values in self.layers.get(layer, {}).items():
+                if key == "kind" and kind in values:
+                    return layer
+                if key != "kind" and _tag_values(tags.get(key)) & values:
+                    return layer
+        return None
+
+    def kind_of(self, feature: GISFeature) -> str | None:
+        layer_type = self.layer_of(feature)
+        if layer_type == LayerType.ROAD:
+            return SemanticKind.ROAD
+        if layer_type == LayerType.WATER:
+            return SemanticKind.WATER
+        if layer_type == LayerType.BUILDING:
+            return SemanticKind.BUILDING
+        for tag, kinds in self.areas:
+            value = feature.tags.get(tag)
+            if value in kinds:
+                return kinds[value]
+        if layer_type == LayerType.LANDUSE:
+            return SemanticKind.GENERIC_LANDUSE
+        return None
+
+    def with_area(self, tag: str, value: str, kind: str) -> OsmKinds:
+        """These kinds with areas tagged `tag`=`value` read as `kind`, in
+        the LANDUSE layer."""
+        areas = [(t, dict(kinds)) for t, kinds in self.areas]
+        for t, kinds in areas:
+            if t == tag:
+                kinds[value] = kind
+                break
+        else:
+            areas.append((tag, {value: kind}))
+        layers = {layer: dict(groups) for layer, groups in self.layers.items()}
+        landuse = layers.setdefault(LayerType.LANDUSE, {})
+        landuse[tag] = frozenset({*landuse.get(tag, ()), value})
+        return replace(self, layers=layers, areas=tuple(areas))
+
+
+_LAYER_ORDER = (
+    LayerType.BUILDING,
+    LayerType.ROAD,
+    LayerType.WATER,
+    LayerType.LANDUSE,
+)
+
+OSM_KINDS = OsmKinds(
+    layers=_LAYER_TAGS,
+    areas=(
+        ("landuse", _LANDUSE_KINDS),
+        ("leisure", _LEISURE_KINDS),
+        ("natural", _NATURAL_KINDS),
+    ),
+)
+
+
 def _polygon_rings(feature: GISFeature) -> list[np.ndarray]:
     """Return this feature's rings as raw (lat, lon) lists (one per ring)."""
     if feature.geometry_type == "polygon":
@@ -152,50 +247,6 @@ def _tag_values(raw: object) -> set[str]:
         for part in str(raw).split(";")
         if part.strip() != ""
     }
-
-
-def _layer_type_of(feature: GISFeature) -> LayerType | None:
-    kind = str(feature.kind).strip().lower()
-    tags = {str(k).strip().lower(): v for k, v in feature.tags.items()}
-
-    for layer in (
-        LayerType.BUILDING,
-        LayerType.ROAD,
-        LayerType.WATER,
-        LayerType.LANDUSE,
-    ):
-        groups = LAYER_TYPE_TAGS[layer]
-        for key, values in groups.items():
-            if key == "kind" and kind in values:
-                return layer
-            if key != "kind" and _tag_values(tags.get(key)) & values:
-                return layer
-    return None
-
-
-def _semantic_kind_of(feature: GISFeature, cfg: PlacementConfig) -> str | None:
-    tags = feature.tags
-    layer_type = _layer_type_of(feature)
-    if layer_type == LayerType.ROAD:
-        return SemanticKind.ROAD
-    if layer_type == LayerType.WATER:
-        return SemanticKind.WATER
-    if layer_type == LayerType.BUILDING:
-        return SemanticKind.BUILDING
-    landuse = tags.get("landuse")
-    leisure = tags.get("leisure")
-    natural = tags.get("natural")
-    if landuse in _LANDUSE_SEMANTIC:
-        return _LANDUSE_SEMANTIC[landuse]
-    if leisure in _LEISURE_SEMANTIC:
-        return _LEISURE_SEMANTIC[leisure]
-    if natural in _NATURAL_SEMANTIC:
-        return _NATURAL_SEMANTIC[natural]
-    if layer_type == LayerType.LANDUSE:
-        return SemanticKind.GENERIC_LANDUSE
-    if layer_type in (LayerType.ROAD, LayerType.WATER, LayerType.BUILDING):
-        return layer_type.value
-    return None
 
 
 def _waterway_half_width_meters(tags: dict, cfg: PlacementConfig) -> float:

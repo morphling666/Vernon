@@ -711,6 +711,96 @@ TEST_F(PlanetActorTest, ALandscapeTileDrawsOverTheSquareItCoversInItsParentsSpac
     EXPECT_NEAR(render::terrainPatchPoint(patch, 0.0, 0.0, 0.0).x(), -125.0, 1.0e-9) << "a patch spans its tile";
 }
 
+TEST_F(PlanetActorTest, ALandscapeTileCarriesItsSitesRoadsAndGrassOnItsPlane) {
+    // Leaves 16 m across of 8 cells of 2 m, the finest cells too; leaf (5, 2) covers x in [16, 32], y in [-32, -16].
+    const std::filesystem::path storage = storage_ / "landscape_dressing";
+    Landscape landscape(128.0, 4, 3, storage);
+    const utils::QuadNodeIndex flat_leaf{3, 5, 2};
+    constexpr f32 ground = 1.5F;
+    const std::pair<u32, u32> rock_cell{41, 17};
+    const Eigen::Vector3d rock_at(19.0, -29.0, ground);
+    // A square of bridge deck 2 m up around its anchor, as RoadPayload serializes it, in the cell under the anchor.
+    const Eigen::Vector3d anchor(24.0, -24.0, 0.0);
+    constexpr f64 deck_height = 2.0;
+    std::string deck;
+    const auto put = [&deck](const auto &value) { deck.append(reinterpret_cast<const char *>(&value), sizeof(value)); };
+    put(road_payload_version);
+    put(anchor.x());
+    put(anchor.y());
+    put(anchor.z());
+    const std::vector<f32> vertices{-1, -1, deck_height, 1, -1, deck_height, 1, 1, deck_height, -1, 1, deck_height};
+    put(static_cast<i32>(vertices.size()));
+    for (const f32 value : vertices) {
+        put(value);
+    }
+    const std::vector<i32> triangles{0, 1, 2, 0, 2, 3};
+    put(static_cast<i32>(triangles.size()));
+    for (const i32 value : triangles) {
+        put(value);
+    }
+    put(static_cast<i32>(2));
+    const u8 surface = static_cast<u8>(RoadSurface::Minor) | road_deck_flag;
+    put(surface);
+    put(surface);
+    for (i32 list = 0; list < 4; ++list) {
+        put(static_cast<i32>(0));
+    }
+
+    std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
+    MeshMetaData rock;
+    rock.label = "rock_small_a";
+    rock.size_scale = 1.0F;
+    cells[rock_cell].second.push_back(rock);
+    MeshMetaData road;
+    road.label = "road";
+    road.size_scale = 1.0F;
+    road.payload.archetype = std::string(road_archetype);
+    road.payload.data = deck;
+    cells[landscape.mapToCell(anchor.x(), anchor.y(), 6)].second.push_back(road);
+    std::unordered_set<TerrainTileId> touched;
+    landscape.getLandscape()->fromTerrainCells(cells, touched);
+    constexpr u32 side = 8;
+    Eigen::MatrixX<u8> weights = Eigen::MatrixX<u8>::Zero(terrain_layer_num, side * side);
+    weights.row(static_cast<Eigen::Index>(TerrainLayerKind::Grass)).setConstant(220);
+    weights.row(static_cast<Eigen::Index>(TerrainLayerKind::Dirt)).setConstant(35);
+    landscape.assignTileData(flat_leaf, weights, Eigen::MatrixXf::Constant(side, side, ground), {}, touched);
+    landscape.getLandscape()->inferTouchedTerrainTiles(touched);
+
+    LandscapeActor actor(&landscape, &world_, {}, nullptr);
+    ASSERT_TRUE(actor.update({flat_leaf}, Eigen::Vector3d(24.0, -24.0, 1.5)));
+    usize rocks = 0;
+    usize roads = 0;
+    for (const Entity site : actor.siteEntities(flat_leaf)) {
+        const std::string name = world_.get<world::Name>(site).expect("a site is named").get().value;
+        if (name == "rock_small_a") {
+            ++rocks;
+            // The rock stands on the ground at its cell's center, upright, facing east at yaw 0.
+            const Eigen::Matrix4d pose = worldFromLocal(site);
+            EXPECT_LT((pose.col(3).head<3>() - rock_at).norm(), 1.0e-6) << pose.col(3).head<3>().transpose();
+            EXPECT_LT((pose.col(1).head<3>().normalized() - Eigen::Vector3d::UnitZ()).norm(), 1.0e-9);
+            EXPECT_LT((pose.col(2).head<3>().normalized() - Eigen::Vector3d::UnitX()).norm(), 1.0e-9);
+        } else if (name == "roads" && world_.has<MeshRenderer>(site)) {
+            ++roads;
+        }
+    }
+    EXPECT_EQ(rocks, 1U);
+    EXPECT_EQ(roads, 1U);
+    // A walker stands on the deck from above it, and on the ground from below it.
+    EXPECT_NEAR(actor.surfaceHeight(anchor.x(), anchor.y(), 10.0), deck_height + 0.06, 2e-2);
+    EXPECT_DOUBLE_EQ(actor.surfaceHeight(anchor.x(), anchor.y(), deck_height - 0.5), ground);
+
+    const auto clumps = coverClumps();
+    ASSERT_FALSE(clumps.empty()) << "the lawn grows on the grassy leaf";
+    EXPECT_EQ(clumps.size(), actor.groundCoverInstanceCount());
+    for (const auto &[label, position] : clumps) {
+        EXPECT_NEAR(position.z(), ground, 1.0e-4) << label << " stands on the ground";
+        EXPECT_GE(position.x(), 16.0 - 1.0);
+        EXPECT_LE(position.x(), 32.0 + 1.0);
+        EXPECT_GE(position.y(), -32.0 - 1.0);
+        EXPECT_LE(position.y(), -16.0 + 1.0);
+    }
+}
+
 TEST_F(PlanetActorTest, TheCameraSelectsTheTilesInItsView) {
     // Above the bounds of the leaves around the anchor, which reach 500 m while unloaded, and near enough to them to
     // select them.

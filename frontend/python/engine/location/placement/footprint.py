@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
-from functools import lru_cache
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -13,44 +12,29 @@ from engine.location.placement.models import (
     MeshFootprintSpec,
     PlacedMesh,
 )
-from engine.placement_index import FootprintIndex
+from engine.location.placement.occupancy import Claims, empty_occupancy
 
 if TYPE_CHECKING:
     from engine.location.placement.region_map import RegionMap
 
 _DEFAULT_FOOTPRINT_SPEC = MeshFootprintSpec(0.75)
-_FOOTPRINT_CATEGORY_SPECS: dict[str, MeshFootprintSpec] = {
-    "building": MeshFootprintSpec(6.0, (12.0, 12.0)),
-    "tree": MeshFootprintSpec(2.4),
-    "plant": MeshFootprintSpec(0.9),
-    "rock": MeshFootprintSpec(1.1),
-    "fence": MeshFootprintSpec(1.7, (3.0, 0.45)),
-    "hedge": MeshFootprintSpec(1.8, (3.2, 0.8)),
-    "prop": MeshFootprintSpec(1.0),
-    "ruin": MeshFootprintSpec(2.2, (3.6, 1.2)),
-    "none": _DEFAULT_FOOTPRINT_SPEC,
-}
-
-
-@lru_cache(maxsize=1)
-def _default_theme_library():
-    return PlacementConfig().theme_library
 
 
 def mesh_footprint(
     mesh: PlacedMesh,
     *,
+    cfg: PlacementConfig,
     radius: float | None = None,
     box_size: tuple[float, float] | None = None,
-    cfg: PlacementConfig | None = None,
 ) -> MeshFootprint:
-    library = cfg.theme_library if cfg is not None else _default_theme_library()
-    footprint = library.assets.get(mesh.label)
+    """`mesh`'s footprint by its asset's footprint category in `cfg`."""
+    footprint = cfg.theme_library.assets.get(mesh.label)
     category = "building" if mesh.label == "building" else None
     if footprint is not None:
         category = footprint.footprint
-    spec = _FOOTPRINT_CATEGORY_SPECS.get(
-        category or "none", _DEFAULT_FOOTPRINT_SPEC
+    specs = cfg.footprint_specs
+    spec = specs.get(category or "none") or specs.get(
+        "none", _DEFAULT_FOOTPRINT_SPEC
     )
     scale = max(float(mesh.size_scale), 0.01)
     footprint_radius = float(
@@ -87,60 +71,6 @@ def _box_corners(footprint: MeshFootprint) -> np.ndarray:
         ],
         dtype=np.float64,
     )
-
-
-def _native(footprint: MeshFootprint) -> tuple:
-    box = footprint.box_size
-    return (
-        float(footprint.center[0]),
-        float(footprint.center[1]),
-        float(footprint.radius),
-        float(footprint.yaw),
-        None if box is None else (float(box[0]), float(box[1])),
-    )
-
-
-class MeshFootprintIndex:
-    """The footprints placed so far; footprint_index.h finds which ones a
-    candidate overlaps (`footprints_overlap`)."""
-
-    def __init__(
-        self,
-        clip_bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        grid_size: int = 32,
-    ):
-        self.clip_bounds = clip_bounds
-        self.grid_size = grid_size
-        self.footprints: list[MeshFootprint] = []
-        lo, hi = (None, None) if clip_bounds is None else clip_bounds
-        self._index = FootprintIndex.build(
-            None if lo is None else (float(lo[0]), float(lo[1])),
-            None if hi is None else (float(hi[0]), float(hi[1])),
-            grid_size,
-        )
-
-    @property
-    def count(self) -> int:
-        return len(self.footprints)
-
-    def insert(self, footprint: MeshFootprint) -> None:
-        self._index.insert(*_native(footprint))
-        self.footprints.append(footprint)
-
-    def overlapping(self, footprint: MeshFootprint) -> list[MeshFootprint]:
-        """The placed footprints `footprint` overlaps, in placement order."""
-        return [
-            self.footprints[i]
-            for i in self._index.overlapping(*_native(footprint))
-        ]
-
-    def overlaps(self, footprint: MeshFootprint) -> bool:
-        return self._index.overlaps(*_native(footprint))
-
-    def validate(self) -> None:
-        if len(self._index) != len(self.footprints):
-            raise AssertionError("footprint index count does not match records")
-        self._index.validate()
 
 
 def _project_points(
@@ -195,13 +125,19 @@ def footprints_overlap(a: MeshFootprint, b: MeshFootprint) -> bool:
 
 @dataclass
 class PlacementContext:
+    """What one placement stage reads, and the `claims` it writes: its
+    meshes keep clear of the occupancy the claims were opened on and of
+    each other. Without claims a context opens an empty occupancy over the
+    region's generic bounds, unbudgeted."""
+
     region: "RegionMap"
     cfg: PlacementConfig
     clip_bounds: tuple[np.ndarray, np.ndarray] | None = None
-    footprint_index: MeshFootprintIndex = field(init=False)
+    claims: Claims | None = None
 
     def __post_init__(self) -> None:
-        self.footprint_index = self.region.footprint_index
+        if self.claims is None:
+            self.claims = empty_occupancy(self.region).open()
 
     def exclude_all(self, points: np.ndarray) -> np.ndarray:
         return self.region.exclude_all(points)
@@ -242,16 +178,18 @@ def can_place_mesh(
                 return False
     if not _inside_clip_polygon(ctx, candidate):
         return False
-    return not ctx.footprint_index.overlaps(candidate)
+    return not ctx.claims.overlaps(candidate)
 
 
 def register_mesh(
     ctx: PlacementContext,
     mesh: PlacedMesh,
     footprint: MeshFootprint | None = None,
-) -> None:
+) -> bool:
+    """Claims `mesh`'s footprint; False, claiming nothing, when the stage's
+    budget is spent."""
     candidate = footprint or mesh_footprint(mesh, cfg=ctx.cfg)
-    ctx.footprint_index.insert(candidate)
+    return ctx.claims.place(candidate)
 
 
 def try_place_mesh(
@@ -260,6 +198,8 @@ def try_place_mesh(
     mesh: PlacedMesh,
     footprint: MeshFootprint | None = None,
 ) -> bool:
+    if ctx.claims.full:
+        return False
     candidate = footprint or mesh_footprint(mesh, cfg=ctx.cfg)
     if not can_place_mesh(ctx, mesh, candidate):
         return False

@@ -8,8 +8,10 @@ from engine.location import placement as p
 from engine.location.osm_gis import GlobalLocation, GlobalPosition
 from engine.location.region_cache import OsmRegionDbService
 from engine.scene.planet import Planet
+from engine.scene.world import TileRegion
 
 from pcg.payloads import NpcDefinition, NpcPayload, load_npc_definition
+from placement_content import load_placement_content
 
 _ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 _MONSTER_DIR = _ASSETS_DIR / "monsters"
@@ -249,9 +251,9 @@ class MileStonePolicy(p.PlacementPolicy):
 
 
 def placement_config() -> p.PlacementConfig:
-    """Engine placement defaults plus the robot's monster spawn fields and
+    """The robot's placement content plus its monster spawn fields and
     flower meadows."""
-    cfg = p.PlacementConfig()
+    cfg = load_placement_content()
     monster = load_monster_definition("slime_green")
     cfg.add_region_policy(
         lambda: MonsterSpawnPolicy(monster),
@@ -300,13 +302,11 @@ class GameplayOrchestrator:
         # TODO: save game state to database
         pass
 
-    def _runtime_region(
-        self, anchor: GlobalPosition
-    ) -> tuple[p.RegionMap, object]:
+    def _runtime_region(self, anchor: GlobalPosition) -> TileRegion:
         tile = self.planet.get_tile_index(anchor, 13)
         cache_key = f"face{tile.fid}_lod{tile.lod}_u{tile.u_idx}_v{tile.v_idx}"
         result = self.osm_service.features_for_tile(cache_key)
-        return self.planet.load_region_map(result.features, tile), tile
+        return self.planet.load_tile_region(result.features, tile)
 
     @staticmethod
     def _nearby_runtime_candidates(radius_m: float) -> list[np.ndarray]:
@@ -347,7 +347,8 @@ class GameplayOrchestrator:
     ) -> p.PlacementContribution:
         """Mesh centers are in the tile's `Planet.local_frame`, like every
         other placement on that tile."""
-        region_map, _tile = self._runtime_region(anchor)
+        tile_region = self._runtime_region(anchor)
+        region_map = tile_region.region
         user_en = region_map.frame.to_local(
             [[anchor.latitude, anchor.longitude]]
         )[0]
@@ -355,31 +356,49 @@ class GameplayOrchestrator:
             region_map,
             region_map.cfg,
             clip_bounds=self._runtime_clip_bounds(region_map),
+            claims=tile_region.occupancy.open(budget=1),
         )
+        try:
+            return self._place_runtime_npc(ctx, user_en, definition, radius_m)
+        finally:
+            tile_region.occupancy = ctx.claims.close()
+
+    def _place_runtime_npc(
+        self,
+        ctx: p.PlacementContext,
+        user_en: np.ndarray,
+        definition: NpcDefinition,
+        radius_m: float,
+    ) -> p.PlacementContribution:
+        region_map = ctx.region
         payload = NpcPayload(
             name=definition.name,
             dialogue_id=definition.dialogue_id,
             shop_item_count=definition.shop_item_count,
         )
-        for offset in self._nearby_runtime_candidates(radius_m):
-            center = user_en + offset
-            point = center.reshape(1, 2)
-            if region_map.exclude_kind(point, p.SemanticKind.ROAD)[0]:
-                continue
-            if region_map.exclude_kind(point, p.SemanticKind.WATER)[0]:
-                continue
-            mesh = p.PlacedMesh(
-                label=definition.label,
-                center=center,
-                size_scale=definition.scale,
-                yaw=definition.yaw,
-                archetype=definition.archetype,
-                payload=payload,
-            )
-            placed: list[p.PlacedMesh] = []
-            if p.try_place_mesh(ctx, placed, mesh):
-                return p.PlacementContribution(meshes=placed)
-        return p.PlacementContribution()
+
+        def proposals():
+            for offset in self._nearby_runtime_candidates(radius_m):
+                center = user_en + offset
+                point = center.reshape(1, 2)
+                if region_map.exclude_kind(point, p.SemanticKind.ROAD)[0]:
+                    continue
+                if region_map.exclude_kind(point, p.SemanticKind.WATER)[0]:
+                    continue
+                yield p.Proposal(
+                    p.PlacedMesh(
+                        label=definition.label,
+                        center=center,
+                        size_scale=definition.scale,
+                        yaw=definition.yaw,
+                        archetype=definition.archetype,
+                        payload=payload,
+                    )
+                )
+
+        return p.PlacementContribution(
+            meshes=p.claim(ctx, proposals(), limit=1)
+        )
 
     def start_up(self, anchor: GlobalPosition) -> None:
         # Place the first special NPC near the player, avoiding roads, water,

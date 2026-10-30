@@ -1,9 +1,11 @@
-"""`BakeSink` over today's `Planet`: one LOD-13 OSM tile per pcg partition.
+"""`BakeSink` over a `TileWorld` (a `Planet` or a `FlatWorld`): one tile per
+pcg partition.
 
 Records arrive in canonical coordinates; the sink converts them to the tile's
-`Planet.local_frame`, the frame L3 placement and the native commit use. Both
+`local_frame`, the frame L3 placement and the native commit use. On a planet
 that frame and the pcg chart are tangent planes at the partition center on
-the same sphere, so the conversion is exact up to float precision.
+the same sphere, on a flat landscape both are the landscape's plane, so the
+conversion is exact up to float precision.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import numpy as np
-from engine.location.local_frame import LocalFrame
+from engine.location.local_frame import Frame
 from engine.location.osm_gis import GISFeature
 from engine.location.placement import (
     Dressing,
@@ -22,16 +24,16 @@ from engine.location.placement import (
     PlacedMesh,
     PlacementConfig,
 )
-from engine.pcg.domains.planet import PlanetDomain, canonical_to_directions
 from engine.pcg.grid import CellKey
 from engine.pcg.manifest import BakeManifest
+from engine.pcg.module import Cook
 from engine.pcg.sink import (
     MeshInstance,
     Payload,
     Reservation,
     SpawnFieldInstance,
 )
-from engine.scene.planet import Planet, TileIndex
+from engine.scene.world import TileIndex, TileWorld
 from engine.utils.serialization import Serialization
 
 _LOG = logging.getLogger(__name__)
@@ -79,14 +81,14 @@ def read_manifest(path: Path) -> BakeManifest | None:
     return BakeManifest.from_json(text)
 
 
-class PlanetSink:
+class TileSink:
     """Collects one partition's structure records; `commit` runs L3 dressing
     around them, commits the tile, then writes the manifest."""
 
     def __init__(
         self,
-        planet: Planet,
-        domain: PlanetDomain,
+        world: TileWorld,
+        domain,
         features: list[GISFeature],
         *,
         config: PlacementConfig | None = None,
@@ -94,21 +96,21 @@ class PlanetSink:
         manifest_path: Path | None = None,
         context: Sequence[GISFeature] = (),
         dressing: Dressing | None = None,
+        cook: Cook | None = None,
     ):
         """`context` are the neighbouring partitions' features, whose roads
         the road network sees so roads meet across the seams. `dressing`
-        defaults to `Dressing(config)`."""
-        if domain.radius_m != planet.radius:
-            raise ValueError(
-                f"domain radius {domain.radius_m} != planet radius "
-                f"{planet.radius}"
-            )
-        self.planet = planet
+        defaults to `Dressing(config)`. `domain` is the pcg domain partitioning
+        `world`. `cook` collects the dressing's timings, digests and
+        captures."""
+        world.check_domain(domain)
+        self.world = world
         self.domain = domain
         self.features = features
         self.context = context
         self.config = config
         self.dressing = dressing
+        self.cook = cook
         self.encode = encode
         self.manifest_path = manifest_path
         self.meshes: list[MeshInstance] = []
@@ -129,30 +131,21 @@ class PlanetSink:
     ) -> None:
         raise NotImplementedError("pcg layer graphs land in M3b")
 
-    def frame(self, partition: CellKey) -> LocalFrame:
-        return self.planet.local_frame(tile_of(partition))
+    def frame(self, partition: CellKey) -> Frame:
+        return self.world.local_frame(tile_of(partition))
 
-    @staticmethod
-    def to_local(frame: LocalFrame, q: Sequence[Sequence[int]]) -> np.ndarray:
+    def to_local(self, frame: Frame, q: Sequence[Sequence[int]]) -> np.ndarray:
         q = np.asarray(q, dtype=np.int64).reshape(-1, 3)
         if q.shape[0] == 0:
             return np.zeros((0, 2))
-        return frame.directions_to_local(canonical_to_directions(q))
-
-    def _yaw_offset(self, partition: CellKey, frame: LocalFrame) -> float:
-        """Angle from frame east to chart east. Both planes touch the sphere
-        at the partition center (up to canonical quantization), so headings
-        differ by this single rotation."""
-        chart_east = self.domain.chart(partition).basis[:, 0]
-        east, north = frame.basis[:, 0], frame.basis[:, 1]
-        return float(np.arctan2(chart_east @ north, chart_east @ east))
+        return self.world.canonical_to_local(frame, q)
 
     def placed_meshes(self, partition: CellKey) -> list[PlacedMesh]:
         if not self.meshes:
             return []
         frame = self.frame(partition)
         centers = self.to_local(frame, [m.q for m in self.meshes])
-        offset = self._yaw_offset(partition, frame)
+        offset = self.world.chart_yaw(self.domain, partition, frame)
         return [
             PlacedMesh(
                 label=m.label,
@@ -183,7 +176,7 @@ class PlanetSink:
         # Payloads are encoded before the native commit: a bad payload must
         # fail the bake, not leave a committed tile without its manifest.
         structures = self.placed_meshes(partition)
-        self.tiles = self.planet.place_osm_region(
+        self.tiles = self.world.place_osm_region(
             self.features,
             tile_of(partition),
             self.config,
@@ -191,6 +184,7 @@ class PlanetSink:
             reserved=self.footprints(partition),
             context=self.context,
             dressing=self.dressing,
+            cook=self.cook,
         )
         if self.manifest_path is not None:
             # Repeating a commit into one storage dir can crash the native

@@ -60,8 +60,22 @@ const std::unordered_set<std::string> skip_set = {
     "pier",
 };
 
+const std::array<Eigen::Vector2d, 9> PyTerrainRecords::k_radius_offsets = {
+    Eigen::Vector2d{0.0, 0.0},  Eigen::Vector2d{1.0, 0.0},  Eigen::Vector2d{-1.0, 0.0},
+    Eigen::Vector2d{0.0, 1.0},  Eigen::Vector2d{0.0, -1.0}, Eigen::Vector2d{1.0, 1.0},
+    Eigen::Vector2d{1.0, -1.0}, Eigen::Vector2d{-1.0, 1.0}, Eigen::Vector2d{-1.0, -1.0},
+};
+
+PyTerrainRecords::PyTerrainRecords(u32 resolution_power) : resolution_power_(resolution_power) {}
+
+void PyTerrainRecords::clearRecords() {
+    mesh_data_.clear();
+    tile_data_.clear();
+    spawn_field_data_.clear();
+}
+
 PyPlanet::PyPlanet(f64 raduis, u32 lod_num, u32 resolution_power, std::string storage_path)
-    : planet_(raduis, lod_num, resolution_power, storage_path) {}
+    : PyTerrainRecords(resolution_power), planet_(raduis, lod_num, resolution_power, storage_path) {}
 
 void PyPlanet::addPointsCloud(const std::string &label, const Eigen::Ref<const Eigen::MatrixXd> &local_pos,
                               const Eigen::Ref<const Eigen::VectorXd> &confidence) {
@@ -81,14 +95,14 @@ void PyPlanet::addPointsCloud(const std::string &label, const Eigen::Ref<const E
     points_data_.emplace_back(PointsData{iter->second, local_pos, confidence});
 }
 
-void PyPlanet::addMesh(const std::string &label, const Eigen::Ref<const Eigen::VectorXd> &center, f64 size_scale,
-                       f64 yaw) {
+void PyTerrainRecords::addMesh(const std::string &label, const Eigen::Ref<const Eigen::VectorXd> &center,
+                               f64 size_scale, f64 yaw) {
     if (label.empty()) {
-        std::cout << "Warning: PyPlanet::addMesh expects a non-empty label\n";
+        std::cout << "Warning: addMesh expects a non-empty label\n";
         return;
     }
     if (center.size() != 2) {
-        std::cout << "Warning: PyPlanet::addMesh expects center with 2 elements\n";
+        std::cout << "Warning: addMesh expects center with 2 elements\n";
         return;
     }
 
@@ -96,15 +110,15 @@ void PyPlanet::addMesh(const std::string &label, const Eigen::Ref<const Eigen::V
                                      static_cast<f32>(yaw), ObjectPayloadMetaData{}});
 }
 
-void PyPlanet::addMeshWithPayload(const std::string &label, const std::string &archetype,
-                                  const Eigen::Ref<const Eigen::VectorXd> &center, f64 size_scale, f64 yaw,
-                                  const std::string &payload_data) {
+void PyTerrainRecords::addMeshWithPayload(const std::string &label, const std::string &archetype,
+                                          const Eigen::Ref<const Eigen::VectorXd> &center, f64 size_scale, f64 yaw,
+                                          const std::string &payload_data) {
     if (label.empty()) {
-        std::cout << "Warning: PyPlanet::addMeshWithPayload expects a non-empty label\n";
+        std::cout << "Warning: addMeshWithPayload expects a non-empty label\n";
         return;
     }
     if (center.size() != 2) {
-        std::cout << "Warning: PyPlanet::addMeshWithPayload expects center with 2 elements\n";
+        std::cout << "Warning: addMeshWithPayload expects center with 2 elements\n";
         return;
     }
 
@@ -115,12 +129,12 @@ void PyPlanet::addMeshWithPayload(const std::string &label, const std::string &a
                                      static_cast<f32>(yaw), std::move(payload)});
 }
 
-void PyPlanet::addSpawnField(
+void PyTerrainRecords::addSpawnField(
     const std::string &category, const std::string &region_kind, const Eigen::Ref<const Eigen::MatrixXd> &points,
     f64 radius_m, u32 seed, f64 density, i32 max_count, f64 min_spacing,
     const std::vector<std::tuple<std::string, f64, f64, f64, std::string, std::string>> &spawn_types) {
     if (points.cols() != 2) {
-        std::cout << "Warning: PyPlanet::addSpawnField expects points with shape (N, 2)\n";
+        std::cout << "Warning: addSpawnField expects points with shape (N, 2)\n";
         return;
     }
     std::vector<SpawnTypeMetaData> spawn_type_data;
@@ -140,21 +154,21 @@ void PyPlanet::addSpawnField(
         max_count, static_cast<f32>(min_spacing), std::move(spawn_type_data)});
 }
 
-void PyPlanet::assignTileData(u32 fid, u32 lod, u32 u_idx, u32 v_idx,
-                              const Eigen::Ref<const Eigen::MatrixX<u8>> &weights,
-                              const Eigen::Ref<const Eigen::MatrixXf> &height,
-                              const Eigen::Ref<const Eigen::MatrixX<u8>> &water) {
-    u32 resolution = 1U << planet_.resolutionPower();
+void PyTerrainRecords::assignTileData(u32 fid, u32 lod, u32 u_idx, u32 v_idx,
+                                      const Eigen::Ref<const Eigen::MatrixX<u8>> &weights,
+                                      const Eigen::Ref<const Eigen::MatrixXf> &height,
+                                      const Eigen::Ref<const Eigen::MatrixX<u8>> &water) {
+    u32 resolution = 1U << resolution_power_;
     if (weights.rows() != terrain_layer_num || weights.cols() != resolution * resolution) {
-        std::cout << "Warning: PyPlanet::assignTileData expects weights shape (terrain_layer_num, resolution^2)\n";
+        std::cout << "Warning: assignTileData expects weights shape (terrain_layer_num, resolution^2)\n";
         return;
     }
     if (height.size() != 0 && (height.rows() != resolution || height.cols() != resolution)) {
-        std::cout << "Warning: PyPlanet::assignTileData expects height shape (resolution, resolution) or empty\n";
+        std::cout << "Warning: assignTileData expects height shape (resolution, resolution) or empty\n";
         return;
     }
     if (water.size() != 0 && (water.rows() != terrain_water_channels || water.cols() != resolution * resolution)) {
-        std::cout << "Warning: PyPlanet::assignTileData expects water shape (3, resolution^2) or empty\n";
+        std::cout << "Warning: assignTileData expects water shape (3, resolution^2) or empty\n";
         return;
     }
     tile_data_.emplace_back(TileData{fid, utils::QuadNodeIndex{lod, u_idx, v_idx}, Eigen::MatrixX<u8>(weights),
@@ -240,11 +254,6 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commitImpl(const GlobalPos
     }
     log_phase("tileData");
 
-    const std::array<Eigen::Vector2d, 9> radius_offsets = {
-        Eigen::Vector2d{0.0, 0.0},  Eigen::Vector2d{1.0, 0.0},  Eigen::Vector2d{-1.0, 0.0},
-        Eigen::Vector2d{0.0, 1.0},  Eigen::Vector2d{0.0, -1.0}, Eigen::Vector2d{1.0, 1.0},
-        Eigen::Vector2d{1.0, -1.0}, Eigen::Vector2d{-1.0, 1.0}, Eigen::Vector2d{-1.0, -1.0},
-    };
     for (const auto &field : spawn_field_data_) {
         std::vector<SpawnFieldPoint> source_points;
         std::unordered_map<u32, std::unordered_set<std::pair<u32, u32>>> touched_by_fid;
@@ -253,7 +262,7 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commitImpl(const GlobalPos
             const Eigen::Vector3d center = anchor_ecef + enu_basis * local_point;
             auto [fid, u_idx, v_idx] = Planet::mapToTile(center, max_lod);
             source_points.emplace_back(SpawnFieldPoint{fid, u_idx, v_idx});
-            for (const auto &offset : radius_offsets) {
+            for (const auto &offset : k_radius_offsets) {
                 const Eigen::Vector3d local_sample(local_point.x() + (offset.x() * field.radius_m),
                                                    local_point.y() + (offset.y() * field.radius_m), 0.0);
                 const Eigen::Vector3d sample = anchor_ecef + enu_basis * local_sample;
@@ -287,9 +296,7 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commitImpl(const GlobalPos
     }
 
     points_data_.clear();
-    mesh_data_.clear();
-    tile_data_.clear();
-    spawn_field_data_.clear();
+    clearRecords();
     log_phase("clear");
 
     return data;
@@ -313,6 +320,78 @@ PyPlanet::bakeAncestors(const std::vector<std::tuple<u32, u32, u32, u32>> &visib
         for (const auto &index : fid_baked) {
             baked.emplace_back(fid, index.lod, index.u_idx, index.v_idx);
         }
+    }
+    return baked;
+}
+
+PyLandscape::PyLandscape(f64 length, u32 lod_num, u32 resolution_power, std::string storage_path)
+    : PyTerrainRecords(resolution_power), landscape_(length, lod_num, resolution_power, storage_path) {}
+
+std::vector<std::tuple<u32, u32, u32, u32>> PyLandscape::commit(f64 origin_x, f64 origin_y) {
+    const u32 max_lod = landscape_.lodNum() - 1 + landscape_.resolutionPower();
+    const Eigen::Vector2d origin(origin_x, origin_y);
+    auto cell_of = [&](const Eigen::Vector2d &local) {
+        const Eigen::Vector2d point = origin + local;
+        return landscape_.mapToCell(point.x(), point.y(), max_lod);
+    };
+
+    std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
+    for (const auto &mesh : mesh_data_) {
+        cells[cell_of(mesh.center.head<2>())].second.emplace_back(
+            MeshMetaData{mesh.label, mesh.size_scale, mesh.yaw, mesh.payload});
+    }
+    std::unordered_set<TerrainTileId> indices;
+    landscape_.getLandscape()->fromTerrainCells(cells, indices);
+
+    for (const auto &tile : tile_data_) {
+        if (tile.fid != 0) {
+            std::cout << "Warning: PyLandscape drops tile data of chart " << tile.fid << "\n";
+            continue;
+        }
+        landscape_.assignTileData(tile.index, tile.weights, tile.height, tile.water, indices);
+    }
+
+    for (const auto &field : spawn_field_data_) {
+        std::vector<SpawnFieldPoint> source_points;
+        std::unordered_set<std::pair<u32, u32>> touched;
+        for (Eigen::Index row = 0; row < field.points.rows(); ++row) {
+            const Eigen::Vector2d point = field.points.row(row).transpose();
+            const auto [u_idx, v_idx] = cell_of(point);
+            source_points.emplace_back(SpawnFieldPoint{0, u_idx, v_idx});
+            for (const auto &offset : k_radius_offsets) {
+                touched.emplace(cell_of(point + (offset * field.radius_m)));
+            }
+        }
+        landscape_.addSpawnField(SpawnFieldMetaData{0, field.category, field.region_kind, std::move(source_points),
+                                                    field.radius_m, field.seed, field.spawn_types, field.density,
+                                                    field.max_count, field.min_spacing},
+                                 touched, indices);
+    }
+
+    landscape_.getLandscape()->inferTouchedTerrainTiles(indices);
+    std::vector<std::tuple<u32, u32, u32, u32>> data;
+    std::vector<utils::QuadNodeIndex> changed;
+    for (const TerrainTileId flatten_id : indices) {
+        const utils::QuadNodeIndex index = landscape_.getTileIndex(flatten_id);
+        data.emplace_back(0U, index.lod, index.u_idx, index.v_idx);
+        changed.emplace_back(index);
+    }
+    landscape_.flush(changed);
+    clearRecords();
+    return data;
+}
+
+std::vector<std::tuple<u32, u32, u32, u32>>
+PyLandscape::bakeAncestors(const std::vector<std::tuple<u32, u32, u32, u32>> &visible) {
+    std::vector<utils::QuadNodeIndex> indices;
+    for (const auto &[fid, lod, u_idx, v_idx] : visible) {
+        if (fid == 0) {
+            indices.emplace_back(utils::QuadNodeIndex{lod, u_idx, v_idx});
+        }
+    }
+    std::vector<std::tuple<u32, u32, u32, u32>> baked;
+    for (const auto &index : landscape_.getLandscape()->bakeAncestors(indices)) {
+        baked.emplace_back(0U, index.lod, index.u_idx, index.v_idx);
     }
     return baked;
 }

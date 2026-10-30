@@ -63,8 +63,8 @@ public:
     Result<f64, std::string> groundHeight(f64 east, f64 north) const override {
         return Ok(actor_->groundHeight(east, north));
     }
-    Result<f64, std::string> surfaceHeight(f64 east, f64 north, f64 /*below*/) const override {
-        return groundHeight(east, north);
+    Result<f64, std::string> surfaceHeight(f64 east, f64 north, f64 below) const override {
+        return Ok(actor_->surfaceHeight(east, north, below));
     }
 
     world::Entity root() const override { return actor_->root(); }

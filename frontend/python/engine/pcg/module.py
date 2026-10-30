@@ -14,12 +14,15 @@ scope (e.g. the partition being baked) and the module path.
 Modules are pure: a call's result depends only on the module's parameters,
 its inputs and the cook's seed and scope. Parameters are set before cooking;
 setting one during the module's own call raises.
+
+A module with `grid` set runs over cells and gets its windowed inputs cut per
+cell (window.py).
 """
 
 from __future__ import annotations
 
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -28,6 +31,7 @@ from typing import Any, ClassVar
 from engine.pcg.content import fingerprint
 from engine.pcg.keys import stable_hash64
 from engine.pcg.memo import Memo
+from engine.pcg.window import windowed
 
 _COOK: ContextVar[Cook | None] = ContextVar("pcg_cook", default=None)
 
@@ -42,9 +46,20 @@ class Module:
     # Memoize results by content; inputs and parameters must then be
     # fingerprintable (engine.pcg.content).
     memoize: ClassVar[bool] = False
+    # The grid this module runs over, e.g. "leaf"; None for a module called
+    # on whole values.
+    grid: ClassVar[str | None] = None
+    # Meters beyond a cell's bounds its windowed inputs keep; a parameter, so
+    # an instance sets its own.
+    halo: float = 0.0
 
     def forward(self, *args: Any, **kwargs: Any) -> Any:
         raise NotImplementedError(f"{type(self).__name__}.forward")
+
+    def halo_of(self, *args: Any, **kwargs: Any) -> float:
+        """The halo of a call, from its inputs before windowing: `halo`,
+        unless the module's reach depends on them."""
+        return self.halo
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         cook = _COOK.get()
@@ -152,12 +167,27 @@ class Timing:
     seconds: float = 0.0
 
 
+@dataclass(frozen=True)
+class Call:
+    """A captured call: the arguments the module was called with (a grid
+    module's before windowing, so `args[0]` are its cells) and its output."""
+
+    args: tuple
+    kwargs: dict
+    out: Any
+
+
 class Cook:
     """What modules called inside `active()` (or called directly) share.
 
     `scope` names what is being cooked, e.g. the partition's `CellKey`; it
     keys memo entries and seeds, so equal inputs in different scopes never
-    share results. It holds `keys.stable_hash64` fields."""
+    share results. It holds `keys.stable_hash64` fields.
+
+    `digest` fingerprints the outputs of the modules at these paths (all when
+    True) into `digests`, one per call, so a test can pin each stage's output
+    instead of only the tile bytes. `capture` keeps the calls of the modules
+    at these paths in `captured`, for inspecting a stage."""
 
     def __init__(
         self,
@@ -165,11 +195,17 @@ class Cook:
         seed: int = 0,
         scope: tuple = (),
         memo: Memo | None = None,
+        digest: bool | Collection[str] = False,
+        capture: Collection[str] = (),
     ):
         self.seed = seed
         self.scope = tuple(scope)
         self.memo = memo
         self.timings: dict[str, Timing] = {}
+        self.digests: dict[str, list[str]] = {}
+        self.captured: dict[str, list[Call]] = {}
+        self._digest = digest if isinstance(digest, bool) else set(digest)
+        self._capture = set(capture)
         self._stack: list[Module] = []
 
     @staticmethod
@@ -188,7 +224,8 @@ class Cook:
         if _COOK.get() is not self:
             with self.active():
                 return self.run(module, args, kwargs)
-        timing = self.timings.setdefault(module.display_path, Timing())
+        path = module.display_path
+        timing = self.timings.setdefault(path, Timing())
         timing.calls += 1
         key = None
         if module.memoize and self.memo is not None:
@@ -196,18 +233,36 @@ class Cook:
             hit = self.memo.get(key)
             if hit is not None:
                 timing.memo_hits += 1
-                return hit
+                return self._record(path, args, kwargs, hit)
         self._stack.append(module)
         module.__dict__["_cooking"] = module.__dict__.get("_cooking", 0) + 1
         start = time.perf_counter()
         try:
-            out = module.forward(*args, **kwargs)
+            call_args, call_kwargs = args, kwargs
+            if module.grid is not None:
+                if not args:
+                    raise TypeError(f"{path} runs over cells; pass them first")
+                halo = float(module.halo_of(*args, **kwargs))
+                rest, call_kwargs = windowed(args[0], halo, args[1:], kwargs)
+                call_args = (args[0], *rest)
+            out = module.forward(*call_args, **call_kwargs)
         finally:
             timing.seconds += time.perf_counter() - start
             module.__dict__["_cooking"] -= 1
             self._stack.pop()
         if key is not None:
             self.memo.put(key, out)
+        return self._record(path, args, kwargs, out)
+
+    def _record(self, path: str, args: tuple, kwargs: dict, out: Any) -> Any:
+        if self._digest is True or (self._digest and path in self._digest):
+            try:
+                digest = fingerprint(out)
+            except TypeError as error:
+                raise TypeError(f"digest of {path}: {error}") from error
+            self.digests.setdefault(path, []).append(digest)
+        if path in self._capture:
+            self.captured.setdefault(path, []).append(Call(args, kwargs, out))
         return out
 
     def key(self, module: Module, args: tuple, kwargs: dict) -> str:

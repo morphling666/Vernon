@@ -472,6 +472,9 @@ class RoadNetwork:
             [[*w.points.min(axis=0), *w.points.max(axis=0)] for w in self.ways]
         ).reshape(-1, 4)
 
+    def __fingerprint__(self):
+        return (self.grade, self.ways, self.junctions, self.medians)
+
     def ways_within(self, lo: np.ndarray, hi: np.ndarray) -> list[int]:
         """The ways whose bounding boxes reach the box `lo`..`hi`."""
         b = self.bounds
@@ -822,6 +825,9 @@ class WayField:
             if a and sum(map(len, a))
             else None
         )
+
+    def __fingerprint__(self):
+        return self._lines
 
     def __call__(self, points: np.ndarray) -> np.ndarray:
         return WayField.read([(self, points)])[0]

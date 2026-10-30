@@ -14,11 +14,10 @@
 # limitations under the License.
 """Utility functions to calculate Minitaur's pose and motor angles."""
 
-from __future__ import absolute_import
-from __future__ import division
-from __future__ import print_function
+from __future__ import absolute_import, division, print_function
 
 import math
+
 import attr
 import numpy as np
 
@@ -38,6 +37,7 @@ MOTORS_GAP_LIMIT_LOW = EPS
 @attr.s
 class MinitaurPose(object):
     """Default pose of the Minitaur."""
+
     swing_angle_0 = attr.ib(type=float, default=0)
     swing_angle_1 = attr.ib(type=float, default=0)
     swing_angle_2 = attr.ib(type=float, default=0)
@@ -51,22 +51,23 @@ class MinitaurPose(object):
 def motor_angles_to_leg_pose(motor_angles):
     """Convert motor angles to the leg pose.
 
-  A single leg pose is a tuple (swing, extension). The definition can be find
-  in:
-    Sim-to-Real: Learning Agile Locomotion For Quadruped Robot
+    A single leg pose is a tuple (swing, extension). The definition can be find
+    in:
+      Sim-to-Real: Learning Agile Locomotion For Quadruped Robot
 
-  Args:
-    motor_angles: A numpy array. Contains all eight motor angles for Minitaur.
+    Args:
+      motor_angles: A numpy array. Contains all eight motor angles for Minitaur.
 
-  Returns:
-    A numpy array. Contains the leg pose for all four legs: [swing_0, swing_1,
-    swing_2, swing_3, extension_0, extension_1, extension_2, extension_3]
+    Returns:
+      A numpy array. Contains the leg pose for all four legs: [swing_0, swing_1,
+      swing_2, swing_3, extension_0, extension_1, extension_2, extension_3]
 
-  """
+    """
     motor_angles = np.array(motor_angles)
 
-    swings = 0.5 * np.multiply(np.array(MOTOR_SIGNS),
-                               (motor_angles[1::2] - motor_angles[::2]))
+    swings = 0.5 * np.multiply(
+        np.array(MOTOR_SIGNS), (motor_angles[1::2] - motor_angles[::2])
+    )
     extensions = 0.5 * (motor_angles[::2] + motor_angles[1::2])
 
     return np.concatenate((swings, extensions), axis=None)
@@ -75,14 +76,14 @@ def motor_angles_to_leg_pose(motor_angles):
 def leg_pose_to_motor_angles(leg_pose):
     """Converts the leg pose to the motor angles.
 
-  Args:
-    leg_pose: A numpy array. Contains the leg pose for all four legs: [swing_0,
-      swing_1, swing_2, swing_3, extension_0, extension_1, extension_2,
-      extension_3]
+    Args:
+      leg_pose: A numpy array. Contains the leg pose for all four legs: [swing_0,
+        swing_1, swing_2, swing_3, extension_0, extension_1, extension_2,
+        extension_3]
 
-  Returns:
-    A numpy array. All eight motor angles.
-  """
+    Returns:
+      A numpy array. All eight motor angles.
+    """
     leg_pose = np.array(leg_pose)
 
     # swings multiplied with the sign array.
@@ -102,14 +103,14 @@ def leg_pose_to_motor_angles(leg_pose):
 def leg_pose_to_motor_angles_with_half_pi_offset_and_safety(leg_pose):
     """Converts the swing extension poses to the motor angles with safety limits.
 
-  Args:
-    leg_pose: A numpy array. Contains the leg pose for all four legs: [swing_0,
-      extension_0, swing_1, extension_1, swing_2, extension_2, swing_3,
-      extension_3]
+    Args:
+      leg_pose: A numpy array. Contains the leg pose for all four legs: [swing_0,
+        extension_0, swing_1, extension_1, swing_2, extension_2, swing_3,
+        extension_3]
 
-  Returns:
-    A numpy array. All eight motor angles.
-  """
+    Returns:
+      A numpy array. All eight motor angles.
+    """
 
     motor_angles = []
     for idx in range(4):
@@ -122,32 +123,33 @@ def leg_pose_to_motor_angles_with_half_pi_offset_and_safety(leg_pose):
 def swing_extend_to_motor_angles(leg_id, swing, extension, noise_stdev=0):
     """Swing - extension based leg model for minitaur.
 
-  Swing extension leg model calculates motor positions using 2 separate motions:
-  swing and extension. Swing rotates the whole leg by rotating both motors
-  equally towards same direction. Extension increases or decreases the length
-  of the leg by turning both motors equally in opposite direction.
+    Swing extension leg model calculates motor positions using 2 separate motions:
+    swing and extension. Swing rotates the whole leg by rotating both motors
+    equally towards same direction. Extension increases or decreases the length
+    of the leg by turning both motors equally in opposite direction.
 
-  This method also does the same conversion as leg_pose_to_motor_angles, but 0
-  swing and 0 extension maps to a neutral standing still motor positions with
-  motors at + or - pi.
-  Args:
-      leg_id: The id of the leg that the conversion is made for (0, 1, 2, 3).
-      swing: Swing degree for the leg (in radians). 0 means perpendicular to the
-        body).
-      extension: Extension level (length) of the leg, limited to [-1, 1].
-      noise_stdev: Standard deviation of the introduced noise at the motor
-        position level. Noise is turned off by default.
+    This method also does the same conversion as leg_pose_to_motor_angles, but 0
+    swing and 0 extension maps to a neutral standing still motor positions with
+    motors at + or - pi.
+    Args:
+        leg_id: The id of the leg that the conversion is made for (0, 1, 2, 3).
+        swing: Swing degree for the leg (in radians). 0 means perpendicular to the
+          body).
+        extension: Extension level (length) of the leg, limited to [-1, 1].
+        noise_stdev: Standard deviation of the introduced noise at the motor
+          position level. Noise is turned off by default.
 
-  Returns:
-    motor0: Position for the first motor for that leg.
-    motor1: Position for the second motor for that leg.
-  Raises:
-    ValueError: In case calculated positions are outside the allowed boundaries.
-  """
+    Returns:
+      motor0: Position for the first motor for that leg.
+      motor1: Position for the second motor for that leg.
+    Raises:
+      ValueError: In case calculated positions are outside the allowed boundaries.
+    """
     # Check if the leg_id is in valid range
     if not 0 <= leg_id <= 3:
         raise ValueError(
-            'leg {} does not exist for a quadruped.'.format(leg_id))
+            "leg {} does not exist for a quadruped.".format(leg_id)
+        )
 
     # Front legs can not swing too much towards the body.
     if leg_id % 2 == 0:

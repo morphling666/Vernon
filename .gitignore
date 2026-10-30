@@ -45,6 +45,8 @@ screenshots/*
 applications/robot/terrain_data/*
 applications/robot/terrain_data_*/*
 applications/robot/terrain_data.*/
+applications/robot/flat_terrain_data/
+applications/robot/flat_terrain_data_*/
 applications/robot/screenshots/*
 applications/robot/osm_cache/*
 applications/robot/osm_data/*

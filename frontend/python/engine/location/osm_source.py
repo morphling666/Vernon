@@ -22,8 +22,8 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from engine.location.local_frame import EARTH_RADIUS_M
-from engine.location.osm_gis import GISFeature
+from engine.location.local_frame import EARTH_RADIUS_M, LocalFrame
+from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.region_cache import DEFAULT_OSM_DATABASE_URL
 from engine.pcg.domains.flat import FlatDomain
 from engine.pcg.domains.planet import PlanetDomain
@@ -345,27 +345,21 @@ class OsmTileSource:
 
 @dataclass(frozen=True)
 class FlatGeoReference:
-    """Equirectangular mapping of lat/lon onto a flat landscape.
-
-    `center` (lat, lon) lands on the landscape center; +x is east, +y north.
-    Good to well under 0.1% for city-sized maps, which is all a flat world
-    is for. Vertices outside the landscape are an authoring error.
+    """Lat/lon onto a flat landscape through the tangent plane at `center`
+    (lat, lon), which lands on the landscape center; +x is east, +y north.
+    It is the projection a `FlatFrame` reads lat/lon by. Vertices outside
+    the landscape are an authoring error.
     """
 
     domain: FlatDomain
     center: tuple[float, float]
 
     def to_canonical(self, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
-        lat0, lon0 = self.center
-        half = 0.5 * self.domain.length_m
-        x = (
-            np.radians(np.asarray(lon) - lon0)
-            * np.cos(np.radians(lat0))
-            * EARTH_RADIUS_M
-            + half
+        frame = LocalFrame(
+            GlobalPosition(self.center[0], self.center[1], 0.0), EARTH_RADIUS_M
         )
-        y = np.radians(np.asarray(lat) - lat0) * EARTH_RADIUS_M + half
-        xy = np.column_stack([x, y])
+        en = frame.to_local(np.column_stack([lat, lon]))
+        xy = en + 0.5 * self.domain.length_m
         if np.any(xy < 0.0) or np.any(xy >= self.domain.length_m):
             raise WorldConfigError(
                 f"OSM data extends beyond the {self.domain.length_m} m "

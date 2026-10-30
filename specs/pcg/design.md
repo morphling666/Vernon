@@ -125,11 +125,31 @@ parameters and non-obvious choices that the code does not show on its own.
   `id`. Fingerprints cover float arrays and dataclasses, unlike
   `keys.stable_hash64`, which stays the seed and identity hash.
 - `CellsMemo` is the generic `Memo` (LRU over an optional pickle directory).
-- Grid, halo and windowing per module are not in the runtime yet. Leaf
-  batching stays inside `LeafTiles` (location/placement/dressing.py), whose
-  stages already run once over all 64 leaves.
+- Grid modules (window.py): a module with `grid` set takes its cells
+  (`Cell`: key and bounds) first and runs once over all of them, so native
+  kernels still batch. Before `forward`, `Cook.run` cuts every `Windowed`
+  input per cell to the cell's bounds grown by `halo_of(...)`, so each cell
+  gets a list of windows. The halo is a module parameter, but `halo_of` may
+  raise it from the inputs (the leaf ground takes the farthest its rules
+  reach). This replaced hand-set margins at call sites.
+- Halo invariance is the contract: a grid module's output must not change
+  when its halo grows. A window keeps every item whose covered bounds
+  (buffers included) meet the window, and an output may only read what is
+  within its declared reach. Anything wider, such as choosing a base ground
+  from every kind in the window, is an explicit parameter (`context_m`).
+  Tests check it by baking the same leaves with a larger halo.
+- Digests: `Cook(digest=True | paths)` fingerprints each call's output into
+  `digests[path]`. The fingerprint is content-based, and types opt in
+  through `__fingerprint__()`. A golden test pins every stage, and
+  `tools.stages.diverged` names the earliest one that moved (children
+  return before their parents). Digests are opt-in: fingerprinting every
+  stage of a lod13 partition costs about 1 s.
+- Capture: `Cook(capture=paths)` keeps each call as a `Call(args, kwargs,
+  out)`. The args are kept as passed, so a grid call's cells come with its
+  outputs, which carry no keys of their own. `tools.stages` formats a cook's
+  timings, digests and output shapes for review.
 
-## Bake (bake.py, scene/planet_sink.py)
+## Bake (bake.py, scene/tile_sink.py)
 
 - Realizers run once on owned sites (meshes and reservations) and once on
   halo sites (reservations only). Children belong to their site's owner even
@@ -140,12 +160,17 @@ parameters and non-obvious choices that the code does not show on its own.
 - The manifest's `sites` record hashes the owned site rows, not the realized
   meshes: recompute checks the graph without running app code.
   `inputs_hash` is the source digest over every owner's context cells.
-- `PlanetSink` maps canonical points straight into `Planet.local_frame(tile)`
-  (directions, no lat/lon round trip). That frame and the pcg chart are both
-  tangent planes at the partition center on the same sphere, so positions
-  agree to < 1 cm (canonical quantization of the center) and yaw needs only
-  the constant angle between the two east axes. The sink rejects a domain
-  whose radius differs from the planet's.
+- `TileSink` commits into any `TileWorld` (`Planet` or `FlatWorld`); the
+  world supplies the domain check, the canonical-to-local map and the yaw
+  between the chart's and the tile frame's east axes.
+  - `Planet` maps canonical points straight into `local_frame(tile)`
+    (directions, no lat/lon round trip). That frame and the pcg chart are
+    both tangent planes at the partition center on the same sphere, so
+    positions agree to < 1 cm (canonical quantization of the center) and
+    yaw needs only the constant angle between the two east axes. It
+    rejects a domain whose radius differs from its own.
+  - `FlatWorld` takes landscape meters off the tile center; the axes are
+    the same, so yaw is 0. It rejects a `FlatDomain` of another length.
 - The bake marker is the manifest at `pcg_manifests/face{f}/lod..json`, not
   `Planet`'s footprint-cache `.commit` file: `Planet` rewrites that file
   (empty) whenever it evicts the tile's region map.

@@ -1,49 +1,54 @@
 """Example of whole body controller on A1 robot."""
-import os
+
 import inspect
+import os
 
 currentdir = os.path.dirname(
-    os.path.abspath(inspect.getfile(inspect.currentframe())))
+    os.path.abspath(inspect.getfile(inspect.currentframe()))
+)
 parentdir = os.path.dirname(os.path.dirname(currentdir))
 os.sys.path.insert(0, parentdir)
 
-from absl import app
-from absl import flags
-from absl import logging
-from datetime import datetime
-import numpy as np
 import os
-import scipy.interpolate
 import time
+from datetime import datetime
 
-import pybullet_data
-from pybullet_utils import bullet_client
+import numpy as np
 import pybullet  # pytype:disable=import-error
-
-from mpc_controller import com_velocity_estimator
+import pybullet_data
+import scipy.interpolate
+from absl import app, flags, logging
+from mpc_controller import (
+    com_velocity_estimator,
+    locomotion_controller,
+    openloop_gait_generator,
+    raibert_swing_leg_controller,
+)
 from mpc_controller import gait_generator as gait_generator_lib
-from mpc_controller import locomotion_controller
-from mpc_controller import openloop_gait_generator
-from mpc_controller import raibert_swing_leg_controller
-#from mpc_controller import torque_stance_leg_controller
-#import mpc_osqp
-from mpc_controller import torque_stance_leg_controller_quadprog as torque_stance_leg_controller
 
-from motion_imitation.robots import a1
-from motion_imitation.robots import robot_config
+# from mpc_controller import torque_stance_leg_controller
+# import mpc_osqp
+from mpc_controller import (
+    torque_stance_leg_controller_quadprog as torque_stance_leg_controller,
+)
+from pybullet_utils import bullet_client
+
+from motion_imitation.robots import a1, robot_config
 from motion_imitation.robots.gamepad import gamepad_reader
 
 flags.DEFINE_string("logdir", None, "where to log trajectories.")
-flags.DEFINE_bool("use_gamepad", False,
-                  "whether to use gamepad to provide control input.")
-flags.DEFINE_bool("use_real_robot", False,
-                  "whether to use real robot or simulation")
+flags.DEFINE_bool(
+    "use_gamepad", False, "whether to use gamepad to provide control input."
+)
+flags.DEFINE_bool(
+    "use_real_robot", False, "whether to use real robot or simulation"
+)
 flags.DEFINE_bool("show_gui", False, "whether to show GUI.")
-flags.DEFINE_float("max_time_secs", 1., "maximum time to run the robot.")
+flags.DEFINE_float("max_time_secs", 1.0, "maximum time to run the robot.")
 FLAGS = flags.FLAGS
 
 _NUM_SIMULATION_ITERATION_STEPS = 300
-_MAX_TIME_SECONDS = 30.
+_MAX_TIME_SECONDS = 30.0
 
 _STANCE_DURATION_SECONDS = [
     0.3
@@ -90,14 +95,23 @@ def _generate_example_linear_angular_speed(t):
     wz = 0.8
 
     time_points = (0, 5, 10, 15, 20, 25, 30)
-    speed_points = ((0, 0, 0, 0), (0, 0, 0, wz), (vx, 0, 0, 0), (0, 0, 0, -wz),
-                    (0, -vy, 0, 0), (0, 0, 0, 0), (0, 0, 0, wz))
+    speed_points = (
+        (0, 0, 0, 0),
+        (0, 0, 0, wz),
+        (vx, 0, 0, 0),
+        (0, 0, 0, -wz),
+        (0, -vy, 0, 0),
+        (0, 0, 0, 0),
+        (0, 0, 0, wz),
+    )
 
-    speed = scipy.interpolate.interp1d(time_points,
-                                       speed_points,
-                                       kind="previous",
-                                       fill_value="extrapolate",
-                                       axis=0)(t)
+    speed = scipy.interpolate.interp1d(
+        time_points,
+        speed_points,
+        kind="previous",
+        fill_value="extrapolate",
+        axis=0,
+    )(t)
 
     return speed[0:3], speed[3], False
 
@@ -112,10 +126,12 @@ def _setup_controller(robot):
         stance_duration=_STANCE_DURATION_SECONDS,
         duty_factor=_DUTY_FACTOR,
         initial_leg_phase=_INIT_PHASE_FULL_CYCLE,
-        initial_leg_state=_INIT_LEG_STATE)
+        initial_leg_state=_INIT_LEG_STATE,
+    )
     window_size = 20 if not FLAGS.use_real_robot else 1
     state_estimator = com_velocity_estimator.COMVelocityEstimator(
-        robot, window_size=window_size)
+        robot, window_size=window_size
+    )
     sw_controller = raibert_swing_leg_controller.RaibertSwingLegController(
         robot,
         gait_generator,
@@ -123,7 +139,8 @@ def _setup_controller(robot):
         desired_speed=desired_speed,
         desired_twisting_speed=desired_twisting_speed,
         desired_height=robot.MPC_BODY_HEIGHT,
-        foot_clearance=0.01)
+        foot_clearance=0.01,
+    )
 
     st_controller = torque_stance_leg_controller.TorqueStanceLegController(
         robot,
@@ -131,8 +148,8 @@ def _setup_controller(robot):
         state_estimator,
         desired_speed=desired_speed,
         desired_twisting_speed=desired_twisting_speed,
-        desired_body_height=robot.MPC_BODY_HEIGHT
-        #,qp_solver = mpc_osqp.QPOASES #or mpc_osqp.OSQP
+        desired_body_height=robot.MPC_BODY_HEIGHT,
+        # ,qp_solver = mpc_osqp.QPOASES #or mpc_osqp.OSQP
     )
 
     controller = locomotion_controller.LocomotionController(
@@ -141,7 +158,8 @@ def _setup_controller(robot):
         state_estimator=state_estimator,
         swing_leg_controller=sw_controller,
         stance_leg_controller=st_controller,
-        clock=robot.GetTimeSinceReset)
+        clock=robot.GetTimeSinceReset,
+    )
     return controller
 
 
@@ -171,19 +189,23 @@ def main(argv):
     # Construct robot class:
     if FLAGS.use_real_robot:
         from motion_imitation.robots import a1_robot
+
         robot = a1_robot.A1Robot(
             pybullet_client=p,
             motor_control_mode=robot_config.MotorControlMode.HYBRID,
             enable_action_interpolation=False,
             time_step=0.002,
-            action_repeat=1)
+            action_repeat=1,
+        )
     else:
-        robot = a1.A1(p,
-                      motor_control_mode=robot_config.MotorControlMode.HYBRID,
-                      enable_action_interpolation=False,
-                      reset_time=2,
-                      time_step=0.002,
-                      action_repeat=1)
+        robot = a1.A1(
+            p,
+            motor_control_mode=robot_config.MotorControlMode.HYBRID,
+            enable_action_interpolation=False,
+            reset_time=2,
+            time_step=0.002,
+            action_repeat=1,
+        )
 
     controller = _setup_controller(robot)
 
@@ -195,15 +217,16 @@ def main(argv):
         command_function = _generate_example_linear_angular_speed
 
     if FLAGS.logdir:
-        logdir = os.path.join(FLAGS.logdir,
-                              datetime.now().strftime('%Y_%m_%d_%H_%M_%S'))
+        logdir = os.path.join(
+            FLAGS.logdir, datetime.now().strftime("%Y_%m_%d_%H_%M_%S")
+        )
         os.makedirs(logdir)
 
     start_time = robot.GetTimeSinceReset()
     current_time = start_time
     com_vels, imu_rates, actions = [], [], []
     while current_time - start_time < FLAGS.max_time_secs:
-        #time.sleep(0.0008) #on some fast computer, works better with sleep on real A1?
+        # time.sleep(0.0008) #on some fast computer, works better with sleep on real A1?
         start_time_robot = current_time
         start_time_wall = time.time()
         # Updates the controller behavior parameters.
@@ -231,10 +254,12 @@ def main(argv):
         gamepad.stop()
 
     if FLAGS.logdir:
-        np.savez(os.path.join(logdir, 'action.npz'),
-                 action=actions,
-                 com_vels=com_vels,
-                 imu_rates=imu_rates)
+        np.savez(
+            os.path.join(logdir, "action.npz"),
+            action=actions,
+            com_vels=com_vels,
+            imu_rates=imu_rates,
+        )
         logging.info("logged to: {}".format(logdir))
 
 

@@ -6,6 +6,7 @@ from engine.pcg.content import fingerprint
 from engine.pcg.grid import CellKey
 from engine.pcg.memo import Memo
 from engine.pcg.module import Cook, Module, seed
+from engine.pcg.window import Cell
 
 
 class Scale(Module):
@@ -199,3 +200,94 @@ class TestCook:
         assert set(cook.timings) == {"Scatter", "scale", "jitter"}
         assert cook.timings["Scatter"].seconds >= cook.timings["jitter"].seconds
         assert "jitter" in cook.report()
+
+
+class Points:
+    """Points windowed to the box a cell asks for."""
+
+    def __init__(self, points: np.ndarray):
+        self.points = points
+
+    def window(self, lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
+        inside = np.all((self.points >= lo) & (self.points <= hi), axis=1)
+        return self.points[inside]
+
+
+class Count(Module):
+    grid = "unit"
+
+    def __init__(self, halo: float = 0.0):
+        self.halo = halo
+
+    def forward(self, cells, points, label: str = "") -> list[int]:
+        return [len(p) for p in points]
+
+
+def _units(*corners) -> list[Cell]:
+    return [
+        Cell(key=(i,), lo=np.array(c, float), hi=np.array(c, float) + 1.0)
+        for i, c in enumerate(corners)
+    ]
+
+
+class TestGrid:
+    def test_a_grid_module_gets_each_windowed_input_cut_per_cell(self):
+        points = Points(np.array([[0.5, 0.5], [1.5, 0.5], [3.0, 3.0]]))
+        cells = _units((0.0, 0.0), (1.0, 0.0), (5.0, 5.0))
+        assert Count()(cells, points, label="x") == [1, 1, 0]
+
+    def test_the_halo_grows_each_window(self):
+        points = Points(np.array([[0.5, 0.5], [1.5, 0.5], [3.0, 3.0]]))
+        cells = _units((0.0, 0.0), (5.0, 5.0))
+        assert Count(halo=1.0)(cells, points) == [2, 0]
+        assert Count(halo=2.0)(cells, points) == [3, 1]
+
+    def test_a_module_can_take_its_halo_from_its_inputs(self):
+        class Reach(Count):
+            def halo_of(self, cells, points, label=""):
+                return float(label)
+
+        points = Points(np.array([[0.5, 0.5], [3.0, 3.0]]))
+        cells = _units((0.0, 0.0))
+        assert Reach()(cells, points, label="0") == [1]
+        assert Reach()(cells, points, label="2") == [2]
+
+    def test_a_grid_module_takes_its_cells_first(self):
+        with pytest.raises(TypeError, match="cells"):
+            Count()([1, 2], Points(POINTS))
+
+
+class TestDigests:
+    def test_digests_pin_each_stage_output_per_call(self):
+        cook = Cook(seed=1, digest=True)
+        with cook.active():
+            Scatter()(POINTS)
+        assert set(cook.digests) == {"Scatter", "scale", "jitter"}
+        assert cook.digests["scale"] == [fingerprint(POINTS * 2.0)]
+        again = Cook(seed=1, digest=True)
+        with again.active():
+            Scatter()(POINTS)
+        assert again.digests == cook.digests
+
+    def test_digests_and_capture_cover_only_the_paths_asked_for(self):
+        cook = Cook(digest=["scale"], capture=["scale"])
+        with cook.active():
+            Scatter()(POINTS)
+        assert list(cook.digests) == ["scale"]
+        (call,) = cook.captured["scale"]
+        assert call.args[0] is POINTS
+        assert np.array_equal(call.out, POINTS * 2.0)
+
+    def test_a_captured_grid_call_keeps_its_cells(self):
+        cells = _units((0.0, 0.0))
+        cook = Cook(capture=["Count"])
+        cook.run(Count(), (cells, Points(POINTS)), {})
+        assert cook.captured["Count"][0].args[0] is cells
+
+    def test_an_output_that_cannot_be_digested_names_its_module(self):
+        class Opaque(Module):
+            def forward(self):
+                return object()
+
+        with pytest.raises(TypeError, match="digest of Opaque"):
+            Cook(digest=True).run(Opaque(), (), {})

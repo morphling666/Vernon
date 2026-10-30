@@ -21,8 +21,8 @@ from engine.pcg.overrides import format_site_key
 from engine.pcg.sink import MemorySink
 from engine.pcg.world import WorldFactories, parse_world
 from engine.scene.planet import Planet
-from engine.scene.planet_sink import (
-    PlanetSink,
+from engine.scene.tile_sink import (
+    TileSink,
     encode_registered,
     read_manifest,
     tile_of,
@@ -194,14 +194,14 @@ class TestServiceNpcRealizer:
         assert status == RecomputeStatus.VALID
 
 
-class TestPlanetSink:
+class TestTileSink:
     @pytest.fixture(scope="class")
     def committed(self, content, tmp_path_factory):
         root = tmp_path_factory.mktemp("planet")
         planet = Planet(EARTH_RADIUS_M, 17, 8, str(root))
         domain = content.runner.world.domain
         marker = root / "pcg_manifests" / "tile.json"
-        sink = PlanetSink(
+        sink = TileSink(
             planet, domain, _tile_features(LUJIAZUI), manifest_path=marker
         )
         bake = bake_partition(
@@ -219,8 +219,7 @@ class TestPlanetSink:
         planet, sink, bake, _ = committed
         reserved = sink.footprints(LUJIAZUI)
         assert len(reserved) == len(bake.reservations) > 0
-        region = planet.region_cache[tile_of(LUJIAZUI)]
-        placed = region.footprint_index.footprints
+        placed = planet.region_cache[tile_of(LUJIAZUI)].occupancy.footprints
         for got, want in zip(placed, reserved, strict=False):
             assert (got.label, got.radius) == (want.label, want.radius)
             assert np.allclose(got.center, want.center)

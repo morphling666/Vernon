@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from engine.location.local_frame import Frame
 from engine.location.placement.field_kernels import (
     Buckets,
     Nearest,
@@ -32,7 +33,6 @@ from engine.location.placement.models import SemanticKind
 from engine.location.placement.noise import smoothstep
 from engine.location.placement.road_network import _BLEND_M, WayField
 from engine.location.placement.road_profiles import is_elevated, is_trail
-from engine.pcg.domains.planet import FACE_BASIS, _faces_of
 from engine.planar import Area
 
 # Water deepens to this depth over this span from the shore. The ground under
@@ -142,6 +142,9 @@ class SurfaceFields:
         self._way_lift: WayField | None = None
         self._ramps: Segments | None = None
         self._ramp_lifts: np.ndarray | None = None
+
+    def __fingerprint__(self):
+        return vars(self)
 
     def with_roads(self, areas) -> SurfaceFields:
         """These fields with `areas` attached, these left as they are."""
@@ -424,7 +427,9 @@ def encode_water(
     return np.asfortranarray(coded.T.astype(np.uint8))
 
 
-def base_relief(frame, fields: SurfaceFields, en: np.ndarray) -> np.ndarray:
+def base_relief(
+    frame: Frame, fields: SurfaceFields, en: np.ndarray
+) -> np.ndarray:
     """The ground's height at local points `en` under a road, its swells
     flattened: what `relief_heights` gives the leaf cells there, so road
     meshes stand on the terrain the bake raises."""
@@ -432,25 +437,21 @@ def base_relief(frame, fields: SurfaceFields, en: np.ndarray) -> np.ndarray:
     out = np.zeros(en.shape[0], np.float32)
     if en.shape[0] == 0:
         return out
-    r = frame.radius_m
-    lifted = (
-        en @ frame.basis[:, :2].T
-        + np.sqrt(r * r - np.sum(en * en, axis=1))[:, None] * frame.up
-    )
-    directions = lifted / r
+    spaces, x, y = frame.noise_coords(en)
     water = fields.water(en)
-    faces = _faces_of(directions)
     masks, queries = [], []
-    for fid in np.unique(faces):
-        mine = faces == fid
-        u_dir, v_dir, normal = FACE_BASIS[fid]
-        d = directions[mine]
-        k = d @ normal
-        # Face meters, as `face_meters` lays a face's [-1, 1] over 2 radii.
-        x = (d @ u_dir / k + 1.0) * r
-        y = (d @ v_dir / k + 1.0) * r
+    for space in np.unique(spaces):
+        mine = spaces == space
         masks.append(mine)
-        queries.append((x, y, int(fid), water[mine], np.full(x.shape[0], -1.0)))
+        queries.append(
+            (
+                x[mine],
+                y[mine],
+                int(space),
+                water[mine],
+                np.full(int(mine.sum()), -1.0),
+            )
+        )
     for mine, heights in zip(masks, relief_heights(queries), strict=True):
         out[mine] = heights
     return out
