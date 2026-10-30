@@ -18,6 +18,9 @@ struct FrameView {
     /// Kept apart from `view` so that anything derived from the projection alone, like cascade sizes, cannot pick up
     /// rounding from the rotation.
     Eigen::Matrix4f projection{Eigen::Matrix4f::Identity()};
+    /// The scene clock the frame shows, which materials' stage functions animate by (design.md, "Material vertex
+    /// functions").
+    f64 seconds{0.0};
 
     Eigen::Matrix4f viewProjection() const { return projection * view; }
 };

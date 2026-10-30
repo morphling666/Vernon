@@ -19,6 +19,7 @@ import uvicorn
 from engine.application import Application
 from engine.location.local_frame import EARTH_RADIUS_M
 from engine.location.osm_gis import GlobalPosition
+from engine.location.placement import field_kernels, ground_kernels
 from engine.location.region_cache import (
     DEFAULT_OSM_DATABASE_URL,
     OsmRegionDbService,
@@ -583,7 +584,8 @@ class VisionSystem(System):
                 f"COARSE_OSM_LOD {COARSE_OSM_LOD}"
             )
         self.sites = load_sites(
-            self.pcg_world, memo_dir=Path(TERRAIN_OUTPUT_DIR) / "pcg_memo"
+            self.pcg_world,
+            memo_dir=Path(TERRAIN_OUTPUT_DIR) / "pcg_memo",
         )
         self.engine_build = engine_build()
         self.placement_config = placement_config()
@@ -748,6 +750,7 @@ class VisionSystem(System):
             result.features,
             config=self.placement_config,
             manifest_path=Path(marker),
+            context=self.osm_service.road_context_for_tile(cache_key),
         )
         bake = bake_partition(
             self.sites.runner,
@@ -1432,6 +1435,10 @@ if __name__ == "__main__":
         daemon=False,
     )
     api_proc.start()
+    # The bake kernels compile now rather than with the first tile a client
+    # streams.
+    field_kernels.warm()
+    ground_kernels.warm()
     try:
         # run worker app
         with ServerApp(frame_queue, visible_state=visible_state) as app:

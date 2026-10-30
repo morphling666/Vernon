@@ -8,6 +8,8 @@
 #include "utils/serialization.h"
 #include "utils/typed_transform.hpp"
 #include "utils/types.h"
+#include <algorithm>
+#include <array>
 #include <filesystem>
 #include <queue>
 #include <string>
@@ -31,6 +33,17 @@ enum class TerrainLayerKind : u8 {
 };
 
 constexpr u32 terrain_layer_num = static_cast<u32>(TerrainLayerKind::Size);
+
+/// A cell's water is `terrain_water_channels` bytes: its flow along the face's a and b axes, each coded
+/// `terrain_still_flow` + 127 * speed / `terrain_max_flow_speed` with speed in meters per second, then the depth of
+/// its bed below the water's surface, coded 255 * depth / `terrain_max_water_depth` in meters. The ground under water
+/// lies at the surface, so the water draws level; the depth only shades it.
+constexpr u32 terrain_water_channels = 3;
+constexpr u8 terrain_still_flow = 128;
+constexpr f32 terrain_max_flow_speed = 2.0F;
+constexpr f32 terrain_max_water_depth = 4.0F;
+/// The water of a cell no water covers: still, no depth.
+constexpr std::array<u8, terrain_water_channels> terrain_dry_water{terrain_still_flow, terrain_still_flow, 0};
 
 // heightmap based terrain
 
@@ -122,6 +135,9 @@ struct TerrainTile {
     Eigen::MatrixXf confidence;
     // [terrain_layer_num, resolution * resolution], each col store weight
     Eigen::MatrixX<u8> layer_weight;
+    // [terrain_water_channels, resolution * resolution] coded like `terrain_dry_water`, or empty where every cell is
+    // dry. Serialized last and optional, so tiles baked before it still load.
+    Eigen::MatrixX<u8> water;
     TerrainTileMeta meta_data;
 };
 
@@ -218,6 +234,7 @@ public:
             u32 lod_res = leaf_res >> (leaf_lod - index.lod);
             TerrainTile tile;
             tile.height_map = parent_->unbakedHeights(lod_res);
+            tile.confidence = Eigen::MatrixXf::Zero(lod_res, lod_res);
             tile.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, lod_res * lod_res);
             // use dirt as default
             tile.layer_weight.row(static_cast<u8>(TerrainLayerKind::Dirt)).setConstant(k_dirt_default_weight);
@@ -366,10 +383,14 @@ public:
         }
     }
     void assignTileData(const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
-                        const Eigen::MatrixXf &height, std::unordered_set<TerrainTileId> &indices) {
+                        const Eigen::MatrixXf &height, const Eigen::MatrixX<u8> &water,
+                        std::unordered_set<TerrainTileId> &indices) {
         const u32 leaf_lod = quad_tree_.lodNum() - 1;
         const u32 resolution = 1U << parent_->resolutionPower();
         if (index.lod != leaf_lod || weights.rows() != terrain_layer_num || weights.cols() != resolution * resolution) {
+            return;
+        }
+        if (water.size() > 0 && (water.rows() != terrain_water_channels || water.cols() != weights.cols())) {
             return;
         }
         const bool has_height = height.size() > 0;
@@ -384,6 +405,7 @@ public:
             tile.confidence = has_height ? Eigen::MatrixXf::Ones(resolution, resolution)
                                          : Eigen::MatrixXf::Zero(resolution, resolution);
             tile.layer_weight = weights;
+            tile.water = water;
             tile.meta_data = parent_->estimateTileMeta(id_, index);
             quad_tree_.insert(index, std::move(tile));
             lruUpdate(flatten_id);
@@ -392,6 +414,7 @@ public:
             lruUpdate(flatten_id);
             TerrainTile &tile = quad_tree_.getNodeData(index);
             tile.layer_weight = weights;
+            tile.water = water;
             if (has_height) {
                 tile.height_map = height;
                 tile.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
@@ -400,6 +423,7 @@ public:
             lruUpdate(flatten_id);
             TerrainTile &tile = quad_tree_.getNodeData(index);
             tile.layer_weight = weights;
+            tile.water = water;
             if (has_height) {
                 tile.height_map = height;
                 tile.confidence = Eigen::MatrixXf::Ones(resolution, resolution);
@@ -624,6 +648,9 @@ private:
                 if (infer_layers) {
                     const u32 dst_col = (dst_v * resolution) + dst_u;
                     tile.layer_weight.col(dst_col) = tile.layer_weight.col(src_col);
+                    if (tile.water.size() > 0) {
+                        tile.water.col(dst_col) = tile.water.col(src_col);
+                    }
                 }
                 visited(dst_u, dst_v) = 1;
                 pending.emplace(dst_u, dst_v);
@@ -856,6 +883,17 @@ private:
         // from the current children below.
         parent_tile.meshes.clear();
         parent_tile.field_ids.clear();
+        const bool wet = std::any_of(child_data.begin(), child_data.end(), [](const TerrainTile *child) {
+            return child != nullptr && child->water.size() > 0;
+        });
+        if (wet) {
+            parent_tile.water.resize(terrain_water_channels, r_p * r_p);
+            for (u32 channel = 0; channel < terrain_water_channels; ++channel) {
+                parent_tile.water.row(channel).setConstant(terrain_dry_water.at(channel));
+            }
+        } else {
+            parent_tile.water.resize(0, 0);
+        }
         for (u32 par_v = 0; par_v < r_p; ++par_v) {
             for (u32 par_u = 0; par_u < r_p; ++par_u) {
                 bakeAncestorCell(parent_tile, child_data, r_p, half, par_u, par_v);
@@ -912,6 +950,8 @@ private:
         f32 sum_h = 0.0F;
         f32 sum_c = 0.0F;
         std::array<u32, terrain_layer_num> sum_w{};
+        std::array<u32, terrain_water_channels> sum_water{};
+        const bool child_wet = child->water.size() > 0;
         u32 count = 0;
         for (u32 d_v = 0; d_v < k_box_filter_factor; ++d_v) {
             const u32 child_v = start_v + d_v;
@@ -929,6 +969,10 @@ private:
                 for (u32 k = 0; k < terrain_layer_num; ++k) {
                     sum_w.at(k) += child->layer_weight(k, child_col);
                 }
+                for (u32 channel = 0; channel < terrain_water_channels; ++channel) {
+                    sum_water.at(channel) +=
+                        child_wet ? child->water(channel, child_col) : terrain_dry_water.at(channel);
+                }
                 ++count;
             }
         }
@@ -942,6 +986,11 @@ private:
         const u32 col = (par_v * r_p) + par_u;
         for (u32 k = 0; k < terrain_layer_num; ++k) {
             parent_tile.layer_weight(k, col) = static_cast<u8>(sum_w.at(k) / count);
+        }
+        if (parent_tile.water.size() > 0) {
+            for (u32 channel = 0; channel < terrain_water_channels; ++channel) {
+                parent_tile.water(channel, col) = static_cast<u8>((sum_water.at(channel) + (count / 2)) / count);
+            }
         }
     }
     void writeTileToStorage(const utils::QuadNodeIndex &index, const TerrainTile &tile) {
@@ -1173,8 +1222,9 @@ public:
     /// The heights of a tile of `resolution` cells per side that was never generated: noise of a few meters.
     Eigen::MatrixXf unbakedHeights(u32 resolution) const;
 
+    /// `water` is a leaf's `TerrainTile::water`; empty leaves all its cells dry.
     void assignTileData(u32 fid, const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
-                        const Eigen::MatrixXf &height,
+                        const Eigen::MatrixXf &height, const Eigen::MatrixX<u8> &water,
                         std::unordered_map<u32, std::unordered_set<TerrainTileId>> &indices);
     SpawnFieldId addSpawnField(u32 fid, const SpawnFieldMetaData &field,
                                const std::unordered_set<std::pair<u32, u32>> &touched_global_cells,
@@ -1192,6 +1242,8 @@ public:
 
     u32 resolutionPower() const;
 
+    /// The mean side in meters of a tile at `lod`: a face spans a quarter great circle. The cube projection makes
+    /// tiles at a face's corners smaller, down to about 0.6 of it.
     f64 getTileSize(u32 lod) const;
 
     f64 radius() const;

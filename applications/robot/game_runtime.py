@@ -131,6 +131,92 @@ class MonsterSpawnPolicy(p.PlacementPolicy):
         return p.PlacementContribution(spawn_fields=[field])
 
 
+FLOWER_LABELS = ("flower_red", "flower_yellow", "flower_blue")
+
+
+class MeadowPolicy(p.PlacementPolicy):
+    """Flower patches in a green region, as vegetation spawn fields the
+    client grows as dense ground cover (PlanetActor): one per
+    `area_per_patch` square meters up to `max_patches`, discs apart from one
+    another inside the region's ring. A patch is mostly one color, as flower
+    beds in the monster games are, so a field reads as one splash from afar.
+    """
+
+    def __init__(
+        self,
+        area_per_patch: float = 900.0,
+        max_patches: int = 6,
+        radius_range: tuple[float, float] = (3.5, 7.0),
+        density: float = 1.6,
+        dominant_weight: float = 0.75,
+    ):
+        self.area_per_patch = area_per_patch
+        self.max_patches = max_patches
+        self.radius_range = radius_range
+        # Flower clumps per square meter at a patch's heart.
+        self.density = density
+        self.dominant_weight = dominant_weight
+
+    def apply(self, ctx: p.PlacementPolicyContext) -> p.PlacementContribution:
+        ring = ctx.semantic.ring
+        if ring is None or ring.shape[0] < 3:
+            return p.PlacementContribution()
+        area, _ = p._ring_area_centroid(ring)
+        count = min(self.max_patches, int(area // self.area_per_patch))
+        if count == 0 and area >= self.area_per_patch * 0.25:
+            count = 1
+        if count == 0:
+            return p.PlacementContribution()
+
+        osm_id = ctx.semantic.feature.osm_id
+        rng = np.random.default_rng(p._seed_from_id(osm_id, 0xF10E))
+        low, high = ctx.semantic.bounds_min, ctx.semantic.bounds_max
+        candidates = rng.uniform(low, high, size=(count * 24, 2))
+        radii = rng.uniform(*self.radius_range, size=candidates.shape[0])
+        inside = p._points_in_polygon(candidates, ring)
+        centers: list[tuple[np.ndarray, float]] = []
+        for center, radius in zip(candidates[inside], radii[inside]):
+            if all(
+                np.linalg.norm(center - other) >= radius + other_radius
+                for other, other_radius in centers
+            ):
+                centers.append((center, float(radius)))
+            if len(centers) == count:
+                break
+
+        fields = []
+        for index, (center, radius) in enumerate(centers):
+            dominant = int(rng.integers(len(FLOWER_LABELS)))
+            rest = (1.0 - self.dominant_weight) / (len(FLOWER_LABELS) - 1)
+            fields.append(
+                p.RuntimeSpawnField(
+                    category=p.SpawnCategory.VEGETATION.value,
+                    region_kind="flower_meadow",
+                    config=p.FieldConfig(
+                        shape=p.FieldShape(
+                            points=center.reshape(1, 2), radius=radius
+                        ),
+                        seed=p._seed_from_id(osm_id, 0xF10E + index + 1),
+                        spawn_types=[
+                            p.FieldEntry(
+                                label=label,
+                                weight=(
+                                    self.dominant_weight
+                                    if i == dominant
+                                    else rest
+                                ),
+                                scale_range=(0.8, 1.2),
+                            )
+                            for i, label in enumerate(FLOWER_LABELS)
+                        ],
+                        density=self.density,
+                        max_count=int(self.density * np.pi * radius**2) + 1,
+                    ),
+                )
+            )
+        return p.PlacementContribution(spawn_fields=fields)
+
+
 @dataclass(frozen=True)
 class MileStoneDefinition:
     label: str
@@ -163,13 +249,21 @@ class MileStonePolicy(p.PlacementPolicy):
 
 
 def placement_config() -> p.PlacementConfig:
-    """Engine placement defaults plus the robot's monster spawn fields."""
+    """Engine placement defaults plus the robot's monster spawn fields and
+    flower meadows."""
     cfg = p.PlacementConfig()
     monster = load_monster_definition("slime_green")
     cfg.add_region_policy(
         lambda: MonsterSpawnPolicy(monster),
         p.SemanticKind.RESIDENTIAL,
         p.SemanticKind.PARK,
+    )
+    cfg.add_region_policy(
+        MeadowPolicy,
+        p.SemanticKind.PARK,
+        p.SemanticKind.MEADOW,
+        p.SemanticKind.GRASS,
+        p.SemanticKind.GARDEN,
     )
     return cfg
 

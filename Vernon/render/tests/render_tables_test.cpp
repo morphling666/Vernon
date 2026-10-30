@@ -557,11 +557,14 @@ TEST_F(RenderTablesTest, SkinnedRenderersDrawWhereTheirJointsPlaceThem) {
     expectColor(hdr, center, center + offset, red.head<3>());
     EXPECT_EQ(frame_->telemetry().scene.kind_data_uploads, uploads);
 
+    // A new pose writes the bones its batches already bind, so posing every frame rebuilds no batches.
+    const u64 batch_builds = frame_->telemetry().scene.batch_builds;
     ASSERT_TRUE(world_.set(joints[1], at({0.0, 0.0, 2.0})));
     hdr = render();
     expectColor(hdr, center, center + offset, Eigen::Vector3f::Zero());
     expectColor(hdr, center + offset, center, red.head<3>());
     EXPECT_GT(frame_->telemetry().scene.kind_data_uploads, uploads);
+    EXPECT_EQ(frame_->telemetry().scene.batch_builds, batch_builds);
 
     // The inverse bind takes the joint's placement out, so the quad draws at the world origin.
     world_.write<Skin>(entity)->get().inverse_binds = {

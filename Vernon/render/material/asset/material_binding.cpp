@@ -403,7 +403,7 @@ resolveMaterialProgram(MaterialContext context, const Material &material, const 
     if (!asset) {
         return Err("material " + material.id().string() + " needs Program " + id.string() + ": " + asset.unwrap_err());
     }
-    auto variant = materialProgramVariant(geometry, contextReadsSurface(context) ? &material.surface() : nullptr);
+    auto variant = materialProgramVariant(geometry, &material.surface());
     if (!variant) {
         return Err(std::move(variant).unwrap_err());
     }

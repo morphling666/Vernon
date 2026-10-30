@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "type": "material",
+  "id": "materials/building_window",
+  "domain": "surface",
+  "blend": "opaque",
+  "surface": "frontend.python.engine.render.shader.window:WindowSurface",
+  "parameters": {
+    "params": {
+      "room": [3.0, 3.0, 4.0, 0.3]
+    }
+  }
+}

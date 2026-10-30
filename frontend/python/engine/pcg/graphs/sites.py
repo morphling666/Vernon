@@ -17,12 +17,9 @@ are dropped, aliases are applied, and moderation overrides last.
 
 from __future__ import annotations
 
-import pickle
 import time
-from collections import OrderedDict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -55,6 +52,7 @@ from engine.pcg.graphs.site_cells import (
 from engine.pcg.graphs.sites_spec import SiteSpec, SitesSpec
 from engine.pcg.grid import CellKey
 from engine.pcg.keys import stable_hash_hex
+from engine.pcg.memo import Memo
 from engine.pcg.overrides import (
     NO_OVERRIDES,
     OverrideError,
@@ -227,51 +225,8 @@ class SitesResult:
 # --- memo --------------------------------------------------------------------
 
 
-class CellsMemo:
-    """Round-1 results per owner partition; in-memory LRU over an optional
-    on-disk cache. Both are derived data and safe to delete."""
-
-    def __init__(self, capacity: int = 4096, directory: Path | None = None):
-        if capacity <= 0:
-            raise ValueError("capacity must be positive")
-        self._capacity = capacity
-        self._entries: OrderedDict[str, tuple[OwnerCells, ...]] = OrderedDict()
-        self._directory = directory
-        self.hits = 0
-        self.misses = 0
-
-    def __len__(self) -> int:
-        return len(self._entries)
-
-    def get(self, key: str) -> tuple[OwnerCells, ...] | None:
-        hit = self._entries.get(key)
-        if hit is None and self._directory is not None:
-            path = self._directory / f"{key}.pkl"
-            if path.exists():
-                with path.open("rb") as handle:
-                    hit = pickle.load(handle)
-                self._remember(key, hit)
-        if hit is None:
-            self.misses += 1
-            return None
-        self.hits += 1
-        self._entries.move_to_end(key)
-        return hit
-
-    def put(self, key: str, value: tuple[OwnerCells, ...]) -> None:
-        self._remember(key, value)
-        if self._directory is not None:
-            self._directory.mkdir(parents=True, exist_ok=True)
-            tmp = self._directory / f"{key}.tmp"
-            with tmp.open("wb") as handle:
-                pickle.dump(value, handle, protocol=pickle.HIGHEST_PROTOCOL)
-            tmp.replace(self._directory / f"{key}.pkl")
-
-    def _remember(self, key: str, value: tuple[OwnerCells, ...]) -> None:
-        self._entries[key] = value
-        self._entries.move_to_end(key)
-        while len(self._entries) > self._capacity:
-            self._entries.popitem(last=False)
+# Round-1 results (tuple[OwnerCells, ...]) per owner partition.
+CellsMemo = Memo
 
 
 # --- selection ---------------------------------------------------------------
@@ -500,9 +455,17 @@ class SitesRunner:
             hit = self.memo.get(key)
             if hit is not None:
                 return hit
+        result = self._evaluate(owner, detailed)
+        if key is not None:
+            self.memo.put(key, result)
+        return result
+
+    def _evaluate(
+        self, owner: CellKey, detailed: bool = False
+    ) -> tuple[OwnerCells, ...]:
         ctx = self.contexts.get(self.world, owner, self.config)
         forbid = self.overrides.forbid_within(owner)
-        result = tuple(
+        return tuple(
             evaluate_owner(
                 ctx,
                 self.world.domain,
@@ -515,9 +478,17 @@ class SitesRunner:
             )
             for site in self.spec.sites
         )
-        if key is not None:
-            self.memo.put(key, result)
-        return result
+
+    def _round1(
+        self, owners: Sequence[CellKey], keys: Sequence[str]
+    ) -> list[tuple[OwnerCells, ...]]:
+        """`owner_cells` of each owner under its memo key."""
+        out = [self.memo.get(key) for key in keys]
+        for i, hit in enumerate(out):
+            if hit is None:
+                out[i] = self._evaluate(owners[i])
+                self.memo.put(keys[i], out[i])
+        return out
 
     # Owners ---------------------------------------------------------------
 
@@ -577,8 +548,13 @@ class SitesRunner:
             reach = reach_m(self.spec, diag)
             owners = self._owners_within(partition, chart, reach)
             fresh = [o for o in owners if o not in results]
-            for owner, key in zip(fresh, self.memo_keys(fresh), strict=True):
-                results[owner] = self.owner_cells(owner, memo_key=key)
+            results.update(
+                zip(
+                    fresh,
+                    self._round1(fresh, self.memo_keys(fresh)),
+                    strict=True,
+                )
+            )
             actual = {}
             for k, site in enumerate(self.spec.sites):
                 biggest = 0.0

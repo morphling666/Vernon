@@ -14,4 +14,8 @@ Result<f64, std::string> terrainGroundHeight(Terrain &terrain, f64 east, f64 nor
     return terrain.groundHeight(east, north);
 }
 
+Result<f64, std::string> terrainSurfaceHeight(Terrain &terrain, f64 east, f64 north, f64 below) {
+    return terrain.surfaceHeight(east, north, below);
+}
+
 } // namespace vernon::api::impl

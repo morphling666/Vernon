@@ -231,6 +231,13 @@ Result<usize, std::string> GLTFImporter::importMaterial(int material_id) {
             desc.blend = render::material::MaterialBlend::Masked;
             desc.alpha_cutoff = material.alphaCutoff;
         }
+        if (!material.vernonMaterial.empty()) {
+            asset::AssetId parent(material.vernonMaterial);
+            if (auto valid = parent.validate(); !valid) {
+                return Err("glTF material '" + material.name + "': extras.vernon_material: " + valid.unwrap_err());
+            }
+            desc.parent = std::move(parent);
+        }
         const std::array<std::tuple<int, render::TextureContent, Option<ImportedTexture> *>, 5> maps{{
             {material.pbrMetallicRoughness.baseColorTexture.index, render::TextureContent::Color,
              &imported.maps.base_color},

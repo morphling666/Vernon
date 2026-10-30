@@ -32,6 +32,9 @@ parameters and non-obvious choices that the code does not show on its own.
   radius is `radius + 5 m` regardless of input segment length; without this a
   single long motorway segment made every query point scan thousands of
   candidates (54 s -> 1 s for one inspector render).
+- `BufferedSegments` keeps one `SegmentSet` for all radii, searched out to
+  the largest, and tests each candidate against its own radius. One set per
+  distinct radius cost ~0.5 ms each to build, ~18 per access-mask context.
 
 ## Road graph (context/road_graph.py)
 
@@ -68,8 +71,19 @@ parameters and non-obvious choices that the code does not show on its own.
 - Candidate keys: POI `stable_hash64(seed, source_id)`; synthetic
   `hash_rows(seed ^ 0x5157, sub-cell key)` with jitter from the
   `jittered_grid` scheme on the same sub-cells. The site key is per cell
-  (`stable_hash64(world_id, "sites", kind, cell, 0)`), so a site keeps its
+  (  `stable_hash64(world_id, "sites", kind, cell, 0)`), so a site keeps its
   key when a better candidate wins its cell.
+- Round 1 is the bulk of a cold bake: the densest lod13 partition gathers
+  67 owners, and each one builds its own context over a 300 m margin
+  (~45 ms) and evaluates (~30 ms), 4.1 s in all. A partition next to a
+  baked one finds most owners in the memo and evaluates the new ring of
+  them, 0.3-0.75 s, so owners run serially in the baking process; worker
+  processes (an `OwnerPool`) were dropped with the leaf workers.
+  - Contexts are not shared between owners. Each is built in its owner's
+    chart, so an owner's round 1 is a function of its memo key's inputs
+    alone; a context shared across a region would make it depend on which
+    region built it. The OSM tiles behind them are shared (OsmTileSource
+    caches converted tiles by digest).
 
 ## Ring containment (geometry.RingSet, rasterize_rings)
 
@@ -88,6 +102,32 @@ parameters and non-obvious choices that the code does not show on its own.
 - `terrain_osm_tiles.features_md5` is a stored generated column,
   `md5(features_json::text)`. It equals the on-the-fly digest, so
   `inputs_hash` values did not change, and no writer has to maintain it.
+
+## Modules (module.py, content.py, memo.py)
+
+- The programming model is eager torch-style modules, chosen over a graph
+  builder (`g.node(...)`) and over VernonDSL host programs. There is no IR,
+  tracing or compile step. `forward` runs when called, so data-dependent
+  Python control flow just works. Composition is attribute assignment, and
+  apps customize by swapping a submodule, subclassing, or `configure` by
+  dotted path. VernonDSL stays the kernel layer under the modules: its host
+  language has no defaults, keyword arguments or recursion, which authoring
+  graphs needs.
+- A module's attribute path from its root is its identity. It names
+  timings, derives seeds (`pcg.seed()` hashes the cook seed, the cook scope,
+  the path and a salt), keys memo entries, and addresses overrides. So a
+  module has exactly one parent; sharing one instance under two paths
+  raises.
+- Purity: results depend only on parameters, inputs, and the cook's seed and
+  scope. Setting an attribute on a module during its own call raises.
+  Memoization is opt-in per class (`memoize = True`). Keys fingerprint
+  class, version, path, parameters, inputs and scope by content, never by
+  `id`. Fingerprints cover float arrays and dataclasses, unlike
+  `keys.stable_hash64`, which stays the seed and identity hash.
+- `CellsMemo` is the generic `Memo` (LRU over an optional pickle directory).
+- Grid, halo and windowing per module are not in the runtime yet. Leaf
+  batching stays inside `LeafTiles` (location/placement/dressing.py), whose
+  stages already run once over all 64 leaves.
 
 ## Bake (bake.py, scene/planet_sink.py)
 
@@ -109,3 +149,7 @@ parameters and non-obvious choices that the code does not show on its own.
 - The bake marker is the manifest at `pcg_manifests/face{f}/lod..json`, not
   `Planet`'s footprint-cache `.commit` file: `Planet` rewrites that file
   (empty) whenever it evicts the tile's region map.
+- Every tile carries a confidence map, including the fallback `loadTile`
+  generates on a miss (all zero). The LRU writes fallbacks to storage, and
+  an ancestor bake reads every child's confidence, so a zero map makes the
+  flood fill replace the fallback's noise.

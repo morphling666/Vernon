@@ -3,6 +3,7 @@
 #include "scene/planet_actor.h"
 #include "scene/render_records.h"
 #include "tests/common.h"
+#include "world/name.h"
 #include "world/owned_by.h"
 
 #include <gtest/gtest.h>
@@ -10,7 +11,9 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -56,7 +59,7 @@ protected:
             }
         }
         std::unordered_map<u32, std::unordered_set<TerrainTileId>> touched;
-        planet_->assignTileData(fid, index, weights, heights, touched);
+        planet_->assignTileData(fid, index, weights, heights, {}, touched);
         planet_->getLandscape(fid)->inferTouchedTerrainTiles(touched[fid]);
     }
 
@@ -91,11 +94,71 @@ protected:
         return false;
     }
 
+    /// Every ground cover clump drawn, as the mesh it draws and its position in terrain space, sorted.
+    std::vector<std::pair<std::string, Eigen::Vector3d>> coverClumps() { return coverClumps(world_); }
+    static std::vector<std::pair<std::string, Eigen::Vector3d>> coverClumps(world::World &world) {
+        std::vector<std::pair<std::string, Eigen::Vector3d>> drawn;
+        world.each<MeshInstances, WorldFromLocal>([&](Entity entity, const MeshInstances &instances,
+                                                      const WorldFromLocal &world_from_local) {
+            std::string label;
+            for (auto owned = world.get<world::OwnedBy>(entity); owned && label.empty();
+                 owned = world.get<world::OwnedBy>(owned->get().owner)) {
+                if (const auto name = world.get<world::Name>(owned->get().owner);
+                    name && (name->get().value.rfind("grass_", 0) == 0 || name->get().value.rfind("flower_", 0) == 0)) {
+                    label = name->get().value;
+                }
+            }
+            for (const SpaceTransform &instance : instances.transforms) {
+                drawn.emplace_back(label,
+                                   utils::matrix(compose(world_from_local.transform, instance)).col(3).head<3>());
+            }
+        });
+        std::sort(drawn.begin(), drawn.end(), [](const auto &left, const auto &right) {
+            return std::tie(left.first, left.second.x(), left.second.y()) <
+                   std::tie(right.first, right.second.x(), right.second.y());
+        });
+        return drawn;
+    }
+
     std::filesystem::path storage_;
     std::unique_ptr<Planet> planet_;
     world::World world_;
     const GlobalPosition anchor_{10.0, 20.0, 3.0};
 };
+
+TEST_F(PlanetActorTest, TilePatchesCarryTheirTilesWaterAndAncestorsAverageIt) {
+    Eigen::MatrixX<u8> weights = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
+    weights.row(static_cast<u32>(TerrainLayerKind::Water)).setConstant(255);
+    Eigen::MatrixX<u8> water(terrain_water_channels, resolution * resolution);
+    for (u32 cell = 0; cell < resolution * resolution; ++cell) {
+        water(0, cell) = static_cast<u8>(100 + (cell % 2) * 60);
+        water(1, cell) = terrain_still_flow;
+        water(2, cell) = static_cast<u8>(20 + (cell % 2) * 40);
+    }
+    std::unordered_map<u32, std::unordered_set<TerrainTileId>> touched;
+    planet_->assignTileData(fid, leaf, weights, Eigen::MatrixXf::Zero(resolution, resolution), water, touched);
+    planet_->getLandscape(fid)->inferTouchedTerrainTiles(touched[fid]);
+    const TerrainTile &tile = planet_->loadTile(fid, leaf);
+    auto made = terrainTilePatch(*planet_, fid, leaf, tile);
+    ASSERT_TRUE(made) << made.unwrap_err();
+    const render::TerrainPatch &patch = made.unwrap();
+    ASSERT_EQ(patch.water.size(), static_cast<usize>(resolution) * resolution);
+    for (u32 cell = 0; cell < resolution * resolution; ++cell) {
+        EXPECT_EQ(patch.water[cell], (std::array<u8, 4>{water(0, cell), water(1, cell), water(2, cell), 0})) << cell;
+    }
+
+    // The parent box-filters its present child's water, and fills the missing children's quadrants from it as it does
+    // their layers.
+    const utils::QuadNodeIndex parent{leaf.lod - 1, leaf.u_idx / 2, leaf.v_idx / 2};
+    planet_->getLandscape(fid)->bakeAncestors({parent});
+    const TerrainTile &ancestor = planet_->loadTile(fid, parent);
+    ASSERT_EQ(ancestor.water.cols(), ancestor.layer_weight.cols());
+    for (Eigen::Index cell = 0; cell < ancestor.water.cols(); ++cell) {
+        EXPECT_EQ(ancestor.water(0, cell), 130) << cell;
+        EXPECT_EQ(ancestor.water(1, cell), terrain_still_flow) << cell;
+        EXPECT_EQ(ancestor.water(2, cell), 40) << cell;
+    }
+}
 
 TEST_F(PlanetActorTest, TilePatchesSampleTheCellsAtTheirVerticesAndCoverTheTile) {
     author(leaf, [](u32 u, u32 v) { return static_cast<f32>(u + (10 * v)); });
@@ -119,6 +182,7 @@ TEST_F(PlanetActorTest, TilePatchesSampleTheCellsAtTheirVerticesAndCoverTheTile)
                                          tile.layer_weight(3, index), tile.layer_weight(4, index)};
         EXPECT_EQ(patch.layer_weights[index], expected) << index;
     }
+    EXPECT_TRUE(patch.water.empty());
     EXPECT_FLOAT_EQ(patch.skirt_depth, 33.0F);
 
     // The grid corners are the tile's corners on the planet.
@@ -302,6 +366,329 @@ TEST_F(PlanetActorTest, ASiteFacesItsYawCounterclockwiseFromEast) {
     const Eigen::Vector3d heading =
         anchor_.getENUBasis().transpose() * ((std::cos(yaw) * site_enu.col(0)) + (std::sin(yaw) * site_enu.col(1)));
     EXPECT_LT((worldFromLocal(sites.front()).col(2).head<3>().normalized() - heading).norm(), 1.0e-9);
+}
+
+TEST_F(PlanetActorTest, BuildingsDrawTheirKitModulesInstancedOncePerModuleAndTint) {
+    const std::pair<u32, u32> site_cell{(leaf.u_idx * resolution) + 1, (leaf.v_idx * resolution) + 1};
+    // Two houses of one seed, so their modules share instanced prefabs; laid out as BuildingPayload serializes.
+    std::string data;
+    const auto put = [&data](const auto &value) { data.append(reinterpret_cast<const char *>(&value), sizeof(value)); };
+    put(building_payload_version);
+    put(static_cast<u8>(BuildingKind::House));
+    put(static_cast<u8>(2));
+    put(static_cast<u8>(RoofKind::Gabled));
+    put(static_cast<u8>(0));
+    put(static_cast<u32>(7));
+    const std::vector<f32> ring{-6, -4, 6, -4, 6, 4, -6, 4};
+    put(static_cast<i32>(ring.size()));
+    for (const f32 value : ring) {
+        put(value);
+    }
+    // A lot fenced all round, so its modules are drawn too.
+    const std::vector<f32> lot{-10, -9, 10, 10};
+    put(static_cast<i32>(lot.size()));
+    for (const f32 value : lot) {
+        put(value);
+    }
+    put(static_cast<u8>(LotFence::Picket));
+    put(static_cast<u8>(LotFence::Hedge));
+    put(static_cast<u8>(0xF));
+    std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
+    for (const u32 du : {0U, 2U}) {
+        MeshMetaData house;
+        house.label = "building";
+        house.size_scale = 1.0F;
+        house.yaw = 0.0F;
+        house.payload.archetype = std::string(building_archetype);
+        house.payload.data = data;
+        cells[{site_cell.first + du, site_cell.second}].second.push_back(house);
+    }
+    std::unordered_set<TerrainTileId> touched;
+    planet_->getLandscape(fid)->fromTerrainCells(cells, touched);
+    author(leaf, [](u32, u32) { return 0.0F; });
+
+    PlanetActor actor(planet_.get(), &world_, {}, nullptr);
+    ASSERT_TRUE(actor.update(anchor_, PlanetActor::TileSelection{{fid, leaf}}));
+    BuildingShape shape = decodeBuilding(data).unwrap();
+    const BuildingModel model = buildingModel(shape).unwrap();
+    std::unordered_map<std::string, usize> expected;
+    for (const BuildingPart &part : model.parts) {
+        expected[building_module_names[static_cast<u32>(part.module)]] += 2;
+    }
+    ASSERT_FALSE(expected.empty());
+    // Each module's instances sit on one entity per tint, named for the module, among the tile's sites.
+    std::unordered_map<std::string, usize> drawn;
+    usize buildings = 0;
+    for (const Entity site : actor.siteEntities(fid, leaf)) {
+        const std::string name = world_.get<world::Name>(site).expect("a site is named").get().value;
+        if (name == "building") {
+            ++buildings;
+            continue;
+        }
+        world_.each<MeshInstances>([&](Entity entity, const MeshInstances &instances) {
+            if (owns(site, entity)) {
+                drawn[name] += instances.transforms.size();
+            }
+        });
+    }
+    EXPECT_EQ(buildings, 2U);
+    for (const auto &[name, count] : expected) {
+        // A module of several renderers draws its instances once per renderer.
+        EXPECT_EQ(drawn[name] % count, 0U) << name;
+        EXPECT_GE(drawn[name], count) << name;
+    }
+    EXPECT_EQ(drawn.size(), expected.size());
+}
+
+TEST_F(PlanetActorTest, ATilesRoadSitesDrawAsOneMeshOnItsGround) {
+    const std::pair<u32, u32> site_cell{(leaf.u_idx * resolution) + 1, (leaf.v_idx * resolution) + 1};
+    const f64 finest = 1U << (leaf.lod + resolution_power);
+    const Eigen::Vector3d up = planet_
+                                   ->cubeFaceToXYZ<f64>(fid, (((site_cell.first + 0.5) / finest) * 2.0) - 1.0,
+                                                        (((site_cell.second + 0.5) / finest) * 2.0) - 1.0)
+                                   .normalized();
+    // Two chunks laid out as RoadPayload serializes, in neighbouring cells: a square of street on the ground, and one
+    // of bridge deck 2 m up around the anchor.
+    constexpr f64 deck_height = 2.0;
+    const auto chunk = [&up](f32 x0, f32 grade, u8 surface) {
+        std::string data;
+        const auto put = [&data](const auto &value) {
+            data.append(reinterpret_cast<const char *>(&value), sizeof(value));
+        };
+        put(road_payload_version);
+        put(up.x());
+        put(up.y());
+        put(up.z());
+        const std::vector<f32> vertices{x0, -1, grade, x0 + 2, -1, grade, x0 + 2, 1, grade, x0, 1, grade};
+        put(static_cast<i32>(vertices.size()));
+        for (const f32 value : vertices) {
+            put(value);
+        }
+        const std::vector<i32> triangles{0, 1, 2, 0, 2, 3};
+        put(static_cast<i32>(triangles.size()));
+        for (const i32 value : triangles) {
+            put(value);
+        }
+        put(static_cast<i32>(2));
+        put(surface);
+        put(surface);
+        for (i32 list = 0; list < 4; ++list) {
+            put(static_cast<i32>(0));
+        }
+        return data;
+    };
+    std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
+    for (const u32 du : {0U, 1U}) {
+        MeshMetaData road;
+        road.label = "road";
+        road.size_scale = 1.0F;
+        road.payload.archetype = std::string(road_archetype);
+        road.payload.data =
+            du == 0 ? chunk(-1.0F, static_cast<f32>(deck_height), static_cast<u8>(RoadSurface::Minor) | road_deck_flag)
+                    : chunk(3.0F, 0.0F, static_cast<u8>(RoadSurface::Major));
+        cells[{site_cell.first + du, site_cell.second}].second.push_back(road);
+    }
+    std::unordered_set<TerrainTileId> touched;
+    planet_->getLandscape(fid)->fromTerrainCells(cells, touched);
+    author(leaf, [](u32, u32) { return 0.0F; });
+
+    PlanetActor actor(planet_.get(), &world_, {}, nullptr);
+    const f64 degrees = 180.0 / EIGEN_PI;
+    const GlobalPosition at_deck{std::asin(up.z()) * degrees, std::atan2(up.y(), up.x()) * degrees, 0.0};
+    ASSERT_TRUE(actor.update(at_deck, PlanetActor::TileSelection{{fid, leaf}}));
+    // A walker stands on the deck from above it, and on the ground from below it.
+    const f64 ground = actor.groundHeight(0.0, 0.0).expect("the planet has drawn");
+    auto on_deck = actor.surfaceHeight(0.0, 0.0, 10.0);
+    ASSERT_TRUE(on_deck) << on_deck.unwrap_err();
+    EXPECT_NEAR(on_deck.unwrap(), deck_height + 0.06, 2e-2);
+    EXPECT_DOUBLE_EQ(actor.surfaceHeight(0.0, 0.0, deck_height - 0.5).unwrap(), ground);
+    usize renderers = 0;
+    for (const Entity site : actor.siteEntities(fid, leaf)) {
+        if (world_.get<world::Name>(site).expect("a site is named").get().value != "roads") {
+            continue;
+        }
+        if (auto renderer = world_.get<MeshRenderer>(site)) {
+            ++renderers;
+            EXPECT_EQ(renderer.unwrap().get().materials.size(), road_slot_count);
+        }
+    }
+    EXPECT_EQ(renderers, 1U);
+}
+
+TEST_F(PlanetActorTest, GrassCoversGrassyLeavesWithTallGrassWhereMonstersAppearTheSameEveryTime) {
+    // Leaves 8 cells of 2.45 m across, which ground cover splits into 8 chunks per side, on a planet of its own.
+    const std::filesystem::path storage = storage_ / "cover";
+    Planet planet(100.0, lods, 3, storage);
+    constexpr u32 cells = 8;
+    Eigen::MatrixXf heights = Eigen::MatrixXf::Zero(cells, cells);
+    Eigen::MatrixX<u8> weights = Eigen::MatrixX<u8>::Zero(terrain_layer_num, cells * cells);
+    // A lawn's weight, below the lush pockets wildflowers grow in.
+    weights.row(static_cast<Eigen::Index>(TerrainLayerKind::Grass)).setConstant(220);
+    weights.row(static_cast<Eigen::Index>(TerrainLayerKind::Dirt)).setConstant(35);
+    std::unordered_map<u32, std::unordered_set<TerrainTileId>> touched;
+    planet.assignTileData(fid, leaf, weights, heights, {}, touched);
+
+    // A monster field 6 m in radius around the leaf's cell (4, 4), whose cells are the finest.
+    const std::pair<u32, u32> center{(leaf.u_idx * cells) + 4, (leaf.v_idx * cells) + 4};
+    SpawnFieldMetaData field;
+    field.category = "monster";
+    field.region_kind = "demo_monster";
+    field.points = {SpawnFieldPoint{fid, center.first, center.second}};
+    field.radius_m = 6.0F;
+    field.seed = 1;
+    field.density = 0.01F;
+    field.max_count = 1;
+    field.min_spacing = 0.0F;
+    ASSERT_NE(planet.addSpawnField(fid, field, {center}, touched), 0U);
+    planet.getLandscape(fid)->inferTouchedTerrainTiles(touched[fid]);
+
+    const f64 finest = 1U << (leaf.lod + 3);
+    const Eigen::Vector3d up = planet
+                                   .cubeFaceToXYZ<f64>(fid, (((center.first + 0.5) / finest) * 2.0) - 1.0,
+                                                       (((center.second + 0.5) / finest) * 2.0) - 1.0)
+                                   .normalized();
+    // The anchor, and the eye the selection overload grows grass around, stand at the field.
+    const GlobalPosition anchor{std::asin(up.z()) * 180.0 / EIGEN_PI, std::atan2(up.y(), up.x()) * 180.0 / EIGEN_PI,
+                                0.0};
+    const Eigen::Vector3d field_center = anchor.getENUBasis().transpose() * ((up - anchor.gpsToUnit()) * 100.0);
+
+    PlanetActor actor(&planet, &world_, {}, nullptr);
+    ASSERT_TRUE(actor.update(anchor, PlanetActor::TileSelection{{fid, leaf}}));
+    const auto first = coverClumps();
+    EXPECT_EQ(first.size(), actor.groundCoverInstanceCount());
+    usize tall = 0;
+    usize lawn = 0;
+    for (const auto &[label, position] : first) {
+        const f64 distance = (position - field_center).norm();
+        if (label == "grass_tall") {
+            ++tall;
+            // The rim reaches 1.15 radii where the noise pushes it out, and a clump strays half a cell diagonal.
+            EXPECT_LT(distance, (6.0 * 1.15) + 1.8) << "tall grass grows only where monsters appear";
+        } else {
+            ++lawn;
+            EXPECT_TRUE(label == "grass_card_a" || label == "grass_card_b") << label;
+            EXPECT_GT(distance, 1.0) << "tall grass replaces the lawn at the field's heart";
+        }
+    }
+    EXPECT_GT(tall, 0U);
+    EXPECT_GT(lawn, tall) << "the lawn covers the leaf around the field";
+
+    actor.setGroundCoverRadius(0.0);
+    ASSERT_TRUE(actor.update(anchor, PlanetActor::TileSelection{{fid, leaf}}));
+    EXPECT_EQ(actor.groundCoverChunkCount(), 0U);
+    EXPECT_TRUE(coverClumps().empty());
+
+    actor.setGroundCoverRadius(56.0);
+    ASSERT_TRUE(actor.update(anchor, PlanetActor::TileSelection{{fid, leaf}}));
+    const auto again = coverClumps();
+    ASSERT_EQ(again.size(), first.size());
+    for (usize i = 0; i < first.size(); ++i) {
+        EXPECT_EQ(again[i].first, first[i].first);
+        EXPECT_LT((again[i].second - first[i].second).norm(), 1.0e-9) << "a chunk grows the same clumps every time";
+    }
+}
+
+TEST_F(PlanetActorTest, VegetationFieldsBloomWithTheirFlowersAmidTheLawn) {
+    const std::filesystem::path storage = storage_ / "meadow";
+    Planet planet(100.0, lods, 3, storage);
+    constexpr u32 cells = 8;
+    Eigen::MatrixXf heights = Eigen::MatrixXf::Zero(cells, cells);
+    Eigen::MatrixX<u8> weights = Eigen::MatrixX<u8>::Zero(terrain_layer_num, cells * cells);
+    // A lawn's weight, below the lush pockets wildflowers grow in.
+    weights.row(static_cast<Eigen::Index>(TerrainLayerKind::Grass)).setConstant(220);
+    weights.row(static_cast<Eigen::Index>(TerrainLayerKind::Dirt)).setConstant(35);
+    std::unordered_map<u32, std::unordered_set<TerrainTileId>> touched;
+    planet.assignTileData(fid, leaf, weights, heights, {}, touched);
+
+    // A red flower bed 4 m in radius around the leaf's cell (4, 4).
+    const std::pair<u32, u32> center{(leaf.u_idx * cells) + 4, (leaf.v_idx * cells) + 4};
+    SpawnFieldMetaData field;
+    field.category = "vegetation";
+    field.region_kind = "flower_meadow";
+    field.points = {SpawnFieldPoint{fid, center.first, center.second}};
+    field.radius_m = 4.0F;
+    field.seed = 7;
+    SpawnTypeMetaData red;
+    red.label = "flower_red";
+    red.weight = 1.0F;
+    red.scale_min = 0.8F;
+    red.scale_max = 1.2F;
+    field.spawn_types = {red};
+    field.density = 1.6F;
+    field.max_count = 81;
+    field.min_spacing = 0.0F;
+    ASSERT_NE(planet.addSpawnField(fid, field, {center}, touched), 0U);
+    planet.getLandscape(fid)->inferTouchedTerrainTiles(touched[fid]);
+
+    const f64 finest = 1U << (leaf.lod + 3);
+    const Eigen::Vector3d up = planet
+                                   .cubeFaceToXYZ<f64>(fid, (((center.first + 0.5) / finest) * 2.0) - 1.0,
+                                                       (((center.second + 0.5) / finest) * 2.0) - 1.0)
+                                   .normalized();
+    const GlobalPosition anchor{std::asin(up.z()) * 180.0 / EIGEN_PI, std::atan2(up.y(), up.x()) * 180.0 / EIGEN_PI,
+                                0.0};
+    const Eigen::Vector3d field_center = anchor.getENUBasis().transpose() * ((up - anchor.gpsToUnit()) * 100.0);
+
+    PlanetActor actor(&planet, &world_, {}, nullptr);
+    ASSERT_TRUE(actor.update(anchor, PlanetActor::TileSelection{{fid, leaf}}));
+    usize flowers = 0;
+    usize lawn = 0;
+    for (const auto &[label, position] : coverClumps()) {
+        if (label.rfind("flower_", 0) == 0) {
+            ++flowers;
+            EXPECT_EQ(label, "flower_card_red") << "a bed grows only the flowers its field names";
+            EXPECT_LT((position - field_center).norm(), (4.0 * 1.15) + 1.8) << "flowers bloom only in their bed";
+        } else {
+            ++lawn;
+            EXPECT_NE(label, "grass_tall") << "only monster fields grow tall grass";
+        }
+    }
+    EXPECT_GT(flowers, 0U);
+    EXPECT_GT(lawn, 0U) << "the lawn still grows around and among the flowers";
+}
+
+TEST_F(PlanetActorTest, WildflowersSprinkleOnlyLushGrassAndTheLawnThinsWithItsWeight) {
+    constexpr u32 cells = 8;
+    const std::pair<u32, u32> center{(leaf.u_idx * cells) + 4, (leaf.v_idx * cells) + 4};
+    const f64 finest = 1U << (leaf.lod + 3);
+    const Eigen::Vector3d up = planet_
+                                   ->cubeFaceToXYZ<f64>(fid, (((center.first + 0.5) / finest) * 2.0) - 1.0,
+                                                        (((center.second + 0.5) / finest) * 2.0) - 1.0)
+                                   .normalized();
+    const GlobalPosition anchor{std::asin(up.z()) * 180.0 / EIGEN_PI, std::atan2(up.y(), up.x()) * 180.0 / EIGEN_PI,
+                                0.0};
+
+    /// The flowers and lawn clumps a leaf grows whose cells all weigh `grass` of grass and the rest dirt.
+    const auto grow = [&](u8 grass) {
+        world::World world;
+        world.addDerivation<TransformHierarchy>();
+        Planet planet(100.0, lods, 3, storage_ / ("wild" + std::to_string(grass)));
+        Eigen::MatrixXf heights = Eigen::MatrixXf::Zero(cells, cells);
+        Eigen::MatrixX<u8> weights = Eigen::MatrixX<u8>::Zero(terrain_layer_num, cells * cells);
+        weights.row(static_cast<Eigen::Index>(TerrainLayerKind::Grass)).setConstant(grass);
+        weights.row(static_cast<Eigen::Index>(TerrainLayerKind::Dirt)).setConstant(static_cast<u8>(255 - grass));
+        std::unordered_map<u32, std::unordered_set<TerrainTileId>> touched;
+        planet.assignTileData(fid, leaf, weights, heights, {}, touched);
+        planet.getLandscape(fid)->inferTouchedTerrainTiles(touched[fid]);
+        PlanetActor actor(&planet, &world, {}, nullptr);
+        EXPECT_TRUE(actor.update(anchor, PlanetActor::TileSelection{{fid, leaf}}));
+        std::pair<usize, usize> grown{};
+        for (const auto &[label, position] : coverClumps(world)) {
+            ++(label.rfind("flower_", 0) == 0 ? grown.first : grown.second);
+        }
+        return grown;
+    };
+
+    const auto [lush_flowers, lush_lawn] = grow(255);
+    const auto [lawn_flowers, lawn] = grow(220);
+    const auto [clearing_flowers, clearing] = grow(140);
+    const auto [bare_flowers, bare] = grow(90);
+    EXPECT_GT(lush_flowers, 0U) << "wildflowers sprinkle a lush pocket";
+    EXPECT_EQ(lawn_flowers + clearing_flowers + bare_flowers, 0U) << "only lush grass grows wildflowers";
+    EXPECT_GT(lawn, clearing) << "the lawn thins in a clearing";
+    EXPECT_GT(clearing, 0U);
+    EXPECT_EQ(bare, 0U) << "too little grass grows no lawn";
+    EXPECT_GT(lush_lawn, 0U) << "the lawn still grows among the wildflowers";
 }
 
 TEST_F(PlanetActorTest, ALandscapeTileDrawsOverTheSquareItCoversInItsParentsSpace) {

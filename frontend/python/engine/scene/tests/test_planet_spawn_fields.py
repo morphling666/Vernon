@@ -2,7 +2,6 @@ import tempfile
 import unittest
 from collections import OrderedDict
 from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
 from engine.location.local_frame import LocalFrame
@@ -22,8 +21,19 @@ from engine.location.placement import (
     SemanticRegion,
     register_mesh,
 )
+from engine.pcg.module import Module
 from engine.scene.planet import Planet, TileIndex
 from engine.utils.serialization import F32, I32, Serialization
+
+
+class _Fixed(Module):
+    """A dressing that returns `result` whatever it is given."""
+
+    def __init__(self, result: PlacementResult):
+        self.result = result
+
+    def forward(self, *args, **kwargs) -> PlacementResult:
+        return self.result
 
 
 @Serialization.register("shop_village_general")
@@ -165,14 +175,11 @@ class PlanetSpawnFieldBridgeTest(unittest.TestCase):
             ],
         )
 
-        with (
-            patch("engine.scene.planet.scatter_region", return_value=result),
-            patch("engine.scene.planet.build_tile_data", return_value=[]),
-        ):
-            planet.place_osm_region(
-                [],
-                TileIndex(fid=0, lod=2, u_idx=0, v_idx=0, k_idx=0),
-            )
+        planet.place_osm_region(
+            [],
+            TileIndex(fid=0, lod=2, u_idx=0, v_idx=0, k_idx=0),
+            dressing=_Fixed(result),
+        )
 
         self.assertEqual(len(planet._impl.meshes), 2)
         payload_args = planet._impl.meshes[1]

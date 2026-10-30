@@ -4,6 +4,8 @@
 #include "src/py_events.h"
 #include "src/py_gui.h"
 #include "src/py_landscape.h"
+#include "src/py_placement_index.h"
+#include "src/py_planar.h"
 #include "src/py_robot.h"
 #include "src/py_ui.h"
 #include "utils/types.h"
@@ -200,6 +202,8 @@ NB_MODULE(libvcore, m) {
         .export_values();
 
     vn::api::python::bindGenerated(m.def_submodule("api", "The Engine C API."));
+    vn::bindPlanar(m.def_submodule("planar", "Polygon areas and road areas in meters."));
+    vn::bindPlacementIndex(m.def_submodule("placement_index", "Region and footprint indices for placement."));
 
     nb::class_<vn::ui::ViewportInput>(m, "ViewportInput")
         .def_ro("key", &vn::ui::ViewportInput::key)
@@ -276,7 +280,21 @@ NB_MODULE(libvcore, m) {
                  planet.addMeshWithPayload(label, archetype, center, size_scale, yaw,
                                            std::string(payload.c_str(), payload.size()));
              })
-        .def("addSpawnField", &vn::PyPlanet::addSpawnField)
+        .def("addSpawnField",
+             [](vn::PyPlanet &planet, const std::string &category, const std::string &region_kind,
+                const Eigen::Ref<const Eigen::MatrixXd> &points, vn::f64 radius_m, vn::u32 seed, vn::f64 density,
+                vn::i32 max_count, vn::f64 min_spacing,
+                const std::vector<std::tuple<std::string, vn::f64, vn::f64, vn::f64, std::string, nb::bytes>>
+                    &spawn_types) {
+                 std::vector<std::tuple<std::string, vn::f64, vn::f64, vn::f64, std::string, std::string>> types;
+                 types.reserve(spawn_types.size());
+                 for (const auto &[label, weight, scale_min, scale_max, archetype, payload] : spawn_types) {
+                     types.emplace_back(label, weight, scale_min, scale_max, archetype,
+                                        std::string(payload.c_str(), payload.size()));
+                 }
+                 planet.addSpawnField(category, region_kind, points, radius_m, seed, density, max_count, min_spacing,
+                                      types);
+             })
         .def("assignTileData", &vn::PyPlanet::assignTileData)
         .def("commit", &vn::PyPlanet::commit)
         .def("commitTile", &vn::PyPlanet::commitTile)

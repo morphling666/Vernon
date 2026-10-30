@@ -197,6 +197,11 @@ class TileData:
     v_idx: int
     weights: np.ndarray
     height: np.ndarray | None = None
+    # (3, resolution^2) uint8 coded as landscape.h's TerrainTile::water, or
+    # None where every cell is dry.
+    water: np.ndarray | None = None
+    # The road sites cut to the leaf, when its roads are built with it.
+    meshes: list[PlacedMesh] = field(default_factory=list)
 
 
 @dataclass
@@ -263,6 +268,9 @@ class PlacementResult:
     tile_data: list[TileData] = field(default_factory=list)
     spawn_fields: list[RuntimeSpawnField] = field(default_factory=list)
     region_map: "RegionMap | None" = None
+    # The water and road fields the terrain is painted and shaped from, the
+    # road meshes' own areas among them.
+    surface_fields: Any = None
 
 
 # OSM region -> ADE20K terrain label whose layer_kind_map entry is the layer

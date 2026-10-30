@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cmath>
 #include <utility>
 
 namespace vernon::render::material {
@@ -120,6 +121,10 @@ std::string_view contextName(MaterialContext context) {
         return "depth";
     case MaterialContext::MaskedDepth:
         return "masked_depth";
+    case MaterialContext::Shadow:
+        return "shadow";
+    case MaterialContext::MaskedShadow:
+        return "masked_shadow";
     case MaterialContext::Forward:
         return "forward";
     case MaterialContext::Translucent:
@@ -128,10 +133,6 @@ std::string_view contextName(MaterialContext context) {
         return "additive";
     }
     return {};
-}
-
-bool contextReadsSurface(MaterialContext context) {
-    return context != MaterialContext::Depth && context != MaterialContext::MaskedDepth;
 }
 
 std::vector<MaterialContext> requiredContexts(MaterialBlend blend) {
@@ -149,14 +150,14 @@ std::vector<MaterialContext> requiredContexts(MaterialBlend blend) {
 }
 
 asset::AssetId materialProgramId(MaterialContext context, std::string_view surface) {
-    std::string id = std::string(material_program_root) + "/" + std::string(contextName(context));
-    if (contextReadsSurface(context)) {
-        std::string path(surface);
-        std::replace(path.begin(), path.end(), '.', '/');
-        std::replace(path.begin(), path.end(), ':', '/');
-        id += "/" + path;
-    }
-    return asset::AssetId(std::move(id));
+    std::string path(surface);
+    std::replace(path.begin(), path.end(), '.', '/');
+    std::replace(path.begin(), path.end(), ':', '/');
+    return asset::AssetId(passProgramId(context).string() + "/" + path);
+}
+
+asset::AssetId passProgramId(MaterialContext context) {
+    return asset::AssetId(std::string(material_program_root) + "/" + std::string(contextName(context)));
 }
 
 bool validTypeIdentity(std::string_view identity) {
@@ -178,9 +179,9 @@ bool validTypeIdentity(std::string_view identity) {
 }
 
 Result<Material, std::string> Material::parse(const nlohmann::json &json) {
-    auto header = asset::checkDocument(
-        json, "material", material_schema_version,
-        {"schema_version", "type", "id", "domain", "blend", "surface", "parameters", "opacity_mask"});
+    auto header = asset::checkDocument(json, "material", material_schema_version,
+                                       {"schema_version", "type", "id", "domain", "blend", "surface", "parameters",
+                                        "opacity_mask", "max_vertex_offset"});
     if (!header) {
         return Err(std::move(header).unwrap_err());
     }
@@ -229,6 +230,12 @@ Result<Material, std::string> Material::parse(const nlohmann::json &json) {
     } else if (mask != json.end()) {
         return Err("only masked materials have opacity_mask");
     }
+    if (const auto reach = json.find("max_vertex_offset"); reach != json.end()) {
+        if (!reach->is_number() || !(reach->get<f64>() >= 0.0) || !std::isfinite(reach->get<f64>())) {
+            return Err("max_vertex_offset must be a finite non-negative number");
+        }
+        material.max_vertex_offset_ = reach->get<f64>();
+    }
     return Ok(std::move(material));
 }
 
@@ -266,6 +273,9 @@ nlohmann::ordered_json Material::json() const {
         json["opacity_mask"] = {{"texture", opacity_mask_->texture.string()},
                                 {"channel", std::string(1, "rgba"[opacity_mask_->channel])},
                                 {"cutoff", opacity_mask_->cutoff}};
+    }
+    if (max_vertex_offset_ > 0.0) {
+        json["max_vertex_offset"] = max_vertex_offset_;
     }
     return json;
 }

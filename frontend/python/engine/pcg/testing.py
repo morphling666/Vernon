@@ -213,7 +213,12 @@ def town_block(center: CellKey = TOWN_CENTER) -> list[CellKey]:
     return sorted([center, *TOWN_DOMAIN.neighbors(center, 1)])
 
 
+def town_runner() -> SitesRunner:
+    """A fresh runner of the town."""
+    return SitesRunner(town_world(), town_spec())
+
+
 def bake_hashes(partitions: Sequence[str]) -> dict[str, str]:
     """Process-pool worker: bake partitions with a fresh runner."""
-    runner = SitesRunner(town_world(), town_spec())
+    runner = town_runner()
     return {p: runner.run(CellKey.parse(p)).outputs_hash() for p in partitions}

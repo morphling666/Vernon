@@ -13,6 +13,7 @@
 #include "render/texture/texture_binding.h"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <map>
 #include <tuple>
@@ -29,10 +30,9 @@ constexpr std::array<const char *, scene_pass_count> pass_labels{"shadow", "dept
 
 constexpr usize index(ScenePass pass) { return static_cast<usize>(pass); }
 
+// The depth and shadow passes' own Programs, which geometry kinds without a material draw with.
 constexpr const char *shadow_bundle = "programs/materials/shadow";
-constexpr const char *masked_shadow_bundle = "programs/materials/masked_shadow";
 constexpr const char *depth_bundle = "programs/materials/depth";
-constexpr const char *masked_depth_bundle = "programs/materials/masked_depth";
 // The color passes' own variants and placeholder materials: the surface and blend of each instance fix its pass's
 // Program and `material.*` reflection, so they must be library materials that always exist.
 constexpr const char *forward_material = "materials/default_lit";
@@ -43,6 +43,13 @@ constexpr const char *material_group = "material.";
 constexpr const char *cascade_group = "cascade.";
 constexpr const char *cascade_constants = "cascade.constants";
 constexpr const char *mask_constants = "opacity_mask.constants";
+// surface.py's TIME_PERIOD and SPACE_PERIOD: the view's clock and camera wrap so the stage contexts keep them precise
+// in f32.
+constexpr f64 time_period = 4096.0;
+constexpr f64 space_period = 1024.0;
+
+/// `value` in [0, period), computed in f64 so the f32 the frame packs is exact to the period's precision.
+f64 wrapPeriod(f64 value, f64 period) { return value - (period * std::floor(value / period)); }
 
 /// The pass a blend's sections shade in and the context whose Program they draw with.
 struct ColorPass {
@@ -65,6 +72,19 @@ ColorPass colorPass(material::MaterialBlend blend) {
 
 std::string colorBundle(const material::Material &material) {
     return material::materialProgramId(colorPass(material.blend()).context, material.surface()).string();
+}
+
+/// Whether the blend draws in the depth and shadow passes.
+bool castsDepth(material::MaterialBlend blend) { return colorPass(blend).pass == ScenePass::Forward; }
+
+/// The Program a material that casts depth draws with in the depth or shadow `pass`.
+std::string rasterBundle(const material::Material &material, ScenePass pass) {
+    using material::MaterialContext;
+    const bool masked = material.blend() == material::MaterialBlend::Masked;
+    const MaterialContext context = pass == ScenePass::Shadow
+                                        ? (masked ? MaterialContext::MaskedShadow : MaterialContext::Shadow)
+                                        : (masked ? MaterialContext::MaskedDepth : MaterialContext::Depth);
+    return material::materialProgramId(context, material.surface()).string();
 }
 
 // contexts.py's `Instances`: origin high, origin low and the rows of rotation-scale; the object ID and whether the
@@ -175,6 +195,71 @@ StructFields shadowFields(const CascadedShadows &shadows, const ShadowAtlas &atl
             {"view_forward", xyz0(shadows.view_forward)},
             {"blend", {frame.blend}},
             {"cascade_count", {static_cast<f64>(shadows.cascades.size())}}};
+}
+
+/// The sky light's spherical harmonics, one coefficient per texel (sky_light.py).
+constexpr u32 sky_irradiance_coefficients = 9;
+/// sky_light.py's FACE_SAMPLES: the projection reads the mip about this wide.
+constexpr u32 sky_irradiance_face_samples = 16;
+
+/// Trilinear and clamped, so rough reflections blend the sky's mips.
+SamplerDescriptor3D environmentSampler() {
+    SamplerDescriptor3D descriptor = clampedLinearSampler();
+    descriptor.mipmap_mode = SamplerMipmapMode::Linear;
+    return descriptor;
+}
+
+/// A black cube map, which casts no light, for frames without a sky's.
+Result<TextureCubeMap, std::string> blackCubeMap() {
+    TextureCubeMapDescriptor descriptor;
+    descriptor.size = {1};
+    const std::array<u8, 4> black{0, 0, 0, 255};
+    std::array<TextureCubeUploadDescriptor, texture_cube_face_count> faces{};
+    for (usize face = 0; face < faces.size(); ++face) {
+        faces[face].array_layer = static_cast<u32>(face);
+        faces[face].size = {1, 1};
+        faces[face].data = black.data();
+    }
+    TextureCubeMap cube_map;
+    auto created = cube_map.createTexture(defaultResidentStorage(), descriptor, {faces.data(), faces.size()});
+    if (!created) {
+        return Err("the placeholder sky: " + created.unwrap_err());
+    }
+    return Ok(std::move(cube_map));
+}
+
+/// Zero irradiance coefficients, for frame graphs without a sky light.
+Result<Texture2D, std::string> blackIrradiance() {
+    Texture2DDescriptor descriptor;
+    descriptor.size = {sky_irradiance_coefficients, 1};
+    descriptor.format = TextureFormat::RGBA16Float;
+    // Half floats, whose zero is all zero bits.
+    const std::array<u16, sky_irradiance_coefficients * 4> black{};
+    Texture2DUploadDescriptor upload;
+    upload.size = descriptor.size;
+    upload.data_type = TextureDataType::Float16;
+    upload.data = black.data();
+    Texture2D texture;
+    auto created = texture.createTexture(defaultResidentStorage(), descriptor, {&upload, 1});
+    if (!created) {
+        return Err("the placeholder sky irradiance: " + created.unwrap_err());
+    }
+    return Ok(std::move(texture));
+}
+
+/// The sky light's per-frame values: the irradiance projection's constants and the color passes' `environment`.
+struct SkyLightValues {
+    StructFields projection;
+    std::vector<f64> environment;
+};
+
+SkyLightValues skyLightValues(const TextureCubeMap &sky, f32 intensity) {
+    const TextureCubeMapDescriptor &descriptor = sky.descriptor();
+    const f64 last_level = static_cast<f64>(descriptor.mip_levels - 1);
+    const f64 lod =
+        std::clamp(std::log2(static_cast<f64>(descriptor.size[0]) / static_cast<f64>(sky_irradiance_face_samples)), 0.0,
+                   last_level);
+    return {{{"lod", {lod}}, {"intensity", {intensity}}}, {last_level, intensity, 0.0, 0.0}};
 }
 
 Result<Unit, std::string> bindMaterial(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
@@ -295,8 +380,10 @@ struct ScenePasses::State final : GeometryPassContext {
         // The StaticMesh pipeline of the blend's color pass, which `set` is sealed against.
         const PreparedPipeline *pipeline{};
         SealedSet set;
-        // The `opacity_mask.*` set of the masked depth pipeline; null unless the blend is Masked.
-        SealedSet mask;
+        // The set its depth and shadow draws bind in the material slot, sealed against its StaticMesh depth pipeline:
+        // the `material.*` the surface's depth Program reflects, which its `vertex()` may read, and `opacity_mask.*`
+        // when masked. The shadow Program of the blend reads the same endpoints. Null for blends that cast no depth.
+        SealedSet raster;
         std::vector<KindPipelines> kind_pipelines;
     };
 
@@ -309,7 +396,7 @@ struct ScenePasses::State final : GeometryPassContext {
     /// The instances of one section key in one pass. Sets are named, not held: their mirrors hold them through the
     /// frame that collects the draw, and the pass's recording holds those of the draws it was recorded from, so no
     /// other set shares their addresses while a recorded draw is compared. In the shadow and depth passes the material
-    /// slot holds the mask set, null for opaque sections.
+    /// slot holds the raster set, null for sections whose material neither masks nor deforms.
     struct Draw {
         const PreparedPipeline *pipeline{};
         const program::ProgramSealedBindingSet *material{};
@@ -365,6 +452,24 @@ struct ScenePasses::State final : GeometryPassContext {
         bool used{};
     };
 
+    /// Orders batches as they record: by tile first, since each tile switch sets the viewport and scissor, then so
+    /// that consecutive draws rebind few sets.
+    struct SectionOrder {
+        static auto key(const Draw &draw) {
+            const auto &index = draw.indexed.index;
+            return std::make_tuple(draw.tile, draw.pipeline, draw.material, draw.geometry, draw.geometry_data,
+                                   draw.group, index.buffer.index, index.buffer.generation, index.byte_offset,
+                                   index.byte_size, index.retained_resource.get(), index.index_count,
+                                   draw.indexed.first_index_byte_offset, draw.indexed.base_vertex);
+        }
+        bool operator()(const Draw &left, const Draw &right) const { return key(left) < key(right); }
+    };
+
+    struct RowRange {
+        u32 offset{};
+        u32 capacity{};
+    };
+
     /// A pass's instance row lists on the device and the sets binding ranges of them. A set binds its range up to the
     /// buffer's end, so it depends only on the sealing pipeline and the range's offset.
     struct PassRows {
@@ -374,6 +479,13 @@ struct ScenePasses::State final : GeometryPassContext {
         std::vector<u32> uploaded;
         std::shared_ptr<DeviceBuffer> buffer;
         std::map<std::pair<const PreparedPipeline *, u32>, CachedSet> sets;
+        // The range of the row lists each batch of the opaque passes holds, by its draw. A batch keeps its range while
+        // its members fit, so its instance set, and the draws recorded with it, outlive batches joining or leaving
+        // around it: proxies streaming in and out then change only the draws of the batches they join or leave.
+        std::map<Draw, RowRange, SectionOrder> ranges;
+        // Ranges no batch holds, by offset, none adjacent to another; and the end of the ranges handed out.
+        std::map<u32, u32> free_ranges;
+        u32 end{};
     };
 
     /// Farthest first, so each blended surface composites over everything behind it.
@@ -399,19 +511,6 @@ struct ScenePasses::State final : GeometryPassContext {
                a.first_index_byte_offset == b.first_index_byte_offset && a.base_vertex == b.base_vertex;
     }
 
-    /// Orders batches as they record: by tile first, since each tile switch sets the viewport and scissor, then so
-    /// that consecutive draws rebind few sets.
-    struct SectionOrder {
-        static auto key(const Draw &draw) {
-            const auto &index = draw.indexed.index;
-            return std::make_tuple(draw.tile, draw.pipeline, draw.material, draw.geometry, draw.geometry_data,
-                                   draw.group, index.buffer.index, index.buffer.generation, index.byte_offset,
-                                   index.byte_size, index.retained_resource.get(), index.index_count,
-                                   draw.indexed.first_index_byte_offset, draw.indexed.base_vertex);
-        }
-        bool operator()(const Draw &left, const Draw &right) const { return key(left) < key(right); }
-    };
-
     static bool sameValues(const program::ProgramIndexedDraw &left, const program::ProgramIndexedDraw &right) {
         return left.index.index_count == right.index.index_count &&
                left.first_index_byte_offset == right.first_index_byte_offset && left.base_vertex == right.base_vertex &&
@@ -433,6 +532,15 @@ struct ScenePasses::State final : GeometryPassContext {
     RenderGraph *graph{};
     std::array<GraphPass, scene_pass_count> passes;
     GraphTexture shadow_map;
+    // The sky light: the cube map the color passes reflect, which the projection pass turns into the irradiance
+    // coefficients they read. Without `sky_light` there is no projection pass: the black placeholders are bound
+    // instead, and the frame's cube map, if any, is ignored.
+    bool sky_light{false};
+    GraphTexture environment;
+    GraphTexture sky_irradiance;
+    GraphPass irradiance_pass;
+    TextureCubeMap black_sky;
+    Texture2D black_irradiance;
 
     std::map<PipelineKey, PreparedPipeline> pipelines;
     // Made when a row of the kind is first mirrored. Declared before `geometry_mirror`, whose row mirrors may refer to
@@ -445,9 +553,14 @@ struct ScenePasses::State final : GeometryPassContext {
     // written with.
     std::vector<std::vector<u32>> proxy_rows;
     std::vector<ProxyFlags> row_flags;
-    // Set by every change to what draws together: proxies added, removed or given other geometry, materials, flags
-    // of `batch_flags` or kind data, and mirrors rebuilt or dropped, which replaces sets the batches name.
+    // Set by every change to what draws together: proxies added, removed or given other geometry, materials or flags
+    // of `batch_flags`, kind data their geometry set changes with, and mirrors rebuilt or dropped, which replaces sets
+    // the batches name.
     bool batches_stale{true};
+    // By proxy slot, the geometry set its batches name; null for proxies batched invisible.
+    std::vector<const program::ProgramSealedBindingSet *> batched_geometry_sets;
+    // Proxies given other kind data since the last frame, whose batches stay unless their geometry set changes.
+    std::vector<RenderProxyHandle> reposed;
     std::array<PassRows, scene_pass_count> pass_rows;
     std::vector<TranslucentMember> translucent;
     // The rows of the translucent members' instances, which the translucent pass's row lists hold room for.
@@ -466,6 +579,11 @@ struct ScenePasses::State final : GeometryPassContext {
     // indexed by instance, and the largest magnitude of a coordinate in it.
     std::vector<std::unique_ptr<CullTree>> local_trees;
     std::vector<f64> local_reach;
+    // By proxy slot, as its bounds were last placed: the largest `maxVertexOffset` of its section materials, which
+    // its bounds in both trees are grown by.
+    std::vector<f64> vertex_reach;
+    // Set when a material mirror is rebuilt with another `maxVertexOffset`, so proxies drawing it re-place.
+    bool vertex_reach_stale{false};
     // Scratch of collectDraws: the volumes, and for proxies with a local tree, the volumes that see the proxy.
     std::vector<CullVolume> cull_volumes;
     CullLists visible_lists;
@@ -542,21 +660,19 @@ struct ScenePasses::State final : GeometryPassContext {
 
     void countKindDataUpload() override { ++telemetry.kind_data_uploads; }
 
-    Result<const PreparedPipeline *, std::string> maskedDepthPipeline(GeometryKindId kind) {
-        return prepare(ScenePass::Depth, masked_depth_bundle, kind, nullptr);
-    }
-
     Result<const PreparedPipeline *, std::string> shadowPipeline(GeometryKindId kind) {
         return prepare(ScenePass::Shadow, shadow_bundle, kind, nullptr);
-    }
-
-    Result<const PreparedPipeline *, std::string> maskedShadowPipeline(GeometryKindId kind) {
-        return prepare(ScenePass::Shadow, masked_shadow_bundle, kind, nullptr);
     }
 
     Result<const PreparedPipeline *, std::string> colorPipeline(const material::Material &material,
                                                                 GeometryKindId kind) {
         return prepare(colorPass(material.blend()).pass, colorBundle(material), kind, &material.surface());
+    }
+
+    /// The pipeline of `material`'s Program for the depth or shadow `pass`, which runs its surface's `vertex()`.
+    Result<const PreparedPipeline *, std::string> rasterPipeline(const material::Material &material,
+                                                                 GeometryKindId kind, ScenePass pass) {
+        return prepare(pass, rasterBundle(material, pass), kind, &material.surface());
     }
 
     /// The pipeline `material`'s sections of `kind` draw with in `pass`, which is their color pass or a pass they cast
@@ -572,14 +688,11 @@ struct ScenePasses::State final : GeometryPassContext {
         if (cached != nullptr) {
             return Ok(cached);
         }
-        const bool masked = material.mask != nullptr;
         Result<const PreparedPipeline *, std::string> prepared = Ok<const PreparedPipeline *>(nullptr);
         switch (pass) {
         case ScenePass::Shadow:
-            prepared = masked ? maskedShadowPipeline(kind) : shadowPipeline(kind);
-            break;
         case ScenePass::Depth:
-            prepared = masked ? maskedDepthPipeline(kind) : depthPipeline(kind);
+            prepared = rasterPipeline(material.instance->material(), kind, pass);
             break;
         case ScenePass::Forward:
         case ScenePass::Translucent:
@@ -662,6 +775,31 @@ struct ScenePasses::State final : GeometryPassContext {
         shadow_map = builder.createTexture({"shadow_map", TextureDimension::Texture2D, TextureFormat::D32Float,
                                             std::array<u32, 3>{shadow_atlas.extent[0], shadow_atlas.extent[1], 1},
                                             TextureLifetime::Frame, true});
+        auto black = blackCubeMap();
+        if (!black) {
+            return Err(std::move(black).unwrap_err());
+        }
+        black_sky = std::move(black).unwrap();
+        environment = builder.importTexture("surface_environment", TextureDimension::Cube, TextureFormat::RGBA16Float);
+        if (sky_light) {
+            sky_irradiance =
+                builder.createTexture({"sky_irradiance", TextureDimension::Texture2D, TextureFormat::RGBA16Float,
+                                       std::array<u32, 3>{sky_irradiance_coefficients, 1, 1}});
+            irradiance_pass =
+                builder.addPass(fullscreenPass("sky_irradiance", FrameStage::Precompute, "pipelines/sky/irradiance"))
+                    .value("constants")
+                    .texture("environment", environment)
+                    .color({0, sky_irradiance, program::ProgramAttachmentLoadOperation::Discard})
+                    .pass();
+        } else {
+            auto coefficients = blackIrradiance();
+            if (!coefficients) {
+                return Err(std::move(coefficients).unwrap_err());
+            }
+            black_irradiance = std::move(coefficients).unwrap();
+            sky_irradiance =
+                builder.importTexture("sky_irradiance", TextureDimension::Texture2D, TextureFormat::RGBA16Float);
+        }
         // Per-draw groups bind placeholders that every draw's sets override (frame_graph.md section 8, decision 1).
         const PlaceholderBinder geometry_placeholder =
             [this](program::ProgramBindingSet &bindings, const program::ProgramExecutable &,
@@ -706,6 +844,9 @@ struct ScenePasses::State final : GeometryPassContext {
                     .value("lighting")
                     .value("shadows")
                     .texture("shadow_map", shadow_map)
+                    .texture("sky_irradiance", sky_irradiance)
+                    .texture("environment", environment)
+                    .sampler("environment_sampler", environmentSampler())
                     .depth({targets.scene_depth, Load::Preserve})
                     .color({0, targets.hdr_color, load})
                     .color({1, targets.object_ids, load});
@@ -771,8 +912,9 @@ struct ScenePasses::State final : GeometryPassContext {
         entries.reserve(scene->proxies().size());
         for (const RenderProxy &proxy : scene->proxies()) {
             writeRows(proxy);
+            (void)refreshVertexReach(proxy);
             placeInstances(proxy);
-            entries.push_back({proxy.handle.index, proxy.world_bounds, 0});
+            entries.push_back({proxy.handle.index, cullBounds(proxy), 0});
         }
         cull_tree.build(entries);
         (void)scene->consumeDelta();
@@ -804,7 +946,49 @@ struct ScenePasses::State final : GeometryPassContext {
         telemetry.instance_writes += rows.size();
     }
 
-    /// Builds the tree of the proxy's instances in its space, when it has more than one.
+    /// How far the vertex functions of the proxy's section materials move its vertices, in world meters.
+    f64 materialReach(const RenderProxy &proxy) const {
+        f64 reach = 0.0;
+        for (u32 section = 0; section < proxy.sections.count; ++section) {
+            const Option<MaterialInstanceHandle> handle = scene->sectionMaterial(proxy.handle, section);
+            if (!handle) {
+                continue;
+            }
+            const ConstOptionRef<MaterialInstanceTable::Row> row = materials->find(*handle);
+            if (row) {
+                reach = std::max(reach, row->get().value->material().maxVertexOffset());
+            }
+        }
+        return reach;
+    }
+
+    /// Updates the proxy's `vertex_reach`; whether it changed.
+    bool refreshVertexReach(const RenderProxy &proxy) {
+        const u32 slot = proxy.handle.index;
+        if (vertex_reach.size() <= slot) {
+            vertex_reach.resize(slot + 1, 0.0);
+        }
+        const f64 reach = materialReach(proxy);
+        const bool changed = reach != vertex_reach[slot];
+        vertex_reach[slot] = reach;
+        return changed;
+    }
+
+    static geometry::AxisAlignedBound3d grown(const geometry::AxisAlignedBound3d &bounds, f64 by) {
+        if (by == 0.0 || !bounds.valid()) {
+            return bounds;
+        }
+        const Eigen::Vector3d grow = Eigen::Vector3d::Constant(by);
+        return {bounds.minVertex() - grow, bounds.maxVertex() + grow};
+    }
+
+    /// The bounds the proxy enters the world tree with: its world bounds grown by its vertex reach.
+    geometry::AxisAlignedBound3d cullBounds(const RenderProxy &proxy) const {
+        return grown(proxy.world_bounds, vertex_reach[proxy.handle.index]);
+    }
+
+    /// Builds the tree of the proxy's instances in its space, when it has more than one. Instance bounds grow by the
+    /// vertex reach divided by the proxy's smallest scale, so they depend on its transform while the reach is not 0.
     void placeInstances(const RenderProxy &proxy) {
         const u32 slot = proxy.handle.index;
         if (local_trees.size() <= slot) {
@@ -815,12 +999,15 @@ struct ScenePasses::State final : GeometryPassContext {
             local_trees[slot].reset();
             return;
         }
+        constexpr f64 min_scale = 1e-6;
+        const f64 growth =
+            vertex_reach[slot] / std::max(static_cast<f64>(proxy.transform.scale.cwiseAbs().minCoeff()), min_scale);
         std::vector<CullTree::Entry> entries;
         entries.reserve(proxy.instances.size());
         f64 reach = 0.0;
         for (u32 instance = 0; instance < proxy.instances.size(); ++instance) {
             const geometry::AxisAlignedBound3d bounds =
-                computeWorldBounds(proxy.local_bounds, proxy.instances[instance]);
+                grown(computeWorldBounds(proxy.local_bounds, proxy.instances[instance]), growth);
             reach = std::max(reach, bounds.minVertex().cwiseAbs().cwiseMax(bounds.maxVertex().cwiseAbs()).maxCoeff());
             entries.push_back({instance, bounds, cull_drawn | cull_casts});
         }
@@ -837,9 +1024,9 @@ struct ScenePasses::State final : GeometryPassContext {
     /// A proxy enters the tree unclassed; batching classes it.
     void placeInTree(const RenderProxy &proxy) {
         if (cull_tree.contains(proxy.handle.index)) {
-            cull_tree.move(proxy.handle.index, proxy.world_bounds);
+            cull_tree.move(proxy.handle.index, cullBounds(proxy));
         } else {
-            cull_tree.insert({proxy.handle.index, proxy.world_bounds, 0});
+            cull_tree.insert({proxy.handle.index, cullBounds(proxy), 0});
         }
     }
 
@@ -877,19 +1064,26 @@ struct ScenePasses::State final : GeometryPassContext {
             const bool count_changed = instances_changed && (slot >= proxy_rows.size() ||
                                                              proxy_rows[slot].size() != proxy->get().instanceCount());
             if (added || count_changed || hasDirty(update.dirty, ProxyDirty::Geometry) ||
-                hasDirty(update.dirty, ProxyDirty::Materials) || hasDirty(update.dirty, ProxyDirty::KindData) ||
+                hasDirty(update.dirty, ProxyDirty::Materials) ||
                 (flags && (slot >= row_flags.size() || row_flags[slot] != (proxy->get().flags & batch_flags)))) {
                 batches_stale = true;
+            } else if (hasDirty(update.dirty, ProxyDirty::KindData)) {
+                reposed.push_back(update.handle);
             }
             if (added || instances_changed || hasDirty(update.dirty, ProxyDirty::Transform) || flags) {
                 writeRows(proxy->get());
             }
-            const bool local_bounds =
-                hasDirty(update.dirty, ProxyDirty::Geometry) || hasDirty(update.dirty, ProxyDirty::KindData);
+            // Before placing: both trees' bounds grow by the reach.
+            const bool reach_changed =
+                (added || hasDirty(update.dirty, ProxyDirty::Materials)) && refreshVertexReach(proxy->get());
+            const bool transformed = hasDirty(update.dirty, ProxyDirty::Transform);
+            const bool local_bounds = hasDirty(update.dirty, ProxyDirty::Geometry) ||
+                                      hasDirty(update.dirty, ProxyDirty::KindData) || reach_changed ||
+                                      (transformed && vertex_reach[slot] != 0.0);
             if (added || instances_changed || local_bounds) {
                 placeInstances(proxy->get());
             }
-            if (added || instances_changed || local_bounds || hasDirty(update.dirty, ProxyDirty::Transform)) {
+            if (added || instances_changed || local_bounds || transformed) {
                 placeInTree(proxy->get());
             }
         }
@@ -944,22 +1138,34 @@ struct ScenePasses::State final : GeometryPassContext {
         }
         mirror.pipeline = pipeline.unwrap();
         mirror.set = std::move(sealed).unwrap();
-        if (material.blend() == material::MaterialBlend::Masked) {
+        if (castsDepth(material.blend())) {
             // Only the prepass discards; forward tests EQUAL against its depth and so shades the kept pixels only.
-            auto masked = maskedDepthPipeline(staticMeshKind());
-            if (!masked) {
-                return Err(std::move(masked).unwrap_err());
+            auto raster = rasterPipeline(material, staticMeshKind(), ScenePass::Depth);
+            if (!raster) {
+                return Err(std::move(raster).unwrap_err());
             }
-            program::ProgramBindingSet mask_set(masked.unwrap()->program);
-            auto mask_bound = bindOpacityMask(mask_set, *masked.unwrap()->program, *material.opacityMask(), *resources);
-            if (!mask_bound) {
-                return Err("material " + row.value->id().string() + ": " + mask_bound.unwrap_err());
+            // Prepared with the depth one, so a surface's first section adds no pipeline to a running frame.
+            auto shadow = rasterPipeline(material, staticMeshKind(), ScenePass::Shadow);
+            if (!shadow) {
+                return Err(std::move(shadow).unwrap_err());
             }
-            auto mask_sealed = sealSet(mask_set, *masked.unwrap());
-            if (!mask_sealed) {
-                return Err(std::move(mask_sealed).unwrap_err());
+            const program::ProgramExecutable &program = *raster.unwrap()->program;
+            program::ProgramBindingSet raster_set(raster.unwrap()->program);
+            auto material_bound = bindMaterial(raster_set, program, *row.value, "", *resources);
+            if (!material_bound) {
+                return Err(std::move(material_bound).unwrap_err());
             }
-            mirror.mask = std::move(mask_sealed).unwrap();
+            if (material.blend() == material::MaterialBlend::Masked) {
+                auto mask_bound = bindOpacityMask(raster_set, program, *material.opacityMask(), *resources);
+                if (!mask_bound) {
+                    return Err("material " + row.value->id().string() + ": " + mask_bound.unwrap_err());
+                }
+            }
+            auto raster_sealed = sealSet(raster_set, *raster.unwrap());
+            if (!raster_sealed) {
+                return Err(std::move(raster_sealed).unwrap_err());
+            }
+            mirror.raster = std::move(raster_sealed).unwrap();
         }
         ++telemetry.material_set_builds;
         return Ok(std::move(mirror));
@@ -1019,8 +1225,28 @@ struct ScenePasses::State final : GeometryPassContext {
         if (!written) {
             return written;
         }
-        return synchronize(material_mirror, *materials, batches_stale,
-                           [this](const MaterialInstanceTable::Row &row) { return mirrorMaterial(row); });
+        auto materials_synced =
+            synchronize(material_mirror, *materials, batches_stale, [this](const MaterialInstanceTable::Row &row) {
+                const Option<MaterialMirror> &previous = material_mirror[row.handle.index];
+                const f64 offset = row.value->material().maxVertexOffset();
+                if (previous ? previous->instance->material().maxVertexOffset() != offset : offset != 0.0) {
+                    vertex_reach_stale = true;
+                }
+                return mirrorMaterial(row);
+            });
+        if (!materials_synced) {
+            return materials_synced;
+        }
+        if (vertex_reach_stale) {
+            vertex_reach_stale = false;
+            for (const RenderProxy &proxy : scene->proxies()) {
+                if (refreshVertexReach(proxy)) {
+                    placeInstances(proxy);
+                    placeInTree(proxy);
+                }
+            }
+        }
+        return Ok(unit);
     }
 
     Result<Unit, std::string> updateFrameValues(const FrameInputs &inputs) {
@@ -1032,19 +1258,40 @@ struct ScenePasses::State final : GeometryPassContext {
         }
         cascades = std::move(fitted).unwrap();
         auto [high, low] = splitHighLow(view.position);
-        auto view_set = setStruct(
-            *graph,
-            {graphPass(ScenePass::Shadow), graphPass(ScenePass::Depth), graphPass(ScenePass::Forward),
-             graphPass(ScenePass::Translucent)},
-            "view", {{"view_projection", rowMajor(view.viewProjection())}, {"camera_high", high}, {"camera_low", low}});
+        std::vector<f64> camera_wrapped(4, 0.0);
+        for (Eigen::Index axis = 0; axis < 3; ++axis) {
+            camera_wrapped[static_cast<usize>(axis)] = wrapPeriod(view.position[axis], space_period);
+        }
+        auto view_set = setStruct(*graph,
+                                  {graphPass(ScenePass::Shadow), graphPass(ScenePass::Depth),
+                                   graphPass(ScenePass::Forward), graphPass(ScenePass::Translucent)},
+                                  "view",
+                                  {{"view_projection", rowMajor(view.viewProjection())},
+                                   {"camera_high", high},
+                                   {"camera_low", low},
+                                   {"time", {wrapPeriod(view.seconds, time_period), 0.0, 0.0, 0.0}},
+                                   {"camera_wrapped", std::move(camera_wrapped)}});
         if (!view_set) {
             return view_set;
+        }
+        const bool sky_cube = sky_light && lighting.sky.cube_map.valid();
+        const TextureCubeMap &sky = sky_cube ? lighting.sky.cube_map : black_sky;
+        auto provided = graph->provide(environment, sky);
+        if (!provided) {
+            return provided;
+        }
+        const SkyLightValues sky_values = skyLightValues(sky, sky_cube ? lighting.sky_light : 0.0F);
+        auto projection = sky_light ? setStruct(*graph, {irradiance_pass}, "constants", sky_values.projection)
+                                    : graph->provide(sky_irradiance, black_irradiance);
+        if (!projection) {
+            return projection;
         }
         const Eigen::Vector3d sun = lighting.direction.cast<f64>().normalized();
         return setStruct(*graph, {graphPass(ScenePass::Forward), graphPass(ScenePass::Translucent)}, "lighting",
                          {{"direction", xyz0(sun)},
                           {"radiance", xyz0(inputs.surface_radiance)},
-                          {"ambient", xyz0(lighting.ambient)}});
+                          {"ambient", xyz0(lighting.ambient)},
+                          {"environment", sky_values.environment}});
     }
 
     /// Runs after collectDraws, whose casters fix the cascades' near planes.
@@ -1069,6 +1316,92 @@ struct ScenePasses::State final : GeometryPassContext {
         rows.uploaded = rows.rows;
         rows.sets.clear();
         return Ok(unit);
+    }
+
+    static u32 allocateRows(PassRows &rows, u32 capacity) {
+        for (auto free = rows.free_ranges.begin(); free != rows.free_ranges.end(); ++free) {
+            if (free->second < capacity) {
+                continue;
+            }
+            const u32 offset = free->first;
+            const u32 left = free->second - capacity;
+            rows.free_ranges.erase(free);
+            if (left != 0) {
+                rows.free_ranges.emplace(offset + capacity, left);
+            }
+            return offset;
+        }
+        const u32 offset = rows.end;
+        rows.end += capacity;
+        return offset;
+    }
+
+    static void freeRows(PassRows &rows, RowRange range) {
+        if (range.capacity == 0) {
+            return;
+        }
+        u32 offset = range.offset;
+        u32 size = range.capacity;
+        auto after = rows.free_ranges.lower_bound(offset);
+        if (after != rows.free_ranges.end() && after->first == offset + size) {
+            size += after->second;
+            after = rows.free_ranges.erase(after);
+        }
+        if (after != rows.free_ranges.begin()) {
+            const auto before = std::prev(after);
+            if (before->first + before->second == offset) {
+                offset = before->first;
+                size += before->second;
+                rows.free_ranges.erase(before);
+            }
+        }
+        if (offset + size == rows.end) {
+            rows.end = offset;
+            return;
+        }
+        rows.free_ranges.emplace(offset, size);
+    }
+
+    /// Gives each batch of `keyed` the offset of a range of the pass's row lists that holds its room: the range it held
+    /// when that still does, else a new one with room to grow, so members joining and leaving rarely move it. Ranges of
+    /// batches that are gone are freed; once the ranges span over twice the rows they hold, every batch is placed anew.
+    void placeBatches(PassRows &rows, const std::map<Draw, usize, SectionOrder> &keyed) {
+        const auto capacityFor = [](u32 room) { return std::max(room + (room / 2), 4U); };
+        std::map<Draw, RowRange, SectionOrder> kept;
+        u64 held = 0;
+        for (const auto &[draw, at] : keyed) {
+            const u32 room = rows.batches[at].room;
+            auto found = rows.ranges.find(draw);
+            if (found != rows.ranges.end() && found->second.capacity >= room) {
+                kept.emplace(draw, found->second);
+                rows.ranges.erase(found);
+            }
+        }
+        for (const auto &[draw, range] : rows.ranges) {
+            freeRows(rows, range);
+        }
+        rows.ranges.swap(kept);
+        for (const auto &[draw, at] : keyed) {
+            Batch &batch = rows.batches[at];
+            auto found = rows.ranges.find(draw);
+            if (found == rows.ranges.end()) {
+                const u32 capacity = capacityFor(batch.room);
+                found = rows.ranges.emplace(draw, RowRange{allocateRows(rows, capacity), capacity}).first;
+            }
+            batch.offset = found->second.offset;
+            held += found->second.capacity;
+        }
+        if (rows.end > (2 * held) + 1024) {
+            rows.ranges.clear();
+            rows.free_ranges.clear();
+            rows.end = 0;
+            for (const auto &[draw, at] : keyed) {
+                Batch &batch = rows.batches[at];
+                const u32 capacity = capacityFor(batch.room);
+                rows.ranges.emplace(draw, RowRange{allocateRows(rows, capacity), capacity});
+                batch.offset = rows.ranges.at(draw).offset;
+            }
+        }
     }
 
     /// Who draws together: every visible proxy's sections join the batch of their section key in each pass they draw
@@ -1104,6 +1437,7 @@ struct ScenePasses::State final : GeometryPassContext {
                 cull_tree.setClasses(slot, classes);
             }
         };
+        batched_geometry_sets.assign(cull_tree.capacity(), nullptr);
         for (const RenderProxy &proxy : scene->proxies()) {
             const u32 slot = proxy.handle.index;
             if (!cull_tree.contains(slot)) {
@@ -1132,6 +1466,7 @@ struct ScenePasses::State final : GeometryPassContext {
                 return Err(std::move(found_set).unwrap_err());
             }
             const program::ProgramSealedBindingSet *geometry_set = found_set.unwrap()->get();
+            batched_geometry_sets[slot] = geometry_set;
             const program::ProgramSealedBindingSet *surface_data = mesh.row->surfaceData().get();
             section_materials.clear();
             bool has_opaque_section = false;
@@ -1168,15 +1503,15 @@ struct ScenePasses::State final : GeometryPassContext {
                     continue;
                 }
                 if (casts) {
-                    // The mask set is sealed for the masked depth pipeline; the masked shadow Program reads the same
-                    // `opacity_mask.*` endpoints, so it serves that pipeline too.
+                    // The raster set is sealed for the depth pipeline of the material's flavor; the shadow Program of
+                    // that flavor reads the same endpoints, so it serves that pipeline too.
                     auto shadow = sectionPipeline(material, mesh.kind, ScenePass::Shadow);
                     if (!shadow) {
                         return Err(std::move(shadow).unwrap_err());
                     }
                     for (u32 cascade = 0; cascade < shadow_tiles.size(); ++cascade) {
                         add(ScenePass::Shadow,
-                            {shadow.unwrap(), material.mask.get(), geometry_set, nullptr, nullptr, indexed, nullptr,
+                            {shadow.unwrap(), material.raster.get(), geometry_set, nullptr, nullptr, indexed, nullptr,
                              &shadow_tiles[cascade]},
                             seal.unwrap(), proxy, cascade);
                     }
@@ -1189,7 +1524,7 @@ struct ScenePasses::State final : GeometryPassContext {
                 if (!forward) {
                     return Err(std::move(forward).unwrap_err());
                 }
-                add(ScenePass::Depth, {depth.unwrap(), material.mask.get(), geometry_set, nullptr, nullptr, indexed},
+                add(ScenePass::Depth, {depth.unwrap(), material.raster.get(), geometry_set, nullptr, nullptr, indexed},
                     seal.unwrap(), proxy, 0);
                 add(ScenePass::Forward,
                     {forward.unwrap(), material.set.get(), geometry_set, nullptr, surface_data, indexed, group},
@@ -1202,16 +1537,14 @@ struct ScenePasses::State final : GeometryPassContext {
             std::vector<Batch> ordered;
             ordered.reserve(rows.batches.size());
             order_of[index(pass)].resize(rows.batches.size());
-            u32 offset = 0;
+            placeBatches(rows, keyed[index(pass)]);
             for (const auto &entry : keyed[index(pass)]) {
                 Batch &batch = rows.batches[entry.second];
-                batch.offset = offset;
-                offset += batch.room;
                 order_of[index(pass)][entry.second] = static_cast<u32>(ordered.size());
                 ordered.push_back(std::move(batch));
             }
             rows.batches.swap(ordered);
-            auto sized = sizeRows(rows, offset);
+            auto sized = sizeRows(rows, rows.end);
             if (!sized) {
                 return sized;
             }
@@ -1237,6 +1570,19 @@ struct ScenePasses::State final : GeometryPassContext {
         }
         batches_stale = false;
         ++telemetry.batch_builds;
+        if (std::getenv("VERNON_BATCH_LOG") != nullptr) { // TEMP
+            for (usize pass = 0; pass < scene_pass_count; ++pass) {
+                std::unordered_set<const void *> geometry_sets;
+                usize members = 0;
+                for (const Batch &batch : pass_rows[pass].batches) {
+                    geometry_sets.insert(batch.draw.geometry);
+                    members += batch.members;
+                }
+                std::fprintf(stderr, "BATCH %s batches=%zu members=%zu geometry_sets=%zu translucent=%zu\n",
+                             pass_labels[pass], pass_rows[pass].batches.size(), members, geometry_sets.size(),
+                             translucent.size());
+            }
+        }
         return Ok(unit);
     }
 
@@ -1494,6 +1840,30 @@ struct ScenePasses::State final : GeometryPassContext {
             current->draws.swap(next);
             return Ok(unit);
         }
+        if (std::getenv("VERNON_BATCH_LOG") != nullptr && current) { // TEMP
+            usize same = 0;
+            const usize common = std::min(current->draws.size(), next.size());
+            std::map<std::tuple<const void *, const void *, const void *, const void *>, usize> previous;
+            for (const Draw &draw : current->draws) {
+                ++previous[{draw.pipeline, draw.material, draw.geometry, draw.geometry_data}];
+            }
+            usize new_keys = 0;
+            for (usize at = 0; at < next.size(); ++at) {
+                if (at < common && sameStructure(current->draws[at], next[at])) {
+                    ++same;
+                }
+                auto found =
+                    previous.find({next[at].pipeline, next[at].material, next[at].geometry, next[at].geometry_data});
+                if (found == previous.end() || found->second == 0) {
+                    ++new_keys;
+                } else {
+                    --found->second;
+                }
+            }
+            std::fprintf(stderr, "RERECORD %s draws %zu->%zu same_position=%zu new_draw_keys=%zu\n",
+                         pass_labels[std::min<usize>(pass, scene_pass_count - 1)], current->draws.size(), next.size(),
+                         same, new_keys);
+        }
         RecordedPass made;
         auto recording = record(next, made.commands);
         // A failed record leaves the recording no commands.
@@ -1514,6 +1884,33 @@ struct ScenePasses::State final : GeometryPassContext {
             forgetDraws();
         }
         return prepared;
+    }
+
+    /// Stales the batches when a reposed proxy's geometry set is not the one they name. Runs after the tables are
+    /// synchronized, so the proxy's geometry has its mirror.
+    Result<Unit, std::string> checkReposed() {
+        for (const RenderProxyHandle handle : reposed) {
+            if (batches_stale) {
+                break;
+            }
+            const ConstOptionRef<RenderProxy> proxy = scene->find(handle);
+            if (!proxy || !hasFlags(proxy->get().flags, ProxyFlags::Visible)) {
+                continue;
+            }
+            const u32 slot = handle.index;
+            const Option<GeometryMirror> &mesh = geometry_mirror[proxy->get().geometry.index];
+            if (slot >= batched_geometry_sets.size() || !mesh) {
+                batches_stale = true;
+                break;
+            }
+            auto found_set = mesh->row->geometrySet(proxy->get(), *this);
+            if (!found_set) {
+                return Err(std::move(found_set).unwrap_err());
+            }
+            batches_stale = found_set.unwrap()->get() != batched_geometry_sets[slot];
+        }
+        reposed.clear();
+        return Ok(unit);
     }
 
     void forgetDraws() {
@@ -1543,6 +1940,10 @@ struct ScenePasses::State final : GeometryPassContext {
             for (PassRows &rows : pass_rows) {
                 rows.sets.clear();
             }
+        }
+        auto reposed_sets = checkReposed();
+        if (!reposed_sets) {
+            return reposed_sets;
         }
         if (batches_stale) {
             auto built = buildBatches();
@@ -1668,7 +2069,7 @@ struct ScenePasses::State final : GeometryPassContext {
             }
         }
         std::unordered_set<const program::ProgramSealedBindingSet *> material_sets;
-        std::unordered_set<const program::ProgramSealedBindingSet *> mask_sets;
+        std::unordered_set<const program::ProgramSealedBindingSet *> raster_sets;
         for (usize slot = 0; slot < material_mirror.size(); ++slot) {
             const Option<MaterialMirror> &entry = material_mirror[slot];
             if (!entry) {
@@ -1679,14 +2080,15 @@ struct ScenePasses::State final : GeometryPassContext {
             }
             const material::Material &material = entry->instance->material();
             const material::MaterialBlend blend = material.blend();
-            const bool masked = blend == material::MaterialBlend::Masked;
-            if (masked != (entry->mask != nullptr) ||
-                (masked && pipelines.count({ScenePass::Depth, masked_depth_bundle, staticMeshKind()}) == 0)) {
+            const bool casts = castsDepth(blend);
+            if (casts != (entry->raster != nullptr) ||
+                (casts && pipelines.count(
+                              {ScenePass::Depth, rasterBundle(material, ScenePass::Depth), staticMeshKind()}) == 0)) {
                 return Err("material " + entry->instance->id().string() +
-                           " must have a mask set and a masked depth pipeline exactly when it is masked");
+                           " must have a raster set and its depth pipeline exactly when it casts depth");
             }
-            if (entry->mask != nullptr) {
-                mask_sets.insert(entry->mask.get());
+            if (entry->raster != nullptr) {
+                raster_sets.insert(entry->raster.get());
             }
             const auto prepared = pipelines.find({colorPass(blend).pass, colorBundle(material), staticMeshKind()});
             if (entry->set == nullptr || prepared == pipelines.end() || &prepared->second != entry->pipeline) {
@@ -1753,15 +2155,42 @@ struct ScenePasses::State final : GeometryPassContext {
                 live_instances.insert(cached.set.get());
             }
             for (const Batch &batch : rows.batches) {
-                if (batch.offset != members[pass] || batch.members == 0 || batch.room < batch.members ||
+                const auto range = rows.ranges.find(batch.draw);
+                if (range == rows.ranges.end() || range->second.offset != batch.offset ||
+                    range->second.capacity < batch.room || batch.members == 0 || batch.room < batch.members ||
                     batch.visible > batch.room || pass_pipelines[index(ScenePass::Depth)].count(batch.seal) == 0) {
                     return Err(std::string("the ") + pass_labels[pass] +
-                               " pass's batches must have members and tile its row lists in order");
+                               " pass's batches must have members and hold their rows' range");
                 }
                 members[pass] += batch.room;
             }
-            if (members[pass] > rows.rows.size()) {
-                return Err(std::string("the ") + pass_labels[pass] + " pass's batches overrun its row lists");
+            if (pass == index(ScenePass::Translucent)) {
+                continue;
+            }
+            if (rows.ranges.size() != rows.batches.size() || rows.end > rows.rows.size()) {
+                return Err(std::string("the ") + pass_labels[pass] +
+                           " pass's row ranges must be its batches' and lie inside its row lists");
+            }
+            // Held and free ranges tile [0, end) without overlapping, and no two free ranges touch.
+            std::vector<std::tuple<u32, u32, bool>> spans;
+            for (const auto &[draw, range] : rows.ranges) {
+                spans.emplace_back(range.offset, range.capacity, false);
+            }
+            for (const auto &[offset, size] : rows.free_ranges) {
+                spans.emplace_back(offset, size, true);
+            }
+            std::sort(spans.begin(), spans.end());
+            u32 at = 0;
+            bool free_before = false;
+            for (const auto &[offset, size, free] : spans) {
+                if (offset != at || size == 0 || (free && free_before)) {
+                    return Err(std::string("the ") + pass_labels[pass] + " pass's row ranges must tile its rows");
+                }
+                at += size;
+                free_before = free;
+            }
+            if (at != rows.end || free_before) {
+                return Err(std::string("the ") + pass_labels[pass] + " pass's row ranges must end at its last range");
             }
         }
         if (translucent_room > pass_rows[index(ScenePass::Translucent)].rows.size()) {
@@ -1779,14 +2208,29 @@ struct ScenePasses::State final : GeometryPassContext {
         if (cull_tree.size() != scene->proxies().size()) {
             return Err("the cull tree must hold every render proxy's bounds");
         }
+        for (const RenderProxy &proxy : scene->proxies()) {
+            const u32 slot = proxy.handle.index;
+            if (slot >= vertex_reach.size() || vertex_reach[slot] != materialReach(proxy) ||
+                !cull_tree.contains(slot)) {
+                return Err("render proxy bounds must grow by the vertex offset of its materials");
+            }
+            const geometry::AxisAlignedBound3d expected = cullBounds(proxy);
+            const geometry::AxisAlignedBound3d &placed = cull_tree.bounds(slot);
+            if (expected.valid() &&
+                (placed.minVertex() != expected.minVertex() || placed.maxVertex() != expected.maxVertex())) {
+                return Err("render proxy bounds must grow by the vertex offset of its materials");
+            }
+        }
         auto memberships_valid = validateMemberships();
         if (!memberships_valid) {
             return memberships_valid;
         }
-        std::unordered_set<const PreparedPipeline *> masked_pipelines;
+        // The depth and shadow pipelines that read a material's raster set: all but the passes' own.
+        std::unordered_set<const PreparedPipeline *> raster_pipelines;
         for (const auto &[key, pipeline] : pipelines) {
-            if (key.bundle == masked_depth_bundle || key.bundle == masked_shadow_bundle) {
-                masked_pipelines.insert(&pipeline);
+            if ((key.pass == ScenePass::Depth && key.bundle != depth_bundle) ||
+                (key.pass == ScenePass::Shadow && key.bundle != shadow_bundle)) {
+                raster_pipelines.insert(&pipeline);
             }
         }
         if (shadow_tiles.size() != shadow_settings.cascades || shadow_atlas.tiles.size() != shadow_settings.cascades ||
@@ -1836,14 +2280,14 @@ struct ScenePasses::State final : GeometryPassContext {
             for (const Draw &draw : entry->draws) {
                 const bool material_live =
                     color ? material_sets.count(draw.material) != 0
-                          : (masked_pipelines.count(draw.pipeline) != 0 ? mask_sets.count(draw.material) != 0
+                          : (raster_pipelines.count(draw.pipeline) != 0 ? raster_sets.count(draw.material) != 0
                                                                         : draw.material == nullptr);
                 if (pass_pipelines[pass].count(draw.pipeline) == 0) {
                     return Err(std::string("a ") + pass_labels[pass] + " draw uses a pipeline of another pass");
                 }
                 if (geometry_sets.count(draw.geometry) == 0 || live_instances.count(draw.instances) == 0 ||
                     !material_live) {
-                    return Err("a recorded draw lacks a live geometry, instance, material or mask set");
+                    return Err("a recorded draw lacks a live geometry, instance, material or raster set");
                 }
                 const bool reads_surface_data = color && surface_pipelines.count(draw.pipeline) != 0;
                 if (reads_surface_data ? surface_sets.count(draw.geometry_data) == 0 : draw.geometry_data != nullptr) {
@@ -1857,8 +2301,9 @@ struct ScenePasses::State final : GeometryPassContext {
 };
 
 ScenePasses::ScenePasses(RenderScene &scene, const GeometryTable &geometry, const MaterialInstanceTable &materials,
-                         const ShadowSettings &shadows)
+                         const ShadowSettings &shadows, bool sky_light)
     : state_(std::make_unique<State>()) {
+    state_->sky_light = sky_light;
     state_->scene = &scene;
     state_->geometry = &geometry;
     state_->materials = &materials;

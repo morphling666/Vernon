@@ -26,6 +26,23 @@ BAKED_LONGITUDE = 121.63
 LOD_NUM = 17
 RESOLUTION_POWER = 8
 
+SKY = "cubemaps/stylized_sky"
+# From surfaces toward the sun, high in the south-west, and its warm radiance.
+SUN_TOWARD = np.array([-0.45, -0.55, 0.70])
+SUN_RADIANCE = np.array([3.0, 2.85, 2.55])
+# Saturated with deeper midtones, a little bloom, and a blue haze that thins
+# 100 m up and halves what is seen about 900 m away on the ground.
+LOOK = api.ViewportLook(
+    exposure_compensation=0.0,
+    bloom=0.04,
+    contrast=1.3,
+    saturation=1.35,
+    fog_density=0.0008,
+    fog_falloff=0.01,
+    fog_height=0.0,
+    fog_up=[0.0, 0.0, 1.0],
+)
+
 # Quaternius' Universal Animation Library: a mannequin with its clips, CC0.
 HUMAN = (
     Path(__file__).resolve().parents[2]
@@ -48,6 +65,9 @@ JUMP_SPEED = 4.0
 GRAVITY = 9.81
 # Jump_Land stands back up this long after its impact.
 LAND_RECOVERY = 0.8
+# The walker steps up onto a surface at most this much higher in a frame, so
+# it climbs a ramp onto a deck but not a deck from beneath it.
+STEP_UP = 0.5
 
 FOLLOW_DISTANCE = 5.0
 FOLLOW_MIN_DISTANCE = 1.5
@@ -122,6 +142,15 @@ class Keys:
         return pressed
 
 
+def outdoor_scene(ui) -> SceneSystem:
+    """A scene under the stylized day sky, lit by its sun, whose glow
+    engine/render/stylized_sky.py bakes in the same direction."""
+    scene = SceneSystem(ui, sky=SKY)
+    scene.set_sun(SUN_TOWARD, SUN_RADIANCE)
+    api.viewport_set_look(scene.viewport, LOOK)
+    return scene
+
+
 def spawn_terrain(
     world: api.World, anchor: GlobalPosition, storage: Path
 ) -> api.Entity:
@@ -174,8 +203,13 @@ class Walker:
         self.moving = False
         self._play(IDLE)
 
-    def _ground(self, east: float, north: float) -> float:
-        return api.terrain_ground_height(self._terrain, east, north)
+    def _ground(
+        self, east: float, north: float, below: float = np.inf
+    ) -> float:
+        """The surface the walker stands on there: a bridge deck no higher
+        than `below`, so it walks onto a deck from its ramp and under one
+        from the bank below, or else the terrain."""
+        return api.terrain_surface_height(self._terrain, east, north, below)
 
     def _play(self, clip: str, loop: bool = True, rate: float = 1.0) -> None:
         if (clip, loop) != (self._clip, self._loop):
@@ -222,12 +256,17 @@ class Walker:
         else:
             self._play(IDLE)
         self.position[:2] += self._forward()[:2] * speed * step
-        self.position[2] = self._ground(*self.position[:2])
+        self.position[2] = self._ground(
+            *self.position[:2], self.position[2] + STEP_UP
+        )
 
     def _fly(self, step: float) -> None:
         self._velocity[2] -= GRAVITY * step
+        before = self.position[2]
         self.position += self._velocity * step
-        ground = self._ground(*self.position[:2])
+        ground = self._ground(
+            *self.position[:2], max(before, self.position[2]) + STEP_UP
+        )
         if self.position[2] <= ground:
             self.position[2] = ground
             self._airborne = False
@@ -459,7 +498,7 @@ class PlanetWalker(Application):
     ) -> None:
         super().__init__()
         self.add_ui("PlanetWalker", vsync=vsync)
-        self._scene = SceneSystem(self._ui)
+        self._scene = outdoor_scene(self._ui)
         # The scene is in the anchor's east-north-up frame, so +z is up. The
         # first tiles are selected from behind the anchor, before the ground
         # under it is known.

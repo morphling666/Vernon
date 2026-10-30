@@ -41,6 +41,15 @@ static_assert(offsetof(VernonEngineTransform, translation) == 184);
 static_assert(sizeof(VernonEngineExtent) == 8 && alignof(VernonEngineExtent) == 4);
 static_assert(offsetof(VernonEngineExtent, width) == 0);
 static_assert(offsetof(VernonEngineExtent, height) == 4);
+static_assert(sizeof(VernonEngineViewportLook) == 40 && alignof(VernonEngineViewportLook) == 4);
+static_assert(offsetof(VernonEngineViewportLook, exposure_compensation) == 0);
+static_assert(offsetof(VernonEngineViewportLook, bloom) == 4);
+static_assert(offsetof(VernonEngineViewportLook, contrast) == 8);
+static_assert(offsetof(VernonEngineViewportLook, saturation) == 12);
+static_assert(offsetof(VernonEngineViewportLook, fog_density) == 16);
+static_assert(offsetof(VernonEngineViewportLook, fog_falloff) == 20);
+static_assert(offsetof(VernonEngineViewportLook, fog_height) == 24);
+static_assert(offsetof(VernonEngineViewportLook, fog_up) == 28);
 static_assert(sizeof(VernonEngineOwnedBy) == 8 && alignof(VernonEngineOwnedBy) == 8);
 static_assert(offsetof(VernonEngineOwnedBy, owner) == 0);
 static_assert(sizeof(VernonEngineParentFromLocal) == 216 && alignof(VernonEngineParentFromLocal) == 8);
@@ -410,6 +419,54 @@ extern "C" VernonEngineStatus vernon_engine_v0_import_model(VernonEngineWorld wo
     });
 }
 
+extern "C" VernonEngineStatus vernon_engine_v0_prefab_part(VernonEngineWorld world, VernonEngineEntity instance,
+                                                           VernonEngineStr path, VernonEngineEntity *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        auto path_value = vernon::api::fromC(path);
+        if (!path_value) {
+            return vernon::api::invalidArgument("path", path_value.unwrap_err());
+        }
+        auto result = vernon::api::impl::prefabPart(world_object.unwrap().get(), vernon::api::fromC(instance),
+                                                    path_value.unwrap());
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
+        *out = vernon::api::toC(std::move(result).unwrap());
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_material_override(VernonEngineWorld world, VernonEngineEntity material,
+                                                                 VernonEngineStr parameters) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto world_object = vernon::api::worldTable().find(world.bits, "world");
+        if (!world_object) {
+            return vernon::Err(std::move(world_object).unwrap_err());
+        }
+        auto parameters_value = vernon::api::fromC(parameters);
+        if (!parameters_value) {
+            return vernon::api::invalidArgument("parameters", parameters_value.unwrap_err());
+        }
+        auto allowed = vernon::world::checkStructural(world_object.unwrap().get());
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto result = vernon::api::impl::materialOverride(world_object.unwrap().get(), vernon::api::fromC(material),
+                                                          parameters_value.unwrap());
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
 extern "C" VernonEngineStatus vernon_engine_v0_scene_save(VernonEngineWorld world, VernonEngineStr path) {
     return vernon::api::call([&]() -> vernon::api::Outcome {
         auto world_object = vernon::api::worldTable().find(world.bits, "world");
@@ -532,6 +589,28 @@ extern "C" VernonEngineStatus vernon_engine_v0_viewport_resize(VernonEngineViewp
     });
 }
 
+extern "C" VernonEngineStatus vernon_engine_v0_viewport_set_look(VernonEngineViewport viewport,
+                                                                 const VernonEngineViewportLook *look) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto viewport_object = vernon::api::viewportTable().find(viewport.bits, "viewport");
+        if (!viewport_object) {
+            return vernon::Err(std::move(viewport_object).unwrap_err());
+        }
+        if (look == nullptr) {
+            return vernon::api::nullArgument("look");
+        }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto result = vernon::api::impl::viewportSetLook(viewport_object.unwrap().get(), *look);
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
+        return vernon::api::ok();
+    });
+}
+
 extern "C" VernonEngineStatus vernon_engine_v0_viewport_extent(VernonEngineViewport viewport, VernonEngineExtent *out) {
     return vernon::api::call([&]() -> vernon::api::Outcome {
         if (out == nullptr) {
@@ -588,6 +667,28 @@ extern "C" VernonEngineStatus vernon_engine_v0_viewport_pick(VernonEngineViewpor
             return vernon::api::failed(std::move(result).unwrap_err());
         }
         *out = vernon::api::toC(std::move(result).unwrap());
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_viewport_capture(VernonEngineViewport viewport, VernonEngineStr path) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        auto viewport_object = vernon::api::viewportTable().find(viewport.bits, "viewport");
+        if (!viewport_object) {
+            return vernon::Err(std::move(viewport_object).unwrap_err());
+        }
+        auto path_value = vernon::api::fromC(path);
+        if (!path_value) {
+            return vernon::api::invalidArgument("path", path_value.unwrap_err());
+        }
+        auto allowed = vernon::world::checkEffect();
+        if (!allowed) {
+            return vernon::api::failed(std::move(allowed).unwrap_err());
+        }
+        auto result = vernon::api::impl::viewportCapture(viewport_object.unwrap().get(), path_value.unwrap());
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
         return vernon::api::ok();
     });
 }
@@ -649,6 +750,25 @@ extern "C" VernonEngineStatus vernon_engine_v0_terrain_ground_height(VernonEngin
             return vernon::Err(std::move(terrain_object).unwrap_err());
         }
         auto result = vernon::api::impl::terrainGroundHeight(terrain_object.unwrap().get(), east, north);
+        if (!result) {
+            return vernon::api::failed(std::move(result).unwrap_err());
+        }
+        *out = std::move(result).unwrap();
+        return vernon::api::ok();
+    });
+}
+
+extern "C" VernonEngineStatus vernon_engine_v0_terrain_surface_height(VernonEngineTerrain terrain, double east,
+                                                                      double north, double below, double *out) {
+    return vernon::api::call([&]() -> vernon::api::Outcome {
+        if (out == nullptr) {
+            return vernon::api::nullArgument("out");
+        }
+        auto terrain_object = vernon::api::terrainTable().find(terrain.bits, "terrain");
+        if (!terrain_object) {
+            return vernon::Err(std::move(terrain_object).unwrap_err());
+        }
+        auto result = vernon::api::impl::terrainSurfaceHeight(terrain_object.unwrap().get(), east, north, below);
         if (!result) {
             return vernon::api::failed(std::move(result).unwrap_err());
         }

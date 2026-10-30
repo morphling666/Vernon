@@ -10,17 +10,18 @@ from engine.location.local_frame import LocalFrame
 from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement import (
     GENERIC_REGION,
+    Dressing,
     MeshFootprint,
     PlacedMesh,
     PlacementConfig,
     PlacementResult,
+    PlanetTile,
     RegionMap,
     SemanticRegion,
-    build_tile_data,
-    scatter_region,
     tile_local_polygon,
 )
 from engine.pcg.domains.planet import directions_to_latlon
+from engine.pcg.module import Cook
 from engine.scene.landscape import PointsCloud
 from engine.utils.serialization import Serialization
 
@@ -192,6 +193,8 @@ class Planet:
         *,
         structures: Sequence[PlacedMesh] = (),
         reserved: Sequence[MeshFootprint] = (),
+        context: Sequence[GISFeature] = (),
+        dressing: Dressing | None = None,
     ) -> list[TileIndex]:
         """Scatter OSM-derived meshes + layers and bake the touched tiles.
 
@@ -203,38 +206,51 @@ class Planet:
 
         Local coordinates are in `local_frame(tile_index)`. `structures` (pcg
         sites, already placed) are committed as-is, and dressing keeps clear
-        of `reserved`; see `PlanetSink`.
+        of `reserved`; see `PlanetSink`. `context` are features of the
+        neighbouring partitions, whose highways the road network sees.
+        `dressing` defaults to `Dressing(config)`.
         """
         frame = self.local_frame(tile_index)
-        result: PlacementResult = scatter_region(
-            features,
-            frame,
-            config,
-            generic_region=self._tile_region(tile_index, frame),
-            reserved=reserved,
+        tile = PlanetTile(
+            tile_index.fid,
+            tile_index.lod,
+            tile_index.u_idx,
+            tile_index.v_idx,
+            self._lod_num,
+            self._resolution_power,
+            Planet._CUBE_FACE_BASIS,
         )
-        result.meshes = [*structures, *result.meshes]
+        if dressing is None:
+            dressing = Dressing(config)
+        with Cook(
+            scope=(
+                tile_index.fid,
+                tile_index.lod,
+                tile_index.u_idx,
+                tile_index.v_idx,
+            )
+        ).active():
+            result: PlacementResult = dressing(
+                features,
+                frame,
+                tile,
+                structures=structures,
+                reserved=reserved,
+                context=context,
+            )
         if result.region_map is not None:
             self._remember_region_map(tile_index, result.region_map)
-
-        result.tile_data = build_tile_data(
-            features,
-            frame,
-            config or PlacementConfig(),
-            result.meshes,
-            fid=tile_index.fid,
-            lod=tile_index.lod,
-            u_idx=tile_index.u_idx,
-            v_idx=tile_index.v_idx,
-            lod_num=self._lod_num,
-            resolution_power=self._resolution_power,
-            cube_face_basis=Planet._CUBE_FACE_BASIS,
-        )
+        result.meshes += [m for tile in result.tile_data for m in tile.meshes]
         for tile in result.tile_data:
             height = (
                 np.zeros((0, 0), dtype=np.float32)
                 if tile.height is None
                 else tile.height
+            )
+            water = (
+                np.zeros((0, 0), dtype=np.uint8)
+                if tile.water is None
+                else tile.water
             )
             self._impl.assignTileData(
                 tile.fid,
@@ -243,6 +259,7 @@ class Planet:
                 tile.v_idx,
                 tile.weights,
                 height,
+                water,
             )
 
         for mesh in result.meshes:

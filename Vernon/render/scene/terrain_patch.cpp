@@ -82,6 +82,9 @@ Result<Unit, std::string> validateTerrainPatch(const TerrainPatch &patch) {
     if (patch.heights.size() != side * side || patch.layer_weights.size() != patch.resolution * patch.resolution) {
         return Err("Terrain patch needs a height per grid vertex and layer weights per grid cell");
     }
+    if (!patch.water.empty() && patch.water.size() != patch.layer_weights.size()) {
+        return Err("Terrain patch water must be empty or one per grid cell");
+    }
     if (!finite(patch.heights) || !std::isfinite(patch.skirt_depth) || patch.skirt_depth < 0.0F) {
         return Err("Terrain patch heights must be finite and its skirt depth non-negative");
     }

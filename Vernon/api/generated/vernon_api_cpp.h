@@ -81,6 +81,17 @@ Result<vernon::world::Entity, std::string> spawnPart(vernon::world::World &world
 /// URDF file is a simulated robot with a free base. Animations are not played.
 Result<vernon::world::Entity, std::string> importModel(vernon::world::World &world, std::string_view path,
                                                        vernon::world::Entity parent);
+/// The part of the prefab instance at path, the names down its ownership from the instance joined by '/', such as
+/// "tree_round/leaves/leaves" for the renderer of a kit tree's leaves node; a record by its first use, such as
+/// "tree_round/leaves/leaves:material0". None if no part has it.
+Result<vernon::world::Entity, std::string> prefabPart(vernon::world::World &world, vernon::world::Entity instance,
+                                                      std::string_view path);
+/// Draws the material record with an instance deriving from its own, parameters, a JSON object, merged over its
+/// parameters: a lit material's {"params": {"base_color": [r, g, b, a]}} recolors it (linear, times its color map and
+/// vertex colors). Every renderer drawing the record changes; each prefab instance has records of its own. Scene files
+/// do not save it.
+Result<vernon::Unit, std::string> materialOverride(vernon::world::World &world, vernon::world::Entity material,
+                                                   std::string_view parameters);
 /// Writes the world's entities, but those tagged Transient and what they own, with their saved components to the scene
 /// file at path.
 Result<vernon::Unit, std::string> sceneSave(vernon::world::World &world, std::string_view path);
@@ -95,6 +106,9 @@ Result<std::unique_ptr<vernon::SceneViewport>, std::string>
 viewportCreate(vernon::world::World &world, const VernonEngineExtent &extent, std::string_view sky);
 /// Resizes the display.
 Result<vernon::Unit, std::string> viewportResize(vernon::SceneViewport &viewport, const VernonEngineExtent &extent);
+/// Grades and fogs the frames rendered from now on; a viewport starts with no fog, bloom or grading.
+Result<vernon::Unit, std::string> viewportSetLook(vernon::SceneViewport &viewport,
+                                                  const VernonEngineViewportLook &look);
 /// The display's size.
 Result<VernonEngineExtent, std::string> viewportExtent(vernon::SceneViewport &viewport);
 /// Renders a frame of camera, a placed entity with a CameraLens.
@@ -102,6 +116,9 @@ Result<vernon::Unit, std::string> viewportRender(vernon::SceneViewport &viewport
 /// The entity drawn at the pixel in the last rendered frame; none outside the display or where nothing was drawn.
 Result<vernon::world::Entity, std::string> viewportPick(vernon::SceneViewport &viewport, vernon::u32 column,
                                                         vernon::u32 row);
+/// Writes the last rendered frame's display to the image file at path, its format by the path's extension. Waits for
+/// that frame.
+Result<vernon::Unit, std::string> viewportCapture(vernon::SceneViewport &viewport, std::string_view path);
 /// A terrain drawing the entity's PlanetTerrain or Landscape, with the "materials/terrain" asset; draws no tile before
 /// an update. Needs the asset service an application starts.
 Result<std::unique_ptr<vernon::Terrain>, std::string> terrainCreate(vernon::world::World &world,
@@ -113,6 +130,10 @@ Result<vernon::Unit, std::string> terrainUpdate(vernon::Terrain &terrain, vernon
 /// The height in the entity's space of the terrain below its point (east, north); for a planet, an error before the
 /// first update.
 Result<vernon::f64, std::string> terrainGroundHeight(vernon::Terrain &terrain, vernon::f64 east, vernon::f64 north);
+/// The height in the entity's space of the highest walkable surface below its point (east, north) no higher than below:
+/// a bridge deck standing there, or else the terrain; for a planet, an error before the first update.
+Result<vernon::f64, std::string> terrainSurfaceHeight(vernon::Terrain &terrain, vernon::f64 east, vernon::f64 north,
+                                                      vernon::f64 below);
 /// The animator of instance, a prefab instance import_model made or a scene file loaded, its model's clips bound to its
 /// skeletons by joint name. Needs the asset service an application starts.
 Result<std::unique_ptr<vernon::api::Animator>, std::string> animatorCreate(vernon::world::World &world,

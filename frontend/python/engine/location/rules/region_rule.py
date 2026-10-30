@@ -3,6 +3,13 @@ from __future__ import annotations
 import numpy as np
 
 from engine.location import placement as p
+from engine.location.placement.buildings import (
+    BUILDING_ARCHETYPE,
+    plan_building,
+)
+from engine.location.placement.footprint import (
+    register_mesh,
+)
 
 
 class RegionRule:
@@ -127,14 +134,30 @@ class BlockerRegionRule(RegionRule):
 
 @RegionRuleFactory.register(p.SemanticKind.BUILDING)
 class BuildingRegionRule(BlockerRegionRule):
+    # The building stands on paving that reaches this far past its walls, a
+    # path around it rather than lawn up to the plinth.
+    APRON_M = 1.5
+
     def apply_layer_weights(
         self, grid: p.LayerWeightGrid, region: p.SemanticRegion
     ) -> None:
         if region.ring is None:
             return
-        target = np.array([100.0, 120.0, 35.0, 0.0, 0.0], dtype=np.float32)
-        mask = p._points_in_polygon(grid.cell_en, region.ring)
-        grid.blend(mask, target, 0.95)
+        target = np.array([0.0, 255.0, 0.0, 0.0, 0.0], dtype=np.float32)
+        lo = region.ring.min(axis=0) - self.APRON_M
+        hi = region.ring.max(axis=0) + self.APRON_M
+        near = np.all((grid.cell_en >= lo) & (grid.cell_en <= hi), axis=1)
+        if not near.any():
+            return
+        points = grid.cell_en[near]
+        ring = region.ring
+        starts = ring[:-1] if np.allclose(ring[0], ring[-1]) else ring
+        ends = np.roll(starts, -1, axis=0)
+        mask = np.zeros(len(grid.cell_en), dtype=bool)
+        mask[near] = p._points_in_polygon(points, ring) | (
+            p._segment_distances(points, starts, ends) <= self.APRON_M
+        )
+        grid.blend(mask, target, 0.9)
 
     def _place_meshes(
         self,
@@ -147,26 +170,54 @@ class BuildingRegionRule(BlockerRegionRule):
         area, _ = p._ring_area_centroid(region.ring)
         if area < ctx.cfg.building_min_footprint_m2:
             return []
-        center, length, width, yaw = p._min_area_rect(region.ring)
-        # Native rendering normalizes building.glb to a 12m standard extent
-        # before applying this multiplier. Fit it inside the smaller footprint
-        # dimension so adjacent OSM buildings do not visually bleed together.
-        render_extent = max(min(length, width) * 0.85, 1.0)
-        scale = render_extent / 12.0
+        road_starts, road_ends, _ = ctx.region.line_segments(
+            p.SemanticKind.ROAD
+        )
+        plan = plan_building(
+            region.ring,
+            region.feature.tags,
+            region.feature.osm_id,
+            road_starts,
+            road_ends,
+        )
+        if plan is None:
+            return []
+        # The client grows the building from its payload (building_mesh.h),
+        # in meters, so it takes no scale.
         mesh = p.PlacedMesh(
             label="building",
-            center=np.array([center[0], center[1]], dtype=np.float64),
-            size_scale=float(scale),
-            yaw=float(yaw),
+            center=plan.center,
+            size_scale=1.0,
+            yaw=plan.yaw,
+            archetype=BUILDING_ARCHETYPE,
+            payload=plan.payload,
         )
+        length, width = plan.length, plan.width
         footprint = p.mesh_footprint(
             mesh,
             radius=float(np.hypot(length, width) * 0.425),
             box_size=(length * 0.85, width * 0.85),
         )
-        meshes: list[p.PlacedMesh] = []
-        p.try_place_mesh(ctx, meshes, mesh, footprint)
-        return meshes
+        # A footprint across a partition's edge is in both partitions' features;
+        # the one holding its center places it, whole, so it is placed once
+        # rather than clipped away by both.
+        if not self._owns(ctx, plan.center):
+            return []
+        if ctx.footprint_index.overlaps(footprint):
+            return []
+        register_mesh(ctx, mesh, footprint)
+        return [mesh]
+
+    @staticmethod
+    def _owns(ctx: p.PlacementContext, center: np.ndarray) -> bool:
+        if ctx.clip_bounds is not None:
+            lo, hi = ctx.clip_bounds
+            if np.any(center < lo) or np.any(center >= hi):
+                return False
+        generic = ctx.region.generic_region
+        if generic.ring is not None and generic.ring.shape[0] >= 3:
+            return bool(ctx.region.inside(center, generic)[0])
+        return True
 
 
 @RegionRuleFactory.register(p.GENERIC_REGION)

@@ -299,6 +299,9 @@ Result<asset::AssetId, std::string> CookWriter::material(const ImportedMaterial 
     if (!base) {
         return Err("material '" + material.name + "': " + base.unwrap_err());
     }
+    if (auto checked = render::material::checkLitParent(desc.unwrap(), *base.unwrap()); !checked) {
+        return Err("material '" + material.name + "': " + checked.unwrap_err());
+    }
     if (auto merged = render::material::mergeParameters(base.unwrap()->parameters(), recipe.unwrap().overrides);
         !merged) {
         return Err("material '" + material.name + "': " + merged.unwrap_err());

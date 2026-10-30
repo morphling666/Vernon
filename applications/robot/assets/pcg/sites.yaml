@@ -19,7 +19,7 @@ sites:
     scorers: {tag_strength: 1.0, walk_access: 0.6, cell_center: 0.3, clearance: 0.3}
     synthetic_penalty: 0.5
     clearance_m: 4
-    params: {service: heal, npc: cubit_nurse}
+    params: {service: heal, npc: cubit_center}
 
   mart:
     footprint_label: mart

@@ -10,6 +10,7 @@
 #include "utils/result.hpp"
 
 #include <array>
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -35,6 +36,15 @@ public:
     SceneViewport &operator=(const SceneViewport &) = delete;
 
     Result<Unit, std::string> resize(std::array<u32, 2> extent);
+    /// Post-processes and fogs the frames rendered from now on; a viewport starts at a fixed EV0 exposure with no
+    /// bloom and no fog. The frame graph checks them when it renders.
+    void setLook(const render::FramePost &post, const render::FrameFog &fog) {
+        post_ = post;
+        fog_ = fog;
+    }
+    /// The scene clock the frames rendered from now on show, which material stage functions animate by; none follows
+    /// the seconds since the viewport was created, a value holds it there, as deterministic renders need.
+    void setSeconds(Option<f64> seconds) { seconds_ = seconds; }
     /// Applies the changes to its world and renders a frame of `camera`, a placed entity with a `CameraLens`, at the
     /// display's aspect into `display()`.
     Result<Unit, std::string> render(Source source, world::Entity camera);
@@ -59,6 +69,10 @@ private:
 
     world::World &world_;
     render::TextureCubeMap sky_;
+    render::FramePost post_;
+    render::FrameFog fog_;
+    std::chrono::steady_clock::time_point created_{std::chrono::steady_clock::now()};
+    Option<f64> seconds_;
     RenderTables tables_;
     // Declared after the tables it draws, so that it is destroyed first.
     std::unique_ptr<render::FrameGraph> frame_;

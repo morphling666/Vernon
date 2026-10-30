@@ -169,6 +169,9 @@ TEST(GeometryTableTest, TerrainRowsDrawOneSectionOfTheirGridWithinTheirBounds) {
 TEST(GeometryTableTest, RejectsTerrainWithoutAValidPatchOrWithAMesh) {
     const TerrainPatch patch = slopedPatch(0, 2, {0.0, 0.0}, 0.5, 100.0);
     ASSERT_TRUE(makeGeometry(terrainDesc(patch)));
+    TerrainPatch flowing = patch;
+    flowing.water.assign(flowing.layer_weights.size(), {200, terrain_patch_still_flow, 90, 0});
+    EXPECT_TRUE(makeGeometry(terrainDesc(flowing)));
     std::vector<std::pair<const char *, GeometryDesc>> rejected;
     rejected.emplace_back("a mesh", GeometryDesc{terrainKind(), testing::triangleGeometry(0.0F).input});
     rejected.emplace_back("no patch", terrainGeometry(nullptr));
@@ -186,6 +189,8 @@ TEST(GeometryTableTest, RejectsTerrainWithoutAValidPatchOrWithAMesh) {
     broken("too many cells", [](TerrainPatch &p) { p.resolution = max_terrain_resolution + 1; });
     broken("a height short", [](TerrainPatch &p) { p.heights.pop_back(); });
     broken("a weight short", [](TerrainPatch &p) { p.layer_weights.pop_back(); });
+    broken("a water cell short",
+           [](TerrainPatch &p) { p.water.assign(p.layer_weights.size() - 1, terrain_patch_dry_water); });
     broken("a non-finite height", [](TerrainPatch &p) { p.heights[3] = std::numeric_limits<f32>::quiet_NaN(); });
     broken("a left-handed face", [](TerrainPatch &p) { p.face.col(0) = -p.face.col(0); });
     broken("a skewed face", [](TerrainPatch &p) { p.face(0, 1) = 0.25; });

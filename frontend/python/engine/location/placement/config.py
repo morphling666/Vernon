@@ -79,6 +79,12 @@ class PlacementConfig:
     # --- Building placement ----------------------------------------------
     building_min_footprint_m2: float = 20.0
     max_buildings: int = 5_000
+    # Cap for houses grown along residential streets OSM traces none on;
+    # outside the region mesh budget, which they would otherwise use up.
+    max_infill_houses: int = 600
+    # Whether highways grow road sites (roads.py), outside every budget, or
+    # are only painted.
+    road_meshes: bool = True
 
     # Region class -> engine terrain layer label / TerrainLayerKind ordinal.
     region_layer_label: dict[str, str] = field(

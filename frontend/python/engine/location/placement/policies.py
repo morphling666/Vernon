@@ -101,7 +101,7 @@ def _try_region_mesh(
 ) -> bool:
     if (
         region.ring is not None
-        and not _points_in_polygon(mesh.center.reshape(1, 2), region.ring)[0]
+        and not ctx.region.inside(mesh.center, region)[0]
     ):
         return False
     if not _valid_mesh_location(ctx, mesh, owner=region):
@@ -538,15 +538,9 @@ def bake_scatter_field_meshes(
         offset = normal * (field.config.radius * 0.72 * side)
         jitter = tangent * float(rng.uniform(-1.5, 1.5))
         center = field.config.center + offset + jitter
-        if (
-            region.ring is not None
-            and not _points_in_polygon(center.reshape(1, 2), region.ring)[0]
-        ):
+        if region.ring is not None and not ctx.region.inside(center, region)[0]:
             center = field.config.center - offset + jitter
-        if (
-            region.ring is not None
-            and not _points_in_polygon(center.reshape(1, 2), region.ring)[0]
-        ):
+        if region.ring is not None and not ctx.region.inside(center, region)[0]:
             continue
         scale_range = entry.scale_range or _scale_for(
             entry.label, ctx.cfg.theme_library.assets

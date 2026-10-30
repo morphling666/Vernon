@@ -15,6 +15,11 @@ using Rigid = utils::RigidTransform<f64, 3>;
 
 constexpr f32 min_skirt_depth = 5.0F;
 
+static_assert(terrain_still_flow == render::terrain_patch_still_flow &&
+                  terrain_max_flow_speed == render::terrain_patch_max_flow_speed &&
+                  terrain_max_water_depth == render::terrain_patch_max_water_depth,
+              "tiles hand their water to patches as coded");
+
 } // namespace
 
 Result<TerrainCamera, std::string> terrainCamera(world::World &world, world::Entity camera, world::Entity space,
@@ -83,6 +88,15 @@ Result<render::TerrainPatch, std::string> terrainTileCells(const std::string &na
     for (Eigen::Index cell = 0; cell < cells.size(); ++cell) {
         patch.layer_weights[cell] = {weight(TerrainLayerKind::Pavement, cell), weight(TerrainLayerKind::Grass, cell),
                                      weight(TerrainLayerKind::Sand, cell), weight(TerrainLayerKind::Water, cell)};
+    }
+    if (tile.water.size() > 0) {
+        if (tile.water.rows() != terrain_water_channels || tile.water.cols() != cells.size()) {
+            return Err(name + " has water that is not flow and depth per cell");
+        }
+        patch.water.resize(cells.size());
+        for (Eigen::Index cell = 0; cell < cells.size(); ++cell) {
+            patch.water[cell] = {tile.water(0, cell), tile.water(1, cell), tile.water(2, cell), 0};
+        }
     }
     patch.skirt_depth = std::max(cells.maxCoeff() - cells.minCoeff(), min_skirt_depth);
     return Ok(std::move(patch));

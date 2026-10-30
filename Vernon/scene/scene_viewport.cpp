@@ -20,7 +20,7 @@ render::FramePost viewportPost() {
 } // namespace
 
 SceneViewport::SceneViewport(world::World &world, render::TextureCubeMap sky)
-    : world_(world), sky_(std::move(sky)), tables_(world) {}
+    : world_(world), sky_(std::move(sky)), post_(viewportPost()), tables_(world) {}
 
 Result<std::unique_ptr<SceneViewport>, std::string>
 SceneViewport::create(world::World &world, std::array<u32, 2> extent, const std::string &sky,
@@ -76,7 +76,8 @@ Result<Unit, std::string> SceneViewport::render(Source source, world::Entity cam
     if (!placed) {
         return Err("viewport camera " + placed.unwrap_err());
     }
-    const render::FrameView view = placed.unwrap().frameView(static_cast<f64>(size[0]) / static_cast<f64>(size[1]));
+    render::FrameView view = placed.unwrap().frameView(static_cast<f64>(size[0]) / static_cast<f64>(size[1]));
+    view.seconds = seconds_.value_or(std::chrono::duration<f64>(std::chrono::steady_clock::now() - created_).count());
     auto lighting = frameLighting(source);
     if (!lighting) {
         return Err("viewport " + lighting.unwrap_err());
@@ -87,7 +88,9 @@ Result<Unit, std::string> SceneViewport::render(Source source, world::Entity cam
     }
     render::FrameLighting &lit = lighting.unwrap();
     lit.sky.cube_map = sky_;
-    auto rendered = frame_->render(view, lit, viewportPost(), display_);
+    lit.sky.fog = fog_;
+    lit.sky_light = 1.0F;
+    auto rendered = frame_->render(view, lit, post_, display_);
     if (!rendered) {
         return rendered;
     }

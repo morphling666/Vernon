@@ -1,0 +1,24 @@
+{
+  "schema_version": 3,
+  "type": "texture",
+  "id": "cubemaps/stylized_sky",
+  "dimension": "cube",
+  "usage": "color",
+  "faces": {
+    "positive_x": "posx.png",
+    "negative_x": "negx.png",
+    "positive_y": "posy.png",
+    "negative_y": "negy.png",
+    "positive_z": "posz.png",
+    "negative_z": "negz.png"
+  },
+  "streaming": "resident",
+  "sampler": {
+    "address_u": "clamp_to_edge",
+    "address_v": "clamp_to_edge",
+    "address_w": "clamp_to_edge",
+    "min_filter": "linear",
+    "mag_filter": "linear",
+    "mipmap_mode": "linear"
+  }
+}

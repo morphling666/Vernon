@@ -17,9 +17,9 @@ namespace vernon::render::material {
 enum class MaterialDomain : u8 { Surface, Decal, PostProcess, Ui };
 enum class MaterialBlend : u8 { Opaque, Masked, Translucent, Additive };
 
-/// A pass-facing Program family of the shader library (`contexts.py`); `Depth` and `MaskedDepth` ignore the surface
-/// type.
-enum class MaterialContext : u8 { Depth, MaskedDepth, Forward, Translucent, Additive };
+/// A pass-facing Program family of the shader library (`contexts.py`), whose material Programs are keyed by the
+/// surface type: every one runs the surface's `vertex()`.
+enum class MaterialContext : u8 { Depth, MaskedDepth, Shadow, MaskedShadow, Forward, Translucent, Additive };
 
 inline constexpr std::string_view material_program_root = "programs/materials";
 
@@ -31,11 +31,13 @@ struct GeometryIdentity {
 };
 
 std::string_view contextName(MaterialContext context);
-bool contextReadsSurface(MaterialContext context);
 /// Contexts a blend mode draws in, depth first.
 std::vector<MaterialContext> requiredContexts(MaterialBlend blend);
-/// Must match `bundle_id` in `engine/assets/materials.py`; the surface is ignored by contexts that do not read it.
+/// The context's Program for `surface`; must match `bundle_id` in `engine/assets/materials.py`.
 asset::AssetId materialProgramId(MaterialContext context, std::string_view surface);
+/// The geometry-only Program of the depth or shadow pass, which geometry kinds without a material draw with; must
+/// match `bundle_id(context, None)` in `engine/assets/materials.py`.
+asset::AssetId passProgramId(MaterialContext context);
 bool validTypeIdentity(std::string_view identity);
 
 struct OpacityMask {
@@ -59,6 +61,9 @@ public:
     MaterialBlend blend() const { return blend_; }
     const std::string &surface() const { return surface_; }
     const Option<OpacityMask> &opacityMask() const { return opacity_mask_; }
+    /// World meters the surface's vertex function may move a vertex at most, which culling bounds grow by; 0 for a
+    /// surface without one.
+    f64 maxVertexOffset() const { return max_vertex_offset_; }
     const nlohmann::json &parameters() const { return parameters_; }
 
 private:
@@ -67,6 +72,7 @@ private:
     MaterialBlend blend_{MaterialBlend::Opaque};
     std::string surface_;
     Option<OpacityMask> opacity_mask_;
+    f64 max_vertex_offset_{0.0};
     nlohmann::json parameters_ = nlohmann::json::object();
 };
 

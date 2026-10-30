@@ -40,7 +40,13 @@ def estimate_road_width_meters(tags: dict[str, Any]) -> float:
         return lane_count * _lane_width_meters(tags.get("highway"))
 
     highway = str(tags.get("highway", "")).lower()
-    return _DEFAULT_ROAD_WIDTH_METERS.get(highway, 6.0)
+    width = _DEFAULT_ROAD_WIDTH_METERS.get(highway, 6.0)
+    # The defaults are both directions'; a oneway way is one carriageway of
+    # them, as a dual carriageway maps each direction.
+    oneway = str(tags.get("oneway", "no")).lower()
+    if oneway in ("yes", "1", "true", "-1") and not highway.endswith("_link"):
+        return width * 0.5
+    return width
 
 
 def _parse_meters(value: Any) -> float | None:

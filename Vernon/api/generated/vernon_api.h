@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 #define VERNON_ENGINE_API_VERSION 0
-#define VERNON_ENGINE_API_SCHEMA_HASH "9d03fd7c14e9e04aab8ff044f4637aa10644525ca8b39b2512b1c242309bc467"
+#define VERNON_ENGINE_API_SCHEMA_HASH "69293eb0dc740b5f4aa296fc28a9c302e009f36798047ea8baf2e9de3d984c87"
 
 /* Every function returns a status; after a failure, vernon_engine_v0_last_error reads why. */
 typedef enum VernonEngineStatus {
@@ -120,6 +120,26 @@ typedef struct VernonEngineExtent {
     uint32_t width;
     uint32_t height;
 } VernonEngineExtent;
+
+/* How a viewport grades its frames and hazes distant surfaces. */
+typedef struct VernonEngineViewportLook {
+    /* Stops added to the fixed exposure; positive brightens. */
+    float exposure_compensation;
+    /* The bloom's share of the displayed color, in [0, 1]. */
+    float bloom;
+    /* The power the tone curve's output is raised to; 1 keeps it, and higher deepens shadows and midtones. */
+    float contrast;
+    /* Scales chroma after the tone curve; 1 keeps it. */
+    float saturation;
+    /* Extinction per meter at fog_height; 0 disables the fog. */
+    float fog_density;
+    /* Per meter: the density divides by e every 1 / fog_falloff meters higher; positive. */
+    float fog_falloff;
+    /* Along fog_up, in world meters. */
+    float fog_height;
+    /* The world's up, along which the fog thins. */
+    VernonEngineVec3f fog_up;
+} VernonEngineViewportLook;
 
 /* The entity is a part of owner and is destroyed with it. */
 typedef struct VernonEngineOwnedBy {
@@ -266,6 +286,19 @@ VernonEngineStatus vernon_engine_v0_spawn_part(VernonEngineWorld world, VernonEn
 VernonEngineStatus vernon_engine_v0_import_model(VernonEngineWorld world, VernonEngineStr path,
                                                  VernonEngineEntity parent, VernonEngineEntity *out);
 
+/* The part of the prefab instance at path, the names down its ownership from the instance joined by '/', such as
+ * "tree_round/leaves/leaves" for the renderer of a kit tree's leaves node; a record by its first use, such as
+ * "tree_round/leaves/leaves:material0". None if no part has it. Effects: read. */
+VernonEngineStatus vernon_engine_v0_prefab_part(VernonEngineWorld world, VernonEngineEntity instance,
+                                                VernonEngineStr path, VernonEngineEntity *out);
+
+/* Draws the material record with an instance deriving from its own, parameters, a JSON object, merged over its
+ * parameters: a lit material's {"params": {"base_color": [r, g, b, a]}} recolors it (linear, times its color map and
+ * vertex colors). Every renderer drawing the record changes; each prefab instance has records of its own. Scene files
+ * do not save it. Effects: write. */
+VernonEngineStatus vernon_engine_v0_material_override(VernonEngineWorld world, VernonEngineEntity material,
+                                                      VernonEngineStr parameters);
+
 /* Writes the world's entities, but those tagged Transient and what they own, with their saved components to the scene
  * file at path. Effects: io. */
 VernonEngineStatus vernon_engine_v0_scene_save(VernonEngineWorld world, VernonEngineStr path);
@@ -285,6 +318,10 @@ VernonEngineStatus vernon_engine_v0_viewport_create(VernonEngineWorld world, con
 /* Resizes the display. Effects: io. */
 VernonEngineStatus vernon_engine_v0_viewport_resize(VernonEngineViewport viewport, const VernonEngineExtent *extent);
 
+/* Grades and fogs the frames rendered from now on; a viewport starts with no fog, bloom or grading. Effects: io. */
+VernonEngineStatus vernon_engine_v0_viewport_set_look(VernonEngineViewport viewport,
+                                                      const VernonEngineViewportLook *look);
+
 /* The display's size. Effects: read. */
 VernonEngineStatus vernon_engine_v0_viewport_extent(VernonEngineViewport viewport, VernonEngineExtent *out);
 
@@ -295,6 +332,10 @@ VernonEngineStatus vernon_engine_v0_viewport_render(VernonEngineViewport viewpor
  * Effects: io. */
 VernonEngineStatus vernon_engine_v0_viewport_pick(VernonEngineViewport viewport, uint32_t column, uint32_t row,
                                                   VernonEngineEntity *out);
+
+/* Writes the last rendered frame's display to the image file at path, its format by the path's extension. Waits for
+ * that frame. Effects: io. */
+VernonEngineStatus vernon_engine_v0_viewport_capture(VernonEngineViewport viewport, VernonEngineStr path);
 
 /* A terrain drawing the entity's PlanetTerrain or Landscape, with the "materials/terrain" asset; draws no tile before
  * an update. Needs the asset service an application starts. Effects: write. */
@@ -311,6 +352,11 @@ VernonEngineStatus vernon_engine_v0_terrain_update(VernonEngineTerrain terrain, 
  * first update. Effects: read. */
 VernonEngineStatus vernon_engine_v0_terrain_ground_height(VernonEngineTerrain terrain, double east, double north,
                                                           double *out);
+
+/* The height in the entity's space of the highest walkable surface below its point (east, north) no higher than below:
+ * a bridge deck standing there, or else the terrain; for a planet, an error before the first update. Effects: read. */
+VernonEngineStatus vernon_engine_v0_terrain_surface_height(VernonEngineTerrain terrain, double east, double north,
+                                                           double below, double *out);
 
 /* The animator of instance, a prefab instance import_model made or a scene file loaded, its model's clips bound to its
  * skeletons by joint name. Needs the asset service an application starts. Effects: io. */

@@ -1,7 +1,7 @@
 """Cook the material Programs that a set of material assets needs.
 
 One bundle per (context, surface type) with a variant per geometry kind, plus
-one geometry-only bundle per context that does not read the surface. See
+the geometry-only depth and shadow bundles the passes own. See
 specs/render/design.md, "Cook partitioning".
 
 The cooked Program reflection is the only parameter schema, so this module
@@ -52,7 +52,17 @@ MATERIAL_KEYS = frozenset(
         "surface",
         "parameters",
         "opacity_mask",
+        "max_vertex_offset",
     }
+)
+# The contexts an opaque or masked material's surface cooks beside its color
+# context: blends a runtime material derives (Material::masked) need the
+# masked ones too.
+RASTER_CONTEXTS = (
+    "depth",
+    "masked_depth",
+    "shadow",
+    "masked_shadow",
 )
 _IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
 TYPE_IDENTITY = re.compile(rf"{_IDENTIFIER}(\.{_IDENTIFIER})*:{_IDENTIFIER}")
@@ -165,6 +175,14 @@ def parse_material(path: Path) -> Material:
         )
     else:
         _require(mask is None, path, "only masked materials have opacity_mask")
+    reach = data.get("max_vertex_offset", 0.0)
+    _require(
+        isinstance(reach, (int, float))
+        and not isinstance(reach, bool)
+        and reach >= 0.0,
+        path,
+        "max_vertex_offset must be a non-negative number",
+    )
     return Material(data["id"], path, blend, surface)
 
 
@@ -210,10 +228,17 @@ def resolve_surface(identity: str, project_roots: Sequence[Path]) -> type:
             raise MaterialCookError(
                 f"surface {identity!r} is not a params class"
             )
-        if not callable(getattr(surface, "surface", None)):
-            raise MaterialCookError(
-                f"surface {identity!r} has no surface(SurfaceInputs) method"
-            )
+        for method, signature in (
+            (
+                "surface",
+                "surface(SurfaceInputs, GEOMETRY_DATA, SurfaceContext)",
+            ),
+            ("vertex", "vertex(VertexInputs, VertexContext)"),
+        ):
+            if not callable(getattr(surface, method, None)):
+                raise MaterialCookError(
+                    f"surface {identity!r} has no {signature} method"
+                )
         if type_identity(surface) != identity:
             raise MaterialCookError(
                 f"surface {identity!r} resolves to {type_identity(surface)!r}"
@@ -236,18 +261,22 @@ def plan_bundles(materials: Iterable[Material]) -> list[Bundle]:
     materials = list(materials)
     if not materials:
         return []
-    contexts = _library_module("contexts").CONTEXTS
+    library = _library_module("contexts")
     bundles = {
         bundle_id(name, None): Bundle(bundle_id(name, None), name, None)
-        for name, context in contexts.items()
-        if not context.reads_surface
+        for name, context in library.CONTEXTS.items()
+        if context.pass_program is not None
     }
     for material in materials:
-        context = BLEND_CONTEXTS[material.blend]
-        bundle = Bundle(
-            bundle_id(context, material.surface), context, material.surface
-        )
-        bundles[bundle.id] = bundle
+        color = BLEND_CONTEXTS[material.blend]
+        contexts = (color, *RASTER_CONTEXTS) if color == "forward" else (color,)
+        for context in contexts:
+            bundle = Bundle(
+                bundle_id(context, material.surface),
+                context,
+                material.surface,
+            )
+            bundles[bundle.id] = bundle
     return sorted(bundles.values(), key=lambda bundle: bundle.id)
 
 
@@ -273,9 +302,12 @@ def bundle_declaration(
         )
         for kind in kinds
     )
+    context = contexts.CONTEXTS[bundle.context]
     return vd.program_asset(
         id=bundle.id,
-        program=contexts.CONTEXTS[bundle.context].program,
+        program=(
+            context.pass_program if surface is None else context.surface_program
+        ),
         variants=variants,
     )
 

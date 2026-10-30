@@ -41,9 +41,9 @@ the FrameGraph is the only renderer.
 ``text
 view constants, lighting, shadow constants (host)
         |
-shadow   recorded pass   depth: clear 1.0, store        pipelines: {shadow, masked_shadow} x geometry kind
+shadow   recorded pass   depth: clear 1.0, store        pipelines: {shadow, masked_shadow} x surface x geometry kind
         |  shadow_map image (sampled by forward and translucent)
-depth    recorded pass   depth: clear 1.0, store        pipelines: {depth, masked_depth} x geometry kind
+depth    recorded pass   depth: clear 1.0, store        pipelines: {depth, masked_depth} x surface x geometry kind
         |  scene_depth image
 forward  recorded pass   depth: load, EQUAL, no write   pipelines: forward x surface x geometry kind
         |  hdr_color, object_ids images (color: clear, store)
@@ -162,23 +162,28 @@ All caches live in `FrameGraph` and are dropped together on relink.
   lists, which culling fills each frame (design.md "Batched scene drawing").
 - Recording order in both passes: (pipeline, material or mask set,
   geometry). Sets are sticky, so consecutive draws rebind only what changed.
-- Opaque and masked sections draw. A masked section draws in the depth pass
-  with the `masked_depth` pipeline of its geometry kind, which samples the
-  material's opacity mask (texture, one-hot channel, cutoff) with the mask
-  texture's own sampler and discards below the cutoff; its mask set takes
-  the material slot of the draw. In the forward pass it draws with its
+- Opaque and masked sections draw, in the depth and shadow passes with their
+  surface's `depth`, `masked_depth`, `shadow` or `masked_shadow` pipeline of
+  the geometry kind, which runs the surface's `vertex()`; the material's
+  raster set (the `material.*` that Program reflects, with `opacity_mask.*`
+  when masked) takes the material slot of the draw. A masked section's
+  pipeline samples the material's opacity mask (texture, one-hot channel,
+  cutoff) with the mask texture's own sampler and discards below the
+  cutoff. In the forward pass it draws with its
   surface's forward pipeline like an opaque section: `EQUAL` with no depth
   write shades exactly the pixels the prepass kept, so the forward Program
   never discards and masked and opaque materials of a surface share it.
-- The `masked_depth` Program conforms to the depth node by adding only
-  per-draw `opacity_mask.*` parameters (recorded_draws.md section 4), so
-  masked raster adds pipelines, not nodes, and geometry and instance sets
-  serve both depth pipelines.
+- The surfaces' depth and shadow Programs conform to the node's own
+  geometry-only Program by adding only per-draw `material.*` and
+  `opacity_mask.*` parameters (recorded_draws.md section 4), so materials
+  add pipelines, not nodes, and geometry and instance sets serve every
+  pipeline of the pass.
 - Translucent and additive sections draw in neither pass (section 11).
   `validate()` reports a material without a set sealed for the prepared
-  pipeline of its blend's color pass, a masked material without a mask set
-  or another blend with one, a depth draw whose mask set does not match its
-  pipeline, a draw whose pipeline belongs to another node, and depth and
+  pipeline of its blend's color pass, a material that casts depth without a
+  raster set or another blend with one, a depth or shadow draw whose raster
+  set does not match its pipeline, a draw whose pipeline belongs to another
+  node, and depth and
   forward batches whose members or drawn instances differ in total.
 
 ## 7. Per-frame loop

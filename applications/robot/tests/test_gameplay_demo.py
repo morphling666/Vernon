@@ -17,6 +17,7 @@ from engine.location.placement import (
     register_mesh,
     scatter_region,
 )
+from engine.location.placement.buildings import BUILDING_ARCHETYPE
 from engine.location.placement.policies import PlacementPolicyContext
 
 import game_runtime
@@ -84,6 +85,9 @@ class _FakeOsmService:
             },
         )()
 
+    def road_context_for_tile(self, cache_key):
+        return []
+
 
 class RobotGameplayDemoTest(unittest.TestCase):
     def _generic_region(self) -> SemanticRegion:
@@ -134,6 +138,44 @@ class RobotGameplayDemoTest(unittest.TestCase):
         )
         self.assertGreater(field.config.radius, 0.0)
 
+    def test_meadow_policy_scatters_disjoint_flower_patches_in_park(self):
+        region = RegionMap([_square_feature()], _FRAME, self._generic_region())
+        park = next(
+            s for s in region.semantic_regions if s.feature.osm_id == 1001
+        )
+        ctx = PlacementPolicyContext(
+            placement=PlacementContext(region, PlacementConfig(), _CLIP_BOUNDS),
+            semantic=park,
+        )
+
+        policy = game_runtime.MeadowPolicy()
+        fields = policy.apply(ctx).spawn_fields
+
+        self.assertGreaterEqual(len(fields), 1)
+        for i, field in enumerate(fields):
+            self.assertEqual(field.category, "vegetation")
+            self.assertEqual(field.region_kind, "flower_meadow")
+            shape = field.config.shape
+            self.assertEqual(shape.points.shape, (1, 2))
+            self.assertTrue(3.5 <= shape.radius <= 7.0)
+            weights = {e.label: e.weight for e in field.config.spawn_types}
+            self.assertEqual(set(weights), set(game_runtime.FLOWER_LABELS))
+            self.assertAlmostEqual(sum(weights.values()), 1.0)
+            self.assertAlmostEqual(max(weights.values()), 0.75)
+            for other in fields[i + 1 :]:
+                gap = np.linalg.norm(
+                    shape.points[0] - other.config.shape.points[0]
+                )
+                self.assertGreaterEqual(
+                    gap, shape.radius + other.config.shape.radius
+                )
+
+        again = policy.apply(ctx).spawn_fields
+        self.assertEqual(
+            [f.config.shape.points.tolist() for f in fields],
+            [f.config.shape.points.tolist() for f in again],
+        )
+
     def test_residential_polygons_yield_no_shopkeepers(self):
         residential = GISFeature(
             "landuse",
@@ -151,7 +193,12 @@ class RobotGameplayDemoTest(unittest.TestCase):
         )
         labels = {mesh.label for mesh in result.meshes}
         self.assertNotIn("shopkeeper_mika", labels)
-        self.assertFalse(any(m.archetype for m in result.meshes))
+        self.assertFalse(
+            any(
+                m.archetype and m.archetype != BUILDING_ARCHETYPE
+                for m in result.meshes
+            )
+        )
         self.assertEqual({f.category for f in result.spawn_fields}, {"monster"})
 
     def test_spawn_runtime_npc_near_user_avoids_road_and_footprints(self):

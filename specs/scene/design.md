@@ -180,6 +180,19 @@ and rebuilds new tiles and tiles whose version changed.
   well under a millimetre on the Earth. An iteration to a fixed tolerance was
   dropped: a nanometre tolerance sits at the rounding of Earth-sized ECEF
   coordinates and never converged at some points.
+- **Roads lie on the drawn terrain.** A road vertex stands at
+  max(client ground, the server's grade height) + 6 cm, so it follows the
+  ground the client draws, not the server's relief. Triangles are split
+  until edges are at most 2 m: a hill bows the ground ~16 cm over the
+  server's 8 m grid, enough to poke through. Each edge is split by its own
+  length, so triangles sharing it split it alike and leave no cracks.
+- **A kerb's back stops under its road**, at most 0.3 m below it, not at the
+  ground: on a deck the ground is metres below, and kerb backs reaching it
+  walled every bridge in from deck to ground.
+- **Walkable decks:** deck triangles are kept per tile; `surfaceHeight(east,
+  north, below)` returns the highest deck no higher than `below`, else the
+  ground. The walker asks with its feet + 0.5 m step, so it walks onto a
+  deck from its ramp and under one along the street below.
 - **Prototypes are whole assets.** A site spawns its cached glTF import
   (`spawn(world, ImportedScene, site)`); a failed load is cached as empty so
   it is reported once.

@@ -396,6 +396,44 @@ TEST_F(ModelAssetsTest, RenderersOverrideOnlySlotsTheirMeshDrawsOtherwiseAndARec
     }
 }
 
+TEST_F(ModelAssetsTest, DerivingANodesMaterialsRecolorsOnlyItAndSharesTheRest) {
+    ImportedScene scene;
+    scene.meshes.push_back({"box", buildGeometry(geometry::boxMesh()).expect("a box builds")});
+    for (const Eigen::Vector4f &color : {Eigen::Vector4f(0.5F, 0.3F, 0.2F, 1), Eigen::Vector4f(0.4F, 0.8F, 0.2F, 1)}) {
+        ImportedMaterial material;
+        material.desc.base_color = color;
+        scene.materials.push_back(std::move(material));
+    }
+    for (const auto &[name, material] : {std::pair<const char *, usize>{"trunk", 0}, {"leaves", 1}}) {
+        scene.nodes.push_back(node(name, none, Rigid{}));
+        scene.nodes.back().renderers.push_back(renderer("box", 0));
+        scene.nodes.back().renderers.back().materials[0] = material;
+    }
+    const PrefabAsset prefab = inserted(scene, asset::AssetId("tests/tree"));
+    const SpawnedResources resources = spawnResources(world_, prefab, {}).expect("the records spawn");
+    const nlohmann::json red = {{"params", {{"base_color", {1.0, 0.0, 0.0, 1.0}}}}};
+
+    auto derived = deriveMaterials(world_, prefab, resources, "leaves", red, {});
+    ASSERT_TRUE(derived) << derived.unwrap_err();
+    EXPECT_EQ(derived.unwrap().meshes, resources.meshes);
+    const SpawnedPrefab plain = spawn(world_, prefab, resources).expect("the plain tree spawns");
+    const SpawnedPrefab tinted = spawn(world_, prefab, derived.unwrap()).expect("the tinted tree spawns");
+    const auto drawnWith = [&](const SpawnedPrefab &placed, usize index) {
+        return world_.get<MeshRenderer>(part(placed.nodes[index], "box"))->get().materials.at(0);
+    };
+    EXPECT_EQ(drawnWith(tinted, 0), drawnWith(plain, 0));
+    EXPECT_NE(drawnWith(tinted, 1), drawnWith(plain, 1));
+    const auto baseColor = [&](Entity record) {
+        return Material::cast(world_, record).unwrap().instance()->parameters().at("params").at("base_color");
+    };
+    EXPECT_EQ(baseColor(drawnWith(tinted, 1)), red["params"]["base_color"]);
+    EXPECT_FLOAT_EQ(baseColor(drawnWith(plain, 1))[1].get<f32>(), 0.8F);
+
+    auto unnamed = deriveMaterials(world_, prefab, resources, "crown", red, {});
+    ASSERT_FALSE(unnamed);
+    EXPECT_NE(unnamed.unwrap_err().find("no node named 'crown'"), std::string::npos) << unnamed.unwrap_err();
+}
+
 TEST_F(ModelAssetsTest, SkeletonsRejectJointsNotUnderTheirParentJoint) {
     const Entity a = spawnPart(world_, "a", {}, Rigid{});
     const Entity b = spawnPart(world_, "b", {}, Rigid{});

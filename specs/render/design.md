@@ -469,6 +469,15 @@ when it is first used, so they are present before any lookup.
   it by address, and a derivation reuses the previous pose when its bones
   are equal. `setKindData` marks `ProxyDirty::KindData`. Deriving a
   `SkinPose` from a `Skin` stays in the scene, which knows the component.
+- **New kind data keeps the batches when it keeps the geometry set.**
+  Batches and recorded passes name geometry sets by address, and
+  rebuilding them walks every proxy of the scene, so a character posed
+  every frame must not rebuild them: one animated walker in the town cost
+  49 ms a frame that way. SkinnedMesh writes a pose with the same joint
+  count into the bones texture its set already binds (queue-ordered, as
+  instance rows are), and `ScenePasses` rebuilds batches after a
+  KindData-only change only when the proxy's geometry set is no longer the
+  one it was batched with.
 - **The frame half owns its device state.** For each row it makes a
   `GeometryRowMirror` that draws a section, returns the geometry set a
   proxy draws with (built per proxy for kinds with kind data, as
@@ -1026,8 +1035,12 @@ both draw through it.
   rejects a second placed sun rather than pick one, because the frame draws
   one; an unplaced sun lights nothing, as an unplaced renderer draws nothing.
 
-- **Look:** fixed exposure at EV100 0 and no bloom, so the viewport shows the
-  scene's radiance unadapted, as the scene-frame goldens do.
+- **Look:** by default fixed exposure at EV100 0, no bloom, grading or fog,
+  so the viewport shows the scene's radiance unadapted, as the scene-frame
+  goldens do. `viewport_set_look` sets the bloom, grading and fog an
+  application wants; the exposure stays fixed, compensated by whole stops,
+  so a scene's brightness does not drift as the camera turns. Its sky cube
+  also lights surfaces (`FrameLighting::sky_light` 1).
 - **Picking:** reads the object ID under the cursor from the last finished
   frame, and the tables map the ID to the renderer entity that drew it.
   `Application::update` runs GUI events before the systems render, so a
@@ -1176,6 +1189,41 @@ Based and Unified Volumetric Rendering in Frostbite"). Choices:
   core version, so the window asks for 4.6 down to 3.3 and takes the first
   that succeeds.
 
+## Sky light
+
+A cube map sky also lights surfaces, as UE's mobile sky light does (mobile
+has no Lumen), scaled by `FrameLighting::sky_light`:
+
+- **Diffuse:** order-2 spherical harmonics irradiance (Ramamoorthi and
+  Hanrahan 2001, "An Efficient Representation for Irradiance Environment
+  Maps"). The `sky_irradiance` Precompute pass projects the cube into a 9x1
+  `RGBA16Float` texture every frame: 16x16 samples per face from the mip about
+  16 texels wide, weighted by solid angle, with the band factors pi, 2 pi / 3
+  and pi / 4 folded in. It is a GPU pass because cooked textures lack
+  `TransferSource`, so the host cannot read a cube back, and per-frame it
+  follows a sky change with no invalidation.
+- **Specular:** the cube's own box-filtered mips at LOD roughness times the
+  last level, times Karis' analytic EnvBRDFApprox ("Physically Based Shading
+  on Mobile", 2014) instead of a split-sum LUT. Rejected: GGX-prefiltered
+  mips, which cost a bake per cube for a difference stylized skies hide.
+- Only frame graphs compiled with a CubeMap sky have the projection pass;
+  the others bind black placeholders, so a sky-less frame pays nothing.
+
+## Height fog
+
+A CubeMap sky's composite pass also fogs opaque surfaces: exponential height
+fog (as UE's ExponentialHeightFog), density d(h) = density * exp(-falloff *
+(h - height)) along `FrameFog::up`. Its optical depth along a ray of length
+L rising by r from the camera is d(camera) * L * (1 - exp(-falloff * r)) /
+(falloff * r), in closed form, with d(camera) formed on the host in f64.
+
+- **Color:** the sky cube itself, from the mip about 8 texels wide in the
+  ray's direction lifted to at least 0.05 above the horizon, so the haze
+  matches the sky behind it and warms toward the sun's glow without a
+  separate inscattering term, and the cube's ground half never tints it.
+- **Translucent surfaces** draw after the sky pass and are not fogged, as
+  with aerial perspective.
+
 ## Post-processing
 
 The FrameGraph's HDR color reaches the display target through the bloom
@@ -1234,6 +1282,11 @@ maps and dithers to `RGBA8UNorm`.
   is written to the `RGBA8UNorm` target without a further power 2.2. Middle
   grey 0.18 maps to 0.498. AgX was chosen over ACES fits because it
   desaturates highlights toward white instead of skewing hues.
+- **Look:** Wrensch's ASC CDL stage between the sigmoid and the outset, with
+  unit slope and no offset: the curve raised to `contrast`, then its chroma
+  about Rec. 709 luma scaled by `saturation`. 1 and 1 keep base AgX; his
+  "punchy" look is 1.35 and 1.4. Base AgX is deliberately muted, which a
+  saturated stylized scene must undo.
 - **Dither:** interleaved gradient noise (Jimenez 2014) of half an 8-bit step
   either way breaks the bands quantization draws in the sky's gradients.
 - **GLSL:** the bloom, display and compatibility exposure Programs cook for
@@ -1274,11 +1327,11 @@ can drift.
 ### Cook partitioning
 
 A bundle is one (context, surface type) pair, with one variant per geometry
-kind. Contexts that do not read the surface, depth, shadow and their masked
-variants (`masked_depth`, `masked_shadow`), are one bundle each, keyed by
-geometry kind only. Bundle ids follow from the
+kind. The depth and shadow passes' own Programs, `depth` and `shadow`, are
+one more bundle each, keyed by geometry kind only ("Material vertex
+functions"). Bundle ids follow from the
 pair: `programs/materials/<context>/<identity with '.' and ':' as '/'>` and
-`programs/materials/<context>` for geometry-only contexts. C++ derives the id
+`programs/materials/<context>` for the pass Programs. C++ derives the id
 the same way, so there is no cooked index to go stale.
 
 - A new surface type cooks only its own bundles; library bundles never import
@@ -1286,9 +1339,11 @@ the same way, so there is no cooked index to go stale.
 - Geometry kinds are few and engine-owned, so the variant axis inside a
   bundle stays bounded.
 - The cooker enumerates contexts from the blends of the materials that use a
-  surface: Opaque and Masked need `forward`, Translucent `translucent`,
-  Additive `additive`. The geometry-only contexts are cooked whenever any
-  material is, so the frame never depends on which blends the content uses.
+  surface: Opaque and Masked need `forward`, `depth`, `masked_depth`,
+  `shadow` and `masked_shadow` (a runtime instance may derive the other
+  of the two blends), Translucent `translucent`, Additive `additive`. The
+  pass Programs are cooked whenever any material is, so the frame never
+  depends on which blends the content uses.
 - A Program id may be mounted only once, yet the builtin materials and an
   application's content cook into separate roots. A content cook therefore
   names the builtin materials as `provided` (`--provided`, CMake
@@ -1361,7 +1416,7 @@ Importers map onto these descriptions; there is no other material type.
 
 A masked lit material needs its own `opacity_mask` (the base color map and
 cutoff), which instances cannot override. `Material::masked` derives the
-in-memory material `transient/material/<hash of mask>` from the opaque one;
+in-memory material `transient/material/<hash of parent and mask>` from the opaque one;
 its Programs are the opaque material's, because a mask changes only bound
 data. The mask samples the map alone, so the base color factor's alpha
 divides the cutoff instead of scaling the sample.
@@ -1424,10 +1479,11 @@ the forward Program; the prepass alone clips them. `EQUAL` also holds under
 either clip-space depth convention, so the reverse-Z decision stays with the
 phase-2 frame. Translucent and additive test depth without writing it.
 
-Masked raster (`masked_depth`) is one Program per geometry kind, not per
-material: its `OpacityMask` params hold the standardized mask data,
+Masked raster (`masked_depth`) is one Program per surface, as every
+material context is, for the surface's `vertex()`; the mask itself is no
+surface code: its `OpacityMask` params hold the standardized mask data,
 a one-hot channel selector and the cutoff as constants, so a material's
-`opacity_mask` is bound data and no surface code runs in the prepass. It
+`opacity_mask` is bound data. It
 samples the mask with the mask texture's own sampler, because the material
 schema gives the mask no sampler and the texture asset already owns one. It
 discards when the selected channel is below the cutoff. Materials whose
@@ -1456,3 +1512,231 @@ Instance rows and `ViewConstants` carry the f64 object origin and camera
 position as f32 high and low parts, and the view-projection is rotation-only,
 so planet-scale positions never reach the GPU as absolute f32
 (frame_graph.md section 4).
+
+### Material vertex functions
+
+Grass and foliage sway, flags and water bob by deforming their vertices,
+which the material decides. The engine knows no effect: wind, shrinking
+ground cover with distance and the like are content surface types built on
+shader helpers, never context or geometry-kind code.
+
+- A surface type defines a vertex function,
+  `vertex(VertexInputs, VertexContext) -> VertexInputs` (`surface.py`),
+  as Godot's `vertex()` and Filament's `materialVertex`: it returns the
+  vertex it draws, in the mesh's space, with any of position, normal,
+  tangent, uv and color changed, so foliage bends its normals as it bends.
+  A static surface returns its input. It is required, not optional,
+  because VernonDSL params classes inherit no methods and type
+  specializations cannot be asked whether a method exists.
+  A material does not write vertex entry points: they own the invariants
+  every pass needs (instance fetch, high/low camera-relative placement,
+  identical depth and forward positions, shadow cascades), and per-material
+  entry points would multiply with every pass and geometry kind and break
+  whenever the frame adds a pass. Each context instead composes fetch,
+  the material's vertex function, then its own placement.
+- It is the vertex half of a symmetric contract: `surface(SurfaceInputs,
+  GEOMETRY_DATA, SurfaceContext)` is the fragment half, as Godot's
+  `vertex()` and `fragment()`. Each stage function reads the clock and
+  placement through its context's methods, as a UE material calls Time or
+  Absolute World Position nodes. Methods both contexts have share name and
+  meaning (`scene_seconds()`, and `world_position(point)` for a point in
+  the stage's own input space: the mesh's for vertices, camera-relative for
+  pixels), so a content helper taking an unannotated context serves either
+  stage through VernonDSL's typed method resolution. `VertexContext` adds
+  `object_position`, `local_to_world` and `world_to_local`. New inputs are
+  new methods, so neither signature grows.
+- Later: custom varyings, a struct the vertex function returns beside the
+  vertex that the color contexts pass to `surface()`; and an optional
+  `opacity(SurfaceInputs, SurfaceContext) -> f32` that the masked depth and
+  shadow contexts run, so procedural cutouts clip in the prepass.
+- What drives an effect is the surface's own parameters: wind is a
+  parameter of the foliage materials, changed at runtime through material
+  overrides, not an engine global. `ViewConstants` gains only what every
+  material may need: the scene clock, wrapped every `TIME_PERIOD` seconds,
+  and the camera wrapped every `SPACE_PERIOD` meters, which only
+  `world_position` and `object_position` read. Both stay precise in f32;
+  frequencies that are whole multiples of TAU over those periods never see
+  the wrap.
+- Every material context is specialized by the surface (MATERIAL), the
+  depth and shadow ones included: an opaque or masked material draws with
+  `depth/<surface>`, `masked_depth/<surface>`, `shadow/<surface>` and
+  `masked_shadow/<surface>`, whose vertex stage runs `vertex()`, as Unreal
+  compiles depth-only and shadow shaders per material. Every context runs
+  it through one call (`material_vertex`) before placing, which keeps
+  `EQUAL` exact. C++ has one naming rule and no per-surface flag: whether
+  the surface deforms is compiled into its Programs, and what a depth or
+  shadow draw binds is what that Program reflects (`material.*`, with
+  `opacity_mask.*` when masked).
+- Rejected alternatives: a cooked per-surface document saying whether
+  `vertex()` exists (a second source of truth beside the Programs, and a
+  new asset type for one bit); a boolean feature specialization selecting
+  a deformed branch (C++ would still have to know which value to request);
+  program metadata (VernonDSL Program Assets carry none, and reflection
+  cannot tell a deforming vertex stage from a static one, since both bind
+  `view`).
+- Cost: static surfaces no longer share one depth and shadow pipeline per
+  geometry kind, so the depth and shadow passes hold a pipeline per
+  (surface, kind) and do not batch across surfaces, and each Program
+  reflects and binds the whole material set even where `vertex()` reads
+  none of it. The surfaces are few, so this was taken for the single
+  rule. The geometry-only `depth` and `shadow` Programs remain as the
+  passes' own: graph conformance, instance-set sealing and geometry kinds
+  without a material use them, and their placement must match a surface
+  whose `vertex()` returns its input.
+- A material's `max_vertex_offset` (meters, default 0) bounds how far its
+  vertices move; the proxy's cull bounds grow by it, as Unreal's Max World
+  Position Offset Displacement.
+
+### Wind
+
+`FoliageSurface` (`materials/foliage_bark`, `foliage_leaves`, `grass`) is
+DefaultLitSurface plus a `wind` uniform, swayed by `wind.py`'s `sway`. The
+model is Crysis's vegetation bending (Sousa, "Vegetation Procedural Animation
+and Shading in Crysis", GPU Gems 3, ch. 16):
+- Main bend: an offset along the wind's part in the plant's ground plane,
+  `strength * (1 + gust * g) * b²`, with b the height above the pivot over
+  `bend_height`, capped at 1.5. The result is rescaled to the vertex's
+  distance from the pivot, so the plant rotates rather than stretches.
+- Gusts g in [0, 1] travel along the wind as a sine of time minus
+  `dot(object position, direction) / gust_length`, so neighbors lag.
+- Detail: leaves flutter along the normal, `flutter * min(b, 1)`, phased by
+  world position.
+
+Choices:
+- No sway weights in vertex data, because kit assets have their pivot on
+  the ground and +Y up, so height is the weight. Assets whose trunks should
+  stay rigid up high would need a vertex color channel, which the kit uses
+  for color today.
+- The wind is material parameters, not a view global. A site varies it by
+  deriving instances, and the context templates stay free of effects.
+  Leaves and bark share every main-bend value, so canopies move with their
+  trunks.
+- Frequencies are multiples of 1/4096 Hz and gust lengths divide 1024 m, so
+  the wrapped clock and positions (`surface.py`) never jump.
+- `max_vertex_offset` covers `strength * (1 + gust) * 1.5² + flutter`. An
+  instance raising `strength` must stay under its material's offset, because
+  instances cannot change it.
+
+Models select it by name: a glTF material's `extras.vernon_material` sets
+`LitMaterialDesc::parent`. The recipe then derives from that material with
+the same overrides as from `default_lit`, masking included, since FoliageSurface
+has DefaultLit's parameter names. Parents are limited to `litMaterialParents()`
+because a cook copies masked parents, and it hashes exactly that list to know
+when to recook. The parent's blend must be the description's (opaque for masked).
+
+### Ground cover
+
+`PlanetActor` scatters grass clumps on leaf tiles in two tiers, as open-world
+games split vegetation. Ground cover follows the terrain layers, like
+Unreal's Landscape Grass Type. Gameplay vegetation follows authored areas,
+which here are spawn fields.
+- Lawn (kit `grass_card_a`/`b`, 24 triangles, `materials/ground_cover`):
+  - The server's Grass layer weight is the lawn's density map, as in Horizon
+    Zero Dawn (van Muijden, GDC 2017). The client adds no noise of its own,
+    so the server's data alone decides where grass and wildflowers grow.
+  - `layer_weights.py`'s vegetation noise shapes the weight at full leaf
+    resolution after the soft-sample upsample, so its features are not
+    4.8 m blocks, and before roads and water are painted from their
+    distance fields, so their edges stay exact.
+    It has two value-noise fields, each of two octaves:
+    - Clearings (18 m and 6 m) move up to 40% of the grass weight to dirt,
+      so the terrain shows earth where the lawn thins.
+    - Lush pockets (22 m and 7 m) fill the weight to 255.
+    - Each covers about a tenth of green ground (Grass weight 128 to 180
+      and up). The noise is keyed to global cube-face cells, because bake
+      partitions have their own local frames. The old sine variation in
+      local metres had seams between partitions.
+  - The lawn thickens from weight 96 to full at 200 (2.5 clumps per m²).
+    Its long-card share and scale grow toward 250.
+  - Wildflowers sprinkle the pockets, starting at weight 232 and reaching
+    1 per m² at 255. Each 10 m square takes one dominant colour (0.75), so
+    a pocket reads as one splash. They grow with the farther tier, like the
+    field flowers.
+- Tall grass (kit `grass_tall`, 36 triangles, `materials/encounter_grass`):
+  - It grows inside `monster` spawn fields, at 2 clumps per m², and
+    replaces the lawn there. Tall grass marks where monsters appear, as
+    encounter grass does in the Pokémon games.
+  - A field's area follows VirtualPlanet's sampler: a disc around one
+    point, otherwise a band along the polyline.
+  - The rim is pushed in and out by noise (0.75 to 1.15 radii) and thins
+    over 2.5 m, so a patch is no disc. It stops where pavement, sand and
+    water weights sum to 128 or more.
+- Each clump is seeded from its global finest cell (SplitMix64), and both
+  tiers draw from the cell's one stream. The grass is therefore the same
+  on every visit, on every client, and whichever tier spawns first.
+- Like VirtualPlanet's dense foliage, each mesh is one entity per chunk
+  carrying `MeshInstances`. Chunks are 1/8 of a leaf tile (about 19 m) and
+  exist per tier.
+  - Lawn chunks spawn within the cover radius (56 m) and tall-grass chunks
+    within 115 m. Each is destroyed half a chunk beyond its radius, so the
+    ring is hysteretic and does not churn at its edge.
+  - Far-tier chunks visit every cell, since lush pockets need no field.
+    This costs about 2 ms per frame at the viewer's start.
+- `FoliageSurface`'s `distance_fade` shrinks each instance toward its pivot
+  by camera distance: 30 to 42 m for the lawn, 80 to 100 m for tall grass.
+  - This hides the chunk squares, so a fade must end inside its tier's
+    radius minus half a chunk diagonal.
+  - It runs in the shader because chunk entities are static, and per-frame
+    CPU instance updates would cost as much as the drawing.
+  - `materials/grass` (placed kit props), the trees and the bark set the
+    range beyond any view.
+- Lawn roots are tinted near the terrain's lit grass colour, so the carpet
+  reads as the ground growing. Tall grass is darker, so its patch stands
+  out from afar.
+- Flower meadows (kit `flower_card_red`/`yellow`/`blue`, 24 triangles,
+  `materials/meadow`, fade 75 to 95 m):
+  - The server's `MeadowPolicy` (`game_runtime.py`) gives parks, meadows,
+    grass and gardens one `vegetation` field per 900 m², up to 6. Each is a
+    disjoint disc 3.5 to 7 m across, mostly (0.75) one colour, so a bed reads
+    as one splash from afar, as flower beds do in the Pokémon games.
+  - The client maps a vegetation field's labels to flower cards. A field
+    naming none, or with zero density, grows nothing. Fields grow with the
+    tall-grass tier (115 m), with the same ragged rim, and never inside
+    monster fields.
+  - Flowers draw from a stream of their own (the cell's seed `^ 0xf10e`), so
+    adding beds does not move the lawn or tall grass.
+  - The lawn thins to 30% in a bed; at full density it hid the flowers.
+- `FoliageSurface`'s `patch_tint` blends a plant's colour toward a dry tint
+  by up to its strength (0.8 lawn, 0.4 tall grass, 0 everything else).
+  - The blend follows warped sines in world space whose periods (32, 64 and
+    128 m) divide `SPACE_PERIOD`, so the patches stay continuous where world
+    positions wrap.
+  - About half the lawn stays untinted. A uniform colour still read as a
+    carpet after the density noise; drier patches tens of metres across
+    read as ground.
+- `addSpawnField`'s Python binding takes payloads as `bytes`. After the
+  nanobind migration it was bound with `str`, and every bake containing
+  spawn fields failed.
+
+### Water
+
+The terrain draws water as a layer of `TerrainSurface` (`water.py`), not as
+a separate surface. The ground under water lies at the water level, so the
+water draws level, and its depth comes as data beside its flow.
+- Rejected: carving the bed and reading depth from the height, which drew
+  the water following the bed, a trough lower mid-stream than at its banks.
+  Also rejected: height in the vertex colour. A terrain drawn with any other
+  material multiplies its tint by the vertex colour, so it must stay white.
+- Motion is flow mapping (Vlachos, "Water Flow in Portal 2", SIGGRAPH 2010).
+  The ripple normal map (`scripts/make_water_normal.py`, 4 m tile) and the
+  water layer's texture are each sampled twice, displaced along the flow by
+  two phases half a 2 s period apart, and cross-faded so neither phase's
+  jump back shows. Rejected: panning layers in fixed directions, which
+  cannot make a river run along its course.
+  - The flow is server data: `TerrainTile::water`, three bytes per cell,
+    flow coded 128 + 127 * speed / 2 m/s along the face's a and b axes,
+    then depth coded 255 * depth / 4 m, empty where a tile is dry. It is not
+    a layer weight. Weights say how much of a cell is water; this says which
+    way it moves and how deep it is, which a lake and a river of the same
+    weight differ in.
+  - The patch uploads it as an RGBA8 texture (`geometry_data.water`), one
+    dry texture per dry patch.
+  - All water also drifts with a wind of (0.07, 0.03) m/s, so lakes move.
+  - A finer layer (2 m tile, turned a quarter) pans at whole tiles per
+    `TIME_PERIOD`, so the clock's wrap is seamless and the 4 m tile does not
+    read as one repeat.
+  - Slopes are summed, not normals, and turned into the terrain's tangent
+    frame, whose tangent and bitangent run along the layer uv like the flow.
+- The colour is the flowing water layer texture in the shallows, blending to
+  deep blue by 2.5 m, the deepest the server bakes. Foam shows within 0.35 m of the shore, broken where the
+  ripples are steep.

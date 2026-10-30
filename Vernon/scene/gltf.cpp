@@ -262,6 +262,10 @@ void GLTFParser::parseJson(const std::filesystem::path &filename, const nlohmann
             }
             if (materials[i].contains("alphaCutoff"))
                 gm.alphaCutoff = materials[i]["alphaCutoff"];
+            if (materials[i].contains("extras") && materials[i]["extras"].is_object() &&
+                materials[i]["extras"].contains("vernon_material") &&
+                materials[i]["extras"]["vernon_material"].is_string())
+                gm.vernonMaterial = materials[i]["extras"]["vernon_material"];
             if (materials[i].contains("extensions")) {
                 const nlohmann::json &exts = materials[i]["extensions"];
                 if (exts.contains("KHR_materials_clearcoat")) {

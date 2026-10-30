@@ -157,6 +157,10 @@ class PostgresTileStore:
         self._connection = None
         self._digest_sql: str | None = None
 
+    def __getstate__(self) -> dict:
+        # A copy in another process opens its own connection.
+        return {**self.__dict__, "_connection": None}
+
     @property
     def store_id(self) -> str:
         return "postgres:terrain_osm_tiles"
@@ -287,6 +291,10 @@ class OsmTileSource:
     _tiles: OrderedDict[tuple[str, str], list[Feature]] = field(
         default_factory=OrderedDict, init=False, repr=False
     )
+
+    def __getstate__(self) -> dict:
+        # The converted-tile cache is derived and large; a copy refills its own.
+        return {**self.__dict__, "_tiles": OrderedDict()}
 
     def _keys(self, cells: Sequence[CellKey]) -> list[str]:
         return [tile_key(t) for t in tiles_for_cells(cells, self.tile_lod)]

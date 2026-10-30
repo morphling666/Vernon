@@ -33,6 +33,8 @@ KARIS = vd.specialization("karis", vd.bool)
 @vd.struct
 class PostConstants:
     bloom_intensity: vd.f32
+    contrast: vd.f32
+    saturation: vd.f32
     auto_exposure: vd.u32
     exposure_compensation: vd.f32
     fixed_ev100: vd.f32
@@ -317,11 +319,13 @@ def fixed_exposure_fragment(
 
 
 @vd.func
-def agx(color: vd.Vector[vd.f32, 3]) -> vd.Vector[vd.f32, 3]:
+def agx(
+    color: vd.Vector[vd.f32, 3], contrast: vd.f32, saturation: vd.f32
+) -> vd.Vector[vd.f32, 3]:
     # Sobotka's AgX base with Wrensch's 2023 fit of its contrast curve: the
     # inset matrix, a log2 encoding over [-12.47, 4.03] EV around middle grey,
-    # the sigmoid, then the outset matrix. The result is already encoded for
-    # an sRGB display.
+    # the sigmoid, the look, then the outset matrix. The result is already
+    # encoded for an sRGB display.
     inset = vd.Vector(
         [
             vd.dot(
@@ -363,6 +367,17 @@ def agx(color: vd.Vector[vd.f32, 3]) -> vd.Vector[vd.f32, 3]:
         + x * 0.1191
         - 0.00232
     )
+    # Wrensch's ASC CDL look with unit slope and no offset; the fit dips
+    # below 0 at its toe, where the power is undefined.
+    graded = vd.Vector(
+        [
+            vd.pow(vd.max(curve[0], 0.0), contrast),
+            vd.pow(vd.max(curve[1], 0.0), contrast),
+            vd.pow(vd.max(curve[2], 0.0), contrast),
+        ]
+    )
+    luma = vd.dot(graded, vd.Vector([0.2126, 0.7152, 0.0722]))
+    curve = luma + (graded - luma) * saturation
     return vd.Vector(
         [
             vd.dot(
@@ -416,7 +431,9 @@ def display_fragment(
     # Half an 8-bit step of noise breaks the bands quantization would draw in
     # smooth gradients such as the sky.
     dither = (interleaved_gradient_noise(pixel) - 0.5) / 255.0
-    return vd.Vector([agx(exposed) + dither, 1.0])
+    return vd.Vector(
+        [agx(exposed, post.contrast, post.saturation) + dither, 1.0]
+    )
 
 
 display_asset = vd.program_asset(

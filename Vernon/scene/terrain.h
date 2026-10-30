@@ -21,6 +21,9 @@ public:
     virtual Result<Unit, std::string> update(const TerrainCamera &camera) = 0;
     /// The height in the entity's space of the terrain below its point (`east`, `north`).
     virtual Result<f64, std::string> groundHeight(f64 east, f64 north) const = 0;
+    /// The height in the entity's space of the highest walkable surface below its point (`east`, `north`) no higher
+    /// than `below`: the terrain, or a bridge deck standing over it.
+    virtual Result<f64, std::string> surfaceHeight(f64 east, f64 north, f64 below) const = 0;
     /// The transient entity the tiles are spawned under, owned by the terrain's entity.
     virtual world::Entity root() const = 0;
     virtual usize tileCount() const = 0;
@@ -49,6 +52,11 @@ public:
     Result<Unit, std::string> update(world::Entity camera, std::array<u32, 2> extent);
     /// The height in the entity's space of the terrain below its point (`east`, `north`), as its backend finds it.
     Result<f64, std::string> groundHeight(f64 east, f64 north) const { return backend_->groundHeight(east, north); }
+    /// The height in the entity's space of the highest walkable surface below its point (`east`, `north`) no higher
+    /// than `below`, as its backend finds it.
+    Result<f64, std::string> surfaceHeight(f64 east, f64 north, f64 below) const {
+        return backend_->surfaceHeight(east, north, below);
+    }
 
     world::World &world() const { return *world_; }
     world::Entity entity() const { return entity_; }

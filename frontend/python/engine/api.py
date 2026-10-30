@@ -7,7 +7,7 @@ from engine.lib_loader import libvcore
 
 _native = libvcore.api
 
-SCHEMA_HASH = "9d03fd7c14e9e04aab8ff044f4637aa10644525ca8b39b2512b1c242309bc467"
+SCHEMA_HASH = "69293eb0dc740b5f4aa296fc28a9c302e009f36798047ea8baf2e9de3d984c87"
 if _native.SCHEMA_HASH != SCHEMA_HASH:
     raise ImportError(
         "libvcore implements Engine C API schema "
@@ -25,6 +25,7 @@ TransformKind = _native.TransformKind
 MeshShape = _native.MeshShape
 Transform = _native.Transform
 Extent = _native.Extent
+ViewportLook = _native.ViewportLook
 OwnedBy = _native.OwnedBy
 ParentFromLocal = _native.ParentFromLocal
 WorldFromLocal = _native.WorldFromLocal
@@ -44,17 +45,22 @@ entity_id = _native.entity_id
 entity_find = _native.entity_find
 spawn_part = _native.spawn_part
 import_model = _native.import_model
+prefab_part = _native.prefab_part
+material_override = _native.material_override
 scene_save = _native.scene_save
 scene_load = _native.scene_load
 look_at = _native.look_at
 viewport_create = _native.viewport_create
 viewport_resize = _native.viewport_resize
+viewport_set_look = _native.viewport_set_look
 viewport_extent = _native.viewport_extent
 viewport_render = _native.viewport_render
 viewport_pick = _native.viewport_pick
+viewport_capture = _native.viewport_capture
 terrain_create = _native.terrain_create
 terrain_update = _native.terrain_update
 terrain_ground_height = _native.terrain_ground_height
+terrain_surface_height = _native.terrain_surface_height
 animator_create = _native.animator_create
 animator_clip_duration = _native.animator_clip_duration
 animator_play = _native.animator_play

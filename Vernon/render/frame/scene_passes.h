@@ -43,9 +43,11 @@ struct SceneTelemetry {
 /// instance row, and the sections that share their sets and index range draw as one instanced draw per pass.
 class ScenePasses final : public FrameFeature {
 public:
-    /// The tables must outlive the feature. It consumes `scene`'s deltas, so it must be their only consumer.
+    /// The tables must outlive the feature. It consumes `scene`'s deltas, so it must be their only consumer. With
+    /// `sky_light` the frames' CubeMap sky lights surfaces (design.md, "Sky light"); without it they cast no sky light
+    /// and project none.
     ScenePasses(RenderScene &scene, const GeometryTable &geometry, const MaterialInstanceTable &materials,
-                const ShadowSettings &shadows);
+                const ShadowSettings &shadows, bool sky_light);
     ~ScenePasses() override;
 
     Result<Unit, std::string> setup(RenderGraphBuilder &builder, const FrameTargets &targets) override;

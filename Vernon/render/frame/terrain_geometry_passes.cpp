@@ -82,8 +82,9 @@ StructFields terrainLayerFields(const TerrainPatch &patch) {
 /// One terrain patch's textures over the shared grid of its resolution.
 class TerrainMirror final : public GeometryRowMirror {
 public:
-    TerrainMirror(std::shared_ptr<const TerrainGridBuffers> grid, Texture2D heights, Texture2D weights)
-        : grid_(std::move(grid)), heights_(std::move(heights)), weights_(std::move(weights)) {}
+    TerrainMirror(std::shared_ptr<const TerrainGridBuffers> grid, Texture2D heights, Texture2D weights, Texture2D water)
+        : grid_(std::move(grid)), heights_(std::move(heights)), weights_(std::move(weights)), water_(std::move(water)) {
+    }
 
     /// Binds the patch's `geometry.*` endpoints for `depth`, the kind's depth pipeline, and its `geometry_data.*`
     /// ones for `forward`, the kind's forward pipeline.
@@ -129,6 +130,10 @@ public:
         if (!weight_image) {
             return Err(std::move(weight_image).unwrap_err());
         }
+        auto water_image = programImageBinding(water_);
+        if (!water_image) {
+            return Err(std::move(water_image).unwrap_err());
+        }
         SamplerDescriptor2D clamped;
         clamped.address_modes = {SamplerAddressMode::ClampToEdge, SamplerAddressMode::ClampToEdge};
         auto sampler = resources.sampler(clamped);
@@ -139,6 +144,7 @@ public:
         for (auto bound :
              {data.bindValue(terrain_layer_constants, layer_packed.unwrap().data(), layer_packed.unwrap().size()),
               data.bind("geometry_data.weights", weight_image.unwrap()),
+              data.bind("geometry_data.water", water_image.unwrap()),
               data.bind("geometry_data.weight_sampler", sampler.unwrap())}) {
             if (!bound) {
                 return bound;
@@ -161,7 +167,8 @@ public:
     SealedSet surfaceData() const override { return surface_data_; }
 
     Result<Unit, std::string> validate(LiveSets &geometry_sets) const override {
-        if (grid_ == nullptr || !heights_.valid() || !weights_.valid() || set_ == nullptr || surface_data_ == nullptr) {
+        if (grid_ == nullptr || !heights_.valid() || !weights_.valid() || !water_.valid() || set_ == nullptr ||
+            surface_data_ == nullptr) {
             return Err(std::string("terrain mirror has no grid, textures, geometry set or surface data set"));
         }
         geometry_sets.insert(set_.get());
@@ -172,6 +179,7 @@ private:
     std::shared_ptr<const TerrainGridBuffers> grid_;
     Texture2D heights_;
     Texture2D weights_;
+    Texture2D water_;
     SealedSet set_;
     SealedSet surface_data_;
 };
@@ -204,8 +212,15 @@ public:
         if (!weights) {
             return Err(std::move(weights).unwrap_err());
         }
+        const std::vector<std::array<u8, 4>> dry(patch.water.empty() ? patch.layer_weights.size() : 0,
+                                                 terrain_patch_dry_water);
+        auto water = patchTexture(patch.water.empty() ? dry : patch.water, patch.resolution, TextureFormat::RGBA8UNorm,
+                                  TextureDataFormat::RGBA, TextureDataType::UInt8);
+        if (!water) {
+            return Err(std::move(water).unwrap_err());
+        }
         auto mirror = std::make_unique<TerrainMirror>(std::move(grid).unwrap(), std::move(heights).unwrap(),
-                                                      std::move(weights).unwrap());
+                                                      std::move(weights).unwrap(), std::move(water).unwrap());
         auto bound = mirror->bind(patch, height_codes, *depth.unwrap(), *forward.unwrap(), context.materialResources());
         if (!bound) {
             return Err(std::move(bound).unwrap_err());

@@ -113,6 +113,30 @@ class Extent:
     height: u32
 
 
+@struct
+class ViewportLook:
+    """How a viewport grades its frames and hazes distant surfaces."""
+
+    exposure_compensation: f32
+    """Stops added to the fixed exposure; positive brightens."""
+    bloom: f32
+    """The bloom's share of the displayed color, in [0, 1]."""
+    contrast: f32
+    """The power the tone curve's output is raised to; 1 keeps it, and
+    higher deepens shadows and midtones."""
+    saturation: f32
+    """Scales chroma after the tone curve; 1 keeps it."""
+    fog_density: f32
+    """Extinction per meter at fog_height; 0 disables the fog."""
+    fog_falloff: f32
+    """Per meter: the density divides by e every 1 / fog_falloff meters
+    higher; positive."""
+    fog_height: f32
+    """Along fog_up, in world meters."""
+    fog_up: Vec3f
+    """The world's up, along which the fog thins."""
+
+
 @component("vernon:Name", cpp="vernon::world::Name", header="world/name.h")
 class Name:
     """What a person calls the entity; not unique."""
@@ -375,6 +399,24 @@ def import_model(world: World, path: Str, parent: Entity) -> Entity:
     Animations are not played."""
 
 
+@function(effects="read")
+def prefab_part(world: World, instance: Entity, path: Str) -> Entity:
+    """The part of the prefab instance at path, the names down its ownership
+    from the instance joined by '/', such as "tree_round/leaves/leaves" for
+    the renderer of a kit tree's leaves node; a record by its first use,
+    such as "tree_round/leaves/leaves:material0". None if no part has it."""
+
+
+@function(effects="write")
+def material_override(world: World, material: Entity, parameters: Str) -> None:
+    """Draws the material record with an instance deriving from its own,
+    parameters, a JSON object, merged over its parameters: a lit material's
+    {"params": {"base_color": [r, g, b, a]}} recolors it (linear, times its
+    color map and vertex colors). Every renderer drawing the record changes;
+    each prefab instance has records of its own. Scene files do not save
+    it."""
+
+
 @function(effects="io")
 def scene_save(world: World, path: Str) -> None:
     """Writes the world's entities, but those tagged Transient and what they
@@ -404,6 +446,12 @@ def viewport_resize(viewport: Viewport, extent: Extent) -> None:
     """Resizes the display."""
 
 
+@function(effects="io")
+def viewport_set_look(viewport: Viewport, look: ViewportLook) -> None:
+    """Grades and fogs the frames rendered from now on; a viewport starts
+    with no fog, bloom or grading."""
+
+
 @function(effects="read")
 def viewport_extent(viewport: Viewport) -> Extent:
     """The display's size."""
@@ -418,6 +466,12 @@ def viewport_render(viewport: Viewport, camera: Entity) -> None:
 def viewport_pick(viewport: Viewport, column: u32, row: u32) -> Entity:
     """The entity drawn at the pixel in the last rendered frame; none
     outside the display or where nothing was drawn."""
+
+
+@function(effects="io")
+def viewport_capture(viewport: Viewport, path: Str) -> None:
+    """Writes the last rendered frame's display to the image file at path,
+    its format by the path's extension. Waits for that frame."""
 
 
 @function(effects="write")
@@ -439,6 +493,16 @@ def terrain_update(terrain: Terrain, camera: Entity, extent: Extent) -> None:
 def terrain_ground_height(terrain: Terrain, east: f64, north: f64) -> f64:
     """The height in the entity's space of the terrain below its point
     (east, north); for a planet, an error before the first update."""
+
+
+@function(effects="read")
+def terrain_surface_height(
+    terrain: Terrain, east: f64, north: f64, below: f64
+) -> f64:
+    """The height in the entity's space of the highest walkable surface
+    below its point (east, north) no higher than below: a bridge deck
+    standing there, or else the terrain; for a planet, an error before the
+    first update."""
 
 
 @function(effects="io")

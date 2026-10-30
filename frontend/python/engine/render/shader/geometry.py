@@ -14,6 +14,11 @@ import vernon_dsl as vd
 from .common import xyz
 from .surface import VertexInputs
 
+# terrain_patch.h's terrain_patch_max_flow_speed in meters per second and
+# terrain_patch_max_water_depth in meters.
+MAX_FLOW_SPEED = 2.0
+MAX_WATER_DEPTH = 4.0
+
 
 @vd.params
 class StaticMesh:
@@ -119,6 +124,14 @@ class MeshSurfaceData:
     @vd.func
     def layer_uv(self, uv: vd.Vector[vd.f32, 2]) -> vd.Vector[vd.f32, 2]:
         return uv
+
+    @vd.func
+    def flow(self, uv: vd.Vector[vd.f32, 2]) -> vd.Vector[vd.f32, 2]:
+        return vd.Vector([0.0, 0.0])
+
+    @vd.func
+    def water_depth(self, uv: vd.Vector[vd.f32, 2]) -> vd.f32:
+        return 0.0
 
 
 @vd.struct(shared=True)
@@ -261,10 +274,33 @@ class TerrainSurfaceData:
         vd.resource(set=2),
     ]
     weight_sampler: Annotated[vd.Sampler, vd.resource(set=2)]
+    # RGBA8 over the patch's uv like `weights`, coded as terrain_patch.h's
+    # TerrainPatch::water: the water's velocity along the face's a and b
+    # axes, then its depth below its surface.
+    water: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=2),
+    ]
 
     @vd.func
     def layer_weights(self, uv: vd.Vector[vd.f32, 2]) -> vd.Vector[vd.f32, 4]:
         return vd.texture_sample(self.weights, self.weight_sampler, uv)
+
+    @vd.func
+    def flow(self, uv: vd.Vector[vd.f32, 2]) -> vd.Vector[vd.f32, 2]:
+        """The water's velocity in meters per second along the layer uv."""
+        coded = vd.texture_sample(self.water, self.weight_sampler, uv)
+        return (vd.Vector([coded[0], coded[1]]) * 255.0 - 128.0) * (
+            MAX_FLOW_SPEED / 127.0
+        )
+
+    @vd.func
+    def water_depth(self, uv: vd.Vector[vd.f32, 2]) -> vd.f32:
+        """The water's depth in meters below its surface, 0 where dry."""
+        return (
+            vd.texture_sample(self.water, self.weight_sampler, uv)[2]
+            * MAX_WATER_DEPTH
+        )
 
     @vd.func
     def layer_uv(self, uv: vd.Vector[vd.f32, 2]) -> vd.Vector[vd.f32, 2]:

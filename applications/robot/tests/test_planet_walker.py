@@ -13,7 +13,9 @@ def test_the_walker_stands_on_the_terrain_its_scene_saves(tmp_path):
             app.update()
         world = app._scene.world
         walker = app._walk._walker
-        ground = api.terrain_ground_height(app._terrain, *walker.position[:2])
+        ground = api.terrain_surface_height(
+            app._terrain, *walker.position[:2], np.inf
+        )
         assert np.isfinite(ground)
         assert walker.position[2] == ground
 

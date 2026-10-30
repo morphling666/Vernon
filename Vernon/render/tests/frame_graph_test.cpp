@@ -226,6 +226,30 @@ protected:
                       TextureUsage::DepthStencilAttachment | TextureUsage::Sampled);
         createTexture(display_, TextureFormat::RGBA8UNorm,
                       TextureUsage::ColorAttachment | TextureUsage::TransferSource);
+        createSkyLight();
+    }
+
+    /// A black sky cube and zero irradiance coefficients: the forward pass's sky light adds nothing.
+    void createSkyLight() {
+        Texture2DDescriptor coefficients;
+        coefficients.size = {9, 1};
+        coefficients.format = TextureFormat::RGBA16Float;
+        const std::array<u16, 9 * 4> zeros{};
+        Texture2DUploadDescriptor upload;
+        upload.size = coefficients.size;
+        upload.data_type = TextureDataType::Float16;
+        upload.data = zeros.data();
+        ASSERT_TRUE(sky_irradiance_.createTexture(defaultResidentStorage(), coefficients, {&upload, 1}));
+        TextureCubeMapDescriptor cube;
+        cube.size = {1};
+        const std::array<u8, 4> black{0, 0, 0, 255};
+        std::array<TextureCubeUploadDescriptor, texture_cube_face_count> faces{};
+        for (usize face = 0; face < faces.size(); ++face) {
+            faces[face].array_layer = static_cast<u32>(face);
+            faces[face].size = {1, 1};
+            faces[face].data = black.data();
+        }
+        ASSERT_TRUE(sky_.createTexture(defaultResidentStorage(), cube, {faces.data(), faces.size()}));
     }
 
     void createMesh() {
@@ -321,17 +345,33 @@ protected:
         const auto view =
             packStruct(*program.findParameter("view"), {{"view_projection", {identity.begin(), identity.end()}},
                                                         {"camera_high", {0.0F, 0.0F, 0.0F, 0.0F}},
-                                                        {"camera_low", {0.0F, 0.0F, 0.0F, 0.0F}}});
+                                                        {"camera_low", {0.0F, 0.0F, 0.0F, 0.0F}},
+                                                        {"time", {0.0F, 0.0F, 0.0F, 0.0F}},
+                                                        {"camera_wrapped", {0.0F, 0.0F, 0.0F, 0.0F}}});
         EXPECT_TRUE(bindings.bindValue(prefix + "view", view.data(), view.size()));
     }
 
     static void bindLighting(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
                              const std::string &prefix) {
         // Ambient only, so a surface's output is its base color.
-        const auto lighting = packStruct(*program.findParameter("lighting"), {{"direction", {0.0F, 1.0F, 0.0F, 0.0F}},
-                                                                              {"radiance", {0.0F, 0.0F, 0.0F, 0.0F}},
-                                                                              {"ambient", {1.0F, 1.0F, 1.0F, 0.0F}}});
+        const auto lighting =
+            packStruct(*program.findParameter("lighting"), {{"direction", {0.0F, 1.0F, 0.0F, 0.0F}},
+                                                            {"radiance", {0.0F, 0.0F, 0.0F, 0.0F}},
+                                                            {"ambient", {1.0F, 1.0F, 1.0F, 0.0F}},
+                                                            {"environment", {0.0F, 0.0F, 0.0F, 0.0F}}});
         EXPECT_TRUE(bindings.bindValue(prefix + "lighting", lighting.data(), lighting.size()));
+    }
+
+    void bindSkyLight(program::ProgramBindingSet &bindings, const std::string &prefix) {
+        auto irradiance = programImageBinding(sky_irradiance_);
+        ASSERT_TRUE(irradiance) << irradiance.unwrap_err();
+        EXPECT_TRUE(bindings.bind(prefix + "sky_irradiance", irradiance.unwrap()));
+        auto environment = programImageBinding(sky_);
+        ASSERT_TRUE(environment) << environment.unwrap_err();
+        EXPECT_TRUE(bindings.bind(prefix + "environment", environment.unwrap()));
+        auto sampler = resources_.sampler(SamplerDescriptor2D{});
+        ASSERT_TRUE(sampler) << sampler.unwrap_err();
+        EXPECT_TRUE(bindings.bind(prefix + "environment_sampler", sampler.unwrap()));
     }
 
     std::shared_ptr<const program::ProgramSealedBindingSet>
@@ -371,6 +411,8 @@ protected:
     Texture2D scene_depth_;
     Texture2D shadow_map_;
     Texture2D display_;
+    Texture2D sky_irradiance_;
+    TextureCubeMap sky_;
 };
 
 TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
@@ -421,6 +463,7 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
     bindView(bindings, *forward_program_, prefixes[forward_node]);
     bindLighting(bindings, *forward_program_, prefixes[forward_node]);
     bindShadows(bindings, *forward_program_, prefixes[forward_node]);
+    bindSkyLight(bindings, prefixes[forward_node]);
     bindMaterial(bindings, prefixes[forward_node], far);
     auto hdr_source = programImageBinding(hdr_color_);
     ASSERT_TRUE(hdr_source) << hdr_source.unwrap_err();
@@ -941,14 +984,17 @@ TEST_F(FrameGraphTest, DrawsBuiltinModelsWithEachSurface) {
         EXPECT_EQ(pass.render_scopes, 1U);
         EXPECT_EQ(pass.draws, 2U);
     }
-    EXPECT_EQ(passTelemetry("depth").pipeline_binds, 1U);
+    // Each surface draws depth and shadows with its own Programs, which run its vertex().
+    EXPECT_EQ(passTelemetry("depth").pipeline_binds, 2U);
     EXPECT_EQ(passTelemetry("forward").pipeline_binds, 2U);
-    // Both proxies cast into at least one cascade, all through one pipeline.
+    // Both proxies cast into at least one cascade, each cascade's draws binding the pipelines of the surfaces it sees.
     EXPECT_EQ(passTelemetry("shadow").render_scopes, 1U);
     EXPECT_GE(passTelemetry("shadow").draws, 2U);
-    EXPECT_EQ(passTelemetry("shadow").pipeline_binds, 1U);
-    // Shadow, depth, the lit forward and the unlit translucent pipeline at link, the unlit forward one on first use.
-    EXPECT_EQ(telemetry.scene.pipeline_builds, 5U);
+    EXPECT_GE(passTelemetry("shadow").pipeline_binds, 2U);
+    EXPECT_LE(passTelemetry("shadow").pipeline_binds, 2U * max_shadow_cascades);
+    // At link: the passes' own shadow and depth, the lit forward and the unlit translucent placeholders' pipelines,
+    // then each material's forward, depth and shadow, of which the lit forward is the placeholder's.
+    EXPECT_EQ(telemetry.scene.pipeline_builds, 9U);
     EXPECT_EQ(telemetry.scene.geometry_uploads, 2U);
     EXPECT_EQ(telemetry.scene.material_set_builds, 2U);
     EXPECT_EQ(telemetry.scene.instance_writes, 2U);
@@ -2048,6 +2094,80 @@ TEST_F(FrameGraphSkyTest, CubeMapSkyRequiresACubeMap) {
     EXPECT_NE(rendered.unwrap_err().find("cube map"), std::string::npos) << rendered.unwrap_err();
 }
 
+TEST_F(FrameGraphSkyTest, CubeMapSkyLightsSurfacesWithItsIrradianceAndReflection) {
+    // A lit wall facing the camera along +z, with neither sun nor ambient light.
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    compileSky(SkyKind::CubeMap);
+    const Eigen::Vector3d origin = Eigen::Vector3d::Zero();
+    const FrameView view = lookingAlong(origin, -Eigen::Vector3f::UnitZ());
+    FrameLighting lighting;
+    constexpr f32 radiance = 0.5F;
+    const Color grey = Color::Constant(radiance);
+    lighting.sky.cube_map = uniformCubeMap({grey, grey, grey, grey, grey, grey});
+    expectNear(texel(renderHdr(view, lighting), center, center), Color::Zero(), 1e-6F, "no sky light");
+
+    // Order-2 harmonics hold a uniform sky exactly: irradiance pi L, so the diffuse part is the albedo times L. The
+    // dielectric reflection adds the same grey to every channel.
+    lighting.sky_light = 1.0F;
+    const Color lit = texel(renderHdr(view, lighting), center, center);
+    const Color diffuse = Color(floor_color[0], floor_color[1], floor_color[2]) * radiance;
+    const Color reflected = lit - diffuse;
+    EXPECT_GT(reflected.minCoeff(), 0.0F) << lit.transpose();
+    EXPECT_LT(reflected.maxCoeff(), 0.1F * radiance) << lit.transpose();
+    EXPECT_NEAR(reflected.maxCoeff() - reflected.minCoeff(), 0.0F, 2e-3F) << lit.transpose();
+
+    // A sky bright only behind the camera, where the wall faces, lights it more than one bright only behind the wall.
+    const Color black = Color::Zero();
+    const Color white = Color::Ones();
+    lighting.sky.cube_map = uniformCubeMap({black, black, black, black, white, black});
+    const f32 facing = texel(renderHdr(view, lighting), center, center).sum();
+    lighting.sky.cube_map = uniformCubeMap({black, black, black, black, black, white});
+    const f32 behind = texel(renderHdr(view, lighting), center, center).sum();
+    EXPECT_GT(facing, 4.0F * behind) << facing << " vs " << behind;
+}
+
+TEST_F(FrameGraphSkyTest, HeightFogBlendsSurfacesTowardTheSkyByTheirOpticalDepth) {
+    constexpr f64 distance = 100.0;
+    const Color unlit(sphere_color[0], sphere_color[1], sphere_color[2]);
+    const Color sky(0.2F, 0.4F, 0.8F);
+    FrameLighting lighting;
+    lighting.sky.cube_map = uniformCubeMap({sky, sky, sky, sky, sky, sky});
+    lighting.sky.fog.up = Eigen::Vector3f::UnitY();
+    lighting.sky.fog.falloff = 0.02F;
+    const Eigen::Vector3d ground = Eigen::Vector3d::Zero();
+    const RenderProxyHandle wall = addWall(ground, distance, unlit_);
+    compileSky(SkyKind::CubeMap);
+    // The wall stays `distance` ahead of the camera. The four central texels' rays rise and dip by the same half
+    // texel, so their mean cancels the first-order change in optical depth.
+    const auto fogged = [&](const Eigen::Vector3d &camera) {
+        ProxyTransform transform = scene_.find(wall).unwrap().get().transform;
+        transform.translation = camera - Eigen::Vector3d(0.0, 0.0, distance);
+        EXPECT_TRUE(scene_.setTransform(wall, transform));
+        const cv::Mat hdr = renderHdr(lookingAlong(camera, -Eigen::Vector3f::UnitZ()), lighting);
+        return Color((texel(hdr, center - 1, center - 1) + texel(hdr, center - 1, center) +
+                      texel(hdr, center, center - 1) + texel(hdr, center, center)) *
+                     0.25F);
+    };
+    expectNear(fogged(ground), unlit, 1e-3F, "no fog");
+
+    // The view ray to the wall's center stays at the camera's height, so its optical depth is the density there
+    // times the distance; the density divides by e every 1 / falloff meters up.
+    lighting.sky.fog.density = 0.01F;
+    const auto blended = [&](f64 density) {
+        const auto transmittance = static_cast<f32>(std::exp(-density * distance));
+        return Color((unlit * transmittance) + (sky * (1.0F - transmittance)));
+    };
+    expectNear(fogged(ground), blended(0.01), 2e-3F, "on the ground");
+    expectNear(fogged({0.0, 50.0, 0.0}), blended(0.01 * std::exp(-1.0)), 2e-3F, "50 m up");
+
+    lighting.sky.fog.falloff = 0.0F;
+    auto rendered = frame_->render(lookingAlong(ground, -Eigen::Vector3f::UnitZ()), lighting, {}, display_);
+    ASSERT_FALSE(rendered);
+    EXPECT_NE(rendered.unwrap_err().find("fog"), std::string::npos) << rendered.unwrap_err();
+    auto finished = frame_->finish();
+    EXPECT_TRUE(finished) << finished.unwrap_err();
+}
+
 TEST_F(FrameGraphSkyTest, AtmosphereIsBlueOverheadAtNoonAndRedTowardTheSettingSun) {
     compileSky(SkyKind::Atmosphere);
     const Eigen::Vector3d ground(0.0, 2.0, 0.0);
@@ -2320,6 +2440,27 @@ TEST_F(FrameGraphPostTest, AgXRisesMonotonicallyFromBlackToWhite) {
     EXPECT_GE(previous, 254.0);
 }
 
+TEST_F(FrameGraphPostTest, TheLookRaisesTheToneCurveToItsContrastAndScalesItsChroma) {
+    const RenderProxyHandle wall = addWall(Eigen::Vector3d::Zero(), 10.0, grey(0.18F));
+    compile();
+    FramePost post = fixedAt(unit_exposure_ev100);
+    // AgX shows middle grey at 0.498, and its outset keeps greys grey.
+    post.contrast = 2.0F;
+    EXPECT_NEAR(meanRed(display(post)), 255.0 * 0.498 * 0.498, 1.5);
+
+    post.contrast = 1.0F;
+    ASSERT_TRUE(scene_.setSectionMaterial(wall, 0, unlitColor({0.5F, 0.1F, 0.05F, 1.0F})));
+    const cv::Scalar vivid = cv::mean(display(post));
+    post.saturation = 0.0F;
+    const cv::Scalar grey_out = cv::mean(display(post));
+    EXPECT_NEAR(grey_out[0], grey_out[2], 1.0) << grey_out;
+    EXPECT_NEAR(grey_out[1], grey_out[2], 1.0) << grey_out;
+    post.saturation = 1.5F;
+    const cv::Scalar richer = cv::mean(display(post));
+    // BGR: more red than before and less blue.
+    EXPECT_GT(richer[2] - richer[0], 1.2 * (vivid[2] - vivid[0])) << vivid << " vs " << richer;
+}
+
 TEST_F(FrameGraphPostTest, FixedExposureScalesTheSceneByWholeStops) {
     const RenderProxyHandle wall = addWall(Eigen::Vector3d::Zero(), 10.0, grey(0.18F));
     compile();
@@ -2428,7 +2569,7 @@ TEST_F(FrameGraphPostTest, ResizedFramesPostProcessLikeFreshlyCompiledOnes) {
 
 TEST_F(FrameGraphPostTest, RejectsPostSettingsOutsideTheirDomains) {
     compile();
-    const std::array<std::pair<std::function<void(FramePost &)>, const char *>, 7> cases{{
+    const std::array<std::pair<std::function<void(FramePost &)>, const char *>, 8> cases{{
         {[](FramePost &post) { post.exposure.low_fraction = 0.9F; }, "fractions"},
         {[](FramePost &post) { post.exposure.high_fraction = 1.5F; }, "fractions"},
         {[](FramePost &post) { post.exposure.min_ev100 = 30.0F; }, "min_ev100"},
@@ -2436,6 +2577,7 @@ TEST_F(FrameGraphPostTest, RejectsPostSettingsOutsideTheirDomains) {
         {[](FramePost &post) { post.delta_seconds = -1.0F; }, "delta seconds"},
         {[](FramePost &post) { post.exposure.compensation = std::numeric_limits<f32>::infinity(); }, "finite"},
         {[](FramePost &post) { post.bloom_intensity = 2.0F; }, "bloom intensity"},
+        {[](FramePost &post) { post.contrast = 0.0F; }, "contrast"},
     }};
     for (const auto &[mutate, expected] : cases) {
         FramePost post;
@@ -2948,6 +3090,10 @@ TEST_F(RenderGraphCompileTest, RejectsAGraphicsPassWhoseAttachmentsDifferInExten
         .value("lighting")
         .value("shadows")
         .texture("shadow_map", shadow_map)
+        .texture("sky_irradiance", imported(builder, "sky_irradiance", TextureFormat::RGBA16Float))
+        .texture("environment",
+                 builder.importTexture("environment", TextureDimension::Cube, TextureFormat::RGBA16Float))
+        .sampler("environment_sampler", SamplerDescriptor3D{})
         .depth({frame("scene_depth", TextureFormat::D32Float, 1)})
         .color({0, frame("hdr_color", TextureFormat::RGBA16Float, 1)})
         .color({1, frame("object_ids", TextureFormat::R32UInt, 2)});

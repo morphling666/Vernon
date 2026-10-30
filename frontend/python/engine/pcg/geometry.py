@@ -337,21 +337,22 @@ class SegmentSet:
     def __len__(self) -> int:
         return self.a.shape[0]
 
-    def nearest(
+    def pairs(
         self, points: np.ndarray, radius: float
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """(distance, segment index) per point; inf / -1 beyond `radius`."""
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(point index, segment index, distance) for every point and
+        segment piece that may lie within `radius` of it, a superset of
+        those that do; a segment repeats once per piece."""
         points = np.asarray(points, dtype=np.float64).reshape(-1, 2)
-        dist = np.full(points.shape[0], np.inf)
-        index = np.full(points.shape[0], -1, dtype=np.int64)
+        none = np.zeros(0, np.int64)
         if self._tree is None or points.shape[0] == 0:
-            return dist, index
+            return none, none, np.zeros(0)
         reach = radius + self._half
         # Cheap rejection first: most query points have no piece in reach.
         near, _ = self._tree.query(points, distance_upper_bound=reach)
         active = np.flatnonzero(np.isfinite(near))
         if active.size == 0:
-            return dist, index
+            return none, none, np.zeros(0)
         lists = self._tree.query_ball_point(points[active], reach)
         counts = np.fromiter((len(x) for x in lists), np.int64, len(lists))
         p_idx = np.repeat(active, counts)
@@ -361,7 +362,18 @@ class SegmentSet:
         d = point_segment_distance(
             points[p_idx], self._pa[piece], self._pb[piece]
         )
-        s_idx = self._piece_seg[piece]
+        return p_idx, self._piece_seg[piece], d
+
+    def nearest(
+        self, points: np.ndarray, radius: float
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """(distance, segment index) per point; inf / -1 beyond `radius`."""
+        points = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+        dist = np.full(points.shape[0], np.inf)
+        index = np.full(points.shape[0], -1, dtype=np.int64)
+        p_idx, s_idx, d = self.pairs(points, radius)
+        if p_idx.size == 0:
+            return dist, index
         order = np.lexsort((s_idx, d, p_idx))
         first = np.ones(order.shape[0], dtype=np.bool_)
         first[1:] = p_idx[order][1:] != p_idx[order][:-1]
@@ -375,41 +387,37 @@ class SegmentSet:
 class BufferedSegments:
     """Segments that each carry a buffer radius (e.g. carriageway half-width).
 
-    Segments are grouped per distinct radius: testing only the nearest
-    segment would miss a farther one whose larger radius still covers a point.
+    Every segment within reach of a point is tested against its own radius:
+    the nearest segment alone would miss a farther one whose larger radius
+    still covers the point. One index serves all radii, searched out to the
+    largest.
     """
 
     def __init__(self, a: np.ndarray, b: np.ndarray, radius: np.ndarray):
         a = np.asarray(a, dtype=np.float64).reshape(-1, 2)
         b = np.asarray(b, dtype=np.float64).reshape(-1, 2)
         radius = np.broadcast_to(np.asarray(radius, np.float64), (a.shape[0],))
-        self.groups = [
-            (SegmentSet(a[radius == r], b[radius == r]), float(r))
-            for r in np.unique(radius)
-        ]
+        self._segments = SegmentSet(a, b, tag=np.arange(a.shape[0]))
+        self._radius = radius[self._segments.tag]
+        self._max = float(self._radius.max()) if self._radius.size else 0.0
 
     def __len__(self) -> int:
-        return sum(len(s) for s, _ in self.groups)
+        return len(self._segments)
 
     def covers(self, points: np.ndarray, extra: float = 0.0) -> np.ndarray:
         """Points within `radius + extra` of any segment."""
         points = np.asarray(points, dtype=np.float64).reshape(-1, 2)
         hit = np.zeros(points.shape[0], dtype=np.bool_)
-        for segments, radius in self.groups:
-            rest = np.flatnonzero(~hit)
-            if rest.size == 0:
-                break
-            dist, _ = segments.nearest(points[rest], radius + extra)
-            hit[rest] = np.isfinite(dist)
+        p, s, d = self._segments.pairs(points, self._max + extra)
+        hit[p[d <= self._radius[s] + extra]] = True
         return hit
 
     def clearance(self, points: np.ndarray, cap: float) -> np.ndarray:
         """min(distance - radius) over segments, capped at `cap`."""
         points = np.asarray(points, dtype=np.float64).reshape(-1, 2)
         out = np.full(points.shape[0], float(cap))
-        for segments, radius in self.groups:
-            dist, _ = segments.nearest(points, cap + radius)
-            np.minimum(out, dist - radius, out=out)
+        p, s, d = self._segments.pairs(points, cap + self._max)
+        np.minimum.at(out, p, d - self._radius[s])
         return out
 
 

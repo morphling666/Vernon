@@ -9,7 +9,15 @@ import vernon_dsl as vd
 
 from .common import xyz
 from .shading import DefaultLit, Unlit
-from .surface import GEOMETRY_DATA, SurfaceInputs
+from .surface import (
+    GEOMETRY_DATA,
+    SurfaceContext,
+    SurfaceInputs,
+    VertexContext,
+    VertexInputs,
+)
+from .water import WATER_ROUGHNESS, water_color, water_normal, water_slope
+from .wind import DistanceFade, Wind, fade, sway
 
 
 @vd.struct(shared=True)
@@ -74,37 +82,146 @@ class DefaultLitSurface:
     emissive_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
 
     @vd.func
+    def vertex(
+        self, vertex: VertexInputs, context: VertexContext
+    ) -> VertexInputs:
+        return vertex
+
+    @vd.func
     def surface(
-        self, inputs: SurfaceInputs, geometry: GEOMETRY_DATA
+        self,
+        inputs: SurfaceInputs,
+        geometry: GEOMETRY_DATA,
+        context: SurfaceContext,
     ) -> DefaultLit:
-        uv = inputs.uv
-        params = self.params
-        tint = (
-            vd.texture_sample(self.base_color_map, self.base_color_sampler, uv)
-            * params.base_color
-            * inputs.color
+        return default_lit(self, inputs)
+
+
+@vd.func
+def default_lit(surface, inputs: SurfaceInputs) -> DefaultLit:
+    """DefaultLitSurface's shading of any surface with its parameters."""
+    uv = inputs.uv
+    params = surface.params
+    tint = (
+        vd.texture_sample(
+            surface.base_color_map, surface.base_color_sampler, uv
         )
-        metallic_roughness = vd.texture_sample(
-            self.metallic_roughness_map, self.metallic_roughness_sampler, uv
+        * params.base_color
+        * inputs.color
+    )
+    metallic_roughness = vd.texture_sample(
+        surface.metallic_roughness_map, surface.metallic_roughness_sampler, uv
+    )
+    normal_texel = vd.texture_sample(
+        surface.normal_map, surface.normal_sampler, uv
+    )
+    occlusion_texel = vd.texture_sample(
+        surface.occlusion_map, surface.occlusion_sampler, uv
+    )
+    emissive_texel = vd.texture_sample(
+        surface.emissive_map, surface.emissive_sampler, uv
+    )
+    return DefaultLit(
+        xyz(tint),
+        vd.clamp(params.metallic * metallic_roughness[2], 0.0, 1.0),
+        vd.clamp(params.roughness * metallic_roughness[1], 0.0, 1.0),
+        mapped_normal(inputs, normal_texel, params.normal_scale),
+        1.0 + params.occlusion_strength * (occlusion_texel[0] - 1.0),
+        xyz(emissive_texel) * params.emissive,
+        tint[3],
+    )
+
+
+TAU = 6.283185307179586
+
+
+@vd.struct(shared=True)
+class PatchTint:
+    # rgb: the color a patch's plants turn toward; a: how far at most, 0 for
+    # none. A lawn of one color reads as a carpet; drier and lusher patches
+    # meters across read as ground.
+    color: vd.Vector[vd.f32, 4]
+
+
+@vd.func
+def patch_tint(
+    tint: PatchTint, inputs: SurfaceInputs, context: SurfaceContext
+) -> SurfaceInputs:
+    point = context.world_position(inputs.position)
+    # Warped sines whose periods (32, 64, 128 m) divide SPACE_PERIOD, so the
+    # patches stay continuous where world positions wrap.
+    x = point[0] / 32.0
+    y = point[1] / 32.0
+    wave = vd.sin(TAU * (x + 0.35 * vd.sin(TAU * y * 0.5))) + vd.sin(
+        TAU * (y + 0.4 * vd.sin(TAU * x * 0.25))
+    )
+    amount = tint.color[3] * vd.clamp(0.15 + 0.45 * wave, 0.0, 1.0)
+    rgb = xyz(inputs.color) * (
+        vd.Vector([1.0, 1.0, 1.0]) * (1.0 - amount) + xyz(tint.color) * amount
+    )
+    return SurfaceInputs(
+        inputs.position,
+        inputs.normal,
+        inputs.tangent,
+        inputs.uv,
+        vd.Vector([rgb[0], rgb[1], rgb[2], inputs.color[3]]),
+    )
+
+
+@vd.params
+class FoliageSurface:
+    """DefaultLitSurface swaying in its wind and shrinking away with distance
+    (wind.py), its color varying in patches across the world. Its parameters
+    are DefaultLitSurface's plus `wind`, `distance_fade` and `patch_tint`, so
+    a model's glTF material derives from a foliage material as from
+    materials/default_lit."""
+
+    params: Annotated[DefaultLitParams, vd.uniform(set=3)]
+    wind: Annotated[Wind, vd.uniform(set=3)]
+    distance_fade: Annotated[DistanceFade, vd.uniform(set=3)]
+    patch_tint: Annotated[PatchTint, vd.uniform(set=3)]
+    base_color_map: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    base_color_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
+    metallic_roughness_map: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    metallic_roughness_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
+    normal_map: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    normal_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
+    occlusion_map: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    occlusion_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
+    emissive_map: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    emissive_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
+
+    @vd.func
+    def vertex(
+        self, vertex: VertexInputs, context: VertexContext
+    ) -> VertexInputs:
+        return fade(
+            self.distance_fade, sway(self.wind, vertex, context), context
         )
-        normal_texel = vd.texture_sample(
-            self.normal_map, self.normal_sampler, uv
-        )
-        occlusion_texel = vd.texture_sample(
-            self.occlusion_map, self.occlusion_sampler, uv
-        )
-        emissive_texel = vd.texture_sample(
-            self.emissive_map, self.emissive_sampler, uv
-        )
-        return DefaultLit(
-            xyz(tint),
-            vd.clamp(params.metallic * metallic_roughness[2], 0.0, 1.0),
-            vd.clamp(params.roughness * metallic_roughness[1], 0.0, 1.0),
-            mapped_normal(inputs, normal_texel, params.normal_scale),
-            1.0 + params.occlusion_strength * (occlusion_texel[0] - 1.0),
-            xyz(emissive_texel) * params.emissive,
-            tint[3],
-        )
+
+    @vd.func
+    def surface(
+        self,
+        inputs: SurfaceInputs,
+        geometry: GEOMETRY_DATA,
+        context: SurfaceContext,
+    ) -> DefaultLit:
+        return default_lit(self, patch_tint(self.patch_tint, inputs, context))
 
 
 @vd.struct(shared=True)
@@ -122,7 +239,18 @@ class UnlitSurface:
     color_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
 
     @vd.func
-    def surface(self, inputs: SurfaceInputs, geometry: GEOMETRY_DATA) -> Unlit:
+    def vertex(
+        self, vertex: VertexInputs, context: VertexContext
+    ) -> VertexInputs:
+        return vertex
+
+    @vd.func
+    def surface(
+        self,
+        inputs: SurfaceInputs,
+        geometry: GEOMETRY_DATA,
+        context: SurfaceContext,
+    ) -> Unlit:
         texel = vd.texture_sample(self.color_map, self.color_sampler, inputs.uv)
         tint = texel * self.params.color * inputs.color
         return Unlit(xyz(tint), tint[3])
@@ -156,28 +284,72 @@ class TerrainSurface:
         vd.resource(set=3),
     ]
     layer_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
+    # A tangent-space ripple normal map the water layer flows with (water.py).
+    water_normals: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=3),
+    ]
+    water_sampler: Annotated[vd.Sampler, vd.resource(set=3)]
+
+    @vd.func
+    def vertex(
+        self, vertex: VertexInputs, context: VertexContext
+    ) -> VertexInputs:
+        return vertex
 
     @vd.func
     def surface(
-        self, inputs: SurfaceInputs, geometry: GEOMETRY_DATA
+        self,
+        inputs: SurfaceInputs,
+        geometry: GEOMETRY_DATA,
+        context: SurfaceContext,
     ) -> DefaultLit:
         weights = geometry.layer_weights(inputs.uv)
-        uv = geometry.layer_uv(inputs.uv) / self.params.tile_size
+        point = geometry.layer_uv(inputs.uv)
+        uv = point / self.params.tile_size
         remainder = vd.clamp(
             1.0 - (weights[0] + weights[1] + weights[2] + weights[3]), 0.0, 1.0
         )
-        albedo = (
+        land = (
             layer_color(self.layers, self.layer_sampler, uv, 0.0) * remainder
             + layer_color(self.layers, self.layer_sampler, uv, 1.0) * weights[0]
             + layer_color(self.layers, self.layer_sampler, uv, 2.0) * weights[1]
             + layer_color(self.layers, self.layer_sampler, uv, 3.0) * weights[2]
-            + layer_color(self.layers, self.layer_sampler, uv, 4.0) * weights[3]
+        )
+        # The water layer draws as water (water.py). The ground under it lies
+        # at its level surface, so its depth comes as data.
+        water = weights[3]
+        depth = geometry.water_depth(inputs.uv)
+        flow = geometry.flow(inputs.uv)
+        slope = water_slope(
+            context, self.water_normals, self.water_sampler, point, flow
+        )
+        albedo = (
+            land
+            + water_color(
+                context,
+                self.layers,
+                self.layer_sampler,
+                point,
+                flow,
+                self.params.tile_size,
+                depth,
+                slope,
+            )
+            * water
+        )
+        normal = vd.normalize(
+            vd.normalize(inputs.normal) * (1.0 - water)
+            + water_normal(inputs, slope) * water
+        )
+        roughness = (
+            self.params.roughness * (1.0 - water) + WATER_ROUGHNESS * water
         )
         return DefaultLit(
             albedo,
             0.0,
-            self.params.roughness,
-            vd.normalize(inputs.normal),
+            roughness,
+            normal,
             1.0,
             vd.Vector([0.0, 0.0, 0.0]),
             1.0,

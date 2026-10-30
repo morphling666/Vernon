@@ -14,25 +14,40 @@ class SceneSystem(View):
 
     reads = (ViewportInput,)
 
-    def __init__(self, gui: GUI, name: str = "Visualizer"):
+    def __init__(
+        self, gui: GUI, name: str = "Visualizer", sky: str = "cubemaps/skybox"
+    ):
         super().__init__(api.world_create(), gui)
         self.name = name
-        sun = api.spawn_part(
+        self._sun = api.spawn_part(
             self.world,
             "sun",
             api.Entity(),
             api.look_at([0, 0, 0], [0, 1, -1], [0, 0, 1]),
         )
-        api.sunlight_set(
-            self.world, sun, api.Sunlight(radiance=[0.5, 0.5, 0.5])
-        )
+        self.set_sun(np.array([0.0, -1.0, 1.0]), np.array([0.5, 0.5, 0.5]))
         self.camera = api.entity_create(self.world)
         api.name_set_value(self.world, self.camera, "camera")
         self.set_camera([0, -2, 0], [0, 0, 0], [0, 0, 1])
-        self.viewport = api.viewport_create(
-            self.world, _INITIAL_EXTENT, "cubemaps/skybox"
-        )
+        self.viewport = api.viewport_create(self.world, _INITIAL_EXTENT, sky)
         gui._impl.outlive(self.viewport)
+
+    def set_sun(self, toward: np.ndarray, radiance: np.ndarray) -> None:
+        """Lights the world from the direction `toward`, from surfaces to the
+        sun, with `radiance`, linear RGB; toward must not be vertical."""
+        api.parent_from_local_set(
+            self.world,
+            self._sun,
+            api.ParentFromLocal(
+                parent=api.Entity(),
+                transform=api.look_at(
+                    np.zeros(3), -np.asarray(toward), np.array([0.0, 0.0, 1.0])
+                ),
+            ),
+        )
+        api.sunlight_set(
+            self.world, self._sun, api.Sunlight(radiance=list(radiance))
+        )
 
     def set_camera(
         self,

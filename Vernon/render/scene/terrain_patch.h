@@ -17,6 +17,13 @@ namespace vernon::render {
 /// The largest grid a patch may have per side: its heights and weights are one texture each.
 inline constexpr u32 max_terrain_resolution = 1024;
 
+/// `TerrainPatch::water`'s coding; geometry.py's `TerrainSurfaceData.water` decodes it.
+inline constexpr u8 terrain_patch_still_flow = 128;
+inline constexpr f32 terrain_patch_max_flow_speed = 2.0F;
+inline constexpr f32 terrain_patch_max_water_depth = 4.0F;
+/// A dry cell's water.
+inline constexpr std::array<u8, 4> terrain_patch_dry_water{terrain_patch_still_flow, terrain_patch_still_flow, 0, 0};
+
 /// The surface a patch's grid is displaced above.
 enum class TerrainSurface : u8 {
     /// Face point (a, b) is projected onto the sphere of `TerrainPatch::radius`.
@@ -47,6 +54,10 @@ struct TerrainPatch {
     /// Per grid cell (column, row), at row * resolution + column: the weights of layers 1 to 4 of the terrain
     /// material; layer 0 takes what their sum leaves.
     std::vector<std::array<u8, 4>> layer_weights;
+    /// Indexed like `layer_weights`, or empty where every cell is dry: the water's velocity along the face's a and b
+    /// axes, each coded 128 + 127 * speed / `terrain_patch_max_flow_speed`, then its depth below its surface, coded
+    /// 255 * depth / `terrain_patch_max_water_depth`; the fourth byte is unused.
+    std::vector<std::array<u8, 4>> water;
     /// How far the skirt hanging from the patch's edges reaches below them, hiding cracks to coarser neighbours.
     f32 skirt_depth{};
 };

@@ -16,6 +16,9 @@ namespace {
 
 constexpr std::string_view lit_material = "materials/default_lit";
 constexpr std::string_view lit_translucent_material = "materials/default_lit_translucent";
+constexpr std::array<std::string_view, 6> foliage_materials{"materials/foliage_bark",    "materials/foliage_leaves",
+                                                            "materials/grass",           "materials/ground_cover",
+                                                            "materials/encounter_grass", "materials/meadow"};
 constexpr std::string_view unlit_material = "materials/unlit";
 constexpr std::string_view unlit_translucent_material = "materials/unlit_translucent";
 constexpr std::string_view unlit_additive_material = "materials/unlit_additive";
@@ -51,12 +54,12 @@ void overrideMap(nlohmann::json &overrides, const std::string &name, const Optio
     }
 }
 
+} // namespace
+
 Result<MaterialInstance, std::string> deriveContent(const MaterialInstance &base, const nlohmann::json &overrides) {
     return MaterialInstance::derive(contentId(transient_instance_prefix, base.id().string() + overrides.dump()), base,
                                     overrides);
 }
-
-} // namespace
 
 Result<LitMaterialRecipe, std::string> litMaterialRecipe(const LitMaterialDesc &desc) {
     if (desc.blend == MaterialBlend::Additive) {
@@ -65,6 +68,13 @@ Result<LitMaterialRecipe, std::string> litMaterialRecipe(const LitMaterialDesc &
     LitMaterialRecipe recipe;
     recipe.parent =
         asset::AssetId(std::string(desc.blend == MaterialBlend::Translucent ? lit_translucent_material : lit_material));
+    if (desc.parent) {
+        const std::vector<asset::AssetId> parents = litMaterialParents();
+        if (std::find(parents.begin(), parents.end(), *desc.parent) == parents.end()) {
+            return Err(desc.parent->string() + " is not a material lit materials derive from");
+        }
+        recipe.parent = *desc.parent;
+    }
     if (desc.blend == MaterialBlend::Masked) {
         // The mask samples the map alone, so the factor's alpha moves into the cutoff.
         const f32 alpha = std::max(desc.base_color.w(), std::numeric_limits<f32>::min());
@@ -88,7 +98,22 @@ Result<LitMaterialRecipe, std::string> litMaterialRecipe(const LitMaterialDesc &
 }
 
 std::vector<asset::AssetId> litMaterialParents() {
-    return {asset::AssetId(std::string(lit_material)), asset::AssetId(std::string(lit_translucent_material))};
+    std::vector<asset::AssetId> parents{asset::AssetId(std::string(lit_material)),
+                                        asset::AssetId(std::string(lit_translucent_material))};
+    for (std::string_view id : foliage_materials) {
+        parents.emplace_back(std::string(id));
+    }
+    return parents;
+}
+
+Result<Unit, std::string> checkLitParent(const LitMaterialDesc &desc, const Material &parent) {
+    const MaterialBlend expected =
+        desc.blend == MaterialBlend::Translucent ? MaterialBlend::Translucent : MaterialBlend::Opaque;
+    if (parent.blend() != expected) {
+        return Err(parent.id().string() + " is not " + (expected == MaterialBlend::Opaque ? "opaque" : "translucent") +
+                   " as the material deriving from it");
+    }
+    return Ok(unit);
 }
 
 Result<MaterialInstance, std::string> makeLitMaterial(const LitMaterialDesc &desc) {
@@ -101,9 +126,13 @@ Result<MaterialInstance, std::string> makeLitMaterial(const LitMaterialDesc &des
         return parent;
     }
     MaterialInstance base = std::move(parent).unwrap();
+    if (auto checked = checkLitParent(desc, base.material()); !checked) {
+        return Err(std::move(checked).unwrap_err());
+    }
     if (const Option<OpacityMask> &mask = recipe.unwrap().mask) {
         const asset::AssetId id =
-            contentId(transient_material_prefix, mask->texture.string() + "/" + std::to_string(mask->cutoff));
+            contentId(transient_material_prefix,
+                      base.id().string() + "/" + mask->texture.string() + "/" + std::to_string(mask->cutoff));
         auto masked = base.material().masked(id, *mask);
         if (!masked) {
             return Err(std::move(masked).unwrap_err());

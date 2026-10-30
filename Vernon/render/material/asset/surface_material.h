@@ -33,6 +33,9 @@ struct LitMaterialDesc {
     /// Opaque, Masked or Translucent. Masked cuts where the base color's alpha falls below `alpha_cutoff`.
     MaterialBlend blend{MaterialBlend::Opaque};
     f32 alpha_cutoff{0.5F};
+    /// One of `litMaterialParents()` to derive from instead of the built-in lit material of `blend`, such as a foliage
+    /// material for a plant; its blend must be `blend`'s, opaque for a masked one.
+    Option<asset::AssetId> parent;
 };
 
 /// A surface that shows its color without lighting; the factor multiplies the map.
@@ -45,7 +48,8 @@ struct UnlitMaterialDesc {
 
 /// How a lit material derives from the built-in lit materials, as an import builds it in memory and a cook writes it.
 struct LitMaterialRecipe {
-    /// `materials/default_lit`, or `materials/default_lit_translucent` when translucent.
+    /// The description's parent, else `materials/default_lit`, or `materials/default_lit_translucent` when
+    /// translucent.
     asset::AssetId parent;
     /// Present for a masked material, which is the opaque parent cut by it.
     Option<OpacityMask> mask;
@@ -54,8 +58,14 @@ struct LitMaterialRecipe {
 };
 
 Result<LitMaterialRecipe, std::string> litMaterialRecipe(const LitMaterialDesc &desc);
-/// The built-in materials a `LitMaterialRecipe` derives from.
+/// `base` with `overrides` merged over its parameters, as an instance whose id follows from `base`'s and the overrides,
+/// so equal derivations give equal ids.
+Result<MaterialInstance, std::string> deriveContent(const MaterialInstance &base, const nlohmann::json &overrides);
+/// The built-in materials a `LitMaterialRecipe` may derive from: those with DefaultLitSurface's parameters. Cooks hash
+/// them, since masked materials copy their parent.
 std::vector<asset::AssetId> litMaterialParents();
+/// Whether `parent`, the material a recipe of `desc` loaded, has the blend `desc` derives from it.
+Result<Unit, std::string> checkLitParent(const LitMaterialDesc &desc, const Material &parent);
 /// The recipe of `desc` as an instance. Ids follow from the content, so equal descriptions give instances with equal
 /// ids.
 Result<MaterialInstance, std::string> makeLitMaterial(const LitMaterialDesc &desc);

@@ -86,6 +86,29 @@ class Extent:
     width: int
     height: int
 
+class ViewportLook:
+    """How a viewport grades its frames and hazes distant surfaces."""
+    def __init__(
+        self,
+        *,
+        exposure_compensation: float,
+        bloom: float,
+        contrast: float,
+        saturation: float,
+        fog_density: float,
+        fog_falloff: float,
+        fog_height: float,
+        fog_up: Sequence[float],
+    ) -> None: ...
+    exposure_compensation: float
+    bloom: float
+    contrast: float
+    saturation: float
+    fog_density: float
+    fog_falloff: float
+    fog_height: float
+    fog_up: list[float]
+
 class OwnedBy:
     """The entity is a part of owner and is destroyed with it."""
     def __init__(self, *, owner: Entity) -> None: ...
@@ -215,6 +238,19 @@ def import_model(world: World, path: str, parent: Entity) -> Entity:
     instance's space. A URDF file is a simulated robot with a free base.
     Animations are not played."""
 
+def prefab_part(world: World, instance: Entity, path: str) -> Entity:
+    """The part of the prefab instance at path, the names down its ownership
+    from the instance joined by '/', such as "tree_round/leaves/leaves" for
+    the renderer of a kit tree's leaves node; a record by its first use, such
+    as "tree_round/leaves/leaves:material0". None if no part has it."""
+
+def material_override(world: World, material: Entity, parameters: str) -> None:
+    """Draws the material record with an instance deriving from its own,
+    parameters, a JSON object, merged over its parameters: a lit material's
+    {"params": {"base_color": [r, g, b, a]}} recolors it (linear, times its
+    color map and vertex colors). Every renderer drawing the record changes;
+    each prefab instance has records of its own. Scene files do not save it."""
+
 def scene_save(world: World, path: str) -> None:
     """Writes the world's entities, but those tagged Transient and what they
     own, with their saved components to the scene file at path."""
@@ -236,6 +272,10 @@ def viewport_create(world: World, extent: Extent, sky: str) -> Viewport:
 def viewport_resize(viewport: Viewport, extent: Extent) -> None:
     """Resizes the display."""
 
+def viewport_set_look(viewport: Viewport, look: ViewportLook) -> None:
+    """Grades and fogs the frames rendered from now on; a viewport starts
+    with no fog, bloom or grading."""
+
 def viewport_extent(viewport: Viewport) -> Extent:
     """The display's size."""
 
@@ -245,6 +285,10 @@ def viewport_render(viewport: Viewport, camera: Entity) -> None:
 def viewport_pick(viewport: Viewport, column: int, row: int) -> Entity:
     """The entity drawn at the pixel in the last rendered frame; none outside
     the display or where nothing was drawn."""
+
+def viewport_capture(viewport: Viewport, path: str) -> None:
+    """Writes the last rendered frame's display to the image file at path,
+    its format by the path's extension. Waits for that frame."""
 
 def terrain_create(world: World, entity: Entity) -> Terrain:
     """A terrain drawing the entity's PlanetTerrain or Landscape, with the
@@ -260,6 +304,14 @@ def terrain_update(terrain: Terrain, camera: Entity, extent: Extent) -> None:
 def terrain_ground_height(terrain: Terrain, east: float, north: float) -> float:
     """The height in the entity's space of the terrain below its point (east,
     north); for a planet, an error before the first update."""
+
+def terrain_surface_height(
+    terrain: Terrain, east: float, north: float, below: float
+) -> float:
+    """The height in the entity's space of the highest walkable surface below
+    its point (east, north) no higher than below: a bridge deck standing
+    there, or else the terrain; for a planet, an error before the first
+    update."""
 
 def animator_create(world: World, instance: Entity) -> Animator:
     """The animator of instance, a prefab instance import_model made or a

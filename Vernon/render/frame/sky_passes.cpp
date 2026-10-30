@@ -65,6 +65,28 @@ Eigen::Matrix4f screenToWorld(const FrameView &view) {
 
 StructFields rayFields(const FrameView &view) { return {{"screen_to_world", rowMajor(screenToWorld(view))}}; }
 
+// The fog's color is read from the mip about this many texels wide, so it is the sky around a direction, not its
+// clouds.
+constexpr f64 fog_color_texels = 8.0;
+
+Result<StructFields, std::string> fogFields(const FrameView &view, const FrameSky &sky) {
+    const FrameFog &fog = sky.fog;
+    if (!(fog.density >= 0.0F && fog.falloff > 0.0F && std::isfinite(fog.density) && std::isfinite(fog.falloff) &&
+          std::isfinite(fog.height) && fog.up.allFinite() && fog.up.norm() > 0.0F)) {
+        return Err("fog needs a non-negative density, a positive falloff, a finite height and a non-zero up");
+    }
+    const Eigen::Vector3d up = fog.up.cast<f64>().normalized();
+    const f64 above = view.position.dot(up) - static_cast<f64>(fog.height);
+    const f64 camera_density = static_cast<f64>(fog.density) * std::exp(-static_cast<f64>(fog.falloff) * above);
+    const TextureCubeMapDescriptor &descriptor = sky.cube_map.descriptor();
+    const f64 lod = std::clamp(std::log2(static_cast<f64>(descriptor.size[0]) / fog_color_texels), 0.0,
+                               static_cast<f64>(descriptor.mip_levels - 1));
+    return Ok(StructFields{{"up", xyz0(up)},
+                           {"camera_density", {std::min(camera_density, 1.0e6)}},
+                           {"falloff", {fog.falloff}},
+                           {"lod", {lod}}});
+}
+
 GraphTexture lut(RenderGraphBuilder &builder, const char *name, std::array<u32, 2> extent) {
     return builder.createTexture(
         {name, TextureDimension::Texture2D, TextureFormat::RGBA16Float, std::array<u32, 3>{extent[0], extent[1], 1}});
@@ -103,6 +125,7 @@ Result<Unit, std::string> SkyPasses::setup(RenderGraphBuilder &builder, const Fr
         environment_ = builder.importTexture("environment", TextureDimension::Cube, TextureFormat::RGBA16Float);
         sky_ = builder.addPass(fullscreenPass("sky", FrameStage::Sky, "pipelines/sky/cube_map"))
                    .value("rays")
+                   .value("fog")
                    .texture("scene_depth", targets.scene_depth)
                    .texture("environment", environment_)
                    .color(composite)
@@ -183,6 +206,14 @@ Result<Unit, std::string> SkyPasses::prepare(RenderGraph &graph, const FrameInpu
         auto rays = setStruct(graph, {sky_}, "rays", rayFields(inputs.view));
         if (!rays) {
             return rays;
+        }
+        auto fog = fogFields(inputs.view, sky);
+        if (!fog) {
+            return Err(std::move(fog).unwrap_err());
+        }
+        auto fogged = setStruct(graph, {sky_}, "fog", std::move(fog).unwrap());
+        if (!fogged) {
+            return fogged;
         }
         return graph.provide(environment_, sky.cube_map);
     }

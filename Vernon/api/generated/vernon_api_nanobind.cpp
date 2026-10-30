@@ -111,6 +111,37 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
             nb::kw_only(), nb::arg("width"), nb::arg("height"))
         .def_rw("width", &VernonEngineExtent::width)
         .def_rw("height", &VernonEngineExtent::height);
+    nb::class_<VernonEngineViewportLook>(module, "ViewportLook",
+                                         "How a viewport grades its frames and hazes distant surfaces.")
+        .def(
+            "__init__",
+            [](VernonEngineViewportLook *self, vernon::f32 exposure_compensation, vernon::f32 bloom,
+               vernon::f32 contrast, vernon::f32 saturation, vernon::f32 fog_density, vernon::f32 fog_falloff,
+               vernon::f32 fog_height, const vernon::api::python::Vec3 &fog_up) {
+                new (self) VernonEngineViewportLook{
+                    exposure_compensation, bloom,       contrast,   saturation,
+                    fog_density,           fog_falloff, fog_height, vernon::api::python::toVec3f(fog_up)};
+            },
+            nb::kw_only(), nb::arg("exposure_compensation"), nb::arg("bloom"), nb::arg("contrast"),
+            nb::arg("saturation"), nb::arg("fog_density"), nb::arg("fog_falloff"), nb::arg("fog_height"),
+            nb::arg("fog_up"))
+        .def_rw("exposure_compensation", &VernonEngineViewportLook::exposure_compensation,
+                "Stops added to the fixed exposure; positive brightens.")
+        .def_rw("bloom", &VernonEngineViewportLook::bloom, "The bloom's share of the displayed color, in [0, 1].")
+        .def_rw("contrast", &VernonEngineViewportLook::contrast,
+                "The power the tone curve's output is raised to; 1 keeps it, and higher deepens shadows and midtones.")
+        .def_rw("saturation", &VernonEngineViewportLook::saturation, "Scales chroma after the tone curve; 1 keeps it.")
+        .def_rw("fog_density", &VernonEngineViewportLook::fog_density,
+                "Extinction per meter at fog_height; 0 disables the fog.")
+        .def_rw("fog_falloff", &VernonEngineViewportLook::fog_falloff,
+                "Per meter: the density divides by e every 1 / fog_falloff meters higher; positive.")
+        .def_rw("fog_height", &VernonEngineViewportLook::fog_height, "Along fog_up, in world meters.")
+        .def_prop_rw(
+            "fog_up", [](const VernonEngineViewportLook &self) { return vernon::api::python::toPython(self.fog_up); },
+            [](VernonEngineViewportLook &self, const vernon::api::python::Vec3 &value) {
+                self.fog_up = vernon::api::python::toVec3f(value);
+            },
+            "The world's up, along which the fog thins.");
     nb::class_<VernonEngineOwnedBy>(module, "OwnedBy", "The entity is a part of owner and is destroyed with it.")
         .def(
             "__init__",
@@ -316,6 +347,29 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
         "entities owned by what they are attached to, with their meshes and materials, and the roots sit in the "
         "instance's space. A URDF file is a simulated robot with a free base. Animations are not played.");
     module.def(
+        "prefab_part",
+        [](const vernon::api::python::World &world, VernonEngineEntity instance, std::string_view path) {
+            VernonEngineEntity out{};
+            vernon::api::python::check(
+                vernon_engine_v0_prefab_part(world.handle(), instance, vernon::api::python::toC(path), &out));
+            return out;
+        },
+        nb::arg("world"), nb::arg("instance"), nb::arg("path"),
+        "The part of the prefab instance at path, the names down its ownership from the instance joined by '/', such "
+        "as \"tree_round/leaves/leaves\" for the renderer of a kit tree's leaves node; a record by its first use, such "
+        "as \"tree_round/leaves/leaves:material0\". None if no part has it.");
+    module.def(
+        "material_override",
+        [](const vernon::api::python::World &world, VernonEngineEntity material, std::string_view parameters) {
+            vernon::api::python::check(
+                vernon_engine_v0_material_override(world.handle(), material, vernon::api::python::toC(parameters)));
+        },
+        nb::arg("world"), nb::arg("material"), nb::arg("parameters"),
+        "Draws the material record with an instance deriving from its own, parameters, a JSON object, merged over its "
+        "parameters: a lit material's {\"params\": {\"base_color\": [r, g, b, a]}} recolors it (linear, times its "
+        "color map and vertex colors). Every renderer drawing the record changes; each prefab instance has records of "
+        "its own. Scene files do not save it.");
+    module.def(
         "scene_save",
         [](const vernon::api::python::World &world, std::string_view path) {
             vernon::api::python::check(vernon_engine_v0_scene_save(world.handle(), vernon::api::python::toC(path)));
@@ -363,6 +417,13 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
         },
         nb::arg("viewport"), nb::arg("extent"), "Resizes the display.");
     module.def(
+        "viewport_set_look",
+        [](const vernon::api::python::Viewport &viewport, const VernonEngineViewportLook &look) {
+            vernon::api::python::check(vernon_engine_v0_viewport_set_look(viewport.handle(), &look));
+        },
+        nb::arg("viewport"), nb::arg("look"),
+        "Grades and fogs the frames rendered from now on; a viewport starts with no fog, bloom or grading.");
+    module.def(
         "viewport_extent",
         [](const vernon::api::python::Viewport &viewport) {
             VernonEngineExtent out{};
@@ -386,6 +447,15 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
         nb::arg("viewport"), nb::arg("column"), nb::arg("row"),
         "The entity drawn at the pixel in the last rendered frame; none outside the display or where nothing was "
         "drawn.");
+    module.def(
+        "viewport_capture",
+        [](const vernon::api::python::Viewport &viewport, std::string_view path) {
+            vernon::api::python::check(
+                vernon_engine_v0_viewport_capture(viewport.handle(), vernon::api::python::toC(path)));
+        },
+        nb::arg("viewport"), nb::arg("path"),
+        "Writes the last rendered frame's display to the image file at path, its format by the path's extension. Waits "
+        "for that frame.");
     module.def(
         "terrain_create",
         [](const vernon::api::python::World &world, VernonEngineEntity entity) {
@@ -415,6 +485,17 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
         nb::arg("terrain"), nb::arg("east"), nb::arg("north"),
         "The height in the entity's space of the terrain below its point (east, north); for a planet, an error before "
         "the first update.");
+    module.def(
+        "terrain_surface_height",
+        [](const vernon::api::python::Terrain &terrain, vernon::f64 east, vernon::f64 north, vernon::f64 below) {
+            double out{};
+            vernon::api::python::check(
+                vernon_engine_v0_terrain_surface_height(terrain.handle(), east, north, below, &out));
+            return out;
+        },
+        nb::arg("terrain"), nb::arg("east"), nb::arg("north"), nb::arg("below"),
+        "The height in the entity's space of the highest walkable surface below its point (east, north) no higher than "
+        "below: a bridge deck standing there, or else the terrain; for a planet, an error before the first update.");
     module.def(
         "animator_create",
         [](const vernon::api::python::World &world, VernonEngineEntity instance) {

@@ -4,16 +4,16 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from engine.location.local_frame import LocalFrame
-from engine.location.osm_gis import GISFeature
+from engine.location.placement.buildings import grow_scattered_houses
 from engine.location.placement.config import PlacementConfig
 from engine.location.placement.footprint import PlacementContext
 from engine.location.placement.geometry import _ring_area_centroid
+from engine.location.placement.lots import LotPlanner, infill_residential_houses
 from engine.location.placement.models import (
     GENERIC_REGION,
     MeshFootprint,
     PlacedMesh,
-    PlacementResult,
+    RuntimeSpawnField,
     SemanticKind,
     SemanticRegion,
 )
@@ -22,6 +22,7 @@ from engine.location.placement.registries import (
     get_boundary_rules,
     get_region_rules,
 )
+from engine.pcg.module import Module
 
 
 def _seed_from_id(osm_id: int, salt: int) -> int:
@@ -83,30 +84,49 @@ def _budgeted_semantic_regions(
     ]
 
 
-def scatter_region(
-    features: list[GISFeature],
-    frame: LocalFrame,
-    cfg: PlacementConfig | None = None,
-    *,
-    generic_region: SemanticRegion,
-    reserved: Sequence[MeshFootprint] = (),
-) -> PlacementResult:
-    """Scatter meshes and build synthetic terrain layers for a region.
-
-    Mesh placement runs in visual priority order: semantic feature regions,
-    then boundaries, then generic open gaps as a final fill pass. Placement is
-    driven by rule-owned themed assets and baked scatter fields.
+class Placement(Module):
+    """A region's meshes and spawn fields from its rules, in visual priority
+    order: traced buildings, gardens and infill houses, region rules within
+    their area budgets, boundaries, then the generic fill.
 
     `reserved` footprints (pcg structures) are registered before any rule
-    runs, so every scattered mesh keeps clear of them.
+    runs, so every mesh keeps clear of them. Placed footprints are recorded
+    in the region's `footprint_index`, which the runtime spawns read back.
     """
+
+    def __init__(
+        self,
+        cfg: PlacementConfig,
+        region_rules: dict | None = None,
+        boundary_rules: dict | None = None,
+    ):
+        self.cfg = cfg
+        self.region_rules = (
+            get_region_rules() if region_rules is None else region_rules
+        )
+        self.boundary_rules = (
+            get_boundary_rules() if boundary_rules is None else boundary_rules
+        )
+
+    def forward(
+        self, region: RegionMap, reserved: Sequence[MeshFootprint] = ()
+    ) -> tuple[list[PlacedMesh], list[RuntimeSpawnField]]:
+        return _place(
+            region, self.cfg, self.region_rules, self.boundary_rules, reserved
+        )
+
+
+def _place(
+    region: RegionMap,
+    cfg: PlacementConfig,
+    region_rules: dict,
+    boundary_rules: dict,
+    reserved: Sequence[MeshFootprint],
+) -> tuple[list[PlacedMesh], list[RuntimeSpawnField]]:
+    generic_region = region.generic_region
     clip_bounds = (generic_region.bounds_min, generic_region.bounds_max)
-    cfg = cfg or PlacementConfig()
     region_mesh_cap = max(int(cfg.max_region_meshes), 0)
     fill_mesh_cap = max(int(cfg.max_fill_meshes), 0)
-    region_rules = get_region_rules()
-    boundary_rules = get_boundary_rules()
-    region = RegionMap(features, frame, generic_region, cfg)
     meshes: list[PlacedMesh] = []
     spawn_fields = []
     ctx = PlacementContext(
@@ -133,6 +153,17 @@ def scatter_region(
             if len(meshes) >= region_mesh_cap:
                 meshes = meshes[:region_mesh_cap]
                 break
+
+    # Gardens, then houses along empty residential streets, before any scatter
+    # so it keeps out of both; lots wait for every traced building so they
+    # never keep one out.
+    lots = LotPlanner(ctx)
+    meshes = [lots.plan(mesh) for mesh in meshes]
+    infill = (
+        infill_residential_houses(ctx, lots, cfg.max_infill_houses)
+        if building_rule is not None
+        else []
+    )
 
     remaining_region_budget = max(region_mesh_cap - len(meshes), 0)
     budgeted_regions = _budgeted_semantic_regions(region, region_rules)
@@ -186,9 +217,8 @@ def scatter_region(
         total_cap = region_mesh_cap + fill_mesh_cap
         if len(meshes) > total_cap:
             meshes = meshes[:total_cap]
+    meshes.extend(infill)
 
-    return PlacementResult(
-        meshes=meshes,
-        spawn_fields=spawn_fields,
-        region_map=region,
-    )
+    road_starts, road_ends, _ = region.line_segments(SemanticKind.ROAD)
+    meshes = grow_scattered_houses(meshes, road_starts, road_ends)
+    return meshes, spawn_fields

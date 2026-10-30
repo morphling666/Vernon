@@ -1,14 +1,20 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
 from engine.location.local_frame import LocalFrame
 from engine.location.osm_gis import GISFeature
 from engine.location.placement.config import PlacementConfig
 from engine.location.placement.geometry import _points_in_polygon
+from engine.location.placement.ground_kernels import (
+    painted,
+    relief_heights,
+    vegetated,
+)
 from engine.location.placement.models import (
     GENERIC_REGION,
-    LAYER_KIND_DIRT,
     LAYER_KIND_GRASS,
     LAYER_KIND_PAVEMENT,
     LAYER_KIND_WATER,
@@ -18,6 +24,7 @@ from engine.location.placement.models import (
     SemanticRegion,
     TileData,
 )
+from engine.location.placement.noise import face_meters
 from engine.location.placement.raster import (
     _rasterize_direct_region_layers,
 )
@@ -27,9 +34,15 @@ from engine.location.placement.registries import (
     get_region_rules,
     get_transition_rules,
 )
+from engine.location.placement.surface_fields import (
+    LeafFields,
+    SurfaceFields,
+    encode_water,
+    leaf_fields,
+    water_depth,
+)
 
 _SOFT_SAMPLE_POWER = 5
-_HARD_MASK_SAMPLE_POWER = 6
 _LOCAL_REGION_MARGIN_M = 24.0
 _BOUNDARY_LAYER_INFLUENCE_M = 9.0
 
@@ -152,14 +165,15 @@ def _apply_dual_grid_layer_blends(
         _blend_weights(weights, edge.ravel(), target, strength)
 
 
-def _apply_noise_variation(weights: np.ndarray, cell_en: np.ndarray) -> None:
-    noise = (
-        np.sin(cell_en[:, 0] * 0.073 + cell_en[:, 1] * 0.037) * 0.5
-        + np.sin(cell_en[:, 0] * 0.019 - cell_en[:, 1] * 0.061) * 0.5
-    )
-    soil = np.clip(noise * 18.0, -12.0, 18.0)
-    weights[LAYER_KIND_DIRT] += soil
-    weights[LAYER_KIND_GRASS] -= soil * 0.7
+_LAWN = np.array([20.0, 0.0, 235.0, 0.0, 0.0], dtype=np.float32)
+
+
+def _lot_of(mesh: PlacedMesh) -> np.ndarray | None:
+    """A house's lot corners (min, max) in its ring frame, if it has one."""
+    lot = getattr(mesh.payload, "lot", None)
+    if not lot:
+        return None
+    return np.asarray(lot, dtype=np.float64).reshape(2, 2)
 
 
 def _apply_mesh_layer_influence(
@@ -177,6 +191,29 @@ def _apply_mesh_layer_influence(
         footprint = "building" if mesh.label == "building" else None
         if asset is not None:
             footprint = asset.footprint
+        lot = _lot_of(mesh)
+        if lot is not None:
+            # A garden is lawn up to its fence rather than trodden ground.
+            radius = float(np.linalg.norm(np.abs(lot).max(axis=0)))
+            if (
+                mesh.center[0] + radius < min_xy[0]
+                or mesh.center[0] - radius > max_xy[0]
+                or mesh.center[1] + radius < min_xy[1]
+                or mesh.center[1] - radius > max_xy[1]
+            ):
+                continue
+            c, s = np.cos(mesh.yaw), np.sin(mesh.yaw)
+            delta = cell_en - mesh.center.reshape(1, 2)
+            x = delta[:, 0] * c + delta[:, 1] * s
+            y = -delta[:, 0] * s + delta[:, 1] * c
+            mask = (
+                (x >= lot[0, 0])
+                & (x <= lot[1, 0])
+                & (y >= lot[0, 1])
+                & (y <= lot[1, 1])
+            )
+            _blend_weights(weights, mask, _LAWN, 0.6)
+            continue
         if footprint in {"building", "prop"}:
             target = np.array([120.0, 95.0, 40.0, 0.0, 0.0], dtype=np.float32)
             radius = 9.0 * max(mesh.size_scale, 0.5)
@@ -212,6 +249,9 @@ def _mesh_layer_influence_radius(
     footprint = "building" if mesh.label == "building" else None
     if asset is not None:
         footprint = asset.footprint
+    lot = _lot_of(mesh)
+    if lot is not None:
+        return float(np.linalg.norm(np.abs(lot).max(axis=0)))
     if footprint in {"building", "prop"}:
         return 9.0 * max(mesh.size_scale, 0.5)
     if footprint == "tree":
@@ -439,11 +479,11 @@ def _build_layer_weight_tile(
     region: RegionMap,
     meshes: list[PlacedMesh],
     cell_en: np.ndarray,
+    hard_masks: bool = True,
 ) -> np.ndarray:
     weights = np.repeat(
         _context_base_weights(region)[:, None], cell_en.shape[0], axis=1
     )
-    _apply_noise_variation(weights, cell_en)
     grid = LayerWeightGrid(region, cell_en, weights)
     for semantic in region.semantic_regions:
         rule = get_region_rules().get(semantic.kind)
@@ -456,7 +496,8 @@ def _build_layer_weight_tile(
                 _blend_weights(weights, mask, target, 0.85)
 
     direct = _rasterize_direct_region_layers(region, cell_en)
-    _apply_hard_layer_masks(weights, direct)
+    if hard_masks:
+        _apply_hard_layer_masks(weights, direct)
 
     boundary_rules = get_boundary_rules()
     by_kind: dict[str, list[SemanticRegion]] = {}
@@ -472,35 +513,9 @@ def _build_layer_weight_tile(
     _apply_mesh_layer_influence(weights, cell_en, meshes, region.cfg)
     if region.cfg.experimental_dual_grid_layer_weights:
         _apply_dual_grid_layer_blends(weights, direct, region.cfg)
-    _apply_hard_layer_masks(weights, direct)
+    if hard_masks:
+        _apply_hard_layer_masks(weights, direct)
     return _normalize_layer_weights(weights)
-
-
-def _restore_hard_layer_masks(
-    weights: np.ndarray,
-    region: RegionMap,
-    hard_cell_en: np.ndarray,
-    hard_resolution: int,
-    resolution: int,
-) -> np.ndarray:
-    direct = _rasterize_direct_region_layers(region, hard_cell_en)
-    if hard_resolution != resolution:
-        factor = resolution // hard_resolution
-        if factor <= 1 or hard_resolution * factor != resolution:
-            raise ValueError(
-                "hard-mask resolution must evenly divide resolution"
-            )
-        direct = np.repeat(
-            np.repeat(
-                direct.reshape(hard_resolution, hard_resolution),
-                factor,
-                axis=0,
-            ),
-            factor,
-            axis=1,
-        ).reshape(resolution * resolution)
-    _apply_hard_layer_masks(weights, direct)
-    return weights
 
 
 def build_tile_data(
@@ -516,45 +531,198 @@ def build_tile_data(
     lod_num: int,
     resolution_power: int,
     cube_face_basis: np.ndarray,
+    fields: SurfaceFields | None = None,
+    roads=None,
 ) -> list[TileData]:
-    generic_region = SemanticRegion(
-        GENERIC_REGION,
-        GISFeature(
+    """The leaves of a partition's tile. `fields` are the ones the scatter
+    built, whose roads the road meshes grew from; without them the roads are
+    painted from their centre lines' buffers. With `roads` (roads.py's
+    LeafRoads), each leaf builds its own road areas, paints from them and
+    carries its road sites.
+    """
+    tile = PlanetTile(
+        fid, lod, u_idx, v_idx, lod_num, resolution_power, cube_face_basis
+    )
+    region = RegionMap(features, frame, tile.generic_region(frame), cfg)
+    return bake_leaves(region, meshes, tile, fields, roads)
+
+
+def bake_leaves(
+    region: RegionMap,
+    meshes: list[PlacedMesh],
+    tile: PlanetTile,
+    fields: SurfaceFields | None = None,
+    roads=None,
+) -> list[TileData]:
+    """`build_tile_data` from the partition's `region`, whose generic region
+    is the tile's."""
+    leaves = tile.leaves()
+    if not leaves:
+        return []
+    return _Leaves(region, meshes, tile, fields, roads).bake(leaves)
+
+
+@dataclass(frozen=True)
+class PlanetTile:
+    """A cube-sphere tile and the tiling its leaves are baked at."""
+
+    fid: int
+    lod: int
+    u_idx: int
+    v_idx: int
+    lod_num: int
+    resolution_power: int
+    cube_face_basis: np.ndarray
+
+    def ring(self, frame: LocalFrame) -> np.ndarray:
+        return tile_local_polygon(
+            frame,
+            self.fid,
+            self.lod,
+            self.u_idx,
+            self.v_idx,
+            self.cube_face_basis,
+        )
+
+    def generic_region(self, frame: LocalFrame) -> SemanticRegion:
+        return SemanticRegion(
             GENERIC_REGION,
-            "synthetic",
-            0,
-            {},
-            "polygon",
-            [],
-        ),
-        ring=tile_local_polygon(
+            GISFeature(GENERIC_REGION, "synthetic", 0, {}, "polygon", []),
+            ring=self.ring(frame),
+        )
+
+    def leaves(self) -> list[tuple[int, int]]:
+        """Its leaf tiles' (u, v), u major; none above the leaf lod."""
+        leaf_lod = self.lod_num - 1
+        if self.lod > leaf_lod:
+            return []
+        span = 1 << (leaf_lod - self.lod)
+        return [
+            (leaf_u, leaf_v)
+            for leaf_u in range(self.u_idx * span, (self.u_idx + 1) * span)
+            for leaf_v in range(self.v_idx * span, (self.v_idx + 1) * span)
+        ]
+
+
+class _Leaves:
+    """Bakes the leaves of a `PlanetTile`."""
+
+    def __init__(
+        self,
+        region: RegionMap,
+        meshes: list[PlacedMesh],
+        tile: PlanetTile,
+        fields=None,
+        roads=None,
+    ):
+        self.region = region
+        self.frame = region.frame
+        self.tile = tile
+        self.local_region_margin = max(
+            _LOCAL_REGION_MARGIN_M,
+            self.region.cfg.transition_radius + _BOUNDARY_LAYER_INFLUENCE_M,
+        )
+        self.mesh_bounds = _mesh_layer_influence_bounds(meshes, region.cfg)
+        if fields is None:
+            fields = SurfaceFields(
+                self.region, self.region.cfg.road_safety_margin
+            )
+        self.fields = fields
+        self.roads = roads
+
+    def bake(self, leaves: list[tuple[int, int]]) -> list[TileData]:
+        """The leaves' tiles; their roads, their distance fields and their
+        ground, each in one pass over all of them (roads.py's
+        `LeafRoads.leaves`, surface_fields.py's `leaf_fields`,
+        ground_kernels.py)."""
+        p = self.tile
+        grounds = [self._ground(*leaf) for leaf in leaves]
+        if self.roads is not None:
+            rings = [
+                tile_local_polygon(
+                    self.frame, p.fid, p.lod_num - 1, u, v, p.cube_face_basis
+                )
+                for u, v in leaves
+            ]
+            for ground, (fields, meshes) in zip(
+                grounds, self.roads.leaves(rings), strict=True
+            ):
+                ground.fields, ground.road_meshes = fields, meshes
+        found = leaf_fields(
+            [g.fields for g in grounds],
+            [g.cells for g in grounds],
+            1 << p.resolution_power,
+        )
+        points = [
+            face_meters(
+                u, v, p.lod_num, p.resolution_power, self.frame.radius_m
+            )
+            for u, v in leaves
+        ]
+        # Clearings and pockets after the upsample, so they are not blocks
+        # of the soft sample grid, and before roads and water are painted, so
+        # their edges stay exact.
+        green = vegetated(
+            [
+                (g.weights, x, y, p.fid)
+                for g, (x, y) in zip(grounds, points, strict=True)
+            ]
+        )
+        weights = painted(
+            [
+                (w, f.water, f.road, f.trail)
+                for w, f in zip(green, found, strict=True)
+            ]
+        )
+        heights = relief_heights(
+            [
+                (x, y, p.fid, f.water, f.road)
+                for (x, y), f in zip(points, found, strict=True)
+            ]
+        )
+        return [
+            self._tile(*parts)
+            for parts in zip(
+                leaves, grounds, found, weights, heights, points, strict=True
+            )
+        ]
+
+    def _ground(self, leaf_u: int, leaf_v: int) -> _LeafGround:
+        frame, fid = self.frame, self.tile.fid
+        lod_num = self.tile.lod_num
+        resolution_power = self.tile.resolution_power
+        cube_face_basis = self.tile.cube_face_basis
+        resolution = 1 << resolution_power
+        sample_resolution_power = min(resolution_power, _SOFT_SAMPLE_POWER)
+        sample_resolution = 1 << sample_resolution_power
+        cell_en = _leaf_tile_cell_centers(
             frame,
             fid,
-            lod,
-            u_idx,
-            v_idx,
+            leaf_u,
+            leaf_v,
+            lod_num,
+            resolution_power,
             cube_face_basis,
-        ),
-    )
-    region = RegionMap(features, frame, generic_region, cfg)
-    leaf_lod = lod_num - 1
-    if lod > leaf_lod:
-        return []
-    resolution = 1 << resolution_power
-    sample_resolution_power = min(resolution_power, _SOFT_SAMPLE_POWER)
-    sample_resolution = 1 << sample_resolution_power
-    hard_resolution_power = min(resolution_power, _HARD_MASK_SAMPLE_POWER)
-    hard_resolution = 1 << hard_resolution_power
-    local_region_margin = max(
-        _LOCAL_REGION_MARGIN_M,
-        region.cfg.transition_radius + _BOUNDARY_LAYER_INFLUENCE_M,
-    )
-    mesh_bounds = _mesh_layer_influence_bounds(meshes, cfg)
-    span = 1 << (leaf_lod - lod)
-    tiles: list[TileData] = []
-    for leaf_u in range(u_idx * span, (u_idx + 1) * span):
-        for leaf_v in range(v_idx * span, (v_idx + 1) * span):
-            cell_en = _leaf_tile_cell_centers(
+            sample_resolution_power,
+        )
+        local_region = _local_region_for_cells(
+            self.region,
+            cell_en,
+            self.local_region_margin,
+        )
+        local_meshes = _meshes_overlapping_cells(self.mesh_bounds, cell_en)
+        # Roads and water are painted from their distance fields later; hard
+        # masks at the soft sample grid would leave its blocks around them.
+        weights = _build_layer_weight_tile(
+            local_region, local_meshes, cell_en, hard_masks=False
+        )
+        weights = _upsample_layer_weights(
+            weights, sample_resolution, resolution
+        )
+        full_cell_en = (
+            cell_en
+            if sample_resolution == resolution
+            else _leaf_tile_cell_centers(
                 frame,
                 fid,
                 leaf_u,
@@ -562,53 +730,53 @@ def build_tile_data(
                 lod_num,
                 resolution_power,
                 cube_face_basis,
-                sample_resolution_power,
             )
-            local_region = _local_region_for_cells(
-                region,
-                cell_en,
-                local_region_margin,
-            )
-            local_meshes = _meshes_overlapping_cells(mesh_bounds, cell_en)
-            weights = _build_layer_weight_tile(
-                local_region, local_meshes, cell_en
-            )
-            weights = _upsample_layer_weights(
-                weights, sample_resolution, resolution
-            )
-            if sample_resolution != resolution:
-                hard_cell_en = _leaf_tile_cell_centers(
-                    frame,
-                    fid,
-                    leaf_u,
-                    leaf_v,
-                    lod_num,
-                    resolution_power,
-                    cube_face_basis,
-                    hard_resolution_power,
-                )
-                full_region = _local_region_for_cells(
-                    region,
-                    hard_cell_en,
-                    local_region_margin,
-                )
-                weights = _restore_hard_layer_masks(
-                    weights,
-                    full_region,
-                    hard_cell_en,
-                    hard_resolution,
-                    resolution,
-                )
-            tiles.append(
-                TileData(
-                    fid=fid,
-                    lod=leaf_lod,
-                    u_idx=leaf_u,
-                    v_idx=leaf_v,
-                    weights=weights,
-                )
-            )
-    return tiles
+        )
+        return _LeafGround(weights, full_cell_en, self.fields, [])
+
+    def _tile(
+        self,
+        leaf_uv: tuple[int, int],
+        ground: _LeafGround,
+        leaf: LeafFields,
+        weights: np.ndarray,
+        relief: np.ndarray,
+        points: tuple[np.ndarray, np.ndarray],
+    ) -> TileData:
+        leaf_u, leaf_v = leaf_uv
+        resolution = 1 << self.tile.resolution_power
+        # Columns run u fastest; the height map is indexed (u, v).
+        height = relief + leaf.embankment.astype(np.float32)
+        x = points[0]
+        water_cells = encode_water(
+            leaf.flow,
+            water_depth(leaf.water),
+            ground.cells,
+            resolution,
+            x[1] - x[0],
+        )
+        return TileData(
+            fid=self.tile.fid,
+            lod=self.tile.lod_num - 1,
+            u_idx=leaf_u,
+            v_idx=leaf_v,
+            weights=weights,
+            height=np.asfortranarray(height.reshape(resolution, resolution).T),
+            water=water_cells if water_cells.size else None,
+            meshes=ground.road_meshes,
+        )
+
+
+@dataclass
+class _LeafGround:
+    """A leaf's layer weights before its clearings and pockets grow and roads
+    and water are painted, its cell
+    centers, the fields it is painted from and its road meshes."""
+
+    weights: np.ndarray
+    cells: np.ndarray
+    fields: SurfaceFields
+    road_meshes: list[PlacedMesh]
 
 
 semantic_region_weights = _semantic_region_weights

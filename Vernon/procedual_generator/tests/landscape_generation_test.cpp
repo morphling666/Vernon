@@ -153,7 +153,7 @@ TEST(LandscapeGenerationTest, DenseLayerWeightTileWritesCompleteLeafTileWeights)
     weights(static_cast<u32>(TerrainLayerKind::Dirt), k_dense_tile_pavement_col) = 0;
 
     std::unordered_map<u32, std::unordered_set<TerrainTileId>> indices;
-    planet.assignTileData(0, utils::QuadNodeIndex{2, 0, 0}, weights, Eigen::MatrixXf{}, indices);
+    planet.assignTileData(0, utils::QuadNodeIndex{2, 0, 0}, weights, Eigen::MatrixXf{}, {}, indices);
 
     ASSERT_EQ(indices[0].size(), 1);
     const TerrainTile &tile = planet.getLandscape(0)->loadTile(utils::QuadNodeIndex{2, 0, 0});
@@ -246,6 +246,38 @@ TEST(LandscapeGenerationTest, TerrainTileSerializationPreservesLayerWeights) {
     EXPECT_EQ(restored.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), dirt_col), k_test_dirt_default_weight);
     EXPECT_EQ(restored.layer_weight(static_cast<u32>(TerrainLayerKind::Water), water_col), k_test_dirt_default_weight);
     EXPECT_EQ(restored.layer_weight(static_cast<u32>(TerrainLayerKind::Dirt), water_col), 0);
+    EXPECT_EQ(restored.water.size(), 0);
+}
+
+TEST(LandscapeGenerationTest, TerrainTileSerializationRoundTripsWaterAndLoadsTilesWithout) {
+    constexpr u32 resolution = 2;
+    TerrainTile tile;
+    tile.version = 3;
+    tile.height_map = Eigen::MatrixXf::Zero(resolution, resolution);
+    tile.layer_weight = Eigen::MatrixX<u8>::Zero(terrain_layer_num, resolution * resolution);
+    tile.field_ids.insert(7);
+    tile.water = Eigen::MatrixX<u8>::Constant(terrain_water_channels, resolution * resolution, terrain_still_flow);
+    tile.water(0, 1) = 255;
+    tile.water(1, 3) = 1;
+    tile.water(2, 2) = 40;
+
+    BinarySerializer serializer;
+    serializer << tile;
+    BinaryDeserializer deserializer(serializer.str());
+    TerrainTile restored;
+    deserializer >> restored;
+    EXPECT_EQ(restored.water, tile.water);
+    EXPECT_EQ(restored.field_ids, tile.field_ids);
+
+    // A tile baked before water data ends at its field ids.
+    BinarySerializer old;
+    old << tile.version << tile.height_map << tile.layer_weight << tile.meshes << tile.field_ids;
+    BinaryDeserializer old_reader(old.str());
+    TerrainTile old_tile;
+    old_reader >> old_tile;
+    EXPECT_EQ(old_tile.version, tile.version);
+    EXPECT_EQ(old_tile.field_ids, tile.field_ids);
+    EXPECT_EQ(old_tile.water.size(), 0);
 }
 
 TEST(LandscapeGenerationTest, TerrainTileSerializationRoundTripsMeshLabelsAndFieldIds) {
@@ -507,6 +539,44 @@ TEST(LandscapeGenerationTest, BakeAncestorsAveragesLeafQuadrantIntoParentCell) {
     // says all 4 children are unchanged since the prior bake.
     auto rebaked = landscape->bakeAncestors(visible);
     EXPECT_TRUE(rebaked.empty());
+    fs::remove_all(scratch_root);
+}
+
+TEST(LandscapeGenerationTest, BakeAncestorsTreatsFallbackLeavesAsUnobserved) {
+    constexpr f64 earth_radius = 6371000.0;
+    namespace fs = std::filesystem;
+    const fs::path scratch_root = fs::temp_directory_path() / "vernon_bake_ancestors_fallback_leaf_test";
+    fs::remove_all(scratch_root);
+    fs::create_directories(scratch_root);
+    Planet planet(earth_radius, 3, 2, scratch_root);
+    auto *landscape = planet.getLandscape(0);
+    ASSERT_NE(landscape, nullptr);
+
+    constexpr u32 k_leaf_res = 4;
+    constexpr f32 k_height = 7.0F;
+    std::unordered_map<std::pair<u32, u32>, TerrainCell> cells;
+    for (u32 v = 0; v < k_leaf_res; ++v) {
+        for (u32 u = 0; u < k_leaf_res; ++u) {
+            TerrainCell cell;
+            cell.first.emplace_back(TerrainSurfaceCell{k_height, 1.0F, TerrainLayerKind::Grass});
+            cells.emplace(std::pair<u32, u32>{u, v}, std::move(cell));
+        }
+    }
+    std::unordered_set<TerrainTileId> indices;
+    landscape->fromTerrainCells(cells, indices);
+    landscape->inferTouchedTerrainTiles(indices);
+    // A leaf nothing observed, as the runtime generates it on a miss: noise heights and zero confidence.
+    const TerrainTile &fallback = landscape->loadTile(utils::QuadNodeIndex{2, 0, 1});
+    ASSERT_EQ(fallback.confidence.rows(), static_cast<Eigen::Index>(k_leaf_res));
+    ASSERT_EQ(fallback.confidence.cols(), static_cast<Eigen::Index>(k_leaf_res));
+    ASSERT_EQ(fallback.confidence.maxCoeff(), 0.0F);
+
+    const auto baked = landscape->bakeAncestors({utils::QuadNodeIndex{1, 0, 0}});
+    ASSERT_EQ(baked.size(), 1U);
+    const TerrainTile &parent = landscape->loadTile(utils::QuadNodeIndex{1, 0, 0});
+    EXPECT_FLOAT_EQ(parent.height_map(0, 0), k_height);
+    // The fallback's quadrant is filled from the observed one rather than its noise.
+    EXPECT_FLOAT_EQ(parent.height_map(0, 1), k_height);
     fs::remove_all(scratch_root);
 }
 

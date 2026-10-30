@@ -142,7 +142,8 @@ void PyPlanet::addSpawnField(
 
 void PyPlanet::assignTileData(u32 fid, u32 lod, u32 u_idx, u32 v_idx,
                               const Eigen::Ref<const Eigen::MatrixX<u8>> &weights,
-                              const Eigen::Ref<const Eigen::MatrixXf> &height) {
+                              const Eigen::Ref<const Eigen::MatrixXf> &height,
+                              const Eigen::Ref<const Eigen::MatrixX<u8>> &water) {
     u32 resolution = 1U << planet_.resolutionPower();
     if (weights.rows() != terrain_layer_num || weights.cols() != resolution * resolution) {
         std::cout << "Warning: PyPlanet::assignTileData expects weights shape (terrain_layer_num, resolution^2)\n";
@@ -152,8 +153,12 @@ void PyPlanet::assignTileData(u32 fid, u32 lod, u32 u_idx, u32 v_idx,
         std::cout << "Warning: PyPlanet::assignTileData expects height shape (resolution, resolution) or empty\n";
         return;
     }
-    tile_data_.emplace_back(
-        TileData{fid, utils::QuadNodeIndex{lod, u_idx, v_idx}, Eigen::MatrixX<u8>(weights), Eigen::MatrixXf(height)});
+    if (water.size() != 0 && (water.rows() != terrain_water_channels || water.cols() != resolution * resolution)) {
+        std::cout << "Warning: PyPlanet::assignTileData expects water shape (3, resolution^2) or empty\n";
+        return;
+    }
+    tile_data_.emplace_back(TileData{fid, utils::QuadNodeIndex{lod, u_idx, v_idx}, Eigen::MatrixX<u8>(weights),
+                                     Eigen::MatrixXf(height), Eigen::MatrixX<u8>(water)});
 }
 
 std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commit(f64 lat, f64 lon, f64 alt) {
@@ -231,7 +236,7 @@ std::vector<std::tuple<u32, u32, u32, u32>> PyPlanet::commitImpl(const GlobalPos
     log_phase("fromTerrainCells");
 
     for (const auto &tile : tile_data_) {
-        planet_.assignTileData(tile.fid, tile.index, tile.weights, tile.height, fid_to_indices);
+        planet_.assignTileData(tile.fid, tile.index, tile.weights, tile.height, tile.water, fid_to_indices);
     }
     log_phase("tileData");
 

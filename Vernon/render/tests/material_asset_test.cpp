@@ -111,11 +111,14 @@ TEST(MaterialAssetTest, WrittenJsonParsesBackIntoTheSameAsset) {
 TEST(MaterialAssetTest, ProgramIdsMatchTheCooker) {
     EXPECT_EQ(materialProgramId(MaterialContext::Forward, default_lit_surface).string(),
               "programs/materials/forward/frontend/python/engine/render/shader/surfaces/DefaultLitSurface");
-    EXPECT_EQ(materialProgramId(MaterialContext::Depth, default_lit_surface).string(), "programs/materials/depth");
+    EXPECT_EQ(materialProgramId(MaterialContext::Depth, default_lit_surface).string(),
+              "programs/materials/depth/frontend/python/engine/render/shader/surfaces/DefaultLitSurface");
+    EXPECT_EQ(passProgramId(MaterialContext::Depth).string(), "programs/materials/depth");
+    EXPECT_EQ(passProgramId(MaterialContext::Shadow).string(), "programs/materials/shadow");
     EXPECT_EQ(requiredContexts(MaterialBlend::Opaque),
               (std::vector<MaterialContext>{MaterialContext::Depth, MaterialContext::Forward}));
-    EXPECT_EQ(materialProgramId(MaterialContext::MaskedDepth, default_lit_surface).string(),
-              "programs/materials/masked_depth");
+    EXPECT_EQ(materialProgramId(MaterialContext::MaskedShadow, default_lit_surface).string(),
+              "programs/materials/masked_shadow/frontend/python/engine/render/shader/surfaces/DefaultLitSurface");
     EXPECT_EQ(requiredContexts(MaterialBlend::Masked),
               (std::vector<MaterialContext>{MaterialContext::MaskedDepth, MaterialContext::Forward}));
     EXPECT_EQ(requiredContexts(MaterialBlend::Translucent), std::vector<MaterialContext>{MaterialContext::Translucent});
@@ -166,7 +169,7 @@ TEST_F(MaterialProgramTest, BuiltinMaterialsBindEveryRequiredProgram) {
                                                         {"materials/default_lit_translucent", 5},
                                                         {"materials/unlit", 1},
                                                         {"materials/unlit_translucent", 1},
-                                                        {"materials/terrain", 1}}}) {
+                                                        {"materials/terrain", 2}}}) {
         const asset::AssetHandle<Material> material = builtin(id);
         for (const GeometryKindId kind : {staticMeshKind(), skinnedMeshKind(), terrainKind()}) {
             const GeometryIdentity geometry = geometryIdentity(kind);
@@ -175,9 +178,6 @@ TEST_F(MaterialProgramTest, BuiltinMaterialsBindEveryRequiredProgram) {
                              std::string(geometry.geometry));
                 auto program = resolveMaterialProgram(context, *material, geometry);
                 ASSERT_TRUE(program) << program.unwrap_err();
-                if (!contextReadsSurface(context)) {
-                    continue;
-                }
                 auto compiled = MaterialBindings::compile(*program.unwrap(), material->parameters());
                 ASSERT_TRUE(compiled) << compiled.unwrap_err();
                 EXPECT_EQ(compiled.unwrap().values().size(), 1U);
@@ -312,6 +312,35 @@ TEST_F(MaterialProgramTest, LitMaterialsDeriveFromTheBuiltinLitMaterials) {
     ASSERT_TRUE(translucent) << translucent.unwrap_err();
     EXPECT_EQ(translucent.unwrap().material().id().string(), "materials/default_lit_translucent");
     desc.blend = MaterialBlend::Additive;
+    EXPECT_FALSE(makeLitMaterial(desc));
+}
+
+TEST_F(MaterialProgramTest, LitMaterialsDeriveFromANamedParentWithTheLitParameters) {
+    LitMaterialDesc desc;
+    desc.base_color = {0.5F, 0.75F, 0.25F, 1.0F};
+    desc.blend = MaterialBlend::Masked;
+    desc.parent = asset::AssetId("materials/foliage_leaves");
+    auto leaves = makeLitMaterial(desc);
+    ASSERT_TRUE(leaves) << leaves.unwrap_err();
+    const Material &material = leaves.unwrap().material();
+    EXPECT_EQ(material.blend(), MaterialBlend::Masked);
+    EXPECT_EQ(material.surface(), "frontend.python.engine.render.shader.surfaces:FoliageSurface");
+    EXPECT_GT(material.maxVertexOffset(), 0.0);
+    EXPECT_EQ(leaves.unwrap().parameters()["params"]["base_color"], nlohmann::json({0.5, 0.75, 0.25, 1.0}));
+    EXPECT_TRUE(leaves.unwrap().parameters().contains("wind"));
+    auto compiled = MaterialBindings::compile(*forward(material), leaves.unwrap().parameters());
+    EXPECT_TRUE(compiled) << compiled.unwrap_err();
+
+    desc.parent = none;
+    auto lit = makeLitMaterial(desc);
+    ASSERT_TRUE(lit) << lit.unwrap_err();
+    EXPECT_NE(lit.unwrap().material().id().string(), material.id().string());
+
+    desc.blend = MaterialBlend::Translucent;
+    desc.parent = asset::AssetId("materials/foliage_leaves");
+    EXPECT_FALSE(makeLitMaterial(desc));
+    desc.blend = MaterialBlend::Opaque;
+    desc.parent = asset::AssetId("materials/unlit");
     EXPECT_FALSE(makeLitMaterial(desc));
 }
 

@@ -534,6 +534,48 @@
       "symbol": "vernon_engine_v0_import_model"
     },
     {
+      "doc": "The part of the prefab instance at path, the names down its ownership from the instance joined by '/', such as \"tree_round/leaves/leaves\" for the renderer of a kit tree's leaves node; a record by its first use, such as \"tree_round/leaves/leaves:material0\". None if no part has it.",
+      "effects": "read",
+      "name": "prefab_part",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "instance",
+          "type": "Entity"
+        },
+        {
+          "name": "path",
+          "type": "Str"
+        }
+      ],
+      "result": "Entity",
+      "symbol": "vernon_engine_v0_prefab_part"
+    },
+    {
+      "doc": "Draws the material record with an instance deriving from its own, parameters, a JSON object, merged over its parameters: a lit material's {\"params\": {\"base_color\": [r, g, b, a]}} recolors it (linear, times its color map and vertex colors). Every renderer drawing the record changes; each prefab instance has records of its own. Scene files do not save it.",
+      "effects": "write",
+      "name": "material_override",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "material",
+          "type": "Entity"
+        },
+        {
+          "name": "parameters",
+          "type": "Str"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_material_override"
+    },
+    {
       "doc": "Writes the world's entities, but those tagged Transient and what they own, with their saved components to the scene file at path.",
       "effects": "io",
       "name": "scene_save",
@@ -623,6 +665,23 @@
       "symbol": "vernon_engine_v0_viewport_resize"
     },
     {
+      "doc": "Grades and fogs the frames rendered from now on; a viewport starts with no fog, bloom or grading.",
+      "effects": "io",
+      "name": "viewport_set_look",
+      "params": [
+        {
+          "name": "viewport",
+          "type": "Viewport"
+        },
+        {
+          "name": "look",
+          "type": "ViewportLook"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_viewport_set_look"
+    },
+    {
       "doc": "The display's size.",
       "effects": "read",
       "name": "viewport_extent",
@@ -672,6 +731,23 @@
       ],
       "result": "Entity",
       "symbol": "vernon_engine_v0_viewport_pick"
+    },
+    {
+      "doc": "Writes the last rendered frame's display to the image file at path, its format by the path's extension. Waits for that frame.",
+      "effects": "io",
+      "name": "viewport_capture",
+      "params": [
+        {
+          "name": "viewport",
+          "type": "Viewport"
+        },
+        {
+          "name": "path",
+          "type": "Str"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_viewport_capture"
     },
     {
       "doc": "A terrain drawing the entity's PlanetTerrain or Landscape, with the \"materials/terrain\" asset; draws no tile before an update. Needs the asset service an application starts.",
@@ -731,6 +807,31 @@
       ],
       "result": "f64",
       "symbol": "vernon_engine_v0_terrain_ground_height"
+    },
+    {
+      "doc": "The height in the entity's space of the highest walkable surface below its point (east, north) no higher than below: a bridge deck standing there, or else the terrain; for a planet, an error before the first update.",
+      "effects": "read",
+      "name": "terrain_surface_height",
+      "params": [
+        {
+          "name": "terrain",
+          "type": "Terrain"
+        },
+        {
+          "name": "east",
+          "type": "f64"
+        },
+        {
+          "name": "north",
+          "type": "f64"
+        },
+        {
+          "name": "below",
+          "type": "f64"
+        }
+      ],
+      "result": "f64",
+      "symbol": "vernon_engine_v0_terrain_surface_height"
     },
     {
       "doc": "The animator of instance, a prefab instance import_model made or a scene file loaded, its model's clips bound to its skeletons by joint name. Needs the asset service an application starts.",
@@ -2020,7 +2121,7 @@
       "within": null
     }
   ],
-  "schema_hash": "9d03fd7c14e9e04aab8ff044f4637aa10644525ca8b39b2512b1c242309bc467",
+  "schema_hash": "69293eb0dc740b5f4aa296fc28a9c302e009f36798047ea8baf2e9de3d984c87",
   "structs": [
     {
       "align": 8,
@@ -2085,6 +2186,62 @@
       ],
       "name": "Extent",
       "size": 8
+    },
+    {
+      "align": 4,
+      "doc": "How a viewport grades its frames and hazes distant surfaces.",
+      "fields": [
+        {
+          "doc": "Stops added to the fixed exposure; positive brightens.",
+          "name": "exposure_compensation",
+          "offset": 0,
+          "type": "f32"
+        },
+        {
+          "doc": "The bloom's share of the displayed color, in [0, 1].",
+          "name": "bloom",
+          "offset": 4,
+          "type": "f32"
+        },
+        {
+          "doc": "The power the tone curve's output is raised to; 1 keeps it, and higher deepens shadows and midtones.",
+          "name": "contrast",
+          "offset": 8,
+          "type": "f32"
+        },
+        {
+          "doc": "Scales chroma after the tone curve; 1 keeps it.",
+          "name": "saturation",
+          "offset": 12,
+          "type": "f32"
+        },
+        {
+          "doc": "Extinction per meter at fog_height; 0 disables the fog.",
+          "name": "fog_density",
+          "offset": 16,
+          "type": "f32"
+        },
+        {
+          "doc": "Per meter: the density divides by e every 1 / fog_falloff meters higher; positive.",
+          "name": "fog_falloff",
+          "offset": 20,
+          "type": "f32"
+        },
+        {
+          "doc": "Along fog_up, in world meters.",
+          "name": "fog_height",
+          "offset": 24,
+          "type": "f32"
+        },
+        {
+          "doc": "The world's up, along which the fog thins.",
+          "name": "fog_up",
+          "offset": 28,
+          "type": "Vec3f"
+        }
+      ],
+      "name": "ViewportLook",
+      "size": 40
     },
     {
       "align": 8,

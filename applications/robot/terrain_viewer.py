@@ -7,12 +7,12 @@ import numpy as np
 from engine import api
 from engine.application import Application
 from engine.location.osm_gis import GlobalPosition
-from engine.scene.scene import SceneSystem
 
 from planet_walker import (
     BAKED_LATITUDE,
     BAKED_LONGITUDE,
     TERRAIN_DATA,
+    outdoor_scene,
     reselect,
     spawn_terrain,
 )
@@ -24,7 +24,7 @@ class TerrainViewer(Application):
     ) -> None:
         super().__init__()
         self.add_ui("TerrainViewer")
-        self._scene = SceneSystem(self._ui)
+        self._scene = outdoor_scene(self._ui)
         # The scene is in the anchor's east-north-up frame, so +z is up.
         self._scene.set_camera(
             eye, np.zeros(3), np.array([0.0, 0.0, 1.0]), far=20000.0

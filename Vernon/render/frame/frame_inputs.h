@@ -14,10 +14,23 @@ namespace vernon::render {
 /// surfaces and hazes them with distance; `None` leaves the clear color.
 enum class SkyKind : u8 { None, CubeMap, Atmosphere };
 
+/// Exponential height fog over a CubeMap sky's opaque surfaces, in the sky's horizon color (design.md, "Height fog").
+struct FrameFog {
+    /// Extinction per meter at `height`; 0 draws no fog.
+    f32 density{0.0F};
+    /// Per meter: the density divides by e every 1 / falloff meters up; positive.
+    f32 falloff{0.02F};
+    /// World meters along `up`.
+    f32 height{0.0F};
+    /// Unit world up.
+    Eigen::Vector3f up{Eigen::Vector3f::UnitY()};
+};
+
 /// The per-frame inputs of the settings' sky; each kind reads only its own.
 struct FrameSky {
     /// Radiance in the scene's units; required while the sky is CubeMap.
     TextureCubeMap cube_map;
+    FrameFog fog;
     AtmosphereParameters atmosphere;
     /// The planet's center in world meters, so the default puts the origin on the surface.
     Eigen::Vector3d planet_center{0.0, -6360.0e3, 0.0};
@@ -32,6 +45,9 @@ struct FrameLighting {
     /// transmittance toward the sun at the camera's height (design.md, "Atmosphere").
     Eigen::Vector3f radiance{Eigen::Vector3f::Zero()};
     Eigen::Vector3f ambient{Eigen::Vector3f::Zero()};
+    /// Scales the light the sky's cube map casts on surfaces, diffuse and reflected (design.md, "Sky light"); 0 leaves
+    /// `ambient` the only indirect light. A frame without a cube map in `sky` casts none.
+    f32 sky_light{0.0F};
     FrameShadows shadows;
     FrameSky sky;
 };
@@ -62,6 +78,10 @@ struct FramePost {
     FrameExposure exposure;
     /// The bloom's share of the displayed color, in [0, 1].
     f32 bloom_intensity{0.04F};
+    /// The grading look in AgX's display space (design.md, "Post-processing"): the tone curve's output is raised to
+    /// `contrast`, positive, then its chroma scaled by `saturation`, non-negative; 1 keeps the base look.
+    f32 contrast{1.0F};
+    f32 saturation{1.0F};
     /// Seconds since the previous frame, which the Auto exposure adapts over; 0 holds the adapted exposure.
     f32 delta_seconds{0.0F};
 };

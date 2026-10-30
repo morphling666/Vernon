@@ -134,7 +134,8 @@ Result<std::unique_ptr<FrameGraph>, std::string> FrameGraph::compile(const Frame
     auto state = std::make_unique<State>();
     state->sky = settings.sky;
     state->tier = tier;
-    state->scene = std::make_shared<ScenePasses>(scene, geometry, materials, settings.shadows);
+    state->scene =
+        std::make_shared<ScenePasses>(scene, geometry, materials, settings.shadows, settings.sky == SkyKind::CubeMap);
     std::vector<std::shared_ptr<FrameFeature>> features{state->scene};
     if (settings.sky != SkyKind::None) {
         features.push_back(std::make_shared<SkyPasses>(settings.sky, tier));

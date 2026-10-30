@@ -207,3 +207,52 @@ physics module's `.vcollider` and `.vbody`, motors and physics materials use
 them without
 depending on scene, and the version lives per type, so changing the model
 encoding does not invalidate physics artifacts.
+
+## Terrain prop kit (applications/robot/props_kit)
+
+Terrain props are procedural Blender scripts, not hand-made or AI-made meshes,
+so one palette and one set of shape rules keep the art style consistent
+(Scarlet/Violet-like: soft, saturated, rounded, no outlines), and each GLB is
+tens of KiB instead of tens of MiB. Build them headlessly:
+`blender --background --factory-startup --python nature.py -- [names] [--preview]`
+(likewise `decorations.py`); output goes to `assets/props/meshes/kit/`, which
+is gitignored, so the scripts are the source.
+
+- Authored in meters, pivot on the ground (at the footprint center, or at the
+  post of one-sided props), front toward -Y in Blender, i.e. glTF +Z after the
+  Y-up export, which is the heading `PlanetActor` gives a site.
+- Color is linear `COLOR_0` multiplying a white base color; there are no
+  textures, and one material per surface response (roughness, emission).
+  Foliage is painted with height, outward-facing and sky-facing terms, which
+  stand in for AO and keep crowns readable at a distance.
+- Organic bodies are blobs fused by voxel remesh, smoothed, then decimated
+  to a per-asset triangle budget (small props under 1k).
+- Trees (`trees.py`) are SpeedTree-like, not blobs: a recursive skeleton after
+  Weber & Penn, "Creation and Rendering of Realistic Trees" (SIGGRAPH 1995):
+  children in phyllotaxis (137.5°) or whorls, a down angle, length from a
+  crown envelope (spherical, conical), per-segment random bend and tropism.
+  It carries 300–1000 leaf-cluster cards, cut by a generated neutral texture
+  (broadleaf fan, conifer spray) that the vertex colors tint. Each card is
+  two faces rather than a double-sided material, since the engine culls back
+  faces; both share shading normals bent 60–75% toward the crown's bounding
+  ellipsoid, so the canopy lights as one soft volume with a leafy outline.
+  An opaque core inside the crown was tried and dropped: it showed through
+  as a smooth blob; cards on the main branches fill the core instead.
+- Blender's exporter does not infer `MASK` from a texture's alpha, so
+  `kit.export_glb` writes `alphaMode`/`alphaCutoff` into the GLB's JSON.
+  Cycles renders the cards' back faces black (their normals face away), so
+  foliage is previewed in the engine: `terrain_shot.py --views kit --kit <names>`.
+- Leaf color is a material parameter, not baked: leaf vertex colors are a
+  neutral light/shade ramp, the hue is the Leaves material's
+  `baseColorFactor` (also patched in by `export_glb`), and the leaves are a
+  separate glTF node `leaves`, so one model recolors without touching bark.
+  `PlanetActor` gives a label a list of sRGB `leaf_tints` and picks one per
+  site by a hash of cell and site index; each tint is a mesh variant whose
+  `leaves` materials are `deriveMaterials` records (meshes and other
+  materials shared), cached per label and tint. Scripts recolor any spawned
+  model with `prefab_part(instance, "<root>/leaves/leaves:material0")` and
+  `material_override` (`terrain_shot.py --leaf-tint R G B`).
+- Baked tiles store placement labels, so `planet_actor.cpp` maps each label
+  to a kit file with a standard extent of 0 (authored scale); product meshes
+  keep normalization to a per-label extent. Kit sizes match the old standard
+  extents, so baked `size_scale`s still give plausible sizes.

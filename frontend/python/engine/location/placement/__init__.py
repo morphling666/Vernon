@@ -1,4 +1,5 @@
 from engine.location.placement.config import *  # noqa: F403
+from engine.location.placement.dressing import *  # noqa: F403
 from engine.location.placement.footprint import *  # noqa: F403
 from engine.location.placement.geometry import *  # noqa: F403
 from engine.location.placement.geometry import (

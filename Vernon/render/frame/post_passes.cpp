@@ -45,6 +45,9 @@ Result<Unit, std::string> validatePost(const FramePost &post) {
     if (!inUnitRange(post.bloom_intensity)) {
         return Err("bloom intensity must lie in [0, 1]");
     }
+    if (!(post.contrast > 0.0F && post.saturation >= 0.0F && finite({post.contrast, post.saturation}))) {
+        return Err("the look's contrast must be positive and its saturation non-negative, both finite");
+    }
     return Ok(unit);
 }
 
@@ -127,6 +130,8 @@ Result<Unit, std::string> PostPasses::prepare(RenderGraph &graph, const FrameInp
     const FrameExposure &exposure = post.exposure;
     auto values = setStruct(graph, {exposure_, display_}, "post",
                             {{"bloom_intensity", {post.bloom_intensity}},
+                             {"contrast", {post.contrast}},
+                             {"saturation", {post.saturation}},
                              {"auto_exposure", {exposure.mode == ExposureMode::Auto ? 1.0 : 0.0}},
                              {"exposure_compensation", {exposure.compensation}},
                              {"fixed_ev100", {exposure.fixed_ev100}},

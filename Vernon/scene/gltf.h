@@ -87,6 +87,8 @@ struct GLTFMaterial {
     AlphaModeType alphaMode{OPAQUE_MODE};
     float alphaCutoff{0.5};
     bool doubleSided{false};
+    // extras.vernon_material: the engine material the import derives this one from; empty for the default.
+    std::string vernonMaterial;
     // KHR extensions
     ClearcoatInfo clearcoat;
     TransmissionInfo transmission;

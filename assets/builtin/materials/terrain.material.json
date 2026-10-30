@@ -11,7 +11,16 @@
       "roughness": 0.9
     },
     "layers": "textures/landscape/layers",
+    "water_normals": "textures/landscape/water_normal",
     "layer_sampler": {
+      "address_u": "repeat",
+      "address_v": "repeat",
+      "min_filter": "linear",
+      "mag_filter": "linear",
+      "mipmap_mode": "linear",
+      "max_anisotropy": 1.0
+    },
+    "water_sampler": {
       "address_u": "repeat",
       "address_v": "repeat",
       "min_filter": "linear",

@@ -5,6 +5,7 @@ from __future__ import annotations
 import vernon_dsl as vd
 
 from .common import PI, xyz
+from .sky_light import environment_brdf, sky_irradiance, sky_reflection
 from .surface import Lighting
 
 INV_PI = 1.0 / PI
@@ -25,7 +26,12 @@ class DefaultLit:
 
     @vd.func
     def shade(
-        self, lighting: Lighting, view_direction: vd.Vector[vd.f32, 3]
+        self,
+        lighting: Lighting,
+        view_direction: vd.Vector[vd.f32, 3],
+        irradiance: vd.Texture["2d", vd.f32],  # noqa: F722
+        environment: vd.Texture["cube", vd.f32],  # noqa: F821
+        environment_sampler: vd.Sampler,
     ) -> vd.Vector[vd.f32, 4]:
         n = self.normal
         v = view_direction
@@ -60,7 +66,19 @@ class DefaultLit:
             * INV_PI
         )
         direct = (diffuse + specular) * xyz(lighting.radiance) * n_dot_l
-        ambient = xyz(lighting.ambient) * self.base_color * self.occlusion
+        diffuse_color = self.base_color * (1.0 - self.metallic)
+        sky_diffuse = sky_irradiance(irradiance, n) * diffuse_color * INV_PI
+        reflected = n * (2.0 * vd.dot(n, v)) - v
+        sky_specular = sky_reflection(
+            environment,
+            environment_sampler,
+            lighting.environment,
+            reflected,
+            self.roughness,
+        ) * environment_brdf(f0, self.roughness, n_dot_v)
+        ambient = (
+            xyz(lighting.ambient) * self.base_color + sky_diffuse + sky_specular
+        ) * self.occlusion
         return vd.Vector([direct + ambient + self.emissive, self.opacity])
 
 
@@ -71,6 +89,11 @@ class Unlit:
 
     @vd.func
     def shade(
-        self, lighting: Lighting, view_direction: vd.Vector[vd.f32, 3]
+        self,
+        lighting: Lighting,
+        view_direction: vd.Vector[vd.f32, 3],
+        irradiance: vd.Texture["2d", vd.f32],  # noqa: F722
+        environment: vd.Texture["cube", vd.f32],  # noqa: F821
+        environment_sampler: vd.Sampler,
     ) -> vd.Vector[vd.f32, 4]:
         return vd.Vector([self.color, self.opacity])

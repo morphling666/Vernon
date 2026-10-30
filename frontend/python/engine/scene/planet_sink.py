@@ -17,6 +17,7 @@ import numpy as np
 from engine.location.local_frame import LocalFrame
 from engine.location.osm_gis import GISFeature
 from engine.location.placement import (
+    Dressing,
     MeshFootprint,
     PlacedMesh,
     PlacementConfig,
@@ -91,7 +92,12 @@ class PlanetSink:
         config: PlacementConfig | None = None,
         encode: PayloadEncoder = encode_registered,
         manifest_path: Path | None = None,
+        context: Sequence[GISFeature] = (),
+        dressing: Dressing | None = None,
     ):
+        """`context` are the neighbouring partitions' features, whose roads
+        the road network sees so roads meet across the seams. `dressing`
+        defaults to `Dressing(config)`."""
         if domain.radius_m != planet.radius:
             raise ValueError(
                 f"domain radius {domain.radius_m} != planet radius "
@@ -100,7 +106,9 @@ class PlanetSink:
         self.planet = planet
         self.domain = domain
         self.features = features
+        self.context = context
         self.config = config
+        self.dressing = dressing
         self.encode = encode
         self.manifest_path = manifest_path
         self.meshes: list[MeshInstance] = []
@@ -181,6 +189,8 @@ class PlanetSink:
             self.config,
             structures=structures,
             reserved=self.footprints(partition),
+            context=self.context,
+            dressing=self.dressing,
         )
         if self.manifest_path is not None:
             # Repeating a commit into one storage dir can crash the native

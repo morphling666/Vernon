@@ -152,6 +152,7 @@ void TerrainTile::serialize(BinarySerializer &serialier) const {
     serialier << layer_weight;
     serialier << meshes;
     serialier << field_ids;
+    serialier << water;
 }
 
 void TerrainTile::deserialize(BinaryDeserializer &deserializer) {
@@ -160,6 +161,10 @@ void TerrainTile::deserialize(BinaryDeserializer &deserializer) {
     deserializer >> layer_weight;
     deserializer >> meshes;
     deserializer >> field_ids;
+    water.resize(0, 0);
+    if (deserializer.remaining() > 0) {
+        deserializer >> water;
+    }
 }
 
 Eigen::Vector3d GlobalPosition::gpsToUnit(f64 latitude, f64 longitude) {
@@ -534,12 +539,12 @@ Eigen::MatrixXf Planet::unbakedHeights(u32 resolution) const {
 }
 
 void Planet::assignTileData(u32 fid, const utils::QuadNodeIndex &index, const Eigen::MatrixX<u8> &weights,
-                            const Eigen::MatrixXf &height,
+                            const Eigen::MatrixXf &height, const Eigen::MatrixX<u8> &water,
                             std::unordered_map<u32, std::unordered_set<TerrainTileId>> &indices) {
     if (fid >= landscapes_.size()) {
         return;
     }
-    landscapes_.at(fid)->assignTileData(index, weights, height, indices[fid]);
+    landscapes_.at(fid)->assignTileData(index, weights, height, water, indices[fid]);
 }
 
 SpawnFieldId Planet::addSpawnField(u32 fid, const SpawnFieldMetaData &field,
@@ -582,6 +587,8 @@ u32 Planet::lodNum() const { return lod_num_; }
 u32 Planet::resolutionPower() const { return resolution_power_; }
 
 f64 Planet::radius() const { return radius_; }
+
+f64 Planet::getTileSize(u32 lod) const { return radius_ * (EIGEN_PI / 2.0) / static_cast<f64>(1ULL << lod); }
 
 bool Planet::exceedCapacity() const { return occupied_num_ > capacity_; }
 

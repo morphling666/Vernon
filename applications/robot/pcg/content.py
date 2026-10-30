@@ -78,10 +78,7 @@ class SitesContent:
 
 
 def load_sites(
-    world: World,
-    sites: Path = SITES,
-    *,
-    memo_dir: Path | None = None,
+    world: World, sites: Path = SITES, *, memo_dir: Path | None = None
 ) -> SitesContent:
     spec = load_site_specs(sites)
     check_content(spec)

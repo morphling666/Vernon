@@ -1,0 +1,16 @@
+{
+  "schema_version": 3,
+  "type": "texture",
+  "id": "textures/building/paving",
+  "dimension": "2d",
+  "usage": "color",
+  "source": "paving.png",
+  "streaming": "resident",
+  "sampler": {
+    "address_u": "repeat",
+    "address_v": "repeat",
+    "min_filter": "linear",
+    "mag_filter": "linear",
+    "mipmap_mode": "linear"
+  }
+}

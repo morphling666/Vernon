@@ -261,6 +261,57 @@ Result<SpawnedResources, std::string> spawnResources(world::World &world, const 
     return Ok(std::move(spawned));
 }
 
+Result<SpawnedResources, std::string> deriveMaterials(world::World &world, const PrefabAsset &prefab,
+                                                      const SpawnedResources &resources, std::string_view node,
+                                                      const nlohmann::json &overrides, world::Entity owner) {
+    if (owner.valid() && !world.alive(owner)) {
+        return Err("the owner " + world::describe(owner) + " of derived material records is not alive");
+    }
+    if (resources.material) {
+        return Err(std::string("resources drawing one material everywhere have no records per instance to derive"));
+    }
+    auto meshes = loadMeshes(prefab);
+    if (!meshes) {
+        return Err(std::move(meshes).unwrap_err());
+    }
+    std::set<std::string> drawn;
+    bool named = false;
+    for (const PrefabAsset::Node &candidate : prefab.nodes) {
+        if (candidate.name != node) {
+            continue;
+        }
+        named = true;
+        for (const PrefabAsset::Renderer &renderer : candidate.renderers) {
+            for (const auto &[slot, id] : slotMaterials(*meshes.unwrap().at(renderer.mesh.string()), renderer)) {
+                drawn.insert(id.string());
+            }
+        }
+    }
+    if (!named) {
+        return Err("the prefab has no node named '" + std::string(node) + "'");
+    }
+    SpawnedResources derived = resources;
+    for (const std::string &id : drawn) {
+        const auto record = resources.materials.find(id);
+        if (record == resources.materials.end()) {
+            return Err("material " + id + " has no record");
+        }
+        auto base = Material::cast(world, record->second);
+        if (!base) {
+            return Err(std::move(base).unwrap_err());
+        }
+        auto instance = render::material::deriveContent(*base.unwrap().instance(), overrides);
+        if (!instance) {
+            return Err(std::move(instance).unwrap_err());
+        }
+        derived.materials[id] =
+            Material::spawn(world, id, owner, std::make_shared<const MaterialInstance>(std::move(instance).unwrap()))
+                .expect("the owner is alive and the instance is not null")
+                .entity();
+    }
+    return Ok(std::move(derived));
+}
+
 std::vector<std::shared_ptr<Skeleton>> SpawnedPrefab::kinematicSkeletons() const {
     std::vector<std::shared_ptr<Skeleton>> kinematic;
     for (const SpawnedSkeleton &spawned : skeletons) {

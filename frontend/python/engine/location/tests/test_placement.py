@@ -50,10 +50,13 @@ from engine.location.placement import (
 )
 from engine.location.placement.footprint import (
     MeshFootprint,
+    MeshFootprintIndex,
+    _box_corners,
     can_place_mesh,
     register_mesh,
 )
 from engine.location.placement.policies import _try_region_mesh
+from engine.location.placement.roads import ROAD_ARCHETYPE
 
 _CONFIG_DIR = Path(__file__).resolve().parent.parent / "configs"
 
@@ -159,9 +162,11 @@ def _line(kind, osm_id, tags, pts):
 
 
 def _centers(result) -> np.ndarray:
-    if not result.meshes:
+    """Centers of every site placed off the roads, the road sites aside."""
+    placed = [m for m in result.meshes if m.archetype != ROAD_ARCHETYPE]
+    if not placed:
         return np.zeros((0, 2))
-    return np.array([[m.center[0], m.center[1]] for m in result.meshes])
+    return np.array([[m.center[0], m.center[1]] for m in placed])
 
 
 def _runtime_field(
@@ -238,29 +243,20 @@ def _assert_no_footprint_overlap(testcase, meshes):
 
 
 def _assert_footprints_inside_bounds(testcase, meshes, bounds):
+    # As can_place_mesh keeps them: a box by its corners, a disc by its radius.
     min_xy, max_xy = bounds
     for mesh in meshes:
         footprint = mesh_footprint(mesh)
-        testcase.assertGreaterEqual(
-            footprint.center[0] - footprint.radius,
-            min_xy[0],
-            mesh.label,
-        )
-        testcase.assertGreaterEqual(
-            footprint.center[1] - footprint.radius,
-            min_xy[1],
-            mesh.label,
-        )
-        testcase.assertLessEqual(
-            footprint.center[0] + footprint.radius,
-            max_xy[0],
-            mesh.label,
-        )
-        testcase.assertLessEqual(
-            footprint.center[1] + footprint.radius,
-            max_xy[1],
-            mesh.label,
-        )
+        if footprint.box_size is not None:
+            corners = _box_corners(footprint)
+            lo, hi = corners.min(axis=0), corners.max(axis=0)
+        else:
+            lo = footprint.center - footprint.radius
+            hi = footprint.center + footprint.radius
+        testcase.assertGreaterEqual(lo[0], min_xy[0], mesh.label)
+        testcase.assertGreaterEqual(lo[1], min_xy[1], mesh.label)
+        testcase.assertLessEqual(hi[0], max_xy[0], mesh.label)
+        testcase.assertLessEqual(hi[1], max_xy[1], mesh.label)
 
 
 class ScatterRegionTest(unittest.TestCase):
@@ -291,9 +287,10 @@ class ScatterRegionTest(unittest.TestCase):
         centers = _centers(result)
 
         self.assertGreater(centers.shape[0], 0)
-        # half width 3 m + default safety margin 1.5 m = 4.5 m clearance.
+        # Half width 3 m + 2 m sidewalk + default safety margin 1.5 m = 6.5 m
+        # clearance.
         dist_to_road = np.abs(centers[:, 1] - 50.0)
-        self.assertTrue(np.all(dist_to_road > 4.0))
+        self.assertTrue(np.all(dist_to_road > 6.0))
 
     def test_no_mesh_is_placed_inside_a_building(self):
         forest = _square_polygon(
@@ -374,7 +371,8 @@ class ScatterRegionTest(unittest.TestCase):
         )
         labels = {mesh.label for mesh in result.meshes}
 
-        self.assertIn("hedge_segment", labels)
+        # Fences and hedges run along house lots, not loose on the edge.
+        self.assertFalse({"hedge_segment", "low_fence_segment"} & labels)
         self.assertTrue({"tree_large_round_a", "tree_large_pine_b"} & labels)
         self.assertTrue({"grass_patch_b", "flower_yellow_single"} & labels)
         self.assertEqual(result.spawn_fields, [])
@@ -535,7 +533,15 @@ class ScatterRegionTest(unittest.TestCase):
             if r.kind == SemanticKind.RESIDENTIAL
         )
         rule = BOUNDARY_RULES[SemanticKind.RESIDENTIAL]
-        ctx = PlacementContext(region, PlacementConfig())
+        # A fenced edge: the default residential edge runs no segment meshes.
+        fenced = _write(
+            "boundary_themes:\n"
+            "  residential_edge:\n"
+            "    mesh_labels: [low_fence_segment, hedge_segment]\n"
+            "    field_labels: [grass_patch_b]\n",
+            ".yaml",
+        )
+        ctx = PlacementContext(region, PlacementConfig.load(theme_path=fenced))
 
         meshes, _ = rule.place(ctx, semantic)
         horizontal_edge_meshes = [
@@ -1179,7 +1185,9 @@ class ScatterRegionTest(unittest.TestCase):
             [(m.label, tuple(m.center), m.size_scale, m.yaw) for m in b.meshes],
         )
 
-    def test_residential_region_has_dense_trees_and_cottages(self):
+    def test_residential_region_has_dense_trees_and_houses_only_on_streets(
+        self,
+    ):
         residential = _square_polygon(
             "landuse",
             601,
@@ -1204,7 +1212,25 @@ class ScatterRegionTest(unittest.TestCase):
 
         self.assertGreaterEqual(len(result.meshes), 85)
         self.assertGreaterEqual(tree_count, 8)
-        self.assertGreaterEqual(labels.count("simple_cottage"), 5)
+        # Houses front streets (lots.py); a polygon with none has no houses.
+        houses = [
+            mesh for mesh in result.meshes if mesh.archetype == "building"
+        ]
+        self.assertEqual(len(houses), 0)
+        self.assertEqual(labels.count("simple_cottage"), 0)
+
+        street = _line(
+            "road",
+            602,
+            {"highway": "residential"},
+            [(-20.0, 80.0), (180.0, 80.0)],
+        )
+        houses = [
+            mesh
+            for mesh in scatter_region([residential, street], _FRAME).meshes
+            if mesh.archetype == "building"
+        ]
+        self.assertGreaterEqual(len(houses), 10)
 
     def test_park_region_has_many_tree_clusters(self):
         park = _square_polygon(
@@ -1593,6 +1619,35 @@ class DenseTileDataTest(unittest.TestCase):
             base[LAYER_KIND_PAVEMENT, 3],
         )
 
+    def test_vegetation_noise_shapes_green_ground_seamlessly_across_leaves(
+        self,
+    ):
+        from engine.location.placement.ground_kernels import vegetated
+        from engine.location.placement.noise import face_meters
+
+        resolution = 256
+        lawn = np.zeros((TERRAIN_LAYER_NUM, resolution * resolution), np.uint8)
+        lawn[LAYER_KIND_DIRT] = 35
+        lawn[LAYER_KIND_GRASS] = 220
+        lawn[:, :resolution] = 0
+        lawn[LAYER_KIND_WATER, :resolution] = 255
+
+        def shaped(leaf_u: int) -> np.ndarray:
+            x, y = face_meters(leaf_u, 56056, 17, 8, 6371000.0)
+            (out,) = vegetated([(lawn, x, y, 2)])
+            self.assertTrue(np.all(out.astype(int).sum(axis=0) == 255))
+            return out[LAYER_KIND_GRASS].reshape(resolution, resolution)
+
+        left, right = shaped(52952), shaped(52953)
+        self.assertTrue(np.all(left[0] == 0), "water rows keep no grass")
+        green = left[1:]
+        self.assertLess(green.min(), 160, "clearings thin the grass")
+        self.assertEqual(green.max(), 255, "lush pockets fill it")
+        # Neighboring leaves meet as neighboring cells within one do.
+        seam = np.abs(left[1:, -1].astype(int) - right[1:, 0].astype(int))
+        step = np.abs(np.diff(left[1:].astype(int), axis=1))
+        self.assertLessEqual(seam.max(), step.max())
+
     def test_dense_tile_keeps_water_mask_above_soft_sample_resolution(self):
         min_xy, max_xy = tile_local_bounds(
             _FRAME,
@@ -1659,7 +1714,7 @@ class DenseTileDataTest(unittest.TestCase):
         )
         mesh_counts: list[int] = []
 
-        def fake_build_tile(region, meshes, cell_en):
+        def fake_build_tile(region, meshes, cell_en, **_):
             mesh_counts.append(len(meshes))
             return np.zeros(
                 (TERRAIN_LAYER_NUM, cell_en.shape[0]), dtype=np.float32
@@ -2125,8 +2180,9 @@ class RegionMapTest(unittest.TestCase):
         )
         region = RegionMap([road], _FRAME)
 
-        # primary default width 14 m -> half 7 m plus 1.5 m safety buffer.
-        pts = np.array([[50.0, 8.0], [50.0, 9.0]])
+        # Primary default width 14 m -> half 7 m, plus its 2 m sidewalk and
+        # the 1.5 m safety buffer.
+        pts = np.array([[50.0, 10.0], [50.0, 11.0]])
         blocked = region.exclude_all(pts)
 
         self.assertTrue(blocked[0])
@@ -2404,11 +2460,39 @@ class RegionMapTest(unittest.TestCase):
             yaw=0.0,
             box_size=None,
         )
-        nearby = reloaded.footprint_index.query(candidate)
+        nearby = reloaded.footprint_index.overlapping(candidate)
 
         self.assertEqual(
             [footprint.label for footprint in nearby], ["circle_tree"]
         )
+
+    def test_footprint_index_matches_pairwise_overlap(self):
+        rng = np.random.default_rng(3)
+        bounds = (np.array([0.0, 0.0]), np.array([100.0, 100.0]))
+
+        def random_footprint(i: int) -> MeshFootprint:
+            box = rng.random() < 0.5
+            return MeshFootprint(
+                label=str(i),
+                center=rng.uniform(-10.0, 110.0, 2),
+                radius=float(rng.uniform(0.3, 6.0)),
+                yaw=float(rng.uniform(-np.pi, np.pi)),
+                box_size=rng.uniform(0.5, 12.0, 2) if box else None,
+            )
+
+        for clip in (bounds, None):
+            index = MeshFootprintIndex(clip, grid_size=8)
+            placed = [random_footprint(i) for i in range(300)]
+            for footprint in placed:
+                index.insert(footprint)
+            index.validate()
+            for i in range(300):
+                candidate = random_footprint(1000 + i)
+                expected = [
+                    f for f in placed if footprints_overlap(candidate, f)
+                ]
+                self.assertEqual(index.overlapping(candidate), expected)
+                self.assertEqual(index.overlaps(candidate), bool(expected))
 
     def test_water_line_blocks_nearby_points(self):
         stream = _line(
@@ -2482,7 +2566,6 @@ class ConfigLoaderTest(unittest.TestCase):
             (
                 "tree_large_round_a",
                 "tree_large_pine_b",
-                "hedge_segment",
                 "grass_patch_b",
                 "flower_yellow_single",
             ),

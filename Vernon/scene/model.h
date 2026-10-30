@@ -57,6 +57,14 @@ struct SpawnedResources {
 /// made.
 Result<SpawnedResources, std::string> spawnResources(world::World &world, const PrefabAsset &prefab,
                                                      world::Entity owner, Option<world::Entity> material = none);
+/// `resources` with each material record that a renderer of `prefab`'s nodes named `node` draws replaced by a new
+/// record owned by `owner` (unowned for none), whose instance derives from the replaced one's with `overrides`
+/// (`render::material::deriveContent`), such as `{"params": {"base_color": [r, g, b, a]}}`. The meshes and the other
+/// materials stay shared, so prefabs spawned with either draw the same geometry; destroy what `owner` owns rather than
+/// `destroyResources` of the result. An error if no node is named `node` or `resources` replace every material.
+Result<SpawnedResources, std::string> deriveMaterials(world::World &world, const PrefabAsset &prefab,
+                                                      const SpawnedResources &resources, std::string_view node,
+                                                      const nlohmann::json &overrides, world::Entity owner);
 
 /// What `spawn` placed: an entity per node, in node order, the prefab's skeletons in its order, its animations bound
 /// to them, and the records its renderers draw.

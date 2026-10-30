@@ -34,8 +34,8 @@ def _points_in_polygon(points: np.ndarray, polygon: np.ndarray) -> np.ndarray:
     inside = np.zeros(points.shape[0], dtype=bool)
     x_j = polygon[:, 0]
     y_j = polygon[:, 1]
-    x_i = np.roll(x_j, -1)
-    y_i = np.roll(y_j, -1)
+    x_i = np.concatenate((x_j[1:], x_j[:1]))
+    y_i = np.concatenate((y_j[1:], y_j[:1]))
     if points.shape[0] <= 16:
         px = x[:, None]
         py = y[:, None]

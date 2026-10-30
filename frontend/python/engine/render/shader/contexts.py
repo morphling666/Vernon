@@ -1,10 +1,14 @@
-"""Context templates: pipelines specialized by a surface type (MATERIAL) and
-a geometry kind (GEOMETRY, and GEOMETRY_DATA in the contexts that read the
-surface).
+"""Context templates: pipelines specialized by a surface type (MATERIAL,
+with GEOMETRY_DATA) and a geometry kind (GEOMETRY).
 
-A surface type provides `surface(SurfaceInputs, GEOMETRY_DATA)` returning a
-shading model with `shade(Lighting, view_direction)`. A geometry kind
-provides `fetch() -> VertexInputs`.
+A surface type provides `vertex(VertexInputs, VertexContext) ->
+VertexInputs` and `surface(SurfaceInputs, GEOMETRY_DATA, SurfaceContext)`
+returning a shading model with `shade(Lighting, view_direction)`
+(surface.py). A geometry kind provides `fetch() -> VertexInputs`.
+
+Every material draw uses its surface's Program of the context; the
+geometry-only depth and shadow Programs are the passes' own, which geometry
+kinds without materials draw with.
 """
 
 from __future__ import annotations
@@ -21,7 +25,14 @@ from .shadows import (
     cascade_transform,
     light_visibility,
 )
-from .surface import GEOMETRY_DATA, Lighting, SurfaceInputs
+from .surface import (
+    GEOMETRY_DATA,
+    Lighting,
+    SurfaceContext,
+    SurfaceInputs,
+    VertexContext,
+    VertexInputs,
+)
 
 MATERIAL = vd.specialization("MATERIAL", vd.type)
 GEOMETRY = vd.specialization("GEOMETRY", vd.type)
@@ -34,6 +45,12 @@ class ViewConstants:
     # f64 camera position split into f32 high and low parts (xyz).
     camera_high: vd.Vector[vd.f32, 4]
     camera_low: vd.Vector[vd.f32, 4]
+    # x: the scene clock in seconds, wrapped to surface.TIME_PERIOD.
+    time: vd.Vector[vd.f32, 4]
+    # xyz: the camera position wrapped to surface.SPACE_PERIOD, which turns
+    # camera-relative positions into precise wrapped world positions (the
+    # stage contexts' world_position).
+    camera_wrapped: vd.Vector[vd.f32, 4]
 
 
 @vd.struct
@@ -153,6 +170,30 @@ def camera_relative(
     return rotate_scale(instance, position) + (high + low)
 
 
+@vd.func
+def material_vertex(
+    material: MATERIAL,
+    vertex: VertexInputs,
+    instance: InstanceData,
+    view: ViewConstants,
+) -> VertexInputs:
+    # Every material context runs the vertex through this one call before
+    # placing it, which keeps the depth prepass and forward's depth EQUAL
+    # test in agreement.
+    origin = (instance.origin_high - xyz(view.camera_high)) + (
+        instance.origin_low - xyz(view.camera_low)
+    )
+    context = VertexContext(
+        origin + xyz(view.camera_wrapped),
+        instance.row0,
+        instance.row1,
+        instance.row2,
+        view.time[0],
+        origin,
+    )
+    return material.vertex(vertex, context)
+
+
 @vd.struct
 class SurfaceVaryings:
     position: Annotated[vd.Vector[vd.f32, 4], vd.builtin("position")]
@@ -171,14 +212,10 @@ class SurfaceTargets:
     object_id: vd.u32
 
 
-@vd.vertex
-def surface_vertex(
-    geometry: GEOMETRY,
-    instances: Instances,
-    view: Annotated[ViewConstants, vd.uniform()],
+@vd.func
+def surface_varyings(
+    vertex: VertexInputs, instance: InstanceData, view: ViewConstants
 ) -> SurfaceVaryings:
-    vertex = geometry.fetch()
-    instance = instances.fetch()
     position = camera_relative(instance, view, vertex.position)
     # Tangents lie in the surface, so they transform like positions, not
     # like normals.
@@ -195,6 +232,18 @@ def surface_vertex(
     )
 
 
+@vd.vertex
+def surface_vertex(
+    geometry: GEOMETRY,
+    instances: Instances,
+    view: Annotated[ViewConstants, vd.uniform()],
+    material: MATERIAL,
+) -> SurfaceVaryings:
+    instance = instances.fetch()
+    vertex = material_vertex(material, geometry.fetch(), instance, view)
+    return surface_varyings(vertex, instance, view)
+
+
 @vd.fragment
 def surface_fragment(
     view_position: Annotated[vd.Vector[vd.f32, 3], vd.varying()],
@@ -206,17 +255,30 @@ def surface_fragment(
     receive_shadows: Annotated[vd.u32, vd.varying()],
     material: MATERIAL,
     geometry_data: GEOMETRY_DATA,
+    view: Annotated[ViewConstants, vd.uniform()],
     lighting: Annotated[Lighting, vd.uniform()],
     shadows: Annotated[ShadowConstants, vd.uniform()],
     shadow_map: Annotated[
         vd.Texture["2d", vd.f32],  # noqa: F722
         vd.resource(set=0, binding=0),
     ],
+    # The sky light (sky_light.py): its irradiance coefficients and the cube
+    # map it reflects.
+    sky_irradiance: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=0, binding=1),
+    ],
+    environment: Annotated[
+        vd.Texture["cube", vd.f32],  # noqa: F821
+        vd.resource(set=0, binding=2),
+    ],
+    environment_sampler: Annotated[vd.Sampler, vd.resource(set=0, binding=3)],
 ) -> SurfaceTargets:
     geometric_normal = vd.normalize(normal)
     surface = material.surface(
         SurfaceInputs(view_position, geometric_normal, tangent, uv, color),
         geometry_data,
+        SurfaceContext(xyz(view.camera_wrapped), view.time[0]),
     )
     visibility = 1.0
     if receive_shadows != vd.u32(0):
@@ -229,10 +291,19 @@ def surface_fragment(
         )
     # Shading models see the light that reaches this pixel.
     incident = Lighting(
-        lighting.direction, lighting.radiance * visibility, lighting.ambient
+        lighting.direction,
+        lighting.radiance * visibility,
+        lighting.ambient,
+        lighting.environment,
     )
     return SurfaceTargets(
-        surface.shade(incident, vd.normalize(view_position * -1.0)),
+        surface.shade(
+            incident,
+            vd.normalize(view_position * -1.0),
+            sky_irradiance,
+            environment,
+            environment_sampler,
+        ),
         object_id,
     )
 
@@ -243,10 +314,24 @@ def depth_vertex(
     instances: Instances,
     view: Annotated[ViewConstants, vd.uniform()],
 ) -> Annotated[vd.Vector[vd.f32, 4], vd.builtin("position")]:
-    # Must match surface_vertex's position expression exactly: forward tests
-    # depth EQUAL against this prepass.
+    # Must match surface_vertex's position expression for a surface whose
+    # vertex() returns its input: forward tests depth EQUAL against the
+    # prepass of geometry kinds drawn with it.
     vertex = geometry.fetch()
     position = camera_relative(instances.fetch(), view, vertex.position)
+    return vd.matmul(view.view_projection, vd.Vector([position, 1.0]))
+
+
+@vd.vertex
+def material_depth_vertex(
+    geometry: GEOMETRY,
+    instances: Instances,
+    view: Annotated[ViewConstants, vd.uniform()],
+    material: MATERIAL,
+) -> Annotated[vd.Vector[vd.f32, 4], vd.builtin("position")]:
+    instance = instances.fetch()
+    vertex = material_vertex(material, geometry.fetch(), instance, view)
+    position = camera_relative(instance, view, vertex.position)
     return vd.matmul(view.view_projection, vd.Vector([position, 1.0]))
 
 
@@ -288,11 +373,11 @@ def masked_depth_vertex(
     geometry: GEOMETRY,
     instances: Instances,
     view: Annotated[ViewConstants, vd.uniform()],
+    material: MATERIAL,
 ) -> MaskedDepthVaryings:
-    # Must match surface_vertex's position expression exactly: forward tests
-    # depth EQUAL against this prepass.
-    vertex = geometry.fetch()
-    position = camera_relative(instances.fetch(), view, vertex.position)
+    instance = instances.fetch()
+    vertex = material_vertex(material, geometry.fetch(), instance, view)
+    position = camera_relative(instance, view, vertex.position)
     return MaskedDepthVaryings(
         vd.matmul(view.view_projection, vd.Vector([position, 1.0])),
         vertex.uv,
@@ -342,14 +427,32 @@ def shadow_vertex(
 
 
 @vd.vertex
+def material_shadow_vertex(
+    geometry: GEOMETRY,
+    instances: Instances,
+    cascade: ShadowCascade,
+    view: Annotated[ViewConstants, vd.uniform()],
+    shadows: Annotated[ShadowConstants, vd.uniform()],
+    material: MATERIAL,
+) -> Annotated[vd.Vector[vd.f32, 4], vd.builtin("position")]:
+    vertex = material_vertex(
+        material, geometry.fetch(), instances.fetch(), view
+    )
+    return shadow_position(instances, cascade, view, shadows, vertex.position)
+
+
+@vd.vertex
 def masked_shadow_vertex(
     geometry: GEOMETRY,
     instances: Instances,
     cascade: ShadowCascade,
     view: Annotated[ViewConstants, vd.uniform()],
     shadows: Annotated[ShadowConstants, vd.uniform()],
+    material: MATERIAL,
 ) -> MaskedDepthVaryings:
-    vertex = geometry.fetch()
+    vertex = material_vertex(
+        material, geometry.fetch(), instances.fetch(), view
+    )
     return MaskedDepthVaryings(
         shadow_position(instances, cascade, view, shadows, vertex.position),
         vertex.uv,
@@ -410,32 +513,42 @@ forward = vd.pipeline(
     targets=COLOR_TARGETS,
 )
 
+TRANSLUCENT_STATE = vd.graphics_state(
+    rasterization=CULL_BACK,
+    depth_stencil=TEST_ONLY,
+    color_blends=_blended(
+        vd.BlendFactor.SOURCE_ALPHA, vd.BlendFactor.ONE_MINUS_SOURCE_ALPHA
+    ),
+)
+ADDITIVE_STATE = vd.graphics_state(
+    rasterization=CULL_BACK,
+    depth_stencil=TEST_ONLY,
+    color_blends=_blended(vd.BlendFactor.SOURCE_ALPHA, vd.BlendFactor.ONE),
+)
+
 translucent = vd.pipeline(
     surface_vertex,
     surface_fragment,
-    state=vd.graphics_state(
-        rasterization=CULL_BACK,
-        depth_stencil=TEST_ONLY,
-        color_blends=_blended(
-            vd.BlendFactor.SOURCE_ALPHA, vd.BlendFactor.ONE_MINUS_SOURCE_ALPHA
-        ),
-    ),
+    state=TRANSLUCENT_STATE,
     targets=COLOR_TARGETS,
 )
 
 additive = vd.pipeline(
     surface_vertex,
     surface_fragment,
-    state=vd.graphics_state(
-        rasterization=CULL_BACK,
-        depth_stencil=TEST_ONLY,
-        color_blends=_blended(vd.BlendFactor.SOURCE_ALPHA, vd.BlendFactor.ONE),
-    ),
+    state=ADDITIVE_STATE,
     targets=COLOR_TARGETS,
 )
 
 depth = vd.pipeline(
     depth_vertex,
+    depth_fragment,
+    state=DEPTH_STATE,
+    targets=DEPTH_TARGETS,
+)
+
+material_depth = vd.pipeline(
+    material_depth_vertex,
     depth_fragment,
     state=DEPTH_STATE,
     targets=DEPTH_TARGETS,
@@ -471,6 +584,13 @@ shadow = vd.pipeline(
     targets=DEPTH_TARGETS,
 )
 
+material_shadow = vd.pipeline(
+    material_shadow_vertex,
+    depth_fragment,
+    state=SHADOW_STATE,
+    targets=DEPTH_TARGETS,
+)
+
 masked_shadow = vd.pipeline(
     masked_shadow_vertex,
     masked_depth_fragment,
@@ -482,20 +602,23 @@ masked_shadow = vd.pipeline(
 @dataclass(frozen=True)
 class Context:
     name: str
-    program: vd.Pipeline
-    # False for contexts keyed by geometry kind only.
-    reads_surface: bool
+    # Specialized by MATERIAL and GEOMETRY_DATA, one bundle per surface;
+    # every material context has one.
+    surface_program: vd.Pipeline
+    # Keyed by geometry kind only, one bundle for every surface; the pass's
+    # own Program, for the contexts that have one.
+    pass_program: vd.Pipeline | None = None
 
 
 CONTEXTS = {
     context.name: context
     for context in (
-        Context("forward", forward, True),
-        Context("translucent", translucent, True),
-        Context("additive", additive, True),
-        Context("depth", depth, False),
-        Context("masked_depth", masked_depth, False),
-        Context("shadow", shadow, False),
-        Context("masked_shadow", masked_shadow, False),
+        Context("forward", forward),
+        Context("translucent", translucent),
+        Context("additive", additive),
+        Context("depth", material_depth, depth),
+        Context("masked_depth", masked_depth),
+        Context("shadow", material_shadow, shadow),
+        Context("masked_shadow", masked_shadow),
     )
 }

@@ -237,6 +237,31 @@ TEST_F(ModelCookTest, MaskedMaterialsCookBesideTheInstancesDerivingFromThem) {
     EXPECT_FLOAT_EQ(masked.opacityMask()->cutoff, 0.25F);
 }
 
+TEST_F(ModelCookTest, MaterialsDeriveFromTheMaterialTheirExtrasName) {
+    addModel(source_, "cube", "gltf/cube", "cube2.gltf", "tests/cube");
+    nlohmann::json gltf = readJson(source_.path / "cube/cube2.gltf");
+    gltf["materials"][0]["alphaMode"] = "MASK";
+    gltf["materials"][0]["extras"] = {{"vernon_material", "materials/foliage_leaves"}};
+    writeJson(source_.path / "cube/cube2.gltf", gltf);
+    cook();
+    ASSERT_TRUE(asset::AssetService::mount(cooked_.path));
+
+    const std::string leaf = LeafNames().take(
+        importFile(source_.path / "cube/cube2.gltf").expect("imports").materials.at(0).name, "material");
+    auto instance = asset::AssetService::load<render::material::MaterialInstance>("tests/cube/materials/" + leaf);
+    ASSERT_TRUE(instance) << instance.unwrap_err();
+    const render::material::Material &masked = instance.unwrap()->material();
+    EXPECT_EQ(masked.blend(), render::material::MaterialBlend::Masked);
+    EXPECT_EQ(masked.surface(), "frontend.python.engine.render.shader.surfaces:FoliageSurface");
+    EXPECT_GT(masked.maxVertexOffset(), 0.0);
+    EXPECT_TRUE(instance.unwrap()->parameters().contains("wind"));
+
+    gltf["materials"][0]["extras"]["vernon_material"] = "materials/unlit";
+    writeJson(source_.path / "cube/cube2.gltf", gltf);
+    const ImportedScene unlit = importFile(source_.path / "cube/cube2.gltf").expect("imports");
+    EXPECT_FALSE(buildMaterial(unlit.materials.at(0)));
+}
+
 TEST_F(ModelCookTest, UnchangedModelsAreNotImportedAgainAndAnyFileBesideTheSourceRecooks) {
     addModel(source_, "cube", "gltf/cube", "cube2.gltf", "tests/cube");
     cook();

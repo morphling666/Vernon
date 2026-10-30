@@ -40,18 +40,71 @@ def scene_depth_at(
     return vd.texture_load(scene_depth, texel)[0]
 
 
+@vd.struct
+class HeightFog:
+    # xyz: unit world up.
+    up: vd.Vector[vd.f32, 4]
+    # Extinction per meter at the camera's height, formed on the host.
+    camera_density: vd.f32
+    falloff: vd.f32
+    # The environment mip the fog's color is read from.
+    lod: vd.f32
+
+
+# The fog's color is the sky at least this far above the horizon, so the
+# ground half of the cube never tints it.
+FOG_MIN_ELEVATION = 0.05
+
+
+@vd.func
+def fog_transmittance(fog: HeightFog, offset: vd.Vector[vd.f32, 3]) -> vd.f32:
+    # The exponential density integrated in closed form from the camera to
+    # the camera-relative point offset.
+    climb = fog.falloff * vd.dot(offset, xyz(fog.up))
+    # Clamped so a ray straight down a deep valley cannot overflow.
+    climb = vd.max(climb, -60.0)
+    thinning = 1.0
+    if vd.abs(climb) > 1.0e-4:
+        thinning = (1.0 - vd.exp(-climb)) / climb
+    return vd.exp(-fog.camera_density * vd.norm(offset) * thinning)
+
+
+@vd.func
+def fog_color_direction(
+    fog: HeightFog, offset: vd.Vector[vd.f32, 3]
+) -> vd.Vector[vd.f32, 3]:
+    up = xyz(fog.up)
+    direction = offset / vd.max(vd.norm(offset), 1.0e-6)
+    return direction + up * vd.max(
+        FOG_MIN_ELEVATION - vd.dot(direction, up), 0.0
+    )
+
+
 @vd.fragment
 def cube_map_sky_fragment(
     ndc: Annotated[vd.Vector[vd.f32, 2], vd.varying()],
     rays: Annotated[ScreenRays, vd.uniform()],
+    fog: Annotated[HeightFog, vd.uniform()],
     scene_depth: vd.Texture["2d", vd.f32],  # noqa: F722
     environment: vd.Texture["cube", vd.f32],  # noqa: F821
 ) -> vd.Vector[vd.f32, 4]:
+    depth = scene_depth_at(scene_depth, vd.fragment_coord())
     color = vd.Vector([0.0, 0.0, 0.0, 1.0])
-    if scene_depth_at(scene_depth, vd.fragment_coord()) >= 1.0:
+    if depth >= 1.0:
         color = vd.Vector(
             [xyz(vd.texture_sample(environment, view_ray(rays, ndc))), 0.0]
         )
+    elif fog.camera_density > 0.0:
+        # Premultiplied by the fog's opacity; alpha keeps the transmitted
+        # scene.
+        offset = screen_point(rays, ndc, depth)
+        transmittance = fog_transmittance(fog, offset)
+        haze = xyz(
+            vd.texture_sample(
+                environment, fog_color_direction(fog, offset), fog.lod
+            )
+        )
+        color = vd.Vector([haze * (1.0 - transmittance), transmittance])
     return color
 
 

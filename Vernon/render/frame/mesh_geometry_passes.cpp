@@ -192,6 +192,18 @@ Result<Texture2D, std::string> boneTexture(const SkinPose &pose) {
     return Ok(std::move(bones));
 }
 
+Result<Unit, std::string> writeBones(Texture2D &bones, const SkinPose &pose) {
+    Texture2DUploadDescriptor upload;
+    upload.size = {4, pose.jointCount()};
+    upload.data_type = TextureDataType::Float32;
+    upload.data = pose.bones.data();
+    auto uploaded = bones.uploadTexture(TextureUploadBatch<Texture2DUploadDescriptor>{&upload, 1});
+    if (!uploaded) {
+        return Err("bones of " + std::to_string(pose.jointCount()) + " joints: " + uploaded.unwrap_err());
+    }
+    return Ok(unit);
+}
+
 /// The bones and geometry set of one skinned proxy, current while its pose and its row's buffers are the ones held
 /// here. Holding both keeps their addresses from being reused while they are compared.
 struct PoseMirror {
@@ -234,6 +246,19 @@ public:
             poses_.resize(proxy.handle.index + 1);
         }
         Option<PoseMirror> &entry = poses_[proxy.handle.index];
+        if (entry && entry->buffers == buffers && entry->kind_data != proxy.kind_data) {
+            // A pose of as many joints writes into the bones the set binds, so the set, and the batches and recordings
+            // naming it, survive an animation. The upload is in queue order: frames in flight still read the old pose.
+            const auto *pose = dynamic_cast<const SkinPose *>(proxy.kind_data.get());
+            if (pose != nullptr && pose->jointCount() == entry->bones.descriptor().size[1]) {
+                auto written = writeBones(entry->bones, *pose);
+                if (!written) {
+                    return Err(std::move(written).unwrap_err());
+                }
+                entry->kind_data = proxy.kind_data;
+                context.countKindDataUpload();
+            }
+        }
         if (!entry || entry->kind_data != proxy.kind_data || entry->buffers != buffers) {
             auto mirrored = mirrorPose(proxy, buffers, context);
             if (!mirrored) {
@@ -245,7 +270,8 @@ public:
     }
 
 private:
-    /// A new bones texture per pose: the sets retain the old one until the frames that read it retire.
+    /// New bones and a new set, for a proxy's first pose or one of another joint count: the sets retain the old bones
+    /// until the frames that read them retire.
     static Result<PoseMirror, std::string> mirrorPose(const RenderProxy &proxy,
                                                       const std::shared_ptr<const SkinnedBuffers> &buffers,
                                                       GeometryPassContext &context) {
