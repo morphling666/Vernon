@@ -42,7 +42,7 @@ the cell look observed.
 
 Primary file:
 
-- `Vernon/procedual_generator/landscape.h`
+- `Vernon/pcg/terrain/landscape.h`
 
 Main function:
 
@@ -161,7 +161,7 @@ Keep it local/private at first unless tests need direct access.
 
 Add tests in:
 
-- `Vernon/procedual_generator/tests/landscape_generation_test.cpp`
+- `Vernon/pcg/tests/landscape_generation_test.cpp`
 
 Suggested cases:
 
@@ -179,8 +179,8 @@ Suggested cases:
 Build and test:
 
 ```powershell
-cmake --build windows_build --target ProcedualGeneratorUnitTests --config Release -- /m
-.\windows_build\Vernon\procedual_generator\tests\Release\ProcedualGeneratorUnitTests.exe
+cmake --build windows_build --target PcgUnitTests --config Release -- /m
+.\windows_build\Vernon\pcg\tests\Release\PcgUnitTests.exe
 ```
 
 Then run the replay and C++ render path:

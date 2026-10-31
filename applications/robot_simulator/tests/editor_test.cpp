@@ -2,11 +2,11 @@
 
 #include "api/scene_file.h"
 #include "env.h"
-#include "physics_engine/articulation.h"
-#include "physics_engine/physics_components.h"
-#include "scene/planet_terrain.h"
-#include "scene/prefab_instance.h"
-#include "scene/procedural_mesh.h"
+#include "model/prefab_instance.h"
+#include "model/procedural_mesh.h"
+#include "physics/articulation.h"
+#include "physics/physics_components.h"
+#include "terrain/planet_terrain.h"
 #include "world/name.h"
 #include "world/owned_by.h"
 #include "world/transient.h"
@@ -42,6 +42,9 @@ protected:
         ASSERT_TRUE(std::filesystem::create_directories(directory_, error)) << error.message();
         editor_ = std::make_unique<RobotSim>(false);
         editor_->setFixedFrameStep(Duration{1.0 / 60.0});
+        // Parallel tests' windows take the desktop's focus from one another, and ImGui releases every held key when
+        // its window loses focus, so a key a test holds would let go midway.
+        ImGui::GetIO().ConfigDebugIgnoreFocusLoss = true;
     }
 
     void TearDown() override {

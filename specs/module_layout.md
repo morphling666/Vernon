@@ -8,7 +8,38 @@
 - `backends` own the Engine Runtime (`backend::Runtime`) and the OpenGL
   loader and bootstrap;
 - `render` owns textures, materials, the render scene and the FrameGraph;
-- `arch` composes runtimes and asset providers.
+- `app` composes runtimes and asset providers.
+
+## Layers
+
+A module includes only modules on lines above its own:
+
+```text
+utils                                types, containers, serialization, log
+math  geometry  world  asset         world: the ECS and transform_hierarchy
+backends  program  physics  animation  pcg
+render
+scene                                World <-> render bridge (records, proxies, viewport)
+model  robotics  terrain             model: import, cook, prefabs; terrain: tile runtime
+editor  app  api  bindings           tools/: executables; testing/: shared test helpers
+```
+
+- `pcg/` holds the native operators of Python's `engine.pcg`: the terrain
+  tile data and generator (`terrain/`), planar layout (`layout/`) and
+  building and road meshes (`mesh/`). It includes no scene or render types
+  and knows no game content: labels name meshes only through the app's prop
+  catalog, which the top-level `terrain/` reads when it streams and draws
+  the tiles.
+- `layout/` and `mesh/` are in `vernon::pcg`. `pcg/terrain/` stays in
+  `vernon`: its `Planet`, `Landscape` and `TerrainTile` are the terrain tile
+  data model every terrain user shares, not PCG operators.
+- `transform_hierarchy` is in `world/` so `physics` and `animation` need no
+  `scene`; `prefab_physics` is in `model/` because it builds physics from a
+  `Model` (model -> animation -> physics would otherwise cycle).
+- `math/optimization/` holds the programs the solvers take; robot-specific
+  constraints are `robotics/planning/robot_constraints`.
+- `backends/` keeps its name: VernonDSL's headers own the `rhi/` include
+  prefix.
 
 Each directory has a CMake target with explicit public and private
 dependencies. `VCore` aggregates them for applications and the Python module
@@ -35,7 +66,7 @@ Vernon/
     scene/    render_scene, geometry_table
     frame/    frame_graph, render_graph, device_buffer and the passes
     light/, camera, readback, render_asset_providers
-  arch/       asset_bootstrap, ecs, ui_system
+  app/        asset_bootstrap, ui/
 ```
 
 Render directories are feature folders: a feature's runtime type, storage,
@@ -87,7 +118,7 @@ stay with the module that owns their runtime type and disk format:
 - future mesh or scene providers live with geometry or scene.
 
 Render provider registration does not register Program providers.
-`arch/asset_bootstrap` composes `addRenderAssetProviders` and
+`app/asset_bootstrap` composes `addRenderAssetProviders` and
 `addProgramAssetProviders`, then supplies mount roots. Graphics-backed
 providers are initialized only after `backend::Runtime`; asset shutdown
 precedes Runtime shutdown.

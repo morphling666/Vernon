@@ -1,5 +1,5 @@
 """The lot kit the building grammar dresses a house's lot with (the lot
-modules of BuildingModule in Vernon/scene/building_mesh.h), in kit.py's
+modules of BuildingModule in Vernon/pcg/mesh/building_mesh.h), in kit.py's
 conventions, and the fence and hedge sites the themes scatter:
   - Runs (fence, hedge, flower beds) are 2 m long along X, centered on the
     pivot, and carry no detail that the grammar's stretch to a run's length

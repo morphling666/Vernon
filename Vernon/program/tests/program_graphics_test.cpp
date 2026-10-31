@@ -6,7 +6,7 @@
 #include "render/frame/device_buffer.h"
 #include "render/texture/texture.h"
 #include "render/texture/texture_storage.h"
-#include "tests/common.h"
+#include "testing/common.h"
 
 #include <gtest/gtest.h>
 

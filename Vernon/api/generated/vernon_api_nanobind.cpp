@@ -956,6 +956,22 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
         nb::arg("world"), nb::arg("entity"), nb::arg("storage"),
         "Sets the storage of the entity's PlanetTerrain, adding it with defaults for any other field.");
     module.def(
+        "planet_terrain_get_props",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            return vernon::api::python::readStr([&](char *buffer, uint64_t capacity, uint64_t *size) {
+                return vernon_engine_v0_planet_terrain_get_props(world.handle(), entity, buffer, capacity, size);
+            });
+        },
+        nb::arg("world"), nb::arg("entity"), "The props of the entity's PlanetTerrain.");
+    module.def(
+        "planet_terrain_set_props",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity, std::string_view props) {
+            vernon::api::python::check(
+                vernon_engine_v0_planet_terrain_set_props(world.handle(), entity, vernon::api::python::toC(props)));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("props"),
+        "Sets the props of the entity's PlanetTerrain, adding it with defaults for any other field.");
+    module.def(
         "planet_terrain_has",
         [](const vernon::api::python::World &world, VernonEngineEntity entity) {
             bool out{};
@@ -1000,6 +1016,22 @@ void vernon::api::python::bindGenerated(nb::module_ &module) {
         },
         nb::arg("world"), nb::arg("entity"), nb::arg("storage"),
         "Sets the storage of the entity's Landscape, adding it with defaults for any other field.");
+    module.def(
+        "landscape_get_props",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity) {
+            return vernon::api::python::readStr([&](char *buffer, uint64_t capacity, uint64_t *size) {
+                return vernon_engine_v0_landscape_get_props(world.handle(), entity, buffer, capacity, size);
+            });
+        },
+        nb::arg("world"), nb::arg("entity"), "The props of the entity's Landscape.");
+    module.def(
+        "landscape_set_props",
+        [](const vernon::api::python::World &world, VernonEngineEntity entity, std::string_view props) {
+            vernon::api::python::check(
+                vernon_engine_v0_landscape_set_props(world.handle(), entity, vernon::api::python::toC(props)));
+        },
+        nb::arg("world"), nb::arg("entity"), nb::arg("props"),
+        "Sets the props of the entity's Landscape, adding it with defaults for any other field.");
     module.def(
         "landscape_has",
         [](const vernon::api::python::World &world, VernonEngineEntity entity) {

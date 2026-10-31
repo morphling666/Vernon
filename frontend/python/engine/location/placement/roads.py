@@ -1,5 +1,5 @@
 """Road areas (road_areas.py) cut into the road sites the client meshes
-(Vernon/scene/road_mesh.cpp).
+(Vernon/pcg/mesh/road_mesh.cpp).
 
 A partition keeps the areas inside the polygon it owns, cut into chunks of
 at most `CHUNK_M` on a side, a site each. Partitions tile the planet, so

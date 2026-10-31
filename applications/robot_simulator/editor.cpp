@@ -6,20 +6,20 @@
 #include "editor/selection.h"
 #include "env.h"
 #include "geometry/surface_mesh/shapes.h"
-#include "logger/logger.h"
-#include "physics_engine/collision_detector.h"
-#include "physics_engine/physics_components.h"
-#include "physics_engine/simulation.h"
+#include "model/import/imported_scene.h"
+#include "model/mesh_build.h"
+#include "model/model.h"
+#include "physics/collision_detector.h"
+#include "physics/physics_components.h"
+#include "physics/simulation.h"
 #include "robotics/locomotion/quadruped.h"
 #include "robotics/robot.h"
-#include "scene/frame_inputs.h"
-#include "scene/imported_scene.h"
-#include "scene/mesh_build.h"
-#include "scene/model.h"
-#include "scene/planet_terrain.h"
+#include "scene/camera.h"
 #include "scene/render_proxies.h"
 #include "scene/render_records.h"
+#include "terrain/planet_terrain.h"
 #include "utils/format.hpp"
+#include "utils/log.h"
 #include "world/transient.h"
 #include <algorithm>
 #include <array>
@@ -49,10 +49,14 @@ void createShape(world::World &world, const ProceduralMesh &shape) {
     world.set(entity, MeshRenderer{mesh.unwrap().entity(), {}}).expect("a new part is alive");
 }
 
+/// The robot app's prop catalog, which its baked tiles' labels name.
+std::string robotProps() { return vernon_base_dir + "applications/robot/assets/placement/props.json"; }
+
 void createTerrain(world::World &world, std::string storage) {
     const world::Entity entity = spawnPart(world, "terrain", {}, utils::RigidTransform<f64, 3>{});
     LandscapeTerrain terrain;
     terrain.storage = std::move(storage);
+    terrain.props = robotProps();
     world.set(entity, std::move(terrain)).expect("a new part is alive");
 }
 
@@ -63,6 +67,7 @@ world::Entity spawnPlanet(world::World &world) {
     world.set(entity, world::Transient{}).expect("a new part is alive");
     PlanetTerrain planet;
     planet.storage = vernon_base_dir + "applications/robot/terrain_data";
+    planet.props = robotProps();
     planet.latitude = 31.185;
     planet.longitude = 121.63;
     world.set(entity, std::move(planet)).expect("a new part is alive");

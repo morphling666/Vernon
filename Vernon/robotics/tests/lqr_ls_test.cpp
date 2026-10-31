@@ -4,13 +4,13 @@
 #include "math/integrator/numeric_integrator.hpp"
 #include "math/solvers/nlopt_solver.h"
 // #include "math/symbolic/symbolic.h"
-#include "physics_engine/multibody.h"
+#include "math/optimization/mathematical_program.h"
+#include "physics/multibody.h"
 #include "robotics/controller/finite_horizon_linear_quadratic_regulator.h"
 #include "robotics/controller/linear_quadratic_regulator.h"
-#include "robotics/planning/mathematical_program.h"
 #include "robotics/robot.h"
-#include "tests/common.h"
-#include "utils/utils.h"
+#include "testing/common.h"
+#include "utils/numeric.h"
 
 using namespace vernon;
 using namespace vernon::robotics;

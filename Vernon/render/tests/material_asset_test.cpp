@@ -6,7 +6,7 @@
 #include "render/material/asset/surface_material.h"
 #include "render/scene/mesh_geometry.h"
 #include "render/scene/terrain_patch.h"
-#include "tests/common.h"
+#include "testing/common.h"
 
 #include <nlohmann/json.hpp>
 

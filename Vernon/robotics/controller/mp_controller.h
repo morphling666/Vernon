@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include "math/solvers/constraint_general.h"
+#include "math/optimization/mathematical_program.h"
 #include "math/solvers/nlopt_solver.h"
-#include "robotics/planning/mathematical_program.h"
+#include "robotics/planning/robot_constraints.h"
 #include <Eigen/Dense>
 #include <memory>
 

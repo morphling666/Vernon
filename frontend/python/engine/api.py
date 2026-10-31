@@ -7,7 +7,7 @@ from engine.lib_loader import libvcore
 
 _native = libvcore.api
 
-SCHEMA_HASH = "69293eb0dc740b5f4aa296fc28a9c302e009f36798047ea8baf2e9de3d984c87"
+SCHEMA_HASH = "d66a81dccbf78634e1a74c444d70981b4418d9502cd4e16bf4f30abfa7d0b6e7"
 if _native.SCHEMA_HASH != SCHEMA_HASH:
     raise ImportError(
         "libvcore implements Engine C API schema "
@@ -119,11 +119,15 @@ planet_terrain_get = _native.planet_terrain_get
 planet_terrain_set = _native.planet_terrain_set
 planet_terrain_get_storage = _native.planet_terrain_get_storage
 planet_terrain_set_storage = _native.planet_terrain_set_storage
+planet_terrain_get_props = _native.planet_terrain_get_props
+planet_terrain_set_props = _native.planet_terrain_set_props
 planet_terrain_has = _native.planet_terrain_has
 planet_terrain_remove = _native.planet_terrain_remove
 landscape_get = _native.landscape_get
 landscape_set = _native.landscape_set
 landscape_get_storage = _native.landscape_get_storage
 landscape_set_storage = _native.landscape_set_storage
+landscape_get_props = _native.landscape_get_props
+landscape_set_props = _native.landscape_set_props
 landscape_has = _native.landscape_has
 landscape_remove = _native.landscape_remove

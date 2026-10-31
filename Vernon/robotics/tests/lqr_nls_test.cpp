@@ -2,14 +2,14 @@
 
 #include "env.h"
 #include "math/integrator/numeric_integrator.hpp"
+#include "math/optimization/mathematical_program.h"
 #include "math/solvers/nlopt_solver.h"
 #include "robotics/controller/finite_horizon_linear_quadratic_regulator.h"
 #include "robotics/controller/linear_quadratic_regulator.h"
-#include "robotics/planning/mathematical_program.h"
 #include "test_dynamics.h"
 #include "utils/format.hpp"
+#include "utils/numeric.h"
 #include "utils/typed_transform.hpp"
-#include "utils/utils.h"
 #include <gtest/gtest.h>
 
 using namespace vernon;

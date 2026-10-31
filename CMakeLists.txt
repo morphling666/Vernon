@@ -136,12 +136,14 @@ include(cmake/IncludeGTest.cmake)
 include(cmake/IncludeTinyxml2.cmake)
 include(cmake/IncludeOsqp.cmake)
 include(cmake/IncludeCDT.cmake)
+include(cmake/IncludeClipper2.cmake)
 include(cmake/ConanEnv.cmake)
 
 include_eigen()
 include_tinyxml2()
 include_osqp()
 include_cdt()
+include_clipper2()
 
 message(STATUS "toolchain file: ${CMAKE_TOOLCHAIN_FILE}")
 message(STATUS "prefix path: ${CMAKE_PREFIX_PATH}")
@@ -190,7 +192,7 @@ include_directories(Vernon/external/imgui)
 include_directories(Vernon/external/imgui/backends)
 include_directories(Vernon/external/ImGuizmo/src)
 # Every translation unit that includes imgui.h must see the same configuration.
-add_compile_definitions(IMGUI_USER_CONFIG="arch/ui_system/imgui_config.h")
+add_compile_definitions(IMGUI_USER_CONFIG="app/ui/imgui_config.h")
 
 # external include
 include_directories(${eigen_SOURCE_DIR})
@@ -243,14 +245,14 @@ target_link_libraries(VernonSerialization PUBLIC nlohmann_json::nlohmann_json)
 
 add_subdirectory(Vernon/asset)
 add_subdirectory(Vernon/geometry)
-add_subdirectory(Vernon/physics_engine)
+add_subdirectory(Vernon/physics)
 add_subdirectory(Vernon/robotics)
 add_subdirectory(Vernon/backends)
 add_subdirectory(Vernon/render)
 add_subdirectory(Vernon/program)
-add_subdirectory(Vernon/arch)
+add_subdirectory(Vernon/app)
 add_subdirectory(Vernon/math)
-add_subdirectory(Vernon/wrapper)
+add_subdirectory(Vernon/bindings)
 add_subdirectory(Vernon/external)
 add_subdirectory(Vernon/editor)
 add_subdirectory(Vernon/world)
@@ -259,11 +261,13 @@ file(
     GLOB
     BASE_SOURCES
     Vernon/scene/*.cpp
+    Vernon/model/*.cpp
+    Vernon/model/import/*.cpp
+    Vernon/terrain/*.cpp
     Vernon/env.cpp
     Vernon/animation/*.cpp
-    Vernon/procedual_generator/*.cpp
-    Vernon/utils/*.cpp
-    Vernon/logger/*.cpp)
+    Vernon/pcg/*/*.cpp
+    Vernon/utils/*.cpp)
 list(REMOVE_ITEM BASE_SOURCES "${CMAKE_SOURCE_DIR}/Vernon/utils/serialization.cpp")
 
 if(WIN32)
@@ -441,6 +445,7 @@ foreach(
         "CubeMap|cube_map.py:cube_map_asset|cube_map|330"
         "DisplayResolve|display_resolve.py:display_resolve_asset|display_resolve|330"
         "SkyCubeMap|sky.py:cube_map_sky_asset|sky/cube_map|330"
+        "SkyIrradiance|sky_light.py:irradiance_asset|sky/irradiance|330"
         "SkyTransmittance|atmosphere.py:transmittance_asset|sky/transmittance|330"
         "SkyMultiScattering|atmosphere.py:multi_scattering_asset|sky/multi_scattering|330"
         "SkyView|atmosphere.py:sky_view_asset|sky/sky_view|330"
@@ -527,9 +532,10 @@ target_link_libraries(
            VernonWorld)
 target_compile_definitions(VCore PRIVATE VERNON_COOKED_ASSET_DIR="${VERNON_COOKED_ASSET_DIR}/")
 target_link_libraries(VCore PRIVATE CDT::CDT)
+target_link_libraries(VCore PUBLIC Clipper2)
 
 if(NOT CMAKE_CROSSCOMPILING)
-    add_executable(VernonModelCooker Vernon/scene/tools/cook_models_main.cpp)
+    add_executable(VernonModelCooker Vernon/tools/cook_models.cpp)
     target_link_libraries(VernonModelCooker PRIVATE VCore)
     if(WIN32)
         add_custom_command(
@@ -537,7 +543,7 @@ if(NOT CMAKE_CROSSCOMPILING)
             POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:osqp> $<TARGET_FILE_DIR:VernonModelCooker>)
     endif()
-    add_executable(VernonWorldBenchmark Vernon/scene/tools/world_benchmark_main.cpp)
+    add_executable(VernonWorldBenchmark Vernon/tools/world_benchmark.cpp)
     target_link_libraries(VernonWorldBenchmark PRIVATE VCore)
     if(WIN32)
         add_custom_command(
@@ -566,6 +572,20 @@ add_subdirectory(Vernon/api)
 add_subdirectory(applications/robot_simulator)
 
 if(IS_DESKTOP)
+    function(vernon_python_module_output target)
+        foreach(
+            config IN
+            ITEMS DEBUG
+                  RELEASE
+                  RELWITHDEBINFO
+                  MINSIZEREL)
+            set_target_properties(${target} PROPERTIES LIBRARY_OUTPUT_DIRECTORY_${config}
+                                                       ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
+        endforeach()
+        set_target_properties(${target} PROPERTIES LIBRARY_OUTPUT_DIRECTORY
+                                                   ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
+    endfunction()
+
     # One module: a second copy of the engine would duplicate its registries. NB_STATIC links nanobind into it.
     nanobind_add_module(
         libvcore
@@ -575,16 +595,7 @@ if(IS_DESKTOP)
         Vernon/api/python_support.cpp
         Vernon/api/generated/vernon_api_nanobind.cpp)
     target_link_libraries(libvcore PRIVATE VernonApi)
-    foreach(
-        config IN
-        ITEMS DEBUG
-              RELEASE
-              RELWITHDEBINFO
-              MINSIZEREL)
-        set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY_${config}
-                                                  ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
-    endforeach()
-    set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
+    vernon_python_module_output(libvcore)
 endif()
 
 # create target for Makefile, eg. make lib, make editor and etc.
@@ -618,23 +629,25 @@ if(VERNON_ENABLE_SANITIZERS
 endif()
 
 include(cmake/VernonTestDevices.cmake)
-add_subdirectory(Vernon/tests)
+add_subdirectory(Vernon/testing)
 add_subdirectory(Vernon/utils/tests)
 add_subdirectory(Vernon/asset/tests)
-add_subdirectory(Vernon/logger/tests)
 add_subdirectory(Vernon/geometry/tests)
-add_subdirectory(Vernon/physics_engine/tests)
+add_subdirectory(Vernon/physics/tests)
 add_subdirectory(Vernon/render/tests)
 add_subdirectory(Vernon/program/tests)
 add_subdirectory(Vernon/robotics/tests)
-add_subdirectory(Vernon/arch/tests)
+add_subdirectory(Vernon/app/tests)
 add_subdirectory(Vernon/scene/tests)
+add_subdirectory(Vernon/model/tests)
+add_subdirectory(Vernon/terrain/tests)
 add_subdirectory(Vernon/animation/tests)
 add_subdirectory(Vernon/math/tests)
 add_subdirectory(Vernon/editor/tests)
-add_subdirectory(Vernon/procedual_generator/tests)
+add_subdirectory(Vernon/pcg/tests)
 add_subdirectory(Vernon/world/tests)
 add_subdirectory(Vernon/api/tests)
+add_subdirectory(applications/robot_simulator/tests)
 
 # create tests target for Makefile
 add_custom_target(
@@ -646,12 +659,14 @@ add_custom_target(
             RenderSceneTests
             ProgramUnitTests
             EditorModuleUnitTests
-            LoggerUnitTests
-            ArchUnitTests
+            AppUnitTests
             GeometryUnitTests
             PhysicsUnitTests
             RoboticsUnitTests
             SceneUnitTests
+            ModelUnitTests
+            TerrainUnitTests
             MathUnitTests
-            ProcedualGeneratorUnitTests
-            ApiUnitTests)
+            PcgUnitTests
+            ApiUnitTests
+            RobotSimulatorTests)

@@ -1,13 +1,13 @@
 #include "api/api_runtime.h"
 #include "api/scene_file.h"
 #include "api/transform_abi.h"
-#include "scene/procedural_mesh.h"
+#include "model/procedural_mesh.h"
 #include "scene/render_components.h"
-#include "scene/transform_hierarchy.h"
 #include "utils/format.hpp"
 #include "world/name.h"
 #include "world/owned_by.h"
 #include "world/schedule.h"
+#include "world/transform_hierarchy.h"
 #include "world/transient.h"
 
 #include <gtest/gtest.h>

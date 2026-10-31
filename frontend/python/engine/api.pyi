@@ -528,6 +528,13 @@ def planet_terrain_set_storage(
     """Sets the storage of the entity's PlanetTerrain, adding it with
     defaults for any other field."""
 
+def planet_terrain_get_props(world: World, entity: Entity) -> str:
+    """The props of the entity's PlanetTerrain."""
+
+def planet_terrain_set_props(world: World, entity: Entity, props: str) -> None:
+    """Sets the props of the entity's PlanetTerrain, adding it with defaults
+    for any other field."""
+
 def planet_terrain_has(world: World, entity: Entity) -> bool:
     """Whether the entity has a PlanetTerrain."""
 
@@ -547,6 +554,13 @@ def landscape_get_storage(world: World, entity: Entity) -> str:
 def landscape_set_storage(world: World, entity: Entity, storage: str) -> None:
     """Sets the storage of the entity's Landscape, adding it with defaults
     for any other field."""
+
+def landscape_get_props(world: World, entity: Entity) -> str:
+    """The props of the entity's Landscape."""
+
+def landscape_set_props(world: World, entity: Entity, props: str) -> None:
+    """Sets the props of the entity's Landscape, adding it with defaults for
+    any other field."""
 
 def landscape_has(world: World, entity: Entity) -> bool:
     """Whether the entity has a Landscape."""

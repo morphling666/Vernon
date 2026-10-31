@@ -70,7 +70,7 @@ flowchart LR
 
 ## C++ Data Model
 
-In `Vernon/procedual_generator/landscape.h`:
+In `Vernon/pcg/terrain/landscape.h`:
 
 - Remove `TerrainMeshKind` from placement persistence.
 - Remove the obsolete `LandscapeNode::rasterizeLayerPolygon(...)`
@@ -122,22 +122,22 @@ Remove the direct C++ OSM polygon rasterization path and keep the dense tile
 assignment path:
 
 - Delete `LandscapeNode::rasterizeLayerPolygon(...)` from
-  `Vernon/procedual_generator/landscape.h`.
+  `Vernon/pcg/terrain/landscape.h`.
 - Delete the public `Planet::rasterizeLayerPolygon(...)` declaration from
-  `Vernon/procedual_generator/landscape.h`.
+  `Vernon/pcg/terrain/landscape.h`.
 - Delete `Planet::rasterizeLayerPolygon(...)` implementation and helper routing
-  from `Vernon/procedual_generator/landscape.cpp`.
+  from `Vernon/pcg/terrain/landscape.cpp`.
 - Update comments that still say `rasterizeLayerPolygon` authors leaf layers;
   they should refer to Python-authored dense `assignTileData(...)` instead.
 - Remove or rewrite C++ tests that call `planet.rasterizeLayerPolygon(...)` in
-  `Vernon/procedual_generator/tests/landscape_generation_test.cpp`.
+  `Vernon/pcg/tests/landscape_generation_test.cpp`.
 
 Do not remove `assignTileData(...)`; that is now the intended C++ layer-ingest
 API for Python placement output.
 
 ## Binary Format
 
-In `Vernon/procedual_generator/landscape.cpp`:
+In `Vernon/pcg/terrain/landscape.cpp`:
 
 - Implement custom `TerrainChunk::serialize()` and `deserialize()` for the new
   format:
@@ -155,8 +155,8 @@ In `Vernon/procedual_generator/landscape.cpp`:
 
 ## Python Bridge
 
-In `Vernon/wrapper/python/src/py_landscape.h` and
-`Vernon/wrapper/python/src/py_landscape.cpp`:
+In `Vernon/bindings/python/src/py_landscape.h` and
+`Vernon/bindings/python/src/py_landscape.cpp`:
 
 - Change transient `MeshData` to store `std::string label`.
 - Update `PyPlanet::addMesh()` to accept any non-empty label and stop looking up
@@ -170,7 +170,7 @@ In `Vernon/wrapper/python/src/py_landscape.h` and
   cells. Store the same field in every touched leaf chunk whose global cell
   bounds intersect the field radius. Use `field_id` to dedupe within a chunk.
 
-In `Vernon/wrapper/python/libvcore.cpp`:
+In `Vernon/bindings/python/libvcore.cpp`:
 
 - Bind the new `addSpawnField()` method.
 
@@ -183,7 +183,7 @@ In `frontend/python/engine/scene/planet.py`:
 
 ## Runtime Mesh Resolution
 
-In `Vernon/scene/planet_actor.cpp` and `Vernon/scene/planet_actor.h`:
+In `Vernon/terrain/planet_actor.cpp` and `Vernon/terrain/planet_actor.h`:
 
 - Replace `resolveMesh(TerrainMeshKind kind)` with
   `resolveMesh(const std::string& label)`.
@@ -212,7 +212,7 @@ nearest existing placement spec folder covering:
 ## Verification
 
 - Update C++ tests in
-  `Vernon/procedual_generator/tests/landscape_generation_test.cpp`:
+  `Vernon/pcg/tests/landscape_generation_test.cpp`:
   - mesh-only cells store string labels
   - repeated same-label meshes dedupe correctly
   - different user-defined labels persist without enum registration

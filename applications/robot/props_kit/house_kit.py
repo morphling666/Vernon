@@ -1,5 +1,5 @@
 """The house detail kit the facade grammar places (BuildingModule in
-Vernon/scene/building_mesh.h), in kit.py's conventions but for a wall rather
+Vernon/pcg/mesh/building_mesh.h), in kit.py's conventions but for a wall rather
 than the ground:
   - The pivot is on the wall's plane (y = 0) at the module's bottom center;
     the front, -Y, faces out of the wall, and a sliver of every module

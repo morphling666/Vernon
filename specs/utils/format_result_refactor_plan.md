@@ -113,7 +113,7 @@ Required fixes:
 - On `Err`, write a concise format-error marker and the original unformatted source text.
 - Do not throw or recursively invoke panic.
 
-Update `Vernon/logger/logger.h` at its central `utils::format(message, args...)` call:
+Update `Vernon/utils/log.h` at its central `utils::format(message, args...)` call:
 
 - Use the formatted value on `Ok`.
 - On `Err`, log the original message plus a concise format-error marker.
@@ -136,7 +136,7 @@ Important call-site groups:
 - Render uniform names in `Vernon/render/mesh_render_pass.cpp`,
   `Vernon/render/pass/forward_shading.cpp`, and `Vernon/render/pass/ssao.cpp`.
 - Scene/entity/symbol names in `Vernon/scene/scene.cpp`, symbolic code, URDF loading, and half-edge code.
-- Landscape path construction in `Vernon/procedual_generator/landscape.h` and `.cpp`.
+- Landscape path construction in `Vernon/pcg/terrain/landscape.h` and `.cpp`.
 - Editor/UI strings and test helpers.
 
 Keep `print`, `println`, logging macros, `VERNON_EXPECT`, and `VERNON_PANIC` call syntax stable.

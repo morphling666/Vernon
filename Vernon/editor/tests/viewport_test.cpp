@@ -1,7 +1,7 @@
 #include "editor/viewport.h"
 
 #include "editor/selection.h"
-#include "tests/viewport_scene.h"
+#include "testing/viewport_scene.h"
 
 #include <gtest/gtest.h>
 

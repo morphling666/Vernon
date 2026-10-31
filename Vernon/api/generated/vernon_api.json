@@ -214,6 +214,12 @@
           "type": "Path"
         },
         {
+          "doc": "The prop catalog naming the meshes its tiles' labels draw; none draws only the ground, buildings and roads.",
+          "name": "props",
+          "offset": null,
+          "type": "Path"
+        },
+        {
           "doc": "The sphere's radius in meters.",
           "name": "radius",
           "offset": 0,
@@ -260,6 +266,12 @@
         {
           "doc": "The folder the landscape keeps its baked tiles in, holding only recently used ones in memory.",
           "name": "storage",
+          "offset": null,
+          "type": "Path"
+        },
+        {
+          "doc": "The prop catalog naming the meshes its tiles' labels draw; none draws only the ground, buildings and roads.",
+          "name": "props",
           "offset": null,
           "type": "Path"
         },
@@ -1940,6 +1952,44 @@
       "symbol": "vernon_engine_v0_planet_terrain_set_storage"
     },
     {
+      "doc": "The props of the entity's PlanetTerrain.",
+      "effects": "read",
+      "name": "planet_terrain_get_props",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": "Path",
+      "symbol": "vernon_engine_v0_planet_terrain_get_props"
+    },
+    {
+      "doc": "Sets the props of the entity's PlanetTerrain, adding it with defaults for any other field.",
+      "effects": "write",
+      "name": "planet_terrain_set_props",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        },
+        {
+          "name": "props",
+          "type": "Path"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_planet_terrain_set_props"
+    },
+    {
       "doc": "Whether the entity has a PlanetTerrain.",
       "effects": "read",
       "name": "planet_terrain_has",
@@ -2050,6 +2100,44 @@
       "symbol": "vernon_engine_v0_landscape_set_storage"
     },
     {
+      "doc": "The props of the entity's Landscape.",
+      "effects": "read",
+      "name": "landscape_get_props",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        }
+      ],
+      "result": "Path",
+      "symbol": "vernon_engine_v0_landscape_get_props"
+    },
+    {
+      "doc": "Sets the props of the entity's Landscape, adding it with defaults for any other field.",
+      "effects": "write",
+      "name": "landscape_set_props",
+      "params": [
+        {
+          "name": "world",
+          "type": "World"
+        },
+        {
+          "name": "entity",
+          "type": "Entity"
+        },
+        {
+          "name": "props",
+          "type": "Path"
+        }
+      ],
+      "result": null,
+      "symbol": "vernon_engine_v0_landscape_set_props"
+    },
+    {
       "doc": "Whether the entity has a Landscape.",
       "effects": "read",
       "name": "landscape_has",
@@ -2121,7 +2209,7 @@
       "within": null
     }
   ],
-  "schema_hash": "69293eb0dc740b5f4aa296fc28a9c302e009f36798047ea8baf2e9de3d984c87",
+  "schema_hash": "d66a81dccbf78634e1a74c444d70981b4418d9502cd4e16bf4f30abfa7d0b6e7",
   "structs": [
     {
       "align": 8,

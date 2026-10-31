@@ -602,7 +602,7 @@ scale applied before rotation; and bad ends or colors are rejected by name.
 
 ## 17. ImGui on window surfaces
 
-Status: implemented on OpenGL. `UiRenderer` (`arch/ui_system/ui_renderer.h`) is Dear
+Status: implemented on OpenGL. `UiRenderer` (`app/ui/ui_renderer.h`) is Dear
 ImGui's renderer backend. It draws ImGui's draw data with one recorded pass
 into window surfaces (VernonDSL `specs/runtime/presentable_surfaces.md`),
 replacing `imgui_impl_opengl3`, the immediate surface scope and the GUI's own
@@ -700,7 +700,7 @@ Gate, on OpenGL: the editor window golden (`editor/tests`
 `module_lib_test`) holds within its tolerance; a secondary viewport presents
 its own image; a resize reconfigures without a failed frame; and nothing
 draws into framebuffer 0 except the RHI's present blit. The last three are
-`arch/tests/ui_renderer_test.cpp` and a source check. The editor window
+`app/tests/ui_renderer_test.cpp` and a source check. The editor window
 golden was later deleted together with the reflection-driven `ModuleLib`
 inspector it captured.
 

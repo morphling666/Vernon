@@ -189,7 +189,7 @@ so no placement code branches on the world.
   <= 16 m so long roads stay local), instead of the dense N x S distance
   matrix. `LayerWeightGrid.near_segments` builds the tree once per grid and
   shares it across all rules.
-- Region queries go through `RegionIndex` (`procedual_generator/
+- Region queries go through `RegionIndex` (`pcg/layout/
   region_index.h`), a native index: ring and buffered-segment boxes in a
   uniform 16 m grid (CSR cells), then exact tests. Placement asks one
   candidate at a time (a few points), where any NumPy pass costs 50-90 us
@@ -237,7 +237,7 @@ the memo is kept on disk.
   became native and batched. The leaves now take 2.5-2.9 s in total:
   Clipper2 road areas (`engine.planar`), and VernonDSL kernels batched
   over all 64 leaves (field_kernels.py, ground_kernels.py).
-- Road areas are C++ (`RoadPlan`, procedual_generator/road_areas.h, in
+- Road areas are C++ (`RoadPlan`, pcg/layout/road_areas.h, in
   `engine.planar`): the network's ways, junction arms and median strips
   go in once, and all 64 leaf windows come back from one call, built on
   threads of its own. That is 0.1 s per partition, down from 0.9 s in
@@ -325,7 +325,7 @@ fields at full leaf resolution (about 0.6 m), not rasterized as masks.
   - Ancestors box-filter their children's water, and the flood fill over
     missing children copies it as it copies layers.
 
-## Buildings (placement/buildings.py, scene/building_mesh.cpp)
+## Buildings (placement/buildings.py, pcg/mesh/building_mesh.cpp)
 
 Buildings are grown, not placed as assets. The server sends a small
 `BuildingPayload`: the footprint in the building's frame, kind, levels, roof,
@@ -485,12 +485,12 @@ mask; an empty lot means none).
   - Themes no longer scatter `simple_cottage`, fences or hedges in
     residential areas; houses and their fences come from lots.
 
-## Roads (placement/road_network.py, road_areas.py, roads.py, procedual_generator/road_areas.cpp, scene/road_mesh.cpp)
+## Roads (placement/road_network.py, road_areas.py, roads.py, pcg/layout/road_areas.cpp, pcg/mesh/road_mesh.cpp)
 
 Roads are grown, like buildings, but as areas rather than pieces: the
 server unions every way's outline into polygons and sends them
 triangulated in 32 m chunks; the client lays them on its terrain.
-- **Native areas (`procedual_generator/planar_area.h`, Python
+- **Native areas (`pcg/layout/planar_area.h`, Python
   `engine.planar`):** Clipper2 (integer paths at 0.1 mm) does the booleans
   and offsets, CDT the chunk triangulation; shapely was dropped. The
   densest lod13 partition's 64 leaves spent 6.6 s in `roads.leaf` under

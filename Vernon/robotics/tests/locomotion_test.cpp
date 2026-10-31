@@ -1,10 +1,10 @@
-#include "physics_engine/collision_detector.h"
-#include "physics_engine/ground_patch.h"
-#include "physics_engine/physics_components.h"
-#include "physics_engine/simulation.h"
+#include "physics/collision_detector.h"
+#include "physics/ground_patch.h"
+#include "physics/physics_components.h"
+#include "physics/simulation.h"
 #include "robotics/locomotion/quadruped.h"
-#include "scene/transform_hierarchy.h"
-#include "tests/common.h"
+#include "testing/common.h"
+#include "world/transform_hierarchy.h"
 
 #include <chrono>
 #include <cmath>

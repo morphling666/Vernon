@@ -13,8 +13,8 @@
 
 #include <Eigen/Core>
 
-#include "robotics/planning/mathematical_program.h"
-#include "robotics/planning/mathematical_program_result.h"
+#include "math/optimization/mathematical_program.h"
+#include "math/optimization/mathematical_program_result.h"
 #include "solver_id.h"
 #include "solver_options.h"
 

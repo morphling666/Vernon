@@ -530,7 +530,7 @@ backend using the compatibility tier, so the terrain viewer arrives early.
    nodes, post Module (bloom, tonemap, display resolve), outline, editor debug
    draw (bounds, colliders) and ImGui as recorded passes. Rebuild the default
    graphs in `applications/robot_simulator/editor.cpp` and
-   `Vernon/wrapper/python/src/py_scene.cpp` on the FrameGraph. Delete legacy
+   `Vernon/bindings/python/src/py_scene.cpp` on the FrameGraph. Delete legacy
    GLSL, `MeshPreProcessor`, the deferred passes and `RenderSystem` GL state.
    Gate: golden images; one render scope per pass; correct cross-material
    translucency order. Done: the legacy pass goldens were ported to the

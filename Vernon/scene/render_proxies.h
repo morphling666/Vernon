@@ -2,9 +2,9 @@
 #define VERNON_SCENE_RENDER_PROXIES_H
 
 #include "scene/render_components.h"
-#include "scene/transform_hierarchy.h"
 #include "world/derivation.h"
 #include "world/owned_by.h"
+#include "world/transform_hierarchy.h"
 
 #include <memory>
 #include <string>

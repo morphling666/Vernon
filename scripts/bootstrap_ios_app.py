@@ -6,8 +6,9 @@ default_project_dir = lib_base_dir / "applications"
 build_dir = lib_base_dir / "ios_build"
 
 
-def generate_ios_app(app_name: str, bundle_id: str, sdk: str, arch: str,
-                     project_dir: Path):
+def generate_ios_app(
+    app_name: str, bundle_id: str, sdk: str, arch: str, project_dir: Path
+):
     project_root = project_dir / app_name
     project_root.mkdir(parents=True, exist_ok=True)
 
@@ -52,7 +53,7 @@ def generate_ios_app(app_name: str, bundle_id: str, sdk: str, arch: str,
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #define IMGUI_IMPL_OPENGL_ES3
-#include "arch/ui_system/application.h"
+#include "app/ui/application.h"
 
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
@@ -188,25 +189,29 @@ xcrun simctl launch booted personal.{app_name}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Generate iOS SDL3 CMake project skeleton.")
-    parser.add_argument("--app",
-                        default="VernonIOS",
-                        help="App name (default: VernonIOS)")
-    parser.add_argument("--bundle",
-                        default="personal",
-                        help="Bundle ID (default: personal")
-    parser.add_argument("--sdk",
-                        default="iphonesimulator",
-                        help="SDK expected to use")
+        description="Generate iOS SDL3 CMake project skeleton."
+    )
+    parser.add_argument(
+        "--app", default="VernonIOS", help="App name (default: VernonIOS)"
+    )
+    parser.add_argument(
+        "--bundle", default="personal", help="Bundle ID (default: personal"
+    )
+    parser.add_argument(
+        "--sdk", default="iphonesimulator", help="SDK expected to use"
+    )
     parser.add_argument(
         "--arch",
         default="x86_64",
-        help="Arch expected to build (Intel Mac use x86_64, M series use arm64)"
+        help="Arch expected to build (Intel Mac use x86_64, M series use arm64)",
     )
-    parser.add_argument("--projectdir",
-                        default=default_project_dir,
-                        help="Project directory (default: current directory)")
+    parser.add_argument(
+        "--projectdir",
+        default=default_project_dir,
+        help="Project directory (default: current directory)",
+    )
     args = parser.parse_args()
 
-    generate_ios_app(args.app, args.bundle, args.sdk, args.arch,
-                     Path(args.projectdir))
+    generate_ios_app(
+        args.app, args.bundle, args.sdk, args.arch, Path(args.projectdir)
+    )

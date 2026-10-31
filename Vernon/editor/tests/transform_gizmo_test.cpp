@@ -1,7 +1,7 @@
 #include "editor/transform_gizmo.h"
 
-#include "scene/frame_inputs.h"
-#include "scene/imported_scene.h"
+#include "model/import/imported_scene.h"
+#include "scene/camera.h"
 #include "scene/render_components.h"
 
 #include "imgui.h"

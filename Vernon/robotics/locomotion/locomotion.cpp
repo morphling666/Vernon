@@ -1,7 +1,7 @@
 #include "locomotion.h"
 
 #include "foot_swing.h"
-#include "physics_engine/physics_material.h"
+#include "physics/physics_material.h"
 
 #include <Eigen/Geometry>
 

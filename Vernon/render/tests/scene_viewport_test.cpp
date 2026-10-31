@@ -1,6 +1,6 @@
 #include "scene/scene_viewport.h"
 
-#include "tests/viewport_scene.h"
+#include "testing/viewport_scene.h"
 
 #include <gtest/gtest.h>
 

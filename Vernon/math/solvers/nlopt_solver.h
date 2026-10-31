@@ -6,11 +6,11 @@
 #define VERNON_NLOPT_SOLVER_H
 
 #include "math/autodiff_gradient.h"
+#include "math/optimization/mathematical_program.h"
+#include "math/optimization/mathematical_program_result.h"
 #include "math/solvers/binding.h"
 #include "math/solvers/solver_base.h"
 #include "nlopt.hpp"
-#include "robotics/planning/mathematical_program.h"
-#include "robotics/planning/mathematical_program_result.h"
 #include <Eigen/Eigen>
 
 namespace vernon {

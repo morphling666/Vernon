@@ -1,7 +1,7 @@
 #include "macro.h"
 #include "math/integrator/numeric_integrator.hpp"
 #include "math/symbolic/symbolic.h"
-#include "utils/utils.h"
+#include "utils/numeric.h"
 #include <gtest/gtest.h>
 using namespace vernon;
 using std::cos;

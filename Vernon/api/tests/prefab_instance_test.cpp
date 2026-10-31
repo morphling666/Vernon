@@ -3,14 +3,14 @@
 #include "api/scene_file.h"
 #include "api/transform_abi.h"
 #include "env.h"
-#include "physics_engine/physics_assets.h"
+#include "model/import/imported_scene.h"
+#include "model/model_asset_providers.h"
+#include "physics/physics_assets.h"
 #include "render/material/asset/material_provider.h"
-#include "scene/imported_scene.h"
-#include "scene/model_asset_providers.h"
 #include "scene/render_components.h"
-#include "scene/transform_hierarchy.h"
 #include "world/name.h"
 #include "world/owned_by.h"
+#include "world/transform_hierarchy.h"
 
 #include <gtest/gtest.h>
 

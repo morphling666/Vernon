@@ -1,10 +1,10 @@
 #include "convex_mpc.h"
 
 #include "math/solvers/osqp_solver.h"
-#include "physics_engine/physics_material.h"
+#include "physics/physics_material.h"
 #include "robotics/controller/linear_quadratic_regulator.h"
 #include "utils/format.hpp"
-#include "utils/utils.h"
+#include "utils/numeric.h"
 
 #include <cmath>
 #include <limits>

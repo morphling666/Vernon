@@ -1,8 +1,8 @@
 #ifndef TETRAHEDRAL_MESH_H
 #define TETRAHEDRAL_MESH_H
 
-#include "geometry/common.h"
-#include "utils/utils.h"
+#include "geometry/common/mesh_topology.h"
+#include "utils/numeric.h"
 
 namespace vernon {
 namespace geometry {

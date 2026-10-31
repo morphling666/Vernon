@@ -2,11 +2,11 @@
 #include "api/prefab_instance.h"
 #include "api/scene_file.h"
 #include "env.h"
-#include "physics_engine/physics_assets.h"
+#include "model/model_asset_providers.h"
+#include "physics/physics_assets.h"
 #include "render/material/asset/material_provider.h"
-#include "scene/model_asset_providers.h"
-#include "scene/transform_hierarchy.h"
 #include "utils/typed_transform.hpp"
+#include "world/transform_hierarchy.h"
 
 #include <gtest/gtest.h>
 

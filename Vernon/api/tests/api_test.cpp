@@ -3,7 +3,7 @@
 #include "api/generated/vernon_api_cpp.h"
 #include "api/transform_abi.h"
 #include "env.h"
-#include "tests/common.h"
+#include "testing/common.h"
 #include "world/schedule.h"
 
 #include <gtest/gtest.h>

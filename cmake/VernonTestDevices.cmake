@@ -1,4 +1,4 @@
-# The devices GPU test binaries run on, by the names Vernon/tests/test_device.cpp maps to the device each asks for.
+# The devices GPU test binaries run on, by the names Vernon/testing/test_device.cpp maps to the device each asks for.
 # "opengl" takes the newest core context the driver offers; "opengl33" caps it at 3.3, the compatibility tier's floor,
 # so the frame runs that tier on a real GL 3.3 context.
 set(VERNON_TEST_DEVICES opengl opengl33)

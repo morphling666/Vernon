@@ -1,16 +1,16 @@
 #ifndef EDITOR_H
 #define EDITOR_H
 
-#include "arch/ui_system/application.h"
-#include "arch/ui_system/view.h"
+#include "app/ui/application.h"
+#include "app/ui/view.h"
 #include "editor/inspector.h"
 #include "editor/transform_gizmo.h"
 #include "editor/viewport.h"
-#include "physics_engine/ground_patch.h"
+#include "model/procedural_mesh.h"
+#include "physics/ground_patch.h"
 #include "robotics/locomotion/locomotion.h"
-#include "scene/landscape_terrain.h"
-#include "scene/procedural_mesh.h"
-#include "scene/terrain.h"
+#include "terrain/landscape_terrain.h"
+#include "terrain/terrain.h"
 #include "world/owned_by.h"
 #include "world/schedule.h"
 #include "world/world.h"

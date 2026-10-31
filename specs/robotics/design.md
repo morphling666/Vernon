@@ -150,4 +150,4 @@ LittleDog's tuning, against MIT's Mini Cheetah (9 kg on 0.4 m legs, LittleDog 2.
   foothold's velocity terms (10 cm) scaled down from its 10 cm and 30 cm.
 
 A quadruped spawns with its feet on the ground under it (`GroundHeight`), so it stands on uneven ground without
-dropping, and on a planet it walks on a ground patch (specs/physics_engine, "Ground patches").
+dropping, and on a planet it walks on a ground patch (specs/physics, "Ground patches").

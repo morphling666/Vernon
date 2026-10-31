@@ -1,9 +1,9 @@
 #include "quadruped.h"
 
 #include "asset/asset_service.h"
-#include "logger/logger.h"
-#include "physics_engine/prefab_physics.h"
+#include "model/prefab_physics.h"
 #include "utils/format.hpp"
+#include "utils/log.h"
 
 #include <Eigen/Geometry>
 

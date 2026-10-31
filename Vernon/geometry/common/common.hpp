@@ -3,9 +3,9 @@
 #define VERNON_GEOMETRY_COMMON_COMMON_HPP
 #include "macro.h"
 #include "utils/common.hpp"
+#include "utils/numeric.h"
 #include "utils/option.hpp"
 #include "utils/types.h"
-#include "utils/utils.h"
 
 #include <algorithm>
 #include <vector>

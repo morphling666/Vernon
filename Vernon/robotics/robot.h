@@ -2,9 +2,9 @@
 #ifndef VERNON_ROBOT_H
 #define VERNON_ROBOT_H
 
-#include "physics_engine/articulation.h"
-#include "physics_engine/collision_detector.h"
-#include "physics_engine/multibody.h"
+#include "physics/articulation.h"
+#include "physics/collision_detector.h"
+#include "physics/multibody.h"
 
 #include <memory>
 #include <string>
@@ -34,7 +34,7 @@ public:
     world::World &world() const { return *world_; }
     world::Entity root() const { return root_; }
     const physics::Articulation &articulation() const;
-    const physics::kinematics::Skeleton &skeleton() const { return *skeleton_; }
+    const physics::kinematics::LinkTree &skeleton() const { return *skeleton_; }
 
     int degreeOfFreedom() const { return skeleton().degreeOfFreedom(); }
     int configLength() const { return skeleton().configLength(); }
@@ -84,7 +84,7 @@ private:
     world::World *world_;
     world::Entity root_;
     /// The articulation's model when the robot was made, which the dynamics models point into.
-    std::shared_ptr<const physics::kinematics::Skeleton> skeleton_;
+    std::shared_ptr<const physics::kinematics::LinkTree> skeleton_;
     physics::MultibodyMinimalCoordinates<f64> model_;
     std::unique_ptr<physics::MultiBodyAutoDiff> autodiff_model_;
 };

@@ -1,6 +1,6 @@
 #include "editor/editor_camera.h"
 
-#include "scene/imported_scene.h"
+#include "model/import/imported_scene.h"
 
 #include <algorithm>
 #include <cmath>

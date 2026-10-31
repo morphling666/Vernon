@@ -3,8 +3,8 @@
 
 #include "geometry/common/bound.hpp"
 #include "render/frame/frame_view.h"
-#include "scene/transform_hierarchy.h"
 #include "utils/types.h"
+#include "world/transform_hierarchy.h"
 #include "world/world.h"
 
 #include <Eigen/Geometry>

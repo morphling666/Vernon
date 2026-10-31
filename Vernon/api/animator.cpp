@@ -3,7 +3,7 @@
 #include "animation/animation.h"
 #include "api/prefab_instance.h"
 #include "asset/asset_service.h"
-#include "scene/model.h"
+#include "model/model.h"
 #include "utils/format.hpp"
 
 #include <utility>

@@ -1,6 +1,6 @@
 #include "skeleton.h"
 
-#include "physics_engine/jacobian_ik_qp.h"
+#include "physics/kinematics/jacobian_ik.h"
 
 using namespace vernon::physics::kinematics;
 

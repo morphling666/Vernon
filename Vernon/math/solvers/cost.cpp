@@ -3,7 +3,7 @@
 //
 #include "cost.h"
 #include "math/autodiff_gradient.h"
-#include "utils/utils.h"
+#include "utils/numeric.h"
 
 #include <memory>
 

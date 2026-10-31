@@ -48,7 +48,7 @@ Public surface (`reset(...)`, `str()`, `operator>>`) is unchanged, so
 
 ## Root cause #2 — per-cell scratch maps in `fromTerrainCells`
 
-File: `Vernon/procedual_generator/landscape.h`, `LandscapeNode::fromTerrainCells`.
+File: `Vernon/pcg/terrain/landscape.h`, `LandscapeNode::fromTerrainCells`.
 
 This was *not* the bottleneck for the production frame (cells=29 in the
 profiled run), but it would have been catastrophic for any high-resolution
@@ -141,7 +141,7 @@ per frame, then `np.where` on the small mask. Expected: ~36× fewer points,
 
 ### 2. Use `std::nth_element` instead of `std::sort` in `commit()`
 
-File: `Vernon/wrapper/python/src/py_landscape.cpp`, `PyPlanet::commit`.
+File: `Vernon/bindings/python/src/py_landscape.cpp`, `PyPlanet::commit`.
 
 The per-cell sort by height is only used by `fromTerrainCells` to compute the
 weighted-median sample (the loop with `acc >= 0.5f * total_weight`). A full
@@ -150,7 +150,7 @@ many points per cell this saves the ~32 ms `sort` budget.
 
 ### 3. Cap points per cell after bucketing
 
-File: `Vernon/wrapper/python/src/py_landscape.cpp`, `PyPlanet::commit`.
+File: `Vernon/bindings/python/src/py_landscape.cpp`, `PyPlanet::commit`.
 
 After bucketing into `cells[fid][grid]`, optionally enforce
 `kMaxPointsPerCell` (e.g. 4) — keep the highest-confidence samples and drop
@@ -169,7 +169,7 @@ straight to `std::ofstream` and avoiding the intermediate string.
 
 ### 5. Track memory accounting in `fromTerrainCells`
 
-File: `Vernon/procedual_generator/landscape.h`, `LandscapeNode::fromTerrainCells`.
+File: `Vernon/pcg/terrain/landscape.h`, `LandscapeNode::fromTerrainCells`.
 
 `fromTerrainCells` allocates new chunks via `quad_tree_.insert(...)` but
 never calls `parent_->occupyChunkMemory()`. Result: `parent_->exceedCapacity()`
@@ -186,7 +186,7 @@ The current state is a footgun: it looks like LRU is in effect, but it isn't.
 
 ### 6. Per-chunk batched writes for cache locality
 
-File: `Vernon/procedual_generator/landscape.h`, `LandscapeNode::fromTerrainCells`.
+File: `Vernon/pcg/terrain/landscape.h`, `LandscapeNode::fromTerrainCells`.
 
 If frame point counts grow large, the per-cell scattered writes into 256×256
 Eigen matrices belonging to multiple chunks will start trashing L1/L2.
@@ -195,7 +195,7 @@ to keep the working set in cache. Skip until profiles show this matters.
 
 ### 7. Replace `std::filesystem::exists` polling in `hasChunk`
 
-File: `Vernon/procedual_generator/landscape.h`, `LandscapeNode::hasChunk`.
+File: `Vernon/pcg/terrain/landscape.h`, `LandscapeNode::hasChunk`.
 
 Currently does a real syscall every time a chunk index is not in memory.
 Cache "we've checked, it doesn't exist" results, or maintain a persistent

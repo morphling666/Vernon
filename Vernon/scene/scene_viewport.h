@@ -4,7 +4,7 @@
 #include "render/frame/frame_feature.h"
 #include "render/frame/frame_graph.h"
 #include "render/texture/texture.h"
-#include "scene/frame_inputs.h"
+#include "scene/camera.h"
 #include "scene/render_tables.h"
 #include "utils/option.hpp"
 #include "utils/result.hpp"

@@ -1,13 +1,13 @@
 #ifndef VERNON_EDITOR_INSPECTOR_H
 #define VERNON_EDITOR_INSPECTOR_H
 
-#include "arch/ui_system/ui.h"
-#include "physics_engine/articulation.h"
-#include "physics_engine/body_inertia.h"
+#include "app/ui/ui.h"
+#include "physics/articulation.h"
+#include "physics/body_inertia.h"
 #include "scene/render_components.h"
-#include "scene/transform_hierarchy.h"
 #include "world/access.h"
 #include "world/name.h"
+#include "world/transform_hierarchy.h"
 
 #include <Eigen/Core>
 

@@ -1,5 +1,5 @@
 """Generates the tileable building textures the facade grammar's material slots sample
-(Vernon/scene/building_mesh.cpp) and road slots (road_mesh.cpp): plaster, roof tiles, stone, wood, asphalt and
+(Vernon/pcg/mesh/building_mesh.cpp) and road slots (road_mesh.cpp): plaster, roof tiles, stone, wood, asphalt and
 paving, each an albedo near white, which the vertex colors tint, and a tangent-space normal map.
 
 Each texture is drawn in world-up orientation, then stored flipped, because the grammar's v axis runs up walls and up
@@ -160,7 +160,7 @@ def wood(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
 
 
 def asphalt(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
-    """4 m of worn asphalt (Vernon/scene/road_mesh.cpp): broad patches of wear, a fine aggregate of pale and dark
+    """4 m of worn asphalt (Vernon/pcg/mesh/road_mesh.cpp): broad patches of wear, a fine aggregate of pale and dark
     stones, and a few darker repair patches."""
     wear = fbm(rng, SIZE, 3, 3)
     grain = fbm(rng, SIZE, 96, 2)

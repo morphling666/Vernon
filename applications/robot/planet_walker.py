@@ -29,6 +29,7 @@ RESOLUTION_POWER = 8
 # The flat landscape flat_bake.py lays the same OSM on, centered on the baked
 # anchor: partitions of 1 km at lod 3, leaves of 128 m of 0.5 m cells.
 FLAT_TERRAIN_DATA = Path(__file__).resolve().parent / "flat_terrain_data"
+PROPS = Path(__file__).resolve().parent / "assets" / "placement" / "props.json"
 FLAT_LENGTH_M = 8192.0
 FLAT_LOD_NUM = 7
 FLAT_PARTITION_LOD = 3
@@ -179,6 +180,7 @@ def spawn_terrain(
         ),
     )
     api.planet_terrain_set_storage(world, terrain, str(storage))
+    api.planet_terrain_set_props(world, terrain, str(PROPS))
     return terrain
 
 
@@ -199,6 +201,7 @@ def spawn_flat_terrain(world: api.World, storage: Path) -> api.Entity:
         ),
     )
     api.landscape_set_storage(world, terrain, str(storage))
+    api.landscape_set_props(world, terrain, str(PROPS))
     return terrain
 
 

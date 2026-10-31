@@ -3,6 +3,7 @@
 #include "backends/backend.h"
 #include "backends/runtime.h"
 #include "env.h"
+#include "model/import/object_loader.h"
 #include "probe_geometry_kind.h"
 #include "program/core/program_graph.h"
 #include "program/core/program_invocation.h"
@@ -22,9 +23,8 @@
 #include "render/texture/texture.h"
 #include "render/texture/texture_binding.h"
 #include "render/texture/texture_storage.h"
-#include "scene/object_loader.h"
-#include "tests/common.h"
-#include "tests/test_device.h"
+#include "testing/common.h"
+#include "testing/test_device.h"
 #include "utils/typed_transform.hpp"
 
 #include <SDL3/SDL_video.h>

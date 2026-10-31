@@ -2,8 +2,8 @@
 #define VERNON_API_PREFAB_INSTANCE_H
 
 #include "asset/asset_handle.h"
-#include "scene/model_assets.h"
-#include "scene/prefab_instance.h"
+#include "model/model_assets.h"
+#include "model/prefab_instance.h"
 #include "utils/result.hpp"
 #include "world/world.h"
 

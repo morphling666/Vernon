@@ -1,13 +1,13 @@
 #include "env.h"
-#include "physics_engine/articulation.h"
-#include "physics_engine/physics_components.h"
-#include "physics_engine/prefab_physics.h"
+#include "model/import/importer.h"
+#include "model/prefab_physics.h"
+#include "physics/articulation.h"
+#include "physics/physics_components.h"
 #include "robotics/robot.h"
 #include "robotics/robot_assets.h"
-#include "scene/importer.h"
-#include "scene/transform_hierarchy.h"
-#include "tests/common.h"
+#include "testing/common.h"
 #include "world/name.h"
+#include "world/transform_hierarchy.h"
 
 #include <nlohmann/json.hpp>
 
@@ -316,7 +316,7 @@ TEST_F(URDFTest, TransmissionsGetTorqueMotorsGearedByTheirReduction) {
 
 TEST_F(URDFTest, ActuatorGroupsDriveTheJointsTheyMatch) {
     const asset::AssetId servo("tests/servo");
-    auto robot = split(legs_urdf, {ActuatorGroup{"hip_.*", servo, none, Interval{-1.0, 1.0}}});
+    auto robot = split(legs_urdf, {ActuatorGroup{"hip_.*", servo, none, physics::Interval{-1.0, 1.0}}});
     ASSERT_TRUE(robot) << robot.unwrap_err();
     ASSERT_EQ(robot.unwrap().prefab.actuators.size(), 3U);
     for (const char *joint : {"hip_a", "hip_b"}) {

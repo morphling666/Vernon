@@ -2,13 +2,13 @@
 #include "api/generated/vernon_api_cpp.h"
 #include "api/scene_file.h"
 #include "env.h"
+#include "model/import/imported_scene.h"
+#include "model/model_asset_providers.h"
 #include "render/material/asset/material_provider.h"
-#include "scene/imported_scene.h"
-#include "scene/landscape_terrain.h"
-#include "scene/model_asset_providers.h"
-#include "scene/planet_terrain.h"
-#include "scene/transform_hierarchy.h"
+#include "terrain/landscape_terrain.h"
+#include "terrain/planet_terrain.h"
 #include "world/owned_by.h"
+#include "world/transform_hierarchy.h"
 #include "world/transient.h"
 
 #include <gtest/gtest.h>

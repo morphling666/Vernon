@@ -1,0 +1,144 @@
+{
+  "mesh_root": ".",
+  "props": {
+    "rock_small_a": {
+      "mesh": "prop.gltf"
+    },
+    "bridge_railing": {
+      "mesh": "prop.gltf"
+    },
+    "house_sill": {
+      "mesh": "prop.gltf"
+    },
+    "house_flower_box_red": {
+      "mesh": "prop.gltf"
+    },
+    "house_flower_box_yellow": {
+      "mesh": "prop.gltf"
+    },
+    "house_flower_box_blue": {
+      "mesh": "prop.gltf"
+    },
+    "house_shutter": {
+      "mesh": "prop.gltf"
+    },
+    "house_canopy": {
+      "mesh": "prop.gltf"
+    },
+    "house_porch": {
+      "mesh": "prop.gltf"
+    },
+    "house_downpipe": {
+      "mesh": "prop.gltf"
+    },
+    "house_downpipe_head": {
+      "mesh": "prop.gltf"
+    },
+    "house_downpipe_shoe": {
+      "mesh": "prop.gltf"
+    },
+    "lot_fence": {
+      "mesh": "prop.gltf"
+    },
+    "lot_fence_post": {
+      "mesh": "prop.gltf"
+    },
+    "lot_gate": {
+      "mesh": "prop.gltf"
+    },
+    "lot_hedge": {
+      "mesh": "prop.gltf"
+    },
+    "lot_shrub": {
+      "mesh": "prop.gltf"
+    },
+    "lot_stone": {
+      "mesh": "prop.gltf"
+    },
+    "lot_flower_bed_warm": {
+      "mesh": "prop.gltf"
+    },
+    "lot_flower_bed_cool": {
+      "mesh": "prop.gltf"
+    },
+    "lot_mailbox": {
+      "mesh": "prop.gltf"
+    },
+    "lot_bins": {
+      "mesh": "prop.gltf"
+    },
+    "lot_tree": {
+      "mesh": "prop.gltf"
+    },
+    "grass_card_a": {
+      "mesh": "prop.gltf"
+    },
+    "grass_card_b": {
+      "mesh": "prop.gltf"
+    },
+    "grass_tall": {
+      "mesh": "prop.gltf"
+    },
+    "flower_card_red": {
+      "mesh": "prop.gltf"
+    },
+    "flower_card_yellow": {
+      "mesh": "prop.gltf"
+    },
+    "flower_card_blue": {
+      "mesh": "prop.gltf"
+    }
+  },
+  "ground_cover": {
+    "lawn_short": {
+      "prop": "grass_card_a",
+      "scale": [
+        0.8,
+        1.25
+      ]
+    },
+    "lawn_long": {
+      "prop": "grass_card_b",
+      "scale": [
+        0.8,
+        1.2
+      ]
+    },
+    "tall": {
+      "prop": "grass_tall",
+      "scale": [
+        0.8,
+        1.2
+      ]
+    },
+    "flowers": [
+      {
+        "prop": "flower_card_red",
+        "scale": [
+          0.8,
+          1.2
+        ],
+        "spawn_label": "flower_red"
+      },
+      {
+        "prop": "flower_card_yellow",
+        "scale": [
+          0.8,
+          1.2
+        ],
+        "spawn_label": "flower_yellow"
+      },
+      {
+        "prop": "flower_card_blue",
+        "scale": [
+          0.8,
+          1.2
+        ],
+        "spawn_label": "flower_blue"
+      }
+    ],
+    "encounter_category": "monster",
+    "meadow_category": "vegetation",
+    "tall_radius_m": 115
+  }
+}

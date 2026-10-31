@@ -4,7 +4,7 @@ empty.
 A lot is a rectangle in its house's ring frame (x along the heading, y to its
 left) that the client's grammar dresses: fences or hedges along its fenced
 sides, a gate and path from the front door, beds, shrubs, a mailbox, bins and
-a tree (Vernon/scene/building_mesh.cpp, dressLot). The server only decides
+a tree (Vernon/pcg/mesh/building_mesh.cpp, dressLot). The server only decides
 where the lot reaches; the door bay and every prop are the client's, so the
 path always meets the door the facade grew.
 

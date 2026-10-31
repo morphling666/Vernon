@@ -342,7 +342,7 @@ ABI-stable component structs, and registration of component types, systems,
 geometry kinds, mesh operators, importers and frame features. The schema
 generates the C thunks, the nanobind development module and the Host extern
 declarations, so the Python bindings (today hand-written in
-`Vernon/wrapper/python`) and the deployed binary cannot drift.
+`Vernon/bindings/python`) and the deployed binary cannot drift.
 
 A system declares what it reads and writes: opaque systems at component
 type and trait granularity, Host DSL systems by their derived region effects

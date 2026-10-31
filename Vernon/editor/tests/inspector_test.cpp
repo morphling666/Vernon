@@ -1,6 +1,6 @@
 #include "editor/inspector.h"
 
-#include "scene/imported_scene.h"
+#include "model/import/imported_scene.h"
 
 #include <gtest/gtest.h>
 

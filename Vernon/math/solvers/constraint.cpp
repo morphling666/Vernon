@@ -3,7 +3,7 @@
 //
 #include "constraint.h"
 #include "utils/format.hpp"
-#include "utils/utils.h"
+#include "utils/numeric.h"
 #include <cmath>
 #include <limits>
 #include <set>

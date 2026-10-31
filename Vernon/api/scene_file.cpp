@@ -1,11 +1,11 @@
 #include "api/scene_file.h"
 
 #include "api/prefab_instance.h"
-#include "scene/procedural_mesh.h"
+#include "model/procedural_mesh.h"
 #include "scene/render_components.h"
-#include "scene/transform_hierarchy.h"
 #include "utils/format.hpp"
 #include "world/owned_by.h"
+#include "world/transform_hierarchy.h"
 #include "world/transient.h"
 
 #include <algorithm>

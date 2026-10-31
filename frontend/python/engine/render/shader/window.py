@@ -2,7 +2,7 @@
 for Rendering Realistic Buildings", CGI 2008): the view ray through a pane is cast into a box room behind it, and the
 room's wall, floor or ceiling it meets is shaded where it meets it. No geometry or texture is needed per room.
 
-The facade grammar (Vernon/scene/building_mesh.cpp) lays a pane's uv out as its room's front wall: x from 0 to 1
+The facade grammar (Vernon/pcg/mesh/building_mesh.cpp) lays a pane's uv out as its room's front wall: x from 0 to 1
 across the bay the window stands in and y from 0 to 1 up its floor, plus twice the window's variant in x, a whole
 number in [0, 64), which picks the room's colors, its furniture and its curtains or blinds.
 """

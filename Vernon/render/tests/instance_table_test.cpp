@@ -1,6 +1,6 @@
 #include "render/frame/instance_table.h"
 #include "render/readback.h"
-#include "tests/common.h"
+#include "testing/common.h"
 
 #include <gtest/gtest.h>
 

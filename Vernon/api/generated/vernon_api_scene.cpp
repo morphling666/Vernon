@@ -3,16 +3,16 @@
 #include "api/generated/vernon_api.h"
 #include "api/scene_file.h"
 #include "api/transform_abi.h"
-#include "scene/landscape_terrain.h"
-#include "scene/planet_terrain.h"
-#include "scene/prefab_instance.h"
-#include "scene/procedural_mesh.h"
+#include "model/prefab_instance.h"
+#include "model/procedural_mesh.h"
 #include "scene/render_components.h"
-#include "scene/transform_hierarchy.h"
+#include "terrain/landscape_terrain.h"
+#include "terrain/planet_terrain.h"
 #include "utils/format.hpp"
 #include "world/name.h"
 #include "world/owned_by.h"
 #include "world/schedule.h"
+#include "world/transform_hierarchy.h"
 
 #include <string>
 #include <utility>
@@ -522,6 +522,8 @@ const std::vector<SceneComponent> &sceneComponents() {
                 out.beginObject();
                 out.field("storage");
                 writePath(out, row.storage);
+                out.field("props");
+                writePath(out, row.props);
                 out.field("radius");
                 writeValue(out, row.radius);
                 out.field("lod_count");
@@ -539,12 +541,15 @@ const std::vector<SceneComponent> &sceneComponents() {
             [](SceneReader &in, const nlohmann::json &value, world::World &world,
                world::Entity entity) -> Result<Unit, std::string> {
                 vernon::PlanetTerrain row{};
-                auto fields = in.expectFields(
-                    value, {"storage", "radius", "lod_count", "resolution_power", "latitude", "longitude", "altitude"});
+                auto fields = in.expectFields(value, {"storage", "props", "radius", "lod_count", "resolution_power",
+                                                      "latitude", "longitude", "altitude"});
                 if (!fields) {
                     return fields;
                 }
                 if (auto read = readPathField(in, value, "storage", row.storage); !read) {
+                    return read;
+                }
+                if (auto read = readPathField(in, value, "props", row.props); !read) {
                     return read;
                 }
                 if (auto read = readField(in, value, "radius", row.radius); !read) {
@@ -577,6 +582,8 @@ const std::vector<SceneComponent> &sceneComponents() {
                 out.beginObject();
                 out.field("storage");
                 writePath(out, row.storage);
+                out.field("props");
+                writePath(out, row.props);
                 out.field("length");
                 writeValue(out, row.length);
                 out.field("lod_count");
@@ -588,11 +595,14 @@ const std::vector<SceneComponent> &sceneComponents() {
             [](SceneReader &in, const nlohmann::json &value, world::World &world,
                world::Entity entity) -> Result<Unit, std::string> {
                 vernon::LandscapeTerrain row{};
-                auto fields = in.expectFields(value, {"storage", "length", "lod_count", "resolution_power"});
+                auto fields = in.expectFields(value, {"storage", "props", "length", "lod_count", "resolution_power"});
                 if (!fields) {
                     return fields;
                 }
                 if (auto read = readPathField(in, value, "storage", row.storage); !read) {
+                    return read;
+                }
+                if (auto read = readPathField(in, value, "props", row.props); !read) {
                     return read;
                 }
                 if (auto read = readField(in, value, "length", row.length); !read) {

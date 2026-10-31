@@ -125,7 +125,7 @@ what each renderer draws is derived state of it.
   `WorldRenderBridge`, `MeshRegistry`, `MeshHandle`, the per-row counts,
   deferred releases and material content keys. Equal materials in distinct
   records get distinct rows; sharing one is a loader making one record.
-- **Frame inputs are read off the world** (`scene/frame_inputs.h`): the
+- **Frame inputs are read off the world** (`scene/camera.h`): the
   `Camera` trait (`const CameraLens`, `const WorldFromLocal`) makes the
   `FrameView`, and `frameLighting` the sun's `FrameLighting`.
 
@@ -133,7 +133,7 @@ The three planned slices (proxies, mesh records, material records) landed
 together, since the bridge served all three and keeping it for one slice
 would have meant porting it twice.
 
-## Tile worlds (engine/scene/world.py, procedual_generator/landscape.h)
+## Tile worlds (engine/scene/world.py, pcg/terrain/landscape.h)
 
 `Planet` and `FlatWorld` are two `TileWorld`s: the OSM bake, region cache,
 footprint caches, payload serialization and ancestor bakes are written once
@@ -159,7 +159,7 @@ on a planet, always 0 flat.
   tile holds at most 2000 meshes, so tree lookups cost little; a dense
   per-cell array would not do, as a leaf has 65536 cells.
 
-## Dressed tiles (scene/dressed_tiles.h, scene/terrain_surface.h)
+## Dressed tiles (terrain/dressed_tiles.h, pcg/terrain/terrain_surface.h)
 
 `PlanetActor` and `LandscapeActor` draw tiles, sites, buildings, kit
 modules, roads, railings, decks and ground cover through one
@@ -179,10 +179,28 @@ ground height) and its `TerrainSurface` (the datum's geometry).
 - **`setFrame(basis, origin)`** maps surface points into the root's space
   as basis^T (p - origin): the anchor's ENU frame for a planet, identity for
   a landscape, whose tiles are already in its parent's space.
+- **Content comes from the app's prop catalog** (`terrain/prop_catalog.h`),
+  named by the terrain component's `props` field: the mesh, extent, tint
+  node and tints, and paint node of each label, and the ground cover's
+  clumps, flowers (by spawn label), encounter and meadow categories and tall
+  grass radius. The engine keeps no label table, so a game's vocabulary
+  never lives in it; baked tiles store labels only, so swapping a mesh needs
+  no rebake. An unknown label draws nothing and is logged once rather than
+  guessing a file name. The catalog is JSON because the C++ side has no YAML
+  parser; the robot's (`applications/robot/assets/placement/props.json`) is
+  checked against its `assets.yaml`, site footprints and spawn vocabulary by
+  `tests/test_props_catalog.py`. What stays in the engine is what the
+  algorithms own: the building grammar's module slots (their names are
+  catalog labels), the slot materials (built-in assets) and the ground cover
+  tuning, which follows the engine's own layer weights.
+- **Loaded meshes are keyed by file and extent**, since the extent sets the
+  base scale: two labels sharing a file at different extents (`building` at
+  12 m, `simple_cottage` as authored) would otherwise take whichever loaded
+  first.
 
 ## Planet actor
 
-`PlanetActor` (`scene/planet_actor.h`) mirrors a `Planet`'s selected terrain
+`PlanetActor` (`terrain/planet_actor.h`) mirrors a `Planet`'s selected terrain
 tiles and their PCG site meshes into a world. Each `update` selects tiles
 around the anchor, for a `TerrainCamera` (`regionSelection`) or as a given
 list, bakes ancestors, destroys tiles no longer selected with their sites,

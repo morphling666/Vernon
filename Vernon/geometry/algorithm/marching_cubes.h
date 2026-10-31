@@ -1,7 +1,7 @@
 #ifndef MARCHING_CUBES_H
 #define MARCHING_CUBES_H
 
-#include "utils/octree.h"
+#include "geometry/common/octree.h"
 #include <unordered_map>
 
 namespace vernon {

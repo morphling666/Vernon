@@ -3,8 +3,8 @@
 
 #include "render/material/asset/material_asset.h"
 #include "render/scene/geometry_table.h"
-#include "scene/transform_hierarchy.h"
 #include "world/entity.h"
+#include "world/transform_hierarchy.h"
 
 #include <Eigen/Core>
 

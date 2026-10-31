@@ -1,7 +1,7 @@
 #ifndef VERNON_EDITOR_EDITOR_CAMERA_H
 #define VERNON_EDITOR_EDITOR_CAMERA_H
 
-#include "scene/frame_inputs.h"
+#include "scene/camera.h"
 #include "scene/render_components.h"
 #include "world/trait.h"
 

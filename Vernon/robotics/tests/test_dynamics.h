@@ -2,7 +2,7 @@
 #define TEST_DYNAMICS_H
 
 #include "math/autodiff.h"
-#include "utils/utils.h"
+#include "utils/numeric.h"
 
 using namespace vernon;
 

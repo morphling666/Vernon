@@ -1,15 +1,15 @@
 #include "env.h"
 #include "gltf_scene.h"
+#include "model/mesh_build.h"
+#include "model/model.h"
+#include "model/model_asset_providers.h"
 #include "render/frame/frame_graph.h"
 #include "render/frame/selection_outline.h"
 #include "render/readback.h"
 #include "render/texture/texture_storage.h"
-#include "scene/frame_inputs.h"
-#include "scene/mesh_build.h"
-#include "scene/model.h"
-#include "scene/model_asset_providers.h"
+#include "scene/camera.h"
 #include "scene/render_tables.h"
-#include "tests/common.h"
+#include "testing/common.h"
 
 #include <gtest/gtest.h>
 

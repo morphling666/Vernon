@@ -1,6 +1,6 @@
 #include "asset/asset_service.h"
 #include "render/texture/asset/texture_asset_provider.h"
-#include "tests/common.h"
+#include "testing/common.h"
 
 #include <nlohmann/json.hpp>
 #include <opencv2/imgcodecs.hpp>

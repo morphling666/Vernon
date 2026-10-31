@@ -1,7 +1,7 @@
 #ifndef SAMPLEALGORITHM_H
 #define SAMPLEALGORITHM_H
 
-#include "utils.h"
+#include "utils/numeric.h"
 #include <Eigen/Eigen>
 #include <random>
 

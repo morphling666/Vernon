@@ -4,16 +4,16 @@
 #include <gtest/gtest.h>
 #include <regex>
 
-#include "math/solvers/constraint_general.h"
+#include "math/optimization/mathematical_program.h"
 #include "math/solvers/nlopt_solver.h"
 #include "robotics/controller/mp_controller.h"
-#include "robotics/planning/mathematical_program.h"
+#include "robotics/planning/robot_constraints.h"
 
 #include "env.h"
 #include "robotics/robot.h"
 #include "robotics/robot_assets.h"
-#include "scene/transform_hierarchy.h"
-#include "tests/common.h"
+#include "testing/common.h"
+#include "world/transform_hierarchy.h"
 
 using namespace vernon;
 using namespace vernon::robotics;

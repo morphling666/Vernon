@@ -1,12 +1,12 @@
 #include "demo_scenes.h"
 #include "editor.h"
 
-#include "physics_engine/articulation.h"
-#include "physics_engine/collision_detector.h"
-#include "physics_engine/physics_components.h"
-#include "physics_engine/simulation.h"
-#include "scene/transform_hierarchy.h"
+#include "physics/articulation.h"
+#include "physics/collision_detector.h"
+#include "physics/physics_components.h"
+#include "physics/simulation.h"
 #include "world/name.h"
+#include "world/transform_hierarchy.h"
 
 #include <gtest/gtest.h>
 

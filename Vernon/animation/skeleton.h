@@ -1,9 +1,9 @@
 #ifndef VERNON_SKELETON_H
 #define VERNON_SKELETON_H
 
-#include "physics_engine/kinematics/kinematic_graph.h"
-#include "scene/transform_hierarchy.h"
+#include "physics/kinematics/kinematic_graph.h"
 #include "world/access.h"
+#include "world/transform_hierarchy.h"
 
 #include <string>
 #include <unordered_map>

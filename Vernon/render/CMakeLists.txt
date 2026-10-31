@@ -30,7 +30,7 @@ target_link_libraries(
     PRIVATE ${OpenCV_LIBS})
 
 if(NOT CMAKE_CROSSCOMPILING)
-    add_executable(VernonTextureCooker texture/asset/texture_cooker_main.cpp)
+    add_executable(VernonTextureCooker ${CMAKE_SOURCE_DIR}/Vernon/tools/texture_cooker.cpp)
     target_link_libraries(VernonTextureCooker PRIVATE VernonTextureAssetFormat)
 endif()
 

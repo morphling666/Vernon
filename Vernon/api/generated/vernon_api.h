@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 #define VERNON_ENGINE_API_VERSION 0
-#define VERNON_ENGINE_API_SCHEMA_HASH "69293eb0dc740b5f4aa296fc28a9c302e009f36798047ea8baf2e9de3d984c87"
+#define VERNON_ENGINE_API_SCHEMA_HASH "d66a81dccbf78634e1a74c444d70981b4418d9502cd4e16bf4f30abfa7d0b6e7"
 
 /* Every function returns a status; after a failure, vernon_engine_v0_last_error reads why. */
 typedef enum VernonEngineStatus {
@@ -584,6 +584,14 @@ VernonEngineStatus vernon_engine_v0_planet_terrain_get_storage(VernonEngineWorld
 VernonEngineStatus vernon_engine_v0_planet_terrain_set_storage(VernonEngineWorld world, VernonEngineEntity entity,
                                                                VernonEngineStr storage);
 
+/* The props of the entity's PlanetTerrain. Effects: read. */
+VernonEngineStatus vernon_engine_v0_planet_terrain_get_props(VernonEngineWorld world, VernonEngineEntity entity,
+                                                             char *buffer, uint64_t capacity, uint64_t *size);
+
+/* Sets the props of the entity's PlanetTerrain, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_planet_terrain_set_props(VernonEngineWorld world, VernonEngineEntity entity,
+                                                             VernonEngineStr props);
+
 /* Whether the entity has a PlanetTerrain. Effects: read. */
 VernonEngineStatus vernon_engine_v0_planet_terrain_has(VernonEngineWorld world, VernonEngineEntity entity, bool *out);
 
@@ -605,6 +613,14 @@ VernonEngineStatus vernon_engine_v0_landscape_get_storage(VernonEngineWorld worl
 /* Sets the storage of the entity's Landscape, adding it with defaults for any other field. Effects: write. */
 VernonEngineStatus vernon_engine_v0_landscape_set_storage(VernonEngineWorld world, VernonEngineEntity entity,
                                                           VernonEngineStr storage);
+
+/* The props of the entity's Landscape. Effects: read. */
+VernonEngineStatus vernon_engine_v0_landscape_get_props(VernonEngineWorld world, VernonEngineEntity entity,
+                                                        char *buffer, uint64_t capacity, uint64_t *size);
+
+/* Sets the props of the entity's Landscape, adding it with defaults for any other field. Effects: write. */
+VernonEngineStatus vernon_engine_v0_landscape_set_props(VernonEngineWorld world, VernonEngineEntity entity,
+                                                        VernonEngineStr props);
 
 /* Whether the entity has a Landscape. Effects: read. */
 VernonEngineStatus vernon_engine_v0_landscape_has(VernonEngineWorld world, VernonEngineEntity entity, bool *out);

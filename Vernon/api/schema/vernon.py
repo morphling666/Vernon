@@ -55,7 +55,7 @@ Terrain = handle(
     owned=True,
     depends_on=World,
     cpp="vernon::Terrain",
-    header="scene/terrain.h",
+    header="terrain/terrain.h",
 )
 """Draws an entity's PlanetTerrain or Landscape with the tiles a camera
 selects, as entities owned by it that scene files do not save. Destroying
@@ -85,7 +85,7 @@ class TransformKind:
 
 @struct(
     cpp="vernon::SpaceTransform",
-    header="scene/transform_hierarchy.h",
+    header="world/transform_hierarchy.h",
     convert="api/transform_abi.h",
 )
 class Transform:
@@ -156,7 +156,7 @@ class OwnedBy:
 @component(
     "vernon:ParentFromLocal",
     cpp="vernon::ParentFromLocal",
-    header="scene/transform_hierarchy.h",
+    header="world/transform_hierarchy.h",
 )
 class ParentFromLocal:
     """Maps the entity's local space to its spatial parent's, or to world
@@ -169,7 +169,7 @@ class ParentFromLocal:
 
 @component(
     cpp="vernon::WorldFromLocal",
-    header="scene/transform_hierarchy.h",
+    header="world/transform_hierarchy.h",
     derived=True,
 )
 class WorldFromLocal:
@@ -221,7 +221,7 @@ class MeshRenderer:
     """By slot."""
 
 
-@enum(cpp="vernon::MeshShape", header="scene/procedural_mesh.h")
+@enum(cpp="vernon::MeshShape", header="model/procedural_mesh.h")
 class MeshShape:
     """A generator of procedural mesh geometry."""
 
@@ -239,7 +239,7 @@ class MeshShape:
 @component(
     "vernon:ProceduralMesh",
     cpp="vernon::ProceduralMesh",
-    header="scene/procedural_mesh.h",
+    header="model/procedural_mesh.h",
 )
 class ProceduralMesh:
     """What a mesh record's geometry is generated from; loading a scene
@@ -286,7 +286,7 @@ class TimeControl:
 @component(
     "vernon:PrefabInstance",
     cpp="vernon::PrefabInstance",
-    header="scene/prefab_instance.h",
+    header="model/prefab_instance.h",
 )
 class PrefabInstance:
     """Places a prefab: what spawning it made under the entity are its
@@ -305,7 +305,7 @@ class PrefabInstance:
 @component(
     "vernon:PlanetTerrain",
     cpp="vernon::PlanetTerrain",
-    header="scene/planet_terrain.h",
+    header="terrain/planet_terrain.h",
 )
 class PlanetTerrain:
     """Places a planet's terrain around an anchor in the entity's space,
@@ -315,6 +315,9 @@ class PlanetTerrain:
     storage: Path
     """The folder the planet keeps its generated tiles in, holding only
     recently used ones in memory."""
+    props: Path
+    """The prop catalog naming the meshes its tiles' labels draw; none
+    draws only the ground, buildings and roads."""
     radius: f64
     """The sphere's radius in meters."""
     lod_count: u32
@@ -332,7 +335,7 @@ class PlanetTerrain:
 @component(
     "vernon:Landscape",
     cpp="vernon::LandscapeTerrain",
-    header="scene/landscape_terrain.h",
+    header="terrain/landscape_terrain.h",
 )
 class Landscape:
     """Places a flat square terrain on the xy plane of the entity's space,
@@ -343,6 +346,9 @@ class Landscape:
     storage: Path
     """The folder the landscape keeps its baked tiles in, holding only
     recently used ones in memory."""
+    props: Path
+    """The prop catalog naming the meshes its tiles' labels draw; none
+    draws only the ground, buildings and roads."""
     length: f64
     """The square's side in meters."""
     lod_count: u32

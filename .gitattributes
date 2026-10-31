@@ -37,3 +37,6 @@ assets/**/*.sdf text eol=lf
 
 # Cooked artifacts are content-addressed bytes and must not be normalized.
 Vernon/render/tests/assets/pipelines/**/artifacts/* -text
+
+# Scene files are saved with LF so that resaving an unchanged scene rewrites identical bytes.
+*.scene.json text eol=lf

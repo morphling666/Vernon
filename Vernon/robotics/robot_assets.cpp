@@ -3,16 +3,16 @@
 #include "asset/asset_document.h"
 #include "geometry/algorithm/convex_decompose.h"
 #include "geometry/surface_mesh/shapes.h"
-#include "logger/logger.h"
-#include "physics_engine/prefab_physics.h"
+#include "model/import/importer.h"
+#include "model/mesh_build.h"
+#include "model/model.h"
+#include "model/model_asset_providers.h"
+#include "model/prefab_physics.h"
 #include "render/material/asset/material_provider.h"
 #include "render/scene/mesh_geometry.h"
-#include "scene/importer.h"
-#include "scene/mesh_build.h"
-#include "scene/model.h"
-#include "scene/model_asset_providers.h"
 #include "utils/fnv_hash.h"
 #include "utils/format.hpp"
+#include "utils/log.h"
 #include "world/owned_by.h"
 
 #include <algorithm>
@@ -66,8 +66,8 @@ Result<SkeletonAsset::Joint, std::string> skeletonJoint(const Model::Joint &join
     converted.axis = joint.axis;
     converted.damping = joint.damping;
     converted.frictionloss = joint.friction;
-    const Option<Interval> range =
-        joint.lower && joint.upper ? Option<Interval>(Interval{*joint.lower, *joint.upper}) : none;
+    const Option<physics::Interval> range =
+        joint.lower && joint.upper ? Option<physics::Interval>(physics::Interval{*joint.lower, *joint.upper}) : none;
     switch (joint.type) {
     case Model::JointType::Revolute:
         converted.type = JointType::Revolute;
@@ -662,7 +662,7 @@ Result<Unit, std::string> takeGroups(const nlohmann::json &json, std::vector<Act
             if (!range->is_array() || range->size() != 2 || !(*range)[0].is_number() || !(*range)[1].is_number()) {
                 return Err("actuator group '" + group.joints + "' needs a control_range of [lower, upper]");
             }
-            group.control_range = Interval{(*range)[0].get<f64>(), (*range)[1].get<f64>()};
+            group.control_range = physics::Interval{(*range)[0].get<f64>(), (*range)[1].get<f64>()};
         }
         groups.push_back(std::move(group));
     }

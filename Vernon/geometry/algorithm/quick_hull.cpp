@@ -1,6 +1,6 @@
 #include "quick_hull.h"
 #include "geometry/algorithm/base.h"
-#include "geometry/common.h"
+#include "geometry/common/mesh_topology.h"
 
 #include <Eigen/Dense>
 

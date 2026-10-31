@@ -1,9 +1,9 @@
 #ifndef VERNON_ROBOTICS_ROBOT_ASSETS_H
 #define VERNON_ROBOTICS_ROBOT_ASSETS_H
 
-#include "physics_engine/physics_assets.h"
+#include "model/model_cook.h"
+#include "physics/physics_assets.h"
 #include "robotics/urdf.h"
-#include "scene/model_cook.h"
 
 #include <filesystem>
 #include <functional>
@@ -32,7 +32,7 @@ struct ActuatorGroup {
     std::string joints;
     asset::AssetId motor;
     Option<f64> gear;
-    Option<Interval> control_range;
+    Option<physics::Interval> control_range;
 };
 
 /// The assets a URDF splits into, each named under the robot's id: the prefab, whose node 0 is the robot's root, named

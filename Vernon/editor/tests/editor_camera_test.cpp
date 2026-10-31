@@ -1,6 +1,6 @@
 #include "editor/editor_camera.h"
 
-#include "scene/transform_hierarchy.h"
+#include "world/transform_hierarchy.h"
 
 #include <gtest/gtest.h>
 

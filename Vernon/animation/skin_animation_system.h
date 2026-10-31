@@ -3,8 +3,8 @@
 
 #include "animation/animation.h"
 #include "animation/skeleton.h"
-#include "scene/transform_hierarchy.h"
 #include "world/schedule.h"
+#include "world/transform_hierarchy.h"
 
 namespace vernon {
 

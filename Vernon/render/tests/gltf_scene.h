@@ -4,10 +4,10 @@
 #include "animation/skeleton.h"
 #include "animation/skin_animation_system.h"
 #include "asset/asset_service.h"
-#include "physics_engine/jacobian_ik_qp.h"
-#include "scene/model.h"
-#include "scene/model_asset_providers.h"
-#include "scene/transform_hierarchy.h"
+#include "model/model.h"
+#include "model/model_asset_providers.h"
+#include "physics/kinematics/jacobian_ik.h"
+#include "world/transform_hierarchy.h"
 
 #include <gtest/gtest.h>
 

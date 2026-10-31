@@ -2,8 +2,8 @@
 #define VERNON_API_TRANSFORM_ABI_H
 
 #include "api/generated/vernon_api.h"
-#include "scene/transform_hierarchy.h"
 #include "utils/result.hpp"
+#include "world/transform_hierarchy.h"
 
 #include <string>
 

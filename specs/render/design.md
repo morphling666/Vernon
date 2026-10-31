@@ -346,7 +346,7 @@ present blit is the only write to framebuffer 0
 ## ImGui renderer
 
 - `ImDrawIdx` is 32-bit through `IMGUI_USER_CONFIG`
-  (`arch/ui_system/imgui_config.h`), set by the root `CMakeLists.txt` for every
+  (`app/ui/imgui_config.h`), set by the root `CMakeLists.txt` for every
   translation unit, because ImGui is a submodule whose `imconfig.h` is not
   edited and a translation unit with another `ImDrawIdx` would break the ODR.
 - `ImTextureID` is the address of the shown texture's `TextureResource`. Every

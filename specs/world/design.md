@@ -767,7 +767,7 @@ asset changes every scene placing it.
   editor's `TerrainSystem` keeps one `Terrain` per terrain entity and
   updates it from the editor camera.
 - **A terrain kind is a component and a backend; `Terrain` knows neither.**
-  `Terrain` (`scene/terrain.h`) picks the `TerrainBackend` of the one
+  `Terrain` (`terrain/terrain.h`) picks the `TerrainBackend` of the one
   terrain component its entity holds from a list in `terrain.cpp`, the only
   place naming the kinds; each kind's file (`planet_terrain`,
   `landscape_terrain`) holds its component, its private backend and how it

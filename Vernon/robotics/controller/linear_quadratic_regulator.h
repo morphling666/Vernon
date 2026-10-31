@@ -1,7 +1,7 @@
 #ifndef VERNON_LINEAR_QUADRATIC_REGULATOR_H
 #define VERNON_LINEAR_QUADRATIC_REGULATOR_H
 
-#include "physics_engine/multibody.h"
+#include "physics/multibody.h"
 #include <Eigen/Dense>
 #include <Eigen/Eigen>
 #include <tuple>

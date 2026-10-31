@@ -1,5 +1,5 @@
 """OSM building footprints as the payloads the client's facade grammar grows
-(Vernon/scene/building_mesh.h): the footprint around its center along its
+(Vernon/pcg/mesh/building_mesh.h): the footprint around its center along its
 long axis, what the building is, how tall, its roof and its street side.
 
 No `from __future__ import annotations` here: `Serialization` dispatches on

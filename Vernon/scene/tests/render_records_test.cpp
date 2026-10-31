@@ -1,12 +1,12 @@
 #include "geometry/surface_mesh/shapes.h"
+#include "model/mesh_build.h"
+#include "model/model.h"
+#include "model/model_asset_providers.h"
 #include "render/material/asset/surface_material.h"
 #include "render/scene/mesh_geometry.h"
-#include "scene/mesh_build.h"
-#include "scene/model.h"
-#include "scene/model_asset_providers.h"
 #include "scene/render_proxies.h"
 #include "scene/render_records.h"
-#include "tests/common.h"
+#include "testing/common.h"
 
 #include <gtest/gtest.h>
 

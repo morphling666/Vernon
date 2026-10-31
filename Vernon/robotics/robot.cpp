@@ -1,9 +1,9 @@
 #include "robot.h"
 #include "math/autodiff.h"
-#include "scene/transform_hierarchy.h"
 #include "utils/format.hpp"
 #include "world/name.h"
 #include "world/owned_by.h"
+#include "world/transform_hierarchy.h"
 
 #include <deque>
 
