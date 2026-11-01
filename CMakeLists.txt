@@ -121,6 +121,13 @@ if(NOT CMAKE_BUILD_TYPE)
         CACHE STRING "Default to Release build type" FORCE)
 endif()
 
+# Release also emits PDBs so profilers and crash dumps resolve symbols. /DEBUG turns off unreferenced-code removal and
+# identical-code folding, which /OPT:REF and /OPT:ICF restore.
+if(MSVC)
+    add_compile_options("$<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:C,CXX>>:/Zi>")
+    add_link_options("$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF>")
+endif()
+
 # install python venv
 include(cmake/PythonVenv.cmake)
 
@@ -569,7 +576,9 @@ add_library(VernonEngine INTERFACE)
 target_link_libraries(VernonEngine INTERFACE VCore VernonBuiltinModels)
 
 add_subdirectory(Vernon/api)
+include(cmake/VernonHostApp.cmake)
 add_subdirectory(applications/robot_simulator)
+add_subdirectory(applications/robot)
 
 if(IS_DESKTOP)
     function(vernon_python_module_output target)
@@ -592,8 +601,9 @@ if(IS_DESKTOP)
         NB_STATIC
         ${WRAPPER_SOURCE}
         ${BINDING_SOURCE}
-        Vernon/api/python_support.cpp
-        Vernon/api/generated/vernon_api_nanobind.cpp)
+        Vernon/api/generated/vernon_engine_api_nanobind.cpp)
+    # libvcore holds the generated module as its `api` submodule, sharing the engine's handle tables.
+    target_compile_definitions(libvcore PRIVATE VERNON_ENGINE_NANOBIND_HOSTED)
     target_link_libraries(libvcore PRIVATE VernonApi)
     vernon_python_module_output(libvcore)
 endif()
@@ -669,4 +679,5 @@ add_custom_target(
             MathUnitTests
             PcgUnitTests
             ApiUnitTests
+            HostPatrolApp
             RobotSimulatorTests)
