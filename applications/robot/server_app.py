@@ -941,7 +941,7 @@ class VisionSystem(System):
                 union.add((int(fid), int(lod), int(u_idx), int(v_idx)))
         return list(union)
 
-    def run(self, clock: Clock) -> None:
+    def run(self, access, clock: Clock) -> None:
         tiles_changed = self._handle_packet()
 
         # One partition per tick keeps frames and demand polls flowing
@@ -1355,7 +1355,7 @@ class ServerApp:
         self.vision_system = VisionSystem(
             frame_queue, visible_state=visible_state
         )
-        id = application.add_system(self.app, self.vision_system)
+        id = application.add_system(self.app, None, self.vision_system)
         print(f"system id={id}")
 
     def run(self):

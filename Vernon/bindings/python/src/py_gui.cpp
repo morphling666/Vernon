@@ -2,6 +2,7 @@
 #include "py_events.h"
 #include "py_world.h"
 
+#include "api/access.h"
 #include "api/components.h"
 #include "api/generated/vernon_engine_api_impl.h"
 
@@ -83,7 +84,8 @@ private:
     Result<Unit, std::string> execute(world::World *, const world::Clock &clock) override {
         const nanobind::gil_scoped_acquire gil;
         try {
-            run_(clock.time.count(), clock.step.count(), clock.real_time.count(), clock.real_step.count());
+            run_(api::systemAccess().bits, clock.time.count(), clock.step.count(), clock.real_time.count(),
+                 clock.real_step.count());
         } catch (const std::exception &error) {
             return Err(std::string(error.what()));
         }

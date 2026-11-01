@@ -48,9 +48,10 @@ struct PySystemDeclaration {
     std::vector<std::string> before;
 };
 
-/// Adds a system calling `run(time, step, real_time, real_step)` on `world`, none for a system reaching no world, to
-/// the application. Raises when its declaration names a component the schema does not, or the schedule refuses it.
-/// The API functions it calls refuse what it does not declare.
+/// Adds a system calling `run(access, time, step, real_time, real_step)` on `world`, none for a system reaching no
+/// world, to the application; `access` is the bits of the system's Access for the run, zero on no world. Raises when
+/// its declaration names a component the schema does not, or the schedule refuses it. The API functions it calls
+/// refuse what it does not declare.
 PySystemHandle addPythonSystem(const VernonEngineApplication &app, const PySystemDeclaration &declaration,
                                const VernonEngineWorld *world, nanobind::callable run);
 /// Removes a system `addPythonSystem` added; nothing for one removed already.

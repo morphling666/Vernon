@@ -29,9 +29,7 @@ class HostEngineTest(unittest.TestCase):
         schema = _REPO_ROOT / "Vernon" / "api" / "schema" / "vernon.py"
         identity = library_identity(schema, "vernon_engine", 0)
         self.assertEqual(libvcore.api.vh_schema, identity)
-        self.assertIn(
-            "vernon_engine_v0_component_get", libvcore.api.vh_symbols()
-        )
+        self.assertIn("vernon_engine_v0_access_get", libvcore.api.vh_symbols())
 
     def test_generic_component_calls_reach_the_component(self):
         self.assertEqual(

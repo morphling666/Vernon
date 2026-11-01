@@ -33,7 +33,7 @@ def view_terrain(
     scene = outdoor_scene(application.gui(app))
     # The scene is in the anchor's east-north-up frame, so +z is up.
     scene.set_camera(eye, np.zeros(3), np.array([0.0, 0.0, 1.0]), far=20000.0)
-    application.add_system(app, scene)
+    application.add_system(app, scene.world, scene)
     terrain = (
         spawn_flat_terrain(scene.world, storage)
         if flat

@@ -26,13 +26,13 @@ class SimpleSystem(System):
     phase = Phase.Fixed
     publishes = (TestEvent,)
 
-    def __init__(self, robot, world):
-        super().__init__(world)
+    def __init__(self, robot):
+        super().__init__()
         self._num = 0
         self._robot = robot
         self._name = self._robot.name
 
-    def run(self, clock: Clock) -> None:
+    def run(self, access, clock: Clock) -> None:
         self._num += 1
         self.publish(TestEvent(self._num))
         self._robot.name = f"{self._name}_{self._num}"
@@ -44,6 +44,6 @@ class EventPrinter(System):
     phase = Phase.Present
     reads = (TestEvent,)
 
-    def run(self, clock: Clock) -> None:
+    def run(self, access, clock: Clock) -> None:
         for event in self.events(TestEvent):
             print(f"event value={event.value}")

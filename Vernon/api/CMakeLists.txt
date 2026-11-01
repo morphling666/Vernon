@@ -1,5 +1,6 @@
 add_library(
     VernonApi STATIC
+    access.cpp
     animator.cpp
     c_values.cpp
     components.cpp

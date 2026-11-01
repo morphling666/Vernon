@@ -54,22 +54,27 @@ def open_cursor(world, event_type: type):
 
 
 class System:
-    """What the application's schedule runs: `run(clock)` once per fixed step
-    for a `Phase.Fixed` system, once per frame for `Phase.Frame` and
-    `Phase.Present` ones.
+    """What the application's schedule runs on the world it is added on
+    (`application.add_system`): `run(access, clock)` once per fixed step for
+    a `Phase.Fixed` system, once per frame for `Phase.Frame` and
+    `Phase.Present` ones. `access` is the system's `api.Access`, valid only
+    during that run, which reaches the components and events it declares;
+    None for a system on no world. A `structural` system runs `run(world,
+    clock)` with the whole `api.World` instead, as only it creates and
+    destroys entities.
 
     A subclass declares, as class attributes, its `phase`, the components of
-    its `world` it `reads` and `writes`, as `engine.api` component classes,
+    its world it `reads` and `writes`, as `engine.api` component classes,
     the `Event` classes it reads (in `reads`) and `publishes`, whether it is
-    `structural` (it creates or destroys entities, so it reaches every
-    component and event of its world, or of every world without one, and
-    lists none), the `sets` it is in, by name, and the system classes or set
-    names it runs `after` and `before`. A fixed system may set its
-    `fixed_step` in seconds, also per instance before it is added; None takes
-    the application's, and `application.set_fixed_step` changes it later.
-    The schedule orders systems by these declarations, publishers before the
-    readers of their events, and the engine raises when a running system
-    reaches past them."""
+    `structural` (it reaches every component and event of its world, or of
+    every world without one, and lists none), the `sets` it is in, by name,
+    and the system classes or set names it runs `after` and `before`. A
+    fixed system may set its `fixed_step` in seconds, also per instance
+    before it is added; None takes the application's, and
+    `application.set_fixed_step` changes it later. The schedule orders
+    systems by these declarations, publishers before the readers of their
+    events, and the engine raises when a running system reaches past them,
+    as when it uses the whole world without being structural."""
 
     phase = Phase.Frame
     fixed_step = None
@@ -81,16 +86,18 @@ class System:
     after = ()
     before = ()
 
-    def __init__(self, world=None):
-        self.world = world
-        # The cursors over the events it reads, opened when it is added.
+    def __init__(self):
+        # The world it is added on, and the cursors over the events it reads,
+        # opened then.
+        self._world = None
         self._cursors = {}
 
-    def run(self, clock: Clock) -> None:
+    def run(self, access, clock: Clock) -> None:
         pass
 
     def publish(self, event: Event) -> None:
-        libvcore.publishEvent(self.world, type(event).__qualname__, event)
+        """Publishes the event, one of those it declares, on its world."""
+        libvcore.publishEvent(self._world, type(event).__qualname__, event)
 
     def events(self, event_type: type) -> list:
         """The events of `event_type` published since this system last read

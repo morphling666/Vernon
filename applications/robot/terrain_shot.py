@@ -60,7 +60,7 @@ def tint_leaves(
     """Recolors a kit tree's leaves material, if it has one."""
     path = f"{name}/leaves/leaves:material0"
     material = api.prefab_part(world, instance, path)
-    if not api.entity_alive(world, material):
+    if not world.access().alive(material):
         return
     c = np.asarray(srgb)
     linear = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)

@@ -53,7 +53,7 @@ class RobotTest(unittest.TestCase):
 
     def test_a_robot_leaves_its_scene_when_it_goes(self):
         scene = SceneSystem(application.gui(self.app))
-        application.add_system(self.app, scene)
+        application.add_system(self.app, scene.world, scene)
         body = ArticulationSimBody("acrobot", scene)
         body.import_from_urdf(_ACROBOT)
         self.assertEqual(body.dof, 2)

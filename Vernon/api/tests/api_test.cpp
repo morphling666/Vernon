@@ -1,3 +1,4 @@
+#include "api/access.h"
 #include "api/c_values.h"
 #include "api/components.h"
 #include "api/generated/vernon_engine_api.h"
@@ -71,7 +72,10 @@ using MaterialEntry = vh::Entry<u32, VernonEngineEntity>;
 
 class ApiWorldTest : public testing::Test {
 protected:
-    void SetUp() override { ASSERT_OK(vernon_engine_v0_world_create(&world_)); }
+    void SetUp() override {
+        ASSERT_OK(vernon_engine_v0_world_create(&world_));
+        ASSERT_OK(vernon_engine_v0_world_access(world_, &access_));
+    }
 
     void TearDown() override { EXPECT_STATUS(vernon_engine_v0_world_destroy(world_), 0); }
 
@@ -83,7 +87,7 @@ protected:
 
     bool alive(VernonEngineEntity entity) {
         bool result = false;
-        EXPECT_STATUS(vernon_engine_v0_entity_alive(world_, entity, &result), 0);
+        EXPECT_STATUS(vernon_engine_v0_access_alive(access_, entity, &result), 0);
         return result;
     }
 
@@ -95,6 +99,8 @@ protected:
     }
 
     VernonEngineWorld world_{};
+    /// The whole world's access, as code outside a schedule's run uses it.
+    VernonEngineAccess access_{};
 };
 
 TEST(ApiTest, ADestroyedWorldIsAnInvalidHandle) {
@@ -137,33 +143,33 @@ TEST_F(ApiWorldTest, EntitiesKeepTheirIds) {
     EXPECT_NE(entity.bits, 0U);
     EXPECT_TRUE(alive(entity));
     u64 id = 0;
-    ASSERT_OK(vernon_engine_v0_entity_id(world_, entity, &id));
+    ASSERT_OK(vernon_engine_v0_access_id(access_, entity, &id));
     EXPECT_NE(id, 0U);
     VernonEngineEntity found{};
-    ASSERT_OK(vernon_engine_v0_entity_find(world_, id, &found));
+    ASSERT_OK(vernon_engine_v0_access_find(access_, id, &found));
     EXPECT_EQ(found.bits, entity.bits);
 
     ASSERT_OK(vernon_engine_v0_entity_destroy(world_, entity));
     EXPECT_FALSE(alive(entity));
-    EXPECT_EQ(vernon_engine_v0_entity_id(world_, entity, &id), vh::kFailed);
+    EXPECT_EQ(vernon_engine_v0_access_id(access_, entity, &id), vh::kFailed);
     EXPECT_TRUE(contains(lastErrorMessage(), "is not alive")) << lastErrorMessage();
-    ASSERT_OK(vernon_engine_v0_entity_find(world_, id, &found));
+    ASSERT_OK(vernon_engine_v0_access_find(access_, id, &found));
     EXPECT_EQ(found.bits, 0U);
     EXPECT_FALSE(alive(kNoEntity));
 }
 
 TEST_F(ApiWorldTest, StringResultsAreOwnedByTheCaller) {
     const VernonEngineEntity entity = create();
-    ASSERT_OK(vernon_engine_v0_name_set_value(world_, entity, str("camera")));
+    ASSERT_OK(vernon_engine_v0_name_set_value(access_, entity, str("camera")));
     OwnedList name;
-    ASSERT_OK(vernon_engine_v0_name_get_value(world_, entity, &name.list, &kMallocAllocator));
+    ASSERT_OK(vernon_engine_v0_name_get_value(access_, entity, &name.list, &kMallocAllocator));
     EXPECT_EQ(std::string_view(name.items<char>(), name.list.size), "camera");
 }
 
 TEST_F(ApiWorldTest, AShortBufferKeepsTheLastError) {
     const VernonEngineEntity entity = create();
     OwnedList name;
-    EXPECT_EQ(vernon_engine_v0_name_get_value(world_, entity, &name.list, &kMallocAllocator), vh::kFailed);
+    EXPECT_EQ(vernon_engine_v0_name_get_value(access_, entity, &name.list, &kMallocAllocator), vh::kFailed);
     char head[4] = {};
     const u64 size = vernon_engine_v0_last_error(head, sizeof(head));
     EXPECT_GT(size, sizeof(head));
@@ -178,20 +184,20 @@ TEST_F(ApiWorldTest, ComponentsReadBackWhatWasWritten) {
     const VernonEngineEntity entity = create();
     const VhType &lens_type = component("CameraLens");
     bool has = true;
-    ASSERT_OK(vernon_engine_v0_component_has(world_, entity, &lens_type, &has));
+    ASSERT_OK(vernon_engine_v0_access_has(access_, entity, &lens_type, &has));
     EXPECT_FALSE(has);
     const VernonEngineCameraLens lens{0.5, 0.25, 100.0};
-    ASSERT_OK(vernon_engine_v0_component_set(world_, entity, &lens_type, &lens));
-    ASSERT_OK(vernon_engine_v0_component_has(world_, entity, &lens_type, &has));
+    ASSERT_OK(vernon_engine_v0_access_set(access_, entity, &lens_type, &lens));
+    ASSERT_OK(vernon_engine_v0_access_has(access_, entity, &lens_type, &has));
     EXPECT_TRUE(has);
     VernonEngineCameraLens read{};
-    ASSERT_OK(vernon_engine_v0_component_get(world_, entity, &lens_type, &read));
+    ASSERT_OK(vernon_engine_v0_access_get(access_, entity, &lens_type, &read));
     EXPECT_EQ(read.vertical_fov, 0.5);
     EXPECT_EQ(read.z_near, 0.25);
     EXPECT_EQ(read.z_far, 100.0);
 
-    ASSERT_OK(vernon_engine_v0_component_remove(world_, entity, &lens_type));
-    EXPECT_EQ(vernon_engine_v0_component_get(world_, entity, &lens_type, &read), vh::kFailed);
+    ASSERT_OK(vernon_engine_v0_access_remove(access_, entity, &lens_type));
+    EXPECT_EQ(vernon_engine_v0_access_get(access_, entity, &lens_type, &read), vh::kFailed);
     EXPECT_TRUE(contains(lastErrorMessage(), "has no vernon:CameraLens")) << lastErrorMessage();
 }
 
@@ -200,23 +206,23 @@ TEST_F(ApiWorldTest, GenericCallsRefuseWhatAComponentCannotDo) {
     const VernonEngineCameraLens lens{0.5, 0.25, 100.0};
     VhType other_layout = component("CameraLens");
     other_layout.layout_hash ^= 1U;
-    EXPECT_EQ(vernon_engine_v0_component_set(world_, entity, &other_layout, &lens), vh::kFailed);
+    EXPECT_EQ(vernon_engine_v0_access_set(access_, entity, &other_layout, &lens), vh::kFailed);
     EXPECT_TRUE(contains(lastErrorMessage(), "CameraLens of 24 bytes is no component to set")) << lastErrorMessage();
 
     const VernonEngineWorldFromLocal placed{};
-    EXPECT_EQ(vernon_engine_v0_component_set(world_, entity, &component("WorldFromLocal"), &placed), vh::kFailed);
+    EXPECT_EQ(vernon_engine_v0_access_set(access_, entity, &component("WorldFromLocal"), &placed), vh::kFailed);
     EXPECT_TRUE(contains(lastErrorMessage(), "no component to set")) << lastErrorMessage();
     VernonEngineName name{};
-    EXPECT_EQ(vernon_engine_v0_component_get(world_, entity, &component("Name"), &name), vh::kFailed);
+    EXPECT_EQ(vernon_engine_v0_access_get(access_, entity, &component("Name"), &name), vh::kFailed);
     EXPECT_TRUE(contains(lastErrorMessage(), "no component to get")) << lastErrorMessage();
     bool has = false;
-    EXPECT_EQ(vernon_engine_v0_component_has(world_, entity, &component("Extent"), &has), vh::kFailed);
-    EXPECT_EQ(vernon_engine_v0_component_has(world_, entity, nullptr, &has), vh::kFailed);
+    EXPECT_EQ(vernon_engine_v0_access_has(access_, entity, &component("Extent"), &has), vh::kFailed);
+    EXPECT_EQ(vernon_engine_v0_access_has(access_, entity, nullptr, &has), vh::kFailed);
     EXPECT_TRUE(contains(lastErrorMessage(), "type is a null VhType")) << lastErrorMessage();
 
     VernonEngineProceduralMesh shape{};
     shape.shape = 42;
-    EXPECT_EQ(vernon_engine_v0_component_set(world_, entity, &component("ProceduralMesh"), &shape), vh::kFailed);
+    EXPECT_EQ(vernon_engine_v0_access_set(access_, entity, &component("ProceduralMesh"), &shape), vh::kFailed);
     EXPECT_TRUE(contains(lastErrorMessage(), "value.shape: ")) << lastErrorMessage();
 }
 
@@ -224,16 +230,16 @@ TEST_F(ApiWorldTest, PartsArePlacedInTheirParentsSpace) {
     const VernonEngineEntity parent = spawn("parent", kNoEntity, translation(1.0, 0.0, 0.0));
     const VernonEngineEntity child = spawn("child", parent, translation(0.0, 2.0, 0.0));
     VernonEngineOwnedBy owned{};
-    ASSERT_OK(vernon_engine_v0_component_get(world_, child, &component("OwnedBy"), &owned));
+    ASSERT_OK(vernon_engine_v0_access_get(access_, child, &component("OwnedBy"), &owned));
     EXPECT_EQ(owned.owner.bits, parent.bits);
     VernonEngineParentFromLocal placed{};
-    ASSERT_OK(vernon_engine_v0_component_get(world_, child, &component("ParentFromLocal"), &placed));
+    ASSERT_OK(vernon_engine_v0_access_get(access_, child, &component("ParentFromLocal"), &placed));
     EXPECT_EQ(placed.parent.bits, parent.bits);
     EXPECT_EQ(placed.transform.kind, VernonEngineTransformKind_rigid);
     EXPECT_EQ(placed.transform.translation[1], 2.0);
 
     VernonEngineWorldFromLocal world_from_local{};
-    ASSERT_OK(vernon_engine_v0_component_get(world_, child, &component("WorldFromLocal"), &world_from_local));
+    ASSERT_OK(vernon_engine_v0_access_get(access_, child, &component("WorldFromLocal"), &world_from_local));
     EXPECT_EQ(world_from_local.transform.translation[0], 1.0);
     EXPECT_EQ(world_from_local.transform.translation[1], 2.0);
 
@@ -246,28 +252,29 @@ TEST_F(ApiWorldTest, ContainerFieldsReadBackThroughTheirAccessors) {
     const VernonEngineEntity mesh = create();
     const VernonEngineEntity material = create();
     const VernonEngineMeshRenderer renderer{mesh};
-    ASSERT_OK(vernon_engine_v0_component_set(world_, entity, &component("MeshRenderer"), &renderer));
+    ASSERT_OK(vernon_engine_v0_access_set(access_, entity, &component("MeshRenderer"), &renderer));
     const std::array<MaterialEntry, 3> entries{{{3, material}, {1, mesh}, {3, mesh}}};
-    ASSERT_OK(vernon_engine_v0_mesh_renderer_set_materials(world_, entity, {entries.data(), 2}));
+    ASSERT_OK(vernon_engine_v0_mesh_renderer_set_materials(access_, entity, {entries.data(), 2}));
     OwnedList owned_materials;
-    ASSERT_OK(vernon_engine_v0_mesh_renderer_get_materials(world_, entity, &owned_materials.list, &kMallocAllocator));
+    ASSERT_OK(vernon_engine_v0_mesh_renderer_get_materials(access_, entity, &owned_materials.list, &kMallocAllocator));
     ASSERT_EQ(owned_materials.list.size, 2U);
     const auto *materials = owned_materials.items<MaterialEntry>();
     EXPECT_EQ(materials[0].key, 1U);
     EXPECT_EQ(materials[1].key, 3U);
     EXPECT_EQ(materials[1].value.bits, material.bits);
-    EXPECT_EQ(vernon_engine_v0_mesh_renderer_set_materials(world_, entity, {entries.data(), 3}), vh::kFailed);
+    EXPECT_EQ(vernon_engine_v0_mesh_renderer_set_materials(access_, entity, {entries.data(), 3}), vh::kFailed);
     EXPECT_TRUE(contains(lastErrorMessage(), "materials: entry 2 repeats key 3")) << lastErrorMessage();
 
     const std::array<VernonEngineTransform, 2> transforms{translation(1.0, 0.0, 0.0), translation(0.0, 2.0, 0.0)};
-    ASSERT_OK(vernon_engine_v0_mesh_instances_set_transforms(world_, entity, {transforms.data(), transforms.size()}));
+    ASSERT_OK(vernon_engine_v0_mesh_instances_set_transforms(access_, entity, {transforms.data(), transforms.size()}));
     OwnedList read_transforms;
-    ASSERT_OK(vernon_engine_v0_mesh_instances_get_transforms(world_, entity, &read_transforms.list, &kMallocAllocator));
+    ASSERT_OK(
+        vernon_engine_v0_mesh_instances_get_transforms(access_, entity, &read_transforms.list, &kMallocAllocator));
     ASSERT_EQ(read_transforms.list.size, 2U);
     EXPECT_EQ(read_transforms.items<VernonEngineTransform>()[1].translation[1], 2.0);
     VernonEngineTransform unknown = translation(0.0, 0.0, 0.0);
     unknown.kind = 9;
-    EXPECT_STATUS(vernon_engine_v0_mesh_instances_set_transforms(world_, entity, {&unknown, 1}), vh::kFailed);
+    EXPECT_STATUS(vernon_engine_v0_mesh_instances_set_transforms(access_, entity, {&unknown, 1}), vh::kFailed);
     EXPECT_TRUE(contains(lastErrorMessage(), "transforms: element 0: 9 is no transform kind")) << lastErrorMessage();
 }
 
@@ -363,28 +370,34 @@ TEST_F(ApiWorldTest, ARunningSystemCallsOnlyWhatItDeclares) {
         calls.push_back({status, status == 0 ? std::string() : lastErrorMessage()});
     };
     const VernonEngineCameraLens lens{0.5, 0.1, 10.0};
+    VernonEngineAccess kept{};
     const auto body = [&] {
+        const VernonEngineAccess access = systemAccess();
+        kept = access;
         const VernonEngineParentFromLocal local{kNoEntity, translation(1.0, 0.0, 0.0)};
-        record(vernon_engine_v0_component_set(world_, entity, &component("ParentFromLocal"), &local));
+        record(vernon_engine_v0_access_set(access, entity, &component("ParentFromLocal"), &local));
         bool alive = false;
-        record(vernon_engine_v0_entity_alive(world_, entity, &alive));
-        record(vernon_engine_v0_component_set(world_, entity, &component("CameraLens"), &lens));
+        record(vernon_engine_v0_access_alive(access, entity, &alive));
+        record(vernon_engine_v0_access_set(access, entity, &component("CameraLens"), &lens));
         VernonEngineCameraLens read{};
-        record(vernon_engine_v0_component_get(world_, entity, &component("CameraLens"), &read));
+        record(vernon_engine_v0_access_get(access, entity, &component("CameraLens"), &read));
         VernonEngineEntity created{};
         record(vernon_engine_v0_entity_create(world_, &created));
         VernonEngineWorld another{};
         record(vernon_engine_v0_world_create(&another));
-        record(vernon_engine_v0_name_set_value(world_, entity, str("placed")));
+        record(vernon_engine_v0_name_set_value(access, entity, str("placed")));
         record(vernon_engine_v0_entity_destroy(world_, entity));
         record(vernon_engine_v0_world_destroy(world_));
+        VernonEngineAccess whole{};
+        record(vernon_engine_v0_world_access(world_, &whole));
+        record(vernon_engine_v0_access_alive(access_, entity, &alive));
     };
     world::Schedule schedule;
     auto added = schedule.add(std::make_unique<CallingSystem>(declared, body), rows);
     ASSERT_TRUE(added) << added.unwrap_err();
     ASSERT_TRUE(schedule.run(Duration{0.0}));
 
-    ASSERT_EQ(calls.size(), 9U);
+    ASSERT_EQ(calls.size(), 11U);
     EXPECT_EQ(calls[0].status, 0) << calls[0].error;
     EXPECT_EQ(calls[1].status, 0) << calls[1].error;
     EXPECT_TRUE(contains(calls[2].error, "Placer writes vernon:CameraLens without declaring it")) << calls[2].error;
@@ -395,12 +408,18 @@ TEST_F(ApiWorldTest, ARunningSystemCallsOnlyWhatItDeclares) {
     EXPECT_TRUE(contains(calls[6].error, "Placer writes vernon:Name without declaring it")) << calls[6].error;
     EXPECT_TRUE(contains(calls[7].error, "is not structural")) << calls[7].error;
     // A refused destroy leaves the world, and its handle, alive.
-    EXPECT_TRUE(contains(calls[8].error, "acts outside the process")) << calls[8].error;
+    EXPECT_TRUE(contains(calls[8].error, "is not structural")) << calls[8].error;
+    // The whole world's access is refused to the system, made in its run or kept from outside it.
+    EXPECT_TRUE(contains(calls[9].error, "is not structural")) << calls[9].error;
+    EXPECT_TRUE(contains(calls[10].error, "through the Access it receives")) << calls[10].error;
     EXPECT_EQ(impl::handles::find(world_), rows);
     EXPECT_TRUE(alive(entity));
 
-    // Outside a system's run, every call is allowed.
-    ASSERT_OK(vernon_engine_v0_component_set(world_, entity, &component("CameraLens"), &lens));
+    // A system's access lives only for its run; outside a run, the world's access reaches everything.
+    bool alive = false;
+    EXPECT_EQ(vernon_engine_v0_access_alive(kept, entity, &alive), vh::kInvalidHandle);
+    EXPECT_TRUE(contains(lastErrorMessage(), "lives only for its run")) << lastErrorMessage();
+    ASSERT_OK(vernon_engine_v0_access_set(access_, entity, &component("CameraLens"), &lens));
 }
 
 TEST(ApiTest, LookAtPlacesARigidCamera) {
@@ -430,7 +449,9 @@ protected:
         ASSERT_OK(vernon_engine_v0_look_at(eye, focus, up, &pose));
         ASSERT_OK(vernon_engine_v0_spawn_part(world_, str("camera"), kNoEntity, &pose, &camera_));
         const VernonEngineCameraLens lens{EIGEN_PI / 4, 0.1, 100.0};
-        ASSERT_OK(vernon_engine_v0_component_set(world_, camera_, &component("CameraLens"), &lens));
+        VernonEngineAccess access{};
+        ASSERT_OK(vernon_engine_v0_world_access(world_, &access));
+        ASSERT_OK(vernon_engine_v0_access_set(access, camera_, &component("CameraLens"), &lens));
         const VernonEngineExtent extent{size, size};
         ASSERT_OK(vernon_engine_v0_viewport_create(world_, &extent, str("cubemaps/skybox"), &viewport_));
     }

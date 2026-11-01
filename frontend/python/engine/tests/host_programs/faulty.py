@@ -6,6 +6,7 @@ import vernon_dsl as vd
 from vernon_dsl import f64
 
 from Vernon.api.schema.vernon import (
+    Access,
     Application,
     Clock,
     World,
@@ -20,7 +21,7 @@ def policy(observation: f64) -> f64: ...
 class Faulty:
     action: f64 = 0.0
 
-    def run(self, world: World, clock: Clock) -> None:
+    def run(self, access: Access, clock: Clock) -> None:
         self.action = policy(clock.time)
 
 

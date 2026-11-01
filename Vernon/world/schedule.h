@@ -314,7 +314,7 @@ private:
 /// none between systems.
 struct RunningSystem {
     const SystemDeclaration *declaration;
-    const World *world;
+    World *world;
 };
 Option<RunningSystem> runningSystem();
 
@@ -324,7 +324,8 @@ Result<Unit, std::string> checkRead(const World &world, std::string_view type);
 Result<Unit, std::string> checkWrite(const World &world, std::string_view type);
 /// Whether the running system, if any, may publish the events named `name` on `world`.
 Result<Unit, std::string> checkPublish(const World &world, std::string_view name);
-/// Whether the running system, if any, may create and destroy entities of `world`: it is structural on that world.
+/// Whether the running system, if any, may reach the whole of `world`, as creating and destroying entities does: it is
+/// structural on that world.
 Result<Unit, std::string> checkStructural(const World &world);
 /// Whether the running system, if any, may act outside the process: it is a present or structural system.
 Result<Unit, std::string> checkEffect();

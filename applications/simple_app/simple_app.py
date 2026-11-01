@@ -28,23 +28,21 @@ def start(app: application.Application) -> None:
         up=np.array([0.0, 0.0, 1.0]),
     )
     world = scene.world
-    system = SimpleSystem(
-        robot=SimpleRobot(little_dog_urdf_path, scene), world=world
-    )
-    application.add_system(app, system)
-    application.add_system(app, EventPrinter(world))
-    application.add_system(app, scene)
-    application.add_system(app, RobotViewer(world, gui, system))
+    system = SimpleSystem(robot=SimpleRobot(little_dog_urdf_path, scene))
+    application.add_system(app, world, system)
+    application.add_system(app, world, EventPrinter())
+    application.add_system(app, world, scene)
+    application.add_system(app, world, RobotViewer(gui, system))
 
 
 class RobotViewer(View):
     """A window showing the robot's fields."""
 
-    def __init__(self, world, gui, system):
-        super().__init__(world, gui)
+    def __init__(self, gui, system):
+        super().__init__(gui)
         self.system = system
 
-    def view(self, ui) -> None:
+    def view(self, access, ui) -> None:
         with ui.window("Robot Viewer"):
             Inspector.view(self.system._robot, ui)
 

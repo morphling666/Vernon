@@ -6,6 +6,7 @@ import vernon_dsl as vd
 from vernon_dsl import Matrix, Vector, f64, i32
 
 from Vernon.api.schema.vernon import (
+    Access,
     Application,
     Clock,
     Entity,
@@ -14,9 +15,6 @@ from Vernon.api.schema.vernon import (
     TransformKind,
     World,
     WorldFromLocal,
-    component_entities,
-    component_get,
-    component_set,
     entity_create,
     name_set_value,
     option_f64,
@@ -33,10 +31,10 @@ class Patrol:
     speed: f64 = 2.0
     reach: f64 = 1.0
 
-    def run(self, world: World, clock: Clock) -> None:
-        rovers = component_entities(world, ParentFromLocal)
+    def run(self, access: Access, clock: Clock) -> None:
+        rovers = access.entities(ParentFromLocal)
         for rover in rovers:
-            placed = component_get(world, rover, ParentFromLocal)
+            placed = access.get(rover, ParentFromLocal)
             position = placed.transform.translation
             east = position[0] + self.speed * clock.step
             if east > self.reach or east < -self.reach:
@@ -44,7 +42,7 @@ class Patrol:
             moved = vd.replace(
                 placed.transform, translation=position.at[0].set(east)
             )
-            component_set(world, rover, vd.replace(placed, transform=moved))
+            access.set(rover, vd.replace(placed, transform=moved))
 
 
 @vd.host(meta=vd.meta(vernon_system="frame", after=("Motion",)))
@@ -54,23 +52,24 @@ class Odometer:
     last: dict[Entity, f64]
     moves: dict[Entity, i32]
 
-    def run(self, world: World, clock: Clock) -> None:
-        rovers = component_entities(world, WorldFromLocal)
+    def run(self, access: Access, clock: Clock) -> None:
+        rovers = access.entities(WorldFromLocal)
         for rover in rovers:
-            placed = component_get(world, rover, WorldFromLocal)
+            placed = access.get(rover, WorldFromLocal)
             east = placed.transform.translation[0]
             if rover not in self.moves:
                 self.moves[rover] = 0
             elif east != self.last[rover]:
                 self.moves[rover] += 1
             self.last[rover] = east
-            name_set_value(world, rover, f"rover {self.moves[rover]}")
+            name_set_value(access, rover, f"rover {self.moves[rover]}")
 
 
 @vd.host
 def patrol_world(app: Application, speed: f64) -> World:
     """A new world of one rover, patrolling at speed, with its odometer."""
     world = World.create()
+    access = world.access()
     rover = entity_create(world)
     identity = Matrix([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
     zero = Vector([0.0, 0.0, 0.0])
@@ -82,8 +81,8 @@ def patrol_world(app: Application, speed: f64) -> World:
         linear=identity * 0.0,
         translation=zero,
     )
-    component_set(world, rover, ParentFromLocal(Entity(), placed))
-    name_set_value(world, rover, "rover")
+    access.set(rover, ParentFromLocal(Entity(), placed))
+    name_set_value(access, rover, "rover")
     app.add_system(world, Patrol(speed=speed))
     app.add_system(world, Odometer())
     return world

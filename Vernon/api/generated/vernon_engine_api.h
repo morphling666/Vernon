@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 /* The schema identity of the Host module these declarations were generated from. */
-#define VERNON_ENGINE_V0_SCHEMA "vernon_engine-v0:1b20e41146562890"
+#define VERNON_ENGINE_V0_SCHEMA "vernon_engine-v0:2eb449d77d880bbb"
 
 typedef int32_t VernonEngineKey;
 enum {
@@ -351,6 +351,10 @@ typedef struct VernonEngineWorld {
     uint64_t bits;
 } VernonEngineWorld;
 VERNON_HOST_STATIC_ASSERT(sizeof(VernonEngineWorld) == 8, "VernonEngineWorld is one uint64_t");
+typedef struct VernonEngineAccess {
+    uint64_t bits;
+} VernonEngineAccess;
+VERNON_HOST_STATIC_ASSERT(sizeof(VernonEngineAccess) == 8, "VernonEngineAccess is one uint64_t");
 typedef struct VernonEngineViewport {
     uint64_t bits;
 } VernonEngineViewport;
@@ -378,6 +382,48 @@ VERNON_ENGINE_API int32_t vernon_engine_v0_world_create(VernonEngineWorld *out);
 /* Destroys the world and first every viewport and terrain of it. */
 /* effects: io */
 VERNON_ENGINE_API int32_t vernon_engine_v0_world_destroy(VernonEngineWorld world);
+/* The access to every component and event of the world, for code
+ * outside a schedule's run and for a structural system. Refused in the
+ * run of any other system, which reaches its world through the Access
+ * its run receives.
+ */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_world_access(VernonEngineWorld world, VernonEngineAccess *out);
+/* The entity's component of Struct type T: its fixed fields. */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_access_get(VernonEngineAccess access, VernonEngineEntity entity,
+                                                      const VhType *type, void *out);
+/* Sets the entity's component of value's Struct type, adding it with
+ * defaults for its variable fields.
+ */
+/* effects: write */
+VERNON_ENGINE_API int32_t vernon_engine_v0_access_set(VernonEngineAccess access, VernonEngineEntity entity,
+                                                      const VhType *type, const void *value);
+/* Whether the entity has a component of Struct type T. */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_access_has(VernonEngineAccess access, VernonEngineEntity entity,
+                                                      const VhType *type, bool *out);
+/* The living entities with a component of Struct type T, in the
+ * order of their indices, which loading a scene keeps.
+ */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_access_entities(VernonEngineAccess access, const VhType *type, VhList *out,
+                                                           const VhAllocator *allocator);
+/* Removes the entity's component of Struct type T if it has one. */
+/* effects: write */
+VERNON_ENGINE_API int32_t vernon_engine_v0_access_remove(VernonEngineAccess access, VernonEngineEntity entity,
+                                                         const VhType *type);
+/* Whether the entity is alive in the world. */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_access_alive(VernonEngineAccess access, VernonEngineEntity entity,
+                                                        bool *out);
+/* The id the entity keeps across saves and loads; never 0. */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_access_id(VernonEngineAccess access, VernonEngineEntity entity,
+                                                     uint64_t *out);
+/* The living entity keeping id; none without one. */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_access_find(VernonEngineAccess access, uint64_t id, VernonEngineEntity *out);
 /* A viewport of the world displaying extent pixels in front of the
  * cube map asset sky. Needs the graphics runtime an application
  * starts.
@@ -503,9 +549,10 @@ VERNON_ENGINE_API int32_t vernon_engine_v0_application_open_window(VernonEngineA
 /* Moves system, an instance of a Host class with `vernon_system`
  * meta, into the application's schedule on world (world/design.md, "A
  * Host system"). Its phase, sets and orders come from its meta, and
- * what it reads and writes from the calls its run reaches. Fails when
- * the declaration does not allow a call run reaches, or the schedule
- * refuses it; the instance is released then.
+ * what it reads and writes from the calls its run reaches. Its run
+ * takes the World when it is structural and its Access otherwise.
+ * Fails when the declaration does not allow a call run reaches, or the
+ * schedule refuses it; the instance is released then.
  */
 /* effects: io */
 VERNON_ENGINE_API int32_t vernon_engine_v0_application_add_system(VernonEngineApplication application,
@@ -533,18 +580,18 @@ VERNON_ENGINE_API int32_t vernon_engine_v0_ui_viewport(VernonEngineUi ui, VhStrA
 /* effects: read */
 VERNON_ENGINE_API int32_t vernon_engine_v0_ui_fps(VernonEngineUi ui, double *out);
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_name_get_value(VernonEngineWorld world, VernonEngineEntity entity,
+VERNON_ENGINE_API int32_t vernon_engine_v0_name_get_value(VernonEngineAccess access, VernonEngineEntity entity,
                                                           VhList *out, const VhAllocator *allocator);
 /* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_name_set_value(VernonEngineWorld world, VernonEngineEntity entity,
+VERNON_ENGINE_API int32_t vernon_engine_v0_name_set_value(VernonEngineAccess access, VernonEngineEntity entity,
                                                           VhStrArg value);
 /* By slot. */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_mesh_renderer_get_materials(VernonEngineWorld world,
+VERNON_ENGINE_API int32_t vernon_engine_v0_mesh_renderer_get_materials(VernonEngineAccess access,
                                                                        VernonEngineEntity entity, VhList *out,
                                                                        const VhAllocator *allocator);
 /* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_mesh_renderer_set_materials(VernonEngineWorld world,
+VERNON_ENGINE_API int32_t vernon_engine_v0_mesh_renderer_set_materials(VernonEngineAccess access,
                                                                        VernonEngineEntity entity, VhSpan materials);
 /* The generator's sizes in order, each finite and positive: a plane's
  * width and depth, a box's size, a sphere's radius, a cylinder's or
@@ -553,94 +600,73 @@ VERNON_ENGINE_API int32_t vernon_engine_v0_mesh_renderer_set_materials(VernonEng
  * and head radius.
  */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_procedural_mesh_get_parameters(VernonEngineWorld world,
+VERNON_ENGINE_API int32_t vernon_engine_v0_procedural_mesh_get_parameters(VernonEngineAccess access,
                                                                           VernonEngineEntity entity, VhList *out,
                                                                           const VhAllocator *allocator);
 /* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_procedural_mesh_set_parameters(VernonEngineWorld world,
+VERNON_ENGINE_API int32_t vernon_engine_v0_procedural_mesh_set_parameters(VernonEngineAccess access,
                                                                           VernonEngineEntity entity, VhSpan parameters);
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_mesh_instances_get_transforms(VernonEngineWorld world,
+VERNON_ENGINE_API int32_t vernon_engine_v0_mesh_instances_get_transforms(VernonEngineAccess access,
                                                                          VernonEngineEntity entity, VhList *out,
                                                                          const VhAllocator *allocator);
 /* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_mesh_instances_set_transforms(VernonEngineWorld world,
+VERNON_ENGINE_API int32_t vernon_engine_v0_mesh_instances_set_transforms(VernonEngineAccess access,
                                                                          VernonEngineEntity entity, VhSpan transforms);
 /* A cooked prefab's asset id. */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_prefab_instance_get_asset(VernonEngineWorld world, VernonEngineEntity entity,
-                                                                     VhList *out, const VhAllocator *allocator);
+VERNON_ENGINE_API int32_t vernon_engine_v0_prefab_instance_get_asset(VernonEngineAccess access,
+                                                                     VernonEngineEntity entity, VhList *out,
+                                                                     const VhAllocator *allocator);
 /* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_prefab_instance_set_asset(VernonEngineWorld world, VernonEngineEntity entity,
-                                                                     VhStrArg asset);
+VERNON_ENGINE_API int32_t vernon_engine_v0_prefab_instance_set_asset(VernonEngineAccess access,
+                                                                     VernonEngineEntity entity, VhStrArg asset);
 /* A model or URDF file the prefab is imported from. */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_prefab_instance_get_path(VernonEngineWorld world, VernonEngineEntity entity,
-                                                                    VhList *out, const VhAllocator *allocator);
+VERNON_ENGINE_API int32_t vernon_engine_v0_prefab_instance_get_path(VernonEngineAccess access,
+                                                                    VernonEngineEntity entity, VhList *out,
+                                                                    const VhAllocator *allocator);
 /* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_prefab_instance_set_path(VernonEngineWorld world, VernonEngineEntity entity,
-                                                                    VhStrArg path);
+VERNON_ENGINE_API int32_t vernon_engine_v0_prefab_instance_set_path(VernonEngineAccess access,
+                                                                    VernonEngineEntity entity, VhStrArg path);
 /* The folder the planet keeps its generated tiles in, holding only
  * recently used ones in memory.
  */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_planet_terrain_get_storage(VernonEngineWorld world,
+VERNON_ENGINE_API int32_t vernon_engine_v0_planet_terrain_get_storage(VernonEngineAccess access,
                                                                       VernonEngineEntity entity, VhList *out,
                                                                       const VhAllocator *allocator);
 /* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_planet_terrain_set_storage(VernonEngineWorld world,
+VERNON_ENGINE_API int32_t vernon_engine_v0_planet_terrain_set_storage(VernonEngineAccess access,
                                                                       VernonEngineEntity entity, VhStrArg storage);
 /* The prop catalog naming the meshes its tiles' labels draw; none
  * draws only the ground, buildings and roads.
  */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_planet_terrain_get_props(VernonEngineWorld world, VernonEngineEntity entity,
-                                                                    VhList *out, const VhAllocator *allocator);
+VERNON_ENGINE_API int32_t vernon_engine_v0_planet_terrain_get_props(VernonEngineAccess access,
+                                                                    VernonEngineEntity entity, VhList *out,
+                                                                    const VhAllocator *allocator);
 /* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_planet_terrain_set_props(VernonEngineWorld world, VernonEngineEntity entity,
-                                                                    VhStrArg props);
+VERNON_ENGINE_API int32_t vernon_engine_v0_planet_terrain_set_props(VernonEngineAccess access,
+                                                                    VernonEngineEntity entity, VhStrArg props);
 /* The folder the landscape keeps its baked tiles in, holding only
  * recently used ones in memory.
  */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_landscape_get_storage(VernonEngineWorld world, VernonEngineEntity entity,
+VERNON_ENGINE_API int32_t vernon_engine_v0_landscape_get_storage(VernonEngineAccess access, VernonEngineEntity entity,
                                                                  VhList *out, const VhAllocator *allocator);
 /* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_landscape_set_storage(VernonEngineWorld world, VernonEngineEntity entity,
+VERNON_ENGINE_API int32_t vernon_engine_v0_landscape_set_storage(VernonEngineAccess access, VernonEngineEntity entity,
                                                                  VhStrArg storage);
 /* The prop catalog naming the meshes its tiles' labels draw; none
  * draws only the ground, buildings and roads.
  */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_landscape_get_props(VernonEngineWorld world, VernonEngineEntity entity,
+VERNON_ENGINE_API int32_t vernon_engine_v0_landscape_get_props(VernonEngineAccess access, VernonEngineEntity entity,
                                                                VhList *out, const VhAllocator *allocator);
 /* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_landscape_set_props(VernonEngineWorld world, VernonEngineEntity entity,
+VERNON_ENGINE_API int32_t vernon_engine_v0_landscape_set_props(VernonEngineAccess access, VernonEngineEntity entity,
                                                                VhStrArg props);
-/* The entity's component of Struct type T: its fixed fields. */
-/* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_component_get(VernonEngineWorld world, VernonEngineEntity entity,
-                                                         const VhType *type, void *out);
-/* Sets the entity's component of value's Struct type, adding it with
- * defaults for its variable fields.
- */
-/* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_component_set(VernonEngineWorld world, VernonEngineEntity entity,
-                                                         const VhType *type, const void *value);
-/* Whether the entity has a component of Struct type T. */
-/* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_component_has(VernonEngineWorld world, VernonEngineEntity entity,
-                                                         const VhType *type, bool *out);
-/* The living entities with a component of Struct type T, in the order
- * of their indices, which loading a scene keeps.
- */
-/* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_component_entities(VernonEngineWorld world, const VhType *type, VhList *out,
-                                                              const VhAllocator *allocator);
-/* Removes the entity's component of Struct type T if it has one. */
-/* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_component_remove(VernonEngineWorld world, VernonEngineEntity entity,
-                                                            const VhType *type);
 /* A new entity without components. */
 /* effects: write */
 VERNON_ENGINE_API int32_t vernon_engine_v0_entity_create(VernonEngineWorld world, VernonEngineEntity *out);
@@ -649,15 +675,6 @@ VERNON_ENGINE_API int32_t vernon_engine_v0_entity_create(VernonEngineWorld world
  */
 /* effects: write */
 VERNON_ENGINE_API int32_t vernon_engine_v0_entity_destroy(VernonEngineWorld world, VernonEngineEntity entity);
-/* Whether the entity is alive in the world. */
-/* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_entity_alive(VernonEngineWorld world, VernonEngineEntity entity, bool *out);
-/* The id the entity keeps across saves and loads; never 0. */
-/* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_entity_id(VernonEngineWorld world, VernonEngineEntity entity, uint64_t *out);
-/* The living entity keeping id; none without one. */
-/* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_entity_find(VernonEngineWorld world, uint64_t id, VernonEngineEntity *out);
 /* An entity named name placed in parent's space and owned by it; in
  * world space and unowned for none.
  */
@@ -712,26 +729,26 @@ VERNON_ENGINE_API int32_t vernon_engine_v0_look_at(const double *eye, const doub
  * viewport's window loses focus.
  */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_input_key_held(VernonEngineWorld world, VhStrArg viewport,
+VERNON_ENGINE_API int32_t vernon_engine_v0_input_key_held(VernonEngineAccess access, VhStrArg viewport,
                                                           VernonEngineKey key, bool *out);
 /* Whether key went down in any of the inputs. */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_input_key_pressed(VernonEngineWorld world, VhStrArg viewport,
+VERNON_ENGINE_API int32_t vernon_engine_v0_input_key_pressed(VernonEngineAccess access, VhStrArg viewport,
                                                              VernonEngineKey key, bool *out);
 /* How far the pointer moved right and down, in screen points, while
  * button was held over the viewport; the press itself moves nothing.
  */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_input_drag(VernonEngineWorld world, VhStrArg viewport,
+VERNON_ENGINE_API int32_t vernon_engine_v0_input_drag(VernonEngineAccess access, VhStrArg viewport,
                                                       VernonEngineMouseButton button, double *out);
 /* How far the wheel turned over the viewport, right and up. */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_input_wheel(VernonEngineWorld world, VhStrArg viewport, double *out);
+VERNON_ENGINE_API int32_t vernon_engine_v0_input_wheel(VernonEngineAccess access, VhStrArg viewport, double *out);
 /* The viewport element's size in pixels in the latest input; zero
  * without any.
  */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_input_extent(VernonEngineWorld world, VhStrArg viewport,
+VERNON_ENGINE_API int32_t vernon_engine_v0_input_extent(VernonEngineAccess access, VhStrArg viewport,
                                                         VernonEngineExtent *out);
 /* The option's value; fallback when it is not set. */
 /* effects: read */

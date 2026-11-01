@@ -742,7 +742,8 @@ TEST(ScheduleTest, RunTimeChecksFollowTheRunningSystemsDeclaration) {
     ASSERT_TRUE(schedule.run(Duration{0.1}));
     EXPECT_EQ(failures, (std::vector<std::string>{"ok", "ok", "ok", "probe writes " + vigor + " without declaring it",
                                                   "probe reaches a world it does not run on",
-                                                  "probe creates or destroys entities but is not structural",
+                                                  "probe reaches its whole world, as creating or destroying "
+                                                  "entities does, but is not structural",
                                                   "probe acts outside the process in the frame phase, before the "
                                                   "present one"}));
     EXPECT_FALSE(runningSystem());

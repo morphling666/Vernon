@@ -16,7 +16,7 @@ schedule:
 class Toolbar(View):
     reads = (GizmoMode,)
 
-    def view(self, ui):
+    def view(self, access, ui):
         with ui.window("ToolBar"):
             for shape in BASIC_SHAPES:
                 ui.button(shape.name, shape.name, CreateShape(shape))
@@ -25,9 +25,9 @@ class ShapeCreator(System):
     structural = True
     reads = (CreateShape,)
 
-    def run(self, clock):
+    def run(self, world, clock):
         for created in self.events(CreateShape):
-            spawn_shape(self.world, created.shape)
+            spawn_shape(world, created.shape)
 ```
 
 - A view is a present system: it reads its declared components and

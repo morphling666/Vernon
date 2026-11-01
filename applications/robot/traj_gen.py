@@ -24,7 +24,7 @@ class TrajectoryGenerator(System):
         self.idx = 0
         self._last_ts = None
 
-    def run(self, clock: Clock) -> None:
+    def run(self, world, clock: Clock) -> None:
         dt = clock.step
         current_ts = time.time()
         if self._last_ts is not None:

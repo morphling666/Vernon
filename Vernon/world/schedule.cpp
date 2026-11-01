@@ -607,7 +607,8 @@ Result<Unit, std::string> checkStructural(const World &world) {
     if (!running_system || unrestricted(*running_system, world)) {
         return Ok(unit);
     }
-    return Err(running_system->declaration->name + " creates or destroys entities but is not structural");
+    return Err(running_system->declaration->name +
+               " reaches its whole world, as creating or destroying entities does, but is not structural");
 }
 
 Result<Unit, std::string> checkEffect() {

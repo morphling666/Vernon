@@ -160,6 +160,15 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
         nb::dict symbols;
         symbols["vernon_engine_v0_world_create"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_world_create);
         symbols["vernon_engine_v0_world_destroy"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_world_destroy);
+        symbols["vernon_engine_v0_world_access"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_world_access);
+        symbols["vernon_engine_v0_access_get"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_access_get);
+        symbols["vernon_engine_v0_access_set"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_access_set);
+        symbols["vernon_engine_v0_access_has"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_access_has);
+        symbols["vernon_engine_v0_access_entities"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_access_entities);
+        symbols["vernon_engine_v0_access_remove"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_access_remove);
+        symbols["vernon_engine_v0_access_alive"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_access_alive);
+        symbols["vernon_engine_v0_access_id"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_access_id);
+        symbols["vernon_engine_v0_access_find"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_access_find);
         symbols["vernon_engine_v0_viewport_create"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_create);
         symbols["vernon_engine_v0_viewport_destroy"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_destroy);
         symbols["vernon_engine_v0_viewport_resize"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_resize);
@@ -240,17 +249,8 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
             reinterpret_cast<uintptr_t>(&vernon_engine_v0_landscape_get_props);
         symbols["vernon_engine_v0_landscape_set_props"] =
             reinterpret_cast<uintptr_t>(&vernon_engine_v0_landscape_set_props);
-        symbols["vernon_engine_v0_component_get"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_component_get);
-        symbols["vernon_engine_v0_component_set"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_component_set);
-        symbols["vernon_engine_v0_component_has"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_component_has);
-        symbols["vernon_engine_v0_component_entities"] =
-            reinterpret_cast<uintptr_t>(&vernon_engine_v0_component_entities);
-        symbols["vernon_engine_v0_component_remove"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_component_remove);
         symbols["vernon_engine_v0_entity_create"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_entity_create);
         symbols["vernon_engine_v0_entity_destroy"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_entity_destroy);
-        symbols["vernon_engine_v0_entity_alive"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_entity_alive);
-        symbols["vernon_engine_v0_entity_id"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_entity_id);
-        symbols["vernon_engine_v0_entity_find"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_entity_find);
         symbols["vernon_engine_v0_spawn_part"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_spawn_part);
         symbols["vernon_engine_v0_import_model"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_import_model);
         symbols["vernon_engine_v0_prefab_part"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_prefab_part);
@@ -294,6 +294,27 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
                 "other"_a.none())
             .def("__repr__", [](const VernonEngineWorld &self) { return "World(" + std::to_string(self.bits) + ")"; });
     nb::class_<OwnedWorld, VernonEngineWorld>(world_class, "Owned");
+    auto access_class =
+        nb::class_<VernonEngineAccess>(m, "Access")
+            .def(nb::init<>())
+            .def(
+                "__init__", [](VernonEngineAccess *self, uint64_t bits) { new (self) VernonEngineAccess{bits}; },
+                "bits"_a)
+            .def_ro("bits", &VernonEngineAccess::bits)
+            .def("__int__", [](const VernonEngineAccess &self) { return self.bits; })
+            .def("__index__", [](const VernonEngineAccess &self) { return self.bits; })
+            .def("__bool__", [](const VernonEngineAccess &self) { return self.bits != 0; })
+            .def("__hash__", [](const VernonEngineAccess &self) { return std::hash<uint64_t>()(self.bits); })
+            .def(
+                "__eq__",
+                [](const VernonEngineAccess &self, nb::handle other) {
+                    return nb::isinstance<VernonEngineAccess>(other) &&
+                           nb::cast<const VernonEngineAccess &>(other).bits == self.bits;
+                },
+                "other"_a.none())
+            .def("__repr__",
+                 [](const VernonEngineAccess &self) { return "Access(" + std::to_string(self.bits) + ")"; });
+    (void)access_class;
     auto entity_class =
         nb::class_<VernonEngineEntity>(m, "Entity")
             .def(nb::init<>())
@@ -857,23 +878,23 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
     }
     m.def(
         "name_get_value",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity) {
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity) {
             Received out;
-            check(vernon_engine_v0_name_get_value(world, entity, &out.list, &kAllocator));
+            check(vernon_engine_v0_name_get_value(access, entity, &out.list, &kAllocator));
             return out.text();
         },
-        "world"_a, "entity"_a);
+        "access"_a, "entity"_a);
     m.def(
         "name_set_value",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity, std::string_view value) {
-            check(vernon_engine_v0_name_set_value(world, entity, VhStrArg{value.data(), value.size()}));
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity, std::string_view value) {
+            check(vernon_engine_v0_name_set_value(access, entity, VhStrArg{value.data(), value.size()}));
         },
-        "world"_a, "entity"_a, "value"_a);
+        "access"_a, "entity"_a, "value"_a);
     m.def(
         "mesh_renderer_get_materials",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity) {
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity) {
             Received out;
-            check(vernon_engine_v0_mesh_renderer_get_materials(world, entity, &out.list, &kAllocator));
+            check(vernon_engine_v0_mesh_renderer_get_materials(access, entity, &out.list, &kAllocator));
             const auto *items = static_cast<const vh::Entry<uint32_t, VernonEngineEntity> *>(vh_list_data(&out.list));
             nb::dict result;
             for (uint64_t index = 0; index < out.list.size; ++index) {
@@ -882,23 +903,23 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
             }
             return result;
         },
-        "world"_a, "entity"_a);
+        "access"_a, "entity"_a);
     m.def(
         "mesh_renderer_set_materials",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity, const nb::dict &materials) {
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity, const nb::dict &materials) {
             std::vector<vh::Entry<uint32_t, VernonEngineEntity>> materials_entries;
             for (auto [key, value] : materials) {
                 materials_entries.push_back({nb::cast<uint32_t>(key), nb::cast<VernonEngineEntity>(value)});
             }
             check(vernon_engine_v0_mesh_renderer_set_materials(
-                world, entity, VhSpan{materials_entries.data(), materials_entries.size()}));
+                access, entity, VhSpan{materials_entries.data(), materials_entries.size()}));
         },
-        "world"_a, "entity"_a, "materials"_a);
+        "access"_a, "entity"_a, "materials"_a);
     m.def(
         "procedural_mesh_get_parameters",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity) {
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity) {
             Received out;
-            check(vernon_engine_v0_procedural_mesh_get_parameters(world, entity, &out.list, &kAllocator));
+            check(vernon_engine_v0_procedural_mesh_get_parameters(access, entity, &out.list, &kAllocator));
             const auto *items = static_cast<const float *>(vh_list_data(&out.list));
             nb::list result;
             for (uint64_t index = 0; index < out.list.size; ++index) {
@@ -906,19 +927,19 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
             }
             return result;
         },
-        "world"_a, "entity"_a);
+        "access"_a, "entity"_a);
     m.def(
         "procedural_mesh_set_parameters",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity, const std::vector<float> &parameters) {
-            check(vernon_engine_v0_procedural_mesh_set_parameters(world, entity,
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity, const std::vector<float> &parameters) {
+            check(vernon_engine_v0_procedural_mesh_set_parameters(access, entity,
                                                                   VhSpan{parameters.data(), parameters.size()}));
         },
-        "world"_a, "entity"_a, "parameters"_a);
+        "access"_a, "entity"_a, "parameters"_a);
     m.def(
         "mesh_instances_get_transforms",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity) {
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity) {
             Received out;
-            check(vernon_engine_v0_mesh_instances_get_transforms(world, entity, &out.list, &kAllocator));
+            check(vernon_engine_v0_mesh_instances_get_transforms(access, entity, &out.list, &kAllocator));
             const auto *items = static_cast<const VernonEngineTransform *>(vh_list_data(&out.list));
             nb::list result;
             for (uint64_t index = 0; index < out.list.size; ++index) {
@@ -926,148 +947,100 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
             }
             return result;
         },
-        "world"_a, "entity"_a);
+        "access"_a, "entity"_a);
     m.def(
         "mesh_instances_set_transforms",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity,
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity,
            const std::vector<VernonEngineTransform> &transforms) {
-            check(vernon_engine_v0_mesh_instances_set_transforms(world, entity,
+            check(vernon_engine_v0_mesh_instances_set_transforms(access, entity,
                                                                  VhSpan{transforms.data(), transforms.size()}));
         },
-        "world"_a, "entity"_a, "transforms"_a);
+        "access"_a, "entity"_a, "transforms"_a);
     m.def(
         "prefab_instance_get_asset",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity) {
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity) {
             Received out;
-            check(vernon_engine_v0_prefab_instance_get_asset(world, entity, &out.list, &kAllocator));
+            check(vernon_engine_v0_prefab_instance_get_asset(access, entity, &out.list, &kAllocator));
             return out.text();
         },
-        "world"_a, "entity"_a);
+        "access"_a, "entity"_a);
     m.def(
         "prefab_instance_set_asset",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity, std::string_view asset) {
-            check(vernon_engine_v0_prefab_instance_set_asset(world, entity, VhStrArg{asset.data(), asset.size()}));
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity, std::string_view asset) {
+            check(vernon_engine_v0_prefab_instance_set_asset(access, entity, VhStrArg{asset.data(), asset.size()}));
         },
-        "world"_a, "entity"_a, "asset"_a);
+        "access"_a, "entity"_a, "asset"_a);
     m.def(
         "prefab_instance_get_path",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity) {
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity) {
             Received out;
-            check(vernon_engine_v0_prefab_instance_get_path(world, entity, &out.list, &kAllocator));
+            check(vernon_engine_v0_prefab_instance_get_path(access, entity, &out.list, &kAllocator));
             return out.text();
         },
-        "world"_a, "entity"_a);
+        "access"_a, "entity"_a);
     m.def(
         "prefab_instance_set_path",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity, std::string_view path) {
-            check(vernon_engine_v0_prefab_instance_set_path(world, entity, VhStrArg{path.data(), path.size()}));
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity, std::string_view path) {
+            check(vernon_engine_v0_prefab_instance_set_path(access, entity, VhStrArg{path.data(), path.size()}));
         },
-        "world"_a, "entity"_a, "path"_a);
+        "access"_a, "entity"_a, "path"_a);
     m.def(
         "planet_terrain_get_storage",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity) {
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity) {
             Received out;
-            check(vernon_engine_v0_planet_terrain_get_storage(world, entity, &out.list, &kAllocator));
+            check(vernon_engine_v0_planet_terrain_get_storage(access, entity, &out.list, &kAllocator));
             return out.text();
         },
-        "world"_a, "entity"_a);
+        "access"_a, "entity"_a);
     m.def(
         "planet_terrain_set_storage",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity, std::string_view storage) {
-            check(vernon_engine_v0_planet_terrain_set_storage(world, entity, VhStrArg{storage.data(), storage.size()}));
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity, std::string_view storage) {
+            check(
+                vernon_engine_v0_planet_terrain_set_storage(access, entity, VhStrArg{storage.data(), storage.size()}));
         },
-        "world"_a, "entity"_a, "storage"_a);
+        "access"_a, "entity"_a, "storage"_a);
     m.def(
         "planet_terrain_get_props",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity) {
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity) {
             Received out;
-            check(vernon_engine_v0_planet_terrain_get_props(world, entity, &out.list, &kAllocator));
+            check(vernon_engine_v0_planet_terrain_get_props(access, entity, &out.list, &kAllocator));
             return out.text();
         },
-        "world"_a, "entity"_a);
+        "access"_a, "entity"_a);
     m.def(
         "planet_terrain_set_props",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity, std::string_view props) {
-            check(vernon_engine_v0_planet_terrain_set_props(world, entity, VhStrArg{props.data(), props.size()}));
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity, std::string_view props) {
+            check(vernon_engine_v0_planet_terrain_set_props(access, entity, VhStrArg{props.data(), props.size()}));
         },
-        "world"_a, "entity"_a, "props"_a);
+        "access"_a, "entity"_a, "props"_a);
     m.def(
         "landscape_get_storage",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity) {
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity) {
             Received out;
-            check(vernon_engine_v0_landscape_get_storage(world, entity, &out.list, &kAllocator));
+            check(vernon_engine_v0_landscape_get_storage(access, entity, &out.list, &kAllocator));
             return out.text();
         },
-        "world"_a, "entity"_a);
+        "access"_a, "entity"_a);
     m.def(
         "landscape_set_storage",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity, std::string_view storage) {
-            check(vernon_engine_v0_landscape_set_storage(world, entity, VhStrArg{storage.data(), storage.size()}));
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity, std::string_view storage) {
+            check(vernon_engine_v0_landscape_set_storage(access, entity, VhStrArg{storage.data(), storage.size()}));
         },
-        "world"_a, "entity"_a, "storage"_a);
+        "access"_a, "entity"_a, "storage"_a);
     m.def(
         "landscape_get_props",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity) {
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity) {
             Received out;
-            check(vernon_engine_v0_landscape_get_props(world, entity, &out.list, &kAllocator));
+            check(vernon_engine_v0_landscape_get_props(access, entity, &out.list, &kAllocator));
             return out.text();
         },
-        "world"_a, "entity"_a);
+        "access"_a, "entity"_a);
     m.def(
         "landscape_set_props",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity, std::string_view props) {
-            check(vernon_engine_v0_landscape_set_props(world, entity, VhStrArg{props.data(), props.size()}));
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity, std::string_view props) {
+            check(vernon_engine_v0_landscape_set_props(access, entity, VhStrArg{props.data(), props.size()}));
         },
-        "world"_a, "entity"_a, "props"_a);
-    m.def(
-        "component_get",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity, nb::handle type) {
-            const VhType *type_type = descriptor_of(type, "component_get: type is not a Struct class of this module");
-            nb::object out = type();
-            check(vernon_engine_v0_component_get(world, entity, type_type, nb::inst_ptr<void>(out)));
-            return out;
-        },
-        "world"_a, "entity"_a, "type"_a);
-    m.def(
-        "component_set",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity, nb::handle value) {
-            const VhType *type_type =
-                descriptor_of(value.type(), "component_set: value is not a Struct of this module");
-            check(vernon_engine_v0_component_set(world, entity, type_type, nb::inst_ptr<void>(value)));
-        },
-        "world"_a, "entity"_a, "value"_a);
-    m.def(
-        "component_has",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity, nb::handle type) {
-            const VhType *type_type = descriptor_of(type, "component_has: type is not a Struct class of this module");
-            bool out{};
-            check(vernon_engine_v0_component_has(world, entity, type_type, &out));
-            return out;
-        },
-        "world"_a, "entity"_a, "type"_a);
-    m.def(
-        "component_entities",
-        [](const VernonEngineWorld &world, nb::handle type) {
-            const VhType *type_type =
-                descriptor_of(type, "component_entities: type is not a Struct class of this module");
-            Received out;
-            check(vernon_engine_v0_component_entities(world, type_type, &out.list, &kAllocator));
-            const auto *items = static_cast<const VernonEngineEntity *>(vh_list_data(&out.list));
-            nb::list result;
-            for (uint64_t index = 0; index < out.list.size; ++index) {
-                result.append(nb::cast(items[index], nb::rv_policy::copy));
-            }
-            return result;
-        },
-        "world"_a, "type"_a);
-    m.def(
-        "component_remove",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity, nb::handle type) {
-            const VhType *type_type =
-                descriptor_of(type, "component_remove: type is not a Struct class of this module");
-            check(vernon_engine_v0_component_remove(world, entity, type_type));
-        },
-        "world"_a, "entity"_a, "type"_a);
+        "access"_a, "entity"_a, "props"_a);
     m.def(
         "entity_create",
         [](const VernonEngineWorld &world) {
@@ -1082,30 +1055,6 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
             check(vernon_engine_v0_entity_destroy(world, entity));
         },
         "world"_a, "entity"_a);
-    m.def(
-        "entity_alive",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity) {
-            bool out{};
-            check(vernon_engine_v0_entity_alive(world, entity, &out));
-            return out;
-        },
-        "world"_a, "entity"_a);
-    m.def(
-        "entity_id",
-        [](const VernonEngineWorld &world, const VernonEngineEntity &entity) {
-            uint64_t out{};
-            check(vernon_engine_v0_entity_id(world, entity, &out));
-            return out;
-        },
-        "world"_a, "entity"_a);
-    m.def(
-        "entity_find",
-        [](const VernonEngineWorld &world, uint64_t id) {
-            VernonEngineEntity out{};
-            check(vernon_engine_v0_entity_find(world, id, &out));
-            return out;
-        },
-        "world"_a, "id"_a);
     m.def(
         "spawn_part",
         [](const VernonEngineWorld &world, std::string_view name, const VernonEngineEntity &parent,
@@ -1162,44 +1111,44 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
         "eye"_a, "focus"_a, "up"_a);
     m.def(
         "input_key_held",
-        [](const VernonEngineWorld &world, std::string_view viewport, VernonEngineKey key) {
+        [](const VernonEngineAccess &access, std::string_view viewport, VernonEngineKey key) {
             bool out{};
-            check(vernon_engine_v0_input_key_held(world, VhStrArg{viewport.data(), viewport.size()}, key, &out));
+            check(vernon_engine_v0_input_key_held(access, VhStrArg{viewport.data(), viewport.size()}, key, &out));
             return out;
         },
-        "world"_a, "viewport"_a, "key"_a);
+        "access"_a, "viewport"_a, "key"_a);
     m.def(
         "input_key_pressed",
-        [](const VernonEngineWorld &world, std::string_view viewport, VernonEngineKey key) {
+        [](const VernonEngineAccess &access, std::string_view viewport, VernonEngineKey key) {
             bool out{};
-            check(vernon_engine_v0_input_key_pressed(world, VhStrArg{viewport.data(), viewport.size()}, key, &out));
+            check(vernon_engine_v0_input_key_pressed(access, VhStrArg{viewport.data(), viewport.size()}, key, &out));
             return out;
         },
-        "world"_a, "viewport"_a, "key"_a);
+        "access"_a, "viewport"_a, "key"_a);
     m.def(
         "input_drag",
-        [](const VernonEngineWorld &world, std::string_view viewport, VernonEngineMouseButton button) {
+        [](const VernonEngineAccess &access, std::string_view viewport, VernonEngineMouseButton button) {
             std::array<double, 2> out{};
-            check(vernon_engine_v0_input_drag(world, VhStrArg{viewport.data(), viewport.size()}, button, out.data()));
+            check(vernon_engine_v0_input_drag(access, VhStrArg{viewport.data(), viewport.size()}, button, out.data()));
             return out;
         },
-        "world"_a, "viewport"_a, "button"_a);
+        "access"_a, "viewport"_a, "button"_a);
     m.def(
         "input_wheel",
-        [](const VernonEngineWorld &world, std::string_view viewport) {
+        [](const VernonEngineAccess &access, std::string_view viewport) {
             std::array<double, 2> out{};
-            check(vernon_engine_v0_input_wheel(world, VhStrArg{viewport.data(), viewport.size()}, out.data()));
+            check(vernon_engine_v0_input_wheel(access, VhStrArg{viewport.data(), viewport.size()}, out.data()));
             return out;
         },
-        "world"_a, "viewport"_a);
+        "access"_a, "viewport"_a);
     m.def(
         "input_extent",
-        [](const VernonEngineWorld &world, std::string_view viewport) {
+        [](const VernonEngineAccess &access, std::string_view viewport) {
             VernonEngineExtent out{};
-            check(vernon_engine_v0_input_extent(world, VhStrArg{viewport.data(), viewport.size()}, &out));
+            check(vernon_engine_v0_input_extent(access, VhStrArg{viewport.data(), viewport.size()}, &out));
             return out;
         },
-        "world"_a, "viewport"_a);
+        "access"_a, "viewport"_a);
     m.def(
         "option_str",
         [](std::string_view name, std::string_view fallback) {
@@ -1240,6 +1189,81 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
         }
         check(status);
     });
+    world_class.def("access", [](const VernonEngineWorld &world) {
+        VernonEngineAccess out{};
+        check(vernon_engine_v0_world_access(world, &out));
+        return out;
+    });
+    access_class.def(
+        "get",
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity, nb::handle type) {
+            const VhType *type_type = descriptor_of(type, "access_get: type is not a Struct class of this module");
+            nb::object out = type();
+            check(vernon_engine_v0_access_get(access, entity, type_type, nb::inst_ptr<void>(out)));
+            return out;
+        },
+        "entity"_a, "type"_a);
+    access_class.def(
+        "set",
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity, nb::handle value) {
+            const VhType *type_type = descriptor_of(value.type(), "access_set: value is not a Struct of this module");
+            check(vernon_engine_v0_access_set(access, entity, type_type, nb::inst_ptr<void>(value)));
+        },
+        "entity"_a, "value"_a);
+    access_class.def(
+        "has",
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity, nb::handle type) {
+            const VhType *type_type = descriptor_of(type, "access_has: type is not a Struct class of this module");
+            bool out{};
+            check(vernon_engine_v0_access_has(access, entity, type_type, &out));
+            return out;
+        },
+        "entity"_a, "type"_a);
+    access_class.def(
+        "entities",
+        [](const VernonEngineAccess &access, nb::handle type) {
+            const VhType *type_type = descriptor_of(type, "access_entities: type is not a Struct class of this module");
+            Received out;
+            check(vernon_engine_v0_access_entities(access, type_type, &out.list, &kAllocator));
+            const auto *items = static_cast<const VernonEngineEntity *>(vh_list_data(&out.list));
+            nb::list result;
+            for (uint64_t index = 0; index < out.list.size; ++index) {
+                result.append(nb::cast(items[index], nb::rv_policy::copy));
+            }
+            return result;
+        },
+        "type"_a);
+    access_class.def(
+        "remove",
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity, nb::handle type) {
+            const VhType *type_type = descriptor_of(type, "access_remove: type is not a Struct class of this module");
+            check(vernon_engine_v0_access_remove(access, entity, type_type));
+        },
+        "entity"_a, "type"_a);
+    access_class.def(
+        "alive",
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity) {
+            bool out{};
+            check(vernon_engine_v0_access_alive(access, entity, &out));
+            return out;
+        },
+        "entity"_a);
+    access_class.def(
+        "id",
+        [](const VernonEngineAccess &access, const VernonEngineEntity &entity) {
+            uint64_t out{};
+            check(vernon_engine_v0_access_id(access, entity, &out));
+            return out;
+        },
+        "entity"_a);
+    access_class.def(
+        "find",
+        [](const VernonEngineAccess &access, uint64_t id) {
+            VernonEngineEntity out{};
+            check(vernon_engine_v0_access_find(access, id, &out));
+            return out;
+        },
+        "id"_a);
     viewport_class.def("destroy", [](VernonEngineViewport &viewport) {
         int32_t status = vernon_engine_v0_viewport_destroy(viewport);
         if (status == 0) {

@@ -1,5 +1,6 @@
 #include "api/host_system.h"
 
+#include "api/access.h"
 #include "api/c_values.h"
 #include "api/components.h"
 #include "api/generated/vernon_engine_api_impl.h"
@@ -92,13 +93,14 @@ bool isNamed(const VhType *type, VhKind kind, const char *name) {
            std::strcmp(type->name, name) == 0;
 }
 
-/// The class's `run(self, world: World, clock: Clock) -> None`, its Clock the engine's layout; a view's takes a
-/// `ui: Ui` last.
-Result<const VhFunction *, std::string> runMethod(const VhType &type, bool view) {
+/// The class's `run(self, access: Access, clock: Clock) -> None`, or a structural system's `run(self, world: World,
+/// clock: Clock) -> None`, its Clock the engine's layout; a view's takes a `ui: Ui` last.
+Result<const VhFunction *, std::string> runMethod(const VhType &type, bool view, bool structural) {
     const VhFunction *run = vh_find_method(&type, "run");
-    const char *signature = view ? "run(self, world: World, clock: Clock[, ui: Ui]) -> None"
-                                 : "run(self, world: World, clock: Clock) -> None";
-    const auto refused = [&type, signature](std::string_view why) {
+    const char *reached = structural ? "World" : "Access";
+    const std::string signature = utils::format("run(self, {}: {}, clock: Clock{}) -> None",
+                                                structural ? "world" : "access", reached, view ? "[, ui: Ui]" : "");
+    const auto refused = [&type, &signature](std::string_view why) {
         return Err(utils::format("{}.run must be `{}`: {}", type.name, signature, why));
     };
     if (run == nullptr || run->address == nullptr) {
@@ -108,8 +110,9 @@ Result<const VhFunction *, std::string> runMethod(const VhType &type, bool view)
     if ((run->param_count != 2 && !takes_ui) || run->result != nullptr) {
         return refused("it takes or returns something else");
     }
-    if (!isNamed(run->params[0].type, VH_KIND_HANDLE, "World")) {
-        return refused("its first parameter is no World");
+    if (!isNamed(run->params[0].type, VH_KIND_HANDLE, reached)) {
+        return refused(structural ? "a structural system reaches the whole World"
+                                  : "a system that is not structural reaches its world through its Access");
     }
     const VhType *clock = run->params[1].type;
     const VhType *engine_clock = libraryType("Clock");
@@ -194,10 +197,6 @@ Result<Declared, std::string> declare(const VhType &type) {
         return Err(std::move(phase).unwrap_err());
     }
     declaration.phase = phase.unwrap();
-    auto run = runMethod(type, declaration.phase == world::Phase::Present);
-    if (!run) {
-        return Err(std::move(run).unwrap_err());
-    }
     for (const auto &[key, names] : {std::pair{"sets", &declaration.sets}, std::pair{"after", &declaration.after},
                                      std::pair{"before", &declaration.before}}) {
         auto read = metaNames(type, key);
@@ -215,6 +214,10 @@ Result<Declared, std::string> declare(const VhType &type) {
             return Err(utils::format("{}: meta structural is {}, not a bool", type.name, structural.unwrap()->dump()));
         }
         declaration.structural = structural.unwrap()->get<bool>();
+    }
+    auto run = runMethod(type, declaration.phase == world::Phase::Present, declaration.structural);
+    if (!run) {
+        return Err(std::move(run).unwrap_err());
     }
     auto fixed_step = classMeta(type, "fixed_step");
     if (!fixed_step) {
@@ -309,6 +312,14 @@ HostSystem::~HostSystem() {
     }
 }
 
+template <typename Reached>
+int32_t HostSystem::call(Reached reached, const VernonEngineClock &clock, const HostRun &run) {
+    void *self = instance_.data();
+    void *address = const_cast<void *>(run_);
+    return view_ ? reinterpret_cast<ViewRun<Reached>>(address)(self, reached, &clock, uiHandle(run))
+                 : reinterpret_cast<Run<Reached>>(address)(self, reached, &clock);
+}
+
 Result<Unit, std::string> HostSystem::execute(world::World *world, const world::Clock &clock) {
     const VernonEngineClock seen{clock.time.count(), clock.step.count(), clock.real_time.count(),
                                  clock.real_step.count()};
@@ -332,9 +343,7 @@ Result<Unit, std::string> HostSystem::execute(world::World *world, const world::
     int32_t status = 0;
     {
         HostRunScope current(run);
-        void *self = instance_.data();
-        status = view_ ? reinterpret_cast<ViewRun>(const_cast<void *>(run_))(self, world_, &seen, uiHandle(run))
-                       : reinterpret_cast<Run>(const_cast<void *>(run_))(self, world_, &seen);
+        status = declaration_.structural ? call(world_, seen, run) : call(systemAccess(), seen, run);
     }
     // Containers close innermost first, as their scopes would have.
     const usize left_open = open.size();

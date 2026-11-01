@@ -21,7 +21,7 @@ class RobotExecutor(System):
         self._controller = controller
         self._last_ts = None  # Add this line to store the last timestamp
 
-    def run(self, clock: Clock) -> None:
+    def run(self, world, clock: Clock) -> None:
         current_ts = time.time()
         if self._last_ts is not None:
             gap_ms = (current_ts - self._last_ts) * 1000
@@ -60,7 +60,7 @@ class WebSystem(System):
         self._web_thread.start()
         self._last_ts = None  # Add this line to store the last timestamp
 
-    def run(self, clock: Clock) -> None:
+    def run(self, access, clock: Clock) -> None:
         # recieve cmd here
         if self._terminate:
             return
@@ -94,10 +94,10 @@ class RobotServer:
         self.name = name
         self.app = api.Application.create()
         self.web_sys = WebSystem()
-        application.add_system(self.app, self.web_sys)
+        application.add_system(self.app, None, self.web_sys)
 
     def add_executor(self, executor):
-        application.add_system(self.app, executor)
+        application.add_system(self.app, None, executor)
 
     def run(self):
         try:

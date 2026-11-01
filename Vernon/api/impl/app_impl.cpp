@@ -1,3 +1,4 @@
+#include "api/access.h"
 #include "api/generated/vernon_engine_api_impl.h"
 #include "api/host_app.h"
 #include "api/host_system.h"
@@ -17,9 +18,19 @@ Result<ui::Ui *, std::string> builder(VernonEngineUi ui) {
     return Ok(run.unwrap()->ui);
 }
 
+/// The run's inputs keyed `viewport` of the world `access` reaches, oldest first.
+Result<std::vector<const ui::ViewportInput *>, std::string> inputsOf(VernonEngineAccess access,
+                                                                     std::string_view viewport) {
+    auto world = accessedWorld(access);
+    if (!world.ok()) {
+        return Err(std::move(world.error().message));
+    }
+    return viewportInputs(world.value().get(), viewport);
+}
+
 /// The latest of the run's inputs keyed `viewport`; none without any.
-Result<const ui::ViewportInput *, std::string> latest(const world::World &world, std::string_view viewport) {
-    auto inputs = viewportInputs(world, viewport);
+Result<const ui::ViewportInput *, std::string> latest(VernonEngineAccess access, std::string_view viewport) {
+    auto inputs = inputsOf(access, viewport);
     if (!inputs) {
         return Err(std::move(inputs).unwrap_err());
     }
@@ -212,16 +223,16 @@ vh::Result<double> ui_fps(VernonEngineUi ui) {
     return found.unwrap()->fps();
 }
 
-vh::Result<bool> input_key_held(const world::World &world, std::string_view viewport, VernonEngineKey key) {
-    auto input = latest(world, viewport);
+vh::Result<bool> input_key_held(VernonEngineAccess access, std::string_view viewport, VernonEngineKey key) {
+    auto input = latest(access, viewport);
     if (!input) {
         return vh::fail(std::move(input).unwrap_err());
     }
     return input.unwrap() != nullptr && input.unwrap()->keyDown(static_cast<Key>(key));
 }
 
-vh::Result<bool> input_key_pressed(const world::World &world, std::string_view viewport, VernonEngineKey key) {
-    auto inputs = viewportInputs(world, viewport);
+vh::Result<bool> input_key_pressed(VernonEngineAccess access, std::string_view viewport, VernonEngineKey key) {
+    auto inputs = inputsOf(access, viewport);
     if (!inputs) {
         return vh::fail(std::move(inputs).unwrap_err());
     }
@@ -233,9 +244,9 @@ vh::Result<bool> input_key_pressed(const world::World &world, std::string_view v
     return false;
 }
 
-vh::Result<std::array<double, 2>> input_drag(const world::World &world, std::string_view viewport,
+vh::Result<std::array<double, 2>> input_drag(VernonEngineAccess access, std::string_view viewport,
                                              VernonEngineMouseButton button) {
-    auto inputs = viewportInputs(world, viewport);
+    auto inputs = inputsOf(access, viewport);
     if (!inputs) {
         return vh::fail(std::move(inputs).unwrap_err());
     }
@@ -253,8 +264,8 @@ vh::Result<std::array<double, 2>> input_drag(const world::World &world, std::str
     return drag;
 }
 
-vh::Result<std::array<double, 2>> input_wheel(const world::World &world, std::string_view viewport) {
-    auto inputs = viewportInputs(world, viewport);
+vh::Result<std::array<double, 2>> input_wheel(VernonEngineAccess access, std::string_view viewport) {
+    auto inputs = inputsOf(access, viewport);
     if (!inputs) {
         return vh::fail(std::move(inputs).unwrap_err());
     }
@@ -266,8 +277,8 @@ vh::Result<std::array<double, 2>> input_wheel(const world::World &world, std::st
     return wheel;
 }
 
-vh::Result<VernonEngineExtent> input_extent(const world::World &world, std::string_view viewport) {
-    auto input = latest(world, viewport);
+vh::Result<VernonEngineExtent> input_extent(VernonEngineAccess access, std::string_view viewport) {
+    auto input = latest(access, viewport);
     if (!input) {
         return vh::fail(std::move(input).unwrap_err());
     }

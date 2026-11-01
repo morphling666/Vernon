@@ -59,11 +59,13 @@ class CameraLens:
     z_near: f64
     z_far: f64
 
-@vd.extern(effects="read", abi="status")
-def component_get(world: World, entity: Entity, type: type[T]) -> T: ...
+@vd.handle(c_type="VernonEngineAccess")
+class Access:
+    @vd.extern(effects="read", abi="status")
+    def get(self, entity: Entity, type: type[T]) -> T: ...
 
-@vd.extern(effects="write", abi="status")
-def component_set(world: World, entity: Entity, value: T) -> None: ...
+    @vd.extern(effects="write", abi="status")
+    def set(self, entity: Entity, value: T) -> None: ...
 ```
 
 - The library name and version make every symbol
@@ -78,7 +80,17 @@ def component_set(world: World, entity: Entity, value: T) -> None: ...
 - **`Entity` is a value handle** (`convert="convert"`): its bits are the
   world's own `world::Entity`, generation in the high 32 bits and index in
   the low, with 0 the invalid entity, and it is always passed with its
-  world, so it needs no table and the world detects a destroyed one.
+  world or an access to it, so it needs no table and the world detects a
+  destroyed one.
+- **`Access` is an unowned handle** (like `Ui`) to what a caller may touch
+  (world/design.md, "Systems and schedules"). Its bits are the running
+  system's declaration address, low bit clear, or a world's handle bits
+  shifted up with the low bit set, which `World.access()` returns;
+  `api/access.cpp` (`systemAccess`, `accessedWorld`) encodes and resolves
+  them. Every component call takes an access; only calls reaching the
+  whole world (`entity_create`, `entity_destroy`, `spawn_part`,
+  `import_model`, `scene_save`, the `create` of world-bound handles) take
+  the `World`.
 - **A component is a Struct of its fixed-size fields** whose meta names it
   (`component=` its scene file key, or `derived=True`). Each `str`, `list`
   or `dict` field is reached through its accessor externs,
@@ -89,14 +101,19 @@ def component_set(world: World, entity: Entity, value: T) -> None: ...
   (`Name`) is an empty Struct. Chosen over a `@component` decorator, which
   VernonDSL would have to know about: components are engine semantics, and
   VernonDSL stays free of them.
-- **Generic component externs** `component_get`, `component_set`,
-  `component_has` and `component_remove`, over `T = TypeVar("T")`. The
-  getters take the component's Struct as `type: type[T]`; `component_set`
-  takes only the value, whose Struct type binds `T`, so a call names the
-  component once: `component_set(world, entity, CameraLens(...))`. The C
-  function receives the Struct's `const VhType *` descriptor in both forms
-  and the value as the bytes of its fixed fields. They are the only
-  per-component calls for fixed fields, in C, Python and Host code alike.
+- **Generic component methods** on `Access`: `get`, `set`, `has`,
+  `entities` and `remove`, over `T = TypeVar("T")`, beside the entity
+  queries `alive`, `id` and `find`. The getters take the component's
+  Struct as `type: type[T]`; `set` takes only the value, whose Struct type
+  binds `T`, so a call names the component once:
+  `access.set(entity, CameraLens(...))`. The C function
+  (`vernon_engine_v0_access_get` and so on) receives the Struct's
+  `const VhType *` descriptor in both forms and the value as the bytes of
+  its fixed fields. They are the only per-component calls for fixed
+  fields, in C, Python and Host code alike. Methods rather than free
+  functions because they are the access's own operations; the
+  component-specific accessors stay free functions taking an `Access`,
+  since they belong to their component.
 
 ## Generated outputs
 
@@ -144,9 +161,10 @@ thread's last message. Owned `str`, `list` and `dict` results fill an empty
   - a component access, a generic call (`call.type` set) or an accessor
     (`accesses` meta), passes, and the registry checks the component's
     type name (`checkRead`, `checkWrite`);
-  - another `write` call needs a structural system on its world, the
-    handle's own or, for a Terrain or Animator, the one it draws or poses
-    (`checkStructural`);
+  - an access names its world: a system's must be the running system's,
+    and a world's (`World.access()`) needs a structural system, as does
+    any other call taking a `World`, the handle's own or, for a Terrain or
+    Animator, the one it draws or poses (`checkStructural`);
   - an `io` call needs a present or structural system (`checkEffect`).
 
   Chosen over a check in each implementation, which a new function could
@@ -240,7 +258,8 @@ Rules the registry enforces:
    from the metadata in call-site reflection (world/design.md, "Systems
    from plugins"): a generic call's bound Struct, or an accessor's
    `accesses`. For it the schema adds `Clock`, the `run` method's time,
-   and `component_entities`, since entity ids are random per process.
+   `Access`, what the `run` method reaches, and `Access.entities`, since
+   entity ids are random per process.
    Host applications, a module whose `main()` makes the application, opens
    the window and adds configured systems and views, run in Python mode or
    as AOT executables linking the same thunks. For them the schema adds the

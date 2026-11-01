@@ -274,16 +274,38 @@ play.run(frame_step);  // Result: the first failing system, named
   barrier over every world. Adding fails, with a message naming the
   systems, rather than panicking; removal during a run waits for its end,
   and adding during one is an error.
+- **One access model in C++, Host code and Python.** A system that is not
+  structural receives what it may touch, never the world: a C++ system its
+  `Context`, a Host or Python system an Engine API `Access`. A structural
+  system receives the whole world in all three: `World &`, or the `World`
+  handle. Host code and Python cannot narrow an access at compile time, so
+  an `Access` reaches every component's calls (`access.get`, `set`, `has`,
+  `entities`, `remove`, `alive`, `id`, `find`, and the component-specific
+  accessors such as `name_set_value(access, ...)`), and the engine checks
+  each against the running system's declaration.
+- An `Access`'s bits name what it reaches. A system's is the address of
+  its running declaration, so it is valid only during that run; one kept
+  past the run, or used by another system, is refused. Outside a schedule,
+  `world.access()` gives a whole world's access, the counterpart of passing
+  `World &` to an `Access` in C++; it is refused, as every `World` call is,
+  inside a run that is not structural. An access does not keep its world
+  alive. The two kinds share one 64-bit handle rather than two types so
+  that helpers take one `Access` whether a system or a tool calls them.
 - Python systems declare their reads and writes by the Engine C API
   schema's component names (`api.ParentFromLocal`), which the binding maps
   to type names. They are checked at run time where the world is reached:
   while a system runs, a generated thunk refuses a component read (`get`,
   `has`) it does not declare and a write (`set`, `remove`) not in its
-  writes, a `write` function (creating or destroying entities) unless it
-  is structural, and an `io` function unless it is present or structural.
-  `read` and `pure` functions are always allowed. Hand-written bindings
-  (`PyPlanetActor`, `PyAnimatedModel`, `PyRobot`) ask the same checks.
-  A Python exception or refusal fails the run, naming the system.
+  writes, any `World` call unless it is structural, and an `io` function
+  unless it is present or structural. `read` and `pure` functions taking
+  no world are always allowed. Hand-written bindings (`PyPlanetActor`,
+  `PyAnimatedModel`, `PyRobot`) ask the same checks. A Python exception or
+  refusal fails the run, naming the system.
+- A Python `System` holds no world: `add_system(app, world, system)` names
+  it, as `add<S>(world)` does in C++, and `run(self, access, clock)`
+  receives that world's access (`None` on no world), or `run(self, world,
+  clock)` the world when structural. Python events stay Python objects on
+  the system (`publish`, `events`), since only Python systems read them.
 - Phases run in order each `run`: each `Fixed` system as many times as
   whole steps of its own fit the elapsed game time, then `Frame` once,
   then `Present` once. A `Present` system writes no component. A
@@ -832,18 +854,19 @@ The schedule only runs `SystemBase`; the kinds differ in the adapter:
 class Patrol:
     speed: f64 = 2.0
 
-    def run(self, world: World, clock: Clock) -> None:
-        rovers = component_entities(world, ParentFromLocal)
-        for rover in rovers:
-            placed = component_get(world, rover, ParentFromLocal)
-            component_set(world, rover, ParentFromLocal, ...)
+    def run(self, access: Access, clock: Clock) -> None:
+        for rover in access.entities(ParentFromLocal):
+            placed = access.get(rover, ParentFromLocal)
+            access.set(rover, vd.replace(placed, ...))
 ```
 
 - **A system is a class with a `vernon_system` meta key**, the phase:
   `"fixed"`, `"frame"` or `"present"`. `sets`, `after` and `before` take a
   name or a tuple of names, `fixed_step` a number, and `structural` a bool.
-  The run method is `run(self, world: World, clock: Clock) -> None`; the
-  adapter checks the signature, so a stale `Clock` layout fails registration.
+  The run method is `run(self, access: Access, clock: Clock) -> None`, or
+  `run(self, world: World, clock: Clock) -> None` for a structural system;
+  the adapter checks the signature against `structural`, so a stale `Clock`
+  layout or a system reaching more than it declares fails registration.
 - **Reads and writes come from reflection.** Each call in `run`'s call-site
   reflection, which reaches through helpers and methods, names a component:
   a generic call by its bound Struct, an accessor by its `accesses` meta. A
@@ -855,8 +878,7 @@ class Patrol:
   `structural`. A structural system declares no components.
 - **Entities are found through components.** Ids are random per process, so
   a system lists the entities with a component through
-  `component_entities(world, T)`, in index order, which a loaded scene
-  keeps.
+  `access.entities(T)`, in index order, which a loaded scene keeps.
 - **State.** The adapter allocates the instance with the type's size and
   alignment, zeroed, calls the table's `init`, and calls `fini` on removal.
   Instance fields hold the system's own settings and history; world facts
@@ -929,21 +951,21 @@ if __name__ == "__main__":
   The argument is a Host class instance (a VernonDSL instance move), which
   the `HostSystem` adapter then owns; the caller's copy is zeroed.
 - **Python systems run in Python mode only.** `engine.application`'s
-  `add_system(app, system)` adds a Python `System` to the same
+  `add_system(app, world, system)` adds a Python `System` to the same
   application, beside the Host systems, and `gui(app)` is the window
   Python views build into. A Host app that needs one in every build makes
   it a Host system or puts it behind an extern ("Platform-specific parts
   are externs").
 - **A view is a present system taking a `Ui`**:
-  `run(self, world: World, clock: Clock, ui: Ui)`. `with ui.window(title,
+  `run(self, access: Access, clock: Clock, ui: Ui)`. `with ui.window(title,
   options):` brackets a window, closing it as its block exits, and
   `ui.viewport(...)` shows a viewport in it; a run that leaves a container
   open, as C callers of `ui_window` without `ui_end` can, fails. The `Ui` handle names the current run's
   builder, so a handle kept past the run is refused. Without a window the
   builder draws into a host that shows nothing.
 - **Viewport input is read through externs** (`input_key_held`,
-  `input_key_pressed`, `input_drag`, `input_wheel`, `input_extent`), keyed
-  by the viewport element's name. Their `events="ViewportInput"` meta makes
+  `input_key_pressed`, `input_drag`, `input_wheel`, `input_extent`), which
+  take the run's access and the viewport element's name. Their `events="ViewportInput"` meta makes
   the system read `ViewportInput`, so the adapter opens the cursor at
   registration, and the externs see only what the system received since
   its previous run. The per-run buffer, not a cursor in Host code, keeps

@@ -40,6 +40,34 @@ vh::Result<std::unique_ptr<vernon::world::World>> world_create();
 // Destroys the world and first every viewport and terrain of it.
 // Receives the object behind `world`, whose handle is already gone.
 vh::Status world_destroy(std::unique_ptr<vernon::world::World> world);
+// The access to every component and event of the world, for code
+// outside a schedule's run and for a structural system. Refused in the
+// run of any other system, which reaches its world through the Access
+// its run receives.
+vh::Result<VernonEngineAccess> world_access(const vernon::world::World &world);
+// The entity's component of Struct type T: its fixed fields.
+// Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
+vh::Status access_get(VernonEngineAccess access, vernon::world::Entity entity, const VhType &type, void *out);
+// Sets the entity's component of value's Struct type, adding it with
+// defaults for its variable fields.
+// Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
+vh::Status access_set(VernonEngineAccess access, vernon::world::Entity entity, const VhType &type, const void *value);
+// Whether the entity has a component of Struct type T.
+// Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
+vh::Result<bool> access_has(VernonEngineAccess access, vernon::world::Entity entity, const VhType &type);
+// The living entities with a component of Struct type T, in the
+// order of their indices, which loading a scene keeps.
+// Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
+vh::Result<std::vector<vernon::world::Entity>> access_entities(VernonEngineAccess access, const VhType &type);
+// Removes the entity's component of Struct type T if it has one.
+// Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
+vh::Status access_remove(VernonEngineAccess access, vernon::world::Entity entity, const VhType &type);
+// Whether the entity is alive in the world.
+vh::Result<bool> access_alive(VernonEngineAccess access, vernon::world::Entity entity);
+// The id the entity keeps across saves and loads; never 0.
+vh::Result<uint64_t> access_id(VernonEngineAccess access, vernon::world::Entity entity);
+// The living entity keeping id; none without one.
+vh::Result<vernon::world::Entity> access_find(VernonEngineAccess access, uint64_t id);
 // A viewport of the world displaying extent pixels in front of the
 // cube map asset sky. Needs the graphics runtime an application
 // starts.
@@ -122,9 +150,10 @@ vh::Status application_open_window(vernon::Application &application, std::string
 // Moves system, an instance of a Host class with `vernon_system`
 // meta, into the application's schedule on world (world/design.md, "A
 // Host system"). Its phase, sets and orders come from its meta, and
-// what it reads and writes from the calls its run reaches. Fails when
-// the declaration does not allow a call run reaches, or the schedule
-// refuses it; the instance is released then.
+// what it reads and writes from the calls its run reaches. Its run
+// takes the World when it is structural and its Access otherwise.
+// Fails when the declaration does not allow a call run reaches, or the
+// schedule refuses it; the instance is released then.
 // Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
 vh::Status application_add_system(vernon::Application &application, vernon::world::World &world, vh::Instance system);
 // Closes the innermost container still open.
@@ -141,80 +170,53 @@ vh::Status ui_viewport(VernonEngineUi ui, std::string_view key, vernon::SceneVie
                        std::string_view overlay);
 // The application's frames per second.
 vh::Result<double> ui_fps(VernonEngineUi ui);
-vh::Result<std::string> name_get_value(const vernon::world::World &world, vernon::world::Entity entity);
-vh::Status name_set_value(vernon::world::World &world, vernon::world::Entity entity, std::string_view value);
+vh::Result<std::string> name_get_value(VernonEngineAccess access, vernon::world::Entity entity);
+vh::Status name_set_value(VernonEngineAccess access, vernon::world::Entity entity, std::string_view value);
 // By slot.
 vh::Result<std::vector<vh::Entry<uint32_t, vernon::world::Entity>>>
-mesh_renderer_get_materials(const vernon::world::World &world, vernon::world::Entity entity);
-vh::Status mesh_renderer_set_materials(vernon::world::World &world, vernon::world::Entity entity,
+mesh_renderer_get_materials(VernonEngineAccess access, vernon::world::Entity entity);
+vh::Status mesh_renderer_set_materials(VernonEngineAccess access, vernon::world::Entity entity,
                                        vh::Span<vh::Entry<uint32_t, vernon::world::Entity>> materials);
 // The generator's sizes in order, each finite and positive: a plane's
 // width and depth, a box's size, a sphere's radius, a cylinder's or
 // capsule's length and radius, a cone's radius and height, a torus's inner
 // and outer radius, and an arrow's shaft length, shaft radius, head length
 // and head radius.
-vh::Result<std::vector<float>> procedural_mesh_get_parameters(const vernon::world::World &world,
-                                                              vernon::world::Entity entity);
-vh::Status procedural_mesh_set_parameters(vernon::world::World &world, vernon::world::Entity entity,
+vh::Result<std::vector<float>> procedural_mesh_get_parameters(VernonEngineAccess access, vernon::world::Entity entity);
+vh::Status procedural_mesh_set_parameters(VernonEngineAccess access, vernon::world::Entity entity,
                                           vh::Span<float> parameters);
-vh::Result<std::vector<VernonEngineTransform>> mesh_instances_get_transforms(const vernon::world::World &world,
+vh::Result<std::vector<VernonEngineTransform>> mesh_instances_get_transforms(VernonEngineAccess access,
                                                                              vernon::world::Entity entity);
-vh::Status mesh_instances_set_transforms(vernon::world::World &world, vernon::world::Entity entity,
+vh::Status mesh_instances_set_transforms(VernonEngineAccess access, vernon::world::Entity entity,
                                          vh::Span<VernonEngineTransform> transforms);
 // A cooked prefab's asset id.
-vh::Result<std::string> prefab_instance_get_asset(const vernon::world::World &world, vernon::world::Entity entity);
-vh::Status prefab_instance_set_asset(vernon::world::World &world, vernon::world::Entity entity, std::string_view asset);
+vh::Result<std::string> prefab_instance_get_asset(VernonEngineAccess access, vernon::world::Entity entity);
+vh::Status prefab_instance_set_asset(VernonEngineAccess access, vernon::world::Entity entity, std::string_view asset);
 // A model or URDF file the prefab is imported from.
-vh::Result<std::string> prefab_instance_get_path(const vernon::world::World &world, vernon::world::Entity entity);
-vh::Status prefab_instance_set_path(vernon::world::World &world, vernon::world::Entity entity, std::string_view path);
+vh::Result<std::string> prefab_instance_get_path(VernonEngineAccess access, vernon::world::Entity entity);
+vh::Status prefab_instance_set_path(VernonEngineAccess access, vernon::world::Entity entity, std::string_view path);
 // The folder the planet keeps its generated tiles in, holding only
 // recently used ones in memory.
-vh::Result<std::string> planet_terrain_get_storage(const vernon::world::World &world, vernon::world::Entity entity);
-vh::Status planet_terrain_set_storage(vernon::world::World &world, vernon::world::Entity entity,
+vh::Result<std::string> planet_terrain_get_storage(VernonEngineAccess access, vernon::world::Entity entity);
+vh::Status planet_terrain_set_storage(VernonEngineAccess access, vernon::world::Entity entity,
                                       std::string_view storage);
 // The prop catalog naming the meshes its tiles' labels draw; none
 // draws only the ground, buildings and roads.
-vh::Result<std::string> planet_terrain_get_props(const vernon::world::World &world, vernon::world::Entity entity);
-vh::Status planet_terrain_set_props(vernon::world::World &world, vernon::world::Entity entity, std::string_view props);
+vh::Result<std::string> planet_terrain_get_props(VernonEngineAccess access, vernon::world::Entity entity);
+vh::Status planet_terrain_set_props(VernonEngineAccess access, vernon::world::Entity entity, std::string_view props);
 // The folder the landscape keeps its baked tiles in, holding only
 // recently used ones in memory.
-vh::Result<std::string> landscape_get_storage(const vernon::world::World &world, vernon::world::Entity entity);
-vh::Status landscape_set_storage(vernon::world::World &world, vernon::world::Entity entity, std::string_view storage);
+vh::Result<std::string> landscape_get_storage(VernonEngineAccess access, vernon::world::Entity entity);
+vh::Status landscape_set_storage(VernonEngineAccess access, vernon::world::Entity entity, std::string_view storage);
 // The prop catalog naming the meshes its tiles' labels draw; none
 // draws only the ground, buildings and roads.
-vh::Result<std::string> landscape_get_props(const vernon::world::World &world, vernon::world::Entity entity);
-vh::Status landscape_set_props(vernon::world::World &world, vernon::world::Entity entity, std::string_view props);
-// The entity's component of Struct type T: its fixed fields.
-// Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
-vh::Status component_get(const vernon::world::World &world, vernon::world::Entity entity, const VhType &type,
-                         void *out);
-// Sets the entity's component of value's Struct type, adding it with
-// defaults for its variable fields.
-// Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
-vh::Status component_set(vernon::world::World &world, vernon::world::Entity entity, const VhType &type,
-                         const void *value);
-// Whether the entity has a component of Struct type T.
-// Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
-vh::Result<bool> component_has(const vernon::world::World &world, vernon::world::Entity entity, const VhType &type);
-// The living entities with a component of Struct type T, in the order
-// of their indices, which loading a scene keeps.
-// Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
-vh::Result<std::vector<vernon::world::Entity>> component_entities(const vernon::world::World &world,
-                                                                  const VhType &type);
-// Removes the entity's component of Struct type T if it has one.
-// Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
-vh::Status component_remove(vernon::world::World &world, vernon::world::Entity entity, const VhType &type);
+vh::Result<std::string> landscape_get_props(VernonEngineAccess access, vernon::world::Entity entity);
+vh::Status landscape_set_props(VernonEngineAccess access, vernon::world::Entity entity, std::string_view props);
 // A new entity without components.
 vh::Result<vernon::world::Entity> entity_create(vernon::world::World &world);
 // Destroys the entity, the entities it owns, recursively, and detaches
 // the entities placed in its space.
 vh::Status entity_destroy(vernon::world::World &world, vernon::world::Entity entity);
-// Whether the entity is alive in the world.
-vh::Result<bool> entity_alive(const vernon::world::World &world, vernon::world::Entity entity);
-// The id the entity keeps across saves and loads; never 0.
-vh::Result<uint64_t> entity_id(const vernon::world::World &world, vernon::world::Entity entity);
-// The living entity keeping id; none without one.
-vh::Result<vernon::world::Entity> entity_find(const vernon::world::World &world, uint64_t id);
 // An entity named name placed in parent's space and owned by it; in
 // world space and unowned for none.
 vh::Result<vernon::world::Entity> spawn_part(vernon::world::World &world, std::string_view name,
@@ -251,18 +253,18 @@ vh::Result<std::unique_ptr<vernon::world::World>> scene_load(std::string_view pa
 vh::Result<VernonEngineTransform> look_at(const double (&eye)[3], const double (&focus)[3], const double (&up)[3]);
 // Whether key is down in the latest input; nothing is held once the
 // viewport's window loses focus.
-vh::Result<bool> input_key_held(const vernon::world::World &world, std::string_view viewport, VernonEngineKey key);
+vh::Result<bool> input_key_held(VernonEngineAccess access, std::string_view viewport, VernonEngineKey key);
 // Whether key went down in any of the inputs.
-vh::Result<bool> input_key_pressed(const vernon::world::World &world, std::string_view viewport, VernonEngineKey key);
+vh::Result<bool> input_key_pressed(VernonEngineAccess access, std::string_view viewport, VernonEngineKey key);
 // How far the pointer moved right and down, in screen points, while
 // button was held over the viewport; the press itself moves nothing.
-vh::Result<std::array<double, 2>> input_drag(const vernon::world::World &world, std::string_view viewport,
+vh::Result<std::array<double, 2>> input_drag(VernonEngineAccess access, std::string_view viewport,
                                              VernonEngineMouseButton button);
 // How far the wheel turned over the viewport, right and up.
-vh::Result<std::array<double, 2>> input_wheel(const vernon::world::World &world, std::string_view viewport);
+vh::Result<std::array<double, 2>> input_wheel(VernonEngineAccess access, std::string_view viewport);
 // The viewport element's size in pixels in the latest input; zero
 // without any.
-vh::Result<VernonEngineExtent> input_extent(const vernon::world::World &world, std::string_view viewport);
+vh::Result<VernonEngineExtent> input_extent(VernonEngineAccess access, std::string_view viewport);
 // The option's value; fallback when it is not set.
 vh::Result<std::string> option_str(std::string_view name, std::string_view fallback);
 // The option as a number; fallback when it is not set. Fails when its

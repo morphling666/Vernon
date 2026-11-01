@@ -6,10 +6,6 @@ from vernon_dsl import f64, i32
 from Vernon.api.schema.vernon import (
     CameraLens,
     World,
-    component_get,
-    component_has,
-    component_remove,
-    component_set,
     entity_create,
     name_get_value,
     name_set_value,
@@ -19,12 +15,13 @@ from Vernon.api.schema.vernon import (
 @vd.host(effects="io")
 def lens(fov: f64) -> f64:
     world = World.create()
+    access = world.access()
     entity = entity_create(world)
-    component_set(world, entity, CameraLens(fov, 0.25, 100.0))
-    had = component_has(world, entity, CameraLens)
-    read = component_get(world, entity, CameraLens)
-    component_remove(world, entity, CameraLens)
-    has = component_has(world, entity, CameraLens)
+    access.set(entity, CameraLens(fov, 0.25, 100.0))
+    had = access.has(entity, CameraLens)
+    read = access.get(entity, CameraLens)
+    access.remove(entity, CameraLens)
+    has = access.has(entity, CameraLens)
     world.destroy()
     flags = (100.0 if had else 0.0) + (1000.0 if has else 0.0)
     return flags + read.vertical_fov * read.z_far
@@ -33,9 +30,10 @@ def lens(fov: f64) -> f64:
 @vd.host(effects="io")
 def named() -> i32:
     world = World.create()
+    access = world.access()
     entity = entity_create(world)
-    name_set_value(world, entity, "camera")
-    read = name_get_value(world, entity)
+    name_set_value(access, entity, "camera")
+    read = name_get_value(access, entity)
     world.destroy()
     return len(read)
 
@@ -44,5 +42,5 @@ def named() -> i32:
 def lensless() -> f64:
     world = World.create()
     entity = entity_create(world)
-    read = component_get(world, entity, CameraLens)
+    read = world.access().get(entity, CameraLens)
     return read.z_far

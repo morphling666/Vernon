@@ -47,20 +47,6 @@ vh::Result<world::Entity> entity_create(world::World &world) { return world.crea
 
 vh::Status entity_destroy(world::World &world, world::Entity entity) { return toVh(world.destroy(entity)); }
 
-vh::Result<bool> entity_alive(const world::World &world, world::Entity entity) { return world.alive(entity); }
-
-vh::Result<u64> entity_id(const world::World &world, world::Entity entity) {
-    const Option<world::StableId> id = world.id(entity);
-    if (!id) {
-        return vh::fail(utils::format("entity: {} is not alive", world::describe(entity)));
-    }
-    return static_cast<u64>(*id);
-}
-
-vh::Result<world::Entity> entity_find(const world::World &world, u64 id) {
-    return world.find(id).value_or(world::Entity{});
-}
-
 vh::Result<world::Entity> spawn_part(world::World &world, std::string_view name, world::Entity parent,
                                      const VernonEngineTransform &parent_from_local) {
     if (vh::Status required = requireParent(world, parent); !required.ok()) {

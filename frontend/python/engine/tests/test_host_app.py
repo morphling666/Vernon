@@ -50,13 +50,13 @@ class Follower(System):
 
     reads = (api.ParentFromLocal,)
 
-    def __init__(self, world):
-        super().__init__(world)
+    def __init__(self):
+        super().__init__()
         self.easts = []
 
-    def run(self, clock: Clock) -> None:
-        for rover in api.component_entities(self.world, api.ParentFromLocal):
-            placed = api.component_get(self.world, rover, api.ParentFromLocal)
+    def run(self, access: api.Access, clock: Clock) -> None:
+        for rover in access.entities(api.ParentFromLocal):
+            placed = access.get(rover, api.ParentFromLocal)
             self.easts.append(float(placed.transform.translation[0]))
 
 
@@ -79,8 +79,8 @@ class HostAppTest(unittest.TestCase):
     def run_patrol(self, follower=False) -> api.World:
         world = api.World(_program("patrol").patrol_world(self.app, 2.0))
         if follower:
-            self.follower = Follower(world)
-            application.add_system(self.app, self.follower)
+            self.follower = Follower()
+            application.add_system(self.app, world, self.follower)
         for _ in range(_FRAMES):
             self.app.update()
         return world
@@ -89,15 +89,17 @@ class HostAppTest(unittest.TestCase):
         world = self.run_patrol(follower=True)
         # The reader of what Patrol writes runs after it in every frame.
         self.assertEqual(self.follower.easts, _EASTS)
-        (rover,) = api.component_entities(world, api.Name)
-        self.assertEqual(api.name_get_value(world, rover), "rover 7")
+        access = world.access()
+        (rover,) = access.entities(api.Name)
+        self.assertEqual(api.name_get_value(access, rover), "rover 7")
 
     def test_the_app_configures_the_systems_it_adds(self):
         world = api.World(_program("patrol").patrol_world(self.app, 4.0))
         for _ in range(3):
             self.app.update()
-        (rover,) = api.component_entities(world, api.ParentFromLocal)
-        placed = api.component_get(world, rover, api.ParentFromLocal)
+        access = world.access()
+        (rover,) = access.entities(api.ParentFromLocal)
+        placed = access.get(rover, api.ParentFromLocal)
         # 4 m/s for two 0.25 s steps, past the 1 m reach on the second.
         self.assertEqual(float(placed.transform.translation[0]), 2.0)
 
@@ -106,10 +108,11 @@ class HostAppTest(unittest.TestCase):
         self.app.update()
         self.app.destroy()
         self.app = None
-        (rover,) = api.component_entities(world, api.Name)
+        access = world.access()
+        (rover,) = access.entities(api.Name)
         world.destroy()
-        with self.assertRaisesRegex(Exception, "not a live World"):
-            api.component_entities(world, api.Name)
+        with self.assertRaisesRegex(Exception, "is not alive"):
+            access.entities(api.Name)
 
     def test_main_runs_as_python_and_as_the_executable(self):
         world = self.run_patrol()
@@ -152,6 +155,12 @@ class HostAppTest(unittest.TestCase):
             Exception, "Builder.run calls .*entity_create.*structural"
         ):
             _program("unstructured").start(self.app)
+
+    def test_a_host_system_takes_what_its_declaration_reaches(self):
+        with self.assertRaisesRegex(
+            Exception, "reaches its world through its Access"
+        ):
+            _program("unstructured").grab(self.app)
 
     def test_a_failed_run_keeps_the_python_exception(self):
         def policy(observation):

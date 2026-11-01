@@ -15,6 +15,7 @@ from enum import IntEnum
 
 import vernon_dsl as vd
 from Vernon.api.schema.vernon import (
+    Access,
     Animator,
     Application,
     CameraLens,
@@ -35,7 +36,6 @@ from Vernon.api.schema.vernon import (
     ViewportLook,
     WindowOptions,
     World,
-    component_set,
     entity_create,
     import_model,
     input_drag,
@@ -155,16 +155,12 @@ class Clip(IntEnum):
 
 @vd.host(effects="write")
 def place_camera(
-    world: World, camera: Entity, eye: Vector[f64, 3], focus: Vector[f64, 3]
+    access: Access, camera: Entity, eye: Vector[f64, 3], focus: Vector[f64, 3]
 ) -> None:
     """Places the camera at eye looking at focus, up toward its top."""
     up = Vector([0.0, 0.0, 1.0])
-    component_set(
-        world, camera, ParentFromLocal(Entity(), look_at(eye, focus, up))
-    )
-    component_set(
-        world, camera, CameraLens(CAMERA_FOV, CAMERA_NEAR, CAMERA_FAR)
-    )
+    access.set(camera, ParentFromLocal(Entity(), look_at(eye, focus, up)))
+    access.set(camera, CameraLens(CAMERA_FOV, CAMERA_NEAR, CAMERA_FAR))
 
 
 @vd.host
@@ -196,7 +192,7 @@ class Walker:
         self.world = world
         self.terrain = terrain
         self.entity = entity_create(world)
-        name_set_value(world, self.entity, "walker")
+        name_set_value(world.access(), self.entity, "walker")
         self.position = Vector([0.0, 0.0, self.ground(0.0, 0.0, NO_CEILING)])
         self.heading = 0.0
         # A skeleton binds only in a placed space.
@@ -315,8 +311,7 @@ class Walker:
         c = vd.cos(self.heading)
         s = vd.sin(self.heading)
         rotation = Matrix([[-c, 0.0, -s], [-s, 0.0, c], [0.0, 1.0, 0.0]])
-        component_set(
-            self.world,
+        self.world.access().set(
             self.entity,
             ParentFromLocal(Entity(), rigid(rotation, self.position)),
         )
@@ -463,24 +458,25 @@ class WalkSystem:
         self.follow.start(terrain, self.walker.position, self.walker.heading)
         self.selected_eye = self.follow.eye
 
-    def held(self, world: World, key: Key) -> bool:
-        return input_key_held(world, self.view, key)
+    def held(self, access: Access, key: Key) -> bool:
+        return input_key_held(access, self.view, key)
 
-    def axis(self, world: World, negative: Key, positive: Key) -> f64:
+    def axis(self, access: Access, negative: Key, positive: Key) -> f64:
         """1 while only positive is held, -1 while only negative is, and 0
         otherwise."""
         value: f64 = 0.0
-        if self.held(world, positive):
+        if self.held(access, positive):
             value += 1.0
-        if self.held(world, negative):
+        if self.held(access, negative):
             value -= 1.0
         return value
 
     def run(self, world: World, clock: Clock) -> None:
+        access = world.access()
         now = clock.real_time
         step = min(clock.step, MAX_STEP)
         real_step = min(clock.real_step, MAX_STEP)
-        if input_key_pressed(world, self.view, Key.f):
+        if input_key_pressed(access, self.view, Key.f):
             if self.is_flying:
                 self.is_flying = False
             else:
@@ -491,30 +487,30 @@ class WalkSystem:
                 )
                 self.is_flying = True
         self.walker.update(
-            self.axis(world, Key.right_arrow, Key.left_arrow),
-            input_key_pressed(world, self.view, Key.space),
-            self.held(world, Key.up_arrow),
-            self.held(world, Key.left_shift)
-            or self.held(world, Key.right_shift),
+            self.axis(access, Key.right_arrow, Key.left_arrow),
+            input_key_pressed(access, self.view, Key.space),
+            self.held(access, Key.up_arrow),
+            self.held(access, Key.left_shift)
+            or self.held(access, Key.right_shift),
             step,
         )
-        drag = input_drag(world, self.view, MouseButton.right)
-        wheel = input_wheel(world, self.view)[1]
+        drag = input_drag(access, self.view, MouseButton.right)
+        wheel = input_wheel(access, self.view)[1]
         eye = self.follow.eye
         if self.is_flying:
             flight = Vector(
                 [
-                    self.axis(world, Key.a, Key.d),
-                    self.axis(world, Key.s, Key.w),
-                    self.axis(world, Key.q, Key.e),
+                    self.axis(access, Key.a, Key.d),
+                    self.axis(access, Key.s, Key.w),
+                    self.axis(access, Key.q, Key.e),
                 ]
             )
-            fast = self.held(world, Key.left_ctrl) or self.held(
-                world, Key.right_ctrl
+            fast = self.held(access, Key.left_ctrl) or self.held(
+                access, Key.right_ctrl
             )
             self.flying.update(flight, fast, drag, real_step)
             eye = self.flying.eye
-            place_camera(world, self.camera, eye, self.flying.focus)
+            place_camera(access, self.camera, eye, self.flying.focus)
         else:
             self.follow.update(
                 self.terrain,
@@ -526,7 +522,7 @@ class WalkSystem:
                 real_step,
             )
             eye = self.follow.eye
-            place_camera(world, self.camera, eye, self.follow.focus)
+            place_camera(access, self.camera, eye, self.follow.focus)
         moved = vd.norm(eye - self.selected_eye) > 0.0
         if now - self.selected_at >= RESELECT_INTERVAL and moved:
             self.terrain.update(self.camera, self.viewport.extent())
@@ -544,8 +540,8 @@ class SceneView:
     viewport: Viewport
     camera: Entity
 
-    def run(self, world: World, clock: Clock, ui: Ui) -> None:
-        extent = input_extent(world, self.name)
+    def run(self, access: Access, clock: Clock, ui: Ui) -> None:
+        extent = input_extent(access, self.name)
         shown = self.viewport.extent()
         resized = extent.width != shown.width or extent.height != shown.height
         if extent.width != 0 and resized:
@@ -570,7 +566,7 @@ def spawn_sun(world: World) -> None:
     zero = Vector([0.0, 0.0, 0.0])
     up = Vector([0.0, 0.0, 1.0])
     sun = spawn_part(world, "sun", Entity(), look_at(zero, -toward, up))
-    component_set(world, sun, Sunlight(Vector([3.0, 2.85, 2.55])))
+    world.access().set(sun, Sunlight(Vector([3.0, 2.85, 2.55])))
 
 
 @vd.host
@@ -597,6 +593,7 @@ class Site:
         identity = Matrix([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
         zero = Vector([0.0, 0.0, 0.0])
         terrain = spawn_part(world, "terrain", Entity(), rigid(identity, zero))
+        access = world.access()
         robot = f"{self.root}/applications/robot"
         props = f"{robot}/assets/placement/props.json"
         storage = self.storage
@@ -604,9 +601,9 @@ class Site:
             if len(storage) == 0:
                 storage = f"{robot}/flat_terrain_data"
             landscape = Landscape(FLAT_LENGTH_M, FLAT_LOD_NUM, RESOLUTION_POWER)
-            component_set(world, terrain, landscape)
-            landscape_set_storage(world, terrain, storage)
-            landscape_set_props(world, terrain, props)
+            access.set(terrain, landscape)
+            landscape_set_storage(access, terrain, storage)
+            landscape_set_props(access, terrain, props)
         else:
             if len(storage) == 0:
                 storage = f"{robot}/terrain_data"
@@ -618,9 +615,9 @@ class Site:
                 self.longitude,
                 self.altitude,
             )
-            component_set(world, terrain, planet)
-            planet_terrain_set_storage(world, terrain, storage)
-            planet_terrain_set_props(world, terrain, props)
+            access.set(terrain, planet)
+            planet_terrain_set_storage(access, terrain, storage)
+            planet_terrain_set_props(access, terrain, props)
         return terrain
 
 
@@ -641,14 +638,15 @@ def main() -> None:
     site.altitude = option_f64("alt", site.altitude)
     world = World.create()
     spawn_sun(world)
+    access = world.access()
     camera = entity_create(world)
-    name_set_value(world, camera, "camera")
+    name_set_value(access, camera, "camera")
     # The scene is in the anchor's east-north-up frame, so +z is up. The
     # first tiles are selected from behind the anchor, before the ground under
     # it is known.
     zero = Vector([0.0, 0.0, 0.0])
     behind = view_direction(0.0, FOLLOW_PITCH) * -FOLLOW_DISTANCE
-    place_camera(world, camera, behind, zero)
+    place_camera(access, camera, behind, zero)
     viewport = Viewport.create(
         world, Extent(width=1280, height=720), "cubemaps/stylized_sky"
     )

@@ -2,6 +2,7 @@
 #define VERNON_API_HOST_SYSTEM_H
 
 #include "api/generated/vernon_engine_api.h"
+#include "api/host_app.h"
 #include "app/ui/application.h"
 #include "app/ui/ui.h"
 #include "utils/result.hpp"
@@ -32,13 +33,17 @@ public:
     void *instance() const { return instance_.data(); }
 
 private:
-    using Run = int32_t (*)(void *self, VernonEngineWorld world, const VernonEngineClock *clock);
-    using ViewRun = int32_t (*)(void *self, VernonEngineWorld world, const VernonEngineClock *clock, VernonEngineUi ui);
+    /// `run`, reaching its world through `Reached`: the `VernonEngineWorld` of a structural system, or the
+    /// `VernonEngineAccess` of any other.
+    template <typename Reached> using Run = int32_t (*)(void *self, Reached reached, const VernonEngineClock *clock);
+    template <typename Reached>
+    using ViewRun = int32_t (*)(void *self, Reached reached, const VernonEngineClock *clock, VernonEngineUi ui);
 
     HostSystem(Application &app, vh::Instance instance, world::SystemDeclaration declaration, const void *run,
                bool view, VernonEngineWorld world);
 
     Result<Unit, std::string> execute(world::World *world, const world::Clock &clock) override;
+    template <typename Reached> int32_t call(Reached reached, const VernonEngineClock &clock, const HostRun &run);
 
     Application &app_;
     vh::Instance instance_;
@@ -58,9 +63,10 @@ bool isHostSystem(const VhType &type);
 /// The declaration of the Host system class `type`. Its phase, sets, orders and fixed step come from its `vd.meta`
 /// (`vernon_system`, `sets`, `after`, `before`, `fixed_step`, `structural`); its reads and writes from the component
 /// calls `run` can reach, so no hand-written list drifts from the code, and it reads the viewport input when `run`
-/// reaches an input function. Fails, naming the class, when `run` is not `run(self, world: World, clock: Clock) ->
-/// None` (a present system may take a `ui: Ui` last), or reaches a call the declaration does not allow: a `write` call
-/// besides component accesses needs a structural system, and an `io` call a present or structural one.
+/// reaches an input function. Fails, naming the class, when `run` is not `run(self, access: Access, clock: Clock) ->
+/// None`, or a structural system's `run(self, world: World, clock: Clock) -> None` (a present system may take a `ui:
+/// Ui` last), or reaches a call the declaration does not allow: a `write` call besides component accesses needs a
+/// structural system, and an `io` call a present or structural one.
 Result<world::SystemDeclaration, std::string> hostSystemDeclaration(const VhType &type);
 
 } // namespace vernon::api

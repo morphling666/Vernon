@@ -41,6 +41,56 @@ class World:
     def destroy(self) -> None:
         """Destroys the world and first every viewport and terrain of it."""
 
+    @vd.extern(effects="read", abi="status")
+    def access(self) -> Access:
+        """The access to every component and event of the world, for code
+        outside a schedule's run and for a structural system. Refused in the
+        run of any other system, which reaches its world through the Access
+        its run receives."""
+
+
+@vd.handle(c_type="VernonEngineAccess")
+class Access:
+    """What a system reaches of its world: the components and events its
+    declaration reads and writes, which every call is checked against. A
+    system's `run(self, access, clock)` receives its own, valid only during
+    that run; World.access gives the whole world's. Entities are created and
+    destroyed through the World, which only structural systems hold."""
+
+    @vd.extern(effects="read", abi="status")
+    def get(self, entity: Entity, type: type[T]) -> T:
+        """The entity's component of Struct type T: its fixed fields."""
+
+    @vd.extern(effects="write", abi="status")
+    def set(self, entity: Entity, value: T) -> None:
+        """Sets the entity's component of value's Struct type, adding it with
+        defaults for its variable fields."""
+
+    @vd.extern(effects="read", abi="status")
+    def has(self, entity: Entity, type: type[T]) -> bool:
+        """Whether the entity has a component of Struct type T."""
+
+    @vd.extern(effects="read", abi="status")
+    def entities(self, type: type[T]) -> list[Entity]:
+        """The living entities with a component of Struct type T, in the
+        order of their indices, which loading a scene keeps."""
+
+    @vd.extern(effects="write", abi="status")
+    def remove(self, entity: Entity, type: type[T]) -> None:
+        """Removes the entity's component of Struct type T if it has one."""
+
+    @vd.extern(effects="read", abi="status")
+    def alive(self, entity: Entity) -> bool:
+        """Whether the entity is alive in the world."""
+
+    @vd.extern(effects="read", abi="status")
+    def id(self, entity: Entity) -> u64:
+        """The id the entity keeps across saves and loads; never 0."""
+
+    @vd.extern(effects="read", abi="status")
+    def find(self, id: u64) -> Entity:
+        """The living entity keeping id; none without one."""
+
 
 @vd.handle(
     c_type="VernonEngineEntity",
@@ -239,14 +289,15 @@ class Application:
         """Moves system, an instance of a Host class with `vernon_system`
         meta, into the application's schedule on world (world/design.md, "A
         Host system"). Its phase, sets and orders come from its meta, and
-        what it reads and writes from the calls its run reaches. Fails when
-        the declaration does not allow a call run reaches, or the schedule
-        refuses it; the instance is released then."""
+        what it reads and writes from the calls its run reaches. Its run
+        takes the World when it is structural and its Access otherwise.
+        Fails when the declaration does not allow a call run reaches, or the
+        schedule refuses it; the instance is released then."""
 
 
 @vd.handle(c_type="VernonEngineUi")
 class Ui:
-    """The builder a Host view's `run(self, world, clock, ui)` draws its
+    """The builder a Host view's `run(self, access, clock, ui)` draws its
     window elements with, valid only during that run. A container, as
     `with ui.window(title, options) as shown:`, closes when its block
     exits, whether its contents show or not."""
@@ -445,7 +496,7 @@ class Extent:
 
 @vd.struct(shared=True, c_type="VernonEngineClock")
 class Clock:
-    """A schedule's time as a Host system's `run(self, world, clock)` sees
+    """A schedule's time as a Host system's `run(self, access, clock)` sees
     it, in seconds: time is the game time the current step brings the world
     to and step its length; real_time and real_step are on the real clock,
     which pausing and the time scale leave alone."""
@@ -508,7 +559,7 @@ class Name:
     abi="status",
     meta=vd.meta(accesses="Name"),
 )
-def name_get_value(world: World, entity: Entity) -> str: ...
+def name_get_value(access: Access, entity: Entity) -> str: ...
 
 
 @vd.extern(
@@ -516,7 +567,7 @@ def name_get_value(world: World, entity: Entity) -> str: ...
     abi="status",
     meta=vd.meta(accesses="Name"),
 )
-def name_set_value(world: World, entity: Entity, value: str) -> None: ...
+def name_set_value(access: Access, entity: Entity, value: str) -> None: ...
 
 
 @vd.struct(
@@ -602,7 +653,7 @@ class MeshRenderer:
     meta=vd.meta(accesses="MeshRenderer"),
 )
 def mesh_renderer_get_materials(
-    world: World, entity: Entity
+    access: Access, entity: Entity
 ) -> dict[u32, Entity]:
     """By slot."""
 
@@ -613,7 +664,7 @@ def mesh_renderer_get_materials(
     meta=vd.meta(accesses="MeshRenderer"),
 )
 def mesh_renderer_set_materials(
-    world: World, entity: Entity, materials: dict[u32, Entity]
+    access: Access, entity: Entity, materials: dict[u32, Entity]
 ) -> None: ...
 
 
@@ -650,7 +701,7 @@ class ProceduralMesh:
     abi="status",
     meta=vd.meta(accesses="ProceduralMesh"),
 )
-def procedural_mesh_get_parameters(world: World, entity: Entity) -> list[f32]:
+def procedural_mesh_get_parameters(access: Access, entity: Entity) -> list[f32]:
     """The generator's sizes in order, each finite and positive: a plane's
     width and depth, a box's size, a sphere's radius, a cylinder's or
     capsule's length and radius, a cone's radius and height, a torus's inner
@@ -664,7 +715,7 @@ def procedural_mesh_get_parameters(world: World, entity: Entity) -> list[f32]:
     meta=vd.meta(accesses="ProceduralMesh"),
 )
 def procedural_mesh_set_parameters(
-    world: World, entity: Entity, parameters: list[f32]
+    access: Access, entity: Entity, parameters: list[f32]
 ) -> None: ...
 
 
@@ -685,7 +736,7 @@ class MeshInstances:
     meta=vd.meta(accesses="MeshInstances"),
 )
 def mesh_instances_get_transforms(
-    world: World, entity: Entity
+    access: Access, entity: Entity
 ) -> list[Transform]: ...
 
 
@@ -695,7 +746,7 @@ def mesh_instances_get_transforms(
     meta=vd.meta(accesses="MeshInstances"),
 )
 def mesh_instances_set_transforms(
-    world: World, entity: Entity, transforms: list[Transform]
+    access: Access, entity: Entity, transforms: list[Transform]
 ) -> None: ...
 
 
@@ -734,7 +785,7 @@ class PrefabInstance:
     abi="status",
     meta=vd.meta(accesses="PrefabInstance"),
 )
-def prefab_instance_get_asset(world: World, entity: Entity) -> str:
+def prefab_instance_get_asset(access: Access, entity: Entity) -> str:
     """A cooked prefab's asset id."""
 
 
@@ -744,7 +795,7 @@ def prefab_instance_get_asset(world: World, entity: Entity) -> str:
     meta=vd.meta(accesses="PrefabInstance"),
 )
 def prefab_instance_set_asset(
-    world: World, entity: Entity, asset: str
+    access: Access, entity: Entity, asset: str
 ) -> None: ...
 
 
@@ -753,7 +804,7 @@ def prefab_instance_set_asset(
     abi="status",
     meta=vd.meta(accesses="PrefabInstance"),
 )
-def prefab_instance_get_path(world: World, entity: Entity) -> str:
+def prefab_instance_get_path(access: Access, entity: Entity) -> str:
     """A model or URDF file the prefab is imported from."""
 
 
@@ -763,7 +814,7 @@ def prefab_instance_get_path(world: World, entity: Entity) -> str:
     meta=vd.meta(accesses="PrefabInstance"),
 )
 def prefab_instance_set_path(
-    world: World, entity: Entity, path: str
+    access: Access, entity: Entity, path: str
 ) -> None: ...
 
 
@@ -796,7 +847,7 @@ class PlanetTerrain:
     abi="status",
     meta=vd.meta(accesses="PlanetTerrain"),
 )
-def planet_terrain_get_storage(world: World, entity: Entity) -> str:
+def planet_terrain_get_storage(access: Access, entity: Entity) -> str:
     """The folder the planet keeps its generated tiles in, holding only
     recently used ones in memory."""
 
@@ -807,7 +858,7 @@ def planet_terrain_get_storage(world: World, entity: Entity) -> str:
     meta=vd.meta(accesses="PlanetTerrain"),
 )
 def planet_terrain_set_storage(
-    world: World, entity: Entity, storage: str
+    access: Access, entity: Entity, storage: str
 ) -> None: ...
 
 
@@ -816,7 +867,7 @@ def planet_terrain_set_storage(
     abi="status",
     meta=vd.meta(accesses="PlanetTerrain"),
 )
-def planet_terrain_get_props(world: World, entity: Entity) -> str:
+def planet_terrain_get_props(access: Access, entity: Entity) -> str:
     """The prop catalog naming the meshes its tiles' labels draw; none
     draws only the ground, buildings and roads."""
 
@@ -827,7 +878,7 @@ def planet_terrain_get_props(world: World, entity: Entity) -> str:
     meta=vd.meta(accesses="PlanetTerrain"),
 )
 def planet_terrain_set_props(
-    world: World, entity: Entity, props: str
+    access: Access, entity: Entity, props: str
 ) -> None: ...
 
 
@@ -855,7 +906,7 @@ class Landscape:
     abi="status",
     meta=vd.meta(accesses="Landscape"),
 )
-def landscape_get_storage(world: World, entity: Entity) -> str:
+def landscape_get_storage(access: Access, entity: Entity) -> str:
     """The folder the landscape keeps its baked tiles in, holding only
     recently used ones in memory."""
 
@@ -866,7 +917,7 @@ def landscape_get_storage(world: World, entity: Entity) -> str:
     meta=vd.meta(accesses="Landscape"),
 )
 def landscape_set_storage(
-    world: World, entity: Entity, storage: str
+    access: Access, entity: Entity, storage: str
 ) -> None: ...
 
 
@@ -875,7 +926,7 @@ def landscape_set_storage(
     abi="status",
     meta=vd.meta(accesses="Landscape"),
 )
-def landscape_get_props(world: World, entity: Entity) -> str:
+def landscape_get_props(access: Access, entity: Entity) -> str:
     """The prop catalog naming the meshes its tiles' labels draw; none
     draws only the ground, buildings and roads."""
 
@@ -885,34 +936,7 @@ def landscape_get_props(world: World, entity: Entity) -> str:
     abi="status",
     meta=vd.meta(accesses="Landscape"),
 )
-def landscape_set_props(world: World, entity: Entity, props: str) -> None: ...
-
-
-@vd.extern(effects="read", abi="status")
-def component_get(world: World, entity: Entity, type: type[T]) -> T:
-    """The entity's component of Struct type T: its fixed fields."""
-
-
-@vd.extern(effects="write", abi="status")
-def component_set(world: World, entity: Entity, value: T) -> None:
-    """Sets the entity's component of value's Struct type, adding it with
-    defaults for its variable fields."""
-
-
-@vd.extern(effects="read", abi="status")
-def component_has(world: World, entity: Entity, type: type[T]) -> bool:
-    """Whether the entity has a component of Struct type T."""
-
-
-@vd.extern(effects="read", abi="status")
-def component_entities(world: World, type: type[T]) -> list[Entity]:
-    """The living entities with a component of Struct type T, in the order
-    of their indices, which loading a scene keeps."""
-
-
-@vd.extern(effects="write", abi="status")
-def component_remove(world: World, entity: Entity, type: type[T]) -> None:
-    """Removes the entity's component of Struct type T if it has one."""
+def landscape_set_props(access: Access, entity: Entity, props: str) -> None: ...
 
 
 @vd.extern(effects="write", abi="status")
@@ -924,21 +948,6 @@ def entity_create(world: World) -> Entity:
 def entity_destroy(world: World, entity: Entity) -> None:
     """Destroys the entity, the entities it owns, recursively, and detaches
     the entities placed in its space."""
-
-
-@vd.extern(effects="read", abi="status")
-def entity_alive(world: World, entity: Entity) -> bool:
-    """Whether the entity is alive in the world."""
-
-
-@vd.extern(effects="read", abi="status")
-def entity_id(world: World, entity: Entity) -> u64:
-    """The id the entity keeps across saves and loads; never 0."""
-
-
-@vd.extern(effects="read", abi="status")
-def entity_find(world: World, id: u64) -> Entity:
-    """The living entity keeping id; none without one."""
 
 
 @vd.extern(effects="write", abi="status")
@@ -998,36 +1007,37 @@ def look_at(
 
 # The input functions read the viewport input a Host system's world
 # received since its previous run, published by ui.viewport elements keyed
-# by viewport. A system calling one reads the ViewportInput events; it sees
-# none outside its run.
+# by viewport, through the system's access, or a structural system's world's
+# access. A system calling one reads the ViewportInput events; it sees none
+# outside its run.
 
 
 @vd.extern(effects="read", abi="status", meta=vd.meta(events="ViewportInput"))
-def input_key_held(world: World, viewport: str, key: Key) -> bool:
+def input_key_held(access: Access, viewport: str, key: Key) -> bool:
     """Whether key is down in the latest input; nothing is held once the
     viewport's window loses focus."""
 
 
 @vd.extern(effects="read", abi="status", meta=vd.meta(events="ViewportInput"))
-def input_key_pressed(world: World, viewport: str, key: Key) -> bool:
+def input_key_pressed(access: Access, viewport: str, key: Key) -> bool:
     """Whether key went down in any of the inputs."""
 
 
 @vd.extern(effects="read", abi="status", meta=vd.meta(events="ViewportInput"))
 def input_drag(
-    world: World, viewport: str, button: MouseButton
+    access: Access, viewport: str, button: MouseButton
 ) -> Vector[f64, 2]:
     """How far the pointer moved right and down, in screen points, while
     button was held over the viewport; the press itself moves nothing."""
 
 
 @vd.extern(effects="read", abi="status", meta=vd.meta(events="ViewportInput"))
-def input_wheel(world: World, viewport: str) -> Vector[f64, 2]:
+def input_wheel(access: Access, viewport: str) -> Vector[f64, 2]:
     """How far the wheel turned over the viewport, right and up."""
 
 
 @vd.extern(effects="read", abi="status", meta=vd.meta(events="ViewportInput"))
-def input_extent(world: World, viewport: str) -> Extent:
+def input_extent(access: Access, viewport: str) -> Extent:
     """The viewport element's size in pixels in the latest input; zero
     without any."""
 

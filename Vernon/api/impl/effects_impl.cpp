@@ -1,6 +1,5 @@
 #include "api/c_values.h"
 #include "api/generated/vernon_engine_api_impl.h"
-#include "app/ui/ui.h"
 #include "world/schedule.h"
 
 namespace vernon::api::impl {
@@ -22,21 +21,17 @@ vh::Status allowWrite(const VhCall &call, const world::World &world) {
 
 } // namespace
 
+// A call through an Access is checked where the access resolves to its world (api/access.h), and its component
+// accesses by the registry against the running system's declared reads and writes.
 vh::Status allow(const VhCall &call) { return allowIo(call); }
 
 vh::Status allow(const VhCall &call, const world::World &world) {
-    // A component access is checked by the registry against the system's declared reads and writes of that component:
-    // the generic accessors bind its Struct as `call.type`, and the others name it with `accesses`. A Host class bound
-    // as `call.type` is an instance moved in, no component.
-    const bool component = call.type != nullptr && call.type->kind == VH_KIND_STRUCT;
-    if (component || vh_find_meta(call.meta, call.meta_count, "accesses") != nullptr) {
-        return {};
+    // Only code outside a run and structural systems hold a world; any other system reaches its world through the
+    // Access its run receives, whatever the call's effect.
+    if (vh::Status whole = toVh(world::checkStructural(world)); !whole.ok()) {
+        return whole;
     }
-    // An input function reads the world's ViewportInput events.
-    if (vh_find_meta(call.meta, call.meta_count, "events") != nullptr) {
-        return toVh(world::checkRead(world, world::eventName<ui::ViewportInput>()));
-    }
-    return allowWrite(call, world);
+    return allowIo(call);
 }
 
 vh::Status allow(const VhCall &call, const SceneViewport & /*viewport*/) { return allowIo(call); }

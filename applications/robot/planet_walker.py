@@ -166,8 +166,8 @@ def spawn_terrain(
     terrain = api.spawn_part(
         world, "terrain", api.Entity(), _rigid(np.eye(3), np.zeros(3))
     )
-    api.component_set(
-        world,
+    access = world.access()
+    access.set(
         terrain,
         api.PlanetTerrain(
             radius=EARTH_RADIUS_M,
@@ -178,8 +178,8 @@ def spawn_terrain(
             altitude=anchor.altitude,
         ),
     )
-    api.planet_terrain_set_storage(world, terrain, str(storage))
-    api.planet_terrain_set_props(world, terrain, str(PROPS))
+    api.planet_terrain_set_storage(access, terrain, str(storage))
+    api.planet_terrain_set_props(access, terrain, str(PROPS))
     return terrain
 
 
@@ -190,8 +190,8 @@ def spawn_flat_terrain(world: api.World, storage: Path) -> api.Entity:
     terrain = api.spawn_part(
         world, "terrain", api.Entity(), _rigid(np.eye(3), np.zeros(3))
     )
-    api.component_set(
-        world,
+    access = world.access()
+    access.set(
         terrain,
         api.Landscape(
             length=FLAT_LENGTH_M,
@@ -199,8 +199,8 @@ def spawn_flat_terrain(world: api.World, storage: Path) -> api.Entity:
             resolution_power=RESOLUTION_POWER,
         ),
     )
-    api.landscape_set_storage(world, terrain, str(storage))
-    api.landscape_set_props(world, terrain, str(PROPS))
+    api.landscape_set_storage(access, terrain, str(storage))
+    api.landscape_set_props(access, terrain, str(PROPS))
     return terrain
 
 
@@ -212,7 +212,7 @@ class Walker:
         self._world = scene.world
         self._terrain = terrain
         self.entity = api.entity_create(self._world)
-        api.name_set_value(self._world, self.entity, "walker")
+        api.name_set_value(self._world.access(), self.entity, "walker")
         self.position = np.array([0.0, 0.0, self._ground(0.0, 0.0)])
         self.heading = 0.0
         # A skeleton binds only in a placed space.
@@ -303,8 +303,7 @@ class Walker:
             self._play(JUMP_AIR)
 
     def _place(self) -> None:
-        api.component_set(
-            self._world,
+        self._world.access().set(
             self.entity,
             api.ParentFromLocal(
                 parent=api.Entity(),
@@ -470,7 +469,7 @@ class WalkSystem(System):
     structural = True
 
     def __init__(self, scene: SceneSystem, terrain: api.Terrain) -> None:
-        super().__init__(scene.world)
+        super().__init__()
         self._scene = scene
         self._terrain = terrain
         # Structural, it lists no read, so it opens its cursor itself.
@@ -483,7 +482,7 @@ class WalkSystem(System):
         self._selected_eye = self._follow.eye.copy()
         self._selected_at = 0.0
 
-    def run(self, clock: Clock) -> None:
+    def run(self, world: api.World, clock: Clock) -> None:
         now = clock.real_time
         step = min(clock.step, MAX_STEP)
         real_step = min(clock.real_step, MAX_STEP)
@@ -547,8 +546,8 @@ def walk_planet(
     terrain = api.Terrain.create(scene.world, terrain)
     reselect(scene, terrain)
     walk = WalkSystem(scene, terrain)
-    application.add_system(app, walk)
-    application.add_system(app, scene)
+    application.add_system(app, scene.world, walk)
+    application.add_system(app, scene.world, scene)
     return walk
 
 

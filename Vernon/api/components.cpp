@@ -1,5 +1,6 @@
 #include "api/components.h"
 
+#include "api/access.h"
 #include "api/c_values.h"
 #include "api/generated/vernon_engine_api_impl.h"
 #include "api/scene_file.h"
@@ -431,6 +432,26 @@ vh::Status writeVariable(World &world, Entity entity, Value Row::*member, Value 
     });
 }
 
+/// `visit` of the world `access` reaches, or why it reaches none here.
+template <typename Visit>
+auto reach(VernonEngineAccess access, Visit &&visit) -> decltype(visit(std::declval<World &>())) {
+    auto world = accessedWorld(access);
+    if (!world.ok()) {
+        return std::move(world.error());
+    }
+    return visit(world.value().get());
+}
+
+template <typename Row, typename Value>
+vh::Result<Value> readVariable(VernonEngineAccess access, Entity entity, Value Row::*member) {
+    return reach(access, [&](const World &world) { return readVariable(world, entity, member); });
+}
+
+template <typename Row, typename Value>
+vh::Status writeVariable(VernonEngineAccess access, Entity entity, Value Row::*member, Value value) {
+    return reach(access, [&](World &world) { return writeVariable(world, entity, member, std::move(value)); });
+}
+
 } // namespace
 
 Option<BoundComponent> boundComponent(std::string_view name) {
@@ -502,66 +523,86 @@ const std::vector<SceneComponent> &sceneComponents() {
 
 namespace impl {
 
-vh::Status component_get(const World &world, Entity entity, const VhType &type, void *out) {
+vh::Status access_get(VernonEngineAccess access, Entity entity, const VhType &type, void *out) {
     const Registered *entry = lookup(type);
     if (entry == nullptr || entry->get == nullptr) {
         return notComponent(type, "get");
     }
-    return entry->get(world, entity, out);
+    return reach(access, [&](const World &world) { return entry->get(world, entity, out); });
 }
 
-vh::Status component_set(World &world, Entity entity, const VhType &type, const void *value) {
+vh::Status access_set(VernonEngineAccess access, Entity entity, const VhType &type, const void *value) {
     const Registered *entry = lookup(type);
     if (entry == nullptr || entry->set == nullptr) {
         return notComponent(type, "set");
     }
-    return entry->set(world, entity, value);
+    return reach(access, [&](World &world) { return entry->set(world, entity, value); });
 }
 
-vh::Result<bool> component_has(const World &world, Entity entity, const VhType &type) {
+vh::Result<bool> access_has(VernonEngineAccess access, Entity entity, const VhType &type) {
     const Registered *entry = lookup(type);
     if (entry == nullptr) {
         return notComponent(type, "query");
     }
-    return entry->has(world, entity);
+    return reach(access, [&](const World &world) { return entry->has(world, entity); });
 }
 
-vh::Result<std::vector<Entity>> component_entities(const World &world, const VhType &type) {
+vh::Result<std::vector<Entity>> access_entities(VernonEngineAccess access, const VhType &type) {
     const Registered *entry = lookup(type);
     if (entry == nullptr) {
         return notComponent(type, "query");
     }
-    std::vector<Entity> found;
-    for (const Entity entity : world.entities()) {
-        auto has = entry->has(world, entity);
-        if (!has.ok()) {
-            return std::move(has.error());
+    return reach(access, [&](const World &world) -> vh::Result<std::vector<Entity>> {
+        std::vector<Entity> found;
+        for (const Entity entity : world.entities()) {
+            auto has = entry->has(world, entity);
+            if (!has.ok()) {
+                return std::move(has.error());
+            }
+            if (has.value()) {
+                found.push_back(entity);
+            }
         }
-        if (has.value()) {
-            found.push_back(entity);
-        }
-    }
-    return found;
+        return found;
+    });
 }
 
-vh::Status component_remove(World &world, Entity entity, const VhType &type) {
+vh::Status access_remove(VernonEngineAccess access, Entity entity, const VhType &type) {
     const Registered *entry = lookup(type);
     if (entry == nullptr || entry->remove == nullptr) {
         return notComponent(type, "remove");
     }
-    return entry->remove(world, entity);
+    return reach(access, [&](World &world) { return entry->remove(world, entity); });
 }
 
-vh::Result<std::string> name_get_value(const World &world, Entity entity) {
-    return readVariable(world, entity, &world::Name::value);
+vh::Result<bool> access_alive(VernonEngineAccess access, Entity entity) {
+    return reach(access, [&](const World &world) -> vh::Result<bool> { return world.alive(entity); });
 }
 
-vh::Status name_set_value(World &world, Entity entity, std::string_view value) {
-    return writeVariable(world, entity, &world::Name::value, std::string(value));
+vh::Result<u64> access_id(VernonEngineAccess access, Entity entity) {
+    return reach(access, [&](const World &world) -> vh::Result<u64> {
+        const Option<world::StableId> id = world.id(entity);
+        if (!id) {
+            return vh::fail(utils::format("entity: {} is not alive", world::describe(entity)));
+        }
+        return static_cast<u64>(*id);
+    });
 }
 
-vh::Result<std::vector<vh::Entry<u32, Entity>>> mesh_renderer_get_materials(const World &world, Entity entity) {
-    auto materials = readVariable(world, entity, &MeshRenderer::materials);
+vh::Result<Entity> access_find(VernonEngineAccess access, u64 id) {
+    return reach(access, [&](const World &world) -> vh::Result<Entity> { return world.find(id).value_or(Entity{}); });
+}
+
+vh::Result<std::string> name_get_value(VernonEngineAccess access, Entity entity) {
+    return readVariable(access, entity, &world::Name::value);
+}
+
+vh::Status name_set_value(VernonEngineAccess access, Entity entity, std::string_view value) {
+    return writeVariable(access, entity, &world::Name::value, std::string(value));
+}
+
+vh::Result<std::vector<vh::Entry<u32, Entity>>> mesh_renderer_get_materials(VernonEngineAccess access, Entity entity) {
+    auto materials = readVariable(access, entity, &MeshRenderer::materials);
     if (!materials.ok()) {
         return std::move(materials.error());
     }
@@ -572,27 +613,28 @@ vh::Result<std::vector<vh::Entry<u32, Entity>>> mesh_renderer_get_materials(cons
     return entries;
 }
 
-vh::Status mesh_renderer_set_materials(World &world, Entity entity, vh::Span<vh::Entry<u32, Entity>> materials) {
+vh::Status mesh_renderer_set_materials(VernonEngineAccess access, Entity entity,
+                                       vh::Span<vh::Entry<u32, Entity>> materials) {
     std::map<u32, Entity> slots;
     for (usize index = 0; index < materials.size(); ++index) {
         if (!slots.emplace(materials[index].key, materials[index].value).second) {
             return vh::fail(utils::format("materials: entry {} repeats key {}", index, materials[index].key));
         }
     }
-    return writeVariable(world, entity, &MeshRenderer::materials, std::move(slots));
+    return writeVariable(access, entity, &MeshRenderer::materials, std::move(slots));
 }
 
-vh::Result<std::vector<f32>> procedural_mesh_get_parameters(const World &world, Entity entity) {
-    return readVariable(world, entity, &ProceduralMesh::parameters);
+vh::Result<std::vector<f32>> procedural_mesh_get_parameters(VernonEngineAccess access, Entity entity) {
+    return readVariable(access, entity, &ProceduralMesh::parameters);
 }
 
-vh::Status procedural_mesh_set_parameters(World &world, Entity entity, vh::Span<f32> parameters) {
-    return writeVariable(world, entity, &ProceduralMesh::parameters,
+vh::Status procedural_mesh_set_parameters(VernonEngineAccess access, Entity entity, vh::Span<f32> parameters) {
+    return writeVariable(access, entity, &ProceduralMesh::parameters,
                          std::vector<f32>(parameters.begin(), parameters.end()));
 }
 
-vh::Result<std::vector<VernonEngineTransform>> mesh_instances_get_transforms(const World &world, Entity entity) {
-    auto transforms = readVariable(world, entity, &MeshInstances::transforms);
+vh::Result<std::vector<VernonEngineTransform>> mesh_instances_get_transforms(VernonEngineAccess access, Entity entity) {
+    auto transforms = readVariable(access, entity, &MeshInstances::transforms);
     if (!transforms.ok()) {
         return std::move(transforms.error());
     }
@@ -604,7 +646,8 @@ vh::Result<std::vector<VernonEngineTransform>> mesh_instances_get_transforms(con
     return result;
 }
 
-vh::Status mesh_instances_set_transforms(World &world, Entity entity, vh::Span<VernonEngineTransform> transforms) {
+vh::Status mesh_instances_set_transforms(VernonEngineAccess access, Entity entity,
+                                         vh::Span<VernonEngineTransform> transforms) {
     std::vector<SpaceTransform> values;
     values.reserve(transforms.size());
     for (usize index = 0; index < transforms.size(); ++index) {
@@ -614,55 +657,55 @@ vh::Status mesh_instances_set_transforms(World &world, Entity entity, vh::Span<V
         }
         values.push_back(std::move(value).unwrap());
     }
-    return writeVariable(world, entity, &MeshInstances::transforms, std::move(values));
+    return writeVariable(access, entity, &MeshInstances::transforms, std::move(values));
 }
 
-vh::Result<std::string> prefab_instance_get_asset(const World &world, Entity entity) {
-    return readVariable(world, entity, &PrefabInstance::asset);
+vh::Result<std::string> prefab_instance_get_asset(VernonEngineAccess access, Entity entity) {
+    return readVariable(access, entity, &PrefabInstance::asset);
 }
 
-vh::Status prefab_instance_set_asset(World &world, Entity entity, std::string_view asset) {
-    return writeVariable(world, entity, &PrefabInstance::asset, std::string(asset));
+vh::Status prefab_instance_set_asset(VernonEngineAccess access, Entity entity, std::string_view asset) {
+    return writeVariable(access, entity, &PrefabInstance::asset, std::string(asset));
 }
 
-vh::Result<std::string> prefab_instance_get_path(const World &world, Entity entity) {
-    return readVariable(world, entity, &PrefabInstance::path);
+vh::Result<std::string> prefab_instance_get_path(VernonEngineAccess access, Entity entity) {
+    return readVariable(access, entity, &PrefabInstance::path);
 }
 
-vh::Status prefab_instance_set_path(World &world, Entity entity, std::string_view path) {
-    return writeVariable(world, entity, &PrefabInstance::path, std::string(path));
+vh::Status prefab_instance_set_path(VernonEngineAccess access, Entity entity, std::string_view path) {
+    return writeVariable(access, entity, &PrefabInstance::path, std::string(path));
 }
 
-vh::Result<std::string> planet_terrain_get_storage(const World &world, Entity entity) {
-    return readVariable(world, entity, &PlanetTerrain::storage);
+vh::Result<std::string> planet_terrain_get_storage(VernonEngineAccess access, Entity entity) {
+    return readVariable(access, entity, &PlanetTerrain::storage);
 }
 
-vh::Status planet_terrain_set_storage(World &world, Entity entity, std::string_view storage) {
-    return writeVariable(world, entity, &PlanetTerrain::storage, std::string(storage));
+vh::Status planet_terrain_set_storage(VernonEngineAccess access, Entity entity, std::string_view storage) {
+    return writeVariable(access, entity, &PlanetTerrain::storage, std::string(storage));
 }
 
-vh::Result<std::string> planet_terrain_get_props(const World &world, Entity entity) {
-    return readVariable(world, entity, &PlanetTerrain::props);
+vh::Result<std::string> planet_terrain_get_props(VernonEngineAccess access, Entity entity) {
+    return readVariable(access, entity, &PlanetTerrain::props);
 }
 
-vh::Status planet_terrain_set_props(World &world, Entity entity, std::string_view props) {
-    return writeVariable(world, entity, &PlanetTerrain::props, std::string(props));
+vh::Status planet_terrain_set_props(VernonEngineAccess access, Entity entity, std::string_view props) {
+    return writeVariable(access, entity, &PlanetTerrain::props, std::string(props));
 }
 
-vh::Result<std::string> landscape_get_storage(const World &world, Entity entity) {
-    return readVariable(world, entity, &LandscapeTerrain::storage);
+vh::Result<std::string> landscape_get_storage(VernonEngineAccess access, Entity entity) {
+    return readVariable(access, entity, &LandscapeTerrain::storage);
 }
 
-vh::Status landscape_set_storage(World &world, Entity entity, std::string_view storage) {
-    return writeVariable(world, entity, &LandscapeTerrain::storage, std::string(storage));
+vh::Status landscape_set_storage(VernonEngineAccess access, Entity entity, std::string_view storage) {
+    return writeVariable(access, entity, &LandscapeTerrain::storage, std::string(storage));
 }
 
-vh::Result<std::string> landscape_get_props(const World &world, Entity entity) {
-    return readVariable(world, entity, &LandscapeTerrain::props);
+vh::Result<std::string> landscape_get_props(VernonEngineAccess access, Entity entity) {
+    return readVariable(access, entity, &LandscapeTerrain::props);
 }
 
-vh::Status landscape_set_props(World &world, Entity entity, std::string_view props) {
-    return writeVariable(world, entity, &LandscapeTerrain::props, std::string(props));
+vh::Status landscape_set_props(VernonEngineAccess access, Entity entity, std::string_view props) {
+    return writeVariable(access, entity, &LandscapeTerrain::props, std::string(props));
 }
 
 } // namespace impl

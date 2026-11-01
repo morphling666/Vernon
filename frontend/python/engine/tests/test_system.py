@@ -21,18 +21,18 @@ _PLACED = api.ParentFromLocal(
 
 
 class _Calling(System):
-    """Records its name and then calls `call(self)` each run."""
+    """Records its name and then calls `call(self, access)` each run."""
 
-    def __init__(self, world, entity, log, call=None):
-        super().__init__(world)
+    def __init__(self, entity, log, call=None):
+        super().__init__()
         self.entity = entity
         self.log = log
         self.call = call
 
-    def run(self, clock: Clock) -> None:
+    def run(self, access, clock: Clock) -> None:
         self.log.append(type(self).__name__)
         if self.call is not None:
-            self.call(self)
+            self.call(self, access)
 
 
 class Placer(_Calling):
@@ -44,7 +44,13 @@ class Watcher(_Calling):
 
 
 class Builder(_Calling):
+    """Calls `call(self, world)` each run, as a structural system reaches
+    its whole world."""
+
     structural = True
+
+    def run(self, world, clock: Clock) -> None:
+        super().run(world, clock)
 
 
 class LatePlacer(_Calling):
@@ -77,7 +83,7 @@ class Listener(_Calling):
     reads = (Ping,)
 
 
-def _ping(system):
+def _ping(system, access):
     system.publish(Ping(len(system.log)))
 
 
@@ -94,23 +100,19 @@ class Pauser(System):
 
     writes = (api.TimeControl,)
 
-    def __init__(self, world, entity):
-        super().__init__(world)
+    def __init__(self, entity):
+        super().__init__()
         self.entity = entity
         self.clocks = []
 
-    def run(self, clock: Clock) -> None:
+    def run(self, access, clock: Clock) -> None:
         self.clocks.append(clock)
         if len(self.clocks) >= 2:
-            api.component_set(
-                self.world,
-                self.entity,
-                api.TimeControl(scale=1.0, paused=True),
-            )
+            access.set(self.entity, api.TimeControl(scale=1.0, paused=True))
 
 
-def _place(system):
-    api.component_set(system.world, system.entity, _PLACED)
+def _place(system, access):
+    access.set(system.entity, _PLACED)
 
 
 class SystemTest(unittest.TestCase):
@@ -124,36 +126,38 @@ class SystemTest(unittest.TestCase):
         self.app.destroy()
         self.world.destroy()
 
-    def system(self, kind, call=None):
-        return kind(self.world, self.entity, self.log, call)
+    def add(self, kind, call=None):
+        return application.add_system(
+            self.app, self.world, kind(self.entity, self.log, call)
+        )
 
     def test_a_writer_runs_before_the_reader_of_what_it_derives(self):
-        application.add_system(self.app, self.system(Painter))
-        application.add_system(self.app, self.system(Watcher))
-        application.add_system(self.app, self.system(Placer, _place))
+        self.add(Painter)
+        self.add(Watcher)
+        self.add(Placer, _place)
         self.app.update()
         self.assertEqual(self.log, ["Placer", "Watcher", "Painter"])
 
     def test_two_writers_of_a_component_need_an_order(self):
-        application.add_system(self.app, self.system(Placer))
+        self.add(Placer)
         with self.assertRaisesRegex(ValueError, "both write"):
-            application.add_system(self.app, self.system(Placer))
-        application.add_system(self.app, self.system(LatePlacer))
+            self.add(Placer)
+        self.add(LatePlacer)
 
     def test_a_component_the_api_does_not_name_is_refused(self):
         with self.assertRaisesRegex(ValueError, "no component of the API"):
-            application.add_system(self.app, self.system(Misnamed))
+            self.add(Misnamed)
 
     def test_only_a_fixed_system_has_a_fixed_step(self):
         with self.assertRaisesRegex(ValueError, "declares a fixed step"):
-            application.add_system(self.app, self.system(Paced))
-        handle = application.add_system(self.app, self.system(Watcher))
+            self.add(Paced)
+        handle = self.add(Watcher)
         with self.assertRaisesRegex(ValueError, "is not a fixed system"):
             application.set_fixed_step(self.app, handle, 0.1)
 
     def test_sets_order_systems_by_name(self):
-        application.add_system(self.app, self.system(Steering))
-        application.add_system(self.app, self.system(PathPlanner))
+        self.add(Steering)
+        self.add(PathPlanner)
         application.order_sets(self.app, "Planning", "Control")
         self.app.update()
         self.assertEqual(self.log, ["PathPlanner", "Steering"])
@@ -161,25 +165,30 @@ class SystemTest(unittest.TestCase):
     def test_publishers_run_before_the_readers_of_their_events(self):
         heard = []
 
-        def listen(system):
+        def listen(system, access):
             heard.extend(event.value for event in system.events(Ping))
 
-        application.add_system(self.app, self.system(Listener, listen))
-        application.add_system(self.app, self.system(Pinger, _ping))
+        self.add(Listener, listen)
+        self.add(Pinger, _ping)
         self.app.update()
         self.app.update()
         self.assertEqual(self.log, ["Pinger", "Listener"] * 2)
         self.assertEqual(heard, [1, 3])
 
+    def test_a_system_on_no_world_runs_without_an_access(self):
+        reached = []
+        system = Steering(self.entity, self.log, lambda _, a: reached.append(a))
+        application.add_system(self.app, None, system)
+        self.app.update()
+        self.assertEqual(reached, [None])
+
     def test_pausing_stops_the_game_clock_from_the_next_frame(self):
-        api.component_set(
-            self.world,
-            self.entity,
-            api.TimeControl(scale=1.0, paused=False),
+        self.world.access().set(
+            self.entity, api.TimeControl(scale=1.0, paused=False)
         )
         application.set_time_control(self.app, self.world, self.entity)
-        pauser = Pauser(self.world, self.entity)
-        application.add_system(self.app, pauser)
+        pauser = Pauser(self.entity)
+        application.add_system(self.app, self.world, pauser)
         for _ in range(3):
             self.app.update()
             time.sleep(0.01)
@@ -197,45 +206,62 @@ class SystemTest(unittest.TestCase):
             application.set_time_control(self.app, self.world, self.entity)
 
     def test_publishing_takes_a_declaration(self):
-        application.add_system(self.app, self.system(Listener, _ping))
+        self.add(Listener, _ping)
         with self.assertRaisesRegex(
             RuntimeError, "publishes events:Ping without declaring it"
         ):
             self.app.update()
 
     def test_a_system_reaching_past_its_declaration_fails_the_update(self):
-        def light(system):
+        def light(system, access):
             lens = api.CameraLens(vertical_fov=0.5, z_near=0.1, z_far=10.0)
-            api.component_set(system.world, system.entity, lens)
+            access.set(system.entity, lens)
 
-        application.add_system(self.app, self.system(Placer, light))
+        self.add(Placer, light)
         with self.assertRaisesRegex(
             RuntimeError, "writes vernon:CameraLens without declaring it"
         ):
             self.app.update()
 
     def test_creating_entities_takes_a_structural_system(self):
-        def build(system):
-            api.entity_create(system.world)
+        def build(system, reached):
+            api.entity_create(self.world)
 
-        application.add_system(self.app, self.system(Placer, build))
+        self.add(Placer, build)
         with self.assertRaisesRegex(RuntimeError, "is not structural"):
             self.app.update()
         self.app.destroy()
         self.app = api.Application.create()
-        application.add_system(self.app, self.system(Builder, build))
+        self.add(Builder, build)
         self.app.update()
 
+    def test_a_system_reaches_its_world_only_through_its_access(self):
+        def grab(system, access):
+            self.world.access().set(system.entity, _PLACED)
+
+        self.add(Placer, grab)
+        with self.assertRaisesRegex(RuntimeError, "is not structural"):
+            self.app.update()
+
+    def test_an_access_lives_only_for_its_run(self):
+        kept = []
+        self.add(Placer, lambda _, access: kept.append(access))
+        self.app.update()
+        with self.assertRaisesRegex(
+            api.HostExecutionError, "lives only for its run"
+        ):
+            kept[0].set(self.entity, _PLACED)
+
     def test_only_a_present_system_acts_outside_the_process(self):
-        def create(system):
+        def create(system, access):
             api.World.create()
 
-        application.add_system(self.app, self.system(Watcher, create))
+        self.add(Watcher, create)
         with self.assertRaisesRegex(RuntimeError, "outside the process"):
             self.app.update()
         self.app.destroy()
         self.app = api.Application.create()
-        application.add_system(self.app, self.system(Painter, create))
+        self.add(Painter, create)
         self.app.update()
 
 

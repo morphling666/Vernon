@@ -11,19 +11,19 @@ BACKGROUND = np.array([87 / 255, 178 / 255, 222 / 255, 1.0])
 class Animation(View):
     """Shows the next pair of eyes in the window each second."""
 
-    def __init__(self, world, gui, path):
-        super().__init__(world, gui)
+    def __init__(self, gui, path):
+        super().__init__(gui)
         self.eyes = [
             path + f"googly-{letter}.png"
             for letter in ("a", "b", "c", "d", "e")
         ]
         self._time = 0.0
 
-    def run(self, clock: Clock) -> None:
+    def run(self, access, clock: Clock) -> None:
         self._time = clock.time
-        super().run(clock)
+        super().run(access, clock)
 
-    def view(self, ui) -> None:
+    def view(self, access, ui) -> None:
         eye = self.eyes[int(self._time) % len(self.eyes)]
         with ui.window("Robot"):
             ui.fill(BACKGROUND)
@@ -37,8 +37,8 @@ if __name__ == "__main__":
         app.open_window("Anime", 800, 480, True)
         application.add_system(
             app,
+            api.World.create(),
             Animation(
-                api.World.create(),
                 application.gui(app),
                 os.path.join(os.path.dirname(__file__), "eyes/PNG/"),
             ),
