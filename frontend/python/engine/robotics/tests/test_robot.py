@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from engine.application import Application
+from engine import api, application
 from engine.robotics.joint import BaseJointType
 from engine.robotics.robot import ArticulationSimBody
 from engine.scene.scene import SceneSystem
@@ -19,12 +19,12 @@ _ACROBOT = str(_URDF_DIR / "acrobot/Acrobot.urdf")
 
 class RobotTest(unittest.TestCase):
     def setUp(self):
-        self.app = Application()
-        self.app.add_ui(width=64, height=64)
+        self.app = api.Application.create()
+        self.app.open_window("gui", 64, 64, True)
 
     def tearDown(self):
         gc.collect()
-        self.app.shutdown()
+        self.app.destroy()
 
     def test_a_floating_base_adds_a_quaternion_to_the_configuration(self):
         body = ArticulationSimBody("little dog")
@@ -52,8 +52,8 @@ class RobotTest(unittest.TestCase):
             body.import_from_urdf(_ACROBOT)
 
     def test_a_robot_leaves_its_scene_when_it_goes(self):
-        scene = SceneSystem(self.app._ui)
-        self.app.add_system(scene)
+        scene = SceneSystem(application.gui(self.app))
+        application.add_system(self.app, scene)
         body = ArticulationSimBody("acrobot", scene)
         body.import_from_urdf(_ACROBOT)
         self.assertEqual(body.dof, 2)

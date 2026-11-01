@@ -14,6 +14,7 @@
 #include "world/schedule.h"
 #include "world/transform_hierarchy.h"
 
+#include <algorithm>
 #include <cstring>
 #include <functional>
 #include <map>
@@ -449,6 +450,43 @@ std::vector<std::string_view> componentSchemas() {
     return names;
 }
 
+Result<Unit, std::string> declareComponents(world::SystemDeclaration &declaration,
+                                            const std::vector<std::string> &reads,
+                                            const std::vector<std::string> &writes) {
+    const auto declareRead = [&declaration](const std::string &type) {
+        if (std::find(declaration.reads.begin(), declaration.reads.end(), type) == declaration.reads.end()) {
+            declaration.reads.push_back(type);
+        }
+    };
+    for (const std::string &name : writes) {
+        const auto bound = boundComponent(name);
+        if (!bound) {
+            return Err(declaration.name + " writes " + name + ", which no component of the API is named");
+        }
+        if (bound->derived) {
+            return Err(declaration.name + " writes " + name + ", which only the derivation deriving it writes");
+        }
+        if (std::find(declaration.writes.begin(), declaration.writes.end(), bound->type) == declaration.writes.end()) {
+            declaration.writes.push_back(bound->type);
+        }
+        declareRead(bound->type);
+    }
+    for (const std::string &name : reads) {
+        const auto bound = boundComponent(name);
+        if (!bound) {
+            return Err(declaration.name + " reads " + name + ", which no component of the API is named");
+        }
+        if (std::find(declaration.reads.begin(), declaration.reads.end(), bound->type) != declaration.reads.end()) {
+            continue;
+        }
+        declaration.reads.push_back(bound->type);
+        if (bound->derived) {
+            declaration.derived.push_back(bound->type);
+        }
+    }
+    return Ok(unit);
+}
+
 const std::vector<SceneComponent> &sceneComponents() {
     static const std::vector<SceneComponent> components = [] {
         std::vector<SceneComponent> saved;
@@ -486,6 +524,24 @@ vh::Result<bool> component_has(const World &world, Entity entity, const VhType &
         return notComponent(type, "query");
     }
     return entry->has(world, entity);
+}
+
+vh::Result<std::vector<Entity>> component_entities(const World &world, const VhType &type) {
+    const Registered *entry = lookup(type);
+    if (entry == nullptr) {
+        return notComponent(type, "query");
+    }
+    std::vector<Entity> found;
+    for (const Entity entity : world.entities()) {
+        auto has = entry->has(world, entity);
+        if (!has.ok()) {
+            return std::move(has.error());
+        }
+        if (has.value()) {
+            found.push_back(entity);
+        }
+    }
+    return found;
 }
 
 vh::Status component_remove(World &world, Entity entity, const VhType &type) {

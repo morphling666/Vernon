@@ -1,4 +1,5 @@
 #include "api/generated/vernon_engine_api.h"
+#include "api/host_app.h"
 #include "app/ui/device_input.h"
 #include "src/py_asset.h"
 #include "src/py_events.h"
@@ -308,10 +309,8 @@ NB_MODULE(libvcore, m) {
         .def("commit", &vn::PyLandscape::commit)
         .def("bakeAncestors", &vn::PyLandscape::bakeAncestors);
     nb::class_<vn::PyGUI>(m, "PyGUI")
-        .def(nb::init<>())
-        .def("shouldClose", &vn::PyGUI::shouldClose)
-        // A viewport's GPU state must go before the GUI's application shuts the graphics runtime down.
-        .def("outlive", [](vn::PyGUI &, nb::handle) {}, nb::arg("resource"), nb::keep_alive<2, 1>());
+        .def(nb::init<VernonEngineApplication>(), nb::arg("app"))
+        .def("shouldClose", &vn::PyGUI::shouldClose);
     nb::enum_<vn::world::Phase>(m, "Phase")
         .value("Fixed", vn::world::Phase::Fixed)
         .value("Frame", vn::world::Phase::Frame)
@@ -333,20 +332,11 @@ NB_MODULE(libvcore, m) {
         .def_rw("sets", &vn::PySystemDeclaration::sets)
         .def_rw("after", &vn::PySystemDeclaration::after)
         .def_rw("before", &vn::PySystemDeclaration::before);
-    nb::class_<vn::PyApplication>(m, "PyApplication")
-        .def(nb::init<>())
-        // The application owns the GUI that the PyGUI wraps.
-        .def("addGUI", &vn::PyApplication::addGUI, nb::keep_alive<5, 1>())
-        .def("addSystem", &vn::PyApplication::addSystem, nb::arg("declaration"), nb::arg("world").none(),
-             nb::arg("run"))
-        .def("setRun", &vn::PyApplication::setRun)
-        .def("setFixedStep", &vn::PyApplication::setFixedStep)
-        .def("removeSystem", &vn::PyApplication::removeSystem)
-        .def("orderSets", &vn::PyApplication::orderSets)
-        .def("runIf", &vn::PyApplication::runIf, nb::arg("target"), nb::arg("declaration"), nb::arg("world").none(),
-             nb::arg("condition"))
-        .def("setTimeControl", &vn::PyApplication::setTimeControl)
-        .def("update", &vn::PyApplication::update)
-        .def("run", &vn::PyApplication::run)
-        .def("shutdown", &vn::PyApplication::shutdown);
+    m.def("add_python_system", &vn::addPythonSystem, nb::arg("app"), nb::arg("declaration"), nb::arg("world").none(),
+          nb::arg("run"));
+    m.def("remove_python_system", &vn::removePythonSystem, nb::arg("app"), nb::arg("system"));
+    m.def("set_python_system_step", &vn::setPythonSystemStep, nb::arg("app"), nb::arg("system"), nb::arg("step"));
+    m.def("order_sets", &vn::orderSets, nb::arg("app"), nb::arg("sets"));
+    m.def("set_time_control", &vn::setTimeControl, nb::arg("app"), nb::arg("world"), nb::arg("entity"));
+    m.def("set_command_line", &vn::api::setCommandLine, nb::arg("arguments"));
 }

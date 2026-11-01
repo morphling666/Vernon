@@ -1,5 +1,6 @@
 #include "api/c_values.h"
 #include "api/generated/vernon_engine_api_impl.h"
+#include "app/ui/ui.h"
 #include "world/schedule.h"
 
 namespace vernon::api::impl {
@@ -25,14 +26,25 @@ vh::Status allow(const VhCall &call) { return allowIo(call); }
 
 vh::Status allow(const VhCall &call, const world::World &world) {
     // A component access is checked by the registry against the system's declared reads and writes of that component:
-    // the generic accessors bind its Struct as `call.type`, and the others name it with `accesses`.
-    if (call.type != nullptr || vh_find_meta(call.meta, call.meta_count, "accesses") != nullptr) {
+    // the generic accessors bind its Struct as `call.type`, and the others name it with `accesses`. A Host class bound
+    // as `call.type` is an instance moved in, no component.
+    const bool component = call.type != nullptr && call.type->kind == VH_KIND_STRUCT;
+    if (component || vh_find_meta(call.meta, call.meta_count, "accesses") != nullptr) {
         return {};
+    }
+    // An input function reads the world's ViewportInput events.
+    if (vh_find_meta(call.meta, call.meta_count, "events") != nullptr) {
+        return toVh(world::checkRead(world, world::eventName<ui::ViewportInput>()));
     }
     return allowWrite(call, world);
 }
 
 vh::Status allow(const VhCall &call, const SceneViewport & /*viewport*/) { return allowIo(call); }
+
+vh::Status allow(const VhCall &call, const Application & /*app*/) {
+    // Changing the application changes the schedule or the clock every system runs by.
+    return call.effect == VH_EFFECT_READ ? vh::Status{} : toVh(world::checkEffect());
+}
 
 vh::Status allow(const VhCall &call, const Terrain &terrain) { return allowWrite(call, terrain.world()); }
 

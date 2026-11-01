@@ -66,7 +66,7 @@ class System:
     lists none), the `sets` it is in, by name, and the system classes or set
     names it runs `after` and `before`. A fixed system may set its
     `fixed_step` in seconds, also per instance before it is added; None takes
-    the application's, and `Application.set_fixed_step` changes it later.
+    the application's, and `application.set_fixed_step` changes it later.
     The schedule orders systems by these declarations, publishers before the
     readers of their events, and the engine raises when a running system
     reaches past them."""

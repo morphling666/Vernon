@@ -367,10 +367,10 @@ robot.runIf<Planner, Reads<const Goal>>(world, hasGoal);   // or one system
   all hold for a member to run. A condition is checked as a read-only
   system while it runs: it cannot write, create entities or act outside
   the process, which keeps a skipped system a pure no-op for isolated
-  systems (below) to roll back. A Python condition's exception, or a
-  read it does not declare, fails the run naming the condition. Python
-  names sets by strings: a system's `sets`, `after` and `before`, and
-  `Application.order_sets` and `run_if`.
+  systems (below) to roll back. A read a condition does not declare fails
+  the run naming the condition. Python names sets by strings: a system's
+  `sets`, `after` and `before`, and `application.order_sets`. Python has
+  no run conditions; a Python system that should not act returns early.
 - A skipped `Fixed` system's due steps are consumed, not banked: when it
   runs again it does not burst through the time it missed. Pausing
   gameplay is not a run condition, because a buff's deadline on the game
@@ -416,7 +416,7 @@ play.setTimeControl(world, clock);  // read at the start of each run
   follows the real one. The schedule reads it at the start of each run,
   so a system writing it (the editor's Y and U keys) changes the clock
   from the next run. Python points it with
-  `Application.set_time_control(world, entity)` and writes
+  `application.set_time_control(app, world, entity)` and writes
   `api.TimeControl` like any component. `paused` is apart from `scale` so resuming keeps the scale.
   A dead entity, a missing `TimeControl` or a scale that is negative or
   not finite fails the run.
@@ -796,9 +796,11 @@ mutations, and `world_fuzz_target.cpp` runs random sequences of operations.
 
 ## Systems from plugins
 
-Planned for roadmap step 6 (architecture.md sections 8 and 9), on the
-VernonDSL Host language (VernonDSL `specs/host/design.md`, with the planned
-features in `specs/host/roadmap.md`). None of it is implemented yet.
+Roadmap step 6 (architecture.md sections 8 and 9), on the VernonDSL Host
+language (VernonDSL `specs/host/design.md`, with the planned features in
+`specs/host/roadmap.md`). `HostSystem` and Host applications
+(`Vernon/api/host_system.h`, "Host applications") are implemented; plugins,
+profiles, reload and the debugging items are planned.
 
 ### Three kinds of system behind `SystemBase`
 
@@ -826,29 +828,44 @@ The schedule only runs `SystemBase`; the kinds differ in the adapter:
 ### A Host system
 
 ```python
-@vd.host(meta=vd.meta(vernon_system="fixed", sets=("Planning",)))
-class Steer:
-    gain: f32 = 2.0
+@vd.host(meta=vd.meta(vernon_system="frame", sets=("Motion",)))
+class Patrol:
+    speed: f64 = 2.0
 
     def run(self, world: World, clock: Clock) -> None:
-        pose = api.get(Pose, world, ...)
-        api.set(Command, world, ...)
+        rovers = component_entities(world, ParentFromLocal)
+        for rover in rovers:
+            placed = component_get(world, rover, ParentFromLocal)
+            component_set(world, rover, ParentFromLocal, ...)
 ```
 
-- **The declaration comes from reflection.** Phase, sets, `after`, `before`
-  and the fixed step come from `vd.meta` keys. Reads and writes come from the
-  call-site type reflection of `run`: each component extern's effect (`read`
-  for `get` and `has`, `write` for `set` and `remove`) and its Struct type
-  name a component, so there is no hand-written list to drift from the code.
-  A declared list is optional; when present it must cover the reflected one,
-  or registration fails. Structural and present systems are meta keys,
-  checked against the `write` and `io` effects the method can reach.
+- **A system is a class with a `vernon_system` meta key**, the phase:
+  `"fixed"`, `"frame"` or `"present"`. `sets`, `after` and `before` take a
+  name or a tuple of names, `fixed_step` a number, and `structural` a bool.
+  The run method is `run(self, world: World, clock: Clock) -> None`; the
+  adapter checks the signature, so a stale `Clock` layout fails registration.
+- **Reads and writes come from reflection.** Each call in `run`'s call-site
+  reflection, which reaches through helpers and methods, names a component:
+  a generic call by its bound Struct, an accessor by its `accesses` meta. A
+  `read` effect reads it and any other effect writes it, so there is no
+  hand-written list to drift from the code.
+- **Effects are checked at registration**, as `effects_impl.cpp` checks
+  C++ systems: a `write` call that is not a component's (`entity_create`)
+  requires `structural`, and an `io` call requires the present phase or
+  `structural`. A structural system declares no components.
+- **Entities are found through components.** Ids are random per process, so
+  a system lists the entities with a component through
+  `component_entities(world, T)`, in index order, which a loaded scene
+  keeps.
 - **State.** The adapter allocates the instance with the type's size and
-  alignment, calls the table's `init`, and calls `fini` on removal. Instance
-  fields hold the system's own settings and history; world facts stay in
-  components.
+  alignment, zeroed, calls the table's `init`, and calls `fini` on removal.
+  Instance fields hold the system's own settings and history; world facts
+  stay in components.
 - **Errors.** A nonzero status from `run` fails the schedule's run, naming
-  the system and the status, like a C++ system's `Err`.
+  the system, the status and the engine's last error when the call set one,
+  like a C++ system's `Err`. In Python mode, an exception that is not a
+  `HostExecutionError` (one raised by a Python-bound extern) is kept by the
+  module, whose `take_error()` returns it.
 
 ### Components across the boundary
 
@@ -871,6 +888,88 @@ bind it in Python (the extern registry accepts Python bindings) and run the
 policy with torch; mobile and web bind a C++ implementation, such as an ONNX
 runtime or a VernonDSL device Program. The gameplay code is the same on
 every platform; only the binding differs.
+
+### Host applications
+
+```python
+@vd.host
+def main() -> None:
+    app = Application.create()
+    app.set_frame_step(option_f64("step", 0.0))
+    world = World.create()
+    app.add_system(world, Patrol(speed=option_f64("speed", 2.0)))
+    for _ in range(option_i32("frames", 0)):
+        app.update()
+    app.destroy()
+
+
+if __name__ == "__main__":
+    main()
+```
+
+- **A Host app is a module with `main() -> None`**, which runs the same
+  in Python mode, `python app.py`, as compiled. It makes the application
+  (`Application.create()`), opens the window (`app.open_window`), makes
+  the worlds, adds the systems in the order and with the configuration it
+  chooses, runs (`app.run()` until the window closes, or `app.update()` per
+  frame) and destroys the application. There is no app class: one holding
+  the application holds nothing main's locals do not.
+- **The application is an owned Engine API object.** `Application` is a
+  handle over `vernon::Application`, created and destroyed like a world, so
+  Python, Host code in Python mode and AOT Host code use the same one.
+  Destroying it removes its systems and, when it has a window, destroys the
+  viewports and terrains, which draw with the window's graphics runtime,
+  before the window. Worlds outlive it.
+- **Options are the command line.** `option_str`, `option_f64`,
+  `option_i32` and `option_flag` read `--name value`, `--name=value` or a
+  bare `--name`. The launcher passes its arguments; in Python mode
+  `engine.api` passes `sys.argv` when imported. They replace setting an app
+  class's fields from outside, which only the launcher could do.
+- **`app.add_system(world, system)` moves a configured instance in.**
+  The argument is a Host class instance (a VernonDSL instance move), which
+  the `HostSystem` adapter then owns; the caller's copy is zeroed.
+- **Python systems run in Python mode only.** `engine.application`'s
+  `add_system(app, system)` adds a Python `System` to the same
+  application, beside the Host systems, and `gui(app)` is the window
+  Python views build into. A Host app that needs one in every build makes
+  it a Host system or puts it behind an extern ("Platform-specific parts
+  are externs").
+- **A view is a present system taking a `Ui`**:
+  `run(self, world: World, clock: Clock, ui: Ui)`. `with ui.window(title,
+  options):` brackets a window, closing it as its block exits, and
+  `ui.viewport(...)` shows a viewport in it; a run that leaves a container
+  open, as C callers of `ui_window` without `ui_end` can, fails. The `Ui` handle names the current run's
+  builder, so a handle kept past the run is refused. Without a window the
+  builder draws into a host that shows nothing.
+- **Viewport input is read through externs** (`input_key_held`,
+  `input_key_pressed`, `input_drag`, `input_wheel`, `input_extent`), keyed
+  by the viewport element's name. Their `events="ViewportInput"` meta makes
+  the system read `ViewportInput`, so the adapter opens the cursor at
+  registration, and the externs see only what the system received since
+  its previous run. The per-run buffer, not a cursor in Host code, keeps
+  Host code free of event types.
+- **What main leaves goes at exit.** Host code keeps a handle as a plain
+  value, which owns nothing, so once `main` returns the launcher destroys
+  the applications left, then every other API object
+  (`api::destroyApiObjects`): animators and terrains first, then the
+  viewports and worlds they act on.
+- **In development** importing the module is enough. The schema's
+  `vd.library(..., binding="engine.api")` names the module binding its
+  externs, which Python mode imports on the first call, and calling a
+  `@vd.host` function from Python runs it in the module's runtime, so
+  Python code and tests call Host functions such as one making a world.
+- **After AOT the application is an executable.**
+  `vernon_add_host_app(<name> SOURCE <file.py:asset> ID <id>)`
+  (`cmake/VernonHostApp.cmake`) cooks the module for the CPU and links it
+  with the generic launcher `Vernon/api/host_app_main.cpp`, which finds the
+  module by id, sets the command line and calls its `main`.
+- **Tests and examples.** `engine/tests/test_host_app.py` builds the patrol
+  test program's world from Python with a Python system beside it, then
+  runs its `main` as `python patrol.py` and as the `HostPatrolApp`
+  executable, and compares the scenes the three save.
+  `applications/robot/planet_walker_host.py` is `planet_walker.py` as a
+  windowed Host app, run as `python planet_walker_host.py` or as the
+  `PlanetWalker` executable, with the same options.
 
 ### Plugins and build profiles
 
@@ -922,9 +1021,9 @@ The build fails, naming the plugin, profile and cause, when:
   no method address anywhere else. A reload is then a table swap, and
   reloading compiled code later (a shared library under `vh_migrate`)
   changes only the loader.
-- **A Python system** reloads by re-importing its module and constructing a
-  new instance. State kept on the instance is lost, so Python systems keep
-  theirs in components.
+- **Python systems do not reload.** Re-importing a module and swapping an
+  instance's callable lost its state and kept stale cursors, so the
+  Python-mode loop is a restart, which a Host app's `main` makes cheap.
 
 ### Debugging
 
@@ -1024,9 +1123,9 @@ names would fix those names before the schema does.
 7. **Systems from plugins** ("Systems from plugins"), each leaving the
    suite green:
    1. `HostSystem` over a Host test program, as a development table and as
-      a linked AOT object, with its declaration from meta and call-site
-      reflection, and failures reporting the instance and the chained
-      Python exception;
+      a linked AOT executable, with its declaration from meta and call-site
+      reflection, and failures chaining the Python exception. Done; failures
+      do not report the instance's fields yet;
    2. the schema's Host module (api/design.md slice 5);
    3. plugin manifests, profiles and static registration, with the build
       checks;

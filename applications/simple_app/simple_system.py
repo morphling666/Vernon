@@ -22,7 +22,6 @@ class SimpleRobot(Robot):
         self.import_from_urdf(path=path)
 
 
-# @HotReload.register
 class SimpleSystem(System):
     phase = Phase.Fixed
     publishes = (TestEvent,)

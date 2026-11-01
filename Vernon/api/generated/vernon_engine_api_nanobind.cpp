@@ -107,6 +107,20 @@ struct OwnedAnimator : VernonEngineAnimator {
     }
 };
 
+struct OwnedApplication : VernonEngineApplication {
+    explicit OwnedApplication(uint64_t value) : VernonEngineApplication{value} {}
+    OwnedApplication(OwnedApplication &&other) noexcept : VernonEngineApplication{other.bits} { other.bits = 0; }
+    OwnedApplication(const OwnedApplication &) = delete;
+    OwnedApplication &operator=(const OwnedApplication &) = delete;
+    OwnedApplication &operator=(OwnedApplication &&) = delete;
+    ~OwnedApplication() {
+        if (bits != 0) {
+            // A destructor cannot raise; a failure leaves its message as the last error.
+            vernon_engine_v0_application_destroy(VernonEngineApplication{bits});
+        }
+    }
+};
+
 [[maybe_unused]] nb::object int_enum(const char *name, const nb::dict &members) {
     return nb::module_::import_("enum").attr("IntEnum")(name, members);
 }
@@ -144,6 +158,50 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
     m.attr("vh_schema") = VERNON_ENGINE_V0_SCHEMA;
     m.def("vh_symbols", []() {
         nb::dict symbols;
+        symbols["vernon_engine_v0_world_create"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_world_create);
+        symbols["vernon_engine_v0_world_destroy"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_world_destroy);
+        symbols["vernon_engine_v0_viewport_create"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_create);
+        symbols["vernon_engine_v0_viewport_destroy"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_destroy);
+        symbols["vernon_engine_v0_viewport_resize"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_resize);
+        symbols["vernon_engine_v0_viewport_set_look"] =
+            reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_set_look);
+        symbols["vernon_engine_v0_viewport_extent"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_extent);
+        symbols["vernon_engine_v0_viewport_render"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_render);
+        symbols["vernon_engine_v0_viewport_pick"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_pick);
+        symbols["vernon_engine_v0_viewport_capture"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_capture);
+        symbols["vernon_engine_v0_terrain_create"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_terrain_create);
+        symbols["vernon_engine_v0_terrain_destroy"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_terrain_destroy);
+        symbols["vernon_engine_v0_terrain_update"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_terrain_update);
+        symbols["vernon_engine_v0_terrain_ground_height"] =
+            reinterpret_cast<uintptr_t>(&vernon_engine_v0_terrain_ground_height);
+        symbols["vernon_engine_v0_terrain_surface_height"] =
+            reinterpret_cast<uintptr_t>(&vernon_engine_v0_terrain_surface_height);
+        symbols["vernon_engine_v0_animator_create"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_animator_create);
+        symbols["vernon_engine_v0_animator_destroy"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_animator_destroy);
+        symbols["vernon_engine_v0_animator_clip_duration"] =
+            reinterpret_cast<uintptr_t>(&vernon_engine_v0_animator_clip_duration);
+        symbols["vernon_engine_v0_animator_play"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_animator_play);
+        symbols["vernon_engine_v0_animator_update"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_animator_update);
+        symbols["vernon_engine_v0_application_create"] =
+            reinterpret_cast<uintptr_t>(&vernon_engine_v0_application_create);
+        symbols["vernon_engine_v0_application_destroy"] =
+            reinterpret_cast<uintptr_t>(&vernon_engine_v0_application_destroy);
+        symbols["vernon_engine_v0_application_update"] =
+            reinterpret_cast<uintptr_t>(&vernon_engine_v0_application_update);
+        symbols["vernon_engine_v0_application_run"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_application_run);
+        symbols["vernon_engine_v0_application_should_close"] =
+            reinterpret_cast<uintptr_t>(&vernon_engine_v0_application_should_close);
+        symbols["vernon_engine_v0_application_set_frame_step"] =
+            reinterpret_cast<uintptr_t>(&vernon_engine_v0_application_set_frame_step);
+        symbols["vernon_engine_v0_application_open_window"] =
+            reinterpret_cast<uintptr_t>(&vernon_engine_v0_application_open_window);
+        symbols["vernon_engine_v0_application_add_system"] =
+            reinterpret_cast<uintptr_t>(&vernon_engine_v0_application_add_system);
+        symbols["vernon_engine_v0_ui_end"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_ui_end);
+        symbols["vernon_engine_v0_ui_window"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_ui_window);
+        symbols["vernon_engine_v0_ui_text"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_ui_text);
+        symbols["vernon_engine_v0_ui_viewport"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_ui_viewport);
+        symbols["vernon_engine_v0_ui_fps"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_ui_fps);
         symbols["vernon_engine_v0_name_get_value"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_name_get_value);
         symbols["vernon_engine_v0_name_set_value"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_name_set_value);
         symbols["vernon_engine_v0_mesh_renderer_get_materials"] =
@@ -185,9 +243,9 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
         symbols["vernon_engine_v0_component_get"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_component_get);
         symbols["vernon_engine_v0_component_set"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_component_set);
         symbols["vernon_engine_v0_component_has"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_component_has);
+        symbols["vernon_engine_v0_component_entities"] =
+            reinterpret_cast<uintptr_t>(&vernon_engine_v0_component_entities);
         symbols["vernon_engine_v0_component_remove"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_component_remove);
-        symbols["vernon_engine_v0_world_create"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_world_create);
-        symbols["vernon_engine_v0_world_destroy"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_world_destroy);
         symbols["vernon_engine_v0_entity_create"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_entity_create);
         symbols["vernon_engine_v0_entity_destroy"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_entity_destroy);
         symbols["vernon_engine_v0_entity_alive"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_entity_alive);
@@ -201,28 +259,16 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
         symbols["vernon_engine_v0_scene_save"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_scene_save);
         symbols["vernon_engine_v0_scene_load"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_scene_load);
         symbols["vernon_engine_v0_look_at"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_look_at);
-        symbols["vernon_engine_v0_viewport_create"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_create);
-        symbols["vernon_engine_v0_viewport_destroy"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_destroy);
-        symbols["vernon_engine_v0_viewport_resize"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_resize);
-        symbols["vernon_engine_v0_viewport_set_look"] =
-            reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_set_look);
-        symbols["vernon_engine_v0_viewport_extent"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_extent);
-        symbols["vernon_engine_v0_viewport_render"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_render);
-        symbols["vernon_engine_v0_viewport_pick"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_pick);
-        symbols["vernon_engine_v0_viewport_capture"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_viewport_capture);
-        symbols["vernon_engine_v0_terrain_create"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_terrain_create);
-        symbols["vernon_engine_v0_terrain_destroy"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_terrain_destroy);
-        symbols["vernon_engine_v0_terrain_update"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_terrain_update);
-        symbols["vernon_engine_v0_terrain_ground_height"] =
-            reinterpret_cast<uintptr_t>(&vernon_engine_v0_terrain_ground_height);
-        symbols["vernon_engine_v0_terrain_surface_height"] =
-            reinterpret_cast<uintptr_t>(&vernon_engine_v0_terrain_surface_height);
-        symbols["vernon_engine_v0_animator_create"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_animator_create);
-        symbols["vernon_engine_v0_animator_destroy"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_animator_destroy);
-        symbols["vernon_engine_v0_animator_clip_duration"] =
-            reinterpret_cast<uintptr_t>(&vernon_engine_v0_animator_clip_duration);
-        symbols["vernon_engine_v0_animator_play"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_animator_play);
-        symbols["vernon_engine_v0_animator_update"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_animator_update);
+        symbols["vernon_engine_v0_input_key_held"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_input_key_held);
+        symbols["vernon_engine_v0_input_key_pressed"] =
+            reinterpret_cast<uintptr_t>(&vernon_engine_v0_input_key_pressed);
+        symbols["vernon_engine_v0_input_drag"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_input_drag);
+        symbols["vernon_engine_v0_input_wheel"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_input_wheel);
+        symbols["vernon_engine_v0_input_extent"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_input_extent);
+        symbols["vernon_engine_v0_option_str"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_option_str);
+        symbols["vernon_engine_v0_option_f64"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_option_f64);
+        symbols["vernon_engine_v0_option_i32"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_option_i32);
+        symbols["vernon_engine_v0_option_flag"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_option_flag);
         return symbols;
     });
     m.def("vh_last_error", &last_error);
@@ -332,6 +378,173 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
             .def("__repr__",
                  [](const VernonEngineAnimator &self) { return "Animator(" + std::to_string(self.bits) + ")"; });
     nb::class_<OwnedAnimator, VernonEngineAnimator>(animator_class, "Owned");
+    auto application_class =
+        nb::class_<VernonEngineApplication>(m, "Application")
+            .def(nb::init<>())
+            .def(
+                "__init__",
+                [](VernonEngineApplication *self, uint64_t bits) { new (self) VernonEngineApplication{bits}; },
+                "bits"_a)
+            .def_ro("bits", &VernonEngineApplication::bits)
+            .def("__int__", [](const VernonEngineApplication &self) { return self.bits; })
+            .def("__index__", [](const VernonEngineApplication &self) { return self.bits; })
+            .def("__bool__", [](const VernonEngineApplication &self) { return self.bits != 0; })
+            .def("__hash__", [](const VernonEngineApplication &self) { return std::hash<uint64_t>()(self.bits); })
+            .def(
+                "__eq__",
+                [](const VernonEngineApplication &self, nb::handle other) {
+                    return nb::isinstance<VernonEngineApplication>(other) &&
+                           nb::cast<const VernonEngineApplication &>(other).bits == self.bits;
+                },
+                "other"_a.none())
+            .def("__repr__",
+                 [](const VernonEngineApplication &self) { return "Application(" + std::to_string(self.bits) + ")"; });
+    nb::class_<OwnedApplication, VernonEngineApplication>(application_class, "Owned");
+    auto ui_class =
+        nb::class_<VernonEngineUi>(m, "Ui")
+            .def(nb::init<>())
+            .def(
+                "__init__", [](VernonEngineUi *self, uint64_t bits) { new (self) VernonEngineUi{bits}; }, "bits"_a)
+            .def_ro("bits", &VernonEngineUi::bits)
+            .def("__int__", [](const VernonEngineUi &self) { return self.bits; })
+            .def("__index__", [](const VernonEngineUi &self) { return self.bits; })
+            .def("__bool__", [](const VernonEngineUi &self) { return self.bits != 0; })
+            .def("__hash__", [](const VernonEngineUi &self) { return std::hash<uint64_t>()(self.bits); })
+            .def(
+                "__eq__",
+                [](const VernonEngineUi &self, nb::handle other) {
+                    return nb::isinstance<VernonEngineUi>(other) &&
+                           nb::cast<const VernonEngineUi &>(other).bits == self.bits;
+                },
+                "other"_a.none())
+            .def("__repr__", [](const VernonEngineUi &self) { return "Ui(" + std::to_string(self.bits) + ")"; });
+    (void)ui_class;
+    nb::dict key_members;
+    key_members["tab"] = 512;
+    key_members["left_arrow"] = 513;
+    key_members["right_arrow"] = 514;
+    key_members["up_arrow"] = 515;
+    key_members["down_arrow"] = 516;
+    key_members["page_up"] = 517;
+    key_members["page_down"] = 518;
+    key_members["home"] = 519;
+    key_members["end"] = 520;
+    key_members["insert"] = 521;
+    key_members["delete"] = 522;
+    key_members["backspace"] = 523;
+    key_members["space"] = 524;
+    key_members["enter"] = 525;
+    key_members["escape"] = 526;
+    key_members["left_ctrl"] = 527;
+    key_members["left_shift"] = 528;
+    key_members["left_alt"] = 529;
+    key_members["left_super"] = 530;
+    key_members["right_ctrl"] = 531;
+    key_members["right_shift"] = 532;
+    key_members["right_alt"] = 533;
+    key_members["right_super"] = 534;
+    key_members["menu"] = 535;
+    key_members["digit_0"] = 536;
+    key_members["digit_1"] = 537;
+    key_members["digit_2"] = 538;
+    key_members["digit_3"] = 539;
+    key_members["digit_4"] = 540;
+    key_members["digit_5"] = 541;
+    key_members["digit_6"] = 542;
+    key_members["digit_7"] = 543;
+    key_members["digit_8"] = 544;
+    key_members["digit_9"] = 545;
+    key_members["a"] = 546;
+    key_members["b"] = 547;
+    key_members["c"] = 548;
+    key_members["d"] = 549;
+    key_members["e"] = 550;
+    key_members["f"] = 551;
+    key_members["g"] = 552;
+    key_members["h"] = 553;
+    key_members["i"] = 554;
+    key_members["j"] = 555;
+    key_members["k"] = 556;
+    key_members["l"] = 557;
+    key_members["m"] = 558;
+    key_members["n"] = 559;
+    key_members["o"] = 560;
+    key_members["p"] = 561;
+    key_members["q"] = 562;
+    key_members["r"] = 563;
+    key_members["s"] = 564;
+    key_members["t"] = 565;
+    key_members["u"] = 566;
+    key_members["v"] = 567;
+    key_members["w"] = 568;
+    key_members["x"] = 569;
+    key_members["y"] = 570;
+    key_members["z"] = 571;
+    key_members["f1"] = 572;
+    key_members["f2"] = 573;
+    key_members["f3"] = 574;
+    key_members["f4"] = 575;
+    key_members["f5"] = 576;
+    key_members["f6"] = 577;
+    key_members["f7"] = 578;
+    key_members["f8"] = 579;
+    key_members["f9"] = 580;
+    key_members["f10"] = 581;
+    key_members["f11"] = 582;
+    key_members["f12"] = 583;
+    key_members["f13"] = 584;
+    key_members["f14"] = 585;
+    key_members["f15"] = 586;
+    key_members["f16"] = 587;
+    key_members["f17"] = 588;
+    key_members["f18"] = 589;
+    key_members["f19"] = 590;
+    key_members["f20"] = 591;
+    key_members["f21"] = 592;
+    key_members["f22"] = 593;
+    key_members["f23"] = 594;
+    key_members["f24"] = 595;
+    key_members["apostrophe"] = 596;
+    key_members["comma"] = 597;
+    key_members["minus"] = 598;
+    key_members["period"] = 599;
+    key_members["slash"] = 600;
+    key_members["semicolon"] = 601;
+    key_members["equal"] = 602;
+    key_members["left_bracket"] = 603;
+    key_members["backslash"] = 604;
+    key_members["right_bracket"] = 605;
+    key_members["grave_accent"] = 606;
+    key_members["caps_lock"] = 607;
+    key_members["scroll_lock"] = 608;
+    key_members["num_lock"] = 609;
+    key_members["print_screen"] = 610;
+    key_members["pause"] = 611;
+    key_members["keypad_0"] = 612;
+    key_members["keypad_1"] = 613;
+    key_members["keypad_2"] = 614;
+    key_members["keypad_3"] = 615;
+    key_members["keypad_4"] = 616;
+    key_members["keypad_5"] = 617;
+    key_members["keypad_6"] = 618;
+    key_members["keypad_7"] = 619;
+    key_members["keypad_8"] = 620;
+    key_members["keypad_9"] = 621;
+    key_members["keypad_decimal"] = 622;
+    key_members["keypad_divide"] = 623;
+    key_members["keypad_multiply"] = 624;
+    key_members["keypad_subtract"] = 625;
+    key_members["keypad_add"] = 626;
+    key_members["keypad_enter"] = 627;
+    key_members["keypad_equal"] = 628;
+    key_members["app_back"] = 629;
+    key_members["app_forward"] = 630;
+    m.attr("Key") = int_enum("Key", key_members);
+    nb::dict mouse_button_members;
+    mouse_button_members["left"] = 0;
+    mouse_button_members["right"] = 1;
+    mouse_button_members["middle"] = 2;
+    m.attr("MouseButton") = int_enum("MouseButton", mouse_button_members);
     nb::dict transform_kind_members;
     transform_kind_members["rigid"] = 0;
     transform_kind_members["similarity"] = 1;
@@ -419,6 +632,41 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
             "width"_a, "height"_a)
         .def_rw("width", &VernonEngineExtent::width)
         .def_rw("height", &VernonEngineExtent::height);
+    nb::class_<VernonEngineClock>(m, "Clock")
+        .def(nb::init<>())
+        .def(
+            "__init__",
+            [](VernonEngineClock *self, double time, double step, double real_time, double real_step) {
+                new (self) VernonEngineClock{};
+                self->time = time;
+                self->step = step;
+                self->real_time = real_time;
+                self->real_step = real_step;
+            },
+            "time"_a, "step"_a, "real_time"_a, "real_step"_a)
+        .def_rw("time", &VernonEngineClock::time)
+        .def_rw("step", &VernonEngineClock::step)
+        .def_rw("real_time", &VernonEngineClock::real_time)
+        .def_rw("real_step", &VernonEngineClock::real_step);
+    nb::class_<VernonEngineWindowOptions>(m, "WindowOptions")
+        .def(nb::init<>())
+        .def(
+            "__init__",
+            [](VernonEngineWindowOptions *self, bool title_bar, bool tab_bar, bool scrollbar, bool menu_bar,
+               bool dock) {
+                new (self) VernonEngineWindowOptions{};
+                self->title_bar = title_bar;
+                self->tab_bar = tab_bar;
+                self->scrollbar = scrollbar;
+                self->menu_bar = menu_bar;
+                self->dock = dock;
+            },
+            "title_bar"_a, "tab_bar"_a, "scrollbar"_a, "menu_bar"_a, "dock"_a)
+        .def_rw("title_bar", &VernonEngineWindowOptions::title_bar)
+        .def_rw("tab_bar", &VernonEngineWindowOptions::tab_bar)
+        .def_rw("scrollbar", &VernonEngineWindowOptions::scrollbar)
+        .def_rw("menu_bar", &VernonEngineWindowOptions::menu_bar)
+        .def_rw("dock", &VernonEngineWindowOptions::dock);
     nb::class_<VernonEngineViewportLook>(m, "ViewportLook")
         .def(nb::init<>())
         .def(
@@ -798,6 +1046,21 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
         },
         "world"_a, "entity"_a, "type"_a);
     m.def(
+        "component_entities",
+        [](const VernonEngineWorld &world, nb::handle type) {
+            const VhType *type_type =
+                descriptor_of(type, "component_entities: type is not a Struct class of this module");
+            Received out;
+            check(vernon_engine_v0_component_entities(world, type_type, &out.list, &kAllocator));
+            const auto *items = static_cast<const VernonEngineEntity *>(vh_list_data(&out.list));
+            nb::list result;
+            for (uint64_t index = 0; index < out.list.size; ++index) {
+                result.append(nb::cast(items[index], nb::rv_policy::copy));
+            }
+            return result;
+        },
+        "world"_a, "type"_a);
+    m.def(
         "component_remove",
         [](const VernonEngineWorld &world, const VernonEngineEntity &entity, nb::handle type) {
             const VhType *type_type =
@@ -805,21 +1068,6 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
             check(vernon_engine_v0_component_remove(world, entity, type_type));
         },
         "world"_a, "entity"_a, "type"_a);
-    m.def("world_create", []() {
-        VernonEngineWorld out{};
-        check(vernon_engine_v0_world_create(&out));
-        return OwnedWorld(out.bits);
-    });
-    m.def(
-        "world_destroy",
-        [](VernonEngineWorld &world) {
-            int32_t status = vernon_engine_v0_world_destroy(world);
-            if (status == 0) {
-                world.bits = 0;
-            }
-            check(status);
-        },
-        "world"_a);
     m.def(
         "entity_create",
         [](const VernonEngineWorld &world) {
@@ -913,141 +1161,279 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
         },
         "eye"_a, "focus"_a, "up"_a);
     m.def(
-        "viewport_create",
+        "input_key_held",
+        [](const VernonEngineWorld &world, std::string_view viewport, VernonEngineKey key) {
+            bool out{};
+            check(vernon_engine_v0_input_key_held(world, VhStrArg{viewport.data(), viewport.size()}, key, &out));
+            return out;
+        },
+        "world"_a, "viewport"_a, "key"_a);
+    m.def(
+        "input_key_pressed",
+        [](const VernonEngineWorld &world, std::string_view viewport, VernonEngineKey key) {
+            bool out{};
+            check(vernon_engine_v0_input_key_pressed(world, VhStrArg{viewport.data(), viewport.size()}, key, &out));
+            return out;
+        },
+        "world"_a, "viewport"_a, "key"_a);
+    m.def(
+        "input_drag",
+        [](const VernonEngineWorld &world, std::string_view viewport, VernonEngineMouseButton button) {
+            std::array<double, 2> out{};
+            check(vernon_engine_v0_input_drag(world, VhStrArg{viewport.data(), viewport.size()}, button, out.data()));
+            return out;
+        },
+        "world"_a, "viewport"_a, "button"_a);
+    m.def(
+        "input_wheel",
+        [](const VernonEngineWorld &world, std::string_view viewport) {
+            std::array<double, 2> out{};
+            check(vernon_engine_v0_input_wheel(world, VhStrArg{viewport.data(), viewport.size()}, out.data()));
+            return out;
+        },
+        "world"_a, "viewport"_a);
+    m.def(
+        "input_extent",
+        [](const VernonEngineWorld &world, std::string_view viewport) {
+            VernonEngineExtent out{};
+            check(vernon_engine_v0_input_extent(world, VhStrArg{viewport.data(), viewport.size()}, &out));
+            return out;
+        },
+        "world"_a, "viewport"_a);
+    m.def(
+        "option_str",
+        [](std::string_view name, std::string_view fallback) {
+            Received out;
+            check(vernon_engine_v0_option_str(VhStrArg{name.data(), name.size()},
+                                              VhStrArg{fallback.data(), fallback.size()}, &out.list, &kAllocator));
+            return out.text();
+        },
+        "name"_a, "fallback"_a);
+    m.def(
+        "option_f64",
+        [](std::string_view name, double fallback) {
+            double out{};
+            check(vernon_engine_v0_option_f64(VhStrArg{name.data(), name.size()}, fallback, &out));
+            return out;
+        },
+        "name"_a, "fallback"_a);
+    m.def(
+        "option_i32",
+        [](std::string_view name, int32_t fallback) {
+            int32_t out{};
+            check(vernon_engine_v0_option_i32(VhStrArg{name.data(), name.size()}, fallback, &out));
+            return out;
+        },
+        "name"_a, "fallback"_a);
+    m.def(
+        "option_flag",
+        [](std::string_view name) {
+            bool out{};
+            check(vernon_engine_v0_option_flag(VhStrArg{name.data(), name.size()}, &out));
+            return out;
+        },
+        "name"_a);
+    world_class.def("destroy", [](VernonEngineWorld &world) {
+        int32_t status = vernon_engine_v0_world_destroy(world);
+        if (status == 0) {
+            world.bits = 0;
+        }
+        check(status);
+    });
+    viewport_class.def("destroy", [](VernonEngineViewport &viewport) {
+        int32_t status = vernon_engine_v0_viewport_destroy(viewport);
+        if (status == 0) {
+            viewport.bits = 0;
+        }
+        check(status);
+    });
+    viewport_class.def(
+        "resize",
+        [](const VernonEngineViewport &viewport, const VernonEngineExtent &extent) {
+            check(vernon_engine_v0_viewport_resize(viewport, &extent));
+        },
+        "extent"_a);
+    viewport_class.def(
+        "set_look",
+        [](const VernonEngineViewport &viewport, const VernonEngineViewportLook &look) {
+            check(vernon_engine_v0_viewport_set_look(viewport, &look));
+        },
+        "look"_a);
+    viewport_class.def("extent", [](const VernonEngineViewport &viewport) {
+        VernonEngineExtent out{};
+        check(vernon_engine_v0_viewport_extent(viewport, &out));
+        return out;
+    });
+    viewport_class.def(
+        "render",
+        [](const VernonEngineViewport &viewport, const VernonEngineEntity &camera) {
+            check(vernon_engine_v0_viewport_render(viewport, camera));
+        },
+        "camera"_a);
+    viewport_class.def(
+        "pick",
+        [](const VernonEngineViewport &viewport, uint32_t column, uint32_t row) {
+            VernonEngineEntity out{};
+            check(vernon_engine_v0_viewport_pick(viewport, column, row, &out));
+            return out;
+        },
+        "column"_a, "row"_a);
+    viewport_class.def(
+        "capture",
+        [](const VernonEngineViewport &viewport, std::string_view path) {
+            check(vernon_engine_v0_viewport_capture(viewport, VhStrArg{path.data(), path.size()}));
+        },
+        "path"_a);
+    terrain_class.def("destroy", [](VernonEngineTerrain &terrain) {
+        int32_t status = vernon_engine_v0_terrain_destroy(terrain);
+        if (status == 0) {
+            terrain.bits = 0;
+        }
+        check(status);
+    });
+    terrain_class.def(
+        "update",
+        [](const VernonEngineTerrain &terrain, const VernonEngineEntity &camera, const VernonEngineExtent &extent) {
+            check(vernon_engine_v0_terrain_update(terrain, camera, &extent));
+        },
+        "camera"_a, "extent"_a);
+    terrain_class.def(
+        "ground_height",
+        [](const VernonEngineTerrain &terrain, double east, double north) {
+            double out{};
+            check(vernon_engine_v0_terrain_ground_height(terrain, east, north, &out));
+            return out;
+        },
+        "east"_a, "north"_a);
+    terrain_class.def(
+        "surface_height",
+        [](const VernonEngineTerrain &terrain, double east, double north, double below) {
+            double out{};
+            check(vernon_engine_v0_terrain_surface_height(terrain, east, north, below, &out));
+            return out;
+        },
+        "east"_a, "north"_a, "below"_a);
+    animator_class.def("destroy", [](VernonEngineAnimator &animator) {
+        int32_t status = vernon_engine_v0_animator_destroy(animator);
+        if (status == 0) {
+            animator.bits = 0;
+        }
+        check(status);
+    });
+    animator_class.def(
+        "clip_duration",
+        [](const VernonEngineAnimator &animator, std::string_view name) {
+            double out{};
+            check(vernon_engine_v0_animator_clip_duration(animator, VhStrArg{name.data(), name.size()}, &out));
+            return out;
+        },
+        "name"_a);
+    animator_class.def(
+        "play",
+        [](const VernonEngineAnimator &animator, std::string_view name, bool loop) {
+            check(vernon_engine_v0_animator_play(animator, VhStrArg{name.data(), name.size()}, loop));
+        },
+        "name"_a, "loop"_a);
+    animator_class.def(
+        "update",
+        [](const VernonEngineAnimator &animator, double seconds) {
+            check(vernon_engine_v0_animator_update(animator, seconds));
+        },
+        "seconds"_a);
+    application_class.def("destroy", [](VernonEngineApplication &application) {
+        int32_t status = vernon_engine_v0_application_destroy(application);
+        if (status == 0) {
+            application.bits = 0;
+        }
+        check(status);
+    });
+    application_class.def("update", [](const VernonEngineApplication &application) {
+        check(vernon_engine_v0_application_update(application));
+    });
+    application_class.def("run", [](const VernonEngineApplication &application) {
+        check(vernon_engine_v0_application_run(application));
+    });
+    application_class.def("should_close", [](const VernonEngineApplication &application) {
+        bool out{};
+        check(vernon_engine_v0_application_should_close(application, &out));
+        return out;
+    });
+    application_class.def(
+        "set_frame_step",
+        [](const VernonEngineApplication &application, double step) {
+            check(vernon_engine_v0_application_set_frame_step(application, step));
+        },
+        "step"_a);
+    application_class.def(
+        "open_window",
+        [](const VernonEngineApplication &application, std::string_view title, uint32_t width, uint32_t height,
+           bool vsync) {
+            check(vernon_engine_v0_application_open_window(application, VhStrArg{title.data(), title.size()}, width,
+                                                           height, vsync));
+        },
+        "title"_a, "width"_a, "height"_a, "vsync"_a);
+    ui_class.def("end", [](const VernonEngineUi &ui) { check(vernon_engine_v0_ui_end(ui)); });
+    ui_class.def(
+        "window",
+        [](const VernonEngineUi &ui, std::string_view title, const VernonEngineWindowOptions &options) {
+            bool out{};
+            check(vernon_engine_v0_ui_window(ui, VhStrArg{title.data(), title.size()}, &options, &out));
+            return out;
+        },
+        "title"_a, "options"_a);
+    ui_class.def(
+        "text",
+        [](const VernonEngineUi &ui, std::string_view text) {
+            check(vernon_engine_v0_ui_text(ui, VhStrArg{text.data(), text.size()}));
+        },
+        "text"_a);
+    ui_class.def(
+        "viewport",
+        [](const VernonEngineUi &ui, std::string_view key, const VernonEngineViewport &viewport,
+           std::string_view overlay) {
+            check(vernon_engine_v0_ui_viewport(ui, VhStrArg{key.data(), key.size()}, viewport,
+                                               VhStrArg{overlay.data(), overlay.size()}));
+        },
+        "key"_a, "viewport"_a, "overlay"_a);
+    ui_class.def("fps", [](const VernonEngineUi &ui) {
+        double out{};
+        check(vernon_engine_v0_ui_fps(ui, &out));
+        return out;
+    });
+    world_class.def_static("create", []() {
+        VernonEngineWorld out{};
+        check(vernon_engine_v0_world_create(&out));
+        return OwnedWorld(out.bits);
+    });
+    viewport_class.def_static(
+        "create",
         [](const VernonEngineWorld &world, const VernonEngineExtent &extent, std::string_view sky) {
             VernonEngineViewport out{};
             check(vernon_engine_v0_viewport_create(world, &extent, VhStrArg{sky.data(), sky.size()}, &out));
             return OwnedViewport(out.bits);
         },
         "world"_a, "extent"_a, "sky"_a, nb::keep_alive<0, 1>());
-    m.def(
-        "viewport_destroy",
-        [](VernonEngineViewport &viewport) {
-            int32_t status = vernon_engine_v0_viewport_destroy(viewport);
-            if (status == 0) {
-                viewport.bits = 0;
-            }
-            check(status);
-        },
-        "viewport"_a);
-    m.def(
-        "viewport_resize",
-        [](const VernonEngineViewport &viewport, const VernonEngineExtent &extent) {
-            check(vernon_engine_v0_viewport_resize(viewport, &extent));
-        },
-        "viewport"_a, "extent"_a);
-    m.def(
-        "viewport_set_look",
-        [](const VernonEngineViewport &viewport, const VernonEngineViewportLook &look) {
-            check(vernon_engine_v0_viewport_set_look(viewport, &look));
-        },
-        "viewport"_a, "look"_a);
-    m.def(
-        "viewport_extent",
-        [](const VernonEngineViewport &viewport) {
-            VernonEngineExtent out{};
-            check(vernon_engine_v0_viewport_extent(viewport, &out));
-            return out;
-        },
-        "viewport"_a);
-    m.def(
-        "viewport_render",
-        [](const VernonEngineViewport &viewport, const VernonEngineEntity &camera) {
-            check(vernon_engine_v0_viewport_render(viewport, camera));
-        },
-        "viewport"_a, "camera"_a);
-    m.def(
-        "viewport_pick",
-        [](const VernonEngineViewport &viewport, uint32_t column, uint32_t row) {
-            VernonEngineEntity out{};
-            check(vernon_engine_v0_viewport_pick(viewport, column, row, &out));
-            return out;
-        },
-        "viewport"_a, "column"_a, "row"_a);
-    m.def(
-        "viewport_capture",
-        [](const VernonEngineViewport &viewport, std::string_view path) {
-            check(vernon_engine_v0_viewport_capture(viewport, VhStrArg{path.data(), path.size()}));
-        },
-        "viewport"_a, "path"_a);
-    m.def(
-        "terrain_create",
+    terrain_class.def_static(
+        "create",
         [](const VernonEngineWorld &world, const VernonEngineEntity &entity) {
             VernonEngineTerrain out{};
             check(vernon_engine_v0_terrain_create(world, entity, &out));
             return OwnedTerrain(out.bits);
         },
         "world"_a, "entity"_a, nb::keep_alive<0, 1>());
-    m.def(
-        "terrain_destroy",
-        [](VernonEngineTerrain &terrain) {
-            int32_t status = vernon_engine_v0_terrain_destroy(terrain);
-            if (status == 0) {
-                terrain.bits = 0;
-            }
-            check(status);
-        },
-        "terrain"_a);
-    m.def(
-        "terrain_update",
-        [](const VernonEngineTerrain &terrain, const VernonEngineEntity &camera, const VernonEngineExtent &extent) {
-            check(vernon_engine_v0_terrain_update(terrain, camera, &extent));
-        },
-        "terrain"_a, "camera"_a, "extent"_a);
-    m.def(
-        "terrain_ground_height",
-        [](const VernonEngineTerrain &terrain, double east, double north) {
-            double out{};
-            check(vernon_engine_v0_terrain_ground_height(terrain, east, north, &out));
-            return out;
-        },
-        "terrain"_a, "east"_a, "north"_a);
-    m.def(
-        "terrain_surface_height",
-        [](const VernonEngineTerrain &terrain, double east, double north, double below) {
-            double out{};
-            check(vernon_engine_v0_terrain_surface_height(terrain, east, north, below, &out));
-            return out;
-        },
-        "terrain"_a, "east"_a, "north"_a, "below"_a);
-    m.def(
-        "animator_create",
+    animator_class.def_static(
+        "create",
         [](const VernonEngineWorld &world, const VernonEngineEntity &instance) {
             VernonEngineAnimator out{};
             check(vernon_engine_v0_animator_create(world, instance, &out));
             return OwnedAnimator(out.bits);
         },
         "world"_a, "instance"_a, nb::keep_alive<0, 1>());
-    m.def(
-        "animator_destroy",
-        [](VernonEngineAnimator &animator) {
-            int32_t status = vernon_engine_v0_animator_destroy(animator);
-            if (status == 0) {
-                animator.bits = 0;
-            }
-            check(status);
-        },
-        "animator"_a);
-    m.def(
-        "animator_clip_duration",
-        [](const VernonEngineAnimator &animator, std::string_view name) {
-            double out{};
-            check(vernon_engine_v0_animator_clip_duration(animator, VhStrArg{name.data(), name.size()}, &out));
-            return out;
-        },
-        "animator"_a, "name"_a);
-    m.def(
-        "animator_play",
-        [](const VernonEngineAnimator &animator, std::string_view name, bool loop) {
-            check(vernon_engine_v0_animator_play(animator, VhStrArg{name.data(), name.size()}, loop));
-        },
-        "animator"_a, "name"_a, "loop"_a);
-    m.def(
-        "animator_update",
-        [](const VernonEngineAnimator &animator, double seconds) {
-            check(vernon_engine_v0_animator_update(animator, seconds));
-        },
-        "animator"_a, "seconds"_a);
+    application_class.def_static("create", []() {
+        VernonEngineApplication out{};
+        check(vernon_engine_v0_application_create(&out));
+        return OwnedApplication(out.bits);
+    });
 }
 
 #ifndef VERNON_ENGINE_NANOBIND_HOSTED

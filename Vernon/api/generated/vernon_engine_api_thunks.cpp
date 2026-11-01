@@ -56,6 +56,11 @@ vh::HandleTable<vernon::api::Animator> &animator_table() {
     return table;
 }
 
+vh::HandleTable<vernon::Application> &application_table() {
+    static vh::HandleTable<vernon::Application> table;
+    return table;
+}
+
 [[maybe_unused]] vh::Status release_viewport(uint64_t /*bits*/, std::unique_ptr<vernon::SceneViewport> object) {
     vh::Status status;
     vh::Status destroyed = vernon::api::impl::viewport_destroy(std::move(object));
@@ -100,6 +105,12 @@ vh::Status destroy_world_dependents(uint64_t bits) {
 [[maybe_unused]] vh::Status release_world(uint64_t bits, std::unique_ptr<vernon::world::World> object) {
     vh::Status status = destroy_world_dependents(bits);
     vh::Status destroyed = vernon::api::impl::world_destroy(std::move(object));
+    return status.ok() ? std::move(destroyed) : std::move(status);
+}
+
+[[maybe_unused]] vh::Status release_application(uint64_t /*bits*/, std::unique_ptr<vernon::Application> object) {
+    vh::Status status;
+    vh::Status destroyed = vernon::api::impl::application_destroy(std::move(object));
     return status.ok() ? std::move(destroyed) : std::move(status);
 }
 
@@ -288,37 +299,44 @@ const VhType type_7 = {sizeof(VhType),
                        nullptr,
                        nullptr,
                        0};
+const VhField type_8_fields[] = {
+    {sizeof(VhField), "time", &type_2, 0, nullptr, nullptr, 0},
+    {sizeof(VhField), "step", &type_2, 8, nullptr, nullptr, 0},
+    {sizeof(VhField), "real_time", &type_2, 16, nullptr, nullptr, 0},
+    {sizeof(VhField), "real_step", &type_2, 24, nullptr, nullptr, 0},
+};
 const VhType type_8 = {sizeof(VhType),
-                       6,
+                       10,
+                       8,
+                       32,
+                       "Clock",
+                       UINT64_C(0xa138d60730e3e46f),
+                       nullptr,
+                       nullptr,
+                       0,
                        4,
-                       4,
-                       "f32",
-                       UINT64_C(0xdd635018ff703544),
-                       nullptr,
-                       nullptr,
-                       0,
-                       0,
-                       nullptr,
+                       type_8_fields,
                        nullptr,
                        0,
                        nullptr,
-                       nullptr,
+                       "A schedule's time as a Host system's `run(self, world, clock)` sees\n    it, in seconds: time "
+                       "is the game time the current step brings the world\n    to and step its length; real_time and "
+                       "real_step are on the real clock,\n    which pausing and the time scale leave alone.",
                        nullptr,
                        0,
                        nullptr,
                        nullptr,
                        nullptr,
                        0};
-const uint32_t type_9_shape[] = {3};
 const VhType type_9 = {sizeof(VhType),
-                       9,
-                       4,
-                       12,
-                       "Tensor[f32, (3,)]",
-                       UINT64_C(0x7592629f5cbab1ed),
-                       &type_8,
-                       type_9_shape,
                        1,
+                       1,
+                       1,
+                       "bool",
+                       UINT64_C(0xcd2fd49bc6b014bd),
+                       nullptr,
+                       nullptr,
+                       0,
                        0,
                        nullptr,
                        nullptr,
@@ -332,21 +350,95 @@ const VhType type_9 = {sizeof(VhType),
                        nullptr,
                        0};
 const VhField type_10_fields[] = {
-    {sizeof(VhField), "exposure_compensation", &type_8, 0, "Stops added to the fixed exposure; positive brightens.",
+    {sizeof(VhField), "title_bar", &type_9, 0, nullptr, nullptr, 0},
+    {sizeof(VhField), "tab_bar", &type_9, 1, "Of a docked window: the tab bar of its dock node.", nullptr, 0},
+    {sizeof(VhField), "scrollbar", &type_9, 2, nullptr, nullptr, 0},
+    {sizeof(VhField), "menu_bar", &type_9, 3, nullptr, nullptr, 0},
+    {sizeof(VhField), "dock", &type_9, 4,
+     "Docks the window into the application's dock space the first time it\n    shows, unless a saved layout places "
+     "it.",
      nullptr, 0},
-    {sizeof(VhField), "bloom", &type_8, 4, "The bloom's share of the displayed color, in [0, 1].", nullptr, 0},
-    {sizeof(VhField), "contrast", &type_8, 8,
-     "The power the tone curve's output is raised to; 1 keeps it, and\n    higher deepens shadows and midtones.",
-     nullptr, 0},
-    {sizeof(VhField), "saturation", &type_8, 12, "Scales chroma after the tone curve; 1 keeps it.", nullptr, 0},
-    {sizeof(VhField), "fog_density", &type_8, 16, "Extinction per meter at fog_height; 0 disables the fog.", nullptr,
-     0},
-    {sizeof(VhField), "fog_falloff", &type_8, 20,
-     "Per meter: the density divides by e every 1 / fog_falloff meters\n    higher; positive.", nullptr, 0},
-    {sizeof(VhField), "fog_height", &type_8, 24, "Along fog_up, in world meters.", nullptr, 0},
-    {sizeof(VhField), "fog_up", &type_9, 28, "The world's up, along which the fog thins.", nullptr, 0},
 };
 const VhType type_10 = {sizeof(VhType),
+                        10,
+                        1,
+                        5,
+                        "WindowOptions",
+                        UINT64_C(0xa6e953939879c604),
+                        nullptr,
+                        nullptr,
+                        0,
+                        5,
+                        type_10_fields,
+                        nullptr,
+                        0,
+                        nullptr,
+                        "How Ui.window shows a window.",
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        nullptr,
+                        0};
+const VhType type_11 = {sizeof(VhType),
+                        6,
+                        4,
+                        4,
+                        "f32",
+                        UINT64_C(0xdd635018ff703544),
+                        nullptr,
+                        nullptr,
+                        0,
+                        0,
+                        nullptr,
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        nullptr,
+                        0};
+const uint32_t type_12_shape[] = {3};
+const VhType type_12 = {sizeof(VhType),
+                        9,
+                        4,
+                        12,
+                        "Tensor[f32, (3,)]",
+                        UINT64_C(0x7592629f5cbab1ed),
+                        &type_11,
+                        type_12_shape,
+                        1,
+                        0,
+                        nullptr,
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        nullptr,
+                        0};
+const VhField type_13_fields[] = {
+    {sizeof(VhField), "exposure_compensation", &type_11, 0, "Stops added to the fixed exposure; positive brightens.",
+     nullptr, 0},
+    {sizeof(VhField), "bloom", &type_11, 4, "The bloom's share of the displayed color, in [0, 1].", nullptr, 0},
+    {sizeof(VhField), "contrast", &type_11, 8,
+     "The power the tone curve's output is raised to; 1 keeps it, and\n    higher deepens shadows and midtones.",
+     nullptr, 0},
+    {sizeof(VhField), "saturation", &type_11, 12, "Scales chroma after the tone curve; 1 keeps it.", nullptr, 0},
+    {sizeof(VhField), "fog_density", &type_11, 16, "Extinction per meter at fog_height; 0 disables the fog.", nullptr,
+     0},
+    {sizeof(VhField), "fog_falloff", &type_11, 20,
+     "Per meter: the density divides by e every 1 / fog_falloff meters\n    higher; positive.", nullptr, 0},
+    {sizeof(VhField), "fog_height", &type_11, 24, "Along fog_up, in world meters.", nullptr, 0},
+    {sizeof(VhField), "fog_up", &type_12, 28, "The world's up, along which the fog thins.", nullptr, 0},
+};
+const VhType type_13 = {sizeof(VhType),
                         10,
                         4,
                         40,
@@ -356,7 +448,7 @@ const VhType type_10 = {sizeof(VhType),
                         nullptr,
                         0,
                         8,
-                        type_10_fields,
+                        type_13_fields,
                         nullptr,
                         0,
                         nullptr,
@@ -367,8 +459,8 @@ const VhType type_10 = {sizeof(VhType),
                         nullptr,
                         nullptr,
                         0};
-const VhMeta type_11_meta[] = {{"component", "\"vernon:Name\""}};
-const VhType type_11 = {sizeof(VhType),
+const VhMeta type_14_meta[] = {{"component", "\"vernon:Name\""}};
+const VhType type_14 = {sizeof(VhType),
                         10,
                         1,
                         1,
@@ -383,15 +475,15 @@ const VhType type_11 = {sizeof(VhType),
                         0,
                         nullptr,
                         "What a person calls the entity; not unique.",
-                        type_11_meta,
+                        type_14_meta,
                         1,
                         nullptr,
                         nullptr,
                         nullptr,
                         0};
-const VhMeta type_12_meta[] = {
+const VhMeta type_15_meta[] = {
     {"cpp", "\"vernon::world::Entity\""}, {"header", "\"world/entity.h\""}, {"convert", "\"convert\""}};
-const VhType type_12 = {sizeof(VhType),
+const VhType type_15 = {sizeof(VhType),
                         8,
                         8,
                         8,
@@ -406,17 +498,17 @@ const VhType type_12 = {sizeof(VhType),
                         0,
                         nullptr,
                         nullptr,
-                        type_12_meta,
+                        type_15_meta,
                         3,
                         nullptr,
                         nullptr,
                         nullptr,
                         0};
-const VhField type_13_fields[] = {
-    {sizeof(VhField), "owner", &type_12, 0, nullptr, nullptr, 0},
+const VhField type_16_fields[] = {
+    {sizeof(VhField), "owner", &type_15, 0, nullptr, nullptr, 0},
 };
-const VhMeta type_13_meta[] = {{"component", "\"vernon:OwnedBy\""}};
-const VhType type_13 = {sizeof(VhType),
+const VhMeta type_16_meta[] = {{"component", "\"vernon:OwnedBy\""}};
+const VhType type_16 = {sizeof(VhType),
                         10,
                         8,
                         8,
@@ -426,23 +518,23 @@ const VhType type_13 = {sizeof(VhType),
                         nullptr,
                         0,
                         1,
-                        type_13_fields,
+                        type_16_fields,
                         nullptr,
                         0,
                         nullptr,
                         "The entity is a part of owner and is destroyed with it.",
-                        type_13_meta,
+                        type_16_meta,
                         1,
                         nullptr,
                         nullptr,
                         nullptr,
                         0};
-const VhField type_14_fields[] = {
-    {sizeof(VhField), "parent", &type_12, 0, nullptr, nullptr, 0},
+const VhField type_17_fields[] = {
+    {sizeof(VhField), "parent", &type_15, 0, nullptr, nullptr, 0},
     {sizeof(VhField), "transform", &type_5, 8, nullptr, nullptr, 0},
 };
-const VhMeta type_14_meta[] = {{"component", "\"vernon:ParentFromLocal\""}};
-const VhType type_14 = {
+const VhMeta type_17_meta[] = {{"component", "\"vernon:ParentFromLocal\""}};
+const VhType type_17 = {
     sizeof(VhType),
     10,
     8,
@@ -453,23 +545,23 @@ const VhType type_14 = {
     nullptr,
     0,
     2,
-    type_14_fields,
+    type_17_fields,
     nullptr,
     0,
     nullptr,
     "Maps the entity's local space to its spatial parent's, or to world\n    space without a parent. Destroying the "
     "parent leaves the entity in world\n    space, where its parent last placed it.",
-    type_14_meta,
+    type_17_meta,
     1,
     nullptr,
     nullptr,
     nullptr,
     0};
-const VhField type_15_fields[] = {
+const VhField type_18_fields[] = {
     {sizeof(VhField), "transform", &type_5, 0, nullptr, nullptr, 0},
 };
-const VhMeta type_15_meta[] = {{"derived", "true"}};
-const VhType type_15 = {sizeof(VhType),
+const VhMeta type_18_meta[] = {{"derived", "true"}};
+const VhType type_18 = {sizeof(VhType),
                         10,
                         8,
                         208,
@@ -479,25 +571,25 @@ const VhType type_15 = {sizeof(VhType),
                         nullptr,
                         0,
                         1,
-                        type_15_fields,
+                        type_18_fields,
                         nullptr,
                         0,
                         nullptr,
                         "Maps the entity's local space to world space; an entity has one when\n    it and its spatial "
                         "parents have a ParentFromLocal.",
-                        type_15_meta,
+                        type_18_meta,
                         1,
                         nullptr,
                         nullptr,
                         nullptr,
                         0};
-const VhField type_16_fields[] = {
+const VhField type_19_fields[] = {
     {sizeof(VhField), "vertical_fov", &type_2, 0, "In radians.", nullptr, 0},
     {sizeof(VhField), "z_near", &type_2, 8, nullptr, nullptr, 0},
     {sizeof(VhField), "z_far", &type_2, 16, nullptr, nullptr, 0},
 };
-const VhMeta type_16_meta[] = {{"component", "\"vernon:CameraLens\""}};
-const VhType type_16 = {sizeof(VhType),
+const VhMeta type_19_meta[] = {{"component", "\"vernon:CameraLens\""}};
+const VhType type_19 = {sizeof(VhType),
                         10,
                         8,
                         24,
@@ -507,22 +599,22 @@ const VhType type_16 = {sizeof(VhType),
                         nullptr,
                         0,
                         3,
-                        type_16_fields,
+                        type_19_fields,
                         nullptr,
                         0,
                         nullptr,
                         "A perspective camera looking down local -Z with local +Y up.",
-                        type_16_meta,
+                        type_19_meta,
                         1,
                         nullptr,
                         nullptr,
                         nullptr,
                         0};
-const VhField type_17_fields[] = {
-    {sizeof(VhField), "radiance", &type_9, 0, nullptr, nullptr, 0},
+const VhField type_20_fields[] = {
+    {sizeof(VhField), "radiance", &type_12, 0, nullptr, nullptr, 0},
 };
-const VhMeta type_17_meta[] = {{"component", "\"vernon:Sunlight\""}};
-const VhType type_17 = {
+const VhMeta type_20_meta[] = {{"component", "\"vernon:Sunlight\""}};
+const VhType type_20 = {
     sizeof(VhType),
     10,
     4,
@@ -533,22 +625,22 @@ const VhType type_17 = {
     nullptr,
     0,
     1,
-    type_17_fields,
+    type_20_fields,
     nullptr,
     0,
     nullptr,
     "Light of radiance from infinitely far away along the entity's local\n    -Z. A frame draws one sun.",
-    type_17_meta,
+    type_20_meta,
     1,
     nullptr,
     nullptr,
     nullptr,
     0};
-const VhField type_18_fields[] = {
-    {sizeof(VhField), "mesh", &type_12, 0, nullptr, nullptr, 0},
+const VhField type_21_fields[] = {
+    {sizeof(VhField), "mesh", &type_15, 0, nullptr, nullptr, 0},
 };
-const VhMeta type_18_meta[] = {{"component", "\"vernon:MeshRenderer\""}};
-const VhType type_18 = {sizeof(VhType),
+const VhMeta type_21_meta[] = {{"component", "\"vernon:MeshRenderer\""}};
+const VhType type_21 = {sizeof(VhType),
                         10,
                         8,
                         8,
@@ -558,23 +650,23 @@ const VhType type_18 = {sizeof(VhType),
                         nullptr,
                         0,
                         1,
-                        type_18_fields,
+                        type_21_fields,
                         nullptr,
                         0,
                         nullptr,
                         "Draws the mesh record mesh where the entity's WorldFromLocal places\n    it, with a material "
                         "record per slot. An unplaced entity, or one whose\n    mesh is no record, draws nothing; a "
                         "slot without a material record draws\n    the default lit material.",
-                        type_18_meta,
+                        type_21_meta,
                         1,
                         nullptr,
                         nullptr,
                         nullptr,
                         0};
-const VhEnumerator type_19_enumerators[] = {{"plane", 0},    {"box", 1},   {"sphere", 2},
+const VhEnumerator type_22_enumerators[] = {{"plane", 0},    {"box", 1},   {"sphere", 2},
                                             {"cylinder", 3}, {"cone", 4},  {"capsule", 5},
                                             {"torus", 6},    {"arrow", 7}, {"double_arrow", 8}};
-const VhType type_19 = {sizeof(VhType),
+const VhType type_22 = {sizeof(VhType),
                         17,
                         4,
                         4,
@@ -593,13 +685,13 @@ const VhType type_19 = {sizeof(VhType),
                         0,
                         nullptr,
                         nullptr,
-                        type_19_enumerators,
+                        type_22_enumerators,
                         9};
-const VhField type_20_fields[] = {
-    {sizeof(VhField), "shape", &type_19, 0, nullptr, nullptr, 0},
+const VhField type_23_fields[] = {
+    {sizeof(VhField), "shape", &type_22, 0, nullptr, nullptr, 0},
 };
-const VhMeta type_20_meta[] = {{"component", "\"vernon:ProceduralMesh\""}};
-const VhType type_20 = {sizeof(VhType),
+const VhMeta type_23_meta[] = {{"component", "\"vernon:ProceduralMesh\""}};
+const VhType type_23 = {sizeof(VhType),
                         10,
                         4,
                         4,
@@ -609,20 +701,20 @@ const VhType type_20 = {sizeof(VhType),
                         nullptr,
                         0,
                         1,
-                        type_20_fields,
+                        type_23_fields,
                         nullptr,
                         0,
                         nullptr,
                         "What a mesh record's geometry is generated from; loading a scene\n    builds the geometry of "
                         "each record that has one. Setting it does not\n    rebuild the geometry.",
-                        type_20_meta,
+                        type_23_meta,
                         1,
                         nullptr,
                         nullptr,
                         nullptr,
                         0};
-const VhMeta type_21_meta[] = {{"component", "\"vernon:MeshInstances\""}};
-const VhType type_21 = {
+const VhMeta type_24_meta[] = {{"component", "\"vernon:MeshInstances\""}};
+const VhType type_24 = {
     sizeof(VhType),
     10,
     1,
@@ -639,39 +731,18 @@ const VhType type_21 = {
     nullptr,
     "Draws the entity's renderer once per transform, each relative to the\n    entity's WorldFromLocal, instead of "
     "once at it; no transforms draw\n    nothing. Every instance shares the renderer's materials.",
-    type_21_meta,
+    type_24_meta,
     1,
     nullptr,
     nullptr,
     nullptr,
     0};
-const VhType type_22 = {sizeof(VhType),
-                        1,
-                        1,
-                        1,
-                        "bool",
-                        UINT64_C(0xcd2fd49bc6b014bd),
-                        nullptr,
-                        nullptr,
-                        0,
-                        0,
-                        nullptr,
-                        nullptr,
-                        0,
-                        nullptr,
-                        nullptr,
-                        nullptr,
-                        0,
-                        nullptr,
-                        nullptr,
-                        nullptr,
-                        0};
-const VhField type_23_fields[] = {
+const VhField type_25_fields[] = {
     {sizeof(VhField), "scale", &type_2, 0, "Not negative.", nullptr, 0},
-    {sizeof(VhField), "paused", &type_22, 8, nullptr, nullptr, 0},
+    {sizeof(VhField), "paused", &type_9, 8, nullptr, nullptr, 0},
 };
-const VhMeta type_23_meta[] = {{"component", "\"vernon:TimeControl\""}};
-const VhType type_23 = {
+const VhMeta type_25_meta[] = {{"component", "\"vernon:TimeControl\""}};
+const VhType type_25 = {
     sizeof(VhType),
     10,
     8,
@@ -682,24 +753,24 @@ const VhType type_23 = {
     nullptr,
     0,
     2,
-    type_23_fields,
+    type_25_fields,
     nullptr,
     0,
     nullptr,
     "How the game clock of the schedule pointed at the entity follows the\n    real clock: by scale times the real "
     "step, or not at all while paused.\n    The schedule reads it at the start of each run.",
-    type_23_meta,
+    type_25_meta,
     1,
     nullptr,
     nullptr,
     nullptr,
     0};
-const VhField type_24_fields[] = {
-    {sizeof(VhField), "fixed_base", &type_22, 0, "Whether an imported URDF's base is fixed rather than free.", nullptr,
+const VhField type_26_fields[] = {
+    {sizeof(VhField), "fixed_base", &type_9, 0, "Whether an imported URDF's base is fixed rather than free.", nullptr,
      0},
 };
-const VhMeta type_24_meta[] = {{"component", "\"vernon:PrefabInstance\""}};
-const VhType type_24 = {sizeof(VhType),
+const VhMeta type_26_meta[] = {{"component", "\"vernon:PrefabInstance\""}};
+const VhType type_26 = {sizeof(VhType),
                         10,
                         1,
                         1,
@@ -709,20 +780,20 @@ const VhType type_24 = {sizeof(VhType),
                         nullptr,
                         0,
                         1,
-                        type_24_fields,
+                        type_26_fields,
                         nullptr,
                         0,
                         nullptr,
                         "Places a prefab: what spawning it made under the entity are its\n    parts, which a scene "
                         "file does not save but spawns again on loading,\n    keeping its edits to them. import_model "
                         "makes one; setting it spawns\n    nothing. Exactly one of asset and path is set.",
-                        type_24_meta,
+                        type_26_meta,
                         1,
                         nullptr,
                         nullptr,
                         nullptr,
                         0};
-const VhField type_25_fields[] = {
+const VhField type_27_fields[] = {
     {sizeof(VhField), "radius", &type_2, 0, "The sphere's radius in meters.", nullptr, 0},
     {sizeof(VhField), "lod_count", &type_6, 8, "How many levels of detail the tiles have.", nullptr, 0},
     {sizeof(VhField), "resolution_power", &type_6, 12, "A tile has 2 to this power cells along each side.", nullptr, 0},
@@ -730,8 +801,8 @@ const VhField type_25_fields[] = {
     {sizeof(VhField), "longitude", &type_2, 24, "The anchor's longitude in degrees.", nullptr, 0},
     {sizeof(VhField), "altitude", &type_2, 32, "The anchor's altitude in meters.", nullptr, 0},
 };
-const VhMeta type_25_meta[] = {{"component", "\"vernon:PlanetTerrain\""}};
-const VhType type_25 = {
+const VhMeta type_27_meta[] = {{"component", "\"vernon:PlanetTerrain\""}};
+const VhType type_27 = {
     sizeof(VhType),
     10,
     8,
@@ -742,25 +813,25 @@ const VhType type_25 = {
     nullptr,
     0,
     6,
-    type_25_fields,
+    type_27_fields,
     nullptr,
     0,
     nullptr,
     "Places a planet's terrain around an anchor in the entity's space,\n    the anchor's east-north-up frame in "
     "meters. A Terrain draws it; a scene\n    file saves only this, not the tiles.",
-    type_25_meta,
+    type_27_meta,
     1,
     nullptr,
     nullptr,
     nullptr,
     0};
-const VhField type_26_fields[] = {
+const VhField type_28_fields[] = {
     {sizeof(VhField), "length", &type_2, 0, "The square's side in meters.", nullptr, 0},
     {sizeof(VhField), "lod_count", &type_6, 8, "How many levels of detail the tiles have.", nullptr, 0},
     {sizeof(VhField), "resolution_power", &type_6, 12, "A tile has 2 to this power cells along each side.", nullptr, 0},
 };
-const VhMeta type_26_meta[] = {{"component", "\"vernon:Landscape\""}};
-const VhType type_26 = {sizeof(VhType),
+const VhMeta type_28_meta[] = {{"component", "\"vernon:Landscape\""}};
+const VhType type_28 = {sizeof(VhType),
                         10,
                         8,
                         16,
@@ -770,21 +841,21 @@ const VhType type_26 = {sizeof(VhType),
                         nullptr,
                         0,
                         3,
-                        type_26_fields,
+                        type_28_fields,
                         nullptr,
                         0,
                         nullptr,
                         "Places a flat square terrain on the xy plane of the entity's space,\n    centered on its "
                         "origin with +z up, in meters: the ground most games\n    stand on. A Terrain draws it; a "
                         "scene file saves only this, not the\n    tiles.",
-                        type_26_meta,
+                        type_28_meta,
                         1,
                         nullptr,
                         nullptr,
                         nullptr,
                         0};
-const VhMeta type_27_meta[] = {{"cpp", "\"vernon::world::World\""}, {"header", "\"world/world.h\""}};
-const VhType type_27 = {sizeof(VhType),
+const VhMeta type_29_meta[] = {{"cpp", "\"vernon::world::World\""}, {"header", "\"world/world.h\""}};
+const VhType type_29 = {sizeof(VhType),
                         8,
                         8,
                         8,
@@ -799,66 +870,20 @@ const VhType type_27 = {sizeof(VhType),
                         0,
                         nullptr,
                         nullptr,
-                        type_27_meta,
+                        type_29_meta,
                         2,
                         nullptr,
                         nullptr,
                         nullptr,
                         0};
-const VhMeta type_28_meta[] = {
+const VhMeta type_30_meta[] = {
     {"depends_on", "\"World\""}, {"cpp", "\"vernon::SceneViewport\""}, {"header", "\"scene/scene_viewport.h\""}};
-const VhType type_28 = {sizeof(VhType),
+const VhType type_30 = {sizeof(VhType),
                         8,
                         8,
                         8,
                         "Viewport",
                         UINT64_C(0xcc80c88ef992725f),
-                        nullptr,
-                        nullptr,
-                        0,
-                        0,
-                        nullptr,
-                        nullptr,
-                        0,
-                        nullptr,
-                        nullptr,
-                        type_28_meta,
-                        3,
-                        nullptr,
-                        nullptr,
-                        nullptr,
-                        0};
-const VhMeta type_29_meta[] = {
-    {"depends_on", "\"World\""}, {"cpp", "\"vernon::Terrain\""}, {"header", "\"terrain/terrain.h\""}};
-const VhType type_29 = {sizeof(VhType),
-                        8,
-                        8,
-                        8,
-                        "Terrain",
-                        UINT64_C(0x0176a2c776f9fd92),
-                        nullptr,
-                        nullptr,
-                        0,
-                        0,
-                        nullptr,
-                        nullptr,
-                        0,
-                        nullptr,
-                        nullptr,
-                        type_29_meta,
-                        3,
-                        nullptr,
-                        nullptr,
-                        nullptr,
-                        0};
-const VhMeta type_30_meta[] = {
-    {"depends_on", "\"World\""}, {"cpp", "\"vernon::api::Animator\""}, {"header", "\"api/animator.h\""}};
-const VhType type_30 = {sizeof(VhType),
-                        8,
-                        8,
-                        8,
-                        "Animator",
-                        UINT64_C(0xa2512d6f27072c68),
                         nullptr,
                         nullptr,
                         0,
@@ -874,12 +899,314 @@ const VhType type_30 = {sizeof(VhType),
                         nullptr,
                         nullptr,
                         0};
-const VhType *const listed_types[] = {&type_1,  &type_5,  &type_7,  &type_10, &type_11, &type_12, &type_13, &type_14,
-                                      &type_15, &type_16, &type_17, &type_18, &type_19, &type_20, &type_21, &type_23,
-                                      &type_24, &type_25, &type_26, &type_27, &type_28, &type_29, &type_30};
-constexpr uint32_t listed_type_count = 23;
+const VhMeta type_31_meta[] = {
+    {"depends_on", "\"World\""}, {"cpp", "\"vernon::Terrain\""}, {"header", "\"terrain/terrain.h\""}};
+const VhType type_31 = {sizeof(VhType),
+                        8,
+                        8,
+                        8,
+                        "Terrain",
+                        UINT64_C(0x0176a2c776f9fd92),
+                        nullptr,
+                        nullptr,
+                        0,
+                        0,
+                        nullptr,
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        type_31_meta,
+                        3,
+                        nullptr,
+                        nullptr,
+                        nullptr,
+                        0};
+const VhMeta type_32_meta[] = {
+    {"depends_on", "\"World\""}, {"cpp", "\"vernon::api::Animator\""}, {"header", "\"api/animator.h\""}};
+const VhType type_32 = {sizeof(VhType),
+                        8,
+                        8,
+                        8,
+                        "Animator",
+                        UINT64_C(0xa2512d6f27072c68),
+                        nullptr,
+                        nullptr,
+                        0,
+                        0,
+                        nullptr,
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        type_32_meta,
+                        3,
+                        nullptr,
+                        nullptr,
+                        nullptr,
+                        0};
+const VhMeta type_33_meta[] = {{"cpp", "\"vernon::Application\""}, {"header", "\"app/ui/application.h\""}};
+const VhType type_33 = {sizeof(VhType),
+                        8,
+                        8,
+                        8,
+                        "Application",
+                        UINT64_C(0x2b6ec5685db89a71),
+                        nullptr,
+                        nullptr,
+                        0,
+                        0,
+                        nullptr,
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        type_33_meta,
+                        2,
+                        nullptr,
+                        nullptr,
+                        nullptr,
+                        0};
+const VhType type_34 = {sizeof(VhType),
+                        8,
+                        8,
+                        8,
+                        "Ui",
+                        UINT64_C(0xd8f68577636229e7),
+                        nullptr,
+                        nullptr,
+                        0,
+                        0,
+                        nullptr,
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        nullptr,
+                        0};
+const VhEnumerator type_35_enumerators[] = {{"tab", 512},
+                                            {"left_arrow", 513},
+                                            {"right_arrow", 514},
+                                            {"up_arrow", 515},
+                                            {"down_arrow", 516},
+                                            {"page_up", 517},
+                                            {"page_down", 518},
+                                            {"home", 519},
+                                            {"end", 520},
+                                            {"insert", 521},
+                                            {"delete", 522},
+                                            {"backspace", 523},
+                                            {"space", 524},
+                                            {"enter", 525},
+                                            {"escape", 526},
+                                            {"left_ctrl", 527},
+                                            {"left_shift", 528},
+                                            {"left_alt", 529},
+                                            {"left_super", 530},
+                                            {"right_ctrl", 531},
+                                            {"right_shift", 532},
+                                            {"right_alt", 533},
+                                            {"right_super", 534},
+                                            {"menu", 535},
+                                            {"digit_0", 536},
+                                            {"digit_1", 537},
+                                            {"digit_2", 538},
+                                            {"digit_3", 539},
+                                            {"digit_4", 540},
+                                            {"digit_5", 541},
+                                            {"digit_6", 542},
+                                            {"digit_7", 543},
+                                            {"digit_8", 544},
+                                            {"digit_9", 545},
+                                            {"a", 546},
+                                            {"b", 547},
+                                            {"c", 548},
+                                            {"d", 549},
+                                            {"e", 550},
+                                            {"f", 551},
+                                            {"g", 552},
+                                            {"h", 553},
+                                            {"i", 554},
+                                            {"j", 555},
+                                            {"k", 556},
+                                            {"l", 557},
+                                            {"m", 558},
+                                            {"n", 559},
+                                            {"o", 560},
+                                            {"p", 561},
+                                            {"q", 562},
+                                            {"r", 563},
+                                            {"s", 564},
+                                            {"t", 565},
+                                            {"u", 566},
+                                            {"v", 567},
+                                            {"w", 568},
+                                            {"x", 569},
+                                            {"y", 570},
+                                            {"z", 571},
+                                            {"f1", 572},
+                                            {"f2", 573},
+                                            {"f3", 574},
+                                            {"f4", 575},
+                                            {"f5", 576},
+                                            {"f6", 577},
+                                            {"f7", 578},
+                                            {"f8", 579},
+                                            {"f9", 580},
+                                            {"f10", 581},
+                                            {"f11", 582},
+                                            {"f12", 583},
+                                            {"f13", 584},
+                                            {"f14", 585},
+                                            {"f15", 586},
+                                            {"f16", 587},
+                                            {"f17", 588},
+                                            {"f18", 589},
+                                            {"f19", 590},
+                                            {"f20", 591},
+                                            {"f21", 592},
+                                            {"f22", 593},
+                                            {"f23", 594},
+                                            {"f24", 595},
+                                            {"apostrophe", 596},
+                                            {"comma", 597},
+                                            {"minus", 598},
+                                            {"period", 599},
+                                            {"slash", 600},
+                                            {"semicolon", 601},
+                                            {"equal", 602},
+                                            {"left_bracket", 603},
+                                            {"backslash", 604},
+                                            {"right_bracket", 605},
+                                            {"grave_accent", 606},
+                                            {"caps_lock", 607},
+                                            {"scroll_lock", 608},
+                                            {"num_lock", 609},
+                                            {"print_screen", 610},
+                                            {"pause", 611},
+                                            {"keypad_0", 612},
+                                            {"keypad_1", 613},
+                                            {"keypad_2", 614},
+                                            {"keypad_3", 615},
+                                            {"keypad_4", 616},
+                                            {"keypad_5", 617},
+                                            {"keypad_6", 618},
+                                            {"keypad_7", 619},
+                                            {"keypad_8", 620},
+                                            {"keypad_9", 621},
+                                            {"keypad_decimal", 622},
+                                            {"keypad_divide", 623},
+                                            {"keypad_multiply", 624},
+                                            {"keypad_subtract", 625},
+                                            {"keypad_add", 626},
+                                            {"keypad_enter", 627},
+                                            {"keypad_equal", 628},
+                                            {"app_back", 629},
+                                            {"app_forward", 630}};
+const VhType type_35 = {sizeof(VhType),
+                        17,
+                        4,
+                        4,
+                        "Key",
+                        UINT64_C(0x20dae8f813a21cb2),
+                        &type_0,
+                        nullptr,
+                        0,
+                        0,
+                        nullptr,
+                        nullptr,
+                        0,
+                        nullptr,
+                        "A keyboard key, as viewport input reports it.",
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        type_35_enumerators,
+                        119};
+const VhEnumerator type_36_enumerators[] = {{"left", 0}, {"right", 1}, {"middle", 2}};
+const VhType type_36 = {sizeof(VhType),
+                        17,
+                        4,
+                        4,
+                        "MouseButton",
+                        UINT64_C(0x9b09481923361b31),
+                        &type_0,
+                        nullptr,
+                        0,
+                        0,
+                        nullptr,
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        type_36_enumerators,
+                        3};
+const VhType *const listed_types[] = {&type_1,  &type_5,  &type_7,  &type_8,  &type_10, &type_13, &type_14, &type_15,
+                                      &type_16, &type_17, &type_18, &type_19, &type_20, &type_21, &type_22, &type_23,
+                                      &type_24, &type_25, &type_26, &type_27, &type_28, &type_29, &type_30, &type_31,
+                                      &type_32, &type_33, &type_34, &type_35, &type_36};
+constexpr uint32_t listed_type_count = 29;
 
 // What each thunk's effect check is asked about.
+const VhCall call_world_create = {sizeof(VhCall), 3, "vernon_engine_v0_world_create", nullptr, nullptr, 0};
+const VhMeta call_world_destroy_meta[] = {{"destroys", "\"world\""}};
+const VhCall call_world_destroy = {sizeof(VhCall),          3, "vernon_engine_v0_world_destroy", nullptr,
+                                   call_world_destroy_meta, 1};
+const VhCall call_viewport_create = {sizeof(VhCall), 3, "vernon_engine_v0_viewport_create", nullptr, nullptr, 0};
+const VhMeta call_viewport_destroy_meta[] = {{"destroys", "\"viewport\""}};
+const VhCall call_viewport_destroy = {
+    sizeof(VhCall), 3, "vernon_engine_v0_viewport_destroy", nullptr, call_viewport_destroy_meta, 1};
+const VhCall call_viewport_resize = {sizeof(VhCall), 3, "vernon_engine_v0_viewport_resize", nullptr, nullptr, 0};
+const VhCall call_viewport_set_look = {sizeof(VhCall), 3, "vernon_engine_v0_viewport_set_look", nullptr, nullptr, 0};
+const VhCall call_viewport_extent = {sizeof(VhCall), 1, "vernon_engine_v0_viewport_extent", nullptr, nullptr, 0};
+const VhCall call_viewport_render = {sizeof(VhCall), 3, "vernon_engine_v0_viewport_render", nullptr, nullptr, 0};
+const VhCall call_viewport_pick = {sizeof(VhCall), 3, "vernon_engine_v0_viewport_pick", nullptr, nullptr, 0};
+const VhCall call_viewport_capture = {sizeof(VhCall), 3, "vernon_engine_v0_viewport_capture", nullptr, nullptr, 0};
+const VhCall call_terrain_create = {sizeof(VhCall), 2, "vernon_engine_v0_terrain_create", nullptr, nullptr, 0};
+const VhMeta call_terrain_destroy_meta[] = {{"destroys", "\"terrain\""}};
+const VhCall call_terrain_destroy = {
+    sizeof(VhCall), 3, "vernon_engine_v0_terrain_destroy", nullptr, call_terrain_destroy_meta, 1};
+const VhCall call_terrain_update = {sizeof(VhCall), 2, "vernon_engine_v0_terrain_update", nullptr, nullptr, 0};
+const VhCall call_terrain_ground_height = {sizeof(VhCall), 1,       "vernon_engine_v0_terrain_ground_height",
+                                           nullptr,        nullptr, 0};
+const VhCall call_terrain_surface_height = {sizeof(VhCall), 1,       "vernon_engine_v0_terrain_surface_height",
+                                            nullptr,        nullptr, 0};
+const VhCall call_animator_create = {sizeof(VhCall), 3, "vernon_engine_v0_animator_create", nullptr, nullptr, 0};
+const VhMeta call_animator_destroy_meta[] = {{"destroys", "\"animator\""}};
+const VhCall call_animator_destroy = {
+    sizeof(VhCall), 3, "vernon_engine_v0_animator_destroy", nullptr, call_animator_destroy_meta, 1};
+const VhCall call_animator_clip_duration = {sizeof(VhCall), 1,       "vernon_engine_v0_animator_clip_duration",
+                                            nullptr,        nullptr, 0};
+const VhCall call_animator_play = {sizeof(VhCall), 2, "vernon_engine_v0_animator_play", nullptr, nullptr, 0};
+const VhCall call_animator_update = {sizeof(VhCall), 2, "vernon_engine_v0_animator_update", nullptr, nullptr, 0};
+const VhCall call_application_create = {sizeof(VhCall), 3, "vernon_engine_v0_application_create", nullptr, nullptr, 0};
+const VhMeta call_application_destroy_meta[] = {{"destroys", "\"application\""}};
+const VhCall call_application_destroy = {
+    sizeof(VhCall), 3, "vernon_engine_v0_application_destroy", nullptr, call_application_destroy_meta, 1};
+const VhCall call_application_update = {sizeof(VhCall), 3, "vernon_engine_v0_application_update", nullptr, nullptr, 0};
+const VhCall call_application_run = {sizeof(VhCall), 3, "vernon_engine_v0_application_run", nullptr, nullptr, 0};
+const VhCall call_application_should_close = {sizeof(VhCall), 1,       "vernon_engine_v0_application_should_close",
+                                              nullptr,        nullptr, 0};
+const VhCall call_application_set_frame_step = {sizeof(VhCall), 2,       "vernon_engine_v0_application_set_frame_step",
+                                                nullptr,        nullptr, 0};
+const VhCall call_application_open_window = {sizeof(VhCall), 3,       "vernon_engine_v0_application_open_window",
+                                             nullptr,        nullptr, 0};
+const VhCall call_application_add_system = {sizeof(VhCall), 3,       "vernon_engine_v0_application_add_system",
+                                            nullptr,        nullptr, 0};
+const VhCall call_ui_end = {sizeof(VhCall), 3, "vernon_engine_v0_ui_end", nullptr, nullptr, 0};
+const VhCall call_ui_window = {sizeof(VhCall), 3, "vernon_engine_v0_ui_window", nullptr, nullptr, 0};
+const VhCall call_ui_text = {sizeof(VhCall), 3, "vernon_engine_v0_ui_text", nullptr, nullptr, 0};
+const VhCall call_ui_viewport = {sizeof(VhCall), 3, "vernon_engine_v0_ui_viewport", nullptr, nullptr, 0};
+const VhCall call_ui_fps = {sizeof(VhCall), 1, "vernon_engine_v0_ui_fps", nullptr, nullptr, 0};
 const VhMeta call_name_get_value_meta[] = {{"accesses", "\"Name\""}};
 const VhCall call_name_get_value = {sizeof(VhCall),           1, "vernon_engine_v0_name_get_value", nullptr,
                                     call_name_get_value_meta, 1};
@@ -967,11 +1294,8 @@ const VhCall call_landscape_set_props = {
 const VhCall call_component_get = {sizeof(VhCall), 1, "vernon_engine_v0_component_get", nullptr, nullptr, 0};
 const VhCall call_component_set = {sizeof(VhCall), 2, "vernon_engine_v0_component_set", nullptr, nullptr, 0};
 const VhCall call_component_has = {sizeof(VhCall), 1, "vernon_engine_v0_component_has", nullptr, nullptr, 0};
+const VhCall call_component_entities = {sizeof(VhCall), 1, "vernon_engine_v0_component_entities", nullptr, nullptr, 0};
 const VhCall call_component_remove = {sizeof(VhCall), 2, "vernon_engine_v0_component_remove", nullptr, nullptr, 0};
-const VhCall call_world_create = {sizeof(VhCall), 3, "vernon_engine_v0_world_create", nullptr, nullptr, 0};
-const VhMeta call_world_destroy_meta[] = {{"destroys", "\"world\""}};
-const VhCall call_world_destroy = {sizeof(VhCall),          3, "vernon_engine_v0_world_destroy", nullptr,
-                                   call_world_destroy_meta, 1};
 const VhCall call_entity_create = {sizeof(VhCall), 2, "vernon_engine_v0_entity_create", nullptr, nullptr, 0};
 const VhCall call_entity_destroy = {sizeof(VhCall), 2, "vernon_engine_v0_entity_destroy", nullptr, nullptr, 0};
 const VhCall call_entity_alive = {sizeof(VhCall), 1, "vernon_engine_v0_entity_alive", nullptr, nullptr, 0};
@@ -983,39 +1307,33 @@ const VhCall call_prefab_part = {sizeof(VhCall), 1, "vernon_engine_v0_prefab_par
 const VhCall call_material_override = {sizeof(VhCall), 2, "vernon_engine_v0_material_override", nullptr, nullptr, 0};
 const VhCall call_scene_save = {sizeof(VhCall), 3, "vernon_engine_v0_scene_save", nullptr, nullptr, 0};
 const VhCall call_scene_load = {sizeof(VhCall), 3, "vernon_engine_v0_scene_load", nullptr, nullptr, 0};
-const VhCall call_viewport_create = {sizeof(VhCall), 3, "vernon_engine_v0_viewport_create", nullptr, nullptr, 0};
-const VhMeta call_viewport_destroy_meta[] = {{"destroys", "\"viewport\""}};
-const VhCall call_viewport_destroy = {
-    sizeof(VhCall), 3, "vernon_engine_v0_viewport_destroy", nullptr, call_viewport_destroy_meta, 1};
-const VhCall call_viewport_resize = {sizeof(VhCall), 3, "vernon_engine_v0_viewport_resize", nullptr, nullptr, 0};
-const VhCall call_viewport_set_look = {sizeof(VhCall), 3, "vernon_engine_v0_viewport_set_look", nullptr, nullptr, 0};
-const VhCall call_viewport_extent = {sizeof(VhCall), 1, "vernon_engine_v0_viewport_extent", nullptr, nullptr, 0};
-const VhCall call_viewport_render = {sizeof(VhCall), 3, "vernon_engine_v0_viewport_render", nullptr, nullptr, 0};
-const VhCall call_viewport_pick = {sizeof(VhCall), 3, "vernon_engine_v0_viewport_pick", nullptr, nullptr, 0};
-const VhCall call_viewport_capture = {sizeof(VhCall), 3, "vernon_engine_v0_viewport_capture", nullptr, nullptr, 0};
-const VhCall call_terrain_create = {sizeof(VhCall), 2, "vernon_engine_v0_terrain_create", nullptr, nullptr, 0};
-const VhMeta call_terrain_destroy_meta[] = {{"destroys", "\"terrain\""}};
-const VhCall call_terrain_destroy = {
-    sizeof(VhCall), 3, "vernon_engine_v0_terrain_destroy", nullptr, call_terrain_destroy_meta, 1};
-const VhCall call_terrain_update = {sizeof(VhCall), 2, "vernon_engine_v0_terrain_update", nullptr, nullptr, 0};
-const VhCall call_terrain_ground_height = {sizeof(VhCall), 1,       "vernon_engine_v0_terrain_ground_height",
-                                           nullptr,        nullptr, 0};
-const VhCall call_terrain_surface_height = {sizeof(VhCall), 1,       "vernon_engine_v0_terrain_surface_height",
-                                            nullptr,        nullptr, 0};
-const VhCall call_animator_create = {sizeof(VhCall), 3, "vernon_engine_v0_animator_create", nullptr, nullptr, 0};
-const VhMeta call_animator_destroy_meta[] = {{"destroys", "\"animator\""}};
-const VhCall call_animator_destroy = {
-    sizeof(VhCall), 3, "vernon_engine_v0_animator_destroy", nullptr, call_animator_destroy_meta, 1};
-const VhCall call_animator_clip_duration = {sizeof(VhCall), 1,       "vernon_engine_v0_animator_clip_duration",
-                                            nullptr,        nullptr, 0};
-const VhCall call_animator_play = {sizeof(VhCall), 2, "vernon_engine_v0_animator_play", nullptr, nullptr, 0};
-const VhCall call_animator_update = {sizeof(VhCall), 2, "vernon_engine_v0_animator_update", nullptr, nullptr, 0};
+const VhMeta call_input_key_held_meta[] = {{"events", "\"ViewportInput\""}};
+const VhCall call_input_key_held = {sizeof(VhCall),           1, "vernon_engine_v0_input_key_held", nullptr,
+                                    call_input_key_held_meta, 1};
+const VhMeta call_input_key_pressed_meta[] = {{"events", "\"ViewportInput\""}};
+const VhCall call_input_key_pressed = {
+    sizeof(VhCall), 1, "vernon_engine_v0_input_key_pressed", nullptr, call_input_key_pressed_meta, 1};
+const VhMeta call_input_drag_meta[] = {{"events", "\"ViewportInput\""}};
+const VhCall call_input_drag = {sizeof(VhCall), 1, "vernon_engine_v0_input_drag", nullptr, call_input_drag_meta, 1};
+const VhMeta call_input_wheel_meta[] = {{"events", "\"ViewportInput\""}};
+const VhCall call_input_wheel = {sizeof(VhCall), 1, "vernon_engine_v0_input_wheel", nullptr, call_input_wheel_meta, 1};
+const VhMeta call_input_extent_meta[] = {{"events", "\"ViewportInput\""}};
+const VhCall call_input_extent = {sizeof(VhCall),         1, "vernon_engine_v0_input_extent", nullptr,
+                                  call_input_extent_meta, 1};
+const VhCall call_option_str = {sizeof(VhCall), 1, "vernon_engine_v0_option_str", nullptr, nullptr, 0};
+const VhCall call_option_f64 = {sizeof(VhCall), 1, "vernon_engine_v0_option_f64", nullptr, nullptr, 0};
+const VhCall call_option_i32 = {sizeof(VhCall), 1, "vernon_engine_v0_option_i32", nullptr, nullptr, 0};
+const VhCall call_option_flag = {sizeof(VhCall), 1, "vernon_engine_v0_option_flag", nullptr, nullptr, 0};
 
 } // namespace
 
 namespace vernon::api::impl::handles {
 
 vernon::world::World *find(VernonEngineWorld handle) { return world_table().find(handle.bits); }
+
+VernonEngineWorld handle_of(const vernon::world::World &object) {
+    return VernonEngineWorld{world_table().handle_of(&object)};
+}
 
 template <> vh::Status destroy_all<VernonEngineWorld>() {
     vh::Status status;
@@ -1030,6 +1348,10 @@ template <> vh::Status destroy_all<VernonEngineWorld>() {
 
 vernon::SceneViewport *find(VernonEngineViewport handle) { return viewport_table().find(handle.bits); }
 
+VernonEngineViewport handle_of(const vernon::SceneViewport &object) {
+    return VernonEngineViewport{viewport_table().handle_of(&object)};
+}
+
 template <> vh::Status destroy_all<VernonEngineViewport>() {
     vh::Status status;
     for (auto &taken : viewport_table().take_all()) {
@@ -1042,6 +1364,10 @@ template <> vh::Status destroy_all<VernonEngineViewport>() {
 }
 
 vernon::Terrain *find(VernonEngineTerrain handle) { return terrain_table().find(handle.bits); }
+
+VernonEngineTerrain handle_of(const vernon::Terrain &object) {
+    return VernonEngineTerrain{terrain_table().handle_of(&object)};
+}
 
 template <> vh::Status destroy_all<VernonEngineTerrain>() {
     vh::Status status;
@@ -1056,6 +1382,10 @@ template <> vh::Status destroy_all<VernonEngineTerrain>() {
 
 vernon::api::Animator *find(VernonEngineAnimator handle) { return animator_table().find(handle.bits); }
 
+VernonEngineAnimator handle_of(const vernon::api::Animator &object) {
+    return VernonEngineAnimator{animator_table().handle_of(&object)};
+}
+
 template <> vh::Status destroy_all<VernonEngineAnimator>() {
     vh::Status status;
     for (auto &taken : animator_table().take_all()) {
@@ -1067,7 +1397,562 @@ template <> vh::Status destroy_all<VernonEngineAnimator>() {
     return status;
 }
 
+vernon::Application *find(VernonEngineApplication handle) { return application_table().find(handle.bits); }
+
+VernonEngineApplication handle_of(const vernon::Application &object) {
+    return VernonEngineApplication{application_table().handle_of(&object)};
+}
+
+template <> vh::Status destroy_all<VernonEngineApplication>() {
+    vh::Status status;
+    for (auto &taken : application_table().take_all()) {
+        vh::Status released = release_application(taken.first, std::move(taken.second));
+        if (status.ok() && !released.ok()) {
+            status = std::move(released);
+        }
+    }
+    return status;
+}
+
 } // namespace vernon::api::impl::handles
+
+extern "C" int32_t vernon_engine_v0_world_create(VernonEngineWorld *out) {
+    return guard("vernon_engine_v0_world_create", [&]() -> int32_t {
+        if (vh::Status allowed = vernon::api::impl::allow(call_world_create); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::world_create();
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        if (returned.value() == nullptr) {
+            return fail(vh::kFailed, "vernon_engine_v0_world_create: the implementation returned no World");
+        }
+        out->bits = world_table().insert(std::move(returned.value()));
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_world_destroy(VernonEngineWorld world) {
+    return guard("vernon_engine_v0_world_destroy", [&]() -> int32_t {
+        vernon::world::World *world_found = world_table().find(world.bits);
+        if (world_found == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_world_destroy: world is not a live World");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_world_destroy, *world_found); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        std::unique_ptr<vernon::world::World> world_object = world_table().take(world.bits);
+        vh::Status dependents = destroy_world_dependents(world.bits);
+        vh::Status destroyed = vernon::api::impl::world_destroy(std::move(world_object));
+        return finish(dependents.ok() ? std::move(destroyed) : std::move(dependents));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_viewport_create(VernonEngineWorld world, const VernonEngineExtent *extent,
+                                                    VhStrArg sky, VernonEngineViewport *out) {
+    return guard("vernon_engine_v0_viewport_create", [&]() -> int32_t {
+        vernon::world::World *world_object = world_table().find(world.bits);
+        if (world_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_create: world is not a live World");
+        }
+        std::string_view sky_view(sky.data, static_cast<size_t>(sky.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_create, *world_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::viewport_create(*world_object, *extent, sky_view);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        if (returned.value() == nullptr) {
+            return fail(vh::kFailed, "vernon_engine_v0_viewport_create: the implementation returned no Viewport");
+        }
+        out->bits = viewport_table().insert(std::move(returned.value()), world.bits);
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_viewport_destroy(VernonEngineViewport viewport) {
+    return guard("vernon_engine_v0_viewport_destroy", [&]() -> int32_t {
+        vernon::SceneViewport *viewport_found = viewport_table().find(viewport.bits);
+        if (viewport_found == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_destroy: viewport is not a live Viewport");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_destroy, *viewport_found); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        std::unique_ptr<vernon::SceneViewport> viewport_object = viewport_table().take(viewport.bits);
+        return finish(vernon::api::impl::viewport_destroy(std::move(viewport_object)));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_viewport_resize(VernonEngineViewport viewport, const VernonEngineExtent *extent) {
+    return guard("vernon_engine_v0_viewport_resize", [&]() -> int32_t {
+        vernon::SceneViewport *viewport_object = viewport_table().find(viewport.bits);
+        if (viewport_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_resize: viewport is not a live Viewport");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_resize, *viewport_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(vernon::api::impl::viewport_resize(*viewport_object, *extent));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_viewport_set_look(VernonEngineViewport viewport,
+                                                      const VernonEngineViewportLook *look) {
+    return guard("vernon_engine_v0_viewport_set_look", [&]() -> int32_t {
+        vernon::SceneViewport *viewport_object = viewport_table().find(viewport.bits);
+        if (viewport_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_set_look: viewport is not a live Viewport");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_set_look, *viewport_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(vernon::api::impl::viewport_set_look(*viewport_object, *look));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_viewport_extent(VernonEngineViewport viewport, VernonEngineExtent *out) {
+    return guard("vernon_engine_v0_viewport_extent", [&]() -> int32_t {
+        vernon::SceneViewport *viewport_object = viewport_table().find(viewport.bits);
+        if (viewport_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_extent: viewport is not a live Viewport");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_extent, *viewport_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::viewport_extent(*viewport_object);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        *out = returned.value();
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_viewport_render(VernonEngineViewport viewport, VernonEngineEntity camera) {
+    return guard("vernon_engine_v0_viewport_render", [&]() -> int32_t {
+        vernon::SceneViewport *viewport_object = viewport_table().find(viewport.bits);
+        if (viewport_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_render: viewport is not a live Viewport");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_render, *viewport_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(vernon::api::impl::viewport_render(*viewport_object, vernon::api::impl::convert(camera)));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_viewport_pick(VernonEngineViewport viewport, uint32_t column, uint32_t row,
+                                                  VernonEngineEntity *out) {
+    return guard("vernon_engine_v0_viewport_pick", [&]() -> int32_t {
+        vernon::SceneViewport *viewport_object = viewport_table().find(viewport.bits);
+        if (viewport_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_pick: viewport is not a live Viewport");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_pick, *viewport_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::viewport_pick(*viewport_object, column, row);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        *out = vernon::api::impl::convert(returned.value());
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_viewport_capture(VernonEngineViewport viewport, VhStrArg path) {
+    return guard("vernon_engine_v0_viewport_capture", [&]() -> int32_t {
+        vernon::SceneViewport *viewport_object = viewport_table().find(viewport.bits);
+        if (viewport_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_capture: viewport is not a live Viewport");
+        }
+        std::string_view path_view(path.data, static_cast<size_t>(path.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_capture, *viewport_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(vernon::api::impl::viewport_capture(*viewport_object, path_view));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_terrain_create(VernonEngineWorld world, VernonEngineEntity entity,
+                                                   VernonEngineTerrain *out) {
+    return guard("vernon_engine_v0_terrain_create", [&]() -> int32_t {
+        vernon::world::World *world_object = world_table().find(world.bits);
+        if (world_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_terrain_create: world is not a live World");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_terrain_create, *world_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::terrain_create(*world_object, vernon::api::impl::convert(entity));
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        if (returned.value() == nullptr) {
+            return fail(vh::kFailed, "vernon_engine_v0_terrain_create: the implementation returned no Terrain");
+        }
+        out->bits = terrain_table().insert(std::move(returned.value()), world.bits);
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_terrain_destroy(VernonEngineTerrain terrain) {
+    return guard("vernon_engine_v0_terrain_destroy", [&]() -> int32_t {
+        vernon::Terrain *terrain_found = terrain_table().find(terrain.bits);
+        if (terrain_found == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_terrain_destroy: terrain is not a live Terrain");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_terrain_destroy, *terrain_found); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        std::unique_ptr<vernon::Terrain> terrain_object = terrain_table().take(terrain.bits);
+        return finish(vernon::api::impl::terrain_destroy(std::move(terrain_object)));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_terrain_update(VernonEngineTerrain terrain, VernonEngineEntity camera,
+                                                   const VernonEngineExtent *extent) {
+    return guard("vernon_engine_v0_terrain_update", [&]() -> int32_t {
+        vernon::Terrain *terrain_object = terrain_table().find(terrain.bits);
+        if (terrain_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_terrain_update: terrain is not a live Terrain");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_terrain_update, *terrain_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(vernon::api::impl::terrain_update(*terrain_object, vernon::api::impl::convert(camera), *extent));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_terrain_ground_height(VernonEngineTerrain terrain, double east, double north,
+                                                          double *out) {
+    return guard("vernon_engine_v0_terrain_ground_height", [&]() -> int32_t {
+        vernon::Terrain *terrain_object = terrain_table().find(terrain.bits);
+        if (terrain_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_terrain_ground_height: terrain is not a live Terrain");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_terrain_ground_height, *terrain_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::terrain_ground_height(*terrain_object, east, north);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        *out = returned.value();
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_terrain_surface_height(VernonEngineTerrain terrain, double east, double north,
+                                                           double below, double *out) {
+    return guard("vernon_engine_v0_terrain_surface_height", [&]() -> int32_t {
+        vernon::Terrain *terrain_object = terrain_table().find(terrain.bits);
+        if (terrain_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_terrain_surface_height: terrain is not a live Terrain");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_terrain_surface_height, *terrain_object);
+            !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::terrain_surface_height(*terrain_object, east, north, below);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        *out = returned.value();
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_animator_create(VernonEngineWorld world, VernonEngineEntity instance,
+                                                    VernonEngineAnimator *out) {
+    return guard("vernon_engine_v0_animator_create", [&]() -> int32_t {
+        vernon::world::World *world_object = world_table().find(world.bits);
+        if (world_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_animator_create: world is not a live World");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_animator_create, *world_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::animator_create(*world_object, vernon::api::impl::convert(instance));
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        if (returned.value() == nullptr) {
+            return fail(vh::kFailed, "vernon_engine_v0_animator_create: the implementation returned no Animator");
+        }
+        out->bits = animator_table().insert(std::move(returned.value()), world.bits);
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_animator_destroy(VernonEngineAnimator animator) {
+    return guard("vernon_engine_v0_animator_destroy", [&]() -> int32_t {
+        vernon::api::Animator *animator_found = animator_table().find(animator.bits);
+        if (animator_found == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_animator_destroy: animator is not a live Animator");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_animator_destroy, *animator_found); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        std::unique_ptr<vernon::api::Animator> animator_object = animator_table().take(animator.bits);
+        return finish(vernon::api::impl::animator_destroy(std::move(animator_object)));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_animator_clip_duration(VernonEngineAnimator animator, VhStrArg name, double *out) {
+    return guard("vernon_engine_v0_animator_clip_duration", [&]() -> int32_t {
+        vernon::api::Animator *animator_object = animator_table().find(animator.bits);
+        if (animator_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_animator_clip_duration: animator is not a live Animator");
+        }
+        std::string_view name_view(name.data, static_cast<size_t>(name.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_animator_clip_duration, *animator_object);
+            !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::animator_clip_duration(*animator_object, name_view);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        *out = returned.value();
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_animator_play(VernonEngineAnimator animator, VhStrArg name, bool loop) {
+    return guard("vernon_engine_v0_animator_play", [&]() -> int32_t {
+        vernon::api::Animator *animator_object = animator_table().find(animator.bits);
+        if (animator_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_animator_play: animator is not a live Animator");
+        }
+        std::string_view name_view(name.data, static_cast<size_t>(name.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_animator_play, *animator_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(vernon::api::impl::animator_play(*animator_object, name_view, loop));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_animator_update(VernonEngineAnimator animator, double seconds) {
+    return guard("vernon_engine_v0_animator_update", [&]() -> int32_t {
+        vernon::api::Animator *animator_object = animator_table().find(animator.bits);
+        if (animator_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_animator_update: animator is not a live Animator");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_animator_update, *animator_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(vernon::api::impl::animator_update(*animator_object, seconds));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_application_create(VernonEngineApplication *out) {
+    return guard("vernon_engine_v0_application_create", [&]() -> int32_t {
+        if (vh::Status allowed = vernon::api::impl::allow(call_application_create); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::application_create();
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        if (returned.value() == nullptr) {
+            return fail(vh::kFailed, "vernon_engine_v0_application_create: the implementation returned no Application");
+        }
+        out->bits = application_table().insert(std::move(returned.value()));
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_application_destroy(VernonEngineApplication application) {
+    return guard("vernon_engine_v0_application_destroy", [&]() -> int32_t {
+        vernon::Application *application_found = application_table().find(application.bits);
+        if (application_found == nullptr) {
+            return fail(vh::kInvalidHandle,
+                        "vernon_engine_v0_application_destroy: application is not a live Application");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_application_destroy, *application_found);
+            !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        std::unique_ptr<vernon::Application> application_object = application_table().take(application.bits);
+        return finish(vernon::api::impl::application_destroy(std::move(application_object)));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_application_update(VernonEngineApplication application) {
+    return guard("vernon_engine_v0_application_update", [&]() -> int32_t {
+        vernon::Application *application_object = application_table().find(application.bits);
+        if (application_object == nullptr) {
+            return fail(vh::kInvalidHandle,
+                        "vernon_engine_v0_application_update: application is not a live Application");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_application_update, *application_object);
+            !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(vernon::api::impl::application_update(*application_object));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_application_run(VernonEngineApplication application) {
+    return guard("vernon_engine_v0_application_run", [&]() -> int32_t {
+        vernon::Application *application_object = application_table().find(application.bits);
+        if (application_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_application_run: application is not a live Application");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_application_run, *application_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(vernon::api::impl::application_run(*application_object));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_application_should_close(VernonEngineApplication application, bool *out) {
+    return guard("vernon_engine_v0_application_should_close", [&]() -> int32_t {
+        vernon::Application *application_object = application_table().find(application.bits);
+        if (application_object == nullptr) {
+            return fail(vh::kInvalidHandle,
+                        "vernon_engine_v0_application_should_close: application is not a live Application");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_application_should_close, *application_object);
+            !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::application_should_close(*application_object);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        *out = returned.value();
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_application_set_frame_step(VernonEngineApplication application, double step) {
+    return guard("vernon_engine_v0_application_set_frame_step", [&]() -> int32_t {
+        vernon::Application *application_object = application_table().find(application.bits);
+        if (application_object == nullptr) {
+            return fail(vh::kInvalidHandle,
+                        "vernon_engine_v0_application_set_frame_step: application is not a live Application");
+        }
+        if (vh::Status allowed = vernon::api::impl::allow(call_application_set_frame_step, *application_object);
+            !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(vernon::api::impl::application_set_frame_step(*application_object, step));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_application_open_window(VernonEngineApplication application, VhStrArg title,
+                                                            uint32_t width, uint32_t height, bool vsync) {
+    return guard("vernon_engine_v0_application_open_window", [&]() -> int32_t {
+        vernon::Application *application_object = application_table().find(application.bits);
+        if (application_object == nullptr) {
+            return fail(vh::kInvalidHandle,
+                        "vernon_engine_v0_application_open_window: application is not a live Application");
+        }
+        std::string_view title_view(title.data, static_cast<size_t>(title.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_application_open_window, *application_object);
+            !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(
+            vernon::api::impl::application_open_window(*application_object, title_view, width, height, vsync));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_application_add_system(VernonEngineApplication application, VernonEngineWorld world,
+                                                           const VhType *type, void *system) {
+    return guard("vernon_engine_v0_application_add_system", [&]() -> int32_t {
+        if (type == nullptr) {
+            return fail(vh::kFailed, "vernon_engine_v0_application_add_system: type is a null VhType");
+        }
+        vh::Instance system_instance(*type, system);
+        vernon::Application *application_object = application_table().find(application.bits);
+        if (application_object == nullptr) {
+            return fail(vh::kInvalidHandle,
+                        "vernon_engine_v0_application_add_system: application is not a live Application");
+        }
+        vernon::world::World *world_object = world_table().find(world.bits);
+        if (world_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_application_add_system: world is not a live World");
+        }
+        VhCall call = call_application_add_system;
+        call.type = type;
+        if (vh::Status allowed = vernon::api::impl::allow(call, *application_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(
+            vernon::api::impl::application_add_system(*application_object, *world_object, std::move(system_instance)));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_ui_end(VernonEngineUi ui) {
+    return guard("vernon_engine_v0_ui_end", [&]() -> int32_t {
+        if (vh::Status allowed = vernon::api::impl::allow(call_ui_end); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(vernon::api::impl::ui_end(ui));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_ui_window(VernonEngineUi ui, VhStrArg title,
+                                              const VernonEngineWindowOptions *options, bool *out) {
+    return guard("vernon_engine_v0_ui_window", [&]() -> int32_t {
+        std::string_view title_view(title.data, static_cast<size_t>(title.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_ui_window); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::ui_window(ui, title_view, *options);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        *out = returned.value();
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_ui_text(VernonEngineUi ui, VhStrArg text) {
+    return guard("vernon_engine_v0_ui_text", [&]() -> int32_t {
+        std::string_view text_view(text.data, static_cast<size_t>(text.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_ui_text); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(vernon::api::impl::ui_text(ui, text_view));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_ui_viewport(VernonEngineUi ui, VhStrArg key, VernonEngineViewport viewport,
+                                                VhStrArg overlay) {
+    return guard("vernon_engine_v0_ui_viewport", [&]() -> int32_t {
+        std::string_view key_view(key.data, static_cast<size_t>(key.size));
+        vernon::SceneViewport *viewport_object = viewport_table().find(viewport.bits);
+        if (viewport_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_ui_viewport: viewport is not a live Viewport");
+        }
+        std::string_view overlay_view(overlay.data, static_cast<size_t>(overlay.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_ui_viewport, *viewport_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        return finish(vernon::api::impl::ui_viewport(ui, key_view, *viewport_object, overlay_view));
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_ui_fps(VernonEngineUi ui, double *out) {
+    return guard("vernon_engine_v0_ui_fps", [&]() -> int32_t {
+        if (vh::Status allowed = vernon::api::impl::allow(call_ui_fps); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::ui_fps(ui);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        *out = returned.value();
+        return 0;
+    });
+}
 
 extern "C" int32_t vernon_engine_v0_name_get_value(VernonEngineWorld world, VernonEngineEntity entity, VhList *out,
                                                    const VhAllocator *allocator) {
@@ -1544,6 +2429,38 @@ extern "C" int32_t vernon_engine_v0_component_has(VernonEngineWorld world, Verno
     });
 }
 
+extern "C" int32_t vernon_engine_v0_component_entities(VernonEngineWorld world, const VhType *type, VhList *out,
+                                                       const VhAllocator *allocator) {
+    return guard("vernon_engine_v0_component_entities", [&]() -> int32_t {
+        if (type == nullptr) {
+            return fail(vh::kFailed, "vernon_engine_v0_component_entities: type is a null VhType");
+        }
+        vernon::world::World *world_object = world_table().find(world.bits);
+        if (world_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_component_entities: world is not a live World");
+        }
+        VhCall call = call_component_entities;
+        call.type = type;
+        if (vh::Status allowed = vernon::api::impl::allow(call, *world_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::component_entities(*world_object, *type);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        std::vector<VernonEngineEntity> converted;
+        converted.reserve(returned.value().size());
+        for (const auto &item : returned.value()) {
+            converted.push_back(vernon::api::impl::convert(item));
+        }
+        if (vh::assign_result(out, allocator, converted) != 0) {
+            last_error = "vernon_engine_v0_component_entities: the allocator could not hold the result";
+            return VH_STATUS_OUT_OF_MEMORY;
+        }
+        return 0;
+    });
+}
+
 extern "C" int32_t vernon_engine_v0_component_remove(VernonEngineWorld world, VernonEngineEntity entity,
                                                      const VhType *type) {
     return guard("vernon_engine_v0_component_remove", [&]() -> int32_t {
@@ -1560,39 +2477,6 @@ extern "C" int32_t vernon_engine_v0_component_remove(VernonEngineWorld world, Ve
             return fail(std::move(allowed.error()));
         }
         return finish(vernon::api::impl::component_remove(*world_object, vernon::api::impl::convert(entity), *type));
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_world_create(VernonEngineWorld *out) {
-    return guard("vernon_engine_v0_world_create", [&]() -> int32_t {
-        if (vh::Status allowed = vernon::api::impl::allow(call_world_create); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        auto returned = vernon::api::impl::world_create();
-        if (!returned.ok()) {
-            return fail(std::move(returned.error()));
-        }
-        if (returned.value() == nullptr) {
-            return fail(vh::kFailed, "vernon_engine_v0_world_create: the implementation returned no World");
-        }
-        out->bits = world_table().insert(std::move(returned.value()));
-        return 0;
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_world_destroy(VernonEngineWorld world) {
-    return guard("vernon_engine_v0_world_destroy", [&]() -> int32_t {
-        vernon::world::World *world_found = world_table().find(world.bits);
-        if (world_found == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_world_destroy: world is not a live World");
-        }
-        if (vh::Status allowed = vernon::api::impl::allow(call_world_destroy, *world_found); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        std::unique_ptr<vernon::world::World> world_object = world_table().take(world.bits);
-        vh::Status dependents = destroy_world_dependents(world.bits);
-        vh::Status destroyed = vernon::api::impl::world_destroy(std::move(world_object));
-        return finish(dependents.ok() ? std::move(destroyed) : std::move(dependents));
     });
 }
 
@@ -1805,80 +2689,18 @@ extern "C" int32_t vernon_engine_v0_look_at(const double *eye, const double *foc
     });
 }
 
-extern "C" int32_t vernon_engine_v0_viewport_create(VernonEngineWorld world, const VernonEngineExtent *extent,
-                                                    VhStrArg sky, VernonEngineViewport *out) {
-    return guard("vernon_engine_v0_viewport_create", [&]() -> int32_t {
+extern "C" int32_t vernon_engine_v0_input_key_held(VernonEngineWorld world, VhStrArg viewport, VernonEngineKey key,
+                                                   bool *out) {
+    return guard("vernon_engine_v0_input_key_held", [&]() -> int32_t {
         vernon::world::World *world_object = world_table().find(world.bits);
         if (world_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_create: world is not a live World");
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_input_key_held: world is not a live World");
         }
-        std::string_view sky_view(sky.data, static_cast<size_t>(sky.size));
-        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_create, *world_object); !allowed.ok()) {
+        std::string_view viewport_view(viewport.data, static_cast<size_t>(viewport.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_input_key_held, *world_object); !allowed.ok()) {
             return fail(std::move(allowed.error()));
         }
-        auto returned = vernon::api::impl::viewport_create(*world_object, *extent, sky_view);
-        if (!returned.ok()) {
-            return fail(std::move(returned.error()));
-        }
-        if (returned.value() == nullptr) {
-            return fail(vh::kFailed, "vernon_engine_v0_viewport_create: the implementation returned no Viewport");
-        }
-        out->bits = viewport_table().insert(std::move(returned.value()), world.bits);
-        return 0;
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_viewport_destroy(VernonEngineViewport viewport) {
-    return guard("vernon_engine_v0_viewport_destroy", [&]() -> int32_t {
-        vernon::SceneViewport *viewport_found = viewport_table().find(viewport.bits);
-        if (viewport_found == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_destroy: viewport is not a live Viewport");
-        }
-        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_destroy, *viewport_found); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        std::unique_ptr<vernon::SceneViewport> viewport_object = viewport_table().take(viewport.bits);
-        return finish(vernon::api::impl::viewport_destroy(std::move(viewport_object)));
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_viewport_resize(VernonEngineViewport viewport, const VernonEngineExtent *extent) {
-    return guard("vernon_engine_v0_viewport_resize", [&]() -> int32_t {
-        vernon::SceneViewport *viewport_object = viewport_table().find(viewport.bits);
-        if (viewport_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_resize: viewport is not a live Viewport");
-        }
-        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_resize, *viewport_object); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        return finish(vernon::api::impl::viewport_resize(*viewport_object, *extent));
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_viewport_set_look(VernonEngineViewport viewport,
-                                                      const VernonEngineViewportLook *look) {
-    return guard("vernon_engine_v0_viewport_set_look", [&]() -> int32_t {
-        vernon::SceneViewport *viewport_object = viewport_table().find(viewport.bits);
-        if (viewport_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_set_look: viewport is not a live Viewport");
-        }
-        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_set_look, *viewport_object); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        return finish(vernon::api::impl::viewport_set_look(*viewport_object, *look));
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_viewport_extent(VernonEngineViewport viewport, VernonEngineExtent *out) {
-    return guard("vernon_engine_v0_viewport_extent", [&]() -> int32_t {
-        vernon::SceneViewport *viewport_object = viewport_table().find(viewport.bits);
-        if (viewport_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_extent: viewport is not a live Viewport");
-        }
-        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_extent, *viewport_object); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        auto returned = vernon::api::impl::viewport_extent(*viewport_object);
+        auto returned = vernon::api::impl::input_key_held(*world_object, viewport_view, key);
         if (!returned.ok()) {
             return fail(std::move(returned.error()));
         }
@@ -1887,113 +2709,18 @@ extern "C" int32_t vernon_engine_v0_viewport_extent(VernonEngineViewport viewpor
     });
 }
 
-extern "C" int32_t vernon_engine_v0_viewport_render(VernonEngineViewport viewport, VernonEngineEntity camera) {
-    return guard("vernon_engine_v0_viewport_render", [&]() -> int32_t {
-        vernon::SceneViewport *viewport_object = viewport_table().find(viewport.bits);
-        if (viewport_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_render: viewport is not a live Viewport");
-        }
-        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_render, *viewport_object); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        return finish(vernon::api::impl::viewport_render(*viewport_object, vernon::api::impl::convert(camera)));
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_viewport_pick(VernonEngineViewport viewport, uint32_t column, uint32_t row,
-                                                  VernonEngineEntity *out) {
-    return guard("vernon_engine_v0_viewport_pick", [&]() -> int32_t {
-        vernon::SceneViewport *viewport_object = viewport_table().find(viewport.bits);
-        if (viewport_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_pick: viewport is not a live Viewport");
-        }
-        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_pick, *viewport_object); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        auto returned = vernon::api::impl::viewport_pick(*viewport_object, column, row);
-        if (!returned.ok()) {
-            return fail(std::move(returned.error()));
-        }
-        *out = vernon::api::impl::convert(returned.value());
-        return 0;
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_viewport_capture(VernonEngineViewport viewport, VhStrArg path) {
-    return guard("vernon_engine_v0_viewport_capture", [&]() -> int32_t {
-        vernon::SceneViewport *viewport_object = viewport_table().find(viewport.bits);
-        if (viewport_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_viewport_capture: viewport is not a live Viewport");
-        }
-        std::string_view path_view(path.data, static_cast<size_t>(path.size));
-        if (vh::Status allowed = vernon::api::impl::allow(call_viewport_capture, *viewport_object); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        return finish(vernon::api::impl::viewport_capture(*viewport_object, path_view));
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_terrain_create(VernonEngineWorld world, VernonEngineEntity entity,
-                                                   VernonEngineTerrain *out) {
-    return guard("vernon_engine_v0_terrain_create", [&]() -> int32_t {
+extern "C" int32_t vernon_engine_v0_input_key_pressed(VernonEngineWorld world, VhStrArg viewport, VernonEngineKey key,
+                                                      bool *out) {
+    return guard("vernon_engine_v0_input_key_pressed", [&]() -> int32_t {
         vernon::world::World *world_object = world_table().find(world.bits);
         if (world_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_terrain_create: world is not a live World");
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_input_key_pressed: world is not a live World");
         }
-        if (vh::Status allowed = vernon::api::impl::allow(call_terrain_create, *world_object); !allowed.ok()) {
+        std::string_view viewport_view(viewport.data, static_cast<size_t>(viewport.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_input_key_pressed, *world_object); !allowed.ok()) {
             return fail(std::move(allowed.error()));
         }
-        auto returned = vernon::api::impl::terrain_create(*world_object, vernon::api::impl::convert(entity));
-        if (!returned.ok()) {
-            return fail(std::move(returned.error()));
-        }
-        if (returned.value() == nullptr) {
-            return fail(vh::kFailed, "vernon_engine_v0_terrain_create: the implementation returned no Terrain");
-        }
-        out->bits = terrain_table().insert(std::move(returned.value()), world.bits);
-        return 0;
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_terrain_destroy(VernonEngineTerrain terrain) {
-    return guard("vernon_engine_v0_terrain_destroy", [&]() -> int32_t {
-        vernon::Terrain *terrain_found = terrain_table().find(terrain.bits);
-        if (terrain_found == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_terrain_destroy: terrain is not a live Terrain");
-        }
-        if (vh::Status allowed = vernon::api::impl::allow(call_terrain_destroy, *terrain_found); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        std::unique_ptr<vernon::Terrain> terrain_object = terrain_table().take(terrain.bits);
-        return finish(vernon::api::impl::terrain_destroy(std::move(terrain_object)));
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_terrain_update(VernonEngineTerrain terrain, VernonEngineEntity camera,
-                                                   const VernonEngineExtent *extent) {
-    return guard("vernon_engine_v0_terrain_update", [&]() -> int32_t {
-        vernon::Terrain *terrain_object = terrain_table().find(terrain.bits);
-        if (terrain_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_terrain_update: terrain is not a live Terrain");
-        }
-        if (vh::Status allowed = vernon::api::impl::allow(call_terrain_update, *terrain_object); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        return finish(vernon::api::impl::terrain_update(*terrain_object, vernon::api::impl::convert(camera), *extent));
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_terrain_ground_height(VernonEngineTerrain terrain, double east, double north,
-                                                          double *out) {
-    return guard("vernon_engine_v0_terrain_ground_height", [&]() -> int32_t {
-        vernon::Terrain *terrain_object = terrain_table().find(terrain.bits);
-        if (terrain_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_terrain_ground_height: terrain is not a live Terrain");
-        }
-        if (vh::Status allowed = vernon::api::impl::allow(call_terrain_ground_height, *terrain_object); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        auto returned = vernon::api::impl::terrain_ground_height(*terrain_object, east, north);
+        auto returned = vernon::api::impl::input_key_pressed(*world_object, viewport_view, key);
         if (!returned.ok()) {
             return fail(std::move(returned.error()));
         }
@@ -2002,18 +2729,56 @@ extern "C" int32_t vernon_engine_v0_terrain_ground_height(VernonEngineTerrain te
     });
 }
 
-extern "C" int32_t vernon_engine_v0_terrain_surface_height(VernonEngineTerrain terrain, double east, double north,
-                                                           double below, double *out) {
-    return guard("vernon_engine_v0_terrain_surface_height", [&]() -> int32_t {
-        vernon::Terrain *terrain_object = terrain_table().find(terrain.bits);
-        if (terrain_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_terrain_surface_height: terrain is not a live Terrain");
+extern "C" int32_t vernon_engine_v0_input_drag(VernonEngineWorld world, VhStrArg viewport,
+                                               VernonEngineMouseButton button, double *out) {
+    return guard("vernon_engine_v0_input_drag", [&]() -> int32_t {
+        vernon::world::World *world_object = world_table().find(world.bits);
+        if (world_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_input_drag: world is not a live World");
         }
-        if (vh::Status allowed = vernon::api::impl::allow(call_terrain_surface_height, *terrain_object);
-            !allowed.ok()) {
+        std::string_view viewport_view(viewport.data, static_cast<size_t>(viewport.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_input_drag, *world_object); !allowed.ok()) {
             return fail(std::move(allowed.error()));
         }
-        auto returned = vernon::api::impl::terrain_surface_height(*terrain_object, east, north, below);
+        auto returned = vernon::api::impl::input_drag(*world_object, viewport_view, button);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        std::memcpy(out, returned.value().data(), sizeof(returned.value()));
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_input_wheel(VernonEngineWorld world, VhStrArg viewport, double *out) {
+    return guard("vernon_engine_v0_input_wheel", [&]() -> int32_t {
+        vernon::world::World *world_object = world_table().find(world.bits);
+        if (world_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_input_wheel: world is not a live World");
+        }
+        std::string_view viewport_view(viewport.data, static_cast<size_t>(viewport.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_input_wheel, *world_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::input_wheel(*world_object, viewport_view);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        std::memcpy(out, returned.value().data(), sizeof(returned.value()));
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_input_extent(VernonEngineWorld world, VhStrArg viewport, VernonEngineExtent *out) {
+    return guard("vernon_engine_v0_input_extent", [&]() -> int32_t {
+        vernon::world::World *world_object = world_table().find(world.bits);
+        if (world_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_input_extent: world is not a live World");
+        }
+        std::string_view viewport_view(viewport.data, static_cast<size_t>(viewport.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_input_extent, *world_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::input_extent(*world_object, viewport_view);
         if (!returned.ok()) {
             return fail(std::move(returned.error()));
         }
@@ -2022,54 +2787,33 @@ extern "C" int32_t vernon_engine_v0_terrain_surface_height(VernonEngineTerrain t
     });
 }
 
-extern "C" int32_t vernon_engine_v0_animator_create(VernonEngineWorld world, VernonEngineEntity instance,
-                                                    VernonEngineAnimator *out) {
-    return guard("vernon_engine_v0_animator_create", [&]() -> int32_t {
-        vernon::world::World *world_object = world_table().find(world.bits);
-        if (world_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_animator_create: world is not a live World");
-        }
-        if (vh::Status allowed = vernon::api::impl::allow(call_animator_create, *world_object); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        auto returned = vernon::api::impl::animator_create(*world_object, vernon::api::impl::convert(instance));
-        if (!returned.ok()) {
-            return fail(std::move(returned.error()));
-        }
-        if (returned.value() == nullptr) {
-            return fail(vh::kFailed, "vernon_engine_v0_animator_create: the implementation returned no Animator");
-        }
-        out->bits = animator_table().insert(std::move(returned.value()), world.bits);
-        return 0;
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_animator_destroy(VernonEngineAnimator animator) {
-    return guard("vernon_engine_v0_animator_destroy", [&]() -> int32_t {
-        vernon::api::Animator *animator_found = animator_table().find(animator.bits);
-        if (animator_found == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_animator_destroy: animator is not a live Animator");
-        }
-        if (vh::Status allowed = vernon::api::impl::allow(call_animator_destroy, *animator_found); !allowed.ok()) {
-            return fail(std::move(allowed.error()));
-        }
-        std::unique_ptr<vernon::api::Animator> animator_object = animator_table().take(animator.bits);
-        return finish(vernon::api::impl::animator_destroy(std::move(animator_object)));
-    });
-}
-
-extern "C" int32_t vernon_engine_v0_animator_clip_duration(VernonEngineAnimator animator, VhStrArg name, double *out) {
-    return guard("vernon_engine_v0_animator_clip_duration", [&]() -> int32_t {
-        vernon::api::Animator *animator_object = animator_table().find(animator.bits);
-        if (animator_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_animator_clip_duration: animator is not a live Animator");
-        }
+extern "C" int32_t vernon_engine_v0_option_str(VhStrArg name, VhStrArg fallback, VhList *out,
+                                               const VhAllocator *allocator) {
+    return guard("vernon_engine_v0_option_str", [&]() -> int32_t {
         std::string_view name_view(name.data, static_cast<size_t>(name.size));
-        if (vh::Status allowed = vernon::api::impl::allow(call_animator_clip_duration, *animator_object);
-            !allowed.ok()) {
+        std::string_view fallback_view(fallback.data, static_cast<size_t>(fallback.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_option_str); !allowed.ok()) {
             return fail(std::move(allowed.error()));
         }
-        auto returned = vernon::api::impl::animator_clip_duration(*animator_object, name_view);
+        auto returned = vernon::api::impl::option_str(name_view, fallback_view);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        if (vh::assign_result(out, allocator, returned.value()) != 0) {
+            last_error = "vernon_engine_v0_option_str: the allocator could not hold the result";
+            return VH_STATUS_OUT_OF_MEMORY;
+        }
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_option_f64(VhStrArg name, double fallback, double *out) {
+    return guard("vernon_engine_v0_option_f64", [&]() -> int32_t {
+        std::string_view name_view(name.data, static_cast<size_t>(name.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_option_f64); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::option_f64(name_view, fallback);
         if (!returned.ok()) {
             return fail(std::move(returned.error()));
         }
@@ -2078,30 +2822,33 @@ extern "C" int32_t vernon_engine_v0_animator_clip_duration(VernonEngineAnimator 
     });
 }
 
-extern "C" int32_t vernon_engine_v0_animator_play(VernonEngineAnimator animator, VhStrArg name, bool loop) {
-    return guard("vernon_engine_v0_animator_play", [&]() -> int32_t {
-        vernon::api::Animator *animator_object = animator_table().find(animator.bits);
-        if (animator_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_animator_play: animator is not a live Animator");
-        }
+extern "C" int32_t vernon_engine_v0_option_i32(VhStrArg name, int32_t fallback, int32_t *out) {
+    return guard("vernon_engine_v0_option_i32", [&]() -> int32_t {
         std::string_view name_view(name.data, static_cast<size_t>(name.size));
-        if (vh::Status allowed = vernon::api::impl::allow(call_animator_play, *animator_object); !allowed.ok()) {
+        if (vh::Status allowed = vernon::api::impl::allow(call_option_i32); !allowed.ok()) {
             return fail(std::move(allowed.error()));
         }
-        return finish(vernon::api::impl::animator_play(*animator_object, name_view, loop));
+        auto returned = vernon::api::impl::option_i32(name_view, fallback);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        *out = returned.value();
+        return 0;
     });
 }
 
-extern "C" int32_t vernon_engine_v0_animator_update(VernonEngineAnimator animator, double seconds) {
-    return guard("vernon_engine_v0_animator_update", [&]() -> int32_t {
-        vernon::api::Animator *animator_object = animator_table().find(animator.bits);
-        if (animator_object == nullptr) {
-            return fail(vh::kInvalidHandle, "vernon_engine_v0_animator_update: animator is not a live Animator");
-        }
-        if (vh::Status allowed = vernon::api::impl::allow(call_animator_update, *animator_object); !allowed.ok()) {
+extern "C" int32_t vernon_engine_v0_option_flag(VhStrArg name, bool *out) {
+    return guard("vernon_engine_v0_option_flag", [&]() -> int32_t {
+        std::string_view name_view(name.data, static_cast<size_t>(name.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_option_flag); !allowed.ok()) {
             return fail(std::move(allowed.error()));
         }
-        return finish(vernon::api::impl::animator_update(*animator_object, seconds));
+        auto returned = vernon::api::impl::option_flag(name_view);
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        *out = returned.value();
+        return 0;
     });
 }
 

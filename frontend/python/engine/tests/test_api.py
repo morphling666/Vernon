@@ -23,7 +23,7 @@ def _translation(x, y, z):
 
 class ApiTest(unittest.TestCase):
     def setUp(self):
-        self.world = api.world_create()
+        self.world = api.World.create()
 
     def test_entities_keep_their_ids(self):
         entity = api.entity_create(self.world)
@@ -50,9 +50,9 @@ class ApiTest(unittest.TestCase):
         )
 
     def test_a_destroyed_world_names_nothing(self):
-        world = api.world_create()
+        world = api.World.create()
         entity = api.entity_create(world)
-        api.world_destroy(world)
+        world.destroy()
         self.assertFalse(world)
         with self.assertRaisesRegex(api.HostExecutionError, "World"):
             api.entity_alive(api.World(entity.bits), entity)
@@ -86,7 +86,7 @@ class ApiTest(unittest.TestCase):
 
     def test_an_entity_lives_in_its_own_world(self):
         entity = api.entity_create(self.world)
-        self.assertFalse(api.entity_alive(api.world_create(), entity))
+        self.assertFalse(api.entity_alive(api.World.create(), entity))
 
     def test_names_of_any_length_read_back(self):
         entity = api.entity_create(self.world)

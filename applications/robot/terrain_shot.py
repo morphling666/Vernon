@@ -35,7 +35,7 @@ def place_kit(
     world = app._scene.world
     for i, name in enumerate(names):
         east = (i - (len(names) - 1) * 0.5) * KIT_SPACING
-        ground = api.terrain_ground_height(app._terrain, east, 0.0)
+        ground = app._terrain.ground_height(east, 0.0)
         site = api.spawn_part(
             world,
             name,
@@ -111,14 +111,10 @@ def main() -> None:
                 if not placed and args.kit and frame == args.frames // 2:
                     place_kit(app, args.kit, args.leaf_tint)
                     placed = True
-                api.terrain_update(
-                    app._terrain,
-                    scene.camera,
-                    api.viewport_extent(scene.viewport),
-                )
+                app._terrain.update(scene.camera, scene.viewport.extent())
                 app.update()
             path = args.out / f"{name}.png"
-            api.viewport_capture(scene.viewport, str(path))
+            scene.viewport.capture(str(path))
             print(f"wrote {path}")
 
 

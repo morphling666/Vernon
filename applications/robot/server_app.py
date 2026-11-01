@@ -16,7 +16,7 @@ import cv2
 import numpy as np
 import torch
 import uvicorn
-from engine.application import Application
+from engine import api, application
 from engine.location.local_frame import EARTH_RADIUS_M
 from engine.location.osm_gis import GlobalPosition
 from engine.location.placement import field_kernels, ground_kernels
@@ -1346,18 +1346,31 @@ class Server:
         )
 
 
-class ServerApp(Application):
+class ServerApp:
+    """The engine process: a windowless application ticking the vision
+    system until interrupted."""
+
     def __init__(self, frame_queue: mp.Queue, visible_state=None):
-        super().__init__()
+        self.app = api.Application.create()
         self.vision_system = VisionSystem(
             frame_queue, visible_state=visible_state
         )
-        id = self.add_system(system=self.vision_system)
+        id = application.add_system(self.app, self.vision_system)
         print(f"system id={id}")
 
-    def shutdown(self):
+    def run(self):
+        while True:
+            self.app.update()
+
+    def close(self):
+        self.app.destroy()
         self.vision_system.close()
-        super().shutdown()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.close()
 
 
 def terminate_mp_process(proc: mp.Process, name: str) -> None:

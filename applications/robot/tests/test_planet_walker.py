@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+
 import numpy as np
 from engine import api
 from engine.location.local_frame import EARTH_RADIUS_M, LocalFrame
@@ -11,21 +13,30 @@ from planet_walker import (
     FLAT_LOD_NUM,
     FLAT_PARTITION_LOD,
     RESOLUTION_POWER,
-    PlanetWalker,
+    walk_planet,
 )
+
+
+@contextmanager
+def walking(anchor, storage, *, flat=False):
+    """The walk system of an application walking for three frames."""
+    app = api.Application.create()
+    try:
+        walk = walk_planet(app, anchor, storage, False, flat=flat)
+        for _ in range(3):
+            app.update()
+        yield walk
+    finally:
+        app.destroy()
 
 
 def test_the_walker_stands_on_the_terrain_its_scene_saves(tmp_path):
     storage = tmp_path / "terrain_data"
     storage.mkdir()
-    with PlanetWalker(GlobalPosition(30.0, 120.0, 0.0), storage, False) as app:
-        for _ in range(3):
-            app.update()
-        world = app._scene.world
-        walker = app._walk._walker
-        ground = api.terrain_surface_height(
-            app._terrain, *walker.position[:2], np.inf
-        )
+    with walking(GlobalPosition(30.0, 120.0, 0.0), storage) as walk:
+        world = walk._scene.world
+        walker = walk._walker
+        ground = walk._terrain.surface_height(*walker.position[:2], np.inf)
         assert np.isfinite(ground)
         assert walker.position[2] == ground
 
@@ -68,18 +79,14 @@ def test_the_walker_stands_on_the_flat_landscape_baked_for_it(tmp_path):
         partition,
         content_config(),
     )
-    with PlanetWalker(anchor, storage, False, flat=True) as app:
-        for _ in range(3):
-            app.update()
-        walker = app._walk._walker
-        ground = api.terrain_surface_height(
-            app._terrain, *walker.position[:2], np.inf
-        )
+    with walking(anchor, storage, flat=True) as walk:
+        walker = walk._walker
+        ground = walk._terrain.surface_height(*walker.position[:2], np.inf)
         assert np.isfinite(ground)
         assert walker.position[2] == ground
 
         scene = tmp_path / "walker.scene.json"
-        api.scene_save(app._scene.world, str(scene))
+        api.scene_save(walk._scene.world, str(scene))
         text = scene.read_text()
         assert '"vernon:Landscape"' in text
         assert '"storage": "flat_terrain_data"' in text

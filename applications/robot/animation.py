@@ -1,8 +1,7 @@
 import os
 
 import numpy as np
-from engine import api
-from engine.application import Application
+from engine import api, application
 from engine.system import Clock
 from engine.view import View
 
@@ -32,21 +31,18 @@ class Animation(View):
             ui.image(eye, np.array([0.7, 0.1]), np.array([1.0, 0.9]))
 
 
-class TestApp(Application):
-    def __init__(self, name) -> None:
-        super().__init__()
-        self.name = name
-        gui = self.add_ui(name, 800, 480)
-        self.world = api.world_create()
-        self.add_system(
-            Animation(
-                self.world,
-                gui,
-                os.path.join(os.path.dirname(__file__), "eyes/PNG/"),
-            )
-        )
-
-
 if __name__ == "__main__":
-    app = TestApp("Anime")
-    app.run()
+    app = api.Application.create()
+    try:
+        app.open_window("Anime", 800, 480, True)
+        application.add_system(
+            app,
+            Animation(
+                api.World.create(),
+                application.gui(app),
+                os.path.join(os.path.dirname(__file__), "eyes/PNG/"),
+            ),
+        )
+        app.run()
+    finally:
+        app.destroy()

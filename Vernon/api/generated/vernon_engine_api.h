@@ -21,8 +21,134 @@ extern "C" {
 #endif
 
 /* The schema identity of the Host module these declarations were generated from. */
-#define VERNON_ENGINE_V0_SCHEMA "vernon_engine-v0:0860e4cf36d9c7e2"
+#define VERNON_ENGINE_V0_SCHEMA "vernon_engine-v0:1b20e41146562890"
 
+typedef int32_t VernonEngineKey;
+enum {
+    VernonEngineKey_tab = 512,
+    VernonEngineKey_left_arrow = 513,
+    VernonEngineKey_right_arrow = 514,
+    VernonEngineKey_up_arrow = 515,
+    VernonEngineKey_down_arrow = 516,
+    VernonEngineKey_page_up = 517,
+    VernonEngineKey_page_down = 518,
+    VernonEngineKey_home = 519,
+    VernonEngineKey_end = 520,
+    VernonEngineKey_insert = 521,
+    VernonEngineKey_delete = 522,
+    VernonEngineKey_backspace = 523,
+    VernonEngineKey_space = 524,
+    VernonEngineKey_enter = 525,
+    VernonEngineKey_escape = 526,
+    VernonEngineKey_left_ctrl = 527,
+    VernonEngineKey_left_shift = 528,
+    VernonEngineKey_left_alt = 529,
+    VernonEngineKey_left_super = 530,
+    VernonEngineKey_right_ctrl = 531,
+    VernonEngineKey_right_shift = 532,
+    VernonEngineKey_right_alt = 533,
+    VernonEngineKey_right_super = 534,
+    VernonEngineKey_menu = 535,
+    VernonEngineKey_digit_0 = 536,
+    VernonEngineKey_digit_1 = 537,
+    VernonEngineKey_digit_2 = 538,
+    VernonEngineKey_digit_3 = 539,
+    VernonEngineKey_digit_4 = 540,
+    VernonEngineKey_digit_5 = 541,
+    VernonEngineKey_digit_6 = 542,
+    VernonEngineKey_digit_7 = 543,
+    VernonEngineKey_digit_8 = 544,
+    VernonEngineKey_digit_9 = 545,
+    VernonEngineKey_a = 546,
+    VernonEngineKey_b = 547,
+    VernonEngineKey_c = 548,
+    VernonEngineKey_d = 549,
+    VernonEngineKey_e = 550,
+    VernonEngineKey_f = 551,
+    VernonEngineKey_g = 552,
+    VernonEngineKey_h = 553,
+    VernonEngineKey_i = 554,
+    VernonEngineKey_j = 555,
+    VernonEngineKey_k = 556,
+    VernonEngineKey_l = 557,
+    VernonEngineKey_m = 558,
+    VernonEngineKey_n = 559,
+    VernonEngineKey_o = 560,
+    VernonEngineKey_p = 561,
+    VernonEngineKey_q = 562,
+    VernonEngineKey_r = 563,
+    VernonEngineKey_s = 564,
+    VernonEngineKey_t = 565,
+    VernonEngineKey_u = 566,
+    VernonEngineKey_v = 567,
+    VernonEngineKey_w = 568,
+    VernonEngineKey_x = 569,
+    VernonEngineKey_y = 570,
+    VernonEngineKey_z = 571,
+    VernonEngineKey_f1 = 572,
+    VernonEngineKey_f2 = 573,
+    VernonEngineKey_f3 = 574,
+    VernonEngineKey_f4 = 575,
+    VernonEngineKey_f5 = 576,
+    VernonEngineKey_f6 = 577,
+    VernonEngineKey_f7 = 578,
+    VernonEngineKey_f8 = 579,
+    VernonEngineKey_f9 = 580,
+    VernonEngineKey_f10 = 581,
+    VernonEngineKey_f11 = 582,
+    VernonEngineKey_f12 = 583,
+    VernonEngineKey_f13 = 584,
+    VernonEngineKey_f14 = 585,
+    VernonEngineKey_f15 = 586,
+    VernonEngineKey_f16 = 587,
+    VernonEngineKey_f17 = 588,
+    VernonEngineKey_f18 = 589,
+    VernonEngineKey_f19 = 590,
+    VernonEngineKey_f20 = 591,
+    VernonEngineKey_f21 = 592,
+    VernonEngineKey_f22 = 593,
+    VernonEngineKey_f23 = 594,
+    VernonEngineKey_f24 = 595,
+    VernonEngineKey_apostrophe = 596,
+    VernonEngineKey_comma = 597,
+    VernonEngineKey_minus = 598,
+    VernonEngineKey_period = 599,
+    VernonEngineKey_slash = 600,
+    VernonEngineKey_semicolon = 601,
+    VernonEngineKey_equal = 602,
+    VernonEngineKey_left_bracket = 603,
+    VernonEngineKey_backslash = 604,
+    VernonEngineKey_right_bracket = 605,
+    VernonEngineKey_grave_accent = 606,
+    VernonEngineKey_caps_lock = 607,
+    VernonEngineKey_scroll_lock = 608,
+    VernonEngineKey_num_lock = 609,
+    VernonEngineKey_print_screen = 610,
+    VernonEngineKey_pause = 611,
+    VernonEngineKey_keypad_0 = 612,
+    VernonEngineKey_keypad_1 = 613,
+    VernonEngineKey_keypad_2 = 614,
+    VernonEngineKey_keypad_3 = 615,
+    VernonEngineKey_keypad_4 = 616,
+    VernonEngineKey_keypad_5 = 617,
+    VernonEngineKey_keypad_6 = 618,
+    VernonEngineKey_keypad_7 = 619,
+    VernonEngineKey_keypad_8 = 620,
+    VernonEngineKey_keypad_9 = 621,
+    VernonEngineKey_keypad_decimal = 622,
+    VernonEngineKey_keypad_divide = 623,
+    VernonEngineKey_keypad_multiply = 624,
+    VernonEngineKey_keypad_subtract = 625,
+    VernonEngineKey_keypad_add = 626,
+    VernonEngineKey_keypad_enter = 627,
+    VernonEngineKey_keypad_equal = 628,
+    VernonEngineKey_app_back = 629,
+    VernonEngineKey_app_forward = 630
+};
+VERNON_HOST_STATIC_ASSERT(sizeof(VernonEngineKey) == 4, "VernonEngineKey is an int32_t");
+typedef int32_t VernonEngineMouseButton;
+enum { VernonEngineMouseButton_left = 0, VernonEngineMouseButton_right = 1, VernonEngineMouseButton_middle = 2 };
+VERNON_HOST_STATIC_ASSERT(sizeof(VernonEngineMouseButton) == 4, "VernonEngineMouseButton is an int32_t");
 typedef int32_t VernonEngineTransformKind;
 enum {
     VernonEngineTransformKind_rigid = 0,
@@ -68,6 +194,34 @@ typedef struct VernonEngineExtent {
 VERNON_HOST_STATIC_ASSERT(sizeof(VernonEngineExtent) == 8, "VernonEngineExtent size");
 VERNON_HOST_STATIC_ASSERT(offsetof(VernonEngineExtent, width) == 0, "VernonEngineExtent.width offset");
 VERNON_HOST_STATIC_ASSERT(offsetof(VernonEngineExtent, height) == 4, "VernonEngineExtent.height offset");
+typedef struct VernonEngineClock {
+    double time;
+    double step;
+    double real_time;
+    double real_step;
+} VernonEngineClock;
+VERNON_HOST_STATIC_ASSERT(sizeof(VernonEngineClock) == 32, "VernonEngineClock size");
+VERNON_HOST_STATIC_ASSERT(offsetof(VernonEngineClock, time) == 0, "VernonEngineClock.time offset");
+VERNON_HOST_STATIC_ASSERT(offsetof(VernonEngineClock, step) == 8, "VernonEngineClock.step offset");
+VERNON_HOST_STATIC_ASSERT(offsetof(VernonEngineClock, real_time) == 16, "VernonEngineClock.real_time offset");
+VERNON_HOST_STATIC_ASSERT(offsetof(VernonEngineClock, real_step) == 24, "VernonEngineClock.real_step offset");
+typedef struct VernonEngineWindowOptions {
+    bool title_bar;
+    bool tab_bar;
+    bool scrollbar;
+    bool menu_bar;
+    bool dock;
+} VernonEngineWindowOptions;
+VERNON_HOST_STATIC_ASSERT(sizeof(VernonEngineWindowOptions) == 5, "VernonEngineWindowOptions size");
+VERNON_HOST_STATIC_ASSERT(offsetof(VernonEngineWindowOptions, title_bar) == 0,
+                          "VernonEngineWindowOptions.title_bar offset");
+VERNON_HOST_STATIC_ASSERT(offsetof(VernonEngineWindowOptions, tab_bar) == 1,
+                          "VernonEngineWindowOptions.tab_bar offset");
+VERNON_HOST_STATIC_ASSERT(offsetof(VernonEngineWindowOptions, scrollbar) == 2,
+                          "VernonEngineWindowOptions.scrollbar offset");
+VERNON_HOST_STATIC_ASSERT(offsetof(VernonEngineWindowOptions, menu_bar) == 3,
+                          "VernonEngineWindowOptions.menu_bar offset");
+VERNON_HOST_STATIC_ASSERT(offsetof(VernonEngineWindowOptions, dock) == 4, "VernonEngineWindowOptions.dock offset");
 typedef struct VernonEngineViewportLook {
     float exposure_compensation;
     float bloom;
@@ -209,7 +363,175 @@ typedef struct VernonEngineAnimator {
     uint64_t bits;
 } VernonEngineAnimator;
 VERNON_HOST_STATIC_ASSERT(sizeof(VernonEngineAnimator) == 8, "VernonEngineAnimator is one uint64_t");
+typedef struct VernonEngineApplication {
+    uint64_t bits;
+} VernonEngineApplication;
+VERNON_HOST_STATIC_ASSERT(sizeof(VernonEngineApplication) == 8, "VernonEngineApplication is one uint64_t");
+typedef struct VernonEngineUi {
+    uint64_t bits;
+} VernonEngineUi;
+VERNON_HOST_STATIC_ASSERT(sizeof(VernonEngineUi) == 8, "VernonEngineUi is one uint64_t");
 
+/* An empty world. */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_world_create(VernonEngineWorld *out);
+/* Destroys the world and first every viewport and terrain of it. */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_world_destroy(VernonEngineWorld world);
+/* A viewport of the world displaying extent pixels in front of the
+ * cube map asset sky. Needs the graphics runtime an application
+ * starts.
+ */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_create(VernonEngineWorld world, const VernonEngineExtent *extent,
+                                                           VhStrArg sky, VernonEngineViewport *out);
+/* Destroys the viewport. */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_destroy(VernonEngineViewport viewport);
+/* Resizes the display. */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_resize(VernonEngineViewport viewport,
+                                                           const VernonEngineExtent *extent);
+/* Grades and fogs the frames rendered from now on; a viewport starts
+ * with no fog, bloom or grading.
+ */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_set_look(VernonEngineViewport viewport,
+                                                             const VernonEngineViewportLook *look);
+/* The display's size. */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_extent(VernonEngineViewport viewport, VernonEngineExtent *out);
+/* Renders a frame of camera, a placed entity with a CameraLens. */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_render(VernonEngineViewport viewport, VernonEngineEntity camera);
+/* The entity drawn at the pixel in the last rendered frame; none
+ * outside the display or where nothing was drawn.
+ */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_pick(VernonEngineViewport viewport, uint32_t column, uint32_t row,
+                                                         VernonEngineEntity *out);
+/* Writes the last rendered frame's display to the image file at
+ * path, its format by the path's extension. Waits for that frame.
+ */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_capture(VernonEngineViewport viewport, VhStrArg path);
+/* A terrain drawing the entity's PlanetTerrain or Landscape, with the
+ * "materials/terrain" asset; draws no tile before an update. Needs the
+ * asset service an application starts.
+ */
+/* effects: write */
+VERNON_ENGINE_API int32_t vernon_engine_v0_terrain_create(VernonEngineWorld world, VernonEngineEntity entity,
+                                                          VernonEngineTerrain *out);
+/* Destroys the terrain. */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_terrain_destroy(VernonEngineTerrain terrain);
+/* Draws the tiles selected for camera, a CameraLens placed rigidly in
+ * the terrain entity's space, drawing extent pixels. It reads the
+ * component again: a planet's new anchor moves the terrain, and any
+ * other change builds it anew.
+ */
+/* effects: write */
+VERNON_ENGINE_API int32_t vernon_engine_v0_terrain_update(VernonEngineTerrain terrain, VernonEngineEntity camera,
+                                                          const VernonEngineExtent *extent);
+/* The height in the entity's space of the terrain below its point
+ * (east, north); for a planet, an error before the first update.
+ */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_terrain_ground_height(VernonEngineTerrain terrain, double east, double north,
+                                                                 double *out);
+/* The height in the entity's space of the highest walkable surface
+ * below its point (east, north) no higher than below: a bridge deck
+ * standing there, or else the terrain; for a planet, an error before
+ * the first update.
+ */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_terrain_surface_height(VernonEngineTerrain terrain, double east,
+                                                                  double north, double below, double *out);
+/* The animator of instance, a prefab instance import_model made or a
+ * scene file loaded, its model's clips bound to its skeletons by joint
+ * name. Needs the asset service an application starts.
+ */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_animator_create(VernonEngineWorld world, VernonEngineEntity instance,
+                                                           VernonEngineAnimator *out);
+/* Destroys the animator. */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_animator_destroy(VernonEngineAnimator animator);
+/* The seconds the first clip named name lasts. */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_animator_clip_duration(VernonEngineAnimator animator, VhStrArg name,
+                                                                  double *out);
+/* Plays the first clip named name from its start, looping it or
+ * holding its last pose.
+ */
+/* effects: write */
+VERNON_ENGINE_API int32_t vernon_engine_v0_animator_play(VernonEngineAnimator animator, VhStrArg name, bool loop);
+/* Advances the playing clip by seconds and poses the skeletons. */
+/* effects: write */
+VERNON_ENGINE_API int32_t vernon_engine_v0_animator_update(VernonEngineAnimator animator, double seconds);
+/* An application without systems or a window, on the wall clock. */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_application_create(VernonEngineApplication *out);
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_application_destroy(VernonEngineApplication application);
+/* Runs one frame: the window's events, then the systems; fails when
+ * a system fails, naming it.
+ */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_application_update(VernonEngineApplication application);
+/* Updates until the window closes; fails without a window, or when a
+ * system fails.
+ */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_application_run(VernonEngineApplication application);
+/* Whether the window was closed; false without one. */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_application_should_close(VernonEngineApplication application, bool *out);
+/* Advances every update by step seconds instead of the wall-clock
+ * time since the previous one, as a replay or a test does; 0 restores
+ * the wall clock. The first update advances nothing either way.
+ */
+/* effects: write */
+VERNON_ENGINE_API int32_t vernon_engine_v0_application_set_frame_step(VernonEngineApplication application, double step);
+/* Opens the application's window, starting the graphics runtime and
+ * the asset service; an application has at most one. Its views draw
+ * into it, and the application runs until it closes.
+ */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_application_open_window(VernonEngineApplication application, VhStrArg title,
+                                                                   uint32_t width, uint32_t height, bool vsync);
+/* Moves system, an instance of a Host class with `vernon_system`
+ * meta, into the application's schedule on world (world/design.md, "A
+ * Host system"). Its phase, sets and orders come from its meta, and
+ * what it reads and writes from the calls its run reaches. Fails when
+ * the declaration does not allow a call run reaches, or the schedule
+ * refuses it; the instance is released then.
+ */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_application_add_system(VernonEngineApplication application,
+                                                                  VernonEngineWorld world, const VhType *type,
+                                                                  void *system);
+/* Closes the innermost container still open. */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_ui_end(VernonEngineUi ui);
+/* Opens the window keyed by title; whether its contents show. */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_ui_window(VernonEngineUi ui, VhStrArg title,
+                                                     const VernonEngineWindowOptions *options, bool *out);
+/* A line of text. */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_ui_text(VernonEngineUi ui, VhStrArg text);
+/* The viewport's display, filling the rest of its window, with
+ * overlay drawn over its top-right corner. Its input goes to the view's
+ * world as the viewport input keyed by key, which the input functions
+ * read.
+ */
+/* effects: io */
+VERNON_ENGINE_API int32_t vernon_engine_v0_ui_viewport(VernonEngineUi ui, VhStrArg key, VernonEngineViewport viewport,
+                                                       VhStrArg overlay);
+/* The application's frames per second. */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_ui_fps(VernonEngineUi ui, double *out);
 /* effects: read */
 VERNON_ENGINE_API int32_t vernon_engine_v0_name_get_value(VernonEngineWorld world, VernonEngineEntity entity,
                                                           VhList *out, const VhAllocator *allocator);
@@ -309,16 +631,16 @@ VERNON_ENGINE_API int32_t vernon_engine_v0_component_set(VernonEngineWorld world
 /* effects: read */
 VERNON_ENGINE_API int32_t vernon_engine_v0_component_has(VernonEngineWorld world, VernonEngineEntity entity,
                                                          const VhType *type, bool *out);
+/* The living entities with a component of Struct type T, in the order
+ * of their indices, which loading a scene keeps.
+ */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_component_entities(VernonEngineWorld world, const VhType *type, VhList *out,
+                                                              const VhAllocator *allocator);
 /* Removes the entity's component of Struct type T if it has one. */
 /* effects: write */
 VERNON_ENGINE_API int32_t vernon_engine_v0_component_remove(VernonEngineWorld world, VernonEngineEntity entity,
                                                             const VhType *type);
-/* An empty world. */
-/* effects: io */
-VERNON_ENGINE_API int32_t vernon_engine_v0_world_create(VernonEngineWorld *out);
-/* Destroys the world and first every viewport and terrain of it. */
-/* effects: io */
-VERNON_ENGINE_API int32_t vernon_engine_v0_world_destroy(VernonEngineWorld world);
 /* A new entity without components. */
 /* effects: write */
 VERNON_ENGINE_API int32_t vernon_engine_v0_entity_create(VernonEngineWorld world, VernonEngineEntity *out);
@@ -386,96 +708,48 @@ VERNON_ENGINE_API int32_t vernon_engine_v0_scene_load(VhStrArg path, VernonEngin
 /* effects: pure */
 VERNON_ENGINE_API int32_t vernon_engine_v0_look_at(const double *eye, const double *focus, const double *up,
                                                    VernonEngineTransform *out);
-/* A viewport of the world displaying extent pixels in front of the cube
- * map asset sky. Needs the graphics runtime an application starts.
- */
-/* effects: io */
-VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_create(VernonEngineWorld world, const VernonEngineExtent *extent,
-                                                           VhStrArg sky, VernonEngineViewport *out);
-/* Destroys the viewport. */
-/* effects: io */
-VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_destroy(VernonEngineViewport viewport);
-/* Resizes the display. */
-/* effects: io */
-VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_resize(VernonEngineViewport viewport,
-                                                           const VernonEngineExtent *extent);
-/* Grades and fogs the frames rendered from now on; a viewport starts
- * with no fog, bloom or grading.
- */
-/* effects: io */
-VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_set_look(VernonEngineViewport viewport,
-                                                             const VernonEngineViewportLook *look);
-/* The display's size. */
-/* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_extent(VernonEngineViewport viewport, VernonEngineExtent *out);
-/* Renders a frame of camera, a placed entity with a CameraLens. */
-/* effects: io */
-VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_render(VernonEngineViewport viewport, VernonEngineEntity camera);
-/* The entity drawn at the pixel in the last rendered frame; none
- * outside the display or where nothing was drawn.
- */
-/* effects: io */
-VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_pick(VernonEngineViewport viewport, uint32_t column, uint32_t row,
-                                                         VernonEngineEntity *out);
-/* Writes the last rendered frame's display to the image file at path,
- * its format by the path's extension. Waits for that frame.
- */
-/* effects: io */
-VERNON_ENGINE_API int32_t vernon_engine_v0_viewport_capture(VernonEngineViewport viewport, VhStrArg path);
-/* A terrain drawing the entity's PlanetTerrain or Landscape, with the
- * "materials/terrain" asset; draws no tile before an update. Needs the
- * asset service an application starts.
- */
-/* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_terrain_create(VernonEngineWorld world, VernonEngineEntity entity,
-                                                          VernonEngineTerrain *out);
-/* Destroys the terrain. */
-/* effects: io */
-VERNON_ENGINE_API int32_t vernon_engine_v0_terrain_destroy(VernonEngineTerrain terrain);
-/* Draws the tiles selected for camera, a CameraLens placed rigidly in
- * the terrain entity's space, drawing extent pixels. It reads the
- * component again: a planet's new anchor moves the terrain, and any other
- * change builds it anew.
- */
-/* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_terrain_update(VernonEngineTerrain terrain, VernonEngineEntity camera,
-                                                          const VernonEngineExtent *extent);
-/* The height in the entity's space of the terrain below its point
- * (east, north); for a planet, an error before the first update.
+/* Whether key is down in the latest input; nothing is held once the
+ * viewport's window loses focus.
  */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_terrain_ground_height(VernonEngineTerrain terrain, double east, double north,
-                                                                 double *out);
-/* The height in the entity's space of the highest walkable surface
- * below its point (east, north) no higher than below: a bridge deck
- * standing there, or else the terrain; for a planet, an error before the
- * first update.
+VERNON_ENGINE_API int32_t vernon_engine_v0_input_key_held(VernonEngineWorld world, VhStrArg viewport,
+                                                          VernonEngineKey key, bool *out);
+/* Whether key went down in any of the inputs. */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_input_key_pressed(VernonEngineWorld world, VhStrArg viewport,
+                                                             VernonEngineKey key, bool *out);
+/* How far the pointer moved right and down, in screen points, while
+ * button was held over the viewport; the press itself moves nothing.
  */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_terrain_surface_height(VernonEngineTerrain terrain, double east,
-                                                                  double north, double below, double *out);
-/* The animator of instance, a prefab instance import_model made or a
- * scene file loaded, its model's clips bound to its skeletons by joint
- * name. Needs the asset service an application starts.
- */
-/* effects: io */
-VERNON_ENGINE_API int32_t vernon_engine_v0_animator_create(VernonEngineWorld world, VernonEngineEntity instance,
-                                                           VernonEngineAnimator *out);
-/* Destroys the animator. */
-/* effects: io */
-VERNON_ENGINE_API int32_t vernon_engine_v0_animator_destroy(VernonEngineAnimator animator);
-/* The seconds the first clip named name lasts. */
+VERNON_ENGINE_API int32_t vernon_engine_v0_input_drag(VernonEngineWorld world, VhStrArg viewport,
+                                                      VernonEngineMouseButton button, double *out);
+/* How far the wheel turned over the viewport, right and up. */
 /* effects: read */
-VERNON_ENGINE_API int32_t vernon_engine_v0_animator_clip_duration(VernonEngineAnimator animator, VhStrArg name,
-                                                                  double *out);
-/* Plays the first clip named name from its start, looping it or
- * holding its last pose.
+VERNON_ENGINE_API int32_t vernon_engine_v0_input_wheel(VernonEngineWorld world, VhStrArg viewport, double *out);
+/* The viewport element's size in pixels in the latest input; zero
+ * without any.
  */
-/* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_animator_play(VernonEngineAnimator animator, VhStrArg name, bool loop);
-/* Advances the playing clip by seconds and poses the skeletons. */
-/* effects: write */
-VERNON_ENGINE_API int32_t vernon_engine_v0_animator_update(VernonEngineAnimator animator, double seconds);
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_input_extent(VernonEngineWorld world, VhStrArg viewport,
+                                                        VernonEngineExtent *out);
+/* The option's value; fallback when it is not set. */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_option_str(VhStrArg name, VhStrArg fallback, VhList *out,
+                                                      const VhAllocator *allocator);
+/* The option as a number; fallback when it is not set. Fails when its
+ * value is not one.
+ */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_option_f64(VhStrArg name, double fallback, double *out);
+/* The option as an integer; fallback when it is not set. Fails when its
+ * value is not one.
+ */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_option_i32(VhStrArg name, int32_t fallback, int32_t *out);
+/* Whether the option is set to anything but "false" or "0". */
+/* effects: read */
+VERNON_ENGINE_API int32_t vernon_engine_v0_option_flag(VhStrArg name, bool *out);
 
 /* Copies the message of the calling thread's last failed call into `buffer`, cut to `capacity` bytes with a
  * NUL, and returns the message's full length. */

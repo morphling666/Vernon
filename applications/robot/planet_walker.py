@@ -12,8 +12,7 @@ import argparse
 from pathlib import Path
 
 import numpy as np
-from engine import api
-from engine.application import Application
+from engine import api, application
 from engine.location.local_frame import EARTH_RADIUS_M
 from engine.location.osm_gis import GlobalPosition
 from engine.scene.scene import SceneSystem
@@ -155,7 +154,7 @@ def outdoor_scene(ui) -> SceneSystem:
     engine/render/stylized_sky.py bakes in the same direction."""
     scene = SceneSystem(ui, sky=SKY)
     scene.set_sun(SUN_TOWARD, SUN_RADIANCE)
-    api.viewport_set_look(scene.viewport, LOOK)
+    scene.viewport.set_look(LOOK)
     return scene
 
 
@@ -219,10 +218,8 @@ class Walker:
         # A skeleton binds only in a placed space.
         self._place()
         human = api.import_model(self._world, str(HUMAN), self.entity)
-        self._animator = api.animator_create(self._world, human)
-        self._jump_start = api.animator_clip_duration(
-            self._animator, JUMP_START
-        )
+        self._animator = api.Animator.create(self._world, human)
+        self._jump_start = self._animator.clip_duration(JUMP_START)
         self._clip = ""
         self._loop = True
         self._rate = 1.0
@@ -239,11 +236,11 @@ class Walker:
         """The surface the walker stands on there: a bridge deck no higher
         than `below`, so it walks onto a deck from its ramp and under one
         from the bank below, or else the terrain."""
-        return api.terrain_surface_height(self._terrain, east, north, below)
+        return self._terrain.surface_height(east, north, below)
 
     def _play(self, clip: str, loop: bool = True, rate: float = 1.0) -> None:
         if (clip, loop) != (self._clip, self._loop):
-            api.animator_play(self._animator, clip, loop)
+            self._animator.play(clip, loop)
             self._clip, self._loop, self._clip_time = clip, loop, 0.0
         self._rate = rate
 
@@ -260,7 +257,7 @@ class Walker:
         else:
             self._walk(keys, turn, jump, step)
         self._clip_time += step * self._rate
-        api.animator_update(self._animator, step * self._rate)
+        self._animator.update(step * self._rate)
         self._place()
 
     def _walk(self, keys: Keys, turn: float, jump: bool, step: float) -> None:
@@ -383,7 +380,7 @@ class FollowCamera:
 
     def _eye(self) -> np.ndarray:
         eye = self._focus - _view(self._yaw, self._pitch) * self._distance
-        ground = api.terrain_ground_height(self._terrain, *eye[:2])
+        ground = self._terrain.ground_height(*eye[:2])
         eye[2] = max(eye[2], ground + CAMERA_CLEARANCE)
         return eye
 
@@ -462,9 +459,7 @@ class FlyingCamera:
 
 def reselect(scene: SceneSystem, terrain: api.Terrain) -> None:
     """Draws the tiles selected for the scene's camera."""
-    api.terrain_update(
-        terrain, scene.camera, api.viewport_extent(scene.viewport)
-    )
+    terrain.update(scene.camera, scene.viewport.extent())
 
 
 class WalkSystem(System):
@@ -522,40 +517,39 @@ class WalkSystem(System):
             self._selected_at = now
 
 
-class PlanetWalker(Application):
-    """Walks the planet around `anchor`, or with `flat` the flat landscape
-    in `storage`, whose center is its anchor."""
-
-    def __init__(
-        self,
-        anchor: GlobalPosition,
-        storage: Path,
-        vsync: bool = True,
-        *,
-        flat: bool = False,
-    ) -> None:
-        super().__init__()
-        self.add_ui("PlanetWalker", vsync=vsync)
-        self._scene = outdoor_scene(self._ui)
-        # The scene is in the anchor's east-north-up frame, so +z is up. The
-        # first tiles are selected from behind the anchor, before the ground
-        # under it is known.
-        self._scene.set_camera(
-            _view(0.0, FOLLOW_PITCH) * -FOLLOW_DISTANCE,
-            np.zeros(3),
-            _UP,
-            far=20000.0,
-        )
-        terrain = (
-            spawn_flat_terrain(self._scene.world, storage)
-            if flat
-            else spawn_terrain(self._scene.world, anchor, storage)
-        )
-        self._terrain = api.terrain_create(self._scene.world, terrain)
-        reselect(self._scene, self._terrain)
-        self._walk = WalkSystem(self._scene, self._terrain)
-        self.add_system(self._walk)
-        self.add_system(self._scene)
+def walk_planet(
+    app: application.Application,
+    anchor: GlobalPosition,
+    storage: Path,
+    vsync: bool = True,
+    *,
+    flat: bool = False,
+) -> WalkSystem:
+    """Opens the app's window walking the planet around `anchor`, or with
+    `flat` the flat landscape in `storage`, whose center is its anchor; the
+    walk system it adds holds the scene, the terrain and the walker."""
+    app.open_window("PlanetWalker", 1280, 720, vsync)
+    scene = outdoor_scene(application.gui(app))
+    # The scene is in the anchor's east-north-up frame, so +z is up. The
+    # first tiles are selected from behind the anchor, before the ground
+    # under it is known.
+    scene.set_camera(
+        _view(0.0, FOLLOW_PITCH) * -FOLLOW_DISTANCE,
+        np.zeros(3),
+        _UP,
+        far=20000.0,
+    )
+    terrain = (
+        spawn_flat_terrain(scene.world, storage)
+        if flat
+        else spawn_terrain(scene.world, anchor, storage)
+    )
+    terrain = api.Terrain.create(scene.world, terrain)
+    reselect(scene, terrain)
+    walk = WalkSystem(scene, terrain)
+    application.add_system(app, walk)
+    application.add_system(app, scene)
+    return walk
 
 
 def main() -> None:
@@ -577,10 +571,12 @@ def main() -> None:
     args = parser.parse_args()
     anchor = GlobalPosition(args.lat, args.lon, args.alt)
     storage = args.storage or (FLAT_TERRAIN_DATA if args.flat else TERRAIN_DATA)
-    with PlanetWalker(
-        anchor, storage, not args.no_vsync, flat=args.flat
-    ) as app:
+    app = api.Application.create()
+    try:
+        walk_planet(app, anchor, storage, not args.no_vsync, flat=args.flat)
         app.run()
+    finally:
+        app.destroy()
 
 
 if __name__ == "__main__":

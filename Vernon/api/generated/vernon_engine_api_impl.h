@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "api/animator.h"
+#include "app/ui/application.h"
 #include "scene/scene_viewport.h"
 #include "terrain/terrain.h"
 #include "vernon_engine_api.h"
@@ -27,12 +28,119 @@ VernonEngineEntity convert(const vernon::world::Entity &value);
 // The effect check: every status function but a pure one asks it once its handles resolve and before
 // calling its implementation, which runs only when it succeeds. `call` describes the function; a
 // function taking a handle with an object passes the first such object.
-vh::Status allow(const VhCall &call, const vernon::world::World &object);
 vh::Status allow(const VhCall &call);
+vh::Status allow(const VhCall &call, const vernon::world::World &object);
 vh::Status allow(const VhCall &call, const vernon::SceneViewport &object);
 vh::Status allow(const VhCall &call, const vernon::Terrain &object);
 vh::Status allow(const VhCall &call, const vernon::api::Animator &object);
+vh::Status allow(const VhCall &call, const vernon::Application &object);
 
+// An empty world.
+vh::Result<std::unique_ptr<vernon::world::World>> world_create();
+// Destroys the world and first every viewport and terrain of it.
+// Receives the object behind `world`, whose handle is already gone.
+vh::Status world_destroy(std::unique_ptr<vernon::world::World> world);
+// A viewport of the world displaying extent pixels in front of the
+// cube map asset sky. Needs the graphics runtime an application
+// starts.
+vh::Result<std::unique_ptr<vernon::SceneViewport>>
+viewport_create(vernon::world::World &world, const VernonEngineExtent &extent, std::string_view sky);
+// Destroys the viewport.
+// Receives the object behind `viewport`, whose handle is already gone.
+vh::Status viewport_destroy(std::unique_ptr<vernon::SceneViewport> viewport);
+// Resizes the display.
+vh::Status viewport_resize(vernon::SceneViewport &viewport, const VernonEngineExtent &extent);
+// Grades and fogs the frames rendered from now on; a viewport starts
+// with no fog, bloom or grading.
+vh::Status viewport_set_look(vernon::SceneViewport &viewport, const VernonEngineViewportLook &look);
+// The display's size.
+vh::Result<VernonEngineExtent> viewport_extent(const vernon::SceneViewport &viewport);
+// Renders a frame of camera, a placed entity with a CameraLens.
+vh::Status viewport_render(vernon::SceneViewport &viewport, vernon::world::Entity camera);
+// The entity drawn at the pixel in the last rendered frame; none
+// outside the display or where nothing was drawn.
+vh::Result<vernon::world::Entity> viewport_pick(vernon::SceneViewport &viewport, uint32_t column, uint32_t row);
+// Writes the last rendered frame's display to the image file at
+// path, its format by the path's extension. Waits for that frame.
+vh::Status viewport_capture(vernon::SceneViewport &viewport, std::string_view path);
+// A terrain drawing the entity's PlanetTerrain or Landscape, with the
+// "materials/terrain" asset; draws no tile before an update. Needs the
+// asset service an application starts.
+vh::Result<std::unique_ptr<vernon::Terrain>> terrain_create(vernon::world::World &world, vernon::world::Entity entity);
+// Destroys the terrain.
+// Receives the object behind `terrain`, whose handle is already gone.
+vh::Status terrain_destroy(std::unique_ptr<vernon::Terrain> terrain);
+// Draws the tiles selected for camera, a CameraLens placed rigidly in
+// the terrain entity's space, drawing extent pixels. It reads the
+// component again: a planet's new anchor moves the terrain, and any
+// other change builds it anew.
+vh::Status terrain_update(vernon::Terrain &terrain, vernon::world::Entity camera, const VernonEngineExtent &extent);
+// The height in the entity's space of the terrain below its point
+// (east, north); for a planet, an error before the first update.
+vh::Result<double> terrain_ground_height(const vernon::Terrain &terrain, double east, double north);
+// The height in the entity's space of the highest walkable surface
+// below its point (east, north) no higher than below: a bridge deck
+// standing there, or else the terrain; for a planet, an error before
+// the first update.
+vh::Result<double> terrain_surface_height(const vernon::Terrain &terrain, double east, double north, double below);
+// The animator of instance, a prefab instance import_model made or a
+// scene file loaded, its model's clips bound to its skeletons by joint
+// name. Needs the asset service an application starts.
+vh::Result<std::unique_ptr<vernon::api::Animator>> animator_create(vernon::world::World &world,
+                                                                   vernon::world::Entity instance);
+// Destroys the animator.
+// Receives the object behind `animator`, whose handle is already gone.
+vh::Status animator_destroy(std::unique_ptr<vernon::api::Animator> animator);
+// The seconds the first clip named name lasts.
+vh::Result<double> animator_clip_duration(const vernon::api::Animator &animator, std::string_view name);
+// Plays the first clip named name from its start, looping it or
+// holding its last pose.
+vh::Status animator_play(vernon::api::Animator &animator, std::string_view name, bool loop);
+// Advances the playing clip by seconds and poses the skeletons.
+vh::Status animator_update(vernon::api::Animator &animator, double seconds);
+// An application without systems or a window, on the wall clock.
+vh::Result<std::unique_ptr<vernon::Application>> application_create();
+// Receives the object behind `application`, whose handle is already gone.
+vh::Status application_destroy(std::unique_ptr<vernon::Application> application);
+// Runs one frame: the window's events, then the systems; fails when
+// a system fails, naming it.
+vh::Status application_update(vernon::Application &application);
+// Updates until the window closes; fails without a window, or when a
+// system fails.
+vh::Status application_run(vernon::Application &application);
+// Whether the window was closed; false without one.
+vh::Result<bool> application_should_close(const vernon::Application &application);
+// Advances every update by step seconds instead of the wall-clock
+// time since the previous one, as a replay or a test does; 0 restores
+// the wall clock. The first update advances nothing either way.
+vh::Status application_set_frame_step(vernon::Application &application, double step);
+// Opens the application's window, starting the graphics runtime and
+// the asset service; an application has at most one. Its views draw
+// into it, and the application runs until it closes.
+vh::Status application_open_window(vernon::Application &application, std::string_view title, uint32_t width,
+                                   uint32_t height, bool vsync);
+// Moves system, an instance of a Host class with `vernon_system`
+// meta, into the application's schedule on world (world/design.md, "A
+// Host system"). Its phase, sets and orders come from its meta, and
+// what it reads and writes from the calls its run reaches. Fails when
+// the declaration does not allow a call run reaches, or the schedule
+// refuses it; the instance is released then.
+// Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
+vh::Status application_add_system(vernon::Application &application, vernon::world::World &world, vh::Instance system);
+// Closes the innermost container still open.
+vh::Status ui_end(VernonEngineUi ui);
+// Opens the window keyed by title; whether its contents show.
+vh::Result<bool> ui_window(VernonEngineUi ui, std::string_view title, const VernonEngineWindowOptions &options);
+// A line of text.
+vh::Status ui_text(VernonEngineUi ui, std::string_view text);
+// The viewport's display, filling the rest of its window, with
+// overlay drawn over its top-right corner. Its input goes to the view's
+// world as the viewport input keyed by key, which the input functions
+// read.
+vh::Status ui_viewport(VernonEngineUi ui, std::string_view key, vernon::SceneViewport &viewport,
+                       std::string_view overlay);
+// The application's frames per second.
+vh::Result<double> ui_fps(VernonEngineUi ui);
 vh::Result<std::string> name_get_value(const vernon::world::World &world, vernon::world::Entity entity);
 vh::Status name_set_value(vernon::world::World &world, vernon::world::Entity entity, std::string_view value);
 // By slot.
@@ -88,14 +196,14 @@ vh::Status component_set(vernon::world::World &world, vernon::world::Entity enti
 // Whether the entity has a component of Struct type T.
 // Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
 vh::Result<bool> component_has(const vernon::world::World &world, vernon::world::Entity entity, const VhType &type);
+// The living entities with a component of Struct type T, in the order
+// of their indices, which loading a scene keeps.
+// Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
+vh::Result<std::vector<vernon::world::Entity>> component_entities(const vernon::world::World &world,
+                                                                  const VhType &type);
 // Removes the entity's component of Struct type T if it has one.
 // Generic over Structs: `type` describes the bound Struct, and its values are `type.size` bytes.
 vh::Status component_remove(vernon::world::World &world, vernon::world::Entity entity, const VhType &type);
-// An empty world.
-vh::Result<std::unique_ptr<vernon::world::World>> world_create();
-// Destroys the world and first every viewport and terrain of it.
-// Receives the object behind `world`, whose handle is already gone.
-vh::Status world_destroy(std::unique_ptr<vernon::world::World> world);
 // A new entity without components.
 vh::Result<vernon::world::Entity> entity_create(vernon::world::World &world);
 // Destroys the entity, the entities it owns, recursively, and detaches
@@ -141,63 +249,30 @@ vh::Result<std::unique_ptr<vernon::world::World>> scene_load(std::string_view pa
 // The rigid transform placing a camera at eye looking at focus, with up
 // toward the image's top row.
 vh::Result<VernonEngineTransform> look_at(const double (&eye)[3], const double (&focus)[3], const double (&up)[3]);
-// A viewport of the world displaying extent pixels in front of the cube
-// map asset sky. Needs the graphics runtime an application starts.
-vh::Result<std::unique_ptr<vernon::SceneViewport>>
-viewport_create(vernon::world::World &world, const VernonEngineExtent &extent, std::string_view sky);
-// Destroys the viewport.
-// Receives the object behind `viewport`, whose handle is already gone.
-vh::Status viewport_destroy(std::unique_ptr<vernon::SceneViewport> viewport);
-// Resizes the display.
-vh::Status viewport_resize(vernon::SceneViewport &viewport, const VernonEngineExtent &extent);
-// Grades and fogs the frames rendered from now on; a viewport starts
-// with no fog, bloom or grading.
-vh::Status viewport_set_look(vernon::SceneViewport &viewport, const VernonEngineViewportLook &look);
-// The display's size.
-vh::Result<VernonEngineExtent> viewport_extent(const vernon::SceneViewport &viewport);
-// Renders a frame of camera, a placed entity with a CameraLens.
-vh::Status viewport_render(vernon::SceneViewport &viewport, vernon::world::Entity camera);
-// The entity drawn at the pixel in the last rendered frame; none
-// outside the display or where nothing was drawn.
-vh::Result<vernon::world::Entity> viewport_pick(vernon::SceneViewport &viewport, uint32_t column, uint32_t row);
-// Writes the last rendered frame's display to the image file at path,
-// its format by the path's extension. Waits for that frame.
-vh::Status viewport_capture(vernon::SceneViewport &viewport, std::string_view path);
-// A terrain drawing the entity's PlanetTerrain or Landscape, with the
-// "materials/terrain" asset; draws no tile before an update. Needs the
-// asset service an application starts.
-vh::Result<std::unique_ptr<vernon::Terrain>> terrain_create(vernon::world::World &world, vernon::world::Entity entity);
-// Destroys the terrain.
-// Receives the object behind `terrain`, whose handle is already gone.
-vh::Status terrain_destroy(std::unique_ptr<vernon::Terrain> terrain);
-// Draws the tiles selected for camera, a CameraLens placed rigidly in
-// the terrain entity's space, drawing extent pixels. It reads the
-// component again: a planet's new anchor moves the terrain, and any other
-// change builds it anew.
-vh::Status terrain_update(vernon::Terrain &terrain, vernon::world::Entity camera, const VernonEngineExtent &extent);
-// The height in the entity's space of the terrain below its point
-// (east, north); for a planet, an error before the first update.
-vh::Result<double> terrain_ground_height(const vernon::Terrain &terrain, double east, double north);
-// The height in the entity's space of the highest walkable surface
-// below its point (east, north) no higher than below: a bridge deck
-// standing there, or else the terrain; for a planet, an error before the
-// first update.
-vh::Result<double> terrain_surface_height(const vernon::Terrain &terrain, double east, double north, double below);
-// The animator of instance, a prefab instance import_model made or a
-// scene file loaded, its model's clips bound to its skeletons by joint
-// name. Needs the asset service an application starts.
-vh::Result<std::unique_ptr<vernon::api::Animator>> animator_create(vernon::world::World &world,
-                                                                   vernon::world::Entity instance);
-// Destroys the animator.
-// Receives the object behind `animator`, whose handle is already gone.
-vh::Status animator_destroy(std::unique_ptr<vernon::api::Animator> animator);
-// The seconds the first clip named name lasts.
-vh::Result<double> animator_clip_duration(const vernon::api::Animator &animator, std::string_view name);
-// Plays the first clip named name from its start, looping it or
-// holding its last pose.
-vh::Status animator_play(vernon::api::Animator &animator, std::string_view name, bool loop);
-// Advances the playing clip by seconds and poses the skeletons.
-vh::Status animator_update(vernon::api::Animator &animator, double seconds);
+// Whether key is down in the latest input; nothing is held once the
+// viewport's window loses focus.
+vh::Result<bool> input_key_held(const vernon::world::World &world, std::string_view viewport, VernonEngineKey key);
+// Whether key went down in any of the inputs.
+vh::Result<bool> input_key_pressed(const vernon::world::World &world, std::string_view viewport, VernonEngineKey key);
+// How far the pointer moved right and down, in screen points, while
+// button was held over the viewport; the press itself moves nothing.
+vh::Result<std::array<double, 2>> input_drag(const vernon::world::World &world, std::string_view viewport,
+                                             VernonEngineMouseButton button);
+// How far the wheel turned over the viewport, right and up.
+vh::Result<std::array<double, 2>> input_wheel(const vernon::world::World &world, std::string_view viewport);
+// The viewport element's size in pixels in the latest input; zero
+// without any.
+vh::Result<VernonEngineExtent> input_extent(const vernon::world::World &world, std::string_view viewport);
+// The option's value; fallback when it is not set.
+vh::Result<std::string> option_str(std::string_view name, std::string_view fallback);
+// The option as a number; fallback when it is not set. Fails when its
+// value is not one.
+vh::Result<double> option_f64(std::string_view name, double fallback);
+// The option as an integer; fallback when it is not set. Fails when its
+// value is not one.
+vh::Result<int32_t> option_i32(std::string_view name, int32_t fallback);
+// Whether the option is set to anything but "false" or "0".
+vh::Result<bool> option_flag(std::string_view name);
 
 // The objects behind the handles the thunks own, for the library's own code, such as other bindings.
 namespace handles {
@@ -207,16 +282,29 @@ template <typename Handle> vh::Status destroy_all();
 
 // The object behind a live World; null for a stale handle.
 vernon::world::World *find(VernonEngineWorld handle);
+// The live World holding `object`, as Host code receives it; zero for an untabled object.
+VernonEngineWorld handle_of(const vernon::world::World &object);
 template <> vh::Status destroy_all<VernonEngineWorld>();
 // The object behind a live Viewport; null for a stale handle.
 vernon::SceneViewport *find(VernonEngineViewport handle);
+// The live Viewport holding `object`, as Host code receives it; zero for an untabled object.
+VernonEngineViewport handle_of(const vernon::SceneViewport &object);
 template <> vh::Status destroy_all<VernonEngineViewport>();
 // The object behind a live Terrain; null for a stale handle.
 vernon::Terrain *find(VernonEngineTerrain handle);
+// The live Terrain holding `object`, as Host code receives it; zero for an untabled object.
+VernonEngineTerrain handle_of(const vernon::Terrain &object);
 template <> vh::Status destroy_all<VernonEngineTerrain>();
 // The object behind a live Animator; null for a stale handle.
 vernon::api::Animator *find(VernonEngineAnimator handle);
+// The live Animator holding `object`, as Host code receives it; zero for an untabled object.
+VernonEngineAnimator handle_of(const vernon::api::Animator &object);
 template <> vh::Status destroy_all<VernonEngineAnimator>();
+// The object behind a live Application; null for a stale handle.
+vernon::Application *find(VernonEngineApplication handle);
+// The live Application holding `object`, as Host code receives it; zero for an untabled object.
+VernonEngineApplication handle_of(const vernon::Application &object);
+template <> vh::Status destroy_all<VernonEngineApplication>();
 
 } // namespace handles
 

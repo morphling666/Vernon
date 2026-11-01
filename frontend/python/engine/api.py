@@ -7,6 +7,7 @@ writes api.pyi beside this file, the module's types for editors. A failed
 call raises HostExecutionError, which the module also exports.
 """
 
+import sys
 from pathlib import Path
 
 from vernon_dsl.hostlang import library_identity
@@ -26,3 +27,7 @@ if SCHEMA.is_file():
 
 __all__ = [name for name in dir(_native) if not name.startswith("_")]
 globals().update({name: getattr(_native, name) for name in __all__})
+
+# The `option_*` functions read the program's command line, as an AOT app's
+# launcher passes its own.
+libvcore.set_command_line(sys.argv[1:])

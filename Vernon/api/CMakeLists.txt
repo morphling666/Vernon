@@ -4,7 +4,10 @@ add_library(
     c_values.cpp
     components.cpp
     generated/vernon_engine_api_thunks.cpp
+    host_app.cpp
+    host_system.cpp
     impl/animator_impl.cpp
+    impl/app_impl.cpp
     impl/effects_impl.cpp
     impl/scene_impl.cpp
     impl/terrain_impl.cpp

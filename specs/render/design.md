@@ -1050,12 +1050,11 @@ both draw through it.
   editor: IDs match what is drawn, including skinned poses and masked
   cut-outs, at no cost beyond the forward pass's second target.
 - **Python lifetime:** the scene's GPU state must be destroyed before the
-  window shuts the graphics runtime down, so a `PyScene` keeps its GUI's
-  `PyApplication` alive (pybind11 `keep_alive`). The application holds the
-  systems' Python callbacks, which reach the scene, and Python's collector
-  cannot see that cycle through C++. So `Application.shutdown` destroys every
-  system at once (`Application::removeAllSystems`), since `removeSystem`
-  applies only at the next update and none follows.
+  window shuts the graphics runtime down, so `application_destroy` removes the
+  systems, whose Python callbacks reach the scene, then destroys every
+  viewport and terrain, and only then the window. Python holds the
+  application and the viewport as handles, which own nothing, so no
+  reference cycle through C++ decides the order.
 - **Python content** lives in the scene's world: a `PyPlanetActor` and a
   `PyRobot` given the scene spawn their entities there and destroy them when
   they go, so each keeps its scene alive (`keep_alive`). A `PyRobot` without

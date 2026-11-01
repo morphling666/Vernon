@@ -5,18 +5,28 @@
 #include "api/components.h"
 #include "api/generated/vernon_engine_api_impl.h"
 
-#include <algorithm>
+#include <mutex>
 #include <stdexcept>
+#include <unordered_map>
 
 namespace vernon {
 
-bool PyGUI::shouldClose() const { return gui_ != nullptr && gui_->shouldClose(); }
-
-GUI &PyGUI::getGUI() {
-    if (gui_ == nullptr) {
-        throw std::logic_error("the GUI was not added to an application");
+Application &applicationOf(const VernonEngineApplication &app) {
+    Application *found = api::impl::handles::find(app);
+    if (found == nullptr) {
+        throw std::runtime_error("app: Application " + std::to_string(app.bits) + " is not alive");
     }
-    return *gui_;
+    return *found;
+}
+
+bool PyGUI::shouldClose() const { return applicationOf(app_).shouldClose(); }
+
+GUI &PyGUI::getGUI() const {
+    GUI *gui = applicationOf(app_).getGUI();
+    if (gui == nullptr) {
+        throw std::logic_error("the application opened no window");
+    }
+    return *gui;
 }
 
 namespace {
@@ -42,36 +52,13 @@ Result<world::SystemDeclaration, std::string> declared(const PySystemDeclaration
     for (const std::string &name : python.publishes) {
         declaration.publishes.push_back(pyEventName(name));
     }
-    for (const std::string &name : python.writes) {
-        const auto bound = api::boundComponent(name);
-        if (!bound) {
-            return Err(python.name + " writes " + name + ", which no component of the API is named");
-        }
-        if (bound->derived) {
-            return Err(python.name + " writes " + name + ", which only the derivation deriving it writes");
-        }
-        declaration.writes.push_back(bound->type);
-        declaration.reads.push_back(bound->type);
-    }
-    for (const std::string &name : python.reads) {
-        const auto bound = api::boundComponent(name);
-        if (!bound) {
-            return Err(python.name + " reads " + name + ", which no component of the API is named");
-        }
-        if (std::find(declaration.reads.begin(), declaration.reads.end(), bound->type) != declaration.reads.end()) {
-            continue;
-        }
-        declaration.reads.push_back(bound->type);
-        if (bound->derived) {
-            declaration.derived.push_back(bound->type);
-        }
+    if (auto components = api::declareComponents(declaration, python.reads, python.writes); !components) {
+        return Err(std::move(components).unwrap_err());
     }
     return Ok(std::move(declaration));
 }
 
 world::World *resolved(const VernonEngineWorld *world) { return world != nullptr ? &worldOf(*world) : nullptr; }
-
-} // namespace
 
 /// Runs a Python callable as a system; what it calls through the API is checked against its declaration there.
 class PySystem : public world::SystemBase {
@@ -79,11 +66,22 @@ public:
     PySystem(world::SystemDeclaration declaration, nanobind::callable run)
         : declaration_(std::move(declaration)), run_(std::move(run)) {}
 
+    // The schedule drops its systems wherever the application is updated or destroyed from, which may be a ctypes
+    // call of Host code in Python mode, which releases the GIL; at exit the interpreter may be gone.
+    ~PySystem() override {
+        if (!Py_IsInitialized()) {
+            static_cast<void>(run_.release());
+            return;
+        }
+        const nanobind::gil_scoped_acquire gil;
+        run_.reset();
+    }
+
     world::SystemDeclaration declaration() const override { return declaration_; }
-    void setRun(nanobind::callable run) { run_ = std::move(run); }
 
 private:
     Result<Unit, std::string> execute(world::World *, const world::Clock &clock) override {
+        const nanobind::gil_scoped_acquire gil;
         try {
             run_(clock.time.count(), clock.step.count(), clock.real_time.count(), clock.real_step.count());
         } catch (const std::exception &error) {
@@ -96,100 +94,90 @@ private:
     nanobind::callable run_;
 };
 
-void PyApplication::addGUI(std::string name, int width, int height, PyGUI *gui_wrapper, bool vsync) {
-    GUIConfig config;
-    config.dock_space = true;
-    config.vsync = vsync;
-    gui_wrapper->setGUI(&app_.addGUI(std::move(name), width, height, config));
+/// The Python systems of each application by its handle's bits, which are never reused, so a destroyed application's
+/// entries, left behind, are never found: its handle no longer resolves.
+struct PythonSystems {
+    std::mutex mutex;
+    std::unordered_map<u64, std::unordered_map<PySystemHandle, world::SystemBase *>> of;
+    PySystemHandle next{0};
+};
+
+PythonSystems &pythonSystems() {
+    static PythonSystems systems;
+    return systems;
 }
 
-PySystemHandle PyApplication::addSystem(const PySystemDeclaration &declaration, const VernonEngineWorld *world,
-                                        nanobind::callable run) {
+world::SystemBase &systemOf(const VernonEngineApplication &app, PySystemHandle system) {
+    PythonSystems &systems = pythonSystems();
+    const std::lock_guard<std::mutex> lock(systems.mutex);
+    if (auto added = systems.of.find(app.bits); added != systems.of.end()) {
+        if (auto found = added->second.find(system); found != added->second.end()) {
+            return *found->second;
+        }
+    }
+    throw std::invalid_argument("no system has the handle " + std::to_string(system));
+}
+
+} // namespace
+
+PySystemHandle addPythonSystem(const VernonEngineApplication &app, const PySystemDeclaration &declaration,
+                               const VernonEngineWorld *world, nanobind::callable run) {
+    Application &application = applicationOf(app);
     world::World *runs_on = resolved(world);
     auto system = declared(declaration);
     if (!system) {
         throw std::invalid_argument(system.unwrap_err());
     }
-    auto added = app_.schedule().add(std::make_unique<PySystem>(std::move(system).unwrap(), std::move(run)), runs_on);
+    auto added =
+        application.schedule().add(std::make_unique<PySystem>(std::move(system).unwrap(), std::move(run)), runs_on);
     if (!added) {
         throw std::invalid_argument(added.unwrap_err());
     }
-    systems_[next_system_] = &static_cast<PySystem &>(added.unwrap().get());
-    return next_system_++;
+    PythonSystems &systems = pythonSystems();
+    const std::lock_guard<std::mutex> lock(systems.mutex);
+    systems.of[app.bits][systems.next] = &added.unwrap().get();
+    return systems.next++;
 }
 
-void PyApplication::setRun(PySystemHandle system, nanobind::callable run) {
-    auto iter = systems_.find(system);
-    if (iter != systems_.end()) {
-        iter->second->setRun(std::move(run));
+void removePythonSystem(const VernonEngineApplication &app, PySystemHandle system) {
+    Application &application = applicationOf(app);
+    PythonSystems &systems = pythonSystems();
+    world::SystemBase *removed = nullptr;
+    {
+        const std::lock_guard<std::mutex> lock(systems.mutex);
+        auto added = systems.of.find(app.bits);
+        if (added == systems.of.end()) {
+            return;
+        }
+        if (auto found = added->second.find(system); found != added->second.end()) {
+            removed = found->second;
+            added->second.erase(found);
+        }
+    }
+    // Removing it drops its callable, which may own Python objects, so not under the lock.
+    if (removed != nullptr) {
+        application.schedule().remove(*removed);
     }
 }
 
-void PyApplication::setFixedStep(PySystemHandle system, f64 step) {
-    auto iter = systems_.find(system);
-    if (iter == systems_.end()) {
-        throw std::invalid_argument("no system has the handle " + std::to_string(system));
-    }
-    if (auto changed = app_.schedule().setFixedStep(*iter->second, Duration(step)); changed.is_err()) {
+void setPythonSystemStep(const VernonEngineApplication &app, PySystemHandle system, f64 step) {
+    Application &application = applicationOf(app);
+    if (auto changed = application.schedule().setFixedStep(systemOf(app, system), Duration(step)); changed.is_err()) {
         throw std::invalid_argument(changed.unwrap_err());
     }
 }
 
-void PyApplication::orderSets(std::vector<std::string> sets) {
-    if (auto ordered = app_.schedule().orderSets(std::move(sets)); ordered.is_err()) {
+void orderSets(const VernonEngineApplication &app, std::vector<std::string> sets) {
+    if (auto ordered = applicationOf(app).schedule().orderSets(std::move(sets)); ordered.is_err()) {
         throw std::invalid_argument(ordered.unwrap_err());
     }
 }
 
-void PyApplication::runIf(std::string target, const PySystemDeclaration &declaration, const VernonEngineWorld *world,
-                          nanobind::callable condition) {
-    world::World *reads_on = resolved(world);
-    auto reads = declared(declaration);
-    if (!reads) {
-        throw std::invalid_argument(reads.unwrap_err());
-    }
-    auto test = [condition = std::move(condition)](world::World *) -> Result<bool, std::string> {
-        try {
-            return Ok(nanobind::cast<bool>(condition()));
-        } catch (const std::exception &error) {
-            return Err(std::string(error.what()));
-        }
-    };
-    if (auto added = app_.schedule().runIf(std::move(target), std::move(reads).unwrap(), reads_on, std::move(test));
-        added.is_err()) {
-        throw std::invalid_argument(added.unwrap_err());
-    }
-}
-
-void PyApplication::setTimeControl(const VernonEngineWorld &world, VernonEngineEntity entity) {
-    if (auto set = app_.schedule().setTimeControl(worldOf(world), api::impl::convert(entity)); set.is_err()) {
+void setTimeControl(const VernonEngineApplication &app, const VernonEngineWorld &world, VernonEngineEntity entity) {
+    if (auto set = applicationOf(app).schedule().setTimeControl(worldOf(world), api::impl::convert(entity));
+        set.is_err()) {
         throw std::invalid_argument(set.unwrap_err());
     }
-}
-
-void PyApplication::removeSystem(PySystemHandle system) {
-    auto iter = systems_.find(system);
-    if (iter != systems_.end()) {
-        app_.schedule().remove(*iter->second);
-        systems_.erase(iter);
-    }
-}
-
-void PyApplication::update() {
-    if (auto updated = app_.update(); updated.is_err()) {
-        throw std::runtime_error(updated.unwrap_err());
-    }
-}
-
-void PyApplication::run() {
-    if (auto ran = app_.run(); ran.is_err()) {
-        throw std::runtime_error(ran.unwrap_err());
-    }
-}
-
-void PyApplication::shutdown() {
-    app_.schedule().clear();
-    systems_.clear();
 }
 
 } // namespace vernon

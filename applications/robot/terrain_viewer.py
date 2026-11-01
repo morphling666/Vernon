@@ -5,8 +5,7 @@ import argparse
 from pathlib import Path
 
 import numpy as np
-from engine import api
-from engine.application import Application
+from engine import api, application
 from engine.location.osm_gis import GlobalPosition
 
 from planet_walker import (
@@ -21,30 +20,26 @@ from planet_walker import (
 )
 
 
-class TerrainViewer(Application):
-    def __init__(
-        self,
-        anchor: GlobalPosition,
-        storage: Path,
-        eye: np.ndarray,
-        *,
-        flat: bool = False,
-    ) -> None:
-        super().__init__()
-        self.add_ui("TerrainViewer")
-        self._scene = outdoor_scene(self._ui)
-        # The scene is in the anchor's east-north-up frame, so +z is up.
-        self._scene.set_camera(
-            eye, np.zeros(3), np.array([0.0, 0.0, 1.0]), far=20000.0
-        )
-        self.add_system(self._scene)
-        terrain = (
-            spawn_flat_terrain(self._scene.world, storage)
-            if flat
-            else spawn_terrain(self._scene.world, anchor, storage)
-        )
-        self._terrain = api.terrain_create(self._scene.world, terrain)
-        reselect(self._scene, self._terrain)
+def view_terrain(
+    app: application.Application,
+    anchor: GlobalPosition,
+    storage: Path,
+    eye: np.ndarray,
+    *,
+    flat: bool = False,
+) -> None:
+    """Opens the app's window on the terrain stored at storage."""
+    app.open_window("TerrainViewer", 1280, 720, True)
+    scene = outdoor_scene(application.gui(app))
+    # The scene is in the anchor's east-north-up frame, so +z is up.
+    scene.set_camera(eye, np.zeros(3), np.array([0.0, 0.0, 1.0]), far=20000.0)
+    application.add_system(app, scene)
+    terrain = (
+        spawn_flat_terrain(scene.world, storage)
+        if flat
+        else spawn_terrain(scene.world, anchor, storage)
+    )
+    reselect(scene, api.Terrain.create(scene.world, terrain))
 
 
 def main() -> None:
@@ -64,10 +59,12 @@ def main() -> None:
     args = parser.parse_args()
     anchor = GlobalPosition(args.lat, args.lon, args.alt)
     storage = args.storage or (FLAT_TERRAIN_DATA if args.flat else TERRAIN_DATA)
-    with TerrainViewer(
-        anchor, storage, np.array(args.eye), flat=args.flat
-    ) as app:
+    app = api.Application.create()
+    try:
+        view_terrain(app, anchor, storage, np.array(args.eye), flat=args.flat)
         app.run()
+    finally:
+        app.destroy()
 
 
 if __name__ == "__main__":

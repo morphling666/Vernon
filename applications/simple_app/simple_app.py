@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import numpy as np
-from engine.application import Application
+from engine import api, application
 from engine.scene.scene import SceneSystem
 from engine.serializer import Inspector
 from engine.view import View
@@ -17,23 +17,24 @@ little_dog_urdf_path = str(
 )
 
 
-class SimpleApp(Application):
-    def __init__(self):
-        super().__init__()
-        self.add_ui()
-        self.scene_system = SceneSystem(self._ui)
-        self.scene_system.set_camera(
-            eye=np.array([1.0, -1.0, 0.6]),
-            focus=np.zeros(3),
-            up=np.array([0.0, 0.0, 1.0]),
-        )
-        self.robot = SimpleRobot(little_dog_urdf_path, self.scene_system)
-        world = self.scene_system.world
-        self.system = SimpleSystem(robot=self.robot, world=world)
-        self.add_system(self.system)
-        self.add_system(EventPrinter(world))
-        self.add_system(self.scene_system)
-        self.add_system(RobotViewer(world, self._ui, self.system))
+def start(app: application.Application) -> None:
+    """Opens the window on a little dog, with a viewer of its fields."""
+    app.open_window("gui", 1280, 720, True)
+    gui = application.gui(app)
+    scene = SceneSystem(gui)
+    scene.set_camera(
+        eye=np.array([1.0, -1.0, 0.6]),
+        focus=np.zeros(3),
+        up=np.array([0.0, 0.0, 1.0]),
+    )
+    world = scene.world
+    system = SimpleSystem(
+        robot=SimpleRobot(little_dog_urdf_path, scene), world=world
+    )
+    application.add_system(app, system)
+    application.add_system(app, EventPrinter(world))
+    application.add_system(app, scene)
+    application.add_system(app, RobotViewer(world, gui, system))
 
 
 class RobotViewer(View):
@@ -48,5 +49,9 @@ class RobotViewer(View):
             Inspector.view(self.system._robot, ui)
 
 
-with SimpleApp() as app:
+app = api.Application.create()
+try:
+    start(app)
     app.run()
+finally:
+    app.destroy()

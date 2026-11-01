@@ -211,11 +211,18 @@ Rules the registry enforces:
   resolve them with `api::impl::handles::find`, so Python never holds two
   representations of one world. A viewport is looked up on each use, since
   graphics shutdown may have destroyed it.
-- **Host code in Python mode** imports the schema module and binds
-  `libvcore.api` through `ExternRegistry().bind_module`: the registry binds
-  the addresses `vh_symbols()` lists under `vh_schema`, so Host code
-  declared against another revision fails to bind.
-  `engine/tests/test_host_engine.py` runs such a program.
+- **Host code in Python mode** imports the schema module, whose
+  `vd.library(..., binding="engine.api")` names the module binding it: the
+  first call of one of its externs imports `engine.api` and binds it
+  through `ExternRegistry.bind_module`, the addresses `vh_symbols()` lists
+  under `vh_schema`, so Host code declared against another revision fails
+  to bind. `engine/tests/test_host_engine.py` runs such a program.
+- **The application is an API object**, so Python makes, runs and destroys
+  it with the `app_*` functions as Host code does. `engine.application`
+  adds only what plain Python needs over the handle: Python systems
+  (`libvcore.add_python_system` and the like, which take the GIL to call
+  them, since a Host caller in Python mode reaches the schedule through
+  ctypes, which releases it) and the `PyGUI` Python views build into.
 
 ## Migration to VernonDSL bindings
 
@@ -229,16 +236,22 @@ Rules the registry enforces:
    nanobind module and stub are bindgen's outputs, the implementation is
    the functions `vernon_engine_api_impl.h` declares, and `engine.api_gen`
    is gone.
-4. Vernon, next: the `HostSystem` adapter, with reads and writes derived
+4. Vernon, done: the `HostSystem` adapter, with reads and writes derived
    from the metadata in call-site reflection (world/design.md, "Systems
    from plugins"): a generic call's bound Struct, or an accessor's
-   `accesses`.
+   `accesses`. For it the schema adds `Clock`, the `run` method's time,
+   and `component_entities`, since entity ids are random per process.
+   Host applications, a module whose `main()` makes the application, opens
+   the window and adds configured systems and views, run in Python mode or
+   as AOT executables linking the same thunks. For them the schema adds the
+   owned `Application` and the `Ui` handles, the `app_*`, `ui_*`,
+   `input_*` and `option_*` functions, and the `Key` and `MouseButton`
+   enums.
 
 ## Later
 
-- **Host systems** (`@vd.host`): systems scheduled by the world, and AOT
-  objects linking the same thunks. world/design.md, "Systems from plugins",
-  designs the adapter, plugins and reload.
+- **Plugins and reload** for Host systems: world/design.md, "Systems from
+  plugins".
 - **Registration through the API**: component types without a C++ type,
   systems with declared effects, geometry kinds, importers and frame
   features.

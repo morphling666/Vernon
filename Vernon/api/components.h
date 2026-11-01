@@ -2,6 +2,8 @@
 #define VERNON_API_COMPONENTS_H
 
 #include "utils/option.hpp"
+#include "utils/result.hpp"
+#include "world/schedule.h"
 
 #include <string>
 #include <string_view>
@@ -20,6 +22,13 @@ Option<BoundComponent> boundComponent(std::string_view name);
 
 /// The schema Struct names of every component the generic externs reach, in schema order.
 std::vector<std::string_view> componentSchemas();
+
+/// Adds the components a system reads and writes, by schema Struct name, to `declaration`: a written component is also
+/// read, and a read derived one lists in `derived`. Fails, naming the system, for a name no component has or a written
+/// derived component.
+Result<Unit, std::string> declareComponents(world::SystemDeclaration &declaration,
+                                            const std::vector<std::string> &reads,
+                                            const std::vector<std::string> &writes);
 
 } // namespace vernon::api
 

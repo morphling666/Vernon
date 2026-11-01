@@ -6,9 +6,11 @@ from enum import IntEnum
 from typing import TypeVar
 
 import vernon_dsl as vd
-from vernon_dsl import Matrix, Vector, f32, f64, u32, u64
+from vernon_dsl import Matrix, Vector, f32, f64, i32, u32, u64
 
 T = TypeVar("T")
+# A Host class instance a call moves into the engine, as a system.
+S = TypeVar("S", bound=vd.HostClass)
 
 # Every non-pure function asks vernon::api::impl::allow whether the running
 # system may make the call (api/impl/effects_impl.cpp). A component
@@ -17,6 +19,7 @@ T = TypeVar("T")
 vd.library(
     "vernon_engine",
     version=0,
+    binding="engine.api",
     meta=vd.meta(cpp_namespace="vernon::api::impl", effect_check="allow"),
 )
 
@@ -28,6 +31,15 @@ vd.library(
 class World:
     """Entities and their components, deriving world transforms and what
     renderers draw."""
+
+    @staticmethod
+    @vd.extern(effects="io", abi="status")
+    def create() -> World:
+        """An empty world."""
+
+    @vd.extern(effects="io", abi="status", meta=vd.meta(destroys="world"))
+    def destroy(self) -> None:
+        """Destroys the world and first every viewport and terrain of it."""
 
 
 @vd.handle(
@@ -55,6 +67,44 @@ class Viewport:
     """Renders a world from one of its cameras, lit by its sun, into a display
     image, and picks the entity drawn at a pixel."""
 
+    @staticmethod
+    @vd.extern(effects="io", abi="status")
+    def create(world: World, extent: Extent, sky: str) -> Viewport:
+        """A viewport of the world displaying extent pixels in front of the
+        cube map asset sky. Needs the graphics runtime an application
+        starts."""
+
+    @vd.extern(effects="io", abi="status", meta=vd.meta(destroys="viewport"))
+    def destroy(self) -> None:
+        """Destroys the viewport."""
+
+    @vd.extern(effects="io", abi="status")
+    def resize(self, extent: Extent) -> None:
+        """Resizes the display."""
+
+    @vd.extern(effects="io", abi="status")
+    def set_look(self, look: ViewportLook) -> None:
+        """Grades and fogs the frames rendered from now on; a viewport starts
+        with no fog, bloom or grading."""
+
+    @vd.extern(effects="read", abi="status")
+    def extent(self) -> Extent:
+        """The display's size."""
+
+    @vd.extern(effects="io", abi="status")
+    def render(self, camera: Entity) -> None:
+        """Renders a frame of camera, a placed entity with a CameraLens."""
+
+    @vd.extern(effects="io", abi="status")
+    def pick(self, column: u32, row: u32) -> Entity:
+        """The entity drawn at the pixel in the last rendered frame; none
+        outside the display or where nothing was drawn."""
+
+    @vd.extern(effects="io", abi="status")
+    def capture(self, path: str) -> None:
+        """Writes the last rendered frame's display to the image file at
+        path, its format by the path's extension. Waits for that frame."""
+
 
 @vd.handle(
     c_type="VernonEngineTerrain",
@@ -69,6 +119,36 @@ class Terrain:
     selects, as entities owned by it that scene files do not save. Destroying
     it destroys the tiles."""
 
+    @staticmethod
+    @vd.extern(effects="write", abi="status")
+    def create(world: World, entity: Entity) -> Terrain:
+        """A terrain drawing the entity's PlanetTerrain or Landscape, with the
+        "materials/terrain" asset; draws no tile before an update. Needs the
+        asset service an application starts."""
+
+    @vd.extern(effects="io", abi="status", meta=vd.meta(destroys="terrain"))
+    def destroy(self) -> None:
+        """Destroys the terrain."""
+
+    @vd.extern(effects="write", abi="status")
+    def update(self, camera: Entity, extent: Extent) -> None:
+        """Draws the tiles selected for camera, a CameraLens placed rigidly in
+        the terrain entity's space, drawing extent pixels. It reads the
+        component again: a planet's new anchor moves the terrain, and any
+        other change builds it anew."""
+
+    @vd.extern(effects="read", abi="status")
+    def ground_height(self, east: f64, north: f64) -> f64:
+        """The height in the entity's space of the terrain below its point
+        (east, north); for a planet, an error before the first update."""
+
+    @vd.extern(effects="read", abi="status")
+    def surface_height(self, east: f64, north: f64, below: f64) -> f64:
+        """The height in the entity's space of the highest walkable surface
+        below its point (east, north) no higher than below: a bridge deck
+        standing there, or else the terrain; for a planet, an error before
+        the first update."""
+
 
 @vd.handle(
     c_type="VernonEngineAnimator",
@@ -82,6 +162,249 @@ class Animator:
     """Plays the clips of a prefab instance's model on the skeletons of its
     parts, on a clock of its own. Once the parts are spawned again, as loading
     a scene does, it poses nothing."""
+
+    @staticmethod
+    @vd.extern(effects="io", abi="status")
+    def create(world: World, instance: Entity) -> Animator:
+        """The animator of instance, a prefab instance import_model made or a
+        scene file loaded, its model's clips bound to its skeletons by joint
+        name. Needs the asset service an application starts."""
+
+    @vd.extern(effects="io", abi="status", meta=vd.meta(destroys="animator"))
+    def destroy(self) -> None:
+        """Destroys the animator."""
+
+    @vd.extern(effects="read", abi="status")
+    def clip_duration(self, name: str) -> f64:
+        """The seconds the first clip named name lasts."""
+
+    @vd.extern(effects="write", abi="status")
+    def play(self, name: str, loop: bool) -> None:
+        """Plays the first clip named name from its start, looping it or
+        holding its last pose."""
+
+    @vd.extern(effects="write", abi="status")
+    def update(self, seconds: f64) -> None:
+        """Advances the playing clip by seconds and poses the skeletons."""
+
+
+@vd.handle(
+    c_type="VernonEngineApplication",
+    meta=vd.meta(cpp="vernon::Application", header="app/ui/application.h"),
+)
+class Application:
+    """An application: its schedule of systems, its clock and its window.
+    Destroying it removes its systems, then, with a window, destroys every
+    viewport and terrain, which draw with the window, and then the window.
+    Worlds outlive it."""
+
+    @staticmethod
+    @vd.extern(effects="io", abi="status")
+    def create() -> Application:
+        """An application without systems or a window, on the wall clock."""
+
+    @vd.extern(effects="io", abi="status", meta=vd.meta(destroys="application"))
+    def destroy(self) -> None: ...
+
+    @vd.extern(effects="io", abi="status")
+    def update(self) -> None:
+        """Runs one frame: the window's events, then the systems; fails when
+        a system fails, naming it."""
+
+    @vd.extern(effects="io", abi="status")
+    def run(self) -> None:
+        """Updates until the window closes; fails without a window, or when a
+        system fails."""
+
+    @vd.extern(effects="read", abi="status")
+    def should_close(self) -> bool:
+        """Whether the window was closed; false without one."""
+
+    @vd.extern(effects="write", abi="status")
+    def set_frame_step(self, step: f64) -> None:
+        """Advances every update by step seconds instead of the wall-clock
+        time since the previous one, as a replay or a test does; 0 restores
+        the wall clock. The first update advances nothing either way."""
+
+    @vd.extern(effects="io", abi="status")
+    def open_window(
+        self, title: str, width: u32, height: u32, vsync: bool
+    ) -> None:
+        """Opens the application's window, starting the graphics runtime and
+        the asset service; an application has at most one. Its views draw
+        into it, and the application runs until it closes."""
+
+    @vd.extern(effects="io", abi="status")
+    def add_system(self, world: World, system: S) -> None:
+        """Moves system, an instance of a Host class with `vernon_system`
+        meta, into the application's schedule on world (world/design.md, "A
+        Host system"). Its phase, sets and orders come from its meta, and
+        what it reads and writes from the calls its run reaches. Fails when
+        the declaration does not allow a call run reaches, or the schedule
+        refuses it; the instance is released then."""
+
+
+@vd.handle(c_type="VernonEngineUi")
+class Ui:
+    """The builder a Host view's `run(self, world, clock, ui)` draws its
+    window elements with, valid only during that run. A container, as
+    `with ui.window(title, options) as shown:`, closes when its block
+    exits, whether its contents show or not."""
+
+    @vd.extern(effects="io", abi="status")
+    def end(self) -> None:
+        """Closes the innermost container still open."""
+
+    @vd.extern(effects="io", abi="status", closed_by=end)
+    def window(self, title: str, options: WindowOptions) -> bool:
+        """Opens the window keyed by title; whether its contents show."""
+
+    @vd.extern(effects="io", abi="status")
+    def text(self, text: str) -> None:
+        """A line of text."""
+
+    @vd.extern(effects="io", abi="status")
+    def viewport(self, key: str, viewport: Viewport, overlay: str) -> None:
+        """The viewport's display, filling the rest of its window, with
+        overlay drawn over its top-right corner. Its input goes to the view's
+        world as the viewport input keyed by key, which the input functions
+        read."""
+
+    @vd.extern(effects="read", abi="status")
+    def fps(self) -> f64:
+        """The application's frames per second."""
+
+
+@vd.enum(c_type="VernonEngineKey")
+class Key(IntEnum):
+    """A keyboard key, as viewport input reports it."""
+
+    tab = 512
+    left_arrow = 513
+    right_arrow = 514
+    up_arrow = 515
+    down_arrow = 516
+    page_up = 517
+    page_down = 518
+    home = 519
+    end = 520
+    insert = 521
+    delete = 522
+    backspace = 523
+    space = 524
+    enter = 525
+    escape = 526
+    left_ctrl = 527
+    left_shift = 528
+    left_alt = 529
+    left_super = 530
+    right_ctrl = 531
+    right_shift = 532
+    right_alt = 533
+    right_super = 534
+    menu = 535
+    digit_0 = 536
+    digit_1 = 537
+    digit_2 = 538
+    digit_3 = 539
+    digit_4 = 540
+    digit_5 = 541
+    digit_6 = 542
+    digit_7 = 543
+    digit_8 = 544
+    digit_9 = 545
+    a = 546
+    b = 547
+    c = 548
+    d = 549
+    e = 550
+    f = 551
+    g = 552
+    h = 553
+    i = 554
+    j = 555
+    k = 556
+    l = 557
+    m = 558
+    n = 559
+    o = 560
+    p = 561
+    q = 562
+    r = 563
+    s = 564
+    t = 565
+    u = 566
+    v = 567
+    w = 568
+    x = 569
+    y = 570
+    z = 571
+    f1 = 572
+    f2 = 573
+    f3 = 574
+    f4 = 575
+    f5 = 576
+    f6 = 577
+    f7 = 578
+    f8 = 579
+    f9 = 580
+    f10 = 581
+    f11 = 582
+    f12 = 583
+    f13 = 584
+    f14 = 585
+    f15 = 586
+    f16 = 587
+    f17 = 588
+    f18 = 589
+    f19 = 590
+    f20 = 591
+    f21 = 592
+    f22 = 593
+    f23 = 594
+    f24 = 595
+    apostrophe = 596
+    comma = 597
+    minus = 598
+    period = 599
+    slash = 600
+    semicolon = 601
+    equal = 602
+    left_bracket = 603
+    backslash = 604
+    right_bracket = 605
+    grave_accent = 606
+    caps_lock = 607
+    scroll_lock = 608
+    num_lock = 609
+    print_screen = 610
+    pause = 611
+    keypad_0 = 612
+    keypad_1 = 613
+    keypad_2 = 614
+    keypad_3 = 615
+    keypad_4 = 616
+    keypad_5 = 617
+    keypad_6 = 618
+    keypad_7 = 619
+    keypad_8 = 620
+    keypad_9 = 621
+    keypad_decimal = 622
+    keypad_divide = 623
+    keypad_multiply = 624
+    keypad_subtract = 625
+    keypad_add = 626
+    keypad_enter = 627
+    keypad_equal = 628
+    app_back = 629
+    app_forward = 630
+
+
+@vd.enum(c_type="VernonEngineMouseButton")
+class MouseButton(IntEnum):
+    left = 0
+    right = 1
+    middle = 2
 
 
 @vd.enum(c_type="VernonEngineTransformKind")
@@ -118,6 +441,33 @@ class Extent:
 
     width: u32
     height: u32
+
+
+@vd.struct(shared=True, c_type="VernonEngineClock")
+class Clock:
+    """A schedule's time as a Host system's `run(self, world, clock)` sees
+    it, in seconds: time is the game time the current step brings the world
+    to and step its length; real_time and real_step are on the real clock,
+    which pausing and the time scale leave alone."""
+
+    time: f64
+    step: f64
+    real_time: f64
+    real_step: f64
+
+
+@vd.struct(shared=True, c_type="VernonEngineWindowOptions")
+class WindowOptions:
+    """How Ui.window shows a window."""
+
+    title_bar: bool
+    tab_bar: bool
+    """Of a docked window: the tab bar of its dock node."""
+    scrollbar: bool
+    menu_bar: bool
+    dock: bool
+    """Docks the window into the application's dock space the first time it
+    shows, unless a saved layout places it."""
 
 
 @vd.struct(shared=True, c_type="VernonEngineViewportLook")
@@ -554,19 +904,15 @@ def component_has(world: World, entity: Entity, type: type[T]) -> bool:
     """Whether the entity has a component of Struct type T."""
 
 
+@vd.extern(effects="read", abi="status")
+def component_entities(world: World, type: type[T]) -> list[Entity]:
+    """The living entities with a component of Struct type T, in the order
+    of their indices, which loading a scene keeps."""
+
+
 @vd.extern(effects="write", abi="status")
 def component_remove(world: World, entity: Entity, type: type[T]) -> None:
     """Removes the entity's component of Struct type T if it has one."""
-
-
-@vd.extern(effects="io", abi="status")
-def world_create() -> World:
-    """An empty world."""
-
-
-@vd.extern(effects="io", abi="status", meta=vd.meta(destroys="world"))
-def world_destroy(world: World) -> None:
-    """Destroys the world and first every viewport and terrain of it."""
 
 
 @vd.extern(effects="write", abi="status")
@@ -650,109 +996,64 @@ def look_at(
     toward the image's top row."""
 
 
-@vd.extern(effects="io", abi="status")
-def viewport_create(world: World, extent: Extent, sky: str) -> Viewport:
-    """A viewport of the world displaying extent pixels in front of the cube
-    map asset sky. Needs the graphics runtime an application starts."""
+# The input functions read the viewport input a Host system's world
+# received since its previous run, published by ui.viewport elements keyed
+# by viewport. A system calling one reads the ViewportInput events; it sees
+# none outside its run.
 
 
-@vd.extern(effects="io", abi="status", meta=vd.meta(destroys="viewport"))
-def viewport_destroy(viewport: Viewport) -> None:
-    """Destroys the viewport."""
+@vd.extern(effects="read", abi="status", meta=vd.meta(events="ViewportInput"))
+def input_key_held(world: World, viewport: str, key: Key) -> bool:
+    """Whether key is down in the latest input; nothing is held once the
+    viewport's window loses focus."""
 
 
-@vd.extern(effects="io", abi="status")
-def viewport_resize(viewport: Viewport, extent: Extent) -> None:
-    """Resizes the display."""
+@vd.extern(effects="read", abi="status", meta=vd.meta(events="ViewportInput"))
+def input_key_pressed(world: World, viewport: str, key: Key) -> bool:
+    """Whether key went down in any of the inputs."""
 
 
-@vd.extern(effects="io", abi="status")
-def viewport_set_look(viewport: Viewport, look: ViewportLook) -> None:
-    """Grades and fogs the frames rendered from now on; a viewport starts
-    with no fog, bloom or grading."""
+@vd.extern(effects="read", abi="status", meta=vd.meta(events="ViewportInput"))
+def input_drag(
+    world: World, viewport: str, button: MouseButton
+) -> Vector[f64, 2]:
+    """How far the pointer moved right and down, in screen points, while
+    button was held over the viewport; the press itself moves nothing."""
 
 
-@vd.extern(effects="read", abi="status")
-def viewport_extent(viewport: Viewport) -> Extent:
-    """The display's size."""
+@vd.extern(effects="read", abi="status", meta=vd.meta(events="ViewportInput"))
+def input_wheel(world: World, viewport: str) -> Vector[f64, 2]:
+    """How far the wheel turned over the viewport, right and up."""
 
 
-@vd.extern(effects="io", abi="status")
-def viewport_render(viewport: Viewport, camera: Entity) -> None:
-    """Renders a frame of camera, a placed entity with a CameraLens."""
+@vd.extern(effects="read", abi="status", meta=vd.meta(events="ViewportInput"))
+def input_extent(world: World, viewport: str) -> Extent:
+    """The viewport element's size in pixels in the latest input; zero
+    without any."""
 
 
-@vd.extern(effects="io", abi="status")
-def viewport_pick(viewport: Viewport, column: u32, row: u32) -> Entity:
-    """The entity drawn at the pixel in the last rendered frame; none
-    outside the display or where nothing was drawn."""
-
-
-@vd.extern(effects="io", abi="status")
-def viewport_capture(viewport: Viewport, path: str) -> None:
-    """Writes the last rendered frame's display to the image file at path,
-    its format by the path's extension. Waits for that frame."""
-
-
-@vd.extern(effects="write", abi="status")
-def terrain_create(world: World, entity: Entity) -> Terrain:
-    """A terrain drawing the entity's PlanetTerrain or Landscape, with the
-    "materials/terrain" asset; draws no tile before an update. Needs the
-    asset service an application starts."""
-
-
-@vd.extern(effects="io", abi="status", meta=vd.meta(destroys="terrain"))
-def terrain_destroy(terrain: Terrain) -> None:
-    """Destroys the terrain."""
-
-
-@vd.extern(effects="write", abi="status")
-def terrain_update(terrain: Terrain, camera: Entity, extent: Extent) -> None:
-    """Draws the tiles selected for camera, a CameraLens placed rigidly in
-    the terrain entity's space, drawing extent pixels. It reads the
-    component again: a planet's new anchor moves the terrain, and any other
-    change builds it anew."""
+# The program's command line: `--name value` or `--name=value` sets the
+# option name, and `--name` alone sets it to "true". The launcher passes its
+# arguments and Python mode `sys.argv`; a later setting wins.
 
 
 @vd.extern(effects="read", abi="status")
-def terrain_ground_height(terrain: Terrain, east: f64, north: f64) -> f64:
-    """The height in the entity's space of the terrain below its point
-    (east, north); for a planet, an error before the first update."""
+def option_str(name: str, fallback: str) -> str:
+    """The option's value; fallback when it is not set."""
 
 
 @vd.extern(effects="read", abi="status")
-def terrain_surface_height(
-    terrain: Terrain, east: f64, north: f64, below: f64
-) -> f64:
-    """The height in the entity's space of the highest walkable surface
-    below its point (east, north) no higher than below: a bridge deck
-    standing there, or else the terrain; for a planet, an error before the
-    first update."""
-
-
-@vd.extern(effects="io", abi="status")
-def animator_create(world: World, instance: Entity) -> Animator:
-    """The animator of instance, a prefab instance import_model made or a
-    scene file loaded, its model's clips bound to its skeletons by joint
-    name. Needs the asset service an application starts."""
-
-
-@vd.extern(effects="io", abi="status", meta=vd.meta(destroys="animator"))
-def animator_destroy(animator: Animator) -> None:
-    """Destroys the animator."""
+def option_f64(name: str, fallback: f64) -> f64:
+    """The option as a number; fallback when it is not set. Fails when its
+    value is not one."""
 
 
 @vd.extern(effects="read", abi="status")
-def animator_clip_duration(animator: Animator, name: str) -> f64:
-    """The seconds the first clip named name lasts."""
+def option_i32(name: str, fallback: i32) -> i32:
+    """The option as an integer; fallback when it is not set. Fails when its
+    value is not one."""
 
 
-@vd.extern(effects="write", abi="status")
-def animator_play(animator: Animator, name: str, loop: bool) -> None:
-    """Plays the first clip named name from its start, looping it or
-    holding its last pose."""
-
-
-@vd.extern(effects="write", abi="status")
-def animator_update(animator: Animator, seconds: f64) -> None:
-    """Advances the playing clip by seconds and poses the skeletons."""
+@vd.extern(effects="read", abi="status")
+def option_flag(name: str) -> bool:
+    """Whether the option is set to anything but "false" or "0"."""

@@ -3,7 +3,7 @@ import time
 from queue import Queue
 
 import uvicorn
-from engine.application import Application
+from engine import api, application
 from engine.system import Clock, Phase, System
 from fastapi import FastAPI, Request
 
@@ -86,15 +86,22 @@ class WebSystem(System):
         return self._terminate
 
 
-class RobotServer(Application):
+class RobotServer:
+    """A windowless application running the web system and the executors
+    until a client terminates it."""
+
     def __init__(self, name) -> None:
-        super().__init__()
         self.name = name
+        self.app = api.Application.create()
         self.web_sys = WebSystem()
-        self.add_system(system=self.web_sys)
+        application.add_system(self.app, self.web_sys)
 
     def add_executor(self, executor):
-        self.add_system(system=executor)
+        application.add_system(self.app, executor)
 
-    def is_terminate(self):
-        return self.web_sys.is_closed()
+    def run(self):
+        try:
+            while not self.web_sys.is_closed():
+                self.app.update()
+        finally:
+            self.app.destroy()

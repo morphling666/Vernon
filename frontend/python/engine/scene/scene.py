@@ -1,6 +1,6 @@
 import numpy as np
 from engine import api
-from engine.application import GUI
+from engine.lib_loader import libvcore
 from engine.view import View, ViewportInput
 
 # The viewport's size until its window reports one.
@@ -15,9 +15,12 @@ class SceneSystem(View):
     reads = (ViewportInput,)
 
     def __init__(
-        self, gui: GUI, name: str = "Visualizer", sky: str = "cubemaps/skybox"
+        self,
+        gui: libvcore.PyGUI,
+        name: str = "Visualizer",
+        sky: str = "cubemaps/skybox",
     ):
-        super().__init__(api.world_create(), gui)
+        super().__init__(api.World.create(), gui)
         self.name = name
         self._sun = api.spawn_part(
             self.world,
@@ -29,8 +32,7 @@ class SceneSystem(View):
         self.camera = api.entity_create(self.world)
         api.name_set_value(self.world, self.camera, "camera")
         self.set_camera([0, -2, 0], [0, 0, 0], [0, 0, 1])
-        self.viewport = api.viewport_create(self.world, _INITIAL_EXTENT, sky)
-        gui._impl.outlive(self.viewport)
+        self.viewport = api.Viewport.create(self.world, _INITIAL_EXTENT, sky)
 
     def set_sun(self, toward: np.ndarray, radiance: np.ndarray) -> None:
         """Lights the world from the direction `toward`, from surfaces to the
@@ -77,13 +79,11 @@ class SceneSystem(View):
     def view(self, ui) -> None:
         for viewed in self.events(ViewportInput):
             width, height = viewed.extent()
-            extent = api.viewport_extent(self.viewport)
+            extent = self.viewport.extent()
             if viewed.key == self.name and (
                 (width, height) != (extent.width, extent.height)
             ):
-                api.viewport_resize(
-                    self.viewport, api.Extent(width=width, height=height)
-                )
-        api.viewport_render(self.viewport, self.camera)
+                self.viewport.resize(api.Extent(width=width, height=height))
+        self.viewport.render(self.camera)
         with ui.window(self.name, tab_bar=False, dock=True):
             ui.viewport(self.name, self.viewport, f"fps: {ui.fps():.0f}")
