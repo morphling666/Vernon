@@ -14,5 +14,6 @@ vernon_add_gpu_tests(ApiUnitTests FILTER_opengl33 "ApiViewportTest.*")
 
 add_test(
     NAME ApiGeneratedUpToDate
-    COMMAND ${Python_EXECUTABLE} -m engine.api_gen --check
+    COMMAND ${CMAKE_COMMAND} -E env ${VERNON_API_GENERATOR_ENVIRONMENT} ${Python_EXECUTABLE} -m vernon_dsl.bindgen check
+            ${VERNON_API_BINDGEN_ARGUMENTS}
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

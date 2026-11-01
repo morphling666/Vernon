@@ -1,7 +1,7 @@
 #ifndef VERNON_PYTHON_ROBOT_H
 #define VERNON_PYTHON_ROBOT_H
 
-#include "api/generated/vernon_api_python.h"
+#include "api/generated/vernon_engine_api.h"
 #include "robotics/robot.h"
 #include "world/world.h"
 #include <memory>
@@ -13,7 +13,7 @@ namespace vernon {
 /// in it.
 class PyRobot {
 public:
-    explicit PyRobot(const api::python::World *world = nullptr);
+    explicit PyRobot(const VernonEngineWorld *world = nullptr);
     ~PyRobot();
     PyRobot(const PyRobot &) = delete;
     PyRobot &operator=(const PyRobot &) = delete;

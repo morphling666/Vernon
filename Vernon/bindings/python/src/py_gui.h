@@ -1,7 +1,7 @@
 #ifndef VERNON_PYTHON_GUI_H
 #define VERNON_PYTHON_GUI_H
 
-#include "api/generated/vernon_api_python.h"
+#include "api/generated/vernon_engine_api.h"
 #include "app/ui/application.h"
 
 #include <nanobind/nanobind.h>
@@ -54,7 +54,7 @@ public:
     /// Adds a system calling `run(time, step, real_time, real_step)` on `world`, none for a system reaching no world.
     /// Raises when its declaration names a component the schema does not, or the schedule refuses it. The API functions
     /// it calls refuse what it does not declare.
-    PySystemHandle addSystem(const PySystemDeclaration &declaration, const api::python::World *world,
+    PySystemHandle addSystem(const PySystemDeclaration &declaration, const VernonEngineWorld *world,
                              nanobind::callable run);
     /// Replaces what the system calls, keeping its declaration.
     void setRun(PySystemHandle system, nanobind::callable run);
@@ -65,10 +65,10 @@ public:
     void orderSets(std::vector<std::string> sets);
     /// Runs the system or set `target` only while `condition()` returns true; `declaration` gives the components of
     /// `world` it reads, and nothing else. Raises when the schedule refuses it.
-    void runIf(std::string target, const PySystemDeclaration &declaration, const api::python::World *world,
+    void runIf(std::string target, const PySystemDeclaration &declaration, const VernonEngineWorld *world,
                nanobind::callable condition);
     /// Makes the game clock follow the `TimeControl` of `entity`; raises when the entity is not alive.
-    void setTimeControl(const api::python::World &world, VernonEngineEntity entity);
+    void setTimeControl(const VernonEngineWorld &world, VernonEngineEntity entity);
     /// One frame; raises when a system fails, naming it.
     void update();
     /// Updates until the GUI closes; raises when a system fails, naming it.

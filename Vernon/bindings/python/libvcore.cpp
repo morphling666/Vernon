@@ -1,4 +1,4 @@
-#include "api/generated/vernon_api_python.h"
+#include "api/generated/vernon_engine_api.h"
 #include "app/ui/device_input.h"
 #include "src/py_asset.h"
 #include "src/py_events.h"
@@ -20,6 +20,9 @@
 
 namespace nb = nanobind;
 namespace vn = vernon;
+
+// The Engine C API's Python module, which vernon_engine_api_nanobind.cpp defines for this module to hold.
+void vernon_engine_v0_nanobind(nb::module_ &m);
 
 NB_MODULE(libvcore, m) {
     m.def("validate_texture_asset", &vn::validateTextureAsset, nb::arg("manifest_path"), nb::arg("asset_root"),
@@ -201,7 +204,7 @@ NB_MODULE(libvcore, m) {
         .value("MiddleButton", vn::MiddleButton)
         .export_values();
 
-    vn::api::python::bindGenerated(m.def_submodule("api", "The Engine C API."));
+    vernon_engine_v0_nanobind(m.def_submodule("api", "The Engine C API."));
     vn::bindPlanar(m.def_submodule("planar", "Polygon areas and road areas in meters."));
     vn::bindPlacementIndex(m.def_submodule("placement_index", "Region and footprint indices for placement."));
 
@@ -226,14 +229,14 @@ NB_MODULE(libvcore, m) {
         // The name Python systems declare reading them by.
         .def_prop_ro_static("event_name", [](nb::handle) { return vn::world::typeName<vn::ui::ViewportInput>(); });
     nb::class_<vn::PyViewportInputCursor>(m, "ViewportInputCursor")
-        .def(nb::init<const vn::api::python::World &>(), nb::arg("world"))
+        .def(nb::init<const VernonEngineWorld &>(), nb::arg("world"))
         .def("read", &vn::PyViewportInputCursor::read);
     nb::class_<vn::PyScope>(m, "UiScope")
         .def("__enter__", &vn::PyScope::enter)
         .def("__exit__", [](vn::PyScope &scope, nb::args) { scope.exit(); });
     nb::class_<vn::PyUi>(m, "Ui")
         // The builder draws into the GUI's host and queues messages for the world.
-        .def(nb::init<vn::PyGUI &, const vn::api::python::World &>(), nb::arg("gui"), nb::arg("world"),
+        .def(nb::init<vn::PyGUI &, const VernonEngineWorld &>(), nb::arg("gui"), nb::arg("world"),
              nb::keep_alive<1, 2>(), nb::keep_alive<1, 3>())
         // A scope closes its container through the builder, so it keeps the builder.
         .def(
@@ -264,7 +267,7 @@ NB_MODULE(libvcore, m) {
         .def("fps", &vn::PyUi::fps);
     nb::class_<vn::PyRobot>(m, "PyRobot")
         // The world must outlive the robot, which destroys its entities in it.
-        .def(nb::init<const vn::api::python::World *>(), nb::arg("world").none() = nb::none(), nb::keep_alive<1, 2>())
+        .def(nb::init<const VernonEngineWorld *>(), nb::arg("world").none() = nb::none(), nb::keep_alive<1, 2>())
         .def("importFromURDF", &vn::PyRobot::importFromURDF, nb::arg("path"), nb::arg("flags") = 0)
         .def("degreeOfFreedom", &vn::PyRobot::degreeOfFreedom)
         .def("configLength", &vn::PyRobot::configLength)
@@ -315,7 +318,7 @@ NB_MODULE(libvcore, m) {
         .value("Present", vn::world::Phase::Present);
     m.def("publishEvent", &vn::publishEvent, nb::arg("world"), nb::arg("name"), nb::arg("event"));
     nb::class_<vn::PyEventCursor>(m, "EventCursor")
-        .def(nb::init<const vn::api::python::World &, const std::string &>(), nb::arg("world"), nb::arg("name"))
+        .def(nb::init<const VernonEngineWorld &, const std::string &>(), nb::arg("world"), nb::arg("name"))
         .def("read", &vn::PyEventCursor::read);
     nb::class_<vn::PySystemDeclaration>(m, "PySystemDeclaration")
         .def(nb::init<>())

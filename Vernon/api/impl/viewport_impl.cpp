@@ -1,4 +1,5 @@
-#include "api/generated/vernon_api_cpp.h"
+#include "api/c_values.h"
+#include "api/generated/vernon_engine_api_impl.h"
 #include "backends/runtime.h"
 #include "render/readback.h"
 
@@ -11,23 +12,25 @@ std::array<u32, 2> fromC(const VernonEngineExtent &extent) { return {extent.widt
 
 } // namespace
 
-Result<std::unique_ptr<SceneViewport>, std::string>
-viewportCreate(world::World &world, const VernonEngineExtent &extent, std::string_view sky) {
+vh::Result<std::unique_ptr<SceneViewport>> viewport_create(world::World &world, const VernonEngineExtent &extent,
+                                                           std::string_view sky) {
     // The device refuses to shut down while a viewport's resources live, and a viewport left to the process's end
     // outlives it.
     static const bool registered = [] {
-        backend::Runtime::addPreShutdownHook([] { viewportTable().clear(); });
+        backend::Runtime::addPreShutdownHook([] { static_cast<void>(handles::destroy_all<VernonEngineViewport>()); });
         return true;
     }();
     static_cast<void>(registered);
-    return SceneViewport::create(world, fromC(extent), std::string(sky));
+    return toVh(SceneViewport::create(world, fromC(extent), std::string(sky)));
 }
 
-Result<Unit, std::string> viewportResize(SceneViewport &viewport, const VernonEngineExtent &extent) {
-    return viewport.resize(fromC(extent));
+vh::Status viewport_destroy(std::unique_ptr<SceneViewport> /*viewport*/) { return {}; }
+
+vh::Status viewport_resize(SceneViewport &viewport, const VernonEngineExtent &extent) {
+    return toVh(viewport.resize(fromC(extent)));
 }
 
-Result<Unit, std::string> viewportSetLook(SceneViewport &viewport, const VernonEngineViewportLook &look) {
+vh::Status viewport_set_look(SceneViewport &viewport, const VernonEngineViewportLook &look) {
     render::FramePost post;
     post.exposure.mode = render::ExposureMode::Fixed;
     post.exposure.compensation = look.exposure_compensation;
@@ -38,35 +41,37 @@ Result<Unit, std::string> viewportSetLook(SceneViewport &viewport, const VernonE
     fog.density = look.fog_density;
     fog.falloff = look.fog_falloff;
     fog.height = look.fog_height;
-    fog.up = {look.fog_up.x, look.fog_up.y, look.fog_up.z};
+    fog.up = {look.fog_up[0], look.fog_up[1], look.fog_up[2]};
     viewport.setLook(post, fog);
-    return Ok(unit);
+    return {};
 }
 
-Result<VernonEngineExtent, std::string> viewportExtent(SceneViewport &viewport) {
+vh::Result<VernonEngineExtent> viewport_extent(const SceneViewport &viewport) {
     const std::array<u32, 2> extent = viewport.extent();
-    return Ok(VernonEngineExtent{extent[0], extent[1]});
+    return VernonEngineExtent{extent[0], extent[1]};
 }
 
-Result<Unit, std::string> viewportRender(SceneViewport &viewport, world::Entity camera) {
-    return viewport.render(viewport.world(), camera);
+vh::Status viewport_render(SceneViewport &viewport, world::Entity camera) {
+    return toVh(viewport.render(viewport.world(), camera));
 }
 
-Result<world::Entity, std::string> viewportPick(SceneViewport &viewport, u32 column, u32 row) {
-    return viewport.pick({column, row}).map([](Option<world::Entity> entity) {
-        return entity.value_or(world::Entity{});
-    });
+vh::Result<world::Entity> viewport_pick(SceneViewport &viewport, u32 column, u32 row) {
+    auto picked = viewport.pick({column, row});
+    if (!picked) {
+        return vh::fail(std::move(picked).unwrap_err());
+    }
+    return picked.unwrap().value_or(world::Entity{});
 }
 
-Result<Unit, std::string> viewportCapture(SceneViewport &viewport, std::string_view path) {
+vh::Status viewport_capture(SceneViewport &viewport, std::string_view path) {
     auto image = render::captureTexture(viewport.display());
     if (!image) {
-        return Err(std::move(image).unwrap_err());
+        return vh::fail(std::move(image).unwrap_err());
     }
     if (!cv::imwrite(std::string(path), image.unwrap())) {
-        return Err("cannot write the display to " + std::string(path));
+        return vh::fail("cannot write the display to " + std::string(path));
     }
-    return Ok(unit);
+    return {};
 }
 
 } // namespace vernon::api::impl

@@ -1,9 +1,11 @@
 #ifndef VERNON_API_SCENE_FILE_H
 #define VERNON_API_SCENE_FILE_H
 
+#include "model/procedural_mesh.h"
 #include "utils/result.hpp"
 #include "utils/types.h"
 #include "world/entity.h"
+#include "world/transform_hierarchy.h"
 #include "world/world.h"
 
 #include <Eigen/Core>
@@ -159,8 +161,12 @@ Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value
 Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, Eigen::Matrix3d &out);
 Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, world::Entity &out);
 
-// The generated codecs of the schema's structs and enums are found by argument-dependent lookup through the writer
-// and reader, so they are declared in this namespace, after these templates.
+/// The fields of the API's Transform: an object of its kind's name and every field, those of other kinds zero.
+void writeValue(SceneWriter &out, const SpaceTransform &value);
+Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, SpaceTransform &out);
+/// The name of the API's MeshShape member.
+void writeValue(SceneWriter &out, MeshShape value);
+Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, MeshShape &out);
 
 template <typename T> void writeValue(SceneWriter &out, const std::vector<T> &values) {
     out.beginArray(false);
@@ -251,7 +257,7 @@ struct SceneComponent {
     Result<Unit, std::string> (*remove)(world::World &world, world::Entity entity);
 };
 
-/// The components the schema declares with a type name, in declaration order; generated.
+/// The components the API names but the derived ones, in schema order (api/components.cpp).
 const std::vector<SceneComponent> &sceneComponents();
 
 /// The scene file of the world's entities but those tagged `Transient`, by id, with their saved components. A prefab

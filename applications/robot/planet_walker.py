@@ -114,10 +114,10 @@ def _rotation_z(angle: float) -> np.ndarray:
 def _rigid(rotation: np.ndarray, translation: np.ndarray) -> api.Transform:
     return api.Transform(
         kind=api.TransformKind.rigid,
-        rotation=rotation.tolist(),
+        rotation=rotation.ravel().tolist(),
         uniform_scale=0.0,
         scale=[0.0, 0.0, 0.0],
-        linear=[[0.0] * 3] * 3,
+        linear=[0.0] * 9,
         translation=translation.tolist(),
     )
 
@@ -167,7 +167,7 @@ def spawn_terrain(
     terrain = api.spawn_part(
         world, "terrain", api.Entity(), _rigid(np.eye(3), np.zeros(3))
     )
-    api.planet_terrain_set(
+    api.component_set(
         world,
         terrain,
         api.PlanetTerrain(
@@ -191,7 +191,7 @@ def spawn_flat_terrain(world: api.World, storage: Path) -> api.Entity:
     terrain = api.spawn_part(
         world, "terrain", api.Entity(), _rigid(np.eye(3), np.zeros(3))
     )
-    api.landscape_set(
+    api.component_set(
         world,
         terrain,
         api.Landscape(
@@ -306,7 +306,7 @@ class Walker:
             self._play(JUMP_AIR)
 
     def _place(self) -> None:
-        api.parent_from_local_set(
+        api.component_set(
             self._world,
             self.entity,
             api.ParentFromLocal(

@@ -35,7 +35,7 @@ class SceneSystem(View):
     def set_sun(self, toward: np.ndarray, radiance: np.ndarray) -> None:
         """Lights the world from the direction `toward`, from surfaces to the
         sun, with `radiance`, linear RGB; toward must not be vertical."""
-        api.parent_from_local_set(
+        api.component_set(
             self.world,
             self._sun,
             api.ParentFromLocal(
@@ -45,8 +45,10 @@ class SceneSystem(View):
                 ),
             ),
         )
-        api.sunlight_set(
-            self.world, self._sun, api.Sunlight(radiance=list(radiance))
+        api.component_set(
+            self.world,
+            self._sun,
+            api.Sunlight(radiance=list(radiance)),
         )
 
     def set_camera(
@@ -59,14 +61,14 @@ class SceneSystem(View):
         far: float = 1000.0,
     ) -> None:
         """Places the camera at eye looking at focus, up toward its top."""
-        api.parent_from_local_set(
+        api.component_set(
             self.world,
             self.camera,
             api.ParentFromLocal(
                 parent=api.Entity(), transform=api.look_at(eye, focus, up)
             ),
         )
-        api.camera_lens_set(
+        api.component_set(
             self.world,
             self.camera,
             api.CameraLens(vertical_fov=fov, z_near=near, z_far=far),

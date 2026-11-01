@@ -1,7 +1,6 @@
-#include "api/api_runtime.h"
+#include "api/c_values.h"
 #include "api/prefab_instance.h"
 #include "api/scene_file.h"
-#include "api/transform_abi.h"
 #include "env.h"
 #include "model/import/imported_scene.h"
 #include "model/model_asset_providers.h"
@@ -29,16 +28,13 @@ const std::string cartpole = vernon_base_dir + "assets/builtin/robotics/urdf/car
 
 SpaceTransform translation(f64 x, f64 y, f64 z) {
     VernonEngineTransform transform{};
-    transform.kind = VERNON_ENGINE_TRANSFORM_KIND_RIGID;
-    transform.rotation = toC(Eigen::Matrix3d::Identity().eval());
-    transform.translation = VernonEngineVec3d{x, y, z};
+    transform.kind = VernonEngineTransformKind_rigid;
+    toC(Eigen::Matrix3d::Identity().eval(), transform.rotation);
+    toC(Eigen::Vector3d(x, y, z), transform.translation);
     return fromC(transform).unwrap();
 }
 
-Eigen::Vector3d translationOf(const SpaceTransform &transform) {
-    const VernonEngineVec3d translation = toC(transform).translation;
-    return {translation.x, translation.y, translation.z};
-}
+Eigen::Vector3d translationOf(const SpaceTransform &transform) { return fromC(toC(transform).translation); }
 
 std::string replaced(std::string text, const std::string &from, const std::string &to) {
     const usize at = text.find(from);

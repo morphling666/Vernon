@@ -3,7 +3,7 @@
 #include "py_events.h"
 #include "py_world.h"
 
-#include "api/generated/vernon_api_cpp.h"
+#include "api/generated/vernon_engine_api_impl.h"
 
 #include <stdexcept>
 #include <utility>
@@ -26,7 +26,7 @@ Option<ui::Message> pyOptionalMessage(const nanobind::object &event) {
 
 } // namespace
 
-PyUi::PyUi(PyGUI &gui, const api::python::World &world) : ui_(gui.getGUI().host(), worldOf(world)) {}
+PyUi::PyUi(PyGUI &gui, const VernonEngineWorld &world) : ui_(gui.getGUI().host(), worldOf(world)) {}
 
 PyScope PyUi::window(const std::string &title, const ui::WindowOptions &options) {
     return PyScope(ui_.window(title, options));
@@ -66,16 +66,16 @@ void PyUi::inputFloat3(const std::string &key, const std::string &label, const E
 }
 
 std::optional<std::tuple<f32, f32, f32, f32>> PyUi::viewport(const std::string &key,
-                                                             const api::python::Viewport &viewport,
+                                                             const VernonEngineViewport &viewport,
                                                              const std::string &overlay, bool pointer_taken) {
-    auto found = api::viewportTable().find(viewport.handle().bits, "viewport");
-    if (!found) {
-        throw std::runtime_error(found.unwrap_err().message);
+    const SceneViewport *found = api::impl::handles::find(viewport);
+    if (found == nullptr) {
+        throw std::runtime_error("viewport: Viewport " + std::to_string(viewport.bits) + " is not alive");
     }
     ui::ViewportOptions options;
     options.overlay = overlay;
     options.pointer_taken = pointer_taken;
-    const Option<geometry::AxisAlignedBound2f> rect = ui_.viewport(key, found.unwrap().get().display(), options);
+    const Option<geometry::AxisAlignedBound2f> rect = ui_.viewport(key, found->display(), options);
     if (!rect) {
         return std::nullopt;
     }
@@ -90,22 +90,22 @@ void PyUi::fill(const Eigen::Vector4f &color) { ui_.fill(color); }
 
 void PyUi::sameLine() { ui_.sameLine(); }
 
-PyViewportInputCursor::PyViewportInputCursor(const api::python::World &world)
-    : world_(world.handle().bits),
+PyViewportInputCursor::PyViewportInputCursor(const VernonEngineWorld &world)
+    : world_(world.bits),
       slot_(worldOf(world).eventQueue<ui::ViewportInput>(world::eventName<ui::ViewportInput>()).openCursor()) {}
 
 PyViewportInputCursor::~PyViewportInputCursor() {
-    if (auto found = api::worldTable().find(world_, "world")) {
-        found.unwrap().get().eventQueue<ui::ViewportInput>(world::eventName<ui::ViewportInput>()).closeCursor(slot_);
+    if (world::World *found = api::impl::handles::find(VernonEngineWorld{world_})) {
+        found->eventQueue<ui::ViewportInput>(world::eventName<ui::ViewportInput>()).closeCursor(slot_);
     }
 }
 
 std::vector<ui::ViewportInput> PyViewportInputCursor::read() {
-    auto found = api::worldTable().find(world_, "world");
-    if (!found) {
+    world::World *found = api::impl::handles::find(VernonEngineWorld{world_});
+    if (found == nullptr) {
         return {};
     }
-    world::World &on = found.unwrap().get();
+    world::World &on = *found;
     const std::string name = world::eventName<ui::ViewportInput>();
     requireAllowed(world::checkRead(on, name));
     std::vector<ui::ViewportInput> inputs;

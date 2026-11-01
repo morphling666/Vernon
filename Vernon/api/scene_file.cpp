@@ -1,5 +1,6 @@
 #include "api/scene_file.h"
 
+#include "api/c_values.h"
 #include "api/prefab_instance.h"
 #include "model/procedural_mesh.h"
 #include "scene/render_components.h"
@@ -405,6 +406,101 @@ Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value
     }
     out = entity.unwrap();
     return Ok(unit);
+}
+
+namespace {
+
+void writeEnum(SceneWriter &out, std::string_view type_name, i64 value) {
+    const VhType *type = libraryType(type_name);
+    const Option<std::string_view> name = type == nullptr ? none : enumeratorName(*type, value);
+    if (!name) {
+        out.fail(utils::format("{} is no {}", value, type_name));
+        return;
+    }
+    out.string(*name);
+}
+
+Result<i64, std::string> readEnum(SceneReader &in, const nlohmann::json &value, std::string_view type_name) {
+    const VhType *type = libraryType(type_name);
+    if (type == nullptr) {
+        return Err(in.error(utils::format("the API has no enum {}", type_name)));
+    }
+    if (value.is_string()) {
+        if (auto member = enumeratorValue(*type, value.get_ref<const std::string &>())) {
+            return Ok(*member);
+        }
+    }
+    std::string names;
+    for (u32 index = 0; index < type->enumerator_count; ++index) {
+        names += utils::format("{}\"{}\"", index == 0 ? "" : ", ", type->enumerators[index].name);
+    }
+    return Err(in.error("expected one of " + names));
+}
+
+} // namespace
+
+void writeValue(SceneWriter &out, const SpaceTransform &value) {
+    const VernonEngineTransform fields = toC(value);
+    out.beginObject();
+    out.field("kind");
+    writeEnum(out, "TransformKind", fields.kind);
+    out.field("rotation");
+    writeValue(out, fromC(fields.rotation));
+    out.field("uniform_scale");
+    writeValue(out, fields.uniform_scale);
+    out.field("scale");
+    writeValue(out, fromC(fields.scale));
+    out.field("linear");
+    writeValue(out, fromC(fields.linear));
+    out.field("translation");
+    writeValue(out, fromC(fields.translation));
+    out.end();
+}
+
+Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, SpaceTransform &out) {
+    auto checked = in.expectFields(value, {"kind", "rotation", "uniform_scale", "scale", "linear", "translation"});
+    if (!checked) {
+        return checked;
+    }
+    VernonEngineTransform fields{};
+    in.push(".kind");
+    auto kind = readEnum(in, value.at("kind"), "TransformKind");
+    if (!kind) {
+        return Err(std::move(kind).unwrap_err());
+    }
+    in.pop();
+    fields.kind = static_cast<VernonEngineTransformKind>(kind.unwrap());
+    Eigen::Matrix3d rotation;
+    Eigen::Vector3d scale;
+    Eigen::Matrix3d linear;
+    Eigen::Vector3d translation;
+    Result<Unit, std::string> read = readField(in, value, "rotation", rotation);
+    read = read.and_then([&](Unit) { return readField(in, value, "uniform_scale", fields.uniform_scale); });
+    read = read.and_then([&](Unit) { return readField(in, value, "scale", scale); });
+    read = read.and_then([&](Unit) { return readField(in, value, "linear", linear); });
+    read = read.and_then([&](Unit) { return readField(in, value, "translation", translation); });
+    if (!read) {
+        return read;
+    }
+    toC(rotation, fields.rotation);
+    toC(scale, fields.scale);
+    toC(linear, fields.linear);
+    toC(translation, fields.translation);
+    auto converted = fromC(fields);
+    if (!converted) {
+        return Err(in.error(converted.unwrap_err()));
+    }
+    out = std::move(converted).unwrap();
+    return Ok(unit);
+}
+
+void writeValue(SceneWriter &out, MeshShape value) { writeEnum(out, "MeshShape", static_cast<i64>(value)); }
+
+Result<Unit, std::string> readValue(SceneReader &in, const nlohmann::json &value, MeshShape &out) {
+    return readEnum(in, value, "MeshShape").map([&out](i64 member) {
+        out = static_cast<MeshShape>(member);
+        return unit;
+    });
 }
 
 namespace {

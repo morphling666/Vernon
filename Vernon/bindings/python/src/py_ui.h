@@ -1,7 +1,7 @@
 #ifndef VERNON_PYTHON_UI_H
 #define VERNON_PYTHON_UI_H
 
-#include "api/generated/vernon_api_python.h"
+#include "api/generated/vernon_engine_api.h"
 #include "app/ui/ui.h"
 #include "py_gui.h"
 
@@ -32,7 +32,7 @@ private:
 /// under its class's `__qualname__` as Python systems read events; an element whose message is None is disabled.
 class PyUi {
 public:
-    PyUi(PyGUI &gui, const api::python::World &world);
+    PyUi(PyGUI &gui, const VernonEngineWorld &world);
 
     PyScope window(const std::string &title, const ui::WindowOptions &options);
     PyScope panel(const std::string &key);
@@ -49,8 +49,7 @@ public:
                      nanobind::callable edited);
     /// The viewport's display; see `ui::Ui::viewport`. Returns the screen rectangle it fills as (left, top, right,
     /// bottom); none while hidden. Raises when the viewport was destroyed.
-    std::optional<std::tuple<f32, f32, f32, f32>> viewport(const std::string &key,
-                                                           const api::python::Viewport &viewport,
+    std::optional<std::tuple<f32, f32, f32, f32>> viewport(const std::string &key, const VernonEngineViewport &viewport,
                                                            const std::string &overlay, bool pointer_taken);
     void image(const std::string &asset, const Eigen::Vector2f &min, const Eigen::Vector2f &max);
     void fill(const Eigen::Vector4f &color);
@@ -64,7 +63,7 @@ private:
 /// Follows the `ui::ViewportInput`s of a world, from when it opened, as `PyEventCursor` follows Python events.
 class PyViewportInputCursor {
 public:
-    explicit PyViewportInputCursor(const api::python::World &world);
+    explicit PyViewportInputCursor(const VernonEngineWorld &world);
     PyViewportInputCursor(const PyViewportInputCursor &) = delete;
     PyViewportInputCursor &operator=(const PyViewportInputCursor &) = delete;
     ~PyViewportInputCursor();

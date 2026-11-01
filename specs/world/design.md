@@ -794,6 +794,173 @@ relations have no cycle, that no tick is ahead of the world's, and that
 removal logs are ordered and trimmed to their cursors. Tests call it after
 mutations, and `world_fuzz_target.cpp` runs random sequences of operations.
 
+## Systems from plugins
+
+Planned for roadmap step 6 (architecture.md sections 8 and 9), on the
+VernonDSL Host language (VernonDSL `specs/host/design.md`, with the planned
+features in `specs/host/roadmap.md`). None of it is implemented yet.
+
+### Three kinds of system behind `SystemBase`
+
+The schedule only runs `SystemBase`; the kinds differ in the adapter:
+
+| Kind | Development | Desktop release | Mobile and web |
+|---|---|---|---|
+| C++ `System<Self, R, W>` | compiled in | compiled in | compiled in |
+| Host (`@vd.host` class) | CPython, through its reflection table | AOT object | AOT object, linked statically |
+| Python (`engine.system.System`) | CPython, through nanobind | embedded interpreter | rejected when the app is built |
+
+- **One `HostSystem` adapter**, over a `const VhModule *` and a class in it,
+  in every mode. In development the table's method addresses are trampolines
+  into the user's Python source (`HostModule.table`, passed to C++ as a
+  pointer); in a release they are the AOT symbols. Ordering, access checks,
+  errors and migration are then one code path, tested in development and
+  shipped unchanged, and the engine never calls Host code through Python.
+- **Python systems are for the Python ecosystem**: learned policies,
+  notebooks, tools. They are supported on desktop, including releases, which
+  embed the interpreter. They hold the GIL while they run, so they run on
+  the main thread and never in parallel with each other.
+- **Mobile and web run C++ and Host systems only**: both need code compiled
+  ahead of time, and neither ships Python.
+
+### A Host system
+
+```python
+@vd.host(meta=vd.meta(vernon_system="fixed", sets=("Planning",)))
+class Steer:
+    gain: f32 = 2.0
+
+    def run(self, world: World, clock: Clock) -> None:
+        pose = api.get(Pose, world, ...)
+        api.set(Command, world, ...)
+```
+
+- **The declaration comes from reflection.** Phase, sets, `after`, `before`
+  and the fixed step come from `vd.meta` keys. Reads and writes come from the
+  call-site type reflection of `run`: each component extern's effect (`read`
+  for `get` and `has`, `write` for `set` and `remove`) and its Struct type
+  name a component, so there is no hand-written list to drift from the code.
+  A declared list is optional; when present it must cover the reflected one,
+  or registration fails. Structural and present systems are meta keys,
+  checked against the `write` and `io` effects the method can reach.
+- **State.** The adapter allocates the instance with the type's size and
+  alignment, calls the table's `init`, and calls `fini` on removal. Instance
+  fields hold the system's own settings and history; world facts stay in
+  components.
+- **Errors.** A nonzero status from `run` fails the schedule's run, naming
+  the system and the status, like a C++ system's `Err`.
+
+### Components across the boundary
+
+- **Engine components** reach Host code through a Host module generated from
+  the Engine C API schema (api/design.md slice 5): a `@vd.struct` per
+  component and `@vd.extern`s over the C thunks, so one schema drives C++,
+  the nanobind module and Host code.
+- **Plugin-declared components** are `@vd.struct`s stored through the
+  generic externs `get[T]`, `set[T]` and `has[T]`. Their tables are keyed by
+  the descriptor's name and layout hash ("Tables"), so no C++ is generated
+  per plugin type. A layout change migrates records (architecture.md
+  section 9).
+
+### Platform-specific parts are externs
+
+Code that needs the Python ecosystem on desktop and a native equivalent
+elsewhere goes behind an extern, not into a second system. A Host system
+calls `policy_act(observation) -> action`. Development and desktop builds
+bind it in Python (the extern registry accepts Python bindings) and run the
+policy with torch; mobile and web bind a C++ implementation, such as an ONNX
+runtime or a VernonDSL device Program. The gameplay code is the same on
+every platform; only the binding differs.
+
+### Plugins and build profiles
+
+A plugin is a directory with a `plugin.json` manifest:
+
+- its name and version, and the Engine API schema hash it was built against;
+- its Host and Python modules, and the systems each registers;
+- its assets;
+- the externs it implements, per profile;
+- the profiles it supports.
+
+The profiles:
+
+- **development**: every system kind;
+- **desktop**: C++, AOT Host systems, and Python systems in an embedded
+  interpreter;
+- **portable** (mobile and web): C++ and AOT Host systems.
+
+The build fails, naming the plugin, profile and cause, when:
+
+- a plugin is enabled for a profile it does not list;
+- a Python system is enabled for the portable profile;
+- a Host module calls an extern that nothing implements natively for that
+  profile.
+
+### Registration
+
+- **In development** the application imports each plugin. Its Host modules
+  load through `HostModule.load`, which binds every extern before anything
+  runs, and their tables register with `HostSystem`. Its Python systems
+  register through the existing binding.
+- **In releases** the build compiles every enabled Host module to an object
+  for the target, and generates a registration source that lists each
+  plugin's name and `VhModule` table. It links statically into the
+  application, which registers the list at startup.
+- Loading plugins from shared libraries is the native-plugin tier of
+  architecture.md section 8. It waits for the versioned function table.
+
+### Hot reload
+
+- **Reload happens between schedule runs**, never during one.
+- **A Host system** reloads through `HostModule.reload`, and
+  `Schedule::replace(old, new)` swaps it while keeping its identity and
+  event cursors. `HostModule.migrate` (or `vh_migrate` for compiled code)
+  moves the instance into the new layout. The declaration is read again,
+  since reads, writes and orders may have changed, and the phase is
+  replanned.
+- **The engine calls Host code only through the plugin's table**, and caches
+  no method address anywhere else. A reload is then a table swap, and
+  reloading compiled code later (a shared library under `vh_migrate`)
+  changes only the loader.
+- **A Python system** reloads by re-importing its module and constructing a
+  new instance. State kept on the instance is lost, so Python systems keep
+  theirs in components.
+
+### Debugging
+
+Development runs Host and Python systems in Python mode, so debugging
+targets that first. Tracing inside compiled code comes later. An agent has
+no panels to look at, so every item is reachable through the inspection
+protocol (architecture.md section 9, item 7), and the editor's inspector
+uses the same data.
+
+- **System state is inspectable.** Instance fields live outside the store,
+  so the protocol lists each system instance under its name, with its
+  reflected fields as JSON (VernonDSL's reflection codec) and their
+  `vd.meta`. Edits go through the same codec between schedule runs. The
+  engine's conventional keys (`min`, `max`, `unit`, `default`, `tooltip`)
+  bound edits and build inspector widgets when the author wrote them.
+- **Failures carry the cause.** A failed `run` reports:
+  - the system and the tick;
+  - the instance's fields;
+  - in Python mode, the kept Python exception, chained onto the
+    `HostExecutionError` raised to Python, so the traceback points at the line
+    that raised.
+- **Writes are attributed.** Every component write records the writing
+  system next to its change tick. "Why did this value change" then names a
+  system and a tick, and the protocol can pause the schedule before the
+  next write to a given component of an entity.
+- **Python-mode Host systems run on the main thread**, like Python systems,
+  because they hold the GIL.
+
+### Determinism
+
+The AOT build is authoritative. Python mode follows CPython and numpy and
+differs in documented numeric details (VernonDSL `specs/host/language.md`,
+"Python-mode differences"). So replays, goldens and the determinism
+acceptance of architecture.md section 9 run compiled objects, and
+development runs Python mode for its debugger.
+
 ## Python until step 6
 
 Python has no binding of the world itself. It reaches a world only through
@@ -854,3 +1021,14 @@ names would fix those names before the schema does.
    isolated systems with read copies and staging deltas. Child processes
    wait for plugins (step 6), and the snapshots and input log for process
    recovery for architecture.md section 7.4.
+7. **Systems from plugins** ("Systems from plugins"), each leaving the
+   suite green:
+   1. `HostSystem` over a Host test program, as a development table and as
+      a linked AOT object, with its declaration from meta and call-site
+      reflection, and failures reporting the instance and the chained
+      Python exception;
+   2. the schema's Host module (api/design.md slice 5);
+   3. plugin manifests, profiles and static registration, with the build
+      checks;
+   4. `Schedule::replace` and Host-system reload with migration;
+   5. desktop releases with Python systems in an embedded interpreter.

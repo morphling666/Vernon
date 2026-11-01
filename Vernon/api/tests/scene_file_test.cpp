@@ -1,6 +1,5 @@
-#include "api/api_runtime.h"
+#include "api/c_values.h"
 #include "api/scene_file.h"
-#include "api/transform_abi.h"
 #include "model/procedural_mesh.h"
 #include "scene/render_components.h"
 #include "utils/format.hpp"
@@ -21,9 +20,9 @@ namespace {
 
 SpaceTransform translation(f64 x, f64 y, f64 z) {
     VernonEngineTransform transform{};
-    transform.kind = VERNON_ENGINE_TRANSFORM_KIND_RIGID;
-    transform.rotation = toC(Eigen::Matrix3d::Identity().eval());
-    transform.translation = VernonEngineVec3d{x, y, z};
+    transform.kind = VernonEngineTransformKind_rigid;
+    toC(Eigen::Matrix3d::Identity().eval(), transform.rotation);
+    toC(Eigen::Vector3d(x, y, z), transform.translation);
     return fromC(transform).unwrap();
 }
 
@@ -137,7 +136,7 @@ TEST_F(SceneFileTest, ALoadedHierarchyIsPlaced) {
     ASSERT_TRUE(read) << read.unwrap_err();
     const auto placed = world_.get<WorldFromLocal>(*world_.find(7));
     ASSERT_TRUE(placed);
-    EXPECT_EQ(toC(placed->get().transform).translation.y, 2.5);
+    EXPECT_EQ(toC(placed->get().transform).translation[1], 2.5);
 }
 
 TEST_F(SceneFileTest, ReferringToAnUnsavedEntityNamesBoth) {

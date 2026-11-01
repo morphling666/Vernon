@@ -42,10 +42,10 @@ def place_kit(
             api.Entity(),
             api.Transform(
                 kind=api.TransformKind.rigid,
-                rotation=GLTF_TO_WORLD.tolist(),
+                rotation=GLTF_TO_WORLD.ravel().tolist(),
                 uniform_scale=0.0,
                 scale=[0.0, 0.0, 0.0],
-                linear=[[0.0] * 3] * 3,
+                linear=[0.0] * 9,
                 translation=[east, 0.0, ground],
             ),
         )

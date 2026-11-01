@@ -21,7 +21,7 @@ public:
 
     world::World &world() const { return *world_; }
     /// The seconds the first clip named `name` lasts.
-    Result<f64, std::string> clipDuration(const std::string &name);
+    Result<f64, std::string> clipDuration(const std::string &name) const;
     /// Plays the first clip named `name` from its start, looping it or holding its last pose, and poses it.
     Result<Unit, std::string> play(const std::string &name, bool loop);
     /// Advances the playing clip by `seconds` and poses the skeletons.

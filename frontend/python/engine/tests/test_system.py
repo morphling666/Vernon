@@ -12,10 +12,10 @@ _PLACED = api.ParentFromLocal(
     parent=api.Entity(),
     transform=api.Transform(
         kind=api.TransformKind.rigid,
-        rotation=np.eye(3).tolist(),
+        rotation=np.eye(3).ravel().tolist(),
         uniform_scale=0.0,
         scale=[0.0, 0.0, 0.0],
-        linear=[[0.0] * 3] * 3,
+        linear=[0.0] * 9,
         translation=[1.0, 0.0, 0.0],
     ),
 )
@@ -103,7 +103,7 @@ class Pauser(System):
     def run(self, clock: Clock) -> None:
         self.clocks.append(clock)
         if len(self.clocks) >= 2:
-            api.time_control_set(
+            api.component_set(
                 self.world,
                 self.entity,
                 api.TimeControl(scale=1.0, paused=True),
@@ -111,7 +111,7 @@ class Pauser(System):
 
 
 def _place(system):
-    api.parent_from_local_set(system.world, system.entity, _PLACED)
+    api.component_set(system.world, system.entity, _PLACED)
 
 
 class SystemTest(unittest.TestCase):
@@ -165,7 +165,7 @@ class SystemTest(unittest.TestCase):
 
     def test_a_condition_reads_only_what_it_declares(self):
         def lensed():
-            return api.camera_lens_get(self.world, self.entity) is None
+            return api.component_has(self.world, self.entity, api.CameraLens)
 
         self.app.add_system(self.system(Steering))
         self.app.run_if(
@@ -190,7 +190,7 @@ class SystemTest(unittest.TestCase):
         self.assertEqual(heard, [1, 3])
 
     def test_pausing_stops_the_game_clock_from_the_next_frame(self):
-        api.time_control_set(
+        api.component_set(
             self.world,
             self.entity,
             api.TimeControl(scale=1.0, paused=False),
@@ -224,7 +224,7 @@ class SystemTest(unittest.TestCase):
     def test_a_system_reaching_past_its_declaration_fails_the_update(self):
         def light(system):
             lens = api.CameraLens(vertical_fov=0.5, z_near=0.1, z_far=10.0)
-            api.camera_lens_set(system.world, system.entity, lens)
+            api.component_set(system.world, system.entity, lens)
 
         self.app.add_system(self.system(Placer, light))
         with self.assertRaisesRegex(

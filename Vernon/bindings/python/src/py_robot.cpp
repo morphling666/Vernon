@@ -1,5 +1,4 @@
 #include "py_robot.h"
-#include "api/generated/vernon_api_cpp.h"
 #include "py_allowed.h"
 #include "py_world.h"
 #include "robotics/robot_assets.h"
@@ -8,7 +7,7 @@
 
 namespace vernon {
 
-PyRobot::PyRobot(const api::python::World *world) {
+PyRobot::PyRobot(const VernonEngineWorld *world) {
     if (world != nullptr) {
         world_ = &worldOf(*world);
         return;

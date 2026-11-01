@@ -2,7 +2,8 @@
 #include "py_events.h"
 #include "py_world.h"
 
-#include "api/generated/vernon_api_cpp.h"
+#include "api/components.h"
+#include "api/generated/vernon_engine_api_impl.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -68,7 +69,7 @@ Result<world::SystemDeclaration, std::string> declared(const PySystemDeclaration
     return Ok(std::move(declaration));
 }
 
-world::World *resolved(const api::python::World *world) { return world != nullptr ? &worldOf(*world) : nullptr; }
+world::World *resolved(const VernonEngineWorld *world) { return world != nullptr ? &worldOf(*world) : nullptr; }
 
 } // namespace
 
@@ -102,7 +103,7 @@ void PyApplication::addGUI(std::string name, int width, int height, PyGUI *gui_w
     gui_wrapper->setGUI(&app_.addGUI(std::move(name), width, height, config));
 }
 
-PySystemHandle PyApplication::addSystem(const PySystemDeclaration &declaration, const api::python::World *world,
+PySystemHandle PyApplication::addSystem(const PySystemDeclaration &declaration, const VernonEngineWorld *world,
                                         nanobind::callable run) {
     world::World *runs_on = resolved(world);
     auto system = declared(declaration);
@@ -140,7 +141,7 @@ void PyApplication::orderSets(std::vector<std::string> sets) {
     }
 }
 
-void PyApplication::runIf(std::string target, const PySystemDeclaration &declaration, const api::python::World *world,
+void PyApplication::runIf(std::string target, const PySystemDeclaration &declaration, const VernonEngineWorld *world,
                           nanobind::callable condition) {
     world::World *reads_on = resolved(world);
     auto reads = declared(declaration);
@@ -160,8 +161,8 @@ void PyApplication::runIf(std::string target, const PySystemDeclaration &declara
     }
 }
 
-void PyApplication::setTimeControl(const api::python::World &world, VernonEngineEntity entity) {
-    if (auto set = app_.schedule().setTimeControl(worldOf(world), api::fromC(entity)); set.is_err()) {
+void PyApplication::setTimeControl(const VernonEngineWorld &world, VernonEngineEntity entity) {
+    if (auto set = app_.schedule().setTimeControl(worldOf(world), api::impl::convert(entity)); set.is_err()) {
         throw std::invalid_argument(set.unwrap_err());
     }
 }

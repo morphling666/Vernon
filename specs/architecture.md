@@ -109,10 +109,11 @@ attribute and its consumer. Offline cooks and every runtime build of a mesh
 resource from a SurfaceMesh (section 5) run the same resolution.
 
 **Operators written in VernonDSL are compute kernels** over attribute and
-topology tensors; Host code only orchestrates which operators run. This keeps
-bulk data out of the Host ABI, whose first version excludes TensorView
-arguments, and lets one operator run on the CPU backend for cooking and on
-the GPU for live edits. C++ operators register through the same interface.
+topology tensors; Host code only orchestrates which operators run. Bulk data
+then stays in device storages, which Host code allocates, views and passes
+to launches (VernonDSL `specs/host/roadmap.md`, "Device resources") but
+never loops over element by element. One operator then runs on the CPU
+backend for cooking and on the GPU for live edits. C++ operators register through the same interface.
 
 ## 5. Mesh resources and cooked assets
 
@@ -330,8 +331,12 @@ Three tiers, one registry model keyed by type identity:
 1. **Data**: materials, assets, settings.
 2. **VernonDSL**: device code (surface types, geometry-kind `fetch`, frame
    features, mesh operators as kernels) and Host code (`@vd.host` systems
-   and tools, interpreted in development and compiled ahead of time for
-   deployment; VernonDSL `specs/future/host_language.md`).
+   and tools, run as CPython in development and compiled ahead of time for
+   deployment, behind one reflection table in both; VernonDSL
+   `specs/host/design.md` and `specs/host/roadmap.md`). Python systems
+   extend desktop apps too, but not mobile or web. world/design.md
+   "Systems from plugins" has the adapters, plugin manifests, build
+   profiles and reload.
 3. **Native plugins**: shared libraries exposing a versioned C function
    table.
 
@@ -345,8 +350,9 @@ declarations, so the Python bindings (today hand-written in
 `Vernon/bindings/python`) and the deployed binary cannot drift.
 
 A system declares what it reads and writes: opaque systems at component
-type and trait granularity, Host DSL systems by their derived region effects
-(section 7.5); the scheduler derives ordering and parallelism from them
+type and trait granularity, Host DSL systems by the component types their
+call sites reach and later by derived region effects (section 7.5); the
+scheduler derives ordering and parallelism from them
 (section 7.6).
 
 Native plugin hot reload needs the versioned function table with
@@ -398,11 +404,15 @@ acceptance test, so the properties are tested rather than hoped for.
    person can inspect, an agent can. The `vernon` command-line tool is a
    client of it.
 8. **Python and Host DSL have separate roles**: Python for tooling,
-   notebooks, ML and tests; Host DSL for shipped logic, interpreted in
-   development and compiled for deployment with the same type and effect
-   checks (VernonDSL `specs/future/host_language.md`). Both use Python
-   syntax, so moving code from Python to Host DSL means meeting the Host
-   subset, not rewriting it.
+   notebooks, tests, and systems that need its ecosystem (an RL policy),
+   which desktop releases ship in an embedded interpreter; Host DSL for
+   logic that ships everywhere, run as CPython in development and compiled
+   for deployment with the same type and effect checks (VernonDSL
+   `specs/host/design.md`). The compiled build is authoritative for
+   determinism. Mobile and web ship Host DSL only; a Python dependency
+   there goes behind an extern with a native binding (world/design.md,
+   "Systems from plugins"). Both use Python syntax, so moving code from
+   Python to Host DSL means meeting the Host subset, not rewriting it.
 
 **Hot reload keeps the world.** State lives in the store, not in systems, so
 reloading a system's code replaces only the system. A changed component
@@ -496,17 +506,19 @@ hand-written bindings; Host DSL and plugin registration arrive with step 6.
 
 ## 11. Open requirements on VernonDSL
 
-No VernonDSL spec covers these yet; each needs its own design there before
-the step that depends on it.
+VernonDSL `specs/host/roadmap.md` plans first steps toward both; each still
+needs its full design there before the step that depends on it.
 
-- **Region effects on Host functions.** `specs/future/host_language.md` has
-  `pure`, `read`, `write` and `io` only;   device code already has
-  `read(owner, region)` and `write(owner, region)`. Section 7.5 needs region
-  effects for Host functions over component columns, and the injectivity
-  proof applied to them.
+- **Region effects on Host functions.** Host functions have `pure`, `read`,
+  `write` and `io` only; device code already has `read(owner, region)` and
+  `write(owner, region)`. The roadmap's call-site type reflection gives
+  Host systems type-granular reads and writes, which is enough for step 6.
+  Section 7.5 needs region effects for Host functions over component
+  columns, and the injectivity proof applied to them.
 - **General traits.** VernonDSL interfaces are graphics interface metadata
-  only. Section 7.2 needs a trait or protocol declaration usable by Host and
-  device code, with a function-table lowering for the C ABI.
+  only. The roadmap's Host `Protocol`, lowered to function-pointer tables,
+  covers Host code. Section 7.2 also needs the same declaration usable from
+  device code.
 
 ## 12. Uncertainties
 

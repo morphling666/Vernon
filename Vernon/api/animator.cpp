@@ -6,6 +6,7 @@
 #include "model/model.h"
 #include "utils/format.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace vernon::api {
@@ -45,9 +46,11 @@ Result<Unit, std::string> Animator::posing() const {
     return Ok(unit);
 }
 
-Result<f64, std::string> Animator::clipDuration(const std::string &name) {
-    const AnimationClip *found = animation_.findClip(name);
-    if (found == nullptr) {
+Result<f64, std::string> Animator::clipDuration(const std::string &name) const {
+    const std::vector<AnimationClip> &clips = animation_.clips();
+    const auto found =
+        std::find_if(clips.begin(), clips.end(), [&](const AnimationClip &clip) { return clip.name == name; });
+    if (found == clips.end()) {
         return Err("no clip is named " + name);
     }
     return Ok(static_cast<f64>(duration(*found)));

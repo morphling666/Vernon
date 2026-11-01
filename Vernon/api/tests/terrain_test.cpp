@@ -1,5 +1,5 @@
-#include "api/api_runtime.h"
-#include "api/generated/vernon_api_cpp.h"
+#include "api/generated/vernon_engine_api.h"
+#include "api/generated/vernon_engine_api_impl.h"
 #include "api/scene_file.h"
 #include "env.h"
 #include "model/import/imported_scene.h"
@@ -233,17 +233,18 @@ TEST_F(TerrainTest, TradingThePlanetForALandscapeBuildsItAnew) {
 
 TEST_F(TerrainTest, DestroyingTheWorldDestroysItsTerrains) {
     VernonEngineWorld world{};
-    ASSERT_EQ(vernon_engine_v0_world_create(&world), VERNON_ENGINE_STATUS_OK);
-    world::World &inner = worldTable().find(world.bits, "world").unwrap().get();
-    const world::Entity entity = spawnPart(inner, "terrain", {}, Rigid{});
-    ASSERT_TRUE(inner.set(entity, planet()));
+    ASSERT_EQ(vernon_engine_v0_world_create(&world), 0);
+    world::World *inner = impl::handles::find(world);
+    ASSERT_NE(inner, nullptr);
+    const world::Entity entity = spawnPart(*inner, "terrain", {}, Rigid{});
+    ASSERT_TRUE(inner->set(entity, planet()));
     VernonEngineTerrain terrain{};
-    ASSERT_EQ(vernon_engine_v0_terrain_create(world, toC(entity), &terrain), VERNON_ENGINE_STATUS_OK);
+    ASSERT_EQ(vernon_engine_v0_terrain_create(world, impl::convert(entity), &terrain), 0);
     f64 height = 0.0;
-    EXPECT_NE(vernon_engine_v0_terrain_ground_height(terrain, 0.0, 0.0, &height), VERNON_ENGINE_STATUS_OK)
+    EXPECT_NE(vernon_engine_v0_terrain_ground_height(terrain, 0.0, 0.0, &height), 0)
         << "a terrain that never drew has no ground";
-    ASSERT_EQ(vernon_engine_v0_world_destroy(world), VERNON_ENGINE_STATUS_OK);
-    EXPECT_EQ(vernon_engine_v0_terrain_destroy(terrain), VERNON_ENGINE_STATUS_INVALID_HANDLE);
+    ASSERT_EQ(vernon_engine_v0_world_destroy(world), 0);
+    EXPECT_EQ(vernon_engine_v0_terrain_destroy(terrain), vh::kInvalidHandle);
 }
 
 } // namespace
